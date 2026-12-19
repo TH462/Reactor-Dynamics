@@ -43,6 +43,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc5] — 2026-12-19
 
+### Raise power — rod taps go in sets, capped at 8 (2026-12-19, #963)
+
+- `ui/manual_procedures.js` raise power 4a, 4e, 4g, 4h, 5b, 5c, 6a, 6c, 6d, 7b, 7c, 8c, 9c: "one tap per degree off, a plant-minute apart" -> "one tap per degree off, up to 8 in one go, then wait a plant-minute" (read as one tap a plant-minute it tripped step 4 on SG LO-LO, 58.9 / 59.8 plant-min). 4e/4h/5c letdown "once" -> "as soon as", first in 5c's note; 8c's note opens with 4g's 590 °F caution; 4a and 8c asks trimmed to the 40-word cap. Cap MEASURED on seeds 42/7/123/1/2: a cold, late step 5 trips on PZR level high uncapped 5/5, completes at 8 (peak 85.2–85.8 % vs 87 %). `run_walkthrough_routes`: routes `literal_pace`, `cold_late_5`; injections `raise_pace_old`, `raise_set_uncapped`; `paceTaps` reads the set off the card; WR_PEAKS knob. `procedures_harness` cardTrim honours the cap. Manual 04 §PWR-N07 mirrored (Rev 36 row (g)).
+- Round 2 (critic M-1, the #931 rod stop): raise power 9c adds "Above 101 % REACTOR POWER, tap WITHDRAW once." -- a 2-tap set at full load (101.5 % fission power) met the 103 % power-range rod stop on 2/15 typical seeds and 4/15 chained; with the clause 0/15 on both, peak 102.34 %. Injection `raise_9_set_at_full`; routes B/C tracked step-9 reds cleared. Startup 13a and shutdown's COOLDOWN RATE row: "5 times in one go, then wait a plant-minute". Manual 04 §PWR-N07 mirrored.
+
 ### Board — the ΔREF readout no longer sits under ROD MG (#964, 2026-12-19)
 
 - ROD CONTROL card: ΔREF drew 83 % under the ROD MG button and, off band, its HI/LO box ran onto SCRAM. SCRAM / ROD MG and the bank panels now start lower (SCRAM row 38 px, bank buttons 28 px) so the readout has its own band; `verify_readout_alarm` also tests readings against buttons (18 -> 21 checks).

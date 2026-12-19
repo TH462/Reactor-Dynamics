@@ -671,6 +671,22 @@ var ROUTES = {
  * nothing, and no route reached the seam because the chain stopped at the cooldown's end card. A
  * repeated leg reports as `<leg>#2`, takes `round_entry_met` on top of `chain_entry_met`, and a
  * chain injection names which pass it targets with `pass: 2` (default: the first). */
+/* #963 (layman 2026-12-19, S-2 / S-3): two readers of raise power's set rule, routes so the wording stays gated.
+ *   literal_pace  "a plant-minute apart" read as ONE tap a plant-minute on every ΔREF row (steps 4-9), unless the card says the
+ *                 taps of a set go "in one go" (paceTaps). On the old card it trips on SG LO-LO in step 4 (injection raise_pace_old).
+ *   cold_late_5   step 5 entered cold (30 steps in at entry: ΔREF reaches -49 to -52 °F, the layman reached -41 and the issue's
+ *                 probe -58), no taps and no letdown cue read for 34 plant-minutes after LOAD 50, then the card's sets. MEASURED
+ *                 (seeds 42/7/123/1/2): capped at 8 it completes, PRESSURIZER LEVEL peak 85.2-85.8 % against the 87 % trip; uncapped
+ *                 (sets of 13-15, then one big burst) it trips on high pressurizer level at 63.3-63.6 plant-min on all five
+ *                 (injection raise_set_uncapped). THIN: 1.2 points on the worst seed. Caps 5 and 6 trip it on low pressurizer
+ *                 pressure at 34-37 plant-min, during the wait: their slower step 4 hands step 5 a different plant, not a tap effect.
+ *                 At 40 steps in every cap trips on low pressure in the wait (29.6-30.4 plant-min), so 40 is no route. */
+(function () { var R = ROUTES.pwr_raise_power, ov = {};
+  Object.keys(R.steps).forEach(function (k) { ov[k] = Object.assign({}, R.steps[k], { literal_pace: true }); });
+  R.mistakes.push({ id: 'literal_pace', kind: 'misread', at: 'cmd:set_load_target:1', must_complete: true, set: { literal_pace: true }, override: ov },
+    { id: 'cold_late_5', kind: 'slow', at: 'cmd:set_load_target:2', must_complete: true,
+      set: { late_s: 2040, ltdn_late: true, pre: [{ action: 'rod_nudge', group_id: 'control', steps: -30, speed: 'fast' }] } });
+})();
 var CHAIN = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown', 'pwr_heatup'];
 /* HOLD FULL POWER on the plant the climb leaves, then the rampdown on the plant the hold leaves (#932). The full cycle above goes
  * straight from the climb to the rampdown, the card's other button. */
@@ -994,9 +1010,28 @@ var MUTATIONS = [
   { id: 'raise_no_low_boron_8_offgrid', leg: 'pwr_raise_power', route: 'dawdle_8_offgrid', expect: 'must_complete',
     why: 'raise-power 8 without its lower-the-boron line, on the dawdler who crosses 619: he runs out of rods',
     mutate: function (P) { P.steps[7].accs.forEach(function (e) { if (e.p === 'tavg_tref_dev_c') { e.note = ''; e.ask = e.ask.replace(/ At CONTROL ROD POSITION 619[^.]*\./, ''); } }); } },
+  /* #963 S-2: the set rule as it read before #963 ("one tap per degree off, a plant-minute apart"), on the reader who takes it as one
+   * tap a plant-minute: SG LO-LO trip in step 4 (MEASURED 58.9 / 59.8 plant-min, seeds 42 / 7) */
+  /* #963 round 2 (critic M-1): 9c without "Above 101 % REACTOR POWER, tap WITHDRAW once" -- the 2-tap set at full load meets the 103 %
+   * power-range rod stop. MEASURED typical, 15 seeds: cut on 42 and 4 (asked 2, got 1 at 101.5-101.6 %) without it, none with it. */
+  { id: 'raise_9_set_at_full', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
+    why: 'raise power 9c without its one-tap clause above 101 %: a 2-tap WITHDRAW set at full load is cut by the 103 % rod stop',
+    mutate: function (P) { var n = 0; P.steps[8].accs.forEach(function (e) { var o = e.ask || ''; e.ask = o.replace(/ Above \d+ % REACTOR POWER, tap WITHDRAW once\./, ''); if (e.ask !== o) n++; });
+      if (n !== 1) throw new Error('raise_9_set_at_full: clause not found'); } },
+  { id: 'raise_pace_old', leg: 'pwr_raise_power', route: 'literal_pace', expect: 'must_complete',
+    why: 'raise power 4-9 with the pre-#963 set rule, "a plant-minute apart" and no "in one go": one tap a plant-minute trips the reactor in step 4',
+    mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { var o = e.ask || '';
+      e.ask = o.replace(/[:,] (one tap per degree (?:off|short)), up to \d+ in one go, then wait a plant-minute/g, ', $1, a plant-minute apart'); if (e.ask !== o) n++; }); });
+      if (n < 12) throw new Error('raise_pace_old: the set rule moved (' + n + ' rows)'); } },
+  /* #963 S-3: the set rule with its cap cut, on the cold, late step-5 entry: the uncapped burst trips on high pressurizer level */
+  { id: 'raise_set_uncapped', leg: 'pwr_raise_power', route: 'cold_late_5', expect: 'must_complete',
+    why: 'raise power 4-9 with no cap on a set: the cold, late step-5 player bursts the rods out and trips on high pressurizer level',
+    mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { var o = e.ask || '';
+      e.ask = o.replace(/, up to \d+ in one go,/g, ', in one go,'); if (e.ask !== o) n++; }); });
+      if (n < 12) throw new Error('raise_set_uncapped: the cap moved (' + n + ' rows)'); } },
   { id: 'raise_insert_slow_9', leg: 'pwr_raise_power', route: 'double_dose', expect: 'must_complete',
     why: 'raise-power 9 with 234e2182\'s INSERT line, 3 taps per 5 plant-minutes: a doubled dose trips on overtemperature delta-T',
-    mutate: function (P) { P.steps[8].accs.forEach(function (e) { if (e.p === 'tavg_tref_dev_c') e.ask = e.ask.replace('one tap per degree off, a plant-minute apart', 'tap 3 times every 5 plant-minutes'); }); } },   /* develop-l: the ΔREF card's pace, slowed */
+    mutate: function (P) { P.steps[8].accs.forEach(function (e) { if (e.p === 'tavg_tref_dev_c') e.ask = e.ask.replace('one tap per degree off, up to 8 in one go, then wait a plant-minute', 'tap 3 times every 5 plant-minutes'); }); } },   /* develop-l: the ΔREF card's pace, slowed; #963: the set wording */
   { id: 'raise_no_insert_8g', leg: 'pwr_raise_power', route: 'past_619', expect: 'must_complete',
     why: 'raise-power 8g without its INSERT line: rods above 619 strand',
     mutate: function (P) { P.steps[7].accs.forEach(function (e) { if (e.p === 'control_bank_steps') e.ask = 'Check CONTROL ROD POSITION reads 619 or below.'; }); } },
@@ -1316,7 +1351,14 @@ function runJob(legId, routeId, mutId, ctx) {
   /* `no_lift` (#880, audit #835 F-835-03): the shutdown's typical route lifted an SG safety valve 47 s after LOAD 0 and the
    * gate looked at no relief or safety valve at all. Watched on every route; graded only on a leg that names `no_lift`. */
   var LIFT = { list: [], open: {} };
-  function tick() { var r = svc.tick(); if (r) s = r; watchPull();
+  /* WR_PEAKS=1: a measurement knob, never the gate (#963) -- per step, the ROD CONTROL card's ΔREF range, the true Tavg peak, the
+   * PRESSURIZER LEVEL range and ADV peak, printed in the step table */
+  function peaks() { if (!(cur >= 0 && out[cur] && s && s.instruments)) return; var o = out[cur], dd = drefTile(), tv = pv('tavg_c'), lv = pv('pzr_level_pct'), av = (s.true_state || {}).adv_valve_pct;
+    if (dd != null) { o.dmax = Math.max(o.dmax == null ? -1e9 : o.dmax, dd); o.dmin = Math.min(o.dmin == null ? 1e9 : o.dmin, dd); }
+    if (tv != null) o.tpk = Math.max(o.tpk || 0, tv * 9 / 5 + 32);
+    if (lv != null) { o.lvmax = Math.max(o.lvmax || 0, lv); o.lvmin = Math.min(o.lvmin == null ? 1e9 : o.lvmin, lv); }
+    if (av != null) o.advmax = Math.max(o.advmax || 0, av); }
+  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); if (process.env.WR_PEAKS) peaks();
     if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
@@ -1331,6 +1373,11 @@ function runJob(legId, routeId, mutId, ctx) {
   function moving() { return !!grp().moving; }
   /* the ROD CONTROL card's ΔREF as the tile draws it: degF, one decimal (bdTrefDev) -- develop-l */
   function drefTile() { var x = (s.instruments || {}).tavg_tref_dev; x = x && typeof x === 'object' ? x.value : x; return typeof x === 'number' && isFinite(x) ? Math.round(x * 18) / 10 : null; }
+  /* #963 round 2: REACTOR POWER as its tile draws it (power_range, one decimal), and the card's "Above P % REACTOR POWER, tap WITHDRAW
+   * once" -- the set shrinks to one tap there (raise 9c, the 103 % rod stop). `no_once`: the player who skips the clause. */
+  function powerTile() { var x = (s.instruments || {}).power_range; x = x && typeof x === 'object' ? x.value : x; return typeof x === 'number' && isFinite(x) ? Math.round(x * 10) / 10 : null; }
+  function onceCap(ask, n, spec) { var m = /Above (\d+(?:\.\d+)?) % REACTOR POWER, tap WITHDRAW once/.exec(ask || ''), P = powerTile();
+    return m && !spec.no_once && !process.env.WR_NO_ONCE && P != null && P > +m[1] ? Math.min(n, 1) : n; }
   function drefCard(st) { return (st.accs || []).some(function (e) { return e && e.p === 'tavg_tref_dev_c' && e.op !== 'moves'; }); }
   function tripCause() {
     var ts = s.true_state || {};
@@ -1904,7 +1951,7 @@ function runJob(legId, routeId, mutId, ctx) {
        * POWER reads above <hi> %, type 100, then tap INSERT <k> times a plant-minute apart until it reads under <hi> %."
        * Graded on the tile: REACTOR POWER draws one decimal, so "above 5" is a reading of 5.1 or more (>= 5.05) and "under 5"
        * one of 4.9 or less (< 4.95). Decided at the typing, as the ask's own 1.5 % cutoff is. */
-      var ffm = /If REACTOR POWER reads above (\d+(?:\.\d)?) %, type 100, then tap INSERT (\d+) times a plant-minute apart until it reads under \1 %/.exec(
+      var ffm = /If REACTOR POWER reads above (\d+(?:\.\d)?) %, type 100, then tap INSERT (\d+) times (?:a plant-minute apart|in one go, then wait a plant-minute,) until it reads under \1 %/.exec(
         [st2.note || ''].concat((st2.accs || []).map(function (e) { return (e && e.note) || ''; })).join(' '));
       if (!S.memo.ff) {
         S.memo.ff = true; S.acts++;
@@ -2202,7 +2249,7 @@ function runJob(legId, routeId, mutId, ctx) {
         if (wd) {
           var wD = drefTile();
           if (wD != null && wD > +wd[1] && !moving() && t() - (S.memo.lastPull || -1e9) >= (spec.dwell || 60)) {
-            var wn = spec.dtaps || Math.min(spec.dcap || +process.env.WR_DCAP || 99, Math.max(1, Math.round(wD * (spec.dgain || +process.env.WR_DGAIN || 1))));
+            var wn = spec.dtaps || paceTaps(w0.ask, wD, spec); out[cur].dset_max = Math.max(out[cur].dset_max || 0, wn);
             nudge(-wn, 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + wn;
             out[cur].wait_sets = (out[cur].wait_sets || 0) + 1;
           }
@@ -2262,8 +2309,9 @@ function runJob(legId, routeId, mutId, ctx) {
       /* THE LETDOWN CUE, READ OFF THE CARD (2026-12-14-develop-l, late_pull): "If LETDOWN reads ISOLATED, press OPEN once [PRESSURIZER
        * LEVEL / the level] is above N %" in any note of the step -- the 17 % cut's isolate stands until the operator re-lines */
       if (S.memo.ltdn === undefined) { S.memo.ltdn = null; (st2.accs || []).forEach(function (e) {
-        var lm = /If LETDOWN reads ISOLATED, press OPEN once (?:PRESSURIZER LEVEL|the level) is above (\d+) %/.exec((e && e.note) || ''); if (lm) S.memo.ltdn = +lm[1]; }); }
-      if (S.memo.ltdn != null && (s.control_state || {}).letdown_isolated === true && pv('pzr_level_pct') > S.memo.ltdn + 0.5 && t() - (S.memo.ltdnT || -1e9) >= 30) {
+        var lm = /If LETDOWN reads ISOLATED, press OPEN (?:once|as soon as) (?:PRESSURIZER LEVEL|the level) is above (\d+) %/.exec((e && e.note) || ''); if (lm) S.memo.ltdn = +lm[1]; }); }
+      /* `ltdn_late` (#963 S-3, the layman's route): the cue is not read until `late_s` after the stage's latest LOAD press */
+      if (!(spec.ltdn_late && (S.memo.ldT == null || t() - S.memo.ldT < spec.late_s)) && S.memo.ltdn != null && (s.control_state || {}).letdown_isolated === true && pv('pzr_level_pct') > S.memo.ltdn + 0.5 && t() - (S.memo.ltdnT || -1e9) >= 30) {
         S.memo.ltdnT = t(); S.acts++; out[cur].letdown_reopened = (out[cur].letdown_reopened || 0) + 1; send({ action: 'set_letdown', open: true }); return; }
       if (drefCard(st2)) {
         /* `pre`: the mistake made once at the step's start (rods before LOAD, #870), then the card's own trim recovers it */
@@ -2288,7 +2336,7 @@ function runJob(legId, routeId, mutId, ctx) {
               if (pv('mwe_output') > dc.lo + 0.5 || moving()) return;
               if (Dc >= (spec.cool_to_d != null ? spec.cool_to_d : dc.to)) { if (spec.cool_dwell_s && (S.memo.coolAt = S.memo.coolAt || t()) && t() - S.memo.coolAt < spec.cool_dwell_s) return;
                 S.memo.coolAt = 0; dc.ph = 0; S.memo.backT = t(); S.acts++; send({ action: 'set_load_target', mwe: dc.hi }); return; }
-              if (t() - (S.memo.lastPull || -1e9) >= 60) cardPull(Math.max(1, Math.round(dc.to - Dc)));
+              if (t() - (S.memo.lastPull || -1e9) >= 60) { var dca = (st2.accs || []).map(function (e) { return (e && e.ask) || ''; }).filter(function (a) { return /in one go/.test(a); })[0] || 'a plant-minute apart'; cardPull(onceCap(dca, paceTaps(dca, dc.to - Dc, spec), spec)); }   /* #963: step 9's hold row carries the set rule */
               return;
             }
             /* "stays below": below for a plant-minute after the last pull, the bank at the top */
@@ -2315,8 +2363,8 @@ function runJob(legId, routeId, mutId, ctx) {
         /* the PACE off the card: "one tap per degree off" (proportional) or "tap K times"; "every N plant-minutes" (else one) */
         var fx2 = /tap (\d+) times/.exec(ask2), ev2 = /every (\d+) plant-minutes/.exec(ask2);
         if (ev2 && t() - (S.memo.lastPull || -1e9) < 60 * ev2[1]) return;
-        var n2 = spec.dtaps || (fx2 ? +fx2[1] : 0) || Math.min(spec.dcap || +process.env.WR_DCAP || 99, Math.max(1, Math.round(Math.abs(D2 - (up2 ? lo2 : 0)) * (spec.dgain || +process.env.WR_DGAIN || 1))));
-        if (D2 < lo2) { cardPull(n2); out[cur].dtaps_out = (out[cur].dtaps_out || 0) + n2; }
+        var n2 = spec.dtaps || (fx2 ? +fx2[1] : 0) || paceTaps(ask2, D2 - (up2 ? lo2 : 0), spec); out[cur].dset_max = Math.max(out[cur].dset_max || 0, n2);
+        if (D2 < lo2) { n2 = onceCap(ask2, n2, spec); cardPull(n2); out[cur].dtaps_out = (out[cur].dtaps_out || 0) + n2; }
         else if (D2 > hi2) { nudge(-n2, 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + n2; }
         return;
       }
@@ -2677,6 +2725,14 @@ var nPass = 0, nFail = 0, nTracked = 0, wall0 = Date.now();
  * by the synthetic self-test below (part A) without a plant ride. Semantics unchanged from the inline form. */
 /* A step whose note says the tile stays "under about N °F" and whose tile went over N (pulled out 2026-12-14 for the self-test,
  * when lower_no_inserts_2 retired as a bifurcation). */
+/* #963: THE SET, READ OFF THE CARD -- "one tap per degree off, up to N in one go, then wait a plant-minute". "in one go" says a set's
+ * taps go together; N caps the set. `literal_pace`: the reader who meets "a plant-minute apart" with no "in one go" and taps ONCE a
+ * plant-minute (layman 2026-12-19: SG LO-LO trip in step 4 on the old card). `dcap` / WR_DCAP override the card's cap. */
+function paceTaps(ask, off, spec) {
+  var cm = /up to (\d+) in one go/.exec(ask || '');
+  if (spec.literal_pace && !/in one go/.test(ask || '')) return 1;
+  return Math.min(spec.dcap || +process.env.WR_DCAP || (cm ? +cm[1] : 99), Math.max(1, Math.round(Math.abs(off) * (spec.dgain || +process.env.WR_DGAIN || 1))));
+}
 function stepPeakOver(st) { return st.peak_max != null && st.thi != null && st.thi > st.peak_max; }
 function plotBandOk(pp, critL, critX) {
   var lo = critX != null ? Math.floor(critX) - 3 : (critL != null ? critL - 3 : null);
@@ -3130,7 +3186,7 @@ function stepTable(r, head) {
       (st.dur_min != null ? f(st.dur_min) + ' min, done_by ' + st.by + ' @ ' + f(st.t_done_min) + ' | ' + rd(st.at_done) : 'NOT DONE | ' + rd(st.at_end)) +
       (st.pred != null ? ' | pred ' + st.pred + ' goal ' + st.goal : '') + (st.reads ? ' | reads ' + JSON.stringify(st.reads) : '') +
       (st.a_tick ? ' | 1/M row ticked ' + JSON.stringify(st.a_tick) + ' (reach bank ' + st.reach_bank + ', pred ' + st.reach_pred + ')' : '') + (st.unlock ? ' | unlock lag ' + JSON.stringify(st.unlock) + ' s' : '') + (st.relocks ? ' | RE-LOCKS ' + st.relocks : '') + (st.hidden_lock_s ? ' | hidden-locked ' + st.hidden_lock_s + ' s' : '') + (st.b_still_s != null ? ' | rate row ticked ' + st.b_still_s + ' s after the last rod motion' : '') + (st.ticks ? ' | ticks ' + JSON.stringify(st.ticks) : '') +
-      (st.otdt_min != null ? ' | OTdT margin min ' + st.otdt_min.toFixed(3) : '') + (st.trim_from_F != null ? ' | trim ' + f(st.trim_from_F) + '->' + (st.trim_to_F != null ? f(st.trim_to_F) : '?') + ' degF' : '') + (st.taps ? ' | taps ' + st.taps : '') + (st.inserted ? ' | inserted' : '') + (st.withdrawn ? ' | withdrew ' + st.withdrawn : '') + (st.inserted_n ? ' | inserted ' + st.inserted_n : '') + (st.bhi != null ? ' | bank high ' + st.bhi : '') + (st.tlo != null ? ' | Tavg ' + f(st.tlo) + '-' + f(st.thi) + ' °F, power low ' + f(st.plo) + ' %' : '') + (st.entries ? ' | entries ' + st.entries + ', peak rate ' + st.peak_cool_F_hr + ' degF/hr' : '') +
+      (st.otdt_min != null ? ' | OTdT margin min ' + st.otdt_min.toFixed(3) : '') + (st.trim_from_F != null ? ' | trim ' + f(st.trim_from_F) + '->' + (st.trim_to_F != null ? f(st.trim_to_F) : '?') + ' degF' : '') + (st.taps ? ' | taps ' + st.taps : '') + (st.inserted ? ' | inserted' : '') + (st.withdrawn ? ' | withdrew ' + st.withdrawn : '') + (st.inserted_n ? ' | inserted ' + st.inserted_n : '') + (st.dmax != null ? ' | PEAKS dREF ' + st.dmin + '..' + st.dmax + ' F, Tavg max ' + f(st.tpk) + ' F, PZR ' + f(st.lvmin) + '-' + f(st.lvmax) + ' %, ADV ' + f(st.advmax) + ' %' : '') + (st.dset_max ? ' | set max ' + st.dset_max : '') + (st.letdown_reopened ? ' | letdown reopened x' + st.letdown_reopened : '') + (st.bhi != null ? ' | bank high ' + st.bhi : '') + (st.tlo != null ? ' | Tavg ' + f(st.tlo) + '-' + f(st.thi) + ' °F, power low ' + f(st.plo) + ' %' : '') + (st.entries ? ' | entries ' + st.entries + ', peak rate ' + st.peak_cool_F_hr + ' degF/hr' : '') +
       (st.prlo != null ? ' | P low ' + f(st.prlo, 0) + ' psia, subcool low ' + f(st.sclo) + ' degF' : '') + (st.ratelo != null && st.ratelo < -20 ? ' | rate tile ' + f(st.ratelo, 0) + ' (true ' + f(st.truelo, 0) + ') degF/hr' : '') + (st.raised ? ' | RAISED ' + st.raised.join(', ') : '') + (st.fired ? ' | fired ' + st.fired.join(', ') : '') + (st.errs ? ' | REFUSED ' + st.errs.length + 'x ' + st.errs[0] : '') + X);
   });
 }
@@ -3143,7 +3199,7 @@ function report() {
     if (r.leg !== lastLeg) { lastLeg = r.leg; console.log(B + '\n  — ' + r.leg + (ROUTES[r.leg].final ? '' : '  (PROVISIONAL: port in flight)') + ' —' + X); }
     var tag = r.leg + ':' + r.route, v = verdicts(r);
     var anyRed = Object.keys(v).some(function (k) { return !v[k].ok; });
-    if (r.typical) stepTable(r, r.route + ' route, per step (plant-minutes in the step, then the readings when Continue was pressed):');
+    if (r.typical || process.env.WR_PEAKS) stepTable(r, r.route + ' route, per step (plant-minutes in the step, then the readings when Continue was pressed):');
     else if (anyRed) stepTable(r, r.route + ' (red), per step:');
     Object.keys(v).forEach(function (k) { ck(tag + ': ' + v[k].name, v[k].ok, v[k].note, tag + ':' + k); });
   });
