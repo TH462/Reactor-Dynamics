@@ -36,7 +36,7 @@
 'use strict';
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&init=hot_full_power&run=1';
-var CAP = 0.25, EPS = 0.01, COST_RATIO = 3.5;   // critic M-B 2026-12-18: 1.5 on a p95 of ~33 paints measured 1.23-1.48x, flaky; the first freeze was 5x.
+var CAP = 0.25, EPS = 0.01, COST_RATIO = 3.5;   // 2026-12-19: unchanged; the windows now extend until each side has 15 paints (CI 3.62x on a 4-paint off side). // critic M-B 2026-12-18: 1.5 on a p95 of ~33 paints measured 1.23-1.48x, flaky; the first freeze was 5x.
 // 2.5 -> 3.5 (2026-12-18): CI run 50420578517 (software compositor, CPU x6) measured 2.72x — p95 49.7 vs 18.3 ms, but the
 // 'off' side had 7 paints, so its p95 is its max. Mac 1.23-1.48x. The check exists to catch the 5x freeze; 3.5 still does.
 var pass = 0, fail = 0;
@@ -123,14 +123,18 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var orig = StdPipe.paintTick, cur = null, ms = { on: [], off: [], slow: [] };
     var S0 = JSON.stringify(StdPipe._inlStats());
     StdPipe.paintTick = function () { var a = performance.now(); var p0 = StdPipe._inlStats().passes, t0 = StdPipe._inlStats().touched; orig.apply(this, arguments); var d = performance.now() - a; if (cur) { ms[cur].push(d); if (cur === 'on' && d > 8) ms.slow.push(d.toFixed(1) + (StdPipe._inlStats().passes > p0 ? ' resample' : '') + (StdPipe._inlStats().touched > t0 ? ' touched' : '')); } };
-    var seq = ['on', 'off', 'on', 'off'], i = 0;
+    /* Alternate until EACH side has MIN_N paints (cap 16 windows). Four fixed windows gave the off side 4-7 paints on CI's
+     * software compositor, so its p95 was its max and the ratio swung 2.72x -> 3.62x across two runs (50420578517,
+     * 50488667202) with no code change between them on this path. */
+    var MIN_N = 15, MAXW = 16, seq = [], i = 0;
+    for (var w = 0; w < MAXW; w++) seq.push(w % 2 ? 'off' : 'on');
     (function next() {
-      if (i === seq.length) { StdPipe.paintTick = orig; StdPipe._inlOff(false); var q = function (v) { v.sort(function (x, y) { return x - y; }); return v.length ? v[Math.floor(v.length * 0.95)] : null; }; res({ on: q(ms.on), off: q(ms.off), n: ms.on.length + '/' + ms.off.length, slow: ms.slow.join(',') + (ms.slow.length ? ' [' + StdPipe._inlStats().why.slice(-3).join(' / ').slice(0, 200) + ']' : '') }); return; }
+      if (i === seq.length || (i >= 4 && i % 2 === 0 && ms.on.length >= MIN_N && ms.off.length >= MIN_N)) { StdPipe.paintTick = orig; StdPipe._inlOff(false); var q = function (v) { v.sort(function (x, y) { return x - y; }); return v.length ? v[Math.floor(v.length * 0.95)] : null; }; res({ on: q(ms.on), off: q(ms.off), n: ms.on.length + '/' + ms.off.length, nOn: ms.on.length, nOff: ms.off.length, windows: i, slow: ms.slow.join(',') + (ms.slow.length ? ' [' + StdPipe._inlStats().why.slice(-3).join(' / ').slice(0, 200) + ']' : '') }); return; }
       cur = null; StdPipe._inlOff(seq[i] === 'off');
       setTimeout(function () { cur = seq[i]; setTimeout(function () { i++; next(); }, 6000); }, 2500);   // 2.5 s settle: the re-freeze after a switch is not steady-state cost
     })();
   }); });
-  ck('paint mode: the inline pose costs paintTick p95 at most ' + COST_RATIO + 'x the paused-and-seeked loops it replaces (CPU x6)', cost.on != null && cost.off != null && cost.on <= COST_RATIO * cost.off, 'p95 ' + (cost.on || 0).toFixed(1) + ' vs ' + (cost.off || 0).toFixed(1) + ' ms (' + (cost.on / cost.off).toFixed(2) + 'x), paints ' + cost.n + (cost.slow ? ', pose paints > 8 ms: ' + cost.slow : ''));
+  ck('paint mode: the inline pose costs paintTick p95 at most ' + COST_RATIO + 'x the paused-and-seeked loops it replaces (CPU x6)', cost.on != null && cost.off != null && cost.nOn >= 15 && cost.nOff >= 15 && cost.on <= COST_RATIO * cost.off, 'p95 ' + (cost.on || 0).toFixed(1) + ' vs ' + (cost.off || 0).toFixed(1) + ' ms (' + (cost.on / cost.off).toFixed(2) + 'x), paints ' + cost.n + ' in ' + cost.windows + ' windows' + (cost.slow ? ', pose paints > 8 ms: ' + cost.slow : ''));
   /* A STOPPED PUMP STOPS (critic L-E 2026-12-18). A posed rotor is no animation, so nothing in the browser stops it: the
    * component's own stop write (comp_pump update: `impellerG.style.animation = ''`) has to release it. Its drawn
    * transform must stop changing within 2 paints -- on the pose path, and on the animated path clock mode uses. */
