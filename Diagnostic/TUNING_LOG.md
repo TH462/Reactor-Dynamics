@@ -29,6 +29,21 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-19-develop-d (lane/warp, #958: WARP drops and refuses over an uncovered core or a fast cladding rise)
+
+**Defect.** `_warpWatch` / `_warpBlocked` read power and pressure rates only, so WARP (600x and up) rode through core uncovery and
+the fuel-damage latch in the owner's playtest bundle mxsyilq2 (peak cladding 3278 °F (1804 °C) on WARP vs 3092 °F (1700 °C) at play speed — INHERITED from the issue).
+
+**Fix** (`layers/simulation_service.js`; the existing drop path, so the reason reaches the player as the usual speed toast, `speed_snap` reason `transient` or `warp_locked`):
+- Drop in the loop, and refuse a re-press, while `core_uncovered_frac` > 0.001 (reason "core uncovered (N % of the fuel)").
+- Drop when the cladding heats faster than 0.15 °C/s (16.2 °F/min; per evaluation in the loop, per broadcast for the refusal), reason "cladding heating N °F/min right now". This is the backstop for #947 (fraction reads 0 with the core voided and a pump running).
+
+**Thresholds, MEASURED 2026-12-19 on this tree** (cladding rise per plant-second, positive only): quiet and ordinary WARP legs, 1 h at 3600x each — hot full power steady 0.0029 °C/s per evaluation (0.31 °F/min); load 100 -> 60 -> 100 % 0.0149; 100 -> 30 % 0.0262; scram 0.0437 (4.7 °F/min); hot zero power 0.0054; hot shutdown and cold shutdown 0.0001. Worst broadcast-average on any leg 0.0804 °C/s (a fresh plant's first 20 plant-s at 10x). `core_uncovered_frac` was 0.000 in all of them and in all 57,515 in-loop evaluations of the whole WARP runner. Incident: the TMI-2 replay of mxsyilq2 heats at 0.27 °C/s (29 °F/min) at the first uncovery (0.7 %), 0.32-0.38 °C/s through 50-70 % uncovered, 0.77-3.9 °C/s past 1100 °C. 0.15 sits 3.4x above the worst WARP evaluation, 1.9x above the worst fresh-plant broadcast and 1.8x below the uncovery onset.
+
+**Replay of mxsyilq2** (its 51 commands at their plant-times, seed 4660, `start_tmi2`; the replay diverges from the bundle — first uncovery 5662 s here, 6470 s there — so it is a pair on this tree, not the bundle's numbers): play tier capped at 60x peak 3264 °F (1795 °C); WARP before the fix 3094 °F (1701 °C), after 3271 °F (1799 °C), 7 °F above the play tier. After the fix the clock sits at 60x or below from first uncovery (5660 s) until the core is covered again; the guard names "cladding heating 461 °F/min" at 5642 s, 18 s before the fraction reads above 0.
+
+**Gate** `run_warp_tier.js`: WT-3r (uncovery drops, refuses, 0.05 % rides), WT-3s (0.3 °C/s drops and refuses, 0.03 rides), WT-3t (a full break on the real plant is never on WARP uncovered), +4 mutations (each half of the guard blanked, each reddens WT-3r / WT-3s).
+
 ## Session log — 2026-12-19-develop-b (lane/holdgrace: a hold survives readout noise; raise power 75 -> 70 plant-min)
 
 - **Trap: a hold that restarts on one reading grades the noise, not the plant.** `applyHold` restarted on ANY out-of-band sample. ΔREF's channel is Tavg minus program, and Tavg carries sigma 0.17 °C (0.306 °F) per sample (`pwr_config` tavg noise; reviewer MEASURED 0.298 °F at 5×, white). The card says tap only past ±1.0 °F, so the plant sits near +1.0 °F against the 1.55 °F edge: per-sample excursion odds about 3 %, and a 120 s window at 0.5 plant-s is 240 draws. Monte Carlo through the real function, N = 2000 (`scratchpad hg/mc.js`, not shipped): old rule served the first 120 s window 60.1 % at +0.7, 3.0 % at +0.9, 0.0 % at +1.0 (reviewer: 30/56, 1/56, 0/56). New rule (grace 2 plant-s, first out reading to latest): 93.4 % at +1.0 (the shortfall is a window cut at exactly 120 s; within 300 s 100 %), 63.0 % at +1.3, 12.6 % at +1.5, 0.5 % at +1.6, 0.0 % at +1.7 at 0.5 s; at 1 s cadence 2.5 % at +1.5; at 6 s (60×) 1.8 %. The edge now sits at the edge instead of 0.85 °F inside it.

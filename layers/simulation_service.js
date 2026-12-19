@@ -126,6 +126,13 @@
   // rates: 1.0 % per 0.5 s and 0.14 MPa (20 psi) per 0.5 s.
   var RAPID_POWER_PCT_PER_S = 2.0;
   var RAPID_P_MPA_PER_S = 0.28;
+  /* THE FUEL GUARD (#958). WARP watched power and pressure only, so it rode through core uncovery and
+   * the fuel-damage latch (owner playtest mxsyilq2). It now drops, and refuses, while any of the fuel
+   * length is uncovered (`core_uncovered_frac`, 0.000 in every quiet leg measured) or the cladding is
+   * heating faster than CLAD_HEAT_C_PER_S (the backstop for #947, where the fraction reads 0 with the
+   * core voided and a pump running). Numbers and margins: Diagnostic/TUNING_LOG.md, 2026-12-19-develop-d. */
+  var CORE_UNCOVERED_FRAC = 0.001;
+  var CLAD_HEAT_C_PER_S = 0.15;
   // The loop's Courant report decides whether WARP_DT is even integrable: it sub-steps to
   // NSUB_MAX = 16 (pwr2_loop.js), so a limit below WARP_DT / 8 means the tier would be leaning
   // on more than half that ceiling — a blowdown, a stalled loop. Rated flow reads ~0.37 s.
@@ -340,6 +347,7 @@
     this._warpDrop = null;             // reason the loop dropped the tier THIS tick
     this._speedNote = null;            // a refusal to report on the next broadcast
     this._lastRapid = false;
+    this._lastCladRate = 0;            // cladding rise per sim second over the last broadcast (#958)
     this._lastSpanS = 0;               // sim seconds the last tick actually stepped
     this._budgetArmed = false;         // true only on the timer path (never for advanceCycles)
     this._achieved = null;             // EMA of achieved acceleration, timer path only
@@ -903,7 +911,7 @@
     this._tier = 'play'; this._dt = PHYSICS_DT;
     this._warpLockedUntil = 0; this._warpLockWhy = null;
     this._warpPrev = null; this._warpDrop = null; this._speedNote = null;
-    this._lastRapid = false; this._lastSpanS = 0;
+    this._lastRapid = false; this._lastCladRate = 0; this._lastSpanS = 0;
     this._achieved = null; this._lastTickWallMs = null;
     this._applyTier();
   };
@@ -953,6 +961,8 @@
     if (this._lastRapid) return 'plant in transient';
     var ts = this.engine.getTrueState ? this.engine.getTrueState() : null;
     if (ts && (ts.beyond_model === true || ts.model_held === true)) return 'model held';
+    if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered';
+    if (this._lastCladRate > CLAD_HEAT_C_PER_S) return 'cladding heating';
     var rep = this.engine.getStepReport ? this.engine.getStepReport() : null;
     if (rep && rep.courant_limit_s > 0 && this.pacing.warpDt / rep.courant_limit_s > WARP_COURANT_MAX_SUB) return 'loop transient';
     return null;
@@ -974,8 +984,10 @@
     var alarms = this.layer.getAlarms ? this.layer.getAlarms() : [];
     var prev = this._warpPrev;
     var P = primaryPressure(ts), power = ts ? ts.power_pct : NaN;
-    this._warpPrev = { scrammed: scrammed, fails: fails, alarms: alarms, P: P, power: power };
+    var clad = ts ? ts.clad_temp_c : NaN;
+    this._warpPrev = { scrammed: scrammed, fails: fails, alarms: alarms, P: P, power: power, clad: clad };
     if (ts && (ts.beyond_model === true || ts.model_held === true)) return 'model held';
+    if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered (' + (ts.core_uncovered_frac * 100).toFixed(1) + ' % of the fuel)';
     var rep = this.engine.getStepReport ? this.engine.getStepReport() : null;
     if (rep && rep.courant_limit_s > 0 && this._dt / rep.courant_limit_s > WARP_COURANT_MAX_SUB) return 'loop transient';
     /* FIRST EVALUATION ON THE TIER: the baseline is the last BROADCAST, not this reading (#911).
@@ -1008,6 +1020,7 @@
      * stated. Naming it costs four words and is the difference between a reason and a riddle. */
     if (spanS > 0) {
       if (Math.abs(power - prev.power) / spanS > RAPID_POWER_PCT_PER_S) return 'power moving ' + (Math.abs(power - prev.power) / spanS).toFixed(1) + ' %/s right now';
+      if ((clad - prev.clad) / spanS > CLAD_HEAT_C_PER_S) return 'cladding heating ' + ((clad - prev.clad) / spanS * 108).toFixed(0) + ' \u00b0F/min right now';
       if (Math.abs(P - prev.P) / spanS > RAPID_P_MPA_PER_S) return 'pressure moving ' + (Math.abs(P - prev.P) / spanS * 145.038).toFixed(0) + ' psi/s right now (the gauge is damped and shows the trend)';
     }
     return null;
@@ -1303,11 +1316,13 @@
   // broadcast, as before) and honest above it.
   SimulationService.prototype._isRapidChange = function (snap) {
     var prev = this._prevTrueState;
-    if (!prev) { this._lastRapid = false; return false; }
+    if (!prev) { this._lastRapid = false; this._lastCladRate = 0; return false; }
     var span = this._lastSpanS > 0 ? this._lastSpanS : this.timeAcceleration * this.broadcastMs / 1000;
     var rapid = Math.abs(snap.true_state.power_pct - prev.power_pct) / span > RAPID_POWER_PCT_PER_S ||
                 Math.abs(primaryPressure(snap.true_state) - primaryPressure(prev)) / span > RAPID_P_MPA_PER_S;
     this._lastRapid = rapid;
+    // the cladding's own rise over the same span, for `_warpBlocked` (#958); not part of `rapid` (cadence)
+    this._lastCladRate = (snap.true_state.clad_temp_c - prev.clad_temp_c) / span;
     return rapid;
   };
 
