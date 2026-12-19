@@ -438,7 +438,7 @@
     var labelEl = h('span', { style: { fontSize: (it.fontSize || 20) + 'px', fontWeight: 700, letterSpacing: it.labelSpacing || '0.14em', lineHeight: 1 } }, it.label || 'SCRAM');
     // marginTop clears the SCRAM word above it — the flex `gap` alone left the small caps
     // crowding the descender line of the big label, which read as one cramped block.
-    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: it.subSpacing || '0.16em', opacity: 0.85, marginTop: '3px' } }, it.subIdle || 'PRESS TO ARM');
+    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: it.subSpacing || '0.16em', opacity: 0.85, marginTop: '0', lineHeight: 1 } }, it.subIdle || 'PRESS TO ARM');
     var btn = h('button', { className: 'bd-scram' }, labelEl, subEl);
     var rec = { btn: btn, labelEl: labelEl, subEl: subEl, item: it, state: 'idle', timer: null };
     paintScram(rec, it);
