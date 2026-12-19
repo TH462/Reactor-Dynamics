@@ -3522,12 +3522,19 @@
            * NOT HELD (2026-12-19, lane/holdgrace; #960's hold_s 120 of e99d3575 retired). Held, the card's INSERT taps chase
            * the cold chained plant's overshoot before LOAD moves: power 6.3-7.8 % (under P-10, 8 %), the IR HIGH FLUX block
            * revoked, the LOAD raise trips at 25 % on 6 of 10 seeds. Unheld: 10/10 complete, power low 9.4-9.5 %, the price is
-           * ΔREF up to +13.4 degF after LOAD and HEATUP RATE HI on 6/10 (an alarm, not a trip). TUNING_LOG 2026-12-19-develop-b. */
+           * ΔREF up to +13.4 degF after LOAD and HEATUP RATE HI on 6/10 (an alarm, not a trip). TUNING_LOG 2026-12-19-develop-b.
+           * NO WITHDRAW BEFORE LOAD (#962, 2026-12-19-develop-c). The cold chained plant is already warming on step 3's dilution
+           * (MEASURED, rods untouched at bank 509: ΔREF -7.9 -> -1.4 degF in 5.0 plant-min, power 9.4 -> 11.0 %). The old rule's
+           * 14 steps of WITHDRAW on top of it left the water climbing 2-3 degF a plant-minute when LOAD went in, so 4d's lag never
+           * showed (relieved on 6/10 seeds) and the 4f/4g warm-up raised HEATUP RATE HI on 6/10. Below the band the card now
+           * waits for the dilution; INSERT stays for a plant that arrives warm. MEASURED, heatup -> startup -> raise, seeds
+           * 42/7/123/1/2/3/4/5/6/8: 4a ticks 4.8-5.4 plant-min in, power never below 9.4 % (P-10 is 8 %), 4d earned on 10/10
+           * (ΔREF fell to -4.8..-5.9 degF), no HEATUP RATE HI (rate peak 69-96 degF/hr against 100), no trip. */
           accs: [{ p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 10.5, label: 'LOAD was already raised' },
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF'],
-                   ask: 'Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
-                   note: 'ΔREF is how far AVG COOLANT TEMPERATURE sits from its program: below zero is too cold. Automatic rod control keeps the same band: it starts the rods at 1.5 °F off program and stops them at 1.0 °F.',
+                   ask: 'Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves. Below the band, leave the rods: the boron dilution warms the water. Above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
+                   note: 'ΔREF is how far AVG COOLANT TEMPERATURE sits from its program: below zero is too cold. From the startup walkthrough it reads about −8 °F, and the dilution brings it into the band in about 5 plant-minutes. Automatic rod control keeps the same band: it starts the rods at 1.5 °F off program and stops them at 1.0 °F.',
                    wait_speed: 5, label: 'ΔREF within ±1.5 °F' },
                  { cmd: { action: 'set_load_target', mwe: 15 },
                    hl: ['Load Setpoint'],
