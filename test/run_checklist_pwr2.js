@@ -75,7 +75,7 @@ var only = process.argv[2] || null;
  * boundary would make part B repay the whole replay just to rebuild it; 2ai.1 moved to sit next
  * to REPLAY_TRIP instead (immediately after section 1, still gated on `!only`) rather than the
  * boundary moving. Nothing else depends across the boundary — grepped before the split. */
-var PART = globalThis.__PWR2_CHECKLIST_PART || 0;      // 0 = A (default), 1 = B, 2 = C, 3 = D, 4 = E
+var PART = globalThis.__PWR2_CHECKLIST_PART || 0;      // 0 = A (default), 1 = B, 2 = C, 3 = D, 4 = E, 5 = F
 var ALL = process.argv.indexOf('--all') >= 0;
 var RUN_A = ALL || PART === 0;
 var RUN_B = ALL || PART === 1;          // part B also owns the small trailing sections (2mn, 2mo, 12, 2ai.2-7, 2aq: ~16 s)
@@ -87,8 +87,8 @@ var RUN_E = ALL || PART === 4;          // part E: three section-1 replay legs, 
  * two cheap injections, the static checks and 2ai.1 (the two scram legs, shutdown and tmi2_meltdown, stay in A). */
 var E_LEGS = ['pwr_heatup', 'pwr_startup', 'pwr_lower_power'];
 function LEG_HERE(id) { return ALL || (PART === 4 ? E_LEGS.indexOf(id) >= 0 : E_LEGS.indexOf(id) < 0); }
-var RUN_LIVE = ALL || PART === 1 || PART === 2;        // the section-2 shell, entered by B and C alike
-var RUNNER_NAME = 'run_checklist_pwr2' + (ALL ? '' : ['', '_b', '_c', '_d', '_e'][PART]);
+var RUN_LIVE = ALL || PART === 1 || PART === 2 || PART === 5;        // the section-2 shell, entered by B, C and F alike
+var RUNNER_NAME = 'run_checklist_pwr2' + (ALL ? '' : ['', '_b', '_c', '_d', '_e', '_f'][PART]);
 
 /* THE THREE-WAY SPLIT (2026-10-14, CI run 38670341210): part B alone took 1789 s on CI (30-min shard
  * step budget, 3 lanes) after section 2aq landed. MEASURED solo (one process, nothing else heavy):
@@ -101,20 +101,25 @@ var RUNNER_NAME = 'run_checklist_pwr2' + (ALL ? '' : ['', '_b', '_c', '_d', '_e'
  * #637 pattern. It adds no check, so the union stays 224 + A. RD_GTIME=1 prints each selected
  * group's wall seconds, which is how the table was balanced. */
 var PART_C_GROUPS = ['2t', '2ag', '2ah', '2al', '2ae', '2j'];
-var PART_B_GROUPS = ['2a', '2b', '2c', '2xo', '2d', '2d2', '2e', '2f', '2g', '2i', '2h', '2k', '2l', '2l2',
-  '2m', '2n', '2o', '2p', '2q', '2r', '2s', '2u', '2v', '2w', '2x2', '2y', '2z', '2aa', '2ab', '2ad',
-  '2ac', '2aj', '2ak', '2am', '2af'];
+/* PART F (2026-12-19, run_ci_shards: part B alone 2076 s CI vs the 1890 s shard bound). MEASURED local solo (RD_GTIME=1, B whole 357 s):
+ * 2o 68.6, 2am 57.6, 2i 46.4, 2p 6.7 = 179 s move to F; B keeps ~178 s (2af 26.4, 2aj 32.0, 2f 30.2, 2ak 20.4, 2l 19.0 ... and the
+ * trailing sections 2mn..2aq, which stay in B with the tracked red 2ar.7). Whole groups only; no check changed. */
+var PART_F_GROUPS = ['2o', '2am', '2i', '2p'];
+var PART_B_GROUPS = ['2a', '2b', '2c', '2xo', '2d', '2d2', '2e', '2f', '2g', '2h', '2k', '2l', '2l2',
+  '2m', '2n', '2q', '2r', '2s', '2u', '2v', '2w', '2x2', '2y', '2z', '2aa', '2ab', '2ad',
+  '2ac', '2aj', '2ak', '2af'];
 (function () {
   var claimed = {};
   PART_B_GROUPS.forEach(function (g) { claimed[g] = (claimed[g] || 0) + 1; });
   PART_C_GROUPS.forEach(function (g) { claimed[g] = (claimed[g] || 0) + 1; });
+  PART_F_GROUPS.forEach(function (g) { claimed[g] = (claimed[g] || 0) + 1; });
   var used = {};
   var m, re = /[S]EL[(]'([^']+)'[)]/g, src = fs.readFileSync(__filename, 'utf8');
   src = src.slice(src.lastIndexOf('/* END OF THE SPLIT' + ' TABLES */'));   // only the gated sites below the tables
   while ((m = re.exec(src))) used[m[1]] = (used[m[1]] || 0) + 1;
   Object.keys(used).forEach(function (g) {
     if (!claimed[g]) throw new Error('run_checklist_pwr2: group ' + g + ' is claimed by NO part');
-    if (claimed[g] > 1) throw new Error('run_checklist_pwr2: group ' + g + ' is claimed by BOTH part B and part C');
+    if (claimed[g] > 1) throw new Error('run_checklist_pwr2: group ' + g + ' is claimed by more than one of parts B, C, F');
     if (used[g] > 1) throw new Error('run_checklist_pwr2: group ' + g + ' is gated at ' + used[g] + ' sites');
   });
   Object.keys(claimed).forEach(function (g) {
@@ -127,7 +132,7 @@ function GT_FLUSH() {
   GT_LAST = null;
 }
 function SEL(id) {
-  var run = ALL || (PART === 2 ? PART_C_GROUPS.indexOf(id) >= 0 : PART === 1 && PART_B_GROUPS.indexOf(id) >= 0);
+  var run = ALL || (PART === 2 ? PART_C_GROUPS.indexOf(id) >= 0 : PART === 5 ? PART_F_GROUPS.indexOf(id) >= 0 : PART === 1 && PART_B_GROUPS.indexOf(id) >= 0);
   if (process.env.CK_GRP) run = run && process.env.CK_GRP.split(',').indexOf(id) >= 0;   /* a debugging knob (develop-l): only the named groups; never a baseline */
   if (run) { GT_FLUSH(); GT_LAST = id; GT_T0 = Date.now(); }
   return run;
