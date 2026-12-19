@@ -8,6 +8,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
 
+- **Generator output now trails the turbine valves by a few seconds** (owner rulings 2026-12-18): half the power follows the valve within about 0.25 s, the other half on a 5 s reheater lag; from full power a 100 → 90 MWe step reads 94.4 MWe at 1 s, 91.9 at 5 s. The steam the generator draws, and the whole primary, are unchanged; a turbine trip still reads 0 at once. Generic textbook constants, not Westinghouse figures (`DESIGN_COMPANION` §8.57). Old saves load settled.
+- **The PWR free-play strip chart starts with net reactivity on it**, beside Turbine Load, Reactor Power and Tavg (owner 2026-12-18). `PROFILES.pwr.defaultSeries` in `ui/app.js`; walkthrough presets unchanged. MEASURED: `?engine=pwr2&mmode=free` opens with mwe, power, rho, tavg.
 - **Feedback reports keep the whole session: 8 plant-hours at 1× (was 4), under a 4 MB upload cap (was 2 MB).** `ui/diag_recorder.js` MAX_SAMPLES 14,400 -> 28,800; `worker/src/index.js` MAX_BUNDLE_BYTES and `site/telemetry.js` WIRE_CAP 2 -> 4 MB. MEASURED (`run_diag_bundle` TR-10): a full 28,800-row 14-field PWR2 ring gzips to 3,162 KB, 77 % of the cap; unrounded it is still over (6,789 KB), so the defect check stays live. The Worker was deployed 2026-12-18 (version 6db69263, `verify_worker_deploy` PASS) before this client change ships. Owner: "sends the whole recording instead of cutting it off" / "We might want to increase the public feedback limit as well."
 
 ### Changed — the stuck relief valve's severity now works, and the TMI-2 meltdown walkthrough uses it (2026-11-13)
@@ -43,7 +45,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The pressurizer relief tank (PRT) spray starts by itself at 200 °F (93.3 °C) on the tank's temperature instrument (the PRT HI TEMP line) and stops at 120 °F (48.9 °C).** Owner: *"Could we make it automatic?"* The board's SPRAY button and its PRT caption are removed; the shell's `set_prt_spray` action is gone. Engine commands `prt_spray_auto` / `prt_spray` (manual, only with auto off) remain for scripts and tests.
 - **Measured:** heaters-on LTOP from cold shutdown, spray held off: disc at 144 min; automatic: spray on at 71 min, peak 23.7 psig (0.163 MPa), disc holds. **Safety injection isolates it** (the makeup line is a containment isolation line, Ginna UFSAR Table 6.2; Davis-Besse 1977, TECo ML19322C362: *"quench tank cooling being isolated by the SFAS actuation"*), and resetting SI does not reopen it (Ginna UFSAR §6.2.4.4.1), so a stuck-open PORV's disc is unchanged: TMI-2 start 12.3 min, Davis-Besse 14.1 min (13:02 on its own route).
-- **Declared departure** (DESIGN_COMPANION §8.57): no source says whether the real spray is manual or automatic; WTSM's trigger is 114 °F, but this tank starts at 120 °F.
+- **Declared departure** (DESIGN_COMPANION §8.58): no source says whether the real spray is manual or automatic; WTSM's trigger is 114 °F, but this tank starts at 120 °F.
 - Migration: a save without `prtSprayAuto` loads AUTO and keeps its spray latch; the controller drops it at 120 °F.
 
 ### Fixed — flicker and the time-warp ceiling on a software-rendered computer (owner report, 2026-12-18)
