@@ -567,6 +567,18 @@ T.push(test('Chat — story clock, time-skip divider and the CHAT_LOG_CAP ring (
   ck('the oldest were evicted (FIFO)', x.it.chatLog[0].learning,
     x.it.chatLog[0].learning === 'line 100', 'line 100');
   ck('rev advanced — the UI change key', x.it._chatRev > revBefore, x.it._chatRev > revBefore, '> ' + revBefore);
+  // The monotonic count the UI indexes by (chatcap): the log stays 300 long, the total keeps climbing.
+  ck('total counts every line ever logged (4 + 400), not the capped length', x.it._chatTotal, x.it._chatTotal === 404, '404');
+  var sv = JSON.parse(JSON.stringify(x.it.saveState()));
+  ck('the total rides in saveState', sv.chat_total, sv.chat_total === 404, '404');
+  RD.SCENARIOS = RD.SCENARIOS || {}; RD.SCENARIOS.__m6chat = x.it.scenario;   // loadState re-resolves the scenario by id
+  var y = instrWith(null);
+  y.it.loadState(sv);
+  ck('a restored save keeps the total', y.it._chatTotal, y.it._chatTotal === 404 && y.it.chatLog.length === 300, '404');
+  delete sv.chat_total;
+  y.it.loadState(sv);
+  ck('an old save (no total) migrates: total = the log it holds', y.it._chatTotal, y.it._chatTotal === 300, '300');
+  delete RD.SCENARIOS.__m6chat;
 }));
 
 // -------- report --------
