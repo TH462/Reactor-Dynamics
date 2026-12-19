@@ -43,6 +43,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc3] — 2026-12-19
 
+### Tests — a drifted wall-clock timing gate re-runs once alone (2026-12-19)
+
+- `test/run_all.js`: BASELINES flag `rerun_alone`; a drifted flagged runner re-runs once after the pool drains and that run is the verdict, both printed, rescues counted in the summary. `verify_paint_strobe` flagged (CI 50497151648: 9.49x beside routes_c's forks). Push guard (`tools/hook_guard_push_merge.js`) passes a plain develop push. `verify_paint_strobe` samples until each side has 15 paints.
+
 ### Fixed — a walkthrough "hold" no longer restarts on one noisy reading (2026-12-19)
 
 - **A held row (`hold_s`) now forgives a spell of 2 plant-seconds or less outside its band** (`InstructorLayer.HOLD_GRACE_S`); it restarts only when the reading stays out past that. Before, ONE reading restarted it: ΔREF's readout noise (sigma 0.17 °C / 0.31 °F on Tavg) made a plant at +1.0 °F, where the raise-power card says to start tapping, against the 1.55 °F edge restart a 120 s hold on every try. The count still starts, and first ticks, only on an in-band reading; a WARP gap and a Rewind still restart it. MEASURED, raise power typical route on 7 seeds: 69.5–73.3 plant-min (was 77.0–88.7); the purpose line now says "About 70 plant-minutes" (was 75).
