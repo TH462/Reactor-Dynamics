@@ -2,7 +2,8 @@
  * tools/hook_guard_push_merge.js — PreToolUse hook on Bash|PowerShell: the push/merge GUARD.
  *
  * WHY THIS EXISTS (2026-10-18). Three owner rules govern what moves between trees and to GitHub:
- *   - never push until he says so            (owner, 2026-09-14 — Blueprint/RULINGS.md "Push")
+ *   - push `develop` whenever it is ready     (owner, 2026-12-12, superseding 2026-09-14's never-push); main,
+ *     tags, other branches and a force still ask
  *   - merging into `develop` is allowed as needed (owner, 2026-12-11, replacing 2026-07-31's never-merge);
  *     only a reset or rebase that rewrites develop, or a force that re-points it, still asks
  *   - the overflow lanes are LOCAL: never push `workbench` / `backshop`      (owner, 2026-07-31)
@@ -40,7 +41,8 @@ var cp = require('child_process');
 var fs = require('fs');
 var path = require('path');
 
-var PUSH_RULE = 'OWNER RULE (2026-09-14): never push until he says so — "Let\'s change the rule to ' +
+var PUSH_RULE = 'This push is not a plain push of develop (main, a tag, another branch, or a force). Develop pushes need no ' +
+  'prompt (owner, 2026-12-12); OLD RULE kept for the rest (2026-09-14): never push until he says so — "Let\'s change the rule to ' +
   'don\'t push until I tell you to." A clean tree and a green gate are not permission. Approve ' +
   'here only if he has asked for this push.';
 var LANE_RULE = 'OWNER RULE (2026-07-31): the overflow lanes are LOCAL — "I don\'t want the workbench ' +
@@ -263,6 +265,13 @@ function scan(cmd, ctx) {
           var cur = ctx.checkedOut || branchOf(dir);
           if (cur && LANE.test(cur)) return { d: 'deny', r: LANE_RULE };
         }
+        /* develop passes (owner, 2026-12-12, superseding 2026-09-14's never-push: "push develop whenever it is
+         * ready" — RULINGS.md). A non-force push whose every destination is develop needs no prompt; until
+         * 2026-12-19 this still asked, and a night of work sat at the prompt waiting for a yes already given. */
+        var forced = g.args.some(function (a) { return a === '--tags' || a === '--follow-tags' || a === '-f' || a === '--force' || /^--force-with-lease/.test(a) || /^\+/.test(a); });
+        var dests = pt.dests.slice();
+        if (pt.needsHead) dests.push(ctx.checkedOut || branchOf(dir) || '');
+        if (!forced && dests.length && dests.every(function (d) { return /^develop$/i.test(d); })) return null;
       }
       return { d: 'ask', r: PUSH_RULE };
     }

@@ -77,8 +77,8 @@ isolates nothing; only a separate tree does. Full protocol: `Blueprint/LANES.md`
 - **Push `develop` whenever it is ready** (owner, 2026-12-12; supersedes 2026-09-14's never-push):
   no permission needed. `main` stays a release. A push still triggers the aggregate gate (below).
 - **THE LANES ARE LOCAL — never push `workbench` or `backshop`** (owner, 2026-07-31); GitHub
-  carries only `main` and `develop`. `tools/hook_guard_push_merge.js` asks on a push or a
-  develop-moving merge and denies a lane push; approval in the prompt is his permission.
+  carries only `main` and `develop`. `tools/hook_guard_push_merge.js` passes a plain develop push,
+  asks on main, tags, a force or a develop rewrite, and denies a lane push.
 - Starting on an overflow lane: `git merge --ff-only develop`, else a real `git merge develop`.
   Guaranteed newest-at-top conflicts: `CHANGELOG.md`, `Diagnostic/TUNING_LOG.md`,
   `Blueprint/BUILD_DECISIONS.md`, the `BASELINES` map in `test/run_all.js` — keep both sides, then
