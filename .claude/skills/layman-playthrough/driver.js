@@ -47,6 +47,8 @@ for (const d of [CMD, OUT, SHOT]) if (!fs.existsSync(d)) fs.mkdirSync(d, { recur
 (async () => {
   const browser = await chromium.launch(EDGE ? { executablePath: EDGE, headless: true } : { headless: true });
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+  // 2026-12-19: the page used to start at about:blank and the reviewer had to find the shell itself.
+  await page.goto('file://' + path.join(REPO, 'ui', 'shell.html') + '?engine=pwr2');
   page.on('pageerror', e => fs.appendFileSync(path.join(ROOT, 'pageerrors.log'), String(e) + '\n'));
   fs.writeFileSync(path.join(ROOT, 'driver_ready.txt'), 'ready ' + new Date().toISOString() + ' repo=' + REPO);
 
