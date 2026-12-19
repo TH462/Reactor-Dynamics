@@ -381,7 +381,8 @@
  *           and every tap re-locks it; `still_s` delays only the tick.
  *   accs[].hold_s OPTIONAL seconds (`pwr_raise_power` 4-9, 2026-12-14-develop-l) — the row's OWN
  *           reading must meet it continuously that long (`InstructorLayer.applyHold`): a band
- *           HELD, not touched. A broadcast gap over hold_s / 4 or a Rewind restarts the count.
+ *           HELD, not touched. A broadcast gap over hold_s / 4 or a Rewind restarts the count, and so
+ *           does a spell out of band past HOLD_GRACE_S (2 plant-s); a shorter one is readout noise (2026-12-19).
  *   NOTHING ELSE IS A STEP FIELD. `target` and `control` are the two-column lines above;
  *           `next`, `guard`, `precond`, `outcome`, `outcome_guard`, `prereq`, `cautions`,
  *           `from`, `category`, `manual_ref` and `narrative` are PROCEDURE-level, not per step.
@@ -3246,7 +3247,7 @@
     {
       id: 'pwr_raise_power', category: 'power', manual_ref: 'PWR-N07', next: 'pwr_hold_power', next_alt: 'pwr_lower_power',
       title: 'Mode 1, At Power — power ascension to 100 %',
-      purpose: 'Take the plant from low power to full power in stages. The turbine leads, rods follow: raise LOAD, then tap the rods to bring ΔREF on ROD CONTROL back within ±1.5 °F and hold it there. About 75 plant-minutes.',
+      purpose: 'Take the plant from low power to full power in stages. The turbine leads, rods follow: raise LOAD, then tap the rods to bring ΔREF on ROD CONTROL back within ±1.5 °F and hold it there. About 70 plant-minutes.',
       from: 'low_power',
       prereq: ['Reactor critical: REACTOR POWER above 9 % (auto-checked).', 'Turbine on line: OUTPUT above 5 MW (auto-checked).', 'IR HIGH FLUX and PR HIGH (LOW SETPT) both read BLOCKED on the TRIP BLOCKS panel, from the startup walkthrough.'],
       precond: [
@@ -3517,17 +3518,17 @@
            * for a first pull 120 s late. 10 -> 15 MWe cannot: hands off for 30 plant-min, level bottoms 20.8 % (menu) and 19.2 %
            * (chain, which starts at 542 degF). The second move then starts from a warmer, fuller plant. */
           /* #870 review M-4: ON PROGRAM FIRST. The chain arrives at 542 degF against a 550 program, so the ΔREF row below was true
-           * before LOAD was touched. `overtaken`: the player who set LOAD ahead of it. */
-          /* #960 (2026-12-18): HELD 2 plant-minutes before LOAD moves. The chain arrives 8 degF cold; 4a's pulls are still
-           * warming the water when the band is first touched, so a one-step difference in the pull (14 vs 13 steps, inherited
-           * from the startup leg) sent ΔREF to +4.56 degF after LOAD (the `overtaken` relief) and Tavg to 570.7 degF. Held, the
-           * overshoot shows and is tapped back BEFORE LOAD, and the next row starts from a still plant. */
-          accs: [{ p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, hold_s: 120, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
+           * before LOAD was touched. `overtaken`: the player who set LOAD ahead of it.
+           * NOT HELD (2026-12-19, lane/holdgrace; #960's hold_s 120 of e99d3575 retired). Held, the card's INSERT taps chase
+           * the cold chained plant's overshoot before LOAD moves: power 6.3-7.8 % (under P-10, 8 %), the IR HIGH FLUX block
+           * revoked, the LOAD raise trips at 25 % on 6 of 10 seeds. Unheld: 10/10 complete, power low 9.4-9.5 %, the price is
+           * ΔREF up to +13.4 degF after LOAD and HEATUP RATE HI on 6/10 (an alarm, not a trip). TUNING_LOG 2026-12-19-develop-b. */
+          accs: [{ p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 10.5, label: 'LOAD was already raised' },
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF'],
-                   ask: 'Bring ΔREF on ROD CONTROL within ±1.5 °F and hold it there for 2 plant-minutes before LOAD moves: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
+                   ask: 'Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
                    note: 'ΔREF is how far AVG COOLANT TEMPERATURE sits from its program: below zero is too cold. Automatic rod control keeps the same band: it starts the rods at 1.5 °F off program and stops them at 1.0 °F.',
-                   wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
+                   wait_speed: 5, label: 'ΔREF within ±1.5 °F' },
                  { cmd: { action: 'set_load_target', mwe: 15 },
                    hl: ['Load Setpoint'],
                    ask: 'Set LOAD to 15 MW.',
