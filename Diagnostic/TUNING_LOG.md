@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-19-develop-a (merge of cklsplit, chatcap, chatter; push of 1.11.3-rc2)
+
+- **Trap: a split runner keeps its parent's CI wall.** `test/ci_times.json` held run_checklist_pwr2 at 1947 s (A+E) after the split, so `run_ci_shards` stayed red (worst shard 1947 > 1890 s). `tools/refresh_ci_times.js --drop run_x.js=reason` now removes it and logs it in `source.dropped`; the runner falls back to BASELINES `secs` (1000) until CI measures it.
+- **The 3 s dump lag (#960) moved two fixtures.** WT-3j: post-trip pressure runs 11.5 psi (0.079 MPa) lower with the lag (2136.8 vs 2148.1 psia at +360 s, 2150.9 vs 2162.1 at +440 s), recovering about 0.19 psi/s, so PZR PRESS LOW (14.82 MPa, 2149 psia) clears at +440 s instead of +380 s: a small offset on a slow recovery, not an amplified defect (MEASURED, tau 3 vs 0). Fixture 420 -> 480 s. verify_telemetry_ui: tell row 49 s (ride 45 -> 55 s); the outside break's 'stable' row ticks at 1619 s with SHUT at 55 s (cap 1500 -> 1800 s; the start says 'by 28 min').
+- Aggregate 168/168 at baseline on ac01cd55; pushed; CI run 50477520108.
+
 ## Session log — 2026-12-18-develop-i (lane/chatter: #960 content re-measured after the 3 s dump positioner lag)
 
 - Method: every red adjudicated by A/B on the merged tree (`positioner_tau_s` 3 vs 0, same seeds); all five runners are green at 0, so every red below is the lag.
