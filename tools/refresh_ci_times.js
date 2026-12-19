@@ -26,6 +26,12 @@
  * log shows finished — run this on the tree that ran, or on one with the same runners.
  *
  * Several logs: `--log a --log b` (or run ids) are applied OLDEST FIRST, each merging over the last.
+ *
+ * DROP (2026-12-18, part E split of run_checklist_pwr2): `--drop run_x.js[=reason]` removes a runner whose CI
+ * time no longer describes it — a runner split in two keeps the parent's whole wall (1947 s) until CI runs the
+ * halves, and the planner would place a 1000 s runner as a 1947 s one. Dropped runners fall back to their
+ * BASELINES `secs` hint; each drop is recorded in source.dropped. Usable alone (no log) or with logs: a log
+ * applied in the same call that shows the runner again wins (it is a fresh measurement), so the drop is a no-op.
  */
 'use strict';
 var fs = require('fs');
@@ -37,12 +43,13 @@ var OUT = path.join(ROOT, 'test', 'ci_times.json');
 
 var argv = process.argv.slice(2);
 var dry = argv.indexOf('--dry') >= 0;
-var sources = [];
+var sources = [], drops = [];
 for (var ai = 0; ai < argv.length; ai++) {
   if (argv[ai] === '--log' && argv[ai + 1]) sources.push({ log: argv[++ai] });
+  else if (argv[ai] === '--drop' && argv[ai + 1]) { var dm = /^([^=]+)(?:=(.*))?$/.exec(argv[++ai]); drops.push({ runner: dm[1], reason: dm[2] || '' }); }
   else if (/^\d+$/.test(argv[ai])) sources.push({ run: argv[ai] });
 }
-if (!sources.length) { console.log('usage: node tools/refresh_ci_times.js <run-id>|--log <file> [...more, oldest first] [--dry]'); process.exit(2); }
+if (!sources.length && !drops.length) { console.log('usage: node tools/refresh_ci_times.js <run-id>|--log <file> [...more, oldest first] [--drop run_x.js[=reason]] [--dry]'); process.exit(2); }
 
 var table = {}, prevSource = null;
 try { var old = JSON.parse(fs.readFileSync(OUT, 'utf8')); table = old.secs || {}; prevSource = old.source || null; } catch (e) { /* first run */ }
@@ -50,7 +57,8 @@ var discovered = fs.readdirSync(path.join(ROOT, 'test'))
   .filter(function (f) { return /^(run|verify)_.*\.js$/.test(f) && f !== 'run_all.js'; }).sort();
 var finished = {};   // runner -> true once a finished time is in the table (this refresh or before it)
 Object.keys(table).forEach(function (f) { finished[f] = !(prevSource && (prevSource.unfinished || []).some(function (u) { return (u.runner || u) === f && !u.ignored; })); });
-var unfinishedOut = [], runs = [], lastN = null;
+var unfinishedOut = [], runs = [], lastN = null, seenInLogs = {};
+var droppedOut = (prevSource && prevSource.dropped || []).slice();
 
 sources.forEach(function (src) {
   var text = src.log ? fs.readFileSync(src.log, 'utf8')
@@ -65,7 +73,7 @@ sources.forEach(function (src) {
     console.log(label + ' shard ' + k + '/' + s.n + ': ' + s.done.length + ' of ' + s.count + ' finished, gate step ' +
       ((s.t1 - s.t0) / 1000).toFixed(0) + ' s');
   });
-  Object.keys(r.times).forEach(function (f) { table[f] = r.times[f]; finished[f] = true; });
+  Object.keys(r.times).forEach(function (f) { table[f] = r.times[f]; finished[f] = true; seenInLogs[f] = true; });
   var unf = keys.filter(function (k) { return r.shards[k].count != null && r.shards[k].done.length < r.shards[k].count; });
   var unseen = discovered.filter(function (f) { return !(f in r.times); });
   if (unf.length === 1) {
@@ -81,13 +89,25 @@ sources.forEach(function (src) {
   } else if (unf.length > 1) console.log('  shards ' + unf.join(', ') + ' unfinished; unseen runners keep their previous value');
 });
 
+drops.forEach(function (d) {
+  if (seenInLogs[d.runner]) { console.log('  drop ' + d.runner + ': a log in this call measured it (' + table[d.runner] + ' s) — kept'); return; }
+  if (!(d.runner in table)) { console.log('  drop ' + d.runner + ': not in the table — nothing to drop'); return; }
+  console.log('  drop ' + d.runner + ': ' + table[d.runner] + ' s removed; falls back to BASELINES secs');
+  droppedOut.push({ runner: d.runner, was: table[d.runner], refreshed: new Date().toISOString().slice(0, 10), reason: d.reason });
+  delete table[d.runner];
+});
+// A drop is history only while the runner is still absent: once a log measures it again, forget the drop.
+droppedOut = droppedOut.filter(function (d) { return !(d.runner in table); });
+
 var sorted = {};
 Object.keys(table).filter(function (f) { return discovered.indexOf(f) >= 0; }).sort().forEach(function (f) { sorted[f] = table[f]; });
 
 var out = {
   note: 'CI wall seconds per runner on the 3-way pool, written by tools/refresh_ci_times.js; ' +
         'run_all --shard partitions on these (BASELINES secs is the fallback). Refresh after a CI run, never hand-edit.',
-  source: { runs: runs, refreshed: new Date().toISOString().slice(0, 10), shards: lastN, unfinished: unfinishedOut },
+  source: runs.length
+    ? { runs: runs, refreshed: new Date().toISOString().slice(0, 10), shards: lastN, unfinished: unfinishedOut, dropped: droppedOut }
+    : Object.assign({}, prevSource || {}, { dropped: droppedOut }),
   secs: sorted
 };
 console.log(Object.keys(sorted).length + ' runners in the table, ' +

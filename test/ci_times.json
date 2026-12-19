@@ -6,7 +6,15 @@
   ],
   "refreshed": "2026-12-19",
   "shards": 8,
-  "unfinished": []
+  "unfinished": [],
+  "dropped": [
+   {
+    "runner": "run_checklist_pwr2.js",
+    "was": 1947,
+    "refreshed": "2026-12-19",
+    "reason": "split 2026-12-18 (part E); 1947 s was A+E"
+   }
+  ]
  },
  "secs": {
   "run_arcade_engine.js": 97.8,
@@ -18,7 +26,6 @@
   "run_chart_buckets.js": 51.8,
   "run_chart_math.js": 0,
   "run_checklist.js": 8.7,
-  "run_checklist_pwr2.js": 1947,
   "run_checklist_pwr2_b.js": 1081.3,
   "run_checklist_pwr2_c.js": 743.9,
   "run_checklist_pwr2_d.js": 656,
