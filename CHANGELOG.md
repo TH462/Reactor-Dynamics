@@ -43,6 +43,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc5] — 2026-12-19
 
+### Tests — checklist part B split, part F added (2026-12-19)
+
+- `test/run_checklist_pwr2_f.js` (new): section-2 groups 2o, 2am, 2i, 2p moved out of part B (CI wall 2076 s > the 1890 s shard bound). B 215 -> 186 checks, F 29; the tracked red 2ar.7 (#950) stays in B. `ci_times.json` entry for B dropped.
+
 ### Tests — a drifted wall-clock timing gate re-runs once alone (2026-12-19)
 
 - `test/run_all.js`: BASELINES flag `rerun_alone`; a drifted flagged runner re-runs once after the pool drains and that run is the verdict, both printed, rescues counted in the summary. `verify_paint_strobe` flagged (CI 50497151648: 9.49x beside routes_c's forks). Push guard (`tools/hook_guard_push_merge.js`) passes a plain develop push. `verify_paint_strobe` samples until each side has 15 paints.
