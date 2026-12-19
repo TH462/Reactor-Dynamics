@@ -489,3 +489,7 @@ and a quote.
 - **The standard PWR's free-play strip chart starts with net reactivity on it, beside Turbine Load, Reactor Power and Tavg.**
   *(OWNER RULING, 2026-12-18: "I want the plant to start in free play showing reactivity on the strip chart as well")*.
   `PROFILES.pwr.defaultSeries` in `ui/app.js`; walkthrough trend presets are unchanged.
+- **Lab efficiency rules adopted: notices answered only when a decision or the owner's wait changes; fresh builder past ~150k tokens; Haiku for mechanical work, Sonnet critics on low-risk lanes; re-checks read only the new diff; `tools/precritic.js` before every critic; a waiting full aggregate holds back new lab steps; sessions start in `~/dev/Reactor_Dynamics`.**
+  *(OWNER RULING, 2026-12-18: "Let's impliment the improvements" — given to a ranked list drawn from the Atomic Sandbox's
+  2026-11-08 to 2026-12-03 token and time decisions (`~/dev/Project_Gadget/lab/wiki/02 Decisions/`).)* Item 5 (the shared lock)
+  offered slots or windows without a pick; the agent chose a priority wait instead, as `tools/heavy_lock.js` records.

@@ -29,6 +29,31 @@ var QUIET_FILE = path.join(HOME, 'dev', 'Project_Gadget', 'scratch', 'quiet-wind
 var QUIET_DEFAULT = '05:00-05:45 15:00-16:20';
 var POLL_MS = 30000;
 
+/* PRIORITY WAIT (owner, 2026-12-18: "Let's impliment the improvements"; RULINGS.md). The lab holds the lock across its
+ * shared steps and re-takes it after each 120 s gap, so a full aggregate waited ~90 min on 2026-12-18 (18:07 to past
+ * 20:46). labstep.sh already has the answer for its own exclusive steps: a pid in `<slots>.exclusive` means "an exclusive
+ * step is waiting: no new shared step starts" (labstep.sh line 30), and its reap() removes the file once that pid is
+ * gone. While the LAB holds the lock, a waiting full run writes its pid there (under labstep's mutex, only if the file
+ * is absent, so a lab exclusive step's own claim is never overwritten). Running lab steps finish; none start; the lock
+ * frees; we take it. Ours is removed when we take the lock or exit. Hermes holding the lock: no marker (not its file). */
+var SLOTS = path.join(HOME, 'dev', 'Project_Gadget', 'scratch', 'labslots');
+var PENDING = SLOTS + '.exclusive', MX = SLOTS + '.mx';
+function withMutex(fn) {
+  for (var n = 0; n < 50; n++) {
+    try { fs.mkdirSync(MX); } catch (e) { if (e.code === 'EEXIST') { cp.spawnSync('sleep', ['0.2']); continue; } return false; }
+    try { fn(); } finally { try { fs.rmdirSync(MX); } catch (e) { /* gone */ } }
+    return true;
+  }
+  return false;   /* a mutex we could not get in 10 s: skip this poll, try the next */
+}
+function claimPriority() {
+  if (!fs.existsSync(path.dirname(SLOTS))) return;
+  withMutex(function () { if (!fs.existsSync(PENDING)) fs.writeFileSync(PENDING, process.pid + '\n'); });
+}
+function dropPriority() {
+  try { if (fs.readFileSync(PENDING, 'utf8').trim() === String(process.pid)) withMutex(function () { fs.rmSync(PENDING, { force: true }); }); } catch (e) { /* none */ }
+}
+
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function enabled() {
   if (process.env.RD_HEAVY_LOCK === '0' || process.env.CI) return false;
@@ -94,10 +119,12 @@ async function take(opts) {
     try { fs.mkdirSync(LOCK); } catch (e) {
       if (e.code !== 'EEXIST') throw e;
       once('h' + readWho().slice(0, 40), '  heavy-run: waiting — ~/dev/heavy-run.lock held by: ' + (readWho() || '(no who file)'));
+      if (/^lab main session/.test(readWho())) { claimPriority(); once('p', '  heavy-run: priority claimed — no new lab step starts; waiting for the running ones'); }
       await sleep(POLL_MS); continue;
     }
+    dropPriority();
     held = true;   /* handlers BEFORE the `who` write, so a failed write still releases (critic LOW 1) */
-    process.on('exit', release);
+    process.on('exit', function () { dropPriority(); release(); });
     ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach(function (sig) { process.on(sig, function () { release(); process.exit(143); }); });
     var endT = new Date(Date.now() + (opts.spanS || 1500) * 1000);
     fs.writeFileSync(path.join(LOCK, 'who'), 'Reactor Dynamics run_all pid ' + process.pid + ' (full aggregate) since ' + new Date().toString() +

@@ -20,7 +20,10 @@ Rules:
   player. Style preferences are not findings — a critic asked for gaps always finds some, and
   chasing every one over-engineers.
 - On a second or later round: first confirm each prior finding is actually fixed (re-test, do not
-  read the builder's word for it), then look for regressions the fixes introduced.
+  read the builder's word for it), then look for regressions the fixes introduced. Read only the
+  diff since your last round plus your own notes; do not re-review what you already passed (owner,
+  2026-12-18).
+- Before round one, run `node tools/precritic.js <base>` and treat each flag as a question.
 
 Report, briefly:
 1. Findings ranked HIGH / MEDIUM / LOW, each with `file:line` evidence, a concrete failure
