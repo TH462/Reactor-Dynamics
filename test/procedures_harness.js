@@ -409,7 +409,7 @@
         if (!g || g.moving) return;
         function tap(n) { issue({ action: 'rod_nudge', group_id: gid, steps: n, speed: 'normal' }); trim.lastT = now; }
         if (en.p === 'control_bank_steps' && /above \d+, tap INSERT until it does/.test(ask)) { if (g.steps >= en.v) tap(-1); return; }
-        if (!/ΔREF/.test(ask) || !/tap (?:WITHDRAW|INSERT)/.test(ask) || /Leave the rods/.test(ask)) return;
+        if (!/ΔREF/.test(ask) || !/tap (?:WITHDRAW|INSERT)/.test(ask) || /Leave the rods/.test(ask)) return;   /* case-sensitive ON PURPOSE (#962): raise 4d's "Leave the rods alone" is a hands-off row; 4a's lowercase "leave the rods while BORON CHEM falls" still carries an INSERT rule the player works */
         if (now - trim.lastT < 60) return;
         var x = (s.instruments || {}).tavg_tref_dev; x = x && typeof x === 'object' ? x.value : x;
         if (typeof x !== 'number' || !isFinite(x)) return;

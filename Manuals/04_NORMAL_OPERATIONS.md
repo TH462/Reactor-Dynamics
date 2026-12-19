@@ -527,7 +527,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   is a hold after OUTPUT arrives, not a limit during the climb.
 - **Expect more INSERT than WITHDRAW early.** The boron dilution started before the first stage warms the water too: measured
   on the typical route, the 30 MWe stage takes about 56 steps out and 82 in. So below the band before the first LOAD move,
-  leave the rods and let the dilution bring the water up: measured from the startup walkthrough,
+  leave the rods while BORON CHEM falls and let the dilution bring the water up: measured from the startup walkthrough,
   ΔREF reads about −8 °F (−4.4 °C) and reaches the band in about 5 plant-minutes. Withdrawing on top of the dilution left
   the water still climbing when LOAD went in, the lag after LOAD never showed, and the stage's warm-up raised HEATUP RATE HI
   on 6 of 10 runs.
