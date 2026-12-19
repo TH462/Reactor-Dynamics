@@ -41,6 +41,7 @@ if (INJ === 'o_band') RO[ix(RO, 'tell')][3].done.and.push({ p: 'steam_out_total'
 if (INJ === 'o_stop_early') RO[ix(RO, 'stop')][3].done = { id: 'stop', p: 'msiv_open', v: false, after: 'msiv' };
 if (INJ === 'o_inside') DO.events[0].commands[0].failure_id = 'steam_line_break_upstream';
 if (INJ === 'i_sev100') DI.events[0].commands[0].severity = 1.0;
+if (INJ === 'i_no_peak') delete RI[ix(RI, 'over')][3].done.peak;   // critic 2026-12-18 L1: the peaked grade dropped -> ticks at the 45 psig crossing, minutes early
 if (INJ === 'i_sev3') DI.events[0].commands[0].severity = 0.03;   // a break too small to overcool 300 degF in 30 min
 if (INJ === 'i_outside') DI.events[0].commands[0].failure_id = 'steam_line_break';
 if (INJ === 'i_no_live') delete RI[ix(RI, 'afw')][3].done.live;

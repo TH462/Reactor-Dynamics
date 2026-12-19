@@ -56,10 +56,13 @@
             { done: { id: 'afw', p: 'afw_pump_running', v: true, live: true, after: 'rise', and: { p: 'afw_blocked', v: false } }, hl: ['AFW', 'AFW — Block Valve'] }],
           // MEASURED: peak 48.9 psig (0.439 MPa abs) at 7:23-7:24, both seeds; the row ticks at 48.8 psig (0.438 MPa abs) on the
           // flat top (critic: it ticked at 49 psig, 2 min early). #960 (2026-12-18), MEASURED A/B on one tree: dump positioner
-          // lag 0 s, peak 49.4 psig at 7:22; 3 s, 48.9 at 7:23 (the post-trip dumps close more slowly; mechanism INFERRED). Row 49.3 -> 48.8. Structural heat sinks (#799) and the 0 psig start (owner
+          // lag 0 s, peak 49.4 psig at 7:22; 3 s, 48.9 at 7:23 (the post-trip dumps close more slowly; mechanism INFERRED). Row 49.3 -> 48.8, then (critic
+          // 2026-12-18 L1, two retunes had stranded it) re-graded as PEAKED: over 45 psig and fallen 0.05 psi below its own maximum.
+          // MEASURED 7:54-7:57 on seeds 42 / 7 / 1 / 3 with the MSIV at 5 s, 60 s and hands off (peaks 48.86-48.88 at 7:23-7:24,
+          // 57.07 at 7:29 with the MSIV at 5 s), printed 8 min (was 7). Structural heat sinks (#799) and the 0 psig start (owner
           // 2026-12-15): under the 60 psig design (was 62.7 psig at 8:41). MSIV at 5 s: 59.0 psig at 7:28.
-          ['7 min', 'Containment peaks near 49 psig.', 'Under its 60 psig design.',
-            { done: { id: 'over', p: 'containment_pressure_mpa', min: 0.43779, after: 'rise' }, hl: ['Containment Pressure'] }],
+          ['8 min', 'Containment peaks near 49 psig.', 'Under its 60 psig design.',
+            { done: { id: 'over', p: 'containment_pressure_mpa', min: 0.41160, peak: 0.000345, after: 'rise' }, hl: ['Containment Pressure'] }],
           // MEASURED 13:37 under 45 psig (0.412 MPa absolute). (#799, 0 psig start; was under 60 psig at 12:54)
           ['14 min', 'Containment falls under 45 psig.', 'Spray and fan coolers.',
             { done: { id: 'fall', p: 'containment_pressure_mpa', max: 0.41160, after: 'over' }, hl: ['Containment Pressure'] }],

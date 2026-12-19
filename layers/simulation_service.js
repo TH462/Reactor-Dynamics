@@ -513,8 +513,8 @@
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
     var done = ss.done || (ss.done = []), ids = {}, rows = [], now = at != null ? at : this.simTime, held = this._startHeld || (this._startHeld = {});
-    var share = this._startShare || (this._startShare = {});
-    if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
+    var share = this._startShare || (this._startShare = {}), peak = this._startPeak || (this._startPeak = {});
+    if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; peak = this._startPeak = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
     def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
     var eng = this.engine, ctlC = null, ctl = function () { return ctlC || (ctlC = (eng && eng.getControlState && eng.getControlState()) || {}); };
     /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
@@ -554,6 +554,14 @@
         for (var k = 0; k + 1 < hs.length; k++) if (hs[k][1]) on += hs[k + 1][0] - Math.max(hs[k][0], now - w);
         // ...and true NOW (layman pass 2026-12-15: the row ticked with the tile reading 100, in the 20 % the share allows)
         ok = ok && now - hs[0][0] >= w - 1e-6 && on >= d.share[0] * w - 1e-6;
+      }
+      /* `peak: delta` (critic 2026-12-18, #960): the condition held and the row's own value has since fallen `delta` (its units)
+       * below the highest it read while held -- "peaked", not "reached N", so a retune that moves the peak a tenth of a psi
+       * cannot strand it. Not saved: after a load or rewind the running maximum starts again from the loaded value. */
+      if (d.peak && at < 0) {
+        var pvl = (d.ch === 'instr' ? ins : ts || {})[d.p];
+        if (!ok) delete peak[i];
+        else { peak[i] = peak[i] == null ? pvl : Math.max(peak[i], pvl); ok = pvl <= peak[i] - d.peak; }
       }
       if (ok && at < 0) done.push(i);
       else if (!ok && at >= 0 && d.live) drop.push(i);
