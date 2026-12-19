@@ -5483,16 +5483,18 @@
        * its box) sat over the SCRAM row (215..260): 83 % of it under the ROD MG button, and its HI/LO box ran onto SCRAM.
        * The title band cannot take it (the title ends x 441, the alarm box starts x 428). So the band 213..230 is the
        * readout's and SCRAM / ROD MG start at 232, giving up 7 px of height (45 -> 38, one line per caption); the bank
-       * panels start at 275 (5 px under the row) and give up header slack (26 -> 20) and 2 px per button (30 -> 28).
+       * panels start at 275 (5 px under the row) and give up header slack (26 -> 20) and 3 px per button (30 -> 27, tops 297 / 329, so the panel title keeps clear of WITHDRAW).
        * INSERT still ends 356, so the speed row (362), the bottom row (388), the card bottom (425) and their 6/6/7 gaps
        * (the 2026-08-02 equal-spacing ask, pinned by pwr_board_selftest) are untouched. */
-      imrqr8ecji6: { props: { width: 116, top: 232, height: 38 } },
+      imrqr8ecji6: { props: { width: 116, top: 232, height: 38, fontSize: 16 } },
+      /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
+      imrr1gwi93j: { props: { top: 422 } },
       imrpk3wvydp: { props: { top: 275, height: 85 } },
       imrpny66npx: { props: { top: 275, height: 85 } },
-      imrpk6qzjq8: { props: { top: 295, height: 28 } },
-      imrpk79mwng: { props: { top: 328, height: 28 } },
-      imrpnyaxsb3: { props: { top: 295, height: 28 } },
-      imrpnyf37ju: { props: { top: 328, height: 28 } },
+      imrpk6qzjq8: { props: { top: 297, height: 27 } },
+      imrpk79mwng: { props: { top: 329, height: 27 } },
+      imrpnyaxsb3: { props: { top: 297, height: 27 } },
+      imrpnyf37ju: { props: { top: 329, height: 27 } },
       imrpk8169ds: { props: { top: 362 } },
       imrpk8grvcz: { props: { top: 362 } },
       imrpk8kjsjs: { props: { top: 362 } },
