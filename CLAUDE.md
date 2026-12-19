@@ -254,8 +254,7 @@ any runtime load.
 
 ## Running the tests
 
-Plain Node runners, no framework, no `package.json`; `require()` only executes each
-global-namespace file into `globalThis.RD`.
+Plain Node runners, no framework, no `package.json`.
 
 ```
 node test/run_all.js            # THE AGGREGATE GATE — every run_*/verify_* runner vs BASELINES
@@ -273,9 +272,8 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
 - **The full aggregate takes `~/dev/heavy-run.lock`** (owner, 2026-12-17; the Mac's shared protocol
   with Atomic Sandbox and Hermes, `tools/heavy_lock.js`): it may wait for the lab's gap, the memory
   budget or a quiet window; `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
-- Per-runner times in a parallel run are contention, not cost; locally the wall is the longest
-  runner (~14 min). CI is a 7-way `--shard=i/7` matrix whose fan-in job is named exactly
-  `aggregate-gate`. **Watch every push's run to the end; fix a red before new work** (owner,
+- CI is an 8-way `--shard=i/8` matrix (fan-in `aggregate-gate`); shards plan from
+  `test/ci_times.json` (`node tools/refresh_ci_times.js <run>`). **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why
   `run_ops` is not full-stack (#209), CI costs, and how to take a number:
@@ -299,14 +297,18 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   `LANES.md` §9). No agent where no judgement is needed and the facts are in hand. A brief carries
   constraints and numbers, not rationale. Never cut the re-measurement pass, the injection proof
   on every added check, or the agent saying what it did not verify. Worked cases: `SOP.md` §6.
+- **Lab efficiency rules** (owner, 2026-12-18): reply to an agent notice only when a decision or
+  his wait changes; a builder past ~150k tokens writes a handoff note and a fresh one continues;
+  Haiku runs mechanical work (gates, refreshes), a Sonnet critic takes low-risk lanes (tests,
+  docs, tooling); a re-check reads only the diff since its last round; `node tools/precritic.js`
+  runs before every critic. Start sessions in `~/dev/Reactor_Dynamics`, never the Synology copy.
 - **Context and call economy** (owner, 2026-12-17, adopting the Atomic Sandbox process review of
   2026-12-03: there, 983M tokens in 9 days, about half avoidable). Keep the main session under ~150k
   context; compact at each commit or merge (state lives in the issue and `TUNING_LOG.md`). Batch
   independent reads and greps into one message; read a range once, not in slices. Say nothing on a
   no-change notification. Every brief carries the batch and no-polling lines.
-- **Sonnet by default; Opus where judgement is the work** (owner, 2026-09-18). Well-scoped = the
-  brief already names the files, the interface and the checks; Opus buys an open diagnosis or
-  per-probe adjudication. **Opus drafts prose** the player or owner reads (owner, 2026-09-24);
+- **Sonnet by default; Opus where judgement is the work** (owner, 2026-09-18): an open diagnosis
+  or per-probe adjudication. **Opus drafts prose** the player or owner reads (owner, 2026-09-24);
   transcribing ruled wording stays Sonnet. **Fable judges taste** — design critique, headlines,
   copy voice (owner, 2026-10-13).
 - "Gate X forces Y" is a claim — grep for a ruling on Y first (owner, 2026-09-25). Kill processes
