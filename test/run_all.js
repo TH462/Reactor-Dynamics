@@ -2574,6 +2574,9 @@ async function main() {
   }
 
   var drifted = results.filter(function (r) { return !r.ok; });
+  var rescued = results.filter(function (r) { return r.ok && r.rerun; });
+  if (rescued.length) console.log(C.yellow + '\n' + rescued.length + ' runner(s) passed only on the re-run alone: ' +
+    rescued.map(function (r) { return r.file + ' (first run: ' + r.rerun.first + ')'; }).join('; ') + C.off);
   var reds = results.filter(function (r) { return r.ok && r.base && r.base.code !== 0; });
 
   console.log('');
