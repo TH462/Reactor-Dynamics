@@ -62,6 +62,20 @@ function jaccard(a, b) {
 }
 function words(name) { return name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split('_').filter(Boolean); }
 
+
+// Clauses of a statement's code, split on && and ||; a clause is keyed by its numbers and operators.
+function clauseKeys(cd) { return cd.split(/&&|\|\|/).map(function (c) { return numbers(c) + '|' + operatorList(c).join(' '); }); }
+function count(cd, re) { return (cd.match(re) || []).length; }
+// Why a check statement may now claim less: an old clause is gone or changed, or a looser connective was added.
+function weakened(oldCd, newCd) {
+  var why = [];
+  if (!keepsAll(clauseKeys(oldCd), clauseKeys(newCd))) why.push('a clause changed or went: numbers [' + numbers(oldCd) + '] -> [' + numbers(newCd) + '], operators [' + operatorList(oldCd).join(' ') + '] -> [' + operatorList(newCd).join(' ') + ']');
+  if (count(newCd, /\|\|/g) > count(oldCd, /\|\|/g)) why.push('|| added');
+  if (count(newCd, /(?<!\?)\?(?![.?])/g) > count(oldCd, /(?<!\?)\?(?![.?])/g)) why.push('?: added');
+  if (count(newCd, /!(?!=)/g) > count(oldCd, /!(?!=)/g)) why.push('! added');
+  return why;
+}
+
 // Statements: from a start line, joined until the brackets balance (a multi-line ck( is one statement).
 // text is the original; cd is the per-line code (strings and comments stripped) used for numbers and operators.
 function statements(text, start, round) {
@@ -171,9 +185,7 @@ function fileFlags(file, baseText, headText) {
     });
     if (!twin) { flags.push({ file: file, line: r.n, kind: 'removed-check', text: r.sq.slice(0, 140) }); return; }
     used.add(twin);
-    var why = [];
-    if (!keepsAll(numberList(r.cd), numberList(twin.cd))) why.push('numbers [' + numbers(r.cd) + '] -> [' + numbers(twin.cd) + ']');
-    if (!keepsAll(operatorList(r.cd), operatorList(twin.cd))) why.push('operators [' + operatorList(r.cd).join(' ') + '] -> [' + operatorList(twin.cd).join(' ') + ']');
+    var why = weakened(r.cd, twin.cd);
     if (why.length) flags.push({ file: file, line: twin.n, kind: 'changed-check', text: why.join('; ') + ' — ' + twin.sq.slice(0, 110) });
   });
 
