@@ -418,21 +418,24 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   tank. It holds **OPEN** for 20 s after the last lift, so a valve chattering on a water-solid
   pressurizer reads as lifting rather than blinking. There are no controls on it.  
 
-### 6.4 Relief tank pressure and PRT SPRAY (2026-12-12; spray 2026-12-17)
+### 6.4 Relief tank pressure and its automatic spray (2026-12-12; spray 2026-12-17; automatic 2026-12-18)
 
 - The number drawn **inside the relief tank** on the schematic, in **psig**, measured against the
   containment atmosphere. About **3 psig (0.02 MPa)** normally.  
 - It **climbs while the PORV or a safety passes** and holds after it shuts, unless the spray is
-  on. A climb that keeps going means a relief valve is still open, whatever its lamp says.  
+  running. A climb that keeps going means a relief valve is still open, whatever its lamp says.  
 - At **100 psig (0.69 MPa)** the rupture disc blows: the reading falls to a few psig
   (about **0.1 psig** on a stuck PORV) and containment pressure rises; relief beyond the disc's rating holds it higher. The disc stays blown.  
 - In a break that pressurizes containment the reading goes **negative** and pegs at **−15 psig (−0.10 MPa)**: the gauge reads the tank against the building, and the sealed tank is below it.  
-- **SPRAY**, the button left of the reading (lit while on): sprays cool makeup water into the tank
-  and drains the warm water to the drain tank, so the level holds (WTSM §3.2: *"the tank is cooled
-  by spraying in cool primary makeup water and draining the warm mixture to the reactor coolant
-  drain tank"*). It brings a tank that has taken one design discharge from 200 °F (93.3 °C) to
-  120 °F (48.9 °C) in about an hour. It needs AC power, and it cannot keep up with a relief valve
-  that keeps lifting. Off at every start.  
+- **The spray is automatic; there is no button** (2026-12-18). When the tank's temperature
+  instrument reaches **200 °F (93.3 °C)**, the PRT HI TEMP line, cool makeup water sprays into the
+  tank and the warm water drains to the drain tank, so the level holds (WTSM §3.2: *"the tank is
+  cooled by spraying in cool primary makeup water and draining the warm mixture to the reactor
+  coolant drain tank"*). It stops when the reading is back to **120 °F (48.9 °C)**. A tank that has
+  taken one design discharge takes about an hour from 200 to 120 °F. It needs AC power, **safety injection closes it for the rest of the run** (the makeup line isolates with
+  containment; resetting SI does not reopen it, 12 §7.5), and it cannot keep up with a relief valve that keeps lifting: the tank stays near 146 °F (63.3 °C) while
+  the PORV keeps cycling (12 §7.5). Real plants spray from 114 °F (45.6 °C); this one waits for
+  200 °F, a declared departure (12 §7.5).  
 - **PRT HI TEMP** (06 PWR-A50) comes in when the tank water passes **200 °F (93.3 °C)**. The tank's
   temperature is on the Indications chart (Relief Tank Temp), not on the schematic. Physics: **12** §7.5.  
 
@@ -1247,7 +1250,6 @@ Listed for cross-reference — normal operation never requires typing a command.
 | Charging pump On/Off (§7.1) | `set_charging_pump` | `{running}` |
 | Charging flow (§7.2) | `set_charging_flow` | `{normalized}` |
 | Letdown OPEN / SHUT (§7.3) | `set_letdown` | `{open}` |
-| PRT SPRAY on / off (§6.4) | `set_prt_spray` | `{on}` |
 | CVCS inventory AUTO (§7.4) | `set_cvcs_auto` | `{active}` |
 | PZR heaters (§5.2) | `set_heater` | `{power_pct}` |
 | PZR spray (§5.3) | `set_spray` | `{open}` |
