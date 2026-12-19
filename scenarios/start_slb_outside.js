@@ -39,7 +39,7 @@
             { done: { id: 'trip', p: 'scrammed', v: true, after: 'brk' }, hl: ['Reactor Power'] }],
           // The dumps' shut waits out their trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). No STEAM FLOW band
           // (critic round 2): SHUT pressed early must not strand the row. MEASURED: the gauges at the tick, run_start_slb
-          // section 2 (322 gpm, 0.0 %, 0.00 psig at 0:40; containment starts at 0 psig, owner 2026-12-15). A plain trip with no break reads 29 gpm at 40 s.
+          // section 2 (307 gpm, 0.0 %, 0.00 psig at the 0:49 tick, both seeds: #960's 3 s positioner lag holds the closing dumps over 1 % 9 s longer, was 0:40; containment starts at 0 psig, owner 2026-12-15). A plain trip with no break reads 29 gpm at 40 s.
           ['from 40 s', 'The turbine takes 0 % steam, yet STEAM FLOW stays near 300 gpm.', 'Containment pressure (CTMT) stays near 0 psig, so the break is outside.',
             { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
@@ -65,9 +65,12 @@
             { done: { id: 'feed', p: 'sg_level_pct', max: 38, after: 'adv', and: { p: 'afw_flow_normalized', min: 0.05 } }, hl: ['AFW', 'SG Level'] }],
           // MEASURED post-heat-sinks (2026-12-15, tile channel): 26:52 / 26:58 seeds 42 / 7 at 60x, 27:00 at 1x; MSIV shut at 1:40,
           // 1:00:31 / 45:25 (the layman's 2,071 psi at 28 min was a late MSIV). Earlier: 26:57 both seeds; Tavg 553.1-553.3 degF and SG LEVEL 35.7-35.8 % at 25-30 min.
+          // #960 (2026-12-18), MSIV shut at 1:40, letdown re-opened at its cue: seed 42 sags to 1697 psig, ECCS starts 18:48, the SI
+          // edge sheds the heaters (heater AUTO lit) and pressure sits at 1,550-1,580 psig for 2 h; heater AUTO pressed 30 s later
+          // (19:18): stable 51:06. Seed 7 never reaches SI: stable 50:21. Hence the note's heater cue.
           // 'by 28 min' (layman replay 2026-12-15: at 1x the tile read 2,198 at 27:14, unticked): 2,215-2,217 psi at 28:00 at 1x / 10x / 60x.
-          ['by 28 min', 'PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.', 'With the MSIV shut 40 s late, this takes 45 min to an hour.',
-            { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg'] }]] }],
+          ['by 28 min', 'PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.', 'MSIV shut 40 s late: 45 min to an hour. If heater AUTO lights (safety injection shed the heaters), press it.',
+            { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg', 'Pressurizer Heater — Auto'] }]] }],
       /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, true level 0 at 2:19 both, the tile 0 at 2:23 / 2:24 (critic round 3), hence "by 2½ min". */
       end: 'The MSIV shut at 1 min and stopped the break: PRESSURIZER LEVEL bottomed at 24 % and came back. Left open, the break empties the pressurizer by 2½ min.'
     }

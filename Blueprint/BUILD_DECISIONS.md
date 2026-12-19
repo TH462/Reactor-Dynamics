@@ -45,6 +45,12 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-18-chatter-a — The steam dump positioner is a first-order lag bounded by Ginna's stroke time (#960)
+
+- **Decision:** `STROKE.positioner_tau_s` 3 s [open, bounded]: the modulating positioner moves (1 − e^(−dt/τ)) of the gap per step, capped at the existing 1/`modulate_s` slew. Trip-open is not lagged. Loss-of-load gain unchanged (WAT 05's band; the owner's "soften the gain" declined for want of a source). DESIGN_COMPANION §8.59.
+- **Why:** MEASURED, noise off removes the chatter entirely (524 → 0 reversals); the Tavg channel's noise was passing a pure 10 %/s slew. τ ≤ about 3.7 s keeps a 99 % full stroke inside Ginna's "3 to 20 sec" (17.2 s at 3 s).
+- **Gate:** `run_pwr2_dumpctl` — a plant-free chatter check on the Tavg channel's own noise spec (sd < 1.6 %, < 140 reversals of 0.5 % in 300 s; pure slew 281–312, lag 64–74 over six seeds), a 99 %-stroke-inside-20 s check, and three mutations.
+
 ## 2026-12-18-develop-f — Paint mode: a quarter repeat per paint, and PLAY spends WARP's 70 ms
 
 - **Decision:** once std_pipe latches paint mode (a machine whose browser paints under 12 frames/s), every periodic board motion (rotors, looping CSS art, flow dashes) moves at most 0.25 of its visual repeat per paint, and the PLAY tier's step budget rises 40 → 70 ms (`ui/app.js` `paintModeBudget`). Every cap is gated on paint mode; clock mode (and its tab-resume catch-up) is untouched. The bundle verdict reads any tier inside its step budget as spending it (`ui/perf.js`), so paint-mode PLAY is not told to lower the speed.

@@ -41,6 +41,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — the steam dump no longer chatters while it modulates (2026-12-18, #960)
+
+- **The steam dump valve positioner now lags its command** (3 s, so a full stroke still finishes inside Ginna's "3 to 20 sec"). Before, the valve copied every flicker of the Tavg gauge's noise. On the owner's 100 → 90 → 80 MWe ride, reversals of 0.5 % or more fell from 435 to 109 and the median move from 1.42 % to 0.22 % per half second; at hot standby in steam-pressure mode reversals fell from 790 to 75. Trip-open is unchanged (3 s).
+- Re-measured with the lag: the inside steam line break's containment peak is 48.9 psig (was 49.4), so its row ticks at 48.8; the small-break LOCA's "press AUTO" row now needs steam-pressure mode, because the slower-closing post-trip dumps ticked it with no press; Davis-Besse's second ECCS STOP is printed ~2 h 5 min. Outside steam line break, MSIV shut late: safety injection can now come and shed the heaters, and the last step's note says to press heater AUTO (pressure back at 2200 psi at 51 min). Raise power step 4: hold ΔREF in its band for 2 plant-minutes before raising LOAD. Manuals Ch 09 §3.0 and Ch 12 §8.3: a full positioner stroke now takes about 17 s to come within 1 % (was 10 s).
 ### Changed — the relief tank spray is automatic; its SPRAY button is gone (owner, 2026-12-18)
 
 - **The pressurizer relief tank (PRT) spray starts by itself at 200 °F (93.3 °C) on the tank's temperature instrument (the PRT HI TEMP line) and stops at 120 °F (48.9 °C).** Owner: *"Could we make it automatic?"* The board's SPRAY button and its PRT caption are removed; the shell's `set_prt_spray` action is gone. Engine commands `prt_spray_auto` / `prt_spray` (manual, only with auto off) remain for scripts and tests.

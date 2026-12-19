@@ -229,8 +229,30 @@
     modulate_s: 10,                      /* [fitted] inside Ginna's 3-20 s; DESIGN_COMPANION 8.51 */
     trip_open_s: 3,
     trip_hi_frac: 0.5,                   /* loss-of-load 10.7 degF / turbine-trip 13.8 degF */
-    trip_hh_frac: 1.0                    /* loss-of-load 16.4 degF / turbine-trip 27.7 degF */
+    trip_hh_frac: 1.0,                   /* loss-of-load 16.4 degF / turbine-trip 27.7 degF */
+    positioner_tau_s: 3                  /* [open, bounded by Ginna's 20 s] — the block below */
   };
+  /* THE POSITIONER'S LAG (#960, owner report mxt3p0ud: "Adding a slight lag/stroke time to the valve
+   * and softening the proportional gain on Tavg - Tref will prevent that initial overshoot and
+   * eliminate the small chatter once it settles. -Tim"). Until #960 the positioner was a pure slew
+   * limit, 1/modulate_s per second, which passes any move smaller than 10 %/s untouched — and the
+   * loss-of-load controller's sourced gain (100 % over 11.4 degF, WAT 05) turns the Tavg channel's
+   * 0.27 degF noise (pwr2_instruments, sigma [open]) into a 2.2 % demand wander every half second.
+   * MEASURED, the owner's ride (seed 4660, hot_full_power, 100 -> 90 -> 80 MWe), 300-600 s: valve sd
+   * 2.00 %, median move 1.40 % per half second, 524 reversals after 150 s — and with the instrument
+   * noise switched off, sd 0.38 % and 0 reversals. The chatter was the noise, all of it.
+   * THE SOURCE HAS NO INPUT FILTER to give the controller: WTSM 11.2 describes the loss-of-load
+   * controller as proportional on auctioneered-high Tavg minus Tref, and WAT 05 §5.4.8 adds only
+   * that "The Tavg signal is rate compensated" (which amplifies noise; not modelled, see the header).
+   * The gain is WAT 05's band, so softening it is not on the table without a source. What the source
+   * DOES give is the positioner's full stroke, 3 to 20 s (Ginna UFSAR 10.7.1, quoted above), and a
+   * real diaphragm actuator behind a positioner is a lag, not a slew alone. [open] the shape (first
+   * order, capped at the slew) and tau; [bounded] tau by the source: with modulate_s 10 a full stroke
+   * takes (modulate_s - tau) + tau * ln(tau / modulate_s / 0.01) to come within 1 % — 17.2 s at 3 s,
+   * 20.8 s at 4 s — so 3 s is the largest round value inside "fully open in 3 to 20 sec". MEASURED at
+   * 3 s on the same ride: median move 0.22 %, reversals of 0.5 % or more 435 -> 109 (150-600 s).
+   * Trip-open BYPASSES the positioner ("bypassing the positioner with full upstream air pressure"),
+   * so it is not lagged and still reaches its stroke in 3 s. DESIGN_COMPANION §8.59. */
 
   function tref(load_frac) {
     var f = load_frac < 0 ? 0 : (load_frac > 1 ? 1 : load_frac);
@@ -418,12 +440,18 @@
     else if (dt > 0) {
       var fastTo = dc.mode !== 'tavg' ? 0
         : (demand >= STROKE.trip_hh_frac ? 1 : (demand >= STROKE.trip_hi_frac ? STROKE.trip_hi_frac : 0));
+      /* the positioner's own lag (#960): a step toward the command of (1 - e^(-dt/tau)) of the gap,
+       * never faster than the slew. Trip-open bypasses the positioner, so it is not lagged. */
+      var lagStep = STROKE.positioner_tau_s > 0
+        ? Math.abs(cmd - pos) * (1 - Math.exp(-dt / STROKE.positioner_tau_s)) : Infinity;
+      var slew = Math.min(dt / STROKE.modulate_s, lagStep);
       if (cmd > pos) {
         pos = pos < fastTo ? Math.min(fastTo, cmd, pos + dt / STROKE.trip_open_s)
-                           : Math.min(cmd, pos + dt / STROKE.modulate_s);
+                           : Math.min(cmd, pos + slew);
       } else {
-        pos = Math.max(cmd, pos - dt / STROKE.modulate_s);
+        pos = Math.max(cmd, pos - slew);
       }
+      if (Math.abs(cmd - pos) < 1e-6) pos = cmd;           /* the lag's tail lands, so a held demand reads as itself */
     }
     dc.valvePos = pos;
 

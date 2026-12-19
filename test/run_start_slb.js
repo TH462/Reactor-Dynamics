@@ -41,6 +41,7 @@ if (INJ === 'o_band') RO[ix(RO, 'tell')][3].done.and.push({ p: 'steam_out_total'
 if (INJ === 'o_stop_early') RO[ix(RO, 'stop')][3].done = { id: 'stop', p: 'msiv_open', v: false, after: 'msiv' };
 if (INJ === 'o_inside') DO.events[0].commands[0].failure_id = 'steam_line_break_upstream';
 if (INJ === 'i_sev100') DI.events[0].commands[0].severity = 1.0;
+if (INJ === 'i_no_peak') delete RI[ix(RI, 'over')][3].done.peak;   // critic 2026-12-18 L1: the peaked grade dropped -> ticks at the 45 psig crossing, minutes early
 if (INJ === 'i_sev3') DI.events[0].commands[0].severity = 0.03;   // a break too small to overcool 300 degF in 30 min
 if (INJ === 'i_outside') DI.events[0].commands[0].failure_id = 'steam_line_break';
 if (INJ === 'i_no_live') delete RI[ix(RI, 'afw')][3].done.live;
@@ -94,6 +95,10 @@ function ride(ic, seed, o) {
     if (r.siFlow == null && (ts.hpi_flow_normalized || 0) > 0.001) { r.siFlow = t; r.siFlowP = psia(ts.pressure_mpa); }
     var iso = z.control_state && z.control_state.letdown_isolated === true;
     if (r.ltdnIso == null && iso) r.ltdnIso = t;
+    /* #960: the heater cue (the stable row's note): a player who sees the heaters shed presses heater AUTO, once, 30 s after */
+    if (o.htr && r.shed == null && ts.pzr_heaters_shed && ts.eccs_pumps_running) r.shed = t;
+    if (o.htr && r.shed != null && r.htrPressed == null && t >= r.shed + 30 && INJ !== 'o_no_htr') { q.handleCommand({ action: 'set_heater', auto: true }); r.htrPressed = t; }
+    if (r.eccs == null && ts.eccs_pumps_running) r.eccs = t;
     if (o.ltdn && r.ltdnPressed == null && iso && ts.pzr_level_pct > 20) { q.handleCommand({ action: 'set_letdown', open: true }); r.ltdnPressed = t; }
     r.ltdnMax = Math.max(r.ltdnMax || 0, ts.letdown_flow_actual || 0); if (t === 0) r.ltdn0 = ts.letdown_flow_actual;
     r.porvN = r.porvN || 0; if (ts.porv_open && !r.porvWas) r.porvN++; r.porvWas = ts.porv_open;
@@ -186,10 +191,10 @@ ck('outside, SHUT at 32 s: every row still checks, the tell at 30-50 s, no safet
 
 /* 3d. OUTSIDE, SHUT LATE (1:40, the playtest's route): the pressurizer falls under 20 %, letdown isolates, and the list's letdown cue
  * (the raise-power card's words) is what keeps the pressurizer off solid. */
-var oLc = ride(OUT, 42, { end: 3600, msiv: 100, ltdn: INJ !== 'o_no_ltdn' });
+var oLc = ride(OUT, 42, { end: 3600, msiv: 100, ltdn: INJ !== 'o_no_ltdn', htr: true });   // #960: + the note's heater cue (ECCS 18:48, AUTO 19:18, stable 51:06; INJECT=o_no_htr: never)
 var lr = ix(RO, 'ltdn');
 ck('outside, SHUT at 1:40, OPEN at the letdown cue: never solid, no PORV lift above 2,000 psi, the cue row ticks within 30 s of the press, and the pressure row takes over 40 min ("about half an hour if the MSIV shut at 1 min")', oLc.chk[ix(RO, 'stable')] > 2400 && oLc.ltdnIso != null && oLc.ltdnPressed != null && oLc.solid == null && oLc.porvHi == null && oLc.chk[lr] != null && oLc.chk[lr] - oLc.ltdnPressed <= 30,
-   'stable row ' + mmss(oLc.chk[ix(RO, 'stable')]) + '; isolated ' + mmss(oLc.ltdnIso) + ', OPEN ' + mmss(oLc.ltdnPressed) + ', row ' + mmss(oLc.chk[lr]) + ', pzr low ' + oLc.pzrMin.toFixed(1) + ' %, solid ' + mmss(oLc.solid) + ', max ' + (oLc.Pmax || 0).toFixed(0) + ' psi', 'o_no_ltdn');
+   'stable row ' + mmss(oLc.chk[ix(RO, 'stable')]) + '; ECCS ' + mmss(oLc.eccs) + ', heater AUTO ' + mmss(oLc.htrPressed) + '; isolated ' + mmss(oLc.ltdnIso) + ', OPEN ' + mmss(oLc.ltdnPressed) + ', row ' + mmss(oLc.chk[lr]) + ', pzr low ' + oLc.pzrMin.toFixed(1) + ' %, solid ' + mmss(oLc.solid) + ', max ' + (oLc.Pmax || 0).toFixed(0) + ' psi', 'o_no_ltdn');
 var oLn = ride(OUT, 42, { end: 3600, msiv: 100, ltdn: INJ === 'o_cue_anyway' });
 ck('outside, SHUT at 1:40, letdown left isolated: the cue row stays open, the pressurizer is solid before 50 min and the PORV lifts above 2,000 psi', oLn.chk[lr] == null && oLn.solid != null && oLn.solid < 3000 && oLn.porvHi != null,
    'row ' + mmss(oLn.chk[lr]) + ', solid ' + mmss(oLn.solid) + ', PORV above 2,000 psi ' + mmss(oLn.porvHi) + ', ' + oLn.porvN + ' openings, max ' + (oLn.Pmax || 0).toFixed(0) + ' psi', 'o_cue_anyway');
@@ -236,6 +241,41 @@ var iT = {};
      'CTMT ' + f.ctmt.toFixed(1) + ' -> ' + r.at[2100].ctmt.toFixed(1) + ' psig, SG ' + f.sg.toFixed(1) + ' %, Tavg ' + f.tavg.toFixed(1) + ' degF', 'i_block');
 });
 /* 5. INSIDE, HANDS OFF: the MSIV shuts itself (the 30 psig high-high) "near 100 s", as the MSIV row says (#799 and the 0 psig start: was near 70 s). */
+/* REWIND ACROSS THE PEAK (critic 2026-12-18 R2-M1): the `peak` row's running maximum is not saved, so a rewind must start it
+ * again. Checkpoint at 6:00 (containment ~48.4 psig, rising), ride to 7:40 (past the 7:23 peak, the row not yet ticked),
+ * rewind one step: the row must wait for the NEW peak, not tick at once on the old maximum. INJECT=rw_keep skips the reset. */
+(function () {
+  if (INJ === 'rw_keep') RD.__startKeepTimed = true;
+  var q = boot(42, IN); to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 10;
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at, OV = ix(RI, 'over'), rew = false, tick = null, cpAt = null;
+  for (var t = 0; t <= 720; t++) { var z = to(q, t0 + t);
+    if (t === 60) q.handleCommand({ action: 'close_msiv' });
+    if (t === 360) { q._pushCheckpoint(); cpAt = psig(z.true_state.containment_pressure_mpa); }
+    if ((z.metadata.start_script.done || []).indexOf(OV) >= 0) { tick = { t: q.simTime - t0, p: psig(z.true_state.containment_pressure_mpa), rew: rew }; break; }
+    if (t === 460 && !rew) { rew = true; q.handleCommand({ action: 'rewind', steps: 1 }); t = Math.round(q.simTime - t0); } }
+  delete RD.__startKeepTimed;
+  ck('inside, rewound from 7:40 to 6:00 (past the peak, back before it): the peaked row waits for the new peak, 7:40-8:30, not at once',
+     tick && tick.rew && tick.t >= 460 && tick.t <= 510, tick ? 'ticked at ' + mmss(tick.t) + ' (' + tick.p.toFixed(2) + ' psig), checkpoint ' + mmss(360) + ' at ' + (cpAt || 0).toFixed(2) + ' psig, after rewind ' + tick.rew : 'never', 'rw_keep');
+})();
+/* A FORWARD FILE RESTORE (critic round 2 follow-up): the restore path clears the timed maps too. Service A rides the MSIV-at-5-s
+ * route to 7:00 (its peak map near 57 psig); it then loads a save taken at 7:10 on the MSIV-at-60-s route (about 48.8 psig,
+ * still rising) -- later plant time, so the clock check does not fire. The row must wait for that plant's own peak.
+ * INJECT=rw_keep skips the reset: the stale 57 psig maximum ticks it at once. */
+(function () {
+  if (INJ === 'rw_keep') RD.__startKeepTimed = true;
+  var OV = ix(RI, 'over');
+  function go(msiv, upTo) { var q = boot(42, IN); to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 10;
+    var t0 = q.assembleSnapshot().metadata.start_script.starts_at;
+    for (var t = 0; t <= upTo; t++) { to(q, t0 + t); if (t === msiv) q.handleCommand({ action: 'close_msiv' }); } return { q: q, t0: t0 }; }
+  var B = go(60, 430), save = B.q.saveState(), pB = psig(B.q.assembleSnapshot().true_state.containment_pressure_mpa);
+  var A = go(5, 420), pA = psig(A.q.assembleSnapshot().true_state.containment_pressure_mpa);
+  A.q.loadState(save); var tick = null;
+  for (var k = 0; k <= 120; k++) { var z = to(A.q, B.t0 + 430 + k);
+    if ((z.metadata.start_script.done || []).indexOf(OV) >= 0) { tick = { t: A.q.simTime - B.t0, p: psig(z.true_state.containment_pressure_mpa) }; break; } }
+  delete RD.__startKeepTimed;
+  ck('inside, a save from 7:10 (MSIV at 60 s, ' + pB.toFixed(1) + ' psig) loaded over a 7:00 plant at ' + pA.toFixed(1) + ' psig: the peaked row waits for the loaded plant\'s own peak (after 7:30)',
+     tick && tick.t >= 450 && tick.t <= 520, tick ? 'ticked at ' + mmss(tick.t) + ' (' + tick.p.toFixed(2) + ' psig)' : 'never in 2 min', 'rw_keep');
+})();
 var iH = ride(IN, 42, { end: 240, msiv: null });
 ck('inside, hands off: the MSIV shuts itself at 90-115 s ("near 100 s") and the MSIV row checks with it', iH.msivShut !== null && iH.msivShut >= 90 && iH.msivShut <= 115 && iH.chk[ix(RI, 'msiv')] != null,
    'shut ' + mmss(iH.msivShut) + ', row ' + mmss(iH.chk[ix(RI, 'msiv')]), 'i_sev100');
