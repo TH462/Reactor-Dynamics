@@ -944,6 +944,30 @@ head('pair series are on the walkthrough chart they draw');
      seen + ' pair step(s); ' + (bad.length ? 'NOT ON THE CHART: ' + bad.join('; ') : 'all on the chart'));
 })();
 
+/* #962 critic round 1: A ROW THAT SAYS "leave the rods" DOES NOT PULSE WITHDRAW (CHECKLIST_WRITING_GUIDE T5: `hl` lists only
+ * what the player presses). Raise 4a's fix reads "Below the band, leave the rods while BORON CHEM falls"; its old hl
+ * ['Withdraw', 'Insert'] kept WITHDRAW pulsing beside it (ui/app.js cklSubstepHl), inviting the pull on a dilution that was
+ * already warming the chain (4d relieved 6/10, HEATUP RATE HI 6/10). Scope: rows whose ask says "leave the rods" and never
+ * asks for WITHDRAW. INJECT=ckl_leave_rods_withdraw puts Withdraw back on raise 4a (-> red). */
+(function () {
+  if (process.env.INJECT === 'ckl_leave_rods_withdraw') RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) {
+    if (p.id === 'pwr_raise_power') p.steps[3].accs[0].hl = ['Withdraw'].concat(p.steps[3].accs[0].hl || []); });
+  var seen = 0, bad = [];
+  Object.keys(RD.MANUAL_PROCEDURES).forEach(function (k) {
+    (RD.MANUAL_PROCEDURES[k] || []).forEach(function (p) {
+      (p.steps || []).forEach(function (st, i) {
+        (st.accs || []).forEach(function (e, q) {
+          if (!e || !/leave the rods/i.test(e.ask || '') || /WITHDRAW/.test(e.ask || '')) return;
+          seen++;
+          if ((e.hl || []).indexOf('Withdraw') >= 0) bad.push(p.id + ' ' + (i + 1) + String.fromCharCode(97 + q));
+        });
+      });
+    });
+  });
+  ck('a row that says "leave the rods" (and never asks for WITHDRAW) does not pulse Withdraw', seen >= 1 && bad.length === 0,
+     seen + ' row(s); ' + (bad.length ? 'PULSES WITHDRAW: ' + bad.join(', ') : 'none pulse it'));
+})();
+
 // ---------------------------------------------------------------- summary
 console.log('\n' + B + '──────────' + X);
 var ok = passed === total;
