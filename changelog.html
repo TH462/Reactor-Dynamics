@@ -168,8 +168,8 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc2</span>
-      <time class="log-date mono" datetime="2026-12-18">18 December 2026</time>
+      <span class="log-ver mono">Alpha 1.11.3-rc3</span>
+      <time class="log-date mono" datetime="2026-12-19">19 December 2026</time>
     </summary>
     <ul>
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> Sets how fast LOAD walks, up and down: 1–200 MW/min, default 5.</li>
@@ -179,6 +179,8 @@
       <li><span class="log-tag changed">Changed</span><strong>The relief tank spray is automatic; its SPRAY button is gone.</strong> It starts at 200 °F (93.3 °C) and stops at 120 °F (48.9 °C); a safety injection closes it for the rest of the run.</li>
       <li><span class="log-tag changed">Changed</span><strong>STEAM PRESS is now SG PRESS</strong> on the steam dump card, the chart and the walkthroughs, matching the SG PRESS HI alarm.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The steam dump no longer chatters while it modulates.</strong> The valve now lags its command by 3 s instead of following every flicker of the Tavg gauge.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough holds no longer restart on one noisy reading.</strong> A reading outside the band for 2 plant-seconds or less is forgiven; until the reading is in the band the card says "Waiting for the band".</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Raise power step 4 no longer holds ΔREF for 2 plant-minutes before LOAD.</strong> On a plant carried over from startup the hold could take power under 8 % and trip the reactor when LOAD rose.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The instructor chat shows new lines after the 300th.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Readouts no longer blank out on computers without graphics acceleration.</strong> Moving parts step once per redraw there, and pump vanes and flow dashes no longer flash.</li>
       <li><span class="log-tag changed">Changed</span><strong>Faster on slow computers.</strong> The strip chart no longer slows as it fills, and time warp gets more of each frame where drawing is the bottleneck.</li>
