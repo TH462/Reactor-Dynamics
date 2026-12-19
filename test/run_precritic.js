@@ -54,6 +54,14 @@ function suite(P, withCli) {
   ck('moved-line dedupe: two swapped same-label checks flag nothing', f.length === 0, kinds(f));
   f = flags(X, "ck('t', a === 1 && b === 2);\n", "ck('t', a === 1 && b === 2 && c === 3);\n");
   ck('a pure added conjunct (old numbers and operators all kept) is not a weakening', !has(f, 'changed-check'), kinds(f));
+  [["a < 0.5 && x", "a < 0.5 || x"], ["a < 0.5", "a < 5 || a < 0.5"], ["a < 0.5", "a < 5 && c > 0.5"], ["a < 0.5", "a < 0.5 || b"], ["a < 0.5", "a < 0.5 ? true : true"], ["a < 0.5", "!(a >= 0.5)"], ["a < 0.5", "!(a < 0.5)"], ["a < 0.5 && b", "a < 0.5"]].forEach(function (p) {
+    var q = flags(X, "ck('t', " + p[0] + ", 'x');\n", "ck('t', " + p[1] + ", 'x');\n");
+    ck('loosening flagged: ' + p[0] + '  ->  ' + p[1], has(q, 'changed-check'), kinds(q));
+  });
+  f = flags(X, "ck('t', a < 0.5 && x, 'x');\n", "ck('t', a < 0.5 && x && y > 1, 'x');\n");
+  ck('a pure added conjunct with its own clause still flags nothing', f.length === 0, kinds(f));
+  f = flags(X, "ck('t', a ?? b, o?.p);\n", "ck('t', a ?? b ?? c, o?.p?.q);\n");
+  ck('?? and ?. are not ternaries', f.length === 0, kinds(f));
   f = flags(X, "ck('t', n === 3);\n", "ck('t', n === 3);\n// INJECTION: n = 4\n");
   ck('an unchanged check flags nothing', f.length === 0, kinds(f));
   f = flags(X, "expect(a < 2);\n", "expect(a < 20);\n");
@@ -145,9 +153,13 @@ var MUTANTS = [
   ['moved-line dedupe removed', "if (count[x.sq]) { count[x.sq]--; return false; } return true;", 'return true;'],
   ['multi-line statements cut to one line', 'if (depth <= 0) break;', 'break;'],
   ['removed-check not reported', "flags.push({ file: file, line: r.n, kind: 'removed-check'", "void ({ file: file, line: r.n, kind: 'removed-check'"],
-  ['number comparison disabled', "if (!keepsAll(numberList(r.cd), numberList(twin.cd))) why", 'if (false) why'],
-  ['operator comparison disabled', "if (!keepsAll(operatorList(r.cd), operatorList(twin.cd))) why", 'if (false) why'],
-  ['pure-addition tolerance removed (numbers)', 'function keepsAll(a, b) {', 'function keepsAll(a, b) { return a.join() === b.join();'],
+  ['clause comparison disabled', "if (!keepsAll(clauseKeys(oldCd), clauseKeys(newCd))) why", 'if (false) why'],
+  ['clauses not split (whole-statement keys)', "cd.split(/&&|\\|\\|/)", "[cd]"],
+  ['|| added not flagged', "if (count(newCd, /\\|\\|/g) > count(oldCd, /\\|\\|/g))", 'if (false)'],
+  ['?: added not flagged', "if (count(newCd, /(?<!\\?)\\?(?![.?])/g) > count(oldCd, /(?<!\\?)\\?(?![.?])/g))", 'if (false)'],
+  ['! added not flagged', "if (count(newCd, /!(?!=)/g) > count(oldCd, /!(?!=)/g))", 'if (false)'],
+  ['?? read as a ternary', "/(?<!\\?)\\?(?![.?])/g) > count(oldCd, /(?<!\\?)\\?(?![.?])/g)", "/\\?(?![.?])/g) > count(oldCd, /\\?(?![.?])/g)"],
+  ['pure-addition tolerance removed', 'function keepsAll(a, b) {', 'function keepsAll(a, b) { return a.join() === b.join();'],
   ['changed-bound disabled', "flags.push({ file: file, line: tw.n, kind: 'changed-bound'", "void ({ file: file, line: tw.n, kind: 'changed-bound'"],
   ['bound pairing by statement, not name', 'hb.find(function (h) { return valueOf(h.cd, nm) !== null; })', 'hb[0]'],
   ['bound word slack removed', 'slack: 1, ', ''],
