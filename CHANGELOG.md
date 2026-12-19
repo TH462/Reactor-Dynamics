@@ -43,6 +43,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc6] — 2026-12-19
 
+- Walkthrough trip banner and instructor comment now name the step Rewind returns to ("go back to the start of step 4, before the trip"); it was "before the trip", and Rewind lands one step back (layman S-4). Wording only; Rewind unchanged.
 - Test partition only: walkthrough routes part E (1915 s on CI, alone over the shard line) lost the pwr_hold_power leg to part F; E 219 -> 155 checks, F 49 -> 113.
 
 ### Raise power — rod taps go in sets, capped at 8 (2026-12-19, #963)

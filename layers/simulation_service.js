@@ -1152,6 +1152,18 @@
     var cs = top && top.instructor && top.instructor.checklist;
     return !!cs && cs.procedure_id === ck.procedure_id && cs.idx === ck.idx;
   };
+  /* THE STEP "REWIND STEP" LANDS ON (0-based), or -1 when it cannot be named (layman pass 2026-12-19, S-4: the trip
+   * banner said "back to before the trip" and the button landed 62.9 plant-min earlier, at the start of step 4).
+   * The button restores `checkpoints[length - 2]` (ui/app.js: steps 2, exact), so this reads that checkpoint's own
+   * saved step index — the same ring slot, never a second derivation. -1 unless the button itself is ready AND that
+   * checkpoint belongs to this procedure (an earlier run's leftovers underneath do not get named). */
+  SimulationService.prototype._checklistRewindTarget = function () {
+    if (!this._checklistRewindReady()) return -1;
+    var ck = this.instructor.checklist;
+    var land = this.checkpoints[this.checkpoints.length - 2];
+    var cs = land && land.instructor && land.instructor.checklist;
+    return (cs && cs.procedure_id === ck.procedure_id && cs.idx >= 0) ? cs.idx : -1;
+  };
 
   SimulationService.prototype._serviceInstructorRequests = function () {
     var i = this.instructor;
@@ -1257,7 +1269,7 @@
      * 17-18). Answered HERE rather than at the one call site that matters, because
      * assembleSnapshot() builds an instructor block of its own and is called standalone —
      * a value written once per tick would ride out of those calls stale. */
-    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady());
+    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget());
     return this.instructor.getSnapshotBlock
       ? this.instructor.getSnapshotBlock()
       : this.instructor.getMessage();

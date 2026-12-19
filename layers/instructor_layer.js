@@ -465,6 +465,7 @@
     // it before every snapshot assemble because only M5 can see the rewind ring (#660
     // items 17-18). Never trust a stale value — it is rewritten every broadcast.
     this._rewindReady = false;
+    this._rewindToIdx = -1;
     // The free-play debrief (#818): derived from the snapshots it watches, never saved.
     this._coach = null;               // the event being explained, or null
     this._coachPrev = null;           // what the board read on the previous broadcast
@@ -1311,10 +1312,23 @@
    * not exempt gets the same sentence. The panel banner in `ui/app.js` is the shorter twin —
    * this is the instructor's comment, which is the teaching channel and says WHY. No units, so
    * the no-SI-in-walkthroughs ruling (2026-09-06) has nothing to bite on. */
-  var SCRAM_NOTICE_MSG = {
-    learning: 'The reactor has tripped, and this walkthrough was written for a reactor that keeps running. It cannot carry on from here: the step you are on is waiting for a reading the plant will not give again. Nothing is broken and nothing is blocked — press ⏪ Rewind step to go back to before the trip, or ← All walkthroughs to leave this one.',
-    industry: 'REACTOR TRIP — this procedure is not valid post-trip. The active step\'s acceptance cannot be satisfied in the present plant condition. Rewind to a pre-trip checkpoint, or exit the procedure.',
+  var SCRAM_NOTICE_LEAD = {
+    learning: 'The reactor has tripped, and this walkthrough was written for a reactor that keeps running. It cannot carry on from here: the step you are on is waiting for a reading the plant will not give again. Nothing is broken and nothing is blocked — ',
+    industry: 'REACTOR TRIP — this procedure is not valid post-trip. The active step\'s acceptance cannot be satisfied in the present plant condition. ',
   };
+  /* THE TWO NOTICES NAME THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4: "back to before the trip" landed
+   * at the start of step 4, 62.9 plant-min earlier, and surprised the player). `toStep` is the snapshot's
+   * `rewind_to_step`, read off the checkpoint the button restores. Absent (step 1, a loaded save's empty ring)
+   * the button is disabled, so the notice offers only the way out. */
+  function scramNoticeMsg(toStep) {
+    var L = SCRAM_NOTICE_LEAD;
+    return toStep > 0
+      ? { learning: L.learning + 'press ⏪ Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
+          industry: L.industry + 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.' }
+      : { learning: L.learning + 'press ← All walkthroughs to leave this one and start it again from the beginning.',
+          industry: L.industry + 'No pre-trip checkpoint is available; exit the procedure.' };
+  }
+  InstructorLayer.scramNoticeMsg = scramNoticeMsg;
 
   InstructorLayer.prototype._stepChecklist = function (snapshot) {
     var simTime = (snapshot && snapshot.metadata && snapshot.metadata.sim_time) || 0;
@@ -1538,7 +1552,7 @@
     if (c.scramSeen && !c.scramMsg && (!this.pendingMessage || c.precondMsg)) {
       c.scramMsg = true;
       c.precondMsg = false;
-      this.pendingMessage = { learning: SCRAM_NOTICE_MSG.learning, industry: SCRAM_NOTICE_MSG.industry };
+      this.pendingMessage = scramNoticeMsg(this._rewindReady && this._rewindToIdx >= 0 ? this._rewindToIdx + 1 : 0);
     } else if (!c.scramSeen && c.scramMsg) {
       /* `scramMsg` is the flag saying the standing comment is OURS to clear — the same
        * ownership idiom `precondMsg` uses, and for the same reason: an unconditional clear
@@ -3488,6 +3502,11 @@
 
   // ================================================================ output (§7)
   InstructorLayer.prototype.getMessage = function () {
+    /* The standing trip comment is re-worded on each read from the ring (M5 writes `_rewindToIdx` just before the
+     * block): a trip on the first tick after a step change, or a Rewind used since, moves the landing step. */
+    if (this.checklist && this.checklist.scramMsg && this.pendingMessage) {
+      this.pendingMessage = scramNoticeMsg(this._rewindReady && this._rewindToIdx >= 0 ? this._rewindToIdx + 1 : 0);
+    }
     return this.pendingMessage
       ? { message: this.pendingMessage[this.register] || null, message_register: this.register }
       : { message: null, message_register: this.register };
@@ -3621,6 +3640,9 @@
          * step_index 2 restored, checkpoints.length 0, the rewind refused with "no checkpoint
          * to rewind to" while the button sat lit). M5 fills this in from the ring itself. */
         rewind_ready: !!this._rewindReady,
+        /* THE STEP NUMBER "REWIND STEP" LANDS ON (1-based, as the card prints "Step N of M"), or null — what the trip
+         * banner names. M5 derives it from the very checkpoint the button restores (layman pass 2026-12-19, S-4). */
+        rewind_to_step: (this._rewindReady && this._rewindToIdx >= 0) ? this._rewindToIdx + 1 : null,
         // Multi-check-off verdicts for the ACTIVE step (#244 item 8) — {met, obs,
         // graded_by, implied} order-parallel to the step's `accs`; null on single-acc
         // steps. `implied` — latched on a sibling's threshold (`implied_by`), not its own.
@@ -3670,7 +3692,10 @@
   InstructorLayer.prototype.setRegister = function (value) { this.register = value; };
   // M5 → M6, written just before each snapshot assemble (#660 items 17-18). The rewind ring
   // is M5's; whether the walkthrough may offer "back one step" is a fact about that ring.
-  InstructorLayer.prototype.setRewindReady = function (v) { this._rewindReady = !!v; };
+  InstructorLayer.prototype.setRewindReady = function (v, toIdx) {
+    this._rewindReady = !!v;
+    this._rewindToIdx = (v && toIdx >= 0) ? toIdx : -1;   // the step Rewind lands on (0-based); M5 reads it off the ring slot the button restores
+  };
 
   // ---------------------------------------------------- M5 consume-flags (no upward calls)
   // M5 polls these right after step(): layering stays snapshots-up/commands-down.

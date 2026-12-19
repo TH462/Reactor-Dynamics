@@ -391,6 +391,82 @@ ck('the rewind command refuses cleanly and moves nothing',
    (rw6 && rw6.message) + '; idx ' + svc6.instructor.checklist.idx);
 svc5.handleCommand({ action: 'stop_checklist' });
 
+/* 9b. THE TRIP BANNER NAMES THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4: "back to before the trip" landed at
+ * the start of step 4 from step 5, 62.9 plant-min earlier). `rewind_to_step` is M5's own answer, read off the ring slot
+ * the button restores; here it is checked against what the button (the exact command ui/app.js sends) really does. */
+(function () {
+  function trip(svc) { svc.handleCommand({ action: 'scram' }); return run(svc, 5); }
+  var svc = mkService(); run(svc, 3);
+  var s = svc.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  var t1 = trip(svc), c = ckl(t1);
+  ck('9b.1 trip on step 1: notice up, Rewind not ready, no step named (the unnamed wording is the fallback)',
+     c.trip_notice === true && c.rewind_ready === false && c.rewind_to_step === null, 'notice ' + c.trip_notice + ' ready ' + c.rewind_ready + ' to ' + c.rewind_to_step);
+  var m1 = t1.instructor.message || '';
+  ck('9b.1b the null case offers no Rewind (its button is disabled): the comment names only the way out',
+     /start it again from the beginning/.test(m1) && !/Rewind/.test(m1), m1.slice(-100));
+  var svcB = mkService(); run(svcB, 3);
+  svcB.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  svcB.handleCommand({ action: 'checklist_check', index: 0 });
+  svcB.handleCommand({ action: 'checklist_check', index: 1 });
+  svcB.handleCommand({ action: 'scram' });                 // the instant after a step change, no tick between
+  var t3 = run(svcB, 5); c = ckl(t3);
+  var onStep = c.step_index + 1, named = c.rewind_to_step;
+  var msgLearn = t3.instructor.message || '';
+  ck('9b.2 trip on step 3: the notice names step 2 (one back), not the step on screen',
+     c.trip_notice === true && named === 2 && onStep === 3, 'on step ' + onStep + ', names ' + named);
+  ck('9b.3 the instructor comment says the same step',
+     /start of step 2, before the trip/.test(msgLearn), msgLearn.slice(-110));
+  svcB.register = 'industry'; svcB.instructor.setRegister('industry');
+  var ind = (run(svcB, 2).instructor.message) || '';
+  ck('9b.4 industry register names it too', /Rewind to the start of step 2 \(pre-trip checkpoint\), or exit/.test(ind), ind.slice(-90));
+  svcB.instructor.setRegister('learning');
+  // The button: exactly what ui/app.js [data-wt-rewind] sends.
+  var rw = svcB.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true });
+  var landed = ckl(rw).step_index + 1;
+  ck('9b.5 pressing the button lands on the step the notice named', landed === named && !rw.true_state.scrammed && !ckl(rw).trip_notice, 'named ' + named + ', landed ' + landed);
+  // A Rewind already used once: trip again from the landing; it names the step one further back.
+  var t4 = trip(svcB); c = ckl(t4);
+  var named2 = c.rewind_to_step;
+  var rw2 = svcB.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true });
+  var landed2 = ckl(rw2).step_index + 1;
+  ck('9b.6 after one Rewind, a second trip names the NEW landing step and the button agrees', named2 === 1 && landed2 === named2, 'named ' + named2 + ', landed ' + landed2);
+  // The one-broadcast lag: when a step advances on its own and the scram lands on its entry tick, the comment is raised
+  // BEFORE M5 has laid that step's checkpoint (no shipped path reproduces it headlessly: Continue lays it at once). So
+  // the lag is forced at the seam: the comment stands with no landing step known, then M5 reports one, and the very next
+  // read must name it (getMessage re-words a standing trip comment on every read).
+  var svcL = mkService(); run(svcL, 3);
+  svcL.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  svcL.handleCommand({ action: 'checklist_check', index: 0 });
+  run(svcL, 2); svcL.handleCommand({ action: 'scram' }); run(svcL, 5);
+  var instL = svcL.instructor;
+  instL.setRewindReady(false, -1);
+  var before = instL.getMessage().message || '';
+  instL.setRewindReady(true, 0);
+  var after = instL.getMessage().message || '';
+  ck('9b.10 a standing trip comment raised before the checkpoint exists is re-worded to name the step once it does',
+     /start it again from the beginning/.test(before) && /start of step 1, before the trip/.test(after), before.slice(-60) + ' -> ' + after.slice(-70));
+  // Stale ring: a stopped run's checkpoints under a restart must not be named.
+  var svcC = mkService(); run(svcC, 3);
+  svcC.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  svcC.handleCommand({ action: 'checklist_check', index: 0 });
+  svcC.handleCommand({ action: 'stop_checklist' });
+  svcC.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  c = ckl(svcC.handleCommand({ action: 'scram' }) && run(svcC, 5));
+  ck('9b.7 a restart at step 1 over the old run\'s ring names nothing', c.rewind_ready === false && c.rewind_to_step === null, 'ready ' + c.rewind_ready + ' to ' + c.rewind_to_step);
+  // The banner's words (ui/app.js), evaluated from the shipped source so the string cannot drift from the check.
+  var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'app.js'), 'utf8');
+  var a = src.indexOf('var CKL_TRIP_NOTICE = {'), b = src.indexOf('/* IS ANY OF THE STEP HIDDEN BELOW THE FOLD?');
+  var tripText = new Function(src.slice(a, b) + '; return cklTripNoticeText;')();
+  var L = tripText('learning', 4), I = tripText('industry', 4);
+  ck('9b.8 the banner names the step in both registers and falls back unnamed',
+     /go back to the start of step 4, before the trip/.test(L) && /Rewind to the start of step 4 \(pre-trip checkpoint\), or exit/.test(I) &&
+     !/Rewind/.test(tripText('learning', null)) && /start it again from the beginning/.test(tripText('learning', null)) && !/Rewind/.test(tripText('industry', null)) && /No pre-trip checkpoint is available/.test(tripText('industry', null)),
+     L.slice(60, 160) + ' | ' + I.slice(-60));
+  var uiUses = /cklTripNoticeText\(ui\.register, ck\.rewind_to_step\)/.test(src);
+  ck('9b.9 the banner is drawn from the snapshot\'s rewind_to_step', uiUses, 'call site ' + uiUses);
+  svc.handleCommand({ action: 'stop_checklist' });
+})();
+
 // ------------------------- 10. behind-the-scenes failures + narrative (#670 Phase 1)
 head('10. Incident walkthroughs — a step fires its own failures, and carries the history');
 /* *(OWNER, 2026-09-08: "these ones will automatically trigger failures behind the scenes.")*
