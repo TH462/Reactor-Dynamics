@@ -73,6 +73,23 @@ INJECTIONS: `raise_pace_old` (the old phrase restored, 13 rows) -> literal_pace 
 3045, 4115, 4204, 4248, 4345) — the same ambiguity, other legs; `Blueprint/walkthrough_steps/03_raise_power.md` step text above
 its Notes is still the pre-ΔREF Tavg card.
 
+**Round 2 (Opus critic round 1, M-1 and L-1).** M-1: the step-9 rod-stop lottery sat on typical seed 42, so `pulls` guarded nothing on
+steps 4–8 and `raise_pull_at_100` passed hollow (the route was already red). **Fixed on the card:** 9c's ask ends "Above 101 % REACTOR
+POWER, tap WITHDRAW once." (39 words), its note opens "At 103 % REACTOR POWER the rods stop withdrawing, so near full power go one tap
+at a time." Both harnesses read the clause (`onceCap`, REACTOR POWER as its tile draws it, one decimal; replay `cardTrim`). MEASURED,
+15 seeds (42 7 123 1 2 3 4 5 6 8 9 10 11 12 13), cut / step-9 power peak / end:
+
+| run | with the clause | without it (`WR_NO_ONCE=1`) |
+|---|---|---|
+| typical (= hold and climb chains, whose raise leg starts from the menu: identical to the decimal) | 0/15 cut; peak 102.14–102.22 %; end Tavg 579.9–580.3 °F, ΔREF −0.62..+0.05 °F, bank 595–598; no alarm raised in step 9 | 2/15 (42, 4), asked 2 got 1 at 101.5–101.6 %; peak 102.15–102.83 % |
+| chain (heatup -> startup -> raise) | 0/15 cut; peak 102.19–102.34 %; end Tavg 579.6–580.4 °F, ΔREF −0.31..+0.49 °F, bank 595–598; no step-9 alarm | 4/15 (1, 2, 9, 12) |
+
+Margin to the stop after the fix is 0.66 points worst case — thin, but a single tap's rise, not a seed lottery. Step-9 time unchanged
+(5.2–8.4 plant-min). INJECTIONS: `raise_9_set_at_full` (new; the clause cut) -> typical `pulls` RED, step 9 asked 2 got 1 at 101.6 %;
+`raise_pull_at_100` -> RED on step-8 cuts alone (7 cuts, 8>5 at 99.6 % to 3>2 at 101.5 %), no step-9 cut. L-1: startup 13a's note and
+shutdown's COOLDOWN RATE row read "5 times in one go, then wait a plant-minute" (the shutdown ask "If either misses" -> "If not" for
+the 40-word cap); the routes harness's 13a regex reads both phrasings.
+
 ## Session log — 2026-12-19-develop-e (lane/drefbox, #964: ΔREF readout off the ROD MG button)
 
 - **The trap:** `verify_readout_alarm` tested a lit readout's box against board TEXT only, never against buttons, so ΔREF (`bdTrefDev`, top 213) sat 83 % under ROD MG (784 of 945 px² at 1600x1000; 996 px² item overlap at 1920x1080) with the gate green; off band the HI box ran onto SCRAM too (360 / 468 / 170 px² at 1600 / 1920 / 1366). The title band cannot hold it (title ends x 441, alarm box starts x 428; a 10 px title still overlapped 3 px). Moved nothing: the readout stays at (520 right-anchored, 213); the upper stack moved instead (SCRAM / ROD MG 215 h45 -> 232 h38, bank panels 265 h95 -> 275 h85, WITHDRAW / INSERT 30 -> 28 high). Speed row, bottom row, card bottom and the 6/6/7 gaps untouched. Overlap after: 0 px² at all three viewports, in and off band.

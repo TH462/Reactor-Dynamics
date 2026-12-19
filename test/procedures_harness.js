@@ -417,6 +417,8 @@
         var up = /until ΔREF reads \+(\d+(?:\.\d+)?) °F/.exec(ask), bl = /below [−-](\d+(?:\.\d+)?)/.exec(ask), ab = /above \+(\d+(?:\.\d+)?)/.exec(ask), lo, hi;
         if (up) { lo = +up[1]; hi = 1e9; } else { if (!bl && !ab) return; lo = bl ? -bl[1] : -1e9; hi = ab ? +ab[1] : 1e9; }
         var cap = /up to (\d+) in one go/.exec(ask), n = Math.min(cap ? +cap[1] : 99, Math.max(1, Math.round(Math.abs(D - (up ? lo : 0)))));   /* #963: the card caps a set */
+        var once = /Above (\d+(?:\.\d+)?) % REACTOR POWER, tap WITHDRAW once/.exec(ask), pr = (s.instruments || {}).power_range; pr = pr && typeof pr === 'object' ? pr.value : pr;
+        if (once && D < lo && typeof pr === 'number' && Math.round(pr * 10) / 10 > +once[1]) n = 1;   /* #963 round 2: raise 9c, one tap a set above 101 % (the 103 % rod stop) */
         if (D < lo) {
           var lm = /At CONTROL ROD POSITION (\d+) or more, lower the boron target (\d+) ppm instead/.exec(ask),
               lw = /up to (\d+) plant-minutes/.exec((en && en.note) || '');

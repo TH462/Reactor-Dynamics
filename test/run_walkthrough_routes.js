@@ -1012,6 +1012,12 @@ var MUTATIONS = [
     mutate: function (P) { P.steps[7].accs.forEach(function (e) { if (e.p === 'tavg_tref_dev_c') { e.note = ''; e.ask = e.ask.replace(/ At CONTROL ROD POSITION 619[^.]*\./, ''); } }); } },
   /* #963 S-2: the set rule as it read before #963 ("one tap per degree off, a plant-minute apart"), on the reader who takes it as one
    * tap a plant-minute: SG LO-LO trip in step 4 (MEASURED 58.9 / 59.8 plant-min, seeds 42 / 7) */
+  /* #963 round 2 (critic M-1): 9c without "Above 101 % REACTOR POWER, tap WITHDRAW once" -- the 2-tap set at full load meets the 103 %
+   * power-range rod stop. MEASURED typical, 15 seeds: cut on 42 and 4 (asked 2, got 1 at 101.5-101.6 %) without it, none with it. */
+  { id: 'raise_9_set_at_full', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
+    why: 'raise power 9c without its one-tap clause above 101 %: a 2-tap WITHDRAW set at full load is cut by the 103 % rod stop',
+    mutate: function (P) { var n = 0; P.steps[8].accs.forEach(function (e) { var o = e.ask || ''; e.ask = o.replace(/ Above \d+ % REACTOR POWER, tap WITHDRAW once\./, ''); if (e.ask !== o) n++; });
+      if (n !== 1) throw new Error('raise_9_set_at_full: clause not found'); } },
   { id: 'raise_pace_old', leg: 'pwr_raise_power', route: 'literal_pace', expect: 'must_complete',
     why: 'raise power 4-9 with the pre-#963 set rule, "a plant-minute apart" and no "in one go": one tap a plant-minute trips the reactor in step 4',
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { var o = e.ask || '';
@@ -1367,6 +1373,11 @@ function runJob(legId, routeId, mutId, ctx) {
   function moving() { return !!grp().moving; }
   /* the ROD CONTROL card's ΔREF as the tile draws it: degF, one decimal (bdTrefDev) -- develop-l */
   function drefTile() { var x = (s.instruments || {}).tavg_tref_dev; x = x && typeof x === 'object' ? x.value : x; return typeof x === 'number' && isFinite(x) ? Math.round(x * 18) / 10 : null; }
+  /* #963 round 2: REACTOR POWER as its tile draws it (power_range, one decimal), and the card's "Above P % REACTOR POWER, tap WITHDRAW
+   * once" -- the set shrinks to one tap there (raise 9c, the 103 % rod stop). `no_once`: the player who skips the clause. */
+  function powerTile() { var x = (s.instruments || {}).power_range; x = x && typeof x === 'object' ? x.value : x; return typeof x === 'number' && isFinite(x) ? Math.round(x * 10) / 10 : null; }
+  function onceCap(ask, n, spec) { var m = /Above (\d+(?:\.\d+)?) % REACTOR POWER, tap WITHDRAW once/.exec(ask || ''), P = powerTile();
+    return m && !spec.no_once && !process.env.WR_NO_ONCE && P != null && P > +m[1] ? Math.min(n, 1) : n; }
   function drefCard(st) { return (st.accs || []).some(function (e) { return e && e.p === 'tavg_tref_dev_c' && e.op !== 'moves'; }); }
   function tripCause() {
     var ts = s.true_state || {};
@@ -1940,7 +1951,7 @@ function runJob(legId, routeId, mutId, ctx) {
        * POWER reads above <hi> %, type 100, then tap INSERT <k> times a plant-minute apart until it reads under <hi> %."
        * Graded on the tile: REACTOR POWER draws one decimal, so "above 5" is a reading of 5.1 or more (>= 5.05) and "under 5"
        * one of 4.9 or less (< 4.95). Decided at the typing, as the ask's own 1.5 % cutoff is. */
-      var ffm = /If REACTOR POWER reads above (\d+(?:\.\d)?) %, type 100, then tap INSERT (\d+) times a plant-minute apart until it reads under \1 %/.exec(
+      var ffm = /If REACTOR POWER reads above (\d+(?:\.\d)?) %, type 100, then tap INSERT (\d+) times (?:a plant-minute apart|in one go, then wait a plant-minute,) until it reads under \1 %/.exec(
         [st2.note || ''].concat((st2.accs || []).map(function (e) { return (e && e.note) || ''; })).join(' '));
       if (!S.memo.ff) {
         S.memo.ff = true; S.acts++;
@@ -2325,7 +2336,7 @@ function runJob(legId, routeId, mutId, ctx) {
               if (pv('mwe_output') > dc.lo + 0.5 || moving()) return;
               if (Dc >= (spec.cool_to_d != null ? spec.cool_to_d : dc.to)) { if (spec.cool_dwell_s && (S.memo.coolAt = S.memo.coolAt || t()) && t() - S.memo.coolAt < spec.cool_dwell_s) return;
                 S.memo.coolAt = 0; dc.ph = 0; S.memo.backT = t(); S.acts++; send({ action: 'set_load_target', mwe: dc.hi }); return; }
-              if (t() - (S.memo.lastPull || -1e9) >= 60) cardPull(paceTaps((st2.accs || []).map(function (e) { return (e && e.ask) || ''; }).filter(function (a) { return /in one go/.test(a); })[0] || 'a plant-minute apart', dc.to - Dc, spec));   /* #963: step 9's hold row carries the set rule */
+              if (t() - (S.memo.lastPull || -1e9) >= 60) { var dca = (st2.accs || []).map(function (e) { return (e && e.ask) || ''; }).filter(function (a) { return /in one go/.test(a); })[0] || 'a plant-minute apart'; cardPull(onceCap(dca, paceTaps(dca, dc.to - Dc, spec), spec)); }   /* #963: step 9's hold row carries the set rule */
               return;
             }
             /* "stays below": below for a plant-minute after the last pull, the bank at the top */
@@ -2353,7 +2364,7 @@ function runJob(legId, routeId, mutId, ctx) {
         var fx2 = /tap (\d+) times/.exec(ask2), ev2 = /every (\d+) plant-minutes/.exec(ask2);
         if (ev2 && t() - (S.memo.lastPull || -1e9) < 60 * ev2[1]) return;
         var n2 = spec.dtaps || (fx2 ? +fx2[1] : 0) || paceTaps(ask2, D2 - (up2 ? lo2 : 0), spec); out[cur].dset_max = Math.max(out[cur].dset_max || 0, n2);
-        if (D2 < lo2) { cardPull(n2); out[cur].dtaps_out = (out[cur].dtaps_out || 0) + n2; }
+        if (D2 < lo2) { n2 = onceCap(ask2, n2, spec); cardPull(n2); out[cur].dtaps_out = (out[cur].dtaps_out || 0) + n2; }
         else if (D2 > hi2) { nudge(-n2, 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + n2; }
         return;
       }
