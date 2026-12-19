@@ -349,6 +349,74 @@ function runMechanics(RD, quiet) {
     return lk.engine.warpStepLimit(); };
   var lkLow = [lkAt(0.51), lkAt(0.49), lkAt(0.51), lkAt(0.56)].join(',');
   ck2('WT-3q', 'below half the inventory limits it to 0.02 s with nothing open, and hands it back above 0.55', lkLow === ',0.02,0.02,', lkLow);
+  /* THE FUEL GUARD (#958). The plant is quiet and the core is covered: a fixture lays the fuel channel the guard reads
+   * over the engine's true state, so each check isolates ONE signal (a real break would drop the tier for the failure
+   * first). Quiet -> rides; uncovered or a fast cladding rise -> dropped in the loop AND refused on a re-press, with the
+   * reason; just under either -> rides (the band). The plant itself, uncovering for real, is WT-3t; a normal rod pull is WT-3u. */
+  function fuelFx(f) {
+    var v = mk(RD, 'hot_full_power');
+    settle(v, 10);
+    v.handleCommand({ action: 'set_attention_stops', value: false });
+    v.handleCommand({ action: 'set_speed', value: 3600 });
+    v.advanceCycles(1);
+    var real = v.engine.getTrueState.bind(v.engine), t0 = v.simTime, c0 = real().clad_temp_c;
+    var acc = 0, realStep = v.engine.step.bind(v.engine);      // plant seconds stepped, not the clock (it is credited at the broadcast's end)
+    v.engine.step = function (d) { acc += d; return realStep(d); };
+    v.engine.getTrueState = function () { var t = Object.assign({}, real()); f(t, acc, c0); return t; };
+    var drop = null, g = 0;
+    while (!drop && v.simTime < t0 + 120 && g++ < 40) { var sn = v.advanceCycles(1); if (sn.metadata.speed_snap && sn.metadata.speed_snap.reason === 'transient') drop = sn.metadata.speed_snap.detail; }
+    var rode = v._tier === 'warp';
+    for (var k = 0; k < 40 && v.simTime < t0 + 400; k++) v.advanceCycles(1);   // a full window of broadcasts for the refusal to read
+    v.handleCommand({ action: 'set_speed', value: 3600 });
+    var nsn = v.advanceCycles(1), note = nsn.metadata.speed_snap && nsn.metadata.speed_snap.reason === 'warp_locked' ? nsn.metadata.speed_snap.detail : null;
+    return { drop: drop, rode: rode, note: note, tier: v._tier, spd: v.timeAcceleration };
+  }
+  var fxQuiet = fuelFx(function () {}), fxUnc = fuelFx(function (t) { t.core_uncovered_frac = 0.05; }),
+      fxUncLo = fuelFx(function (t) { t.core_uncovered_frac = 0.0005; }),
+      fxHeat = fuelFx(function (t, dt, c0) { t.clad_temp_c = c0 + 0.3 * dt; }),
+      fxHeatLo = fuelFx(function (t, dt, c0) { t.clad_temp_c = c0 + 0.03 * dt; });
+  ck2('WT-3r', 'a core uncovered past 0.1 % of the fuel drops WARP in the loop, names it, and the re-press is refused for it; 0.05 % rides',
+      /core uncovered/.test(fxUnc.drop || '') && fxUnc.tier === 'play' && fxUnc.note === 'core uncovered' && fxUncLo.drop === null && fxUncLo.rode && fxQuiet.drop === null && fxQuiet.rode,
+      'drop "' + fxUnc.drop + '", refusal "' + fxUnc.note + '"; 0.05 % rode ' + fxUncLo.rode + '; quiet rode ' + fxQuiet.rode);
+  ck2('WT-3s', 'cladding heating at 0.3 degC/s (32 degF/min) drops WARP, names it, and the re-press is refused for it; 0.03 degC/s rides',
+      /cladding heating/.test(fxHeat.drop || '') && fxHeat.tier === 'play' && /cladding heating/.test(fxHeat.note || '') && fxHeatLo.drop === null && fxHeatLo.rode,
+      'drop "' + fxHeat.drop + '", refusal "' + fxHeat.note + '"; 0.03 degC/s rode ' + fxHeatLo.rode);
+  /* ...and the plant itself: a full break under repeated 3600x presses is never ON WARP with the core uncovered, and the
+   * guard is what said no (the refusal or the drop names the core or the cladding). */
+  var rl = mk(RD, 'hot_full_power');
+  settle(rl, 10);
+  rl.handleCommand({ action: 'set_attention_stops', value: false });
+  rl.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
+  var rlUnc = null, rlBad = 0, rlSaid = 0, rlG = 0, rlPeak = 0;
+  while (rl.simTime < 10 + 2400 && rlG++ < 4000 && !(rlUnc !== null && rl.simTime > rlUnc + 300)) {
+    rl.handleCommand({ action: 'set_speed', value: 3600 });
+    var rs = rl.advanceCycles(1), rts = rl.engine.getTrueState();
+    if (rts.core_uncovered_frac > 0.001) { if (rlUnc === null) rlUnc = rl.simTime; if (rl._tier === 'warp') rlBad++; }
+    rlPeak = Math.max(rlPeak, rts.clad_temp_c);
+    var rsn = rs.metadata.speed_snap;
+    if (rsn && /core uncovered|cladding heating/.test(rsn.detail || '')) rlSaid++;
+  }
+  ck2('WT-3t', 'a full break rides no broadcast on WARP with the core uncovered, and the guard names itself at least once',
+      rlUnc !== null && rlBad === 0 && rlSaid >= 1, 'uncovered at ' + (rlUnc === null ? 'never' : rlUnc.toFixed(0) + ' s') + ', ' + rlBad + ' broadcasts on warp uncovered, ' + rlSaid + ' guard notices, peak clad ' + rlPeak.toFixed(0) + ' degC');
+  /* ...and the opposite error (critic round 1, MEDIUM-1): a NORMAL rod pull heats the cladding faster than 0.15 degC/s for a
+   * few seconds (0.21 here: fast +20 at 50 % power, 5x), so a refusal read over one broadcast span said "cladding heating"
+   * after an ordinary pull. Over the 60 s window it is 0.065. Premise measured in the check, then the refusal. */
+  var rp = mk(RD, '50_percent');
+  settle(rp, 30);
+  rp.handleCommand({ action: 'set_attention_stops', value: false });
+  rp.handleCommand({ action: 'set_speed', value: 5 });
+  rp.advanceCycles(1);
+  rp.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: 20, speed: 'fast' });
+  var rpPrev = rp.engine.getTrueState().clad_temp_c, rpT = rp.simTime, rpMax = 0, rpRefused = 0, rpG = 0, rpT0 = rp.simTime;
+  while (rp.simTime < rpT0 + 150 && rpG++ < 2000) {
+    rp.advanceCycles(1);
+    var rpC = rp.engine.getTrueState().clad_temp_c, rpD = rp.simTime - rpT;
+    if (rpD > 0) rpMax = Math.max(rpMax, (rpC - rpPrev) / rpD);
+    rpPrev = rpC; rpT = rp.simTime;
+    if (/cladding/.test(rp._warpBlocked() || '')) rpRefused++;
+  }
+  ck2('WT-3u', 'a normal rod pull at 5x (cladding up 0.21 degC/s for seconds) does not refuse WARP for cladding heating',
+      rpMax > 0.15 && rpRefused === 0, 'peak ' + rpMax.toFixed(3) + ' degC/s per broadcast (the old test), ' + rpRefused + ' refusals over 150 s');
   /* ...and one already riding 0.5 s changes step inside the broadcast that opens the leak */
   var mo = mk(RD, 'hot_full_power');
   settle(mo, 10);
@@ -560,6 +628,18 @@ MUT.requireCleanRun(rec, '  run_warp_tier: ' +
 
 /* ---- mutations: each must redden a mechanics check ------------------------------------------ */
 var MUTATIONS = [
+  /* #958, the four halves of the fuel guard: the in-loop uncovery drop, the in-loop cladding rate, and the two refusals */
+  ['WARP rides through an uncovered core in the loop',
+   "if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered ('", "if (false) return 'core uncovered ('"],
+  ['WARP rides through a fast cladding rise in the loop',
+   "if (cladRate > CLAD_HEAT_C_PER_S) return 'cladding heating '", "if (false) return 'cladding heating '"],
+  ['WARP may be re-entered over an uncovered core',
+   "if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered';", ""],
+  ['the refusal reads the cladding over one broadcast, not a minute',
+   "this._lastCladRate = cladWindowRate(this._cladHist || (this._cladHist = []), this._cladT, snap.true_state.clad_temp_c);",
+   "this._lastCladRate = (snap.true_state.clad_temp_c - prev.clad_temp_c) / span;"],
+  ['WARP may be re-entered while the cladding heats fast',
+   "if (this._lastCladRate > CLAD_HEAT_C_PER_S) return 'cladding heating';", ""],
   ['the in-loop WARP watch is disabled (only the post-loop one remains)',
    "if (this._tier === 'warp') {\n          var why = this._warpWatch(covered);",
    "if (false) {\n          var why = this._warpWatch(covered);"],
