@@ -47,6 +47,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Measured:** heaters-on LTOP from cold shutdown, spray held off: disc at 144 min; automatic: spray on at 71 min, peak 23.7 psig (0.163 MPa), disc holds. **Safety injection isolates it** (the makeup line is a containment isolation line, Ginna UFSAR Table 6.2; Davis-Besse 1977, TECo ML19322C362: *"quench tank cooling being isolated by the SFAS actuation"*), and resetting SI does not reopen it (Ginna UFSAR §6.2.4.4.1), so a stuck-open PORV's disc is unchanged: TMI-2 start 12.3 min, Davis-Besse 14.1 min (13:02 on its own route).
 - **Declared departure** (DESIGN_COMPANION §8.58): no source says whether the real spray is manual or automatic; WTSM's trigger is 114 °F, but this tank starts at 120 °F.
 - Migration: a save without `prtSprayAuto` loads AUTO and keeps its spray latch; the controller drops it at 120 °F.
+### Added — the number an alarm is watching turns the alarm's colour (owner ruling, 2026-12-18)
+
+- **Owner:** "We could indicate alarming numbers with a yellow or red box around them or similar." Ruled on the proposal "the number itself turns amber or red, steady, with a small HI or LO tag beside it; no flashing": "Les go with your idea".
+- While a limit alarm is in, every board reading that draws its instrument turns amber (warning, caution) or red (critical) inside a box, DASHED amber or SOLID red so the line tells them apart without colour (owner, 2026-12-18: "My only thought with the colored numbers is color blind players and a box would bring more attention to it."), with HI or LO on its left; steady, and gone when the alarm clears. Readings lit: SG PRESS, CTMT PRESS, condenser vacuum (2), charging flow, OTdT/OPdT margin, startup rate, cooldown/heatup rate, Tavg-Tref. State alarms (the PORV's OPEN/CLOSED word) are left to the word's own colour.
+- The six vital tiles at the top take the same box and a HI/LO tag after the unit whenever their number is in its amber or red band.
+- The reading-to-instrument map is measured, not listed: each reading whose printed text moves when the instrument moves. Three saturation-temperature readings are excluded by name. Gate: `test/verify_readout_alarm.js` (a live SG PRESS HI, every alarm row checked against the drawn text, cleared, layer count 106 with and without the cue).
+- **"STEAM PRESS" is now "SG PRESS"** on the steam dump card, the chart, and the walkthrough and start-list text, so it matches the SG PRESS HI alarm.
 
 ### Fixed — flicker and the time-warp ceiling on a software-rendered computer (owner report, 2026-12-18)
 

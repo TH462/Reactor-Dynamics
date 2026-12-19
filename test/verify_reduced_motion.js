@@ -120,7 +120,12 @@ var SIGNALS = [
    * instead. Both are on the base rules, not inside the reduced-motion block, so every player gets
    * them and not only the one who asked for stillness. */
   { key: 'rod press refused (button)',    tag: 'button', cls: ['bd-btn', 'bd-refused'],        anim: 'bdRefusedFlash' },
-  { key: 'rod press refused (reading)',   tag: 'div',    cls: ['bd-value', 'bd-val-refused'],  anim: 'bdRefusedFlash' }
+  { key: 'rod press refused (reading)',   tag: 'div',    cls: ['bd-value', 'bd-val-refused'],  anim: 'bdRefusedFlash' },
+  /* 2026-12-18 (OWNER RULING "Les go with your idea", refined the same day: "We could do a dashed amber box and a
+   * solid red box and color the numbers too"). Steady in every mode — anim null — and the LINE STYLE is the
+   * colour-blind channel, so the pair must stay apart from each other and from every outline above. */
+  { key: 'reading an alarm watches (caution)', tag: 'div', cls: ['bd-value', 'ro-alarm-caution'], anim: null },
+  { key: 'reading an alarm watches (alarm)',   tag: 'div', cls: ['bd-value', 'ro-alarm-alarm'],   anim: null }
 ];
 
 function probeAll() {

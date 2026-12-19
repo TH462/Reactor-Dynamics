@@ -3571,7 +3571,7 @@
         var curRate = (s.metadata && s.metadata.time_acceleration) || 1;
         if (curRate !== autoSpeedNote.rate || autoSpeedNote.step !== cklNoteStepKey(s)) autoSpeedNote = null;
         /* A CHART-LED STEP IS NOT "NOTHING TO DO" (cooldown 4 review, 2026-10-15): a step carrying `pair` asks the
-         * player to WATCH its two channels move (cooldown 4c "Watch STEAM PRESS and AVG COOLANT TEMPERATURE fall
+         * player to WATCH its two channels move (cooldown 4c "Watch SG PRESS and AVG COOLANT TEMPERATURE fall
          * together"), and the line under the speed buttons said the opposite. */
         /* NOT "NOTHING TO DO" EITHER (#825 layman pass, S-2): the raise fires the moment the step's own action lands
          * (`cklActionPending`), so it lands WHILE the player is still acting -- startup 5 mid-hold on WITHDRAW, raise power
@@ -4770,11 +4770,11 @@
   /* The BOARD's name for a pair series (review item 3): the tile engraving the step text uses, not the strip-chart
    * lane label ("TAVG", "SUBCOOL"). Ids not listed fall back to the lane label. */
   var CKL_PAIR_NAMES = { tavg: 'AVG COOLANT TEMPERATURE', subcool: 'SUBCOOLING MARGIN', pressure: 'PRIMARY PRESSURE',
-    steam_p: 'STEAM PRESS', power: 'REACTOR POWER', sur: 'STARTUP RATE', pzr_level: 'PRESSURIZER LEVEL',
+    steam_p: 'SG PRESS', power: 'REACTOR POWER', sur: 'STARTUP RATE', pzr_level: 'PRESSURIZER LEVEL',
     inventory: 'RCS INVENTORY', dump_valve: 'STEAM DUMP' };
   var cklSerHist = { gk: null, rows: [], dir: {} };
   /* THE DIRECTION WORD IS TAKEN OVER A FIXED PLANT-TIME SPAN (lower power 2 / cooldown 4 reviews, 2026-10-15), not
-   * against the previous broadcast: at 600x broadcasts land 43-60 plant-s apart, and cooldown's STEAM PRESS (15 psi
+   * against the previous broadcast: at 600x broadcasts land 43-60 plant-s apart, and cooldown's SG PRESS (15 psi
    * per 600 s, band 3.6 psi) read 'steady' in 44 % of samples while falling. A series a `moves` row grades (either
    * side) uses THAT row's window, so the word agrees with the tick beside it; any other series CKL_PAIR_SPAN_S. The
    * value at the span's trailing edge is interpolated; until the history reaches it, the oldest sample (>= 5 s). */
@@ -5675,7 +5675,7 @@
     thot_c:                 { label: 'T-hot', dim: 'temp' },
     tcold_c:                { label: 'T-cold', dim: 'temp' },
     pressure_mpa:           { label: 'PRIMARY PRESSURE', dim: 'pressure' },
-    steam_pressure_mpa:     { label: 'STEAM PRESS', dim: 'pressure' },
+    steam_pressure_mpa:     { label: 'SG PRESS', dim: 'pressure' },
     subcooling_c:           { label: 'SUBCOOLING MARGIN', dim: 'tempdiff' },
     tavg_tref_dev_c:        { label: 'TAVG − TREF', dim: 'tempdiff' },   /* the board's ΔREF, Tavg against its program (raise power 4, 2026-10-15) */
     tavg_rate_c_per_hr:     { label: 'Heatup/cooldown rate', dim: 'tempdiff', suffix: '/hr' },

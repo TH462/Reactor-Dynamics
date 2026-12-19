@@ -170,10 +170,12 @@
       textAlign: 'right', fontFamily: "'IBM Plex Sans',system-ui,sans-serif", fontSize: valueSize + 'px',
       fontWeight: 700, lineHeight: 0.9, letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums'
     } }, '—');
+    if (valEl.setAttribute) valEl.setAttribute('class', 'bd-ip-val');   /* the alarm box's hook (pwr_board.css) */
     var unitEl = h('span', { style: {
       color: '#9ab0c0', fontFamily: "'IBM Plex Sans',system-ui,sans-serif",
       fontSize: unitSize + 'px', fontWeight: 500
     } }, st.unit);
+    if (unitEl.setAttribute) unitEl.setAttribute('class', 'bd-ip-unit');   /* the HI/LO tag's hook */
     var trendEl = h('div', { style: {
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       width: '22px', height: '22px', flex: 'none', fontSize: '15px', lineHeight: 1
@@ -526,8 +528,29 @@
     // ----------------------------------------------------------------- update --
     // Called once per board render with the live instrument value. One sample in,
     // one sample onto the trace — no interpolation, no invented intermediate points.
+    /* THE BOX AND THE HI/LO TAG (OWNER, 2026-12-18: "We could do a dashed amber box and a solid red box and
+     * color the numbers too ... We could do it with the vital strip too"). Driven by the ANNUNCIATOR, not by
+     * this tile's value band: the driver hands `cue` = { cls, tag } from the active alarms on the tile's
+     * instrument (pwr_board_wiring.js readoutAlarms — critical -> solid red, warning/caution -> dashed amber),
+     * or null. A band is not an alarm: PZR LEVEL LO-LO at 10 % sat in the amber band, and HIGH FLUX at 108.5 %
+     * in none (critic round 1). The digits keep their band colour. Written only on a change. The tag rides
+     * AFTER THE UNIT: the number is pinned to the tile's left edge at a fixed width. */
+    var cueCls = '', cueDir = '';
+    function applyCue(cue) {
+      var c = (cue && cue.cls) || '', d = (cue && c && cue.tag) || '';
+      if (valEl.classList && c !== cueCls) {
+        if (cueCls) valEl.classList.remove(cueCls);
+        if (c) valEl.classList.add(c);
+      }
+      if (unitEl.setAttribute && (d + c) !== (cueDir + cueCls)) {
+        if (d) { unitEl.setAttribute('data-ro-dir', d); unitEl.setAttribute('data-ro-sev', c); }
+        else { unitEl.removeAttribute('data-ro-dir'); unitEl.removeAttribute('data-ro-sev'); }
+      }
+      cueCls = c; cueDir = d;
+    }
     function update(props) {
       if (!props) return;
+      if (props.cue !== undefined) applyCue(props.cue);
       var bandsChanged = false;
       ['min', 'max', 'normLo', 'normHi', 'alarmLo', 'alarmHi', 'tripLo', 'tripHi'].forEach(function (k) {
         if (props[k] != null && props[k] !== st[k]) { st[k] = +props[k]; bandsChanged = true; }
