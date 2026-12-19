@@ -685,8 +685,13 @@ function runSuite(rec, quiet, only) {
      *               signal, which no boolean can tell you. */
     ck('act-pwr2-fires', 'PWR2 fires all three from INSIDE the engine, on the sourced signals and at the sourced response times',
        r2.hihi !== null && r2.msiv !== null && r2.spray !== null && r2.fan !== null &&
-       r2.msiv >= r2.hihi && (r2.msiv - r2.hihi) < 5.0 &&
-       (r2.spray - r2.hihi) >= 28.5 && (r2.spray - r2.hihi) < 34.0 &&
+       /* #960: 0.2 s of slack at the low end of both delays, which are timed against the TRUE-state
+        * crossing while the bistable reads the containment pressure INSTRUMENT (sigma 0.001 MPa) on the
+        * 0.1 s protection cadence: on a slow rise the noise can reach 30 psig first. MEASURED on the #960
+        * tree MSIV -0.16 s and spray +28.42 s; develop +0.10 / +28.58 s, and develop's spray is 28.48 s
+        * after its own MSIV. A plant that lost the sourced 28.5 s response still reads about 0 here. */
+       r2.msiv >= r2.hihi - 0.2 && (r2.msiv - r2.hihi) < 5.0 &&
+       (r2.spray - r2.hihi) >= 28.3 && (r2.spray - r2.hihi) < 34.0 &&
        r2.fan < r2.hihi,
        'hi-hi ' + (r2.hihi === null ? 'never' : r2.hihi.toFixed(2) + ' s') + ', peak ' +
        PSIA(r2.peak) + ' psia' +

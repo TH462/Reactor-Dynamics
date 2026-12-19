@@ -116,9 +116,10 @@
           // pressed STOP, or whose block valve is open, does not tick this row.
           ['~1 h 50 min', 'When PRESSURIZER LEVEL is below 95 %, press ECCS START.', 'Cold water condenses steam: level dips first. (1977: 47 min.)',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Pressurizer Level'], due: false }],
-          // MEASURED 2026-12-14 on two high-head pumps (#140): 2 h 0 min (seed 42) and 2 h 3 min (seed 7), printed 2 h 1 min; was 2 h 22 / 2 h 17 on
+          // MEASURED 2026-12-18 (#960, the dump positioner's 3 s lag; A/B on one tree, lag 0 s: 2 h 0 / 2 h 2): 2 h 8 min (seed 42) and 2 h 3 min
+          // (seed 7), printed 2 h 5 min. 2026-12-14 on two high-head pumps (#140): 2 h 0 / 2 h 3, printed 2 h 1 min; was 2 h 22 / 2 h 17 on
           // one. Level dips to 37.3-38.1 %, peak 1,717-1,720 psig (11.94-11.96 MPa absolute), no safety lift, the core covered throughout.
-          ['~2 h 1 min', 'When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.', 'The loop is full again. The core never uncovered.',
+          ['~2 h 5 min', 'When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.', 'The loop is full again. The core never uncovered.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }]] }],
       /* Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
        * "Action to inform reactor operators was not taken until April 4, 1979, a week after the TMI-2 accident." */

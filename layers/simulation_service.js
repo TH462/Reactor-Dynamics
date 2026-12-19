@@ -513,8 +513,13 @@
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
     var done = ss.done || (ss.done = []), ids = {}, rows = [], now = at != null ? at : this.simTime, held = this._startHeld || (this._startHeld = {});
-    var share = this._startShare || (this._startShare = {});
-    if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
+    var share = this._startShare || (this._startShare = {}), peak = this._startPeak || (this._startPeak = {});
+    /* THE TIMED MAPS FOLLOW THE CLOCK (critic 2026-12-18 R2-M1): a rewind or a restore keeps the start's id and armed_at, so
+     * keying on those alone let a pre-rewind peak, hold or share survive, and a "peaked" row ticked at once while the
+     * plant was still rising. Plant time going backwards starts all three again (the restore path also clears them). */
+    var back = this._startLastNow != null && now < this._startLastNow - 1e-6 && RD.__startKeepTimed !== true;   // the hook: test-only, an injection that skips the reset (run_start_slb INJECT=rw_keep)
+    this._startLastNow = now;
+    if (back || this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; peak = this._startPeak = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
     def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
     var eng = this.engine, ctlC = null, ctl = function () { return ctlC || (ctlC = (eng && eng.getControlState && eng.getControlState()) || {}); };
     /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
@@ -554,6 +559,17 @@
         for (var k = 0; k + 1 < hs.length; k++) if (hs[k][1]) on += hs[k + 1][0] - Math.max(hs[k][0], now - w);
         // ...and true NOW (layman pass 2026-12-15: the row ticked with the tile reading 100, in the 20 % the share allows)
         ok = ok && now - hs[0][0] >= w - 1e-6 && on >= d.share[0] * w - 1e-6;
+      }
+      /* `peak: delta` (critic 2026-12-18, #960): the condition held and the row's own value has since fallen `delta` (its units)
+       * below the highest it read while held -- "peaked", not "reached N", so a retune that moves the peak a tenth of a psi
+       * cannot strand it. Not saved: after a load or rewind the running maximum starts again from the loaded value.
+       * DELTA MUST EXCEED THE CHANNEL'S NOISE, or a noise dip on the way up reads as the peak: grade it on the true state
+       * (the default), not `ch: 'instr'` -- a noisy instrument channel is refused with a warning and graded as true state. */
+      if (d.peak && at < 0) {
+        if (d.ch === 'instr' && !d._peakWarned) { d._peakWarned = true; if (typeof console !== 'undefined') console.warn('start row ' + (d.id || i) + ': `peak` on an instrument channel is refused (noise); graded on the true state'); }
+        var pvl = (ts || {})[d.p];
+        if (!ok) delete peak[i];
+        else { peak[i] = peak[i] == null ? pvl : Math.max(peak[i], pvl); ok = pvl <= peak[i] - d.peak; }
       }
       if (ok && at < 0) done.push(i);
       else if (!ok && at >= 0 && d.live) drop.push(i);
@@ -1901,6 +1917,7 @@
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js
      * releaseOrphanScriptedFailures) — after the instructor block, so a restored checklist keeps it */
     var ss = m.start_script;
+    if (RD.__startKeepTimed !== true) { this._startHeld = this._startShare = this._startPeak = null; this._startLastNow = null; this._startHeldKey = null; }   // R2-M1: a restore starts the timed row maps again
     this.startScript = ss && this._startDef(ss.id, m.plant_id) ?
       { id: ss.id, armed_at: ss.armed_at > 0 || ss.armed_at === 0 ? ss.armed_at : null, fired: ss.fired || 0,
         done: renumberDone(Array.isArray(ss.done) ? ss.done.slice() : [], this._startDef(ss.id, m.plant_id), ss.list_rev), tag_off: !!ss.tag_off } : null;

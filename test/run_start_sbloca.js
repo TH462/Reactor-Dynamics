@@ -45,6 +45,7 @@ var R_OFF = rowIx('off'), R_CD = rowIx('cd'), R_FOLLOW = rowIx('follow'), R_ACC 
 /* the injections that edit the list (the rest edit the route or the plant) */
 if (INJ === 'setup_fail') DEF.setup = [{ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }];
 if (INJ === 'no_and') delete ROWS[R_CD][3].done.and;
+if (INJ === 'no_valve') ROWS[R_CD][3].done.and.splice(0, 1);   // critic 2026-12-18 M1: the row's 'dump at least 2 %' clause dropped
 if (INJ === 'follow_cd') ROWS[R_FOLLOW][3].done.after = 'cd';
 if (INJ === 'no_after_boil') delete ROWS[R_CD][3].done.after;
 if (INJ === 'sev2') DEF.events[0].commands[0].severity = 0.02;
@@ -129,6 +130,7 @@ function ride(seed, o) {
     /* the cut-back cue (subcooling above 18 degF and pressurizer level above 10 %, after the accumulators) and its loss */
     if (r.cue === null && chk[R_ACC] != null && sub > 18 && ts.pzr_level_pct > 10) r.cue = t;
     if (r.cue !== null && r.cueLost === null && sub < 18) r.cueLost = t;
+    if (t >= 780 && t <= 1500) { r.dumpMax = Math.max(r.dumpMax || 0, ts.steam_dump_valve_pct || 0); (r.dumpTr = r.dumpTr || []).push(ts.steam_dump_valve_pct || 0); }   // L4: 13-25 min, every second
     if (t === 900) { r.ramping = z.control_state.steam_dump_ramping === true; r.word900 = dumpWord(z); r.dump900 = z.instruments.steam_dump_valve; }
     if (t === 7200) r.inv7200 = ts.core_inventory_pct;
     if (t === 1800) r.sub30 = sub;
@@ -201,8 +203,18 @@ var typ = {};
     /* critic round 1 (2026-12-16): this check read the walk flag and called it the card. MEASURED on the card's own word at
      * 15 min (seed 42): the walk is under way but the dumps stand at 0.06 % open — the break is already cooling the plant
      * about as fast — so the card truthfully reads STM PRESS, not RAMPING (RAMPING needs the opening tag above 0). */
-    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps under 0.5 % open, and the card reads STM PRESS',
-       r.ramping === true && r.dump900 < 0.5 && r.word900 === 'STM PRESS', 'walk ' + r.ramping + ', dump ' + (r.dump900 || 0).toFixed(2) + ' %, card ' + r.word900, 'auto_only');
+    /* #960 (2026-12-18): 0.5 -> 2 %, the 'cd' row's own opening threshold. MEASURED 0.06 % with no positioner lag, 0.85 % with
+     * the 3 s lag (INFERRED: it smooths a near-zero demand instead of following it to the seat); the card word is the claim. */
+    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps under 2 % open all of 13-25 min (not cooling), and the card reads STM PRESS',
+       r.ramping === true && r.dumpMax < 2 && r.word900 === 'STM PRESS', 'walk ' + r.ramping + ', dump at 15 min ' + (r.dump900 || 0).toFixed(2) + ' %, max 13-25 min ' + (r.dumpMax || 0).toFixed(2) + ' %, card ' + r.word900, 'auto_only');
+    /* MEASUREMENT, NOT A GATE (critic 2026-12-18): the pressure-mode dump's hunting in 13-25 min -- reversals over 0.05 % per minute, mean swing, period */
+    (function (a) { var ext = a[0], dir = 0, ex = [a[0]];
+      for (var i = 1; i < a.length; i++) { var x = a[i];
+        if (dir === 0) { if (Math.abs(x - ext) > 0.05) { dir = x > ext ? 1 : -1; ext = x; } continue; }
+        if ((dir > 0 && x > ext) || (dir < 0 && x < ext)) ext = x;
+        else if (Math.abs(x - ext) > 0.05) { ex.push(ext); dir = -dir; ext = x; } }
+      var rev = ex.length - 1, sw = 0; for (var k = 1; k < ex.length; k++) sw += Math.abs(ex[k] - ex[k - 1]);
+      console.log('  MEASURE  13-25 min dump (1 s samples, 0.05 % hysteresis): ' + rev + ' reversals in 12 min (' + (rev / 12).toFixed(1) + '/min), period ~' + (rev ? (2 * a.length / rev).toFixed(1) : '-') + ' s, mean swing ' + (rev ? sw / rev : 0).toFixed(3) + ' %, range ' + Math.min.apply(null, a).toFixed(2) + '-' + Math.max.apply(null, a).toFixed(2) + ' %'); })(r.dumpTr || [0]);
     /* THE END LINE: at 3 h primary pressure 560-640 psig, above RHR's 440 psi permissive; subcooling gone again. */
     ck('the end line: at 3 h primary pressure reads 560-640 psig (about 600) and subcooling is under 18 degF',
        r.end.P > 560 && r.end.P < 640 && r.end.sub < 18,
@@ -249,9 +261,9 @@ ck('135 typed without pressing AUTO: the steam-dump row stays unchecked at 26 mi
  * his route (seed 4660): the dumps never opened in 7 min of AUTO, steam saturation falling about 130 degF an hour. The card
  * reads STM PRESS since 2026-12-16 (it read RAMPING over the shut dumps; the walk flag is still up). INJECT=late_early presses at 10 min instead (the dumps open: red). */
 var la = ride(42, { end: INJ === 'late_early' ? 1500 : 2340, rcp: true, cd: 'ramp', cdAt: INJ === 'late_early' ? 600 : 1440, typeLag: 5 });
-ck('AUTO pressed late (24 min), 135 typed 5 s after: the walk runs, the dumps stay under 2 % for 15 min and the card reads STM PRESS (nothing to vent)',
-   la.lateDump < 2 && la.lateRamp === true && la.lateWord === 'STM PRESS',
-   'max ' + (la.lateDump || 0).toFixed(1) + ' %, walk ' + la.lateRamp + ', card ' + la.lateWord, 'late_early');
+ck('AUTO pressed late (24 min), 135 typed 5 s after: the walk runs, the dumps stay under 2 % for 15 min, the card reads STM PRESS (nothing to vent) and the cooldown row stays open',
+   la.lateDump < 2 && la.lateRamp === true && la.lateWord === 'STM PRESS' && la.chk[R_CD] == null,   // + the row stays open: no dump opening, no tick (critic M1, INJECT=no_valve red)
+   'max ' + (la.lateDump || 0).toFixed(1) + ' %, walk ' + la.lateRamp + ', card ' + la.lateWord + ', cooldown row ' + mmss(la.chk[R_CD]), 'late_early; no_valve');
 ck('late to the dumps: the follows row still ticks on the plant before 30 min (an event, not gated on the dumps)', la.chk[R_FOLLOW] != null && la.chk[R_FOLLOW] <= 1800,
    mmss(la.chk[R_FOLLOW]), 'follow_cd');
 

@@ -38,6 +38,17 @@ function loadAll(dcSource) {
   return globalThis.RD.pwr2;
 }
 
+/* THE TAVG CHANNEL'S NOISE (#960), from pwr2_instruments' own table and noise-correlation rule, read once —
+ * a copy typed here would go stale the day the channel is retuned. */
+var NOISE = (function () {
+  try {
+    var txt = fs.readFileSync(path.join(SRC, 'pwr2_instruments.js'), 'utf8');
+    var row = /\{\s*id:\s*'tavg',[^}]*tau_s:\s*([0-9.]+),\s*sigma:\s*([0-9.]+)/.exec(txt);
+    var frac = /var NOISE_TAU_FRAC = ([0-9.]+);/.exec(txt);
+    return row && frac ? { sigma_c: +row[2], tau_s: Math.max(0.05, +row[1] * +frac[1]) } : null;
+  } catch (e) { return null; }
+})();
+
 function runSuite(RD, rec, quiet) {
   var DC = RD.dumpctl;
   var DT = 0.02;
@@ -354,17 +365,64 @@ function runSuite(RD, rec, quiet) {
       (tF === null ? '-' : tF.toFixed(2)) + ' s');
   var off = stV(false);
   ckT('losing C-9 shuts the valve on the step (the arming solenoids vent the actuator)', off.dump_demand === 0, '');
-  /* MANUAL is the positioner alone: no trip-open outside Tavg mode. 0 -> 50 % takes half the stroke. */
-  var dcM = DC.createDumpCtl({ mode: 'manual' }), m = null, tM = null, tm = 0;
+  /* MANUAL is the positioner alone: no trip-open outside Tavg mode. Since #960 the positioner is a
+   * first-order lag (positioner_tau_s) capped at the slew (1/modulate_s per second): a move bigger than
+   * tau/modulate_s of the stroke slews until the gap is that size, then closes exponentially. */
+  var PT = DC.STROKE.positioner_tau_s, PM = DC.STROKE.modulate_s, gK = PT / PM;
+  function t1pct(span) { return span <= gK ? PT * Math.log(span / 0.01) : (span - gK) * PM + PT * Math.log(gK / 0.01); }
+  var dcM = DC.createDumpCtl({ mode: 'manual' }), m = null, tM = null, tM1 = null, mAt1 = null, tm = 0;
   DC.stepDumpCtl(dcM, DT, { manual_frac: 0, load_frac: 1, condenser_available: true });
-  while (tm < 12) { m = DC.stepDumpCtl(dcM, DT, { manual_frac: 0.5, load_frac: 1, condenser_available: true }); tm += DT;
-    if (tM === null && m.dump_demand >= 0.5 - 1e-9) tM = tm; }
-  ckT('MANUAL 0 -> 50 % strokes on the positioner (half of modulate_s), never trip-open',
-      tM !== null && Math.abs(tM - 0.5 * DC.STROKE.modulate_s) < 0.1 && m.trip_open === false,
-      'reached 50 % at ' + (tM === null ? '-' : tM.toFixed(2)) + ' s');
+  while (tm < 60) { m = DC.stepDumpCtl(dcM, DT, { manual_frac: 0.5, load_frac: 1, condenser_available: true }); tm += DT;
+    if (mAt1 === null && tm > 1 - 1e-9) mAt1 = m.dump_demand;
+    if (tM1 === null && m.dump_demand >= 0.49 - 1e-9) tM1 = tm;
+    if (tM === null && m.dump_demand === 0.5) tM = tm; }
+  ck('MANUAL 0 -> 50 %: the first second is the slew, 1/modulate_s of the stroke', mAt1, 1 / PM, 0.002, 'frac');
+  ckT('MANUAL 0 -> 50 % comes within 1 % on the lagged positioner, lands on 50 % exactly, never trip-open',
+      tM1 !== null && Math.abs(tM1 - t1pct(0.5)) < 0.15 && tM !== null && m.trip_open === false,
+      'within 1 % at ' + (tM1 === null ? '-' : tM1.toFixed(2)) + ' s (want ' + t1pct(0.5).toFixed(2) + '), landed at ' +
+      (tM === null ? '-' : tM.toFixed(1)) + ' s');
   var cl = null; for (var ic = 0; ic < 1 / DT; ic++) cl = DC.stepDumpCtl(dcM, DT, { manual_frac: 0, load_frac: 1, condenser_available: true });
   ck('MANUAL 50 -> 0 %: after 1 s the positioner has closed 1/modulate_s of the stroke', cl.dump_demand,
-     0.5 - 1 / DC.STROKE.modulate_s, 0.01, 'frac');
+     0.5 - 1 / PM, 0.01, 'frac');
+  /* GINNA'S BOUND ON THE LAG: "The valve positioner can stroke a valve fully open in 3 to 20 sec". */
+  var dcS = DC.createDumpCtl({ mode: 'manual' }), tS = null, ts = 0, sS;
+  DC.stepDumpCtl(dcS, DT, { manual_frac: 0, load_frac: 1, condenser_available: true });
+  while (ts < 40 && tS === null) { sS = DC.stepDumpCtl(dcS, DT, { manual_frac: 1, load_frac: 1, condenser_available: true }); ts += DT;
+    if (sS.dump_demand >= 0.99 - 1e-9) tS = ts; }
+  ckT('the positioner strokes fully open (within 1 %) inside Ginna\'s 3 to 20 s, lag included',
+      tS !== null && tS >= 3 && tS <= 20 && PT > 0, (tS === null ? '-' : tS.toFixed(2)) + ' s at tau ' + PT + ' s');
+  /* THE CHATTER (#960). The loss-of-load controller holding a steady excess with the Tavg channel's
+   * own noise on its input — the INSTRUMENT's sigma and correlation time, read from pwr2_instruments'
+   * channel table (passed in; never retyped), as an AR(1) stream from a fixed seed. Plant-free, so the
+   * plant's own feedback is absent. MEASURED over seeds 1-5 and 960, 300 s settled: positioner a pure
+   * slew (the plant before #960) sd 1.98-2.14 %, 281-312 reversals of 0.5 % or more; tau 3 s, sd
+   * 0.97-1.25 %, 64-74. Bars set between: sd 1.6 %, 140 reversals. */
+  if (NOISE) {
+    var dcC = DC.createDumpCtl({ mode: 'tavg' }), seed = 960, nz = 0, rho = Math.exp(-DT / NOISE.tau_s);
+    var rnd = function () {   /* mulberry32 */
+      seed = (seed + 0x6D2B79F5) | 0; var q = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return (((q ^ (q >>> 14)) >>> 0) + 0.5) / 4294967296; };
+    var cv = [], ext = null, dirC = 0, revC = 0, cr;
+    for (var ii = 0; ii < 400 / DT; ii++) {
+      var gz = Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd());
+      nz = rho * nz + Math.sqrt(1 - rho * rho) * NOISE.sigma_c * gz;
+      cr = DC.stepDumpCtl(dcC, DT, { tavg_c: DC.tref(0.8) + (DC.DUMP.deadband_c + 0.43 * (DC.DUMP.lol_full_c - DC.DUMP.deadband_c)) + nz,
+        load_frac: ii * DT < 1 ? 1.0 : 0.8, turbine_tripped: false, condenser_available: true });
+      if (ii * DT >= 100 && ii % 25 === 0) {
+        var dv = cr.dump_demand * 100; cv.push(dv);
+        if (ext === null) ext = dv;
+        else if (dirC >= 0 && dv < ext - 0.5) { if (dirC > 0) revC++; dirC = -1; ext = dv; }
+        else if (dirC <= 0 && dv > ext + 0.5) { if (dirC < 0) revC++; dirC = 1; ext = dv; }
+        else if ((dirC > 0 && dv > ext) || (dirC < 0 && dv < ext)) ext = dv;
+      }
+    }
+    var cm = cv.reduce(function (a, b) { return a + b; }, 0) / cv.length;
+    var csd = Math.sqrt(cv.reduce(function (a, b) { return a + (b - cm) * (b - cm); }, 0) / cv.length);
+    ckT('the valve does not chatter on the Tavg channel\'s noise: settled sd under 1.6 %, under 140 reversals of 0.5 % in 300 s',
+        cr.c7 === true && Math.abs(cm - 43) < 3 && csd < 1.6 && revC < 140,
+        'mean ' + cm.toFixed(1) + ' %, sd ' + csd.toFixed(2) + ' %, ' + revC + ' reversals (noise sigma ' +
+        NOISE.sigma_c + ' degC, corr ' + NOISE.tau_s + ' s)');
+  } else ckT('the Tavg channel spec was found in pwr2_instruments', false, '');
   /* MIGRATION: a controller with no position (a pre-#945 save) lands on its command this once. */
   var dcO = DC.createDumpCtl({ mode: 'manual' });
   ck('a controller with no saved position lands on its command (the restored plant does not jump)',
@@ -482,6 +540,14 @@ var MUTATIONS = [
    "var fastTo = dc.mode !== 'tavg' ? 0", "var fastTo = false ? 0"],
   ['losing C-9 lets the positioner close the valve slowly (no spring)',
    'else if (!open) pos = 0;', 'else if (!open) pos = Math.max(0, pos - dt / STROKE.modulate_s);'],
+  /* THE POSITIONER'S LAG (#960) */
+  ['the positioner is a pure slew again (the plant before #960: the valve chatters on Tavg noise)',
+   "var lagStep = STROKE.positioner_tau_s > 0", "var lagStep = false"],
+  ['trip-open is lagged too (the source bypasses the positioner)',
+   'pos = pos < fastTo ? Math.min(fastTo, cmd, pos + dt / STROKE.trip_open_s)',
+   'pos = pos < fastTo ? Math.min(fastTo, cmd, pos + Math.min(dt / STROKE.trip_open_s, lagStep))'],
+  ['the lag\'s tail never lands (a held demand reads 49.99 %)',
+   'if (Math.abs(cmd - pos) < 1e-6) pos = cmd;', ''],
   ['a pre-#945 save does not land on its command (the restored plant jumps)',
    'if (pos === undefined || pos === null || !isFinite(pos)) pos = cmd;',
    'if (pos === undefined || pos === null || !isFinite(pos)) pos = 0;']

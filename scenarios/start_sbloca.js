@@ -85,9 +85,11 @@
           ['2 min', 'Press OFF on the RCP (reactor coolant pump) card.', 'Do it once safety injection is running and plant pressure is within 210 psi of steam pressure.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }]] },   // due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
         { head: 'Cool down to bring pressure down', rows: [
-          // MEASURED 10:34 (seed 42) and 10:25 (seed 7) for the press at 10:00 (steam under 1,000 psig with the dump open past 2 %).
+          // MEASURED 10:28 both seeds (2026-12-18, #960; was 10:34 / 10:25) for the press at 10:00 (steam under 1,000 psig with the dump open past 2 %).
+          // + steam-pressure mode (#960, 2026-12-18): with the positioner's 3 s lag the post-trip Tavg-mode dumps still stand 2.6 % open
+          // at 994 psig at 1:58 hands off, which ticked this row with no press. The row grades the mode AUTO selects, not the valve alone.
           ['10 min', 'Steam dump card: press AUTO, type 135 in DUMP SETPOINT.', 'They cool 60 °F an hour. From about 25 min the break cools faster, so they shut; pressed later, they may never open.',
-            { act: true, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: { p: 'steam_dump_valve_pct', min: 2 } }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
+            { act: true, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: [{ p: 'steam_dump_valve_pct', min: 2 }, { p: 'steam_dump_mode', ch: 'ctl', v: 'pressure' }] }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 25:28 / 25:25 at 900 psig (6.307 MPa absolute). An event, not a step: it ticks on the plant whether or not the dumps
           // opened (critic 2026-12-15: after:'cd' left a late player's row open forever; late and hands-off routes tick near 27 min).
           ['25 min', 'Plant pressure follows steam pressure down.', 'The loop is boiling.',
