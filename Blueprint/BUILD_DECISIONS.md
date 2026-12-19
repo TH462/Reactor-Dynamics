@@ -45,7 +45,7 @@ where the two differ or where judgment was exercised.
 
 ---
 
-## 2026-12-18-chatter-a — The steam dump positioner is a first-order lag bounded by Ginna's stroke time (#960)
+## 2026-12-18-develop-h — The steam dump positioner is a first-order lag bounded by Ginna's stroke time (#960)
 
 - **Decision:** `STROKE.positioner_tau_s` 3 s [open, bounded]: the modulating positioner moves (1 − e^(−dt/τ)) of the gap per step, capped at the existing 1/`modulate_s` slew. Trip-open is not lagged. Loss-of-load gain unchanged (WAT 05's band; the owner's "soften the gain" declined for want of a source). DESIGN_COMPANION §8.59.
 - **Why:** MEASURED, noise off removes the chatter entirely (524 → 0 reversals); the Tavg channel's noise was passing a pure 10 %/s slew. τ ≤ about 3.7 s keeps a 99 % full stroke inside Ginna's "3 to 20 sec" (17.2 s at 3 s).
