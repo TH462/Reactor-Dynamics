@@ -518,8 +518,12 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 ### Precautions
 - Turbine **leads** up; rods **follow**: raise Turbine Load, then tap the rods to bring **ΔREF** on ROD CONTROL (Tavg minus its
   program) back within **±1.5 °F (±0.8 °C)** and hold it there for **2 plant-minutes** (**01** §6.0). Below −1.0 °F (−0.6 °C) tap
-  WITHDRAW, above +1.0 °F (+0.6 °C) tap INSERT, one tap per degree off, a plant-minute apart. Measured: a step moves ΔREF
-  **0.4 to 0.75 °F (0.2 to 0.4 °C)** at 50 to 95 % power, a minute or two after the tap, so faster tapping overshoots.
+  WITHDRAW, above +1.0 °F (+0.6 °C) tap INSERT: one tap per degree off, **up to 8 in one go, then wait a plant-minute**.
+  Measured: a step moves ΔREF **0.4 to 0.75 °F (0.2 to 0.4 °C)** at 50 to 95 % power, a minute or two after the tap, so
+  faster tapping overshoots. The taps of a set go together: one tap a plant-minute is too slow, and on the 30 MWe stage it
+  tripped the reactor on SG level low-low about an hour in. The cap of 8 matters after a deep sag: from ΔREF about
+  −50 °F (−28 °C) a single burst of every degree tripped the reactor on pressurizer level high on 5 of 5 runs; sets of 8
+  peaked at 85.8 % against the 87 % trip.
   Automatic rod control keeps the same band: it starts the rods at 1.5 °F (0.8 °C) off program and stops them
   at 1.0 °F (0.6 °C) (WTSM 8.1, ML11223A252).
 - **ΔREF swings while the load moves.** TREF follows the LOAD setting, so each LOAD step drops ΔREF at once (15 MWe is
@@ -532,7 +536,8 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   the water still climbing when LOAD went in, the lag after LOAD never showed, and the stage's warm-up raised HEATUP RATE HI
   on 6 of 10 runs.
 - **A deep sag can isolate letdown, and it stays isolated.** PRESSURIZER LEVEL under **17 %** shuts letdown (LETDOWN reads
-  ISOLATED); it stays shut until you press **OPEN**, and OPEN is refused until the level is back above **20 %**. Left shut, the
+  ISOLATED); it stays shut until you press **OPEN**, and OPEN is refused until the level is back above **20 %**: press it as
+  soon as the level gets there. Left shut, the
   water's reheat fills the pressurizer. Measured: a player 5 to 7 plant-minutes late on the rods isolated letdown on
   4 of 6 runs (lowest level 15 to 18 %); without OPEN each tripped on pressurizer level high at stage 3 to 5, and
   pressing OPEN, every run finished.
@@ -561,7 +566,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 | Step | Action | Control | Acceptance |
 |------|--------|---------|------------|
 | 1 | Check RATE reads 5 MWe/min or less; raise Turbine Load to new MWe — the target walks up at RATE | Turbine Load, Rate | Higher MWe settled after the walk |
-| 2 | Tap WITHDRAW or INSERT, one tap per degree off, to bring ΔREF back within ±1.5 °F (±0.8 °C) | Rods | ΔREF held within ±1.5 °F (±0.8 °C) for 2 plant-minutes |
+| 2 | Tap WITHDRAW or INSERT to bring ΔREF back within ±1.5 °F (±0.8 °C): one tap per degree off, up to 8 in one go, then wait a plant-minute | Rods | ΔREF held within ±1.5 °F (±0.8 °C) for 2 plant-minutes |
 | 3 | Verify SG level and PZR P/level | SG / PZR | Normal bands |
 | 4 | Trim rods or dilute if xenon requires | Rods / Dilute | Power holds |
 

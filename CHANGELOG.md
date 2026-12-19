@@ -43,6 +43,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc5] — 2026-12-19
 
+### Raise power — rod taps go in sets, capped at 8 (2026-12-19, #963)
+
+- `ui/manual_procedures.js` raise power 4a, 4e, 4g, 4h, 5b, 5c, 6a, 6c, 6d, 7b, 7c, 8c, 9c: "one tap per degree off, a plant-minute apart" -> "one tap per degree off, up to 8 in one go, then wait a plant-minute" (read as one tap a plant-minute it tripped step 4 on SG LO-LO, 58.9 / 59.8 plant-min). 4e/4h/5c letdown "once" -> "as soon as", first in 5c's note; 8c's note opens with 4g's 590 °F caution; 4a and 8c asks trimmed to the 40-word cap. Cap MEASURED on seeds 42/7/123/1/2: a cold, late step 5 trips on PZR level high uncapped 5/5, completes at 8 (peak 85.2–85.8 % vs 87 %). `run_walkthrough_routes`: routes `literal_pace`, `cold_late_5`; injections `raise_pace_old`, `raise_set_uncapped`; `paceTaps` reads the set off the card; WR_PEAKS knob. `procedures_harness` cardTrim honours the cap. Manual 04 §PWR-N07 mirrored (Rev 36 row (g)).
+
 ### Tests — checklist part B split, part F added (2026-12-19)
 
 - `test/run_checklist_pwr2_f.js` (new): section-2 groups 2o, 2am, 2i, 2p moved out of part B (CI wall 2076 s > the 1890 s shard bound). B 215 -> 186 checks, F 29; the tracked red 2ar.7 (#950) stays in B. `ci_times.json` entry for B dropped.

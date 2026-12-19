@@ -29,6 +29,50 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-19-develop-f (lane/tapsets, #963: tap sets)
+
+**Defect (layman 2026-12-19, re-measured).** Raise power's ΔREF rule, "one tap per degree off, a plant-minute apart", read as one
+tap a plant-minute trips step 4 on SG LO-LO at 58.9 / 59.8 plant-min (seeds 42 / 7; ΔREF −14.1 to +27.3 °F, ADV 100 %). MEASURED here
+on route `literal_pace` with the old card. Only 6a's note said "sets of taps".
+
+**Fix.** All 13 ΔREF rows (4a 4e 4g 4h 5b 5c 6a 6c 6d 7b 7c 8c 9c): "one tap per degree off, up to 8 in one go, then wait a
+plant-minute". Letdown "press OPEN once" -> "as soon as" (4e 4h 5c; first in 5c's note). 8c's note opens "Keep AVG COOLANT
+TEMPERATURE under 590 °F." — 4g's ruled caution, not a setpoint: overtemperature ΔT (Ginna UFSAR Table 15.0-7, OTDT in
+`pwr2_protection.js`: 1.30 − 0.0185/°F above 580.1 °F) puts the rod stop and runback near 595–598 °F and the trip near 596–599 °F
+at 95–100 % power, 2235 psi — DERIVED, not ridden. The 40-word ask cap (run_checklist_pwr2 #741) forced 4a "Below it, leave the
+rods while BORON CHEM falls." (the dilution clause cut; the note keeps it) and 8c "Warm the water:"; it reddened 4 checks before.
+
+**The cap, MEASURED** (routes harness, `WR_DCAP`, seeds 42/7/123/1/2; `WR_PEAKS=1` prints per-step ΔREF range, Tavg peak, PZR range):
+
+| cap | typical: plant-min · ΔREF range · Tavg peak | cold step 5, 30 in (`cold_late_5`) | cold, 20 in |
+|---|---|---|---|
+| none | 67.8–72.6 · −15.5..+10.5 °F · 585.5–585.8 °F | trip PZR level high 5/5, 63.3–63.6 min | complete, PZR peak 85.9–86.2 % |
+| 10 | 68.8–71.2 · −15.6..+10.5 | complete 5/5, PZR 85.7–86.7 % | complete, 82.0–83.2 % |
+| **8** | **70.5–74.4 · −16.9..+12.7 · 585.5–585.8** | **complete 5/5, PZR 85.2–85.8 % (trip 87)** | **complete, 81.1–81.5 %** |
+| 7 | 73.4–76.4 · −18.6..+13.7 | complete 5/5, 84.5–85.9 % | complete, 80.2–80.7 % |
+| 6 | 77.8–80.5 · −21.4..+15.0 | trip low PZR pressure 5/5 in the wait (34.1–34.5 min) | complete, 79.9–80.7 % |
+| 5 | 83.6–86.9 · −24.4..+16.6 | trip low PZR pressure 5/5 in the wait (36.3–37.0 min) | complete, 79.2–80.0 % |
+| 3 | 107.4–111.8 · −30.5..+17.1 | (−40 probe) trip low pressure | — |
+
+`cold_late_5` = 30 steps in at step-5 entry (ΔREF −49 to −52 °F; the layman reached −41, the issue's probe −58), no taps and no letdown
+cue for 34 plant-min after LOAD 50, then the card. A smaller cap is not safer: 5 and 6 slow step 4 (ΔREF to +16 °F) and hand step 5 a
+plant that trips on low pressure during the wait — a different plant, not a tap effect. At 40 in, every cap trips on low pressure in
+the wait (29.6–30.4 min): no route. Late-only (no rods in, late letdown) completes at every cap, ΔREF floor −27 to −32 °F, PZR ≤ 74.3 %. The cap's
+margin on `cold_late_5` is THIN (1.2 points worst seed): a gate there sits near a bifurcation; uncapped trips on all five.
+
+**Step-9 rod-stop lottery (not fixed, tracked).** `pulls` (#931: no pull cut by the rod stop) now fails on raise typical seed 42 and
+on hold_chain / climb_chain; the plain chain (develop's tracked red) passes. MEASURED typical, 15 seeds: cut 2/15 capped at 8,
+3/15 uncapped as develop shipped, 2/15 at 7 — the cap moves which seed cuts, not how often. A 2-tap WITHDRAW at 101.4–101.6 %
+power meets the 103 % power-range stop. Owes its own step-9 fix (routes_c note since #962).
+
+**Gated.** Routes `literal_pace` (every ΔREF row, one tap a plant-minute unless the card says "in one go") and `cold_late_5`.
+INJECTIONS: `raise_pace_old` (the old phrase restored, 13 rows) -> literal_pace trips SG LO-LO step 4, 58.9 plant-min, RED;
+`raise_set_uncapped` (cap cut) -> cold_late_5 trips PZR level high step 5, 63.5 plant-min, RED. Replay cardTrim honours the cap.
+
+**Found, not fixed:** lower power and shutdown cards still read "tap INSERT 5 times a plant-minute apart" (manual_procedures.js
+3045, 4115, 4204, 4248, 4345) — the same ambiguity, other legs; `Blueprint/walkthrough_steps/03_raise_power.md` step text above
+its Notes is still the pre-ΔREF Tavg card.
+
 ## Session log — 2026-12-19-develop-d (lane/warp, #958: WARP drops and refuses over an uncovered core or a fast cladding rise)
 
 - **Open LOW (critic round 2, not fixed):** the 60 s cladding window reads 0 until full, and both windows restart on a load, rewind, reset or tier entry. A WARP press within one plant-minute of a restore, during a fast heat-up with no uncovery (the #947 shape), rides 60 plant-s before the drop — MEASURED about +464 °F (+258 °C) of cladding on a 4.3 °C/s fixture. Fix if it matters: seed the WARP window from the broadcast window on tier entry, or grade a partial window past ~15 s.

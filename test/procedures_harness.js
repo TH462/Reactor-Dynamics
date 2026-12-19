@@ -389,7 +389,7 @@
       }
       /* THE ΔREF CARD, READ AS THE PLAYER READS IT (2026-12-14-develop-l, owner realism row 5: "the walkthrough gives you a
        * target number to hold, and you move the rods to hold it"). REPLAY-ONLY, no field: while the live row of an ordered step
-       * prints the ΔREF rule ("below −A tap WITHDRAW, above +A tap INSERT, one tap per degree off, a plant-minute apart", or
+       * prints the ΔREF rule ("below −A tap WITHDRAW, above +A tap INSERT: one tap per degree off, up to N in one go, then wait a plant-minute", or
        * "tap WITHDRAW until ΔREF reads +W °F"), the replay taps the rods by that rule on the ROD CONTROL tile's own reading
        * (`instruments.tavg_tref_dev`, degF to one decimal, `bdTrefDev`) -- the routes harness's typical player, so the replay
        * is a player the card describes and not a fixed recipe the card no longer prints. Also read off the card: "At CONTROL
@@ -416,7 +416,7 @@
         var D = Math.round(x * 18) / 10;
         var up = /until ΔREF reads \+(\d+(?:\.\d+)?) °F/.exec(ask), bl = /below [−-](\d+(?:\.\d+)?)/.exec(ask), ab = /above \+(\d+(?:\.\d+)?)/.exec(ask), lo, hi;
         if (up) { lo = +up[1]; hi = 1e9; } else { if (!bl && !ab) return; lo = bl ? -bl[1] : -1e9; hi = ab ? +ab[1] : 1e9; }
-        var n = Math.max(1, Math.round(Math.abs(D - (up ? lo : 0))));
+        var cap = /up to (\d+) in one go/.exec(ask), n = Math.min(cap ? +cap[1] : 99, Math.max(1, Math.round(Math.abs(D - (up ? lo : 0)))));   /* #963: the card caps a set */
         if (D < lo) {
           var lm = /At CONTROL ROD POSITION (\d+) or more, lower the boron target (\d+) ppm instead/.exec(ask),
               lw = /up to (\d+) plant-minutes/.exec((en && en.note) || '');
