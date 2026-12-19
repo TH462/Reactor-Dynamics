@@ -5300,8 +5300,11 @@
       ims3wu2kxnl: { props: { text: 'SG PRESS' } },
       /* DUMP SETPOINT box (its "29-1350 psi" range line on top) down 3 px, 440 -> 443 (critic round 2, option 2):
        * the SG PRESS reading above it, boxed while SG PRESS HI is in, reached 1.8 screen px into that line at
-       * 1366x768 (box bottom 253.7, line top 251.9). */
-      ims31tq7mgc: { props: { top: 443 } },
+       * 1366x768 (box bottom 253.7, line top 251.9).
+       * 443 -> 447 (2026-12-18, CI run 50420578517): CI's Linux font stack draws the reading taller, and the box
+       * bottom crossed the line by 1.8 screen px at 1600x1000 (375.2 vs 373.4) where the Mac cleared it. Windows
+       * fonts resemble CI's more than the Mac's, so the clearance is for the players, not the gate. */
+      ims31tq7mgc: { props: { top: 447 } },
       /* condenser vacuum on the condenser, 310 -> 318 (critic round 3): its HI/LO tag widened it under the STEAM DUMP %
        * readout above-left (imsgunuyvon), 2-5 px into it at all three test viewports. */
       imrqzuhzre3: { props: { top: 318 } },
