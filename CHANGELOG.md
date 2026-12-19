@@ -41,7 +41,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc2] — 2026-12-18
+## [Alpha 1.11.3-rc3] — 2026-12-19
 
 ### Fixed — a walkthrough "hold" no longer restarts on one noisy reading (2026-12-19)
 
