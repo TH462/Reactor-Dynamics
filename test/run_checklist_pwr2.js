@@ -5821,7 +5821,8 @@ if (RUN_B) {
  * INJECTION-PROVEN (2026-12-19-develop-b): grace removed (`> HOLD_GRACE_S` -> `> 0`) -> 2mp.1 red; never restart
  * (the restart line dropped) -> 2mp.2 + 2mp.3 red; the count started on an out-of-band reading -> 2mp.2/.3/.6 red; the first tick
  * allowed on an out-of-band reading (`(inb || bag.ok)` -> `true`) -> 2mp.4 red; a served hold un-ticked by one noisy
- * sample (`|| !!bag.ok` dropped) -> 2mp.4 red; the WARP-gap restart dropped -> 2mp.5 red. */
+ * sample (`|| !!bag.ok` dropped) -> 2mp.4 red; the WARP-gap restart dropped -> 2mp.5 red; the in-band branch's `bag.out = null`
+ * dropped -> 2mp.1 red (r1c ticks at 183.5 s; critic round 1 LOW-1). */
 if (RUN_B) {
   (function () {
     var IL = RD.InstructorLayer, en = { p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, hold_s: 120 };
@@ -5833,8 +5834,12 @@ if (RUN_B) {
     function seq(t0, t1, fnIn) { var a = []; for (var t = t0; t <= t1 + 1e-9; t += 0.5) a.push([+t.toFixed(3), fnIn(+t.toFixed(3))]); return a; }
     var r1 = ride(seq(0, 125, function (t) { return !(t >= 60 && t < 61.5); }));   /* out 60.0-61.0: three samples, a 1 s spell */
     var r1b = ride(seq(0, 125, function (t) { return !(t >= 60 && t <= 62); }));   /* out 60.0-62.0: five samples, exactly the grace */
-    ck('2mp.1 a 120 s hold rides out an out-of-band spell no longer than the grace (' + IL.HOLD_GRACE_S + ' plant-s) and ticks at 120 s',
-       IL.HOLD_GRACE_S === 2 && r1.first === 120 && r1b.first === 120, '1 s spell ticked at ' + r1.first + ' s, 2 s spell at ' + r1b.first + ' s');
+    /* two spells 1.5 s apart (out 60.0-61.0 and 62.5-63.0, in at 61.5 and 62.0): the in-band readings between must END the first
+     * spell, or the second is timed from 60.0 and restarts the hold (critic round 1 LOW-1: ticked at 183.5 s, MEASURED) */
+    var r1c = ride(seq(0, 200, function (t) { return !((t >= 60 && t <= 61) || (t >= 62.5 && t <= 63)); }));
+    ck('2mp.1 a 120 s hold rides out an out-of-band spell no longer than the grace (' + IL.HOLD_GRACE_S + ' plant-s) and ticks at 120 s; an in-band reading ends a spell',
+       IL.HOLD_GRACE_S === 2 && r1.first === 120 && r1b.first === 120 && r1c.first === 120,
+       '1 s spell ticked at ' + r1.first + ' s, 2 s spell at ' + r1b.first + ' s, two 1 s spells 1.5 s apart at ' + r1c.first + ' s');
     var r2 = ride(seq(0, 200, function (t) { return !(t >= 60 && t <= 62.5); }));   /* out 60.0-62.5: past the grace */
     ck('2mp.2 a spell past the grace restarts the count: it ticks 120 s after the reading came back (63 s -> 183 s), not at 120 s',
        r2.first === 183,
