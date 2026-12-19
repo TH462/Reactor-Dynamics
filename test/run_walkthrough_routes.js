@@ -2656,11 +2656,13 @@ var PART_D = ['pwr_tmi2_meltdown'];
 /* PART E (CI run 49558371823, 2026-12-15): part B hit 2691 s on CI and shard 1 timed out at 45 min. pwr_cooldown's
  * ROUTES and the hold/lower/heatup/shutdown legs left B for E; B keeps pwr_raise_power alone. MEASURED locally,
  * job-seconds by leg: raise_power 686, hold_power 442, lower_power 86, heatup 59, cooldown routes 71, shutdown 0. */
-var PART_E = ['pwr_cooldown', 'pwr_hold_power', 'pwr_lower_power', 'pwr_shutdown'];
+var PART_E = ['pwr_cooldown', 'pwr_lower_power', 'pwr_shutdown'];
 /* PART F (CI run 49982904617, 2026-12-17): #952 added two plant-hours-long pwr_heatup routes (heaters_early rides to the PRT
  * disc at ~143 plant-min; heaters_on_entry completes the leg at ~396 plant-min) and part E went 1186 s -> 2167 s on CI, one
  * runner above run_ci_shards' 0.7 x 45-min budget on its own. pwr_heatup leaves E for F. */
-var PART_F = ['pwr_heatup'];
+/* pwr_hold_power joined F (2026-12-19, CI run 50515480606: part E 1915 s on CI, alone over run_ci_shards' 1890 s line).
+ * MEASURED locally, 4 legs concurrent, wall s: hold_power 86, cooldown 34, lower_power 21, shutdown 1 -- hold_power is ~60 % of E. */
+var PART_F = ['pwr_heatup', 'pwr_hold_power'];
 PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0 && PART_F.indexOf(g) < 0; });
 PART_B.concat(PART_C, PART_D, PART_E, PART_F).forEach(function (g) {
   if (GROUPS.indexOf(g) < 0)
