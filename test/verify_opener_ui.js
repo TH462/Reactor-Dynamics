@@ -571,6 +571,29 @@ var OFFER = '#instrCurrent [data-opener-start]';
      ppAlarm && !ppSt.lit && ppSt.op > 0.3 && ppSt.op < 0.45 && ppSt.filter === 'none' && ppChroma > 35,
      (ppAlarm ? 'in band' : 'NEVER IN BAND') + ', opacity ' + ppSt.op.toFixed(2) + ', filter ' + ppSt.filter + ', max chroma ' + ppChroma + ' (grayscaled: ~12)');
 
+  /* THE TRANSCRIPT KEEPS GOING PAST THE LOG CAP (chatcap). The engine caps chatLog at 300 and the
+   * page used to index it by length alone, so once `shown` reached 300 no new line ever appeared:
+   * the instructor went silent in a long session. Fill the log, reveal everything, push ten more,
+   * and line 305 (zero-based, ever logged) must be in the panel. */
+  await boot();
+  await page.click(OFFER);
+  await page.waitForSelector('#chatLog .chat-line', { timeout: 20000 });
+  async function pushLines(a, b) {
+    await page.evaluate(function (r) { var I = RD.__dev.service().instructor, L = [];
+      for (var n = r[0]; n < r[1]; n++) L.push({ speaker: 'sup', learning: 'CAPLINE-' + n, industry: 'CAPLINE-' + n });
+      I._appendChat(L, 1, null, false); }, [a, b]);
+  }
+  async function revealAll(last) {   // click "reveal all" until the panel carries the newest line
+    await page.waitForFunction(function (m) { var r = document.querySelector('[data-chatrevealall]'); if (r) r.click();
+      return document.getElementById('chatLog').textContent.indexOf(m) >= 0; }, 'CAPLINE-' + last, { timeout: 60000, polling: 200 }).catch(function () {});
+  }
+  await pushLines(0, 300); await revealAll(299);
+  await pushLines(300, 310); await revealAll(309);
+  var capSt = await page.evaluate(function () { var I = RD.__dev.service().instructor;
+    return { len: I.chatLog.length, total: I._chatTotal, has305: /CAPLINE-305/.test(document.getElementById('chatLog').textContent), has309: /CAPLINE-309/.test(document.getElementById('chatLog').textContent) }; });
+  ck('chat cap: the log is full (300) and 310+ lines were ever logged', capSt.len === 300 && capSt.total >= 310, 'len ' + capSt.len + ', total ' + capSt.total);
+  ck('chat cap: line 305 (past the cap) renders in the panel', capSt.has305 && capSt.has309, 'CAPLINE-305 ' + capSt.has305 + ', CAPLINE-309 ' + capSt.has309);
+
   await browser.close();
   console.log('\n' + (fail ? '\x1b[31mOPENER UI: FAIL' : '\x1b[32mOPENER UI: PASS') + '\x1b[0m   ' + pass + '/' + (pass + fail) + ' checks');
   process.exit(fail ? 1 : 0);
