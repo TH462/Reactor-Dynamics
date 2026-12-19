@@ -3532,8 +3532,9 @@
            * (ΔREF fell to -4.8..-5.9 degF), no HEATUP RATE HI (rate peak 69-96 degF/hr against 100), no trip. */
           accs: [{ p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 10.5, label: 'LOAD was already raised' },
-                   hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF'],
-                   ask: 'Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves. Below the band, leave the rods: the boron dilution warms the water. Above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
+                   /* #962 critic round 1: INSERT only, and only above +1.0 degF (0.556 degC) -- a pulsing WITHDRAW beside "leave the rods" invited the pull the fix removed */
+                   hl: ['Insert'], hl_when: { p: 'tavg_tref_dev_c', op: '>', v: 0.556 }, hl_watch: ['ΔREF', 'Boron Concentration'],
+                   ask: 'Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves. Below the band, leave the rods while BORON CHEM falls: the dilution warms the water. Above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
                    note: 'ΔREF is how far AVG COOLANT TEMPERATURE sits from its program: below zero is too cold. From the startup walkthrough it reads about −8 °F, and the dilution brings it into the band in about 5 plant-minutes. Automatic rod control keeps the same band: it starts the rods at 1.5 °F off program and stops them at 1.0 °F.',
                    wait_speed: 5, label: 'ΔREF within ±1.5 °F' },
                  { cmd: { action: 'set_load_target', mwe: 15 },
@@ -3606,7 +3607,7 @@
            * step (13 since the 2026-09-23 reconcile) says "Press SLOW", so the selector IS at SLOW and nothing before this step changes it —
            * steps 1-3 touch boron and the turbine only. The press is genuinely required here, and
            * only here: steps 5, 6 and 8 CONTINUE at the speed this step selects and get no ring. */
-          hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF'] },
+          hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },   /* + Boron Concentration (#962 critic round 1): 4a's "while BORON CHEM falls" */
         { text: 'Take the second stage to 50 MWe the same way.',
         why: 'Cold water shrinks, so each stage draws PRIMARY PRESSURE down until the pulls warm the water again. Xenon starts building now: boron handles it over hours, rods over minutes.',
           predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high'], control: 'Control Bank', target: 'OUTPUT 50 MWe; ΔREF within ±1.5 °F, held 2 plant-minutes',
