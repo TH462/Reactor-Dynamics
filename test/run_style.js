@@ -68,7 +68,8 @@ var MANUAL_DIR = path.join(ROOT, 'Manuals');
 
 // W12. `approximately` is banned only WITHOUT a following number — "approximately
 // 90%" is the guide's own counter-example and the reason the qualifier is here.
-var VAGUE = /\b(slowly|rapidly|adequate|sufficient|as necessary|as required|periodically|soon|several|a few)\b|\bapproximately\b(?!\s*[~<>≈]?\s*[-+]?\d)/i;
+// 'as soon as' is a trigger (the moment X), not a quantifier: excluded 2026-12-19 (#963 letdown cue); bare 'soon' still fails.
+var VAGUE = /\b(slowly|rapidly|adequate|sufficient|as necessary|as required|periodically|(?<!\bas )soon(?! as\b)|several|a few)\b|\bapproximately\b(?!\s*[~<>≈]?\s*[-+]?\d)/i;
 var MODAL = /\b(shall|should|must)\b/i;
 var REVERSAL = /\b(unless|except|however)\b/i;
 // N4. A digit closed up against a percent sign. The board's render-time badges
