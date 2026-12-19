@@ -241,6 +241,22 @@ var iT = {};
      'CTMT ' + f.ctmt.toFixed(1) + ' -> ' + r.at[2100].ctmt.toFixed(1) + ' psig, SG ' + f.sg.toFixed(1) + ' %, Tavg ' + f.tavg.toFixed(1) + ' degF', 'i_block');
 });
 /* 5. INSIDE, HANDS OFF: the MSIV shuts itself (the 30 psig high-high) "near 100 s", as the MSIV row says (#799 and the 0 psig start: was near 70 s). */
+/* REWIND ACROSS THE PEAK (critic 2026-12-18 R2-M1): the `peak` row's running maximum is not saved, so a rewind must start it
+ * again. Checkpoint at 6:00 (containment ~48.4 psig, rising), ride to 7:40 (past the 7:23 peak, the row not yet ticked),
+ * rewind one step: the row must wait for the NEW peak, not tick at once on the old maximum. INJECT=rw_keep skips the reset. */
+(function () {
+  if (INJ === 'rw_keep') RD.__startKeepTimed = true;
+  var q = boot(42, IN); to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 10;
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at, OV = ix(RI, 'over'), rew = false, tick = null, cpAt = null;
+  for (var t = 0; t <= 720; t++) { var z = to(q, t0 + t);
+    if (t === 60) q.handleCommand({ action: 'close_msiv' });
+    if (t === 360) { q._pushCheckpoint(); cpAt = psig(z.true_state.containment_pressure_mpa); }
+    if ((z.metadata.start_script.done || []).indexOf(OV) >= 0) { tick = { t: q.simTime - t0, p: psig(z.true_state.containment_pressure_mpa), rew: rew }; break; }
+    if (t === 460 && !rew) { rew = true; q.handleCommand({ action: 'rewind', steps: 1 }); t = Math.round(q.simTime - t0); } }
+  delete RD.__startKeepTimed;
+  ck('inside, rewound from 7:40 to 6:00 (past the peak, back before it): the peaked row waits for the new peak, 7:40-8:30, not at once',
+     tick && tick.rew && tick.t >= 460 && tick.t <= 510, tick ? 'ticked at ' + mmss(tick.t) + ' (' + tick.p.toFixed(2) + ' psig), checkpoint ' + mmss(360) + ' at ' + (cpAt || 0).toFixed(2) + ' psig, after rewind ' + tick.rew : 'never', 'rw_keep');
+})();
 var iH = ride(IN, 42, { end: 240, msiv: null });
 ck('inside, hands off: the MSIV shuts itself at 90-115 s ("near 100 s") and the MSIV row checks with it', iH.msivShut !== null && iH.msivShut >= 90 && iH.msivShut <= 115 && iH.chk[ix(RI, 'msiv')] != null,
    'shut ' + mmss(iH.msivShut) + ', row ' + mmss(iH.chk[ix(RI, 'msiv')]), 'i_sev100');
