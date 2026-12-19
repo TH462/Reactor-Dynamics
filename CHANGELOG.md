@@ -43,6 +43,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc3] — 2026-12-19
 
+### Fixed — WARP no longer rides through core uncovery (2026-12-19, #958)
+
+- **WARP drops to 60x, and refuses a re-press, while any of the fuel is uncovered or the cladding heats faster than 0.15 °C/s (16.2 °F/min)** (`SimulationService._warpWatch` / `_warpBlocked`). It watched power and pressure only, so the owner's TMI-2 playtest rode 600x through core uncovery and the fuel-damage latch. The toast names the cause ("core uncovered", "cladding heating N °F/min"). Measured: the worst quiet or ordinary leg heats the cladding at 0.044 °C/s; the TMI-2 uncovery at 0.27. Replay peak cladding on WARP 3094 -> 3271 °F (1701 -> 1799 °C) against 3264 °F (1795 °C) at 60x.
+
 ### Fixed — a walkthrough "hold" no longer restarts on one noisy reading (2026-12-19)
 
 - **A held row (`hold_s`) now forgives a spell of 2 plant-seconds or less outside its band** (`InstructorLayer.HOLD_GRACE_S`); it restarts only when the reading stays out past that. Before, ONE reading restarted it: ΔREF's readout noise (sigma 0.17 °C / 0.31 °F on Tavg) made a plant at +1.0 °F, where the raise-power card says to start tapping, against the 1.55 °F edge restart a 120 s hold on every try. The count still starts, and first ticks, only on an in-band reading; a WARP gap and a Rewind still restart it. MEASURED, raise power typical route on 7 seeds: 69.5–73.3 plant-min (was 77.0–88.7); the purpose line now says "About 70 plant-minutes" (was 75).
