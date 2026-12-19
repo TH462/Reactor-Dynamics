@@ -4554,8 +4554,12 @@
     var sid = s.instructor.scenario_id;
     var card = $('instructorCard');
     var cur = $('instrCurrent');
+    // `shown` counts lines ever revealed (absolute); the engine log is capped, so index by
+    // total - log.length, never by log.length alone (a full log stays 300 long forever).
+    var total = (chat.total != null) ? chat.total : chat.log.length;
+    var off = total - chat.log.length;
     var rebuild = chatState.sid !== sid || chatState.reg !== ui.register ||
-      chat.log.length < chatState.shown || !$('chatLog');
+      total < chatState.shown || !$('chatLog');
     if (rebuild) {
       var freshConversation = chatState.sid !== sid && chat.log.length <= 4;
       resetChat();
@@ -4563,7 +4567,7 @@
       // Backlog policy: a rebuild over existing history (register switch, a
       // restored save) shows the past instantly and paces only what follows;
       // a genuinely new conversation paces from its first line.
-      chatState.instantThrough = freshConversation ? 0 : Math.max(0, chat.log.length - 1);
+      chatState.instantThrough = freshConversation ? 0 : Math.max(0, total - 1);
       cur.classList.remove('instr-standby');
       var isOpener = !!(sid && RD.OPENERS && RD.OPENERS[sid]);
       cur.innerHTML = '<div class="chat-log" id="chatLog"></div><div class="chat-btns" id="chatBtns"></div>' +
@@ -4579,13 +4583,14 @@
       setInstrRole((sc0 && sc0.title) ? sc0.title : 'Scenario');
     }
     var logEl = $('chatLog');
+    if (chatState.shown < off) chatState.shown = off;   // lines evicted unseen are gone; skip to the oldest kept
     // One-at-a-time reveal on a real-time reading cadence. Player-outgoing
     // bubbles appear immediately (they ARE the player's click); everything
     // else waits its turn behind the line being read.
     var now = Date.now() / 1000;
     var revealed = false;
-    while (chatState.shown < chat.log.length) {
-      var e = chat.log[chatState.shown];
+    while (chatState.shown < total) {
+      var e = chat.log[chatState.shown - off];
       var instant = chatState.shown < chatState.instantThrough || e.speaker === 'player';
       if (!instant && now < chatState.nextAt) break;
       logEl.insertAdjacentHTML('beforeend', chatLineHtml(e));
@@ -4602,7 +4607,7 @@
       if (iCard && !iCard.classList.contains('expanded')) { instrAttention(); iCard.querySelector('.instr-current').scrollTop = 1e6; }
     }
     chatState.rev = chat.rev;
-    var unrevealed = chatState.shown < chat.log.length;
+    var unrevealed = chatState.shown < total;
     // Buttons / level-complete zone under the transcript — held back until the
     // conversation has fully played out (no acknowledging unread dialogue).
     var btns = $('chatBtns');

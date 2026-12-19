@@ -450,6 +450,7 @@
     this._lastSimTime = 0;
     this._continueRequested = false;  // instructor_continue → `manual` trigger
     // Chat-mode state (scenarios with `chat: true` — dialogue log + interactions).
+    this._chatTotal = 0;              // lines EVER logged (monotonic; the log is capped, this is not)
     this.chatLog = [];                // [{speaker, learning, industry, t}] capped at CHAT_LOG_CAP
     this._chatRev = 0;                // bumped on every append — the UI's cheap re-render key
     this._interact = {};              // interaction_id → { clicks, granted }
@@ -1000,6 +1001,7 @@
       // appears, and again when the player clicks it. Presentation only; absent on most lines.
       if (l.point) entry.point = [].concat(l.point);
       this.chatLog.push(entry);
+      this._chatTotal++;
     }
     while (this.chatLog.length > CHAT_LOG_CAP) this.chatLog.shift();
     this._chatRev++;
@@ -3532,6 +3534,7 @@
       // treat it as read-only. `rev` is the cheap change key.
       chat: (this.mode === 'scenario' && this.scenario && this.scenario.chat) ? {
         log: this.chatLog,
+        total: this._chatTotal,   // lines ever logged; log[0] is line number total - log.length
         rev: this._chatRev,
         interactions: this._interact,
       } : null,
@@ -3687,6 +3690,7 @@
       pending_message: this.pendingMessage ? JSON.parse(JSON.stringify(this.pendingMessage)) : null,
       chat_log: this.chatLog.length ? JSON.parse(JSON.stringify(this.chatLog)) : null,
       chat_rev: this._chatRev,
+      chat_total: this._chatTotal,
       beat_baseline: JSON.parse(JSON.stringify(this._beatBaseline || {})),
       trend: this._trend ? JSON.parse(JSON.stringify(this._trend)) : null,
       scope: this._scope ? JSON.parse(JSON.stringify(this._scope)) : null,
@@ -3842,6 +3846,8 @@
       this.pendingMessage = state.pending_message || null;
       this.chatLog = state.chat_log || [];
       this._chatRev = state.chat_rev || 0;
+      // Old saves carry no total: the log they hold is every line they ever had (cap not yet hit).
+      this._chatTotal = (state.chat_total != null) ? state.chat_total : this.chatLog.length;
       this._beatBaseline = state.beat_baseline || {};
       this._trend = state.trend || null;
       this._scope = state.scope || null;
