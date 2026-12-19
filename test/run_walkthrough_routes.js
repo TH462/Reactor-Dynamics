@@ -2304,7 +2304,7 @@ function runJob(legId, routeId, mutId, ctx) {
         var lq = -1; (c2.accs || []).some(function (r, q) { var e = st2.accs[q] || {}; if (r.met || e.cont) return false;
           if (spec.cool_text && !/ΔREF/.test(e.ask || '')) return false; lq = q; return true; });
         var le2 = (st2.accs || [])[lq], ask2 = (le2 && le2.ask) || '';
-        if (!le2 || le2.cmd || !/ΔREF/.test(ask2) || !/tap (?:WITHDRAW|INSERT)/i.test(ask2) || /Leave the rods/.test(ask2)) return;
+        if (!le2 || le2.cmd || !/ΔREF/.test(ask2) || !/tap (?:WITHDRAW|INSERT)/i.test(ask2) || /Leave the rods/.test(ask2)) return;   /* case-sensitive ON PURPOSE (#962): raise 4d's "Leave the rods alone" is a hands-off row; 4a's lowercase "leave the rods while BORON CHEM falls" still carries an INSERT rule the player works */
         var D2 = drefTile(); if (D2 == null) return;
         /* the card's own thresholds: "tap WITHDRAW when it reads below −A, INSERT above +A" (or only the WITHDRAW half while OUTPUT climbs) */
         var up2 = /until ΔREF reads \+(\d+(?:\.\d+)?) °F/.exec(ask2), bl2 = /below [−-](\d+(?:\.\d+)?)/.exec(ask2), ab2 = /above \+(\d+(?:\.\d+)?)/.exec(ask2), lo2, hi2;
