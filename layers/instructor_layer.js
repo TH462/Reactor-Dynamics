@@ -671,16 +671,40 @@
    * crosses into the band and straight out again never ticks, which is the rate guard: one lucky
    * broadcast cannot pass. A broadcast gap longer than S / 4 (a WARP jump) restarts the count, so a span
    * the grader never saw cannot certify the hold; so does the clock going back (a Rewind). ONE
-   * implementation for the live runtimes and the replay harness; `bag` is the caller's, per step. */
+   * implementation for the live runtimes and the replay harness; `bag` is the caller's, per step.
+   * READOUT NOISE IS NOT LEAVING THE BAND (2026-12-19-develop-b): once the count runs, an out-of-band
+   * spell of HOLD_GRACE_S plant-seconds or less (first out-of-band reading to the latest) is forgiven and
+   * the count keeps running, because the plant under the noise never left; it restarts only when the
+   * reading has stayed out past the grace. In readings: 5 forgiven and the 6th restarts at 5x (0.5 plant-s
+   * apart), at one a plant-second 3 forgiven, the 4th restarts; at 60x (6 plant-s apart)
+   * 1 forgiven, the 2nd restarts. A real departure lasts tens of plant-seconds (Tavg's lag), so 2 s never
+   * forgives one. Before this ONE reading restarted it: ΔREF's readout
+   * noise is white, sigma 0.298 degF per 0.5 plant-s sample at 5x, so a plant sitting at +1.0 degF (where
+   * the card says to start tapping) against the 1.55 degF edge restarted a 120 s hold on every try (0 of
+   * 56 windows served, reviewer MEASURED). Entry is unchanged: the count starts on an in-band reading, and
+   * the FIRST tick needs an in-band reading too; a served hold rides out a forgiven spell without
+   * un-ticking (a non-latching row would otherwise flicker on each noisy sample). */
+  var HOLD_GRACE_S = 2;
+  InstructorLayer.HOLD_GRACE_S = HOLD_GRACE_S;
   InstructorLayer.applyHold = function (g, bag, snapshot, en) {
     if (!g || !en || !(en.hold_s > 0)) return g;
     var t = snapshot && snapshot.metadata ? snapshot.metadata.sim_time : null;
     if (t == null || !isFinite(t)) { g.met = false; return g; }
-    var gapMax = Math.max(1, en.hold_s / 4);
-    if (!g.met || bag.since == null || bag.last == null || t < bag.last || t - bag.last > gapMax) bag.since = g.met ? t : null;
+    var gapMax = Math.max(1, en.hold_s / 4), inb = !!g.met;
+    if (bag.last == null || t < bag.last || t - bag.last > gapMax) {          /* first look, a Rewind or a WARP gap */
+      bag.since = inb ? t : null; bag.out = null; bag.ok = false;
+    } else if (inb) {
+      if (bag.since == null) bag.since = t;
+      bag.out = null;
+    } else if (bag.since != null) {
+      if (bag.out == null) bag.out = t;
+      if (t - bag.out > HOLD_GRACE_S) { bag.since = null; bag.out = null; bag.ok = false; }   /* stayed out: it left the band */
+    }
     bag.last = t;
     g.held = bag.since == null ? 0 : t - bag.since;
-    if (g.held < en.hold_s) g.met = false;
+    g.counting = bag.since != null;
+    g.met = g.counting && g.held >= en.hold_s && (inb || !!bag.ok);
+    bag.ok = g.met;
     return g;
   };
 
@@ -704,7 +728,7 @@
     } else if (en.op === 'moves' && ax.bag && (s = ax.bag.s) && s.length && t != null) {
       p = { k: 'moves', el: Math.min(en.window, t - s[0].t), need: en.window };
     } else if (en.hold_s > 0 && g && typeof g.held === 'number') {
-      p = { k: 'hold', el: g.held, need: en.hold_s };
+      p = { k: 'hold', el: g.held, need: en.hold_s, counting: g.counting !== false };
     } else if (en.mean_s > 0 && ax.bag && (s = ax.bag.s) && s.length && t != null) {
       p = { k: 'mean', el: Math.min(en.mean_s, t - s[0].t), need: en.mean_s };
       if (p.el >= en.mean_s && g && typeof g.value === 'number') p.mean = g.value;

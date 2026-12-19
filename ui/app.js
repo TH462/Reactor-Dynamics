@@ -6068,7 +6068,12 @@
       t = el < need ? 'Watching it settle… ' + el + ' of ' + need + ' plant-seconds of readings'
                     : 'Still changing — this ticks once the last ' + need + ' plant-seconds read steady';
     } else if (p.k === 'hold') {
-      t = 'Holding in the band… ' + el + ' of ' + need + ' plant-seconds' + (restarted ? ' — started again when it left the band' : '');
+      /* 2026-12-19-develop-b (reviewer LOW-2): "Holding in the band… 0 of N" was drawn while the reading was still outside
+       * the band (the whole 6.6-min walk down on lower power 5a). The count runs only once the reading is in (`counting`,
+       * applyHold); until then the line says what it is waiting for. */
+      t = p.counting === false
+        ? 'Waiting for the band — the ' + need + '-plant-second count starts when the reading is inside it' + (restarted ? ' again' : '')
+        : 'Holding in the band… ' + el + ' of ' + need + ' plant-seconds' + (restarted ? ' — started again when it left the band' : '');
     } else if (p.k === 'mean') {
       var pd = PRED_DISPLAY[en.p];
       t = (p.mean == null) ? 'Averaging… ' + el + ' of ' + need + ' plant-seconds'

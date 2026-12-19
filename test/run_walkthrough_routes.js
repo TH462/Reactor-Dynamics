@@ -1696,7 +1696,11 @@ function runJob(legId, routeId, mutId, ctx) {
       if (!en || !en.hold_s || en.p !== 'tavg_tref_dev_c' || !rw.met || (S.dhDone = S.dhDone || {})[q]) return; S.dhDone[q] = true;
       var bm = /within ±(\d+(?:\.\d+)?) °F/.exec(en.label || ''); if (!bm || rw.overtaken) return;
       var win = S.dh.filter(function (x) { return x[0] >= t() - en.hold_s + 1; }), worst = win.reduce(function (a, x) { return Math.max(a, Math.abs(x[1])); }, 0);
-      (out[k].dref_hold = out[k].dref_hold || []).push({ row: q + 1, band: +bm[1], worst: worst, n: win.length }); });
+      /* 2026-12-19-develop-b: the hold forgives readout noise (InstructorLayer.HOLD_GRACE_S), so the tile may draw one or two
+       * readings past the band inside the hold; what it must never do is STAY past it longer than the grace. `run` = the
+       * longest spell of tile readings outside the printed band, first to last, in plant-seconds. */
+      var run = 0, r0 = null; win.forEach(function (x) { if (Math.abs(x[1]) > +bm[1] + 1e-9) { if (r0 == null) r0 = x[0]; run = Math.max(run, x[0] - r0); } else r0 = null; });
+      (out[k].dref_hold = out[k].dref_hold || []).push({ row: q + 1, band: +bm[1], worst: worst, run: run, grace: IL.HOLD_GRACE_S, n: win.length }); });
     if (process.env.WR_DREF && t() - (S.drT == null ? -1e9 : S.drT) >= 5) {
       S.drT = t(); (out[k].dref = out[k].dref || []).push([+(el / 60).toFixed(3), S.lastReadings.tref_dev_F != null ? +S.lastReadings.tref_dev_F.toFixed(3) : null,
         S.lastReadings.bank, +(S.lastReadings.mwe || 0).toFixed(2), pv('load_target_mwe'), +(pv('pzr_level_pct') || 0).toFixed(1), pv('letdown_open'), +(pv('tavg_c') * 1.8 + 32).toFixed(1)].concat((function () {
@@ -2928,8 +2932,13 @@ function verdicts(r) {
    * route and 589 without the taps, so 583 would also separate them today, but nothing on the card says 583 for stage 3 (HR10, critic L7). */
   /* develop-l: every ΔREF hold row ticked with the tile inside the band its label prints, over its whole hold */
   var dhs = []; (r.steps || []).forEach(function (st) { (st.dref_hold || []).forEach(function (h) { dhs.push({ n: st.n, h: h }); }); });
-  if (dhs.length) v.dref_hold = { ok: dhs.every(function (x) { return x.h.worst <= x.h.band + 1e-9; }), name: 'every ΔREF hold row ticks with the ROD CONTROL tile inside the band it prints, for the whole hold',
-    note: dhs.map(function (x) { return x.n + String.fromCharCode(96 + x.h.row) + ' worst ' + x.h.worst.toFixed(1) + '/' + x.h.band; }).join(', ') };
+  /* 2026-12-19-develop-b: was `worst <= band` (no reading past the band at all). The hold now forgives a spell of readout noise up
+   * to HOLD_GRACE_S plant-s, so the check asks the same of the tile: no spell outside the printed band longer than the grace.
+   * Validated against the old form: overpull_60 under raise_dref_band_wide still reds it (see that injection). */
+  /* the parent never loads RD: the child records the grace it graded with (`grace`); a missing one fails closed (0) */
+  var GR = dhs.length ? Math.min.apply(null, dhs.map(function (x) { return +x.h.grace || 0; })) : 0;
+  if (dhs.length) v.dref_hold = { ok: dhs.every(function (x) { return (x.h.run || 0) <= GR + 1e-9; }), name: 'every ΔREF hold row ticks with the ROD CONTROL tile inside the band it prints for the whole hold, bar readout-noise spells of the hold\'s grace (2 plant-s) or less',
+    note: dhs.map(function (x) { return x.n + String.fromCharCode(96 + x.h.row) + ' worst ' + x.h.worst.toFixed(1) + '/' + x.h.band + ' longest out ' + (x.h.run || 0).toFixed(1) + ' s'; }).join(', ') };
   var wpx = (r.steps || []).filter(function (st) { return st.wait_top != null && st.wait_hi > st.wait_top; });
   if ((r.steps || []).some(function (st) { return st.wait_top != null; }))
     v.wait_peak = { ok: wpx.length === 0, name: 'a boron wait that says to tap INSERT keeps AVG COOLANT TEMPERATURE at or under its stage\'s band top',
