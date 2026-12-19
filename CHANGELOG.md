@@ -43,6 +43,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc5] — 2026-12-19
 
+### Board — the ΔREF readout no longer sits under ROD MG (#964, 2026-12-19)
+
+- ROD CONTROL card: ΔREF drew 83 % under the ROD MG button and, off band, its HI/LO box ran onto SCRAM. SCRAM / ROD MG and the bank panels now start lower (SCRAM row 38 px, bank buttons 28 px) so the readout has its own band; `verify_readout_alarm` also tests readings against buttons (18 -> 21 checks).
+
 ### Tests — checklist part B split, part F added (2026-12-19)
 
 - `test/run_checklist_pwr2_f.js` (new): section-2 groups 2o, 2am, 2i, 2p moved out of part B (CI wall 2076 s > the 1890 s shard bound). B 215 -> 186 checks, F 29; the tracked red 2ar.7 (#950) stays in B. `ci_times.json` entry for B dropped.
