@@ -4308,7 +4308,12 @@
                   * 555 degF. MEASURED seed 42: chain 559.0 degF / 1009 psia, climb 559.3 / 1007, hold 559.7 / 1005, hold_late 560.5 / 1014
                   * (alarm 1063 psia); typical seeds 42 / 7 / 123 -42 / -44 / -43 degF/hr (was -90 / -91 / -90). The card's taps at RATE 5 raise SG
                   * PRESS HIGH on the climb chain in step 4, 572.4 degF (injection lower_rate5_45). */
-                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Leave RATE at 2. Type 15 in LOAD, press Enter. While it walks down, each plant-minute AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times.',
+                 /* HELD 30 s (2026-12-18, lane/turbinelag): since the steam-path lag (owner rulings "1" / "Let's make it a 5 second
+                  * lag") OUTPUT crosses this band's 17 MW edge 3 s later and, at RATE 2 (0.033 MW a plant-second), the wattmeter's
+                  * 0.2 MW noise straddles the edge for ~20 s against a 2 plant-s band release: typical_seed7 ticked and un-ticked
+                  * (routes_e). The label says "settled"; a band entered on a slow walk must stay, not touch -- the develop-l
+                  * hold_s form the ΔREF rows use. 30 s past the edge is 1 MW inside it, five noise sigmas. */
+                 { p: 'mwe_output', op: '~', v: 15, tol: 2, hold_s: 30, ask: 'Leave RATE at 2. Type 15 in LOAD, press Enter. While it walks down, each plant-minute AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times.',
                    note: 'LOAD walks down in 8 plant-minutes. INSERT in the CONTROL column, as in steps 2 to 4. The inserts hold AVG COOLANT TEMPERATURE under about 562 °F; hotter than that, the steam generators\' pressure reaches its high alarm (SG PRESS HI).',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 15 MW' },

@@ -223,6 +223,10 @@ this leg is decided by it, because no substep asks the player to read REACTOR PO
 window. Its step 3 table records the replay's rod pull: 40 steps in 49.9 plant-seconds, 10.0 s of
 wall clock at 5×.
 
+### 2026-12-18 — 5a's OUTPUT row held 30 s (lane/turbinelag, the steam-path lag), no text change
+
+Generator output now trails the turbine valves (owner rulings 2026-12-18, "1" and "Let's make it a 5 second lag"), so OUTPUT crosses the 13–17 MW band's top edge about 3 s later on the RATE-2 walk. At 0.033 MW a plant-second the wattmeter's noise straddles the edge for about 20 s, and typical_seed7 ticked the "OUTPUT settled near 15 MW" row and un-ticked it 3 s later (routes_e). The row now needs the band held 30 plant-s (`hold_s: 30`, the ΔREF rows' form): "settled" means stay, not touch. Measurements in the commit.
+
 ### 2026-12-18 — #959 round 2: RATE 2 for the last two drops (lane/ratebox)
 
 At RATE 5 the step-4 margin was narrow both ways (6 taps: SG PRESS HI on two chains; 7: PZR PRESS LOW; an extra set of taps: COOLDOWN RATE HI). Steps 4 and 5 now type RATE 2: step 4 taps 5 at 562 °F, step 5 taps 4 a plant-minute at 555 °F (the half-minute rule retired). MEASURED, seed 42: chains' step-5 steam 1005–1014 psia (alarm 1063; was 1032–1056), typical step-5 cooldown −42 °F/hr (was −90); step 4 with 6 taps, or inserting from 561 or 559 °F, raised nothing (worst −97 °F/hr). RATE 3 raised SG PRESS HI on all four chains in step 5. Card reads MW/min, as the box does; C-7 explained in plain words.

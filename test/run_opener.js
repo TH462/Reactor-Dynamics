@@ -63,7 +63,7 @@ function I(s, id) { return s.instruments[id]; }
 var INST = ['mwe_output', 'primary_pressure', 'tavg', 'steam_dump_valve', 'power_range', 'pzr_spray_flow'];
 var ALARMS = ['pzr_pressure_low', 'cooldown_rate_high'];
 function rec(s) {
-  var o = { instruments: {}, true_state: {}, control_state: { spray_auto: s.control_state.spray_auto },
+  var o = { instruments: {}, true_state: {}, control_state: { spray_auto: s.control_state.spray_auto, steam_demand_mwe: s.control_state.steam_demand_mwe },
             rps_state: { scrammed: !!(s.rps_state && s.rps_state.scrammed) },
             metadata: { time_acceleration: s.metadata.time_acceleration },
             instructor: s.instructor,
@@ -73,7 +73,7 @@ function rec(s) {
   var rg = (s.control_state.rod_groups || []).filter(function (g) { return g.id === 'control_rods'; })[0];
   o.control_state.rods_moving = !!(rg && rg.moving);
   o.control_state.bank_steps = rg ? rg.steps : null;   // the board's step counter (o4_wrong reads it)
-  ['rod_steps', 'pzr_heater_kw', 'core_heat_pct', 'decay_heat_pct', 'turbine_tripped', 'tref_c'].forEach(function (k) { o.true_state[k] = s.true_state[k]; });
+  ['rod_steps', 'pzr_heater_kw', 'core_heat_pct', 'decay_heat_pct', 'turbine_tripped', 'tref_c', 'mwe_output'].forEach(function (k) { o.true_state[k] = s.true_state[k]; });
   o.alarm = {};   // the lit state of the alarms a line names (#811 layman pass 2)
   (s.alarms || []).forEach(function (a) { if (ALARMS.indexOf(a.id) !== -1) o.alarm[a.id] = a.state !== 'clear'; });
   return o;
@@ -483,7 +483,17 @@ Object.keys(ROUTES).forEach(function (name) {
     var p0 = psi(I(s0, 'primary_pressure')), t0 = degF(I(s0, 'tavg'));
 
     // 1. load cut — the generator follows the dial and the primary heats up
-    ck('o2: generator has left 100 MWe when the watch starts (#959: the cut walks at RATE)', I(S.o2_watch, 'mwe_output').toFixed(1), I(S.o2_watch, 'mwe_output') < 99.95, '< 99.95');
+    /* RE-FORMED 2026-12-18 (steam-path lag, owner rulings "1" / "Let's make it a 5 second lag"): the show_me route enters
+     * o2_watch 1 s after o1_help sets the cut, and 1 s into a 5 MWe/min walk the LOAD reference is at 99.92 while the
+     * generator, now trailing the valves through the steam path, reads 99.97 -- above the old `< 99.95` on the wattmeter.
+     * The claim was "the cut walks at RATE and has begun": asserted now on the walked reference (control_state.steam_demand_mwe, the turbine's own load target), and
+     * the generator merely below 100. Validated against the old form: pre-lag both halves pass on every route (the old
+     * gauge read 99.92 here); a cut never given (target 100) still fails both halves. */
+    ck('o2: the cut has begun when the watch starts -- the walked load reference has left 100 MWe and the generator is following (#959: the cut walks at RATE)',
+       S.o2_watch.control_state.steam_demand_mwe.toFixed(2) + ' / ' + S.o2_watch.true_state.mwe_output.toFixed(3),
+       /* the generator half on TRUE output (critic LOW 1): the step is ~0.03 MWe against the wattmeter's ~0.2 MWe noise,
+        * so the gauge would grade the seed, not the plant */
+       S.o2_watch.control_state.steam_demand_mwe < 99.95 && S.o2_watch.true_state.mwe_output < 100 - 1e-3, 'target < 99.95, generator (true) < 100');
     var o3 = S.o3_dump ? 'o3_dump' : 'o3_small', S3 = S[o3];
     var pk = max(window_(r, 'o1_load', o3, function (s) { return psi(I(s, 'primary_pressure')); }));
     var tk = max(window_(r, 'o1_load', 'o4_rods', function (s) { return degF(I(s, 'tavg')); }));

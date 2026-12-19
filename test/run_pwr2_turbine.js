@@ -227,6 +227,59 @@ function runSuite(T, rec, quiet) {
       (function () { var a = T.governorAdmission(T.createTurbine({ tripped: true }), PR, HF, ratG);
                      return a.steam_kgs === 0 && a.valve_frac === 0 && !a.limited; })(), '');
 
+  /* ---- THE STEAM-PATH LAG (owner rulings 2026-12-18: "1"; "Let's make it a 5 second lag") ---
+   * The constants are retyped here, not read off TURB: a moved constant must redden a check.
+   * The expected curve is the closed-form step response of the two series lags, so the check
+   * asserts the MODEL (chest then reheater, f_hp on the first), not a sampled number. */
+  head('STEAM-PATH LAG  [output trails the valve: ~0.25 s on the HP half, 5 s on the LP half]');
+  var LAG = { tc: 0.25, tr: 5.0, f: 0.5 };
+  function lpRemain(t) {   /* fraction of a step the LP share has NOT yet delivered at t */
+    return (LAG.tr * Math.exp(-t / LAG.tr) - LAG.tc * Math.exp(-t / LAG.tc)) / (LAG.tr - LAG.tc);
+  }
+  function lagRide(dt, tEnd, trip) {
+    var tb = T.createTurbine({ load_target_mwe: 100 }), m100, m90, o, t = 0, out = [];
+    m100 = T.steamDemand(tb, P_NOM, HF);
+    T.stepTurbine(tb, dt, { steam_kgs: m100, P_mpa: P_NOM, h_feed: HF });   /* seeds settled */
+    tb.load_target_mwe = 90; m90 = T.steamDemand(tb, P_NOM, HF);
+    if (trip) tb.tripped = true;
+    var inKJ = 0, outKJ = 0, st0 = null;
+    o = T.stepTurbine(tb, 0, { steam_kgs: m100, P_mpa: P_NOM, h_feed: HF }); st0 = o.steam_path_stored_kJ;
+    while (t < tEnd - 1e-9) {
+      o = T.stepTurbine(tb, dt, { steam_kgs: trip ? 0 : m90, P_mpa: P_NOM, h_feed: HF });
+      t += dt; inKJ += o.admitted_mwe * 1000 * dt; outKJ += o.mwe_output * 1000 * dt;
+      out.push({ t: t, mwe: o.mwe_output, adm: o.admitted_mwe, st: o.steam_path_stored_kJ });
+    }
+    return { out: out, inKJ: inKJ, outKJ: outKJ, st0: st0 };
+  }
+  function at(r, t) { for (var i = 0; i < r.out.length; i++) if (r.out[i].t >= t - 1e-9) return r.out[i]; return null; }
+  var rL = lagRide(0.02, 120, false);
+  var s1 = at(rL, 0.02);
+  ckT('the valve leads the meter: one 0.02 s step after a 100 -> 90 MWe valve step, output is still above 98 MWe',
+      s1.adm < 90.01 && s1.mwe > 98, 'admitted ' + s1.adm.toFixed(2) + ', output ' + s1.mwe.toFixed(2) + ' MWe');
+  var s5 = at(rL, 5.0), hpLeft5 = Math.exp(-5.0 / LAG.tc);
+  var lpDone5 = 1 - ((s5.mwe - 90) / 10 - LAG.f * hpLeft5) / (1 - LAG.f);
+  ck('the LP share is 1 - e^-1 done one reheater constant (5 s) past the chest (5.25 s)',
+     1 - lpRemain(5.25), 1 - Math.exp(-1), 0.005, '');
+  ck('...and the plant matches the closed form at 5 s (61.3 % of the LP share delivered)',
+     lpDone5, 1 - lpRemain(5.0), 0.005, '');
+  var s1s = at(rL, 1.0);
+  ck('at 1 s the HP half is in and the LP half is ~10 % in (closed form)',
+     s1s.mwe, 90 + 10 * (LAG.f * Math.exp(-1 / LAG.tc) + (1 - LAG.f) * lpRemain(1.0)), 0.02, 'MWe');
+  var sEnd = rL.out[rL.out.length - 1];
+  ckT('the lag changes no steady state: 120 s on, output equals what the admitted steam makes',
+      Math.abs(sEnd.mwe - sEnd.adm) < 1e-6, (sEnd.mwe - sEnd.adm).toExponential(2) + ' MWe');
+  var dSt = sEnd.st - rL.st0;
+  ckT('energy is conserved: steam energy in minus electrical out equals the change in steam-path storage',
+      Math.abs((rL.inKJ - rL.outKJ) - dSt) < 0.01 * Math.abs(dSt),
+      'in-out ' + (rL.inKJ - rL.outKJ).toFixed(0) + ' kJ vs storage change ' + dSt.toFixed(0) + ' kJ');
+  var rC = lagRide(0.5, 60, false), mono = true, prev = 100;
+  rC.out.forEach(function (p) { if (p.mwe > prev + 1e-9 || p.mwe < 90 - 1e-9) mono = false; prev = p.mwe; });
+  ckT('a coarse 0.5 s step (the campaign cadence) still falls monotonically to 90 MWe, no overshoot',
+      mono && Math.abs(at(rC, 5.0).mwe - s5.mwe) < 0.1, '5 s: ' + at(rC, 5.0).mwe.toFixed(2) + ' vs ' + s5.mwe.toFixed(2) + ' at 0.02 s');
+  var rT = lagRide(0.02, 2, true);
+  ckT('a TRIP opens the breaker: output is zero on the first step, the stored energy dropped',
+      rT.out[0].mwe === 0 && rT.out[0].st === 0, 'output ' + rT.out[0].mwe + ' MWe');
+
   /* ---- REFUSALS --------------------------------------------------------------------------- */
   head('REFUSALS  [this layer reads its output off the steam, and will not guess either input]');
   ckT('omitting the admitted steam throws rather than reading the demand', (function () {
@@ -270,9 +323,26 @@ var MUTATIONS = [
   ['the demand forgets the efficiency, so it asks for a third of the steam it needs',
    'return (tb.load_target_mwe * 1000) / (etaCycle() * dh);',
    'return (tb.load_target_mwe * 1000) / dh;'],
-  ['a tripped turbine still makes power',
-   'var kW = tb.tripped ? 0 : drivers.steam_kgs * dh * etaCycle();',
-   'var kW = drivers.steam_kgs * dh * etaCycle();'],
+  /* 'a tripped turbine still makes power' MOVED (2026-12-18, the steam-path lag): it ungated the
+   * admitted power, which a tripped machine now never reaches the meter through — the breaker
+   * line below is the one place a trip zeroes output, so the claim is mutated THERE. Validated
+   * against the old form: the old anchor's mutant is now blind by construction (steam is 0 on
+   * a trip, and the lags are reset), the new one leaves the lags decaying after a trip. */
+  ['a tripped turbine still makes power (the breaker does not open; the lags coast down)',
+   'if (tb.tripped) { tb.lag_hp_kW = 0; tb.lag_lp_kW = 0; }', 'if (false) {}'],
+  /* THE STEAM-PATH LAG (owner rulings 2026-12-18) */
+  ['THE LAG IS REMOVED: output reads the admitted steam at once (the pre-ruling plant)',
+   'kW = TURB.f_hp * tb.lag_hp_kW + (1 - TURB.f_hp) * tb.lag_lp_kW;', 'kW = kW;'],
+  ['the reheater constant moves off the ruled 5 s', 'tau_reheat_s: 5.0,', 'tau_reheat_s: 7.0,'],
+  ['the steam-chest constant moves', 'tau_chest_s:  0.25,', 'tau_chest_s:  1.0,'],
+  ['the HP share moves', 'f_hp:         0.5,', 'f_hp:         0.3,'],
+  ['the lags run in PARALLEL instead of in series (LP fed by the valve, not by the HP)',
+   'tb.lag_lp_kW += (tb.lag_hp_kW - tb.lag_lp_kW)', 'tb.lag_lp_kW += (kW - tb.lag_lp_kW)'],
+  ['the chest lag is forward Euler (unstable at the campaign cadence)',
+   '(1 - Math.exp(-dt / TURB.tau_chest_s))', '(dt / TURB.tau_chest_s)'],
+  ['the stored-energy report drops the reheater term',
+   'var stored_kJ = TURB.tau_chest_s * tb.lag_hp_kW + (1 - TURB.f_hp) * TURB.tau_reheat_s * tb.lag_lp_kW;',
+   'var stored_kJ = TURB.tau_chest_s * tb.lag_hp_kW;'],
   ['a tripped turbine still draws steam', '    if (tb.tripped) return 0;', ''],
   ['the deficit stops reporting the shortfall',
    'deficit_mwe:     (tb.tripped ? 0 : tb.load_target_mwe) - kW / 1000,', 'deficit_mwe:     0,'],

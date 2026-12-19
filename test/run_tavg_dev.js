@@ -87,8 +87,12 @@ function rig(ic, mut) {
         nextTrim += 30;
         var d = o.dev(), ins = o.ins();
         if (!ins.turbine_tripped) {
-          if (d < -1.5) o.cmd({ action: 'rod_nudge', steps: 2 });
-          else if (d > 1.5) o.cmd({ action: 'rod_nudge', steps: -2 });
+          /* 2 steps a nudge, 4 past 5 degF (2026-12-18, #959): with the load walking at RATE 5 MW/min no step cut arms the
+           * dump any more, so the rods follow the whole 30 MWe swing; at 2 steps/30 s the trimmer peaked at +19.8 degF and lit
+           * DEV HI 54 ticks -- a fixture tuned to the dump-carried plant, not a plant defect (#959 walkthrough: 3-5 taps/min). */
+          var st = Math.abs(d) > 5 ? 4 : 2;
+          if (d < -1.5) o.cmd({ action: 'rod_nudge', steps: st });
+          else if (d > 1.5) o.cmd({ action: 'rod_nudge', steps: -st });
         }
       }
       if (opt.until && opt.until()) break;

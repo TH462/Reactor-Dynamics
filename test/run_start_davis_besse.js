@@ -99,7 +99,7 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
    * absolute); the route's low, 912-913 psig, comes in the restart's level dip at 2 h 8 min. 1977's low: 875 psig (CE p. 2). */
   ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart, and the route\'s low is 880-960 psig', r.minP0 > 1000 && r.minP0 < 1100 && r.minP > 880 && r.minP < 960,
      r.minP0.toFixed(0) + ' / ' + r.minP.toFixed(0) + ' psig');
-  // MEASURED 12:53 against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates
+  // MEASURED 13:02 both seeds 2026-12-18 (was written 12:53) against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates
   // it before PRT HI TEMP, as in 1977 -- TECo ML19322C362 "quench tank cooling being isolated by the SFAS actuation"); tailpipe 200 degF at 1:08 against 1977's alarm at 1:35
   ck('seed ' + seed + ': the relief tank disc bursts by 15 min and the tailpipe passes 200 degF within 30 s of the valve opening', r.disc !== null && r.disc < 900 && r.tail - r.porv < 30, mmss(r.disc) + ', ' + mmss(r.tail));
   ck('seed ' + seed + ': the restarted ECCS first collapses the level under 60 %, then refills it, with no safety lift and under 2,000 psig', r.dip < 60 && r.stop2 !== null && r.lifts === 0 && r.peakAfter < 2000,

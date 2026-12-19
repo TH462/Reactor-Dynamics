@@ -431,11 +431,15 @@
    * rounded to the whole number the box draws), clamped to [`min`, `max`]. The default is the
    * envelope's sourced 5 %/min of rated, read live (never retyped): Ginna UFSAR 10.1.2.1
    * (ML20339A040) "ramp increases of 5% of full power per min ... Similar step and ramp load
-   * reductions are possible". `max` 200 MWe/min is the CEILING — the control valves' physical
-   * speed — and it is a sourced LOWER BOUND, not a stroke time: the OTdT/OPdT runback drives this
-   * same machine's load reference at "200%/min for 1.5 sec" (WTSM 11.3, `pwr2_engine` runback), so
-   * the valves follow at least that fast. No valve stroke time is in any lane's corpus
-   * (find_source, 2026-12-18): the ceiling is UNVERIFIED. `min` 1 MWe/min is [derived]: the
+   * reductions are possible". `max` 200 MWe/min is the CEILING, and it is [sourced] as an
+   * OPERATOR-SETTABLE EHC LOAD RATE, not as a valve stroke time: Watts Bar 1 power ascension test
+   * 1-PAT-1.3 (ML073600888), the 50 % large load reduction, "the load rate was set to 200 %/min"
+   * and step [10] "ADJUST the EHC Turbine Control to provide a 50% Load Reduction at a rate of
+   * 200% per minute" — a Westinghouse EHC panel accepting 200 %/min as a typed rate. Corroborated
+   * by the OTdT/OPdT runback driving this same machine's load reference at "200%/min for 1.5 sec"
+   * (WTSM 11.3, `pwr2_engine` runback). The VALVES' stroke time is a different question and is
+   * still in no lane's corpus (find_source, 2026-12-18). Electrical output then trails the valve
+   * through the steam path (pwr2_turbine TURB.tau_reheat_s, owner 2026-12-18). `min` 1 MWe/min is [derived]: the
    * smallest step the arrows make; a zero rate would freeze the turbine with a LOAD box ahead of it.
    *
    * THE PROCEDURE'S 5 %/min IS WHAT KEEPS THE DUMP OUT OF A CUT, MEASURED (full power, rods
