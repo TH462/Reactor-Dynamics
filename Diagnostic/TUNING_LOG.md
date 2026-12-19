@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-19-develop-g (lane/tripbanner, layman S-4: the trip banner names its rewind step)
+
+- **Defect (layman 2026-12-19, MEASURED by the verification agent).** Trip in raise-power step 5: the banner said "go back to before the trip"; Rewind landed at the start of step 4, 62.9 plant-min earlier. Rewind's two-checkpoint rule (owner 2026-09-08) is untouched; words only.
+- **Fix.** `SimulationService._checklistRewindTarget` reads the step index saved in `checkpoints[length-2]`, the exact slot the button restores (`rewind steps:2 exact`), and only when `_checklistRewindReady` holds and that checkpoint is this procedure's. Published as `instructor.checklist.rewind_to_step` (1-based, null otherwise). Banner (`cklTripNoticeText`, ui/app.js) and the instructor comment (`scramNoticeMsg`, re-worded on read so a late checkpoint or a used Rewind moves it) both name it; null keeps the old wording. Edge: a trip on step 1 has Rewind disabled, so it falls back to the old text, which still offers a button that cannot be pressed (not changed here).
+- **Gate.** run_checklist 9b, +9 (116 -> 125): names step 2 on step 3, equals the step the exact rewind lands on, again after one Rewind used (1), null on a restart over a stopped run's ring. Injection: naming the current step reds 5; banner fed `step_index + 1` reds 1.
+
 ## Session log — 2026-12-19-develop-f (lane/tapsets, #963: tap sets)
 
 **Defect (layman 2026-12-19, re-measured).** Raise power's ΔREF rule, "one tap per degree off, a plant-minute apart", read as one
