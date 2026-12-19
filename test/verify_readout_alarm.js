@@ -175,11 +175,35 @@ var TOOLKIT = function () {
               }
             });
           });
-        return { id: e.closest('[data-item]').getAttribute('data-item'), lineScreen: +(w * sc).toFixed(2), hits: hits.filter(function (h, i, a) { return a.indexOf(h) === i; }),
+        /* #964: the box against every CONTROL (a button's rect) — the text pass above never saw one, and the ΔREF
+         * reading sat 83 % under the ROD MG button while every check here was green. */
+        var ctl = [];
+        [].slice.call(document.querySelectorAll('.pwr-board-stage button')).forEach(function (b) {
+          var q = b.getBoundingClientRect(); if (q.width < 1 || q.height < 1 || getComputedStyle(b).visibility === 'hidden') return;
+          var dx = Math.min(q.right, outer.r) - Math.max(q.left, outer.l), dy = Math.min(q.bottom, outer.b) - Math.max(q.top, outer.t);
+          /* the same 1.5 px vertical kiss the text pass allows (the SG PRESS box edge touches MAN / CLOSE by 0.9-1.2 px) */
+          if (dx > 0.3 && dy > 1.5) { var bi = b.closest('[data-item]'); ctl.push((bi ? bi.getAttribute('data-item') : 'button') + ' "' + (b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 14) + '" ' + dx.toFixed(1) + 'x' + dy.toFixed(1)); }
+        });
+        return { id: e.closest('[data-item]').getAttribute('data-item'), lineScreen: +(w * sc).toFixed(2), ctl: ctl, hits: hits.filter(function (h, i, a) { return a.indexOf(h) === i; }),
           tagScreen: tg ? +(parseFloat(getComputedStyle(tg).fontSize) * sc).toFixed(2) : 0,
           digitScreen: +(parseFloat(cs.fontSize) * sc).toFixed(2),
           inner: [inner.l, inner.t, inner.r, inner.b].map(function (x) { return +x.toFixed(1); }), crossed: bad };
       });
+    },
+    /* #964: IN BAND (no cue) every drawn reading's own rect against every control's rect, in the all-clear state */
+    readoutsOnControls: function () {
+      RD.PwrBoard.render(window.__r.allClear(window.__r.clone()));
+      var out = [], btns = [].slice.call(document.querySelectorAll('.pwr-board-stage button')).filter(function (b) { var q = b.getBoundingClientRect(); return q.width > 1 && q.height > 1; });
+      [].slice.call(document.querySelectorAll('.pwr-board-stage [data-item].bd-value, .pwr-board-stage [data-item] .bd-ro-read')).forEach(function (t) {
+        if (!(t.textContent || '').trim()) return;
+        var g = document.createRange(); g.selectNodeContents(t); var r = g.getBoundingClientRect(); if (r.width < 1) return;
+        btns.forEach(function (b) {
+          if (b === t || b.contains(t) || t.contains(b)) return;
+          var q = b.getBoundingClientRect(), dx = Math.min(q.right, r.right) - Math.max(q.left, r.left), dy = Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top);
+          if (dx > 0.3 && dy > 0.3) { var ti = t.closest('[data-item]'), bi = b.closest('[data-item]'); out.push((ti ? ti.getAttribute('data-item') : '?') + ' on ' + (bi ? bi.getAttribute('data-item') : '?') + ' ' + dx.toFixed(1) + 'x' + dy.toFixed(1)); }
+        });
+      });
+      return out;
     },
     /* one tile: set its instrument, force one alarm in (or none), render, read the number's cue */
     tileCase: function (tile, inst, v, alarm) {
@@ -437,7 +461,10 @@ var TOOLKIT = function () {
       var hitsLeft = x.hits.filter(function (h) { return !(OVERLAP_DECLARED[x.id] && h.indexOf(OVERLAP_DECLARED[x.id].item) === 0); });
       if (OVERLAP_DECLARED[x.id] && hitsLeft.length === x.hits.length && label === OVERLAP_DECLARED[x.id].at) bad.push(x.id + ' declared overlap is gone: drop it from OVERLAP_DECLARED');
       if (hitsLeft.length) bad.push(x.id + ' box overlaps board text: ' + hitsLeft.join(', '));
+      if (x.ctl.length) bad.push(x.id + ' box overlaps a control: ' + x.ctl.join(', '));
     });
+    var onCtl = await pg.evaluate(function () { return window.__r.readoutsOnControls(); });
+    ck(label + ': no reading, in band, sits on a button or control (#964: the ΔREF reading was 83 % under ROD MG)', onCtl.length === 0, onCtl.slice(0, 4).join(' | ') || 'every reading clear of every button');
     var clr = await pg.evaluate(function () {
       var e = document.querySelector('[data-item="imrr1gwi93j"]'), cs = getComputedStyle(e), r = e.getBoundingClientRect();
       var sc = +getComputedStyle(document.querySelector('.pwr-board-stage')).getPropertyValue('--bd-s') || 1;
