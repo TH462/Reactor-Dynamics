@@ -75,13 +75,20 @@ var only = process.argv[2] || null;
  * boundary would make part B repay the whole replay just to rebuild it; 2ai.1 moved to sit next
  * to REPLAY_TRIP instead (immediately after section 1, still gated on `!only`) rather than the
  * boundary moving. Nothing else depends across the boundary — grepped before the split. */
-var PART = globalThis.__PWR2_CHECKLIST_PART || 0;      // 0 = A (default), 1 = B, 2 = C, 3 = D
+var PART = globalThis.__PWR2_CHECKLIST_PART || 0;      // 0 = A (default), 1 = B, 2 = C, 3 = D, 4 = E
 var ALL = process.argv.indexOf('--all') >= 0;
 var RUN_A = ALL || PART === 0;
 var RUN_B = ALL || PART === 1;          // part B also owns the small trailing sections (2mn, 2mo, 12, 2ai.2-7, 2aq: ~16 s)
 var RUN_D = ALL || PART === 3;          // part D: the #882 cooldown injection, moved out of A (2026-12-16)
+var RUN_E = ALL || PART === 4;          // part E: three section-1 replay legs, moved out of A (2026-12-18)
+/* PART E (2026-12-18, run_ci_shards: worst predicted shard 1947 s vs the 1890 s bound, one runner -- part A at 1947 s CI wall).
+ * MEASURED solo-parallel per-leg replay walls (s): heatup 120, cooldown 73, tmi2_meltdown 38, hold_power 37, startup 25,
+ * raise_power 17, lower_power 7, shutdown 1. E takes heatup + startup + lower_power (152 s); A keeps the rest (166 s) plus the
+ * two cheap injections, the static checks and 2ai.1 (the two scram legs, shutdown and tmi2_meltdown, stay in A). */
+var E_LEGS = ['pwr_heatup', 'pwr_startup', 'pwr_lower_power'];
+function LEG_HERE(id) { return ALL || (PART === 4 ? E_LEGS.indexOf(id) >= 0 : E_LEGS.indexOf(id) < 0); }
 var RUN_LIVE = ALL || PART === 1 || PART === 2;        // the section-2 shell, entered by B and C alike
-var RUNNER_NAME = 'run_checklist_pwr2' + (ALL ? '' : ['', '_b', '_c', '_d'][PART]);
+var RUNNER_NAME = 'run_checklist_pwr2' + (ALL ? '' : ['', '_b', '_c', '_d', '_e'][PART]);
 
 /* THE THREE-WAY SPLIT (2026-10-14, CI run 38670341210): part B alone took 1789 s on CI (30-min shard
  * step budget, 3 lanes) after section 2aq landed. MEASURED solo (one process, nothing else heavy):
@@ -127,6 +134,7 @@ function SEL(id) {
 }
 /* END OF THE SPLIT TABLES */
 
+if (RUN_A || RUN_E) {
 if (RUN_A) {
 /* ================================ 1. THE REPLAY ======================================== */
 console.log(B + '\nPWR2 LIVE CHECKLISTS — the chain, replayed on the plant it ships with' + X);
@@ -181,9 +189,11 @@ INCIDENT.forEach(function (p) {
  * leg's authored commands and nothing else, so a trip standing at the end of one is the leg's
  * own doing. `rps_state.scrammed` is the protection system's LATCH, so this cannot miss a trip
  * the way an end-state power reading could. */
+}   // end static section-1 checks (part A only)
 var REPLAY_TRIP = {};
 POOL.forEach(function (proc) {
   if (only && proc.id !== only) return;
+  if (!LEG_HERE(proc.id)) return;
   console.log(D + '\n  — ' + proc.id + ' (' + proc.manual_ref + ', from ' + proc.from + ') —' + X);
   var res = RD.ProceduresHarness.runProcedure('pwr2', proc, { seed: 42 });
   REPLAY_TRIP[proc.id] = !!(res.lastSnap && ((res.lastSnap.rps_state && res.lastSnap.rps_state.scrammed) ||
@@ -195,7 +205,7 @@ POOL.forEach(function (proc) {
 
 /* #879 RED BY INJECTION: at the old 719 ppm target the rampdown's replay ended near 510 degF (41 below program)
  * and scored full marks. The last step's 547 degF floor must fail it, and nothing else may. */
-if (!only) (function () {
+if (!only && RUN_A) (function () {
   var lp = JSON.parse(JSON.stringify(POOL.filter(function (p) { return p.id === 'pwr_lower_power'; })[0]));
   var e = lp.steps[0].accs[0];   /* row 3 (2026-12-14): the ON row went, the target is row 0 */
   lp.steps[0].cmd.value = e.cmd.value = 719; e.p = 'boron_target_ppm'; e.op = '~'; e.v = 719; e.tol = 0.5;
@@ -216,7 +226,7 @@ if (!only) (function () {
 /* #880 RED BY INJECTION: the shutdown's replay guard (no SG safety valve, no PORV lift). The leg as it was before #880 --
  * LOAD 0 first, its 120 s hold, then the scram -- lifts an SG safety valve from `low_power` (MEASURED: SG PRESS 986 ->
  * 1090 psig, open from 47 s after LOAD 0). The guard must fail it, and the PORV guard must not. */
-if (!only) (function () {
+if (!only && RUN_A) (function () {
   var sd = JSON.parse(JSON.stringify(POOL.filter(function (p) { return p.id === 'pwr_shutdown'; })[0]));
   var a = sd.steps[0]; sd.steps[0] = sd.steps[1]; sd.steps[1] = a; sd.steps[0].hold = 120;
   var bad = RD.ProceduresHarness.runProcedure('pwr2', sd, { seed: 42 }).checks.filter(function (c) { return !c.pass; });
@@ -243,16 +253,18 @@ if (!only) (function () {
  * transient its earlier steps inject. Delete either clause and this reddens. */
 if (!only) {
   (function () {
+    var HERE = POOL.filter(function (p) { return LEG_HERE(p.id); });   /* the legs THIS part replays; E asserts its own (none trips) as 2ai.1e */
     var SCRIPTS_A = {};
-    POOL.forEach(function (p) { SCRIPTS_A[p.id] = RD.InstructorLayer.legScriptsScram(p); });
-    var derivedA = POOL.filter(function (p) { return SCRIPTS_A[p.id]; }).map(function (p) { return p.id; }).sort();
-    var drivenA = POOL.filter(function (p) { return REPLAY_TRIP[p.id]; }).map(function (p) { return p.id; }).sort();
-    ck('2ai.1 the legs the scanner exempts are exactly the legs whose OWN authored replay trips (#709)',
-       derivedA.length >= 2 && derivedA.join(',') === drivenA.join(','),
-       'scanner: [' + derivedA.join(', ') + ']  replay: [' + drivenA.join(', ') + ']  of ' + POOL.length + ' legs');
+    HERE.forEach(function (p) { SCRIPTS_A[p.id] = RD.InstructorLayer.legScriptsScram(p); });
+    var derivedA = HERE.filter(function (p) { return SCRIPTS_A[p.id]; }).map(function (p) { return p.id; }).sort();
+    var drivenA = HERE.filter(function (p) { return REPLAY_TRIP[p.id]; }).map(function (p) { return p.id; }).sort();
+    ck(PART === 4 && !ALL ? '2ai.1e the legs part E replays exempt nothing and none of their own authored replays trips (#709, split out of 2ai.1 2026-12-18)'
+                           : '2ai.1 the legs the scanner exempts are exactly the legs whose OWN authored replay trips (#709)',
+       (PART === 4 && !ALL ? true : derivedA.length >= 2) && derivedA.join(',') === drivenA.join(','),
+       'scanner: [' + derivedA.join(', ') + ']  replay: [' + drivenA.join(', ') + ']  of ' + HERE.length + ' of ' + POOL.length + ' legs');
   })();
 }
-}   // end if (RUN_A)
+}   // end if (RUN_A || RUN_E)
 
 /* PART D (2026-12-16, CI run 49688200078: part A alone 1957.5 s on a 3-way pool, over the 1890 s shard bound).
  * The #882 injection (two cooldown replays, ~41 % of part A's solo wall: 234 of 568 s MEASURED) reads nothing
