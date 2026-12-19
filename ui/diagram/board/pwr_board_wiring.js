@@ -1408,7 +1408,7 @@
      * EOP action when the trip breakers fail to open (Ginna UFSAR ch15 §15.8.3.2). */
     { id: 'bdRodMg', kind: 'scram',
       name: 'rod drive MG set trip  ·  sim: cmd:trip_rod_mg / reset_rod_mg; fired <- in.rod_mg_tripped',
-      left: 456, top: 232, width: 64, height: 38, neutral: true,
+      left: 456, top: 232, width: 64, height: 40, neutral: true,
       label: 'ROD MG', fontSize: 13, labelSpacing: '0.06em', subSpacing: '0',
       subIdle: 'TRIP', armedLabel: 'ARMED', subArmed: 'CONFIRM',
       firedLabel: 'MG OFF', subFired: 'RESTORE' },
@@ -5486,7 +5486,7 @@
        * panels start at 275 (5 px under the row) and give up header slack (26 -> 20) and 3 px per button (30 -> 27, tops 297 / 329, so the panel title keeps clear of WITHDRAW).
        * INSERT still ends 356, so the speed row (362), the bottom row (388), the card bottom (425) and their 6/6/7 gaps
        * (the 2026-08-02 equal-spacing ask, pinned by pwr_board_selftest) are untouched. */
-      imrqr8ecji6: { props: { width: 116, top: 232, height: 38, fontSize: 16 } },
+      imrqr8ecji6: { props: { width: 116, top: 232, height: 40, fontSize: 15 } },   // 2026-12-19 CI 50530499141: 38 px / 16 px left the label's text box 0.6 px past the border at 1366x768 on CI's Linux font (Mac: 0.9-2.1 px inside)
       /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
       imrr1gwi93j: { props: { top: 422 } },
       imrpk3wvydp: { props: { top: 275, height: 85 } },
