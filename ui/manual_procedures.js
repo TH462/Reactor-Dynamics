@@ -1232,7 +1232,10 @@
            *     identical to typical; dump_auto_early 217.0 (step 295.0). */
           accs: [{ p: 'tavg_c', op: 'moves', dir: 'up', v: 2.778, window: 600, with: { p: 'subcooling_c', dir: 'down', v: 2.778 },
                    hl_watch: ['Subcooling Margin', 'Tavg'],
-                   ask: 'Watch SUBCOOLING MARGIN rise to its 149 °F top, then start to fall.',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
+                   /* LAYMAN 2026-12-20 S-4: the reviewer saw 149 at the LEG's load and no rise. MEASURED (verifier, seed 42): 149.4 degF is
+                    * the tile's limit (instrument range -28..83 degC); step 10 opens at 137.4 degF, reaches the top ~24 plant-min in, sits
+                    * there ~73 plant-min (the true margin peaks 174 degF), then falls to 72 degF at 542 degF. */
+                   ask: 'Watch SUBCOOLING MARGIN climb to 149 °F, the top of its scale, and sit there; then it falls as the water heats toward boiling.',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
                    label: 'On the chart, AVG COOLANT TEMPERATURE climbs 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F',
                    /* #965: on a plant already boiling the margin reads 0 and can never fall 5 °F (MEASURED, player route
                     * mxtp0xvr: subcooling 0.0 from 15,600 plant-s to the end, 27,093). Informs only; nothing latches. */
@@ -1478,7 +1481,10 @@
                     * pwr_heatup route reaching step 13 (typical seed 42): `lo_press` and `si_trip` blocked from the Mode 5
                     * boot until P-11 releases both at 1985 psia (13.69 MPa) in this row, which is the plant-taken release
                     * that flashes the button (noteTripBlockEvents). */
-                   note: 'Near 1985 psi TRIP BLOCKS flashes amber: the plant puts the low-pressure trip and safety injection back in service by itself. Open it to read why.',
+                   /* LAYMAN 2026-12-20 S-6: the reviewer never saw the flash in a 3 s climb at 600x. MEASURED (verifier): the cue LATCHES
+                    * (tbUnacked; CSS bdMsgFlash, 1 s, infinite) until the panel is opened; blocks released at 1984.5 psia true, 12
+                    * plant-min into step 13. So the note says it keeps flashing, and where the button is. */
+                   note: 'Near 1985 psi TRIP BLOCKS on the ROD CONTROL card turns amber and flashes until you open it: the plant has put the low-pressure trip and safety injection back in service by itself.',
                    label: 'PRIMARY PRESSURE above 2200 psi', wait_speed: 600,
                    hl: [], hl_watch: ['Primary Pressure'] }],
           /* 'Primary Pressure' is an INDICATION and belongs in the steady list (#744 template
@@ -4810,7 +4816,10 @@
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'pressure_mpa', op: '<', v: 13.593,
                    ask: 'Lower SET PZR PRESSURE to 1900 psi and wait for PRIMARY PRESSURE to read below 1972 psi.',
-                   note: 'Pressure Relief Valve Open and Pressurizer Pressure Low come in: expected.',
+                   /* LAYMAN 2026-12-20 S-5: at 1x the reviewer read the list when Continue lit (30 s) and the relief alarm had
+                    * already cleared. MEASURED (verifier, seed 42): the valve open 25.6 plant-s, the alarm clears 26.5 s after
+                    * it came in, the row met 2.2 s later. So the note says it clears; Pressurizer Pressure Low stands. */
+                   note: 'Pressure Relief Valve Open comes in as you lower the setpoint and clears about 25 plant-seconds later. Pressurizer Pressure Low comes in and stays: expected.',
                    label: 'PRIMARY PRESSURE below 1972 psi' }],
           hl: ['Pressure SP'], hl_watch: ['Primary Pressure'] },
         { text: 'Block the protection that would read the cooldown as a leak.',
@@ -4935,6 +4944,7 @@
         why: 'Lower steam pressure means a lower boiling point, and the reactor water follows it down. At 120 psi steam boils at about 341 °F, where RHR can take over. SG PRESS falls fast at first and slowly near the end. The controller holds about 60 °F per hour, under the 100 °F per hour limit; a real operator paces this by hand, here the controller does it.',
           aim: 'The steam pressure the dump holds sets the temperature the reactor water follows down.',
           control: 'Dump SP', target: 'STEAM DUMP status STM PRESS; DUMP SETPOINT 120 psi; AVG COOLANT TEMPERATURE below 347 °F',
+          predicts_alarms: ['low_tavg', 'rhr_not_aligned', 'hotwell_lvl_hi'],   /* the three 4c's note names (layman 2026-12-20 S-3) */
           wait_hint: false,
           /* ONE ENTRY SINCE 2026-09-28 (OWNER RULING, quoted on pwr2_dumpctl.js RAMP: the automatic ramp).
            * The typed DUMP SETPOINT is a TARGET; the controller walks its working setpoint down at a fixed
@@ -4975,8 +4985,15 @@
                  { p: 'tavg_c', op: '<', v: 174.72,
                    hl_watch: ['Tavg', 'SG Pressure'],
                    ask: 'Watch SG PRESS and AVG COOLANT TEMPERATURE fall together, on the tiles and the chart, until AVG COOLANT TEMPERATURE reads below 347 °F.',
-                   speed_text: '600×, while you watch them fall.',
-                   note: 'Low Coolant Temperature and Shutdown Cooling Not In Service come in: expected.',
+                   /* LAYMAN 2026-12-20 S-6: 3.3 plant-hours passed in 24 s of wall and the "watch" read as unwatchable. MEASURED
+                    * (verifier, seed 42): the step is 203.6 plant-min = 20.4 s of wall at 600x; the 4 h chart window holds it all.
+                    * S-3: Condenser Hotwell Level High came in unexplained. MEASURED: hotwell 52.4 -> 58.40 % at 71.6 plant-min into
+                    * the step (Tavg 476 degF), peak 60.18 %, 58.334 % at the leg's end against the 58.33 % setpoint, never clears;
+                    * the dump's steam condenses into the hotwell while aux feed draws the storage tank 75.6 -> 61.8 %, then the
+                    * reject returns the excess. `predicts_alarms` tags the tile for this step (display only); NOT `expect_alarms`,
+                    * which a caution cannot use (only warning/critical reach the fast-forward drop, see the field's note). */
+                   speed_text: '600×: about 20 seconds; the chart keeps the whole fall.',
+                   note: 'Low Coolant Temperature, Shutdown Cooling Not In Service and Condenser Hotwell Level High come in: expected. The dumped steam turns back to water in the condenser; the extra flows back to the storage tank.',
                    label: 'AVG COOLANT TEMPERATURE below 347 °F' },
                  /* THE RELATIONSHIP THIS LEG TEACHES (OWNER RULING, 2026-10-14: "Change as you recommend" -- chart-led,
                   * one graded relation per leg; inbox/670_redesign/relations_plan.md): the steam generator is the only heat
@@ -5010,7 +5027,8 @@
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'pressure_mpa', op: '<', v: 12.2,
                    ask: 'Lower SET PZR PRESSURE to 1700 psi, as low as the box goes, and wait for PRIMARY PRESSURE to read below 1770 psi.',
-                   note: 'Pressure Relief Valve Open comes in again for about five plant-seconds: expected.',
+                   /* LAYMAN 2026-12-20 S-5: "five" was short. MEASURED (verifier, seed 42): the valve open 9.2 plant-s, the alarm 10.2 s. */
+                   note: 'Pressure Relief Valve Open comes in again for about ten plant-seconds: expected.',
                    label: 'PRIMARY PRESSURE below 1770 psi' }],
           hl: ['Pressure SP'], hl_watch: ['Primary Pressure'] },
         /* 50 %, NOT 100 % (layman playtest pass 2, #653 S-3/S-8). The player's pressurizer went
@@ -5331,7 +5349,9 @@
                  { p: 'subcooling_c', op: '<', v: 26.388,
                    hl_watch: ['Subcooling Margin', 'Pressurizer Spray (PZR)'],
                    ask: 'Wait for SUBCOOLING MARGIN to fall to 47 °F.',
-                   note: 'Shut the spray much earlier than 45 °F and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
+                   /* LAYMAN 2026-12-20 S-1: "much earlier" did not say how early is too early. MEASURED (verifier, seed 42): OFF at
+                    * 50 degF (5 degF early) -> 416 psia, over the 400 psia RHR limit, LTOP lifts, the leg strands at 11b. */
+                   note: 'Shut the spray even 5 °F early, at 50 °F, and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
                    /* #965 sweep: spray shut early (at step 9) and this note missed: the relief valve holds pressure up and the margin
                     * never comes down (MEASURED, seed 42: 465 plant-min at Tavg 108 degF, about 30 relief lifts). A notice, not a
                     * relief: a cold plant riding its relief valve is not the Mode 5 this step hands on (numbers: TUNING_LOG
@@ -5349,9 +5369,15 @@
                    wait_speed: 60, speed_text: '60×: at 600× the margin can fall 10 °F between two glances.', label: 'SUBCOOLING MARGIN down to 47 °F' },
                  { p: 'spray_flow_pct', op: '<', v: 1,
                    hl: ['Pressurizer Spray — Off'], hl_watch: ['Subcooling Margin'],
-                   ask: 'When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
-                   note: 'Near 40 °F the top of the reactor vessel boils: PRESSURIZER LEVEL jumps up, then drops when you press OFF.',
-                   wait_speed: 60, label: 'OFF lit under SPRAY' },
+                   /* LAYMAN 2026-12-20 S-1: at 60x the reviewer saw 47 -> 43 degF between two looks 0.7 s apart and asked how late is
+                    * too late. MEASURED (verifier, seed 42; the margin falls ~1.5-2 degF a plant-minute here): OFF at 40 degF ends at
+                    * 334 psia, harmless; 35 degF boils the head (PRESSURIZER LEVEL 27.7 -> 47.2 %, the level deviation alarm); 30 degF
+                    * adds Low Subcooling Margin. So the window is 45 -> 40 degF, about 3 plant-minutes: 18 s of wall at 10x, 3 s at 60x.
+                    * 10x on THIS row only (11b's 60x carries the long fall to 47 degF); the drop is announced in #warpInfo since
+                    * the same pass (ui/app.js syncCklAutoSpeed, the downward branch). Route numbers: TUNING_LOG 2026-12-20-develop-a. */
+                   ask: 'When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card. Anywhere from 45 down to 40 °F is fine; never before 45 °F.',
+                   note: 'Below 40 °F the top of the reactor vessel boils: PRESSURIZER LEVEL jumps up, then drops when you press OFF.',
+                   wait_speed: 10, speed_text: '10×, for the cut-off.', label: 'OFF lit under SPRAY' },
                  { p: 'tavg_c', op: '<', v: 92.5,
                    hl_watch: ['Tavg'],
                    ask: 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.',
@@ -5407,7 +5433,11 @@
         why: 'Cold shutdown: water below 199 °F, pumps off, RHR carrying the heat, pressure low with the spray shut. The accumulators you isolated must still be full when the next heatup opens them. If RHR\'s suction valve shut, the decay heat would have nowhere to go. The heatup walkthrough takes it back up.',
           aim: 'RHR is the only thing removing heat now, and the next heatup needs full accumulators.',
           wait_speed: 1, speed_text: true,
-          note: 'PRIMARY PRESSURE reads about 290 to 370 psi, climbing about 1 psi a plant-minute.',
+          /* LAYMAN 2026-12-20 S-2: SHUTDOWN ROD POSITION read 627 of 627 at Mode 5 and the reviewer thought a step was missed.
+           * Mode 5 is temperature (Ginna TS Bases, ML20339A221 l.14058: "MODE 5 (≤ 200ºF)") with the shutdown margin held by
+           * boron; withdrawn shutdown banks are allowed in Modes 3-5 (NUREG-1431 Bases, ML12100A228 l.7378: "only the shutdown
+           * banks may be withdrawn in MODE 3, 4, or 5"). Step 14 inserts the bank. */
+          note: 'PRIMARY PRESSURE reads about 290 to 370 psi, climbing about 1 psi a plant-minute. SHUTDOWN ROD POSITION can still read 627: Mode 5 is set by coolant temperature and boron, not rod position. Step 14 drives the bank in for the next heatup.',
           accs: [{ p: 'tavg_c', op: '<', v: 92.5,
                    ask: 'Check AVG COOLANT TEMPERATURE reads below 199 °F.',
                    label: 'AVG COOLANT TEMPERATURE below 199 °F' },
