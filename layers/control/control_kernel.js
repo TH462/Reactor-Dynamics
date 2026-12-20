@@ -1025,6 +1025,13 @@
 
   // Responsibility 3 — alarms (§5). Reads instruments; advances each lifecycle.
   ControlLayer.prototype._alarmRaw = function (alarm, ins) {
+    // `arrive_on` (#966): the alarm ARRIVES on a named boolean indication instead of its own
+    // setpoint comparison — for a tile that annunciates a bistable the plant already computes
+    // (PWR2's held ΔT rod-stop), so the board does not recompute the same signal on a second
+    // noise stream. `instrument` still names the reading it annunciates (the board boxes that
+    // reading) and `clears_above`/`clears_below` still gate its reset on that reading. HR1: the
+    // indication is instrument-derived. Absent field: behaviour unchanged.
+    if (alarm.arrive_on) return ins[alarm.arrive_on] === true;
     var v = ins[alarm.instrument];
     switch (alarm.direction) {
       case 'high':     return v > alarm.setpoint;

@@ -627,6 +627,27 @@
    * from the table's own internal consistency and should be corrected if the plant-specific
    * response-time table turns up. */
 
+  /* ---- THE DELTA-T APPROACH BISTABLE'S CONDITIONING (#966) ---------------------------------
+   * assert_frac [sourced]: "3% of rated loop [delta]T below trip setpoints" (Ginna UFSAR ch7
+   * §7.2.2.4.1; WTSM 8.1 §8.1.7.3 "loop ΔT > (OTΔT trip setpoint - 3%)").
+   * clear_frac [open, anti-chatter]: the source names no deadband (see the bistable below).
+   * hold_s [derived]: the real signal is a 2-of-4 vote on four INDEPENDENT loop ΔT channels
+   * (WTSM 8.1 §8.1.7.3 "2/4"; Ginna UFSAR ch10 §10.2.1.2.2 "two-of-four coincidence
+   * overpower delta T channels or two-of-four coincidence overtemperature delta T channels").
+   * A vote rejects one channel's noise; this plant is single-channel (Manuals/12 §12.6), and
+   * with no filter one 0.1 s noise sample stopped the rods and started a 5 % runback nibble
+   * (MEASURED #966: margin mean 6.1 %, sigma 1.1 points; load 100 -> 75 % and a trip by
+   * t = 2712 s on the 20 ppm/min dilution ride, true Tavg flat). The stand-in is a CONTINUOUS
+   * hold before the signal asserts, the same law as the trip rows above, and its LENGTH
+   * borrows the pair's own trip-path delay (DELAY.ot_delta_t, 15.0-6 fn b) — the si_hi_ctmt_press
+   * precedent (owner ruling 2026-09-23). No source gives a rod-stop delay; correct it if one
+   * turns up. */
+  var DT_APPROACH = {
+    assert_frac: 0.03,
+    clear_frac: 0.035,
+    hold_s: DELAY.ot_delta_t
+  };
+
   /* ---- THE LEAD/LAG ON LOW STEAM PRESSURE, and it is load-bearing ---------------------------
    * The table writes the low-steam-pressure safety injection setpoint as "327.7 psia
    * (lead/lag=12/2)" — the compensation is part of the setpoint, not decoration. The existing
@@ -769,6 +790,8 @@
       blockSI: !!opts.blockSI,
       reactor_trip: false,                  /* LATCHED */
       dtApproach: false,                    /* the rod-stop/runback bistable, with hysteresis */
+      dt_stop: { ot_delta_t: false, op_delta_t: false },   /* #966: per-row bistables behind it */
+      dt_held: { ot_delta_t: 0, op_delta_t: 0 },           /* #966: continuous time in the band */
       si: false,                            /* LATCHED */
       afas_mdafw: false,                    /* LATCHED — the AFW starts, same law as si */
       afas_tdafw: false,                    /* LATCHED */
@@ -1211,13 +1234,36 @@
      * sourced 1.5 s / 30 s duty cycle degenerated into near-continuous ramping. Since #907 the
      * facade's cycle keeps its own 30 s clock and a flicker cannot restart it; the band stays
      * for the rod-stop annunciator. Assert at 3 % below the
-     * setpoint [sourced]; clear at 3.5 % [open, anti-chatter — the source names no deadband,
-     * and half a percent is ~3 sigma of the indicated delta-T noise]. */
+     * setpoint [sourced]; clear at 3.5 % [open, anti-chatter — the source names no deadband].
+     * The band alone was never enough: the MARGIN's noise is ~1.1 points sigma (MEASURED #966,
+     * hot full power — both the delta-T and the computed setpoint carry noise), so the half
+     * point bridged nothing and one 0.1 s sample still asserted. Since #966 the assert also
+     * needs DT_APPROACH.hold_s continuously in the band (see DT_APPROACH). */
+    /* PER FUNCTION, HELD (#966). Each row keeps its own bistable so the board's two tiles
+     * (OTΔT / OPΔT ROD STOP) can read the engine's own answer instead of recomputing it;
+     * the rod stop and the runback stand on either. Asserting needs the band CONTINUOUSLY for
+     * DT_APPROACH.hold_s (any step outside it restarts the count, as the trip rows do);
+     * clearing is immediate past the 3.5 % line. A save written before #966 has no `dt_stop`:
+     * it inherits the old combined latch on the OT row, which clears on its next step if the
+     * plant is not near the line. */
+    if (!pr.dt_stop) pr.dt_stop = { ot_delta_t: pr.dtApproach === true, op_delta_t: false };
+    if (!pr.dt_held) pr.dt_held = { ot_delta_t: 0, op_delta_t: 0 };
     var dtNear = false;
     for (var oi = 0; oi < out.length; oi++) {
       var of = out[oi];
-      if ((of.id === 'ot_delta_t' || of.id === 'op_delta_t') && of.armed &&
-          of.value >= of.setpoint - (pr.dtApproach ? 0.035 : 0.03)) dtNear = true;
+      if (of.id !== 'ot_delta_t' && of.id !== 'op_delta_t') continue;
+      var dOn = pr.dt_stop[of.id] === true;
+      if (!of.armed) { dOn = false; pr.dt_held[of.id] = 0; }
+      else if (dOn) { if (of.value < of.setpoint - DT_APPROACH.clear_frac) dOn = false; }
+      else {
+        pr.dt_held[of.id] = (of.value >= of.setpoint - DT_APPROACH.assert_frac)
+          ? (pr.dt_held[of.id] || 0) + (dt > 0 ? dt : 0) : 0;
+        if (pr.dt_held[of.id] >= DT_APPROACH.hold_s - 1e-9) dOn = true;
+      }
+      if (dOn) pr.dt_held[of.id] = 0;
+      pr.dt_stop[of.id] = dOn;
+      of.approach = dOn;                  /* the row's own rod-stop bistable, for the board */
+      if (dOn) dtNear = true;
     }
     pr.dtApproach = dtNear;
     var dtApproach = dtNear;
@@ -1389,7 +1435,7 @@
     P6: P6, SR_TRIP: SR_TRIP, srTripIrAmps: srTripIrAmps,
     /* the board reads ROD_STOP.pr_frac / ir_frac so its rod-stop marks come from the PLANT and
      * not from a literal — the #572 defect was exactly a board band drawn from a fallback */
-    ROD_STOP: ROD_STOP, IR_TRIP: IR_TRIP,
+    ROD_STOP: ROD_STOP, IR_TRIP: IR_TRIP, DT_APPROACH: DT_APPROACH,
     PSIA_PER_MPA: PSIA_PER_MPA,
     functions: functions, leadLag: leadLag,
     createProtection: createProtection, stepProtection: stepProtection, reset: reset

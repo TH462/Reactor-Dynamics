@@ -114,6 +114,9 @@
           // #956 (2026-12-18): the core no longer re-covers by itself after the block valve (it did at 2 h 42 min); it is 70 %
           // uncovered at the START and covered again at 3 h 42 min (MEASURED seeds 42 / 7: 222.1 / 222.2 min). The Overpower
           // alarm the old hint explained no longer lights on this route (0 arrivals START to STOP, run_start_tmi2 pins it).
+          // #966 (2026-12-20): the OTΔT / OPΔT ROD STOP tiles now arrive on the engine's own rod-stop bistable, which the #846
+          // Mode 1-2 gate disarms below P-6 — MEASURED, run_start_tmi2's whole run: 25 / 18 arrivals before, 0 / 0 after; the
+          // 0 % power restarts above (8:46, 13:54) no longer light it.
           ['3 h 20 min', 'Press START on the ECCS card.', 'The core is covered again about 22 min later.',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
           // Owner ruling 2026-12-11 ("Yes add the stop the ECCS step"). MEASURED, the 1979 times with the AFW open at
