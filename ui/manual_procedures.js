@@ -1053,6 +1053,10 @@
             { p: 'heater_auto', op: '>', v: 0, cmd: { action: 'set_heater', auto: true },
               ask: 'Press AUTO under HEATER on the PRESSURIZER (PZR) card and check AUTO is lit.',
               wait_speed: 1, label: 'AUTO lit under HEATER',
+              /* CI rc12 (run 50628960128, chain heatup#2): the 350 °F Mode 3 crossing (582 psia) and the RHR suction autoclose
+               * (598 psia) are 16 psi apart, so a plant that reaches 598 psia first lights Shutdown Cooling Not In Service while
+               * still in Mode 4. Hedged ("can"): named_alarms grades it raised-and-named only, never required lit. */
+              note: 'If PRIMARY PRESSURE reaches 598 psi before AVG COOLANT TEMPERATURE passes 350 °F, Shutdown Cooling Not In Service can light: expected. The shutdown cooling valves close by themselves.',
               hl: ['Pressurizer Heater — Auto'], hl_watch: ['Pressurizer Heaters (PZR)'] },
             { p: 'pressure_mpa', op: '>', v: 4.585,
               ask: 'Wait while PRIMARY PRESSURE climbs to 665 psi. Leave the accumulator valve shut until then.',   /* #965 sweep: opened at ~348 psia (route acc_open_early_8) the tanks dumped to 41.7 % */
