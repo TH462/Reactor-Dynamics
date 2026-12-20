@@ -6182,6 +6182,8 @@
        * acceptance changes, which is precisely the case the key could never cover by accident.
        * Outside it the banner would never be drawn at all. */
       ck.trip_notice ? 1 : 0,
+      /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
+      ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
       /* #660 items 17-18: BOTH BUTTONS' LIT STATES BELONG IN THE KEY. `awaiting_ack` is what
        * lights Continue and draws its note, and `rewind_ready` is what enables Rewind — neither
        * was here, and neither is implied by the rest of the key: `rewind_ready` can flip while
@@ -6255,6 +6257,17 @@
      * or a Rewind to before the trip takes it down on the next broadcast. */
     if (ck.trip_notice) {
       h += '<div class="m-caution ckl-trip"><b>' + mesc(cklTripNoticeText(ui.register, ck.rewind_to_step)) + '</b></div>';
+    }
+    /* THE STRAND NOTICE (#965, player report mxtp0xvr: "Couldnt get past step 10a"). The plant has gone where a row can
+     * never be met (heatup 10a on a boiling loop). Informs only, like the trip banner; the sentence is the row's own
+     * `strand` text with the Rewind press count the runtime read off the ring (`strand_notice.presses`). */
+    if (ck.strand_notice && !ck.complete) {
+      var stN = pr.steps[ck.step_index], enN = stN && stN.accs && stN.accs[ck.strand_notice.row];
+      var mkN = RD.InstructorLayer && RD.InstructorLayer.strandNoticeMsg;
+      if (enN && enN.strand && mkN) {
+        var msgN = mkN(enN.strand, ck.strand_notice.presses);
+        h += '<div class="m-caution ckl-trip ckl-strand"><b>' + mesc(ui.register === 'industry' ? msgN.industry : msgN.learning) + '</b></div>';
+      }
     }
     // Precondition banner (#395) — WARN, NEVER BLOCK: unmet rows are listed with
     // measured-vs-expected and everything below still runs. Row text comes from

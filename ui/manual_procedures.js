@@ -379,6 +379,12 @@
  *           control bank unmoved that long (`InstructorLayer.applyStill`). Use it instead of a
  *           hidden ordered `stopped` row in front: that row locks (mutes) the drawn row behind it
  *           and every tap re-locks it; `still_s` delays only the tick.
+ *   accs[].strand OPTIONAL {p, op, v, rewind_to, text, industry} (#965) — THE PLANT HAS GONE WHERE THIS ROW CAN NEVER
+ *           BE MET. While the row is unmet and the condition holds (ACC_STABLE_N gradings, live), the card draws a
+ *           caution banner and the instructor says it; NOTHING latches and the step does not move (the opposite of
+ *           `overtaken`). `rewind_to` is the 1-based step to go back to; `{rewind}` in the text is replaced with the
+ *           press count read off the rewind ring ("Press ⏪ Rewind step twice to go back to the start of step 8."), or the
+ *           exit line when Rewind cannot reach it. The routes harness counts a strand with this notice lit as named.
  *   accs[].hold_s OPTIONAL seconds (`pwr_raise_power` 4-9, 2026-12-14-develop-l) — the row's OWN
  *           reading must meet it continuously that long (`InstructorLayer.applyHold`): a band
  *           HELD, not touched. A broadcast gap over hold_s / 4 or a Rewind restarts the count, and so
@@ -435,6 +441,12 @@
    * and sends nothing, so a `plot_1m_point` entry can never latch again. One object, shared by
    * all six plot steps, so the wording cannot drift between them. `sr_energized` is a boolean
    * on the wire and `false < 1` is the same test the leg's own confirmation step uses. */
+  /* #965 — the boiling-loop thresholds the heatup's `strand` rows and 8e's margin row share. STRAND_SAT_C 0.83 degC
+   * (1.5 degF): the SUBCOOLING MARGIN tile reads near 0 on a saturated loop (MEASURED 0.0 on the player's route once
+   * boiling began; 0.9 degF at the first boiling sample). STRAND_8E_SUBCOOL_C 11.11 degC (20 degF): a margin a
+   * heater-pressurised loop clears at 665 psi by a wide gap (MEASURED, see the 8e row). */
+  var STRAND_SAT_C = 0.83;
+  var STRAND_8E_SUBCOOL_C = 11.11;
   var SR_OVERTAKEN = {
     p: 'sr_energized', op: '<', v: 1,
     /* 2026-09-27-develop-a: the channel no longer secures itself (OWNER RULING 2026-09-26 "B", the manual
@@ -1055,6 +1067,16 @@
               note: 'Expected alarms when AVG COOLANT TEMPERATURE passes 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low and Turbine Trip / Low Steam Demand. At 665 psi the clock drops to 1×.',
               hl: [], hl_watch: ['Primary Pressure'],
               wait_speed: 600, label: 'PRIMARY PRESSURE at 665 psi, the accumulator window' },
+            /* NOT ON A BOILING PLANT (#965, player report mxtp0xvr). With the heaters off PRIMARY PRESSURE follows the
+             * water's boiling point once the pumps have heated it there, and on the player's route it reached 665 psi at
+             * 21,490 plant-s on that alone (MEASURED, develop a561d8dc): 8e ticked on a saturated loop, the pressurizer
+             * solid. A press of OFF after 8d's AUTO is still possible (8d latches), so the margin is graded here, at the
+             * row that would otherwise certify it. Threshold: STRAND_8E_SUBCOOL_C below. The `strand` names the way
+             * out when the margin is gone (a Rewind to step 7, one press from step 8). */
+            { cont: true, p: 'subcooling_c', op: '>', v: STRAND_8E_SUBCOOL_C, label: 'SUBCOOLING MARGIN above 20 °F',
+              strand: { p: 'subcooling_c', op: '<', v: STRAND_SAT_C, rewind_to: 7,
+                text: 'SUBCOOLING MARGIN reads near 0 °F: the coolant is boiling. The heaters were off, so PRIMARY PRESSURE is climbing only because the water boils, and this step cannot be finished from here. {rewind} Do step 7 again, then press AUTO under HEATER when step 8 asks for it.',
+                industry: 'RCS AT SATURATION, SUBCOOLING NEAR 0 °F. PZR heaters not in AUTO; RCS pressure is tracking saturation and the step acceptance cannot be met. {rewind} Re-perform step 7, then place PZR heaters in AUTO at step 8d.' } },
           ],
           /* ⚠ THIS STEP'S OWN ALARM DOES NOT INTERRUPT FAST-FORWARD *(OWNER RULING, 2026-09-14:
            * "Only alarms the step is not expecting")*, and THE CASE THAT PRODUCED THE RULING IS
@@ -1193,7 +1215,12 @@
           accs: [{ p: 'tavg_c', op: 'moves', dir: 'up', v: 2.778, window: 600, with: { p: 'subcooling_c', dir: 'down', v: 2.778 },
                    hl_watch: ['Subcooling Margin', 'Tavg'],
                    ask: 'Watch SUBCOOLING MARGIN rise to its 149 °F top, then start to fall.',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
-                   label: 'On the chart, AVG COOLANT TEMPERATURE climbs 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F' },
+                   label: 'On the chart, AVG COOLANT TEMPERATURE climbs 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F',
+                   /* #965: on a plant already boiling the margin reads 0 and can never fall 5 °F (MEASURED, player route
+                    * mxtp0xvr: subcooling 0.0 from 15,600 plant-s to the end, 27,093). Informs only; nothing latches. */
+                   strand: { p: 'subcooling_c', op: '<', v: STRAND_SAT_C, rewind_to: 8,
+                     text: 'SUBCOOLING MARGIN reads near 0 °F: the coolant is boiling, so it cannot fall any further and this row can never be met. The heaters were off in step 8, so PRIMARY PRESSURE stayed low while the pumps heated the water. {rewind} Then press AUTO under HEATER when step 8 asks for it.',
+                     industry: 'RCS AT SATURATION, SUBCOOLING NEAR 0 °F. PZR heaters were not in AUTO during step 8; RCS pressure tracked saturation. Step acceptance cannot be met. {rewind} Place PZR heaters in AUTO at step 8d.' } },
                  { p: 'tavg_c', op: '>', v: 283,
                    hl_watch: ['Tavg'],
                    ask: 'Wait until AVG COOLANT TEMPERATURE reaches 542 °F. Do not move rods or change BORON.',

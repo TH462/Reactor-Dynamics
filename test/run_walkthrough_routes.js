@@ -242,6 +242,26 @@ var ROUTES = {
       /* #952 critic round 2 L2: heaters pressed to AUTO during step 7, so step 8 opens with them ON. 8b must HOLD (not
        * tick on entry) until the player presses OFF, as its ask says; then the leg completes. `row_hold` asserts 8b's tick
        * came no sooner than `min_s` into the step (ENTRY_S, the player's read) -- the injection removes 8b's grading. */
+      /* #965 (player report mxtp0xvr): at 8d the player presses OFF instead of AUTO. Before the fix the OFF press ticked
+       * 8d, the heaters stayed off, the loop boiled at 430.6 degF and 10a stranded with nothing said. Now 8d stays unmet,
+       * and the player, reading the card a plant-minute later, presses AUTO as 8d still asks (only while 8d is unmet).
+       * INJECTION: develop's instructor_layer.js (family-only evidence) -> 8d ticks on OFF, AUTO is never pressed. */
+      { id: 'heater_off_8d', kind: 'wrong button', at: '#8', must_complete: true,
+        set: { policy: 'when', base_spec: { policy: 'observe' }, on: [
+          { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_rhr_hx', pct: 0 } },
+          { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', power_pct: 0 } },
+          { p: 'pressure_mpa', op: '>', v: 0, after_row: 3, cmd: { action: 'set_heater', power_pct: 0 } },
+          { p: 'pressure_mpa', op: '>', v: 0, after_row: 3, after_row_s: 60, if_row_unmet: 4, cmd: { action: 'set_heater', auto: true } }] } },
+      /* #965: AUTO at 8d as asked, then OFF a plant-minute after 8d ticked, and never AUTO again (a latched row stays
+       * ticked). The loop boils; 8e's SUBCOOLING MARGIN row must hold the leg at step 8 with the strand notice lit, not
+       * certify 665 psi reached on the boiling point and strand it at 10a. INJECTION: 8e's margin row removed -> 8e passes on
+       * the boiling point, the run ends on 10a's named strand -> `named_strand` reds. */
+      /* bound 24000 plant-s (400 min): past the 347 min at which the boiling point alone carries pressure to 665 psi
+       * (MEASURED on the injection), so a missing margin row lets 8e pass inside the bound; step 10 then ends on its own
+       * named strand within the override bound of 3600 plant-s instead of running its 120,000. */
+      { id: 'heater_off_after_8d', kind: 'undo', at: '#8', named_strand_step: 8, override: { '#10': { policy: 'default', bound_s: 3600 } },
+        set: { policy: 'when', bound_s: 24000, on: [
+          { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } }] } },
       { id: 'heaters_on_entry', kind: 'press early', at: '#7', must_complete: true, row_hold: { step: 8, row: 2, min_s: 5 },
         set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', auto: true } }] } },
       /* 6a's inline recovery (2026-09-25, phase 2): "If AUTO is lit, press CLOSE." The dump pressed
@@ -1770,7 +1790,9 @@ function runJob(legId, routeId, mutId, ctx) {
       result = { kind: c.trip_notice ? 'trip_named' : 'trip_unnamed', step: k + 1, why: 'reactor trip, cause ' + tripCause() }; break;
     }
     if (el > S.bound && !c.awaiting_ack) {
-      result = { kind: 'strand', step: k + 1, why: 'not met, not overtaken, no trip after ' + (el / 60).toFixed(1) +
+      /* #965: a strand the card NAMES (`strand_notice`: the row's own `strand` says the plant cannot meet it and which
+       * step to Rewind to) is an honest end like a named trip; one with no notice is the silent strand this gate exists for */
+      result = { kind: c.strand_notice ? 'strand_named' : 'strand', step: k + 1, why: (c.strand_notice ? 'strand notice lit (Rewind ' + c.strand_notice.presses + ' to step ' + c.strand_notice.to_step + '); ' : '') + 'not met, not overtaken, no trip after ' + (el / 60).toFixed(1) +
         ' plant-min (bound ' + (S.bound / 60).toFixed(0) + ')', rows: rows.map(function (r) { return !!r.met; }) };
       break;
     }
@@ -2550,6 +2572,15 @@ function runJob(legId, routeId, mutId, ctx) {
         /* `if_text`: the trigger exists only if the CARD says it (a recovery line the old card did not
          * carry); `after_s`: the player notices no sooner than this far into the step (#807 review item 4) */
         if (w.after_s != null && t() - S.t0 < w.after_s) return;
+        /* `after_row` (#965): the trigger waits for that row (1-based) of the step to be MET, then `after_row_s` more
+         * plant-seconds; `if_row_unmet`: fires only while that row (1-based) still reads unmet -- the player acts on
+         * what the card shows, so a row the card has ticked is not pressed again */
+        if (w.after_row != null) {
+          if (!(c2.accs && c2.accs[w.after_row - 1] && c2.accs[w.after_row - 1].met)) return;
+          if (S.memo['ar' + i] == null) S.memo['ar' + i] = t();
+          if (t() - S.memo['ar' + i] < (w.after_row_s || 0)) return;
+        }
+        if (w.if_row_unmet != null && c2.accs && c2.accs[w.if_row_unmet - 1] && c2.accs[w.if_row_unmet - 1].met) return;
         if (w.if_text && !w.if_text.test([st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '))) return;
         if (w.from_text && S.memo['v' + i] === undefined) {
           var wtx = [st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '), wm = w.from_text.exec(wtx);
@@ -2879,8 +2910,8 @@ function verdicts(r) {
       note: h.length ? h.map(function (x) { return 'step ' + x.step + ' lit at +' + f(x.at_s) + ' s'; }).join('; ') : 'none' };
   } else {
     var ov = (r.steps || []).filter(function (st) { return st.by === 'overtaken'; }).map(function (st) { return st.n; });
-    v.invariant = { ok: res.kind === 'complete' || res.kind === 'trip_named',
-      name: '[' + r.kind + ']: ends in completion, overtaken, or a named trip — never a silent strand',
+    v.invariant = { ok: res.kind === 'complete' || res.kind === 'trip_named' || res.kind === 'strand_named',
+      name: '[' + r.kind + ']: ends in completion, overtaken, a named trip or a named strand — never a silent strand',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + res.why : '') +
         (ov.length ? ' | overtaken ' + ov.join(',') : '') + ' | ' + f(res.t_min) + ' plant-min | ' + rd(res.end) };
     /* `min_dur` (TMI, #670 Fable pass): the step the mistake delays must NOT check off before the
@@ -2930,6 +2961,11 @@ function verdicts(r) {
           (gaps.length ? ', interval min ' + f(gaps[0], 0) + ' / p10 ' + f(q(0.1), 0) + ' / median ' + f(q(0.5), 0) + ' / p90 ' + f(q(0.9), 0) + ' / max ' + f(gaps[gaps.length - 1], 0) + ' s' : '') };
     }
     /* #824: a mistake the card has a recovery for must COMPLETE -- a named trip passes the invariant above */
+    /* `named_strand_step` (#965): the run must end on a NAMED strand at exactly this step -- the leg does not carry a
+     * plant the step cannot honestly certify (a boiling loop) past it */
+    if (MD && MD.named_strand_step) v.named_strand = { ok: res.kind === 'strand_named' && res.step === MD.named_strand_step,
+      name: '[' + r.kind + ']: ends on a named strand at step ' + MD.named_strand_step + ' (the card says why and names the Rewind), never further on',
+      note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + String(res.why).slice(0, 120) : '') };
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
       name: '[' + r.kind + ']: the card recovery completes the leg (no trip, no strand)',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + res.why : '') + ' | ' + f(res.t_min) + ' plant-min' };
