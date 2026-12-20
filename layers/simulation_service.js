@@ -1140,8 +1140,11 @@
      * above keeps its own reason. The instructor only asked (consume-flag, no upward call; HR5). */
     var wd = this.instructor.consumeWatchDrop ? this.instructor.consumeWatchDrop() : null;
     if (wd) {
-      if (this.timeAcceleration > 1) { this.timeAcceleration = 1.0; this._authoredSpeed = false; this._applyTier(); }
-      if (!stop) snap.metadata.speed_snap = { reason: 'watchdog', detail: wd.detail, watch: wd.id };
+      /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
+      if (this.timeAcceleration > 1) {
+        this.timeAcceleration = 1.0; this._authoredSpeed = false; this._applyTier();
+        if (!stop) snap.metadata.speed_snap = { reason: 'watchdog', detail: wd.detail, watch: wd.id };
+      }
     }
     this._warpDrop = null;
     this._speedNote = null;

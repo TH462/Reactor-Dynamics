@@ -3108,6 +3108,10 @@
       if (!s.armed) {
         var by = c.doneBy[idx], row = (typeof w.from === 'number') ? c.accsState && c.accsState[w.from] : null;
         if (c.done[idx] && by !== 'caught_up' && by !== 'overtaken') s.armed = true;
+        else if (c.done[idx]) {   // critic LOW-2: the plant was already past the step; arm only if the condition reads true NOW (no false break)
+          var g0 = this._grade(snapshot, w);
+          if (g0.value != null && g0.met) s.armed = true;
+        }
         else if (row && c.idx === idx && row.met && !row.overtaken && !row.implied) s.armed = true;
         if (!s.armed) continue;
       }
@@ -3164,8 +3168,16 @@
         I.restart = 'No checkpoint at step ' + n + '; exit the procedure and restart it (\u2190 All walkthroughs).';
       }
     }
+    /* `expect` (spec §3): the alarm ids this break will light, named by the board's own label in each register (critic LOW-4) */
+    if (st.state !== 'fixed' && w.expect && w.expect.length) {
+      var tbl = (RD.PWR_PROTECTION && RD.PWR_PROTECTION.alarms) || [];
+      var nm = function (reg) { return w.expect.map(function (id) {
+        var a = null; for (var k = 0; k < tbl.length; k++) if (tbl[k].id === id) { a = tbl[k]; break; }
+        return a ? (reg === 'industry' ? (a.label_industry || a.label_learning) : (a.label_learning || a.label_industry)) || id : id; }).join(', '); };
+      L.expect = 'Expected alarms: ' + nm('learning') + '.'; I.expect = 'Expected alarms: ' + nm('industry') + '.';
+    }
     var more = st.more > 0 ? '+' + st.more + ' more' : '';
-    function plain(p) { return [p.lead, p.body, p.action, p.hint, p.button, p.tail, p.restart, more].filter(Boolean).join(' '); }
+    function plain(p) { return [p.lead, p.body, p.action, p.hint, p.button, p.tail, p.restart, p.expect, more].filter(Boolean).join(' '); }
     L.more = more; I.more = more; L.text = plain(L); I.text = plain(I);
     return { learning: L, industry: I };
   };
