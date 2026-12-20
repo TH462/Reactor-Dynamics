@@ -2924,7 +2924,7 @@ function launch() {
   }
 }
 var PART_LABEL = ALL ? 'the UNSPLIT whole (--all)' : FILTERED ? 'a FILTERED subset (--leg/--route, ignores the split)'
-  : 'part ' + ['A', 'B', 'C', 'D', 'E'][PART];
+  : 'part ' + ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'][PART];
 console.log(B + '\nWALKTHROUGH ROUTES — each leg on a typical-player route and on scripted mistakes (live runtime)' + X);
 console.log(D + '  ' + PART_LABEL + ' — ' + jobs.length + ' runs, ' + JOBS + ' at a time' + X);
 if (!jobs.length) { console.log('no jobs match'); process.exit(1); }
