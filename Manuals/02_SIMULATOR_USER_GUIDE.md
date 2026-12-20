@@ -149,7 +149,7 @@ something you did *not* choose to look at.
 **CAUTION:** High speed during approach to criticality or load rejection can leave you behind the plant. Use 1×–10× for startups and transients until proficient.
 
 **WARP lets go by itself.** The moment the plant moves fast — a reactor trip, a new equipment
-failure, a first alarm on a quiet board, power moving faster than 2 %/s or pressure faster than
+failure, a first alarm on a quiet board, any new critical alarm, power moving faster than 2 %/s or pressure faster than
 40 psi/s (0.276 MPa/s), or the loop asked for more sub-steps than it can give — WARP drops to
 **60×** and a toast names the reason. The two WARP buttons stay dark for as long as the
 condition stands, and light again the moment it lifts — there is no timer. Asking for WARP while
@@ -183,8 +183,11 @@ otherwise quiet board**. A toast names the reason. Alarms that follow while the 
 *already* lit do **not** drop the clock — inside a casualty those are the consequences you
 are already working, and stopping for each one would make fast-forward useless exactly when
 a long evolution (cooldown, boration, decay-heat wait) needs it. Standing alarms therefore
-suppress alarm dropouts for as long as they stand; a trip or a new failure still gets
-through. Turn the whole behavior off at **Settings → Fast-forward dropout**.
+suppress alarm dropouts for as long as they stand; a trip, a new failure, safety injection or
+any new **critical** alarm still gets through (a walkthrough step that causes one on purpose
+lists it as expected, and that one does not). A shut-down plant can keep its board lit for
+whole evolutions (Low Coolant Temperature, Turbine Trip), and before this rule Coolant Boiling
+arrived on such a board and rode the clock for 1.7 plant-hours. Turn the whole behavior off at **Settings → Fast-forward dropout**.
 
 ### 4.2 Keyboard (global)
 

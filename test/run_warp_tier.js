@@ -265,6 +265,37 @@ function runMechanics(RD, quiet) {
       pw.tier === 'play' && pw.speed === 60 && !!pw.snap && pw.snap.reason === 'transient' && /new alarm: Probe warning/.test(pw.snap.detail || ''),
       'tier ' + pw.tier + ', ' + pw.speed + 'x, snap ' + JSON.stringify(pw.snap));
 
+  /* A NEW CRITICAL ON A LIT BOARD (#965, player report mxtp0xvr). The heatup's Mode 3 board stands three warnings from
+   * 350 degF, and COOLANT BOILING (critical) then rode 600x for 1.7 plant-hours. A standing warning lights the board;
+   * the boiling alarm arrives on it. A WARNING arriving there still rides (#655). INJECTION: ANY_BOARD_PRIORITIES
+   * emptied (the mutation below) -> WT-3w stays on WARP. */
+  function litBoardProbe(id, prio, label) {
+    var q = mk(RD, 'hot_full_power');
+    settle(q, 120);
+    q.handleCommand({ action: 'set_attention_stops', value: false });
+    var realGet = q.layer.getAlarms.bind(q.layer), fired = false;
+    q.layer.getAlarms = function () {
+      var list = realGet().slice();
+      list.push({ id: 'probe_standing', state: 'active_acknowledged', priority: 'warning', label: 'Probe standing' });
+      if (fired) list.push({ id: id, state: 'active_unacknowledged', priority: prio, label: label });
+      return list;
+    };
+    q.handleCommand({ action: 'set_speed', value: 3600 });
+    q.advanceCycles(2);                                   // on WARP, the board lit, a baseline taken
+    var t0 = q._tier;
+    fired = true;
+    var sp = q.advanceCycles(1);
+    return { before: t0, tier: q._tier, speed: q.timeAcceleration, snap: sp.metadata.speed_snap || null };
+  }
+  var lc = litBoardProbe('subcooling_lost', 'critical', 'Subcooling Lost — Coolant Boiling');
+  ck2('WT-3w', 'a new CRITICAL alarm (Coolant Boiling) drops WARP on a board already lit by a standing warning, and names it',
+      lc.before === 'warp' && lc.tier === 'play' && lc.speed === 60 && !!lc.snap && /Coolant Boiling/.test(lc.snap.detail || ''),
+      'before ' + lc.before + ', tier ' + lc.tier + ', ' + lc.speed + 'x, snap ' + JSON.stringify(lc.snap));
+  var lw = litBoardProbe('probe_late_warning', 'warning', 'Probe late warning');
+  ck2('WT-3x', 'a new WARNING on that lit board still rides (#655 quiet-board rule unchanged for warnings)',
+      lw.before === 'warp' && lw.tier === 'warp' && lw.speed === 3600 && !lw.snap,
+      'before ' + lw.before + ', tier ' + lw.tier + ', ' + lw.speed + 'x, snap ' + JSON.stringify(lw.snap));
+
   /* THE POST-TRIP BOARD (#911). A trip's own two tiles stand until reset; they must not spend the
    * alarm drop, and an alarm inside the first WARP step must not vanish into the watch's baseline.
    * Before: the relief valve opened 300 s after a scram rode 3600x to 50 % inventory, no drop. */
@@ -686,7 +717,12 @@ var MUTATIONS = [
    "if (tripped && TRIP_OWN_TILES[alarms[i].id]) continue;", ''],
   ['the watch takes its baseline from its own first reading again',
    "if (!this._prevAlarms) return null;", 'return null;'],
-  ['safety injection is an ordinary alarm again', "{ hpi_active: true }", "{}"],
+  /* #965: hpi_active is critical, so emptying ANY_BOARD_ALARMS alone is now subsumed by the critical rule (it went BLIND);
+   * the mutation takes the whole lit-board exception away instead */
+  ['nothing drops the clock on a lit board again (safety injection and criticals ride)',
+   "if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority]) continue;", "if (anyBoardOnly) continue;"],
+  /* #965 */
+  ['a new critical alarm on a lit board rides again', "var ANY_BOARD_PRIORITIES = { critical: true };", "var ANY_BOARD_PRIORITIES = {};"],
   ['WARP keeps the 0.5 s step through a leak', "if (this._tier !== 'warp' || !this.engine.warpStepLimit) return this._dt;", 'return this._dt;'],
   ['a leak opening mid-broadcast rides the old step out', "if (this._stepDt() < dt) break;", ''],
   ['low inventory alone does not limit the step', 'if (e.sys.flowCeiling) return 0.02;', '', 'shell'],
