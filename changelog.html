@@ -168,8 +168,8 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc10</span>
-      <time class="log-date mono" datetime="2026-12-19">19 December 2026</time>
+      <span class="log-ver mono">Alpha 1.11.3-rc11</span>
+      <time class="log-date mono" datetime="2026-12-20">20 December 2026</time>
     </summary>
     <ul>
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> Sets how fast LOAD walks, up and down: 1–200 MW/min, default 5.</li>
@@ -185,6 +185,8 @@
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough steps only check off for the setting they ask for.</strong> Pressing OFF no longer completes a step that asks for AUTO.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A new critical alarm now drops WARP even when other alarms are already lit.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Heat-up: if the coolant boils because the heaters were left off, the walkthrough says how to recover.</strong> Steps 8 and 10 no longer leave the player stuck.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Cooldown: the clock holds at 1× while pressure falls through the accumulator window with the valves open.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Walkthroughs now say what went wrong and how to recover at the other measured dead ends.</strong> Heat-up (accumulators, heaters), cooldown (accumulators, spray), lower power (LOAD).</li>
       <li><span class="log-tag fixed">Fixed</span><strong>WARP now drops within seconds if the cladding heats fast just after a load or Rewind.</strong> It used to ride the first plant-minute.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>After a trip, the walkthrough says which step Rewind returns to.</strong> With no earlier checkpoint it no longer offers Rewind.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power step 4 now warns that Heatup Rate High can light during the 30 MW hold.</strong></li>
