@@ -98,6 +98,8 @@ This is separate from #965's change to the rule for critical alarms (any new cri
 
 **Corrected 2026-12-20 from the Opus text pass (`inbox/watch_catalogue_draft.md`, measured on seed 42):** a watch condition is ONE `p/op/v` test, so compound conditions were rewritten as one; `any.subcooled_at_power` was dropped (no measured strand, and its 20 °F duplicates the Low Subcooling Margin alarm).
 
+**As built 2026-12-20 (lane/watch 8c2bd5da):** all six entries wired with grace 30 s, each with a mistake route and the no-watch guard on the typical route and seeds 7 and 123. Two measured limits: (a) the spray watch catches a shut in steps 6–8, not the shut at step 9: steps 9–10 last about 24 plant-s on the harness route against the 30 s grace, so step 11b's notice still owns that strand; (b) `heatup.subcooled` is only reached alone after a heater slip in step 10 (OFF at 404 °F), once `heater_auto` has retired at step 11; it is the one watch live in steps 11–14. Kept: it names the boil when it happens.
+
 Each new entry needs a measured strand or near-strand: a route in `run_walkthrough_routes` that breaks it. That is how this table grows. No speculative watches.
 
 ## 9. Tests (gates)
