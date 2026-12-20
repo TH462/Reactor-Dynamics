@@ -751,7 +751,7 @@ var blind = 0;
  * each score the same 39 checks (they do NOT sum to the parent's 39); the 24 mutations are partitioned exactly (8 + 8 + 8). */
 var WT_PART = globalThis.__WT_PART || 0;
 var WT_SLICE = MUTATIONS.filter(function (m, i) { return Math.floor(i / 8) === WT_PART; });
-if (WT_SLICE.length !== 8 || MUTATIONS.length !== 24) throw new Error('run_warp_tier: the 3-way mutation split assumes 24 mutations, 8 per part (have ' + MUTATIONS.length + ')');
+if (WT_SLICE.length !== 8 || MUTATIONS.length !== 24) throw new Error('run_warp_tier: the 3-way mutation split assumes 24 mutations, 8 per part (have ' + MUTATIONS.length + '): re-cut the 8/8/8 slices here and the BASELINES notes of the parts');
 MUT.select(WT_SLICE).forEach(function (m) {
   var shell = m[3] === 'shell';   // a mutation of engines/pwr2/pwr2_shell.js instead of the service
   if ((shell ? SHELL_SRC : SVC_SRC).indexOf(m[1]) === -1) { console.log('  ERROR   anchor not found: ' + m[0]); blind++; return; }

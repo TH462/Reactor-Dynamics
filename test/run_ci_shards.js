@@ -231,6 +231,13 @@ var want = 'node test/run_all.js --shard=${{ matrix.shard }}/' + N;
 check('MATRIX', shardId, 'gate step runs: ' + (gateRun || '<none>'),
   gateRun === want ? 'N matches the matrix list — the only two places N is written' : null);
 
+// The step NAME writes N a third time, and tools/refresh_ci_times.js parses N from it ("Aggregate gate (shard i of N)"):
+// it said 9 on an 11-way matrix after the 9 -> 11 change (2026-12-20) and the refresh recorded `shards: 9`.
+var gateName = gateSteps.length === 1 ? String(gateSteps[0].step.name || '') : '';
+var nameN = /^Aggregate gate \(shard \$\{\{ matrix\.shard \}\} of (\d+)\)$/.exec(gateName);
+check('MATRIX', shardId, 'gate step name: ' + (gateName || '<none>'),
+  nameN && +nameN[1] === N ? 'N in the name matches the matrix, and refresh_ci_times.js reads N from it' : null);
+
 // The step must fail on its OWN name before the job's budget does, or a slow step reports as
 // "the job exceeded the maximum execution time" and reads as a slow test suite — which is
 // exactly what sent #496's first diagnosis chasing runner contention for a day.
