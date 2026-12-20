@@ -41,7 +41,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc11] — 2026-12-20
+## [Alpha 1.11.3-rc12] — 2026-12-20
 
 - Walkthrough strand sweep (#965): the accumulator speed hold also holds the clock while pressure falls through the 1615–665 psi window with the valve open and SI blocked (cooldown step 7 isolated 8 wall-seconds late at 60×: complete with tanks 100 %, was 95.96 % and a silent strand at 13c). Strand notices name the way out when the accumulators are below 100 % (cooldown 7a and 13c, heat-up 9b and 14) and when LOAD is typed under 75 MW (lower power 2b); cooldown 11b stands down on a cold plant on RHR under 370 psi and its notice asks for 10 % spray to get there (leg ends at 365 psia, was 465 plant-min stuck at 411 psia); heat-up 13 checks HEATER AUTO before the pressure wait (was 270 plant-min stuck at 1021 psia). Heat-up 8e says leave the accumulator valve shut until 665 psi; raise power 4a no longer mentions automatic rod control, which this plant does not have. Round 2: the falling hold stands down for as long as SI stays blocked after the tanks were armed inside the window (a heat-up that climbed past 1615 psi and dipped back was told to isolate them), its message says the tanks discharge below 665 psi and to isolate them on a planned cooldown, and heat-up step 14 asks for the valve open (isolated tanks reached Hot Standby).
 
