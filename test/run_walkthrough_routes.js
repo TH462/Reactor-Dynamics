@@ -1058,7 +1058,7 @@ var MUTATIONS = [
   { id: 'cooldown11_spray_30', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
     why: 'cooldown 11 at 30 and 32 degF (the card before 2026-12-10): the vessel head boils, then re-collapses when the spray stops',
     mutate: function (P) { var a = P.steps[10].accs, n = JSON.stringify(a);
-      a[1].v = 18.0555; a[1].ask = a[1].ask.replace('47', '32'); a[2].ask = a[2].ask.replace('45', '30'); a[1].note = a[1].note.replace('45', '30');
+      a[1].v = 18.0555; a[1].ask = a[1].ask.replace('47', '32'); a[2].ask = a[2].ask.replace(/45/g, '30').replace('down to 40', 'down to 25');   /* 2026-12-20: 11c names 45 three times */ a[1].note = a[1].note.replace('45', '30');
       if (JSON.stringify(a).split('45 °F').length > 1 || n === JSON.stringify(a)) throw new Error('cooldown11_spray_30: the 45 degF text moved'); } },
   /* #807 review item 4 (2026-09-26): cooldown 11 back to its one-row spray form (ungated, met by a press
    * at entry, no way-back line) on the route that presses OFF at entry */
