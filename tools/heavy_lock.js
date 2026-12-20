@@ -1,14 +1,14 @@
 /* tools/heavy_lock.js — Reactor Dynamics' side of the Mac's shared heavy-run protocol (owner, 2026-12-17:
  * "Implement all four of those"; Blueprint/RULINGS.md, Gates).
  *
- * THE PROTOCOL IS NOT OURS. Atomic Sandbox (~/dev/Project_Gadget/lab/tools/labstep.sh) and Hermes_Building agreed it
+ * THE PROTOCOL IS NOT OURS. Atomic Sandbox (~/dev/Atomic_Sandbox/lab/tools/labstep.sh) and Hermes_Building agreed it
  * on 2026-11-25/29 and 2026-12-03; this file follows it and changes nothing in it:
  *   - `~/dev/heavy-run.lock` is a DIRECTORY taken with mkdir; its `who` file names the holder. A held lock means wait.
  *     Never remove one we did not take (the lab holds it for hours across its shared steps; that is not stale).
  *   - `python3 ~/models/membudget.py check-dev` must print `OK` (it says WARNING from 25.6 GB, OVER past the 32 GB
  *     development share, and the figure includes the household's Hermes sessions). Wait while it does not.
  *   - Quiet windows (Tim's commute tests of the duplex trial): no heavy run STARTS whose expected end, plus slack,
- *     reaches one. `~/dev/Project_Gadget/scratch/quiet-windows` ("HH:MM-HH:MM ..."), else 05:00-05:45 15:00-16:20.
+ *     reaches one. `~/dev/Atomic_Sandbox/scratch/quiet-windows` ("HH:MM-HH:MM ..."), else 05:00-05:45 15:00-16:20.
  *   - The lab releases after each step and waits 120 s before retrying, so a waiter takes the lock in that gap.
  *
  * WHAT TAKES IT HERE: the full aggregate (`run_all` with no --only / --shard). An --only run waits on the memory
@@ -25,7 +25,7 @@ var fs = require('fs'), path = require('path'), os = require('os'), cp = require
 var HOME = os.homedir();
 var LOCK = process.env.RD_HEAVY_LOCK_DIR || path.join(HOME, 'dev', 'heavy-run.lock');
 var MEMBUDGET = path.join(HOME, 'models', 'membudget.py');
-var QUIET_FILE = path.join(HOME, 'dev', 'Project_Gadget', 'scratch', 'quiet-windows');
+var QUIET_FILE = path.join(HOME, 'dev', 'Atomic_Sandbox', 'scratch', 'quiet-windows');
 var QUIET_DEFAULT = '05:00-05:45 15:00-16:20';
 var POLL_MS = 30000;
 
@@ -36,7 +36,7 @@ var POLL_MS = 30000;
  * gone. While the LAB holds the lock, a waiting full run writes its pid there (under labstep's mutex, only if the file
  * is absent, so a lab exclusive step's own claim is never overwritten). Running lab steps finish; none start; the lock
  * frees; we take it. Ours is removed when we take the lock or exit. Hermes holding the lock: no marker (not its file). */
-var SLOTS = path.join(HOME, 'dev', 'Project_Gadget', 'scratch', 'labslots');
+var SLOTS = path.join(HOME, 'dev', 'Atomic_Sandbox', 'scratch', 'labslots');
 var PENDING = SLOTS + '.exclusive', MX = SLOTS + '.mx';
 function withMutex(fn) {
   for (var n = 0; n < 50; n++) {
