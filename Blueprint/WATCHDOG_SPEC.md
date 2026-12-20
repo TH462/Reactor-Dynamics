@@ -1,6 +1,6 @@
 # Walkthrough Watchdog — specification
 
-**Status:** DRAFT for owner approval, 2026-12-19. Nothing is built.
+**Status:** APPROVED by the owner 2026-12-20 ("Looks good."). Build in progress on lane/watch.
 **Owner direction, 2026-12-19:** "For now let's add a watchdog (let's call it that) to the existing walkthrough. Write up the spec." The later logic-tree instructor is a separate build, and Fable builds its logic ("I think when we build it we should have fable build the complex logic for this system"). The tree shares the watchdog's **catalogue** (§8), the one definition of "something set up earlier has come undone", so the two never disagree about what broke. It need not share the watchdog's runtime.
 **Origin:** #965. A player report (bundle `mxtp0xvr`) pressed OFF where heat-up step 8d asked for AUTO. The plant boiled at 600×, nothing stopped the clock, and step 10a could never be met. A sweep of all six walkthroughs found three more permanent or near-permanent strands (#965 comment, 2026-12-19).
 
