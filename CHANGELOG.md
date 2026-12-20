@@ -42,6 +42,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [Unreleased]
 
 ## [Alpha 1.11.3-rc13] — 2026-12-20
+- `run_start_sbloca` cut-back cue window 2 h 28-31 → 28-33 min: after #966 the cue sits on a 60 s ladder, 150:52 on the Mac and 151:52 on CI (rc13 run 50639784147, shard 6); `INJECT=man100` still reds it (cue 24:13).
+
 - Heat-up 8d names Shutdown Cooling Not In Service as a hedged expected alarm (Mode 3 at 582 psia vs RHR autoclose at 598 psia race; CI rc12 shard 1); `named_alarms` hedges per note.
 
 - OTΔT / OPΔT rod stop and turbine runback need the margin inside the 3 % band continuously for 2 s (#966): one noise sample no longer stops the rods or cuts the load 5 % (MEASURED, 20 ppm/min dilution at full power: 7 stops and a trip at 2720 s before, 3 stops and no trip by 2800 s after). The OTΔT / OPΔT ROD STOP tiles light on the engine's own rod stop instead of a second calculation; they still clear above 6 %. Kernel: alarms may name `arrive_on`, a boolean indication they arrive on.
