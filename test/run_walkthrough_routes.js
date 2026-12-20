@@ -289,6 +289,12 @@ var ROUTES = {
        * pre-sweep content (no 13 heater row) -> 13 strands silently on PRIMARY PRESSURE above 2200 psi (270 plant-min). */
       { id: 'heater_off_at_10', kind: 'undo', at: '#10', named_strand_step: 14,
         set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', power_pct: 0 } }] } },
+      /* Opus critic round 1 on the sweep: the accumulator valve SHUT again at step 10's entry (pressure ~685 psia, under the
+       * 1615 psia lock, so the close is accepted). Step 14's volume row reads 100 % on isolated tanks; its new valve row must
+       * hold the leg on a named strand (Rewind to step 9: above 1615 psia the valve has no power). INJECTION: the content
+       * without 14's valve row -> the leg completes on isolated tanks, `named_strand` red. */
+      { id: 'acc_shut_at_10', kind: 'undo', at: '#10', named_strand_step: 14,
+        set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_accumulator_valve' } }] } },
       { id: 'heater_auto_boil_1h', kind: 'undo, then recover an hour late', at: '#8', must_complete: true,
         set: { policy: 'when', bound_s: 40000, on: [
           { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },

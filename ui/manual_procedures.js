@@ -1190,8 +1190,8 @@
                   * this route. Typical: 100.00 % at this row. */
                  { cont: true, p: 'accumulator_volume_pct', op: '>=', v: 99.5, label: 'ACCUMULATORS reads 100 %',
                    strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 8,
-                     text: 'ACCUMULATORS reads below 100 %: the valve was opened while PRIMARY PRESSURE was under 665 psi, so the tanks emptied part of their water into the plant. Nothing on this board refills them, and the plant does not go above 1600 psi without full tanks. {rewind} Then leave the valve shut until PRIMARY PRESSURE reads 665 psi.',
-                     industry: 'ACCUMULATOR VOLUME BELOW LIMIT: isolation valves opened below cover-gas pressure. LCO 3.5.1 required above 1600 psig in Mode 3; no fill path modeled. {rewind} Open the isolation valves only above cover-gas pressure.' } }],
+                     text: 'ACCUMULATORS reads below 100 %: the valve was opened while PRIMARY PRESSURE was under 665 psi, so the tanks emptied part of their water into the plant. Above 1615 psi the tanks must be lined up and filled (this sim asks for 100 %), and nothing on this board refills them. {rewind} Then leave the valve shut until PRIMARY PRESSURE reads 665 psi.',
+                     industry: 'ACCUMULATOR VOLUME BELOW LIMIT: isolation valves opened below cover-gas pressure. LCO 3.5.1 requires the accumulators OPERABLE (isolation valve open, contained volume within SR limits) in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Open the isolation valves only above cover-gas pressure.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
         /* THE TEMPERATURE IS IN THE LINE ITSELF *(OWNER, 2026-09-03, #619 item 15: "step 9 is
          * looking for a temperature that it does not specify")*. It was in `target` and in the
@@ -1564,6 +1564,16 @@
             { p: 'power_pct', op: '<', v: 1,
               ask: 'Check REACTOR POWER reads 0.0 %.',
               label: 'REACTOR POWER below 1 %' },
+            /* Opus critic round 1 on the strand sweep: isolated tanks certified Hot Standby -- the volume row below
+             * reads 100 % on a shut valve. Ginna TS Bases B 3.5.1 (ML20339A221): OPERABLE in Mode 3 above 1600 psig
+             * includes the isolation valve open (LCO 3.5.1 / SR 3.5.1.1). Above 1615 psia the valve has no power, so
+             * the way back is step 9's checkpoint (valve shut, pressure at the window). Typical route: open since 9. */
+            { p: 'accumulator_valve_open', op: '>', v: 0,
+              ask: 'Check the ACCUMULATORS tile no longer reads ISOLATED.',
+              label: 'ACCUMULATORS tile no longer reads ISOLATED',
+              strand: { p: 'accumulator_valve_open', op: '<', v: 0.5, rewind_to: 9,
+                text: 'ACCUMULATORS reads ISOLATED: the valve was shut after step 9 opened it. Hot Standby needs the tanks lined up, and above 1615 psi the valve has no power to reopen. {rewind} Then open the valve again in step 9.',
+                industry: 'ACCUMULATORS ISOLATED: LCO 3.5.1 requires the isolation valves open in Mode 3 above 1600 psig; valve power locked out above 1600 psig. {rewind} Re-open the isolation valves inside the window.' } },
             /* #965 sweep: tanks emptied AFTER step 9 armed them (route heater_off_at_10: HEATER OFF at step 10's entry,
              * pressure 685 -> 475 psia, ACCUMULATORS 80.07 %, MEASURED seed 42) reached Hot Standby unremarked. Same
              * basis and floor as 9b (Ginna TS Bases B 3.5.1: required in Mode 3 above 1600 psig); Rewind to step 9, whose
@@ -1573,7 +1583,7 @@
               label: 'ACCUMULATORS reads 100 %',
               strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 9,
                 text: 'ACCUMULATORS reads below 100 %: PRIMARY PRESSURE fell back under 665 psi after the valve was opened, so the tanks emptied part of their water into the plant. Nothing on this board refills them. {rewind} Then keep HEATER in AUTO, so pressure only climbs.',
-                industry: 'ACCUMULATOR VOLUME BELOW LIMIT: RCS pressure fell below cover gas after alignment. LCO 3.5.1 required above 1600 psig in Mode 3; no fill path modeled. {rewind} Maintain PZR heaters in AUTO.' } },
+                industry: 'ACCUMULATOR VOLUME BELOW LIMIT: RCS pressure fell below cover gas after alignment. LCO 3.5.1 requires contained volume within SR limits in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Maintain PZR heaters in AUTO.' } },
           ],
           hl: null,
           hl_watch: ['Tavg', 'Primary Pressure', 'SG Pressure', 'ADV', 'Source Range', 'Startup Rate', 'Control Rod Position', 'Boron Status', 'Reactor Power'] },
@@ -5414,8 +5424,8 @@
                     * only way to hand it full tanks is a Rewind to step 7. A notice, not a relief: a relief would certify the
                     * outcome's "accumulators full" on tanks that are not. */
                    strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 7,
-                     text: 'ACCUMULATORS reads below 100 %: the valve was still open when PRIMARY PRESSURE fell under 665 psi in step 7, and the tanks emptied part of their water into the plant. The plant is in Mode 5, but the next heatup needs full tanks, and nothing on this board refills them. {rewind} Then close the accumulator valve while PRIMARY PRESSURE still reads above 665 psi.',
-                     industry: 'ACCUMULATOR VOLUME BELOW LIMIT: isolation valves shut after RCS pressure fell below cover gas at step 7. Mode 5 achieved; accumulators must be refilled before RCS pressure exceeds 1600 psig (no fill path modeled). {rewind} Isolate above cover-gas pressure.' } },
+                     text: 'ACCUMULATORS reads below 100 %: the valve was still open when PRIMARY PRESSURE fell under 665 psi in step 7, and the tanks emptied part of their water into the plant. The plant is in Mode 5, but the next heatup needs them filled before PRIMARY PRESSURE passes 1615 psi (this sim asks for 100 %), and nothing on this board refills them. {rewind} Then close the accumulator valve while PRIMARY PRESSURE still reads above 665 psi.',
+                     industry: 'ACCUMULATOR VOLUME BELOW LIMIT: isolation valves shut after RCS pressure fell below cover gas at step 7. Mode 5 achieved; LCO 3.5.1 requires contained volume within SR limits before RCS pressure exceeds 1600 psig in Mode 3 (simulator floor 99.5 %, no fill path modeled). {rewind} Isolate above cover-gas pressure.' } },
                  { p: 'rhr_valve_open', op: '>', v: 0,
                    ask: 'Check ALIGN is lit on the RHR card.',
                    label: 'ALIGN lit on the RHR card' },
