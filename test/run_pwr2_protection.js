@@ -613,9 +613,34 @@ function runSuite(P, rec, quiet) {
   var spA = fn(rA, 'ot_delta_t').setpoint;
   ckT('well below the band the signal is quiet', rA.runback === false && rA.rod_stop === false,
       'OT sp ' + spA.toFixed(3));
-  rA = ride(prA, dtDrivers(spA - 0.028, T_REF_C + 10), 1);
-  ckT('at 2.8 % below the setpoint BOTH consumers assert -- and nothing trips',
-      rA.runback === true && rA.rod_stop === true && rA.reactor_trip === false, '');
+  /* THE HOLD (#966) [derived]: the real signal is a 2-of-4 vote on independent channels
+   * (WTSM 8.1 §8.1.7.3), which a single noise sample cannot carry; the single-channel
+   * stand-in is a CONTINUOUS DT_APPROACH.hold_s (= DELAY.ot_delta_t, 2.0 s) in the band.
+   * MEASURED without it: one protection step (0.02 s at 1x) stopped the rods and started a 5 %
+   * runback nibble. */
+  var HOLD = P.DT_APPROACH.hold_s;
+  /* #966 critic MEDIUM-1: the checks below are written in HOLD, so a hold of 0 reddens them only
+   * through a negative ride length. This one is written in protection steps, not in HOLD: a single
+   * step in the band from a quiet plant must not stop rods -- the pre-#966 plant does. */
+  var prS = atPower();
+  ride(prS, dtDrivers(spA - 0.045, T_REF_C + 10), 1);
+  var rS = P.stepProtection(prS, DT, dtDrivers(spA - 0.028, T_REF_C + 10));
+  ckT('ONE protection step (' + DT + ' s) inside the band does NOT stop rods or start a runback',
+      rS.rod_stop === false && rS.runback === false && fn(rS, 'ot_delta_t').approach === false,
+      'rod stop ' + rS.rod_stop + ', runback ' + rS.runback);
+  rA = ride(prA, dtDrivers(spA - 0.028, T_REF_C + 10), HOLD - 0.2);
+  ckT('inside the band for ' + (HOLD - 0.2).toFixed(1) + ' s: NOT yet (the continuous hold is ' + HOLD + ' s)',
+      rA.runback === false && rA.rod_stop === false && fn(rA, 'ot_delta_t').approach === false,
+      'held ' + (prA.dt_held && prA.dt_held.ot_delta_t).toFixed(2) + ' s');
+  ride(prA, dtDrivers(spA - 0.045, T_REF_C + 10), 0.1);   /* one sample out of the band */
+  rA = ride(prA, dtDrivers(spA - 0.028, T_REF_C + 10), HOLD - 0.2);
+  ckT('an excursion BROKEN by one sample outside the band starts the hold over -- no assert',
+      rA.runback === false && rA.rod_stop === false, 'two ' + (HOLD - 0.2).toFixed(1) + ' s runs, 0.1 s apart');
+  rA = ride(prA, dtDrivers(spA - 0.028, T_REF_C + 10), 0.3);
+  ckT('at 2.8 % below the setpoint, held ' + HOLD + ' s, BOTH consumers assert -- and nothing trips',
+      rA.runback === true && rA.rod_stop === true && rA.rod_stop_causes.delta_t === true &&
+      fn(rA, 'ot_delta_t').approach === true && fn(rA, 'op_delta_t').approach === false &&
+      rA.reactor_trip === false, '');
   rA = ride(prA, dtDrivers(spA - 0.032, T_REF_C + 10), 1);
   ckT('backing off to 3.2 % the signal HOLDS -- the hysteresis rides over channel noise',
       rA.runback === true, 'assert 3.0, clear 3.5: measured without it, noise flicker ' +
@@ -1316,14 +1341,21 @@ var MUTATIONS = [
    '    k1:    1.30,',
    '    k1:    1.60,'],
   ['the approach signal is deleted (the RPS never warns, only trips)',
-   "          of.value >= of.setpoint - (pr.dtApproach ? 0.035 : 0.03)) dtNear = true;",
-   '          false) dtNear = true;'],
+   '      if (dOn) dtNear = true;',
+   ''],
   ['the hysteresis is removed (the bistable chatters at the line)',
-   '(pr.dtApproach ? 0.035 : 0.03)',
-   '0.03'],
+   'if (of.value < of.setpoint - DT_APPROACH.clear_frac) dOn = false;',
+   'if (of.value < of.setpoint - DT_APPROACH.assert_frac) dOn = false;'],
   ['the band widens 3 % -> 30 % (the warning fires half the operating map)',
-   "          of.value >= of.setpoint - (pr.dtApproach ? 0.035 : 0.03)) dtNear = true;",
-   "          of.value >= of.setpoint - (pr.dtApproach ? 0.305 : 0.30)) dtNear = true;"],
+   '    assert_frac: 0.03,', '    assert_frac: 0.30,'],
+  /* #966: the hold. Either mutant restores the one-sample rod stop + runback nibble. */
+  ['the approach hold goes back to 0 s (one noise sample stops rods and nibbles the turbine) -- #966',
+   '    hold_s: DELAY.ot_delta_t', '    hold_s: 0'],
+  ['the approach hold stops being CONTINUOUS (time in the band accumulates across breaks) -- #966',
+   '          ? (pr.dt_held[of.id] || 0) + (dt > 0 ? dt : 0) : 0;',
+   '          ? (pr.dt_held[of.id] || 0) + (dt > 0 ? dt : 0) : (pr.dt_held[of.id] || 0);'],
+  ['the per-row bistable is not reported (the board tiles go dark for ever) -- #966',
+   '      of.approach = dOn;', ''],
   ['the turbine-trip reactor trip comes back (P-9, #933)',
    "    if (pr.si && !pr.reactor_trip) {",
    "    if (drivers.turbine_tripped && drivers.power_frac >= 0.50 && !pr.reactor_trip) { pr.reactor_trip = true; pr.trip_cause = 'turbine_trip'; }\n    if (pr.si && !pr.reactor_trip) {"],
@@ -1510,8 +1542,8 @@ var MUTATIONS = [
    'if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {',
    'if (f.modes12 && irOk && irA < P6.reset_amps) {'],
   ['the delta-T approach signal ignores the mode gate (#846)',
-   "(of.id === 'ot_delta_t' || of.id === 'op_delta_t') && of.armed &&",
-   "(of.id === 'ot_delta_t' || of.id === 'op_delta_t') && of.available &&"],
+   "      if (!of.armed) { dOn = false; pr.dt_held[of.id] = 0; }",
+   "      if (!of.available) { dOn = false; pr.dt_held[of.id] = 0; }"],
   ['the low-Tavg aux feed start stays spent after P-4 clears (#906)',
    '    if (!pr.reactor_trip) pr.afas_tavg_block = false;', ''],
   ['a standing low-Tavg signal holds the aux feed re-arm block forever (#906 HIGH-1, the old line)',
