@@ -3579,7 +3579,7 @@
          * `done` (S-10): the walkthrough's own hand-back to 1x when a step's rows are met (`cklStepSpeed`), which drew
          * nothing before -- the #619 service step snap it is mistaken for was released 2026-09-17. */
         else if (!text) text = autoSpeedNote.done ? 'Step done — the walkthrough set the speed back to 1×.'
-          : autoSpeedNote.down ? 'The walkthrough set the speed to ' + curRate + '× for the next action.'
+          : autoSpeedNote.down ? 'The walkthrough set the speed to ' + curRate + (autoSpeedNote.rods ? '× while the rods move.' : '× for the next action.')
           : 'The walkthrough set the speed to ' + curRate + '×' + (actv && actv.st && actv.st.pair ? ' — watch the chart.' : '.');
       }
     }
@@ -5551,7 +5551,7 @@
     else if (a.ck && (a.ck.acc_met || a.ck.awaiting_ack)) autoSpeedNote = { rate: want, step: cklNoteStepKey(s), done: true };   // ...and the hand-back on a met step (#825 S-10)
     /* ...and a DROP on a step still open (layman 2026-12-20, heatup 8c 600x -> 8d 1x; cooldown 11b 60x -> 11c 10x): the clock fell
      * with #warpInfo blank and no cause named. The next row's own rung is lower because its action needs the player. */
-    else autoSpeedNote = { rate: want, step: cklNoteStepKey(s), down: true };
+    else autoSpeedNote = { rate: want, step: cklNoteStepKey(s), down: true, rods: !!(moved && want === +a.st.moving_speed) };   // critic LOW-1: the moving_speed drop lands while the player holds the rod button
     /* …and this snapshot was assembled before the change, so restamp it — the speed segment,
      * the ⚡ badge and the chart windows all read `metadata.time_acceleration` off the snapshot
      * being drawn. Same shape as the `metadata.running` restamp the walkthrough pause needs. */
