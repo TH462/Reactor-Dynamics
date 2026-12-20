@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-20-develop-c (lane/cool2, cooldown layman pass 2 of 2026-12-20: what the card says against what the tiles show)
+
+Record: `Diagnostic/CHECKLIST_PLAYTEST_2026-12-20_LAYMAN_PASS2.md`. Routes-harness numbers are the `run_walkthrough_routes` child with a 30 plant-s state log (seed 42 unless named).
+
+- **A pegged instrument makes a taught relation invisible.** Step 6 says lowering pressure spends SUBCOOLING MARGIN; the tile sits on its 149.4 °F (83 °C) instrument top from 124.8 plant-min (step 4, 1923 psia (13.26 MPa)) until 612 psia (4.22 MPa) in step 8 (typical seeds 42 and 7, spray_off_late, spray_off_at_rhr; 599 psia (4.13 MPa) in step 7 on acc_close_late_600; 581 (4.01 MPa) on a 60 s-sampled linger). It pegs again during 11d (341.4 plant-min typical, 347.0 spray at 40 °F, 370.0 spray_off_late). 6c and 11d now say so; the tile is unchanged.
+- **Step 13's pressure range was an arrival number.** Arriving: 352–357 psia (2.43–2.46 MPa) typical (seeds 42, 7), 331 (2.28 MPa) with the spray shut at 40 °F (22.2 °C), 369 (2.54 MPa) spray_off_at_rhr. Lingering (verifier): 366 (2.52 MPa) at 10 plant-min, 406 (2.80 MPa) at 78, 411.5 (2.84 MPa) at 300, peak 414.7 (2.86 MPa) near 9 plant-h then falling. Never 440 psi (3.03 MPa), which is ALIGN's interlock only (auto-close 600 psia (4.14 MPa)). The spray shut at 30 °F (16.7 °C), off the card: 237 (1.63 MPa) arriving, peak 312.5 (2.15 MPa) over 10 h. New range 330–415 psi (2.28–2.86 MPa).
+- **Step 14's background described the wrong mechanism.** With CLOSE the dump has no demand at any setpoint (`pwr2_dumpctl.js` mode 'off'); the heatup re-arms it only at its step 12. A 120 psi (827 kPa) target under AUTO at Hot Standby walks from the header: Tavg 547.0 → 509.0 °F (286.1 → 265.0 °C) in 40 plant-min (57 °F/hr, 31.7 °C/hr), `measure_stack` hot_zero_power.
+- **The Mode 4/5 status label "— expected, plant depressurized" lands at Mode 4 entry, 257.2–257.3 plant-min, 1916–1917 psia (13.21–13.22 MPa), Tavg 349.7 °F (176.5 °C)** (four routes). Now "— expected below Hot Standby": "plant cooling down" (the brief's draft) would be false through the heatup's Mode 5 and 4, which share `COLD_MODES`.
+- **A player's speed press on a finished step had no line.** `cklStepSpeed` is 1 on every met step and the hand-back note retires when the clock leaves 1×, so `#warpInfo` went blank under a lit Continue (78 plant-min in the pass). It now reads "Step done — the clock is still running at N×. Press Continue."; `verify_flags_ui` check, injection-proven.
+- Also: step 2 names the 1775 / 1715 psi (12.24 / 11.82 MPa) trips beside the 1972 psi (13.60 MPa) permissive; 4b says RAMPING runs about 2 plant-minutes past step 4 (60.3 → 265.1 plant-min; step 4 ends 262.9).
+
 ## Session log — 2026-12-20-develop-b (lane/otdt966, #966: the ΔT rod stop needs 2 s in its band; the tile reads the engine's stop)
 
 - **The 2 s hold on fast transients (MEASURED 2026-12-20, full stack, hot_full_power, seed 4242, `DT_APPROACH.hold_s` 2.0 vs 0 at runtime; probe scratchpad hold966/probe.js).**

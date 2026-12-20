@@ -4809,7 +4809,10 @@
                    label: 'BORON CHEM 880 ppm or more' }],
           hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         { text: 'Bring pressure under the point where the low-pressure protection can be blocked.',
-        why: 'On a running plant falling pressure means a leak, so two protections trip on it. They can only be blocked below 1972 psi. This step only unlocks the next one; it is not the depressurization.',
+        why: 'On a running plant falling pressure means a leak, so two protections trip on it, at 1775 psi and 1715 psi (the figures on the TRIP BLOCKS rows). They can only be blocked below 1972 psi. This step only unlocks the next one; it is not the depressurization.',
+          /* LAYMAN 2026-12-20 b S-4: the TRIP BLOCKS rows print 1775 and 1715 psi beside this card's 1972 and the reader could not
+           * tell trip from permission. pwr2_protection.js: lo_pzr_press_psia 1775 (the PZR PRESS LO-LO trip), ESFAS
+           * si_lo_pzr_press_psia 1715 (SI REACTOR TRIP), P-11 13.6 MPa = 1972.5 psi (the block permissive). */
           aim: 'The plant only lets you block its low-pressure protection below 1972 psi.',
           control: 'Pressure SP', target: 'PRIMARY PRESSURE below 1972 psi',
           /* `< 13.6` (1972.5 psi, which PRIMARY PRESSURE prints as "1972") -> `< 13.593` (1971.5 psi,
@@ -4984,7 +4987,10 @@
                  { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035,
                    hl: ['Dump Setpoint'],
                    ask: 'Type 120 into DUMP SETPOINT and press Enter.',
-                   note: 'STEAM DUMP status reads RAMPING while it walks SG PRESS down to 120 psi by itself.',
+                   /* LAYMAN 2026-12-20 b S-6: RAMPING still lit at SG PRESS 125-127 psi through step 6. MEASURED (routes harness,
+                    * typical seed 42, control_state.steam_dump_ramping with the valve tag at 1 % or more): RAMPING from 60.3 plant-min
+                    * (step 4) to 265.1 (step 8 entry); step 4 ends at 262.9 on every route measured (its Tavg row). */
+                   note: 'STEAM DUMP status reads RAMPING while it walks SG PRESS down to 120 psi by itself; it keeps reading RAMPING until SG PRESS settles near 120 psi, about 2 plant-minutes after AVG COOLANT TEMPERATURE ticks.',
                    wait_speed: 1, label: 'DUMP SETPOINT reads 120 psi' },
                  { p: 'tavg_c', op: '<', v: 174.72,
                    hl_watch: ['Tavg', 'SG Pressure'],
@@ -5136,7 +5142,12 @@
                  { p: 'pressure_mpa', op: '<', v: 11.131,
                    hl_watch: ['Primary Pressure'],
                    ask: 'Wait for PRIMARY PRESSURE to read below 1615 psi.',
-                   note: 'At 50 % pressure falls about 3 psi a second.',
+                   /* LAYMAN 2026-12-20 b S-1: the Background says lowering pressure "spends SUBCOOLING MARGIN" over a tile pegged at
+                    * its 83 degC (149.4 degF) instrument top from step 4 on. MEASURED (routes harness, VLOG every 30 plant-s): the tile
+                    * pegs at 124.8 plant-min (step 4, 1923 psia) and comes off it at 612 psia in step 8 on typical seeds 42 and 7,
+                    * spray_off_late and spray_off_at_rhr, 599 psia in step 7 on acc_close_late_600, 581 psia (60 s samples) on
+                    * spray_off_late lingering. "about 600 psi" covers 581-613. */
+                   note: 'At 50 % pressure falls about 3 psi a second. SUBCOOLING MARGIN stays at 149 °F, the top of its scale, until PRIMARY PRESSURE falls to about 600 psi; from there you can watch it fall.',
                    wait_speed: 5, label: 'PRIMARY PRESSURE below 1615 psi' }],
           hl: ['Pressurizer Heater — Off', 'Pressurizer Spray — Manual'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)', 'Primary Pressure'] },
         /* "green ring" -> "pulsing ring" — the sibling of the heatup step, same #653 S-8 fix. */
@@ -5385,6 +5396,10 @@
                  { p: 'tavg_c', op: '<', v: 92.5,
                    hl_watch: ['Tavg'],
                    ask: 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.',
+                   /* LAYMAN 2026-12-20 b S-1: the tile goes back to its 149 degF top during this wait and stays there to the end.
+                    * MEASURED (routes harness): back on the stop at 341.4 plant-min (253 psia) typical seed 42, 341.5 seed 7, 347.0 with
+                    * the spray shut at 40 degF, 370.0 spray_off_late; every route after the spray came off and before 11d ticks. */
+                   note: 'SUBCOOLING MARGIN climbs back to the top of its scale, 149 °F, as the water cools.',
                    wait_speed: 600, label: 'AVG COOLANT TEMPERATURE below 199 °F' }],
           hl: ['RHR — HX Split', 'Pressurizer Spray — Off'], hl_watch: ['Residual Heat Removal (RHR)', 'Pressurizer Spray (PZR)', 'Subcooling Margin', 'Tavg'] },
         /* THE SPRAY COMES OFF HERE, NOT AT THE RCP STEP — see the note on that step. The plant
@@ -5441,7 +5456,13 @@
            * Mode 5 is temperature (Ginna TS Bases, ML20339A221 l.14058: "MODE 5 (≤ 200ºF)") with the shutdown margin held by
            * boron; withdrawn shutdown banks are allowed in Modes 3-5 (NUREG-1431 Bases, ML12100A228 l.7378: "only the shutdown
            * banks may be withdrawn in MODE 3, 4, or 5"). Step 14 inserts the bank. */
-          note: 'PRIMARY PRESSURE reads about 290 to 370 psi, climbing about 1 psi a plant-minute. SHUTDOWN ROD POSITION can still read 627: Mode 5 is set by coolant temperature and boron, not rod position. Step 14 drives the bank in for the next heatup.',
+          /* LAYMAN 2026-12-20 b S-2: the reviewer read 410-413 psi here after a 600x press on finished step 11. RE-MEASURED (routes
+           * harness, tile pressure): arriving, typical seeds 42 and 7 352-357 psia, the spray shut at 40 degF (the card's floor) 331,
+           * spray_off_at_rhr 369; lingering after step 11 (verifier, typical seed 42): 10 plant-min at 1x 366 (374 max), 78 plant-min
+           * 406, 300 plant-min 411.5, peak 414.7 psia near 9 plant-h then falling (366 at 28.8 h); never 440. Off the card, the spray
+           * shut at 30 degF (spray_off_late) arrives at 237 and peaks at 312.5 over 10 plant-h. The 440 psi figure is ALIGN's
+           * interlock only; the open valve auto-closes at 600 psia, never approached. */
+          note: 'PRIMARY PRESSURE reads about 330 to 415 psi: it climbs about 1 psi a plant-minute, tops out no higher than about 415 psi, then drifts back down. RHR stays in service; the 440 psi limit applies only to aligning it. SHUTDOWN ROD POSITION can still read 627: Mode 5 is set by coolant temperature and boron, not rod position. Step 14 drives the bank in for the next heatup.',
           accs: [{ p: 'tavg_c', op: '<', v: 92.5,
                    ask: 'Check AVG COOLANT TEMPERATURE reads below 199 °F.',
                    label: 'AVG COOLANT TEMPERATURE below 199 °F' },
@@ -5481,7 +5502,12 @@
          * render band of "1020", 1019.5-1020.5 psi = 7.0327 ± 0.0034 MPa, `pwr_startup` 3b's band;
          * a `~` row, so a player who retypes it un-ticks it. */
         { text: 'Leave the plant lined up for the next heatup.',
-        why: 'Left at 120 psi, the dump would pull SG PRESS below 1020 psi and cool the plant just as the heatup needs it held. Resetting the scram moves nothing; it gives the rod drive its power back for the heatup.',
+        /* LAYMAN 2026-12-20 b S-5: the old why ("would pull SG PRESS below 1020 psi ... needs it held") sat over a board reading
+         * SG PRESS 4 psi, DUMP SETPOINT 1020, CLOSED. Read in the code: mode 'off' (CLOSE) gives no demand whatever the setpoint
+         * (pwr2_dumpctl.js), and the heatup re-arms the dump only at its step 12, AUTO at Hot Standby (setpoint checked first).
+         * MEASURED (measure_stack, hot_zero_power, CLOSE, 120 psi typed, AUTO at 60 s): the working setpoint lands on the header
+         * and walks down — Tavg 547.0 -> 509.0 degF in 40 plant-min (57 degF/hr), SG PRESS 1020 -> 735 psi. */
+        why: 'With CLOSE lit the dump stays shut whatever DUMP SETPOINT reads, until the heatup presses AUTO at Hot Standby. Left at 120 psi, AUTO would then walk the plant back down at about 60 °F per hour, just as the heatup needs the heat held. Resetting the scram moves nothing; it gives the rod drive its power back for the heatup.',
           aim: 'A dump left at 120 psi cools the plant again when the next heatup starts.',
           control: 'Shutdown Bank', target: 'SHUTDOWN ROD POSITION 0 of 627; STEAM DUMP CLOSE lit; DUMP SETPOINT 1020 psi; SCRAM reset',
           /* The INSERT is the STEP `cmd`, not a row `cmd`: a row carrying a `cmd` is latched met by

@@ -3582,6 +3582,14 @@
           : autoSpeedNote.down ? 'The walkthrough set the speed to ' + curRate + (autoSpeedNote.rods ? '× while the rods move.' : '× for the next action.')
           : 'The walkthrough set the speed to ' + curRate + '×' + (actv && actv.st && actv.st.pair ? ' — watch the chart.' : '.');
       }
+      /* A FINISHED STEP STILL RUNNING FAST SAYS SO (layman 2026-12-20 b, S-3): the walkthrough handed the clock back to 1× as
+       * step 11 ticked, the player's own 600× press landed 1.5 s later, and the plant ran 78 plant-minutes past a lit Continue
+       * with this line blank. `cklStepSpeed` is 1 on every met step, so a clock above 1× here was not set by the walkthrough;
+       * any line already standing (its own hand-back note, a drop reason) is left to speak first. */
+      if (!text && actv && actv.ck && actv.ck.awaiting_ack && !(s.metadata && s.metadata.running === false)) {   // critic LOW-1: Continue lights on awaiting_ack only (a `saw` step can be acc_met with Continue dark)
+        var doneRate = (s.metadata && s.metadata.time_acceleration) || 1;
+        if (doneRate > 1) text = 'Step done — the clock is still running at ' + doneRate + '×. Press Continue.';
+      }
     }
     /* THE COMPUTER'S CEILING, SAID IN WORDS (TMI-2 layman pass 3, V-3, 2026-10-15). MEASURED on step 9:
      * 60× requested, 34-40× then 14× delivered, no drop and no stated cause — the 40 ms step budget cut

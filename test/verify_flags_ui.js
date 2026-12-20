@@ -948,6 +948,40 @@ function pinChannel(ch) {
     pdA.accel === 60 && pdB.accel === 1 && pdMet && pdB.info === 'The walkthrough set the speed to 1\u00d7 for the next action.',
     'row 0: ' + pdA.accel + '× "' + pdA.info + '" | row 1: ' + pdB.accel + '× "' + pdB.info + '" (step open ' + pdMet + ')');
 
+  /* ---- A FINISHED STEP THE PLAYER SPED UP SAYS SO (layman 2026-12-20 b, S-3): the walkthrough handed the clock back to 1×
+   * as cooldown step 11 ticked, the player's 600× press landed 1.5 s later, and #warpInfo stayed blank for 78 plant-minutes
+   * beside a lit Continue. Fixture: one row, latched met the runtime's way (`accsState[0].met`), so the step awaits
+   * Continue; then the player's own 60× button. INJECTION (2026-12-20): the `Step done — the clock is still running` branch
+   * in syncWarpInfo removed -> the clock still reads 60× and the line reads '' and this check goes red. */
+  b = await build('dev', WT2 + '&run=1&dev=1');
+  await b.page.evaluate(function () {
+    var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_pace_doneplay'; });
+    window.RD.MANUAL_PROCEDURES.pwr2 = P;
+    P.push({ id: 'zz_pace_doneplay', category: 'control', manual_ref: 'ZZ-13', title: 'Finished-step speed probe',
+             purpose: 'Speed-line fixture.', from: 'hot_full_power',
+             steps: [{ text: 'Wait.', control: '(observe)', hold: 600, wait_hint: false,
+                       cmd: { action: 'set_pressure_setpoint', mpa: 15.41 },
+                       accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the row' }] },
+                     { text: 'Next.', control: '(observe)', accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the next row' }] }] });
+  });
+  await openManualProcs(b.page).catch(function () {});
+  await b.page.click('#manualContent [data-checklist="zz_pace_doneplay"]', { timeout: 4000 }).catch(function () {});
+  await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
+  await b.page.waitForTimeout(1500);
+  await b.page.evaluate(function () {
+    var c = globalThis.RD.__dev.service().instructor.checklist;
+    if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
+  });
+  await b.page.waitForTimeout(2000);
+  var dpA = await paceRead();
+  await b.page.evaluate(function () { var btn = document.querySelector('#speed [data-speed="60"]'); if (btn) btn.click(); });
+  var dpB = await paceUntil(/still running/, 4000);
+  var dpAck = await b.page.evaluate(function () { var c = globalThis.RD.__dev.service().instructor.checklist; return !!(c && !c.complete && c.idx === 0 && c.awaitingAck); });
+  await b.ctx.close();
+  ck('dev (pwr2): a met step the player runs above 1× says so ("Step done — the clock is still running at 60×. Press Continue.")',
+    dpA.accel === 1 && dpAck && dpB.accel === 60 && dpB.info === 'Step done \u2014 the clock is still running at 60\u00d7. Press Continue.',
+    'met: ' + dpA.accel + '× "' + dpA.info + '" | after the 60× press: ' + dpB.accel + '× "' + dpB.info + '" (awaiting Continue ' + dpAck + ')');
+
   /* ---- AND ON REAL CONTENT, MID-RUN: THE CLOCK RE-ACTS WHEN THE ACTIVE SUBSTEP CHANGES (2026-09-23,
    * the pwr_startup reconcile). The two synthetic probes above each read ONE substep from the first
    * paint; neither proves auto acts AGAIN when the player moves from one substep to the next inside
