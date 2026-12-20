@@ -37,7 +37,7 @@ A step may carry `watch: [ ... ]`. Each entry:
 | `kind` | yes | `'fixable'`: a control fixes it now. `'rewind'`: only going back fixes it. |
 | `fix` | for `fixable` | the action in the board's words, carrying its own verb, e.g. `Press AUTO under HEATER` or `Type 75 in LOAD and press Enter`. `hl` (the step's pulse label for that control) pulses it. |
 | `say` | yes | `{learning, industry}`: what is wrong and why it matters, at most 2 sentences each, no units beyond US board units |
-| `expect` | no | alarm ids this break will light; the watchdog's message names them so the player knows the alarm is explained |
+| `expect` | no | alarm ids this break will light, measured on the gating route at or after the break (never an alarm the event does not light); the message names them so the player knows the alarm is explained |
 
 **Example (heat-up step 8, after 8d):**
 
