@@ -41,7 +41,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc8] — 2026-12-19
+## [Alpha 1.11.3-rc9] — 2026-12-19
+
+- Raise power step 4: `heatup_rate_high` in `expect_alarms` and `predicts_alarms`; the 30 MW hold note says it can light (MEASURED 1 of 30 chain seeds, 100.4 °F/hr). OTDT margins to the 590 °F caution ridden (TUNING_LOG 2026-12-19-develop-e).
 
 - WARP cladding guard: a window still filling (after a load, rewind, reset or tier entry) is graded as its rise over the full 60 s, so a fast heat-up drops WARP in seconds instead of riding the first plant-minute (#958 open LOW; WT-3v, run_warp_tier 37).
 
