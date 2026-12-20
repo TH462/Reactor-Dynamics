@@ -1113,8 +1113,11 @@ var MUTATIONS = [
       e.ask = o.replace(/, up to \d+ in one go,/g, ', in one go,'); if (e.ask !== o) n++; }); });
       if (n < 12) throw new Error('raise_set_uncapped: the cap moved (' + n + ' rows)'); } },
   { id: 'raise_insert_slow_9', leg: 'pwr_raise_power', route: 'double_dose', expect: 'must_complete',
-    why: 'raise-power 9 with 234e2182\'s INSERT line, 3 taps per 5 plant-minutes: a doubled dose trips on overtemperature delta-T',
-    mutate: function (P) { P.steps[8].accs.forEach(function (e) { if (e.p === 'tavg_tref_dev_c') e.ask = e.ask.replace('one tap per degree off, up to 8 in one go, then wait a plant-minute', 'tap 3 times every 5 plant-minutes'); }); } },   /* develop-l: the ΔREF card's pace, slowed; #963: the set wording */
+    /* #966 (2026-12-20, MEASURED job runs): at 3 taps per 5 plant-minutes the doubled dose now COMPLETES (238.2 plant-min, 100 MWe,
+     * Tavg 578.9 degF); before #966 it tripped on OTdT at 193.6 plant-min with ΔREF +53 degF, a load the one-sample runback nibbles had
+     * cut. Slowed to 3 taps per 10 plant-minutes it still trips on OTdT (193.8 plant-min, ΔREF +55 degF) on the held rod stop. */
+    why: 'raise-power 9 with the INSERT line slowed to 3 taps per 10 plant-minutes: a doubled dose trips on overtemperature delta-T',
+    mutate: function (P) { P.steps[8].accs.forEach(function (e) { if (e.p === 'tavg_tref_dev_c') e.ask = e.ask.replace('one tap per degree off, up to 8 in one go, then wait a plant-minute', 'tap 3 times every 10 plant-minutes'); }); } },   /* develop-l: the ΔREF card's pace, slowed; #963: the set wording */
   { id: 'raise_no_insert_8g', leg: 'pwr_raise_power', route: 'past_619', expect: 'must_complete',
     why: 'raise-power 8g without its INSERT line: rods above 619 strand',
     mutate: function (P) { P.steps[7].accs.forEach(function (e) { if (e.p === 'control_bank_steps') e.ask = 'Check CONTROL ROD POSITION reads 619 or below.'; }); } },
