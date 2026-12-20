@@ -1235,7 +1235,7 @@
                    /* LAYMAN 2026-12-20 S-4: the reviewer saw 149 at the LEG's load and no rise. MEASURED (verifier, seed 42): 149.4 degF is
                     * the tile's limit (instrument range -28..83 degC); step 10 opens at 137.4 degF, reaches the top ~24 plant-min in, sits
                     * there ~73 plant-min (the true margin peaks 174 degF), then falls to 72 degF at 542 degF. */
-                   ask: 'Watch SUBCOOLING MARGIN climb to 149 °F, the top of its scale, and sit there while pressure catches up; then it falls as the water heats.',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
+                   ask: 'Watch SUBCOOLING MARGIN climb to 149 °F, the top of its scale, and sit there; then it falls as the water heats toward boiling.',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
                    label: 'On the chart, AVG COOLANT TEMPERATURE climbs 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F',
                    /* #965: on a plant already boiling the margin reads 0 and can never fall 5 °F (MEASURED, player route
                     * mxtp0xvr: subcooling 0.0 from 15,600 plant-s to the end, 27,093). Informs only; nothing latches. */
