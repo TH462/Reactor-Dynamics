@@ -1221,7 +1221,7 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
   function W(id, kind, extra) {
     return Object.assign({ id: id, p: kind === 'rewind' ? 'heater_off_lit' : 'heater_auto', op: kind === 'rewind' ? '<' : '>', v: kind === 'rewind' ? 1 : 0, grace_s: 5, kind: kind,
       say: { learning: 'The heaters are off. Pressure cannot follow the heatup.', industry: 'PZR heaters not in AUTO.' } },
-      kind === 'fixable' ? { fix: 'AUTO under HEATER', hl: [HEAT] } : {}, extra || {});
+      kind === 'fixable' ? { fix: 'Press AUTO under HEATER', hl: [HEAT] } : {}, extra || {});
   }
   var up = { text: 'Raise.', acc: { p: 'power_pct', op: '>', v: 50 } };
   function proc(id, watches) {   // step i of `watches` (a map index -> watch list) carries them; every step is satisfied by the live plant
@@ -1251,13 +1251,13 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
   var snapsA = runUntilNotice(A, 400), nA = note(A), dtA = A.simTime - tOff;
   var wsn = snapsA.filter(function (x) { return x.reason === 'watchdog'; });
   ck('a break raises the notice after grace_s PLANT-seconds (5), within one broadcast of it, fixable, naming the control',
-     !!nA && nA.state === 'broken' && nA.kind === 'fixable' && dtA >= 5 - 1e-6 && dtA <= 5 + 1.01 && nA.fix === 'AUTO under HEATER',
+     !!nA && nA.state === 'broken' && nA.kind === 'fixable' && dtA >= 5 - 1e-6 && dtA <= 5 + 1.01 && nA.fix === 'Press AUTO under HEATER',
      nA ? 'up ' + dtA.toFixed(2) + ' plant-s after OFF; ' + nA.state + '/' + nA.kind : 'no notice after ' + dtA.toFixed(1) + ' plant-s');
   ck('the break drops the clock to 1x through speed_snap, reason \'watchdog\', detail = the first sentence',
      wsn.length === 1 && A.timeAcceleration === 1 && wsn[0].detail === 'The heaters are off.',
      wsn.length + ' snap(s), clock ' + A.timeAcceleration + 'x, detail ' + JSON.stringify(wsn[0] && wsn[0].detail));
   ck('the message names the step that carries the watch (2), both registers, the fix control pulses (hl)',
-     nA && /^Something from step 2 has come undone\./.test(nA.text.learning.text) && /Fix: press AUTO under HEATER\./.test(nA.text.learning.text) && /\(The control is pulsing\.\)/.test(nA.text.learning.text) &&
+     nA && /^Something from step 2 has come undone\./.test(nA.text.learning.text) && /Fix: Press AUTO under HEATER\./.test(nA.text.learning.text) && /\(The control is pulsing\.\)/.test(nA.text.learning.text) &&
      /^Step 2 condition lost\./.test(nA.text.industry.text) && nA.hl.length === 1 && nA.hl[0] === HEAT,
      nA && nA.text.learning.text.slice(0, 120));
   A.handleCommand({ action: 'set_speed', value: 10 });
