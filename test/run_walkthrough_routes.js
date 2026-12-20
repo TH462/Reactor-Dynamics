@@ -1477,7 +1477,7 @@ function runJob(legId, routeId, mutId, ctx) {
   /* THE WALKTHROUGH WATCHDOG (Blueprint/WATCHDOG_SPEC.md §9): every notice the card raises, when, how long after the condition first read
    * false, and every watchdog clock drop. `falseSince` is the harness's own clock on the watch's predicate (graded the way the layer
    * grades it, off the broadcast), so the latency is measured against the plant, not against the layer's own bookkeeping. */
-  var WD = { ids: [], raised: {}, fixed: {}, drops: [], dtMax: 0, prevT: null, falseSince: {} };
+  var WD = { ids: [], raised: {}, fixed: {}, drops: [], dtMax: 0, prevT: null, falseSince: {}, offAt: null };
   function watchdogTrack() {
     var ck = s && s.instructor && s.instructor.checklist, lay = svc.instructor && svc.instructor.checklist;
     if (!ck || !lay || !s.metadata) return;
@@ -1495,7 +1495,7 @@ function runJob(legId, routeId, mutId, ctx) {
     var wn = ck.watch_notice;
     if (wn) {
       if (WD.ids.indexOf(wn.id) < 0) WD.ids.push(wn.id);
-      if (wn.state === 'broken' && !WD.raised[wn.id]) WD.raised[wn.id] = { t: tn, latency: WD.falseSince[wn.id] == null ? null : tn - WD.falseSince[wn.id], step: wn.step, hl: wn.hl, rewind_ok: wn.rewind_ok,
+      if (wn.state === 'broken' && !WD.raised[wn.id]) WD.raised[wn.id] = { t: tn, cmd_latency: WD.offAt == null ? null : tn - WD.offAt, latency: WD.falseSince[wn.id] == null ? null : tn - WD.falseSince[wn.id], step: wn.step, hl: wn.hl, rewind_ok: wn.rewind_ok,
         text: wn.text.learning.text, industry: wn.text.industry.text };
       if (wn.state === 'fixed' && !WD.fixed[wn.id]) WD.fixed[wn.id] = { t: tn, text: wn.text.learning.text };
     }
@@ -1524,6 +1524,8 @@ function runJob(legId, routeId, mutId, ctx) {
    * instead of reporting the strand the player met. Recorded on the step, then the run goes on. */
   function send(c) {
     if (c && c.action === 'scram') scramSent = true;
+    /* LOW-3 (critic 2026-12-20): the watchdog latency is timed from the route's OWN heater-OFF command (plant-s on the service clock), not from broadcasts */
+    if (c && c.action === 'set_heater' && c.power_pct === 0 && !Object.keys(WD.raised).length) WD.offAt = svc.simTime;
     try { return svc.handleCommand(c); }
     catch (e) {
       var msg = String((e && e.message) || e).slice(0, 60);
@@ -3126,10 +3128,11 @@ function verdicts(r) {
      * (computed), the fix control is the one pulsed, the clock drops to 1x exactly once for this break, and pressing the fix turns it to "Fixed". */
     if (MD && MD.watch) {
       var WW = r.watch || { raised: {}, fixed: {}, drops: [], dtMax: 0 }, rz0 = WW.raised[MD.watch.id], dr0 = (WW.drops || []).filter(function (x) { return x.watch === MD.watch.id; });
-      v.watch_raised = { ok: !!rz0 && rz0.latency != null && rz0.latency >= -1e-6 && rz0.latency <= MD.watch.grace_s + WW.dtMax + 1e-6 && rz0.step === MD.watch.step &&
+      v.watch_raised = { ok: !!rz0 && rz0.latency != null && rz0.latency >= -1e-6 && rz0.latency <= MD.watch.grace_s + WW.dtMax + 1e-6 &&
+                               rz0.cmd_latency != null && rz0.cmd_latency >= MD.watch.grace_s - 1 && rz0.cmd_latency <= MD.watch.grace_s + WW.dtMax + 1 && rz0.step === MD.watch.step &&
                                (rz0.hl || []).indexOf(MD.watch.hl) >= 0 && rz0.text.indexOf('step ' + MD.watch.step) >= 0,
         name: '[' + r.kind + ']: ' + MD.watch.id + ' is raised within grace_s (' + MD.watch.grace_s + ' plant-s) plus one broadcast, names step ' + MD.watch.step + ' and pulses ' + MD.watch.hl,
-        note: rz0 ? 'first seen up ' + f(rz0.latency, 1) + ' plant-s after the heaters left AUTO on a broadcast (the layer grades inside a fast broadcast, so a short latency is the watch breaking mid-broadcast; bound grace + one broadcast of ' + f(WW.dtMax, 1) + ' s), step ' + rz0.step + ': ' + rz0.text.slice(0, 90) : 'never raised' };
+        note: rz0 ? 'up ' + f(rz0.cmd_latency, 1) + ' plant-s after the route\'s own OFF command (bounds grace_s-1 .. grace_s + one broadcast + 1); first seen up ' + f(rz0.latency, 1) + ' plant-s after the heaters left AUTO on a broadcast (the layer grades inside a fast broadcast, so a short latency is the watch breaking mid-broadcast; bound grace + one broadcast of ' + f(WW.dtMax, 1) + ' s), step ' + rz0.step + ': ' + rz0.text.slice(0, 90) : 'never raised' };
       v.watch_drop = { ok: dr0.length === 1 && dr0[0].speed === 1,
         name: '[' + r.kind + ']: the watchdog drops the clock to 1x once for the one break',
         note: dr0.length + ' drop(s)' + (dr0[0] ? ', to ' + dr0[0].speed + 'x: ' + dr0[0].detail : '') };

@@ -1209,6 +1209,13 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
   if (INJ === 'ckl_watch_grading') P._watchTick = function (c, sn, t) { var r = orig.tick.call(this, c, sn, t); if (Object.keys(c.watch || {}).some(function (k) { return c.watch[k].broken; })) { c.done[c.idx - 1] = false; c.idx = Math.max(0, c.idx - 1); } return r; };
   if (INJ === 'ckl_rewind_off1') SS.checklistRewindTo = function (n) { return orig.rt.call(this, n + 1); };
   if (INJ === 'ckl_watch_aged') SS._checklistRewindSteps = function () { return [0, 1, 2, 3, 4, 5]; };
+  if (INJ === 'ckl_watch_snap1x') { var cwd = null, oc = P.consumeWatchDrop, ot = SS.tick;   // the old stamp: a watchdog speed_snap even at 1x
+    P.consumeWatchDrop = function () { var r = oc.call(this); if (r) cwd = r; return r; };
+    SS.tick = function () { var sn = ot.call(this); if (sn && cwd) { if (!sn.metadata.speed_snap) sn.metadata.speed_snap = { reason: 'watchdog', detail: cwd.detail, watch: cwd.id }; cwd = null; } return sn; };
+    orig.consume = oc; orig.sstick = ot; }
+  if (INJ === 'ckl_watch_nocaught') { var ot2 = P._watchTick; P._watchTick = function (c, sn, t) { var r = ot2.call(this, c, sn, t);
+    IL.watchList(c.proc).forEach(function (e) { var s = c.watch[e.w.id]; if (s && (c.doneBy[e.idx] === 'caught_up' || c.doneBy[e.idx] === 'overtaken')) { s.armed = false; s.broken = false; s.since = null; } }); return r; }; }
+  if (INJ === 'ckl_watch_noexpect') IL.watchParts = function (w, st) { return orig.parts(Object.assign({}, w, { expect: [] }), st); };
   if (INJ === 'ckl_watch_nosave') P.saveState = function () { var o = orig.save.call(this); if (o.checklist) delete o.checklist.watch; return o; };
   var HEAT = 'Pressurizer Heater \u2014 Auto';
   function W(id, kind, extra) {
@@ -1346,7 +1353,29 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
   Tv.handleCommand({ action: 'scram' }); for (var tq = 0; tq < 20; tq++) Tv.tick();
   var cT = ckl(Tv.assembleSnapshot());
   ck('after a reactor trip the trip notice owns the panel and the watchdog is silent', cT.trip_notice === true && cT.watch_notice === null, 'trip ' + cT.trip_notice + ', watch ' + JSON.stringify(cT.watch_notice && cT.watch_notice.id));
-  ['zz_wd_a', 'zz_wd_b', 'zz_wd_c', 'zz_wd_d'].forEach(function () { RD.MANUAL_PROCEDURES.pwr2.pop(); });
+  /* ---- (6) critic LOWs (2026-12-20): the 1x snap, a caught-up step arms, `expect` is drawn ---- */
+  proc('zz_wd_e', { 1: [W('zz.e', 'fixable')] });
+  RD.MANUAL_PROCEDURES.pwr2[RD.MANUAL_PROCEDURES.pwr2.length - 1].steps.forEach(function (st, i) { if (i < 3) st.past = { p: 'power_pct', op: '>', v: 50 }; });   // the plant is already past steps 1-3: caught_up
+  var Sv = boot('zz_wd_a'); through(Sv, 2); Sv.handleCommand({ action: 'set_speed', value: 1 }); run(Sv, 2);
+  Sv.handleCommand({ action: 'set_heater', power_pct: 0 }); var snaps1 = runUntilNotice(Sv, 400);
+  ck('LOW-1: a watchdog break at 1x stamps NO speed_snap (nothing dropped, so no "Dropped to real time" toast)',
+     !!note(Sv) && snaps1.filter(function (x) { return x.reason === 'watchdog'; }).length === 0, snaps1.length + ' snap(s) at 1x, notice ' + !!note(Sv));
+  var Ev2 = boot('zz_wd_e'); run(Ev2, 10);   // the steps are all already satisfied by the live plant: checked off caught_up, none by the player
+  var cE = Ev2.instructor.checklist, byE = cE.doneBy[1], wE = cE.watch['zz.e'];
+  var armedCU = !!wE && wE.armed === true;
+  Ev2.handleCommand({ action: 'set_heater', power_pct: 0 }); runUntilNotice(Ev2, 400);
+  ck('LOW-2: a step checked off caught_up/overtaken arms its watch when the condition reads true then, and the later slip is raised',
+     (byE === 'caught_up' || byE === 'overtaken') && armedCU && !!note(Ev2) && note(Ev2).state === 'broken', 'step 2 done by ' + byE + ', armed ' + armedCU + ', notice ' + !!note(Ev2));
+  var Ov = mkService(); Ov.tick(); Ov.handleCommand({ action: 'set_heater', power_pct: 0 }); run(Ov, 3);   // heaters already OFF when the walkthrough starts
+  Ov.handleCommand({ action: 'start_checklist', procedure_id: 'zz_wd_e' }); for (var o = 0; o < 150; o++) Ov.tick();
+  ck('LOW-2: but a caught-up step whose condition reads FALSE then does not arm (no false break at the start)',
+     note(Ov) === null && Ov.instructor.checklist.watch['zz.e'].armed === false, 'armed ' + Ov.instructor.checklist.watch['zz.e'].armed + ', notice ' + !!note(Ov));
+  var xp = IL.watchParts({ id: 'zz.x', kind: 'rewind', say: { learning: 'L.', industry: 'I.' }, expect: ['subcooling_low', 'subcooling_lost'] }, { state: 'broken', step: 8, more: 0, rewind_ok: false });
+  ck('LOW-4: `expect` is drawn as one short sentence of board labels, Learning and Industry',
+     /Expected alarms: Low Subcooling Margin, Subcooling Lost \u2014 Coolant Boiling\.$/.test(xp.learning.text) && /Expected alarms: LO SUBCOOL, SUBCOOL LOST\.$/.test(xp.industry.text),
+     xp.learning.text.slice(-80) + ' | ' + xp.industry.text.slice(-50));
+  if (orig.consume) { P.consumeWatchDrop = orig.consume; SS.tick = orig.sstick; }
+  ['zz_wd_a', 'zz_wd_b', 'zz_wd_c', 'zz_wd_d', 'zz_wd_e'].forEach(function () { RD.MANUAL_PROCEDURES.pwr2.pop(); });
   P._watchTick = orig.tick; IL.watchParts = orig.parts; SS.checklistRewindTo = orig.rt; SS._checklistRewindSteps = orig.steps; P.saveState = orig.save;
 })();
 
