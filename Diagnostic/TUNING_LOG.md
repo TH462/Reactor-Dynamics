@@ -131,6 +131,14 @@ the 40-word cap); the routes harness's 13a regex reads both phrasings.
 
 ## Session log — 2026-12-19-develop-e (lane/drefbox, #964: ΔREF readout off the ROD MG button)
 
+- **The OTDT rod stop (C-3) refuses withdrawal and never blocks insertion (MEASURED 2026-12-20, full stack, seed 4242, hot_full_power, 20 ppm dilution per 60 s).**
+  - The stop stood at 594.9 °F with OTDT margin 7.54 and power 99.8 %. A board `rod_start +1` threw `ROD WITHDRAWAL BLOCKED` (`rodDriveDoor`, pwr2_engine.js), and the bank held 606/627 for 30 plant-s.
+  - Inward `rod_start` was accepted while the stop stood: 607 → 599 in 10 s.
+  - Basis: WTSM 8.1 §8.1.7.3 (ML11223A252), "These interlocks or rod stops only prevent outward rod motion. The rods can always be inserted".
+  - Re-sending WITHDRAW every 0.1 s for 120 s gave 564 refusals and 636 accepts. The 5 % runback clears the stop, and the rods walk out in the gaps to 627 and an OTDT trip at about 70 s. The bank never moved on a tick where the stop stood, which matches an interlock that only inhibits while its condition stands.
+  - **Open:** the `otdt_approach` annunciator (OTΔT ROD STOP) lit 24 s after the engine's first stop. It is keyed on the indicated margin < 3, clearing above 6, while the engine's stop fired at margin 7.54. The tile and the door may be reading two different definitions of "3 %". Not yet traced.
+  - C-4 (OPDT) shares the signal and was not isolated. Probes: scratchpad c3/p.js, p2.js.
+
 - **The 0.5 ppm ride's SG LO-LO trip is plausible, not a defect (MEASURED 2026-12-20, full stack, seed 4242, hot_full_power, rods manual).** Reproduced at 222.0 min, 607.1 °F. The mechanism:
   - The OTDT runback nibbles 5 MWe every 30 s for as long as the signal stands. Sourced: Ginna UFSAR ch7 §7.2.2.4.1, and WAT 05 (ML11216A094) point 6, "runbacks continue every 30 sec as long as the runback condition persists".
   - With rods in manual, load falls 85 → 50 MWe while power falls only 85 → 76 %.
