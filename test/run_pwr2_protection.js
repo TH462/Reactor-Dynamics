@@ -614,10 +614,20 @@ function runSuite(P, rec, quiet) {
   ckT('well below the band the signal is quiet', rA.runback === false && rA.rod_stop === false,
       'OT sp ' + spA.toFixed(3));
   /* THE HOLD (#966) [derived]: the real signal is a 2-of-4 vote on independent channels
-   * (WTSM 8.1 §8.1.7.3), which a single 0.1 s noise sample cannot carry; the single-channel
+   * (WTSM 8.1 §8.1.7.3), which a single noise sample cannot carry; the single-channel
    * stand-in is a CONTINUOUS DT_APPROACH.hold_s (= DELAY.ot_delta_t, 2.0 s) in the band.
-   * MEASURED without it: one 0.1 s sample stopped the rods and started a 5 % runback nibble. */
+   * MEASURED without it: one protection step (0.02 s at 1x) stopped the rods and started a 5 %
+   * runback nibble. */
   var HOLD = P.DT_APPROACH.hold_s;
+  /* #966 critic MEDIUM-1: the checks below are written in HOLD, so a hold of 0 reddens them only
+   * through a negative ride length. This one is written in protection steps, not in HOLD: a single
+   * step in the band from a quiet plant must not stop rods -- the pre-#966 plant does. */
+  var prS = atPower();
+  ride(prS, dtDrivers(spA - 0.045, T_REF_C + 10), 1);
+  var rS = P.stepProtection(prS, DT, dtDrivers(spA - 0.028, T_REF_C + 10));
+  ckT('ONE protection step (' + DT + ' s) inside the band does NOT stop rods or start a runback',
+      rS.rod_stop === false && rS.runback === false && fn(rS, 'ot_delta_t').approach === false,
+      'rod stop ' + rS.rod_stop + ', runback ' + rS.runback);
   rA = ride(prA, dtDrivers(spA - 0.028, T_REF_C + 10), HOLD - 0.2);
   ckT('inside the band for ' + (HOLD - 0.2).toFixed(1) + ' s: NOT yet (the continuous hold is ' + HOLD + ' s)',
       rA.runback === false && rA.rod_stop === false && fn(rA, 'ot_delta_t').approach === false,
