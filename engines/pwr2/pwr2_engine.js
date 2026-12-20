@@ -2870,12 +2870,18 @@
      *     the valve open -- a one-step comparison chatters at 1x (the rising half's 2026-09-04 lesson).
      *   - NOT ARMED IN THIS WINDOW: a valve the player opened INSIDE the window (the heatup's step 9, or its "missed it"
      *     recovery that opens it while pressure falls) is the arming, not a missed isolation. Seen as shut-then-open
-     *     while in the window; cleared above the window.
+     *     while in the window; cleared when the SI BLOCK LIFTS (P-11, ~1970 psig), NOT at the window top. ⚠ Opus
+     *     critic round 1 (MEASURED, cold_shutdown armed at 750 psia): cleared at 1615 psia, a heatup that climbed past
+     *     the top and dipped back (HEATER OFF + SPRAY 100 % -> held at 1582 psia; the relief valve by hand -> 1093 psia)
+     *     was told to isolate tanks that heat-up step 9 had just armed, with SI still blocked from the cold boot.
+     *     The block is what marks the deliberate depressurization, so the arming lives exactly as long as it does.
      * Not latched: re-decided every step on the running maximum, so it stands until the valve shuts, pressure leaves
-     * the window or pressure climbs back within 10 psi of that maximum. Not saved (the `_prevAccP` lifetime): after a
-     * restore the maximum restarts at the restored pressure, and a cooldown restored at step 7 re-holds within ~3
-     * plant-s at its 3 psi/s fall. */
-    if (accP > accWinHi) eng._accArmedInWin = false;
+     * the window or pressure climbs back within 10 psi of that maximum. Not in the save: a load into a FRESH engine
+     * starts with no arming and no maximum; a restore onto the running engine (Rewind, load in the same session)
+     * keeps both as they stood before it (loadState replaces the subsystem objects, not these fields): the arming
+     * then clears on the first step whose restored block is off, the maximum only when pressure leaves the window or
+     * the valve shuts. */
+    if (!(eng.pt && eng.pt.blockSI === true)) eng._accArmedInWin = false;
     if (!accShut && accWasShut && accInWin) eng._accArmedInWin = true;
     if (accShut || !accInWin) eng._accFallMax = null;
     else eng._accFallMax = eng._accFallMax == null ? accP : Math.max(eng._accFallMax, accP);
@@ -2887,7 +2893,7 @@
     ts.speed_hold = eng._accHold
       ? 'accumulator window open — arm the accumulators before accelerating again'
       : eng._accHoldDown
-        ? 'accumulator window: pressure falling with the accumulators open — isolate them before accelerating again'
+        ? 'accumulator window: pressure falling with the accumulators open (they discharge below 665 psi) — on a planned cooldown, isolate them before accelerating again'
         : null;
 
     /* WHAT THE ELBOW TAP MEASURES *(OWNER RULING, 2026-09-04: selected "The engine publishes
