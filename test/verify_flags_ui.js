@@ -916,6 +916,38 @@ function pinChannel(ch) {
     pwN.accel === 60 && /The walkthrough set the speed to 60×\./.test(pwN.info) && !/watch the chart|nothing to do/.test(pwN.info),
     'pair: ' + pwP.accel + '× "' + pwP.info + '" | no pair: ' + pwN.accel + '× "' + pwN.info + '"');
 
+  /* ---- A DROP ON A STEP STILL OPEN NAMES ITSELF (layman 2026-12-20, heatup 8c 600× -> 8d 1×): the clock fell with
+   * #warpInfo blank. Two rows, 60× then 1×, neither met by the plant; row 0's latch is set the way the runtime sets it
+   * (`accsState[0].met`, the pwr_startup step 5 probe's idiom), so auto lowers the clock while the step is unmet.
+   * INJECTION (2026-12-20): the `else autoSpeedNote = { ..., down: true }` branch in syncCklAutoSpeed removed -> the
+   * clock still drops to 1× but the line reads '' and this check goes red. */
+  b = await build('dev', WT2 + '&run=1&dev=1');
+  await b.page.evaluate(function () {
+    var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_pace_down'; });
+    window.RD.MANUAL_PROCEDURES.pwr2 = P;
+    P.push({ id: 'zz_pace_down', category: 'control', manual_ref: 'ZZ-12', title: 'Speed-drop probe',
+             purpose: 'Speed-line fixture.', from: 'hot_full_power',
+             steps: [{ text: 'Wait, then act.', control: '(observe)', hold: 600, wait_first: true, wait_hint: false,
+                       cmd: { action: 'set_pressure_setpoint', mpa: 15.41 }, accs_ordered: true,
+                       accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the wait', wait_speed: 60 },
+                              { p: 'power_pct', op: '<', v: -2, label: 'the action', wait_speed: 1 }] }] });
+  });
+  await openManualProcs(b.page).catch(function () {});
+  await b.page.click('#manualContent [data-checklist="zz_pace_down"]', { timeout: 4000 }).catch(function () {});
+  await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
+  await b.page.waitForTimeout(1800);
+  var pdA = await paceRead();
+  await b.page.evaluate(function () {
+    var c = globalThis.RD.__dev.service().instructor.checklist;
+    if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
+  });
+  var pdB = await paceUntil(/for the next action/, 4000);
+  var pdMet = await b.page.evaluate(function () { var c = globalThis.RD.__dev.service().instructor.checklist; return !!(c && !c.complete && !c.awaitingAck); });
+  await b.ctx.close();
+  ck('dev (pwr2): auto lowering the clock on a step still open says so ("set the speed to 1× for the next action")',
+    pdA.accel === 60 && pdB.accel === 1 && pdMet && pdB.info === 'The walkthrough set the speed to 1\u00d7 for the next action.',
+    'row 0: ' + pdA.accel + '× "' + pdA.info + '" | row 1: ' + pdB.accel + '× "' + pdB.info + '" (step open ' + pdMet + ')');
+
   /* ---- AND ON REAL CONTENT, MID-RUN: THE CLOCK RE-ACTS WHEN THE ACTIVE SUBSTEP CHANGES (2026-09-23,
    * the pwr_startup reconcile). The two synthetic probes above each read ONE substep from the first
    * paint; neither proves auto acts AGAIN when the player moves from one substep to the next inside
@@ -1698,6 +1730,23 @@ function pinChannel(ch) {
   ck('#818: untouched boot plant leaves a stored save alone; after the player acts, the autosave writes again',
     held8 === false && (await p8.evaluate(function () { return RD.__dev.autosave(); })) === true, String(held8));
   await s8.ctx.close();
+  /* OPENING THE MENU SAVES FIRST (layman 2026-12-20): the slot is written every 30 s of wall, so a leg finished seconds
+   * earlier read "Continue — Startup Part 1, step 13, saved just now" after it completed at step 14. Save at step 1,
+   * move the walkthrough to step 3 with no save, open Main Menu: Continue must name step 3.
+   * INJECTION (2026-12-20): the autosave() call at the top of openMissionSelect removed -> "step 1", red. */
+  var s9 = await menuPage(null);
+  var p9 = s9.page;
+  await p9.click('[data-mmode="walkthroughs"]');
+  await p9.click('#mpContent [data-wtstart="pwr_heatup"]');
+  await p9.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return c && c.procedure_id === 'pwr_heatup'; });
+  await runFor(p9, 1);
+  var s9a = await p9.evaluate(function () { return RD.__dev.autosave(); });
+  await p9.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 2; });
+  await p9.click('#mainMenuBtn');
+  var s9c = await p9.evaluate(function () { var e = document.getElementById('mpStart'); return e && !e.hidden ? e.textContent : ''; });
+  ck('layman 2026-12-20: opening Main Menu saves first, so Continue names the step the walkthrough is on now',
+    s9a === true && /Continue — Startup Part 1, step 3, saved/.test(s9c), JSON.stringify({ saved_at_step1: s9a, cont: s9c }));
+  await s9.ctx.close();
   /* AN OLDER RELEASE'S SAVE IS STILL OFFERED AND LOADS (coordinator 2026-10-01): restamp the
    * stored save with another release, then reload without letting pagehide overwrite it. */
   await p4.evaluate(function () {
