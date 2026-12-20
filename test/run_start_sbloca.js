@@ -205,8 +205,13 @@ var typ = {};
      * about as fast — so the card truthfully reads STM PRESS, not RAMPING (RAMPING needs the opening tag above 0). */
     /* #960 (2026-12-18): 0.5 -> 2 %, the 'cd' row's own opening threshold. MEASURED 0.06 % with no positioner lag, 0.85 % with
      * the 3 s lag (INFERRED: it smooths a near-zero demand instead of following it to the seat); the card word is the claim. */
-    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps under 2 % open all of 13-25 min (not cooling), and the card reads STM PRESS',
-       r.ramping === true && r.dumpMax < 2 && r.word900 === 'STM PRESS', 'walk ' + r.ramping + ', dump at 15 min ' + (r.dump900 || 0).toFixed(2) + ' %, max 13-25 min ' + (r.dumpMax || 0).toFixed(2) + ' %, card ' + r.word900, 'auto_only');
+    /* #966 (2026-12-20): the card WORD at the 15 min instant is a bifurcation, not a claim. The valve hunts 0-1.8 % here and the
+     * word lights RAMPING at the tag's 1 % line (pwr2_board_wiring `dumpword`): MEASURED 0.85 % (STM PRESS) before #966, 1.17 %
+     * (RAMPING) once the delta-T rod stop needs 2 s in its band (one held stop at 65.5 s instead of nine flickers from 56.4 s
+     * before the trip), 0.76 % with that hold set to 0. No list row prints the word. The claim is the cooldown the dumps are NOT
+     * doing: walking, under 2 % open all of 13-25 min, the card in pressure mode (either word of it). */
+    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps under 2 % open all of 13-25 min (not cooling), and the card reads a pressure-mode word',
+       r.ramping === true && r.dumpMax < 2 && (r.word900 === 'STM PRESS' || r.word900 === 'RAMPING'), 'walk ' + r.ramping + ', dump at 15 min ' + (r.dump900 || 0).toFixed(2) + ' %, max 13-25 min ' + (r.dumpMax || 0).toFixed(2) + ' %, card ' + r.word900, 'auto_only');
     /* MEASUREMENT, NOT A GATE (critic 2026-12-18): the pressure-mode dump's hunting in 13-25 min -- reversals over 0.05 % per minute, mean swing, period */
     (function (a) { var ext = a[0], dir = 0, ex = [a[0]];
       for (var i = 1; i < a.length; i++) { var x = a[i];

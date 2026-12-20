@@ -1210,7 +1210,12 @@ function runSuite(RD, rec, quiet, only) {
    *     rods IN at FAST      no trip in 240 s        trip +209.1 s on LOW PRESSURIZER PRESSURE,
    *                                                  1763 psia (12.13 MPa): the bank driven to 354
    *                                                  steps with the turbine still at 95 MWe
-   * The opportunity is still bought (+136 s); the check is unchanged and passes both ways. */
+   * The opportunity is still bought (+136 s); the check is unchanged and passes both ways.
+   * #966 (2026-12-20, MEASURED): the approach now needs 2.0 s continuously in its band, so the
+   * onset is the REAL approach — 43 ppm of dilution, was 38 (a noise sample asserted ~12 s early):
+   *     untouched            trip +73.2 s (before)   +28.0 s after the held onset
+   *     rods IN at FAST      trip +221.5 s           trip +219.9 s
+   * Measured from a later onset, so the untouched figure shrinks; the check is unchanged. */
   var eng7c = EN.createEngine({});
   run(eng7c, 60);                               /* same settle as eng7 -- see there */
   var onset7c = false, ts7c = null, d7c;

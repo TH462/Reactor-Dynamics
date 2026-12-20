@@ -29,6 +29,27 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-20-develop-b (lane/otdt966, #966: the ΔT rod stop needs 2 s in its band; the tile reads the engine's stop)
+
+- **The OTΔT / OPΔT rod stop and runback asserted on ONE 0.02 s protection sample** (`pwr2_protection.js` approach loop). The margin's noise is about 1.1 points σ, so the 3.0 / 3.5 % band bridged nothing. **Fix:** each row has a held bistable (`pr.dt_stop` / `pr.dt_held`, `DT_APPROACH`). It asserts after **2.0 s continuously** in the band and drops past 3.5 %. [derived] The real signal is a 2-of-4 vote on independent loop channels (WTSM 8.1 §8.1.7.3, ML11223A252; Ginna UFSAR ch10 §10.2.1.2.2, ML20339A040). This plant is single-channel, so the hold length borrows `DELAY.ot_delta_t` (Ginna ch15 Table 15.0-6 fn b), following the `si_hi_ctmt_press` precedent. No source gives a rod-stop delay.
+- **One signal for the tile** (`pwr2_shell.js`, `control_kernel.js` `arrive_on`). `otdt_approach` / `opdt_approach` now ARRIVE on the engine's `otdt_rod_stop` / `opdt_rod_stop`, which are published through the instrument status list. Before, they recomputed the margin on the facade's own instrument object. They still box the margin reading, and they still clear above 6 % on it (owner turn-off margin, 2026-12-16). The control layer's `PWR_INTERLOCKS` / `PWR_RUNBACKS` rows are **empty on PWR2** (`getProtectionConfig`), so the issue's "control-layer interlock" was never live there. The engine door is the only rod refusal.
+- **MEASURED, full stack, seed 4242, hot_full_power, −20 ppm per 60 s, 2800 s** (scratchpad o966/p1.js):
+
+| | before | after |
+|---|---|---|
+| engine rod-stop asserts | 7 (first at 2136.6 s, a spike) | 3 (first at 2353.0 s) |
+| runback nibbles | 5 | 3 |
+| reactor trip | 2720.1 s, OTΔT | none by 2800 s (load 100 → 85 MWe) |
+| tile arrivals | 3 | 1, same tick as the engine stop |
+| ticks with the engine stop standing and the tile dark | 8 | 0 |
+| ticks with the tile lit and the engine stop down | 951 | 4427 (the 6 % turn-off margin on the board reading after the stop drops at 3.5 %) |
+
+- **Real approach** (run_pwr2_engine_b runback fixture, −1 ppm per 2.5 s). Onset moves from 38 to 43 ppm, because the old onset was a noise sample about 12 s early. Untouched, the trip comes +28.0 s after the held onset; before, it came +73.2 s after the early one. With rods IN at FAST: +219.9 s (was +221.5 s). The trip path is untouched (`DELAY` and the trip rows unchanged), and run_pwr2_engine passes 91/91 with mutations. The hold adds exactly 2.0 s to a sustained crossing (run_pwr2_protection: no assert at 1.8 s, no assert across a one-sample break, assert at 2.1 s).
+- **Small-break LOCA rides** (run_start_sbloca, every ride): engine stop edges per ride 9 → 1, the first at 56.4 → 65.5 s. Tile arrivals over the runner: OTΔT 9 → 9, OPΔT 5 → 1. The 15 min dump-card word moved from STM PRESS (0.85 % open) to RAMPING (1.17 % open). The word lights at 1 %, so this is a bifurcation (0.76 % with the hold at 0). The check now grades either pressure-mode word, and its under-2 % claim holds (max 1.72 %).
+- **TMI-2 runner:** tile arrivals 25 / 18 → 0 / 0. The engine rows are disarmed under the #846 Mode 1-2 gate after the trip, so the 0 % power restarts no longer light OPΔT ROD STOP. The tile follows that declared departure now.
+- **0.5 ppm SG LO-LO ride** (sglolo ride, seed 4242): the trip mode is unchanged, `sg_lolo_level`, at 227.55 min (was 222.03). Runback signal edges 8 → 9, nibbles 10 → 9. So those nibbles were real approaches, not noise.
+- **Open:** the board's ΔT margin gauge still reads the facade's instrument stream, while the engine reads its own (two noise streams for one plant, a wider issue). The tile can stay lit while the rod stop is down (443 s on the ride above), by the 6 % turn-off ruling.
+
 ## Session log — 2026-12-19-develop-i (lane/strand2, #965 sweep: the remaining strands)
 
 All MEASURED, routes harness, seed 42, standalone legs (`WR_MON=1` prints the per-step accumulator low, speed-hold rises, clock floor and PORV lifts; a knob, never the gate). Each fix has a route in `run_walkthrough_routes` whose injection is the pre-sweep file on the same harness.
