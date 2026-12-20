@@ -43,7 +43,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc9] — 2026-12-19
 
-- Walkthrough presses count only for the setting chosen (#965): OFF no longer ticks heat-up 8d (AUTO), and the same for spray, ECCS, AFW pump, letdown, AFW block, steam dump mode and the automation channel. Heat-up 8e also needs SUBCOOLING MARGIN above 20 °F; 10a and 8e show a strand notice on a boiling loop naming the Rewind presses to step 8 / 7. Any new critical alarm now drops WARP on a lit board (Coolant Boiling rode 600× for 1.7 plant-hours). TUNING_LOG 2026-12-19-develop-h.
+- Walkthrough presses count only for the setting chosen (#965): OFF no longer ticks heat-up 8d (AUTO), and the same for spray, ECCS, AFW pump, letdown, AFW block, steam dump mode and the automation channel. Heat-up 8e also needs SUBCOOLING MARGIN above 20 °F; 10a and 8e show a strand notice on a boiling loop: 8e's tells the player to press AUTO under HEATER (measured to recover the leg at 0, 14 and 60 plant-min late) and names Rewind as the slower way; a two-press Rewind notice now says "once more" on the step between. 10a stands down for a plant already past 542 °F on a subcooled loop (an hour-late AUTO stranded it), and 11b tells the player to press OPEN if LETDOWN reads ISOLATED. Any new critical alarm now drops WARP on a lit board (Coolant Boiling rode 600× for 1.7 plant-hours). TUNING_LOG 2026-12-19-develop-h.
 
 - Raise power step 4: `heatup_rate_high` in `expect_alarms` and `predicts_alarms`; the 30 MW hold note says it can light (MEASURED 1 of 30 chain seeds, 100.4 °F/hr). OTDT margins to the 590 °F caution ridden (TUNING_LOG 2026-12-19-develop-e).
 

@@ -520,6 +520,7 @@
   // it lives in free play; loading a scenario/walkthrough clears it (_clear).
   InstructorLayer.prototype.loadChecklist = function (proc, meta) {
     if (!proc || !proc.steps || !proc.steps.length) return;
+    this._strandLit = null; this._strandCarry = null;   // #965 round 2 — a new walkthrough owes no Rewind
     this._checkpointRequested = true;   // checkpoint 0 for the walkthrough's step rewind (#660 item 17)
     /* A NEW STARTUP STARTS A NEW 1/M PLOT (layman pass 8 S-1, 2026-09-26). The table only cleared on
      * plant change, clock back or Clear, so a SECOND `pwr_startup` in one session inherited the first
@@ -1651,7 +1652,6 @@
       c.gradedBy = null;
       c.accVoided = null;                     // per-row, in `accsState[].voided`
       c.accMetNow = this._gradeAccs(c, st, snapshot);
-      this._strandTick(c, st);                // #965 — a row the plant can no longer meet says so
     } else if (st.acc) {
       var g = this._gradeOne(c, snapshot, st.acc, 'acc');
       c.gradedBy = g.graded_by;
@@ -1669,6 +1669,7 @@
       c.accMetNow = false;
       c.accVoided = null;
     }
+    this._strandTick(c, st);                  // #965 — a row the plant can no longer meet says so; on any step, the Rewind carry
 
     /* A step with NOTHING GRADABLE is an OBSERVATION, and it completes on time spent.
      *
@@ -1973,7 +1974,7 @@
     c.accVoided = null; c.sawVoided = null;
     c.accsState = null;                 // per-entry multi-check-off latches (#244 item 8)
     if (c.strandMsg) { this.pendingMessage = null; c.strandMsg = false; }   // #965 — the strand notice belongs to the step it stood on
-    c.strandRow = -1;
+    c.strandRow = -1; this._strandLit = null; this._strandCarry = null;   // a step ticked forward: the Rewind advice is spent
     c.outOfTurn = null;                 // #759 — the out-of-turn note belongs to the step it was pressed on
     c.predBags = null;                // #755/#761 — the new step owes its steadiness / quiet window afresh
     c.awaitingAck = false;              // #619 item 4 — cleared with the step it belonged to
@@ -2935,8 +2936,11 @@
        * LATCHES and is flagged `overtaken` so the card never draws a plain tick for it. Saved via
        * `accs_relief` (2 latched, 3 armed-and-blocked). Mirrored in test/procedures_harness.js. */
       if (en && en.overtaken && en.overtaken.p && !ax.met) {
-        var selfO = this, otRow = this._grade(snapshot, en.overtaken).met ||
-          (en.overtaken.or || []).some(function (q) { return selfO._grade(snapshot, q).met; });
+        var selfO = this, otRow = (this._grade(snapshot, en.overtaken).met ||
+          (en.overtaken.or || []).some(function (q) { return selfO._grade(snapshot, q).met; })) &&
+          /* `and` (#965 round 2) -- every one of these must hold as well: heatup 10a stands down for a plant already past
+           * 542 degF only while SUBCOOLING MARGIN is healthy, so a boiling loop keeps its strand notice instead */
+          (en.overtaken.and || []).every(function (q) { return selfO._grade(snapshot, q).met; });
         /* `arises: true` -- the condition has to TURN true while this step is up; one that was already
          * true when the card opened relieves nothing. TMI-2 meltdown step 12: the ordinary player arrives
          * with the fuel already damaged and still owes the pressure row. Until a grading reads false the
@@ -3082,13 +3086,33 @@
     }
     c.strandRow = row;
     if (row >= 0) {
+      this._strandLit = st.accs[row].strand; this._strandCarry = null;
       /* defers to a standing comment except the entry-only precondition one, as the trip notice does */
       if (!c.strandMsg && (!this.pendingMessage || c.precondMsg)) {
         c.strandMsg = true; c.precondMsg = false;
         this.pendingMessage = strandNoticeMsg(st.accs[row].strand, this._strandPresses(st.accs[row].strand));
       }
-    } else if (c.strandMsg) { c.strandMsg = false; this.pendingMessage = null; }
+      return;
+    }
+    this._strandLit = null;
+    /* THE CARRY (#965 round 2): after a Rewind that has not yet reached the strand's step, say how many presses are left.
+     * Gone once the ring reaches that step, can no longer reach it, or the player moves on (check-off clears it). */
+    var cy = this._strandCarry, left = cy ? this._strandPresses(cy) : 0;
+    if (cy && (c.idx + 1 <= cy.rewind_to || left === 0)) { this._strandCarry = cy = null; }
+    if (cy) {
+      var key = cy.rewind_to + ':' + left;
+      if ((!c.strandMsg || c.strandKey !== key) && (!this.pendingMessage || c.precondMsg || c.strandMsg)) {
+        c.strandMsg = true; c.precondMsg = false; c.strandKey = key;
+        this.pendingMessage = strandCarryMsg(cy, left);
+      }
+    } else if (c.strandMsg) { c.strandMsg = false; c.strandKey = null; this.pendingMessage = null; }
   };
+  function strandCarryMsg(spec, left) {
+    var more = left === 1 ? 'once more' : strandTimes(left) + ' more';
+    return { learning: 'Press ⏪ Rewind step ' + more + ' to go back to the start of step ' + spec.rewind_to + '.',
+             industry: 'Rewind ' + left + ' more checkpoint' + (left > 1 ? 's' : '') + ' to the start of step ' + spec.rewind_to + '.' };
+  }
+  InstructorLayer.strandCarryMsg = strandCarryMsg;
 
   InstructorLayer.prototype._accsActiveHead = function (holder, st) {
     if (!st || !st.accs || !st.accs.length) return -1;
@@ -3943,6 +3967,10 @@
   };
 
   InstructorLayer.prototype.loadState = function (state) {
+    /* #965 round 2 (critic LOW 2): a strand notice lit when the player presses Rewind survives the restore as a one-line
+     * "once more" until the ring reaches its step (`_strandTick`); the checkpoint it lands on carries no message of its own. */
+    if (this._strandLit) this._strandCarry = this._strandLit;
+    this._strandLit = null;
     this._clear();
     this.register = (state && state.register != null) ? state.register : 'learning';
     if (!state) return;

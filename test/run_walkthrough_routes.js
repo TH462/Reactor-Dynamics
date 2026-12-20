@@ -217,7 +217,10 @@ var ROUTES = {
              // 5a's own recovery, "If AUTO is lit, press CLOSE." -- inert the same way when 5a is met on entry
              '#5': { policy: 'seq', cmds: [{ action: 'set_steam_dump', mode: 'closed' }] },
              // 12a then 12b as the card orders them: the box to 1020 psi (a no-op on the preset, 7.03 MPa), then AUTO
-             '#12': { policy: 'seq', cmds: [{ action: 'set_steam_dump_setpoint', mpa: 7.03 }, { action: 'set_steam_dump', mode: 'auto' }] } },
+             '#12': { policy: 'seq', cmds: [{ action: 'set_steam_dump_setpoint', mpa: 7.03 }, { action: 'set_steam_dump', mode: 'auto' }] },
+             /* 11b's own recovery (#965 round 2): "If it reads ISOLATED, press OPEN on the LETDOWN card." Inert on a route whose
+              * letdown never isolated (OPEN lit on arrival); the heater_auto_boil_* routes need it (the 17 % cut fired in step 8) */
+             '#11': { policy: 'when', on: [{ p: 'letdown_open_lit', op: '<', v: 1, after_s: 5, if_text: /reads ISOLATED, press OPEN/, cmd: { action: 'set_letdown', open: true } }] } },
     // the heatup AGAIN, from the cooldown's end (layman pass 5): SG FEED is still in AUTO and the
     // orifices still open, as cooldown step 16 leaves them, so 4 and 6 are met (5 and 7 before #823) on arrival
     round_entry_met: ['#4', '#6'],
@@ -262,6 +265,23 @@ var ROUTES = {
       { id: 'heater_off_after_8d', kind: 'undo', at: '#8', named_strand_step: 8, override: { '#10': { policy: 'default', bound_s: 3600 } },
         set: { policy: 'when', bound_s: 24000, on: [
           { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } }] } },
+      /* #965 round 2 (critic MEDIUM 1): the same OFF a plant-minute after 8d, then the player presses AUTO under HEATER as
+       * 8e's notice says, at the first boiling reading on the SUBCOOLING MARGIN tile (under 1.5 degF), 14 plant-min later,
+       * and 1 plant-hour later. Each must COMPLETE the leg: AUTO recovers the margin from the boiling point. Before round 2
+       * the +14 min route stalled at step 11 and the +1 h route stranded silently at 10a (Tavg past 542 degF 32 min into
+       * step 10 with the margin rising, so the relation never came). INJECTIONS: TUNING_LOG 2026-12-19-develop-h. */
+      { id: 'heater_auto_at_boil', kind: 'undo, then recover', at: '#8', must_complete: true,
+        set: { policy: 'when', bound_s: 40000, on: [
+          { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
+          { p: 'subcooling_margin', ins: true, op: '<', v: 0.83, after_row: 4, after_row_s: 120, then_s: 0, cmd: { action: 'set_heater', auto: true } }] } },
+      { id: 'heater_auto_boil_14m', kind: 'undo, then recover late', at: '#8', must_complete: true,
+        set: { policy: 'when', bound_s: 40000, on: [
+          { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
+          { p: 'subcooling_margin', ins: true, op: '<', v: 0.83, after_row: 4, after_row_s: 120, then_s: 840, cmd: { action: 'set_heater', auto: true } }] } },
+      { id: 'heater_auto_boil_1h', kind: 'undo, then recover an hour late', at: '#8', must_complete: true,
+        set: { policy: 'when', bound_s: 40000, on: [
+          { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
+          { p: 'subcooling_margin', ins: true, op: '<', v: 0.83, after_row: 4, after_row_s: 120, then_s: 3600, cmd: { action: 'set_heater', auto: true } }] } },
       { id: 'heaters_on_entry', kind: 'press early', at: '#7', must_complete: true, row_hold: { step: 8, row: 2, min_s: 5 },
         set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', auto: true } }] } },
       /* 6a's inline recovery (2026-09-25, phase 2): "If AUTO is lit, press CLOSE." The dump pressed
@@ -2588,7 +2608,14 @@ function runJob(legId, routeId, mutId, ctx) {
         }
         if (w.from_text) { if (S.memo['v' + i] == null) return; w = Object.assign({}, w, { v: S.memo['v' + i] }); }
         var v = w.ins ? (s.instruments || {})[w.p] : pv(w.p);   // `ins`: the TILE's instrument, what the player reads
-        if (v != null && isFinite(v) && (w.op === '<' ? v < w.v : v > w.v)) {
+        var vOk = v != null && isFinite(v) && (w.op === '<' ? v < w.v : v > w.v);
+        /* `then_s` (#965 round 2): the player acts this many plant-seconds after the reading FIRST came true (a late
+         * response to the cue); the reading need not still hold when the press comes */
+        if (w.then_s != null) {
+          if (vOk && S.memo['c' + i] == null) S.memo['c' + i] = t();
+          vOk = S.memo['c' + i] != null && t() - S.memo['c' + i] >= w.then_s;
+        }
+        if (vOk) {
           S.memo['w' + i] = true; S.acts++; press(w.cmd);
           (out[cur].fired = out[cur].fired || []).push(cmdAction(w.cmd) + '@' + f(t() - S.t0, 0) + 's');
         }
