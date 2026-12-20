@@ -1040,15 +1040,15 @@
                    * than a Rewind in every case measured (#965 round 2). It arms when step 8 is checked off, so it is the watch still live in
                    * steps 11-14 after `heater_auto` retires; 2.778 C is 5 F (`subcooling_lost` clears above 2.8 C). */
                   { id: 'heatup.subcooled', from: 'step', until: 14, p: 'subcooling_c', op: '>', v: 2.778, grace_s: 30,
-                    kind: 'fixable', fix: 'Press AUTO under HEATER', hl: ['Pressurizer Heater — Auto'], expect: ['subcooling_low', 'subcooling_lost'],
-                    say: { learning: 'The coolant has reached its boiling point. The heaters in AUTO bring pressure back up and end the boiling.',
-                           industry: 'RCS saturated; subcooling lost. PZR heaters in AUTO restore pressure.' } },
+                    kind: 'fixable', fix: 'Press AUTO under HEATER', hl: ['Pressurizer Heater — Auto'], expect: ['subcooling_low'],
+                    say: { learning: 'The coolant is within 5 °F of boiling. The heaters in AUTO bring pressure back up and restore the margin.',
+                           industry: 'Subcooling margin below 5 °F; PZR heaters in AUTO restore pressure.' } },
                   /* The valve is opened early IN step 8 (8e says "Leave the accumulator valve shut until then"), so the watch rides step 8 from row 0
                    * (HX SPLIT, met on entry), not step 9, which cannot complete on drained tanks. One level test: nothing refills the tanks. */
                   { id: 'heatup.accum_floor', from: 0, until: 14, p: 'accumulator_volume_pct', op: '>=', v: 99.5, grace_s: 30,
-                    kind: 'rewind', expect: ['accum_aligned', 'pzr_level_high', 'pzr_level_dev_high', 'ltop_porv_lift', 'subcooling_lost'],
-                    say: { learning: 'The accumulator valve was opened while PRIMARY PRESSURE was under 665 psi, so the tanks emptied part of their water into the plant. Nothing on this board refills them.',
-                           industry: 'Accumulators discharged: isolation valves opened below cover-gas pressure (665 psi). No fill path modeled; the tanks stay below full.' } }],
+                    kind: 'rewind', expect: ['accum_aligned', 'pzr_level_high', 'pzr_level_dev_high', 'ltop_porv_lift'],
+                    say: { learning: 'PRIMARY PRESSURE fell under 665 psi with the accumulator valve open, so the tanks emptied part of their water into the plant. Nothing on this board refills them.',
+                           industry: 'Accumulators discharged: RCS pressure fell below cover-gas pressure (665 psi) with the isolation valves open. No fill path modeled; the tanks stay below full.' } }],
           accs: [
             /* HX SPLIT 0 %: the cold IC boots there (pwr2_engine, "a HOLD, not a cooldown"); a plant brought down by
              * pwr_cooldown arrives with it open, and the RHR heat exchanger then out-pulls pump heat: MEASURED, the chained
@@ -1215,8 +1215,8 @@
                   * this route. Typical: 100.00 % at this row. */
                  { cont: true, p: 'accumulator_volume_pct', op: '>=', v: 99.5, label: 'ACCUMULATORS reads 100 %',
                    strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 8,
-                     text: 'ACCUMULATORS reads below 100 %: the valve was opened while PRIMARY PRESSURE was under 665 psi, so the tanks emptied part of their water into the plant. Above 1615 psi the tanks must be lined up and filled (this sim asks for 100 %), and nothing on this board refills them. {rewind} Then leave the valve shut until PRIMARY PRESSURE reads 665 psi.',
-                     industry: 'ACCUMULATOR VOLUME BELOW LIMIT: isolation valves opened below cover-gas pressure. LCO 3.5.1 requires the accumulators OPERABLE (isolation valve open, contained volume within SR limits) in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Open the isolation valves only above cover-gas pressure.' } }],
+                     text: 'ACCUMULATORS reads below 100 %: PRIMARY PRESSURE fell under 665 psi with the valve open, so the tanks emptied part of their water into the plant. Above 1615 psi the tanks must be lined up and filled (this sim asks for 100 %), and nothing on this board refills them. {rewind} Then leave the valve shut until PRIMARY PRESSURE reads 665 psi.',
+                     industry: 'ACCUMULATOR VOLUME BELOW LIMIT: RCS pressure fell below cover gas with the isolation valves open. LCO 3.5.1 requires the accumulators OPERABLE (isolation valve open, contained volume within SR limits) in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Open the isolation valves only above cover-gas pressure.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
         /* THE TEMPERATURE IS IN THE LINE ITSELF *(OWNER, 2026-09-03, #619 item 15: "step 9 is
          * looking for a temperature that it does not specify")*. It was in `target` and in the
@@ -5202,7 +5202,7 @@
                      industry: 'ACCUMULATORS DISCHARGING: RCS pressure below cover gas with the isolation valves open; no fill path modeled. Close the isolation valves. Step 13 verifies accumulator volume: {rewind}' } }],
           /* WATCHDOG_SPEC §8: arms when step 7 is checked off; a late close has already emptied the tanks by then (133 plant-min of silence before 13c). */
           watch: [{ id: 'cooldown.accum_inventory', from: 'step', until: 13, p: 'accumulator_volume_pct', op: '>=', v: 99.5, grace_s: 30,
-                    kind: 'rewind', expect: ['accum_aligned', 'pzr_level_dev_high', 'pzr_level_high'],
+                    kind: 'rewind', expect: ['pzr_level_dev_high'],
                     say: { learning: 'PRIMARY PRESSURE fell under 665 psi before the accumulator valve was closed, so the tanks emptied part of their water into the plant. Nothing on this board refills them.',
                            industry: 'Accumulators partly discharged: isolation valves shut after RCS pressure fell below cover gas. No fill path modeled; the tanks stay below full.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },

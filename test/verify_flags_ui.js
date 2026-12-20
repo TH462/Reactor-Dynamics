@@ -948,6 +948,36 @@ function pinChannel(ch) {
     pdA.accel === 60 && pdB.accel === 1 && pdMet && pdB.info === 'The walkthrough set the speed to 1\u00d7 for the next action.',
     'row 0: ' + pdA.accel + '× "' + pdA.info + '" | row 1: ' + pdB.accel + '× "' + pdB.info + '" (step open ' + pdMet + ')');
 
+  /* ---- A STANDING WATCHDOG MESSAGE HOLDS THE STEP-ENTRY RAISE (watchdog round-2 critic): the walkthrough's auto speed-up on a new
+   * step must not carry the player past a broken watch. Fixture: a 60x wait row, `_watchNotice` overridden to a broken notice
+   * (the layer's own shape), read after 1.8 s (still 1x), then the override removed (recovered) and read again (60x).
+   * INJECTION (2026-12-20): the `watch_notice.state === 'broken' && want > cur` return in syncCklAutoSpeed removed -> the clock
+   * reads 60x while the watch is broken and this check goes red. */
+  b = await build('dev', WT2 + '&run=1&dev=1');
+  await b.page.evaluate(function () {
+    var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_pace_wd'; });
+    window.RD.MANUAL_PROCEDURES.pwr2 = P;
+    P.push({ id: 'zz_pace_wd', category: 'control', manual_ref: 'ZZ-14', title: 'Watch-hold speed probe',
+             purpose: 'Speed-line fixture.', from: 'hot_full_power',
+             steps: [{ text: 'Wait.', control: '(observe)', hold: 600, wait_first: true, wait_hint: false,
+                       cmd: { action: 'set_pressure_setpoint', mpa: 15.41 },
+                       accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the wait', wait_speed: 60 }] }] });
+    var ins = globalThis.RD.__dev.service().instructor;
+    ins._watchNotice = function () { return { id: 'zz.w', state: 'broken', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [], text: { learning: 'zz', industry: 'zz' } }; };
+  });
+  await openManualProcs(b.page).catch(function () {});
+  await b.page.click('#manualContent [data-checklist="zz_pace_wd"]', { timeout: 4000 }).catch(function () {});
+  await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
+  await b.page.waitForTimeout(1800);
+  var wdA = await paceRead();
+  await b.page.evaluate(function () { delete globalThis.RD.__dev.service().instructor._watchNotice; });
+  await b.page.waitForTimeout(1800);
+  var wdB = await paceRead();
+  await b.ctx.close();
+  ck('dev (pwr2): a standing (broken) watchdog message holds the step-entry speed-up at 1x; it applies once the watch recovers',
+    wdA.accel === 1 && wdB.accel === 60,
+    'broken: ' + wdA.accel + '× | recovered: ' + wdB.accel + '×');
+
   /* ---- A FINISHED STEP THE PLAYER SPED UP SAYS SO (layman 2026-12-20 b, S-3): the walkthrough handed the clock back to 1×
    * as cooldown step 11 ticked, the player's 600× press landed 1.5 s later, and #warpInfo stayed blank for 78 plant-minutes
    * beside a lit Continue. Fixture: one row, latched met the runtime's way (`accsState[0].met`), so the step awaits
