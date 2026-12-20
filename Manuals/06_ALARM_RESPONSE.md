@@ -33,8 +33,8 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 
 | Annunciator | Reclassified to Status when | Reads |
 |-------------|------------------------------|-------|
-| PZR PRESS LO (**A05**) | Mode 4 or 5 | *Pressurizer Pressure Low — expected, plant depressurized* |
-| PZR PRESS LO LO (**A06**) | Mode 4 or 5 | *Pressurizer Pressure Very Low — expected, plant depressurized* |
+| PZR PRESS LO (**A05**) | Mode 4 or 5 | *Pressurizer Pressure Low — expected below Hot Standby* |
+| PZR PRESS LO LO (**A06**) | Mode 4 or 5 | *Pressurizer Pressure Very Low — expected below Hot Standby* |
 | LO TAVG (**A29**) | Mode 4 or 5 | *Coolant Temperature Low — expected, plant is cold* |
 | TURB TRIP (**A22**) | Mode 4 or 5 | *Turbine Secured — no steam demand* |
 | RCP TRIP (**A19**) | pumps stopped **by the RCP handswitch** | *Reactor Coolant Pumps Secured* |

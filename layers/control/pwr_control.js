@@ -596,10 +596,14 @@
     // 0 hits in this lane's 43 documents; the workbench and backshop corpora were not on the machine to scan).
     { id: 'heatup_rate_high',   instrument: 'tavg_rate', direction: 'high', setpoint: 55.6,  clear_hold_s: 25, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Heatup Rate High (>100 °F/hr)',   label_industry: 'RCS HEATUP RATE HI' },
     { id: 'pzr_pressure_high', instrument: 'primary_pressure', direction: 'high',    setpoint: 15.86, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure High',       label_industry: 'PZR PRESS HI' },
+    /* "— expected below Hot Standby", was "— expected, plant depressurized" (layman 2026-12-20 b): the relabel lands at
+     * Mode 4 entry, MEASURED 257.2-257.3 plant-min into the cooldown walkthrough, 1916-1917 psia, Tavg 349.7 degF (routes
+     * harness: typical seeds 42 and 7, spray at 40 degF, spray_off_late) -- "depressurized" read false at 1916 psi. Not
+     * "plant cooling down": COLD_MODES also covers the heatup's Mode 5 and 4, where the plant is heating. */
     { id: 'pzr_pressure_low',  instrument: 'primary_pressure', direction: 'low',     setpoint: 14.82, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Low',        label_industry: 'PZR PRESS LO',
-      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected, plant depressurized', label_industry: 'PZR PRESS LO — EXPECTED' }] },
+      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected below Hot Standby', label_industry: 'PZR PRESS LO — EXPECTED' }] },
     { id: 'pzr_pressure_lolo', instrument: 'primary_pressure', direction: 'low',     setpoint: 12.41, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Very Low',   label_industry: 'PZR PRESS LO LO',
-      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Very Low — expected, plant depressurized', label_industry: 'PZR PRESS LO LO — EXPECTED' }] },
+      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Very Low — expected below Hot Standby', label_industry: 'PZR PRESS LO LO — EXPECTED' }] },
     // LTOP LIFT (#854, owner 2026-12-12: "What if we put a message in the alarm panel when it
     // lifts?"). The SAME open indication as PORV OPEN, split on `ltop_lift` (an instrument — HR1):
     // the LTOP controller itself is commanding the valve open (armed AND the controller's demand,
