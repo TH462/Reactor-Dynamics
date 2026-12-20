@@ -75,7 +75,7 @@ var only = process.argv[2] || null;
  * boundary would make part B repay the whole replay just to rebuild it; 2ai.1 moved to sit next
  * to REPLAY_TRIP instead (immediately after section 1, still gated on `!only`) rather than the
  * boundary moving. Nothing else depends across the boundary — grepped before the split. */
-var PART = globalThis.__PWR2_CHECKLIST_PART || 0;      // 0 = A (default), 1 = B, 2 = C, 3 = D, 4 = E, 5 = F, 6 = G
+var PART = globalThis.__PWR2_CHECKLIST_PART || 0;      // 0 = A (default), 1 = B, 2 = C, 3 = D, 4 = E, 5 = F, 6 = G, 7 = H
 var ALL = process.argv.indexOf('--all') >= 0;
 var RUN_A = ALL || PART === 0;
 var RUN_B = ALL || PART === 1;          // part B also owns the small trailing sections (2mn, 2mo, 12, 2ai.2-7, 2aq: ~16 s)
@@ -87,8 +87,8 @@ var RUN_E = ALL || PART === 4;          // part E: three section-1 replay legs, 
  * two cheap injections, the static checks and 2ai.1 (the two scram legs, shutdown and tmi2_meltdown, stay in A). */
 var E_LEGS = ['pwr_heatup', 'pwr_startup', 'pwr_lower_power'];
 function LEG_HERE(id) { return ALL || (PART === 4 ? E_LEGS.indexOf(id) >= 0 : E_LEGS.indexOf(id) < 0); }
-var RUN_LIVE = ALL || PART === 1 || PART === 2 || PART === 5 || PART === 6;        // the section-2 shell, entered by B, C, F and G alike
-var RUNNER_NAME = 'run_checklist_pwr2' + (ALL ? '' : ['', '_b', '_c', '_d', '_e', '_f', '_g'][PART]);
+var RUN_LIVE = ALL || PART === 1 || PART === 2 || PART === 5 || PART === 6 || PART === 7;        // the section-2 shell, entered by B, C, F, G and H alike
+var RUNNER_NAME = 'run_checklist_pwr2' + (ALL ? '' : ['', '_b', '_c', '_d', '_e', '_f', '_g', '_h'][PART]);
 
 /* THE THREE-WAY SPLIT (2026-10-14, CI run 38670341210): part B alone took 1789 s on CI (30-min shard
  * step budget, 3 lanes) after section 2aq landed. MEASURED solo (one process, nothing else heavy):
@@ -107,7 +107,8 @@ var PART_C_GROUPS = ['2t', '2ag', '2ah', '2al', '2ae', '2j'];
 /* PART G (2026-12-20, run_ci_shards after CI run 50647229384: part F alone 2152 s CI, over the 1890 s line). MEASURED local (RD_GTIME=1, F
  * with 2o + 2i, beside two other runners): 2i 425.3 s, 2o 67.2 s -- 2i has grown ~9x since the 46.4 s above and is most of F. F keeps 2i
  * alone; G takes 2o, 2am, 2p. Whole groups only; no check changed. */
-var PART_F_GROUPS = ['2i'];
+var PART_F_GROUPS = ['2i', '2i_f34'];
+var PART_H_GROUPS = ['2i_f2'];   /* PART H (2026-12-20): 2i's F2 fall, 263.5 of F's 447 s local, ~1460 s of its 2467 s CI wall */
 var PART_G_GROUPS = ['2o', '2am', '2p'];
 var PART_B_GROUPS = ['2a', '2b', '2c', '2xo', '2d', '2d2', '2e', '2f', '2g', '2h', '2k', '2l', '2l2',
   '2m', '2n', '2q', '2r', '2s', '2u', '2v', '2w', '2x2', '2y', '2z', '2aa', '2ab', '2ad',
@@ -118,13 +119,14 @@ var PART_B_GROUPS = ['2a', '2b', '2c', '2xo', '2d', '2d2', '2e', '2f', '2g', '2h
   PART_C_GROUPS.forEach(function (g) { claimed[g] = (claimed[g] || 0) + 1; });
   PART_F_GROUPS.forEach(function (g) { claimed[g] = (claimed[g] || 0) + 1; });
   PART_G_GROUPS.forEach(function (g) { claimed[g] = (claimed[g] || 0) + 1; });
+  PART_H_GROUPS.forEach(function (g) { claimed[g] = (claimed[g] || 0) + 1; });
   var used = {};
   var m, re = /[S]EL[(]'([^']+)'[)]/g, src = fs.readFileSync(__filename, 'utf8');
   src = src.slice(src.lastIndexOf('/* END OF THE SPLIT' + ' TABLES */'));   // only the gated sites below the tables
   while ((m = re.exec(src))) used[m[1]] = (used[m[1]] || 0) + 1;
   Object.keys(used).forEach(function (g) {
     if (!claimed[g]) throw new Error('run_checklist_pwr2: group ' + g + ' is claimed by NO part');
-    if (claimed[g] > 1) throw new Error('run_checklist_pwr2: group ' + g + ' is claimed by more than one of parts B, C, F, G');
+    if (claimed[g] > 1) throw new Error('run_checklist_pwr2: group ' + g + ' is claimed by more than one of parts B, C, F, G, H');
     if (used[g] > 1) throw new Error('run_checklist_pwr2: group ' + g + ' is gated at ' + used[g] + ' sites');
   });
   Object.keys(claimed).forEach(function (g) {
@@ -137,7 +139,7 @@ function GT_FLUSH() {
   GT_LAST = null;
 }
 function SEL(id) {
-  var run = ALL || (PART === 2 ? PART_C_GROUPS.indexOf(id) >= 0 : PART === 5 ? PART_F_GROUPS.indexOf(id) >= 0 : PART === 6 ? PART_G_GROUPS.indexOf(id) >= 0 : PART === 1 && PART_B_GROUPS.indexOf(id) >= 0);
+  var run = ALL || (PART === 2 ? PART_C_GROUPS.indexOf(id) >= 0 : PART === 5 ? PART_F_GROUPS.indexOf(id) >= 0 : PART === 6 ? PART_G_GROUPS.indexOf(id) >= 0 : PART === 7 ? PART_H_GROUPS.indexOf(id) >= 0 : PART === 1 && PART_B_GROUPS.indexOf(id) >= 0);
   if (process.env.CK_GRP) run = run && process.env.CK_GRP.split(',').indexOf(id) >= 0;   /* a debugging knob (develop-l): only the named groups; never a baseline */
   if (run) { GT_FLUSH(); GT_LAST = id; GT_T0 = Date.now(); }
   return run;
@@ -721,7 +723,12 @@ if (!only && RUN_LIVE) {
    *
    * Three claims, and the middle one is the one that matters: dropping out is not enough on
    * its own, because the player's next act is to press the speed button again. */
-  if (SEL('2i')) (function () {
+  /* Three groups since 2026-12-20 (run_ci_shards: group 2i alone was part F's 2467 s CI wall). MEASURED local (F solo, 447 s): the rising half +
+   * F1 + its release 46.8 s ('2i'), F2 (SI armed, falls on to ~1100 psia) 263.5 s ('2i_f2'), F3 55.2 + F4 81.6 = 136.8 s ('2i_f34'). Same
+   * checks, same text; the three flags are all read before the first fall so SEL's GTIME label lands on the last one called. */
+  var S2I = SEL('2i'), S2IB = SEL('2i_f34'), S2IC = SEL('2i_f2');
+  if (S2I || S2IB || S2IC) (function () {
+    if (S2I) (function () {
     var svc = mkSvc('cold_shutdown');
     var s = null; for (var i = 0; i < 4; i++) s = svc.tick();
     svc.handleCommand({ action: 'set_rcp', running: true });
@@ -754,6 +761,7 @@ if (!only && RUN_LIVE) {
        freed === null && svc.timeAcceleration === 600,
        'valve ' + s.true_state.accumulator_valve_open + ' · hold ' +
        JSON.stringify(s.true_state.speed_hold) + ' · accel ' + svc.timeAcceleration);
+    })();
 
     /* THE FALLING HALF (#965 strand sweep): the cooldown walks DOWN through the window with the valve OPEN, and a late
      * isolation lets the tanks discharge below the cover gas (MEASURED: 480 plant-s late 95.96 %, 600 s 82.9 %; nothing
@@ -788,6 +796,7 @@ if (!only && RUN_LIVE) {
       r.svc = sv; return r;
     }
     var hi = (RD.pwr2.eccs.ACC.admin_lock_psig + 14.7);
+    if (S2I) (function () {
     var F1 = fall(true, false);
     ck('...the FALLING half: SI blocked, valve open, pressure falling through the window drops the clock (#965)',
        !!F1.held && F1.held.metadata.time_acceleration === 1 && /isolate/.test(F1.why || '') && F1.atP <= hi && F1.atP >= hi - 25 &&
@@ -800,10 +809,14 @@ if (!only && RUN_LIVE) {
       ck('...and releases once the valve is shut', !s1.true_state.speed_hold && fr1 === null && F1.svc.timeAcceleration === 60,
          'hold ' + JSON.stringify(s1.true_state.speed_hold) + ' · accel ' + F1.svc.timeAcceleration);
     }
+    })();
+    if (S2IC) (function () {
     var F2 = fall(false, false);
     /* the SI the test leaves armed actuates on the way down (low pressure) and its injection stops the fall near 1100 psia */
     ck('...but NOT with SI armed (a LOCA: the tanks are meant to inject), 500 psi and more into the window',
        !F2.held && F2.minP < hi - 500, F2.held ? ('held at ' + F2.atP.toFixed(0) + ' psia: "' + F2.why + '"') : 'no hold down to ' + F2.minP.toFixed(0) + ' psia');
+    })();
+    if (S2IB) (function () {
     var F3 = fall(true, true);
     ck('...and NOT after the heatup armed the tanks inside the window (cold_shutdown, opened in the window, then the relief valve opened by hand)',
        !F3.held && F3.minP < 700, (F3.held ? ('held at ' + F3.atP.toFixed(0) + ' psia: "' + F3.why + '"') : 'no hold down to ' + F3.minP.toFixed(0) + ' psia') + ', peak after arming ' + F3.maxP.toFixed(0) + ' psia');
@@ -815,6 +828,7 @@ if (!only && RUN_LIVE) {
     ck('...and NOT after the heatup armed them in the window, climbed past its top and dipped back (SI still blocked below P-11)',
        !F4.held && F4.maxP > hi && F4.minAfterTop < hi - 25,
        (F4.held ? ('held at ' + F4.atP.toFixed(0) + ' psia: "' + F4.why + '"') : 'no hold down to ' + F4.minAfterTop.toFixed(0) + ' psia after the peak') + ', peak ' + F4.maxP.toFixed(0) + ' psia, top ' + hi.toFixed(0));
+    })();
   })();
 
   /* 2j. THE HOLD IS LATCHED, AND THE CHECKLIST ASKS FOR THE VALVE WHILE IT STANDS (owner
