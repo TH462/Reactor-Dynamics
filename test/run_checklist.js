@@ -1044,6 +1044,148 @@ head('pair series are on the walkthrough chart they draw');
      seen + ' row(s); ' + (bad.length ? 'PULSES WITHDRAW: ' + bad.join(', ') : 'none pulse it'));
 })();
 
+/* ---------------------------------------------------------------- #965
+ * A PRESS IS EVIDENCE ONLY FOR THE SETTING IT CHOSE, and A ROW THE PLANT CAN NO LONGER MEET SAYS SO (player report
+ * mxtp0xvr, 2026-12-19: heatup 8d "AUTO lit under HEATER" ticked on an OFF press, the heaters stayed off, the loop
+ * boiled, and 10a could never be met with nothing said). Injections: INJECT=ckl_sense_unclassified adds a pool cmd
+ * action nobody classified (-> the classification check reds); the sense, 8d and strand checks were proven by running
+ * this file against develop's instructor_layer.js (see TUNING_LOG 2026-12-19-develop-h). */
+head('#965 — a press is evidence only for the sense it chose; the strand notice');
+(function () {
+  var IL = RD.InstructorLayer, bare = Object.create(IL.prototype);
+  /* (1) every cmd action the PWR pool uses has been DECIDED: sensed, on/off, keyed, or declared sense-free */
+  if (process.env.INJECT === 'ckl_sense_unclassified') RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_unclassified', steps: [{ text: 'x', cmd: { action: 'zz_new_switch', on: true } }] });
+  var acts = {}, unk = [];
+  RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { (p.steps || []).forEach(function (st) {
+    [st.cmd].concat((st.accs || []).map(function (e) { return e && e.cmd; })).forEach(function (c) {
+      if (!c) return; var a = typeof c === 'string' ? c : c.action; acts[a] = 1; });
+  }); });
+  Object.keys(acts).forEach(function (a) { if (!(IL.cmdSenseClass && IL.cmdSenseClass(a))) unk.push(a); });
+  ck('every cmd action in the PWR pool is classified for its sense (sense / on-off / keyed / none)', unk.length === 0 && Object.keys(acts).length > 20,
+     Object.keys(acts).length + ' actions; ' + (unk.length ? 'UNCLASSIFIED: ' + unk.join(', ') : 'all classified'));
+  if (process.env.INJECT === 'ckl_sense_unclassified') RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (2) the sense discriminates and the magnitude does not, on every multi-setting action the pool's cmds use */
+  var PAIRS = [
+    ['heater AUTO step, OFF press', { action: 'set_heater', auto: true }, { action: 'set_heater', power_pct: 0 }, false],
+    ['heater AUTO step, MANUAL press', { action: 'set_heater', auto: true }, { action: 'set_heater', power_pct: 50 }, false],
+    ['heater OFF step, MANUAL 30 % press', { action: 'set_heater', power_pct: 0 }, { action: 'set_heater', power_pct: 30 }, false],
+    ['heater OFF step, typed 0 % press (magnitude 0 is OFF)', { action: 'set_heater', power_pct: 0 }, { action: 'set_heater', pct: 0 }, true],
+    ['spray AUTO step, SHUT press', { action: 'set_spray', auto: true }, { action: 'set_spray', pct: 0 }, false],
+    ['spray SHUT step (open:false), board SHUT press (pct 0)', { action: 'set_spray', open: false }, { action: 'set_spray', pct: 0 }, true],
+    ['spray SHUT step, MANUAL 40 % press', { action: 'set_spray', open: false }, { action: 'set_spray', pct: 40 }, false],
+    ['ECCS AUTO step, START press', { action: 'set_hpi', auto: true }, { action: 'set_hpi', active: true }, false],
+    ['ECCS STOP step, AUTO press', { action: 'set_hpi', active: false }, { action: 'set_hpi', auto: true }, false],
+    ['ECCS START step, START press', { action: 'set_hpi', active: true }, { action: 'set_hpi', active: true }, true],
+    ['AFW motor-pump START step, turbine-pump START press', { action: 'set_afw', active: true, pump: 'mdafw' }, { action: 'set_afw', active: true, pump: 'tdafw' }, false],
+    ['AFW STOP step, STOP press', { action: 'set_afw', active: false }, { action: 'set_afw', active: false }, true],
+    ['steam dump AUTO step, CLOSE press', { action: 'set_steam_dump', mode: 'auto' }, { action: 'set_steam_dump', mode: 'closed' }, false],
+    ['steam dump CLOSE step, MANUAL press', { action: 'set_steam_dump', mode: 'closed' }, { action: 'set_steam_dump', mode: 'manual', pct: 0 }, false],
+    ['letdown OPEN step, SHUT press', { action: 'set_letdown', open: true }, { action: 'set_letdown', open: false }, false],
+    ['AFW block OPEN step, SHUT press', { action: 'set_afw_block', open: true }, { action: 'set_afw_block', open: false }, false],
+    ['boron setpoint step, another channel', { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 855 }, { action: 'set_auto_setpoint', channel_id: 'afw_level', value: 855 }, false],
+    ['boron setpoint step, another value (a magnitude)', { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 855 }, { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }, true],
+    ['load target step, another value (a magnitude)', { action: 'set_load_target', mwe: 30 }, { action: 'set_load_target', mwe: 50 }, true]];
+  PAIRS.forEach(function (q) {
+    var got = bare._cmdEvidence(q[1], q[2]);
+    ck('sense: ' + q[0] + ' — ' + (q[3] ? 'IS' : 'is NOT') + ' evidence', got === q[3], JSON.stringify(q[1]) + ' vs ' + JSON.stringify(q[2]) + ' -> ' + got);
+  });
+  /* (3) LIVE, the reported row: heatup 8d on a hot plant (8c met on arrival). OFF leaves it unmet; AUTO ticks it. */
+  var sv = new RD.SimulationService({ seed: 42, plant_id: 'pwr2', initial_state: 'hot_zero_power' }); sv.running = true;
+  sv.tick(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' });
+  for (var k = 0; k < 7; k++) { sv.handleCommand({ action: 'checklist_check', index: k }); sv.tick(); }
+  sv.handleCommand({ action: 'set_rhr_hx', pct: 0 }); sv.handleCommand({ action: 'set_heater', power_pct: 0 });
+  var sn = run(sv, 20), c8 = ckl(sn);
+  var pre = c8 && c8.step_index === 7 && c8.accs[0].met && c8.accs[1].met && c8.accs[2].met && !c8.accs[3].met;
+  sv.handleCommand({ action: 'set_heater', power_pct: 0 }); sn = run(sv, 3); c8 = ckl(sn);
+  var offMet = !!(c8 && c8.accs[3].met), lampOff = !(sn.control_state && sn.control_state.heater_auto);
+  ck('heatup 8d: an OFF press with 8d live leaves "AUTO lit under HEATER" unmet', pre && !offMet && lampOff,
+     'on arrival 8a-8c met: ' + pre + '; after OFF 8d met ' + offMet + ', AUTO lamp ' + (lampOff ? 'dark' : 'lit'));
+  sv.handleCommand({ action: 'set_heater', auto: true }); sn = run(sv, 3); c8 = ckl(sn);
+  ck('heatup 8d: the AUTO press ticks it', !!(c8 && c8.accs[3].met), '8d met ' + !!(c8 && c8.accs[3].met));
+  /* (4) the authored strands: 10a and 8e's margin row name a boiling loop and a Rewind target before them */
+  var hu = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0];
+  var st10 = hu.steps[9].accs[0].strand, st8 = hu.steps[7].accs[5] && hu.steps[7].accs[5].strand, all = [];
+  RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { (p.steps || []).forEach(function (st, i) { (st.accs || []).forEach(function (e) {
+    if (e && e.strand) all.push({ ok: e.strand.rewind_to >= 1 && e.strand.rewind_to <= i + 1 && /\{rewind\}/.test(e.strand.text || '') && /\{rewind\}/.test(e.strand.industry || ''), at: p.id + '#' + (i + 1) }); }); }); });
+  ck('heatup 10a and 8e carry a boiling-loop strand (SUBCOOLING MARGIN under 1.5 °F) naming steps 8 and 7; every strand names a step at or before its own and a {rewind} slot',
+     !!st10 && st10.p === 'subcooling_c' && st10.op === '<' && st10.v <= 0.84 && st10.rewind_to === 8 && !!st8 && st8.p === 'subcooling_c' && st8.rewind_to === 7 &&
+     all.length >= 2 && all.every(function (x) { return x.ok; }), all.map(function (x) { return x.at + (x.ok ? '' : ' BAD'); }).join(', '));
+  ck('heatup 8e: PRIMARY PRESSURE at 665 psi does not complete the step without SUBCOOLING MARGIN above 20 °F (a graded cont row)',
+     !!hu.steps[7].accs[5] && hu.steps[7].accs[5].cont && hu.steps[7].accs[5].p === 'subcooling_c' && hu.steps[7].accs[5].op === '>' && Math.abs(hu.steps[7].accs[5].v - 11.11) < 0.01,
+     JSON.stringify(hu.steps[7].accs[5] && { p: hu.steps[7].accs[5].p, op: hu.steps[7].accs[5].op, v: hu.steps[7].accs[5].v }));
+  /* (5) LIVE, the notice: a synthetic row that can never be met, its strand on the heater lamp so the test can light it */
+  RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_strand', category: 'control', title: 'strand', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Look.' },
+    { text: 'Wait.', accs: [{ p: 'power_pct', op: '>', v: 1000, label: 'never',
+      strand: { p: 'heater_auto', op: '<', v: 1, rewind_to: 1, text: 'Stuck here. {rewind}', industry: 'STUCK. {rewind}' } }] }] });
+  var sv2 = mkService(); sv2.tick();
+  sv2.handleCommand({ action: 'set_heater', auto: true }); run(sv2, 3);
+  sv2.handleCommand({ action: 'start_checklist', procedure_id: 'zz_strand' }); run(sv2, 3);
+  sv2.handleCommand({ action: 'checklist_check', index: 0 }); var s5 = run(sv2, 10), c5 = ckl(s5);
+  var quiet = c5 && c5.step_index === 1 && c5.strand_notice === null;
+  sv2.handleCommand({ action: 'set_heater', power_pct: 0 }); s5 = run(sv2, 10); c5 = ckl(s5);
+  var nt = c5 && c5.strand_notice, msg = s5.instructor && s5.instructor.message, ml = msg && (msg.learning || msg.text || JSON.stringify(msg));
+  ck('strand: the condition lights the notice — row still unmet, step unmoved, Rewind press count read off the ring, the instructor says it',
+     quiet && !!nt && nt.row === 0 && nt.presses === 1 && nt.to_step === 1 && !c5.accs[0].met && c5.step_index === 1 && /Stuck here\. Press ⏪ Rewind step once to go back to the start of step 1\./.test(JSON.stringify(msg) || ''),
+     'quiet before ' + quiet + '; notice ' + JSON.stringify(nt) + '; message ' + String(ml).slice(0, 90));
+  sv2.handleCommand({ action: 'set_heater', auto: true });
+  var t0 = s5.metadata.sim_time; s5 = run(sv2, 50); var held = !!ckl(s5).strand_notice, tH = s5.metadata.sim_time - t0;
+  var guard = 0; while (ckl(s5).strand_notice && guard++ < 2000) s5 = svc2tick(sv2);
+  var tC = s5.metadata.sim_time - t0;
+  ck('strand: once lit it holds through a brief recovery and clears 30 plant-s after the condition goes false (no blinking banner)',
+     held && !ckl(s5).strand_notice && tC >= 29.9 && tC < 40, 'still lit ' + tH.toFixed(1) + ' s after recovery: ' + held + '; cleared at ' + tC.toFixed(1) + ' s');
+  sv2.handleCommand({ action: 'set_heater', power_pct: 0 }); s5 = run(sv2, 10);
+  var litAgain = !!ckl(s5).strand_notice;
+  sv2.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s5 = run(sv2, 2); c5 = ckl(s5);
+  ck('strand: the named Rewind lands on the named step and takes the notice down', litAgain && c5.step_index === 0 && !c5.strand_notice,
+     'lit before ' + litAgain + '; after Rewind step ' + (c5.step_index + 1) + ', notice ' + JSON.stringify(c5.strand_notice));
+  RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (6) #965 round 2 (critic LOW 2): a notice naming TWO presses survives the first. The restore lands on a checkpoint that
+   * carries no message; the instructor says how many presses are left until the ring reaches the named step, then goes quiet.
+   * INJECTION ckl_strand_nocarry: the carry is dropped at loadState -> the "once more" check reds. */
+  RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_strand2', category: 'control', title: 'strand2', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Look.' }, { text: 'Look again.' },
+    { text: 'Wait.', accs: [{ p: 'power_pct', op: '>', v: 1000, label: 'never',
+      strand: { p: 'heater_auto', op: '<', v: 1, rewind_to: 1, text: 'Stuck here. {rewind}', industry: 'STUCK. {rewind}' } }] }] });
+  var sv3 = mkService(); sv3.tick(); sv3.handleCommand({ action: 'set_heater', auto: true }); run(sv3, 3);
+  sv3.handleCommand({ action: 'start_checklist', procedure_id: 'zz_strand2' }); run(sv3, 3);
+  sv3.handleCommand({ action: 'checklist_check', index: 0 }); run(sv3, 3);
+  sv3.handleCommand({ action: 'checklist_check', index: 1 }); run(sv3, 3);
+  sv3.handleCommand({ action: 'set_heater', power_pct: 0 }); var s6 = run(sv3, 10), c6 = ckl(s6);
+  var twice = c6 && c6.step_index === 2 && c6.strand_notice && c6.strand_notice.presses === 2 && /Rewind step twice to go back to the start of step 1/.test(JSON.stringify(s6.instructor.message || ''));
+  if (process.env.INJECT === 'ckl_strand_nocarry') sv3.instructor._strandLit = null;
+  sv3.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s6 = run(sv3, 3); c6 = ckl(s6);
+  var m1 = JSON.stringify(s6.instructor.message || null);
+  var once = c6 && c6.step_index === 1 && /Press ⏪ Rewind step once more to go back to the start of step 1\./.test(m1);
+  sv3.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s6 = run(sv3, 3); c6 = ckl(s6);
+  var m2 = JSON.stringify(s6.instructor.message || null), quiet0 = c6 && c6.step_index === 0 && !/Rewind step/.test(m2);
+  ck('strand: a notice naming two presses survives the first ("once more" on the step between) and goes quiet on the named step',
+     !!twice && !!once && !!quiet0, 'twice at step 3 ' + !!twice + '; after press 1 step ' + (c6 ? '' : '?') + ' message ' + m1.slice(0, 90) + '; after press 2 quiet ' + !!quiet0);
+  RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (7) #965 round 2: a row-level `overtaken` with `and` arms only when every clause holds (heatup 10a stands down for a plant
+   * past 542 degF only on a subcooled loop). INJECTION ckl_overtaken_noand: the `and` clauses ignored -> the first row
+   * overtakes on its main condition alone and the check reds. */
+  RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_ot_and', category: 'control', title: 'ot', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Look.' },
+    { text: 'Wait.', ordered: false, accs: [
+      { p: 'power_pct', op: '>', v: 1000, label: 'never A', overtaken: { p: 'heater_auto', op: '>', v: 0, and: [{ p: 'power_pct', op: '>', v: 1000 }], label: 'x' } },
+      { p: 'power_pct', op: '>', v: 1000, label: 'never B', overtaken: { p: 'heater_auto', op: '>', v: 0, and: [{ p: 'power_pct', op: '>', v: -1 }], label: 'y' } }] }] });
+  if (process.env.INJECT === 'ckl_overtaken_noand') RD.MANUAL_PROCEDURES.pwr2[RD.MANUAL_PROCEDURES.pwr2.length - 1].steps[1].accs[0].overtaken.and = [];
+  var sv4 = mkService(); sv4.tick(); sv4.handleCommand({ action: 'set_heater', auto: true }); run(sv4, 3);
+  sv4.handleCommand({ action: 'start_checklist', procedure_id: 'zz_ot_and' }); run(sv4, 3);
+  sv4.handleCommand({ action: 'checklist_check', index: 0 }); var s7 = run(sv4, 10), c7 = ckl(s7);
+  ck('overtaken `and`: a row whose `and` clause fails is NOT stood down; one whose clauses all hold is',
+     c7 && c7.step_index === 1 && !c7.accs[0].met && c7.accs[1].met && !!c7.accs[1].overtaken,
+     c7 ? 'row A met ' + c7.accs[0].met + ', row B met ' + c7.accs[1].met + ' overtaken ' + !!c7.accs[1].overtaken : 'no checklist');
+  RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (8) the authored 10a relief: tavg past 542 degF AND margin above the 8e 20 degF threshold */
+  var ot10 = hu.steps[9].accs[0].overtaken;
+  ck('heatup 10a stands down for a plant already past 542 °F only with SUBCOOLING MARGIN above 20 °F (the boiling strand stays authoritative)',
+     !!ot10 && ot10.p === 'tavg_c' && ot10.op === '>' && Math.abs(ot10.v - 283) < 0.01 && (ot10.and || []).length === 1 && ot10.and[0].p === 'subcooling_c' && ot10.and[0].op === '>' && Math.abs(ot10.and[0].v - 11.11) < 0.01,
+     JSON.stringify(ot10 && { p: ot10.p, v: ot10.v, and: ot10.and }));
+  function svc2tick(sv) { return sv.tick() || sv.assembleSnapshot(); }
+})();
+
 // ---------------------------------------------------------------- summary
 console.log('\n' + B + '──────────' + X);
 var ok = passed === total;

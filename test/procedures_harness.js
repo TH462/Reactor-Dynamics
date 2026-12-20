@@ -325,7 +325,8 @@
       function otTick(s) {
         (st.accs || []).forEach(function (en, j) {
           if (!en || !en.overtaken || !en.overtaken.p || otLatched[j] || (ordMet && ordMet[j])) return;
-          var hit = pred(s, en.overtaken) || (en.overtaken.or || []).some(function (q) { return pred(s, q); });
+          var hit = (pred(s, en.overtaken) || (en.overtaken.or || []).some(function (q) { return pred(s, q); })) &&
+                    (en.overtaken.and || []).every(function (q) { return pred(s, q); });   /* `and` (#965 round 2), as in _gradeAccs */
           if (en.overtaken.arises) { if (!hit) otClear[j] = true; else if (!otClear[j]) hit = false; }
           otStreak[j] = hit ? otStreak[j] + 1 : 0;
           var unblocked = !ordMet || ordMet.slice(0, j).every(Boolean);

@@ -122,6 +122,18 @@
    * light the board, 3600x: no drop in 4140 plant-s, injection included. Read off the annunciator
    * (Hard Rule 1); a step's `expect_alarms` and an authored speed silence it as any alarm. */
   var ANY_BOARD_ALARMS = { hpi_active: true };
+  /* ...AND SO DOES ANY NEW CRITICAL ALARM (#965, player report mxtp0xvr). The quiet-board rule let a lit board swallow
+   * every later arrival, and a shut-down plant keeps its board lit for whole legs: from 350 degF the heatup's Mode 3
+   * reclassification stands low_tavg, pzr_pressure_low and turbine_trip as warnings, so COOLANT BOILING (critical,
+   * 15,022 plant-s) rode 600x for 1.7 plant-hours, through a solid pressurizer, with nothing dropping the clock
+   * (MEASURED, develop a561d8dc). The coordinator's sweep (seed 42) found the board lit for startup 1-15, cooldown 1-9
+   * and heatup 9-14, and ten critical alarms that could never drop WARP there. A critical is the plant's own "act
+   * now", read as the kernel reports it after the mode reclassification, so a tile Mode 4-5 calls status is not one.
+   * A WARNING arriving on a lit board still rides (#655's reason stands for those). A step that causes a critical on
+   * purpose declares it in `expect_alarms` and is not interrupted (`_stepExpectsAlarm`). */
+  var ANY_BOARD_PRIORITIES = { critical: true };
+  /* ANY_BOARD_ALARMS above is subsumed while hpi_active is critical (pwr_control.js); kept so a reclassification of that
+   * tile cannot silently take safety injection's drop away. */
   // Rate thresholds, per SIM second. These are `_isRapidChange`'s own numbers restated as
   // rates: 1.0 % per 0.5 s and 0.14 MPa (20 psi) per 0.5 s.
   var RAPID_POWER_PCT_PER_S = 2.0;
@@ -1172,6 +1184,21 @@
     return (cs && cs.procedure_id === ck.procedure_id && cs.idx >= 0) ? cs.idx : -1;
   };
 
+  /* THE STEP EACH SUCCESSIVE "REWIND STEP" PRESS LANDS ON (0-based), first press first (#965: the strand notice says
+   * how many presses reach the step it names). Press k restores checkpoints[length - 1 - k] — the button restores
+   * [length - 2] and truncates the ring to it, so the next press restores the one under it. Stops at the first
+   * checkpoint that is not this procedure's. [] unless the button is ready. */
+  SimulationService.prototype._checklistRewindRing = function () {
+    if (!this._checklistRewindReady()) return [];
+    var pid = this.instructor.checklist.procedure_id, out = [];
+    for (var j = this.checkpoints.length - 2; j >= 0; j--) {
+      var cs = this.checkpoints[j] && this.checkpoints[j].instructor && this.checkpoints[j].instructor.checklist;
+      if (!cs || cs.procedure_id !== pid || !(cs.idx >= 0)) break;
+      out.push(cs.idx);
+    }
+    return out;
+  };
+
   SimulationService.prototype._serviceInstructorRequests = function () {
     var i = this.instructor;
     if (i.consumeCheckpointRequest && i.consumeCheckpointRequest()) this._pushCheckpoint();
@@ -1276,7 +1303,7 @@
      * 17-18). Answered HERE rather than at the one call site that matters, because
      * assembleSnapshot() builds an instructor block of its own and is called standalone —
      * a value written once per tick would ride out of those calls stale. */
-    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget());
+    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing());
     return this.instructor.getSnapshotBlock
       ? this.instructor.getSnapshotBlock()
       : this.instructor.getMessage();
@@ -1525,7 +1552,7 @@
       var wasClear = !prevState[a.id] || prevState[a.id] === 'clear';
       if (!wasClear || a.state !== 'active_unacknowledged') continue;
       if (!ALARM_DROP_PRIORITIES[a.priority]) continue;
-      if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id]) continue;
+      if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority]) continue;
       if (this._stepExpectsAlarm(a)) continue;      // the active walkthrough step declared it
       return a;
     }
