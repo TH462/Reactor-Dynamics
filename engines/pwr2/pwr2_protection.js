@@ -1237,7 +1237,7 @@
      * setpoint [sourced]; clear at 3.5 % [open, anti-chatter — the source names no deadband].
      * The band alone was never enough: the MARGIN's noise is ~1.1 points sigma (MEASURED #966,
      * hot full power — both the delta-T and the computed setpoint carry noise), so the half
-     * point bridged nothing and one 0.1 s sample still asserted. Since #966 the assert also
+     * point bridged nothing and one protection step (0.02 s at 1x) still asserted. Since #966 the assert also
      * needs DT_APPROACH.hold_s continuously in the band (see DT_APPROACH). */
     /* PER FUNCTION, HELD (#966). Each row keeps its own bistable so the board's two tiles
      * (OTΔT / OPΔT ROD STOP) can read the engine's own answer instead of recomputing it;
@@ -1256,9 +1256,12 @@
       if (!of.armed) { dOn = false; pr.dt_held[of.id] = 0; }
       else if (dOn) { if (of.value < of.setpoint - DT_APPROACH.clear_frac) dOn = false; }
       else {
-        pr.dt_held[of.id] = (of.value >= of.setpoint - DT_APPROACH.assert_frac)
+        /* The hold count is compared only WHILE IN THE BAND (#966 critic MEDIUM-1): compared out of
+         * band, a hold_s of 0 met `0 >= 0` on every step and the stop stood permanently. */
+        var inBand = of.value >= of.setpoint - DT_APPROACH.assert_frac;
+        pr.dt_held[of.id] = inBand
           ? (pr.dt_held[of.id] || 0) + (dt > 0 ? dt : 0) : 0;
-        if (pr.dt_held[of.id] >= DT_APPROACH.hold_s - 1e-9) dOn = true;
+        if (inBand && pr.dt_held[of.id] >= DT_APPROACH.hold_s - 1e-9) dOn = true;
       }
       if (dOn) pr.dt_held[of.id] = 0;
       pr.dt_stop[of.id] = dOn;

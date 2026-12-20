@@ -285,9 +285,11 @@ ck('...and there the press is refused below the 20 % the row names and takes at 
   ck('the list\'s own times, ECCS START to STOP: COOLDOWN RATE HI lights for the injection cooldown and never re-lights within 30 s of clearing',
      cr.arr >= 1 && cr.arr <= 4 && cr.relit === 0, cr.arr + ' arrivals, gaps ' + (cr.gaps.join('/') || '-') + ' s');
   /* #956 (2026-12-18): on this route OTdT ROD STOP no longer lights between the START and the STOP (MEASURED seeds 42 / 7: 0
-   * arrivals; the pre-#956 plant lit it twice): the START now refills a core 70 % uncovered, pressure dips to 973 psi and
-   * never passes 1,030. So the START row no longer promises it, and this check pins that it stays dark; the clears_above
-   * margin stays covered by the in-and-out OTdT check below (2.9-4.1 % margin, one arrival). */
+   * arrivals; the pre-#956 plant lit it twice). WHAT HOLDS IT DARK since #966 (critic LOW-1): the tile now lights on the
+   * engine's own rod-stop bistable, and the delta-T rows are a Mode 1-2 pair (#846) -- disarmed on the tripped plant, so the
+   * bistable cannot assert whatever the pressure does (#956's reason, a 973 psi dip that never passes 1,030, no longer
+   * decides it). So the START row no longer promises it, and this check pins that it stays dark; the clears_above margin
+   * stays covered by the in-and-out OTdT check below (2.9-4.1 % margin, one arrival). */
   ck('...and OTdT ROD STOP stays dark from ECCS START to STOP, as the START row now reads', ot.arr === 0, ot.arr + ' arrivals, gaps ' + (ot.gaps.join('/') || '-') + ' s');
   ck('the list\'s own times: rows 0-12 check off before their due time', !lateT.length, lateT.join('; ') || rowsT.slice(0, 13).map(function (row, i) { return i + ':' + chk[i] + '/' + RD.startRowDue(row); }).join(' '));
 })();
