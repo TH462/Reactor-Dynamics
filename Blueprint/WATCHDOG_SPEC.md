@@ -1,7 +1,7 @@
 # Walkthrough Watchdog — specification
 
 **Status:** DRAFT for owner approval, 2026-12-19. Nothing is built.
-**Owner direction, 2026-12-19:** "For now let's add a watchdog (let's call it that) to the existing walkthrough. Write up the spec." The later logic-tree instructor is a separate build, and Fable builds its logic ("I think when we build it we should have fable build the complex logic for this system"). The watchdog is the sensing layer that tree will stand on.
+**Owner direction, 2026-12-19:** "For now let's add a watchdog (let's call it that) to the existing walkthrough. Write up the spec." The later logic-tree instructor is a separate build, and Fable builds its logic ("I think when we build it we should have fable build the complex logic for this system"). The tree shares the watchdog's **catalogue** (§8), the one definition of "something set up earlier has come undone", so the two never disagree about what broke. It need not share the watchdog's runtime.
 **Origin:** #965. A player report (bundle `mxtp0xvr`) pressed OFF where heat-up step 8d asked for AUTO. The plant boiled at 600×, nothing stopped the clock, and step 10a could never be met. A sweep of all six walkthroughs found three more permanent or near-permanent strands (#965 comment, 2026-12-19).
 
 ---
@@ -18,7 +18,7 @@ It **never grades**. It does not tick, untick or block any row or Continue. Grad
 
 ## 2. What it is not
 
-- **Not the logic-tree instructor.** It has no conversation and no branching dialogue, and no per-player personality. It has one message per check, written ahead of time. The tree comes later, Fable builds it, and it can reuse these checks as its inputs.
+- **Not the logic-tree instructor.** It has no conversation and no branching dialogue, and no per-player personality. It has one message per check, written ahead of time. The tree comes later, Fable builds it, and it shares this catalogue rather than keeping a second copy of the checks.
 - **Not AI.** Everything is deterministic and works offline from `file://`, and every message is gated.
 - **Not a new protection system.** It reads the same instrumented values the board shows (Hard Rule 1, instruments vs truth), and it never acts on the plant.
 - **Not a replacement for the row fixes in #965.** A strand found today still gets its own grading fix: a press counted by setting, a fallback, a speed hold. The watchdog makes the next undiscovered one survivable, and the fixed ones understandable.
@@ -62,6 +62,7 @@ The message is drawn in the **instructor comment panel**, the existing channel t
 
 - **The step number is the one that set up the condition** (the step carrying the `watch`). It is computed, never written into the text.
 - **⏪ Back to step N** is a new button in the message. It rewinds to the checkpoint laid at the start of step N, using the same checkpoint ring and the same `rewind … exact` path as ⏪ Rewind step (§6).
+- **It stays on screen** until the condition is fixed or the player rewinds past the setting-up step, so the player takes the advice when they choose (owner, 2026-12-19). It stops the clock once (§5), and it does not block anything.
 - **Recovery is shown too.** When a `fixable` condition reads true again for `grace_s`, the message changes to one line, "Fixed — carry on with step K.", and clears after 20 plant-seconds.
 - **One message at a time.** A `rewind` watch outranks a `fixable` one, and the earliest step outranks later ones. A second break waits; the panel shows "+1 more" when one is queued.
 - **The trip notice wins.** After a reactor trip the trip notice owns the panel, as today, and the watchdog stays silent until the plant is back.
@@ -137,8 +138,8 @@ Each new entry needs a measured strand or near-strand: a route in `run_walkthrou
 
 Each catalogue entry is small once steps 1–2 exist; the cost is the measurement behind it.
 
-## 12. Open questions (my pick first; what I do with no reply)
+## 12. Owner answers (2026-12-19)
 
-1. **Should `rewind` watches also refuse WARP until the player rewinds?** Pick: **no**, a single stop. The player may want to watch the plant boil, and that is a lesson too. With no reply: a single stop.
-2. **Should a `fixable` break also pulse ⏪ Rewind step?** Pick: **no**: pulse only the fix control, since two pulsing controls dilute each other. With no reply: no.
-3. **Free play (no walkthrough):** pick: **out of scope**. The watchdog belongs to walkthroughs; free play has no "step that set it up". The logic-tree instructor can bring it there later.
+1. **Should `rewind` watches refuse WARP until the player rewinds?** "No but it could continue to show on the screen so the player can take its advise when they want." One clock drop; the message stays until fixed or rewound (§4).
+2. **Should a `fixable` break also pulse ⏪ Rewind step?** "No." Only the fix control pulses: the board control named in `fix`, e.g. AUTO under HEATER, highlighted the way a step highlights its own control.
+3. **Free play?** "No, just the walkthroughs."
