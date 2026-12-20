@@ -2801,7 +2801,8 @@
      *
      * RISING ONLY. A cooldown walks back down through the same band with the valve deliberately
      * shut (the cooldown checklist opens the accumulators at 1500 psi and isolates them later),
-     * and holding the clock there would fight a correct procedure.
+     * and holding the clock there would fight a correct procedure. (#965: the FALLING half below holds the
+     * clock only with the valve still OPEN in that band — the missed isolation, not the correct procedure.)
      *
      * LATCHED ON ENTRY, NOT RE-DECIDED EVERY STEP *(owner playtest, 2026-09-04: "it holds the
      * warp at 1x until pressure is over 682")*. The first cut re-evaluated "rising" on every
@@ -2852,15 +2853,48 @@
     else if (accP < accWinLo) eng._accEverOpened = false;   /* shut and cold — not armed for the next climb */
     var accInWin = accP >= accWinLo && accP <= accWinHi;
     var accRising = eng._prevAccP != null && accP > eng._prevAccP;
-    eng._prevAccP = accP;
+    var accWasShut = eng._prevAccShut === true;
+    eng._prevAccP = accP; eng._prevAccShut = accShut;
     if (!accShut || !accInWin || eng._accEverOpened === true) eng._accHold = false;
     else if (accRising) eng._accHold = true;
+    /* THE FALLING HALF (#965 strand sweep, 2026-12-19). The cooldown walks DOWN through the same window with the
+     * valve OPEN (the at-power lineup) and its step 7 isolates the tanks inside it; at 50 % spray the window is about
+     * 8 plant-minutes, 8 wall-seconds at 60x. MEASURED (routes harness, seed 42): shut 480 plant-s late the tanks
+     * discharged to 95.96 %, 600 s late to 82.9 %, and nothing on the board refills them -- the cooldown's 13c
+     * (ACCUMULATORS 100 %) could never be met, ~6 plant-hours later. The same trap as the rising half, mirrored.
+     * THREE DISCRIMINATORS, all plant state:
+     *   - SI BLOCKED (`pt.blockSI`): the operator is depressurizing on purpose (the cooldown blocks SI at its step 3,
+     *     below P-11). A LOCA with SI armed falls through the window with the valve open and the tanks are SUPPOSED to
+     *     inject; holding the clock there would be wrong.
+     *   - SUSTAINED FALL: 0.07 MPa (about 10 psi) below the highest pressure seen since this window episode began with
+     *     the valve open -- a one-step comparison chatters at 1x (the rising half's 2026-09-04 lesson).
+     *   - NOT ARMED IN THIS WINDOW: a valve the player opened INSIDE the window (the heatup's step 9, or its "missed it"
+     *     recovery that opens it while pressure falls) is the arming, not a missed isolation. Seen as shut-then-open
+     *     while in the window; cleared when the SI BLOCK LIFTS (P-11, ~1970 psig), NOT at the window top. ⚠ Opus
+     *     critic round 1 (MEASURED, cold_shutdown armed at 750 psia): cleared at 1615 psia, a heatup that climbed past
+     *     the top and dipped back (HEATER OFF + SPRAY 100 % -> held at 1582 psia; the relief valve by hand -> 1093 psia)
+     *     was told to isolate tanks that heat-up step 9 had just armed, with SI still blocked from the cold boot.
+     *     The block is what marks the deliberate depressurization, so the arming lives exactly as long as it does.
+     * Not latched: re-decided every step on the running maximum, so it stands until the valve shuts, pressure leaves
+     * the window or pressure climbs back within 10 psi of that maximum. Not in the save: a load into a FRESH engine
+     * starts with no arming and no maximum; a restore onto the running engine (Rewind, load in the same session)
+     * keeps both as they stood before it (loadState replaces the subsystem objects, not these fields): the arming
+     * then clears on the first step whose restored block is off, the maximum only when pressure leaves the window or
+     * the valve shuts. */
+    if (!(eng.pt && eng.pt.blockSI === true)) eng._accArmedInWin = false;
+    if (!accShut && accWasShut && accInWin) eng._accArmedInWin = true;
+    if (accShut || !accInWin) eng._accFallMax = null;
+    else eng._accFallMax = eng._accFallMax == null ? accP : Math.max(eng._accFallMax, accP);
+    eng._accHoldDown = !accShut && accInWin && eng._accArmedInWin !== true && !!(eng.pt && eng.pt.blockSI === true) &&
+      eng._accFallMax != null && accP < eng._accFallMax - 0.07;
     /* THE SIMPLIFIED PWR (#950) ISOLATES THE ACCUMULATORS BY DESIGN — there is nothing to arm, so a
      * hold telling the player to arm them would be an instruction the board cannot carry out. */
-    if (eng.simplified === true) eng._accHold = false;
+    if (eng.simplified === true) { eng._accHold = false; eng._accHoldDown = false; }
     ts.speed_hold = eng._accHold
       ? 'accumulator window open — arm the accumulators before accelerating again'
-      : null;
+      : eng._accHoldDown
+        ? 'accumulator window: pressure falling with the accumulators open (they discharge below 665 psi) — on a planned cooldown, isolate them before accelerating again'
+        : null;
 
     /* WHAT THE ELBOW TAP MEASURES *(OWNER RULING, 2026-09-04: selected "The engine publishes
      * what the tap measures, and the channel reads that", from three options on #624 —

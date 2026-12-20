@@ -1055,7 +1055,7 @@
               wait_speed: 1, label: 'AUTO lit under HEATER',
               hl: ['Pressurizer Heater — Auto'], hl_watch: ['Pressurizer Heaters (PZR)'] },
             { p: 'pressure_mpa', op: '>', v: 4.585,
-              ask: 'Wait while PRIMARY PRESSURE climbs to 665 psi.',
+              ask: 'Wait while PRIMARY PRESSURE climbs to 665 psi. Leave the accumulator valve shut until then.',   /* #965 sweep: opened at ~348 psia (route acc_open_early_8) the tanks dumped to 41.7 % */
               /* #809 item 7 (OWNER: "the description under this step is a bit too wordy"): the
                * start-pressure and climb-time sentence is cut; the clock drop and the expected alarms stay.
                * RE-MEASURED 2026-12-17 (layman #952 S-1; every pwr_heatup route, seed 42): since #952 holds the
@@ -1180,7 +1180,18 @@
           cmd: { action: 'open_accumulator_valve' }, hold: 10,
           accs: [{ p: 'accumulator_valve_open', op: '>', v: 0,
                    ask: 'Open the accumulator valve while PRIMARY PRESSURE reads 665 to 1615 psi, and check the ACCUMULATORS tile no longer reads ISOLATED.',
-                   label: 'ACCUMULATORS tile no longer reads ISOLATED' }],
+                   label: 'ACCUMULATORS tile no longer reads ISOLATED' },
+                 /* #965 sweep: the valve opened BELOW the 665 psia cover gas (route acc_open_early_8, opened ~348 psia in step 8,
+                  * MEASURED seed 42): the tanks dumped to 41.7 %, the pressurizer went solid, boron 938 -> 1303 ppm, and the
+                  * leg completed with nothing said. No valve interlock (none sourced). The volume is graded here because the
+                  * plant may not go above 1600 psig on them: Ginna TS Bases B 3.5.1 (ML20339A221), OPERABLE needs "the limits
+                  * established in the SRs for contained volume", APPLICABILITY "in MODE 3 with RCS pressure > 1600 psig". 99.5 is
+                  * the cooldown 13c floor of "100". The strand names a Rewind to step 8, whose checkpoint has the valve shut on
+                  * this route. Typical: 100.00 % at this row. */
+                 { cont: true, p: 'accumulator_volume_pct', op: '>=', v: 99.5, label: 'ACCUMULATORS reads 100 %',
+                   strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 8,
+                     text: 'ACCUMULATORS reads below 100 %: the valve was opened while PRIMARY PRESSURE was under 665 psi, so the tanks emptied part of their water into the plant. Above 1615 psi the tanks must be lined up and filled (this sim asks for 100 %), and nothing on this board refills them. {rewind} Then leave the valve shut until PRIMARY PRESSURE reads 665 psi.',
+                     industry: 'ACCUMULATOR VOLUME BELOW LIMIT: isolation valves opened below cover-gas pressure. LCO 3.5.1 requires the accumulators OPERABLE (isolation valve open, contained volume within SR limits) in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Open the isolation valves only above cover-gas pressure.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
         /* THE TEMPERATURE IS IN THE LINE ITSELF *(OWNER, 2026-09-03, #619 item 15: "step 9 is
          * looking for a temperature that it does not specify")*. It was in `target` and in the
@@ -1453,6 +1464,14 @@
                    ask: 'Set SET PZR PRESSURE to 2235 psi.',
                    label: 'SET PZR PRESSURE reads 2235 psi', wait_speed: 1,
                    hl: ['Pressure SP'], hl_watch: [] },
+                 /* #965 sweep: HEATER pressed OFF at step 10's entry and never AUTO again -- 10a and 10 tick (the margin falls
+                  * with the pressure), then the pressure row below waited on a solid, boiling pressurizer (1021 psia, margin
+                  * -0.1 to -0.7 degF) and stranded silently 270 plant-min. The heaters raise the pressure this step asks for, so
+                  * the lineup is graded on the lamp (state, the #653 S-5 rule). Met on entry on the typical route (AUTO since 8d). */
+                 { cmd: { action: 'set_heater', auto: true },
+                   p: 'heater_auto', op: '>', v: 0, wait_speed: 1,
+                   ask: 'Check AUTO is lit under HEATER. If it is not, press AUTO: the heaters raise the pressure.',
+                   label: 'AUTO lit under HEATER', hl: ['Pressurizer Heater — Auto'], hl_watch: [] },
                  { p: 'pressure_mpa', op: '>', v: 15.1719,
                    ask: 'Wait for PRIMARY PRESSURE to read above 2200 psi.',
                    /* layman #952 S-4 (2026-12-17): TRIP BLOCKS turned amber here with no word on the card. MEASURED, every
@@ -1465,7 +1484,7 @@
           /* 'Primary Pressure' is an INDICATION and belongs in the steady list (#744 template
            * pass) — the sibling first-stage step in this same leg already has it that way, and
            * the two now agree. Only SET PZR PRESSURE is pressed. */
-          hl: ['ECCS — Auto', 'Pressure SP'], hl_watch: ['Primary Pressure', 'HPI/LPI'] },
+          hl: ['ECCS — Auto', 'Pressure SP', 'Pressurizer Heater — Auto'], hl_watch: ['Primary Pressure', 'HPI/LPI'] },
         /* THE EFFECT ACCEPTANCE FOR THE STEAM DUMP STEP (#629), same shape as the letdown
          * transfer's. The dump step's own tick reads the SELECTION; these read the PLANT at the
          * end of the leg — the atmospheric dump valve SHUT and the header sitting on the anchor,
@@ -1545,6 +1564,26 @@
             { p: 'power_pct', op: '<', v: 1,
               ask: 'Check REACTOR POWER reads 0.0 %.',
               label: 'REACTOR POWER below 1 %' },
+            /* Opus critic round 1 on the strand sweep: isolated tanks certified Hot Standby -- the volume row below
+             * reads 100 % on a shut valve. Ginna TS Bases B 3.5.1 (ML20339A221): OPERABLE in Mode 3 above 1600 psig
+             * includes the isolation valve open (LCO 3.5.1 / SR 3.5.1.1). Above 1615 psia the valve has no power, so
+             * the way back is step 9's checkpoint (valve shut, pressure at the window). Typical route: open since 9. */
+            { p: 'accumulator_valve_open', op: '>', v: 0,
+              ask: 'Check the ACCUMULATORS tile no longer reads ISOLATED.',
+              label: 'ACCUMULATORS tile no longer reads ISOLATED',
+              strand: { p: 'accumulator_valve_open', op: '<', v: 0.5, rewind_to: 9,
+                text: 'ACCUMULATORS reads ISOLATED: the valve was shut after step 9 opened it. Hot Standby needs the tanks lined up, and above 1615 psi the valve has no power to reopen. {rewind} Then open the valve again in step 9.',
+                industry: 'ACCUMULATORS ISOLATED: LCO 3.5.1 requires the isolation valves open in Mode 3 above 1600 psig; valve power locked out above 1600 psig. {rewind} Re-open the isolation valves inside the window.' } },
+            /* #965 sweep: tanks emptied AFTER step 9 armed them (route heater_off_at_10: HEATER OFF at step 10's entry,
+             * pressure 685 -> 475 psia, ACCUMULATORS 80.07 %, MEASURED seed 42) reached Hot Standby unremarked. Same
+             * basis and floor as 9b (Ginna TS Bases B 3.5.1: required in Mode 3 above 1600 psig); Rewind to step 9, whose
+             * checkpoint has full tanks on every route that armed them inside the window. Typical: 100.00 %. */
+            { p: 'accumulator_volume_pct', op: '>=', v: 99.5,
+              ask: 'Check the ACCUMULATORS tile reads 100 %.',
+              label: 'ACCUMULATORS reads 100 %',
+              strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 9,
+                text: 'ACCUMULATORS reads below 100 %: PRIMARY PRESSURE fell back under 665 psi after the valve was opened, so the tanks emptied part of their water into the plant. Nothing on this board refills them. {rewind} Then keep HEATER in AUTO, so pressure only climbs.',
+                industry: 'ACCUMULATOR VOLUME BELOW LIMIT: RCS pressure fell below cover gas after alignment. LCO 3.5.1 requires contained volume within SR limits in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Maintain PZR heaters in AUTO.' } },
           ],
           hl: null,
           hl_watch: ['Tavg', 'Primary Pressure', 'SG Pressure', 'ADV', 'Source Range', 'Startup Rate', 'Control Rod Position', 'Boron Status', 'Reactor Power'] },
@@ -3577,7 +3616,7 @@
                    /* #962 critic round 1: INSERT only, and only above +1.0 degF (0.556 degC) -- a pulsing WITHDRAW beside "leave the rods" invited the pull the fix removed */
                    hl: ['Insert'], hl_when: { p: 'tavg_tref_dev_c', op: '>', v: 0.556 }, hl_watch: ['ΔREF', 'Boron Concentration'],
                    ask: 'Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves. Below it, leave the rods while BORON CHEM falls. Above +1.0 tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',
-                   note: 'ΔREF is how far AVG COOLANT TEMPERATURE sits from its program: below zero is too cold. From the startup walkthrough it reads about −8 °F, and the dilution brings it into the band in about 5 plant-minutes. Automatic rod control keeps the same band: it starts the rods at 1.5 °F off program and stops them at 1.0 °F.',
+                   note: 'ΔREF is how far AVG COOLANT TEMPERATURE sits from its program: below zero is too cold. From the startup walkthrough it reads about −8 °F, and the dilution brings it into the band in about 5 plant-minutes.',   /* #965 sweep: "Automatic rod control keeps the same band" cut -- this plant has none (Manuals 03 §14.3; the ROD AUTO button was removed 2026-09-01, #598) */
                    wait_speed: 5, label: 'ΔREF within ±1.5 °F' },
                  { cmd: { action: 'set_load_target', mwe: 15 },
                    hl: ['Load Setpoint'],
@@ -4146,7 +4185,12 @@
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2,
-                   label: 'OUTPUT settled near 75 MW' },
+                   label: 'OUTPUT settled near 75 MW',
+                   /* #965 sweep: LOAD typed 15 instead of 75 (route load15_at_2): OUTPUT walks past 75 and the step waits until
+                    * the player retypes it, with nothing said. The fix is one entry, so the notice names it, not a Rewind. */
+                   strand: { p: 'load_target_mwe', op: '<', v: 73, rewind_to: 2,
+                     text: 'LOAD reads below 75 MW, so OUTPUT walks past 75 and this step cannot finish. Type 75 in LOAD and press Enter. Starting the step over also works: {rewind}',
+                     industry: 'TURBINE LOAD TARGET BELOW 75 MWe. Reset the load target to 75 MWe, or: {rewind}' } },
                  /* THE CUTS ARE DONE AND THE RISE HAS HAPPENED (OWNER, 2026-11-03, #825: "I think the issue is that it saw
                   * the temperature was below 577 and check it off before it raised above 577"). A latching `<` trim row
                   * graded the moment OUTPUT reached the target caught Tavg BEFORE the last cut's heat arrived (#736: the
@@ -5080,10 +5124,18 @@
           control: 'Accumulator valve', target: 'ACCUMULATORS tile reads ISOLATED and 100 %',
           cmd: { action: 'close_accumulator_valve' }, hold: 30,
           wait_speed: 1, speed_text: true,
-          note: 'The valve symbol sits just above the ACCUMULATORS tile, left of ECCS INJ FLOW. At 50 % spray the window is about 8 plant-minutes.',
+          /* #965 sweep: the falling-pressure speed hold (pwr2_engine, "THE FALLING HALF") keeps the clock at 1x from the
+           * window's top until the valve shuts; the note says so. */
+          note: 'The valve symbol sits just above the ACCUMULATORS tile, left of ECCS INJ FLOW. At 50 % spray the window is about 8 plant-minutes. The clock stays at 1× until the valve is shut.',
           accs: [{ p: 'accumulator_valve_open', op: '<', v: 0.5,
                    ask: 'Close the accumulator valve while PRIMARY PRESSURE is 1615 to 665 psi, and check the ACCUMULATORS tile reads ISOLATED.',
-                   label: 'ACCUMULATORS tile reads ISOLATED' }],
+                   label: 'ACCUMULATORS tile reads ISOLATED',
+                   /* #965 sweep: still open below the cover gas, the tanks discharge (MEASURED, seed 42: shut 480 plant-s late
+                    * 95.96 %, 600 s late 82.9 %) and no board control refills them, so 13c can never be met. Said here, where
+                    * it happens, instead of ~6 plant-hours later at 13c. */
+                   strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 7,
+                     text: 'ACCUMULATORS reads below 100 %: PRIMARY PRESSURE fell under 665 psi with the valve open, so the tanks are emptying into the plant, and nothing on this board refills them. Close the valve now to keep what is left. Step 13 checks they are full: {rewind}',
+                     industry: 'ACCUMULATORS DISCHARGING: RCS pressure below cover gas with the isolation valves open; no fill path modeled. Close the isolation valves. Step 13 verifies accumulator volume: {rewind}' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
         { text: 'Bring pressure under the RHR limit on the spray.',
         why: 'ALIGN on the RHR card refuses above 440 psi. Shut the spray now and pressure bounces back over that. SUBCOOLING MARGIN stays well above 100 °F on this spray.',
@@ -5280,6 +5332,20 @@
                    hl_watch: ['Subcooling Margin', 'Pressurizer Spray (PZR)'],
                    ask: 'Wait for SUBCOOLING MARGIN to fall to 47 °F.',
                    note: 'Shut the spray much earlier than 45 °F and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
+                   /* #965 sweep: spray shut early (at step 9) and this note missed: the relief valve holds pressure up and the margin
+                    * never comes down (MEASURED, seed 42: 465 plant-min at Tavg 108 degF, about 30 relief lifts). A notice, not a
+                    * relief: a cold plant riding its relief valve is not the Mode 5 this step hands on (numbers: TUNING_LOG
+                    * 2026-12-19-develop-i). Never armed on the typical route: 11b ticks while Tavg is still far above 199 degF. */
+                   /* ...and once the plant is cold the 47 degF target is the wrong goal: at Tavg 190 degF it means about 24 psia.
+                    * MEASURED (route spray_off_at_rhr, spray reopened on the notice): at 50 / 20 / 10 % and shut at 45 degF the
+                    * leg ends at 14 / 17 / 17 psia with the margin dipping to 12.5 / 5.3 / 17.9 degF. So the notice asks for a
+                    * pressure (below 370 psi, the top of 13's "290 to 370"), and the row stands down there: cold, on RHR, and
+                    * off the relief valve (`and`). */
+                   overtaken: { p: 'tavg_c', op: '<', v: 92.5, and: [{ p: 'rhr_valve_open', op: '>', v: 0 }, { p: 'pressure_mpa', op: '<', v: 2.5476 }],
+                     label: 'the plant was already below 199 °F on RHR with PRIMARY PRESSURE under 370 psi, so the 47 °F mark no longer applies' },
+                   strand: { p: 'tavg_c', op: '<', v: 92.5, rewind_to: 9,
+                     text: 'AVG COOLANT TEMPERATURE is below 199 °F but SUBCOOLING MARGIN has not come down to 47 °F: the spray was shut early, and the relief valve is holding PRIMARY PRESSURE up. The plant is cold now, so the 47 °F mark no longer applies. Type 10 in the box under SPRAY, press Enter, then press MANUAL. When PRIMARY PRESSURE reads below 370 psi, press OFF under SPRAY. Starting over from step 9, with the spray left on until step 11 asks, is slower: {rewind}',
+                     industry: 'RCS COLD, SUBCOOLING ABOVE 47 °F: PZR spray secured early; pressure held by LTOP. Subcooling target no longer applicable. Spray at 10 % MANUAL to below 370 psig, then secure spray. Alternative: {rewind}' },
                    wait_speed: 60, speed_text: '60×: at 600× the margin can fall 10 °F between two glances.', label: 'SUBCOOLING MARGIN down to 47 °F' },
                  { p: 'spray_flow_pct', op: '<', v: 1,
                    hl: ['Pressurizer Spray — Off'], hl_watch: ['Subcooling Margin'],
@@ -5350,7 +5416,16 @@
                    label: 'OFF lit on the RCP FLOW card: the pumps are stopped' },
                  { p: 'accumulator_volume_pct', op: '>=', v: 99.5,
                    ask: 'Check the ACCUMULATORS tile reads 100 % and ISOLATED.',
-                   label: 'ACCUMULATORS reads 100 %' },
+                   label: 'ACCUMULATORS reads 100 %',
+                   /* #965 sweep: tanks partly discharged in step 7 (valve shut late). Mode 5 itself is reached; the volume
+                    * limit binds only above 1600 psig in Mode 3 (Ginna TS Bases B 3.5.1, ML20339A221, APPLICABILITY: "In MODES
+                    * 1 and 2, and in MODE 3 with RCS pressure > 1600 psig"), so on a real plant this is a refill before the next
+                    * heatup, not a stop. This board has no fill path, and the heatup's step 9 now holds at the same 99.5 %, so the
+                    * only way to hand it full tanks is a Rewind to step 7. A notice, not a relief: a relief would certify the
+                    * outcome's "accumulators full" on tanks that are not. */
+                   strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 7,
+                     text: 'ACCUMULATORS reads below 100 %: the valve was still open when PRIMARY PRESSURE fell under 665 psi in step 7, and the tanks emptied part of their water into the plant. The plant is in Mode 5, but the next heatup needs them filled before PRIMARY PRESSURE passes 1615 psi (this sim asks for 100 %), and nothing on this board refills them. {rewind} Then close the accumulator valve while PRIMARY PRESSURE still reads above 665 psi.',
+                     industry: 'ACCUMULATOR VOLUME BELOW LIMIT: isolation valves shut after RCS pressure fell below cover gas at step 7. Mode 5 achieved; LCO 3.5.1 requires contained volume within SR limits before RCS pressure exceeds 1600 psig in Mode 3 (simulator floor 99.5 %, no fill path modeled). {rewind} Isolate above cover-gas pressure.' } },
                  { p: 'rhr_valve_open', op: '>', v: 0,
                    ask: 'Check ALIGN is lit on the RHR card.',
                    label: 'ALIGN lit on the RHR card' },
