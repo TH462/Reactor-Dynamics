@@ -301,7 +301,7 @@ var ROUTES = {
        * seed 42: PRIMARY PRESSURE stalls at 1640 psia, margin 61 degF; route removed). The boil needs the heaters off through steps 11-12, whose dump
        * hold pulls PRIMARY PRESSURE from 1479 to 1022 psia at 547 degF: the margin reads 0 in step 13, after `heater_auto` has retired. So this
        * route is heater_off_at_10's slip, made when AVG COOLANT TEMPERATURE passes 500 degF in step 10 (pressure 1450 psia, well over the 665 psia accumulator window: made at step 10's entry the early dive under 665 empties the tanks and `heatup.accum_floor`, a rewind, outranks this watch), with the player NOT acting on `heater_auto`'s message (it is gone by step 11); the
-       * watchdog's message in step 13 is then `heatup.subcooled` alone, the player presses AUTO as it says, it turns to "Fixed", and the leg COMPLETES.
+       * watchdog's message is then in step 10 (MEASURED seed 42: broke at 4.7 degF, minimum 2.6 degF; `heater_auto` is still standing beside it), the player presses AUTO as it says, it turns to "Fixed", and the leg COMPLETES.
        * The assertion is that the watch broke within grace_s plus one broadcast of the margin first reading under 5 degF, and was fixed by AUTO.
        * INJECTION: `until: 10` on the watch -> `watch_raised` reds; `v` raised to 99 on the TYPICAL route -> `no_watch` reds. */
       { id: 'heater_off_10_watch', kind: 'undo, ignore, then fix (watchdog)', at: '#10', must_complete: true,
@@ -1549,7 +1549,8 @@ function runJob(legId, routeId, mutId, ctx) {
       if (live && typeof g.value === 'number' && isFinite(g.value) && (WD.close[e.w.id] == null || g.value < WD.close[e.w.id].v)) WD.close[e.w.id] = { v: g.value, t: tn, thr: e.w.v };
       /* every watch's own first break (not only the one the panel shows): when the layer broke it, and how long after the plant first read false */
       if ((st.fixed_at != null || (WD.broke[e.w.id] && !st.broken)) && !WD.fixedSt[e.w.id]) WD.fixedSt[e.w.id] = { t: tn };   // the layer's own 'recovered' state (the 20 plant-s "Fixed" line can fall between two 60 s broadcasts)
-      if (st.broken && !WD.broke[e.w.id]) WD.broke[e.w.id] = { t: tn, latency: WD.falseSince[e.w.id] == null ? null : tn - WD.falseSince[e.w.id], spd_before: spdPrev };
+      if (st.broken && !WD.broke[e.w.id]) WD.broke[e.w.id] = { t: tn, latency: WD.falseSince[e.w.id] == null ? null : tn - WD.falseSince[e.w.id], spd_before: spdPrev,
+        lit: (s.alarms || []).filter(function (a) { return a.state && a.state !== 'clear' && a.priority !== 'status'; }).map(function (a) { return a.id; }) };   // the alarms standing at the break: what `expect` may name
     });
     var wn = ck.watch_notice;
     if (wn) {
@@ -3204,7 +3205,7 @@ function verdicts(r) {
                   (rewindW ? rz0.rewind_ok === true && rz0.text.indexOf('Back to step ' + MW.step) >= 0 : (rz0.hl || []).indexOf(MW.hl) >= 0 && rz0.text.indexOf('Fix: ' + MW.fix) >= 0);
       v.watch_raised = { ok: brOk && cmdOk && txtOk,
         name: '[' + r.kind + ']: ' + MW.id + ' is raised within grace_s (' + MW.grace_s + ' plant-s) plus one broadcast, names step ' + MW.step + (rewindW ? ' with its Back to step button' : ' and pulses ' + MW.hl),
-        note: bk0 ? 'broke ' + f(bk0.latency, 1) + ' plant-s after the plant first read false (bound grace_s + one broadcast of ' + f(WW.dtMax, 1) + ' s; the layer grades inside a fast broadcast, so a short figure is the watch breaking mid-broadcast)' +
+        note: bk0 ? 'LIT at the break: ' + ((bk0.lit || []).join(',') || 'none') + '; broke ' + f(bk0.latency, 1) + ' plant-s after the plant first read false (bound grace_s + one broadcast of ' + f(WW.dtMax, 1) + ' s; the layer grades inside a fast broadcast, so a short figure is the watch breaking mid-broadcast)' +
               (MW.from_cmd && rz0 ? '; up ' + f(rz0.cmd_latency, 1) + ' plant-s after the route\'s own OFF command (bounds grace_s-1 .. grace_s + one broadcast + 1)' : '') + (rz0 ? '; step ' + rz0.step + ': ' + rz0.text.slice(0, 110) : '; the panel never drew it') : 'never raised; reading closest to the threshold while armed: ' + (WW.close[MW.id] ? f(WW.close[MW.id].v, 2) + ' vs ' + WW.close[MW.id].thr : 'never armed') };
       if (MW.exact) v.watch_exact = { ok: Object.keys(WW.broke || {}).join(',') === MW.id,
         name: '[' + r.kind + ']: the slip raises exactly ' + MW.id + ' and no other watch',

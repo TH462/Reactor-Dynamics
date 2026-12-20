@@ -5514,6 +5514,10 @@
       }
       return;
     }
+    /* ---- A BROKEN WATCH HOLDS THE CLOCK DOWN (watchdog round-2 critic) ----
+     * The step-entry raise would otherwise carry a player past a standing watchdog message. The key is left unlatched, so the
+     * rung is applied on the first broadcast after the watch recovers; a DROP (want < cur) still goes through. */
+    if (a.ck.watch_notice && a.ck.watch_notice.state === 'broken' && want > cur) return;
     var key = cklAutoKeyStr(a, s, want);
     /* ---- A STOPPED CLOCK DROPS THE LATCH, AND THAT IS A FIX, NOT A STYLE (quality pass,
      * 2026-09-20) ---- This read `if (!running) return;` with the key ALREADY LATCHED, under a
