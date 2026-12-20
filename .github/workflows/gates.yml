@@ -220,7 +220,7 @@ jobs:
       # was 7m42s-14m53s measured for ~52 runners with a ~2x runner-class spread; the merged
       # suite measures ~19 min locally at 10-way parallel, so the same 2x slow-end logic gives
       # ~38 — the step must always fail on its OWN name before the job's budget does.
-      - name: Aggregate gate (shard ${{ matrix.shard }} of 9)
+      - name: Aggregate gate (shard ${{ matrix.shard }} of 11)
         # 40 -> 30 (#637 Phase E, 2026-09-05, same day): run_pwr2_engine is now THREE runners
         # (325 / 330 / 835 s solo, local) and the new tail is part C — group I, the failure
         # levers, 9 mutations x 85 s of replay. On CI the old whole file ran at 0.71x (green,
