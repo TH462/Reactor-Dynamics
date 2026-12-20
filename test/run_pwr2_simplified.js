@@ -101,7 +101,7 @@ var MUTATIONS = [
   ['the containment spray demand is left standing',
    'engines/pwr2/pwr2_engine.js', '    ptr.ctmt_spray_demand = false;\n', '\n'],
   ['the accumulator speed hold still fires on the simplified plant',
-   'engines/pwr2/pwr2_engine.js', '    if (eng.simplified === true) eng._accHold = false;\n', ''],
+   'engines/pwr2/pwr2_engine.js', '    if (eng.simplified === true) { eng._accHold = false; eng._accHoldDown = false; }\n', ''],
   ['the service forgets the profile on a rebuild',
    'layers/simulation_service.js', ": (this._simplified === true && plantId === this.activePlantId);", ": false;"],
   ['a service load does not take the profile from the plant it installed',
