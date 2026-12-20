@@ -303,7 +303,7 @@ var ROUTES = {
        * route is heater_off_at_10's slip, made when AVG COOLANT TEMPERATURE passes 500 degF in step 10 (pressure 1450 psia, well over the 665 psia accumulator window: made at step 10's entry the early dive under 665 empties the tanks and `heatup.accum_floor`, a rewind, outranks this watch), with the player NOT acting on `heater_auto`'s message (it is gone by step 11); the
        * watchdog's message in step 13 is then `heatup.subcooled` alone, the player presses AUTO as it says, it turns to "Fixed", and the leg COMPLETES.
        * The assertion is that the watch broke within grace_s plus one broadcast of the margin first reading under 5 degF, and was fixed by AUTO.
-       * INJECTION: `until: 12` on the watch -> `watch_raised` reds; `v` raised to 99 on the TYPICAL route -> `no_watch` reds. */
+       * INJECTION: `until: 10` on the watch -> `watch_raised` reds; `v` raised to 99 on the TYPICAL route -> `no_watch` reds. */
       { id: 'heater_off_10_watch', kind: 'undo, ignore, then fix (watchdog)', at: '#10', must_complete: true,
         watch: { id: 'heatup.subcooled', kind: 'fixable', step: 8, grace_s: 30, hl: 'Pressurizer Heater — Auto', fix: 'Press AUTO under HEATER' },
         on_watch: { id: 'heatup.subcooled', cmd: { action: 'set_heater', auto: true } },
@@ -560,7 +560,8 @@ var ROUTES = {
        * the first insert the card asks for (tile above 577 degF after a cut) taken as 80 steps at once, not 3 taps. */
       { id: 'insert_x2', kind: 'overshoot', at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 577, pull: 80, dwell: 600 } },
       { id: 'rewind_mid_load50', kind: 'rewind mid-step', at: 'cmd:set_load_target:2', set: { rewind_after: 120 } },
-      { id: 'typical_seed7', kind: 'seed', at: '#5', seed: 7, must_complete: true, set: {} },   /* #942: the old card raised COOLDOWN RATE HI on this seed, not on 42 */
+      { id: 'typical_seed7', kind: 'seed', at: '#5', seed: 7, must_complete: true, no_watch: true, set: {} },
+      { id: 'typical_seed123', kind: 'seed', at: '#5', seed: 123, must_complete: true, no_watch: true, set: {} },   /* WATCHDOG_SPEC §9: the false-positive guard on the third seed */   /* #942: the old card raised COOLDOWN RATE HI on this seed, not on 42 */
       /* RELATIONS PLAN, lower power 2 (2026-10-15): rods driven in ahead of the load, 10 steps every 30 plant-s while the
        * tile reads above 570 degF. MEASURED seeds 42 / 7: power falls with the water COOLING, the relation row never
        * latches, and its row-level `overtaken` (power under 85 %) relieves it at 2.2 plant-min; the step completes at
@@ -604,9 +605,6 @@ var ROUTES = {
         watch: { id: 'lower.load_target', kind: 'fixable', step: 2, grace_s: 30, hl: 'Load Setpoint', fix: 'Type 75 in LOAD and press Enter', exact: true },
         on_watch: { id: 'lower.load_target', cmd: { action: 'set_load_target', mwe: 75 } },
         set: { policy: 'when', base_spec: { policy: 'load_stair', from: 100, to: 15, step: 85, wait_s: 60, ins_above: 577, pull: 3, dwell: 60 }, on: [] } },
-      /* the false-positive guard on other seeds (WATCHDOG_SPEC §9): the typical player on seeds 7 and 123 raises no watch */
-      { id: 'typical_seed7', kind: 'seed', at: '#1', seed: 7, must_complete: true, no_watch: true, set: {} },
-      { id: 'typical_seed123', kind: 'seed', at: '#1', seed: 123, must_complete: true, no_watch: true, set: {} },
       { id: 'load15_at_2', kind: 'typo', at: '#2', must_complete: true,
         set: { policy: 'when', base_spec: { policy: 'load_stair', from: 100, to: 15, step: 85, wait_s: 60, ins_above: 577, pull: 3, dwell: 60 },
           on: [{ if_notice: true, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_load_target', mwe: 75 } }] } },
