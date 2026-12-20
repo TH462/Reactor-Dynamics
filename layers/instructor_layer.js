@@ -141,6 +141,7 @@
   // consecutive broadcast evaluations before the step completes, so a parameter
   // sweeping through its target band doesn't advance the procedure in passing.
   var ACC_STABLE_N = 5;
+  var STRAND_CLEAR_S = 30;   // #965 — a lit strand notice clears only after its condition has read false this long
   var BAND_RELEASE_S = 2;             // a met `~` row's longest noise tolerance, plant-s (see _gradeAccs)
   // Seconds of SIM time an observation step stands before it checks itself off. Long
   // enough to read a line and look at the board, short enough not to feel stuck.
@@ -519,6 +520,7 @@
   // it lives in free play; loading a scenario/walkthrough clears it (_clear).
   InstructorLayer.prototype.loadChecklist = function (proc, meta) {
     if (!proc || !proc.steps || !proc.steps.length) return;
+    this._strandLit = null; this._strandCarry = null;   // #965 round 2 — a new walkthrough owes no Rewind
     this._checkpointRequested = true;   // checkpoint 0 for the walkthrough's step rewind (#660 item 17)
     /* A NEW STARTUP STARTS A NEW 1/M PLOT (layman pass 8 S-1, 2026-09-26). The table only cleared on
      * plant change, clock back or Clear, so a SECOND `pwr_startup` in one session inherited the first
@@ -550,6 +552,8 @@
       scramArmed: false,   // this run has seen the plant NOT tripped at least once
       scramSeen: false,    // the notice is standing RIGHT NOW (published as `trip_notice`)
       scramMsg: false,     // the standing instructor comment is OURS to take down
+      strandRow: -1,       // #965 — the active step's row whose `strand` condition stands (-1 none), published as `strand_notice`
+      strandMsg: false,    // #965 — the standing instructor comment is the strand notice's, OURS to take down
       // Behind-the-scenes failures fired on the CURRENT step (#670): `fired` is the once-per-
       // entry keys, `injected` the failure ids the snapshot publishes. Both reset per step.
       fired: [], injected: [],
@@ -1350,6 +1354,8 @@
        * caught it last time. A finished walkthrough has nothing left that "cannot continue". */
       if (c.scramMsg) { this.pendingMessage = null; c.scramMsg = false; }
       c.scramSeen = false;
+      if (c.strandMsg) { this.pendingMessage = null; c.strandMsg = false; }   /* #965, same rule as the trip notice */
+      c.strandRow = -1;
       return;
     }
 
@@ -1465,6 +1471,8 @@
        * broadcast on the completion card while `complete` takes effect. */
       if (c.scramMsg) { this.pendingMessage = null; c.scramMsg = false; }
       c.scramSeen = false;
+      if (c.strandMsg) { this.pendingMessage = null; c.strandMsg = false; }   /* #965, same rule as the trip notice */
+      c.strandRow = -1;
       return;
     }
     var stepEntryTick = (c.stepAt == null);
@@ -1661,6 +1669,7 @@
       c.accMetNow = false;
       c.accVoided = null;
     }
+    this._strandTick(c, st);                  // #965 — a row the plant can no longer meet says so; on any step, the Rewind carry
 
     /* A step with NOTHING GRADABLE is an OBSERVATION, and it completes on time spent.
      *
@@ -1964,6 +1973,8 @@
     c.cmdSeenHead = -1;
     c.accVoided = null; c.sawVoided = null;
     c.accsState = null;                 // per-entry multi-check-off latches (#244 item 8)
+    if (c.strandMsg) { this.pendingMessage = null; c.strandMsg = false; }   // #965 — the strand notice belongs to the step it stood on
+    c.strandRow = -1; this._strandLit = null; this._strandCarry = null;   // a step ticked forward: the Rewind advice is spent
     c.outOfTurn = null;                 // #759 — the out-of-turn note belongs to the step it was pressed on
     c.predBags = null;                // #755/#761 — the new step owes its steadiness / quiet window afresh
     c.awaitingAck = false;              // #619 item 4 — cleared with the step it belonged to
@@ -2925,8 +2936,11 @@
        * LATCHES and is flagged `overtaken` so the card never draws a plain tick for it. Saved via
        * `accs_relief` (2 latched, 3 armed-and-blocked). Mirrored in test/procedures_harness.js. */
       if (en && en.overtaken && en.overtaken.p && !ax.met) {
-        var selfO = this, otRow = this._grade(snapshot, en.overtaken).met ||
-          (en.overtaken.or || []).some(function (q) { return selfO._grade(snapshot, q).met; });
+        var selfO = this, otRow = (this._grade(snapshot, en.overtaken).met ||
+          (en.overtaken.or || []).some(function (q) { return selfO._grade(snapshot, q).met; })) &&
+          /* `and` (#965 round 2) -- every one of these must hold as well: heatup 10a stands down for a plant already past
+           * 542 degF only while SUBCOOLING MARGIN is healthy, so a boiling loop keeps its strand notice instead */
+          (en.overtaken.and || []).every(function (q) { return selfO._grade(snapshot, q).met; });
         /* `arises: true` -- the condition has to TURN true while this step is up; one that was already
          * true when the card opened relieves nothing. TMI-2 meltdown step 12: the ordinary player arrives
          * with the fuel already damaged and still owes the pressure row. Until a grading reads false the
@@ -2939,6 +2953,27 @@
         if (en.overtaken.live && !otRow) ax.otArmed = false;
         if (ax.otArmed && !blocked) { ax.met = true; ax.overtaken = true; }
       }
+      /* A ROW-LEVEL `strand` (#965) — `{p, op, v, rewind_to, text, industry}`: the plant condition under which THIS ROW
+       * CAN NO LONGER BE MET from where the plant stands. It latches NOTHING and relieves nothing — the opposite of
+       * `overtaken` — it only arms the notice (`_strandTick`). Graded every tick on an unmet row, blocked or not (a
+       * row behind an unmet predecessor is just as unreachable), ACC_STABLE_N gradings to arm and live: it clears the
+       * tick its condition reads false, so a Rewind to a subcooled plant takes it down by construction. */
+      /* ...and once lit it stands until the condition has read false for STRAND_CLEAR_S plant-seconds: a margin sitting on
+       * its threshold flickers (MEASURED, player route: 24 on/off flips of the 8e notice in 22 plant-s at 14,928 s with a
+       * plain live clear), and a banner that blinks reads as a fault. Time running backwards (a Rewind) clears it at once. */
+      if (en && en.strand && en.strand.p && !ax.met) {
+        var tS = snapshot && snapshot.metadata ? snapshot.metadata.sim_time : 0;
+        if (this._grade(snapshot, en.strand).met) {
+          ax.strandStreak = (ax.strandStreak || 0) + 1; ax.strandOffT = null;
+          if (ax.strandStreak >= ACC_STABLE_N) ax.strandOn = true;
+        } else {
+          ax.strandStreak = 0;
+          if (ax.strandOn) {
+            if (ax.strandOffT == null || tS < ax.strandOffT) ax.strandOffT = tS;
+            if (tS - ax.strandOffT >= STRAND_CLEAR_S) { ax.strandOn = false; ax.strandOffT = null; }
+          }
+        }
+      } else if (ax.strandOn) { ax.strandOn = false; ax.strandStreak = 0; ax.strandOffT = null; }
       // a voided row neither holds the step nor blocks its successors — it is an
       // observation the player deliberately made impossible, not an unmet one.
       if (!ax.met && !ax.voided) { all = false; if (ordered) blocked = true; }   // cmd entries latch in handleCommand
@@ -3021,6 +3056,64 @@
   /* The active substep HEAD — the same rule as ui/app.js `cklActiveAccsHead`: the first
    * non-hidden unmet row, walked back over `cont` rows to the head they continue. -1 when the
    * step has no `accs` or every drawn row is met. Two copies, so keep them in step. */
+  /* THE STRAND NOTICE (#965, player report mxtp0xvr): the walkthrough says so when the plant has gone where a row can
+   * never be met — the heatup's step 10a asks SUBCOOLING MARGIN to fall while AVG COOLANT TEMPERATURE climbs, and on a
+   * plant that is already boiling (heaters left off through step 8) it reads 0 and can never fall. The player sat
+   * on that row with nothing said. Same shape as the trip notice (#709): it INFORMS ONLY — no row latches, the step
+   * does not move — and it names the way out, a Rewind to the step the authored `rewind_to` names. The press count is
+   * read off the rewind ring itself (`setRewindReady`'s third argument): each press restores the checkpoint under the
+   * one before, so step N is (its position in the ring) + 1 presses away, or unreachable. */
+  function strandTimes(n) { return n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'; }
+  function strandNoticeMsg(spec, presses) {
+    var to = spec.rewind_to;
+    var rl = presses > 0 ? 'Press ⏪ Rewind step ' + strandTimes(presses) + ' to go back to the start of step ' + to + '.'
+                         : 'Rewind cannot reach step ' + to + ' from here: press ← All walkthroughs and start this walkthrough again.';
+    var ri = presses > 0 ? 'Rewind ' + presses + ' checkpoint' + (presses > 1 ? 's' : '') + ' to the start of step ' + to + '.'
+                         : 'No checkpoint at step ' + to + '; exit and restart the procedure.';
+    return { learning: String(spec.text || '').replace('{rewind}', rl),
+             industry: String(spec.industry || spec.text || '').replace('{rewind}', ri) };
+  }
+  InstructorLayer.strandNoticeMsg = strandNoticeMsg;
+  InstructorLayer.prototype._strandPresses = function (spec) {
+    var ring = this._rewindRing || [], want = (spec && spec.rewind_to) - 1;
+    for (var k = 0; k < ring.length; k++) if (ring[k] === want) return k + 1;
+    return 0;
+  };
+  InstructorLayer.prototype._strandTick = function (c, st) {
+    var row = -1, state = c.accsState || [];
+    for (var i = 0; st.accs && i < st.accs.length; i++) {
+      if (st.accs[i] && st.accs[i].strand && state[i] && state[i].strandOn && !state[i].met) { row = i; break; }
+    }
+    c.strandRow = row;
+    if (row >= 0) {
+      this._strandLit = st.accs[row].strand; this._strandCarry = null;
+      /* defers to a standing comment except the entry-only precondition one, as the trip notice does */
+      if (!c.strandMsg && (!this.pendingMessage || c.precondMsg)) {
+        c.strandMsg = true; c.precondMsg = false;
+        this.pendingMessage = strandNoticeMsg(st.accs[row].strand, this._strandPresses(st.accs[row].strand));
+      }
+      return;
+    }
+    this._strandLit = null;
+    /* THE CARRY (#965 round 2): after a Rewind that has not yet reached the strand's step, say how many presses are left.
+     * Gone once the ring reaches that step, can no longer reach it, or the player moves on (check-off clears it). */
+    var cy = this._strandCarry, left = cy ? this._strandPresses(cy) : 0;
+    if (cy && (c.idx + 1 <= cy.rewind_to || left === 0)) { this._strandCarry = cy = null; }
+    if (cy) {
+      var key = cy.rewind_to + ':' + left;
+      if ((!c.strandMsg || c.strandKey !== key) && (!this.pendingMessage || c.precondMsg || c.strandMsg)) {
+        c.strandMsg = true; c.precondMsg = false; c.strandKey = key;
+        this.pendingMessage = strandCarryMsg(cy, left);
+      }
+    } else if (c.strandMsg) { c.strandMsg = false; c.strandKey = null; this.pendingMessage = null; }
+  };
+  function strandCarryMsg(spec, left) {
+    var more = left === 1 ? 'once more' : strandTimes(left) + ' more';
+    return { learning: 'Press ⏪ Rewind step ' + more + ' to go back to the start of step ' + spec.rewind_to + '.',
+             industry: 'Rewind ' + left + ' more checkpoint' + (left > 1 ? 's' : '') + ' to the start of step ' + spec.rewind_to + '.' };
+  }
+  InstructorLayer.strandCarryMsg = strandCarryMsg;
+
   InstructorLayer.prototype._accsActiveHead = function (holder, st) {
     if (!st || !st.accs || !st.accs.length) return -1;
     var state = holder.accsState || [];
@@ -3064,8 +3157,61 @@
    * START/STOP or ON/OFF pair on one card, so a family match alone lets either button stand as
    * evidence for a step that asked for the other. `active !== false` is the shells' own
    * convention throughout (an absent flag means ON). */
-  var SENSE_ACTIONS = { set_hpi: 1, set_lpi: 1, set_afw: 1, set_rcp: 1, set_rhr: 1,
+  /* set_hpi / set_lpi / set_afw moved to CMD_SENSE below (#965): ECCS has a third button (AUTO) and AFW names a pump. */
+  var SENSE_ACTIONS = { set_rcp: 1, set_rhr: 1,
                         set_feed_coupled: 1, set_charging_pump: 1 };
+  /* A PRESS IS EVIDENCE ONLY FOR THE SETTING IT CHOSE (#965, player report mxtp0xvr, 2026-12-19). The list above
+   * covered the actions whose WHOLE payload is an on/off sense and left out the ones that also carry a magnitude,
+   * on the #741 reasoning that the step's predicate row would discriminate. It does not: a press LATCHES a cmd row
+   * in `_accsCmdWatch` before any predicate is read. MEASURED on the player's route (develop a561d8dc): heatup 8d
+   * asks AUTO under HEATER (`set_heater {auto:true}`), the player pressed OFF (`set_heater {power_pct:0}`) at
+   * 9502 plant-s, 8d ticked with the AUTO lamp dark, the heaters stayed off, the coolant reached its boiling point
+   * at 430.6 degF, and step 10 could never be finished.
+   *
+   * So each action the pool's `cmd` entries use that drives MORE THAN ONE SETTING maps a command to its SENSE — the
+   * button the player chose — and a press is evidence only when its sense equals the step's. A MAGNITUDE never
+   * takes part (#697: evidence must never be narrower than the step): MANUAL at 30 % and at 50 % are one sense, and
+   * 0 % IS the OFF/SHUT sense because that is what the board's OFF button sends (pwr_board_wiring set_heater
+   * {power_pct:0}, set_spray {pct:0}). An id the step names (the AFW pump, the automation channel) is a sense: a
+   * press that leaves it out, or names another, is not the step's press. Each reading mirrors its shell handler in
+   * engines/pwr2/pwr2_shell.js, so a payload means here what it does to the plant. `run_checklist` §SENSE fails on
+   * a pool cmd action that is in neither this table, SENSE_ACTIONS, the two keyed cases nor CMD_NO_SENSE. */
+  function cmdPct(c) { return c.power_pct !== undefined ? c.power_pct : c.pct !== undefined ? c.pct : c.value; }
+  var CMD_SENSE = {
+    /* pwr2_shell eccsStop: AUTO is its own button and wins; otherwise START/STOP on `active` (or `running`) */
+    set_hpi: function (c) { return c.auto === true ? 'auto' : ((c.active !== undefined ? c.active : c.running) !== false ? 'on' : 'off'); },
+    /* set_afw: START/STOP, and WHICH pump (absent = both, the shell's own reading) */
+    set_afw: function (c) { return ((c.active !== undefined ? c.active : c.running) !== false ? 'on' : 'off') + '|' + (c.pump || 'both'); },
+    /* set_heater: AUTO, OFF (0 %, the OFF button) or MANUAL at any other demand */
+    set_heater: function (c) { if (c.auto) return 'auto'; var p = cmdPct(c); return p === undefined ? 'none' : (+p === 0 ? 'off' : 'manual'); },
+    /* set_spray: AUTO, SHUT (0 % or open:false) or OPEN in manual at any demand (open:true reads 100 %) */
+    set_spray: function (c) {
+      if (c.auto) return 'auto';
+      var p = c.power_pct !== undefined ? c.power_pct : c.pct;
+      if (p === undefined && c.open !== undefined) p = c.open ? 100 : 0;
+      if (p === undefined) p = c.value;
+      return p === undefined ? 'none' : (+p === 0 ? 'shut' : 'open');
+    },
+    set_lpi: function (c) { return CMD_SENSE.set_hpi(c); },                                 /* the alias, same switch (pwr2_shell) */
+    set_letdown: function (c) { return c.open === true ? 'open' : 'shut'; },                  /* shell: open iff open === true */
+    set_afw_block: function (c) { return c.open === false ? 'shut' : 'open'; },               /* shell: blocked iff open === false */
+    /* set_steam_dump: the MODE button (MANUAL also when only a pct is sent, as the shell reads it) */
+    set_steam_dump: function (c) { return (c.mode === 'manual' || (c.mode === undefined && c.pct !== undefined)) ? 'manual' : String(c.mode); },
+    set_auto_setpoint: function (c) { return String(c.channel_id); }                         /* the channel is the sense; the value a magnitude */
+  };
+  /* The pool's cmd actions with NO sense to discriminate: no payload, a magnitude only, or (rods) a family the rows
+   * grade on position. Listed so the §SENSE check can tell "decided" from "never looked at". */
+  var CMD_NO_SENSE = { open_accumulator_valve: 1, close_accumulator_valve: 1, close_block_valve: 1, open_block_valve: 1,
+    latch_turbine: 1, plot_1m_point: 1, reset_rps: 1, scram: 1, manual_scram: 1, rod_nudge: 1,
+    set_load_target: 1, set_pressure_setpoint: 1, set_steam_dump_setpoint: 1, set_rhr_hx: 1, set_feed_pump_speed: 1,
+    set_channel_flow: 1, set_recirc_flow: 1, set_rcic: 1 };
+  InstructorLayer.cmdSenseClass = function (action) {
+    if (action === 'inject_failure' || action === 'set_trip_block') return 'keyed';
+    if (CMD_SENSE[action]) return 'sense';
+    if (SENSE_ACTIONS[action]) return 'onoff';
+    if (CMD_NO_SENSE[action]) return 'none';
+    return null;
+  };
   // Does `command` count as having performed the step whose authored command is
   // `stepCmd`? Family match, plus a discriminator for the actions where the family
   // alone is too coarse: several DIFFERENT steps can share one action and would
@@ -3111,6 +3257,7 @@
       var on = function (c) { return c.running !== undefined ? c.running !== false : c.active !== false; };
       return on(stepCmd) === on(command);
     }
+    if (CMD_SENSE[stepCmd.action]) return CMD_SENSE[stepCmd.action](stepCmd) === CMD_SENSE[stepCmd.action](command);   /* #965 */
     return true;
   };
 
@@ -3611,6 +3758,12 @@
          * the card's render key; the instructor's comment is the other half. It changes NO
          * grading: `acc_met`, the per-row verdicts and the step index are untouched. */
         trip_notice: !!this.checklist.scramSeen,
+        /* #965 — the row the plant can no longer meet, and how many Rewind presses reach the step its `strand` names
+         * (0 = unreachable). Verdicts only; the sentence stays in the pool (`strandNoticeMsg` builds it). */
+        strand_notice: (function (self, c) {
+          var stS = c.proc && c.proc.steps[c.idx], en = stS && stS.accs && c.strandRow >= 0 ? stS.accs[c.strandRow] : null;
+          return en && en.strand ? { row: c.strandRow, to_step: en.strand.rewind_to, presses: self._strandPresses(en.strand) } : null;
+        })(this, this.checklist),
         graded_by: this.checklist.gradedBy,
         complete: this.checklist.complete,
         // #715 — whether the completion banner's `outcome` text is safe to show: re-graded
@@ -3692,8 +3845,9 @@
   InstructorLayer.prototype.setRegister = function (value) { this.register = value; };
   // M5 → M6, written just before each snapshot assemble (#660 items 17-18). The rewind ring
   // is M5's; whether the walkthrough may offer "back one step" is a fact about that ring.
-  InstructorLayer.prototype.setRewindReady = function (v, toIdx) {
+  InstructorLayer.prototype.setRewindReady = function (v, toIdx, ring) {
     this._rewindReady = !!v;
+    this._rewindRing = (v && ring) ? ring : [];   // #965 — the step index each successive Rewind press lands on
     this._rewindToIdx = (v && toIdx >= 0) ? toIdx : -1;   // the step Rewind lands on (0-based); M5 reads it off the ring slot the button restores
   };
 
@@ -3813,6 +3967,10 @@
   };
 
   InstructorLayer.prototype.loadState = function (state) {
+    /* #965 round 2 (critic LOW 2): a strand notice lit when the player presses Rewind survives the restore as a one-line
+     * "once more" until the ring reaches its step (`_strandTick`); the checkpoint it lands on carries no message of its own. */
+    if (this._strandLit) this._strandCarry = this._strandLit;
+    this._strandLit = null;
     this._clear();
     this.register = (state && state.register != null) ? state.register : 'learning';
     if (!state) return;
