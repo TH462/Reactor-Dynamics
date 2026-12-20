@@ -31,6 +31,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ## Session log — 2026-12-20-develop-b (lane/otdt966, #966: the ΔT rod stop needs 2 s in its band; the tile reads the engine's stop)
 
+- **The 2 s hold on fast transients (MEASURED 2026-12-20, full stack, hot_full_power, seed 4242, `DT_APPROACH.hold_s` 2.0 vs 0 at runtime; probe scratchpad hold966/probe.js).**
+  - Board rod withdrawal at fast speed from 426 steps: identical. The high-flux rod stop arrives at 114.8 s, power peaks at 103.3 %, no trip.
+  - `continuous_rod_withdrawal` casualty: identical, 108.4 %, no trip in 400 s.
+  - Load cut 100 → 50 MWe and turbine trip at 100 %: identical. Neither gets within 11 % of the OTΔT setpoint, so the band never engages. The turbine trip trips the reactor on `hi_pzr_press` at 8.0 s with either hold.
+  - Only the casualty plus `stuck_open_spray` enters the band. There the runback starts 7.0 s later with the hold (146.4 vs 139.4 s), and the OTΔT trip comes 5.3 s *earlier* (150.1 vs 155.4 s), with a peak Tavg 2.3 °F (1.3 °C) lower and peak power 0.9 points higher. Seeds 1–4 agree within 0.1 s.
+  - No trip is created or avoided. The hold delays nothing consequential.
+
 - **The OTΔT / OPΔT rod stop and runback asserted on ONE 0.02 s protection sample** (`pwr2_protection.js` approach loop). The margin's noise is about 1.1 points σ, so the 3.0 / 3.5 % band bridged nothing. **Fix:** each row has a held bistable (`pr.dt_stop` / `pr.dt_held`, `DT_APPROACH`). It asserts after **2.0 s continuously** in the band and drops past 3.5 %. [derived] The real signal is a 2-of-4 vote on independent loop channels (WTSM 8.1 §8.1.7.3, ML11223A252; Ginna UFSAR ch10 §10.2.1.2.2, ML20339A040). This plant is single-channel, so the hold length borrows `DELAY.ot_delta_t` (Ginna ch15 Table 15.0-6 fn b), following the `si_hi_ctmt_press` precedent. No source gives a rod-stop delay.
 - **One signal for the tile** (`pwr2_shell.js`, `control_kernel.js` `arrive_on`). `otdt_approach` / `opdt_approach` now ARRIVE on the engine's `otdt_rod_stop` / `opdt_rod_stop`, which are published through the instrument status list. Before, they recomputed the margin on the facade's own instrument object. They still box the margin reading, and they still clear above 6 % on it (owner turn-off margin, 2026-12-16). The control layer's `PWR_INTERLOCKS` / `PWR_RUNBACKS` rows are **empty on PWR2** (`getProtectionConfig`), so the issue's "control-layer interlock" was never live there. The engine door is the only rod refusal.
 - **MEASURED, full stack, seed 4242, hot_full_power, −20 ppm per 60 s, 2800 s** (scratchpad o966/p1.js):
