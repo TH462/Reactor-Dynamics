@@ -7,7 +7,32 @@
   "refreshed": "2026-12-20",
   "shards": 9,
   "unfinished": [],
-  "dropped": []
+  "dropped": [
+   {
+    "runner": "run_warp_tier.js",
+    "was": 2069,
+    "refreshed": "2026-12-20",
+    "reason": "split_3_ways"
+   },
+   {
+    "runner": "run_checklist_pwr2_f.js",
+    "was": 2152,
+    "refreshed": "2026-12-20",
+    "reason": "split_F_G"
+   },
+   {
+    "runner": "run_walkthrough_routes_b.js",
+    "was": 2015.5,
+    "refreshed": "2026-12-20",
+    "reason": "split_B_G"
+   },
+   {
+    "runner": "run_walkthrough_routes_f.js",
+    "was": 2358.9,
+    "refreshed": "2026-12-20",
+    "reason": "split_F_H"
+   }
+  ]
  },
  "secs": {
   "run_arcade_engine.js": 123.3,
@@ -25,7 +50,6 @@
   "run_checklist_pwr2_c.js": 724.6,
   "run_checklist_pwr2_d.js": 881.8,
   "run_checklist_pwr2_e.js": 803.5,
-  "run_checklist_pwr2_f.js": 2152,
   "run_ci_shards.js": 876.9,
   "run_coach.js": 87.2,
   "run_contract.js": 0.2,
@@ -145,12 +169,9 @@
   "run_telemetry.js": 1.5,
   "run_usage_page.js": 2.2,
   "run_walkthrough_routes.js": 1485.3,
-  "run_walkthrough_routes_b.js": 2015.5,
   "run_walkthrough_routes_c.js": 798.2,
   "run_walkthrough_routes_d.js": 861.7,
   "run_walkthrough_routes_e.js": 691.5,
-  "run_walkthrough_routes_f.js": 2358.9,
-  "run_warp_tier.js": 2069,
   "verify_alarm_flash.js": 36.2,
   "verify_arcade_board_ui.js": 21.6,
   "verify_board_check.js": 8.1,
