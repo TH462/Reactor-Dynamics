@@ -146,7 +146,9 @@ The service is the single command entry point for the runtime. It routes by cate
   (load/unload an Instructor scenario — the load performs the scenario's plant reset with
   `noDefaults` and applies its authored `auto_channels` preset), `start_follow` / `stop_follow`
   (procedure walkthroughs; `start_follow` resets to the procedure's `from` state), and
-  `rewind {steps?, scope?}` (§6b).
+  `rewind {steps?, scope?}` (§6b), and `rewind_to_step {step}` (WATCHDOG_SPEC §6: `step` is the 1-based number the walkthrough
+  card prints; restores exactly the NEWEST ring checkpoint of the running procedure laid at the start of that step, else an
+  error and no change).
 - **Plant / operator commands** (`rod_*`, `scram`, the plant controls, `inject_failure` /
   `clear_failure`, `acknowledge_alarm`, …) it forwards to the **top of the layer stack** — the
   Instructor slot — which descends them through gating → interception → engine (HR5). The

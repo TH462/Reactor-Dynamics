@@ -1028,6 +1028,14 @@
           predicts_alarms: ['rhr_not_aligned', 'pzr_level_dev_high'], aim: 'The accumulator valve opens only between 665 and 1615 psi, so pressure comes up first, once the plant is warm.',
           control: 'Pressurizer Heaters (PZR)', target: 'HX SPLIT 0 %; OFF lit under HEATER; AVG COOLANT TEMPERATURE 330 °F, then AUTO lit under HEATER; PRIMARY PRESSURE climbing to 665 psi',
           hold: 12600, wait_hint: false, accs_ordered: true,
+          /* THE WATCHDOG'S PROVING ENTRY (Blueprint/WATCHDOG_SPEC.md §3/§8; #965, bundle mxtp0xvr): arms when 8d's AUTO row first ticks
+           * (row 3), retires after step 10, and says so if the heaters leave AUTO. `hl` is the control it pulses. The step number in the
+           * message is computed from the step carrying this watch, never written here. Gated: run_checklist §9w, the
+           * `heater_auto_watch` route in run_walkthrough_routes. */
+          watch: [{ id: 'heatup.heater_auto', from: 3, until: 10, p: 'heater_auto', op: '>', v: 0, grace_s: 20,
+                    kind: 'fixable', fix: 'AUTO under HEATER', hl: ['Pressurizer Heater — Auto'],
+                    say: { learning: 'The heaters are off, so pressure cannot climb and the water will boil once it is hot enough.',
+                           industry: 'PZR heaters not in AUTO; RCS pressure will not follow the heatup.' } }],
           accs: [
             /* HX SPLIT 0 %: the cold IC boots there (pwr2_engine, "a HOLD, not a cooldown"); a plant brought down by
              * pwr_cooldown arrives with it open, and the RHR heat exchanger then out-pulls pump heat: MEASURED, the chained

@@ -141,6 +141,7 @@
   // consecutive broadcast evaluations before the step completes, so a parameter
   // sweeping through its target band doesn't advance the procedure in passing.
   var ACC_STABLE_N = 5;
+  var WATCH_GRACE_S = 30, WATCH_FIXED_SHOW_S = 20;   // WATCHDOG_SPEC §3/§4 — the default debounce, and how long the recovery line stays
   var STRAND_CLEAR_S = 30;   // #965 — a lit strand notice clears only after its condition has read false this long
   var BAND_RELEASE_S = 2;             // a met `~` row's longest noise tolerance, plant-s (see _gradeAccs)
   // Seconds of SIM time an observation step stands before it checks itself off. Long
@@ -435,6 +436,7 @@
     this.lastBeatFireTime = null;
     this.activeGates = [];
     this.pendingMessage = null;       // { learning, industry } of the last fired beat
+    this._watchDrop = null;           // WATCHDOG_SPEC §5 — a new break asking the service to drop the clock (consumeWatchDrop)
     this.follow = null;               // Path 2 state machine (see loadProcedure)
     this.uiPolicy = null;
     this.highlight = null;
@@ -554,6 +556,7 @@
       scramMsg: false,     // the standing instructor comment is OURS to take down
       strandRow: -1,       // #965 — the active step's row whose `strand` condition stands (-1 none), published as `strand_notice`
       strandMsg: false,    // #965 — the standing instructor comment is the strand notice's, OURS to take down
+      watch: {},           // WATCHDOG_SPEC §7 — per-watch state { armed, since, broken, rec, fixed_at, seq }, saved in `checklist.watch`
       // Behind-the-scenes failures fired on the CURRENT step (#670): `fired` is the once-per-
       // entry keys, `injected` the failure ids the snapshot publishes. Both reset per step.
       fired: [], injected: [],
@@ -1356,8 +1359,10 @@
       c.scramSeen = false;
       if (c.strandMsg) { this.pendingMessage = null; c.strandMsg = false; }   /* #965, same rule as the trip notice */
       c.strandRow = -1;
+      this._watchTick(c, snapshot, simTime);   // retires every watch (the run is complete)
       return;
     }
+    this._watchTick(c, snapshot, simTime);   // WATCHDOG_SPEC — graded every tick like a `steady` row, never grades a step
 
     // Preconditions (#395) — grade each authored {p, op, v, tol} against the LIVE
     // plant every tick, instrument-first like `acc`, so the banner clears itself
@@ -1795,7 +1800,7 @@
     this._oneOverMTick(snapshot);
     this._stepChecklist(snapshot);
     return c.idx !== idx || !!c.awaitingAck !== !!lit || c.fired.length !== n ||
-           !!this._pauseRequested || !!this._checkpointRequested;
+           !!this._pauseRequested || !!this._checkpointRequested || !!this._watchDrop;   // a new watch break ends the broadcast so the clock drops at once
   };
 
   /* A STEP MAY FIRE FAILURES BEHIND THE SCENES (#670 Phase 1, incident walkthroughs).
@@ -3056,6 +3061,139 @@
   /* The active substep HEAD — the same rule as ui/app.js `cklActiveAccsHead`: the first
    * non-hidden unmet row, walked back over `cont` rows to the head they continue. -1 when the
    * step has no `accs` or every drawn row is met. Two copies, so keep them in step. */
+
+  /* ==================================================================================
+   * THE WALKTHROUGH WATCHDOG (Blueprint/WATCHDOG_SPEC.md, APPROVED by the owner 2026-12-20: "Looks good.")
+   *
+   * A step may carry `watch: [{ id, p, op, v, from?, until?, grace_s?, kind, fix?, hl?, say, expect? }]`: a condition an
+   * earlier step set up that must stay TRUE. Graded here every tick, instrument-first through `_grade` (Hard Rule 1: the
+   * channel the board draws, never true state), from the first tick after it ARMS. It GRADES NOTHING: no row, no Continue,
+   * no step index reads any of this. It publishes `checklist.watch_notice` (one message at a time), asks the service to
+   * drop the clock once per break (`consumeWatchDrop`; the service owns the speed, Hard Rule 5), and keeps its state in
+   * `checklist.watch`, which rides every save and checkpoint so a rewind or load forgets a break that came later.
+   *
+   *   ARMS   `from: 'step'` (default): the carrying step has been checked off by the player's own evidence ('auto',
+   *          'manual' or 'observed'; NOT 'caught_up' or 'overtaken', which say the plant was already past the step, so
+   *          nothing was set up). `from: <row index>`: that row of the carrying step has ticked. Once armed, stays armed.
+   *   RETIRES `until: N`: the walkthrough is past step N (idx + 1 > N). Default: the end of the walkthrough.
+   *   BREAKS the condition has read FALSE for `grace_s` PLANT-seconds running (default 30). A reading that is not a
+   *          number counts as holding: no channel, no break. Time running backwards forgets the count.
+   *   RECOVERS `fixable`: reads true again for `grace_s`; then the message is one "Fixed" line for 20 plant-s.
+   *          `rewind`: the same hold clears it silently (the player does not need telling to go back).
+   *   TRIP   while the reactor is tripped nothing is graded and the notice is withheld: the trip notice owns the panel.
+   * ================================================================================== */
+  InstructorLayer.watchList = function (proc) {
+    var out = [];
+    ((proc && proc.steps) || []).forEach(function (st, i) {
+      if (st && st.watch && st.watch.length) st.watch.forEach(function (w) { if (w && w.id && w.p) out.push({ w: w, idx: i }); });
+    });
+    return out;
+  };
+  function watchFirstSentence(t) {
+    var m = /^[\s\S]*?[.!?](?=\s|$)/.exec(String(t || ''));
+    return m ? m[0] : String(t || '');
+  }
+  InstructorLayer.prototype._watchTick = function (c, snapshot, simTime) {
+    var list = InstructorLayer.watchList(c.proc);
+    if (!list.length) return;
+    var W = c.watch || (c.watch = {});
+    var tripped = !!((snapshot.rps_state && snapshot.rps_state.scrammed) || (snapshot.true_state && snapshot.true_state.scrammed));
+    for (var i = 0; i < list.length; i++) {
+      var w = list[i].w, idx = list[i].idx;
+      var s = W[w.id] || (W[w.id] = { armed: false, since: null, broken: false, rec: null, fixed_at: null, seq: 0 });
+      if (c.complete || (w.until != null && c.idx + 1 > +w.until)) {   // retired: nothing stands, nothing is owed
+        s.since = null; s.broken = false; s.rec = null; s.fixed_at = null;
+        continue;
+      }
+      if (!s.armed) {
+        var by = c.doneBy[idx], row = (typeof w.from === 'number') ? c.accsState && c.accsState[w.from] : null;
+        if (c.done[idx] && by !== 'caught_up' && by !== 'overtaken') s.armed = true;
+        else if (row && c.idx === idx && row.met && !row.overtaken && !row.implied) s.armed = true;
+        if (!s.armed) continue;
+      }
+      if (tripped) { s.since = null; s.rec = null; continue; }
+      if (s.since != null && simTime < s.since) s.since = null;   // the clock went backwards (a Rewind): forget the count
+      if (s.rec != null && simTime < s.rec) s.rec = null;
+      if (s.fixed_at != null && simTime < s.fixed_at) s.fixed_at = null;
+      var grace = w.grace_s != null ? +w.grace_s : WATCH_GRACE_S;
+      var g = this._grade(snapshot, w);
+      var known = g.value != null && !(typeof g.value === 'number' && !isFinite(g.value));
+      if (!known || g.met) {
+        s.since = null;
+        if (s.broken) {
+          if (s.rec == null) s.rec = simTime;
+          if (simTime - s.rec >= grace) { s.broken = false; s.rec = null; s.fixed_at = (w.kind === 'fixable') ? simTime : null; }
+        }
+      } else {
+        s.rec = null; s.fixed_at = null;
+        if (s.since == null) s.since = simTime;
+        if (!s.broken && simTime - s.since >= grace) {
+          s.broken = true; s.seq = (s.seq || 0) + 1;
+          var say = w.say || {};
+          this._watchDrop = { id: w.id, detail: watchFirstSentence(this.register === 'industry' ? (say.industry || say.learning) : (say.learning || say.industry)) };
+        }
+      }
+      if (s.fixed_at != null && simTime - s.fixed_at >= WATCH_FIXED_SHOW_S) s.fixed_at = null;
+    }
+  };
+  InstructorLayer.prototype.consumeWatchDrop = function () {
+    var r = this._watchDrop; this._watchDrop = null; return r;
+  };
+  /* The words, both registers, as parts the panel can bold and button (spec §4). The step number is COMPUTED from the step
+   * that carries the watch (`step`, 1-based), never written into `say`. */
+  InstructorLayer.watchParts = function (w, st) {
+    var say = w.say || {}, n = st.step, fx = w.fix || '';
+    var L = { lead: '', body: '', action: '', hint: '', button: '', tail: '', restart: '' };
+    var I = { lead: '', body: '', action: '', hint: '', button: '', tail: '', restart: '' };
+    if (st.state === 'fixed') {
+      L.lead = 'Fixed \u2014 carry on with step ' + st.resume_step + '.';
+      I.lead = 'Restored \u2014 carry on with step ' + st.resume_step + '.';
+    } else if (w.kind === 'fixable') {
+      L.lead = 'Something from step ' + n + ' has come undone.'; L.body = say.learning || '';
+      L.action = 'Fix: press ' + fx + '.'; L.hint = '(The control is pulsing.)';
+      I.lead = 'Step ' + n + ' condition lost.'; I.body = say.industry || say.learning || '';
+      I.action = 'Action: ' + fx + '.'; I.hint = '(Control highlighted.)';
+    } else {
+      L.lead = 'Something from step ' + n + ' cannot be undone from here.'; L.body = say.learning || '';
+      I.lead = 'Step ' + n + ' condition cannot be restored from here.'; I.body = say.industry || say.learning || '';
+      if (st.rewind_ok) {
+        L.button = '\u23ea Back to step ' + n; L.tail = 'goes to the start of that step, before it happened.';
+        I.button = '\u23ea Back to step ' + n; I.tail = 'returns to the start of that step.';
+      } else {
+        L.restart = 'Restart this walkthrough to try again: press \u2190 All walkthroughs.';
+        I.restart = 'No checkpoint at step ' + n + '; exit the procedure and restart it (\u2190 All walkthroughs).';
+      }
+    }
+    var more = st.more > 0 ? '+' + st.more + ' more' : '';
+    function plain(p) { return [p.lead, p.body, p.action, p.hint, p.button, p.tail, p.restart, more].filter(Boolean).join(' '); }
+    L.more = more; I.more = more; L.text = plain(L); I.text = plain(I);
+    return { learning: L, industry: I };
+  };
+  /* ONE MESSAGE AT A TIME (spec §4): a `rewind` break outranks a `fixable` one, the earliest step outranks later ones, the
+   * rest wait ("+N more"). With nothing broken, a recovered `fixable` shows its one "Fixed" line until it times out.
+   * Withheld entirely while the trip notice owns the panel. */
+  InstructorLayer.prototype._watchNotice = function () {
+    var c = this.checklist;
+    if (!c || c.complete || c.scramSeen || !c.watch) return null;
+    var list = InstructorLayer.watchList(c.proc), broken = [], fixed = null;
+    for (var i = 0; i < list.length; i++) {
+      var s = c.watch[list[i].w.id];
+      if (!s) continue;
+      if (s.broken) broken.push(list[i]);
+      else if (s.fixed_at != null && !fixed) fixed = list[i];
+    }
+    broken.sort(function (a, b) { return ((a.w.kind === 'rewind' ? 0 : 1) - (b.w.kind === 'rewind' ? 0 : 1)) || (a.idx - b.idx); });
+    var pick = broken[0] || fixed;
+    if (!pick) return null;
+    var w = pick.w, steps = this._rewindSteps || [];
+    var st = { state: broken[0] ? 'broken' : 'fixed', step: pick.idx + 1, more: Math.max(0, broken.length - 1),
+               resume_step: c.idx + 1, rewind_ok: steps.indexOf(pick.idx) >= 0 };
+    return { id: w.id, state: st.state, kind: w.kind, step: st.step, more: st.more, fix: w.fix || null,
+             hl: (w.kind === 'fixable' && st.state === 'broken') ? (w.hl || []).slice() : [],
+             rewind_ok: st.rewind_ok, resume_step: st.resume_step, expect: (w.expect || []).slice(),
+             text: InstructorLayer.watchParts(w, st) };
+  };
+
   /* THE STRAND NOTICE (#965, player report mxtp0xvr): the walkthrough says so when the plant has gone where a row can
    * never be met — the heatup's step 10a asks SUBCOOLING MARGIN to fall while AVG COOLANT TEMPERATURE climbs, and on a
    * plant that is already boiling (heaters left off through step 8) it reads 0 and can never fall. The player sat
@@ -3764,6 +3902,9 @@
           var stS = c.proc && c.proc.steps[c.idx], en = stS && stS.accs && c.strandRow >= 0 ? stS.accs[c.strandRow] : null;
           return en && en.strand ? { row: c.strandRow, to_step: en.strand.rewind_to, presses: self._strandPresses(en.strand) } : null;
         })(this, this.checklist),
+        /* WATCHDOG_SPEC §4 — the ONE message the watchdog has up (broken or just fixed), or null. Verdicts plus the words in
+         * both registers (`text`), built by `InstructorLayer.watchParts`; `hl` is the fix control's board label to pulse. */
+        watch_notice: this._watchNotice(),
         graded_by: this.checklist.gradedBy,
         complete: this.checklist.complete,
         // #715 — whether the completion banner's `outcome` text is safe to show: re-graded
@@ -3845,7 +3986,8 @@
   InstructorLayer.prototype.setRegister = function (value) { this.register = value; };
   // M5 → M6, written just before each snapshot assemble (#660 items 17-18). The rewind ring
   // is M5's; whether the walkthrough may offer "back one step" is a fact about that ring.
-  InstructorLayer.prototype.setRewindReady = function (v, toIdx, ring) {
+  InstructorLayer.prototype.setRewindReady = function (v, toIdx, ring, steps) {
+    this._rewindSteps = steps || [];   // WATCHDOG_SPEC §6 — every step index (0-based) the ring holds a start checkpoint for, ready or not
     this._rewindReady = !!v;
     this._rewindRing = (v && ring) ? ring : [];   // #965 — the step index each successive Rewind press lands on
     this._rewindToIdx = (v && toIdx >= 0) ? toIdx : -1;   // the step Rewind lands on (0-based); M5 reads it off the ring slot the button restores
@@ -3962,6 +4104,9 @@
          * reason `precond_said` does. Absent in an old save reads as false, which simply
          * re-arms on the first untripped broadcast — the conservative direction. */
         scram_armed: !!this.checklist.scramArmed,
+        /* WATCHDOG_SPEC §7 — each watch's state rides the checkpoint, so a Rewind or load forgets a break that came after the
+         * restored moment. Absent in an older save: every watch unarmed, re-armed from the steps already done on the next tick. */
+        watch: JSON.parse(JSON.stringify(this.checklist.watch || {})),
       } : null,
     };
   };
@@ -4024,6 +4169,7 @@
            * `scramSeen`/`scramMsg` are recomputed on the first tick after the load. */
           scramExempt: InstructorLayer.legScriptsScram(cproc),
           scramArmed: !!cs.scram_armed, scramSeen: false, scramMsg: false,
+          watch: cs.watch ? JSON.parse(JSON.stringify(cs.watch)) : {},
         };
       } else if (typeof console !== 'undefined') {
         console.warn('InstructorLayer.loadState: checklist procedure "' + cs.procedure_id + '" not found — dropped.');
