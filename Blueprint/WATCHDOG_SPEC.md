@@ -35,7 +35,7 @@ A step may carry `watch: [ ... ]`. Each entry:
 | `until` | no | step number after which the watch retires; default = end of the walkthrough |
 | `grace_s` | no | plant-seconds the condition may read false before it counts as broken (default 30; a debounce against noise and normal swings) |
 | `kind` | yes | `'fixable'`: a control fixes it now. `'rewind'`: only going back fixes it. |
-| `fix` | for `fixable` | the control's board words, e.g. `AUTO under HEATER on the PRESSURIZER card`. Its `hl` pulses the control. |
+| `fix` | for `fixable` | the action in the board's words, carrying its own verb, e.g. `Press AUTO under HEATER` or `Type 75 in LOAD and press Enter`. `hl` (the step's pulse label for that control) pulses it. |
 | `say` | yes | `{learning, industry}`: what is wrong and why it matters, at most 2 sentences each, no units beyond US board units |
 | `expect` | no | alarm ids this break will light; the watchdog's message names them so the player knows the alarm is explained |
 
@@ -43,22 +43,22 @@ A step may carry `watch: [ ... ]`. Each entry:
 
 ```js
 watch: [{ id: 'heatup.heater_auto', from: 3, until: 10, p: 'heater_auto', op: '>', v: 0, grace_s: 20,
-          kind: 'fixable', fix: 'AUTO under HEATER',
+          kind: 'fixable', fix: 'Press AUTO under HEATER',
           say: { learning: 'The heaters are off, so pressure cannot climb and the water will boil once it is hot enough.',
                  industry: 'PZR heaters not in AUTO; RCS pressure will not follow the heatup.' } },
         { id: 'heatup.subcooled', from: 'step', until: 14, p: 'subcooling_c', op: '>', v: 2.8, grace_s: 30,
-          kind: 'rewind', expect: ['subcooling_low', 'subcooling_lost'],
-          say: { learning: 'The coolant has reached its boiling point. The heat-up cannot continue from here.',
-                 industry: 'RCS saturated; subcooling lost. Heatup cannot proceed from this condition.' } }]
+          kind: 'fixable', fix: 'Press AUTO under HEATER', expect: ['subcooling_low', 'subcooling_lost'],   // was 'rewind' until 2026-12-20, see §8
+          say: { learning: 'The coolant has reached its boiling point. The heaters in AUTO bring pressure back up and end the boiling.',
+                 industry: 'RCS saturated; subcooling lost. PZR heaters in AUTO restore pressure.' } }]
 ```
 
 ## 4. What the player sees
 
 The message is drawn in the **instructor comment panel**, the existing channel the trip notice uses (`SCRAM_NOTICE_MSG`, `getMessage`). It is **not a modal**: design question 4 vetoes a popup that interrupts or covers the board. Format, Learning register:
 
-> **Something from step 8 has come undone.** The heaters are off, so pressure cannot climb and the water will boil once it is hot enough. **Fix:** press AUTO under HEATER. *(The control is pulsing.)*
+> **Something from step 8 has come undone.** The heaters are off, so pressure cannot climb and the water will boil once it is hot enough. **Fix:** Press AUTO under HEATER. *(The control is pulsing.)*
 
-> **Something from step 8 cannot be undone from here.** The coolant has reached its boiling point. The heat-up cannot continue from here. **⏪ Back to step 8** goes to the start of that step, before it happened.
+> **Something from step 7 cannot be undone from here.** The accumulator tanks have drained into the coolant, and nothing refills them. **⏪ Back to step 7** goes to the start of that step, before it happened.
 
 - **The step number is the one that set up the condition** (the step carrying the `watch`). It is computed, never written into the text.
 - **⏪ Back to step N** is a new button in the message. It rewinds to the checkpoint laid at the start of step N, using the same checkpoint ring and the same `rewind … exact` path as ⏪ Rewind step (§6).
@@ -90,12 +90,13 @@ This is separate from #965's change to the rule for critical alarms (any new cri
 | id | leg / set by | condition | kind | evidence |
 |---|---|---|---|---|
 | `heatup.heater_auto` | heat-up 8d | heater AUTO lit | fixable | #965, bundle `mxtp0xvr` |
-| `heatup.subcooled` | heat-up 8 | subcooling > 5 °F | rewind | #965 |
-| `heatup.accum_floor` | heat-up 9 | accumulator valve not opened below 665 psi | rewind | #965 sweep 2 (tanks to 41.7 %) |
-| `cooldown.accum_inventory` | cooldown 7 | accumulator level ≥ 99.5 % while the valve is open | rewind | #965 sweep 1 (strand at 13c) |
-| `cooldown.spray_until_rhr` | cooldown 9–11 | spray not OFF before subcooling falls to 47 °F, unless RHR is aligned | fixable | #965 sweep 3 |
-| `lower.load_target` | lower power 2 | LOAD ≥ 74 | fixable | #965 sweep 5 |
-| `any.subcooled_at_power` | raise power 1 → lower power end | subcooling > 20 °F | rewind | Tier A coupling; no strand measured yet |
+| `heatup.subcooled` | heat-up 8 | subcooling > 5 °F | fixable (AUTO under HEATER) | #965 round 2: AUTO recovers a boiling plant, faster than Rewind in every case measured |
+| `heatup.accum_floor` | heat-up 8, row 0 | accumulator level ≥ 99.5 % | rewind | #965 sweep 2 (tanks to 41.7 %); the valve is opened early in step 8, and step 9 never completes on drained tanks |
+| `cooldown.accum_inventory` | cooldown 7 | accumulator level ≥ 99.5 % | rewind | #965 sweep 1 (strand at 13c); 133 plant-min silent until the step 13 notice today |
+| `cooldown.spray_until_rhr` | cooldown 6, row 6b, until step 10 | spray flow > 1 % | fixable | #965 sweep 3; the "unless RHR is aligned" exemption excluded the strand (RHR aligned at 401 psi in step 9); the 47 °F half stays with step 11b's notice |
+| `lower.load_target` | lower power 2 | LOAD ≥ 73 | fixable | #965 sweep 5; matches step 2's notice (`< 73`) |
+
+**Corrected 2026-12-20 from the Opus text pass (`inbox/watch_catalogue_draft.md`, measured on seed 42):** a watch condition is ONE `p/op/v` test, so compound conditions were rewritten as one; `any.subcooled_at_power` was dropped (no measured strand, and its 20 °F duplicates the Low Subcooling Margin alarm).
 
 Each new entry needs a measured strand or near-strand: a route in `run_walkthrough_routes` that breaks it. That is how this table grows. No speculative watches.
 
