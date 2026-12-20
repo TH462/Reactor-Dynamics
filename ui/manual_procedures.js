@@ -4990,7 +4990,7 @@
                    /* LAYMAN 2026-12-20 b S-6: RAMPING still lit at SG PRESS 125-127 psi through step 6. MEASURED (routes harness,
                     * typical seed 42, control_state.steam_dump_ramping with the valve tag at 1 % or more): RAMPING from 60.3 plant-min
                     * (step 4) to 265.1 (step 8 entry); step 4 ends at 262.9 on every route measured (its Tavg row). */
-                   note: 'STEAM DUMP status reads RAMPING while it walks SG PRESS down to 120 psi by itself; it still reads RAMPING for about 2 plant-minutes after this step.',
+                   note: 'STEAM DUMP status reads RAMPING while it walks SG PRESS down to 120 psi by itself; it keeps reading RAMPING until SG PRESS settles near 120 psi, about 2 plant-minutes after AVG COOLANT TEMPERATURE ticks.',
                    wait_speed: 1, label: 'DUMP SETPOINT reads 120 psi' },
                  { p: 'tavg_c', op: '<', v: 174.72,
                    hl_watch: ['Tavg', 'SG Pressure'],

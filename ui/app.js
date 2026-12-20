@@ -3586,7 +3586,7 @@
        * step 11 ticked, the player's own 600× press landed 1.5 s later, and the plant ran 78 plant-minutes past a lit Continue
        * with this line blank. `cklStepSpeed` is 1 on every met step, so a clock above 1× here was not set by the walkthrough;
        * any line already standing (its own hand-back note, a drop reason) is left to speak first. */
-      if (!text && actv && actv.ck && (actv.ck.acc_met || actv.ck.awaiting_ack) && !(s.metadata && s.metadata.running === false)) {
+      if (!text && actv && actv.ck && actv.ck.awaiting_ack && !(s.metadata && s.metadata.running === false)) {   // critic LOW-1: Continue lights on awaiting_ack only (a `saw` step can be acc_met with Continue dark)
         var doneRate = (s.metadata && s.metadata.time_acceleration) || 1;
         if (doneRate > 1) text = 'Step done — the clock is still running at ' + doneRate + '×. Press Continue.';
       }
