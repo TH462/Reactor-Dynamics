@@ -746,7 +746,13 @@ console.log('\n' + '='.repeat(70));
 console.log('  INJECTION SELF-TEST — every mutation MUST redden a mechanics check');
 console.log('='.repeat(70));
 var blind = 0;
-MUT.select(MUTATIONS).forEach(function (m) {
+/* PARTS (2026-12-20, run_ci_shards: 2069 s CI alone). The fidelity legs and the clean-run guard (59 s local) run in EVERY part; the 24
+ * mutations are cut by index into three slices, 0-7 / 8-15 / 16-23 (~21 s each local): run_warp_tier.js, _b.js, _c.js. So the three parts
+ * each score the same 39 checks (they do NOT sum to the parent's 39); the 24 mutations are partitioned exactly (8 + 8 + 8). */
+var WT_PART = globalThis.__WT_PART || 0;
+var WT_SLICE = MUTATIONS.filter(function (m, i) { return Math.floor(i / 8) === WT_PART; });
+if (WT_SLICE.length !== 8 || MUTATIONS.length !== 24) throw new Error('run_warp_tier: the 3-way mutation split assumes 24 mutations, 8 per part (have ' + MUTATIONS.length + ')');
+MUT.select(WT_SLICE).forEach(function (m) {
   var shell = m[3] === 'shell';   // a mutation of engines/pwr2/pwr2_shell.js instead of the service
   if ((shell ? SHELL_SRC : SVC_SRC).indexOf(m[1]) === -1) { console.log('  ERROR   anchor not found: ' + m[0]); blind++; return; }
   var r2;
@@ -764,7 +770,7 @@ loadAll(undefined);
 
 var nFail = rec.filter(function (r) { return !r.ok; }).length;
 console.log('\n' + '='.repeat(70));
-console.log('  injection self-test: ' + (MUTATIONS.length - blind) + '/' + MUTATIONS.length + ' mutations caught' + (blind ? '  ** ' + blind + ' BLIND SPOTS — GATE FAILS **' : ', no blind spots'));
+console.log('  injection self-test: ' + (WT_SLICE.length - blind) + '/' + WT_SLICE.length + ' mutations caught' + (blind ? '  ** ' + blind + ' BLIND SPOTS — GATE FAILS **' : ', no blind spots'));
 console.log('  run_warp_tier: ' + (rec.length - nFail) + ' passed, ' + nFail + ' failed  (' + rec.length + ' checks)');
 console.log('='.repeat(70) + '\n');
 process.exit((nFail > 0 || blind > 0) ? 1 : 0);
