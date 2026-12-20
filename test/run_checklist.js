@@ -1140,6 +1140,49 @@ head('#965 — a press is evidence only for the sense it chose; the strand notic
   ck('strand: the named Rewind lands on the named step and takes the notice down', litAgain && c5.step_index === 0 && !c5.strand_notice,
      'lit before ' + litAgain + '; after Rewind step ' + (c5.step_index + 1) + ', notice ' + JSON.stringify(c5.strand_notice));
   RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (6) #965 round 2 (critic LOW 2): a notice naming TWO presses survives the first. The restore lands on a checkpoint that
+   * carries no message; the instructor says how many presses are left until the ring reaches the named step, then goes quiet.
+   * INJECTION ckl_strand_nocarry: the carry is dropped at loadState -> the "once more" check reds. */
+  RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_strand2', category: 'control', title: 'strand2', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Look.' }, { text: 'Look again.' },
+    { text: 'Wait.', accs: [{ p: 'power_pct', op: '>', v: 1000, label: 'never',
+      strand: { p: 'heater_auto', op: '<', v: 1, rewind_to: 1, text: 'Stuck here. {rewind}', industry: 'STUCK. {rewind}' } }] }] });
+  var sv3 = mkService(); sv3.tick(); sv3.handleCommand({ action: 'set_heater', auto: true }); run(sv3, 3);
+  sv3.handleCommand({ action: 'start_checklist', procedure_id: 'zz_strand2' }); run(sv3, 3);
+  sv3.handleCommand({ action: 'checklist_check', index: 0 }); run(sv3, 3);
+  sv3.handleCommand({ action: 'checklist_check', index: 1 }); run(sv3, 3);
+  sv3.handleCommand({ action: 'set_heater', power_pct: 0 }); var s6 = run(sv3, 10), c6 = ckl(s6);
+  var twice = c6 && c6.step_index === 2 && c6.strand_notice && c6.strand_notice.presses === 2 && /Rewind step twice to go back to the start of step 1/.test(JSON.stringify(s6.instructor.message || ''));
+  if (process.env.INJECT === 'ckl_strand_nocarry') sv3.instructor._strandLit = null;
+  sv3.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s6 = run(sv3, 3); c6 = ckl(s6);
+  var m1 = JSON.stringify(s6.instructor.message || null);
+  var once = c6 && c6.step_index === 1 && /Press ⏪ Rewind step once more to go back to the start of step 1\./.test(m1);
+  sv3.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s6 = run(sv3, 3); c6 = ckl(s6);
+  var m2 = JSON.stringify(s6.instructor.message || null), quiet0 = c6 && c6.step_index === 0 && !/Rewind step/.test(m2);
+  ck('strand: a notice naming two presses survives the first ("once more" on the step between) and goes quiet on the named step',
+     !!twice && !!once && !!quiet0, 'twice at step 3 ' + !!twice + '; after press 1 step ' + (c6 ? '' : '?') + ' message ' + m1.slice(0, 90) + '; after press 2 quiet ' + !!quiet0);
+  RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (7) #965 round 2: a row-level `overtaken` with `and` arms only when every clause holds (heatup 10a stands down for a plant
+   * past 542 degF only on a subcooled loop). INJECTION ckl_overtaken_noand: the `and` clauses ignored -> the first row
+   * overtakes on its main condition alone and the check reds. */
+  RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_ot_and', category: 'control', title: 'ot', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Look.' },
+    { text: 'Wait.', ordered: false, accs: [
+      { p: 'power_pct', op: '>', v: 1000, label: 'never A', overtaken: { p: 'heater_auto', op: '>', v: 0, and: [{ p: 'power_pct', op: '>', v: 1000 }], label: 'x' } },
+      { p: 'power_pct', op: '>', v: 1000, label: 'never B', overtaken: { p: 'heater_auto', op: '>', v: 0, and: [{ p: 'power_pct', op: '>', v: -1 }], label: 'y' } }] }] });
+  if (process.env.INJECT === 'ckl_overtaken_noand') RD.MANUAL_PROCEDURES.pwr2[RD.MANUAL_PROCEDURES.pwr2.length - 1].steps[1].accs[0].overtaken.and = [];
+  var sv4 = mkService(); sv4.tick(); sv4.handleCommand({ action: 'set_heater', auto: true }); run(sv4, 3);
+  sv4.handleCommand({ action: 'start_checklist', procedure_id: 'zz_ot_and' }); run(sv4, 3);
+  sv4.handleCommand({ action: 'checklist_check', index: 0 }); var s7 = run(sv4, 10), c7 = ckl(s7);
+  ck('overtaken `and`: a row whose `and` clause fails is NOT stood down; one whose clauses all hold is',
+     c7 && c7.step_index === 1 && !c7.accs[0].met && c7.accs[1].met && !!c7.accs[1].overtaken,
+     c7 ? 'row A met ' + c7.accs[0].met + ', row B met ' + c7.accs[1].met + ' overtaken ' + !!c7.accs[1].overtaken : 'no checklist');
+  RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (8) the authored 10a relief: tavg past 542 degF AND margin above the 8e 20 degF threshold */
+  var ot10 = hu.steps[9].accs[0].overtaken;
+  ck('heatup 10a stands down for a plant already past 542 °F only with SUBCOOLING MARGIN above 20 °F (the boiling strand stays authoritative)',
+     !!ot10 && ot10.p === 'tavg_c' && ot10.op === '>' && Math.abs(ot10.v - 283) < 0.01 && (ot10.and || []).length === 1 && ot10.and[0].p === 'subcooling_c' && ot10.and[0].op === '>' && Math.abs(ot10.and[0].v - 11.11) < 0.01,
+     JSON.stringify(ot10 && { p: ot10.p, v: ot10.v, and: ot10.and }));
   function svc2tick(sv) { return sv.tick() || sv.assembleSnapshot(); }
 })();
 

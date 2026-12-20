@@ -44,6 +44,7 @@
  *           ACC_STABLE_N gradings while the row is blocked) under which the row latches as stood down; the card draws
  *           ↳ and `label`. Distinct from the step-level `overtaken` above. `arises: true`: only a condition that
  *           TURNS true while the step is up counts; one already true when the card opened relieves nothing.
+ *           `or: [{p,op,v}]` any of these also arms it; `and: [{p,op,v}]` (#965 round 2) every one must hold as well.
  *   (THE DEBT #694 LEFT IS PAID (#755): all 24 names on that line are documented below. MEASURED
  *   on the built pool rather than counted by hand — which is how this note came to claim 12 of
  *   19, then 20 — 22 of them are in use; `clear` and `wrong` are implemented and unused. A step
@@ -1075,8 +1076,14 @@
              * out when the margin is gone (a Rewind to step 7, one press from step 8). */
             { cont: true, p: 'subcooling_c', op: '>', v: STRAND_8E_SUBCOOL_C, label: 'SUBCOOLING MARGIN above 20 °F',
               strand: { p: 'subcooling_c', op: '<', v: STRAND_SAT_C, rewind_to: 7,
-                text: 'SUBCOOLING MARGIN reads near 0 °F: the coolant is boiling. The heaters were off, so PRIMARY PRESSURE is climbing only because the water boils, and this step cannot be finished from here. {rewind} Do step 7 again, then press AUTO under HEATER when step 8 asks for it.',
-                industry: 'RCS AT SATURATION, SUBCOOLING NEAR 0 °F. PZR heaters not in AUTO; RCS pressure is tracking saturation and the step acceptance cannot be met. {rewind} Re-perform step 7, then place PZR heaters in AUTO at step 8d.' } },
+                /* #965 round 2 (critic MEDIUM 1): "cannot be finished from here" was FALSE. MEASURED, routes harness seed 42,
+                 * OFF a plant-minute after 8d, the tile under 1.5 degF at 241.5 plant-min into step 8, AUTO pressed then:
+                 * at once -> notice out at 243, step done at 274.9, leg complete 401.0 plant-min; 14 min late -> out 11 min
+                 * after AUTO (the 17 % cut isolates letdown 1 min before), leg complete 488.3; 1 h late, PRESSURIZER LEVEL
+                 * 100 % since 267.7 -> out 80 min after AUTO, letdown isolated at 377.7, leg complete 491.3. A Rewind to
+                 * step 7 replays step 8, 176 plant-min on the typical route: slower in every case measured. */
+                text: 'SUBCOOLING MARGIN reads near 0 °F: the coolant is boiling, because HEATER was not left in AUTO. If AUTO is not lit under HEATER, press AUTO. The boiling then stops on its own: within about 10 plant-minutes if you act soon, about 80 if PRESSURIZER LEVEL has reached 100 %. As the bubbles collapse PRESSURIZER LEVEL drops fast and LETDOWN may read ISOLATED: press OPEN on the LETDOWN card once the level is back above 20 %. Starting over is slower: {rewind}',
+                industry: 'RCS AT SATURATION, SUBCOOLING NEAR 0 °F. PZR heaters not in AUTO; RCS pressure tracking saturation. Place PZR heaters in AUTO: subcooling returns in about 10 min, about 80 min with the PZR solid. PZR level drops as voids collapse; if letdown isolates on low level, restore it above 20 %. Re-performing from step 7 is slower: {rewind}' } },
           ],
           /* ⚠ THIS STEP'S OWN ALARM DOES NOT INTERRUPT FAST-FORWARD *(OWNER RULING, 2026-09-14:
            * "Only alarms the step is not expecting")*, and THE CASE THAT PRODUCED THE RULING IS
@@ -1218,6 +1225,14 @@
                    label: 'On the chart, AVG COOLANT TEMPERATURE climbs 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F',
                    /* #965: on a plant already boiling the margin reads 0 and can never fall 5 °F (MEASURED, player route
                     * mxtp0xvr: subcooling 0.0 from 15,600 plant-s to the end, 27,093). Informs only; nothing latches. */
+                   /* #965 round 2 (critic MEDIUM 1): HEATER put in AUTO an hour after the loop boiled in step 8 (route
+                    * heater_auto_boil_1h, MEASURED): step 10 opens at 521.3 degF / 981 psia, margin 20.7 degF and RISING (the heaters
+                    * are still climbing), Tavg passes 542 degF 33.5 plant-min in with the margin at 52.8 degF, and settles at 551.6;
+                    * the margin never falls, so this row stranded 2000 plant-min with nothing said. The relation is gone, so the row
+                    * stands down, but ONLY on a subcooled loop (margin above 20 degF, the 8e threshold): the boiling strand below
+                    * stays authoritative. Never armed on the typical route (the row ticks at 216.5 plant-min, Tavg 477 degF). */
+                   overtaken: { p: 'tavg_c', op: '>', v: 283, and: [{ p: 'subcooling_c', op: '>', v: STRAND_8E_SUBCOOL_C }],
+                     label: 'AVG COOLANT TEMPERATURE reached 542 °F while the late heaters were still raising SUBCOOLING MARGIN, so it never fell' },
                    strand: { p: 'subcooling_c', op: '<', v: STRAND_SAT_C, rewind_to: 8,
                      text: 'SUBCOOLING MARGIN reads near 0 °F: the coolant is boiling, so it cannot fall any further and this row can never be met. The heaters were off in step 8, so PRIMARY PRESSURE stayed low while the pumps heated the water. {rewind} Then press AUTO under HEATER when step 8 asks for it.',
                      industry: 'RCS AT SATURATION, SUBCOOLING NEAR 0 °F. PZR heaters were not in AUTO during step 8; RCS pressure tracked saturation. Step acceptance cannot be met. {rewind} Place PZR heaters in AUTO at step 8d.' } },
@@ -1319,7 +1334,7 @@
               ask: 'Check ISOLATE is lit on the RHR card.',
               label: 'ISOLATE lit on the RHR card (the suction valve shut itself)' },
             { p: 'letdown_flow_actual', op: '>', v: 0,
-              ask: 'Check LETDOWN reads above 0 gpm.',
+              ask: 'Check LETDOWN reads above 0 gpm. If it reads ISOLATED, press OPEN on the LETDOWN card.',   /* #965 round 2: the 17 % cut fires when a boiled loop's bubbles collapse (MEASURED heater_auto_boil_14m: isolated in step 8, PRESSURIZER LEVEL 100 % through step 11, the row unmet 30 plant-min) */
               label: 'LETDOWN above 0 gpm' },
           ],
           /* A VERIFY STEP HAS NOTHING TO PRESS, SO IT PULSES NOTHING (#744 template pass). Both
