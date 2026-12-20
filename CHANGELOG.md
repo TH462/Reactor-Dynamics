@@ -41,7 +41,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc13] — 2026-12-20
+## [Alpha 1.11.3-rc14] — 2026-12-20
+- Cooldown layman pass 2 fixes (`Diagnostic/CHECKLIST_PLAYTEST_2026-12-20_LAYMAN_PASS2.md`): 6c/11d subcooling scale-top notes, step 13 range 330-415 psi, step 2 and 14 backgrounds, Mode 4/5 Learning label "expected below Hot Standby", `#warpInfo` finished-step line (verify_flags_ui 103).
+
 - `run_start_sbloca` cut-back cue window 2 h 28-31 → 28-33 min: after #966 the cue sits on a 60 s ladder, 150:52 on the Mac and 151:52 on CI (rc13 run 50639784147, shard 6); `INJECT=man100` still reds it (cue 24:13).
 
 - Heat-up 8d names Shutdown Cooling Not In Service as a hedged expected alarm (Mode 3 at 582 psia vs RHR autoclose at 598 psia race; CI rc12 shard 1); `named_alarms` hedges per note.
