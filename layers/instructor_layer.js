@@ -3154,7 +3154,7 @@
       I.lead = 'Restored \u2014 carry on with step ' + st.resume_step + '.';
     } else if (w.kind === 'fixable') {
       L.lead = 'Something from step ' + n + ' has come undone.'; L.body = say.learning || '';
-      L.action = 'Fix: press ' + fx + '.'; L.hint = '(The control is pulsing.)';
+      L.action = 'Fix: ' + fx + '.'; L.hint = '(The control is pulsing.)';
       I.lead = 'Step ' + n + ' condition lost.'; I.body = say.industry || say.learning || '';
       I.action = 'Action: ' + fx + '.'; I.hint = '(Control highlighted.)';
     } else {
