@@ -278,6 +278,17 @@ var ROUTES = {
         set: { policy: 'when', bound_s: 40000, on: [
           { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
           { p: 'subcooling_margin', ins: true, op: '<', v: 0.83, after_row: 4, after_row_s: 120, then_s: 840, cmd: { action: 'set_heater', auto: true } }] } },
+      /* #965 strand sweep, item 2: the accumulator valve opened 30 plant-s into step 8 (~348 psia, under the 665 psia cover gas).
+       * The tanks dump (41.7 % MEASURED by the sweep) and nothing refills them: 9's ACCUMULATORS row must hold the leg there on
+       * a named strand (a Rewind to step 8), not carry the plant past 1600 psi. INJECTION: the pre-sweep content (no 9b row)
+       * -> the leg completes, `named_strand` red. */
+      { id: 'acc_open_early_8', kind: 'press early', at: '#8', named_strand_step: 9, override: { '#9': { policy: 'default', bound_s: 3600 } },
+        set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, after_s: 30, cmd: { action: 'open_accumulator_valve' } }] } },
+      /* item 4: HEATER OFF at step 10's entry, never AUTO again until step 13's new row asks; the leg then reaches 14, whose
+       * ACCUMULATORS row names the Rewind (pressure fell 685 -> 475 psia with the valve open: tanks 80.07 %). INJECTION: the
+       * pre-sweep content (no 13 heater row) -> 13 strands silently on PRIMARY PRESSURE above 2200 psi (270 plant-min). */
+      { id: 'heater_off_at_10', kind: 'undo', at: '#10', named_strand_step: 14,
+        set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', power_pct: 0 } }] } },
       { id: 'heater_auto_boil_1h', kind: 'undo, then recover an hour late', at: '#8', must_complete: true,
         set: { policy: 'when', bound_s: 40000, on: [
           { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
@@ -543,6 +554,11 @@ var ROUTES = {
        * water warmed as power fell and the relation was honestly met -- lower_no_row_overtaken_2 went BLIND (completes, 28.4 plant-min).
        * MEASURED seed 42: at 564 the rods lead the whole walk (90 steps, Tavg 559-580 degF, no step-2 alarm), the base completes on the
        * relief, 29.6 plant-min; without the relief it strands at step 2 (so do 562 / 558 / 554, with COOLDOWN RATE HI on the base). */
+      /* #965 strand sweep, item 5: LOAD typed 15 instead of 75; the player retypes 75 when 2b's notice says so. INJECTION: the
+       * pre-sweep content (no notice) -> the trigger never fires, step 2 strands silently. */
+      { id: 'load15_at_2', kind: 'typo', at: '#2', must_complete: true,
+        set: { policy: 'when', base_spec: { policy: 'load_stair', from: 100, to: 15, step: 85, wait_s: 60, ins_above: 577, pull: 3, dwell: 60 },
+          on: [{ if_notice: true, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_load_target', mwe: 75 } }] } },
       { id: 'rods_lead_2', kind: 'wrong order', at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 564, pull: 10, dwell: 30 } },   // 568 -> 566 (#870): at 568 the no-relief mutant stranded on seeds 42 / 7 but completed on 123 ALREADY ON develop (the relation row caught noise as OUTPUT arrived), and one tick's shift flipped 42; at 566 it strands on 42 / 7 / 123 / 1
     ],
   },
@@ -645,6 +661,27 @@ var ROUTES = {
         on: [{ ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 6 } },
              { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } },
              { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /If OFF is already lit under SPRAY/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
+      /* #965 strand sweep, item 1a: step 7's isolation 8 WALL-seconds late, at 60x, riding the player's speed holds. Before the
+       * falling-pressure hold the clock stayed at 60x through the window: 480 plant-s late, tanks 95.96 %, 13c never met.
+       * Now the hold drops the clock to 1x as pressure falls below 1615 psi with the valve open, so 8 wall-s is 8 plant-s.
+       * INJECTION: the pre-sweep pwr2_engine.js (no falling half) -> ends on 13c's named strand, `must_complete` red. */
+      { id: 'acc_close_late_wall8', kind: 'press late', at: 'cmd:close_accumulator_valve', must_complete: true, speed_holds: true, speed_resync: true,
+        set: { delay_wall_s: 8, at_speed: 60 } },
+      /* item 1b: the same isolation 600 PLANT-s late (holds off: a player away 10 real minutes at 1x is the same plant). The tanks
+       * discharge to 82.9 % and nothing refills them; 7a's notice says so while the valve is still open, 13c's names the
+       * Rewind. INJECTION: the pre-sweep content (no `strand` on 7a/13c) -> a silent strand at 13, `named_strand` red. */
+      { id: 'acc_close_late_600', kind: 'press late', at: 'cmd:close_accumulator_valve', named_strand_step: 13,
+        set: { delay_s: 600, at_speed: 60 } },
+      /* item 3: spray shut at step 9 (before RHR), and 11b's "If OFF is already lit" note missed; the player acts on 11b's
+       * strand notice once AVG COOLANT TEMPERATURE is below 199 degF. INJECTION: the pre-sweep content (no notice) -> the
+       * trigger never fires and 11b strands silently (465 plant-min MEASURED by the sweep), the invariant red. */
+      { id: 'spray_off_at_rhr', kind: 'press early', at: 'cmd:set_rhr', must_complete: true, no_forbid: true,
+        set: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr', active: true }, { action: 'set_rhr_hx', pct: 7 }] },
+        override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
+          { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 6 } },
+          { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } },
+          { if_notice: true, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 10 } },
+          { after_fired: 2, ins: true, p: 'primary_pressure', op: '<', v: 2.5476, cmd: { action: 'set_spray', open: false } }] } } },
     ],
   },
   /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12; twelve steps since #933): the chain to
@@ -1398,7 +1435,15 @@ function runJob(legId, routeId, mutId, ctx) {
     if (tv != null) o.tpk = Math.max(o.tpk || 0, tv * 9 / 5 + 32);
     if (lv != null) { o.lvmax = Math.max(o.lvmax || 0, lv); o.lvmin = Math.min(o.lvmin == null ? 1e9 : o.lvmin, lv); }
     if (av != null) o.advmax = Math.max(o.advmax || 0, av); }
-  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); if (process.env.WR_PEAKS) peaks();
+  /* WR_MON=1: a measurement knob, never the gate (#965 sweep) -- per step, the accumulator inventory's low, each speed-hold
+   * rise (min into the step @ psia), the clock's lowest rate and the PORV lifts */
+  var MONH = { hold: false, porv: false };
+  function mon() { if (!(cur >= 0 && out[cur] && s && s.true_state)) return; var o = out[cur], ts = s.true_state, tm = (t() - o.t0_min * 60) / 60;
+    if (ts.accumulator_volume_pct != null) o.accmin = Math.min(o.accmin == null ? 1e9 : o.accmin, +ts.accumulator_volume_pct.toFixed(2));
+    if (ts.speed_hold && !MONH.hold) (o.holds = o.holds || []).push(tm.toFixed(2) + '@' + (ts.pressure_mpa * 145.0377).toFixed(0));
+    MONH.hold = !!ts.speed_hold; o.xmin = Math.min(o.xmin || 1e9, svc.timeAcceleration);
+    if (ts.porv_open && !MONH.porv) o.porv = (o.porv || 0) + 1; MONH.porv = !!ts.porv_open; }
+  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_MON) mon();
     if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
@@ -1467,7 +1512,9 @@ function runJob(legId, routeId, mutId, ctx) {
   }
   var speedNow = null;
   var critSeen = null, critPrev = null, critBelow = null;   // #824 plot_band: first bank at true reactivity >= 0 (#768: + the last sample under it)
-  function setSpeed(v) { v = Math.max(1, Math.min(600, v || 10)); if (v !== speedNow) { send({ action: 'set_speed', value: v }); speedNow = v; } }
+  /* `speed_resync` (#965 sweep): a route riding the speed holds asks again whenever the clock is not at its rung (a hold
+   * refused or dropped it), as a player presses the speed button again once the hold lets go */
+  function setSpeed(v) { v = Math.max(1, Math.min(600, v || 10)); if (v !== speedNow || (MIS0 && MIS0.speed_resync && svc.timeAcceleration !== v)) { send({ action: 'set_speed', value: v }); speedNow = v; } }
 
   for (var w = 0; w < 3; w++) tick();
   /* `setup` / `setup_until` (#823 review): commands the player gave BEFORE starting the walkthrough, and the
@@ -1866,6 +1913,12 @@ function runJob(legId, routeId, mutId, ctx) {
     var heldForPress = !!c.act_hold && (S.actHoldN = (S.actHoldN || 0) + 1) > 20;
     if (c.act_hold) out[k].act_held = true;
     if (!heldForPress && el < Math.max(ENTRY_S, S.spec.delay_s || 0)) continue;   // the player reads (or dawdles) before acting
+    /* `delay_wall_s` (#965 sweep): the player is away this many seconds of WALL clock -- plant time divided by the clock's
+     * ACTUAL rate (svc.timeAcceleration, which a speed hold drops to 1x whatever this player asked for) */
+    if (S.spec.delay_wall_s != null) {
+      var twl = t(); if (S.wallT != null) S.wall = (S.wall || 0) + (twl - S.wallT) / Math.max(1, svc.timeAcceleration || 1); S.wallT = twl;
+      if (!heldForPress && (S.wall || 0) < S.spec.delay_wall_s) continue;
+    }
     /* --- Rewind mid-step (once per run) ---------------------------------------------- */
     if (S.spec.rewind_after != null && !rewound && el >= S.spec.rewind_after) {
       rewound = true;
@@ -2601,6 +2654,10 @@ function runJob(legId, routeId, mutId, ctx) {
           if (t() - S.memo['ar' + i] < (w.after_row_s || 0)) return;
         }
         if (w.if_row_unmet != null && c2.accs && c2.accs[w.if_row_unmet - 1] && c2.accs[w.if_row_unmet - 1].met) return;
+        /* `if_notice` (#965 sweep): the player acts on the card's STRAND NOTICE -- the trigger exists only while one is lit */
+        if (w.if_notice && !c2.strand_notice) return;
+        /* `after_fired`: only once trigger N (0-based) of this list has fired -- the second half of a two-press recovery */
+        if (w.after_fired != null && !S.memo['w' + w.after_fired]) return;
         if (w.if_text && !w.if_text.test([st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '))) return;
         if (w.from_text && S.memo['v' + i] === undefined) {
           var wtx = [st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '), wm = w.from_text.exec(wtx);
