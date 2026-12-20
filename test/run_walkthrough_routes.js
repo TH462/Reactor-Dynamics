@@ -274,6 +274,20 @@ var ROUTES = {
         set: { policy: 'when', bound_s: 40000, on: [
           { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
           { p: 'subcooling_margin', ins: true, op: '<', v: 0.83, after_row: 4, after_row_s: 120, then_s: 0, cmd: { action: 'set_heater', auto: true } }] } },
+      /* THE WATCHDOG'S PROVING ROUTE (WATCHDOG_SPEC §9; run_checklist §9w holds the mechanics): AUTO at 8d as asked, then OFF 30 plant-s after
+       * 8d ticked -- the #965 slip (mxtp0xvr), made where the watch is armed. `heatup.heater_auto` (grace 20 plant-s) must be up within
+       * grace_s plus one broadcast of the heaters leaving AUTO, name step 8 (computed), pulse AUTO under HEATER, and drop the clock to 1x
+       * once; the player then presses AUTO as the message says, it turns to "Fixed", and the leg COMPLETES.
+       * INJECTION: `_watchTick` never breaks (or the `watch:` on step 8 removed) -> `watch_raised` reds. */
+      { id: 'heater_auto_watch', kind: 'undo, then fix (watchdog)', at: '#8', must_complete: true,
+        watch: { id: 'heatup.heater_auto', step: 8, grace_s: 20, hl: 'Pressurizer Heater — Auto' },
+        set: { policy: 'when', bound_s: 40000, on: [
+          { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 30, cmd: { action: 'set_heater', power_pct: 0 } },
+          { p: 'pressure_mpa', op: '>', v: 0, if_watch: 'heatup.heater_auto', cmd: { action: 'set_heater', auto: true } }] } },
+      /* THE WATCHDOG'S FALSE-POSITIVE GUARD ON OTHER SEEDS (WATCHDOG_SPEC §9: "raises no watch on any seed"): the typical player, noise and
+       * all, on seeds 7 and 123 -- the leg completes and no notice is raised and no clock is dropped (`no_watch`). */
+      { id: 'typical_seed7', kind: 'seed', at: '#8', seed: 7, must_complete: true, no_watch: true, set: {} },
+      { id: 'typical_seed123', kind: 'seed', at: '#8', seed: 123, must_complete: true, no_watch: true, set: {} },
       { id: 'heater_auto_boil_14m', kind: 'undo, then recover late', at: '#8', must_complete: true,
         set: { policy: 'when', bound_s: 40000, on: [
           { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
@@ -1452,7 +1466,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (ts.speed_hold && !MONH.hold) (o.holds = o.holds || []).push(tm.toFixed(2) + '@' + (ts.pressure_mpa * 145.0377).toFixed(0));
     MONH.hold = !!ts.speed_hold; o.xmin = Math.min(o.xmin || 1e9, svc.timeAcceleration);
     if (ts.porv_open && !MONH.porv) o.porv = (o.porv || 0) + 1; MONH.porv = !!ts.porv_open; }
-  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_MON) mon();
+  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_MON) mon();
     if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
@@ -1460,6 +1474,32 @@ function runJob(legId, routeId, mutId, ctx) {
     if (s && s.true_state) { var tsL = s.true_state;   /* #880: every SG safety / PORV lift, every tick (a PORV lift lasts seconds); the pressurizer code safeties and the ADV are NOT watched */
       ['sg_safety_open', 'porv_open'].forEach(function (k) { if (tsL[k] && !LIFT.open[k]) LIFT.list.push({ k: k, t: s.metadata.sim_time, step: cur >= 0 ? cur + 1 : 'setup' }); LIFT.open[k] = !!tsL[k]; }); }
     return s; }
+  /* THE WALKTHROUGH WATCHDOG (Blueprint/WATCHDOG_SPEC.md §9): every notice the card raises, when, how long after the condition first read
+   * false, and every watchdog clock drop. `falseSince` is the harness's own clock on the watch's predicate (graded the way the layer
+   * grades it, off the broadcast), so the latency is measured against the plant, not against the layer's own bookkeeping. */
+  var WD = { ids: [], raised: {}, fixed: {}, drops: [], dtMax: 0, prevT: null, falseSince: {} };
+  function watchdogTrack() {
+    var ck = s && s.instructor && s.instructor.checklist, lay = svc.instructor && svc.instructor.checklist;
+    if (!ck || !lay || !s.metadata) return;
+    var tn = s.metadata.sim_time;
+    if (WD.prevT != null && tn > WD.prevT) WD.dtMax = Math.max(WD.dtMax, tn - WD.prevT);
+    WD.prevT = tn;
+    var sn = s.metadata.speed_snap;
+    if (sn && sn.reason === 'watchdog') WD.drops.push({ t: tn, watch: sn.watch, detail: sn.detail, speed: s.metadata.time_acceleration });
+    IL.watchList(proc).forEach(function (e) {
+      var st = (lay.watch || {})[e.w.id];
+      if (!st || !st.armed) return;
+      var g = IL.prototype._grade.call(svc.instructor, s, e.w);
+      if (g.met) WD.falseSince[e.w.id] = null; else if (WD.falseSince[e.w.id] == null) WD.falseSince[e.w.id] = tn;
+    });
+    var wn = ck.watch_notice;
+    if (wn) {
+      if (WD.ids.indexOf(wn.id) < 0) WD.ids.push(wn.id);
+      if (wn.state === 'broken' && !WD.raised[wn.id]) WD.raised[wn.id] = { t: tn, latency: WD.falseSince[wn.id] == null ? null : tn - WD.falseSince[wn.id], step: wn.step, hl: wn.hl, rewind_ok: wn.rewind_ok,
+        text: wn.text.learning.text, industry: wn.text.industry.text };
+      if (wn.state === 'fixed' && !WD.fixed[wn.id]) WD.fixed[wn.id] = { t: tn, text: wn.text.learning.text };
+    }
+  }
   function t() { return s.metadata.sim_time; }
   function pv(p) { return IL.paramValue(s, p); }
   function grp() { return (s.control_state.rod_groups || []).filter(function (g) { return g.function === 'control'; })[0]; }
@@ -1972,6 +2012,7 @@ function runJob(legId, routeId, mutId, ctx) {
   var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
   if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038,   /* prt_pressure_mpa is GAUGE (CONTEXT §6.3) */
     lifts: W952.lifts.map(function (x) { return (x - T0) / 60; }) };
+  ret.watch = { has: IL.watchList(proc).length > 0, ids: WD.ids, raised: WD.raised, fixed: WD.fixed, drops: WD.drops, dtMax: WD.dtMax };
   ret.lifts = LIFT.list.map(function (x) { return { k: x.k, step: x.step, min: (x.t - T0) / 60 }; });
   ret.hour = { fall_F: HR_.fall * 9 / 5, fall_step: HR_.fall_step, fall_min: HR_.fall_t, rise_F: HR_.rise * 9 / 5, rise_step: HR_.rise_step, rise_min: HR_.rise_t };
   /* the end card, by ui/app.js's OWN `cklRouteField` (cut from the file, not copied) on the final broadcast */
@@ -2671,6 +2712,8 @@ function runJob(legId, routeId, mutId, ctx) {
         if (w.if_row_unmet != null && c2.accs && c2.accs[w.if_row_unmet - 1] && c2.accs[w.if_row_unmet - 1].met) return;
         /* `if_notice` (#965 sweep): the player acts on the card's STRAND NOTICE -- the trigger exists only while one is lit */
         if (w.if_notice && !c2.strand_notice) return;
+        /* `if_watch` (WATCHDOG_SPEC): the player acts on the watchdog's message -- the trigger exists only while that watch's notice is up broken */
+        if (w.if_watch && !(c2.watch_notice && c2.watch_notice.id === w.if_watch && c2.watch_notice.state === 'broken')) return;
         /* `after_fired`: only once trigger N (0-based) of this list has fired -- the second half of a two-press recovery */
         if (w.after_fired != null && !S.memo['w' + w.after_fired]) return;
         if (w.if_text && !w.if_text.test([st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '))) return;
@@ -3010,6 +3053,11 @@ function verdicts(r) {
     if (nmS.length) v.named_alarms = { ok: nmBad.length === 0,
       name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises (or, for a "lit since" note, opens with) no warning or critical it does not name',
       note: nmBad.length ? nmBad.join('; ') : nmS.map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') };
+    /* THE WATCHDOG RAISES NOTHING ON THE TYPICAL ROUTE (WATCHDOG_SPEC §9, the false-positive guard, same as the 0-strand guard): no watch_notice
+     * on any broadcast, and no watchdog clock drop. INJECTION: the heater_auto watch's `v` raised to 1 (a lamp that can never read above 1) -> red. */
+    if ((r.watch || {}).has) v.no_watch = { ok: !((r.watch || {}).ids || []).length && !((r.watch || {}).drops || []).length,
+      name: 'the watchdog raises no watch and drops no clock on the typical route (false-positive guard)',
+      note: ((r.watch || {}).ids || []).length ? 'RAISED ' + r.watch.ids.join(',') : 'none raised' };
     var h = fl('hollow');
     v.hollow = { ok: h.length === 0, name: 'no step checks off on entry before the player acts (hollow)',
       note: h.length ? h.map(function (x) { return 'step ' + x.step + ' lit at +' + f(x.at_s) + ' s'; }).join('; ') : 'none' };
@@ -3071,6 +3119,24 @@ function verdicts(r) {
     if (MD && MD.named_strand_step) v.named_strand = { ok: res.kind === 'strand_named' && res.step === MD.named_strand_step,
       name: '[' + r.kind + ']: ends on a named strand at step ' + MD.named_strand_step + ' (the card says why and names the Rewind), never further on',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + String(res.why).slice(0, 120) : '') };
+    if (MD && MD.no_watch) v.no_watch = { ok: !((r.watch || {}).ids || []).length && !((r.watch || {}).drops || []).length,
+      name: '[' + r.kind + ']: the watchdog raises no watch and drops no clock on the typical player (false-positive guard, another seed)',
+      note: ((r.watch || {}).ids || []).length ? 'RAISED ' + r.watch.ids.join(',') : 'none raised' };
+    /* `watch` (WATCHDOG_SPEC §9): the slip raises the named watch within grace_s plus one broadcast, the message names the step that set it up
+     * (computed), the fix control is the one pulsed, the clock drops to 1x exactly once for this break, and pressing the fix turns it to "Fixed". */
+    if (MD && MD.watch) {
+      var WW = r.watch || { raised: {}, fixed: {}, drops: [], dtMax: 0 }, rz0 = WW.raised[MD.watch.id], dr0 = (WW.drops || []).filter(function (x) { return x.watch === MD.watch.id; });
+      v.watch_raised = { ok: !!rz0 && rz0.latency != null && rz0.latency >= -1e-6 && rz0.latency <= MD.watch.grace_s + WW.dtMax + 1e-6 && rz0.step === MD.watch.step &&
+                               (rz0.hl || []).indexOf(MD.watch.hl) >= 0 && rz0.text.indexOf('step ' + MD.watch.step) >= 0,
+        name: '[' + r.kind + ']: ' + MD.watch.id + ' is raised within grace_s (' + MD.watch.grace_s + ' plant-s) plus one broadcast, names step ' + MD.watch.step + ' and pulses ' + MD.watch.hl,
+        note: rz0 ? 'first seen up ' + f(rz0.latency, 1) + ' plant-s after the heaters left AUTO on a broadcast (the layer grades inside a fast broadcast, so a short latency is the watch breaking mid-broadcast; bound grace + one broadcast of ' + f(WW.dtMax, 1) + ' s), step ' + rz0.step + ': ' + rz0.text.slice(0, 90) : 'never raised' };
+      v.watch_drop = { ok: dr0.length === 1 && dr0[0].speed === 1,
+        name: '[' + r.kind + ']: the watchdog drops the clock to 1x once for the one break',
+        note: dr0.length + ' drop(s)' + (dr0[0] ? ', to ' + dr0[0].speed + 'x: ' + dr0[0].detail : '') };
+      v.watch_fixed = { ok: !!WW.fixed[MD.watch.id] && /^Fixed/.test(WW.fixed[MD.watch.id].text),
+        name: '[' + r.kind + ']: pressing the fix turns the message to "Fixed"',
+        note: WW.fixed[MD.watch.id] ? WW.fixed[MD.watch.id].text : 'never fixed' };
+    }
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
       name: '[' + r.kind + ']: the card recovery completes the leg (no trip, no strand)',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + res.why : '') + ' | ' + f(res.t_min) + ' plant-min' };
