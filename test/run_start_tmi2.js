@@ -285,9 +285,11 @@ ck('...and there the press is refused below the 20 % the row names and takes at 
   ck('the list\'s own times, ECCS START to STOP: COOLDOWN RATE HI lights for the injection cooldown and never re-lights within 30 s of clearing',
      cr.arr >= 1 && cr.arr <= 4 && cr.relit === 0, cr.arr + ' arrivals, gaps ' + (cr.gaps.join('/') || '-') + ' s');
   /* #956 (2026-12-18): on this route OTdT ROD STOP no longer lights between the START and the STOP (MEASURED seeds 42 / 7: 0
-   * arrivals; the pre-#956 plant lit it twice): the START now refills a core 70 % uncovered, pressure dips to 973 psi and
-   * never passes 1,030. So the START row no longer promises it, and this check pins that it stays dark; the clears_above
-   * margin stays covered by the in-and-out OTdT check below (2.9-4.1 % margin, one arrival). */
+   * arrivals; the pre-#956 plant lit it twice). WHAT HOLDS IT DARK since #966 (critic LOW-1): the tile now lights on the
+   * engine's own rod-stop bistable, and the delta-T rows are a Mode 1-2 pair (#846) -- disarmed on the tripped plant, so the
+   * bistable cannot assert whatever the pressure does (#956's reason, a 973 psi dip that never passes 1,030, no longer
+   * decides it). So the START row no longer promises it, and this check pins that it stays dark; the clears_above margin
+   * stays covered by the in-and-out OTdT check below (2.9-4.1 % margin, one arrival). */
   ck('...and OTdT ROD STOP stays dark from ECCS START to STOP, as the START row now reads', ot.arr === 0, ot.arr + ' arrivals, gaps ' + (ot.gaps.join('/') || '-') + ' s');
   ck('the list\'s own times: rows 0-12 check off before their due time', !lateT.length, lateT.join('; ') || rowsT.slice(0, 13).map(function (row, i) { return i + ':' + chk[i] + '/' + RD.startRowDue(row); }).join(' '));
 })();
@@ -506,17 +508,23 @@ ck('so does the guided opener', ss(l) === null && !ids(l).length);
 })();
 
 /* THE OTdT / OPdT ROD STOP TILES CLEAR AT TWICE THE STOP LINE (owner 2026-12-16), as their interlocks do. A margin that dips under
- * 3 %, climbs to 4 % and dips again is one approach, not two. INJECTIONS (2026-12-16): drop `clears_above` from otdt_approach -> its check red (2 arrivals); from opdt_approach -> its check red. */
+ * 3 %, climbs to 4 % and dips again is one approach, not two. INJECTIONS (2026-12-16): drop `clears_above` from otdt_approach -> its check red (2 arrivals); from opdt_approach -> its check red.
+ * #966: the tiles ARRIVE on the engine's own held rod-stop bistable (`otdt_rod_stop` / `opdt_rod_stop`, `arrive_on`), not on this
+ * reading crossing 3 %: the ride drives both, the bistable as the engine reports it. A dip of the board's margin under 3 % with
+ * the engine's stop NOT standing (a noise sample on the facade's own stream) lights nothing. INJECTION (#966): drop `arrive_on`
+ * from the pwr2_shell override -> the dip check red (the tile lights on the margin alone, 1 arrival). */
 (function () {
   var q = boot(), L = q.layer, ins = JSON.parse(JSON.stringify(to(q, 1).instruments)), seq = [];
   ['otdt', 'opdt'].forEach(function (k) {
     var id = k + '_approach', arr = 0, prev = 'clear', st;
-    function step(m, s) { for (var t = 0; t < s; t += 0.1) { ins[k + '_margin'] = m; L._evalAlarms(ins, 0.1); st = L.alarmStates[id] || 'clear';
+    function step(m, stop, s) { for (var t = 0; t < s; t += 0.1) { ins[k + '_margin'] = m; ins[k + '_rod_stop'] = stop; L._evalAlarms(ins, 0.1); st = L.alarmStates[id] || 'clear';
       if (prev === 'clear' && st !== 'clear') arr++; prev = st; } }
-    step(50, 3); step(2.9, 1); step(4.1, 5); step(2.9, 1); step(4.1, 5);
-    var held = st; step(7, 3);
-    seq.push(k + ' ' + arr + ' arrivals, ' + held + ' at 4.1 %, ' + st + ' at 7 %');
-    ck((k === 'otdt' ? 'OTdT' : 'OPdT') + ' ROD STOP: in and out between 2.9 and 4.1 % margin it arrives once; above 6 % it clears', arr === 1 && held !== 'clear' && st === 'clear', seq[seq.length - 1]);
+    step(50, false, 3); step(2.9, false, 1); var dip = arr;
+    step(2.9, true, 1); step(4.1, false, 5); step(2.9, true, 1); step(4.1, false, 5);
+    var held = st; step(7, false, 3);
+    seq.push(k + ' ' + arr + ' arrivals (' + dip + ' on the margin dip alone), ' + held + ' at 4.1 %, ' + st + ' at 7 %');
+    ck((k === 'otdt' ? 'OTdT' : 'OPdT') + ' ROD STOP: a margin dip with the engine stop not standing lights nothing; in and out between 2.9 and 4.1 % it arrives once; above 6 % it clears',
+       dip === 0 && arr === 1 && held !== 'clear' && st === 'clear', seq[seq.length - 1]);
   });
 })();
 

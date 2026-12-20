@@ -280,8 +280,17 @@ function runSuite(SH, rec, quiet, only) {
    * reds this check even if the copy is byte-identical. The old capOnly() could only say the
    * caption differed and everything else matched. */
   var OVERRIDDEN = {
-    rod_limit_approach: function (a, b) { return a.setpoint === 10 && b.setpoint === 40; }
+    rod_limit_approach: function (a, b) { return a.setpoint === 10 && b.setpoint === 40; },
+    /* #966: the ΔT rod-stop tiles ARRIVE on the engine's held bistable; every other field —
+     * the margin reading they box, its 3 % line, the owner's 6 % turn-off margin — is the base row's */
+    otdt_approach: function (a, b) { return dtRow(a, b, 'otdt_rod_stop'); },
+    opdt_approach: function (a, b) { return dtRow(a, b, 'opdt_rod_stop'); }
   };
+  function dtRow(a, b, sig) {
+    if (a.arrive_on !== sig || b.arrive_on !== undefined) return false;
+    var ka = Object.keys(a).filter(function (k) { return k !== 'arrive_on'; }), kb = Object.keys(b);
+    return ka.length === kb.length && kb.every(function (k) { return a[k] === b[k]; });
+  }
   var alarmsOk = Array.isArray(pc.alarms) && pc.alarms.length === baseAlarms.length &&
     pc.alarms.every(function (a, i) {
       if (a.id !== baseAlarms[i].id) return false;
@@ -1251,6 +1260,30 @@ function runSuite(SH, rec, quiet, only) {
        eP.eng.pt.reactor_trip === false,
        'no_trip_signal_standing ' + eP.getInstruments().no_trip_signal_standing +
        ', latch ' + eP.eng.pt.reactor_trip);
+
+    /* A2. THE ΔT ROD-STOP TILE IS THE ENGINE'S OWN BISTABLE (#966). The tile used to recompute the
+     * margin on this facade's instrument stream; it now ARRIVES on `otdt_rod_stop`, published from
+     * the engine's held approach row through the same status list. Ride a slow dilution (the
+     * run_pwr2_engine runback fixture: -1 ppm per 2.5 s) into the band: the reading is a real
+     * boolean before it (not undefined), and the tile is lit on the first kernel evaluation after
+     * the engine's stop stands. INJECTION: drop the two names from the status list -> red. */
+    var eD = new SH.PWR2Engine({}), kD = kern(eD);
+    ridek(eD, kD, 60);
+    var dBefore = eD.getInstruments().otdt_rod_stop, dOn = false, dTile = null;
+    for (var dd = 0; dd < 160 && !dOn; dd++) {
+      eD.eng.cv.boron_ppm -= 1;
+      for (var dj = 0; dj < 125 && !dOn; dj++) {
+        eD.step(0.02);
+        dOn = eD.eng.pt.dt_stop && eD.eng.pt.dt_stop.ot_delta_t === true;
+      }
+    }
+    if (dOn) { ridek(eD, kD, 0.1); dTile = kD.alarmStates.otdt_approach || 'clear'; }
+    ck('#966: the OTΔT ROD STOP tile arrives on the engine\'s own held rod stop — the reading is a ' +
+       'boolean before the band, true and the tile lit once the stop stands',
+       dBefore === false && dOn && eD.getInstruments().otdt_rod_stop === true && dTile !== 'clear' &&
+       eD.eng.pt.reactor_trip === false,
+       'before ' + dBefore + ', stop after ' + dd + ' ppm, reading ' + eD.getInstruments().otdt_rod_stop +
+       ', tile ' + dTile + ', trip ' + eD.eng.pt.reactor_trip);
 
     /* B. A STANDING SIGNAL BLOCKS BOTH PATHS. */
     var eQ = new SH.PWR2Engine({}), kQ = kern(eQ);
@@ -3630,7 +3663,9 @@ var MUTATIONS = [
    "      if (fns[i].kind === 'rps' && fns[i].asserted) return fns[i];",
    '', { grp: 'E' }],
   ['the instrument is published but never named in the status list (it reads undefined)',
-   "}).concat(['no_trip_signal_standing'])", '})', { grp: 'E' }],
+   "}).concat(['no_trip_signal_standing', 'otdt_rod_stop', 'opdt_rod_stop'])", "}).concat(['otdt_rod_stop', 'opdt_rod_stop'])", { grp: 'E' }],
+  ['#966: the ΔT rod-stop bistables are published but never named in the status list (the tiles never light)',
+   "}).concat(['no_trip_signal_standing', 'otdt_rod_stop', 'opdt_rod_stop'])", "}).concat(['no_trip_signal_standing'])", { grp: 'E' }],
   /* DROPS the row rather than inverting it: an inverted direction blocks EVERY reset, which
    * reds the clean-recovery check for the opposite reason and would pass as "caught" while
    * proving nothing. Dropped, the FACADE still refuses and only the kernel path — the caption's

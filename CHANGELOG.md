@@ -41,7 +41,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc12] — 2026-12-20
+## [Alpha 1.11.3-rc13] — 2026-12-20
+- Heat-up 8d names Shutdown Cooling Not In Service as a hedged expected alarm (Mode 3 at 582 psia vs RHR autoclose at 598 psia race; CI rc12 shard 1); `named_alarms` hedges per note.
+
+- OTΔT / OPΔT rod stop and turbine runback need the margin inside the 3 % band continuously for 2 s (#966): one noise sample no longer stops the rods or cuts the load 5 % (MEASURED, 20 ppm/min dilution at full power: 7 stops and a trip at 2720 s before, 3 stops and no trip by 2800 s after). The OTΔT / OPΔT ROD STOP tiles light on the engine's own rod stop instead of a second calculation; they still clear above 6 %. Kernel: alarms may name `arrive_on`, a boolean indication they arrive on.
 
 - Walkthrough strand sweep (#965): the accumulator speed hold also holds the clock while pressure falls through the 1615–665 psi window with the valve open and SI blocked (cooldown step 7 isolated 8 wall-seconds late at 60×: complete with tanks 100 %, was 95.96 % and a silent strand at 13c). Strand notices name the way out when the accumulators are below 100 % (cooldown 7a and 13c, heat-up 9b and 14) and when LOAD is typed under 75 MW (lower power 2b); cooldown 11b stands down on a cold plant on RHR under 370 psi and its notice asks for 10 % spray to get there (leg ends at 365 psia, was 465 plant-min stuck at 411 psia); heat-up 13 checks HEATER AUTO before the pressure wait (was 270 plant-min stuck at 1021 psia). Heat-up 8e says leave the accumulator valve shut until 665 psi; raise power 4a no longer mentions automatic rod control, which this plant does not have. Round 2: the falling hold stands down for as long as SI stays blocked after the tanks were armed inside the window (a heat-up that climbed past 1615 psi and dipped back was told to isolate them), its message says the tanks discharge below 665 psi and to isolate them on a planned cooldown, and heat-up step 14 asks for the valve open (isolated tanks reached Hot Standby).
 

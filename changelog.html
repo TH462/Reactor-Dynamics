@@ -168,7 +168,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc12</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc13</span>
       <time class="log-date mono" datetime="2026-12-20">20 December 2026</time>
     </summary>
     <ul>
@@ -178,6 +178,7 @@
       <li><span class="log-tag changed">Changed</span><strong>Turbine rpm left the turbine card.</strong> It stays on the strip chart and in the side panel.</li>
       <li><span class="log-tag changed">Changed</span><strong>The relief tank spray is automatic; its SPRAY button is gone.</strong> It starts at 200 °F (93.3 °C) and stops at 120 °F (48.9 °C); a safety injection closes it for the rest of the run.</li>
       <li><span class="log-tag changed">Changed</span><strong>STEAM PRESS is now SG PRESS</strong> on the steam dump card, the chart and the walkthroughs, matching the SG PRESS HI alarm.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The overtemperature and overpower rod stop and turbine runback no longer fire on instrument noise.</strong> They need the margin inside the 3 % band for 2 seconds; the ROD STOP alarm lights with the stop itself.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min over a minute.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>ΔREF on ROD CONTROL is no longer hidden under the ROD MG button.</strong> The SCRAM and rod buttons moved down to make room; SCRAM's captions fit inside the button in every state.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power's rod taps go in sets.</strong> "One tap per degree off, up to 8 in one go, then wait a plant-minute": one tap a plant-minute could trip the reactor. Press letdown OPEN as soon as the level allows.</li>
@@ -200,6 +201,7 @@
       <li><span class="log-tag fixed">Fixed</span><strong>Cooldown: the spray cut-off step runs at 10× and says how late is fine (45 down to 40 °F, never before 45 °F).</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>The speed line names a walkthrough's mid-step drop to a slower speed.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Main Menu's Continue no longer offers an earlier step of a walkthrough just finished.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Heat-up step 8 names Shutdown Cooling Not In Service when pressure reaches 598 psi before the plant passes 350 °F.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough notes corrected: hotwell alarm on cooldown, relief valve timings, Mode 5 with rods out, subcooling scale top, TRIP BLOCKS cue.</strong></li>
     </ul>
   </details>

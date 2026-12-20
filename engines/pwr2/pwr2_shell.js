@@ -1603,7 +1603,7 @@
          * the kernel's own `config.trips` loop supplies this refusal. */
         status: (this.instruments.specs.status || []).filter(function (k) {
           return k !== 'above_p9';   /* PWR2 has no P-9 (#933); the shared list is the retired engine's */
-        }).concat(['no_trip_signal_standing'])
+        }).concat(['no_trip_signal_standing', 'otdt_rod_stop', 'opdt_rod_stop'])
       });
       /* reset() PRIMES the lag buffers from truth — update() alone leaves the linear-lag
        * branch integrating from undefined (measured: every reading NaN) */
@@ -1745,6 +1745,17 @@
      * no board change at all. See standingTrip() for why the kernel's own version is dead
      * here and why this reads `asserted`. */
     ex.no_trip_signal_standing = !standingTrip(e);
+    /* THE ΔT ROD-STOP TILES READ THE ENGINE'S OWN BISTABLE (#966). They used to recompute the
+     * margin from this facade's instrument object — a second noise stream, a 3 % light and a 6 %
+     * clear — so the OTΔT ROD STOP tile and the engine's actual refusal of withdrawal disagreed
+     * by 0 to ~170 s (MEASURED, #966). HR1 holds: the bistable is computed from the engine's
+     * instrumented ΔT and setpoint (pwr2_protection, the held approach rows). One signal. */
+    var dtRows = (e.rpsReport && e.rpsReport.functions) || [];
+    ex.otdt_rod_stop = false; ex.opdt_rod_stop = false;
+    for (var dri = 0; dri < dtRows.length; dri++) {
+      if (dtRows[dri].id === 'ot_delta_t') ex.otdt_rod_stop = dtRows[dri].approach === true;
+      if (dtRows[dri].id === 'op_delta_t') ex.opdt_rod_stop = dtRows[dri].approach === true;
+    }
     ex.afw_block_open = e.aw.blocked !== true;      /* LIVE since #507 wave 6 made aw.blocked
                                                      * real state; the pinned `true` here kept
                                                      * the valve icon OPEN forever (#509 item 6) */
@@ -1934,6 +1945,17 @@
            * "RIL + 10 steps" in pwr1's FINE-step currency (4 fine per step) — this bank's
            * steps ARE the currency, so the same physical number is 10. */
           if (a.id === 'rod_limit_approach') return Object.assign({}, a, { setpoint: 10 });
+          /* THE ΔT ROD-STOP PAIR (#966): the tile ARRIVES on the engine's own held bistable
+           * (published as otdt_rod_stop / opdt_rod_stop by _instrExtras), not on a recomputed
+           * margin crossing 3 % on this facade's second noise stream — MEASURED before, the tile
+           * and the engine's refusal disagreed for 96 s of a 2720 s ride. The reset keeps the
+           * owner's turn-off margin on the reading the board boxes (clears above 6 %, OWNER
+           * RULING 2026-12-16 "2. Yes, add a turn off margin"), and `instrument` stays the
+           * margin so the alarming-number cue on the core ΔT margin reading still finds it. */
+          if (a.id === 'otdt_approach' || a.id === 'opdt_approach') {
+            return Object.assign({}, a, {
+              arrive_on: a.id === 'otdt_approach' ? 'otdt_rod_stop' : 'opdt_rod_stop' });
+          }
           /* THE SECOND OVERRIDE IS RETIRED (#784, OWNER RULING 2026-09-21 "Drop the
            * override"). It stood here from #783 (OWNER RULING 2026-09-18 "Containment as you
            * recommend") and rewrote the two containment-pressure captions to name their
