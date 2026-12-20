@@ -136,7 +136,10 @@ jobs:
         # run_pwr2_simplified alone at 2,111 s (now split into two parts).
         # 8 -> 9 (2026-12-19, CI run 50504619446): shard 6's gate step took 2666 s of the 2700 s budget; refreshed CI
         # times put the fleet at ~48,650 s, every 8-way shard predicted ~2,020 s against run_ci_shards' 1,890 s line.
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        # 9 -> 11 (2026-12-20, CI run 50647229384, fleet ~46,200 s): the worst gate step was 2452 s of 2700 and four runners alone
+        # (walkthrough parts F 2359 s and B 2016 s, checklist part F 2152 s, warp_tier 2069 s) sat over the 1890 s line; those four are split
+        # (walkthrough parts G, H; checklist part G; warp_tier parts B, C) and the fleet still plans ~2,130 s a shard at 9-way, so 11.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     # 45 -> 35 (#637 Phase E, same day): the tail runner is split — see the step note.
     # 60 -> 45 (#637, 2026-09-05): a shard is a third of the suite, but the un-split tail runner
     # (run_pwr2_engine, 23-35 min depending on the runner class) can still land in one of them,
@@ -254,7 +257,7 @@ jobs:
         # 45 -> 70 (#507 wave 8): timed out at 45 on the wave-7 push with every runner green
         # locally — see the job-level note
         timeout-minutes: 45
-        run: node test/run_all.js --shard=${{ matrix.shard }}/9
+        run: node test/run_all.js --shard=${{ matrix.shard }}/11
 
       - name: Upload diagnostic reports
         if: always()

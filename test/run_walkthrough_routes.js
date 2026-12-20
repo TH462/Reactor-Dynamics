@@ -2777,7 +2777,7 @@ var FILTERED = !!(LEG_F || ROUTE_F);
  * MEASURED STANDALONE (this file's own default, now 8-way, uncontended): A 246 s (114 checks),
  * B 300 s (118 checks), C 417 s (53 checks) -- all under the ~450 s target; sum 114+118+53 =
  * 285, matching the unsplit file's 285 passed / 0 failed / 285 checks exactly. */
-var GROUPS = Object.keys(ROUTES).concat(['pwr_cooldown_muts', 'chain']);
+var GROUPS = Object.keys(ROUTES).concat(['pwr_cooldown_muts', 'pwr_raise_power_muts', 'chain']);
 var PART_B = ['pwr_cooldown', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power', 'pwr_heatup', 'pwr_shutdown'];
 var PART_C = ['pwr_cooldown_muts', 'chain'];
 /* PART D (CI run 38652572708, 2026-10-14): the TMI-2 leg left part A. MEASURED solo, 8-way: its 12
@@ -2792,22 +2792,28 @@ var PART_E = ['pwr_cooldown', 'pwr_lower_power', 'pwr_shutdown'];
  * runner above run_ci_shards' 0.7 x 45-min budget on its own. pwr_heatup leaves E for F. */
 /* pwr_hold_power joined F (2026-12-19, CI run 50515480606: part E 1915 s on CI, alone over run_ci_shards' 1890 s line).
  * MEASURED locally, 4 legs concurrent, wall s: hold_power 86, cooldown 34, lower_power 21, shutdown 1 -- hold_power is ~60 % of E. */
-var PART_F = ['pwr_heatup', 'pwr_hold_power'];
-PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0 && PART_F.indexOf(g) < 0; });
-PART_B.concat(PART_C, PART_D, PART_E, PART_F).forEach(function (g) {
+var PART_F = ['pwr_heatup'];
+/* PARTS G and H (2026-12-20, run_ci_shards after CI run 50647229384: part F 2358.9 s CI and part B 2015.5 s, each alone over the 1890 s
+ * line). pwr_hold_power leaves F for H; pwr_raise_power's MUTATIONS leave B for G (the cooldown routes/mutations seam again, each half
+ * keeps its own fixture). Whole jobs only, no check added or removed: F + H = the old F's 145, B + G = the old B's 172. */
+var PART_G = ['pwr_raise_power_muts'];
+var PART_H = ['pwr_hold_power'];
+PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0 && PART_F.indexOf(g) < 0 && PART_H.indexOf(g) < 0; });
+PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H).forEach(function (g) {
   if (GROUPS.indexOf(g) < 0)
     throw new Error('run_walkthrough_routes: PART_B/PART_C/PART_D names group ' + g +
       ', which is not in GROUPS (' + GROUPS.join(' ') + ')');
-  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) > 1)
-    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F');
+  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) + (PART_G.indexOf(g) >= 0) + (PART_H.indexOf(g) >= 0) > 1)
+    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F, G, H');
 });
-function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : 0; }
+function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : PART_G.indexOf(g) >= 0 ? 6 : PART_H.indexOf(g) >= 0 ? 7 : 0; }
 /* a job KEY is 'leg:route' or 'leg:route:mutId' ('chain:chain[:mutId]' for the chained plant).
  * Only pwr_cooldown splits routes from mutations; every other leg's mutations stay with its
  * routes (its own group), which is why the length check below is scoped to that one leg. */
 function groupOf(j) {
   if (j.indexOf('chain:') === 0) return 'chain';
   var leg = j.split(':')[0];
+  if (leg === 'pwr_raise_power' && j.split(':').length > 2) return 'pwr_raise_power_muts';
   return (leg === 'pwr_cooldown' && j.split(':').length > 2) ? 'pwr_cooldown_muts' : leg;
 }
 var PART = globalThis.__WR_PART || 0;
