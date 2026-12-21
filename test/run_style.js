@@ -395,6 +395,13 @@ var CHECKS = [
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.note', a.note);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.speed_text', a.speed_text);
         });
+        /* THE WATCHDOG'S WORDS (WATCHDOG_SPEC §9): `say` (both registers) and `fix` are drawn verbatim in the instructor's comment, bound by the same
+         * no-SI ruling. INJECTION (2026-12-20): '2235 psi (15.41 MPa)' in heatup.heater_auto's say.learning -> red. */
+        (s.step.watch || []).forEach(function (w) {
+          chk(s.proc + ' step ' + s.n + '.watch ' + w.id + '.say.learning', w.say && w.say.learning);
+          chk(s.proc + ' step ' + s.n + '.watch ' + w.id + '.say.industry', w.say && w.say.industry);
+          chk(s.proc + ' step ' + s.n + '.watch ' + w.id + '.fix', w.fix);
+        });
         if (s.step.overtaken) { chk(s.proc + ' step ' + s.n + '.overtaken', s.step.overtaken.text); chk(s.proc + ' step ' + s.n + '.overtaken', s.step.overtaken.label); }
       });
       return hits;

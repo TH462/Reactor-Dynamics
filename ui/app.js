@@ -3416,10 +3416,12 @@
     // #619 item 13 — the plant is holding the clock down (the accumulator arming window).
     // The service also REFUSES set_speed while it stands, so this is not merely advisory.
     hold: 'Held at real time — the plant needs you here',
+    // WATCHDOG_SPEC §5: a walkthrough watch broke; the service names its first sentence (the watch's own `say`).
+    watchdog: 'Dropped to real time — ',
   };
   function speedSnapText(snap) {
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time';
-    return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : 'plant in transient')) : base;
+    return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base;
   }
   /* THE LINE UNDER THE SPEED BUTTONS (#686, OWNER RULING 2026-09-10, "All decisions as
    * recommended" ratifying option B — REPLACES the #655 four-state paragraph this comment
@@ -4359,6 +4361,21 @@
     t.style.width = Math.max(200, Math.round(r.width - 12)) + 'px';
     t.classList.add('show');
   }
+  /* THE WATCHDOG MESSAGE AS HTML (WATCHDOG_SPEC §4). The words come ready-made from the layer (`watch_notice.text[register]`,
+   * `InstructorLayer.watchParts`); this only bolds the lead and the action word, draws the one button, and escapes. */
+  function cklWatchHtml(wn, register) {
+    var p = wn && wn.text && (wn.text[register] || wn.text.learning);
+    if (!p) return '';
+    var lead = (wn.state === 'fixed' && wdFast.id === wn.id && wdFast.fast && p.lead_fast) ? p.lead_fast : p.lead;
+    var h = '<b>' + mesc(lead) + '</b>';
+    if (p.body) h += ' ' + mesc(p.body);
+    if (p.action) { var am = /^([^:]+:)\s*([\s\S]*)$/.exec(p.action); h += am ? ' <b>' + mesc(am[1]) + '</b> ' + mesc(am[2]) : ' ' + mesc(p.action); }
+    if (p.hint) h += ' <i>' + mesc(p.hint) + '</i>';
+    if (p.button) h += ' <button type="button" class="wd-back" data-wd-back="' + (+wn.step) + '">' + mesc(p.button) + '</button> ' + mesc(p.tail);
+    if (p.restart) h += ' ' + mesc(p.restart);
+    if (p.more) h += ' <span class="wd-more">(' + mesc(p.more) + ')</span>';
+    return h;
+  }
   function renderInstructorInner(s) {
     // Rewind is live whenever a checkpoint exists (beats / follow steps / sandbox).
     var noCp = !(service && service.checkpoints && service.checkpoints.length);
@@ -4425,7 +4442,15 @@
         if (curW.querySelector('.coach')) coachUi.html = null;
         curW.classList.remove('instr-standby');
         var wmsg = s.instructor.message || '';
-        if (curW.textContent !== wmsg) curW.textContent = wmsg;
+        /* THE WATCHDOG'S MESSAGE (WATCHDOG_SPEC §4) lives HERE, the instructor's comment, never a modal. The layer withholds it
+         * while the trip notice owns the panel (`watch_notice` is null then), so the trip comment above is what draws. */
+        var wnH = ckb.watch_notice && !ckb.complete ? cklWatchHtml(ckb.watch_notice, ui.register) : '';
+        if (wnH) {
+          if (curW.getAttribute('data-wd') !== wnH) { curW.innerHTML = wnH; curW.setAttribute('data-wd', wnH); }
+        } else {
+          if (curW.hasAttribute('data-wd')) { curW.removeAttribute('data-wd'); curW.textContent = ''; }
+          if (curW.textContent !== wmsg) curW.textContent = wmsg;
+        }
       }
       return;
     }
@@ -5452,6 +5477,17 @@
     btn.hidden = busy;
     if (busy && btn.classList.contains('on')) selectTab('instructor');
   }
+  /* THE "FIXED" LINE'S SPEED CLAUSE (voice pass 2026-12-20): true only when this broadcast is about to RAISE the clock to the
+   * step's rung (want > cur, auto on, clock running, rung not the player's). Latched once per recovered notice so the clause does
+   * not vanish the moment the raise lands. `cklWatchHtml` reads it; the same want/cur the raise below uses. */
+  var wdFast = { id: null, fast: false };
+  function syncWatchFast(a, s, want, cur, idle) {
+    var wn = a && a.ck.watch_notice;
+    if (!wn || wn.state !== 'fixed') { wdFast.id = null; wdFast.fast = false; return; }
+    if (wdFast.id === wn.id) return;
+    wdFast.id = wn.id;
+    wdFast.fast = !!(cklAutoWarpOn && !idle && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
+  }
   function syncCklAutoSpeed(s) {
     /* A BEAT (`beat_s`) IS NOT A PAUSE AND NOT A STEP CHANGE: nothing here moves while one holds the
      * clock. Without this the stopped clock dropped the latch below (`idle`), and the first broadcast
@@ -5461,6 +5497,7 @@
     var want = cklStepSpeed(s, a);
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;
     var idle = !service || !service.running || Object.keys(pauseWhy).length > 0;
+    syncWatchFast(a, s, want, cur, idle);
     /* ---- THE BOX OFF MEANS NO AUTOMATIC RAISE *OR DROP*, ANYWHERE (#807 review, 2026-09-26) ----
      * This test used to sit below the hand-back branch, so with the box off a rung-less step or
      * the walkthrough's end still dropped the clock to 1x. It also forgets what auto last set:
@@ -5490,6 +5527,10 @@
       }
       return;
     }
+    /* ---- A BROKEN WATCH HOLDS THE CLOCK DOWN (watchdog round-2 critic) ----
+     * The step-entry raise would otherwise carry a player past a standing watchdog message. The key is left unlatched, so the
+     * rung is applied on the first broadcast after the watch recovers; a DROP (want < cur) still goes through. */
+    if (a.ck.watch_notice && a.ck.watch_notice.state === 'broken' && want > cur) return;
     var key = cklAutoKeyStr(a, s, want);
     /* ---- A STOPPED CLOCK DROPS THE LATCH, AND THAT IS A FIX, NOT A STYLE (quality pass,
      * 2026-09-20) ---- This read `if (!running) return;` with the key ALREADY LATCHED, under a
@@ -6196,6 +6237,8 @@
       ck.trip_notice ? 1 : 0,
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
+      /* the watchdog's message and its pulse (WATCHDOG_SPEC): they move while no row, step or acceptance does */
+      ck.watch_notice ? ck.watch_notice.id + ':' + ck.watch_notice.state + ':' + ck.watch_notice.more + ':' + (ck.watch_notice.rewind_ok ? 1 : 0) + ':' + (wdFast.id === ck.watch_notice.id && wdFast.fast ? 1 : 0) : '',
       /* #660 items 17-18: BOTH BUTTONS' LIT STATES BELONG IN THE KEY. `awaiting_ack` is what
        * lights Continue and draws its note, and `rewind_ready` is what enables Rewind — neither
        * was here, and neither is implied by the rest of the key: `rewind_ready` can flip while
@@ -7021,8 +7064,16 @@
     /* …AND BY THE SUBSTEP WHOSE LISTS ARE LIT (#809 quality pass): cooldown 4b/4c/4d each ask for
      * a new DUMP SETPOINT press, and a step-wide key left the box steady after the first. */
     var subHl = actSt ? cklSubstepHl(actSt, ck) : null;
-    applyCklStepGlow(actPress, actSt ? (pr.id + '#' + ck.step_index + (subHl ? '/' + subHl.head : '')) : null);
-    applyCklWatchGlow(actSt ? stepWatchLabels(actSt, ck) : null, actPress);   /* #685; per substep + roles (#809) */
+    /* A BROKEN `fixable` WATCH PULSES ITS OWN FIX CONTROL AND NOTHING ELSE (WATCHDOG_SPEC §12 answer 2): the step's own
+     * lists stand down while it is up, through the same `.ckl-step-glow` the step's press uses. */
+    var wdHl = (ck.watch_notice && ck.watch_notice.hl && ck.watch_notice.hl.length && !ck.complete) ? ck.watch_notice.hl : null;
+    if (wdHl) {
+      applyCklStepGlow(wdHl, pr.id + '#watch:' + ck.watch_notice.id);
+      applyCklWatchGlow(null, wdHl);
+    } else {
+      applyCklStepGlow(actPress, actSt ? (pr.id + '#' + ck.step_index + (subHl ? '/' + subHl.head : '')) : null);
+      applyCklWatchGlow(actSt ? stepWatchLabels(actSt, ck) : null, actPress);   /* #685; per substep + roles (#809) */
+    }
     /* Which substep's lists are lit (-1 = the step's own, -2 = every row met: pulse nothing), for
      * `verify_e2e_ui` to recompute them. */
     var actEl = actSt ? cur.querySelector('.ckl-step[data-ckl-step]') : null;
@@ -10749,7 +10800,7 @@
                                   : { type: 'error', code: 'COMMAND_ERROR', message: em };
     }
     var cmdT = latest && latest.metadata ? latest.metadata.sim_time : 0;
-    if (c && c.action === 'rewind' && RD.Events && !(r && r.type === 'error')) {
+    if (c && (c.action === 'rewind' || c.action === 'rewind_to_step') && RD.Events && !(r && r.type === 'error')) {
       var cpNow = service.checkpoints[service.checkpoints.length - 1];   // the one landed on
       if (cpNow) RD.Events.rewind(cpNow.metadata.sim_time, cpNow.cp_seq);
     }
@@ -12312,6 +12363,10 @@
       /* the walkthrough's own rewind (#660 item 17): exact, two checkpoints back — the newest is the
        * start of the current step — scope 'full' so the walkthrough's progress comes back with the
        * plant. The chart's rewind is disabled while a walkthrough runs. */
+      /* ⏪ BACK TO STEP N (WATCHDOG_SPEC §6): the watchdog's own button, in the instructor's comment. Down through the service
+       * like every command (HR5); the service lands on the newest checkpoint laid at the start of that step. */
+      var wdb = e.target.closest('[data-wd-back]');
+      if (wdb) { retireWarpNote(); TEL.walkthroughRewind(); releaseHold('walkthrough'); cmd({ action: 'rewind_to_step', step: +wdb.getAttribute('data-wd-back') }); return; }
       var rw = e.target.closest('[data-wt-rewind]');
       if (rw) {
         /* A REWIND CLEARS THE DROP LINE (#670 operator pass 2, S-7). `warpNote` is latched until

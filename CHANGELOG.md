@@ -41,7 +41,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc14] — 2026-12-20
+## [Alpha 1.11.3-rc15] — 2026-12-20
+- Walkthrough watchdog (`Blueprint/WATCHDOG_SPEC.md`, owner-approved 2026-12-20): a step's `watch` entries re-check conditions an earlier step set up; a break drops the clock to 1× once (speed_snap reason `watchdog`, never at 1×, never refuses a re-press), draws a message in the instructor panel (computed step number, fix pulses only the `hl` control, Expected alarms measured at or after the break), and `{action:'rewind_to_step'}` restores the newest checkpoint of step N. Grades nothing. Six entries: heatup.heater_auto, heatup.subcooled, heatup.accum_floor, cooldown.accum_inventory, cooldown.spray_until_rhr, lower.load_target; each with a mistake route and the no-watch guard on typical routes (seeds 42/7/123). Save field `checklist.watch`; old saves re-arm from completed steps. Step-entry auto-speed does not raise the clock while a watch is broken. Opus critic 3 rounds, PASS; Fable voice pass applied.
 - Cooldown layman pass 2 fixes (`Diagnostic/CHECKLIST_PLAYTEST_2026-12-20_LAYMAN_PASS2.md`): 6c/11d subcooling scale-top notes, step 13 range 330-415 psi, step 2 and 14 backgrounds, Mode 4/5 Learning label "expected below Hot Standby", `#warpInfo` finished-step line (verify_flags_ui 103).
 
 - `run_start_sbloca` cut-back cue window 2 h 28-31 → 28-33 min: after #966 the cue sits on a 60 s ladder, 150:52 on the Mac and 151:52 on CI (rc13 run 50639784147, shard 6); `INJECT=man100` still reds it (cue 24:13).

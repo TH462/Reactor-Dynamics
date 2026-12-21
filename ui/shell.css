@@ -1459,6 +1459,10 @@ html[data-channel="dev"] .logo-test {
 .instr-body { flex: 1 1 auto; padding: 10px; overflow: auto; }
 .instr-prev { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
 .instr-current { color: var(--text); font-size: 13px; }
+/* the walkthrough watchdog's message (WATCHDOG_SPEC §4) sits in the instructor's comment; its one button is plain, never a modal */
+.instr-current .wd-back { font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 1px solid var(--caution, #d8a03a); border-radius: 4px; padding: 1px 8px; cursor: pointer; }
+.instr-current .wd-back:hover, .instr-current .wd-back:focus-visible { background: var(--caution, #d8a03a); color: #111; }
+.instr-current .wd-more { opacity: .7; }
 .instr-standby { color: var(--muted); font-style: italic; }
 .instr-nav { display: flex; gap: 6px; padding: 0 10px 8px; }
 .instr-nav[hidden] { display: none; }

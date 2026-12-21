@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-20-develop-d (lane/watch, the walkthrough watchdog of WATCHDOG_SPEC, owner-approved 2026-12-20)
+
+- Six watches on four steps (heat-up 8 ×3, cooldown 6 and 7, lower power 2); each with a mistake route, the no-watch guard on typical routes at seeds 42/7/123. Closest approaches on typical: subcooling 70.9 °F vs 5 °F, accumulators 100 % vs 99.5, spray 49.7 % vs 1, LOAD 75 vs 73.
+- Traps measured: a 5 °F margin watch said "boiling" while SUBCOOL LOST stayed dark (broke at 4.7 °F); "the valve was opened while under 665 psi" was false when pressure sagged after a correct open (696 → 579 psia, tanks 92.6 %); heaters ON at 100 % is not-AUTO yet climbs 347 → ~1730 psia with subcooling ≥ 78 °F, so the heater message now says "not in AUTO, so nothing keeps PRIMARY PRESSURE in step with the heat-up". `expect` = alarms the event lights, measured at or after the break.
+- Limits: the spray watch cannot catch a shut at step 9 (steps 9–10 ≈ 24 plant-s vs 30 s grace; step 11b's notice owns it); heatup.subcooled is reached alone only after a heater slip in step 10.
+
 ## Session log — 2026-12-20-develop-c (lane/cool2, cooldown layman pass 2 of 2026-12-20: what the card says against what the tiles show)
 
 Record: `Diagnostic/CHECKLIST_PLAYTEST_2026-12-20_LAYMAN_PASS2.md`. Routes-harness numbers are the `run_walkthrough_routes` child with a 30 plant-s state log (seed 42 unless named).

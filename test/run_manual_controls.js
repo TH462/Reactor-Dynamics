@@ -232,6 +232,15 @@ Object.keys(RD.MANUAL_PROCEDURES).forEach(function (prof) {
              known[lab] === true,
              '"' + lab + '" is not in the board highlight vocabulary — this step watches nothing');
         });
+        /* A WATCHDOG `fixable` WATCH NAMES A REAL BOARD CONTROL (WATCHDOG_SPEC §9): its `hl` is the control the message pulses, resolved through the
+         * same vocabulary as a step's own `hl`; a label the board does not carry pulses nothing and the message says "(The control is pulsing.)"
+         * over a dark board. INJECTION (2026-12-20): heatup.heater_auto's hl 'Pressurizer Heater — Auto' -> 'Heater Auto' -> red. */
+        (st.watch || []).forEach(function (w) {
+          if (w.kind !== 'fixable') return;
+          ck(where + ' watch ' + w.id + ' hl',
+             !!w.fix && (w.hl || []).length > 0 && (w.hl || []).every(function (lab) { return known[lab] === true; }),
+             'a fixable watch needs `fix` and an `hl` of board vocabulary labels; got ' + JSON.stringify(w.hl));
+        });
         /* ONE LABEL, ONE TREATMENT. A label in both lists resolves to ONE board element, which
          * can only wear one ring — so the author has asked for a pulse and a steady dash on the
          * same thing and will get whichever the renderer applies last. It is an authoring
