@@ -977,7 +977,7 @@
     { id: 'ctmt_h2_hi',      instrument: 'ctmt_h2',              direction: 'high',    setpoint: 4.1,    priority: 'warning',  panel: 'B', category: 'safety_system', label_learning: 'Containment Hydrogen Above Flammability Limit', label_industry: 'CTMT H2 HI' },
     { id: 'ctmt_h2_burn',    instrument: 'ctmt_h2_burned',       direction: 'is_true', setpoint: null,   priority: 'critical', panel: 'B', category: 'safety_system', label_learning: 'Containment Hydrogen Burn Occurred',            label_industry: 'CTMT H2 BURN' },
     { id: 'ctmt_recomb_on',  instrument: 'ctmt_recomb_active',   direction: 'is_true', setpoint: null,   priority: 'status',   panel: 'B', category: 'safety_system', label_learning: 'Hydrogen Recombiners In Service',               label_industry: 'H2 RECOMB ON' },
-    // SI ACCUMULATORS STILL ALIGNED BELOW 1000 psi (6.895 MPa) — the cooldown cue (#273).
+    // SI ACCUMULATORS STILL ALIGNED BELOW 1600 psig (1615 psia, 11.133 MPa) — the cooldown cue (#273).
     //
     // Why it exists. A by-the-book cooldown used to walk straight through the tanks'
     // 600 psi (4.14 MPa) cover gas with the discharge valve open and dump all four into
@@ -1002,9 +1002,18 @@
     // pressure-keyed autoclose must fire at or above the cover gas to beat it — the same
     // condition every modelled LOCA satisfies.
     //
-    // Setpoint: 1000 psi (6.895 MPa), where LCO 3.5.1 stops requiring the accumulators
-    // OPERABLE ("MODE 3 with RCS pressure > [1000] psig") and LTOP SR 3.4.12.3 starts
-    // requiring them isolated. 400 psi (2.76 MPa) of margin above the cover gas.
+    // Setpoint: 1600 psig = 1614.7 psia (11.133 MPa absolute; `primary_pressure` reads
+    // absolute, the shell's lock converts with the same -14.7). [sourced — Ginna TS Bases
+    // B 3.5.1, ML20339A221, APPLICABILITY: "In MODE 3, with RCS pressure <= 1600 psig, and in
+    // MODES 4, 5, and 6, the accumulator motor operated isolation valves are closed to isolate
+    // the accumulators from the RCS. This allows RCS cooldown and depressurization without
+    // discharging the accumulators"]. So "lined up below 1600 psig" is exactly the off-normal
+    // lineup this tile names, and it is the same number as the valve-power lock in
+    // pwr2_shell.js (ACC_LOCK_PSIG, #845): the tile lights where the close becomes possible.
+    // It WAS 1000 psi (6.895 MPa), copied from NUREG-1431 Rev 4 LCO 3.5.1 ("MODE 3 with RCS
+    // pressure > [1000] psig", ML12100A222) — a BRACKETED template placeholder (the #380 trap),
+    // not a plant value. Consequence of the move (MEASURED in the CHANGELOG entry): a heatup that
+    // opens the valve at the 665 psia cover gas carries the caution until 1615 psia, not 1000.
     //
     // GATED ON THE LINEUP, not on pressure alone — `accum_valve_open`. Isolate and it
     // clears; a Mode 5 plant that is already isolated never sees it, which is why it
@@ -1012,9 +1021,9 @@
     // and deliberate: there the same fact means "passive injection is about to start".
     // The label is therefore stated as a lineup, not as an order — the operator decides
     // which of the two situations they are in, which is the whole point of the cue.
-    { id: 'accum_aligned',  instrument: 'primary_pressure', direction: 'low',      setpoint: 6.895, priority: 'caution',  panel: 'B', category: 'safety_system',
+    { id: 'accum_aligned',  instrument: 'primary_pressure', direction: 'low',      setpoint: 11.133, priority: 'caution',  panel: 'B', category: 'safety_system',
       condition: 'accum_valve_open',
-      label_learning: 'Accumulators Still Lined Up — RCS Below Their Isolation Pressure', label_industry: 'SI ACCUM ALIGNED < 1000 PSI' },
+      label_learning: 'Accumulators Still Lined Up — RCS Below Their Isolation Pressure', label_industry: 'SI ACCUM ALIGNED < 1600 PSIG' },
     // SHUTDOWN COOLING NOT IN SERVICE (#287) *(OWNER RULING, 2026-07-31: "Keep it and
     // enunciate")*. The RHR auto-entry permissive is deliberately ONE-SHOT — it fires on
     // the first crossing below the 400 psi (2.76 MPa) interlock and never re-arms — while

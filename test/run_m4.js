@@ -763,7 +763,15 @@ T.push(test('#273 — SI ACCUM ALIGNED annunciates on the lineup, not on pressur
   var p = ins(d).primary_pressure;
   ck('cold + ALIGNED annunciates', d.alarm('accum_aligned').state,
      d.alarm('accum_aligned').state !== 'clear', 'not clear');
-  ck('…below the 1000 psi (6.895 MPa) setpoint', (p * 145.038).toFixed(0) + ' psi', p < 6.895, '< 1000 psi');
+  // The setpoint is Ginna's 1600 psig, not NUREG-1431's bracketed "[1000] psig" (lane/accum 2026-12-21; Ginna TS
+  // Bases B 3.5.1, ML20339A221: "In MODE 3, with RCS pressure <= 1600 psig, and in MODES 4, 5, and 6, the accumulator
+  // motor operated isolation valves are closed"). Same number as the shell's valve-power lock (#845).
+  // INJECTION: setpoint back to 6.895 -> this check reads 985 psig and goes red.
+  var row = RD.PWR_PROTECTION.alarms.filter(function (a) { return a.id === 'accum_aligned'; })[0];
+  var spPsig = row.setpoint * 145.038 - 14.7;
+  ck('…setpoint is the sourced 1600 psig (Ginna TS Bases B 3.5.1), the valve-power lock', spPsig.toFixed(1) + ' psig',
+     Math.abs(spPsig - 1600) < 1, '1600 ± 1 psig');
+  ck('…below the 1600 psig (11.133 MPa) setpoint', (p * 145.038).toFixed(0) + ' psi', p < row.setpoint, '< 1615 psia');
   ck('…as a caution, not a status (it wants an ACK)', d.alarm('accum_aligned').priority,
      d.alarm('accum_aligned').priority === 'caution', 'caution');
 

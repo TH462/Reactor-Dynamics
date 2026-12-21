@@ -743,7 +743,7 @@ function runSuite(rec, quiet, only) {
     var MITIG = [
       /* ⚠ THE SAFETY-INJECTION PATTERN IS NARROWER THAN `\bSI\b`, ON PURPOSE (quality pass,
        * 2026-09-18). A bare \bSI\b also matches the INDUSTRY strings 'CTMT FANS SI' and
-       * 'SI ACCUM ALIGNED < 1000 PSI', neither of which promises an injection — the first
+       * 'SI ACCUM ALIGNED < 1600 PSIG', neither of which promises an injection — the first
        * names the signal the fans realign ON. Today neither row lights on this ride, so the
        * over-match is latent; the day #784 makes the fan realign fire, `ctmt_fans_si` would
        * light with its own mitigation correctly observed and still red on THIS row's pattern.

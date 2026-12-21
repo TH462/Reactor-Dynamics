@@ -1187,10 +1187,10 @@
          * The RHR suction valve's autoclosure interlock is ALSO 600 psi and is UNCHANGED — five
          * correct sites for every accumulator one, so do not sweep this number on the string.
          *
-         * And measured across the whole climb, not one accumulator alarm comes in: the only alarm
-         * between 665 and 1615 psia is rhr_not_aligned at 591 psia, and the existing accum_aligned
-         * row is the opposite polarity (it fires when the valve is OPEN below 1000 psi), so it can
-         * never say the window is closing. The board cue is the CLOCK (#619 item 13 / #627): the
+         * No alarm says the window is CLOSING: accum_aligned is the opposite polarity (it fires when
+         * the valve is OPEN below 1600 psig / 1615 psia), so it lights at this step's open and goes
+         * out at the lock in step 10 (lane/accum 2026-12-21; before, with the valve shut, the only
+         * alarm between 665 and 1615 psia was rhr_not_aligned at 591 psia). The board cue is the CLOCK (#619 item 13 / #627): the
          * plant drops to real time at the cover gas and refuses to accelerate until the valve is
          * open, and since #627 this step is the ACTIVE one while it does — its predecessor ticks
          * at the same crossing. The clock is still stated in that predecessor's `note`, because a
@@ -1212,12 +1212,16 @@
           cmd: { action: 'open_accumulator_valve' }, hold: 10,
           accs: [{ p: 'accumulator_valve_open', op: '>', v: 0,
                    ask: 'Open the accumulator valve while PRIMARY PRESSURE reads 665 to 1615 psi, and check the ACCUMULATORS tile no longer reads ISOLATED.',
+                   /* lane/accum 2026-12-21: the setpoint moved 1000 psi -> 1600 psig (1615 psia, Ginna TS Bases B 3.5.1; 1000 was
+                    * NUREG-1431's bracketed placeholder). MEASURED (WR_HLOG, typical seed 42): ON in step 9 at the open (first 1-min
+                    * row 701.3 psia), OFF in step 10 at 1622 psia (1-min row) / 405.3 degF. The open is always under 1615, so no "If".
+                    * Superseded measurement below kept for the record. */
                    /* LAYMAN 2026-12-21 S-1: the open lit Accumulators Still Lined Up (accum_aligned, caution, valve open below 1000 psia)
                     * and no step named it. MEASURED (scratch probe of run_walkthrough_routes, seed 42): typical ON at the open, 686.0 psia /
                     * 363.4 °F, OFF in step 10 at 1002.3 psia / 394.2 °F; every non-boil heat-up route ON 666-686 psia, OFF in step 10 at
                     * 1001.5-1014.3 psia. Not lit when the valve opens above 1000 psi (heater_auto_boil_1h lit at 962.7), hence the "If".
                     * `named_alarms` grades the name on the typical route (a caution counts as lit). */
-                   note: 'If PRIMARY PRESSURE is under 1000 psi when the valve opens, Accumulators Still Lined Up lights: expected. It clears by itself when PRIMARY PRESSURE passes 1000 psi in step 10.',
+                   note: 'Accumulators Still Lined Up lights when the valve opens: expected. It clears by itself when PRIMARY PRESSURE passes 1615 psi in step 10.',
                    label: 'ACCUMULATORS tile no longer reads ISOLATED' },
                  /* #965 sweep: the valve opened BELOW the 665 psia cover gas (route acc_open_early_8, opened ~348 psia in step 8,
                   * MEASURED seed 42): the tanks dumped to 41.7 %, the pressurizer went solid, boron 938 -> 1303 ppm, and the
@@ -5222,7 +5226,10 @@
                     * 1595-1601 psia. Dropping the rung was tried: it moved the typical route's step-11 COOLDOWN RATE tile peak from -93.37
                     * to -95.01 degF/hr (seed 42, noise phase only), past the owner-ruled 95 margin (`rate_max_F_hr`); seed 1 already reads
                     * -95.29 on develop bd92193d with the rung. Kept pending that call. */
-                   note: 'At 50 % pressure falls about 3 psi a second, so this takes under a minute. Just below 1615 psi the clock holds at 1× until you close the accumulator valve in step 7. SUBCOOLING MARGIN stays at 149 °F, the top of its scale, until PRIMARY PRESSURE falls to about 600 psi; from there you can watch it fall.',
+                   /* lane/accum 2026-12-21: accum_aligned at 1600 psig (1615 psia, Ginna TS Bases B 3.5.1). MEASURED (routes, typical seed 42):
+                    * lit in 6c at +40 s, 1613 psia / 342.9 degF, valve open; out ~9 plant-s later when step 7 closes the valve. The
+                    * 1615 -> 665 psia band takes 8.0 plant-min (WR_HLOG 1-min rows), the figure Manuals 06 PWR-A32 and 12 quote. */
+                   note: 'At 50 % pressure falls about 3 psi a second, so this takes under a minute. Just below 1615 psi the clock holds at 1× and Accumulators Still Lined Up lights: expected, it goes out when you close the accumulator valve in step 7. SUBCOOLING MARGIN stays at 149 °F, the top of its scale, until PRIMARY PRESSURE falls to about 600 psi; from there you can watch it fall.',
                    wait_speed: 5, label: 'PRIMARY PRESSURE below 1615 psi' }],
           /* WATCHDOG_SPEC §8: from 6b (SPRAY at 50 %) until step 10. No RHR exemption: the strand is spray shut at step 9 with RHR aligned (401 psia). */
           watch: [{ id: 'cooldown.spray_until_rhr', from: 1, until: 10, p: 'spray_flow_pct', op: '>', v: 1, grace_s: 30,
