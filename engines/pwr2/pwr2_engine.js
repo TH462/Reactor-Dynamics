@@ -2143,8 +2143,10 @@
      * AFW is additive on top of main feed — the "merge, do not displace" rule the module's
      * own header requires of its caller. */
     /* the MDAFW pump is a VITAL load — it lives through a plain LOOP (diesels) and dies in
-     * a blackout; the TDAFW pump is steam-driven and NEVER gated (WTSM 5.7.5) */
-    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail });
+     * a blackout; the TDAFW pump is steam-driven and NEVER gated on power (WTSM 5.7.5) — it
+     * is gated on the STEAM instead (#877): the generator's true pressure, one step old like
+     * the rest of this hoist */
+    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P });
     /* AFW DRAWS ON THE CST FIRST when makeup is on (Ginna ch10 §10.4.10: the CSTs "provide water to
      * the suction of the preferred auxiliary feedwater pumps") — coordinator recommendation pending
      * owner ruling 2026-12-16. What the CST cannot supply comes from service water, which Ginna
