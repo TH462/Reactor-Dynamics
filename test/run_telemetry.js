@@ -1416,7 +1416,7 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   var rt = T._clean('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'sideways', note: 'meh' });
   var nd = T._clean('feedback_nudge', { act: 'hovered' });
   var kinds = ['walkthrough', 'guided', 'lesson', 'mission', 'step', 'scenario_step'].filter(function (k) { var o = T._clean('rating', { id: 'x', kind: k, v: 'up' }); return o && o.kind === k; });
-  ck('rating.kind takes walkthrough, guided, lesson, mission, step and scenario_step (the six places the thumbs are drawn)', kinds.length === 6, kinds.join());
+  ck('rating.kind takes walkthrough, guided, lesson, mission, step and scenario_step (four places the thumbs are drawn; step and scenario_step kept for ratings filed before 2026-12-21)', kinds.length === 6, kinds.join());
   /* the per-step id (2026-12-16) is `<leg>.<step number>`: the longest leg id plus a two-digit step must pass the open-enum
    * guard (<= 48 chars, [A-Za-z0-9_.:-]) or every step rating of that leg is silently dropped */
   var stIds = (function () {   // every pwr2 leg's LAST step id, off the real pool

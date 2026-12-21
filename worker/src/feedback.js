@@ -24,7 +24,7 @@ export const FROM_LABELS = {
   level_complete: 'the "Send feedback" button on a finished level',
   nudge: 'the one-time note pointing at the Feedback button',
   rating: '"Tell us more" after a 👍/👎',
-  step_rating: '"Leave feedback" after a 👎 on a walkthrough or scenario step',
+  step_rating: '"Leave feedback" on a walkthrough or scenario step, after a 👎 there until 2026-12-21',
 };
 /* The nudge and the rating (owner, 2026-12-15: "Implement your three suggestions") ride the same two
  * reads: feedback_nudge keys its act, rating keys id:kind:v (worker/src/index.js KEY_OF). */
@@ -170,14 +170,14 @@ export async function feedbackSection(apiToken, env, from, to) {
     + (stepRates.length
       ? table(stepRates, [{ key: 'leg', label: 'Walkthrough', raw: true }, { key: 'step', label: 'Step', num: true },
         { key: 'up', label: '👍', num: true }, { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
-        + '<p class="muted">Most 👎 first. Step numbers are as the card printed them in that release: a step added or removed renumbers the ones after it.</p>'
-      : '<p class="muted">No step ratings in this window, or the window is from before the per-step 👍/👎 shipped (2026-12-16 onward, once that release is live); a zero there is no data.</p>')
+        + '<p class="muted">Most 👎 first. Step numbers are as the card printed them in that release: a step added or removed renumbers the ones after it. The per-step 👍/👎 was retired 2026-12-21 for a "leave feedback" link, so no new rows come in.</p>'
+      : '<p class="muted">No step ratings in this window, or the window is from before the per-step 👍/👎 shipped (2026-12-16 until 2026-12-21, when it became a "leave feedback" link); a zero there is no data.</p>')
     + '<h3>Was this scenario step clear?</h3>'
     + (scenStepRates.length
       ? table(scenStepRates, [{ key: 'leg', label: 'Scenario', raw: true }, { key: 'step', label: 'Row', num: true },
         { key: 'up', label: '👍', num: true }, { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
-        + '<p class="muted">Most 👎 first. Row numbers count down the scenario\'s whole list, as it stood in that release.</p>'
-      : '<p class="muted">No scenario step ratings in this window, or the window is from before they shipped (2026-12-16 onward, once that release is live); a zero there is no data.</p>')
+        + '<p class="muted">Most 👎 first. Row numbers count down the scenario\'s whole list, as it stood in that release. Retired with the walkthrough steps\' 👍/👎 on 2026-12-21.</p>'
+      : '<p class="muted">No scenario step ratings in this window, or the window is outside the days they ran (2026-12-16 until 2026-12-21); a zero there is no data.</p>')
     + (byKey.length >= 2000 ? '<p class="muted">Truncated at 2000 rows: some rows above are missing or short.</p>' : '')
     + botNote(bots, esc)
     + '<p class="muted">Counts sessions, not people; never what anyone wrote. Dev builds and bot sessions are left out.</p>';
