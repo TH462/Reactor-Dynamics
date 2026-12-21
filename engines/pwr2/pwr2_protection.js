@@ -949,7 +949,16 @@
      * the power range votes on P-6 (#852): the IR at or above P-10's current equivalent holds the
      * blocks. No IR reading does not hold them (the revoke is the safe side). The cost, stated:
      * an IR channel stuck at an at-power reading through a genuine shutdown leaves both requests
-     * standing — the board's IR tile shows a channel that has not moved. */
+     * standing — the board's IR tile shows a channel that has not moved.
+     * THE HEALTHY PLANT CHANGES TOO, stated: the IR channel carries sigma 0 (ir_amps =
+     * K_IR * power, lag 0.5 s), so "IR below P-10" means TRUE power under 8 %, and power-range
+     * noise alone can no longer revoke a block while true power is above it. On the full stack
+     * it made no measured difference (2026-12-21, low_power IC parked by load, seeds 4242/7/42):
+     * base and lane both held a press 1800 s at 8.19/8.72/9.10/9.36 % (and at 8.00-8.03 %, the
+     * longest sub-8 % reading run 1.1 s < confirm_s), and a load ride-down from 8.72 % revoked
+     * at 7.38 % true power on both. It shows only where the PR noise outlasts confirm_s above
+     * true 8 % — the round-1 critic's protection-module-only rig, own noise, revoked at 38.2 s at 8.19 %
+     * before this, never after (INHERITED, not re-measured here). */
     var irAtPower = irOkP10() && drivers.ir_amps >= irAmps(P10.frac);
     var p10Revoke = prBelowP10 && !irAtPower;
     if (p10Revoke && pr.blockLowFlux) pr.blockLowFlux = false;
