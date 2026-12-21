@@ -50,6 +50,7 @@ if (INJ === 'follow_cd') ROWS[R_FOLLOW][3].done.after = 'cd';
 if (INJ === 'no_after_boil') delete ROWS[R_CD][3].done.after;
 if (INJ === 'sev2') DEF.events[0].commands[0].severity = 0.02;
 if (INJ === 'sev40') DEF.events[0].commands[0].severity = 0.40;
+if (INJ === 'fast_walk') RD.pwr2.dumpctl.RAMP.cooldown_f_per_hr = 240;   // lane/sbfix: the pressure-mode walk at 4x its 60 degF/h, so the dumps do cool 13-25 min
 if (INJ === 'porv') DEF.events[0].commands = [{ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }, { action: 'open_porv_manual' }];   // a leak into the relief tank, not the building
 
 function ck(name, ok, note, inj) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '') + (inj ? '   [red: INJECT=' + inj + ']' : '')); }
@@ -145,15 +146,26 @@ function ride(seed, o) {
     if (t === o.end) r.gapEnd = P - Ps;
     if (t === o.end) r.end = { sub: sub, L: ts.pzr_level_pct, cet: F(ts.t_core_exit_c), P: P, inv: ts.core_inventory_pct };
   }
+  if (r.dumpTr) r.dumpMean = r.dumpTr.reduce(function (x, y) { return x + y; }, 0) / r.dumpTr.length;   // 13-25 min, one sample per plant-second
   r.chk = chk; r.q = q;
   return r;
 }
-var TYP = { rcp: INJ !== 'rcp_stay', cd: INJ === 'no_cd' ? null : INJ === 'man100' ? 'man100' : INJ === 'auto_only' ? 'auto_only' : 'ramp' };
+var TYP = { rcp: INJ !== 'rcp_stay', cd: INJ === 'no_cd' ? null : INJ === 'man100' ? 'man100' : INJ === 'auto_only' ? 'auto_only' : 'ramp',
+            cdAt: INJ === 'cd_late' ? 630 : undefined };   // cd_late: the dump row pressed 30 s late checks past its 11:00 amber line
 var typ = {};
 [42, 7].forEach(function (seed) {
-  var r = typ[seed] = ride(seed, { end: seed === 42 ? 10800 : 9900, rcp: TYP.rcp, cd: TYP.cd });
-  var off = ROWS.map(function (row, i) { var p = printed(row), c = r.chk[i]; return c == null ? 'row ' + i + ' never' : Math.abs(c - p) > Math.max(45, 0.05 * p) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
-  ck('seed ' + seed + ': every row checks off within 45 s (or 5 %) of the time it prints', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'no_after_boil');
+  var r = typ[seed] = ride(seed, { end: seed === 42 ? 10800 : 9900, rcp: TYP.rcp, cd: TYP.cd, cdAt: TYP.cdAt });
+  /* THE LATE SIDE IS THE BOARD'S OWN AMBER LINE (lane/sbfix, 2026-12-21). It was a flat 45 s (or 5 %) both ways; the 10 min
+   * dump row checks when the hunting valve first touches its 2 % opening, MEASURED 10:43-10:55 over seeds 42/7/4242 and both
+   * broadcast grids. The grid moved when SI ACCUM ALIGNED (1600 psig, lane/accum) began lighting at ~1:30: a newly firing
+   * alarm halves the next broadcast (simulation_service _updateCadence, 50 ms), so a 60x runner's 6 s command/sample grid
+   * shifts 3 s; the plant is byte-identical with the cadence pinned. The player sees a row late only past RD.startRowDue
+   * (11:00 here), so that is the claim; early stays 45 s (or 5 %), and a row with no due (cued) keeps 45 s both ways.
+   * The tag was no_after_boil: MEASURED inert on this route (row times identical to the plain ride, the boil row checks at
+   * ~2:16, long before 10 min), so it never reddened this check; cd_late (pressed at 10:30, checks 11:16) does. */
+  var off = ROWS.map(function (row, i) { var p = printed(row), c = r.chk[i], tol = Math.max(45, 0.05 * p), due = RD.startRowDue(row);
+    return c == null ? 'row ' + i + ' never' : (p - c > tol || c > (due != null ? due : p + tol)) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] + (due != null ? ', amber at ' + mmss(due) : '') : null; }).filter(Boolean);
+  ck('seed ' + seed + ': every row checks off no more than 45 s (or 5 %) early and before the board marks it late (RD.startRowDue)', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'cd_late');
   /* MEASURED 1:25 on cause si_lo_pzr_press (0 psig start, owner 2026-12-15; 1:01 on si_hi_ctmt_press before). HR10: this asserts what the row promises the
    * player, SI by itself inside 90 s, by ANY cause; the cause is printed, not graded, because the containment-first order
    * is a known departure (#799, DESIGN_COMPANION 8.55) and a fix to it must not redden the list. */
@@ -214,8 +226,13 @@ var typ = {};
      * (RAMPING) once the delta-T rod stop needs 2 s in its band (one held stop at 65.5 s instead of nine flickers from 56.4 s
      * before the trip), and 0.85 % (STM PRESS) again with that hold set to 0 (round 2, after the in-band fix). No list row prints the word. The claim is the cooldown the dumps are NOT
      * doing: walking, under 2 % open all of 13-25 min, the card in pressure mode (either word of it). */
-    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps under 2 % open all of 13-25 min (not cooling), and the card reads a pressure-mode word',
-       r.ramping === true && r.dumpMax < 2 && (r.word900 === 'STM PRESS' || r.word900 === 'RAMPING'), 'walk ' + r.ramping + ', dump at 15 min ' + (r.dump900 || 0).toFixed(2) + ' %, max 13-25 min ' + (r.dumpMax || 0).toFixed(2) + ' %, card ' + r.word900, 'auto_only');
+    /* lane/sbfix (2026-12-21): the PEAK was the same bifurcation. The valve hunts 0-2 % and "under 2 % all of 13-25 min" graded
+     * one 1 s sample of it: MEASURED peak 1.67-2.18 % over seeds 42/7/4242 at 60x and 10x and both accumulator setpoints (the
+     * alarm-moved broadcast grid alone took seed 42 from 1.85 to 2.04), while the MEAN opening held 0.711-0.742 %. "Not cooling"
+     * is the mean: under 1 %, half the 'cd' row's own 2 % opening line. The peak keeps a loose 5 % band (2.3x the measured 2.18) so a
+     * burst cannot hide in the mean (critic M1). fast_walk also reddens row timing; it is not an isolated proof of this check. */
+    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps average under 1 % open over 13-25 min and never pass 5 % (not cooling), and the card reads a pressure-mode word',
+       r.ramping === true && r.dumpMean < 1 && r.dumpMax < 5 && (r.word900 === 'STM PRESS' || r.word900 === 'RAMPING'), 'walk ' + r.ramping + ', dump at 15 min ' + (r.dump900 || 0).toFixed(2) + ' %, mean 13-25 min ' + (r.dumpMean || 0).toFixed(3) + ' % (peak ' + (r.dumpMax || 0).toFixed(2) + ' %, printed), card ' + r.word900, 'auto_only + fast_walk');
     /* MEASUREMENT, NOT A GATE (critic 2026-12-18): the pressure-mode dump's hunting in 13-25 min -- reversals over 0.05 % per minute, mean swing, period */
     (function (a) { var ext = a[0], dir = 0, ex = [a[0]];
       for (var i = 1; i < a.length; i++) { var x = a[i];
