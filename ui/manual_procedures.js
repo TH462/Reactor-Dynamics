@@ -3766,8 +3766,9 @@
                    ask: 'Bring ΔREF within ±1.5 °F and hold it there for 2 plant-minutes: below −1.0 tap WITHDRAW, above +1.0 tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',
                    /* 2026-12-21 (cautions sweep): Pressurizer Level Below Program (pzr_level_dev_low, caution) lit unnamed while this row was
                     * live. MEASURED (seed 42): typical ON at +381 s, 2230 psia / 565.8 °F / 53.5 % power, OFF 2 s later; 15 mistake routes
-                    * the same or ON +428-436 s for 2 s; late_pull_7 4 s, cold_late_5 161 s; NOT lit on the main chain (hence "can"). */
-                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %: left shut, the warming water fills the pressurizer and trips the reactor. Heatup Rate High can light as the water warms back, and Pressurizer Level Below Program can flash on for 2 seconds: expected.',
+                    * the same or ON +428-436 s for 2 s; late_pull_7 4 s, cold_late_5 161 s; NOT lit on the main chain (hence "can"). The 2 s is the global alarm_min_on_s
+                    * holding a noise touch (deviation -7.4 to -9.5 vs the -10 setpoint), so the note gives no duration. */
+                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %: left shut, the warming water fills the pressurizer and trips the reactor. Heatup Rate High can light as the water warms back, and Pressurizer Level Below Program can light while power climbs (level runs about 8 points under program): expected, and it clears on its own.',
                    wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
                  { cont: true, p: 'power_pct', op: '>', v: 47, label: 'REACTOR POWER near 50 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],

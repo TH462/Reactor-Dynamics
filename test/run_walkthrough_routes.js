@@ -951,6 +951,11 @@ var MUTATIONS = [
   { id: 'heatup_10_caution_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: '2026-12-21 cautions sweep: step 10 without its Pressurizer Level Above Program note -- the caution lights at 379 °F unnamed (the accum_aligned slip of heat-up 9, on a caution)',
     mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/Pressurizer Level Above Program/.test(e.note || '')) delete e.note; }); } },
+  /* critic round 1 L2: raise power 5's caution note removed. The caution lights on seeds 42/123/1 (2 s) and on late_pull_7 / cold_late_5; the
+   * typical route is graded on its default seed, so the injection is a typical-route one and reds only where the seed lights it (measured below). */
+  { id: 'raise_5_caution_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms',
+    why: '2026-12-21 cautions sweep: raise power 5\'s ΔREF row without its note -- Pressurizer Level Below Program lights unnamed',
+    mutate: function (P) { P.steps[4].accs.forEach(function (e) { if (/Pressurizer Level Below Program/.test(e.note || '')) delete e.note; }); } },
   { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
     why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
     mutate: function (P) { delete P.steps[3].overtaken; } },
@@ -1771,15 +1776,18 @@ function runJob(legId, routeId, mutId, ctx) {
         .filter(function (n) { return /(^|[^n])expected/i.test(n.replace(/unexpected/gi, '')); });
       if (expN.length) {
         var lcA = expN.join(' ').toLowerCase();
+        /* labels match with any trailing " (...)" qualifier stripped too (2026-12-21, critic L1): "Heatup Rate High (...)" and the other
+         * bracketed labels are named in prose without the bracket. BLIND SPOT (critic L3): a caution lit and cleared BETWEEN broadcasts
+         * (6 plant-s at 60x, 60 plant-s at 600x) is invisible to this gate and to the player. */
         /* the REGISTRY's Learning label, not the live `tile_label`: in Modes 4/5 the cold-plant alarms carry their status
          * reclassification at step entry, and the note is written for the board the player reaches */
-        var nmA = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].trim().toLowerCase(); return lb.length > 3 && lcA.indexOf(lb) >= 0; })
+        var nmA = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); return lb.length > 3 && lcA.indexOf(lb) >= 0; })
           .map(function (a) { return a.id; });
         /* PER-NOTE HEDGE (CI rc12 run 50628960128, chain heatup#2 step 8): a hedged note ("can light") names an alarm the step
          * MAY raise -- it satisfies the second half (raised and named) but is not required lit. `named_req` holds only names from
          * unhedged notes. Before, one hedged sentence beside an unhedged one was all-or-nothing. */
         var reqN = expN.filter(function (n) { return !/\b(can|may|might)\b|or not at all/i.test(n); }).join(' ').toLowerCase();
-        var nmR = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].trim().toLowerCase(); return lb.length > 3 && reqN.indexOf(lb) >= 0; })
+        var nmR = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); return lb.length > 3 && reqN.indexOf(lb) >= 0; })
           .map(function (a) { return a.id; });
         if (nmA.length) { out[k].named = nmA; out[k].named_req = nmR; out[k].standing = Object.keys(S.alarm0);
           /* warning/critical already lit at entry: a note that claims the standing set ("lit since", "still lit") must name them

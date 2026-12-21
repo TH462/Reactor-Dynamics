@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-21-develop-a (lane/caution, cautions sweep: `named_alarms` grades newly-lit cautions)
+
+- **Plant question, UNVERIFIED, no change:** during raise power's 30 → 50 % climb, pressurizer level runs a standing -8 to -9.5 points under program (step 4 reaches -9.485 at broadcast resolution; Pressurizer Level Below Program sets at -10). Real level-control lag, or a tuning defect? Heat-up 10's ~80 min at +10 points over program (Pressurizer Level Above Program, step 10) is the same question from the other side. Not measured against a source; do not cite either as prototypical.
+- The "2 seconds" in the old raise power 5 note was the global `alarm_min_on_s` 2.0 s dropout holding a noise touch (deviation -7.4 to -9.5 vs -10): seeds 42/123/1 flash 2 s, 7/2024/99 do not light; late_pull_7 4 s, cold_late_5 161 s. The note now gives no duration (owner ruling 2026-08-03 chose the global dropout; no per-alarm delay added).
+- `named_alarms` label matcher now strips a trailing " (...)" qualifier; heat-up-rate notes on raise power 4/5/6/8 became live (all hedged, all pass). Blind spot: a caution lit and cleared between broadcasts (6 / 60 plant-s at 60x / 600x) is invisible to the gate and to the player.
+
 ## Session log — 2026-12-20-develop-d (lane/watch, the walkthrough watchdog of WATCHDOG_SPEC, owner-approved 2026-12-20)
 
 - Six watches on four steps (heat-up 8 ×3, cooldown 6 and 7, lower power 2); each with a mistake route, the no-watch guard on typical routes at seeds 42/7/123. Closest approaches on typical: subcooling 70.9 °F vs 5 °F, accumulators 100 % vs 99.5, spray 49.7 % vs 1, LOAD 75 vs 73.
