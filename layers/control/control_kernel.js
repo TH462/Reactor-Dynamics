@@ -201,6 +201,11 @@
     // sim seconds. Reset to 0 on every true, so it measures quiet rather than age. The alarm
     // drops out once this reaches `alarm_min_on_s`. See _evalAlarms.
     this.alarmClearFor = {};
+    // THE CLASSIFICATION A HELD TILE KEEPS (2026-12-21, heat-up step 1): index of the `reclassify`
+    // rule that classified each lit alarm on its last TRUE evaluation (-1 = authored). Read by
+    // getAlarms only while the dropout hold runs, so the hold keeps the tile "EXACTLY as it is" —
+    // label and priority too, not just its ack half. See getAlarms.
+    this.alarmHeldClass = {};
     // Captured baselines of the `direction: 'rise'` alarms (#904), by alarm id — see
     // _trackBaseline. Absent = disarmed.
     this.alarmBaseline = {};
@@ -1230,6 +1235,10 @@
         // The dropout timer RESETS on every true — see the note above _evalAlarms for why
         // that, and not a bare minimum on-time, is what actually stops the flicker.
         this.alarmClearFor[alarm.id] = 0;
+        if (alarm.reclassify && alarm.reclassify.length) {
+          var rcNow = this._reclassify(alarm, ins);
+          this.alarmHeldClass[alarm.id] = rcNow ? alarm.reclassify.indexOf(rcNow) : -1;
+        }
       // `dt > 0` GUARDS THE WHOLE HOLD, and it is load-bearing rather than defensive. With
       // dt == 0 the accumulator can never grow, so without this test the comparison is
       // `0 < minOn` on every evaluation and a lit alarm is held FOREVER — the exact opposite
@@ -1256,6 +1265,7 @@
         st = 'clear';
         this.alarmClearFor[alarm.id] = 0;
         delete this.alarmAutoAcked[alarm.id];
+        delete this.alarmHeldClass[alarm.id];
       }
       this.alarmStates[alarm.id] = st;
     }
@@ -1342,6 +1352,17 @@
       // Only an ACTIVE alarm is reclassified — a clear one has no presentation to
       // change, and resolving rules for it would only cost work per snapshot.
       var rc = (this.alarmStates[a.id] !== 'clear') ? this._reclassify(a) : null;
+      // A HELD tile (condition gone, dropout hold running) keeps the classification it had while
+      // its condition held. Re-resolving the rules against the instruments that CLEARED it is
+      // wrong whenever the same action that ends the condition also ends the rule's condition:
+      // starting the RCPs drops `rcp_running is_false` AND `rcp_secured` on one tick, so "RCPs
+      // Secured" (status) re-read as "Reactor Coolant Pump Trip" (critical) for the 2-s hold —
+      // MEASURED heat-up step 1, +5.2 s to +7.1 s, 363 psia / 122 F, on every typical route.
+      if (this.alarmStates[a.id] !== 'clear' && (this.alarmClearFor[a.id] || 0) > 0 &&
+          Object.prototype.hasOwnProperty.call(this.alarmHeldClass, a.id)) {
+        var hi = this.alarmHeldClass[a.id];
+        rc = (hi >= 0 && a.reclassify && a.reclassify[hi]) || null;
+      }
       var lrn = (rc && rc.label_learning) || a.label_learning;
       var ind = (rc && rc.label_industry) || a.label_industry;
       out.push({
@@ -2305,6 +2326,7 @@
       // restarted the whole hold (MEASURED, critic 2026-12-16: clear 10.0 s after the save on the
       // original, 40.0 s after the restore) and Rewind stopped being bit-exact (#151).
       alarmClearFor: Object.assign({}, this.alarmClearFor || {}),
+      alarmHeldClass: Object.assign({}, this.alarmHeldClass || {}),
       actuationFired: this.actuationFired.slice(),
       interlockActive: this.interlockActive.slice(),
       // Protection-timing state (#408, #433): the `held_within_s` latch stamps and
@@ -2356,6 +2378,8 @@
     this.alarmArmFor = Object.assign({}, st.alarmArmFor || {});
     // Absent in saves made before 2026-12-16: {} -- a lit alarm restarts its dropout hold, as it always did.
     this.alarmClearFor = Object.assign({}, st.alarmClearFor || {});
+    // Absent in saves made before 2026-12-21: {} -- a tile held at the save re-resolves its rules live, as it always did.
+    this.alarmHeldClass = Object.assign({}, st.alarmHeldClass || {});
     // Latches are POSITIONAL (no ids), so a length mismatch resets them all to
     // false rather than misaligning them. #369 shortened the PWR actuation
     // table (SG safety pop moved engine-side), so every pre-#369 save takes
