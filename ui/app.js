@@ -4131,19 +4131,20 @@
       cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
       fitStartList(cur.querySelector('.start-list'), true);
     }
-    /* "WAS THE CURRENT STEP CLEAR?" *(OWNER, 2026-12-16: "So we added the thumbs up/down to the walk-throughs, but we
+    /* THE CURRENT STEP'S FEEDBACK LINE *(OWNER, 2026-12-16: "So we added the thumbs up/down to the walk-throughs, but we
      * never added them to the scenarios. We should add that to the")*. The list is a whole checklist that is fitted to
-     * the tab, not one card per step, so a line per row would not fit: ONE line at the foot of the list rates the
+     * the tab, not one card per step, so a line per row would not fit: ONE line at the foot of the list is about the
      * CURRENT row (the cyan one, `curN`), the same 11 px `.fb-step` line a walkthrough step ends with, led by the
      * current row's cyan gutter bar, which is what says "this step" (Fable taste pass, 2026-12-16). It is drawn
-     * from the start press until the last row checks, when the list's own rating takes the same place. One rating
-     * per row per run (key run + row); the line follows the current row, but not while the pointer is on it or focus
-     * is in it, so a row checking itself cannot move the target from under a tap, nor the thanks from under focus. */
+     * from the start press until the last row checks, when the list's own rating takes the same place. Since 2026-12-21 it
+     * is the walkthrough step's statement, not thumbs (owner: "change it to a statement that says if they had any issues
+     * with the step to leave feedback"). Key run + row; the line follows the current row, but not while the pointer is on
+     * it or focus is in it, so a row checking itself cannot move the link from under a tap or from under focus. */
     var srEl = cur.querySelector('.start-list > .sl-rate');
     /* never with the list's own rating drawn: a `live` row un-checking after the end would bring the step line back above it (critic L2) */
     var srKey = curN >= 0 && ss.armed_at != null && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]') ? 'sstep|' + runK + '|' + curN : '';
-    /* held while the pointer is on it or focus is anywhere in it: after a tap focus sits on "Leave feedback" or the thanks, and
-     * a row checking then moved the line and dropped focus to <body> (critic M1, measured on 3 scenarios). It follows once focus leaves. */
+    /* held while the pointer is on it or focus is anywhere in it: with focus on "leave feedback", a row checking
+     * then moved the line and dropped focus to <body> (critic M1, measured on 3 scenarios). It follows once focus leaves. */
     var srHeld = srEl && srKey && (srEl.matches(':hover') || srEl.contains(document.activeElement));   // nothing to hold once the list is over
     if ((srEl ? srEl.getAttribute('data-sl-key') : '') !== srKey && !srHeld) {
       if (srEl) srEl.remove();
@@ -4152,7 +4153,7 @@
         var srWords = srTxt.slice(0, 8).join(' ') + (srTxt.length > 8 ? '…' : '');
         var endP = cur.querySelector('.start-list > .sl-end');
         var srHtml = '<div class="sl-rate" data-sl-key="' + mesc(srKey) + '">' +
-          rateHtml(slId + '.' + (curN + 1), 'scenario_step', list.title + ' — step ' + (curN + 1) + ': ' + srWords, srKey, 'Was this step clear?') + '</div>';
+          stepFbHtml(slId + '.' + (curN + 1), 'scenario_step', list.title + ' — step ' + (curN + 1) + ': ' + srWords) + '</div>';
         if (endP) endP.insertAdjacentHTML('afterend', srHtml); else cur.querySelector('.start-list').insertAdjacentHTML('beforeend', srHtml);
       }
       if (!!srEl !== !!srKey) fitStartList(cur.querySelector('.start-list'), true);   // one line in or out: refit once
@@ -5704,7 +5705,6 @@
    * develop was deleting the handler. Neither diff is wrong and the conflict named only the
    * handler, so the orphan would have merged in silently and read as live code. */
   function resetCkl() {
-    cklRateRun = null;   // the next walkthrough shown is a new run: its steps rate afresh
     if (!cklState.key) return;
     cklState = { key: null, step: null, view: 'list', userScrolled: false, preconHtml: null, cautionsOpen: null };
     var run = $('cklRun'); if (run) { run.hidden = true; run.innerHTML = ''; }
@@ -6107,7 +6107,7 @@
 
   function cklMoreCue(log) {
     if (!log || !log.classList) return;
-    /* the per-step "Was this clear?" row under Continue is not "more" to scroll for: an active step's
+    /* the per-step feedback line under Continue is not "more" to scroll for: an active step's
      * row (the last thing in the log while the leg runs) is left out of the measure */
     var rr = log.querySelector('.ckl-active:not(.ckl-last-kept) .fb-step');
     var more = log.scrollHeight - log.scrollTop - log.clientHeight > 4 + (rr ? rr.offsetHeight + 6 : 0);
@@ -6172,10 +6172,6 @@
       (p.mean != null ? 'm' + Number(p.mean).toPrecision(3) : '');
   }
 
-  /* A NEW RUN OF A LEG RATES ITS STEPS AFRESH (2026-12-16): a different leg, the same leg again after it
-   * finished, or any leg after the card was torn down (resetCkl clears `cklRateRun`). Within a run a
-   * rewind or a rebuilt paint keeps each step's thanks. */
-  var cklRateRun = null;
   function stepFirstWords(t) {
     var w = String(t || '').replace(/\s+/g, ' ').trim().split(' ');
     return w.slice(0, 8).join(' ') + (w.length > 8 ? '…' : '');
@@ -6183,10 +6179,6 @@
   function renderChecklist(s, ck) {
     cklSnap = s;
     if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
-    if (!cklRateRun || cklRateRun.id !== ck.procedure_id || (cklRateRun.complete && !ck.complete)) {
-      Object.keys(rateDone).forEach(function (k) { if (k.indexOf('step|') === 0) delete rateDone[k]; });
-    }
-    cklRateRun = { id: ck.procedure_id, complete: !!ck.complete };
     var cur = $('cklRun');
     if (!cur) return;
     var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
@@ -6986,13 +6978,12 @@
           (ahRow && ahRow.ask ? 'do this: ' + mesc(ahRow.ask) : 'make this step\'s press.') + '</span></div>';
       }
       h += ackRow;
-      /* "WAS THIS CLEAR?" PER STEP (owner, 2026-12-16) -- the card's last element, under Continue. The
-       * finished leg's kept step draws no fresh thumbs (the leg-end rating below is the one asked there);
-       * a step already rated keeps its thanks. Id `<leg>.<step number>`: steps author no id. */
-      var stRateKey = 'step|' + pr.id + '|' + i;
-      if (!lastShown || rateDone[stRateKey]) {
-        h += rateHtml(pr.id + '.' + (i + 1), 'step', (legName(ui.engineKey, pr) || pr.title || pr.id) + ' — step ' + (i + 1) + ': ' +
-          stepFirstWords(st.text), stRateKey);
+      /* "IF YOU HAD ANY ISSUES WITH THIS STEP, LEAVE FEEDBACK." (owner, 2026-12-21; per-step thumbs 2026-12-16 before it)
+       * -- the card's last element, under Continue. The finished leg's kept step draws none (the leg-end rating below
+       * is the one asked there). Id `<leg>.<step number>`: steps author no id. */
+      if (!lastShown) {
+        h += stepFbHtml(pr.id + '.' + (i + 1), 'step', (legName(ui.engineKey, pr) || pr.title || pr.id) + ' — step ' + (i + 1) + ': ' +
+          stepFirstWords(st.text));
       }
       h += '</div></div>';
     }
@@ -11519,26 +11510,25 @@
    * cleared when its leg is under way again (renderChecklist) or a new finished card is drawn. */
   var rateDone = {};
   var RATE_THANKS = '<span>Thanks.</span> <button type="button" class="btn" data-rate-more="1">Tell us more</button>';
-  /* PER STEP *(OWNER, 2026-12-16: "We should add the "what this clear" thumbs up/down to each walkthrough
-   * step discreetly below everything"; and the same day: "If they click things down, below it, it should
-   * ask them if they want to leave feedback and provide a link to the form.")*. Kind 'step', class
-   * `.fb-step` (not `.fb-rate`, so no leg-end selector can land on it): 👍 is "Thanks." alone; 👎 is
-   * "What was unclear? Leave feedback" in the thumbs' place, the link opening the form (from:'step_rating'). No
-   * "Thanks." there: the thumbs going away already says the tap landed (Fable taste pass, 2026-12-16). Everything
-   * it adds is BELOW the Continue row, on the thumbs' one line, so the tap never moves the button the player is
-   * about to press. */
-  var RATE_STEP_DOWN = '<span class="fb-step-ask">What was unclear? ' +
-    '<button type="button" class="fb-step-link" data-rate-more="1">Leave feedback</button></span>';
-  /* a scenario's guided-list step (kind 'scenario_step', owner 2026-12-16) rates exactly as a walkthrough step does */
+  /* PER STEP *(OWNER, 2026-12-21: "I want to change the thumbs up/down after every step. Let's change it to a
+   * statement that says if they had any issues with the step to leave feedback. This makes it less ambiguous I
+   * think")*, replacing the per-step thumbs of 2026-12-16 ("We should add the "what this clear" thumbs up/down to
+   * each walkthrough step discreetly below everything"). Kinds 'step' (a walkthrough step card) and 'scenario_step'
+   * (a guided list's current row), class `.fb-step` (not `.fb-rate`, so no leg-end selector can land on it): one
+   * statement whose link opens the form (from:'step_rating', the step as the context line). Nothing is rated, so
+   * nothing changes on a tap: the line stays BELOW the Continue row and never moves the button the player is about
+   * to press. The leg-end and guided-list-end "Was this clear?" thumbs (kinds walkthrough/guided) are unchanged. */
   function rateIsStep(kind) { return kind === 'step' || kind === 'scenario_step'; }
-  function rateThanks(kind, v) { return rateIsStep(kind) ? (v === 'down' ? RATE_STEP_DOWN : '<span>Thanks.</span>') : RATE_THANKS; }
+  function stepFbHtml(id, kind, title) {
+    return '<div class="fb-step" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) + '">' +
+      '<span>If you had issues with this step, <button type="button" class="fb-step-link" data-rate-more="1">leave feedback</button>.</span></div>';
+  }
   function rateHtml(id, kind, title, key, ask) {
     key = key || (kind + '|' + id);
-    var step = rateIsStep(kind);
-    return '<div class="' + (step ? 'fb-step' : 'fb-rate') + '" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
-      '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + rateThanks(kind, rateDone[key]) :
-      '><span>' + mesc(ask || 'Was this clear?') + '</span> <button type="button" class="' + (step ? 'fb-step-thumb' : 'btn fb-thumb') + '" data-rate="up" aria-label="Yes, ' + (step ? 'this step' : 'it') + ' was clear">👍</button>' +
-      '<button type="button" class="' + (step ? 'fb-step-thumb' : 'btn fb-thumb') + '" data-rate="down" aria-label="No, ' + (step ? 'this step' : 'it') + ' was not clear">👎</button>') + '</div>';
+    return '<div class="fb-rate" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
+      '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + RATE_THANKS :
+      '><span>' + mesc(ask || 'Was this clear?') + '</span> <button type="button" class="btn fb-thumb" data-rate="up" aria-label="Yes, it was clear">👍</button>' +
+      '<button type="button" class="btn fb-thumb" data-rate="down" aria-label="No, it was not clear">👎</button>') + '</div>';
   }
   function rateClick(e) {
     var t = e.target.closest && e.target.closest('[data-rate], [data-rate-more]');
@@ -11555,10 +11545,9 @@
     rateDone[key] = v;
     box.setAttribute('data-rated', v);
     TEL.rating(box.getAttribute('data-rate-id'), kind, v);
-    box.innerHTML = rateThanks(kind, v);
+    box.innerHTML = RATE_THANKS;
     /* FOCUS FOLLOWS THE TAP (critic L1, 2026-12-16): the swap removed the button that held it, which dropped a
-     * keyboard player to <body>. It goes to the form link when the thanks carries one (a step's 👎, the leg-end
-     * "Tell us more"), else to the thanks itself, announced as a status. preventScroll: moving focus must not
+     * keyboard player to <body>. It goes to the thanks' "Tell us more" link, else to the thanks itself, announced as a status. preventScroll: moving focus must not
      * scroll #cklLog under the pinned Continue. */
     var nextF = box.querySelector('[data-rate-more]');
     if (!nextF) { box.setAttribute('role', 'status'); box.setAttribute('tabindex', '-1'); nextF = box; }
