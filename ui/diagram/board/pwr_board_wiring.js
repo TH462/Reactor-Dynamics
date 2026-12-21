@@ -2050,8 +2050,9 @@
          * that still holds water. (The core percentages once quoted here were the void proxy's.)
          *
          * `core_uncovered_frac` is the field that IS a level: the fuel model's own split (#896),
-         * the share of the rods standing above the mixture. With the pumps turning it is 0 however
-         * much steam is in the froth, so the pool is drawn full and the froth layer says the rest. The component's `coreInv` runs 0-100 over the WHOLE
+         * the share of the rods standing above the mixture. With the pumps turning it is 0 while the
+         * froth still holds liquid (#947: up to the dryout void, pwr2_fuel `dryout_quality`), so the
+         * pool is drawn full and the froth layer says the rest; past dryout it rises with the pumps on. The component's `coreInv` runs 0-100 over the WHOLE
          * vessel, splitting at 50: above it the upper plenum drains, below it the core pool. So
          * the two halves are fed from the two things the plant actually publishes about them —
          * the core's own uncovery below, the hot-leg void above — and the old mass fraction
@@ -2071,7 +2072,8 @@
            * uncovered sliver dropped it the whole remaining plenum: MEASURED, blackout with a stuck relief valve,
            * 66.5 -> 49.7 in one frame at 23 plant-min. The rods start to stand clear when the CORE void passes
            * `swell_void` (pwr2_fuel), so the plenum must read empty there: it drains on whichever of the two is
-           * further along. Only as the pumps stop: while they turn, the core is moving froth and cannot uncover. */
+           * further along. The core term counts only as the pumps stop: while they turn, a core that is not yet past dryout is moving
+           * froth, and one that is past it is published as uncovered (`uc`), which the first term already draws. */
           var hot = Math.max(0, Math.min(1, hlv == null ? 0 : hlv));
           var rs = (pumpRec(s, 'rcp') || {}).speed_pct;
           var still = 1 - Math.max(0, Math.min(1, rs == null ? (IN(s).rcp_running ? 1 : 0) : rs / 100));
@@ -2088,8 +2090,11 @@
         cladC: t.clad_temp_c, oxFrac: t.oxidation_frac, damaged: t.fuel_damaged === true, melted: t.melted === true,
         /* WHAT FILLS THE VESSEL (owner 2026-11-13: "the reactor vessel does not show steam inside it"). Existing true_state only.
          * froth = the pumps are turning (or the rotor is still coasting) over a mostly-void core: a two-phase mixture, not water.
+         *   NOT once the fuel model publishes rods uncovered (#947, critic round 1 L2): with the pumps on that is a froth past
+         *   dryout, and the length above the drawn surface is the dried one -- steam, not froth. The 0.02 is coreInv's own.
          * steamHead = the hot-leg void latch the pipes use, so the plenum and the pipe it feeds cannot disagree. */
-        froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5,
+        froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5 &&
+               !(t.core_uncovered_frac > 0.02),
         steamHead: hotLegPhase(s) === 'steam',
         speed: sysSpeed(s, 'primary')   // the downcomer's dashes run with the loop they continue
       };
