@@ -258,13 +258,18 @@
            '42): core void 1.000 from 80 min, pump flow 4-13 %, published uncovered 0 for 90 ' +
            'minutes while the cladding climbed 698 -> 1,607 degF. The quality is converted to the ' +
            'core node\'s own homogeneous void at the current pressure (Layer 0 voidFraction), so ' +
-           'the threshold is 0.853 at 2,248 psia, 0.953 at 1,015, 0.994 at 145. [open] UNSOURCED: ' +
+           'the threshold is 0.855 at 2,235 psia, 0.953 at 1,015, 0.994 at 145. [open] UNSOURCED: ' +
            'the corpus has the mechanism (WCOBRA/TRAC, ML050910161: "low heat transfer downstream ' +
            'of the dryout point") and no critical quality for this regime; 0.5 is a mid-range ' +
-           'value for low-mass-flux annular dryout. DIRECTION: the homogeneous mapping ignores ' +
-           'slip, so a real core at the same void holds less vapour by mass -- this errs toward ' +
-           'LATER dryout. Only the published flag and the uncovered split move; below the threshold ' +
-           'every number is what it was.'
+           'value for low-mass-flux annular dryout. DIRECTION UNKNOWN: the homogeneous mapping ' +
+           'ignores slip (a real core at the same void holds less vapour by mass, so dryout comes ' +
+           'later than this), while the 0.5 itself may sit on either side of a real critical ' +
+           'quality; no swept number backs either. Below the threshold every number is what it was. ' +
+           'ABOVE IT OUTCOMES MOVE, not only the flag: the dried length is then cooled by the ' +
+           'vapour the circulating flow carries (pwr2_reactor, #947), which keeps a pumped core ' +
+           'with a steam-generator heat sink undamaged where the old law damaged it (TMI start, ' +
+           'pumps never stopped: none by 4 h, was 4:00), and leaves one with no heat sink to heat ' +
+           'up as before (loss of all feed + AFW: damage 3:41, was 3:45). MEASURED 2026-12-21.'
     },
     level_tau_s: {
       value: 120,                  /* s */
