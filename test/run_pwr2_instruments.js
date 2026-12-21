@@ -162,6 +162,14 @@ function runSuite(IN, rec, quiet) {
       insD1.reading.tavg === insD2.reading.tavg &&
       insD1.reading.primary_pressure === insD2.reading.primary_pressure, '');
 
+  /* #851: the SEED reaches the streams — same seed identical, different seed a different draw */
+  var insS1 = IN.createInstruments({ seed: 1 }), insS1b = IN.createInstruments({ seed: 1 }), insS2 = IN.createInstruments({ seed: 2 });
+  run(insS1, baseTs(), 10); run(insS1b, baseTs(), 10); run(insS2, baseTs(), 10);
+  ckT('a given seed reproduces exactly, and two seeds draw different noise (#851)',
+      insS1.reading.tavg === insS1b.reading.tavg && insS1.reading.tavg !== insS2.reading.tavg &&
+      insS1.reading.power_range !== insS2.reading.power_range,
+      'tavg seed1 ' + insS1.reading.tavg + ' seed2 ' + insS2.reading.tavg);
+
   /* ---- 3. INDEPENDENCE: the pwr_instruments append-order trap, engineered away ----------- */
   head('INDEPENDENCE  [starving one channel must not move another channel\'s noise]');
   var insA = IN.createInstruments({}), insB = IN.createInstruments({});
@@ -351,8 +359,10 @@ var MUTATIONS = [
    /* repointed after the B2 PRNG-state rework — and the ORIGINAL anchor miss shipped in the
     * B2 commit itself, hidden for a day by tail-piping the runner output (the self-test line
     * scrolled past while the checks tally read clean). Read the whole verdict. */
-   '        rngState: fnv1a(c.id) | 0',
+   "        rngState: (hasSeed ? fnv1a(String(opts.seed >>> 0) + ':' + c.id) : fnv1a(c.id)) | 0",
    '        rngState: 12345'],
+  ['the seed never reaches the channel streams (#851: a seed sweep is one ride)',
+   "fnv1a(String(opts.seed >>> 0) + ':' + c.id)", 'fnv1a(c.id)'],
   /* ANCHORED ON THE TWO CODE LINES ONLY, not the whole block. The first form quoted the
    * guard's comment as well, so adding a line to that comment (#555, 2026-08-27) sent this
    * mutation to ANCHOR MISS — a green 20/20 with a blind spot. An anchor that includes prose
