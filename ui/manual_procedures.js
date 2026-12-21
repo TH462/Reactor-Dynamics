@@ -3710,7 +3710,7 @@
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 15.5, label: 'LOAD was already set past 15 MW' },
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF'],
                    ask: 'Bring ΔREF back within ±1.5 °F and keep it there for 2 plant-minutes: below −1.0 tap WITHDRAW, above +1.0 tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',
-                   note: 'Hold it before the next move: colder water shrinks, and PRESSURIZER LEVEL under 17 % shuts off letdown. If LETDOWN reads ISOLATED, press OPEN as soon as the level is above 20 %. A tap shows on ΔREF a minute or two later, so tapping faster overshoots.',   /* develop-l late_pull: the 17 % cut stays shut until OPEN is pressed (WTSM 4.1.3.1; pwr2_engine 'letdown'); left shut, the reheat fills the pressurizer, hi_pzr_level trip at step 7-8 on 3 of 5 seeds */
+                   note: 'Hold it before the next move: colder water shrinks, and PRESSURIZER LEVEL under 17 % shuts off letdown. If LETDOWN reads ISOLATED, press OPEN as soon as the level is above 20 %. A tap shows on ΔREF a minute or two later, so tapping faster overshoots. Steam Generator Pressure High can light if ΔREF overshoots to about +10 °F: expected. The warmer water raises SG PRESS until the ATMOS DUMP opens near 1040 psi, and the alarm clears as ΔREF comes back.',   /* develop-l late_pull: the 17 % cut stays shut until OPEN is pressed (WTSM 4.1.3.1; pwr2_engine 'letdown'); left shut, the reheat fills the pressurizer, hi_pzr_level trip at step 7-8 on 3 of 5 seeds */
                    wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
                  { cmd: { action: 'set_load_target', mwe: 30 }, p: 'load_target_mwe', op: '>=', v: 15.5,
                    hl: ['Load Setpoint'],
@@ -3783,7 +3783,7 @@
                     * live. MEASURED (seed 42): typical ON at +381 s, 2230 psia / 565.8 °F / 53.5 % power, OFF 2 s later; 15 mistake routes
                     * the same or ON +428-436 s for 2 s; late_pull_7 4 s, cold_late_5 161 s; NOT lit on the main chain (hence "can"). The 2 s is the global alarm_min_on_s
                     * holding a noise touch (deviation -7.4 to -9.5 vs the -10 setpoint), so the note gives no duration. */
-                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %: left shut, the warming water fills the pressurizer and trips the reactor. Heatup Rate High can light as the water warms back, and Pressurizer Level Below Program can light while power climbs (level runs about 8 points under program): expected, and it clears on its own.',
+                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %: left shut, the warming water fills the pressurizer and trips the reactor. Pressurizer Pressure Low can light as LOAD cools the water, Heatup Rate High can light as the water warms back, and Pressurizer Level Below Program can light while power climbs (level runs about 8 points under program): expected, and each clears on its own.',
                    wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
                  { cont: true, p: 'power_pct', op: '>', v: 47, label: 'REACTOR POWER near 50 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],

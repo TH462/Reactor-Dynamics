@@ -43,6 +43,8 @@
  *   node test/run_walkthrough_routes.js --leg=chain     the six legs as ONE plant (layman pass 4, 2026-09-25)
  *   node test/run_walkthrough_routes.js --jobs=1        sequential
  *   WR_SEED=<n> on a --job run: a measurement knob (the gate is seed 42)
+ *   WR_NEAR=<file>: a measurement knob -- per step, every numeric high/low alarm's closest approach while unlit and its condition
+ *     holds, written as JSON (cold-mode status reclassifications are not modelled: read Mode 4/5 rows by hand)
  *
  * `latch` (#825) covers one-sided latching rows (`<`, `<=`, `>`, `>=`) on a leg's `latch_check` params only: a row that ticks
  * while an earlier row of its step is open, or that the plant crosses back over (in the step, or for 120 plant-s after
@@ -972,6 +974,13 @@ var MUTATIONS = [
   { id: 'raise_5_caution_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms',
     why: '2026-12-21 cautions sweep: raise power 5\'s ΔREF row without its note -- Pressurizer Level Below Program lights unnamed',
     mutate: function (P) { P.steps[4].accs.forEach(function (e) { if (/Pressurizer Level Below Program/.test(e.note || '')) delete e.note; }); } },
+  /* 2026-12-21 (lane/sgph): raise power 4b's SG PRESS HI sentence removed. MEASURED typical route, step 4: the rods lead LOAD 15 (core 19-20 %),
+   * Tavg 542 -> 561.6 degF against its 552 program, SG PRESS climbs to the ATMOS DUMP's 1040 psig band (ADV 23-30 %) and parks 0.7-2 psi
+   * under the 1048.4 psig alarm: closest unlit 0.9 sigma at seeds 42 / 7, LIT at 4242 (+313 s). So the injection carries seed 4242. */
+  { id: 'raise_4_sgph_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms', seed: 4242,
+    why: 'raise power 4 without its SG PRESS HI sentence -- Steam Generator Pressure High lights unnamed at seed 4242',
+    mutate: function (P) { var n = 0; P.steps[3].accs.forEach(function (e) { if (/Steam Generator Pressure High/.test(e.note || '')) { e.note = e.note.replace(/ Steam Generator Pressure High[^]*$/, ''); n++; } });
+      if (n !== 1) throw new Error('raise_4_sgph_unnamed: sentence not found'); } },
   { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
     why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
     mutate: function (P) { delete P.steps[3].overtaken; } },
@@ -1585,7 +1594,16 @@ function runJob(legId, routeId, mutId, ctx) {
       pv('subcooling_c') != null ? +(pv('subcooling_c') * 1.8).toFixed(1) : null, ts.reactivity_pcm != null ? +ts.reactivity_pcm.toFixed(0) : null, +((pv('steam_pressure_mpa') || 0) * 145.0377).toFixed(0),
       HL.keys.map(function (k) { return k + '=' + (typeof ts[k] === 'number' ? +ts[k].toFixed(2) : ts[k]); }).join(' '),
       (s.alarms || []).filter(function (a) { return a.state && a.state !== 'clear' && a.priority !== 'status'; }).map(function (a) { return a.id; }).join(',')]); }
-  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
+  /* WR_NEAR=1: a measurement knob, never the gate (2026-12-21, the sg_press_high seed-4242 near-miss sweep) -- per step, every
+   * numeric high/low alarm's closest approach on its instrumented reading while it is unlit and its condition holds */
+  function nearTrack() { if (!(cur >= 0 && out[cur] && s && svc.layer)) return; var L = svc.layer, ins = L.lastInstruments || {}, o = out[cur].near = out[cur].near || {};
+    ((RD.PWR_PROTECTION || {}).alarms || []).forEach(function (a) { if (typeof a.setpoint !== 'number' || (a.direction !== 'high' && a.direction !== 'low')) return;
+      var v = ins[a.instrument]; if (typeof v !== 'number' || !isFinite(v)) return;
+      if (L.alarmStates && L.alarmStates[a.id] && L.alarmStates[a.id] !== 'clear') return;
+      if (a.condition && !L._evaluateCondition(a.condition, ins)) return;
+      var m = a.direction === 'high' ? a.setpoint - v : v - a.setpoint;
+      if (!o[a.id] || m < o[a.id].m) o[a.id] = { m: m, v: v, t: Math.round(t() - S.t0) }; }); }
+  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_NEAR) nearTrack(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
     if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
@@ -3582,6 +3600,10 @@ function stepTable(r, head) {
   });
 }
 function report() {
+  if (process.env.WR_NEAR && process.env.WR_NEAR !== '1') {   /* WR_NEAR=<file>: the per-step closest approaches, for a sweep script */
+    var nd = []; results.forEach(function (r) { (r.leg === 'chain' ? (r.chain || []).map(function (x) { return [r.route + ':' + x.leg, x]; }) : [[r.leg + ':' + r.route + (r.mut ? ':' + r.mut : ''), r]]).forEach(function (p) {
+      (p[1].steps || []).forEach(function (st) { nd.push({ job: p[0], n: st.n, named: st.named || null, raised: st.raised || null, near: st.near || {} }); }); }); });
+    require('fs').writeFileSync(process.env.WR_NEAR, JSON.stringify(nd)); }
   var order = {}; jobs.forEach(function (j, i) { order[j] = i; });
   var key = function (r) { return r.leg + ':' + r.route + (r.mut ? ':' + r.mut : ''); };
   results.sort(function (a, b) { return order[key(a)] - order[key(b)]; });
