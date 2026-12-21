@@ -133,9 +133,14 @@ var PROBES = [
   { name: 'RPS latch + reset', inj: 'no_rps_status', run: function () {
     var v = svc(); v.s.handleCommand({ action: 'scram' }); v.s.advanceCycles(50);
     var latched = v.s.layer.rps.scrammed === true;
+    /* #568 moved the manual-scram latch into the kernel, so the layer latch alone no longer needs this status
+       instrument; what the shell owes is the instrument itself (it is what releases the kernel latch on the
+       engine's echo and what the board reads). Re-aimed 2026-12-21 after no_rps_status went blind. */
+    var echoed = v.s.layer.lastInstruments && v.s.layer.lastInstruments.rps_scrammed === true;
     var rr = v.s.handleCommand({ action: 'reset_rps' }); v.s.advanceCycles(2);
     var cleared = v.s.engine.getTrueState().scrammed === false && v.s.layer.rps.scrammed === false;
-    return [['a manual trip latches the layer RPS and stays latched 5 s on (the scrammed status instrument)', latched, 'rps latched ' + latched + ' at 5 s'],
+    return [['a manual trip latches the layer RPS and stays latched 5 s on', latched, 'rps latched ' + latched + ' at 5 s'],
+            ['the shell publishes the scrammed status instrument 5 s on (what releases the kernel latch, #568)', echoed, 'rps_scrammed ' + echoed],
             ['RESET through the service clears the engine trip and the latch', cleared, 'engine scrammed ' + v.s.engine.getTrueState().scrammed + ', reply ' + JSON.stringify(rr).slice(0, 60)]];
   } },
   { name: 'malformed commands', inj: 'no_cmd_validation', run: function () {

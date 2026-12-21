@@ -228,8 +228,8 @@ var iT = {};
      'empty ' + mmss(r.pzrEmpty) + ', ' + r.at[1500].pzr.toFixed(1) + ' % at 25 min, PORV first open ' + mmss(r.porv), 'i_sev100');
   /* critic round 2 MEDIUM-1: low-temperature overpressure protection (LTOP) arms itself on the cooldown (OWNER RULING 2026-12-11,
    * "854 = A.") and opens the PORV, which stays open; the 15 min row names it. */
-  ck('inside seed ' + seed + ': LTOP arms and opens the PORV at 14-17 min (Tavg under 322 degF), primary 500-560 psi at 30 min ("near 520"), pressurizer full by 20 min',
-     r.ltop != null && r.porv === r.ltop && r.porv >= 840 && r.porv <= 1020 && r.porvTavg <= 322 && r.at[1800].P > 500 && r.at[1800].P < 560 && r.solid != null && r.solid <= 1200,
+  ck('inside seed ' + seed + ': LTOP arms and opens the PORV at 13.5-17 min (Tavg under 322 degF), primary 500-560 psi at 30 min ("near 520"), pressurizer full by 20 min',
+     r.ltop != null && r.porv === r.ltop && r.porv >= 810 && r.porv <= 1020 /* 840 -> 810 MEASURED 2026-12-21: #860 (pump heat follows density) cools the loop faster, LTOP 14:28 -> 13:55-13:56 on seeds 42/7 */ && r.porvTavg <= 322 && r.at[1800].P > 500 && r.at[1800].P < 560 && r.solid != null && r.solid <= 1200,
      'armed ' + mmss(r.ltop) + ', PORV ' + mmss(r.porv) + ' at ' + (r.porvP || 0).toFixed(0) + ' psi, Tavg ' + (r.porvTavg || 0).toFixed(1) + ' degF; ' + r.at[1800].P.toFixed(0) + ' psi at 30 min; full ' + mmss(r.solid), 'i_sev100');
   /* critic round 2 MEDIUM-2: the overcooling the end line names */
   var drop = r.tavg0 - r.at[1800].tavg;
