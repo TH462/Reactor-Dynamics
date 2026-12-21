@@ -1187,10 +1187,10 @@
          * The RHR suction valve's autoclosure interlock is ALSO 600 psi and is UNCHANGED — five
          * correct sites for every accumulator one, so do not sweep this number on the string.
          *
-         * And measured across the whole climb, not one accumulator alarm comes in: the only alarm
-         * between 665 and 1615 psia is rhr_not_aligned at 591 psia, and the existing accum_aligned
-         * row is the opposite polarity (it fires when the valve is OPEN below 1600 psig / 1615 psia), so it can
-         * never say the window is closing. The board cue is the CLOCK (#619 item 13 / #627): the
+         * No alarm says the window is CLOSING: accum_aligned is the opposite polarity (it fires when
+         * the valve is OPEN below 1600 psig / 1615 psia), so it lights at this step's open and goes
+         * out at the lock in step 10 (lane/accum 2026-12-21; before, with the valve shut, the only
+         * alarm between 665 and 1615 psia was rhr_not_aligned at 591 psia). The board cue is the CLOCK (#619 item 13 / #627): the
          * plant drops to real time at the cover gas and refuses to accelerate until the valve is
          * open, and since #627 this step is the ACTIVE one while it does — its predecessor ticks
          * at the same crossing. The clock is still stated in that predecessor's `note`, because a

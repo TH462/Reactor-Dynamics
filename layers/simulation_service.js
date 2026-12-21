@@ -100,7 +100,7 @@
   /* WHICH ALARMS DROP THE CLOCK (#655, 2026-09-08). A new, unacknowledged alarm of these
    * priorities, arriving on a QUIET board (none of these priorities already standing), drops
    * WARP to 60x and fast-forward to 1x. A `caution`
-   * (the accumulators lined up below 1000 psi, which the heatup checklist tells the player to
+   * (the accumulators lined up below 1600 psig, which the heatup checklist tells the player to
    * do) or a `status` tile (an "expected, plant is cold" reclassification, which arrives
    * acknowledged) never does: measured on the third layman playthrough, those were the drops
    * that read as the clock "reverting on its own". The priority is the alarm's OWN, after the
