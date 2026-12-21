@@ -229,9 +229,10 @@ var typ = {};
     /* lane/sbfix (2026-12-21): the PEAK was the same bifurcation. The valve hunts 0-2 % and "under 2 % all of 13-25 min" graded
      * one 1 s sample of it: MEASURED peak 1.67-2.18 % over seeds 42/7/4242 at 60x and 10x and both accumulator setpoints (the
      * alarm-moved broadcast grid alone took seed 42 from 1.85 to 2.04), while the MEAN opening held 0.711-0.742 %. "Not cooling"
-     * is the mean: under 1 %, half the 'cd' row's own 2 % opening line. The peak is printed, not graded. */
-    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps average under 1 % open over 13-25 min (not cooling), and the card reads a pressure-mode word',
-       r.ramping === true && r.dumpMean < 1 && (r.word900 === 'STM PRESS' || r.word900 === 'RAMPING'), 'walk ' + r.ramping + ', dump at 15 min ' + (r.dump900 || 0).toFixed(2) + ' %, mean 13-25 min ' + (r.dumpMean || 0).toFixed(3) + ' % (peak ' + (r.dumpMax || 0).toFixed(2) + ' %, printed), card ' + r.word900, 'auto_only + fast_walk');
+     * is the mean: under 1 %, half the 'cd' row's own 2 % opening line. The peak keeps a loose 5 % band (2.3x the measured 2.18) so a
+     * burst cannot hide in the mean (critic M1). fast_walk also reddens row timing; it is not an isolated proof of this check. */
+    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps average under 1 % open over 13-25 min and never pass 5 % (not cooling), and the card reads a pressure-mode word',
+       r.ramping === true && r.dumpMean < 1 && r.dumpMax < 5 && (r.word900 === 'STM PRESS' || r.word900 === 'RAMPING'), 'walk ' + r.ramping + ', dump at 15 min ' + (r.dump900 || 0).toFixed(2) + ' %, mean 13-25 min ' + (r.dumpMean || 0).toFixed(3) + ' % (peak ' + (r.dumpMax || 0).toFixed(2) + ' %, printed), card ' + r.word900, 'auto_only + fast_walk');
     /* MEASUREMENT, NOT A GATE (critic 2026-12-18): the pressure-mode dump's hunting in 13-25 min -- reversals over 0.05 % per minute, mean swing, period */
     (function (a) { var ext = a[0], dir = 0, ex = [a[0]];
       for (var i = 1; i < a.length; i++) { var x = a[i];
