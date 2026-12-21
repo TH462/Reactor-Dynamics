@@ -99,10 +99,11 @@
    *             small-break blowdown, `mdot_loop` falls 1630 -> 14 kg/s, and that is what ends
    *             forced convection, not the phase change on its own (D4 §36). */
   function coreRegime(sys) {
-    var v = 0, sh = 0;
+    var v = 0, sh = 0, x = 0;
     for (var i = 0; i < sys.nodes.length; i++) {
       if (sys.nodes[i].id === 'core') {
         v  = W.voidFraction(sys.nodes[i].h, sys.P);
+        x  = W.quality(sys.nodes[i].h, sys.P);    /* #947: the vapour share of a driven core's flow */
         /* #517: HOW DRY, not just dry. `voidFraction` clips at 1, so above h_g it is a
          * constant and the fuel's phase term was frozen from the moment the core went
          * fully void — measured 1,220 s of a 5 cm2 unmitigated ride, over which the core
@@ -117,7 +118,8 @@
     if (!isFinite(sh) || sh < 0) sh = 0;
     var f = sys.mdot_loop === undefined ? 1 : sys.mdot_loop / MDOT_RATED;
     if (!isFinite(f) || f < 0) f = 0;
-    return { voidFrac: v, flowFrac: f, superheat_c: sh, P_MPa: sys.P };
+    if (!isFinite(x) || x < 0) x = 0;
+    return { voidFrac: v, flowFrac: f, superheat_c: sh, P_MPa: sys.P, quality: x };
   }
 
   /* createReactor(opts)
@@ -178,7 +180,7 @@
     var fSep = reg.flowFrac * (sys.circShare >= 0 && sys.circShare < 1 ? sys.circShare : 1);
     if (fuelS.f_sep === undefined || !(tauS > 0)) fuelS.f_sep = fSep;
     else fuelS.f_sep += (fSep - fuelS.f_sep) * (dt < tauS ? dt / tauS : 1);
-    var uncNow = F.uncoveredFrac(fuelS.f_sep, reg.voidFrac);
+    var uncNow = F.uncoveredFrac(fuelS.f_sep, reg.voidFrac, reg.P_MPa);
     /* THE LEVEL THE RODS SEE IS SETTLED, NOT INSTANTANEOUS (`level_tau_s`). The core node's void
      * flutters from step to step, and every flutter moves a sliver of fuel across the split and
      * back: cold length into the hot region, hot length into the cold. On a LUMPED hot region
@@ -197,6 +199,15 @@
     if (unc > 0) {
       var hfg = W.h_g(sys.P) - W.h_f(sys.P);
       steamFrac = hfg > 0 ? (kr.Q_total_frac * rx.rated_thermal_kW * (1 - unc) / hfg) / MDOT_RATED : 0;
+      /* #947: A DRIVEN LOOP PUSHES ITS OWN VAPOUR PAST THE DRIED LENGTH. With the phases separated
+       * the only steam above the level is the boil-off; with the pumps sweeping the core the
+       * vapour share of the loop's own flow (flowing quality x flow) passes the dry rods too.
+       * Weighted by the same lagged separation the level uses, so a stalled core is unchanged. */
+      var sepS = F.separation(fuelS.f_sep);
+      if (sepS < 1) {
+        var vapF = reg.quality * reg.flowFrac;
+        steamFrac = sepS * steamFrac + (1 - sepS) * (vapF > steamFrac ? vapF : steamFrac);
+      }
     }
     var fr = F.stepFuel(rx.fuel, dt, {
       Q_core_kW:  kr.Q_total_frac * rx.rated_thermal_kW,

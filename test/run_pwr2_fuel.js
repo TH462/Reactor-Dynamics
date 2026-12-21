@@ -310,9 +310,26 @@ function runSuite(F, rec, quiet) {
    * One node cannot uncover; two regions of one core can. Every check below is an invariant of
    * the split, none of them a temperature anyone chose. */
   if (!quiet) console.log('\nTHE UNCOVERED REGION  [a rod is under the mixture or above it]');
-  ckT('nothing is uncovered at power, whatever the void: a driven loop is full of moving froth',
-      F.uncoveredFrac(1, 0) === 0 && F.uncoveredFrac(1, 1) === 0 && F.uncoveredFrac(F.OPEN.froth_flow.hi, 1) === 0,
-      'rated/liquid ' + F.uncoveredFrac(1, 0) + ', rated/steam ' + F.uncoveredFrac(1, 1));
+  /* RE-STATED 2026-12-21 (#947). The old form asserted F.uncoveredFrac(1, 1) === 0 -- "a driven loop
+   * is full of moving froth whatever the void" -- and that was the defect: a driven core of STEAM
+   * read covered while its cladding climbed 698 -> 1,607 degF (loss of all feed, seed 42). Validated
+   * against the old behaviour too: the half that was right (a driven core with liquid in it is
+   * covered, at every void up to the dryout void) is kept, at three pressures. */
+  var vdHi = F.dryoutVoid(15.41), vdMid = F.dryoutVoid(7.0), vdLo = F.dryoutVoid(1.0);
+  ckT('a driven core with liquid in it is covered, at any void up to the dryout void (three pressures)',
+      F.uncoveredFrac(1, 0) === 0 && F.uncoveredFrac(1, 0.8, 15.41) === 0 && F.uncoveredFrac(1, vdHi, 15.41) === 0 &&
+      F.uncoveredFrac(1, vdMid, 7.0) === 0 && F.uncoveredFrac(F.OPEN.froth_flow.hi, vdLo, 1.0) === 0 &&
+      vdHi > 0.8 && vdHi < vdMid && vdMid < vdLo && vdLo < 1,
+      'dryout void ' + vdHi.toFixed(3) + ' / ' + vdMid.toFixed(3) + ' / ' + vdLo.toFixed(3) + ' at 2235 / 1015 / 145 psia');
+  ckT('...and a driven core of STEAM is uncovered end to end: no liquid, no froth (#947)',
+      F.uncoveredFrac(1, 1, 15.41) === 1 && F.uncoveredFrac(1, 1, 1.0) === 1 &&
+      Math.abs(F.uncoveredFrac(1, 0.5 * (1 + vdMid), 7.0) - 0.5) < 1e-12,
+      'rated/steam ' + F.uncoveredFrac(1, 1, 15.41) + ', half-way past dryout ' + F.uncoveredFrac(1, 0.5 * (1 + vdMid), 7.0));
+  ckT('...and the stalled law is untouched below dryout, blended in the separation band',
+      F.uncoveredFrac(0, 0.9, 7.0) === (0.9 - F.OPEN.swell_void.value) / (1 - F.OPEN.swell_void.value) &&
+      Math.abs(F.uncoveredFrac(0.02, 0.9, 7.0) - 0.5 * (0.9 - F.OPEN.swell_void.value) / (1 - F.OPEN.swell_void.value)) < 1e-12 &&
+      Math.abs(F.uncoveredFrac(0.02, 1, 7.0) - 1) < 1e-12,
+      'band 0.9 -> ' + F.uncoveredFrac(0.02, 0.9, 7.0) + ', band 1 -> ' + F.uncoveredFrac(0.02, 1, 7.0));
   ckT('...nothing is uncovered in a stalled core the mixture still covers (void at or under the swell offset)',
       F.uncoveredFrac(0, F.OPEN.swell_void.value) === 0 && F.uncoveredFrac(0, 0.2) === 0, 'void 0.5 -> ' + F.uncoveredFrac(0, 0.5));
   ckT('...and a stalled, dry core is uncovered from end to end',
@@ -719,6 +736,11 @@ var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length -
  * the conservation transient is 1 000 steps and not 200 000 — the horizon was chosen against the
  * replay cost, not after it. */
 var MUTATIONS = [
+  /* ---- #947, the driven core's dryout ---- */
+  ['uncoveredFrac: the driven term deleted (a pumped steam core reads covered again, #947)',
+   'if (v > vd) u += (1 - sep) * (v - vd) / (1 - vd);', ''],
+  ['dryoutVoid: pressure ignored (one threshold at every pressure)',
+   'var P = P_MPa > 0 ? P_MPa : 7.0, a0', 'var P = 7.0, a0'],
   /* ---- #517, the superheat wing ---- */
   ['superheatFactor: always 1 — the wing deleted, the blind spot restored',
    'if (!(superheat_c > 0)) return 1;', 'if (true) return 1;'],
@@ -778,7 +800,7 @@ var MUTATIONS = [
    '    return h > OPEN.h_stagnant.value ? h : OPEN.h_stagnant.value;',
    '    return h;'],
   ['separation ignores the loop flow (a core full of pumped froth reads uncovered)',
-   '    if (f >= hi) return 0;\n    var sep = f <= lo ? 1 : (hi - f) / (hi - lo);', '    var sep = 1;'],
+   'return f >= hi ? 0 : (f <= lo ? 1 : (hi - f) / (hi - lo));', 'return 1;'],   /* re-anchored 2026-12-21: separation() split out of uncoveredFrac (#947) */
   ['the swell offset is dropped (a covered, boiling core reads uncovered)',
    '    if (!(v > a0)) return 0;', '    a0 = 0;'],
   ['the uncovered length keeps the wet floor (2 % of liquid cools every rod again)',
