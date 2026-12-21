@@ -39,6 +39,7 @@
  *   node test/run_walkthrough_routes_d.js               part D -- pwr_tmi2_meltdown
  *   node test/run_walkthrough_routes.js --all           the unsplit whole, for local debugging
  *   node test/run_walkthrough_routes.js --leg=pwr_startup --route=typical   FILTERED: forced non-zero
+ *     (`--leg x` / `--route x` also accepted; any other argument, or an unknown leg, is refused with exit 2)
  *   node test/run_walkthrough_routes.js --leg=chain     the six legs as ONE plant (layman pass 4, 2026-09-25)
  *   node test/run_walkthrough_routes.js --jobs=1        sequential
  *   WR_SEED=<n> on a --job run: a measurement knob (the gate is seed 42)
@@ -53,7 +54,33 @@
 var path = require('path');
 var cp = require('child_process');
 var ROOT = path.join(__dirname, '..');
-var ARGV = process.argv.slice(2);
+/* ARGUMENTS ARE PARSED STRICTLY (verifier, heatup layman pass 2026-12-21): `--leg pwr_heatup` (a space, no '=') was not read
+ * by flag(), so the run went UNFILTERED, ran part A (pwr_startup) and reported it as if it were the leg asked for. Now
+ * `--leg x` / `--route x` / `--jobs x` are read as `--leg=x` etc., and anything else is refused with exit 2 before a plant
+ * is built. Proven by the part-A self-test below (parseArgv). */
+var ARG_VALUED = ['leg', 'route', 'job', 'jobs'], ARG_BARE = ['--all', '--no-mutations'];
+function parseArgv(a) {
+  var o = [], bad = [];
+  for (var i = 0; i < a.length; i++) {
+    var x = a[i], m = /^--([a-z_]+)(=(.*))?$/.exec(x);
+    if (ARG_BARE.indexOf(x) >= 0) { o.push(x); continue; }
+    if (m && ARG_VALUED.indexOf(m[1]) >= 0) {
+      if (m[2] != null) { if (m[3] === '') bad.push(x + ' (empty value)'); else o.push(x); continue; }
+      var nx = a[i + 1];
+      if (nx == null || nx.indexOf('--') === 0) { bad.push(x + ' (needs a value)'); continue; }
+      o.push('--' + m[1] + '=' + nx); i++; continue;
+    }
+    bad.push(x);
+  }
+  return { argv: o, bad: bad };
+}
+var ARG_P = parseArgv(process.argv.slice(2));
+if (ARG_P.bad.length) {
+  console.error('run_walkthrough_routes: refused argument(s): ' + ARG_P.bad.join(', ') +
+    '\n  accepted: --leg=<leg> or --leg <leg>, --route=<route> or --route <route>, --jobs=<n>, --all, --no-mutations');
+  process.exit(2);
+}
+var ARGV = ARG_P.argv;
 function flag(n) { for (var i = 0; i < ARGV.length; i++) if (ARGV[i].indexOf('--' + n + '=') === 0) return ARGV[i].slice(n.length + 3); return null; }
 
 var ENTRY_S = 5;        // hollow window: plant-seconds after step entry with no player action
@@ -917,7 +944,7 @@ var MUTATIONS = [
     mutate: function (P) { P.steps[7].accs.filter(function (e) { return /Expected alarms/.test(e.note || ''); })[0].note = 'Expected alarms: Shutdown Cooling Not In Service and Pressurizer Level Above Program. At 665 psi the clock drops to 1×.'; } },
   { id: 'heatup_10_standing_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: 'critic round 1 MEDIUM 1: step 10\'s "lit since step 8" note without Low Coolant Temperature, which is lit at entry',
-    mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/lit since step 8/.test(e.note || '')) e.note = e.note.replace('Low Coolant Temperature (it clears near 533 °F), ', ''); }); } },
+    mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/lit since/.test(e.note || '')) e.note = e.note.replace('Low Coolant Temperature (it clears near 533 °F), ', ''); }); } },
   { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
     why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
     mutate: function (P) { delete P.steps[3].overtaken; } },
@@ -2867,6 +2894,10 @@ if (flag('job')) {
 /* ================================ THE PARENT: THE GATE ================================== */
 var LEG_F = flag('leg'), ROUTE_F = flag('route');
 var FILTERED = !!(LEG_F || ROUTE_F);
+if (LEG_F && LEG_F !== 'chain' && !ROUTES[LEG_F]) {   /* a misspelt leg ran zero jobs and printed an empty FILTERED summary */
+  console.error('run_walkthrough_routes: unknown --leg ' + LEG_F + '; legs: ' + Object.keys(ROUTES).concat('chain').join(', '));
+  process.exit(2);
+}
 /* ---- THE PARTITION (CI shard timeout, 2026-09-27, CI run 36319512542) --------------------
  * SPLIT IN THREE: shard 1's 30-min STEP budget timed out with only 4 of 42 runners done, this
  * file still running. Its BASELINES `secs` hint (1100) was 1.8x low against a measured 1950 s
@@ -3518,6 +3549,17 @@ function report() {
       var got = plotBandOk(c[0], 492, 491.77);
       ck('plot_band self-test: prediction ' + c[0] + ' against crossing 491.77 / first critical 492 is ' + (c[1] ? 'IN' : 'OUT of') + ' the band [488, 495]',
          got === c[1], 'plotBandOk -> ' + got);
+    });
+  }
+  /* SYNTHETIC SELF-TEST of parseArgv (2026-12-21), part A only: the space form is read as the '=' form, and a stray or
+   * value-less argument is refused rather than silently running part A. */
+  if (!FILTERED && (ALL || PART === 0)) {
+    [[['--leg', 'pwr_heatup'], '--leg=pwr_heatup', ''], [['--leg=pwr_heatup', '--route', 'typical'], '--leg=pwr_heatup,--route=typical', ''],
+     [['--all', '--jobs', '2'], '--all,--jobs=2', ''], [['--leg'], '', '--leg (needs a value)'], [['--lge=pwr_heatup'], '', '--lge=pwr_heatup'],
+     [['pwr_heatup'], '', 'pwr_heatup']].forEach(function (c) {
+      var got = parseArgv(c[0]);
+      ck('args self-test: ' + JSON.stringify(c[0]) + ' -> ' + (c[2] ? 'REFUSED (' + c[2] + ')' : c[1]),
+         got.argv.join(',') === c[1] && got.bad.join(',') === c[2], 'parseArgv -> ' + JSON.stringify(got));
     });
   }
   /* SYNTHETIC SELF-TEST of stepPeakOver (2026-12-14), part A only: the peak verdict's comparison, from both sides of the bar. */
