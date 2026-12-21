@@ -633,7 +633,7 @@ Notes:
   **362.6 psi (2.500 MPa) → 311.0 psi (2.144 MPa)** (about −2.1 psi/hr) and `hot_shutdown`
   **364.0 psi (2.510 MPa) → 332.2 psi (2.290 MPa)** (about −1.3 psi/hr) — the bubble decays as cold
   charging trims mix into it (12 §7.1). Putting it back in service is
-  **PWR-N01 step 5b**, from either start, and until you do the Pressure SP is inert — 0.05 psi in 10
+  **PWR-N01 step 6** (heaters to AUTO at 330 °F (165.6 °C), #854), from either start, and until you do the Pressure SP is inert — 0.05 psi in 10
   plant-minutes against +133 psi (0.92 MPa) with the heaters in AUTO.
 - **Two Primary pressure cells moved with it, and both were reading the same artefact**:
   `cold_shutdown` **368 → 363 psi (2.537 → 2.500 MPa)** and `hot_shutdown`

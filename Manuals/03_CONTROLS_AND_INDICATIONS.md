@@ -275,7 +275,7 @@ Blocks **auto-reinstate** when power falls below their permissive — the SR blo
 that is the correct lineup.** It is where PWR-N12 leaves them on the way down: it turns them off at
 the depressurization step, *before* the RHR alignment that makes the plant Mode 4, so either plant
 you are handed matches the plant you would have cooled down yourself. Putting them back in AUTO is
-an operator action, and it is **PWR-N01 step 5b**, from either start. Until you take it, the
+an operator action, and it is **PWR-N01 step 6**, from either start, once AVG COOLANT TEMPERATURE reads 330 °F (165.6 °C) — heat first, then pressurize (#854). Until you take it, the
 Pressure SP does nothing: measured on this engine, dialling **1700 psig (11.72 MPa)** with the
 heaters off moves the plant **0.05 psi in 10 plant-minutes**, against **+133 psi (0.92 MPa)** once
 AUTO is selected. Basis: WTSM ch. 19, *"All groups of pressurizer heaters are energized to raise the
