@@ -886,9 +886,10 @@ var CHAINS = { chain: CHAIN, hold: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lo
   hold_late: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power'] };
 function runChain(mutId, which) {
   var CHAIN = CHAINS[which || 'chain'];
-  var legs = [], ctx = { chain: true }, M = mutId ? MUTATIONS.filter(function (m) { return m.id === mutId; })[0] : null;
+  var legs = [], ctx = { chain: true, seed: null }, M = mutId ? MUTATIONS.filter(function (m) { return m.id === mutId; })[0] : null;
   for (var i = 0; i < CHAIN.length; i++) {
     var round = CHAIN.indexOf(CHAIN[i]) < i;
+    if (i === 0 && M && M.seed) ctx.seed = M.seed;   /* a chain injection's `seed` (2026-12-21, lower_3_ppl_unnamed): the chain's plant is built on its FIRST leg */
     ctx.round = round; ctx.last = i === CHAIN.length - 1; ctx.late = which === 'hold_late';
     var r = runJob(CHAIN[i], which === 'hold_late' && i === 0 ? 'dawdle_8' : 'typical', M && (M.leg === CHAIN[i] || (M.legs && M.legs[CHAIN[i]])) && (M.pass || 1) === (round ? 2 : 1) ? mutId : null, ctx);
     ctx = r._ctx; delete r._ctx; r.route = 'chain'; if (round) r.leg = CHAIN[i] + '#2';
@@ -981,6 +982,14 @@ var MUTATIONS = [
     why: 'raise power 4 without its SG PRESS HI sentence -- Steam Generator Pressure High lights unnamed at seed 4242',
     mutate: function (P) { var n = 0; P.steps[3].accs.forEach(function (e) { if (/Steam Generator Pressure High/.test(e.note || '')) { e.note = e.note.replace(/ Steam Generator Pressure High[^]*$/, ''); n++; } });
       if (n !== 1) throw new Error('raise_4_sgph_unnamed: sentence not found'); } },
+  /* 2026-12-21 near-miss sweep: lower power 3's Pressurizer Pressure Low sentence. MEASURED first lit in step 3 on climb seeds 7, 1, 13
+   * (seed 7: step 2's closest unlit approach 3.4 psi, then lit at 2150 psia in step 3); at seed 42 it lights in step 2 and stands. */
+  { id: 'lower_3_ppl_unnamed', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms', seed: 7,
+    why: 'lower power 3 naming another alarm in place of Pressurizer Pressure Low -- the alarm lights unnamed in step 3 on the climb chain at seed 7',
+    /* the sentence is SWAPPED, not deleted: `named_alarms` grades a raised warning only on a step with an "expected" note (a caution on
+     * any operating-leg step), so a bare deletion left step 3 ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
+    mutate: function (P) { var n = 0; P.steps[2].accs.forEach(function (e) { if (/Pressurizer Pressure Low/.test(e.note || '')) { e.note = e.note.replace(/ Pressurizer Pressure Low[^]*$/, ' Heatup Rate High can light as the water cools: expected.'); n++; } });
+      if (n !== 1) throw new Error('lower_3_ppl_unnamed: sentence not found'); } },
   { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
     why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
     mutate: function (P) { delete P.steps[3].overtaken; } },
@@ -1556,7 +1565,7 @@ function runJob(legId, routeId, mutId, ctx) {
 
   var svc = ctx && ctx.svc;
   if (!svc) {
-    svc = new RD.SimulationService({ seed: +(process.env.WR_SEED || (MUT && MUT.seed) || (MIS0 && MIS0.seed) || 42) });   /* an injection may carry its own `seed` (2026-12-21, raise_9_set_at_full) */   // WR_SEED: a measurement knob, never the gate; a mistake's `seed` (#824 typical_seed7) is
+    svc = new RD.SimulationService({ seed: +(process.env.WR_SEED || (MUT && MUT.seed) || (ctx && ctx.seed) || (MIS0 && MIS0.seed) || 42) });   /* an injection may carry its own `seed` (2026-12-21, raise_9_set_at_full) */   // WR_SEED: a measurement knob, never the gate; a mistake's `seed` (#824 typical_seed7) is
     /* a mistake may start the leg on another IC (`from`) -- the manual's Walkthrough button starts it on the plant as it stands (#823 review) */
     svc.selectPlant('pwr2', (MIS0 && MIS0.from) || proc.from, null, undefined);
     svc.running = true; svc.attentionStops = false; svc.speedHolds = !!(MIS0 && MIS0.speed_holds);   /* #952: a mistake may ride the player's speed holds */
