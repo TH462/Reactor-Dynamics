@@ -3524,6 +3524,7 @@ function runSuite(SH, rec, quiet, only) {
     eT.applyCommand({ action: 'set_afw', on: true });
     var t = 0, worstFlowAbove = 0, sawAbove = false, sawTaper = false, ts = null;
     var worstDischAbove = 1e9, zeroDelivSec = 0;   /* #786 */
+    var thrExt = null, thrDir = 0, thrRev = 0, thrLo = 1e9, thrHi = -1e9;   /* #908 */
     while (t < 1100) {
       layT.stepAutomation(DT); ts = eT.step(DT); t += DT;
       var lvl = eT.getInstruments().sg_level;
@@ -3539,6 +3540,16 @@ function runSuite(SH, rec, quiet, only) {
       }
       if (lvl < 37.5 && lvl > 33 && ts.afw_flow_normalized > 0.02 &&
           ts.afw_flow_normalized < 0.98) sawTaper = true;
+      /* #908: the settled hold, 700-1100 s — throttle reversals of more than 1 point */
+      if (t >= 700) {
+        var thr = eT.getControlState().afw_throttle_pct;
+        if (thrExt === null) thrExt = thr;
+        else if (thrDir >= 0 && thr > thrExt) thrExt = thr;
+        else if (thrDir >= 0 && thrExt - thr > 1) { if (thrDir > 0) thrRev++; thrDir = -1; thrExt = thr; }
+        else if (thrDir < 0 && thr < thrExt) thrExt = thr;
+        else if (thrDir < 0 && thr - thrExt > 1) { thrRev++; thrDir = 1; thrExt = thr; }
+        thrLo = Math.min(thrLo, thr); thrHi = Math.max(thrHi, thr);
+      }
     }
     var lvlEnd = eT.getInstruments().sg_level, flowEnd = ts.afw_flow_normalized;
     ck('above the band the pumps RUN and the valve delivers NOTHING — throttled shut, not secured',
@@ -3567,6 +3578,13 @@ function runSuite(SH, rec, quiet, only) {
        lvlEnd > 28 && lvlEnd < 40 && flowEnd > 0.1 && flowEnd < 0.9,
        'level ' + lvlEnd.toFixed(1) + ' % NR, flow ' + flowEnd.toFixed(2) +
        ' of rated (measured 0.41-0.46 at the 30-min settle of the AFAS variant)');
+    /* #908 (audit #838 A-06): the settled hold stops chasing instrument noise. MEASURED on this
+     * fixture, 700-1100 s: 62 reversals with the pre-#908 minDelta 1.0 / pvTau 1.5, 44 with the 5 s
+     * lag but minDelta 1.0, 28 with minDelta 5 but the 1.5 s lag, 8 with both. The level claim above
+     * still holds on the same ride — the quiet valve is not a dead one. */
+    ck('#908: settled in the band, the throttle makes fewer than 20 reversals of more than 1 point ' +
+       'in 400 s — the 5 s level lag and the 5-point output deadband both carry it',
+       thrRev < 20, thrRev + ' reversals, throttle ' + thrLo.toFixed(1) + '-' + thrHi.toFixed(1) + ' %');
   })();
   }
 
@@ -3853,8 +3871,16 @@ var MUTATIONS = [
    'program: function () { return 33; },',
    'program: function () { return 70; },', { grp: 'T' }],
   ['the throttle proportional gain is zeroed — the valve never tapers off the rail (#582)',
-   'uMin: 0, uMax: 100, kp: 20, ki: 0, db: 0.5, minDelta: 1.0, period: 3.0, pvTau: 1.5,',
-   'uMin: 0, uMax: 100, kp: 0, ki: 0, db: 0.5, minDelta: 1.0, period: 3.0, pvTau: 1.5,',
+   'uMin: 0, uMax: 100, kp: 20, ki: 0, db: 0.5, minDelta: 5, period: 3.0, pvTau: 5.0,',
+   'uMin: 0, uMax: 100, kp: 0, ki: 0, db: 0.5, minDelta: 5, period: 3.0, pvTau: 5.0,',
+   { grp: 'T' }],
+  ['#908: the output deadband is undone (minDelta back to 1.0 — the valve moves on noise again)',
+   'uMin: 0, uMax: 100, kp: 20, ki: 0, db: 0.5, minDelta: 5, period: 3.0, pvTau: 5.0,',
+   'uMin: 0, uMax: 100, kp: 20, ki: 0, db: 0.5, minDelta: 1.0, period: 3.0, pvTau: 5.0,',
+   { grp: 'T' }],
+  ['#908: the sourced 5 s level lag is undone (pvTau back to 1.5)',
+   'uMin: 0, uMax: 100, kp: 20, ki: 0, db: 0.5, minDelta: 5, period: 3.0, pvTau: 5.0,',
+   'uMin: 0, uMax: 100, kp: 20, ki: 0, db: 0.5, minDelta: 5, period: 3.0, pvTau: 1.5,',
    { grp: 'T' }],
   ['the charging setter reads the currency as a demand fraction again (any setpoint ~= zero flow)',
    '      var gpm = (c.normalized !== undefined ? c.normalized : c.value) * 450000;\n      e.cv.chargingDemand = Math.max(0, Math.min(1, gpm / RD.cvcs.CVCS.charging_max_gpm()));',
