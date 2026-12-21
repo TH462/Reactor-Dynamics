@@ -1236,9 +1236,24 @@ function runSuite(quietRec) {
     return sn;
   }
   var vPow = D.compProps({ id: 'reactorVessel' }, vSnap(true, 0.02, 0, 0.0));
-  var vFroth = D.compProps({ id: 'reactorVessel' }, vSnap(true, 0.97, 0.89, 1.0));
+  /* #947 critic round 2 L3: void 0.8, was 0.97 -- a pumped core is published uncovered past its dryout void (0.855 at
+   * 2235 psia, 0.953 at 1015 psia, 0.994 only near 145 psia), so 0.97 with nothing uncovered was a state the plant cannot
+   * publish above ~145 psia. 0.8 is a wet froth at any pressure, still well past the 0.5 'mostly void' gate. */
+  var vFroth = D.compProps({ id: 'reactorVessel' }, vSnap(true, 0.8, 0, 1.0));
   var vStop = D.compProps({ id: 'reactorVessel' }, vSnap(false, 1.0, 1.0, 1.0));
-  q('vessel state: at power is solid water (no froth, no steam head); pumps turning at core void 0.97 is FROTH under a steam head; ' +
+  /* #947 (critic round 1 L2): pumps on over a core PAST dryout is published uncovered, and the dried length is steam. The
+   * froth case above was re-stated from unc 0.89 to 0 (HR10: the old fixture was a pumped core uncovered, which the
+   * pre-#947 law never published; its claim -- pumps turning over a wet mostly-void core is froth -- is kept). */
+  /* ...and the turning gate is still asserted on its own: the stopped fixture above is uncovered, which the dryout guard now
+   * also refuses, so it blinded the 'pumps stopped' mutation. A stalled core at void 0.6 with only its first sliver (0.01,
+   * under coreInv's 0.02) uncovered: no froth, only because the pumps are stopped. */
+  var vStop0 = D.compProps({ id: 'reactorVessel' }, vSnap(false, 0.6, 0.01, 1.0));
+  q('vessel state: pumps stopped over a mostly-void core not yet uncovered is not froth (the turning gate, on its own)',
+    vStop0.froth === false, JSON.stringify({ froth: vStop0.froth }));
+  var vDry = D.compProps({ id: 'reactorVessel' }, vSnap(true, 1.0, 1.0, 1.0));
+  q('vessel state: pumps turning over a core the fuel model publishes UNCOVERED (past dryout) is steam over an empty core, not froth',
+    vDry.froth === false && vDry.steamHead === true && vDry.coreInv === 0, JSON.stringify({ froth: vDry.froth, steamHead: vDry.steamHead, coreInv: vDry.coreInv }));
+  q('vessel state: at power is solid water (no froth, no steam head); pumps turning at core void 0.8 is FROTH under a steam head; ' +
     'pumps stopped and uncovered is STEAM over the pool (no froth)',
     vPow.froth === false && vPow.steamHead === false && vFroth.froth === true && vFroth.steamHead === true &&
     vStop.froth === false && vStop.steamHead === true,
@@ -2519,9 +2534,11 @@ var MUTS = [
   ['a steaming pump stays on the temperature ramp', WIRING_PATH, WSRC,
    "    if (pr.contents === 'steam') pr.temp = STEAM_PIPE_C;", ""],
   ['the vessel is never told it is frothing', WIRING_PATH, WSRC,
-   "froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5,", "froth: false,"],
+   "froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5 &&", "froth: false &&"],
   ['the vessel froths with the pumps stopped (turning gate dropped)', WIRING_PATH, WSRC,
-   "froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5,", "froth: voidFrac > 0.5,"],
+   "froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5 &&", "froth: voidFrac > 0.5 &&"],
+  ['#947 L2: the vessel froths over a core published uncovered (the dryout guard dropped)', WIRING_PATH, WSRC,
+   "               !(t.core_uncovered_frac > 0.02),", "               true,"],
   ['the vessel is never told about the steam head', WIRING_PATH, WSRC,
    "steamHead: hotLegPhase(s) === 'steam'", "steamHead: false"],
   ['the vessel art never draws the froth layer', RVPATH, RVSRC,

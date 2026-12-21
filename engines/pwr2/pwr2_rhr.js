@@ -181,8 +181,8 @@
    * operational distinction this then represents for free. */
   function pumpHeat_kW(sys) {
     var SRC = RD.sources;
-    if (!SRC || !SRC.pumpHead) return 0;
-    return SRC.pumpHead(sys) * 1e6 * (sys.mdot_loop / 700) / 1000;
+    if (!SRC || !SRC.pumpPower_kW) return 0;
+    return SRC.pumpPower_kW(sys);                      // #860: the plant's own figure, dP x volume flow
   }
 
   /* ---- SPREADING THE DUTY, AND WHY IT IS BY **VOLUME** RATHER THAN MASS -------------------

@@ -85,7 +85,11 @@
    * 1.5x flat curve found its equilibrium sub-rated and the "holds rated thereafter" the
    * comment declared was never reachable. The torque RISES toward breakdown as the rotor
    * approaches synchronous speed — the induction curve's own shape — so a cold start now
-   * pulls in and the clamp holds rated, at bounded (not infinite) torque. */
+   * pulls in and the clamp holds rated, at bounded (not infinite) torque.
+   * #860 (2026-12-21): the 93 % stall was the hard-coded 700 kg/m3 squaring density in the
+   * torque. On the node density the cold hydraulic torque is ~1.27x rated (121 degC) and the
+   * flat 1.5x curve alone reaches rated in 15.9 s (MEASURED; 14.3 s with this rise). The rise
+   * is kept as the curve's shape; it is no longer what prevents a stall. */
   var MOTOR_BREAKDOWN_TORQUE = 2.0;
 
   /* ---- ROTOR MECHANICAL LOSSES (owner, 2026-11-12: "add a proper meltdown ability to the physics") ----
@@ -295,6 +299,25 @@
     return PUMP.dP_rated * r * r * densityRatio(sys);
   }
 
+  /* pumpPower_kW(sys) — the pump's hydraulic power, dP x VOLUMETRIC flow, and the ONE place it is
+   * computed (#860; audit #833 F-B3). The volumetric flow is the mass flow over the density of the
+   * fluid in the impeller — the same RCP-node density `densityRatio` reads — not over a constant.
+   * ⚠ IT DIVIDED BY A HARD-CODED 700 kg/m3, in five places here and one in pwr2_rhr, beside the
+   * live density ratio in `pumpHead`. With dP going as rho and mass flow as rho (constant volume at
+   * fixed speed), power went as rho^2 instead of rho: MEASURED engine-direct, cold_shutdown after an
+   * RCP start (125 degF, 988 kg/m3) 2,351 kW as coded against 1,666 kW with the node density, +41 %;
+   * hot full power (749 kg/m3) 1,357 against 1,268, +7 %.
+   * SOURCED, the density dependence: USNRC HRTD WTSM Table 3.2-9 (ML11223A213, "Reactor Coolant
+   * Pump Motor Design Parameters"): "Power (cold RCS) 5,997 kW / Power (hot RCS) 4,540 kW" — 1.321,
+   * against a cold/hot density ratio of ~1.33: power proportional to rho, the affinity law. The
+   * rho^2 form gave 1.75. Magnitude, scaled to this 300 MWt plant: WTSM 4,540 kW per pump x
+   * 300/852.75 = 1,597 kW; Ginna UFSAR 15.3.2.4.1 (ML20339A101) "Nominal reactor coolant pump
+   * heating (3 MWt/pump)" at 1817 MWt, two pumps = 991 kW. The hydraulic 1,268 kW sits inside. */
+  function pumpFluidRho(sys) { return rhoRated() * densityRatio(sys); }
+  function pumpPower_kW(sys) {
+    return pumpHead(sys) * 1e6 * (sys.mdot_loop / pumpFluidRho(sys)) / 1000;
+  }
+
   /* Buoyancy: thermal centres set the natural-circulation driving head. Computed from Layer 1's
    * elevations and the CURRENT densities, so natural circulation is EMERGENT rather than a
    * fitted scale factor — which is the other half of what the momentum ruling bought. */
@@ -384,9 +407,9 @@
 
     /* ---- rotor: coastdown derived from inertia, not fitted ---- */
     if (sys.pumpTripped && sys.omega > 0) {
-      var hyd = pumpHead(sys) * 1e6 * (sys.mdot_loop / 700) / Math.max(sys.omega, 1e-6);  // N*m
+      var hyd = pumpPower_kW(sys) * 1000 / Math.max(sys.omega, 1e-6);                     // N*m
       var fric = ROTOR_FRICTION.frac_of_rated_torque *
-                 PUMP.dP_rated * 1e6 * (PUMP.mdot_rated / 700) / PUMP.w_rated;            // N*m, constant
+                 PUMP.dP_rated * 1e6 * (PUMP.mdot_rated / rhoRated()) / PUMP.w_rated;     // N*m, constant
       sys.omega = Math.max(0, sys.omega - dt * (hyd + fric) / PUMP.inertia);
     }
     /* ---- rotor: START (#507 wave 9) — the motor accelerates the SAME rotor the coastdown
@@ -401,9 +424,9 @@
      * what it is told is untripped. Start permissives a real plant carries (seal injection,
      * oil lift, anti-reverse-rotation) are declared unmodeled. */
     else if (!sys.pumpTripped && sys.omega < PUMP.w_rated) {
-      var Trated = PUMP.dP_rated * 1e6 * (PUMP.mdot_rated / 700) / PUMP.w_rated;      // N*m
+      var Trated = PUMP.dP_rated * 1e6 * (PUMP.mdot_rated / rhoRated()) / PUMP.w_rated; // N*m, at the design fluid
       var ThydS = sys.omega > 1e-6
-                  ? pumpHead(sys) * 1e6 * (sys.mdot_loop / 700) / sys.omega : 0;
+                  ? pumpPower_kW(sys) * 1000 / sys.omega : 0;
       var rSpd = sys.omega / PUMP.w_rated;
       var Tmot = MOTOR_START_TORQUE + (rSpd > 0.9
                    ? (rSpd - 0.9) / 0.1 * (MOTOR_BREAKDOWN_TORQUE - MOTOR_START_TORQUE) : 0);
@@ -446,7 +469,7 @@
     if (sys.mdot_loop < 0) sys.mdot_loop = 0;                      // no reverse flow at this layer
 
     /* ---- pump work as a LOCATED heat source at the RCP node ---- */
-    var pumpKW = dPp * 1e6 * (sys.mdot_loop / 700) / 1000;         // kW, hydraulic
+    var pumpKW = pumpPower_kW(sys);                                // kW, hydraulic (#860: dP x volume flow)
     /* CALLER HEATS ARE MERGED, and they were silently DISCARDED until 2026-08-15.
      * Layer 3 documents `drivers.heats` as its interface. Layer 4 built its own map from
      * corePower/sgDuty and never forwarded the caller's -- so a system supplying a distributed
@@ -536,7 +559,8 @@
     ROTOR_FRICTION: ROTOR_FRICTION, SIPHON: SIPHON, VESSEL: VESSEL,
     createPlant: createPlant, stepPlant: stepPlant,
     loopInertia: loopInertia, pumpHead: pumpHead, buoyancy: buoyancy,
-    densityRatio: densityRatio, rhoRated: rhoRated,
+    densityRatio: densityRatio, rhoRated: rhoRated, pumpPower_kW: pumpPower_kW,
+    MOTOR: { start_torque: MOTOR_START_TORQUE, breakdown_torque: MOTOR_BREAKDOWN_TORQUE },   /* read-only, for the design-point check */
     mergeSources: mergeSources
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

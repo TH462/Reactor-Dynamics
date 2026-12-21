@@ -122,24 +122,25 @@ Heat and pressurize the RCS from **Mode 5, Cold Shutdown** through **Mode 4, Hot
 > **530**. **PWR-N02 step 15** closes the 18 ppm, and it takes **about 40 plant-minutes**.
 
 ### Expected heatup performance
-Pump heat only — no rod motion, no dilution. Heat source is RCP work (about 0.55 % of rated core heat at full flow) plus pressurizer heaters.
+Pump heat only — no rod motion, no dilution. Heat source is RCP work plus the pressurizer heaters. The pump's hydraulic power goes as the density of the water it moves (#860; USNRC HRTD WTSM Table 3.2-9: motor power 5,997 kW cold against 4,540 kW hot), so the pumps heat a cold plant harder than a hot one: about **1,666 kW, 0.56 % of rated core heat**, just after the start at 125 °F (51.7 °C), and **1,268 kW, 0.42 %** hot.
 
 **Mode boundaries on this plant are by Tavg:** Mode 5 ≤ **199.4 °F (93 °C)**, Mode 3 ≥
 **350.6 °F (177 °C)**, Mode 4 between them — so on the way *up* 350 °F is the Mode 4 → 3
 boundary, not the Mode 5 → 4 one.
 
-**Re-measured on the SHIPPED plant, 2026-09-18.** Everything below replaces a table taken
-on the RETIRED engine on 2026-08-02, whose Mode 4 entry (18 plant-min) and steady rate
-(30 °F/hr) were both a different plant. Conditions, stamped: the **`pwr_heatup` walkthrough
-replayed END TO END** through `RD.SimulationService` on `selectPlant('pwr2', 'cold_shutdown')`,
-**full stack (M4+M5+M6)**, **free-play default lineup**, **seed 42**, **10× acceleration**
-(1.0 s of sim per tick), **no settle — t = 0 is the first tick of step 1**. All **31** of the
-replay's own acceptance and guard checks passed.
+**Re-measured on the SHIPPED plant, 2026-12-21** (#860, pump power on the coolant density). It
+replaces a table taken 2026-09-18, before the pumps' cold heat output was corrected (it was 41 %
+high) and before the heat-first order of step 8 (#854). Conditions, stamped: the **`pwr_heatup`
+walkthrough's typical player route** (`test/run_walkthrough_routes.js`, measurement knob
+`WR_HLOG`) through `RD.SimulationService` on `selectPlant('pwr2', 'cold_shutdown')`, **full stack
+(M4+M5+M6)**, **free-play default lineup**, **seed 42**, **600× acceleration**, the player
+pressing Continue 3 plant-seconds after it lights; one sample of true Tavg and pressure per
+plant-minute, **t = 0 at the first tick of step 1**. Two scripted-mistake routes (heaters pressed
+early; heaters off after step 8d) land within 0.25 plant-h of every row and end within
+1 plant-minute of the typical route.
 
-**The clock below is the PLAYER'S route, not the replay's.** The authored hold on the ride step is
-40,000 s, so the replay went on holding for another 5.2 plant-hours after its own 542 °F
-acceptance was met; a player advances the moment the tile reads the target. Every row is the time
-the condition was first TRUE.
+**The clock below is the PLAYER'S route**: the route advances the moment the step's tile reads
+its target, so the table is a measured end-to-end clock, not a sum of replay legs.
 
 **The pressurization is STAGED, and stage 1 needs no dial.** The `cold_shutdown` plant boots with
 the Pressure SP box already on its floor, measured at **1700 psi (11.72 MPa)** — the bottom of its own
@@ -151,32 +152,34 @@ the heaters shed (157.8 kW → 0) and the pressurization parks at **~1922 psi (1
 
 | Milestone | Plant time | Notes |
 |-----------|-----------|--------|
-| Start, Mode 5, Cold Shutdown | 0 | **122.0 °F (50.0 °C)**, **363 psi (2.50 MPa)**, **938.2 ppm**, ρ = **−4990 pcm**, both banks fully inserted (calculated 2026-12-10, not re-ridden) |
-| Shutdown bank out at 627 / 627 | **~0.16 plant-h** | 9.3 plant-minutes at Fast from a single click (step 2a) |
-| Heaters and spray in AUTO — **stage 1 begins** | ~0.20 plant-h | No dial to turn: the Pressure SP box is already on its 1700 psi (11.72 MPa) floor |
-| **Mode 4 entry** (199.4 °F (93 °C)) | **~0.85 plant-h** | 648 psi (4.47 MPa), ρ = **−1698 pcm** (calculated 2026-12-10, not re-ridden). The retired table said 18 plant-minutes; it is **51** |
-| Accumulator window **OPENS** — 665 psi (4.585 MPa) cover gas | **~0.91 plant-h** | 205.2 °F (96.2 °C). The clock drops itself to 1× here and holds until the valve is open |
-| …passes 1000 psi (6.895 MPa), the LCO 3.5.1 point | ~1.61 plant-h | 263.4 °F (128.6 °C) |
-| Accumulator window **ENDS** — 1600 psig valve-power lock (CLOSE refused above it; a late OPEN is still accepted) | **~2.23 plant-h** | 1616 psi (11.14 MPa), 313.4 °F (156.3 °C). **The window is ~79 plant-minutes wide** — the "about 14 plant-minutes" in older revisions was the single-stage ride and does not apply |
-| Stage 1 tops out on the box floor | ~2.30 plant-h | 1700 psi (11.72 MPa), 319.7 °F (159.8 °C); pressure then sits there for the rest of the climb |
-| **Mode 3 entry** (350 °F (176.7 °C)) | **~2.69 plant-h** | 1727 psi (11.91 MPa), ρ = **−2529 pcm** (calculated 2026-12-10, not re-ridden). Still deeply subcritical |
-| Ride step's target, **541.4 °F (283 °C)** | **~5.83 plant-h** | 1713 psi (11.81 MPa), steam header 973 psi (6.71 MPa), ρ = **−3602 pcm** |
-| Steam dumps to AUTO (step 8b) | **~5.83 plant-h** on the player's route | Tavg first reaches the 546.8 °F (286.0 °C) no-load figure at ~5.95 plant-h. **This replay held on instead of pressing AUTO**, so it shows what skipping step 8b costs: Tavg climbed to **551.6 °F (288.7 °C)** on the atmospheric dump valve by ~6.1 plant-h and sat there for six plant-hours; pressing AUTO pulled it back to **547.2 °F (286.2 °C)** on the condenser dumps. Both endpoints measured in this one run |
-| **Stage 2** — Pressure SP to 2235 psi, NOP reached | **+21 plant-minutes** | 1713 → 2176 psi (11.81 → 15.00 MPa) at full heaters (157.8 kW); the second half of the pressurization is *fast*, not slow |
-| Arrival | **≈ 6.2 plant-h** total — DERIVED | 5.83 plant-h to the ride's target plus the 21 plant-minutes of stage 2; the replay itself took 13.57 plant-h because of the authored hold, so this sum is arithmetic on two measured legs, not a measured end-to-end clock. End state, measured: 547.2 °F (286.2 °C), 2245 psi (15.48 MPa), **938.2 ppm** undiluted, ρ = **−3627 pcm**, control bank never moved (both re-measured 2026-11-18 on the walkthrough route, as are the two ρ figures above) |
+| Start, Mode 5, Cold Shutdown | 0 | **122.0 °F (50.0 °C)**, **363 psi (2.50 MPa)**, **938.2 ppm**, ρ = **−4990 pcm**, both banks fully inserted |
+| Shutdown bank out at 627 / 627 | **~0.15 plant-h** | 8.8 plant-minutes at Fast from a single click (walkthrough step 2) |
+| **Mode 4 entry** (199.4 °F (93 °C)) | **~1.28 plant-h** | 350 psi (2.41 MPa), ρ = **−1684 pcm**. The pumps alone; the heaters stay off until 330 °F (165.6 °C) |
+| Heaters in AUTO — **stage 1 begins** | **~3.60 plant-h** | Walkthrough step 8d, once AVG COOLANT TEMPERATURE reads 330 °F (165.6 °C), the heat-first order (**05** §Phase A); no dial to turn: the Pressure SP box is already on its 1700 psi (11.72 MPa) floor |
+| **Mode 3 entry** (350.6 °F (177 °C)) | **~3.95 plant-h** | 635 psi (4.38 MPa), ρ = **−2486 pcm**. Still deeply subcritical. Shutdown Cooling Not In Service lit 4.5 plant-minutes earlier, at 596 psi (4.11 MPa) and 346.9 °F (174.9 °C), and goes out at the Mode 3 crossing |
+| Accumulator window **OPENS** — 665 psi (4.585 MPa) cover gas | **~4.00 plant-h** | 353.7 °F (178.7 °C). The clock drops itself to 1× here and holds until the valve is open |
+| …passes 1000 psi (6.895 MPa), the LCO 3.5.1 point | ~4.42 plant-h | 376.4 °F (191.3 °C); Accumulators Still Lined Up goes out |
+| Accumulator window **ENDS** — 1600 psig valve-power lock (CLOSE refused above it; a late OPEN is still accepted) | **~4.96 plant-h** | 1621 psi (11.18 MPa), 405.6 °F (207.6 °C). **The window is ~57 plant-minutes wide** |
+| Stage 1 tops out on the box floor | ~5.21 plant-h | 1700 psi (11.72 MPa), 419.2 °F (215.1 °C); pressure then sits there for the rest of the climb |
+| Ride step's target, **541.4 °F (283 °C)** | **~7.84 plant-h** | 1715 psi (11.824 MPa), steam header 981 psi (6.76 MPa), ρ = **−3606 pcm** |
+| Steam dumps take the heat | ~7.94 plant-h | Tavg first reaches the 546.8 °F (286.0 °C) no-load figure, the steam header on its 1020 psi (7.03 MPa) anchor |
+| **Stage 2** — Pressure SP to 2235 psi, NOP reached | **+18 plant-minutes** | 1740 → 2179 psi (12.00 → 15.02 MPa) at full heaters (157.8 kW); the second half of the pressurization is *fast*, not slow |
+| Arrival, leg complete | **≈ 8.19 plant-h** — MEASURED | 547.2 °F (286.2 °C), 2219 psi (15.30 MPa), **938 ppm** undiluted, ρ = **−3628 pcm**, control bank never moved |
 
-**Rate.** The pumps warm the cold plant fastest and then fade as the ΔT to the no-load anchor
-closes: measured per quarter plant-hour, **98.4 °F/hr (54.7 °C/hr)** average over the first
-15 minutes, 91.6 in the second quarter, 84.3 by 1 plant-h, 61.4 by 4, and 46.0 by 6.
-End to end, 122.0 → 541.4 °F in 5.83 plant-hours is **71.9 °F/hr (39.9 °C/hr)** average.
-⚠ **The worst single minute of the run is the FIRST one, at 110.4 °F/hr (61.3 °C/hr)** — over the
-sourced 100 °F/hr RCS limit (§5.0), for about a minute as the pumps come up on a 122 °F plant.
-Nothing else in the ride approaches it. The limit is an hourly one (§5.0), so that minute is not a breach: the worst hour on the walkthrough's route, measured on true Tavg (2026-12-14), is **85.0 °F (47.2 °C)**, in the first plant-hour, 15 °F (8.3 °C) inside it. The 567 °F (297.2 °C) endpoint printed in older revisions
-and in **05** §Phase A was the retired engine's Tavg-mode ride and is not this plant's.
+**Rate.** The pumps warm the cold plant fastest and then fade as the water thins and the ΔT to
+the no-load anchor closes: measured per quarter plant-hour, **67.3 °F/hr (37.4 °C/hr)** average
+over the first 15 minutes, 61.0 in the second quarter, 59.4 by 1 plant-h, 52.4 by 4, and 49.2
+by 6. End to end, 122.0 → 541.4 °F in 7.84 plant-hours is **53.5 °F/hr (29.7 °C/hr)** average.
+The worst single plant-minute is the second, at **69.6 °F/hr (38.7 °C/hr)**, as the pumps come up
+on a 122 °F plant; the worst hour, the first, is **60.9 °F (33.8 °C)**, 39.1 °F (21.7 °C) inside
+the sourced 100 °F/hr RCS limit (§5.0). Nothing in the ride approaches the limit. The
+567 °F (297.2 °C) endpoint printed in older revisions and in **05** §Phase A was the retired engine's
+Tavg-mode ride and is not this plant's.
 
-To slow or hold the climb, secure the RCP — measured, the rate falls to **0.004 °F/hr**. Do not
-use the steam dump as a fine throttle: at 5 % it reverses the heatup at **−263 °F/hr (−146 °C/hr)**.
-That is a *demanded* dump position, which this plant does not offer anyway (**03** §12.3) — it is not
+To slow or hold the climb, secure the RCP — measured 2026-09-18, the rate falls to
+**0.004 °F/hr**. Do not use the steam dump as a fine throttle: at 5 % it reversed the heatup at
+**−263 °F/hr (−146 °C/hr)** (measured 2026-09-18, with the pumps' old, higher cold heat; not
+re-ridden). That is a *demanded* dump position, which this plant does not offer anyway (**03** §12.3) — it is not
 an argument against step 8b, where the dumps are in AUTO on a setpoint the secondary has already
 reached and carry only the **0.4–2.9 %** the pumps are adding.
 
