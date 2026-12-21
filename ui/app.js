@@ -5486,7 +5486,11 @@
     if (!wn || wn.state !== 'fixed') { wdFast.id = null; wdFast.fast = false; return; }
     if (wdFast.id === wn.id) return;
     wdFast.id = wn.id;
-    wdFast.fast = !!(cklAutoWarpOn && !idle && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
+    /* critic LOWs 2026-12-21: no clause (and no unlatch) while the WARP hold stands, since the raise below refuses there; and none while
+     * an alarm, trip or failure stop's note stands, since those stops are never put back (rule in syncCklAutoSpeed). */
+    var held = !!(s && s.true_state && s.true_state.speed_hold);
+    var otherStop = !!(warpNote && warpNote.reason && warpNote.reason !== 'watchdog');
+    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
     /* RECOVERY PUTS THE CLOCK BACK (render check 2026-12-20, MEASURED: 600x -> 1x on the break, "Fixed. ... the clock is back at this
      * step's speed" printed, clock still 1x 40 s later). The break landed mid-step, after the step-entry raise had latched
      * `cklAuto.key`, so nothing re-raised. Unlatch it here (same want/cur test as the clause, so the clause is true by
