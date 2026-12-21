@@ -730,6 +730,38 @@ T.push(test('#240 — an auto-acknowledged alarm hands the ACK back when it esca
      c.alarm('rcp_trip').state === 'active_acknowledged', 'active_acknowledged');
 }));
 
+// 2026-12-21 (lane/grade named_wc, heat-up step 1): a HELD tile keeps its classification. Starting
+// the pumps ends `rcp_running is_false` and `rcp_secured` on the same evaluation; the 2-s dropout
+// hold kept RCPs SECURED lit, and getAlarms re-read its rules against the instruments that cleared
+// it, so the tile drew as critical REACTOR COOLANT PUMP TRIP for the whole hold (MEASURED on the
+// full stack: +5.2 s to +7.1 s of heat-up step 1, every typical route). INJECTION: drop the
+// held-class branch in getAlarms -> checks 2 and 5 read critical / Reactor Coolant Pump Trip.
+T.push(test('a planned pump START never draws RCP TRIP during the dropout hold', function (ck) {
+  var s = new Stack('cold_shutdown');
+  s.run(2);
+  ck('cold spawn: the pumps read SECURED (status)', s.alarm('rcp_trip').priority + '/' + s.alarm('rcp_trip').tile_label,
+     s.alarm('rcp_trip').priority === 'status' && s.alarm('rcp_trip').tile_label === 'Reactor Coolant Pumps Secured', 'status/Reactor Coolant Pumps Secured');
+  s.cmd({ action: 'set_rcp', running: true });
+  var seen = {}, heldN = 0, clearAt = null;
+  for (var i = 0; i < 150; i++) {      // 3.0 s in 0.02-s evaluations
+    s.run(0.02);
+    var a = s.alarm('rcp_trip');
+    if (a.state === 'clear') { if (clearAt == null) clearAt = (i + 1) * 0.02; continue; }
+    heldN++; seen[a.priority + '/' + a.tile_label + '/' + a.state] = 1;
+  }
+  ck('every held reading stays status / Reactor Coolant Pumps Secured / acknowledged', Object.keys(seen).join(', ') || 'none',
+     Object.keys(seen).length === 1 && seen['status/Reactor Coolant Pumps Secured/active_acknowledged'] === 1, 'status/Reactor Coolant Pumps Secured/active_acknowledged only');
+  ck('the hold really ran (the tile was lit after the start)', heldN, heldN >= 50, '>= 50 of 150 readings');
+  ck('and it clears once the hold ends', clearAt == null ? 'never' : clearAt.toFixed(2) + ' s',
+     clearAt != null && clearAt <= 2.5, '<= 2.5 s');
+  // the class survives a save/restore made mid-hold (Rewind stays bit-exact)
+  var r = new Stack('cold_shutdown');
+  r.run(2); r.cmd({ action: 'set_rcp', running: true }); r.run(1);
+  r.layer.loadState(JSON.parse(JSON.stringify(r.layer.saveState())));
+  ck('a mid-hold save/restore keeps status / Reactor Coolant Pumps Secured', r.alarm('rcp_trip').state + '/' + r.alarm('rcp_trip').priority + '/' + r.alarm('rcp_trip').tile_label,
+     r.alarm('rcp_trip').state !== 'clear' && r.alarm('rcp_trip').priority === 'status' && r.alarm('rcp_trip').tile_label === 'Reactor Coolant Pumps Secured', 'lit/status/Reactor Coolant Pumps Secured');
+}));
+
 // #273 — the accumulator-isolation cue, and the lineup gate that makes it usable.
 //
 // THIS IS THE BY-INJECTION PROOF. The interesting checks are 4 and 5: the alarm must go

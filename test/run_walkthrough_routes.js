@@ -1302,6 +1302,12 @@ var MUTATIONS = [
       P.steps[3].accs = P.steps[3].accs.slice(1); P.steps[3].accs.splice(0, 0, { p: 'tavg_c', op: '>', v: 0, label: 'mutant: any temperature' }); } },
   /* `shutdown_from_full` RETIRED 2026-12-18 (#880): its subject -- LOAD 0 at 100 % tripping the reactor before the step
    * that scrams it -- is gone with the order; the scram is step 1 now. Replaced by the old order itself: */
+  /* 2026-12-21-develop-g: shutdown step 1 without its scram note -- a no-note step, where `named_alarms` never looked; Reactor Trip and
+   * Turbine Trip light at the press (+30 s, MEASURED seed 42) and only `named_wc` sees them. */
+  { id: 'shutdown_1_trip_unnamed', leg: 'pwr_shutdown', route: 'typical', expect: 'named_wc',
+    why: 'shutdown step 1 with no "expected" note -- the scram raises Reactor Trip and Turbine Trip unnamed',
+    mutate: function (P) { var n = 0; P.steps[0].accs.forEach(function (e) { if (/Reactor Trip and Turbine Trip/.test(e.note || '')) { delete e.note; n++; } });
+      if (n !== 1) throw new Error('shutdown_1_trip_unnamed: note not found'); delete P.steps[0].predicts_alarms; } },
   { id: 'shutdown_old_order', leg: 'pwr_shutdown', route: 'typical', expect: 'no_lift',
     why: 'pwr_shutdown as it was before #880 (LOAD 0, then the scram a minute\'s read later): an SG safety valve lifts',
     mutate: function (P) { var a = P.steps[0], b = P.steps[1]; P.steps[0] = b; P.steps[1] = a; } },
@@ -1883,7 +1889,7 @@ function runJob(legId, routeId, mutId, ctx) {
     (s.alarms || []).forEach(function (a) {
       if (a.state && a.state !== 'clear' && !S.alarm0[a.id] && a.priority !== 'status') {
         S.alarm0[a.id] = 1; (out[k].raised = out[k].raised || []).push(a.id + '@' + f(pNow, 0) + 'psia/' + f(pv('tavg_c') * 9 / 5 + 32) + 'F');
-        if (a.priority === 'warning' || a.priority === 'critical') (out[k].raised_wc = out[k].raised_wc || []).push(a.id);   /* named_alarms */
+        if (a.priority === 'warning' || a.priority === 'critical') { (out[k].raised_wc = out[k].raised_wc || []).push(a.id); (out[k].wc_at = out[k].wc_at || {})[a.id] = Math.round(t() - S.t0); }   /* named_alarms */
         if (a.priority === 'caution') { (out[k].raised_caut = out[k].raised_caut || []).push(a.id); (out[k].caut_at = out[k].caut_at || {})[a.id] = Math.round(t() - S.t0); }   /* named_alarms, cautions (2026-12-21) */
         ALON[a.id] = t();
       }
@@ -3250,6 +3256,20 @@ function verdicts(r) {
     if (nmS.length || nmCaut) v.named_alarms = { ok: nmBad.length === 0,
       name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises (or, for a "lit since" note, opens with) no warning or critical it does not name, and on an operating leg newly lights no caution it does not name',
       note: nmBad.length ? nmBad.join('; ') : nmS.map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') + (nmCaut ? ' | cautions graded ' + nmCaut : '') };
+    /* A STEP WITH NO "EXPECTED" NOTE RAISES NO WARNING OR CRITICAL EITHER (2026-12-21-develop-g). `named_alarms` above grades a raised
+     * warning/critical only on a step whose note names an alarm as expected (51 of the 67 operating-leg steps carry none), so a
+     * no-note step could light one unnamed and the gate stayed silent. On the OPERATING legs (CAUT_LEGS, the same set as the caution
+     * half) every warning or critical a no-note step newly raises on the typical route is red. A SEPARATE check, not folded into
+     * `named_alarms`, so a tracked red here (heat-up step 1's 2-s Reactor Coolant Pump Trip, see BASELINES) cannot blind that
+     * check's injections. MEASURED at build, typical seed 42 + chains seeds 42/7/4242: heat-up 1 rcp_trip (+5 s, cleared +7 s, a
+     * board defect: the held RCPs SECURED tile re-classified critical during its dropout hold; FIXED 2026-12-21 lane/grade,
+     * control_kernel alarmHeldClass, now 0 raised) and shutdown 1 reactor_trip + turbine_trip (+30 s, the scram; Ginna UFSAR ch10 ML20339A040, turbine
+     * solenoid trip "1. Reactor trip (from trip breakers)": named in the note). INJECTION shutdown_1_trip_unnamed. */
+    if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) { var wcBad = [], wcN = 0;
+      (r.steps || []).forEach(function (st) { if (st.named) return; wcN++;
+        (st.raised_wc || []).forEach(function (id) { wcBad.push('step ' + st.n + ' raises ' + id + ' at +' + (st.wc_at || {})[id] + ' s, no "expected" note names it'); }); });
+      v.named_wc = { ok: wcBad.length === 0, name: 'on an operating leg, a step with no "expected" note raises no warning or critical',
+        note: wcBad.length ? wcBad.join('; ') : wcN + ' no-note steps graded, none raised' }; }
     /* THE WATCHDOG RAISES NOTHING ON THE TYPICAL ROUTE (WATCHDOG_SPEC §9, the false-positive guard, same as the 0-strand guard): no watch_notice
      * on any broadcast, and no watchdog clock drop. INJECTION: the heater_auto watch's `v` raised to 1 (a lamp that can never read above 1) -> red. */
     if ((r.watch || {}).has) v.no_watch = { ok: !((r.watch || {}).ids || []).length && !((r.watch || {}).drops || []).length && !Object.keys((r.watch || {}).broke || {}).length,
