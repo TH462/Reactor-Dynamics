@@ -40,8 +40,11 @@
           // The dumps' shut waits out their trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). No STEAM FLOW band
           // (critic round 2): SHUT pressed early must not strand the row. MEASURED: the gauges at the tick, run_start_slb
           // section 2 (307 gpm, 0.0 %, 0.00 psig at the 0:49 tick, both seeds: #960's 3 s positioner lag holds the closing dumps over 1 % 9 s longer, was 0:40; containment starts at 0 psig, owner 2026-12-15). A plain trip with no break reads 29 gpm at 40 s.
+          // `ch: 'instr'` on the turbine's STEAM (#851 critic M1): graded on true state, seed 2024 met all three at the trip second
+          // (true STEAM 0.000 the instant the turbine trips, dumps 0.67 % not yet past the 1 % cap) and ticked at 0:26 with the
+          // tiles reading STEAM 89.0 % and STEAM FLOW 1,155 gpm. The tile's channel (1 s lag) reaches 0.5 % at 0:31-0:34.
           ['from 40 s', 'The turbine takes 0 % steam, yet STEAM FLOW stays near 300 gpm.', 'Containment pressure (CTMT) stays near 0 psig, so the break is outside.',
-            { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
+            { done: { id: 'tell', ch: 'instr', p: 'steam_flow', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
           ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM? beside it within 3 s.', '',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],

@@ -145,7 +145,7 @@ function TOL(p) { return Math.max(20, 0.1 * p); }
 
 /* ---------------------------------------------------------------- 2. OUTSIDE: THE ROUTE THE LIST DESCRIBES (MSIV SHUT at 60 s) */
 var oT = {}, O_MSIV = INJ === 'o_late' ? 180 : 60;
-[42, 7].forEach(function (seed) {
+[42, 7, 2024].forEach(function (seed) {   // 2024: graded on true state the tell ticked at the trip second (0:26, 1,155 gpm), #851 critic M1
   var r = oT[seed] = ride(OUT, seed, { end: 1800, msiv: O_MSIV, marks: [40, 1500, 1800] });
   var off = rowTimes(RO, r, TOL);
   ck('outside seed ' + seed + ': every row checks off within 20 s (or 10 %) of the time it prints', !off.length, off.join('; ') || RO.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'o_late');
@@ -153,7 +153,7 @@ var oT = {}, O_MSIV = INJ === 'o_late' ? 180 : 60;
   var tl = r.chk[ix(RO, 'tell')], m = r.at[40], g = r.gaugeAt[ix(RO, 'tell')] || {};
   ck('outside seed ' + seed + ': the trip cause is high flux ("on high power")', /flux|power_range|pr_hi/i.test(String(r.tripCause)), String(r.tripCause), 'o_inside');
   /* reviewer M1: the row must tick when the GAUGES say what it says, past the steam dumps' trip surge */
-  ck('outside seed ' + seed + ': when the tell row ticks the gauges read STEAM FLOW 200-410 gpm, STEAM under 0.5 %, CTMT under 2 psig', g.flow > 0.2 && g.flow < 0.41 && g.turb < 0.005 && g.ctmt < 2,
+  ck('outside seed ' + seed + ': when the tell row ticks the gauges read STEAM FLOW 200-400 gpm, STEAM under 0.5 %, CTMT under 2 psig', g.flow > 0.2 && g.flow < 0.4 && g.turb < 0.005 && g.ctmt < 2,
      mmss(tl) + ': STEAM FLOW ' + ((g.flow || 0) * 1000).toFixed(0) + ' gpm, STEAM ' + ((g.turb || 0) * 100).toFixed(1) + ' %, CTMT ' + (g.ctmt || 0).toFixed(2) + ' psig', 'o_no_cap');
   ck('outside seed ' + seed + ': the tell at 40 s: STEAM FLOW 200-410 gpm ("near 300"; MEASURED 367-401 gpm at 40 s, seeds 42/7/1/99/2024, per-channel noise #851), turbine STEAM 0 %, CTMT under 2 psig', m.flow > 0.2 && m.flow < 0.41 && m.turb < 0.005 && m.ctmt < 2,
      'tell row ' + mmss(tl) + '; STEAM FLOW ' + (m.flow * 1000).toFixed(0) + ' gpm, STEAM ' + (m.turb * 100).toFixed(1) + ' %, CTMT ' + m.ctmt.toFixed(2) + ' psig', 'o_inside');
@@ -186,7 +186,7 @@ ck('outside, MSIV shut at 2 min: SI comes and the pressurizer falls under 10 % (
 
 /* 3c. OUTSIDE, SHUT EARLY (32 s, critic round 2): every row still checks; the tell is not stranded by the shut. */
 var oE = ride(OUT, 42, { end: 1800, msiv: 32 });
-ck('outside, SHUT at 32 s: every row still checks, the tell at 30-55 s (MEASURED 49-52 s, seeds 42/7/1/99, #851), no safety injection', Object.keys(oE.chk).length === RO.length && oE.chk[ix(RO, 'tell')] >= 30 && oE.chk[ix(RO, 'tell')] <= 55 && oE.si === null && (oE.gaugeAt[ix(RO, 'stop')] || {}).flow < 0.1,
+ck('outside, SHUT at 32 s: every row still checks, the tell at 30-55 s (MEASURED 49-52 s, seeds 42/7/1/99, #851; 52 s on the instrumented turbine STEAM, critic M1), no safety injection', Object.keys(oE.chk).length === RO.length && oE.chk[ix(RO, 'tell')] >= 30 && oE.chk[ix(RO, 'tell')] <= 55 && oE.si === null && (oE.gaugeAt[ix(RO, 'stop')] || {}).flow < 0.1,
    RO.map(function (x, i) { return mmss(oE.chk[i]); }).join(' ') + '; STEAM FLOW ' + (((oE.gaugeAt[ix(RO, 'stop')] || {}).flow || 0) * 1000).toFixed(0) + ' gpm at the stop row; pzr min ' + oE.pzrMin.toFixed(1) + ' %', 'o_band');
 
 /* 3d. OUTSIDE, SHUT LATE (1:40, the playtest's route): the pressurizer falls under 20 %, letdown isolates, and the list's letdown cue
