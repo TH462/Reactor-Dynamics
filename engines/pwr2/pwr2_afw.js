@@ -45,8 +45,12 @@
  *   NO CST INVENTORY. Draws from an unlimited source, same declared omission ECCS makes for the
  *   RWST. A real CST can run dry; this model cannot represent that, so `afw_blocked` — which would
  *   report exactly that condition — stays declared-missing rather than reporting a permanent false.
- *   NO STEAM ADMISSION MODEL FOR THE TDAFW TRAIN. A real turbine-driven pump needs SG steam to
- *   spin it, which is a small extra draw this layer does not subtract. Declared, not modelled.
+ *   NO STEAM ADMISSION DRAW FOR THE TDAFW TRAIN. The steam the turbine burns is a small extra draw
+ *   on the generator that this layer does not subtract. Declared, not modelled.
+ *   THE TDAFW DOES NEED THE STEAM, THOUGH (#877). Until 2026-12-21 it delivered rated flow off a
+ *   generator at 1.8 psia (0.0124 MPa), 122 degF — Mode 5, nothing boiling — 4,715 lbm in 590 s.
+ *   Its delivery now scales with SG pressure: see `tdafwSteamFactor` below for the sources and
+ *   the one declared [derived] shape.
  *
  * UNITS ARE SI INTERNALLY. mdot kg/s, h kJ/kg. Sourced constants are gpm/degF and converted once.
  */
@@ -89,6 +93,37 @@
      * still feed a generator at its safeties — 1189 psig against `pwr2_relief.js`'s sourced
      * 1085 psig, a 104 psi margin. That it is in the right direction is not that it is right. */
     shutoff_mpa: 8.3,
+    /* ---- THE TDAFW STEAM SUPPLY (#877) ----------------------------------------------------
+     * [sourced, qualitative] the turbine runs on SG steam, tapped upstream of the MSIV: Ginna
+     * UFSAR ch10 (ML20339A040) — "tapping off each steam line, is a steam supply line to the
+     * turbine-driven auxiliary feedwater pump (TDAFW), the four main steam safety valves (MSSV),
+     * and an atmospheric relief valve (ARV)"; WTSM 11.2 (ML11223A294) — the lo-lo level dump
+     * interlock exists "to conserve secondary inventory for steaming the turbine-driven
+     * auxiliary feedwater pump". And it stops working when the pressure is gone: Ginna TS Bases
+     * B 3.7.5 SR 3.7.5.2 (ML20339A221) defers the TDAFW pump test "because there is
+     * insufficient steam pressure to perform the test".
+     *
+     * [sourced] FULL RATED DELIVERY DOWN TO THE MODE 3 / MODE 4 BOUNDARY — the duty the system
+     * is designed for. B 3.7.5 APPLICABILITY (ML20339A221): "the AFW System is required to supply
+     * enough makeup water to replace the lost SG secondary inventory as the plant cools to MODE 4
+     * conditions. In MODE 4, 5, or 6, the SGs are not normally used for heat removal, and the AFW
+     * System is not required." Mode 4 is "200 to 350ºF" (same Bases, B 3.4.6, RCS Loops - MODE 4), so
+     * the generator pressure at that boundary is Psat(350 degF) = 134.6 psia (0.928 MPa), DERIVED
+     * from Layer 0 here, not typed.
+     *
+     * [physical] NO DELIVERY AT OR BELOW ATMOSPHERIC (14.7 psia, 0.101 MPa): no pressure
+     * difference is left to push steam through the turbine.
+     *
+     * [derived, UNVERIFIED shape] LINEAR between the two. No pressure for the pump's loss is in
+     * the corpus (2026-12-21: `find_source.js 'turbine.driven.{0,200}(psig|psia|steam
+     * pressure)'` and `'TDAFW.{0,300}(psig|steam pressure)'`, 0 hits, develop corpus; the
+     * workbench/backshop lanes have no sources folder). NUREG-1431's SR note ("until [24 hours]
+     * after [1000] psig in the steam generator", ML12100A222) is a BRACKETED template placeholder
+     * — the #380 trap — and Ginna's own version of that note names Mode 1, not a pressure; it
+     * is not used. Real turbine-driven pumps likely run somewhat below 350 degF, so the ramp
+     * is PESSIMISTIC inside Mode 4, where the source says AFW is not required anyway. */
+    tdafw_full_steam_f: 350.0,
+    P_atm_mpa: 0.101325,
     src: 'Ginna UFSAR ch10 & ch15 (ML20339A040 / ML20339A101)'
   };
 
@@ -111,6 +146,17 @@
    * 213 gpm shown against 28.8 gpm (1.81 kg/s) delivered, 7.40x. A second copy of a plant
    * constant, held by the consumer — the class control_kernel's getInterlockState comment
    * already names. The plant says its own number instead. */
+  /* tdafwSteamFactor(P) -> 0..1, the fraction of its rated flow the TDAFW turbine can drive off
+   * a generator at P MPa absolute (#877). Sources and the declared shape: AFW.tdafw_full_steam_f.
+   * ABSENT pressure means full steam — every Layer-5 fixture and old caller behaves as before. */
+  function tdafwFullSteamMpa() { return W.P_sat(f2c(AFW.tdafw_full_steam_f)); }
+  function tdafwSteamFactor(P_mpa) {
+    if (P_mpa === undefined || P_mpa === null) return 1;
+    var lo = AFW.P_atm_mpa, hi = tdafwFullSteamMpa();
+    var f = (P_mpa - lo) / (hi - lo);
+    return isFinite(f) ? Math.min(1, Math.max(0, f)) : 0;
+  }
+
   function ratedGpm() { return (AFW.mdafw_ginna_gpm + AFW.tdafw_ginna_gpm) * AFW.POWER_SCALE; }
 
   function createAFW(opts) {
@@ -173,9 +219,15 @@
    * TURBINE-driven pump is steam-driven and takes NO power driver -- WTSM 5.7.5's "all decay
    * heat removal systems, except the turbine-driven AFW pump, also fail" is the sourced
    * DO-NOT-GATE note this signature enforces by not having a td_power_ok at all. An unpowered
-   * demanded pump is RUNNING with no flow (#200 split), never SECURED. */
+   * demanded pump is RUNNING with no flow (#200 split), never SECURED.
+   *
+   * drivers.sg_pressure_mpa (#877): the generator's TRUE pressure, MPa absolute — the steam the
+   * TDAFW turbine runs on. It scales the TURBINE train only (tdafwSteamFactor); the motor pump
+   * never reads it. Absent means full steam. A demanded TDAFW with no steam is RUNNING with no
+   * flow and no turning shaft — the same split as a dead motor. */
   function stepAFW(af, dt, drivers) {
     var mdPowered = !drivers || drivers.mdafw_power_ok !== false;
+    var steamF = tdafwSteamFactor(drivers ? drivers.sg_pressure_mpa : undefined);
     /* the tagged-shut discharge valves dead-head BOTH trains — delivery only, never demand */
     var open = !af.blocked;
     /* THE FLOW CONTROL VALVES (#562) — DELIVERY ONLY, never demand, exactly like `blocked`
@@ -191,6 +243,7 @@
     var tdAvail = Math.max(0, af.tdafwAvail === undefined ? 1 : af.tdafwAvail);
     var md = (open && af.mdafwRunning && mdPowered) ? mdafwRatedKgs() * mdAvail * thr : 0;
     var td = (open && af.tdafwRunning) ? tdafwRatedKgs() * tdAvail * thr : 0;
+    td *= steamF;                                    /* #877: no steam, no turbine */
     var total = md + td;
     af.delivered_kg += total * dt;
     var rated = mdafwRatedKgs() + tdafwRatedKgs();
@@ -209,9 +262,10 @@
        * the two that are downstream of the pump (`blocked`, `thr`). The TDAFW train takes no
        * power term by design (WTSM 5.7.5, the do-not-gate note in this function's header). */
       pump_turning: (!!af.mdafwRunning && mdPowered && mdAvail > 0) ||
-                    (!!af.tdafwRunning && tdAvail > 0),
+                    (!!af.tdafwRunning && tdAvail > 0 && steamF > 0),
       blocked: !!af.blocked,
       throttle: thr,
+      tdafw_steam_factor: steamF,
       /* THE CONSTANT TRAVELS WITH THE RESULT (#786), the same idiom `adv_rated_kgs` uses for the
        * relief layer: the contract shim reads step RESULTS off ctx and calls into no layer, so a
        * shutoff head it had to import would either be a second copy held by the consumer (which
@@ -227,6 +281,7 @@
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.afw = {
     AFW: AFW, mdafwRatedKgs: mdafwRatedKgs, tdafwRatedKgs: tdafwRatedKgs, ratedGpm: ratedGpm,
-    createAFW: createAFW, stepAFW: stepAFW, gpmToKgs: gpmToKgs
+    createAFW: createAFW, stepAFW: stepAFW, gpmToKgs: gpmToKgs,
+    tdafwSteamFactor: tdafwSteamFactor, tdafwFullSteamMpa: tdafwFullSteamMpa
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
