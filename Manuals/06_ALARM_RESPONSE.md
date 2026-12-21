@@ -100,7 +100,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | PWR-A29 | LO TAVG | warning | A |
 | PWR-A30 | CHG FLOW HI | caution | A |
 | PWR-A31 | PZR LVL DEV LO | caution | A |
-| PWR-A32 | SI ACCUM ALIGNED &lt; 1000 PSI | caution | B |
+| PWR-A32 | SI ACCUM ALIGNED &lt; 1600 PSIG | caution | B |
 | PWR-A33 | RHR NOT IN SERVICE | warning | B |
 | PWR-A34 | RCS COOLDOWN RATE HI | warning | A |
 | PWR-A35 | RCS HEATUP RATE HI | warning | A |
@@ -493,20 +493,20 @@ equivalent annunciator.
 
 ---
 
-## PWR-A32 — Accumulators Still Lined Up (SI ACCUM ALIGNED &lt; 1000 PSI)
+## PWR-A32 — Accumulators Still Lined Up (SI ACCUM ALIGNED &lt; 1600 PSIG)
 
 | Field | Content |
 |-------|---------|
-| **Setpoint** | Primary pressure below **1000 psi (6.895 MPa)** **and** the accumulator discharge isolation valve still **open** |
+| **Setpoint** | Primary pressure below **1600 psig (≈1615 psi / 11.133 MPa)** — Ginna TS Bases B 3.5.1: below it *"the accumulator motor operated isolation valves are closed"*; the same number as the valve-power lock — **and** the accumulator discharge isolation valve still **open** |
 | **Means** | The safety-injection accumulators are aligned to the reactor coolant system and pressure has entered the band where they should be isolated. They are **passive**: nitrogen behind a check valve. Nothing automatic shuts them, and the safety-injection block set entering a cooldown blocks **pumps**, not these tanks. |
 | **Why gated on the valve** | Pressure alone is not the condition. A Mode 5 plant is below this setpoint all day with the tanks correctly isolated, and an alarm on pressure alone would stand in permanently and be normalized. This one clears the moment you isolate — and never comes in at all if you isolate on schedule. |
 | **Automatic actions** | **None, deliberately.** There is no autoclose interlock. Real plants power these valves *open* and remove control power to prevent inadvertent closure; the closure is the operator's, made off this indication. An automatic closure keyed on falling pressure would also shut them during a **LOCA**, which is precisely when they must inject. |
 | **Immediate operator actions** | **On a planned cooldown:** isolate the accumulators — shut the discharge isolation valve on the ECCS side of the board. Confirm SIT fill and cover-gas pressure hold steady afterwards. See **PWR-N15** step 3 and **05** Phase C step C3. |
-| **On a LOCA or unplanned depressurization** | **Do not isolate.** The same annunciator here means passive injection is about to start, which is the design intent. The tile states a lineup, not an order — deciding which situation you are in is the point of it. |
+| **On a LOCA or unplanned depressurization** | **Do not isolate.** The same annunciator here means passive injection will start when pressure reaches the 665 psi (4.585 MPa) cover gas, which is the design intent. The tile states a lineup, not an order — deciding which situation you are in is the point of it. |
 | **If it stays in after you isolate** | The valve did not shut. Check its position indication; the alarm reads valve position, not the command. |
-| **If you see it with the tanks already empty** | It came in about **1 minute of plant time** before the first discharge on a brisk cooldown, and it stays lit afterwards. Lit tile plus SIT fill at 0 % is the post-mortem: this is why the tanks emptied and why RCS boron rose toward the 2500 ppm accumulator charge. |
-| **Watch for** | **Time acceleration.** That ~1 plant-minute of warning is a couple of seconds of wall clock at 30×. Cooldown rates in this trainer are compressed (see **12** §14) — slow down through the band rather than relying on reaction time. |
-| **What this tile does NOT cover** | **The heatup.** There is no annunciator for accumulators left *isolated* on the way up, and no automatic open signal — re-alignment is an operator action. This tile is silent in that case, because shut tanks are the condition it clears on. **PWR-N01** step 7 (re-align accumulators) is the step that catches it. |
+| **If you see it with the tanks already empty** | It came in at 1600 psig, several plant-minutes before the first discharge (about 8 plant-minutes at 50 % spray, the Shutdown Part 3 walkthrough rate), and it stays lit afterwards. Lit tile plus SIT fill at 0 % is the post-mortem: this is why the tanks emptied and why RCS boron rose toward the 2500 ppm accumulator charge. |
+| **Watch for** | **Time acceleration.** Those few plant-minutes of warning are seconds of wall clock at 30×; the clock drops to 1× in the band with the valve open. Cooldown rates in this trainer are compressed (see **12** §14) — slow down through the band rather than relying on reaction time. |
+| **What this tile does NOT cover** | **The heatup.** There is no annunciator for accumulators left *isolated* on the way up, and no automatic open signal — re-alignment is an operator action. This tile is silent in that case, because shut tanks are the condition it clears on. **PWR-N01** step 7 (re-align accumulators) is the step that catches it. **On a heat-up that opens the valve above the 665 psi (4.585 MPa) cover gas, this tile lights at the open and goes out at 1600 psig**: expected, it is the same lineup statement read on the way up. |
 
 ---
 
