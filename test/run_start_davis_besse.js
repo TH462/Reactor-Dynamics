@@ -185,10 +185,14 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
 
 /* 3. DUNN'S POINT: the same start with the block valve never closed and ECCS left stopped. MEASURED seed 42: pressurizer
  * level reads 100 % to 2 h 50 min while the water in the system falls to 24 %; the core starts to uncover at
- * 3 h 9 min; a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged. */
+ * 3 h 9 min; a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged.
+ * RE-MEASURED 2026-12-21 (#947): uncovers at 2 h 35 min. ADJUDICATED (HR10): the pumps still run, and a driven core now
+ * uncovers when its froth dries out (pwr2_fuel `dryout_quality`) rather than only once the loop stalls; the old 3 h 9 min
+ * was the stall. The window's floor moves from 2 h 45 min to the 2 h 30 min deception reading it follows: the claim is
+ * "the pressurizer reads full, THEN the core uncovers", and that order holds. */
 var wi = ride(42, { end: 12000, block: false });
 ck('never closing the block valve: at 2 h 30 min the pressurizer reads full while the system holds under 35 % of its water', wi.deceive.L >= 99 && wi.deceive.inv < 35, wi.deceive.L.toFixed(1) + ' %, ' + wi.deceive.inv.toFixed(1) + ' %');
-ck('and the core uncovers between 2 h 45 min and 3 h 30 min', wi.unc_at !== null && wi.unc_at > 9900 && wi.unc_at < 12600, mmss(wi.unc_at));
+ck('and the core uncovers after that reading, before 3 h 30 min', wi.unc_at !== null && wi.unc_at > 9000 && wi.unc_at < 12600, mmss(wi.unc_at));
 
 console.log('\nDAVIS-BESSE: ' + (pass + fail) + ' checks, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

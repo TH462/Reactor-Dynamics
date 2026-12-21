@@ -99,10 +99,11 @@
    *             small-break blowdown, `mdot_loop` falls 1630 -> 14 kg/s, and that is what ends
    *             forced convection, not the phase change on its own (D4 §36). */
   function coreRegime(sys) {
-    var v = 0, sh = 0;
+    var v = 0, sh = 0, x = 0;
     for (var i = 0; i < sys.nodes.length; i++) {
       if (sys.nodes[i].id === 'core') {
         v  = W.voidFraction(sys.nodes[i].h, sys.P);
+        x  = W.quality(sys.nodes[i].h, sys.P);    /* #947: the vapour share of a driven core's flow */
         /* #517: HOW DRY, not just dry. `voidFraction` clips at 1, so above h_g it is a
          * constant and the fuel's phase term was frozen from the moment the core went
          * fully void — measured 1,220 s of a 5 cm2 unmitigated ride, over which the core
@@ -117,7 +118,8 @@
     if (!isFinite(sh) || sh < 0) sh = 0;
     var f = sys.mdot_loop === undefined ? 1 : sys.mdot_loop / MDOT_RATED;
     if (!isFinite(f) || f < 0) f = 0;
-    return { voidFrac: v, flowFrac: f, superheat_c: sh, P_MPa: sys.P };
+    if (!isFinite(x) || x < 0) x = 0;
+    return { voidFrac: v, flowFrac: f, superheat_c: sh, P_MPa: sys.P, quality: x };
   }
 
   /* createReactor(opts)
@@ -178,7 +180,7 @@
     var fSep = reg.flowFrac * (sys.circShare >= 0 && sys.circShare < 1 ? sys.circShare : 1);
     if (fuelS.f_sep === undefined || !(tauS > 0)) fuelS.f_sep = fSep;
     else fuelS.f_sep += (fSep - fuelS.f_sep) * (dt < tauS ? dt / tauS : 1);
-    var uncNow = F.uncoveredFrac(fuelS.f_sep, reg.voidFrac);
+    var uncNow = F.uncoveredFrac(fuelS.f_sep, reg.voidFrac, reg.P_MPa);
     /* THE LEVEL THE RODS SEE IS SETTLED, NOT INSTANTANEOUS (`level_tau_s`). The core node's void
      * flutters from step to step, and every flutter moves a sliver of fuel across the split and
      * back: cold length into the hot region, hot length into the cold. On a LUMPED hot region
@@ -197,6 +199,39 @@
     if (unc > 0) {
       var hfg = W.h_g(sys.P) - W.h_f(sys.P);
       steamFrac = hfg > 0 ? (kr.Q_total_frac * rx.rated_thermal_kW * (1 - unc) / hfg) / MDOT_RATED : 0;
+      /* #947: A DRIVEN LOOP PUSHES ITS OWN VAPOUR PAST THE DRIED LENGTH. With the phases separated
+       * the only steam above the level is the boil-off; with the pumps sweeping the core the
+       * vapour share of the CIRCULATING flow (flowing quality x `fSep`, the #956 share -- the
+       * manometer's share fills the core from below and adds no vapour past the rods beyond the
+       * boil-off) passes the dry rods too. Weighted by the same lagged separation the level uses,
+       * so a stalled core is unchanged. The WEIGHT is lagged and the MASS is not, on purpose: the
+       * lag is how long a froth takes to settle once the sweep stops (`froth_flow.tau_s`); the
+       * vapour that cools a rod is what flows past it this step, so a coasting pump's flow is not
+       * credited for tau_s after it has gone (the dry branch of stepFuel bounds by the
+       * instantaneous flowFrac too).
+       * THIS MOVES OUTCOMES, not only the flag (critic round 1 H1, MEASURED 2026-12-21, seeds
+       * 42/7/4242 identical to the minute): pumps never stopped, TMI start (HPI off 4 min, AFW
+       * 12.5 min), damage at 4:00 before and none by 4 h after (cladding 836 degF); the Davis-Besse
+       * never-closed route, none either way, 890 vs 488-489 degF at 6 h; loss of all feed + AFW, no
+       * heat sink, damage 3:45 before and 3:41 after -- the term moves heat into the coolant, not
+       * out of the plant. Magnitude: the vapour film here is the same Dittus-Boelter scaling the
+       * covered length uses and runs about 30 % ABOVE a pure-steam Dittus-Boelter hand calculation
+       * at the scaled mass flux (760 vs 580 W/m2K at 2.4 % flow -- DIRECTION: over-cools); the
+       * droplets a real post-dryout flow carries are not credited (DIRECTION: under-cools). The
+       * steam-capacity cap (C_s in stepFuel's dry branch) binds on these routes, so the film's
+       * excess is largely immaterial. MEASURED 2026-12-21 (seed 42, TMI start, pumps never stopped)
+       * with the dry-length film x0.77: cladding at 4 h 836.2 -> 837.6 degF with AFW opened at
+       * 12.5 min, 1765.7 -> 1768.5 degF with AFW never opened; uncovery 157 / 72 min unchanged.
+       * [sourced, pumped MIXTURE only] NUREG/CR-1250 Vol. II Pt 2, p. 506: "a mixture of steam and
+       * liquid water was pumped through the core, and that flow effectively cooled it" -- that is
+       * BEFORE dryout; p. 551's restart account is qualified ("limited success apparently because
+       * of low water inventories"). Cooling PAST dryout is this model's forced-convection physics
+       * (Dittus-Boelter on steam under the steam-capacity cap), not a sourced result. */
+      var sepS = F.separation(fuelS.f_sep);
+      if (sepS < 1) {
+        var vapF = reg.quality * fSep;
+        steamFrac = sepS * steamFrac + (1 - sepS) * (vapF > steamFrac ? vapF : steamFrac);
+      }
     }
     var fr = F.stepFuel(rx.fuel, dt, {
       Q_core_kW:  kr.Q_total_frac * rx.rated_thermal_kW,
