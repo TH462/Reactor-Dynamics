@@ -261,7 +261,7 @@ Distinct from full **SBO** (E05); still treat heat sink as priority.
 Core covered and cooled on natural circulation with AFW. **This is achievable** — measured, an SBO holds the core with subcooling squeezing to 9 °F (5 °C) around 30 minutes and recovering thereafter.
 
 ### Note
-**The blackout takes the CVCS and the ECCS pump with it** — charging, letdown and safety injection are all Class 1E ac loads, so inventory only falls. AFW is turbine-driven and keeps running. Natural circulation *moves* heat to the steam generator; it does not remove it, so the secondary heat sink stays the priority.
+**The blackout takes the CVCS and the ECCS pump with it** — charging, letdown and safety injection are all Class 1E ac loads, so inventory only falls. AFW is turbine-driven and keeps running, but only while the generator holds steam pressure, about 134.6 psia (0.928 MPa). On a steam-line break it draws on the intact line instead. Natural circulation *moves* heat to the steam generator; it does not remove it, so the secondary heat sink stays the priority.
 
 ---
 

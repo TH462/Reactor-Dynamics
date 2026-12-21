@@ -2145,8 +2145,10 @@
     /* the MDAFW pump is a VITAL load — it lives through a plain LOOP (diesels) and dies in
      * a blackout; the TDAFW pump is steam-driven and NEVER gated on power (WTSM 5.7.5) — it
      * is gated on the STEAM instead (#877): the generator's true pressure, one step old like
-     * the rest of this hoist */
-    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P });
+     * the rest of this hoist. A steam-line break hands the turbine the intact line instead
+     * (pwr2_afw.js header: one lumped generator stands for two). */
+    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P,
+                                       steam_line_break: !!eng.slb });
     /* AFW DRAWS ON THE CST FIRST when makeup is on (Ginna ch10 §10.4.10: the CSTs "provide water to
      * the suction of the preferred auxiliary feedwater pumps") — coordinator recommendation pending
      * owner ruling 2026-12-16. What the CST cannot supply comes from service water, which Ginna

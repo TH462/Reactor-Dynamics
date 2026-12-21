@@ -1546,6 +1546,33 @@ function runSuite(RD, rec, quiet, only) {
       Math.abs(dHs - wantHs) < 0.01 * wantHs,
       'SG ' + (engHs.sg.P * 145.038).toFixed(0) + ' psia, delivered ' + dHs.toFixed(2) +
       ' kg in 10 s against ' + wantHs.toFixed(2) + ' kg rated x throttle');
+  /* A STEAM-LINE BREAK DOES NOT STARVE IT (#877 critic H1). Ginna UFSAR ch10 (ML20339A040): the
+   * turbine's supply taps EACH steam line, so one broken line leaves it on the intact generator;
+   * this plant lumps both into one, so the engine flags the break and the turbine takes full
+   * steam (pwr2_afw.js header). MEASURED before the flag: inside break, 30 min, SG level 5.5 %
+   * against 29.0 % (run_start_slb). Full-area inside break from Hot Standby, motor pump secured,
+   * ridden until the lumped generator is below the 134.6 psia (0.928 MPa) full-steam point. */
+  var engSl = EN.createEngine({ initial_state: 'hot_zero_power' });
+  run(engSl, 2);
+  EN.command(engSl, 'afw', false);
+  EN.command(engSl, 'afw_tdafw', true);
+  EN.command(engSl, 'steam_break', { area_m2: 2 * 1.4 * 0.09290304 * (300 / 1775), inside: true });
+  var tSl = 0;
+  while (engSl.sg.P >= AWm.tdafwFullSteamMpa() / 2 && tSl < 900) { run(engSl, 5); tSl += 5; }
+  /* the break's SI / lo-lo level auto-starts the motor pump; hold it off step by step so the
+   * ledger is the turbine train's alone (the window measures the train, not the start logic) */
+  var mdSlAuto = engSl.aw.mdafwRunning === true;
+  var dSl0 = engSl.aw.delivered_kg;
+  for (var iSl = 0; iSl < 10 / DT; iSl++) { engSl.aw.mdafwRunning = false; EN.step(engSl, DT); }
+  var dSl = engSl.aw.delivered_kg - dSl0;
+  var wantSl = AWm.tdafwRatedKgs() * engSl.aw.throttle * 10;
+  ckT('#877 H1: a steam-line break blows the lumped generator down, and the TDAFW still delivers ' +
+      'rated off the intact line',
+      engSl.slb !== null && engSl.sg.P < AWm.tdafwFullSteamMpa() / 2 && wantSl > 0 &&
+      Math.abs(dSl - wantSl) < 0.01 * wantSl,
+      'SG ' + (engSl.sg.P * 145.038).toFixed(1) + ' psia at ' + tSl + ' s, delivered ' +
+      dSl.toFixed(2) + ' kg in 10 s against ' + wantSl.toFixed(2) + ' kg (motor pump auto-started: ' +
+      mdSlAuto + ', held off)');
   }
 
   if (grp('F')) {
@@ -4037,12 +4064,15 @@ var MUTATIONS = [
    '      ac_available: acAvail,\n      offsite_ok: offsiteOk\n    }, eng.pzDrivers));',
    '    }, eng.pzDrivers));', { grp: 'G' }],
   ['the MDAFW power wire is cut (a blacked-out motor pump keeps pumping)',
-   /* anchor re-pointed #877: the call grew the steam-pressure wire */
-   "    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P });",
-   '    var awr = AW.stepAFW(eng.aw, dt, { sg_pressure_mpa: eng.sg.P });', { grp: 'G' }],
+   /* anchor re-pointed #877 (twice: the steam-pressure wire, then the break wire) */
+   "    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P,",
+   '    var awr = AW.stepAFW(eng.aw, dt, { sg_pressure_mpa: eng.sg.P,', { grp: 'G' }],
   ['the TDAFW steam wire is cut (#877: the turbine pump runs a Mode 5 generator with no steam)',
-   "    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P });",
-   '    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail });', { grp: 'E' }],
+   "    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P,",
+   '    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail,', { grp: 'E' }],
+  ['the steam-line-break wire is cut (#877 critic H1: a one-line break starves the turbine pump the intact line drives)',
+   '                                       steam_line_break: !!eng.slb });',
+   '                                       steam_line_break: false });', { grp: 'E' }],
   ['the engine hands the relief layer the dump COMMAND, not the stroked valve position (#945)',
    '      dump_demand: dcr.dump_demand,', '      dump_demand: dcr.dump_command,', { grp: 'G' }],
   /* NO blackout-forgets-offsite mutation: `offsiteOk = offsite && !blackout` already makes
