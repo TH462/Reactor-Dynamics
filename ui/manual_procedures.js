@@ -5234,7 +5234,7 @@
                            industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) before the isolation valves were shut. No fill path modeled; the tanks stay below full.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
         { text: 'Bring pressure under the RHR limit on the spray.',
-        why: 'ALIGN on the RHR card refuses above 440 psi, so leave the spray running: shut it now and pressure stops falling and stays well above that. SUBCOOLING MARGIN stays well above 100 °F on this spray.',
+        why: 'ALIGN on the RHR card refuses above 440 psi, so leave the spray running: shut it now and pressure stops falling, or climbs back, and stays above that. SUBCOOLING MARGIN stays well above 100 °F on this spray.',
           aim: 'RHR cannot be aligned above 440 psi; the spray takes pressure that low.',
           control: '(observe)', target: 'PRIMARY PRESSURE below 413 psi; PRESSURIZER LEVEL below 80 %',
           /* `< 2.85` (413.4 psi, printed "413") -> `< 2.844` (412.5 psi, the floor of "412"). */
@@ -5426,7 +5426,7 @@
                   * 54 -> 18 %, 89 psi, SUBCOOLING LOW. 40 sat on the boiling point itself. `< 26.388` is 47.4984 °F, the first "47". */
                  { p: 'subcooling_c', op: '<', v: 26.388,
                    hl_watch: ['Subcooling Margin', 'Pressurizer Spray (PZR)'],
-                   ask: 'Wait for SUBCOOLING MARGIN to fall to 47 °F; the walkthrough then slows the clock to 10× for the spray cut-off.',
+                   ask: 'Wait for SUBCOOLING MARGIN to fall to 47 °F. The spray cut-off needs 10× or slower; with Walkthrough sets time warp ticked, the walkthrough sets it.',
                    /* LAYMAN 2026-12-20 S-1: "much earlier" did not say how early is too early. MEASURED (verifier, seed 42): OFF at
                     * 50 degF (5 degF early) -> 416 psia, over the 400 psia RHR limit, LTOP lifts, the leg strands at 11b. */
                    note: 'Shut the spray even 5 °F early, at 50 °F, and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
