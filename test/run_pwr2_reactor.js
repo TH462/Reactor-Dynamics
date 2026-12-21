@@ -315,24 +315,51 @@ function runSuite(R, rec, quiet) {
     for (var q = 0; q < seconds / dt; q++) out = R.stepReactor(f.rx, f.sys, dt, { boron_ppm: f.B, rodGroups: null });
     return out;
   }
+  /* RE-STATED 2026-12-21 (#947). This asserted "a DRIVEN loop of steam uncovers nothing", which was
+   * the defect: a pumped core at void 1.000 read covered while its cladding climbed (loss of all
+   * feed, 698 -> 1,607 degF, seed 42). Validated against the old behaviour as well: the half that
+   * was right -- a driven core WITH liquid in it (quality 0.3, void 0.897 at 7 MPa, under the
+   * 0.953 dryout void) uncovers nothing -- is asserted on its own fixture. */
+  var H_MIX = W.h_f(7.0) + 0.3 * (W.h_g(7.0) - W.h_f(7.0));
+  var uMixP = stalled(H_MIX, S.PUMP.mdot_rated), rMixP = rideRx(uMixP, 600, 0.1);
+  ckT('a DRIVEN two-phase core with liquid in it uncovers nothing: the fuel is handed 0, and its peak is its one node',
+      rMixP.core_uncovered === 0 && uMixP.rx.fuel.u === 0, 'uncovered ' + rMixP.core_uncovered);
+  /* the dryout void is the node's own at ITS pressure: quality 0.7 at 2235 psia is void 0.93 --
+   * past that pressure's 0.855 dryout void, under the 0.953 a 7 MPa core would be judged at */
+  var H_HI = W.h_f(15.41) + 0.7 * (W.h_g(15.41) - W.h_f(15.41));
+  var uHiP = { sys: S.createPlant({ h: H_HI, P: 15.41, mdot: S.PUMP.mdot_rated, omega: 0, pumpTripped: true }),
+               rx: R.createReactor({ P: 0.012, coolTemp_c: 286 }), B: 1200 };
+  var rHiP = rideRx(uHiP, 600, 0.1), uHiWant = F.uncoveredFrac(1, W.voidFraction(H_HI, 15.41), 15.41);
+  ckT('...a driven core past dryout AT ITS OWN PRESSURE is partly uncovered (2235 psia, void 0.93)',
+      uHiWant > 0.3 && uHiWant < 0.8 && Math.abs(rHiP.core_uncovered - uHiWant) < 0.02,
+      'uncovered ' + rHiP.core_uncovered.toFixed(3) + ' against the law\'s ' + uHiWant.toFixed(3));
   var uPump = stalled(2900, S.PUMP.mdot_rated), rPump = rideRx(uPump, 600, 0.1);
-  ckT('a DRIVEN loop of steam uncovers nothing: the fuel is handed 0, and its peak is its one node',
-      rPump.core_uncovered === 0 && uPump.rx.fuel.u === 0, 'uncovered ' + rPump.core_uncovered);
   var uStall = stalled(2900, 0), rStall = rideRx(uStall, 600, 0.1);
+  ckT('a DRIVEN loop of steam is uncovered end to end: no liquid, no froth (#947; the settled level, 600 s on)',
+      rPump.core_uncovered > 0.98, 'uncovered ' + rPump.core_uncovered.toFixed(4));
+  ckT('...and its dry length is cooled by the vapour the pumps drive past it, not left to the boil-off',
+      /* the fixture's steam is 30 degC superheated (316 degC) and its rods start at 286: a dry length
+       * the driven steam reaches is pulled onto the coolant; one left to a boil-off of nearly nothing
+       * (this fixture's decay heat is 0.03 %) stays where it started. MEASURED: 316.1 vs 306.3 degC. */
+      Math.abs(rPump.T_clad_c - rPump.coolTemp_c) < 1 && Math.abs(rStall.T_clad_c - rStall.coolTemp_c) > 5,
+      'cladding ' + rPump.T_clad_c.toFixed(1) + ' degC driven, ' + rStall.T_clad_c.toFixed(1) + ' stalled, steam ' + rPump.coolTemp_c.toFixed(1));
   ckT('a STALLED loop over a dry core hands the fuel a core uncovered end to end (the settled level, 600 s on)',
       rStall.core_uncovered > 0.98, 'uncovered ' + rStall.core_uncovered.toFixed(4));
   ckT('...and the peak cladding it reports is the uncovered region\'s, climbing on decay heat alone',
       rStall.T_clad_c > 286 + 20 && rStall.T_clad_c === uStall.rx.fuel.T_clad_hot_c,
       rStall.T_clad_c.toFixed(0) + ' degC after 600 s at this fixture\'s low power, coolant 286');
   /* a plant that WAS driven and then stalls: the flow is judged over `froth_flow.tau_s` and the level
-   * settles over `level_tau_s`, so the split neither jumps at the trip nor lags for ever */
-  var uEarly = stalled(2900, S.PUMP.mdot_rated); rideRx(uEarly, 30, 0.1);
+   * settles over `level_tau_s`, so the split neither jumps at the trip nor lags for ever.
+   * RE-STATED 2026-12-21 (#947): on the two-phase fixture, because a driven core of steam is now
+   * uncovered before the stall; the settled target is the stalled law at that void (0.79). */
+  var uEarly = stalled(H_MIX, S.PUMP.mdot_rated); rideRx(uEarly, 30, 0.1);
   uEarly.sys.mdot_loop = 0;
+  var uTarget = F.uncoveredFrac(0, W.voidFraction(H_MIX, 7.0), 7.0);
   var rAt60 = rideRx(uEarly, 60, 0.1).core_uncovered, rAt360 = rideRx(uEarly, 300, 0.1).core_uncovered,
       rAt1500 = rideRx(uEarly, 1140, 0.1).core_uncovered;
-  ckT('the level SETTLES rather than jumping: nothing uncovered a minute after the stall, part of the core at six, all of it by twenty-five',
-      rAt60 === 0 && rAt360 > 0.05 && rAt360 < 0.9 && rAt1500 > 0.98,
-      'uncovered ' + rAt60.toFixed(3) + ' at 60 s, ' + rAt360.toFixed(3) + ' at 360 s, ' + rAt1500.toFixed(3) + ' at 1500 s');
+  ckT('the level SETTLES rather than jumping: nothing uncovered a minute after the stall, part of it at six, all the stalled law asks by twenty-five',
+      rAt60 === 0 && rAt360 > 0.05 && rAt360 < 0.9 * uTarget && Math.abs(rAt1500 - uTarget) < 0.02 && uTarget > 0.7,
+      'uncovered ' + rAt60.toFixed(3) + ' at 60 s, ' + rAt360.toFixed(3) + ' at 360 s, ' + rAt1500.toFixed(3) + ' at 1500 s (target ' + uTarget.toFixed(3) + ')');
   /* a surge is not a restored circulation: 5 s of rated flow through the settled, stalled core */
   uStall.sys.mdot_loop = S.PUMP.mdot_rated; var rSurge = rideRx(uStall, 5, 0.1);
   ckT('a five-second surge of flow does not re-cover the core: the flow is judged over time',
@@ -805,6 +832,10 @@ var MUTATIONS = [
    '      rodGroups:  drivers.rodGroups,', '      rodGroups:  null,'],
   ['the reported split collapses — fission reported as total',
    '      core_heat_pct:  kr.Q_total_frac * 100,', '      core_heat_pct:  kr.power * 100,'],
+  ['#947: the driven vapour never reaches the dry length (boil-off only, pumps running)',
+   'steamFrac = sepS * steamFrac + (1 - sepS) * (vapF > steamFrac ? vapF : steamFrac);', ''],
+  ['#947: the pressure never reaches the coverage law (dryout void judged at 7 MPa)',
+   'F.uncoveredFrac(fuelS.f_sep, reg.voidFrac, reg.P_MPa)', 'F.uncoveredFrac(fuelS.f_sep, reg.voidFrac)'],
   ['the rating is wrong, so every power is scaled',
    '  var RATED_THERMAL_KW = 300000;', '  var RATED_THERMAL_KW = 400000;'],
   /* CONSTRUCTION */

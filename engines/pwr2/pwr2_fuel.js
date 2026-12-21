@@ -242,7 +242,29 @@
            'numbers: [open] the two flow fractions between which separation goes from complete ' +
            'to none. MEASURED on this plant, for scale: pumps running on a fully voided loop ' +
            'carry 5.6 % of rated at their lowest, two-phase natural circulation with the leak ' +
-           'isolated 3.3-5 %, a stalled loop under 1 %. The band sits between the last two.'
+           'isolated 3.3-5 %, a stalled loop under 1 %. The band sits between the last two. ' +
+           'SINCE #947 (2026-12-21) the driven side is NOT "covered whatever the void": a froth ' +
+           'covers a rod only while there is liquid in it to froth -- the history says "a mixture ' +
+           'of steam and liquid water was pumped through the core, and that flow effectively cooled ' +
+           'it" (NUREG/CR-1250 Vol. II Pt 2, II.A) -- see `dryout_quality`.'
+    },
+    dryout_quality: {
+      value: 0.5,                  /* flowing-mixture quality */
+      why: 'Where a DRIVEN core runs out of froth (#947). With the pumps sweeping the phases ' +
+           'together the mixture spans the whole core, so a rod is wet until the flowing mixture ' +
+           'has too little liquid left to keep a film on it -- dryout, after which the rod sees ' +
+           'steam (with droplets) and is cooled as the uncovered length is: by the vapour that ' +
+           'flows past it. MEASURED before the fix (hot_full_power, loss of all feed + AFW, seed ' +
+           '42): core void 1.000 from 80 min, pump flow 4-13 %, published uncovered 0 for 90 ' +
+           'minutes while the cladding climbed 698 -> 1,607 degF. The quality is converted to the ' +
+           'core node\'s own homogeneous void at the current pressure (Layer 0 voidFraction), so ' +
+           'the threshold is 0.853 at 2,248 psia, 0.953 at 1,015, 0.994 at 145. [open] UNSOURCED: ' +
+           'the corpus has the mechanism (WCOBRA/TRAC, ML050910161: "low heat transfer downstream ' +
+           'of the dryout point") and no critical quality for this regime; 0.5 is a mid-range ' +
+           'value for low-mass-flux annular dryout. DIRECTION: the homogeneous mapping ignores ' +
+           'slip, so a real core at the same void holds less vapour by mass -- this errs toward ' +
+           'LATER dryout. Only the published flag and the uncovered split move; below the threshold ' +
+           'every number is what it was.'
     },
     level_tau_s: {
       value: 120,                  /* s */
@@ -437,17 +459,34 @@
     return f < 1 ? f : 1;                    /* degrade only — see the cap note above */
   }
 
-  /* uncoveredFrac(flowFrac, voidFrac) -> 0..1, the fraction of the fuel's length above the mixture.
-   * separation(flow) * swell(void): both factors are 0 at power and the product is EXACTLY 0
-   * whenever the loop flow is above `froth_flow.hi` or the core void is below `swell_void`. */
-  function uncoveredFrac(flowFrac, voidFrac) {
+  /* separation(flowFrac) -> 1 with the loop stalled (the phases settle), 0 with it driven (`froth_flow`). */
+  function separation(flowFrac) {
+    var f = flowFrac > 0 ? flowFrac : 0, lo = OPEN.froth_flow.lo, hi = OPEN.froth_flow.hi;
+    return f >= hi ? 0 : (f <= lo ? 1 : (hi - f) / (hi - lo));
+  }
+  /* dryoutVoid(P) -> the core node's homogeneous void at `dryout_quality`, never below `swell_void`. */
+  function dryoutVoid(P_MPa) {
+    var P = P_MPa > 0 ? P_MPa : 7.0, a0 = OPEN.swell_void.value;
+    var hf = W.h_f(P), vd = W.voidFraction(hf + OPEN.dryout_quality.value * (W.h_g(P) - hf), P);
+    return vd > a0 && vd < 1 ? vd : (vd >= 1 ? 1 : a0);
+  }
+  /* uncoveredFrac(flowFrac, voidFrac, P_MPa) -> 0..1, the fraction of the fuel's length above the mixture.
+   *   sep * swell(void from `swell_void`)  +  (1 - sep) * dryout(void from `dryoutVoid(P)`)
+   * The stalled term is the pre-#947 law unchanged; the driven term is what #947 added: a pumped
+   * froth covers the rods until it runs out of liquid, not whatever the void. EXACTLY 0 at power
+   * and wherever the void is below `swell_void`; bit-identical to the old law wherever the void is
+   * at or below the dryout void. P absent: 7 MPa (Layer 4 fixtures). */
+  function uncoveredFrac(flowFrac, voidFrac, P_MPa) {
     var v = voidFrac < 0 ? 0 : (voidFrac > 1 ? 1 : voidFrac);
     var a0 = OPEN.swell_void.value;
     if (!(v > a0)) return 0;
-    var f = flowFrac > 0 ? flowFrac : 0, lo = OPEN.froth_flow.lo, hi = OPEN.froth_flow.hi;
-    if (f >= hi) return 0;
-    var sep = f <= lo ? 1 : (hi - f) / (hi - lo);
-    return sep * (v - a0) / (1 - a0);
+    var sep = separation(flowFrac), u = 0;
+    if (sep > 0) u = sep * (v - a0) / (1 - a0);
+    if (sep < 1) {
+      var vd = dryoutVoid(P_MPa);
+      if (v > vd) u += (1 - sep) * (v - vd) / (1 - vd);
+    }
+    return u > 1 ? 1 : u;
   }
 
   function filmCoefficient(flowFrac, voidFrac, superheat_c, P_MPa) {
@@ -873,7 +912,7 @@
     cp_uo2: cp_uo2, k_uo2: k_uo2,
     deriveGeometry: deriveGeometry, conductance: conductance,
     MDOT_RATED_KGS: MDOT_RATED_KGS, H_NUMERIC_FLOOR: H_NUMERIC_FLOOR, DEBRIS_QUENCH_KW: DEBRIS_QUENCH_KW,
-    filmCoefficient: filmCoefficient, uncoveredFrac: uncoveredFrac, superheatFactor: superheatFactor, advance2: advance2,
+    filmCoefficient: filmCoefficient, uncoveredFrac: uncoveredFrac, separation: separation, dryoutVoid: dryoutVoid, superheatFactor: superheatFactor, advance2: advance2,
     steadyFuelTemp: steadyFuelTemp, steadyCladTemp: steadyCladTemp,
     createFuel: createFuel, stepFuel: stepFuel
   };

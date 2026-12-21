@@ -74,7 +74,7 @@ function ride(P, press_f, dt, noAcc) {
 var LADDER = [700, 900, 1100, 1300, 1500, 1900];
 if (process.argv[2] === '--mutant-ride') {
   var MP = boot(true);
-  console.log('MUTANT ' + JSON.stringify([900].map(function (f) { return ride(MP, f, 0.02, true).saved; })));
+  console.log('MUTANT ' + JSON.stringify([1100].map(function (f) { return ride(MP, f, 0.02, true).saved; })));
   process.exit(0);
 }
 
@@ -113,7 +113,11 @@ if (process.argv.indexOf('--no-mutations') === -1) {
   var ms = m ? JSON.parse(m[1]) : null;
   /* graded with the accumulators isolated, where the term is the whole difference: lost on six of six one-ulp-off maths libraries. Not on
    * whether the full ladder goes backward, which is the platform's last bit (one of four such libraries went forward). */
-  ckT('INJECTION: without the boundary term in the junction walk, accumulators isolated, 900 degF (saved above) is LOST', !!ms && ms.join() === 'false', out.trim());
+  /* RUNG MOVED 900 -> 1100 2026-12-21 (#947), ADJUDICATED (HR10), MEASURED: the driven-core dryout law credits the vapour a circulating
+   * flow carries past a dry length, and the mutant's restart circulates -- mutant, isolated: 700 saved (1,342), 900 saved (1,619), 1,100
+   * LOST (2,200); before #947 900 was lost (2,200). The clean run, isolated, saves 1,100 at 1,925 (the check above), so 1,100 is the rung
+   * where the term is still the whole difference. */
+  ckT('INJECTION: without the boundary term in the junction walk, accumulators isolated, 1,100 degF (saved above) is LOST', !!ms && ms.join() === 'false', out.trim());
 }
 console.log('  run_pwr2_refill: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
 process.exit(fail ? 1 : 0);
