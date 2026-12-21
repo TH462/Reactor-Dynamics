@@ -429,6 +429,7 @@
     this._prevScrammed = false;
     this._prevWouldTrip = false;
     this._prevSpeedHold = null;
+    this._handBackAuthoredSpeed();     // a beat's fast-forward does not outlive its scenario (#913)
     this._prevFailureIds = null;
     this.broadcastMs = NORMAL_MS;
     this.checkpoints = [];             // a fresh plant invalidates the rewind ring
@@ -961,6 +962,16 @@
     this.timeAcceleration = v;
     this._applyTier();
     return null;
+  };
+  /* A SCENARIO'S SPEED ENDS WITH THE SCENARIO (#913). A beat-authored speed above 1x carries `_authoredSpeed`, which
+   * disarms the alarm attention stop. Reset and stop_scenario / stop_follow left both in place, so free play inherited
+   * the 60x and a new alarm no longer dropped the clock (audit #839 F5: 39 s to the trip against 6 s). Hand the clock
+   * back to 1x with the stop armed. A speed the PLAYER pressed is his and stays (#691 keeps the rung across a pause). */
+  SimulationService.prototype._handBackAuthoredSpeed = function () {
+    if (!this._authoredSpeed) return;
+    this.timeAcceleration = 1.0;
+    this._authoredSpeed = false;
+    this._applyTier();
   };
   // Derive the tier from the state — the ONE place `_dt` is written.
   SimulationService.prototype._applyTier = function () {
@@ -1843,6 +1854,7 @@
         this.checkpoints = [];
         this._rewindCursor = null;
         this._lastSandboxCpMs = null;   // free play resumes — lay slot 0 on the next tick
+        this._handBackAuthoredSpeed();  // #913
         var snap2 = this._assembleWithInstructor();
         this._broadcast(snap2);
         return snap2;
