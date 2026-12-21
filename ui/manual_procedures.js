@@ -1034,7 +1034,7 @@
            * `heater_auto_watch` route in run_walkthrough_routes. */
           watch: [{ id: 'heatup.heater_auto', from: 3, until: 10, p: 'heater_auto', op: '>', v: 0, grace_s: 20,
                     kind: 'fixable', fix: 'Press AUTO under HEATER', hl: ['Pressurizer Heater — Auto'],
-                    say: { learning: 'The heaters are off, so pressure cannot climb and the water will boil once it is hot enough.',
+                    say: { learning: 'The heaters are not in AUTO, so nothing keeps PRIMARY PRESSURE in step with the heat-up.',
                            industry: 'PZR heaters not in AUTO; RCS pressure will not follow the heatup.' } },
                   /* WATCHDOG_SPEC §8 (corrected 2026-12-20). SUBCOOLED is `fixable`, not `rewind`: AUTO under HEATER recovers a boiling plant, faster
                    * than a Rewind in every case measured (#965 round 2). It arms when step 8 is checked off, so it is the watch still live in
