@@ -122,6 +122,15 @@
    *     accepted all 35 and did nothing with any of them (measured: `_applyFailure` runs only
    *     over the numeric SOURCE loop, and `_copyStatus` overwrites the reading unconditionally
    *     afterwards). Making them accept here would ship a 35-wide dark wire to match. */
+  /* ONE FLOW SIGNAL, TWO IDS (#849). The board's `rcs_flow` and the RPS's `loop_flow` are the
+   * SAME transmitter: WTSM 3.2 (ML11223A213), *"Reactor coolant flow is measured by elbow flow
+   * monitors ... This flow signal is used for indication and protection."* The board id used to
+   * be mirror-only, so failing it froze a gauge the RPS never read (MEASURED, audit #832 F10:
+   * rcs_flow fail_low at Hot Full Power, board 100.5 -> 100.5 %, no actuation; loop_flow
+   * fail_low, lo_flow trip at 1.10 s). A board id here routes to its plant transmitter, and the
+   * gauge shows that transmitter's failed reading (`failed_readings`, #899). */
+  var BOARD_TWIN = { rcs_flow: 'loop_flow' };
+  var TWIN_OF_INTERNAL = { loop_flow: 'rcs_flow' };
   function boardNumericChannel(id) {
     var sp = root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.instruments;
     return !!(sp && typeof id === 'string' && sp[id]);
@@ -1125,6 +1134,7 @@
        * failure defs send `stuck_value`; reading only the latter dropped every typed
        * freeze-at value from the panel. */
       var id = c.instrument_id !== undefined ? c.instrument_id : c.instrument;
+      if (typeof id === 'string' && BOARD_TWIN[id]) id = BOARD_TWIN[id];   /* #849 */
       /* AN UNKNOWN MODE IS REFUSED (#899): it used to fall through to 'stuck', so a typo froze
        * the channel and reported success. */
       if (['stuck', 'drift', 'noisy', 'dead', 'fail_low', 'fail_high'].indexOf(c.mode) < 0) {
@@ -1145,6 +1155,7 @@
     },
     clear_instrument_failure: function (e, c) {
       var cid = c.instrument_id !== undefined ? c.instrument_id : c.instrument;
+      if (typeof cid === 'string' && BOARD_TWIN[cid]) cid = BOARD_TWIN[cid];   /* #849 */
       /* mirror-only — the mirror clears it. Same set as the failure side (#563 item 1); a
        * per-id clear on a channel the engine never knew about would throw on the way out. */
       if (typeof cid === 'string' && !e.ins.channels[cid] && boardNumericChannel(cid)) return;
@@ -1479,8 +1490,9 @@
       if (def && def.type === 'instrument') {
         /* mirror-only channels (#507 wave 6): the internal table cannot host porv_indicator,
          * so its restore — like its injection — is the applyCommand mirror's alone */
-        if (e.ins.channels[def.instrument_id]) {
-          EN.command(e, 'instrument_restore', def.instrument_id);
+        var rid = BOARD_TWIN[def.instrument_id] || def.instrument_id;   /* #849 */
+        if (e.ins.channels[rid]) {
+          EN.command(e, 'instrument_restore', rid);
         }
       }
       else if (c.failure_id === 'stuck_porv_open') EN.command(e, 'porv_stick', false);
@@ -1679,7 +1691,10 @@
     var fr = this._frScratch || (this._frScratch = {}), k;
     if (this._frHas) { for (k in fr) delete fr[k]; this._frHas = false; }
     var fl = e.ins.failure;
-    for (k in fl) if (Object.prototype.hasOwnProperty.call(fl, k) && fl[k]) { fr[k] = e.ins.reading[k]; this._frHas = true; }
+    for (k in fl) if (Object.prototype.hasOwnProperty.call(fl, k) && fl[k]) {
+      fr[TWIN_OF_INTERNAL[k] || k] = e.ins.reading[k];   /* #849: the board id shows its transmitter */
+      this._frHas = true;
+    }
     ex.failed_readings = fr;
     var st = this.instruments.specs.status;
     for (var i = 0; i < st.length; i++) ex[st[i]] = ts[st[i]];
@@ -2152,7 +2167,9 @@
       }
       if (f.id === 'ir_high_flux') {
         irAsserted = f.asserted === true;
-        if (typeof f.setpoint === 'number') spIr = f.setpoint * 100;
+        /* the row is in AMPS since #844 (it reads the IR channel); the card caption is in
+         * percent current equivalent, so publish the constant it came from */
+        spIr = root.RD.pwr2.protection.IR_TRIP.frac * 100;
       }
     });
     /* the P-11 pair (#507 wave 10): same surface, the pwr1 board ids, the engine's own
@@ -2332,7 +2349,7 @@
     if (eng.runaway) out.push('continuous_rod_withdrawal');
     if (eng.cwi) out.push('cold_water_injection');   /* the settings object IS the seat */
     var f = eng.ins.failure;
-    Object.keys(f).forEach(function (id) { if (f[id]) out.push('instrument:' + id); });
+    Object.keys(f).forEach(function (id) { if (f[id]) out.push('instrument:' + (TWIN_OF_INTERNAL[id] || id)); });
     return out;
   }
 
@@ -2343,7 +2360,7 @@
     var f = this.eng.ins.failure;
     var sf = this.instruments && this.instruments.failed;
     if (sf) Object.keys(sf).forEach(function (id) {
-      if (sf[id] && !f[id]) out.push('instrument:' + id);
+      if (sf[id] && !f[BOARD_TWIN[id] || id]) out.push('instrument:' + id);
     });
     return out;
   };
@@ -2762,7 +2779,10 @@
    * (rcs_flow, boron_analyzer, porv_indicator...), which have no twin to read. */
   PWR2Engine.prototype._mirrorInstr = function (cmd) {
     var a = cmd.action, sIns = this.instruments;
-    function idOf(c) { return c.instrument_id !== undefined ? c.instrument_id : c.instrument; }
+    function idOf(c) {
+      var i = c.instrument_id !== undefined ? c.instrument_id : c.instrument;
+      return (typeof i === 'string' && TWIN_OF_INTERNAL[i]) || i;   /* #849: flag the board id */
+    }
     if (a === 'set_instrument_failure') {
       var id = idOf(cmd), mode = cmd.mode;
       var mval = cmd.stuck_value !== undefined ? cmd.stuck_value : cmd.value;

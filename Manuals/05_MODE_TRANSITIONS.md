@@ -372,7 +372,7 @@ IR ≥ 1e-10 A (P-6) → confirm INTER RANGE is reading, then **block SR HIGH FL
 
 Above **P-10 (8 %)** — already Mode 1, At Power — block **IR high (25 %)** first, then **PR low setpoint (35 %)**. Two separate presses; the IR one also clears the 20 % rod stop. Both auto-reinstate below P-10.
 
-**Take them with power comfortably above 10 %, not at 8 %.** The permissive is graded on the indicated power-range channel, which carries about ± 0.3 % with no 2-of-4 coincidence behind it, so a block taken just over 8 % is revoked within seconds: measured, one press survives **1 s at 8.19 % power, 4 s at 8.72 %, 105 s at 9.10 %, and indefinitely from 9.36 %**. Below the permissive the BLOCK control does not accept the press at all; above it the press is always accepted and it is the block that does not hold.
+**Take them with power comfortably above 10 %, not at 8 %.** The BLOCK control is graded on the indicated power-range channel, which carries about ± 0.3 % with no 2-of-4 coincidence behind it, so just over 8 % the press can be refused on a noise dip. Once taken, a block holds while true power stays above 8 %: the plant takes it away only when the power range reads under 8 % for 2.0 s AND the intermediate range agrees. Measured on the full plant, three instrument seeds: one press held a 30 min (1800 s) ride at **8.19 %, 8.72 %, 9.10 % and 9.36 %** on every seed; a load reduction from 8.72 % took both blocks away at **7.38 %** true power.
 
 ### PWR-T15 — Learning ↔ Realistic display
 

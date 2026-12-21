@@ -2857,7 +2857,9 @@ function runSuite(RD, rec, quiet, only) {
    * check is asserting the change). Without it the re-timed half passes on the defect too. */
   var engR2 = EN.createEngine({ initial_state: 'hot_zero_power' });
   EN.step(engR2, DT);
-  EN.command(engR2, 'low_flux_block', true);
+  /* a request STANDING from above P-10 (since #848 the door refuses one taken below it — the
+   * claim here is the automatic revoke, which needs no door) */
+  engR2.pt.blockLowFlux = true;
   var reqAt = engR2.pt.blockLowFlux;
   EN.step(engR2, DT);
   var afterOne = engR2.pt.blockLowFlux;
@@ -3221,6 +3223,16 @@ function runSuite(RD, rec, quiet, only) {
   }
   ckT('the low-pressure trip block is REFUSED in words at 50 % power and taken at 5 % (#842)',
       /BLOCKED above 8% reactor power/.test(tryBlock(50)) && tryBlock(5) === 'taken', tryBlock(50));
+  /* THE P-10 PAIR'S DOORS (#848): engaging either below P-10 is REFUSED on the indicated power
+   * range (it used to be accepted and stood 2.0 s on a fresh plant before the revoke). */
+  function tryP10(cmd, power) {
+    var e = EN.createEngine({}); e.ins.reading.power_range = power;
+    try { EN.command(e, cmd, true); return 'taken'; } catch (eB) { return eB.message; }
+  }
+  ckT('the low-flux and IR trip blocks are REFUSED in words below P-10 and taken above it (#848)',
+      ['low_flux_block', 'ir_high_block'].every(function (c) {
+        return /BLOCKED below P-10/.test(tryP10(c, 5)) && tryP10(c, 12) === 'taken'; }),
+      tryP10('low_flux_block', 5) + ' | ' + tryP10('ir_high_block', 5));
 
   /* ---- MODE 4's SECONDARY IS REAL (#539) -------------------------------------------------
    * Both checks assert the EFFECT — kilograms into the vessel, kilograms out of the valve —
@@ -4256,6 +4268,10 @@ var MUTATIONS = [
   ['the low-pressure block is accepted at power again (#842)',
    '          if (eng.ins.reading.power_range >= PT.P7.frac * 100) {',
    '          if (false) {', { grp: 'N' }],
+  ['the low-flux trip block is accepted below P-10 again (#848)',
+   "        if (value) refuseBelowP10('low-flux trip block');", '', { grp: 'N' }],
+  ['the IR trip block is accepted below P-10 again (#848)',
+   "        if (value) refuseBelowP10('intermediate-range trip block');", '', { grp: 'N' }],
   ['the P-11 engage refusal is severed on the SI block (an at-power bypass)',
    "          if (pInd2 >= PT.P11.mpa) {",
    '          if (false) {', { grp: 'N' }],

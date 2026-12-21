@@ -1712,7 +1712,7 @@
     // GREEN NOW MEANS "READ THIS ONE" (#598 item 8), and for this channel it is the whole
     // change rather than a refinement. Coloured by trip proximity, the intermediate range read
     // GREEN at cold shutdown on 1.0e-11 A — the bottom of its own scale, an instrument not yet
-    // on line — and drew hot full power's 2.0e-3 A, PEGGED at its range top and four decades
+    // on line — and drew hot full power's 2.0e-3 A (2.5e-3 A since #844 moved the top), PEGGED at its range top and four decades
     // past anything worth reading, as an ordinary live indication. Both measured. The band is
     // the plant's own P-6..P-10 pair (see pwr2_true_state); a plant that does not publish it
     // keeps the old trip-proximity colouring exactly.

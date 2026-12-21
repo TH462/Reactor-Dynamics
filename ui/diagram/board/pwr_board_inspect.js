@@ -217,7 +217,7 @@
       'takes over at P-10, 8 % rated. The indication is green over exactly that span and grey ' +
       'outside it.', CI, '4.3'),
     imro6rctcgm: e('Intermediate Range indication',
-      'Intermediate-range detector current in amps — 1e-11 to 2e-3, logarithmic.',
+      'Intermediate-range detector current in amps — 1e-11 to 2.5e-3, logarithmic.',
       'Reads amps, not percent: the scale is logarithmic because flux is. Its high-flux trip is one ' +
       'of the two blocked deliberately during a startup, since a normal ascent walks straight ' +
       'through the setpoint below P-10. GREEN means this is the range to be reading — from P-6 ' +
