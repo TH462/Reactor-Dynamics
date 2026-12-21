@@ -1008,9 +1008,20 @@ if (!NO_MUT) {
   routeArg = (process.argv.filter(function (a) { return /^--route=/.test(a); })[0] || '').slice(8);
   /* TWO PARTS (2026-12-17, CI run 50104653913 shard 6 timed out at 45 min): this runner took 2,111 s on CI against a 1,890 s
    * shard budget (run_ci_shards), all but ~30 s of it the mutation children. Part A (this file) and part B
-   * (run_pwr2_simplified_b.js) each run every check and every other mutation; --all runs the unsplit whole. */
-  var PART = globalThis.__SIMP_PART === 1 ? 1 : 0, ALL = process.argv.indexOf('--all') >= 0;
-  var MSEL = MUTATIONS.map(function (m, i) { return i; }).filter(function (i) { return (ALL || routeArg || i % 2 === PART) && (!routeArg || MUTATIONS[i][0].indexOf(routeArg) >= 0); });
+   * (run_pwr2_simplified_b.js) each run every check and every other mutation; --all runs the unsplit whole. Re-split in
+   * THREE 2026-12-20 (part C: run_pwr2_simplified_c.js, __SIMP_PART 2). */
+  var NPARTS = 3, PART = (globalThis.__SIMP_PART | 0) % NPARTS, ALL = process.argv.indexOf('--all') >= 0;
+  /* THREE PARTS (2026-12-20, CI run 50713739132: part B 1,907 s over the 1,890 s line): index % 3, parts A/B/C. */
+  var MSEL = MUTATIONS.map(function (m, i) { return i; }).filter(function (i) { return (ALL || routeArg || i % NPARTS === PART) && (!routeArg || MUTATIONS[i][0].indexOf(routeArg) >= 0); });
+  /* PARTITION GUARD: the three parts' selections must cover every mutation exactly once, or a mutation silently stops running. */
+  (function () {
+    var seen = MUTATIONS.map(function () { return 0; });
+    for (var pp = 0; pp < NPARTS; pp++) MUTATIONS.forEach(function (m, i) { if (i % NPARTS === pp) seen[i]++; });
+    var bad = seen.map(function (c, i) { return c === 1 ? -1 : i; }).filter(function (i) { return i >= 0; });
+    var nSel = 0; for (var q = 0; q < NPARTS; q++) nSel += MUTATIONS.filter(function (m, i) { return i % NPARTS === q; }).length;
+    if (process.env.RD_SIMP_DROPONE) nSel--;   /* injection: pretend one mutation fell out of the selection */
+    if (bad.length || nSel !== MUTATIONS.length) throw new Error('simplified mutation partition not exact: ' + nSel + ' selected of ' + MUTATIONS.length + ', bad ' + bad.join(','));
+  })();
   console.log('  ' + MSEL.length + ' runs, ' + POOL + ' at a time');
   if (!MSEL.length) { console.log('  no mutation matches --route=' + routeArg); process.exit(1); }
   var codes = {}, next = 0;
@@ -1036,7 +1047,7 @@ if (!NO_MUT) {
 }
 function finish() {
   console.log('\n' + '='.repeat(74));
-  console.log('  run_pwr2_simplified' + (globalThis.__SIMP_PART === 1 ? '_b' : '') + ': ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
+  console.log('  run_pwr2_simplified' + (['', '_b', '_c'][(globalThis.__SIMP_PART | 0) % 3]) + ': ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
   console.log('='.repeat(74) + '\n');
   if (routeArg) console.log('--route: a filtered run. Forced non-zero; never a baseline.');
   process.exit(nFail > 0 || NO_MUT || routeArg ? 1 : 0);
