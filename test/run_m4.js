@@ -160,6 +160,30 @@ T.push(test('Alarm lifecycle — clear → unack → ack → clear', function (c
   ck('condition clears → clear', s.alarm('high_tavg').state, s.alarm('high_tavg').state === 'clear', 'clear');
 }));
 
+T.push(test('SG PRESS HI RESET DIFFERENTIAL (#565) — in at the setpoint, out only under the clear line', function (ck) {
+  // MEASURED full stack before the fix (loss of offsite power then a scram, so the atmospheric relief
+  // valve holds the header across the 7.33 MPa setpoint for the first half hour): 52-92 transitions
+  // in 30 min over seeds 1/7/99/4242, half of them re-lighting unacknowledged. With the 7.31 MPa clear
+  // line: 2-4. Driven through a STUCK instrument so the condition is exact (the dropout-delay suite's
+  // reasoning above): a header between the clear line and the setpoint must keep a lit tile lit.
+  var row = RD.PWR_CONTROL.protection.alarms.filter(function (a) { return a.id === 'sg_press_high'; })[0];
+  ck('the row declares a clear line under its setpoint', row && row.clears_below,
+    !!row && row.clears_below != null && row.clears_below < row.setpoint, '< ' + (row && row.setpoint));
+  var s = new Stack('hot_full_power');
+  s.run(1);
+  s.cmd({ action: 'set_instrument_failure', instrument_id: 'steam_pressure', mode: 'stuck', value: 7.34 });
+  s.run(1);
+  ck('over the setpoint it lights', s.alarm('sg_press_high').state, s.alarm('sg_press_high').state !== 'clear', 'lit');
+  s.cmd({ action: 'set_instrument_failure', instrument_id: 'steam_pressure', mode: 'stuck', value: 7.32 });
+  s.run(5);
+  ck('back under the setpoint but over the clear line, it STAYS lit (no dropout on noise)', s.alarm('sg_press_high').state,
+    s.alarm('sg_press_high').state !== 'clear', 'lit');
+  s.cmd({ action: 'set_instrument_failure', instrument_id: 'steam_pressure', mode: 'stuck', value: 7.30 });
+  s.run(RD.PWR_CONTROL.protection.alarm_min_on_s + 1);
+  ck('under the clear line it drops out after the hold', s.alarm('sg_press_high').state,
+    s.alarm('sg_press_high').state === 'clear', 'clear');
+}));
+
 T.push(test('Alarm DROPOUT DELAY — chatter is coalesced, a real recovery still clears', function (ck) {
   // The defect this guards, MEASURED full stack before the fix: an instrument sitting ON its
   // setpoint chattered at the evaluation cadence — charging_high did 2135 transitions in ten
