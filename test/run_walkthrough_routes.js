@@ -3250,7 +3250,8 @@ function verdicts(r) {
      * half) every warning or critical a no-note step newly raises on the typical route is red. A SEPARATE check, not folded into
      * `named_alarms`, so a tracked red here (heat-up step 1's 2-s Reactor Coolant Pump Trip, see BASELINES) cannot blind that
      * check's injections. MEASURED at build, typical seed 42 + chains seeds 42/7/4242: heat-up 1 rcp_trip (+5 s, cleared +7 s, a
-     * board defect, left red) and shutdown 1 reactor_trip + turbine_trip (+30 s, the scram; Ginna UFSAR ch10 ML20339A040, turbine
+     * board defect: the held RCPs SECURED tile re-classified critical during its dropout hold; FIXED 2026-12-21 lane/grade,
+     * control_kernel alarmHeldClass, now 0 raised) and shutdown 1 reactor_trip + turbine_trip (+30 s, the scram; Ginna UFSAR ch10 ML20339A040, turbine
      * solenoid trip "1. Reactor trip (from trip breakers)": named in the note). INJECTION shutdown_1_trip_unnamed. */
     if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) { var wcBad = [], wcN = 0;
       (r.steps || []).forEach(function (st) { if (st.named) return; wcN++;
