@@ -1220,10 +1220,10 @@ var MUTATIONS = [
    * cut without it). #860 moved hot pump heat -89 kW and seed 42's mutant set no longer reaches 103 % (MEASURED, no cut); seeds 1-13, 99,
    * 123 swept on the new plant: seeds 2 and 4 cut (3 asked, 2 got, 101.5 / 101.4 %), the rest none. Seed 4 bites on BOTH plants: develop
    * de1e43eb mutant cut 2 -> 1 at 101.5 %; unmutated seed 4 on this plant cuts nothing. The typical route's own `pulls` stays on seed 42. */
-  { id: 'raise_9_set_at_full', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls', seed: 4,
-    why: 'raise power 9c without its one-tap clause above 101 %: a 2-tap WITHDRAW set at full load is cut by the 103 % rod stop (seed 4)',
-    mutate: function (P) { var n = 0; P.steps[8].accs.forEach(function (e) { var o = e.ask || ''; e.ask = o.replace(/ Above \d+ % REACTOR POWER, tap WITHDRAW once\./, ''); if (e.ask !== o) n++; });
-      if (n !== 1) throw new Error('raise_9_set_at_full: clause not found'); } },
+  /* raise_9_set_at_full RETIRED 2026-12-21 (#851). Once instrument noise follows the seed, the mutant (9c without its one-tap clause)
+   * reaches 102.23-102.86 % at step 9 against the 103 % rod stop on 12 seeds (1,2,3,4,5,7,13,42,99,123,2024,4242) and no pull is cut.
+   * Its old bites (2-4 of 15 seeds) were the shared noise stream, one ride counted as many. The clause stays in the text: it keeps
+   * 0.1-0.8 points of margin the player can lose by tapping late. Re-arm it if a plant change brings the step-9 peak to 103 %. */
   { id: 'raise_pace_old', leg: 'pwr_raise_power', route: 'literal_pace', expect: 'must_complete',
     why: 'raise power 4-9 with the pre-#963 set rule, "a plant-minute apart" and no "in one go": one tap a plant-minute trips the reactor in step 4',
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { var o = e.ask || '';
