@@ -295,6 +295,7 @@
     if (!this._internal && command.action === 'scram' && !this.rps.scrammed) {
       this.rps.scrammed = true;
       this.rps.last_trip_reason = 'manual scram';
+      this._manualLatch = true;   // a KERNEL latch: the engine-mirror erase below must not take it (#568 item 6)
     }
 
     // Manual override (M4b automation): an OPERATOR command listed in a channel's
@@ -410,13 +411,17 @@
     // Forward to the engine so its persistent effect takes hold (see seam note).
     // The layer-held and engine-applied severity must be the SAME number — a
     // defaulted severity used to forward 1.0 while the layer held default/max.
-    var fwd = { action: 'inject_failure', failure_id: id,
-                severity: sev != null ? sev : (command.severity != null ? command.severity : 1.0) };
+    /* EVERY FIELD OF THE OPERATOR'S COMMAND RIDES THROUGH (#568 item 2). The payload used to be rebuilt from
+     * three of them, which dropped `node` (read by pwr2_shell REHOMED.primary_leak) and anything a later
+     * engine door takes. The three computed fields override; the rest are the caller's. */
+    var fwd = Object.assign({}, command, { action: 'inject_failure', failure_id: id,
+                severity: sev != null ? sev : (command.severity != null ? command.severity : 1.0) });
+    delete fwd.params;
     if (params) fwd.params = Object.assign({}, params);
     this.engine.applyCommand(fwd);
     // LISTED ONLY ONCE THE PLANT TOOK IT (#895): an engine that refuses THROWS, and listing first
     // left a casualty on the Failures tab that the plant never had.
-    if (existing) { existing.severity = sev; if (params) existing.params = params; }   // re-inject = update (in place)
+    if (existing) { existing.severity = sev; if (params) existing.params = params; delete existing.engineRaised; }   // an operator inject owns the row   // re-inject = update (in place)
     else {
       var rec = { id: id, def: def, severity: sev };
       if (params) rec.params = params;
@@ -436,6 +441,13 @@
   ControlLayer.prototype.clearAllFailures = function () {
     var ids = this.activeFailures.map(function (f) { return f.id; });
     for (var i = 0; i < ids.length; i++) this.clearFailure(ids[i]);
+    /* THE ENGINE'S OWN SWEEP (#568 item 1). An engine that owns its protection (PWR2: empty trips list, the
+     * same guard as set_trip_block) keeps a register of its own, and its clear-all re-scans it layered, so a
+     * casualty the kernel never recorded (an instrument row, a break with no catalog def) goes too. The
+     * per-id clears above cannot reach what this list never held. Other plants never reach the forward. */
+    if (!(this.config.trips || []).length && this.engine && this.engine.applyCommand) {
+      this.engine.applyCommand({ action: 'clear_all_failures' });
+    }
     return null;
   };
 
@@ -468,6 +480,30 @@
   // has already been bitten by a second copy of it (#153: the service's PROTECTION_DT and
   // ops_harness's `evalEvery` are independent, so a plant can be certified on a cadence no
   // player produces). A kernel-side default would be a third.
+  /* TWO REGISTERS OF "WHAT IS WRONG" (#568 items 1 and 7). The kernel publishes the failures IT recorded; an engine that
+   * owns its protection (empty trips list, as above) detects its own casualties from plant state, and nothing joined the
+   * two, so a casualty the plant itself raised lit no Failures-tab row and could not be cleared from it. Each catalog
+   * id the engine reports that the kernel does not hold is ADOPTED (severity unknown: null), and an adopted row goes
+   * when the engine stops reporting it. A row the kernel injected is never dropped here (the engine may have no
+   * detector for it), and an id with no catalog def (a bare primary_leak, `instrument:*`) has no row to draw. */
+  ControlLayer.prototype._reconcileEngineFailures = function () {
+    if ((this.config.trips || []).length || !this.engine || !this.engine.getActiveFailures) return;
+    var ids;
+    try { ids = this.engine.getActiveFailures(); } catch (eAF) { return; }
+    if (!Array.isArray(ids)) return;
+    var cat = this.config.failures || {}, held = {}, i;
+    for (i = 0; i < this.activeFailures.length; i++) held[this.activeFailures[i].id] = this.activeFailures[i];
+    for (i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      if (typeof id === 'string' && cat[id] && !held[id]) {
+        this.activeFailures.push({ id: id, def: cat[id], severity: null, engineRaised: true });
+      }
+    }
+    var live = {};
+    for (i = 0; i < ids.length; i++) live[ids[i]] = true;
+    this.activeFailures = this.activeFailures.filter(function (f) { return !f.engineRaised || live[f.id]; });
+  };
+
   ControlLayer.prototype.evaluate = function (instruments, dt) {
     if (dt > 0) this._dtSeen = true;   // gates held_within_s aging — see the block comment
     // Sim-time accumulator for `held_within_s` latches and `lead_lag` filters (#408, #433).
@@ -483,6 +519,7 @@
      * the same guard as the set_trip_block forward above. */
     if (!(this.config.trips || []).length) {
       var engScram = this.lastInstruments.rps_scrammed === true;
+      if (engScram) this._manualLatch = false;   // the engine holds the trip now: its reading is the authority again
       if (engScram && !this.rps.scrammed) {
         this.rps.scrammed = true;
         var tc = null;
@@ -490,11 +527,15 @@
           try { tc = this.engine.getTripCause(); } catch (eTC) { tc = null; }
         }
         this.rps.last_trip_reason = tc || 'reactor trip';
-      } else if (!engScram && this.rps.scrammed) {
+      } else if (!engScram && this.rps.scrammed && !this._manualLatch) {
+        /* PROVENANCE (#568 item 6): erase only a latch the ENGINE'S reading raised. A manual-scram latch the engine has
+         * not (yet) echoed is the kernel's own and ends at reset_rps; erasing it here deleted it inside the evaluate()
+         * that followed the press, so no snapshot carried it (#546's second half). */
         this.rps.scrammed = false;
         this.rps.last_trip_reason = null;
       }
     }
+    this._reconcileEngineFailures();
     this._evalTrips(this.lastInstruments, dt);
     this._evalActuations(this.lastInstruments);
     this._evalInterlocks(this.lastInstruments);
@@ -613,6 +654,7 @@
     if (!truth.scrammed) {
       this.rps.scrammed = false;
       this.rps.last_trip_reason = null;
+      this._manualLatch = false;
       return null;
     }
     // The permissive said yes and the engine still refused. That is not an operator
@@ -1372,8 +1414,10 @@
       if (engTB && engTB.trip_block_status) Object.assign(status, engTB.trip_block_status);
     }
     return { scrammed: this.rps.scrammed, last_trip_reason: this.rps.last_trip_reason,
-             trip_blocks: Object.assign({}, this.tripBlocks,
-                                        engTB ? engTB.trip_blocks : null),
+             /* an engine-owned RPS publishes the ENGINE's blocks alone (#568 item 5): the kernel's copy is only ever
+              * restored from a save and nothing writes it back, so merging it under the engine's let a stale key
+              * stand against a plant that held no such block */
+             trip_blocks: engTB ? Object.assign({}, engTB.trip_blocks) : Object.assign({}, this.tripBlocks),
              manual_trip_blocks: Object.assign({}, this.manualTripBlocks),
              trip_block_status: status,
              /* the trip lines a board tile draws, from an engine-owned RPS (#556, #916) */
@@ -2245,6 +2289,7 @@
       activeFailures: this.activeFailures.map(function (f) {
         var o = { id: f.id, severity: f.severity };
         if (f.params) o.params = Object.assign({}, f.params);   /* absent in older saves: no params row existed */
+        if (f.engineRaised) o.engineRaised = true;               /* adopted from the engine's own register (#568) */
         return o;
       }),
       alarmStates: Object.assign({}, this.alarmStates),
@@ -2285,12 +2330,14 @@
   ControlLayer.prototype.loadState = function (st) {
     this.register = st.register;
     this.rps = { scrammed: st.rps.scrammed, last_trip_reason: st.rps.last_trip_reason };
+    this._manualLatch = false;   // a restored latch is the engine's to confirm (#568)
     this.activeFailures = [];
     for (var i = 0; i < st.activeFailures.length; i++) {
       var f = st.activeFailures[i], def = this.config.failures[f.id];
       if (def) {
         var rf = { id: f.id, def: def, severity: f.severity };
         if (f.params) rf.params = Object.assign({}, f.params);
+        if (f.engineRaised) rf.engineRaised = true;
         this.activeFailures.push(rf);
       }
     }

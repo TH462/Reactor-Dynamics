@@ -349,6 +349,14 @@ function runSuite(rec, quiet, only) {
        !!(rA && rA.ok === true && rA.action === 'scram'), JSON.stringify(rA));
     ck('atws-first-snapshot', 'rps_state.scrammed is TRUE in the FIRST snapshot after the press',
        !!(s1 && s1.rps_state && s1.rps_state.scrammed === true));
+    /* THE MIRROR'S OWN CLAIM, PINNED BY ITS MECHANISM (#568 item 6). The check above passed with the mirror severed once the
+     * kernel's manual latch stopped being erased, so it no longer proves an ENGINE-raised trip reaches rps_state. A trip with
+     * no kernel press behind it (the engine's own door, as an automatic trip arrives) does. */
+    var wM = mkWorld();
+    wM.svc.engine.applyCommand({ action: 'scram' });
+    var sM = wM.tick(2);
+    ck('mirror-engine-trip', 'an engine-raised trip with no kernel press behind it reaches rps_state.scrammed (#509 mirror)',
+       !!(sM && sM.rps_state && sM.rps_state.scrammed === true), 'scrammed ' + (sM && sM.rps_state && sM.rps_state.scrammed));
     wA.tick(60);
     var tsA = wA.svc.engine.getTrueState(), eA = wA.eng(), sA = wA.snap();
     var annA = (sA && sA.alarms || []).filter(function (a) { return a.state !== 'clear'; }).length;
