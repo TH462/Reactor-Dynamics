@@ -168,7 +168,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc20</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc21</span>
       <time class="log-date mono" datetime="2026-12-21">21 December 2026</time>
     </summary>
     <ul>
@@ -208,6 +208,9 @@
       <li><span class="log-tag changed">Changed</span><strong>The turbine-driven aux feed pump needs steam.</strong> It delivers full flow down to 135 psia (0.93 MPa) and nothing in cold shutdown; after a steam-line break it runs on the intact line.</li>
       <li><span class="log-tag changed">Changed</span><strong>The intermediate-range trip reads the intermediate-range detector.</strong> Its scale now ends at 2.5e-3 A so the trip is on scale.</li>
       <li><span class="log-tag changed">Changed</span><strong>Failing the board’s RCS FLOW low now trips the reactor on low flow.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Instrument noise now follows the run's seed.</strong> Every seed drew the same noise before.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Steam line break (outside) tell row checks off on the STEAM tile</strong>, not at the trip instant.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Lower power step 2 names the two alarms that can light on a hot plant</strong> (Pressurizer Level Above Program, Pressurizer Pressure Low).</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The feed valve and the aux feed level hold no longer hunt on instrument noise.</strong> The feed valve changes direction about 1,000 times in 30 minutes, was 7,000; aux feed after a trip about 56, was 300.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>SG PRESS HI no longer flickers after a trip.</strong> It now clears only below 1045.5 psig (7.31 MPa).</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Davis-Besse rows 10 and 11 print the measured times</strong> (about 1 h 55 min and 2 h 10 min).</li>
