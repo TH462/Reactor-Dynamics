@@ -706,11 +706,37 @@ function runSuite(SH, rec, quiet, only) {
       try { eM.applyCommand({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: m }); }
       catch (err) { if (/REFUSED/.test(err.message)) refused++; } });
     still = eM.getActiveFailures().length;
+    /* the board-only probe was rcs_flow until #849 made it the RPS transmitter's twin;
+     * pzr_spray_flow is still board-only */
     var railed = ['fail_low', 'fail_high'].map(function (m) {
-      eM.applyCommand({ action: 'set_instrument_failure', instrument_id: 'rcs_flow', mode: m }); eM.step(0.02);
-      return eM.instruments.reading.rcs_flow; });
+      eM.applyCommand({ action: 'set_instrument_failure', instrument_id: 'pzr_spray_flow', mode: m }); eM.step(0.02);
+      return eM.instruments.reading.pzr_spray_flow; });
     ck('...an unknown or missing failure mode is REFUSED and fails nothing, and a board-only channel rails',
-       refused === 3 && still === 0 && railed.join() === '0,120', refused + ' refused, ' + still + ' failed; rcs_flow ' + railed.join(' / '));
+       refused === 3 && still === 0 && railed.join() === '0,110', refused + ' refused, ' + still + ' failed; pzr_spray_flow ' + railed.join(' / '));
+    /* #849: THE BOARD'S RCS FLOW IS THE RPS's FLOW TRANSMITTER (WTSM 3.2: "This flow signal is
+     * used for indication and protection"). Failing it from the board's own list reaches what
+     * lo_flow reads, the gauge shows that reading, the Failures tab lists it once under the
+     * board id, and the clear heals both. MEASURED before: gauge railed, RPS unmoved, no trip. */
+    var eF = new SH.PWR2Engine({});
+    for (j = 0; j < 100; j++) eF.step(0.02);
+    eF.applyCommand({ action: 'set_instrument_failure', instrument_id: 'rcs_flow', mode: 'fail_low' });
+    for (j = 0; j < 100; j++) eF.step(0.02);
+    var afF = eF.getActiveFailures();
+    var fOk = eF.eng.ins.failure.loop_flow && eF.eng.ins.reading.loop_flow === 0 && eF.instruments.reading.rcs_flow === 0 &&
+              eF.eng.pt.reactor_trip === true && eF.eng.pt.trip_cause === 'lo_flow' &&
+              afF.filter(function (x) { return x === 'instrument:rcs_flow'; }).length === 1 &&
+              afF.indexOf('instrument:loop_flow') < 0;
+    eF.applyCommand({ action: 'clear_instrument_failure', instrument_id: 'rcs_flow' });
+    for (j = 0; j < 100; j++) eF.step(0.02);
+    /* NOISY: the two layers' own noise streams differ, so only the handoff makes them agree */
+    var eN = new SH.PWR2Engine({}), gapN = 0;
+    for (j = 0; j < 100; j++) eN.step(0.02);
+    eN.applyCommand({ action: 'set_instrument_failure', instrument_id: 'rcs_flow', mode: 'noisy' });
+    for (j = 0; j < 100; j++) { eN.step(0.02);
+      gapN = Math.max(gapN, Math.abs(Math.max(0, Math.min(120, eN.eng.ins.reading.loop_flow)) - eN.instruments.reading.rcs_flow)); }
+    ck('#849: rcs_flow failed LOW from the board reaches the RPS flow channel (lo_flow trips), the gauge shows it (noisy: every step), the tab lists it once; the clear heals both',
+       fOk && gapN === 0 && !eF.eng.ins.failure.loop_flow && eF.getActiveFailures().length === 0 && eF.instruments.reading.rcs_flow > 90,
+       'trip ' + eF.eng.pt.trip_cause + ', failures ' + JSON.stringify(afF) + ', noisy gap ' + gapN + ', gauge after clear ' + eF.instruments.reading.rcs_flow);
     var pf = IC2.physics_failures;
     ck('...and the two layers carry ONE default drift rate and ONE default noise multiplier (#901)',
        IN2.DRIFT_SPAN_PER_MIN === pf.DEFAULT_DRIFT_SPAN_PER_MIN && IN2.NOISY_MULT === pf.DEFAULT_NOISE_SCALE,
@@ -1852,12 +1878,17 @@ function runSuite(SH, rec, quiet, only) {
        rps0.trip_block_status.pr_low_setpoint.setpoint === 35 &&
        rps0.trip_block_status.pr_low_setpoint.can_block === false,
        'can_block false at source level — P-10 gates it');
+    /* RE-FORMED #848: the engine's door now REFUSES a P-10 block below P-10 (it used to accept it
+     * and the revoke took it 2.0 s later). The claim is unchanged — the kernel FORWARDS to the
+     * engine — and the engine's own refusal coming back through the kernel in words is what
+     * proves it; the revoke of a STANDING request is pinned in run_pwr2_engine. */
     var rF = kl.handleCommand({ action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true });
     var reqNow = eB.eng.pt.blockLowFlux;
     eB.step(0.02);
-    ck('the kernel FORWARDS set_trip_block to the engine (empty trips list — the request ' +
-       'lands) and P-10 revokes it below 8 % on the next step (the sourced asymmetric gate)',
-       rF === null && reqNow === true && eB.eng.pt.blockLowFlux === false, '');
+    ck('the kernel FORWARDS set_trip_block to the engine (empty trips list), and below P-10 the ' +
+       'engine\'s door refuses it IN WORDS and no request lands (#848)',
+       rF && rF.type === 'error' && /BLOCKED below P-10/.test(rF.message) && reqNow === false &&
+       eB.eng.pt.blockLowFlux === false, rF ? rF.message : 'accepted');
     /* ⚠ THE EXAMPLE HAD TO MOVE (#601). This used `ir_high` as "a trip this RPS does not
      * carry" — true when it was written, and false the moment the intermediate-range trip was
      * built. `lo_flow` is the honest example now and a better one: the plant DOES carry that
@@ -1871,8 +1902,15 @@ function runSuite(SH, rec, quiet, only) {
        /intermediate-range/.test(rNo.message), rNo ? rNo.message : 'no error at all');
     /* AND THE ONE IT DOES CARRY NOW LANDS — the flip side, or the check above passes on a
      * plant with no intermediate-range block at all (the absence-that-pins-a-non-event trap). */
-    var rIr = kl.handleCommand({ action: 'set_trip_block', trip_id: 'ir_high', blocked: true });
-    var irReq = eB.eng.pt.blockIrHigh;
+    /* above P-10 (the low_power IC, ~9.6 % indicated; it boots with both blocks taken, so
+     * release it first through the same path) */
+    var eLP = new SH.PWR2Engine({ initial_state: 'low_power' });
+    var klLP = new (globalThis.RD.ControlLayer)(eLP, eLP.getProtectionConfig());
+    for (i = 0; i < 100; i++) eLP.step(0.02);
+    klLP.handleCommand({ action: 'set_trip_block', trip_id: 'ir_high', blocked: false });
+    var irOff = eLP.eng.pt.blockIrHigh;
+    var rIr = klLP.handleCommand({ action: 'set_trip_block', trip_id: 'ir_high', blocked: true });
+    var irReq = irOff === false && eLP.eng.pt.blockIrHigh;
     ck('...while the INTERMEDIATE RANGE block IS the operator action, and reaches the engine (#601)',
        rIr === null && irReq === true &&
        rps0.trip_block_status.ir_high && rps0.trip_block_status.ir_high.setpoint === 25,
@@ -3855,6 +3893,12 @@ var MUTATIONS = [
    "var gR = root.RD.PWR_CONFIG.instruments[id].range; EN.command(e, 'instrument_fail', " +
    "mode === 'high' ? { id: id, mode: 'stuck', value: gR[1] } : { id: id, mode: mode, " +
    "value: mode === 'stuck' && typeof val === 'number' ? Math.min(val, gR[1]) : val });", { grp: 'D3' }],
+  ['the board\'s rcs_flow is board-only again: failing it never reaches the RPS (#849)',
+   '  var BOARD_TWIN = { rcs_flow: \'loop_flow\' };', '  var BOARD_TWIN = {};', { grp: 'D3' }],
+  ['the rcs_flow gauge stops showing the RPS transmitter\'s failed reading (#849)',
+   '      fr[TWIN_OF_INTERNAL[k] || k] = e.ins.reading[k];', '      fr[k] = e.ins.reading[k];', { grp: 'D3' }],
+  ['the Failures tab lists the flow failure twice / under the internal id (#849)',
+   "out.push('instrument:' + (TWIN_OF_INTERNAL[id] || id));", "out.push('instrument:' + id);", { grp: 'D3' }],
   ['a board-only channel has no rail (#899)',
    "fr && fr[mode === 'fail_low' ? 0 : 1]);", 'undefined);', { grp: 'D3' }],
   ['the mirror-only path is hard-coded to porv_indicator again (35 of the 50 panel rows throw)',

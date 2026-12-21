@@ -174,7 +174,13 @@
    * (its lo_press/si_trip block permissive); Ginna's own installed figure is not in corpus.
    * Below it the operator MAY block the low-pressure trip and the SI actuation (the
    * cooldown's lineup); above it both requests are REVOKED — see the stepProtection note. */
-  var P11 = { kind: '[adopted]', mpa: 13.6 };
+  /* confirm_s [derived] (#848): the revoke above P-11 (and the low-pressure block's P-7 revoke)
+   * is CONFIRMED, not single-sample -- the P-10 law of #752 (owner ruling 2026-09-14,
+   * "Confirmation time (Recommended)"), same 2.0 s, same reason: the permissive reads the
+   * pressure INSTRUMENT (sigma 0.02 MPa, 2.9 psi), and one noisy sample above 13.6 MPa took a
+   * standing block away. No protection cost: both blocked functions trip far below P-11
+   * (lo_pzr_press, SI at 1715 psia), so a block standing 2 s above it holds off nothing. */
+  var P11 = { kind: '[adopted]', mpa: 13.6, confirm_kind: '[derived]', confirm_s: 2.0 };
   var P7 = {
     kind: '[sourced]',
     frac: 0.08,
@@ -213,7 +219,9 @@
    * times — valve travel, pump start, line fill — not channel delays, and they live where they
    * belong, in `pwr2_containment.js`'s CS block, applied by the caller between DEMAND and
    * DELIVERY. Putting them here would delay the steam-line isolation too, which shares the
-   * bistable and has no such travel. Both rows therefore carry delay 0.0, declared.
+   * bistable and has no such travel. Both rows were 0.0 and now carry the module's 2.0 s
+   * pressure-channel delay as a [derived] single-channel debounce (#800 for SI, #848 for the
+   * high-high) — see DELAY.
    */
   var CTMT_ESF = {
     kind: '[sourced]',
@@ -405,16 +413,22 @@
    * The rod stop is 20 % current equivalent (WTSM 8.1 §8.1.7.3); the TRIP is 25 % (WTSM 12.2
    * §12.2.3.3). Same channel, two setpoints, and the stop is meant to arrive first.
    *
-   * EXPRESSED IN power_frac, for the reason #572 already recorded for the rod stops: 25 %
-   * current-equivalent is 2.083e-3 A on this plant (`pwr2_true_state`: ir_amps = 8.333e-3 *
-   * power_frac), and re-deriving that mapping here would be a second copy of it — the #557
-   * class. The amps mapping stays in one file and this module reads the driver it has.
+   * ⚠ IT READS THE INTERMEDIATE RANGE, NOT THE POWER RANGE (#844). It was expressed in
+   * power_frac — a comparator on the power-range channel — so the 25 % IR trip, the 35 % and
+   * 115 % power-range trips, both flux rod stops and P-7/P-9/P-10 all stood on ONE transmitter,
+   * and a stuck power-range channel removed every one of them together (MEASURED, audit #832 F3:
+   * a Mode 3 rod runaway with the power range stuck ran to 56.8 % power and was stopped by
+   * steam generator low-low level). The source names separate detectors: Ginna TS Bases
+   * B 3.3.1 Fn 3 (ML20339A221): *"The NIS intermediate range detectors (N-35 and N-36) are
+   * located external to the reactor vessel and measure neutrons leaking from the core"*, and
+   * the same paragraph's *"This trip Function provides redundant protection to the Power Range
+   * Neutron Flux-Low trip Function"* is redundancy BY those detectors. The setpoint stays
+   * 25 % current equivalent: 2.083e-3 A through `pwr2_true_state`'s NIS.K_IR, read at call
+   * time (irAmps below — one copy of the mapping, the srTripIrAmps pattern). The IR channel's
+   * over-range top moved 2e-3 -> 2.5e-3 A so the trip is on scale (pwr2_instruments).
    *
    * THE RESULTING LADDER: P-10 at 8 % < IR trip at 25 % < power-range low at 35 %. Ascend
-   * through P-10, take both blocks, continue; miss either and the net trips you. Reading the
-   * SAME driver as `hi_flux_lo` is the sourced redundancy, not a duplicate row — Ginna TS
-   * Bases B 3.3.1: *"This trip Function provides redundant protection to the Power Range
-   * Neutron Flux-Low trip Function"*. Two comparisons on one lumped flux signal, declared. */
+   * through P-10, take both blocks, continue; miss either and the net trips you. */
   var IR_TRIP = {
     kind: '[sourced]',
     frac: 0.25,
@@ -494,6 +508,12 @@
    * the literal fallback is for a caller that loads this module alone (run_pwr2_protection) and
    * is the same arithmetic on the same two constants. Consumers: the migration seed below and
    * the TRIP BLOCKS panel's "would trip if released" on the SR row (pwr2_shell). */
+  /* a fraction of rated as INTERMEDIATE-RANGE amps (#844) — the IR trip and the IR rod stop
+   * are "current equivalent" setpoints. Same NIS.K_IR read and literal fallback as below. */
+  function irAmps(frac) {
+    var N = root.RD && root.RD.pwr2 && root.RD.pwr2.trueState && root.RD.pwr2.trueState.NIS;
+    return frac * (N ? N.K_IR : 8.333e-3);
+  }
   function srTripIrAmps() {
     var N = root.RD && root.RD.pwr2 && root.RD.pwr2.trueState && root.RD.pwr2.trueState.NIS;
     return SR_TRIP.cps * (N ? N.K_IR / N.K_SR : 8.333e-3 / 2.6e11);
@@ -606,8 +626,14 @@
                                 * (2.9 sigma) under the setpoint. OWNER RULING (2026-09-23): "A"
                                 * — given on the option "2.0 s, marked [derived]". Correct it if
                                 * a plant response-time figure turns up. */
-    ctmt_hihi_press:  0.0,     /* [open] (#784) — same, and it is SHARED by the spray and the
-                                * steam-line isolation because they are one bistable */
+    ctmt_hihi_press:  2.0,     /* [derived] (#848) — CARRIED from si_hi_ctmt_press above, the
+                                * #800 precedent (owner ruling 2026-09-23, "A"), for the same
+                                * reason: it was 0.0 [open] (#784), and a one-sample excursion
+                                * on this single-channel plant latched spray AND main steam
+                                * isolation on the first 0.1 s protection step (MEASURED, audit
+                                * #832 F7, channel failed high). SHARED by the spray and the
+                                * steam-line isolation because they are one bistable. NOT
+                                * sourced: no containment row exists in the 15.0-6 delay set. */
     sg_lolo_level: 2.0         /* [sourced] 15.0-6, 15.2.6 LONF: "Low-Low Steam Generator Water
                                 * Level Reactor Trip 0% NRS 2.0". The SAME table's AFW row reads
                                 * "AFW Pump Start 0% NRS 60.0" — that 60 s is the analysis'
@@ -687,7 +713,7 @@
         sp: SR_TRIP.cps, unit: 'cps', read: 'sr_cps', delay: DELAY.sr_high_flux,
         blockable: 'sr' },
       { id: 'ir_high_flux', name: 'Intermediate range high flux', kind: 'rps', dir: +1,
-        sp: IR_TRIP.frac, unit: 'frac', read: 'power_frac', delay: DELAY.ir_high_flux,
+        sp: irAmps(IR_TRIP.frac), unit: 'A', read: 'ir_amps', delay: DELAY.ir_high_flux,
         blockable: 'ir_high' },
       { id: 'hi_flux_lo', name: 'Power-range high flux (low setting)', kind: 'rps', dir: +1,
         sp: RPS.hi_flux_lo_frac, unit: 'frac', read: 'power_frac', delay: DELAY.hi_flux_lo,
@@ -776,6 +802,9 @@
        * confirmation timer, the same rule as held_s above and reset by any sample back above
        * the permissive. Live signal, not a latch — `reset(pr)` deliberately leaves it alone. */
       p10_below_s: 0,
+      /* the P-11 pair's revoke timers (#848), the same confirmation law */
+      p11_above_s: 0,
+      lo_press_off_s: 0,
       blockLowFlux: !!opts.blockLowFlux,
       /* THE INTERMEDIATE-RANGE BLOCK (#601) — its OWN request, not a share of the one above.
        * Same P-10 law, same asymmetry; two levers because WTSM 12.2's P-10 list is two
@@ -879,6 +908,10 @@
    * rather than a false NOT-ASSERTED. */
   function stepProtection(pr, dt, drivers) {
     drivers = drivers || {};
+    function irOkP10() {
+      var a = drivers.ir_amps;
+      return a !== undefined && a !== null && isFinite(a);
+    }
     ['pressure_mpa', 'power_frac', 'flow_frac'].forEach(function (k) {
       if (drivers[k] === undefined) {
         throw new Error('pwr2_protection: drivers.' + k + ' is REQUIRED — every reactor trip in ' +
@@ -905,7 +938,29 @@
      * the #555 shape (a plausible value no guard rejects) with the failure on the UNSAFE side,
      * so it is handled at the read rather than left to a migration nobody runs. */
     pr.p10_below_s = p10Met ? 0 : (pr.p10_below_s || 0) + (dt > 0 ? dt : 0);
-    var p10Revoke = pr.p10_below_s >= P10.confirm_s;
+    var prBelowP10 = pr.p10_below_s >= P10.confirm_s;
+    /* ⚠ AND THE INTERMEDIATE RANGE MUST AGREE (#844). The real revoke is a coincidence — the
+     * Bases' 3-of-4 power-range channels — which this one lumped channel cannot carry. Once the IR
+     * trip read its own channel (#844), a power range failed LOW at power revoked the IR block
+     * after 2.0 s and the IR, still reading at power, TRIPPED the reactor (MEASURED: Hot Full
+     * Power, power_range fail_low, trip on ir_high_flux at 2.50 s; before #844 the same failure
+     * revoked both blocks silently and the plant tripped on hi_flux_lo the moment the channel
+     * was restored). One failed channel is not a coincidence, so the second instrument votes, as
+     * the power range votes on P-6 (#852): the IR at or above P-10's current equivalent holds the
+     * blocks. No IR reading does not hold them (the revoke is the safe side). The cost, stated:
+     * an IR channel stuck at an at-power reading through a genuine shutdown leaves both requests
+     * standing — the board's IR tile shows a channel that has not moved.
+     * THE HEALTHY PLANT CHANGES TOO, stated: the IR channel carries sigma 0 (ir_amps =
+     * K_IR * power, lag 0.5 s), so "IR below P-10" means TRUE power under 8 %, and power-range
+     * noise alone can no longer revoke a block while true power is above it. On the full stack
+     * it made no measured difference (2026-12-21, low_power IC parked by load, seeds 4242/7/42):
+     * base and lane both held a press 1800 s at 8.19/8.72/9.10/9.36 % (and at 8.00-8.03 %, the
+     * longest sub-8 % reading run 1.1 s < confirm_s), and a load ride-down from 8.72 % revoked
+     * at 7.38 % true power on both. It shows only where the PR noise outlasts confirm_s above
+     * true 8 % — the round-1 critic's protection-module-only rig, own noise, revoked at 38.2 s at 8.19 %
+     * before this, never after (INHERITED, not re-measured here). */
+    var irAtPower = irOkP10() && drivers.ir_amps >= irAmps(P10.frac);
+    var p10Revoke = prBelowP10 && !irAtPower;
     if (p10Revoke && pr.blockLowFlux) pr.blockLowFlux = false;
     if (p10Revoke && pr.blockIrHigh) pr.blockIrHigh = false;   /* the second request, same law (#601) */
     /* ---- P-6 (2026-09-26): the source-range block's permissive and its reset. `ir_amps` is
@@ -933,10 +988,18 @@
      * (coincidence), so one failed channel cannot take the block away; this plant has one
      * lumped IR channel, and without this guard a single fail-low or dead IR at power revoked the
      * block, re-energized the source range and TRIPPED THE REACTOR (measured: 0.54 s at Hot Full
-     * Power). Protection still reads the instrument (HR1); `ir_failed` is the injected-failure
-     * state standing in for the healthy second channel. The cost, stated: while the IR is failed
-     * the block cannot auto-revoke on a genuine power fall either. */
-    if (irOk && irA < P6.reset_amps && pr.blockSR && drivers.ir_failed !== true) pr.blockSR = false;
+     * Power). Since #852 the healthy second vote is the power range (below), not the
+     * failure registry. */
+    /* ⚠ #852: IT USED TO ASK THE FAILURE REGISTRY (`drivers.ir_failed`), knowledge no
+     * instrument carries (HR1). The second vote is now a second INSTRUMENT: the power range,
+     * confirmed below P-10 (the #752 timer above). A genuine P-6 reset (IR under 5e-11 A, i.e.
+     * ~6e-9 of rated) always has the power range far under 8 %, so the healthy plant loses
+     * nothing; an IR channel railed low, dead or stuck while the power range still reads at
+     * power is outvoted. The cost moves rather than vanishes: an IR failed low with true power
+     * between P-6 and P-10 (a startup) now revokes the block — one real channel of two would
+     * not — and a power-range channel stuck above P-10 holds it, stated. */
+    var irLowVoted = irOk && irA < P6.reset_amps && prBelowP10;
+    if (irLowVoted && pr.blockSR) pr.blockSR = false;
     /* ---- P-11, THE SHUTDOWN PERMISSIVE (#507 wave 10) — the mirror of P-10's law in the
      * other direction: the low-pressure trip block and the SI block are OPERATOR REQUESTS
      * permitted only BELOW P-11, and climbing back above it REVOKES both requests
@@ -947,15 +1010,18 @@
      * actions on a cooldown" (the house trap): the pressure setpoint comes down first, then
      * lo_press, then si_trip — these are the last two, each its own request. */
     var p11Below = drivers.pressure_mpa !== undefined && drivers.pressure_mpa < P11.mpa;
-    if (!p11Below) {
-      if (pr.blockSI) pr.blockSI = false;
-    }
+    /* CONFIRMED, NOT SINGLE-SAMPLE (#848, the #752 law -- see P11.confirm_s). `|| 0` is the
+     * p10_below_s migration: a save without the field restores it undefined. */
+    var dtPos = dt > 0 ? dt : 0;
+    pr.p11_above_s = p11Below ? 0 : (pr.p11_above_s || 0) + dtPos;
+    if (pr.p11_above_s >= P11.confirm_s && pr.blockSI) pr.blockSI = false;
     /* ...AND THE LOW-PRESSURE TRIP BLOCK ONLY BELOW P-7 (#842, owner 2026-12-11) [sourced — Ginna TS
      * Bases B 3.3.1, Pressurizer Pressure-Low: "automatically enabled on increasing power by the P-7
      * interlock (approximately 8% RTP)"]. On P-11 alone it was accepted at 50 % power, and the core
      * boiled untripped. Same revoke, for a plant taken back up with the block on. */
     var loPressPermit = p11Below && !(drivers.power_frac >= P7.frac);
-    if (!loPressPermit) pr.blockLoPress = false;
+    pr.lo_press_off_s = loPressPermit ? 0 : (pr.lo_press_off_s || 0) + dtPos;   /* #848, as above */
+    if (pr.lo_press_off_s >= P11.confirm_s) pr.blockLoPress = false;
     /* ⚠ NO `&& p10Met` HERE, AND THE GATE IS WHAT PROVED IT REDUNDANT. The revoke above
      * has already cleared the request whenever the permissive is not met, so an extra
      * gate could never change the answer — the injection self-test could not make a
@@ -1029,10 +1095,10 @@
          * With no pump and no RHR the two legs drift apart and the rows read that as power:
          * MEASURED, Mode 4 at 0.0 % power, a trip + feedwater isolation + both AFW pumps at
          * 5423 s. "Not operating" is read off the INTERMEDIATE RANGE under its P-6 reset — the
-         * plant's own instrument for it. [DECLARED DEPARTURE: the quote is an APPLICABILITY — when
+         * plant's own instrument for it, voted with the power range (#852). [DECLARED DEPARTURE: the quote is an APPLICABILITY — when
          * the trip must be operable — and NOT a disarm. WTSM 12.2 Table 12.2-1 gives the real pair
-         * "No Interlocks"; a real crew gets this by the Mode, P-6 is this plant's stand-in.] No reading or a FAILED one gates nothing. */
-        if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {
+         * "No Interlocks"; a real crew gets this by the Mode, P-6 is this plant's stand-in.] No reading gates nothing. */
+        if (f.modes12 && irLowVoted) {   /* #852: the same two-instrument vote as P-6 */
           asserted = false; gated = true;
         }
       }
@@ -1044,6 +1110,16 @@
        * undefined + dt is NaN — a delay that never completes (the p10_below_s shape, #752) */
       pr.held_s[f.id] = asserted ? (pr.held_s[f.id] || 0) + (dt > 0 ? dt : 0) : 0;
       var tripping = asserted && pr.held_s[f.id] >= f.delay;
+      /* THE SI RE-ARM BLOCK, REPORTED (#850). After an SI reset "all automatic SI actuation
+       * signals are blocked" until P-4 clears (WTSM 12.3.2.3, the latch block below), so an
+       * esfas row cannot latch SI however long it stands -- and it used to report itself
+       * `armed: true, tripping: true` for exactly that function (MEASURED, audit #832 F11, a
+       * large LOCA with SI reset at +70 s: both SI rows "armed" and "tripping" at +190 s with
+       * no SI possible). Only the REPORT changes: `asserted` and the hold run on, because the
+       * bistable is genuinely crossed and the source's own warning is that closing the
+       * breakers on a standing signal restarts SI at once -- which is what the internal
+       * `tripping` below still feeds (anyEsfas, si_live). */
+      var rearmHeld = f.kind === 'esfas' && pr.si_rearm_block === true && pr.si !== true;
 
       if (tripping) {
         if (f.kind === 'rps' && !anyRps) anyRps = f.id;
@@ -1057,9 +1133,11 @@
         id: f.id, name: f.name, kind: f.kind, dir: f.dir, available: available,
         /* ARMED — the channel is live AND no permissive or block is holding it off, so this
          * setpoint is a line the plant will actually trip on. See `gated` above. */
-        armed: available && !gated,
+        armed: available && !gated && !rearmHeld,
         value: value, setpoint: sp, unit: f.unit,
-        asserted: asserted, held_s: pr.held_s[f.id], delay_s: f.delay, tripping: tripping,
+        asserted: asserted, held_s: pr.held_s[f.id], delay_s: f.delay,
+        tripping: tripping && !rearmHeld,
+        rearm_blocked: rearmHeld,      /* #850: held off by the SI reset until P-4 clears */
         /* WOULD IT ASSERT WITH NOTHING HOLDING IT OFF? The setpoint comparison before any block
          * or permissive touched it — see `crossing` above. For an UNGATED function this is
          * identical to `asserted`; the two differ exactly when something is holding the line
@@ -1318,7 +1396,10 @@
      * power_frac, which is the driver the rest of this module reads — the amps mapping is
      * linear and lives in one place, so a second copy of it here would be the #557 class. */
     var prHiFluxStop = drivers.power_frac >= ROD_STOP.pr_frac;
-    var irHiFluxStop = drivers.power_frac >= ROD_STOP.ir_frac && !pr.blockIrHigh;
+    /* the IR stop reads the IR channel (#844): "intermediate range power > 20%" (WTSM 8.1
+     * §8.1.7.3), 20 % current equivalent in amps; no IR reading, no stop (the IR trip row
+     * goes unavailable on the same step) */
+    var irHiFluxStop = irOk && irA >= irAmps(ROD_STOP.ir_frac) && !pr.blockIrHigh;
 
     return {
       functions: out,
@@ -1399,6 +1480,8 @@
       lo_press_permit: loPressPermit,
       lo_press_blocked: pr.blockLoPress,
       si_blocked: pr.blockSI,
+      /* #850: SI reset, automatic SI re-arm pending P-4 (an RPS reset) */
+      si_rearm_blocked: pr.si_rearm_block === true,
       p7_met: drivers.power_frac >= P7.frac,
       low_flux_blocked: blockEffective,
       /* the OTHER P-10 request (#601) — reported separately because the operator takes them
@@ -1435,7 +1518,7 @@
      * constant to check against" — which is how the P-6 row kept a figure the engine disagreed
      * with by 2x. P-6 has one consumer beyond the gate (`pwr2_true_state`'s in-use band); a constant that only a gate reads is still worth exporting, because the
      * alternative is a manual row nothing can contradict. */
-    P6: P6, SR_TRIP: SR_TRIP, srTripIrAmps: srTripIrAmps,
+    P6: P6, SR_TRIP: SR_TRIP, srTripIrAmps: srTripIrAmps, irAmps: irAmps,
     /* the board reads ROD_STOP.pr_frac / ir_frac so its rod-stop marks come from the PLANT and
      * not from a literal — the #572 defect was exactly a board band drawn from a fallback */
     ROD_STOP: ROD_STOP, IR_TRIP: IR_TRIP, DT_APPROACH: DT_APPROACH,

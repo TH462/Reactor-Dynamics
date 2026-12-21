@@ -1153,6 +1153,14 @@
     return Math.max(0, Math.min(1, (letdown - seal) / max));
   }
   function command(eng, name, value) {
+    /* the P-10 pair's door (#848): engaging needs the INDICATED power range at or above P-10 */
+    function refuseBelowP10(what) {
+      var pr = eng.ins.reading.power_range;
+      if (!(pr >= PT.P10.frac * 100)) {
+        throw new Error('BLOCKED below P-10 (' + (PT.P10.frac * 100).toFixed(0) +
+          '% reactor power): the ' + what + ' can only be taken above it.');
+      }
+    }
     switch (name) {
       case 'load_mwe':       eng.tb.load_target_mwe = Math.max(0, Math.min(MWE_RATED, +value)); break;
       case 'turbine_trip':   eng.tb.tripped = !!value; break;
@@ -1201,14 +1209,20 @@
       case 'low_flux_block':
         /* THE OPERATOR'S REQUEST to block the 35 % low-flux trip (#507 wave 7 — the HZP
          * startup's own action). A REQUEST, not a state: P-10 gates whether it takes
-         * effect and auto-revokes it below 8 % (pwr2_protection owns that law). */
+         * effect and auto-revokes it below 8 % (pwr2_protection owns that law).
+         * ENGAGING IS REFUSED BELOW P-10 (#848), the si_block / sr_block precedent: accepted
+         * below the permissive it stood up to P10.confirm_s (2.0 s on a fresh plant) before the
+         * revoke caught it. Read off the INDICATED power range, as the RPS reads it (HR1). */
+        if (value) refuseBelowP10('low-flux trip block');
         eng.pt.blockLowFlux = !!value; break;
       case 'ir_high_block':
         /* THE OTHER P-10 REQUEST (#601) — the 25 % intermediate-range high flux trip AND the
          * C-1 rod stop, which WTSM 12.2's P-10 list pairs on this one lever. Same law as
          * above (request, P-10-gated, auto-revoked below 8 %); a SEPARATE lever because the
          * source lists two operator actions and the ladder is taken in order — the IR trip at
-         * 25 % arrives before the power-range low setting at 35 %. */
+         * 25 % arrives before the power-range low setting at 35 %. Engaging refused below
+         * P-10 (#848), as above. */
+        if (value) refuseBelowP10('intermediate-range trip block');
         eng.pt.blockIrHigh = !!value; break;
       case 'sr_block':
         /* THE P-6 REQUEST (OWNER RULING 2026-09-26, "B") — the source-range high flux trip AND
@@ -2543,9 +2557,6 @@
        * unavailable and P-6 unmet for 0.02 s rather than borrowing truth */
       sr_cps: rd.source_range,
       ir_amps: rd.intermediate_range,
-      /* the IR channel's injected-failure state — P-6's reset ignores a FAILED channel, the
-       * declared stand-in for the real plant's two-channel coincidence (pwr2_protection) */
-      ir_failed: !!(eng.ins.failure && eng.ins.failure.intermediate_range),
       tavg_c: rd.tavg !== undefined ? rd.tavg : tavg   /* stepInner's own — #514, was a
                                                         * third primaryTavg leg-inverse pair */
     });

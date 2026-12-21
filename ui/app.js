@@ -2186,7 +2186,7 @@
    *     Steam P            826 psi  vs 825 psi    0.12 %   <- lag
    *     Primary -> SG dT    29.3 °F vs 29 °F      1.02 %   <- rounding
    *     Letdown Flow        23 gpm  vs 31 gpm    25.81 %   <- a REAL disagreement
-   *     Intermediate Range 2.0e-3 A vs 8.3e-3 A  75.90 %   <- a REAL disagreement
+   *     Intermediate Range 2.5e-3 A vs 8.3e-3 A  69.88 %   <- a REAL disagreement (2.0e-3, 75.90 %, before #844 moved the range top)
    *
    * A plain string comparison — the first version of this — flagged all five, permanently,
    * on a plant doing nothing wrong. A flag that is always lit teaches the player to ignore
@@ -2250,7 +2250,7 @@
    *
    * A STUCK instrument still flags fast: its reading stops moving while the plant does not,
    * so the gap grows while the spread does not. A saturated one (the intermediate range at
-   * power, pegged at its 2e-3 A over-range ceiling) has sd = 0 and flags on any gap at all,
+   * power, pegged at its 2.5e-3 A over-range ceiling (2e-3 before #844)) has sd = 0 and flags on any gap at all,
    * which is correct — it IS disagreeing, prototypically, and the row saying so is the
    * lesson. And a STATUS channel never reaches this code: a word against a word is compared
    * directly, so the PORV reading `shut` over an open valve flags on the instant.
