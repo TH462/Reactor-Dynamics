@@ -343,6 +343,17 @@ function runSuite(R, rec, quiet) {
        * (this fixture's decay heat is 0.03 %) stays where it started. MEASURED: 316.1 vs 306.3 degC. */
       Math.abs(rPump.T_clad_c - rPump.coolTemp_c) < 1 && Math.abs(rStall.T_clad_c - rStall.coolTemp_c) > 5,
       'cladding ' + rPump.T_clad_c.toFixed(1) + ' degC driven, ' + rStall.T_clad_c.toFixed(1) + ' stalled, steam ' + rPump.coolTemp_c.toFixed(1));
+  /* critic round 1 L3: the vapour credited past the dry length is the CIRCULATING share's (#956), the same
+   * flow the separation is judged on -- the manometer's share fills the core from below and sweeps nothing.
+   * Two steam fixtures with the same circulating flow (2 % of rated) and the same separation, one of it a
+   * 4 % flow half of which is the manometer's: the dry rods must see the same cooling. */
+  function circFix(mdotFrac, share) {
+    var fx = stalled(2900, mdotFrac * S.PUMP.mdot_rated); fx.sys.circShare = share; return fx;
+  }
+  var cA = circFix(0.02, 1), cB = circFix(0.04, 0.5), rcA = rideRx(cA, 60, 0.1), rcB = rideRx(cB, 60, 0.1);
+  ckT('...and the vapour it credits is the CIRCULATING flow\'s: 4 % with half of it the manometer\'s cools the dry rods as 2 % circulating does',
+      rcA.core_uncovered > 0.98 && Math.abs(rcA.T_clad_c - rcB.T_clad_c) < 0.05 && Math.abs(rcA.T_clad_c - rcA.coolTemp_c) > 0.5,
+      'cladding ' + rcA.T_clad_c.toFixed(2) + ' vs ' + rcB.T_clad_c.toFixed(2) + ' degC, steam ' + rcA.coolTemp_c.toFixed(1));
   ckT('a STALLED loop over a dry core hands the fuel a core uncovered end to end (the settled level, 600 s on)',
       rStall.core_uncovered > 0.98, 'uncovered ' + rStall.core_uncovered.toFixed(4));
   ckT('...and the peak cladding it reports is the uncovered region\'s, climbing on decay heat alone',
@@ -834,6 +845,8 @@ var MUTATIONS = [
    '      core_heat_pct:  kr.Q_total_frac * 100,', '      core_heat_pct:  kr.power * 100,'],
   ['#947: the driven vapour never reaches the dry length (boil-off only, pumps running)',
    'steamFrac = sepS * steamFrac + (1 - sepS) * (vapF > steamFrac ? vapF : steamFrac);', ''],
+  ['#947 L3: the vapour credited past the dry length counts the manometer\'s share (loop flow, not the circulating flow)',
+   'var vapF = reg.quality * fSep;', 'var vapF = reg.quality * reg.flowFrac;'],
   ['#947: the pressure never reaches the coverage law (dryout void judged at 7 MPa)',
    'F.uncoveredFrac(fuelS.f_sep, reg.voidFrac, reg.P_MPa)', 'F.uncoveredFrac(fuelS.f_sep, reg.voidFrac)'],
   ['the rating is wrong, so every power is scaled',

@@ -201,11 +201,29 @@
       steamFrac = hfg > 0 ? (kr.Q_total_frac * rx.rated_thermal_kW * (1 - unc) / hfg) / MDOT_RATED : 0;
       /* #947: A DRIVEN LOOP PUSHES ITS OWN VAPOUR PAST THE DRIED LENGTH. With the phases separated
        * the only steam above the level is the boil-off; with the pumps sweeping the core the
-       * vapour share of the loop's own flow (flowing quality x flow) passes the dry rods too.
-       * Weighted by the same lagged separation the level uses, so a stalled core is unchanged. */
+       * vapour share of the CIRCULATING flow (flowing quality x `fSep`, the #956 share -- the
+       * manometer's share fills the core from below and adds no vapour past the rods beyond the
+       * boil-off) passes the dry rods too. Weighted by the same lagged separation the level uses,
+       * so a stalled core is unchanged. The WEIGHT is lagged and the MASS is not, on purpose: the
+       * lag is how long a froth takes to settle once the sweep stops (`froth_flow.tau_s`); the
+       * vapour that cools a rod is what flows past it this step, so a coasting pump's flow is not
+       * credited for tau_s after it has gone (the dry branch of stepFuel bounds by the
+       * instantaneous flowFrac too).
+       * THIS MOVES OUTCOMES, not only the flag (critic round 1 H1, MEASURED 2026-12-21, seeds
+       * 42/7/4242 identical to the minute): pumps never stopped, TMI start (HPI off 4 min, AFW
+       * 12.5 min), damage at 4:00 before and none by 4 h after (cladding 836 degF); the Davis-Besse
+       * never-closed route, none either way, 890 vs 488-489 degF at 6 h; loss of all feed + AFW, no
+       * heat sink, damage 3:45 before and 3:41 after -- the term moves heat into the coolant, not
+       * out of the plant. Magnitude: the vapour film here is the same Dittus-Boelter scaling the
+       * covered length uses, within ~30 % of a pure-steam hand calc at the scaled mass flux, and the
+       * droplets a real post-dryout flow carries are not credited (DIRECTION: under-cools).
+       * [sourced, mechanism] NUREG/CR-1250 Vol. II Pt 2, p. 506: "a mixture of steam and liquid water
+       * was pumped through the core, and that flow effectively cooled it"; p. 551: restarting a pump
+       * "would have reestablished forced flow cooling to the core, with heat removal being achieved
+       * through the once-through steam generators". */
       var sepS = F.separation(fuelS.f_sep);
       if (sepS < 1) {
-        var vapF = reg.quality * reg.flowFrac;
+        var vapF = reg.quality * fSep;
         steamFrac = sepS * steamFrac + (1 - sepS) * (vapF > steamFrac ? vapF : steamFrac);
       }
     }
