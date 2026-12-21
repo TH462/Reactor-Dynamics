@@ -44,7 +44,7 @@ A step may carry `watch: [ ... ]`. Each entry:
 ```js
 watch: [{ id: 'heatup.heater_auto', from: 3, until: 10, p: 'heater_auto', op: '>', v: 0, grace_s: 20,
           kind: 'fixable', fix: 'Press AUTO under HEATER',
-          say: { learning: 'The heaters are off, so pressure cannot climb and the water will boil once it is hot enough.',
+          say: { learning: 'The heaters are not in AUTO, so nothing keeps PRIMARY PRESSURE in step with the heat-up.',
                  industry: 'PZR heaters not in AUTO; RCS pressure will not follow the heatup.' } },
         { id: 'heatup.subcooled', from: 'step', until: 14, p: 'subcooling_c', op: '>', v: 2.778, grace_s: 30,
           kind: 'fixable', fix: 'Press AUTO under HEATER', expect: ['subcooling_low'],   // 2.778 C is 5 F; was 'rewind' until 2026-12-20, see §8
@@ -56,7 +56,7 @@ watch: [{ id: 'heatup.heater_auto', from: 3, until: 10, p: 'heater_auto', op: '>
 
 The message is drawn in the **instructor comment panel**, the existing channel the trip notice uses (`SCRAM_NOTICE_MSG`, `getMessage`). It is **not a modal**: design question 4 vetoes a popup that interrupts or covers the board. Format, Learning register:
 
-> **Something from step 8 has come undone.** The heaters are off, so pressure cannot climb and the water will boil once it is hot enough. **Fix:** Press AUTO under HEATER. *(The control is pulsing.)*
+> **Something from step 8 has come undone.** The heaters are not in AUTO, so nothing keeps PRIMARY PRESSURE in step with the heat-up. **Fix:** Press AUTO under HEATER. *(The control is pulsing.)*
 
 > **Something from step 7 has come undone and cannot be fixed from here.** The accumulator tanks have drained into the coolant, and nothing refills them. **⏪ Back to step 7** goes to the start of that step, before it happened.
 
