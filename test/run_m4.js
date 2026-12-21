@@ -956,6 +956,12 @@ T.push(test('Kernel-seam defects on an engine-owned plant (#568 items 1, 2, 3, 5
   var g = new Stack('hot_full_power'); g.run(0.2); g.cmd({ action: 'scram' }); g.run(0.5);
   ck('item 6: with the engine latching, the snapshot carries it and the mirror still agrees', String(g.layer.getRpsState().scrammed) + '/' + g.ins().rps_scrammed,
     g.layer.getRpsState().scrammed === true && g.ins().rps_scrammed === true, 'true/true');
+  // item 6 (critic LOW-1): a REFUSED scram press latches nothing — the breakers never opened
+  var h = new Stack('hot_full_power'); h.run(0.2);
+  h.cmd({ action: 'set_action_lock', action_id: 'scram' });
+  var hr = h.cmd({ action: 'scram' }); h.run(0.5);
+  ck('item 6: a locked-out scram press leaves the RPS untripped', (hr && hr.code) + '/' + h.layer.getRpsState().scrammed,
+    !!hr && hr.code === 'ACTION_LOCKED' && h.layer.getRpsState().scrammed === false, 'ACTION_LOCKED/false');
 }));
 
 // -------- report --------
