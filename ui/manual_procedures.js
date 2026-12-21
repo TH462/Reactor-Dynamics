@@ -491,7 +491,7 @@
     {
       id: 'pwr_heatup', category: 'startup', manual_ref: 'PWR-N01', next: 'pwr_startup',
       title: 'Mode 5, Cold Shutdown → Mode 3, Hot Standby — plant heatup (pump heat)',
-      purpose: 'Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole way. About 6½ plant-hours.',
+      purpose: 'Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole way. About 8 plant-hours.',
       from: 'cold_shutdown',
       prereq: ['Plant in Mode 5, Cold Shutdown: AVG COOLANT TEMPERATURE below 200 °F, PRIMARY PRESSURE below 725 psi, reactor shut down, residual heat removal (RHR) running (auto-checked).', 'Reactor coolant pumps stopped and ready to start. They are the heat source.'],
       precond: [
@@ -1027,7 +1027,7 @@
         why: 'A cold reactor vessel is brittle, so pressure stays low until the metal is warm. Below 322 °F the relief valve (PORV) opens at 425 psi by itself, low-temperature overpressure protection. Above it, SET PZR PRESSURE reads 1700 psi, its lowest, so the heaters run full until near it. 665 psi is only the stop for opening the accumulator valve in step 9: HEATER stays in AUTO and pressure carries on to about 1700 psi, where it holds until step 13. It holds there because above 1972 psi emergency injection re-arms, and with the steam side cold it would fire on a healthy plant.',
           predicts_alarms: ['rhr_not_aligned', 'pzr_level_dev_high'], aim: 'The accumulator valve opens only between 665 and 1615 psi, so pressure comes up first, once the plant is warm.',
           control: 'Pressurizer Heaters (PZR)', target: 'HX SPLIT 0 %; OFF lit under HEATER; AVG COOLANT TEMPERATURE 330 °F, then AUTO lit under HEATER; PRIMARY PRESSURE climbing to 665 psi',
-          hold: 12600, wait_hint: false, accs_ordered: true,
+          hold: 15000, wait_hint: false, accs_ordered: true,   /* 12600 -> 15000 s (2026-12-21-develop-e, #860): the player route reaches 665 psia 230.5 plant-min into this step (MEASURED, seed 42; heaters_early 217.2, heater_off_8d 233.4 step-end), so 210 min left the replay at 453 psia; 250 min is the route plus ~17 min. Replay-side only (wait_hint false). */
           /* THE WATCHDOG'S PROVING ENTRY (Blueprint/WATCHDOG_SPEC.md §3/§8; #965, bundle mxtp0xvr): arms when 8d's AUTO row first ticks
            * (row 3), retires after step 10, and says so if the heaters leave AUTO. `hl` is the control it pulses. The step number in the
            * message is computed from the step carrying this watch, never written here. Gated: run_checklist §9w, the
@@ -1109,9 +1109,13 @@
                  * at once -> notice out at 243, step done at 274.9, leg complete 401.0 plant-min; 14 min late -> out 11 min
                  * after AUTO (the 17 % cut isolates letdown 1 min before), leg complete 488.3; 1 h late, PRESSURIZER LEVEL
                  * 100 % since 267.7 -> out 80 min after AUTO, letdown isolated at 377.7, leg complete 491.3. A Rewind to
-                 * step 7 replays step 8, 176 plant-min on the typical route: slower in every case measured. */
-                text: 'SUBCOOLING MARGIN reads near 0 °F: the coolant is boiling, because HEATER was not left in AUTO. If AUTO is not lit under HEATER, press AUTO. The boiling then stops on its own: within about 10 plant-minutes if you act soon, about 80 if PRESSURIZER LEVEL has reached 100 %. As the bubbles collapse PRESSURIZER LEVEL drops fast and LETDOWN may read ISOLATED: press OPEN on the LETDOWN card once the level is back above 20 %. Starting over is slower: {rewind}',
-                industry: 'RCS AT SATURATION, SUBCOOLING NEAR 0 °F. PZR heaters not in AUTO; RCS pressure tracking saturation. Place PZR heaters in AUTO: subcooling returns in about 10 min, about 80 min with the PZR solid. PZR level drops as voids collapse; if letdown isolates on low level, restore it above 20 %. Re-performing from step 7 is slower: {rewind}' } },
+                 * step 7 replays step 8, 176 plant-min on the typical route: slower in every case measured.
+                 * RE-MEASURED 2026-12-21-develop-e (#860; WR_HLOG, seed 42, tile = SUBCOOLING MARGIN, 'out' = back above 1.5 degF):
+                 * 14 min late -> tile under 1.5 degF 332.8-350.8 leg-min, AUTO at 344.8, out ~7 min after AUTO, leg complete 498.1;
+                 * 1 h late, PRESSURIZER LEVEL 100 % at 359.9, AUTO at 390.9 -> out 89 min after AUTO, leg complete 554.8 ("about 90");
+                 * AUTO at once (heater_auto_at_boil) never read under 1.5 degF on the minute samples, leg complete 495.1. */
+                text: 'SUBCOOLING MARGIN reads near 0 °F: the coolant is boiling, because HEATER was not left in AUTO. If AUTO is not lit under HEATER, press AUTO. The boiling then stops on its own: within about 10 plant-minutes if you act soon, about 90 if PRESSURIZER LEVEL has reached 100 %. As the bubbles collapse PRESSURIZER LEVEL drops fast and LETDOWN may read ISOLATED: press OPEN on the LETDOWN card once the level is back above 20 %. Starting over is slower: {rewind}',
+                industry: 'RCS AT SATURATION, SUBCOOLING NEAR 0 °F. PZR heaters not in AUTO; RCS pressure tracking saturation. Place PZR heaters in AUTO: subcooling returns in about 10 min, about 90 min with the PZR solid. PZR level drops as voids collapse; if letdown isolates on low level, restore it above 20 %. Re-performing from step 7 is slower: {rewind}' } },
           ],
           /* ⚠ THIS STEP'S OWN ALARM DOES NOT INTERRUPT FAST-FORWARD *(OWNER RULING, 2026-09-14:
            * "Only alarms the step is not expecting")*, and THE CASE THAT PRODUCED THE RULING IS
@@ -1231,11 +1235,14 @@
          * looking for a temperature that it does not specify")*. It was in `target` and in the
          * acceptance line, both of which render — but the numbered instruction, which is what a
          * player reads first, said only "watch Tavg". A step that waits on a number names it. */
+        /* RE-MEASURED 2026-12-21-develop-e (#860, pump heat follows density; WR_HLOG, seed 42, 600x): PRESSURIZER LEVEL peaks 34.2 % at
+         * 384.5 °F in this step, back under 25 % at 424.5 °F (typical); heaters_early 34.3 % at 372.9 °F, 25 % at 413.3 °F; heater_off_8d 34.1 % at
+         * 384.4 °F, 25 % at 425.2 °F. The figures below (41 % / 520 °F) were the faster pump heat's. */
         /* LAYMAN 2026-12-21 S-4a: "44 % near 280 °F ... 25 % by 435 °F" was pre-#952. MEASURED (scratch probe, seed 42): PRESSURIZER
          * LEVEL peaks 41.34 % at 418.9 °F inside this step, below 25 % at 522.6 °F (24 % at 529.1); non-boil mistake routes 41.3-42.2 %
          * at 409-420 °F, 25 % at 518-525 °F. Boiling routes (heaters off in step 8) differ and carry their own strand. */
         { text: 'Heat the plant to 542 °F on pump heat alone.',
-        why: 'The pumps do the work: AVG COOLANT TEMPERATURE climbs and REACTOR POWER stays at zero. PRESSURIZER LEVEL rises as the water expands, to about 41 % near 420 °F, then level control lets the extra out and it falls back to about 25 % near 520 °F, its program for a plant this cool. SG PRESS climbs toward 1020 psi; step 12 hands it to the steam dump.',
+        why: 'The pumps do the work: AVG COOLANT TEMPERATURE climbs and REACTOR POWER stays at zero. PRESSURIZER LEVEL rises as the water expands, to about 34 % near 380 °F, then level control lets the extra out and it is back to about 25 % by 425 °F, its program for a plant this cool. SG PRESS climbs toward 1020 psi; step 12 hands it to the steam dump.',
           predicts_alarms: ['pzr_pressure_lolo', 'pzr_pressure_low', 'turbine_trip'], aim: 'Hot Standby needs near-operating temperature; the pumps get there without the reactor.',
           /* 600x, NOT 3600x (OWNER RULING, 2026-10-14: "Change as you recommend", relations plan: heatup 11 capped at
            * 600x). 3600x was the rung the 30 s rule gave `hold: 40000`; at it the whole ride is about 5 s of wall and the
@@ -1275,8 +1282,16 @@
                    /* 2026-12-21 (cautions sweep): Pressurizer Level Above Program (pzr_level_dev_high, caution) lit here unnamed. MEASURED
                     * (run_walkthrough_routes, seed 42): typical ON at +840 s, 833 psia / 379.3 °F, OFF in this step at 1729 psia / 465.8 °F
                     * (+5790 s); seeds 7 and 123 and 12 of the non-boil mistake routes ON 365-380 °F, OFF 465-467 °F; the boiled-plant routes
-                    * later (472-521 °F). Lit on the chained heat-up both rounds. `named_alarms` grades it on the typical route. */
-                   note: 'Pressurizer Level Above Program lights near 380 °F as the water swells: expected. Leave it; level control lets the extra out and it clears by itself near 465 °F.',
+                    * later (472-521 °F). Lit on the chained heat-up both rounds. `named_alarms` grades it on the typical route.
+                    * NOTE REMOVED 2026-12-21-develop-e (#860, pump heat follows density: cold heat-up 84.7 -> 61.0 degF/hr). On the
+                    * slower heat-up level control keeps up: MEASURED (run_walkthrough_routes, seed 42) the caution never lights in step
+                    * 10 on the typical route or the chained heat-up, PRESSURIZER LEVEL peaks 34.2 % here. It still lights where the loop
+                    * boils (heater_off_10_watch, at the break), where "expected, leave it" would be the wrong advice.
+                    * BUT IT LIGHTS ON THE CHAINED SECOND HEAT-UP (chain:pwr_heatup#2, from the cooldown's Mode 5 at 197.6 °F): MEASURED
+                    * (WR_HLOG, seed 42) ON at 373.6 °F / 896 psia, OFF at 420.9 °F / 1725 psia, level peak 37.6 % at 397.4 °F; unnamed it
+                    * redded `named_alarms` on part C. So the note is back HEDGED ("can light", graded only on the second half) and
+                    * conditioned on the margin, so a boiling plant is not told to leave it. */
+                   note: 'Pressurizer Level Above Program can light near 375 °F as the water swells: expected while SUBCOOLING MARGIN stays high. Leave it; level control lets the extra out and it clears by itself near 420 °F.',
                    ask: 'Watch SUBCOOLING MARGIN climb to 149 °F, the top of its scale, and sit there; then it falls as the water heats toward boiling.',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
                    label: 'On the chart, AVG COOLANT TEMPERATURE climbs 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F',
                    /* #965: on a plant already boiling the margin reads 0 and can never fall 5 °F (MEASURED, player route
