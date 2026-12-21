@@ -706,7 +706,10 @@ function ck(name, ok, detail) {
   await tf.page.waitForTimeout(2500);
   await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 95 }); });
   await tf.page.waitForTimeout(700);
-  await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }); });
+  /* The third mark was a re-block of pr_low_setpoint "at full power" -- but the release trips the plant on the power-range low-setpoint
+   * trip (5.4 % power 2.5 s later, MEASURED 2026-12-21), and since #848 a block below P-10 is refused and leaves no mark (the
+   * refusal is right). The third mark is now a release, which lands below P-10 too: the IR trip block (a revoke). */
+  await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'ir_high', blocked: false }); });
   await tf.page.waitForTimeout(1500);
   var tfit = [];
   for (var ti = 0; ti < 3; ti++) {
