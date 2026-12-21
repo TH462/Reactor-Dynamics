@@ -1134,6 +1134,18 @@
     } else if (this._speedNote) {
       snap.metadata.speed_snap = this._speedNote;   // a WARP request that was refused
     }
+    /* THE WATCHDOG (Blueprint/WATCHDOG_SPEC.md §5, owner 2026-12-20). A walkthrough watch that has just broken drops the
+     * clock to 1x ONCE per break, through the same speed_snap path, reason 'watchdog' (detail: the watch's first sentence).
+     * It never refuses a later press: nothing is locked, `_lockWarp` is not called. A reactor trip, failure or alarm stop
+     * above keeps its own reason. The instructor only asked (consume-flag, no upward call; HR5). */
+    var wd = this.instructor.consumeWatchDrop ? this.instructor.consumeWatchDrop() : null;
+    if (wd) {
+      /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
+      if (this.timeAcceleration > 1) {
+        this.timeAcceleration = 1.0; this._authoredSpeed = false; this._applyTier();
+        if (!stop) snap.metadata.speed_snap = { reason: 'watchdog', detail: wd.detail, watch: wd.id };
+      }
+    }
     this._warpDrop = null;
     this._speedNote = null;
     // A beat's speed request takes effect from THIS broadcast — keep it honest.
@@ -1197,6 +1209,36 @@
       out.push(cs.idx);
     }
     return out;
+  };
+
+  /* EVERY STEP (0-based) THE RING HOLDS A START-OF-STEP CHECKPOINT FOR, this procedure only (WATCHDOG_SPEC §6): what decides
+   * whether "Back to step N" can be drawn. Not `_checklistRewindReady`'s business: the button for step N is offered when step N's
+   * own checkpoint is still on the ring, whatever the other button says. A checkpoint from a later moment than now (an old
+   * run's leftover under a restart) is not a place to go back to. */
+  SimulationService.prototype._checklistRewindSteps = function () {
+    var ck = this.instructor && this.instructor.checklist, out = [];
+    if (!ck) return out;
+    for (var j = 0; j < this.checkpoints.length; j++) {
+      var cp = this.checkpoints[j], cs = cp && cp.instructor && cp.instructor.checklist;
+      if (cs && cs.procedure_id === ck.procedure_id && cs.idx >= 0 && !(cp.metadata && cp.metadata.sim_time > this.simTime + 1e-9) && out.indexOf(cs.idx) < 0) out.push(cs.idx);
+    }
+    return out;
+  };
+  /* `{action:'rewind_to_step', step:N}` (WATCHDOG_SPEC §6): N is the number the card prints (1-based). Restores the NEWEST
+   * checkpoint of this procedure laid at the start of step N, exactly (`_rewind(..., exact)`, the path ⏪ Rewind step takes).
+   * Null when it has aged off the ring. */
+  SimulationService.prototype.checklistRewindTo = function (stepNum) {
+    var ck = this.instructor && this.instructor.checklist;
+    if (!ck || !(+stepNum >= 1)) return null;
+    var want = Math.floor(+stepNum) - 1;
+    for (var j = this.checkpoints.length - 1; j >= 0; j--) {
+      var cp = this.checkpoints[j], cs = cp && cp.instructor && cp.instructor.checklist;
+      if (cs && cs.procedure_id === ck.procedure_id && cs.idx === want && !(cp.metadata && cp.metadata.sim_time > this.simTime + 1e-9)) {
+        this.plantFresh = false;
+        return this._rewind(this.checkpoints.length - j, 'full', true);
+      }
+    }
+    return null;
   };
 
   SimulationService.prototype._serviceInstructorRequests = function () {
@@ -1303,7 +1345,7 @@
      * 17-18). Answered HERE rather than at the one call site that matters, because
      * assembleSnapshot() builds an instructor block of its own and is called standalone —
      * a value written once per tick would ride out of those calls stale. */
-    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing());
+    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing(), this._checklistRewindSteps());
     return this.instructor.getSnapshotBlock
       ? this.instructor.getSnapshotBlock()
       : this.instructor.getMessage();
@@ -1817,6 +1859,11 @@
         var rsnap = this._rewind(command.steps || 1, command.scope || 'full', !!command.exact);
         if (!rsnap) return { type: 'error', code: 'COMMAND_ERROR', message: 'no checkpoint to rewind to', received: command };
         return rsnap;
+      }
+      case 'rewind_to_step': {
+        var rts = this.checklistRewindTo(command.step);
+        if (!rts) return { type: 'error', code: 'COMMAND_ERROR', message: 'no checkpoint at the start of that step', received: command };
+        return rts;
       }
       default:
         // Plant / operator commands descend the stack from the Instructor slot (HR5).

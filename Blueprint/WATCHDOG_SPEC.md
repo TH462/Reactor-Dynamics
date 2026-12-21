@@ -1,6 +1,6 @@
 # Walkthrough Watchdog — specification
 
-**Status:** DRAFT for owner approval, 2026-12-19. Nothing is built.
+**Status:** APPROVED by the owner 2026-12-20 ("Looks good."). Build in progress on lane/watch.
 **Owner direction, 2026-12-19:** "For now let's add a watchdog (let's call it that) to the existing walkthrough. Write up the spec." The later logic-tree instructor is a separate build, and Fable builds its logic ("I think when we build it we should have fable build the complex logic for this system"). The tree shares the watchdog's **catalogue** (§8), the one definition of "something set up earlier has come undone", so the two never disagree about what broke. It need not share the watchdog's runtime.
 **Origin:** #965. A player report (bundle `mxtp0xvr`) pressed OFF where heat-up step 8d asked for AUTO. The plant boiled at 600×, nothing stopped the clock, and step 10a could never be met. A sweep of all six walkthroughs found three more permanent or near-permanent strands (#965 comment, 2026-12-19).
 
@@ -35,35 +35,36 @@ A step may carry `watch: [ ... ]`. Each entry:
 | `until` | no | step number after which the watch retires; default = end of the walkthrough |
 | `grace_s` | no | plant-seconds the condition may read false before it counts as broken (default 30; a debounce against noise and normal swings) |
 | `kind` | yes | `'fixable'`: a control fixes it now. `'rewind'`: only going back fixes it. |
-| `fix` | for `fixable` | the control's board words, e.g. `AUTO under HEATER on the PRESSURIZER card`. Its `hl` pulses the control. |
+| `fix` | for `fixable` | the action in the board's words, carrying its own verb, e.g. `Press AUTO under HEATER` or `Type 75 in LOAD and press Enter`. `hl` (the step's pulse label for that control) pulses it. |
 | `say` | yes | `{learning, industry}`: what is wrong and why it matters, at most 2 sentences each, no units beyond US board units |
-| `expect` | no | alarm ids this break will light; the watchdog's message names them so the player knows the alarm is explained |
+| `expect` | no | alarm ids this break will light, measured on the gating route at or after the break (never an alarm the event does not light); the message names them so the player knows the alarm is explained |
 
 **Example (heat-up step 8, after 8d):**
 
 ```js
 watch: [{ id: 'heatup.heater_auto', from: 3, until: 10, p: 'heater_auto', op: '>', v: 0, grace_s: 20,
-          kind: 'fixable', fix: 'AUTO under HEATER',
-          say: { learning: 'The heaters are off, so pressure cannot climb and the water will boil once it is hot enough.',
+          kind: 'fixable', fix: 'Press AUTO under HEATER',
+          say: { learning: 'The heaters are not in AUTO, so nothing keeps PRIMARY PRESSURE in step with the heat-up.',
                  industry: 'PZR heaters not in AUTO; RCS pressure will not follow the heatup.' } },
-        { id: 'heatup.subcooled', from: 'step', until: 14, p: 'subcooling_c', op: '>', v: 2.8, grace_s: 30,
-          kind: 'rewind', expect: ['subcooling_low', 'subcooling_lost'],
-          say: { learning: 'The coolant has reached its boiling point. The heat-up cannot continue from here.',
-                 industry: 'RCS saturated; subcooling lost. Heatup cannot proceed from this condition.' } }]
+        { id: 'heatup.subcooled', from: 'step', until: 14, p: 'subcooling_c', op: '>', v: 2.778, grace_s: 30,
+          kind: 'fixable', fix: 'Press AUTO under HEATER', expect: ['subcooling_low'],   // 2.778 C is 5 F; was 'rewind' until 2026-12-20, see §8
+          say: { learning: 'SUBCOOLING MARGIN is under 5 °F: the coolant is close to boiling. The heaters in AUTO bring pressure back up and widen the margin.',
+                 industry: 'Subcooling margin below 5 °F; PZR heaters in AUTO restore pressure.' } }]
 ```
 
 ## 4. What the player sees
 
 The message is drawn in the **instructor comment panel**, the existing channel the trip notice uses (`SCRAM_NOTICE_MSG`, `getMessage`). It is **not a modal**: design question 4 vetoes a popup that interrupts or covers the board. Format, Learning register:
 
-> **Something from step 8 has come undone.** The heaters are off, so pressure cannot climb and the water will boil once it is hot enough. **Fix:** press AUTO under HEATER. *(The control is pulsing.)*
+> **Something from step 8 has come undone.** The heaters are not in AUTO, so nothing keeps PRIMARY PRESSURE in step with the heat-up. **Fix:** Press AUTO under HEATER. *(The control is pulsing.)*
 
-> **Something from step 8 cannot be undone from here.** The coolant has reached its boiling point. The heat-up cannot continue from here. **⏪ Back to step 8** goes to the start of that step, before it happened.
+> **Something from step 7 has come undone and cannot be fixed from here.** The accumulator tanks have drained into the coolant, and nothing refills them. **⏪ Back to step 7** goes to the start of that step, before it happened.
 
 - **The step number is the one that set up the condition** (the step carrying the `watch`). It is computed, never written into the text.
 - **⏪ Back to step N** is a new button in the message. It rewinds to the checkpoint laid at the start of step N, using the same checkpoint ring and the same `rewind … exact` path as ⏪ Rewind step (§6).
 - **It stays on screen** until the condition is fixed or the player rewinds past the setting-up step, so the player takes the advice when they choose (owner, 2026-12-19). It stops the clock once (§5), and it does not block anything.
-- **Recovery is shown too.** When a `fixable` condition reads true again for `grace_s`, the message changes to one line, "Fixed — carry on with step K.", and clears after 20 plant-seconds.
+- **Recovery is shown too.** When a `fixable` condition reads true again for `grace_s`, the message changes to one line, "Fixed. Carry on with step K." (Industry: "Restored. Continue with step K."), and clears after 20 plant-seconds. When the walkthrough is about to raise the clock back to the step's speed, the line adds "; the clock is back at this step's speed" (Industry: "; step speed resumed"), and says nothing of speed when no raise happens (voice pass, 2026-12-20).
+- **Expected alarms** are listed after the body: Learning "Alarms this sets off: …" (singular "Alarm this sets off:" for one), Industry "Expected alarms: …" ("Expected alarm:" for one).
 - **One message at a time.** A `rewind` watch outranks a `fixable` one, and the earliest step outranks later ones. A second break waits; the panel shows "+1 more" when one is queued.
 - **The trip notice wins.** After a reactor trip the trip notice owns the panel, as today, and the watchdog stays silent until the plant is back.
 
@@ -90,12 +91,15 @@ This is separate from #965's change to the rule for critical alarms (any new cri
 | id | leg / set by | condition | kind | evidence |
 |---|---|---|---|---|
 | `heatup.heater_auto` | heat-up 8d | heater AUTO lit | fixable | #965, bundle `mxtp0xvr` |
-| `heatup.subcooled` | heat-up 8 | subcooling > 5 °F | rewind | #965 |
-| `heatup.accum_floor` | heat-up 9 | accumulator valve not opened below 665 psi | rewind | #965 sweep 2 (tanks to 41.7 %) |
-| `cooldown.accum_inventory` | cooldown 7 | accumulator level ≥ 99.5 % while the valve is open | rewind | #965 sweep 1 (strand at 13c) |
-| `cooldown.spray_until_rhr` | cooldown 9–11 | spray not OFF before subcooling falls to 47 °F, unless RHR is aligned | fixable | #965 sweep 3 |
-| `lower.load_target` | lower power 2 | LOAD ≥ 74 | fixable | #965 sweep 5 |
-| `any.subcooled_at_power` | raise power 1 → lower power end | subcooling > 20 °F | rewind | Tier A coupling; no strand measured yet |
+| `heatup.subcooled` | heat-up 8 | subcooling > 5 °F | fixable (AUTO under HEATER) | #965 round 2: AUTO recovers a boiling plant, faster than Rewind in every case measured |
+| `heatup.accum_floor` | heat-up 8, row 0 | accumulator level ≥ 99.5 % | rewind | #965 sweep 2 (tanks to 41.7 %); the valve is opened early in step 8, and step 9 never completes on drained tanks |
+| `cooldown.accum_inventory` | cooldown 7 | accumulator level ≥ 99.5 % | rewind | #965 sweep 1 (strand at 13c); 133 plant-min silent until the step 13 notice today |
+| `cooldown.spray_until_rhr` | cooldown 6, row 6b, until step 10 | spray flow > 1 % | fixable | #965 sweep 3; the "unless RHR is aligned" exemption excluded the strand (RHR aligned at 401 psi in step 9); the 47 °F half stays with step 11b's notice |
+| `lower.load_target` | lower power 2 | LOAD ≥ 73 | fixable | #965 sweep 5; matches step 2's notice (`< 73`) |
+
+**Corrected 2026-12-20 from the Opus text pass (`inbox/watch_catalogue_draft.md`, measured on seed 42):** a watch condition is ONE `p/op/v` test, so compound conditions were rewritten as one; `any.subcooled_at_power` was dropped (no measured strand, and its 20 °F duplicates the Low Subcooling Margin alarm).
+
+**As built 2026-12-20 (lane/watch 8c2bd5da):** all six entries wired with grace 30 s, each with a mistake route and the no-watch guard on the typical route and seeds 7 and 123. Two measured limits: (a) the spray watch catches a shut in steps 6–8, not the shut at step 9: steps 9–10 last about 24 plant-s on the harness route against the 30 s grace, so step 11b's notice still owns that strand; (b) `heatup.subcooled` is only reached alone after a heater slip in step 10 (OFF at 404 °F), once `heater_auto` has retired at step 11; it is the one watch live in steps 11–14. Kept: it names the boil when it happens.
 
 Each new entry needs a measured strand or near-strand: a route in `run_walkthrough_routes` that breaks it. That is how this table grows. No speculative watches.
 
