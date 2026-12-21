@@ -5487,6 +5487,13 @@
     if (wdFast.id === wn.id) return;
     wdFast.id = wn.id;
     wdFast.fast = !!(cklAutoWarpOn && !idle && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
+    /* RECOVERY PUTS THE CLOCK BACK (render check 2026-12-20, MEASURED: 600x -> 1x on the break, "Fixed. ... the clock is back at this
+     * step's speed" printed, clock still 1x 40 s later). The break landed mid-step, after the step-entry raise had latched
+     * `cklAuto.key`, so nothing re-raised. Unlatch it here (same want/cur test as the clause, so the clause is true by
+     * construction); a speed the player set by hand since the drop is `cklAuto.over` and stays theirs. And the watch's own drop
+     * line goes, whether or not a raise follows. */
+    if (wdFast.fast) cklAuto.key = null;
+    if (warpNote && warpNote.reason === 'watchdog') warpNote = null;
   }
   function syncCklAutoSpeed(s) {
     /* A BEAT (`beat_s`) IS NOT A PAUSE AND NOT A STEP CHANGE: nothing here moves while one holds the
