@@ -66,10 +66,10 @@
           // MEASURED 13:37 under 45 psig (0.412 MPa absolute). (#799, 0 psig start; was under 60 psig at 12:54)
           ['14 min', 'Containment falls under 45 psig.', 'Spray and fan coolers.',
             { done: { id: 'fall', p: 'containment_pressure_mpa', max: 0.41160, after: 'over' }, hl: ['Containment Pressure'] }],
-          // MEASURED 14:28 both seeds (15:18 before the #799 walls): Tavg crosses 322 degF (321.4), low-temperature overpressure protection (LTOP) arms by itself
+          // MEASURED 2026-12-21 after #860 (pump heat follows density): LTOP arms and the PORV opens at 13:55-13:56, 1365-1371 psia, Tavg 321.2 degF; 502 psia at 30 min. Earlier: MEASURED 14:28 both seeds (15:18 before the #799 walls): Tavg crosses 322 degF (321.4), low-temperature overpressure protection (LTOP) arms by itself
           // (OWNER RULING 2026-12-11 "854 = A.", BUILD_DECISIONS develop-h; 410 psig lift, Ginna FTI ML17264B045) and the PORV
           // opens at 1,376 psia and stays open: 542 psia at 20 min, 520 at 30, 486 at 1 h; pressurizer 100 % from 17:48.
-          ['15 min', 'The PORV (relief valve) opens and stays open.', 'LTOP (low-temperature overpressure protection): expected.',
+          ['14 min', 'The PORV (relief valve) opens and stays open.', 'LTOP (low-temperature overpressure protection): expected.',
             { done: { id: 'ltop', p: 'porv_open', v: true, after: 'fall' }, hl: ['PORV Status', 'Pressurizer Level'] }],
           // MEASURED 20:03 at 35 psig (0.343 MPa absolute); 23.4 at 30 min, 19.6 at 35 min. (#799, 0 psig start; was 27:27)
           ['20 min', 'Containment under 35 psig, falling.', '',
