@@ -257,6 +257,24 @@ function runSuite(S, rec, quiet, only) {
       ' (the node immediately upstream)');
   ckT('a tripped pump stops doing work', S.stepPlant(
       S.createPlant({ h: 1250, P: 15.41, omega: 0, pumpTripped: true }), 0.02, {}).pumpWork_kW < 1e-9);
+  /* PUMP POWER GOES AS RHO, NOT RHO^2 (#860; audit #833 F-B3). Power = dP x VOLUME flow: dP goes as rho
+   * (head is fixed at fixed speed) and the volume flow is set by the speed, so power goes as rho. SOURCED:
+   * USNRC HRTD WTSM Table 3.2-9 (ML11223A213), "Power (cold RCS) 5,997 kW / Power (hot RCS) 4,540 kW" = 1.321.
+   * Dividing the mass flow by a constant 700 kg/m3 made it rho^2: MEASURED 1.73 (2,351 vs 1,357 kW). The
+   * band 1.25-1.40 brackets 1.321 with the cold state's density spread (125 degF here). The magnitude is
+   * bounded by the two sourced per-pump figures scaled to 300 MWt: Ginna UFSAR 15.3.2.4.1 (ML20339A101)
+   * "3 MWt/pump" at 1817 MWt, two pumps = 991 kW; WTSM 4,540 kW x 300/852.75 = 1,597 kW. */
+  var pwHot = S.createPlant({ h: 1250, P: 15.41 }), pwCold = S.createPlant({ h: W.h_l(51.8, 2.5), P: 2.5 });
+  var kwHot = 0, kwCold = 0;
+  for (var kq = 0; kq < 60 / 0.02; kq++) {
+    kwHot = S.stepPlant(pwHot, 0.02, {}).pumpWork_kW;
+    kwCold = S.stepPlant(pwCold, 0.02, {}).pumpWork_kW;
+  }
+  ckT('pump power cold/hot follows the sourced motor-power ratio (WTSM Table 3.2-9: 1.321) -- power goes as rho',
+      kwCold / kwHot > 1.25 && kwCold / kwHot < 1.40,
+      'cold ' + kwCold.toFixed(0) + ' kW / hot ' + kwHot.toFixed(0) + ' kW = ' + (kwCold / kwHot).toFixed(3));
+  ckT('hot pump power sits inside the sourced band scaled to 300 MWt (Ginna 991 kW .. WTSM 1,597 kW)',
+      kwHot > 991 && kwHot < 1597, kwHot.toFixed(0) + ' kW');
   }
 
   if (grp('E')) {
@@ -348,11 +366,12 @@ function runSuite(S, rec, quiet, only) {
   S.stepPlant(st2, 0.02, { corePower: 0, sgDuty: 0 });
   ckT('a TRIPPED rotor at rest stays at rest -- the trip flag gates the motor, not a wish',
       st2.omega === 0, '');
-  /* THE COLD START (#510 H-7). Hydraulic torque runs as r^2 x densityRatio, and cold dense
-   * water (Mode 4 class, ~1.3x design density) met the flat 1.5x start torque at 93 % speed
-   * -- a stable sub-rated stall the hot fixture above could never bind. The torque now rises
-   * toward the breakdown class near synchronous speed (the induction curve's own shape), so
-   * the cold rotor pulls in. */
+  /* THE COLD START (#510 H-7). Cold dense water (Mode 4 class, ~1.3x design density) met the
+   * flat 1.5x start torque at 93 % speed -- a stable sub-rated stall the hot fixture above could
+   * never bind. #860 (2026-12-21): that stall was the 700 kg/m3 divisor squaring density; on the
+   * node density the hydraulic torque goes as rho (~1.27x here) and the flat 1.5x curve reaches
+   * rated in 15.9 s (MEASURED). The breakdown rise stays (the induction curve's shape; 14.3 s);
+   * the check still guards the invariant: a cold start must not stall. */
   var stC = S.createPlant({ h: W.h_l(121.1, 2.51), P: 2.51, mdot: 10, omega: 0, pumpTripped: false });
   var tRC = null, overC = false;
   for (var qC = 0; qC < 60 / 0.02; qC++) {
@@ -364,7 +383,28 @@ function runSuite(S, rec, quiet, only) {
       'and the cap still holds it there (#510 H-7)',
       tRC !== null && tRC < 60 && overC === false,
       'rated at ' + (tRC === null ? '>60' : tRC.toFixed(1)) + ' s in 121 degC water ' +
-      '(the flat 1.5x class stalled at 93.05 % for ever)');
+      '(the flat 1.5x class stalled at 93.05 % until #860 fixed the density in the torque)');
+
+  /* THE DESIGN-POINT IDENTITY (#860 critic LOW-1). At the design fluid (rcp node at the design cold
+   * leg), rated speed and rated mass flow, the hydraulic torque the pump absorbs must EQUAL the rated
+   * torque the start branch scales the motor by -- both are dP_rated x (mdot_rated / rho) / w_rated on
+   * the same rho. Read BY EFFECT: one tiny step from just under rated speed, where the motor multiple is
+   * the near-breakdown value, gives Trated = (dw x I / dt + T_hyd) / Tmot. A start-branch Trated left on
+   * a constant 700 kg/m3 while the load moved to the node density makes this 744/700 = 1.063 (red). */
+  var pDP = S.createPlant({ h: W.h_l(304.5, 15.41), P: 15.41, mdot: S.PUMP.mdot_rated, pumpTripped: false });
+  node(pDP, 'rcp').h = W.h_l(S.DESIGN.tavg_c - S.DESIGN.dt_c / 2, S.DESIGN.P_mpa);
+  pDP.mdot_loop = S.PUMP.mdot_rated;
+  var wDP0 = S.PUMP.w_rated * (1 - 1e-4); pDP.omega = wDP0;
+  var tHydDP = S.pumpPower_kW(pDP) * 1000 / wDP0, dtDP = 1e-6;
+  S.stepPlant(pDP, dtDP, { corePower: 0, sgDuty: 0 });
+  var rDP = wDP0 / S.PUMP.w_rated, mDP = S.MOTOR.start_torque + (rDP - 0.9) / 0.1 * (S.MOTOR.breakdown_torque - S.MOTOR.start_torque);
+  var tRatedDP = ((pDP.omega - wDP0) * S.PUMP.inertia / dtDP + tHydDP) / mDP;
+  var pDR = S.createPlant({ h: W.h_l(304.5, 15.41), P: 15.41 });
+  node(pDR, 'rcp').h = W.h_l(S.DESIGN.tavg_c - S.DESIGN.dt_c / 2, S.DESIGN.P_mpa);
+  pDR.mdot_loop = S.PUMP.mdot_rated; pDR.omega = S.PUMP.w_rated;
+  var tHydRated = S.pumpPower_kW(pDR) * 1000 / S.PUMP.w_rated;
+  ck('at the design point the hydraulic torque equals the start branch rated torque (ratio 1 within 1 %)',
+     tHydRated / tRatedDP, 1.0, 0.01, '(T_hyd ' + tHydRated.toFixed(0) + ' / T_rated ' + tRatedDP.toFixed(0) + ' N*m)');
 
   /* (b) CALLER OPTIONS MUST REACH LAYER 3. `LOOP.createLoop(opts)` degrading to `createLoop({})`
    * is a one-word edit that silently discards h, P, mdot and includeOffLoop -- every probe and
@@ -499,9 +539,19 @@ var MUTATIONS = [
   ['the rated-speed cap is deleted (the motor drives the rotor past its own rating)',
    '      sys.omega = Math.min(PUMP.w_rated,\n                           sys.omega + dt * (Tmot * Trated - ThydS) / PUMP.inertia);',
    '      sys.omega = sys.omega + dt * (Tmot * Trated - ThydS) / PUMP.inertia;', { grp: 'G' }],
-  ['the breakdown-torque rise is flattened (#510 H-7 re-armed: a COLD start stalls at 93 %)',
+  /* RE-AIMED 2026-12-21 (#860). This mutation flattened the curve to 1.5x and the 121 degC start stalled at
+   * 93 %; with pump torque on the node density (power as rho, not rho^2) the flat 1.5x curve reaches rated in
+   * 15.9 s (MEASURED; 14.3 s with the rise), so it went BLIND -- correctly: the #510 H-7 stall was the 700 kg/m3
+   * defect squaring density. The check it fed still asks the right question (a cold start must not stall); a
+   * motor whose torque sits under the cold-water load (1.2x < ~1.27x at 121 degC) is what stalls now: MEASURED
+   * 97.62 % at 121 degC, 94.83 % at 10 degC. */
+  ['the motor torque sits under the cold-water hydraulic load (flat 1.2x: a COLD start stalls sub-rated)',
    'var Tmot = MOTOR_START_TORQUE + (rSpd > 0.9\n                   ? (rSpd - 0.9) / 0.1 * (MOTOR_BREAKDOWN_TORQUE - MOTOR_START_TORQUE) : 0);',
-   'var Tmot = MOTOR_START_TORQUE;', { grp: 'G' }],
+   'var Tmot = 1.2;', { grp: 'G' }],
+  /* #860 critic LOW-1: the start branch's rated torque left on the old constant density */
+  ['the start branch rated torque divides by a constant 700 kg/m3 again (#860)',
+   'var Trated = PUMP.dP_rated * 1e6 * (PUMP.mdot_rated / rhoRated()) / PUMP.w_rated;',
+   'var Trated = PUMP.dP_rated * 1e6 * (PUMP.mdot_rated / 700) / PUMP.w_rated;', { grp: 'G' }],
   /* THE PUMP DENSITY COUPLING (2026-08-17). The first is the defect exactly as it shipped. */
   ['the pump develops rated dP whatever it is pumping (rated mass flow through STEAM)',
    'return PUMP.dP_rated * r * r * densityRatio(sys);', 'return PUMP.dP_rated * r * r;',
@@ -533,6 +583,8 @@ var MUTATIONS = [
    "        if (wetDc > 0) dPman = (1 - sys.siphon) * wetDc * (rd - rc) * g * VESSEL.H_core_m;", '', { grp: 'C' }],
   ['the manometer loses its liquid weighting (two columns of steam drive a flow)',
    '        var wetDc = (1 - W.voidFraction(dcN.h, sys.P)) * fluidShare(dcN);', '        var wetDc = 1;', { grp: 'C' }],
+  ['pump power divides by a constant 700 kg/m3 again (#860: power goes as rho^2, not rho)',
+   '(sys.mdot_loop / pumpFluidRho(sys))', '(sys.mdot_loop / 700)', { grp: 'D' }],
   ['pump work smeared away instead of located at the RCP',
    "heats.rcp = (heats.rcp || 0) + pumpKW;", '', { grp: 'D' }],
   ['pump keeps working after the trip',

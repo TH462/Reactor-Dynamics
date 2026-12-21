@@ -337,7 +337,14 @@ var ROUTES = {
       { id: 'heater_off_10_watch', kind: 'undo, ignore, then fix (watchdog)', at: '#10', must_complete: true,
         watch: { id: 'heatup.subcooled', kind: 'fixable', step: 8, grace_s: 30, hl: 'Pressurizer Heater — Auto', fix: 'Press AUTO under HEATER' },
         on_watch: { id: 'heatup.subcooled', cmd: { action: 'set_heater', auto: true } },
-        set: { policy: 'when', bound_s: 40000, on: [{ p: 'tavg_c', op: '>', v: 207, cmd: { action: 'set_heater', power_pct: 0 } }] } },
+        /* RE-TIMED 2026-12-21-develop-e (#860: pump heat follows density, cold heat-up 84.7 -> 61.0 degF/hr). The slip at 207 degC (404.6 degF)
+         * no longer boils the loop: MEASURED closest margin 28.58 degF, the watch never raised. Swept on the new plant (WR_SET, seed 42),
+         * slip temperature -> outcome: 185 degC strands on `heatup.accum_floor` (pressure still under 665 psia); 190, 192, 195 boil and the
+         * watch breaks 30.1 plant-s after the margin first reads false, names step 8, AUTO fixes it; 200 (margin min 19.5 degF), 210, 220,
+         * 230 never boil. The window is ~186-197 degC (367-387 degF); 192 degC (377.6 degF) sits mid-window. At 192: recovered 1698 plant-s
+         * after AUTO, leg complete 595.1 plant-min. A narrow window by physics (a later slip leaves the heaters enough time): re-sweep it
+         * after any heat-up-rate change. */
+        set: { policy: 'when', bound_s: 40000, on: [{ p: 'tavg_c', op: '>', v: 192, cmd: { action: 'set_heater', power_pct: 0 } }] } },
       { id: 'heater_auto_boil_14m', kind: 'undo, then recover late', at: '#8', must_complete: true,
         set: { policy: 'when', bound_s: 40000, on: [
           { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
@@ -951,9 +958,15 @@ var MUTATIONS = [
   { id: 'heatup_10_standing_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: 'critic round 1 MEDIUM 1: step 10\'s "lit since step 8" note without Low Coolant Temperature, which is lit at entry',
     mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/lit since/.test(e.note || '')) e.note = e.note.replace('Low Coolant Temperature (it clears near 533 °F), ', ''); }); } },
-  { id: 'heatup_10_caution_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: '2026-12-21 cautions sweep: step 10 without its Pressurizer Level Above Program note -- the caution lights at 379 °F unnamed (the accum_aligned slip of heat-up 9, on a caution)',
-    mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/Pressurizer Level Above Program/.test(e.note || '')) delete e.note; }); } },
+  /* RE-AIMED 2026-12-21-develop-e (#860). Was heatup_10_caution_unnamed (step 10 without its Pressurizer Level Above Program note); on the
+   * slower heat-up that caution no longer lights on the typical route (the note is now hedged for chain round 2, where it does), and the injection went blind. The invariant
+   * it guards is the caution half of `named_alarms` (a newly-lit caution on an operating leg's typical route is named), so it moves to the
+   * caution the typical route still lights: step 9's Accumulators Still Lined Up (accum_aligned, at 690 psia, MEASURED), the layman case the
+   * rule was built from. Validated on both plants: that caution lit in step 9 before #860 too (manual_procedures LAYMAN 2026-12-21 S-1). */
+  { id: 'heatup_9_caution_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
+    why: '2026-12-21 cautions sweep: step 9 without its Accumulators Still Lined Up note -- the caution lights at 690 psia unnamed (the layman case the rule was built from)',
+    mutate: function (P) { var n = 0; P.steps[8].accs.forEach(function (e) { if (/Accumulators Still Lined Up/.test(e.note || '')) { delete e.note; n++; } });
+      if (n !== 1) throw new Error('heatup_9_caution_unnamed: note not found'); } },
   /* critic round 1 L2: raise power 5's caution note removed. The caution lights on seeds 42/123/1 (2 s) and on late_pull_7 / cold_late_5; the
    * typical route is graded on its default seed, so the injection is a typical-route one and reds only where the seed lights it (measured below). */
   { id: 'raise_5_caution_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms',
@@ -1203,8 +1216,12 @@ var MUTATIONS = [
    * tap a plant-minute: SG LO-LO trip in step 4 (MEASURED 58.9 / 59.8 plant-min, seeds 42 / 7) */
   /* #963 round 2 (critic M-1): 9c without "Above 101 % REACTOR POWER, tap WITHDRAW once" -- the 2-tap set at full load meets the 103 %
    * power-range rod stop. MEASURED typical, 15 seeds: cut on 42 and 4 (asked 2, got 1 at 101.5-101.6 %) without it, none with it. */
-  { id: 'raise_9_set_at_full', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
-    why: 'raise power 9c without its one-tap clause above 101 %: a 2-tap WITHDRAW set at full load is cut by the 103 % rod stop',
+  /* SEED 4, not the default 42 (2026-12-21-develop-e, #860). The clause is a seed-dependent protection (#963 round 2: 4/15 and 2/15 seeds
+   * cut without it). #860 moved hot pump heat -89 kW and seed 42's mutant set no longer reaches 103 % (MEASURED, no cut); seeds 1-13, 99,
+   * 123 swept on the new plant: seeds 2 and 4 cut (3 asked, 2 got, 101.5 / 101.4 %), the rest none. Seed 4 bites on BOTH plants: develop
+   * de1e43eb mutant cut 2 -> 1 at 101.5 %; unmutated seed 4 on this plant cuts nothing. The typical route's own `pulls` stays on seed 42. */
+  { id: 'raise_9_set_at_full', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls', seed: 4,
+    why: 'raise power 9c without its one-tap clause above 101 %: a 2-tap WITHDRAW set at full load is cut by the 103 % rod stop (seed 4)',
     mutate: function (P) { var n = 0; P.steps[8].accs.forEach(function (e) { var o = e.ask || ''; e.ask = o.replace(/ Above \d+ % REACTOR POWER, tap WITHDRAW once\./, ''); if (e.ask !== o) n++; });
       if (n !== 1) throw new Error('raise_9_set_at_full: clause not found'); } },
   { id: 'raise_pace_old', leg: 'pwr_raise_power', route: 'literal_pace', expect: 'must_complete',
@@ -1530,7 +1547,7 @@ function runJob(legId, routeId, mutId, ctx) {
 
   var svc = ctx && ctx.svc;
   if (!svc) {
-    svc = new RD.SimulationService({ seed: +(process.env.WR_SEED || (MIS0 && MIS0.seed) || 42) });   // WR_SEED: a measurement knob, never the gate; a mistake's `seed` (#824 typical_seed7) is
+    svc = new RD.SimulationService({ seed: +(process.env.WR_SEED || (MUT && MUT.seed) || (MIS0 && MIS0.seed) || 42) });   /* an injection may carry its own `seed` (2026-12-21, raise_9_set_at_full) */   // WR_SEED: a measurement knob, never the gate; a mistake's `seed` (#824 typical_seed7) is
     /* a mistake may start the leg on another IC (`from`) -- the manual's Walkthrough button starts it on the plant as it stands (#823 review) */
     svc.selectPlant('pwr2', (MIS0 && MIS0.from) || proc.from, null, undefined);
     svc.running = true; svc.attentionStops = false; svc.speedHolds = !!(MIS0 && MIS0.speed_holds);   /* #952: a mistake may ride the player's speed holds */
@@ -1558,7 +1575,17 @@ function runJob(legId, routeId, mutId, ctx) {
     if (ts.speed_hold && !MONH.hold) (o.holds = o.holds || []).push(tm.toFixed(2) + '@' + (ts.pressure_mpa * 145.0377).toFixed(0));
     MONH.hold = !!ts.speed_hold; o.xmin = Math.min(o.xmin || 1e9, svc.timeAcceleration);
     if (ts.porv_open && !MONH.porv) o.porv = (o.porv || 0) + 1; MONH.porv = !!ts.porv_open; }
-  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_MON) mon();
+  /* WR_HLOG=1: a measurement knob, never the gate (2026-12-21-develop-e, the PWR-N01 heat-up table): one row a plant-minute --
+   * [plant-min since the leg's first tick, step, TRUE Tavg degF, TRUE pressure psia, PZR level %, SUBCOOLING tile degF, true reactivity pcm,
+   *  steam pressure psia, accumulator valve open, lit caution/warning/critical ids] -- returned as `hlog` on the --job JSON. */
+  var HLOG = [], HL = { t0: null, tn: -1e9 };
+  function hlog() { if (!s || !s.true_state) return; var tn = s.metadata.sim_time; if (HL.t0 == null) HL.t0 = tn; if (tn - HL.tn < 60) return; HL.tn = tn; var ts = s.true_state;
+    if (!HLOG.length) HL.keys = Object.keys(ts).filter(function (k) { return /accum|pump_heat|rcp_heat|mode|heater/i.test(k); });
+    HLOG.push([+((tn - HL.t0) / 60).toFixed(2), cur + 1, +(ts.tavg_c * 1.8 + 32).toFixed(2), +(ts.pressure_mpa * 145.0377).toFixed(1), pv('pzr_level_pct') != null ? +(+pv('pzr_level_pct')).toFixed(2) : null,
+      pv('subcooling_c') != null ? +(pv('subcooling_c') * 1.8).toFixed(1) : null, ts.reactivity_pcm != null ? +ts.reactivity_pcm.toFixed(0) : null, +((pv('steam_pressure_mpa') || 0) * 145.0377).toFixed(0),
+      HL.keys.map(function (k) { return k + '=' + (typeof ts[k] === 'number' ? +ts[k].toFixed(2) : ts[k]); }).join(' '),
+      (s.alarms || []).filter(function (a) { return a.state && a.state !== 'clear' && a.priority !== 'status'; }).map(function (a) { return a.id; }).join(',')]); }
+  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
     if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
@@ -2126,6 +2153,7 @@ function runJob(legId, routeId, mutId, ctx) {
   var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
   if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038,   /* prt_pressure_mpa is GAUGE (CONTEXT §6.3) */
     lifts: W952.lifts.map(function (x) { return (x - T0) / 60; }) };
+  if (process.env.WR_HLOG) ret.hlog = HLOG;
   ret.watch = { has: IL.watchList(proc).length > 0, ids: WD.ids, raised: WD.raised, fixed: WD.fixed, drops: WD.drops, dtMax: WD.dtMax, close: WD.close, broke: WD.broke, acted: WD.acted, fixedSt: WD.fixedSt };
   ret.lifts = LIFT.list.map(function (x) { return { k: x.k, step: x.step, min: (x.t - T0) / 60 }; });
   ret.hour = { fall_F: HR_.fall * 9 / 5, fall_step: HR_.fall_step, fall_min: HR_.fall_t, rise_F: HR_.rise * 9 / 5, rise_step: HR_.rise_step, rise_min: HR_.rise_t };
@@ -3175,7 +3203,7 @@ function verdicts(r) {
      * a step with no expected note does not pass by silence -- its caution is unnamed. Lit-since cautions (standing at entry) are
      * not graded: the step that lit them named them. EXCLUDED: pwr_tmi2_meltdown, the incident leg, where the alarms are the
      * lesson and the card reads them out beat by beat. Typical routes only: a mistake route's caution is the slip's own
-     * consequence (measured at build: see BASELINES' note). INJECTION heatup_10_caution_unnamed. */
+     * consequence (measured at build: see BASELINES' note). INJECTION heatup_9_caution_unnamed (was heatup_10_caution_unnamed until 2026-12-21-develop-e). */
     if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) (r.steps || []).forEach(function (st) {
       (st.raised_caut || []).forEach(function (id) { nmCaut++;
         if ((st.named || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' newly lights caution ' + id + ' at +' + (st.caut_at || {})[id] + ' s, ' + (st.named ? 'not named' : 'no "expected" note names it')); });
