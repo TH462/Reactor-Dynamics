@@ -1192,11 +1192,21 @@ var MUTATIONS = [
       st.note = 'Keep COOLDOWN RATE under 100 degF per hour: if the Cooldown Rate High alarm comes in, lower HX SPLIT. The spray is still running and keeps taking SUBCOOLING MARGIN down: if it falls below 20 °F, press OFF under SPRAY now.';
       st.accs = [{ p: 'tavg_c', op: '<', v: 92.5, ask: 'Raise HX SPLIT to 9 % and wait for AVG COOLANT TEMPERATURE to read below 199 °F.', label: 'AVG COOLANT TEMPERATURE below 199 °F' }];
     } },
+  /* 2026-12-21 (rc21 CI shard 3 red, run 50884544767): RE-WRITTEN AS THE OLD CARD VERBATIM (git 363e5d82~1, ui/manual_procedures.js).
+   * The first form kept today's 11c and only swapped its numbers, so it also kept 11c's 10x cut-off speed (added 2026-12-20) and
+   * invented a "30 down to 25" window the old card never had. At 10x the player reads every 40 plant-s and presses OFF within ~1 degF
+   * of 30; the margin then bottoms at 10.42 / 10.79 / 10.95 degC against the 11.1 degC (20 degF) alarm, seeds 4242 / 7 / 42 (MEASURED,
+   * WR_PEAKS scmin): 0.15-0.68 degC of bite, which seed 42 on Linux lost once #851 moved the noise phase. The old card ran 11c at 60x
+   * with no window (one read every 240 plant-s); that is what this injection now plays. Typical route, same seeds: 24.29-24.48 degC. */
   { id: 'cooldown11_spray_30', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
-    why: 'cooldown 11 at 30 and 32 degF (the card before 2026-12-10): the vessel head boils, then re-collapses when the spray stops',
-    mutate: function (P) { var a = P.steps[10].accs, n = JSON.stringify(a);
-      a[1].v = 18.0555; a[1].ask = a[1].ask.replace('47', '32'); a[2].ask = a[2].ask.replace(/45/g, '30').replace('down to 40', 'down to 25');   /* 2026-12-20: 11c names 45 three times */ a[1].note = a[1].note.replace('45', '30');
-      if (JSON.stringify(a).split('45 °F').length > 1 || n === JSON.stringify(a)) throw new Error('cooldown11_spray_30: the 45 degF text moved'); } },
+    why: 'cooldown 11 as the card read before 2026-12-10 (32 / 30 degF, the cut-off at 60x): the vessel head boils, then re-collapses when the spray stops',
+    mutate: function (P) { var a = P.steps[10].accs;
+      if (!(a[1].p === 'subcooling_c' && a[2].p === 'spray_flow_pct' && / 45 °F/.test(a[2].ask))) throw new Error('cooldown11_spray_30: step 11 moved');
+      a[1].v = 18.0555; a[1].ask = 'Wait for SUBCOOLING MARGIN to fall to 32 °F.';
+      a[1].note = 'Shut the spray much earlier than 30 °F and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.';
+      a[1].label = 'SUBCOOLING MARGIN down to 32 °F';
+      a[2] = { p: 'spray_flow_pct', op: '<', v: 1, hl: ['Pressurizer Spray — Off'], hl_watch: ['Subcooling Margin'],
+               ask: 'When SUBCOOLING MARGIN reads below 30 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.', wait_speed: 60, label: 'OFF lit under SPRAY' }; } },
   /* #807 review item 4 (2026-09-26): cooldown 11 back to its one-row spray form (ungated, met by a press
    * at entry, no way-back line) on the route that presses OFF at entry */
   /* 2026-12-10: 'end_press' -> 'invariant'. The old card let the early press stand, and the leg ENDED at 463 psia; with the cooled vessel
@@ -1584,7 +1594,9 @@ function runJob(legId, routeId, mutId, ctx) {
     if (dd != null) { o.dmax = Math.max(o.dmax == null ? -1e9 : o.dmax, dd); o.dmin = Math.min(o.dmin == null ? 1e9 : o.dmin, dd); }
     if (tv != null) o.tpk = Math.max(o.tpk || 0, tv * 9 / 5 + 32);
     if (lv != null) { o.lvmax = Math.max(o.lvmax || 0, lv); o.lvmin = Math.min(o.lvmin == null ? 1e9 : o.lvmin, lv); }
-    if (av != null) o.advmax = Math.max(o.advmax || 0, av); }
+    if (av != null) o.advmax = Math.max(o.advmax || 0, av);
+    /* scmin: the lowest SUBCOOLING MARGIN instrument reading in the step, degC (2026-12-21, cooldown11_spray_30) */
+    var scm = s.instruments.subcooling_margin; if (scm != null) o.scmin = Math.min(o.scmin == null ? 1e9 : o.scmin, +scm); }
   /* WR_MON=1: a measurement knob, never the gate (#965 sweep) -- per step, the accumulator inventory's low, each speed-hold
    * rise (min into the step @ psia), the clock's lowest rate and the PORV lifts */
   var MONH = { hold: false, porv: false };
