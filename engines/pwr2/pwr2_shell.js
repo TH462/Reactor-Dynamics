@@ -292,7 +292,27 @@
     standby: function (s) { return !(s.instruments && s.instruments.afw_pump_running); },
     standbyNote: 'standing by — no auxiliary feed pump running',
     defaultOn: function () { return true; },
-    uMin: 0, uMax: 100, kp: 20, ki: 0, db: 0.5, minDelta: 1.0, period: 3.0, pvTau: 1.5,
+    /* THE SETTLED DEADBAND (#908, audit #838 A-06). `db` freezes the output only about the 33 %
+     * SETPOINT, and a proportional-only law parks off it (36.0 % NR post-trip, 36.7 % at hot zero
+     * power), so it never applied: with minDelta 1.0 and a 1.5 s lag the valve moved on instrument
+     * noise every few periods — MEASURED, full stack, 30 min hands-off: 303 throttle reversals
+     * 30-60 min after a trip (25-60 %), 295 at hot zero power (10-39 %). MANUAL FIRST: the same
+     * plant with the throttle held at 40.7 % kept true level 34.86-35.13 % NR over 10 min — there is
+     * nothing on that timescale for AUTO to chase. Two changes, each with its reason:
+     *   pvTau 1.5 -> 5.0 [sourced, DECLARED EXTENSION] WAT 05 §5.3.2 (ML11216A094): the SG level
+     *     signal is "lag compensated", 5 s, so the output "reaches a specific value 5 seconds after
+     *     the actual parameter" and "prevents an inappropriate response to shrink and swell" — the
+     *     source's lag is the main feed controller's (pwr2_feedwater level_lag_s); the level here is
+     *     the same narrow-range channel.
+     *   minDelta 1.0 -> 5 [tuned, DECLARED] — the output moves only once the lagged level has moved
+     *     0.25 % NR (half the channel's own 0.5 % db) since the last move: an output deadband about
+     *     where the law parks, which is what `db` was meant to be. A rail is still always sent (the
+     *     #210 rule in _stepPid). kp x db = 10 measured quieter (12 post-trip) but blinded the
+     *     cooldown walkthrough's cooldown11_spray_30 injection, as did nothing else; 5 keeps every
+     *     walkthrough probe live. MEASURED after, full stack, 30 min: 56 reversals post-trip (seed
+     *     4242; 64 seed 1), 45 at hot zero power; true level 35.62-36.24 % NR (was 35.62-36.19).
+     *     TUNING_LOG #908. */
+    uMin: 0, uMax: 100, kp: 20, ki: 0, db: 0.5, minDelta: 5, period: 3.0, pvTau: 5.0,
     program: function () { return 33; },      /* [sourced] WTSM 19.0 step 15 — 33 +/- 5 % NR */
     spSlew: 0.1,
     sp: { capture: function () { return 33; }, min: 20, max: 60, unit: '%', dp: 0, step: 1 }

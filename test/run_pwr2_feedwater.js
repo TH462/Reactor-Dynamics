@@ -214,6 +214,57 @@ function runSuite(F, rec, quiet) {
   ck('SI cleared before the delay CANCELS the count — held-time, not an edge timer',
      fwSI2.isolated === false && fwSI2._siHeld_s === 0, '');
 
+  head('THE PROPORTIONAL LAG  [#908: the valve stops chasing venturi noise; a real error still lands]');
+  /* venturi-class noise on BOTH flow elements, pwr2_instruments' own law: AR(1), sigma 0.01,
+   * correlation 0.25 s (tau_s 1.0 x NOISE_TAU_FRAC). Deterministic LCG, so the count is a number. */
+  (function () {
+    var fwN = F.createFeedwater({}), seed = 12345, nS = 0, nF = 0, rho = Math.exp(-DT / 0.25), v = [];
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    function g() { var u = rnd() || 1e-9, w = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w); }
+    for (var i = 0; i < Math.round(600 / DT); i++) {
+      nS = rho * nS + Math.sqrt(1 - rho * rho) * 0.01 * g();
+      nF = rho * nF + Math.sqrt(1 - rho * rho) * 0.01 * g();
+      var rN = F.stepFeedwater(fwN, DT, { sg_level_pct: DOC.program, steam_flow_frac: 1 + nS,
+                                          fw_flow_frac: fwN.feed_frac + nF, si_active: false });
+      if (i * DT >= 60) v.push(100 * rN.demand_frac);
+    }
+    var dir = 0, ext = v[0], n = 0;
+    for (var k = 1; k < v.length; k++) {
+      var x = v[k];
+      if (dir >= 0) { if (x > ext) ext = x; else if (ext - x > 1) { if (dir > 0) n++; dir = -1; ext = x; } }
+      if (dir < 0) { if (x < ext) ext = x; else if (x - ext > 1) { n++; dir = 1; ext = x; } }
+    }
+    /* MEASURED on this ride: 6,525 with the raw error (the audit's 7,167 / 30 min on the full
+     * plant), 359 at the shipped 1 s lag, 111 at 3 s */
+    ck('9 min of venturi noise at the steady point: under 1,000 demand reversals of more than 1 point',
+       n < 1000, n + ' reversals, demand ' + Math.min.apply(null, v).toFixed(1) + '-' +
+       Math.max.apply(null, v).toFixed(1) + ' %');
+  })();
+  /* a real flow error: the proportional half lands at the lag's own pace, neither at once nor never.
+   * Level pinned on program, so the level PI contributes nothing and the P part is kp x the error. */
+  var fwL = F.createFeedwater({});
+  var lagDrv = { sg_level_pct: DOC.program, steam_flow_frac: 0.9, fw_flow_frac: 1.0, si_active: false };
+  ride(fwL, steady(), 10);          /* seeds the lag at zero error first: a fresh state seeds from the live error */
+  ride(fwL, lagDrv, 0.5);
+  var p1 = (fwL.valve - fwL.valveI) / (F.FW.kp_flow * -0.1);
+  ride(fwL, lagDrv, 14.5);
+  var p15 = (fwL.valve - fwL.valveI) / (F.FW.kp_flow * -0.1);
+  ck('a 0.1 flow-error step: the proportional half is 30-50 % in after 0.5 s (lagged, not instant)',
+     p1 > 0.30 && p1 < 0.50, (100 * p1).toFixed(1) + ' %');
+  ck('...and over 95 % in after 15 s (the lag does not swallow a real error)',
+     p15 > 0.95 && p15 <= 1.0001, (100 * p15).toFixed(1) + ' %');
+  fwL.auto = false; fwL.manual_frac = fwL.feed_frac;
+  ride(fwL, lagDrv, 10);
+  fwL.auto = true;
+  F.stepFeedwater(fwL, DT, { sg_level_pct: DOC.program, steam_flow_frac: 1.0, fw_flow_frac: 1.0, si_active: false });
+  ck('re-engaging AUTO at zero error lands on the integral state — no stale proportional kick',
+     Math.abs(fwL.valve - fwL.valveI) < 0.01, 'valve - integral ' + (fwL.valve - fwL.valveI).toFixed(4));
+  var fwS = F.createFeedwater({});
+  fwS.errFilt = NaN;
+  ride(fwS, steady(), 1);
+  ck('a non-finite saved lag state re-seeds from the live error (#555 class)',
+     isFinite(fwS.valve) && isFinite(fwS.errFilt), 'valve ' + fwS.valve);
+
   head('SANITY');
   var fwZ = F.createFeedwater({});
   var rZ = ride(fwZ, steady(), 120);
@@ -266,6 +317,16 @@ var MUTATIONS = [
   ['manual demand ignores capacity',
    '                      * 2 * FW.pump_frac_each, 0, capacity);',
    '                      * 2 * FW.pump_frac_each, 0, 1.2);'],
+  ['the proportional lag is deleted (the valve chases venturi noise again) -- #908',
+   '        fw.errFilt += (totalErr - fw.errFilt) * clip(dt / Math.max(dt, FW.flow_filter_tau_s), 0, 1);',
+   '        fw.errFilt = totalErr;'],
+  ['the proportional lag is far too slow (a real flow error never reaches the valve) -- #908',
+   '    flow_filter_tau_s: 1.0,', '    flow_filter_tau_s: 300.0,'],
+  ['the proportional lag outlives AUTO (a re-engage kicks from a stale error) -- #908',
+   '    if (fw.isolated || fw.overfeed || !fw.auto) fw.errFilt = null;', ''],
+  ['a non-finite lag state is kept (NaN rides forever) -- #908',
+   '        if (fw.errFilt == null || !isFinite(fw.errFilt)) fw.errFilt = totalErr;',
+   '        if (fw.errFilt === undefined) fw.errFilt = totalErr;'],
   ['the overfeed seat is severed (#510 M-12 re-armed: the row is inert)',
    'var demand = fw.isolated ? 0\n               : clip((fw.overfeed ? 1\n                       : fw.auto ? fw.valve',
    'var demand = fw.isolated ? 0\n               : clip((false ? 1\n                       : fw.auto ? fw.valve']
