@@ -140,7 +140,9 @@
     /* primary */
     { id: 'primary_pressure', src: 'pressure_mpa',             tau_s: 0.5,  sigma: 0.02, range: [0, 20] },       /* [open] transmitter-class */
     { id: 'pzr_level',        src: 'pzr_level_pct',            tau_s: 1.0,  sigma: 0.3,  range: [0, 100] },      /* [open] dP cell */
-    { id: 'loop_flow',        src: 'pump_flow_pct',            tau_s: 1.0,  sigma: 0.5,  range: [0, 120] },      /* [open] elbow-tap dP */
+    { id: 'loop_flow',        src: 'rcs_flow_dp_pct',          tau_s: 1.0,  sigma: 0.5,  range: [0, 120] },      /* [open] elbow-tap dP. Reads the TAP's flow,
+                                                                  not mass flow (#849): the board's rcs_flow reads it (owner ruling 2026-09-04, #619),
+                                                                  and WTSM 3.2 (ML11223A213): "This flow signal is used for indication and protection." */
     { id: 'boron',            src: 'boron_ppm',                tau_s: 60.0, sigma: 2.0,  range: [0, 3000] },     /* [open] a SAMPLE analyzer — minutes, not seconds */
     { id: 'porv_tailpipe_temp', src: 'porv_tailpipe_temp_c',   tau_s: 5.0,  sigma: 0.5,  range: [0, 400] },      /* [open] pipe-clamp TC */
     /* secondary + BOP */
@@ -185,7 +187,7 @@
      * why P-6 needs no confirmation timer. Appended — each channel seeds its own PRNG (header),
      * and a save without them restores the rest and primes these on the first step. */
     { id: 'source_range',     src: 'sr_counts_cps',            tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1, 1e6] },          /* [adopted] pwr_config nis; sigma_failed in decades, what 'noisy' scales */
-    { id: 'intermediate_range', src: 'ir_amps',                tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1e-11, 2e-3] },     /* [adopted] pwr_config nis */
+    { id: 'intermediate_range', src: 'ir_amps',                tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1e-11, 2.5e-3] },   /* [adopted] pwr_config nis; top 2e-3 -> 2.5e-3 A (#844) so the 25 % IR trip (2.083e-3 A) is on scale */
     /* THE RELIEF TANK'S WATER TEMPERATURE (#953) — what PRT HI TEMP reads (HR1). Ginna TS Bases
      * (ML20339A221): safety flow "is indicated by ... increase in the pressurizer relief tank
      * temperature or level". [open]: a thermocouple well, 10 s lag, range 32-482 degF (0-250 degC).

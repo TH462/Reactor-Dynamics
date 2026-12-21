@@ -50,7 +50,7 @@ function runSuite(IN, rec, quiet) {
   /* a synthetic true_state: every channel's src present, controllable */
   function baseTs() {
     return { power_pct: 100, startup_rate_dpm: 0, tavg_c: 300, thot_c: 315, tcold_c: 285,
-             pressure_mpa: 15.41, pzr_level_pct: 61.5, pump_flow_pct: 100, boron_ppm: 600,
+             pressure_mpa: 15.41, pzr_level_pct: 61.5, pump_flow_pct: 100, rcs_flow_dp_pct: 100, boron_ppm: 600,
              porv_tailpipe_temp_c: 50, steam_pressure_mpa: 5.7, steam_flow_normalized: 1.0,
              sg_level_pct: 65.0,
              mwe_output: 100, containment_pressure_mpa: 0.101 };
@@ -66,6 +66,17 @@ function runSuite(IN, rec, quiet) {
   ckT('the sg_level channel exists, sourced from the narrow-range sg_level_pct',
       IN.CHANNELS.some(function (c) { return c.id === 'sg_level' && c.src === 'sg_level_pct'; }),
       'pwr2_protection\'s lo-lo function and both AFW starts read this channel (2026-08-20)');
+  /* #849: THE RPS FLOW CHANNEL IS THE BOARD'S ELBOW TAP — WTSM 3.2 (ML11223A213): "This flow
+   * signal is used for indication and protection." It read true MASS flow while the board read
+   * the tap (owner ruling 2026-09-04, #619); with the two apart the reading must follow the tap. */
+  var insF = quietIns(), tsF = baseTs(); tsF.pump_flow_pct = 100; tsF.rcs_flow_dp_pct = 90;
+  var rdF = run(insF, tsF, 10);
+  ckT('loop_flow (what lo_flow reads) follows the elbow tap rcs_flow_dp_pct, not mass flow (#849)',
+      Math.abs(rdF.loop_flow - 90) < 0.5, 'loop_flow ' + rdF.loop_flow.toFixed(2) + ' (tap 90, mass 100)');
+  /* #844: the IR trip reads this channel at 25 % current equivalent (2.083e-3 A); a range top
+   * under it would clip the reading short of the setpoint and the trip could never fire */
+  ckT('the intermediate-range channel spans the 25 % IR trip (2.083e-3 A) with margin (#844)',
+      IN.CHANNELS.some(function (c) { return c.id === 'intermediate_range' && c.range[1] >= 1.2 * 2.083e-3; }), '');
   /* #540: pwr2_engine's element-2 wire reads `sg_steam_flow` and FALLS BACK SILENTLY when it
    * is missing — which is what it did for six days, onto the turbine-only channel the wire
    * exists to stop reading. A consumer that degrades quietly needs its channel asserted BY
@@ -361,6 +372,10 @@ var MUTATIONS = [
    "        else if (f.mode === 'drift') { value = sensed; }"],
   ['the default drift rate is unit-blind again -- #901',
    'DRIFT_SPAN_PER_MIN * (c.log ? Math.log10(hi / lo) : hi - lo) / 60;', '0.5;'],
+  ['the RPS flow channel reads MASS flow again, not the tap the board shows (#849)',
+   "{ id: 'loop_flow',        src: 'rcs_flow_dp_pct',", "{ id: 'loop_flow',        src: 'pump_flow_pct',"],
+  ['the IR channel tops out under the 25 % IR trip again (#844: the trip can never fire)',
+   "log: true, range: [1e-11, 2.5e-3] },", "log: true, range: [1e-11, 2e-3] },"],
   ['the noisy multiplier is ignored -- #899',
    'f.mult = given ? +value : NOISY_MULT;', 'f.mult = NOISY_MULT;'],
   ['a failed channel rails short, at the gauge range (a display property disables protection) -- #899',

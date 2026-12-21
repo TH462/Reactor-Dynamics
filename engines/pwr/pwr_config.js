@@ -2617,7 +2617,7 @@
       // Nuclear instrumentation (startup ranges) — LOG-scale detectors (lag +
       // noise act per decade; noise sigma in decades). Appended to SOURCE last.
       source_range:      { lag: 0.5, noise: 0.02,  range: [1, 1e6],     log: true },   // proportional counter, counts/s; de-energized reads the range floor
-      intermediate_range:{ lag: 0.5, noise: 0.02,  range: [1e-11, 2e-3], log: true },  // compensated ion chamber, AMPS — calibrated band tops out ~1e-3 A (≈12 % power, "maxes out around 10 %"); physical over-range to 2e-3 so the high-flux trip (1.67e-3 ≈ 20 %) is reachable
+      intermediate_range:{ lag: 0.5, noise: 0.02,  range: [1e-11, 2.5e-3], log: true },  // compensated ion chamber, AMPS — calibrated band tops out ~1e-3 A (≈12 % power, "maxes out around 10 %"); physical over-range so the high-flux trip is reachable: 2e-3 sized for the retired 20 % trip (1.67e-3), 2.5e-3 for PWR2's sourced 25 % (2.083e-3 A; #844, the same 1.2x margin)
       // ECCS / feedwater flow + discharge-pressure indications. noise:0 is DELIBERATE:
       // these are appended to SOURCE, and the instrument PRNG is a continuous cross-step
       // stream, so any noise draw here would shift every downstream instrument's noise and

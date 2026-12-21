@@ -674,7 +674,10 @@ var ROUTES = {
     rate_max_F_hr: 95,
     /* #882: the limit step 11 promises ("inside the 100 °F per hour limit"), graded on true Tavg over any trailing hour on
      * every route (`v.rate_hour`). MEASURED 2026-12-14: typical and four completing mistakes 85.0-85.2 degF (step 11, the RHR
-     * phase), pressure_sp_ramped 60.0 (step 4, trips). Injection `cooldown_dump_doubled` reddens it. */
+     * phase), pressure_sp_ramped 60.0 (step 4, trips). Injection `cooldown_dump_doubled` reddens it.
+     * MEASURED 2026-12-21 (lane/prot, #848): pressure_sp_ramped no longer trips — its step-4 trip was SI on low steam
+     * pressure after ONE noise sample above P-11 (true pressure 1965 psia, P-11 1972) revoked the standing SI block; with
+     * the 2.0 s P-11 confirmation the block stands and the route completes, 85.4 degF (step 11), 368.5 psia at the end. */
     rate_hour_max_F: 100,
     /* the tile MARGIN is graded from step 4, the first step that cools: on the chain the cooldown
      * opens on the shutdown's scram transient, tile -96.9 degF/hr during step 1 (boration only,
