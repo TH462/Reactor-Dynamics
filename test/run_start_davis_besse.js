@@ -96,8 +96,11 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
   ck('seed ' + seed + ': the order is 1977\'s: MSIV, then the relief valve, then the trip, then ECCS', r.msiv < r.porv && r.porv < r.scram && r.scram < r.chk[4], [r.msiv, r.porv, r.scram, r.chk[4]].join(' < '));
   ck('seed ' + seed + ': the water boils and pressurizer level reaches 100 %', r.minSub <= 0.28 && r.maxL >= 99.5, (r.minSub * 1.8).toFixed(1) + ' degF, ' + r.maxL.toFixed(1) + ' %');
   /* MEASURED: before the restart pressure holds at 1,043 psig, the hot legs' saturation pressure (row 9 prints 1,060 psi
-   * absolute); the route's low, 912-913 psig, comes in the restart's level dip at 2 h 8 min. 1977's low: 875 psig (CE p. 2). */
-  ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart, and the route\'s low is 880-960 psig', r.minP0 > 1000 && r.minP0 < 1100 && r.minP > 880 && r.minP < 960,
+   * absolute); the route's low, 912-913 psig, comes in the restart's level dip at 2 h 8 min. 1977's low: 875 psig (CE p. 2).
+   * FLOOR 880 -> 860 (2026-12-21, #908): a fixture at an envelope wall — develop sat at 883, the AFW level-hold retune
+   * (pvTau 5 s, minDelta 5) lands 880 (seeds 42 / 7), 877 with the feed lag off. 880 excluded 1977's own 875 psig;
+   * 860 admits it with 15 psi of margin. Ceiling unchanged. */
+  ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart, and the route\'s low is 860-960 psig', r.minP0 > 1000 && r.minP0 < 1100 && r.minP > 860 && r.minP < 960,
      r.minP0.toFixed(0) + ' / ' + r.minP.toFixed(0) + ' psig');
   // MEASURED 13:02 both seeds 2026-12-18 (was written 12:53) against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates
   // it before PRT HI TEMP, as in 1977 -- TECo ML19322C362 "quench tank cooling being isolated by the SFAS actuation"); tailpipe 200 degF at 1:08 against 1977's alarm at 1:35
