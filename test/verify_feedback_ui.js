@@ -12,10 +12,11 @@
  *   2. THE THUMBS at a walkthrough's finished card: 👍 files ONE rating{id, kind:'walkthrough', v:'up'};
  *      the thanks replaces the thumbs, so a second tap files nothing; "Tell us more" opens the form
  *      from:'rating' with the one ticked context line.
- *   4. PER STEP (owner, 2026-12-16): every step card ends with the row (the card body's last child, under the Continue
- *      row); 👎 files ONE rating{id:'<leg>.<n>', kind:'step', v:'down'} and becomes "What was unclear? Leave
- *      feedback" on the same line (Continue unmoved); the link opens the form from:'step_rating' with the step's context;
- *      👍 is "Thanks." alone; a repaint keeps the thanks; a new run asks again; the finished card asks once.
+ *   4. PER STEP (owner, 2026-12-21: "I want to change the thumbs up/down after every step. Let's change it to a statement
+ *      that says if they had any issues with the step to leave feedback."): every step card ends with the line "If you had issues with this step, leave feedback."
+ *      (the card body's last child, under the Continue row, no thumbs); the link opens the form from:'step_rating' with the
+ *      step's context and files NO rating; Continue unmoved; each step its own context; the finished card asks once (leg-end).
+ *   5. A GUIDED SCENARIO's list: the same line at the list's foot, about the CURRENT (cyan) row, held under pointer or focus.
  * The completion is forced (the started leg's index set past its last step, the instructor's own way into
  * `complete`): the finished card, not the walkthrough's route to it, is what is under test. The guided list's thumbs are driven
  * on a real ride in verify_telemetry_ui.js.
@@ -24,8 +25,8 @@
  * RD.Telemetry.event is wrapped and every call recorded as _clean() would send it.
  * INJECT=<name>: at_load (shows at load), no_modal_hold (ignores an open modal), no_once (no flag write),
  * outside_blocks (the outside click is swallowed), placed_below (sits on the speed controls), rate_twice (a re-tap files again), no_timeout (no auto-hide).
- * step_row_missing, step_row_above (drawn over the Continue row), step_no_memory (a repaint draws fresh thumbs), step_down_no_prompt,
- * scen_line_missing, scen_no_hold (the row moves from under a pointer), scen_no_memory, scen_stale_row (the line never follows), scen_focus_drop (focus in the thanks lost to a row check), scen_back_after_end, step_up_prompt, step_no_focus (focus left on <body> after a tap), step_from_rating (the step's link counted as the leg-end button), step_no_new_run, step_on_kept (two asks on the finished card).
+ * step_row_missing, step_row_above (drawn over the Continue row), step_wording (the old question back), step_files_rating (the link files a rating), step_link_underlined (shell.css: the old grey underlined link),
+ * scen_line_missing, scen_no_hold (the row moves from under a pointer), scen_stale_row (the line never follows), scen_focus_drop (focus on the link lost to a row check), scen_back_after_end, step_no_focus (focus left on <body> after the leg-end tap), step_from_rating (the step's link counted as the leg-end button), step_on_kept (two asks on the finished card).
  * no_clamp (the column edge ignored), no_hold (shown mid-lesson), lesson_as_walkthrough (the opener rated as a walkthrough).
  * SHOTS=<dir> saves 1440 and 390 screenshots. Run: node test/verify_feedback_ui.js
  */
@@ -46,30 +47,29 @@ var PATCH = {
     '    var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left + r.width / 2 - w / 2));'],
   no_hold: ['    return !!(ins && ins.scenario_id && !ins.level_complete);\n  }\n  function nudgeTrigger', '    return false;\n  }\n  function nudgeTrigger'],
   lesson_as_walkthrough: ["(RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';", "'walkthrough';"],
-  /* per step (owner, 2026-12-16) */
-  step_row_missing: ["        h += rateHtml(pr.id + '.' + (i + 1), 'step',", "        if (0) h += rateHtml(pr.id + '.' + (i + 1), 'step',"],
-  step_row_above: [["      h += ackRow;\n      /* \"WAS THIS CLEAR?\" PER STEP", "      /* \"WAS THIS CLEAR?\" PER STEP"],
-    ["          stepFirstWords(st.text), stRateKey);\n      }\n", "          stepFirstWords(st.text), stRateKey);\n      }\n      h += ackRow;\n"]],
-  step_no_memory: ["      var stRateKey = 'step|' + pr.id + '|' + i;", "      var stRateKey = 'step|' + pr.id + '|' + i + '|' + Math.random();"],
-  step_down_no_prompt: ["(v === 'down' ? RATE_STEP_DOWN :", "(false ? RATE_STEP_DOWN :"],
-  step_up_prompt: ["(v === 'down' ? RATE_STEP_DOWN :", "(v ? RATE_STEP_DOWN :"],
-  step_from_rating: ["      if (kind === 'step') openFeedback('step_rating', title);", "      if (kind === 'step') openFeedback('rating', title);"],
-  step_no_new_run: ["    cklRateRun = null;   // the next walkthrough shown is a new run", "    // the next walkthrough shown is a new run"],
+  /* per step (owner, 2026-12-16; a statement since 2026-12-21) */
+  step_row_missing: ["        h += stepFbHtml(pr.id + '.' + (i + 1), 'step',", "        if (0) h += stepFbHtml(pr.id + '.' + (i + 1), 'step',"],
+  step_row_above: [["      h += ackRow;\n      /* \"IF YOU HAD ANY ISSUES", "      /* \"IF YOU HAD ANY ISSUES"],
+    ["          stepFirstWords(st.text));\n      }\n", "          stepFirstWords(st.text));\n      }\n      h += ackRow;\n"]],
+  step_wording: ["'<span>If you had issues with this step, <button", "'<span>Was this clear? <button"],
+  step_files_rating: ["      if (rateIsStep(kind)) openFeedback('step_rating', title);", "      if (rateIsStep(kind)) { TEL.rating(box.getAttribute('data-rate-id'), kind, 'down'); openFeedback('step_rating', title); }"],
+  step_link_underlined: { file: 'shell.css', pairs: [['color: var(--normal); text-decoration: none; cursor: pointer; }', 'color: var(--text-2); text-decoration: underline; cursor: pointer; }']] },
+  step_from_rating: ["      if (rateIsStep(kind)) openFeedback('step_rating', title);", "      if (rateIsStep(kind)) openFeedback('rating', title);"],
   /* the guided scenario list's line (owner, 2026-12-16) */
-  scen_line_missing: ["    var srKey = curN >= 0 && ss.armed_at != null ?", "    var srKey = false ?"],
-  scen_no_hold: ["    var srHeld = srEl && (", "    var srHeld = false && ("],
-  scen_no_memory: ["'sstep|' + runK + '|' + curN : '';", "'sstep|' + runK + '|' + curN + '|' + Math.random() : '';"],
-  scen_focus_drop: ["    var srHeld = srEl && srKey && (srEl.matches(':hover') || srEl.contains(document.activeElement));", "    var srHeld = srEl && srKey && (srEl.matches(':hover') || (document.activeElement && document.activeElement.matches && document.activeElement.matches('.sl-rate .fb-step-thumb')));"],
+  scen_line_missing: ["    var srKey = curN >= 0 && ss.armed_at != null &&", "    var srKey = false &&"],
+  scen_no_hold: ["    var srHeld = srEl && srKey && (", "    var srHeld = false && ("],
+  scen_focus_drop: ["    var srHeld = srEl && srKey && (srEl.matches(':hover') || srEl.contains(document.activeElement));", "    var srHeld = srEl && srKey && srEl.matches(':hover');"],
   scen_back_after_end: ["!cur.querySelector('.fb-rate[data-rate-key=\"guided|' + mesc(runK) + '\"]') ? 'sstep|'", "true ? 'sstep|'"],
   scen_stale_row: ["    if ((srEl ? srEl.getAttribute('data-sl-key') : '') !== srKey && !srHeld) {", "    if (!srEl && !!srKey && !srHeld) {"],
   step_no_focus: ["    try { nextF.focus({ preventScroll: true }); } catch (err) { nextF.focus(); }", ''],
-  step_on_kept: ["      if (!lastShown || rateDone[stRateKey]) {", "      if (true) {"],
+  step_on_kept: ["      if (!lastShown) {\n        h += stepFbHtml(", "      if (true) {\n        h += stepFbHtml("],
   no_timeout: ["    nudge.timer = setTimeout(function () { nudgeHide('timeout'); }, NUDGE_MS);", ''],
 };
 function shadowRoot() {
   if (!INJ) return ROOT;
   var pt = PATCH[INJ]; if (!pt) throw new Error('unknown INJECT ' + INJ);
-  var src = fs.readFileSync(path.join(ROOT, 'ui', 'app.js'), 'utf8');
+  var file = 'app.js'; if (pt.file) { file = pt.file; pt = pt.pairs; }   // { file: 'shell.css', pairs } patches the stylesheet instead
+  var src = fs.readFileSync(path.join(ROOT, 'ui', file), 'utf8');
   var pairs = Array.isArray(pt[0]) ? pt : [pt];   // a patch may be several [anchor, replacement] pairs
   pairs.forEach(function (q) {
     if (src.indexOf(q[0]) < 0) throw new Error('INJECT ' + INJ + ' did not match its anchor: the source moved');
@@ -78,8 +78,8 @@ function shadowRoot() {
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd_fb_'));
   fs.readdirSync(ROOT).forEach(function (n) { if (n !== 'ui') fs.symlinkSync(path.join(ROOT, n), path.join(dir, n)); });
   fs.mkdirSync(path.join(dir, 'ui'));
-  fs.readdirSync(path.join(ROOT, 'ui')).forEach(function (n) { if (n !== 'app.js') fs.symlinkSync(path.join(ROOT, 'ui', n), path.join(dir, 'ui', n)); });
-  fs.writeFileSync(path.join(dir, 'ui', 'app.js'), src);
+  fs.readdirSync(path.join(ROOT, 'ui')).forEach(function (n) { if (n !== file) fs.symlinkSync(path.join(ROOT, 'ui', n), path.join(dir, 'ui', n)); });
+  fs.writeFileSync(path.join(dir, 'ui', file), src);
   return dir;
 }
 var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
@@ -310,10 +310,12 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   if (SHOTS) await p5.screenshot({ path: path.join(SHOTS, 'form_rating_1440.png') });
   await c5.close();
 
-  /* ---- 4. per walkthrough step (owner, 2026-12-16: "We should add the "what this clear" thumbs up/down to each
-   *         walkthrough step discreetly below everything"; "If they click things down, below it, it should ask them if
-   *         they want to leave feedback and provide a link to the form.") ---- */
-  var c6 = await ctxFor(1440, 900);
+  /* ---- 4. per walkthrough step (owner, 2026-12-21: "I want to change the thumbs up/down after every step. Let's change
+   *         it to a statement that says if they had any issues with the step to leave feedback."; the line itself
+   *         2026-12-16: "discreetly below everything") ---- */
+  var STEP_TXT = 'If you had issues with this step, leave feedback.';
+  var VP = (process.env.SHOTVP || '1440x900').split('x').map(Number);   // SHOTVP=1600x1000: parts 4 and 5 at another desktop size
+  var c6 = await ctxFor(VP[0], VP[1]);
   await c6.addInitScript(function () { try { localStorage.setItem('rd_seen_fbnudge', '1'); } catch (e) {} });
   var p6 = await open(c6);
   async function startLeg(pg, id) {
@@ -332,72 +334,63 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
       afterAck: !!(row && ack && (ack.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)),
       lastDesc: !!row && (function () { var all = card.querySelectorAll('*'); return row.contains(all[all.length - 1]); })(),
       text: row ? row.textContent.replace(/\s+/g, ' ').trim() : null, thumbs: row ? row.querySelectorAll('[data-rate]').length : 0,
-      ask: !!(row && row.querySelector('.fb-step-ask')), more: !!(row && row.querySelector('[data-rate-more]')),
+      link: row && row.querySelector('[data-rate-more]') ? row.querySelector('[data-rate-more]').textContent : null,
+      linkDeco: row && row.querySelector('[data-rate-more]') ? getComputedStyle(row.querySelector('[data-rate-more]')).textDecorationLine : null,
+      linkColor: row && row.querySelector('[data-rate-more]') ? getComputedStyle(row.querySelector('[data-rate-more]')).color : null,
       cont: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(',') : null,
       focus: document.activeElement ? (document.activeElement.className || document.activeElement.tagName) : '',
       fs: row ? getComputedStyle(row).fontSize : '', h: row ? Math.round(row.getBoundingClientRect().height) : 0 };
   }); };
   await startLeg(p6, 'pwr_heatup');
   var g1 = await stepGeo(p6);
-  ck('a walkthrough step card ends with "Was this clear? 👍👎": the card body\'s last child, under the Continue row, nothing after it',
-     g1.has && g1.last && g1.afterAck && g1.lastDesc && g1.text === 'Was this clear? 👍👎' && g1.thumbs === 2, JSON.stringify(g1));
-  ck('...small (11 px) and it does not take focus when the step is drawn', g1.fs === '11px' && !/fb-step/.test(g1.focus), g1.fs + ' focus=' + g1.focus);
-  if (SHOTS) { var cardEl = await p6.$('#cklRun .ckl-step.ckl-active'); if (cardEl) await cardEl.screenshot({ path: path.join(SHOTS, 'step_rating_card.png') }); await p6.screenshot({ path: path.join(SHOTS, 'step_rating_1440.png') }); }
+  ck('a walkthrough step card ends with "' + STEP_TXT + '" ("leave feedback" the link, no thumbs): the card body\'s last child, under the Continue row, nothing after it',
+     g1.has && g1.last && g1.afterAck && g1.lastDesc && g1.text === STEP_TXT && g1.link === 'leave feedback' && g1.thumbs === 0, JSON.stringify(g1));
+  /* one 26 px line (20 + 5 padding + 1 border) in the 268 px column on the Mac system font at 1440 and 1600 (MEASURED 2026-12-21: 250 px of text);
+   * the bound allows a wrap, since the forced Verdana and CI's fonts are wider (#713) */
+  /* a solid underline is reserved for "this is on the board" (design review 2026-12-21): the link is the cyan --normal, no underline at rest */
+  ck('..."leave feedback" is a colour link (cyan #5BB3C4), not underlined at rest', g1.linkDeco === 'none' && g1.linkColor === 'rgb(91, 179, 196)', g1.linkDeco + ' ' + g1.linkColor);
+  ck('...small (11 px), at most two lines, and it does not take focus when the step is drawn', g1.fs === '11px' && g1.h > 0 && g1.h <= 46 && !/fb-step/.test(g1.focus), g1.fs + ' h=' + g1.h + ' focus=' + g1.focus);
+  if (SHOTS) { var cardEl = await p6.$('#cklRun .ckl-step.ckl-active'); if (cardEl) await cardEl.screenshot({ path: path.join(SHOTS, 'step_feedback_card.png') }); await p6.screenshot({ path: path.join(SHOTS, 'step_feedback_full.png') }); }
   await p6.evaluate(function () { window.__ev = []; });
-  /* scrolled to where a player would be to see the row (on a long step it sits under the fold of #cklLog, below the
-   * pinned Continue), then tapped IN PAGE: a Playwright click would scroll the log itself and move the button */
+  /* scrolled to where a player would be to see the line (on a long step it sits under the fold of #cklLog, below the
+   * pinned Continue), then pressed IN PAGE: a Playwright click would scroll the log itself and move the button */
   await p6.evaluate(function () { var s = RD.__dev.service(); if (s.running) s.stop(); document.querySelector('#cklLog').scrollTop = 1e6; });   // held: a live row ticking would move the card
-  await p6.waitForTimeout(300);   // the scroll cue settles on the scroll event (it is a line of the Continue row)
+  await p6.waitForTimeout(300);
+  if (SHOTS) { var cardEl1 = await p6.$('#cklRun .ckl-step.ckl-active'); if (cardEl1) await cardEl1.screenshot({ path: path.join(SHOTS, 'step_feedback_card_scrolled.png') }); await p6.screenshot({ path: path.join(SHOTS, 'step_feedback_full_scrolled.png') }); }
   g1 = await stepGeo(p6);
-  await p6.evaluate(function () { document.querySelector('#cklRun .ckl-active .fb-step [data-rate="down"]').click(); }); await p6.waitForTimeout(200);
-  var r6 = await evs(p6, 'rating'), g2 = await stepGeo(p6);
-  ck('👎 files ONE rating {id: pwr_heatup.1, kind step, v down}', r6.length === 1 && r6[0].id === 'pwr_heatup.1' && r6[0].kind === 'step' && r6[0].v === 'down', JSON.stringify(r6));
-  ck('...turns into "What was unclear? Leave feedback" in the thumbs\' place, the row still the card\'s last child and no taller',
-     g2.text === 'What was unclear? Leave feedback' && g2.ask && g2.more && g2.thumbs === 0 && g2.last && g2.h === g1.h, JSON.stringify(g2));
-  ck('...and the Continue button did not move (before ' + g1.cont + ', after ' + g2.cont + ')', !!g1.cont && g1.cont === g2.cont);
-  ck('...and keyboard focus moved to the "Leave feedback" link, not dropped to the page', g2.focus === 'fb-step-link', g2.focus);
-  if (SHOTS) { var cardEl2 = await p6.$('#cklRun .ckl-step.ckl-active'); if (cardEl2) await cardEl2.screenshot({ path: path.join(SHOTS, 'step_rating_down.png') }); }
-  await p6.evaluate(function () { var box = document.querySelector('#cklRun .ckl-active .fb-step'); var x = document.createElement('button'); x.setAttribute('data-rate', 'up'); box.appendChild(x); x.click(); });
-  ck('a second tap on the same step files nothing', (await evs(p6, 'rating')).length === 1, JSON.stringify(await evs(p6, 'rating')));
-  /* the next step: fresh thumbs; 👍 there is the thanks alone */
-  await p6.evaluate(function () { var s = RD.__dev.service(); s.instructor.checklist.idx = 1; if (!s.running) s.start(); });
-  await p6.waitForFunction(function () { var c = document.querySelector('#cklRun .ckl-step.ckl-active'); return c && c.getAttribute('data-ckl-step') === '1'; }, null, { timeout: 6000 }).catch(function () {});
-  var g3 = await stepGeo(p6);
-  ck('the next step gets its own fresh thumbs', g3.step === '1' && g3.thumbs === 2 && g3.last, JSON.stringify(g3));
-  await p6.click('#cklRun .ckl-active .fb-step [data-rate="up"]'); await p6.waitForTimeout(200);
-  var g4 = await stepGeo(p6), r6b = await evs(p6, 'rating');
-  ck('👍 files {pwr_heatup.2, step, up} and shows "Thanks." alone — no prompt, no link', r6b.length === 2 && r6b[1].id === 'pwr_heatup.2' && r6b[1].v === 'up'
-     && g4.text === 'Thanks.' && !g4.ask && !g4.more, JSON.stringify(g4) + ' ' + JSON.stringify(r6b));
-  var f4 = await p6.evaluate(function () { var a = document.activeElement; return { cls: a && a.className, role: a && a.getAttribute('role') }; });
-  ck('...and focus moved to the thanks, announced as a status', f4.cls === 'fb-step' && f4.role === 'status', JSON.stringify(f4));
-  /* back to step 1: a rebuilt card keeps that step's thanks and its prompt, never fresh thumbs */
-  await p6.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 0; });
-  await p6.waitForFunction(function () { var c = document.querySelector('#cklRun .ckl-step.ckl-active'); return c && c.getAttribute('data-ckl-step') === '0'; }, null, { timeout: 6000 }).catch(function () {});
-  var g5 = await stepGeo(p6);
-  ck('a repaint of a rated step keeps its thanks (and the 👎 prompt), never fresh thumbs', g5.step === '0' && g5.thumbs === 0 && g5.ask && g5.text === 'What was unclear? Leave feedback', JSON.stringify(g5));
-  await p6.click('#cklRun .ckl-active .fb-step [data-rate-more]'); await p6.waitForTimeout(300);
-  var fo6 = await evs(p6, 'feedback_open'), about6 = await p6.textContent('#fbAboutTxt').catch(function () { return ''; });
-  ck('"Leave feedback" opens the form from:step_rating with the step as the ticked context line',
+  await p6.evaluate(function () { document.querySelector('#cklRun .ckl-active .fb-step [data-rate-more]').click(); }); await p6.waitForTimeout(300);
+  var fo6 = await evs(p6, 'feedback_open'), r6 = await evs(p6, 'rating'), about6 = await p6.textContent('#fbAboutTxt').catch(function () { return ''; });
+  ck('"leave feedback" opens the form from:step_rating with the step as the ticked context line',
      await p6.isVisible('#feedbackOverlay') && fo6.length === 1 && fo6[0].from === 'step_rating' && /^About: \S.* — step 1: Start the reactor coolant pumps\.$/.test(about6)
      && await p6.isChecked('#fbAboutOn'), JSON.stringify(fo6) + ' ' + about6);
+  ck('...and files no rating (the line asks nothing to rate)', r6.length === 0, JSON.stringify(r6));
   await p6.keyboard.press('Escape'); await p6.waitForTimeout(200);
   if (await p6.isVisible('#feedbackOverlay')) await p6.click('#fbCancel').catch(function () {});
-  /* a new run of the leg rates afresh: End walkthrough, start it again */
-  await p6.click('[data-ckl-stop]').catch(function () {}); await p6.waitForTimeout(600);
-  await startLeg(p6, 'pwr_heatup');
-  var g6 = await stepGeo(p6);
-  ck('a new run of the leg asks again (End walkthrough, start it over: step 1 has fresh thumbs)', g6.step === '0' && g6.thumbs === 2, JSON.stringify(g6));
-  /* the finished leg's kept last step draws no step thumbs: the leg-end rating is the one asked there */
+  var g2 = await stepGeo(p6);
+  ck('...the line is unchanged after it and the Continue button did not move (before ' + g1.cont + ', after ' + g2.cont + ')',
+     !!g1.cont && g1.cont === g2.cont && g2.text === STEP_TXT && g2.last && g2.h === g1.h, JSON.stringify(g2));
+  /* the next step: its own line, its own context */
+  await p6.evaluate(function () { window.__ev = []; var s = RD.__dev.service(); s.instructor.checklist.idx = 1; if (!s.running) s.start(); });
+  await p6.waitForFunction(function () { var c = document.querySelector('#cklRun .ckl-step.ckl-active'); return c && c.getAttribute('data-ckl-step') === '1'; }, null, { timeout: 6000 }).catch(function () {});
+  var g3 = await stepGeo(p6);
+  await p6.evaluate(function () { var s = RD.__dev.service(); if (s.running) s.stop(); document.querySelector('#cklRun .ckl-active .fb-step [data-rate-more]').click(); }); await p6.waitForTimeout(300);
+  var about6b = await p6.textContent('#fbAboutTxt').catch(function () { return ''; }), fo6b = await evs(p6, 'feedback_open');
+  ck('the next step ends with its own line, and its link carries that step ("— step 2: ...")', g3.step === '1' && g3.text === STEP_TXT && g3.last
+     && fo6b.length === 1 && fo6b[0].from === 'step_rating' && /— step 2: \S/.test(about6b), JSON.stringify(g3) + ' ' + about6b);
+  await p6.keyboard.press('Escape'); await p6.waitForTimeout(200);
+  if (await p6.isVisible('#feedbackOverlay')) await p6.click('#fbCancel').catch(function () {});
+  /* the finished leg's kept last step draws no step line: the leg-end rating is the one asked there */
   await p6.evaluate(function () { var s = RD.__dev.service(), c = s.instructor.checklist; c.idx = c.proc.steps.length; if (!s.running) s.start(); });
   await p6.waitForSelector('#cklRun .fb-rate', { timeout: 6000 }).catch(function () {});
-  var kept = await p6.evaluate(function () { return { leg: document.querySelectorAll('#cklRun .fb-rate [data-rate]').length, step: document.querySelectorAll('#cklRun .fb-step [data-rate]').length,
+  var kept = await p6.evaluate(function () { return { leg: document.querySelectorAll('#cklRun .fb-rate [data-rate]').length, step: document.querySelectorAll('#cklRun .fb-step').length,
     asks: (document.getElementById('cklRun').textContent.match(/Was this clear\?/g) || []).length }; });
-  ck('the finished card asks once: the leg-end 👍👎 only, no step thumbs on the kept last step', kept.leg === 2 && kept.step === 0 && kept.asks === 1, JSON.stringify(kept));
+  ck('the finished card asks once: the leg-end "Was this clear?" 👍👎 only, no step line on the kept last step', kept.leg === 2 && kept.step === 0 && kept.asks === 1, JSON.stringify(kept));
   await c6.close();
 
   /* ---- 5. a guided scenario's list (owner, 2026-12-16: "So we added the thumbs up/down to the walk-throughs, but we never
-   *         added them to the scenarios. We should add that to the"): ONE line at the list's foot rates the CURRENT row ---- */
-  var c7 = await ctxFor(1440, 900);
+   *         added them to the scenarios. We should add that to the"; a statement since 2026-12-21): ONE line at the list's
+   *         foot is about the CURRENT row ---- */
+  var c7 = await ctxFor(VP[0], VP[1]);
   await c7.addInitScript(function () { try { localStorage.setItem('rd_seen_fbnudge', '1'); } catch (e) {} });
   var p7 = await open(c7);
   if (!(await p7.isVisible('#missionOverlay'))) await p7.click('#mainMenuBtn');
@@ -422,44 +415,30 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
       focus: a ? (a.className || a.tagName) : '', role: a && a.getAttribute('role') };
   }); };
   var s1 = await scGeo(p7);
-  ck('a guided scenario: no line before the start press; after it ONE line at the list\'s foot, "Was this step clear? 👍👎", rating the cyan row (row ' + s1.cur + '), none on the rows',
-     !pre && s1.has && s1.last && s1.text === 'Was this step clear? 👍👎' && s1.kind === 'scenario_step' && s1.cur > 0 && s1.id === 'steam_break_outside.' + s1.cur && s1.perRow === 0, JSON.stringify(s1));
-  if (SHOTS) { var sl = await p7.$('#instructorCard'); if (sl) await sl.screenshot({ path: path.join(SHOTS, 'scenario_step_rating.png') }); }
-  await p7.evaluate(function () { window.__ev = []; document.querySelector('.sl-rate [data-rate="down"]').click(); }); await p7.waitForTimeout(200);
-  var s2 = await scGeo(p7), r7 = await evs(p7, 'rating');
-  ck('👎 files ONE rating {steam_break_outside.' + s1.cur + ', scenario_step, down}; "What was unclear? Leave feedback", focus on the link, the list no taller',
-     r7.length === 1 && r7[0].id === s1.id && r7[0].kind === 'scenario_step' && r7[0].v === 'down' && s2.text === 'What was unclear? Leave feedback'
-     && s2.focus === 'fb-step-link' && s2.listH === s1.listH, JSON.stringify(r7) + ' ' + JSON.stringify(s2));
-  await p7.evaluate(function () { var b = document.querySelector('.sl-rate .fb-step'); var x = document.createElement('button'); x.setAttribute('data-rate', 'up'); b.appendChild(x); x.click(); });
-  ck('a second tap on the same row files nothing', (await evs(p7, 'rating')).length === 1);
-  /* a repaint of the same row keeps the thanks: the line taken out, the next paint draws it again */
-  await p7.evaluate(function () { document.querySelector('.sl-rate').remove(); RD.__dev.service().start(); }); await p7.waitForTimeout(400); await hold(p7);
-  var s3 = await scGeo(p7);
-  ck('a repaint of a rated row keeps its thanks, never fresh thumbs', s3.cur === s1.cur && s3.has && s3.thumbs === 0 && s3.text === 'What was unclear? Leave feedback', JSON.stringify(s3));
-  /* focus on "Leave feedback" and a row checks: the line keeps its row, the link and the focus (critic M1) */
-  await p7.evaluate(function () { document.querySelector('.sl-rate [data-rate-more]').focus(); });
+  ck('a guided scenario: no line before the start press; after it ONE line at the list\'s foot, "' + STEP_TXT + '", about the cyan row (row ' + s1.cur + '), no thumbs, none on the rows',
+     !pre && s1.has && s1.last && s1.text === STEP_TXT && s1.thumbs === 0 && s1.kind === 'scenario_step' && s1.cur > 0 && s1.id === 'steam_break_outside.' + s1.cur && s1.perRow === 0, JSON.stringify(s1));
+  if (SHOTS) { var sl = await p7.$('#instructorCard'); if (sl) await sl.screenshot({ path: path.join(SHOTS, 'scenario_step_feedback.png') }); await p7.screenshot({ path: path.join(SHOTS, 'scenario_step_feedback_full.png') }); }
+  /* focus on "leave feedback" and a row checks: the line keeps its row and the focus (critic M1) */
+  await p7.evaluate(function () { window.__ev = []; document.querySelector('.sl-rate [data-rate-more]').focus(); });
   await ride(p7, 45); await p7.waitForTimeout(800); await hold(p7); await p7.waitForTimeout(200);
   var s3b = await scGeo(p7);
-  ck('with focus on "Leave feedback", a row checking keeps the line on its row (' + s1.cur + ', the cyan row now ' + s3b.cur + '), the link and the focus',
-     s3b.cur !== s1.cur && s3b.id === s1.id && s3b.focus === 'fb-step-link' && s3b.text === 'What was unclear? Leave feedback', JSON.stringify(s3b));
+  ck('with focus on "leave feedback", a row checking keeps the line on its row (' + s1.cur + ', the cyan row now ' + s3b.cur + ') and the focus',
+     s3b.cur !== s1.cur && s3b.id === s1.id && s3b.focus === 'fb-step-link' && s3b.text === STEP_TXT, JSON.stringify(s3b));
   await p7.click('.sl-rate [data-rate-more]'); await p7.waitForTimeout(300);
-  var fo7 = await evs(p7, 'feedback_open'), about7 = await p7.textContent('#fbAboutTxt').catch(function () { return ''; });
-  ck('"Leave feedback" opens the form from:step_rating with "<scenario> — step N: <the row\'s words>"', await p7.isVisible('#feedbackOverlay') && fo7.length === 1
-     && fo7[0].from === 'step_rating' && /^About: Steam break outside containment — step \d+: \S/.test(about7), JSON.stringify(fo7) + ' ' + about7);
+  var fo7 = await evs(p7, 'feedback_open'), r7 = await evs(p7, 'rating'), about7 = await p7.textContent('#fbAboutTxt').catch(function () { return ''; });
+  ck('"leave feedback" opens the form from:step_rating with "<scenario> — step ' + s1.cur + ': <the row\'s words>", and files no rating', await p7.isVisible('#feedbackOverlay') && fo7.length === 1
+     && fo7[0].from === 'step_rating' && new RegExp('^About: Steam break outside containment — step ' + s1.cur + ': \\S').test(about7) && r7.length === 0, JSON.stringify(fo7) + ' ' + JSON.stringify(r7) + ' ' + about7);
   await p7.keyboard.press('Escape'); await p7.waitForTimeout(300);
   /* the row checks itself while the pointer is on the line: the line holds its row; off it, it follows */
+  await p7.mouse.move(5, 5); await p7.evaluate(function () { if (document.activeElement) document.activeElement.blur(); RD.__dev.service().start(); }); await p7.waitForTimeout(500); await hold(p7);
+  var s4a = await scGeo(p7);
+  ck('off it, the line follows the cyan row', s4a.id === 'steam_break_outside.' + s4a.cur && s4a.cur !== s1.cur && s4a.text === STEP_TXT, JSON.stringify(s4a));
   await p7.hover('.sl-rate .fb-step');
   await ride(p7, 60); await p7.waitForTimeout(800); await hold(p7); await p7.waitForTimeout(200);
   var s4 = await scGeo(p7);
-  ck('while the pointer is on the line, a row checking itself does not move its target (row ' + s1.cur + ' held, the cyan row is now ' + s4.cur + ')',
-     s4.cur !== s1.cur && s4.id === s1.id, JSON.stringify(s4));
-  await p7.mouse.move(5, 5); await p7.evaluate(function () { if (document.activeElement) document.activeElement.blur(); RD.__dev.service().start(); }); await p7.waitForTimeout(500); await hold(p7);
-  var s5 = await scGeo(p7);
-  ck('off it, the line follows the cyan row with fresh thumbs', s5.id === 'steam_break_outside.' + s5.cur && s5.cur !== s1.cur && s5.thumbs === 2, JSON.stringify(s5));
-  await p7.evaluate(function () { window.__ev = []; document.querySelector('.sl-rate [data-rate="up"]').click(); }); await p7.waitForTimeout(200);
-  var s6 = await scGeo(p7), r7b = await evs(p7, 'rating');
-  ck('👍 files {steam_break_outside.' + s5.cur + ', scenario_step, up}: "Thanks." alone, focus on it as a status', r7b.length === 1 && r7b[0].id === s5.id && r7b[0].v === 'up'
-     && s6.text === 'Thanks.' && s6.focus === 'fb-step' && s6.role === 'status', JSON.stringify(r7b) + ' ' + JSON.stringify(s6));
+  ck('while the pointer is on the line, a row checking itself does not move it (row ' + s4a.cur + ' held, the cyan row is now ' + s4.cur + ')',
+     s4.cur !== s4a.cur && s4.id === s4a.id, JSON.stringify(s4));
+  await p7.mouse.move(5, 5);
   /* every row checked: the line goes, the list's own rating stands in its place */
   await p7.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10; s.handleCommand({ action: 'close_msiv' });
     var at = s.assembleSnapshot().metadata.start_script.starts_at, n = 0;
