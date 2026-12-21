@@ -745,7 +745,10 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   ck('relief, simplified: RCS pressure capped by the code safeties at or below 2,500 psig (17.34 MPa)',
      PS.pk > 2400 && PS.pk <= 2500, 'peak ' + PS.pk.toFixed(1) + ' psig');
   ck('relief, shipped: the PORV still fills the PRT and the RCS loses the same mass',
-     PF.relief > 5 && PF.dPrt > 0.9 * PF.relief && Math.abs(PF.resid + PF.relief) < 0.1 * PF.relief,
+     /* Re-aimed 2026-12-21 (#851): `relief` is tick-sampled (_pzRelief x tick dt), not integrated over substeps, so with a cycling
+      * PORV its error follows the cycle phase -- seeded noise moved the phase and it read 24.4 kg against an exact 19.0 kg PRT gain /
+      * 19.0 kg RCS loss. The conserved quantities are graded against each other; the sample only proves the PORV path flowed. */
+     PF.relief > 5 && PF.dPrt > 5 && Math.abs(PF.resid + PF.dPrt) < 0.02 * PF.dPrt,
      PF.relief.toFixed(1) + ' kg relieved, PRT +' + PF.dPrt.toFixed(1) + ' kg, RCS mass less net CVCS ' + PF.resid.toFixed(1) + ' kg');
 })();
 
