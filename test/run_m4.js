@@ -909,6 +909,61 @@ T.push(test('a PORV opened by hand while LTOP is armed reads PORV OPEN, not LTOP
   ck('the LTOP message stays out', s.alarm('ltop_porv_lift').state, s.alarm('ltop_porv_lift').state === 'clear', 'clear');
 }));
 
+T.push(test('Kernel-seam defects on an engine-owned plant (#568 items 1, 2, 3, 5, 6, 7)', function (ck) {
+  // item 1: clear-all reaches the engine's own sweep. A break with NO catalog def is a casualty the kernel's list can never hold.
+  var a = new Stack('hot_full_power'); a.run(1);
+  a.engine.applyCommand({ action: 'inject_failure', failure_id: 'primary_leak', severity: 0.5 });
+  var before = a.engine.getActiveFailures().join(',');
+  a.cmd({ action: 'clear_all_failures' });
+  var after = a.engine.getActiveFailures().join(',');
+  ck('item 1: clear_all_failures clears an engine-side break the kernel never recorded', before + ' -> [' + after + ']',
+    before === 'primary_leak' && after === '', 'primary_leak -> []');
+  // item 7: a casualty the plant raises itself lights a Failures row, and the row goes when the engine clears it
+  var b = new Stack('hot_full_power'); b.run(1);
+  b.engine.applyCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 });
+  b.run(0.2);
+  var ids = b.layer.getActiveFailures().map(function (f) { return f.id; }).join(',');
+  ck('item 7: an engine-raised casualty appears in active_failures', ids, ids === 'stuck_porv_open', 'stuck_porv_open');
+  b.engine.applyCommand({ action: 'clear_failure', failure_id: 'stuck_porv_open' }); b.run(0.2);
+  ck('item 7: the adopted row goes when the engine stops reporting it', b.layer.getActiveFailures().length,
+    b.layer.getActiveFailures().length === 0, 0);
+  var c = new Stack('hot_full_power'); c.run(1);
+  c.cmd({ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 0.4 }); c.run(0.2);
+  var ownRow = c.layer.getActiveFailures();
+  ck('item 7: a row the operator injected keeps its own severity, one row', ownRow.length + '/' + ownRow[0].severity,
+    ownRow.length === 1 && ownRow[0].severity === null, '1/null (slider rides to the engine, row unscaled)');
+  // item 3: the stuck-fraction slider reaches the plant
+  ck('item 3: the PORV stuck fraction the slider sends is what the engine latches', c.engine.eng.pzDrivers.porv_stick,
+    c.engine.eng.pzDrivers.porv_stick === 0.4, 0.4);
+  // item 2: every field of an inject rides through
+  var d = new Stack('hot_full_power'); var seen = [], orig = d.engine.applyCommand.bind(d.engine);
+  d.engine.applyCommand = function (x) { seen.push(x); return orig(x); };
+  d.cmd({ action: 'inject_failure', failure_id: 'rcp_seal_leak', severity: 0.3, node: 'hot_leg' });
+  var fw = seen.filter(function (x) { return x.action === 'inject_failure'; })[0];
+  ck('item 2: inject_failure forwards the caller\'s node', JSON.stringify(fw), !!fw && fw.node === 'hot_leg' && fw.failure_id === 'rcp_seal_leak', 'node hot_leg present');
+  // item 5: a stale kernel trip-block copy (a restored save) is not published against the engine's
+  var e = new Stack('hot_full_power'); e.run(0.2);
+  e.layer.tripBlocks = { lo_press: true, si_trip: true, rcp_flow_low: true };   // lo_press/si_trip the engine overrides; the third it never publishes
+  var pub = e.layer.getRpsState().trip_blocks, eng = e.engine.getTripBlocks().trip_blocks;
+  ck('item 5: published trip_blocks are the engine\'s keys and values, no stale extra', Object.keys(pub).sort().join(',') + ' / stale=' + pub.rcp_flow_low,
+    Object.keys(pub).sort().join(',') === Object.keys(eng).sort().join(',') && pub.rcp_flow_low === undefined, Object.keys(eng).sort().join(','));
+  // item 6: a manual-scram latch the engine has not echoed is not erased by the #509 mirror
+  var f = new Stack('hot_full_power'); f.run(0.2);
+  var o6 = f.engine.applyCommand.bind(f.engine);
+  f.engine.applyCommand = function (x) { return x.action === 'scram' ? null : o6(x); };   // an engine that has not latched
+  f.cmd({ action: 'scram' }); f.run(0.2);
+  ck('item 6: the kernel\'s manual-scram latch survives the mirror', f.layer.getRpsState().scrammed, f.layer.getRpsState().scrammed === true, true);
+  var g = new Stack('hot_full_power'); g.run(0.2); g.cmd({ action: 'scram' }); g.run(0.5);
+  ck('item 6: with the engine latching, the snapshot carries it and the mirror still agrees', String(g.layer.getRpsState().scrammed) + '/' + g.ins().rps_scrammed,
+    g.layer.getRpsState().scrammed === true && g.ins().rps_scrammed === true, 'true/true');
+  // item 6 (critic LOW-1): a REFUSED scram press latches nothing — the breakers never opened
+  var h = new Stack('hot_full_power'); h.run(0.2);
+  h.cmd({ action: 'set_action_lock', action_id: 'scram' });
+  var hr = h.cmd({ action: 'scram' }); h.run(0.5);
+  ck('item 6: a locked-out scram press leaves the RPS untripped', (hr && hr.code) + '/' + h.layer.getRpsState().scrammed,
+    !!hr && hr.code === 'ACTION_LOCKED' && h.layer.getRpsState().scrammed === false, 'ACTION_LOCKED/false');
+}));
+
 // -------- report --------
 var GREEN = '\x1b[32m', RED = '\x1b[31m', DIM = '\x1b[2m', RST = '\x1b[0m', BOLD = '\x1b[1m';
 var pass = 0, fail = 0;
