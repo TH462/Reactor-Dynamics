@@ -112,7 +112,7 @@
           // 1 h 56 min (seeds 42 and 7), 1 h 53-2 h 1 across seeds 1, 99, 2024 — inventory identical on both tunings (87.36 % at 1 h 40 min); the
           // crossing of a 3-point-an-hour drift moves minutes on a 0.2-point wander. Printed 1 h 55 min (was 1 h 50).
           // Earlier: the level drains about 3 points an hour (2.6-3.2, 2026-12-15); 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
-          // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs. 1977
+          // water condenses the steam: level dips to 45 % about 15 min later, pressure to 880 psig, before it climbs. 1977
           // (BWT-1589 p. 4): level came on scale at 22:05 and fell to the low-level interlock by 22:17 (a second makeup pump
           // started at 22:15); one HPI pump ran 22:23 (47:37) to 22:28 (53:24). Their level fell in about 12 min; ours drains slowly.
           // `after: 'stop'` + `and` (critic round 1): `after` is any-of, so the block valve is an `and` term — a player who never
