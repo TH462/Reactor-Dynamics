@@ -215,12 +215,18 @@
        * never-closed route, none either way, 890 vs 488-489 degF at 6 h; loss of all feed + AFW, no
        * heat sink, damage 3:45 before and 3:41 after -- the term moves heat into the coolant, not
        * out of the plant. Magnitude: the vapour film here is the same Dittus-Boelter scaling the
-       * covered length uses, within ~30 % of a pure-steam hand calc at the scaled mass flux, and the
-       * droplets a real post-dryout flow carries are not credited (DIRECTION: under-cools).
-       * [sourced, mechanism] NUREG/CR-1250 Vol. II Pt 2, p. 506: "a mixture of steam and liquid water
-       * was pumped through the core, and that flow effectively cooled it"; p. 551: restarting a pump
-       * "would have reestablished forced flow cooling to the core, with heat removal being achieved
-       * through the once-through steam generators". */
+       * covered length uses and runs about 30 % ABOVE a pure-steam Dittus-Boelter hand calculation
+       * at the scaled mass flux (760 vs 580 W/m2K at 2.4 % flow -- DIRECTION: over-cools); the
+       * droplets a real post-dryout flow carries are not credited (DIRECTION: under-cools). The
+       * steam-capacity cap (C_s in stepFuel's dry branch) binds on these routes, so the film's
+       * excess is largely immaterial. MEASURED 2026-12-21 (seed 42, TMI start, pumps never stopped)
+       * with the dry-length film x0.77: cladding at 4 h 836.2 -> 837.6 degF with AFW opened at
+       * 12.5 min, 1765.7 -> 1768.5 degF with AFW never opened; uncovery 157 / 72 min unchanged.
+       * [sourced, pumped MIXTURE only] NUREG/CR-1250 Vol. II Pt 2, p. 506: "a mixture of steam and
+       * liquid water was pumped through the core, and that flow effectively cooled it" -- that is
+       * BEFORE dryout; p. 551's restart account is qualified ("limited success apparently because
+       * of low water inventories"). Cooling PAST dryout is this model's forced-convection physics
+       * (Dittus-Boelter on steam under the steam-capacity cap), not a sourced result. */
       var sepS = F.separation(fuelS.f_sep);
       if (sepS < 1) {
         var vapF = reg.quality * fSep;
