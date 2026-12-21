@@ -1063,7 +1063,13 @@
     // an imbalance is a cue to act, not a limit being approached.
     { id: 'load_imbalance', instrument: 'sg_imbalance_active', direction: 'is_true', setpoint: null, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Reactor/Turbine Load Imbalance — SG filling or draining', label_industry: 'LOAD IMBAL' },
     { id: 'msiv_closed',    instrument: 'msiv_open',        direction: 'is_false', setpoint: null, priority: 'warning',  panel: 'B', category: 'power', label_learning: 'Main Steam Isolated (MSIV Shut)', label_industry: 'MSIV SHUT' },
-    { id: 'sg_press_high',  instrument: 'steam_pressure',   direction: 'high',     setpoint: 7.33, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Steam Generator Pressure High',   label_industry: 'SG PRESS HI' }, // = the safety reseat, same rung it has always ridden (9.0 on the old ladder; #419 wave 3)
+    // RESET DIFFERENTIAL (#565, the #811 idiom): lit, the tile clears only under 7.31 MPa (1045.5 psig), 2 x the steam_pressure
+    // channel's 0.01 MPa noise sigma under the setpoint. MEASURED full stack: an ordinary scram no longer reaches it (header
+    // parks at 1005.8 psig on the condenser dump, 0 transitions in 8 h); a scram with no condenser (loss of offsite power)
+    // puts the atmospheric relief valve's 1040-1065 psig band across the setpoint and the tile made 52-92 transitions in the
+    // first 30 min (seeds 1/7/99/4242), half of them unacknowledged re-lights. With the line: 2-4. Arrival is untouched.
+    // DECLARED SIMULATOR MARGIN, unsourced (no annunciator deadband in the corpus, the same finding as the rows above).
+    { id: 'sg_press_high',  instrument: 'steam_pressure',   direction: 'high',     setpoint: 7.33, clears_below: 7.31, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Steam Generator Pressure High',   label_industry: 'SG PRESS HI' }, // = the safety reseat, same rung it has always ridden (9.0 on the old ladder; #419 wave 3)
     { id: 'cond_vac_low',   instrument: 'condenser_vacuum', direction: 'low',      setpoint: 84.7, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Condenser Vacuum Low',           label_industry: 'COND VAC LO' },
     { id: 'cond_vac_trip',  instrument: 'condenser_vacuum', direction: 'low',      setpoint: 74.5, priority: 'warning',  panel: 'B', category: 'power', label_learning: 'Condenser Vacuum Trip Level',    label_industry: 'COND VAC TRIP' },
     /* THE HOTWELL (#950) — Ginna UFSAR ch10 §10.4.3: "High and low hotwell levels produce alarms in the main
