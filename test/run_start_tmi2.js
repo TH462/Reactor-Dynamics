@@ -158,7 +158,7 @@ var recov = (function () {
   var ev = [[480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }], [8280, { action: 'close_block_valve' }],
             [10200, { action: 'set_afw_block', open: true }], [10800, { action: 'set_hpi', active: true }]];
   var ldRef = null, ldOk = null;
-  var stop = null, hOn = null, ld = false, lifts0 = 0, maxL = 0, coldP = 0, minTc = 999, z, isoAtStop = null;
+  var reLines = 0, refMax = -1, stop = null, hOn = null, ld = false, lifts0 = 0, maxL = 0, coldP = 0, minTc = 999, z, isoAtStop = null;
   for (var t = 60; t <= 36000; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
     z = to(q, t0 + t); var ts = z.true_state, psig = ts.pressure_mpa * 145.038 - 14.7, tile = z.instruments.primary_pressure * 145.038, tc = ts.tcold_c * 1.8 + 32;
@@ -167,14 +167,18 @@ var recov = (function () {
     /* the band as printed, on the tile (psia; text review round 3, 2026-12-15) */
     if (hOn !== true && tile < 950) { hOn = true; q.handleCommand({ action: 'set_heater', power_pct: 50 }); }
     else if (hOn === true && tile > 1050) { hOn = false; q.handleCommand({ action: 'set_heater', power_pct: 0 }); }
-    if (!ld && psig > 500) { try { q.handleCommand({ action: 'set_letdown', open: true }); ld = true; ldOk = { t: t, lvl: ts.pzr_level_pct, ind: z.instruments.pzr_level }; } catch (e) { if (!/LETDOWN BLOCKED/.test(e.message)) throw e; if (!ldRef) ldRef = { t: t, lvl: ts.pzr_level_pct, ind: z.instruments.pzr_level }; } }
+    /* "LETDOWN OPEN if unlit" is a standing instruction, not one press (#947 adjudication, 2026-12-21): the 17 % cut re-isolates
+     * letdown on any dip after the re-line and nothing reopens it but the operator (WTSM 4.1.3.1, ML11223A214, as cited in
+     * start_tmi2.js). MEASURED seed 42 after #947: taken 231.0 min at gauge 19.0 %, the level fell back to 17.0 % at 236 min, the cut
+     * re-isolated, and a one-shot press left seal injection plus minimum charging (0.32 kg/s) filling the pressurizer 20 -> 82 % by 6 h. */
+    if ((!ld || z.control_state.letdown_isolated === true) && psig > 500) { try { q.handleCommand({ action: 'set_letdown', open: true }); if (ld) reLines++; ld = true; if (!ldOk) ldOk = { t: t, lvl: ts.pzr_level_pct, ind: z.instruments.pzr_level }; } catch (e) { if (!/LETDOWN BLOCKED/.test(e.message)) throw e; if (!ldRef) ldRef = { t: t, lvl: ts.pzr_level_pct, ind: z.instruments.pzr_level }; refMax = Math.max(refMax, z.instruments.pzr_level); } }
     maxL = Math.max(maxL, ts.pzr_level_pct); minTc = Math.min(minTc, tc);
     if (tc < 322) coldP = Math.max(coldP, psig);
   }
   var n = z.instruments.safety_lift_count - lifts0, row = ss(q).done.indexOf(13) >= 0;
   return { row: row, iso: isoAtStop, ok: stop !== null && ld && n === 0 && maxL < 95 && minTc < 322 && coldP < 1100,
-           ldRef: ldRef, ldOk: ldOk,
-           note: 'letdown refused first ' + (ldRef ? (ldRef.t / 60).toFixed(1) + ' min (level ' + ldRef.lvl.toFixed(1) + ' %, gauge ' + ldRef.ind.toFixed(1) + ' %)' : 'never') + ', took ' + (ldOk ? (ldOk.t / 60).toFixed(1) + ' min (level ' + ldOk.lvl.toFixed(1) + ' %, gauge ' + ldOk.ind.toFixed(1) + ' %)' : 'never') + '; stop ' + (stop / 60).toFixed(0) + ' min, lifts after ' + n + ', peak level ' + maxL.toFixed(1) + ' %, peak ' + coldP.toFixed(0) + ' psig with Tcold under 322 degF (min ' + minTc.toFixed(0) + ' degF)' };
+           ldRef: ldRef, ldOk: ldOk, refMax: refMax,
+           note: 'letdown refused first ' + (ldRef ? (ldRef.t / 60).toFixed(1) + ' min (level ' + ldRef.lvl.toFixed(1) + ' %, gauge ' + ldRef.ind.toFixed(1) + ' %)' : 'never') + ', took ' + (ldOk ? (ldOk.t / 60).toFixed(1) + ' min (level ' + ldOk.lvl.toFixed(1) + ' %, gauge ' + ldOk.ind.toFixed(1) + ' %)' : 'never') + ', re-lined ' + reLines + 'x after a re-isolation; stop ' + (stop / 60).toFixed(0) + ' min, lifts after ' + n + ', peak level ' + maxL.toFixed(1) + ' %, peak ' + coldP.toFixed(0) + ' psig with Tcold under 322 degF (min ' + minTc.toFixed(0) + ' degF)' };
 })();
 ck('the late recovery done as the list says: no safety lift after ECCS STOP, the pressurizer never fills, and under 1,100 psig once Tcold is below 322 degF, to 10 h', recov.ok, recov.note);
 /* critic round 2: AUTO unsheds the heaters too, so the row also needs the heaters out of AUTO (graded on the selector since
@@ -187,8 +191,15 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
 /* #956 critic round 1 (2026-12-18): the row says LETDOWN OPEN "once level is over 20 %". On this branch the press is refused at the
  * STOP (level 0.0 %) and takes only at the cut's release. MEASURED seed 42: refused from 201.0 min, taken 237.0 min at gauge 19.9 %.
  * INJECTION 2026-12-18 (pwr2_shell refuseLetdownUnderCut returns at once): the press takes at the STOP, 201.0 min, gauge 0 % -> 'no refusal', red. */
-ck('...and there the press is refused below the 20 % the row names and takes at it', !!recov.ldRef && !!recov.ldOk && recov.ldRef.ind < 19.5 && recov.ldOk.ind >= 19.5 && recov.ldOk.ind < 25,
-   recov.ldRef && recov.ldOk ? 'refused ' + (recov.ldRef.t / 60).toFixed(1) + ' min at ' + recov.ldRef.ind.toFixed(1) + ' %, took ' + (recov.ldOk.t / 60).toFixed(1) + ' min at ' + recov.ldOk.ind.toFixed(1) + ' %' : 'no refusal');
+/* RE-STATED 2026-12-21 (#947 adjudication, HR10): the cut reads the INDICATED level every 0.1 s step (pwr2_pressurizer level_ctl),
+ * the press is sampled once a plant-minute, so a rising level can release the cut on an instrument excursion between samples
+ * and the press takes with the minute's gauge just under 20 %. MEASURED seed 42: base took at 22.0 % (236 min), after #947 at
+ * 19.0 % (231 min, the gauge 19.8-19.9 % over the next two minutes). The claim the row needs is that a player obeying "once level
+ * is over 20 %" is never refused, and that the refusal is the cut: refused at low level, never refused at a gauge of 20.5 % or
+ * more (the 0.1 s channel's spread, measured |gauge - true| up to 0.7 % on this ride), and taken within 1.5 % of the release.
+ * The old form (taken at a gauge of 19.5-25 %) passes base unchanged; the injection below stays red (no refusal). */
+ck('...and there the press is refused below the 20 % the row names and takes at it', !!recov.ldRef && !!recov.ldOk && recov.ldRef.ind < 19.5 && recov.refMax < 20.5 && recov.ldOk.ind >= 18.5 && recov.ldOk.ind < 25,
+   recov.ldRef && recov.ldOk ? 'refused ' + (recov.ldRef.t / 60).toFixed(1) + ' min at ' + recov.ldRef.ind.toFixed(1) + ' %, highest refused gauge ' + recov.refMax.toFixed(1) + ' %, took ' + (recov.ldOk.t / 60).toFixed(1) + ' min at ' + recov.ldOk.ind.toFixed(1) + ' %' : 'no refusal');
 
 /* THE ROW NEEDS THE HEATER PRESS (critic rounds 1 and 2). On the list's own times letdown never isolates and pressure sits near
  * 1,010 psig after the STOP (one pump, STOP 11 min; the check below re-measures it), so letdown flowing under 1,100 psig would tick the row with the heaters still shed from safety
