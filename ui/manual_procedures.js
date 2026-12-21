@@ -4869,7 +4869,7 @@
           ramp: [{ action: 'set_pressure_setpoint', arg: 'mpa', points: [15.41, 13.1] }],
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'pressure_mpa', op: '<', v: 13.593,
-                   ask: 'Lower SET PZR PRESSURE to 1900 psi and wait for PRIMARY PRESSURE to read below 1972 psi.',
+                   ask: 'Type 1900 into SET PZR PRESSURE and press Enter, then wait for PRIMARY PRESSURE to read below 1972 psi.',
                    /* LAYMAN 2026-12-20 S-5: at 1x the reviewer read the list when Continue lit (30 s) and the relief alarm had
                     * already cleared. MEASURED (verifier, seed 42): the valve open 25.6 plant-s, the alarm clears 26.5 s after
                     * it came in, the row met 2.2 s later. So the note says it clears; Pressurizer Pressure Low stands. */
@@ -5083,7 +5083,7 @@
           wait_hint: false,
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'pressure_mpa', op: '<', v: 12.2,
-                   ask: 'Lower SET PZR PRESSURE to 1700 psi, as low as the box goes, and wait for PRIMARY PRESSURE to read below 1770 psi.',
+                   ask: 'Type 1700 into SET PZR PRESSURE (its lowest) and press Enter, then wait for PRIMARY PRESSURE to read below 1770 psi.',
                    /* LAYMAN 2026-12-20 S-5: "five" was short. MEASURED (verifier, seed 42): the valve open 9.2 plant-s, the alarm 10.2 s. */
                    note: 'Pressure Relief Valve Open comes in again for about ten plant-seconds: expected.',
                    label: 'PRIMARY PRESSURE below 1770 psi' }],
@@ -5194,7 +5194,13 @@
                     * pegs at 124.8 plant-min (step 4, 1923 psia) and comes off it at 612 psia in step 8 on typical seeds 42 and 7,
                     * spray_off_late and spray_off_at_rhr, 599 psia in step 7 on acc_close_late_600, 581 psia (60 s samples) on
                     * spray_off_late lingering. "about 600 psi" covers 581-613. */
-                   note: 'At 50 % pressure falls about 3 psi a second. SUBCOOLING MARGIN stays at 149 °F, the top of its scale, until PRIMARY PRESSURE falls to about 600 psi; from there you can watch it fall.',
+                   /* THE 5x RUNG STAYS, THE NOTE NAMES THE HOLD (layman 2026-12-21 S-1). The engine's accumulator hold (`_accHoldDown`,
+                    * pwr2_engine.js) refuses any rung above 1x once pressure is 10 psi into the 1615-665 psi window with SI blocked and
+                    * the valve open. MEASURED (routes harness, holds on): 5x granted at 1739 psi, clock to 1x at 1605 psi, 6c ticks at
+                    * 1595-1601 psia. Dropping the rung was tried: it moved the typical route's step-11 COOLDOWN RATE tile peak from -93.37
+                    * to -95.01 degF/hr (seed 42, noise phase only), past the owner-ruled 95 margin (`rate_max_F_hr`); seed 1 already reads
+                    * -95.29 on develop bd92193d with the rung. Kept pending that call. */
+                   note: 'At 50 % pressure falls about 3 psi a second, so this takes under a minute. Just below 1615 psi the clock holds at 1× until you close the accumulator valve in step 7. SUBCOOLING MARGIN stays at 149 °F, the top of its scale, until PRIMARY PRESSURE falls to about 600 psi; from there you can watch it fall.',
                    wait_speed: 5, label: 'PRIMARY PRESSURE below 1615 psi' }],
           /* WATCHDOG_SPEC §8: from 6b (SPRAY at 50 %) until step 10. No RHR exemption: the strand is spray shut at step 9 with RHR aligned (401 psia). */
           watch: [{ id: 'cooldown.spray_until_rhr', from: 1, until: 10, p: 'spray_flow_pct', op: '>', v: 1, grace_s: 30,
@@ -5228,7 +5234,7 @@
                            industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) before the isolation valves were shut. No fill path modeled; the tanks stay below full.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
         { text: 'Bring pressure under the RHR limit on the spray.',
-        why: 'ALIGN on the RHR card refuses above 440 psi. Shut the spray now and pressure bounces back over that. SUBCOOLING MARGIN stays well above 100 °F on this spray.',
+        why: 'ALIGN on the RHR card refuses above 440 psi, so leave the spray running: shut it now and pressure stops falling, or climbs back, and stays above that. SUBCOOLING MARGIN stays well above 100 °F on this spray.',
           aim: 'RHR cannot be aligned above 440 psi; the spray takes pressure that low.',
           control: '(observe)', target: 'PRIMARY PRESSURE below 413 psi; PRESSURIZER LEVEL below 80 %',
           /* `< 2.85` (413.4 psi, printed "413") -> `< 2.844` (412.5 psi, the floor of "412"). */
@@ -5270,7 +5276,7 @@
                  { cmd: { action: 'set_rhr_hx', pct: 7 },
                    p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02,
                    hl: ['RHR — HX Split'],
-                   ask: 'Set HX SPLIT to 7 %.',
+                   ask: 'Type 7 into HX SPLIT and press Enter.',
                    label: 'HX SPLIT at 7 %' }],
           hl: ['RHR — Align', 'RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Primary Pressure'] },
         /* ⚠ THE SPRAY STAYS ON HERE. THIS STEP USED TO SHUT IT AND THAT WAS THE #729 BLOCKER
@@ -5397,7 +5403,7 @@
           accs_ordered: true,   // #807 review item 4: the spray press (11c) is not live before the margin (11b)
           accs: [{ p: 'rhr_hx_fraction', op: '>=', v: 0.075,
                    hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)'],
-                   ask: 'Raise HX SPLIT to 8 %.',
+                   ask: 'Type 8 into HX SPLIT and press Enter.',
                    wait_speed: 1, label: 'HX SPLIT raised to 8 %' },
                  /* #807 REVIEW ITEM 4 (2026-09-26): THE WATCH AND THE PRESS ARE TWO ROWS, IN ORDER. One row
                   * graded on the spray alone was MET by a press at step entry, and 'Pressurizer Spray — Off'
@@ -5420,7 +5426,7 @@
                   * 54 -> 18 %, 89 psi, SUBCOOLING LOW. 40 sat on the boiling point itself. `< 26.388` is 47.4984 °F, the first "47". */
                  { p: 'subcooling_c', op: '<', v: 26.388,
                    hl_watch: ['Subcooling Margin', 'Pressurizer Spray (PZR)'],
-                   ask: 'Wait for SUBCOOLING MARGIN to fall to 47 °F.',
+                   ask: 'Wait for SUBCOOLING MARGIN to fall to 47 °F. The spray cut-off needs 10× or slower; with Walkthrough sets time warp ticked, the walkthrough sets it.',
                    /* LAYMAN 2026-12-20 S-1: "much earlier" did not say how early is too early. MEASURED (verifier, seed 42): OFF at
                     * 50 degF (5 degF early) -> 416 psia, over the 400 psia RHR limit, LTOP lifts, the leg strands at 11b. */
                    note: 'Shut the spray even 5 °F early, at 50 °F, and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
@@ -5524,8 +5530,8 @@
                    ask: 'Check AVG COOLANT TEMPERATURE reads below 199 °F.',
                    label: 'AVG COOLANT TEMPERATURE below 199 °F' },
                  { p: 'rcp_running', op: '<', v: 1,
-                   ask: 'Check OFF is lit on the RCP FLOW card.',
-                   label: 'OFF lit on the RCP FLOW card: the pumps are stopped' },
+                   ask: 'Check OFF is lit beside the reactor coolant pump, above RCP FLOW.',
+                   label: 'OFF lit beside the reactor coolant pump: the pumps are stopped' },
                  { p: 'accumulator_volume_pct', op: '>=', v: 99.5,
                    ask: 'Check the ACCUMULATORS tile reads 100 % and ISOLATED.',
                    label: 'ACCUMULATORS reads 100 %',
@@ -5588,7 +5594,8 @@
                  { cmd: { action: 'reset_rps' },
                    p: 'scrammed', op: '<', v: 1,
                    hl: ['SCRAM'],
-                   ask: 'If SCRAM reads SCRAMMED / PRESS TO RESET, press it once: no rod moves while the trip is latched.',
+                   ask: 'If SCRAM reads SCRAMMED / PRESS TO RESET, press it once. If it reads SCRAM / PRESS TO ARM, nothing is latched: carry on.',
+                   note: 'No rod moves while the trip is latched.',
                    label: 'SCRAM no longer reads SCRAMMED / PRESS TO RESET' },
                  { p: 'shutdown_bank_steps', op: '<', v: 0.5,
                    hl: ['Rod Speed — Fast', 'Shutdown Bank — Insert'], hl_watch: ['Shutdown Rod Position'],
