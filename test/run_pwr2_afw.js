@@ -220,6 +220,61 @@ function runSuite(A, rec, quiet) {
   ck('an ABSENT availability reads as FULL, not NaN -- a hand-built fixture cannot poison feed',
      A.stepAFW({ mdafwRunning: true, tdafwRunning: false, throttle: 1 }, 0.02).total_kgs,
      A.mdafwRatedKgs(), 1e-9, 'kg/s');
+
+  /* ---- THE TDAFW STEAM SUPPLY (#877, 2026-12-21) -----------------------------------------
+   * MEASURED before, full stack: Mode 5 generator at 1.8 psia (0.0124 MPa), 122 degF, TDAFW
+   * started -> 57.5 gpm (3.63 kg/s), afw_flow_normalized 0.6667, for as long as it was left on.
+   * Endpoints: full rated at Psat(350 degF), the Mode 3/4 boundary down to which Ginna TS Bases
+   * B 3.7.5 requires AFW (ML20339A221, "as the plant cools to MODE 4 conditions"); nothing at
+   * atmospheric. Linear between is [derived, UNVERIFIED] -- no corpus figure exists. The 350 and
+   * the 14.7 psia are RETYPED here from the source, not read off the engine. */
+  head('THE TDAFW STEAM SUPPLY  [#877: a steam turbine with no steam delivers nothing]');
+  var P_FULL = W.P_sat((350 - 32) * 5 / 9), P_ATM = 0.101325;   /* standard atmosphere, 14.696 psia */
+  function tdOnly(P, extra) {
+    var d = { sg_pressure_mpa: P };
+    if (extra) for (var k in extra) d[k] = extra[k];
+    return A.stepAFW(A.createAFW({ tdafwRunning: true }), 0.02, d);
+  }
+  ck('the full-delivery pressure is Psat(350 degF), the Mode 3/4 boundary, from Layer 0',
+     A.tdafwFullSteamMpa() * 145.038, P_FULL * 145.038, 0.05, 'psia (134.6 psia expected)');
+  var rM5 = tdOnly(0.0124);
+  ckT('a Mode 5 generator (1.8 psia, 0.0124 MPa) drives NO turbine flow -- the #877 defect',
+      rM5.tdafw_kgs === 0 && rM5.total_kgs === 0 && rM5.tdafw_running === true,
+      'delivered ' + rM5.tdafw_kgs + ' kg/s, demand flag still standing (#200 split)');
+  ckT('...and that pump is NOT TURNING, so no discharge head is drawn off a dead turbine',
+      rM5.pump_turning === false, '');
+  ck('at atmospheric exactly the turbine delivers nothing', tdOnly(P_ATM).tdafw_kgs, 0, 1e-9, 'kg/s');
+  ck('at Hot Standby (1020 psia, 7.03 MPa) the turbine delivers its rated flow',
+     tdOnly(7.03).tdafw_kgs, A.tdafwRatedKgs(), 1e-9, 'kg/s');
+  ck('...and at 1085 psig (the safety pop) it is still rated, not more -- the factor is clamped',
+     tdOnly((1085 + 14.7) / 145.038).tdafw_kgs, A.tdafwRatedKgs(), 1e-9, 'kg/s');
+  ck('at the Mode 3/4 boundary pressure it is still rated', tdOnly(P_FULL).tdafw_kgs,
+     A.tdafwRatedKgs(), 1e-9, 'kg/s');
+  ck('half-way between atmospheric and that boundary it delivers half -- the declared linear shape',
+     tdOnly((P_ATM + P_FULL) / 2).tdafw_kgs, A.tdafwRatedKgs() / 2, 1e-6, 'kg/s');
+  var mdSweep = [0.0124, P_ATM, (P_ATM + P_FULL) / 2, 7.03].map(function (P) {
+    return A.stepAFW(A.createAFW({ mdafwRunning: true }), 0.02, { sg_pressure_mpa: P }).mdafw_kgs;
+  });
+  ckT('the MOTOR-driven pump never reads SG pressure -- rated at every point of the sweep',
+      mdSweep.every(function (v) { return Math.abs(v - A.mdafwRatedKgs()) < 1e-12; }),
+      mdSweep.map(function (v) { return v.toFixed(3); }).join(' / ') + ' kg/s');
+  ck('a station blackout at Hot Standby: the TDAFW still delivers rated -- the WTSM 5.7.5 survivor',
+     tdOnly(7.03, { mdafw_power_ok: false }).tdafw_kgs, A.tdafwRatedKgs(), 1e-9, 'kg/s');
+  ck('an ABSENT pressure is FULL steam -- every Layer-5 fixture and old caller keeps its turbine',
+     A.stepAFW(A.createAFW({ tdafwRunning: true }), 0.02, {}).tdafw_kgs, A.tdafwRatedKgs(), 1e-9,
+     'kg/s');
+  ckT('a NaN pressure delivers nothing rather than poisoning the feed term',
+      tdOnly(NaN).tdafw_kgs === 0, '');
+  /* #877 critic H1: one lumped generator stands for two. Ginna UFSAR ch10 (ML20339A040) taps the
+   * turbine's steam off EACH line, so on a one-line break the intact generator drives it. */
+  ck('a steam-line break blows the lumped generator to 30 psia: the TDAFW runs off the intact line',
+     tdOnly(30 / 145.038, { steam_line_break: true }).tdafw_kgs, A.tdafwRatedKgs(), 1e-9, 'kg/s');
+  ckT('...and the same 30 psia with NO break still starves it to the ramp -- the flag is the break',
+      Math.abs(tdOnly(30 / 145.038).tdafw_kgs -
+               A.tdafwRatedKgs() * (30 / 145.038 - P_ATM) / (P_FULL - P_ATM)) < 1e-9,
+      tdOnly(30 / 145.038).tdafw_kgs.toFixed(3) + ' kg/s');
+  ckT('a break flag that is not strictly true (a truthy string) does not override the steam',
+      tdOnly(0.0124, { steam_line_break: 'yes' }).tdafw_kgs === 0, '');
 }
 
 console.log('\nPWR2 Layer 5 -- AUXILIARY FEEDWATER');
@@ -279,15 +334,17 @@ var MUTATIONS = [
    'var rated = md + td;'],
 
   /* ---- #786: THE TURNING SHAFT AND THE SHUTOFF HEAD -------------------------------------- */
+  /* the three pump_turning anchors below were re-pointed for #877: the turbine train grew
+   * its steam term */
   ['pump_turning falls back to DEMAND (a dead motor in a blackout reports a turning shaft)',
-   'pump_turning: (!!af.mdafwRunning && mdPowered && mdAvail > 0) ||\n                    (!!af.tdafwRunning && tdAvail > 0),',
+   'pump_turning: (!!af.mdafwRunning && mdPowered && mdAvail > 0) ||\n                    (!!af.tdafwRunning && tdAvail > 0 && steamF > 0),',
    'pump_turning: !!af.mdafwRunning || !!af.tdafwRunning,'],
   ['pump_turning is taken from DELIVERY (a throttled-shut pump reports stopped -- the #786 defect)',
-   'pump_turning: (!!af.mdafwRunning && mdPowered && mdAvail > 0) ||\n                    (!!af.tdafwRunning && tdAvail > 0),',
+   'pump_turning: (!!af.mdafwRunning && mdPowered && mdAvail > 0) ||\n                    (!!af.tdafwRunning && tdAvail > 0 && steamF > 0),',
    'pump_turning: total > 0,'],
   ['the power gate reaches pump_turning on the TURBINE train too (the WTSM 5.7.5 survivor stops)',
-   '(!!af.tdafwRunning && tdAvail > 0),',
-   '(!!af.tdafwRunning && mdPowered && tdAvail > 0),'],
+   '(!!af.tdafwRunning && tdAvail > 0 && steamF > 0),',
+   '(!!af.tdafwRunning && mdPowered && tdAvail > 0 && steamF > 0),'],
   ['the shutoff head stops travelling with the step result (the consumer holds the copy again)',
    '      shutoff_mpa: AFW.shutoff_mpa,',
    '      shutoff_mpa: undefined,'],
@@ -296,7 +353,32 @@ var MUTATIONS = [
    '    shutoff_mpa: 7.0,'],
   ['an ABSENT availability goes back to NaN (a hand-built fixture poisons the whole feed term)',
    'var mdAvail = Math.max(0, af.mdafwAvail === undefined ? 1 : af.mdafwAvail);',
-   'var mdAvail = Math.max(0, af.mdafwAvail);']
+   'var mdAvail = Math.max(0, af.mdafwAvail);'],
+
+  /* ---- #877: THE TDAFW STEAM SUPPLY ------------------------------------------------------ */
+  ['the steam gate is severed (the turbine pump runs a Mode 5 generator -- the #877 defect)',
+   'td *= steamF;', ''],
+  ['the steam gate lands on the MOTOR pump too (a pressure term the do-not-gate split forbids)',
+   'td *= steamF;', 'td *= steamF; md *= steamF;'],
+  ['the full-delivery point moves up to hot standby temperature (the ramp eats the cooldown)',
+   'tdafw_full_steam_f: 350.0,', 'tdafw_full_steam_f: 547.0,'],
+  ['the zero point drops to vacuum (a sub-atmospheric generator spins the turbine)',
+   'P_atm_mpa: 0.101325,', 'P_atm_mpa: 0,'],
+  ['an ABSENT pressure reads as NO steam (every fixture and old caller loses its turbine)',
+   "if (P_mpa === undefined || P_mpa === null) return 1;",
+   "if (P_mpa === undefined || P_mpa === null) return 0;"],
+  ['the steam factor is not clamped above 1 (a generator at its safeties over-delivers)',
+   'return isFinite(f) ? Math.min(1, Math.max(0, f)) : 0;',
+   'return isFinite(f) ? Math.max(0, f) : 0;'],
+  ['a NaN pressure passes through (the feed term is poisoned)',
+   'return isFinite(f) ? Math.min(1, Math.max(0, f)) : 0;',
+   'return Math.min(1, Math.max(0, f));'],
+  ['the steam-line-break override is dropped (#877 H1: a one-line break starves the turbine pump)',
+   '(drivers && drivers.steam_line_break === true) ? 1', 'false ? 1'],
+  ['the override fires on any truthy flag, not only true',
+   '(drivers && drivers.steam_line_break === true) ? 1', '(drivers && drivers.steam_line_break) ? 1'],
+  ['pump_turning ignores the steam (a dead turbine draws discharge head)',
+   ' && steamF > 0),', '),']
 ];
 
 console.log('\n' + '='.repeat(70));
