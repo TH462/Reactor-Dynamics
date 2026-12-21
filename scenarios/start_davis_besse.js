@@ -108,18 +108,22 @@
           // `after: 'full'` + `and` (critic round 1): only a level that went off scale, with the block valve shut, comes back on scale.
           ['23–25 min', 'PRESSURIZER LEVEL drops to 99 %, then falls about 3 points an hour.', 'PRIMARY PRESSURE stays near 1,060 psi.',
             { done: { ch: 'instr', p: 'pzr_level', max: 99.49, share: [0.8, 60], after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
-          // MEASURED: the level drains about 3 points an hour (2.6-3.2, 2026-12-15); 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
+          // MEASURED 2026-12-21 (#908, AFW level hold pvTau 5 s / minDelta 5; A/B on one tree, old AFW tuning: 1 h 49 / 1 h 49): 95 % at
+          // 1 h 56 min (seeds 42 and 7), 1 h 53-2 h 1 across seeds 1, 99, 2024 — inventory identical on both tunings (87.36 % at 1 h 40 min); the
+          // crossing of a 3-point-an-hour drift moves minutes on a 0.2-point wander. Printed 1 h 55 min (was 1 h 50).
+          // Earlier: the level drains about 3 points an hour (2.6-3.2, 2026-12-15); 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
           // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs. 1977
           // (BWT-1589 p. 4): level came on scale at 22:05 and fell to the low-level interlock by 22:17 (a second makeup pump
           // started at 22:15); one HPI pump ran 22:23 (47:37) to 22:28 (53:24). Their level fell in about 12 min; ours drains slowly.
           // `after: 'stop'` + `and` (critic round 1): `after` is any-of, so the block valve is an `and` term — a player who never
           // pressed STOP, or whose block valve is open, does not tick this row.
-          ['~1 h 50 min', 'When PRESSURIZER LEVEL is below 95 %, press ECCS START.', 'Cold water condenses steam: level dips first. (1977: 47 min.)',
+          ['~1 h 55 min', 'When PRESSURIZER LEVEL is below 95 %, press ECCS START.', 'Cold water condenses steam: level dips first. (1977: 47 min.)',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Pressurizer Level'], due: false }],
-          // MEASURED 2026-12-18 (#960, the dump positioner's 3 s lag; A/B on one tree, lag 0 s: 2 h 0 / 2 h 2): 2 h 8 min (seed 42) and 2 h 3 min
+          // MEASURED 2026-12-21 (#908, the restart above 7 min later): 2 h 12 min (seed 42) and 2 h 11 min (seed 7), printed 2 h 10 min.
+          // Earlier, 2026-12-18 (#960, the dump positioner's 3 s lag; A/B on one tree, lag 0 s: 2 h 0 / 2 h 2): 2 h 8 min (seed 42) and 2 h 3 min
           // (seed 7), printed 2 h 5 min. 2026-12-14 on two high-head pumps (#140): 2 h 0 / 2 h 3, printed 2 h 1 min; was 2 h 22 / 2 h 17 on
           // one. Level dips to 37.3-38.1 %, peak 1,717-1,720 psig (11.94-11.96 MPa absolute), no safety lift, the core covered throughout.
-          ['~2 h 5 min', 'When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.', 'The loop is full again. The core never uncovered.',
+          ['~2 h 10 min', 'When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.', 'The loop is full again. The core never uncovered.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }]] }],
       /* Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
        * "Action to inform reactor operators was not taken until April 4, 1979, a week after the TMI-2 accident." */
