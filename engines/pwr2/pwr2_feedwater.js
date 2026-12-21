@@ -96,6 +96,23 @@
      * slower flow loop tracks the level controller's demand less well. The proportional term
      * puts a zero in the loop instead, which is what buys phase back. */
     kp_flow: 1.6,
+    /* [derived, DECLARED] THE PROPORTIONAL TERM'S INPUT LAG (#908, audit #838 B-04). kp_flow reads
+     * the steam-flow minus feed-flow error off two venturi channels (pwr2_instruments: sigma 0.01
+     * each, correlation 0.25 s), so unfiltered it turned ~0.014 of flow-error noise into a valve
+     * that never sat still — MEASURED, hot full power, 30 min hands-off: demand 89.1-110.9 %, 7,167
+     * reversals of more than 1 point, while true level held 64.80-65.21 %. No document in the corpus
+     * gives a lag on the flow elements (searched, find_source, develop lane; workbench/backshop carry
+     * no corpus). DERIVED instead from the two timescales either side of it: several times the
+     * noise correlation (0.25 s) to average it, far under the loop's own crossover period (~40 s,
+     * the #516 note above). 1 s, not 3: MEASURED 30 min at hot full power, 998 reversals at 1 s,
+     * 389 at 3 s, 279 at 5 s — but 3 s and 5 s each moved the shipped walkthroughs (a new unnamed
+     * PZR level caution in lower-power step 2; three raise-power injections blind), 1 s moved none.
+     * The floor under ~1.4 % demand sd is the INTEGRAL path's honest response to the noise's
+     * low-frequency content, which no input lag removes. It lags the PROPORTIONAL path only — the integral
+     * already averages noise and keeps the raw error, which is the pressurizer's precedent
+     * (pwr2_pressurizer prop_filter_tau_s). The measured before/after and the transient check are
+     * in Diagnostic/TUNING_LOG.md under #908. */
+    flow_filter_tau_s: 1.0,
     /* [sourced] Table 15.0-6 "Feedwater Isolation Delay from SI ... 32.0" */
     si_fwi_delay_s: 32.0,
     src: 'Ginna UFSAR ch10 (ML20339A040); WTSM 11.1 (ML11223A293); WAT 05 (ML11216A094) ' +
@@ -207,7 +224,12 @@
         var totalErr = pi + flowErr;
         if (fw.valveI === undefined) fw.valveI = fw.valve;   /* old saves: prime, bumplessly */
         fw.valveI = clip(fw.valveI + FW.kv_per_s * totalErr * dt, 0, 1);
-        fw.valve = clip(fw.valveI + FW.kp_flow * totalErr, 0, 1);
+        /* the proportional half reads the LAGGED total error (FW.flow_filter_tau_s, #908). `== null`
+         * catches the null a JSON round trip writes for NaN (#555); an old save seeds from the live
+         * error, which is the pre-filter plant exactly. */
+        if (fw.errFilt == null || !isFinite(fw.errFilt)) fw.errFilt = totalErr;
+        fw.errFilt += (totalErr - fw.errFilt) * clip(dt / Math.max(dt, FW.flow_filter_tau_s), 0, 1);
+        fw.valve = clip(fw.valveI + FW.kp_flow * fw.errFilt, 0, 1);
       }
     } else {
       /* MANUAL: the operator's demand is a flow fraction; the valve is slaved so a later
@@ -217,6 +239,10 @@
        * position that carries today's flow, and with the split that position lives in valveI. */
       fw.valveI = fw.valve;
     }
+    /* out of AUTO the proportional lag is dropped, so the next AUTO step re-seeds it from the live
+     * error — the pre-filter plant's own re-engage — and never from an error left over from when
+     * AUTO was last in service */
+    if (fw.isolated || fw.overfeed || !fw.auto) fw.errFilt = null;
 
     var demand = fw.isolated ? 0
                : clip((fw.overfeed ? 1
