@@ -58,8 +58,10 @@
  *   turbine would stop (MEASURED: inside break, 30 min, SG level 5.5 % against 29.0 % before
  *   #877). While a steam-line break is active the engine says so (`drivers.steam_line_break`)
  *   and the turbine takes FULL steam — the intact generator's, which this model does not carry
- *   separately. Declared [derived]: it over-drives the pump if the intact generator also fell
- *   below 134.6 psia (0.928 MPa), which a single break with the RCS hot does not do.
+ *   separately. Declared simplification: it over-drives the pump once the primary has cooled
+ *   below 350 degF — 72 s after a full inside break from full power, 543 s after a 14 % one
+ *   (MEASURED, #877 critic round 2) — because a real intact generator would follow the primary
+ *   down. Pre-#877 behaviour is kept.
  *
  * UNITS ARE SI INTERNALLY. mdot kg/s, h kJ/kg. Sourced constants are gpm/degF and converted once.
  */
