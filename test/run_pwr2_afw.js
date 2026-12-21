@@ -265,6 +265,16 @@ function runSuite(A, rec, quiet) {
      'kg/s');
   ckT('a NaN pressure delivers nothing rather than poisoning the feed term',
       tdOnly(NaN).tdafw_kgs === 0, '');
+  /* #877 critic H1: one lumped generator stands for two. Ginna UFSAR ch10 (ML20339A040) taps the
+   * turbine's steam off EACH line, so on a one-line break the intact generator drives it. */
+  ck('a steam-line break blows the lumped generator to 30 psia: the TDAFW runs off the intact line',
+     tdOnly(30 / 145.038, { steam_line_break: true }).tdafw_kgs, A.tdafwRatedKgs(), 1e-9, 'kg/s');
+  ckT('...and the same 30 psia with NO break still starves it to the ramp -- the flag is the break',
+      Math.abs(tdOnly(30 / 145.038).tdafw_kgs -
+               A.tdafwRatedKgs() * (30 / 145.038 - P_ATM) / (P_FULL - P_ATM)) < 1e-9,
+      tdOnly(30 / 145.038).tdafw_kgs.toFixed(3) + ' kg/s');
+  ckT('a break flag that is not strictly true (a truthy string) does not override the steam',
+      tdOnly(0.0124, { steam_line_break: 'yes' }).tdafw_kgs === 0, '');
 }
 
 console.log('\nPWR2 Layer 5 -- AUXILIARY FEEDWATER');
@@ -363,6 +373,10 @@ var MUTATIONS = [
   ['a NaN pressure passes through (the feed term is poisoned)',
    'return isFinite(f) ? Math.min(1, Math.max(0, f)) : 0;',
    'return Math.min(1, Math.max(0, f));'],
+  ['the steam-line-break override is dropped (#877 H1: a one-line break starves the turbine pump)',
+   '(drivers && drivers.steam_line_break === true) ? 1', 'false ? 1'],
+  ['the override fires on any truthy flag, not only true',
+   '(drivers && drivers.steam_line_break === true) ? 1', '(drivers && drivers.steam_line_break) ? 1'],
   ['pump_turning ignores the steam (a dead turbine draws discharge head)',
    ' && steamF > 0),', '),']
 ];

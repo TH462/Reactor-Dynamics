@@ -51,6 +51,15 @@
  *   generator at 1.8 psia (0.0124 MPa), 122 degF — Mode 5, nothing boiling — 4,715 lbm in 590 s.
  *   Its delivery now scales with SG pressure: see `tdafwSteamFactor` below for the sources and
  *   the one declared [derived] shape.
+ *   ONE LUMPED GENERATOR STANDS FOR TWO, SO A STEAM-LINE BREAK DOES NOT STARVE THE TDAFW (#877
+ *   critic H1). Ginna UFSAR ch10 (ML20339A040): the turbine's steam supply is "tapping off each
+ *   steam line" — a break on one line leaves the pump driven from the intact generator. This
+ *   plant has one secondary, so the break drags the only pressure there is to 25-50 psia and the
+ *   turbine would stop (MEASURED: inside break, 30 min, SG level 5.5 % against 29.0 % before
+ *   #877). While a steam-line break is active the engine says so (`drivers.steam_line_break`)
+ *   and the turbine takes FULL steam — the intact generator's, which this model does not carry
+ *   separately. Declared [derived]: it over-drives the pump if the intact generator also fell
+ *   below 134.6 psia (0.928 MPa), which a single break with the RCS hot does not do.
  *
  * UNITS ARE SI INTERNALLY. mdot kg/s, h kJ/kg. Sourced constants are gpm/degF and converted once.
  */
@@ -223,11 +232,14 @@
    *
    * drivers.sg_pressure_mpa (#877): the generator's TRUE pressure, MPa absolute — the steam the
    * TDAFW turbine runs on. It scales the TURBINE train only (tdafwSteamFactor); the motor pump
-   * never reads it. Absent means full steam. A demanded TDAFW with no steam is RUNNING with no
+   * never reads it. Absent means full steam. drivers.steam_line_break === true overrides it to
+   * full steam: the intact generator drives the turbine (header). A demanded TDAFW with no steam is RUNNING with no
    * flow and no turning shaft — the same split as a dead motor. */
   function stepAFW(af, dt, drivers) {
     var mdPowered = !drivers || drivers.mdafw_power_ok !== false;
-    var steamF = tdafwSteamFactor(drivers ? drivers.sg_pressure_mpa : undefined);
+    /* a steam-line break: the turbine draws on the intact line (header, #877 critic H1) */
+    var steamF = (drivers && drivers.steam_line_break === true) ? 1
+      : tdafwSteamFactor(drivers ? drivers.sg_pressure_mpa : undefined);
     /* the tagged-shut discharge valves dead-head BOTH trains — delivery only, never demand */
     var open = !af.blocked;
     /* THE FLOW CONTROL VALVES (#562) — DELIVERY ONLY, never demand, exactly like `blocked`
