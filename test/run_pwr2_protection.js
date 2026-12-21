@@ -101,8 +101,14 @@ var DT = 0.02;
 
 /* A HEALTHY PLANT AT RATED, in the readings this layer takes. Every "does not trip" check is
  * driven from this, and every "does trip" check perturbs exactly one of them. */
+/* THE INTERMEDIATE RANGE TRACKS THE SAME FLUX (#844): the IR trip and stop read `ir_amps`, so a
+ * healthy fixture carries it — the power fraction through NIS.K_IR, clipped at the channel's
+ * 2.5e-3 A over-range top as the instrument clips it. `withReading('power_frac', x)` moves BOTH
+ * (a healthy plant's two ranges agree); a check that wants them apart says so. */
+var K_IR_FIX = 8.333e-3, IR_TOP_FIX = 2.5e-3;
+function irOf(frac) { return Math.min(Math.max(frac, 0) * K_IR_FIX, IR_TOP_FIX); }
 function healthy() {
-  return { pressure_mpa: 15.41, power_frac: 1.0, flow_frac: 1.0,
+  return { pressure_mpa: 15.41, power_frac: 1.0, flow_frac: 1.0, ir_amps: irOf(1.0),
            steam_pressure_mpa: 5.688, steam_flow_frac: 1.0, pzr_level_frac: 0.615,
            /* the plant's own settled narrow-range SG level (measured 2026-08-20: true 65.0 %,
             * indicated 64.7 % at the 900 s operating point) */
@@ -138,7 +144,7 @@ function runSuite(P, rec, quiet) {
     for (var i = 0; i < r.functions.length; i++) if (r.functions[i].id === id) return r.functions[i];
     return null;
   }
-  function withReading(k, v) { var s = healthy(); s[k] = v; return s; }
+  function withReading(k, v) { var s = healthy(); s[k] = v; if (k === 'power_frac') s.ir_amps = irOf(v); return s; }
   /* PROTECTION LINED UP AS A PLANT AT POWER IS: BOTH STARTUP-NET BLOCKS REQUESTED (#601).
    * It was `blockLowFlux` alone, which was a complete lineup only while one trip was blockable.
    * Adding the 25 % intermediate-range trip reddened 33 checks here in one go, every one of them
@@ -318,6 +324,23 @@ function runSuite(P, rec, quiet) {
   ckT('...while blocking only the POWER RANGE one leaves the IR trip to catch it',
       rIRx.reactor_trip === true && rIRx.trip_cause === 'ir_high_flux',
       'the mirror of the check above: neither block reaches the other function');
+  /* #844: THE IR TRIP READS THE INTERMEDIATE RANGE. With the power range STUCK at a shutdown
+   * reading and the IR climbing, the IR trip (and its rod stop) still act; with the IR failed
+   * low and the power range climbing, the power-range low setting is the backstop. One stuck
+   * channel used to remove every flux trip together (audit #832 F3). */
+  var dStuck = Object.assign(healthy(), { power_frac: 0.0, ir_amps: irOf(0.27) });
+  var rStuck = ride(P.createProtection({}), dStuck, 5);
+  ckT('power range STUCK at 0 %, intermediate range at 27 % current equivalent: the IR trip still trips (#844)',
+      rStuck.reactor_trip === true && rStuck.trip_cause === 'ir_high_flux' &&
+      fn(rStuck, 'ir_high_flux').unit === 'A', 'trip_cause=' + rStuck.trip_cause);
+  var rStuckQ = ride(P.createProtection({}), Object.assign(healthy(), { power_frac: 0.0, ir_amps: irOf(0.22) }), 1);
+  ckT('...and at 22 % on the IR alone the IR rod stop stands (#844)',
+      rStuckQ.reactor_trip === false && rStuckQ.rod_stop_causes.ir_high_flux === true, '');
+  var rIrDead = ride(P.createProtection({}), Object.assign(healthy(), { power_frac: 0.40, ir_amps: 1e-11 }), 5);
+  ckT('...while an IR failed low leaves the power-range low setting to catch a 40 % ascent (#844)',
+      rIrDead.reactor_trip === true && rIrDead.trip_cause === 'hi_flux_lo', 'trip_cause=' + rIrDead.trip_cause);
+  ck('the IR trip setpoint is 25 % current equivalent through K_IR, 2.083e-3 A (#844)',
+     fn(rStuck, 'ir_high_flux').setpoint, 0.25 * K_IR_FIX, 1e-9, 'A');
 
   /* ---- THE AFW STARTS (2026-08-20) — one bistable, two consumers --------------------------
    * TS Bases B 3.3.1 Function 13: the lo-lo trip Function "also performs the ESFAS function of
@@ -400,7 +423,27 @@ function runSuite(P, rec, quiet) {
       rSD2.reactor_trip === true && rSD2.si === true,
       'trip ' + rSD2.trip_cause + ', si ' + rSD2.si_cause);
   var prSD3 = P.createProtection({ blockLoPress: true, blockSI: true });
-  var rSD3 = ride(prSD3, Object.assign(shutdown(), { pressure_mpa: 14.0 }), 1);
+  /* #848: a ONE-SECOND excursion above P-11 is not a revoke (the 2.0 s confirmation); 2.5 s is */
+  var prSD4 = P.createProtection({ blockLoPress: true, blockSI: true });
+  ride(prSD4, shutdown(), 5);
+  P.stepProtection(prSD4, DT, Object.assign(shutdown(), { pressure_mpa: 13.65 }));   /* one sample */
+  ride(prSD4, Object.assign(shutdown(), { pressure_mpa: 13.55 }), 1);
+  ride(prSD4, Object.assign(shutdown(), { pressure_mpa: 13.65 }), 1.0);              /* a 1.0 s excursion */
+  var rSD4 = ride(prSD4, Object.assign(shutdown(), { pressure_mpa: 13.55 }), 1);
+  ckT('ONE noisy sample, or a 1.0 s excursion, above P-11 does NOT take the SI block away (#848, the #752 confirmation)',
+      prSD4.blockSI === true && rSD4.si_blocked === true, 'blockSI ' + prSD4.blockSI);
+  var prSD5 = atPower(); prSD5.blockLoPress = true;
+  var bq = Object.assign(healthy(), { pressure_mpa: 13.0, power_frac: 0.07 });
+  ride(prSD5, bq, 2);
+  P.stepProtection(prSD5, DT, Object.assign({}, bq, { power_frac: 0.085 }));        /* one sample over P-7 */
+  ride(prSD5, bq, 0.5);
+  for (var k5 = 0; k5 < 3; k5++) {                                                  /* 3 x 0.9 s, broken */
+    ride(prSD5, Object.assign({}, bq, { power_frac: 0.085 }), 0.9);
+    ride(prSD5, bq, 0.5);
+  }
+  ckT('...nor does one sample, or three broken 0.9 s excursions, over P-7 take the low-pressure block away (#848: continuous)',
+      prSD5.blockLoPress === true, 'blockLoPress ' + prSD5.blockLoPress);
+  var rSD3 = ride(prSD3, Object.assign(shutdown(), { pressure_mpa: 14.0 }), 2.5);
   ckT('climbing above P-11 REVOKES both requests themselves (auto-reinstate — the stale ' +
       'request that re-arms on the next cooldown is the #295 defeatable-trip shape)',
       prSD3.blockLoPress === false && prSD3.blockSI === false &&
@@ -408,9 +451,9 @@ function runSuite(P, rec, quiet) {
   /* THE LOW-PRESSURE BLOCK'S SECOND PERMISSIVE (#842) [Ginna TS Bases B 3.3.1: enabled on
    * increasing power by P-7]. 13.0 MPa is inside P-11; power is the only thing that differs. */
   var prBP = atPower(); prBP.blockLoPress = true; prBP.blockSI = true;
-  var rBP = ride(prBP, Object.assign(healthy(), { pressure_mpa: 13.0, power_frac: 0.09 }), 1);
+  var rBP = ride(prBP, Object.assign(healthy(), { pressure_mpa: 13.0, power_frac: 0.09 }), 2.5);
   var prBQ = atPower(); prBQ.blockLoPress = true;
-  var rBQ = ride(prBQ, Object.assign(healthy(), { pressure_mpa: 13.0, power_frac: 0.07 }), 1);
+  var rBQ = ride(prBQ, Object.assign(healthy(), { pressure_mpa: 13.0, power_frac: 0.07 }), 2.5);
   ckT('the low-pressure trip block is REVOKED above P-7 and kept below it; the SI block is P-11 alone (#842)',
       prBP.blockLoPress === false && rBP.lo_press_permit === false && prBP.blockSI === true &&
       prBQ.blockLoPress === true && rBQ.lo_press_permit === true,
@@ -480,14 +523,14 @@ function runSuite(P, rec, quiet) {
   ckT('P-7 and P-10 are the SAME crossing', P.P7.frac === P.P10.frac,
       'both ' + (P.P7.frac * 100).toFixed(0) + ' % -- Ginna TS Bases B 3.3.1');
   var sHiL = withReading('pzr_level_frac', 0.92);
-  sHiL.power_frac = 0.05;                              /* below P-7: the trip is NOT ACTIVE */
+  sHiL.power_frac = 0.05; sHiL.ir_amps = irOf(0.05);                             /* below P-7: the trip is NOT ACTIVE */
   var rP7lo = ride(P.createProtection({}), sHiL, 10);
   ckT('92 % level BELOW P-7 does not even assert -- the at-power gate is real',
       fn(rP7lo, 'hi_pzr_level').asserted === false && rP7lo.reactor_trip === false &&
       rP7lo.p7_met === false,
       "a solid-bound pressurizer at 5 % power is the LTOP/heatup regime, not this trip's");
   var sHiL2 = withReading('pzr_level_frac', 0.92);
-  sHiL2.power_frac = 0.12;                             /* above P-7, below every flux setpoint */
+  sHiL2.power_frac = 0.12; sHiL2.ir_amps = irOf(0.12);                            /* above P-7, below every flux setpoint */
   var rP7hi = ride(P.createProtection({}), sHiL2, 10);
   ckT('...and the SAME level at 12 % power trips, on this function and no other',
       rP7hi.reactor_trip === true && rP7hi.trip_cause === 'hi_pzr_level' && rP7hi.p7_met === true,
@@ -496,7 +539,7 @@ function runSuite(P, rec, quiet) {
    * BELOW the old one, so this check is RED on the pre-ruling engine and green on this one --
    * the band the ruling actually opened, asserted rather than described. */
   var sHiL3 = withReading('pzr_level_frac', 0.92);
-  sHiL3.power_frac = 0.09;
+  sHiL3.power_frac = 0.09; sHiL3.ir_amps = irOf(0.09);
   var rP7band = ride(P.createProtection({}), sHiL3, 10);
   ckT('...and at 9 % power too -- the 8-10 % band the ruling opened',
       rP7band.reactor_trip === true && rP7band.trip_cause === 'hi_pzr_level' &&
@@ -533,7 +576,7 @@ function runSuite(P, rec, quiet) {
    * superseded (#295 F1/F2). Both directions are checked, and so is the revocation. */
   head('P-9 REMOVED  [a turbine trip does not trip the reactor — owner, #933]');
   function withTT(power, dumps) {
-    var d = healthy(); d.power_frac = power; d.turbine_tripped = true;
+    var d = healthy(); d.power_frac = power; d.ir_amps = irOf(power); d.turbine_tripped = true;
     if (dumps === false) d.steam_dumps_available = false;
     return d;
   }
@@ -733,6 +776,13 @@ function runSuite(P, rec, quiet) {
       rBack.low_flux_blocked === false,
       'a stale request that re-armed by itself is the defeatable-trip shape the sources do not have');
   var prLow = P.createProtection({ blockLowFlux: true });
+  /* #844: THE IR VOTES ON THE REVOKE. A power range reading 0 % (failed low) while the IR still
+   * reads at power is one channel, not a coincidence: the blocks stand, and nothing trips. */
+  var prV = atPower();
+  var rV = ride(prV, Object.assign(healthy(), { power_frac: 0.0 }), PAST + 2);
+  ckT('power range at 0 % with the INTERMEDIATE RANGE still at power: both P-10 blocks STAND and nothing trips (#844 vote)',
+      prV.blockLowFlux === true && prV.blockIrHigh === true && rV.reactor_trip === false,
+      'blocks ' + prV.blockLowFlux + '/' + prV.blockIrHigh + ', trip ' + rV.trip_cause);
   var rLowOnly = ride(prLow, withReading('power_frac', 0.03), PAST);
   ckT('a block requested BELOW the permissive never takes effect at all',
       rLowOnly.low_flux_blocked === false && fn(rLowOnly, 'hi_flux_lo').asserted === false,
@@ -988,6 +1038,17 @@ function runSuite(P, rec, quiet) {
       '; fast: ' + (rawFast - tFast).toFixed(1) + ' s early of ' + rawFast.toFixed(1) +
       ' — only a RATE-sensitive channel can tell a break from a drift');
 
+  /* ---- THE CONTAINMENT HIGH-HIGH HOLDS 2.0 s (#848) ------------------------------------------
+   * It latched spray and main steam isolation on its first 0.1 s sample. */
+  var hhUp = Object.assign(healthy(), { containment_pressure_mpa: P.CTMT_ESF.hihi_mpa + 0.002 });
+  var pHH = atPower();
+  var rHH1 = ride(pHH, hhUp, 1.0);
+  ckT('1.0 s past the 30 psig high-high is NOT yet spray + steam-line isolation (2.0 s hold, #848)',
+      rHH1.cse === false && fn(rHH1, 'ctmt_hihi_press').asserted === true, 'cse ' + rHH1.cse);
+  var rHH2 = ride(pHH, hhUp, 1.2);
+  ckT('...and past 2.0 s it latches (msli_ctmt and spray demand both)',
+      rHH2.cse === true && rHH2.msli_ctmt === true && rHH2.ctmt_spray_demand === true, 'cse ' + rHH2.cse);
+
   /* ---- SAFETY INJECTION TRIPS THE REACTOR (#800) ------------------------------------------ */
   head('SI -> REACTOR TRIP  [sourced — ML11223A310 §12.3.2.2 item 1: "A trip shuts down the reactor if one has not already occurred"]');
   /* The containment backup (3.5 psig) is the one SI path that arrives with every RPS function
@@ -1101,8 +1162,11 @@ function runSuite(P, rec, quiet) {
    * carries the SR channel at its 1 cps floor (the retired plant switched the detector off at
    * 1e5 cps), so an SR-keyed seed said "not taken" and the restored plant TRIPPED (measured: Hot
    * Full Power, 50 % and Low Power, all within 50 steps of the load). */
-  var prM4 = P.createProtection({}); delete prM4.blockSR; delete prM4.held_s.sr_high_flux;
-  var rM4 = ride(prM4, lowFlux(1, 8.3e-3), 1);
+  /* an AT-POWER save carries the at-power lineup (#844: the IR trip reads the IR now, and an
+   * at-power IR reading on an unblocked lineup trips — a state no operator can produce) */
+  var prM4 = atPower(); delete prM4.blockSR; delete prM4.held_s.sr_high_flux;
+  var dM4 = lowFlux(1, IR_TOP_FIX); dM4.power_frac = 1.0;
+  var rM4 = ride(prM4, dM4, 1);
   ckT('MIGRATION: an at-power save whose SR reads its 1 cps FLOOR seeds the block TAKEN (off the IR)',
       prM4.blockSR === true && rM4.reactor_trip === false && rM4.sr_blocked === true,
       'blockSR ' + prM4.blockSR + ', IR-equivalent of 1e5 cps ' + P.srTripIrAmps().toExponential(3) + ' A');
@@ -1112,10 +1176,19 @@ function runSuite(P, rec, quiet) {
    * before the fix: one fail-low or dead IR at Hot Full Power revoked it and tripped the reactor
    * on sr_high_flux 0.54 s later. The healthy half is rR above. */
   var prF = P.createProtection({ blockSR: true });
-  var dF = lowFlux(1, 1e-11); dF.ir_failed = true;
-  var rF = ride(prF, dF, 1);
-  ckT('a FAILED IR reading under the 5E-11 A reset does NOT revoke the SR block (2-of-2 stand-in)',
+  /* #852: "failed" is now what the INSTRUMENTS say, not the registry: the IR reads under the
+   * reset while the power range still reads at power, and the power range outvotes it. */
+  var dF = lowFlux(1, 1e-11); dF.power_frac = 1.0;
+  var rF = ride(prF, dF, 5);
+  ckT('an IR reading under the 5E-11 A reset with the POWER RANGE still at power does NOT revoke the SR block (#852 vote)',
       prF.blockSR === true && rF.sr_blocked === true, '');
+  var prF2 = P.createProtection({ blockSR: true });
+  ride(prF2, lowFlux(5e5, 1.6e-8), 2);                                  /* power range at 0 for 2 s */
+  var dF2 = lowFlux(1, 1e-11); dF2.power_frac = 0.09;
+  ride(prF2, dF2, 1);                                                   /* back over P-10 ... */
+  var rF2 = ride(prF2, lowFlux(1, 1e-11), 1.0);                         /* ... then only 1.0 s under */
+  ckT('...and the power range must be CONFIRMED under P-10 (2.0 s), not one sample, before the IR reset counts (#852)',
+      prF2.blockSR === true && rF2.sr_blocked === true, 'blockSR ' + prF2.blockSR);
   var rU = ride(P.createProtection({}), lowFlux(undefined, undefined), 1);
   ckT('with no SR reading the row is UNAVAILABLE and P-6 unmet, never a silent zero',
       fn(rU, 'sr_high_flux').available === false && rU.p6_met === false, '');
@@ -1171,12 +1244,37 @@ function runSuite(P, rec, quiet) {
   ckT('...and once P-4 clears, a FRESH containment assertion actuates SI again (re-armed)',
       pSR.si_rearm_block === false && rSR3.si === true && rSR3.si_cause === 'si_hi_ctmt_press',
       'block ' + pSR.si_rearm_block + ', si ' + rSR3.si + ' (' + rSR3.si_cause + ')');
+  /* #850: WHILE THE RE-ARM BLOCK STANDS THE REPORT SAYS SO. Both SI rows used to read armed and
+   * tripping with no SI possible; they now read rearm_blocked, not armed, not tripping — while
+   * the bistable is still asserted (the source's "the actuation sequence restarts" on P-4). */
+  var p850 = atPower();
+  var d850 = Object.assign(healthy(), { containment_pressure_mpa: ctHi, pressure_mpa: 11.0 });
+  ride(p850, d850, 5);
+  var latched850 = p850.si === true;
+  p850.si = false; p850.si_cause = null; p850.si_rearm_block = true;    /* the reset door */
+  var r850 = ride(p850, d850, 10);
+  var rows850 = ['si_lo_pzr_press', 'si_hi_ctmt_press'].map(function (id) { return fn(r850, id); });
+  ckT('after an SI reset, both standing SI rows report rearm_blocked, NOT armed, NOT tripping, and the report says re-arm pending (#850)',
+      latched850 && r850.si === false && r850.si_rearm_blocked === true &&
+      rows850.every(function (f) { return f.rearm_blocked === true && f.armed === false &&
+                                          f.tripping === false && f.asserted === true; }),
+      rows850.map(function (f) { return f.id + ' armed ' + f.armed + ' tripping ' + f.tripping; }).join('; '));
+  /* primary pressure recovered (a low one re-trips the reactor, so P-4 could never clear); the
+   * containment signal stands throughout */
+  var d850b = Object.assign(healthy(), { containment_pressure_mpa: ctHi });
+  ride(p850, d850b, 1);
+  p850.reactor_trip = false; p850.trip_cause = null;                      /* P-4 clears */
+  var r850b = ride(p850, d850b, 0.1);
+  ckT('...and when P-4 clears the standing signal re-latches SI at once and the rows read armed again (#850)',
+      r850b.si === true && r850b.si_rearm_blocked === false &&
+      fn(r850b, 'si_hi_ctmt_press').armed === true && fn(r850b, 'si_hi_ctmt_press').rearm_blocked === false,
+      'si ' + r850b.si);
 
   /* ---- THE DELTA-T PAIR WITH THE REACTOR NOT OPERATING (#846) ------------------------------ */
   head('DELTA-T, MODE 1-2 ONLY  [Ginna B 3.3.1 Fn 5/6: not required in MODE 3-6 (#846)]');
   function stagnant846(ir) {
     var s = withReading('delta_t_frac', 1.6); s.power_frac = 0; s.tavg_c = 120; s.flow_frac = 0;
-    if (ir !== undefined) s.ir_amps = ir;
+    if (ir !== undefined) s.ir_amps = ir; else delete s.ir_amps;
     return s;
   }
   var r846 = ride(P.createProtection({ blockLoPress: true, blockSI: true }), stagnant846(1e-11), 60);
@@ -1184,8 +1282,9 @@ function runSuite(P, rec, quiet) {
       fn(r846, 'op_delta_t').would_assert === true && r846.reactor_trip === false &&
       r846.rod_stop_causes.delta_t === false && r846.runback === false && fn(r846, 'op_delta_t').armed === false,
       'trip ' + r846.trip_cause + ', rod stop ' + r846.rod_stop_causes.delta_t);
-  var up846 = stagnant846(1e-9), fl846 = stagnant846(1e-11); fl846.ir_failed = true;
-  ckT('...and with the intermediate range ABOVE it, FAILED, or ABSENT the pair still trips',
+  /* #852: FAILED is the instruments disagreeing — IR under the reset, power range above P-10 */
+  var up846 = stagnant846(1e-9), fl846 = stagnant846(1e-11); fl846.power_frac = 0.09; fl846.flow_frac = 1.0;
+  ckT('...and with the intermediate range ABOVE it, outvoted by the POWER RANGE, or ABSENT the pair still trips',
       [up846, fl846, stagnant846()].every(function (d) {
         return /_delta_t$/.test(ride(P.createProtection({}), d, 60).trip_cause || ''); }), '');
 
@@ -1195,7 +1294,7 @@ function runSuite(P, rec, quiet) {
    * is written as pwr2_engine's `reset_afas` door writes it. */
   head('AUX FEED RESET  [a flickering low-Tavg signal does not undo an accepted STOP (#906)]');
   var tLo906 = P.p4FwiSetpointC() - 1, tHi906 = P.p4FwiSetpointC() + 1;
-  function scrammed906(t) { var s = withReading('tavg_c', t); s.power_frac = 0.05; return s; }
+  function scrammed906(t) { var s = withReading('tavg_c', t); s.power_frac = 0.05; s.ir_amps = irOf(0.05); return s; }
   var p906 = atPower(); p906.reactor_trip = true; p906.trip_cause = 'manual';
   ride(p906, scrammed906(tLo906), 2);
   var lat906 = p906.afas_mdafw && p906.afas_tdafw && p906.afas_mdafw_cause === 'fwi_lo_tavg';
@@ -1288,15 +1387,15 @@ var MUTATIONS = [
   ['the P-6 block no longer holds the SR trip off',
    'sr: pr.blockSR === true };', 'sr: false };'],
   ['the P-6 reset never revokes the SR block (a defeatable trip)',
-   'if (irOk && irA < P6.reset_amps && pr.blockSR && drivers.ir_failed !== true) pr.blockSR = false;', ''],
+   '    if (irLowVoted && pr.blockSR) pr.blockSR = false;', ''],
   ['the SR block revokes at P-6 itself instead of its reset (no hysteresis)',
-   'irA < P6.reset_amps && pr.blockSR', 'irA < P6.amps && pr.blockSR'],
+   'irA < P6.reset_amps && prBelowP10;', 'irA < P6.amps && prBelowP10;'],
   ['the pre-change save migration is dropped (an at-power restore scrams)',
    '    if (pr.blockSR === undefined) {', '    if (false) {'],
   ['the migration seeds off the SOURCE range (an old at-power save reads its 1 cps floor and scrams)',
    'if (irOk) pr.blockSR = irA >= srTripIrAmps();', 'if (false) pr.blockSR = irA >= srTripIrAmps();'],
   ['a FAILED intermediate-range channel revokes the SR block (one failed channel trips the plant)',
-   '&& drivers.ir_failed !== true) pr.blockSR = false;', ') pr.blockSR = false;'],
+   'var irLowVoted = irOk && irA < P6.reset_amps && prBelowP10;', 'var irLowVoted = irOk && irA < P6.reset_amps;'],
   ['a restored row missing its hold timer never completes its delay (NaN)',
    '(pr.held_s[f.id] || 0) + (dt > 0 ? dt : 0)', 'pr.held_s[f.id] + (dt > 0 ? dt : 0)'],
   ['P-6 reports met below 1E-10 A',
@@ -1309,19 +1408,19 @@ var MUTATIONS = [
    'var prHiFluxStop = drivers.power_frac >= ROD_STOP.pr_frac;',
    'var prHiFluxStop = false;'],
   ['the INTERMEDIATE RANGE flux rod stop never asserts (the 20 % stop is deleted)',
-   'var irHiFluxStop = drivers.power_frac >= ROD_STOP.ir_frac && !pr.blockIrHigh;',
+   'var irHiFluxStop = irOk && irA >= irAmps(ROD_STOP.ir_frac) && !pr.blockIrHigh;',
    'var irHiFluxStop = false;'],
   ['the IR stop stops honouring the P-10 operator block (it would stand for ever at power)',
-   'var irHiFluxStop = drivers.power_frac >= ROD_STOP.ir_frac && !pr.blockIrHigh;',
-   'var irHiFluxStop = drivers.power_frac >= ROD_STOP.ir_frac;'],
+   'var irHiFluxStop = irOk && irA >= irAmps(ROD_STOP.ir_frac) && !pr.blockIrHigh;',
+   'var irHiFluxStop = irOk && irA >= irAmps(ROD_STOP.ir_frac);'],
   /* THE LEVER ITSELF (#601). Both anchors above were ORPHANED by this change — they named a
    * line that read `!blockEffective` — which is the "a refactor moves the line its anchor
    * names" trap, and the reason the gate reports blind spots rather than silently passing.
    * This one is the correction's own: put the stop back on the power-range lever, which is
    * what shipped from #572 until now, and see whether anything notices. */
   ['the C-1 rod stop rides the POWER RANGE block again (the #572 mis-wiring, restored)',
-   'var irHiFluxStop = drivers.power_frac >= ROD_STOP.ir_frac && !pr.blockIrHigh;',
-   'var irHiFluxStop = drivers.power_frac >= ROD_STOP.ir_frac && !pr.blockLowFlux;'],
+   'var irHiFluxStop = irOk && irA >= irAmps(ROD_STOP.ir_frac) && !pr.blockIrHigh;',
+   'var irHiFluxStop = irOk && irA >= irAmps(ROD_STOP.ir_frac) && !pr.blockLowFlux;'],
   ['the flux stops are reported but never reach the rod_stop signal the caller acts on',
    'rod_stop: dtApproach || prHiFluxStop || irHiFluxStop,',
    'rod_stop: dtApproach,'],
@@ -1414,8 +1513,8 @@ var MUTATIONS = [
    'var BLOCK_REQUEST = { low_flux: pr.blockLowFlux, ir_high: pr.blockIrHigh,',
    'var BLOCK_REQUEST = { low_flux: pr.blockLowFlux, ir_high: pr.blockLowFlux,'],
   ['the INTERMEDIATE RANGE trip is deleted from the function table',
-   "        sp: IR_TRIP.frac, unit: 'frac', read: 'power_frac', delay: DELAY.ir_high_flux,",
-   "        sp: 9e9, unit: 'frac', read: 'power_frac', delay: DELAY.ir_high_flux,"],
+   "        sp: irAmps(IR_TRIP.frac), unit: 'A', read: 'ir_amps', delay: DELAY.ir_high_flux,",
+   "        sp: 9e9, unit: 'A', read: 'ir_amps', delay: DELAY.ir_high_flux,"],
   ['the INTERMEDIATE RANGE trip is carried at the ROD STOP 20 % (the retired plant conflation)',
    '    frac: 0.25,', '    frac: 0.20,'],
   ['the INTERMEDIATE RANGE block request is never revoked below P-10',
@@ -1492,12 +1591,31 @@ var MUTATIONS = [
    ''],
   /* P-11 (#507 wave 10) */
   ['the P-11 revoke is deleted (a stale block re-arms itself on the next cooldown)',
-   '    if (!p11Below) {\n      if (pr.blockSI) pr.blockSI = false;\n    }',
+   '    if (pr.p11_above_s >= P11.confirm_s && pr.blockSI) pr.blockSI = false;',
    ''],
+  ['the P-11 revoke acts on ONE sample again (#848: noise takes a standing SI block away)',
+   "mpa: 13.6, confirm_kind: '[derived]', confirm_s: 2.0 };", "mpa: 13.6, confirm_kind: '[derived]', confirm_s: 0 };"],
+  ['the low-pressure block\'s revoke stops being CONTINUOUS (#848)',
+   "pr.lo_press_off_s = loPressPermit ? 0 : (pr.lo_press_off_s || 0) + dtPos;",
+   "pr.lo_press_off_s = loPressPermit ? (pr.lo_press_off_s || 0) : (pr.lo_press_off_s || 0) + dtPos;"],
+  ['the containment high-high hold goes back to 0.0 s (one sample latches spray + steam isolation) -- #848',
+   '    ctmt_hihi_press:  2.0,', '    ctmt_hihi_press:  0.0,'],
+  ['an SI re-arm-blocked row reports itself ARMED again (#850)',
+   '        armed: available && !gated && !rearmHeld,', '        armed: available && !gated,'],
+  ['an SI re-arm-blocked row reports itself TRIPPING again (#850)',
+   '        tripping: tripping && !rearmHeld,', '        tripping: tripping,'],
+  ['the IR trip reads the POWER RANGE again (#844: one stuck channel removes every flux trip)',
+   "        sp: irAmps(IR_TRIP.frac), unit: 'A', read: 'ir_amps', delay: DELAY.ir_high_flux,",
+   "        sp: IR_TRIP.frac, unit: 'frac', read: 'power_frac', delay: DELAY.ir_high_flux,"],
+  ['the P-10 revoke ignores the INTERMEDIATE RANGE again (#844: a failed-low power range trips the plant on the IR)',
+   '    var p10Revoke = prBelowP10 && !irAtPower;', '    var p10Revoke = prBelowP10;'],
+  ['the IR rod stop reads the POWER RANGE again (#844)',
+   'var irHiFluxStop = irOk && irA >= irAmps(ROD_STOP.ir_frac) && !pr.blockIrHigh;',
+   'var irHiFluxStop = drivers.power_frac >= ROD_STOP.ir_frac && !pr.blockIrHigh;'],
   ['the low-pressure block forgets P-7 (#842: the trip is defeatable at 50 % power)',
    'p11Below && !(drivers.power_frac >= P7.frac)', 'p11Below'],
   ['...and the low-pressure half of the revoke is deleted',
-   '    if (!loPressPermit) pr.blockLoPress = false;', ''],
+   '    if (pr.lo_press_off_s >= P11.confirm_s) pr.blockLoPress = false;', ''],
   ['the SI block gates nothing (a "blocked" shutdown plant injects anyway)',
    /* RE-CUT 2026-09-21 (#784): the line this names grew the `unblockable` exemption, which
     * ORPHANED the old anchor -- the "a refactor moves the line its anchor names" case, and the
@@ -1537,9 +1655,9 @@ var MUTATIONS = [
   ['one Tavg sample over the setpoint undoes an aux feed STOP again (#906)',
    '    if (pr.afas_rearm_block) pr.afas_tavg_block = true;', ''],
   ['the delta-T pair trips a plant that is not operating again (#846)',
-   'if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {', 'if (false) {'],
+   'if (f.modes12 && irLowVoted) {', 'if (false) {'],
   ['a FAILED intermediate range disarms the delta-T pair (#846 over-reach)',
-   'if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {',
+   'if (f.modes12 && irLowVoted) {',
    'if (f.modes12 && irOk && irA < P6.reset_amps) {'],
   ['the delta-T approach signal ignores the mode gate (#846)',
    "      if (!of.armed) { dOn = false; pr.dt_held[of.id] = 0; }",
