@@ -3150,15 +3150,19 @@
     var L = { lead: '', body: '', action: '', hint: '', button: '', tail: '', restart: '' };
     var I = { lead: '', body: '', action: '', hint: '', button: '', tail: '', restart: '' };
     if (st.state === 'fixed') {
-      L.lead = 'Fixed \u2014 carry on with step ' + st.resume_step + '.';
-      I.lead = 'Restored \u2014 carry on with step ' + st.resume_step + '.';
+      /* the clause is TRUE only when the step's speed is re-applied above the current one: the caller (the UI, which owns the clock) says so */
+      var k = st.resume_step;
+      L.lead = 'Fixed. Carry on with step ' + k + (st.speed_up ? '; the clock is back at this step\'s speed.' : '.');
+      I.lead = 'Restored. Continue with step ' + k + (st.speed_up ? '; step speed resumed.' : '.');
+      L.lead_fast = 'Fixed. Carry on with step ' + k + '; the clock is back at this step\'s speed.';
+      I.lead_fast = 'Restored. Continue with step ' + k + '; step speed resumed.';
     } else if (w.kind === 'fixable') {
       L.lead = 'Something from step ' + n + ' has come undone.'; L.body = say.learning || '';
       L.action = 'Fix: ' + fx + '.'; L.hint = '(The control is pulsing.)';
       I.lead = 'Step ' + n + ' condition lost.'; I.body = say.industry || say.learning || '';
       I.action = 'Action: ' + fx + '.'; I.hint = '(Control highlighted.)';
     } else {
-      L.lead = 'Something from step ' + n + ' cannot be undone from here.'; L.body = say.learning || '';
+      L.lead = 'Something from step ' + n + ' has come undone and cannot be fixed from here.'; L.body = say.learning || '';
       I.lead = 'Step ' + n + ' condition cannot be restored from here.'; I.body = say.industry || say.learning || '';
       if (st.rewind_ok) {
         L.button = '\u23ea Back to step ' + n; L.tail = 'goes to the start of that step, before it happened.';
@@ -3174,7 +3178,9 @@
       var nm = function (reg) { return w.expect.map(function (id) {
         var a = null; for (var k = 0; k < tbl.length; k++) if (tbl[k].id === id) { a = tbl[k]; break; }
         return a ? (reg === 'industry' ? (a.label_industry || a.label_learning) : (a.label_learning || a.label_industry)) || id : id; }).join(', '); };
-      L.expect = 'Expected alarms: ' + nm('learning') + '.'; I.expect = 'Expected alarms: ' + nm('industry') + '.';
+      var many = w.expect.length > 1;
+      L.expect = (many ? 'Alarms this sets off: ' : 'Alarm this sets off: ') + nm('learning') + '.';
+      I.expect = (many ? 'Expected alarms: ' : 'Expected alarm: ') + nm('industry') + '.';
     }
     var more = st.more > 0 ? '+' + st.more + ' more' : '';
     function plain(p) { return [p.lead, p.body, p.action, p.hint, p.button, p.tail, p.restart, p.expect, more].filter(Boolean).join(' '); }

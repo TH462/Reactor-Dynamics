@@ -1041,14 +1041,14 @@
                    * steps 11-14 after `heater_auto` retires; 2.778 C is 5 F (`subcooling_lost` clears above 2.8 C). */
                   { id: 'heatup.subcooled', from: 'step', until: 14, p: 'subcooling_c', op: '>', v: 2.778, grace_s: 30,
                     kind: 'fixable', fix: 'Press AUTO under HEATER', hl: ['Pressurizer Heater — Auto'], expect: ['subcooling_low'],
-                    say: { learning: 'The coolant is within 5 °F of boiling. The heaters in AUTO bring pressure back up and restore the margin.',
+                    say: { learning: 'SUBCOOLING MARGIN is under 5 °F: the coolant is close to boiling. The heaters in AUTO bring pressure back up and widen the margin.',
                            industry: 'Subcooling margin below 5 °F; PZR heaters in AUTO restore pressure.' } },
                   /* The valve is opened early IN step 8 (8e says "Leave the accumulator valve shut until then"), so the watch rides step 8 from row 0
                    * (HX SPLIT, met on entry), not step 9, which cannot complete on drained tanks. One level test: nothing refills the tanks. */
                   { id: 'heatup.accum_floor', from: 0, until: 14, p: 'accumulator_volume_pct', op: '>=', v: 99.5, grace_s: 30,
                     kind: 'rewind', expect: ['accum_aligned', 'pzr_level_high', 'pzr_level_dev_high', 'ltop_porv_lift'],
                     say: { learning: 'PRIMARY PRESSURE fell under 665 psi with the accumulator valve open, so the tanks emptied part of their water into the plant. Nothing on this board refills them.',
-                           industry: 'Accumulators discharged: RCS pressure fell below cover-gas pressure (665 psi) with the isolation valves open. No fill path modeled; the tanks stay below full.' } }],
+                           industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) with the isolation valves open. No fill path modeled; the tanks stay below full.' } }],
           accs: [
             /* HX SPLIT 0 %: the cold IC boots there (pwr2_engine, "a HOLD, not a cooldown"); a plant brought down by
              * pwr_cooldown arrives with it open, and the RHR heat exchanger then out-pulls pump heat: MEASURED, the chained
@@ -4260,7 +4260,7 @@
           /* WATCHDOG_SPEC §8: LOAD >= 73 (the 2b strand's own threshold; 2b's OUTPUT row is 75 +/- 2, so 74 would flag a step that completes). */
           watch: [{ id: 'lower.load_target', from: 0, until: 2, p: 'load_target_mwe', op: '>=', v: 73, grace_s: 30,
                     kind: 'fixable', fix: 'Type 75 in LOAD and press Enter', hl: ['Load Setpoint'],
-                    say: { learning: 'LOAD reads below 75 MW, so OUTPUT keeps walking down past the 75 MW this step stops at. Step 2 cannot finish until LOAD reads 75 again.',
+                    say: { learning: 'LOAD reads below 75 MW, so OUTPUT keeps walking down past the 75 MW where step 2 stops, and step 2 cannot finish.',
                            industry: 'Turbine load target below 75 MWe; the step 2 hold point cannot be met.' } }],
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power', 'Generator Output'] },
           /* BELOW THE BAND (#825 critic round 2): the slow cutter (cuts 180 plant-s apart) ends this step's trim at 557.2 /
@@ -5178,7 +5178,7 @@
           /* WATCHDOG_SPEC §8: from 6b (SPRAY at 50 %) until step 10. No RHR exemption: the strand is spray shut at step 9 with RHR aligned (401 psia). */
           watch: [{ id: 'cooldown.spray_until_rhr', from: 1, until: 10, p: 'spray_flow_pct', op: '>', v: 1, grace_s: 30,
                     kind: 'fixable', fix: 'Type 50 in the box under SPRAY, press Enter, then press MANUAL under SPRAY', hl: ['Pressurizer Spray — Manual'],
-                    say: { learning: 'The spray is off, so nothing is taking pressure down and PRIMARY PRESSURE stops falling. Left off, SUBCOOLING MARGIN never comes down to the 47 °F that step 11 waits for.',
+                    say: { learning: 'The spray is off, so PRIMARY PRESSURE stops falling. Left off, SUBCOOLING MARGIN never comes down to the 47 °F that step 11 waits for.',
                            industry: 'PZR spray secured early; RCS pressure no longer falling. Subcooling will not reach the step 11 target of 47 °F.' } }],
           hl: ['Pressurizer Heater — Off', 'Pressurizer Spray — Manual'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)', 'Primary Pressure'] },
         /* "green ring" -> "pulsing ring" — the sibling of the heatup step, same #653 S-8 fix. */
@@ -5204,7 +5204,7 @@
           watch: [{ id: 'cooldown.accum_inventory', from: 'step', until: 13, p: 'accumulator_volume_pct', op: '>=', v: 99.5, grace_s: 30,
                     kind: 'rewind', expect: ['pzr_level_dev_high'],
                     say: { learning: 'PRIMARY PRESSURE fell under 665 psi before the accumulator valve was closed, so the tanks emptied part of their water into the plant. Nothing on this board refills them.',
-                           industry: 'Accumulators partly discharged: isolation valves shut after RCS pressure fell below cover gas. No fill path modeled; the tanks stay below full.' } }],
+                           industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) before the isolation valves were shut. No fill path modeled; the tanks stay below full.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
         { text: 'Bring pressure under the RHR limit on the spray.',
         why: 'ALIGN on the RHR card refuses above 440 psi. Shut the spray now and pressure bounces back over that. SUBCOOLING MARGIN stays well above 100 °F on this spray.',

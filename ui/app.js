@@ -4366,7 +4366,8 @@
   function cklWatchHtml(wn, register) {
     var p = wn && wn.text && (wn.text[register] || wn.text.learning);
     if (!p) return '';
-    var h = '<b>' + mesc(p.lead) + '</b>';
+    var lead = (wn.state === 'fixed' && wdFast.id === wn.id && wdFast.fast && p.lead_fast) ? p.lead_fast : p.lead;
+    var h = '<b>' + mesc(lead) + '</b>';
     if (p.body) h += ' ' + mesc(p.body);
     if (p.action) { var am = /^([^:]+:)\s*([\s\S]*)$/.exec(p.action); h += am ? ' <b>' + mesc(am[1]) + '</b> ' + mesc(am[2]) : ' ' + mesc(p.action); }
     if (p.hint) h += ' <i>' + mesc(p.hint) + '</i>';
@@ -5476,6 +5477,17 @@
     btn.hidden = busy;
     if (busy && btn.classList.contains('on')) selectTab('instructor');
   }
+  /* THE "FIXED" LINE'S SPEED CLAUSE (voice pass 2026-12-20): true only when this broadcast is about to RAISE the clock to the
+   * step's rung (want > cur, auto on, clock running, rung not the player's). Latched once per recovered notice so the clause does
+   * not vanish the moment the raise lands. `cklWatchHtml` reads it; the same want/cur the raise below uses. */
+  var wdFast = { id: null, fast: false };
+  function syncWatchFast(a, s, want, cur, idle) {
+    var wn = a && a.ck.watch_notice;
+    if (!wn || wn.state !== 'fixed') { wdFast.id = null; wdFast.fast = false; return; }
+    if (wdFast.id === wn.id) return;
+    wdFast.id = wn.id;
+    wdFast.fast = !!(cklAutoWarpOn && !idle && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
+  }
   function syncCklAutoSpeed(s) {
     /* A BEAT (`beat_s`) IS NOT A PAUSE AND NOT A STEP CHANGE: nothing here moves while one holds the
      * clock. Without this the stopped clock dropped the latch below (`idle`), and the first broadcast
@@ -5485,6 +5497,7 @@
     var want = cklStepSpeed(s, a);
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;
     var idle = !service || !service.running || Object.keys(pauseWhy).length > 0;
+    syncWatchFast(a, s, want, cur, idle);
     /* ---- THE BOX OFF MEANS NO AUTOMATIC RAISE *OR DROP*, ANYWHERE (#807 review, 2026-09-26) ----
      * This test used to sit below the hand-back branch, so with the box off a rung-less step or
      * the walkthrough's end still dropped the clock to 1x. It also forgets what auto last set:
@@ -6225,7 +6238,7 @@
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
       /* the watchdog's message and its pulse (WATCHDOG_SPEC): they move while no row, step or acceptance does */
-      ck.watch_notice ? ck.watch_notice.id + ':' + ck.watch_notice.state + ':' + ck.watch_notice.more + ':' + (ck.watch_notice.rewind_ok ? 1 : 0) : '',
+      ck.watch_notice ? ck.watch_notice.id + ':' + ck.watch_notice.state + ':' + ck.watch_notice.more + ':' + (ck.watch_notice.rewind_ok ? 1 : 0) + ':' + (wdFast.id === ck.watch_notice.id && wdFast.fast ? 1 : 0) : '',
       /* #660 items 17-18: BOTH BUTTONS' LIT STATES BELONG IN THE KEY. `awaiting_ack` is what
        * lights Continue and draws its note, and `rewind_ready` is what enables Rewind — neither
        * was here, and neither is implied by the rest of the key: `rewind_ready` can flip while

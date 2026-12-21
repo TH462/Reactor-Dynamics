@@ -46,10 +46,10 @@ watch: [{ id: 'heatup.heater_auto', from: 3, until: 10, p: 'heater_auto', op: '>
           kind: 'fixable', fix: 'Press AUTO under HEATER',
           say: { learning: 'The heaters are off, so pressure cannot climb and the water will boil once it is hot enough.',
                  industry: 'PZR heaters not in AUTO; RCS pressure will not follow the heatup.' } },
-        { id: 'heatup.subcooled', from: 'step', until: 14, p: 'subcooling_c', op: '>', v: 2.8, grace_s: 30,
-          kind: 'fixable', fix: 'Press AUTO under HEATER', expect: ['subcooling_low', 'subcooling_lost'],   // was 'rewind' until 2026-12-20, see §8
-          say: { learning: 'The coolant has reached its boiling point. The heaters in AUTO bring pressure back up and end the boiling.',
-                 industry: 'RCS saturated; subcooling lost. PZR heaters in AUTO restore pressure.' } }]
+        { id: 'heatup.subcooled', from: 'step', until: 14, p: 'subcooling_c', op: '>', v: 2.778, grace_s: 30,
+          kind: 'fixable', fix: 'Press AUTO under HEATER', expect: ['subcooling_low'],   // 2.778 C is 5 F; was 'rewind' until 2026-12-20, see §8
+          say: { learning: 'SUBCOOLING MARGIN is under 5 °F: the coolant is close to boiling. The heaters in AUTO bring pressure back up and widen the margin.',
+                 industry: 'Subcooling margin below 5 °F; PZR heaters in AUTO restore pressure.' } }]
 ```
 
 ## 4. What the player sees
@@ -58,12 +58,13 @@ The message is drawn in the **instructor comment panel**, the existing channel t
 
 > **Something from step 8 has come undone.** The heaters are off, so pressure cannot climb and the water will boil once it is hot enough. **Fix:** Press AUTO under HEATER. *(The control is pulsing.)*
 
-> **Something from step 7 cannot be undone from here.** The accumulator tanks have drained into the coolant, and nothing refills them. **⏪ Back to step 7** goes to the start of that step, before it happened.
+> **Something from step 7 has come undone and cannot be fixed from here.** The accumulator tanks have drained into the coolant, and nothing refills them. **⏪ Back to step 7** goes to the start of that step, before it happened.
 
 - **The step number is the one that set up the condition** (the step carrying the `watch`). It is computed, never written into the text.
 - **⏪ Back to step N** is a new button in the message. It rewinds to the checkpoint laid at the start of step N, using the same checkpoint ring and the same `rewind … exact` path as ⏪ Rewind step (§6).
 - **It stays on screen** until the condition is fixed or the player rewinds past the setting-up step, so the player takes the advice when they choose (owner, 2026-12-19). It stops the clock once (§5), and it does not block anything.
-- **Recovery is shown too.** When a `fixable` condition reads true again for `grace_s`, the message changes to one line, "Fixed — carry on with step K.", and clears after 20 plant-seconds.
+- **Recovery is shown too.** When a `fixable` condition reads true again for `grace_s`, the message changes to one line, "Fixed. Carry on with step K." (Industry: "Restored. Continue with step K."), and clears after 20 plant-seconds. When the walkthrough is about to raise the clock back to the step's speed, the line adds "; the clock is back at this step's speed" (Industry: "; step speed resumed"), and says nothing of speed when no raise happens (voice pass, 2026-12-20).
+- **Expected alarms** are listed after the body: Learning "Alarms this sets off: …" (singular "Alarm this sets off:" for one), Industry "Expected alarms: …" ("Expected alarm:" for one).
 - **One message at a time.** A `rewind` watch outranks a `fixable` one, and the earliest step outranks later ones. A second break waits; the panel shows "+1 more" when one is queued.
 - **The trip notice wins.** After a reactor trip the trip notice owns the panel, as today, and the watchdog stays silent until the plant is back.
 
