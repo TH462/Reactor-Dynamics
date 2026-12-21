@@ -1606,11 +1606,18 @@
     /* vacuum_decay moved to REHOMED at #530 — the condenser air leak is the lever now */
   };
 
+  /* #851: the service seed reaches the engine's own per-channel instrument noise (the RPS reads
+   * these), not only the reused board layer. A caller's explicit opts.instruments.seed wins. */
+  function engineOpts(opts) {
+    if (opts.seed === undefined || opts.seed === null) return opts;
+    return Object.assign({}, opts, { instruments: Object.assign({ seed: opts.seed }, opts.instruments || {}) });
+  }
+
   function PWR2Engine(opts) {
     opts = opts || {};
     this._opts = opts;                         /* reset() rebuilds with THESE (#502 — it used
                                                 * to pass {}, silently dropping the seed) */
-    this.eng = EN.createEngine(opts);
+    this.eng = EN.createEngine(engineOpts(opts));
     this.schema = 'pwr2-1.0';
     this._ts = EN.step(this.eng, 0.02);        /* prime: one step so every consumer has a state */
     /* the REUSED shell instrument layer (see header). Requires the pwr1 files loaded — the
@@ -2876,7 +2883,7 @@
 
   PWR2Engine.prototype.reset = function () {
     var opts = this._opts || {};
-    this.eng = EN.createEngine(opts);
+    this.eng = EN.createEngine(engineOpts(opts));
     this._ts = EN.step(this.eng, 0.02);
     this.instruments = new root.RD.PWRInstruments(root.RD.PWR_CONFIG, opts.seed);
     this.instruments.reset(this._ts, this._instrExtras());

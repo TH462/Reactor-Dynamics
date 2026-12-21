@@ -197,6 +197,7 @@
 
   function createInstruments(opts) {
     opts = opts || {};
+    var hasSeed = opts.seed !== undefined && opts.seed !== null;
     var ins = {
       noiseScale: (opts.noise_scale !== undefined) ? +opts.noise_scale : 1,
       channels: {}, reading: {}, failure: {}
@@ -206,7 +207,11 @@
         spec: c,
         lag1: null, lag2: null,            /* primed from the first true reading */
         noise: 0,
-        rngState: fnv1a(c.id) | 0          /* the channel's OWN stream — see header */
+        /* the channel's OWN stream — see header. With a seed (#851: the service seed, passed by
+         * the shell) the stream is fnv1a('<seed>:<id>'): still independent of every other
+         * channel, still a pure function of (seed, id), so save/load (rngState rides the save)
+         * and rewind stay bit-exact. No seed: the legacy id-only stream. */
+        rngState: (hasSeed ? fnv1a(String(opts.seed >>> 0) + ':' + c.id) : fnv1a(c.id)) | 0
       };
       ins.failure[c.id] = null;
     });
