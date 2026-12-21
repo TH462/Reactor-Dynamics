@@ -29,6 +29,10 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-21-develop-b (develop, heat-up envelope checks: spray, letdown/charging, heaters)
+
+- Heat-up typical route, 8 seeds (42, 7, 123, 99, 1, 2, 2024, 5), no change made. **Spray** is 0 in steps 1–9 and 13–14 because pressure never reaches the band (step 8: 346–686 psia against a 1700 psia setpoint); in step 10 it opens in every seed once pressure passes 1725 psia (+25 psi, `pwr2_pressurizer.js` sprayAuto), 1.1–13.7 %, for about 55 plant-min. **Letdown/charging** are real: letdown 4.6–11.7 gpm, charging pinned at 0 through step 10 while the level PI drains the 41.3 % swell back to the 25 % program. `true_state.*_flow_actual` is gpm/450000 (the tiles scale it), which is why a probe read "~0". **Heaters at 121.4 kW with pressure +28 psi over setpoint** are the backup bank on the +5 % level-above-program anticipator (`backup_above_program_pct`, line 1029; WTSM 10.3 insurge anticipation), so heaters and spray run together by design while level is high. Open: 10 gpm letdown with zero charging for about an hour is not source-checked.
+
 ## Session log — 2026-12-21-develop-a (lane/caution, cautions sweep: `named_alarms` grades newly-lit cautions)
 
 - **Plant question, UNVERIFIED, no change:** during raise power's 30 → 50 % climb, pressurizer level runs a standing -8 to -9.5 points under program (step 4 reaches -9.485 at broadcast resolution; Pressurizer Level Below Program sets at -10). Real level-control lag, or a tuning defect? Heat-up 10's ~80 min at +10 points over program (Pressurizer Level Above Program, step 10) is the same question from the other side. Not measured against a source; do not cite either as prototypical.
