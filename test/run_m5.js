@@ -755,6 +755,23 @@ T.push(test('Restore — the save records WHICH initial condition the plant was 
     gpmOld, isFinite(gpmOld) && Math.abs(gpmOld - 5) < 0.2, '5 gpm seal injection, finite');
 }));
 
+T.push(test('A beat-authored speed ends with its scenario: Reset and Stop hand back 1x with the alarm stop armed (#913)', function (ck) {
+  ['reset', 'stop_scenario', 'stop_follow'].forEach(function (act) {
+    var s = svc();
+    s.advanceCycles(1);
+    s._setSpeed(60, true);                     // what a beat's `speed: 60` does
+    var cmd = { action: act };
+    if (act === 'reset') { cmd.plant_id = 'pwr2'; cmd.initial_state = 'hot_full_power'; }
+    s.handleCommand(cmd);
+    ck(act + ': the clock is back at 1x and the authored flag is clear', s.timeAcceleration + '/' + s._authoredSpeed,
+      s.timeAcceleration === 1 && s._authoredSpeed === false, '1/false');
+  });
+  // a speed the PLAYER pressed is his: Stop leaves it
+  var p = svc(); p.advanceCycles(1); p.handleCommand({ action: 'set_speed', value: 60 });
+  p.handleCommand({ action: 'stop_scenario' });
+  ck('a player-pressed 60x survives Stop', p.timeAcceleration, p.timeAcceleration === 60, '60');
+}));
+
 // -------- report --------
 var GREEN = '\x1b[32m', RED = '\x1b[31m', DIM = '\x1b[2m', RST = '\x1b[0m', BOLD = '\x1b[1m';
 var pass = 0, fail = 0;
