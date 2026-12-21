@@ -1093,7 +1093,7 @@
               /* LAYMAN 2026-12-21 S-3: "Expected alarms when ... passes 350 °F" read as four new faults; they are the cold-plant
                * status lines (COLD_MODES reclassify, pwr_control.js) changing name and priority at Mode 3. The cold names quoted are the
                * reclassify labels before their " — " qualifier. */
-              note: 'Expected alarms, already on the board: the four plant-is-cold lines (Coolant Temperature Low, Pressurizer Pressure Low and Very Low, Turbine Secured) change names when AVG COOLANT TEMPERATURE passes 350 °F and the plant enters Mode 3, Hot Standby. They become Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low and Turbine Trip / Low Steam Demand. Nothing new is wrong. At 665 psi the clock drops to 1×.',
+              note: 'Expected alarms, already on the board: at 350 °F the plant enters Mode 3, Hot Standby, and the four plant-is-cold lines take their hot names: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low and Turbine Trip / Low Steam Demand. Nothing new is wrong. At 665 psi the clock drops to 1×.',
               hl: [], hl_watch: ['Primary Pressure'],
               wait_speed: 600, label: 'PRIMARY PRESSURE at 665 psi, the accumulator window' },
             /* NOT ON A BOILING PLANT (#965, player report mxtp0xvr). With the heaters off PRIMARY PRESSURE follows the
