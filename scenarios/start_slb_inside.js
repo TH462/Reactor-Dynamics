@@ -44,7 +44,7 @@
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, after: 'brk', and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
           ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?.', 'Or it shuts itself near 100 s.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
-          // MEASURED 2:08: spray flowing at 35.4 psig. The high-high signal came at 1:41 (30 psig); the fans run from SI. (#799 walls, 0 psig start, 2026-12-15)
+          // MEASURED 2026-12-21 (after the #848 2.0 s high-high confirmation): spray flowing at 2:13-2:14, 35.9 psig. Earlier: MEASURED 2:08: spray flowing at 35.4 psig. The high-high signal came at 1:41 (30 psig); the fans run from SI. (#799 walls, 0 psig start, 2026-12-15)
           ['2 min', 'Spray starts (30 psig signal).', 'Containment Spray Running sounds.',
             { done: { id: 'spray', p: 'ctmt_spray_active', v: true, after: 'si' }, hl: ['Containment Pressure', 'Containment Spray Alarm'] }],
           // MEASURED 2:06: containment past 35 psig (0.343 MPa absolute) with the MSIV shut since 1:00. (#799 walls, 0 psig start; was 40 psig at 2:07)
