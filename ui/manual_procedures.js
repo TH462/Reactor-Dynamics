@@ -1272,6 +1272,11 @@
                    /* LAYMAN 2026-12-20 S-4: the reviewer saw 149 at the LEG's load and no rise. MEASURED (verifier, seed 42): 149.4 degF is
                     * the tile's limit (instrument range -28..83 degC); step 10 opens at 137.4 degF, reaches the top ~24 plant-min in, sits
                     * there ~73 plant-min (the true margin peaks 174 degF), then falls to 72 degF at 542 degF. */
+                   /* 2026-12-21 (cautions sweep): Pressurizer Level Above Program (pzr_level_dev_high, caution) lit here unnamed. MEASURED
+                    * (run_walkthrough_routes, seed 42): typical ON at +840 s, 833 psia / 379.3 °F, OFF in this step at 1729 psia / 465.8 °F
+                    * (+5790 s); seeds 7 and 123 and 12 of the non-boil mistake routes ON 365-380 °F, OFF 465-467 °F; the boiled-plant routes
+                    * later (472-521 °F). Lit on the chained heat-up both rounds. `named_alarms` grades it on the typical route. */
+                   note: 'Pressurizer Level Above Program lights near 380 °F as the water swells: expected. Leave it; level control lets the extra out and it clears by itself near 465 °F.',
                    ask: 'Watch SUBCOOLING MARGIN climb to 149 °F, the top of its scale, and sit there; then it falls as the water heats toward boiling.',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
                    label: 'On the chart, AVG COOLANT TEMPERATURE climbs 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F',
                    /* #965: on a plant already boiling the margin reads 0 and can never fall 5 °F (MEASURED, player route
@@ -3759,7 +3764,11 @@
                  { p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, hold_s: 120, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF', 'Reactor Power'],
                    ask: 'Bring ΔREF within ±1.5 °F and hold it there for 2 plant-minutes: below −1.0 tap WITHDRAW, above +1.0 tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',
-                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %: left shut, the warming water fills the pressurizer and trips the reactor. Heatup Rate High can light as the water warms back: expected.',
+                   /* 2026-12-21 (cautions sweep): Pressurizer Level Below Program (pzr_level_dev_low, caution) lit unnamed while this row was
+                    * live. MEASURED (seed 42): typical ON at +381 s, 2230 psia / 565.8 °F / 53.5 % power, OFF 2 s later; 15 mistake routes
+                    * the same or ON +428-436 s for 2 s; late_pull_7 4 s, cold_late_5 161 s; NOT lit on the main chain (hence "can"). The 2 s is the global alarm_min_on_s
+                    * holding a noise touch (deviation -7.4 to -9.5 vs the -10 setpoint), so the note gives no duration. */
+                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %: left shut, the warming water fills the pressurizer and trips the reactor. Heatup Rate High can light as the water warms back, and Pressurizer Level Below Program can light while power climbs (level runs about 8 points under program): expected, and it clears on its own.',
                    wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
                  { cont: true, p: 'power_pct', op: '>', v: 47, label: 'REACTOR POWER near 50 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],
