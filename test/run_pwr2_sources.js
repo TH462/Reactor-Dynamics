@@ -385,6 +385,27 @@ function runSuite(S, rec, quiet, only) {
       'rated at ' + (tRC === null ? '>60' : tRC.toFixed(1)) + ' s in 121 degC water ' +
       '(the flat 1.5x class stalled at 93.05 % until #860 fixed the density in the torque)');
 
+  /* THE DESIGN-POINT IDENTITY (#860 critic LOW-1). At the design fluid (rcp node at the design cold
+   * leg), rated speed and rated mass flow, the hydraulic torque the pump absorbs must EQUAL the rated
+   * torque the start branch scales the motor by -- both are dP_rated x (mdot_rated / rho) / w_rated on
+   * the same rho. Read BY EFFECT: one tiny step from just under rated speed, where the motor multiple is
+   * the near-breakdown value, gives Trated = (dw x I / dt + T_hyd) / Tmot. A start-branch Trated left on
+   * a constant 700 kg/m3 while the load moved to the node density makes this 744/700 = 1.063 (red). */
+  var pDP = S.createPlant({ h: W.h_l(304.5, 15.41), P: 15.41, mdot: S.PUMP.mdot_rated, pumpTripped: false });
+  node(pDP, 'rcp').h = W.h_l(S.DESIGN.tavg_c - S.DESIGN.dt_c / 2, S.DESIGN.P_mpa);
+  pDP.mdot_loop = S.PUMP.mdot_rated;
+  var wDP0 = S.PUMP.w_rated * (1 - 1e-4); pDP.omega = wDP0;
+  var tHydDP = S.pumpPower_kW(pDP) * 1000 / wDP0, dtDP = 1e-6;
+  S.stepPlant(pDP, dtDP, { corePower: 0, sgDuty: 0 });
+  var rDP = wDP0 / S.PUMP.w_rated, mDP = S.MOTOR.start_torque + (rDP - 0.9) / 0.1 * (S.MOTOR.breakdown_torque - S.MOTOR.start_torque);
+  var tRatedDP = ((pDP.omega - wDP0) * S.PUMP.inertia / dtDP + tHydDP) / mDP;
+  var pDR = S.createPlant({ h: W.h_l(304.5, 15.41), P: 15.41 });
+  node(pDR, 'rcp').h = W.h_l(S.DESIGN.tavg_c - S.DESIGN.dt_c / 2, S.DESIGN.P_mpa);
+  pDR.mdot_loop = S.PUMP.mdot_rated; pDR.omega = S.PUMP.w_rated;
+  var tHydRated = S.pumpPower_kW(pDR) * 1000 / S.PUMP.w_rated;
+  ck('at the design point the hydraulic torque equals the start branch rated torque (ratio 1 within 1 %)',
+     tHydRated / tRatedDP, 1.0, 0.01, '(T_hyd ' + tHydRated.toFixed(0) + ' / T_rated ' + tRatedDP.toFixed(0) + ' N*m)');
+
   /* (b) CALLER OPTIONS MUST REACH LAYER 3. `LOOP.createLoop(opts)` degrading to `createLoop({})`
    * is a one-word edit that silently discards h, P, mdot and includeOffLoop -- every probe and
    * the A/B harness would quietly get defaults while appearing to specify a condition. It is
@@ -527,6 +548,10 @@ var MUTATIONS = [
   ['the motor torque sits under the cold-water hydraulic load (flat 1.2x: a COLD start stalls sub-rated)',
    'var Tmot = MOTOR_START_TORQUE + (rSpd > 0.9\n                   ? (rSpd - 0.9) / 0.1 * (MOTOR_BREAKDOWN_TORQUE - MOTOR_START_TORQUE) : 0);',
    'var Tmot = 1.2;', { grp: 'G' }],
+  /* #860 critic LOW-1: the start branch's rated torque left on the old constant density */
+  ['the start branch rated torque divides by a constant 700 kg/m3 again (#860)',
+   'var Trated = PUMP.dP_rated * 1e6 * (PUMP.mdot_rated / rhoRated()) / PUMP.w_rated;',
+   'var Trated = PUMP.dP_rated * 1e6 * (PUMP.mdot_rated / 700) / PUMP.w_rated;', { grp: 'G' }],
   /* THE PUMP DENSITY COUPLING (2026-08-17). The first is the defect exactly as it shipped. */
   ['the pump develops rated dP whatever it is pumping (rated mass flow through STEAM)',
    'return PUMP.dP_rated * r * r * densityRatio(sys);', 'return PUMP.dP_rated * r * r;',

@@ -560,6 +560,7 @@
     createPlant: createPlant, stepPlant: stepPlant,
     loopInertia: loopInertia, pumpHead: pumpHead, buoyancy: buoyancy,
     densityRatio: densityRatio, rhoRated: rhoRated, pumpPower_kW: pumpPower_kW,
+    MOTOR: { start_torque: MOTOR_START_TORQUE, breakdown_torque: MOTOR_BREAKDOWN_TORQUE },   /* read-only, for the design-point check */
     mergeSources: mergeSources
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
