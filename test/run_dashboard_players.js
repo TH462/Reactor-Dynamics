@@ -64,7 +64,7 @@ var INJECTIONS = {
   'fb-step-sorted-by-total': ['feedback.js', 'sort((a, b) => b.down - a.down || (b.up + b.down)', 'sort((a, b) => (b.up + b.down)'],
   'fb-step-kind-dropped': ['feedback.js', "/^(.+)\\.(\\d+):step:(up|down)$/", "/^(.+)\\.(\\d+):stp:(up|down)$/"],
   'fb-step-in-leg-table': ['feedback.js', '(walkthrough|guided|lesson|mission):(up|down)', '(walkthrough|guided|lesson|mission|step):(up|down)'],
-  'fb-step-from-unlabelled': ['feedback.js', "  step_rating: '\"Leave feedback\" after a 👎 on a walkthrough or scenario step',", ''],
+  'fb-step-from-unlabelled': ['feedback.js', "  step_rating: '\"Leave feedback\" on a walkthrough or scenario step, after a 👎 there until 2026-12-21',", ''],
   'fb-step-empty-silent': ['feedback.js', "No step ratings in this window", "No ratings for steps"],
   'fb-scen-step-dropped': ['feedback.js', ":scenario_step:(up|down)$/ :", ":scen_step:(up|down)$/ :"],
   'fb-scen-step-as-walkthrough': ['feedback.js', "const re = kind === 'scenario_step' ?", "const re = false ?"],
@@ -298,8 +298,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      scenOrder.join(' | ') === 'three_mile_island.4 0/3 0% | steam_break_outside.2 2/1 67%' && /<th>Scenario<\/th><th class="num">Row<\/th>/.test(scenTbl)
      && stepOrder.indexOf('steam_break_outside.2 7/0 100%') >= 0 && !/three_mile_island/.test(stepTbl), scenOrder.join(' | ') || '(no scenario table)');
   ck('step ratings stay out of the per-walkthrough table', !/<span class="mono">pwr_(heatup|startup)\.\d+<\/span> <span class="muted">/.test(f1));
-  ck('opened from a step\'s 👎: its own row in the by-button list (2)', rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough or scenario step') === '2',
-     rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough or scenario step'));
+  ck('opened from a step\'s "leave feedback" link: its own row in the by-button list (2)', rowOf(f1, 'from &quot;Leave feedback&quot; on a walkthrough or scenario step, after a 👎 there until 2026-12-21') === '2',
+     rowOf(f1, 'from &quot;Leave feedback&quot; on a walkthrough or scenario step, after a 👎 there until 2026-12-21'));
   var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });
   ck('both reads exclude dev rows and bot sessions, over the Eastern window',
      fq.length === 2 && fq.every(function (s) { return s.indexOf("blob2 <> 'dev'") !== -1 && s.indexOf("blob4 NOT IN ('cbot')") !== -1
