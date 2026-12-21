@@ -1009,6 +1009,65 @@ function pinChannel(ch) {
     wdA.accel === 1 && wdB.accel === 60,
     'broken: ' + wdA.accel + '× | recovered: ' + wdB.accel + '×');
 
+  /* ---- A REAL DROP, THEN RECOVERY, ON A STEP WHOSE RAISE ALREADY LATCHED (render check 2026-12-20, MEASURED in headless Edge on
+   * pwr_heatup 8: 600x -> 1x on the break, "Fixed. ... the clock is back at this step's speed" printed, clock 1x for 40+ s, #warpInfo
+   * still "Dropped to real time"). The drop goes through the service's own `consumeWatchDrop` path (the instructor override returns
+   * one watch drop; the service zeroes the clock and stamps the 'watchdog' speed_snap itself), the notice is the layer's shape.
+   * Modes: 'auto' = player does nothing; 'hand' = player presses 5x after the drop; 'off' = the walkthrough box is switched off
+   * after the step raise (no raise can follow, the stale line must still go).
+   * INJECTIONS (2026-12-20): (a) `if (wdFast.fast) cklAuto.key = null;` removed -> 'auto' stays 1x; (b) the `reason === 'watchdog'`
+   * warpNote clear removed -> 'off' keeps "Dropped to real time"; (c) `cklAuto.over` guard dropped from wdFast.fast -> 'hand' goes
+   * back to 60x over the player's 5x. */
+  async function wdRecover(mode) {
+    var bb = await build('dev', WT2 + '&run=1&dev=1');
+    await bb.page.evaluate(function () {
+      var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_pace_wr'; });
+      window.RD.MANUAL_PROCEDURES.pwr2 = P;
+      P.push({ id: 'zz_pace_wr', category: 'control', manual_ref: 'ZZ-15', title: 'Watch-recover speed probe',
+               purpose: 'Speed-line fixture.', from: 'hot_full_power',
+               steps: [{ text: 'Wait.', control: '(observe)', hold: 600, wait_first: true, wait_hint: false,
+                         cmd: { action: 'set_pressure_setpoint', mpa: 15.41 },
+                         accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the wait', wait_speed: 60 }] }] });
+    });
+    b = bb;   // paceRead reads the outer `b`
+    await openManualProcs(bb.page).catch(function () {});
+    await bb.page.click('#manualContent [data-checklist="zz_pace_wr"]', { timeout: 4000 }).catch(function () {});
+    await bb.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
+    await bb.page.waitForTimeout(1800);
+    var r0 = await paceRead();                       // the step-entry raise has latched at 60x
+    if (mode === 'off') await bb.page.evaluate(function () { var x = document.getElementById('cklWarpPrefBox'); x.checked = false; x.dispatchEvent(new Event('change', { bubbles: true })); });
+    await bb.page.evaluate(function () {
+      var ins = globalThis.RD.__dev.service().instructor, once = true;
+      ins.consumeWatchDrop = function () { if (!once) return null; once = false; return { id: 'zz.w', detail: 'The zz watch has come undone.' }; };
+      ins._watchNotice = function () { return { id: 'zz.w', state: 'broken', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [], text: { learning: 'zz', industry: 'zz' } }; };
+    });
+    await bb.page.waitForTimeout(2500);
+    var r1 = await paceRead();                       // dropped
+    if (mode === 'hand') { await bb.page.click('#speed [data-speed="5"]'); await bb.page.waitForTimeout(300); }
+    var r2 = await paceRead();
+    await bb.page.evaluate(function () {
+      var ins = globalThis.RD.__dev.service().instructor, IL = globalThis.RD.InstructorLayer;
+      ins._watchNotice = function () { return { id: 'zz.w', state: 'fixed', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [],
+        text: IL.watchParts({ id: 'zz.w', kind: 'fixable', say: {} }, { state: 'fixed', resume_step: 1 }) }; };
+    });
+    await bb.page.waitForTimeout(2500);
+    var r3 = await paceRead();
+    var txt = await bb.page.evaluate(function () { var e = document.querySelector('[data-wd]'); return e ? e.textContent : ''; });
+    await bb.ctx.close();
+    return { r0: r0, r1: r1, r2: r2, r3: r3, txt: txt };
+  }
+  var wrA = await wdRecover('auto'), wrH = await wdRecover('hand'), wrO = await wdRecover('off');
+  ck('dev (pwr2): a watch that broke after the step raise latched: the drop reads "Dropped to real time" at 1x, and on recovery the clock goes back to the step speed (60x) with the clause true and the stale drop line gone',
+    wrA.r0.accel === 60 && wrA.r1.accel === 1 && /^Dropped to real time/.test(wrA.r1.info) &&
+    wrA.r3.accel === 60 && !/Dropped to real time/.test(wrA.r3.info) && wrA.txt === "Fixed. Carry on with step 1; the clock is back at this step's speed.",
+    'before ' + wrA.r0.accel + '× | dropped ' + wrA.r1.accel + '× "' + wrA.r1.info + '" | recovered ' + wrA.r3.accel + '× "' + wrA.r3.info + '" | "' + wrA.txt + '"');
+  ck('dev (pwr2): a speed the player set by hand after the watchdog drop is theirs on recovery (5x stays 5x, plain Fixed line, no stale drop line)',
+    wrH.r1.accel === 1 && wrH.r2.accel === 5 && wrH.r3.accel === 5 && !/Dropped to real time/.test(wrH.r3.info) && wrH.txt === 'Fixed. Carry on with step 1.',
+    'dropped ' + wrH.r1.accel + '× | hand ' + wrH.r2.accel + '× | recovered ' + wrH.r3.accel + '× "' + wrH.r3.info + '" | "' + wrH.txt + '"');
+  ck('dev (pwr2): with the walkthrough-sets-speed box off, recovery leaves the clock at 1x and still clears the stale "Dropped to real time" line',
+    wrO.r1.accel === 1 && wrO.r3.accel === 1 && !/Dropped to real time/.test(wrO.r3.info) && wrO.txt === 'Fixed. Carry on with step 1.',
+    'dropped ' + wrO.r1.accel + '× "' + wrO.r1.info + '" | recovered ' + wrO.r3.accel + '× "' + wrO.r3.info + '" | "' + wrO.txt + '"');
+
   /* ---- A FINISHED STEP THE PLAYER SPED UP SAYS SO (layman 2026-12-20 b, S-3): the walkthrough handed the clock back to 1×
    * as cooldown step 11 ticked, the player's 600× press landed 1.5 s later, and #warpInfo stayed blank for 78 plant-minutes
    * beside a lit Continue. Fixture: one row, latched met the runtime's way (`accsState[0].met`), so the step awaits
