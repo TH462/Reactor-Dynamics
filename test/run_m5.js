@@ -223,13 +223,20 @@ T.push(test('Attention stop — a plant event snaps fast-forward back to real ti
     // cycles later, STILL AT 60×, which is exactly the case :205 is about.
     if (li === 40) lit.handleCommand({ action: 'set_feed_pump_speed', pct: 0 });
     var ls = lit.advanceCycles(1);
+    /* The invariant is about NON-critical arrivals: a CRITICAL alarm (or HPI) drops the clock on any
+     * board by design (ANY_BOARD_PRIORITIES, #911), so a cycle that carries one is not graded. The
+     * old form leaned on sg_level_lolo and reactor_trip landing on the SAME cycle (the trip took the
+     * snap); with per-seed instrument noise (#851) lolo leads the trip by 2-66 cycles and snaps. */
+    var critNow = false;
     ls.alarms.forEach(function (a) {
-      if ((prevState[a.id] || 'clear') === 'clear' && a.state !== 'clear') sawNewAlarm = true;
+      var fresh = (prevState[a.id] || 'clear') === 'clear' && a.state !== 'clear';
+      if (fresh && a.priority === 'critical') critNow = true;
+      if (fresh && a.priority !== 'critical') sawNewAlarm = true;
       prevState[a.id] = a.state;
     });
-    if (ls.metadata.speed_snap && ls.metadata.speed_snap.reason === 'alarm') alarmSnapped = true;
+    if (!critNow && ls.metadata.speed_snap && ls.metadata.speed_snap.reason === 'alarm') alarmSnapped = true;
   }
-  ck('further alarms did fire during the run', sawNewAlarm, sawNewAlarm, 'true');
+  ck('further (non-critical) alarms did fire during the run', sawNewAlarm, sawNewAlarm, 'true');
   ck('a new alarm on an ALREADY-LIT board does NOT snap fast-forward', alarmSnapped, !alarmSnapped, 'false');
 
   /* …AND BY PRIORITY (#655, 2026-09-08): on a quiet board a new CAUTION or STATUS arrival never
