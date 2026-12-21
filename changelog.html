@@ -168,7 +168,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc19</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc20</span>
       <time class="log-date mono" datetime="2026-12-21">21 December 2026</time>
     </summary>
     <ul>
@@ -203,6 +203,16 @@
       <li><span class="log-tag fixed">Fixed</span><strong>Readouts no longer blank out on computers without graphics acceleration.</strong> Moving parts step once per redraw there, and pump vanes and flow dashes no longer flash.</li>
       <li><span class="log-tag changed">Changed</span><strong>Faster on slow computers.</strong> The strip chart no longer slows as it fills, and time warp gets more of each frame where drawing is the bottleneck.</li>
       <li><span class="log-tag changed">Changed</span><strong>Feedback reports keep 8 plant-hours</strong> of recording at 1× (was 4).</li>
+      <li><span class="log-tag changed">Changed</span><strong>The heat-up takes about 8 plant-hours.</strong> Reactor coolant pump heat now follows the water’s density: the cold heat-up runs about 61 °F/hr (34 °C/hr), was 85.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Leaving the reactor coolant pumps running can keep an uncovered core cooled.</strong> On the Three Mile Island start with the pumps never stopped, the fuel is no longer damaged by 4 hours; with no feed at all it still is.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The turbine-driven aux feed pump needs steam.</strong> It delivers full flow down to 135 psia (0.93 MPa) and nothing in cold shutdown; after a steam-line break it runs on the intact line.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The intermediate-range trip reads the intermediate-range detector.</strong> Its scale now ends at 2.5e-3 A so the trip is on scale.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Failing the board’s RCS FLOW low now trips the reactor on low flow.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Trip blocks no longer drop on one noisy reading.</strong> The safety injection and low-pressure blocks need 2 seconds above P-11, containment high-high waits 2 seconds, and the P-10 BLOCK buttons refuse below P-10.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>After a safety injection reset, the trip report no longer shows SI armed while it cannot actuate.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>CORE UNCOVERED no longer reads 0 with the core voided while a pump runs.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Stopping or resetting a scenario returns the clock to 1× when the scenario set the speed.</strong> A speed you chose stays.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Clear all failures clears every failure, and casualties the plant raises itself appear on the Failures tab.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Cooldown: the spray cut-off step runs at 10× and says how late is fine (45 down to 40 °F, never before 45 °F).</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>The speed line names a walkthrough's mid-step drop to a slower speed.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Main Menu's Continue no longer offers an earlier step of a walkthrough just finished.</strong></li>
