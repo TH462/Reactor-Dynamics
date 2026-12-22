@@ -124,6 +124,7 @@
           // THE TIME IS SET BY A DECLARED, UNSOURCED THRESHOLD: the vessel counts as full under 0.1 % vapour, and 0.03 / 0.1 / 0.32 % give a
           // mean START of 138 / 133 / 125 min (five seeds, 60x); the time step moves a single seed by up to 9 min more (0.01 / 0.04 s
           // against 0.02 s).
+          // Clock speed shifts it too (other noise samples): seeds 42 and 7 average 130 min at 60x and 141 min at 1x (critic, 2026-12-21).
           // Earlier: MEASURED 2026-12-21 (#908, AFW level hold pvTau 5 s / minDelta 5; A/B on one tree, old AFW tuning: 1 h 49 / 1 h 49): 95 % at
           // 1 h 56 min (seeds 42 and 7), 1 h 53-2 h 1 across seeds 1, 99, 2024 — inventory identical on both tunings (87.36 % at 1 h 40 min); the
           // crossing of a 3-point-an-hour drift moves minutes on a 0.2-point wander. Printed 1 h 55 min (was 1 h 50).
