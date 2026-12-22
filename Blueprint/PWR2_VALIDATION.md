@@ -11637,7 +11637,7 @@ The lane's own net error to 50 min is up to 4.6 GJ where 142.4's 30 min rides sh
 | 1.0 / 600 s | 0.03 / 0.03-0.27 / 0.04-0.16 | 0.26 / 0.26 / 0.26-0.28 |
 
 **What it does not do.** The time of fuel damage does not move (the gas comes after it). The core itself stays mostly gas: at 50 min it is a median 10 % full, over half full on 7 of 84, and quenched on 14, against 35 shipped, because the gas is housed in the core before the cold leg though the cold leg is higher. Putting the cold leg first fills
-it to 43 %, but quenches 6 and takes the worst step to 164 MJ. 
+it to 43 %, but quenches 6 and takes the worst step to 164 MJ.
 
 **Still worse than shipped, plainly** (the 75 of 84 rides the shipped plant did not freeze on):
 
