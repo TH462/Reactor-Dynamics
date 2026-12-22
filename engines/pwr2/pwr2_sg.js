@@ -533,6 +533,14 @@
     };
   }
 
+  /* unbook(sg, kJ) — take back heat `stepSG` booked that the loop turned out not to give up (#929): the duty is worked
+   * off the leg average, and tubes holding a kilogram of steam cannot always supply it. Never called on a step where
+   * the water took the whole duty, which is every step of a plant that is not nearly empty. */
+  function unbook(sg, kJ) {
+    sg.h = Math.min(W.h_f(17.0), Math.max(W.h_f(W.LIMITS.P_MIN), sg.h - kJ / sg.mass));
+    updatePressure(sg);
+  }
+
   /* Boil-dry time at a given steaming rate with no feed — REPORTED. The sourced figure is
    * ~78 s at rated steaming from nominal (Manuals/12 §8.1, from the Ginna inventory). */
   function boilDryTime(sg, steam_kgs) {
@@ -542,7 +550,7 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.sg = {
-    SG: SG, createSG: createSG, stepSG: stepSG, primaryTavg: primaryTavg,
+    SG: SG, createSG: createSG, stepSG: stepSG, unbook: unbook, primaryTavg: primaryTavg,
     ratedU: ratedU, boilDryTime: boilDryTime, updatePressure: updatePressure,
     /* #588 — exported so the gate can drive the primary-side film and the series solve in
      * ISOLATION rather than inferring them from a duty that moved. */

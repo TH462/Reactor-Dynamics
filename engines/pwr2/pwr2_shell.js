@@ -1881,12 +1881,12 @@
    * relief valve reaches 50 % inventory at 3698.6 s (0.02), 3699 (0.25), 4035 (0.5), so 0.25 s; a
    * large break is held beyond the model inside the hour at 0.5 and 0.25 s and not at 0.1 or 0.02,
    * so 0.1 s. Tube rupture and seal leak show no step error and ride the 0.25. BELOW HALF
-   * INVENTORY, 0.02 s whatever let the water out (#928, the loop's own `flowCeiling` flag): at a steady 0.1 s
+   * INVENTORY, 0.02 s whatever let the water out (#928, the loop's own `halfEmpty` flag): at a steady 0.1 s
    * 6 of 14 large breaks with a blackout froze. Integrator's business, not an indication (Hard Rule 1 does not apply). */
   PWR2Engine.prototype.warpStepLimit = function () {
     var e = this.eng;
     var leak = !!(e.brk && e.brk.open);   // a CLOSED leak keeps its record until reset, and passes nothing
-    if (e.sys.flowCeiling) return 0.02;
+    if (e.sys.halfEmpty) return 0.02;
     if (leak && e.brk.node !== 'sg_primary' && e.brk.node !== 'rcp') return 0.1;
     if (leak || e._pzRelief > 0 || (e.pt && e.pt.si)) return 0.25;
     return null;
@@ -3059,6 +3059,10 @@
     /* re-link 1: the pressurizer's seat on the conservation core */
     e.sys.extraMass = PZ.extraMassFn(e.pz);
     e.sys.M_rated = e.M_nominal;         /* #928: an old save's loop has no rated inventory */
+    /* #929 MIGRATION: the half-inventory flag's old name; and the cooling #928's fill rate still owed a node (52 MJ at
+     * most, about a second of decay heat), which nothing pays any more, is dropped */
+    if (e.sys.flowCeiling !== undefined) { e.sys.halfEmpty = e.sys.flowCeiling; delete e.sys.flowCeiling; }
+    e.sys.nodes.forEach(function (n) { delete n.owed_kJ; });
     /* re-link 2: the internal channels' saved dynamic state onto fresh spec references */
     e.ins = IN.createInstruments({ noise_scale: st.ins.noiseScale });
     Object.keys(st.ins.channels).forEach(function (id) {
