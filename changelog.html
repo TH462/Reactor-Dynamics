@@ -168,13 +168,14 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc26</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc28</span>
       <time class="log-date mono" datetime="2026-12-22">22 December 2026</time>
     </summary>
     <ul>
       <li><span class="log-tag added">Added</span><strong>Walkthrough watchdog.</strong> If something an earlier step set up comes undone, the clock drops to 1× once and the instructor panel says which step, what is wrong and the fix; the control pulses. Where only going back helps, ⏪ Back to step N. Six checks across heat-up, cooldown and lower power.</li>
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> Sets how fast LOAD walks, up and down: 1–200 MW/min, default 5.</li>
       <li><span class="log-tag added">Added</span><strong>Alarming numbers are boxed.</strong> While a limit alarm is in, the readings it watches turn amber (dashed box) or red (solid box) with a HI or LO tag.</li>
+      <li><span class="log-tag changed">Changed</span><strong>All ten walkthroughs are reworded in plain language.</strong> Plant terms are explained, and expected alarms say they are normal.</li>
       <li><span class="log-tag changed">Changed</span><strong>Load cuts walk.</strong> At 5 MW/min a cut no longer opens the steam dump; UNLOAD and TRIP still take the load off at once.</li>
       <li><span class="log-tag changed">Changed</span><strong>Turbine rpm left the turbine card.</strong> It stays on the strip chart and in the side panel.</li>
       <li><span class="log-tag changed">Changed</span><strong>The relief tank spray is automatic; its SPRAY button is gone.</strong> It starts at 200 °F (93.3 °C) and stops at 120 °F (48.9 °C); a safety injection closes it for the rest of the run.</li>
@@ -195,9 +196,10 @@
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power's rod taps go in sets.</strong> "One tap per degree off, up to 8 in one go, then wait a plant-minute": one tap a plant-minute could trip the reactor. Press letdown OPEN as soon as the level allows.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power's last step no longer runs the rods into the 103 % rod stop.</strong> Above 101 % REACTOR POWER the card asks for one WITHDRAW tap at a time.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough steps only check off for the setting they ask for.</strong> Pressing OFF no longer completes a step that asks for AUTO.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A walkthrough step always opens at its first line</strong>, even if you scrolled the one before.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>LO TAVG no longer flickers.</strong> It lights at 532.4 °F (278 °C) and clears above 533.4 °F (278.6 °C).</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A new critical alarm now drops WARP even when other alarms are already lit.</strong></li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Heat-up step text matches the plant.</strong> Step 9 names the accumulator alarm the valve lights, step 10 gives the measured pressurizer level peak (41 % near 420 °F, 216 °C), and steps 8, 10, 13 and 14 say what each alarm, pressure and flashing button means.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Heat-up step text matches the plant.</strong> Step 9 names the accumulator alarm the valve lights, step 10 gives the measured pressurizer level peak (34 % near 380 °F, 193 °C), and steps 8, 10, 13 and 14 say what each alarm, pressure and flashing button means.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Cooldown step text matches the plant.</strong> Step 6 says the clock holds at 1× below 1615 psi (11.1 MPa) until the accumulator valve is shut, step 8 says to leave the spray running, number boxes say press Enter, and steps 11, 13 and 14 name the clock drop, the pump's OFF lamp and the SCRAM button states.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Heat-up step 10 and raise power step 5 name the pressurizer level alarms they light.</strong> Pressurizer Level Above Program near 380 °F (193 °C) clears by itself; Pressurizer Level Below Program can light while power climbs and clears on its own.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Heat-up: if the coolant boils because the heaters were left off, the walkthrough says how to recover.</strong> Steps 8 and 10 no longer leave the player stuck.</li>

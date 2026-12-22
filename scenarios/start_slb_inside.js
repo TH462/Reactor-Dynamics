@@ -50,7 +50,7 @@
           // MEASURED 2:06: containment past 35 psig (0.343 MPa absolute) with the MSIV shut since 1:00. (#799 walls, 0 psig start; was 40 psig at 2:07)
           ['2 min', 'Containment keeps rising with the MSIV shut.', 'Upstream of the valve.',
             { done: { id: 'rise', p: 'containment_pressure_mpa', min: 0.34264, after: 'msiv' }, hl: ['Containment Pressure', 'MSIV'] }]] },
-        { head: 'Keep cooling and ride it out', rows: [
+        { head: 'Keep cooling until containment pressure falls', rows: [
           // MEASURED 2:06 (after the rise row). `live`: un-checks if aux feed is blocked or its pumps stop (10:01 on the mistake route).
           ['2 min', 'Leave AFW (auxiliary feed) running.', 'The only heat sink: core heat goes there.',
             { done: { id: 'afw', p: 'afw_pump_running', v: true, live: true, after: 'rise', and: { p: 'afw_blocked', v: false } }, hl: ['AFW', 'AFW — Block Valve'] }],

@@ -6083,6 +6083,36 @@ if (RUN_B) {   /* gated 2026-09-22 (the split above) — this section carried NO
                   : (carriers.length ? carriers.join(' · ')
                                      : 'NO step declares expect_alarms — the engine half is inert again'));
   })();
+
+  /* EVERY PREDICTED ALARM IS NAMED, AS NORMAL, IN ITS OWN STEP (#969 critic M1, 2026-12-22). A `predicts_alarms` id puts "step N"
+   * on the alarm tile and "named in step N of the walkthrough, which says why it lights" in its hint. Three ids had no such line:
+   * cooldown 11 subcooling_low (a real warning, lit only when the spray shut-off was missed), heat-up 8 pzr_level_dev_high, raise
+   * power 8 pzr_pressure_low. The claim is per NOTE: one note holds the alarm's board name AND says it is normal. NOT COVERED:
+   * whether the reason given is the right one, or whether the alarm lights (`named_alarms` in run_walkthrough_routes does that). */
+  (function () {
+    var LBL = {};
+    ((RD.PWR_CONTROL && RD.PWR_CONTROL.protection && RD.PWR_CONTROL.protection.alarms) || []).forEach(function (a) {
+      LBL[a.id] = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); });
+    function unnamed(pool) {
+      var bad = [], n = 0;
+      pool.forEach(function (pr) { (pr.steps || []).forEach(function (st2, i) { (st2.predicts_alarms || []).forEach(function (id) {
+        n++;
+        var notes = [st2.note || ''].concat((st2.accs || []).map(function (e) { return e.note || ''; }));
+        if (!LBL[id] || !notes.some(function (t) { return t.toLowerCase().indexOf(LBL[id]) >= 0 && /\bnormal\b/.test(t); })) bad.push(pr.id + ':' + (i + 1) + ' ' + id);
+      }); }); });
+      return { bad: bad, n: n };
+    }
+    var got = unnamed(POOL);
+    ck('12. every `predicts_alarms` id is named, and called normal, in a note of its own step (#969)', got.bad.length === 0 && got.n >= 10,
+       got.bad.join('; ') || got.n + ' ids');
+    var inj = JSON.parse(JSON.stringify(POOL.filter(function (pr) { return pr.id === 'pwr_cooldown' || pr.id === 'pwr_startup'; })));
+    inj.forEach(function (pr) {
+      if (pr.id === 'pwr_cooldown') pr.steps[10].predicts_alarms = ['subcooling_low'];
+      else pr.steps[0].note = pr.steps[0].note.replace(' This is normal.', ''); });
+    var ib = unnamed(inj).bad.sort().join('; ');
+    ck('12. INJECTION: subcooling_low put back on cooldown 11, and startup 1 without "This is normal" -> both reported, nothing else',
+       ib === 'pwr_cooldown:11 subcooling_low; pwr_startup:1 turbine_trip', ib || 'nothing reported');
+  })();
 })();
 }   // end if (RUN_B) -- section 12
 
@@ -6634,7 +6664,7 @@ if (RUN_B) {
     }
     var withOt = rep(true), noOt = rep(false);
     ck('2ar.7 the replay mirrors it: rods 60 steps ahead of the load, the relation row passes OVERTAKEN; the same replay without the overtaken fails it',
-       withOt.row === true && /overtaken: the rods led the load/.test(withOt.obs) && noOt.row === false,
+       withOt.row === true && /overtaken: the rods moved before the load/.test(withOt.obs) && noOt.row === false,
        'with: ' + withOt.row + ' (' + withOt.obs + ', ' + withOt.ord + ') | without: ' + noOt.row + ' (' + noOt.obs + ')');
 
     /* --- HOW a row latched survives a SAVE/LOAD (`accs_relief`, reviewer finding 2026-10-15: measured met:true,

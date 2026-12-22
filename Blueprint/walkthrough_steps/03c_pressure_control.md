@@ -4,11 +4,15 @@
 
 > Same format as `03b_hold_power.md`. Stands alone: no leg hands over to it and it hands over to none.
 
+> **#969 (2026-12-22):** the step text below was written out from the shipped pool (`ui/manual_procedures.js`)
+> after the plain-language pass (`Blueprint/RULINGS.md`, `CHECKLIST_WRITING_GUIDE.md` §5 W8). Older step numbers
+> and wording in the records at the end are in git history.
+
 ---
 
 1. Switch both pressure controls off and see that pressure holds.
 
-*Take AUTO out of the way first, so every change after this is yours.*
+*Turn AUTO off first, so every change after this is one you made.*
 
 ()1a. Press OFF under HEATER on the PRESSURIZER (PZR) card.
 
@@ -18,88 +22,115 @@
 
 Suggested time warp: 10×.
 
+Suggested time warp: 1×.
+
 Background
 
-The pressurizer is a tank with water below and steam on top, and that steam sets the pressure for the whole coolant loop. Boil some water and pressure rises. Condense some steam and it falls. With neither happening, it stays put.
+The pressurizer is a tank with water below and steam on top, and that steam sets the pressure for the whole coolant loop. Boil some water and pressure rises. Condense some steam and it falls. If neither happens, the pressure stays the same.
+
+[HIGHLIGHTED: Pressurizer Heater — Off, Pressurizer Spray — Off (pulsing); Pressurizer Heaters (PZR), Pressurizer Spray (PZR), Primary Pressure, Subcooling Margin (steady)]
 
 
-2. Spray pressure down to 2200 psi.
+2. Lower the pressure to 2200 psi with spray.
 
-*Spray is fast: this takes about half a plant-minute.*
+*Spray works fast. This takes about half a plant-minute.*
 
 ()2a. Press MANUAL under SPRAY. The box reads 50 %.
 
 ()2b. When PRIMARY PRESSURE reads 2200 psi, press OFF under SPRAY.
 
-Note: Stopped early? Press MANUAL again. If the Pressurizer Pressure Low alarm lights, near 2150 psi, press OFF at once: the next step brings pressure back.
+Note: If you stopped early, press MANUAL again. If an alarm lights near 2150 psi, Pressurizer Pressure Low, pressure has gone too low. Press OFF at once. The next step brings pressure back.
 
 ()2c. Check SUBCOOLING MARGIN fell with it: from 43 °F to 41 °F or lower.
 
+Suggested time warp: 1×.
+
 Background
 
-Spray is cooler loop water showered into the steam. The steam condenses and pressure drops. At lower pressure water boils at a lower temperature, so SUBCOOLING MARGIN, the gap between the coolant and boiling, shrinks too. Keeping that gap is what pressure control is for.
+Spray is cooler water from the coolant loop, sprayed into the steam. The steam condenses and pressure drops. Water boils at a lower temperature when its pressure is lower, so SUBCOOLING MARGIN, the gap between the coolant and boiling, shrinks too. The purpose of pressure control is to keep that gap.
+
+[HIGHLIGHTED: Pressurizer Spray — Manual, Pressurizer Spray — Off (pulsing); Pressurizer Spray (PZR), Primary Pressure, Subcooling Margin (steady)]
 
 
-3. Bring pressure back with the heaters.
+3. Raise the pressure again with the heaters.
 
-*The same press on the other column, going the other way.*
+*You press the same button under HEATER, and pressure moves the other way.*
 
 ()3a. Press MANUAL under HEATER. The box reads 50 %.
 
-()3b. Wait until PRIMARY PRESSURE reads 2235 psi: about 4 plant-minutes.
+Suggested time warp: 1×.
 
-Note: Pressure not climbing? Press MANUAL under HEATER again. The heaters stay on until you change them. Go on to the next step when Continue lights.
+()3b. Wait until PRIMARY PRESSURE reads 2235 psi: about 4 plant-minutes.
 
 Suggested time warp: 10×.
 
+Note: If pressure is not rising, press MANUAL under HEATER again. The heaters stay on until you change them. Go on to the next step when Continue lights.
+
 Background
 
-The heaters have to boil water to make steam, and that is slow. At 50 % the spray moved pressure about 70 psi a plant-minute. At 50 % the heaters move it about 10. So a pressure drop is quick to cause and slow to undo.
+The heaters have to boil water to make steam, and that is slow. At 50 % the spray lowered pressure about 70 psi a plant-minute. At 50 % the heaters raise it only about 10. So pressure drops quickly and comes back slowly.
+
+[HIGHLIGHTED: Pressurizer Heater — Manual (pulsing); Pressurizer Heaters (PZR), Primary Pressure, Subcooling Margin (steady)]
 
 
-4. Hand both controls to AUTO.
+4. Switch both controls to AUTO.
 
-*AUTO works the same two tools you just used.*
+*AUTO uses the same heaters and spray you just used.*
 
 ()4a. Press AUTO under HEATER.
 
 ()4b. Press AUTO under SPRAY.
 
+Suggested time warp: 1×.
+
 Background
 
-AUTO compares pressure with the number in the SET PZR PRESSURE box. Near that number or below it, the heaters run. Well above it, the spray opens. In between, both stay off, so they never fight each other.
+AUTO compares pressure with the number in the SET PZR PRESSURE box, called the setpoint. Near that number or below it, the heaters run. Well above it, the spray opens. In between, both stay off, so they never work against each other.
+
+[HIGHLIGHTED: Pressurizer Heater — Auto, Pressurizer Spray — Auto (pulsing); Pressurizer Heaters (PZR), Pressurizer Spray (PZR) (steady)]
 
 
-5. Lower the setpoint and watch AUTO spray.
+5. Lower the setpoint, the pressure AUTO aims for, and watch AUTO spray.
 
-*You choose the pressure. AUTO chooses the tool.*
+*You choose the pressure. AUTO chooses between the heaters and the spray.*
 
 ()5a. Type 2180 in the SET PZR PRESSURE box and press Enter.
 
+Suggested time warp: 1×.
+
 ()5b. Watch the SPRAY column open by itself and PRIMARY PRESSURE fall to 2215 psi or lower.
 
-Note: Spray not opening? Press AUTO under SPRAY.
+Suggested time warp: 1×.
+
+Note: If the spray does not open, press AUTO under SPRAY.
 
 Background
 
-The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi, and stays there with both tools idle.
+The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi, and stays there with the heaters and spray both off.
+
+[HIGHLIGHTED: Pressure SP (pulsing); Pressurizer Spray (PZR), Primary Pressure (steady)]
 
 
-6. Put the setpoint back and watch AUTO heat.
+6. Put the setpoint back and watch AUTO use the heaters.
 
 *Leave the plant the way you found it.*
 
 ()6a. Type 2235 in the SET PZR PRESSURE box and press Enter.
 
-()6b. Wait until PRIMARY PRESSURE reads 2230 psi or higher: about 5 plant-minutes.
+Suggested time warp: 1×.
 
-Note: Pressure not climbing? Press AUTO under HEATER.
+()6b. Wait until PRIMARY PRESSURE reads 2230 psi or higher: about 5 plant-minutes.
 
 Suggested time warp: 10×.
 
+Note: If pressure is not rising, press AUTO under HEATER.
+
 Background
 
-The heaters start hard, then ease off as pressure closes on the setpoint. AUTO is as slow going up as you were: it has the same heaters.
+AUTO turns the heaters up, then eases them back as pressure nears the setpoint. Pressure rises slowly, as it did when you worked the heaters by hand, because AUTO has the same heaters.
+
+[HIGHLIGHTED: Pressure SP (pulsing); Pressurizer Heaters (PZR), Primary Pressure (steady)]
+
 
 ---
 

@@ -246,7 +246,7 @@ defined anywhere a player will see.
 - **W1. A term is defined in the step line or `note` the first time it is visible in a leg —
   not in the `why`.** Legs are entered independently, so the definition repeats per leg.
   *Before:* "Below the point of adding heat there is no temperature feedback to stop you."
-  *After:* "Below about 1 % power — the point where the reactor starts warming the water — nothing slows the climb for you."
+  *After:* "Below about 1 % power — the point where the reactor starts warming the water — nothing slows the rise in power for you."
 - **W2. No abbreviation that is not printed on the board.** SUR is not on the board;
   STARTUP RATE is. RCS, CVCS, WTSM, HX, NIS, POAH are never used bare.
   *Before:* "Watch SUR and the intermediate range."
@@ -263,7 +263,7 @@ defined anywhere a player will see.
   dial's world", "a landing, not a lunge", "the plant runs while you tap". Each occupies the
   place where the player expected the answer. Keep the causal chain; cut the caption.
   *Before:* "Full power is a landing, not a lunge."
-  *After:* "Make the last pull small: 100 MWe of load lands power near 101 %, and the rods stop moving above 103 %."
+  *After:* "Make the last rod withdrawal small. 100 MWe of load puts REACTOR POWER near 101 %, and the rods stop withdrawing above 103 %."
 - **W6. No second person in the step line; no simulator commentary anywhere the plant is
   speaking.** "Point 6 is your working prediction", "The clock holds itself at real time here
   until you do", "the walkthrough skips it", "There is no one-button 'connect grid' on this
@@ -274,6 +274,36 @@ defined anywhere a player will see.
   used for a whole walkthrough and for a stage inside one; "block" means "switch off". Pick one
   sense and keep it; say "switch off the automatic shutdown at 25 %" rather than "block the
   trip".
+
+- **W8. Plain language: a reader with no nuclear background knows what to do, where, what to watch
+  and why, on one reading.** *(OWNER, 2026-12-22, #969: "I found a lot of issues with jargon the
+  average person will not know." … "theres a lot of poorly worded parts of the walkthroughs. we
+  should do a pass to clean them up."; on the pairs below: "Your writing examples look good.")*
+  - **No figures of speech:** climb, brake, hand over, ride, bottle up, swell, park, fire (for
+    injection), walk down, buy or spend, the sky. Say which reading rises or falls, and name the
+    reading as the board labels it. (*Swell* and *shrink* stand once each in the steam generator
+    walkthrough, as defined operator terms.)
+  - **Full sentences**, even when a step gets a little longer. No verbless fragments.
+  - **Explain a plant term in a few words the first time a walkthrough uses it.** Avoid "in
+    service", "interlock" and "re-arms". Never use "critical" without saying what it means.
+  - **Call an alarm an alarm, by its board name, and say whether it is normal.** The template:
+    `Expect an alarm <when>: <Alarm Name>. <Why it lights.> This is normal. <When it clears.>` Use
+    `You may see an alarm` when it does not light on every route. "Expected alarms: X, Y" and
+    "X can light: expected" are the old forms.
+
+  The approved pairs (`pwr_heatup` steps 6, 7 and 10):
+
+  | Before | After (approved 2026-12-22) |
+  |---|---|
+  | Letdown now goes through RHR, which shuts itself at 600 psi during the climb. | Right now, letdown water leaves through the RHR system. RHR closes by itself when PRIMARY PRESSURE reaches 600 psi, which happens later in this heatup. |
+  | …the plant would fill solid: water all the way up the pressurizer, no steam space left. | …the pressurizer would fill completely with water. It needs some steam at the top to control pressure. |
+  | A brake goes in service before the climb it has to stop. | Turn spray on now, so it's ready to stop pressure from rising too high when the heaters come on. |
+  | Hot Standby needs near-operating temperature; the pumps get there without the reactor. | The pumps warm the plant to operating temperature (Hot Standby) without using the reactor. |
+  | Pressurizer Level Above Program can light near 375 °F as the water swells | You may see an alarm near 375 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 420 °F. |
+
+  The last row's "Expect" became "You may see" the same day: the alarm does not light on the typical
+  route (MEASURED, seeds 42 and 7). Its ending ("while SUBCOOLING MARGIN stays high …") was added then
+and was not in the approved pair.
 
 **The glossary a player needs**, keyed to first visible use, is §3 of the layman review. Any
 term in it that a step uses without its one-line definition is a defect in that step.
@@ -885,7 +915,7 @@ is newer. The shape, in order:
 
 | part | rule | example (Mode 3 → Mode 1 step 3) |
 |---|---|---|
-| **First line** | WHAT the step accomplishes. Never HOW: no button, no rod count, no "then". If a line reads "Do X and plot Y", the X is a substep. | `Line up the steam generator before taking the reactor critical.` |
+| **First line** | WHAT the step accomplishes. Never HOW: no button, no rod count, no "then". If a line reads "Do X and plot Y", the X is a substep. | `Get the steam generator (SG) ready before the reactor goes critical.` *(reworded #969; it read "Line up … before taking the reactor critical")* |
 | **Why line** | ONE italic sentence directly under the first line: why this step, here, before acting. It is read BEFORE the substeps, which is its point — Background is read after. It must not repeat Background's first sentence. | *`Once the reactor makes power, its heat has to leave through the steam generator, or the reactor water heats up.`* |
 | **Substeps** | HOW. Each is `()Na.`, opens with a verb (Check, Set, Press, Hold, Wait, Tap, Leave), and IS its own check-off — the condition that ticks it is written into the line (`… until SOURCE RANGE reads 7.0e2 or more`). One check-off per lettered line: two conditions on one action become two letters. A recovery goes inline: `If AUTO is not lit, press AUTO.` | `()3a. Check SG FEED AUTO is lit and the card reads HOLDING. If AUTO is not lit, press AUTO.` |
 | **Suggested time warp** | Once per step, after the substeps, when every substep runs at the same speed. Under a substep only when the substeps differ. | `Suggested time warp: 1×.` |
@@ -894,8 +924,8 @@ is newer. The shape, in order:
 
 **Wording, from the owner's model steps:**
 
-- **Name the physical thing, not the concept, in the first line.** "Line up the steam generator"
-  beat "Line up the heat sink": the player can find a steam generator on the board.
+- **Name the physical thing, not the concept, in the first line.** Naming the steam generator
+  beat naming "the heat sink": the player can find a steam generator on the board.
 - **A first line must be TRUE at the moment it is read.** "Before the reactor makes any heat" was
   cut because the plant was already hot and the dump already open (0 to 1.95 %, MEASURED). The
   real milestone was "before taking the reactor critical".
