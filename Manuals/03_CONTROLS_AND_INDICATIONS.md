@@ -895,7 +895,7 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 - Raising load draws more steam → power follows (with feedback).  
 
 **The card, top to bottom:** **LOAD** (MWe), **RATE** (MWe/min), the **LATCH / TRIP / UNLOAD**
-buttons, **OUTPUT** and **GOVERNOR**. (Turbine speed is not on the card: it is on the strip chart
+buttons, **OUTPUT** and **GOVERNOR**. (Turbine speed is not on the card: it is above the generator on the diagram, on the strip chart
 and in the side-panel readouts, §12.4.)
 
 **LOAD SAYS WHERE; RATE SAYS HOW FAST. Both directions walk.**
@@ -965,7 +965,7 @@ and in the side-panel readouts, §12.4.)
 
 | Indication | Meaning |
 |------------|---------|
-| Turbine RPM (strip chart and side panel; not on the card since 2026-12-18, when RATE took its row) | ~1800 when synchronized (the grid holds it there at any load, including zero); falls to zero on a coastdown. The overspeed trip is configured but unreachable — no roll model, **12** §12.14 |
+| Turbine RPM (above the generator on the diagram, strip chart and side panel; not on the card since 2026-12-18, when RATE took its row) | ~1800 when synchronized (the grid holds it there at any load, including zero); falls to zero on a coastdown. The overspeed trip is configured but unreachable — no roll model, **12** §12.14 |
 | MWe output | Gross electrical output. Trails the governor valve by a few seconds — half follows it at once, half on a 5 s lag through the reheater (**12** §8.6); a turbine trip reads 0 at once |
 | Governor valve % | Valve position: the share of the wide-open steam flow being passed. About 95 % at full power; **100 % means wide open** — the turbine can take no more steam at this pressure, and MWe below the load demand is the steam pressure limiting it (**12** §8.6) |
 | TURB TRIP / steam demand low | Turbine not accepting load |

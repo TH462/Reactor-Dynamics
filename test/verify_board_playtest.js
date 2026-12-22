@@ -223,7 +223,7 @@ function gradeHotwell(at, h, full) {
       ck(at + 'SG temperature and pressure keep a contrast of 3.8:1 or better against their ground at wide level 50, 77, 87 and 95 %',
         con.every(function (q) { return q[1] >= 3.8 && q[2] >= 3.8; }), JSON.stringify(con));
       /* the plate lets the level show (owner, 2026-12-22): its ground gets greener when the water stands behind it */
-      var PB = await page.evaluate(function () { var r = document.querySelector('[data-role="sg-plate"]').getBoundingClientRect(); return { x: r.x + 4, y: r.y + r.height / 2 - 4, width: r.width * 0.12, height: 8 }; }), gr = [];
+      var PB = await page.evaluate(function () { var r = (document.querySelector('[data-role="sg-plate"]') || document.querySelector('[data-item="bdSgPress"]')).getBoundingClientRect(); return { x: r.x + 4, y: r.y + r.height / 2 - 4, width: r.width * 0.12, height: 8 }; }), gr = [];
       for (var w2 of [50, 95]) { await pixels([w2, 100], []); var g2 = (await page.screenshot({ clip: PB })).toString('base64');
         gr.push(await page.evaluate(async function (b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, t = 0; for (var k = 0; k < d.length; k += 4) t += d[k + 1] - d[k]; return Math.round(4 * t / d.length); }, g2)); }
       ck(at + 'the water level shows through the plate behind the two SG readings', gr[1] - gr[0] >= 25, JSON.stringify(gr));

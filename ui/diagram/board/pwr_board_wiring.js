@@ -5359,6 +5359,8 @@
       /* 318 -> 300 and 20 px right, 1305 -> 1325 (layout pass 2026-12-22): at 318 the digits sat across the shell's top edge (text 320-338,
        * shell top 325). It could not go straight up: its HI/LO tag meets the DUMP caption (ends x 1233, y 306-318). 20 px right puts the
        * tag at x 1254, 21 px clear of DUMP, and the unit 12 px short of the turbine exhaust riser (x 1341); text 302-320; its cue box, drawn when the vacuum alarm is in, ends 1 px above the shell at 1366x768. */
+      /* 1325 -> 1334 (2026-12-22, when the DUMP reading moved right): no room left on either side. Lit, its box ends about 1 px short
+       * of the riser and starts about 2 screen px after DUMP. */
       imrqzuhzre3: { props: { top: 300, left: 1334 } },
       imrppilyy52: { props: { text: 'OUTPUT' } },
       imrppim9gdg: { props: { text: 'GOVERNOR' } },
