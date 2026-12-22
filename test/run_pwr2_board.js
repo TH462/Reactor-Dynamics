@@ -198,7 +198,7 @@ function buildVessel() {
   RD.BoardH = RD.BoardH || {};
   RD.BoardH.softGlow = function () { return { def: fakeNode('g'), paint: 'glow', setColor: function () {} }; };
   var uidN = 0;
-  var kit = { flange: function () { return fakeNode('g'); }, SIZES: { large: 12, medium: 8 }, DASH_CYCLE_S: 1,
+  var kit = { flange: function () { return fakeNode('g'); }, setFlowSpeed: function () {}, SIZES: { large: 12, medium: 8 }, DASH_CYCLE_S: 1,
               dashPhase: function (pts) { return { pts: pts, dir: 1, offset: 0, delay: 0, t: 0 }; } };
   var env = { h: fakeH, uid: function (b) { return b + '_' + (++uidN); }, onControl: function () {},
     StdPipe: { createKit: function () { return kit; }, watchScale: function () { return function () {}; },
@@ -1240,44 +1240,84 @@ function runSuite(quietRec) {
     ts.core_void_fraction = coreVoid; ts.core_uncovered_frac = unc; ts.primary_void_fraction = hotVoid; sn.true_state = ts;
     return sn;
   }
-  var vPow = D.compProps({ id: 'reactorVessel' }, vSnap(true, 0.02, 0, 0.0));
-  /* #947 critic round 2 L3: void 0.8, was 0.97 -- a pumped core is published uncovered past its dryout void (0.855 at
-   * 2235 psia, 0.953 at 1015 psia, 0.994 only near 145 psia), so 0.97 with nothing uncovered was a state the plant cannot
-   * publish above ~145 psia. 0.8 is a wet froth at any pressure, still well past the 0.5 'mostly void' gate. */
-  var vFroth = D.compProps({ id: 'reactorVessel' }, vSnap(true, 0.8, 0, 1.0));
-  var vStop = D.compProps({ id: 'reactorVessel' }, vSnap(false, 1.0, 1.0, 1.0));
-  /* #947 (critic round 1 L2): pumps on over a core PAST dryout is published uncovered, and the dried length is steam. The
-   * froth case above was re-stated from unc 0.89 to 0 (HR10: the old fixture was a pumped core uncovered, which the
-   * pre-#947 law never published; its claim -- pumps turning over a wet mostly-void core is froth -- is kept). */
-  /* ...and the turning gate is still asserted on its own: the stopped fixture above is uncovered, which the dryout guard now
-   * also refuses, so it blinded the 'pumps stopped' mutation. A stalled core at void 0.6 with only its first sliver (0.01,
-   * under coreInv's 0.02) uncovered: no froth, only because the pumps are stopped. */
-  var vStop0 = D.compProps({ id: 'reactorVessel' }, vSnap(false, 0.6, 0.01, 1.0));
-  q('vessel state: pumps stopped over a mostly-void core not yet uncovered is not froth (the turning gate, on its own)',
-    vStop0.froth === false, JSON.stringify({ froth: vStop0.froth }));
-  var vDry = D.compProps({ id: 'reactorVessel' }, vSnap(true, 1.0, 1.0, 1.0));
-  q('vessel state: pumps turning over a core the fuel model publishes UNCOVERED (past dryout) is steam over an empty core, not froth',
-    vDry.froth === false && vDry.steamHead === true && vDry.coreInv === 0, JSON.stringify({ froth: vDry.froth, steamHead: vDry.steamHead, coreInv: vDry.coreInv }));
-  q('vessel state: at power is solid water (no froth, no steam head); pumps turning at core void 0.8 is FROTH under a steam head; ' +
-    'pumps stopped and uncovered is STEAM over the pool (no froth)',
-    vPow.froth === false && vPow.steamHead === false && vFroth.froth === true && vFroth.steamHead === true &&
-    vStop.froth === false && vStop.steamHead === true,
-    JSON.stringify({ pow: [vPow.froth, vPow.steamHead], froth: [vFroth.froth, vFroth.steamHead], stop: [vStop.froth, vStop.steamHead] }));
+  /* RE-FORMED 2026-12-22 (owner: "We should add bottom of the vessel able to drain. We could add a froth layer."), HR10. The old
+   * checks held a FLAG: froth true with the pumps turning, core void over 0.5 and nothing uncovered. MEASURED on live rides, the
+   * drawing hid the layer in every state that flag allowed, so they were green over a layer nobody ever saw. These build the art
+   * through the real wiring and read the drawn heights.
+   *   KEPT, stronger: rods the fuel model publishes uncovered (#947, #896) stand in STEAM above the froth, pumps on AND off.
+   *   DROPPED: "no froth with the pumps stopped". A stopped core still boils up over its water (pwr2_fuel `swell_void`); what
+   *   stopping the pumps changes is how high the mixture stands, and that is asserted. */
   var rvA = buildVessel();
   q('the reactor vessel component builds in the fake DOM (the harness itself)', !!rvA && !!rvA.froth, rvA ? 'ok' : 'component missing');
   if (rvA) {
-    var base2 = { regFrac: 0.8, shutFrac: 1, power: 1, coreInv: 100, boil: 0, glow: true, showFlow: true, tcold: 290, thot: 320 };
-    function rvUp(extra) { var p = {}; Object.keys(base2).forEach(function (k) { p[k] = base2[k]; }); Object.keys(extra).forEach(function (k) { p[k] = extra[k]; }); rvA.inst.update(p); return rvA.froth.attrs.display || ''; }
-    var dPow = rvUp({ froth: false, steamHead: false });
-    var dFroth = rvUp({ coreInv: 5.5, boil: 100, froth: true, steamHead: true });
-    var dStop = rvUp({ coreInv: 0, boil: 0, froth: false, steamHead: true });
-    q('the vessel art draws the froth layer only for froth (not at power, not when the pumps are stopped)',
-      dPow === 'none' && dFroth === '' && dStop === 'none', 'power ' + JSON.stringify(dPow) + ', froth ' + JSON.stringify(dFroth) + ', stopped ' + JSON.stringify(dStop));
+    var role = function (r) { return rvA.all.filter(function (n) { return n.attrs && n.attrs['data-role'] === r; })[0]; };
+    var nFroth = role('rv-froth-clip'), nPool = role('rv-pool-clip'), nBody = role('rv-downcomer-clip'), nLine = role('rv-surface'), nBf = role('rv-body-froth-clip');
+    var shownN = function (n) { return n.attrs.display !== 'none'; };
+    /* lp, dc, core, hot: node voids; unc: published uncovery. The driver keeps no level of its own; a second call is the same answer */
+    var vessel = function (o) {
+      var sn = vSnap(o.pumps !== false, o.core, o.unc, o.hot == null ? o.core : o.hot);
+      delete sn.true_state.lower_plenum_void_fraction; delete sn.true_state.downcomer_void_fraction;
+      if (o.lp != null) { sn.true_state.lower_plenum_void_fraction = o.lp; sn.true_state.downcomer_void_fraction = o.dc == null ? o.lp : o.dc; }
+      Object.keys(o.ts || {}).forEach(function (k) { sn.true_state[k] = o.ts[k]; });
+      rvA.inst.update(D.compProps({ id: 'reactorVessel' }, sn));
+      var on = shownN(rvA.froth), top = +nLine.attrs.y1;
+      return { froth: on, dens: +rvA.froth.attrs.opacity, top: top, line: shownN(nLine), frothTop: on ? +nFroth.attrs.y : null,
+               inner: on ? +nFroth.attrs.y + +nFroth.attrs.height : top, pool: +nPool.attrs.height, dc: +nBody.attrs.y, body: +nBody.attrs.height,
+               bodyFroth: +nBf.attrs.height };
+    };
+    var J = JSON.stringify, FUEL_TOP = 280, FUEL_FOOT = 452, PLATE = 472, HEAD = 590;
+    var aPow = vessel({ lp: 0, core: 0.01, hot: 0, unc: 0 });
+    q('vessel at power: full to the brim, no froth, no water line', !aPow.froth && !aPow.line && aPow.dc === 240 && aPow.body === HEAD - 240, J(aPow));
+    var aPump = vessel({ lp: 0.85, core: 0.85, unc: 0 });
+    q('vessel, pumps on, every node 85 % steam, rods covered: froth from above the fuel down past the core plate, water only in the lower head',
+      aPump.froth && aPump.frothTop < FUEL_TOP && aPump.inner >= PLATE && aPump.dc > PLATE && aPump.dc < HEAD && aPump.bodyFroth > 200, J(aPump));
+    /* the height follows the engine: more steam, less water under the froth */
+    var hts = [0.1, 0.3, 0.5, 0.7, 0.9].map(function (v) { return vessel({ lp: v, core: v, unc: 0 }); });
+    q('...and the water under it falls as the steam grows, in both legs, which stand level with each other at equal void',
+      hts.every(function (o, i) { return o.froth && (!i || (o.dc > hts[i - 1].dc && o.inner >= hts[i - 1].inner)) && (o.dc >= PLATE || o.dc === 240 || o.dc === o.inner); }),
+      J(hts.map(function (o) { return [o.inner, o.dc]; })));
+    var aStop = vessel({ pumps: false, lp: 0.56, core: 0.7, unc: 0.4 }), aDryout = vessel({ lp: 0.9, core: 0.98, unc: 0.4 });
+    q('vessel, 40 % of the rods published uncovered: they stand ABOVE the froth, pumps stopped or turning (#947, #896)',
+      [aStop, aDryout].every(function (o) { return o.froth && Math.abs(o.frothTop - (FUEL_TOP + 0.4 * (FUEL_FOOT - FUEL_TOP))) < 0.5 && o.top === o.frothTop; }), J([aStop, aDryout]));
+    var pOn = vessel({ lp: 0.6, core: 0.7, unc: RD.pwr2.fuel.uncoveredFrac(1, 0.7) }), pOff = vessel({ pumps: false, lp: 0.6, core: 0.7, unc: RD.pwr2.fuel.uncoveredFrac(0, 0.7) });
+    q('...so stopping the pumps over a core 70 % steam drops the froth off the top of the fuel, by the fuel model\'s own law',
+      pOn.froth && pOff.froth && pOn.frothTop < FUEL_TOP && pOff.frothTop > FUEL_TOP + 60, J([pOn, pOff]));
+    var aDrain = [0.2, 0.5, 0.8].map(function (v) { return vessel({ pumps: false, lp: v, dc: 1, core: 1, unc: 1 }); });
+    q('the bottom of the vessel drains: a dry core over a lower plenum 20 / 50 / 80 % steam draws one line falling through the lower head, no froth',
+      aDrain.every(function (o, i) { return !o.froth && o.line && o.pool === 0 && Math.abs(o.dc - o.top) < 0.5 && Math.abs((o.dc - PLATE) / (HEAD - PLATE) - [0.2, 0.5, 0.8][i]) < 0.03; }), J(aDrain));
+    var aEmpty = vessel({ pumps: false, lp: 1, core: 1, unc: 1 });
+    q('...and an empty vessel holds no water, no froth and no water line', !aEmpty.froth && !aEmpty.line && aEmpty.pool === 0 && aEmpty.body === 0, J(aEmpty));
+    var aLag = vessel({ pumps: false, lp: 1, core: 1, unc: 0.9 });
+    q('...nor foam while the published uncovery is still settling over a vessel already empty', aLag.dens === 0 && !aLag.line, J(aLag));
+    var aRefill = vessel({ lp: 0, dc: 0.06, core: 0.9, unc: 0.2 });
+    q('a refill: the downcomer stands full while the core is still mostly froth', aRefill.dc === 240 && aRefill.froth && aRefill.inner > 400, J(aRefill));
+    /* ONE SURFACE, NO JUMP: the engine's own uncovery law over a stalled loop, dried to the last drop and refilled the same way */
+    (function () {
+      var prev = null, worst = 0, up = 0, seq = [];
+      for (var k = 0; k <= 8000; k++) {
+        var cv = k / 8000, lo = Math.max(0, Math.min(1, (cv - 0.05) / 0.95)), o = vessel({ pumps: false, lp: lo, core: cv, unc: RD.pwr2.fuel.uncoveredFrac(0, cv) });
+        if (prev) { worst = Math.max(worst, Math.abs(o.top - prev.top), Math.abs(o.dc - prev.dc)); if (o.top < prev.top - 0.3 || o.dc < prev.dc - 0.3) up++; }
+        prev = o; seq.push(o.top);
+      }
+      q('a vessel that dries empties in one fall from the plenum to the bottom of the head: never up, no jump at the core plate',
+        worst < 3 && up === 0 && prev.top > 580 && Math.max.apply(null, seq) === prev.top, 'largest step ' + worst + ' of 430 units, reversals ' + up + ', ends ' + prev.top);
+    })();
+    var b1 = J(vessel({ lp: 0, core: 0.01, hot: 0, unc: 0 }));
+    q('...and a rewind out of a dry vessel draws the full one again', b1 === J(aPow), b1);
+    var aOld = vessel({ core: 0.8, unc: 0.5 });
+    q('a snapshot without the lower voids (an older save) keeps the lower plenum full and draws no froth', !aOld.froth && aOld.top === 366 && aOld.dc === 366 && aOld.body === HEAD - 366, J(aOld));
+    /* the water at 60 % steam everywhere, worked from the ENGINE's volumes: 40 % of each node, the lower plenum topped up first */
+    var gv = function (id) { return RD.pwr2.geometry.NODES.filter(function (n) { return n.id === id; })[0].V; };
+    var gIn = gv('core') + gv('upper_plenum'), keep = 1 - 0.6 * gv('lower_plenum') / (0.4 * (gIn + gv('downcomer')));
+    var gWant = PLATE - (PLATE - FUEL_TOP) * 0.4 * gIn * keep / gv('core'), aVol = vessel({ lp: 0.6, core: 0.6, unc: 0 });
+    q('the drawing stacks the water in the engine\'s own node volumes', Math.abs(aVol.inner - gWant) < 0.4 && Math.abs(aVol.dc - gWant) < 0.4, aVol.inner + ' / ' + aVol.dc + ' against ' + gWant.toFixed(2));
+    var sH = function (hot, on) { return D.compProps({ id: 'reactorVessel' }, vSnap(on, 0.8, 0, hot)).steamHead; };
+    q('the plenum is told of a steam head when the hot leg is steam, pumps on or off, and not when it is water',
+      sH(1, true) === true && sH(1, false) === true && sH(0, true) === false, '');
     var glowEl = rvA.all.filter(function (n) { return n.attrs && n.attrs['class'] === 'rv-core-pulse'; })[0];
-    rvUp({ coreInv: 5.5, boil: 100, froth: true, steamHead: true, cladC: 1300, damaged: true, oxFrac: 0.1 });
-    var dmgOnFroth = glowEl && glowEl.attrs.display !== 'none' && rvA.frothIdx < rvA.all.indexOf(glowEl);
+    vessel({ lp: 0.7, core: 0.9, unc: 0.6, ts: { clad_temp_c: 1300, fuel_damaged: true, oxidation_frac: 0.1 } });
     q('the damage glow still applies over the froth, and is drawn AFTER it (never under the steam/froth overlay)',
-      !!dmgOnFroth, 'froth z ' + rvA.frothIdx + ' < glow z ' + rvA.all.indexOf(glowEl) + ', glow display ' + (glowEl && glowEl.attrs.display));
+      shownN(rvA.froth) && glowEl && shownN(glowEl) && rvA.frothIdx < rvA.all.indexOf(glowEl), 'froth z ' + rvA.frothIdx + ' < glow z ' + rvA.all.indexOf(glowEl));
   }
 
   /* relief line + quench tank: four cases of (indicated open, block valve open) */
@@ -2545,16 +2585,25 @@ var MUTS = [
    "    pr.contents = coldLegPhase(s);", "    pr.contents = hotLegPhase(s);"],
   ['a steaming pump stays on the temperature ramp', WIRING_PATH, WSRC,
    "    if (pr.contents === 'steam') pr.temp = STEAM_PIPE_C;", ""],
-  ['the vessel is never told it is frothing', WIRING_PATH, WSRC,
-   "froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5 &&", "froth: false &&"],
-  ['the vessel froths with the pumps stopped (turning gate dropped)', WIRING_PATH, WSRC,
-   "froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5 &&", "froth: voidFrac > 0.5 &&"],
-  ['#947 L2: the vessel froths over a core published uncovered (the dryout guard dropped)', WIRING_PATH, WSRC,
-   "               !(t.core_uncovered_frac > 0.02),", "               true,"],
+  ['the vessel is never told what its lower plenum holds', WIRING_PATH, WSRC,
+   "lpVoid: t.lower_plenum_void_fraction != null ? t.lower_plenum_void_fraction : null,", "lpVoid: null,"],
+  ['the vessel is told the downcomer holds what the core holds', WIRING_PATH, WSRC,
+   "dcVoid: t.downcomer_void_fraction,", "dcVoid: voidFrac,"],
   ['the vessel is never told about the steam head', WIRING_PATH, WSRC,
    "steamHead: hotLegPhase(s) === 'steam'", "steamHead: false"],
   ['the vessel art never draws the froth layer', RVPATH, RVSRC,
-   "show(R.froth, !!st.froth && corePoolFrac < 0.95);", "show(R.froth, false);"],
+   "show(R.froth, frothBot - topY > 0);", "show(R.froth, false);"],
+  ['the water stops at the foot of the fuel (the bottom of the vessel cannot drain)', RVPATH, RVSRC,
+   "if (k && pool < DRAIN) topY +=", "if (false) topY +="],
+  ['the surface drops to the lower plenum in one step', RVPATH, RVSRC,
+   "(1 - pool / DRAIN) * (Math.max", "(pool > 0 ? 0 : 1) * (Math.max"],
+  ['an empty vessel keeps its water line', RVPATH, RVSRC, "var wet = k ? !dry : pool > 0.005", "var wet = true"],
+  ['#947: the froth is drawn over rods published uncovered', RVPATH, RVSRC,
+   "R.frothClipRect.setAttribute('y', String(topY));", "R.frothClipRect.setAttribute('y', String(Math.min(topY, 280)));"],
+  ['foam over an empty vessel while the published uncovery settles', RVPATH, RVSRC, "body: Math.min(1, (lp + have) / 5)", "body: 1"],
+  ['the downcomer empties before the lower plenum has filled (each leg on its own)', RVPATH, RVSRC,
+   "var keep = 1 - need / have;", "var keep = 1;"],
+  ['a node volume in the drawing drifts from the engine', RVPATH, RVSRC, "VOL = { lp: 49,", "VOL = { lp: 59,"],
   ['the vessel art puts the froth layer on top of the damage art (z-order moved after the rods)', RVPATH, RVSRC,
    "svgKids.push(R.meltGlow = h(", "svgKids.unshift(R.meltGlow = h("],
   ['the quench tank receives with the valve shut (block valve ignored)', WIRING_PATH, WSRC,
