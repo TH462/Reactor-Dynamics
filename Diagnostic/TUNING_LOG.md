@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-22-develop-b (lane/solve, #929 critic round 2: why a second sub-step moves the answer)
+## Session log — 2026-12-22-develop-c (lane/solve, #929 critic round 2: why a second sub-step moves the answer)
 
 - **No engine change. The 1/8-step ride was the wrong yardstick.** `PWR2_VALIDATION.md` §142.7 has the tables; the way forward is open.
 - **TRAP: two schemes agreeing at a small step can agree on a shared fault.** Below half inventory the plain step's flows alternate about +600 / -400 kg/s every step, at 0.02 s and at 1/32 of it alike. The step size cancels out of the feedback, so refining never removes it. Print consecutive steps before calling a ride converged.
@@ -48,6 +48,19 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **TRAP: a mutation that names several checks was caught by any one.** The #929 rows in `run_pwr2_ctmt_esf` require EVERY named check to go red; that is what showed the first energy bound (1.5 GJ) could not see the defect (1.22).
 - **Cost,** one ride at a time, three each: 13.0 -> 17.4 us a core step on a break alone, 13.2 -> 27.8 with blackout and no feedwater; whole ride 3 and 16 % longer (the figures after critic round 1; the WARP and profile numbers here are from before it). WARP keeps 3600x and its 0.1 s step on a full break, and delivers 355 plant-seconds a second against 402. Profiled on the heaviest hydrogen ride: every ring function together is 7.7 % of the program's time, spread over property reads. No clear saving; left alone.
 - **Starts.** All five, seeds 42 and 7, hands off: every mark, every graded row and the final inventory are unchanged. Large breaks, injection on, water left at 30 min: severity 0.2 46.2 -> 46.9 %, 0.4 9.3-10.1 -> 9.9-10.0, 0.7 14.9-15.9 -> 14.9, 1.0 14.0-14.9 -> 15.6-15.8. Fuel damage with blackout and no auxiliary feedwater at 0.7: 873-877 -> 872-874 s; at 0.15 to 0.45 it comes later, 19.7 -> 20.4-20.8 min at 0.15 and up to 3.1 min later at 0.3 (seed 7, 17.1 -> 20.2).
+
+## Session log — 2026-12-22-develop-b (lane/legs, #878: the pressure-control and SG-level walkthroughs)
+
+- **Pressure control (`pwr_pressure_control`) authored, preview.** Numbers and their seeds: `Blueprint/walkthrough_steps/03c_pressure_control.md`.
+- **AUTO does not correct a high pressure under about 2260 psi (15.58 MPa).** Handed over at 2256 psi (15.55 MPa) it sat at 2256-2259 for 3.5 plant-minutes, heaters off, spray shut. A lowered setpoint parks 20 to 25 psi (0.14 to 0.17 MPa) above itself. Not changed; the text does not claim otherwise.
+- **The spray stop is 2200 psi (15.17 MPa), not lower:** the low-pressure warning lights 43 plant-seconds after the tile first reads it. At 2160 psi (14.89 MPa) a player 30 s slow lights it (injection `press_stop_2160`).
+- **TRAP: a row carrying both `cmd` and a latching predicate ticks on the press alone, whatever number was typed.** Only a `~` row un-ticks. Rows that grade a typed number carry no `cmd`; the step's second press is `replay_then` and a `when` route.
+- **SG level (`pwr_sg_level`) authored, preview.** Numbers: `Blueprint/walkthrough_steps/03d_sg_level.md`. The swell is 1.5 to 2.3 points over 0.5 to 1 of noise, so no row grades it; the row is the later fall to 60 %.
+- **TRAP: a `steady` window starts at step entry, so the flat minutes before a late press count.** LOAD pressed 30 to 90 s into step 6 lit Continue in mid-shrink on 10 of 10 seeds; every typical route passed, because the scripted player presses at once. Both settle rows now grade FEED FLOW held at the NEW load's value, which is false until the press. 0 of 70 rides flash at either step (injections `level_steady_6_30`, `level_steady_6_150`).
+- **TRAP: a route that sends a clean number hides what the key sends.** MAN sends the pump speed as it stands (48 to 66 % in the first 20 s at half load), and the routes sent 50.
+- **Feed left at 450 gpm at half load, never run before:** low-level warning at 9 plant-minutes, low-low trip at 12, seeds 42 / 7 / 123.
+- **TRAP: a settle row that names the new steady value strands anyone who moves the plant again** (critic round 2, 9 of 9 rides at SG level step 5). LOAD lowered one step early settles feed at 500 gpm against a 600 gpm row. Such a row needs an `overtaken` on the quantity that sets the value (LOAD). Capping the earlier row instead was worse: 65 MW typed, feed in hand, reactor trip at 262 s. Row-by-row sweep of both legs: 13 routes and 12 injections in part I.
+- **Standalone legs** are pinned in `run_checklist_pwr2` (`STANDALONE`): no `next`, and no leg names them.
 
 ## Session log — 2026-12-21-develop-p (lane/db, #856: the Davis-Besse start after the solid-flag change)
 

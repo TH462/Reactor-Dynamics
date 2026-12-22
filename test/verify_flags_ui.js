@@ -1721,11 +1721,11 @@ function pinChannel(ch) {
   await s2.ctx.close();
 
   var s3 = await menuPage(null, prog({ completed_openers: ['opener_pwr2_hfp'],
-    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
+    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
   var v3 = await sh(s3.page);
   ck('#816 dev: everything done -> no part is marked NEXT, every cycle part carries its ✓',
-    v3.next === null && v3.legs.length >= 7 &&
-    v3.names.slice(0, 7).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
+    v3.next === null && v3.legs.length >= 9 &&
+    v3.names.slice(0, 9).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
   await s3.ctx.close();
 
   /* #932: HOLD FULL POWER IS PREVIEW *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*. The menu and
@@ -1739,7 +1739,7 @@ function pinChannel(ch) {
     /* the third door: the Manual's "Procedures (live)" list, where a gated leg's prose is readable by design (#241) and this one is not */
     await hs.page.click('#manualBtn'); await hs.page.click('#manualNav [data-msec="procedures"]');
     var hMan = await hs.page.evaluate(function () { return document.getElementById('manualContent').textContent; }), hInMan = /hold full power/i.test(hMan);
-    var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Run the plant at full power/.test(hm);
+    var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Hold the plant steady/.test(hm);
     ck('#932 ' + hch + ': Hold Full Power is ' + (hc ? 'on the menu and on the finished climb' : 'nowhere: no menu row or group, and the finished climb offers the rampdown alone'),
       /raise power/i.test(hMan) && (hc ? hListed && hGroup && hInMan && he.btns === 'Next: Hold Full Power ▸ | Or: Shutdown Part 1 ▸' : !hListed && !hGroup && !hText && !hInMan && he.btns === 'Next: Shutdown Part 1 ▸'),
       JSON.stringify({ listed: hListed, group: hGroup, text: hText, manual: hInMan, btns: he.btns }));
