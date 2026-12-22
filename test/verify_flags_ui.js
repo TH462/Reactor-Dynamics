@@ -1721,11 +1721,11 @@ function pinChannel(ch) {
   await s2.ctx.close();
 
   var s3 = await menuPage(null, prog({ completed_openers: ['opener_pwr2_hfp'],
-    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
+    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_pressure_control', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
   var v3 = await sh(s3.page);
   ck('#816 dev: everything done -> no part is marked NEXT, every cycle part carries its ✓',
-    v3.next === null && v3.legs.length >= 7 &&
-    v3.names.slice(0, 7).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
+    v3.next === null && v3.legs.length >= 8 &&
+    v3.names.slice(0, 8).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
   await s3.ctx.close();
 
   /* #932: HOLD FULL POWER IS PREVIEW *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*. The menu and
