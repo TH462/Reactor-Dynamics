@@ -810,7 +810,9 @@ function readMenu(page) {
                            accs: [{ p: 'power_pct', op: '>', v: -1, label: 'Already met' }] },
                          { text: 'THE TALL STEP — it turns ready on a command.', why: 'Fixture.',
                            control: '(observe)', note: note.join(' '),
-                           accs: [{ cmd: 'set_pressure_setpoint', ask: 'Send the setpoint.', label: 'Setpoint sent' }] }] });
+                           accs: [{ cmd: 'set_pressure_setpoint', ask: 'Send the setpoint.', label: 'Setpoint sent' }] },
+                         { text: 'THE STEP AFTER — it must open at its start.', why: 'Fixture.', control: '(observe)', note: note.join(' '),
+                           accs: [{ p: 'power_pct', op: '>', v: 1000, label: 'Never met' }] }] });
       });
       await page.click('[data-mmode="free"]', { timeout: 4000 }).catch(function () {});
       await page.waitForTimeout(200);
@@ -857,6 +859,20 @@ function readMenu(page) {
       ck('...and when Continue lights, the row is scrolled into the log without the pointer in it',
          !!g1 && g1.ready && g1.rowBot <= g1.logBot + 1 && g1.rowTop >= g1.logTop - 1,
          g1 ? JSON.stringify(g1) : 'no geometry');
+      /* 7c. A PLAYER WHO SCROLLED, THEN CLICKED CONTINUE WITH THE REAL MOUSE (#969, layman pass 2026-12-22 S-1): the next step opened with its
+       * instruction above the top edge, because both reader guards stood down on the click itself. INJECTION: restore either guard -> red. */
+      await page.hover('.ckl-step.ckl-active .wt-continue');
+      await page.mouse.wheel(0, 260);
+      await page.waitForTimeout(500);
+      var scrolled = await page.evaluate(function () { return document.querySelector('#cklRun .ckl-log').scrollTop; });
+      await page.click('.ckl-step.ckl-active .wt-continue.ready');
+      await page.waitForTimeout(1800);
+      var g2 = await page.evaluate(function () {
+        var log = document.querySelector('#cklRun .ckl-log'), tx = log && log.querySelector('.ckl-active .ckl-txt');
+        return tx ? { head: tx.textContent.trim().slice(0, 30), txtTop: Math.round(tx.getBoundingClientRect().top - log.getBoundingClientRect().top), st: log.scrollTop } : null;
+      });
+      ck('#969: after the player scrolls a step and clicks Continue with the mouse, the next step opens with its instruction on screen',
+         scrolled > 100 && !!g2 && /^3\./.test(g2.head) && g2.txtTop >= -1, 'scrolled ' + Math.round(scrolled) + ', ' + JSON.stringify(g2));
     })();
 
     /* ---- 8. AN OUT-OF-TURN PRESS SAYS WHY (#759) ---------------------------------------
