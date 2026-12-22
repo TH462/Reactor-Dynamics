@@ -404,10 +404,111 @@
     return (ml * hf + mv * hg) / (ml + mv);
   }
 
+  /* ---- THE RING'S FLOWS, SOLVED INSIDE THE STEP (#929, 2026-12-21) -------------------------------
+   * The plain step holds the ring's flows at the last step's values: it moves each node's ENTHALPY by them,
+   * and learns only afterwards, from the masses the pressure solve left, what flows those masses needed. While
+   * a node's mass hardly changes the two agree. When a few kilograms of steam are swept by water they do not:
+   * the node takes the water's enthalpy, so it "holds" 7,000 kg on 63 kg of inflow, and since nothing else can
+   * give up the rest, the one shared pressure falls until steam elsewhere makes room (25.7 -> 3.5 psia). The
+   * flow that would have filled it comes a step late, sweeps the node clean, and the next root is 660 psi up.
+   *
+   * So on a step where some node would change its mass by more than RING_TRIGGER, each trial pressure walks the
+   * ring once and gives every node its enthalpy AND the flow that enthalpy needs, together:
+   *     h = (m0 h0 + heat + SUM q_in h_in + V dP) / (m0 + SUM q_in),     m = V rho(h, P)
+   *     out = in + boundary - (m - m0)
+   * The first line is the node's energy balance with everything leaving it at the enthalpy it ends the step
+   * with. Arrivals are in the denominator, so h is a weighted mean of what the node held and what reached it: it
+   * cannot pass its donors, at any flow. The second is its mass balance. A node that would hold more than
+   * reaches it draws the rest from downstream at the downstream enthalpy, and that draw is in both lines too.
+   * The walk starts at the driven link, so the first node of `ids` closes the ring; its mass balance holds
+   * exactly when the total does, which is the root the pressure solve looks for. Still one unknown.
+   *
+   * drivers.ring (Layer 3; absent, none of this exists):
+   *   ids       the ring in flow order; drivers.flows lists its links first, in the same order
+   *   mdot      kg/s leaving ids[0], the one flow imposed
+   *   bypass    kg/s of it that skips the first `bypassed` links, carried by the side flows after the links
+   *   head/headAt   a dead-end node and the ring node it breathes through
+   *   surgeAt   the ring node `extraMass` is attached to
+   * PWR2_VALIDATION.md section 157. */
+  var RING_TRIGGER = 0.10;     /* [derived] 3, 10 and 30 % measured alike: 0 of 240 large breaks froze at each */
+  var RING_GAP_KG = 1;         /* [derived] a healthy step's last bracket holds under 0.05 kg */
+  var RHO_OVER = 1100;         /* kg/m3, above any density the table holds: bounds the draw */
+
+  /* nodeMass — kg in node k at (h, P) with the gas in its room, and the enthalpy it keeps */
+  function nodeMass(R, k, h, P, Ve) {
+    var nd = R.sys.nodes[k];
+    if (!Ve) { R.h = h; return nd.V * RHO(h, P); }
+    if (R.sys.gas && R.sys.gas.vapourFirst && Ve[k] !== nd.V) h = gasTakesSteam(nd.V, Ve[k], h, P);
+    R.h = h;
+    return Ve[k] * RHO(h, P);
+  }
+
+  /* ringWalk(R, P) -> total mass less the target, kg. Leaves the nodes' enthalpies in R.H, what they were before
+   * the envelope in R.raw, and the mass each was mixed over in R.D. */
+  function ringWalk(R, P) {
+    var ids = R.ids, NR = ids.length, dP = 1000 * (P - R.P0), nodes = R.sys.nodes, m0 = R.m0;
+    var Ve = R.T_K ? gasAlloc(R.sys, P, R.T_K) : null;
+    var H = new Array(nodes.length), raw = new Array(nodes.length), D = new Array(nodes.length);
+    var total = 0, dHead = 0, extra = 0, J = R.J, k, m;
+    for (k = 0; k < nodes.length; k++) {
+      if (R.onRing[k]) continue;                    /* off the ring: its flows are as given, so the plain step's */
+      raw[k] = R.a[k] + nodes[k].V * dP / m0[k]; D[k] = m0[k];
+      m = nodeMass(R, k, R.clamp(raw[k]), P, Ve); H[k] = R.h;
+      total += m;
+      if (k === R.head) dHead = m - m0[k];
+    }
+    if (R.sys.extraMass) { extra = R.sys.extraMass(P); total += extra; }
+    for (var c = 1; c <= NR; c++) {
+      var at = c % NR, n = ids[at], up = ids[at === 0 ? NR - 1 : at - 1], dn = ids[(at + 1) % NR];
+      var past = J - (at >= 1 && at <= R.bypassed ? R.bypass : 0);          /* what crosses the link itself */
+      var A = R.num[n] + nodes[n].V * dP, B = R.den[n];
+      if (past > 0) { A += past * (H[up] === undefined ? nodes[up].h : H[up]); B += past; }
+      var reach = J + R.bnd[n] + m0[n] - (n === R.surgeAt ? extra - R.extra0 : 0) - (n === R.headAt ? dHead : 0);
+      raw[n] = A / B; D[n] = B;
+      m = nodeMass(R, n, R.clamp(raw[n]), P, Ve);
+      if (at !== 0 && m > reach) {
+        var lo = 0, hi = RHO_OVER * nodes[n].V + Math.max(0, -reach);
+        for (var it = 0; it < 26; it++) {
+          var q = 0.5 * (lo + hi);
+          raw[n] = (A + q * nodes[dn].h) / (B + q); D[n] = B + q;
+          m = nodeMass(R, n, R.clamp(raw[n]), P, Ve);
+          if (m - reach > q) lo = q; else hi = q;
+        }
+      }
+      H[n] = R.h; total += m;
+      J = reach - m;
+    }
+    R.H = H; R.raw = raw; R.D = D;
+    return total - R.target;
+  }
+
+  /* ringClose(R, sol) — the mass, closed at the root the solve found. Where a draw reverses, the total steps by
+   * hundreds of kilograms between two pressures 0.1 psi apart, and no pressure closes it. The two ends of the last
+   * bracket are both solutions of the step at nearly the same pressure, one light and one heavy: the state adopted
+   * is the mixture of them that has the right mass. Returns the pressure. */
+  function ringClose(R, sol) {
+    if (Math.abs(ringWalk(R, sol.P)) <= 0.1 || sol.unbracketed || !(sol.hi > sol.lo)) return sol.P;
+    var fLo = ringWalk(R, sol.lo), a = { H: R.H, raw: R.raw, D: R.D };
+    var fHi = ringWalk(R, sol.hi), b = { H: R.H, raw: R.raw, D: R.D };
+    function mix(u, v, w) { return u.map(function (x, i) { return x + w * (v[i] - x); }); }
+    function massAt(w) {
+      var P = sol.lo + w * (sol.hi - sol.lo), H = mix(a.H, b.H, w);
+      var Ve = R.T_K ? gasAlloc(R.sys, P, R.T_K) : null, s = R.sys.extraMass ? R.sys.extraMass(P) : 0;
+      for (var i = 0; i < H.length; i++) s += (Ve ? Ve[i] : R.sys.nodes[i].V) * RHO(H[i], P);
+      return s - R.target;
+    }
+    if (!(fLo <= 0 && fHi >= 0)) { ringWalk(R, sol.P); return sol.P; }
+    var w0 = 0, w1 = 1, w = 0.5;
+    for (var it = 0; it < 24; it++) { if (massAt(w) < 0) w0 = w; else w1 = w; w = 0.5 * (w0 + w1); }
+    R.H = mix(a.H, b.H, w); R.raw = mix(a.raw, b.raw, w); R.D = mix(a.D, b.D, w);
+    return sol.lo + w * (sol.hi - sol.lo);
+  }
+
   /* step(sys, dt, drivers) — one timestep.
    *   drivers.flows: [{from, to, mdot}]  mdot kg/s, donor-cell upwinding
    *   drivers.heats: {nodeId: kW}
    *   drivers.sources: [{node, mdot, h}]  mass crossing the BOUNDARY (kg/s, kJ/kg)
+   *   drivers.ring:  the ring those flows run round, for the steps that must solve them (ringWalk)
    *
    * `step` ADVANCES THE PHYSICS BY EXACTLY dt (D2 §24.2). It never returns early, because
    * `simulation_service.js:370` credits `simTime += steps * PHYSICS_DT` unconditionally — an
@@ -584,7 +685,8 @@
      * `drivers.flowFrac` is Layer 3's loop flow over rated; absent, the wall assumes rated
      * (a Layer 2 fixture stepping a node by hand has no loop to be a fraction of). */
     var flowFrac = drivers.flowFrac === undefined ? 1 : drivers.flowFrac;
-    var wallHeat = 0;
+    var wallHeat = 0, wallQ = new Array(N);
+    for (i = 0; i < N; i++) wallQ[i] = 0;
     for (i = 0; i < N; i++) {
       var wn = sys.nodes[i].wall;
       if (!wn) continue;
@@ -601,6 +703,7 @@
       var Tf0 = TFH(sys.nodes[i].h, sys.P);   /* the node's temperature, read ONCE for the step */
       var Qw = stepWall(wn, Tf0, flowFrac, voidW, dt);
       dH[i] += Qw;
+      wallQ[i] = Qw;
       wallHeat += Qw;
       /* SITE 1 of the exchange limiter: the metal is a body at `Tw0` and the fluid relaxes toward
        * it through `wallG0`, the SAME conductance `stepWall` just used. Declared here, where both
@@ -736,7 +839,8 @@
      * be. It is [derived]: the bounded explicit form, with the correct asymptote. An implicit
      * junction solve is the larger thing Layer 3's own header already suspects it owes
      * (*"it probably needs the junction flows SOLVED to balance node mass rather than
-     * specified"*), and it is not being smuggled in under a stability patch.
+     * specified"*), and it is not being smuggled in under a stability patch. (Built since, for the steps that
+     * need it: ringWalk above, #929.)
      *
      * WHY IT IS NEEDED HERE AND SUB-STEPPING IS NOT ENOUGH (#588, measured 2026-09-21).
      * Layer 3 already sub-divides on this exact number — `pwr2_loop.courantLimit` — and caps at
@@ -803,7 +907,7 @@
      * receiver took), on the same declared budget, and with the same reading: a step that needs it
      * was not a valid step, and the alternative is not conservation — it is a state the property
      * library cannot represent. */
-    var fillBound = 0, limiterBound = 0, limiterWithheld_kJ = 0, exchangeSkipped = 0;
+    var limiterBound = 0, limiterWithheld_kJ = 0, exchangeSkipped = 0;
     for (i = 0; i < N; i++) {
       a[i] = sys.nodes[i].h + dt * dH[i] / m_n[i];
       /* ONE LEDGER: advective inflow AND declared heat exchange. Summing them is not a
@@ -827,35 +931,6 @@
         limiterBound++;
         limiterWithheld_kJ += (a[i] - aLim) * m_n[i];
         a[i] = aLim;
-      }
-      /* A NODE FILLS NO FASTER THAN WATER CAN REACH IT (#928). `drivers.fill_kgs` (Layer 3, below half
-       * inventory; absent or 0, nothing here happens). A node of a few kilograms of steam takes its liquid
-       * donor's enthalpy in one step, and liquid at that enthalpy weighs 1,884 kg in the same volume: the
-       * node "fills" on 13 kg of inflow, its steam gone at once. The other nodes cannot supply the rest, so
-       * the pressure solve runs to 0.3 psia (2 kPa) with thousands of kilograms unplaced, and the plant freezes.
-       * So the enthalpy falls only as far as the density the delivered water allows. The cooling not yet
-       * taken is OWED, not lost (`owed_kJ` on the node, kJ): cold water that has arrived and not mixed,
-       * paid back down to 50 degF (10 degC), the coldest water this plant injects.
-       * Precedent, not a source for this: a vendor code (ML050910161 section 9-2) also slows condensation, for a
-       * different reason (gas in the pipe). Neither the delay nor its rate here is sourced. */
-      var nd = sys.nodes[i];
-      if (nd.owed_kJ > 0) {
-        var floorH = W.h_l(10, sys.P), paid = Math.min(nd.owed_kJ, Math.max(0, (a[i] - floorH) * m_n[i]));
-        a[i] -= paid / m_n[i];
-        nd.owed_kJ -= paid;
-      }
-      if (drivers.fill_kgs > 0 && a[i] < nd.h) {
-        var rhoMax = (m_n[i] + dt * drivers.fill_kgs) / nd.V;
-        if (RHO(a[i], sys.P) > rhoMax) {
-          var hA = a[i], hB = nd.h;
-          for (var kb = 0; kb < 24; kb++) {
-            var hM = 0.5 * (hA + hB);
-            if (RHO(hM, sys.P) > rhoMax) hA = hM; else hB = hM;
-          }
-          fillBound++;
-          nd.owed_kJ = (nd.owed_kJ || 0) + (hB - a[i]) * m_n[i];
-          a[i] = hB;
-        }
       }
       /* SPECIFIC VOLUME, CARRIED IN kJ/kg PER MPa — not m3/kg. dh = v*dP is a unit trap:
        * m3/kg x MPa = 10^6 J/kg = 10^3 kJ/kg, so the factor of 1000 is REQUIRED. Without it
@@ -933,7 +1008,54 @@
       if (sys.extraMass) s += sys.extraMass(P);
       return s - M_target;
     }
-    var sol = solveP(F, sys.P, sys.iterCap);
+    /* THE RING SOLVE, only on a step where a node would change its mass by more than RING_TRIGGER. On every
+     * other step the test is all that runs, and the step is the same arithmetic to the last bit. */
+    var R = null, ring = drivers.ring;
+    if (ring) {
+      var Vn = gasOn ? gasAlloc(sys, sys.P, T_K) : null;
+      for (var n10 = 0; n10 < N && !R; n10++) {
+        var want = (Vn ? Vn[n10] : sys.nodes[n10].V) * RHO(hClamp(a[n10]), sys.P);
+        if (Math.abs(want - m_n[n10]) > RING_TRIGGER * m_n[n10]) ringStart();
+      }
+    }
+    function ringStart() {              /* the state at time n, as ringWalk reads it */
+      R = {};
+      R.sys = sys; R.P0 = sys.P; R.T_K = gasOn ? T_K : null; R.m0 = m_n; R.a = a; R.clamp = hClamp; R.target = M_target;
+      R.ids = ring.ids.map(function (id) { return idx[id]; });
+      R.J = dt * ring.mdot; R.bypass = dt * (ring.bypass || 0); R.bypassed = ring.bypassed || 0;
+      R.head = idx[ring.head]; R.headAt = idx[ring.headAt]; R.surgeAt = idx[ring.surgeAt];
+      R.onRing = new Array(N); R.num = new Array(N); R.den = new Array(N); R.bnd = new Array(N);
+      R.extra0 = sys.M_total;                  /* what the nodes do not hold is the pressurizer's */
+      if (!sys.extraMass) R.extra0 = 0; else for (i = 0; i < N; i++) R.extra0 -= m_n[i];
+      for (i = 0; i < N; i++) { R.onRing[i] = false; gIn[i] = 0; ghIn[i] = 0; exQ[i] = 0; }
+      R.ids.forEach(function (n) { R.onRing[n] = true; });
+      /* every declared heat exchange goes in as the relaxation it is: conductance in the denominator */
+      for (i = 0; i < xNode.length; i++) resolveExchange(i);
+      for (i = 0; i < N; i++) {
+        R.num[i] = m_n[i] * sys.nodes[i].h + dt * ((heats[sys.nodes[i].id] || 0) + wallQ[i] - exQ[i] + ghIn[i]);
+        R.den[i] = m_n[i] + dt * gIn[i];
+        R.bnd[i] = 0;
+      }
+      sources.forEach(function (s) {
+        var A = idx[s.node];
+        if (A === undefined) return;
+        R.bnd[A] += dt * s.mdot;
+        if (s.mdot > 0) { R.num[A] += dt * s.mdot * s.h; R.den[A] += dt * s.mdot; }
+      });
+      flows.slice(R.ids.length).forEach(function (f) {
+        var don = idx[f.mdot > 0 ? f.from : f.to], rec = idx[f.mdot > 0 ? f.to : f.from], q = dt * Math.abs(f.mdot);
+        if (don === undefined || rec === undefined || !R.onRing[rec]) return;
+        R.num[rec] += q * sys.nodes[don].h; R.den[rec] += q;
+      });
+    }
+    var sol = R ? null : solveP(F, sys.P, sys.iterCap);
+    /* ...or where the plain solve's last bracket still holds more than a kilogram: the total has a cliff inside it
+     * (a flip, or hydrogen giving room back to a node just at boiling), and no more halving would close it. */
+    if (sol && ring && sol.gap > RING_GAP_KG) ringStart();
+    if (R) {
+      sol = solveP(function (P) { return ringWalk(R, P); }, sys.P, sys.iterCap);
+      sol.P = ringClose(R, sol);
+    }
 
     /* ---- 3. INTEGRATE ----
      *
@@ -1008,15 +1130,19 @@
     var clampedNodes = 0, discardedKJ = 0, wallHi = 0, wallLo = 0, ceilClamped = 0;
     var h_next = new Array(N);            /* #518 — staged; adopted only past the latches */
     for (i = 0; i < N; i++) {
-      var h_raw = a[i] + v[i] * (sol.P - sys.P);
+      var h_raw = R ? R.raw[i] : a[i] + v[i] * (sol.P - sys.P);
       var h_new = hClamp(h_raw);                 /* THE SAME function the solve used */
-      if (h_new !== h_raw) { clampedNodes++; discardedKJ += (h_raw - h_new) * m_n[i]; }
+      if (h_new !== h_raw) { clampedNodes++; discardedKJ += (h_raw - h_new) * (R ? R.D[i] : m_n[i]); }
       /* ACTIVE ceiling clamp THIS step (#535) — distinct from the sitting-at-wall census
        * below: a node parked exactly AT hHi with h_raw inside counts for wallHi but not
        * here, and it is the active discard that means physics is being deleted right now */
       if (h_new !== h_raw && h_raw > hHi) ceilClamped++;
       if (h_new === hHi) wallHi++; else if (h_new === hLo) wallLo++;
-      h_next[i] = h_new;                                  /* #518 — STAGED, not written yet */
+      h_next[i] = R ? R.H[i] : h_new;                     /* #518 — STAGED, not written yet */
+    }
+    if (R) {                                   /* the plain step's limiter did not make this step: book this one's */
+      limiterBound = 0; limiterWithheld_kJ = 0;
+      for (i = 0; i < N; i++) if (R.onRing[i]) limiterWithheld_kJ += dt * (exQ[i] - (ghIn[i] - gIn[i] * h_next[i]));
     }
     /* #535: consecutive seconds of active ceiling discard. Rides `sys` into every save;
      * absent on an old save reads 0, healthy. Reset by ANY step with no active ceiling
@@ -1084,7 +1210,7 @@
     if (gasOn) {
       var VeN = gasAlloc(sys, sol.P, T_K), gV = 0, gasV = {};
       for (i = 0; i < N; i++) {
-        if (sys.gas && sys.gas.vapourFirst && VeN[i] !== sys.nodes[i].V)
+        if (!R && sys.gas && sys.gas.vapourFirst && VeN[i] !== sys.nodes[i].V)   /* R.H has it already */
           sys.nodes[i].h = gasTakesSteam(sys.nodes[i].V, VeN[i], sys.nodes[i].h, sol.P);
         sys.nodes[i].V = VeN[i];
         var gi = sys.nodes[i].V0 - VeN[i];
@@ -1099,10 +1225,11 @@
 
     /* ---- 4. JUNCTIONS — an exact mass DIFFERENCE, not a modelled flow ---- */
     var junction = new Array(N);
-    var nextExp = new Array(N);
+    var nextExp = new Array(N), held = sys.extraMass ? sys.extraMass(sys.P) : 0;
     for (i = 0; i < N; i++) {
       var m_new = sys.nodes[i].V * RHO(sys.nodes[i].h, sys.P);
       var rate = (m_new - m_n[i]) / dt;
+      held += m_new;
       junction[i] = { id: sys.nodes[i].id, dm_dt: rate };
       nextExp[i] = rate;                    // carried forward as the explicit lag
     }
@@ -1114,7 +1241,10 @@
       unbracketed: !!sol.unbracketed, envelopeExceeded: !!sol.envelopeExceeded,
       enthalpyClamped: clampedNodes,                       // nodes outside the property envelope
       enthalpyDiscarded_kJ: discardedKJ,                   // energy the clamp threw away, kJ
-      residual: F(sol.P),                                  // kg, after the solve
+      /* kg the stored state misses the target by. Read off what was ADOPTED: until #929 it was F(sol.P), after
+       * `sys.P` had moved, so F projected from the wrong pressure (-2,570 kg reported, +1,044 true). */
+      residual: held - M_target,
+      ringSolved: !!R,                                     // #929 — this step solved its own ring flows
       gas: gasReport,                                      // the hydrogen's room, or null
       junction: junction,
       transfers: flows.length + sources.length,            // vacuity guard, D5 §1
@@ -1126,7 +1256,7 @@
        * relaxation was past its own asymptote; `limiterWithheld_kJ` is the signed energy the
        * bound did not let the fluid take. Both are 0 on every healthy step by construction, and
        * a run that reads non-zero here was leaning on the limiter rather than on the physics. */
-      fillBound: fillBound, limiterBound: limiterBound,
+      limiterBound: limiterBound,
       limiterWithheld_kJ: limiterWithheld_kJ,
       /* node-steps that HAD recorded exchanges and took the pre-check's skip (2026-09-23) — read
        * by the exactness gate so it can prove the skip actually happened, or its A/B would
@@ -1161,7 +1291,7 @@
     var span = 1e-3;
     var lo = P0, hi = P0;
     flo = f(P0);
-    if (flo === 0) return { P: P0, iters: 0, evals: evals, capBound: false, width: 0 };
+    if (flo === 0) return { P: P0, lo: P0, hi: P0, iters: 0, evals: evals, capBound: false, width: 0 };
     fhi = flo;
 
     /* Expand outward until the root is bracketed. F increases with P, so F(P0) > 0 means the
@@ -1198,11 +1328,11 @@
       mid = 0.5 * (lo + hi);
       var fm = f(mid);
       if (fm === 0) break;
-      if (fm < 0) lo = mid; else hi = mid;
+      if (fm < 0) { lo = mid; flo = fm; } else { hi = mid; fhi = fm; }
       iters++;
       if (hi - lo < 1e-12) break;
     }
-    return { P: 0.5 * (lo + hi), iters: iters, evals: evals,
+    return { P: 0.5 * (lo + hi), lo: lo, hi: hi, gap: fhi - flo, iters: iters, evals: evals,
              capBound: iters >= cap && (hi - lo) >= 1e-12, width: hi - lo };
   }
 
