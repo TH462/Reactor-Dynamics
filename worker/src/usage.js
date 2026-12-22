@@ -807,7 +807,7 @@ export const GUIDED_STARTS = {
     "The water boils.",
     "PRESSURIZER LEVEL climbs to 100 %.",
     "Close the PORV block valve:",
-    "PRESSURIZER LEVEL drops to 99 %, then falls about 3 points an hour.",
+    "PRESSURIZER LEVEL drops to 99 %, then falls about 2 points an hour.",
     "When PRESSURIZER LEVEL is below 95 %, press ECCS START.",
     "When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.",
   ] },
