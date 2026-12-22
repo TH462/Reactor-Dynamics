@@ -93,7 +93,7 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×.
 
-()4d. Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F. A higher OUTPUT raises the target temperature, and the water takes time to catch up.
+()4d. Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F. The target temperature rises with the turbine's load, and the water takes time to catch up.
 
 Suggested time warp: 5×.
 
@@ -109,7 +109,7 @@ Note: Do this before the next move. Colder water shrinks, and letdown shuts off 
 
 Suggested time warp: 1×.
 
-()4g. Wait for OUTPUT to reach 30 MW. ΔREF falls because a higher OUTPUT raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()4g. Wait for OUTPUT to reach 30 MW. ΔREF falls because the target temperature rises with the turbine's load. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
@@ -140,7 +140,7 @@ Real plants switch rod control to automatic near 15 %. This simulator keeps the 
 
 Suggested time warp: 1×.
 
-()5b. Wait for OUTPUT to reach 50 MW. ΔREF falls because a higher OUTPUT raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()5b. Wait for OUTPUT to reach 50 MW. ΔREF falls because the target temperature rises with the turbine's load. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
@@ -169,7 +169,7 @@ Suggested time warp: 10× while the boron falls.
 
 Suggested time warp: 1×.
 
-()6c. Wait for OUTPUT to reach 75 MW. ΔREF falls because a higher OUTPUT raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()6c. Wait for OUTPUT to reach 75 MW. ΔREF falls because the target temperature rises with the turbine's load. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
@@ -194,7 +194,7 @@ The rods are near the top of their travel with half the power increase still to 
 
 Suggested time warp: 1×.
 
-()7b. Wait for OUTPUT to reach 90 MW. ΔREF falls because a higher OUTPUT raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()7b. Wait for OUTPUT to reach 90 MW. ΔREF falls because the target temperature rises with the turbine's load. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
@@ -256,9 +256,9 @@ At full load the rods stop withdrawing at 103 % power, so you withdraw them at 9
 
 ()9a. Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.
 
-()9b. Hold ΔREF for 5 plant-minutes. If it is below −1.0, tap WITHDRAW; if above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute. Above 101 % REACTOR POWER, tap WITHDRAW once.
+()9b. Hold ΔREF within ±1.5 °F for 5 plant-minutes. If it is below −1.0, tap WITHDRAW; if above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute. Above 101 % REACTOR POWER, tap WITHDRAW once.
 
-Note: The range to hold is ±1.5 °F. At 103 % REACTOR POWER the rods stop withdrawing, so near full power go one tap at a time. If ΔREF stays below −1.0 °F with CONTROL ROD POSITION at 619 or more, set LOAD to 95 MW, warm to ΔREF +7.0 °F as in step 8, then set LOAD to 100 MW.
+Note: At 103 % REACTOR POWER the rods stop withdrawing, so near full power go one tap at a time. If ΔREF stays below −1.0 °F with CONTROL ROD POSITION at 619 or more, set LOAD to 95 MW, warm to ΔREF +7.0 °F as in step 8, then set LOAD to 100 MW.
 
 Suggested time warp: 5×.
 
