@@ -4,13 +4,19 @@
 
 > Same format as `03_raise_power.md`. Starts where the climb ends.
 
+> **#969 (2026-12-22):** the step text below was written out from the shipped pool (`ui/manual_procedures.js`)
+> after the plain-language pass (`Blueprint/RULINGS.md`, `CHECKLIST_WRITING_GUIDE.md` §5 W8). Older step numbers
+> and wording in the records at the end are in git history.
+
 ---
 
 1. Read the plant at full power, then start the first dilution.
 
-*Xenon, a gas the fission makes, is about to cool the plant. Boron takes half a plant-hour to answer, so start now.*
+*Xenon, a gas the reaction makes, is about to cool the plant. Boron takes half a plant-hour to have an effect, so start now.*
 
 ()1a. Check REACTOR POWER reads near 100 % and OUTPUT 100 MW. If OUTPUT is short with GOVERNOR at 100 %, the water is too cool to carry the load: the dilution in this step brings it back.
+
+Note: GOVERNOR shows how far the turbine's steam valves are open.
 
 ()1b. Check AVG COOLANT TEMPERATURE reads 575 to 584 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.
 
@@ -20,53 +26,56 @@ Suggested time warp: 1×.
 
 Background
 
-REACTOR POWER counts fission only. Part of the core's heat is decay heat, from what earlier fissions left behind. After a fresh climb that part is still building, so fission runs near 101 % to make up the difference. It drifts down to 100 % over the next plant-day.
+REACTOR POWER counts only fission. Part of the core's heat is decay heat, which comes from what earlier fissions left behind. Just after you reach full power, that part is still building up, so fission runs near 101 % to make up the difference. It falls to 100 % over the next plant-day.
 
-The turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts, as long as the water stays warm enough. Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to fall short.
+The turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts, as long as the water stays warm enough. Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to fall.
+
+[HIGHLIGHTED: Boron Target, Insert, Withdraw, Rod Speed — Normal (pulsing); Reactor Power, Generator Output, Tavg, Boron Status, Boron Concentration (steady)]
 
 
+2. Insert the rods as the dilution warms the water.
 
-2. Push the rods in as the dilution warms the water.
-
-*The dilution takes about 25 plant-minutes to arrive.*
+*The dilution takes about 25 plant-minutes to have its full effect.*
 
 ()2a. When AVG COOLANT TEMPERATURE reads above 584 °F, hold INSERT at MED until CONTROL ROD POSITION reads 10 steps lower. Repeat every 5 plant-minutes until it reads 584 °F or below.
 
-()2b. Keep doing that until BORON STATUS reads HOLD: the whole dilution has arrived.
+()2b. Keep doing that until BORON STATUS reads HOLD, which means the dilution is finished.
+
+Note: If the water reads below 572 °F and the rods are near the top, lower the boron target another 10 ppm.
 
 Suggested time warp: 60×; it drops to 5× while the rods move.
 
-Note: Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.
-
 Background
 
-Xenon soaks up neutrons. The turbine keeps taking 100 MWe, so as xenon builds, the water cools. Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to drop. You could pull rods to warm it, but only about 25 steps are left above you.
+Xenon absorbs neutrons. The turbine keeps taking 100 MWe, so as xenon builds up, the water cools. Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to drop. You could withdraw rods to warm the water, but they have only about 25 steps left.
 
-Less boron also warms the water. So dilute more than you need yet, and push the rods in to cancel it. Every step you push in is one you can pull out later.
+Less boron also warms the water. So dilute more than you need now, and insert the rods to cancel the extra. Every step you insert now is a step you can withdraw later.
+
+[HIGHLIGHTED: Insert, Rod Speed — Normal (pulsing); Tavg, Control Rod Position, Boron Status (steady)]
 
 
+3. Withdraw the rods as xenon cools the water.
 
-3. Pull the rods back out as the xenon cools the water.
-
-*Rods act in about a plant-minute, but they run out of travel.*
+*Rods change the temperature in about a plant-minute, but they can only move so far.*
 
 ()3a. When AVG COOLANT TEMPERATURE reads below 577 °F, tap WITHDRAW 3 times at MED and watch it rise 1 °F or more.
+
+Note: If CONTROL ROD POSITION already reads 600 or more, do not withdraw. The step finishes once the water reads 580 °F or below. The rods stop by themselves above 103 % REACTOR POWER. If that happens, wait a plant-minute. A missed withdrawal does no harm, because the plant takes hours to cool enough to trip.
 
 ()3b. Do the same each time it falls below 577 °F, until CONTROL ROD POSITION reads 600 or more and the water is at 580 °F or below.
 
 Suggested time warp: 60×; it drops to 5× while the rods move.
 
-Note: If CONTROL ROD POSITION already reads 600 or more, skip the pulls: the step finishes once the water reads 580 °F or below. The rods stop by themselves above 103 % REACTOR POWER: wait a plant-minute. A missed pull does no harm: the plant takes hours to cool to a trip.
-
 Background
 
-The boron bought you rod travel. Now the xenon spends it: left alone, the water cools about 17 °F an hour, and each 3-step pull holds it for about 6 plant-minutes. When the rods are back near the top, it is time to buy more.
+The dilution let you insert the rods. Now you withdraw them to make up for the xenon. If you do nothing, the water cools about 17 °F an hour, and each 3-step withdrawal makes up for about 6 plant-minutes of that. When the rods are back near the top, it is time to dilute again.
+
+[HIGHLIGHTED: Withdraw, Rod Speed — Normal (pulsing); Tavg, Control Rod Position, Reactor Power (steady)]
 
 
+4. Dilute again. Insert the rods, then withdraw them.
 
-4. Dilute again: rods in, then back out.
-
-*Boron buys the rod travel; the rods spend it holding the temperature.*
+*Each dilution lets you insert the rods, so you can withdraw them later to hold the temperature.*
 
 ()4a. Lower the boron target by 20 ppm.
 
@@ -80,11 +89,12 @@ Background
 
 Most xenon is not made directly. Fission makes iodine, and the iodine turns into xenon over the following hours. So the xenon keeps building long after power stops changing.
 
+[HIGHLIGHTED: Boron Target, Insert, Withdraw, Rod Speed — Normal (pulsing); Tavg, Control Rod Position, Boron Status (steady)]
 
 
-5. One more time, by yourself.
+5. Do it one more time, by yourself.
 
-*A dilution, rods in, rods out, and the plant is where it started.*
+*You dilute, insert the rods and withdraw them, and the plant is back where it started.*
 
 ()5a. Lower the boron target by 20 ppm again.
 
@@ -92,7 +102,7 @@ Most xenon is not made directly. Fission makes iodine, and the iodine turns into
 
 ()5c. Keep using the rods until CONTROL ROD POSITION reads 600 or more and AVG COOLANT TEMPERATURE reads 572 to 584 °F.
 
-Note: Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.
+Note: If the water reads below 572 °F and the rods are near the top, lower the boron target another 10 ppm.
 
 ()5d. Check OUTPUT still reads 100 MW and REACTOR POWER near 100 %.
 
@@ -100,7 +110,10 @@ Suggested time warp: 60×; it drops to 5× while the rods move.
 
 Background
 
-Xenon stops building when it is used up as fast as it is made. It is nine tenths of the way there a plant-day after the climb. Until then this is the whole job: boron for the long haul, rods for the moment.
+Xenon stops building up when it is used up as fast as it is made. One plant-day after you reach full power, it is nine tenths of the way there. Until then the job stays the same: boron for changes over hours, rods for changes over minutes.
+
+[HIGHLIGHTED: Boron Target, Insert, Withdraw, Rod Speed — Normal (pulsing); Tavg, Control Rod Position, Boron Status, Generator Output, Reactor Power (steady)]
+
 
 ---
 

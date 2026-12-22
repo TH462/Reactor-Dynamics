@@ -568,7 +568,7 @@ var ROUTES = {
       { id: 'spray_short', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.272, cmd: { action: 'set_spray', pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /Stopped early\? Press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /If you stopped early, press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.172, after_s: 90, cmd: { action: 'set_spray', pct: 0 } }] } },
       /* the heaters left on: 20 plant-minutes before AUTO. The relief valve holds pressure; the leg still finishes */
       { id: 'heaters_left_on', kind: 'walks away', at: '#4', must_complete: true, set: { delay_s: 1200 } },
@@ -579,13 +579,13 @@ var ROUTES = {
       /* a control switched off early: each row's own line is the way back (critic round 2 sweep) */
       { id: 'heaters_off_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
         { p: 'pressure_mpa', op: '>', v: 15.341, cmd: { action: 'set_heater', power_pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 400, if_text: /Pressure not climbing\? Press MANUAL under HEATER again/, cmd: { action: 'set_heater', power_pct: 50 } }] } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 400, if_text: /If pressure is not rising, press MANUAL under HEATER again/, cmd: { action: 'set_heater', power_pct: 50 } }] } },
       { id: 'spray_off_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
         { p: 'pressure_mpa', op: '>', v: 0, after_s: 1, cmd: { action: 'set_spray', pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 200, if_text: /Spray not opening\? Press AUTO under SPRAY/, cmd: { action: 'set_spray', auto: true } }] } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 200, if_text: /If the spray does not open, press AUTO under SPRAY/, cmd: { action: 'set_spray', auto: true } }] } },
       { id: 'heaters_off_6', kind: 'wrong key', at: '#6', must_complete: true, set: { policy: 'when', on: [
         { p: 'pressure_mpa', op: '>', v: 0, after_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 300, if_text: /Pressure not climbing\? Press AUTO under HEATER/, cmd: { action: 'set_heater', auto: true } }] } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 300, if_text: /If pressure is not rising, press AUTO under HEATER/, cmd: { action: 'set_heater', auto: true } }] } },
       { id: 'rewind_mid_3', kind: 'rewind mid-step', at: '#3', must_complete: true, set: { rewind_after: 120 } },
       { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
       { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} },
@@ -653,14 +653,14 @@ var ROUTES = {
       /* the row's own "Type 450 again" / "Type 550 again" / "Press AUTO again" line is the way back */
       { id: 'auto_early_2', kind: 'wrong key', at: '#2', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 40, cmd: { action: 'set_feed_coupled', active: true } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /Level not falling\? Type 450 again/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /If the level is not falling, type 450 again/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
       { id: 'feed_500_early_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 62, cmd: { action: 'set_feed_pump_speed', pct: 50 } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /Level not climbing\? Type 550 again/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /If the level is not rising, type 550 again/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
         { p: 'sg_level_pct', op: '>', v: 0, after_row: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
       { id: 'man_again_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 20, cmd: { action: 'set_feed_pump_speed', pct: 60 } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /Level not climbing\? Press AUTO again/, cmd: { action: 'set_feed_coupled', active: true } }] } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /If the level is not rising, press AUTO again/, cmd: { action: 'set_feed_coupled', active: true } }] } },
       /* cuts feed on the swell, the mistake step 4's background names, then AUTO */
       { id: 'cut_on_swell', kind: 'wrong response', at: '#4', must_complete: true, set: { policy: 'when', on: [
         { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
@@ -950,7 +950,7 @@ var ROUTES = {
       /* the AFW valves opened at once, on step 1, where the opening card outlines them (critic M2, #933): step 7 then finds them
        * open, and the leg runs the crew's route to the damage. `afw_opened_in_drain` (#933) went with the 2026-12-11 ruling: the
        * AFW step comes before the drain, so no player opens them during it. The recap is the leg's own end card: a drain step
-       * skipped on the fed generator (as #933 had it) would draw "You broke the chain" instead. */
+       * skipped on the fed generator (as #933 had it) would draw "You stopped the chain of events" instead. */
       { id: 'afw_opened_at_start', kind: 'press early', at: '#1', must_complete: true, recap: /fed since step 7/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
       /* the block valve shut on step 1 (a first-time player's stray click, 2026-12-10): the pipe stays cold on step 3, whose line says to open it again */
@@ -958,7 +958,7 @@ var ROUTES = {
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] },
         override: { '#3': { policy: 'when', base_spec: { policy: 'observe' }, on: [{ p: 'pressure_mpa', op: '>', v: 0, after_s: 30, if_text: /Click it to open it again/, cmd: { action: 'open_block_valve' } }] } } },
       /* the block valve shut on step 4, before injection starts (critic L4): steps 4 to 6 stand down rather than run 35 wall-min at 1x */
-      { id: 'block_closed_on_4', kind: 'press early', at: '#4', must_complete: true, max_dur: { step: 4, s: 60 }, recap: /You broke the chain/, set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'block_closed_on_4', kind: 'press early', at: '#4', must_complete: true, max_dur: { step: 4, s: 60 }, recap: /You stopped the chain of events/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
       /* the recovery taken during the heat-up itself: step 9 is overtaken, not stranded. 500 -> 1,120 degC (2,048 degF)
        * 2026-12-10: once injected water could reach the core, the valve shut at 932 or 1,472 degF no longer loses the fuel
@@ -1164,7 +1164,7 @@ var MUTATIONS = [
     mutate: function (P) { var e = P.steps[7].accs[1]; e.p = 'pressure_mpa'; e.op = '>'; e.v = 0; } },
   { id: 'heatup_8e_stale_alarms', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: 'layman #952 S-1: 8e\'s note put back to the pre-2026-12-17 text (Shutdown Cooling Not In Service and Pressurizer Level Above Program), two alarms the player\'s route no longer raises in step 8',
-    mutate: function (P) { P.steps[7].accs.filter(function (e) { return /Expected alarms/.test(e.note || ''); })[0].note = 'Expected alarms: Shutdown Cooling Not In Service and Pressurizer Level Above Program. At 665 psi the clock drops to 1×.'; } },
+    mutate: function (P) { P.steps[7].accs.filter(function (e) { return /Expect four alarms/.test(e.note || ''); })[0].note = 'Expected alarms: Shutdown Cooling Not In Service and Pressurizer Level Above Program. At 665 psi the clock drops to 1×.'; } },
   { id: 'heatup_10_standing_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: 'critic round 1 MEDIUM 1: step 10\'s "lit since step 8" note without Low Coolant Temperature, which is lit at entry',
     mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/lit since/.test(e.note || '')) e.note = e.note.replace('Low Coolant Temperature (it clears near 533 °F), ', ''); }); } },
@@ -1246,7 +1246,7 @@ var MUTATIONS = [
     mutate: function (P) { P.steps[7].accs[1].hl_when = { p: 'startup_rate_dpm', op: '~', v: 0.5, tol: 0.5 }; } },
   { id: 'startup8_text_floor', route: 'overshoot_8_recover_text', expect: 'settled_plot',
     why: "8a's recovery reading 'climbs back to -0.50' instead of 0.00: the text reader plots on the falling count the moment the insert stops",
-    mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace('climbs back to 0.00', 'climbs back to -0.50'); } },
+    mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace('rises back to 0.00', 'rises back to -0.50'); } },
   /* RETIRED 2026-12-14 (#884): startup8_deep_insert (8a's recovery inserting to 466 instead of 485, expect plot_band) -- a SEED-42
    * proof of `plot_band`'s low edge (MEASURED 484 against a floor of 488 before; seed 7 read 490 even then). With the level PI's
    * integral 15 -> 60 s the seed-42 plant reads 490 at 466, and no insert depth reaches the floor any more: MEASURED, text reader,
@@ -2056,7 +2056,7 @@ function runJob(legId, routeId, mutId, ctx) {
       /* Per NOTE (critic round 1, LOW 2): only a note that says "expected" (not "unexpected") names alarms, and the hedge
        * ("can light", "may come in ... or not at all") is that note's own. */
       var expN = [st.note || ''].concat((st.accs || []).map(function (e) { return e.note || ''; }))
-        .filter(function (n) { return /(^|[^n])expected/i.test(n.replace(/unexpected/gi, '')); });
+        .filter(function (n) { return /(^|[^n])expected|\b(?:expect|see) (?:an|two|three|four) alarms?\b/i.test(n.replace(/unexpected/gi, ''));   /* #969: the template is now "Expect an alarm ...: Name. This is normal." or "You may see an alarm" (the hedge) */ });
       if (expN.length) {
         var lcA = expN.join(' ').toLowerCase();
         /* labels match with any trailing " (...)" qualifier stripped too (2026-12-21, critic L1): "Heatup Rate High (...)" and the other
@@ -2589,7 +2589,7 @@ function runJob(legId, routeId, mutId, ctx) {
        * toFixed(1), so "2.0e4" draws from 19,500). The plot then waits for the rate to come back UP to <rate> with the
        * rods still (a text reader) or for 8b's pulse (`plot_on_pulse`). With no such sentence the player has no
        * recovery and rides the overshoot out. */
-      var rcm = spec.recover_s != null && /passes (\d\.\de\d)[^.]*?press (SLOW|MED|FAST)[^.]*?insert to (\d+)[^.]*?plot once STARTUP RATE climbs back to ([-+]?\d\.\d\d)/.exec(hr0.note || '');
+      var rcm = spec.recover_s != null && /passes (\d\.\de\d)[^.]*?press (SLOW|MED|FAST)[^.]*?insert to (\d+)[^.]*?plot once STARTUP RATE (?:climbs|rises) back to ([-+]?\d\.\d\d)/.exec(hr0.note || '');
       if (rcm) {
         var cue = +rcm[1] - 0.05 * Math.pow(10, Math.floor(Math.log10(+rcm[1])));
         if (S.memo.rel && S.memo.cueT == null && htile >= cue) { S.memo.cueT = t(); out[cur].cue_after_rel_s = Math.round(t() - (S.memo.tRel || t())); }
@@ -2791,7 +2791,7 @@ function runJob(legId, routeId, mutId, ctx) {
          * matched nothing, so no route ever followed 6a's insert rule (MEASURED 0 / 2 / 4 sets typical / slow_climb / band_floor, all
          * from the stage's later band rows). Both phrasings, graded on the whole-degree tile the player reads. */
         /* develop-l: "whenever ΔREF reads above +1.5 °F, tap INSERT a few times" -- graded on the tile's one-decimal ΔREF, `dtaps` taps a set */
-        var wd = /whenever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/.exec(w0.ask || '');
+        var wd = /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/.exec(w0.ask || '');
         if (wd) {
           var wD = drefTile();
           if (wD != null && wD > +wd[1] && !moving() && t() - (S.memo.lastPull || -1e9) >= (spec.dwell || 60)) {
@@ -3173,7 +3173,7 @@ function runJob(legId, routeId, mutId, ctx) {
       if (cur === 0) hN = hM1 && hTile > +hM1[2] ? -3 : hM1 && hTile < +hM1[1] ? 2 : 0;
       else if (hIn && hTile > +hIn[1]) hN = -hIn[2];
       else if (hOut && hTile < +hOut[1]) hN = Math.max(0, Math.min(spec.wd || +hOut[2], 617 - bank()));
-      var hX = /Below (\d{3}) °F with the rods near the top\? Lower the boron target another (\d+) ppm/.exec((st2.accs || []).map(function (e) { return e.note || ''; }).join(' '));
+      var hX = /below (\d{3}) °F and the rods are near the top, lower the boron target another (\d+) ppm/.exec((st2.accs || []).map(function (e) { return e.note || ''; }).join(' '));
       if (hX && hTile < +hX[1] && bank() >= 610 && pv('boron_status_hold') > 0) { send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_target_ppm') - hX[2]) }); S.acts++; }
       if (hN) { nudge(hN, 'normal'); S.acts++; out[cur][hN < 0 ? 'ins_n' : 'wd_n'] = (out[cur][hN < 0 ? 'ins_n' : 'wd_n'] || 0) + 1; }
       return;
