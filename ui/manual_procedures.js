@@ -3087,6 +3087,8 @@
                  { p: 'startup_rate_dpm', op: '<', v: 0.105,
                    ask: 'Wait for STARTUP RATE to fall to +0.10 or less.',
                    hl_watch: ['Startup Rate'],
+                   // held on this step alone, seeds 42/7/123: SG level warning at 6.5 to 7.6 plant-minutes, low-low trip at 15.5 to 17.5
+                   note: 'Press Continue within 5 plant-minutes. Power is still rising, and auxiliary feed cannot hold STEAM GENERATOR LEVEL for long.',
                    label: 'STARTUP RATE reads +0.10 or less' }],
           hl: ['Rod Speed — Slow', 'Withdraw'],
           hl_watch: ['Startup Rate', 'Intermediate Range', 'Reactor Power', 'Control Rod Position'] },

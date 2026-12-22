@@ -263,6 +263,7 @@ Suggested time warp: 60×.
 Note: Expect this to take 20 to 26 plant-minutes. REACTOR POWER reads 0.0 % for most of that time.
 
 ()12c. Wait for STARTUP RATE to fall to +0.10 or less.
+   Note: Press Continue within 5 plant-minutes. Power is still rising, and auxiliary feed cannot hold STEAM GENERATOR LEVEL for long.
 
 Suggested time warp: 10×.
 
