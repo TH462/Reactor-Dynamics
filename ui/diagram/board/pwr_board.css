@@ -570,6 +570,13 @@
    ~7 px and pushed it past its authored tile width (#235 finding 4) */
 .bd-readout .bd-ro-label { color: #7f96a8; letter-spacing: normal; line-height: 1.25; }
 .bd-readout .bd-ro-read { font-weight: 600; line-height: 1.15; }
+/* Layout pass 2026-12-22: the one readout (COOLDOWN RATE) fills its 90 px slot between two cards, so the outward cue box of a
+   boxed reading (offset 3px) reached both card edges (1150, 1250) and cut through its own caption. It takes .bd-value's form
+   instead: 2px of padding and the box's inner edge on that padding edge. 5 px of air under the caption; the item's top went up
+   7 (wiring), so the digits did not move. */
+.bd-readout .bd-ro-read { margin-top: 5px; padding: 2px; }
+.pwr-board-stage .bd-readout .ro-alarm-caution,
+.pwr-board-stage .bd-readout .ro-alarm-alarm { outline-offset: -2px; }
 .bd-readout .bd-unit { color: #7f96a8; margin-left: -0.18em; }
 
 /* ---- popover menus (TRIP BLOCKS etc.) ---- */
