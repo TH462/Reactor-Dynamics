@@ -1,7 +1,7 @@
 /* endurance_stack_lib.js — the shipped PWR held hands-off for a plant-day at the FULL STACK (#883).
  *
- * The parts are run_pwr2_endurance_stack.js (hot_full_power, 50_percent, load follow), _b.js
- * (low_power, hot_zero_power) and _c.js (hot_shutdown, cold_shutdown). This file is not a runner.
+ * The parts, one condition each: run_pwr2_endurance_stack.js (hot_full_power, load follow), _b (low_power),
+ * _c (hot_shutdown), _d (cold_shutdown), _e (hot_zero_power), _f (50_percent). This file is not a runner.
  *
  * LAYER: SimulationService (M4 + M5 + M6), shipped lineup, 60x, `tick()` driven (never start()).
  * run_pwr2_endurance.js is engine-direct and rides 30-90 min; this rides 24 plant-hours.
