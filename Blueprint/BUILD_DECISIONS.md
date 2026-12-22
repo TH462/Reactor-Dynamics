@@ -47,8 +47,11 @@ where the two differ or where judgment was exercised.
 
 ## 2026-12-22-develop-a — The ring's flows are solved inside the step; #928's two limits go (#929) — AWAITING OWNER'S YES
 
-- **Decision (proposed):** `pwr2_core.js:ringWalk` replaces `flowCeiling`'s clip and `fill_kgs`. It runs only where a node would change its mass by over 10 % or the last bracket holds over 1 kg.
-- **Why:** the limits covered for a pressure solve reading flows one step old, and did not cover hydrogen: the shipped plant froze in 7 of 30 such rides. *(OWNER RULING, 2026-12-10: "Do 1. Leave a note that we should do 3 later.")* This is 3; merging it is his call.
+- **Decision (the coordinator's, option C; merging it is the owner's call):** `pwr2_core.js:ringWalk` replaces `flowCeiling`'s clip and `fill_kgs`. It runs only where a node would change its mass by over 10 % or the last bracket holds over 1 kg. That trigger stays; no second sub-step.
+- **Why:** the limits covered for a pressure solve reading flows one step old, and did not cover hydrogen: the shipped plant froze in 25 of 64 such rides, this one in none. *(OWNER RULING, 2026-12-10: "Do 1. Leave a note that we should do 3 later.")* This is 3.
+- **Declined:** a second sub-step below half inventory (matches the shipped fuel damage times because it runs the ring solve less often), and the ring on every step there (step-independent, but 2 of 36 hydrogen rides froze). The second is the follow-up; its issue body is written, not filed.
+- **Known cost:** fuel damage 22 to 181 s (median by severity) later than shipped at severity 0.15 to 0.45 with blackout and no auxiliary feedwater; the true size is not settled and no source was found (§142.8).
+- **The pressurizer with it:** `seatMass` leaves the vessel full at the new pressure after an outsurge and takes in no more than the hot leg holds or is given. `pz.hot_kg` is new and saved; absent on an old save, the insurge is unlimited for one step.
 - **State:** `sys.halfEmpty` (was `flowCeiling`), `sys.ringPaid` (new, saved); `owed_kJ` dropped. `true_state` is unchanged. Record: `PWR2_VALIDATION.md` §142.
 
 ## 2026-12-18-develop-h — The steam dump positioner is a first-order lag bounded by Ginna's stroke time (#960)
