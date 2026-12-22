@@ -436,7 +436,7 @@ var ROUTES = {
     },
     /* step 4's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
      * row-level `overtaken` (that relief is for the player who pulled rods ahead of the load) */
-    own_row: { step: 4, row: 4, clear_at: 'set_load_target', inst: 'tavg_tref_dev' },
+    own_row: { step: 4, row: 5, clear_at: 'set_load_target', inst: 'tavg_tref_dev' },   // row 4 -> 5 (#969): the RATE row is first now
     own_warm: { step: 8, rows: [4, 6], routes: ['typical', 'slow_climb', 'band_floor', 'past_619'] },   /* #873: 8d OUTPUT 95, 8f OUTPUT 100 */
     settle_check: true,   // pass 6 S-7: a step that says "settle(s) on N degF" completes within 5.4 degF of N
     mistakes: [
@@ -1506,8 +1506,8 @@ var MUTATIONS = [
   /* #870 review M-4: no bring-to-program row -- the chain reads -13.9 degF before LOAD is touched, so the lag proves nothing */
   { id: 'raise_no_program_first_4', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'own_row',
     why: 'raise-power 4 as a LEVEL (delta-REF at -2 degF or lower) with no 545 degF row: already true on the chain when LOAD is pressed',
-    mutate: function (P) { var lr = P.steps[3].accs[3]; lr.op = '<='; lr.v = -1.111; delete lr.window; delete lr.with;
-      P.steps[3].accs = P.steps[3].accs.slice(1); P.steps[3].accs.splice(0, 0, { p: 'tavg_c', op: '>', v: 0, label: 'mutant: any temperature' }); } },
+    mutate: function (P) { var lr = P.steps[3].accs[4]; lr.op = '<='; lr.v = -1.111; delete lr.window; delete lr.with;
+      P.steps[3].accs.splice(1, 1, { p: 'tavg_c', op: '>', v: 0, label: 'mutant: any temperature' }); } },
   /* `shutdown_from_full` RETIRED 2026-12-18 (#880): its subject -- LOAD 0 at 100 % tripping the reactor before the step
    * that scrams it -- is gone with the order; the scram is step 1 now. Replaced by the old order itself: */
   /* 2026-12-21-develop-g: shutdown step 1 without its scram note -- a no-note step, where `named_alarms` never looked; Reactor Trip and
@@ -1521,7 +1521,7 @@ var MUTATIONS = [
     mutate: function (P) { var a = P.steps[0], b = P.steps[1]; P.steps[0] = b; P.steps[1] = a; } },
   { id: 'raise_one_move_4', leg: 'pwr_raise_power', route: 'late_pull', expect: 'must_complete',
     why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
-    mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 4; }); } },
+    mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 5; }); } },   /* the RATE row is first now (#969) */
   { id: 'raise_no_boron_hold', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
     /* 2026-12-10: dropping the wait alone no longer pins. The 75 MWe sag now stops at 540 °F, not 530, so the player pulls
      * less: bank 617-624 over seeds 42/7/123/1 (587-600 with the wait). The cause is the swept head (#858), and the pulls that
@@ -1891,7 +1891,7 @@ function runJob(legId, routeId, mutId, ctx) {
   /* #963 round 2: REACTOR POWER as its tile draws it (power_range, one decimal), and the card's "Above P % REACTOR POWER, tap WITHDRAW
    * once" -- the set shrinks to one tap there (raise 9c, the 103 % rod stop). `no_once`: the player who skips the clause. */
   function powerTile() { var x = (s.instruments || {}).power_range; x = x && typeof x === 'object' ? x.value : x; return typeof x === 'number' && isFinite(x) ? Math.round(x * 10) / 10 : null; }
-  function onceCap(ask, n, spec) { var m = /Above (\d+(?:\.\d+)?) % REACTOR POWER, tap WITHDRAW once/.exec(ask || ''), P = powerTile();
+  function onceCap(ask, n, spec) { var m = /Above (\d+(?:\.\d+)?) % REACTOR POWER, limit WITHDRAW to one tap/.exec(ask || ''), P = powerTile();
     return m && !spec.no_once && !process.env.WR_NO_ONCE && P != null && P > +m[1] ? Math.min(n, 1) : n; }
   function drefCard(st) { return (st.accs || []).some(function (e) { return e && e.p === 'tavg_tref_dev_c' && e.op !== 'moves'; }); }
   function tripCause() {
