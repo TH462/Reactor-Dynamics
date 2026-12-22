@@ -190,7 +190,7 @@ var MUTS = [
   ['condenser: both passes one temperature', 'condenser', "phaseTempColor('water', CW_IN + rise))", "phaseTempColor('water', CW_IN))"],
   ['an empty condenser keeps its water line and outlet', 'condenser', "level > 0 ? '' : 'none'", "''"],
   ['the tubes hang into the normal band', 'condenser', "[7.5, 17, 26.5]", "[15, 26, 37]"],
-  ['the support plates hang into the normal band', 'condenser', "208, 6, 69, STEEL", "208, 6, 80, STEEL"],
+  ['the support plates hang into the normal band', 'condenser', "208, 6, 68, STEEL", "208, 6, 80, STEEL"],
   ['a stopped pump keeps its bright wheel', 'pump', "on ? VANE_ON : VANE_OFF", "VANE_ON"],
   ['vanes lead the rotation', 'pump', "C138.8,116 131,110.4 128.7,108.7 C135.4,105.9 145.5,108.1 152.2,121.6", "C161.2,116 169,110.4 171.3,108.7 C164.6,105.9 154.5,108.1 147.8,121.6"],
   ['horizontal valve: open and still reads dark', 'valve_horizontal', "open && !isEmpty ? fl.bore : EMPTY", "wet ? fl.bore : EMPTY"],

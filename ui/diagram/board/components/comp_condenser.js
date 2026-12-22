@@ -50,7 +50,7 @@
      * the NOZZLE centre and does not move: the pipes land on it. */
     var waterTop = 227, waterBot = innerBot;
     function levelYOf(pct) { return waterBot - clamp(pct, 0, 100) / 100 * (waterBot - waterTop); }
-    var cy = 262, bundleY = 245;       // bundleY: midway between the two passes
+    var cy = 262, bundleY = 243.5;       // bundleY: midway between the two passes
     var radii = [7.5, 17, 26.5];       // each pass has a tube this far above / below bundleY
     var sheetL = 321, sheetR = innerR, SHEET = 7;
 
@@ -99,9 +99,9 @@
       return { tubes: tubes, dash: dash };
     }
     var supply = pass(-1, 'condenser-tube'), warm = pass(1);   // the lower pass is the one the hotwell can reach
-    [364, 404.5, 445].forEach(function (x) { C.push(R(x - 3, 208, 6, 69, STEEL, 1)); });   // support plates
-    returnBox = P('M322,210 H314 Q305,210 305,219 V267 Q305,276 314,276 H322 Z', INNER, 2.4, STEEL);
-    C.push(returnBox, R(sheetL, 208, SHEET, 69, CUTHI, 1.2));
+    [364, 404.5, 445].forEach(function (x) { C.push(R(x - 3, 208, 6, 68, STEEL, 1)); });   // support plates
+    returnBox = P('M322,210 H314 Q305,210 305,219 V266 Q305,275 314,275 H322 Z', INNER, 2.4, STEEL);
+    C.push(returnBox, R(sheetL, 208, SHEET, 68, CUTHI, 1.2));
     // the divided water box: warm water out at the top, cold water in below, each half open to its own nozzle
     warm.box = P('M488,213 H517 V235 H530 V243 H488 Z', INNER, 1.2);
     supply.box = P('M488,248 H517 V281 H530 V289 H517 V294 H488 Z', INNER, 1.2);
