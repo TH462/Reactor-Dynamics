@@ -559,14 +559,22 @@
          * search widens from nothing; halving the whole range at once found the full one wherever it existed, and the
          * total then had a cliff at the pressure where the donor's water starts to boil. */
         var lo = Math.max(0, 1e-6 * m0[n] - B), most_ = lo + RHO_OVER * nodes[n].V + Math.max(0, skip - reach);
-        var hi = Math.min(most_, lo + 0.02 * m0[n] + 0.01), wide = true, q = hi, qE = 0;
+        var hi = Math.min(most_, lo + 0.02 * m0[n] + 0.01), wide = true, q = hi, qE = 0, hFew = NaN, hMany = NaN;
         for (var it = 0; it < 40; it++) {
           qE = heldWater(R, at + 1, q);
           raw[n] = exchanged(R, n, A + qE, B + q); D[n] = B + q;
           m = nodeMass(R, n, R.clamp(raw[n]), P, Ve);
-          if (m - reach + skip > q) lo = q; else { hi = q; wide = false; }
+          if (m - reach + skip > q) { lo = q; hMany = R.h; } else { hi = q; hFew = R.h; wide = false; }
           if (wide) { if (lo >= most_) break; q = hi = Math.min(most_, 2 * hi + 0.01); }
           else { if (hi - lo < 1e-4) break; q = 0.5 * (lo + hi); }
+        }
+        /* Boiling or not decides who fills the room hydrogen gives back, water or steam, so a node just at boiling can
+         * weigh hundreds of kilograms more on one side of a draw than on the other, and no draw balances it. It holds
+         * what reached it, on the line between the two. Left on either side, its neighbours gave water nobody had. */
+        if (Math.abs(m - reach + skip - q) > 0.01 && hMany === hMany && hFew === hFew) {
+          var room = Ve ? Ve[n] : nodes[n].V, a_ = hMany, b_ = hFew;
+          m = reach - skip + q;
+          for (it = 0; it < 40; it++) { R.h = 0.5 * (a_ + b_); if (room * RHO(R.h, P) > m) a_ = R.h; else b_ = R.h; }
         }
         gave = q; gaveE = qE;
       }
