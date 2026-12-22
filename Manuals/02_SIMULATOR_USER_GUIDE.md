@@ -93,7 +93,7 @@ visible at once, which is the point of a single-stage board.
 | **STEAM GEN FEED** | SG level, steam flow / feed flow matched pair, feed pump, MSIV |
 | **STEAM DUMP** | Dump valve position, Dump SP, AUTO/MANUAL |
 | **TURBINE-GENERATOR** | LOAD (MWe), RATE (MWe/min, how fast LOAD walks), LATCH / TRIP / UNLOAD, OUTPUT (MWe), GOVERNOR (%) |
-| **CONDENSER COOLING** | Condenser vacuum, circulating-water inlet temperature |
+| **CONDENSER COOLING** | Condenser vacuum (COND VAC); circulating-water inlet temperature (the WATER TEMP box) |
 
 Drag the grey bar at the diagram's right or bottom edge to resize it; double-click the bar to reset.
 
