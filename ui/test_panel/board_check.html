@@ -2502,7 +2502,40 @@
           return [].map.call(rv.querySelectorAll('[data-role="rv-upflow"]'), function (e) { return +e.getAttribute('stroke-width'); });
         }
         var fOut = flowW(100), fIn = flowW(0);
-        ck('vessel: the upflow between the bundles shows past an inserted 8 px absorber finger', fOut.length === 2 && fIn.every(function (w) { return w >= 12; }) && fOut.every(function (w) { return w < 8; }), fOut + ' / ' + fIn);
+        ck('vessel: the upflow between the bundles shows past an inserted 10 px absorber', fOut.length === 2 && fIn.every(function (w) { return w >= 12; }) && fOut.every(function (w) { return w < 8; }), fOut + ' / ' + fIn);
+
+        // 15c. the control rods (owner, 2026-12-22): each one piece from its drive to the core, and its travel is the indication
+        function rodsAt(ctl, sd) {
+          shot(function (s) { (s.control_state.rod_groups || []).forEach(function (g) { g.position_pct = g.id === 'control_rods' ? ctl : sd; }); }, 2);
+          var svg = rv.querySelector('svg'), inv = svg.getScreenCTM().inverse(), all = [].slice.call(svg.querySelectorAll('rect,path,line,ellipse'));
+          function g(e) { var b = e.getBBox(), m = inv.multiply(e.getScreenCTM()), a = new DOMPoint(b.x, b.y).matrixTransform(m), z = new DOMPoint(b.x + b.width, b.y + b.height).matrixTransform(m); return { x: (a.x + z.x) / 2, x0: a.x, x1: z.x, y0: a.y, y1: z.y }; }
+          var wins = [].map.call(rv.querySelectorAll('[data-role="rv-rod-window"]'), g), pins = [].map.call(rv.querySelectorAll('[data-role="fuel-pin"]'), g), out = [];
+          [].forEach.call(rv.querySelectorAll('[data-role="rv-rods"]'), function (bank) {
+            var ab = bank.querySelectorAll('[data-role="rv-absorber"]'), last = all.filter(function (e) { return bank.contains(e); }).pop();
+            [].forEach.call(bank.querySelectorAll('[data-role="rv-drive-rod"]'), function (d, i) {
+              var dr = g(d), a = g(ab[i]), win = wins.filter(function (w) { return Math.abs(w.x - dr.x) < 0.2; })[0];
+              var over = all.slice(all.indexOf(last) + 1).filter(function (e) {   // the light and the water line belong over the rods; nothing else does
+                if (e.closest('defs,[data-role="rv-cherenkov"],[data-role="rv-surface"]') || e.getAttribute('display') === 'none') return false;
+                var q = g(e); return q.x0 < dr.x + 2 && q.x1 > dr.x - 2 && q.y1 > dr.y0 && q.y0 < a.y1; });
+              out.push({ bank: bank.getAttribute('data-bank'), top: dr.y0, foot: a.y1,
+                bad: !win ? 'no housing above it' : dr.y0 < win.y0 || dr.y0 > win.y1 - 4 ? 'its top is out of the window' : Math.abs(a.y0 - dr.y1) > 0.6 || Math.abs(a.x - dr.x) > 0.2 ? 'the absorber is off the drive rod'
+                  : pins.some(function (p) { return p.x0 < a.x1 && p.x1 > a.x0; }) ? 'it runs through the fuel' : over.length ? 'cut by ' + over[0].tagName : d.closest('[clip-path]') || ab[i].closest('[clip-path]') ? 'clipped' : '' });
+            });
+          });
+          return out;
+        }
+        var rodP = [[0, 0], [35, 100], [50, 50], [100, 20], [100, 100]], rodG = rodP.map(function (p) { return rodsAt(p[0], p[1]); });
+        var rodBad = []; rodG.forEach(function (r, i) { r.forEach(function (q, k) { if (q.bad) rodBad.push(rodP[i].join('/') + ' rod ' + (k + 1) + ': ' + q.bad); }); });
+        ck('vessel: four rods, each one unbroken piece from its drive housing to its foot in the gap between the bundles, at every position', rodG.every(function (r) { return r.length === 4; }) && !rodBad.length, rodBad.slice(0, 4).join('; '));
+        var pinT = boxOf(pin), rodOff = [];
+        rodG.forEach(function (r, i) { r.forEach(function (q) { var w = rodP[i][q.bank === 'control' ? 0 : 1], want = 454 - 1.78 * w; if (Math.abs(q.foot - want) > 0.6 || Math.abs(q.top - (166 - 1.78 * w)) > 0.6) rodOff.push(q.bank + ' ' + w + ' %: ' + q.top.toFixed(1) + '-' + q.foot.toFixed(1)); }); });
+        ck('vessel: a rod\'s foot is at the foot of the fuel fully in and clear of it fully out, 1.78 per %, and its lit top moves by the same amount',
+          !rodOff.length && rodG[0][0].foot > pinT.y1 && rodG[4][0].foot < pinT.y0, rodOff.slice(0, 4).join('; '));
+        var ra = rodsAt(20, 80), rb2 = rodsAt(60, 80), rc = rodsAt(60, 30);
+        function feet(r, b) { return r.filter(function (q) { return q.bank === b; }).map(function (q) { return q.foot.toFixed(1); }).join(); }
+        ck('vessel: the control pair and the shutdown pair move independently, each with its own bank',
+          feet(ra, 'control') !== feet(rb2, 'control') && feet(ra, 'shutdown') === feet(rb2, 'shutdown') && feet(rb2, 'control') === feet(rc, 'control') && feet(rb2, 'shutdown') !== feet(rc, 'shutdown'),
+          [ra, rb2, rc].map(function (r) { return feet(r, 'control') + '|' + feet(r, 'shutdown'); }).join('  '));
 
         // 16. cooling tower
         function plume(steam, cw) {

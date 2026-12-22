@@ -7,7 +7,7 @@
  * The internal rod-worth/power rAF loop is stripped — update() drives display:
  *   update({ regFrac, shutFrac, power, coreInv, boil, glow, showFlow })
  * Redrawn 2026-12-22 (owner: "I want you to design upgraded versions of the major components"): shell in
- * section, bolted head, five three-pin fuel bundles with grids and nozzles, fingered rod clusters.
+ * section, bolted head, five three-pin fuel bundles with grids and nozzles, four control rods, each one piece from its drive to the core.
  * CORE DAMAGE (2026-11-12, OWNER: "add a core melting animation to the diagram"), all four
  * read off the plant and none of them latched or advanced here, so the drawing cannot show
  * a melt the plant is not having (rewind the plant and the drawing rewinds with it):
@@ -45,7 +45,9 @@
    * nozzles into the plenum fluid. There is no plate across the top of the core to stop it. */
   var poolTop = coreTop - 7, poolBot = 472, poolH = poolBot - poolTop;   /* 269..472, 203 */
   var coreW = coreR - coreL, coreH = coreBot - coreTop, cx = 280;
-  var stripH = 210, fingerTop = 236;   // drive-indicator travel; the spider the absorber fingers hang from
+  /* A ROD (drawn fully in): the lit drive rod from driveTop down to the core's top, then the absorber down to its foot. Travel is
+   * coreH, one for one, so fully out the foot is at coreTop and the drive rod's top stands coreH higher, just inside the window. */
+  var driveTop = 166, winTop = -15, housBot = 177;
   var hotresFullTop = 160, hotresFullH = coreTop - hotresFullTop; // 116
   var legGapTop = 203, legGapBot = 226;
   var fuelXs = [196, 238, 280, 322, 364];              // fuel-bundle x centers (5)
@@ -88,7 +90,7 @@
     var gid = env.uid('rv');
     var ids = {
       cflow: gid + 'Cflow', cdash: gid + 'Cdash', fuel: gid + 'Fuel', coreClip: gid + 'CoreClip', inner: gid + 'Inner',
-      poolClip: gid + 'PoolClip', stripClip: gid + 'StripClip', cher: gid + 'Cher', cherCore: gid + 'CherCore'
+      poolClip: gid + 'PoolClip', cher: gid + 'Cher', cherCore: gid + 'CherCore'
     };
     var R = {};   // refs to dynamic elements
     var st = { regFrac: 0.8333, shutFrac: 0.8333, power: 1, coreInv: 100, boil: 45, glow: true, showFlow: true, tcold: 290, thot: 320, cherenkov: 70,
@@ -101,7 +103,7 @@
     var innerD = 'M152,162 A128 84 0 0 1 408,162 L408,536 A128 54 0 0 1 152,536 Z';
     // a drive housing's round-body shading: one light, upper left
     function houseGrad(xc) {
-      return h('linearGradient', { id: gid + 'House' + xc, gradientUnits: 'userSpaceOnUse', x1: xc - 15, x2: xc + 15, y1: 0, y2: 0 },
+      return h('linearGradient', { id: gid + 'House' + xc, gradientUnits: 'userSpaceOnUse', x1: xc - 10, x2: xc + 10, y1: 0, y2: 0 },
         [['0', '#16212a'], ['0.14', '#394b57'], ['0.34', '#7b909e'], ['0.46', '#647987'], ['0.78', '#2c3b46'], ['1', '#121b22']].map(function (q) { return h('stop', { offset: q[0], stopColor: q[1] }); }));
     }
     function box(x, y, w, hh, f, sw, rx) { return h('rect', { x: x, y: y, width: w, height: hh, fill: f, stroke: EDGE, strokeWidth: sw || 1, rx: rx || 0 }); }
@@ -118,7 +120,7 @@
         R.cdash0 = h('stop', { offset: '0' }), R.cdash1 = h('stop', { offset: '0.5' }), R.cdash2 = h('stop', { offset: '1' })),
       h('linearGradient', { id: ids.fuel, x1: '0', y1: '0', x2: '1', y2: '0' },
         R.fuel0 = h('stop', { offset: '0' }), R.fuel1 = h('stop', { offset: '0.4' }), R.fuel2 = h('stop', { offset: '1' })),
-      houseGrad(238), houseGrad(322),
+      ctrlXs.map(houseGrad),
       h('clipPath', { id: ids.inner }, h('path', { d: innerD })),
       h('clipPath', { id: ids.coreClip }, h('rect', { x: coreL, y: coreTop, width: coreW, height: coreH })),
       /* the downcomer + lower-plenum water body is clipped to the SOLID-water surface (owner 2026-11-13: a drained vessel read as full
@@ -127,11 +129,6 @@
       h('clipPath', { id: gid + 'BodyClip' }, R.bodyClipRect = h('rect', { 'data-role': 'rv-downcomer-clip', x: 150, y: 240, width: 275, height: 352 })),
       h('clipPath', { id: gid + 'BodyTopClip' }, R.bodyTopClipRect = h('rect', { x: 150, y: 240, width: 275, height: 0 })),
       h('clipPath', { id: ids.poolClip }, R.poolClipRect = h('rect', { 'data-role': 'rv-pool-clip', x: coreL, y: poolTop, width: coreW, height: poolH })),
-      // stripClip: the two drive housings' windows, and the core below each spider for the absorber fingers
-      h('clipPath', { id: ids.stripClip },
-        h('rect', { x: 229, y: -10, width: 18, height: 220 }),
-        h('rect', { x: 313, y: -10, width: 18, height: 220 })),
-      h('clipPath', { id: gid + 'FingerClip' }, h('rect', { x: 200, y: fingerTop, width: 160, height: 240 })),
       gMelt.def,
       h('linearGradient', { id: gid + 'Corium', x1: '0', y1: '0', x2: '0', y2: '1' },
         h('stop', { offset: '0', stopColor: '#ffe9a8' }), h('stop', { offset: '0.35', stopColor: '#ff9a2e' }), h('stop', { offset: '1', stopColor: '#a8260f' })),
@@ -151,52 +148,38 @@
         h('stop', { offset: '1', stopColor: '#5ab8ff', stopOpacity: 0 }))
     );
 
-    // ---- rod bank group (statics + CSS-transform moving parts) ----
-    // The design resized the indicator fill / absorber rects per frame; here the
-    // dynamic parts live in translated groups, so a rod step is one `transform`
-    // write instead of a geometry rebuild.
-    // NO CSS TRANSITION on those groups (#613 wave 3). They carried
-    // 'transition: transform 0.3s linear' "so snapshot-cadence updates glide" — but rods move
-    // continuously during a startup and under automatic rod control, so the transition was
-    // restarted by every broadcast and never idle. See std_pipe.js's tickAnimations comment for
-    // the rule and the measurement.
-    function rodGroup(rodXs, cxs) {
-      var els = [
-        // drive housing with its cap, window, coil stacks and head collar
-        box(cxs - 7, -26, 14, 9, STEEL, 1.2, 2),   // short: the NUC INSTR card's border is just above
-        box(cxs - 15, -20, 30, 236, 'url(#' + gid + 'House' + cxs + ')', 1.6, 4), box(cxs - 9, -10, 18, 220, '#071016', 1, 2)];
-      // position fill — full-travel bar anchored at the w=0 position, clipped to the housing's
-      // window; translating by -w*stripH shows the variable height, the bright cap on its top edge.
-      var mvFill = h('g', null,
-        h('rect', { x: cxs - 7, y: stripH, width: 14, height: stripH, fill: '#1c93aa' }),
-        h('rect', { x: cxs - 7, y: stripH, width: 5, height: stripH, fill: '#4cc4d8' }));
-      els.push(h('g', { clipPath: 'url(#' + ids.stripClip + ')' }, mvFill));
-      var mvKnob = h('g', null,
-        h('rect', { x: cxs - 10, y: stripH - 4, width: 20, height: 7, rx: 1.5, fill: '#9df0fb', stroke: '#0e5665', strokeWidth: 1 }));
-      els.push(mvKnob);
-      [58, 80, 102].forEach(function (y) { els.push(box(cxs - 23, y, 10, 15, PLATE, 1.2, 2), box(cxs + 13, y, 10, 15, PLATE, 1.2, 2)); });
-      els.push(box(cxs - 21, 128, 42, 9, STEEL2, 1.4, 2));
-      // drive shaft and the spider the fingers hang from
-      els.push(box(cxs - 2.5, 210, 5, 24, '#a7b8c3', 1), box(cxs - 25, 232, 50, 6, '#a7b8c3', 1.2, 2));
-      // absorber fingers — drawn at the fully-withdrawn reference (tip at coreTop) and translated
-      // down by (1-w)*coreH; long enough to reach the spider at full insertion, clipped below it.
-      var mvAbs = h('g', null, rodXs.map(function (x) {
-        return [box(x - 4, coreTop - coreH - 44, 8, coreH + 44, '#56697a', 1.2, 2), box(x - 4, coreTop - 7, 8, 7, '#7deeff', 1, 2)];
+    // ---- rod bank: a pair of rods, their two drive housings and the coil yoke that ties them ----
+    /* EACH ROD IS ONE PIECE *(OWNER, 2026-12-22, on one drive per bank over two short rods: "it looks like the roads that grow inside
+     * just kind of come out of of nothing")*: a lit drive rod over a dark absorber, in one group, drawn over the housing's
+     * window, the head and the plenum, so nothing cuts it between its drive and the core. The lit top against the window is
+     * the position indication. A step is one `transform` write per bank.
+     * NO CSS TRANSITION on that group (#613 wave 3). It carried 'transition: transform 0.3s linear' "so snapshot-cadence
+     * updates glide" — but rods move continuously during a startup and under automatic rod control, so the transition was
+     * restarted by every broadcast and never idle. See std_pipe.js's tickAnimations comment for the rule and the measurement. */
+    function rodGroup(bank, xs) {
+      var gapL = xs[0] + 9, gapW = xs[1] - xs[0] - 18;
+      var els = [box(gapL, -8, gapW, 50, PLATE, 1.4, 0)].concat([1, 13, 25].map(function (y) {   // the coil yoke between the two housings, clear of the head
+        return h('rect', { x: gapL + 5, y: y, width: gapW - 10, height: 8, rx: 1, fill: '#2c3b46' });
       }));
-      els.push(h('g', { clipPath: 'url(#' + gid + 'FingerClip)' }, mvAbs));
-      var moveInd = [mvFill, mvKnob];
-      return {
-        el: h('g', null, els),
-        setW: function (w) {
-          var dyI = (-w * stripH).toFixed(2), dyC = ((1 - w) * coreH).toFixed(2);
-          moveInd.forEach(function (g) { g.style.transform = 'translate(0px,' + dyI + 'px)'; });
-          mvAbs.style.transform = 'translate(0px,' + dyC + 'px)';
-        }
-      };
+      xs.forEach(function (x) {   // housing: cap (short: the NUC INSTR card's border is just above), body, window
+        els.push(box(x - 5, -26, 10, 8, STEEL, 1.2, 2), box(x - 10, -20, 20, housBot + 20, 'url(#' + gid + 'House' + x + ')', 1.4, 3.5),
+          h('rect', { 'data-role': 'rv-rod-window', x: x - 6.5, y: winTop, width: 13, height: housBot - 5 - winTop, rx: 2, fill: '#22323d', stroke: EDGE, strokeWidth: 1 }));
+      });
+      var mv = h('g', { 'data-role': 'rv-rods', 'data-bank': bank }, xs.map(function (x) {
+        return [
+          h('rect', { 'data-role': 'rv-absorber', x: x - 5, y: coreTop, width: 10, height: coreH, rx: 1.5, fill: '#0a1016', stroke: '#a3b6c2', strokeWidth: 1 }),
+          h('rect', { x: x - 2.6, y: coreTop + 4, width: 1.8, height: coreH - 12, fill: '#465c6b' }),
+          box(x - 5, coreBot - 6, 10, 6, '#7deeff', 0.8, 1),
+          h('rect', { 'data-role': 'rv-drive-rod', x: x - 4, y: driveTop, width: 8, height: coreTop - driveTop, rx: 1, fill: '#2fa9c0', stroke: EDGE, strokeWidth: 1 }),
+          h('rect', { x: x - 2.8, y: driveTop + 2, width: 2.6, height: coreTop - driveTop - 6, fill: '#a5ecf7' }),
+          box(x - 5.5, coreTop - 4, 11, 7, CUTHI, 0.9, 1), box(x - 5.5, driveTop - 2, 11, 8, '#c8f8ff', 1, 1.5)];
+      }));
+      els.push(mv);
+      return { el: h('g', null, els), setW: function (w) { mv.style.transform = 'translate(0px,' + (-w * coreH).toFixed(2) + 'px)'; } };
     }
 
-    var bankA = rodGroup([217, 259], 238);
-    var bankB = rodGroup([301, 343], 322);
+    var bankA = rodGroup('control', ctrlXs.slice(0, 2));
+    var bankB = rodGroup('shutdown', ctrlXs.slice(2));
 
     // ---- vessel scene, in paint order ----
     var svgKids = [defs];
@@ -328,7 +311,7 @@
       if (force || last.regFrac !== st.regFrac) { last.regFrac = st.regFrac; bankA.setW(st.regFrac); streaks(0, st.regFrac < 0.5); }
       if (force || last.shutFrac !== st.shutFrac) { last.shutFrac = st.shutFrac; bankB.setW(st.shutFrac); streaks(1, st.shutFrac < 0.5); }
     }
-    /* An inserted finger stands in the middle of the channel and would hide the 5 px streaks, so a bank more than half
+    /* An inserted absorber stands in the middle of the channel and would hide the 5 px streaks, so a bank more than half
      * in gets streaks the width of the channel, seen on both sides of it. Written only when it crosses half way. */
     var wide = [null, null];
     function streaks(i, w) {
