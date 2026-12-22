@@ -289,7 +289,7 @@
     gEls.push(h('text', { x: barX + barW / 2, y: barTop - 8, textAnchor: 'middle', fill: '#5b93b8', fontSize: 10, fontFamily: MONO, letterSpacing: '0.08em' }, 'LVL'));
     // OFF by default on the V2 board (owner, 2026-07-27) — pressurizer level is a
     // vital-parameter tile in the top strip now, so this strip duplicated it beside the
-    // vessel. Behind a flag rather than deleted; wlMarker stays live either way.
+    // vessel. Behind a flag rather than deleted; wlMarker is moved only when it is drawn.
     if (cfg.showGauge !== true) gEls = [];
 
     // ---- ports ----
@@ -472,7 +472,7 @@
         waterRect.setAttribute('y', String(levelY));
         waterRect.setAttribute('height', String(Math.max(0, waterBot + 20 - levelY)));
         surfLine.style.transform = 'translate(0px,' + levelY.toFixed(2) + 'px)';
-        wlMarker.style.transform = 'translate(0px,' + wlY(level).toFixed(2) + 'px)';
+        if (cfg.showGauge === true) wlMarker.style.transform = 'translate(0px,' + wlY(level).toFixed(2) + 'px)';
         last.level = level;
       }
 

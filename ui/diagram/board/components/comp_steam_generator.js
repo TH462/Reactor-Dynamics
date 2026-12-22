@@ -52,7 +52,7 @@
       glow: env.uid('sgGlow')
     };
     /* filter-free tube-bundle halo (#613 wave 4) — see RD.BoardH.softGlow. */
-    var gGlow = RD.BoardH.softGlow(ids.glow, 'rgb(176,56,34)');
+    var gGlow = RD.BoardH.softGlow(ids.glow, 'currentColor');   // recoloured by the gradient's own `color`: one write, not four
 
     // ---- geometry ----
     var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', INNER = '#0b141b', STEEL = '#7d92a0', STEEL2 = '#5d7383';
@@ -116,7 +116,7 @@
       h('clipPath', { id: ids.waterclip }, waterClipRect),
       /* The tube-bundle halo was a solid rect behind an feGaussianBlur (stdDeviation 8) until
        * #613 wave 4; it is a radial-gradient fill grown by 2*stdDeviation now, recoloured
-       * through setColor() rather than by writing the rect's `fill` (RD.BoardH.softGlow).
+       * through the gradient's `color` rather than by writing the rect's `fill` (RD.BoardH.softGlow).
        * `ids.steamblur`, a second blur def, went with it: it was DEAD — declared here, never
        * referenced by any element, and it had been shipping since the port. */
       gGlow.def);
@@ -462,7 +462,7 @@
         hotNoz.setAttribute('fill', hotC);
         coldNoz.setAttribute('fill', coldC);
         hotHoles.setAttribute('fill', hotC); coldHoles.setAttribute('fill', coldC);
-        gGlow.setColor(hotC);
+        gGlow.def.setAttribute('color', hotC);
         last.thot = thot; last.tcold = tcold; last.hotSteam = hotSteam; last.coldSteam = coldSteam;
       }
       if (power !== last.power || glowOn !== last.glowOn) {
