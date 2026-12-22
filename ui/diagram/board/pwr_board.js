@@ -13,8 +13,8 @@
  * where they were authored:
  *   - components expose [data-port] markers; their world position is the
  *     marker's client-rect center divided by the stage scale
- *   - Pump/Valve tiles get a sub-grid translate ("nudge") so flange faces sit
- *     on the grid lines the pipes follow
+ *   - Valve and fitting tiles get a sub-grid translate ("nudge") so flange faces sit
+ *     on the grid lines the pipes follow (a pump's ports are whole px from its centre and need none; `nudge: false` opts an item out)
  *   - user-attached flanges on boxes come from item.ports (edge + offset)
  *   - each pipe = StdPipe stacked-stroke polyline through
  *     [from, ...waypoints, to]; flow direction from the out-flagged port,
@@ -29,7 +29,7 @@
   // Components whose ports must land ON grid lines, so the pipe runs drawn between
   // them stay straight. The Tee joins the list for the V2 diagram: all three of its
   // flange faces sit at R=10 from centre, i.e. exactly on its tile edges.
-  var NUDGE_KINDS = { 'Pump': 1, 'Valve': 1, 'Valve Horizontal': 1, 'Valve Vertical': 1, 'Tee': 1, 'Cross': 1 };
+  var NUDGE_KINDS = { 'Valve': 1, 'Valve Horizontal': 1, 'Valve Vertical': 1, 'Tee': 1, 'Cross': 1 };
   var MONO = '"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace';
   var SANS = 'ui-sans-serif, "Segoe UI", system-ui, sans-serif';
   var BD_NUM_AUTO_COLOR = '#6b7d8a';   // greyed number = auto-driven (not operator-editable); cyan = editable
@@ -933,7 +933,7 @@
     Object.keys(byItem).forEach(function (itemId) {
       var entries = byItem[itemId];
       var it = itemById(itemId);
-      var nud = (it && NUDGE_KINDS[it.comp]) ? gridNudge(entries, g) : { dx: 0, dy: 0 };
+      var nud = (it && NUDGE_KINDS[it.comp] && it.nudge !== false) ? gridNudge(entries, g) : { dx: 0, dy: 0 };
       nextNudge[itemId] = nud;
       var rec = comps[itemId];
       if (rec && rec.bodyEl) {
@@ -1040,19 +1040,23 @@
   }
 
   // A fitting draws each leg from the pipe at that leg (comp_tee.js): tell it which end of the pipe it has.
-  function joinFittings(rec, pts) {
-    if (!rec.flowEl) return;
-    var t = parseFloat(rec.flowEl.getAttribute('data-dash-t')) || 0;
-    var drawn = parseFloat(rec.flowEl.getAttribute('data-dash-dir')) < 0 ? -1 : 1;
+  // pipeEnd(flowEl, pts, end): how the pipe is drawn, for whatever it joins at that end (the simplified board uses it too).
+  function pipeEnd(flowEl, pts, end) {
+    var t = parseFloat(flowEl.getAttribute('data-dash-t')) || 0;
+    var drawn = parseFloat(flowEl.getAttribute('data-dash-dir')) < 0 ? -1 : 1;
     var len = 0, i;
     for (i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     // StdPipe draws a run that starts out leftward or upward from its other end
     var dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
     var back = Math.abs(dy) <= Math.abs(dx) ? dx < 0 : dy < 0;
+    return { t: t, drawn: drawn, len: len, atEnd: (end === 1) !== back, offset: parseFloat(flowEl.getAttribute('stroke-dashoffset')) };
+  }
+  function joinFittings(rec, pts) {
+    if (!rec.flowEl) return;
     [rec.fromKey, rec.toKey].forEach(function (key, end) {
       var id = key && key.split('/')[0], inst = id && comps[id] && comps[id].inst;
       if (!inst || !inst.joinPipe) return;
-      inst.joinPipe(key.split('/')[1], { t: t, drawn: drawn, len: len, atEnd: (end === 1) !== back });
+      inst.joinPipe(key.split('/')[1], pipeEnd(rec.flowEl, pts, end));
       rec.joins.push({ inst: inst, leg: key.split('/')[1] });
     });
   }
@@ -2067,6 +2071,7 @@
   }
 
   RD.PwrBoard = {
+    pipeEnd: pipeEnd,
     mount: mount,
     unmount: unmount,
     render: render,
@@ -2095,7 +2100,7 @@
       var out = [];
       function look(bore, f) {
         var state = f.style.animationPlayState;   // the speed and direction of a line that is stopped show nowhere
-        return [bore.getAttribute('stroke'), f.getAttribute('stroke'), state].concat(state === 'paused' ? [] :
+        return [bore.getAttribute('stroke') || bore.getAttribute('stop-color'), f.getAttribute('stroke'), state].concat(state === 'paused' ? [] :
           [f.getAttribute('data-dash-cyc'), f.getAttribute('data-dash-sign')]).join(' ');
       }
       pipeFlow.forEach(function (rec) {

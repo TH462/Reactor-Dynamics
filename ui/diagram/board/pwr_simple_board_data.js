@@ -34,13 +34,14 @@
       ['reactorVessel',    316,  70, 1.10, null],
       ['pressurizer',      640,  40, 1.00, null],
       ['steamGenerator',   960,  50, 1.15, null],
-      ['imrobpq4a70',      730, 463, 1.00, { suctionAngle: 0, dischargeAngle: 180, showControls: false }],
+      // its outlet leaves along the casing's top edge on the cold leg's line (y 506); the suction runs to the shaft, 15 lower
+      ['imrobpq4a70',      746, 495, 1.00, { suctionAngle: 0, dischargeAngle: 180, mirror: true, showControls: false, width: 80, height: 52 }],
       ['imrr45syy4v',     1160,  16, 1.00, { showControls: false }],
       ['turbineGenerator', 1240,   8, 1.30, null],
       // The condenser carries the hotwell level scale (#950), the full board's own component and props.
       // This plant's relief water is put back at once, so its level hardly moves (50 to 49 % with the MSIV shut).
       ['condenser',        1187, 200, 1.10, null],
-      ['imrobph7xrq',      1210, 430, 1.00, { showControls: false }]
+      ['imrobph7xrq',      1226, 445, 1.00, { showControls: false, width: 60, height: 60 }]   // shaft (1256,475), outlet at y 457
     ],
 
     // Pipes between component ports: [from ref, port, to ref, port, size px, phase, route kind, flow key].
@@ -54,7 +55,7 @@
       ['steamGenerator', 'steam-out', 'imrr45syy4v', 'a', 8, 'steam', { via: 'up' }, 'steam', 'steam'],
       ['imrr45syy4v', 'b', 'turbineGenerator', 'steam-in', 8, 'steam', { via: 'line' }, 'steam', 'steam'],
       ['turbineGenerator', 'exhaust-out', 'condenser', 'steam-in', 8, 'steam', { via: 'line' }, 'steam', 'exhaust'],
-      ['condenser', 'condensate-out', 'imrobph7xrq', 'suction', 8, 'water', { via: 'loop', dy: 54 }, 'feed', 'condensate'],
+      ['condenser', 'condensate-out', 'imrobph7xrq', 'suction', 8, 'water', { via: 'loop', dy: 44 }, 'feed', 'condensate'],
       ['imrobph7xrq', 'discharge', 'steamGenerator', 'fw-in', 8, 'water', { via: 'x', x: 1160 }, 'feed', 'feedwater']
     ],
 
