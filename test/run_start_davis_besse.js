@@ -85,14 +85,17 @@ function ride(seed, o) {
   return r;
 }
 /* The rows' printed times, read back as plant seconds, and the window each must check off in (MEASURED both seeds:
- * 0:25, 0:59, 1:07, 3:35, 3:50, 6:20, 8:14, 12:05, 20:05, 25:17-25:23; after the #908 AFW retune rows 10/11 at 116:08-116:32 and 131:26-131:56, 2026-12-21). */
+ * 0:25, 0:59, 1:07, 3:35, 3:50, 6:20, 8:14, 12:05, 20:05, 23:17-23:41, then rows 10/11 at 123:05-128:53 and 138:38-144:38 at 60x since #856, 2026-12-21). */
 /* Read by the service's own parser (RD.startRowTime, text review 2026-12-15): a range checks anywhere in it. */
 function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == null) return false; var lo = w.kind === 'range' ? w.lo : w.t;
-  function tol(p) { return Math.max(45, 0.05 * p); } return c < lo - tol(lo) || c > w.t + tol(w.t); }
+  /* A step cued on a reading (`~`) gets 7.5 %, not 5 % (#856, 2026-12-21): level crosses 95 % on a 2-point-an-hour drift, MEASURED
+   * 2 h 3 min - 2 h 19 min over seeds 42 7 1 99 2024 at 1x / 10x / 60x, wider than 5 % either side of any one time. The old plant's
+   * 1 h 56 min (seed 42) is still outside it. */
+  function tol(p) { return Math.max(45, (w.kind === 'cue' ? 0.075 : 0.05) * p); } return c < lo - tol(lo) || c > w.t + tol(w.t); }
 [42, 7].forEach(function (seed) {
   var r = ride(seed, { end: 9000, block: true, stopAt: 600 });
   var off = ROWS.map(function (row, i) { var c = r.chk[i]; return c == null ? 'row ' + i + ' never' : offTime(row, c) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
-  ck('seed ' + seed + ': every row checks off within 45 s (or 5 %) of the time it prints', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '));
+  ck('seed ' + seed + ': every row checks off within 45 s (or 5 %, 7.5 % for a step cued on level) of the time it prints', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '));
   ck('seed ' + seed + ': the order is 1977\'s: MSIV, then the relief valve, then the trip, then ECCS', r.msiv < r.porv && r.porv < r.scram && r.scram < r.chk[4], [r.msiv, r.porv, r.scram, r.chk[4]].join(' < '));
   ck('seed ' + seed + ': the water boils and pressurizer level reaches 100 %', r.minSub <= 0.28 && r.maxL >= 99.5, (r.minSub * 1.8).toFixed(1) + ' degF, ' + r.maxL.toFixed(1) + ' %');
   /* MEASURED: before the restart pressure holds at 1,043 psig, the hot legs' saturation pressure (row 9 prints 1,060 psi
@@ -103,8 +106,11 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
    * lands 880 (seeds 42 / 7). 875 = never below 1977's recorded low; 5 psi under the measured 880. MEASURED injection:
    * ECCS water 30 degF colder deepens the dip to 868-872 psig and this floor catches it (860 did not). Ceiling unchanged.
    * RE-MEASURED on the #851 seeded stream (2026-12-21, by hand: RD.pwr2.eccs.ECCS.rwst_temp_c -= 30/1.8): 871 / 868 psig seeds
-   * 42 / 7, both red. Seed 7's unmutated low 877 sits 2 psi over the floor. */
-  ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart, and the route\'s low is 875-960 psig', r.minP0 > 1000 && r.minP0 < 1100 && r.minP > 875 && r.minP < 960,
+   * 42 / 7, both red. Seed 7's unmutated low 877 sits 2 psi over the floor.
+   * FLOOR 875 -> 870 (2026-12-21, #856): the low follows the restart time, about 1 psi for each 2 min, and the restart is 7 min later:
+   * 875 / 873 psig seeds 42 / 7 at 60x (867-876 over five seeds and three clock speeds). 1977's 875 is its relief-valve blowdown low, a
+   * different event, so it was never a bound on this dip. MEASURED injection, ECCS water 30 degF colder: 866 / 864, both red. */
+  ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart, and the route\'s low is 870-960 psig', r.minP0 > 1000 && r.minP0 < 1100 && r.minP > 870 && r.minP < 960,
      r.minP0.toFixed(0) + ' / ' + r.minP.toFixed(0) + ' psig');
   // MEASURED 13:02 both seeds 2026-12-18 (was written 12:53) against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates
   // it before PRT HI TEMP, as in 1977 -- TECo ML19322C362 "quench tank cooling being isolated by the SFAS actuation"); tailpipe 200 degF at 1:08 against 1977's alarm at 1:35
@@ -139,9 +145,9 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
 })();
 
 /* 2c. "DROPS TO 99 %" MEANS IT STAYS (critic round 2; `share` since 2026-12-15): the row grades the tile's channel
- * (instruments.pzr_level, 99 when under 99.5) and needs it there for 80 % of the last 60 s (`share: [0.8, 60]`). His route (seed 4660, STOP 378.6 s, block valve 1109.3 s from boot): without
+ * (instruments.pzr_level, 99 when under 99.5) and needs it there for half of the last 2 min (`share: [0.5, 120]`; 80 % of 60 s until #856, see the row). His route (seed 4660, STOP 378.6 s, block valve 1109.3 s from boot): without
  * the hold it ticked 1 s after the block valve on a noise dip, with the tile reading 100 a third of 20-22 min. Asserted: the
- * tile read 99 for at least 80 % of the 60 s before the tick. INJECTION (INJECT=no_hold): the share removed -> red. */
+ * tile read 99 for at least half of the 120 s before the tick. INJECTION (INJECT=no_hold): the share removed -> red. */
 (function () {
   if (process.env.INJECT === 'no_hold') delete ROWS[9][3].done.share;
   var q = boot(4660); to(q, 7.9); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 10;   /* 10x: one broadcast per plant-second, so the 1 s samples here are the rows' own instants (rows check every plant-second inside a longer broadcast since critic round 3) */
@@ -151,8 +157,8 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
     var z = to(q, t0 + t); hist.push(z.instruments.pzr_level);
     if ((z.metadata.start_script.done || []).indexOf(9) >= 0) tick = t;
   }
-  var last = hist.slice(-61, -1), held = tick !== null && last.length === 60 && last.filter(function (x) { return x < 99.5; }).length >= 48;
-  ck('his route: "PRESSURIZER LEVEL drops to 99 %" ticks only after the tile has read 99 for 80 % of a minute', held, 'tick ' + mmss(tick) + ', block valve ' + mmss(1109.3 - t0));
+  var last = hist.slice(-121, -1), held = tick !== null && last.length === 120 && last.filter(function (x) { return x < 99.5; }).length >= 60;
+  ck('his route: "PRESSURIZER LEVEL drops to 99 %" ticks only after the tile has read 99 for half of two minutes', held, 'tick ' + mmss(tick) + ', block valve ' + mmss(1109.3 - t0));
 })();
 
 /* 2c'. AND THE TILE READS 99 WHEN IT TICKS (layman pass 2026-12-15: it ticked with the tile on 100, inside the 20 % a share
@@ -173,10 +179,11 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
 /* 2d. THE CLOCK SPEED DOES NOT MOVE THE LEVEL ROW (critic, 2026-12-15): STOP at 6:00 and the block valve at 20:00, the
  * list's printed route, ridden at 1x and at 60x (seed 42). With the old 60 s `hold` the row ticked 31:01 at 1x and 25:29
  * at 60x (the hold restarts on every noise crossing, and 1x checks more often). Asserted: both inside the printed
- * 23–25 min (give or take 45 s) and within a minute of each other. INJECTION (INJECT=hold_back): `share` swapped back for
- * `hold: 60` -> red. */
+ * 23–25 min (give or take 45 s) and within a minute of each other. INJECTIONS: INJECT=hold_back, `share` swapped back for `hold: 60` -> red; INJECT=share_80, the
+ * share #856 outgrew ([0.8, 60]) -> red, 23:37 at 1x against 25:53 at 60x. */
 (function () {
   if (process.env.INJECT === 'hold_back') { delete ROWS[9][3].done.share; ROWS[9][3].done.hold = 60; }
+  if (process.env.INJECT === 'share_80') ROWS[9][3].done.share = [0.8, 60];
   var w = RD.startRowTime(ROWS[9][0]), at = {};
   [1, 60].forEach(function (acc) {
     var q = boot(42); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
