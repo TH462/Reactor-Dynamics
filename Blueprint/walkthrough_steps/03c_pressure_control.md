@@ -127,7 +127,7 @@ Note: If pressure is not rising, press AUTO under HEATER.
 
 Background
 
-The heaters start at high power, then drop to lower power as pressure nears the setpoint. AUTO raises pressure as slowly as you did, because it has the same heaters.
+AUTO turns the heaters up, then eases them back as pressure nears the setpoint. Pressure rises slowly, as it did when you worked the heaters by hand, because AUTO has the same heaters.
 
 [HIGHLIGHTED: Pressure SP (pulsing); Pressurizer Heaters (PZR), Primary Pressure (steady)]
 
