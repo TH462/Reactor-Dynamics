@@ -500,7 +500,7 @@
     porv_kgs:   2 * 179000 * LB_HR * (300 / 1520),    /* 8.90 kg/s, both valves — the RATING */
     safety_kgs: 2 * 288000 * LB_HR * (300 / 1520),    /* 14.33 kg/s, both valves — the RATING */
     /* ⚠ DECLARED DEPARTURE (#933, owner 2026-12-10; DESIGN_COMPANION §8.43): the automatic pair
-     * above is fitted at 1/3.6 of Ginna's area, TMI-2's size per MWt, so a stuck valve and a
+     * above is fitted at 1/3.6 of Ginna's area, near TMI-2's size (82 % per MWt, #957), so a stuck valve and a
      * turbine trip play out as they did there. `porv_kgs` stays the sourced rating, and is what
      * the operator's MANUAL valve is cut from: a separate, larger valve (one Ginna PORV, 4.45
      * kg/s), because last-resort feed and bleed needs that much. */
