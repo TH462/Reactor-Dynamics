@@ -533,7 +533,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 | **Hold** | Leave the target where it is — a running dose finishes and stops itself |
 | **How** | **Type the target ppm and press Enter** — the batch dose starts and delivers it: *borate* = raise the target, *dilute* = lower it. **STOP** ends a dose. Only Enter starts it: leaving the box any other way puts the old target back, so a half-typed number never doses (owner ruling 2026-12-14) |
 | **Requires** | Charging pump running |
-| **Rate** | Not a dial and not compressed — the mass balance sets it. About **0.047 ppm/s borating / 0.026 ppm/s diluting** at full charging (measured at 626 ppm); boration slows toward the 2,500 ppm boric-acid tank, dilution slows as boron falls |
+| **Rate** | Not a dial and not compressed — the mass balance sets it. Measured at full power and about 613 ppm: about **0.22 ppm/s borating / 0.07 ppm/s diluting** at maximum charging, about **0.085 / 0.026** at the normal charging rate; boration slows toward the 2,500 ppm boric-acid tank, dilution slows as boron falls |
 | **Indication** | Chemistry samples (CHEM) — there is **no live boron meter** on the panels |
 | **Status word** | BORATING / DILUTING / HOLD / MIXING, with the ppm still to go. **Amber while diluting with the reactor shut down** (source range on, control bank fully in); **red and flashing while HI FLUX AT SHUTDOWN is in and your dose is still diluting** (steady red with reduced motion); normal colour diluting at power (**06** PWR-A46) |
 
@@ -913,13 +913,13 @@ and in the side-panel readouts, §12.4.)
   level from **26.7 % to 16.1 % in 44 seconds**, through the **17 %** low-level isolation
   (**09** §3.0), which shuts letdown and sheds the heaters. At 5 MWe/min the rods have time to
   answer. At 920 ppm they have to: with **10 steps a plant-minute** while the megawatts climb,
-  level bottoms at **20.4 %**; with the rods left alone it goes through the cut in about two
-  minutes and bottoms at **7.2 %** (**12** §7.3).
+  level bottoms at **19.3 %**; with the rods left alone it goes through the cut in about two
+  minutes and bottoms at **8.7 %** (**12** §7.3).
 - **Lowering faster than 5 MWe/min arms the steam dump.** The **C-7** loss-of-load interlock arms
   on a load decrease *faster than* 5 % of rated a minute (§12.3, **09** §10.0). Measured from full
   power with the rods left alone: 100 → 75 MWe at **5 MWe/min** never arms it (the dump stays shut
-  and reactor power follows the load to about **74 %** on its own temperature feedback); at
-  **6 MWe/min** it arms, the dump opens and holds power up while the coolant runs hot.
+  and reactor power follows the load to about **74 %** on its own temperature feedback; below that, insert rods as the load falls: left alone, a walk to zero trips the reactor
+  at about 22 minutes, **12** §7.3); at **6 MWe/min** it arms, the dump opens and holds power up while the coolant runs hot.
 - **The ceiling, 200 MWe/min,** is a load rate a real turbine control panel accepts: Watts Bar's
   power ascension test typed "200 % per minute" for its 50 % load reduction (ML073600888), and the
   automatic runback runs at the same 200 %/min. How fast the valves themselves stroke is not in

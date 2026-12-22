@@ -286,8 +286,9 @@ Raise power within Mode 1, At Power (e.g. 50 % → 100 %). See **PWR-N06** / **N
 
 **Simulator:** measured full stack from `hot_full_power` (scram at t = 60 s): the reset is refused
 at **t+1 s** with power still at 33 %, and accepted at **t+3 s** once the rods seat; Mode 3 is
-reached inside a minute; main feedwater isolates and AFW auto-starts by about t+3 min, holding SG
-level near **37 %** after it falls from 65 %; the plant settles hot and subcritical at
+reached inside a minute; main feedwater isolates and the AFW pumps start at about t+25 s. They deliver nothing until SG
+level has boiled down to the AFW level hold, about 16 minutes after the trip, and then hold it near
+**36 %**; the plant settles hot and subcritical at
 **547.2 °F (286.2 °C)** and **2235 psi (15.41 MPa)**. **Step 2 did not exist in this procedure
 until 2026-08-03** — authoring the walkthrough found it missing, and `reset_rps` had been reachable
 on the board since #75 while being named by no procedure, mission or walkthrough at all.
