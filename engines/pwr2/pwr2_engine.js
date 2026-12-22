@@ -2435,6 +2435,7 @@
      * Layer 3; the shell publishes it through getStepReport() so the service's WARP tier can
      * refuse a step the ring would have to lean on its sub-step ceiling to survive. */
     eng._lastPlant = pr;
+    if (pr.sgRefused_kJ) G.unbook(eng.sg, pr.sgRefused_kJ);     /* heat the loop did not give up is not in the generator */
 
     /* #585 — the break's ledger books only what the plant ACCEPTED. A mid-step latch integrates
      * part of the step before refusing the rest (Courant sub-stepping), and `dt_accepted` is the
