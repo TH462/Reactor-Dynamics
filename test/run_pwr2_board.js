@@ -673,7 +673,7 @@ function runSuite(quietRec) {
    * halves, and the second is the one a fix to the first would have left behind: the box's
    * BOUNDS came from `RD.PWR_CONFIG.turbine` (35-85 degF), which stops BELOW the C-9 removal
    * point at 93 degF, so a live box would still have hidden the casualty. */
-  if (!rec) head('CW INLET TEMP BOX  [live, and bounded by THIS plant, #591 item 1]');
+  if (!rec) head('WATER TEMP BOX  [live, and bounded by THIS plant, #591 item 1]');
   var cwItem = { id: 'ims3v42jghn', unit: 'F' };
   var CDm = globalThis.RD.pwr2.condenser;
   q('the box is LIVE on the plant the site runs (it was dark behind a refusal)',

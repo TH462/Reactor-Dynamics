@@ -418,7 +418,7 @@ equivalent annunciator.
 |-------|---------|
 | **Setpoint** | ≤ **25 inHg (84.7 kPa)** |
 | **Means** | Vacuum degrading: warm circulating water (above about 75 °F (23.9 °C) at full power), or a slow loss — the **Condenser Air Leak** casualty (PWR-E10): from full power with the largest leak, this alarm comes in at about 95 s, the dumps block at 260 s and the turbine trips at 384 s. OUTPUT reads below LOAD while the vacuum is low, with the reactor unchanged. The Loss of Circulating Water casualty does **not** light it: the turbine trips first and the vacuum holds. |
-| **Actions** | 1) Reduce load. 2) Check the CW INLET TEMP setting. 3) Prepare for the steam dumps to block at 22.3 inHg (75.6 kPa) and the turbine trip at 20 inHg (67.7 kPa). |
+| **Actions** | 1) Reduce load. 2) Check the WATER TEMP setting on the CONDENSER COOLING card (circulating-water inlet temperature). 3) Prepare for the steam dumps to block at 22.3 inHg (75.6 kPa) and the turbine trip at 20 inHg (67.7 kPa). |
 
 ---
 

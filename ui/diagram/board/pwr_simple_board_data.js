@@ -37,9 +37,8 @@
       ['imrobpq4a70',      730, 463, 1.00, { suctionAngle: 0, dischargeAngle: 180, showControls: false }],
       ['imrr45syy4v',     1160,  16, 1.00, { showControls: false }],
       ['turbineGenerator', 1240,   8, 1.30, null],
-      // HOOK (#950, hotwell — owner 2026-12-16 "The diagram itself can be the hot well level
-      // gauge"): the condenser is drawn here; its hotwell level scale lands with the engine field
-      // on lane/hotwell. Nothing is drawn for it yet.
+      // The condenser carries the hotwell level scale (#950), the full board's own component and props.
+      // This plant's relief water is put back at once, so its level hardly moves (50 to 49 % with the MSIV shut).
       ['condenser',        1187, 200, 1.10, null],
       ['imrobph7xrq',      1210, 430, 1.00, { showControls: false }]
     ],
