@@ -412,14 +412,29 @@
    * give up the rest, the one shared pressure falls until steam elsewhere makes room (25.7 -> 3.5 psia). The
    * flow that would have filled it comes a step late, sweeps the node clean, and the next root is 660 psi up.
    *
-   * So on a step where some node would change its mass by more than RING_TRIGGER, each trial pressure walks the
-   * ring once and gives every node its enthalpy AND the flow that enthalpy needs, together:
-   *     h = (m0 h0 + heat + SUM q_in h_in + V dP) / (m0 + SUM q_in),     m = V rho(h, P)
-   *     out = in + boundary - (m - m0)
-   * The first line is the node's energy balance with everything leaving it at the enthalpy it ends the step
-   * with. Arrivals are in the denominator, so h is a weighted mean of what the node held and what reached it: it
-   * cannot pass its donors, at any flow. The second is its mass balance. A node that would hold more than
-   * reaches it draws the rest from downstream at the downstream enthalpy, and that draw is in both lines too.
+   * So on a step where some node would change its mass by more than RING_TRIGGER, or where the plain solve's last
+   * bracket still holds more than RING_GAP_KG, each trial pressure walks the ring once and gives every node its
+   * enthalpy AND the flow that enthalpy needs, together:
+   *     h = (m0 h0 + heat + exchange + SUM q_in h_in - SUM gave h_gave + V dP) / (m0 + SUM q_in - SUM gave)
+   *     m = V rho(h, P),    out = in + boundary - (m - m0)
+   * The first line is the node's energy balance. What flows on downstream, or out of a break, leaves at the enthalpy the node
+   * ENDS the step with, so it is in neither sum; what a neighbour DREW from it left as water it held (`gave`). Arrivals
+   * are in the denominator, so h is a weighted mean of what the node held and what reached it: it cannot pass its
+   * donors, at any flow. The second line is its mass balance.
+   *
+   * WHAT MAKES THE ENERGY CLOSE. Each of these was once missing, and each was a tenth of a GJ or more on a large break:
+   *   - a link's water leaves one node and reaches the next with one enthalpy, whichever way it runs;
+   *   - a heat exchange gives the whole duty the wall or the steam generator has already booked (`exchanged`);
+   *   - a plain step moves its flows' mass and leaves their enthalpy to the NEXT step. A ring step pays its own, so the
+   *     first ring step settles the last plain one's (`ringOwed`), and the plain step after a ring step carries none
+   *     (`sys.ringPaid`, saved with the plant);
+   *   - what the vessel head takes or gives back is booked at both ends (`headE`).
+   *
+   * A NODE THAT WOULD HOLD MORE THAN REACHES IT draws the rest from downstream, out of the water held there, nearest node
+   * first (`heldWater`). Two draws can balance it, a few kilograms or a full node; it takes the smaller.
+   * Where only the full one is left the total steps by tonnes between two neighbouring pressures, and `ringClose`
+   * mixes the two ends by kilograms.
+   *
    * The walk starts at the driven link, so the first node of `ids` closes the ring; its mass balance holds
    * exactly when the total does, which is the root the pressure solve looks for. Still one unknown.
    *
@@ -429,7 +444,7 @@
    *   bypass    kg/s of it that skips the first `bypassed` links, carried by the side flows after the links
    *   head/headAt   a dead-end node and the ring node it breathes through
    *   surgeAt   the ring node `extraMass` is attached to
-   * PWR2_VALIDATION.md section 157. */
+   * PWR2_VALIDATION.md section 142. */
   var RING_TRIGGER = 0.10;     /* [derived] 3, 10 and 30 % measured alike: 0 of 240 large breaks froze at each */
   var RING_GAP_KG = 1;         /* [derived] a healthy step's last bracket holds under 0.05 kg */
   var RHO_OVER = 1100;         /* kg/m3, above any density the table holds: bounds the draw */
