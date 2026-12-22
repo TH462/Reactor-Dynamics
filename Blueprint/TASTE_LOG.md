@@ -18,6 +18,9 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-22 | Pressurizer drawing, heaters on | "The bubbles in the PZR are on top of the level indication obscuring it." | Animation never covers a number: readings are drawn last. |
+| 2026-12-22 | SG TEMP box beside the steam generator | "move the SG TEMP gauge to inside the SG without the "SG TEMP" label. Add a SG presure indication inside the SG under the temp." | A reading belongs in the thing it measures, where the drawing does the labelling. He asked for this second SG pressure reading by name; one gauge per item still holds elsewhere. |
+| 2026-12-22 | Time warp shown only by small text and an amber ring on the button | "Need a way to make it clearer that time warp is on." | A state that changes how the whole plant is read must show on the whole page, not at the control that set it. Built as a white frame with a TIME WARP tab; his reaction is not yet logged. |
 | 2026-11-06 | The Atomic Sandbox door in the simulator's Main Menu | "The Atomic Sandbox link should be on the home page not in the simulator selection page." | A separate experiment is a front-door link, not a mode inside the plant simulator; keep the simulator's menu to the plant. |
 | 2026-11-06 | Lab door name (relayed from the Project_Gadget session) | "Sounds good. Let's lock it in. I like the suggestion of using atomic sandbox by itself whenever reactor dynamics context is clear. Also, yes on the colon." | Shorter name when context is clear: the Main Menu door reads Atomic Sandbox. |
 | 2026-11-05 | System Scanner line at the bottom of the left column, below the chart row (in-sim report mw3hi9cb) | "Move the scanner bar up to be tween the diagram and the strip chart/alarms panel so it sits right under the diagram." | A description sits next to the thing it describes; the help channel belongs adjacent to the board, not at the far edge of the screen. |

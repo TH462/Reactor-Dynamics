@@ -573,7 +573,7 @@
   function cwF(c) { return Math.round(c * 9 / 5 + 32) + ' °F'; }
   InstructorLayer.cwResetText = function (c, follows) {
     if (c == null) return null;
-    return { learning: 'The cooling water (CW INLET TEMP) was set back to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT takes about a minute to follow.' : ''),
+    return { learning: 'The water temperature on the CONDENSER COOLING card was set back to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT takes about a minute to follow.' : ''),
              industry: 'CW INLET TEMP was reset to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT follows in about a minute.' : '') };
   };
 
@@ -593,7 +593,7 @@
       return v >= CW_OUTPUT_MIN_MWE && (warm ? v < a.v : v > a.v);
     });
     if (!held) return null;
-    var s = 'CW INLET TEMP is ' + now + ', so OUTPUT reads ' + (warm ? 'low' : 'high') + '. Set it to ' + want + '.';
+    var s = 'The water temperature on the CONDENSER COOLING card is ' + now + ', so OUTPUT reads ' + (warm ? 'low' : 'high') + '. Set it to ' + want + '.';
     return { learning: s, industry: s };
   };
 

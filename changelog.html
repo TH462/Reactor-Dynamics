@@ -178,6 +178,8 @@
       <li><span class="log-tag changed">Changed</span><strong>Load cuts walk.</strong> At 5 MW/min a cut no longer opens the steam dump; UNLOAD and TRIP still take the load off at once.</li>
       <li><span class="log-tag changed">Changed</span><strong>Turbine rpm left the turbine card.</strong> It stays on the strip chart and in the side panel.</li>
       <li><span class="log-tag changed">Changed</span><strong>The relief tank spray is automatic; its SPRAY button is gone.</strong> It starts at 200 °F (93.3 °C) and stops at 120 °F (48.9 °C); a safety injection closes it for the rest of the run.</li>
+      <li><span class="log-tag added">Added</span><strong>Time warp frame.</strong> A white frame and a TIME WARP tab surround the page while the clock runs at 600× or 3600×.</li>
+      <li><span class="log-tag changed">Changed</span><strong>SG temperature and pressure read inside the steam generator.</strong> The SG TEMP box beside it is gone, and the STEAM tile shows steam flow only. SG PRESS stays on the steam dump card.</li>
       <li><span class="log-tag changed">Changed</span><strong>STEAM PRESS is now SG PRESS</strong> on the steam dump card, the chart and the walkthroughs, matching the SG PRESS HI alarm.</li>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough and scenario steps ask for feedback in words.</strong> The 👍/👎 under each step is now "If you had issues with this step, leave feedback." The link opens the feedback form for that step.</li>
       <li><span class="log-tag changed">Changed</span><strong>Accumulators Still Lined Up alarms below 1600 psig</strong> (was 1000 psig), the Ginna value; manual chapters 04, 05, 06, 09 and 12 follow.</li>
@@ -186,6 +188,7 @@
       <li><span class="log-tag fixed">Fixed</span><strong>The plant no longer freezes late in a large break.</strong> It could stop when power came back after fuel damage. Now emergency injection refills the vessel and cools the core.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The overtemperature and overpower rod stop and turbine runback no longer fire on instrument noise.</strong> They need the margin inside the 3 % band for 2 seconds; the ROD STOP alarm lights with the stop itself.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min over a minute.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Pressurizer bubbles no longer cover the level band's numbers.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>ΔREF on ROD CONTROL is no longer hidden under the ROD MG button.</strong> The SCRAM and rod buttons moved down to make room; SCRAM's captions fit inside the button in every state.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power's rod taps go in sets.</strong> "One tap per degree off, up to 8 in one go, then wait a plant-minute": one tap a plant-minute could trip the reactor. Press letdown OPEN as soon as the level allows.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power's last step no longer runs the rods into the 103 % rod stop.</strong> Above 101 % REACTOR POWER the card asks for one WITHDRAW tap at a time.</li>
