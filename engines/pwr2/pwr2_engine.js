@@ -1995,8 +1995,12 @@
     var gov = TB.governorAdmission(eng.tb, eng.sg.P, G.SG.h_feed, eng.rated_steam);
     var steam = gov.steam_kgs * eng.msiv.pos;
 
+    /* THE CONDENSER'S FACTOR ON THE WORK (#968), one step old, the house convention: the turbine
+     * below makes eta x workFrac of the steam's heat and the condenser takes the rest, so work a
+     * warm condenser costs is rejected as heat, not lost. A save from before #968 reads 1. */
+    var workFrac = typeof eng.cd.work_frac === 'number' && isFinite(eng.cd.work_frac) ? eng.cd.work_frac : 1;
     var cr = CD.stepCondenser(eng.cd, dt, {
-      duty_kW: steam * (W.h_g(eng.sg.P) - G.SG.h_feed) * (1 - TB.etaCycle()),
+      duty_kW: steam * (W.h_g(eng.sg.P) - G.SG.h_feed) * (1 - TB.etaCycle() * workFrac),
       /* THE DUMPS' HEAT (#874 b): the dump flow the relief layer passed LAST step (it steps
        * after this, on this step's P_cond — one step old, the house convention), at the
        * steam's own enthalpy (a throttle is isenthalpic). Without it the dumps were heat-free:
@@ -2255,7 +2259,7 @@
      * (location i) and what the steam-flow venturi sees */
     eng._slbKgs = out > 0 ? sr.steam_delivered_kgs * (slbDemand / out) : 0;
     var tr = TB.stepTurbine(eng.tb, dt, { steam_kgs: steamShare, P_mpa: sr.P_sec,
-                                          h_feed: G.SG.h_feed,
+                                          h_feed: G.SG.h_feed, work_frac: workFrac,
                                           h_steam: sr.carryover_frac > 0 ? sr.steam_out_h : undefined,   /* wet steam (W1) */
                                           valve_frac: gov.valve_frac, valve_limited: gov.limited });
 

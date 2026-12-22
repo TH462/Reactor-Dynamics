@@ -843,6 +843,7 @@ physical-quantity vocabulary.
     "afw_throttle_pct": float,                // AFW throttle position (set_afw_flow)
     "sr_energized": bool, "msiv_open": bool,  // SR detector high voltage (PWR2: OFF exactly while the P-6 SR HIGH FLUX block is taken — OWNER RULING 2026-09-26 "B"); main steam isolation valve
     "governor_valve_pct": float,     // turbine admission valve % (engine-driven; read-only readout)
+    "work_frac": float,              // PWR2: the condenser's factor on the turbine's work, 1 on clean 50 °F (10 °C) water (#968); leads OUTPUT by the steam-path lag
     "steam_dump_pct": float, "steam_dump_auto": bool,   // steam dump / turbine bypass (B2)
     "steam_dump_mode": string,       // PWR2 only: "tavg" | "pressure" | "off" — WHICH controller is in service (#629). steam_dump_auto is `!== "off"`; the two modes it collapses read the DUMP SETPOINT box differently (pressure holds it, tavg ignores it). Absent on the retired engine.
     "steam_dump_ramping": bool,      // PWR2 only: true while pressure mode is still walking its working setpoint down to a lower typed DUMP SETPOINT (the 2026-09-28 automatic ramp, 60 °F/hr); the card's status word reads RAMPING, then PRESS on arrival. Absent on the retired engine.
