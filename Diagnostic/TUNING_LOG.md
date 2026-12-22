@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-g (lane/words, #969: the ten walkthroughs in plain language)
+
+- **419 lines reworded, no number changed.** A script compared the figures in every line before and after; the ones added repeat a figure the same step already carried. Rules and approved pairs: `CHECKLIST_WRITING_GUIDE.md` §5 W8.
+- **TRAP: `run_walkthrough_routes` plays the card by reading its words.** Rod pace ("one tap per degree off, up to 8 in one go", "reads 577 °F or more, tap INSERT 3 times"), recovery cues ("If the level is not rising, type 550 again") and the named-alarm check ("expected", "can light") are patterns over `ask` and `note`. A reword that misses one leaves the scripted player idle, or the alarm check blind, with no error. Reword a step, then grep the runner for its old words.
+- **"Expect an alarm" is graded as a promise, "You may see an alarm" as a hedge.** Lines that said "can light" became "You may see". The owner's approved heatup 10a line says "Expect"; Pressurizer Level Above Program does not light on the typical route (MEASURED seeds 42 / 7, on the ring solve too), so the line now opens "You may see an alarm".
+- **`predicts_alarms` listed three alarms their step never names** (cooldown 11 Low Subcooling Margin, a real warning; heatup 8 Pressurizer Level Above Program; raise power 8 Pressurizer Pressure Low). The new tile hint called each one normal. Only `cklPredictedAlarms` reads the field, so the ids went (heatup's moved to step 10, which names it; raise power 8 now lists Heatup Rate High, which it names). `run_checklist_pwr2` section 12 gates the claim, with an injection.
+- **LOAD is not the falling reading.** The LOAD box shows the typed number at once; OUTPUT and the target temperature follow at RATE. MEASURED 100 to 75 MW at 5 MW/min: target temperature 580.1, 576.8, 571.8 °F (304.5, 302.7, 299.9 °C) at 0, 2 and 5 min, OUTPUT 100.0, 90.2, 75.2 MW. Lower power and raise power 4 to 7 now say OUTPUT.
+- **The ring solve moves no walkthrough figure.** Per-step tables of all ten typical routes, seeds 42 / 7, are identical on e068d4c9 and on the merged tree. Heatup level peak: 34.1 / 34.0 % at 384 °F (196 °C), 25 % by 425 °F (218 °C); the rc25 "41 % near 420 °F" line in `changelog.html` predates #860. One old figure was loose: cooldown 8's margin is 104 °F (57.8 °C) at the low, not "well above 100".
+
 ## Session log — 2026-12-22-develop-f (lane/vac, #968: warm cooling water costs output)
 
 - **MEASURED full stack, seed 42, LOAD 100:** 102.6 / 100.0 / 98.3 / 95.3 / 93.9 MWe at 35 / 50 / 60 / 77 / 85 °F (1.7 / 10 / 15.6 / 25 / 29.4 °C); reactor 99.6 % throughout. Half load at 85 °F: 47.0 MWe. 50 °F is bit-identical on six initial conditions, both plants, seeds 42 and 7.
@@ -41,15 +50,6 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **OUTPUT over `work_frac`, MEASURED after 85 -> 50 °F (29.4 -> 10 °C):** exact at the start, 0.63 MWe low at worst (8 s, LOAD 100), 0.31 at LOAD 50, 0.04 by 60 s; from 35 °F (1.7 °C) 0.26 high. The factor leads OUTPUT by the steam-path lag. Gauge noise is larger: at a steady 77 °F (25 °C) the quotient reads 98.9 to 101.2 and is under 99.5 on 5 % of ticks, so the card line allows 1 MWe.
 - **The factor holds every condenser loss, not only the water's.** Water at 51 °F (10.6 °C) with a half-size air leak: factor 0.941, OUTPUT 94.2, quotient 100. The card would have blamed the water; it says nothing while a leak or lost circulating water is in.
 - **The air half of the exhaust temperature had no test:** replacing `T_exh` with `T_cond` left every suite green. At 300 s into the largest leak the vacuum's saturation temperature is about 14 °C (25 °F) above the shell's.
-
-## Session log — 2026-12-22-develop-g (lane/words, #969: the ten walkthroughs in plain language)
-
-- **419 lines reworded, no number changed.** A script compared the figures in every line before and after; the ones added repeat a figure the same step already carried. Rules and approved pairs: `CHECKLIST_WRITING_GUIDE.md` §5 W8.
-- **TRAP: `run_walkthrough_routes` plays the card by reading its words.** Rod pace ("one tap per degree off, up to 8 in one go", "reads 577 °F or more, tap INSERT 3 times"), recovery cues ("If the level is not rising, type 550 again") and the named-alarm check ("expected", "can light") are patterns over `ask` and `note`. A reword that misses one leaves the scripted player idle, or the alarm check blind, with no error. Reword a step, then grep the runner for its old words.
-- **"Expect an alarm" is graded as a promise, "You may see an alarm" as a hedge.** Lines that said "can light" became "You may see". The owner's approved heatup 10a line says "Expect"; Pressurizer Level Above Program does not light on the typical route (MEASURED seeds 42 / 7, on the ring solve too), so the line now opens "You may see an alarm".
-- **`predicts_alarms` listed three alarms their step never names** (cooldown 11 Low Subcooling Margin, a real warning; heatup 8 Pressurizer Level Above Program; raise power 8 Pressurizer Pressure Low). The new tile hint called each one normal. Only `cklPredictedAlarms` reads the field, so the ids went (heatup's moved to step 10, which names it; raise power 8 now lists Heatup Rate High, which it names). `run_checklist_pwr2` section 12 gates the claim, with an injection.
-- **LOAD is not the falling reading.** The LOAD box shows the typed number at once; OUTPUT and the target temperature follow at RATE. MEASURED 100 to 75 MW at 5 MW/min: target temperature 580.1, 576.8, 571.8 °F (304.5, 302.7, 299.9 °C) at 0, 2 and 5 min, OUTPUT 100.0, 90.2, 75.2 MW. Lower power and raise power 4 to 7 now say OUTPUT.
-- **The ring solve moves no walkthrough figure.** Per-step tables of all ten typical routes, seeds 42 / 7, are identical on e068d4c9 and on the merged tree. Heatup level peak: 34.1 / 34.0 % at 384 °F (196 °C), 25 % by 425 °F (218 °C); the rc25 "41 % near 420 °F" line in `changelog.html` predates #860. One old figure was loose: cooldown 8's margin is 104 °F (57.8 °C) at the low, not "well above 100".
 
 ## Session log — 2026-12-22-develop-e (lane/solve, #929: the refill cure)
 
