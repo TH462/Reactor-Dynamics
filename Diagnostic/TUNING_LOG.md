@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-e (lane/solve, #929: the refill cure)
+
+- **Built: a break takes the hydrogen of its own leg with the water** (`pwr2_engine.js` `h2Account`). Fuel melt 21 -> 0 of 84; 0.5 / 600 s 0.04 -> 0.31 of rated at 30 min. Numbers, checks and what is still worse than shipped: `PWR2_VALIDATION.md` §142.9.
+- **TRAP: a cure can blind a neighbour's mutation.** Two of 28 in `run_pwr2_ctmt_esf` went blind: with the gas gone, their rides no longer reached the fault. The hydrogen split moved to a ride that still shows it (426 MJ, 70 clean). The outsurge fault moves the level 2.3 points at most in 120 rides now, so its ride mutation also holds the gas back.
+- **TRAP: a "step" has two sizes.** The harness sums a 0.02 s plant step, the ride gate reads one loop solve; a large break takes six of those to a step. 125.7 MJ on one count is 53 on the other. Say which.
+
 ## Session log — 2026-12-22-develop-d (lane/solve, #929: option C, and the pressurizer's seat)
 
 - **Decided: the ring solve stays as it is; the pressurizer is repaired.** Numbers: `PWR2_VALIDATION.md` §142.4 and §142.8. The ring on every step is a follow-up.
