@@ -2292,6 +2292,7 @@
     /* WHAT THE PUMP IS PUMPING (owner 2026-11-13: "the RCP does not show steam"). The cold-leg pipes' own latch (coldLegPhase), so the
      * casing and the run it sits in can never disagree; steam takes the steam colour, not the temperature ramp (STEAM_PIPE_C). */
     pr.contents = coldLegPhase(s);
+    if (window.StdPipe && window.StdPipe.lookOn()) { pr.v = legVoid(s, 'cold_leg_void_fraction'); pr.contents = 'water'; pr.temp = IN(s).tcold; }
     if (pr.contents === 'steam') pr.temp = STEAM_PIPE_C;
     return pr;
   },  // rcp (cold-leg coolant — live)
@@ -3739,9 +3740,17 @@
       active: frac > 0,
       phase: ph ? ph(s) : null,
       dir: dr ? dr(s) : 1,
-      sys: sys
+      sys: sys,
+      // the pipe look (std_pipe dress): the leg's own steam fraction, the water's temperature, and how far it has settled
+      v: ph === hotLegPhase ? legVoid(s, 'primary_void_fraction') : ph === coldLegPhase ? legVoid(s, 'cold_leg_void_fraction') : null,
+      waterTemp: ph === hotLegPhase ? IN(s).thot : ph === coldLegPhase ? IN(s).tcold : null,
+      strat: ph === hotLegPhase || ph === coldLegPhase ? settled(LF(s).primary) : 0
     };
   }
+  function legVoid(s, k) { var v = ((s && s.true_state) || {})[k]; return typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; }
+  /* steam rides mixed with the water while the pumps push it and lies along the top of a level pipe once they do not: fully
+   * mixed above 15 % of rated flow, fully settled below 5 %, blended between. A picture, not a sourced flow-regime map. */
+  function settled(frac) { return Math.max(0, Math.min(1, (0.15 - (frac || 0)) / 0.10)); }
 
   // ================================================================ TRIP BLOCKS menu (task #5)
   // The trips an OPERATOR blocks — and only those (#600).

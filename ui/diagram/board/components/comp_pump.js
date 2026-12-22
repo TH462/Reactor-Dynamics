@@ -221,12 +221,17 @@
       var t = ((j.drawn < 0 ? off : -off) / P) % 1;
       N.flow.setAttribute('points', pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '));
       N.flow.setAttribute('data-dash-t', ((t + 1) % 1).toFixed(6));
+      if (j.w != null) {   // the same seat over 100 px (comp_tee.js seat)
+        var o4 = (j.drawn < 0 ? 1 : -1) * 100 * j.w + shift;
+        N.flow.setAttribute('data-dash-side', String(j.side || 0));
+        N.flow.setAttribute('data-dash-w', ((((j.drawn < 0 ? o4 : -o4) / 100) % 1 + 1) % 1).toFixed(6));
+      }
       N.flow.setAttribute('data-dash-dir', String(j.drawn));
       N.flow.setAttribute('data-dash-sign', String(j.drawn));
       if (isFinite(j.offset)) N.flow.setAttribute('stroke-dashoffset', (j.offset + shift).toFixed(2));
     }
     function paintNeck(N, s) {
-      var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys].join('|');
+      var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys, s.v, s.strat].join('|');
       if (key === N.key) return;
       N.key = key;
       N.stop1.setAttribute('stop-color', s.bore);
@@ -234,6 +239,7 @@
       if (s.speed > 0) K.setFlowSpeed(N.flow, s.speed, s.rev, s.sys);
       N.flow.style.animationPlayState = s.moving ? 'running' : 'paused';
       N.flow.style.opacity = s.moving ? 0.92 : s.still;
+      if (s.phase && env.StdPipe.lookOn && env.StdPipe.lookOn()) env.StdPipe.dress(N.flow, s);
     }
 
     var lastOn = null;        // rendered ON state (spd > 2), toggle click emits its inverse.
@@ -242,7 +248,7 @@
                               // starts OFF must stop its pipes on render one (#236).
     var lastSpd = null;       // last applied display speed (0..100)
     var lastAnim = null;
-    var lastTemp = void 0, lastContents = null;
+    var lastTemp = void 0, lastContents = null, lastV = 0;
     var lastCav = null;
 
     function update(props) {
@@ -293,10 +299,11 @@
 
       var temp = props.temp != null && Math.abs(props.temp - lastTemp) < 0.5 ? lastTemp : props.temp;   // not on noise
       var contents = props.contents === 'steam' ? 'steam' : 'water';
-      if (temp !== lastTemp || contents !== lastContents) {
-        lastTemp = temp; lastContents = contents;
+      var v = (env.StdPipe.lookOn && env.StdPipe.lookOn()) && props.v > 0 ? Math.round(props.v * 100) / 100 : 0;   // steam by volume (the pipe look)
+      if (temp !== lastTemp || contents !== lastContents || v !== lastV) {
+        lastTemp = temp; lastContents = contents; lastV = v;
         svg.setAttribute('data-contents', contents);
-        var c = fluidColor(temp, contents);
+        var c = v ? env.StdPipe.fluidAt('water', temp, v).bore : fluidColor(temp, contents);
         SU.stop0.setAttribute('stop-color', c);
         DI.stop0.setAttribute('stop-color', c);
         [SU, DI].forEach(function (N) { if (!N.join) paintNeck(N, bare(temp, contents)); });

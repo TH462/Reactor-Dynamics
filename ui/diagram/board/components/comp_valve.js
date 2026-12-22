@@ -164,6 +164,7 @@
         r.flow.setAttribute('stroke', fl.flow);
         r.flow.style.display = st.wet ? '' : 'none';
         if (st.speed > 0) K.setFlowSpeed(r.flow, st.speed, false, st.sys);   // runs with the pipe bolted to it
+        if (st.contents && env.StdPipe.lookOn && env.StdPipe.lookOn()) env.StdPipe.dress(r.flow, { phase: st.contents, temp: st.temp, moving: true });
       });
     }
 
@@ -173,7 +174,7 @@
       if (!force && applied.openFrac === openFrac && applied.contents === st.contents && applied.temp === st.temp && applied.flow === st.flow) return;
       applied.openFrac = openFrac; applied.contents = st.contents; applied.temp = st.temp; applied.flow = st.flow;
 
-      var fl = st.contents ? K.phaseTempColor(st.contents, st.temp) : (K.FLUIDS[fluidKey] || K.FLUIDS.coolWater);
+      var fl = st.contents ? ((env.StdPipe.lookOn && env.StdPipe.lookOn()) ? env.StdPipe.fluidAt(st.contents, st.temp, 0) : K.phaseTempColor(st.contents, st.temp)) : (K.FLUIDS[fluidKey] || K.FLUIDS.coolWater);
       var isEmpty = !!fl.empty;
       var open = openFrac > 0.02; // source: flow > 2 (%)
       var wet = open && !isEmpty && st.flow;   // flowing (streak + downstream pipe); st.flow gates a "open but not flowing" valve

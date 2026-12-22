@@ -1049,7 +1049,7 @@
     // StdPipe draws a run that starts out leftward or upward from its other end
     var dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
     var back = Math.abs(dy) <= Math.abs(dx) ? dx < 0 : dy < 0;
-    return { t: t, drawn: drawn, len: len, atEnd: (end === 1) !== back, offset: parseFloat(flowEl.getAttribute('stroke-dashoffset')) };
+    return { t: t, side: parseFloat(flowEl.getAttribute('data-dash-side')) || 0, w: parseFloat(flowEl.getAttribute('data-dash-w')) || 0, drawn: drawn, len: len, atEnd: (end === 1) !== back, offset: parseFloat(flowEl.getAttribute('stroke-dashoffset')) };
   }
   function joinFittings(rec, pts) {
     if (!rec.flowEl) return;
@@ -1075,14 +1075,16 @@
   var PIPE_TEMP_STEP_C = 0.5;
   function updatePipes(s) {
     var d = driver();
-    var paint = window.StdPipe && window.StdPipe.phaseTempColor;
+    var paint = window.StdPipe && window.StdPipe.phaseTempColor, newLook = !!(window.StdPipe && window.StdPipe.lookOn());
     pipeFlow.forEach(function (rec) {
       var lf = (d && d.pipeFlow && s && rec.id) ? d.pipeFlow(rec.id, s) : null;
       if (s && paint && rec.id && rec.phase && d && d.pipeTemp) {
         var tc = d.pipeTemp(rec.id, s), ph = (lf && lf.phase) || rec.phase;
-        if (tc != null && !isNaN(tc) && (ph !== rec.drawnPhase || !(Math.abs(tc - rec.drawnTemp) < PIPE_TEMP_STEP_C))) {
-          rec.drawnPhase = ph; rec.drawnTemp = tc;
-          var c = paint(ph, tc);
+        // the pipe look: a loop leg is drawn from its steam fraction, not from the either / or phase
+        if (newLook && lf && lf.v != null) { ph = 'water'; tc = lf.waterTemp; rec.v = Math.round(lf.v * 100) / 100; rec.strat = Math.round((lf.strat || 0) * 20) / 20; }
+        if (tc != null && !isNaN(tc) && (ph !== rec.drawnPhase || rec.v !== rec.drawnV || !(Math.abs(tc - rec.drawnTemp) < PIPE_TEMP_STEP_C))) {
+          rec.drawnPhase = ph; rec.drawnTemp = tc; rec.drawnV = rec.v;
+          var c = newLook ? window.StdPipe.fluidAt(ph, tc, rec.v) : paint(ph, tc);
           if (c.bore !== rec.bore && rec.boreEl) rec.boreEl.setAttribute('stroke', c.bore);
           if (c.flow !== rec.flow && rec.flowEl) rec.flowEl.setAttribute('stroke', c.flow);
           rec.bore = c.bore; rec.flow = c.flow;
@@ -1099,12 +1101,13 @@
         rec.flowEl.style.animationPlayState = active ? 'running' : 'paused';
         rec.flowEl.style.opacity = active ? 0.92 : 0.25;
       }
-      var key = [rec.bore, rec.flow, active, rec.speed, rec.dir].join('|');
+      var key = [rec.bore, rec.flow, active, rec.speed, rec.dir, rec.v, rec.strat].join('|');
       if (key !== rec.joinKey) {
         rec.joinKey = key;
+        if (newLook && rec.drawnPhase) window.StdPipe.dress(rec.flowEl, { phase: rec.drawnPhase, temp: rec.drawnTemp, v: rec.v, strat: rec.strat, moving: active });
         rec.joins.forEach(function (j) {
           j.inst.paintLeg(j.leg, { bore: rec.bore, flow: rec.flow, moving: active, speed: rec.speed || 0,
-            rev: rec.dir < 0, sys: lf ? lf.sys : '', still: 0.25 });
+            rev: rec.dir < 0, sys: lf ? lf.sys : '', still: 0.25, phase: rec.drawnPhase, temp: rec.drawnTemp, v: rec.v, strat: rec.strat });
         });
       }
     });
