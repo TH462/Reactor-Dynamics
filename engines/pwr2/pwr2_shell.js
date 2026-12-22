@@ -2732,6 +2732,9 @@
       cw_inlet_range_c: [(CD.COND.cw_min_f - 32) * 5 / 9, (CD.COND.cw_max_f - 32) * 5 / 9],
       /* the design inlet, for the service's walkthrough reset (#968) */
       cw_inlet_design_c: (CD.COND.cw_design_in_f - 32) * 5 / 9,
+      /* the condenser's factor on the turbine's work, 1 at the design inlet (#968): the instructor tells an OUTPUT the
+       * water holds off a row from one LOAD does. A pre-#968 save has none until its first step. */
+      work_frac: typeof e.cd.work_frac === 'number' && isFinite(e.cd.work_frac) ? e.cd.work_frac : 1,
       /* `steam_dump_open_fixed` RETIRED 2026-12-09 (owner ruling: "Can we make the steam dump
        * Manual button work?"). The #570 OPEN button that could only throw is now MAN, a working
        * manual position station (set_steam_dump {mode:'manual', pct}); the flag that darkened it
