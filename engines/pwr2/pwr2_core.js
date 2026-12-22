@@ -446,7 +446,8 @@
    *   head/headAt   a dead-end node and the ring node it breathes through
    *   surgeAt   the ring node `extraMass` is attached to
    * PWR2_VALIDATION.md section 142. */
-  var RING_TRIGGER = 0.10;     /* [derived] 3, 10 and 30 % measured alike: 0 of 240 large breaks froze at each */
+  var RING_TRIGGER = 0.10;     /* [derived] on freezes alone: 3, 10 and 30 % each froze 0 of 240 large breaks. NOT alike
+    * on fuel damage time (PWR2_VALIDATION 142.7): it is a change PER STEP, so step length decides how often it fires */
   var RING_GAP_KG = 1;         /* [derived] a healthy step's last bracket holds under 0.05 kg */
   var RHO_OVER = 1100;         /* kg/m3, above any density the table holds: bounds the draw */
 

@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-b (lane/solve, #929 critic round 2: why a second sub-step moves the answer)
+
+- **No engine change. The 1/8-step ride was the wrong yardstick.** `PWR2_VALIDATION.md` §142.7 has the tables; the way forward is open.
+- **TRAP: two schemes agreeing at a small step can agree on a shared fault.** Below half inventory the plain step's flows alternate about +600 / -400 kg/s every step, at 0.02 s and at 1/32 of it alike. The step size cancels out of the feedback, so refining never removes it. Print consecutive steps before calling a ride converged.
+- **TRAP: a trigger written per step changes meaning with the step.** "10 % in a step" fires less often in shorter steps, so sub-stepping swapped one scheme for the other and looked like convergence.
+- **Two of 36 hydrogen rides freeze with the ring solved on every step below half inventory** (severity 0.7, power back at 900 s, seeds 101 and 303). Start there.
+
 ## Session log — 2026-12-22-develop-a (lane/solve, #929: the ring's flows solved inside the step)
 
 - **Built, gated, not merged: waits on the owner's yes.** Numbers, cause and what is left: `PWR2_VALIDATION.md` §142.
