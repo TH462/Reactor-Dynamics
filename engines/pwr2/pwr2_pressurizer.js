@@ -576,8 +576,20 @@
    *   30 s is adopted: inside the corrected band (5.4 s from 2190 psia ≈ 5.6 s from 2215 with
    *   this plant's feedback and channel lag) without sitting on the isentropic limit. It is
    *   deliberately NOT a `[tune]` constant: the scenario suite does not arbitrate it.
-   * m_stm_floor_kg — below this much steam the vessel is WATER-SOLID (the remnant joins the
-   *   pool); 0.5 kg is ~0.1 % of the vessel at the design steam density. [declared]
+   * v_stm_solid_frac — WATER-SOLID means less than this fraction of the vessel's VOLUME is
+   *   vapour. [declared]: 0.1 %, the figure the 0.5 kg floor below was always described by. At the
+   *   design point (101 kg/m3) the two agree, 0.12 %.
+   * solid_release — once solid, the flag clears at this multiple of the same fraction. The last
+   *   vapour flashes and collapses step by step; one threshold flipped the flag 21 times on the
+   *   way through at dt 0.02 s, 265 at 0.005 s, with the level inside 99.76-100 %. [declared]
+   * m_stm_floor_kg — a NUMERICAL floor, not a regime: below this much steam the remnant is
+   *   carried in the pool as a saturated mixture, which the pressure solve handles implicitly.
+   *   It was also the solid test until #856, and a mass is the wrong measure of that: at 28 psia
+   *   (0.19 MPa) steam is ~1 kg/m3, so 0.5 kg is 11 % of the vessel, and a cold fill read level
+   *   100 % for 330 s while the vessel took another 900 lbm (408 kg). Making the floor itself a
+   *   volume was built and REJECTED on measurement: a few grams of steam over 3,000 kg of
+   *   saturated pool is too stiff for the explicit interface step (30 psi (0.20 MPa) steps at
+   *   dt 0.02 s, and the solve lost its root at 0.1 s). [declared]
    * m_liq_floor_kg — below this much liquid the vessel is EMPTIED (heaters shed). [declared] */
   var STRATIFY = {
     kind: '[open — one calibrated constant, declared as such]',
@@ -600,6 +612,8 @@
      * and 2031-2045. 600 s sits in the flat band. Seconds-scale insurge stiffness (Ginna Case 2,
      * 5.4 s, the tau_int calibration above) is untouched: 5 s is 0.8 % of tau_mix. */
     tau_mix_s: 600,
+    v_stm_solid_frac: 0.001,
+    solid_release: 2,
     m_stm_floor_kg: 0.5,
     m_liq_floor_kg: 1.0
   };
@@ -841,7 +855,7 @@
   /* invertedSolid(pz) — a WATER-SOLID vessel whose bottom layer is as hot as the water above it
    * or hotter: buoyantly unstable, so it overturns (#888). False whenever there is steam. */
   function invertedSolid(pz) {
-    return pz.m_stm <= STRATIFY.m_stm_floor_kg && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;
+    return pz.waterSolid && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;
   }
 
   /* stepPressurizer(pz, sys, dt, drivers) — call AFTER stepPlant, the same slot as the other
@@ -968,6 +982,14 @@
       var ml = (1 - Math.max(0, (pz.h_stm - hf) / hfg)) * pz.m_stm;
       pz.m_stm -= ml; pz.h_stm = hg; addPool(pz, ml, hf); rain_kgs = ml / dt;
     }
+
+    /* ---- WATER-SOLID, BY VOLUME (#856). Read HERE, where the regions fill the vessel exactly at
+     * the solved P and every kilogram of vapour (a merged pool's included, just flashed out) is in
+     * the steam region — not at the end of the step, after the merge and the relief debit. The one
+     * regime test: the flag, the relief's fluid, the mixing and the overturn all read it. ---- */
+    pz.waterSolid = !(pz.m_stm > 0 &&
+                      pz.m_stm / RHO(pz.h_stm, P) > STRATIFY.v_stm_solid_frac * V *
+                      (pz.waterSolid ? STRATIFY.solid_release : 1));
 
     /* ---- 1c. THE INTERFACE — the one calibrated constant (STRATIFY.tau_int_s). Superheated
      * steam de-superheats toward saturation, its energy into the pool (which then boils at the
@@ -1276,8 +1298,8 @@
      * (superheated when it is); a SOLID vessel offers liquid from the pool — TMI's regime for
      * 95 % of the ride (measured 2026-08-26), where the same valve passes flashing water at
      * 2-4x the steam mass flux (criticalFlux). */
-    var relief_h;
-    if (pz.m_stm > STRATIFY.m_stm_floor_kg) relief_h = pz.h_stm;
+    var relief_h, fromSteam = pz.m_stm > 0 && !pz.waterSolid;
+    if (fromSteam) relief_h = pz.h_stm;
     else if (pz.m_sat > 0) relief_h = pz.h_sat;
     else if (pz.m_sub > 0) relief_h = pz.h_sub;
     else relief_h = hg;
@@ -1403,7 +1425,7 @@
      * water overturns at the same rate (#888). ---- */
     var mix_kgs = 0, tauMix = STRATIFY.tau_mix_s;
     if (isFinite(tauMix) && tauMix > 0 && pz.m_sub > 0 && pz.m_sat > 0 &&
-        (pz.m_stm > STRATIFY.m_stm_floor_kg || invertedSolid(pz))) {
+        (!pz.waterSolid || invertedSolid(pz))) {
       var dmx = pz.m_sub * Math.min(1, dt / tauMix);
       addPool(pz, dmx, pz.h_sub); pz.m_sub -= dmx; mix_kgs = dmx / dt;
     }
@@ -1434,7 +1456,7 @@
     }
     if (relief_kgs > 0) {                                  /* relief_h was fixed in step 3 */
       var dmR = relief_kgs * dt;
-      if (pz.m_stm > STRATIFY.m_stm_floor_kg) pz.m_stm = Math.max(0, pz.m_stm - dmR);
+      if (fromSteam) pz.m_stm = Math.max(0, pz.m_stm - dmR);
       else if (pz.m_sat > 0) pz.m_sat = Math.max(0, pz.m_sat - dmR);
       else if (pz.m_sub > 0) pz.m_sub = Math.max(0, pz.m_sub - dmR);
     }
@@ -1442,14 +1464,13 @@
     /* ---- 5. THE REGIMES, THE LEVEL, THE FREEZE (D2 §25.3: transitions, not clips). ---- */
     if (pz.m_stm <= STRATIFY.m_stm_floor_kg) {
       if (pz.m_stm > 0) { addPool(pz, pz.m_stm, pz.h_stm); pz.m_stm = 0; }
-      pz.waterSolid = true;
-    } else {
-      pz.waterSolid = false;
     }
     var m_liq = pz.m_sub + pz.m_sat;
     pz.emptied = m_liq <= STRATIFY.m_liq_floor_kg;
+    /* LIQUID volume: the vapour a merged pool carries as a mixture is not level (#856) */
+    var xPool = pz.m_sat > 0 ? clip((pz.h_sat - hf) / hfg, 0, 1) : 0;
     var V_liq = (pz.m_sub > 0 ? pz.m_sub / RHO(pz.h_sub, P) : 0) +
-                (pz.m_sat > 0 ? pz.m_sat / RHO(pz.h_sat, P) : 0);
+                (pz.m_sat > 0 ? pz.m_sat * (1 - xPool) / RHO(Math.min(pz.h_sat, hf), P) : 0);
     pz.V_liq = clip(V_liq, 0, V);
     var hHi = W.h_v(W.LIMITS.TV_MAX, P);                   /* the envelope ceiling, once a step */
     if (pz.m_stm > 0 && pz.h_stm > hHi) pz.h_stm = hHi;
