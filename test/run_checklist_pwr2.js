@@ -5948,6 +5948,16 @@ if (RUN_B) {
     var b = rider(), b1 = b(130, 0.020, 493), b2 = b(5, 0.035, 494);
     ck('2mor.3 ...and when a rod moves, whatever the reading', b1.met && !b2.met, JSON.stringify([b1, b2]));
     var c = rider(), c1 = c(200, 0.035, 493);
+    /* 2mor.5: ACROSS A SAVE/LOAD (critic round 1 L1). INJECTIONS: code 5 dropped from accsRelief -> red; the served-wait seed dropped in _gradeAccs -> red. */
+    var IL = RD.InstructorLayer, IA = Object.create(IL.prototype), stL = { accs: [st.accs[j]] }, tL = 0;
+    function rideL(h, secs, v, bank) { var off = 0; for (var i = 0; i < secs * 2; i++) { tL += 0.5;
+      IA._gradeAccs(h, stL, { metadata: { sim_time: tL }, instruments: { startup_rate: v }, true_state: { startup_rate_dpm: v, control_bank_steps: bank }, control_state: { rod_groups: [{ id: 'control_rods', steps: bank }] } }); if (!h.accsState[0].met) off++; } return off; }
+    function load(h, rel) { return { accsState: h.accsState.map(function (x, i) { return IL.reliefState(x.met, rel, i); }) }; }
+    var d = {}; rideL(d, 130, 0.020, 493); rideL(d, 10, 0.035, 493);
+    var relD = JSON.parse(JSON.stringify(IL.accsRelief(d.accsState))), dn = load(d, relD), dm = load(d, relD), dold = load(d, null);
+    var offN = rideL(dn, 60, 0.035, 493); rideL(dm, 5, 0.020, 493); rideL(dm, 5, 0.020, 494); rideL(dold, 5, 0.035, 493); var oldOff = !dold.accsState[0].met; rideL(dold, 130, 0.020, 493);
+    ck('2mor.5 a save/load keeps the ticked row under its own release edge, a rod move after the load still un-ticks it, and an older save loads and ticks again',
+       offN === 0 && dn.accsState[0].met && !dm.accsState[0].met && oldOff && dold.accsState[0].met, JSON.stringify({ rel: relD, offN: offN, moved: dm.accsState[0].met, oldOff: oldOff, oldAgain: dold.accsState[0].met }));
     ck('2mor.4 ...and +0.035 never ticks it in the first place', !c1.met, JSON.stringify(c1));
   })();
 }
