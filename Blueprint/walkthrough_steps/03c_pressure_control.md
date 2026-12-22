@@ -48,7 +48,7 @@ Spray is cooler loop water showered into the steam. The steam condenses and pres
 
 ()3b. Wait until PRIMARY PRESSURE reads 2235 psi: about 4 plant-minutes.
 
-Note: The heaters stay on until you change them. Go on to the next step when Continue lights.
+Note: Pressure not climbing? Press MANUAL under HEATER again. The heaters stay on until you change them. Go on to the next step when Continue lights.
 
 Suggested time warp: 10×.
 
@@ -78,6 +78,8 @@ AUTO compares pressure with the number in the SET PZR PRESSURE box. Near that nu
 
 ()5b. Watch the SPRAY column open by itself and PRIMARY PRESSURE fall to 2215 psi or lower.
 
+Note: Spray not opening? Press AUTO under SPRAY.
+
 Background
 
 The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles about 20 psi above it, near 2205 psi, and stays there with both tools idle.
@@ -90,6 +92,8 @@ The spray shuts again before pressure reaches the setpoint. On this plant, press
 ()6a. Type 2235 in the SET PZR PRESSURE box and press Enter.
 
 ()6b. Wait until PRIMARY PRESSURE reads 2230 psi or higher: about 5 plant-minutes.
+
+Note: Pressure not climbing? Press AUTO under HEATER.
 
 Suggested time warp: 10×.
 

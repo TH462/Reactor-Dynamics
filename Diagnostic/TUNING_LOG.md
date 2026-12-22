@@ -39,6 +39,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **TRAP: a `steady` window starts at step entry, so the flat minutes before a late press count.** LOAD pressed 30 to 90 s into step 6 lit Continue in mid-shrink on 10 of 10 seeds; every typical route passed, because the scripted player presses at once. Both settle rows now grade FEED FLOW held at the NEW load's value, which is false until the press. 0 of 70 rides flash at either step (injections `level_steady_6_30`, `level_steady_6_150`).
 - **TRAP: a route that sends a clean number hides what the key sends.** MAN sends the pump speed as it stands (48 to 66 % in the first 20 s at half load), and the routes sent 50.
 - **Feed left at 450 gpm at half load, never run before:** low-level warning at 9 plant-minutes, low-low trip at 12, seeds 42 / 7 / 123.
+- **TRAP: a settle row that names the new steady value strands anyone who moves the plant again** (critic round 2, 9 of 9 rides at SG level step 5). LOAD lowered one step early settles feed at 500 gpm against a 600 gpm row. Such a row needs an `overtaken` on the quantity that sets the value (LOAD). Capping the earlier row instead was worse: 65 MW typed, feed in hand, reactor trip at 262 s. Row-by-row sweep of both legs: 13 routes and 12 injections in part I.
 - **Standalone legs** are pinned in `run_checklist_pwr2` (`STANDALONE`): no `next`, and no leg names them.
 
 ## Session log — 2026-12-21-develop-p (lane/db, #856: the Davis-Besse start after the solid-flag change)

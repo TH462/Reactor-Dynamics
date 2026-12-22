@@ -576,6 +576,16 @@ var ROUTES = {
       { id: 'typed_2200_5', kind: 'wrong value', at: '#5', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_pressure_setpoint', mpa: 15.168 } },
         { p: 'pressure_mpa', op: '>', v: 0, after_s: 180, if_row_unmet: 1, cmd: { action: 'set_pressure_setpoint', mpa: 15.031 } }] } },
+      /* a control switched off early: each row's own line is the way back (critic round 2 sweep) */
+      { id: 'heaters_off_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
+        { p: 'pressure_mpa', op: '>', v: 15.341, cmd: { action: 'set_heater', power_pct: 0 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 400, if_text: /Pressure not climbing\? Press MANUAL under HEATER again/, cmd: { action: 'set_heater', power_pct: 50 } }] } },
+      { id: 'spray_off_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 1, cmd: { action: 'set_spray', pct: 0 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 200, if_text: /Spray not opening\? Press AUTO under SPRAY/, cmd: { action: 'set_spray', auto: true } }] } },
+      { id: 'heaters_off_6', kind: 'wrong key', at: '#6', must_complete: true, set: { policy: 'when', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 300, if_text: /Pressure not climbing\? Press AUTO under HEATER/, cmd: { action: 'set_heater', auto: true } }] } },
       { id: 'rewind_mid_3', kind: 'rewind mid-step', at: '#3', must_complete: true, set: { rewind_after: 120 } },
       { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
       { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} },
@@ -610,6 +620,39 @@ var ROUTES = {
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 15, cmd: 'board_feed_man' },
         { p: 'sg_level_pct', op: '>', v: 0, after_row: 1, after_row_s: 20, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
       { id: 'auto_never', kind: 'walks away', at: '#5', want: 'trip_named', set: { policy: 'observe' } },
+      /* #878 critic round 2: an early or wrong press that leaves a healthy plant must not strand the leg */
+      { id: 'load_cut_5', kind: 'too soon', at: '#5', must_complete: true, ack_s: 60, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 90, cmd: { action: 'set_load_target', mwe: 50 } }] } },
+      { id: 'load_cut_lit_5', kind: 'too soon', at: '#5', must_complete: true, ack_s: 60, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_row: 4, after_row_s: 5, cmd: { action: 'set_load_target', mwe: 50 } }] } },
+      /* AUTO two plant-minutes late with the load already back down: the level runs on to 70 % with Continue lit */
+      { id: 'load_cut_first_5', kind: 'wrong order', at: '#5', seed: 11, must_complete: true, ack_s: 60, set: { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 130, cmd: { action: 'set_load_target', mwe: 50 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 131, cmd: { action: 'set_feed_coupled', active: true } }] } },
+      { id: 'load_65_4', kind: 'wrong value', at: '#4', must_complete: true, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 65 } }] } },
+      { id: 'auto_early_4', kind: 'too soon', at: '#4', must_complete: true, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
+        { p: 'mwe_output', op: '>', v: 58.5, then_s: 5, cmd: { action: 'set_feed_coupled', active: true } }] } },
+      { id: 'feed_matched_4', kind: 'wrong response', at: '#4', must_complete: true, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
+        { p: 'mwe_output', op: '>', v: 58.5, then_s: 10, cmd: { action: 'set_feed_pump_speed', pct: 60 } }] } },
+      /* 45 typed for 50: 6a stays unticked, so the player reads the ask again and retypes it */
+      { id: 'load_45_6', kind: 'wrong value', at: '#6', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'mwe_output', op: '>', v: 0, cmd: { action: 'set_load_target', mwe: 45 } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 180, if_row_unmet: 1, cmd: { action: 'set_load_target', mwe: 50 } },
+        { p: 'mwe_output', op: '>', v: 0, after_row: 3, cmd: { action: 'set_load_rate', mwe_per_min: 5 } }] } },
+      /* the row's own "Type 450 again" / "Type 550 again" / "Press AUTO again" line is the way back */
+      { id: 'auto_early_2', kind: 'wrong key', at: '#2', must_complete: true, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 40, cmd: { action: 'set_feed_coupled', active: true } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /Level not falling\? Type 450 again/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
+      { id: 'feed_500_early_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 62, cmd: { action: 'set_feed_pump_speed', pct: 50 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /Level not climbing\? Type 550 again/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_row: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
+      { id: 'man_again_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 20, cmd: { action: 'set_feed_pump_speed', pct: 60 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /Level not climbing\? Press AUTO again/, cmd: { action: 'set_feed_coupled', active: true } }] } },
       /* cuts feed on the swell, the mistake step 4's background names, then AUTO */
       { id: 'cut_on_swell', kind: 'wrong response', at: '#4', must_complete: true, set: { policy: 'when', on: [
         { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
@@ -1049,6 +1092,42 @@ var MUTATIONS = [
   { id: 'level_no_auto_5', leg: 'pwr_sg_level', route: 'typical', expect: 'complete',
     why: 'step 5 without its AUTO press: feed stays at 500 against 600 of steam and the plant trips',
     mutate: function (P) { var st = P.steps[4]; delete st.cmd; delete st.accs[0].cmd; P.steps.length = 5; } },
+  { id: 'level_no_relief_5', leg: 'pwr_sg_level', route: 'load_cut_5', expect: 'must_complete',
+    why: "step 5 as critic round 2 found it: LOAD lowered early settles the feed at 500 gpm and the 600 gpm row never ticks",
+    mutate: function (P) { delete P.steps[4].accs[2].overtaken; P.steps.length = 5; } },
+  { id: 'level_no_latch_5', leg: 'pwr_sg_level', route: 'load_cut_lit_5', expect: 'flash',
+    why: "step 5's feed row without its latch: LOAD lowered while Continue is lit puts it out",
+    mutate: function (P) { delete P.steps[4].accs[2].latch; P.steps.length = 5; } },
+  { id: 'level_no_level_relief_5', leg: 'pwr_sg_level', route: 'load_cut_first_5', expect: 'flash',
+    why: "step 5's level row without its relief: the level runs past 69.5 % with Continue lit and puts it out",
+    mutate: function (P) { delete P.steps[4].accs[3].overtaken; P.steps.length = 5; } },
+  { id: 'level_no_relief_65', leg: 'pwr_sg_level', route: 'load_65_4', expect: 'must_complete',
+    why: "the same feed row with 65 MW typed at step 4: feed settles near 650 gpm",
+    mutate: function (P) { delete P.steps[4].accs[2].overtaken; P.steps.length = 5; } },
+  { id: 'level_no_relief_4', leg: 'pwr_sg_level', route: 'auto_early_4', expect: 'must_complete',
+    why: "step 4's level row without its relief: AUTO pressed early holds the level above 60 % for good",
+    mutate: function (P) { delete P.steps[3].accs[2].overtaken; P.steps.length = 4; } },
+  { id: 'level_open_6', leg: 'pwr_sg_level', route: 'load_45_6', expect: 'must_complete',
+    why: "step 6a as any load under 51.5 MW: 45 ticks it, and the 500 gpm row never ticks",
+    mutate: function (P) { var e = P.steps[5].accs[0]; e.op = '<'; e.v = 51.5; delete e.tol; } },
+  { id: 'level_no_note_2', leg: 'pwr_sg_level', route: 'auto_early_2', expect: 'must_complete',
+    why: "step 2b without 'Level not falling? Type 450 again'",
+    mutate: function (P) { delete P.steps[1].accs[1].note; P.steps.length = 2; } },
+  { id: 'level_no_note_3', leg: 'pwr_sg_level', route: 'feed_500_early_3', expect: 'must_complete',
+    why: "step 3b without 'Level not climbing? Type 550 again'",
+    mutate: function (P) { delete P.steps[2].accs[1].note; P.steps.length = 3; } },
+  { id: 'level_no_note_5', leg: 'pwr_sg_level', route: 'man_again_5', expect: 'must_complete',
+    why: "step 5b without 'Level not climbing? Press AUTO again'",
+    mutate: function (P) { delete P.steps[4].accs[1].note; P.steps.length = 5; } },
+  { id: 'press_no_note_3', leg: 'pwr_pressure_control', route: 'heaters_off_3', expect: 'must_complete',
+    why: "step 3b without its way back to MANUAL",
+    mutate: function (P) { delete P.steps[2].accs[1].note; P.steps.length = 3; } },
+  { id: 'press_no_note_5', leg: 'pwr_pressure_control', route: 'spray_off_5', expect: 'must_complete',
+    why: "step 5b without 'Spray not opening?'",
+    mutate: function (P) { delete P.steps[4].accs[1].note; P.steps.length = 5; } },
+  { id: 'press_no_note_6', leg: 'pwr_pressure_control', route: 'heaters_off_6', expect: 'must_complete',
+    why: "step 6b without 'Pressure not climbing?'",
+    mutate: function (P) { delete P.steps[5].accs[1].note; } },
   { id: 'level_wait_40', leg: 'pwr_sg_level', route: 'auto_late_90', expect: 'forbid',
     why: 'step 4 graded at 40 % instead of 60: a player 90 plant-s late with AUTO lights the low-level warning',
     mutate: function (P) { P.steps[3].accs[2].v = 40.5; P.steps.length = 5; } },
