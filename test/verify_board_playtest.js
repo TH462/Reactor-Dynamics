@@ -31,7 +31,7 @@ var INJECTS = {
   sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
   cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
   plate:  { file: W, from: 'readingPlate: true', to: 'readingPlate: false' },
-  valve:  { file: W, from: "caption: 'DUMP', left: 1255", to: "caption: 'DUMP', left: 1235" },
+  valve:  { file: W, from: "caption: 'DUMP', left: 1252", to: "caption: 'DUMP', left: 1235" },
   clear:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'fillOpacity: 0.7', to: 'fillOpacity: 1' },
   cher:   { file: '/ui/diagram/board/components/comp_reactor_vessel.js', from: "R.cherG.setAttribute('opacity', String(Math.min(1, amt)));", to: "R.cherG.setAttribute('opacity', '0.02');" },
   hwmap:    { file: CD, from: 'var levelY = levelYOf(level);', to: 'var levelY = 354 - (level / 100) * 150;' },
