@@ -235,9 +235,9 @@ var CHECKS = [
      * its LOAD/OUTPUT targets moved MWe -> MW to match the OUTPUT tile and LOAD box, which print
      * "MW" (a beginner read the two as different units). Turbine card only; nothing thermal. */
     exempt: ['OUTPUT near 10 MW',
-      'Take the load down to 50 MW, then trim AVG COOLANT TEMPERATURE after it.',
-      'Take the load down to 30 MW, then trim AVG COOLANT TEMPERATURE after it.',
-      'Take the load down to 15 MW, then trim AVG COOLANT TEMPERATURE after it.',
+      'Lower the load to 50 MW, then insert rods to lower AVG COOLANT TEMPERATURE.',
+      'Lower the load to 30 MW, then insert rods to lower AVG COOLANT TEMPERATURE.',
+      'Lower the load to 15 MW, then insert rods to lower AVG COOLANT TEMPERATURE.',
       '15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.',
       'OUTPUT 75 MW', 'OUTPUT 50 MW; AVG COOLANT TEMPERATURE below 569 °F',
       'OUTPUT 30 MW; AVG COOLANT TEMPERATURE below 562 °F', 'OUTPUT 15 MW; REACTOR POWER about 11 to 16 %'],

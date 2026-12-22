@@ -4,11 +4,15 @@
 
 > Same format as `03b_hold_power.md`. Stands alone: no leg hands over to it and it hands over to none.
 
+> **#969 (2026-12-22):** the step text below was written out from the shipped pool (`ui/manual_procedures.js`)
+> after the plain-language pass (`Blueprint/RULINGS.md`, `CHECKLIST_WRITING_GUIDE.md` §5 W8). Older step numbers
+> and wording in the records at the end are in git history.
+
 ---
 
-1. Take the feed pumps in hand and match feed to steam.
+1. Control the feed pumps by hand and match feed to steam.
 
-*First hold the level still by hand. Then you can move it.*
+*First hold the level still by hand. Then you can change it.*
 
 ()1a. Press MAN on the SG FEED card.
 
@@ -16,104 +20,133 @@
 
 Note: The box starts at whatever the pumps were doing when you pressed MAN, so it may not read 500.
 
+Suggested time warp: 1×.
+
 Background
 
-Water goes into the steam generator as feed and leaves as steam. Level is what is left over. When FEED FLOW equals STEAM FLOW, the level holds still, whatever level that is.
+The steam generator is a boiler. Water goes in as feed and leaves as steam, and the level shows how much is left inside. When FEED FLOW equals STEAM FLOW, the level holds still, whatever that level is.
+
+[HIGHLIGHTED: SG Feed MAN, SG Feed Rate (pulsing); Feed Pumps, Feed Flow, Steam Flow (steady)]
 
 
 2. Feed less and let the level fall.
 
-*A small mismatch adds up.*
+*A small difference between the flows adds up.*
 
 ()2a. Type 450 in the SG FEED box and press Enter.
 
+Suggested time warp: 1×.
+
 ()2b. Wait until STEAM GENERATOR LEVEL reads 60 % or lower: about 2 plant-minutes.
 
-Note: Level not falling? Type 450 again.
-
 Suggested time warp: 5×.
+
+Note: If the level is not falling, type 450 again.
 
 Background
 
 You are 50 gpm short, so the level falls about 4 points a plant-minute. A low level trips the reactor (an automatic shutdown) at 17 %, because the steam generator is what carries the core heat away.
 
+[HIGHLIGHTED: SG Feed Rate (pulsing); SG Level, Feed Flow, Steam Flow (steady)]
 
-3. Feed more to bring it back, then stop it at 65 %.
 
-*More feed fills it. Matched feed holds it.*
+3. Feed more to raise the level, then stop it at 65 %.
+
+*More feed raises the level. Matched feed holds it still.*
 
 ()3a. Type 550 in the SG FEED box and press Enter.
 
-()3b. Wait until STEAM GENERATOR LEVEL reads 65 %: about 2 plant-minutes.
+Suggested time warp: 1×.
 
-Note: Level not climbing? Type 550 again.
+()3b. Wait until STEAM GENERATOR LEVEL reads 65 %: about 2 plant-minutes.
 
 Suggested time warp: 5×.
 
-()3c. Type 500 and press Enter. The level stops climbing once FEED FLOW settles.
+Note: If the level is not rising, type 550 again.
 
-Note: A level near 70 % is fine. The Steam Generator Level High alarm lights at 75 %: if it does, type 450 until the level is back near 65 %, then 500.
+()3c. Type 500 and press Enter. The level stops rising once FEED FLOW settles.
+
+Suggested time warp: 1×.
+
+Note: A level near 70 % is fine. If the level reaches 75 %, an alarm lights: Steam Generator Level High. Type 450 until the level is back near 65 %, then 500.
 
 Background
 
-Extra feed raises the level, but putting it back to 500 is what stops it. Match the flows first, then ask whether the level is where you want it.
+Extra feed raises the level. Setting the feed back to 500 is what stops the rise. Match the flows first, then check whether the level is where you want it.
+
+[HIGHLIGHTED: SG Feed Rate (pulsing); SG Level, Feed Flow, Steam Flow (steady)]
 
 
-4. Raise the load and watch the level go the wrong way first.
+4. Raise the load and watch the level gauge go the wrong way first.
 
-*The gauge shows froth before it shows water.*
+*At first the gauge shows the extra bubbles, not the amount of water.*
 
 ()4a. Type 30 in the RATE box on the TURBINE-GENERATOR card and press Enter.
 
 ()4b. Type 60 in the LOAD box and press Enter. Leave the feed alone and watch STEAM GENERATOR LEVEL: it rises a point or two for about half a plant-minute.
 
-Note: The SG Level line on the chart is the true water level. It falls while the gauge climbs.
+Note: The SG Level line on the chart is the true water level. It falls while the gauge rises.
 
 ()4c. Now watch it fall. Wait until STEAM GENERATOR LEVEL reads 60 % or lower, then go straight on to the next step.
 
 Note: With STEAM FLOW at 600 gpm and FEED FLOW left at 500, the level drops about 9 points a plant-minute. Left alone, the reactor trips about 6 plant-minutes after the load change.
 
+Suggested time warp: 1×.
+
 Background
 
-More steam drawn lowers the pressure in the steam generator. The boiling water froths up and the level gauge climbs, though there is less water inside. That is swell. A minute later the missing water shows and the level drops fast. An operator who cuts feed on the swell makes the drop worse.
+The turbine draws more steam, which lowers the pressure in the steam generator. More steam bubbles form in the boiling water and take up room, so the level gauge rises even though there is less water inside. Operators call this swell. Within a plant-minute the missing water shows and the level drops fast. If you cut the feed while the gauge rises, the drop is worse.
+
+[HIGHLIGHTED: Load Rate, Load Setpoint (pulsing); Turbine Load, SG Level, Feed Flow, Steam Flow (steady)]
 
 
-5. Give the feed pumps back to AUTO.
+5. Switch the feed pumps back to AUTO.
 
-*AUTO does what you did, sooner.*
+*AUTO does the same job you did, but sooner.*
 
 ()5a. Press AUTO on the SG FEED card. The level keeps falling until you do.
 
-()5b. Watch FEED FLOW jump above 600 gpm and ease back as the level recovers. Wait until STEAM GENERATOR LEVEL settles near 65 %: about 3 plant-minutes. It may reach 69 % first and ease back.
+Suggested time warp: 1×.
 
-Note: Level not climbing? Press AUTO again.
-
-Suggested time warp: 5×.
-
-Background
-
-AUTO watches three things: level, steam flow and feed flow. It matches feed to steam at once, then adds a little more to win back the lost level. It leans on the two flows, so swell does not fool it.
-
-
-6. Lower the load and leave AUTO to it.
-
-*Same kind of load change, no hands on the feed.*
-
-()6a. Type 50 in the LOAD box and press Enter. Watch STEAM GENERATOR LEVEL dip about 3 points.
-
-Note: On the chart, the true level climbs while the gauge dips.
-
-()6b. The level climbs back. Wait until it settles near 65 % and FEED FLOW holds near 500 gpm: about 4 plant-minutes.
-
-Note: The count runs while FEED FLOW reads 480 to 520 gpm. Level stuck away from 65 %? Press AUTO again.
+()5b. Watch FEED FLOW jump above 600 gpm, then fall back as the level recovers. Wait until STEAM GENERATOR LEVEL settles near 65 %: about 3 plant-minutes. It may reach 69 % first and then fall back.
 
 Suggested time warp: 5×.
 
-()6c. Type 5 in the RATE box and press Enter. That is where it started.
+Note: If the level is not rising, press AUTO again.
 
 Background
 
-This is the same trick backwards. Less steam drawn raises the pressure, the froth collapses and the gauge dips, though the water has not gone anywhere. That is shrink. AUTO cuts the feed to match and the level comes back.
+AUTO watches three things: level, steam flow and feed flow. It matches feed to steam at once, then adds a little more to bring the level back. It depends mostly on the two flows, so a false rise in the level does not mislead it.
+
+[HIGHLIGHTED: SG Feed AUTO (pulsing); Feed Pumps, SG Level, Feed Flow, Steam Flow (steady)]
+
+
+6. Lower the load and let AUTO control the feed.
+
+*This is the same kind of load change, but this time AUTO controls the feed.*
+
+()6a. Type 50 in the LOAD box and press Enter. Watch STEAM GENERATOR LEVEL fall about 3 points.
+
+Suggested time warp: 1×.
+
+Note: On the chart, the true level rises while the gauge falls.
+
+()6b. The level then rises again. Wait until it settles near 65 % and FEED FLOW holds near 500 gpm: about 4 plant-minutes.
+
+Suggested time warp: 5×.
+
+Note: The count runs while FEED FLOW reads 480 to 520 gpm. If the level stays away from 65 %, press AUTO again.
+
+()6c. Type 5 in the RATE box and press Enter. That is the rate it had at the start.
+
+Suggested time warp: 1×.
+
+Background
+
+This is the same effect in reverse. The turbine draws less steam, so pressure in the steam generator rises. The bubbles collapse and the gauge falls, even though the water is still there. Operators call this shrink. AUTO lowers the feed to match, and the level comes back.
+
+[HIGHLIGHTED: Load Setpoint, Load Rate (pulsing); Turbine Load, SG Level, Feed Flow, Steam Flow (steady)]
+
 
 ---
 
