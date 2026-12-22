@@ -900,7 +900,7 @@ The one third is a fixed efficiency, 100 MWe from 300 MWt. A disconnected or tri
 
 ## 10.0 Instruments — the layer between truth and you
 
-This is the part of the model the whole trainer is built around. **Trips, alarms, automatic actuations, scenario triggers and every gauge read instruments — never true state.**
+**Reactor trips, alarms and nearly every automatic action read instruments, not true state.** §11.0 lists the exceptions.
 
 ### 10.1 What an instrument does to a value
 
@@ -980,7 +980,7 @@ Source range (counts/s) and intermediate range (chamber amps) carry their lag an
 
 ### 10.7 RCS loop flow — and why the trip that reads it changed
 
-Until 2026-07-29 the **low-flow reactor trip read true flow**, because no flow instrument had ever been built. It was the last exception in the plant, and it meant the single most safety-significant trip could not lag, could not drift, and could not be fooled — so it could not be *taught*. It now reads `loop_flow`, an ordinary instrument with lag and injectable failures, and **there is no exception left**: every trip and actuation on this plant reads an indication.
+Until 2026-07-29 the **low-flow reactor trip read true flow**, because no flow instrument had ever been built. It was the last reactor trip that did, and it meant the single most safety-significant trip could not lag, could not drift, and could not be fooled — so it could not be *taught*. It now reads `loop_flow`, an ordinary instrument with lag and injectable failures, and **every reactor trip on this plant now reads an indication**.
 
 **RCS Loop Flow** is modelled on the real measurement: **elbow taps** on the crossover-leg 90° elbow, reading the differential pressure between the inner and outer radius of the bend, with ΔP ∝ flow². Nothing is inserted into the flow path. Real accuracy figures for this channel are ±10 % absolute, with trip-point repeatability around ±1 %.
 
@@ -1040,7 +1040,7 @@ The **PZR PRESS** gauge sits still. **PORV OPEN never annunciates**, because the
 
 ## 11.0 What reads a gauge, and what does not
 
-Automatic protection acts on the gauges. Trips, safety injection, isolations and the automatic lift of the pressurizer relief valve all read instruments, so a failed instrument fools them. The code safety valves are springs: they lift on the real pressure, and no failed gauge changes that.
+Almost all automatic protection acts on the gauges. Reactor trips, safety injection, isolations and the automatic lift of the pressurizer relief valve read instruments, so a failed instrument fools them. Three things act on the real condition, and no failed gauge changes them: the code safety valves, which are springs; the turbine trip on low condenser vacuum, which is a mechanical diaphragm; and the interlock that shuts the steam dumps when the condenser is lost.
 
 Setpoints are listed in `09_SETPOINTS_LIMITS.md`.
 
