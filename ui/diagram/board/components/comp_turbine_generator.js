@@ -61,12 +61,21 @@
     /* THE MOTION. The shaft lies across the picture, so a turning blade row is seen edge-on and its blades pass straight
      * down the row. Each row is a light strip; the dark gaps between its blades scroll down it, each row a third of a
      * pitch on from the last, so the gaps sweep across the rotor (half a pitch read as a checkerboard). One path carries
-     * every gap, so the whole rotor is ONE animated element. The gaps lean, as blades do. */
-    var gaps = '';
-    ROWS.forEach(function (r, i) {
-      for (var y = cy - r[1] - 2 * PITCH + (i % 3) * PITCH / 3; y <= cy + r[1] + 4; y += PITCH) gaps += 'M' + (r[0] - 7) + ',' + (y - 3) + ' l14,6 ';
-    });
-    var bladeScroll = h('g', null, h('path', { d: gaps, fill: 'none', stroke: '#22303a', strokeWidth: 5 }));
+     * every gap, so the whole rotor is ONE animated element. The gaps lean, as blades do.
+     * Turning, a row needs a gap in hand above its strip, which the clip hides. The walkthrough outline copies a still
+     * machine without its clips, so a stopped rotor is given only the gaps that lie inside the strips. */
+    function gapPath(turning) {
+      var d = '';
+      ROWS.forEach(function (r, i) {
+        for (var y = cy - r[1] - 2 * PITCH + (i % 3) * PITCH / 3; y <= cy + r[1] + 4; y += PITCH) {
+          if (turning || Math.abs(y - cy) <= r[1] - 5) d += 'M' + (r[0] - 7) + ',' + (y - 3) + ' l14,6 ';
+        }
+      });
+      return d;
+    }
+    var GAPS_ON = gapPath(true), GAPS_OFF = gapPath(false);
+    var gapsEl = h('path', { d: GAPS_OFF, fill: 'none', stroke: '#22303a', strokeWidth: 5 });
+    var bladeScroll = h('g', null, gapsEl);
     var bladeStrips = h('g', { fill: BLADE_OFF }, ROWS.map(function (r) { return h('rect', { x: r[0] - HALF_W, y: cy - r[1], width: 2 * HALF_W, height: 2 * r[1] }); }));
     var bladeEdges = h('g', { fill: 'none', stroke: EDGE, strokeWidth: 1.6 }, ROWS.map(function (r) { return h('rect', { x: r[0] - HALF_W, y: cy - r[1], width: 2 * HALF_W, height: 2 * r[1], rx: 1 }); }));
 
@@ -138,7 +147,7 @@
     function setScroll(el, name, sym, dur) {
       if (dur > 0) {
         el.__animRate = 1 / dur;   // speed as a rate on the shared clock (std_pipe tickAnimations), never a new duration
-        el.__animSym = sym;   // how often the art repeats per cycle (std_pipe step cap)
+        el.__animSym = sym;   // repeats per cycle for the std_pipe step cap
         if (!el.__bdAnim) { el.style.animation = name + ' 1s linear infinite'; el.__bdAnim = true; }
       } else if (el.__bdAnim) { el.style.animation = ''; el.__bdAnim = false; }
     }
@@ -162,6 +171,8 @@
 
       if (spinDur !== lastDur) {
         lastDur = spinDur;
+        // The bars repeat twice per cycle (travel 30, pitch 15). The blades repeat once (travel 24 = PITCH); 2 is kept for
+        // them on purpose, because it holds a slow machine's step to 0.125 of a pitch, under the third the rows are staggered by.
         setScroll(bladeScroll, 'tgScrollBlade', 2, spinDur);
         setScroll(genScroll, 'tgScrollGen', 2, spinDur);
       }
@@ -177,6 +188,7 @@
       // vanishes immediately but the shaft is still turning through the coastdown.
       if (spinning !== lastSpin) {
         lastSpin = spinning;
+        gapsEl.setAttribute('d', spinning ? GAPS_ON : GAPS_OFF);
         bladeStrips.setAttribute('fill', spinning ? BLADE_ON : BLADE_OFF);
         statorG.setAttribute('fill', spinning ? COPPER_ON : COPPER_OFF);
         genScroll.setAttribute('fill', spinning ? BAR_ON : BAR_OFF);
