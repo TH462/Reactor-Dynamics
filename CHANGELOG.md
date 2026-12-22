@@ -176,6 +176,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The PWR free-play strip chart starts with net reactivity on it**, beside Turbine Load, Reactor Power and Tavg (owner 2026-12-18). `PROFILES.pwr.defaultSeries` in `ui/app.js`; walkthrough presets unchanged. MEASURED: `?engine=pwr2&mmode=free` opens with mwe, power, rho, tavg.
 - **Feedback reports keep the whole session: 8 plant-hours at 1× (was 4), under a 4 MB upload cap (was 2 MB).** `ui/diag_recorder.js` MAX_SAMPLES 14,400 -> 28,800; `worker/src/index.js` MAX_BUNDLE_BYTES and `site/telemetry.js` WIRE_CAP 2 -> 4 MB. MEASURED (`run_diag_bundle` TR-10): a full 28,800-row 14-field PWR2 ring gzips to 3,162 KB, 77 % of the cap; unrounded it is still over (6,789 KB), so the defect check stays live. The Worker was deployed 2026-12-18 (version 6db69263, `verify_worker_deploy` PASS) before this client change ships. Owner: "sends the whole recording instead of cutting it off" / "We might want to increase the public feedback limit as well."
 
+### Changed — the stuck relief valve's severity now works, and the TMI-2 meltdown walkthrough uses it (2026-11-13) — shipped in 1.9.0
+
+_Filed here 2026-12-21: this entry sat inside the instructions at the top of the file. The 1.9.0 section is sealed as published._
+
+- **`stuck_porv_open` severity is the stuck fraction** of one valve's area (#408's ruled meaning). The PWR2 plant ignored it and always stuck the valve fully open. No severity is still fully stuck, so every existing scenario is unchanged.
+- **The meltdown walkthrough sticks the valve 75 % open and keeps the accumulators in service.** Its "close the accumulator valve" step is replaced by AUTO on the steam dump, which holds steam pressure once the turbine is tripped. Measured on the typical route: pumps off at 66 plant-min, 1200 °F (648.9 °C) 15.5 min later, damage latch 34.7 min later, accumulators at 83 % (101 plant-min to that point; about 136 with the recovery steps added later the same day).
+- **Why:** the pressure dip that made the accumulators re-wet the core was the steam dump in average-temperature mode reading a superheated hot leg and blowing the steam generator down (901 → 397 psi (6.21 → 2.74 MPa) in five plant-min), not the leak.
+- **Known understatement:** at 36 % stuck (TMI-2's valve size for this plant's power, by a figure quoted to us and not yet opened), pressure holds near 1025 psi (7.07 MPa) as in 1979 but the cladding stalls at 1450–1620 °F (790–880 °C). 75 % is the smallest measured fraction that reaches damage.
+
 ## [Alpha 1.11.2] — 2026-12-18
 
 ### Changed — Atomic Sandbox v0.2.0 (site, 2026-12-17)
@@ -964,13 +973,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - `lab/` replaced with the Project_Gadget interim build ib-9 (tag `ib-9`, 071f08d2, TH462/RD-Atomic-Sandbox; `npm run build`), copied as built: 6 assets, 2.2 MB. Old hashed assets removed. No network calls in the bundle. Still behind the preview-stage `lab` flag; not in the offline download. Website-only: no version bump.
 
 ## [Alpha 1.9.0] — 2026-11-28
-
-### Changed — the stuck relief valve's severity now works, and the TMI-2 meltdown walkthrough uses it (2026-11-13)
-
-- **`stuck_porv_open` severity is the stuck fraction** of one valve's area (#408's ruled meaning). The PWR2 plant ignored it and always stuck the valve fully open. No severity is still fully stuck, so every existing scenario is unchanged.
-- **The meltdown walkthrough sticks the valve 75 % open and keeps the accumulators in service.** Its "close the accumulator valve" step is replaced by AUTO on the steam dump, which holds steam pressure once the turbine is tripped. Measured on the typical route: pumps off at 66 plant-min, 1200 °F (648.9 °C) 15.5 min later, damage latch 34.7 min later, accumulators at 83 % (101 plant-min to that point; about 136 with the recovery steps added later the same day).
-- **Why:** the pressure dip that made the accumulators re-wet the core was the steam dump in average-temperature mode reading a superheated hot leg and blowing the steam generator down (901 → 397 psi (6.21 → 2.74 MPa) in five plant-min), not the leak.
-- **Known understatement:** at 36 % stuck (TMI-2's valve size for this plant's power, by a figure quoted to us and not yet opened), pressure holds near 1025 psi (7.07 MPa) as in 1979 but the cladding stalls at 1450–1620 °F (790–880 °C). 75 % is the smallest measured fraction that reaches damage.
 
 ### Changed — Atomic Sandbox latest develop build (site)
 
