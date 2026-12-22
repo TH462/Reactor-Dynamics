@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-21-develop-m (lane/fill, #856: the pressurizer cold fill)
+
+- **Re-measured** (engine-direct, `cold_shutdown`, charging max, letdown shut, heaters and spray manual 0): 362.6 -> 27.7 psia (2.50 -> 0.19 MPa) as level rises 25 -> 95 %; solid first declared at 95.15 %, 349 flag changes, level 100 % for 330 s while 900 lbm (408 kg) more went in.
+- **Threshold, fixed.** `STRATIFY.v_stm_solid_frac` 0.1 % of vessel volume, read once per step at the solved P. `m_stm_floor_kg` 0.5 stays, as a numerical floor only. After: solid at 99.92 %, 1 flag change, same time within 2 s at dt 0.005-0.25 s; vessel mass and energy close to round-off across the merge, cold and `hot_shutdown`.
+- **"1 flag change" is the cold fill only.** Critic, stuck relief valve with injection off, 3600 s at dt 0.02 s: 1 -> 1103 changes (level 99.80-99.92 %), relief 3971 -> 3969 kg, final pressure 896.5 psia (6.18 MPa) both. Boiling refills the band and relief empties it. Nothing displays the flag today; a consumer that does needs a time filter.
+- **TRAP: making the merge floor itself a volume was built and rejected.** A few grams of steam over 3,000 kg of saturated pool is too stiff for the explicit interface step: 30 psi (0.20 MPa) steps at dt 0.02 s, and the solve lost its root at 0.1 s. Below 0.5 kg the pool must carry the vapour as a mixture, which the solve handles implicitly.
+- **Collapse, diagnosed, NOT changed.** The cause is the bottom layer mixing into the pool (`tau_mix_s` 600, owner-ruled 2026-09-25, unsourced), which subcools the pool so it condenses steam. One variable at a time, pressure at 600 s from 362.6: shipped 203 psia (1.40 MPa); mixing off **405 (2.79), rising to the 425 psia (2.93 MPa) LTOP lift band at 691 s**; no shell metal 193 (1.33). `tau_int_s` is not it: 3 / 30 / 300 s give 204 / 203 / 218. `tau_mix_s` 300 / 1200 / 3600 / 7200 give 146 / 268 / 346 / 373 (1.01 / 1.85 / 2.39 / 2.57 MPa); every finite value still falls in the end.
+- 600 s was chosen on a hot insurge 63.5 °F (35.3 °C) subcooled; here the layer is up to 310 °F (172 °C) colder than the pool, far more stable, and the rate does not know it. No mixing rate, and no cold-fill pressure trace, in any lane's corpus. *(OWNER RULING, 2026-12-21: "A" — of three options on #856, keep 600 s everywhere)*: the pressure fall on a cold fill is accepted, not a defect to refile.
+- Gates: the touched `--only` set green at baseline; two reds already tracked (`run_checklist_pwr2_b`, `run_walkthrough_routes_g`, #950).
+
 ## Session log — 2026-12-21-develop-h (lane/rhr, #864 RHR exchanger size; the lost clock-drop reason)
 
 - **RHR UA 204.08 -> 150.4 kW/K, both trains** (WTSM 5.1 §5.1.4.1, ML11223A219: 350 -> 140 °F (176.7 -> 60 °C) within 16 h). Oversized by an unsourced ×2, a recalled 0.4 % decay fraction (the plant's ladder: 0.698 % at 20 h) and a pre-#860 pump heat. Full open from 250 °F (121.1 °C): -838 -> -641 °F/hr (-466 -> -356 °C/hr), and over 100 °F/hr there is prototypical: the limit is the operator's throttle.

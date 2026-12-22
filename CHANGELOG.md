@@ -43,6 +43,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **The pressurizer reads full, and goes water-solid, only when it is full** (#856, first half). "Solid" was a steam MASS under 0.5 kg; at 28 psia (0.19 MPa) that is 11 % of the vessel. It is now under 0.1 % of the vessel's VOLUME, released at 0.2 %, and vapour carried in the pool no longer counts as level. MEASURED engine-direct, `cold_shutdown`, charging max, letdown shut: first solid at 95.15 % level -> 99.92 %; flag changes 349 -> 1; level reading 100 % with over 1 % vapour left 330 s and 900 lbm (408 kg) -> none. PORV lift 2497 -> 2503 s. The hot fill is unchanged. While steam space remains, an open relief valve passes steam. The pressure FALL on a cold fill is unchanged: see TUNING_LOG 2026-12-21-develop-m.
+
 ## [Alpha 1.11.3-rc23] — 2026-12-21
 
 - **The reason the clock dropped is no longer lost** when two plant updates land before one screen paint. `speed_snap` rides a single broadcast and `syncSpeedUI` read it off the painted snapshot, so a slow machine could fall to 1× with no toast, flash or line under the speed bar (CI run 50926719343, shard 10, `verify_e2e_ui` #710 fixture). `render()` now latches it with the broadcast and the paint spends it once; a reason from before a Rewind, Reset or load is dropped. The fixture sends two broadcasts in one task: red before, green after.
