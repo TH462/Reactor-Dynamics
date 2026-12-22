@@ -5505,6 +5505,7 @@
       /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
       imrr1gwi93j: { props: { top: 422 } },
       imsgt8to27x: { props: { height: 40 } },   // the STEAM tile's box, one reading since its temperature left (DOC_REMOVE)
+      steamGenerator: { props: { readingPlate: true } },   // the backing for the two readings inside it
       imsgt98wjjc: { props: { left: 1088, top: 283 } },   // inside the SG, over bdSgPress (owner, 2026-12-22)
       imrpk3wvydp: { props: { top: 275, height: 85 } },
       imrpny66npx: { props: { top: 275, height: 85 } },

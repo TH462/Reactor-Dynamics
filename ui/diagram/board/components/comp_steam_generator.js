@@ -5,6 +5,7 @@
  * design upgraded versions of the major components"): a recirculating steam generator in section, with its
  * dryers, separators, shroud, feed ring, support plates and channel head.
  * update({ power, level, boil, temp, showFlow, glow, thot, tcold, hotVoid, coldVoid, simTime, feedC })
+ *   cfg.readingPlate  the board writes the steam temperature and pressure in the dome: draw their backing plate
  *   feedC  feedwater temperature, degC: the feed ring's colour. Without it the ring is bare steel.
  */
 (function () {
@@ -170,7 +171,7 @@
     // ---- secondary-side internals (static) ----
     function bar(x, y, w, hh, f, rx) { return h('rect', { x: x, y: y, width: w, height: hh, fill: f, stroke: EDGE, strokeWidth: 0.8, rx: rx || 0 }); }
     function wire(d, c, w) { return h('path', { d: d, fill: 'none', stroke: c, strokeWidth: w, strokeLinecap: 'round', strokeLinejoin: 'round' }); }
-    // dryer bank under the outlet. The board writes the steam temperature and pressure in the dome BELOW it: nothing else goes there.
+    // dryer bank under the outlet. The board writes the steam temperature and pressure in the dome BELOW it, on the plate.
     var chev = '';
     for (var ci = 0; ci < 7; ci++) chev += 'M' + (156 + ci * 18) + ',60 l7,9 l-7,9 ';
     var dryers = h('g', null, wire(chev, STEEL, 3.2), bar(146, 54, 128, 4, STEEL2));
@@ -183,7 +184,7 @@
       }),
       wire(shroudD, EDGE, 5), wire(shroudD, STEEL, 2.8));
     // feed ring in section, and its inlet stub
-    var feedRing = h('g', { fill: STEEL2, stroke: EDGE, strokeWidth: 1.4 }, h('rect', { x: 286, y: 263.5, width: 24, height: 11 }),
+    var feedRing = h('g', { 'data-role': 'sg-feed-ring', fill: STEEL2, stroke: EDGE, strokeWidth: 1.4 }, h('rect', { x: 286, y: 263.5, width: 24, height: 11 }),
       [131, 289].map(function (x) { return h('circle', { cx: x, cy: 269, r: 7 }); }));
 
     var bubbleGroup = h('g', { clipPath: 'url(#' + ids.waterclip + ')' });
@@ -266,7 +267,7 @@
       h('rect', { x: 198, y: 24, width: 24, height: 34, rx: 2, fill: STEEL2, stroke: EDGE, strokeWidth: 1.4 }),   // steam outlet nozzle
       h('path', { d: outer, fill: CUT, stroke: CUTHI, strokeWidth: 1.8 }),
       h('path', { d: inner, fill: INNER, stroke: EDGE, strokeWidth: 2 }),
-      h('g', { clipPath: 'url(#' + ids.clip + ')' }, steamRect, waterRect,
+      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, steamRect, waterRect,
         hotcRect, coldcRect,
         h('rect', { x: 206, y: tubeSheetY + 10, width: 8, height: 100, fill: CUTHI, stroke: EDGE, strokeWidth: 1.4 })),
       dryers,
@@ -287,7 +288,11 @@
       h('g', { clipPath: 'url(#' + ids.clip + ')' }, bubbleGroup),
       internals, feedRing,
       // the water line is drawn after every internal and every bubble, so nothing hides the level
-      h('g', { clipPath: 'url(#' + ids.clip + ')' }, surfLine),
+      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, surfLine),
+      /* ...except this: water rises behind the two readings (87 % wide, 25 min into a tube rupture), and green digits on
+       * green water with the line through them cannot be read. Always drawn, so nothing pops in with the level,
+       * and wide enough for the pressure reading's HI flag. */
+      cfg.readingPlate ? h('rect', { 'data-role': 'sg-plate', x: 142, y: 82, width: 141, height: 67, fill: INNER }) : null,
       h('circle', { cx: 310, cy: 269, r: 0.75, fill: 'none', 'data-port': 'fw-in', 'data-fluid': 'coolWater', 'data-dir': 'right', 'data-size': 'medium', 'data-out': '0' }),
       h('circle', { cx: 210, cy: 55, r: 0.75, fill: 'none', 'data-port': 'steam-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '1' }),
       hotNoz, coldNoz, nozWalls,
