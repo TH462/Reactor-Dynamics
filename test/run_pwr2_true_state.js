@@ -753,6 +753,19 @@ function runSuite(TS, rec, quiet) {
      'hot leg voided to ' + tsCV.primary_void_fraction.toFixed(3) +
      ' while the cold leg stays at ' + tsCV.cold_leg_void_fraction.toFixed(3));
 
+  /* THE BOTTOM OF THE VESSEL (2026-12-22): each of the two reads its OWN node. One node voided at a time, the other left as
+   * it stands, so a field that echoes a neighbour reddens. */
+  function voidOnly(id) {
+    var sy = JSON.parse(JSON.stringify(B.sys));
+    sy.nodes.forEach(function (n) { if (n.id === id) n.h = 0.5 * (RD.water.h_f(sy.P) + RD.water.h_g(sy.P)); });
+    var t = TS.buildTrueState({ sys: sy }), want = RD.water.voidFraction(0.5 * (RD.water.h_f(sy.P) + RD.water.h_g(sy.P)), sy.P);
+    return { lp: t.lower_plenum_void_fraction, dc: t.downcomer_void_fraction, core: t.core_void_fraction, want: want };
+  }
+  var vLp = voidOnly('lower_plenum'), vDc = voidOnly('downcomer'), vCo = voidOnly('core');
+  ck('the lower plenum and the downcomer publish their own void, each from its own node',
+     vLp.lp === vLp.want && vLp.want > 0.5 && vLp.dc < 0.01 && vDc.dc === vDc.want && vDc.lp < 0.01 && vCo.lp < 0.01 && vCo.dc < 0.01,
+     JSON.stringify([vLp, vDc, vCo]));
+
   /* ---- WHICH SIDE OF THE VALIDATED RANGE (#516 item 9) --------------------------------------
    * Layer 0 carries a SOURCED ideal-gas branch above IAPWS-95's 1000 degC limit so the
    * core-damage chain can run to its own end. That branch is DECLARED, not validated, and the
@@ -953,6 +966,10 @@ runSuite(TS, rec, false);
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
 
 var MUTATIONS = [
+  ['the lower plenum void echoes the core (the vessel would drain with the core)',
+   "nodeAlpha(nd, sys.P, 'lower_plenum'));", "nodeAlpha(nd, sys.P, 'core'));"],
+  ['the downcomer void echoes the lower plenum (a refill would not show)',
+   "nodeAlpha(nd, sys.P, 'downcomer'));", "nodeAlpha(nd, sys.P, 'lower_plenum'));"],
   /* #516 item 7: the cold-leg void becomes a second copy of the hot leg's, so the two legs stop
    * being distinguishable in the one quantity that still separates them once the loop is
    * saturated and temperature no longer can. */

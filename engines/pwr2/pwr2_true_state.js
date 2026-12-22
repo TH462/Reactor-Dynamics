@@ -221,6 +221,11 @@
      * against cold 0.516 at 600 s) while reading the same temperature to the decimal. The
      * information moved out of temperature and into void, and only the hot leg published it. */
     put('cold_leg_void_fraction', nodeAlpha(nd, sys.P, 'cold_leg'));
+    /* THE BOTTOM OF THE VESSEL (owner, 2026-12-22: "We should add bottom of the vessel able to drain."). Display only: nothing
+     * in the plant reads these two. The downcomer has its own because it parts from the core on a refill: MEASURED, large
+     * break at 300 s, downcomer 0.06 and lower plenum 0.00 under a core at 0.88. */
+    put('lower_plenum_void_fraction', nodeAlpha(nd, sys.P, 'lower_plenum'));
+    put('downcomer_void_fraction',    nodeAlpha(nd, sys.P, 'downcomer'));
     /* #517 — HOW DRY. `core_void_fraction` clips at 1, so from the moment the core goes fully
      * void it is a constant and the board can no longer distinguish a core that has just dried
      * out from one 131 degC into superheat. Measured, 5 cm2 unmitigated break: void hits 1.0 at
