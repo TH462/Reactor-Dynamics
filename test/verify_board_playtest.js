@@ -35,6 +35,7 @@ var INJECTS = {
   sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
   cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
   plate:  { file: W, from: 'readingPlate: true', to: 'readingPlate: false' },
+  cavpose: { file: '/ui/diagram/board/std_pipe.js', from: ' + 2 * Math.ceil(Math.max(0, -r.delay) / r.dur)', to: '' },
   valve:  { file: W, from: "caption: 'DUMP', left: 1252", to: "caption: 'DUMP', left: 1235" },
   clear:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'fillOpacity: 0.7', to: 'fillOpacity: 1' },
   cher:   { file: '/ui/diagram/board/components/comp_reactor_vessel.js', from: "R.cherG.setAttribute('opacity', String(Math.min(1, amt)));", to: "R.cherG.setAttribute('opacity', '0.02');" },
@@ -289,6 +290,19 @@ function gradeHotwell(at, h, full) {
       ck(at + 'the core glows blue: at 30 % power inside it, more at 100 %, and then past the vessel wall',
 (function () { var up = function (p, i) { return ch[p][i][2] - ch[0][i][2]; }; return up(30, 0) >= 6 && up(100, 0) >= up(30, 0) + 15 && up(100, 1) >= 15; })(), JSON.stringify(ch));
       ck(at + 'and only round the core: the two heads keep their colour', REST.every(function (g, i) { return far(ch[100][i + 2], ch[0][i + 2]) <= 12; }), JSON.stringify([ch[0].slice(2), ch[100].slice(2)]));
+
+      /* cavitation bubbles on the LIVE board in the slow-computer drawing mode (std_pipe paint mode): three rings, always at three
+       * different points of their path. MEASURED before the fix: a ring with a negative delay stood at full size for a third of its cycle. */
+      if (vp[0] === 1600) {
+        var pc = await ctx.browser().newPage({ viewport: { width: vp[0], height: vp[1] } }); await pc.goto(base); await pc.waitForSelector('#mainMenuBtn'); await pc.waitForTimeout(1500); await pc.keyboard.press('Escape');
+        await pc.evaluate(function () {
+          var o = RD.PwrBoard.render; RD.PwrBoard.render = function (s) { s = JSON.parse(JSON.stringify(s)); s.true_state.rcp_cavitation_frac = 1; s.true_state.rcp_cavitating = true; s.true_state.cold_leg_void_fraction = 0.3; return o.call(this, s); };
+          window.StdPipe._forcePaintLock(); var v = RD.__dev.service(); if (!v.running) v.start(); });
+        await pc.waitForTimeout(1500); var cr = [];
+        for (var ci = 0; ci < 12; ci++) { cr.push(await pc.evaluate(function () { return [].map.call(document.querySelectorAll('[data-item="imrobpq4a70"] [data-pump-cav]'), function (g) { var m = (getComputedStyle(g).transform.match(/-?[\d.]+/g) || [1, 0]); return g.style.display === 'none' ? 0 : +Math.hypot(+m[0], +m[1]).toFixed(2); }); })); await pc.waitForTimeout(130); }
+        await pc.close();
+        ck(at + 'pump cavitation bubbles stream from the eye to the rim, three rings apart, in the slow drawing mode', cr.every(function (r) { return r.length === 3 && r.every(function (x) { return x > 0; }) && Math.min(Math.abs(r[0] - r[1]), Math.abs(r[1] - r[2]), Math.abs(r[0] - r[2])) >= 0.12; }), JSON.stringify(cr));
+      }
 
       /* ---- 5. the two readings inside the steam generator (the clock is still stopped) */
       var sg = await page.evaluate(function () {

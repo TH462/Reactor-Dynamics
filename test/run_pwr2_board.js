@@ -1188,6 +1188,13 @@ function runSuite(quietRec) {
   var cvOff = D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100)).cavitating;
   q('RCP cavitating prop: true when cavitating AND turning; false when cavitating but stopped; false when not cavitating',
     cvRun === true && cvStop === false && cvOff === false, 'run ' + cvRun + ', stopped ' + cvStop + ', not cavitating ' + cvOff);
+  /* the bubbles' two drives: the coolant pump's suction margin, the condensate pump's hotwell */
+  function bubRcp(f, c, v, on) { var sn = rcpSnap(c, on !== false, on === false ? 0 : 100); sn.true_state.rcp_cavitation_frac = f; sn.true_state.cold_leg_void_fraction = v; return D.compProps({ id: 'imrobpq4a70' }, sn).bubbles; }
+  var br = [bubRcp(0, false, 0), bubRcp(0.05, false, 0), bubRcp(0.3, false, 0), bubRcp(0.05, false, 0), bubRcp(0.01, false, 0), bubRcp(0.8, true, 0), bubRcp(1, true, 0.3), bubRcp(1, true, 0.3, false)].join('');
+  q('RCP bubbles: none far from boiling, one ring from the onset (held to 3 %), two when it cavitates, three when the loop voids, none stopped', br === '00110230', br);
+  function bubCd(hw, f) { var sn = rcpSnap(false, true, 100), i = {}; Object.keys(sn.instruments).forEach(function (k) { i[k] = sn.instruments[k]; }); i.condensate_flow = f; sn.instruments = i; sn.true_state.hotwell_level_pct = hw; return D.compProps({ id: 'imrqvzbd9hd' }, sn).bubbles; }
+  var bc = [bubCd(50, 1), bubCd(5.2, 1), bubCd(4.8, 1), bubCd(5.2, 1), bubCd(5.5, 1), bubCd(3, 0.6), bubCd(1, 0.2), bubCd(1, 0)].join('');
+  q('condensate pump bubbles: none above the 5 % suction knee, more as the hotwell empties, none with no flow', bc === '00110230', bc);
   var pm = buildPump();
   q('the pump component builds in the fake DOM (the harness itself)', !!pm && !!pm.arcs && !!pm.ring && !!pm.svg, pm ? 'ok' : 'component missing');
   if (pm) {
