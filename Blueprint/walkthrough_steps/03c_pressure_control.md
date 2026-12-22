@@ -82,7 +82,7 @@ Note: Spray not opening? Press AUTO under SPRAY.
 
 Background
 
-The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles about 20 psi above it, near 2205 psi, and stays there with both tools idle.
+The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi, and stays there with both tools idle.
 
 
 6. Put the setpoint back and watch AUTO heat.

@@ -35,7 +35,7 @@ Suggested time warp: 5×.
 
 Background
 
-You are 50 gpm short, so the level falls about 4 points a plant-minute. A low level trips the reactor at 17 %, because the steam generator is what carries the core heat away.
+You are 50 gpm short, so the level falls about 4 points a plant-minute. A low level trips the reactor (an automatic shutdown) at 17 %, because the steam generator is what carries the core heat away.
 
 
 3. Feed more to bring it back, then stop it at 65 %.
@@ -50,7 +50,7 @@ Note: Level not climbing? Type 550 again.
 
 Suggested time warp: 5×.
 
-()3c. Type 500 and press Enter. The level stops climbing.
+()3c. Type 500 and press Enter. The level stops climbing once FEED FLOW settles.
 
 Note: A level near 70 % is fine. The Steam Generator Level High alarm lights at 75 %: if it does, type 450 until the level is back near 65 %, then 500.
 
@@ -65,7 +65,9 @@ Extra feed raises the level, but putting it back to 500 is what stops it. Match 
 
 ()4a. Type 30 in the RATE box on the TURBINE-GENERATOR card and press Enter.
 
-()4b. Set LOAD to 60 MW. Leave the feed alone and watch STEAM GENERATOR LEVEL: it rises a point or two for about half a plant-minute.
+()4b. Type 60 in the LOAD box and press Enter. Leave the feed alone and watch STEAM GENERATOR LEVEL: it rises a point or two for about half a plant-minute.
+
+Note: The SG Level line on the chart is the true water level. It falls while the gauge climbs.
 
 ()4c. Now watch it fall. Wait until STEAM GENERATOR LEVEL reads 60 % or lower, then go straight on to the next step.
 
@@ -80,9 +82,9 @@ More steam drawn lowers the pressure in the steam generator. The boiling water f
 
 *AUTO does what you did, sooner.*
 
-()5a. Press AUTO on the SG FEED card.
+()5a. Press AUTO on the SG FEED card. The level keeps falling until you do.
 
-()5b. Watch FEED FLOW jump above 600 gpm and ease back as the level recovers. Wait until STEAM GENERATOR LEVEL settles near 65 %: about 3 plant-minutes. It may pass 65 % by a few points and ease back.
+()5b. Watch FEED FLOW jump above 600 gpm and ease back as the level recovers. Wait until STEAM GENERATOR LEVEL settles near 65 %: about 3 plant-minutes. It may reach 69 % first and ease back.
 
 Note: Level not climbing? Press AUTO again.
 
@@ -97,11 +99,13 @@ AUTO watches three things: level, steam flow and feed flow. It matches feed to s
 
 *Same kind of load change, no hands on the feed.*
 
-()6a. Set LOAD to 50 MW. Watch STEAM GENERATOR LEVEL dip about 3 points, then climb back.
+()6a. Type 50 in the LOAD box and press Enter. Watch STEAM GENERATOR LEVEL dip about 3 points.
 
-()6b. Wait until STEAM GENERATOR LEVEL settles near 65 % and FEED FLOW holds near 500 gpm: about 4 plant-minutes.
+Note: On the chart, the true level climbs while the gauge dips.
 
-Note: Level stuck away from 65 %? Press AUTO again.
+()6b. The level climbs back. Wait until it settles near 65 % and FEED FLOW holds near 500 gpm: about 4 plant-minutes.
+
+Note: The count runs while FEED FLOW reads 480 to 520 gpm. Level stuck away from 65 %? Press AUTO again.
 
 Suggested time warp: 5×.
 
