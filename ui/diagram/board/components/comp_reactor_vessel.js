@@ -499,7 +499,7 @@
      * same core. A bundle's three pins lean the same way, by slightly different amounts, so it splays without tangling. */
     var LEAN = [1, -0.8, 0.9, -1, -0.75];
     function bentRod(q, hh, s) {
-      var n = 5, w = PIN_W / 2, x = q.x, y = pinBot, L = [], Rr = [], lean = LEAN[q.b] * (1 + 0.16 * (q.k - 1) * (LEAN[q.b] > 0 ? 1 : -1));
+      var n = 4, w = PIN_W / 2, x = q.x, y = pinBot, L = [], Rr = [], lean = LEAN[q.b] * (1 + 0.16 * (q.k - 1) * (LEAN[q.b] > 0 ? 1 : -1));
       var droop = lean * Math.min(1.5 * s, 58 / hh), sag = -lean * Math.min(0.4 * s, 22 / hh) * (q.b % 4 ? 1 : 0.4);   // the outer two bundles keep off the core barrel
       function pt(q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }
       for (var j = 0; j <= n; j++) {
