@@ -11482,7 +11482,7 @@ Highest pressure after 1,000 s and hottest metal over the 304: 947 -> 947 psia (
 
 **Rides worse than shipped, and why.** Net energy: severity 0.15 with blackout, seed 3, 0.17 -> 0.80 GJ and seed 42, 0.35 -> 0.63, the cliff mixing (142.5); severity 0.7 cleared at 600 s, 1.5 to 2.0 GJ on seeds 7, 101 and 303 (shipped
 1.2 to 1.9 on the same). Worst step: 34 -> 88 MJ on one of the 308. Pressure: severity 0.2 alone, 394-398 -> 458 psia (3.16 MPa): the accumulators empty at another moment. Metal: severity 0.10 with blackout, 611 -> 884 degF
-(322 -> 473 degC): the shipped plant lost over 3 GJ in one episode near 1,400 s and quenched its core on it (INHERITED). Cladding: up to 131 degF (73 degC) higher on breaks with a delayed blackout, 854 -> 985. **Fuel damage: later, 142.8.**
+(322 -> 473 degC): the shipped plant lost over 3 GJ in one episode near 1,400 s and quenched its core on it (INHERITED). Cladding: up to 131 degF (73 degC) higher on breaks with a delayed blackout, 854 -> 985. **Fuel damage: later, 142.8. Refill after power returns: fails on most rides at severity 0.4 and above, and 5 of 12 then melt fuel where shipped melts none, 142.8.**
 
 **Normal operation is identical step for step**, hash of pressure, inventory, every enthalpy and the pressurizer's own regions, seven rides: full power 20 min at 1x and 2 h at 60x, 50 % 2 h, Mode 5 24 h, a load cut from 100 to 70 MWe and
 return, the heaters then the spray by hand (2,128 to 2,267 psia; 14.67 to 15.63 MPa), and a reactor trip.
@@ -11497,7 +11497,9 @@ off its share of the two ends (median ride's worst 237) when one end is colder t
 **The dip below containment** has two parts. Accumulator water condenses the loop's steam at once, because each node is perfectly mixed; and part of it is step size: 20 rides at severity 0.2 to 0.55 read a median 23.6 psi (0.16 MPa) below at
 0.02 s and 13.9 (0.10) at 1/8 of it. At severity 1.0 it is 17 against 0.2 or less; at 0.7 the step makes no difference (before 142.8's fix).
 
-No source is claimed for the 10 % trigger: 3, 10 and 30 % measured alike on energy (INHERITED), not on fuel damage (142.7).
+No source is claimed for the 10 % trigger: 3, 10 and 30 % measured alike on energy (INHERITED), not on fuel damage (142.7), nor on the water left after power returns: severity 0.7 cleared at 600 s, 30 min, 3 % leaves 0.12-0.27 of rated, 10 % 0.04-0.19, 30 % 0.04 (critic round 3).
+
+The ring solve is not only for an emptying loop: it also runs at full inventory in cold shutdown with spray at 100 % (158,000 of 179,000 steps in an hour, seed 42), where the plant came to no harm.
 
 ### 142.6 Gates
 
@@ -11529,7 +11531,7 @@ first 1,100 s of this ride, and 19, 43 and 48 s of a 900 s ride of a break alone
 | fuel damage, s | 0.02 s | two sub-steps | four | 1/8 step | shipped 0.02 s |
 |---|---|---|---|---|---|
 | severity 0.25 | 1,431-1,432 | 1,430-1,437 | 1,399-1,401 | 1,401 | 1,075-1,086 |
-| severity 0.32 | 1,434-1,437 | 1,426-1,429 | 1,410-1,414 | 1,383-1,384 | 1,036-1,106 |
+| severity 0.32 (first column seeds 101 and 977) | 1,434-1,437 | 1,426-1,429 | 1,410-1,414 | 1,383-1,384 | 1,036-1,106 |
 | severity 0.45 | 1,178-1,181 | 1,194-1,196 | 1,192-1,198 | 1,149-1,154 | 973-988 |
 
 Seeds agree within 4 s where the lane spreads 70 to 140, step size moves it 2 to 4 %, and the energy booked wrong step by step falls from 5-6 to 0.2-0.7 GJ. The hottest metal is 611 degF (322 degC), against about 1,150 (621).
@@ -11548,7 +11550,7 @@ the steam's density BEFORE the fall, so too much left. The next step filled the 
 Now (1) an outsurge leaves what fills the vessel at the NEW pressure, water leaving before steam; and (2) below half inventory an insurge takes at most what the hot leg holds plus what the ring's last flows bring it in a step; what does not arrive stays empty until it does. (With no such line, a vessel drained by hand at full power froze the plant.)
 The displayed level is not touched. The old price stands where the two agree within 0.01 % of the vessel's water, which is every step of normal operation (142.4).
 
-| largest move of level in one step, points | before | now |
+| largest move of level in one step, points | this lane before the repair (never shipped) | now |
 |---|---|---|
 | seed 9027, 60x | 20.2 | 0.3 |
 | seed 42, 60x | 20.7 | 1.0 |
@@ -11556,8 +11558,20 @@ The displayed level is not touched. The old price stands where the two agree wit
 | 36 with hydrogen | | 2.1 |
 | 304 wide | | 0.8 (shipped 1.0) |
 
-**A fast surge that is real water remains, and is worse than shipped.** Severity 0.85, blackout cleared at 700 s, 60x, 20 seeds: 6 of them move the level 7.5 to 8.9 points in one step near 912 s (shipped 0.2 on all 20). The loop's steam condenses,
-pressure falls 20 psi (0.14 MPa) in the step, and 317 kg the pressurizer did hold leaves for a hot leg that had room for it. No water is made or lost; what is missing is a surge line that resists the flow, which neither plant has. Before the repair 9 of the 20 did it.
+**A fast surge that is real water remains, and is worse than shipped.** Severity 0.85, blackout cleared at 700 s, 60x, 20 seeds: 7 move the level 6.5 to 9.15 points in one step near 912 s (shipped 0.2 on all 20). Severity 0.6 cleared at 800 s does it too:
+6.7 points, seed 9035, 978 s. The loop's steam condenses, pressure falls 20 psi (0.14 MPa) in the step, and 317 kg the pressurizer did hold leaves for a hot leg that had room for it. No water is made or lost; what is missing is a surge line that resists the flow,
+which neither plant has. **What the player sees:** on all 20 seeds the level climbs to 19-29 % beside cladding near 3,000 degF (1,650 degC), which clears the low-level alarms for 20 to 100 s. (Critic round 3.)
+
+**After power returns, the vessel refills on the shipped plant and usually does not here** (critic round 3; large break, blackout, no auxiliary feedwater, injection running). Water left, share of rated:
+
+| severity / power back, s | shipped at 30 min | this lane at 30 min |
+|---|---|---|
+| 0.4 / 500 | 0.30-0.35 | 0.05-0.07 |
+| 0.5 / 600 | 0.29-0.31 | 0.04-0.05 |
+| 1.0 / 600 | 0.11-0.24 | 0.03 on 5 of 6 |
+
+To 50 min, severity 0.4, 0.7 and 1.0 cleared at 600 s, 4 seeds each: **fuel melts on 0 of 12 rides shipped and on 5 of 12 here.** The other way round, the shipped plant saves the fuel on 6 of 36 rides (severity 0.3 to 0.5, cleared at 400 to 600 s) and this lane on
+0 of 36, but all 6 are rides where the shipped plant destroyed 3.2 to 4.9 GJ. At 0.2 and 0.3 cleared by 600 s the two end with about the same water. Cause and cure: 142.9.
 
 **Fuel damage comes later than shipped at severity 0.15 to 0.45 with blackout and no auxiliary feedwater.** Same seeds on both plants:
 
@@ -11568,7 +11582,7 @@ pressure falls 20 psi (0.14 MPa) in the step, and 317 kg the pressurizer did hol
 | 0.20 | 8 | 1,144-1,160 | 1,167-1,178 | 22 (15 to 30) |
 | 0.25 | 8 | 1,073-1,086 | 1,106-1,252 | 66 (30 to 175) |
 | 0.30 | 4 | 1,028-1,047 | 1,106-1,217 | 181 (59 to 187) |
-| 0.32 | 4 | 1,036-1,089 | 1,077-1,207 | 82 (-11 to 152) |
+| 0.32 (seeds 101, 202, 303, 977) | 4 | 1,036-1,089 | 1,077-1,207 | 82 (-11 to 152) |
 | 0.35 | 4 | 1,014-1,124 | 1,095-1,167 | 85 (-23 to 109) |
 | 0.40 | 4 | 977-1,002 | 1,046-1,050 | 54 (47 to 69) |
 | 0.45 | 8 | 973-988 | 1,005-1,027 | 35 (17 to 52) |
@@ -11587,3 +11601,43 @@ fuel damage in a large break with no pumped injection.
 
 The two earlier WARP figures (12 % slower, 8 % faster) are both inside, or just outside, the spread of single pairs: there is no difference to report.
 
+### 142.9 Why the vessel does not refill: the hydrogen cannot leave (diagnosis, 2026-12-22; cure prototyped in memory, NOT in the engine)
+
+**What a real plant does.** Ginna UFSAR ch15 (ML20339A101) §15.6.4.2.3.4: once the break flow has fallen, *"much of the ECCS entering the downcomer via the cold leg is retained in the downcomer and refills the lower plenum"*. §15.6.4.2.1: *"The downcomer water elevation head provides
+the driving force required for the reflooding of the reactor core."* Table 15.6-15: high head injection 36 s, end of blowdown 38 s, bottom of core recovery 46 s. Gas goes out with it: WCAP-16009-NP-A (ML050910161) §9-8, of accumulator nitrogen, *"passes through the downcomer of the vessel and
+exhausts to the containment at the broken cold leg"*. No source held gives the case here, injection started 10 minutes late with hydrogen in the loop.
+
+**Can it, at 21 kg/s?** Yes. Decay heat is 2.52 % at 590 s and 1.72 % at 1,790 s (7.6 and 5.2 MW), which boils 2.9 and 2.0 kg/s of 70 degF (21 degC) water: injection is 7 to 11 times that. Downcomer and lower plenum hold about 2.9 t, the vessel and cold leg to the nozzle about 5.7 t: 2.5 and 5 minutes.
+
+**Cause.** The cold leg is full of cold water at 230 to 330 kJ/kg but holds 97 kg, not 960: hydrogen has 90 % of its room (the solver's cap), and 90 % of the downcomer's (170 kg against 1,640). `h2Account` lets gas out of the break only with STEAM. The injected water keeps the cold leg below
+boiling, so none leaves, and with no room to fill, all 21 kg/s goes out of the break. Severity 0.5 cleared at 600 s, seed 42: 2.0 kmol (4 kg) still in the loop at 1,790 s, the cold leg boiling in 42 of 749 samples after 900 s.
+The fault is on the shipped plant too. There the cold leg happened to boil near 1,100 s (cold leg 833 kJ/kg, 14 psi (0.10 MPa) steps), and 5.3 kmol went with the steam. So the shipped refill is a real mechanism (gas leaves, water takes its room) set off by luck. #926's fix is not undone: `ringWalk` carries the boundary flow.
+Not the cause, each tried alone: a cold-leg-to-downcomer fall by weight, 0.05 of rated at 30 min; the cold leg's height added to the vessel's own head, 0.05 (seed 42).
+
+**Prototype.** A break takes the gas standing in its own leg in proportion to the water it takes from it: out = max(as now, gas in that node x water out / water in that node). Six lines in `h2Account`, no constant. 84 rides each: severity 0.3, 0.4, 0.5, 0.6, 0.7, 0.85, 1.0; power back at 400, 500, 600, 900 s; seeds 42, 101, 977; 50 min.
+
+| | shipped | this lane | lane + prototype | shipped + prototype |
+|---|---|---|---|---|
+| frozen | 9 | 0 | 0 | 9 |
+| fuel melts | 0 (of 75 that ran) | 21 | 0 | 0 |
+| under 0.2 of rated at 50 min | 7 | 68 | 0 | 0 |
+| at 30 min, 0.5 / 600 s | 0.29-0.31 | 0.04-0.05 | 0.31 | 0.32-0.33 |
+| at 30 min, 0.4 / 500 s | 0.32-0.35 | 0.05-0.06 | 0.19-0.26 | 0.31-0.38 |
+| at 30 min, 1.0 / 600 s | 0.12-0.24 | 0.03-0.27 | 0.26 | 0.26-0.27 |
+| net energy, GJ, median and most | 1.37, 4.78 | 1.05, 4.59 | 0.40, 0.72 | 1.40, 4.78 |
+| worst step, MJ, median and most | 47, 172 | 18, 74 | 30, 126 | 47, 114 |
+| worst miss, kg | 305 | 0.9 | 0.7 | 156 |
+
+The lane's own net error to 50 min is up to 4.6 GJ where 142.4's 30 min rides show 0.8: it grows while the gas is trapped. **The trigger then hardly matters.** Water at 30 min with 3 / 10 / 30 %:
+
+| | as it is | with the prototype |
+|---|---|---|
+| 0.4 / 500 s | 0.05 / 0.05-0.06 / 0.06-0.09 | 0.29-0.30 / 0.19-0.26 / 0.21-0.22 |
+| 0.5 / 600 s | 0.03 / 0.04-0.05 / 0.04-0.07 | 0.31 / 0.31 / 0.31 |
+| 0.7 / 600 s | 0.12-0.27 / 0.04-0.19 / 0.04 | 0.28 / 0.28 / 0.28 |
+| 1.0 / 600 s | 0.03 / 0.03-0.27 / 0.04-0.16 | 0.26 / 0.26 / 0.26-0.28 |
+
+**What it does not do.** The time of fuel damage does not move (the gas comes after it). The core itself stays mostly gas: at 50 min it is a median 10 % full, over half full on 7 of 84, and quenched on 14, against 35 shipped, because the gas is housed in the core before the cold leg though the cold leg is higher. Putting the cold leg first fills
+it to 43 %, but quenches 6 and takes the worst step to 164 MJ. Two of the 84 pass the ride gate's 120 MJ step (125.7 and 120.6, severity 0.3).
+
+**What else moves: nothing measured.** Identical step for step, seeds 42 and 7: full power 20 min, tube rupture 1 h, breaks alone at 0.01, 0.05, 0.1, 0.2 and 0.7, and the Three Mile Island (3 h), Davis-Besse and small break starts (1.5 h).
