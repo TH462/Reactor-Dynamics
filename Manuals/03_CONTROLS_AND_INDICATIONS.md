@@ -613,7 +613,7 @@ before you dose.
 | SG level | ≈ **65 %** |
 | Steam pressure | ≈ **808 psi (5.57 MPa)** at power |
 
-**Readings inside the steam generator drawing:** the upper number is the steam generator (SG) temperature, the boiling point at the indicated steam pressure, about 522 °F (272 °C) at power. The lower one is SG pressure, the same reading as SG PRESS on the STEAM DUMP card. Neither carries a caption; hover either for its name. The marks on the left wall, 0 and 100, are the span of the SG level gauge.
+**Readings inside the steam generator drawing:** the upper number is the steam generator (SG) temperature, the boiling point at the indicated steam pressure, about 522 °F (272.2 °C) at power. The lower one is SG pressure, the same reading as SG PRESS on the STEAM DUMP card. Neither carries a caption; hover either for its name. The marks on the left wall, 0 and 100, are the span of the SG level gauge.
 
 **Shrink and swell:** On rapid load/power change, indicated level can move the **wrong way** briefly. Do not chase with large feed swings.
 

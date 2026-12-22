@@ -95,7 +95,7 @@
      revision row added — add one and re-run the tool. See test/run_manual_rev.js.
      01_GENERAL_DESCRIPTION.md dda80c694c464627
      02_SIMULATOR_USER_GUIDE.md 51499c0f738299f7
-     03_CONTROLS_AND_INDICATIONS.md b2a0a210fd40b6a0
+     03_CONTROLS_AND_INDICATIONS.md cfaf98fd09b3acbd
      04_NORMAL_OPERATIONS.md 6b528fb5be7ecb12
      05_MODE_TRANSITIONS.md 111a83a8816c4294
      06_ALARM_RESPONSE.md 3e5af9230fb05a81
