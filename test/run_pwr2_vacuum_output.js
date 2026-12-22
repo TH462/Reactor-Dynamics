@@ -163,9 +163,9 @@ function runSuite(RD, rec, quiet) {
   while (x2.instructor.checklist.step_index < x2.instructor.checklist.step_total - 1 && k2++ < 40) x2 = m2.handleCommand({ action: 'checklist_check' });
   cw(m2, 35); var L2 = line(to(m2, 60));
   ck('35 degF water over raise power\'s last row (OUTPUT 100 MW, 1 either way): the card says OUTPUT reads high', L2 === twice('CW INLET TEMP is 35 °F, so OUTPUT reads high. Set it to 50 °F.'), L2);
-  var m3 = start(50); m3.s.handleCommand({ action: 'set_load_target', mwe: 90, immediate: true }); m3.s.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_hold_power' });
-  to(m3.s, m3.s.simTime + 60); m3.s.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_hold_power' }); cw(m3.s, 35); var x3 = to(m3.s, m3.s.simTime + 30);
-  ck('cold water with OUTPUT short for another reason (LOAD 90) is not blamed', line(x3) === null && x3.instruments.mwe_output < 99, x3.instruments.mwe_output.toFixed(1) + ' MWe');
+  /* the same row (it takes 1 MW either way, so cold water CAN hold it) with LOAD cut to 90 */
+  m2.handleCommand({ action: 'set_load_target', mwe: 90, immediate: true }); var x3 = to(m2, 120), r3 = x3.instructor.checklist.accs.some(function (a) { return !a.met; });
+  ck('cold water with OUTPUT short for another reason (LOAD 90) is not blamed', r3 && line(x3) === null && x3.instruments.mwe_output < 99, x3.instruments.mwe_output.toFixed(1) + ' MWe');
 
   var z = mk('hot_zero_power'); cw(z, 85); to(z, 20); var Lz = line(z.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_startup' }));
   ck('with no OUTPUT at the start the line does not say that OUTPUT follows', Lz && /50 °F/.test(Lz) && !/OUTPUT/.test(Lz), Lz);
