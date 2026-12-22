@@ -1129,7 +1129,7 @@
       'How fast the turbine walks to the LOAD you set, in MWe per minute, up and down. The procedure rate is 5 MWe/min.',
       'LOAD says where; RATE says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
       'At 5 MWe/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
-      'and the reactor follows on its own only to about 75 MWe: below that, insert rods as the load falls. Faster, the dump arms and opens. ' +
+      'and the reactor follows part of the way on its own, to about 75 MWe. Insert rods from the start as the load falls. Faster, the dump arms and opens. ' +
       'From low power a fast RAISE can empty the pressurizer. The ceiling, 200 MWe/min, stands for how fast the turbine valves can move. ' +
       'UNLOAD and TRIP do not walk: they take the load off at once.', CI, '12.2'),
     turbineGenerator: e('Turbine and Generator',
