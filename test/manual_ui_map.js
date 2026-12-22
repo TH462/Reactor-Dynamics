@@ -211,6 +211,22 @@ var STEP_UI = {
     { i: 3, view: 'board', control: 'Boron control' },
     { i: 4, view: 'board', control: 'Boron control' },
   ],
+  'pwr2:pwr_pressure_control': [   /* #878 */
+    { i: 0, view: 'board', control: 'Pressurizer Heaters (PZR)' },
+    { i: 1, view: 'board', control: 'Pressurizer Spray (PZR)' },
+    { i: 2, view: 'board', control: 'Pressurizer Heaters (PZR)' },
+    { i: 3, view: 'board', control: 'Pressurizer Heaters (PZR)' },
+    { i: 4, view: 'board', control: 'Pressure SP' },
+    { i: 5, view: 'board', control: 'Pressure SP' },
+  ],
+  'pwr2:pwr_sg_level': [   /* #878 */
+    { i: 0, view: 'board', control: 'Feed Pumps' },
+    { i: 1, view: 'board', control: 'Feed Pumps' },
+    { i: 2, view: 'board', control: 'Feed Pumps' },
+    { i: 3, view: 'board', control: 'Turbine Load' },
+    { i: 4, view: 'board', control: 'Feed Pumps' },
+    { i: 5, view: 'board', control: 'Turbine Load' },
+  ],
   /* #736 — the 75 MWe stage is TWO steps now (lower load, then trim rods), so every later
    * index shifted by one. This table is `verify_manual_follow`'s COVERAGE LIST and it iterates
    * the table, not the pool: an entry left behind does not merely go stale, it silently moves

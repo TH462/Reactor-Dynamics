@@ -1044,6 +1044,20 @@ head('pair series are on the walkthrough chart they draw');
      seen + ' row(s); ' + (bad.length ? 'PULSES WITHDRAW: ' + bad.join(', ') : 'none pulse it'));
 })();
 
+/* ---------------------------------------------------------------- #878 critic round 1
+ * A ROW'S `speed_text` IS PRINTED AS WRITTEN: `true` means "print the rung" on a STEP only; on a row it drew
+ * "Suggested time warp: true". A row that wants the rung leaves the field out. INJECT=row_speed_true plants one. */
+(function () {
+  var bad = [], seen = 0;
+  if (process.env.INJECT === 'row_speed_true') RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_speed', steps: [{ text: 'x', accs: [{ wait_speed: 5, speed_text: true }] }] });
+  RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { (p.steps || []).forEach(function (st, i) { (st.accs || []).forEach(function (e, j) {
+    if (e.wait_speed != null) seen++;
+    if (e.speed_text !== undefined && (typeof e.speed_text !== 'string' || !e.speed_text)) bad.push(p.id + ' ' + (i + 1) + ' row ' + (j + 1) + ': ' + e.speed_text);
+  }); }); });
+  if (process.env.INJECT === 'row_speed_true') RD.MANUAL_PROCEDURES.pwr2.pop();
+  ck('a row speed_text is words, never a flag printed raw', seen > 20 && !bad.length, seen + ' rows with a speed; ' + (bad.length ? bad.join(', ') : 'all words or absent'));
+})();
+
 /* ---------------------------------------------------------------- #965
  * A PRESS IS EVIDENCE ONLY FOR THE SETTING IT CHOSE, and A ROW THE PLANT CAN NO LONGER MEET SAYS SO (player report
  * mxtp0xvr, 2026-12-19: heatup 8d "AUTO lit under HEATER" ticked on an OFF press, the heaters stayed off, the loop
