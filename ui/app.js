@@ -1213,7 +1213,7 @@
             } },
           { k: 'Pressurizer spray', ser: 'spray_flow',
             hint: 'spray valve flow, and whether the valve is stuck.',
-            detail: 'Spray is the fast way DOWN in pressure: cold leg water sprayed into the steam space condenses steam and drops pressure in seconds, where the heaters take minutes to raise it. It is drawn from the reactor coolant pump discharge, so it needs a running pump to work at all — losing the pumps costs you the pressure control you are most likely to want. A stuck-open spray valve depressurizes the plant toward saturation with no leak anywhere.',
+            detail: 'Spray is the fast way DOWN in pressure: cold leg water sprayed into the steam space condenses steam and drops pressure in seconds, where the heaters take minutes to raise it. It is drawn from the reactor coolant pump discharge, so on a real unit it needs a running pump and a loss of offsite power takes it away. This simulator keeps the spray working without the pumps, standing in for the auxiliary spray line it has no separate control for. A stuck-open spray valve depressurizes the plant toward saturation with no leak anywhere.',
             v: function (t) {
               var f = t.spray_flow_pct == null ? 0 : t.spray_flow_pct;
               return (f < 0.05 ? '0' : f.toFixed(0)) + ' %' + (t.spray_stuck ? ' · STUCK' : '');
