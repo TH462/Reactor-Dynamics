@@ -53,7 +53,7 @@ shut. A narrated chain cannot spend that budget, so the arming rides with the in
 | Type | Babcock & Wilcox, two once-through steam generators | Westinghouse-style, **one** U-tube steam generator (lumped single loop) |
 | Rating | **2772 MWt** (GEND-061 §4.3) | **300 MWt**, ≈ **100 MWe** |
 | Relief-valve setpoint | **2255 psig (15.55 MPa)** (Appendix II.1 E6) | **Press SP + 100 psi (0.69 MPa)** — **2335 psi (16.10 MPa)** at the normal **2235 psi (15.41 MPa)** program, and it follows the setpoint down a cooldown (**03** §6.1) |
-| Relief capacity | one power-operated relief valve at 2772 MWt | **TMI-2's per MWt**, for one of two automatic valves — 1/3.6 of the real plant this one is modelled on (two valves at **179,000 lb/hr** each and 1520 MWt). The board's **Open** works a third valve, the real plant's size (**03** §6.1) |
+| Relief capacity | one power-operated relief valve at 2772 MWt | **about four-fifths of TMI-2's per MWt**, for one of two automatic valves — 1/3.6 of the real plant this one is modelled on (two valves at **179,000 lb/hr** each and 1520 MWt). The board's **Open** works a third valve, the real plant's size (**03** §6.1) |
 | Vessel level instrument | none | none — the same gap, and it is the whole reason the pressurizer is read as an inventory gauge |
 | Reactor trip on turbine trip | **not fitted** — *"Some other vendors-GE and Westinghouse-voluntarily provided for these 'anticipatory trips' in their designs"* (Vol. II Pt 2) | **not fitted** — left out of this simulator so the accident can be reproduced by hand (**09** §2.0). The real plant it is modelled on has one |
 
@@ -92,7 +92,7 @@ on the source, not a quote from it.
 | **04:00:50** | 13 s | The valve is told to shut at **2205 psig (15.20 MPa)** and does not: *"Valve did not close."* The lamp is a solenoid indication — *"Light 'off' indicates solenoid deenergized. There is no actual position indicator."* (E12) | **PORV Stuck Open** was armed with the polisher fault, 4 s before the feed loss, and **latches on the lift at 4.5 s**; the walkthrough injects no separate lamp failure: on this plant the relief valve's position lamp is the crew's own, and step 2 holds on the relief valve opening (E6); step 3 holds on the reactor trip and on the lamp reading CLOSED, from 10 s, beside a hot tailpipe (E12, E20). In free play, **PORV Indicator Stuck Closed** makes the lamp lie; until it is injected the lamp reads honestly, which is what the crew had for their first thirteen seconds |
 | 04:00:52 | 15 s | Pressurizer level peaks at **255 in**; *"RCS parameters are normal."* (E17) | — |
 | **04:01:07** | 30 s | Relief-line high-temperature alarm at **239.2 °F (115.1 °C)**, dismissed: *"Alarms were not considered abnormal, because the PORV had previously opened."* (E20) | The tailpipe reading passes 240 °F (115.6 °C) at 20 s and sits at the top of its scale, **482 °F (250 °C)**, from 52 s for as long as the valve passes steam — the unalarmed indication that tells the truth (**03** §6.1) |
-| 04:01:55 | 1 min 18 s | Both steam generators dry out: *"Indicates dryout. No feedwater was being admitted."* (E28) | At 1 min: **1934 psi (13.335 MPa)**, pressurizer level 46 %, RCS mass 99.6 %; the steam generator still holds 54 % |
+| 04:01:55 | 1 min 18 s | Both steam generators dry out: *"Indicates dryout. No feedwater was being admitted."* (E28) | At 1 min: **1934 psi (13.335 MPa)**, pressurizer level 46 %, RCS mass 99.6 %; steam generator wide-range level 54 % |
 | **04:02:39** | 2 min 2 s | Safety injection actuates on its own — *"Actuation on low RCS pressure (setpoint 1600 psig.)"*, **1600 psig (11.03 MPa)** (E31) | Safety injection actuates at **2 min 27 s** on low pressurizer pressure, **1715 psi (11.824 MPa)** (**09** §2.0) |
 
 **The lesson of these two minutes.** Nothing on either board was lying about *itself*. The lamp
@@ -127,8 +127,26 @@ The standing condition, in the report's own words:
 | **04:05:07** | 4 min 30 s | *"Operator throttles makeup valves (MU-V16) to reduce injection flow."* Purpose: *"(a) to reduce rate of rise of pressurizer level (b) to prevent pump damage as RCS pressure drops."* (E35) | Injection is **On / Off** here, with no throttle valve (§6.0). Securing it is refused for **60 s** after actuation and until the reactor is tripped (P-4), so from about **3.5 min** here — the crew's clock works on this plant. The walkthrough asks for STOP later, once the level passes 66 %: at **9.6 min** |
 | 04:05:15 | 4 min 38 s | One of three makeup pumps stopped, two valves shut, two throttled (E36) | No partial equivalent — one control, one decision |
 | **04:05:29** | 4 min 52 s | Letdown raised to its high limit as part of the *same* action: *"they stopped makeup pump MU-PlC and increased letdown flow to its high limit"* (§II.A); flow alarms above **160 gpm** six seconds later (E37, E38) | **Letdown Orifices A + B** — the maximum lineup on this plant, a net drain against charging (**03** §7.3) |
-| 04:05:37 | 5 min 0 s | Pressurizer level peaks at **377 in** (E39) | Level bottoms near **37 %** at 5 min here and then climbs; it pegs at **100 %** at **11.4 min**, with **99.5 %** of the mass still aboard and the plant at **1044 psi (7.198 MPa)** |
-| **04:06:28** | 5 min 51 s | *"Pressurizer level goes offscale high (greater than 400 inches)."* (E43) | — |
+| 04:05:37 | 5 min 0 s | Pressurizer level peaks at **377 in** (E39) | Level bottoms near **37 %** at 5 min here and then climbs; it pegs at **100 %** at **11.4 min** on the walkthrough, with **99.5 %** of the mass still aboard and the plant at **1044 psi (7.198 MPa)** |
+| **04:06:28** | 5 min 51 s | *"Pressurizer level goes offscale high (greater than 400 inches)."* (E43) | **11.5 min** on the Three Mile Island start, about twice as late. The note below says why |
+
+**This plant runs later and deeper than TMI-2 here, and that is its design.** Measured 2026-12-21 on the Three Mile Island
+start, full stack, seeds 42 and 4660: PRIMARY PRESSURE bottoms at **1027 psi (7.08 MPa)** at 9.2 min, which is 1012 psig, where
+TMI-2 turned at about 1350 psig (9.31 MPa) at 5 min 50 s. (TMI-2's pressures here are gauge, as its reports give them; the board
+reads about 15 psi higher.) Three differences:
+
+- **The steam generator does not boil dry.** It holds about **94 lb of water per MWt (43 kg)**; TMI-2's two held about **40 lb
+  (18 kg)**, 110,000 lb (49,900 kg) at 2772 MWt (Rogovin, NUREG/CR-1250 Vol. II Part 2, Table II-42). TMI-2's were dry in under two
+  minutes (1 min 18 s, E28; about 1 min 45 s, Kemeny). Ours still holds 70 % of its water by weight at 8 min (45 % on the
+  wide-range level), so it keeps cooling the coolant and pressure keeps falling. Forced dry by 1 min 45 s as a test, the
+  pressurizer goes off scale at 6.9 min.
+- **High-head injection delivers nothing above about 1375 psig (9.48 MPa)**, the anchor plant's pump limit, so injected water enters
+  at 4.6 min. TMI-2's makeup pumps fed *"up to a rate of 1,000 gpm at 1,600 psig"* (Kemeny), from 2 min.
+- **The stuck valve is about 82 % of TMI-2's size per MWt.** At full size the pressurizer goes off scale at 9.4 min; the pressure low
+  hardly moves.
+
+**What does carry over:** the order of events, the reactor trip at about 8 s, safety injection near 2 to 2½ min, level rising while
+pressure falls, and the pressure it settles near: TMI-2 was at 1,100 psig (7.58 MPa) at 18 minutes (Kemeny, ML12167A052).
 
 ### 3.3 The coupling, on this plant's numbers
 
@@ -224,7 +242,7 @@ rather than asserted.
 | **Offsite release and dose** | No source term, no release model, no radiation monitors. The simulation ends at fuel damage (**12** §13.0) |
 
 **Where the numbers come from, and how far they carry.** Every plant figure in §2.0–§5.0 was taken
-full-stack from Hot Full Power on 2026-12-12, on the walkthrough's typical-player route (each press made
+full-stack from Hot Full Power on 2026-12-12 (except the §3.2 note, which is the Three Mile Island start on 2026-12-21), on the walkthrough's typical-player route (each press made
 when its card asks; seeds 42 and 7 agree to within 0.1 plant-minute). Elapsed times count from the feed-pump trip. A player who presses late
 moves the later clocks by under a minute, because the walkthrough stops the clock on a late press; one who leaves the walkthrough's pace runs later. Treat them as the shape of the ride, not as step
 targets.
@@ -242,16 +260,16 @@ targets.
 | **GEND-061** — TMI-2 hydrogen burn report | Core inventory, the burn, the 2772 MWt rating, the oxidation onset; its *"almost 30 lb/in² gage"* burn pressure corroborates Appendix II.1's 28 psig (0.193 MPa) |
 | **IE Bulletin 79-06A** — *Review of Operational Errors and System Misalignments Identified During the Three Mile Island Incident* | The regulator's immediate instructions to licensees |
 | **IE Bulletins 79-05C / 79-06C** — *Nuclear Incident at Three Mile Island — Supplement* | The follow-on supplement |
+| **Kemeny Commission, technical staff report** (ADAMS ML12167A052) | Its own timed sequence of events: the 1,000 gpm of injection, the steam generator dryout, 1,100 psig at 18 minutes, the relief tank alarm (§6.0) |
 
 **Why Appendix II.1 and not NUREG-0600 or NSAC-1.** The appendix states in its own introduction
 that it *is* the reconciliation of those two plus the utility's own sequence: *"An attempt has
 been made to reconcile discrepancies found in other published sequences."* It also flags the
 disagreements it could not reconcile and names which reference it believes.
 
-**NOT in this project's source corpus, stated plainly:** the **Kemeny Commission report** and
-**NUREG-0600** were both sought and neither was obtained — NUREG-0600's full text 404s at its
-public identifier and it is not in the NRC's web document store; the Kemeny report is not carried
-by the archive the others came from. Nothing in this chapter rests on either.
+**NOT in this project's source corpus, stated plainly:** **NUREG-0600** was
+sought and not obtained. Its full text 404s at its public identifier and it is not in the NRC's web
+document store. Nothing in this chapter rests on it.
 
 **A trap for anyone re-extracting the appendix.** `pdftotext -layout` **mis-assigns Appendix
 II.1's Event column by one row**, printing *"Reactor trips on high pressure"* against the 3-second

@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-21-develop-n (#957: why the Three Mile Island start runs slow)
+
+- **Re-measured** (full stack, 1×, seeds 42 / 4660): safety injection 2.48 / 2.47 min; injected water 4.60 / 4.59; pressure low 1012 / 1011 psig (7.08 MPa) at 9.2; off scale 11.51 / 11.51; relief tank disc 12.30 / 12.30. #856's solid flag moves none of them.
+- **Causes, one at a time (off-scale minute, base 11.5):** steam generators dry by 1:45 -> 6.9; 108 gpm at any pressure -> 7.4 (11.2 if stopped at 4:38); stuck valve ×1.215 / ×1.5 / ×2 -> 9.4 / 7.7 / 5.9. Operator times, letdown, charging, aux feed: 0.25 or less each. `tau_mix_s`: 0.02.
+- **All together** (dry, 108 gpm, 1979 operator times, ×1.215): 1330 psig (9.27 MPa) at 6.06 min, off scale 5.95 / 6.00. The two forced cases are surrogates, not models of TMI-2.
+- Declared (DESIGN_COMPANION §8.61). Valve +21 % is the owner's: on a scratch copy it reddens `run_start_davis_besse` (7 of 29) and `run_start_tmi2` (1 of 84).
+- TMI-2's relief flow (110,000 lb per hour) and its generator water (110,000 lb) are two sourced numbers that happen to match. Checked in both documents; do not "correct" one to the other.
+
 ## Session log — 2026-12-21-develop-m (lane/fill, #856: the pressurizer cold fill)
 
 - **Re-measured** (engine-direct, `cold_shutdown`, charging max, letdown shut, heaters and spray manual 0): 362.6 -> 27.7 psia (2.50 -> 0.19 MPa) as level rises 25 -> 95 %; solid first declared at 95.15 %, 349 flag changes, level 100 % for 330 s while 900 lbm (408 kg) more went in.
