@@ -195,6 +195,9 @@ function suite(ck) {
   var arcs = p.find(function (n) { return n.attrs['data-rcp-cav-arcs']; })[0], cav = function (on, run) { p.update({ running: run, speed: 1, temp: 20, cavitating: on, shake: 2 }); return shown(arcs) ? 1 : 0; };
   var cv = [cav(true, true), cav(false, true), cav(true, false)].join('');
   ck('pump: vibration marks while it cavitates, none when it does not or is stopped', cv === '100', cv);
+  var rings = p.find(function (n) { return n.attrs['data-pump-cav']; }), bub = function (o) { p.update(Object.assign({ running: true, speed: 1, temp: 20 }, o)); return rings.filter(shown).length; };
+  var bs = [0, 1, 2, 3].map(function (n) { return bub({ bubbles: n }); }).concat(bub({ bubbles: 3, running: false }), bub({ bubbles: 3, contents: 'steam' }), bub({})).join('');
+  ck('pump: cavitation bubbles, one to three rings of six; none in a stopped pump, in steam or by default', bs === '0123000' && rings.length === 3 && rings.every(function (g) { return g.childNodes.length === 6; }), bs);
 
   /* ---- ball valves ---- */
   ['Horizontal', 'Vertical'].forEach(function (o) {
@@ -330,6 +333,9 @@ var MUTS = [
   ['blades scroll upward', 'turbine_generator', "translateY(24px)", "translateY(-24px)"],
   ['blade gaps the colour of the blades', 'turbine_generator', "stroke: '#22303a'", "stroke: '#a9b8c2'"],
   ['a stopped rotor keeps the gaps outside its rows', 'turbine_generator', "spinning ? GAPS_ON : GAPS_OFF", "GAPS_ON"],
+  ['bubbles in a stopped pump', 'pump', "var bub = spd > 2 && ", "var bub = "],
+  ['bubbles in a pump full of steam', 'pump', "props.contents !== 'steam' ? Math.max(0", "true ? Math.max(0"],
+  ['bubbles never cleared', 'pump', "g.style.display = n < bub ? '' : 'none'", "if (n < bub) g.style.display = ''"],
   ['cavitation marks never shown', 'pump', "arcsG.style.display = cav ? '' : 'none'", "arcsG.style.display = 'none'"],
   ['horizontal valve: dashes with no flow', 'valve_horizontal', "var wet = open && !isEmpty && st.flow", "var wet = open && !isEmpty"],
   ['horizontal valve: live ports with no flow', 'valve_horizontal', "(openFrac > 0 && !isEmpty && st.flow)", "(openFrac > 0 && !isEmpty)"],

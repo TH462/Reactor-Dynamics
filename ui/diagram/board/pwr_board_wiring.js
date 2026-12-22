@@ -2289,6 +2289,11 @@
     var cv = ((s && s.true_state) || {}).cold_leg_void_fraction || 0;
     rcpShake = !pr.cavitating ? 0 : cv >= 0.5 || (rcpShake === 3 && cv >= 0.45) ? 3 : cv >= 0.2 || (rcpShake >= 2 && cv >= 0.15) ? 2 : 1;
     pr.shake = rcpShake;
+    /* CAVITATION BUBBLES (owner, 2026-12-22): the first ring comes with the plant's own onset, water at the suction within about
+     * 5 degF (2.8 degC) of boiling, before the alarm; two when it cavitates, three when the loop is voiding as well. */
+    var cf = (((s && s.true_state) || {}).rcp_cavitation_frac || 0);
+    rcpBub = !turning ? 0 : pr.cavitating ? (rcpShake >= 2 ? 3 : 2) : cf >= 0.1 || (rcpBub && cf >= 0.03) ? 1 : 0;
+    pr.bubbles = rcpBub;
     /* WHAT THE PUMP IS PUMPING (owner 2026-11-13: "the RCP does not show steam"). The cold-leg pipes' own latch (coldLegPhase), so the
      * casing and the run it sits in can never disagree; steam takes the steam colour, not the temperature ramp (STEAM_PIPE_C). */
     pr.contents = coldLegPhase(s);
@@ -2300,7 +2305,16 @@
     // is the powered evidence — it is zero on a dead bus and non-zero whenever the pump is
     // actually turning, including at the low end of the make-up modulation.
     imrqp87ueqb: function (s) { var on = !!CS(s).charging_pump_running && (IN(s).charging_flow || 0) > 1e-6; return pumpProps(on, on ? 0.8 : 0, ECCS_T()); },
-    imrqvzbd9hd: function (s) { var f = IN(s).condensate_flow || 0; return pumpProps(f > 1e-3, f, condTemp(s)); },     // condensate pump (hotwell — cool)
+    imrqvzbd9hd: function (s) {
+      var f = IN(s).condensate_flow || 0, pr = pumpProps(f > 1e-3, f, condTemp(s));
+      /* It draws from the hotwell, and pwr2_condenser.js cuts its flow below 5 % of the scale as the suction head goes (hotwell_suction_frac):
+       * the bubbles show that same loss, more as the water runs out. */
+      var hw = ((s && s.true_state) || {}).hotwell_level_pct;
+      function under(v, n) { return hw < v + (cdBub >= n ? 0.4 : 0); }
+      cdBub = !(f > 1e-3) || hw == null ? 0 : under(1.5, 3) ? 3 : under(3.3, 2) ? 2 : under(5, 1) ? 1 : 0;
+      pr.bubbles = cdBub;
+      return pr;
+    },     // condensate pump (hotwell — cool)
     // valves
     // AFW block/discharge valve — INDEPENDENT of the AFW START/STOP/AUTO (pump) buttons.
     // openFrac = block valve open (operator-set); it only shows FLOW when AFW is actually
@@ -2511,6 +2525,7 @@
     }
   }
   function hotLegPhase(s)  { legSync(s); return legContents((s && s.true_state || {}).primary_void_fraction, 'hot'); }
+  var rcpBub = 0, cdBub = 0;   // rings of cavitation bubbles in the coolant and condensate pumps, held for their hysteresis
   var rcpShake = 0;   // the RCP's shake level, held across renders for its hysteresis (imrobpq4a70)
   function coldLegPhase(s) { legSync(s); return legContents((s && s.true_state || {}).cold_leg_void_fraction, 'cold'); }
   function legPipeTemp(phaseFn, tempFn) { return function (s) { return phaseFn(s) === 'steam' ? STEAM_PIPE_C : tempFn(s); }; }

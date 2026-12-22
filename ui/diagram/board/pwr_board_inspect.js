@@ -450,7 +450,8 @@
       'The RCP — forced primary flow. One representative pump on this plant.',
       'Running, it circulates coolant through the core and steam generator and provides the driving ' +
       'head for pressurizer spray. Stopped, the plant falls back to natural circulation: flow drops, ' +
-      'ΔT widens, and spray stops working. At power a loss of flow is an immediate trip condition.', CI, '8.1'),
+      'ΔT widens, and spray stops working. At power a loss of flow is an immediate trip condition. ' +
+      'White bubbles in the wheel mean the water at its inlet is close to boiling (cavitation): a few at first, more as it gets worse.', CI, '8.1'),
     imrsjyqoq6t: e('RCP Control',
       'Start and stop the reactor coolant pump.',
       'ON starts the pump and clears an RCP trip failure; OFF secures it. Starting the RCPs is the ' +
@@ -1184,7 +1185,7 @@
     imrqvzbd9hd: e('Condensate Pump',
       'Takes suction on the condenser hotwell and returns water to the feed train.',
       'The first pump in the secondary loop\'s return path. It has no board control — it runs with the ' +
-      'plant.', CI, '13.0'),
+      'plant. When the hotwell is nearly empty (below about 5 %) it loses suction: bubbles show in the wheel and its flow falls.', CI, '13.0'),
     imrqrnclhn: e('Condensate Polisher',
       'Cleans condensate before it returns to the steam generator.',
       'Secondary chemistry protects the steam generator tubes from corrosion. There is no polisher ' +
