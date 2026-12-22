@@ -66,7 +66,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ## Session log — 2026-12-22-develop-a (lane/solve, #929: the ring's flows solved inside the step)
 
-- **Built, gated, not merged: waits on the owner's yes.** Numbers, cause and what is left: `PWR2_VALIDATION.md` §142.
+- **Built, gated, merged 2026-12-22 on the owner's word.** Numbers, cause and what is left: `PWR2_VALIDATION.md` §142.
 - **TRAP: net energy error rewards cancellation.** Breaks without a blackout went 0.24 -> 0.39 GJ net (older count, signed) while the sum of the steps' errors halved (1.60 -> 0.78). Read both before calling an energy change worse.
 - **Critic round 1.** A duty worked at the START state sends a nearly empty node back and forth between two bodies; work it at the END state, and hand back what was refused. Severity 0.2: 5.6 -> 0.2 GJ.
 - **TRAP: a net energy count can carry another part's error.** Taking the pressurizer's share from its own line gave 3.7 GJ at severity 1.0; the kilograms the nodes really gave up give 0.06. Same rides, both plants.

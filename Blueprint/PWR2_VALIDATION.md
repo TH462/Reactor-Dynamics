@@ -11413,7 +11413,7 @@ Turbine trip at 80 and 60 MWe (reactor 90 and 88 %): **no trip**, peak 2355 and 
 
 ## 142. #929 — THE RING'S FLOWS, SOLVED INSIDE THE STEP; #928'S CEILING AND FILL RATE REMOVED — 2026-12-22
 
-*Awaiting the owner's yes (lane/solve). It supersedes section 140's two limits, not its account of the freeze. All numbers MEASURED unless marked.*
+*Merged 2026-12-22 on the owner's word ("Merge the new solver and push it to GH"). It supersedes section 140's two limits, not its account of the freeze. All numbers MEASURED unless marked.*
 
 ### 142.1 The cause
 
