@@ -30,6 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **New walkthrough, preview only: Steam Generator Level** (`pwr_sg_level`, PWR-N12, #878). Six steps at half load: feed by hand to 60 % and back to 65 %, LOAD 50 to 60 MW with the feed left alone (the level rises first, then falls), then AUTO, and LOAD back to 50. 11 plant-minutes, no alarm, six seeds. Its menu group is now **At Power**.
 - **New walkthrough, preview only: Pressure Control** (`pwr_pressure_control`, PWR-N10, #878). Six steps at full power: spray down to 2200 psi (15.17 MPa) by hand, heaters back to 2235 psi (15.41 MPa), then AUTO on a lowered and a restored setpoint. 12 plant-minutes, no alarm, seeds 42 / 7 / 123. It stands off the operating cycle: no leg hands over to it.
 - **Manual Ch 12: the zirconium reaction's timing re-measured on the shipped plant.** The old 22.7 -> 8.1 min was the retired engine's. Full large break with station blackout, seeds 42 / 7: cladding failure to cladding melt 0.9 min (8.4 to 8.5 with the oxidation heat off), to fuel melt 22.6 min (29.2 to 29.4).
 
