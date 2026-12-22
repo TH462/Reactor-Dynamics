@@ -11429,34 +11429,64 @@ in the denominator of the energy balance, so a node cannot pass its donors at an
 Works with hydrogen. Every other step is the same arithmetic to the last bit. Layer 3 passes the ring as data.
 `flowCeiling` is now `halfEmpty` and only sets the WARP step (0.02 s). `sys.ringPaid` says who pays the last flows' enthalpy; it is saved.
 
-### 142.3 Shipped (ae289ea7) against now
+A heat exchange is worked at the temperature the water ENDS the step with (`exchanged`), and what the water does not take goes back, in the
+same step, to the body that booked it: the metal in `step`, the steam generator through `refused_kJ` and `SG.unbook`. A plain step at its bound hands back too.
 
-| | | frozen | steps missing > 1 kg | worst miss | deepest below containment | seconds > 1 psi below | median net energy error | gross, median |
+### 142.3 The kilogram of steam that swung between two bodies (critic round 1)
+
+Severity 0.2, blackout and no auxiliary feedwater. From about 1,120 s the steam generator tubes hold about 1 kg of steam between the generator and their own metal, each
+able to carry over ten times what that steam can hold in a step. The first ring solve worked both duties at the enthalpy the steam STARTED with: from the cold
+body it got the hot one's whole duty, from the hot body the cold one's. It swung every step, and the metal kept what the steam refused. One thing changed at a time, seeds 42 / 7 / 11 / 3 to 1,300 s:
+
+| | swings over 500 kJ/kg | highest enthalpy, kJ/kg | net energy, GJ | highest pressure after 1,000 s, psia | hottest metal, degF |
+|---|---|---|---|---|---|
+| neither fix | 286 / 194 / 89 / 119 | 9,593 | 5.62 / 5.37 / 1.05 / 3.65 | 1,083 (7.47 MPa) | 1,489 (809 degC) |
+| the refused duty handed back | 139 / 105 / 105 / 76 | 6,955 | 0.58 / 0.59 / 0.43 / 0.79 | 575 (3.96) | 965 (518) |
+| worked at the end temperature | 12 / 30 / 11 / 20 | 3,832 | 0.17 / -0.50 / -0.06 / -0.52 | 555 (3.83) | 1,089 (587) |
+| both | 15 / 16 / 15 / 17 | 3,829 | 0.21 / 0.21 / 0.47 / 0.22 | 567 (3.91) | 1,081 (583) |
+
+So the swing is the exchange's, and the energy is lost where a refused duty has two values. (These net figures use the older count, 142.5.)
+
+**A second defect, found by riding wide.** Hydrogen shrinking gives its room back. A node just under boiling fills it with water, one just over fills it with steam, so its
+mass jumps by hundreds of kilograms at one enthalpy and no draw balances it; its neighbours then gave 140 kg nobody received. Worst step 393 MJ. The node now holds what reached it, on the line between the two.
+
+### 142.4 Shipped (ae289ea7) against now
+
+Every energy figure here is a SIZE: median, then maximum. `wide` is severity 0.10 to 1.0 by 0.05, blackout and auxiliary feedwater failure each on and off, seeds 42, 7, 11, 3, 30 min.
+
+| | | frozen | steps missing > 1 kg | worst miss, kg | net energy, GJ | gross, GJ | worst step, MJ | deepest below containment, psi |
 |---|---|---|---|---|---|---|---|---|
-| 308 breaks | shipped | 0 | 994 | 38.7 kg | 39.1 psi (0.27 MPa) | 2,182 | 0.35 GJ | 9.37 GJ |
-| | now | 0 | 0 | 0.6 kg | 36.1 psi (0.25) | 1,470 | 0.32 | 5.68 |
-| 80 at 3x to 300x | shipped | 0 | 321 | 19.7 kg | 37.8 psi (0.26) | 644 | 0.37 | 9.36 |
-| | now | 0 | 0 | 0.5 kg | 33.8 psi (0.23) | 483 | 0.38 | 5.71 |
-| 30 with hydrogen | shipped | 7 | 94 | 138.1 kg | 61.9 psi (0.43) | 643 (7 cut short) | 0.15 | 11.25 |
-| | now | 0 | 0 | 0.8 kg | 52.0 psi (0.36) | 706 | 0.59 | 9.52 |
+| 304 wide | shipped | 0 | 723 | 148.8 | 0.42, 4.78 | 10.6, 40.1 | 40, 128 | 41.7 (0.29 MPa) |
+| | now | 0 | 0 | 0.6 | 0.03, 0.81 | 5.7, 31.3 | 17, 85 | 33.5 (0.23) |
+| 308 breaks | shipped | 0 | 994 | 38.7 | 0.49, 2.88 | 9.4, 18.6 | 39, 81 | 39.1 (0.27) |
+| | now | 0 | 0 | 0.6 | 0.03, 0.53 | 5.5, 6.8 | 17, 80 | 36.3 (0.25) |
+| 80 at 3x to 300x | shipped | 0 | 321 | 19.7 | 0.53, 1.78 | 9.3, 11.2 | 40, 85 | 37.8 (0.26) |
+| | now | 0 | 0 | 0.7 | 0.02, 0.31 | 5.6, 6.1 | 17, 76 | 35.9 (0.25) |
+| 30 with hydrogen | shipped | 7 | 94 | 138.1 | 0.35, 3.82 | 8.1, 30.0 | 47, 286 | 61.9 (0.43) |
+| | now | 0 | 0 | 0.8 | 0.11, 0.80 | 7.8, 17.0 | 17, 165 | 53.7 (0.37) |
 
-Normal operation (full power 2 h at 60x and 30 min at 1x, 50 % 2 h, Mode 5 24 h) is identical step for step: same hash of pressure, inventory and every enthalpy.
+Highest pressure after 1,000 s and hottest metal over the 304: 947 -> 947 psia (6.53 MPa) and 1,194 -> 1,191 degF (646 -> 644 degC).
 
-### 142.4 The energy that is left
+**Rides worse than shipped, and why.** Net energy: severity 0.15 with blackout, seed 3, 0.18 -> 0.81 GJ and seed 11, 0.16 -> 0.76, both the cliff mixing (142.5). Pressure: severity 0.2 alone,
+394-397 -> 458 psia (3.16 MPa): the accumulators empty at another moment. Metal: severity 0.10 with blackout, 611 -> 897 degF (322 -> 481 degC): the shipped plant lost over 3 GJ in one
+episode near 1,400 s and quenched its core on it (cladding 3,085 against 3,053 degF, then 1,837 against 2,891 at 1,680 s). At severity 0.95 alone the cladding peaks 87 degF (48 degC) higher, 665 -> 752, for the same reason.
 
-The net error rose where there is no blackout and where the blackout is prompt, and the errors themselves fell. Each step's error after the
-flows still owed are settled, summed without sign, median ride: 60 breaks alone 1.60 -> 0.78 GJ, 20 prompt blackouts 2.04 -> 0.65.
-The shipped plant's larger errors had both signs and cancelled. As a share of the energy the ride handles (28 and 32 GJ): net 0.9 -> 1.4 % and 0.6 -> 0.8 %.
-Alone, it is the PLAIN steps (+0.27 GJ of the 0.39; the largest single one 5.7 MJ), the lagged scheme both plants share, on steps under the 10 % trigger. Prompt, it is
-the steps closed by mixing a cliff's two ends (+0.18 of the 0.27). Neither is one of the double or missed payments already fixed, so neither was changed.
+"Normal operation" is four steady rides: full power 2 h at 60x and 30 min at 1x, 50 % 2 h, Mode 5 24 h. Each is identical step for step (same hash of pressure, inventory and every
+enthalpy), with zero ring steps; the critic's walkthroughs also had zero (INHERITED).
 
-### 142.5 What is not solved
+### 142.5 What is approximate
 
-The primary still reads below containment for seconds as accumulator water condenses the loop's steam: each node is perfectly mixed. The ring solve
-shortens that; it does not remove it. No source is claimed for the 10 % trigger: 3, 10 and 30 % measured alike (INHERITED).
+**The cliff mixing** (`ringClose`, DESIGN_COMPANION 8.41). Median 311 steps in an 8 min ride (most 489), 321 in 30 min (most 5,500). The worst step it made was 165 MJ, median ride's worst 12. A node ends up to 705 kg
+off its share of the two ends (median ride's worst 237) when one end is colder than boiling. 193 rides.
+
+**Severity 1.0 with injection was read as leaving 3.7 GJ of 31 (12 %) over 30 min, the same as shipped.** That count took the pressurizer's share from its own mass-against-pressure line. Counted as the kilograms
+the nodes gave up, it is 0.06 GJ now and 0.09-0.75 shipped. The gap is the pressurizer line's disagreement with the inventory, both plants alike; the pressurizer's side of it was NOT examined.
+
+**Not fixed, not new:** with a nearly empty pressurizer a 20 psi (0.14 MPa) fall in one step leaves its line wrong by 1,500 kg for one step (hydrogen list, seed 9027, 1,734 s).
+
+The primary still reads below containment for seconds as accumulator water condenses the loop's steam: each node is perfectly mixed. No source is claimed for the 10 % trigger: 3, 10 and 30 % measured alike (INHERITED).
 
 ### 142.6 Gates
 
-`run_pwr2_ctmt_esf` rides four of the worst cases (`SOLVE_RIDES`). The first froze the shipped plant at 900 s: severity 0.7, blackout and no auxiliary feedwater 2 s
-later, power back at 900 s, 3 kmol of hydrogen. Bounds: no freeze; under 1 kg; 40 psi (0.28 MPa) below containment, 58 (0.40) with hydrogen; 1.0 GJ net. Eight starts
-one ulp apart gave at most 0.48 kg, 36.9 and 52.0 psi, 0.77 GJ. With the ring solve off: two of four freeze, 4,709 kg, 60.9 and 63.5 psi, 1.22 GJ.
+`run_pwr2_core` asks both halves of 142.3 of one step: the same steam started on either body ends within 6 degC, between them; and metal, water and caller's body keep their energy, on ring and plain steps. `run_pwr2_ctmt_esf` rides
+six cases (`SOLVE_RIDES`), each the worst at one thing. Bounds: no freeze; under 1 kg; 40 psi (0.28 MPa) below containment, 58 (0.40) with hydrogen; 1.0 GJ net; 120 MJ in a step; and what the loop refused the generator, the generator gave back.
