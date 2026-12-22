@@ -43,7 +43,7 @@ Cold water strengthens the chain reaction. A reactor that is safely shut down wh
 
 ()2a. Type 1900 into SET PZR PRESSURE and press Enter, then wait for PRIMARY PRESSURE to read below 1972 psi.
 
-Note: Expect two alarms. Pressure Relief Valve Open lights as you lower the setpoint and clears about 25 plant-seconds later. Pressurizer Pressure Low lights and stays on. This is normal.
+Note: Expect two alarms. Pressure Relief Valve Open lights as you lower the setpoint, because the valve opens when pressure is 100 psi above the setpoint. It clears about 25 plant-seconds later, once pressure has fallen. Pressurizer Pressure Low lights below 2150 psi and stays on, because you are lowering the pressure on purpose. This is normal.
 
 Suggested time warp: 1×.
 
@@ -91,7 +91,7 @@ Note: The STEAM DUMP status reads RAMPING while it lowers SG PRESS to 120 psi by
 
 Suggested time warp: 600×. This takes about 20 seconds, and the chart records the whole fall.
 
-Note: Expect three alarms as the plant cools: Low Coolant Temperature, Shutdown Cooling Not In Service and Condenser Hotwell Level High. This is normal. The dumped steam turns back to water in the condenser, and the extra flows back to the storage tank.
+Note: Expect three alarms as the plant cools. Low Coolant Temperature lights near 532 °F, because you are cooling the water on purpose. Condenser Hotwell Level High lights because the dumped steam turns back to water in the condenser; the extra flows back to the storage tank. Shutdown Cooling Not In Service lights near 350 °F, because RHR is not connected until step 9. This is normal.
 
 Suggested time warp: 600×.
 
@@ -108,7 +108,7 @@ Water boils at a lower temperature when its pressure is lower, and the reactor w
 
 ()5a. Type 1700 into SET PZR PRESSURE (its lowest) and press Enter, then wait for PRIMARY PRESSURE to read below 1770 psi.
 
-Note: Expect an alarm for about ten plant-seconds: Pressure Relief Valve Open. This is normal.
+Note: Expect an alarm for about ten plant-seconds: Pressure Relief Valve Open. The valve opens when pressure is 100 psi above the setpoint, and you just lowered the setpoint by 200 psi. This is normal.
 
 Suggested time warp: 1×.
 
@@ -175,7 +175,7 @@ Note: If PRESSURIZER LEVEL rises past 80 %, lower SPRAY.
 
 Background
 
-ALIGN on the RHR card does not work above 440 psi, so leave the spray running. If you shut it now, pressure stops falling, or rises again, and stays above that limit. SUBCOOLING MARGIN stays well above 100 °F while you spray.
+ALIGN on the RHR card does not work above 440 psi, so leave the spray running. If you shut it now, pressure stops falling, or rises again, and stays above that limit. SUBCOOLING MARGIN stays above 100 °F in this step.
 
 [HIGHLIGHTED: Pressurizer Spray (PZR), Primary Pressure, Pressurizer Level (steady)]
 

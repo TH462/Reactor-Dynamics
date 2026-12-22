@@ -93,7 +93,7 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×.
 
-()4d. Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F. A higher LOAD raises the target temperature, and the water takes time to catch up.
+()4d. Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F. A higher OUTPUT raises the target temperature, and the water takes time to catch up.
 
 Suggested time warp: 5×.
 
@@ -109,7 +109,7 @@ Note: Do this before the next move. Colder water shrinks, and letdown shuts off 
 
 Suggested time warp: 1×.
 
-()4g. Wait for OUTPUT to reach 30 MW. ΔREF falls because a higher LOAD raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()4g. Wait for OUTPUT to reach 30 MW. ΔREF falls because a higher OUTPUT raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
@@ -140,7 +140,7 @@ Real plants switch rod control to automatic near 15 %. This simulator keeps the 
 
 Suggested time warp: 1×.
 
-()5b. Wait for OUTPUT to reach 50 MW. ΔREF falls because a higher LOAD raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()5b. Wait for OUTPUT to reach 50 MW. ΔREF falls because a higher OUTPUT raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
@@ -148,7 +148,7 @@ Suggested time warp: 10× while OUTPUT rises.
 
 Suggested time warp: 5×.
 
-Note: If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If letdown stays shut, the warming water fills the pressurizer and trips the reactor. You may see three alarms: Pressurizer Pressure Low as LOAD cools the water, Heatup Rate High as the water warms back up, and Pressurizer Level Below Program while power rises (the level runs about 8 points under its target). This is normal, and each one clears by itself.
+Note: If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If letdown stays shut, the warming water fills the pressurizer and trips the reactor. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Pressurizer Level Below Program while power rises (the level runs about 8 points under its target). This is normal, and each one clears by itself.
 
 Background
 
@@ -169,11 +169,11 @@ Suggested time warp: 10× while the boron falls.
 
 Suggested time warp: 1×.
 
-()6c. Wait for OUTPUT to reach 75 MW. ΔREF falls because a higher LOAD raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()6c. Wait for OUTPUT to reach 75 MW. ΔREF falls because a higher OUTPUT raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
-Note: You may see two alarms here too: Pressurizer Pressure Low and Heatup Rate High. This is normal, and they clear by themselves.
+Note: You may see two alarms here too: Pressurizer Pressure Low as the turbine draws more steam and cools the water, and Heatup Rate High as the water warms back up. This is normal, and they clear by themselves.
 
 ()6d. Bring ΔREF within ±1.5 °F and hold it there for 2 plant-minutes. If it is below −1.0, tap WITHDRAW; if above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
@@ -194,7 +194,7 @@ The rods are near the top of their travel with half the power increase still to 
 
 Suggested time warp: 1×.
 
-()7b. Wait for OUTPUT to reach 90 MW. ΔREF falls because a higher LOAD raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()7b. Wait for OUTPUT to reach 90 MW. ΔREF falls because a higher OUTPUT raises the target temperature. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
@@ -227,7 +227,7 @@ Suggested time warp: 10×.
 
 Suggested time warp: 5×.
 
-Note: Keep AVG COOLANT TEMPERATURE under 590 °F. After the taps, wait at 10× for ΔREF +7.0 °F, up to 40 plant-minutes. Lower the target another 20 ppm only if ΔREF is still short. You may see an alarm: Heatup Rate High. This is normal. GOVERNOR shows how far the turbine's steam valves are open. If it reads 100 % and OUTPUT is short of LOAD, the water is too cool to carry the load, and this warm-up brings OUTPUT up.
+Note: Keep AVG COOLANT TEMPERATURE under 590 °F. After the taps, wait at 10× for ΔREF +7.0 °F, up to 40 plant-minutes. Lower the target another 20 ppm only if ΔREF is still short. You may see an alarm: Heatup Rate High. Your WITHDRAW taps are warming the water. This is normal. GOVERNOR shows how far the turbine's steam valves are open. If it reads 100 % and OUTPUT is short of LOAD, the water is too cool to carry the load, and this warm-up brings OUTPUT up.
 
 ()8d. Wait for OUTPUT to reach 95 MW.
 
@@ -256,9 +256,9 @@ At full load the rods stop withdrawing at 103 % power, so you withdraw them at 9
 
 ()9a. Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.
 
-()9b. Hold ΔREF within ±1.5 °F for 5 plant-minutes. If below −1.0, tap WITHDRAW; above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute. Above 101 % REACTOR POWER, tap WITHDRAW once.
+()9b. Hold ΔREF for 5 plant-minutes. If it is below −1.0, tap WITHDRAW; if above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute. Above 101 % REACTOR POWER, tap WITHDRAW once.
 
-Note: At 103 % REACTOR POWER the rods stop withdrawing, so near full power go one tap at a time. If ΔREF stays below −1.0 °F with CONTROL ROD POSITION at 619 or more, set LOAD to 95 MW, warm to ΔREF +7.0 °F as in step 8, then set LOAD to 100 MW.
+Note: The range to hold is ±1.5 °F. At 103 % REACTOR POWER the rods stop withdrawing, so near full power go one tap at a time. If ΔREF stays below −1.0 °F with CONTROL ROD POSITION at 619 or more, set LOAD to 95 MW, warm to ΔREF +7.0 °F as in step 8, then set LOAD to 100 MW.
 
 Suggested time warp: 5×.
 

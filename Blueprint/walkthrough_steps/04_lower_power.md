@@ -44,7 +44,7 @@ Lowering power is the reverse of raising it. As the fuel and the water cool, the
 
 Suggested time warp: 10×.
 
-Note: At the turbine card's RATE of 5 MW/min, LOAD comes down in 5 plant-minutes (30 seconds at 10×) and the steam dump stays shut. A faster RATE makes the steam dump ready to open (its card reads ARMED), and step 5 resets it. INSERT is in the CONTROL column. The inserts keep AVG COOLANT TEMPERATURE under about 593 °F. You may see an alarm as LOAD reaches 75 MW: Pressurizer Level Above Program. The water is hot, so it takes up more room. This is normal, and the alarm clears once the inserts cool the water.
+Note: At the turbine card's RATE of 5 MW/min, OUTPUT comes down in 5 plant-minutes (30 seconds at 10×) and the steam dump stays shut. A faster RATE makes the steam dump ready to open (its card reads ARMED), and step 5 resets it. INSERT is in the CONTROL column. The inserts keep AVG COOLANT TEMPERATURE under about 593 °F. You may see an alarm as OUTPUT nears 75 MW: Pressurizer Level Above Program. The water is hot, so it takes up more room. This is normal, and the alarm clears once the inserts cool the water.
 
 ()2b. Once OUTPUT reaches 75 MW, leave LOAD alone for 2 plant-minutes. Check once a plant-minute: if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.
 
@@ -54,7 +54,7 @@ Suggested time warp: 10×.
 
 Suggested time warp: 10×.
 
-Note: This takes about 20 to 30 taps in all, counting the ones made while LOAD was coming down. If you insert faster, PRIMARY PRESSURE falls toward 1775 psi, where low pressure trips the reactor. You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal.
+Note: This takes about 20 to 30 taps in all, counting the ones made while OUTPUT was falling. If you insert faster, PRIMARY PRESSURE falls toward 1775 psi, where low pressure trips the reactor. You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal.
 
 ()2d. Check REACTOR POWER has followed down below 80 % and OUTPUT still reads about 75 MW.
 
@@ -81,7 +81,7 @@ When the turbine draws less steam, less heat leaves the reactor water. The water
 
 Suggested time warp: 10×.
 
-Note: LOAD comes down in 5 plant-minutes. The inserts keep AVG COOLANT TEMPERATURE under about 582 °F. You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself as PRIMARY PRESSURE recovers.
+Note: OUTPUT comes down in 5 plant-minutes. The inserts keep AVG COOLANT TEMPERATURE under about 582 °F. You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself as PRIMARY PRESSURE recovers.
 
 ()3b. Once OUTPUT reaches 50 MW, leave LOAD alone for 2 plant-minutes. Check once a plant-minute: if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.
 
@@ -114,7 +114,7 @@ STEAM GENERATOR LEVEL falls and recovers each time the load drops. That is norma
 
 Suggested time warp: 10×.
 
-Note: At 2 MW/min, LOAD comes down in 10 plant-minutes. At low load the reactor is slower to follow the turbine. At 5 MW/min the coolant gets hot enough to light the steam generator pressure alarm (SG PRESS HI). The inserts keep AVG COOLANT TEMPERATURE under about 570 °F.
+Note: At 2 MW/min, OUTPUT comes down in 10 plant-minutes. At low load the reactor is slower to follow the turbine. At 5 MW/min the coolant gets hot enough to light the steam generator pressure alarm (SG PRESS HI). The inserts keep AVG COOLANT TEMPERATURE under about 570 °F.
 
 ()4b. Once OUTPUT reaches 30 MW, leave LOAD alone for 2 plant-minutes. Check once a plant-minute: if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.
 
@@ -149,7 +149,7 @@ The band is where AVG COOLANT TEMPERATURE belongs at the present load. It is abo
 
 Suggested time warp: 10×.
 
-Note: LOAD comes down in 8 plant-minutes. Use INSERT in the CONTROL column, as in steps 2 to 4. The inserts keep AVG COOLANT TEMPERATURE under about 562 °F. If it gets hotter than that, the steam generator pressure alarm lights (SG PRESS HI).
+Note: OUTPUT comes down in 8 plant-minutes. Use INSERT in the CONTROL column, as in steps 2 to 4. The inserts keep AVG COOLANT TEMPERATURE under about 562 °F. If it gets hotter than that, the steam generator pressure alarm lights (SG PRESS HI).
 
 ()5b. Once OUTPUT reaches 15 MW, leave LOAD alone for 2 plant-minutes. Check once a plant-minute: if AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times.
 
@@ -159,7 +159,7 @@ Suggested time warp: 10×.
 
 Suggested time warp: 10×.
 
-Note: This takes about 5 to 40 taps in all, counting the ones made while LOAD was coming down.
+Note: This takes about 5 to 40 taps in all, counting the ones made while OUTPUT was falling.
 
 ()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If not, tap WITHDRAW 5 times in one go (CONTROL column), then wait a plant-minute, until both hold.
 
@@ -175,7 +175,7 @@ Note: If the load is cut faster than 5 MW/min, the steam dump becomes ready to o
 
 ()5f. Check RATE on the turbine card still reads 2 MW/min or less.
 
-Note: RATE stays at 2 until you change it. At 2, LOAD changes 2.5 times slower than at the usual 5.
+Note: RATE stays at 2 until you change it. At 2, OUTPUT changes 2.5 times slower than at the usual 5.
 
 Suggested time warp: 10×.
 

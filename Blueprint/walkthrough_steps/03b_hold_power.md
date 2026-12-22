@@ -16,6 +16,8 @@
 
 ()1a. Check REACTOR POWER reads near 100 % and OUTPUT 100 MW. If OUTPUT is short with GOVERNOR at 100 %, the water is too cool to carry the load: the dilution in this step brings it back.
 
+Note: GOVERNOR shows how far the turbine's steam valves are open.
+
 ()1b. Check AVG COOLANT TEMPERATURE reads 575 to 584 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.
 
 ()1c. Lower the boron target by 10 ppm: type the new number in the BORON card's box and press Enter.
