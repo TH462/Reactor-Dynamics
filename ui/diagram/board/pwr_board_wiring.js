@@ -2074,7 +2074,7 @@
          * `core_uncovered_frac` is the field that IS a level: the fuel model's own split (#896),
          * the share of the rods standing above the mixture. With the pumps turning it is 0 while the
          * froth still holds liquid (#947: up to the dryout void, pwr2_fuel `dryout_quality`), so the
-         * pool is drawn full and the froth layer says the rest; past dryout it rises with the pumps on. The component's `coreInv` runs 0-100 over the WHOLE
+         * mixture is drawn to the top and the froth layer says how little of it is water; past dryout it rises with the pumps on. The component's `coreInv` runs 0-100 over the WHOLE
          * vessel, splitting at 50: above it the upper plenum drains, below it the core pool. So
          * the two halves are fed from the two things the plant actually publishes about them —
          * the core's own uncovery below, the hot-leg void above — and the old mass fraction
@@ -2110,13 +2110,16 @@
          * straight through. True state, like the level above -- there is no instrument inside the
          * cladding -- and drawn only in the vessel art, never on a gauge (Hard Rule 1). */
         cladC: t.clad_temp_c, oxFrac: t.oxidation_frac, damaged: t.fuel_damaged === true, melted: t.melted === true,
-        /* WHAT FILLS THE VESSEL (owner 2026-11-13: "the reactor vessel does not show steam inside it"). Existing true_state only.
-         * froth = the pumps are turning (or the rotor is still coasting) over a mostly-void core: a two-phase mixture, not water.
-         *   NOT once the fuel model publishes rods uncovered (#947, critic round 1 L2): with the pumps on that is a froth past
-         *   dryout, and the length above the drawn surface is the dried one -- steam, not froth. The 0.02 is coreInv's own.
+        /* WHAT FILLS THE VESSEL (owner 2026-11-13: "the reactor vessel does not show steam inside it"). true_state only.
+         * The four voids are the vessel's own nodes; the art stacks the liquid they hold and calls what stands between it and
+         *   coreInv FROTH (owner, 2026-12-22). It replaced a flag (pumps turning, core void > 0.5, nothing uncovered) that the
+         *   drawing could show only with 5 % uncovered, so it never showed. #947 and #896 hold by construction: coreInv is the
+         *   top of the mixture, so rods published uncovered stand ABOVE the froth, in steam, pumps on or off. The pumps are not
+         *   asked: a stopped core still boils up over its water (pwr2_fuel `swell_void`), and stopping them drops coreInv.
+         *   A snapshot without them (an older save, another plant) draws the lower plenum full and no froth.
          * steamHead = the hot-leg void latch the pipes use, so the plenum and the pipe it feeds cannot disagree. */
-        froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5 &&
-               !(t.core_uncovered_frac > 0.02),
+        lpVoid: t.lower_plenum_void_fraction != null ? t.lower_plenum_void_fraction : null,
+        dcVoid: t.downcomer_void_fraction, coreVoid: voidFrac, headVoid: t.primary_void_fraction,
         steamHead: hotLegPhase(s) === 'steam',
         speed: sysSpeed(s, 'primary')   // the downcomer's dashes run with the loop they continue
       };
