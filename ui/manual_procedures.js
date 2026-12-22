@@ -1328,7 +1328,8 @@
            *
            * THE CAUSATION IS MEASURED (2026-09-20, the same sweep as step 9): `low_tavg` [warning]
            * goes clear -> active at t = 20350 s, inside this step's t = 3434 -> 43419 s window, and
-           * re-arrives five times over the following 25 s. It is `low_tavg` twice over: the alarm
+           * re-arrives five times over the following 25 s (measured before the 2026-12-21 1 degF reset
+           * differential, #883, which stops the re-arrivals). It is `low_tavg` twice over: the alarm
            * is reclassified to `status` in Modes 4/5 (`pwr_control.js` COLD_MODES) so it is silent
            * while the plant is cold; THIS step carries the plant out of the cold modes with Tavg
            * still under the 278 degC (532.4 degF) setpoint, which un-reclassifies it to a WARNING
