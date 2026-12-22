@@ -569,6 +569,8 @@
   /* #968: gauge noise on the 50 degF OUTPUT below. MEASURED at 77 degF, LOAD 100, 300 s: 98.9 to 101.2, under 99.5 on 5 % of
    * the ticks, so without it the card line flickers. */
   var CW_NOISE_MWE = 1;
+  var CW_WORK_LOSS_PER_C = 0.003137;   // the engine's COND.work_loss_per_c, (949 - 885) / 949 / 21.5 (run_pwr2_vacuum_output compares them)
+  InstructorLayer.CW_WORK_LOSS_PER_C = CW_WORK_LOSS_PER_C;
   var CW_OUTPUT_MIN_MWE = 5;    // below this the water moves OUTPUT by under half a megawatt: nothing to explain
 
   function cwF(c) { return Math.round(c * 9 / 5 + 32) + ' °F'; }
@@ -595,14 +597,17 @@
   InstructorLayer.prototype._cwOffText = function (c) {
     var snap = this._lastSnapshot, cs = snap && snap.control_state, st = c.proc.steps[c.idx];
     if (!cs || !st || typeof cs.cw_inlet_temp_c !== 'number' || typeof cs.cw_inlet_design_c !== 'number') return null;
+    /* the water's own share, from its temperature alone (#969): the condenser's factor also holds an air leak's loss, for up to
+     * 48 plant-minutes after the leak is cleared, and that loss is not the water's */
+    var share = 1 - CW_WORK_LOSS_PER_C * (cs.cw_inlet_temp_c - cs.cw_inlet_design_c);
     var now = cwF(cs.cw_inlet_temp_c), want = cwF(cs.cw_inlet_design_c), warm = cs.cw_inlet_temp_c > cs.cw_inlet_design_c;
     if (now === want) return null;
     var rows = st.accs ? st.accs.filter(function (a, i) { return c.accsState && c.accsState[i] && !c.accsState[i].met; })
                        : (st.acc && !c.accMetNow ? [st.acc] : []);
     var self = this, held = rows.some(function (a) {
       if (a.p !== 'mwe_output' || !(a.op === '~' || a.op === '>=' || a.op === '>')) return false;
-      var v = readParam(snap, a.p).value, d = designOutput(snap);
-      if (d === null || !(v >= CW_OUTPUT_MIN_MWE) || self._predMet(v, a) || (warm ? v > a.v : v < a.v)) return false;
+      var v = readParam(snap, a.p).value, d = v / share;
+      if (!(v >= CW_OUTPUT_MIN_MWE) || self._predMet(v, a) || (warm ? v > a.v : v < a.v)) return false;
       return a.op === '~' ? Math.abs(d - a.v) <= (a.tol != null ? a.tol : 1) + CW_NOISE_MWE : d >= a.v - CW_NOISE_MWE;
     });
     if (!held) return null;
@@ -2910,7 +2915,12 @@
           if (!ax.bag) ax.bag = { s: [] };
           var selfM = this;
           g = InstructorLayer.gradeMean(ax.bag, snapshot, en, function (v, pr) { return selfM._predMet(v, pr); });
-        } else g = this._grade(snapshot, en);
+        } else {
+          /* A TICKED BAND LETS GO AT ITS OWN WIDER EDGE (`release_tol`, #969, `pwr_startup` 11b): it ticks on `tol` and, once met, un-ticks only
+           * outside `release_tol`. Per row, not general: a wider release on every `~` row would certify a plant that is leaving (#683). The
+           * row's other conjuncts still bite, so a rod move un-ticks a `still_s` row whatever the reading. Mirrored in test/procedures_harness.js. */
+          g = this._grade(snapshot, ax.met && en.release_tol > en.tol ? { p: en.p, op: en.op, v: en.v, tol: en.release_tol } : en);
+        }
         if (en.below_1m != null) {         /* 9a's "3 short of the 1/M prediction" */
           InstructorLayer.applyBelow1m(g, this._oneOverMPredSteps(snapshot), en);
           ax.no_1m = g.no_1m; ax.pred_1m = g.pred_1m;
