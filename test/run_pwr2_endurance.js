@@ -206,11 +206,11 @@ head('THE ICs, 30 sim-min each (Mode 4: 90 min — past its #510 failure horizon
    * floor extension exists for: the RHR heat exchanger pulls the WHOLE coupled plant (SG
    * attached, secondary FOLLOWING the primary below the old 211 degF wall instead of pouring
    * §74's ~61 MW of false heat back) across the Mode 5 boundary. Measured before writing:
-   * hx 0.15 takes Mode 4 to Mode 5 in 0.56 plant-h. The HX split here is the operator's
-   * rate lever — 15 % overshoots the 100 degF/hr administrative limit (worst 1-min −159),
+   * hx 0.15 took Mode 4 to Mode 5 in 0.56 plant-h (0.20 since #864). The HX split here is the operator's
+   * rate lever — this split overshoots the 100 degF/hr administrative limit (worst 1-min −159, measured at the same duty),
    * which is the checklist's business, not this physics check's. */
   var eng = EN.createEngine({ initial_state: 'hot_shutdown' });
-  eng.rh.hx_fraction = 0.15;
+  eng.rh.hx_fraction = 0.20;   /* 0.15 until #864 re-sized the exchanger to 0.737x: the same duty. At 0.15 only the time cap failed (Mode 5 at 45.5 min against 45) */
   var ts = null, m5at = null, t = 0;
   for (var i = 0; i < 135000 && m5at === null; i++) {           /* up to 45 plant-min */
     ts = EN.step(eng, DT); t += DT;

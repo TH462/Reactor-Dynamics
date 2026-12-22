@@ -723,7 +723,7 @@
       'This sets cooling rate without disturbing inventory: heat removed scales straight off this number, ' +
       'so it is a rate lever with a percent sign on it, not a valve position. Type a figure here and read ' +
       'the consequence on COOLDOWN RATE beside it — that pairing is what the box is for. Walk it up ' +
-      'slowly: full heat-exchanger flow on a hot plant overshoots the 90 °F/h (50 °C/h) cooldown limit ' +
+      'slowly: full heat-exchanger flow on a hot plant overshoots the 100 °F/h (55.6 °C/h) cooldown limit ' +
       'long before you notice.', CI, '11.2'),
     /* The readout that closes the loop on the box above (#700). Its numbers are the plant's own
      * constants (the alarm setpoint) and a measured noise floor, NOT copied from the retired
