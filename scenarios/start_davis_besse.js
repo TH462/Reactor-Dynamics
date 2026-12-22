@@ -105,10 +105,20 @@
           // under 99.5 for 80 % of the last 60 s. MEASURED (script, 1 s samples): STOP 5:30 / 6:00 / 6:30 / 7:00 at 60x, seeds 42 / 7:
           // 23:11 / 23:11 / 23:11 / 25:23 and 22:47 / 22:47 / 23:11 / 24:59; STOP 6:00 at 1x 22:58 / 23:01, at 10x 23:13 / 23:01.
           // Printed 23–25 min. run_start_davis_besse 2d rides STOP 6:00 at 1x and 60x.
+          // SHARE [0.8, 60] -> [0.5, 120] (2026-12-21, #856). The full vessel now keeps 0.1-0.2 % vapour, not up to 0.32 %, so level
+          // comes off scale 0.1-0.2 points higher and rests at 99.2-99.4 % from 23 to 26 min. With 0.3 points of transmitter noise the
+          // tile reads 99 about 70 % of the time there, and four-fifths of a minute came up by luck: seed 42 23:37 at 1x, 25:53 at 60x.
+          // MEASURED on 39 recorded rides (seeds 42 7 1 99 2024 13 4660, STOP 5:30-7:00, 1x / 10x / 60x), STOP 6:00 tick and widest gap
+          // between clock speeds: [0.8, 60] 23:37-26:38, 157 s; [0.6, 60] 23:01-24:41, 81 s; [0.5, 120] 23:00-24:16, 52 s, the only one
+          // of nine tried inside a minute on every route that never ticked with the drawn (damped) tile on 100.
           // `after: 'full'` + `and` (critic round 1): only a level that went off scale, with the block valve shut, comes back on scale.
-          ['23–25 min', 'PRESSURIZER LEVEL drops to 99 %, then falls about 3 points an hour.', 'PRIMARY PRESSURE stays near 1,060 psi.',
-            { done: { ch: 'instr', p: 'pzr_level', max: 99.49, share: [0.8, 60], after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
-          // MEASURED 2026-12-21 (#908, AFW level hold pvTau 5 s / minDelta 5; A/B on one tree, old AFW tuning: 1 h 49 / 1 h 49): 95 % at
+          ['23–25 min', 'PRESSURIZER LEVEL drops to 99 %, then falls about 2 points an hour.', 'PRIMARY PRESSURE stays near 1,060 psi.',
+            { done: { ch: 'instr', p: 'pzr_level', max: 99.49, share: [0.5, 120], after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
+          // RE-MEASURED 2026-12-21 (#856), seeds 42 / 7 / 1 / 99 / 2024 at 1x, 10x, 60x: 95 % at 2 h 3 min - 2 h 19 min (was 1 h 53 min -
+          // 2 h 4 min), STOP at 2 h 19 min - 2 h 35 min. The bubble the block valve shuts in is smaller (above) and level drains 2.2-2.5
+          // points an hour, so 0.2-0.5 points is about 10 min; water in the system is the same to 0.01 %. Printed ~2 h 10 min and
+          // ~2 h 25 min, the middle of each spread. The route's low follows the restart: 867-876 psig (6.08-6.14 MPa absolute).
+          // Earlier: MEASURED 2026-12-21 (#908, AFW level hold pvTau 5 s / minDelta 5; A/B on one tree, old AFW tuning: 1 h 49 / 1 h 49): 95 % at
           // 1 h 56 min (seeds 42 and 7), 1 h 53-2 h 1 across seeds 1, 99, 2024 — inventory identical on both tunings (87.36 % at 1 h 40 min); the
           // crossing of a 3-point-an-hour drift moves minutes on a 0.2-point wander. Printed 1 h 55 min (was 1 h 50).
           // Earlier: the level drains about 3 points an hour (2.6-3.2, 2026-12-15); 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
@@ -117,7 +127,7 @@
           // started at 22:15); one HPI pump ran 22:23 (47:37) to 22:28 (53:24). Their level fell in about 12 min; ours drains slowly.
           // `after: 'stop'` + `and` (critic round 1): `after` is any-of, so the block valve is an `and` term — a player who never
           // pressed STOP, or whose block valve is open, does not tick this row.
-          ['~2 h', 'When PRESSURIZER LEVEL is below 95 %, press ECCS START.', 'Cold water condenses steam: level dips first. (1977: 47 min.)',
+          ['~2 h 10 min', 'When PRESSURIZER LEVEL is below 95 %, press ECCS START.', 'Cold water condenses steam: level dips first. (1977: 47 min.)',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Pressurizer Level'], due: false }],
           // PRINTED AS RANGES 2026-12-21 (#851, per-channel instrument noise now follows the seed): the crossings MEASURED across seeds 42/7/1/99/2024: restart 1 h 56.6-2 h 1.3 (116:38 117:14 117:56 120:50 121:20), stop 2 h 12-2 h 16.8 (132:02 132:38 133:20 136:20 136:50). A single '~' time sat on the envelope wall (seed 7: 6.8 min off the 2 h 10).
           // RE-CENTRED 2026-12-21 (#851 critic round): the range text wrapped the time column and the list overflowed 1440x900 by 6 px
@@ -127,7 +137,7 @@
           // Earlier, 2026-12-18 (#960, the dump positioner's 3 s lag; A/B on one tree, lag 0 s: 2 h 0 / 2 h 2): 2 h 8 min (seed 42) and 2 h 3 min
           // (seed 7), printed 2 h 5 min. 2026-12-14 on two high-head pumps (#140): 2 h 0 / 2 h 3, printed 2 h 1 min; was 2 h 22 / 2 h 17 on
           // one. Level dips to 37.3-38.1 %, peak 1,717-1,720 psig (11.94-11.96 MPa absolute), no safety lift, the core covered throughout.
-          ['~2 h 15 min', 'When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.', 'The loop is full again. The core never uncovered.',
+          ['~2 h 25 min', 'When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.', 'The loop is full again. The core never uncovered.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }]] }],
       /* Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
        * "Action to inform reactor operators was not taken until April 4, 1979, a week after the TMI-2 accident." */
