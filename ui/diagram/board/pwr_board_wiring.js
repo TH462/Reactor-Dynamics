@@ -1214,6 +1214,10 @@
      * Both sit in the steam dome, between the steam nozzle and the narrow-range 100 tick, above the bubbles. */
     { id: 'bdSgPress', kind: 'value', name: 'SG pressure inside the vessel  ·  sim: in.steam_pressure MPa→psi',
       left: 1088, top: 302, value: '820', unit: 'psi', color: '#5aad7c', fontSize: 15, rAnchor: true },
+    /* TURBINE SPEED OVER THE GENERATOR (owner, 2026-12-22: "Would it be beneficial to put RPM above the generator?"). Its row on the
+     * turbine card went to RATE (RULINGS.md); 1800 at power, so what it shows is the coast-down after a trip. */
+    { id: 'bdTurbRpm', kind: 'value', name: 'Turbine speed, over the generator  ·  sim: in.turbine_rpm',
+      left: 1441, top: 197, value: '1800', unit: 'rpm', color: '#5aad7c', fontSize: 15, rAnchor: true },
     /* THE WATER TEMPERATURE BOX GETS ITS NAME (owner, 2026-12-22: "Yes label the water temp box."). COND VAC's type, 2 px
      * higher so its capitals clear the box, which moves down under it (`ims3v42jghn`, DOC_PATCHES). */
     { id: 'bdWaterTempLbl', kind: 'text', name: '', left: 1552, top: 736, text: 'WATER TEMP', fontSize: 13, color: '#9fb3c4', weight: 600, mono: true },
@@ -1912,6 +1916,7 @@
     imrqzuhzre3: function (s) { return dV(IN(s).condenser_vacuum); },  // condenser vacuum (mimic)
     ims3xp168iy: function (s) { return dV(IN(s).condenser_vacuum); },  // condenser vacuum (cooling card)
     imrr1gwi93j: function (s) { return dP(IN(s).steam_pressure); },  // SG pressure
+    bdTurbRpm: function (s) { return r0(IN(s).turbine_rpm); },
     bdSgPress: function (s) { return dP(IN(s).steam_pressure); },    // the same channel, inside the vessel
     imrr4fnxhlc: function (s) { return dT(IN(s).thot); },  // T-hot
     imrr4g29a7c: function (s) { return dT(IN(s).tcold); },  // T-cold
@@ -4351,7 +4356,7 @@
     ],
     secondary: [
       'steamGenerator', 'imsgu622dld', 'imsgu024ehh' /* steam tees */, 'imrpp99kx2y' /* MSIV */, 'imrr45syy4v' /* TCV */,
-      'turbineGenerator', 'imrprmm4u5q' /* steam dump valve */, 'condenser', 'coolingTower',
+      'turbineGenerator', 'bdTurbRpm', 'imrprmm4u5q' /* steam dump valve */, 'condenser', 'coolingTower',
       'imsgu6qi776', 'imsgujvh6iw' /* atmospheric dump */, 'imsgt98wjjc', 'bdSgPress' /* inside the SG */,
       'imsgt8to27x', 'imrr1gttt2l', 'imsgupfprkp', 'ims31ngjkf8' /* steam flow */, 'imsgunuyvon', 'imsguptyg16', 'imrqzuhzre3',
       'imro8k5pzem' /* TURBINE-GENERATOR card */, 'imrop5ouw7h' /* STEAM DUMP card */, 'imsgt1ebv1d' /* ATMOS DUMP card */,
@@ -5191,8 +5196,9 @@
        * was bracketed by two identical unlabelled numbers. `caption` (buildValue) hangs the word
        * under the number. The ADV tag's authored name was a copy-paste "STEAM TURB FLOW
        * indication" from the turbine-flow tag; renamed here, re-export-safe. */
-      imsgunuyvon: { props: { caption: 'DUMP' } },
-      imsguptyg16: { props: { caption: 'ADV', name: 'ATMOSPHERIC DUMP (ADV) position indication' } },
+      imsgupfprkp: { props: { left: 1285 } },   // 5 px off the control valve's stem (2026-12-22)
+      imsgunuyvon: { props: { caption: 'DUMP', left: 1255 } },   // was 1235: "100" started inside the valve (owner, 2026-12-22)
+      imsguptyg16: { props: { caption: 'ADV', left: 1177, top: 298, name: 'ATMOSPHERIC DUMP (ADV) position indication' } },
       /* THE HX FLOW CAPTION IS RENAMED *(OWNER RULING, 2026-09-10, option A, #700)*. The ruled
        * name is "COOLDOWN RATE / HX SPLIT" and it is rendered as its TWO HALVES, each attached
        * to the thing it names: this caption becomes "HX SPLIT" (the lever) and the new

@@ -780,3 +780,7 @@
   .pwr-board-stage.bd-dimming > .bd-tile, .pwr-board-stage.bd-dimming > svg:first-child > *,
   .pwr-board-stage.bd-undimming > .bd-tile, .pwr-board-stage.bd-undimming > svg:first-child > * { transition: none; }
 }
+
+/* The two readings inside the steam generator stand on a half-clear plate with the water behind it (owner, 2026-12-22): a dark
+ * edge round every digit keeps them readable whatever the level is. */
+[data-item="imsgt98wjjc"], [data-item="bdSgPress"] { text-shadow: 0 0 2px #0b141b, 0 0 2px #0b141b, 0 0 3px #0b141b, 0 0 3px #0b141b, 0 0 5px #0b141b; }

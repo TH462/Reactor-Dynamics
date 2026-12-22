@@ -1136,6 +1136,10 @@
       'Steam admitted through the governor valve turns the rotor; the generator converts that to ' +
       'megawatts on the grid. Blade motion tracks shaft speed (~1800 rpm when synchronized), so after ' +
       'a trip or planned offline you can watch it coast down rather than freeze.', CI, '12.0'),
+    bdTurbRpm: e('Turbine Speed',
+      'How fast the turbine and generator shaft is turning, in revolutions per minute.',
+      'The generator turns in step with the grid, so this holds 1800 rpm whenever the plant is making power. After a turbine trip ' +
+      'the steam is shut off and you can watch the shaft slow down.', CI, '12.0'),
     imrppeh5hkb: e('Generator Output',
       'Gross electrical output in MWe.',
       'The plant\'s product, and the honest measure of how much heat the secondary side is removing. ' +

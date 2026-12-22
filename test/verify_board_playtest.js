@@ -31,6 +31,8 @@ var INJECTS = {
   sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
   cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
   plate:  { file: W, from: 'readingPlate: true', to: 'readingPlate: false' },
+  valve:  { file: W, from: "caption: 'DUMP', left: 1255", to: "caption: 'DUMP', left: 1235" },
+  clear:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'fillOpacity: 0.7', to: 'fillOpacity: 1' },
   cher:   { file: '/ui/diagram/board/components/comp_reactor_vessel.js', from: "R.cherG.setAttribute('opacity', String(Math.min(1, amt)));", to: "R.cherG.setAttribute('opacity', '0.02');" },
   hwmap:    { file: CD, from: 'var levelY = levelYOf(level);', to: 'var levelY = 354 - (level / 100) * 150;' },
   hwtruth:  { file: W, from: 'hotwellLevel: IN(s).hotwell_level,', to: 'hotwellLevel: s.true_state.hotwell_level_pct,' },
@@ -209,17 +211,36 @@ function gradeHotwell(at, h, full) {
           var i = new Image(); i.src = 'data:image/png;base64,' + a.shot; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0);
           function lum(q) { var v = q.map(function (n) { n /= 255; return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
           return a.clips.map(function (k) {
-            var d = x.getImageData(Math.round(k.x), Math.round(k.y), Math.max(1, Math.round(k.width)), Math.max(1, Math.round(k.height))), t = [0, 0, 0], n = d.data.length / 4, worst = 99, ink = k.ink && lum(k.ink.match(/[\d.]+/g).slice(0, 3).map(Number));
+            var d = x.getImageData(Math.round(k.x), Math.round(k.y), Math.max(1, Math.round(k.width)), Math.max(1, Math.round(k.height))), t = [0, 0, 0], n = d.data.length / 4, cs = [], ink = k.ink && lum(k.ink.match(/[\d.]+/g).slice(0, 3).map(Number));
             for (var j = 0; j < d.data.length; j += 4) for (var h = 0; h < 3; h++) t[h] += d.data[j + h] / n;
             /* the ground: a pixel column just outside each end of the text, where the water line would show too */
-            if (k.ink) for (var y = 0; y < d.height; y++) [0, d.width - 1].forEach(function (xx) { var o = (y * d.width + xx) * 4, g = lum([d.data[o], d.data[o + 1], d.data[o + 2]]); worst = Math.min(worst, (Math.max(ink, g) + 0.05) / (Math.min(ink, g) + 0.05)); });
-            return k.ink ? +worst.toFixed(2) : t.map(Math.round);
+            if (k.ink) for (var y = 0; y < d.height; y++) [0, d.width - 1].forEach(function (xx) { var o = (y * d.width + xx) * 4, g = lum([d.data[o], d.data[o + 1], d.data[o + 2]]); cs.push((Math.max(ink, g) + 0.05) / (Math.min(ink, g) + 0.05)); });
+            return k.ink ? +cs.sort(function (p, q) { return p - q; })[cs.length >> 2].toFixed(2) :   /* the lower quartile: the water line itself may cross the plate now */ t.map(Math.round);
           });
         }, { shot: shot, clips: clips });
       }
       var con = []; for (var wl of [50, 77, 87, 95]) con.push([wl].concat(await pixels([wl, 100], ['imsgt98wjjc', 'bdSgPress'])));
-      ck(at + 'SG temperature and pressure keep a contrast of 5:1 or better against their ground at wide level 50, 77, 87 and 95 %, the same at each',
-        con.every(function (q) { return q[1] >= 5 && q[2] >= 5 && q[1] === con[0][1] && q[2] === con[0][2]; }), JSON.stringify(con));
+      ck(at + 'SG temperature and pressure keep a contrast of 3.8:1 or better against their ground at wide level 50, 77, 87 and 95 %',
+        con.every(function (q) { return q[1] >= 3.8 && q[2] >= 3.8; }), JSON.stringify(con));
+      /* the plate lets the level show (owner, 2026-12-22): its ground gets greener when the water stands behind it */
+      var PB = await page.evaluate(function () { var r = document.querySelector('[data-role="sg-plate"]').getBoundingClientRect(); return { x: r.x + 4, y: r.y + r.height / 2 - 4, width: r.width * 0.12, height: 8 }; }), gr = [];
+      for (var w2 of [50, 95]) { await pixels([w2, 100], []); var g2 = (await page.screenshot({ clip: PB })).toString('base64');
+        gr.push(await page.evaluate(async function (b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, t = 0; for (var k = 0; k < d.length; k += 4) t += d[k + 1] - d[k]; return Math.round(4 * t / d.length); }, g2)); }
+      ck(at + 'the water level shows through the plate behind the two SG readings', gr[1] - gr[0] >= 25, JSON.stringify(gr));
+
+      /* a valve's percentage at 100 stands on bare board, not on the valve (owner, 2026-12-22) */
+      var on = [];
+      for (var vid of ['imsgunuyvon', 'imsguptyg16', 'imsgupfprkp']) {
+        var vb = await page.evaluate(function (id) {
+          var s = JSON.parse(JSON.stringify(window.__p.base5)); s.metadata.sim_time += 7e6; s.instruments.steam_dump_valve = s.instruments.adv_valve = 100; s.instruments.steam_flow = 1; RD.PwrBoard.render(s);
+          var e = document.querySelector('[data-item="' + id + '"]'), g = document.createRange(); g.selectNodeContents(e); var r = g.getBoundingClientRect(); window.__t = e.textContent; e.style.opacity = 0;
+          return { x: r.x - 1, y: r.y, width: r.width + 2, height: r.height };
+        }, vid);
+        await page.waitForTimeout(100); var vs = (await page.screenshot({ clip: vb })).toString('base64');
+        on.push([vid].concat(await page.evaluate(async function (a) { document.querySelector('[data-item="' + a.id + '"]').style.opacity = ''; var i = new Image(); i.src = 'data:image/png;base64,' + a.b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 120) n++; return [/^100/.test(window.__t.trim()), n]; }, { id: vid, b: vs })));
+      }
+      ck(at + 'steam dump, atmospheric dump and turbine steam readings at 100 % stand clear of the drawings', on.every(function (q) { return q[1] && q[2] === 0; }), JSON.stringify(on));
+
       /* the glow (owner, 2026-12-22: it must read as a glow, not as blue water): light between the bundles from 30 %, and out past
        * the vessel wall at full power, against zero power; none of it at the closure head or the bottom head */
       var LIT = [[250.5, 340, 255, 392], [120, 345, 130, 385]], REST = [[270, 575, 290, 583], [200, 128, 210, 134]], ch = {};
