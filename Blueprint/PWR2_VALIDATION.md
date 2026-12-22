@@ -11484,7 +11484,7 @@ Highest pressure after 1,000 s and hottest metal over the 304: 947 -> 947 psia (
 1.2 to 1.9 on the same). Worst step: 34 -> 88 MJ on one of the 308. Pressure: severity 0.2 alone, 394-398 -> 458 psia (3.16 MPa): the accumulators empty at another moment. Metal: severity 0.10 with blackout, 611 -> 884 degF
 (322 -> 473 degC): the shipped plant lost over 3 GJ in one episode near 1,400 s and quenched its core on it (INHERITED). Cladding: up to 131 degF (73 degC) higher on breaks with a delayed blackout, 854 -> 985. **Fuel damage: later, 142.8.**
 
-**Normal operation is identical step for step**, hash of pressure, inventory, every enthalpy and the pressurizer's own regions, seven rides: full power 20 min at 1x and 2 h at 60x, 50 % 2 h, Mode 5 24 h, a 50 MWe load cut and
+**Normal operation is identical step for step**, hash of pressure, inventory, every enthalpy and the pressurizer's own regions, seven rides: full power 20 min at 1x and 2 h at 60x, 50 % 2 h, Mode 5 24 h, a load cut from 100 to 70 MWe and
 return, the heaters then the spray by hand (2,128 to 2,267 psia; 14.67 to 15.63 MPa), and a reactor trip.
 
 ### 142.5 What is approximate
