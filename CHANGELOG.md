@@ -31,6 +31,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [Unreleased]
 
 - **The plant no longer freezes when power comes back after fuel damage in a large break** (#929, lane/solve; awaiting the owner's yes). Break at severity 0.4 or more, blackout and no auxiliary feedwater, blackout cleared after the fuel had made hydrogen: 7 of 30 listed rides froze, now none. The coolant loop's flows are solved inside the step that needs them; #928's flow ceiling and fill rate, which covered for that, are removed. MEASURED on 308 breaks: steps losing over 1 kg 994 -> 0. Normal operation is identical step for step. Old saves load.
+- **Manual Ch 12: the zirconium reaction's timing re-measured on the shipped plant.** The old 22.7 -> 8.1 min was the retired engine's. Full large break with station blackout, seeds 42 / 7: cladding failure to cladding melt 0.9 min (8.4 to 8.5 with the oxidation heat off), to fuel melt 22.6 min (29.2 to 29.4).
 
 ## [Alpha 1.11.3-rc24] — 2026-12-21
 
