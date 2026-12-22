@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-a (lane/solve, #929: the ring's flows solved inside the step)
+
+- **Built, gated, not merged: waits on the owner's yes.** Numbers, cause and what is left: `PWR2_VALIDATION.md` §142.
+- **TRAP: net energy error rewards cancellation.** Breaks without a blackout went 0.24 -> 0.39 GJ net while the sum of the steps' errors halved (1.60 -> 0.78). Read both before calling an energy change worse.
+- **TRAP: a rig's cliff can be the search's, not the plant's.** The smallest-draw search removed the core gate's old cliff and its mutation went blind. The rig is now one node of steam beside water with the ring running backward: 5 t inside the last bracket.
+- **TRAP: a mutation that names several checks was caught by any one.** The #929 rows in `run_pwr2_ctmt_esf` require EVERY named check to go red; that is what showed the first energy bound (1.5 GJ) could not see the defect (1.22).
+- **Cost,** one ride at a time, three each: 12.6 -> 15.4 us a core step on a break, 16.6 -> 18.8 with hydrogen; whole ride 2 % longer. WARP keeps 3600x and its 0.1 s step on a full break, and delivers 355 plant-seconds a second against 402. Profiled on the heaviest hydrogen ride: every ring function together is 7.7 % of the program's time, spread over property reads. No clear saving; left alone.
+- **Starts.** All five, seeds 42 and 7, hands off: every mark, every graded row and the final inventory are unchanged. Large breaks, injection on, water left at 30 min: severity 0.2 46.2 -> 46.9 %, 0.4 9.3-10.1 -> 9.9-10.0, 0.7 14.9-15.9 -> 14.9, 1.0 14.0-14.9 -> 15.6-15.8. Fuel damage with blackout and no auxiliary feedwater at 0.7: 873-877 -> 871-872 s.
+
 ## Session log — 2026-12-21-develop-p (lane/db, #856: the Davis-Besse start after the solid-flag change)
 
 - **Verdict: no defect in #856; the scenario's content was stale.** No engine line changed. Three reds of 29 in `run_start_davis_besse` came from one number, the vapour a full, relieving vessel keeps.

@@ -45,6 +45,12 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-22-develop-a — The ring's flows are solved inside the step; #928's two limits go (#929) — AWAITING OWNER'S YES
+
+- **Decision (proposed):** `pwr2_core.js:ringWalk` replaces `flowCeiling`'s clip and `fill_kgs`. It runs only where a node would change its mass by over 10 % or the last bracket holds over 1 kg.
+- **Why:** the limits covered for a pressure solve reading flows one step old, and did not cover hydrogen: the shipped plant froze in 7 of 30 such rides. *(OWNER RULING, 2026-12-10: "Do 1. Leave a note that we should do 3 later.")* This is 3; merging it is his call.
+- **State:** `sys.halfEmpty` (was `flowCeiling`), `sys.ringPaid` (new, saved); `owed_kJ` dropped. `true_state` is unchanged. Record: `PWR2_VALIDATION.md` §142.
+
 ## 2026-12-18-develop-h — The steam dump positioner is a first-order lag bounded by Ginna's stroke time (#960)
 
 - **Decision:** `STROKE.positioner_tau_s` 3 s [open, bounded]: the modulating positioner moves (1 − e^(−dt/τ)) of the gap per step, capped at the existing 1/`modulate_s` slew. Trip-open is not lagged. Loss-of-load gain unchanged (WAT 05's band; the owner's "soften the gain" declined for want of a source). DESIGN_COMPANION §8.59.
