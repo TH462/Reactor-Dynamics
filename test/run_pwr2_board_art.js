@@ -107,10 +107,20 @@ function suite(ck) {
   ck('condenser: the pass going out is warmer than the pass coming in, by the load', kOn.cold === 1 && kOn.warm === 1 && kIdle.cold === 2 && kIdle.warm === 0, JSON.stringify([kOn, kIdle]));
   ck('condenser: empty shows no water, no water line and a dark outlet', kOn.h > 50 && kOn.line && kOn.drain && kDry.h === 0 && !kDry.line && !kDry.drain, JSON.stringify([kOn, kDry]));
   // the outline copies the drawing without its clip paths: nothing may reach past the shell, whose lower right corner steps in at x 494
-  con({ hotwellLevel: 0 }); var wide = k.find(function (n) { return n.tag === 'rect' && n.attrs.clipPath && +n.attrs.x + n.attrs.width > 494; }).length + (+wtr.attrs.x + wtr.attrs.width > 494 ? 1 : 0);
+  con({ hotwellLevel: 0 }); var wide = k.find(function (n) { return n.tag === 'rect' && n.attrs.clipPath && +n.attrs.x + +n.attrs.width > 494 && +n.attrs.y + +n.attrs.height > 305; }).length + (+wtr.attrs.x + wtr.attrs.width > 494 ? 1 : 0);
   // hardware over the hotwell's water line at the top of the normal band (58 %, y 278.2), or over the scale (x under 293)
   var low = k.find(function (n) { return n.tag === 'rect' && n.attrs.x > 243 && n.attrs.x + n.attrs.width < 482 && n.attrs.y < 278 && n.attrs.y + n.attrs.height > 278; }).length, tubeL = role('condenser-tube').map(function (n) { return n.attrs.d.match(/[\d.]+/g).map(Number); });
   ck('condenser: hardware stands clear of the scale and the normal band, contents inside the shell', !wide && !low && tubeL.length === 3 && tubeL.every(function (q) { return Math.min(q[0], q[2]) > 293 && q[1] + 3 < 278; }), wide + ' ' + low + ' ' + JSON.stringify(tubeL));
+
+  con({ hotwellLevel: 85 }); var at = function (n) { return k.all.indexOf(n); }, tubesAll = k.find(function (n) { return n.tag === 'path' && n.attrs.d && /^M[\d.]+,[\d.]+ H[\d.]+$/.test(n.attrs.d); });
+  ck('condenser: the water line lies on the water, and high water is drawn over the tubes', line.attrs.y1 === wtr.attrs.y && line.attrs.y2 === wtr.attrs.y && tubesAll.length === 6 && tubesAll.every(function (n) { return at(n) < at(wtr); }), [line.attrs.y1, line.attrs.y2, wtr.attrs.y, tubesAll.length].join(' '));
+  // cooling water runs in (leftward) through the lower pass and out (rightward) through the upper one
+  var runs = dashes.map(function (n) { var q = n.attrs.d.match(/[\d.]+/g).map(Number); return { dir: q[2] - q[0], y: q[1] }; }).sort(function (a, b) { return a.y - b.y; });
+  ck('condenser: the upper pass runs out to the right, the lower pass in to the left', runs.length === 2 && runs[0].dir > 0 && runs[1].dir < 0, JSON.stringify(runs));
+  var inl = role('exhaust-inlet')[0], st0 = k.find(function (n) { return n.tag === 'rect' && n !== inl && /SteamGrad/.test(n.attrs.fill || ''); })[0];
+  ck('condenser: steam fills the way in from the turbine', !!inl && +inl.attrs.x === +st0.attrs.x + +st0.attrs.width && +inl.attrs.x + +inl.attrs.width === 517 && inl.attrs.opacity === st0.attrs.opacity, '');
+  var vb = k.find(function (n) { return n.tag === 'svg'; })[0].attrs.viewBox;
+  ck('condenser: the viewBox the pipes are routed to', vb === '214 168 332 212', vb);
 
   /* ---- pump ---- */
   var p = build('Pump'), wheel = p.find(function (n) { return n.style.transformBox === 'fill-box'; })[0], vanes = wheel.children[0];
@@ -191,6 +201,10 @@ var MUTS = [
   ['an empty condenser keeps its water line and outlet', 'condenser', "level > 0 ? '' : 'none'", "''"],
   ['the tubes hang into the normal band', 'condenser', "[7.5, 17, 26.5]", "[15, 26, 37]"],
   ['the support plates hang into the normal band', 'condenser', "208, 6, 68, STEEL", "208, 6, 80, STEEL"],
+  ['high water hides behind the tubes', 'condenser', "C.push(h('g', { key: 'contents'", "C.splice(2, 0, h('g', { key: 'contents'"],
+  ['one end of the water line is stuck', 'condenser', "surfLine.setAttribute('y1', levelY);", ""],
+  ['both passes run the same way', 'condenser', "warm = pass(1)", "warm = pass(-1)"],
+  ['the exhaust opens into a black pocket', 'condenser', "'data-role': 'exhaust-inlet'", "'data-role': 'gone'"],
   ['a stopped pump keeps its bright wheel', 'pump', "on ? VANE_ON : VANE_OFF", "VANE_ON"],
   ['vanes lead the rotation', 'pump', "C138.8,116 131,110.4 128.7,108.7 C135.4,105.9 145.5,108.1 152.2,121.6", "C161.2,116 169,110.4 171.3,108.7 C164.6,105.9 154.5,108.1 147.8,121.6"],
   ['horizontal valve: open and still reads dark', 'valve_horizontal', "open && !isEmpty ? fl.bore : EMPTY", "wet ? fl.bore : EMPTY"],
