@@ -263,9 +263,9 @@
       'stopping them takes the spray away. THIS SIMULATOR KEEPS IT WORKING with the pumps stopped, ' +
       'standing in for the auxiliary spray line it has no separate control for (a declared departure, ' +
       'Manuals 03 §7.2) — which is why the cooldown can still bring pressure down after the pumps are ' +
-      'secured, and why the walkthrough tells you to leave it running until the plant is cold. Flow ' +
-      'also tapers off as pressure approaches saturation at the core-exit temperature, because below ' +
-      'that the core exit flashes and boiling, not spray, sets pressure.', CI, '4.4'),
+      'secured, and why the walkthrough tells you to leave it running until the plant is cold. Spray ' +
+      'stops working when the pressurizer is full of water, because there is no steam left to condense. ' +
+      'Once the loop itself boils, cooling the coolant lowers pressure and spray does not.', CI, '4.4'),
     bdOneOverM: e('1/M PLOT',
       'Opens the inverse-count-rate plot — the standard approach-to-criticality tool.',
       'Plot the inverse of source-range count rate against rod position: as the core approaches ' +
@@ -1129,7 +1129,7 @@
       'How fast the turbine walks to the LOAD you set, in MWe per minute, up and down. The procedure rate is 5 MWe/min.',
       'LOAD says where; RATE says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
       'At 5 MWe/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
-      'so the reactor follows the turbine down on its own temperature feedback; faster, the dump arms and opens. ' +
+      'and the reactor follows part of the way on its own, to about 75 MWe. Insert rods from the start as the load falls. Faster, the dump arms and opens. ' +
       'From low power a fast RAISE can empty the pressurizer. The ceiling, 200 MWe/min, stands for how fast the turbine valves can move. ' +
       'UNLOAD and TRIP do not walk: they take the load off at once.', CI, '12.2'),
     turbineGenerator: e('Turbine and Generator',
@@ -1151,7 +1151,7 @@
     condenser: e('Condenser',
       'Condenses turbine exhaust back to water under vacuum — the secondary side\'s cold end.',
       'The vacuum is what makes the turbine efficient: the lower the backpressure, the more work the ' +
-      'steam does. Losing vacuum trips the turbine. The hotwell it collects into is the suction for ' +
+      'steam does. This simulator does not model that part: MWe does not change with vacuum. Losing vacuum trips the turbine. The hotwell it collects into is the suction for ' +
       'the condensate pump.', CI, '13.0'),
     imrqzuhzre3: e('Condenser Vacuum',
       'Condenser vacuum — turbine backpressure.',
@@ -1160,12 +1160,12 @@
     ims3v3lpw5v: e('Condenser Cooling',
       'Circulating water temperature and the vacuum it produces.',
       'Paired deliberately: circulating-water temperature is the variable that MOVES vacuum. Warmer ' +
-      'water means the condenser can only pull down to a warmer saturation, so vacuum falls, output ' +
-      'falls at the same steam flow, and the turbine trip gets closer.', CI, '13.0'),
+      'water means the condenser can only pull down to a warmer saturation, so vacuum falls ' +
+      'and the turbine trip gets closer. MWe does not change with vacuum on this simulator.', CI, '13.0'),
     ims3v42jghn: e('CW Inlet Temperature',
       'Circulating-water inlet temperature — the ultimate heat sink\'s temperature.',
-      'Raise it and vacuum falls, output falls, and the Residual Heat Removal (RHR) heat exchanger\'s sink gets warmer too, so ' +
-      'a Mode 5 cooldown bottoms out higher. It is the one number here that represents the weather.', CI, '13.0'),
+      'Raise it and vacuum falls, which brings the low-vacuum turbine trip closer. MWe does not change, and ' +
+      'neither does Residual Heat Removal (RHR) cooling. It is the one number here that represents the weather.', CI, '13.0'),
     ims3xp168iy: e('Condenser Vacuum',
       'Condenser vacuum, beside the water temperature that drives it.',
       'The same instrument as on the condenser itself, repeated here so cause and effect sit together ' +

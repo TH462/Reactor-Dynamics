@@ -348,8 +348,8 @@ is Core if it demonstrates a Tier A coupling under stress.** Everything else is 
 *"flow → DNB margin"* — and **DNB margin is not a Tier A coupling**. The nearest row, A3, is about
 *subcooling* margin, which is not the same quantity. So E02 sits in Core on prototypicality and on
 having a real automatic trip, not on the stated test. Two honest resolutions: add a Tier A row for
-flow → DNB margin (it is modelled — `dnb_margin_c` is a config constant and `hFcEffective`
-collapses on it), or say plainly that Core admits a casualty on **procedure** grounds as Tier B
+flow → DNB margin (not modelled on the shipped plant: `dnb_margin_c` was the retired engine's, #867,
+`DESIGN_COMPANION` §8.62), or say plainly that Core admits a casualty on **procedure** grounds as Tier B
 does. **Not resolved here** — it is a question about the ruling, not a typo in it.
 
 **The Runnable? column above went stale within hours of the ruling** — three checklists were built
