@@ -5692,21 +5692,44 @@
   var CKL_REST_MS = 5000;
   function pointerBusyIn(el) { return pointerInside(el) && Date.now() - (lastPtr.t || 0) < CKL_REST_MS; }
   /* When the live row (the `.ckl-crit` neither met nor waiting) CHANGES inside the same step, scroll the least distance that shows it with its
-   * tail, above the pinned Continue row (MEASURED 57 px of 4e's note sat under it at 1600x1000). Never for a reader who scrolled the step out of
-   * view. While the pointer is being moved or wheeled in the log the scroll is held (`livePend`) and made when it leaves or rests, unless they
-   * scroll meanwhile: before #969 it was dropped, and nothing brought 4e up (row at 839 to 1161 on a floor of 931). */
+   * tail, above the pinned Continue row (MEASURED 57 px of its note sat under it at 1600x1000). Never for a reader who scrolled the step out of
+   * view. While the pointer is being moved in the log the scroll is held (`livePend`) and made when it leaves or rests: before #969 it was
+   * dropped, and nothing brought raise power 4's ΔREF row up (839 to 1161 on a floor of 931).
+   *
+   * A READER WHO SCROLLED IS NOT A RESTING POINTER (critic round 1 M1). They wheel down to BACKGROUND, hold the mouse still and read: MEASURED at
+   * 1440x900, a row that ticked 8 s later pulled them from 1343 to 537. So `reading` is set by their own scroll with the pointer in the log, and
+   * the scroll stays held until the pointer leaves, the step changes (Continue), or they bring the live row back into view themselves. */
+  function cklLiveRow(log) {
+    var a = log.querySelector('.ckl-active'), rs = a ? a.querySelectorAll('.ckl-crit') : [];
+    for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) return rs[q]; }
+    return null;
+  }
+  function cklLiveFloor(log) {
+    var ack = log.querySelector('.ckl-active .ckl-ack-row'), b = log.getBoundingClientRect().bottom;
+    return ack ? Math.min(b, ack.getBoundingClientRect().top) : b;
+  }
+  /* Called wherever the view may have been moved by someone else; `ownTop` is the last position known, ours or theirs. True when they moved it. */
+  function cklNoteReader(log) {
+    if (cklState.ownTop != null && Math.abs(log.scrollTop - cklState.ownTop) <= 2) return false;
+    cklState.ownTop = log.scrollTop;
+    var r = cklLiveRow(log), b = r && r.getBoundingClientRect(), top = log.getBoundingClientRect().top;
+    var inView = !!b && b.top >= top - 1 && (b.bottom <= cklLiveFloor(log) + 1 || b.top <= top + 5);   /* wholly, or from its start when it is taller than the view */
+    cklState.reading = !inView && pointerInside(log);
+    if (!cklState.reading) cklState.livePend = false;       /* they chose where to look, or the row is already up */
+    return true;
+  }
   function cklFollowLive(log, ck, quiet) {
-    var a = log.querySelector('.ckl-active'), rs = a ? a.querySelectorAll('.ckl-crit') : [], liveEl = null;
-    for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) { liveEl = rs[q]; break; } }
+    var liveEl = cklLiveRow(log);
     var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) : null;
     if (cklState.liveKey !== liveKey) cklState.livePend = !!liveEl && !quiet;
     cklState.liveKey = liveKey;
     if (quiet || !liveEl || ck.complete || cklState.userScrolled) { cklState.livePend = false; return; }
-    if (!cklState.livePend || pointerBusyIn(log)) return;
+    if (cklState.reading && !pointerInside(log)) cklState.reading = false;
+    if (!cklState.livePend || cklState.reading || pointerBusyIn(log)) return;
     cklState.livePend = false;
-    var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect(), ack = a.querySelector('.ckl-ack-row');
+    var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect();
     var lb = (tl && tl.classList.contains('ckl-crit-tail')) ? tl.getBoundingClientRect().bottom : lr.bottom;
-    var floor = ack ? Math.min(gr.bottom, ack.getBoundingClientRect().top) : gr.bottom, was = log.scrollTop;
+    var floor = cklLiveFloor(log), was = log.scrollTop;
     if (lb > floor) log.scrollTop = was + Math.min(Math.ceil(lb - floor) + 4, Math.max(0, Math.floor(lr.top - gr.top)));
     else if (lr.top < gr.top) log.scrollTop = was - Math.ceil(gr.top - lr.top) - 4;
     cklState.ownTop = log.scrollTop;
@@ -6324,7 +6347,7 @@
       cklState.view].join('|');
     if (key === cklState.key) {
       cklPairPanel(s, ck, pr);
-      if (cklState.livePend) { var logP = cklScroller(); if (logP) cklFollowLive(logP, ck, false); }
+      if (cklState.livePend || cklState.reading) { var logP = cklScroller(); if (logP) cklFollowLive(logP, ck, false); }
       return;
     }
     var firstBuild = !cklState.key;
@@ -7099,6 +7122,7 @@
      * Read the position BEFORE the rebuild; it is restored immediately after. */
     var prevLog = cklScroller();
     var prevTop = prevLog ? prevLog.scrollTop : 0;
+    if (prevLog && !firstBuild && cklState.ownTop != null) cklNoteReader(prevLog);   /* a scroll whose event has not arrived yet: the rebuild would claim its position as ours */
     cur.innerHTML = h;
     /* `why_fold`: the rebuild replaced the disclosure the keyboard was on; put focus back on the new one
      * (here, not in the click handler: the card is rebuilt on the paint after it) */
@@ -7174,7 +7198,7 @@
         log.addEventListener('scroll', function () {
           cklMoreCue(log);                           /* #818: before the early return, every scroll */
           if (cklAutoScroll) return;                 /* our write, not theirs */
-          if (Math.abs(log.scrollTop - (cklState.ownTop == null ? -9 : cklState.ownTop)) > 2) cklState.livePend = false;   /* they chose where to look */
+          cklNoteReader(log);
           var act = cklActiveRow(log);
           if (!act) { cklState.userScrolled = true; return; }
           /* Back at the active step = back in step with the checklist; let it drive again. */
@@ -7206,7 +7230,7 @@
        * on the player's own Continue or Rewind, and that button is IN the log: so the guards stood down on every real click, and a player who had
        * scrolled to read BACKGROUND got the next step with its instruction above the top edge. A new checklist (firstBuild) starts at 0. */
       if (advanced && !ck.complete) {
-        cklState.userScrolled = false;
+        cklState.userScrolled = false; cklState.reading = false;
         if (firstBuild) log.scrollTop = 0;
         else {
           /* SCROLL THE LOG, NOTHING ELSE (#612). `scrollIntoView` walks up and scrolls EVERY
