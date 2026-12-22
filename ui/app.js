@@ -923,7 +923,7 @@
          * from DELIVERING, which the two rows above cannot: in a blackout both of them stay
          * lit and the plant is removing nothing. */
         stat({ id: 'rhr_pumps', grp: 'Support systems', label: 'RHR Pumps', c: '#4888a0', ins: 'rhr_running', on: 'RUNNING', off: 'stopped', hint: 'whether the residual heat removal pumps are actually turning.', detail: 'RHR has no pump of its own — it is a suction alignment on the shared emergency injection train — so this is that train running on the shutdown-cooling lineup. Aligned is not the same as running: the pumps are motor loads, and a loss of AC power stops them with the suction valve still showing OPEN. That gap is the whole reason this row exists beside the valve row.' }),
-        { id: 'cw_temp',  instr: 'cw_inlet_temp', grp: 'Support systems', label: 'Condenser Water Temp', c: '#7ab0b8', get: function (i) { return i.cw_inlet_temp; }, tru: function (t) { return t.cw_inlet_temp_c; }, range: [0, 45], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
+        { id: 'cw_temp',  instr: 'cw_inlet_temp', grp: 'Support systems', label: 'Condenser Cooling Water Temp', c: '#7ab0b8', get: function (i) { return i.cw_inlet_temp; }, tru: function (t) { return t.cw_inlet_temp_c; }, range: [0, 45], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         stat({ id: 'cond_avail',grp: 'Support systems', label: 'Condenser Available', c: '#6890a8', ins: 'condenser_cooling_available', tru: 'condenser_cooling_available', on: 'available', off: 'LOST', alarm: 'off', hint: 'whether the condenser can still take steam.', detail: 'The steam dump only works while the condenser can condense, which needs circulating water and vacuum. Lose either and the dump valves are useless: the secondary\'s heat has to go to atmosphere through the relief valves instead, which wastes treated water and is an inventory loss with no return.' }),
 
         // ---------------------------------------------------------------- controls
@@ -6252,6 +6252,7 @@
        * acceptance changes, which is precisely the case the key could never cover by accident.
        * Outside it the banner would never be drawn at all. */
       ck.trip_notice ? 1 : 0,
+      ck.cw_reset_notice ? ck.cw_reset_notice.learning : '',   /* #968: the words, because one line can replace the other */
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
       /* the watchdog's message and its pulse (WATCHDOG_SPEC): they move while no row, step or acceptance does */
@@ -6340,6 +6341,10 @@
         var msgN = mkN(enN.strand, ck.strand_notice.presses);
         h += '<div class="m-caution ckl-trip ckl-strand"><b>' + mesc(ui.register === 'industry' ? msgN.industry : msgN.learning) + '</b></div>';
       }
+    }
+    /* #968: the walkthrough's start moved the cooling water, or the player did and OUTPUT waits on it; the runtime's own words */
+    if (ck.cw_reset_notice) {
+      h += '<div class="m-caution ckl-cwreset">' + mesc(ui.register === 'industry' ? ck.cw_reset_notice.industry : ck.cw_reset_notice.learning) + '</div>';
     }
     // Precondition banner (#395) — WARN, NEVER BLOCK: unmet rows are listed with
     // measured-vs-expected and everything below still runs. Row text comes from

@@ -180,7 +180,7 @@ Three Mile Island Unit 2 did. Measured hands off:
 
 From 90 % the pressure only just misses the trip. Expect it either way.
 
-**Warm circulating water (#945).** With the circulating-water inlet at about 80.6 °F (27 °C) or warmer, a large load cut from full power with the rods in manual heats the condenser past the C-9 (condenser-available interlock) limit: the dumps block, the vacuum recovers, they re-open and block again, about every 30 s (measured full stack, cut to 60 MWe: no crossing at 78.8 °F (26 °C), 54 changes in 1500 s at 80.6 °F (27 °C)). Inserting about 80 rod steps ends it (6 changes, the last at 404.5 s). The rods are the cure, not the dumps.
+**Warm circulating water (#945).** With the circulating-water inlet at about 79.7 °F (26.5 °C) or warmer, a large load cut from full power with the rods in manual heats the condenser past the C-9 (condenser-available interlock) limit: the dumps block, the vacuum recovers, they re-open and block again, about every 30 s (measured full stack, cut to 60 MWe: no crossing at 78 °F (25.6 °C), 4 changes at 78.8 °F (26 °C), 54 changes in 1500 s at 79.7 °F (26.5 °C)). Inserting 80 rod steps ends it: put in 5 minutes after the cut, the last change came 16 s later. The rods are the cure, not the dumps.
 
 **A planned offline is not a turbine trip.** Taking the generator off line with the **OFF**
 selector (`disconnect_grid`) opens the breaker: load goes to zero, the stop valves stay open
@@ -406,24 +406,24 @@ Measured on the full stack from full power, largest leak, steam dump in automati
 
 | Event | Time after the leak starts |
 |---|---|
-| **COND VAC LO**, 25 inHg (84.7 kPa) | 96 s (the gauge's noise lights it early; the true vacuum crosses 25 inHg at about 125 s) |
-| **COND VAC TRIP**, 22 inHg (74.5 kPa) | 263 s |
-| **Steam dump blocked**, C-9 lost at 22.3 inHg (75.6 kPa); the status word reads **NO VACUUM** in MAN or AUTO | 276 s |
-| **Turbine trip** at 20 inHg (67.7 kPa) | 412 s |
-| **Reactor trip** on high pressurizer pressure (the dumps are blocked) | 418 s |
+| **COND VAC LO**, 25 inHg (84.7 kPa) | 95 s (the gauge's noise lights it early; the true vacuum crosses 25 inHg (84.7 kPa) at about 120 s) |
+| **COND VAC TRIP**, 22 inHg (74.5 kPa) | 248 s |
+| **Steam dump blocked**, C-9 lost at 22.3 inHg (75.6 kPa); the status word reads **NO VACUUM** in MAN or AUTO | 260 s |
+| **Turbine trip** at 20 inHg (67.7 kPa) | 384 s |
+| **Reactor trip** on high pressurizer pressure (the dumps are blocked) | 391 s |
 
-About five minutes pass from COND VAC LO to the turbine trip. **Clearing the leak** seals it and the air ejectors pull the vacuum back. Cleared at 330 s, after the dumps were already blocked, the vacuum bottomed at 21.4 inHg (72.4 kPa) and the turbine stayed on line. Cleared at 400 s, 12 s before the trip, it bottomed at 20.2 inHg (68.4 kPa) and the turbine still held. Once blocked, the dumps come back only when the vacuum is better than about 24.9 inHg (5.0 inHg (16.9 kPa) absolute backpressure): at 651 s and 772 s in those two runs. A half-size leak settles at about 22.0 inHg (74.4 kPa): the dumps block at 1178 s, but the turbine never trips. At hot zero power the largest leak lights COND VAC LO at 277 s and blocks the dumps at about 1130 s. Steam pressure then climbs toward the atmospheric dump valve setpoint (1019 to 1052 psi (7.03 to 7.25 MPa) over the next 370 s).
+OUTPUT falls as the vacuum goes, with the reactor unchanged (03 §13.1), and the lost work is extra heat for the condenser. About five minutes pass from COND VAC LO to the turbine trip. **Clearing the leak** seals it and the air ejectors pull the vacuum back. Cleared at 330 s, after the dumps were already blocked, the vacuum bottomed at 21.0 inHg (71.1 kPa) and the turbine stayed on line. Cleared at 370 s, 14 s before the trip, it bottomed at 20.3 inHg (68.7 kPa) and the turbine still held. Once blocked, the dumps come back only when the vacuum is better than about 24.9 inHg (5.0 inHg (16.9 kPa) absolute backpressure): at 671 s and 742 s in those two runs. A half-size leak settles at about 21.6 inHg (73.1 kPa): the dumps block at 965 s, but the turbine never trips. At hot zero power the largest leak lights COND VAC LO at about 280 to 300 s and blocks the dumps at about 1130 s. Steam pressure then climbs toward the atmospheric dump valve setpoint (1019 to 1052 psi (7.03 to 7.25 MPa) over the next 370 s).
 
 **Reducing load buys time; only sealing the leak stops it.** Measured with the largest leak and the load cut at 100 s:
 
 | Load after the cut | Turbine trip |
 |---|---|
-| 100 MWe (no cut) | 412 s |
-| 70 MWe | 674 s |
-| 50 MWe | 1024 s |
-| 30 MWe | none in 1800 s; the vacuum sat at 20.6 inHg (69.8 kPa), just above the trip |
+| 100 MWe (no cut) | 384 s |
+| 70 MWe | 628 s |
+| 50 MWe | 939 s |
+| 30 MWe | not on vacuum: the **reactor** trips first, on low-low steam generator level, at about 1250 s, with the vacuum at 21.0 inHg (71.1 kPa) |
 
-In AUTO a load cut opens the steam dumps. Their steam heats the condenser, so the dumps block sooner: 196 s at 50 MWe, against 276 s with no cut. Then they stay blocked.
+In AUTO a load cut opens the steam dumps. Their steam heats the condenser, so the dumps block sooner: 192 s at 50 MWe, against 260 s with no cut. They come back once, at 220 s, block again at 245 s and stay blocked.
 
 **Actions:** reduce load as soon as COND VAC LO comes in, because less steam means a better vacuum. Clear the casualty (find and seal the leak) before 20 inHg. If the dumps block with the turbine still on line, expect a reactor trip on pressure when the turbine trips. *Practice at Watts Bar, not this plant's procedure:* its power-ascension test trips the turbine if CONDENSER VACUUM LO has not cleared within five minutes (ML073600888).
 

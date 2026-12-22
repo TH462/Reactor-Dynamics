@@ -1521,14 +1521,12 @@
     // meet you.
     //
     // THE OLD PROSE HERE WAS THE RETIRED PLANT'S AND WAS WRONG TWICE ON THIS ONE (#591 item 1).
-    // It promised that "output falls at the same steam flow" and that the RHR sink rises with
-    // it. MEASURED on PWR2, hot full power, 600 s: output holds 100.00 MWe from 35 degF to
-    // 92 degF, because this turbine is dispatched to a LOAD TARGET, not floated on the
-    // backpressure; and pwr2_rhr carries its own component-cooling temperature (95 degF) that
+    // It promised that the RHR sink rises with it; and that "output falls at the same steam flow",
+    // which was false here until #968 and is true since: MEASURED, hot full power, 100.0 MWe at
+    // 50 degF, 95.3 at 77, 93.9 at 85, reactor power unchanged. pwr2_rhr carries its own component-cooling temperature (95 degF) that
     // does not read this at all, so no cooldown floor moves. What DOES happen is the ladder:
-    //   50 degF (design) 2.400 in Hg -> 77 degF C-9 PERMISSIVE LOST (5.0) -> 93 degF C-9
-    //   REMOVED (7.6) and the TURBINE TRIPS.
-    // Both crossings are the sourced Ginna numbers, and both are now reachable from this box.
+    //   50 degF (design) 2.40 in Hg -> 76 degF C-9 PERMISSIVE LOST (5.0) -> 85 degF, the box's
+    //   ceiling, 6.5. The C-9 removal point (7.6) is NOT reachable from this box alone.
     ims3v42jghn: {
       set: function (v) { cmd({ action: 'set_condenser_cw_temp', c: v }); },
       get: function (s) { var c = CS(s).cw_inlet_temp_c; return c == null ? null : c; }

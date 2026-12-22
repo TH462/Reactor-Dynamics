@@ -959,7 +959,7 @@ and in the side-panel readouts, §12.4.)
 | **ATMOS DUMP (ADV)** | **AUTO** · **CLOSE** · **MAN** (2026-12-09). **CLOSE** holds the valves shut until you press AUTO or MAN; the generator's safety valves are then the only relief. In AUTO and CLOSE the box shows the automatic relief setpoint, **1040 psig (7.17 MPa)**, dark: it is a sourced plant constant. **MAN** makes the same box the valve position, **0 – 100 %** (caption **POS 0-100 %**); AUTO or CLOSE returns the manual demand to zero and the box to the setpoint. The three lamps follow the selection. The automatic relief stays in parallel in MAN, so a manual position can open the valve further but never hold it shut against 1040 psig. In AUTO the valve follows the steam pressure gauge, so a failed gauge fools it; CLOSE overrides it. Basis: Ginna Technical Specification Bases B 3.7.4 (ML20339A221), the ARVs *"can also be remote manually operated"*. |
 | **Dump SP** | No-load steam-dump **pressure setpoint** (MPa, live readout + numeric box; **29 – 1099 psi (0.2 – 7.58 MPa)** — the box refuses anything above the SG safeties' first lift, because the engine itself does **not** clamp it) the AUTO dump holds. **The controller reads it in steam-pressure mode only**, so on a plant in Tavg mode the box is **dark** (2026-12-09; hover it for *"Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)"*) until the turbine trips and AUTO is pressed again. It stays live with the dump CLOSED — a value typed there is the one AUTO holds once it selects steam-pressure mode — and in **MAN** it is the valve position instead (row above). **Lower** it on a cooldown to vent the SG and cool the primary through the steam generators; **raise** it back toward the no-load point on a heatup. **A lowered value is a TARGET** (since 2026-09-28): the box shows what you typed, and in steam-pressure mode the controller walks the pressure it actually holds down to it so that the saturation temperature falls **60 °F/hr (33.3 °C/hr)** — one entry is a whole cooldown, paced under the 100 °F/hr (55.6 °C/hr) limit. A raised value lands at once. Selecting pressure mode under a target **below the 1020 psi (7.03 MPa) no-load point** starts the walk from the steam header, however small the gap; a target at or above it — the normal post-trip AUTO press — lands at once. While the walk runs the card's status word reads **RAMPING**. On a real plant the operator paces this by hand; the automatic pacing is a declared departure (**DESIGN_COMPANION §8.38**). |
 
-**Warm circulating water (#945).** With the circulating-water inlet at about 80.6 °F (27 °C) or warmer, a large load cut from full power with the rods in manual heats the condenser past the C-9 (condenser-available interlock) limit: the dumps block, the vacuum recovers, they re-open and block again, about every 30 s (measured full stack, cut to 60 MWe: no crossing at 78.8 °F (26 °C), 54 changes in 1500 s at 80.6 °F (27 °C)). Inserting about 80 rod steps ends it (6 changes, the last at 404.5 s). The rods are the cure, not the dumps.
+**Warm circulating water (#945).** With the circulating-water inlet at about 79.7 °F (26.5 °C) or warmer, a large load cut from full power with the rods in manual heats the condenser past the C-9 (condenser-available interlock) limit: the dumps block, the vacuum recovers, they re-open and block again, about every 30 s (measured full stack, cut to 60 MWe: no crossing at 78 °F (25.6 °C), 4 changes at 78.8 °F (26 °C), 54 changes in 1500 s at 79.7 °F (26.5 °C)). Inserting 80 rod steps ends it: put in 5 minutes after the cut, the last change came 16 s later. The rods are the cure, not the dumps.
 
 ### 12.4 Indications
 
@@ -1003,33 +1003,53 @@ penalty grows with load, because more heat is rejected across the tubes at high 
 
 | CW inlet | Vacuum | Backpressure | MWe |
 |----------|--------|--------------|-----|
-| 35 °F (floor) | 28.40 inHg (96.2 kPa) | 1.53 inHg | 100.0 |
-| **50 °F (design)** | **27.52 inHg (93.2 kPa)** | 2.40 inHg | 100.0 |
-| 60 °F | 26.72 inHg (90.5 kPa) | 3.20 inHg | 100.0 |
-| 77 °F | 24.85 inHg (84.1 kPa) | 5.08 inHg | 100.0 |
-| 85 °F (ceiling) | 23.68 inHg (80.2 kPa) | 6.24 inHg | 100.0 |
+| 35 °F (1.7 °C, floor) | 28.43 inHg (96.3 kPa) | 1.49 inHg (5.0 kPa) | 102.6 |
+| **50 °F (10 °C, design)** | **27.52 inHg (93.2 kPa)** | 2.40 inHg (8.1 kPa) | **100.0** |
+| 60 °F (15.6 °C) | 26.68 inHg (90.3 kPa) | 3.24 inHg (11.0 kPa) | 98.3 |
+| 77 °F (25 °C) | 24.66 inHg (83.5 kPa) | 5.26 inHg (17.8 kPa) | 95.3 |
+| 85 °F (29.4 °C, ceiling) | 23.40 inHg (79.2 kPa) | 6.52 inHg (22.1 kPa) | 93.9 |
+
+LOAD is set to 100 MWe in every row, and reactor power reads the same in every row.
 
 **What circulating-water temperature does on this plant:**
 
 - **Warm circ water** → the condenser can only pull down to a warmer saturation → **less vacuum**,
-  and the **22 inHg (74.5 kPa)** turbine trip gets closer.
+  and the **20 inHg (67.7 kPa)** turbine trip gets closer.
 - **Cold circ water** → vacuum **above** the rated value.
-- **It does NOT move MWe here** — measured **100.0 MWe at every step from 35 °F to 85 °F**. Warm
-  water costs you vacuum and margin, but not output. Output should depend on it too; that is a
-  known gap in this model, not a design choice (#968).
-- **Nor does it move the RHR cooldown floor.** Shutdown cooling on this plant rejects to its own
+- **It moves MWe and leaves the reactor alone.** A warmer condenser gets less work out of the same steam:
+  0.174 % of output for each 1 °F (0.314 % for each 1 °C) of condensing temperature. The turbine
+  governor holds **steam flow**, not megawatts, so OUTPUT settles below LOAD on warm water while
+  reactor power, steam flow and average coolant temperature stay where they were. At half load,
+  85 °F (29.4 °C) water makes 47.0 MWe instead of 50. Most of the change shows within a minute.
+- **Raising LOAD wins megawatts back, and the reactor pays for them.** At 85 °F (29.4 °C) LOAD 90
+  makes 84.5 MWe; LOAD 96 makes 90.1, and reactor power goes from 89.5 % to 95.5 %. LOAD stops at
+  100 MWe, so at full power there is nothing left to raise.
+- **The size** is from a calculated table for a 946 MWe nuclear plant (Webb, *POWER* magazine).
+  This simulator draws it as a straight line. A real turbine gains little from water colder than
+  design, about +0.2 % on that source's curve, so **the +2.6 % here at 35 °F (1.7 °C) is
+  overstated** (DESIGN_COMPANION §8.35).
+- **The 85 °F (29.4 °C) end lies past the source's printed curve.** That curve stops at about
+  4.7 inHg (15.9 kPa) of absolute pressure, which this condenser passes at about 73 °F (22.8 °C) at full
+  power. At 85 °F it sits at 6.52 inHg (22.1 kPa), where the source has only one calculated table
+  point (6.4 inHg (21.7 kPa)). Trust the direction there more than the number.
+- **Starting a walkthrough sets the inlet back to 50 °F (10 °C)**, because many steps ask for an
+  OUTPUT that warm water cannot reach. Started from this manual or from a finished walkthrough's
+  **Next** button, it keeps the rest of your plant, and the card tells you the water was changed. If you change
+  the water during a walkthrough and OUTPUT cannot reach what the step asks for, the card tells you
+  to set it back to 50 °F.
+- **It does not move the RHR cooldown floor.** Shutdown cooling on this plant rejects to its own
   component-cooling water at a fixed **95 °F (35 °C)**, which does not read this box. The old
   coupling was the retired engine's.
 
 **⚠ CHANGED, AND IT IS A REAL ONE: lake temperature ALONE CAN NOW RING COND VAC LO.** The alarm is
-at **25 inHg (84.7 kPa)** and the band crosses it at about **76 °F** — measured, 24.85 inHg at
-77 °F and 23.68 inHg at the 85 °F ceiling, with the annunciator confirmed in through the full
+at **25 inHg (84.7 kPa)** and the band crosses it at about **75 °F (23.9 °C)** — measured,
+24.66 inHg (83.5 kPa) at 77 °F (25 °C) and 23.40 inHg (79.2 kPa) at the 85 °F (29.4 °C) ceiling, with the annunciator confirmed in through the full
 stack. The previous edition of this section said the opposite ("even the 85 °F ceiling leaves
-~2 inHg of margin"); that was measured on the retired engine and is false here by about 1.3 inHg
-the wrong way. **A hot summer day is now an alarm you have to answer.**
+~2 inHg of margin"); that was measured on the retired engine and is false here by about
+1.6 inHg (5.4 kPa) the wrong way. **A hot summer day is now an alarm you have to answer.**
 
 The walk continues to **COND VAC TRIP (22 inHg / 74.5 kPa)**, but *not* from lake temperature: the
-ceiling stops 1.7 inHg short. Reaching the trip — and the **C-9** interlock removal that takes the
+ceiling stops 1.4 inHg (4.7 kPa) short. Reaching the trip — and the **C-9** interlock removal that takes the
 steam dumps with it — needs an equipment casualty: the circulating-water pumps, condenser air
 removal, or tube fouling.
 

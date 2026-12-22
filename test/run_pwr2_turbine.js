@@ -310,7 +310,7 @@ var MUTATIONS = [
   ['the thermal rating moves off the plant identity', 'mwt_rated:    300.0,',
    'mwt_rated:    250.0,'],
   ['OUTPUT READS THE DEMAND instead of the steam admitted (#284)',
-   'var kW = tb.tripped ? 0 : drivers.steam_kgs * dh * etaCycle();',
+   'var kW = tb.tripped ? 0 : drivers.steam_kgs * dh * eta;',
    'var kW = tb.tripped ? 0 : tb.load_target_mwe * 1000;'],
   ['the demand stops compensating for pressure (fixed enthalpy)',
    'var dh = W.h_g(P_mpa) - h_feed;', 'var dh = W.h_g(5.688) - h_feed;'],
