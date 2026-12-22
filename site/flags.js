@@ -177,6 +177,7 @@
     'procedure:pwr_startup': 'public',
     'procedure:pwr_raise_power': 'public',
     'procedure:pwr_hold_power': 'preview',         // #932 *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*
+    'procedure:pwr_pressure_control': 'preview',   // #878, new leg: no playthrough has run on it yet
     'procedure:pwr_lower_power': 'public',
     'procedure:pwr_shutdown': 'public',
     'procedure:pwr_cooldown': 'public',

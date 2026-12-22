@@ -95,7 +95,7 @@ var ENTRY_S = 5;        // hollow window: plant-seconds after step entry with no
 var PASS_S = 10;
 /* the operating legs whose newly-lit cautions `named_alarms` grades (2026-12-21); pwr_tmi2_meltdown is left out on purpose,
  * see the grading block in verdicts() */
-var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
+var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)
 var BOUND_FLOOR_S = 1800;
 var CMDWAIT_S = 120;    // a rod row waited on with every graded row met (pass 7 S-1: 3 plant-min dark)
@@ -549,6 +549,38 @@ var ROUTES = {
       { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} }
     ],
   },
+  /* PRESSURE CONTROL (#878). The typical player presses each lettered row when it goes live. PZR PRESS LOW lights 71 plant-s into 50 %
+   * spray (seeds 42 / 7 / 123), 43 s after the tile first reads 2200 psi. `final`: every step carries a press. */
+  pwr_pressure_control: {
+    final: true, steps: {},
+    mistakes: [
+      { id: 'spray_left_open', kind: 'walks away', at: '#2', want: 'trip_named', set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } }] } },
+      /* 30 plant-s slow on the OFF: MEASURED margin to the low-pressure warning, no alarm may light in step 2 */
+      { id: 'spray_slow_30', kind: 'slow', at: '#2', must_complete: true, forbid: ['pzr_pressure_low'], set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', from_row: 2, then_s: 30, cmd: { action: 'set_spray', pct: 0 } }] } },
+      /* two plant-minutes slow: the warning lights, the next step still brings the plant back */
+      { id: 'spray_late_120', kind: 'slow', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', v: 15.172, then_s: 120, cmd: { action: 'set_spray', pct: 0 } }] } },
+      /* OFF at 2215 psi, then MANUAL again as 2b's note says */
+      { id: 'spray_short', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', v: 15.272, cmd: { action: 'set_spray', pct: 0 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /Stopped early\? Press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', v: 15.172, after_s: 90, cmd: { action: 'set_spray', pct: 0 } }] } },
+      /* the heaters left on: 20 plant-minutes before AUTO. The relief valve holds pressure; the leg still finishes */
+      { id: 'heaters_left_on', kind: 'walks away', at: '#4', must_complete: true, set: { delay_s: 1200 } },
+      /* 2200 typed for 2180: 5a stays unmet, so the player reads the ask again and retypes it */
+      { id: 'typed_2200_5', kind: 'wrong value', at: '#5', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_pressure_setpoint', mpa: 15.168 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 180, if_row_unmet: 1, cmd: { action: 'set_pressure_setpoint', mpa: 15.031 } }] } },
+      { id: 'rewind_mid_3', kind: 'rewind mid-step', at: '#3', must_complete: true, set: { rewind_after: 120 } },
+      { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
+      { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} },
+    ],
+  },
   pwr_lower_power: {
     chain_steps: { '#1': { policy: 'seq', cmds: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'chem+30' }] } },   // #879: from the climb the card's number is 30 ppm above BORON CHEM
     /* #942 (2026-12-18): step 5 also forbids COOLDOWN RATE HI. MEASURED, typical route on the old card (10 taps after the cuts, then 5):
@@ -938,6 +970,19 @@ var MUTATIONS = [
   { id: 'hold_no_withdraw_3', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
     why: 'step 3 without its WITHDRAW line: the xenon cools the plant and the leg never finishes',
     mutate: function (P) { P.steps[2].accs[0].ask = 'Wait.'; } },
+  /* PRESSURE CONTROL (#878) */
+  { id: 'press_no_restart_note_2', leg: 'pwr_pressure_control', route: 'spray_short', expect: 'must_complete',
+    why: "step 2 without 'Stopped early? Press MANUAL again': OFF at 2215 psi strands",
+    mutate: function (P) { delete P.steps[1].accs[1].note; P.steps.length = 2; } },
+  { id: 'press_grade_setpoint_5', leg: 'pwr_pressure_control', route: 'typical', expect: 'complete',
+    why: 'step 5 graded on the setpoint itself (2180 psi): AUTO parks about 20 psi above it and Continue never lights',
+    mutate: function (P) { P.steps[4].accs[1].v = 15.031; P.steps.length = 5; } },
+  { id: 'press_stop_2160', leg: 'pwr_pressure_control', route: 'spray_slow_30', expect: 'forbid',
+    why: 'the spray stop at 2160 psi instead of 2200: a player 30 plant-s slow lights the low-pressure warning',
+    mutate: function (P) { P.steps[1].accs[1].v = 14.893; P.steps.length = 2; } },
+  { id: 'press_no_spray_2', leg: 'pwr_pressure_control', route: 'typical', expect: 'complete',
+    why: 'step 2 with no spray press: nothing lowers pressure and the step strands',
+    mutate: function (P) { var st = P.steps[1]; delete st.cmd; delete st.accs[0].cmd; st.accs[1].cmd = undefined; P.steps.length = 2; } },
   /* TMI-2 meltdown leg (#670 Fable pass, 2026-10-14; the incident leg's injections left with it, 2026-12-12): each check made to go red on the defect it was written for */
   /* `tmi_melt_no_relief_12` RETIRED 2026-12-10 (injected water reaches the core, PWR2_VALIDATION section 137). It removed step 12's
    * damage relief and expected a 28-30 plant-min strand at 700 psi. MEASURED on the new plant the row meets itself: 15.9
@@ -2911,6 +2956,7 @@ function runJob(legId, routeId, mutId, ctx) {
           S.memo['v' + i] = wm ? (+wm[1]) * 5 / 9 : null; out[cur]['trig' + i + '_F'] = wm ? +wm[1] : null;
         }
         if (w.from_text) { if (S.memo['v' + i] == null) return; w = Object.assign({}, w, { v: S.memo['v' + i] }); }
+        if (w.from_row != null) w = Object.assign({}, w, { v: st2.accs[w.from_row - 1].v });   /* `from_row` (#878): the threshold is that row's own (1-based), so the route follows the card */
         var v = w.ins ? (s.instruments || {})[w.p] : pv(w.p);   // `ins`: the TILE's instrument, what the player reads
         var vOk = v != null && isFinite(v) && (w.op === '<' ? v < w.v : v > w.v);
         /* `then_s` (#965 round 2): the player acts this many plant-seconds after the reading FIRST came true (a late
@@ -3034,15 +3080,17 @@ var PART_F = ['pwr_heatup'];
  * keeps its own fixture). Whole jobs only, no check added or removed: F + H = the old F's 145, B + G = the old B's 172. */
 var PART_G = ['pwr_raise_power_muts'];
 var PART_H = ['pwr_hold_power'];
+/* PART I (#878, 2026-12-22): the two standalone at-power control legs, their routes and mutations. */
+var PART_I = ['pwr_pressure_control'];
 PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0 && PART_F.indexOf(g) < 0 && PART_H.indexOf(g) < 0; });
-PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H).forEach(function (g) {
+PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H, PART_I).forEach(function (g) {
   if (GROUPS.indexOf(g) < 0)
     throw new Error('run_walkthrough_routes: PART_B/PART_C/PART_D names group ' + g +
       ', which is not in GROUPS (' + GROUPS.join(' ') + ')');
-  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) + (PART_G.indexOf(g) >= 0) + (PART_H.indexOf(g) >= 0) > 1)
-    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F, G, H');
+  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) + (PART_G.indexOf(g) >= 0) + (PART_H.indexOf(g) >= 0) + (PART_I.indexOf(g) >= 0) > 1)
+    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F, G, H, I');
 });
-function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : PART_G.indexOf(g) >= 0 ? 6 : PART_H.indexOf(g) >= 0 ? 7 : 0; }
+function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : PART_G.indexOf(g) >= 0 ? 6 : PART_H.indexOf(g) >= 0 ? 7 : PART_I.indexOf(g) >= 0 ? 8 : 0; }
 /* a job KEY is 'leg:route' or 'leg:route:mutId' ('chain:chain[:mutId]' for the chained plant).
  * Only pwr_cooldown splits routes from mutations; every other leg's mutations stay with its
  * routes (its own group), which is why the length check below is scoped to that one leg. */
@@ -3160,7 +3208,7 @@ function launch() {
   }
 }
 var PART_LABEL = ALL ? 'the UNSPLIT whole (--all)' : FILTERED ? 'a FILTERED subset (--leg/--route, ignores the split)'
-  : 'part ' + ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'][PART];
+  : 'part ' + ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'][PART];
 console.log(B + '\nWALKTHROUGH ROUTES — each leg on a typical-player route and on scripted mistakes (live runtime)' + X);
 console.log(D + '  ' + PART_LABEL + ' — ' + jobs.length + ' runs, ' + JOBS + ' at a time' + X);
 if (!jobs.length) { console.log('no jobs match'); process.exit(1); }
@@ -3379,6 +3427,10 @@ function verdicts(r) {
           note: WW.fixed[MW.id] ? WW.fixed[MW.id].text : fxSt ? 'recovered (layer state) at sim-time ' + f(fxSt.t, 0) + ' s; the drawn line fell between two broadcasts' : 'never fixed' };
       }
     }
+    /* `want` / `forbid` (#878): the result this mistake must end on, and alarms the route may raise nowhere */
+    if (MD && MD.want) v.want = { ok: res.kind === MD.want, name: '[' + r.kind + ']: the run ends as ' + MD.want, note: res.kind + (res.why ? ': ' + res.why : '') };
+    if (MD && MD.forbid) { var fbR = []; (r.steps || []).forEach(function (st) { (st.raised || []).forEach(function (a) { if (MD.forbid.indexOf(a.split('@')[0]) >= 0) fbR.push('step ' + st.n + ' ' + a); }); });
+      v.forbid = { ok: !fbR.length, name: '[' + r.kind + ']: never lights ' + MD.forbid.join(', '), note: fbR.join('; ') || 'none lit' }; }
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
       name: '[' + r.kind + ']: the card recovery completes the leg (no trip, no strand)',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + res.why : '') + ' | ' + f(res.t_min) + ' plant-min' };

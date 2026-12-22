@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-b (lane/legs, #878: the pressure-control and SG-level walkthroughs)
+
+- **Pressure control (`pwr_pressure_control`) authored, preview.** Numbers and their seeds: `Blueprint/walkthrough_steps/03c_pressure_control.md`.
+- **AUTO does not correct a high pressure under about 2260 psi (15.58 MPa).** Handed over at 2256 psi (15.55 MPa) it sat at 2256-2259 for 3.5 plant-minutes, heaters off, spray shut. A lowered setpoint parks 20 to 25 psi (0.14 to 0.17 MPa) above itself. Not changed; the text does not claim otherwise.
+- **The spray stop is 2200 psi (15.17 MPa), not lower:** the low-pressure warning lights 43 plant-seconds after the tile first reads it. At 2160 psi (14.89 MPa) a player 30 s slow lights it (injection `press_stop_2160`).
+- **TRAP: a row carrying both `cmd` and a latching predicate ticks on the press alone, whatever number was typed.** Only a `~` row un-ticks. Rows that grade a typed number carry no `cmd`; the step's second press is `replay_then` and a `when` route.
+- **Standalone legs** are pinned in `run_checklist_pwr2` (`STANDALONE`): no `next`, and no leg names them.
+
 ## Session log — 2026-12-21-develop-p (lane/db, #856: the Davis-Besse start after the solid-flag change)
 
 - **Verdict: no defect in #856; the scenario's content was stale.** No engine line changed. Three reds of 29 in `run_start_davis_besse` came from one number, the vapour a full, relieving vessel keeps.
