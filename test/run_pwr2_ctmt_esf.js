@@ -696,6 +696,8 @@ var MUTATIONS = [
    ['solve-one-duty']],
   ['a heat exchange is worked at the temperature the water started with', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
    ['solve-energy', 'solve-step']],
+  ['...and the hydrogen ride past 1,500 s sees that by itself (2.4 GJ)', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
+   ['solve-energy'], [5]],
   ['a node hydrogen leaves, just at boiling, is left on one side of the jump', 'pwr2_core.js', 'if (Math.abs(m - reach + skip - q) > 0.01 &&', 'if (false &&',
    ['solve-step']],
   ['the pressurizer takes an outsurge at the density before the pressure fall', 'pwr2_pressurizer.js',

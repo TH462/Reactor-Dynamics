@@ -11545,7 +11545,7 @@ The coordinator's decision, 2026-12-22 (BUILD_DECISIONS 2026-12-22-develop-a): k
 
 **The pressurizer took in more water than the loop had** (severity 1.0, cleared at 900 s, 60x, seed 9027, 1,734 s). It held 4.7 kg of steam. Pressure fell from 44.0 to 24.4 psia (0.30 to 0.17 MPa) in one step and `seatMass` took the outsurge at
 the steam's density BEFORE the fall, so too much left. The next step filled the false room at 955 kg/m3, the hot leg's density a step earlier, from a hot leg that held 0.1 kg: 807 kg in one step, and a level of 20 % beside a melted core.
-Now (1) an outsurge leaves what fills the vessel at the NEW pressure, water leaving before steam; and (2) an insurge takes at most what the hot leg holds plus what the ring's last flows bring it in a step; what does not arrive stays empty until it does.
+Now (1) an outsurge leaves what fills the vessel at the NEW pressure, water leaving before steam; and (2) below half inventory an insurge takes at most what the hot leg holds plus what the ring's last flows bring it in a step; what does not arrive stays empty until it does. (With no such line, a vessel drained by hand at full power froze the plant.)
 The displayed level is not touched. The old price stands where the two agree within 0.01 % of the vessel's water, which is every step of normal operation (142.4).
 
 | largest move of level in one step, points | before | now |
@@ -11577,4 +11577,13 @@ At 0.10 and from 0.5 up the two agree within about 20 s. **The size of the true 
 one is a reference; the ring solved on every step says later still, by 200 to 400 s. Seeds spread up to 146 s here against 13 shipped at severity 0.25, because which steps ask for the ring differs. **No outside source was found** for the time of
 fuel damage in a large break with no pumped injection.
 
-COSTTABLE
+**Cost**, whole ride, now against shipped, nine interleaved pairs, seeds 7 and 42, single runs of 3 to 5 s:
+
+| ride | median | pairs |
+|---|---|---|
+| severity 0.7 alone, 15 min | +1 % | -1 to +1 |
+| severity 0.25, blackout, no auxiliary feedwater, 20 min | +18 % | +16 to +22 |
+| severity 1.0 alone in WARP (3600x), 30 min | -1 % | -9 to +6 |
+
+The two earlier WARP figures (12 % slower, 8 % faster) are both inside, or just outside, the spread of single pairs: there is no difference to report.
+

@@ -1579,11 +1579,13 @@
     }
     return undefined;
   }
-  /* what the hot leg holds now, plus what the ring's last flows bring it in a step, kg; undefined with no ring */
+  /* what the hot leg holds now, plus what the ring's last flows bring it in a step, kg. Undefined (no limit) with no ring and
+   * above half inventory: a full loop feeds the hot leg from behind inside the step, and a limit there has nowhere to put
+   * the water (MEASURED: a vessel drained by hand at full power froze the plant). */
   function hotLegCanGive(sys, P, dt) {
     var f = sys.junctionFlow, n = null;
     for (var i = 0; i < sys.nodes.length; i++) if (sys.nodes[i].id === 'hot_leg') n = sys.nodes[i];
-    if (!n || !f || f.hot_leg === undefined) return undefined;
+    if (!n || !f || f.hot_leg === undefined || !sys.halfEmpty) return undefined;
     return n.V * RHO(n.h, P) + dt * (Math.max(0, f.upper_plenum || 0) + Math.max(0, -f.hot_leg));
   }
   function clip(x, a, b) { return x < a ? a : (x > b ? b : x); }
