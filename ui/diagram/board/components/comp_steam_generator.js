@@ -293,7 +293,7 @@
        * green water with the line through them cannot be read. Always drawn, so nothing pops in with the level,
        * and wide enough for the pressure reading's HI flag. Half clear, so the level shows through it (owner, 2026-12-22); the digits
        * carry a dark edge of their own (pwr_board.css). */
-      cfg.readingPlate ? h('rect', { 'data-role': 'sg-plate', x: 142, y: 77, width: 141, height: 72, rx: 4, fill: INNER, fillOpacity: 0.7 }) : null,
+      cfg.readingPlate ? h('rect', { 'data-role': 'sg-plate', x: 142, y: 74, width: 141, height: 75, rx: 4, fill: INNER, fillOpacity: 0.7 }) : null,
       h('circle', { cx: 310, cy: 269, r: 0.75, fill: 'none', 'data-port': 'fw-in', 'data-fluid': 'coolWater', 'data-dir': 'right', 'data-size': 'medium', 'data-out': '0' }),
       h('circle', { cx: 210, cy: 55, r: 0.75, fill: 'none', 'data-port': 'steam-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '1' }),
       hotNoz, coldNoz, nozWalls,

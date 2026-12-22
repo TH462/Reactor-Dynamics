@@ -5197,7 +5197,7 @@
        * under the number. The ADV tag's authored name was a copy-paste "STEAM TURB FLOW
        * indication" from the turbine-flow tag; renamed here, re-export-safe. */
       imsgupfprkp: { props: { left: 1285 } },   // 5 px off the control valve's stem (2026-12-22)
-      imsgunuyvon: { props: { caption: 'DUMP', left: 1255 } },   // was 1235: "100" started inside the valve (owner, 2026-12-22)
+      imsgunuyvon: { props: { caption: 'DUMP', left: 1252 } },   // was 1235: "100" started inside the valve (owner, 2026-12-22)
       imsguptyg16: { props: { caption: 'ADV', left: 1177, top: 298, name: 'ATMOSPHERIC DUMP (ADV) position indication' } },
       /* THE HX FLOW CAPTION IS RENAMED *(OWNER RULING, 2026-09-10, option A, #700)*. The ruled
        * name is "COOLDOWN RATE / HX SPLIT" and it is rendered as its TWO HALVES, each attached
@@ -5359,7 +5359,7 @@
       /* 318 -> 300 and 20 px right, 1305 -> 1325 (layout pass 2026-12-22): at 318 the digits sat across the shell's top edge (text 320-338,
        * shell top 325). It could not go straight up: its HI/LO tag meets the DUMP caption (ends x 1233, y 306-318). 20 px right puts the
        * tag at x 1254, 21 px clear of DUMP, and the unit 12 px short of the turbine exhaust riser (x 1341); text 302-320; its cue box, drawn when the vacuum alarm is in, ends 1 px above the shell at 1366x768. */
-      imrqzuhzre3: { props: { top: 300, left: 1325 } },
+      imrqzuhzre3: { props: { top: 300, left: 1334 } },
       imrppilyy52: { props: { text: 'OUTPUT' } },
       imrppim9gdg: { props: { text: 'GOVERNOR' } },
       // ROD AUTO active colour: authored #9fb3c4 (pale grey — reads WHITE when lit) against
