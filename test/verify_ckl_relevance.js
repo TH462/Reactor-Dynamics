@@ -877,8 +877,8 @@ function readMenu(page) {
 
     /* ---- 7d. THE LIVE ROW COMES UP FOR A PLAYER WHOSE MOUSE RESTS IN THE LOG (#969, layman pass 2026-12-22, raise power 4f at 1600x1000).
      * Continue is in the log, so the press leaves the pointer there. The plant is frozen, the rows are met one at a time, a broadcast each.
-     * INJECTION-PROVEN: `pointerBusyIn(log)` -> `pointerInside(log)` in cklFollowLive -> the first red; `livePend = false` dropped from the scroll
-     * listener -> the second red; the pointer test removed (`|| pointerBusyIn(log)`) -> the third red; `floor` -> `gr.bottom` -> the fourth red; `mid` back to
+     * INJECTION-PROVEN: `pointerBusyIn(log)` -> `pointerInside(log)` in cklFollowLive -> the first red; `cklState.reading ||` dropped from
+     * cklFollowLive -> the second red; the pointer test removed (`|| pointerBusyIn(log)`) -> the third red; `floor` -> `gr.bottom` -> the fourth red; `mid` back to
      * both edges of the view (`top <= log.scrollTop + 4 && ...`) -> the first red, for a reader who had scrolled to the panel's top.
    * THE READER WHO SCROLLED, THEN HOLDS THE MOUSE STILL (critic round 1 M1): `cklState.reading ||` dropped from cklFollowLive -> the "scrolled down
    * and rests" check red; `reading` never cleared when the pointer leaves -> the "leaves the panel" check red; `!inView &&` dropped from
