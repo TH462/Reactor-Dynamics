@@ -30,12 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.3-rc25] — 2026-12-22
+
 - **New walkthrough, preview only: Steam Generator Level** (`pwr_sg_level`, PWR-N12, #878). Six steps at half load: feed by hand to 60 % and back to 65 %, LOAD 50 to 60 MW with the feed left alone (the level rises first, then falls), then AUTO, and LOAD back to 50 and RATE back to 5. 13 plant-minutes, no alarm, six seeds. Its menu group is now **At Power**.
 - **New walkthrough, preview only: Pressure Control** (`pwr_pressure_control`, PWR-N10, #878). Six steps at full power: spray down to 2200 psi (15.17 MPa) by hand, heaters back to 2235 psi (15.41 MPa), then AUTO on a lowered and a restored setpoint. 12 plant-minutes, no alarm, seeds 42 / 7 / 123. It stands off the operating cycle: no leg hands over to it.
-- **Manual Ch 12: the zirconium reaction's timing re-measured on the shipped plant.** The old 22.7 -> 8.1 min was the retired engine's. Full large break with station blackout, seeds 42 / 7: cladding failure to cladding melt 0.9 min (8.4 to 8.5 with the oxidation heat off), to fuel melt 22.6 min (29.2 to 29.4).
-
-## [Alpha 1.11.3-rc24] — 2026-12-21
-
+- **Manual Ch 12: the zirconium reaction's timing re-measured on the shipped plant.** The old 22.7 -> 8.1 min was the retired engine's. Full large break with station blackout, seeds 42 / 7: cladding failure to cladding melt 0.9 min, or about 3.5 min on 6 of 12 rides over six seeds (8.4 to 8.5 with the oxidation heat off), to fuel melt 22.6 min (29.2 to 29.4).
 - **The Davis-Besse list's last three steps re-measured after the water-solid change** (#856, lane/db). The relieving vessel now keeps 0.1-0.2 % vapour, not up to 0.32 %, so level comes off scale higher and falls below 95 % about 10 min later. Restart prints ~2 h 15 min (was ~2 h), the last STOP ~2 h 30 min (was ~2 h 15 min), both timed from the board's own level tile, the fall "about 2 points an hour" (was 3). *Drops to 99 %* now needs the tile there for half of 2 min, not 80 % of 1 min: MEASURED over 39 rides the widest gap between clock speeds is 52 s, was 157 s. No engine change.
 
 - **LO TAVG comes in once, not 6 to 16 times** (#883). The alarm had no reset differential, so 0.27 °F (0.15 °C) of instrument noise re-lit it as Tavg walked through 532.4 °F (278 °C). It now clears 1 °F (0.56 °C) above, as Tavg deviation does. MEASURED low power, seeds 99 / 42 / 7: 6 / 8 / 16 activations before, 1 / 1 / 1 after; gated by `low_power.low-tavg-once`.
