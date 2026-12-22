@@ -246,15 +246,17 @@
   InstructorLayer.ACC_STABLE_N = ACC_STABLE_N;
   /* SAVE FORMAT, `accs_relief` (2026-10-15): per entry 0 = latched on its own grading (or unmet), 1 = by
    * `implied_by`, 2 = by its row-level `overtaken`, 3 = ARMED but still blocked (not met); optional, absent on older
-   * saves (restores 0), 4 = an `arises` relief's condition read FALSE on this step. An overtaken row restores ARMED, so a re-grade after the load keeps it standing down;
+   * saves (restores 0), 4 = an `arises` relief's condition read FALSE on this step,
+   * 5 = met on its own grading and still under the band's own release rule (`bandHeld`, #969): without it the first grading after a load un-ticked
+   * the row, and startup 11b then owed its 2 plant-minutes again (MEASURED at +0.035 DPM: never re-ticked). An overtaken row restores ARMED, so a re-grade after the load keeps it standing down;
    * code 3 keeps a save/rewind inside the fallen-back-below-the-arm stretch from stranding the row. */
   function accsRelief(st) {
-    return st ? st.map(function (a) { return a.overtaken ? 2 : a.implied ? 1 : a.otArmed ? 3 : a.otClear ? 4 : 0; }) : null;
+    return st ? st.map(function (a) { return a.overtaken ? 2 : a.implied ? 1 : a.otArmed ? 3 : a.otClear ? 4 : a.met && a.bandHeld ? 5 : 0; }) : null;
   }
   function reliefState(m, rel, i) {
     var r = (rel && rel[i]) | 0;
     return { streak: 0, met: !!m, obs: null, graded_by: null, implied: !!m && r === 1,
-             overtaken: !!m && r === 2, otArmed: r === 3 || (!!m && r === 2), otClear: r === 4, otStreak: 0 };
+             overtaken: !!m && r === 2, otArmed: r === 3 || (!!m && r === 2), otClear: r === 4, otStreak: 0, bandHeld: !!m && r === 5 };
   }   /* the row-level `overtaken` debounce, read by test/procedures_harness.js */
   InstructorLayer.accsRelief = accsRelief; InstructorLayer.reliefState = reliefState;
   InstructorLayer.gradeBagged = function (bag, snapshot, pred) {
@@ -2938,7 +2940,8 @@
           ax.pred_1m = (typeof ps1m === 'number' && isFinite(ps1m)) ? ps1m : null;
         }
         if (en.still_s > 0) {              /* 9b's rods-still wait, folded into the row (develop-k) */
-          if (!ax.stillBag) ax.stillBag = { s: [] };
+          /* a row restored HELD (`accs_relief` 5) had served its wait: the clock starts already served, and the first rod move restarts it */
+          if (!ax.stillBag) { ax.stillBag = { s: [] }; if (ax.met && ax.bandHeld) { InstructorLayer.applyStill({}, ax.stillBag, snapshot, en); if (ax.stillBag.since != null) ax.stillBag.since -= en.still_s; } }
           InstructorLayer.applyStill(g, ax.stillBag, snapshot, en);
         }
         if (en.hold_s > 0) {               /* the band held for hold_s (develop-l) */
