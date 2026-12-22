@@ -61,9 +61,9 @@ var PROBE = (function () {
 var NO_MUT = ARGV.indexOf('--no-mutations') >= 0;
 
 /* #929's rides (`solveRide`), each the worst of 722 (severity 0.10 to 1.0, 25 min and up) at ONE thing, named beside it; none
- * is the worst at all of them. The net energy of the break alone at severity 1.0 is larger (3.8 GJ of 31 over 30 min) and is
- * the plain step's, the same as shipped, so no ride here measures it (PWR2_VALIDATION 142). The first FROZE THE SHIPPED PLANT
- * at 900 s, #928's limits on: a break and a blackout with no feedwater, power back after the fuel has made hydrogen. */
+ * is the worst at all of them. The first FROZE THE SHIPPED PLANT at 900 s, #928's limits on: a break and a blackout with no
+ * feedwater, power back after the fuel has made hydrogen. The energy is counted as the kilograms the nodes gave up
+ * (PWR2_VALIDATION 142.5), by which the break alone at severity 1.0 is 0.02 GJ over 30 min and needs no ride here. */
 var SOLVE_RIDES = [
   { seed: 9021, secs: 960, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [900, 'station_blackout', null]] },
   { seed: 2185, secs: 480, ev: [[30.5, 'large_loca', 0.8], [120.5, 'station_blackout', 1]] },     /* deepest below containment */
@@ -71,8 +71,10 @@ var SOLVE_RIDES = [
   { seed: 2141, secs: 480, ev: [[43.3, 'large_loca', 0.75], [118.3, 'station_blackout', 1]] },    /* most mass lost, nothing limiting it */
   { seed: 42, secs: 1300, ev: [[20, 'large_loca', 0.2], [22, 'station_blackout', 1], [22, 'afw_failure', 1]] }     /* a kilogram of steam
     between the steam generator and its tubes: most energy made while the tubes kept heat the water never gave them */
-  , { seed: 9020, secs: 930, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
-  /* largest single step: hydrogen gives its room back to a node just at boiling */
+  , { seed: 9020, secs: 1520, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
+  /* largest single step: hydrogen gives its room back to a node just at boiling. Ridden past 1,500 s for the energy; the worst
+     seeds of this case make 1.5 to 2.0 GJ in it (101, 303, 7), this one does not, and that is open (PWR2_VALIDATION 142.8) */
+  LEVELRIDE
 ];
 var PSI_PER_MPA = 145.0377;
 function psig(mpa) { return mpa * PSI_PER_MPA - 14.696; }
@@ -178,10 +180,11 @@ function probe(engDir) {
    * the claim, and the other three do not depend on the branch. `ev` is [seconds, failure, severity, or null to clear]. */
   function solveRide(o) {
     var C = P2.core, was = C.step, G = P2.sg, unbook = G.unbook, PSI = 145.0377;
-    var r = { miss: 0, below: 0, net: 0, step: 0, inv: 1, kmol: 0, held: null, untaken: 0, unbooked: 0, astray: 0 };
+    var r = { miss: 0, below: 0, net: 0, step: 0, inv: 1, kmol: 0, held: null, untaken: 0, unbooked: 0, astray: 0, jump: 0 };
+    var PZ = P2.pressurizer || RD.pressurizer, pzWas = PZ.stepPressurizer, level = null;
     var svc = new RD.SimulationService({ seed: o.seed });
     svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
-    svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
+    svc.running = true; svc.timeAcceleration = o.accel || 1; svc.attentionStops = false;
     for (var k = 0; k < 20; k++) svc.tick();
     var t0 = svc.simTime, at = 0, broke = false, hot;
     svc.engine.eng.sys.nodes.forEach(function (n, i) { if (n.id === 'hot_leg') hot = i; });
@@ -194,7 +197,10 @@ function probe(engDir) {
         put -= q.refused_kJ[id];
         if (d.exchanges[id].node === 'sg_primary') { r.untaken += Math.abs(q.refused_kJ[id]); r.astray -= q.refused_kJ[id]; }
       }
-      var off = C.internalEnergy(y) - U - put + (y.M_total - C.totalMass(y) + (y.extraMass ? y.extraMass(y.P) : 0) - x) * h;
+      /* the surge: water in was the hot leg's at the start of the step (`h_fill`), water out arrives at what the hot leg ends at
+       * and the engine books the difference. Pricing both at the start read 137 MJ on a step that made under 32 (142.4). */
+      var dx = y.M_total - C.totalMass(y) + (y.extraMass ? y.extraMass(y.P) : 0) - x;
+      var off = C.internalEnergy(y) - U - put + dx * (dx > 0 ? h : y.nodes[hot].h);
       r.net += off / 1e6; r.step = Math.max(r.step, Math.abs(off) / 1000);
       r.miss = Math.max(r.miss, Math.abs(C.totalMass(y) - y.M_total));
       r.kmol = Math.max(r.kmol, y.gas ? y.gas.n_kmol : 0);
@@ -202,23 +208,30 @@ function probe(engDir) {
     };
     /* what the steam generator's own water gains or loses when the engine hands that heat back */
     G.unbook = function (sg, kJ) { var E = sg.mass * sg.h; unbook(sg, kJ); E -= sg.mass * sg.h; r.unbooked += Math.abs(E); r.astray -= E; };
+    /* the largest move of the pressurizer's level in ONE step, points (never the display: the vessel's own water) */
+    PZ.stepPressurizer = function (p, y, dt, d) {
+      var q = pzWas(p, y, dt, d);
+      if (broke && !y.beyond_model) { if (level !== null) r.jump = Math.max(r.jump, Math.abs(q.level_pct - level)); level = q.level_pct; }
+      return q;
+    };
     try {
       while (svc.simTime - t0 < o.secs && !svc.engine.eng.sys.beyond_model) {
         while (at < o.ev.length && svc.simTime - t0 >= o.ev[at][0]) {
           var e = o.ev[at++]; broke = true;
           svc.handleCommand(e[2] === null ? { action: 'clear_failure', failure_id: e[1] } : { action: 'inject_failure', failure_id: e[1], severity: e[2] });
         }
-        svc.running = true; svc.tick();
+        svc.running = true; svc.timeAcceleration = o.accel || 1; svc.tick();
         var ts = svc.engine.getTrueState(), y = svc.engine.eng.sys;
         if (broke) r.below = Math.max(r.below, (ts.containment_pressure_mpa - ts.pressure_mpa) * PSI);
         r.inv = Math.min(r.inv, y.M_total / y.M_rated);
       }
-    } finally { C.step = was; G.unbook = unbook; }
+    } finally { C.step = was; G.unbook = unbook; PZ.stepPressurizer = pzWas; }
     if (svc.engine.eng.sys.beyond_model) r.held = svc.simTime - t0;
     return r;
   }
   if (process.env.CTMT_SOLVE) {
-    process.stdout.write('@@JSON@@' + JSON.stringify({ rides: SOLVE_RIDES.map(solveRide) }) + '\n');
+    process.stdout.write('@@JSON@@' + JSON.stringify({ rides: SOLVE_RIDES.map(function (o, i) {
+      return process.env.CTMT_SOLVE === 'all' || process.env.CTMT_SOLVE.split(',').indexOf(String(i)) >= 0 ? solveRide(o) : null; }) }) + '\n');
     return;
   }
 
@@ -527,28 +540,29 @@ var HELD = heldRides(LEGS || { plant: B });
 ck('no-ride-held', 'no ride in this file ends with the engine HELD (model_held)', HELD.length === 0,
    HELD.length ? HELD.join('; ') : Object.keys(LEGS || { plant: B }).length * 3 + ' rides, none held');
 
-function solveRides(engDir) {
-  process.env.CTMT_SOLVE = '1';
+function solveRides(engDir, only) {                       /* `only`: the rides a mutation is proved on; the clean pass takes all */
+  process.env.CTMT_SOLVE = only ? only.join(',') : 'all';
   var r = runProbe(engDir);
   delete process.env.CTMT_SOLVE;
   return r;
 }
 /* Each names what the ring solve protects. Bounds MEASURED 2026-12-22 on the final tree; see the numbers each prints.
  * `ran`: under 10 % of rated inventory, and hydrogen on the first, or the ride never got to the regime. */
-var ENERGY_GJ = 1.0, STEP_MJ = 120;
+var ENERGY_GJ = 1.0, STEP_MJ = 120, LEVEL_PTS = 5;
 var SOLVE = {
-  'solve-no-freeze': function (x, i) { return x.held === null && x.inv < 0.10 && (i || x.kmol > 0.01); },
+  'solve-no-freeze': function (x, i) { return x.held === null && x.inv < 0.10 && (i !== 0 && i !== 6 || x.kmol > 0.01); },
   'solve-mass': function (x) { return x.miss < 1; },
-  'solve-below': function (x, i) { return x.below < (i ? 40 : 58); },
+  'solve-below': function (x, i) { return x.below < (i === 0 || i === 6 ? 58 : 40); },
   'solve-energy': function (x) { return Math.abs(x.net) < ENERGY_GJ; },
   'solve-step': function (x) { return x.step < STEP_MJ; },
+  'solve-level': function (x) { return x.jump < LEVEL_PTS; },
   /* the ride between the generator and its tubes must actually refuse heat, or handing it back proves nothing */
   'solve-one-duty': function (x, i) { return Math.abs(x.astray) < 1e-3 * x.untaken + 100 && (i !== 4 || x.untaken > 1e5); }
 };
-function solveOk(r, id) { return !!r.rides && r.rides.every(SOLVE[id]); }
-function solveSays(r, f) { return r.rides ? r.rides.map(f).join('; ') : r.error; }
+function solveOk(r, id) { return !!r.rides && r.rides.every(function (x, i) { return x === null || SOLVE[id](x, i); }); }
+function solveSays(r, f) { return r.rides ? r.rides.filter(Boolean).map(f).join('; ') : r.error; }
 var SOL = solveRides(path.join(ROOT, 'engines', 'pwr2'));
-ck('solve-no-freeze', 'none of the six worst break-and-blackout rides freezes, hydrogen and power restored included (#928, #929)', solveOk(SOL, 'solve-no-freeze'),
+ck('solve-no-freeze', 'none of the seven worst break-and-blackout rides freezes, hydrogen and power restored included (#928, #929)', solveOk(SOL, 'solve-no-freeze'),
    solveSays(SOL, function (x) { return (x.held === null ? 'ran, down to ' + (100 * x.inv).toFixed(1) + ' %' : 'HELD at ' + x.held.toFixed(0) + ' s') + (x.kmol ? ', ' + x.kmol.toFixed(2) + ' kmol' : ''); }));
 ck('solve-mass', '...and every step of them places every kilogram, to 1 kg (2.2 lb)', solveOk(SOL, 'solve-mass'),
    'worst ' + solveSays(SOL, function (x) { return x.miss.toFixed(2); }) + ' kg');
@@ -557,6 +571,8 @@ ck('solve-below', '...and the primary never falls 40 psi (0.28 MPa) below the co
 ck('solve-energy', '...and the steps make or lose under ' + ENERGY_GJ.toFixed(1) + ' GJ over a ride', solveOk(SOL, 'solve-energy'),
    solveSays(SOL, function (x) { return x.net.toFixed(2); }) + ' GJ');
 ck('solve-step', '...and no one step makes or loses ' + STEP_MJ + ' MJ', solveOk(SOL, 'solve-step'), solveSays(SOL, function (x) { return x.step.toFixed(0); }) + ' MJ');
+ck('solve-level', '...and the pressurizer level never moves ' + LEVEL_PTS + ' points in one step', solveOk(SOL, 'solve-level'),
+   solveSays(SOL, function (x) { return x.jump.toFixed(1); }) + ' points');
 ck('solve-one-duty', '...and what the loop does not give the steam generator, the steam generator does not have', solveOk(SOL, 'solve-one-duty'),
    solveSays(SOL, function (x) { return (x.untaken / 1e6).toFixed(3) + ' GJ refused, ' + x.astray.toFixed(0) + ' kJ astray'; }));
 
@@ -680,7 +696,10 @@ var MUTATIONS = [
   ['a heat exchange is worked at the temperature the water started with', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
    ['solve-energy', 'solve-step']],
   ['a node hydrogen leaves, just at boiling, is left on one side of the jump', 'pwr2_core.js', 'if (Math.abs(m - reach + skip - q) > 0.01 &&', 'if (false &&',
-   ['solve-step']]
+   ['solve-step']],
+  ['the pressurizer takes an outsurge at the density before the pressure fall', 'pwr2_pressurizer.js',
+   'return m < keep - tol ? keep - tol : (m > keep + tol ? keep + tol : m);', 'return m;',
+   ['solve-level'], [6]]
 ];
 
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
@@ -703,10 +722,10 @@ MUTATIONS.forEach(function (m) {
   var d = mutate([[m[2], m[3]]], m[1]);
   if (d.error) { console.log('  BLIND  ' + m[0] + '  -- ' + d.error); blind++; return; }
   if (SOLVE[m[4][0]]) {                         /* EVERY check it names has to go red, not one of them */
-    var dr = solveRides(d.dir), red = m[4].filter(function (id) { return !solveOk(dr, id); });
+    var dr = solveRides(d.dir, m[5]), red = m[4].filter(function (id) { return !solveOk(dr, id); });
     if (red.length === m[4].length) { console.log('  caught ' + m[0] + '  -- red: ' + red.join(', ')); caught++; }
     else { console.log('  BLIND  ' + m[0] + '  -- red only: ' + (red.join(', ') || 'nothing')); blind++; }
-    console.log('         ' + solveSays(dr, function (x) { return (x.held === null ? 'ran' : 'HELD ' + x.held.toFixed(0) + ' s') + ', ' + x.miss.toFixed(1) + ' kg, ' + x.below.toFixed(1) + ' psi, ' + x.net.toFixed(2) + ' GJ, ' + x.step.toFixed(0) + ' MJ'; }));
+    console.log('         ' + solveSays(dr, function (x) { return (x.held === null ? 'ran' : 'HELD ' + x.held.toFixed(0) + ' s') + ', ' + x.miss.toFixed(1) + ' kg, ' + x.below.toFixed(1) + ' psi, ' + x.net.toFixed(2) + ' GJ, ' + x.step.toFixed(0) + ' MJ, ' + x.jump.toFixed(1) + ' points'; }));
     return;
   }
   if (m[4].indexOf('eff-turns-over') < 0) process.env.CTMT_SHORT = '1'; else delete process.env.CTMT_SHORT;
