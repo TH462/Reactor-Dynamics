@@ -809,7 +809,7 @@ Mode 1 or Mode 2.
 
 | Type | Text |
 |------|------|
-| **WARNING** | Decay heat continues after SCRAM (~7 % of rated after a power run, decaying) — keep a heat sink. |
+| **WARNING** | Decay heat continues after SCRAM (about 6 % of rated at the scram after a power run, decaying) — keep a heat sink. |
 | **NOTE** | SCRAM forces turbine **Disconnected**. |
 | **NOTE** | While power > 5 % and critical → still Mode 1. After SCRAM, hot and subcritical → Mode 3. |
 

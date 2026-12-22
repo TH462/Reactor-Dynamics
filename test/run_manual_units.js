@@ -94,7 +94,6 @@ var DIFF_ONLY = {
   33: 'leg ΔT at rated',
   8: 'DNB margin / cavitation onset / steam-dump band',
   0.8: 'rod AUTO deadband',
-  2: 'saturation-correlation tolerance',
   389: 'fuel temperature above coolant',
   0.5: '°C per ppm boron worth',
   // NOT 50. It was listed here for the RHR cooldown RATE (50 °C/h → 90 °F/h) and
