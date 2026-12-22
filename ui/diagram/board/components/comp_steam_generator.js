@@ -184,16 +184,16 @@
       }),
       wire(shroudD, EDGE, 5), wire(shroudD, STEEL, 2.8));
     // feed ring in section, and its inlet stub
-    var feedRing = h('g', { 'data-role': 'sg-feed-ring', fill: STEEL2, stroke: EDGE, strokeWidth: 1.4 }, h('rect', { x: 286, y: 263.5, width: 24, height: 11 }),
-      [131, 289].map(function (x) { return h('circle', { cx: x, cy: 269, r: 7 }); }));
+    var feedRing = h('g', { 'data-role': 'sg-feed-ring', fill: STEEL2, stroke: EDGE, strokeWidth: 1.4 }, h('rect', { x: 286, y: 262.2, width: 24, height: 11 }),
+      [131, 289].map(function (x) { return h('circle', { cx: x, cy: 267.7, r: 7 }); }));
 
     var bubbleGroup = h('g', { clipPath: 'url(#' + ids.waterclip + ')' });
 
     // primary nozzles: the bore reaches the flange face through the cut shell wall
-    var hotNoz = h('rect', { x: 107, y: 486, width: 33, height: 18 });
+    var hotNoz = h('rect', { x: 107, y: 490, width: 33, height: 18 });
     var coldNoz = h('rect', { x: 249, y: 522, width: 16, height: 21 });
-    var nozWalls = h('path', { fill: CUT, stroke: CUTHI, strokeWidth: 1.2,
-      d: 'M107,481 H122 V486 H107 Z M107,504 H122 V509 H107 Z M244,543 V531 L249,529 V543 Z M270,543 V519 L265,522 V543 Z' });
+    var nozWalls = h('path', { fill: CUT, stroke: EDGE, strokeWidth: 1.2,
+      d: 'M107,485 H122 V490 H107 Z M107,508 H122 V513 H107 Z M244,543 V531 L249,529 V543 Z M270,543 V519 L265,522 V543 Z' });
 
     // ---- standardized connectors: bare mating flanges at each nozzle, scale-compensated ----
     var connsGroup = h('g', null);
@@ -203,11 +203,11 @@
       var kP = 1 / s;
       connsGroup.setAttribute('transform', 'scale(' + kP.toFixed(4) + ')');
       clearEl(connsGroup);
-      connsGroup.appendChild(K.flange({ key: 'hotFl', x: 107 * s, y: 495 * s, angle: 0, d: 12 }));
+      connsGroup.appendChild(K.flange({ key: 'hotFl', x: 107 * s, y: 499 * s, angle: 0, d: 12 }));
       connsGroup.appendChild(K.flange({ key: 'coldFl', x: 257 * s, y: 543 * s, angle: 90, d: 12 }));
       // fw-in dropped 245 → 269 (world y ≈ 436) so the feed line runs LEVEL with the
       // feed tee it comes from instead of climbing ~15 px into the vessel (#237, owner)
-      connsGroup.appendChild(K.flange({ key: 'fwFl', x: 310 * s, y: 269 * s, angle: 0, d: 8 }));
+      connsGroup.appendChild(K.flange({ key: 'fwFl', x: 310 * s, y: 267.7 * s, angle: 0, d: 8 }));
       connsGroup.appendChild(K.flange({ key: 'stFl', x: 210 * s, y: 55 * s, angle: 90, d: 8 }));
     }
     rebuildConns();
@@ -294,10 +294,10 @@
        * and wide enough for the pressure reading's HI flag. Half clear, so the level shows through it (owner, 2026-12-22); the digits
        * carry a dark edge of their own (pwr_board.css). */
       cfg.readingPlate ? h('rect', { 'data-role': 'sg-plate', x: 142, y: 74, width: 141, height: 75, rx: 4, fill: INNER, fillOpacity: 0.7 }) : null,
-      h('circle', { cx: 310, cy: 269, r: 0.75, fill: 'none', 'data-port': 'fw-in', 'data-fluid': 'coolWater', 'data-dir': 'right', 'data-size': 'medium', 'data-out': '0' }),
+      h('circle', { cx: 310, cy: 267.7, r: 0.75, fill: 'none', 'data-port': 'fw-in', 'data-fluid': 'coolWater', 'data-dir': 'right', 'data-size': 'medium', 'data-out': '0' }),
       h('circle', { cx: 210, cy: 55, r: 0.75, fill: 'none', 'data-port': 'steam-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '1' }),
       hotNoz, coldNoz, nozWalls,
-      h('circle', { cx: 107, cy: 495, r: 0.75, fill: 'none', 'data-port': 'hot-in', 'data-fluid': 'hotLeg', 'data-dir': 'left', 'data-size': 'large', 'data-out': '0' }),
+      h('circle', { cx: 107, cy: 499, r: 0.75, fill: 'none', 'data-port': 'hot-in', 'data-fluid': 'hotLeg', 'data-dir': 'left', 'data-size': 'large', 'data-out': '0' }),
       h('circle', { cx: 257, cy: 543, r: 0.75, fill: 'none', 'data-port': 'cold-out', 'data-fluid': 'coldLeg', 'data-dir': 'down', 'data-size': 'large', 'data-out': '1' }),
       connsGroup,
       h('g', null, gEls),
@@ -366,7 +366,7 @@
         var dur = (2.4 - sgBoil * 1.2 + (i % 4) * 0.3).toFixed(2);
         var delay = (i * 0.21).toFixed(2);
         var r = (1 + (i % 3) * 0.45 + sgBoil * 2.6).toFixed(2);
-        var op = Math.min(0.9, 0.12 + sgBoil * 2);
+        var op = Math.min(0.55, 0.12 + sgBoil * 2);
         var el = kids[i];
         if (!el) {
           el = h('circle', { fill: '#eafff6',

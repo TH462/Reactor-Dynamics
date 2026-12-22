@@ -5083,6 +5083,7 @@
       // Nothing caught it for a day: the selfTest only checks that a patch's target id
       // still resolves, never that its coordinates still mean anything, and board_check
       // pinned only the LAST waypoint. The mirror pin on wp[0] was added with this fix.
+      pmrr499yfkb: { waypoints: [] },   // straight into the turbine now that both ends stand at y 230
       pmrr14xbt2h: { waypoints: [[1364, 300], [1341, 300]] },
       // RCP suction/discharge swap, pipe half (#236) — see the imrobpq4a70 item patch
       // below. Same geometric endpoints (the two nozzle positions are unchanged); only
@@ -5569,6 +5570,7 @@
       /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
       imrr1gwi93j: { props: { top: 422 } },
       imsgt8to27x: { props: { height: 40 } },   // the STEAM tile's box, one reading since its temperature left (DOC_REMOVE)
+      turbineGenerator: { props: { top: 203 } },   // 205 -> 203: the steam inlet meets the main steam line (y 230), no jog (gauntlet review 2026-12-22)
       steamGenerator: { props: { readingPlate: true } },   // the backing for the two readings inside it
       imsgt98wjjc: { props: { left: 1088, top: 279 } },   // inside the SG, over bdSgPress (owner, 2026-12-22); 4 px further apart than first drawn: CI's Linux font is taller, and the lit PRESS box met this line by 1.8 screen px (run 51177428016)
       imrpk3wvydp: { props: { top: 275, height: 85 } },

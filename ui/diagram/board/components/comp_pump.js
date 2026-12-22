@@ -30,7 +30,7 @@
   RD.BoardComps['Pump'] = { build: build };
 
   var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  var EDGE = '#0a1218', VANE_ON = '#e4ecf0', VANE_OFF = '#4a5e6c', HUB_ON = '#7d92a0', HUB_OFF = '#33444f';
+  var EDGE = '#0a1218', VANE_ON = '#b9c8d1', VANE_OFF = '#4a5e6c', HUB_ON = '#7d92a0', HUB_OFF = '#33444f';
   var MONO = "'IBM Plex Mono',monospace";
 
   function ensureStyles() {
