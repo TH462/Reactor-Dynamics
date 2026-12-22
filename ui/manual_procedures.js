@@ -4320,10 +4320,10 @@
                    label: 'OUTPUT 60 MW' },
                  { p: 'sg_level_pct', op: '<', v: 60.5,
                    /* AUTO pressed early, or the feed raised to match by hand, holds the level above 60 for good (MEASURED 61.4 to 64.8 %) */
-                   overtaken: { p: 'feed_coupled', op: '>', v: 0, or: [{ p: 'fw_flow_normalized', op: '>', v: 0.585 }], label: 'the feed was already raised, so the level will not fall that far' },
+                   overtaken: { p: 'feed_coupled', op: '>', v: 0, or: [{ p: 'fw_flow_normalized', op: '>', v: 0.585 }], live: true, label: 'the feed was already raised, so the level will not fall that far' },
                    hl: [], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'],
                    ask: 'Now watch it fall. Wait until STEAM GENERATOR LEVEL reads 60 % or lower, then go straight on to the next step.',
-                   note: 'STEAM FLOW is 600 gpm and FEED FLOW is still 500, so the level drops about 9 points a plant-minute. Left alone, the reactor trips about 6 plant-minutes after the load change.',
+                   note: 'With STEAM FLOW at 600 gpm and FEED FLOW left at 500, the level drops about 9 points a plant-minute. Left alone, the reactor trips about 6 plant-minutes after the load change.',
                    label: 'STEAM GENERATOR LEVEL 60 % or lower' }],
           hl: ['Load Rate', 'Load Setpoint'], hl_watch: ['Turbine Load', 'SG Level', 'Feed Flow', 'Steam Flow'] },
         { text: 'Give the feed pumps back to AUTO.',
@@ -4348,11 +4348,11 @@
                  /* feed follows the load, 10 gpm a MW: LOAD moved off 60 here, the row can never tick (critic round 2, 9 of 9 rides). MEASURED: 58 and 62 tick, 57 does not.
                   * `latch`: LOAD lowered while Continue is lit must not put it out; the level row below stays a hold */
                  { cont: true, p: 'fw_flow_normalized', op: '~', v: 0.6, tol: 0.03, hold_s: 60, latch: true,
-                   overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], label: 'LOAD is not at 60 MW, so the feed settles at another flow' },
+                   overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], live: true, label: 'LOAD is not at 60 MW, so the feed settles at another flow' },
                    label: 'FEED FLOW holding near 600 gpm' },
                  /* the same relief here: with the 60 s hold stood down, Continue lights while the level is still on its way to 69 to 71 % (MEASURED) */
                  { cont: true, p: 'sg_level_pct', op: '~', v: 65, tol: 4.5,
-                   overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], label: 'LOAD is not at 60 MW, so the level is still settling' },
+                   overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], live: true, label: 'LOAD is not at 60 MW, so the level is still settling' },
                    label: 'STEAM GENERATOR LEVEL near 65 %' }],
           hl: ['SG Feed AUTO'], hl_watch: ['Feed Pumps', 'SG Level', 'Feed Flow', 'Steam Flow'] },
         { text: 'Lower the load and leave AUTO to it.',
