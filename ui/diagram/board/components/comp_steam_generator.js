@@ -5,7 +5,7 @@
  * design upgraded versions of the major components"): a recirculating steam generator in section, with its
  * dryers, separators, shroud, feed ring, support plates and channel head.
  * update({ power, level, boil, temp, showFlow, glow, thot, tcold, hotVoid, coldVoid, simTime, feedC })
- *   feedC  feedwater temperature, degC: the feed ring's colour. Not wired yet; without it the ring is bare steel.
+ *   feedC  feedwater temperature, degC: the feed ring's colour. Without it the ring is bare steel.
  */
 (function () {
   'use strict';

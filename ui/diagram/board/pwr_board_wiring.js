@@ -2112,7 +2112,7 @@
         boil: Math.min(100, (IN(s).steam_flow || 0) * 85),
         temp: satTempC(IN(s).steam_pressure),
         // U-tubes + channel-head reservoirs carry primary coolant — color by leg temps
-        thot: IN(s).thot, tcold: IN(s).tcold, showFlow: true, glow: true,
+        thot: IN(s).thot, feedC: fwTemp(s), tcold: IN(s).tcold, showFlow: true, glow: true,
         // Hot-side / cold-side tube void: the same two true_state fields the leg pipes read.
         // A side drawn as steam takes the steam styling, not the temperature ramp.
         simTime: (s && s.metadata && typeof s.metadata.sim_time === 'number') ? s.metadata.sim_time : null,
