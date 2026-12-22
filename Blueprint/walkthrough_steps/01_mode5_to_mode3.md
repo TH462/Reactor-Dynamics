@@ -1,6 +1,6 @@
 # Mode 5, Cold Shutdown to Mode 3, Hot Standby
 
-**Walkthrough id: `pwr_heatup`  ·  16 steps**
+**Walkthrough id: `pwr_heatup`  ·  14 steps**
 
 > Edit this freely — it is the step text, and it is what the sim is brought down to.
 >
@@ -12,11 +12,15 @@
 > a substep only when the substeps differ. A Note follows the warp it belongs to. Background closes
 > the step. Agent notes go at the END of the file, never between the steps.
 
+> **#969 (2026-12-22):** the step text below was written out from the shipped pool (`ui/manual_procedures.js`)
+> after the plain-language pass (`Blueprint/RULINGS.md`, `CHECKLIST_WRITING_GUIDE.md` §5 W8). Older step numbers
+> and wording in the records at the end are in git history.
+
 ---
 
 1. Start the reactor coolant pumps.
 
-*With the reactor kept shut down, the pumps are what heat the plant.*
+*The reactor stays shut down, so the pumps are what heat the plant.*
 
 ()1a. Check AVG COOLANT TEMPERATURE reads below 200 °F.
 
@@ -28,43 +32,41 @@
 
 ()1e. Press ON beside the reactor coolant pump, above RCP FLOW, and check RCP FLOW reads above 90 %.
 
-Suggested time warp: 1×.
+Note: If PRIMARY PRESSURE reads under about 25 psi, you may see an alarm: Low Subcooling Margin. Water boils more easily at low pressure. This is normal, and the heaters in step 8 clear it.
 
-Note: Only if PRIMARY PRESSURE reads under about 25 psi here, as it can after a cooldown: pump heat carries AVG COOLANT TEMPERATURE to about 205 °F and can bring in the Low Subcooling Margin alarm. Expected: step 8's heaters clear it.
+Suggested time warp: 1×.
 
 Background
 
-In Cold Shutdown (Mode 5) the water is far below boiling and pressure is low. Residual Heat Removal (RHR) carries the fuel's small leftover heat, and both rod banks are fully in. A shut-down reactor makes almost no heat, but the pumps' work ends up in the water as friction, enough to warm the whole plant. Real crews heat up this way, reactor never critical.
+In Cold Shutdown (Mode 5) the water is far below boiling and pressure is low. The fuel still gives off a little heat, and the Residual Heat Removal (RHR) system carries it away. Both rod banks are fully in, so the reactor itself makes almost no heat. The pumps warm the plant instead: their work ends up in the water as friction heat, enough to warm the whole plant. Real crews heat up this way, with the reactor shut down the whole time.
 
 [HIGHLIGHTED: RCP — On (pulsing); RCP ON/OFF, Tavg, Primary Pressure, Residual Heat Removal (RHR), Control Rod Position, Shutdown Rod Position (steady)]
 
 
-
 2. Withdraw the shutdown bank all the way out.
 
-*The shutdown bank is the trip reserve: out first, and it stays out.*
+*The shutdown bank is a group of rods kept ready to shut the reactor down. It comes out first and stays out.*
 
 ()2a. Press FAST on the ROD CONTROL card, then click WITHDRAW under SHUTDOWN once and check SHUTDOWN ROD POSITION starts counting up.
 
 Suggested time warp: 1×.
 
-Note: If SCRAM on the ROD CONTROL card reads SCRAMMED / PRESS TO RESET, press it once; if PRESS TO ARM, leave it. One click runs the bank to 627 of 627 in about 9 plant-minutes; a second click stops it.
+Note: If SCRAM reads SCRAMMED / PRESS TO RESET, press it once first. Click WITHDRAW only once; a second click stops the bank.
 
-()2b. Watch SHUTDOWN ROD POSITION count up to near 627 of 627.
+()2b. Watch SHUTDOWN ROD POSITION count up to 615 or more of 627.
 
 Suggested time warp: 60×.
 
 Background
 
-The shutdown bank never steers the reactor. It stays fully out while the plant runs, so a trip (SCRAM) drops it in and shuts the reactor down hard. The control bank and boron do the steering.
+The shutdown bank is not used to adjust power. It stays fully out while the plant runs, so a trip (SCRAM, a fast shutdown) can drop it in and stop the reactor. The control bank adjusts power, along with boron, a chemical in the water that absorbs neutrons.
 
 [HIGHLIGHTED: Rod Speed — Fast, Shutdown Bank — Withdraw (pulsing); Shutdown Rod Position (steady)]
 
 
+3. Confirm the turbine is tripped (shut off from steam).
 
-3. Confirm the turbine is tripped.
-
-*A tripped turbine takes no steam, so pump heat stays in the plant.*
+*A tripped turbine takes no steam, so the heat from the pumps stays in the plant.*
 
 ()3a. Check TRIP is lit on the TURBINE-GENERATOR card.
 
@@ -72,35 +74,33 @@ The shutdown bank never steers the reactor. It stays fully out while the plant r
 
 Suggested time warp: 1×.
 
-Note: TRIP is also a button that trips the turbine; here the turbine is already tripped, so only read the lamp. UNLOAD walks the load to zero; TRIP shuts the steam valves.
+Note: Only read the TRIP lamp; do not press TRIP.
 
 Background
 
-The cold plant starts with the turbine tripped. A turbine taking any steam on pump heat would carry away the heat you are building up.
+The cold plant starts with the turbine tripped, which means its steam valves are shut. If the turbine took any steam, it would carry away the heat the pumps are adding.
 
 [HIGHLIGHTED: Turbine — Trip, Turbine Load, Generator Output (steady)]
 
 
+4. Set auxiliary feed to AUTO so it holds the steam generator's water level.
 
-4. Put auxiliary feed in AUTO to hold steam generator level.
+*Once the steam generator boils, its level falls. Auxiliary feed has to be ready before then.*
 
-*Once the steam generator boils, its level falls; aux feed has to be holding it already.*
-
-()4a. Press AUTO on the AUX FEED WATER card and check the card reads HOLDING: the pump is running and the level hold keeps its valve shut until level falls.
+()4a. Press AUTO on the AUX FEED WATER card and check the card reads HOLDING. HOLDING means the pump is running and its valve stays shut until the level falls.
 
 Suggested time warp: 1×.
 
 Background
 
-The steam generator is the boiler. Main feed needs a steam load to run, so the small aux feed pump carries it until about 1 % power. AUTO holds level near 33 %, letting water in only below 38 %.
+The steam generator is the boiler: heat from the reactor water turns its water into steam. The main feed pumps need a steam load to run, so a small auxiliary feed pump supplies the water until about 1 % power. AUTO holds the level near 33 % and lets water in only when the level reads below 38 %.
 
 [HIGHLIGHTED: AFW — Auto (pulsing); AFW, SG Level (steady)]
 
 
-
 5. Confirm the steam dump is closed.
 
-*Steam the dump lets out is pump heat leaving the plant.*
+*Any steam the dump lets out carries heat away, and this heatup needs that heat.*
 
 ()5a. Check the STEAM DUMP card reads CLOSED with CLOSE lit. If AUTO or MAN is lit, press CLOSE.
 
@@ -110,125 +110,140 @@ Suggested time warp: 1×.
 
 Background
 
-The steam dump sends steam to the condenser. Shut, the steam side bottles up the heat. DUMP SETPOINT already reads 1020 psi but does nothing until AUTO, pressed later once the steam side is hot.
+The steam dump sends steam to the condenser, which turns it back into water. With the dump closed, the heat stays in the plant. DUMP SETPOINT already reads 1020 psi, but it does nothing until you press AUTO later, once the steam side is hot.
 
-[HIGHLIGHTED: Steam Dump — Close, Steam Dump, Steam Dump Status, Steam Dump Valve, Steam Dump Opening (steady)]
+[HIGHLIGHTED: Steam Dump — Close (pulsing); Steam Dump — Close, Steam Dump, Steam Dump Status, Steam Dump Valve, Steam Dump Opening (steady)]
 
 
+6. Open letdown now, before rising pressure closes the path through residual heat removal (RHR).
 
-6. Open the letdown orifices before the pressure climb shuts the RHR path.
+*Above 600 psi, letdown (the LETDOWN card) is the only way for water to leave the reactor coolant loop.*
 
-*Above 600 psi, the orifices are the only way water leaves the loop.*
-
-()6a. Press A+B 7 % on the LETDOWN card and check A+B 7 % is lit.
+()6a. Press OPEN on the LETDOWN card and check OPEN is lit.
 
 Suggested time warp: 1×.
 
 Background
 
-Charging always pumps water in, so letdown must always let it out. Letdown now goes through RHR, which shuts itself at 600 psi during the climb. With the orifices shut, the plant would fill solid.
+The charging pump always adds water, so letdown must always let water out. Right now, letdown water leaves through the RHR system. RHR closes by itself when PRIMARY PRESSURE reaches 600 psi, which happens later in this heatup. With letdown shut, the pressurizer would fill completely with water. It needs some steam at the top to control pressure.
 
-[HIGHLIGHTED: Letdown — A+B 7% (pulsing); Letdown Orifices (CVCS), Letdown Flow (steady)]
+[HIGHLIGHTED: Letdown — OPEN (pulsing); Letdown Orifices (CVCS), Letdown Flow (steady)]
 
 
+7. Turn on pressurizer spray before the heaters start raising pressure.
 
-7. Put pressurizer spray in service before the heaters start the climb.
-
-*A brake goes in service before the climb it has to stop.*
+*Turn spray on now, so it's ready to stop pressure from rising too high when the heaters come on.*
 
 ()7a. Press AUTO under SPRAY on the PRESSURIZER (PZR) card and check AUTO is lit.
 
 Suggested time warp: 1×.
 
-Note: Nothing moves yet: spray opens only above the SET PZR PRESSURE box, and the cold plant starts more than 1300 psi below it.
+Note: Expect no change on the board yet.
 
 Background
 
-The pressurizer is half water, half steam and sets loop pressure: heaters boil water to raise it, spray condenses steam to lower it. Spray is the only brake on the climb the next step starts.
+The pressurizer is a tank, half water and half steam, that sets the pressure of the reactor water. Its heaters boil water to raise pressure. Its spray condenses steam to lower pressure. The next step raises pressure with the heaters, and spray is the control that lowers it.
 
 [HIGHLIGHTED: Pressurizer Spray — Auto (pulsing); Pressurizer Spray (PZR) (steady)]
 
 
+8. Let the pumps heat the plant to 330 °F, then use the heaters to raise PRIMARY PRESSURE to 665 psi.
 
-8. Raise PRIMARY PRESSURE to the 665 psi accumulator window on the heaters.
+*The accumulator valve opens only between 665 and 1615 psi, so raise pressure into that range once the plant is warm.*
 
-*The accumulator valve opens only between 665 and 1615 psi, so pressure comes up first.*
-
-()8a. Press AUTO under HEATER on the PRESSURIZER (PZR) card and check AUTO is lit.
+()8a. Check HX SPLIT on the RHR card reads 0 %. If it does not, set it to 0 %.
 
 Suggested time warp: 1×.
 
-()8b. Wait while PRIMARY PRESSURE climbs to 665 psi.
+()8b. Check OFF is lit under HEATER. If it is not, press OFF.
+
+Suggested time warp: 1×.
+
+Note: If the heaters are on now, the relief valve opens at 425 psi again and again. Each opening slows the clock. It also fills the relief tank, until the tank's safety disc can burst.
+
+()8c. Leave HEATER off. Wait for the pumps to warm AVG COOLANT TEMPERATURE to 330 °F. PRIMARY PRESSURE stays under 425 psi.
 
 Suggested time warp: 600×.
 
-Note: At 665 psi the clock drops to 1× for the next step. Expected alarms: Shutdown Cooling Not In Service near 600 psi; Pressurizer Level Above Program near 700 psi, which clears itself.
-
-Background
-
-SET PZR PRESSURE already reads 1700 psi, its lowest, so the heaters run full until near it. Pressure stops there because above 1972 psi emergency injection re-arms, and with the steam side cold it would fire on a healthy plant.
-
-[HIGHLIGHTED: Pressurizer Heater — Auto (pulsing); Pressurizer Heaters (PZR), Primary Pressure (steady)]
-
-
-
-9. Open the accumulator valve while PRIMARY PRESSURE is inside its window.
-
-*Open, the accumulators inject by themselves if loop pressure is lost.*
-
-()9a. Open the accumulator valve while PRIMARY PRESSURE reads 665 to 1615 psi, and check the ACCUMULATORS tile no longer reads ISOLATED.
+()8d. Press AUTO under HEATER on the PRESSURIZER (PZR) card and check AUTO is lit.
 
 Suggested time warp: 1×.
 
-Note: The valve symbol sits just above the ACCUMULATORS tile, left of ECCS INJ FLOW. Above 1615 psi it locks; the ACCUMULATORS caution is expected until pressure passes 1000 psi. Missed the window: press OFF under HEATER and MANUAL under SPRAY at 100 %, wait for PRIMARY PRESSURE below 1615 psi, open the valve, then put both back in AUTO.
+Note: If PRIMARY PRESSURE reaches 598 psi before AVG COOLANT TEMPERATURE passes 350 °F, you may see an alarm: Shutdown Cooling Not In Service. The shutdown cooling (RHR) valves close by themselves. This is normal.
+
+()8e. Wait for PRIMARY PRESSURE to rise to 665 psi. Leave the accumulator valve shut until then.
+
+Suggested time warp: 600×.
+
+Note: Expect four alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, and Turbine Trip / Low Steam Demand. They were already on the board, worded for a cold plant. Their names change because the plant enters Mode 3, Hot Standby, at that temperature. This is normal. At 665 psi the clock drops to 1×.
 
 Background
 
-The accumulators are borated-water tanks pushed by nitrogen at 665 psi. They fire if loop pressure falls below that, so they stay isolated while cold. Above 1615 psi the plant removes the valve's power.
+The steel reactor vessel is brittle when cold, so pressure stays low until it is warm. Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel. Above that temperature the heaters can raise pressure. SET PZR PRESSURE reads 1700 psi, its lowest setting, so they run at full power until pressure is near it. You pause at 665 psi only to open the accumulator valve in step 9. HEATER stays in AUTO, and pressure keeps rising to about 1700 psi, where it holds until step 13. It holds there because above 1972 psi emergency injection turns back on by itself, and with the steam side still cold it would start on a healthy plant.
+
+[HIGHLIGHTED: RHR — HX Split, Pressurizer Heater — Off, Pressurizer Heater — Auto (pulsing); Tavg, Pressurizer Heaters (PZR), Primary Pressure (steady)]
+
+
+9. Open the accumulator valve while PRIMARY PRESSURE is between 665 and 1615 psi.
+
+*With the valve open, the accumulators add water by themselves if the plant loses pressure.*
+
+()9a. Open the accumulator valve while PRIMARY PRESSURE reads 665 to 1615 psi, and check the ACCUMULATORS tile no longer reads ISOLATED.
+
+Note: Expect an alarm when the valve opens: Accumulators Still Lined Up. This is normal. It clears by itself when PRIMARY PRESSURE passes 1615 psi in step 10.
+
+Suggested time warp: 1×.
+
+Note: The valve symbol is just above the ACCUMULATORS tile, left of ECCS INJ FLOW. Above 1615 psi it locks. If you missed it, press OFF under HEATER and MANUAL under SPRAY at 100 %, open the valve below 1615 psi, then put HEATER and SPRAY back in AUTO.
+
+Background
+
+The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi. If the pressure in the reactor coolant falls below that, they push their water into the plant. That is why their valve stays shut while the plant is cold and pressure is low. Above 1615 psi the plant removes the valve's power.
 
 [HIGHLIGHTED: Accumulator valve (pulsing); Accumulators, Primary Pressure (steady)]
 
 
+10. Let the pumps heat the plant to 542 °F.
 
-10. Heat the plant to 542 °F on pump heat alone.
+*The pumps warm the plant to operating temperature (Hot Standby) without using the reactor.*
 
-*Hot Standby needs near-operating temperature; the pumps get there without the reactor.*
+()10a. Watch SUBCOOLING MARGIN, how far the water is below boiling, rise to 149 °F, the top of its scale, and stay there. Then watch it fall as the water gets closer to boiling.
 
-()10a. Wait until AVG COOLANT TEMPERATURE reaches 542 °F. Do not move rods or change BORON.
+Note: Expect an alarm near 375 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal. It may not light on every heatup. Leave it alone while SUBCOOLING MARGIN stays high. Level control lets the extra water out, and the alarm clears by itself near 420 °F.
 
-Suggested time warp: 3600×.
+()10b. Wait until AVG COOLANT TEMPERATURE reaches 542 °F. Do not move rods or change BORON.
 
-Note: Expected near the end: Pressurizer Pressure Very Low and Low (pressure is held near 1700 psi until step 13), and Turbine Trip / Low Steam Demand. At 3600× the tile can run about 10 °F past 542 °F; that is expected.
+Note: Expect four alarms, lit since AVG COOLANT TEMPERATURE passed 350 °F and the plant entered Mode 3, Hot Standby: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low, and Turbine Trip / Low Steam Demand. This is normal. Pressurizer Pressure Very Low stays lit while PRIMARY PRESSURE is under 1800 psi, even while pressure rises.
+
+Suggested time warp: 600×.
 
 Background
 
-The pumps do the work: AVG COOLANT TEMPERATURE climbs and REACTOR POWER stays at zero. PRESSURIZER LEVEL rises as the water expands, to about 44 % near 280 °F, then level control lets the extra out and it falls back to about 25 % by 435 °F, its program for a plant this cool. SG PRESS climbs toward 1020 psi; the next step hands it to the steam dump.
+The pumps do all the heating, so AVG COOLANT TEMPERATURE rises while REACTOR POWER stays at zero. Water expands as it warms, so PRESSURIZER LEVEL rises to about 34 % near 380 °F. Then level control lets the extra water out, and the level is back to about 25 % by 425 °F, the right level for a plant this cool. SG PRESS, the steam generator's pressure, rises toward 1020 psi. In step 12 you set the steam dump to hold it there.
 
-[HIGHLIGHTED: Tavg, Primary Pressure, SG Pressure (steady)]
+[HIGHLIGHTED: Tavg, Subcooling Margin (steady)]
 
 
+11. Confirm water still leaves through letdown now that RHR has closed.
 
-11. Confirm letdown now leaves only through the orifices.
-
-*Charging keeps pumping in, so a letdown path not flowing fills the plant solid.*
+*The charging pump keeps adding water. Without letdown, the pressurizer would fill completely with water.*
 
 ()11a. Check ISOLATE is lit on the RHR card.
 
-()11b. Check LETDOWN reads above 0 gpm.
+()11b. Check LETDOWN reads above 0 gpm. If it reads ISOLATED, press OPEN on the LETDOWN card.
 
 Suggested time warp: 1×.
 
 Background
 
-The RHR suction valve shut itself when PRIMARY PRESSURE passed 600 psi, an interlock. Letdown now leaves only through the orifices, about 11 gpm here. Zero means water in and nothing out.
+The RHR inlet valve closed by itself when PRIMARY PRESSURE passed 600 psi, as it is designed to. Letdown (the LETDOWN card) is now the only way out, about 11 gpm here. A reading of zero would mean water is going in and none is coming out.
 
 [HIGHLIGHTED: Letdown Orifices (CVCS), Residual Heat Removal (RHR), Letdown Flow (steady)]
 
 
+12. Set the steam dump to hold the steam generator's pressure, SG PRESS.
 
-12. Hand SG PRESS to the steam dump to hold.
-
-*Pump heat has SG PRESS at about 1020 psi, or past it with the ATMOS DUMP venting, and something has to hold it.*
+*Without the steam dump, SG PRESS would rise until the ATMOS DUMP valve releases steam outdoors.*
 
 ()12a. Check DUMP SETPOINT reads 1020 psi. If it does not, set it to 1020 psi.
 
@@ -238,35 +253,45 @@ Suggested time warp: 1×.
 
 Background
 
-The plant now makes more heat than it needs, and the dump sends the excess to the condenser. Without it the ATMOS DUMP vents steam to the sky. Real plants hold pressure this way whenever the turbine is off.
+The plant now makes more heat than it needs, and the steam dump sends the extra to the condenser. Without it, the ATMOS DUMP valve would release steam outdoors. Real plants hold pressure this way whenever the turbine is off.
 
-[HIGHLIGHTED: Steam Dump — Auto (pulsing); Steam Dump, Steam Dump Status, SG Pressure, Dump Setpoint (steady)]
+[HIGHLIGHTED: Steam Dump — Auto, Dump Setpoint (pulsing); Steam Dump, Steam Dump Status, SG Pressure, Dump Setpoint (steady)]
 
 
+13. Raise PRIMARY PRESSURE to normal operating pressure.
 
-13. Bring PRIMARY PRESSURE up to normal operating pressure.
+*The steam side is hot now, so emergency injection will not start when pressure passes 1972 psi.*
 
-*With the steam side hot, passing 1972 psi will not fire emergency injection.*
-
-()13a. Set SET PZR PRESSURE to 2235 psi.
+()13a. Check AUTO is lit on the ECCS (emergency core cooling) card. If it is not, press AUTO, so emergency injection can start by itself again.
 
 Suggested time warp: 1×.
 
-()13b. Wait for PRIMARY PRESSURE to read above 2200 psi.
+()13b. Set SET PZR PRESSURE to 2235 psi.
+
+Suggested time warp: 1×.
+
+()13c. Check AUTO is lit under HEATER. If it is not, press AUTO: the heaters raise the pressure.
+
+Suggested time warp: 1×.
+
+()13d. Wait for PRIMARY PRESSURE to read above 2200 psi.
+
+Suggested time warp: 600×.
+
+Note: Near 1985 psi, TRIP BLOCKS on the ROD CONTROL card turns amber and flashes until you press it to open the panel. You do not have to act. The plant has turned the low-pressure trip and safety injection back on by itself.
 
 Suggested time warp: 600×.
 
 Background
 
-Crossing 1972 psi re-arms emergency injection. It is safe now: SG PRESS sits near 1020 psi, far above the 328 psi that would trigger it. That is why this waited for the heatup.
+Above 1972 psi, emergency injection turns back on by itself, and it starts if SG PRESS falls to 328 psi. SG PRESS now reads near 1020 psi, far above that, so it is safe to raise pressure. This is why you waited until the plant was hot.
 
-[HIGHLIGHTED: Pressure SP (pulsing); Primary Pressure (steady)]
+[HIGHLIGHTED: ECCS — Auto, Pressure SP, Pressurizer Heater — Auto (pulsing); Primary Pressure, HPI/LPI (steady)]
 
 
+14. Confirm Hot Standby: the plant is hot, at pressure, and the reactor is shut down.
 
-14. Confirm Hot Standby.
-
-*This catches a pressure that never came up or steam venting to the sky.*
+*This check catches pressure that never came up, steam escaping outdoors, or a reactor that is starting up. The startup walkthrough needs a reactor that is fully shut down.*
 
 ()14a. Check AVG COOLANT TEMPERATURE reads 544 to 549 °F.
 
@@ -276,56 +301,29 @@ Crossing 1972 psi re-arms emergency injection. It is safe now: SG PRESS sits nea
 
 ()14d. Check SG PRESS reads near 1020 psi.
 
-Suggested time warp: 1×.
+()14e. Check SOURCE RANGE counts read steady.
 
-Background
+()14f. Check STARTUP RATE reads −0.02 to +0.02 DPM.
 
-Hot Standby (Mode 3) is hot and at pressure, reactor shut down. SG PRESS near 1020 psi with the ATMOS DUMP shut means the steam dump, not the sky, carries the heat.
+()14g. Check CONTROL ROD POSITION reads 0.
 
-[HIGHLIGHTED: Tavg, Primary Pressure, SG Pressure, ADV (steady)]
+()14h. Check BORON STATUS reads HOLD.
 
+()14i. Check REACTOR POWER reads 0.0 %.
 
+()14j. Check the ACCUMULATORS tile no longer reads ISOLATED.
 
-15. Confirm the reactor stayed shut down.
-
-*The startup that follows assumes a core a long way from critical.*
-
-()15a. Check SOURCE RANGE counts read steady.
-
-()15b. Check STARTUP RATE reads −0.02 to +0.02.
-
-()15c. Check CONTROL ROD POSITION reads 0.
-
-()15d. Check BORON STATUS reads HOLD.
+()14k. Check the ACCUMULATORS tile reads 100 %.
 
 Suggested time warp: 10×.
 
-Note: SOURCE RANGE wanders a little; steady means not climbing, watched for half a plant-minute. STARTUP RATE flickers between about −0.01 and +0.01. A rod out or DILUTING: stop and find what moved.
+Note: Steady means the count does not rise for about half a plant-minute. If SOURCE RANGE rises or REACTOR POWER is above 0 %, stop and find what moved: the control bank or BORON.
 
 Background
 
-No gauge reads how shut down a reactor is. The signs are SOURCE RANGE steady at background and STARTUP RATE at zero. With the control bank in and cold boron, the core is far from critical.
+In Hot Standby (Mode 3) the plant is hot and at pressure with the reactor shut down. SG PRESS near 1020 psi with the ATMOS DUMP shut means the steam dump is carrying the heat, and no steam is going outdoors. No gauge shows how far a reactor is from starting up. The signs of a shut-down reactor are a steady SOURCE RANGE count, STARTUP RATE at zero, the control bank in, and boron on HOLD. REACTOR POWER above 0 % would mean the reactor did some of the heating.
 
-[HIGHLIGHTED: Source Range, Startup Rate, Control Rod Position, Boron Status (steady)]
-
-
-
-16. Confirm the heatup made no fission power.
-
-*Any power means a chain reaction, not the pumps, did the heating.*
-
-()16a. Check REACTOR POWER reads 0.0 %.
-
-Suggested time warp: 1×.
-
-Note: If not, stop and find what moved: the control bank or BORON.
-
-Background
-
-Zero power is the point of a pump-heat heatup. Power above 0 % means something pulled the control bank or diluted the boron.
-
-[HIGHLIGHTED: Reactor Power, Control Bank, Boron (steady)]
-
+[HIGHLIGHTED: Tavg, Primary Pressure, SG Pressure, ADV, Source Range, Startup Rate, Control Rod Position, Boron Status, Reactor Power (steady)]
 
 
 ## Notes — agent record, NOT step text
