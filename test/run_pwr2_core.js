@@ -402,6 +402,22 @@ function runSuite(C, rec, quiet) {
   var rCl = cliffRig();
   ckT('...and where the total has a cliff that no pressure closes, the mass still closes', rCl.r.ringSolved && !rCl.r.unbracketed && Math.abs(rCl.miss) < 0.2,
       rCl.miss.toExponential(2) + ' kg of ' + rCl.y.M_total.toFixed(0) + ', pressure moved ' + (rCl.r.dP * 145.04).toFixed(1) + ' psi');
+  /* HYDROGEN GIVES ROOM BACK TO A NODE JUST UNDER BOILING. Below the line water fills that room, above it steam does, so the
+   * node weighs a hundred kilograms more on one side of a draw of hotter water than on the other and no draw balances it. Left on
+   * one side, its neighbour is charged for water nobody had. Asked of the energy: nothing is heated, nothing is owed. */
+  function gasLeavesRig() {
+    var P = 0.5, ids = ['n0', 'n1', 'n2', 'n3'], had = 1.4, back = 0.14;           /* m3 of gas in `n1` last step, and gone from it now */
+    var y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: 2, h: W.h_f(P) - 15 }, { id: 'n2', V: 5, h: 900 },
+                                     { id: 'n3', V: 20, h: 2760 }], P: P });
+    y.gas = { n_kmol: (had - back) * 1000 * P / (8.31446 * (W.T_sat(P) + 273.15)), order: [1], cap_frac: 0.95, vapourFirst: true };
+    y.nodes[1].V0 = 2; y.nodes[1].V = 2 - had; y.M_total = C.totalMass(y); y.ringPaid = true;
+    var was = C.internalEnergy(y), r = C.step(y, 0.02, { flows: ringFlows(y, 1), ring: { ids: ids, mdot: 1 } });
+    return { r: r, off: C.internalEnergy(y) - was, miss: C.totalMass(y) - y.M_total };
+  }
+  var rGl = gasLeavesRig();
+  ckT('...and a node just under boiling that hydrogen gives room back to charges no neighbour for water it never had',
+      rGl.r.ringSolved && Math.abs(rGl.off) < 1500 && Math.abs(rGl.miss) < 0.2,
+      rGl.off.toFixed(0) + ' kJ made in the step (8,009 left on one side of the jump), ' + rGl.miss.toExponential(2) + ' kg');
   var qOn = ringRig({ mdot: 1, heats: { n3: 500 } }), qOff = ringRig({ mdot: 1, heats: { n3: 500 }, ring: false });
   ckT('...and on a step where no node changes its mass by 10 % it is not there, to the last bit', !qOn.r.ringSolved && qOn.y.P === qOff.y.P &&
       qOn.y.nodes.every(function (n, i) { return n.h === qOff.y.nodes[i].h; }), 'P ' + qOn.y.P);
@@ -1037,6 +1053,7 @@ var MUTATIONS = [
   ['the caller is not told what the water did not take', 'refused[xOf[i]] = (refused[xOf[i]] || 0) + xBack[i];', 'refused[xOf[i]] = 0;'],
   ['a plain step at the bound hands nothing back', 'xBack[kb] = dt * xQ[kb] -', 'xBack[kb] = 0 * dt * xQ[kb] - 0 *'],
   ['a cliff in the total is left open', 'if (Math.abs(ringWalk(R, sol.P)) <= 0.1 ||', 'ringWalk(R, sol.P); if (true ||'],
+  ['a node hydrogen leaves, just at boiling, is left on one side of the jump', 'if (Math.abs(m - reach + skip - q) > 0.01 &&', 'if (false &&'],
   ['arrivals are left out of the mixing', 'B += past; }', '}'],
   ['residual projects from the wrong pressure again', 'residual: held - M_target,', 'residual: F(sol.P),'],
   ['hydrogen steps are not solved', 'R.T_K = gasOn ? T_K : null;', 'R.T_K = null;'],

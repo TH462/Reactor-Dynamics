@@ -11507,6 +11507,9 @@ The ring solve is not only for an emptying loop: it also runs at full inventory 
 nine cases (`SOLVE_RIDES`). Bounds: no freeze; under 1 kg; 40 psi (0.28 MPa) below containment, 58 (0.40) with hydrogen; 1.0 GJ net; 120 MJ in a step; 5 points of pressurizer level in a step; and what the loop refused the generator,
 the generator gave back; and, on the ninth, over 0.25 of rated water at 30 min (0.31; 0.046 on the lane before 142.9's fix). `run_pwr2_pressurizer` asks the seat itself: full after a 20 psi (0.14 MPa) fall, an insurge no larger than what is there, and mass rising with pressure. Every bound was made to fail by injection.
 
+**Last-bit noise** (the critic's test: one call in eight of `Math.exp`, `log`, `pow` and `cbrt` moved by one unit in the last place, ten patterns, as another machine's maths library would). Three ride mutations rested on luck. The outsurge density one read red 0 of 10 and is dropped: `run_pwr2_pressurizer` catches that fault alone, 10 of 10. The ride's
+level check is shown a jump instead, 500 kg (1,100 lb) of water put into the vessel in one step: 14.5 points against 0.2, 10 of 10. The hydrogen split read red 5 of 10 and is now one step in `run_pwr2_core`: a node 15 kJ/kg under boiling that gets 0.14 m3 (4.9 ft3) back from hydrogen makes 458 kJ with the split and 8,009 without, bound 1,500, red with the fault and green without it 10 of 10. And the ring never solved at all, though it freezes, loses mass and makes energy every time, does not always take the primary 40 psi (0.28 MPa) below containment, so that check too is shown its own fault: 15 GJ put into the building in one step, 82 psi (0.57 MPa).
+
 ### 142.7 The plain step's flows are unstable below boiling, and the 1/8-step answer rests on it (critic round 2)
 
 Severity 0.25 and 0.32, blackout at 22 s, no auxiliary feedwater. The critic found the lane's fuel damage late against a 1/8-step ride (1,102-1,242 s against 1,078-1,080), and that a second loop
@@ -11568,7 +11571,7 @@ The displayed level is not touched. The old price stands where the two agree wit
 | 0.6 / 800 s: largest move in one step | 2.6 | 5.1 | 2.3 |
 | highest level beside such cladding, % | 0.2-17.5 | 0.0-19.2 | 0.4-19.7 |
 
-Over 120 rides (severity 0.85 and 1.0, cleared at 600, 700 and 900 s) the largest move is 2.0 points. The climb is worse than shipped at 0.85 / 700 s only: the level reads up to 29 % beside a badly damaged core for up to 36 s, which clears the low-level alarms. The surge line has no resistance on either plant.
+Over 120 rides (severity 0.85 and 1.0, cleared at 600, 700 and 900 s) the largest move is 2.0 points. The climb is worse than shipped at 0.85 / 700 s only (shipped usually under 5 %, but 19 % for 6 s on seed 88 at 60x): the level reads up to 29 % beside a badly damaged core for up to 36 s, which clears the low-level alarms. At severity 0.3 it is better: shipped 20 to 33 % for 53 to 136 s on 5 of 6 rides cleared at 650 or 900 s, under 8 % now. The surge line has no resistance on either plant.
 
 **After power returns the vessel refills again** (it did not between 142.2 and 142.9's fix). Water left at 30 min, share of rated: 142.9's table.
 
@@ -11636,14 +11639,14 @@ The lane's own net error to 50 min is up to 4.6 GJ where 142.4's 30 min rides sh
 | 0.7 / 600 s | 0.12-0.27 / 0.04-0.19 / 0.04 | 0.28 / 0.28 / 0.28 |
 | 1.0 / 600 s | 0.03 / 0.03-0.27 / 0.04-0.16 | 0.26 / 0.26 / 0.26-0.28 |
 
-**What it does not do.** The time of fuel damage does not move (the gas comes after it). The core itself stays mostly gas: at 50 min it is a median 10 % full, over half full on 7 of 84, and quenched on 14, against 35 shipped, because the gas is housed in the core before the cold leg though the cold leg is higher. Putting the cold leg first fills
+**What it does not do.** The time of fuel damage does not move (the gas comes after it). The core itself stays mostly gas: at 50 min it is a median 10 % full, over half full on 7 of 84, and quenched on 14, against 35 shipped (most are still cooling then: see below), because the gas is housed in the core before the cold leg though the cold leg is higher. Putting the cold leg first fills
 it to 43 %, but quenches 6 and takes the worst step to 164 MJ.
 
 **Still worse than shipped, plainly** (the 75 of 84 rides the shipped plant did not freeze on):
 
 | | shipped | now |
 |---|---|---|
-| cladding cooled below 700 degF (371 degC) again by 50 min | 35 of 75 | 14 of 84 |
+| cladding cooled below 700 degF (371 degC) again by 50 min, when most are still cooling | 35 of 75 | 14 of 84 |
 | core over half full at 50 min | 16 of 75 | 7 of 84 |
 | cladding never reaches its melting point | 14 of 75 | 0 of 84 |
 | fuel not damaged at all | 5 of 75 | 0 of 84 |
@@ -11651,9 +11654,21 @@ it to 43 %, but quenches 6 and takes the worst step to 164 MJ.
 | water at 30 min, 0.4 / 600 s | 0.26-0.48 | 0.17 |
 | water lower than shipped by over 0.05 of rated, same ride, 30 min / 50 min | | 8 / 11 of 75 (higher on 30 / 27) |
 
+**By 2 h the core is cooled on every ride, on both plants** (critic, 27 rides each at 10x: severity 0.3 to 1.0, power back at 400 to 650 s). The 50 min count is where the rides ended, not a core left hot. Time the cladding is back below 700 degF (371 degC):
+
+| | shipped, s | now, s | now against shipped |
+|---|---|---|---|
+| 0.3 (4 rides) | 2,710-3,332 | 3,372-3,446 | 1 to 11 min later |
+| 0.4 and 0.45 (10) | 2,645-3,096 | 3,220-3,372 | 2 to 12 min later |
+| 0.6 (5) | 2,703-3,160 | 3,026-3,047 | 1 to 6 min later on 4, 2 sooner on 1 |
+| 0.75 (3) | 3,100-4,867 | 3,128-3,145 | 6 and 29 min sooner, 1 later |
+| 0.9 and 1.0 (5) | 3,435-4,030 | 3,304-3,430 | 2 to 12 min sooner |
+
+**When the containment hydrogen alarm (4.1 %) comes in** on those rides, seeds 5 and 88: severity 0.3 cleared at 400 s, 3,225-3,291 s now against 3,840-3,862 shipped; cleared at 650 s, 4,198-4,328 against 2,791-3,023.
+
 **The steps of 125.7 and 120.6 MJ** (severity 0.3, seed 977 cleared at 400 s and seed 101 at 900 s) are the cliff mixing of 142.5, not the hydrogen. At 1,493.7 s cold water sweeps the downcomer (1,567 -> 341 kJ/kg) and in one 0.02 s step of the plant,
 six loop solves of 0.0033 s, 400 kg moves from the downcomer to the pump node, which ends at 671 kJ/kg: the mixed water keeps the enthalpy of the end that was not cold. The solves make 46, 53 and 28 MJ. **The ride gate counts one loop solve, so by its own count the two rides read 53 and 53 against 120;**
-125.7 is the sum over the plant's step. The largest single solve over 142.8's 140 rides is 116 MJ (severity 0.6 cleared at 800 s, 60x), close under the bound. Not fixed: it is `ringClose`'s declared approximation, and holding each node to its share froze the plant (142.5). No bound was moved.
+125.7 is the sum over the plant's step. The largest single solve over 142.8's 140 rides, which end at 30 min, is 116 MJ (severity 0.6 cleared at 800 s, 60x), close under the bound; a longer ride made 169 MJ at 3,277 s (0.75 cleared at 650 s, seed 5, 10x), over it, and the ride gate does not go that far. Not fixed: it is `ringClose`'s declared approximation, and holding each node to its share froze the plant (142.5). No bound was moved.
 
 **Checked on the built engine.**
 - *Hydrogen is conserved.* Gas made = primary + containment to 5e-13 kg on every ride here with gas in it, at every tick; the containment's share never falls.

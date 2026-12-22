@@ -703,7 +703,11 @@ var MUTATIONS = [
    'function step(eng, dt) {', 'function step(eng, dt) { if (eng.simTime > 100 && eng.sys) eng.sys.beyond_model = true;',
    ['no-ride-held']],
   ['#929 re-armed: the ring is never solved', 'pwr2_loop.js', 'ring: { ids: RING', 'ring: false && { ids: RING',
-   ['solve-no-freeze', 'solve-mass', 'solve-below', 'solve-energy']],
+   ['solve-no-freeze', 'solve-mass', 'solve-energy']],          /* not `solve-below`: 30 to 60 psi by luck, under the bound on some machines */
+  /* so that check is shown its own fault: the building's pressure thrown up in one step, 82 psi (0.57 MPa) over the primary */
+  ['the building jumps far over the primary (15 GJ put into it at 300 s)', 'pwr2_containment.js',
+   'var mdot = drivers.mdot_kgs || 0;', 'var mdot = drivers.mdot_kgs || 0; ct.ran = (ct.ran || 0) + dt; if (ct.ran > 300 && !ct.jolt) { ct.jolt = true; ct.U_total_kJ += 1.5e7; }',
+   ['solve-below'], [1]],
   ['the ring is not solved once there is hydrogen in it', 'pwr2_core.js', 'function ringStart() {', 'function ringStart() { if (gasOn) return;',
    ['solve-no-freeze', 'solve-mass']],
   ['the steam generator keeps heat the loop did not give it', 'pwr2_engine.js', 'if (pr.sgRefused_kJ) G.unbook(', 'if (false) G.unbook(',
@@ -712,13 +716,13 @@ var MUTATIONS = [
    ['solve-energy', 'solve-step']],
   ['...and the hydrogen ride past 1,500 s sees that by itself (2.4 GJ)', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
    ['solve-energy'], [5]],
-  ['a node hydrogen leaves, just at boiling, is left on one side of the jump', 'pwr2_core.js', 'if (Math.abs(m - reach + skip - q) > 0.01 &&', 'if (false &&',
-   ['solve-step'], [7]],
-  ['the pressurizer takes an outsurge at the density before the pressure fall', 'pwr2_pressurizer.js',
-   'return m < keep - tol ? keep - tol : (m > keep + tol ? keep + tol : m);', 'return m;',
-   /* and the gas held in the loop: with it leaving, no ride of 120 moves the level over 2.3 points on this fault alone. The fault
-    * by itself is held by the unit checks in run_pwr2_pressurizer; this proves the ride's check can see such a jump. */
-   ['solve-level'], [6], ['pwr2_engine.js', GAS_WITH_WATER, 'if (false) {']],
+  /* the level check, shown a jump: half a tonne of water put into the vessel in one step. The fault that once made one (an
+   * outsurge at the density before the pressure fall) is held by run_pwr2_pressurizer: here it took the gas held too, on one ride,
+   * and last-bit noise in the maths library hid it 10 times of 10. A node just at boiling that hydrogen leaves went the same way,
+   * 5 of 10, and is a one-step fixture in run_pwr2_core. */
+  ['the pressurizer level jumps in one step (500 kg, 1,100 lb, of water put in at 300 s)', 'pwr2_pressurizer.js',
+   'var boil_kgs = 0, rain_kgs = 0, mv;', 'var boil_kgs = 0, rain_kgs = 0, mv; if (sys.simTime > 300 && !pz.jumped) { pz.jumped = true; addPool(pz, 500, hf); }',
+   ['solve-level'], [1]],
   ['a break takes gas only with steam, never with the water of its own leg', 'pwr2_engine.js', GAS_WITH_WATER, 'if (false) {',
    ['solve-refill'], [8]]
 ];
