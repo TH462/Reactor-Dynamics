@@ -105,30 +105,10 @@
     return HEAD_BYPASS_FRAC * f * sys.mdot_loop * (1 - RD.water.voidFraction(dc.h, sys.P));
   }
 
-  /* THE FLOW A PRESSURE CAN DRIVE, BELOW HALF INVENTORY ONLY (#928). The junction flows are DERIVED from the
-   * nodes' mass changes. At a few kilograms a node they run away (17 -> 7,600 -> 878,000 kg/s in 0.1 s), the
-   * pressure solve misses, and a large break with the station blacked out froze the plant in about one ride of six. NOT THE WHOLE
-   * CURE: with this alone the plant still froze when the blackout came 25 to 90 s after the break (5 of 48). Layer 2's
-   * fill rate (`fill_kgs`) is the other half: the two together, 0 of 48.
-   *   |q| <= |loop flow| + A sqrt(2 rho P)      Bernoulli, all of the primary pressure spent on velocity head,
-   * the donor's density, this plant's own narrowest pipe (Layer 1's V over L). An UPPER bound, and it models
-   * nothing: it refuses a number. No mass rides on it (junction flows carry enthalpy only, Layer 2); what it
-   * refuses is `flowCutKg`, and stays in `ringClosure`.
-   * A CLIP, AND DECLARED AS ONE. *(OWNER RULING, 2026-08-26: "Canary + sub-step")* (#518) passed over a bound on
-   * the derived flows; *(OWNER RULING, 2026-12-10: "Do 1. Leave a note that we should do 3 later.")* takes one
-   * below half inventory, and nowhere else. Later (3, #929) is the cause: the pressure solve losing its root as a node
-   * flips from steam to water.
-   * HALF, because a full plant does reach the ceiling: the head's steam collapsing in a cooldown draws
-   * 47,000 kg/s for one step. ON below 0.50 of `sys.M_rated`, OFF above 0.55; no M_rated (a Layer 3 fixture), never.
-   * CARRIED ON ROUND THE RING: clipping each junction by itself instead froze 4 rides of 28, this 0 of 28.
-   * Blueprint/PWR2_VALIDATION.md section 140. */
-  var CEIL_ON = 0.50, CEIL_OFF = 0.55;
-  var PIPE_AREA_M2 = ['hot_leg', 'crossover', 'cold_leg'].reduce(function (a, id) {
-    return Math.min(a, geoNode(id).V / GEO.LOOP[id].L);
-  }, Infinity);
-  function flowCap(sys, donor) {
-    return Math.abs(sys.mdot_loop) + PIPE_AREA_M2 * Math.sqrt(2 * RHO(donor.h, sys.P) * sys.P * 1e6);
-  }
+  /* HALF EMPTY: on below 0.50 of `sys.M_rated`, off above 0.55; no M_rated (a Layer 3 fixture), never. Read by
+   * the shell's WARP step (0.02 s below half inventory) and by nothing in the physics. Until #929 it also switched
+   * a ceiling on the derived flows and a limit on how fast a node fills (#928), which hid the freeze ringWalk cures. */
+  var HALF_ON = 0.50, HALF_OFF = 0.55;
 
   function geoNode(id) {
     for (var i = 0; i < GEO.NODES.length; i++) if (GEO.NODES[i].id === id) return GEO.NODES[i];
@@ -299,7 +279,7 @@
     drivers = drivers || {};
     if (drivers.mdot !== undefined) sys.mdot_loop = drivers.mdot;
     var inv = sys.M_total / sys.M_rated;                     /* NaN without M_rated: never on */
-    if (inv < CEIL_ON) sys.flowCeiling = true; else if (!(inv < CEIL_OFF)) sys.flowCeiling = false;
+    if (inv < HALF_ON) sys.halfEmpty = true; else if (!(inv < HALF_OFF)) sys.halfEmpty = false;
 
     /* N from the state as it stands, BEFORE the step — the same quantity the caller is about to
      * be told about. Sub-second arithmetic only; no solve, no iteration. The head is re-imposed
@@ -325,8 +305,7 @@
 
     var hasHead = sys.nodes.some(function (n) { return n.id === 'vessel_heads'; });
     var r = null, flows = null, headFlowFirst = 0, carry = 0, dmdt = {}, bnd = {};
-    var byId = {}, flowRatio = 0, flowCutKg = 0;             /* #928 */
-    sys.nodes.forEach(function (n) { byId[n.id] = n; });
+    var ringSolves = 0, refused = null;
     for (var s = 0; s < nSub; s++) {
       var h = (s === nSub - 1) ? (dt - spent) : hSub;
       spent += h;
@@ -344,8 +323,9 @@
       /* The bypass leaves the three vessel junctions and rejoins at the upper plenum; the head's
        * own breathing (last step's derived dm/dt, like every ring junction) rides the same
        * return. `headFlow` is absent on a pre-#859 save: one step of no breathing. */
+      var by = 0;
       if (hasHead) {
-        var by = headBypass(sys, drivers.forced);
+        by = headBypass(sys, drivers.forced);
         for (i = 0; i < 3; i++) flows[i].mdot -= by;       /* downcomer, lower plenum, core */
         flows.push({ from: 'downcomer', to: 'vessel_heads', mdot: by });
         flows.push({ from: 'upper_plenum', to: 'vessel_heads', mdot: (sys.headFlow || 0) - by });
@@ -358,9 +338,10 @@
          * what keeps the metal coupled when the pumps stop. That is the regime the stored heat
          * matters in, so the fraction has to be the plant's real one, not a constant 1. */
         flowFrac: flowFrac(sys),
-        /* #928 — how fast a node can fill below half inventory: both of its pipes full of saturated water at
-         * the ceiling above. Layer 2 says why. 0 above half, where Layer 2 then does nothing. */
-        fill_kgs: sys.flowCeiling ? 2 * PIPE_AREA_M2 * Math.sqrt(2 * RHO(RD.water.h_f(sys.P), sys.P) * sys.P * 1e6) : 0,
+        /* #929 — the ring itself, for the steps where these flows are too old to use (Layer 2, ringWalk). The links
+         * are flows[0..8]; the same head share and surge point as the walk below, or the two would disagree. */
+        ring: { ids: RING, mdot: sys.mdot_loop, bypass: by, bypassed: 3, head: 'vessel_heads', headAt: 'upper_plenum',
+                surgeAt: 'hot_leg' },
         /* #588 — the caller's DECLARED heat exchanges, forwarded unchanged. They describe kW
          * already inside `heats`; this layer neither reads nor re-scales them. Forwarded on
          * EVERY sub-step, exactly like `heats`: the duty is constant across the sub-interval by
@@ -368,6 +349,8 @@
          * precisely the regime the ring sub-divides for. */
         exchanges: drivers.exchanges || []
       });
+      if (r.ringSolved) ringSolves++;
+      if (r.refused_kJ) { refused = refused || {}; for (var rx in r.refused_kJ) refused[rx] = (refused[rx] || 0) + r.refused_kJ[rx]; }
       if (r.held !== true) accepted += h;   /* #585 — a refused substep integrated nothing */
 
       /* ---- DERIVE the next step's junction flows, sequentially round the ring.
@@ -412,14 +395,6 @@
         var id = RING[k];
         carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);
         if (id === 'upper_plenum') carry -= dmdt.vessel_heads || 0;   /* #859 — the head's share */
-        if (sys.flowCeiling) {                               /* #928 */
-          var cap = flowCap(sys, byId[carry >= 0 ? id : RING[(k + 1) % RING.length]]);
-          if (Math.abs(carry) > flowRatio * cap) flowRatio = Math.abs(carry) / cap;
-          if (Math.abs(carry) > cap) {                       /* NaN falls through, as it did */
-            flowCutKg += (Math.abs(carry) - cap) * h;
-            carry = carry > 0 ? cap : -cap;
-          }
-        }
         sys.junctionFlow[id] = carry;
       }
 
@@ -454,8 +429,8 @@
     r.dt_accepted = accepted;
     r.courantLimit_s = lim0;
     r.courantOK = dt <= r.courantLimit_s;
-    r.flowRatio = flowRatio;             /* #928: the largest derived flow over its ceiling; above 1 it bound; 0 off */
-    r.flowCutKg = flowCutKg;             /* ...and what the ceiling refused, kg */
+    r.ringSolves = ringSolves;           /* #929 — sub-steps that solved the ring's flows; REPORTED */
+    r.refused_kJ = refused;              /* the whole step's, for the bodies that booked it */
     r.subSteps = nSub;                   /* #518 — 1 in every healthy regime; REPORTED */
     r.mdot_loop = sys.mdot_loop;
     r.headFlowUsed = headFlowFirst;      // what the head junction actually carried THIS step

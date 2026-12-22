@@ -807,6 +807,7 @@
    *   liquid only →  the liquid layers' bulk-modulus response (WATER-SOLID).
    * ONE function serves the solve AND the reconciliation, so the surge cannot pick up a phantom
    * interpolation-error flow (the #514 rule). */
+  var OUTSURGE_AGREE = 1e-4;             /* a numerical tolerance, not a plant number: 0.2 kg of a normal vessel */
   function seatMass(pz, P) {
     var dP = P - pz.P_ref;
     var V_stm = pz.m_stm > 0 ? pz.m_stm / RHO(pz.h_stm + pz.v_stm * dP, P) : 0;
@@ -823,10 +824,21 @@
      * the vessel held half a kilogram of liquid (the emptied regime on the same ride) made the
      * seat and the placement disagree 60x per step and pumped the hot leg at +/-2,000 kg/s until
      * the loop's root jumped. Continuous in slack, monotone in P, placed in the same order. */
-    if (slack >= 0) return sum + slack * pz.rho_in;
+    /* AN INSURGE STOPS AT WHAT THE HOT LEG HOLDS OR IS BEING GIVEN (#929): `rho_in` is a step old, and a hot leg
+     * that has just flashed has no water left to fill the room at it. What does not arrive stays unfilled this step. */
+    if (slack >= 0) return sum + (pz.hot_kg === undefined ? slack * pz.rho_in : Math.min(slack * pz.rho_in, pz.hot_kg));
     var Vout = -slack, Vliq = pz.rho_out_liq > 0 ? pz.m_liq / pz.rho_out_liq : 0;
-    if (Vout <= Vliq) return sum - Vout * pz.rho_out_liq;
-    return sum - pz.m_liq - (Vout - Vliq) * pz.rho_out_stm;
+    var m = Vout <= Vliq ? sum - Vout * pz.rho_out_liq : sum - pz.m_liq - (Vout - Vliq) * pz.rho_out_stm;
+    /* AND WHAT STAYS BEHIND FILLS THE VESSEL AT THE NEW PRESSURE (#929). The frozen price is the density BEFORE the step:
+     * MEASURED, 44.0 -> 24.4 psia (0.30 -> 0.17 MPa) in one step took 2.9 of 4.7 kg of steam where 2.0 fills it,
+     * and the next step filled that false room with 807 kg of water. `keep` is what the regions weigh in the
+     * vessel's volume at P; it rises with P (each volume falls), so the solve stays monotone. The frozen price stands
+     * while the two agree within OUTSURGE_AGREE of the water aboard, which is every step of normal operation. */
+    var room = pz.V - V_stm, keep = room <= 0 ? pz.m_stm * pz.V / V_stm
+      : V_sat >= room ? pz.m_stm + pz.m_sat * room / V_sat
+      : pz.m_stm + pz.m_sat + (V_sub > 0 ? pz.m_sub * (room - V_sat) / V_sub : 0);
+    var tol = OUTSURGE_AGREE * pz.m_liq;
+    return m < keep - tol ? keep - tol : (m > keep + tol ? keep + tol : m);
   }
   function extraMassFn(pz) {
     return function (P) { return seatMass(pz, P); };
@@ -1482,6 +1494,7 @@
     /* what the NEXT insurge arrives at: the hot leg's enthalpy now (one-step lag, the house
      * convention) — this is what makes the bottom layer stratified rather than saturated */
     pz.h_fill = h_hot !== undefined ? h_hot : hf;
+    pz.hot_kg = hotLegCanGive(sys, P, dt);                 /* and how much of it there is (seatMass) */
     freeze(pz, P);
 
     return {
@@ -1565,6 +1578,15 @@
       if (sys.nodes[i].id === id) return sys.nodes[i].h;
     }
     return undefined;
+  }
+  /* what the hot leg holds now, plus what the ring's last flows bring it in a step, kg. Undefined (no limit) with no ring and
+   * above half inventory: a full loop feeds the hot leg from behind inside the step, and a limit there has nowhere to put
+   * the water (MEASURED: a vessel drained by hand at full power froze the plant). */
+  function hotLegCanGive(sys, P, dt) {
+    var f = sys.junctionFlow, n = null;
+    for (var i = 0; i < sys.nodes.length; i++) if (sys.nodes[i].id === 'hot_leg') n = sys.nodes[i];
+    if (!n || !f || f.hot_leg === undefined || !sys.halfEmpty) return undefined;
+    return n.V * RHO(n.h, P) + dt * (Math.max(0, f.upper_plenum || 0) + Math.max(0, -f.hot_leg));
   }
   function clip(x, a, b) { return x < a ? a : (x > b ? b : x); }
 

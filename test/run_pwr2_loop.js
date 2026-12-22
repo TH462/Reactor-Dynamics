@@ -259,39 +259,49 @@ function runSuite(L, rec, quiet) {
   ckT('...and ring closure is a LIVE diagnostic, not a hard-wired zero', sawClosure > 1e-6,
       'peak ' + sawClosure.toExponential(2) + ' kg/s during a 200 MW transient');
 
-  /* ---- 2c. THE CEILING ON A DERIVED FLOW, BELOW HALF INVENTORY (#928). Steam-water at 50 psia (0.34 MPa) with
-   * 200 MW across it: the derived flows ask for four times what the pressure can drive. The expected ceiling is
-   * rebuilt here from Layer 1's cold leg and the state BEFORE the step, so a wrong area or pressure cannot agree
-   * with itself. `of` is the fraction of rated inventory the fixture stands at; undefined is a plant with none. */
-  var capV = 0;
-  GEO.NODES.forEach(function (n) { if (n.id === 'cold_leg') capV = n.V; });
-  var capQ = 10 + capV / GEO.LOOP.cold_leg.L * Math.sqrt(2 * RD.water.rho_from_h(620, 0.35) * 0.35e6);
-  function capRide(of) {
-    var s = mk({ h: 620, P: 0.35, mdot: 10, dryWalls: true });
-    if (of) s.M_rated = s.M_total / of;
-    var told, was = C.step;
-    C.step = function (y, d, g) { told = g.fill_kgs; return was(y, d, g); };
-    var r;
-    try { r = L.stepLoop(s, 0.02, { heats: { core: 2e5, sg_primary: -2e5 } }); } finally { C.step = was; }
-    return { r: r, fill: told,
-             top: Math.max.apply(null, L.RING.map(function (id) { return Math.abs(r.junctionFlow[id]); })) };
+  /* ---- 2c. THE RING'S FLOWS, SOLVED INSIDE THE STEP THAT NEEDS THEM (#929; it replaced #928's flow ceiling and fill
+   * rate). Steam-water at 58 psia (0.40 MPa) on a real ring: 176 lb/s (80 kg/s) of 87 degF water into the cold leg, 132 lb/s (60)
+   * out of it, 20 MW in the core, 30 s. With the flows a step old the ring makes 99 MJ out of nothing on this ride. What Layer 2 must keep is counted
+   * here from the state before and after each core step: every kilogram, and the energy that crossed the boundary. */
+  function ringRide(o) {
+    var s = L.createLoop({ h: 1200, P: 0.4, mdot: o.mdot || 100, dryWalls: true }), was = C.step, hot = L.RING.indexOf('hot_leg');
+    var g = { net: 0, put: 0, miss: 0, ring: 0, told: null, subs: 0 };
+    if (o.surge) { s.extraMass = function (P) { return o.surge * P; }; s.M_total += o.surge * s.P; }
+    C.step = function (y, dt, d) {
+      var U = C.internalEnergy(y), h = y.nodes[hot].h, x = y.extraMass ? y.extraMass(y.P) : 0, r = was(y, dt, d), q = 0, id;
+      (d.sources || []).forEach(function (z) { q += z.mdot * z.h * dt; });
+      for (id in d.heats) q += d.heats[id] * dt;
+      g.net += (C.internalEnergy(y) - U - q + ((y.extraMass ? y.extraMass(y.P) : 0) - x) * h) / 1000; g.put += Math.abs(q) / 1000;
+      g.miss = Math.max(g.miss, Math.abs(C.totalMass(y) - y.M_total)); if (r.ringSolved) g.ring++;
+      g.told = d;
+      return r;
+    };
+    try {
+      for (var i = 0; i < 1500 && !s.beyond_model; i++) {
+        g.subs += L.stepLoop(s, 0.02, { forced: o.forced, heats: { core: 20000 }, sources: [{ node: 'cold_leg', mdot: 80, h: 130 },
+          { node: 'cold_leg', mdot: -60, h: node(s, 'cold_leg').h }] }).ringSolves;
+      }
+    } finally { C.step = was; }
+    g.held = !!s.beyond_model;
+    return g;
   }
-  var capFill = 2 * capV / GEO.LOOP.cold_leg.L * Math.sqrt(2 * RD.vtable.rho_from_h(RD.water.h_f(0.35), 0.35) * 0.35e6);
-  var capLo = capRide(0.4), capHi = capRide(0.6), capNo = capRide();
-  ckT('below half inventory no junction flow passes what the pressure could drive through this plant\'s pipe (#928)',
-      capLo.top < capQ * 1.02 && capLo.top > capQ * 0.9, capLo.top.toFixed(0) + ' kg/s against ' + capQ.toFixed(0));
-  ckT('...and the step says it bound and how much it refused',
-      capLo.r.flowRatio > 2 && capLo.r.flowCutKg > 10, capLo.r.flowRatio.toFixed(1) + ' times the ceiling, ' + capLo.r.flowCutKg.toFixed(0) + ' kg refused');
-  ckT('...and Layer 2 is told how fast a node can fill: two pipes of water at that pressure, and only below half',
-      Math.abs(capLo.fill / capFill - 1) < 1e-6 && capHi.fill === 0 && capNo.fill === 0,
-      capLo.fill.toFixed(0) + ' kg/s against ' + capFill.toFixed(0) + '; above half ' + capHi.fill);
-  ckT('...and above half, or with no rated inventory to compare, it is not there at all',
-      capHi.top > capQ * 2 && capNo.top === capHi.top && capHi.r.flowCutKg === 0 && capNo.r.flowCutKg === 0,
-      capHi.top.toFixed(0) + ' and ' + capNo.top.toFixed(0) + ' kg/s');
+  var rr = ringRide({}), rp = ringRide({ mdot: 400, forced: 1, surge: 3000 });
+  ckT('cold water into a ring of steam and water: every kilogram is placed on every step (#929)',
+      !rr.held && rr.ring > 1000 && rr.miss < 0.2, 'worst ' + rr.miss.toFixed(3) + ' kg over ' + rr.ring + ' solved steps');
+  ckT('...and the energy is what crossed the boundary, to 1 %', Math.abs(rr.net) < 0.01 * rr.put,
+      rr.net.toFixed(2) + ' MJ made of ' + rr.put.toFixed(0) + ' put in');
+  ckT('...and with the pumps on and a pressurizer that breathes, to 1 %', !rp.held && rp.miss < 0.2 && Math.abs(rp.net) < 0.01 * rp.put,
+      rp.net.toFixed(2) + ' MJ of ' + rp.put.toFixed(0) + ', worst miss ' + rp.miss.toFixed(3) + ' kg');
+  ckT('...and the step reports how many of its sub-steps solved the ring', rr.subs === rr.ring, rr.subs + ' of ' + rr.ring);
+  /* the ring Layer 2 walks is the ring of the flows it is given: the same links, short by the same head share */
+  var rt = rp.told, rq = rt.ring;
+  ckT('...and what it is told of the head\'s share is what the links are short by', rq.bypass > 1 && L.RING.every(function (id, i) {
+        return rt.flows[i].from === rq.ids[i]; }) && Math.abs(rt.flows[0].mdot + rq.bypass - rq.mdot) < 1e-9 && rq.bypassed === rt.flows.slice(9).reduce(function (n, f) {
+        return f.from === 'upper_plenum' ? rq.ids.indexOf('upper_plenum') : n; }, 0), rq.bypass.toFixed(2) + ' kg/s past ' + rq.bypassed + ' links');
   /* it comes on below 0.50 and stays on to 0.55, so a plant sitting at the threshold cannot chatter */
   var capS = mk(), capM = capS.M_total, capSeq = [0.60, 0.51, 0.49, 0.51, 0.54, 0.56, 0.51].map(function (f) {
-    capS.M_rated = capM / f; L.stepLoop(capS, 0.02, {}); return capS.flowCeiling ? 'on' : 'off'; }).join(' ');
-  ckT('...and it comes on below 0.50 and off above 0.55, not at one number', capSeq === 'off off on on on off off', capSeq);
+    capS.M_rated = capM / f; L.stepLoop(capS, 0.02, {}); return capS.halfEmpty ? 'on' : 'off'; }).join(' ');
+  ckT('the half-empty flag comes on below 0.50 of rated inventory and off above 0.55, not at one number (#928)', capSeq === 'off off on on on off off', capSeq);
 
   /* ---- 2b. THE BOUNDARY IS IN THE BALANCE (2026-12-10). Every node's mass balance must close on the junction flows the
    * walk leaves behind: out = in + what crosses the boundary into it - dm/dt. The walk omitted the boundary term, so injection
@@ -735,7 +745,7 @@ var MUTATIONS = [
    "mdot: (sys.headFlow || 0) - by });", "mdot: -by });", 'head'],
   ['...or the ring is never told what the head took',
    "if (id === 'upper_plenum') carry -= dmdt.vessel_heads || 0;", ''],
-  ['#858 re-armed: no bypass', 'var by = headBypass(sys, drivers.forced);', 'var by = 0;', 'head'],
+  ['#858 re-armed: no bypass', 'by = headBypass(sys, drivers.forced);', 'by = 0;', 'head'],
   ['the bypass runs on any flow, pump or not',
    'forced === undefined ? 1 : (forced > 0 ? (forced < 1 ? forced : 1) : 0);', '1;'],
   ['the bypass blows steam through a voided downcomer',
@@ -744,16 +754,15 @@ var MUTATIONS = [
    'for (i = 0; i < 3; i++) flows[i].mdot -= by;', '', 'head'],
   ['the driving flow stops being re-imposed at the head',
    'sys.junctionFlow[RING[0]] = sys.mdot_loop;', ''],
-  ['#928 re-armed: no ceiling on a derived flow', 'if (Math.abs(carry) > cap) {', 'if (false) {'],
-  ['the ceiling is ten times the pipe', 'return Math.abs(sys.mdot_loop) + PIPE_AREA_M2 *', 'return Math.abs(sys.mdot_loop) + 10 * PIPE_AREA_M2 *'],
-  ['the ceiling is on at every inventory', 'if (sys.flowCeiling) {', 'if (true) {'],
-  ['the ceiling never comes on', 'if (inv < CEIL_ON) sys.flowCeiling = true; else', ''],
-  ['the fill rate never reaches Layer 2', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: false ?'],
-  ['the fill rate is on at every inventory', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: true ?'],
-  ['the fill rate is ten times the pipe', '2 * PIPE_AREA_M2 * Math.sqrt(2 * RHO', '20 * PIPE_AREA_M2 * Math.sqrt(2 * RHO'],
-  ['the ceiling chatters at one threshold', 'CEIL_OFF = 0.55', 'CEIL_OFF = 0.50'],
-  ['the ceiling forgets the pressure is in MPa', 'sys.P * 1e6);', 'sys.P * 1e3);'],
-  ['the ceiling does not say it bound', 'flowCutKg += (Math.abs(carry) - cap) * h;', ''],
+  ['#929 re-armed: Layer 2 is never handed the ring', 'ring: { ids: RING', 'ring: false && { ids: RING'],
+  ['the ring is handed over with no driving flow', 'ring: { ids: RING, mdot: sys.mdot_loop', 'ring: { ids: RING, mdot: 0'],
+  ['the ring solve does not know the vessel head breathes', "head: 'vessel_heads', headAt: 'upper_plenum',", ''],
+  ['the ring solve puts the pressurizer on the cold leg', "surgeAt: 'hot_leg' }", "surgeAt: 'cold_leg' }"],
+  ['the ring solve is not told of the bypass', 'bypass: by, bypassed: 3', 'bypass: 0, bypassed: 3'],
+  ['the bypass is taken off five links', 'bypassed: 3,', 'bypassed: 5,'],
+  ['the step does not say it solved the ring', 'if (r.ringSolved) ringSolves++;', ''],
+  ['the half-empty flag never comes on', 'if (inv < HALF_ON) sys.halfEmpty = true; else', ''],
+  ['the half-empty flag chatters at one threshold', 'HALF_OFF = 0.55', 'HALF_OFF = 0.50'],
   ['ring closure silently zeroed', 'r.ringClosure = carry + (bnd[RING[0]] || 0) - (dmdt[RING[0]] || 0) - sys.mdot_loop;', 'r.ringClosure = 0;'],
   ['off-loop volumes dropped from the ledger',
    'if (opts.includeOffLoop !== false) ids = ids.concat(OFF_LOOP);', ''],

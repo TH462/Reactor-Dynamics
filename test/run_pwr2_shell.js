@@ -2879,6 +2879,37 @@ function runSuite(SH, rec, quiet, only) {
   ck('...and an old save does not bring its own denominator back, and its loop gets the rated one (#928)',
      m862.eng.M_nominal === hfpNominal && m862.eng.sys.M_rated === hfpNominal,
      m862.eng.M_nominal.toFixed(1) + ' kg');
+  /* #929 MIGRATION: a save from before the ring solve carries the half-inventory flag under its old name, cooling its fill
+   * rate still owed a node, and no word on who pays the last flows' enthalpy. The flag moves, the debt goes, and the
+   * absent word reads as a plain step before, which is what it was. */
+  var old929 = JSON.parse(JSON.stringify(s4)); delete old929.state.sys.halfEmpty; delete old929.state.sys.ringPaid;
+  old929.state.sys.flowCeiling = true; old929.state.sys.nodes[0].owed_kJ = 52000;
+  var m929 = new SH.PWR2Engine({}); m929.loadState(old929);
+  var y929 = m929.eng.sys;
+  ck('...and a save from before the ring solve keeps its half-empty flag, drops the owed cooling, and runs (#929)',
+     y929.halfEmpty === true && y929.flowCeiling === undefined && y929.nodes.every(function (n) { return n.owed_kJ === undefined; }) &&
+     !y929.ringPaid && isFinite(m929.step(DT).pressure_mpa) && y929.ringPaid === false, 'a full plant: the flag is off again one step on, ' + y929.halfEmpty);
+  /* ...and a save taken while the ring solve is at work goes on to the same ride, bit for bit: a severity 0.7 break,
+   * blacked out 2 s later, saved on the first step that solved the ring once the plant is past half empty. The next
+   * step may be a plain one, and only `ringPaid` tells it that the flows it reads have been paid for. */
+  var f929 = new SH.PWR2Engine({ initial_state: 'hot_full_power' }), n929 = 0, worst929 = 0, plain929 = 0;
+  f929.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.7 });
+  for (i = 0; i < 100; i++) f929.step(DT);
+  f929.applyCommand({ action: 'inject_failure', failure_id: 'station_blackout', severity: 1 });
+  for (i = 0; i < 15000 && n929 < 3; i++) {
+    f929.step(DT);
+    if (!f929.eng.sys.ringPaid || !f929.eng.sys.halfEmpty || i < 3000 * (n929 + 1)) continue;
+    n929++;
+    var b929 = new SH.PWR2Engine({}); b929.loadState(JSON.parse(JSON.stringify(f929.saveState())));
+    for (var j929 = 0; j929 < 100; j929++, i++) {
+      f929.step(DT); b929.step(DT);
+      if (!f929.eng.sys.ringPaid) plain929++;
+      f929.eng.sys.nodes.forEach(function (n, q) { worst929 = Math.max(worst929, Math.abs(n.h - b929.eng.sys.nodes[q].h)); });
+      worst929 = Math.max(worst929, Math.abs(f929.eng.sys.P - b929.eng.sys.P));
+    }
+  }
+  ck('...and a save taken while the ring solve is at work rides on to the same plant, bit for bit (#929)',
+     n929 === 3 && plain929 > 10 && worst929 === 0, n929 + ' saves, ' + plain929 + ' plain steps after them, worst difference ' + worst929);
   /* #864: nor its own RHR exchanger — a pre-#864 save carries 204.08 kW/K, 1.36x today's hardware */
   var old864 = JSON.parse(JSON.stringify(s4)); old864.state.rh.UA = 204.08;
   var m864 = new SH.PWR2Engine({}), ua864 = new SH.PWR2Engine({}).eng.rh.UA; m864.loadState(old864);
@@ -3663,6 +3694,10 @@ var SHSRC = fs.readFileSync(path.join(SRC, 'pwr2_shell.js'), 'utf8').replace(/\r
  * runs only that group, and the BLIND check still reds the runner if the tag is wrong. */
 var NL_ = '\n';   /* the two-char escape a multi-line anchor needs */
 var MUTATIONS = [
+  /* #929 */
+  ['a save loses the word that the ring solve has paid its flows', "    e.sys.extraMass = PZ.extraMassFn(e.pz);", "    e.sys.extraMass = PZ.extraMassFn(e.pz); delete e.sys.ringPaid;", { grp: 'S' }],
+  ["an old save's half-empty flag is lost", "e.sys.halfEmpty = e.sys.flowCeiling; ", "", { grp: 'S' }],
+  ["an old save's owed cooling stays on the node", "e.sys.nodes.forEach(function (n) { delete n.owed_kJ; });", "", { grp: 'S' }],
   /* #530 critic H1 / L5 — the air leak's three doors */
   ['the save forgets the air leak (#530 critic H1)',
    '        airLeak: e.airLeak,\n', '', { grp: 'V' }],

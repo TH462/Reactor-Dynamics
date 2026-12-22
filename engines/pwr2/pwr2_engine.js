@@ -566,7 +566,7 @@
       ? { h: hmap, P: icP, extraMass: PZ.extraMassFn(pz), omega: 0, pumpTripped: true, mdot: 0,
           dryWalls: opts.dryWalls }
       : { h: hmap, P: icP, extraMass: PZ.extraMassFn(pz), dryWalls: opts.dryWalls });
-    sys.M_rated = ratedInventory();      /* #928: what the loop's flow ceiling calls half of */
+    sys.M_rated = ratedInventory();      /* #928: what the loop calls half empty against */
     /* completeness is structural: a node the map misses falls back to Layer 3's 1250 kJ/kg
      * silently — refuse to build a plant with a mis-seeded node instead */
     sys.nodes.forEach(function (n) {
@@ -1672,7 +1672,13 @@
    * THE VENT. It leaves with the steam-space flow: the pressurizer relief and the break take
    * n * (vapour volume out) / (gas + vapour volume in the primary) per second — the gas's share of
    * the steam space, well mixed for this purpose (DECLARED: the same gas is stratified for the
-   * blanket). A water-solid discharge carries none. What leaves goes to the containment ledger
+   * blanket). WATER CARRIES GAS OUT OF ITS OWN LEG ONLY (#929): a break takes the gas standing in the node it is in, in
+   * proportion to the water it takes from that node, and the larger of the two shares applies. Without that, cold injection
+   * kept the leg below boiling, no steam left, and the gas held the room the vessel had to refill (PWR2_VALIDATION 142.9).
+   * WCAP-16009-NP-A (ML050910161) 9-8, of accumulator nitrogen: it "passes through the downcomer of the vessel and exhausts
+   * to the containment at the broken cold leg". A water-solid relief discharge carries none. A ruptured TUBE takes none
+   * either, in water or in steam (DECLARED: the generator has no gas ledger): the gas stays in the primary.
+   * What leaves goes to the containment ledger
    * (`dm.h2_ctmt_kmol`), which `ctmt_h2_pct` reads. Gas made (`dm.h2_gas_kg`, cladding at or above
    * GEND-061's 1,200 °F onset) = primary + containment, exactly.
    *
@@ -1766,6 +1772,12 @@
     function qv(m, h) { return m > 0 && h !== undefined ? m / W.rho_from_h(h, P) * W.voidFraction(h, P) : 0; }
     var Qv = qv(mPz, eng._pzReliefH) + qv(mBr, mBr > 0 ? br.source.h : undefined);
     var out = Qv > 0 && Vg + Vvap > 0 ? Math.min(n, n * Qv * dtAcc / (Vg + Vvap)) : 0;
+    /* the break's own leg: gas there x water out / water there */
+    if (g && mBr > 0 && g.byNode[br.source.node] > 0) {
+      var leg = sys.nodes.filter(function (q) { return q.id === br.source.node; })[0];
+      var nLeg = g.byNode[leg.id] * 1000 * P / (8.31446 * (W.T_from_h(leg.h, P) + 273.15));   /* kmol, PV/RT */
+      out = Math.max(out, Math.min(n, nLeg * Math.min(1, mBr * dtAcc / (leg.V * W.rho_from_h(leg.h, P)))));
+    }
     /* THE OVERFLOW. Gas the loop has no room for (every node at H2_CAP_FRAC — `unplaced_kmol`) is
      * gas expanding out of an open primary, and it leaves through the open path this step. MEASURED
      * without this line: a 10 cm2 break with high-pressure injection failed filled every node by
@@ -2435,6 +2447,7 @@
      * Layer 3; the shell publishes it through getStepReport() so the service's WARP tier can
      * refuse a step the ring would have to lean on its sub-step ceiling to survive. */
     eng._lastPlant = pr;
+    if (pr.sgRefused_kJ) G.unbook(eng.sg, pr.sgRefused_kJ);     /* heat the loop did not give up is not in the generator */
 
     /* #585 — the break's ledger books only what the plant ACCEPTED. A mid-step latch integrates
      * part of the step before refusing the rest (Courant sub-stepping), and `dt_accepted` is the
