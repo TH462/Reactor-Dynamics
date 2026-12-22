@@ -55,6 +55,13 @@
  *   Nothing downstream reads that yet; it is recorded so that whoever adds a condenser knows the
  *   number cannot be scaled from Ginna's without accounting for extraction.
  *
+ *   THE CONDENSER'S EFFECT ON THE WORK IS ONE FACTOR FROM OUTSIDE (#968). `drivers.work_frac` comes
+ *   from pwr2_condenser (COND.work_loss_per_c: the source and the straight-line simplification).
+ *   It scales the OUTPUT only; steamDemand does not read it. The governor holds STEAM FLOW, not
+ *   megawatts [sourced, WAT 05 ML11216A094 §5.4.4: the control "does not incorporate MW or impulse
+ *   pressure feedback" and "will attempt to maintain constant steam flow"], so LOAD 100 on warm
+ *   water makes fewer than 100 MWe and the reactor does not move.
+ *
  *   SHAFT SPEED IS KINEMATIC, NOT A TORQUE BALANCE (#598 item 1, 2026-09-01). Until then speed
  *   was `tripped ? 0 : 1800` and the COLD plant therefore reported rated — see TURB below. It is
  *   now synchronous while steam is admitted (a machine on the grid runs at the grid's speed) and
@@ -298,6 +305,7 @@
    *                      can be pressure-limited, isolated, or dry)
    *   drivers.P_mpa      secondary pressure the steam is delivered at
    *   drivers.h_feed     feedwater enthalpy, from the SG's own sourced value
+   *   drivers.work_frac  the condenser's factor on the work (#968); absent = 1
    *
    * OUTPUT FOLLOWS THE STEAM ADMITTED, NOT THE LOAD DEMANDED. That distinction is the whole reason
    * the current engine's #284 exists: reading output off the demand meant a load rejection showed
@@ -322,7 +330,8 @@
     var dh = (drivers.h_steam !== undefined ? drivers.h_steam : W.h_g(drivers.P_mpa)) - h_feed;
     if (!(dh > 0)) dh = 0;
 
-    var kW = tb.tripped ? 0 : drivers.steam_kgs * dh * etaCycle();
+    var eta = etaCycle() * (drivers.work_frac === undefined ? 1 : drivers.work_frac);   /* #968 */
+    var kW = tb.tripped ? 0 : drivers.steam_kgs * dh * eta;
     if (kW < 0) kW = 0;
 
     /* ---- THE STEAM-PATH LAG (owner ruling 2026-12-18) — the model, the constants and where
@@ -379,8 +388,8 @@
        * is computed separately in pwr2_true_state from the same two quantities.) */
       deficit_mwe:     (tb.tripped ? 0 : tb.load_target_mwe) - kW / 1000,
       steam_kgs:       drivers.steam_kgs,
-      specific_work_kJ_per_kg: dh * etaCycle(),
-      eta_cycle:       etaCycle(),
+      specific_work_kJ_per_kg: dh * eta,
+      eta_cycle:       eta,
       rpm:             tb.rpm,
       /* THE GOVERNOR POSITION (#873), forwarded from governorAdmission when the caller has
        * one; absent on a hand-driven fixture, which has no valves. */
