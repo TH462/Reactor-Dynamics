@@ -424,7 +424,8 @@
    *
    * WHAT MAKES THE ENERGY CLOSE. Each of these was once missing, and each was a tenth of a GJ or more on a large break:
    *   - a link's water leaves one node and reaches the next with one enthalpy, whichever way it runs;
-   *   - a heat exchange gives the whole duty the wall or the steam generator has already booked (`exchanged`);
+   *   - a heat exchange's duty has one value: what the water does not take goes back to the wall or the steam
+   *     generator that had booked it (`exchanged`, and `giveBack` in `step`);
    *   - a plain step moves its flows' mass and leaves their enthalpy to the NEXT step. A ring step pays its own, so the
    *     first ring step settles the last plain one's (`ringOwed`), and the plain step after a ring step carries none
    *     (`sys.ringPaid`, saved with the plant);
@@ -469,29 +470,41 @@
     }
   }
 
-  /* exchanged(R, n, A, B) — A kJ in B kg of water, plus what its heat exchanges gave it. The WHOLE duty goes in,
-   * because the other side has already booked it, up to the point where the water would pass the body it is
-   * exchanging with: what it held on its own, or all of it together, whichever takes more. */
+  /* exchanged(R, n, A, B) — the enthalpy of A kJ in B kg of water once its heat exchanges have acted.
+   *
+   * Each exchange is worked at the enthalpy the water ENDS with: G*(h_t - h), never more than the duty its body
+   * offered and never past that body. With two bodies the water settles between them, by conductance. Worked at the
+   * enthalpy it STARTED with, a kilogram of steam between the steam generator and its own tube metal swung from
+   * one to the other every step, 10 MJ each way.
+   * h rises on the left of  B h = A + SUM heat(h)  and falls on the right, so there is one answer, and it moves
+   * smoothly with A and B. The right side is straight lines between the breakpoints: find the pair around the answer.
+   * R.took says what each exchange gave; `step` hands the rest of its duty back to the body it came from. */
+  function exchangeHeat(x, h) {
+    var q = x.G * (x.ht - h);
+    return x.Q > 0 ? (q > x.Q ? x.Q : q > 0 ? q : 0) : (q < x.Q ? x.Q : q < 0 ? q : 0);
+  }
   function exchanged(R, n, A, B) {
-    var h = A / B, sum = 0;
-    for (var s = 0; s < 2; s++) {
-      var x = R.exch[s], Q = x.Q[n], g = s ? -1 : 1;             /* 0 heating, 1 cooling */
-      if (!Q) continue;
-      var to = x.Gh[n] / x.G[n], room = Math.max(R.m0[n] * g * (to - R.h0[n]), B * g * (to - h), 0);
-      sum += g * Math.min(g * Q, room);
+    var X = R.exch[n];
+    if (!X.length) return A / B;
+    var lo = -Infinity, hi = Infinity, fLo = 0, fHi = 0, i, k, h, sum = 0;
+    for (i = 0; i < 2 * X.length; i++) {
+      var x = X[i >> 1], b = i % 2 ? x.ht : x.ht - x.Q / x.G, f = B * b - A;
+      for (k = 0; k < X.length; k++) f -= exchangeHeat(X[k], b);
+      if (f <= 0) { if (b > lo) { lo = b; fLo = f; } } else if (b < hi) { hi = b; fHi = f; }
     }
-    R.took[n] = sum;
+    h = hi === Infinity ? lo - fLo / B : lo === -Infinity ? hi - fHi / B : lo - fLo * (hi - lo) / (fHi - fLo);
+    for (k = 0; k < X.length; k++) sum += (R.took[X[k].k] = exchangeHeat(X[k], h));
     return (A + sum) / B;
   }
 
   /* ringWalk(R, P) -> total mass less the target, kg. Leaves the nodes' enthalpies in R.H, what they were before
-   * the envelope in R.raw, the mass each was mixed over in R.D, the mass each holds in R.M, and the heat each exchanged in R.took. */
+   * the envelope in R.raw, the mass each was mixed over in R.D, the mass each holds in R.M, and the heat each exchange gave in R.took. */
   function ringWalk(R, P) {
     var ids = R.ids, NR = ids.length, dP = 1000 * (P - R.P0), nodes = R.sys.nodes, m0 = R.m0;
     var Ve = R.T_K ? gasAlloc(R.sys, P, R.T_K) : null;
     var H = new Array(nodes.length), raw = new Array(nodes.length), D = new Array(nodes.length), M = new Array(nodes.length), drew = new Array(NR);
     var total = 0, dHead = 0, headE = 0, extra = 0, J = R.J, k, m;
-    R.took = R.zero.slice();
+    R.took = R.noHeat.slice();
     for (k = 0; k < nodes.length; k++) {
       if (R.onRing[k]) continue;                    /* off the ring: its flows are as given, so the plain step's */
       raw[k] = R.a[k] + nodes[k].V * dP / m0[k]; D[k] = m0[k];
@@ -659,7 +672,7 @@
         exQ = new Array(N);
     for (i = 0; i < N; i++) { qIn[i] = 0; qhIn[i] = 0; gIn[i] = 0; ghIn[i] = 0; exQ[i] = 0; }
     /* the RECORDED exchanges and their per-node upper bound — see `addExchange` */
-    var xNode = [], xQ = [], xT = [], xG = [], gUp = new Array(N), xUnsure = new Array(N);
+    var xNode = [], xQ = [], xT = [], xG = [], xOf = [], xHt = [], xBack = [], gUp = new Array(N), xUnsure = new Array(N);
     for (i = 0; i < N; i++) { gUp[i] = 0; xUnsure[i] = 0; }
 
     /* addExchange(i, Q_kW, T_target_c, G0_kW_per_K) — declare that `Q_kW` of node i's `dH` is a
@@ -726,14 +739,14 @@
      * node falls through to `resolveExchange`, i.e. to the code exactly as it was.
      * `G` itself is computed ONCE, here, and reused by the booking, so the bound and the booked
      * value cannot disagree about the conductance. */
-    function addExchange(node_i, Q_kW, T_target_c, G0_kW_per_K, T_fluid_c) {
+    function addExchange(node_i, Q_kW, T_target_c, G0_kW_per_K, T_fluid_c, of) {
       if (!Q_kW || !(G0_kW_per_K > 0)) return;
       /* `T_fluid_c` IS AN OPTIMISATION WITH A PHYSICS ARGUMENT, NOT THE OTHER WAY ROUND — the
        * wall site below has already read this node's temperature to compute the duty, so handing
        * it over reads `cp` at the SAME temperature the duty was differenced at instead of
        * inverting the enthalpy a second time. `cpLocal`'s note has the 271.5 us this cost. */
       var G = G0_kW_per_K / cpLocal(sys.nodes[node_i].h, sys.P, T_fluid_c);   /* kW/K -> kg/s */
-      xNode.push(node_i); xQ.push(Q_kW); xT.push(T_target_c); xG.push(G);
+      xNode.push(node_i); xQ.push(Q_kW); xT.push(T_target_c); xG.push(G); xOf.push(of); xHt.push(NaN); xBack.push(0);
       if (G > 0 && G < Infinity) gUp[node_i] += G; else xUnsure[node_i] = 1;
     }
     function resolveExchange(k) {
@@ -741,6 +754,7 @@
       var h_t = hAtTarget(xT[k], sys.P, Q_kW > 0);
       var dh = h_t - sys.nodes[node_i].h;
       if (!(Q_kW * dh > 0)) return;               /* not a relaxation toward h_t — see above */
+      xHt[k] = h_t;
       gIn[node_i] += G;
       ghIn[node_i] += G * h_t;
       /* ⚠ THE DUTY IS BOOKED SEPARATELY FROM THE CONDUCTANCE, and the first version of this did
@@ -784,7 +798,7 @@
       /* SITE 1 of the exchange limiter: the metal is a body at `Tw0` and the fluid relaxes toward
        * it through `wallG0`, the SAME conductance `stepWall` just used. Declared here, where both
        * are in hand — a caller reading `wallHeat_kW` could reconstruct neither. */
-      addExchange(i, Qw, Tw0, wallG0(wn, flowFrac, voidW), Tf0);
+      addExchange(i, Qw, Tw0, wallG0(wn, flowFrac, voidW), Tf0, wn);
     }
 
     /* ⚠ THE ENERGY BUDGET, MEASURED — AND THE DECLARED FIX DOES NOT WORK AS DECLARED.
@@ -867,10 +881,10 @@
      * so the number arrives here indistinguishable from a fission source. Undeclared duties are
      * NOT limited, which is the same honest default the withdrawal terms above get: this layer
      * limits what it has been told is a relaxation and nothing else. */
-    (drivers.exchanges || []).forEach(function (x) {
+    (drivers.exchanges || []).forEach(function (x, ix) {
       var A = idx[x.node];
       if (A === undefined || !x.kW || x.T_c === undefined || x.T_c === null) return;
-      addExchange(A, x.kW, x.T_c, x.G_kW_per_K);
+      addExchange(A, x.kW, x.T_c, x.G_kW_per_K, undefined, ix);
     });
     /* ---- THE COURANT LIMITER ON THE ADVECTIVE UPDATE (#588) ----------------------------------
      *
@@ -1009,6 +1023,10 @@
         limiterBound++;
         limiterWithheld_kJ += (a[i] - aLim) * m_n[i];
         a[i] = aLim;
+        /* what each exchange gave of its duty at that bound; the rest goes back to its body (`giveBack`) */
+        for (var kb = 0; kb < xNode.length; kb++)
+          if (xNode[kb] === i && xHt[kb] === xHt[kb])
+            xBack[kb] = dt * xQ[kb] - m_n[i] * xG[kb] * (xHt[kb] - sys.nodes[i].h) / cIn;
       }
       /* SPECIFIC VOLUME, CARRIED IN kJ/kg PER MPa — not m3/kg. dh = v*dP is a unit trap:
        * m3/kg x MPa = 10^6 J/kg = 10^3 kJ/kg, so the factor of 1000 is REQUIRED. Without it
@@ -1110,14 +1128,16 @@
       R.ids.forEach(function (n) { R.onRing[n] = true; });
       R.h0 = sys.nodes.map(function (n) { return n.h; });
       if (!carried) ringOwed();
-      /* the declared heat exchanges, heating and cooling apart, each with the enthalpy it stops at */
-      R.exch = [0, 1].map(function () { return { Q: R.zero.slice(), G: R.zero.slice(), Gh: R.zero.slice() }; });
+      /* the declared heat exchanges, node by node */
+      R.exch = m_n.map(function () { return []; }); R.noHeat = xNode.map(function () { return 0; });
       var exSum = R.zero.slice();
       for (i = 0; i < xNode.length; i++) {
-        var xn = xNode[i], xs = R.exch[xQ[i] > 0 ? 0 : 1];
-        gIn[xn] = 0; ghIn[xn] = 0; exQ[xn] = 0;
-        resolveExchange(i);
-        xs.Q[xn] += dt * exQ[xn]; xs.G[xn] += gIn[xn]; xs.Gh[xn] += ghIn[xn]; exSum[xn] += exQ[xn];
+        var xn = xNode[i];
+        xBack[i] = 0;
+        if (!(xG[i] > 0 && xG[i] < Infinity)) continue;
+        if (xHt[i] !== xHt[i]) resolveExchange(i);
+        if (xHt[i] !== xHt[i]) continue;
+        R.exch[xn].push({ k: i, Q: dt * xQ[i], G: dt * xG[i], ht: xHt[i] }); exSum[xn] += xQ[i];
       }
       for (i = 0; i < N; i++) {
         R.num[i] = m_n[i] * R.h0[i] + dt * ((heats[sys.nodes[i].id] || 0) + wallQ[i] - exSum[i]);
@@ -1257,7 +1277,9 @@
     }
     if (R) {                                   /* the plain step's limiter did not make this step: book this one's */
       limiterBound = 0; limiterWithheld_kJ = 0;
-      for (i = 0; i < N; i++) if (R.onRing[i]) limiterWithheld_kJ += R.exch[0].Q[i] + R.exch[1].Q[i] - R.took[i];
+      for (i = 0; i < N; i++) if (R.onRing[i]) R.exch[i].forEach(function (x) {
+        xBack[x.k] = x.Q - R.took[x.k]; limiterWithheld_kJ += xBack[x.k];
+      });
       limiterWithheld_kJ += R.lost || 0;
     }
     /* #535: consecutive seconds of active ceiling discard. Rides `sys` into every save;
@@ -1319,6 +1341,15 @@
       };
     }
 
+    /* giveBack — A DUTY HAS ONE VALUE. The wall has cooled by the duty it offered (`stepWall`), the caller's body by
+     * the one it declared; what the water did not take of either goes back where it came from, in this step.
+     * A wall is this layer's. The caller's is reported per entry of `drivers.exchanges`, kJ, signed like its kW. */
+    var refused = null;
+    for (i = 0; i < xBack.length; i++) {
+      if (!xBack[i]) continue;
+      if (typeof xOf[i] === 'object') { xOf[i].T[0] += xBack[i] / xOf[i].C; wallHeat -= xBack[i] / dt; }
+      else { refused = refused || {}; refused[xOf[i]] = (refused[xOf[i]] || 0) + xBack[i]; }
+    }
     for (i = 0; i < N; i++) sys.nodes[i].h = h_next[i];   /* #518 — adopt, now that it is safe */
     var P_prev = sys.P;
     sys.P = sol.P;
@@ -1375,6 +1406,7 @@
        * a run that reads non-zero here was leaning on the limiter rather than on the physics. */
       limiterBound: limiterBound,
       limiterWithheld_kJ: limiterWithheld_kJ,
+      refused_kJ: refused,                                 // null, or {index into drivers.exchanges: kJ to give back}
       /* node-steps that HAD recorded exchanges and took the pre-check's skip (2026-09-23) — read
        * by the exactness gate so it can prove the skip actually happened, or its A/B would
        * compare the full path with itself */

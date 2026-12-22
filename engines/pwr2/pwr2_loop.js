@@ -305,7 +305,7 @@
 
     var hasHead = sys.nodes.some(function (n) { return n.id === 'vessel_heads'; });
     var r = null, flows = null, headFlowFirst = 0, carry = 0, dmdt = {}, bnd = {};
-    var ringSolves = 0;
+    var ringSolves = 0, refused = null;
     for (var s = 0; s < nSub; s++) {
       var h = (s === nSub - 1) ? (dt - spent) : hSub;
       spent += h;
@@ -350,6 +350,7 @@
         exchanges: drivers.exchanges || []
       });
       if (r.ringSolved) ringSolves++;
+      if (r.refused_kJ) { refused = refused || {}; for (var rx in r.refused_kJ) refused[rx] = (refused[rx] || 0) + r.refused_kJ[rx]; }
       if (r.held !== true) accepted += h;   /* #585 — a refused substep integrated nothing */
 
       /* ---- DERIVE the next step's junction flows, sequentially round the ring.
@@ -429,6 +430,7 @@
     r.courantLimit_s = lim0;
     r.courantOK = dt <= r.courantLimit_s;
     r.ringSolves = ringSolves;           /* #929 — sub-steps that solved the ring's flows; REPORTED */
+    r.refused_kJ = refused;              /* the whole step's, for the bodies that booked it */
     r.subSteps = nSub;                   /* #518 — 1 in every healthy regime; REPORTED */
     r.mdot_loop = sys.mdot_loop;
     r.headFlowUsed = headFlowFirst;      // what the head junction actually carried THIS step
