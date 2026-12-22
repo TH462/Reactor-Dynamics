@@ -36,7 +36,8 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **The spray stop is 2200 psi (15.17 MPa), not lower:** the low-pressure warning lights 43 plant-seconds after the tile first reads it. At 2160 psi (14.89 MPa) a player 30 s slow lights it (injection `press_stop_2160`).
 - **TRAP: a row carrying both `cmd` and a latching predicate ticks on the press alone, whatever number was typed.** Only a `~` row un-ticks. Rows that grade a typed number carry no `cmd`; the step's second press is `replay_then` and a `when` route.
 - **SG level (`pwr_sg_level`) authored, preview.** Numbers: `Blueprint/walkthrough_steps/03d_sg_level.md`. The swell is 1.5 to 2.3 points over 0.5 to 1 of noise, so no row grades it; the row is the later fall to 60 %.
-- **TRAP: `steady` reads true at a turning point.** A player 90 s late with AUTO ticked "settled" at 58 % for 2 to 4 s, at the bottom of the dip. A latching level row goes in front of it (injection `level_steady_alone_5`).
+- **TRAP: a `steady` window starts at step entry, so the flat minutes before a late press count.** LOAD pressed 30 to 90 s into step 6 lit Continue in mid-shrink on 10 of 10 seeds; every typical route passed, because the scripted player presses at once. Both settle rows now grade FEED FLOW held at the NEW load's value, which is false until the press. 0 of 70 rides flash at either step (injections `level_steady_6_30`, `level_steady_6_150`).
+- **TRAP: a route that sends a clean number hides what the key sends.** MAN sends the pump speed as it stands (48 to 66 % in the first 20 s at half load), and the routes sent 50.
 - **Feed left at 450 gpm at half load, never run before:** low-level warning at 9 plant-minutes, low-low trip at 12, seeds 42 / 7 / 123.
 - **Standalone legs** are pinned in `run_checklist_pwr2` (`STANDALONE`): no `next`, and no leg names them.
 
