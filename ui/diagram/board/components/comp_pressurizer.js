@@ -323,7 +323,7 @@
       h('path', { d: 'M58,512 L50,552 L64,552 L70,530 Z M142,512 L150,552 L136,552 L130,530 Z', fill: '#3a4c59', stroke: EDGE, strokeWidth: 1.4 }),   // skirt
       h('path', { d: outer, fill: CUT, stroke: CUTHI, strokeWidth: 1.8 }),
       h('path', { d: inner, fill: INNER, stroke: EDGE, strokeWidth: 2 }),
-      h('g', { clipPath: 'url(#' + ids.clip + ')' }, steamRect, waterRect),
+      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, steamRect, waterRect),
       heatGlow,
       h('g', null, heaterRods.map(function (r) { return [r.sheath, r.hot, r.plug]; })),
       // surge nozzle and its screen
@@ -333,7 +333,7 @@
       sprayFan, sprayNozGlow, sprayDrops,
       sprayConns,
       h('path', { d: 'M93,118 L107,118 L107,132 L112,142 L88,142 L93,132 Z', fill: CUTHI, stroke: EDGE, strokeWidth: 1.4 }),   // spray nozzle
-      h('g', { clipPath: 'url(#' + ids.clip + ')' }, surfLine),   // over every rod, drop and bubble: nothing hides the level
+      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, surfLine),   // over every rod, drop and bubble: nothing hides the level
       bandG,   // over the bubbles, which ran across its numbers (owner, 2026-12-22)
       // ports
       sprayPort,

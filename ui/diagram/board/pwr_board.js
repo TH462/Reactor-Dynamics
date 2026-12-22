@@ -1440,7 +1440,7 @@
       var el = a[i], tag = el.localName, cs = getComputedStyle(el);
       if (tag === 'text' || tag === 'foreignObject' || tag === 'animate' || tag === 'animateTransform' ||
           tag === 'animateMotion' || tag === 'set' || cs.display === 'none' || cs.visibility === 'hidden' ||
-          +cs.opacity === 0 || (cs.animationName && cs.animationName !== 'none')) { drop.push(b[i]); continue; }
+          +cs.opacity === 0 || el.hasAttribute('data-no-outline') || (cs.animationName && cs.animationName !== 'none')) { drop.push(b[i]); continue; }
       if (b[i].hasAttribute('id')) b[i].removeAttribute('id');
       /* NO data-* HOOKS. The board finds its live parts by attribute across the DOM — StdPipe's flow
        * tick writes stroke-dashoffset to every `polyline[data-dash-cyc]` each frame, the port scan
@@ -1458,6 +1458,8 @@
         if (v && v.indexOf('url(') === 0) b[i].setAttribute(pp, '#fff');
         if (b[i].style && b[i].style[pp] && b[i].style[pp].indexOf('url(') === 0) b[i].style[pp] = '#fff';
       });
+      // `data-no-outline` (above) marks a group whose shapes are only inside the object because a clip path cuts them:
+      // unclipped, full-width water made the outline a box round the steam generator and the pressurizer.
       // Same for clip paths, masks and <use>: each is a live reference into the component's own
       // defs, which the component rewrites (a level clip, a moving rect) — and a reference is enough
       // to invalidate the clone's filter every time the original changes.
