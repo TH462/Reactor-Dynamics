@@ -58,7 +58,6 @@
    * the core"). Once a casing-coloured block under every rod; now the lower support plate itself, with one flow
    * hole per rod (9 = 5 fuel + 4 control) painted as the water passing through it. */
   var plateY = 463, plateH = 12;
-  var cherY = (pinTop + pinBot) / 2;   // the Cherenkov light's middle: mid-core
 
   function ensureStyles() {
     if (document.getElementById('bd-reactorvessel-styles')) return;
@@ -69,7 +68,7 @@
       '@keyframes bubbleRiseS{0%{transform:translateY(0);opacity:0}14%{opacity:1}82%{opacity:1}100%{transform:translateY(-80px);opacity:0}}' +
       '@keyframes bubbleRiseM{0%{transform:translateY(0);opacity:0}12%{opacity:1}85%{opacity:1}100%{transform:translateY(-130px);opacity:0}}' +
       '@keyframes bubbleRiseL{0%{transform:translateY(0);opacity:0}10%{opacity:1}88%{opacity:1}100%{transform:translateY(-180px);opacity:0}}' +
-      '@keyframes cherBreathe{0%,100%{opacity:0.9}50%{opacity:1}}' +
+      '@keyframes cherBreathe{0%,100%{opacity:0.82}50%{opacity:1}}' +
       '@keyframes corePulse{0%,100%{opacity:0.7}50%{opacity:1}}' +
       '@media (prefers-reduced-motion: reduce){.rv-core-pulse{animation:none!important}.rv-froth-b{animation:none!important}}';
     (document.head || document.documentElement).appendChild(s);
@@ -89,7 +88,7 @@
     var gid = env.uid('rv');
     var ids = {
       cflow: gid + 'Cflow', cdash: gid + 'Cdash', fuel: gid + 'Fuel', coreClip: gid + 'CoreClip', inner: gid + 'Inner',
-      poolClip: gid + 'PoolClip', stripClip: gid + 'StripClip', cher: gid + 'Cher'
+      poolClip: gid + 'PoolClip', stripClip: gid + 'StripClip', cher: gid + 'Cher', cherCore: gid + 'CherCore'
     };
     var R = {};   // refs to dynamic elements
     var st = { regFrac: 0.8333, shutFrac: 0.8333, power: 1, coreInv: 100, boil: 45, glow: true, showFlow: true, tcold: 290, thot: 320, cherenkov: 70,
@@ -125,7 +124,7 @@
       /* the downcomer + lower-plenum water body is clipped to the SOLID-water surface (owner 2026-11-13: a drained vessel read as full
        * because this body was always drawn to the brim). `bodyClipRect` is moved by applyInventory; `bodyTopClipRect` bounds the
        * froth/steam tint over the same shape, from the brim down to that surface. */
-      h('clipPath', { id: gid + 'BodyClip' }, R.bodyClipRect = h('rect', { x: 150, y: 240, width: 275, height: 352 })),
+      h('clipPath', { id: gid + 'BodyClip' }, R.bodyClipRect = h('rect', { 'data-role': 'rv-downcomer-clip', x: 150, y: 240, width: 275, height: 352 })),
       h('clipPath', { id: gid + 'BodyTopClip' }, R.bodyTopClipRect = h('rect', { x: 150, y: 240, width: 275, height: 0 })),
       h('clipPath', { id: ids.poolClip }, R.poolClipRect = h('rect', { 'data-role': 'rv-pool-clip', x: coreL, y: poolTop, width: coreW, height: poolH })),
       // stripClip: the two drive housings' windows, and the core below each spider for the absorber fingers
@@ -136,12 +135,20 @@
       gMelt.def,
       h('linearGradient', { id: gid + 'Corium', x1: '0', y1: '0', x2: '0', y2: '1' },
         h('stop', { offset: '0', stopColor: '#ffe9a8' }), h('stop', { offset: '0.35', stopColor: '#ff9a2e' }), h('stop', { offset: '1', stopColor: '#a8260f' })),
-      // CHERENKOV: blue light in the core water, gone at the top and bottom of its band (objectBoundingBox, so it stretches with it)
-      h('linearGradient', { id: ids.cher, x1: '0', y1: '0', x2: '0', y2: '1' },
-        h('stop', { offset: '0', stopColor: '#3b8cff', stopOpacity: 0 }),
-        h('stop', { offset: '0.32', stopColor: '#4aa5ff', stopOpacity: 0.94 }),
-        h('stop', { offset: '0.68', stopColor: '#4aa5ff', stopOpacity: 0.94 }),
-        h('stop', { offset: '1', stopColor: '#3b8cff', stopOpacity: 0 }))
+      // CHERENKOV: radiance from the core. objectBoundingBox units, so the falloff stretches with the ellipse it fills.
+      h('radialGradient', { id: ids.cher },
+        h('stop', { offset: '0', stopColor: '#a6e2ff', stopOpacity: 0.16 }),
+        h('stop', { offset: '0.46', stopColor: '#86d2ff', stopOpacity: 0.22 }),
+        h('stop', { offset: '0.6', stopColor: '#55b8ff', stopOpacity: 0.46 }),
+        h('stop', { offset: '0.71', stopColor: '#33a0ff', stopOpacity: 0.62 }),
+        h('stop', { offset: '0.82', stopColor: '#2286ff', stopOpacity: 0.46 }),
+        h('stop', { offset: '0.91', stopColor: '#1d74f7', stopOpacity: 0.3 }),
+        h('stop', { offset: '0.97', stopColor: '#1b6bf5', stopOpacity: 0.13 }),
+        h('stop', { offset: '1', stopColor: '#1b6bf5', stopOpacity: 0 })),
+      h('radialGradient', { id: ids.cherCore },
+        h('stop', { offset: '0', stopColor: '#cdefff', stopOpacity: 0.5 }),
+        h('stop', { offset: '0.45', stopColor: '#7fd0ff', stopOpacity: 0.3 }),
+        h('stop', { offset: '1', stopColor: '#5ab8ff', stopOpacity: 0 }))
     );
 
     // ---- rod bank group (statics + CSS-transform moving parts) ----
@@ -230,15 +237,7 @@
     }
     svgKids.push(R.froth = h('g', { clipPath: 'url(#' + ids.coreClip + ')', 'data-rv-froth': '1', display: 'none' },
       R.frothRect = h('rect', { x: coreL, y: coreTop, width: coreW, height: coreH, fill: '#bdf2e2', opacity: 0.86 }), foam));
-    // core channel water, clipped to the (dynamic) core pool level, with the Cherenkov light in it
-    /* CHERENKOV. FISSION RATE sets the intensity, not transient reactivity: at zero power there is no glow at all, and
-     * it brightens and lengthens toward rated power. `cherenkov` is a gain on top. It is light IN THE WATER: clipped to
-     * the pool and painted behind the bundles, so it shows in the gaps between them and never washes over the fuel. It is
-     * near opaque at mid-core, because blue at half strength over green water is mud, and clear at the top and bottom of
-     * the core, where the water's own temperature colour stays readable. Two nested elements on purpose: the breathing keyframes animate
-     * opacity, so they sit on the INNER one — on the outer they would overwrite the intensity. */
-    R.cherHeart = h('rect', { x: coreL, width: coreW, fill: 'url(#' + ids.cher + ')', style: { animation: 'cherBreathe 4.2s ease-in-out infinite' } });
-    R.cherG = h('g', { 'data-role': 'rv-cherenkov', style: { pointerEvents: 'none' } }, R.cherHeart);
+    // core channel water, clipped to the (dynamic) core pool level
     // the upflow between the bundles, one path per rod bank (dash period 24, the keyframe's own travel)
     R.upflow = [ctrlXs.slice(0, 2), ctrlXs.slice(2)].map(function (xs) {
       return h('path', { 'data-role': 'rv-upflow',
@@ -247,8 +246,7 @@
       });
     });
     svgKids.push(h('g', { clipPath: 'url(#' + ids.poolClip + ')' },
-      h('rect', { x: coreL, y: poolTop, width: coreW, height: poolH, fill: 'url(#' + ids.cflow + ')' }),
-      R.cherG));
+      h('rect', { x: coreL, y: poolTop, width: coreW, height: poolH, fill: 'url(#' + ids.cflow + ')' })));
     // core barrel, open on the right for the hot leg, its top plate, and the lower support plate with its flow holes
     svgKids.push(h('g', null,
       box(176, 152, 7, 322, PLATE, 1.2, 1.5), box(377, 152, 7, 48, PLATE, 1.2, 1.5), box(377, 229, 7, 245, PLATE, 1.2, 1.5),
@@ -300,6 +298,20 @@
     svgKids.push(R.bubbleG = h('g', { clipPath: 'url(#' + ids.poolClip + ')' }));
     /* the water line while the vessel is short of full, over the bundles, the rods and the bubbles: the fuel in front of
      * the pool would otherwise hide where the water stands. applyInventory moves it. */
+    /* CHERENKOV RADIANCE, over the core and out past the casing: a glow, not blue water *(OWNER, 2026-12-22, on a version kept
+     * inside the gaps: "I prefer the old blue glow ... It doesn't really look like a blue glow.")*. FISSION RATE sets the
+     * intensity, not transient reactivity: no glow at zero power, growing and widening toward rated power; `cherenkov` is a gain
+     * on top. Two nested groups on purpose: the breathing keyframes animate opacity, so they sit on the INNER one, or they
+     * would overwrite the intensity. */
+    R.cherHeart = h('ellipse', { cx: cx, cy: 365, fill: 'url(#' + ids.cherCore + ')' });
+    R.cherHalo = h('ellipse', { cx: cx, cy: 365, fill: 'url(#' + ids.cher + ')' });
+    R.cherWash = h('ellipse', { cx: cx, cy: 365, fill: 'url(#' + ids.cher + ')', opacity: 0.42 });
+    R.cherG = h('g', { 'data-role': 'rv-cherenkov', style: { mixBlendMode: 'screen', pointerEvents: 'none' } },
+      h('g', { style: { animation: 'cherBreathe 4.2s ease-in-out infinite' } },
+        R.cherWash,      // widest, faintest wash — carries the light sideways past the casing
+        R.cherHalo,      // main lens, laid width-wise across the core
+        R.cherHeart));   // bright heart, same aspect so it never reads as a circle
+    svgKids.push(R.cherG);
     svgKids.push(R.surf = h('line', { 'data-role': 'rv-surface', x1: coreL, x2: coreR, stroke: '#d6f7ea', strokeWidth: 2.6, display: 'none' }));
 
     // compact (vessel-only) frame from the source (showControls:false path)
@@ -359,14 +371,17 @@
     // as power comes up rather than switching on. Gated by `glow`.
     function applyCherenkov(p, glowOn) {
       var pf = clamp(p, 0, 1);
-      var amt = (clamp(st.cherenkov, 0, 100) / 70) * 1.05 * pf / (pf + 0.05);   // rises fast, so it is blue and not mud from low power; the band's length carries the rest
+      var amt = (clamp(st.cherenkov, 0, 100) / 100) * pf;
       var on = glowOn && amt > 0.004;
       show(R.cherG, on);
       if (!on) return;
       R.cherG.setAttribute('opacity', String(Math.min(1, amt)));
-      var half = 24 + 56 * pf;
-      R.cherHeart.setAttribute('y', String(cherY - half));
-      R.cherHeart.setAttribute('height', String(2 * half));
+      R.cherWash.setAttribute('rx', String(118 + 52 * pf));
+      R.cherWash.setAttribute('ry', String(128 + 66 * pf));
+      R.cherHalo.setAttribute('rx', String(110 + 50 * pf));
+      R.cherHalo.setAttribute('ry', String(90 + 45 * pf));
+      R.cherHeart.setAttribute('rx', String(68 + 25 * pf));
+      R.cherHeart.setAttribute('ry', String(56 + 26 * pf));
     }
 
     // Coolant water color = TEMPERATURE, via the same global ramp as the pipes/valves.
@@ -426,7 +441,9 @@
       show(R.bodyTint, bodyY > 244 && (!!st.froth || !!st.steamHead));
       R.bodyTint.setAttribute('fill', st.froth ? '#bdf2e2' : '#aab4ba');
       R.bodyTint.setAttribute('opacity', st.froth ? '0.7' : '0.5');
-      show(R.surf, lineY > 172);      /* above 172 the closure flange covers the plenum; a full vessel stands at 160 */
+      /* above 172 the closure flange covers the plenum (a full vessel stands at 160); a dry core has no water to draw a line on,
+       * and the published value only approaches 1, hence the margin */
+      show(R.surf, lineY > 172 && corePoolFrac > 0.005);
       R.surf.setAttribute('y1', String(lineY)); R.surf.setAttribute('y2', String(lineY));
       var frothH = Math.max(0, lineY - coreTop);
       show(R.froth, !!st.froth && corePoolFrac < 0.95);

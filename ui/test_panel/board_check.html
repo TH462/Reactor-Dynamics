@@ -2443,13 +2443,13 @@
         var rvH = hides('reactorVessel', 'rv-surface');
         ck('vessel: an uncovering core shows its water line, over the fuel', !rvH, rvH);
         var rv = tile('reactorVessel'), cg = rv.querySelector('[data-role="rv-cherenkov"]'), pin = rv.querySelector('[data-role="fuel-pin"]');
-        function light() { return +cg.getAttribute('opacity') * +cg.firstChild.getAttribute('height'); }   // it brightens AND lengthens with power (the painted light is graded in verify_board_playtest)
+        function light() { return +cg.getAttribute('opacity') * +cg.querySelector('ellipse').getAttribute('rx'); }   // it brightens AND widens with power (the painted light is graded in verify_board_playtest)
         shot(function (s) { s.instruments.power_range = 0; }, 2); var c0 = cg.getAttribute('display');
         shot(function (s) { s.instruments.power_range = 30; }, 2); var c30 = light();
         shot(function (s) { s.instruments.power_range = 100; }, 2); var c100 = light();
-        ck('vessel: the Cherenkov light follows power, dark at zero, clipped to the core water and behind the fuel',
-          c0 === 'none' && c30 > 0 && c100 > c30 * 2 && /PoolClip/.test(cg.parentNode.getAttribute('clip-path')) && !!(cg.compareDocumentPosition(pin) & 4),
-          [c0, c30, c100, cg.parentNode.getAttribute('clip-path')].join(' '));
+        ck('vessel: the Cherenkov light follows power, dark at zero, over the fuel, wider than the vessel at full power and under the water line',
+          c0 === 'none' && c30 > 0 && c100 > c30 * 2 && +cg.querySelector('ellipse').getAttribute('rx') > 150 && !!(cg.compareDocumentPosition(pin) & 2) && !!(cg.compareDocumentPosition(rv.querySelector('[data-role="rv-surface"]')) & 4),
+          [c0, c30, c100, cg.querySelector('ellipse').getAttribute('rx')].join(' '));
         // ...and each line stands where the water is: read off the page, in the drawing's own units
         function boxOf(e) { var m = e.ownerSVGElement.getScreenCTM().inverse(), r = e.getBoundingClientRect(), a = new DOMPoint(r.left, r.top).matrixTransform(m), z = new DOMPoint(r.right, r.bottom).matrixTransform(m); return { x0: a.x, x1: z.x, y0: a.y, y1: z.y, y: (a.y + z.y) / 2 }; }
         var sgT = tile('steamGenerator'), off = [];
@@ -2465,13 +2465,14 @@
           shot(function (s) { s.true_state.core_uncovered_frac = unc; s.true_state.core_void_fraction = 0; s.true_state.primary_void_fraction = hotVoid; }, 2);
           var ln = rv.querySelector('[data-role="rv-surface"]'); if (ln.getAttribute('display') === 'none') return null;
           var pl = rv.querySelector('[data-role="rv-plenum"]'), pool = rv.querySelector('[data-role="rv-pool-clip"]');
-          return [boxOf(ln).y, pl.getAttribute('display') === 'none' ? +pool.getAttribute('y') : boxOf(pl).y0];
+          return [boxOf(ln).y, pl.getAttribute('display') === 'none' ? +pool.getAttribute('y') : boxOf(pl).y0, +rv.querySelector('[data-role="rv-downcomer-clip"]').getAttribute('y')];
         }
-        var pinB = boxOf(pin), rvL = [[0.2, 0.9], [0.6, 0.9], [1, 0.9], [0, 0.4]].map(function (q) { return rvLine(q[0], q[1]); }), rvFull = rvLine(0, 0);
-        var rvWant = [0.2, 0.6, 1].map(function (u) { return pinB.y0 + u * (pinB.y1 - pinB.y0); }).concat(208);
-        ck('vessel: the water line is the top of the pool at 20, 60 and 100 % uncovered, as far down the pins, and the top of the plenum water at 40 % void',
-          rvL.every(function (r, i) { return r && Math.abs(r[0] - r[1]) < 0.6 && Math.abs(r[0] - rvWant[i]) < 0.8; }), JSON.stringify([rvL, rvWant]));
+        var pinB = boxOf(pin), rvL = [[0.2, 0.9], [0.6, 0.9], [0.95, 0.9], [0, 0.4]].map(function (q) { return rvLine(q[0], q[1]); }), rvFull = rvLine(0, 0), rvDry = [rvLine(1, 0.9), rvLine(0.999, 0.9)];
+        var rvWant = [0.2, 0.6, 0.95].map(function (u) { return pinB.y0 + u * (pinB.y1 - pinB.y0); }).concat(208);
+        ck('vessel: the water line is the top of the pool at 20, 60 and 95 % uncovered, as far down the pins, and the top of the plenum water at 40 % void; the downcomer stands with it',
+          rvL.every(function (r, i) { return r && Math.abs(r[0] - r[1]) < 0.6 && Math.abs(r[0] - rvWant[i]) < 0.8 && Math.abs(r[2] - Math.max(240, r[0])) < 0.6; }), JSON.stringify([rvL, rvWant]));
         ck('vessel: no water line on a full vessel', rvFull === null, JSON.stringify(rvFull));
+        ck('vessel: no water line across the debris once the core is dry', rvDry[0] === null && rvDry[1] === null, JSON.stringify(rvDry));
         var ring = [20, 100].map(function (p) {
           shot(function (s) { s.instruments.power_range = p; }, 2);
           return [sgT.querySelector('[data-role="sg-feed-ring"]').getAttribute('fill'), RD.PwrBoard.pipeJoints().filter(function (j) { return j.pipe === 'pms31qjbqhy'; }).map(function (j) { return j.pipeDraws.split(' ')[0]; })[0]];

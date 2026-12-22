@@ -31,7 +31,7 @@ var INJECTS = {
   sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
   cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
   plate:  { file: W, from: 'readingPlate: true', to: 'readingPlate: false' },
-  cher:   { file: '/ui/diagram/board/components/comp_reactor_vessel.js', from: "stopColor: '#4aa5ff', stopOpacity: 0.94 }),\n        h('stop', { offset: '0.68', stopColor: '#4aa5ff', stopOpacity: 0.94", to: "stopColor: '#4aa5ff', stopOpacity: 0.3 }),\n        h('stop', { offset: '0.68', stopColor: '#4aa5ff', stopOpacity: 0.3" },
+  cher:   { file: '/ui/diagram/board/components/comp_reactor_vessel.js', from: "R.cherG.setAttribute('opacity', String(Math.min(1, amt)));", to: "R.cherG.setAttribute('opacity', '0.02');" },
   hwmap:    { file: CD, from: 'var levelY = levelYOf(level);', to: 'var levelY = 354 - (level / 100) * 150;' },
   hwtruth:  { file: W, from: 'hotwellLevel: IN(s).hotwell_level,', to: 'hotwellLevel: s.true_state.hotwell_level_pct,' },
   hwband:   { file: W, from: "normLo: liveAlarmSp('hotwell_lvl_lo')", to: 'normLo: 40' },
@@ -184,7 +184,7 @@ function gradeHotwell(at, h, full) {
       await page.evaluate(function () { var v = document.getElementById('pausedVeil'); if (v) v.style.display = ''; });
 
       /* ---- 5a. what the redrawn vessels PAINT, off the pixels (critic, 2026-12-22): the two SG readings against whatever stands
-       * behind them with the water up in the dome, and the Cherenkov light in the gaps between the bundles against zero power. */
+       * behind them with the water up in the dome, and the Cherenkov glow round the core against zero power. */
       async function pixels(set, boxes) {   // set: [wide level, power %]; boxes: page rects, or [x0, y0, x1, y1] in the vessel's own units
         var clips = await page.evaluate(function (a) {
           var s = JSON.parse(JSON.stringify(window.__p.base5 = window.__p.base5 || window.__p.snap())); s.metadata.sim_time += 2e5 * (window.__p.k5 = (window.__p.k5 || 0) + 1);
@@ -212,14 +212,14 @@ function gradeHotwell(at, h, full) {
       var con = []; for (var wl of [50, 77, 87, 95]) con.push([wl].concat(await pixels([wl, 100], ['imsgt98wjjc', 'bdSgPress'])));
       ck(at + 'SG temperature and pressure keep a contrast of 5:1 or better against their ground at wide level 50, 77, 87 and 95 %, the same at each',
         con.every(function (q) { return q[1] >= 5 && q[2] >= 5 && q[1] === con[0][1] && q[2] === con[0][2]; }), JSON.stringify(con));
-      /* a bundle's edge to the finger's channel, mid-core; the core's top and bottom water; the vessel wall */
-      var GAP = [[208.5, 340, 213, 392], [220.5, 340, 225.5, 392], [250.5, 340, 255, 392], [292.5, 340, 297, 392]], REST = [[209, 270, 212, 275], [209, 456, 212, 461], [141, 340, 149, 392]], ch = {};
-      for (var pw of [0, 30, 100]) ch[pw] = await pixels([60, pw], GAP.concat(REST));
-      function blue(q) { return q[2] - Math.max(q[0], q[1]); }
+      /* the glow (owner, 2026-12-22: it must read as a glow, not as blue water): light between the bundles from 30 %, and out past
+       * the vessel wall at full power, against zero power; none of it at the closure head or the bottom head */
+      var LIT = [[250.5, 340, 255, 392], [120, 345, 130, 385]], REST = [[270, 575, 290, 583], [200, 128, 210, 134]], ch = {};
+      for (var pw of [0, 30, 100]) ch[pw] = await pixels([60, pw], LIT.concat(REST));
       function far(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); }
-      ck(at + 'the Cherenkov light is painted: the gaps between the bundles are not blue at 0 % power, blue at 30 % and bluer at 100 %',
-        GAP.every(function (g, i) { return blue(ch[0][i]) < 0 && blue(ch[30][i]) > 15 && blue(ch[100][i]) > blue(ch[30][i]) + 15; }), JSON.stringify(ch));
-      ck(at + 'and only there: the water at the top and bottom of the core and the vessel wall keep their colour', REST.every(function (g, i) { return far(ch[100][i + 4], ch[0][i + 4]) <= 12; }), JSON.stringify([ch[0].slice(4), ch[100].slice(4)]));
+      ck(at + 'the core glows blue: at 30 % power inside it, more at 100 %, and then past the vessel wall',
+(function () { var up = function (p, i) { return ch[p][i][2] - ch[0][i][2]; }; return up(30, 0) >= 6 && up(100, 0) >= up(30, 0) + 15 && up(100, 1) >= 15; })(), JSON.stringify(ch));
+      ck(at + 'and only round the core: the two heads keep their colour', REST.every(function (g, i) { return far(ch[100][i + 2], ch[0][i + 2]) <= 12; }), JSON.stringify([ch[0].slice(2), ch[100].slice(2)]));
 
       /* ---- 5. the two readings inside the steam generator (the clock is still stopped) */
       var sg = await page.evaluate(function () {
