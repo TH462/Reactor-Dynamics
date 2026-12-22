@@ -1,0 +1,194 @@
+/* verify_board_playtest.js — three board items from the owner's playtest of 2026-12-22, read off the rendered page.
+ *
+ *   4. "The bubbles in the PZR are on top of the level indication obscuring it."
+ *   5. "move the SG TEMP gauge to inside the SG without the "SG TEMP" label. Add a SG presure indication inside the SG under the temp."
+ *   6. "Need a way to make it clearer that time warp is on."
+ *
+ * Item 4 is graded on PIXELS: heater bubbles are parked on the band's digits and every digit pixel must stay as it was
+ * without them. Item 5 perturbs the instrument and the true state separately (Hard Rule 1) and measures the boxes. Item 6
+ * reads the frame against the service's own clock through a press, a refusal, a pause, an alarm drop and a scram.
+ *
+ * Run: node test/verify_board_playtest.js
+ *      node test/verify_board_playtest.js --inject=band | truth | label | crowd | button | sticky | cover
+ *   An injection run exits 0 only when the gate CAUGHT it. (NODE_PATH must reach playwright.) */
+'use strict';
+var path = require('path'), http = require('http'), fs = require('fs');
+var ROOT = path.join(__dirname, '..');
+var INJ = (process.argv.filter(function (a) { return a.indexOf('--inject=') === 0; })[0] || '').slice(9);
+var W = '/ui/diagram/board/pwr_board_wiring.js', A = '/ui/app.js';
+var INJECTS = {
+  band:   { file: '/ui/diagram/board/components/comp_pressurizer.js', from: '      heatGlow,\n      heaterBlock,', to: '      bandG, heatGlow,\n      heaterBlock,',
+            also: ['      bandG,   // over the bubbles', '      // over the bubbles'] },
+  truth:  { file: W, from: 'bdSgPress: function (s) { return dP(IN(s).steam_pressure); }', to: 'bdSgPress: function (s) { return dP(s.true_state.steam_pressure_mpa); }' },
+  label:  { file: W, from: '    imsgt8z606k: 1,', to: '' },
+  crowd:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'x: brx + 5, y: brY100 + 21', to: 'x: brx + 12, y: brY100 + 6' },
+  button: { file: A, from: 'rate = service.running ? service.timeAcceleration : 0', to: 'rate = window.__pressed || 0' },
+  sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
+  cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 20px; line-height: 20px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' }
+};
+var J = INJ ? INJECTS[INJ] : null;
+if (INJ && (!J || fs.readFileSync(path.join(ROOT, J.file), 'utf8').indexOf(J.from) < 0)) { console.error('--inject=' + INJ + ': unknown, or its anchor is gone. Re-point it.'); process.exit(2); }
+var nPass = 0, nFail = 0;
+function ck(name, ok, note) { if (ok) nPass++; else nFail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (note ? '  — ' + note : '')); }
+var MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json' };
+function serve() {
+  return new Promise(function (res) {
+    var s = http.createServer(function (q, r) {
+      var u = decodeURIComponent(q.url.split('?')[0]), fp = path.join(ROOT, u);
+      if (!fp.startsWith(ROOT) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) { r.writeHead(404); r.end(); return; }
+      r.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' });
+      if (J && u === J.file) { var t = fs.readFileSync(fp, 'utf8').replace(J.from, J.to); if (J.also) t = t.replace(J.also[0], J.also[1]); r.end(t); return; }
+      r.end(fs.readFileSync(fp));
+    });
+    s.listen(0, '127.0.0.1', function () { res(s); });
+  });
+}
+var TOOLKIT = function () {
+  window.__p = {
+    svc: function () { return RD.__dev.service(); },
+    snap: function () { return JSON.parse(JSON.stringify(RD.PwrBoard.lastSnapshot())); },
+    txt: function (id) { var e = document.querySelector('[data-item="' + id + '"]'); return e ? e.textContent.trim() : null; },
+    frame: function () {
+      var f = document.getElementById('warpFrame'), t = document.getElementById('warpFrameTab'), s = window.__p.svc(), hit = [];
+      var r = t.getBoundingClientRect(), cs = getComputedStyle(f), on = cs.display !== 'none';
+      if (on) [].forEach.call(document.querySelectorAll('[data-item], button, input, .alarm-tile, #clock, #ffRate'), function (e) {
+        var q = e.getBoundingClientRect(), bw = parseFloat(cs.borderTopWidth); if (!q.width || !q.height) return;
+        if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) hit.push('tab/' + (e.getAttribute('data-item') || e.id || e.className));
+        if (q.left < bw - 0.5 || q.top < bw - 0.5 || q.right > innerWidth - bw + 0.5 || q.bottom > innerHeight - bw + 0.5) hit.push('edge/' + (e.getAttribute('data-item') || e.id || e.className));
+      });
+      return { on: on, text: t.textContent, rate: s.timeAcceleration, running: s.running, hit: hit, anim: cs.animationName + '/' + getComputedStyle(t).animationName,
+        pe: cs.pointerEvents, w: parseFloat(cs.borderTopWidth), wide: f.getBoundingClientRect().width === innerWidth };
+    }
+  };
+};
+(async function () {
+  var server = await serve(), base = 'http://127.0.0.1:' + server.address().port + '/ui/shell.html?engine=pwr2&dev=1';
+  var browser = await require('playwright').chromium.launch({ headless: true });
+  try {
+    for (var vp of [[1600, 1000], [1366, 768]]) {
+      var at = vp.join('x') + ': ';
+      var ctx = await browser.newContext({ viewport: { width: vp[0], height: vp[1] }, reducedMotion: 'reduce' });
+      var page = await ctx.newPage(), errs = [];
+      page.on('pageerror', function (e) { errs.push(e.message); });
+      await page.goto(base); await page.waitForSelector('#mainMenuBtn'); await page.waitForTimeout(800);
+      if (await page.isVisible('#missionOverlay')) await page.click('#missionClose');
+      await page.evaluate(TOOLKIT);
+
+      /* ---- 4. the pressurizer band over the bubbles */
+      await page.evaluate(function () { var s = window.__p.svc(); s.handleCommand({ action: 'set_heater', power_pct: 100 }); s.advanceCycles(5); });
+      await page.waitForTimeout(700);
+      await page.evaluate(function () { window.__p.svc().pause ? window.__p.svc().pause() : window.__p.svc().stop(); });
+      await page.waitForTimeout(300);
+      var clip = await page.evaluate(function () {
+        var v = document.getElementById('pausedVeil'); if (v) v.style.display = 'none';
+        var g = document.querySelector('[data-role="pzr-normal"]'), n = g.getBBox(), r = g.getBoundingClientRect();
+        var cs = [].filter.call(g.ownerSVGElement.querySelectorAll('circle'), function (c) { return /pzrBubble/.test(c.style.animation); });
+        window.__bub = cs;
+        cs.forEach(function (c, i) { c.style.animation = 'none'; c.setAttribute('cx', n.x + (i * 11.3) % n.width); c.setAttribute('cy', n.y + (i * 17.7) % n.height); c.style.visibility = 'hidden'; });
+        return { n: cs.length, x: r.x, y: r.y, width: r.width, height: r.height };
+      });
+      var nb = clip.n; delete clip.n;
+      var bare = (await page.screenshot({ clip: clip })).toString('base64');
+      await page.evaluate(function () { window.__bub.forEach(function (c) { c.style.visibility = ''; }); });
+      var busy = (await page.screenshot({ clip: clip })).toString('base64');
+      var px = await page.evaluate(async function (im) {
+        async function data(b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; }
+        var a = await data(im[0]), b = await data(im[1]), ink = 0, moved = 0, bub = 0;
+        for (var k = 0; k < a.length; k += 4) {
+          var d = Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]);
+          if (d > 60) bub++;
+          if (a[k] > 170 && a[k + 1] > 190 && a[k + 2] > 200) { ink++; if (d > 24) moved++; }   /* a digit's own light pixels */
+        }
+        return { ink: ink, moved: moved, bub: bub };
+      }, [bare, busy]);
+      ck(at + 'the pressurizer band\'s digits are untouched by bubbles parked on them, and the bubbles are still drawn',
+        nb > 20 && px.ink > 15 && px.moved === 0 && px.bub > 30, nb + ' bubbles, ' + JSON.stringify(px));
+      await page.evaluate(function () { var v = document.getElementById('pausedVeil'); if (v) v.style.display = ''; });
+
+      /* ---- 5. the two readings inside the steam generator (the clock is still stopped) */
+      var sg = await page.evaluate(function () {
+        function put(p, tr, alarm) {
+          var s = window.__p.snap(); if (!window.__p.base) window.__p.base = s; s = JSON.parse(JSON.stringify(window.__p.base));
+          s.metadata.sim_time += 1e5 * (window.__p.k = (window.__p.k || 0) + 1);
+          if (p != null) s.instruments.steam_pressure = p;
+          if (tr != null) { s.true_state.steam_pressure_mpa = tr; if ('steam_pressure' in s.true_state) s.true_state.steam_pressure = tr; }
+          (s.alarms || []).forEach(function (a) { a.state = alarm && a.id === 'sg_press_high' ? 'active_unacknowledged' : 'clear'; });
+          RD.PwrBoard.render(s);
+          return [window.__p.txt('imsgt98wjjc'), window.__p.txt('bdSgPress'), window.__p.txt('imrr1gwi93j')];
+        }
+        function rects(alarm) {
+          var root = document.querySelector('[data-item="steamGenerator"]').getBoundingClientRect(), svg = document.querySelector('[data-item="steamGenerator"] svg'), out = [], bs = {};
+          ['imsgt98wjjc', 'bdSgPress'].forEach(function (id) {
+            var e = document.querySelector('[data-item="' + id + '"]'), g = document.createRange(); if (!e) { out.push(id + ' missing'); return; }
+            g.selectNodeContents(e); var r = bs[id] = g.getBoundingClientRect(), cue = getComputedStyle(e).outlineStyle !== 'none' ? e.getBoundingClientRect() : r;
+            if (cue.left < root.left || cue.right > root.right || cue.top < root.top || cue.bottom > root.bottom) out.push(id + ' outside the vessel');
+            if (r.height < 9) out.push(id + ' ' + r.height.toFixed(1) + ' px tall');
+            [].forEach.call(svg.querySelectorAll('[data-sg-nr-bracket] *'), function (m) {
+              var q = m.getBoundingClientRect();
+              if (q.left < cue.right - 0.5 && q.right > cue.left + 0.5 && q.top < cue.bottom - 1 && q.bottom > cue.top + 1) out.push(id + (alarm ? ' (HI in)' : '') + ' over the level mark "' + m.textContent + '"');
+            });
+          });
+          if (bs.bdSgPress && !(bs.bdSgPress.top >= bs.imsgt98wjjc.top + 6)) out.push('pressure is not under the temperature');
+          return out;
+        }
+        var o = { a: put(5.65), hi: put(7.2), tr: put(5.65, 7.2) };
+        o.box = rects(false); put(7.45, null, true); o.boxHi = rects(true); put(5.65);
+        o.label = [].some.call(document.querySelectorAll('.pwr-board-stage [data-item]'), function (e) { return /SG TEMP/.test(e.textContent) && !e.querySelector('[data-item]'); });
+        return o;
+      });
+      ck(at + 'SG temperature and pressure read the instrument, in °F and psi, and the pressure equals the SG PRESS tile',
+        /^521 °?F$/.test(sg.a[0]) && /^819 psi$/.test(sg.a[1]) && sg.a[1] === sg.a[2] && sg.hi[0] !== sg.a[0] && sg.hi[1] !== sg.a[1] && sg.hi[1] === sg.hi[2] && sg.tr.join() === sg.a.join(),
+        JSON.stringify([sg.a, sg.hi, sg.tr]));
+      ck(at + 'both sit inside the vessel, pressure under temperature, clear of the level marks, with SG PRESS HI in and out; no SG TEMP caption',
+        !sg.box.length && !sg.boxHi.length && !sg.label, sg.box.concat(sg.boxHi).join('; ') + (sg.label ? ' caption still drawn' : ''));
+      var names = [];
+      for (var id of ['imsgt98wjjc', 'bdSgPress']) {
+        var bb = await page.locator('[data-item="' + id + '"]').boundingBox();
+        await page.mouse.move(5, 300); await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 3 }); await page.waitForTimeout(150);
+        names.push(await page.textContent('#scanner'));
+      }
+      ck(at + 'hovering each names it in full in the Scanner', /^Steam Generator \(SG\) Temperature/.test(names[0].trim()) && /^Steam Generator \(SG\) Pressure/.test(names[1].trim()), names.map(function (n) { return n.trim().slice(0, 40); }).join(' | '));
+
+      /* ---- 6. the time warp frame */
+      await page.evaluate(function () { document.getElementById('playBtn').click(); }); await page.waitForTimeout(500);
+      async function press(v) {
+        await page.evaluate(function (v) { window.__pressed = v; }, v);   /* read by --inject=button only */
+        await page.evaluate(function (v) { document.querySelector('#speed [data-speed="' + v + '"]').click(); }, v); await page.waitForTimeout(600);
+        return page.evaluate(function () { return window.__p.frame(); });
+      }
+      var f60 = await press(60), f600 = await press(600), f3600 = await press(3600);
+      ck(at + 'no frame at 60x; at 600x and 3600x a frame round the page names the rate',
+        !f60.on && f60.rate === 60 && f600.on && f600.rate === 600 && f600.text === 'TIME WARP 600×' && f3600.on && f3600.text === 'TIME WARP 3600×' && f600.wide && f600.w >= 4, JSON.stringify([f60.on, f600.text, f3600.text]));
+      ck(at + 'it covers no reading, control or alarm, takes no clicks and does not move', f600.hit.length === 0 && f600.pe === 'none' && f600.anim === 'none/none', JSON.stringify([f600.hit.slice(0, 4), f600.pe, f600.anim]));
+      await page.click('#playBtn'); await page.waitForTimeout(300);
+      var fP = await page.evaluate(function () { return window.__p.frame(); });
+      ck(at + 'a pause takes it away', !fP.running && !fP.on, JSON.stringify(fP));
+      await page.click('#playBtn'); await page.waitForTimeout(400);
+      var f2 = await press(600);
+      /* the drop is the plant's own: a reactor coolant pump trip. The frame is read on the first
+       * painted frame after it. */
+      var drop = await page.evaluate(function () {
+        return new Promise(function (res) {
+          var s = window.__p.svc(), t0 = performance.now(), was = !document.getElementById('warpFrame').hidden;
+          s.handleCommand({ action: 'inject_failure', failure_id: 'rcp_trip' });
+          (function poll() {
+            if (s.timeAcceleration < 600) { requestAnimationFrame(function () { requestAnimationFrame(function () { res({ was: was, rate: s.timeAcceleration, frame: window.__p.frame() }); }); }); return; }
+            if (performance.now() - t0 > 20000) { res({ timeout: true, rate: s.timeAcceleration, was: was, frame: window.__p.frame() }); return; }
+            setTimeout(poll, 4);
+          })();
+        });
+      });
+      ck(at + 'a WARP drop on a plant event takes it away within two painted frames', f2.on && drop.was && !drop.timeout && drop.rate < 600 && !drop.frame.on, JSON.stringify(drop));
+      /* refused: the button is pressed, the clock is not in WARP */
+      await page.evaluate(function () { window.__p.svc().handleCommand({ action: 'scram' }); }); await page.waitForTimeout(700);
+      await page.evaluate(function () { var s = window.__p.svc(); s._warpBlocked = function () { return 'plant in transient'; }; });
+      var fR = await press(600);
+      ck(at + 'WARP pressed and refused: the clock is not at 600x and there is no frame', fR.rate < 600 && !fR.on, JSON.stringify([fR.rate, fR.on, fR.text]));
+      ck(at + 'no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));
+      await ctx.close();
+    }
+  } finally { await browser.close(); server.close(); }
+  console.log('\n' + nPass + ' passed, ' + nFail + ' failed');
+  if (INJ) { console.log(nFail ? 'inject=' + INJ + ' CAUGHT' : 'inject=' + INJ + ' NOT CAUGHT'); process.exit(nFail ? 0 : 1); }
+  process.exit(nFail ? 1 : 0);
+})().catch(function (e) { console.error(e); process.exit(2); });

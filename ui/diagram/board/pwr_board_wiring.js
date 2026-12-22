@@ -167,6 +167,7 @@
     imrppyp0wfo: 'press', imrqzuhzre3: 'vac',    ims3xp168iy: 'vac',   imrr1gwi93j: 'press',
     imrr1hecwq7: 'temp',  imrr4fnxhlc: 'temp',   imrr4g29a7c: 'temp',  imrsgch20pv: 'temp',
     imrsgkz4lq0: 'flow',  ims31ngjkf8: 'flow',   ims3wm0d0bu: 'flow',
+    bdSgPress: 'press',
     imsgt98wjjc: 'temp',  /* SG sat temp — same family as its sibling imrr1hecwq7 */
     bdPrtPress: 'press'   /* relief tank pressure, GAUGE — its formatter names 'psig' itself (a gauge, not the board's absolute 'psi') */
   };
@@ -1202,6 +1203,11 @@
     { id: 'bdCtmtLbl', kind: 'text', name: '', left: 663, top: 417, text: 'CONTAINMENT', fontSize: 10, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdCtmtPress', kind: 'value', name: 'CONTAINMENT PRESSURE  ·  sim: in.containment_pressure MPa abs → psig',
       left: 748, top: 433, value: '0.0', unit: 'psig', color: '#5aad7c', fontSize: 12 },
+    /* SG PRESSURE INSIDE THE STEAM GENERATOR, under the temperature (owner, 2026-12-22: "Add a SG presure indication inside
+     * the SG under the temp."). A second drawing of SG PRESS on the steam dump card, which stays: the walkthroughs name it.
+     * Both sit in the steam dome, between the steam nozzle and the narrow-range 100 tick, above the bubbles. */
+    { id: 'bdSgPress', kind: 'value', name: 'SG pressure inside the vessel  ·  sim: in.steam_pressure MPa→psi',
+      left: 1088, top: 304, value: '820', unit: 'psi', color: '#5aad7c', fontSize: 15, rAnchor: true },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -1899,6 +1905,7 @@
     imrqzuhzre3: function (s) { return dV(IN(s).condenser_vacuum); },  // condenser vacuum (mimic)
     ims3xp168iy: function (s) { return dV(IN(s).condenser_vacuum); },  // condenser vacuum (cooling card)
     imrr1gwi93j: function (s) { return dP(IN(s).steam_pressure); },  // SG pressure
+    bdSgPress: function (s) { return dP(IN(s).steam_pressure); },    // the same channel, inside the vessel
     imrr1hecwq7: function (s) { return dT(satTempC(IN(s).steam_pressure)); },  // steam temp (sat)
     imrr4fnxhlc: function (s) { return dT(IN(s).thot); },  // T-hot
     imrr4g29a7c: function (s) { return dT(IN(s).tcold); },  // T-cold
@@ -4325,7 +4332,7 @@
     secondary: [
       'steamGenerator', 'imsgu622dld', 'imsgu024ehh' /* steam tees */, 'imrpp99kx2y' /* MSIV */, 'imrr45syy4v' /* TCV */,
       'turbineGenerator', 'imrprmm4u5q' /* steam dump valve */, 'condenser', 'coolingTower',
-      'imsgu6qi776', 'imsgujvh6iw' /* atmospheric dump */, 'imsgt98wjjc', 'imsgus30fl2', 'imsgt8z606k', 'imrr1hecwq7' /* steam temp */,
+      'imsgu6qi776', 'imsgujvh6iw' /* atmospheric dump */, 'imsgt98wjjc', 'bdSgPress' /* inside the SG */, 'imrr1hecwq7' /* steam temp */,
       'imsgt8to27x', 'imrr1gttt2l', 'imsgupfprkp', 'ims31ngjkf8' /* steam flow */, 'imsgunuyvon', 'imsguptyg16', 'imrqzuhzre3',
       'imro8k5pzem' /* TURBINE-GENERATOR card */, 'imrop5ouw7h' /* STEAM DUMP card */, 'imsgt1ebv1d' /* ATMOS DUMP card */,
       'ims3v3lpw5v' /* CONDENSER COOLING card */,
@@ -4917,6 +4924,10 @@
   // the 1/M plot are both written against. Two readouts for one fact is DESIGN_CRITERIA Q4.
   // PERIOD takes the vacated slot (see EXTRA_ITEMS) rather than leaving a hole.
   var DOC_REMOVE = {
+    /* The SG TEMP caption and its box (owner, 2026-12-22: "move the SG TEMP gauge to inside the SG without the "SG TEMP"
+     * label."). The value moves into the vessel (DOC_PATCHES). */
+    imsgt8z606k: 1,    // "SG TEMP" caption
+    imsgus30fl2: 1,    // its box
     /* THE TURBINE RPM ROW (OWNER, 2026-12-18: "Do we need Rpm?  We could drop it", on the RATE box taking the
      * card's last row — "Where you proposed we put the rate limit is where the turbine rpm is."). Its label and
      * value leave the TURBINE-GENERATOR card; the rows below LOAD move down into the room (RATE_ROW_TOPS). The
@@ -5494,6 +5505,7 @@
       imrqr8ecji6: { props: { width: 116, top: 232, height: 40, fontSize: 15 } },   // 2026-12-19 CI 50530499141: 38 px / 16 px left the label's text box 0.6 px past the border at 1366x768 on CI's Linux font (Mac: 0.9-2.1 px inside)
       /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
       imrr1gwi93j: { props: { top: 422 } },
+      imsgt98wjjc: { props: { left: 1088, top: 285 } },   // inside the SG, over bdSgPress (owner, 2026-12-22)
       imrpk3wvydp: { props: { top: 275, height: 85 } },
       imrpny66npx: { props: { top: 275, height: 85 } },
       imrpk6qzjq8: { props: { top: 297, height: 27 } },

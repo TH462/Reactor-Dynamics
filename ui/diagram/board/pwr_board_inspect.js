@@ -749,6 +749,10 @@
       'About 819 psi (5.65 MPa) at full power. It rises when steam demand falls (a turbine trip bottles the ' +
       'generator) and falls when demand exceeds boiling. Its saturation temperature sets how much heat ' +
       'the primary can dump into it.', CI, '9.1'),
+    bdSgPress: e('Steam Generator (SG) Pressure',
+      'Pressure of the steam in the generator, the same reading as SG PRESS on the STEAM DUMP card.',
+      'About 819 psi (5.65 MPa) at full power. The temperature above it is the boiling point at this pressure, so ' +
+      'the two always move together.', CI, '9.1'),
     imrr1hecwq7: e('Steam Temperature',
       'Saturation temperature at Steam Generator (SG) pressure — what the secondary side is boiling at.',
       'Not an independent measurement: on a boiling secondary side, temperature and pressure are one ' +
@@ -973,7 +977,7 @@
       'Steam admitted to the turbine, as a percentage of rated flow.',
       'Follows the turbine control valve. It falls to zero on a turbine trip or an isolation, ' +
       'while total generator output can still be leaving through the dumps.', CI, '12.3'),
-    imsgt98wjjc: e('Steam Temperature',
+    imsgt98wjjc: e('Steam Generator (SG) Temperature',
       'Saturation temperature of the steam in the generator.',
       'Derived from steam pressure — the secondary is saturated, so pressure and temperature ' +
       'are one measurement in two units. Watching it fall is watching a cooldown happen.', CI, '8.2'),
@@ -1237,8 +1241,6 @@
     // Captions and their surrounds from the 2026-08-05 diagram — each inspects as the
     // reading it labels, so hovering the word explains the number (#371).
     imsgt6tl11c: 'imsgt6qmdgx',         // "PZR SPRAY"
-    imsgt8z606k: 'imsgt98wjjc',         // "SG TEMP"
-    imsgus30fl2: 'imsgt98wjjc',         // the SG TEMP readout's surround
     imrr1gttt2l: 'imsgupfprkp',         // "STEAM"
     imsgt8to27x: 'imsgupfprkp',         // its surround
     imsgurhunn9: 'imrsgch20pv',         // "PORV" caption beside the relief-line temperature
