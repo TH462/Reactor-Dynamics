@@ -551,6 +551,8 @@
        * `scramArmed` is per-RUN and does ride the save (a rewind is not a new run, same rule as
        * `precondSaid`). `scramSeen` is recomputed every tick and latches nothing. */
       cwResetC: meta && meta.cw_reset_c != null ? meta.cw_reset_c : null,   // #968 — the service moved the cooling water at the start; said until the player's first check-off
+      cwSettleT: meta && meta.cw_reset_c != null && meta.cw_reset_t != null ? meta.cw_reset_t + CW_SETTLE_S : null,   // the prerequisites wait for OUTPUT to follow until this sim time
+      cwFollows: !(meta && meta.cw_reset_mwe < CW_OUTPUT_MIN_MWE),   // false: there was no OUTPUT to follow the water
       scramExempt: InstructorLayer.legScriptsScram(proc),
       scramArmed: false,   // this run has seen the plant NOT tripped at least once
       scramSeen: false,    // the notice is standing RIGHT NOW (published as `trip_notice`)
@@ -565,11 +567,34 @@
     };
   };
 
-  InstructorLayer.cwResetText = function (c) {
+  var CW_SETTLE_S = 60;         // #968: OUTPUT is within 0.2 MWe of its new value 60 s after the inlet moves
+  var CW_OUTPUT_MIN_MWE = 5;    // below this the water moves OUTPUT by under half a megawatt: nothing to explain
+
+  function cwF(c) { return Math.round(c * 9 / 5 + 32) + ' °F'; }
+  InstructorLayer.cwResetText = function (c, follows) {
     if (c == null) return null;
-    var f = Math.round(c * 9 / 5 + 32) + ' °F';
-    return { learning: 'The cooling water (CW INLET TEMP) was set back to ' + f + ' for this walkthrough. OUTPUT takes about a minute to follow.',
-             industry: 'CW INLET TEMP reset to ' + f + ' for this walkthrough. OUTPUT follows in about a minute.' };
+    return { learning: 'The cooling water (CW INLET TEMP) was set back to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT takes about a minute to follow.' : ''),
+             industry: 'CW INLET TEMP was reset to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT follows in about a minute.' : '') };
+  };
+
+  /* THE PLAYER MOVED THE WATER DURING THE RUN (#968): the same card line, while the step waits on an OUTPUT row that
+   * the water is holding away: warm and OUTPUT under the row, or cold and OUTPUT over it. A row still short for
+   * another reason on cold water is not the water's doing, so nothing is said. Recomputed, never latched or saved. */
+  InstructorLayer.prototype._cwOffText = function (c) {
+    var snap = this._lastSnapshot, cs = snap && snap.control_state, st = c.proc.steps[c.idx];
+    if (!cs || !st || typeof cs.cw_inlet_temp_c !== 'number' || typeof cs.cw_inlet_design_c !== 'number') return null;
+    var now = cwF(cs.cw_inlet_temp_c), want = cwF(cs.cw_inlet_design_c), warm = cs.cw_inlet_temp_c > cs.cw_inlet_design_c;
+    if (now === want) return null;
+    var rows = st.accs ? st.accs.filter(function (a, i) { return c.accsState && c.accsState[i] && !c.accsState[i].met; })
+                       : (st.acc && !c.accMetNow ? [st.acc] : []);
+    var held = rows.some(function (a) {
+      if (a.p !== 'mwe_output' || !(a.op === '~' || (warm && (a.op === '>=' || a.op === '>')))) return false;
+      var v = readParam(snap, a.p).value;
+      return v >= CW_OUTPUT_MIN_MWE && (warm ? v < a.v : v > a.v);
+    });
+    if (!held) return null;
+    var s = 'CW INLET TEMP is ' + now + ', so OUTPUT reads ' + (warm ? 'low' : 'high') + '. Set it to ' + want + '.';
+    return { learning: s, industry: s };
   };
 
   InstructorLayer.prototype.stopChecklist = function () {
@@ -1379,7 +1404,9 @@
     // same rule as step text. Nothing here blocks a command or a check-off —
     // *(OWNER RULING, 2026-08-06: selected "Warn, never block" from three options
     // put to him — a selection, not verbatim words)*.
-    if (c.proc.precond && c.proc.precond.length) {
+    /* #968: a start that moved the cooling water waits CW_SETTLE_S before this check. OUTPUT still reads the old water
+     * then (94.7 MWe from 85 degF), the banner is captured once, and it stood for the whole run as a false one. */
+    if (c.proc.precond && c.proc.precond.length && !(c.cwSettleT != null && simTime < c.cwSettleT)) {
       var pv = [], anyUnmet = false;
       for (var pi = 0; pi < c.proc.precond.length; pi++) {
         var pg = this._grade(snapshot, c.proc.precond[pi]);
@@ -1447,7 +1474,7 @@
         c.precondMsg = true;
         c.precondSaid = true;
         this.pendingMessage = {
-          learning: 'Before you lean on this walkthrough: the plant does not match one or more of its prerequisites — the walkthrough panel lists each one with what the plant actually reads. Nothing is blocked; the steps simply may not verify until the plant is where the procedure assumes.',
+          learning: 'This walkthrough may not work from here, because the plant does not match all of its starting conditions. The walkthrough panel lists each condition that is not met, with what the plant reads. No control is blocked, but some steps may not check off until the plant matches.',
           industry: 'WALKTHROUGH PRECONDITIONS NOT MET — see the walkthrough panel for the failed items.',
         };
       } else if (!anyUnmet && c.precondMsg) {
@@ -3923,8 +3950,10 @@
          * the card's render key; the instructor's comment is the other half. It changes NO
          * grading: `acc_met`, the per-row verdicts and the step index are untouched. */
         trip_notice: !!this.checklist.scramSeen,
-        /* #968 — the line for a start that put the cooling water back, in both registers, or null */
-        cw_reset_notice: this.checklist.complete ? null : InstructorLayer.cwResetText(this.checklist.cwResetC),
+        /* #968 — the cooling-water line in both registers, or null: the player's own change if the step waits on it, else
+         * the start that put the water back */
+        cw_reset_notice: this.checklist.complete ? null
+          : this._cwOffText(this.checklist) || InstructorLayer.cwResetText(this.checklist.cwResetC, this.checklist.cwFollows),
         /* #965 — the row the plant can no longer meet, and how many Rewind presses reach the step its `strand` names
          * (0 = unreachable). Verdicts only; the sentence stays in the pool (`strandNoticeMsg` builds it). */
         strand_notice: (function (self, c) {
@@ -4133,6 +4162,7 @@
          * reason `precond_said` does. Absent in an old save reads as false, which simply
          * re-arms on the first untripped broadcast — the conservative direction. */
         scram_armed: !!this.checklist.scramArmed,
+        cw_settle_t: this.checklist.cwSettleT, cw_follows: this.checklist.cwFollows,
         cw_reset_c: this.checklist.cwResetC,   // #968; absent in an older save reads null: nothing was moved
         /* WATCHDOG_SPEC §7 — each watch's state rides the checkpoint, so a Rewind or load forgets a break that came after the
          * restored moment. Absent in an older save: every watch unarmed, re-armed from the steps already done on the next tick. */
@@ -4199,6 +4229,7 @@
            * `scramSeen`/`scramMsg` are recomputed on the first tick after the load. */
           scramExempt: InstructorLayer.legScriptsScram(cproc),
           cwResetC: cs.cw_reset_c != null ? cs.cw_reset_c : null,
+          cwSettleT: cs.cw_settle_t != null ? cs.cw_settle_t : null, cwFollows: cs.cw_follows !== false,
           scramArmed: !!cs.scram_armed, scramSeen: false, scramMsg: false,
           watch: cs.watch ? JSON.parse(JSON.stringify(cs.watch)) : {},
         };

@@ -33,8 +33,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 - **MEASURED full stack, seed 42, LOAD 100:** 102.6 / 100.0 / 98.3 / 95.3 / 93.9 MWe at 35 / 50 / 60 / 77 / 85 °F (1.7 / 10 / 15.6 / 25 / 29.4 °C); reactor 99.6 % throughout. Half load at 85 °F: 47.0 MWe. 50 °F is bit-identical on six initial conditions, both plants, seeds 42 and 7.
 - **Walkthroughs from warm water, no reset, typical route, 77 and 85 °F:** raise power stranded at step 4 (at 85 °F it tripped there on low-low steam generator level), hold power at step 5, lower power at step 2, SG level tripped at step 4. Startup, shutdown and pressure control finished. With the reset to 50 °F at the start all seven finish.
-- **Air leak, largest, before / after:** dumps block 276 / 260 s, turbine trip 412 / 384 s; cut to 70 MWe 674 / 626 s; to 50 MWe 1024 / 937 s; cleared at 400 s held before, too late now.
+- **Air leak, largest, before / after:** dumps block 276 / 260 s, turbine trip 412 / 384 s; cut to 70 MWe 674 / 628 s; to 50 MWe 1024 / 939 s; cleared at 400 s held before, too late now.
 - **The 30 MWe row of the manual was wrong before this change too:** the reactor trips on low-low steam generator level at 1252 / 1246 s, with the vacuum at 21 inHg (71 kPa). The old "none in 1800 s" does not reproduce.
+- **Critic round 1.** Merging the ring solve (#929) moved no figure of the air leak or the load cuts, seeds 42 and 7: line for line the same as before the merge. The load cuts were 2 s off in the manual, from the earlier measurement.
+- **TRAP: a check read once at the start reads the plant before the start's own command has worked.** The reset to 50 °F needs a minute to reach OUTPUT, the prerequisite banner is captured on its first read, and hold power stood under a false "reads 94.7" for the whole run. The check now waits 60 s after a reset (`CW_SETTLE_S`), counted from the start and not from the card line, which the first check-off clears.
+- **The air half of the exhaust temperature had no test:** replacing `T_exh` with `T_cond` left every suite green. At 300 s into the largest leak the vacuum's saturation temperature is about 14 °C (25 °F) above the shell's.
 
 ## Session log — 2026-12-22-develop-e (lane/solve, #929: the refill cure)
 
