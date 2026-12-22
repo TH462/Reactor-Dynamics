@@ -324,16 +324,16 @@ That is why *"is the hot leg above the cold leg?"* is a live question after a tr
 
 ### 5.3 Heat transfer, and the four ways it degrades
 
-Fuel-to-coolant heat transfer is a single coefficient that **collapses** under three conditions, and coolant-to-SG heat transfer under a fourth:
+Three conditions weaken fuel-to-coolant heat transfer, and a fourth weakens coolant-to-SG heat transfer:
 
 | Degradation | Trigger | Effect |
 |---|---|---|
-| **DNB** | Hot-leg (core exit) subcooling falls to 14.4 °F (8 °C) | Fuel→coolant coefficient drops by more than 10× |
+| **Low flow or boiling** | Coolant flow falls, or steam forms in the core | The coefficient falls smoothly. Measured: 4.3 times lower at 16 % flow with the core boiling |
 | **Core uncovery** | Inventory below 50 % | Coefficient falls toward zero, proportionally |
 | **Partial uncovery** | Inventory between 70 % and 50 % | The exposed-cladding node heats (§5.5) |
 | **SG tube-bundle dryout** | Wide-range SG level below 30 % | Coolant→SG heat transfer falls to a small steam-side residual |
 
-**DNB is judged at the core exit, not at Tavg.** That is what makes it reachable at power during a steam-line break or a loss of flow, where the bulk average never approaches saturation.
+**This plant does not model departure from nucleate boiling (DNB).** In a real core, a rod that makes too much heat for the flow around it can be blanketed by steam and overheat. This plant has one average fuel rod and no heat-flux limit, so a loss of flow warms the cladding only a little: with the coolant pump tripped and the reactor failing to trip, it peaks at **708 °F (375.6 °C)**, up from **655 °F (346.1 °C)** at full power. Checked against published critical-heat-flux tables, the hottest rod of a core this lightly loaded would stay out of DNB in that accident too. The low-flow and overtemperature ΔT trips are here because real plants have them; on this plant you will not see the damage they prevent.
 
 **The dry steam generator is the TMI mechanism, and it depletes.** A freshly dried bundle keeps a small residual conductance (film moisture, steam-side convection). If it stays dry **and unfed**, that residual itself decays away over about 5 minutes — a sustained total loss of feed genuinely loses the heat sink. Any feedwater at all, main or auxiliary, rewets the bundle in about 45 seconds. This is why a *recoverable* loss of main feed with AFW running transits a dry SG without consequence, while the same dip with AFW blocked repressurises the primary to the PORV.
 
@@ -536,7 +536,7 @@ five minutes (61.6 % to 51.2 % from full power, measured 2026-12-14).
 | Void | Cause | Where it bites |
 |---|---|---|
 | **Inventory-driven** (`primary_void_fraction`) | Bulk reaches saturation as inventory is lost — post-scram, low power | The pressurizer saturation pull and the **TMI level deception** |
-| **Flux-driven** (`core_void_fraction`) | Core exit passes saturation at full inventory — steam-line break, loss of flow at power | The **DNB heat-transfer collapse** |
+| **Flux-driven** (`core_void_fraction`) | Core exit passes saturation at full inventory — steam-line break, loss of flow at power | Weaker cooling of the fuel (§5.3) |
 
 These are separate states with separate calibrations on purpose. Combining them would let the flux term corrupt the TMI pressurizer deception.
 

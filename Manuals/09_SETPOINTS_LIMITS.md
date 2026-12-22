@@ -268,7 +268,6 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 | Fuel cladding damage | **2192 °F (1200 °C)** | Fission-product release begins (model) |
 | Fuel melt | **5072 °F (2800 °C)** | Core melt (model) |
 | Core uncovery heat-transfer collapse | Inventory &lt; **~50 %** | Fuel-to-coolant coupling degrades |
-| DNB entry (hot-leg subcooling) | **~14.4 °F** (8 °C) margin | Heat transfer degrades toward DNB regime |
 
 ---
 

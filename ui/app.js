@@ -1043,15 +1043,15 @@
               var d = t.t_core_exit_c - t.tavg_c;
               return d > 50 ? 'q-alarm' : d > 5 ? 'q-caution' : 'q-ok';
             } },
-          // MEASURED: on a covered core `stepCladding` floors the hot node at the
+          // RETIRED ENGINE (PWR2 MEASURED 2026-12-22: clad 655 °F, fuel 1296 °F at HFP): `stepCladding` floored the hot node at the
           // fuel temperature, so clad == fuel at power (both 693 °C / 1280 °F at
           // HFP) and sits far above the hot leg — a "clad above coolant" rule
           // cautions the whole time. The node only SEPARATES from the fuel once
           // uncovery starts (#213), which is the state worth marking; the alarm
           // step is checkDamage's own criterion, fuel_damage_c.
           { k: 'Peak clad temp', ser: 'clad_temp',
-            hint: 'the hottest fuel cladding temperature in the core, at the top of the hot channel.',
-            detail: 'While the core is covered the cladding sits at the fuel temperature and this tracks it. Once the water level falls below the top of the core the uncovered part is cooled by steam instead of water, the cladding separates from the fuel node and runs away upward. This is the number core damage is judged on, because damage is local before it is average.',     v: function (t) { return dispT(t.clad_temp_c); },
+            hint: 'the fuel cladding temperature: the core average while covered, the hottest part once the core uncovers.',
+            detail: 'While the core is covered the water keeps the cladding far cooler than the fuel inside it. Once the water level falls below the top of the core the uncovered part is cooled by steam instead of water, and its cladding heats up fast. This is the number core damage is judged on, because damage is local before it is average.',     v: function (t) { return dispT(t.clad_temp_c); },
             cls: function (t) { return t.clad_temp_c >= fuelDamageC() ? 'q-alarm' : t.clad_temp_c > t.fuel_temp_c + 1 ? 'q-caution' : 'q-ok'; } },
           /* #520 — bound to the `core_sh` series above by `ser:`. That binding is what makes it
            * REACHABLE: run_inspect counts a true-state-only series as reachable only if a physics
