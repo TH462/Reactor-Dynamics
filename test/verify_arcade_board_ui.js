@@ -35,6 +35,7 @@ var PATCH = {
   row_ungated:      ['index.html', '<div class="row" data-flag="pwr_arcade">', '<div class="row">', ['1a']],
   row_wrong_link:   ['index.html', '<a href="ui/arcade.html">Open the Arcade PWR</a>', '<a href="test_pwr_arcade.html">Open the Arcade PWR</a>', ['1b']],
   gauge_truth:      [B, "read: function (i) { return i.power_pct; } },", "read: function (i) { return last.true_state.power_pct + 7; } },", ['1c']],
+  feed_ring_grey:   [B, 'coldVoid: 0, feedC: FEED_C };', 'coldVoid: 0 };', ['1d']],
   slider_no_send:   [B, 'function commit(v) { held = { v: v, t: Date.now() }; draw(v); sp.send(v); }', 'function commit(v) { held = { v: v, t: Date.now() }; draw(v); }', ['2a', '2b', '2e', '2f']],
   feed_man_dead:    [B, "else cmd({ action: 'set_feedwater_flow', pct: Math.round((last && IN(last).feed_flow_pct) || 100) });", 'else {}', ['2c']],
   feed_auto_dead:   [B, "if (b.getAttribute('data-feed') === 'auto') cmd({ action: 'set_feed_coupled', coupled: true });", "if (b.getAttribute('data-feed') === 'auto') {}", ['2c']],
@@ -127,6 +128,12 @@ function helpers() {
     return { tiles: document.querySelectorAll('#gauges .g-tile').length, plant: s && s.metadata.plant_id, t: s && s.metadata.sim_time, comps: document.querySelectorAll('#boardHost [data-comp], #boardHost .pwr-board-stage > *').length }; });
   ck('1b', 'preview: the landing row links ui/arcade.html; the board loads with six gauges on plant pwr_arcade and the clock running',
      link === 'ui/arcade.html' && pre.tiles === 6 && pre.plant === 'pwr_arcade' && pre.t > 0.5 && pre.comps > 5, 'link ' + link + ', ' + JSON.stringify(pre));
+  var fr = await p.evaluate(function () {
+    var ring = document.querySelector('[data-item="steamGenerator"] [data-role="sg-feed-ring"]').getAttribute('fill'), q = document.querySelector('[data-item="steamGenerator"] [data-port="fw-in"]').getBoundingClientRect();
+    var at = [].filter.call(document.querySelectorAll('.pwr-board-stage > svg polyline'), function (e) { var r = e.getBoundingClientRect(); return !e.hasAttribute('data-dash-cyc') && q.x > r.left - 14 && q.x < r.right + 14 && q.y > r.top - 6 && q.y < r.bottom + 6; }).map(function (e) { return e.getAttribute('stroke'); });
+    return { ring: ring, pipe: at, plate: !!document.querySelector('[data-role="sg-plate"]') }; });
+  ck('1d', 'the steam generator\'s feed ring is the colour of the feed pipe that joins it, and no empty reading plate stands in the dome',
+     fr.pipe.indexOf(fr.ring) >= 0 && !fr.plate, JSON.stringify(fr));
   /* HR1: the power gauge shows the INSTRUMENT. Bias the instrument by +5 % in the engine's own instrument path and
    * the tile must follow; truth stays at 100 %. */
   var hr1 = await p.evaluate(function () { __T.fresh(); __T.adv(2); var s = __T.svc(), E = s.engine.E;
