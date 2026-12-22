@@ -347,7 +347,7 @@ function runSuite(C, rec, quiet) {
     var kW = -12000, was = C.internalEnergy(y), T = W.T_sat(0.5) - 60;
     var r = C.step(y, 0.02, { flows: fl, heats: { n1: kW }, exchanges: [{ node: 'n1', kW: kW, T_c: T, G_kW_per_K: G }],
                               ring: { ids: ids, mdot: paid ? 2 : 100 } });
-    return { r: r, off: C.internalEnergy(y) - was - kW * 0.02 - owed, owed: owed };
+    return { r: r, off: C.internalEnergy(y) - was - (kW * 0.02 - (r.refused_kJ ? r.refused_kJ[0] : 0)) - owed, owed: owed };
   }
   var bPaid = ringBooks(true, 330), bOwed = ringBooks(false, 330);
   ckT('the ring solve keeps its energy: after another, and after a plain step whose flows still owe theirs (#929)',
@@ -361,6 +361,35 @@ function runSuite(C, rec, quiet) {
   ckT('...and `residual` is the miss of the state it left, not of a projection from the wrong pressure',
       Math.abs(rOn.r.residual - rOn.miss) < 1e-6 && Math.abs(rOff.r.residual - rOff.miss) < 1e-6,
       rOff.r.residual.toExponential(3) + ' reported, ' + rOff.miss.toExponential(3) + ' true');
+  /* A KILOGRAM OF STEAM BETWEEN TWO BODIES (critic round 1, H1): a metal wall at 401 degF (205 degC) and a generator at
+   * 509 (265), each able to carry far more in a step than the steam can hold. One step, started on the hot body and
+   * started on the cold one. The steam has no memory of its own at that stiffness, so both must end at the same place,
+   * between the two bodies. And a duty has one value: what the ring, its metal and the caller's body hold
+   * together may change only by the last step's owed flows. */
+  function betweenBodies(T0, ringOn) {
+    var ids = ['n0', 'n1', 'n2', 'n3'], y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 },
+      { id: 'n1', V: 0.5, h: W.h_v(T0, 0.5), wall: { M_kg: 2e4, cp: 0.5, k: 45, A_m2: 1200, t_m: 0.001, lumps: 1 } },
+      { id: 'n2', V: 0.3, h: 2760 }, { id: 'n3', V: 20, h: 2760 }], P: 0.5 });
+    y.nodes[1].wall.T[0] = 205;
+    var G = 1500, kW = G * (265 - VT.T_from_h(y.nodes[1].h, 0.5)), q = [0.5, 0.5, 100, 0.5], owed = 0;
+    if (ringOn) y.ringPaid = true;
+    var fl = q.map(function (v, i) {
+      if (!ringOn) owed += 0.02 * v * (y.nodes[i].h - y.nodes[(i + 1) % 4].h);
+      return { from: ids[i], to: ids[(i + 1) % 4], mdot: v }; });
+    var g = { flows: ringOn ? fl : [], heats: { n1: kW }, exchanges: [{ node: 'n1', kW: kW, T_c: 265, G_kW_per_K: G }], flowFrac: 0.1 };
+    if (ringOn) { g.ring = { ids: ids, mdot: 0.5 }; g.sources = [{ node: 'n2', mdot: 40, h: 130 }]; }
+    var was = C.internalEnergy(y), Tw = y.nodes[1].wall.T[0], rr = C.step(y, 0.02, g), back = rr.refused_kJ ? rr.refused_kJ[0] || 0 : 0;
+    return { r: rr, h: y.nodes[1].h, T: VT.T_from_h(y.nodes[1].h, y.P), back: back, dTw: y.nodes[1].wall.T[0] - Tw,
+             off: C.internalEnergy(y) - was - (kW * 0.02 - back) - (ringOn ? 40 * 0.02 * 130 : 0) };
+  }
+  var bHot = betweenBodies(262, true), bCold = betweenBodies(208, true), pCold = betweenBodies(208, false), pHot = betweenBodies(262, false);
+  ckT('...and a kilogram of steam between a hot body and a cold one settles between them, wherever it started (#929)',
+      bHot.r.ringSolved && bCold.r.ringSolved && Math.abs(bHot.T - bCold.T) < 6 && [bHot, bCold].every(function (b) { return b.T > 206 && b.T < 264; }),
+      (bHot.T * 1.8 + 32).toFixed(0) + ' degF started hot, ' + (bCold.T * 1.8 + 32).toFixed(0) + ' started cold, bodies at 401 and 509');
+  ckT('...and a duty has one value: what the water did not take is back in the metal, or reported to the caller',
+      [bHot, bCold, pHot, pCold].every(function (b) { return Math.abs(b.off) < 60 && Math.abs(b.back) > 0; }) && pCold.r.limiterBound > 0 && !pCold.r.ringSolved,
+      'ring ' + bHot.off.toFixed(1) + ' / ' + bCold.off.toFixed(1) + ' kJ unaccounted, plain ' + pHot.off.toFixed(1) + ' / ' + pCold.off.toFixed(1) +
+      '; handed back to the caller ' + [bHot, bCold, pHot, pCold].map(function (b) { return b.back.toFixed(0); }).join(', '));
   /* a CLIFF. 145 psia (1.0 MPa), the ring running BACKWARD, one node of steam beside water: cold water condenses the steam, which
    * makes room for more, so past one pressure the node has no answer left but full and the total steps by 5 tonnes
    * inside the last bracket. No pressure closes that; the state adopted has to be mixed from the bracket's two ends. */
@@ -1002,7 +1031,11 @@ var MUTATIONS = [
   ['the last plain step\'s flows are never settled', 'if (!carried) ringOwed();', ''],
   ['a ring solve\'s own flows are carried a second time', 'var carried = !!(drivers.ring && sys.ringPaid);', 'var carried = false;'],
   ['water drawn upstream is not taken out of the node it came from', 'A -= gaveE; B -= gave;', ''],
-  ['a heat exchange gives the water half of what the other side booked', 'sum += g * Math.min(g * Q, room);', 'sum += 0.5 * g * Math.min(g * Q, room);'],
+  ['a heat exchange gives the water half of what the other side booked', 'R.took[x.k] = x.G * (x.T - T + short); }\n    return h;', 'R.took[x.k] = x.G * (x.T - T + short); }\n    return (A + 0.5 * sum) / B;'],
+  ['an exchange is worked at the enthalpy the water started with', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];'],
+  ['the wall keeps the heat the water did not take', 'xOf[i].T[0] += xBack[i] / xOf[i].C;', ''],
+  ['the caller is not told what the water did not take', 'refused[xOf[i]] = (refused[xOf[i]] || 0) + xBack[i];', 'refused[xOf[i]] = 0;'],
+  ['a plain step at the bound hands nothing back', 'xBack[kb] = dt * xQ[kb] -', 'xBack[kb] = 0 * dt * xQ[kb] - 0 *'],
   ['a cliff in the total is left open', 'if (Math.abs(ringWalk(R, sol.P)) <= 0.1 ||', 'ringWalk(R, sol.P); if (true ||'],
   ['arrivals are left out of the mixing', 'B += past; }', '}'],
   ['residual projects from the wrong pressure again', 'residual: held - M_target,', 'residual: F(sol.P),'],
