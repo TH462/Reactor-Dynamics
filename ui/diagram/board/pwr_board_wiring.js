@@ -1375,7 +1375,7 @@
      * `bdSealInjectionLabel` is the caption; the value is right-anchored on the card's inner edge. */
     { id: 'bdSealInjectionLabel', kind: 'text',
       name: 'RCP seal injection caption',
-      left: 1255, top: 759, text: 'SEAL INJ', color: '#6b8598', fontSize: 8, weight: 600, mono: true },
+      left: 1252 /* 1255: 1.5 px from its value (layout pass 2026-12-22) */, top: 759, text: 'SEAL INJ', color: '#6b8598', fontSize: 8, weight: 600, mono: true },
     { id: 'bdSealInjection', kind: 'value',
       name: 'RCP seal injection, delivered  \u00b7  sim: instruments.seal_injection_flow',
       left: 1335, top: 755, value: '\u2014', unit: 'gpm', color: '#5aad7c', fontSize: 12, rAnchor: true },
@@ -1413,7 +1413,7 @@
      * first paint shows before the first snapshot arrives. */
     { id: 'bdRhrCooldownRate', kind: 'readout',
       name: 'Heatup / cooldown rate  ·  sim: instruments.tavg_rate (indicated Tavg, differentiated and damped), °C/hr in',
-      left: 1155, top: 745, width: 90, height: 45,
+      left: 1155, top: 738 /* 745: caption up 7, the reading stays (pwr_board.css, layout pass 2026-12-22) */, width: 90, height: 45,
       label: 'COOLDOWN RATE', labelSize: 10, value: '0', unit: 'F/hr',
       color: '#9fb3c4', fontSize: 15 },
     /* THE ROD DRIVE MG SET TRIP (#903; OWNER RULING 2026-12-14, "2. A"). A trip-class control,
@@ -5093,7 +5093,10 @@
       // steam nozzle, so it is a slip in the drawing rather than a claim about the plant. The
       // phase drives the pipe's COLOUR only — flow state comes from PIPE_SYSTEM — so this is
       // purely the fix the owner asked for, with nothing else riding on it.
-      pmsgu7y5cn4: { props: { phase: 'steam' } }
+      pmsgu7y5cn4: { props: { phase: 'steam' }, waypoints: [[1046, 230]] },   // x 1045 -> 1046 = steamGenerator/steam-out, MEASURED: the riser leaned 1 px in 36
+      // Layout pass 2026-12-22, two more 1 px leans pinned to the MEASURED port (RD.PwrBoard.ports()):
+      pmrr0u9nib3: { waypoints: [[1190, 356]] },   // y 355 -> 356 = condenser/bypass-in: the 11 px stub into the condenser ran 1 px downhill
+      pms2kovvgnh: { waypoints: [[1074, 575]] }    // x 1075 -> 1074 = steamGenerator/cold-out: the 13 px drop under the SG leaned 1 px
     },
     items: {
       // LETDOWN OPEN / SHUT (row 4, 2026-12-14): the old A+B 7 % button is OPEN and the old CLOSE
@@ -5259,7 +5262,7 @@
        * four characters, padding included) predicted 84.6 and a label flush on the border;
        * that prediction was wrong by 8 px, in the direction that would have shipped. */
       ims3w19984s: { props: { top: 672, text: 'INJ FLOW' } },   // INJ FLOW label (was 675 / 'FLOW')
-      ims3w1cb6jc: { props: { top: 687 } },   // FLOW  value   (was 690)
+      ims3w1cb6jc: { props: { top: 687, left: 815 } },   // FLOW  value   (was 690); left 805 -> 815, onto DISCG's column (layout pass 2026-12-22)
       ims3w1hf6n:  { props: { top: 710 } },   // DISCG label   (was 715)
       ims3w1lj7n6: { props: { top: 725 } },   // DISCG value   (was 730)
       ims3w5t6q2u: { props: { top: 748 } },   // MODE  label   (was 755)
@@ -5344,7 +5347,10 @@
       ims31tq7mgc: { props: { top: 447 } },
       /* condenser vacuum on the condenser, 310 -> 318 (critic round 3): its HI/LO tag widened it under the STEAM DUMP %
        * readout above-left (imsgunuyvon), 2-5 px into it at all three test viewports. */
-      imrqzuhzre3: { props: { top: 318 } },
+      /* 318 -> 300 and 20 px right, 1305 -> 1325 (layout pass 2026-12-22): at 318 the digits sat across the shell's top edge (text 320-338,
+       * shell top 325). It could not go straight up: its HI/LO tag meets the DUMP caption (ends x 1233, y 306-318). 20 px right puts the
+       * tag at x 1254, 21 px clear of DUMP, and the unit 12 px short of the turbine exhaust riser (x 1341); text 302-320; its cue box, drawn when the vacuum alarm is in, ends 1 px above the shell at 1366x768. */
+      imrqzuhzre3: { props: { top: 300, left: 1325 } },
       imrppilyy52: { props: { text: 'OUTPUT' } },
       imrppim9gdg: { props: { text: 'GOVERNOR' } },
       // ROD AUTO active colour: authored #9fb3c4 (pale grey — reads WHITE when lit) against
@@ -5376,7 +5382,7 @@
        * pressures throughout) — a 14.7 psi mislabel. `psi` is this board's convention for an
        * absolute pressure on every other tile, and the manual calls the same figure "665 psia
        * (4.58 MPa) cover gas" (04). Unit only; the number is unchanged. */
-      imrppyp0wfo: { props: { unit: 'psi',
+      imrppyp0wfo: { props: { left: 605 /* 620, with the card's left edge (layout pass 2026-12-22) */, unit: 'psi',
         name: 'accumulator panel n2 pressure indication  ·  sim: true_state.accumulator_pressure_mpa →psi (absolute, the board convention)' } },
       /* THE NIS CARD RE-LAID OUT WITHOUT ITS TWO BUTTONS (#598 items 7/9/10; owner, 2026-09-05:
        * "adjust the indications in the NUC INSTR card to get rid of the gap where the 1/m plot
@@ -5415,7 +5421,7 @@
       // the caption-sweep's 1px tolerance — see the note above the CONDENSATE/RCP FLOW pair.
       imrshos9w20: { props: { top: 225, left: 662, fontSize: 13 } },   // STARTUP RATE
       imro6qpci2d: { props: { top: 245, left: 615 } },
-      imro6qsncb9: { props: { top: 245 } },
+      imro6qsncb9: { props: { top: 245, left: 772 } },   // 760 -> 772 (layout pass 2026-12-22): its HI tag crossed the tile's left edge at 1366x768 (tag 654.5, tile 660)
       // row 2 — 280..335
       ims176nions: { props: { top: 280, height: 55 } },
       ims176t4e8s: { props: { top: 280, height: 55 } },
@@ -5624,7 +5630,23 @@
       // suction (MEASURED: outlet x 1317, suction 1315), and `Pump` is in NUDGE_KINDS so the
       // pump's flange snaps to the 5 px doc grid and can never meet it halfway. Authored
       // left 1195 - 2. The turbine-exhaust riser waypoint above rides on this number.
-      condenser: { props: { left: 1193 } }
+      condenser: { props: { left: 1193 } },
+      /* ---- LAYOUT PASS 2026-12-22 (owner: "a review of the layout of the diagram might be beneficial, even if we just make some
+       * slight tweaks a few pixels here in there"). Every number MEASURED in the page with getBoundingClientRect, canvas px. ----
+       * ACCUMULATORS: the title ended 0.6 px from its "100 %" (title 561-679.6, reading from 680.2). Title 13 -> 12 px like the other
+       * cards; card 15 px wider to the LEFT (550 -> 535: the reactor vessel's and the NUC INSTR tiles' left edge, 10 px off the PZR card,
+       * the same gap as to ECCS on its right). The pipe port keeps x 700 (off 150 -> 165); the pressure reading follows the edge. */
+      imrppx5n1ay: { props: { left: 535, width: 190, fontSize: 12 }, ports: { ptmrqtduj11d: { off: 165 } } },
+      /* AUX FEED WATER status word, off the title row (it sat 0.3 px from the title's last letter) into the empty third button slot,
+       * level with STOP and AUTO. All four words are 7 letters (STANDBY / RUNNING / HOLDING / SECURED). */
+      ims3xw3vue6: { props: { top: 684 } },
+      imrmsu1bl4r: { props: { left: 1195 } },   // AFW DISCG value 1200 -> 1195: "psi" was 2 px off the card edge and 5 px right of FLOW's "GPM"
+      ims31ngjkf8: { props: { left: 1034 } },   // STEAM flow 1030 -> 1034: "1000" began 1.7 px inside the box, left of its own STEAM caption
+      ims3xp168iy: { props: { left: 1537 } },   // COND VAC 1525 -> 1537, under its caption's right edge: the LO tag crossed the card edge at 1366x768
+      ims5gprvl7n: { props: { left: 930 } },    // HTR PWR 925 -> 930: its "%" onto PZR SPRAY's and PZR TEMP's right edge
+      imsgti1p0rm: { props: { left: 905 } },    // CHARGING 895 -> 905: the HI tag crossed the box's left edge at 1366x768 (tag 834.4, box 835)
+      reactorVessel: { props: { top: 374 } },   // 375 - 1: hot-out 536 and cold-in 576 each sat 1 px under their tees (535, 575)
+      ims3vqox0fc: { ports: { ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
     }
   };
   /* THE RATE ROW'S ROOM (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other
