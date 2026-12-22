@@ -2461,18 +2461,25 @@
         var pb = boxOf(sgT.querySelector('[data-role="sg-plate"]')), lb = boxOf(sgT.querySelector('[data-role="sg-surface"]')), rb = ['imsgt98wjjc', 'bdSgPress'].map(function (id) { var m = sgT.querySelector('svg').getScreenCTM().inverse(), g = document.createRange(); g.selectNodeContents(tile(id)); var r = g.getBoundingClientRect(), a = new DOMPoint(r.left, r.top).matrixTransform(m), z = new DOMPoint(r.right, r.bottom).matrixTransform(m); return { x0: a.x, x1: z.x, y0: a.y, y1: z.y }; });
         ck('vessels: the plate behind the two SG readings holds both, and the water line shows past it on both sides',
           rb.every(function (r) { return r.x0 > pb.x0 && r.x1 < pb.x1 && r.y0 > pb.y0 && r.y1 < pb.y1; }) && pb.x0 - lb.x0 > 10 && lb.x1 - pb.x1 > 10, JSON.stringify([pb, lb, rb]));
-        function rvLine(unc, hotVoid) {   // [the line, the top of the water it belongs to]
-          shot(function (s) { s.true_state.core_uncovered_frac = unc; s.true_state.core_void_fraction = 0; s.true_state.primary_void_fraction = hotVoid; }, 2);
+        /* RE-FORMED 2026-12-22 (the vessel drains to the bottom and froths): the old fixture held the core at zero void while it was
+         * published uncovered, which no plant can be, and asked the downcomer to stand with the core's line. It takes the engine's
+         * node voids now. The line is the top of the mixture; the water is what the nodes hold, under it. */
+        function rvLine(unc, core, low, dc) {   // [the line, the top of the froth, the foot of the froth, the water outside the barrel]
+          shot(function (s) { var t = s.true_state; t.core_uncovered_frac = unc; t.core_void_fraction = t.primary_void_fraction = core; t.lower_plenum_void_fraction = low; t.downcomer_void_fraction = dc == null ? low : dc; }, 2);
           var ln = rv.querySelector('[data-role="rv-surface"]'); if (ln.getAttribute('display') === 'none') return null;
-          var pl = rv.querySelector('[data-role="rv-plenum"]'), pool = rv.querySelector('[data-role="rv-pool-clip"]');
-          return [boxOf(ln).y, pl.getAttribute('display') === 'none' ? +pool.getAttribute('y') : boxOf(pl).y0, +rv.querySelector('[data-role="rv-downcomer-clip"]').getAttribute('y')];
+          var fr = rv.querySelector('[data-rv-froth]'), fc = rv.querySelector('[data-role="rv-froth-clip"]'), on = fr.getAttribute('display') !== 'none';
+          return [boxOf(ln).y, on ? +fc.getAttribute('y') : null, on ? +fc.getAttribute('y') + +fc.getAttribute('height') : null, +rv.querySelector('[data-role="rv-downcomer-clip"]').getAttribute('y')];
         }
-        var pinB = boxOf(pin), rvL = [[0.2, 0.9], [0.6, 0.9], [0.95, 0.9], [0, 0.4]].map(function (q) { return rvLine(q[0], q[1]); }), rvFull = rvLine(0, 0), rvDry = [rvLine(1, 0.9), rvLine(0.999, 0.9)];
+        var pinB = boxOf(pin), rvL = [[0.2, 0.6, 0.5], [0.6, 0.8, 0.7], [0.95, 0.975, 0.95], [0, 0.4, 0.4]].map(function (q) { return rvLine(q[0], q[1], q[2]); });
         var rvWant = [0.2, 0.6, 0.95].map(function (u) { return pinB.y0 + u * (pinB.y1 - pinB.y0); }).concat(208);
-        ck('vessel: the water line is the top of the pool at 20, 60 and 95 % uncovered, as far down the pins, and the top of the plenum water at 40 % void; the downcomer stands with it',
-          rvL.every(function (r, i) { return r && Math.abs(r[0] - r[1]) < 0.6 && Math.abs(r[0] - rvWant[i]) < 0.8 && Math.abs(r[2] - Math.max(240, r[0])) < 0.6; }), JSON.stringify([rvL, rvWant]));
+        ck('vessel: the line and the froth\'s top stand as far down the pins as the plant says is uncovered (20, 60, 95 %), and at the top of the plenum at 40 % void',
+          rvL.every(function (r, i) { return r && Math.abs(r[0] - r[1]) < 0.6 && Math.abs(r[0] - rvWant[i]) < 0.8; }), JSON.stringify([rvL, rvWant]));
+        ck('vessel: the water under the froth falls as the voids rise, out of the core and into the lower head', rvL[3][3] < rvL[0][3] && rvL[0][3] < rvL[1][3] && rvL[1][3] < 472 && rvL[2][3] > 540 && rvL[0][2] - rvL[0][1] > 40, JSON.stringify(rvL));
+        var rvLow = [0.2, 0.5, 0.8].map(function (v) { return rvLine(1, 1, v, 1); }), rvFull = rvLine(0, 0, 0), rvDry = [rvLine(1, 1, 1), rvLine(0.999, 1, 0.995), rvLine(1, 1, 0, 1)];
+        ck('vessel: under a dry core the lower head empties: one line falling with the lower plenum\'s void, no froth',
+          rvLow.every(function (r, i) { return r && r[1] === null && Math.abs(r[0] - r[3]) < 0.6 && r[3] > 472 && (!i || r[3] > rvLow[i - 1][3] + 25); }), JSON.stringify(rvLow));
         ck('vessel: no water line on a full vessel', rvFull === null, JSON.stringify(rvFull));
-        ck('vessel: no water line across the debris once the core is dry', rvDry[0] === null && rvDry[1] === null, JSON.stringify(rvDry));
+        ck('vessel: no water line on an empty vessel, nor across the debris or the core plate over a full lower head', rvDry[0] === null && rvDry[1] === null && rvDry[2] === null, JSON.stringify(rvDry));
         var ring = [20, 100].map(function (p) {
           shot(function (s) { s.instruments.power_range = p; }, 2);
           return [sgT.querySelector('[data-role="sg-feed-ring"]').getAttribute('fill'), RD.PwrBoard.pipeJoints().filter(function (j) { return j.pipe === 'pms31qjbqhy'; }).map(function (j) { return j.pipeDraws.split(' ')[0]; })[0]];
