@@ -2792,6 +2792,7 @@ select.num-input { width: auto; }
    opposite AND contradicted itself in one sentence — #741 quality pass.)
    Drawn only when a step has more than one visible row. */
 .ckl-crit-n {
+  margin-right: 4px;   /* "10a" filled its column and touched the circle (#969, layman pass 2026-12-22) */
   display: inline-block; min-width: 20px; color: var(--muted);
   font-weight: 600; font-variant-numeric: tabular-nums;
 }
