@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-21-develop-o (lane/endur, #883: a plant-day at the full stack)
+
+New `run_pwr2_endurance_stack{,_b,_c}` (suite `test/endurance_stack_lib.js`): SimulationService, shipped lineup, 60x, 24 plant-h per initial condition, about 8 s wall per plant-hour. MEASURED seeds 42 and 7; `measure_stack` agrees on low_power to 0.1 °F.
+
+- **Holds** (hot_full_power, 50_percent, hot_zero_power): 12-24 h rate at most 0.031 °F/hr, 0.018 psi/hr (0.0001 MPa/hr), 0.034 %/hr level. Pressure settles +15 psi (0.10 MPa) in the first hour. hot_zero_power's condensate tank falls 80 to 63 % in 6 h, then holds (hotwell level high caution at 3.7 h).
+- **FINDING low_power** (xenon-free start): Tavg 550.3 to 441.5 °F (287.9 to 227.5 °C), steam pressure 1001 to 365 psi (6.90 to 2.52 MPa), power steady 9.5 %. LO TAVG at 4.6 h, then flickers (8-16 activations a day at 6 s sampling). No trip. The issue's -1.0 °F/hr is now -5.2 °F/hr (-2.9 °C/hr) at the steepest.
+- **FINDING hot_shutdown**: -0.71 °F/hr (-0.39 °C/hr), 250 to 232 °F (121 to 111 °C); pressure -1.4 to -1.5 psi/hr (-0.01 MPa/hr). **cold_shutdown**: pressure -2.1 to -2.4 psi/hr (-0.016 MPa/hr), 363 to 305-311 psia (2.50 to 2.10-2.14 MPa); Tavg +0.03 °F/hr. Status alarms only.
+- **FINDING load follow**: rods untouched, 100 to 70 to 100 MWe follows. LOAD 50 does not: power parks at 63 %, SG safeties lift at 13 min and stay open, condensate tank empties, `sg_lolo_level` trip at 64 min. No alarm names the open safety. PWR2 has no automatic rod control (channels: `boron_conc`, `afw_level`). A scripted operator holding Tavg on program with the rod switch follows 100-50-100 cleanly.
+
 ## Session log — 2026-12-21-develop-n (#957: why the Three Mile Island start runs slow)
 
 - **Re-measured** (full stack, 1×, seeds 42 / 4660): safety injection 2.48 / 2.47 min; injected water 4.60 / 4.59; pressure low 1012 / 1011 psig (7.08 MPa) at 9.2; off scale 11.51 / 11.51; relief tank disc 12.30 / 12.30. #856's solid flag moves none of them.
