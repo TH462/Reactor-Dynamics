@@ -198,7 +198,7 @@
     open_block_valve: function () { return ['PORV BLOCK VALVE', 'OPEN']; }, close_block_valve: function () { return ['PORV BLOCK VALVE', 'CLOSE']; },
     open_accumulator_valve: function () { return ['ACCUMULATOR VALVE', 'OPEN']; }, close_accumulator_valve: function () { return ['ACCUMULATOR VALVE', 'CLOSE']; },
     open_porv_manual: function () { return ['PORV', 'OPEN']; }, close_porv: function () { return ['PORV', 'CLOSE']; },
-    set_condenser_cw_temp: function (c, u) { return ['CONDENSER COOLING', u.temp(c.c), 'n']; },
+    set_condenser_cw_temp: function (c, u) { return ['WATER TEMP', u.temp(c.c), 'n']; },
     set_trip_block: function (c) { return ['TRIP BLOCKS', (TRIP_BLOCK[c.trip_id] || c.trip_id) + (c.blocked ? ' BLOCK' : ' RELEASE')]; }
   };
   // The board's own units (US); ui/app.js passes its converters, a headless caller gets these.

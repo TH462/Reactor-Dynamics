@@ -4,18 +4,21 @@
  *   5. "move the SG TEMP gauge to inside the SG without the "SG TEMP" label. Add a SG presure indication inside the SG under the temp."
  *   6. "Need a way to make it clearer that time warp is on."
  *
+ *   #950 (2026-12-16): "The diagram itself can be the hot well level gauge." and 2026-12-22 "Yes label the water temp box."
+ *
  * Item 4 is graded on PIXELS: heater bubbles are parked on the band's digits and every digit pixel must stay as it was
  * without them. Item 5 perturbs the instrument and the true state separately (Hard Rule 1) and measures the boxes. Item 6
  * reads the frame against the service's own clock through a press, a refusal, a pause, an alarm drop and a scram.
  *
  * Run: node test/verify_board_playtest.js
  *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | button | sticky | cover | simple
+ *                       | hwmap | hwtruth | hwband | hwtubes | hwunder | hwarcade | wlabel | wbox
  *   An injection run exits 0 only when the gate CAUGHT it. (NODE_PATH must reach playwright.) */
 'use strict';
 var path = require('path'), http = require('http'), fs = require('fs');
 var ROOT = path.join(__dirname, '..');
 var INJ = (process.argv.filter(function (a) { return a.indexOf('--inject=') === 0; })[0] || '').slice(9);
-var W = '/ui/diagram/board/pwr_board_wiring.js', A = '/ui/app.js';
+var W = '/ui/diagram/board/pwr_board_wiring.js', A = '/ui/app.js', CD = '/ui/diagram/board/components/comp_condenser.js';
 var INJECTS = {
   band:   { file: '/ui/diagram/board/components/comp_pressurizer.js', from: '      heatGlow,\n      heaterBlock,', to: '      bandG, heatGlow,\n      heaterBlock,',
             also: ['      bandG,   // over the bubbles', '      // over the bubbles'] },
@@ -26,6 +29,14 @@ var INJECTS = {
   button: { file: A, from: 'rate = service.running ? service.timeAcceleration : 0', to: 'rate = window.__pressed || 0' },
   sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
   cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
+  hwmap:    { file: CD, from: 'var levelY = levelYOf(level);', to: 'var levelY = 354 - (level / 100) * 150;' },
+  hwtruth:  { file: W, from: 'hotwellLevel: IN(s).hotwell_level,', to: 'hotwellLevel: s.true_state.hotwell_level_pct,' },
+  hwband:   { file: W, from: "normLo: liveAlarmSp('hotwell_lvl_lo')", to: 'normLo: 40' },
+  hwtubes:  { file: CD, from: 'var radii = [8, 16, 24];', to: 'var radii = [15, 26, 37];' },
+  hwunder:  { file: CD, from: '    C.push(scaleG);', to: '    C.splice(1, 0, scaleG);' },
+  hwarcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'hotwellLevel: 50,', to: 'hotwellLevel: 50, normLo: 43.75, normHi: 58.33,' },
+  wlabel:   { file: W, from: "text: 'WATER TEMP'", to: "text: ''" },
+  wbox:     { file: W, from: 'ims3v42jghn: { props: { top: 753 } }', to: 'ims3v42jghn: { props: { top: 740 } }' },
   simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 20px; line-height: 20px;' }
 };
 var J = INJ ? INJECTS[INJ] : null;
@@ -50,6 +61,42 @@ var TOOLKIT = function () {
     svc: function () { return RD.__dev.service(); },
     snap: function () { return JSON.parse(JSON.stringify(RD.PwrBoard.lastSnapshot())); },
     txt: function (id) { var e = document.querySelector('[data-item="' + id + '"]'); return e ? e.textContent.trim() : null; },
+    /* THE HOTWELL SCALE, read off the drawing: `put(level)` renders an instrument level (truth held at 80 %) and the water's
+     * top edge is placed between the scale's own 0 and 100 ticks. */
+    hotwell: function (board) {
+      var base = JSON.parse(JSON.stringify(board.lastSnapshot())), k = 0;
+      var wr = document.querySelector('[data-role="hotwell-water"]'), g = document.querySelector('[data-role="hotwell-scale"]'), out = { at: {} };
+      if (!wr || !g) return { missing: true };
+      function put(v) {
+        var s = JSON.parse(JSON.stringify(base)); s.metadata.sim_time += 1e4 * ++k;
+        s.instruments.hotwell_level = v; s.true_state.hotwell_level_pct = 80; board.render(s);
+      }
+      function mid(e) { var q = e.getBoundingClientRect(); return (q.top + q.bottom) / 2; }
+      function ticks() { return [].map.call(g.querySelectorAll('[data-pct]'), function (e) { return { pct: +e.getAttribute('data-pct'), y: mid(e) }; }).sort(function (a, b) { return a.pct - b.pct; }); }
+      [0, 25, 50, 100].forEach(function (v) {
+        put(v); var t = ticks(), q = wr.getBoundingClientRect(), y0 = t[0].y, y1 = t[t.length - 1].y;
+        out.at[v] = +(100 * (y0 - q.top) / (y0 - y1)).toFixed(2);
+        if (v === 50) {
+          out.shown = getComputedStyle(g).display !== 'none';
+          out.ends = [t[0].pct, t[t.length - 1].pct]; out.band = [t[1].pct, t[2].pct];
+          out.drawnBand = [t[1].y, t[2].y].map(function (y) { return +(100 * (y0 - y) / (y0 - y1)).toFixed(2); });
+          var tb = [].map.call(document.querySelectorAll('[data-role="condenser-tube"]'), function (e) { return e.getBoundingClientRect().bottom + 2.75 * e.getScreenCTM().a; });
+          out.tubeGap = +(q.top - Math.max.apply(null, tb)).toFixed(2); out.tubes = tb.length;
+          out.bandGap = +(t[2].y - Math.max.apply(null, tb)).toFixed(2);
+          out.over = !!(wr.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING);
+          var w = [].map.call(g.querySelectorAll('text'), function (e) { var b = e.getBoundingClientRect(), pad = b.height * 0.22; return { t: e.textContent, top: b.top + pad, bottom: b.bottom - pad, left: b.left, right: b.right }; }), i, j;
+          out.words = w.map(function (x) { return x.t; }).join(' '); out.clash = [];
+          for (i = 0; i < w.length; i++) for (j = i + 1; j < w.length; j++) if (w[i].top < w[j].bottom && w[j].top < w[i].bottom) out.clash.push(w[i].t + '/' + w[j].t);
+          var vac = document.querySelector('.pwr-board-stage [data-item="imrqzuhzre3"]');
+          if (vac) { var vq = vac.getBoundingClientRect(), gq = g.getBoundingClientRect(); out.vacClear = +(gq.top - vq.bottom).toFixed(1); }
+        }
+      });
+      put(50);
+      var hb = RD.pwr2.condenser.hotwellBand(), al = {};
+      (RD.PWR_CONTROL.protection.alarms || []).forEach(function (a) { if (/^hotwell_lvl/.test(a.id)) al[a.id] = a.setpoint; });
+      out.want = [al.hotwell_lvl_lo, al.hotwell_lvl_hi]; out.engine = [hb.low_pct, hb.high_pct];
+      return out;
+    },
     frame: function () {
       var f = document.getElementById('warpFrame'), t = document.getElementById('warpFrameTab'), s = window.__p.svc(), hit = [];
       var r = t.getBoundingClientRect(), cs = getComputedStyle(f), on = cs.display !== 'none';
@@ -63,6 +110,16 @@ var TOOLKIT = function () {
     }
   };
 };
+/* the band is typed nowhere here: the plant's alarm rows and pwr2_condenser's hotwellBand() are what it must equal */
+function gradeHotwell(at, h, full) {
+  if (h.missing) { ck(at + 'the hotwell scale is on the condenser', false, 'not drawn'); return; }
+  ck(at + 'the drawn water surface reads the instrument on the scale at 0, 25, 50 and 100 % (truth held at 80 %)',
+    h.shown && h.ends.join() === '0,100' && [0, 25, 50, 100].every(function (v) { return Math.abs(h.at[v] - v) <= 1.5; }), JSON.stringify([h.at, h.ends]));
+  ck(at + 'the NORM bracket sits at the HOTWELL LVL LO and HI setpoints, which are the engine\'s own band',
+    [0, 1].every(function (i) { return h.want[i] > 0 && h.band[i] === h.want[i] && Math.abs(h.engine[i] - h.want[i]) < 0.01 && Math.abs(h.drawnBand[i] - h.want[i]) <= 1.5; }), JSON.stringify([h.band, h.want, h.engine, h.drawnBand]));
+  ck(at + 'the tubes are clear of the water at normal level and of the whole normal band', h.tubes === 3 && h.tubeGap >= 3 && h.bandGap >= 1, JSON.stringify([h.tubes, h.tubeGap, h.bandGap]));
+  ck(at + 'the scale is drawn over the water, its words apart' + (full ? ', below the vacuum reading' : ''), h.over && !h.clash.length && h.words === '100 58 NORM 44 0' && (!full || h.vacClear >= 1), JSON.stringify([h.over, h.words, h.clash, h.vacClear]));
+}
 (async function () {
   var server = await serve(), base = 'http://127.0.0.1:' + server.address().port + '/ui/shell.html?engine=pwr2&dev=1';
   var browser = await require('playwright').chromium.launch({ headless: true });
@@ -172,6 +229,27 @@ var TOOLKIT = function () {
       }
       ck(at + 'hovering each names it in full in the Scanner', /^Steam Generator \(SG\) Temperature/.test(names[0].trim()) && /^Steam Generator \(SG\) Pressure/.test(names[1].trim()), names.map(function (n) { return n.trim().slice(0, 40); }).join(' | '));
 
+      /* ---- #950. the condenser drawing is the hotwell level gauge; the water temperature box has its name */
+      gradeHotwell(at, await page.evaluate(function () { return window.__p.hotwell(RD.PwrBoard); }), true);
+      var cb = await page.locator('[data-item="condenser"]').boundingBox();
+      await page.mouse.move(5, 300); await page.mouse.move(cb.x + cb.width * 0.6, cb.y + cb.height * 0.75, { steps: 3 }); await page.waitForTimeout(150);
+      var hov = (await page.textContent('#scanner')).trim();
+      ck(at + 'hovering the condenser gives the level, the normal band and what a low level does', /^Condenser/.test(hov) && /Hotwell level 50 % \(normal 44 to 58 %\)/.test(hov) && /lose suction/.test(hov), hov);
+      var wt = await page.evaluate(function () {
+        function box(id, text) { var e = document.querySelector('[data-item="' + id + '"]'); if (!e) return null; if (!text) return e.getBoundingClientRect(); var g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }
+        function read() {
+          var l = box('bdWaterTempLbl', true), b = box('ims3v42jghn'), v = box('ims3xoryten', true), c = box('ims3v3lpw5v'); if (!l || !b || !l.width) return { missing: true };
+          var k = c.width / 195, pad = 4 * k;   /* the 19 px line box carries about 5 px of air above and below its capitals */
+          return { gap: +((b.top - (l.bottom - pad)) / k).toFixed(1), over: l.left < b.right && l.right > b.left, vac: +((l.left - v.right) / k).toFixed(1), right: +((c.right - l.right) / k).toFixed(1), bottom: +((c.bottom - b.bottom) / k).toFixed(1) };
+        }
+        var e = document.querySelector('[data-item="bdWaterTempLbl"]'), v = document.querySelector('[data-item="ims3xoryten"]'), o = { text: e && e.textContent.trim(), own: read() };
+        o.style = !!e && ['fontSize', 'color', 'fontWeight', 'fontFamily'].every(function (p) { return getComputedStyle(e)[p] === getComputedStyle(v)[p]; });
+        var st = document.createElement('style'); st.textContent = '.pwr-board-stage * { font-family: Menlo, monospace !important; }'; document.head.appendChild(st); o.menlo = read(); st.remove();
+        return o;
+      });
+      function fits(m) { return !m.missing && m.over && m.gap >= 0 && m.gap < 8 && m.vac >= 5 && m.right >= 2 && m.bottom >= 1; }
+      ck(at + 'WATER TEMP is drawn on its box in COND VAC\'s type, clear of COND VAC and inside the card, in Menlo too', wt.text === 'WATER TEMP' && wt.style && fits(wt.own) && fits(wt.menlo), JSON.stringify(wt));
+
       /* ---- 6. the time warp frame */
       await page.evaluate(function () { document.getElementById('playBtn').click(); }); await page.waitForTimeout(500);
       async function press(v) {
@@ -227,8 +305,14 @@ var TOOLKIT = function () {
         return { on: !document.getElementById('warpFrame').hidden, text: t.textContent, bottom: r.bottom, near: near, hit: hit, tiles: document.querySelectorAll('.sbd-tile').length };
       });
       ck(at + 'Simplified board: the tab shows at 600x and covers no tile or word', sb.on && sb.text === 'TIME WARP' && sb.tiles > 3 && sb.near < 100 && sb.hit.length === 0, JSON.stringify(sb));
+      await p2.evaluate(TOOLKIT); await p2.evaluate(function () { var s = window.__p.svc(); s.pause ? s.pause() : s.stop(); }); await p2.waitForTimeout(300);
+      gradeHotwell(at + 'Simplified board: ', await p2.evaluate(function () { return window.__p.hotwell(RD.PwrSimpleBoard); }), false);
       await cx2.close();
     }
+    /* the arcade board hands its condenser a fixed level: a scale there would read a number no plant made */
+    var ar = await browser.newPage(); await ar.goto(base.replace(/ui\/shell.*/, 'ui/arcade.html?channel=preview&dev=1&nohowto=1')); await ar.waitForSelector('[data-role="hotwell-water"]', { state: 'attached' }); await ar.waitForTimeout(1200);
+    var as = await ar.evaluate(function () { return { h: +document.querySelector('[data-role="hotwell-water"]').getAttribute('height'), show: getComputedStyle(document.querySelector('[data-role="hotwell-scale"]')).display }; });
+    ck('arcade board: the condenser holds its fixed water and shows no level scale', as.h > 20 && as.show === 'none', JSON.stringify(as));
   } finally { await browser.close(); server.close(); }
   console.log('\n' + nPass + ' passed, ' + nFail + ' failed');
   if (INJ) { console.log(nFail ? 'inject=' + INJ + ' CAUGHT' : 'inject=' + INJ + ' NOT CAUGHT'); process.exit(nFail ? 0 : 1); }
