@@ -199,8 +199,10 @@ The observation layer is in scope; *distrust* as a headline lesson is not.
 ## Tier B — procedure & operations
 
 **The PWR's target evolutions** — this is the list category 2 asks for, and it is the artifact an
-automated build needs *before* it can ask which systems earn their place. All eight are authored,
-runnable on the board and replayed by `run_procedures_stack`:
+automated build needs *before* it can ask which systems earn their place. On the shipped plant
+(pool `pwr2`) **six of the eight** are authored, runnable on the board and replayed by
+`run_checklist_pwr2.js`; `run_procedures_stack` skips `pwr2`. The two owed (#878) are pressurizer
+pressure control and SG level control: their ids below name legs that do not exist in the pool yet:
 
 | Evolution | Ref | Checklist |
 |---|---|---|
