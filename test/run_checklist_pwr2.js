@@ -6634,7 +6634,7 @@ if (RUN_B) {
     }
     var withOt = rep(true), noOt = rep(false);
     ck('2ar.7 the replay mirrors it: rods 60 steps ahead of the load, the relation row passes OVERTAKEN; the same replay without the overtaken fails it',
-       withOt.row === true && /overtaken: the rods led the load/.test(withOt.obs) && noOt.row === false,
+       withOt.row === true && /overtaken: the rods moved before the load/.test(withOt.obs) && noOt.row === false,
        'with: ' + withOt.row + ' (' + withOt.obs + ', ' + withOt.ord + ') | without: ' + noOt.row + ' (' + noOt.obs + ')');
 
     /* --- HOW a row latched survives a SAVE/LOAD (`accs_relief`, reviewer finding 2026-10-15: measured met:true,
