@@ -1148,10 +1148,11 @@
 
     // ------------------------------------------------------------- condenser
     condenser: e('Condenser',
-      'Condenses turbine exhaust back to water under vacuum — the secondary side\'s cold end.',
+      'Turns turbine steam back to water under vacuum. The scale is the hotwell level, 0 to 100 %; below about 5 % the feed pumps lose suction.',
       'The vacuum is what makes the turbine efficient: the lower the backpressure, the more work the ' +
-      'steam does. This simulator does not model that part: MWe does not change with vacuum. Losing vacuum trips the turbine. The hotwell it collects into is the suction for ' +
-      'the condensate pump.', CI, '13.0'),
+      'steam does. This simulator does not model that part: MWe does not change with vacuum. Losing vacuum trips the turbine. The water collects in the hotwell at the bottom, which main feed draws from. ' +
+      'The NORM bracket is the band between the hotwell low and high alarms. Level falls when steam leaves the plant ' +
+      'instead of coming back: the safeties, the atmospheric dump or a break. Empty, it stops main feed.', CI, '13.0'),
     imrqzuhzre3: e('Condenser Vacuum',
       'Condenser vacuum — turbine backpressure.',
       'Deep vacuum is healthy. It degrades when circulating water warms or cooling is lost, and the ' +
@@ -1161,8 +1162,8 @@
       'Paired deliberately: circulating-water temperature is the variable that MOVES vacuum. Warmer ' +
       'water means the condenser can only pull down to a warmer saturation, so vacuum falls ' +
       'and the turbine trip gets closer. MWe does not change with vacuum on this simulator.', CI, '13.0'),
-    ims3v42jghn: e('CW Inlet Temperature',
-      'Circulating-water inlet temperature — the ultimate heat sink\'s temperature.',
+    ims3v42jghn: e('WATER TEMP — circulating-water inlet temperature',
+      'Sets how cold the water entering the condenser is.',
       'Raise it and vacuum falls, which brings the low-vacuum turbine trip closer. MWe does not change, and ' +
       'neither does Residual Heat Removal (RHR) cooling. It is the one number here that represents the weather.', CI, '13.0'),
     ims3xp168iy: e('Condenser Vacuum',
@@ -1242,6 +1243,7 @@
     bdSafetyLbl: 'bdSafetyStatus',      // "SAFETY" caption of the safety status word
     bdCtmtLbl: 'bdCtmtPress',           // "CTMT" caption of the containment pressure (#100)
     bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
+    bdWaterTempLbl: 'ims3v42jghn',     // "WATER TEMP" caption over the condenser water temperature box
     bdLoadRateLbl: 'bdLoadRate',        // "RATE" caption of the turbine card's RATE box (#959)
     imsgt7mfbq1: 'ims2jf7fv7m',         // the PORV panel surround
     ims3wu2kxnl: 'imrr1gwi93j'          // "SG PRESS" caption over the SG pressure reading

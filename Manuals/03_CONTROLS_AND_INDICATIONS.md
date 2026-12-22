@@ -980,11 +980,14 @@ and in the side-panel readouts, §12.4.)
 |------------|---------|
 | Condenser vacuum | Required for turbine operation |
 | Cooling available | Circulating water / cooling path status |
-| **CW inlet temp** | **Circulating-water inlet temperature — an operator setting**, not just an indication |
+| **WATER TEMP** | **Circulating-water inlet temperature — an operator setting**, not just an indication |
+| **Hotwell level** | The water drawn in the bottom of the condenser, read on the scale at its left wall |
+
+**The hotwell level scale** runs 0 to 100 %. The bracket marked **NORM** is the band between the two alarms, HOTWELL LVL LO (43.75 %) and HOTWELL LVL HI (58.33 %); normal is 50 %. The condenser tubes sit above the band. Hover the condenser for the level as a number. Main feed draws from the hotwell, so a falling level means steam is leaving the plant and not coming back. Below about 5 % the feed pumps lose suction. Measured with the main steam isolation valve shut at 50 % power: the low alarm comes in at about 1.5 minutes, level passes 5 % at about 13.6 minutes and the hotwell is empty at about 15.3 minutes. See **06** PWR-A47 and PWR-A48.
 
 **Low vacuum** → COND VAC LO (25 inHg (84.7 kPa)) → steam dumps blocked at 22.3 inHg (75.6 kPa) (C-9; back only above 24.9 inHg (84.3 kPa), the 5.0 inHg (16.9 kPa) absolute re-arm) → COND VAC TRIP (22 inHg (74.5 kPa)) → **turbine trip at 20 inHg (67.7 kPa)** of true vacuum. Losing both circulating-water pumps trips the turbine at once. **The steam dumps heat the condenser:** in Mode 3, Hot Standby, with the dumps opened 100 % by hand, the vacuum falls to 28.9 inHg (97.8 kPa) about 40 s later at a 50 °F (10 °C) inlet, and to 27.0 inHg (91.3 kPa) at 85 °F (29.4 °C). The condenser takes about 17 s to follow a change in heat load.
 
-### 13.1 Circulating-water inlet temperature (CW INLET TEMP)
+### 13.1 Circulating-water inlet temperature (the WATER TEMP box)
 
 The condenser can only pull the exhaust down to saturation at whatever temperature the
 cooling water can hold, so **circ-water temperature sets how much vacuum you get** — and the
@@ -992,7 +995,7 @@ penalty grows with load, because more heat is rejected across the tubes at high 
 
 | Property | Value |
 |----------|-------|
-| Command | `set_condenser_cw_temp`. The box next to COND VAC sets the inlet temperature; the condenser computes the vacuum from it |
+| Command | `set_condenser_cw_temp`. The **WATER TEMP** box next to COND VAC sets the inlet temperature; the condenser computes the vacuum from it |
 | Range | **35 – 85 °F (1.7 – 29.4 °C)**. The **85 °F** ceiling is the real plant's own: Technical Specifications require the intake bay at or below 85 °F for the service-water system to be OPERABLE, and the accident analyses bound the supply there. The **35 °F** floor is an owner judgment about intake-transit warming — the analyses' own floor is a sub-freezing 30 °F |
 | Boots at | **50 °F (10 °C)** — the sourced design inlet, on every initial condition. Measured there: **100.0 MWe** and **27.52 inHg (93.2 kPa)** of vacuum at full power, i.e. the design point IS the rated point |
 
@@ -1272,7 +1275,7 @@ Listed for cross-reference — normal operation never requires typing a command.
 | Generator **OFF** — planned offline (§12.1) | `disconnect_grid` | — |
 | Turbine load (§12.2) | `set_load_target` | `{mwe}` |
 | Load walk rate — the **RATE** box (§12.2) | `set_load_rate` | `{mwe_per_min}` — whole MWe/min, clamped to 1 – 200 |
-| CW inlet temperature (§13.1) | **CW INLET TEMP** box on the CONDENSER COOLING card, 35 – 85 °F | `set_condenser_cw_temp` |
+| Circulating-water inlet temperature (§13.1) | **WATER TEMP** box on the CONDENSER COOLING card, 35 – 85 °F | `set_condenser_cw_temp` |
 | Steam dump / bypass (§12.3) | `set_steam_dump` | `{mode}` or `{mode: 'manual', pct}` — **`auto`, `closed` or `manual`** from the board; `manual` (or a bare `pct`) sets the valve position, 0 – 100 % (2026-12-09), and `open` is still refused by name (there is no full-open lever). **`auto` resolves to one of two control modes on the turbine latch**: steam-pressure mode when the turbine is tripped, Tavg mode when it is on line (§12.3). `pressure` and `tavg` are accepted explicitly as the walkthrough/scenario API for saying which one you mean |
 | Pressure setpoint box (§5) | `set_pressure_setpoint` | `{mpa}` |
 | Steam-dump setpoint box (§12.3) | `set_steam_dump_setpoint` | `{mpa}` |
