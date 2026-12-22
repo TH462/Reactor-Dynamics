@@ -19,6 +19,9 @@
  * top therefore drew the wrong surface — up to 18 px out, and worst exactly where the heater
  * bank lives. `yForLevel()` below integrates the drawn cavity instead. See the note there.
  *
+ * Redrawn 2026-12-22 (owner: "I want you to design upgraded versions of the major components"): shell in
+ * section, UPRIGHT immersion heaters through the lower head. The cavity is unchanged, so yForLevel is too.
+ *
  * update({ level, heaterPower, heaterOn, spray, temp, glow, showFlow, heaterElevPct })
  *   heaterElevPct: [bottomPct, topPct] — the elevation band of the heater bank, AS A LEVEL
  *   PERCENTAGE, handed over by the plant (#473). The bank is DRAWN between them, so the drawn
@@ -65,14 +68,15 @@
     var MONO = "'IBM Plex Mono',monospace";
 
     var ids = {
-      steel: env.uid('pzrSteel'), water: env.uid('pzrWater'), steam: env.uid('pzrSteam'),
+      water: env.uid('pzrWater'), steam: env.uid('pzrSteam'),
       heat: env.uid('pzrHeat'), clip: env.uid('pzrClip'), glow: env.uid('pzrGlow')
     };
     /* filter-free halos (#613 wave 4) — see RD.BoardH.softGlow. */
-    var gHeat = RD.BoardH.softGlow(ids.glow, 'rgb(61,38,22)');
+    var gHeat = RD.BoardH.softGlow(ids.glow, 'rgb(255,154,60)');
     var gSpray = RD.BoardH.softGlow(env.uid('pzrSprayGlow'), '#3d82d8');
 
-    // ---- geometry (verbatim from the design source) ----
+    // ---- geometry ----
+    var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', INNER = '#0b141b', STEEL2 = '#5d7383';
     var cx = 100;
     var shellTop = 150, domeRy = 55, shellBot = 480, botRy = 70;
     var apex = shellTop - domeRy;
@@ -91,8 +95,9 @@
     // barTop/barBot below); the two are deliberately NOT the same pixels any more.
     var waterTop = shellTop + 1 - (domeRy - 10);   // 106 — inner dome apex
     var waterBot = shellBot - 1 + (botRy - 8);     // 541 — inner dish floor
-    var HBROWN = [61, 38, 22], HORANGE = [255, 138, 58];
-    var spx = cx, spyMouth = 147;
+    // heater sheath: bare steel when off, ember by a tenth of full power, then top / middle / bottom at full power
+    var HSTEEL = [84, 100, 112], HEMBER = [196, 78, 26], HHOT = [[255, 208, 138], [255, 154, 60], [201, 87, 26]];
+    var spx = cx, spyMouth = 143;
 
     // ---- LEVEL -> DRAWN HEIGHT, BY VOLUME (#473) ------------------------------------------
     // The inner cavity is three solids of revolution about x = cx, radius cavR = 50:
@@ -126,14 +131,6 @@
       }
       return shellTopIn - (lo + hi) / 2;
     }
-    // the cavity's half-width at a given y — the rods must not poke through a curved wall
-    function cavHalfWidth(y) {
-      var u = y > shellBotIn ? (y - shellBotIn) / dishB
-            : y < shellTopIn ? (shellTopIn - y) / domeB : 0;
-      u = clampN(u, 0, 1);
-      return cavR * Math.sqrt(Math.max(0, 1 - u * u));
-    }
-
     // ---- HEATER BANK ELEVATION -------------------------------------------------------------
     // Drawn between the LEVEL PERCENTAGES the plant hands over (#473/#573), so the bank the
     // player watches the level fall through IS the band the model loses authority across.
@@ -149,24 +146,21 @@
     // wired-path check would pass against no wiring at all.
     var DEFAULT_ELEV = [15.6, 24.6];
     var elevPct = DEFAULT_ELEV.slice();
-    var hys = [0, 0, 0, 0];
-    function layoutHeaters() {
-      var yBot = yForLevel(elevPct[0]), yTop = yForLevel(elevPct[1]);
-      for (var i = 0; i < 4; i++) hys[i] = yTop + (yBot - yTop) * (i + 1) / 5;
-    }
-    layoutHeaters();
+    // UPRIGHT RODS (2026-12-22): each rod's heated length runs the whole band, top at the band's top
+    // and foot at its bottom. The model loses heater authority in proportion to the band left dry
+    // (pwr2_pressurizer.js `wetted`), so the dry share of the drawn rods IS the share it has lost.
+    var RODS = [64, 82, 118, 136], ROD_W = 6.8;
+    var bankTop = 0, bankBot = 0;
 
     // ---- defs (dynamic stops kept as refs) ----
     var waterStops = [h('stop', { offset: '0' }), h('stop', { offset: '1' })];
-    var steamStops = [h('stop', { offset: '0' }), h('stop', { offset: '1' })];
+    var steamGrad = h('linearGradient', { id: ids.steam, x1: '0', y1: '0', x2: '0', y2: '1' },   // one colour, thickening toward the water
+      h('stop', { offset: '0', stopColor: 'currentColor', stopOpacity: 0.3 }), h('stop', { offset: '1', stopColor: 'currentColor', stopOpacity: 0.62 }));
     var heatStops = [h('stop', { offset: '0' }), h('stop', { offset: '0.5' }), h('stop', { offset: '1' })];
-    var steamGrad = h('linearGradient', { id: ids.steam, gradientUnits: 'userSpaceOnUse', x1: '0', y1: waterTop, x2: '0', y2: 100 }, steamStops);
     var defs = h('defs', null,
-      h('linearGradient', { id: ids.steel, x1: '0', y1: '0', x2: '0', y2: '1' },
-        h('stop', { offset: '0', stopColor: '#2a3844' }), h('stop', { offset: '1', stopColor: '#0c141c' })),
       h('linearGradient', { id: ids.water, x1: '0', y1: '0', x2: '0', y2: '1' }, waterStops),
       steamGrad,
-      h('linearGradient', { id: ids.heat, x1: '0', y1: '0', x2: '1', y2: '0' }, heatStops),
+      h('linearGradient', { id: ids.heat, x1: '0', y1: '0', x2: '0', y2: '1' }, heatStops),
       h('clipPath', { id: ids.clip }, h('path', { d: inner })),
       /* The heater-bank halo and the spray-nozzle halo were solid shapes behind one shared
        * feGaussianBlur (stdDeviation 7) until #613 wave 4. A gradient carries its own colour,
@@ -174,7 +168,7 @@
       gHeat.def, gSpray.def);
 
     // ---- vessel contents (dynamic) ----
-    var steamRect = h('rect', { x: 40, y: 96, width: 120, height: 0, fill: 'url(#' + ids.steam + ')', opacity: 0.5 });
+    var steamRect = h('rect', { x: 40, y: 96, width: 120, height: 0, fill: 'url(#' + ids.steam + ')' });
     /* `data-role` on the two elements a check has to find (#473). The vessel's water surface
      * and the heater bank were untestable from outside — board_check asserted nothing about
      * either, which is how a bank drawn ABOVE its own cutoff level survived. Selecting them by
@@ -184,63 +178,41 @@
      * on every broadcast, and a 150 ms transition restarted every 100 ms never finishes, so the
      * compositor draws 60 Hz for a board that paints ~17 Hz. See std_pipe.js's tickAnimations. */
     var waterRect = h('rect', { 'data-role': 'pzr-water',
-      x: 40, y: waterTop, width: 120, height: 0, fill: 'url(#' + ids.water + ')', opacity: 0.72 });
-    var surfLine = h('line', { x1: 52, y1: 0, x2: 148, y2: 0, stroke: '#bdf1ff', strokeWidth: 2, opacity: 0.5,
-      strokeDasharray: '18 10' });
+      x: 40, y: waterTop, width: 120, height: 0, fill: 'url(#' + ids.water + ')' });
+    var surfLine = h('line', { 'data-role': 'pzr-surface', x1: 50, y1: 0, x2: 150, y2: 0, stroke: '#ffe2d2', strokeWidth: 2.4 });
+
+    var surgeBore = h('rect', { x: 88, y: 520, width: 24, height: 34, stroke: EDGE, strokeWidth: 1.4 });
 
     // ---- heater elements ----
-    // Each rod spans the CAVITY at its own y, inset by ROD_INSET — authored as a literal
-    // x 58..150 pair, which is 3 px wider than the cavity at the bottom of a 5 % band and
-    // would have drawn the rods through the dished wall. Derived, it cannot.
-    var ROD_INSET = 3.5;
-    function rodX(y) {
-      var w = Math.max(6, cavHalfWidth(y) - ROD_INSET);
-      return { x0: cx - w, x1: cx + w };
-    }
     var heatGlow = h('rect', { x: 0, y: 0, width: 0, height: 0, rx: 24,
       fill: gHeat.paint, style: { display: 'none' } });
-    /* the terminal block the rods land on — it rides the bank, so it is placed, not authored */
-    var heaterBlock = h('rect', { x: 0, y: 0, width: 6, height: 0, rx: 2,
-      fill: '#26333d', stroke: '#46596a', strokeWidth: 1 });
-    var heaterRods = hys.map(function () {
-      return [
-        h('rect', { 'data-role': 'pzr-rod',
-          x: 0, y: 0, width: 0, height: 4.8, rx: 2.4, fill: 'url(#' + ids.heat + ')' }),
-        h('circle', { cx: 0, cy: 0, r: 3, fill: '#26333d', stroke: '#46596a', strokeWidth: 1 })
-      ];
+    var heaterRods = RODS.map(function (x) {
+      var end = waterBot - dishB + dishB * Math.sqrt(1 - Math.pow((x - cx) / cavR, 2)) + 22;   // out through the lower head
+      return {
+        sheath: h('rect', { x: x - ROD_W / 2, width: ROD_W, rx: 3, fill: CUTHI, stroke: EDGE, strokeWidth: 1.1 }), end: end,
+        hot: h('rect', { 'data-role': 'pzr-rod', x: x - ROD_W / 2, width: ROD_W, rx: 3, fill: 'url(#' + ids.heat + ')', stroke: '#2a1a12', strokeWidth: 1 }),
+        plug: h('rect', { x: x - 5, y: end - 6, width: 10, height: 9, rx: 1.5, fill: STEEL2, stroke: EDGE, strokeWidth: 1.2 })
+      };
     });
     /* placeHeaters — the ONE writer of every heater pixel, called at build and again whenever
      * the plant's published band changes. Nothing else may position these elements: two
      * writers is how a drawn elevation drifts from the modelled one, which is the whole
      * defect #473 exists to close. */
     function placeHeaters() {
-      layoutHeaters();
-      for (var i = 0; i < hys.length; i++) {
-        var yy = hys[i], sp = rodX(yy), pair = heaterRods[i];
-        pair[0].setAttribute('x', String(sp.x0));
-        pair[0].setAttribute('y', String(yy - 2.4));
-        pair[0].setAttribute('width', String(sp.x1 - sp.x0));
-        pair[1].setAttribute('cx', String(sp.x0));
-        pair[1].setAttribute('cy', String(yy));
-      }
-      var last_ = hys.length - 1, wid = rodX(hys[last_]);
-      /* +14 px on every side, i.e. 2*stdDeviation of the blur this replaced (#613 wave 4):
-       * a gradient stops at the shape's edge where the blur spread past it. */
-      heatGlow.setAttribute('x', String(wid.x0 - 22));
-      heatGlow.setAttribute('y', String(hys[0] - 23));
-      heatGlow.setAttribute('width', String((wid.x1 - wid.x0) + 44));
-      heatGlow.setAttribute('height', String((hys[last_] - hys[0]) + 46));
-      /* the block sits just outboard of the WIDEST rod end, which is the topmost one */
-      heaterBlock.setAttribute('x', String(rodX(hys[0]).x1 - 4));
-      heaterBlock.setAttribute('y', String(hys[0] - 5));
-      heaterBlock.setAttribute('height', String((hys[last_] - hys[0]) + 10));
+      bankTop = yForLevel(elevPct[1]); bankBot = yForLevel(elevPct[0]);
+      heaterRods.forEach(function (r) {
+        r.sheath.setAttribute('y', String(bankTop)); r.sheath.setAttribute('height', String(r.end - bankTop));
+        r.hot.setAttribute('y', String(bankTop)); r.hot.setAttribute('height', String(bankBot - bankTop));
+      });
+      heatGlow.setAttribute('x', String(RODS[0] - 14)); heatGlow.setAttribute('width', String(RODS[3] - RODS[0] + 28));
+      heatGlow.setAttribute('y', String(bankTop - 20)); heatGlow.setAttribute('height', String(bankBot - bankTop + 40));
     }
     placeHeaters();
     var heaterBubbles = h('g', { clipPath: 'url(#' + ids.clip + ')' });
 
     // ---- NORMAL BAND (owner, 2026-12-11), drawn like the steam generator's NR bracket: two ticks inside the left wall
     // at the levels the plant calls normal. The wiring hands it the PRESSURIZER LEVEL tile's own green band.
-    var bandTxt = { fill: '#cfe6f5', fontSize: 18, fontWeight: 600, fontFamily: MONO, stroke: '#0b141d', strokeWidth: 3,
+    var bandTxt = { fill: '#cfe6f5', fontSize: 18, fontWeight: 600, fontFamily: MONO, stroke: INNER, strokeWidth: 3.4,
       style: { paintOrder: 'stroke' } };
     function bandLine(w) { return h('line', { stroke: '#8fb8d4', strokeWidth: w }); }
     var bandBar = bandLine(2), bandTickLo = bandLine(2.4), bandTickHi = bandLine(2.4);
@@ -293,7 +265,7 @@
       var phX = (cfg.left || 0) - 10 * (s || 0.55);
       var phY = (cfg.top || 0) - 90 * (s || 0.55);
       sprayConns.appendChild(K.pipe({ d: 4, fluid: sprayFluid, flow: flow, dir: 1, phaseX: phX, phaseY: phY, points: [S(34, 124), S(52, 124)] }));
-      sprayConns.appendChild(K.pipe({ d: 4, fluid: sprayFluid, flow: flow, dir: 1, phaseX: phX, phaseY: phY, points: [S(50, 124), S(140, 124)] }));
+      sprayConns.appendChild(K.pipe({ d: 4, fluid: sprayFluid, flow: flow, dir: 1, phaseX: phX, phaseY: phY, points: [S(50, 124), S(spx + 4, 124)] }));
       sprayConns.appendChild(K.pipe({ d: 4, fluid: sprayFluid, flow: flow, dir: 1, phaseX: phX, phaseY: phY, points: [S(spx, 124), S(spx, 133)] }));
     }
     rebuildSprayPipes(null, false, true);
@@ -348,22 +320,21 @@
       style: { width: '100%', height: '100%', overflow: 'visible', display: 'block', transform: 'translate(6px,84px)' }
     },
       defs,
-      h('path', { d: outer, fill: 'url(#' + ids.steel + ')', stroke: '#46596a', strokeWidth: 2.4 }),
-      h('path', { d: inner, fill: '#0b141d', stroke: '#1b2a36', strokeWidth: 1 }),
-      h('g', { clipPath: 'url(#' + ids.clip + ')' }, steamRect, waterRect, surfLine),
+      h('path', { d: 'M58,512 L50,552 L64,552 L70,530 Z M142,512 L150,552 L136,552 L130,530 Z', fill: '#3a4c59', stroke: EDGE, strokeWidth: 1.4 }),   // skirt
+      h('path', { d: outer, fill: CUT, stroke: CUTHI, strokeWidth: 1.8 }),
+      h('path', { d: inner, fill: INNER, stroke: EDGE, strokeWidth: 2 }),
+      h('g', { clipPath: 'url(#' + ids.clip + ')' }, steamRect, waterRect),
       heatGlow,
-      heaterBlock,
-      h('g', null, heaterRods),
+      h('g', null, heaterRods.map(function (r) { return [r.sheath, r.hot, r.plug]; })),
+      // surge nozzle and its screen
+      surgeBore,
+      h('rect', { x: 84, y: 512, width: 32, height: 10, rx: 2, fill: CUTHI, stroke: EDGE, strokeWidth: 1.2 }),
       heaterBubbles,
-      bandG,   // over the bubbles, which ran across its numbers (owner, 2026-12-22)
-      // spray boss / cap / nozzle (static art)
-      h('rect', { x: 44, y: 119, width: 9, height: 10, rx: 2, fill: '#39505f', stroke: '#223543', strokeWidth: 1 }),
-      h('rect', { x: 136, y: 120, width: 6, height: 8, rx: 2, fill: '#39505f', stroke: '#223543', strokeWidth: 1 }),
-      h('polygon', { points: (spx - 8) + ',132 ' + (spx + 8) + ',132 ' + spx + ',' + spyMouth, fill: '#39505f', stroke: '#223543', strokeWidth: 1 }),
       sprayFan, sprayNozGlow, sprayDrops,
       sprayConns,
-      // surge nozzle (bottom)
-      h('rect', { x: cx - 13, y: shellBot + botRy - 22, width: 26, height: 18, rx: 4, fill: '#2f6bb0', stroke: '#1d3c60', strokeWidth: 1 }),
+      h('path', { d: 'M93,118 L107,118 L107,132 L112,142 L88,142 L93,132 Z', fill: CUTHI, stroke: EDGE, strokeWidth: 1.4 }),   // spray nozzle
+      h('g', { clipPath: 'url(#' + ids.clip + ')' }, surfLine),   // over every rod, drop and bubble: nothing hides the level
+      bandG,   // over the bubbles, which ran across its numbers (owner, 2026-12-22)
       // ports
       sprayPort,
       h('circle', { cx: cx, cy: apex, r: 0.75, fill: 'none', 'data-port': 'relief-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '1' }),
@@ -372,9 +343,17 @@
       h('g', null, gEls));
 
     var unwatch = StdPipe.watchScale(svg, function (s) {
-      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false); }
+      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false);
+        // Chrome paints SVG text at the scale it was laid out at: lay the band's text out again (see relayText, comp_steam_generator.js)
+        [bandLo, bandHi, bandMid].forEach(function (e) { var x = e.getAttribute('x'); if (x) { e.setAttribute('x', +x + 0.01); e.setAttribute('x', x); } }); }
     });
 
+    // A bubble born above the surface (the level is down among the heaters) is not drawn at all.
+    function aimBubble(el, startY, surfY) {
+      var dry = startY <= surfY;
+      if (dry !== !!el.__dry) { el.__dry = dry; if (dry) el.setAttribute('display', 'none'); else el.removeAttribute('display'); }
+      if (!dry) el.style.setProperty('--pzr-rise', (startY - surfY).toFixed(1) + 'px');
+    }
     // Re-aim the EXISTING bubbles at a moved water surface, without rebuilding them.
     // Writing a CSS custom property does not restart an animation — only replacing the
     // element (or reassigning `animation`/`animationDelay`) does. Each bubble's `cy` is
@@ -384,9 +363,7 @@
     function retargetHeaterBubbles(surfY) {
       for (var n = heaterBubbles.firstChild; n; n = n.nextSibling) {
         if (n.nodeType !== 1) continue;
-        var startY = +n.getAttribute('cy');
-        var rise = Math.max(0, startY - (surfY == null ? startY - 150 : surfY));
-        n.style.setProperty('--pzr-rise', rise.toFixed(1) + 'px');
+        aimBubble(n, +n.getAttribute('cy'), surfY);
       }
     }
 
@@ -395,24 +372,20 @@
       // of ~35 animated circles is what the owner's "brief blank" looks like when the
       // compositor presents a frame mid-rebuild (ui/app.js's rAF note), and reused elements
       // keep their running animation instead of snapping back to phase 0.
-      /* bubbles rise off the TOP rod, so they span that rod — derived, like the rod itself */
-      var topSpan = rodX(hys[0]);
-      var span = Math.max(10, (topSpan.x1 - topSpan.x0) - 14);
+      /* born along the rods' heated length and just above it, across the width of the bank */
+      var span = RODS[3] - RODS[0] + 4, zone = bankBot - bankTop + 10;
       var want = hFrac <= 0.02 ? 0 : Math.round(3 + hFrac * 32);
       var kids = heaterBubbles.childNodes;
       for (var i = 0; i < want; i++) {
-        var x = topSpan.x0 + 8 + ((i * 19 + (i % 5) * 7) % span);
-        var startY = hys[0] - 3 - ((i * 13) % 22);
+        var x = RODS[0] - 2 + ((i * 19 + (i % 5) * 7) % span);
+        var startY = +(bankTop - 14 + ((i * 23) % zone)).toFixed(1);
         var dur = (2.2 - hFrac * 1.3 + (i % 4) * 0.28).toFixed(2);
         var delay = (i * 0.19).toFixed(2);
         var r = (1 + (i % 3) * 0.4 + hFrac * 2.4).toFixed(2);
         var op = Math.min(0.9, 0.12 + hFrac * 2);
-        // A bubble that starts ABOVE the surface (level below the heaters — the plant is
-        // draining) gets no travel at all rather than a negative one.
-        var rise = Math.max(0, startY - (surfY == null ? startY - 150 : surfY));
         var el = kids[i];
         if (!el) {
-          el = h('circle', { fill: '#bdf1ff',
+          el = h('circle', { fill: '#fff1ea',
             style: { transformBox: 'fill-box', transformOrigin: 'center' } });
           heaterBubbles.appendChild(el);
         }
@@ -426,7 +399,7 @@
           el.__anim = +dur;
         }
         el.__animRate = el.__anim / dur;   // std_pipe tickAnimations: a new duration would jump the bubble
-        el.style.setProperty('--pzr-rise', rise.toFixed(1) + 'px');
+        aimBubble(el, startY, surfY);
       }
       while (heaterBubbles.childNodes.length > want) heaterBubbles.removeChild(heaterBubbles.lastChild);
     }
@@ -465,7 +438,7 @@
           (he[0] !== elevPct[0] || he[1] !== elevPct[1])) {
         elevPct = [he[0], he[1]];
         placeHeaters();
-        last.bubbleKey = null;          /* the bubbles hang off the top rod — re-seed them */
+        last.bubbleKey = null;          /* the bubbles are born on the bank — re-seed them */
       }
       if (isFinite(props.normLo) && isFinite(props.normHi) && props.normHi > props.normLo &&
           (last.normLo == null || Math.abs(props.normLo - last.normLo) >= 0.5 || Math.abs(props.normHi - last.normHi) >= 0.5)) {   // half a point, not noise
@@ -484,8 +457,8 @@
         // shading this component has always had, rather than turning it upside down.
         waterStops[0].setAttribute('stop-color', waterC.bore);
         waterStops[1].setAttribute('stop-color', waterC.flow);
-        steamStops[0].setAttribute('stop-color', steamC.bore);
-        steamStops[1].setAttribute('stop-color', steamC.flow);
+        steamGrad.setAttribute('color', steamC.bore);
+        surgeBore.setAttribute('fill', waterC.flow);
         last.temp = temp;
       }
 
@@ -499,7 +472,6 @@
         waterRect.setAttribute('y', String(levelY));
         waterRect.setAttribute('height', String(Math.max(0, waterBot + 20 - levelY)));
         surfLine.style.transform = 'translate(0px,' + levelY.toFixed(2) + 'px)';
-        steamGrad.setAttribute('y1', String(levelY));
         wlMarker.style.transform = 'translate(0px,' + wlY(level).toFixed(2) + 'px)';
         last.level = level;
       }
@@ -512,10 +484,9 @@
       // reading: a heater that is smoothly modulating should glow smoothly.
       if (heaterPower !== last.heaterPower || glowOn !== last.glowOn) {
         var hFrac = heaterPower / 100;
-        heatStops[0].setAttribute('stop-color', mix(HBROWN, HORANGE, hFrac * 0.6));
-        heatStops[1].setAttribute('stop-color', mix(HBROWN, HORANGE, hFrac));
-        heatStops[2].setAttribute('stop-color', mix(HBROWN, HORANGE, hFrac * 0.6));
-        gHeat.setColor(mix(HBROWN, HORANGE, hFrac));
+        /* the first tenth takes the rod from steel to ember: the at-power bank holds near 10 %, which one linear ramp drew
+         * as cold steel */
+        for (var hi = 0; hi < 3; hi++) heatStops[hi].setAttribute('stop-color', hFrac < 0.1 ? mix(HSTEEL, HEMBER, hFrac / 0.1) : mix(HEMBER, HHOT[hi], (hFrac - 0.1) / 0.9));
         heatGlow.setAttribute('opacity', String(Math.min(0.42, 0.05 + hFrac * 0.42)));
         heatGlow.style.display = (glowOn && heaterPower > 4) ? '' : 'none';
         last.heaterPower = heaterPower; last.glowOn = glowOn;
