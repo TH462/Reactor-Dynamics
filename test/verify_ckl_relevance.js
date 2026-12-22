@@ -875,11 +875,14 @@ function readMenu(page) {
          scrolled > 100 && !!g2 && /^3\./.test(g2.head) && g2.txtTop >= -1, 'scrolled ' + Math.round(scrolled) + ', ' + JSON.stringify(g2));
     })();
 
-    /* ---- 7d. THE LIVE ROW COMES UP FOR A PLAYER WHOSE MOUSE RESTS IN THE LOG (#969, layman pass 2026-12-22, raise power 4e at 1600x1000).
+    /* ---- 7d. THE LIVE ROW COMES UP FOR A PLAYER WHOSE MOUSE RESTS IN THE LOG (#969, layman pass 2026-12-22, raise power 4f at 1600x1000).
      * Continue is in the log, so the press leaves the pointer there. The plant is frozen, the rows are met one at a time, a broadcast each.
      * INJECTION-PROVEN: `pointerBusyIn(log)` -> `pointerInside(log)` in cklFollowLive -> the first red; `livePend = false` dropped from the scroll
      * listener -> the second red; the pointer test removed (`|| pointerBusyIn(log)`) -> the third red; `floor` -> `gr.bottom` -> the fourth red; `mid` back to
-     * both edges of the view (`top <= log.scrollTop + 4 && ...`) -> the first red, for a reader who had scrolled to the panel's top. */
+     * both edges of the view (`top <= log.scrollTop + 4 && ...`) -> the first red, for a reader who had scrolled to the panel's top.
+   * THE READER WHO SCROLLED, THEN HOLDS THE MOUSE STILL (critic round 1 M1): `cklState.reading ||` dropped from cklFollowLive -> the "scrolled down
+   * and rests" check red; `reading` never cleared when the pointer leaves -> the "leaves the panel" check red; `!inView &&` dropped from
+   * cklNoteReader -> the "back into view" check red. */
     await (async function () {
       await page.goto(url + '&dev=1', { waitUntil: 'load' });
       var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1600, height: 1000 });
@@ -921,6 +924,26 @@ function readMenu(page) {
       ck('...but a reader who scrolls after the tick is left where they are', w3.st === w2.st && !on(w3), JSON.stringify([w2, w3]));
       ck('...and nothing moves under a mouse that has just moved in the log', w1.st === w0.st && !on(w1), JSON.stringify([w0, w1]));
       ck('...and the row\'s note ends above the pinned Continue row, not under it', w5.tail <= 1 || w5.top <= 5, JSON.stringify(w5));
+      /* scroll to BACKGROUND, rest 8 s, then a row ticks (raise power 4, 1440x900: pulled from 1343 to 537 before the fix) */
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.mouse.move(5, 5); await push(4, K - 2); await page.waitForTimeout(500);
+      var r0 = await where();
+      await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(600);
+      var r1 = await where();
+      await page.waitForTimeout(8000);
+      await push(4, K - 1); await page.waitForTimeout(700); var r2 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K - 1); }
+      var r3 = await where();
+      await page.mouse.move(5, 5); await push(4, K - 1); await page.waitForTimeout(500); var r4 = await where();
+      ck('#969: a reader who scrolled down and rests the mouse 8 s keeps their place when a row ticks, and after', r1.st > 200 && Math.abs(r2.st - r1.st) <= 2 && Math.abs(r3.st - r1.st) <= 2 && !on(r3), JSON.stringify([r1, r2, r3]));
+      ck('...and when the pointer leaves the panel, the live row is brought up', on(r4), JSON.stringify(r4));
+      /* the same reader wheels back to the live row: the panel follows again, on the resting pointer's 5 s rule */
+      await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
+      var b0 = await where(); await page.mouse.wheel(0, b0.top - 20); await page.waitForTimeout(500); var b1 = await where();
+      await push(4, K + 2); await page.waitForTimeout(300); var b2 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K + 2); }
+      var b3 = await where();
+      ck('...and once they scroll the live row back into view themselves, the next one is followed again', !on(b0) && on(b1) && !on(b2) && on(b3), JSON.stringify([b0, b1, b2, b3]));
       if (vp0) await page.setViewportSize(vp0);
     })();
 
