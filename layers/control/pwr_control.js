@@ -554,7 +554,7 @@
     // …and once the plant is DELIBERATELY cold (Modes 4/5) it reads as the status
     // it is rather than a warning — the condition still stands in, exactly as the
     // comment above requires, but a cooldown is not a casualty (#240).
-    { id: 'low_tavg',          instrument: 'tavg',             direction: 'low',     setpoint: 278.0, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Coolant Temperature',         label_industry: 'LO TAVG',
+    { id: 'low_tavg',          instrument: 'tavg',             direction: 'low',     setpoint: 278.0, clears_above: 278.0 + 5 / 9, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Coolant Temperature',         label_industry: 'LO TAVG',
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Coolant Temperature Low — expected, plant is cold', label_industry: 'LO TAVG — EXPECTED' }] },
     // Cooldown / heatup RATE (#375, audit #297 F7): the 100 °F/hr Tech-Spec-class
     // heatup/cooldown limit. Measured before this alarm existed: one Dump SP entry
