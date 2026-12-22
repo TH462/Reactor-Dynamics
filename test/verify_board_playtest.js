@@ -9,7 +9,7 @@
  * reads the frame against the service's own clock through a press, a refusal, a pause, an alarm drop and a scram.
  *
  * Run: node test/verify_board_playtest.js
- *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | button | sticky | cover | simple
+ *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | relay | button | sticky | cover | simple
  *   An injection run exits 0 only when the gate CAUGHT it. (NODE_PATH must reach playwright.) */
 'use strict';
 var path = require('path'), http = require('http'), fs = require('fs');
@@ -17,12 +17,13 @@ var ROOT = path.join(__dirname, '..');
 var INJ = (process.argv.filter(function (a) { return a.indexOf('--inject=') === 0; })[0] || '').slice(9);
 var W = '/ui/diagram/board/pwr_board_wiring.js', A = '/ui/app.js';
 var INJECTS = {
-  band:   { file: '/ui/diagram/board/components/comp_pressurizer.js', from: '      heatGlow,\n      heaterBlock,', to: '      bandG, heatGlow,\n      heaterBlock,',
+  band:   { file: '/ui/diagram/board/components/comp_pressurizer.js', from: '      heatGlow,\n      h(', to: '      bandG, heatGlow,\n      h(',
             also: ['      bandG,   // over the bubbles', '      // over the bubbles'] },
   truth:  { file: W, from: 'bdSgPress: function (s) { return dP(IN(s).steam_pressure); }', to: 'bdSgPress: function (s) { return dP(s.true_state.steam_pressure_mpa); }' },
   label:  { file: W, from: '    imsgt8z606k: 1,', to: '' },
   twin:   { file: W, from: '    imrr1hecwq7: 1,', to: '', also: ['    bdSgPress: function (s)', '    imrr1hecwq7: function (s) { return dT(satTempC(IN(s).steam_pressure)); },\n    bdSgPress: function (s)'] },
   crowd:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'x: brx + 5, y: brY100 + 23.5', to: 'x: brx + 12, y: brY100 + 6' },
+  relay:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'rebuildConns(); relayText(brEls);', to: 'rebuildConns();' },
   button: { file: A, from: 'rate = service.running ? service.timeAcceleration : 0', to: 'rate = window.__pressed || 0' },
   sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
   cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
@@ -75,6 +76,22 @@ var TOOLKIT = function () {
       await page.goto(base); await page.waitForSelector('#mainMenuBtn'); await page.waitForTimeout(800);
       if (await page.isVisible('#missionOverlay')) await page.click('#missionClose');
       await page.evaluate(TOOLKIT);
+
+      /* ---- 0. on a page of its own, the opening window left with Escape (clicking its X lays the text out afresh and hides the fault): the SG level marks are PAINTED where their boxes are. Chrome painted them at the scale they were laid out
+       * at, ~16 px low, while every getBoundingClientRect check here passed (2026-12-22). Ink = near-white pixels in the box. */
+      var p0 = await ctx.newPage(); await p0.goto(base); await p0.waitForSelector('#mainMenuBtn'); await p0.waitForTimeout(2200);
+      await p0.keyboard.press('Escape'); await p0.waitForTimeout(400);
+      var ink = [], marks = await p0.evaluate(function () {
+        return [].map.call(document.querySelectorAll('[data-sg-nr-bracket] text'), function (e) { var r = e.getBoundingClientRect(); return { t: e.textContent, clip: { x: r.x, y: r.y, width: r.width, height: r.height } }; }); });
+      for (var mk of marks) {
+        var shotB = (await p0.screenshot({ clip: mk.clip })).toString('base64');
+        ink.push([mk.t, await p0.evaluate(async function (b) {
+          var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0);
+          var a = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < a.length; k += 4) if (a[k] > 140 && a[k + 1] > 160 && a[k + 2] > 170) n++; return n;
+        }, shotB)]);
+      }
+      await p0.close();
+      ck(at + 'the steam generator\'s level marks 0, 100 and NR are painted inside their own boxes', ink.length === 3 && ink.every(function (q) { return q[1] >= 5; }), JSON.stringify(ink));
 
       /* ---- 4. the pressurizer band over the bubbles */
       await page.evaluate(function () { var s = window.__p.svc(); s.handleCommand({ action: 'set_heater', power_pct: 100 }); s.advanceCycles(5); });

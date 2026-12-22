@@ -258,16 +258,19 @@
           inst.update({ level: 55, heaterElevPct: [bandBot, bandTop] });
           var yTopB = yVol(bandTop), yBotB = yVol(bandBot), outside = 0, poking = 0;
           Array.prototype.forEach.call(rods, function (r) {
-            var ry = parseFloat(r.getAttribute('y')) + 2.4;
-            if (ry < yTopB - 0.5 || ry > yBotB + 0.5) outside++;
+            // UPRIGHT since the 2026-12-22 redraw: a rod's heated length must RUN the band, end to end (four
+            // horizontal rods used to have to sit inside it), so the share of it left dry is the share of
+            // heater authority the plant has lost. The narrowest place is its foot, down in the dish.
+            var rt = parseFloat(r.getAttribute('y')), ry = rt + parseFloat(r.getAttribute('height'));
+            if (Math.abs(rt - yTopB) > 0.5 || Math.abs(ry - yBotB) > 0.5) outside++;
             var x0 = parseFloat(r.getAttribute('x')), w = parseFloat(r.getAttribute('width'));
             var u = ry > yShellBot ? (ry - yShellBot) / dishB : ry < yShellTop ? (yShellTop - ry) / domeB : 0;
             var half = cavR * Math.sqrt(Math.max(0, 1 - Math.min(1, u) * Math.min(1, u)));
             if (x0 < 100 - half - 0.01 || x0 + w > 100 + half + 0.01) poking++;
           });
-          ck('art: the heater bank is drawn INSIDE the elevation band the plant publishes (' +
+          ck('art: every heater rod runs the elevation band the plant publishes, end to end (' +
              bandBot + '-' + bandTop + ' %, y ' + yTopB.toFixed(1) + '-' + yBotB.toFixed(1) + ')',
-             rods.length === 4 && outside === 0, outside + ' of ' + rods.length + ' rods outside');
+             rods.length === 4 && outside === 0, outside + ' of ' + rods.length + ' rods off the band');
           ck('art: every heater rod stays inside the vessel cavity (the dished wall is curved)',
              poking === 0, poking + ' rod(s) drawn through the shell');
           // 3. THE DEFECT ITSELF, stated as the ordering it violated: the bank must sit BELOW
@@ -285,8 +288,8 @@
           var mRods = mounted ? mounted.querySelectorAll('[data-role="pzr-rod"]') : [];
           var mOut = 0;
           Array.prototype.forEach.call(mRods, function (r) {
-            var ry = parseFloat(r.getAttribute('y')) + 2.4;
-            if (ry < yTopB - 0.5 || ry > yBotB + 0.5) mOut++;
+            var rt = parseFloat(r.getAttribute('y')), rb = rt + parseFloat(r.getAttribute('height'));
+            if (Math.abs(rt - yTopB) > 0.5 || Math.abs(rb - yBotB) > 0.5) mOut++;
           });
           ck('art: the MOUNTED board draws the bank at the band too — the prop really arrives',
              mRods.length === 4 && mOut === 0,
@@ -2409,15 +2412,49 @@
             if (e.getAttribute('display') === 'none' || e.style.display === 'none') return null;
             var q = (e.getAttribute('d').match(/-?[\d.]+,-?[\d.]+/g) || []).map(function (w) { return w.split(',').map(Number); });
             var m = q.length >> 1;   // [left edge up, tip, right edge down]
-            return { foot: (q[0][0] + q[q.length - 1][0]) / 2, tip: q[m][0], mid: q[m >> 1][0], top: Math.min.apply(null, q.map(function (z) { return z[1]; })) };
+            return { foot: (q[0][0] + q[q.length - 1][0]) / 2, tip: q[m][0], mid: (q[m >> 1][0] + q[q.length - 1 - (m >> 1)][0]) / 2, top: Math.min.apply(null, q.map(function (z) { return z[1]; })) };
           });
         }
         var r0 = rods(0), r1 = rods(0.012), r2 = rods(0.10), rm = rods(0.2, true);
-        function drift(a) { return a.reduce(function (x, r) { return x + (r ? Math.abs(r.tip - r.mid - 6.5) : 0); }, 0); }
-        ck('fuel: undamaged rods are the straight ones', r0.length === 5 && r0.every(function (x) { return x === null; }), JSON.stringify(r0));
+        function drift(a) { return a.reduce(function (x, r) { return x + (r ? Math.abs(r.tip - r.mid) : 0); }, 0); }
+        ck('fuel: undamaged rods are the straight ones', r0.length === 15 && r0.every(function (x) { return x === null; }), JSON.stringify(r0));
         ck('fuel: damaged rods bend, and more as the damage grows', r1.every(Boolean) && r2.every(Boolean) && drift(r1) > 3 && drift(r2) > drift(r1) * 1.3, drift(r1) + ' / ' + drift(r2));
         ck('fuel: ...and sink as they go', r2[0].top > r1[0].top + 5 && rm[0].top > r2[0].top, [r1[0].top, r2[0].top, rm[0] && rm[0].top].join('/'));
         rods(0);
+
+        // 15b. the redrawn vessels (2026-12-22): nothing hides a water level, and the core stays readable
+        function hides(id, role) {   // whatever is painted after the water line and crosses it, bar the level marks and the invisible ports
+          var root = tile(id), ln = root.querySelector('[data-role="' + role + '"]'), all = [].slice.call(root.querySelectorAll('svg *')), a = ln.getBoundingClientRect();
+          if (!a.width) return 'no line';
+          return all.slice(all.indexOf(ln) + 1).filter(function (e) {
+            if (!/^(rect|path|circle|line|ellipse|polygon|polyline)$/.test(e.tagName) || e.closest('[data-port],[data-sg-nr-bracket],[data-role="pzr-normal"],defs')) return false;
+            var r = e.getBoundingClientRect();
+            return (r.width || r.height) && r.top < a.top + a.height / 2 && r.bottom > a.top + a.height / 2 && r.left < a.right - 3 && r.right > a.left + 3;
+          }).map(function (e) { return e.tagName + '.' + (e.getAttribute('data-role') || e.getAttribute('d') || ''); }).slice(0, 3).join(' ');
+        }
+        var hid = [];
+        [2, 9, 18, 40, 59, 85, 96].forEach(function (lv) {
+          shot(function (s) { s.instruments.sg_level_wide = lv; s.instruments.pzr_level = lv; s.control_state.spray_valve_pct = 60; s.control_state.heater_power_pct = 100; }, 2);
+          var a = hides('steamGenerator', 'sg-surface'), b = hides('pressurizer', 'pzr-surface');
+          if (a) hid.push('SG ' + lv + ' %: ' + a); if (b) hid.push('PZR ' + lv + ' %: ' + b);
+        });
+        ck('vessels: no hardware, drop or bubble is drawn over the SG or pressurizer water line, 2 to 96 %', !hid.length, hid.join('; '));
+        shot(function (s) { s.true_state.core_uncovered_frac = 0.4; s.true_state.primary_void_fraction = 0.9; }, 2);
+        var rvH = hides('reactorVessel', 'rv-surface');
+        ck('vessel: an uncovering core shows its water line, over the fuel', !rvH, rvH);
+        var rv = tile('reactorVessel'), cg = rv.querySelector('[data-role="rv-cherenkov"]'), pin = rv.querySelector('[data-role="fuel-pin"]');
+        shot(function (s) { s.instruments.power_range = 0; }, 2); var c0 = cg.getAttribute('display');
+        shot(function (s) { s.instruments.power_range = 30; }, 2); var c30 = +cg.getAttribute('opacity');
+        shot(function (s) { s.instruments.power_range = 100; }, 2); var c100 = +cg.getAttribute('opacity');
+        ck('vessel: the Cherenkov light follows power, dark at zero, clipped to the core water and behind the fuel',
+          c0 === 'none' && c30 > 0 && c100 > c30 * 2 && /PoolClip/.test(cg.parentNode.getAttribute('clip-path')) && !!(cg.compareDocumentPosition(pin) & 4),
+          [c0, c30, c100, cg.parentNode.getAttribute('clip-path')].join(' '));
+        function flowW(pos) {
+          shot(function (s) { (s.control_state.rod_groups || []).forEach(function (g) { g.position_pct = pos; }); }, 2);
+          return [].map.call(rv.querySelectorAll('[data-role="rv-upflow"]'), function (e) { return +e.getAttribute('stroke-width'); });
+        }
+        var fOut = flowW(100), fIn = flowW(0);
+        ck('vessel: the upflow between the bundles shows past an inserted 8 px absorber finger', fOut.length === 2 && fIn.every(function (w) { return w >= 12; }) && fOut.every(function (w) { return w < 8; }), fOut + ' / ' + fIn);
 
         // 16. cooling tower
         function plume(steam, cw) {
