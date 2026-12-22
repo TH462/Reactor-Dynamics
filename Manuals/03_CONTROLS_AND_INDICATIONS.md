@@ -533,7 +533,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 | **Hold** | Leave the target where it is — a running dose finishes and stops itself |
 | **How** | **Type the target ppm and press Enter** — the batch dose starts and delivers it: *borate* = raise the target, *dilute* = lower it. **STOP** ends a dose. Only Enter starts it: leaving the box any other way puts the old target back, so a half-typed number never doses (owner ruling 2026-12-14) |
 | **Requires** | Charging pump running |
-| **Rate** | Not a dial and not compressed — the mass balance sets it. About **0.047 ppm/s borating / 0.026 ppm/s diluting** at full charging (measured at 626 ppm); boration slows toward the 2,500 ppm boric-acid tank, dilution slows as boron falls |
+| **Rate** | Not a dial and not compressed — the mass balance sets it. Measured at full power and about 613 ppm: about **0.22 ppm/s borating / 0.07 ppm/s diluting** at maximum charging, about **0.07 / 0.02** at the normal charging rate after the first 10 to 20 minutes; boration slows toward the 2,500 ppm boric-acid tank, dilution slows as boron falls |
 | **Indication** | Chemistry samples (CHEM) — there is **no live boron meter** on the panels |
 | **Status word** | BORATING / DILUTING / HOLD / MIXING, with the ppm still to go. **Amber while diluting with the reactor shut down** (source range on, control bank fully in); **red and flashing while HI FLUX AT SHUTDOWN is in and your dose is still diluting** (steady red with reduced motion); normal colour diluting at power (**06** PWR-A46) |
 
@@ -720,7 +720,7 @@ heat that is a very small number.
 | Item | Detail |
 |------|--------|
 | **Open** | Steam path SG → turbine / dump available |
-| **Close** | Isolates main steam; turbine trips; SG bottles toward safeties; feed loss path can drain SG toward low-level trip |
+| **Close** | Isolates main steam; turbine trips; SG bottles toward safeties. Main feed does not stop at once: from 50 % power it runs until the hotwell is empty, about 15 minutes (**12** §8.4) |
 | **Close — as a casualty response** | Terminates a steam line break **downstream** of the valve (PWR-E19): the blowdown stops and the generator re-pressurizes. Does nothing for a break **upstream**, between generator and valve — that one has no isolation on this single-generator plant |
 | **Close arming** | Two-press CONFIRM? |
 
@@ -913,13 +913,13 @@ and in the side-panel readouts, §12.4.)
   level from **26.7 % to 16.1 % in 44 seconds**, through the **17 %** low-level isolation
   (**09** §3.0), which shuts letdown and sheds the heaters. At 5 MWe/min the rods have time to
   answer. At 920 ppm they have to: with **10 steps a plant-minute** while the megawatts climb,
-  level bottoms at **20.4 %**; with the rods left alone it goes through the cut in about two
-  minutes and bottoms at **7.2 %** (**12** §7.3).
+  level bottoms at **19.3 %**; with the rods left alone it goes through the cut in about two
+  minutes and bottoms at **8.7 %** (**12** §7.3).
 - **Lowering faster than 5 MWe/min arms the steam dump.** The **C-7** loss-of-load interlock arms
   on a load decrease *faster than* 5 % of rated a minute (§12.3, **09** §10.0). Measured from full
   power with the rods left alone: 100 → 75 MWe at **5 MWe/min** never arms it (the dump stays shut
-  and reactor power follows the load to about **74 %** on its own temperature feedback); at
-  **6 MWe/min** it arms, the dump opens and holds power up while the coolant runs hot.
+  and reactor power follows the load to about **74 %** on its own temperature feedback; insert rods from the start of the walk: left alone, a walk to zero trips the reactor
+  at about 22 minutes, **12** §7.3); at **6 MWe/min** it arms, the dump opens and holds power up while the coolant runs hot.
 - **The ceiling, 200 MWe/min,** is a load rate a real turbine control panel accepts: Watts Bar's
   power ascension test typed "200 % per minute" for its 50 % load reduction (ML073600888), and the
   automatic runback runs at the same 200 %/min. How fast the valves themselves stroke is not in
@@ -1008,10 +1008,9 @@ penalty grows with load, because more heat is rejected across the tubes at high 
 - **Warm circ water** → the condenser can only pull down to a warmer saturation → **less vacuum**,
   and the **22 inHg (74.5 kPa)** turbine trip gets closer.
 - **Cold circ water** → vacuum **above** the rated value.
-- **It does NOT move MWe here** — measured **100.0 MWe at every step from 35 °F to 85 °F**. This
-  turbine is dispatched to a **load target**, not floated on the backpressure, so warm water costs
-  you vacuum and margin rather than output. On a real machine it costs both; that is a declared
-  departure of this model, not a claim about plants.
+- **It does NOT move MWe here** — measured **100.0 MWe at every step from 35 °F to 85 °F**. Warm
+  water costs you vacuum and margin, but not output. Output should depend on it too; that is a
+  known gap in this model, not a design choice (#968).
 - **Nor does it move the RHR cooldown floor.** Shutdown cooling on this plant rejects to its own
   component-cooling water at a fixed **95 °F (35 °C)**, which does not read this box. The old
   coupling was the retired engine's.
@@ -1110,7 +1109,7 @@ meter can still cross the 115 % trip.
 | sg_level_wide | % | 0 – 100 | 4 s | Heat sink below the narrow taps (dryout diagnosis) | — |
 | steam_flow / fw_flow | ×rated | 0 – 1.2 | 1 s | Mass match — **`steam_flow` is TURBINE flow only** | — |
 | sg_steam_flow | ×rated | 0 – 2.0 | 1 s | **Total** steam leaving the SG (turbine + dump + safeties + break discharge) — the main-steam-line transmitter, and what feed regulation must match. Span covers a full-area break's ~1.75 total draw | — |
-| cw_inlet_temp | °F (°C) | 32 – 113 (0 – 45) | 20 s | Circulating-water inlet — sets achievable vacuum and the RHR cooldown floor (§13.1) | — |
+| cw_inlet_temp | °F (°C) | 32 – 113 (0 – 45) | 20 s | Circulating-water inlet — sets achievable vacuum, not the RHR cooldown floor (§13.1) | — |
 | condensate_flow | ×rated | 0 – 1.2 | 1 s | Hotwell → feed train | — |
 | steam_pressure | psi (MPa) | 0 – 1233 (0 – 8.5) | 0.5 s | SG / dump | SG PRESS HI |
 
@@ -1225,7 +1224,9 @@ is the installed value.*
 1. **MSIV Close** (CONFIRM?) isolates main steam.  
 2. Turbine load rejects; SG pressure rises toward the **SG safeties** — a staggered bank, first
    lift **1099 psi (7.58 MPa)**, the rest at **1155 psi (7.96 MPa)** (**09 §3.0**).  
-3. With feed lost or reduced, SG level can fall toward LO-LO trip on a short clock.  
+3. From full power the reactor trips on high pressurizer pressure at about 7 seconds. From 50 %
+   power it does not: main feed carries on until the hotwell is empty, at about 15 minutes, and the
+   low-low SG level trip comes at about 18 minutes (**12** §8.4).  
 4. Establish **AFW** / trip reactor as required.  
 
 Alarms: **PWR-A23**, A24.

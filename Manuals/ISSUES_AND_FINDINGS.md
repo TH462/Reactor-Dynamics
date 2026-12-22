@@ -122,7 +122,7 @@ Stamped header: full stack (M4+M5+M6), `PWR2Engine`, lineup default (free play),
 | I-05 | M | **Offsite dose / source term / release** not modeled (containment and hydrogen ARE, since #386 — `12` §12.4d/§12.4e; the narrowing of this row is the record that the first two-thirds of it landed). | TMI/LOCA stop at fuel damage; the building's response and the H₂ burn are simulated, releases are not. | Noted in manuals |
 | I-06 | M | **RCP start/stop** is approximate (maps near trip inject/clear in places). | PWR-N13 labeled **[approx]**. | Noted in manuals |
 | I-07 | H | **Station blackout** may be effectively unsurvivable under current physics for qualification-style exams (campaign design abandoned SBO exam for this reason). | E05 documents severe challenge / honest failure. | Noted in manuals |
-| I-08 | L | **Decay heat** two-term model; ~7 % after power history — not full ANS groups. | Numbers in setpoints are model values. | Open |
+| I-08 | L | **Decay heat** is a four-group fit, within 5 % of the published curve from 1 second to 28 hours (**12** §4.5). | Not checked past 28 hours. | Resolved |
 | I-09 | L | **Boron adjust rate** compressed (ppm/s class) vs real hours-long chemistry. | N09 notes training compression. | Noted in manuals |
 | I-10 | M | **Approach to criticality** with one coarse bank: SUR may hit ~2 DPM at crossing vs 1 DPM target; power overshoot vs real fine approach. | N02 cautions written explicitly. | Noted in manuals |
 

@@ -11508,7 +11508,7 @@ nine cases (`SOLVE_RIDES`). Bounds: no freeze; under 1 kg; 40 psi (0.28 MPa) bel
 the generator gave back; and, on the ninth, over 0.25 of rated water at 30 min (0.31; 0.046 on the lane before 142.9's fix). `run_pwr2_pressurizer` asks the seat itself: full after a 20 psi (0.14 MPa) fall, an insurge no larger than what is there, and mass rising with pressure. Every bound was made to fail by injection.
 
 **Last-bit noise** (the critic's test: one call in eight of `Math.exp`, `log`, `pow` and `cbrt` moved by one unit in the last place, ten patterns, as another machine's maths library would). Three ride mutations rested on luck. The outsurge density one read red 0 of 10 and is dropped: `run_pwr2_pressurizer` catches that fault alone, 10 of 10. The ride's
-level check is shown a jump instead, 500 kg (1,100 lb) of water put into the vessel in one step: 14.5 points against 0.2, 10 of 10. The hydrogen split read red 5 of 10 and is now one step in `run_pwr2_core`: a node 15 kJ/kg under boiling that gets 0.14 m3 (4.9 ft3) back from hydrogen makes 458 kJ with the split and 8,009 without, bound 1,500, red with the fault and green without it 10 of 10. And the ring never solved at all, though it freezes, loses mass and makes energy every time, does not always take the primary 40 psi (0.28 MPa) below containment, so that check too is shown its own fault: 15 GJ put into the building in one step, 82 psi (0.57 MPa).
+level check is shown a jump instead, 500 kg (1,100 lb) of water put into the vessel in one step: 14.5 points against 0.2, 10 of 10. The hydrogen split read red 5 of 10 and is now one step in `run_pwr2_core`: a node 15 kJ/kg under boiling that gets 0.14 m3 (4.9 ft3) back from hydrogen makes 458 kJ with the split and 8,009 without, bound 1,500, red with the fault and green without it 10 of 10. And the ring never solved at all, though it freezes, loses mass and makes energy every time, did not always take the primary 40 psi (0.28 MPa) below containment (missed on 4 of 16 whole runs under noise), so that check too is shown its own fault: 15 GJ put into the building in one step, 82 psi (0.57 MPa), 77 to 84 over 20 noisy rides. The file's other 27 mutations were caught 16 of 16.
 
 ### 142.7 The plain step's flows are unstable below boiling, and the 1/8-step answer rests on it (critic round 2)
 
@@ -11663,6 +11663,8 @@ it to 43 %, but quenches 6 and takes the worst step to 164 MJ.
 | 0.6 (5) | 2,703-3,160 | 3,026-3,047 | 1 to 6 min later on 4, 2 sooner on 1 |
 | 0.75 (3) | 3,100-4,867 | 3,128-3,145 | 6 and 29 min sooner, 1 later |
 | 0.9 and 1.0 (5) | 3,435-4,030 | 3,304-3,430 | 2 to 12 min sooner |
+
+**The large break alone, injection on, builds a little more pressure in the building.** Severity 1.0, no blackout: containment peaks at 40.6 psig (0.381 MPa absolute) at 4 min 7 s on each of seeds 42, 7, 5, 88 and 1234, where shipped it was 39.3 and 38.9 at about 2½ min (seeds 42, 7). Without the walls, 49.0 against 45.2 (seed 42). The core is 55 % uncovered at most, at 12 min 50 s (shipped 63 to 64 %). The manual follows.
 
 **When the containment hydrogen alarm (4.1 %) comes in** on those rides, seeds 5 and 88: severity 0.3 cleared at 400 s, 3,225-3,291 s now against 3,840-3,862 shipped; cleared at 650 s, 4,198-4,328 against 2,791-3,023.
 

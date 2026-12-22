@@ -887,7 +887,7 @@ they doubled the 100 % row's time to safety injection (14.6 to 31.6 minutes, mea
 heat-transfer coefficient is fitted (Ginna UFSAR ch6 gives one unit's accident duty, **12** §12.4d), and
 this plant runs all **four** units at power, as the UFSAR states; the per-unit coefficient is 84 % of the
 UFSAR's printed minimum duty and was not raised. Nothing models the normal heat load from hot piping that the fans also carry on a
-real plant, so an intact containment here simply sits at 125 °F (51.7 °C) and 15.70 psi (0.1082 MPa).
+real plant, so an intact containment here simply sits at 125 °F (51.7 °C) and 14.70 psi (0.1013 MPa).
 
 ---
 

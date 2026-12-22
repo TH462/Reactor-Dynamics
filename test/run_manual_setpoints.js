@@ -228,7 +228,8 @@ var ROWS = [
    * manual does not. Injection-verified: put the old 14.4 back and the row reds. */
   { m: /^Steam dump \(trip-open mode\)/,     want: RD.pwr2.dumpctl.DUMP.tt_full_c * 1.8,
                                             unit: '°F', tol: 0.1 },
-  { m: /^Spray flow cap/,                   narrative: true },
+  /* Was a narrative row, "12 % cap", the retired engine's (#967). Bound to the shipped spray. */
+  { m: /^Full spray flow/,                  want: RD.pwr2.pressurizer.SPRAY.max_kgs * 2.20462, unit: 'lbm/s', tol: 0.05 },
   { m: /^Main feedwater isolation \(P-14\)/, want: P.SGLL.hi_hi_frac * 100,        unit: '%',   tol: 0.5 }
 ];
 
