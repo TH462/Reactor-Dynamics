@@ -201,7 +201,13 @@ jobs:
             npx playwright install --with-deps chromium
           }
           export -f vendor
-          timeout 240 bash -c vendor || { echo "::warning::playwright vendor attempt 1 failed or stalled; retrying once"; timeout 240 bash -c vendor; }
+          timeout 240 bash -c vendor || { echo "::warning::playwright vendor attempt 1 failed or stalled; retrying once"
+            # `timeout` cannot kill the root apt-get it started through sudo, which then holds the dpkg lock against
+            # the retry (run 50926719343 shard 8: "Could not get lock ... held by process 2698 (apt-get)").
+            sudo pkill -x apt-get || true
+            sleep 2
+            sudo dpkg --configure -a || true
+            timeout 240 bash -c vendor; }
 
       # node_modules/ is gitignored, so the checkout must still be clean here. If it
       # is not, the install leaked a manifest or a lockfile into the repo root and the
