@@ -83,15 +83,27 @@
     target_temp_f: 140,
     cold_shutdown_f: 200,            // [sourced] Ginna TS Bases
     design_cooldown_hours: 16,       // [sourced] WTSM §5.1
-    /* [sourced] the design heat load is the decay fraction at 20 h after shutdown. ANS-5.1's
-     * infinite-operation curve gives ~0.4 % of rated there; recorded as the DRIVER's expected
-     * magnitude, not used as a constant — decay heat is supplied by the caller, because it is
-     * kinetics and kinetics is not built. */
-    design_decay_fraction_20h: 0.004,
-    /* [derived] the RCP heat at the cooldown lineup — the pump-heat note's own measured
-     * figure (1,351 kW against 1,200 kW of decay heat), frozen as the DESIGN load term so
-     * the exchanger UA is hardware rather than a function of the boot state (#510 H-3). */
-    design_rcp_heat_kW: 1351,
+    /* [sourced] the design heat load is the decay fraction at 20 h after shutdown (WTSM 5.1
+     * §5.1.4.1). The VALUE is THIS PLANT'S OWN decay ladder at 72,000 s (pwr2_kinetics DECAY,
+     * fitted to ANSI/ANS 5.1-1971 via ML050910161 Table 8-3 + ML021720702 actinides; 20 h sits
+     * inside its 1e5 s fit window): 0.698 %. It was 0.004, labelled "ANS-5.1 gives ~0.4 %" from
+     * recall with no document (#864) — 43 % below the curve the core actually decays on, so the
+     * exchanger was sized for a load this plant never carries at 20 h. run_pwr2_rhr pins the
+     * constant to the ladder. Decay heat is still supplied by the reactor's heats map; this is
+     * used once, to size the hardware. */
+    design_decay_fraction_20h: 0.00698,
+    /* [measured] the RCP heat AT THE DESIGN POINT — 140 degF, the pumps spinning — frozen as the
+     * DESIGN load term so the exchanger UA is hardware rather than a function of the boot state
+     * (#510 H-3). Re-measured #864 on the cooldown fixture: 1,659 kW. It was 1,351, a figure taken
+     * before #860 made pump heat dP x VOLUME flow; denser 140 degF water carries more of it. */
+    design_rcp_heat_kW: 1659,
+    /* [derived] THE EXCHANGER, BOTH TRAINS (#864) — the smallest UA that meets the sourced outcome
+     * on this plant: from 350 degF at 4 h after shutdown, this plant's own decay ladder plus the
+     * pumps' own heat, 140 degF reached within 16 hours. Bisected on run_pwr2_rhr's cooldown
+     * fixture: 150.33 kW/K; rounded UP to 150.4 so the bound holds. The hold constraint
+     * derivedUA(design load) gives 150.1 — the two sourced statements agree to 0.2 %, which is
+     * the consistency check the gate asserts. Was 204.08 (a per-train doubling with no source). */
+    design_UA_kW_per_K: 150.4,
     /* ⚠ [recalled] UNSOURCED, AND QUEUED FOR AN EVIDENCE PASS.
      * (OWNER RULING, 2026-08-15: chose "leave it marked, queue it" over running an evidence pass
      * now or sourcing a document — no component-cooling document is in any lane's corpus, so the
@@ -120,39 +132,46 @@
   /* ---- UA IS DERIVED FROM THE **HOLD** CONSTRAINT, NOT FROM THE COOLDOWN TIME ----------
    *
    * The first version bisected for the UA that put the plant at 140 degF after exactly 16 hours.
-   * **It found a DEGENERATE solution and the degeneracy was the physics telling me the question
-   * was wrong.** The value it returned made the equilibrium FLOOR (T_ccw + Q_decay/UA) land
-   * exactly on 140 degF -- so the plant arrived there in 0.46 h and sat, satisfying "140 degF
-   * after 16 h" for entirely the wrong reason.
+   * It found a DEGENERATE solution: the equilibrium FLOOR (T_ccw + Q_decay/UA) landed exactly on
+   * 140 degF, so the plant arrived in 0.46 h and sat. With ~1.2 MW of decay heat in a ~22,000 kg
+   * plant, a UA large enough to REACH 140 degF has a time constant of about half an hour; Ginna's
+   * 137,000 kg and 6.1 MW give ~0.7 h. **The 16-hour figure is not a first-order time constant;**
+   * the source's own word is "within" -- a BOUND.
    *
-   * MEASURED, and this is why no UA reproduces a 16-hour time constant: with ~1.2 MW of decay heat
-   * in a ~22,000 kg plant, a UA large enough to REACH 140 degF has a time constant of about half
-   * an hour, and a UA slow enough to take 16 hours has a floor near 270 degC and never gets there.
-   * Ginna is no different -- the same arithmetic on its 137,000 kg and 6.1 MW gives ~0.7 h. **The
-   * 16-hour figure is not a first-order thermal time constant of anything.**
+   * What sizes the exchanger is the source's design point, WTSM 5.1 (ML11223A219) §5.1.3.2:
+   * *"The heat exchanger design is based on the heat load and temperature differences between
+   * reactor coolant and component cooling water twenty hours after the reactor has been shutdown.
+   * The temperature difference between these two systems at that time is at its minimum"* -- and
+   * §5.1.4.1 states that point for the FULL lineup: *"Assuming that two heat exchangers and two RHR
+   * pumps are in service ... designed to reduce the temperature of the reactor coolant from 350°F
+   * to 140°F within 16 hours. ... The design heat load is based on the decay heat fraction that
+   * exists at 20 hours"*. So:
    *
-   * And the source agrees, in the word it actually uses: *"designed to reduce the temperature ...
-   * from 350°F to 140°F **within** 16 hours"*. That is a BOUND. What actually sizes the system is
-   * the requirement it must meet at the END of the cooldown:
+   *     UA_total = Q_design / (T_target - T_ccw)      BOTH trains hold 140 degF at the 20-h load
    *
-   *     UA_train >= Q_decay / (T_target - T_ccw)          it must HOLD 140 degF against decay heat
+   * ⚠ #864 RETIRED A FACTOR OF TWO. This used to size EACH train to hold the target alone and
+   * double it, reading the one-train sentence (*"the ability to safely cooldown the plant is not
+   * compromised; however, the time required for the cooldown is extended"*) as "one train reaches
+   * 140 degF". It does not say that, and it would make the source's "Assuming that two heat
+   * exchangers" qualifier empty. One train at UA/2 settles at T_ccw + 2*(140-95) = 185 degF on the
+   * design load: still cold shutdown (< 200 degF), so the cooldown is "not compromised" exactly as
+   * written. The doubling had no source and cooled the plant twice as hard as the design basis.
    *
-   * PER TRAIN, because the source is explicit that half the system still gets there: *"If one of
-   * the two pumps or one of the two heat exchangers is not operable, the ability to safely
-   * cooldown the plant is not compromised; however, the time required..."* -- the time changes,
-   * the OUTCOME does not. So one train alone must satisfy the hold, and the full lineup is twice
-   * that.
-   *
-   * This is a stronger derivation than the one it replaces: it comes from a stated requirement
-   * rather than from inverting a bound, it is not degenerate, and it makes the half-lineup case
-   * meaningful instead of impossible. */
+   * FULL OPEN COOLS FAR FASTER THAN 100 degF/hr, AND THAT IS PROTOTYPICAL. The exchanger is sized
+   * at its MINIMUM driving difference (140 vs 95 degF); at 350 degF the difference is ~5.7x larger.
+   * The source says the rate is the OPERATOR's lever, not the hardware's limit: *"The rate of heat
+   * removal from the reactor coolant is manually controlled by regulating the coolant flow through
+   * the RHR heat exchangers"*; *"The reactor coolant system cooldown rate is limited by equipment
+   * cooldown rates based on allowable stress limits"*; *"As the reactor coolant temperature
+   * decreases, the reactor coolant flow through the RHR heat exchangers is gradually increased"*
+   * (§5.1.4.1). A full-open handle at Mode 4 temperatures is the mis-throttle the 100 degF/hr limit
+   * (WTSM 3.2 ML11223A213 "Cooldown at <100°F/hr") exists to catch. */
   /* SIGNATURE TRIMMED (#510 H-3): the old (M_kg, cp_kJkgK, Q_total_kW) took a mass and a
    * specific heat it never read — dead arithmetic at the call site that dressed a boot-state
    * read as a derivation. The hold constraint needs only the design load. */
   function derivedUA(Q_total_kW) {
     var Ttar = C(RHR.target_temp_f), Ts = RHR.ccw_temp_c;
-    var perTrain = Q_total_kW / (Ttar - Ts);
-    return 2 * perTrain;                    /* two trains, each able to hold the target alone */
+    return Q_total_kW / (Ttar - Ts);        /* BOTH trains together hold the target (#864) */
   }
   /* THE DESIGN LOAD, AS A CONSTANT (#510 H-3). The UA is HARDWARE — tube area times a heat
    * transfer coefficient — and hardware does not change size with the state of the plant it
@@ -160,21 +179,19 @@
    * the same exchanger measured 208.76 kW/K on an at-power boot and 96.00 on the shutdown
    * boot (pumps stopped, zero pump heat), and the same throttle cooled at 125.9 vs
    * 61.0 degF/hr — the sourced 100 degF/hr limit sat INSIDE the boot-state spread. The load
-   * is still the source's own sentence (decay AND reactor coolant pump heat); the RCP term
-   * is the measured cooldown-lineup figure the pump-heat note below has always quoted. */
+   * is still the source's own sentence (decay AND reactor coolant pump heat); both terms are
+   * this plant's own figures at the 20-h, 140 degF design point (#864). */
   function designUA() {
-    return derivedUA(RHR.design_decay_fraction_20h * 300000 + RHR.design_rcp_heat_kW);
+    return RHR.design_UA_kW_per_K;          /* pinned to derivedUA(design load) by run_pwr2_rhr */
   }
 
   /* THE HEAT LOAD IS DECAY HEAT **PLUS PUMP HEAT**, and the source says so in a sentence I had
    * read and not used: *"The heat load handled by the residual heat removal system during the
    * cooldown includes residual and decay heat from the core, AND REACTOR COOLANT PUMP HEAT."*
    *
-   * It is not a rounding term. Measured on this plant at the cooldown lineup, the RCPs put in
-   * 1,351 kW against 1,200 kW of decay heat -- MORE than the core. Derived against decay alone,
-   * the equilibrium floor lands at 143 degF and the plant never reaches its 140 degF target; the
-   * cooldown just asymptotes 3 degF short and looks like a slow approach rather than a wrong
-   * number. Including it: 118 degF floor, and the target is reached with margin.
+   * It is not a rounding term. Measured on this plant at the 140 degF design point (#864), the
+   * RCPs put in 1,659 kW against 2,094 kW of 20-h decay heat -- 44 % of the design load. Sized
+   * against decay alone, the exchanger could never reach its 140 degF target with the pumps on.
    *
    * Read from the PLANT rather than written down, so it follows the pump curve and the lineup --
    * a cooldown with the RCPs secured on natural circulation has a different load, which is a real
@@ -295,8 +312,8 @@
 
     /* the lazy first-step UA derivation is RETIRED (#510 H-3) — see designUA(): it read the
      * live boot plant (pump heat 0 stopped, ~1.4 MW spinning) and sized the hardware from
-     * whichever state the constructor happened to run in. Old saves carry a concrete UA and
-     * are untouched; a legacy null (pre-#510 save shapes) lands on the design constant. */
+     * whichever state the constructor happened to run in. A loaded save gets the design
+     * constant (pwr2_shell loadState, #864); a legacy null (pre-#510 save shapes) lands on the design constant. */
     if (rh.UA === null || rh.UA === undefined) rh.UA = designUA();
 
     /* SUCTION IS THE HOT LEG — sourced, and it is not a detail: RHR draws from the hot leg and
@@ -378,7 +395,7 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.rhr = {
-    RHR: RHR, createRHR: createRHR, stepRHR: stepRHR, derivedUA: derivedUA,
+    RHR: RHR, designUA: designUA, createRHR: createRHR, stepRHR: stepRHR, derivedUA: derivedUA,
     pumpHeat_kW: pumpHeat_kW,
     PSIG_TO_MPA: PSIG_TO_MPA, F: F, C: C
   };
