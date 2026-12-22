@@ -851,6 +851,42 @@ function runSuite(RD, rec, quiet) {
   ckT('...while the same 3 kg/s into a BUBBLED 61.5 % vessel pressurizes more slowly (softer, not solid)',
       rateBub > 0 && rateBub < rateSolid && !prB.water_solid,
       rateBub.toFixed(2) + ' psi/s bubbled vs ' + rateSolid.toFixed(1) + ' solid');
+  /* ---- 6b. SOLID IS A VOLUME, NOT A MASS (#856) ---------------------------------------------
+   * The hot fill above cannot see this: at 15 MPa 0.5 kg of steam IS ~0.1 % of the vessel. At
+   * 28 psia (0.19 MPa) it is 11 %, and the old mass test read level 100 % and "solid" with that
+   * much steam left. Cold P-only harness: 40 m3 of 122 degF (50 degC) loop, the vessel at 90 %
+   * and 30 psia, 1.3 kg/s of charging, heaters and spray off. */
+  var pzC = PZ.createPressurizer({ P: 30 / PSI, level_frac: 0.90 });
+  var hC = W.h_l(50, 30 / PSI);
+  var sysC = RD.core.createSystem({ nodes: [{ id: 'hot_leg', V: 20, h: hC }, { id: 'cold_leg', V: 20, h: hC }],
+                                    P: 30 / PSI, extraMass: PZ.extraMassFn(pzC) });
+  var drvC = { spray_manual: 0, heaters_manual: 0, block_valve: false };
+  var tC = 0, solidAtC = null, lvlSolidC = null, mFullC = null, tookC = 0, flipsC = 0, wasC = false, relC = null, Vv0 = null;
+  for (var iC = 0; iC < 1500 / DT && sysC.P * PSI < 100; iC++) {
+    RD.core.step(sysC, DT, { sources: [{ node: 'cold_leg', mdot: 1.3, h: hC }] });
+    var rC = PZ.stepPressurizer(pzC, sysC, DT, drvC);
+    tC += DT;
+    if (rC.water_solid !== wasC) { flipsC++; wasC = rC.water_solid; }
+    if (rC.water_solid && solidAtC === null) { solidAtC = tC; lvlSolidC = rC.level_pct; }
+    /* what a FULL reading still accepts, from the first time the level says 99.9 % */
+    if (mFullC === null && rC.level_pct >= 99.9) mFullC = rC.m_pzr;
+    if (mFullC !== null) tookC = rC.m_pzr - mFullC;
+    /* at 94 % with under half a kilogram of steam: a copy of the vessel, its PORV held open */
+    if (relC === null && rC.level_pct > 94 && pzC.m_stm < 0.5) {
+      var pzCr = JSON.parse(JSON.stringify(pzC));
+      Vv0 = 100 - rC.level_pct;
+      relC = PZ.stepPressurizer(pzCr, sysC, DT, { spray_manual: 0, heaters_manual: 0, porv_manual: true });
+    }
+  }
+  ckT('A COLD VESSEL IS SOLID WHEN IT IS FULL: flagged once, at a level of at least 99.9 % (#856)',
+      solidAtC !== null && lvlSolidC >= 99.9 && flipsC === 1,
+      'solid at ' + (solidAtC || 0).toFixed(0) + ' s, level ' + (lvlSolidC || 0).toFixed(2) + ' %, ' + flipsC + ' flag changes');
+  ckT('...and a level that reads full IS full: under 10 kg (22 lbm) more goes in before 100 psia (0.69 MPa)',
+      mFullC !== null && tookC < 10 && sysC.P * PSI >= 100,
+      'took ' + tookC.toFixed(1) + ' kg after 99.9 %, ' + (sysC.P * PSI).toFixed(0) + ' psia');
+  ckT('...and with 5 % of the vessel still steam an open PORV passes STEAM, not pool water',
+      relC !== null && !relC.water_solid && relC.relief_h > W.h_g(sysC.P) - 60,
+      relC === null ? 'never sampled' : 'steam space ' + Vv0.toFixed(1) + ' %, relief at ' + relC.relief_h.toFixed(0) + ' kJ/kg');
   /* ---- 7. THE INSURGE COMPRESSES THE STEAM (2026-08-25, #515 — D5 §84/§85) ----------------
    * Ginna UFSAR ch15 Table 15.2-1: a loss of load with no anticipatory trip reaches the 2425
    * psia high-pressure trip in 5.4 s from 2190 (+235 psi). The equilibrium vessel answered the
@@ -1479,8 +1515,20 @@ var MUTATIONS = [
    'var sprayAuto = clip((pz.errFiltPsi - CONTROL.spray_start_psi) /',
    'var sprayAuto = clip((err_psi - CONTROL.spray_start_psi) /'],
   ['water-solid never flags (the regime transition clipped away)',
-   'if (pz.m_stm <= STRATIFY.m_stm_floor_kg) {',
-   'if (false) {'],
+   'pz.waterSolid = !(pz.m_stm > 0 &&',
+   'pz.waterSolid = false && !(pz.m_stm > 0 &&'],
+  ['solid is a steam MASS again (#856 re-armed: 11 % of a cold vessel is "solid")',
+   'pz.m_stm / RHO(pz.h_stm, P) > STRATIFY.v_stm_solid_frac * V *',
+   'pz.m_stm > STRATIFY.m_stm_floor_kg *'],
+  ['the vapour a merged pool carries reads as level (#856, the level half)',
+   'pz.m_sat * (1 - xPool) / RHO(Math.min(pz.h_sat, hf), P)',
+   'pz.m_sat / RHO(pz.h_sat, P)'],
+  ['the solid flag has no release band (#856: it flips on the way through)',
+   '(pz.waterSolid ? STRATIFY.solid_release : 1));',
+   '1);'],
+  ['the relief takes pool water while the steam is under half a kilogram (#856)',
+   'fromSteam = pz.m_stm > 0 && !pz.waterSolid;',
+   'fromSteam = pz.m_stm > STRATIFY.m_stm_floor_kg;'],
   ['the level program is a constant (Tavg never reaches it)',
    'var f = (Tavg_c - LEVEL.tavg_noload_c) / (LEVEL.tavg_full_c - LEVEL.tavg_noload_c);',
    'var f = 1;'],
@@ -1500,7 +1548,7 @@ var MUTATIONS = [
    'surge_heat_kW = (H_out - gone * h_hot) / dt;',
    'surge_heat_kW = gone * ((pz.m_stm > 0 && take > 0 ? pz.h_stm : pz.h_sub) - h_hot) / dt;'],
   ['an inverted solid vessel never overturns (#888 re-armed: the layer merges in one step)',
-   'return pz.m_stm <= STRATIFY.m_stm_floor_kg && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;',
+   'return pz.waterSolid && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;',
    'return false;'],
   ['the stick lever is dead (a lift never latches)',
    'else if (pz.porvOpen || pz.porvManual) pz.porvStuck = true;',

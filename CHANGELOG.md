@@ -43,6 +43,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **The pressurizer reads full, and goes water-solid, only when it is full** (#856, first half). "Solid" was a steam MASS under 0.5 kg; at 28 psia (0.19 MPa) that is 11 % of the vessel. It is now under 0.1 % of the vessel's VOLUME, released at 0.2 %, and vapour carried in the pool no longer counts as level. MEASURED engine-direct, `cold_shutdown`, charging max, letdown shut: first solid at 95.15 % level -> 99.92 %; flag changes 349 -> 1; level reading 100 % with over 1 % vapour left 330 s and 900 lbm (408 kg) -> none. PORV lift 2497 -> 2503 s. The hot fill is unchanged. While steam space remains, an open relief valve passes steam. The pressure FALL on a cold fill is unchanged: see TUNING_LOG 2026-12-21-develop-m.
 - **Manual Ch 04 PWR-N01: the accumulator window figures re-measured** (critic finding). The WARNING and steps 6–7 still gave the 2026-09-18 timing (0.91 → 2.23 plant-h, 79 plant-minutes, box floor ~2.30 h). MEASURED 2026-12-21, heat-up walkthrough typical route, seeds 42 and 7: cover gas 665 psi (4.585 MPa) at 4.00 h, valve open ~4.05 h, 1600 psig lock at 4.95 h, window ~57 plant-minutes, box floor 1700 psi (11.72 MPa) at 5.20–5.21 h. Rev 36 (u).
 
 ## [Alpha 1.11.3-rc22] — 2026-12-21
