@@ -8669,7 +8669,7 @@
     var h = '<div class="m-note">' + (GROUPS.length
       ? 'A startup takes the plant from Cold Shutdown to full power; a shutdown brings it back. '
       : 'Work down the list. ') +
-      'Take the parts in order: each offers the next when it finishes. Each part loads its own ' +
+      'Take the parts in order: most offer the next when they finish. Each part loads its own ' +
       'starting condition, so you can also begin at most of them directly.</div>';
     var placed = {};
     GROUPS.forEach(function (g) {

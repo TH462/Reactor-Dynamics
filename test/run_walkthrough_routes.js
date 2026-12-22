@@ -585,6 +585,11 @@ var ROUTES = {
   pwr_sg_level: {
     final: true,
     steps: {   /* the second press of a step waits for the row before it, as the card's lettered order does */
+      /* MAN sends what the BOARD sends (pwr_board_wiring imrsgjuh7l0): the pump speed as it stands, never a clean 50 */
+      '#1': { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 2, cmd: 'board_feed_man' },
+        { p: 'sg_level_pct', op: '>', v: 0, after_row: 1, after_row_s: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] },
+      '#6': { policy: 'when', on: [{ p: 'sg_level_pct', op: '>', v: 0, after_row: 3, cmd: { action: 'set_load_rate', mwe_per_min: 5 } }] },
       '#3': { policy: 'when', on: [{ p: 'sg_level_pct', op: '>', v: 0, after_row: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] },
       '#4': { policy: 'when', on: [{ p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } }] },
     },
@@ -597,6 +602,13 @@ var ROUTES = {
         { p: 'sg_level_pct', op: '>', v: 64.5, then_s: 120, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
       /* the load goes up and AUTO comes 90 plant-s after the level reads 60 */
       { id: 'auto_late_90', kind: 'slow', at: '#5', must_complete: true, forbid: ['sg_level_low'], set: { delay_s: 90 } },
+      /* LOAD pressed late at step 6, then 60 s to notice Continue: the flat wait before the press must not count toward settled */
+      { id: 'load_late_30', kind: 'slow', at: '#6', must_complete: true, ack_s: 60, set: { delay_s: 30 } },
+      { id: 'load_late_150', kind: 'slow', at: '#6', seed: 907, must_complete: true, ack_s: 60, set: { delay_s: 150 } },
+      /* MAN pressed 15 s in, while half load's feed transient is still moving, and the 500 typed 20 s after that */
+      { id: 'man_late_15', kind: 'slow', at: '#1', seed: 1, must_complete: true, ack_s: 60, set: { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 15, cmd: 'board_feed_man' },
+        { p: 'sg_level_pct', op: '>', v: 0, after_row: 1, after_row_s: 20, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
       { id: 'auto_never', kind: 'walks away', at: '#5', want: 'trip_named', set: { policy: 'observe' } },
       /* cuts feed on the swell, the mistake step 4's background names, then AUTO */
       { id: 'cut_on_swell', kind: 'wrong response', at: '#4', must_complete: true, set: { policy: 'when', on: [
@@ -981,6 +993,11 @@ function OLD_BORON_STARTUP(P) {
   st.accs.forEach(function (e) { if (e.p === 'boron_target_ppm' || e.p === 'boron_ppm') e.v = 719; });
 }
 var OLD_BORON_TOPS = { '#5': { policy: 'pull_count', top: 80, tap_wait_s: 30 }, '#6': { policy: 'pull_count', top: 155, tap_wait_s: 30 }, '#7': { policy: 'pull_count', top: 192 } };
+/* #878 critic round 1: step 6 as first shipped, a level row that reads steady */
+function LEVEL_STEADY_6(P) {
+  var a = P.steps[5].accs; a[1] = Object.assign({}, a[1], { p: 'sg_level_pct', op: 'steady', v: 0.02, window: 120 });
+  delete a[1].hold_s; delete a[1].tol; a.length = 3; delete P.steps[5].replay_then;
+}
 var MUTATIONS = [
   /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
   { id: 'hold_row_always_overtaken_3', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
@@ -1020,9 +1037,15 @@ var MUTATIONS = [
   { id: 'level_feed_ungraded_1', leg: 'pwr_sg_level', route: 'typical', expect: 'first',
     why: 'step 1 without its MAN row: FEED FLOW already reads 500 gpm in AUTO, so the step ticks with nothing pressed',
     mutate: function (P) { delete P.steps[0].cmd; P.steps[0].accs.shift(); P.steps.length = 2; } },
-  { id: 'level_steady_alone_5', leg: 'pwr_sg_level', route: 'auto_late_90', expect: 'flash',
-    why: 'step 5 without its 63 % row: the bottom of the dip reads as settled, ticks and lets go',
-    mutate: function (P) { P.steps[4].accs.splice(1, 1); delete P.steps[4].accs[1].cont; P.steps.length = 5; } },
+  { id: 'level_steady_6_30', leg: 'pwr_sg_level', route: 'load_late_30', expect: 'flash',
+    why: 'step 6 graded on a level steady over 120 s, as first shipped: the flat wait before the LOAD press counts, so it reads settled in mid-shrink and lets go',
+    mutate: function (P) { LEVEL_STEADY_6(P); } },
+  { id: 'level_steady_6_150', leg: 'pwr_sg_level', route: 'load_late_150', expect: 'flash',
+    why: 'the same row with LOAD pressed 150 s in: every row ticks as the load arrives, before the shrink shows',
+    mutate: function (P) { LEVEL_STEADY_6(P); } },
+  { id: 'level_no_hold_1', leg: 'pwr_sg_level', route: 'man_late_15', expect: 'flash',
+    why: 'step 1b without its 10 s hold: the flow sweeps through 500 gpm on its way to the MAN speed, ticks and lets go',
+    mutate: function (P) { delete P.steps[0].accs[1].hold_s; P.steps.length = 2; } },
   { id: 'level_no_auto_5', leg: 'pwr_sg_level', route: 'typical', expect: 'complete',
     why: 'step 5 without its AUTO press: feed stays at 500 against 600 of steam and the plant trips',
     mutate: function (P) { var st = P.steps[4]; delete st.cmd; delete st.accs[0].cmd; P.steps.length = 5; } },
@@ -2197,7 +2220,7 @@ function runJob(legId, routeId, mutId, ctx) {
       break;
     }
     /* --- Continue -------------------------------------------------------------------- */
-    if (c.awaiting_ack && (t() - S.ack0 >= ACK_S || (c.paused && ++S.pauseN > 20))) {
+    if (c.awaiting_ack && (t() - S.ack0 >= (MIS0 && MIS0.ack_s && cur === resolveKey(proc, MIS0.at) ? MIS0.ack_s : ACK_S) || (c.paused && ++S.pauseN > 20))) {
       if (st.pause_on_met) { out[k].pom = true; out[k].lit_adv_s = t() - S.ack0; }   // plant-s the clock ran while Continue was lit (S-1)
       if (S.spec.rewind_on_lit && !rewound) {   // the player presses Rewind on the lit card instead of Continue
         rewound = true; S.ack0 = null;
@@ -3012,8 +3035,9 @@ function runJob(legId, routeId, mutId, ctx) {
           vOk = S.memo['c' + i] != null && t() - S.memo['c' + i] >= w.then_s;
         }
         if (vOk) {
-          S.memo['w' + i] = true; S.acts++; if (w.run_once) WD.ran[w.run_once] = true; press(w.cmd);
-          (out[cur].fired = out[cur].fired || []).push(cmdAction(w.cmd) + '@' + f(t() - S.t0, 0) + 's');
+          var wc = w.cmd === 'board_feed_man' ? { action: 'set_feed_pump_speed', pct: (s.control_state || {}).feed_pump_speed_pct || 100 } : w.cmd;   /* the MAN key's own press (pwr_board_wiring) */
+          S.memo['w' + i] = true; S.acts++; if (w.run_once) WD.ran[w.run_once] = true; press(wc);
+          (out[cur].fired = out[cur].fired || []).push(cmdAction(wc) + '@' + f(t() - S.t0, 0) + 's');
         }
       });
       return;
