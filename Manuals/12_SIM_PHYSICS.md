@@ -375,17 +375,26 @@ The crossover sits where the regulatory limit does. At **2200 °F (1204.4 °C)**
 | 2192 °F (1200 °C) | 1.0× |
 | 2372 °F (1300 °C) | 2.6× |
 | 2732 °F (1500 °C) | 13.3× |
-| 3632 °F (2000 °C) | 228× |
 
 The reaction is **self-limiting as well as self-accelerating**: the oxide layer it forms is protective, so the rate falls as the layer thickens. The oxide never un-forms, so a node that is re-wetted and later uncovered again oxidises more slowly than it did the first time.
 
-Measured effect on an unmitigated large-break loss of coolant with no emergency injection: cladding failure to fuel melt went from **22.7 minutes to 8.1 minutes**, and the successive 720 °F (400 °C) bands went from taking *longer* each time (218 / 334 / 378 / 428 s) to taking *less* (184 / 172 / 86 / 40 s).
+**It stops when the cladding melts.** At 3362 °F (1850 °C) the cladding relocates and its surface is gone, so the oxidation heat goes to zero and decay heat alone carries the fuel to its own melting point. (The real reaction does not stop so cleanly.)
+
+Measured on this plant, a full-size large break with station blackout (accumulators only, no pumped injection), two noise seeds, with the oxidation heat on and then switched off:
+
+| | Oxidation heat on | Off |
+|---|---|---|
+| Cladding failure to cladding melt | **0.9 min** | 8.4 to 8.5 min |
+| Cladding failure to fuel melt | **22.6 min** | 29.2 to 29.4 min |
+| Each 360 °F (200 °C) from 1832 to 3272 °F (1000 to 1800 °C) | 72 / 38 / 14 / 4 s | 132 / 141 / 154 / 173 s |
+
+With it each band is *quicker* than the last; without it each is *slower*.
 
 > **NOTE — what this does not model.** The heat goes onto the peak node only, not the whole uncovered region. The **hydrogen** the reaction produces goes into the primary as gas (§12.4f) and reaches the containment building's combustible inventory only through the relief valves or a break (§12.4e — **this plant has no recombiners and no burn**, and nothing removes what accumulates), in exact proportion to the oxidation heat: the same reaction event yields 190 kJ and 2 mol of H₂ per mol of zirconium, so the two cannot disagree. Generation inherits this node's limits — it stops at the melt endpoint (real accidents make most of their hydrogen during melt progression; ours cannot) and is zero on a covered core. The reaction is **never steam-starved**, and that is not a shortcut: 10 CFR 50 Appendix K requires exactly that — *"The reaction shall be assumed not to be steam limited."*
 
 #### Above about 3452 °F (1900 °C), "peak cladding temperature" stops meaning cladding
 
-The trainer carries **two** endpoints — cladding failure at 2192 °F (1200 °C) and fuel melt at 5072 °F (2800 °C) — and **nothing in between**. A real core has several distinct material events in that gap, and this model passes through all of them as a solid:
+The trainer carries **two** endpoints — cladding failure at 2192 °F (1200 °C) and fuel melt at 5072 °F (2800 °C) — and only one marker in between: cladding melt at 3362 °F (1850 °C), where the zirconium reaction stops and nothing else changes. A real core has several distinct material events in that gap, and this model passes through all of them as a solid:
 
 | Real event | Temperature |
 |---|---|
