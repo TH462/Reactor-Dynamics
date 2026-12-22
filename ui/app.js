@@ -3396,7 +3396,7 @@
         ? ' data-scanner-doc="06_alarm_response" data-scanner-sec="3.0"' : '';
       return '<div class="alarm-tile ' + sev + unack + '" data-ack="' + a.id +
         '" data-scanner-hint="' + esc(label) + ' — ' + prioTxt + ' alarm (' + cat + '), annunciated ' + stamp + ' sim time' +
-          (predA[a.id] ? ', predicted by walkthrough step ' + predA[a.id] : '') +
+          (predA[a.id] ? ', expected: step ' + predA[a.id] + ' of the walkthrough says why, and it is normal' : '') +
           '. Reads the instrument; ' + (unack ? 'click to acknowledge.' : 'acknowledged.') + '"' +
         ' data-scanner-detail="' + esc(alarmDetail(a)) + '"' + docAttr + '>' +
         '<span class="bar" role="img" aria-label="' + a.priority + '"></span>' + (stamp ? '<span class="alarm-t">' + stamp.replace('T+', '') + '</span>' : '') +

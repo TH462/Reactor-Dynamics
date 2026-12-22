@@ -330,6 +330,12 @@ and a quote.
   rc10, after the full test run", asked with the caveat that the R⚛D repo and tester URL are
   public while the lab's source repo is private, so the AGPL source offer is not settled.)* The
   bundle is Project_Gadget d059763 under `lab/`. Renamed the Atomic Sandbox (owner, 2026-11-06, relayed: "Let's lock it in. I like the suggestion of using atomic sandbox by itself whenever reactor dynamics context is clear. Also, yes on the colon."), and its link is a home-page row, not a Main Menu door (owner, 2026-11-06: "The Atomic Sandbox link should be on the home page not in the simulator selection page."). The row sits behind the preview-stage `lab` flag, so offering it on the public site is still his call.
+- **Walkthrough text is plain language (#969).** *(OWNER, 2026-12-22: "I found a lot of issues with
+  jargon the average person will not know." … "theres a lot of poorly worded parts of the
+  walkthroughs. we should do a pass to clean them up."; on five before/after pairs: "Your writing
+  examples look good.")* The five pairs and the rules drawn from them are W8 in
+  `Blueprint/CHECKLIST_WRITING_GUIDE.md` §5. The pairs are what he approved; the rule list is the
+  agent's reading of them.
 - **Every walkthrough and scenario step ends with a feedback statement, not thumbs (supersedes the 2026-12-16 entry below).** *(OWNER, 2026-12-21: "I want to change the thumbs up/down after every step. Let's change it to a statement that says if they had any issues with the step to leave feedback. This makes it less ambiguous I think")* Built as "If you had issues with this step, leave feedback." ("leave feedback" opens the form from `step_rating` with the step as context; no rating filed). Departure, reported to him: "any" dropped so the line fits one row of the 268 px card column (272 vs 250 px, MEASURED). Leg-end and list-end "Was this clear?" thumbs unchanged.
 - **SUPERSEDED 2026-12-21 (above).** **"Was this clear?" 👍/👎 under every walkthrough step; a 👎 offers the feedback form.** *(OWNER,
   2026-12-16: "We should add the "what this clear" thumbs up/down to each walkthrough step
