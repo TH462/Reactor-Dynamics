@@ -2547,7 +2547,7 @@ var MUTS = [
   ['the vessel is never told about the steam head', WIRING_PATH, WSRC,
    "steamHead: hotLegPhase(s) === 'steam'", "steamHead: false"],
   ['the vessel art never draws the froth layer', RVPATH, RVSRC,
-   "show(R.froth, !!st.froth && frothH > 2);", "show(R.froth, false);"],
+   "show(R.froth, !!st.froth && corePoolFrac < 0.95);", "show(R.froth, false);"],
   ['the vessel art puts the froth layer on top of the damage art (z-order moved after the rods)', RVPATH, RVSRC,
    "svgKids.push(R.meltGlow = h(", "svgKids.unshift(R.meltGlow = h("],
   ['the quench tank receives with the valve shut (block valve ignored)', WIRING_PATH, WSRC,
