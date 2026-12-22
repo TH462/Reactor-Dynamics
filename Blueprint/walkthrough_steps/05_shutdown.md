@@ -70,7 +70,7 @@ Note: You may see an alarm about a minute after the trip: Cooldown Rate High (>1
 
 ()3c. Check SG PRESS is holding at 1015 to 1025 psi.
 
-()3d. Check the STEAM DUMP is open, above 0 %.
+()3d. Check the percent reading beside the DUMP valve on the diagram is above 0 %.
 
 Suggested time warp: 10×.
 

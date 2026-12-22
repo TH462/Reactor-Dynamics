@@ -95,7 +95,7 @@ Suggested time warp: 1×.
 
 Background
 
-The turbine draws more steam, which lowers the pressure in the steam generator. More steam bubbles form in the boiling water and take up room, so the level gauge rises even though there is less water inside. Operators call this swell. A minute later the missing water shows and the level drops fast. If you cut the feed while the gauge rises, the drop is worse.
+The turbine draws more steam, which lowers the pressure in the steam generator. More steam bubbles form in the boiling water and take up room, so the level gauge rises even though there is less water inside. Operators call this swell. Within a plant-minute the missing water shows and the level drops fast. If you cut the feed while the gauge rises, the drop is worse.
 
 [HIGHLIGHTED: Load Rate, Load Setpoint (pulsing); Turbine Load, SG Level, Feed Flow, Steam Flow (steady)]
 

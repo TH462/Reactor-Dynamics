@@ -1359,7 +1359,7 @@
             } },
           { k: 'Condenser heat sink', ser: 'vacuum',
             hint: 'whether the condenser can take steam, and the cooling water temperature it is rejecting heat to.',
-            detail: 'The steam dump can only carry the plant while the condenser can condense, and that needs circulating water and vacuum. Lose either and the dump valves are useless — the secondary\'s heat has to go to atmosphere through the relief valves instead, which is noisy, wastes treated water and is an inventory loss with no return. Cooling water inlet temperature is the ultimate heat sink the whole cycle rejects into: warmer water lowers the vacuum and brings the turbine trip closer. MWe does not change with vacuum on this simulator.',
+            detail: 'The steam dump can only carry the plant while the condenser can condense, and that needs circulating water and vacuum. Lose either and the dump valves are useless — the secondary\'s heat has to go to atmosphere through the relief valves instead, which is noisy, wastes treated water and is an inventory loss with no return. Cooling water inlet temperature is the ultimate heat sink the whole cycle rejects into: warmer water lowers the vacuum and brings the turbine trip closer. Output falls too: the turbine gets less work from the same steam, with the reactor unchanged.',
             v: function (t) {
               return (t.condenser_cooling_available ? 'available' : 'LOST') +
                      ' · vac ' + dispV(t.condenser_vacuum_kpa) + ' · CW ' + dispT(t.cw_inlet_temp_c);

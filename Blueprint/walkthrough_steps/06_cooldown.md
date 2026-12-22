@@ -56,7 +56,7 @@ On a running plant, falling pressure means a leak, so two protections act on it,
 
 3. Block the protection that would mistake the cooldown for a leak.
 
-*If you left it on, it would trip the reactor and start the emergency injection pumps.*
+*Left on, it would send another reactor trip and start the emergency injection pumps.*
 
 ()3a. Press TRIP BLOCKS on the ROD CONTROL card, then press BLOCK on the PZR PRESS LO-LO row. Check the row reads BLOCKED.
 
@@ -226,7 +226,7 @@ Suggested time warp: 60×. At 600× the margin can fall 10 °F between two looks
 
 Note: If you shut the spray even 5 °F early, at 50 °F, pressure rises back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.
 
-()11c. When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card. Anywhere from 45 down to 40 °F is fine; never before 45 °F.
+()11c. When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card. Press it before the margin gets down to 40 °F.
 
 Suggested time warp: 10× while you wait to shut the spray.
 
@@ -249,17 +249,17 @@ At 11 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then falls.
 [HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Tavg (steady)]
 
 
-12. Shut the spray now that the plant is cold.
+12. Check the spray is shut now that the plant is cold.
 
 *The metal of the pressurizer has given up most of its stored heat, so the spray has little left to remove.*
 
-()12a. Press OFF under SPRAY on the PRESSURIZER (PZR) card, if step 11 has not already.
+()12a. Check OFF is lit under SPRAY on the PRESSURIZER (PZR) card. If it is not, press it.
 
 Suggested time warp: 1×.
 
 Background
 
-With the spray shut, pressure rises about 1 psi a plant-minute. The heaters are off and the spray is shut, the same as in the Cold Shutdown preset.
+With the spray shut, pressure rises about 1 psi a plant-minute. The heaters are off and the spray is shut, the same as in the Cold Shutdown starting condition.
 
 [HIGHLIGHTED: Pressurizer Spray — Off (pulsing); Pressurizer Spray (PZR) (steady)]
 
