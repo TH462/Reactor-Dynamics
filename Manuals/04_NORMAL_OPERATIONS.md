@@ -595,7 +595,7 @@ Mode 1 (or Mode 2) with turbine on line.
 | **CAUTION** | Turbine **leads** down; rods trim. |
 | **CAUTION** | SG level **shrinks** on a load drop (steam flow falls) and comes back over minutes, not seconds — the water is still there; do not overfeed. Measured on a cut from 100 %: half the dip is gone in 22 to 50 s, and the gauge is within 1 point of the true level after 1 to 2.7 minutes (62 s for a cut to 75 MWe, 130 s to 50 MWe, 159 s to 15 MWe, read on the noise-free channel; on the board with its sensor noise the 15 MWe cut takes about 261 s to settle within about 2 points). |
 | **NOTE** | After a large down-power, xenon builds over hours. |
-| **NOTE** | A load **reduction walks at RATE**, like a raise (**09** §10.0). At **5 MWe/min** the C-7 loss-of-load steam dump stays shut and reactor power follows the load down on its own temperature feedback; at **6 MWe/min** or faster, and on **UNLOAD**, C-7 arms. An armed C-7 stays set after the dump shuts, until you press **AUTO** on the steam dump (**03** §12.3). |
+| **NOTE** | A load **reduction walks at RATE**, like a raise (**09** §10.0). At **5 MWe/min** the C-7 loss-of-load steam dump stays shut. Reactor power follows the load on its own only to about 75 MWe. **Below that, insert rods as you lower load**, 10 to 15 steps a minute while ΔREF is above +2 °F (+1.1 °C): with the rods left alone a walk from full load to zero trips the reactor at about 22 minutes (**12** §7.3). At **6 MWe/min** or faster, and on **UNLOAD**, C-7 arms. An armed C-7 stays set after the dump shuts, until you press **AUTO** on the steam dump (**03** §12.3). |
 
 ### Procedure
 
