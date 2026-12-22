@@ -3,6 +3,9 @@
  * so the THROTTLE slider box and label are not ported and the svg uses the embedded
  * crop viewBox '40 40 60 60' (ports at ±R from centre land on the tile edges).
  * openFrac/contents/temp arrive via update(); a body click only emits onControl.
+ * Redrawn 2026-12-22 in section, to match the redrawn components: an eight-sided bolted body cut through its
+ * bore, and a gate on the actuator's stem that lifts with openFrac, so the fluid's colour fills exactly
+ * the part of the bore that is open. Drawn at 0.6 to 0.8 px per unit.
  */
 (function () {
   'use strict';
@@ -11,6 +14,7 @@
   RD.BoardComps['Valve'] = { build: build };
 
   var CYAN = '#4fe3ff';
+  var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', GATE = '#3c4d59', EMPTY = '#0b141b';
 
   function ensureStyles() {
     if (document.getElementById('bd-valve-styles')) return;
@@ -42,12 +46,10 @@
     var vsize = cfg.psize || 'medium';
     var sizeD = (K.SIZES && K.SIZES[vsize]) || 8;
 
-    // Same ball-valve family (round casing + ball + hub + flanges) but this is a
-    // V-port throttling valve: the fluid opening is a wedge whose area scales with
-    // openFrac, and a graduated needle gauge shows the modulating position.
-    var cx = 70, cy = 70, R = 30, Rc = 21, Rb = 17;
-    var bore = vsize === 'small' ? 11 : vsize === 'large' ? 20 : 15;
-    var rTick = Rb - 2.5, rNeed = Rb - 5.5, D2R = Math.PI / 180;
+    // The gate's lift and the needle both read openFrac.
+    var cx = 70, cy = 70, R = 30, Rc = 21;
+    var bore = vsize === 'small' ? 13 : vsize === 'large' ? 20 : 16;
+    var GTOP = cy - Rc + 3, rNeed = 11.5, D2R = Math.PI / 180;
 
     // live display state — authoritative values come from update(); no local toggling
     var st = {
@@ -58,68 +60,47 @@
       fl: null, wet: false
     };
 
-    // Unique per-instance def ids: SVG resolves url(#id) to the FIRST matching id in
-    // the whole document, so shared ids would paint every valve with the first
-    // valve's gradient. env.uid keeps these unique per instance.
-    var gid = env.uid('cv');
-    var STEEL = 'cvSteel' + gid, BALL = 'cvBall' + gid, FLUID = 'cvFluid' + gid, GLOW = 'cvGlow' + gid;
+    // Unique per-instance def id: SVG resolves url(#id) to the FIRST matching id in the whole document.
+    var GLOW = env.uid('cvGlow');
 
-    var fluidStopA, fluidStopB, vportEl, streakEl, needleEl, sigEl;
+    var channelEl, gateEl, streakEl, needleEl, sigEl;
     var portEls = {}, neckRefs = [];
 
-    var defs = h('defs', null, [
-      h('linearGradient', { id: STEEL, x1: '0', y1: '0', x2: '0', y2: '1' }, [
-        h('stop', { offset: '0', stopColor: '#485c69' }), h('stop', { offset: '1', stopColor: '#0e171e' })]),
-      h('radialGradient', { id: BALL, cx: '0.38', cy: '0.34', r: '0.8' }, [
-        h('stop', { offset: '0', stopColor: '#6b7f8c' }), h('stop', { offset: '1', stopColor: '#26323b' })]),
-      h('radialGradient', { id: FLUID, cx: '0.42', cy: '0.38', r: '0.72' }, [
-        h('stop', { ref: function (el) { fluidStopA = el; }, offset: '0', stopColor: '#ffffff' }),
-        h('stop', { ref: function (el) { fluidStopB = el; }, offset: '1', stopColor: '#000000' })]),
-      h('filter', { id: GLOW, x: '-60%', y: '-60%', width: '220%', height: '220%' }, [h('feGaussianBlur', { stdDeviation: '6' })])
-    ]);
+    var defs = h('defs', null,
+      h('filter', { id: GLOW, x: '-60%', y: '-60%', width: '220%', height: '220%' }, [h('feGaussianBlur', { stdDeviation: '6' })]));
 
     var sym = [];
-    // steel casing
-    sym.push(h('circle', { cx: cx, cy: cy, r: Rc, fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2.4 }));
-    // ball
-    sym.push(h('circle', { cx: cx, cy: cy, r: Rb, fill: 'url(#' + BALL + ')', stroke: '#0c141c', strokeWidth: 1 }));
-    // flow channel across the ball (dark seat), always visible so the bore reads
-    sym.push(h('rect', { x: cx - Rb, y: cy - bore / 2, width: Rb * 2, height: bore, rx: bore / 2, fill: '#141d24', stroke: '#0c141c', strokeWidth: 0.8 }));
-    // V-port fluid wedge — opening area proportional to openFrac (the variable signal)
-    /* `fill`, NOT `all` (#613 wave 3). A modulating valve rewrites `points` on every broadcast,
-     * and `all 0.35s ease` put every animatable property of that write under a 350 ms transition
-     * that the next broadcast restarted. Only the wet/dry fill swap is a discrete event. */
-    vportEl = h('polygon', { points: '', fill: '#4a5866', stroke: 'none', style: { transition: 'fill 0.35s ease' } });
-    sym.push(vportEl);
-    // flow streak scaled by opening
+    // regular eight-sided body: no corner reaches past the round body it replaced, because the dump valve's percent
+    // readout sits against that corner
+    var BODY = 'M' + (cx - 8.7) + ',' + (cy - Rc) + ' h17.4 l12.3,12.3 v17.4 l-12.3,12.3 h-17.4 l-12.3,-12.3 v-17.4 Z';
+    // the body in section and its corner bolts
+    sym.push(h('path', { d: BODY, strokeLinejoin: 'round', fill: CUT, stroke: CUTHI, strokeWidth: 1.8 }));
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      sym.push(h('circle', { cx: cx + c[0] * 12.6, cy: cy + c[1] * 12.6, r: 2.5, fill: '#a7b8c3', stroke: EDGE, strokeWidth: 1 }));
+    });
+    // the bonnet the gate lifts into, then the bore
+    sym.push(h('rect', { x: cx - 9, y: GTOP - 1, width: 18, height: cy - GTOP, fill: EMPTY }));
+    channelEl = h('rect', { x: cx - Rc, y: cy - bore / 2, width: 2 * Rc, height: bore, fill: EMPTY });
+    sym.push(channelEl);
+    sym.push(h('path', { d: 'M' + (cx - Rc) + ',' + (cy - bore / 2) + ' h' + (Rc - 9) + ' M' + (cx + 9) + ',' + (cy - bore / 2) + ' h' + (Rc - 9) + ' M' + (cx - Rc) + ',' + (cy + bore / 2) + ' h' + 2 * Rc, stroke: EDGE, strokeWidth: 1.6 }));
+    // flow streak through the open part of the bore
     streakEl = h('line', {
-      x1: cx - Rb + 3, y1: cy, x2: cx + Rb - 3, y2: cy, stroke: '#f2fbff',
-      strokeWidth: 1.6, strokeLinecap: 'round', opacity: 0.8, className: 'flow',
+      x1: cx - Rc + 3, x2: cx + Rc - 3, strokeLinecap: 'round', opacity: 0.8, className: 'flow',
       style: { animationDirection: flowDir < 0 ? 'reverse' : 'normal' }
     });
     sym.push(streakEl);
+    gateEl = h('rect', { x: cx - 8, width: 16, rx: 1.5, fill: GATE, stroke: EDGE, strokeWidth: 1.8 });
+    sym.push(gateEl);
 
-    // graduated position gauge on the top arc — ticks + a needle that sweeps with openFrac
-    var gauge = [];
-    for (var i = 0; i <= 4; i++) {
-      var a = 180 * (1 - i / 4) * D2R; // 180° (left=closed) → 0° (right=open)
-      gauge.push(h('line', {
-        x1: cx + Math.cos(a) * (rTick - 2), y1: cy - Math.sin(a) * (rTick - 2),
-        x2: cx + Math.cos(a) * rTick, y2: cy - Math.sin(a) * rTick,
-        stroke: '#8fa3b2', strokeWidth: i === 0 || i === 4 ? 1.4 : 0.9, opacity: 0.7
-      }));
-    }
-    /* `stroke`, NOT `all` (#613 wave 3) — the needle's x2/y2 sweep with openFrac every broadcast;
-     * only the open/closed colour is a discrete event. */
-    needleEl = h('line', { x1: cx, y1: cy, x2: cx + rNeed, y2: cy, stroke: CYAN, strokeWidth: 2.2, strokeLinecap: 'round', style: { transition: 'stroke 0.35s ease' } });
-    gauge.push(needleEl);
-    sym.push(h('g', null, gauge));
+    /* position needle: left = shut, right = open. `stroke`, NOT `all` (#613 wave 3) — the needle's x2/y2 sweep with
+     * openFrac every broadcast; only the open/closed colour is a discrete event. */
+    sym.push(h('circle', { cx: cx, cy: cy, r: 3.2, fill: '#7d92a0', stroke: EDGE, strokeWidth: 1.4 }));
+    needleEl = h('line', { x1: cx, y1: cy, x2: cx + rNeed, y2: cy, stroke: CYAN, strokeWidth: 2.6, strokeLinecap: 'round', style: { transition: 'stroke 0.35s ease' } });
+    sym.push(needleEl);
 
-    // stem hub (echoes the ball-valve hub)
-    sym.push(h('circle', { cx: cx, cy: cy, r: 3.4, fill: '#3a4550', stroke: '#141a20', strokeWidth: 1.2 }));
     // short stem + drive flat pointing away from the flow, marking this as a driven valve
-    sym.push(h('rect', { x: cx - 2, y: cy - Rc - 6, width: 4, height: 8, rx: 1, fill: '#8fa3b2', stroke: '#0c141c', strokeWidth: 0.7 }));
-    sym.push(h('rect', { x: cx - 6, y: cy - Rc - 12, width: 12, height: 7, rx: 1.5, fill: '#3a4c58', stroke: '#0c141c', strokeWidth: 1 }));
+    sym.push(h('rect', { x: cx - 2, y: cy - Rc - 6, width: 4, height: 8, rx: 1, fill: CUTHI, stroke: EDGE, strokeWidth: 0.7 }));
+    sym.push(h('rect', { x: cx - 6, y: cy - Rc - 12, width: 12, height: 7, rx: 1.5, fill: CUT, stroke: EDGE, strokeWidth: 1 }));
     sigEl = h('circle', { cx: cx, cy: cy - Rc - 8.5, r: 1.7, fill: CYAN });
     sym.push(sigEl);
 
@@ -150,7 +131,7 @@
       style: { cursor: clickable ? 'pointer' : 'default', pointerEvents: clickable ? 'auto' : 'none' },
       onClick: clickable ? function () { env.onControl('toggle', st.openFrac < 0.5 ? 1 : 0); } : undefined
     });
-    var hoverring = h('circle', { className: 'cv-hoverring', cx: cx, cy: cy, r: Rc, fill: 'none', stroke: CYAN, strokeWidth: 5, opacity: 0, filter: 'url(#' + GLOW + ')', style: { pointerEvents: 'none' } });
+    var hoverring = h('path', { className: 'cv-hoverring', d: BODY, fill: 'none', stroke: CYAN, strokeWidth: 5, opacity: 0, filter: 'url(#' + GLOW + ')', style: { pointerEvents: 'none' } });
 
     var svg = h('svg', {
       viewBox: '40 40 60 60',
@@ -198,23 +179,14 @@
       var wet = open && !isEmpty && st.flow;   // flowing (streak + downstream pipe); st.flow gates a "open but not flowing" valve
       st.fl = fl; st.wet = wet;
 
-      // Valve-body fluid gradient — a BODY, so it takes bore at the bright end since the
-      // #350 item 20 inversion. The bore/flow pair above is a K.pipe stroke stack and is
-      // correct as written (case, bore, flow).
-      fluidStopA.setAttribute('stop-color', fl.bore);
-      fluidStopB.setAttribute('stop-color', fl.flow);
+      channelEl.setAttribute('fill', isEmpty ? EMPTY : fl.bore);
+      // the gate: its lower edge sits at the bore's floor when shut and clears the bore at 100 %. A valve that is open at
+      // all shows a gap of at least 3 units (2 px), so 5 % does not read as shut.
+      var gap = open ? Math.max(3, bore * openFrac) : 0;
+      var foot = cy + bore / 2 - gap, top = Math.max(GTOP, foot - bore - 1);
+      gateEl.setAttribute('y', top.toFixed(2));
+      gateEl.setAttribute('height', (foot - top).toFixed(2));
 
-      // V-port wedge — height proportional to openFrac; greyed when empty
-      var ho = (bore / 2 - 0.5) * openFrac;
-      if (openFrac > 0.01) {
-        vportEl.style.display = '';
-        vportEl.setAttribute('points', (cx - Rb + 1) + ',' + cy + ' ' + (cx + Rb - 1) + ',' + (cy - ho) + ' ' + (cx + Rb - 1) + ',' + (cy + ho));
-        vportEl.setAttribute('fill', wet ? ('url(#' + FLUID + ')') : '#4a5866');
-      } else {
-        vportEl.style.display = 'none';
-      }
-
-      // flow streak scaled by opening
       // The moving streak takes the FLUID'S DASH COLOUR, not a fixed near-white (#357). It was
       // hardcoded '#f2fbff', so every valve on the board showed a pale streak while the pipe it
       // sits in showed the fluid — the one place on the plant where a fitting disagreed with its
@@ -225,6 +197,7 @@
         streakEl.style.display = '';
         streakEl.setAttribute('stroke', fl.flow);
         streakEl.setAttribute('stroke-width', String(Math.max(1.6, bore * 0.24 * openFrac + 0.6)));
+        streakEl.setAttribute('y1', (foot + gap / 2).toFixed(2)); streakEl.setAttribute('y2', (foot + gap / 2).toFixed(2));
         streakEl.setAttribute('opacity', String(0.4 + 0.4 * openFrac));
       } else {
         streakEl.style.display = 'none';
