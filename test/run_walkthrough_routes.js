@@ -714,14 +714,14 @@ var ROUTES = {
     // across the whole hold (2026-09-24, the step 11 reword was measured on this route: COOLDOWN
     // RATE tile peak -106 degF/hr at +27 min, Mode 5 in 100 plant-min; the ramp peaks -83).
     steps: { 'cmd:set_pressure_setpoint': { policy: 'final' }, 'cmd:set_pressure_setpoint:2': { policy: 'final' },
-             /* step 11 as its note reads since the re-pace (2026-09-25): HX SPLIT 8 % typed once (9 % until 2026-10-02, #818 package G)
+             /* step 11 as its note reads since the re-pace (2026-09-25): HX SPLIT 11 % typed once (8 % until #864 re-sized the exchanger, 9 % until 2026-10-02, #818 package G); the rate-alarm fallback 6 -> 8 % with it
               * (`final`); if COOLDOWN RATE runs past 100 degF/hr (-55.6 degC/hr, the alarm), lower HX
               * SPLIT (never fires on this route: tile peak -85.1 standalone, -85.7 chained, 2026-10-02; re-measured 2026-12-14, #882: -92.3 to -94.0 standalone on every completing route, seeds 42/7/123, -84.1 to -86.4 chained -- 1.0 degF/hr inside rate_max_F_hr at worst, never over); if SUBCOOLING MARGIN falls below 20
               * degF (11.1 degC, the alarm), SPRAY OFF. */
              /* pass 6: the spray trigger's threshold is READ FROM THE CARD (`from_text`), and every
               * trigger is polled at 4 s of wall x the speed the card has set (`poll_wall_s`) */
              'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
-               { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 6 } },
+               { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
                { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } }] },
              /* step 6 (2026-09-25 bring-down): the spray is no longer a row `cmd` (a press-latched
               * `~` row flashed off while the flow ramped), so the player's two presses are named:
@@ -741,15 +741,15 @@ var ROUTES = {
        * drops, and SUBCOOLING LOW may come in (`no_forbid`). It must still finish, under the RHR limit. */
       { id: 'spray_off_late', kind: 'press late', at: 'cmd:set_rhr_hx:2', must_complete: true, no_forbid: true, set: {
         policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
-          { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 6 } },
+          { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
           { ins: true, p: 'subcooling_margin', op: '<', v: 16.667, cmd: { action: 'set_spray', open: false } }] } },
       /* #807 review item 4 (2026-09-26): spray OFF pressed at step 11's ENTRY (what the old card's
        * pulsing OFF invited), then 11b's own note two plant-minutes later -- "If OFF is already lit
        * under SPRAY, press MANUAL under SPRAY with its box at 50 %" -- then the typical 30 degF shut.
        * Injection `spray_row_old_11` is the old one-row form on this same route. */
       { id: 'spray_off_at_entry', kind: 'press early', at: 'cmd:set_rhr_hx:2', set: {
-        base_spec: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr_hx', pct: 8 }] },
-        on: [{ ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 6 } },
+        base_spec: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr_hx', pct: 11 }] },
+        on: [{ ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
              { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } },
              { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /If OFF is already lit under SPRAY/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
       /* #965 strand sweep, item 1a: step 7's isolation 8 WALL-seconds late, at 60x, riding the player's speed holds. Before the
@@ -791,7 +791,7 @@ var ROUTES = {
       { id: 'spray_off_at_rhr', kind: 'press early', at: 'cmd:set_rhr', must_complete: true, no_forbid: true,
         set: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr', active: true }, { action: 'set_rhr_hx', pct: 7 }] },
         override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
-          { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 6 } },
+          { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
           { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } },
           { if_notice: true, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 10 } },
           { after_fired: 2, ins: true, p: 'primary_pressure', op: '<', v: 2.5476, cmd: { action: 'set_spray', open: false } }] } } },
@@ -1170,9 +1170,10 @@ var MUTATIONS = [
      * RAMP): the controller now paces any typed DUMP SETPOINT, so a stair of any spacing cannot raise
      * the alarm at step 4 and that half of this witness went blind by design. The limiter itself is
      * gated where it lives, run_pwr2_dumpctl (injection-proved). Step 11's half stands. */
-    why: 'cooldown 11 at the pre-ruling pacing (HX SPLIT 12 %)',
-    override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'seq', cmds: [{ action: 'set_rhr_hx', pct: 12 }] }, on: [
-                  { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 10 } },
+    /* #864: the exchanger re-sized to 0.737x, so the pre-ruling 12 % is 16 % now (and its 10 % fallback 14 %) */
+    why: 'cooldown 11 at the pre-ruling pacing (HX SPLIT 16 %, the old 12 % on the #864 exchanger)',
+    override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'seq', cmds: [{ action: 'set_rhr_hx', pct: 16 }] }, on: [
+                  { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 14 } },
                   { ins: true, p: 'subcooling_margin', op: '<', v: 11.1, cmd: { action: 'set_spray', open: false } }] } } },
   /* #882: the authored cooldown rate DOUBLED -- the steam dump's automatic ramp at 120 degF/hr, not its 60
    * (pwr2_dumpctl RAMP.cooldown_f_per_hr). The old guard (`tavg_rate_c_per_hr < -600`, -1080 degF/hr) stayed green on

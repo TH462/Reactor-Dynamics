@@ -5365,7 +5365,8 @@
          *
          * The old `why` claimed *"25 % reaches Mode 5 in about two plant-hours at close to 90 degF
          * per hour, just inside the limit."* MEASURED full stack from this step's own entry state
-         * (300.0 degF, RCPs off, spray held, seed 42, `inbox/724/m19f.js`):
+         * (300.0 degF, RCPs off, spray held, seed 42, `inbox/724/m19f.js`), on the exchanger BEFORE #864
+         * (multiply a split by 1.36 for the same duty today):
          *
          *   HX SPLIT 25 %  worst -193 degF/hr, average -154 degF/hr, Mode 5 in 0.66 plant-h
          *   HX SPLIT 15 %  worst -120 degF/hr
@@ -5385,7 +5386,7 @@
          * 5-minute rate peaks -158 degF/hr at +4 min. Authored replay (ramps 7 -> 12) -> tile peak
          * -85 at +42 min, never over 100, 199 degF at +120 min. Split and physics unchanged. */
         { text: 'Cool on RHR into Mode 5, inside the 100 °F per hour limit.',
-        why: 'At 8 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then eases off. The limit is 100 °F in any one hour; the tile averages over a shorter time and reads higher, so Cooldown Rate High is an early warning, not a breach. At 9 % the tile reaches about 100 °F per hour and can set off the alarm while the water cools about 93 °F in its worst hour; 12 % reads about 125 °F per hour and cools more than 100 °F in an hour. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.',
+        why: 'At 11 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then eases off. The limit is 100 °F in any one hour; the tile averages over a shorter time and reads higher, so Cooldown Rate High is an early warning, not a breach. At 12 % the tile reaches about 100 °F per hour and can set off the alarm while the water cools about 91 °F in its worst hour; 16 % reads about 120 °F per hour and cools more than 100 °F in an hour. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.',
           predicts_alarms: ['subcooling_low'], aim: 'HX SPLIT is the cooldown throttle; COOLDOWN RATE shows what it is doing.',
           control: 'Residual Heat Removal (RHR)', target: 'AVG COOLANT TEMPERATURE below 199 °F',
           wait_hint: false,
@@ -5415,7 +5416,15 @@
            * peak -86.4 -> -95.1 degF/hr, true rate -138 -> -157, seed 42. The standalone leg was already
            * at -93.5 before D. MEASURED at 8 %: tile peak -85.1 (standalone) / -85.7 (chain), Mode 5 in
            * 140 / 147 plant-min, the leg ends at 184 / 278 psia. */
-          cmd: { action: 'set_rhr_hx', pct: 8 }, hold: 9300,
+          /* RE-PACED 8 -> 11 % 2026-12-21 (#864): the RHR exchanger was re-sized to its sourced design point
+           * (UA 204.08 -> 150.4 kW/K, both trains), so a given split removes 0.737x the heat it did. 8 x 204.08 /
+           * 150.4 = 10.9: 11 % is the old 8 %'s duty. The split moved, not the pacing (the owner's 95 degF/hr margin).
+           * MEASURED, run_walkthrough_routes --job=pwr_cooldown:typical, seed 42 (12 and 16 % via WR_OVERRIDE):
+           *   11 %  tile peak -93.6 degF/hr, true -126.2, worst hour 85.8 degF, step 129.6 plant-min, no alarm
+           *   12 %  tile peak -98.9, worst hour 91.1 degF, 118.9 plant-min, Cooldown Rate High raised (314.7 degF)
+           *   16 %  tile peak -122.8, worst hour 112.0 degF, 88.8 plant-min, Cooldown Rate High raised
+           * The why's 9 / 12 % became 12 / 16 % on the same measurements. */
+          cmd: { action: 'set_rhr_hx', pct: 11 }, hold: 9300,
           /* the note's "if SUBCOOLING MARGIN falls below 20 degF, press OFF under SPRAY now", replayed
            * on the truth channel (11.1 degC); the live route presses it off the tile. */
           /* LAYMAN PASS 6 (2026-09-26, AGENT-DRAFTED) S-5 / S-2: the spray-off is its own substep
@@ -5434,10 +5443,11 @@
           /* 11a split (#807 item 2, 2026-09-26): the raise was one clause of the spray substep and had no
            * check-off. Graded at the floor of the box's whole-% render of 8 (0.075); at entry it reads 7 (step 9). */
           accs_ordered: true,   // #807 review item 4: the spray press (11c) is not live before the margin (11b)
-          accs: [{ p: 'rhr_hx_fraction', op: '>=', v: 0.075,
+          /* #864: 8 -> 11 %, graded at the floor of "11" (0.105). */
+          accs: [{ p: 'rhr_hx_fraction', op: '>=', v: 0.105,
                    hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)'],
-                   ask: 'Type 8 into HX SPLIT and press Enter.',
-                   wait_speed: 1, label: 'HX SPLIT raised to 8 %' },
+                   ask: 'Type 11 into HX SPLIT and press Enter.',
+                   wait_speed: 1, label: 'HX SPLIT raised to 11 %' },
                  /* #807 REVIEW ITEM 4 (2026-09-26): THE WATCH AND THE PRESS ARE TWO ROWS, IN ORDER. One row
                   * graded on the spray alone was MET by a press at step entry, and 'Pressurizer Spray — Off'
                   * pulsed from entry: the early press the record above says takes pressure past the RHR limit.

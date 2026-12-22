@@ -3054,6 +3054,8 @@
     root.RD.pwr2.containment.migrateState(e.ctm);
     /* #866 MIGRATION: xenon on the old burnout scale */
     root.RD.pwr2.kinetics.migrateState(e.rx && e.rx.kin);
+    /* #864 MIGRATION: the RHR exchanger is hardware, a constant now, never the save's (204.1 kW/K before) */
+    if (e.rh) e.rh.UA = root.RD.pwr2.rhr.designUA();
     /* re-link 1: the pressurizer's seat on the conservation core */
     e.sys.extraMass = PZ.extraMassFn(e.pz);
     e.sys.M_rated = e.M_nominal;         /* #928: an old save's loop has no rated inventory */

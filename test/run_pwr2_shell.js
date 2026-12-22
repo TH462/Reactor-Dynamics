@@ -2879,6 +2879,11 @@ function runSuite(SH, rec, quiet, only) {
   ck('...and an old save does not bring its own denominator back, and its loop gets the rated one (#928)',
      m862.eng.M_nominal === hfpNominal && m862.eng.sys.M_rated === hfpNominal,
      m862.eng.M_nominal.toFixed(1) + ' kg');
+  /* #864: nor its own RHR exchanger — a pre-#864 save carries 204.08 kW/K, 1.36x today's hardware */
+  var old864 = JSON.parse(JSON.stringify(s4)); old864.state.rh.UA = 204.08;
+  var m864 = new SH.PWR2Engine({}), ua864 = new SH.PWR2Engine({}).eng.rh.UA; m864.loadState(old864);
+  ck('...and an old save does not bring its own RHR exchanger back (#864)', m864.eng.rh.UA === ua864 && ua864 < 160,
+     'UA ' + m864.eng.rh.UA + ' kW/K, fresh plant ' + ua864);
 
   /* the whole restore, end to end: the same save, run forward in both plants. Feed-valve
    * position is IN the sample because it is what the two defects above actually moved. */
@@ -3803,6 +3808,8 @@ var MUTATIONS = [
    '        _icScalesNotSaved: 0\n', { grp: 'S' }],
   ['an old save brings its own inventory denominator back (#862 re-armed through the load path)',
    '    delete st.scalars.M_nominal;', '', { grp: 'S' }],
+  ['an old save brings its own RHR exchanger back (#864 through the load path)',
+   '    if (e.rh) e.rh.UA = root.RD.pwr2.rhr.designUA();', '', { grp: 'S' }],
   /* the two casualty seats leave the save (added on the #671 quality pass) — the shipped
    * defect, replayed: a rewind or a service restore un-files a live casualty. */
   ['the casualty SEATS leave the save (an injected RCP/turbine trip vanishes on a rewind)',

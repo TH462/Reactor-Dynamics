@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-21-develop-h (lane/rhr, #864 RHR exchanger size; the lost clock-drop reason)
+
+- **RHR UA 204.08 -> 150.4 kW/K, both trains** (WTSM 5.1 §5.1.4.1, ML11223A219: 350 -> 140 °F (176.7 -> 60 °C) within 16 h). Oversized by an unsourced ×2, a recalled 0.4 % decay fraction (the plant's ladder: 0.698 % at 20 h) and a pre-#860 pump heat. Full open from 250 °F (121.1 °C): -838 -> -641 °F/hr (-466 -> -356 °C/hr), and over 100 °F/hr there is prototypical: the limit is the operator's throttle.
+- **Trap: a hardware constant carried in the save outlives its fix.** `loadState` restored `rh` whole, so an old save kept 204.08 under step text written for 150.4 (1.36×). Found by the critic, not by a gate; now set at load, with a check and its mutation.
+- **Trap: name the touched runners by what they RIDE.** `run_pwr2_endurance` (hot_shutdown to Mode 5 on the split) was red and on nobody's list. 0.15 -> 0.20 is the same duty: Mode 5 at 33.8 min, 33.2 before.
+- **`speed_snap` is a one-broadcast fact read in the paint** (#432's class): two broadcasts in one frame dropped the clock with no reason shown. A CI "flake" that waits 16 s and never sees its text is not a timing flake.
+- The sizing margin is 0.05 % on a fixture with no steam generator or metal mass; 350 -> 140 °F in 16 h is NOT measured on the full engine.
+
 ## Session log — 2026-12-21-develop-g (lane/grade, `named_wc`: warnings/criticals graded on no-note steps)
 
 - **The gap.** `named_alarms` (`test/run_walkthrough_routes.js`) graded a raised warning/critical only on a step whose note says "expected"; 51 of the 67 operating-leg steps carry none, so they could light one unnamed in silence. New separate check `named_wc`: on the operating legs (`CAUT_LEGS`), typical route and chains, a no-note step raises no warning or critical. Separate so its tracked red cannot blind `named_alarms`' injections. INJECTION `shutdown_1_trip_unnamed` (part E).
