@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-d (lane/solve, #929: option C, and the pressurizer's seat)
+
+- **Decided: the ring solve stays as it is; the pressurizer is repaired.** Numbers: `PWR2_VALIDATION.md` §142.4 and §142.8. The ring on every step is a follow-up.
+- **TRAP: a per-step energy figure can be a price, not a loss.** 137 MJ was surge water leaving the pressurizer, priced at the hot leg's starting enthalpy; the step made under 32. Price water by where it is going.
+- **TRAP: half a repair can look whole on the ride that showed the defect.** With only the insurge half, seeds 9027 and 42 read clean and 9063 still jumped 20 points; with only the outsurge half all three read clean. The unit checks hold the two halves apart; the ride cannot.
+- **TRAP: `while pgrep -f "x"` matches its own command line and never ends.** It cost this lane four hours. Wait on a pid, or chain the jobs.
+
 ## Session log — 2026-12-22-develop-c (lane/solve, #929 critic round 2: why a second sub-step moves the answer)
 
 - **No engine change. The 1/8-step ride was the wrong yardstick.** `PWR2_VALIDATION.md` §142.7 has the tables; the way forward is open.

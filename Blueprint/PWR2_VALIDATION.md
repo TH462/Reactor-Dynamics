@@ -11552,8 +11552,12 @@ The displayed level is not touched. The old price stands where the two agree wit
 |---|---|---|
 | seed 9027, 60x | 20.2 | 0.3 |
 | seed 42, 60x | 20.7 | 1.0 |
+| seed 9063, cleared at 600 s, 60x (the gate's ride, 1,458 s) | 20.2 | 0.6 |
 | 36 with hydrogen | | 2.1 |
 | 304 wide | | 0.8 (shipped 1.0) |
+
+**A fast surge that is real water remains, and is worse than shipped.** Severity 0.85, blackout cleared at 700 s, 60x, 20 seeds: 6 of them move the level 7.5 to 8.9 points in one step near 912 s (shipped 0.2 on all 20). The loop's steam condenses,
+pressure falls 20 psi (0.14 MPa) in the step, and 317 kg the pressurizer did hold leaves for a hot leg that had room for it. No water is made or lost; what is missing is a surge line that resists the flow, which neither plant has. Before the repair 9 of the 20 did it.
 
 **Fuel damage comes later than shipped at severity 0.15 to 0.45 with blackout and no auxiliary feedwater.** Same seeds on both plants:
 

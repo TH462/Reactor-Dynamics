@@ -73,8 +73,9 @@ var SOLVE_RIDES = [
     between the steam generator and its tubes: most energy made while the tubes kept heat the water never gave them */
   , { seed: 9020, secs: 1520, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
   /* largest single step: hydrogen gives its room back to a node just at boiling. Ridden past 1,500 s for the energy; the worst
-     seeds of this case make 1.5 to 2.0 GJ in it (101, 303, 7), this one does not, and that is open (PWR2_VALIDATION 142.8) */
-  LEVELRIDE
+     seeds of this case make 1.5 to 2.0 GJ in it (101, 303, 7), this one does not, and that is open (PWR2_VALIDATION 142.4) */
+  , { seed: 9063, secs: 1470, accel: 60, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
+  /* the pressurizer took 800 kg from a hot leg holding a tenth of one: 20.2 points of level in one step at 1,458 s, 0.6 now */
 ];
 var PSI_PER_MPA = 145.0377;
 function psig(mpa) { return mpa * PSI_PER_MPA - 14.696; }
