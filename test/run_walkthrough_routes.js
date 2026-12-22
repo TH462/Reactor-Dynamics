@@ -950,7 +950,7 @@ var ROUTES = {
       /* the AFW valves opened at once, on step 1, where the opening card outlines them (critic M2, #933): step 7 then finds them
        * open, and the leg runs the crew's route to the damage. `afw_opened_in_drain` (#933) went with the 2026-12-11 ruling: the
        * AFW step comes before the drain, so no player opens them during it. The recap is the leg's own end card: a drain step
-       * skipped on the fed generator (as #933 had it) would draw "You broke the chain" instead. */
+       * skipped on the fed generator (as #933 had it) would draw "You stopped the chain of events" instead. */
       { id: 'afw_opened_at_start', kind: 'press early', at: '#1', must_complete: true, recap: /fed since step 7/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
       /* the block valve shut on step 1 (a first-time player's stray click, 2026-12-10): the pipe stays cold on step 3, whose line says to open it again */
@@ -958,7 +958,7 @@ var ROUTES = {
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] },
         override: { '#3': { policy: 'when', base_spec: { policy: 'observe' }, on: [{ p: 'pressure_mpa', op: '>', v: 0, after_s: 30, if_text: /Click it to open it again/, cmd: { action: 'open_block_valve' } }] } } },
       /* the block valve shut on step 4, before injection starts (critic L4): steps 4 to 6 stand down rather than run 35 wall-min at 1x */
-      { id: 'block_closed_on_4', kind: 'press early', at: '#4', must_complete: true, max_dur: { step: 4, s: 60 }, recap: /You broke the chain/, set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'block_closed_on_4', kind: 'press early', at: '#4', must_complete: true, max_dur: { step: 4, s: 60 }, recap: /You stopped the chain of events/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
       /* the recovery taken during the heat-up itself: step 9 is overtaken, not stranded. 500 -> 1,120 degC (2,048 degF)
        * 2026-12-10: once injected water could reach the core, the valve shut at 932 or 1,472 degF no longer loses the fuel
