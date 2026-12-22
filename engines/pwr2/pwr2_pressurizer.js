@@ -582,6 +582,10 @@
    * solid_release — once solid, the flag clears at this multiple of the same fraction. The last
    *   vapour flashes and collapses step by step; one threshold flipped the flag 21 times on the
    *   way through at dt 0.02 s, 265 at 0.005 s, with the level inside 99.76-100 %. [declared]
+   *   It does NOT stop cycling while the full vessel BOILS under an open relief valve: a stuck-valve
+   *   ride (3600 s, injection off) flips the flag 1103 times at dt 0.02 s, every 2-4 s, level 99.80-
+   *   99.92 %, with relief mass, energy and final pressure unchanged. An alarm or lamp wired to
+   *   `water_solid` needs its own time filter.
    * m_stm_floor_kg — a NUMERICAL floor, not a regime: below this much steam the remnant is
    *   carried in the pool as a saturated mixture, which the pressure solve handles implicitly.
    *   It was also the solid test until #856, and a mass is the wrong measure of that: at 28 psia
@@ -853,7 +857,7 @@
   }
 
   /* invertedSolid(pz) — a WATER-SOLID vessel whose bottom layer is as hot as the water above it
-   * or hotter: buoyantly unstable, so it overturns (#888). False whenever there is steam. */
+   * or hotter: buoyantly unstable, so it overturns (#888). False when vapour is above the solid threshold. */
   function invertedSolid(pz) {
     return pz.waterSolid && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;
   }
