@@ -72,12 +72,15 @@ var SOLVE_RIDES = [
   { seed: 42, secs: 1300, ev: [[20, 'large_loca', 0.2], [22, 'station_blackout', 1], [22, 'afw_failure', 1]] }     /* a kilogram of steam
     between the steam generator and its tubes: most energy made while the tubes kept heat the water never gave them */
   , { seed: 9020, secs: 1520, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
-  /* ridden past 1,500 s for the energy; the worst
-     seeds of this case make 1.5 to 2.0 GJ in it (101, 303, 7), this one does not, and that is open (PWR2_VALIDATION 142.4) */
+  /* ridden past 1,500 s for the energy. Seeds 101, 303 and 7 made 1.5 to 2.0 GJ here until the gas could leave (PWR2_VALIDATION 142.4) */
   , { seed: 9063, secs: 1470, accel: 60, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
   /* the pressurizer took 800 kg from a hot leg holding a tenth of one: 20.2 points of level in one step at 1,458 s, 0.6 now */
-  , { seed: 202, secs: 880, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
-  /* hydrogen gives its room back to a node just at boiling: 312 MJ in one step at 854 s without the split, 17 with it */
+  , { seed: 303, secs: 960, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [500, 'station_blackout', null]] }
+  /* hydrogen gives its room back to a node just at boiling: 426 MJ in one step at 929 s without the split, 70 with it. (Severity 1.0,
+     seed 202 did this until a break could take gas with water; it makes 41 now.) */
+  , { seed: 42, secs: 1800, ev: [[20, 'large_loca', 0.5], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
+  /* the vessel has to REFILL once injection runs: hydrogen that leaves the cold leg only with steam holds its room, and the
+     injected water goes out of the break. 0.31 of rated at 30 min; 0.04 with the gas held (PWR2_VALIDATION 142.9) */
 ];
 var PSI_PER_MPA = 145.0377;
 function psig(mpa) { return mpa * PSI_PER_MPA - 14.696; }
@@ -183,7 +186,7 @@ function probe(engDir) {
    * the claim, and the other three do not depend on the branch. `ev` is [seconds, failure, severity, or null to clear]. */
   function solveRide(o) {
     var C = P2.core, was = C.step, G = P2.sg, unbook = G.unbook, PSI = 145.0377;
-    var r = { miss: 0, below: 0, net: 0, step: 0, inv: 1, kmol: 0, held: null, untaken: 0, unbooked: 0, astray: 0, jump: 0 };
+    var r = { miss: 0, below: 0, net: 0, step: 0, inv: 1, kmol: 0, held: null, untaken: 0, unbooked: 0, astray: 0, jump: 0, end: 1 };
     var PZ = P2.pressurizer || RD.pressurizer, pzWas = PZ.stepPressurizer, level = null;
     var svc = new RD.SimulationService({ seed: o.seed });
     svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
@@ -226,7 +229,7 @@ function probe(engDir) {
         svc.running = true; svc.timeAcceleration = o.accel || 1; svc.tick();
         var ts = svc.engine.getTrueState(), y = svc.engine.eng.sys;
         if (broke) r.below = Math.max(r.below, (ts.containment_pressure_mpa - ts.pressure_mpa) * PSI);
-        r.inv = Math.min(r.inv, y.M_total / y.M_rated);
+        r.end = y.M_total / y.M_rated; r.inv = Math.min(r.inv, r.end);
       }
     } finally { C.step = was; G.unbook = unbook; PZ.stepPressurizer = pzWas; }
     if (svc.engine.eng.sys.beyond_model) r.held = svc.simTime - t0;
@@ -551,7 +554,7 @@ function solveRides(engDir, only) {                       /* `only`: the rides a
 }
 /* Each names what the ring solve protects. Bounds MEASURED 2026-12-22 on the final tree; see the numbers each prints.
  * `ran`: under 10 % of rated inventory, and hydrogen on the first, or the ride never got to the regime. */
-var ENERGY_GJ = 1.0, STEP_MJ = 120, LEVEL_PTS = 5;
+var ENERGY_GJ = 1.0, STEP_MJ = 120, LEVEL_PTS = 5, REFILL = 0.25;
 var SOLVE = {
   'solve-no-freeze': function (x, i) { return x.held === null && x.inv < 0.10 && (i !== 0 && i < 6 || x.kmol > 0.01); },
   'solve-mass': function (x) { return x.miss < 1; },
@@ -559,13 +562,14 @@ var SOLVE = {
   'solve-energy': function (x) { return Math.abs(x.net) < ENERGY_GJ; },
   'solve-step': function (x) { return x.step < STEP_MJ; },
   'solve-level': function (x) { return x.jump < LEVEL_PTS; },
+  'solve-refill': function (x, i) { return i !== 8 || x.end > REFILL; },
   /* the ride between the generator and its tubes must actually refuse heat, or handing it back proves nothing */
   'solve-one-duty': function (x, i) { return Math.abs(x.astray) < 1e-3 * x.untaken + 100 && (i !== 4 || x.untaken > 1e5); }
 };
 function solveOk(r, id) { return !!r.rides && r.rides.every(function (x, i) { return x === null || SOLVE[id](x, i); }); }
 function solveSays(r, f) { return r.rides ? r.rides.filter(Boolean).map(f).join('; ') : r.error; }
 var SOL = solveRides(path.join(ROOT, 'engines', 'pwr2'));
-ck('solve-no-freeze', 'none of the eight worst break-and-blackout rides freezes, hydrogen and power restored included (#928, #929)', solveOk(SOL, 'solve-no-freeze'),
+ck('solve-no-freeze', 'none of the nine worst break-and-blackout rides freezes, hydrogen and power restored included (#928, #929)', solveOk(SOL, 'solve-no-freeze'),
    solveSays(SOL, function (x) { return (x.held === null ? 'ran, down to ' + (100 * x.inv).toFixed(1) + ' %' : 'HELD at ' + x.held.toFixed(0) + ' s') + (x.kmol ? ', ' + x.kmol.toFixed(2) + ' kmol' : ''); }));
 ck('solve-mass', '...and every step of them places every kilogram, to 1 kg (2.2 lb)', solveOk(SOL, 'solve-mass'),
    'worst ' + solveSays(SOL, function (x) { return x.miss.toFixed(2); }) + ' kg');
@@ -576,6 +580,8 @@ ck('solve-energy', '...and the steps make or lose under ' + ENERGY_GJ.toFixed(1)
 ck('solve-step', '...and no one step makes or loses ' + STEP_MJ + ' MJ', solveOk(SOL, 'solve-step'), solveSays(SOL, function (x) { return x.step.toFixed(0); }) + ' MJ');
 ck('solve-level', '...and the pressurizer level never moves ' + LEVEL_PTS + ' points in one step', solveOk(SOL, 'solve-level'),
    solveSays(SOL, function (x) { return x.jump.toFixed(1); }) + ' points');
+ck('solve-refill', '...and with injection back at 600 s the vessel refills past ' + 100 * REFILL + ' % of rated by 30 min, hydrogen and all', solveOk(SOL, 'solve-refill'),
+   SOL.rides ? (100 * SOL.rides[8].end).toFixed(1) + ' %' : SOL.error);
 ck('solve-one-duty', '...and what the loop does not give the steam generator, the steam generator does not have', solveOk(SOL, 'solve-one-duty'),
    solveSays(SOL, function (x) { return (x.untaken / 1e6).toFixed(3) + ' GJ refused, ' + x.astray.toFixed(0) + ' kJ astray'; }));
 
@@ -605,7 +611,7 @@ function csPatch(fields) {
     return 'CS.' + k + ' = ' + fields[k] + ';';
   }).join(' ');
 }
-function mutate(pairs, file) {
+function mutate(pairs, file, also) {                      /* `also`: a second [file, from, to] */
   var dir = path.join(TMP, 'm' + (MUT_N++));
   fs.mkdirSync(dir, { recursive: true });
   var srcDir = path.join(ROOT, 'engines', 'pwr2');
@@ -619,9 +625,15 @@ function mutate(pairs, file) {
     s = s.replace(pairs[i][0], pairs[i][1]);
   }
   fs.writeFileSync(p, s);
+  if (also) {
+    p = path.join(dir, also[0]); s = fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+    if (s.indexOf(also[1]) < 0) return { error: 'BLIND — anchor not found: ' + also[1] };
+    fs.writeFileSync(p, s.replace(also[1], also[2]));
+  }
   return { dir: dir };
 }
 
+var GAS_WITH_WATER = 'if (g && mBr > 0 && g.byNode[br.source.node] > 0) {';
 var MUTATIONS = [
   /* engine wiring — the lines a refactor deletes */
   ['the steam-line isolation line is deleted', 'pwr2_engine.js',
@@ -704,7 +716,11 @@ var MUTATIONS = [
    ['solve-step'], [7]],
   ['the pressurizer takes an outsurge at the density before the pressure fall', 'pwr2_pressurizer.js',
    'return m < keep - tol ? keep - tol : (m > keep + tol ? keep + tol : m);', 'return m;',
-   ['solve-level'], [6]]
+   /* and the gas held in the loop: with it leaving, no ride of 120 moves the level over 2.3 points on this fault alone. The fault
+    * by itself is held by the unit checks in run_pwr2_pressurizer; this proves the ride's check can see such a jump. */
+   ['solve-level'], [6], ['pwr2_engine.js', GAS_WITH_WATER, 'if (false) {']],
+  ['a break takes gas only with steam, never with the water of its own leg', 'pwr2_engine.js', GAS_WITH_WATER, 'if (false) {',
+   ['solve-refill'], [8]]
 ];
 
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
@@ -724,13 +740,13 @@ if (fail > 0) {
 head('MUTATION SELF-TEST — break the mechanism, the named checks must go RED');
 var caught = 0, blind = 0;
 MUTATIONS.forEach(function (m) {
-  var d = mutate([[m[2], m[3]]], m[1]);
+  var d = mutate([[m[2], m[3]]], m[1], m[6]);
   if (d.error) { console.log('  BLIND  ' + m[0] + '  -- ' + d.error); blind++; return; }
   if (SOLVE[m[4][0]]) {                         /* EVERY check it names has to go red, not one of them */
     var dr = solveRides(d.dir, m[5]), red = m[4].filter(function (id) { return !solveOk(dr, id); });
     if (red.length === m[4].length) { console.log('  caught ' + m[0] + '  -- red: ' + red.join(', ')); caught++; }
     else { console.log('  BLIND  ' + m[0] + '  -- red only: ' + (red.join(', ') || 'nothing')); blind++; }
-    console.log('         ' + solveSays(dr, function (x) { return (x.held === null ? 'ran' : 'HELD ' + x.held.toFixed(0) + ' s') + ', ' + x.miss.toFixed(1) + ' kg, ' + x.below.toFixed(1) + ' psi, ' + x.net.toFixed(2) + ' GJ, ' + x.step.toFixed(0) + ' MJ, ' + x.jump.toFixed(1) + ' points'; }));
+    console.log('         ' + solveSays(dr, function (x) { return (x.held === null ? 'ran' : 'HELD ' + x.held.toFixed(0) + ' s') + ', ' + x.miss.toFixed(1) + ' kg, ' + x.below.toFixed(1) + ' psi, ' + x.net.toFixed(2) + ' GJ, ' + x.step.toFixed(0) + ' MJ, ' + x.jump.toFixed(1) + ' points, ' + (100 * x.end).toFixed(1) + ' % at the end'; }));
     return;
   }
   if (m[4].indexOf('eff-turns-over') < 0) process.env.CTMT_SHORT = '1'; else delete process.env.CTMT_SHORT;
