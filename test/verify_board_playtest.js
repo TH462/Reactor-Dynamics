@@ -9,7 +9,7 @@
  * reads the frame against the service's own clock through a press, a refusal, a pause, an alarm drop and a scram.
  *
  * Run: node test/verify_board_playtest.js
- *      node test/verify_board_playtest.js --inject=band | truth | label | crowd | button | sticky | cover
+ *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | button | sticky | cover | simple
  *   An injection run exits 0 only when the gate CAUGHT it. (NODE_PATH must reach playwright.) */
 'use strict';
 var path = require('path'), http = require('http'), fs = require('fs');
@@ -21,10 +21,12 @@ var INJECTS = {
             also: ['      bandG,   // over the bubbles', '      // over the bubbles'] },
   truth:  { file: W, from: 'bdSgPress: function (s) { return dP(IN(s).steam_pressure); }', to: 'bdSgPress: function (s) { return dP(s.true_state.steam_pressure_mpa); }' },
   label:  { file: W, from: '    imsgt8z606k: 1,', to: '' },
-  crowd:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'x: brx + 5, y: brY100 + 21', to: 'x: brx + 12, y: brY100 + 6' },
+  twin:   { file: W, from: '    imrr1hecwq7: 1,', to: '', also: ['    bdSgPress: function (s)', '    imrr1hecwq7: function (s) { return dT(satTempC(IN(s).steam_pressure)); },\n    bdSgPress: function (s)'] },
+  crowd:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'x: brx + 5, y: brY100 + 23.5', to: 'x: brx + 12, y: brY100 + 6' },
   button: { file: A, from: 'rate = service.running ? service.timeAcceleration : 0', to: 'rate = window.__pressed || 0' },
   sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
-  cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 20px; line-height: 20px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' }
+  cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
+  simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 20px; line-height: 20px;' }
 };
 var J = INJ ? INJECTS[INJ] : null;
 if (INJ && (!J || fs.readFileSync(path.join(ROOT, J.file), 'utf8').indexOf(J.from) < 0)) { console.error('--inject=' + INJ + ': unknown, or its anchor is gone. Re-point it.'); process.exit(2); }
@@ -118,6 +120,7 @@ var TOOLKIT = function () {
         }
         function rects(alarm) {
           var root = document.querySelector('[data-item="steamGenerator"]').getBoundingClientRect(), svg = document.querySelector('[data-item="steamGenerator"] svg'), out = [], bs = {};
+          gap = null;
           ['imsgt98wjjc', 'bdSgPress'].forEach(function (id) {
             var e = document.querySelector('[data-item="' + id + '"]'), g = document.createRange(); if (!e) { out.push(id + ' missing'); return; }
             g.selectNodeContents(e); var r = bs[id] = g.getBoundingClientRect(), cue = getComputedStyle(e).outlineStyle !== 'none' ? e.getBoundingClientRect() : r;
@@ -128,11 +131,29 @@ var TOOLKIT = function () {
               if (q.left < cue.right - 0.5 && q.right > cue.left + 0.5 && q.top < cue.bottom - 1 && q.bottom > cue.top + 1) out.push(id + (alarm ? ' (HI in)' : '') + ' over the level mark "' + m.textContent + '"');
             });
           });
+          [].forEach.call(svg.querySelectorAll('[data-sg-nr-bracket] text'), function (m) {
+            if (m.textContent === '100' && bs.bdSgPress) gap = +(m.getBoundingClientRect().top - (alarm ? document.querySelector('[data-item="bdSgPress"]').getBoundingClientRect() : bs.bdSgPress).bottom).toFixed(2);
+          });
           if (bs.bdSgPress && !(bs.bdSgPress.top >= bs.imsgt98wjjc.top + 6)) out.push('pressure is not under the temperature');
           return out;
         }
+        var gap = null;
         var o = { a: put(5.65), hi: put(7.2), tr: put(5.65, 7.2) };
-        o.box = rects(false); put(7.45, null, true); o.boxHi = rects(true); put(5.65);
+        o.box = rects(false); put(7.45, null, true); o.boxHi = rects(true); o.gapHi = gap;
+          /* the same box in Menlo, which a machine without the board's face falls back to */
+          var st = document.createElement('style'); st.textContent = '.pwr-board-stage *, .pwr-board-stage svg text { font-family: Menlo, monospace !important; }'; document.head.appendChild(st);
+          rects(true); o.gapMenlo = gap; st.remove(); put(5.65);
+        /* every visible board item whose number equals the SG temperature at four pressures is a second drawing of it */
+        var same = null, own = [];
+        [5.65, 7.2, 3.1, 1.4].forEach(function (p) {
+          var t = parseFloat(put(p)[0]), hit = {}; own.push(t);
+          [].forEach.call(document.querySelectorAll('[data-item]'), function (e) {
+            if (e.querySelector('[data-item]') || !e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') return;
+            if ((e.textContent.match(/-?\d+(\.\d+)?/g) || []).some(function (n) { return Math.abs(+n - t) < 1.01; })) hit[e.getAttribute('data-item')] = 1;
+          });
+          same = same ? same.filter(function (id) { return hit[id]; }) : Object.keys(hit);
+        });
+        o.same = same; o.own = own; put(5.65);
         o.label = [].some.call(document.querySelectorAll('.pwr-board-stage [data-item]'), function (e) { return /SG TEMP/.test(e.textContent) && !e.querySelector('[data-item]'); });
         return o;
       });
@@ -141,6 +162,8 @@ var TOOLKIT = function () {
         JSON.stringify([sg.a, sg.hi, sg.tr]));
       ck(at + 'both sit inside the vessel, pressure under temperature, clear of the level marks, with SG PRESS HI in and out; no SG TEMP caption',
         !sg.box.length && !sg.boxHi.length && !sg.label, sg.box.concat(sg.boxHi).join('; ') + (sg.label ? ' caption still drawn' : ''));
+      ck(at + 'the SG PRESS HI box clears the "100" level mark by 1 px or more, in the board\'s own face and in Menlo', sg.gapHi >= 1 && sg.gapMenlo >= 1, JSON.stringify([sg.gapHi, sg.gapMenlo]));
+      ck(at + 'one drawing of the SG temperature: no other visible board item follows it over four pressures', sg.same.join() === 'imsgt98wjjc', JSON.stringify([sg.same, sg.own]));
       var names = [];
       for (var id of ['imsgt98wjjc', 'bdSgPress']) {
         var bb = await page.locator('[data-item="' + id + '"]').boundingBox();
@@ -157,8 +180,8 @@ var TOOLKIT = function () {
         return page.evaluate(function () { return window.__p.frame(); });
       }
       var f60 = await press(60), f600 = await press(600), f3600 = await press(3600);
-      ck(at + 'no frame at 60x; at 600x and 3600x a frame round the page names the rate',
-        !f60.on && f60.rate === 60 && f600.on && f600.rate === 600 && f600.text === 'TIME WARP 600×' && f3600.on && f3600.text === 'TIME WARP 3600×' && f600.wide && f600.w >= 4, JSON.stringify([f60.on, f600.text, f3600.text]));
+      ck(at + 'no frame at 60x; at 600x and 3600x a frame round the page and a tab that reads TIME WARP, with no rate',
+        !f60.on && f60.rate === 60 && f600.on && f600.rate === 600 && f600.text === 'TIME WARP' && f3600.on && f3600.text === 'TIME WARP' && f600.wide && f600.w >= 4, JSON.stringify([f60.on, f600.text, f3600.text]));
       ck(at + 'it covers no reading, control or alarm, takes no clicks and does not move', f600.hit.length === 0 && f600.pe === 'none' && f600.anim === 'none/none', JSON.stringify([f600.hit.slice(0, 4), f600.pe, f600.anim]));
       await page.click('#playBtn'); await page.waitForTimeout(300);
       var fP = await page.evaluate(function () { return window.__p.frame(); });
@@ -186,6 +209,25 @@ var TOOLKIT = function () {
       ck(at + 'WARP pressed and refused: the clock is not at 600x and there is no frame', fR.rate < 600 && !fR.on, JSON.stringify([fR.rate, fR.on, fR.text]));
       ck(at + 'no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));
       await ctx.close();
+
+      /* the Simplified board's vital tiles stand higher than the full board's: the tab must clear their boxes and words */
+      var cx2 = await browser.newContext({ viewport: { width: vp[0], height: vp[1] }, reducedMotion: 'reduce' }), p2 = await cx2.newPage();
+      await p2.goto(base.replace('engine=pwr2', 'engine=pwr_simple') + '&channel=preview'); await p2.waitForSelector('#simpleBoard .sbd-tile'); await p2.waitForTimeout(800);
+      if (await p2.isVisible('#missionOverlay')) await p2.click('#missionClose');
+      await p2.evaluate(function () { document.querySelector('#speed [data-speed="600"]').click(); }); await p2.waitForTimeout(700);
+      var sb = await p2.evaluate(function () {
+        var t = document.getElementById('warpFrameTab'), r = t.getBoundingClientRect(), hit = [], n, near = 1e9;
+        function test(q, name) {
+          if (!q.width || !q.height || q.left >= r.right || q.right <= r.left) return;
+          near = Math.min(near, q.top); if (q.top < r.bottom && q.bottom > r.top) hit.push(name + ' ' + q.top.toFixed(1));
+        }
+        [].forEach.call(document.querySelectorAll('.sbd-tile, #viewArea button, #viewArea input'), function (e) { test(e.getBoundingClientRect(), e.className || e.id); });
+        var w = document.createTreeWalker(document.getElementById('viewArea'), NodeFilter.SHOW_TEXT);
+        while ((n = w.nextNode())) { if (!n.data.trim()) continue; var g = document.createRange(); g.selectNodeContents(n); test(g.getBoundingClientRect(), n.data.trim()); }
+        return { on: !document.getElementById('warpFrame').hidden, text: t.textContent, bottom: r.bottom, near: near, hit: hit, tiles: document.querySelectorAll('.sbd-tile').length };
+      });
+      ck(at + 'Simplified board: the tab shows at 600x and covers no tile or word', sb.on && sb.text === 'TIME WARP' && sb.tiles > 3 && sb.near < 100 && sb.hit.length === 0, JSON.stringify(sb));
+      await cx2.close();
     }
   } finally { await browser.close(); server.close(); }
   console.log('\n' + nPass + ' passed, ' + nFail + ' failed');

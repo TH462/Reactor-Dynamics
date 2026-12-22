@@ -10528,7 +10528,7 @@
   function syncWarpFrame() {
     var el = $('warpFrame'); if (!el || !service) return;
     var rate = service.running ? service.timeAcceleration : 0, on = rate >= 600;
-    txt($('warpFrameTab'), on ? 'TIME WARP ' + rate + '×' : '');
+    txt($('warpFrameTab'), on ? 'TIME WARP' : '');   // no rate: the clock can run well below the one asked for
     if (el.hidden === !on) return;
     el.hidden = !on;
     placeWarpTab();

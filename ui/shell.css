@@ -813,13 +813,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .paused-veil-btn .pv-word { font-size: 40px; font-weight: 800; letter-spacing: .18em; line-height: 1; color: var(--caution, #d9a441); }
 .paused-veil-btn .pv-go { font-size: 15px; font-weight: 600; letter-spacing: .06em; color: var(--running, #6FD089); }
 
-/* TIME WARP FRAME (owner, 2026-12-22): steady, in the page's own 8 px margin, so it covers nothing. The tab hangs over
-   the board's empty top margin. Off-white because every hue here already means something: amber and red are alarms,
+/* TIME WARP FRAME (owner, 2026-12-22): steady, in the page's own 8 px margin, so it covers nothing. The tab is
+   16 px high: the Simplified board's vital tiles start at 17. Off-white because every hue here already means something: amber and red are alarms,
    green is normal, blue and cyan are water and setpoints. No animation. Under the toasts (120) and the dialogs (200+). */
 .warp-frame { position: fixed; inset: 0; z-index: 110; pointer-events: none; border: 5px solid #dfe9f0; }
 .warp-frame[hidden] { display: none; }
-.warp-frame-tab { position: absolute; top: -5px; transform: translateX(-50%); padding: 0 16px; height: 20px; line-height: 20px;
-  background: #dfe9f0; color: #0b1119; border-radius: 0 0 4px 4px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.warp-frame-tab { position: absolute; top: -5px; transform: translateX(-50%); padding: 0 16px; height: 16px; line-height: 16px;
+  background: #dfe9f0; color: #0b1119; border-radius: 0 0 4px 4px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 
 /* App-level feedback toast (save / load / file errors) */
 .app-toast {

@@ -746,18 +746,13 @@
       'and steam flow are the three numbers that say whether the heat sink is working.', CI, '9.0'),
     imrr1gwi93j: e('SG Pressure',
       'Steam generator pressure — the secondary side\'s working pressure.',
-      'About 819 psi (5.65 MPa) at full power. It rises when steam demand falls (a turbine trip bottles the ' +
+      'About 825 psi (5.69 MPa) at full power. It rises when steam demand falls (a turbine trip bottles the ' +
       'generator) and falls when demand exceeds boiling. Its saturation temperature sets how much heat ' +
       'the primary can dump into it.', CI, '9.1'),
     bdSgPress: e('Steam Generator (SG) Pressure',
       'Pressure of the steam in the generator, the same reading as SG PRESS on the STEAM DUMP card.',
-      'About 819 psi (5.65 MPa) at full power. The temperature above it is the boiling point at this pressure, so ' +
+      'About 825 psi (5.69 MPa) at full power. The temperature above it is the boiling point at this pressure, so ' +
       'the two always move together.', CI, '9.1'),
-    imrr1hecwq7: e('Steam Temperature',
-      'Saturation temperature at Steam Generator (SG) pressure — what the secondary side is boiling at.',
-      'Not an independent measurement: on a boiling secondary side, temperature and pressure are one ' +
-      'number. Its gap below T-hot is the temperature difference actually driving heat across the ' +
-      'tubes.', CI, '9.1'),
     ims31ngjkf8: e('Steam Flow',
       'Total main-steam-line flow, on the same scale as feed flow — everything leaving the generator.',
       'Turbine plus steam dump plus any lifted safety, not turbine flow alone. Through a turbine trip ' +
