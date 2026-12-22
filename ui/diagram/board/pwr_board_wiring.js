@@ -165,10 +165,10 @@
     ims3w1cb6jc: 'flow',  ims3w1lj7n6: 'press',  imrmstovyli: 'flow',  imrmsu1bl4r: 'press',
     imsgti1p0rm: 'flow',  imsgti0gnpf: 'flow',   ims5gq44zgr: 'temp',  imro6qpci2d: 'tempd',
     imrppyp0wfo: 'press', imrqzuhzre3: 'vac',    ims3xp168iy: 'vac',   imrr1gwi93j: 'press',
-    imrr1hecwq7: 'temp',  imrr4fnxhlc: 'temp',   imrr4g29a7c: 'temp',  imrsgch20pv: 'temp',
+    imrr4fnxhlc: 'temp',   imrr4g29a7c: 'temp',  imrsgch20pv: 'temp',
     imrsgkz4lq0: 'flow',  ims31ngjkf8: 'flow',   ims3wm0d0bu: 'flow',
     bdSgPress: 'press',
-    imsgt98wjjc: 'temp',  /* SG sat temp — same family as its sibling imrr1hecwq7 */
+    imsgt98wjjc: 'temp',  /* SG sat temp */
     bdPrtPress: 'press'   /* relief tank pressure, GAUGE — its formatter names 'psig' itself (a gauge, not the board's absolute 'psi') */
   };
 
@@ -1207,7 +1207,7 @@
      * the SG under the temp."). A second drawing of SG PRESS on the steam dump card, which stays: the walkthroughs name it.
      * Both sit in the steam dome, between the steam nozzle and the narrow-range 100 tick, above the bubbles. */
     { id: 'bdSgPress', kind: 'value', name: 'SG pressure inside the vessel  ·  sim: in.steam_pressure MPa→psi',
-      left: 1088, top: 304, value: '820', unit: 'psi', color: '#5aad7c', fontSize: 15, rAnchor: true },
+      left: 1088, top: 302, value: '820', unit: 'psi', color: '#5aad7c', fontSize: 15, rAnchor: true },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -1754,9 +1754,9 @@
     imsgunuyvon: function (s) { return r0(IN(s).steam_dump_valve); },   // condenser-dump position — beside that valve, downstream
     imsgupfprkp: function (s) { return r0(IN(s).steam_flow * 100); },   // turbine steam flow, % of rated — at the TCV/turbine inlet
     // SG saturation temperature. dT(), NOT bare r0(): this returned raw °C under the item's
-    // authored "F" unit from its 2026-08-05 birth — 274 °C rendered as "274 f" against the
-    // sibling steam-temp tile (imrr1hecwq7, same arithmetic) reading a correct 525 °F. Found
-    // on the PWR2 hookup, present on both engines.
+    // authored "F" unit from its 2026-08-05 birth — 274 °C rendered as "274 f" against a correct
+    // 525 °F on the STEAM tile. Found on the PWR2 hookup, present on both engines. The one drawing of
+    // this number since 2026-12-22: the STEAM tile's copy is in DOC_REMOVE.
     imsgt98wjjc: function (s) { return dT(satTempC(IN(s).steam_pressure)); },
     // The two CVCS flows the authored doc replaced (the old readouts were deleted).
     // gpm via GPM_CHARGING/GPM_LETDOWN like every RCS-side flow: these rendered the raw
@@ -1906,7 +1906,6 @@
     ims3xp168iy: function (s) { return dV(IN(s).condenser_vacuum); },  // condenser vacuum (cooling card)
     imrr1gwi93j: function (s) { return dP(IN(s).steam_pressure); },  // SG pressure
     bdSgPress: function (s) { return dP(IN(s).steam_pressure); },    // the same channel, inside the vessel
-    imrr1hecwq7: function (s) { return dT(satTempC(IN(s).steam_pressure)); },  // steam temp (sat)
     imrr4fnxhlc: function (s) { return dT(IN(s).thot); },  // T-hot
     imrr4g29a7c: function (s) { return dT(IN(s).tcold); },  // T-cold
     imrsgch20pv: function (s) {                                                                          // PORV tailpipe temp
@@ -2673,7 +2672,6 @@
    * to still be a measured dependency, so a stale line reddens. */
   var ALARM_READOUT_EXCLUDE = {
     imsgt98wjjc: { steam_pressure: 'SG saturation temperature, a temperature computed from SG pressure' },
-    imrr1hecwq7: { steam_pressure: 'steam temperature (saturation), computed from SG pressure' },
     ims5gq44zgr: { primary_pressure: 'pressurizer saturation temperature, computed from RCS pressure' }
   };
   var _almDeps = {};
@@ -4332,7 +4330,7 @@
     secondary: [
       'steamGenerator', 'imsgu622dld', 'imsgu024ehh' /* steam tees */, 'imrpp99kx2y' /* MSIV */, 'imrr45syy4v' /* TCV */,
       'turbineGenerator', 'imrprmm4u5q' /* steam dump valve */, 'condenser', 'coolingTower',
-      'imsgu6qi776', 'imsgujvh6iw' /* atmospheric dump */, 'imsgt98wjjc', 'bdSgPress' /* inside the SG */, 'imrr1hecwq7' /* steam temp */,
+      'imsgu6qi776', 'imsgujvh6iw' /* atmospheric dump */, 'imsgt98wjjc', 'bdSgPress' /* inside the SG */,
       'imsgt8to27x', 'imrr1gttt2l', 'imsgupfprkp', 'ims31ngjkf8' /* steam flow */, 'imsgunuyvon', 'imsguptyg16', 'imrqzuhzre3',
       'imro8k5pzem' /* TURBINE-GENERATOR card */, 'imrop5ouw7h' /* STEAM DUMP card */, 'imsgt1ebv1d' /* ATMOS DUMP card */,
       'ims3v3lpw5v' /* CONDENSER COOLING card */,
@@ -4928,6 +4926,9 @@
      * label."). The value moves into the vessel (DOC_PATCHES). */
     imsgt8z606k: 1,    // "SG TEMP" caption
     imsgus30fl2: 1,    // its box
+    /* THE STEAM TILE'S TEMPERATURE (owner, 2026-12-14: one gauge per item, redundant channels stay hidden). It was the same
+     * number as the reading he placed inside the vessel, 80 units away. The tile keeps STEAM FLOW (DOC_PATCHES). */
+    imrr1hecwq7: 1,    // STEAM tile temperature
     /* THE TURBINE RPM ROW (OWNER, 2026-12-18: "Do we need Rpm?  We could drop it", on the RATE box taking the
      * card's last row — "Where you proposed we put the rate limit is where the turbine rpm is."). Its label and
      * value leave the TURBINE-GENERATOR card; the rows below LOAD move down into the room (RATE_ROW_TOPS). The
@@ -5505,7 +5506,8 @@
       imrqr8ecji6: { props: { width: 116, top: 232, height: 40, fontSize: 15 } },   // 2026-12-19 CI 50530499141: 38 px / 16 px left the label's text box 0.6 px past the border at 1366x768 on CI's Linux font (Mac: 0.9-2.1 px inside)
       /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
       imrr1gwi93j: { props: { top: 422 } },
-      imsgt98wjjc: { props: { left: 1088, top: 285 } },   // inside the SG, over bdSgPress (owner, 2026-12-22)
+      imsgt8to27x: { props: { height: 40 } },   // the STEAM tile's box, one reading since its temperature left (DOC_REMOVE)
+      imsgt98wjjc: { props: { left: 1088, top: 283 } },   // inside the SG, over bdSgPress (owner, 2026-12-22)
       imrpk3wvydp: { props: { top: 275, height: 85 } },
       imrpny66npx: { props: { top: 275, height: 85 } },
       imrpk6qzjq8: { props: { top: 297, height: 27 } },

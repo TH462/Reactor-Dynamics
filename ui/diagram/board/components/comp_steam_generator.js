@@ -234,7 +234,7 @@
       brEls.push(h('line', { x1: brx - 2, y1: brY100, x2: brx + 9, y2: brY100, stroke: '#8fb8d4', strokeWidth: 2.4 }));
       brEls.push(h('text', Object.assign({ x: brx + 12, y: brY0 + 6 }, brTxt), '0'));
       /* under its tick, not beside it: the board's SG pressure reading sits just above, and its HI box covered it (2026-12-22) */
-      brEls.push(h('text', Object.assign({ x: brx + 5, y: brY100 + 21 }, brTxt), '100'));
+      brEls.push(h('text', Object.assign({ x: brx + 5, y: brY100 + 23.5 }, brTxt), '100'));
       brEls.push(h('text', Object.assign({ x: brx + 12, y: (brY0 + brY100) / 2 + 6 }, brTxt), 'NR'));
     }
 
