@@ -31,9 +31,16 @@ var MUT = require('./mut_flags.js');   /* --no-mutations / --mut= / --grp= (#602
 var E = path.join(__dirname, '..', 'engines', 'pwr2');
 var LIB = path.join(E, 'pwr2_rhr.js');
 var SRC = fs.readFileSync(LIB, 'utf8').replace(/\r\n/g, '\n');
-['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_loop',
+['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_loop', 'pwr2_kinetics',
  'pwr2_sources'].forEach(function (f) { require(path.join(E, f + '.js')); });
 var RD = globalThis.RD.pwr2, W = RD.water, S = RD.sources;
+/* THIS PLANT'S OWN DECAY LADDER (pwr2_kinetics DECAY), as a fraction of rated, h hours after a
+ * trip from equilibrium full power (#864: the RHR design load is read from it, not recalled). */
+function ladder(h) {
+  var D = RD.kinetics.DECAY, s = 0;
+  for (var j = 0; j < 4; j++) s += D.H0[j] * Math.exp(-D.lambda[j] * h * 3600);
+  return s;
+}
 
 function loadFrom(src) {
   var root = { RD: { pwr2: { water: RD.water, core: RD.core, geometry: RD.geometry,
@@ -97,6 +104,17 @@ function runSuite(R, rec, quiet, only) {
       R.RHR.design_psig > R.RHR.permissive_close_psig,
       R.RHR.design_psig + ' psig design vs a ' + R.RHR.permissive_close_psig +
       ' psig auto-close -- the interlock protects the piping with margin');
+
+  /* THE DESIGN POINT, ON THIS PLANT'S OWN NUMBERS (#864). WTSM 5.1 §5.1.3.2/§5.1.4.1 size the
+   * exchanger at 20 h after shutdown, at the minimum RCS-to-CCW difference, for the full two-train
+   * lineup, against decay heat AND reactor coolant pump heat. Each term is read from the plant. */
+  var dec20 = ladder(20);
+  ck('the design decay fraction IS this plant\'s own ladder at 20 h  [was a recalled 0.4 %]',
+     R.RHR.design_decay_fraction_20h, dec20, dec20 * 0.005, '(fraction of rated)');
+  var hw = R.createRHR({}).UA;
+  var hold = R.derivedUA(R.RHR.design_decay_fraction_20h * 300000 + R.RHR.design_rcp_heat_kW);
+  ck('BOTH trains together hold 140 degF at the design load  [no per-train doubling]',
+     hw, hold, hold * 0.005, 'kW/K');
   }
 
   if (grp('B')) {
@@ -111,28 +129,19 @@ function runSuite(R, rec, quiet, only) {
   /* dt = 0.3 s, INSIDE the 0.435 s Courant limit (§32). At 4 s this probe reported reaching its
    * target in 36 seconds while the cold leg oscillated to 1e8 -- smooth, plausible and wrong. */
   var DT = 0.3;
-  /* THE MUTATION REPLAY RUNS A SHORT COOLDOWN, THE LIVE MEASUREMENT RUNS THE FULL ONE.
-   *
-   * A 0.3 s step inside the Courant limit means a 22-hour half-lineup cooldown is 268,800 plant
-   * steps -- and the self-test replays the whole suite once per mutation, eighteen times. The
-   * first version of this gate was minutes of compute per run, which is how a gate stops being
-   * run at all.
-   *
-   * The asymmetry is the same one Layer 4 already uses and for the same reason: the LAW being
-   * measured (does the full lineup reach the target, and is one train marginal) needs the real
-   * horizon, while every mutation this suite defends against -- a moved setpoint, a lost suction
-   * node, an unfloored availability, a sink that becomes a source -- shows up grossly within the
-   * first hour. The bands widen in quiet mode to match, and the timing claim is asserted ONLY in
-   * the full pass where it means something. */
-  var MAX_H = quiet ? 4.0 : DOC.hours * 1.4;
-  function cooldown(avail) {
+  /* #864: THE OUTCOME IS RUN AS THE SOURCE STATES IT — from 350 degF at 4 h after shutdown, decay
+   * heat falling along this plant's own ladder, the pumps' own heat live in the fixture, 16 h to
+   * reach 140 degF. The exchanger is the MINIMUM that does it, so the horizon is the full 16 h in
+   * every pass (~190,000 steps; only the derivation mutations replay this group). */
+  var MAX_H = DOC.hours;
+  function cooldown(avail, UA) {
     var sys = S.createPlant({ h: W.h_l(R.C(DOC.entry_f), P_cd), P: P_cd, extraMass: pzrSurrogate });
-    var rh = R.createRHR({ valve_open: true, avail: avail }), o = null, hrs = null;
-    var Qd = R.RHR.design_decay_fraction_20h * 300000;
+    var rh = R.createRHR({ valve_open: true, avail: avail, UA: UA }), o = null, hrs = null;
     for (var n = 0; n < MAX_H * 3600 / DT; n++) {
+      var t = n * DT / 3600;
       o = R.stepRHR(rh, sys, DT, {});
-      S.stepPlant(sys, DT, { heats: o.heats, corePower: Qd });
-      if (hrs === null && R.F(o.T_suction_c) <= DOC.target_f) { hrs = n * DT / 3600; break; }
+      S.stepPlant(sys, DT, { heats: o.heats, corePower: ladder(4 + t) * 300000 });
+      if (hrs === null && R.F(o.T_suction_c) <= DOC.target_f) { hrs = t; break; }
     }
     return { hours: hrs, endF: R.F(o.T_suction_c), UA: o.UA_kW_per_K, sys: sys };
   }
@@ -140,39 +149,36 @@ function runSuite(R, rec, quiet, only) {
   ckT('the cooldown FIXTURE is subcooled liquid at the entry condition',
       fixtureIsLiquid(S.createPlant({ h: W.h_l(R.C(DOC.entry_f), P_cd), P: P_cd })),
       'entry ' + DOC.entry_f + ' degF at ' + DOC.open_psig + ' psig');
-  ckT('the full lineup REACHES the sourced 140 degF target', full.hours !== null,
-      full.hours === null ? 'never, ended at ' + full.endF.toFixed(1) + ' degF'
-                          : 'at ' + full.hours.toFixed(2) + ' h');
-  /* THE SOURCE'S OWN WORD IS "WITHIN". A bound, not a time constant -- §32.3 measured why no UA
-   * reproduces 16 hours as a time constant on this plant OR on Ginna. */
-  ckT('...and does so WITHIN the sourced 16 hours  [a BOUND -- the document own word]',
+  ckT('the full lineup reaches 140 degF WITHIN the sourced 16 hours  [decay falling from 4 h]',
       full.hours !== null && full.hours <= DOC.hours,
-      (full.hours === null ? 'n/a' : full.hours.toFixed(2)) + ' h against a bound of ' + DOC.hours);
+      full.hours === null ? 'never in ' + DOC.hours + ' h, ended at ' + full.endF.toFixed(1) + ' degF'
+                          : 'at ' + full.hours.toFixed(2) + ' h, UA ' + full.UA.toFixed(1) + ' kW/K');
+  /* the pump heat at the design point, read off the SETTLED loop at the end of the full ride (a
+   * fresh fixture has not developed its flow: 1,262 kW vs 1,659 settled, measured #864) */
+  var pump140 = S.pumpPower_kW(full.sys);
+  ck('the design RCP heat IS this plant\'s pump heat at the 140 degF design point',
+     R.RHR.design_rcp_heat_kW, pump140, pump140 * 0.02, 'kW');
+  /* NO INVENTED MARGIN: 2 % less exchanger misses the bound. Full pass only (a third 16-h ride). */
   if (!quiet) {
-    console.log('        UA ' + full.UA.toFixed(0) + ' kW/K, derived from the HOLD constraint ' +
-      'against decay heat AND pump heat (the source names both; pump heat measures 1,351 kW here ' +
-      'against 1,200 kW of decay -- MORE than the core).');
+    var lean = cooldown(1, full.UA * 0.98);
+    ckT('...and it is the MINIMUM that does: 2 % less exchanger misses the bound  [no invented margin]',
+        lean.hours === null || lean.hours > DOC.hours,
+        'UA ' + (full.UA * 0.98).toFixed(1) + ' kW/K ends at ' + lean.endF.toFixed(1) + ' degF after ' +
+        DOC.hours + ' h');
   }
-
-  /* ONE TRAIN IS MARGINAL BY CONSTRUCTION, and saying so is the honest reading.
-   * UA is derived as the MINIMUM that lets one train HOLD the target, so one train asymptotes to
-   * 140 degF and cannot cross it in finite time. A real plant has margin above the minimum; this
-   * design set does not invent margin it cannot source. What the source promises for a degraded
-   * lineup is that the ability to cool is "not compromised" and only the TIME changes -- so what
-   * is checked is that one train still cools substantially, not that it reaches a target its
-   * derivation places exactly at its own floor. */
+  /* ONE TRAIN: the source says the ability to cool down "is not compromised; however, the time
+   * required for the cooldown is extended" — cold shutdown (< 200 degF) is still reached, 140 degF
+   * is not reached within the 16 h the full lineup gets. */
   var half = cooldown(0.5);
-  ckT('one train still cools the plant substantially',
-      half.endF < DOC.entry_f - (quiet ? 60 : 100),
-      half.endF.toFixed(1) + ' degF from ' + DOC.entry_f + ' -- the source says the ability to ' +
-      'cool is not compromised, only the time');
-  ckT('...but is MARGINAL by construction, asymptotic to the target it is sized to HOLD',
-      half.hours === null && half.endF > DOC.target_f && half.endF < DOC.target_f + (quiet ? 120 : 40),
-      'settles ' + half.endF.toFixed(1) + ' degF against a ' + DOC.target_f +
-      ' degF target -- UA is the MINIMUM that holds, so a single train cannot go below it');
+  ckT('one train still reaches COLD SHUTDOWN (< 200 degF)  ["not compromised"]',
+      half.endF < DOC.cold_shutdown_f,
+      half.endF.toFixed(1) + ' degF after ' + DOC.hours + ' h from ' + DOC.entry_f + ' degF');
+  ckT('...but takes longer: no 140 degF within 16 h  ["the time required ... is extended"]',
+      half.hours === null && half.endF > DOC.target_f,
+      'ends ' + half.endF.toFixed(1) + ' degF against a ' + DOC.target_f + ' degF target');
   ckT('the full lineup is decisively better than one train  [a COMPARISON]',
       full.hours !== null && half.hours === null,
-      'full reaches the target; one train approaches and does not cross');
+      'full reaches the target; one train does not within the bound');
   }
 
   if (grp('C')) {
@@ -381,13 +387,17 @@ var MUTATIONS = [
   ['the sourced cooldown window changed', 'design_cooldown_hours: 16,', 'design_cooldown_hours: 24,',
    { grp: 'A' }],
   ['the cooldown target changed', 'target_temp_f: 140,', 'target_temp_f: 100,', { grp: 'A' }],
-  /* anchors re-pointed #510 H-3: UA is the design constant, derived once at construction */
+  /* anchors re-pointed #864: UA is the design constant, pinned to the design point */
   ['UA no longer derived from the design basis (a placeholder)',
-   'return derivedUA(RHR.design_decay_fraction_20h * 300000 + RHR.design_rcp_heat_kW);',
-   'return 50;', { grp: 'B' }],
-  ['PUMP HEAT dropped from the derivation (the source names it, and it exceeds decay heat)',
-   'return derivedUA(RHR.design_decay_fraction_20h * 300000 + RHR.design_rcp_heat_kW);',
-   'return derivedUA(RHR.design_decay_fraction_20h * 300000);', { grp: 'B' }],
+   'return RHR.design_UA_kW_per_K;', 'return 50;', { grp: 'A' }],
+  ['UA doubled per train (the retired #864 sizing)',
+   'design_UA_kW_per_K: 150.4,', 'design_UA_kW_per_K: 300.8,', { grp: 'A' }],
+  ['UA shaved below the outcome minimum (misses "within 16 hours")',
+   'design_UA_kW_per_K: 150.4,', 'design_UA_kW_per_K: 148.5,', { grp: 'B' }],
+  ['PUMP HEAT dropped from the design load (the source names it)',
+   'design_rcp_heat_kW: 1659,', 'design_rcp_heat_kW: 0,', { grp: 'A' }],
+  ['design decay fraction back to the recalled 0.4 %',
+   'design_decay_fraction_20h: 0.00698,', 'design_decay_fraction_20h: 0.004,', { grp: 'A' }],
   ['suction taken from the cold leg instead of the hot leg',
    /* anchor re-pointed #514: the hot-leg read goes through TFH (the vtable idiom) now */
    "if (sys.nodes[k].id === 'hot_leg') Thot = TFH(sys.nodes[k].h, sys.P);",

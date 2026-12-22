@@ -168,7 +168,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc22</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc23</span>
       <time class="log-date mono" datetime="2026-12-21">21 December 2026</time>
     </summary>
     <ul>
@@ -181,6 +181,7 @@
       <li><span class="log-tag changed">Changed</span><strong>STEAM PRESS is now SG PRESS</strong> on the steam dump card, the chart and the walkthroughs, matching the SG PRESS HI alarm.</li>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough and scenario steps ask for feedback in words.</strong> The 👍/👎 under each step is now "If you had issues with this step, leave feedback." The link opens the feedback form for that step.</li>
       <li><span class="log-tag changed">Changed</span><strong>Accumulators Still Lined Up alarms below 1600 psig</strong> (was 1000 psig), the Ginna value; manual chapters 04, 05, 06, 09 and 12 follow.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The residual heat removal (RHR) heat exchanger is about a quarter smaller</strong>, sized to its sourced design point. Cooldown step 11 now sets HX SPLIT to 11 % (was 8 %) for the same cooling rate; old saves get the new exchanger.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The overtemperature and overpower rod stop and turbine runback no longer fire on instrument noise.</strong> They need the margin inside the 3 % band for 2 seconds; the ROD STOP alarm lights with the stop itself.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min over a minute.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>ΔREF on ROD CONTROL is no longer hidden under the ROD MG button.</strong> The SCRAM and rod buttons moved down to make room; SCRAM's captions fit inside the button in every state.</li>
@@ -232,6 +233,7 @@
       <li><span class="log-tag fixed">Fixed</span><strong>The speed line says when a finished step is still running fast: "Press Continue."</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Pressurizer pressure alarms below Hot Standby read "expected below Hot Standby" (was "plant depressurized").</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough notes corrected: hotwell alarm on cooldown, relief valve timings, Mode 5 with rods out, subcooling scale top, TRIP BLOCKS cue.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>When the clock drops to 1×, the reason always shows.</strong> On a slow computer the message could be skipped.</li>
     </ul>
   </details>
 
