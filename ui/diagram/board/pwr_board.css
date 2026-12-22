@@ -441,6 +441,9 @@
   font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 .bd-value .bd-unit { color: #7f96a8; margin-left: -0.18em; }
+/* The two readings inside the steam generator sit on steam, water or bubbles as the level moves: a dark edge keeps the digits. */
+[data-item="imsgt98wjjc"], [data-item="bdSgPress"] { text-shadow: 0 0 2px #0b141d, 0 0 2px #0b141d, 0 0 3px #0b141d, 0 0 4px #0b141d; }
+[data-item="imsgt98wjjc"] .bd-unit, [data-item="bdSgPress"] .bd-unit { color: #b4c6d3; }
 .bd-text { padding: 2px 4px; letter-spacing: 0.06em; white-space: pre-wrap; }
 
 /* ---- the two rod-step readings' state cues (#752) ---------------------------------------------

@@ -1134,10 +1134,15 @@ function runSuite(quietRec) {
       dryHidden && wetShown && zeroHidden, 'wide 0.4 hidden ' + dryHidden + ', 0.6 shown ' + wetShown + ', 0 hidden ' + zeroHidden);
     /* the narrow-range bracket sits at wide 30 % / 75 % */
     var txt = {}; fakeWalk(sg.bracket || fakeNode('g'), function (n) { if (n.tag === 'text') txt[n.text] = n; });
-    var y0 = txt['0'] && +txt['0'].attrs.y - 6, y100 = txt['100'] && +txt['100'].attrs.y - 6;
+    /* the short tick lines are the marks; "100" is written UNDER its tick since 2026-12-22 (the board's SG pressure reading
+     * sits just above it), "0" still beside its own */
+    var ticks = []; fakeWalk(sg.bracket || fakeNode('g'), function (n) { if (n.tag === 'line' && +n.attrs.y1 === +n.attrs.y2) ticks.push(+n.attrs.y1); });
+    ticks.sort(function (a, b) { return a - b; });
+    var y0 = txt['0'] && +txt['0'].attrs.y - 6, y100 = ticks[0], under = txt['100'] && +txt['100'].attrs.y - y100;
     var wideY = function (wide) { return 435 - wide / 100 * (435 - 48); };
     q('the SG shell carries an NR bracket: ticks "0" and "100" at the wide-30 % and wide-75 % heights',
-      !!txt.NR && !!txt['0'] && !!txt['100'] && Math.abs(y0 - wideY(30)) < 0.5 && Math.abs(y100 - wideY(75)) < 0.5,
+      !!txt.NR && !!txt['0'] && !!txt['100'] && Math.abs(y0 - wideY(30)) < 0.5 && ticks.length === 2 && Math.abs(ticks[1] - wideY(30)) < 0.5 &&
+      Math.abs(y100 - wideY(75)) < 0.5 && under > 12 && under < 24,
       'NR ' + !!txt.NR + ', "0" at y ' + y0 + ' (wide 30 = ' + wideY(30).toFixed(1) + '), "100" at y ' + y100 + ' (wide 75 = ' + wideY(75).toFixed(1) + ')');
   }
 

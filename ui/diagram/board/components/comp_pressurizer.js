@@ -351,11 +351,11 @@
       h('path', { d: outer, fill: 'url(#' + ids.steel + ')', stroke: '#46596a', strokeWidth: 2.4 }),
       h('path', { d: inner, fill: '#0b141d', stroke: '#1b2a36', strokeWidth: 1 }),
       h('g', { clipPath: 'url(#' + ids.clip + ')' }, steamRect, waterRect, surfLine),
-      bandG,
       heatGlow,
       heaterBlock,
       h('g', null, heaterRods),
       heaterBubbles,
+      bandG,   // over the bubbles, which ran across its numbers (owner, 2026-12-22)
       // spray boss / cap / nozzle (static art)
       h('rect', { x: 44, y: 119, width: 9, height: 10, rx: 2, fill: '#39505f', stroke: '#223543', strokeWidth: 1 }),
       h('rect', { x: 136, y: 120, width: 6, height: 8, rx: 2, fill: '#39505f', stroke: '#223543', strokeWidth: 1 }),
