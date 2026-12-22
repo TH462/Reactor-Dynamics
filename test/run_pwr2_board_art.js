@@ -328,7 +328,7 @@ var MUTS = [
   ['a cracked throttle valve reads shut', 'valve', "Math.max(3, bore * openFrac)", "bore * openFrac"],
   ['the relief outlet fills on position, not discharge', 'porv', "chamber.setAttribute('fill', flowing ?", "chamber.setAttribute('fill', open ?"],
   ['blades scroll upward', 'turbine_generator', "translateY(24px)", "translateY(-24px)"],
-  ['blade gaps the colour of the blades', 'turbine_generator', "stroke: '#22303a'", "stroke: '#dfe7ec'"],
+  ['blade gaps the colour of the blades', 'turbine_generator', "stroke: '#22303a'", "stroke: '#a9b8c2'"],
   ['a stopped rotor keeps the gaps outside its rows', 'turbine_generator', "spinning ? GAPS_ON : GAPS_OFF", "GAPS_ON"],
   ['cavitation marks never shown', 'pump', "arcsG.style.display = cav ? '' : 'none'", "arcsG.style.display = 'none'"],
   ['horizontal valve: dashes with no flow', 'valve_horizontal', "var wet = open && !isEmpty && st.flow", "var wet = open && !isEmpty"],
