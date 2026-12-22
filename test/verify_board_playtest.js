@@ -6,6 +6,9 @@
  *
  *   #950 (2026-12-16): "The diagram itself can be the hot well level gauge." and 2026-12-22 "Yes label the water temp box."
  *
+ *   2026-12-22: "adjust them so that the outlet comes out tangently from the casing of the pump" and "Also show the flow inside
+ *   the flanges of the pump as well": on all three boards, every pump's pipes meet its flanges and run on into it.
+ *
  * Item 4 is graded on PIXELS: heater bubbles are parked on the band's digits and every digit pixel must stay as it was
  * without them. Item 5 perturbs the instrument and the true state separately (Hard Rule 1) and measures the boxes. Item 6
  * reads the frame against the service's own clock through a press, a refusal, a pause, an alarm drop and a scram.
@@ -13,6 +16,7 @@
  * Run: node test/verify_board_playtest.js
  *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | relay | button | sticky | cover | simple | plate | cher
  *                       | hwmap | hwtruth | hwband | hwtubes | hwunder | hwarcade | wlabel | wbox
+ *                       | pjoin | pseat | pstill | psimple | pmove | parcade
  *   An injection run exits 0 only when the gate CAUGHT it. (NODE_PATH must reach playwright.) */
 'use strict';
 var path = require('path'), http = require('http'), fs = require('fs');
@@ -38,6 +42,12 @@ var INJECTS = {
   hwtubes:  { file: CD, from: 'var radii = [7.5, 17, 26.5];', to: 'var radii = [15, 26, 37];' },
   hwunder:  { file: CD, from: '    C.push(scaleG);', to: '    C.splice(1, 0, scaleG);' },
   hwarcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'hotwellLevel: 50,', to: 'hotwellLevel: 50, normLo: 43.75, normHi: 58.33,' },
+  pjoin:   { file: '/ui/diagram/board/pwr_board.js', from: 'rec.joins.push({ inst: inst', to: 'if (!/suction|discharge/.test(key)) rec.joins.push({ inst: inst' },
+  pseat:   { file: '/ui/diagram/board/components/comp_pump.js', from: 'j.atEnd ? j.len - N.over : N.over - N.len', to: '0' },
+  pstill:  { file: '/ui/diagram/board/components/comp_pump.js', from: "s.moving ? 'running' : 'paused'", to: "'running'" },
+  psimple: { file: '/ui/diagram/board/pwr_simple_board.js', from: 'if (!inst || !inst.joinPipe) return;', to: 'return;' },
+  pmove:   { file: W, from: 'left: 1215, top: 445', to: 'left: 1215, top: 447' },
+  parcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'it.left = 1287', to: 'it.left = 1284' },
   wlabel:   { file: W, from: "text: 'WATER TEMP'", to: "text: ''" },
   wbox:     { file: W, from: 'ims3v42jghn: { props: { top: 753 } }', to: 'ims3v42jghn: { props: { top: 740 } }' },
   simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 20px; line-height: 20px;' }
@@ -112,6 +122,36 @@ var TOOLKIT = function () {
         pe: cs.pointerEvents, w: parseFloat(cs.borderTopWidth), wide: f.getBoundingClientRect().width === innerWidth };
     }
   };
+};
+/* THE PUMP JOINTS, read off the drawing. For each neck: the pipe that ends at its flange (nearest pipe end), in the neck's own px:
+ * how far off it ends, how far the pipe leans, both colours, both dash colours, the step in the dash pattern at the flange, which
+ * way the dashes run, and whether they move. The two patterns are read in one task, so the clock cannot move between them. */
+var JOINTS = function () {
+  var pipes = [].filter.call(document.querySelectorAll('polyline'), function (e) { return e.getAttribute('stroke-dasharray') && !e.closest('[data-port]') && !e.hasAttribute('data-neck'); });
+  function dev(e, p) { var m = e.getScreenCTM(); return [p[0] * m.a + p[1] * m.c + m.e, p[0] * m.b + p[1] * m.d + m.f]; }
+  function pts(e) { return e.getAttribute('points').trim().split(/ +/).map(function (q) { return q.split(',').map(Number); }); }
+  function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  function sum(p) { var n = 0; for (var i = 1; i < p.length; i++) n += dist(p[i], p[i - 1]); return n; }
+  return [].map.call(document.querySelectorAll('[data-neck]'), function (nk) {
+    var id = nk.getAttribute('data-neck'), svg = nk.closest('svg'), port = svg.querySelector('[data-port="' + id + '"]'), c = [+port.getAttribute('cx'), +port.getAttribute('cy')], at = dev(port, c), k = nk.getScreenCTM().a, best = null;
+    pipes.forEach(function (e) {
+      if (e.closest('svg') === svg || (e.closest('[data-item]'))) return;
+      var p = pts(e), a = dist(dev(e, p[0]), at) / k, b = dist(dev(e, p[p.length - 1]), at) / k;
+      if (!best || Math.min(a, b) < best.gap) best = { e: e, p: p, gap: Math.min(a, b), end: b < a };
+    });
+    if (best && !best.e.previousElementSibling) best = null;
+    var out = { id: (nk.closest('[data-item],[data-sb-comp]').getAttribute('data-item') || nk.closest('[data-sb-comp]').getAttribute('data-sb-comp')) + '/' + id };
+    if (!best) { out.none = true; return out; }
+    var p = best.p, last = best.end ? [p[p.length - 1], p[p.length - 2]] : [p[0], p[1]], dir = port.getAttribute('data-dir'), horiz = dir === 'left' || dir === 'right';
+    out.gap = +best.gap.toFixed(2); out.lean = +Math.abs(horiz ? last[0][1] - last[1][1] : last[0][0] - last[1][0]).toFixed(2);
+    var g = svg.querySelector('linearGradient[id$="' + (id === 'suction' ? 'In' : 'Out') + '"]'), q = pts(nk), bore = best.e.previousElementSibling;
+    out.bore = g.children[1].getAttribute('stop-color') === bore.getAttribute('stroke'); out.dash = nk.getAttribute('stroke') === best.e.getAttribute('stroke');
+    var d = (+nk.getAttribute('stroke-dashoffset') + dist(q[0], c)) - (+best.e.getAttribute('stroke-dashoffset') + (best.end ? sum(p) : 0)); d = ((d % 25) + 25) % 25; out.step = +Math.min(d, 25 - d).toFixed(2);
+    var sg = +nk.getAttribute('data-dash-sign'), v = [(q[1][0] - q[0][0]) * sg, (q[1][1] - q[0][1]) * sg], away = v[0] * c[0] + v[1] * c[1];
+    out.into = (away < 0) === (id === 'suction');
+    out.moving = nk.style.animationPlayState !== 'paused'; out.pipeMoving = best.e.style.animationPlayState !== 'paused'; out.op = [+nk.style.opacity, +(best.e.style.opacity || best.e.getAttribute('opacity'))];
+    return out;
+  });
 };
 /* the band is typed nowhere here: the plant's alarm rows and pwr2_condenser's hotwellBand() are what it must equal */
 function gradeHotwell(at, h, full) {
@@ -370,6 +410,30 @@ function gradeHotwell(at, h, full) {
     var ar = await browser.newPage(); await ar.goto(base.replace(/ui\/shell.*/, 'ui/arcade.html?channel=preview&dev=1&nohowto=1')); await ar.waitForSelector('[data-role="hotwell-water"]', { state: 'attached' }); await ar.waitForTimeout(1200);
     var as = await ar.evaluate(function () { return { h: +document.querySelector('[data-role="hotwell-water"]').getAttribute('height'), show: getComputedStyle(document.querySelector('[data-role="hotwell-scale"]')).display }; });
     ck('arcade board: the condenser holds its fixed water and shows no level scale', as.h > 20 && as.show === 'none', JSON.stringify(as));
+    /* ---- the pump joints, on each board, running and stopped */
+    for (var bd of [['full board', base, 10], ['arcade board', base.replace(/ui\/shell.*/, 'ui/arcade.html?channel=preview&dev=1&nohowto=1'), 4], ['Simplified board', base.replace('engine=pwr2', 'engine=pwr_simple') + '&channel=preview', 4]]) {
+      var pj = await browser.newPage({ viewport: { width: 1600, height: 1000 } }); await pj.goto(bd[1]); await pj.waitForSelector('[data-neck]', { state: 'attached' }); await pj.waitForTimeout(2500);
+      var run = await pj.evaluate(JOINTS), bad = run.filter(function (j) { return j.none || j.gap > 0.6 || j.lean > 0.6; });
+      ck(bd[0] + ': every pump flange has its pipe, and the pipe runs straight into it', run.length === bd[2] && !bad.length, JSON.stringify(bad.length ? bad : run.length));
+      bad = run.filter(function (j) { return !j.bore || !j.dash || j.op[0] !== j.op[1] || j.moving !== j.pipeMoving; });
+      ck(bd[0] + ': every pump neck has its pipe\'s colour, and its dashes move when the pipe\'s do', run.length === bd[2] && !bad.length && run.filter(function (j) { return j.moving; }).length >= 4, JSON.stringify(bad));
+      bad = run.filter(function (j) { return !(j.step < 0.6) || !j.into; });
+      ck(bd[0] + ': the dashes cross every pump flange unbroken, into the suction and out of the discharge', run.length === bd[2] && !bad.length, JSON.stringify(bad));
+      await pj.evaluate(function () {
+        var arc = !!RD.PwrArcadeBoard, B = document.getElementById('simpleBoard') ? RD.PwrSimpleBoard : RD.PwrBoard, sv = RD.__dev.service ? RD.__dev.service() : RD.__dev; (sv.pause || sv.stop).call(sv);
+        var s = JSON.parse(JSON.stringify((arc ? RD.PwrArcadeBoard : B).lastSnapshot())), i = s.instruments; s.metadata.sim_time += 1e5;
+        i.fw_flow = i.condensate_flow = i.charging_flow = i.hpi_flow = i.rcs_flow = i.feed_flow_pct = i.flow_pct = 0; i.rhr_running = i.rcp_running = false; ((s.control_state || {}).pumps || []).forEach(function (p) { p.speed_pct = p.flow_pct = 0; p.running = false; });
+        window.__stop = s; window.__B = B; B.render(s); B.render(s);
+      });
+      await pj.waitForTimeout(400);
+      var off = await pj.evaluate(function (src) {
+        window.__B.render(window.__stop); var f = (0, eval)('(' + src + ')'), o = [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return { still: n.style.animationPlayState === 'paused', faint: +n.style.opacity < 0.3, at: n.getAttribute('stroke-dashoffset') }; });
+        return new Promise(function (r) { setTimeout(function () { r({ n: o, j: f(), later: [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return n.getAttribute('stroke-dashoffset'); }), fill: [].map.call(document.querySelectorAll('[data-role="pump-fluid"]'), function (e) { return getComputedStyle(e).fill !== 'none'; }) }); }, 300); });
+      }, JOINTS.toString());
+      ck(bd[0] + ': with every pump stopped the necks still hold their fluid and the dashes stand still', off.n.length === bd[2] && off.n.every(function (n, k) { return n.still && n.faint && n.at === off.later[k]; }) && off.fill.every(Boolean) && (bd[0][0] === 'S' || off.j.every(function (j) { return j.bore && j.step < 0.6; })),
+        JSON.stringify(off.n.filter(function (n) { return !n.still || !n.faint; }).concat(off.j.filter(function (j) { return j.none || !(j.step < 0.6); }))));
+      await pj.close();
+    }
   } finally { await browser.close(); server.close(); }
   console.log('\n' + nPass + ' passed, ' + nFail + ' failed');
   if (INJ) { console.log(nFail ? 'inject=' + INJ + ' CAUGHT' : 'inject=' + INJ + ' NOT CAUGHT'); process.exit(nFail ? 0 : 1); }

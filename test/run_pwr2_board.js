@@ -217,7 +217,8 @@ function buildPump() {
   if (!comp) return null;
   var uidN = 0;
   var env = { h: fakeH, uid: function (b) { return b + '_' + (++uidN); }, onControl: function () {},
-    StdPipe: { createKit: function () { return { flange: function () { return fakeNode('g'); }, SIZES: { large: 12, medium: 8 } }; },
+    StdPipe: { createKit: function () { return { flange: function () { return fakeNode('g'); }, SIZES: { large: 12, medium: 8 },
+               pipe: function () { return fakeH('g', null, [fakeH('polyline'), fakeH('polyline'), fakeH('polyline')]); } }; },
                watchScale: function () { return function () {}; }, phaseTempColor: function (ph, t) { return { bore: '#102030' }; } } };
   var inst = comp.build({}, env);
   var all = []; fakeWalk(inst.el, function (n) { all.push(n); });

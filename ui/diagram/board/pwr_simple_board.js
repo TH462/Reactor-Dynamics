@@ -457,6 +457,14 @@
       else if (r.via === 'loop') pts = [a, [a[0], b[1] + r.dy], [b[0], b[1] + r.dy], b];
       else pts = [a, b];
       var g = kit.pipe({ points: pts, d: p[4], fluid: { phase: p[5], temp: tc }, flow: flowing, dir: 1, speed: 1 });
+      // a pump draws its necks from the pipes at them (comp_pump.js): their colour, their dashes, and whether those move
+      var f = window.StdPipe.phaseTempColor(p[5], tc), fl = g.childNodes[2], live = fl || kit.pipe({ points: pts, d: p[4] }).childNodes[2];
+      [[p[0], p[1]], [p[2], p[3]]].forEach(function (e, end) {
+        var inst = C[e[0]] && C[e[0]].inst;
+        if (!inst || !inst.joinPipe) return;
+        inst.joinPipe(e[1], RD.PwrBoard.pipeEnd(live, pts, end));
+        inst.paintLeg(e[1], { bore: f.bore, flow: f.flow, moving: !!fl, speed: 1, rev: false, sys: '', still: 0 });
+      });
       if (pipesDrawn[ix]) { try { under.removeChild(pipesDrawn[ix].g); } catch (e) {} }
       under.appendChild(g);
       pipesDrawn[ix] = { g: g, sig: sig };
