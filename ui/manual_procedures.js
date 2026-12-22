@@ -4169,7 +4169,7 @@
                  { p: 'pressure_mpa', op: '>', v: 15.406,   /* 2234.5 psi: 2235 as the tile draws it */
                    hl: [], hl_watch: ['Primary Pressure', 'Subcooling Margin'], wait_speed: 10,
                    ask: 'Wait until PRIMARY PRESSURE reads 2235 psi: about 4 plant-minutes.',
-                   note: 'The heaters stay on until you change them. Go on to the next step when Continue lights.',
+                   note: 'Pressure not climbing? Press MANUAL under HEATER again. The heaters stay on until you change them. Go on to the next step when Continue lights.',
                    label: 'PRIMARY PRESSURE 2235 psi or higher' },
                  { cont: true, p: 'subcooling_c', op: '>', v: 23.056, label: 'SUBCOOLING MARGIN back to 42 °F or higher' }],
           hl: ['Pressurizer Heater — Manual'], hl_watch: ['Pressurizer Heaters (PZR)', 'Primary Pressure', 'Subcooling Margin'] },
@@ -4203,6 +4203,7 @@
                  { p: 'pressure_mpa', op: '<', v: 15.275,   /* 2215.5 psi. MEASURED: parks at 2201-2206, so never grade the setpoint itself */
                    hl: [], hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure'], wait_speed: 1,
                    ask: 'Watch the SPRAY column open by itself and PRIMARY PRESSURE fall to 2215 psi or lower.',
+                   note: 'Spray not opening? Press AUTO under SPRAY.',
                    label: 'PRIMARY PRESSURE 2215 psi or lower' }],
           hl: ['Pressure SP'], hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure'] },
         { text: 'Put the setpoint back and watch AUTO heat.',
@@ -4218,6 +4219,7 @@
                  { p: 'pressure_mpa', op: '>', v: 15.372,   /* 2229.5 psi */
                    hl: [], hl_watch: ['Pressurizer Heaters (PZR)', 'Primary Pressure'], wait_speed: 10,
                    ask: 'Wait until PRIMARY PRESSURE reads 2230 psi or higher: about 5 plant-minutes.',
+                   note: 'Pressure not climbing? Press AUTO under HEATER.',
                    label: 'PRIMARY PRESSURE 2230 psi or higher' }],
           hl: ['Pressure SP'], hl_watch: ['Pressurizer Heaters (PZR)', 'Primary Pressure'] },
       ],
@@ -4271,6 +4273,7 @@
                  { p: 'sg_level_pct', op: '<', v: 60.5,
                    hl: [], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'], wait_speed: 5,
                    ask: 'Wait until STEAM GENERATOR LEVEL reads 60 % or lower: about 2 plant-minutes.',
+                   note: 'Level not falling? Type 450 again.',
                    label: 'STEAM GENERATOR LEVEL 60 % or lower' }],
           hl: ['SG Feed Rate'], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'] },
         { text: 'Feed more to bring it back, then stop it at 65 %.',
@@ -4288,6 +4291,7 @@
                  { p: 'sg_level_pct', op: '>', v: 64.5,
                    hl: [], hl_watch: ['SG Level', 'Feed Flow'], wait_speed: 5,
                    ask: 'Wait until STEAM GENERATOR LEVEL reads 65 %: about 2 plant-minutes.',
+                   note: 'Level not climbing? Type 550 again.',
                    label: 'STEAM GENERATOR LEVEL 65 % or higher' },
                  { p: 'fw_flow_normalized', op: '~', v: 0.5, tol: 0.015,
                    hl: ['SG Feed Rate'], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'], wait_speed: 1,
@@ -4308,11 +4312,15 @@
                    hl: ['Load Rate'], hl_watch: ['Turbine Load'],
                    ask: 'Type 30 in the RATE box on the TURBINE-GENERATOR card and press Enter.',
                    label: 'RATE reads 30 MW/min' },
+                 /* no upper bound on purpose: a band left the player who typed 65 on this step with the feed at 500, and the reactor tripped at 262 s
+                  * (MEASURED). Step 5's feed row stands down for any load but 60 */
                  { p: 'mwe_output', op: '>', v: 58.5,
                    hl: ['Load Setpoint'], hl_watch: ['Turbine Load', 'SG Level', 'Steam Flow'],
                    ask: 'Set LOAD to 60 MW. Leave the feed alone and watch STEAM GENERATOR LEVEL: it rises a point or two for about half a plant-minute.',
                    label: 'OUTPUT 60 MW' },
                  { p: 'sg_level_pct', op: '<', v: 60.5,
+                   /* AUTO pressed early, or the feed raised to match by hand, holds the level above 60 for good (MEASURED 61.4 to 64.8 %) */
+                   overtaken: { p: 'feed_coupled', op: '>', v: 0, or: [{ p: 'fw_flow_normalized', op: '>', v: 0.585 }], label: 'the feed was already raised, so the level will not fall that far' },
                    hl: [], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'],
                    ask: 'Now watch it fall. Wait until STEAM GENERATOR LEVEL reads 60 % or lower, then go straight on to the next step.',
                    note: 'STEAM FLOW is 600 gpm and FEED FLOW is still 500, so the level drops about 9 points a plant-minute. Left alone, the reactor trips about 6 plant-minutes after the load change.',
@@ -4332,12 +4340,20 @@
                  /* > 62.5 first, so the speed line and the ask stand while the level is still climbing */
                  { p: 'sg_level_pct', op: '>', v: 62.5,
                    hl: [], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'], wait_speed: 5,
-                   ask: 'Watch FEED FLOW jump above 600 gpm and ease back as the level recovers. Wait until STEAM GENERATOR LEVEL settles near 65 %: about 3 plant-minutes.',
+                   ask: 'Watch FEED FLOW jump above 600 gpm and ease back as the level recovers. Wait until STEAM GENERATOR LEVEL settles near 65 %: about 3 plant-minutes. It may pass 65 % by a few points and ease back.',
+                   note: 'Level not climbing? Press AUTO again.',
                    label: 'STEAM GENERATOR LEVEL 63 % or higher' },
                  /* feed stands at 500 until AUTO is pressed, so nothing before the press can count toward this hold */
                  /* bands: AUTO pressed 150 s late undershoots to 580 gpm and overshoots to 68.8 % (10 seeds) */
-                 { cont: true, p: 'fw_flow_normalized', op: '~', v: 0.6, tol: 0.03, hold_s: 60, label: 'FEED FLOW holding near 600 gpm' },
-                 { cont: true, p: 'sg_level_pct', op: '~', v: 65, tol: 4.5, label: 'STEAM GENERATOR LEVEL near 65 %' }],
+                 /* feed follows the load, 10 gpm a MW: LOAD moved off 60 here, the row can never tick (critic round 2, 9 of 9 rides). MEASURED: 58 and 62 tick, 57 does not.
+                  * `latch`: LOAD lowered while Continue is lit must not put it out; the level row below stays a hold */
+                 { cont: true, p: 'fw_flow_normalized', op: '~', v: 0.6, tol: 0.03, hold_s: 60, latch: true,
+                   overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], label: 'LOAD is not at 60 MW, so the feed settles at another flow' },
+                   label: 'FEED FLOW holding near 600 gpm' },
+                 /* the same relief here: with the 60 s hold stood down, Continue lights while the level is still on its way to 69 to 71 % (MEASURED) */
+                 { cont: true, p: 'sg_level_pct', op: '~', v: 65, tol: 4.5,
+                   overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], label: 'LOAD is not at 60 MW, so the level is still settling' },
+                   label: 'STEAM GENERATOR LEVEL near 65 %' }],
           hl: ['SG Feed AUTO'], hl_watch: ['Feed Pumps', 'SG Level', 'Feed Flow', 'Steam Flow'] },
         { text: 'Lower the load and leave AUTO to it.',
         why: 'This is the same trick backwards. Less steam drawn raises the pressure, the froth collapses and the gauge dips, though the water has not gone anywhere. That is shrink. AUTO cuts the feed to match and the level comes back.',
@@ -4347,7 +4363,8 @@
           cmd: { action: 'set_load_target', mwe: 50 }, hold: 360, wait_hint: false,
           replay_then: { after_acc: 1, cmd: { action: 'set_load_rate', mwe_per_min: 5 } },
           accs_ordered: true,
-          accs: [{ p: 'mwe_output', op: '<', v: 51.5,
+          accs: [/* a band, for the row after it: at 45 or 47 MW the feed never settles near 500. Held 10 s: a load on its way to 45 crosses the band in 7 */
+                 { p: 'mwe_output', op: '~', v: 50, tol: 1.5, hold_s: 10,
                    hl: ['Load Setpoint'], hl_watch: ['Turbine Load', 'SG Level', 'Feed Flow'], wait_speed: 1,
                    ask: 'Set LOAD to 50 MW. Watch STEAM GENERATOR LEVEL dip about 3 points, then climb back.',
                    label: 'OUTPUT 50 MW' },
@@ -4357,6 +4374,7 @@
                  { p: 'fw_flow_normalized', op: '~', v: 0.5, tol: 0.02, hold_s: 90,
                    hl: [], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'], wait_speed: 5,
                    ask: 'Wait until STEAM GENERATOR LEVEL settles near 65 % and FEED FLOW holds near 500 gpm: about 4 plant-minutes.',
+                   note: 'Level stuck away from 65 %? Press AUTO again.',
                    label: 'FEED FLOW holding near 500 gpm' },
                  { cont: true, p: 'sg_level_pct', op: '~', v: 65, tol: 3.5, label: 'STEAM GENERATOR LEVEL near 65 %' },
                  { p: 'load_rate_mwe_min', op: '~', v: 5, tol: 0.5,
