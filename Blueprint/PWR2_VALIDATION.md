@@ -11490,3 +11490,41 @@ The primary still reads below containment for seconds as accumulator water conde
 
 `run_pwr2_core` asks both halves of 142.3 of one step: the same steam started on either body ends within 6 degC, between them; and metal, water and caller's body keep their energy, on ring and plain steps. `run_pwr2_ctmt_esf` rides
 six cases (`SOLVE_RIDES`), each the worst at one thing. Bounds: no freeze; under 1 kg; 40 psi (0.28 MPa) below containment, 58 (0.40) with hydrogen; 1.0 GJ net; 120 MJ in a step; and what the loop refused the generator, the generator gave back.
+
+### 142.7 OPEN: the plain step's flows are unstable below boiling, and the 1/8-step answer rests on it (critic round 2)
+
+Severity 0.25 and 0.32, blackout at 22 s, no auxiliary feedwater. The critic found the lane's fuel damage late against a 1/8-step ride (1,102-1,242 s against 1,078-1,080), and that a second loop
+sub-step below half inventory brings it back (1,082-1,092). **The second sub-step does not mend the ring solve; it makes it run less often.** A step solves the ring when a node changes mass by 10 % IN THAT STEP, so a
+shorter step asks for it less. With no sub-step at all, a trigger of 20, 30, 50 or 100 % gives 1,084-1,096 s on both severities; a trigger of 3 % with FOUR sub-steps gives 1,222-1,255, or no damage by 1,300 s.
+
+**What the plain step does.** Its flows are the last step's. Where cold accumulator water condenses the loop's steam, the flow a node needs answers to the flow it was just given by a ratio
+in which the step size cancels. From 527 s (severity 0.25, seed 101) the hot leg's flow alternates every step, about +600 then -400 kg/s, where the ring solve gives a steady 57 kg/s.
+
+| step | hot leg flow on consecutive steps near 528 s, kg/s |
+|---|---|
+| 0.02 s | +600, -412, +623, -429 |
+| 1/8 of it | +599, -392, +601, -398 |
+| 1/32 of it | -308, +489, -309, +490 |
+| ring solved, 1/8 | +57.3, +57.1, +57.3, +57.3 |
+
+The swing carries cold-leg water backward into the steam generator tubes. It does not shrink with the step, so **a short-step ride of either plant is converged on the swing, not on the plant**, and is no yardstick. Shipped, it lasts 99 s of the
+first 1,100 s of this ride, and 19, 43 and 48 s of a 900 s ride of a break alone at severity 0.25, 0.7 and 1.0. At 0.1 and below there is none.
+
+**The ring solved on EVERY step below half inventory** (trial, in memory, not in the engine):
+
+| fuel damage, s | 0.02 s | two sub-steps | four | 1/8 step | shipped 0.02 s |
+|---|---|---|---|---|---|
+| severity 0.25 | 1,431-1,432 | 1,430-1,437 | 1,399-1,401 | 1,401 | 1,075-1,086 |
+| severity 0.32 | 1,434-1,437 | 1,426-1,429 | 1,410-1,414 | 1,383-1,384 | 1,036-1,106 |
+| severity 0.45 | 1,178-1,181 | 1,194-1,196 | 1,192-1,198 | 1,149-1,154 | 973-988 |
+
+Seeds agree within 4 s where the lane spreads 70 to 140, step size moves it 2 to 4 %, and the energy booked wrong step by step falls from 5-6 to 0.2-0.7 GJ. The hottest metal is 611 degF (322 degC), against about 1,150 (621).
+**It cannot ship as it is: 2 of 36 hydrogen rides froze** (severity 0.7, blackout cleared at 900 s, seeds 101 and 303), and a third (seed 42) put 14.6 GJ in one step. The lane froze none of the 36, the shipped plant 18.
+
+**Cost**, whole ride against shipped, median of three, machine quiet: a break alone (severity 0.7, 15 min) lane +1 %, two sub-steps +30 %, four +70 %, the ring on every step +50 %; severity 0.25 with blackout and no auxiliary
+feedwater (20 min) +23, +33, +56, +39 %; a full break in WARP (30 min) -8, +20, +40, +29 %.
+
+**The pressurizer's gulp** (severity 1.0, cleared at 900 s, 60x, seed 9027, 1,734 s: 807 kg in one step). The pressurizer held 4.7 kg of steam. Pressure fell from 44.0 to 24.4 psia (0.30 to 0.17 MPa) in one step, and the outsurge was
+taken at the steam's density BEFORE the fall, so too much left. The next step filled that empty room at 955 kg/m3, the hot leg's density a step earlier, from a hot leg that held 0.1 kg. Sub-steps avoid it by making the fall smaller; the cause is `seatMass`, not repaired.
+
+**The steam generator's duty** is worked from the loop's average temperature and can carry heat from the generator into tubes already hotter than it: 5.4-5.6 GJ over 1,300 s at 1/8 step. Refusing it moves fuel damage by 14 to 22 s at 1/8 step, so it is not the cause above.
