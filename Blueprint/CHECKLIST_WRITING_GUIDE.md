@@ -299,7 +299,10 @@ defined anywhere a player will see.
   | …the plant would fill solid: water all the way up the pressurizer, no steam space left. | …the pressurizer would fill completely with water. It needs some steam at the top to control pressure. |
   | A brake goes in service before the climb it has to stop. | Turn spray on now, so it's ready to stop pressure from rising too high when the heaters come on. |
   | Hot Standby needs near-operating temperature; the pumps get there without the reactor. | The pumps warm the plant to operating temperature (Hot Standby) without using the reactor. |
-  | Pressurizer Level Above Program can light near 375 °F as the water swells | Expect an alarm near 375 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal. |
+  | Pressurizer Level Above Program can light near 375 °F as the water swells | You may see an alarm near 375 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 420 °F. |
+
+  The last row's "Expect" became "You may see" the same day: the alarm does not light on the typical
+  route (MEASURED, seeds 42 and 7).
 
 **The glossary a player needs**, keyed to first visible use, is §3 of the layman review. Any
 term in it that a step uses without its one-line definition is a defect in that step.

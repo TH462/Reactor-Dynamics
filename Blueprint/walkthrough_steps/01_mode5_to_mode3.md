@@ -209,7 +209,7 @@ The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi
 
 ()10a. Watch SUBCOOLING MARGIN, how far the water is below boiling, rise to 149 °F, the top of its scale, and stay there. Then watch it fall as the water gets closer to boiling.
 
-Note: Expect an alarm near 375 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal. It may not light on every heatup. Leave it alone while SUBCOOLING MARGIN stays high. Level control lets the extra water out, and the alarm clears by itself near 420 °F.
+Note: You may see an alarm near 375 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 420 °F.
 
 ()10b. Wait until AVG COOLANT TEMPERATURE reaches 542 °F. Do not move rods or change BORON.
 
@@ -278,7 +278,7 @@ Suggested time warp: 1×.
 
 Suggested time warp: 600×.
 
-Note: Near 1985 psi, TRIP BLOCKS on the ROD CONTROL card turns amber and flashes until you press it to open the panel. You do not have to act. The plant has turned the low-pressure trip and safety injection back on by itself.
+Note: Near 1985 psi, TRIP BLOCKS on the ROD CONTROL card turns amber and flashes until you press it to open the panel. You do not have to act. The plant has turned the low-pressure trip and emergency injection back on by itself.
 
 Suggested time warp: 600×.
 
