@@ -156,13 +156,13 @@ function runSuite(RD, rec, quiet) {
   function line(x) { var n = x.instructor.checklist.cw_reset_notice; return n ? n.learning + '|' + n.industry : null; }
   function twice(t) { return t + '|' + t; }
   var m1 = start(85); cw(m1.s, 77); var L1 = line(to(m1.s, m1.s.simTime + 30));
-  ck('77 degF water under an unmet OUTPUT row: the card says so', L1 === twice('CW INLET TEMP is 77 °F, so OUTPUT reads low. Set it to 50 °F.'), L1);
+  ck('77 degF water under an unmet OUTPUT row: the card says so', L1 === twice('The water temperature on the CONDENSER COOLING card is 77 °F, so OUTPUT reads low. Set it to 50 °F.'), L1);
   cw(m1.s, 50); m1.s.handleCommand({ action: 'checklist_check' });
   ck('and stops when the water is back at 50 degF', line(m1.s.tick()) === null);
   var m2 = mk('hot_full_power'); m2.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); var x2 = to(m2, 5), k2 = 0;
   while (x2.instructor.checklist.step_index < x2.instructor.checklist.step_total - 1 && k2++ < 40) x2 = m2.handleCommand({ action: 'checklist_check' });
   cw(m2, 35); var L2 = line(to(m2, 60));
-  ck('35 degF water over raise power\'s last row (OUTPUT 100 MW, 1 either way): the card says OUTPUT reads high', L2 === twice('CW INLET TEMP is 35 °F, so OUTPUT reads high. Set it to 50 °F.'), L2);
+  ck('35 degF water over raise power\'s last row (OUTPUT 100 MW, 1 either way): the card says OUTPUT reads high', L2 === twice('The water temperature on the CONDENSER COOLING card is 35 °F, so OUTPUT reads high. Set it to 50 °F.'), L2);
   /* the same row (it takes 1 MW either way, so cold water CAN hold it) with LOAD cut to 90 */
   m2.handleCommand({ action: 'set_load_target', mwe: 90, immediate: true }); var x3 = to(m2, 120), r3 = x3.instructor.checklist.accs.some(function (a) { return !a.met; });
   ck('cold water with OUTPUT short for another reason (LOAD 90) is not blamed', r3 && line(x3) === null && x3.instruments.mwe_output < 99, x3.instruments.mwe_output.toFixed(1) + ' MWe');
