@@ -11502,8 +11502,8 @@ No source is claimed for the 10 % trigger: 3, 10 and 30 % measured alike on ener
 ### 142.6 Gates
 
 `run_pwr2_core` asks both halves of 142.3 of one step: the same steam started on either body ends within 6 degC, between them; and metal, water and caller's body keep their energy, on ring and plain steps. `run_pwr2_ctmt_esf` rides
-seven cases (`SOLVE_RIDES`). Bounds: no freeze; under 1 kg; 40 psi (0.28 MPa) below containment, 58 (0.40) with hydrogen; 1.0 GJ net; 120 MJ in a step; 5 points of pressurizer level in a step; and what the loop refused the generator,
-the generator gave back. `run_pwr2_pressurizer` asks the seat itself: full after a 20 psi (0.14 MPa) fall, an insurge no larger than what is there, and mass rising with pressure.
+eight cases (`SOLVE_RIDES`). Bounds: no freeze; under 1 kg; 40 psi (0.28 MPa) below containment, 58 (0.40) with hydrogen; 1.0 GJ net; 120 MJ in a step; 5 points of pressurizer level in a step; and what the loop refused the generator,
+the generator gave back. `run_pwr2_pressurizer` asks the seat itself: full after a 20 psi (0.14 MPa) fall, an insurge no larger than what is there, and mass rising with pressure. Every bound was made to fail by injection.
 
 ### 142.7 The plain step's flows are unstable below boiling, and the 1/8-step answer rests on it (critic round 2)
 
