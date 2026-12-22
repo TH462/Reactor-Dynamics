@@ -4501,6 +4501,7 @@ if (!only && RUN_LIVE) {
       'pwr_sg_level:4:mwe_output': 'mwe_output',           // > 58.5
       'pwr_sg_level:5:sg_level_pct': 'sg_level',           // > 62.5, ~ 65
       'pwr_sg_level:5:fw_flow_normalized': 'fw_flow',      // ~ 0.6 held
+      'pwr_sg_level:6:mwe_output': 'mwe_output',           // ~ 50 held (critic round 2: a band now, so a dead OUTPUT no longer ticks it)
       'pwr_sg_level:6:fw_flow_normalized': 'fw_flow',      // ~ 0.5 held
       'pwr_sg_level:6:sg_level_pct': 'sg_level',           // ~ 65
       /* pwr_lower_power [hot_full_power] */
@@ -4547,7 +4548,7 @@ if (!only && RUN_LIVE) {
       'pwr_hold_power:2:tavg_c': 1, 'pwr_hold_power:3:tavg_c': 1, 'pwr_hold_power:4:tavg_c': 1,   /* #932 */
       'pwr_pressure_control:2:pressure_mpa': 1, 'pwr_pressure_control:2:spray_flow_pct': 1, 'pwr_pressure_control:2:subcooling_c': 1,   /* #878: 2b, 2b's OFF, 2c read DOWNWARD */
       'pwr_pressure_control:5:pressure_mpa': 1,
-      'pwr_sg_level:2:fw_flow_normalized': 1, 'pwr_sg_level:2:sg_level_pct': 1, 'pwr_sg_level:4:sg_level_pct': 1, 'pwr_sg_level:6:mwe_output': 1,   /* #878: read DOWNWARD */
+      'pwr_sg_level:2:fw_flow_normalized': 1, 'pwr_sg_level:2:sg_level_pct': 1, 'pwr_sg_level:4:sg_level_pct': 1,   /* #878: read DOWNWARD */
       'pwr_cooldown:2:pressure_mpa': 1, 'pwr_cooldown:4:tavg_c': 1, 'pwr_cooldown:5:pressure_mpa': 1,
       'pwr_cooldown:6:pressure_mpa': 1, 'pwr_cooldown:8:pressure_mpa': 1,
       'pwr_cooldown:10:pump_flow_pct': 1, 'pwr_cooldown:11:tavg_c': 1,
