@@ -45,6 +45,13 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-22-develop-f — Electrical output follows the condenser; the governor holds steam, not megawatts (#968)
+- **Form.** Output x (1 - 0.00314 x (condensing temperature - reference)), `pwr2_condenser` `work_loss_per_c`. The reference is the same shell, clean, on the 50 °F (10 °C) design inlet, with the same heat and the same lag, so the factor is exactly 1 at 50 °F at every load and in every transient.
+- **Why steam and not megawatts.** WAT 05 (ML11216A094) §5.4.4: the control has no megawatt feedback and "will attempt to maintain constant steam flow". The other form was prototyped: at 85 °F (29.4 °C) the valves go wide open, reactor power settles at 102.4 % and the 103 % rod stop comes in, from a weather knob.
+- **Size.** Webb, POWER magazine, Table 1, end-to-end secant; calculated, not plant data. Straight line per the 2026-08-08 ruling, so the cold end is overstated (`DESIGN_COMPANION` §8.35).
+- **Side effect.** The lost work goes to the condenser as heat: the largest air leak trips the turbine at 384 s, was 412 s; the C-9 dump cycling of #945 starts at 79.7 °F (26.5 °C), was 80.6 °F (27 °C).
+- **Walkthroughs start on 50 °F water** (`simulation_service` `_cwInletToDesign`, the ordinary command). Grading those rows on the LOAD setpoint was declined: the player is told to watch OUTPUT reach a number. Prerequisites are read at once; an OUTPUT row is met if the gauge meets it or the gauge divided by `work_frac` does, and an unmet row shows the gauge. A 60 s wait was tried and dropped: it held back every row of every walkthrough. A change during the run gets the same card line, only while OUTPUT divided by `work_frac` would meet the row (1 MWe for gauge noise). An air leak or lost circulating water is in the same factor, so with either in nothing is put down to the water.
+
 ## 2026-12-22-develop-a — The ring's flows are solved inside the step; #928's two limits go (#929) — AWAITING OWNER'S YES
 
 - **Decision (the coordinator's, option C; merging it is the owner's call):** `pwr2_core.js:ringWalk` replaces `flowCeiling`'s clip and `fill_kgs`. It runs only where a node would change its mass by over 10 % or the last bracket holds over 1 kg. That trigger stays; no second sub-step.

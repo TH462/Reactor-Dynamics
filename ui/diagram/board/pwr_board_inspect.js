@@ -1150,7 +1150,7 @@
     condenser: e('Condenser',
       'Condenses turbine exhaust back to water under vacuum — the secondary side\'s cold end.',
       'The vacuum is what makes the turbine efficient: the lower the backpressure, the more work the ' +
-      'steam does. This simulator does not model that part: MWe does not change with vacuum. Losing vacuum trips the turbine. The hotwell it collects into is the suction for ' +
+      'steam does. Warmer circulating water means less vacuum and fewer MWe from the same steam. Losing vacuum trips the turbine. The hotwell it collects into is the suction for ' +
       'the condensate pump.', CI, '13.0'),
     imrqzuhzre3: e('Condenser Vacuum',
       'Condenser vacuum — turbine backpressure.',
@@ -1160,11 +1160,12 @@
       'Circulating water temperature and the vacuum it produces.',
       'Paired deliberately: circulating-water temperature is the variable that MOVES vacuum. Warmer ' +
       'water means the condenser can only pull down to a warmer saturation, so vacuum falls ' +
-      'and the turbine trip gets closer. MWe does not change with vacuum on this simulator.', CI, '13.0'),
+      'and the turbine trip gets closer. Output falls too: at full power, 85 °F (29.4 °C) water costs ' +
+      'about 6 MWe, with the reactor unchanged.', CI, '13.0'),
     ims3v42jghn: e('CW Inlet Temperature',
       'Circulating-water inlet temperature — the ultimate heat sink\'s temperature.',
-      'Raise it and vacuum falls, which brings the low-vacuum turbine trip closer. MWe does not change, and ' +
-      'neither does Residual Heat Removal (RHR) cooling. It is the one number here that represents the weather.', CI, '13.0'),
+      'Raise it and vacuum falls: MWe drops within a minute and the low-vacuum turbine trip gets closer. The governor holds steam flow, so reactor power stays put. ' +
+      'Residual Heat Removal (RHR) cooling does not read this water. It is the one number here that represents the weather.', CI, '13.0'),
     ims3xp168iy: e('Condenser Vacuum',
       'Condenser vacuum, beside the water temperature that drives it.',
       'The same instrument as on the condenser itself, repeated here so cause and effect sit together ' +
