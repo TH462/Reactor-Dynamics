@@ -33,11 +33,31 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 - **Verdict: no defect in #856; the scenario's content was stale.** No engine line changed. Three reds of 29 in `run_start_davis_besse` came from one number, the vapour a full, relieving vessel keeps.
 - **Cause.** At 1,043 psig (7.29 MPa) the old 0.5 kg test was 0.32 % of the 4.15 m3 vessel, read as level 100 %; the new one is 0.1-0.2 %. The block valve shuts in a smaller bubble, so level comes off scale higher, and it then drains only 2.2-2.5 points an hour. Setting the threshold to 0.32 % reproduces the old restart (mean 119:09 against 119:17); 0.03 % moves it on to 135:08. Water in the system agrees to 0.01 %, relief energy to 0.3 MJ in 2,105, pressure to 1 psi (0.007 MPa).
-- **One part reverted at a time**, restart (START below 95 %), mean of seeds 42 7 1 99 2024 at 60x: #856 **128:36**; level definition 128:36 (the same ride); mixing and overturn 123:26; relief fluid 117:07; both 119:17; single threshold (no release band) 130:38; pre-#856 119:17. The flag's cycling does not gate mixing in any useful amount: about 1 kg a minute mixes against 81 kg a minute through the vessel.
+- **One part reverted at a time**, restart (START below 95 %), mean of seeds 42 7 1 99 2024 at 60x: #856 **128:36**; level definition 128:36 (the same ride); mixing and overturn 123:26; relief fluid 117:07; both 119:17; single threshold (no release band) 130:38; pre-#856 119:17. **The parts do not add up:** mixing and overturn alone move the mean 5:10, relief fluid alone 11:29, both together 9:19. So mixing is not negligible on the restart time, though only about 1 kg a minute mixes against 81 kg a minute through the vessel; read none of these as a separate share.
 - **Not a step-size artefact of #856.** The gap to the old plant is 11.5 / 10.5 / 14.5 min at dt 0.01 / 0.02 / 0.04 s (seeds 42 7 1). But the restart time itself moves with dt on BOTH plants (old 114 -> 122 min, new 126 -> 137, dt 0.01 -> 0.04 s): the pressurizer holds 1-5 % of its volume as vapour while the loop holds far more, and little decides the split. Pre-existing; treat any time read off this drift as +/- 8 min.
 - **TRAP: a share graded near a plateau is a lottery.** Level rests at 99.2-99.4 % with 0.3 points of noise, so "under 99.5 for 80 % of a minute" ticked 23:37 at 1x and 25:53 at 60x. Now half of 2 min: 39 rides, widest speed gap 157 -> 52 s.
-- Content: rows print ~2 h 10 min and ~2 h 25 min (measured 123:05-138:57 and 138:38-154:58, five seeds, 1x / 10x / 60x), "about 2 points an hour"; runner floor 875 -> 870 psig, cue tolerance 5 -> 7.5 %. Injections in the runner.
-- **Owed: Manuals 02 §5.5** still says 3 points an hour and restart between 1 h 55 min and 2 h 5 min.
+- **TRAP: the runner pressed on a number the player cannot see** (critic round 1). It read true level under 95 %; the tile is damped 2.5 s and whole, so it must read 94. The runner now reads the tile through `RD.PwrBoardDriver.compProps`, every broadcast. MEASURED, true 95 / tile 94 / STOP on the tile at 100 / route low, psig:
+
+| Seed | Speed | True < 95 | START (tile 94) | STOP (tile 100) | Route low | Low, START at 2 h |
+|---|---|---|---|---|---|---|
+| 42 | 60x | 122:59 | 127:05 | 142:50 | 875 | 877 |
+| 7 | 60x | 128:47 | 132:05 | 147:56 | 872 | 877 |
+| 1 | 60x | 134:59 | 138:47 | 154:56 | 868 | 877 |
+| 99 | 60x | 131:59 | 136:41 | 152:41 | 870 | 877 |
+| 2024 | 60x | 123:47 | 131:41 | 147:35 | 873 | 877 |
+| 13 | 60x | 140:05 | 142:23 | 158:41 | 868 | 878 |
+| 3 | 60x | 130:29 | 137:11 | 153:11 | 870 | 877 |
+| 5 | 60x | 133:11 | 133:05 | 148:56 | 872 | 878 |
+| 42 | 10x | 126:40 | 133:22 | 149:14 | 871 | 877 |
+| 7 | 10x | 133:10 | 140:20 | 156:27 | 868 | 876 |
+| 13 | 10x | 132:56 | 140:39 | 156:48 | 868 | 878 |
+| 1 | 10x | 138:42 | 143:53 | 160:07 | 866 | 877 |
+| 42 | 1x | 129:18 | 139:16 | 155:20 | 870 | 877 |
+| 7 | 1x | 128:56 | 142:25 | 158:35 | 867 | 877 |
+
+- Content: rows print ~2 h 15 min and ~2 h 30 min, "about 2 points an hour"; cue tolerance 5 -> 7.5 % (a pin for seeds 42 and 7, not a plant limit). Peak 1,838 psig (12.77 MPa) within 2 h of the last STOP, no safety lift, core covered.
+- **The low is graded from a fixed restart time, 2 h,** 873-882 psig (6.12-6.18 MPa). The route's low follows the restart (about 1 psi per 2 min), so its floor had gone 880, 875, 870 grading noise. From 2 h it is 876-878 on all 14 rides and with the vapour threshold or time step changed; ECCS water 30 degF (16.7 degC) colder gives 868-869, hotter 885-887, both red.
+- **The restart time is set by an unsourced threshold:** tile-cued mean START 138 / 133 / 125 min at 0.03 / 0.1 / 0.32 % vapour (five seeds); step 0.01 / 0.04 s moves the mean 0-3 min and one seed by up to 9.
 
 ## Session log — 2026-12-21-develop-n (#957: why the Three Mile Island start runs slow)
 

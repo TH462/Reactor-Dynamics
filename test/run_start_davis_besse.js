@@ -22,6 +22,21 @@ require(path.join(ROOT, 'engines', 'pwr', 'pwr_instruments.js'));
 require(path.join(ROOT, 'layers', 'simulation_service.js'));
 require(path.join(ROOT, 'layers', 'instructor_layer.js'));
 ['scenarios/start_tmi2.js', 'scenarios/start_davis_besse.js'].forEach(function (f) { require(path.join(ROOT, f)); });
+/* THE BOARD'S OWN LEVEL TILE (#856 critic round 1, M3). The list says "when PRESSURIZER LEVEL is below 95 %" and the player
+ * has only the tile: the transmitter, damped 2.5 s, drawn whole. So the route is driven through the shipped driver
+ * (RD.PwrBoardDriver.compProps, the call the board makes), not a copy of its filter; the last step is the panel's own
+ * Math.round (comp_indicator_panel.js), good only at 0 decimals, checked at boot. A DOM stub just enough for load, as
+ * run_start_sbloca. The filter is one per page and steps on each broadcast, so every broadcast must be read (`ride`). */
+(function () { function el() { return { style: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+  setAttribute: function () {}, removeAttribute: function () {}, appendChild: function () {}, removeChild: function () {},
+  addEventListener: function () {}, remove: function () {} }; }
+  if (!global.document) global.document = { createElement: el, createElementNS: el, getElementById: function () { return null; },
+    querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+    addEventListener: function () {}, removeEventListener: function () {}, body: el(), head: el() }; })();
+require(path.join(ROOT, 'ui', 'diagram', 'board', 'pwr_board_data.js'));
+require(path.join(ROOT, 'ui', 'diagram', 'board', 'pwr_board_wiring.js'));
+function tileProps(z) { return globalThis.RD.PwrBoardDriver.compProps({ id: 'ims2immon9z' }, z); }
+function tileLevel(z) { return Math.round(tileProps(z).value); }
 var RD = globalThis.RD;
 var IC = 'davis_besse', DEF = RD.FREE_PLAY_STARTS.davis_besse, pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
@@ -34,7 +49,11 @@ var ROWS = []; DEF.list.parts.forEach(function (p) { p.rows.forEach(function (r)
 
 /* 1. THE LINEUP, AND A PLANT THAT WAITS. MEASURED seeds 42 and 7, 10-60 min after the boot: 9.52-9.56 % power,
  * Tavg 550.2-550.4 degF (287.9-288.0 degC), 2,215-2,233 psig (15.37-15.50 MPa absolute), only TURBINE TRIP standing. */
+/* INJECT=cold / hot: ECCS water 30 degF (16.7 degC) colder / hotter, for the low check in section 2. */
+if (process.env.INJECT === 'cold') RD.pwr2.eccs.ECCS.rwst_temp_c -= 30 / 1.8;
+if (process.env.INJECT === 'hot') RD.pwr2.eccs.ECCS.rwst_temp_c += 30 / 1.8;
 var s = boot(), sn = to(s, 0.1);
+ck('the level tile draws whole numbers, as tileLevel rounds it', tileProps(sn).decimals === 0, 'decimals ' + tileProps(sn).decimals);
 ck('boots with the stuck relief valve and its stuck lamp selected, and nothing else', ids(s) === 'porv_indicator_stuck_closed,stuck_porv_open', ids(s));
 ck('boots with the turbine off line and the generator at 0 MWe, at 9.6 % power', sn.true_state.turbine_tripped === true && sn.true_state.mwe_output === 0 && Math.abs(sn.true_state.power_pct - 9.6) < 0.2,
    sn.true_state.power_pct.toFixed(2) + ' %');
@@ -52,19 +71,33 @@ ck('from 10 min to an hour the dumps carry the steam and the plant holds: power 
    lo.p.toFixed(2) + '-' + hi.p.toFixed(2) + ' %, ' + ((hi.t - lo.t) * 1.8).toFixed(2) + ' degF, ' + lo.P.toFixed(0) + '-' + hi.P.toFixed(0) + ' psig, dumps >= ' + dump.toFixed(1) + ' %, ' + Object.keys(al));
 ck('and the incident does not start on its own', sn.metadata.start_script.fired === 0 && ids(s) === 'porv_indicator_stuck_closed,stuck_porv_open');
 
-/* 2. THE ROUTE THE LIST DESCRIBES: STOP at 6 min 16 s (1977's), the block valve at 20 min, START once level is below
- * 95 %, STOP when it is back at 100 %. `ride` returns each row's check-off time from the first event, and the plant. */
+/* 2. THE ROUTE THE LIST DESCRIBES: STOP at 6 min 16 s (1977's), the block valve at 20 min, START when
+ * the board's PRESSURIZER LEVEL tile first reads under 95, STOP when it reads 100 again (the tile since 2026-12-21, #856: the true
+ * level crosses 95 % up to 14 min before the tile reads 94, MEASURED over 14 rides). `ride` returns each row's check-off time from the first event, and the plant. */
+var FIXED_T = 7200;   // 2 h: before any seed's tile reads 94 (see the low check)
+/* The same plant, ECCS started at FIXED_T whatever the tile reads: a copy of the ride's own save, so its cost is the dip
+ * only. Returns the lowest pressure in the 30 min after. Never reads the tile (the board's filter belongs to the ride). */
+function lowFrom(sv) {
+  var f = new RD.SimulationService({ seed: 1 }), lo = 1e9; f.loadState(JSON.parse(JSON.stringify(sv))); f.attentionStops = false; f.timeAcceleration = 60;
+  f.handleCommand({ action: 'set_hpi', active: true });
+  for (var end = f.simTime + 1800; f.simTime < end;) lo = Math.min(lo, psig(f.advanceCycles(1).true_state));
+  return lo;
+}
 function ride(seed, o) {
   var q = boot(seed); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, chk = {}, r = { minP: 1e9, maxL: 0, dip: 1e9, unc: 0, dmg: false, lifts: 0, peakAfter: 0, disc: null, tail: null, unc_at: null, deceive: null, heat10: null };
-  q.timeAcceleration = 60;
+  q.timeAcceleration = o.accel || 60;
+  var tile = null;
+  function step(t1) { var sn = null; while (q.simTime < t1 - 1e-6) { sn = q.advanceCycles(1); tile = tileLevel(sn); } return sn || q.assembleSnapshot(); }
   var stopped = false, blocked = false, restart = null, stop2 = null, msiv = null, porv = null, scram = null;
   for (var t = 0; t <= o.end; t += 1) {
     if (!stopped && t >= 376) { q.handleCommand({ action: 'set_hpi', active: false }); stopped = true; }
     if (o.block && !blocked && t >= 1200) { q.handleCommand({ action: 'close_block_valve' }); blocked = true; }
-    var z = to(q, t0 + t), ts = z.true_state, L = ts.pzr_level_pct;
-    if (blocked && restart === null && L < 95) { q.handleCommand({ action: 'set_hpi', active: true }); restart = t; }
-    if (restart !== null && stop2 === null && L >= 99.9 && t > restart + 60) { q.handleCommand({ action: 'set_hpi', active: false }); stop2 = t; }
+    if (o.fixed && t === FIXED_T && restart === null) r.fixedLow = lowFrom(q.saveState());
+    var z = step(t0 + t), ts = z.true_state, L = ts.pzr_level_pct;
+    if (blocked && r.true95 == null && L < 95) r.true95 = t;
+    if (blocked && restart === null && tile < 95) { q.handleCommand({ action: 'set_hpi', active: true }); restart = t; }
+    if (restart !== null && stop2 === null && tile >= 100 && t > restart + 60) { q.handleCommand({ action: 'set_hpi', active: false }); stop2 = t; }
     (z.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
     if (msiv === null && !ts.msiv_open) msiv = t;
     if (porv === null && ts.porv_open) porv = t;
@@ -85,34 +118,34 @@ function ride(seed, o) {
   return r;
 }
 /* The rows' printed times, read back as plant seconds, and the window each must check off in (MEASURED both seeds:
- * 0:25, 0:59, 1:07, 3:35, 3:50, 6:20, 8:14, 12:05, 20:05, 23:17-23:41, then rows 10/11 at 123:05-128:53 and 138:38-144:38 at 60x since #856, 2026-12-21). */
+ * 0:25, 0:59, 1:07, 3:35, 3:50, 6:20, 8:14, 12:05, 20:05, 23:17-23:41, then rows 10/11, tile-cued, at 127:11 / 132:11 and 142:56 / 148:02 at 60x, 2026-12-21). */
 /* Read by the service's own parser (RD.startRowTime, text review 2026-12-15): a range checks anywhere in it. */
 function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == null) return false; var lo = w.kind === 'range' ? w.lo : w.t;
-  /* A step cued on a reading (`~`) gets 7.5 %, not 5 % (#856, 2026-12-21): level crosses 95 % on a 2-point-an-hour drift, MEASURED
-   * 2 h 3 min - 2 h 19 min over seeds 42 7 1 99 2024 at 1x / 10x / 60x, wider than 5 % either side of any one time. The old plant's
-   * 1 h 56 min (seed 42) is still outside it. */
+  /* A REGRESSION PIN FOR SEEDS 42 AND 7 AT 60x, NOT A PLANT LIMIT. A step cued on a reading (`~`) gets 7.5 %, not 5 % (#856, 2026-12-21):
+   * the tile reaches 94 on a 2-point-an-hour drift. MEASURED tile-cued, 14 rides (seeds 42 7 1 99 2024 13 3 5 at 60x; 42 7 13 1 at 10x;
+   * 42 7 at 1x): START 2 h 7 min - 2 h 24 min, STOP 2 h 23 min - 2 h 40 min; the band reads 2 h 5 min - 2 h 25 min and 2 h 19 min -
+   * 2 h 41 min. The time is set by a declared, unsourced threshold (DESIGN_COMPANION 8.48), so another seed may land outside with
+   * nothing wrong. The old plant's 1 h 56 min is outside it. */
   function tol(p) { return Math.max(45, (w.kind === 'cue' ? 0.075 : 0.05) * p); } return c < lo - tol(lo) || c > w.t + tol(w.t); }
 [42, 7].forEach(function (seed) {
-  var r = ride(seed, { end: 9000, block: true, stopAt: 600 });
+  var r = ride(seed, { end: 12000, block: true, stopAt: 600, fixed: true });
   var off = ROWS.map(function (row, i) { var c = r.chk[i]; return c == null ? 'row ' + i + ' never' : offTime(row, c) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
   ck('seed ' + seed + ': every row checks off within 45 s (or 5 %, 7.5 % for a step cued on level) of the time it prints', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '));
   ck('seed ' + seed + ': the order is 1977\'s: MSIV, then the relief valve, then the trip, then ECCS', r.msiv < r.porv && r.porv < r.scram && r.scram < r.chk[4], [r.msiv, r.porv, r.scram, r.chk[4]].join(' < '));
   ck('seed ' + seed + ': the water boils and pressurizer level reaches 100 %', r.minSub <= 0.28 && r.maxL >= 99.5, (r.minSub * 1.8).toFixed(1) + ' degF, ' + r.maxL.toFixed(1) + ' %');
-  /* MEASURED: before the restart pressure holds at 1,043 psig, the hot legs' saturation pressure (row 9 prints 1,060 psi
-   * absolute); the route's low, 880 / 877 psig seeds 42 / 7 (2026-12-21, per-channel seeded noise #851; 880 both before it; was 912-913), comes in the restart's level dip at about 2 h 12 min.
-   * 1977's low: 875 psig (ML19322D924, CE p. 2: "pressure was reduced from 2255 psig to 875 psig in approximately twenty-one (21)
-   * minutes") — the relief-valve blowdown low, a different event from our condensation dip.
-   * FLOOR 880 -> 875 (2026-12-21, #908, critic LOW-1): develop sat at 883, the AFW level-hold retune (pvTau 5 s, minDelta 5)
-   * lands 880 (seeds 42 / 7). 875 = never below 1977's recorded low; 5 psi under the measured 880. MEASURED injection:
-   * ECCS water 30 degF colder deepens the dip to 868-872 psig and this floor catches it (860 did not). Ceiling unchanged.
-   * RE-MEASURED on the #851 seeded stream (2026-12-21, by hand: RD.pwr2.eccs.ECCS.rwst_temp_c -= 30/1.8): 871 / 868 psig seeds
-   * 42 / 7, both red. Seed 7's unmutated low 877 sits 2 psi over the floor.
-   * FLOOR 875 -> 870 (2026-12-21, #856): the low follows the restart time, about 1 psi for each 2 min, and the restart is 7 min later:
-   * 875 / 873 psig seeds 42 / 7 at 60x (867-876 over five seeds and three clock speeds). 1977's 875 is its relief-valve blowdown low, a
-   * different event, so it was never a bound on this dip. MEASURED injection, ECCS water 30 degF colder: 866 / 864, both red. */
-  ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart, and the route\'s low is 870-960 psig', r.minP0 > 1000 && r.minP0 < 1100 && r.minP > 870 && r.minP < 960,
-     r.minP0.toFixed(0) + ' / ' + r.minP.toFixed(0) + ' psig');
-  // MEASURED 13:02 both seeds 2026-12-18 (was written 12:53) against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates
+  /* PRESSURE BEFORE THE RESTART: MEASURED 1,043 psig (7.29 MPa absolute) on all 14 rides, the hot legs' saturation pressure (row 9 prints
+   * 1,060 psi absolute). 1977's 875 psig low (ML19322D924, CE p. 2) is its relief-valve blowdown, a different event from the dip below. */
+  ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart', r.minP0 > 1000 && r.minP0 < 1100, r.minP0.toFixed(0) + ' psig');
+  /* THE DIP COLD WATER MAKES, FROM A FIXED RESTART TIME (#856 critic round 1, M1). The route's own low follows the restart time, about
+   * 1 psi for each 2 min, so a floor on it graded the seed's noise and went 880, 875, 870 as the restart moved. Here ECCS starts at 2 h
+   * 0 min on a copy of the same ride, before any tile reads 94. MEASURED low, same 14 rides: 876-878 psig (6.14-6.15 MPa absolute),
+   * against 866-875 on the route; the same 876-878 with the vapour threshold at 0.03 % or 0.32 % and the step at 0.01 or 0.04 s, which move the
+   * restart minutes. INJECTIONS: INJECT=cold (ECCS water 30 degF, 16.7 degC, colder) 868-869, INJECT=hot (as much hotter) 885-887,
+   * both red. The band is the midpoints between those: a regression pin on this plant's condensation, not a sourced limit.
+   * The route's low is printed, not graded. */
+  ck('seed ' + seed + ': ECCS restarted at a fixed 2 h takes pressure down to 873-882 psig', r.fixedLow != null && r.fixedLow > 873 && r.fixedLow < 882,
+     (r.fixedLow == null ? 'the tile read 94 before 2 h' : r.fixedLow.toFixed(1) + ' psig') + '; on the route, restart at ' + mmss(r.restart) + ', ' + r.minP.toFixed(1));
+  // MEASURED 12:59 at 60x, 13:04 at 1x and 10x, 2026-12-21 (13:02 on 12-18, was written 12:53) against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates
   // it before PRT HI TEMP, as in 1977 -- TECo ML19322C362 "quench tank cooling being isolated by the SFAS actuation"); tailpipe 200 degF at 1:08 against 1977's alarm at 1:35
   ck('seed ' + seed + ': the relief tank disc bursts by 15 min and the tailpipe passes 200 degF within 30 s of the valve opening', r.disc !== null && r.disc < 900 && r.tail - r.porv < 30, mmss(r.disc) + ', ' + mmss(r.tail));
   ck('seed ' + seed + ': the restarted ECCS first collapses the level under 60 %, then refills it, with no safety lift and under 2,000 psig', r.dip < 60 && r.stop2 !== null && r.lifts === 0 && r.peakAfter < 2000,
@@ -199,8 +232,8 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
 
 /* 3. DUNN'S POINT: the same start with the block valve never closed and ECCS left stopped. MEASURED seed 42: pressurizer
  * level reads 100 % to 2 h 50 min while the water in the system falls to 24 %; the core starts to uncover at
- * 3 h 9 min; a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged.
- * RE-MEASURED 2026-12-21 (#947): uncovers at 2 h 35 min. ADJUDICATED (HR10): the pumps still run, and a driven core now
+ * 3 h 9 min (now 2 h 33 min, below); a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged.
+ * RE-MEASURED 2026-12-21 (#947): uncovers at 2 h 35 min; after #856, 2 h 33 min (153:11-153:23, seeds 42 / 7 / 1 / 13). ADJUDICATED (HR10): the pumps still run, and a driven core now
  * uncovers when its froth dries out (pwr2_fuel `dryout_quality`) rather than only once the loop stalls; the old 3 h 9 min
  * was the stall. The window's floor moves from 2 h 45 min to the 2 h 30 min deception reading it follows: the claim is
  * "the pressurizer reads full, THEN the core uncovers", and that order holds. */
