@@ -124,7 +124,7 @@
   // ------------------------------------------------------------------ the diagram
   var KEEP = ['reactorVessel', 'pressurizer', 'steamGenerator', 'imrobpq4a70', 'turbineGenerator', 'imrr45syy4v', 'imrprmm4u5q',
     'condenser', 'coolingTower', 'imrobph7xrq', 'ims2kt7fu64', 'imsgu024ehh'];   // ONE feed pump (owner, 2026-12-17)
-  var SPRAY_TEE = 'sprayTee', FULL = null;
+  var SPRAY_TEE = 'sprayTee', FULL = null, FEED_C = 219;   // the feed pipe's temperature, and the feed ring's
   function makeDoc(phone) {
     var byId = {}; FULL.items.forEach(function (it) { byId[it.id] = it; });
     var items = KEEP.map(function (id) {
@@ -173,7 +173,7 @@
       pipe('p_du2', 'imrprmm4u5q/b', 'condenser/bypass-in', S, 272, 'medium', [[1190, 355]]),
       pipe('p_ex', 'turbineGenerator/exhaust-out', 'condenser/steam-in', S, 60, 'medium', [[1365, 300], [1345, 300]]),
       pipe('p_cd1', 'condenser/condensate-out', 'imrobph7xrq/suction', W, 45, 'medium'),
-      pipe('p_fw', 'imrobph7xrq/discharge', 'steamGenerator/fw-in', W, 219, 'medium', [[1190, 475], [1190, 395]]),
+      pipe('p_fw', 'imrobph7xrq/discharge', 'steamGenerator/fw-in', W, FEED_C, 'medium', [[1190, 475], [1190, 395]]),
       pipe('p_cw1', 'condenser/cw-supply', 'coolingTower/cold-out', W, 30, 'small'),
       pipe('p_cw2', 'condenser/cw-return', 'coolingTower/hot-in', W, 42, 'small')
     ];
@@ -198,7 +198,7 @@
           return { level: i.pzr_level_pct, normLo: 57, normHi: 67, heaterPower: 100 * hk / heaterCap(), heaterElevPct: [5, 15], heaterOn: hk > 0.5,
             spray: (i.spray_valve_pct || 0) > 0.5, temp: tsatP(i.pressure_mpa), sprayTemp: tcold, glow: true, showFlow: true }; }
         case 'steamGenerator': return { power: i.core_heat_pct, level: (i.sg_level_pct || 0) * 0.91, narrowLevel: i.sg_level_pct, boil: Math.min(100, (i.steam_flow_pct || 0) * 0.85),
-          temp: tst, thot: thot, tcold: tcold, showFlow: true, glow: true, simTime: (s.metadata && s.metadata.sim_time) || 0, hotVoid: 0, coldVoid: 0 };
+          temp: tst, thot: thot, tcold: tcold, showFlow: true, glow: true, simTime: (s.metadata && s.metadata.sim_time) || 0, hotVoid: 0, coldVoid: 0, feedC: FEED_C };
         case 'imrobpq4a70': return { running: i.rcp_running === true, speed: i.rcp_running ? 1 : Math.max(0, flow / 100 - 0.2), temp: tcold, cavitating: false, shake: 0, contents: 'water' };
         case 'imrr45syy4v': return { openFrac: (i.governor_pct || 0) / 100, contents: 'steam', temp: tst, flow: mwe > 0.5, disabled: false, speed: mwe / 100, sys: 'turbine' };
         case 'imrprmm4u5q': return { openFrac: dump / 100, contents: 'steam', temp: tst, flow: dump > 0.5, disabled: false, speed: dump > 0.5 ? 0.3 + dump / 100 : 0, sys: 'dump' };
