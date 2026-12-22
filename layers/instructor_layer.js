@@ -551,7 +551,6 @@
        * `scramArmed` is per-RUN and does ride the save (a rewind is not a new run, same rule as
        * `precondSaid`). `scramSeen` is recomputed every tick and latches nothing. */
       cwResetC: meta && meta.cw_reset_c != null ? meta.cw_reset_c : null,   // #968 — the service moved the cooling water at the start; said until the player's first check-off
-      cwSettleT: meta && meta.cw_reset_c != null && meta.cw_reset_t != null ? meta.cw_reset_t + CW_SETTLE_S : null,   // the prerequisites wait for OUTPUT to follow until this sim time
       cwFollows: !(meta && meta.cw_reset_mwe < CW_OUTPUT_MIN_MWE),   // false: there was no OUTPUT to follow the water
       scramExempt: InstructorLayer.legScriptsScram(proc),
       scramArmed: false,   // this run has seen the plant NOT tripped at least once
@@ -567,7 +566,9 @@
     };
   };
 
-  var CW_SETTLE_S = 60;         // #968: OUTPUT is within 0.2 MWe of its new value 60 s after the inlet moves
+  /* #968: gauge noise on the 50 degF OUTPUT below. MEASURED at 77 degF, LOAD 100, 300 s: 98.9 to 101.2, under 99.5 on 5 % of
+   * the ticks, so without it the card line flickers. */
+  var CW_NOISE_MWE = 1;
   var CW_OUTPUT_MIN_MWE = 5;    // below this the water moves OUTPUT by under half a megawatt: nothing to explain
 
   function cwF(c) { return Math.round(c * 9 / 5 + 32) + ' °F'; }
@@ -577,9 +578,20 @@
              industry: 'CW INLET TEMP was reset to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT follows in about a minute.' : '') };
   };
 
-  /* THE PLAYER MOVED THE WATER DURING THE RUN (#968): the same card line, while the step waits on an OUTPUT row that
-   * the water is holding away: warm and OUTPUT under the row, or cold and OUTPUT over it. A row still short for
-   * another reason on cold water is not the water's doing, so nothing is said. Recomputed, never latched or saved. */
+  /* WHAT OUTPUT WOULD READ ON 50 degF WATER (#968): the gauge over the condenser's work factor. While the water moves the
+   * factor leads OUTPUT by the turbine's steam-path lag: MEASURED 0.63 MWe low at worst, 8 s after 85 -> 50 degF at
+   * LOAD 100, and exact at the start. An air leak or lost circulating water is in the factor too and is not the
+   * water's temperature: null with either one in, and nothing is said about the water. */
+  function designOutput(snap) {
+    var r = readParam(snap, 'mwe_output').value, cs = snap && snap.control_state, f = cs ? cs.work_frac : null;
+    var other = ((snap && snap.active_failures) || []).some(function (a) {
+      return a.id === 'condenser_air_leak' || a.id === 'loss_of_condenser_vacuum'; });
+    return typeof f === 'number' && f > 0 && !other ? r / f : null;
+  }
+
+  /* THE PLAYER MOVED THE WATER DURING THE RUN (#968): the same card line, only while the water is what holds OUTPUT off
+   * the step's row: the gauge fails the row and the same gauge on 50 degF water would meet it. LOAD at the wrong number
+   * fails both, so nothing is said. Recomputed, never latched or saved. */
   InstructorLayer.prototype._cwOffText = function (c) {
     var snap = this._lastSnapshot, cs = snap && snap.control_state, st = c.proc.steps[c.idx];
     if (!cs || !st || typeof cs.cw_inlet_temp_c !== 'number' || typeof cs.cw_inlet_design_c !== 'number') return null;
@@ -587,10 +599,11 @@
     if (now === want) return null;
     var rows = st.accs ? st.accs.filter(function (a, i) { return c.accsState && c.accsState[i] && !c.accsState[i].met; })
                        : (st.acc && !c.accMetNow ? [st.acc] : []);
-    var held = rows.some(function (a) {
-      if (a.p !== 'mwe_output' || !(a.op === '~' || (warm && (a.op === '>=' || a.op === '>')))) return false;
-      var v = readParam(snap, a.p).value;
-      return v >= CW_OUTPUT_MIN_MWE && (warm ? v < a.v : v > a.v);
+    var self = this, held = rows.some(function (a) {
+      if (a.p !== 'mwe_output' || !(a.op === '~' || a.op === '>=' || a.op === '>')) return false;
+      var v = readParam(snap, a.p).value, d = designOutput(snap);
+      if (d === null || !(v >= CW_OUTPUT_MIN_MWE) || self._predMet(v, a) || (warm ? v > a.v : v < a.v)) return false;
+      return a.op === '~' ? Math.abs(d - a.v) <= (a.tol != null ? a.tol : 1) + CW_NOISE_MWE : d >= a.v - CW_NOISE_MWE;
     });
     if (!held) return null;
     var s = 'The water temperature on the CONDENSER COOLING card is ' + now + ', so OUTPUT reads ' + (warm ? 'low' : 'high') + '. Set it to ' + want + '.';
@@ -1404,14 +1417,16 @@
     // same rule as step text. Nothing here blocks a command or a check-off —
     // *(OWNER RULING, 2026-08-06: selected "Warn, never block" from three options
     // put to him — a selection, not verbatim words)*.
-    /* #968: a start that moved the cooling water waits CW_SETTLE_S before this check. OUTPUT still reads the old water
-     * then (94.7 MWe from 85 degF), the banner is captured once, and it stood for the whole run as a false one. */
-    if (c.proc.precond && c.proc.precond.length && !(c.cwSettleT != null && simTime < c.cwSettleT)) {
+    if (c.proc.precond && c.proc.precond.length) {
       var pv = [], anyUnmet = false;
       for (var pi = 0; pi < c.proc.precond.length; pi++) {
-        var pg = this._grade(snapshot, c.proc.precond[pi]);
-        pv.push({ met: pg.met, obs: pg.value, graded_by: pg.graded_by });
-        if (!pg.met) anyUnmet = true;
+        var pe = c.proc.precond[pi], pg = this._grade(snapshot, pe);
+        /* #968: the start put the water back to 50 degF and OUTPUT still reads the old water (94 MWe from 85 degF). An OUTPUT
+         * row is met if the gauge meets it OR the gauge on 50 degF water would; the banner captures this first read and
+         * keeps it. Either one, so an unmet row's `obs` is always the board's own number and always fails the row. */
+        var pm = pg.met || (pe.p === 'mwe_output' && this._predMet(designOutput(snapshot), pe));
+        pv.push({ met: pm, obs: pg.value, graded_by: pg.graded_by });
+        if (!pm) anyUnmet = true;
       }
       c.precond = pv;
       /* ENTRY ONLY *(OWNER, 2026-09-03, #619 item 3: "The instructor block gets a 'before
@@ -4162,7 +4177,7 @@
          * reason `precond_said` does. Absent in an old save reads as false, which simply
          * re-arms on the first untripped broadcast — the conservative direction. */
         scram_armed: !!this.checklist.scramArmed,
-        cw_settle_t: this.checklist.cwSettleT, cw_follows: this.checklist.cwFollows,
+        cw_follows: this.checklist.cwFollows,
         cw_reset_c: this.checklist.cwResetC,   // #968; absent in an older save reads null: nothing was moved
         /* WATCHDOG_SPEC §7 — each watch's state rides the checkpoint, so a Rewind or load forgets a break that came after the
          * restored moment. Absent in an older save: every watch unarmed, re-armed from the steps already done on the next tick. */
@@ -4229,7 +4244,7 @@
            * `scramSeen`/`scramMsg` are recomputed on the first tick after the load. */
           scramExempt: InstructorLayer.legScriptsScram(cproc),
           cwResetC: cs.cw_reset_c != null ? cs.cw_reset_c : null,
-          cwSettleT: cs.cw_settle_t != null ? cs.cw_settle_t : null, cwFollows: cs.cw_follows !== false,
+          cwFollows: cs.cw_follows !== false,
           scramArmed: !!cs.scram_armed, scramSeen: false, scramMsg: false,
           watch: cs.watch ? JSON.parse(JSON.stringify(cs.watch)) : {},
         };

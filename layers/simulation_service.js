@@ -1834,7 +1834,7 @@
         var cwMwe = this.engine.getInstruments().mwe_output;
         var cwBack = this._cwInletToDesign();
         this.instructor.loadChecklist(cproc, { procedure_id: cproc.id, profile_key: ckey, cw_reset_c: cwBack,
-                                               cw_reset_t: this.simTime, cw_reset_mwe: cwMwe });
+                                               cw_reset_mwe: cwMwe });
         var cksnap = this._assembleWithInstructor();
         this._broadcast(cksnap);
         return cksnap;
