@@ -1,8 +1,11 @@
-/* comp_pump.js — centrifugal pump (RCP-style casing + impeller), ported from
- * inbox/design_import/Pump.dc.html per ui/diagram/board/PORTING_CONTRACT.md.
+/* comp_pump.js — centrifugal pump, casing cover off: bolted casing, the fluid it moves, a six-vane
+ * impeller. Redrawn 2026-12-22 (owner: "I want you to design upgraded versions of the major
+ * components."); the viewBox, ports, nozzles and control box are the ported design's. The small
+ * pumps are drawn at about 0.27 px per unit.
  *
  * update({ running, speed, temp }) — running + speed (0..1) drive the impeller
- * spin (2.8 s slow -> 0.35 s fast, stopped below 2%); temp (deg C) drives the
+ * spin (2.8 s slow -> 0.35 s fast, stopped below 2%; a stopped wheel is dark steel, a turning one
+ * bright, so the two differ in a still picture); temp (deg C) drives the
  * fluid disc color via StdPipe.phaseTempColor. Suction/discharge angles are
  * fixed from cfg — the design's pointer-drag nozzle rotation (hit lines, grab
  * rings, snap ticks) is stripped. The control box (cfg.showControls) renders an
@@ -15,6 +18,7 @@
   RD.BoardComps = RD.BoardComps || {};
   RD.BoardComps['Pump'] = { build: build };
 
+  var EDGE = '#0a1218', VANE_ON = '#e4ecf0', VANE_OFF = '#4a5e6c', HUB_ON = '#7d92a0', HUB_OFF = '#33444f';
   var MONO = "'IBM Plex Mono',monospace";
 
   function ensureStyles() {
@@ -56,7 +60,7 @@
     var h = env.h;
     var K = env.StdPipe.createKit(h);
 
-    var cx = 150, cy = 135, R = 50, fluidR = 38;
+    var cx = 150, cy = 135, R = 50, casR = 52, fluidR = 40.5;   // R sets the nozzle and port positions; casR is the casing's rim
     var fluid = cfg.fluid || 'coldLeg';
     var portSize = (cfg.psize && cfg.psize !== 'auto') ? cfg.psize
       : ((fluid === 'coldLeg' || fluid === 'hotLeg') ? 'large' : 'medium');
@@ -83,18 +87,16 @@
 
     // per-instance def ids (url(#id) resolves document-wide)
     var gid = env.uid('rcp');
-    var STEEL = gid + 'Steel', FLUIDG = gid + 'Fluid', METAL = gid + 'Metal';
-    var stopLight = h('stop', { key: 0, offset: '0', stopColor: c0.light });
+    var STEEL = gid + 'Steel', FLUIDG = gid + 'Fluid', NOZX = gid + 'NozX';
+    var stopLight = h('stop', { key: 0, offset: '.7', stopColor: c0.light });   // flat to 0.7 of the radius, darker at the rim
     var stopDark = h('stop', { key: 1, offset: '1', stopColor: c0.dark });
     var defs = h('defs', { key: 'defs' }, [
-      h('linearGradient', { key: 'steel', id: STEEL, x1: '0', y1: '0', x2: '0', y2: '1' }, [
-        h('stop', { key: 0, offset: '0', stopColor: '#3a4c58' }), h('stop', { key: 1, offset: '1', stopColor: '#0c141c' })]),
-      h('radialGradient', { key: 'fluid', id: FLUIDG, cx: '0.38', cy: '0.32', r: '0.75' }, [stopLight, stopDark]),
-      h('linearGradient', { key: 'metal', id: METAL, x1: '0', y1: '0', x2: '1', y2: '0' }, [
-        h('stop', { key: 0, offset: '0', stopColor: '#1c232a' }), h('stop', { key: 1, offset: '0.5', stopColor: '#7a8994' }), h('stop', { key: 2, offset: '1', stopColor: '#1c232a' })]),
-      /* the feGaussianBlur that stood here was DEAD — declared, never referenced by any
-       * element in this file, and shipping since the port. Removed with the board's other
-       * blurs in #613 wave 4. */
+      // nozzle barrels: one gradient across a horizontal nozzle, one across a vertical one
+      [STEEL, NOZX].map(function (id, i) {
+        return h('linearGradient', { key: id, id: id, x1: 0, y1: 0, x2: i, y2: 1 - i },
+          [['0', '#1c2832'], ['.36', '#647987'], ['1', '#16212a']].map(function (s) { return h('stop', { key: s[0], offset: s[0], stopColor: s[1] }); }));
+      }),
+      h('radialGradient', { key: 'fluid', id: FLUIDG }, [stopLight, stopDark])
     ]);
 
     // standard flange at a port face, drawn at constant canvas px (scaled about the port)
@@ -110,32 +112,40 @@
     var portIn, portOut;   // set data-active off the running state so downstream pipes stop when off
     var inletG = h('g', { key: 'inlet', transform: 'rotate(' + (suctionAngle - 180) + ' ' + cx + ' ' + cy + ') translate(0 ' + (-suctionShift) + ')' }, [
       h('circle', { key: 'pmIn', ref: function (el) { portIn = el; }, cx: cx - R - 14, cy: cy, r: 0.75, fill: 'none', 'data-port': 'suction', 'data-fluid': fluid, 'data-dir': angleToDir(suctionAngle), 'data-size': portSize, 'data-out': '0', 'data-active': '1' }),
-      h('rect', { key: 'rcpInNoz', x: cx - R - 14, y: cy - 12, width: 22, height: 24, rx: 4, fill: 'url(#' + STEEL + ')', stroke: '#223543', strokeWidth: 1.2 }),
+      h('rect', { key: 'rcpInNoz', x: cx - R - 14, y: cy - 12, width: 22, height: 24, fill: 'url(#' + STEEL + ')', stroke: EDGE, strokeWidth: 1.4 }),
       inFlG
     ]);
 
     var outletG = h('g', { key: 'outlet', transform: 'rotate(' + (dischargeAngle - 270) + ' ' + cx + ' ' + cy + ')' }, [
-      h('rect', { key: 'rcpOutNoz', x: cx - 15, y: cy - R - 24, width: 30, height: 36, rx: 4, fill: 'url(#' + STEEL + ')', stroke: '#223543', strokeWidth: 1.2 }),
+      h('rect', { key: 'rcpOutNoz', x: cx - 15, y: cy - R - 24, width: 30, height: 36, fill: 'url(#' + NOZX + ')', stroke: EDGE, strokeWidth: 1.4 }),
       h('circle', { key: 'pmOut', ref: function (el) { portOut = el; }, cx: cx, cy: cy - R - 24, r: 0.75, fill: 'none', 'data-port': 'discharge', 'data-fluid': fluid, 'data-dir': angleToDir(dischargeAngle), 'data-size': portSize, 'data-out': '1', 'data-active': '1' }),
       outFlG
     ]);
 
-    var casing = h('circle', { key: 'rcpCasing', cx: cx, cy: cy, r: R, fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2.4 });
-    var fluidC = h('circle', { key: 'rcpFluid', cx: cx, cy: cy, r: fluidR, fill: 'url(#' + FLUIDG + ')', stroke: '#0c141c', strokeWidth: 1 });
-
-    var vanes = [];
-    for (var i = 0; i < 6; i++) {
-      vanes.push(h('rect', { key: 'vane' + i, x: cx - 3, y: cy - fluidR + 6, width: 6, height: fluidR - 16, rx: 2.5, fill: 'url(#' + METAL + ')', stroke: '#141a20', strokeWidth: 0.6, transform: 'rotate(' + (i * 60) + ' ' + cx + ' ' + cy + ')' }));
+    var casing = h('circle', { key: 'rcpCasing', cx: cx, cy: cy, r: casR, fill: '#4a5e6c', stroke: '#8ea4b3', strokeWidth: 1.8 });
+    var fluidC = h('circle', { key: 'rcpFluid', cx: cx, cy: cy, r: fluidR, fill: 'url(#' + FLUIDG + ')', stroke: EDGE, strokeWidth: 2 });
+    var bolts = [];
+    for (var i = 0; i < 8; i++) {
+      var ba = i * Math.PI / 4 + Math.PI / 8;
+      bolts.push(h('circle', { key: 'bolt' + i, cx: (cx + 46.5 * Math.cos(ba)).toFixed(1), cy: (cy + 46.5 * Math.sin(ba)).toFixed(1), r: 3.6, fill: '#a7b8c3', stroke: EDGE, strokeWidth: 1 }));
     }
-    vanes.push(h('circle', { key: 'hub', cx: cx, cy: cy, r: 12, fill: '#3a4550', stroke: '#141a20', strokeWidth: 1.2 }));
-    var impellerG = h('g', { key: 'impeller', style: { transformBox: 'fill-box', transformOrigin: 'center' } }, vanes);
+
+    // Backward-curved vanes: the wheel turns clockwise (rcpSpin), so every tip trails its root.
+    var vanes = [];
+    for (i = 0; i < 6; i++) {
+      vanes.push(h('path', { key: 'vane' + i, d: 'M150,122.7 C138.8,116 131,110.4 128.7,108.7 C135.4,105.9 145.5,108.1 152.2,121.6 Z', stroke: EDGE, strokeWidth: 1.8, strokeLinejoin: 'round', transform: 'rotate(' + (i * 60) + ' ' + cx + ' ' + cy + ')' }));
+    }
+    var vaneG = h('g', { key: 'vanes', fill: VANE_OFF }, vanes);
+    var hub = h('circle', { key: 'hub', cx: cx, cy: cy, r: 11, fill: HUB_OFF, stroke: EDGE, strokeWidth: 1.6 });
+    var nut = h('path', { key: 'nut', d: 'M150,129 L155.2,132 L155.2,138 L150,141 L144.8,138 L144.8,132 Z', fill: '#c4d3dc', stroke: EDGE, strokeWidth: 1.1 });
+    var impellerG = h('g', { key: 'impeller', style: { transformBox: 'fill-box', transformOrigin: 'center' } }, [vaneG, hub, nut]);
 
     /* The shake is carried by a SHAKING RING (casing outline + inner fluid ring) laid over the still body, not by wrapping the
      * body itself: the board's focus outline clones component art and DROPS every element with a running CSS animation, so an
      * animated body group would vanish from the silhouette outline while cavitating. The ring is dropped from the clone and the
      * still body underneath keeps the outline whole. Visually: a doubled, trembling casing edge. */
     var bodyG = h('g', { key: 'rcpBody', 'class': 'rcp-body', 'data-rcp-cav-ring': '1', style: { display: 'none' } }, [
-      h('circle', { key: 'rr1', cx: cx, cy: cy, r: R, fill: 'none', stroke: '#f0a53b', strokeWidth: 2.4, opacity: 0.8 }),
+      h('circle', { key: 'rr1', cx: cx, cy: cy, r: casR, fill: 'none', stroke: '#f0a53b', strokeWidth: 2.4, opacity: 0.8 }),
       h('circle', { key: 'rr2', cx: cx, cy: cy, r: fluidR, fill: 'none', stroke: '#f0a53b', strokeWidth: 1.4, opacity: 0.55 })]);
     // arcs = the cartoon vibration marks (hidden until cavitating)
     function arc(r, a0, a1, key) {
@@ -170,7 +180,7 @@
     // crop the empty left/top margins; a touch more room below when the control panel shows
     var vb = showControls ? '70 55 160 184' : '70 55 160 154';
     var svg = h('svg', { viewBox: vb, style: { width: '100%', height: '100%', overflow: 'visible' } },
-      h('g', { key: 'rcpScene' }, [defs, inletG, outletG, casing, fluidC, impellerG, bodyG, arcsG, ctrl]));
+      h('g', { key: 'rcpScene' }, [defs, inletG, outletG, casing, bolts, fluidC, impellerG, bodyG, arcsG, ctrl]));
 
     var unwatch = env.StdPipe.watchScale(svg, function (s) {
       if (Math.abs(s - sc) / s > 0.015) {
@@ -206,6 +216,8 @@
         var on = spd > 2;
         if (on !== lastOn) {
           lastOn = on;
+          vaneG.setAttribute('fill', on ? VANE_ON : VANE_OFF);
+          hub.setAttribute('fill', on ? HUB_ON : HUB_OFF);
           // gate the connected pipes: no pump flow → no downstream flow animation
           var act = on ? '1' : '0';
           if (portIn) portIn.setAttribute('data-active', act);
