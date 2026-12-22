@@ -875,6 +875,55 @@ function readMenu(page) {
          scrolled > 100 && !!g2 && /^3\./.test(g2.head) && g2.txtTop >= -1, 'scrolled ' + Math.round(scrolled) + ', ' + JSON.stringify(g2));
     })();
 
+    /* ---- 7d. THE LIVE ROW COMES UP FOR A PLAYER WHOSE MOUSE RESTS IN THE LOG (#969, layman pass 2026-12-22, raise power 4e at 1600x1000).
+     * Continue is in the log, so the press leaves the pointer there. The plant is frozen, the rows are met one at a time, a broadcast each.
+     * INJECTION-PROVEN: `pointerBusyIn(log)` -> `pointerInside(log)` in cklFollowLive -> the first red; `livePend = false` dropped from the scroll
+     * listener -> the second red; the pointer test removed (`|| pointerBusyIn(log)`) -> the third red; `floor` -> `gr.bottom` -> the fourth red; `mid` back to
+     * both edges of the view (`top <= log.scrollTop + 4 && ...`) -> the first red, for a reader who had scrolled to the panel's top. */
+    await (async function () {
+      await page.goto(url + '&dev=1', { waitUntil: 'load' });
+      var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1600, height: 1000 });
+      await page.waitForTimeout(1200);
+      await page.click('[data-mmode="walkthroughs"]'); await page.waitForTimeout(400);
+      await page.click('[data-wtstart="pwr_raise_power"]'); await page.waitForTimeout(800);
+      await page.evaluate(function () { RD.__dev.service().attentionStops = false; });
+      await page.waitForSelector('.ckl-step.ckl-active', { timeout: 20000 });
+      var push = function (n, k) { return page.evaluate(function (a) {
+        var svc = RD.__dev.service(); if (svc.pause) svc.pause(); else svc.running = false;
+        var c = svc.instructor.checklist; for (var i = 0; i < a.n - 1; i++) c.done[i] = true; c.idx = a.n - 1; c.catchUp = false;
+        if (a.k != null) c.accsState = c.proc.steps[a.n - 1].accs.map(function (e, i) { return { streak: 0, met: i < a.k, obs: null, graded_by: null, bag: null, implied: false, overtaken: false, otStreak: 0, voided: null }; });
+        svc._broadcast(svc._assembleWithInstructor()); }, { n: n, k: k }); };
+      var where = function () { return page.evaluate(function () {
+        var log = document.querySelector('#cklRun .ckl-log'), a = log.querySelector('.ckl-active'), ack = a.querySelector('.ckl-ack-row').getBoundingClientRect();
+        var live = [].filter.call(a.querySelectorAll('.ckl-crit'), function (r) { return !r.classList.contains('ckl-crit-met') && !r.classList.contains('ckl-crit-wait'); })[0];
+        var g = log.getBoundingClientRect(), r = live && live.getBoundingClientRect(), tl = live && live.nextElementSibling;
+        var end = tl && tl.classList.contains('ckl-crit-tail') ? tl.getBoundingClientRect().bottom : r ? r.bottom : 0;
+        return { st: Math.round(log.scrollTop), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - Math.min(g.bottom, ack.top)), tail: Math.round(end - Math.min(g.bottom, ack.top)), x: g.left + g.width / 2, y: g.top + g.height / 2 };
+      }); };
+      var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[3].accs.findIndex(function (e) { return /Bring ΔREF back/.test(e.ask || ''); }); });
+      var on = function (w) { return w.top >= -1 && w.bot <= 1; };
+      await page.mouse.move(5, 5);
+      await push(4, K - 1); await page.waitForTimeout(500);
+      var w0 = await where();
+      /* the reader first: the wheel turns in the log as the row before it ticks */
+      await page.mouse.move(w0.x, w0.y); await push(4, K); await page.waitForTimeout(700);
+      var w1 = await where();
+      await page.mouse.wheel(0, -40); await page.waitForTimeout(400); var w2 = await where();
+      for (var i = 0; i < 14; i++) { await page.waitForTimeout(500); await push(4, K); }
+      var w3 = await where();
+      /* and the player who only watches: the pointer lies where Continue was, and does not move */
+      await push(4, K - 1); await page.mouse.move(5, 5); await page.waitForTimeout(300);
+      await page.evaluate(function () { document.querySelector('#cklRun .ckl-log').scrollTop = 0; }); await page.waitForTimeout(300);
+      await page.mouse.move(w0.x, w0.y); await push(4, K); await page.waitForTimeout(500); var w4 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K); }
+      var w5 = await where();
+      ck('#969: raise power 4, the mouse left in the log and not moved: the live row "Bring ΔREF back" is brought up within 7 s', !on(w4) && on(w5), 'at the tick ' + JSON.stringify(w4) + '; then ' + JSON.stringify(w5));
+      ck('...but a reader who scrolls after the tick is left where they are', w3.st === w2.st && !on(w3), JSON.stringify([w2, w3]));
+      ck('...and nothing moves under a mouse that has just moved in the log', w1.st === w0.st && !on(w1), JSON.stringify([w0, w1]));
+      ck('...and the row\'s note ends above the pinned Continue row, not under it', w5.tail <= 1 || w5.top <= 5, JSON.stringify(w5));
+      if (vp0) await page.setViewportSize(vp0);
+    })();
+
     /* ---- 8. AN OUT-OF-TURN PRESS SAYS WHY (#759) ---------------------------------------
      * *(OWNER RULING, 2026-09-15: "Fix the text AND say why")*.
      *

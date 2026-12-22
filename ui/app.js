@@ -5678,13 +5678,38 @@
   var lastPtr = null;
   function pointerInside(el) {
     if (!lastPtr) {
-      document.addEventListener('pointermove', function (e) { lastPtr = { x: e.clientX, y: e.clientY }; }, true);
-      lastPtr = { x: -1, y: -1 };
+      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now() }; };
+      ['pointermove', 'pointerdown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, seen, { capture: true, passive: true }); });
+      lastPtr = { x: -1, y: -1, t: 0 };
       return false;
     }
     if (!el || lastPtr.x < 0) return false;
     var r = el.getBoundingClientRect();
     return lastPtr.x >= r.left && lastPtr.x <= r.right && lastPtr.y >= r.top && lastPtr.y <= r.bottom;
+  }
+  /* A POINTER AT REST IS NOT A READER AT WORK (#969). Continue is in the log, so the press leaves the pointer there; a player who then only watches
+   * never moves it, and "pointer in the log" alone held the live row off the screen for the rest of the step. */
+  var CKL_REST_MS = 5000;
+  function pointerBusyIn(el) { return pointerInside(el) && Date.now() - (lastPtr.t || 0) < CKL_REST_MS; }
+  /* When the live row (the `.ckl-crit` neither met nor waiting) CHANGES inside the same step, scroll the least distance that shows it with its
+   * tail, above the pinned Continue row (MEASURED 57 px of 4e's note sat under it at 1600x1000). Never for a reader who scrolled the step out of
+   * view. While the pointer is being moved or wheeled in the log the scroll is held (`livePend`) and made when it leaves or rests, unless they
+   * scroll meanwhile: before #969 it was dropped, and nothing brought 4e up (row at 839 to 1161 on a floor of 931). */
+  function cklFollowLive(log, ck, quiet) {
+    var a = log.querySelector('.ckl-active'), rs = a ? a.querySelectorAll('.ckl-crit') : [], liveEl = null;
+    for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) { liveEl = rs[q]; break; } }
+    var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) : null;
+    if (cklState.liveKey !== liveKey) cklState.livePend = !!liveEl && !quiet;
+    cklState.liveKey = liveKey;
+    if (quiet || !liveEl || ck.complete || cklState.userScrolled) { cklState.livePend = false; return; }
+    if (!cklState.livePend || pointerBusyIn(log)) return;
+    cklState.livePend = false;
+    var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect(), ack = a.querySelector('.ckl-ack-row');
+    var lb = (tl && tl.classList.contains('ckl-crit-tail')) ? tl.getBoundingClientRect().bottom : lr.bottom;
+    var floor = ack ? Math.min(gr.bottom, ack.getBoundingClientRect().top) : gr.bottom, was = log.scrollTop;
+    if (lb > floor) log.scrollTop = was + Math.min(Math.ceil(lb - floor) + 4, Math.max(0, Math.floor(lr.top - gr.top)));
+    else if (lr.top < gr.top) log.scrollTop = was - Math.ceil(gr.top - lr.top) - 4;
+    cklState.ownTop = log.scrollTop;
   }
   /* WHICH ELEMENT ACTUALLY SCROLLS THE CHECKLIST. Not always `#cklLog`: since #605 gave the log
    * the full column height it is a plain block in chat-mode and `#instrLog` around it is the
@@ -6297,7 +6322,11 @@
        * stop moves it, which is a handful of times in a whole leg. */
       (s && s.metadata && s.metadata.time_acceleration) || 1,
       cklState.view].join('|');
-    if (key === cklState.key) { cklPairPanel(s, ck, pr); return; }
+    if (key === cklState.key) {
+      cklPairPanel(s, ck, pr);
+      if (cklState.livePend) { var logP = cklScroller(); if (logP) cklFollowLive(logP, ck, false); }
+      return;
+    }
     var firstBuild = !cklState.key;
     cklState.key = key;
     /* ONE STEP AT A TIME *(OWNER, 2026-09-08, #660 items 15-16)*: the card is the current step
@@ -7145,6 +7174,7 @@
         log.addEventListener('scroll', function () {
           cklMoreCue(log);                           /* #818: before the early return, every scroll */
           if (cklAutoScroll) return;                 /* our write, not theirs */
+          if (Math.abs(log.scrollTop - (cklState.ownTop == null ? -9 : cklState.ownTop)) > 2) cklState.livePend = false;   /* they chose where to look */
           var act = cklActiveRow(log);
           if (!act) { cklState.userScrolled = true; return; }
           /* Back at the active step = back in step with the checklist; let it drive again. */
@@ -7153,8 +7183,11 @@
            * active step" means the view lies inside it (#653 pass 3: the full-visibility test
            * alone read every scroll of step 9 — the app's own included — as the reader leaving,
            * which disarmed the Continue scroll below). */
+          /* ...and "inside it" is the middle of the view, not both edges (#969): the step starts 42 px down the panel, so a reader who scrolled
+           * to the very top counted as gone, and the live row was never brought up again in that step. */
+          var mid = log.scrollTop + log.clientHeight / 2;
           var visible = act.offsetHeight > log.clientHeight
-            ? top <= log.scrollTop + 4 && top + act.offsetHeight >= log.scrollTop + log.clientHeight - 4
+            ? top <= mid && top + act.offsetHeight >= mid
             : top >= log.scrollTop - 4 && top + act.offsetHeight <= log.scrollTop + log.clientHeight + 4;
           cklState.userScrolled = !visible;
         }, { passive: true });
@@ -7243,25 +7276,11 @@
           }
         }
       }
-      /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1). A step taller than the log opens at its top and its
-       * Continue is brought up when ready (above), but nothing followed the rows in between: raise power 4 (11 rows) left 4f-4h
-       * below the fold for about 12 plant-minutes. When the live row (the `.ckl-crit` neither met nor waiting) CHANGES inside
-       * the same step, scroll the least distance that shows it with its tail -- never on the advance itself (the step opens at
-       * its top), never for a reader who scrolled away or whose pointer is in the log. */
-      var liveEl = null;
-      (function () { var a = log.querySelector('.ckl-active'); if (!a) return;
-        var rs = a.querySelectorAll('.ckl-crit');
-        for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) { liveEl = rs[q]; break; } } })();
-      var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) : null;
-      if (liveEl && !ck.complete && !advanced && !firstBuild && cklState.liveKey !== liveKey && !cklState.userScrolled && !pointerInside(log)) {
-        var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect();
-        var lb = (tl && tl.classList.contains('ckl-crit-tail')) ? tl.getBoundingClientRect().bottom : lr.bottom;
-        if (lb > gr.bottom) log.scrollTop = log.scrollTop + Math.min(Math.ceil(lb - gr.bottom) + 4, Math.max(0, Math.floor(lr.top - gr.top)));
-        else if (lr.top < gr.top) log.scrollTop = log.scrollTop - Math.ceil(gr.top - lr.top) - 4;
-      }
-      cklState.liveKey = liveKey;
+      /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1): `cklFollowLive`. Never on the advance itself (the step opens at its top). */
+      cklFollowLive(log, ck, advanced || firstBuild);
       cklState.readyStep = (!!ck.awaiting_ack && !ck.complete) ? ck.step_index : null;
       /* The scroll event is asynchronous, so the guard has to outlive this frame. */
+      cklState.ownTop = log.scrollTop;               /* ...and the late event for our own write is known by its position */
       setTimeout(function () { cklAutoScroll = false; }, 0);
     }
     /* Stay on the Checklists tab (#607 item 6). startChecklist selects it; this path
