@@ -84,6 +84,8 @@
     drainEl = R(447, 347, 16, 15, INNER); C.push(drainEl);
     steamRect = h('rect', { key: 'steam', x: innerL, y: innerTop, width: innerR - innerL, height: 0, fill: 'url(#' + gid + 'SteamGrad)', opacity: 0.45, clipPath: 'url(#' + gid + 'InnerClip)' });
     C.push(steamRect);
+    // the way in from the turbine, over the water box: always above the highest water line, so it is always steam
+    C.push(h('rect', { 'data-role': 'exhaust-inlet', x: innerR, y: innerTop, width: 36, height: 11, fill: 'url(#' + gid + 'SteamGrad)', opacity: 0.45, clipPath: 'url(#' + gid + 'InnerClip)' }));
 
     /* THE COOLING WATER. In at the lower half of the water box, left through the lower pass, round the return box, back
      * through the upper pass and out. One line of dashes per pass, drawn the way it runs. */
