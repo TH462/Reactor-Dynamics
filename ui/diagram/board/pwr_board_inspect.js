@@ -1157,7 +1157,7 @@
       'Turns turbine steam back to water under vacuum. The scale is the hotwell level, 0 to 100 %; below about 5 % the feed pumps lose suction.',
       'The vacuum is what makes the turbine efficient: the lower the backpressure, the more work the ' +
       'steam does. Warmer circulating water means less vacuum and fewer MWe from the same steam. Losing vacuum trips the turbine. The water collects in the hotwell at the bottom, which main feed draws from. ' +
-      'The NORM bracket is the band between the hotwell low and high alarms. Level falls when steam leaves the plant ' +
+      'The bracket on the scale is the normal band, between the hotwell low and high alarms. Level falls when steam leaves the plant ' +
       'instead of coming back: the safeties, the atmospheric dump or a break. Empty, it stops main feed.', CI, '13.0'),
     imrqzuhzre3: e('Condenser Vacuum',
       'Condenser vacuum — turbine backpressure.',

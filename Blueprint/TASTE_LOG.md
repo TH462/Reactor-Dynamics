@@ -18,6 +18,7 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-22 | The gauntlet review's three questions: NORM on the condenser scale, NR on the steam generator scale, the simplified board's turbine under its card | "Drop norm" / "Leave it" / "Shrink to fit" | A word that collides goes; a word that only looks obscure can stay; nothing hides behind a card. |
 | 2026-12-22 | The time warp demo: a white dashed frame whose dashes grow and speed up from 5x to 3600x | His idea: "it could be dashed and the dashes could get bigger and move faster the faster the time warp is going". On seeing it: "The wharf dashes look great, but could you make them gray so that they don't distract quite as much?" | Motion carries the message; the colour stays quiet. |
 | 2026-12-22 | The opaque dark plate behind the two readings inside the steam generator | "Can you lower the capacity on the black so that you can see the water level behind it but still read the numbers clearly?" | A backing must not hide the thing it sits on: half clear, with a dark edge on the digits. |
 | 2026-12-22 | The redrawn pumps, outlet leaving from the centre line | "can you adjust them so that the outlet comes out tangently from the casing of the pump like they do in a real centrifugal pump?" and "Also show the flow inside the flanges of the pump as well" | Equipment must look like the real machine, and flow must be unbroken through it. |

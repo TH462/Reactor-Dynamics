@@ -164,7 +164,7 @@ function gradeHotwell(at, h, full) {
   ck(at + 'the NORM bracket sits at the HOTWELL LVL LO and HI setpoints, which are the engine\'s own band',
     [0, 1].every(function (i) { return h.want[i] > 0 && h.band[i] === h.want[i] && Math.abs(h.engine[i] - h.want[i]) < 0.01 && Math.abs(h.drawnBand[i] - h.want[i]) <= 1.5; }), JSON.stringify([h.band, h.want, h.engine, h.drawnBand]));
   ck(at + 'the tubes are clear of the water at normal level and of the whole normal band', h.tubes === 3 && h.tubeGap >= 3 && h.bandGap >= 1, JSON.stringify([h.tubes, h.tubeGap, h.bandGap]));
-  ck(at + 'the scale is drawn over the water, its words apart' + (full ? ', below the vacuum reading' : ''), h.over && !h.clash.length && h.words === '100 58 NORM 44 0' && (!full || h.vacClear >= 1), JSON.stringify([h.over, h.words, h.clash, h.vacClear]));
+  ck(at + 'the scale is drawn over the water, its words apart' + (full ? ', below the vacuum reading' : ''), h.over && !h.clash.length && h.words === '100 58 44 0' && (!full || h.vacClear >= 1), JSON.stringify([h.over, h.words, h.clash, h.vacClear]));
 }
 (async function () {
   var server = await serve(), base = 'http://127.0.0.1:' + server.address().port + '/ui/shell.html?engine=pwr2&dev=1';
