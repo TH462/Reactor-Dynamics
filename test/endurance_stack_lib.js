@@ -114,7 +114,9 @@ function ride(ic) {
     if (s.rps_state && s.rps_state.scrammed && !trip) trip = (s.rps_state.last_trip_reason || '?') + ' at ' + (svc.simTime / 3600).toFixed(2) + ' h';
     prtMax = Math.max(prtMax, PSI(s.true_state.prt_pressure_mpa));
     (s.alarms || []).forEach(function (a) {
-      if (a.state !== 'clear' && !alarms[a.id]) alarms[a.id] = { priority: a.priority, at: svc.simTime / 3600 };
+      if (a.state !== 'clear' && !alarms[a.id]) alarms[a.id] = { priority: a.priority, at: svc.simTime / 3600, count: 0, on: false };
+      var rec = alarms[a.id], lit = a.state !== 'clear' && !a.cleared;
+      if (rec) { if (lit && !rec.on) rec.count++; rec.on = lit; }
     });
   }
   scan(); sample(); next = 300;
@@ -219,6 +221,9 @@ var CONDITIONS = {
     ckQuiet(ic, r, ['low_tavg']);
     var at = r.alarms.low_tavg ? r.alarms.low_tavg.at : NaN;
     ck(ic + '.low-tavg-time', 'FINDING: LO TAVG warns between 3 and 7 h on an untouched plant', at >= 3 && at <= 7, at.toFixed(2) + ' h');
+    /* 6 / 8 / 16 activations (seeds 99 / 42 / 7) with no reset differential; 1 on each with 1 degF */
+    var n = r.alarms.low_tavg ? r.alarms.low_tavg.count : 0;
+    ck(ic + '.low-tavg-once', 'LO TAVG comes in once as Tavg walks through it, not once per noise crossing', n === 1, n + ' activation(s)');
     ckWalk(ic, r, 'tavg', 'rate', -5.5, -3.0);
     ckWalk(ic, r, 'tavg', 'move', -125, -85);
     ckWalk(ic, r, 'sgp', 'rate', -25, -14);

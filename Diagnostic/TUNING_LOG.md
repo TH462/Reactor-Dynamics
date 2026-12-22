@@ -37,6 +37,9 @@ New `run_pwr2_endurance_stack{,_b,_c}` (suite `test/endurance_stack_lib.js`): Si
 - **FINDING low_power** (xenon-free start): Tavg 550.3 to 441.5 °F (287.9 to 227.5 °C), steam pressure 1001 to 365 psi (6.90 to 2.52 MPa), power steady 9.5 %. LO TAVG at 4.6 h, then flickers (8-16 activations a day at 6 s sampling). No trip. The issue's -1.0 °F/hr is now -5.2 °F/hr (-2.9 °C/hr) at the steepest.
 - **FINDING hot_shutdown**: -0.71 °F/hr (-0.39 °C/hr), 250 to 232 °F (121 to 111 °C); pressure -1.4 to -1.5 psi/hr (-0.01 MPa/hr). **cold_shutdown**: pressure -2.1 to -2.4 psi/hr (-0.016 MPa/hr), 363 to 305-311 psia (2.50 to 2.10-2.14 MPa); Tavg +0.03 °F/hr. Status alarms only.
 - **FINDING load follow**: rods untouched, 100 to 70 to 100 MWe follows. LOAD 50 does not: power parks at 63 %, SG safeties lift at 13 min and stay open, condensate tank empties, `sg_lolo_level` trip at 64 min. No alarm names the open safety. PWR2 has no automatic rod control (channels: `boron_conc`, `afw_level`). A scripted operator holding Tavg on program with the rod switch follows 100-50-100 cleanly.
+- **Critic round 1 (coordinator's fixes).** MEDIUM: `follows()` compared MWe with the plant's own load target, so both load-follow checks passed with every load command swallowed (100 -> 100 -> 100). Now graded on the LOAD the script asked for; `RD_ENDUR_INJECT=noload` turns all four red. The hands-off trip is asserted by name (`sg_lolo_level`).
+- **Low-power cooling is xenon, proved:** 8 h with iodine and xenon frozen holds 550.2 °F (287.9 °C); live, 514.4 °F (268.0 °C). Already documented (Manual Ch 12, #884).
+- **LO TAVG had no reset differential** (sigma 0.27 °F (0.15 °C), walk about 5 °F/hr (2.8 °C/hr)): 6 / 8 / 16 activations, seeds 99 / 42 / 7. With 1 °F (0.56 °C): 1 on each.
 
 ## Session log — 2026-12-21-develop-n (#957: why the Three Mile Island start runs slow)
 
