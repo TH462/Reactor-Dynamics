@@ -432,7 +432,7 @@
     reactorVessel: e('Reactor Vessel',
       'The core, its control rods and the coolant flowing through them.',
       'Coolant enters cold, is heated by fission and decay in the fuel, and leaves through the hot ' +
-      'leg to the steam generator. The art is live: rod banks move with their groups, the water ' +
+      'leg to the steam generator. The art is live: rod banks move with their groups (cyan for control, steel for shutdown; the two control rods leave one after the other, as a real plant\'s banks do), the water ' +
       'colour tracks leg temperatures, and bubbles appear when the core actually voids. Decay heat ' +
       'continues after a trip — a shut-down reactor still needs a heat sink.', CI, '4.0'),
     imrzl4b7g9m: e('Reactor Power',

@@ -2502,7 +2502,7 @@
           return [].map.call(rv.querySelectorAll('[data-role="rv-upflow"]'), function (e) { return +e.getAttribute('stroke-width'); });
         }
         var fOut = flowW(100), fIn = flowW(0);
-        ck('vessel: the upflow between the bundles shows past an inserted 10 px absorber', fOut.length === 2 && fIn.every(function (w) { return w >= 12; }) && fOut.every(function (w) { return w < 8; }), fOut + ' / ' + fIn);
+        ck('vessel: the upflow between the bundles shows past an inserted 10 px absorber', fOut.length === 4 && fIn.every(function (w) { return w >= 12; }) && fOut.every(function (w) { return w < 8; }), fOut + ' / ' + fIn);
 
         // 15c. the control rods (owner, 2026-12-22): each one piece from its drive to the core, and its travel is the indication
         function rodsAt(ctl, sd) {
@@ -2528,8 +2528,8 @@
         var rodBad = []; rodG.forEach(function (r, i) { r.forEach(function (q, k) { if (q.bad) rodBad.push(rodP[i].join('/') + ' rod ' + (k + 1) + ': ' + q.bad); }); });
         ck('vessel: four rods, each one unbroken piece from its drive housing to its foot in the gap between the bundles, at every position', rodG.every(function (r) { return r.length === 4; }) && !rodBad.length, rodBad.slice(0, 4).join('; '));
         var pinT = boxOf(pin), rodOff = [];
-        rodG.forEach(function (r, i) { r.forEach(function (q) { var w = rodP[i][q.bank === 'control' ? 0 : 1], want = 454 - 1.78 * w; if (Math.abs(q.foot - want) > 0.6 || Math.abs(q.top - (166 - 1.78 * w)) > 0.6) rodOff.push(q.bank + ' ' + w + ' %: ' + q.top.toFixed(1) + '-' + q.foot.toFixed(1)); }); });
-        ck('vessel: a rod\'s foot is at the foot of the fuel fully in and clear of it fully out, 1.78 per %, and its lit top moves by the same amount',
+        rodG.forEach(function (r, i) { r.forEach(function (q, k) { var w = rodP[i][q.bank === 'control' ? 0 : 1], g = 131 / 231; if (q.bank === 'control') w = Math.max(0, Math.min(100, w * (1 + g) - (k % 2 ? 100 * g : 0))); var want = 454 - 1.78 * w; if (Math.abs(q.foot - want) > 0.6 || Math.abs(q.top - (166 - 1.78 * w)) > 0.6) rodOff.push(q.bank + ' ' + w + ' %: ' + q.top.toFixed(1) + '-' + q.foot.toFixed(1)); }); });
+        ck('vessel: a rod\'s foot is at the foot of the fuel fully in and clear of it fully out, 1.78 per %, and its lit top moves by the same amount; the second control rod leaves when the first is 131 of 231 steps out',
           !rodOff.length && rodG[0][0].foot > pinT.y1 && rodG[4][0].foot < pinT.y0, rodOff.slice(0, 4).join('; '));
         var ra = rodsAt(20, 80), rb2 = rodsAt(60, 80), rc = rodsAt(60, 30);
         function feet(r, b) { return r.filter(function (q) { return q.bank === b; }).map(function (q) { return q.foot.toFixed(1); }).join(); }

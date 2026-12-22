@@ -48,10 +48,17 @@
   /* A ROD (drawn fully in): the lit drive rod from driveTop down to the core's top, then the absorber down to its foot. Travel is
    * coreH, one for one, so fully out the foot is at coreTop and the drive rod's top stands coreH higher, just inside the window. */
   var driveTop = 166, winTop = -15, housBot = 177;
+  /* THE CONTROL PAIR IS STAGGERED (owner, 2026-12-22: "Should we stagger the control rods"). The board's 627 steps are the count of
+   * a four-bank overlap program: each bank is released when the one before it is 131 of 231 steps out (WTSM 8.1 8.1.5.4,
+   * ML11223A252; pwr2_kinetics.js). Two rods stand for the four banks, so the second is released at 131/231 of the first. The
+   * plant still has ONE control bank: this is only how its position is drawn. The shutdown pair moves together. */
+  var STAGGER = 131 / 231;
+  function leadFrac(w) { return clamp(w * (1 + STAGGER), 0, 1); }
+  function followFrac(w) { return clamp(w * (1 + STAGGER) - STAGGER, 0, 1); }
   var hotresFullTop = 160, hotresFullH = coreTop - hotresFullTop; // 116
   var legGapTop = 203, legGapBot = 226;
   var fuelXs = [196, 238, 280, 322, 364];              // fuel-bundle x centers (5)
-  var ctrlXs = [217, 259, 301, 343];                    // control-rod x centers, 2 per bank (4)
+  var ctrlXs = [217, 259, 301, 343];                    // rod x centers: control, shutdown, control, shutdown
   var PIN_DX = [-7.9, 0, 7.9], PIN_W = 7, pinTop = 280, pinBot = 452, pinH = pinBot - pinTop;
   /* THE WATER LINE'S TWO SPANS: the plenum drains down to the top of the fuel, and the uncovered share of the core (0 to 1)
    * runs over the drawn pins, pinTop to pinBot, so the line leaves the fuel exactly when the core is dry. */
@@ -157,29 +164,29 @@
      * updates glide" — but rods move continuously during a startup and under automatic rod control, so the transition was
      * restarted by every broadcast and never idle. See std_pipe.js's tickAnimations comment for the rule and the measurement. */
     function rodGroup(bank, xs) {
-      var gapL = xs[0] + 9, gapW = xs[1] - xs[0] - 18;
-      var els = [box(gapL, -8, gapW, 50, PLATE, 1.4, 0)].concat([1, 13, 25].map(function (y) {   // the coil yoke between the two housings, clear of the head
-        return h('rect', { x: gapL + 5, y: y, width: gapW - 10, height: 8, rx: 1, fill: '#2c3b46' });
-      }));
+      /* the shutdown rods wear pale steel, the control rods the lit cyan: the two kinds stand in turn across the core *(OWNER,
+       * 2026-12-22: "Instead of the pair bundled we could do control, shutdown, control , shutdown")*, so colour says which is which */
+      var els = [], C = bank === 'control' ? ['#2fa9c0', '#a5ecf7', '#c8f8ff'] : ['#8496a2', '#d5dfe5', '#f2f6f8'];
       xs.forEach(function (x) {   // housing: cap (short: the NUC INSTR card's border is just above), body, window
         els.push(box(x - 5, -26, 10, 8, STEEL, 1.2, 2), box(x - 10, -20, 20, housBot + 20, 'url(#' + gid + 'House' + x + ')', 1.4, 3.5),
+          box(x - 13, 2, 26, 8, PLATE, 1.2, 1), box(x - 13, 16, 26, 8, PLATE, 1.2, 1), box(x - 13, 30, 26, 8, PLATE, 1.2, 1),   // the drive's coils, clear of the head
           h('rect', { 'data-role': 'rv-rod-window', x: x - 6.5, y: winTop, width: 13, height: housBot - 5 - winTop, rx: 2, fill: '#22323d', stroke: EDGE, strokeWidth: 1 }));
       });
-      var mv = h('g', { 'data-role': 'rv-rods', 'data-bank': bank }, xs.map(function (x) {
-        return [
+      var mv = xs.map(function (x) {
+        return h('g', { 'data-role': 'rv-rod' }, [
           h('rect', { 'data-role': 'rv-absorber', x: x - 5, y: coreTop, width: 10, height: coreH, rx: 1.5, fill: '#0a1016', stroke: '#a3b6c2', strokeWidth: 1 }),
           h('rect', { x: x - 2.6, y: coreTop + 4, width: 1.8, height: coreH - 12, fill: '#465c6b' }),
           box(x - 5, coreBot - 6, 10, 6, '#7deeff', 0.8, 1),
-          h('rect', { 'data-role': 'rv-drive-rod', x: x - 4, y: driveTop, width: 8, height: coreTop - driveTop, rx: 1, fill: '#2fa9c0', stroke: EDGE, strokeWidth: 1 }),
-          h('rect', { x: x - 2.8, y: driveTop + 2, width: 2.6, height: coreTop - driveTop - 6, fill: '#a5ecf7' }),
-          box(x - 5.5, coreTop - 4, 11, 7, CUTHI, 0.9, 1), box(x - 5.5, driveTop - 2, 11, 8, '#c8f8ff', 1, 1.5)];
-      }));
-      els.push(mv);
-      return { el: h('g', null, els), setW: function (w) { mv.style.transform = 'translate(0px,' + (-w * coreH).toFixed(2) + 'px)'; } };
+          h('rect', { 'data-role': 'rv-drive-rod', x: x - 4, y: driveTop, width: 8, height: coreTop - driveTop, rx: 1, fill: C[0], stroke: EDGE, strokeWidth: 1 }),
+          h('rect', { x: x - 2.8, y: driveTop + 2, width: 2.6, height: coreTop - driveTop - 6, fill: C[1] }),
+          box(x - 5.5, coreTop - 4, 11, 7, CUTHI, 0.9, 1), box(x - 5.5, driveTop - 2, 11, 8, C[2], 1, 1.5)]);
+      });
+      els.push(h('g', { 'data-role': 'rv-rods', 'data-bank': bank }, mv));
+      return { el: h('g', null, els), setW: function (a, b) { [a, b].forEach(function (w, i) { mv[i].style.transform = 'translate(0px,' + (-w * coreH).toFixed(2) + 'px)'; }); } };
     }
 
-    var bankA = rodGroup('control', ctrlXs.slice(0, 2));
-    var bankB = rodGroup('shutdown', ctrlXs.slice(2));
+    var bankA = rodGroup('control', [ctrlXs[0], ctrlXs[2]]);
+    var bankB = rodGroup('shutdown', [ctrlXs[1], ctrlXs[3]]);
 
     // ---- vessel scene, in paint order ----
     var svgKids = [defs];
@@ -221,10 +228,10 @@
     svgKids.push(R.froth = h('g', { clipPath: 'url(#' + ids.coreClip + ')', 'data-rv-froth': '1', display: 'none' },
       R.frothRect = h('rect', { x: coreL, y: coreTop, width: coreW, height: coreH, fill: '#bdf2e2', opacity: 0.86 }), foam));
     // core channel water, clipped to the (dynamic) core pool level
-    // the upflow between the bundles, one path per rod bank (dash period 24, the keyframe's own travel)
-    R.upflow = [ctrlXs.slice(0, 2), ctrlXs.slice(2)].map(function (xs) {
+    // the upflow between the bundles, one path per rod, in ctrlXs order (dash period 24, the keyframe's own travel)
+    R.upflow = ctrlXs.map(function (x) {
       return h('path', { 'data-role': 'rv-upflow',
-        d: xs.map(function (x) { return 'M' + x + ',' + (poolBot - 12) + ' V' + (poolTop + 3); }).join(' '),
+        d: 'M' + x + ',' + (poolBot - 12) + ' V' + (poolTop + 3),
         fill: 'none', stroke: 'url(#' + ids.cdash + ')', style: { animation: 'flowmove 1.5s linear infinite' }
       });
     });
@@ -308,12 +315,13 @@
     }
 
     function applyRods(force) {
-      if (force || last.regFrac !== st.regFrac) { last.regFrac = st.regFrac; bankA.setW(st.regFrac); streaks(0, st.regFrac < 0.5); }
-      if (force || last.shutFrac !== st.shutFrac) { last.shutFrac = st.shutFrac; bankB.setW(st.shutFrac); streaks(1, st.shutFrac < 0.5); }
+      if (force || last.regFrac !== st.regFrac) { last.regFrac = st.regFrac; var a = leadFrac(st.regFrac), b = followFrac(st.regFrac); bankA.setW(a, b); streaks(0, a < 0.15); streaks(2, b < 0.15); }
+      if (force || last.shutFrac !== st.shutFrac) { last.shutFrac = st.shutFrac; bankB.setW(st.shutFrac, st.shutFrac); streaks(1, st.shutFrac < 0.15); streaks(3, st.shutFrac < 0.15); }
     }
-    /* An inserted absorber stands in the middle of the channel and would hide the 5 px streaks, so a bank more than half
-     * in gets streaks the width of the channel, seen on both sides of it. Written only when it crosses half way. */
-    var wide = [null, null];
+    /* An inserted absorber stands in the middle of the channel and would hide the 5 px streaks, so a rod within 15 % of
+     * the bottom gets streaks the width of the channel, seen on both sides of it. Higher than that, the 5 px streaks show below
+     * its foot, where the wide ones would read as blocks. Written only when it crosses. */
+    var wide = [];
     function streaks(i, w) {
       if (wide[i] === w) return;
       wide[i] = w;
