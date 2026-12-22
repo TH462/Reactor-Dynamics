@@ -1182,7 +1182,7 @@ var MUTATIONS = [
   { id: 'raise_5_caution_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms',
     why: '2026-12-21 cautions sweep: raise power 5\'s ΔREF row without its note -- Pressurizer Level Below Program lights unnamed',
     mutate: function (P) { P.steps[4].accs.forEach(function (e) { if (/Pressurizer Level Below Program/.test(e.note || '')) delete e.note; }); } },
-  /* 2026-12-21 (lane/sgph): raise power 4b's SG PRESS HI sentence removed. MEASURED typical route, step 4: the rods lead LOAD 15 (core 19-20 %),
+  /* 2026-12-21 (lane/sgph): raise power 4f's SG PRESS HI sentence removed. MEASURED typical route, step 4: the rods lead LOAD 15 (core 19-20 %),
    * Tavg 542 -> 561.6 degF against its 552 program, SG PRESS climbs to the ATMOS DUMP's 1040 psig band (ADV 23-30 %) and parks 0.7-2 psi
    * under the 1048.4 psig alarm: closest unlit 0.9 sigma at seeds 42 / 7, LIT at 4242 (+313 s). So the injection carries seed 4242. */
   { id: 'raise_4_sgph_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms', seed: 4242,
@@ -1931,8 +1931,8 @@ function runJob(legId, routeId, mutId, ctx) {
     return false;
   }
   function press(c) {
-    /* HOLLOW FOR A `moves` ROW (raise 4d since 2026-12-10): `met` is hard-wired false below, because the row's own `with` ties it to the
-     * press. The check still bites on a LEVEL row (`raise_no_program_first_4` turns 4d back into one).
+    /* HOLLOW FOR A `moves` ROW (raise 4e since 2026-12-10): `met` is hard-wired false below, because the row's own `with` ties it to the
+     * press. The check still bites on a LEVEL row (`raise_no_program_first_4` turns 4e back into one).
      * `own_row.clear_at` (#870 review M-4): the relation row must still read FALSE when the action that causes it is pressed */
     var OWR = table.own_row;
     if (OWR && OWR.clear_at && cur === OWR.step - 1 && cmdAction(c) === OWR.clear_at && out[cur] && out[cur].own_pre === undefined) {
@@ -2898,7 +2898,7 @@ function runJob(legId, routeId, mutId, ctx) {
         var lq = -1; (c2.accs || []).some(function (r, q) { var e = st2.accs[q] || {}; if (r.met || e.cont) return false;
           if (spec.cool_text && !/ΔREF/.test(e.ask || '')) return false; lq = q; return true; });
         var le2 = (st2.accs || [])[lq], ask2 = (le2 && le2.ask) || '';
-        if (!le2 || le2.cmd || !/ΔREF/.test(ask2) || !/tap (?:WITHDRAW|INSERT)/i.test(ask2) || /Leave the rods/.test(ask2)) return;   /* case-sensitive ON PURPOSE (#962): raise 4d's "Leave the rods alone" is a hands-off row; 4a's lowercase "leave the rods while BORON CHEM falls" still carries an INSERT rule the player works */
+        if (!le2 || le2.cmd || !/ΔREF/.test(ask2) || !/tap (?:WITHDRAW|INSERT)/i.test(ask2) || /Leave the rods/.test(ask2)) return;   /* case-sensitive ON PURPOSE (#962): raise 4e's "Leave the rods alone" is a hands-off row; 4b's lowercase "leave the rods while BORON CHEM falls" still carries an INSERT rule the player works */
         var D2 = drefTile(); if (D2 == null) return;
         /* the card's own thresholds: "tap WITHDRAW when it reads below −A, INSERT above +A" (or only the WITHDRAW half while OUTPUT climbs) */
         var up2 = /until ΔREF reads \+(\d+(?:\.\d+)?) °F/.exec(ask2), bl2 = /below [−-](\d+(?:\.\d+)?)/.exec(ask2), ab2 = /above \+(\d+(?:\.\d+)?)/.exec(ask2), lo2, hi2;
