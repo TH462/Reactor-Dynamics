@@ -357,7 +357,9 @@ if (N >= 2) {
   // CO-LOCATION (2026-10-15, CI run 38685630351): the walkthrough-routes parts each fork 8 children on a
   // 4-core runner; two in one shard timed it out (warp_tier 402 -> 1201 s). run_all's `lanes` weight must keep
   // them apart. Pure function so the check can be proved red on a bad fixture below.
-  var parallelRunners = discovered.filter(function (f) { return /^run_walkthrough_routes/.test(f); });
+  // Part I runs ONE child (its own header says why), so it is an ordinary runner. The check below holds it to that.
+  var ONE_CHILD = 'run_walkthrough_routes_i.js';
+  var parallelRunners = discovered.filter(function (f) { return /^run_walkthrough_routes/.test(f) && f !== ONE_CHILD; });
   global.__colocated = function (lists) {
     return lists.map(function (m, i) {
       var n = m.filter(function (f) { return parallelRunners.indexOf(f) >= 0; });
@@ -416,7 +418,7 @@ if (N >= 2) {
   /* THE FORK-CAP SET (2026-12-17): every runner run_all hands RD_FORK_JOBS (a `lanes` > 1 entry) -- the routes parts
    * and run_pwr2_simplified, whose 72 mutation children all started at once until CI shard 2 died of memory three
    * times (21.4 GB tree on a 16 GB runner). Co-location above stays the routes parts' rule (8-way forkers). */
-  var forkRunners = discovered.filter(function (f) { return /^run_walkthrough_routes/.test(f) || f === 'run_pwr2_simplified.js' || f === 'run_pwr2_simplified_b.js' || f === 'run_pwr2_simplified_c.js'; });
+  var forkRunners = discovered.filter(function (f) { return parallelRunners.indexOf(f) >= 0 || f === 'run_pwr2_simplified.js' || f === 'run_pwr2_simplified_b.js' || f === 'run_pwr2_simplified_c.js'; });
   var capOk = function (outs) {
     var bad = [], seenF = 0;
     outs.forEach(function (o) { var fk = forksOf(o); Object.keys(fk).forEach(function (f) { seenF++; if (fk[f] !== 2) bad.push(f + '=' + fk[f]); }); });
@@ -450,6 +452,13 @@ if (N >= 2) {
   });
   check('SHARDS', 'fork cap', 'each routes part runs the RD_FORK_JOBS it is given (' + readerRes.join(' ') + ')',
     readerRes.length === forkRunners.length && !readerBad.length ? 'the reader honours the env run_all builds' : null);
+  // (1c) THE ONE-CHILD PART: started as run_all starts it (no forks line, so no RD_FORK_JOBS), it must run 1 at a time.
+  var oneEnv = Object.assign({}, process.env); delete oneEnv.RD_FORK_JOBS;
+  var oneM = /(\d+) at a time/.exec(String(cp.spawnSync(process.execPath, [path.join(__dirname, ONE_CHILD), '--route=__ci_shards_none__'],
+    { cwd: ROOT, encoding: 'utf8', env: oneEnv }).stdout || '').replace(/\x1b\[[0-9;]*m/g, ''));
+  var oneListed = ciOuts.some(function (o) { return forksOf(o)[ONE_CHILD] != null; });
+  check('SHARDS', 'fork cap', ONE_CHILD + ' runs ' + (oneM ? oneM[1] : 'null') + ' child at a time and has no forks line',
+    oneM && oneM[1] === '1' && !oneListed ? 'it may share a shard with a multi-process part' : null);
   // (2) the prediction counts ALL of a multi-process runner's lanes: a routes part plus two singles, 1000 s each, is
   // 2000 s on 3 lanes (the part holds two, the singles queue on the third); the SAME times with a single runner in
   // the part's place is 1000 s -- the difference is the lanes, not the table.
