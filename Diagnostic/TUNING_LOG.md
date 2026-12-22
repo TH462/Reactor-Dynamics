@@ -36,6 +36,28 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **Air leak, largest, before / after:** dumps block 276 / 260 s, turbine trip 412 / 384 s; cut to 70 MWe 674 / 626 s; to 50 MWe 1024 / 937 s; cleared at 400 s held before, too late now.
 - **The 30 MWe row of the manual was wrong before this change too:** the reactor trips on low-low steam generator level at 1252 / 1246 s, with the vacuum at 21 inHg (71 kPa). The old "none in 1800 s" does not reproduce.
 
+## Session log — 2026-12-22-develop-e (lane/solve, #929: the refill cure)
+
+- **Built: a break takes the hydrogen of its own leg with the water** (`pwr2_engine.js` `h2Account`). Fuel melt 21 -> 0 of 84; 0.5 / 600 s 0.04 -> 0.31 of rated at 30 min. Numbers, checks and what is still worse than shipped: `PWR2_VALIDATION.md` §142.9.
+- **TRAP: a cure can blind a neighbour's mutation.** Two of 28 in `run_pwr2_ctmt_esf` went blind: with the gas gone, their rides no longer reached the fault. The hydrogen split moved to a ride that still shows it (426 MJ, 70 clean). The outsurge fault moves the level 2.3 points at most in 120 rides now, so its ride mutation also holds the gas back.
+- **TRAP: a "step" has two sizes.** The harness sums a 0.02 s plant step, the ride gate reads one loop solve; a large break takes six of those to a step. 125.7 MJ on one count is 53 on the other. Say which.
+- **TRAP: a mutation caught by one ride can be caught by luck.** Three in `run_pwr2_ctmt_esf` read red here and blind some or all of the time with last-bit noise in the maths library, as GitHub's Linux may have it. Ride a mutation under noise before trusting it; a one-step fixture does not move.
+- **TRAP: a count "by 50 min" is where the ride ended.** "Cooled on 14 of 84" became 27 of 27 at 2 h, on both plants. Ride until the count stops changing, or say what it counts.
+
+## Session log — 2026-12-22-develop-d (lane/solve, #929: option C, and the pressurizer's seat)
+
+- **Decided: the ring solve stays as it is; the pressurizer is repaired.** Numbers: `PWR2_VALIDATION.md` §142.4 and §142.8. The ring on every step is a follow-up.
+- **TRAP: a per-step energy figure can be a price, not a loss.** 137 MJ was surge water leaving the pressurizer, priced at the hot leg's starting enthalpy; the step made under 32. Price water by where it is going.
+- **TRAP: half a repair can look whole on the ride that showed the defect.** With only the insurge half, seeds 9027 and 42 read clean and 9063 still jumped 20 points; with only the outsurge half all three read clean. The unit checks hold the two halves apart; the ride cannot.
+- **TRAP: `while pgrep -f "x"` matches its own command line and never ends.** It cost this lane four hours. Wait on a pid, or chain the jobs.
+
+## Session log — 2026-12-22-develop-c (lane/solve, #929 critic round 2: why a second sub-step moves the answer)
+
+- **No engine change. The 1/8-step ride was the wrong yardstick.** `PWR2_VALIDATION.md` §142.7 has the tables; the way forward is open.
+- **TRAP: two schemes agreeing at a small step can agree on a shared fault.** Below half inventory the plain step's flows alternate about +600 / -400 kg/s every step, at 0.02 s and at 1/32 of it alike. The step size cancels out of the feedback, so refining never removes it. Print consecutive steps before calling a ride converged.
+- **TRAP: a trigger written per step changes meaning with the step.** "10 % in a step" fires less often in shorter steps, so sub-stepping swapped one scheme for the other and looked like convergence.
+- **Two of 36 hydrogen rides freeze with the ring solved on every step below half inventory** (severity 0.7, power back at 900 s, seeds 101 and 303). Start there.
+
 ## Session log — 2026-12-22-develop-b (lane/legs, #878: the pressure-control and SG-level walkthroughs)
 
 - **Pressure control (`pwr_pressure_control`) authored, preview.** Numbers and their seeds: `Blueprint/walkthrough_steps/03c_pressure_control.md`.
@@ -48,6 +70,19 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **Feed left at 450 gpm at half load, never run before:** low-level warning at 9 plant-minutes, low-low trip at 12, seeds 42 / 7 / 123.
 - **TRAP: a settle row that names the new steady value strands anyone who moves the plant again** (critic round 2, 9 of 9 rides at SG level step 5). LOAD lowered one step early settles feed at 500 gpm against a 600 gpm row. Such a row needs an `overtaken` on the quantity that sets the value (LOAD). Capping the earlier row instead was worse: 65 MW typed, feed in hand, reactor trip at 262 s. Row-by-row sweep of both legs: 13 routes and 12 injections in part I.
 - **Standalone legs** are pinned in `run_checklist_pwr2` (`STANDALONE`): no `next`, and no leg names them.
+
+## Session log — 2026-12-22-develop-a (lane/solve, #929: the ring's flows solved inside the step)
+
+- **Built, gated, merged 2026-12-22 on the owner's word.** Numbers, cause and what is left: `PWR2_VALIDATION.md` §142.
+- **TRAP: net energy error rewards cancellation.** Breaks without a blackout went 0.24 -> 0.39 GJ net (older count, signed) while the sum of the steps' errors halved (1.60 -> 0.78). Read both before calling an energy change worse.
+- **Critic round 1.** A duty worked at the START state sends a nearly empty node back and forth between two bodies; work it at the END state, and hand back what was refused. Severity 0.2: 5.6 -> 0.2 GJ.
+- **TRAP: a net energy count can carry another part's error.** Taking the pressurizer's share from its own line gave 3.7 GJ at severity 1.0; the kilograms the nodes really gave up give 0.06. Same rides, both plants.
+- **TRAP: a signed median hides size.** Hydrogen rides "0.15 -> 0.59" were 0.78 -> 0.79 by size. Quote the median size and the maximum.
+- **TRAP: a list ridden for one symptom misses another.** 338 rides, none at severity 0.2 for 20 min. Ride the whole range.
+- **TRAP: a rig's cliff can be the search's, not the plant's.** The smallest-draw search removed the core gate's old cliff and its mutation went blind. The rig is now one node of steam beside water with the ring running backward: 5 t inside the last bracket.
+- **TRAP: a mutation that names several checks was caught by any one.** The #929 rows in `run_pwr2_ctmt_esf` require EVERY named check to go red; that is what showed the first energy bound (1.5 GJ) could not see the defect (1.22).
+- **Cost,** one ride at a time, three each: 13.0 -> 17.4 us a core step on a break alone, 13.2 -> 27.8 with blackout and no feedwater; whole ride 3 and 16 % longer (the figures after critic round 1; the WARP and profile numbers here are from before it). WARP keeps 3600x and its 0.1 s step on a full break, and delivers 355 plant-seconds a second against 402. Profiled on the heaviest hydrogen ride: every ring function together is 7.7 % of the program's time, spread over property reads. No clear saving; left alone.
+- **Starts.** All five, seeds 42 and 7, hands off: every mark, every graded row and the final inventory are unchanged. Large breaks, injection on, water left at 30 min: severity 0.2 46.2 -> 46.9 %, 0.4 9.3-10.1 -> 9.9-10.0, 0.7 14.9-15.9 -> 14.9, 1.0 14.0-14.9 -> 15.6-15.8. Fuel damage with blackout and no auxiliary feedwater at 0.7: 873-877 -> 872-874 s; at 0.15 to 0.45 it comes later, 19.7 -> 20.4-20.8 min at 0.15 and up to 3.1 min later at 0.3 (seed 7, 17.1 -> 20.2).
 
 ## Session log — 2026-12-21-develop-p (lane/db, #856: the Davis-Besse start after the solid-flag change)
 

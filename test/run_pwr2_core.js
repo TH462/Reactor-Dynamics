@@ -314,46 +314,113 @@ function runSuite(C, rec, quiet) {
       rC1.enthalpyClamped + ' node(s) clamped; without the limiter this same fixture drives the ' +
       'node ~150,000 kJ/kg below the liquid floor');
 
-  /* ---- A NODE FILLS NO FASTER THAN WATER CAN REACH IT (#928). A few kilograms of steam, swept by cold water, beside a
-   * reservoir of steam that gives the pressure somewhere to stand. Unlimited, the node lands on liquid and weighs hundreds
-   * of kilograms on 2 kg of inflow. The bound is rebuilt here: own mass + dt x the rate, over the volume. */
-  function fillRig(rate, owed, h0) {
-    var y = C.createSystem({ nodes: [{ id: 'n0', V: 0.3, h: h0 || 2760 }, { id: 'n1', V: 0.05, h: 130 }, { id: 'n2', V: 200, h: 2760 }], P: 0.5 });
-    if (owed) y.nodes[0].owed_kJ = owed;
-    var m0 = 0.3 * VT.rho_from_h(2760, 0.5), g = { flows: owed ? [] : [{ from: 'n1', to: 'n0', mdot: 100 }] };
-    if (rate !== undefined) g.fill_kgs = rate;
-    var r = C.step(y, 0.02, g);
-    return { y: y, r: r, m0: m0, m: 0.3 * VT.rho_from_h(y.nodes[0].h, y.P), h: y.nodes[0].h, owed: y.nodes[0].owed_kJ || 0 };
+  /* ---- THE RING'S FLOWS, SOLVED INSIDE THE STEP (#929). Four nodes in a ring at 73 psia (0.5 MPa): `n1` is 0.8 kg of
+   * steam, `n0` upstream of it cold water, and 100 kg/s runs round. In one 0.02 s step 2 kg of water reaches `n1`. What it
+   * may hold at the end is what it held plus what reached it, and that is asked of the flows the step's own mass
+   * changes imply, not of anything the solve reports. `gas` puts hydrogen in `n2`. */
+  function ringRig(o) {
+    var y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: 0.3, h: 2760 }, { id: 'n2', V: 2, h: 2700 },
+                                     { id: 'n3', V: 20, h: 2760 }], P: 0.5 });
+    if (o.gas) y.gas = { n_kmol: 0.05, order: [2], cap_frac: 0.9, vapourFirst: true };
+    var g = { flows: ringFlows(y, o.mdot === undefined ? 100 : o.mdot), heats: o.heats || {},
+              sources: o.src ? [{ node: 'n0', mdot: o.src, h: 130 }] : [] };
+    if (o.ring !== false) g.ring = { ids: ['n0', 'n1', 'n2', 'n3'], mdot: g.flows[0].mdot };
+    var m0 = y.nodes.map(function (n) { return n.V * VT.rho_from_h(n.h, y.P); }), h0 = y.nodes.map(function (n) { return n.h; });
+    var U0 = C.internalEnergy(y), r = C.step(y, 0.02, g);
+    return { y: y, r: r, m0: m0, h0: h0, dU: C.internalEnergy(y) - U0, miss: C.totalMass(y) - y.M_total,
+             m: y.nodes.map(function (n) { return n.V * VT.rho_from_h(n.h, y.P); }) };
   }
-  var fNo = fillRig(), f0 = fillRig(0), f5 = fillRig(500), f1k = fillRig(1000), fMax = f5.m0 + 10;
-  ckT('a steam node swept by cold water fills no faster than the stated rate (#928)',
-      f5.r.fillBound === 1 && Math.abs(f5.m - fMax) < 0.03 * fMax && fNo.m > 10 * fMax,
-      f5.m.toFixed(1) + ' kg against ' + fMax.toFixed(1) + '; with no rate, ' + fNo.m.toFixed(0) + ' kg');
-  ckT('...and the rate is what sets it', Math.abs((f1k.m - f1k.m0) / (f5.m - f5.m0) - 2) < 0.1,
-      ((f1k.m - f1k.m0) / (f5.m - f5.m0)).toFixed(2) + ' times the fill at twice the rate');
-  ckT('...and with no rate, or a rate of zero, it is not there',
-      fNo.r.fillBound === 0 && f0.h === fNo.h && f0.owed === 0 && fNo.owed === 0, 'landed ' + f0.h.toFixed(1) + ' and ' + fNo.h.toFixed(1) + ' kJ/kg');
-  ckT('...and what it holds back is OWED: all the cooling it did not take', Math.abs(f5.owed / (f5.m0 * (f5.h - 130)) - 1) < 0.1 && f5.owed > 500,
-      f5.owed.toFixed(0) + ' kJ on ' + f5.m0.toFixed(2) + ' kg');
-  var fPay = fillRig(undefined, 200), fIdle = fillRig(undefined, 1e-9), fDeep = fillRig(undefined, 1e6, 400);
-  ckT('...and is paid back in full as soon as it can be, rate or no rate',
-      fPay.owed === 0 && Math.abs((fIdle.h - fPay.h) * fPay.m0 - 200) < 4, ((fIdle.h - fPay.h) * fPay.m0).toFixed(1) + ' kJ taken of 200');
-  ckT('...but never below cold water: the rest stays owed',
-      fDeep.r.enthalpyClamped === 0 && Math.abs(fDeep.h - 42.5) < 2 && fDeep.owed > 8e5 && fDeep.owed < 1e6, fDeep.r.enthalpyClamped + ' clamped, h ' + fDeep.h.toFixed(1) + '; ' + fDeep.owed.toFixed(0) + ' kJ still owed of 1,000,000');
-
-  /* THE DEBT CLOSES THE ENERGY BALANCE. One sealed node of steam, 40 kJ taken out in one step, then left alone. At every step
-   * what it stores, less what it still owes, must be what it began with less the 40 kJ -- while owed and once paid. */
-  var eS = C.createSystem({ nodes: [{ id: 'n0', V: 0.3, h: 2760 }], P: 0.5 }), eNode = eS.nodes[0];
-  function eU() { return 0.3 * VT.rho_from_h(eNode.h, eS.P) * eNode.h - eS.P * 1000 * 0.3 - (eNode.owed_kJ || 0); }
-  var eU0 = eU(), eWorst = 0, eTop = 0, ePaid = 0;
-  for (var ke = 0; ke < 400; ke++) {
-    C.step(eS, 0.02, { fill_kgs: 1, heats: ke ? {} : { n0: -2000 } });
-    eTop = Math.max(eTop, eNode.owed_kJ || 0);
-    eWorst = Math.max(eWorst, Math.abs(eU0 - 40 - eU()));
-    if (!ePaid && eTop && !eNode.owed_kJ) ePaid = ke;
+  var rOn = ringRig({}), rOff = ringRig({ ring: false }), rGas = ringRig({ gas: true });
+  ckT('a few kilograms of steam swept by water: the pressure stands, where the flows held a step old drop it (#929)',
+      rOn.r.ringSolved && Math.abs(rOff.r.dP) > 5 * Math.abs(rOn.r.dP),
+      (rOn.r.dP * 145.04).toFixed(2) + ' psi with the ring solved, ' + (rOff.r.dP * 145.04).toFixed(2) + ' without');
+  /* ENERGY. What the ring holds changes by the heat put in and by what the last plain step's flows still owe (that step
+   * moved their mass and left the enthalpy): nothing owed after a ring solve, dt q (h_donor - h_receiver) before one. */
+  function ringBooks(paid, G) {
+    var y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: 0.3, h: 2760 }, { id: 'n2', V: 2, h: 2700 },
+                                     { id: 'n3', V: 20, h: 2760 }], P: 0.5 });
+    var q = [100, 100, 2, 2], ids = ['n0', 'n1', 'n2', 'n3'], owed = 0;
+    var fl = q.map(function (v, i) {
+      if (!paid) owed += 0.02 * v * (y.nodes[i].h - y.nodes[(i + 1) % 4].h);
+      return { from: ids[i], to: ids[(i + 1) % 4], mdot: v }; });
+    if (paid) y.ringPaid = true;
+    var kW = -12000, was = C.internalEnergy(y), T = W.T_sat(0.5) - 60;
+    var r = C.step(y, 0.02, { flows: fl, heats: { n1: kW }, exchanges: [{ node: 'n1', kW: kW, T_c: T, G_kW_per_K: G }],
+                              ring: { ids: ids, mdot: paid ? 2 : 100 } });
+    return { r: r, off: C.internalEnergy(y) - was - (kW * 0.02 - (r.refused_kJ ? r.refused_kJ[0] : 0)) - owed, owed: owed };
   }
-  ckT('...so stored energy less the debt is exactly what went in, while it is owed and after it is paid', eTop > 5 && ePaid > 0 && eWorst < 1,
-      'worst ' + eWorst.toFixed(3) + ' kJ of 40; owed up to ' + eTop.toFixed(1) + ', paid by step ' + ePaid);
+  var bPaid = ringBooks(true, 330), bOwed = ringBooks(false, 330);
+  ckT('the ring solve keeps its energy: after another, and after a plain step whose flows still owe theirs (#929)',
+      bPaid.r.ringSolved && bOwed.r.ringSolved && Math.abs(bOwed.owed) > 1000 && Math.abs(bPaid.off) < 60 && Math.abs(bOwed.off) < 60,
+      bPaid.off.toFixed(1) + ' kJ after a ring solve, ' + bOwed.off.toFixed(1) + ' kJ after a plain step owing ' + bOwed.owed.toFixed(0));
+  ckT('...and the total closes, with hydrogen in the ring too', rGas.r.ringSolved && Math.abs(rOn.miss) < 0.2 && Math.abs(rGas.miss) < 0.2,
+      rOn.miss.toExponential(2) + ' and ' + rGas.miss.toExponential(2) + ' kg');
+  ckT('...and no node ends outside what it held and what could reach it', rOn.y.nodes.every(function (n, i) {
+        var lo = Math.min.apply(null, rOn.h0), hi = Math.max.apply(null, rOn.h0), w = 1000 * n.V * Math.abs(rOn.r.dP) / rOn.m0[i];
+        return n.h >= lo - w - 1 && n.h <= hi + w + 1; }), rOn.y.nodes.map(function (n) { return n.h.toFixed(0); }).join(', ') + ' kJ/kg');
+  ckT('...and `residual` is the miss of the state it left, not of a projection from the wrong pressure',
+      Math.abs(rOn.r.residual - rOn.miss) < 1e-6 && Math.abs(rOff.r.residual - rOff.miss) < 1e-6,
+      rOff.r.residual.toExponential(3) + ' reported, ' + rOff.miss.toExponential(3) + ' true');
+  /* A KILOGRAM OF STEAM BETWEEN TWO BODIES (critic round 1, H1): a metal wall at 401 degF (205 degC) and a generator at
+   * 509 (265), each able to carry far more in a step than the steam can hold. One step, started on the hot body and
+   * started on the cold one. The steam has no memory of its own at that stiffness, so both must end at the same place,
+   * between the two bodies. And a duty has one value: what the ring, its metal and the caller's body hold
+   * together may change only by the last step's owed flows. */
+  function betweenBodies(T0, ringOn) {
+    var ids = ['n0', 'n1', 'n2', 'n3'], y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 },
+      { id: 'n1', V: 0.5, h: W.h_v(T0, 0.5), wall: { M_kg: 2e4, cp: 0.5, k: 45, A_m2: 1200, t_m: 0.001, lumps: 1 } },
+      { id: 'n2', V: 0.3, h: 2760 }, { id: 'n3', V: 20, h: 2760 }], P: 0.5 });
+    y.nodes[1].wall.T[0] = 205;
+    var G = 1500, kW = G * (265 - VT.T_from_h(y.nodes[1].h, 0.5)), q = [0.5, 0.5, 100, 0.5], owed = 0;
+    if (ringOn) y.ringPaid = true;
+    var fl = q.map(function (v, i) {
+      if (!ringOn) owed += 0.02 * v * (y.nodes[i].h - y.nodes[(i + 1) % 4].h);
+      return { from: ids[i], to: ids[(i + 1) % 4], mdot: v }; });
+    var g = { flows: ringOn ? fl : [], heats: { n1: kW }, exchanges: [{ node: 'n1', kW: kW, T_c: 265, G_kW_per_K: G }], flowFrac: 0.1 };
+    if (ringOn) { g.ring = { ids: ids, mdot: 0.5 }; g.sources = [{ node: 'n2', mdot: 40, h: 130 }]; }
+    var was = C.internalEnergy(y), Tw = y.nodes[1].wall.T[0], rr = C.step(y, 0.02, g), back = rr.refused_kJ ? rr.refused_kJ[0] || 0 : 0;
+    return { r: rr, h: y.nodes[1].h, T: VT.T_from_h(y.nodes[1].h, y.P), back: back, dTw: y.nodes[1].wall.T[0] - Tw,
+             off: C.internalEnergy(y) - was - (kW * 0.02 - back) - (ringOn ? 40 * 0.02 * 130 : 0) };
+  }
+  var bHot = betweenBodies(262, true), bCold = betweenBodies(208, true), pCold = betweenBodies(208, false), pHot = betweenBodies(262, false);
+  ckT('...and a kilogram of steam between a hot body and a cold one settles between them, wherever it started (#929)',
+      bHot.r.ringSolved && bCold.r.ringSolved && Math.abs(bHot.T - bCold.T) < 6 && [bHot, bCold].every(function (b) { return b.T > 206 && b.T < 264; }),
+      (bHot.T * 1.8 + 32).toFixed(0) + ' degF started hot, ' + (bCold.T * 1.8 + 32).toFixed(0) + ' started cold, bodies at 401 and 509');
+  ckT('...and a duty has one value: what the water did not take is back in the metal, or reported to the caller',
+      [bHot, bCold, pHot, pCold].every(function (b) { return Math.abs(b.off) < 60 && Math.abs(b.back) > 0; }) && pCold.r.limiterBound > 0 && !pCold.r.ringSolved,
+      'ring ' + bHot.off.toFixed(1) + ' / ' + bCold.off.toFixed(1) + ' kJ unaccounted, plain ' + pHot.off.toFixed(1) + ' / ' + pCold.off.toFixed(1) +
+      '; handed back to the caller ' + [bHot, bCold, pHot, pCold].map(function (b) { return b.back.toFixed(0); }).join(', '));
+  /* a CLIFF. 145 psia (1.0 MPa), the ring running BACKWARD, one node of steam beside water: cold water condenses the steam, which
+   * makes room for more, so past one pressure the node has no answer left but full and the total steps by 5 tonnes
+   * inside the last bracket. No pressure closes that; the state adopted has to be mixed from the bracket's two ends. */
+  function cliffRig() {
+    var ids = ['n0', 'n1', 'n2', 'n3'], y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: 2, h: W.h_f(1) + 1 },
+                                                                   { id: 'n2', V: 5, h: 1500 }, { id: 'n3', V: 5, h: 2760 }], P: 1 });
+    var r = C.step(y, 0.02, { flows: ringFlows(y, -100), ring: { ids: ids, mdot: -100 } });
+    return { r: r, y: y, miss: C.totalMass(y) - y.M_total };
+  }
+  var rCl = cliffRig();
+  ckT('...and where the total has a cliff that no pressure closes, the mass still closes', rCl.r.ringSolved && !rCl.r.unbracketed && Math.abs(rCl.miss) < 0.2,
+      rCl.miss.toExponential(2) + ' kg of ' + rCl.y.M_total.toFixed(0) + ', pressure moved ' + (rCl.r.dP * 145.04).toFixed(1) + ' psi');
+  /* HYDROGEN GIVES ROOM BACK TO A NODE JUST UNDER BOILING. Below the line water fills that room, above it steam does, so the
+   * node weighs a hundred kilograms more on one side of a draw of hotter water than on the other and no draw balances it. Left on
+   * one side, its neighbour is charged for water nobody had. Asked of the energy: nothing is heated, nothing is owed. */
+  function gasLeavesRig() {
+    var P = 0.5, ids = ['n0', 'n1', 'n2', 'n3'], had = 1.4, back = 0.14;           /* m3 of gas in `n1` last step, and gone from it now */
+    var y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: 2, h: W.h_f(P) - 15 }, { id: 'n2', V: 5, h: 900 },
+                                     { id: 'n3', V: 20, h: 2760 }], P: P });
+    y.gas = { n_kmol: (had - back) * 1000 * P / (8.31446 * (W.T_sat(P) + 273.15)), order: [1], cap_frac: 0.95, vapourFirst: true };
+    y.nodes[1].V0 = 2; y.nodes[1].V = 2 - had; y.M_total = C.totalMass(y); y.ringPaid = true;
+    var was = C.internalEnergy(y), r = C.step(y, 0.02, { flows: ringFlows(y, 1), ring: { ids: ids, mdot: 1 } });
+    return { r: r, off: C.internalEnergy(y) - was, miss: C.totalMass(y) - y.M_total };
+  }
+  var rGl = gasLeavesRig();
+  ckT('...and a node just under boiling that hydrogen gives room back to charges no neighbour for water it never had',
+      rGl.r.ringSolved && Math.abs(rGl.off) < 1500 && Math.abs(rGl.miss) < 0.2,
+      rGl.off.toFixed(0) + ' kJ made in the step (8,009 left on one side of the jump), ' + rGl.miss.toExponential(2) + ' kg');
+  var qOn = ringRig({ mdot: 1, heats: { n3: 500 } }), qOff = ringRig({ mdot: 1, heats: { n3: 500 }, ring: false });
+  ckT('...and on a step where no node changes its mass by 10 % it is not there, to the last bit', !qOn.r.ringSolved && qOn.y.P === qOff.y.P &&
+      qOn.y.nodes.every(function (n, i) { return n.h === qOff.y.nodes[i].h; }), 'P ' + qOn.y.P);
 
   /* ---- THE SAME MAXIMUM PRINCIPLE ON HEAT EXCHANGE (#588, second half, 2026-09-21) ----------
    *
@@ -952,7 +1019,7 @@ var MUTATIONS = [
    * them straight into the nodes is the pre-#518 behaviour: the held plant becomes the very step
    * the guard rejected. */
   ['the latch ADOPTS the rejected step before holding (#518 — the held plant is the blow-up)',
-   'h_next[i] = h_new;                                  /* #518 — STAGED, not written yet */',
+   'h_next[i] = R ? R.H[i] : h_new;                     /* #518 — STAGED, not written yet */',
    'sys.nodes[i].h = h_new; h_next[i] = h_new;'],
   ['the held step keeps integrating (the hold is announced but not performed)',
    '    if (sys.beyond_model) {\n      sys.simTime += dt;', '    if (false) {\n      sys.simTime += dt;'],
@@ -974,15 +1041,22 @@ var MUTATIONS = [
    * nothing but an equality check on the donor can tell the two apart. */
   ['the limiter FREEZES the node instead of landing it on the donor (stable, and wrong)',
    'var aLim = chIn / cIn + dt * dHq / m_n[i];', 'var aLim = sys.nodes[i].h;'],
-  /* THE FILL RATE (#928) */
-  ['#928 re-armed: a node may fill with no water to fill it', 'if (RHO(a[i], sys.P) > rhoMax) {', 'if (false) {'],
-  ['the fill rate ignores the rate it is given', '(m_n[i] + dt * drivers.fill_kgs) / nd.V', '(m_n[i] + dt * 500) / nd.V'],
-  ['the fill rate is on when nobody asked', 'if (drivers.fill_kgs > 0 && a[i] < nd.h) {', 'if (a[i] < nd.h) {'],
-  ['the held-back cooling is thrown away, not owed', 'nd.owed_kJ = (nd.owed_kJ || 0) + (hB - a[i]) * m_n[i];', ''],
-  ['half the held-back cooling goes unbooked', '+ (hB - a[i]) * m_n[i];', '+ 0.5 * (hB - a[i]) * m_n[i];'],
-  ['the owed cooling is never paid', '        a[i] -= paid / m_n[i];', ''],
-  ['the owed cooling is paid for ever', '        nd.owed_kJ -= paid;', ''],
-  ['the owed cooling is paid past cold water', 'Math.min(nd.owed_kJ, Math.max(0, (a[i] - floorH) * m_n[i]))', 'nd.owed_kJ'],
+  /* THE RING SOLVE (#929) */
+  ['#929 re-armed: the ring is never solved', 'var R = null, ring = drivers.ring;', 'var R = null, ring = null;'],
+  ['the ring is solved on every step', 'if (Math.abs(want - m_n[n10]) > RING_TRIGGER * m_n[n10])', 'if (true)'],
+  ['the last plain step\'s flows are never settled', 'if (!carried) ringOwed();', ''],
+  ['a ring solve\'s own flows are carried a second time', 'var carried = !!(drivers.ring && sys.ringPaid);', 'var carried = false;'],
+  ['water drawn upstream is not taken out of the node it came from', 'A -= gaveE; B -= gave;', ''],
+  ['a heat exchange gives the water half of what the other side booked', 'R.took[x.k] = x.G * (x.T - T + short); }\n    return h;', 'R.took[x.k] = x.G * (x.T - T + short); }\n    return (A + 0.5 * sum) / B;'],
+  ['an exchange is worked at the enthalpy the water started with', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];'],
+  ['the wall keeps the heat the water did not take', 'xOf[i].T[0] += xBack[i] / xOf[i].C;', ''],
+  ['the caller is not told what the water did not take', 'refused[xOf[i]] = (refused[xOf[i]] || 0) + xBack[i];', 'refused[xOf[i]] = 0;'],
+  ['a plain step at the bound hands nothing back', 'xBack[kb] = dt * xQ[kb] -', 'xBack[kb] = 0 * dt * xQ[kb] - 0 *'],
+  ['a cliff in the total is left open', 'if (Math.abs(ringWalk(R, sol.P)) <= 0.1 ||', 'ringWalk(R, sol.P); if (true ||'],
+  ['a node hydrogen leaves, just at boiling, is left on one side of the jump', 'if (Math.abs(m - reach + skip - q) > 0.01 &&', 'if (false &&'],
+  ['arrivals are left out of the mixing', 'B += past; }', '}'],
+  ['residual projects from the wrong pressure again', 'residual: held - M_target,', 'residual: F(sol.P),'],
+  ['hydrogen steps are not solved', 'R.T_K = gasOn ? T_K : null;', 'R.T_K = null;'],
   /* ---- THE EXCHANGE HALF (#588, second half, 2026-09-21). Five ways to lose it, and the
    * SECOND is the one I actually built, measured and had to throw away. ---- */
   ['the exchange limiter is deleted (a heat exchange drives its fluid past the body it cools to)',
@@ -1031,7 +1105,7 @@ var MUTATIONS = [
    'var h_new = hClamp(h_raw);                 /* THE SAME function the solve used */',
    'var h_new = h_raw;'],
   ['the clamp binds SILENTLY — nothing is reported, so a caller cannot tell it left the range',
-   'if (h_new !== h_raw) { clampedNodes++; discardedKJ += (h_raw - h_new) * m_n[i]; }',
+   'if (h_new !== h_raw) { clampedNodes++; discardedKJ += (h_raw - h_new) * (R ? R.D[i] : m_n[i]); }',
    'if (h_new !== h_raw) { discardedKJ += 0; }'],
   /* ⚠ RETIRED at #516 item 9 (2026-08-29), and retired rather than quietly deleted, because the
    * REASON is the interesting part and it may reverse.

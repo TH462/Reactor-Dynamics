@@ -521,6 +521,7 @@
      * — there is no body they relax toward, and declaring one would invent a ceiling. */
     var exch = (drivers.exchanges || []).slice();
     if (drivers.sgDuty && drivers.sgTarget_c !== undefined && drivers.sgTarget_c !== null) {
+      var sgAt = exch.length;
       exch.push({ node: 'sg_primary', kW: -drivers.sgDuty, T_c: drivers.sgTarget_c,
                   G_kW_per_K: drivers.sgG_kW_per_K });
     }
@@ -528,6 +529,8 @@
     var r = LOOP.stepLoop(sys, dt, { heats: heats, sources: drivers.sources, mdot: sys.mdot_loop,
                                      forced: sys.omega / PUMP.w_rated,   /* #858 — the head bypass */
                                      exchanges: exch });
+    /* kJ the steam generator booked and the water did not give up (signed like the duty), for the caller to take back */
+    r.sgRefused_kJ = sgAt !== undefined && r.refused_kJ ? -(r.refused_kJ[sgAt] || 0) : 0;
     r.omega = sys.omega;
     r.rpm = sys.omega * 60 / (2 * Math.PI);
     r.pumpHead = dPp;

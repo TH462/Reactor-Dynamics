@@ -1370,6 +1370,43 @@ function runSuite(RD, rec, quiet) {
   var ltO = newLt(); delete ltO.ltopArmed; delete ltO.ltopSolidSeen; delete ltO.ltopCold;
   var ltOr = lt(ltO, 414, 122, 122, 100);
   ckT('an old save (no LTOP fields) arms on its first cold step', ltOr.ltop_armed === true && ltOr.porv_open === true, '');
+  /* #929 -- THE SEAT ON A VESSEL WITH ALMOST NOTHING IN IT. MEASURED on a cold refill (severity 1.0, blackout cleared at
+   * 900 s, 60x, seed 9027, 1,734 s): 44.0 -> 24.4 psia (0.30 -> 0.17 MPa) in one step, the steam priced at the density before
+   * the fall, and 807 kg of water in the next step into the room that left: level 0 -> 20 % beside a melted core. */
+  function seatSys(P, h, up, out) {
+    return { P: P, halfEmpty: true, nodes: [{ id: 'hot_leg', V: 2.0, h: h }, { id: 'cold_leg', V: 2.0, h: 500 }], junctionFlow: { upper_plenum: up, hot_leg: out } };
+  }
+  function seatFill(p, P) {                          /* the share of the vessel its regions fill at P */
+    return ((p.m_stm ? p.m_stm / globalThis.RD.pwr2.vtable.rho_from_h(p.h_stm, P) : 0) + (p.m_sat ? p.m_sat / globalThis.RD.pwr2.vtable.rho_from_h(p.h_sat, P) : 0) +
+            (p.m_sub ? p.m_sub / globalThis.RD.pwr2.vtable.rho_from_h(p.h_sub, P) : 0)) / p.V;
+  }
+  var s0 = 44.0 / 145.0377, s1 = 24.4 / 145.0377, seatOut = [0, 0.02].map(function (lv) {
+    var q = PZ.createPressurizer({ P: s0, level_frac: lv, setpoint_mpa: 15.41 }); q.wall = undefined;
+    var r = PZ.stepPressurizer(q, seatSys(s1, 438, 0, 0), 0.02, {});
+    return { fill: seatFill(q, s1), left: q.m_pzr, r: r };
+  });
+  ckT('a 20 psi (0.14 MPa) fall in one step leaves the vessel FULL, dry or with 2 % of water in it (#929)',
+      seatOut.every(function (x) { return Math.abs(x.fill - 1) < 0.02; }),
+      seatOut.map(function (x) { return (100 * x.fill).toFixed(1) + ' % full, ' + x.left.toFixed(2) + ' kg'; }).join('; '));
+  /* the other half: the pressure comes back up, and the hot leg held 1.9 t of water a step ago or 0.1 kg */
+  var seatIn = [[0.9, 0, 0], [0.9, 30, -20], [1900, 0, 0]].map(function (c) {
+    var q = PZ.createPressurizer({ P: s1, level_frac: 0, setpoint_mpa: 15.41 }); q.wall = undefined;
+    q.h_fill = 438; var y = seatSys(s1, 438, c[1], c[2]);
+    if (c[0] < 1) y.nodes[0].V = 0.001;              /* a hot leg with 0.96 kg in it, at the density of water */
+    PZ.stepPressurizer(q, y, 0.02, {});
+    var m0 = q.m_pzr, m = PZ.seatMass(q, 34 / 145.0377); return m - m0;
+  });
+  ckT('an insurge takes no more than the hot leg holds and is being given, and all it needs when that is there (#929)',
+      seatIn[0] > 0.5 && seatIn[0] < 1.0 && Math.abs(seatIn[1] - seatIn[0] - 1.0) < 0.05 && seatIn[2] > 500,
+      seatIn.map(function (x) { return x.toFixed(2); }).join(' / ') + ' kg: a kilogram there; 50 kg/s more arriving for 0.02 s; a full hot leg');
+  /* and the solve may still bisect on it: m(P) never falls as P rises, across both joints of the frozen and the kept price */
+  var seatMono = [0, 0.001, 0.02, 0.3, 1].every(function (lv) {
+    var q = PZ.createPressurizer({ P: s0, level_frac: lv, setpoint_mpa: 15.41 }), was = -1;
+    q.hot_kg = 40;
+    for (var pk = 5; pk < 90; pk += 0.25) { var mk = PZ.seatMass(q, pk / 145.0377); if (mk < was - 1e-9) return false; was = mk; }
+    return true;
+  });
+  ckT('the seat rises with pressure from 5 to 90 psia (0.03 to 0.62 MPa) at any level, which the bisection needs (#929)', seatMono, '');
 }
 
 /* ---- run + injection self-test -------------------------------------------------------------- */
@@ -1419,7 +1456,7 @@ var MUTATIONS = [
 
   /* re-anchored 2026-08-25 (#515): the seat is the two-region m(P) now */
   ['the projection loses its P-dependence (a rigid vessel wearing a bubble\'s name)',
-   'if (slack >= 0) return sum + slack * pz.rho_in;',
+   'if (slack >= 0) return sum + (pz.hot_kg === undefined ? slack * pz.rho_in : Math.min(slack * pz.rho_in, pz.hot_kg));',
    'if (slack >= 0) return sum;'],
   ['the migration\'s split uses the spaces\' own densities (formulation 1 — an old save lands off-level)',
    'var rf = W.rho_l_sat(W.T_sat(P)), rg = W.rho_v_sat(P);\n    var Vl = (rf - rg) > 1e-9 ? (m - rg * V) / (rf - rg) : V;',
@@ -1547,6 +1584,11 @@ var MUTATIONS = [
   ['the outsurge is priced at the LAST region drawn (#890 re-armed)',
    'surge_heat_kW = (H_out - gone * h_hot) / dt;',
    'surge_heat_kW = gone * ((pz.m_stm > 0 && take > 0 ? pz.h_stm : pz.h_sub) - h_hot) / dt;'],
+  ['the outsurge is taken at the density BEFORE the pressure fall (#929 re-armed)',
+   'return m < keep - tol ? keep - tol : (m > keep + tol ? keep + tol : m);', 'return m;'],
+  ['an insurge fills the room at last step\'s hot-leg density, whatever the hot leg holds (#929 re-armed)',
+   'Math.min(slack * pz.rho_in, pz.hot_kg)', 'slack * pz.rho_in'],
+  ['...and forgets what the ring is bringing the hot leg', 'dt * (Math.max(0, f.upper_plenum || 0)', '0 * (Math.max(0, f.upper_plenum || 0)'],
   ['an inverted solid vessel never overturns (#888 re-armed: the layer merges in one step)',
    'return pz.waterSolid && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;',
    'return false;'],
