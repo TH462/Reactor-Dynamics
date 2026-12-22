@@ -3,7 +3,8 @@
  * they were live (about 12 plant-minutes). Driven in the page at 1440x900 and 1366x768 under the Verdana override (CI's
  * fonts, TUNING_LOG 2026-12-14-develop-i): step 4 entered, then its rows met one at a time, a broadcast each; every live row
  * must sit wholly inside #cklLog's visible box, and the step must still open at its top.
- * INJECTION, proven by hand: the live-row block in ui/app.js renderChecklist removed -> the 4f-4h checks red.
+ * INJECTION, proven by hand: the live-row block in ui/app.js renderChecklist removed -> the later rows' checks red.
+ * #969: "inside" is now above the pinned Continue row too; that rule and the pointer rules are proven in verify_ckl_relevance.js 7d.
  * Run: node test/verify_ckl_live_row.js */
 'use strict';
 var path = require('path');
@@ -42,10 +43,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await push(4, 0); await p.waitForTimeout(500);
     var w0 = await where();
     ck(T + 'step 4 is taller than the log and opens at its own top', w0 && w0.tall && w0.stepTop >= -2 && w0.stepTop <= 40, JSON.stringify(w0));
-    for (var k = 1; k <= 7; k++) {
+    for (var k = 1; k <= 8; k++) {
       await push(4, k); await p.waitForTimeout(400);
       var w = await where();
-      ck(T + 'step 4 row ' + 'abcdefgh'[k] + ' live: wholly inside the log', w && w.idx >= 0 && w.top >= -1 && w.bot <= 1, JSON.stringify(w));
+      ck(T + 'step 4 row ' + 'abcdefghi'[k] + ' live: wholly inside the log', w && w.idx >= 0 && w.top >= -1 && w.bot <= 1, JSON.stringify(w));
     }
     await p.close();
   }
