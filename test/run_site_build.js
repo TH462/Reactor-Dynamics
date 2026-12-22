@@ -457,8 +457,9 @@ check('STRIP', 'public: runtime source readers', readers.length ? readers.join('
 });
 // G2 (perf plan section 7): bytes are deterministic, so this does not flake. The caps sit about 10 % above
 // the measured values. Requests re-measured 2026-12-16 at 86 (the Simplified PWR board added 3 files,
-// #950 Phase 1b); cap re-set to ceil(86 * 1.1) = 95. Bytes unchanged.
-var G2_BYTES = 3500 * 1024, G2_REQUESTS = 95;
+// #950 Phase 1b); cap re-set to ceil(86 * 1.1) = 95. Bytes re-measured 2026-12-22 at 3520 KB: the two #878 walkthroughs crossed
+// the old 3500. Cap 3600, tighter than 10 % on purpose: the next crossing should be looked at. The manual is 30 % of it (#935).
+var G2_BYTES = 3600 * 1024, G2_REQUESTS = 95;
 var pubHtml = pub.html, refs = [], rm_, reRef = /(?:src|href)="([^"?#]+\.(?:js|css))[^"]*"/g;
 while ((rm_ = reRef.exec(pubHtml))) if (!/^(https?:|\/)/.test(rm_[1])) refs.push(rm_[1]);
 var shipped = Buffer.byteLength(pubHtml);
