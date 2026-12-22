@@ -11410,3 +11410,53 @@ Turbine trip at 80 and 60 MWe (reactor 90 and 88 %): **no trip**, peak 2355 and 
 - **Cold plant, charging flat out with letdown shut:** peak 1821 psi (12.56 MPa) against 1823; a wide-open vessel is bounded by
   the same lift point, not by valve size.
 - A pressure setpoint raised past about 2250 psi (15.51 MPa) puts the relief valve's lift above the trip.
+
+## 142. #929 — THE RING'S FLOWS, SOLVED INSIDE THE STEP; #928'S CEILING AND FILL RATE REMOVED — 2026-12-22
+
+*Awaiting the owner's yes (lane/solve). It supersedes section 140's two limits, not its account of the freeze. All numbers MEASURED unless marked.*
+
+### 142.1 The cause
+
+The plain step moves each node's enthalpy by the LAST step's flows and learns afterwards what flows its masses needed. A few
+kilograms of steam swept by water take the water's enthalpy, so the node "holds" 7,000 kg on 63 kg of inflow; the one shared
+pressure falls until steam elsewhere makes room (25.7 -> 3.5 psia; 0.18 -> 0.02 MPa), and the flow that would have filled it comes a step late.
+
+### 142.2 What was built
+
+`pwr2_core.js` `ringWalk`. On a step where a node would change its mass by over 10 %, or whose last bracket still holds over 1 kg,
+each trial pressure walks the ring once and gives every node its enthalpy and the flow that enthalpy needs, together. Arrivals are
+in the denominator of the energy balance, so a node cannot pass its donors at any flow. One unknown, the pressure, as before.
+Works with hydrogen. Every other step is the same arithmetic to the last bit. Layer 3 passes the ring as data.
+`flowCeiling` is now `halfEmpty` and only sets the WARP step (0.02 s). `sys.ringPaid` says who pays the last flows' enthalpy; it is saved.
+
+### 142.3 Shipped (ae289ea7) against now
+
+| | | frozen | steps missing > 1 kg | worst miss | deepest below containment | seconds > 1 psi below | median net energy error | gross, median |
+|---|---|---|---|---|---|---|---|---|
+| 308 breaks | shipped | 0 | 994 | 38.7 kg | 39.1 psi (0.27 MPa) | 2,182 | 0.35 GJ | 9.37 GJ |
+| | now | 0 | 0 | 0.6 kg | 36.1 psi (0.25) | 1,470 | 0.32 | 5.68 |
+| 80 at 3x to 300x | shipped | 0 | 321 | 19.7 kg | 37.8 psi (0.26) | 644 | 0.37 | 9.36 |
+| | now | 0 | 0 | 0.5 kg | 33.8 psi (0.23) | 483 | 0.38 | 5.71 |
+| 30 with hydrogen | shipped | 7 | 94 | 138.1 kg | 61.9 psi (0.43) | 643 (7 cut short) | 0.15 | 11.25 |
+| | now | 0 | 0 | 0.8 kg | 52.0 psi (0.36) | 706 | 0.59 | 9.52 |
+
+Normal operation (full power 2 h at 60x and 30 min at 1x, 50 % 2 h, Mode 5 24 h) is identical step for step: same hash of pressure, inventory and every enthalpy.
+
+### 142.4 The energy that is left
+
+The net error rose where there is no blackout and where the blackout is prompt, and the errors themselves fell. Each step's error after the
+flows still owed are settled, summed without sign, median ride: 60 breaks alone 1.60 -> 0.78 GJ, 20 prompt blackouts 2.04 -> 0.65.
+The shipped plant's larger errors had both signs and cancelled. As a share of the energy the ride handles (28 and 32 GJ): net 0.9 -> 1.4 % and 0.6 -> 0.8 %.
+Alone, it is the PLAIN steps (+0.27 GJ of the 0.39; the largest single one 5.7 MJ), the lagged scheme both plants share, on steps under the 10 % trigger. Prompt, it is
+the steps closed by mixing a cliff's two ends (+0.18 of the 0.27). Neither is one of the double or missed payments already fixed, so neither was changed.
+
+### 142.5 What is not solved
+
+The primary still reads below containment for seconds as accumulator water condenses the loop's steam: each node is perfectly mixed. The ring solve
+shortens that; it does not remove it. No source is claimed for the 10 % trigger: 3, 10 and 30 % measured alike (INHERITED).
+
+### 142.6 Gates
+
+`run_pwr2_ctmt_esf` rides four of the worst cases (`SOLVE_RIDES`). The first froze the shipped plant at 900 s: severity 0.7, blackout and no auxiliary feedwater 2 s
+later, power back at 900 s, 3 kmol of hydrogen. Bounds: no freeze; under 1 kg; 40 psi (0.28 MPa) below containment, 58 (0.40) with hydrogen; 1.0 GJ net. Eight starts
+one ulp apart gave at most 0.48 kg, 36.9 and 52.0 psi, 0.77 GJ. With the ring solve off: two of four freeze, 4,709 kg, 60.9 and 63.5 psi, 1.22 GJ.
