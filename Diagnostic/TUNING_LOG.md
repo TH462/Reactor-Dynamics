@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-c (lane/words, #969: the ten walkthroughs in plain language)
+
+- **419 lines reworded, no number changed.** A script compared the figures in every line before and after; the ones added repeat a figure the same step already carried. Rules and approved pairs: `CHECKLIST_WRITING_GUIDE.md` §5 W8.
+- **TRAP: `run_walkthrough_routes` plays the card by reading its words.** Rod pace ("one tap per degree off, up to 8 in one go", "reads 577 °F or more, tap INSERT 3 times"), recovery cues ("If the level is not rising, type 550 again") and the named-alarm check ("expected", "can light") are patterns over `ask` and `note`. A reword that misses one leaves the scripted player idle, or the alarm check blind, with no error. Reword a step, then grep the runner for its old words.
+- **"Expect an alarm" is graded as a promise, "You may see an alarm" as a hedge.** Lines that said "can light" became "You may see". The owner's approved heatup 10a line says "Expect"; Pressurizer Level Above Program does not light on the typical route, so one sentence was added after it: "It may not light on every heatup."
+
 ## Session log — 2026-12-22-develop-b (lane/legs, #878: the pressure-control and SG-level walkthroughs)
 
 - **Pressure control (`pwr_pressure_control`) authored, preview.** Numbers and their seeds: `Blueprint/walkthrough_steps/03c_pressure_control.md`.
