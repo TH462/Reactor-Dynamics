@@ -332,8 +332,27 @@ function runSuite(C, rec, quiet) {
   }
   var rOn = ringRig({}), rOff = ringRig({ ring: false }), rGas = ringRig({ gas: true });
   ckT('a few kilograms of steam swept by water: the pressure stands, where the flows held a step old drop it (#929)',
-      rOn.r.ringSolved && Math.abs(rOn.r.dP) < 0.03 && Math.abs(rOff.r.dP) > 3 * Math.abs(rOn.r.dP),
+      rOn.r.ringSolved && Math.abs(rOff.r.dP) > 5 * Math.abs(rOn.r.dP),
       (rOn.r.dP * 145.04).toFixed(2) + ' psi with the ring solved, ' + (rOff.r.dP * 145.04).toFixed(2) + ' without');
+  /* ENERGY. What the ring holds changes by the heat put in and by what the last plain step's flows still owe (that step
+   * moved their mass and left the enthalpy): nothing owed after a ring solve, dt q (h_donor - h_receiver) before one. */
+  function ringBooks(paid, G) {
+    var y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: 0.3, h: 2760 }, { id: 'n2', V: 2, h: 2700 },
+                                     { id: 'n3', V: 20, h: 2760 }], P: 0.5 });
+    var q = [100, 100, 2, 2], ids = ['n0', 'n1', 'n2', 'n3'], owed = 0;
+    var fl = q.map(function (v, i) {
+      if (!paid) owed += 0.02 * v * (y.nodes[i].h - y.nodes[(i + 1) % 4].h);
+      return { from: ids[i], to: ids[(i + 1) % 4], mdot: v }; });
+    if (paid) y.ringPaid = true;
+    var kW = -12000, was = C.internalEnergy(y), T = W.T_sat(0.5) - 60;
+    var r = C.step(y, 0.02, { flows: fl, heats: { n1: kW }, exchanges: [{ node: 'n1', kW: kW, T_c: T, G_kW_per_K: G }],
+                              ring: { ids: ids, mdot: paid ? 2 : 100 } });
+    return { r: r, off: C.internalEnergy(y) - was - kW * 0.02 - owed, owed: owed };
+  }
+  var bPaid = ringBooks(true, 330), bOwed = ringBooks(false, 330);
+  ckT('the ring solve keeps its energy: after another, and after a plain step whose flows still owe theirs (#929)',
+      bPaid.r.ringSolved && bOwed.r.ringSolved && Math.abs(bOwed.owed) > 1000 && Math.abs(bPaid.off) < 60 && Math.abs(bOwed.off) < 60,
+      bPaid.off.toFixed(1) + ' kJ after a ring solve, ' + bOwed.off.toFixed(1) + ' kJ after a plain step owing ' + bOwed.owed.toFixed(0));
   ckT('...and the total closes, with hydrogen in the ring too', rGas.r.ringSolved && Math.abs(rOn.miss) < 0.2 && Math.abs(rGas.miss) < 0.2,
       rOn.miss.toExponential(2) + ' and ' + rGas.miss.toExponential(2) + ' kg');
   ckT('...and no node ends outside what it held and what could reach it', rOn.y.nodes.every(function (n, i) {
@@ -972,6 +991,10 @@ var MUTATIONS = [
   /* THE RING SOLVE (#929) */
   ['#929 re-armed: the ring is never solved', 'var R = null, ring = drivers.ring;', 'var R = null, ring = null;'],
   ['the ring is solved on every step', 'if (Math.abs(want - m_n[n10]) > RING_TRIGGER * m_n[n10])', 'if (true)'],
+  ['the last plain step\'s flows are never settled', 'if (!carried) ringOwed();', ''],
+  ['a ring solve\'s own flows are carried a second time', 'var carried = !!(drivers.ring && sys.ringPaid);', 'var carried = false;'],
+  ['water drawn upstream is not taken out of the node it came from', 'A -= gaveE; B -= gave;', ''],
+  ['a heat exchange gives the water half of what the other side booked', 'sum += g * Math.min(g * Q, room);', 'sum += 0.5 * g * Math.min(g * Q, room);'],
   ['a cliff in the total is left open', 'if (Math.abs(ringWalk(R, sol.P)) <= 0.1 ||', 'ringWalk(R, sol.P); if (true ||'],
   ['arrivals are left out of the mixing', 'B += past; }', '}'],
   ['residual projects from the wrong pressure again', 'residual: held - M_target,', 'residual: F(sol.P),'],
