@@ -26,6 +26,8 @@
  * INJECTIONS (run and seen red 2026-12-18): PAINT_STEP_FRAC back to the clock mode's 0.4 for rotors -> "rotors" red;
  * the loop branch removed -> "looping decoration" red; the dash cap removed from advanceClock -> "flow dashes" red;
  * paintModeBudget() not called -> "70 ms" and "spends it" red (2026-12-18 round 2: chunk-checked, CPU x1 phase).
+ * Re-run 2026-12-22 after the test was made to set its own pace: dash cap removed -> 0.49 of a period, loop cap removed -> 1.85
+ * cycles, paintModeBudget() not called -> budget 40 and step p50 44 ms; each red alone.
  * BLANK READOUTS (owner 2026-12-18, verbatim: "the readout disappears for a fraction of a second and reappears ... worse the
  * longer I go and also the more calculations"): three checks -- no looping animation live between paints, <= 20 compositor
  * layers none promoted by a looping animation (was 107), and under --force-gpu-mem-available-mb=64 (no CPU throttle) at most a quarter
@@ -50,7 +52,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   await p.evaluate(function () { window.StdPipe._forcePaintLock(); var s = RD.__dev.service(); s.timeAcceleration = 10; RD.__dev.cmd({ action: 'set_load_target', mwe: 70 }); });
   var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await p.waitForTimeout(3000);
-  var r = await p.evaluate(function (CAP) { return new Promise(function (res) {
+  /* A fast runner at x6 can paint often enough that no step ever reaches the cap (CI run 51195895717: dashes at 0.236 of 0.25,
+   * nothing capped), so the check would prove nothing. Slow the page further until every cap is reached, then grade. */
+  var r, RATES = [6, 12, 20];
+  for (var ri = 0; ri < RATES.length; ri++) {
+    if (ri) { await cdp.send('Emulation.setCPUThrottlingRate', { rate: RATES[ri] }); await p.waitForTimeout(2000); }
+    r = await measure();
+    if (r.rot.bound > 0 && r.loop.bound > 0 && r.dash.bound > 0) break;
+  }
+  function measure() { return p.evaluate(function (CAP) { return new Promise(function (res) {
     var FLASH = { alarmCritFlash: 1, 'gauge-alarm-flash': 1, bdActuatedFlash: 1, bdMsgFlash: 1, sbdTripFlash: 1, arcTripFlash: 1 };
     var prevA = new Map(), prevD = new Map(), lastT = 0, iv = [], o = {
       rot: { n: 0, mx: 0, bound: 0, ex: '' }, loop: { n: 0, mx: 0, bound: 0, ex: '' }, dash: { n: 0, mx: 0, bound: 0, ex: '' }, once: { n: 0, capped: 0 } };
@@ -98,7 +108,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       var el = performance.now() - tStart; if (el < 12000 || (iv.length < 20 && el < 40000)) return;
       clearInterval(poll); StdPipe.paintTick = orig; iv.sort(function (x, y) { return x - y; });
       o.paints = iv.length; o.intervalP50 = Math.round(iv[Math.floor(iv.length / 2)] || 0); res(o); }, 250);
-  }); }, CAP);
+  }); }, CAP); }
   ck('the software-rendered regime is reproduced (paint mode, >= 15 paints, paint interval p50 >= 150 ms)', r.paints >= 15 && r.intervalP50 >= 150, r.paints + ' paints, p50 ' + r.intervalP50 + ' ms');
   ck('rotors (impellers, turbine blades) step at most 0.25 of their visual repeat per paint, and the cap binds', r.rot.n >= 10 && r.rot.bound > 0 && r.rot.mx <= CAP + EPS, JSON.stringify(r.rot));
   ck('looping decoration (bubbles, plumes, sprays, vents) steps at most 0.25 of a cycle per paint, the cap binds, one-shot animations are never capped', r.loop.n >= 10 && r.loop.bound > 0 && r.loop.mx <= CAP + EPS && r.once.capped === 0, JSON.stringify(r.loop) + ', one-shot ' + JSON.stringify(r.once));
@@ -210,13 +220,14 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   // ---- the warp ceiling: paint mode spends the idle main thread on the physics
   /* CPU x1 for this phase (paint mode is already latched): the loop reads its clock only every 25 steps
    * (simulation_service BUDGET_CHECK_EVERY), so it stops on whole 25-step chunks. Throttled, a chunk was ~30 ms and a
-   * slower runner put budget 40 past any fixed bar; unthrottled with the 0.4 ms busy-wait a chunk is ~11-13 ms. */
+   * slower runner put budget 40 past any fixed bar; unthrottled, with every step padded to 0.8 ms, a chunk is 20 ms. */
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   var w = await p.evaluate(function () { return new Promise(function (res) {
-    /* EVERY STEP COSTS 0.4 ms of wall (busy-wait on the engine step), so 300 steps at 60x need ~120 ms on any runner and
-     * the budget always binds: 40 ms stops near 44 ms p50, 70 near 75. */
+    /* EVERY STEP COSTS 0.8 ms of wall IN ALL (the engine step, then a wait for the rest), so the regime is the same on any runner:
+     * 150 steps need 120 ms and the budget always binds; 40 ms stops at 40 or 60, 70 at 80. It was 0.4 ms ON TOP of the step: CI run
+     * 51195895717 drew a slow runner (a chunk of 28.0 ms against the 28 bar) and, on the retry, a fast one (all 150 steps inside 70 ms). */
     var s = RD.__dev.service(), eng = s.engine, st0 = eng.step;
-    eng.step = function () { var e = performance.now() + 0.4; while (performance.now() < e) {} return st0.apply(this, arguments); };
+    eng.step = function () { var e = performance.now() + 0.8, v = st0.apply(this, arguments); while (performance.now() < e) {} return v; };
     /* _authoredSpeed (2026-12-18): since #959 the load cut set up at the top walks at RATE 5 MW/min, so a few plant-
      * minutes in a new alarm (TAVG DEV HI, the rods untouched) snaps the clock back to 1x (_attentionStop) and the phase
      * measured 5 steps at 1x. An authored speed rides through alarm stops, as a scenario's beat.speed does (#105). */
