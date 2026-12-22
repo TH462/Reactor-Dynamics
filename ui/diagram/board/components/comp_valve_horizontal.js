@@ -145,6 +145,7 @@
         r.flow.setAttribute('stroke', fl.flow);
         r.flow.style.display = st.wet ? '' : 'none';
         if (st.speed > 0) K.setFlowSpeed(r.flow, st.speed, false, st.sys);   // runs with the pipe bolted to it
+        if (st.contents && env.StdPipe.lookOn && env.StdPipe.lookOn()) env.StdPipe.dress(r.flow, { phase: st.contents, temp: st.temp, moving: true });
       });
     }
 
@@ -159,7 +160,7 @@
       hit.style.cursor = canClick ? 'pointer' : 'default';
       hit.style.pointerEvents = canClick ? 'auto' : 'none';
 
-      var fl = st.contents ? K.phaseTempColor(st.contents, st.temp) : (K.FLUIDS[fluidKey] || K.FLUIDS.coldWater);
+      var fl = st.contents ? ((env.StdPipe.lookOn && env.StdPipe.lookOn()) ? env.StdPipe.fluidAt(st.contents, st.temp, 0) : K.phaseTempColor(st.contents, st.temp)) : (K.FLUIDS[fluidKey] || K.FLUIDS.coldWater);
       var isEmpty = !!fl.empty;
       var open = openFrac >= 0.5; // binary pose (source used flow > 2%)
       // st.flow gates an "open but not flowing" valve, same as comp_valve/_vertical — this

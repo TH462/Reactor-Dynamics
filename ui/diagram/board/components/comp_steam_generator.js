@@ -49,7 +49,7 @@
     // per-instance unique ids for every gradient / clipPath / filter
     var ids = {
       water: env.uid('sgWater'), steam: env.uid('sgSteam'),
-      tube: env.uid('sgTube'), tubeDash: env.uid('sgTubeDash'), clip: env.uid('sgClip'), waterclip: env.uid('sgWClip'),
+      tube: env.uid('sgTube'), tubeDash: env.uid('sgTubeDash'), tubeBub: env.uid('sgTubeBub'), clip: env.uid('sgClip'), waterclip: env.uid('sgWClip'),
       glow: env.uid('sgGlow')
     };
     /* filter-free tube-bundle halo (#613 wave 4) — see RD.BoardH.softGlow. */
@@ -107,12 +107,14 @@
     // 13) they split into a hard edge at the bundle's centre line, hot half left, cold half right.
     var tubeStops = [h('stop', { offset: '0' }), h('stop', { offset: '0.5' }), h('stop', { offset: '0.5' }), h('stop', { offset: '1' })];
     var tubeDashStops = [h('stop', { offset: '0' }), h('stop', { offset: '0.5' }), h('stop', { offset: '0.5' }), h('stop', { offset: '1' })];
+    var tubeBubStops = [h('stop', { offset: '0', stopColor: '#e4e9eb' }), h('stop', { offset: '1', stopColor: '#e4e9eb' })];
     var waterClipRect = h('rect', { x: 124, y: bendY, width: 172, height: waterBot - bendY });
     var defs = h('defs', null,
       h('linearGradient', { id: ids.water, x1: '0', y1: '0', x2: '0', y2: '1' }, waterStops),
       steamGrad,
       h('linearGradient', { id: ids.tube, x1: '0', y1: '0', x2: '1', y2: '0' }, tubeStops),
       h('linearGradient', { id: ids.tubeDash, x1: '0', y1: '0', x2: '1', y2: '0' }, tubeDashStops),
+      h('linearGradient', { id: ids.tubeBub, x1: '0', y1: '0', x2: '1', y2: '0' }, tubeBubStops),
       h('clipPath', { id: ids.clip }, h('path', { d: inner })),
       h('clipPath', { id: ids.waterclip }, waterClipRect),
       /* The tube-bundle halo was a solid rect behind an feGaussianBlur (stdDeviation 8) until
@@ -151,16 +153,20 @@
     var hotcRect = h('rect', { x: 110, y: tubeSheetY + 10, width: 98, height: 100 });
     var coldcRect = h('rect', { x: 212, y: tubeSheetY + 10, width: 98, height: 100 });
 
+    var bubEls = [];
     var tubeGroups = tubeRadii.map(function (g) {
       var d = 'M' + (cx - g) + ',' + legBot + ' L' + (cx - g) + ',' + bendY +
         ' A' + g + ' ' + g + ' 0 0 1 ' + (cx + g) + ',' + bendY + ' L' + (cx + g) + ',' + legBot;
       var flowPath = h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tubeDash + ')', strokeWidth: 3.2, strokeLinecap: 'round', strokeDasharray: '9 15' });
       flowEls.push(flowPath);
+      // the pipe look's bubbles, one hot-to-cold gradient: each side shows its own steam fraction (flowmove's 24 px repeat)
+      var bub = h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tubeBub + ')', strokeWidth: 0, strokeLinecap: 'round', strokeDasharray: '0.01 13 0.01 10.98', style: { display: 'none' } });
+      flowEls.push(bub); bubEls.push(bub);
       return h('g', null,
         h('path', { d: d, fill: 'none', stroke: EDGE, strokeWidth: 10.6 }),
         h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tube + ')', strokeWidth: 8.4 }),
         h('path', { d: d, fill: 'none', stroke: '#ffffff', strokeWidth: 1.4, opacity: 0.28, transform: 'translate(-2,-1)' }),
-        flowPath);
+        flowPath, bub);
     });
     // the tube sheet's flow holes, one per tube leg: a hot group and a cold group, recoloured with the legs
     function holes(side) {
@@ -422,6 +428,8 @@
       var hv = props.hotVoid, cv = props.coldVoid;
       if (typeof hv === 'number' && isFinite(hv)) { if (hv > 0.55) hotSteam = true; else if (hv < 0.45) hotSteam = false; } else hotSteam = false;
       if (typeof cv === 'number' && isFinite(cv)) { if (cv > 0.55) coldSteam = true; else if (cv < 0.45) coldSteam = false; } else coldSteam = false;
+      var newLook = StdPipe.lookOn && StdPipe.lookOn(), hq = newLook && hv > 0 ? Math.round(hv * 100) / 100 : 0, cq = newLook && cv > 0 ? Math.round(cv * 100) / 100 : 0;
+      if (newLook) hotSteam = coldSteam = false;   // drawn from the two fractions, not from the latches
       var showFlow = props.showFlow !== false;
       var glowOn = props.glow !== false;
 
@@ -446,10 +454,17 @@
       // U-tubes + the hot/cold channel-head reservoirs carry PRIMARY coolant, so they take
       // the leg temperatures (hot-leg side / cold-leg side) on the same ramp as the pipes —
       // not power. The tube-bundle thermal glow stays power-gated (heat transferred).
-      if (thot !== last.thot || tcold !== last.tcold || hotSteam !== last.hotSteam || coldSteam !== last.coldSteam) {
+      if (thot !== last.thot || tcold !== last.tcold || hotSteam !== last.hotSteam || coldSteam !== last.coldSteam || hq !== last.hq || cq !== last.cq) {
         var hotFl = hotSteam ? StdPipe.phaseTempColor('steam', STEAM_TUBE_C) : StdPipe.phaseTempColor('water', thot);
         var coldFl = coldSteam ? StdPipe.phaseTempColor('steam', STEAM_TUBE_C) : StdPipe.phaseTempColor('water', tcold);
         var midFl = StdPipe.phaseTempColor('water', (thot + tcold) / 2);
+        if (newLook) {
+          hotFl = StdPipe.fluidAt('water', thot, hq); coldFl = StdPipe.fluidAt('water', tcold, cq); midFl = StdPipe.fluidAt('water', (thot + tcold) / 2, (hq + cq) / 2);
+          var top = Math.max(hq, cq), side = function (q) { return String(Math.min(1, q / 0.06) * (1 - Math.max(0, Math.min(1, (q - 0.85) / 0.12))) * 0.95); };
+          bubEls.forEach(function (b) { b.style.display = top > 0 ? '' : 'none'; b.setAttribute('stroke-width', (2.2 + 4 * Math.min(1, (hq + cq) / 1.1)).toFixed(1)); });
+          tubeBubStops[0].setAttribute('stop-opacity', side(hq)); tubeBubStops[1].setAttribute('stop-opacity', side(cq));
+        }
+        last.hq = hq; last.cq = cq;
         var hotC = hotFl.bore, coldC = coldFl.bore;
         // Both water: the unchanged hot -> mean -> cold gradient. Either side steam: each half
         // goes flat in its own colour with a hard edge at the centre line.

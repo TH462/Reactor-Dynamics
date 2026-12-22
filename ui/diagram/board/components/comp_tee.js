@@ -96,12 +96,17 @@
       var t = ((j.drawn < 0 ? off : -off) / P) % 1;
       L.f.setAttribute('points', pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '));
       L.f.setAttribute('data-dash-t', ((t + 1) % 1).toFixed(6));
+      if (j.w != null) {   // the same seat over 100 px, for the pipe look's rows
+        var o4 = (j.drawn < 0 ? 1 : -1) * 100 * j.w + (j.atEnd ? j.len : -L.len);
+        L.f.setAttribute('data-dash-side', String(j.side || 0));
+        L.f.setAttribute('data-dash-w', ((((j.drawn < 0 ? o4 : -o4) / 100) % 1 + 1) % 1).toFixed(6));
+      }
       L.f.setAttribute('data-dash-dir', String(j.drawn));
       L.f.setAttribute('data-dash-sign', String(j.drawn));
     }
 
     function paintLeg(L, s) {
-      var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys].join('|');
+      var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys, s.v, s.strat].join('|');
       if (key === L.key || !L.g) return;
       L.key = key;
       set(L.g.childNodes[1], 'stroke', s.bore);
@@ -110,6 +115,7 @@
       if (s.speed > 0) K.setFlowSpeed(L.f, s.speed, s.rev, s.sys);
       L.f.style.animationPlayState = s.moving ? 'running' : 'paused';
       L.f.style.opacity = s.moving ? 0.92 : s.still;
+      if (s.phase && env.StdPipe.lookOn && env.StdPipe.lookOn()) env.StdPipe.dress(L.f, s);
     }
 
     function paint() {
