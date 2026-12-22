@@ -32,7 +32,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 ## Session log — 2026-12-22-develop-a (lane/solve, #929: the ring's flows solved inside the step)
 
 - **Built, gated, not merged: waits on the owner's yes.** Numbers, cause and what is left: `PWR2_VALIDATION.md` §142.
-- **TRAP: net energy error rewards cancellation.** Breaks without a blackout went 0.24 -> 0.39 GJ net while the sum of the steps' errors halved (1.60 -> 0.78). Read both before calling an energy change worse.
+- **TRAP: net energy error rewards cancellation.** Breaks without a blackout went 0.24 -> 0.39 GJ net (older count, signed) while the sum of the steps' errors halved (1.60 -> 0.78). Read both before calling an energy change worse.
+- **Critic round 1.** A duty worked at the START state sends a nearly empty node back and forth between two bodies; work it at the END state, and hand back what was refused. Severity 0.2: 5.6 -> 0.2 GJ.
+- **TRAP: a net energy count can carry another part's error.** Taking the pressurizer's share from its own line gave 3.7 GJ at severity 1.0; the kilograms the nodes really gave up give 0.06. Same rides, both plants.
+- **TRAP: a signed median hides size.** Hydrogen rides "0.15 -> 0.59" were 0.78 -> 0.79 by size. Quote the median size and the maximum.
+- **TRAP: a list ridden for one symptom misses another.** 338 rides, none at severity 0.2 for 20 min. Ride the whole range.
 - **TRAP: a rig's cliff can be the search's, not the plant's.** The smallest-draw search removed the core gate's old cliff and its mutation went blind. The rig is now one node of steam beside water with the ring running backward: 5 t inside the last bracket.
 - **TRAP: a mutation that names several checks was caught by any one.** The #929 rows in `run_pwr2_ctmt_esf` require EVERY named check to go red; that is what showed the first energy bound (1.5 GJ) could not see the defect (1.22).
 - **Cost,** one ride at a time, three each: 12.6 -> 15.4 us a core step on a break, 16.6 -> 18.8 with hydrogen; whole ride 2 % longer. WARP keeps 3600x and its 0.1 s step on a full break, and delivers 355 plant-seconds a second against 402. Profiled on the heaviest hydrogen ride: every ring function together is 7.7 % of the program's time, spread over property reads. No clear saving; left alone.

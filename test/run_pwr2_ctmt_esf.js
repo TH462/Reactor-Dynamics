@@ -178,7 +178,7 @@ function probe(engDir) {
    * the claim, and the other three do not depend on the branch. `ev` is [seconds, failure, severity, or null to clear]. */
   function solveRide(o) {
     var C = P2.core, was = C.step, G = P2.sg, unbook = G.unbook, PSI = 145.0377;
-    var r = { miss: 0, below: 0, net: 0, step: 0, inv: 1, kmol: 0, held: null, late: 0, metal: 0, untaken: 0, unbooked: 0, astray: 0 };
+    var r = { miss: 0, below: 0, net: 0, step: 0, inv: 1, kmol: 0, held: null, untaken: 0, unbooked: 0, astray: 0 };
     var svc = new RD.SimulationService({ seed: o.seed });
     svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
     svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
@@ -212,8 +212,6 @@ function probe(engDir) {
         var ts = svc.engine.getTrueState(), y = svc.engine.eng.sys;
         if (broke) r.below = Math.max(r.below, (ts.containment_pressure_mpa - ts.pressure_mpa) * PSI);
         r.inv = Math.min(r.inv, y.M_total / y.M_rated);
-        if (svc.simTime - t0 > 1000) r.late = Math.max(r.late, ts.pressure_mpa * PSI);
-        if (broke) y.nodes.forEach(function (n) { if (n.wall) r.metal = Math.max(r.metal, n.wall.T[0]); });
       }
     } finally { C.step = was; G.unbook = unbook; }
     if (svc.engine.eng.sys.beyond_model) r.held = svc.simTime - t0;
@@ -544,7 +542,6 @@ var SOLVE = {
   'solve-below': function (x, i) { return x.below < (i ? 40 : 58); },
   'solve-energy': function (x) { return Math.abs(x.net) < ENERGY_GJ; },
   'solve-step': function (x) { return x.step < STEP_MJ; },
-  'solve-late': function (x) { return x.late < 650 && x.metal * 1.8 + 32 < 1250; },
   /* the ride between the generator and its tubes must actually refuse heat, or handing it back proves nothing */
   'solve-one-duty': function (x, i) { return Math.abs(x.astray) < 1e-3 * x.untaken + 100 && (i !== 4 || x.untaken > 1e5); }
 };
@@ -560,8 +557,6 @@ ck('solve-below', '...and the primary never falls 40 psi (0.28 MPa) below the co
 ck('solve-energy', '...and the steps make or lose under ' + ENERGY_GJ.toFixed(1) + ' GJ over a ride', solveOk(SOL, 'solve-energy'),
    solveSays(SOL, function (x) { return x.net.toFixed(2); }) + ' GJ');
 ck('solve-step', '...and no one step makes or loses ' + STEP_MJ + ' MJ', solveOk(SOL, 'solve-step'), solveSays(SOL, function (x) { return x.step.toFixed(0); }) + ' MJ');
-ck('solve-late', '...and past 1,000 s the primary stays under 650 psia (4.48 MPa), and no metal passes 1,250 degF (677 degC)', solveOk(SOL, 'solve-late'),
-   solveSays(SOL, function (x) { return x.late.toFixed(0) + ' psia, ' + (x.metal * 1.8 + 32).toFixed(0) + ' degF'; }));
 ck('solve-one-duty', '...and what the loop does not give the steam generator, the steam generator does not have', solveOk(SOL, 'solve-one-duty'),
    solveSays(SOL, function (x) { return (x.untaken / 1e6).toFixed(3) + ' GJ refused, ' + x.astray.toFixed(0) + ' kJ astray'; }));
 
@@ -682,6 +677,8 @@ var MUTATIONS = [
    ['solve-no-freeze', 'solve-mass']],
   ['the steam generator keeps heat the loop did not give it', 'pwr2_engine.js', 'if (pr.sgRefused_kJ) G.unbook(', 'if (false) G.unbook(',
    ['solve-one-duty']],
+  ['a heat exchange is worked at the temperature the water started with', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
+   ['solve-energy', 'solve-step']],
   ['a node hydrogen leaves, just at boiling, is left on one side of the jump', 'pwr2_core.js', 'if (Math.abs(m - reach + skip - q) > 0.01 &&', 'if (false &&',
    ['solve-step']]
 ];

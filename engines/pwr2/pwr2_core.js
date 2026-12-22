@@ -588,10 +588,15 @@
   /* ringClose(R, sol) — the mass, closed at the root the solve found. Where a draw reverses, the total steps by
    * hundreds of kilograms between two pressures 0.1 psi apart, and no pressure closes it. The two ends of the last
    * bracket are both solutions of the step at nearly the same pressure, one light and one heavy: the state adopted
-   * is the mixture of them that has the right mass, w of the heavy one and 1 - w of the light. MIXED AS KILOGRAMS,
-   * not as enthalpies: each node takes w of the heavy end's mass, with its energy. Water and steam at one pressure
-   * hold energy per m3 in a straight line against mass per m3, so that mixture fills its node and keeps its
-   * energy; averaging the two enthalpies made up to 107 MJ in one step. Returns the pressure. */
+   * is a mixture of them, w of the heavy one and 1 - w of the light, with the w that makes the total mass right.
+   *
+   * A DECLARED APPROXIMATION (DESIGN_COMPANION 8.41, PWR2_VALIDATION 142.5 for how often and how much). Each node takes w of
+   * the heavy end's kilograms, with their energy. Where both ends boil, that mixture fills its node and keeps its
+   * energy, because water and steam at one pressure hold energy per m3 in a straight line against mass per m3. Where
+   * one end is COLDER THAN BOILING it does not: the cold water condenses the other's steam, the node weighs more than
+   * its share, and another node weighs less. The total is right; the energy is off by the kilograms that moved
+   * between nodes. Holding every node to its share and solving the pressure again froze the plant (critic, #929).
+   * Returns the pressure. */
   function ringClose(R, sol) {
     if (Math.abs(ringWalk(R, sol.P)) <= 0.1 || sol.unbracketed || !(sol.hi > sol.lo)) return sol.P;
     var fLo = ringWalk(R, sol.lo), a = { H: R.H, raw: R.raw, D: R.D, took: R.took, M: R.M };
