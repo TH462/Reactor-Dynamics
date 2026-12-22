@@ -1481,7 +1481,7 @@
     imrsg8b7b9o: { set: function (v) { cmd({ action: 'set_pressure_setpoint', mpa: v }); }, get: function (s) { return CS(s).pressure_setpoint || 0; } }, // plant pressure setpoint
     // Steam dump setpoint — the secondary-cooldown handle. Sits directly under the
     // SG PRESS indication on the card so the gap between the two is legible: at power
-    // the SG runs ~819 psi against a 1194 psi setpoint, which is WHY the dump is shut.
+    // the SG runs ~825 psi against a 1194 psi setpoint, which is WHY the dump is shut.
     /* In MANUAL both boxes are the valve's position demand, 0-100 % (numPct, 2026-12-09). */
     ims31tq7mgc: { set: function (v) { if (numPct({ id: 'ims31tq7mgc' })) cmd({ action: 'set_steam_dump', mode: 'manual', pct: v }); else cmd({ action: 'set_steam_dump_setpoint', mpa: v }); },
                    get: function (s) { return numPct({ id: 'ims31tq7mgc' }, s) ? (CS(s).steam_dump_manual_pct || 0) : (CS(s).steam_dump_setpoint || 0); } },
