@@ -6251,6 +6251,7 @@
        * acceptance changes, which is precisely the case the key could never cover by accident.
        * Outside it the banner would never be drawn at all. */
       ck.trip_notice ? 1 : 0,
+      ck.cw_reset_notice ? 1 : 0,   /* #968 */
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
       /* the watchdog's message and its pulse (WATCHDOG_SPEC): they move while no row, step or acceptance does */
@@ -6339,6 +6340,10 @@
         var msgN = mkN(enN.strand, ck.strand_notice.presses);
         h += '<div class="m-caution ckl-trip ckl-strand"><b>' + mesc(ui.register === 'industry' ? msgN.industry : msgN.learning) + '</b></div>';
       }
+    }
+    /* #968: starting the walkthrough put the cooling water back to its design value; the runtime's own words */
+    if (ck.cw_reset_notice) {
+      h += '<div class="m-caution ckl-cwreset">' + mesc(ui.register === 'industry' ? ck.cw_reset_notice.industry : ck.cw_reset_notice.learning) + '</div>';
     }
     // Precondition banner (#395) — WARN, NEVER BLOCK: unmet rows are listed with
     // measured-vs-expected and everything below still runs. Row text comes from

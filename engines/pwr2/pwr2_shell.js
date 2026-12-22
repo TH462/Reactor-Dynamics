@@ -2730,6 +2730,8 @@
        * charging ceiling (#516 item 11) and the pressure band (#576c). Derived from
        * pwr2_condenser's own constants, never retyped. */
       cw_inlet_range_c: [(CD.COND.cw_min_f - 32) * 5 / 9, (CD.COND.cw_max_f - 32) * 5 / 9],
+      /* the design inlet, for the service's walkthrough reset (#968) */
+      cw_inlet_design_c: (CD.COND.cw_design_in_f - 32) * 5 / 9,
       /* `steam_dump_open_fixed` RETIRED 2026-12-09 (owner ruling: "Can we make the steam dump
        * Manual button work?"). The #570 OPEN button that could only throw is now MAN, a working
        * manual position station (set_steam_dump {mode:'manual', pct}); the flag that darkened it

@@ -181,17 +181,18 @@
      *   warmed some by the time tit gets to the condenser")* — the analyses' own bound is 30 degF,
      *   below freezing; the intake-transit warm-up is the owner's judgment and is UNVERIFIED.
      *
-     * MEASURED across that band at hot full power, 600 s, DT 0.02 (backpressure in inches of
-     * mercury absolute, the form both sourced C-9 numbers are in):
+     * MEASURED across that band at hot full power, full stack (2026-12-22, with the lost work
+     * rejected as heat, #968; backpressure in inches of mercury absolute, the form both C-9
+     * numbers are in):
      *
-     *   35 degF (floor)   1.526 in Hg   96.16 kPa vacuum
-     *   50 degF (design)  2.400         93.20
-     *   76 degF           4.943         the last step with C-9 MET
-     *   77 degF           5.075         C-9 PERMISSIVE LOST (sourced, 5.0 in Hg)
-     *   85 degF (ceiling) 5.977         81.09
+     *   35 degF (floor)   1.49 in Hg   96.3 kPa vacuum   102.6 MWe
+     *   50 degF (design)  2.40         93.2              100.0
+     *   75 degF           4.98         the last step with C-9 MET
+     *   76 degF           5.11         C-9 PERMISSIVE LOST (5.0 in Hg)
+     *   85 degF (ceiling) 6.52         79.2               93.9
      *
      * SO THE BAND REACHES THE PERMISSIVE AND STOPS SHORT OF THE REMOVAL POINT (7.6 in Hg, which
-     * this model crosses at 93 degF). That is the correct answer and `Manuals/03` §13.1 already
+     * this model crosses at 91 degF). That is the correct answer and `Manuals/03` §13.1 already
      * says so in prose: lake temperature ALONE cannot take the condenser away from you. Losing
      * it is an equipment casualty — the circulating-water pumps, air binding, fouling — and all
      * three are levers this module already carries.
@@ -297,6 +298,17 @@
     air_leak_max_frac: 0.75,
     air_ejector_tau_s: 420,
     air_kpa_per_frac: 35,
+    /* WHAT A WARMER CONDENSER COSTS THE TURBINE (#968): the fraction of output lost per degC of
+     * condensing temperature above a clean condenser on the 50 degF design inlet at the same load.
+     * [sourced] Webb, POWER magazine, "Enhanced condenser tube designs improve plant performance",
+     * Table 1 (plain tube), a 946 MWe nuclear plant at a fixed 2,784 MW of reactor heat: condensing
+     * at 40.3 / 49.4 / 61.8 C makes 949 / 937 / 885 MW. The end-to-end secant, 0.314 % per degC
+     * (0.174 % per degF). A CALCULATED table, not plant data.
+     * DECLARED SIMPLIFICATION: a STRAIGHT LINE. The source bends (0.14 %/C over the first pair,
+     * 0.45 %/C over the second, flat in winter), so cold water is OVERSTATED: +2.6 % at 35 degF
+     * here, about +0.2 % on the source's curve. No knee *(owner, 2026-08-08: "probably not worth it
+     * i just want to show the relationship between this temperature and the plant")*. */
+    work_loss_per_c: (949 - 885) / 949 / (61.8 - 40.3),
     src: 'Ginna UFSAR ch10 §10.4.3 (ML20339A040); C-9 from the same corpus'
   };
 
@@ -417,6 +429,8 @@
        * stepped; the first step lands it on that step's steady state (bumpless). A save from
        * before #874 carries no field, which reads the same way — that IS its migration. */
       T_cond_c: null,
+      /* THE REFERENCE SHELL and the turbine's work factor (#968) — see stepCondenser */
+      T_ref_c: null, work_frac: 1,
       /* THE AIR BLANKET (#530): fraction of tube area air blankets, 0 = none. A save from
        * before #530 carries no field and reads as none. */
       air_frac: 0,
@@ -538,6 +552,22 @@
      * The air's pressure per unit blanket is fitted with the rest (COND.air_kpa_per_frac). */
     P_cond = W.P_sat(T_cond) + cd.air_frac * COND.air_kpa_per_frac / 1000;
 
+    /* THE TURBINE'S WORK FACTOR (#968). The reference is the same shell on clean tubes, design
+     * flow and the 50 degF design inlet, taking the SAME heat with the same lag. It carries the
+     * load dependence, so the factor is EXACTLY 1 at 50 degF at every load and in every transient;
+     * only warm or cold water, air, fouling or lost flow moves it. With air in, the exhaust feels
+     * the total pressure, so the temperature compared is that pressure's saturation. A save from
+     * before #968 has no reference: it starts as far from steady as the shell is (no bump). */
+    var cwRef = cwFlowKgs(cd.rated_thermal_kW) * capScale;
+    var UAref = COND.U_w_m2k * areaM2() / 1000 * capScale;
+    var Rref = 1 / (cwRef * cp) + 1 / UAref;
+    var TrefSS = f2c(COND.cw_design_in_f) + Q * Rref;
+    var Tref0 = typeof cd.T_ref_c === 'number' && isFinite(cd.T_ref_c) ? cd.T_ref_c
+              : TrefSS + (T_ss !== null ? T0 - T_ss : 0);
+    cd.T_ref_c = Math.min(T_cap, TrefSS + (Tref0 - TrefSS) * Math.exp(-dt / (Csh * Rref)));
+    var T_exh = cd.air_frac > 0 ? W.T_sat(P_cond) : T_cond;
+    cd.work_frac = Math.max(0, 1 - COND.work_loss_per_c * (T_exh - cd.T_ref_c));
+
     var P_cond_kPa = P_cond * 1000;
     var vacuum_kPa = P_ATM_KPA - P_cond_kPa;
     if (vacuum_kPa < 0) vacuum_kPa = 0;
@@ -555,6 +585,8 @@
       backpressure_in_hg:   backpressure_in_hg,
       P_cond_mpa:           P_cond,
       T_cond_c:             T_cond,
+      T_ref_c:              cd.T_ref_c,
+      work_frac:            cd.work_frac,   /* #968: the turbine applies it (stepTurbine drivers.work_frac) */
       cw_outlet_c:          T_cw_out,
       cw_rise_c:            T_cw_out - cd.cw_inlet_c,
       cw_flow_kgs:          cw,

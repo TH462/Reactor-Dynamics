@@ -9493,6 +9493,7 @@ day is now an alarm the player has to answer.** Two more retired-plant claims in
 are withdrawn: MWe does not fall with vacuum here (100.0 MWe at every step — this turbine is
 dispatched to a load target), and the RHR cooldown floor does not move with it (shutdown cooling
 rejects to its own 95 °F component-cooling water, which does not read this box).
+*(2026-12-22, #968: MWe does fall now, 93.9 MWe at 85 °F (29.4 °C); the governor holds steam flow. `run_pwr2_vacuum_output`.)*
 
 ### 125.2 The AFW card goes to STOP and AUTO, and #562's board half is withdrawn (#591.2)
 

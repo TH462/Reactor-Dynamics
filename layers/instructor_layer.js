@@ -550,6 +550,7 @@
        * the CONTENT and so is recomputed from the proc here and on restore, never serialized;
        * `scramArmed` is per-RUN and does ride the save (a rewind is not a new run, same rule as
        * `precondSaid`). `scramSeen` is recomputed every tick and latches nothing. */
+      cwResetC: meta && meta.cw_reset_c != null ? meta.cw_reset_c : null,   // #968 — the service moved the cooling water at the start; said until the player's first check-off
       scramExempt: InstructorLayer.legScriptsScram(proc),
       scramArmed: false,   // this run has seen the plant NOT tripped at least once
       scramSeen: false,    // the notice is standing RIGHT NOW (published as `trip_notice`)
@@ -562,6 +563,13 @@
       fired: [], injected: [],
       paused: false,   // #694 — this step's own fire has requested (and landed) a sim pause
     };
+  };
+
+  InstructorLayer.cwResetText = function (c) {
+    if (c == null) return null;
+    var f = Math.round(c * 9 / 5 + 32) + ' °F';
+    return { learning: 'The cooling water (CW INLET TEMP) was set back to ' + f + ' for this walkthrough. OUTPUT takes about a minute to follow.',
+             industry: 'CW INLET TEMP reset to ' + f + ' for this walkthrough. OUTPUT follows in about a minute.' };
   };
 
   InstructorLayer.prototype.stopChecklist = function () {
@@ -1963,6 +1971,7 @@
     if (by !== 'caught_up') {
       this.pendingMessage = null;
       c.precondMsg = false;
+      c.cwResetC = null;   // #968
       /* #709 — and this is the half that is easy to forget. The trip notice is a fact about
        * the PLANT, not about the outgoing step, so clearing the comment without clearing its
        * ownership flag would retire it for good the first time any step ticked while the
@@ -3914,6 +3923,8 @@
          * the card's render key; the instructor's comment is the other half. It changes NO
          * grading: `acc_met`, the per-row verdicts and the step index are untouched. */
         trip_notice: !!this.checklist.scramSeen,
+        /* #968 — the line for a start that put the cooling water back, in both registers, or null */
+        cw_reset_notice: this.checklist.complete ? null : InstructorLayer.cwResetText(this.checklist.cwResetC),
         /* #965 — the row the plant can no longer meet, and how many Rewind presses reach the step its `strand` names
          * (0 = unreachable). Verdicts only; the sentence stays in the pool (`strandNoticeMsg` builds it). */
         strand_notice: (function (self, c) {
@@ -4122,6 +4133,7 @@
          * reason `precond_said` does. Absent in an old save reads as false, which simply
          * re-arms on the first untripped broadcast — the conservative direction. */
         scram_armed: !!this.checklist.scramArmed,
+        cw_reset_c: this.checklist.cwResetC,   // #968; absent in an older save reads null: nothing was moved
         /* WATCHDOG_SPEC §7 — each watch's state rides the checkpoint, so a Rewind or load forgets a break that came after the
          * restored moment. Absent in an older save: every watch unarmed, re-armed from the steps already done on the next tick. */
         watch: JSON.parse(JSON.stringify(this.checklist.watch || {})),
@@ -4186,6 +4198,7 @@
            * "certify the map, not the plant" shape. The arming IS per-run and is restored;
            * `scramSeen`/`scramMsg` are recomputed on the first tick after the load. */
           scramExempt: InstructorLayer.legScriptsScram(cproc),
+          cwResetC: cs.cw_reset_c != null ? cs.cw_reset_c : null,
           scramArmed: !!cs.scram_armed, scramSeen: false, scramMsg: false,
           watch: cs.watch ? JSON.parse(JSON.stringify(cs.watch)) : {},
         };

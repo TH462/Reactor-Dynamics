@@ -45,6 +45,13 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-22-develop-f — Electrical output follows the condenser; the governor holds steam, not megawatts (#968)
+- **Form.** Output x (1 - 0.00314 x (condensing temperature - reference)), `pwr2_condenser` `work_loss_per_c`. The reference is the same shell, clean, on the 50 °F (10 °C) design inlet, with the same heat and the same lag, so the factor is exactly 1 at 50 °F at every load and in every transient.
+- **Why steam and not megawatts.** WAT 05 (ML11216A094) §5.4.4: the control has no megawatt feedback and "will attempt to maintain constant steam flow". The other form was prototyped: at 85 °F (29.4 °C) the valves go wide open, reactor power settles at 102.4 % and the 103 % rod stop comes in, from a weather knob.
+- **Size.** Webb, POWER magazine, Table 1, end-to-end secant; calculated, not plant data. Straight line per the 2026-08-08 ruling, so the cold end is overstated (`DESIGN_COMPANION` §8.35).
+- **Side effect.** The lost work goes to the condenser as heat: the largest air leak trips the turbine at 384 s, was 412 s; the C-9 dump cycling of #945 starts at 79.7 °F (26.5 °C), was 80.6 °F (27 °C).
+- **Walkthroughs start on 50 °F water** (`simulation_service` `_cwInletToDesign`, the ordinary command). Grading those rows on the LOAD setpoint was declined: the player is told to watch OUTPUT reach a number.
+
 ## 2026-12-18-develop-h — The steam dump positioner is a first-order lag bounded by Ginna's stroke time (#960)
 
 - **Decision:** `STROKE.positioner_tau_s` 3 s [open, bounded]: the modulating positioner moves (1 − e^(−dt/τ)) of the gap per step, capped at the existing 1/`modulate_s` slew. Trip-open is not lagged. Loss-of-load gain unchanged (WAT 05's band; the owner's "soften the gain" declined for want of a source). DESIGN_COMPANION §8.59.

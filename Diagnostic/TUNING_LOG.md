@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-f (lane/vac, #968: warm cooling water costs output)
+
+- **MEASURED full stack, seed 42, LOAD 100:** 102.6 / 100.0 / 98.3 / 95.3 / 93.9 MWe at 35 / 50 / 60 / 77 / 85 °F (1.7 / 10 / 15.6 / 25 / 29.4 °C); reactor 99.6 % throughout. Half load at 85 °F: 47.0 MWe. 50 °F is bit-identical on six initial conditions, both plants, seeds 42 and 7.
+- **Walkthroughs from warm water, no reset, typical route, 77 and 85 °F:** raise power stranded at step 4 (at 85 °F it tripped there on low-low steam generator level), hold power at step 5, lower power at step 2, SG level tripped at step 4. Startup, shutdown and pressure control finished. With the reset to 50 °F at the start all seven finish.
+- **Air leak, largest, before / after:** dumps block 276 / 260 s, turbine trip 412 / 384 s; cut to 70 MWe 674 / 626 s; to 50 MWe 1024 / 937 s; cleared at 400 s held before, too late now.
+- **The 30 MWe row of the manual was wrong before this change too:** the reactor trips on low-low steam generator level at 1252 / 1246 s, with the vacuum at 21 inHg (71 kPa). The old "none in 1800 s" does not reproduce.
+
 ## Session log — 2026-12-22-develop-b (lane/legs, #878: the pressure-control and SG-level walkthroughs)
 
 - **Pressure control (`pwr_pressure_control`) authored, preview.** Numbers and their seeds: `Blueprint/walkthrough_steps/03c_pressure_control.md`.

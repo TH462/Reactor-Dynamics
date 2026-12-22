@@ -1831,7 +1831,8 @@
           return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown procedure_id', received: command };
         }
         this.startScript = null;         // a walkthrough on this plant is not the scripted start (#934)
-        this.instructor.loadChecklist(cproc, { procedure_id: cproc.id, profile_key: ckey });
+        var cwBack = this._cwInletToDesign();
+        this.instructor.loadChecklist(cproc, { procedure_id: cproc.id, profile_key: ckey, cw_reset_c: cwBack });
         var cksnap = this._assembleWithInstructor();
         this._broadcast(cksnap);
         return cksnap;
@@ -1930,6 +1931,20 @@
   };
 
   // ----------------------------------------------------------- broadcast (§10)
+  /* A WALKTHROUGH STARTS ON THE DESIGN COOLING WATER (#968). It keeps the player's plant, and OUTPUT
+   * now depends on the circulating-water inlet while many rows accept on OUTPUT alone (>= 99.5 MWe).
+   * MEASURED at 77 and 85 degF before this: raise power, hold power, lower power and SG level could
+   * not be finished, and nothing said why. The ordinary operator command, down the stack (HR5).
+   * Returns the design inlet, degC, when it moved it (the instructor says so), else null. A plant
+   * that publishes no design inlet is left alone. */
+  SimulationService.prototype._cwInletToDesign = function () {
+    var cs = this.engine.getControlState ? this.engine.getControlState() : null;
+    var d = cs ? cs.cw_inlet_design_c : null;
+    if (typeof d !== 'number' || typeof cs.cw_inlet_temp_c !== 'number' || Math.abs(cs.cw_inlet_temp_c - d) < 0.01) return null;
+    var r = this.instructor.handleCommand({ action: 'set_condenser_cw_temp', c: d });
+    return r && (r.type === 'error' || r.type === 'blocked') ? null : d;
+  };
+
   // Register the fine sampler. `fn(instruments, true_state, control_state)` is called on a
   // fixed SIM-time interval inside tick() and should return a small plain object carrying
   // one or more of the SIDES above — the service folds the extremes and hands the buckets
