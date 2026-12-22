@@ -9,7 +9,7 @@
  * reads the frame against the service's own clock through a press, a refusal, a pause, an alarm drop and a scram.
  *
  * Run: node test/verify_board_playtest.js
- *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | relay | button | sticky | cover | simple
+ *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | relay | button | sticky | cover | simple | plate | cher
  *   An injection run exits 0 only when the gate CAUGHT it. (NODE_PATH must reach playwright.) */
 'use strict';
 var path = require('path'), http = require('http'), fs = require('fs');
@@ -27,6 +27,8 @@ var INJECTS = {
   button: { file: A, from: 'rate = service.running ? service.timeAcceleration : 0', to: 'rate = window.__pressed || 0' },
   sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
   cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
+  plate:  { file: W, from: 'readingPlate: true', to: 'readingPlate: false' },
+  cher:   { file: '/ui/diagram/board/components/comp_reactor_vessel.js', from: "stopColor: '#4aa5ff', stopOpacity: 0.94 }),\n        h('stop', { offset: '0.68', stopColor: '#4aa5ff', stopOpacity: 0.94", to: "stopColor: '#4aa5ff', stopOpacity: 0.3 }),\n        h('stop', { offset: '0.68', stopColor: '#4aa5ff', stopOpacity: 0.3" },
   simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 20px; line-height: 20px;' }
 };
 var J = INJ ? INJECTS[INJ] : null;
@@ -123,6 +125,44 @@ var TOOLKIT = function () {
       ck(at + 'the pressurizer band\'s digits are untouched by bubbles parked on them, and the bubbles are still drawn',
         nb > 20 && px.ink > 15 && px.moved === 0 && px.bub > 30, nb + ' bubbles, ' + JSON.stringify(px));
       await page.evaluate(function () { var v = document.getElementById('pausedVeil'); if (v) v.style.display = ''; });
+
+      /* ---- 5a. what the redrawn vessels PAINT, off the pixels (critic, 2026-12-22): the two SG readings against whatever stands
+       * behind them with the water up in the dome, and the Cherenkov light in the gaps between the bundles against zero power. */
+      async function pixels(set, boxes) {   // set: [wide level, power %]; boxes: page rects, or [x0, y0, x1, y1] in the vessel's own units
+        var clips = await page.evaluate(function (a) {
+          var s = JSON.parse(JSON.stringify(window.__p.base5 = window.__p.base5 || window.__p.snap())); s.metadata.sim_time += 2e5 * (window.__p.k5 = (window.__p.k5 || 0) + 1);
+          s.instruments.sg_level_wide = a.set[0]; s.instruments.power_range = a.set[1]; s.instruments.steam_flow = 0; RD.PwrBoard.render(s);
+          var m = document.querySelector('[data-item="reactorVessel"] svg').getScreenCTM();
+          return a.boxes.map(function (b) {
+            if (typeof b === 'string') { var g = document.createRange(); g.selectNodeContents(document.querySelector('[data-item="' + b + '"]')); var r = g.getBoundingClientRect(); return { x: r.x - 2, y: r.y, width: r.width + 4, height: r.height, ink: getComputedStyle(document.querySelector('[data-item="' + b + '"]')).color }; }
+            var p = new DOMPoint(b[0], b[1]).matrixTransform(m), q = new DOMPoint(b[2], b[3]).matrixTransform(m); return { x: p.x, y: p.y, width: q.x - p.x, height: q.y - p.y };
+          });
+        }, { set: set, boxes: boxes });
+        await page.waitForTimeout(120);
+        var shot = (await page.screenshot()).toString('base64');
+        return page.evaluate(async function (a) {
+          var i = new Image(); i.src = 'data:image/png;base64,' + a.shot; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0);
+          function lum(q) { var v = q.map(function (n) { n /= 255; return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+          return a.clips.map(function (k) {
+            var d = x.getImageData(Math.round(k.x), Math.round(k.y), Math.max(1, Math.round(k.width)), Math.max(1, Math.round(k.height))), t = [0, 0, 0], n = d.data.length / 4, worst = 99, ink = k.ink && lum(k.ink.match(/[\d.]+/g).slice(0, 3).map(Number));
+            for (var j = 0; j < d.data.length; j += 4) for (var h = 0; h < 3; h++) t[h] += d.data[j + h] / n;
+            /* the ground: a pixel column just outside each end of the text, where the water line would show too */
+            if (k.ink) for (var y = 0; y < d.height; y++) [0, d.width - 1].forEach(function (xx) { var o = (y * d.width + xx) * 4, g = lum([d.data[o], d.data[o + 1], d.data[o + 2]]); worst = Math.min(worst, (Math.max(ink, g) + 0.05) / (Math.min(ink, g) + 0.05)); });
+            return k.ink ? +worst.toFixed(2) : t.map(Math.round);
+          });
+        }, { shot: shot, clips: clips });
+      }
+      var con = []; for (var wl of [50, 77, 87, 95]) con.push([wl].concat(await pixels([wl, 100], ['imsgt98wjjc', 'bdSgPress'])));
+      ck(at + 'SG temperature and pressure keep a contrast of 5:1 or better against their ground at wide level 50, 77, 87 and 95 %, the same at each',
+        con.every(function (q) { return q[1] >= 5 && q[2] >= 5 && q[1] === con[0][1] && q[2] === con[0][2]; }), JSON.stringify(con));
+      /* a bundle's edge to the finger's channel, mid-core; the core's top and bottom water; the vessel wall */
+      var GAP = [[208.5, 340, 213, 392], [220.5, 340, 225.5, 392], [250.5, 340, 255, 392], [292.5, 340, 297, 392]], REST = [[209, 270, 212, 275], [209, 456, 212, 461], [141, 340, 149, 392]], ch = {};
+      for (var pw of [0, 30, 100]) ch[pw] = await pixels([60, pw], GAP.concat(REST));
+      function blue(q) { return q[2] - Math.max(q[0], q[1]); }
+      function far(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); }
+      ck(at + 'the Cherenkov light is painted: the gaps between the bundles are not blue at 0 % power, blue at 30 % and bluer at 100 %',
+        GAP.every(function (g, i) { return blue(ch[0][i]) < 0 && blue(ch[30][i]) > 15 && blue(ch[100][i]) > blue(ch[30][i]) + 15; }), JSON.stringify(ch));
+      ck(at + 'and only there: the water at the top and bottom of the core and the vessel wall keep their colour', REST.every(function (g, i) { return far(ch[100][i + 4], ch[0][i + 4]) <= 12; }), JSON.stringify([ch[0].slice(4), ch[100].slice(4)]));
 
       /* ---- 5. the two readings inside the steam generator (the clock is still stopped) */
       var sg = await page.evaluate(function () {
