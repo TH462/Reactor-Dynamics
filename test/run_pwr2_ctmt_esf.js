@@ -66,7 +66,9 @@ var SOLVE_RIDES = [
   { seed: 9021, secs: 960, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [900, 'station_blackout', null]] },
   { seed: 2185, secs: 480, ev: [[30.5, 'large_loca', 0.8], [120.5, 'station_blackout', 1]] },     /* deepest below containment */
   { seed: 2225, secs: 480, ev: [[35.7, 'large_loca', 0.75], [110.7, 'station_blackout', 1]] },    /* most mass lost, as shipped */
-  { seed: 2141, secs: 480, ev: [[43.3, 'large_loca', 0.75], [118.3, 'station_blackout', 1]] }     /* most mass lost, nothing limiting it */
+  { seed: 2141, secs: 480, ev: [[43.3, 'large_loca', 0.75], [118.3, 'station_blackout', 1]] },    /* most mass lost, nothing limiting it */
+  { seed: 42, secs: 1300, ev: [[20, 'large_loca', 0.2], [22, 'station_blackout', 1], [22, 'afw_failure', 1]] }     /* a kilogram of steam
+    between the steam generator and its tubes: most energy made while the tubes kept heat the water never gave them */
 ];
 var PSI_PER_MPA = 145.0377;
 function psig(mpa) { return mpa * PSI_PER_MPA - 14.696; }
@@ -171,7 +173,8 @@ function probe(engDir) {
    * step made or lost, net over the ride (`net`, GJ). WHICH ride freezes is a branch (#543, #588); that none does is
    * the claim, and the other three do not depend on the branch. `ev` is [seconds, failure, severity, or null to clear]. */
   function solveRide(o) {
-    var C = P2.core, was = C.step, PSI = 145.0377, r = { miss: 0, below: 0, net: 0, inv: 1, kmol: 0, held: null };
+    var C = P2.core, was = C.step, G = P2.sg, unbook = G.unbook, PSI = 145.0377;
+    var r = { miss: 0, below: 0, net: 0, inv: 1, kmol: 0, held: null, late: 0, metal: 0, untaken: 0, unbooked: 0, astray: 0 };
     var svc = new RD.SimulationService({ seed: o.seed });
     svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
     svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
@@ -183,11 +186,17 @@ function probe(engDir) {
       if (q.held || !broke) return q;
       (d.sources || []).forEach(function (s) { put += s.mdot * s.h * dt; });
       for (id in (d.heats || {})) put += d.heats[id] * dt;
+      for (id in (q.refused_kJ || {})) {                    /* heat a body outside the loop booked and the water did not take */
+        put -= q.refused_kJ[id];
+        if (d.exchanges[id].node === 'sg_primary') { r.untaken += Math.abs(q.refused_kJ[id]); r.astray -= q.refused_kJ[id]; }
+      }
       r.net += (C.internalEnergy(y) - U - put + ((y.extraMass ? y.extraMass(y.P) : 0) - x) * h) / 1e6;
       r.miss = Math.max(r.miss, Math.abs(C.totalMass(y) - y.M_total));
       r.kmol = Math.max(r.kmol, y.gas ? y.gas.n_kmol : 0);
       return q;
     };
+    /* what the steam generator's own water gains or loses when the engine hands that heat back */
+    G.unbook = function (sg, kJ) { var E = sg.mass * sg.h; unbook(sg, kJ); E -= sg.mass * sg.h; r.unbooked += Math.abs(E); r.astray -= E; };
     try {
       while (svc.simTime - t0 < o.secs && !svc.engine.eng.sys.beyond_model) {
         while (at < o.ev.length && svc.simTime - t0 >= o.ev[at][0]) {
@@ -198,8 +207,10 @@ function probe(engDir) {
         var ts = svc.engine.getTrueState(), y = svc.engine.eng.sys;
         if (broke) r.below = Math.max(r.below, (ts.containment_pressure_mpa - ts.pressure_mpa) * PSI);
         r.inv = Math.min(r.inv, y.M_total / y.M_rated);
+        if (svc.simTime - t0 > 1000) r.late = Math.max(r.late, ts.pressure_mpa * PSI);
+        if (broke) y.nodes.forEach(function (n) { if (n.wall) r.metal = Math.max(r.metal, n.wall.T[0]); });
       }
-    } finally { C.step = was; }
+    } finally { C.step = was; G.unbook = unbook; }
     if (svc.engine.eng.sys.beyond_model) r.held = svc.simTime - t0;
     return r;
   }

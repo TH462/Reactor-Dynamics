@@ -470,31 +470,42 @@
     }
   }
 
+  /* the saturation line at P, as `exchanged` reads it */
+  function satAt(P) {
+    var hf = W.h_f(P), hg = W.h_g(P), T = TFH(0.5 * (hf + hg), P);
+    return { P: P, hf: hf, hg: hg, T: T, cpf: W.cp_l(T), cpg: W.cp_v(T, P) };
+  }
+
   /* exchanged(R, n, A, B) — the enthalpy of A kJ in B kg of water once its heat exchanges have acted.
    *
-   * Each exchange is worked at the enthalpy the water ENDS with: G*(h_t - h), never more than the duty its body
-   * offered and never past that body. With two bodies the water settles between them, by conductance. Worked at the
-   * enthalpy it STARTED with, a kilogram of steam between the steam generator and its own tube metal swung from
-   * one to the other every step, 10 MJ each way.
-   * h rises on the left of  B h = A + SUM heat(h)  and falls on the right, so there is one answer, and it moves
-   * smoothly with A and B. The right side is straight lines between the breakpoints: find the pair around the answer.
+   * Each exchange is worked at the temperature the water ENDS with: G0*(T_body - T(h)). So it can pass no body, and
+   * between two bodies it settles where their conductances put it, wherever it started. Worked at the temperature it
+   * STARTED with, a kilogram of steam between the steam generator and its own tube metal was handed the far body's
+   * whole duty and the near one's nothing: it swung from one to the other every step, 5 to 90 MJ each way.
+   *     B h = A + SUM dt G0 (T_body - T(h))
+   * The left side rises with h and the right never does, so there is one answer and it moves smoothly with A and B.
+   * Boiling, T is one number and h follows at once; on either side of the dome it is Newton inside a bracket.
    * R.took says what each exchange gave; `step` hands the rest of its duty back to the body it came from. */
-  function exchangeHeat(x, h) {
-    var q = x.G * (x.ht - h);
-    return x.Q > 0 ? (q > x.Q ? x.Q : q > 0 ? q : 0) : (q < x.Q ? x.Q : q < 0 ? q : 0);
-  }
   function exchanged(R, n, A, B) {
-    var X = R.exch[n];
-    if (!X.length) return A / B;
-    var lo = -Infinity, hi = Infinity, fLo = 0, fHi = 0, i, k, h, sum = 0;
-    for (i = 0; i < 2 * X.length; i++) {
-      var x = X[i >> 1], b = i % 2 ? x.ht : x.ht - x.Q / x.G, f = B * b - A;
-      for (k = 0; k < X.length; k++) f -= exchangeHeat(X[k], b);
-      if (f <= 0) { if (b > lo) { lo = b; fLo = f; } } else if (b < hi) { hi = b; fHi = f; }
+    var X = R.exch[n], S = R.sat;
+    if (!X) return A / B;
+    var h = (A + X.GT - X.G * S.T) / B, T = S.T;
+    if (h < S.hf || h > S.hg) {
+      var wet = h < S.hf, edge = wet ? S.hf : S.hg, far = h, cp = wet ? S.cpf : S.cpg;
+      h = edge;                                     /* the answer lies between the edge and `far`: T only brings it back */
+      for (var it = 0; it < 30; it++) {
+        T = TFH(h, S.P);
+        var f = B * h - A - X.GT + X.G * T, d = f / (B + X.G / cp);
+        if (Math.abs(d) < 1e-3) break;
+        if (wet ? f > 0 : f < 0) edge = h; else far = h;
+        h -= d;
+        if (wet ? !(h < edge && h > far) : !(h > edge && h < far)) h = 0.5 * (edge + far);
+      }
+      T = TFH(h, S.P);
     }
-    h = hi === Infinity ? lo - fLo / B : lo === -Infinity ? hi - fHi / B : lo - fLo * (hi - lo) / (fHi - fLo);
-    for (k = 0; k < X.length; k++) sum += (R.took[X[k].k] = exchangeHeat(X[k], h));
-    return (A + sum) / B;
+    var sum = B * h - A, short = (sum - X.GT + X.G * T) / X.G;      /* the last thousandth, shared by conductance */
+    for (var k = 0; k < X.of.length; k++) { var x = X.of[k]; R.took[x.k] = x.G * (x.T - T + short); }
+    return h;
   }
 
   /* ringWalk(R, P) -> total mass less the target, kg. Leaves the nodes' enthalpies in R.H, what they were before
@@ -505,6 +516,7 @@
     var H = new Array(nodes.length), raw = new Array(nodes.length), D = new Array(nodes.length), M = new Array(nodes.length), drew = new Array(NR);
     var total = 0, dHead = 0, headE = 0, extra = 0, J = R.J, k, m;
     R.took = R.noHeat.slice();
+    R.sat = satAt(P);
     for (k = 0; k < nodes.length; k++) {
       if (R.onRing[k]) continue;                    /* off the ring: its flows are as given, so the plain step's */
       raw[k] = R.a[k] + nodes[k].V * dP / m0[k]; D[k] = m0[k];
@@ -672,7 +684,7 @@
         exQ = new Array(N);
     for (i = 0; i < N; i++) { qIn[i] = 0; qhIn[i] = 0; gIn[i] = 0; ghIn[i] = 0; exQ[i] = 0; }
     /* the RECORDED exchanges and their per-node upper bound — see `addExchange` */
-    var xNode = [], xQ = [], xT = [], xG = [], xOf = [], xHt = [], xBack = [], gUp = new Array(N), xUnsure = new Array(N);
+    var xNode = [], xQ = [], xT = [], xG = [], xOf = [], xHt = [], xBack = [], xG0 = [], gUp = new Array(N), xUnsure = new Array(N);
     for (i = 0; i < N; i++) { gUp[i] = 0; xUnsure[i] = 0; }
 
     /* addExchange(i, Q_kW, T_target_c, G0_kW_per_K) — declare that `Q_kW` of node i's `dH` is a
@@ -746,7 +758,7 @@
        * it over reads `cp` at the SAME temperature the duty was differenced at instead of
        * inverting the enthalpy a second time. `cpLocal`'s note has the 271.5 us this cost. */
       var G = G0_kW_per_K / cpLocal(sys.nodes[node_i].h, sys.P, T_fluid_c);   /* kW/K -> kg/s */
-      xNode.push(node_i); xQ.push(Q_kW); xT.push(T_target_c); xG.push(G); xOf.push(of); xHt.push(NaN); xBack.push(0);
+      xNode.push(node_i); xQ.push(Q_kW); xT.push(T_target_c); xG.push(G); xOf.push(of); xHt.push(NaN); xBack.push(0); xG0.push(G0_kW_per_K);
       if (G > 0 && G < Infinity) gUp[node_i] += G; else xUnsure[node_i] = 1;
     }
     function resolveExchange(k) {
@@ -1129,7 +1141,7 @@
       R.h0 = sys.nodes.map(function (n) { return n.h; });
       if (!carried) ringOwed();
       /* the declared heat exchanges, node by node */
-      R.exch = m_n.map(function () { return []; }); R.noHeat = xNode.map(function () { return 0; });
+      R.exch = m_n.map(function () { return null; }); R.noHeat = xNode.map(function () { return 0; });
       var exSum = R.zero.slice();
       for (i = 0; i < xNode.length; i++) {
         var xn = xNode[i];
@@ -1137,7 +1149,8 @@
         if (!(xG[i] > 0 && xG[i] < Infinity)) continue;
         if (xHt[i] !== xHt[i]) resolveExchange(i);
         if (xHt[i] !== xHt[i]) continue;
-        R.exch[xn].push({ k: i, Q: dt * xQ[i], G: dt * xG[i], ht: xHt[i] }); exSum[xn] += xQ[i];
+        var ex = R.exch[xn] || (R.exch[xn] = { G: 0, GT: 0, of: [] }), g0 = dt * xG0[i];
+        ex.G += g0; ex.GT += g0 * xT[i]; ex.of.push({ k: i, G: g0, T: xT[i] }); exSum[xn] += xQ[i];
       }
       for (i = 0; i < N; i++) {
         R.num[i] = m_n[i] * R.h0[i] + dt * ((heats[sys.nodes[i].id] || 0) + wallQ[i] - exSum[i]);
@@ -1277,8 +1290,8 @@
     }
     if (R) {                                   /* the plain step's limiter did not make this step: book this one's */
       limiterBound = 0; limiterWithheld_kJ = 0;
-      for (i = 0; i < N; i++) if (R.onRing[i]) R.exch[i].forEach(function (x) {
-        xBack[x.k] = x.Q - R.took[x.k]; limiterWithheld_kJ += xBack[x.k];
+      for (i = 0; i < N; i++) if (R.onRing[i] && R.exch[i]) R.exch[i].of.forEach(function (x) {
+        xBack[x.k] = dt * xQ[x.k] - R.took[x.k]; limiterWithheld_kJ += xBack[x.k];
       });
       limiterWithheld_kJ += R.lost || 0;
     }
