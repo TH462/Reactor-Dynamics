@@ -4786,6 +4786,9 @@ async function testHeldNotePauseResume(page) {
     };
     var out = svc._assembleWithInstructor();   // the rising edge: stamps speed_snap, drops to 1x
     svc._broadcast(out);
+    /* ...and a second broadcast in the SAME task, so one paint covers both. `speed_snap` rides only the first; a UI that
+     * reads it off the painted snapshot loses the reason (CI run 50926719343 hit this by chance and waited 16 s in vain). */
+    svc._broadcast(svc._assembleWithInstructor());
   });
   /* wait on the state, not the wall: 400 ms was too short on a loaded CI machine (run 48671867895) */
   var afterHold = null;

@@ -43,6 +43,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **The reason the clock dropped is no longer lost** when two plant updates land before one screen paint. `speed_snap` rides a single broadcast and `syncSpeedUI` read it off the painted snapshot, so a slow machine could fall to 1× with no toast, flash or line under the speed bar (CI run 50926719343, shard 10, `verify_e2e_ui` #710 fixture). `render()` now latches it with the broadcast and the paint spends it once; a reason from before a Rewind, Reset or load is dropped. The fixture sends two broadcasts in one task: red before, green after.
+- **CI: the Playwright install retry frees the package lock first** (same run, shard 8: attempt 1 timed out and its `apt-get` survived, so attempt 2 could never get the lock).
 - **Manual Ch 04 PWR-N01: the accumulator window figures re-measured** (critic finding). The WARNING and steps 6–7 still gave the 2026-09-18 timing (0.91 → 2.23 plant-h, 79 plant-minutes, box floor ~2.30 h). MEASURED 2026-12-21, heat-up walkthrough typical route, seeds 42 and 7: cover gas 665 psi (4.585 MPa) at 4.00 h, valve open ~4.05 h, 1600 psig lock at 4.95 h, window ~57 plant-minutes, box floor 1700 psi (11.72 MPa) at 5.20–5.21 h. Rev 36 (u).
 
 ## [Alpha 1.11.3-rc22] — 2026-12-21

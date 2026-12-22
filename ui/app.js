@@ -2699,8 +2699,17 @@
     pendingTiles = pendingTiles ? pendingTiles.concat(f) : f.slice();
     pendingDiagFine = pendingDiagFine ? pendingDiagFine.concat(f) : f.slice();
   }
+  /* THE DROP REASON IS LATCHED HERE, NOT READ IN THE PAINT. `speed_snap` rides ONE broadcast, and a second broadcast landing
+   * before the paint replaces the snapshot, so the clock fell to 1x with no toast, flash or note (CI run 50926719343, shard 10;
+   * #432's class: a paint-side reader of a one-broadcast fact). syncSpeedUI spends it once; the service builds a new object per drop, so a repaint of the
+   * same snapshot is told by identity and not announced again. The step is the one it was raised on. */
+  var pendingSpeedSnap = null, lastSpeedSnapSeen = null;   // { snap, step, t, epoch }
   function render(s) {
     latest = s;
+    if (s && s.metadata && s.metadata.speed_snap && s.metadata.speed_snap !== lastSpeedSnapSeen) {
+      lastSpeedSnapSeen = s.metadata.speed_snap;
+      pendingSpeedSnap = { snap: lastSpeedSnapSeen, step: cklNoteStepKey(s), t: +s.metadata.sim_time || 0, epoch: s.metadata.timeline_epoch };
+    }
     _renderSnap = s;
     /* THE WALKTHROUGH PAUSE (#694) is a SERVICE fact, not a UI one — the service stops
      * itself (simulation_service.js `_serviceInstructorRequests`) the instant a checklist
@@ -3699,7 +3708,12 @@
     var v = s && s.metadata ? s.metadata.time_acceleration : null;
     // Attention stop (M5): a plant event snapped fast-forward back to real time.
     // Toast the reason so the operator knows why the clock changed under them.
-    var snap = s && s.metadata ? s.metadata.speed_snap : null;
+    var pend = s && s.metadata ? pendingSpeedSnap : null, snap = null;
+    if (pend) {
+      pendingSpeedSnap = null;
+      /* not this plant's drop if a Rewind (the clock went back) or a Reset, plant change or load (a new epoch) came between */
+      if (pend.epoch === s.metadata.timeline_epoch && pend.t <= (+s.metadata.sim_time || 0) + 1e-9) snap = pend.snap;
+    }
     if (snap) {
       /* Severity by kind: a WARP refusal is a caution (#625); everything else is the plant
        * interrupting you. The 'info' case was the checklist-step drop and went with it
@@ -3710,10 +3724,10 @@
        * speed buttons until the player next acts — the other reasons rely on the toast +
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
-      warpNote = { text: speedSnapText(snap), reason: snap.reason, detail: snap.detail || '', step: cklNoteStepKey(s) };
+      warpNote = { text: speedSnapText(snap), reason: snap.reason, detail: snap.detail || '', step: pend.step };
       if (isRateSnap(snap)) {   // counted for #warpInfo's recurrence wording (syncWarpInfo)
         /* a new step, or the clock went BACK on the same one (a Rewind, a restarted leg): count afresh */
-        var tDrop = +s.metadata.sim_time || 0;
+        var tDrop = pend.t;
         if (rateDrops.step !== warpNote.step || tDrop < (rateDrops.t || 0)) rateDrops = { step: warpNote.step, n: 0 };
         rateDrops.n++; rateDrops.t = tDrop;
       }
