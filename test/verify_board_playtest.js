@@ -133,12 +133,20 @@ function gradeHotwell(at, h, full) {
       if (await page.isVisible('#missionOverlay')) await page.click('#missionClose');
       await page.evaluate(TOOLKIT);
 
-      /* ---- 4. the pressurizer band over the bubbles */
-      await page.evaluate(function () { var s = window.__p.svc(); s.handleCommand({ action: 'set_heater', power_pct: 100 }); s.advanceCycles(5); });
-      await page.waitForTimeout(700);
-      await page.evaluate(function () { window.__p.svc().pause ? window.__p.svc().pause() : window.__p.svc().stop(); });
-      await page.waitForTimeout(300);
-      var clip = await page.evaluate(function () {
+      /* ---- 4. the pressurizer band over the bubbles. Photographed on its own page at 3 device pixels to one: at 1366x768 a digit
+       * has as few as 6 solid light pixels in CI's Linux font (run 51177428016), too few to grade. */
+      async function heatAndStop(page) {
+        await page.evaluate(function () { var s = window.__p.svc(); s.handleCommand({ action: 'set_heater', power_pct: 100 }); s.advanceCycles(5); });
+        await page.waitForTimeout(700);
+        await page.evaluate(function () { window.__p.svc().pause ? window.__p.svc().pause() : window.__p.svc().stop(); });
+        await page.waitForTimeout(300);
+      }
+      await heatAndStop(page);
+      var c4 = await browser.newContext({ viewport: { width: vp[0], height: vp[1] }, reducedMotion: 'reduce', deviceScaleFactor: 3 }), p4 = await c4.newPage();
+      await p4.goto(base); await p4.waitForSelector('#mainMenuBtn'); await p4.waitForTimeout(800);
+      if (await p4.isVisible('#missionOverlay')) await p4.click('#missionClose');
+      await p4.evaluate(TOOLKIT); await heatAndStop(p4);
+      var clip = await p4.evaluate(function () {
         var v = document.getElementById('pausedVeil'); if (v) v.style.display = 'none';
         var g = document.querySelector('[data-role="pzr-normal"]'), n = g.getBBox(), r = g.getBoundingClientRect();
         var cs = [].filter.call(g.ownerSVGElement.querySelectorAll('circle'), function (c) { return /pzrBubble/.test(c.style.animation); });
@@ -147,10 +155,10 @@ function gradeHotwell(at, h, full) {
         return { n: cs.length, x: r.x, y: r.y, width: r.width, height: r.height };
       });
       var nb = clip.n; delete clip.n;
-      var bare = (await page.screenshot({ clip: clip })).toString('base64');
-      await page.evaluate(function () { window.__bub.forEach(function (c) { c.style.visibility = ''; }); });
-      var busy = (await page.screenshot({ clip: clip })).toString('base64');
-      var px = await page.evaluate(async function (im) {
+      var bare = (await p4.screenshot({ clip: clip })).toString('base64');
+      await p4.evaluate(function () { window.__bub.forEach(function (c) { c.style.visibility = ''; }); });
+      var busy = (await p4.screenshot({ clip: clip })).toString('base64');
+      var px = await p4.evaluate(async function (im) {
         async function data(b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; }
         var a = await data(im[0]), b = await data(im[1]), ink = 0, moved = 0, bub = 0;
         for (var k = 0; k < a.length; k += 4) {
@@ -161,8 +169,8 @@ function gradeHotwell(at, h, full) {
         return { ink: ink, moved: moved, bub: bub };
       }, [bare, busy]);
       ck(at + 'the pressurizer band\'s digits are untouched by bubbles parked on them, and the bubbles are still drawn',
-        nb > 20 && px.ink > 15 && px.moved === 0 && px.bub > 30, nb + ' bubbles, ' + JSON.stringify(px));
-      await page.evaluate(function () { var v = document.getElementById('pausedVeil'); if (v) v.style.display = ''; });
+        nb > 20 && px.ink > 60 && px.moved === 0 && px.bub > 30, nb + ' bubbles, ' + JSON.stringify(px));
+      await c4.close();
 
       /* ---- 5. the two readings inside the steam generator (the clock is still stopped) */
       var sg = await page.evaluate(function () {
