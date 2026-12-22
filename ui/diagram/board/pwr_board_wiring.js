@@ -5518,7 +5518,7 @@
       /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
       imrr1gwi93j: { props: { top: 422 } },
       imsgt8to27x: { props: { height: 40 } },   // the STEAM tile's box, one reading since its temperature left (DOC_REMOVE)
-      imsgt98wjjc: { props: { left: 1088, top: 283 } },   // inside the SG, over bdSgPress (owner, 2026-12-22)
+      imsgt98wjjc: { props: { left: 1088, top: 279 } },   // inside the SG, over bdSgPress (owner, 2026-12-22); 4 px further apart than first drawn: CI's Linux font is taller, and the lit PRESS box met this line by 1.8 screen px (run 51177428016)
       imrpk3wvydp: { props: { top: 275, height: 85 } },
       imrpny66npx: { props: { top: 275, height: 85 } },
       imrpk6qzjq8: { props: { top: 297, height: 27 } },

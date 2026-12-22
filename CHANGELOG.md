@@ -30,8 +30,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc27] — 2026-12-22
+## [Alpha 1.11.3-rc28] — 2026-12-22
 
+- **SG temperature and pressure 4 px further apart** (CI run 51177428016): on Linux fonts the lit PRESS box met the temperature line by 1.8 screen px. The pressurizer bubble check photographs its digits at 3x (6 solid pixels at 1366x768 on CI were too few to grade).
 - **The condenser drawing is the hotwell level gauge** (#950; owner, 2026-12-16). A 0 to 100 scale on its left wall with the NORM bracket at the HOTWELL LVL LO / HI setpoints (43.75 / 58.33 %, read from the running plant's alarm rows); the tube bundle is shorter and raised, so the normal band sits below it; 0 % draws no water (the old map put 0 to 3 % under the floor). Hover gives the number. The Simplified board gets the scale, not the hover; the arcade board's fixed level has no scale. MEASURED full stack, main steam isolation valve shut at 50 % power, seeds 42 / 7: 50 % to the low alarm at 1.52 min (43.74 %), 5 % at 13.6 min, empty at 15.3 min, reactor trip at 17.9 min. The Simplified plant moves 50 to 48.9 % and back.
 - **The water temperature box on the CONDENSER COOLING card is labelled WATER TEMP** (owner, 2026-12-22). Hover, chart list ("Condenser Cooling Water Temp"), command log and manual follow; the manual called it CW INLET TEMP.
 - **All ten walkthroughs reworded in plain language** (#969; owner, 2026-12-22). 419 lines: no figures of speech, full sentences, plant terms explained at first use, readings named as the board labels them, and every expected alarm says which alarm, why, and that it is normal. Wording only: no number, threshold, command or step order changed. The routes test reads its pace and recovery cues off the card, so its patterns moved with the text. The alarm tile's hint says "named in step N of the walkthrough, which says why it lights"; three `predicts_alarms` ids their step never named are gone, and `run_checklist_pwr2` gates that.
