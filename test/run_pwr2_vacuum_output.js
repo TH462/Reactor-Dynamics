@@ -14,6 +14,10 @@
  *   6. Saves: a round trip is identical; a save from before #968 loads without a bump.
  *   7. A WALKTHROUGH STARTS AT 50 degF and says so; from 85 degF hold power's OUTPUT row (99.5 MWe)
  *      can be met. Without the reset it cannot (measured by run_walkthrough_routes, 77 and 85 degF).
+ *   8. AN AIR LEAK at 50 degF costs output by the same slope, on the saturation temperature of the vacuum the
+ *      plant reports (the air's pressure counts, not only the shell's own temperature).
+ *   9. The reset raises no false prerequisite: the check waits 60 s for OUTPUT to follow, then runs. And a player
+ *      who moves the water during a run is told, warm or cold, while the step waits on OUTPUT.
  * NOT COVERED: the drawn card (ui/app.js paints checklist.cw_reset_notice).
  * Run: node test/run_pwr2_vacuum_output.js
  */
@@ -89,6 +93,16 @@ function runSuite(RD, rec, quiet) {
     ck('a save at 85 degF loads and runs on identically', a === d && a < 95, a + ' / ' + d);
   });
 
+  /* THE AIR LEAK: the shell is not at the vacuum's saturation temperature once air is in it. Saturation from the
+   * Antoine equation for water, retyped (P in mmHg, T in degC), so the check does not read the plant's own table. */
+  var lk = mk('hot_full_power'); lk.handleCommand({ action: 'inject_failure', failure_id: 'condenser_air_leak', severity: 1 });
+  var lt = to(lk, 300).true_state, lc = lk.engine.eng.cd;
+  var Tsat = 1730.63 / (8.07131 - Math.log10((101.325 - lt.condenser_vacuum_kpa) * 7.50062)) - 233.426;
+  ck('air leak at 50 degF: OUTPUT is down by the slope times the rise in the vacuum\'s saturation temperature',
+     Math.abs(lt.mwe_output / 100 - (1 - K_DOC * (Tsat - lc.T_ref_c))) < 0.003 && lt.mwe_output < 94 && Tsat - lc.T_cond_c > 5,
+     lt.mwe_output.toFixed(2) + ' MWe at ' + (lt.condenser_vacuum_kpa * 0.2953).toFixed(2) + ' inHg; saturation ' + Tsat.toFixed(1) + ', shell ' + lc.T_cond_c.toFixed(1) + ', reference ' + lc.T_ref_c.toFixed(1) + ' degC');
+  ck('air leak at 50 degF: reactor power does not move', Math.abs(lt.power_pct - 99.6) < 0.2, lt.power_pct.toFixed(2) + ' %');
+
   /* a save from before #968, taken 10 s into a load cut (the shell is off its steady state) */
   var o = mk('hot_full_power'); to(o, 60); o.handleCommand({ action: 'set_load_target', mwe: 30, immediate: true }); to(o, 70);
   delete o.engine.eng.cd.T_ref_c; delete o.engine.eng.cd.work_frac;
@@ -109,6 +123,52 @@ function runSuite(RD, rec, quiet) {
   var after = warm.s.handleCommand({ action: 'checklist_check' });
   ck('the player\'s first check-off takes the line down', after.instructor.checklist && after.instructor.checklist.cw_reset_notice === null);
   ck('a walkthrough started at 50 degF says nothing', start(50).ck.cw_reset_notice === null);
+
+  /* NO FALSE PREREQUISITE. `early` presses the check-off 10 s in, which takes the card line down: the wait must not end with it. */
+  function entry(ic, early, save) {
+    var s = mk(ic); cw(s, 85); to(s, 200);
+    s.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_hold_power' });
+    var r = { bad: 0, seen: 0, msg: 0, t: null }, x, t0 = s.simTime, did = false;
+    while (s.simTime < t0 + 120) {
+      x = s.tick();
+      if (!did && s.simTime >= t0 + 10) {
+        did = true;
+        if (early) s.handleCommand({ action: 'checklist_check' });
+        if (save) { var j = JSON.parse(JSON.stringify(s.saveState())); s = mk(ic); s.loadState(j); s.running = true; s.timeAcceleration = 10; }
+        continue;
+      }
+      var p = x.instructor.checklist.preconditions;
+      if (p) { r.seen++; if (r.t === null) r.t = s.simTime - t0; r.last = p; if (!p[0].met) r.bad++; }
+      if (/does not match all of its starting conditions/.test(x.instructor.message || '')) r.msg++;
+    }
+    return r;
+  }
+  [['', false, false], [', first check-off at 10 s', true, false], [', saved and loaded at 10 s', false, true]].forEach(function (c) {
+    var e = entry('full_power_fresh', c[1], c[2]);
+    ck('hold power from 85 degF water publishes no unmet prerequisite and no "may not work from here" message' + c[0],
+       e.bad === 0 && e.msg === 0 && e.seen > 50, e.seen + ' reads, ' + e.bad + ' with OUTPUT unmet, ' + e.msg + ' with the message');
+  });
+  var g = entry('hot_full_power', false, false);
+  ck('and a prerequisite that is really unmet (boron under 800 ppm) is still reported, from 60 s', g.last && g.last[0].met && !g.last[1].met && g.msg > 0 && g.t >= 60 && g.t < 65,
+     'first read at ' + (g.t === null ? 'never' : g.t.toFixed(1) + ' s') + ', message on ' + g.msg + ' ticks');
+
+  /* THE PLAYER MOVES THE WATER DURING THE RUN */
+  function line(x) { var n = x.instructor.checklist.cw_reset_notice; return n ? n.learning + '|' + n.industry : null; }
+  function twice(t) { return t + '|' + t; }
+  var m1 = start(85); cw(m1.s, 77); var L1 = line(to(m1.s, m1.s.simTime + 30));
+  ck('77 degF water under an unmet OUTPUT row: the card says so', L1 === twice('CW INLET TEMP is 77 °F, so OUTPUT reads low. Set it to 50 °F.'), L1);
+  cw(m1.s, 50); m1.s.handleCommand({ action: 'checklist_check' });
+  ck('and stops when the water is back at 50 degF', line(m1.s.tick()) === null);
+  var m2 = mk('hot_full_power'); m2.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); var x2 = to(m2, 5), k2 = 0;
+  while (x2.instructor.checklist.step_index < x2.instructor.checklist.step_total - 1 && k2++ < 40) x2 = m2.handleCommand({ action: 'checklist_check' });
+  cw(m2, 35); var L2 = line(to(m2, 60));
+  ck('35 degF water over raise power\'s last row (OUTPUT 100 MW, 1 either way): the card says OUTPUT reads high', L2 === twice('CW INLET TEMP is 35 °F, so OUTPUT reads high. Set it to 50 °F.'), L2);
+  var m3 = start(50); m3.s.handleCommand({ action: 'set_load_target', mwe: 90, immediate: true }); m3.s.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_hold_power' });
+  to(m3.s, m3.s.simTime + 60); m3.s.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_hold_power' }); cw(m3.s, 35); var x3 = to(m3.s, m3.s.simTime + 30);
+  ck('cold water with OUTPUT short for another reason (LOAD 90) is not blamed', line(x3) === null && x3.instruments.mwe_output < 99, x3.instruments.mwe_output.toFixed(1) + ' MWe');
+
+  var z = mk('hot_zero_power'); cw(z, 85); to(z, 20); var Lz = line(z.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_startup' }));
+  ck('with no OUTPUT at the start the line does not say that OUTPUT follows', Lz && /50 °F/.test(Lz) && !/OUTPUT/.test(Lz), Lz);
 }
 
 var C = P2 + 'condenser', E = P2 + 'engine', I = 'layers/instructor_layer', S = 'layers/simulation_service';
@@ -125,10 +185,20 @@ var MUTATIONS = [
   ['the lost work vanishes (the exhaust duty is not raised)', E, '(1 - TB.etaCycle() * workFrac)', '(1 - TB.etaCycle())'],
   ['an old save starts its reference at steady state (a bump mid-transient)', C, '(T_ss !== null ? T0 - T_ss : 0)', '0'],
   ['the walkthrough does not reset the water', S, 'var cwBack = this._cwInletToDesign();', 'var cwBack = null;'],
-  ['the reset is silent', S, 'cw_reset_c: cwBack });', 'cw_reset_c: null });'],
+  ['the reset is silent', S, 'cw_reset_c: cwBack,', 'cw_reset_c: null,'],
   ['the reset line is lost in a save', I, 'cw_reset_c: this.checklist.cwResetC,', 'cw_reset_c: null,'],
   ['the reset line never comes down', I, '      c.cwResetC = null;   // #968', ''],
-  ['the line is said on every start', S, 'Math.abs(cs.cw_inlet_temp_c - d) < 0.01) return null;', 'false) return null;']
+  ['the line is said on every start', S, 'Math.abs(cs.cw_inlet_temp_c - d) < 0.01) return null;', 'false) return null;'],
+  ['the exhaust temperature ignores the air (the leak costs no output of its own)', C, 'var T_exh = cd.air_frac > 0 ? W.T_sat(P_cond) : T_cond;', 'var T_exh = T_cond;'],
+  ['the prerequisites are checked at once after a reset', I, '!(c.cwSettleT != null && simTime < c.cwSettleT)', 'true'],
+  ['the prerequisites are never checked after a reset', I, 'simTime < c.cwSettleT)', 'true)'],
+  ['the wait ends with the first check-off', I, '(c.cwSettleT != null &&', '(c.cwResetC != null && c.cwSettleT != null &&'],
+  ['the wait is lost in a save', I, 'cw_settle_t: this.checklist.cwSettleT,', 'cw_settle_t: null,'],
+  ['a change during the run is not explained', I, 'this._cwOffText(this.checklist) ||', ''],
+  ['warm and cold are swapped in the words', I, "(warm ? 'low' : 'high')", "(warm ? 'high' : 'low')"],
+  ['cold water is blamed for an OUTPUT that is short', I, '(warm ? v < a.v : v > a.v)', 'true'],
+  ['cold water is never explained', I, 'if (now === want) return null;', 'if (now === want || !warm) return null;'],
+  ['the line promises OUTPUT to a plant that makes none', I, 'cwFollows: !(meta && meta.cw_reset_mwe < CW_OUTPUT_MIN_MWE),', 'cwFollows: true,']
 ];
 
 var rec = [];

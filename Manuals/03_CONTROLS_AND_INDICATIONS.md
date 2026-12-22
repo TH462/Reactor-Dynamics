@@ -1022,9 +1022,15 @@ LOAD is set to 100 MWe in every row, and reactor power reads the same in every r
   This simulator draws it as a straight line. A real turbine gains little from water colder than
   design, about +0.2 % on that source's curve, so **the +2.6 % here at 35 °F (1.7 °C) is
   overstated** (DESIGN_COMPANION §8.35).
+- **The 85 °F (29.4 °C) end lies past the source's printed curve.** That curve stops at about
+  4.7 inHg (15.9 kPa) of absolute pressure, which this condenser passes at about 73 °F (22.8 °C) at full
+  power. At 85 °F it sits at 6.52 inHg (22.1 kPa), where the source has only one calculated table
+  point (6.4 inHg (21.7 kPa)). Trust the direction there more than the number.
 - **Starting a walkthrough sets the inlet back to 50 °F (10 °C)**, because many steps ask for an
   OUTPUT that warm water cannot reach. Started from this manual or from a finished walkthrough's
-  **Next** button, it keeps the rest of your plant, and the card tells you the water was changed.
+  **Next** button, it keeps the rest of your plant, and the card tells you the water was changed. If you change
+  the water during a walkthrough and OUTPUT cannot reach what the step asks for, the card tells you
+  to set it back to 50 °F.
 - **It does not move the RHR cooldown floor.** Shutdown cooling on this plant rejects to its own
   component-cooling water at a fixed **95 °F (35 °C)**, which does not read this box. The old
   coupling was the retired engine's.

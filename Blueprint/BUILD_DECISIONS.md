@@ -50,7 +50,7 @@ where the two differ or where judgment was exercised.
 - **Why steam and not megawatts.** WAT 05 (ML11216A094) §5.4.4: the control has no megawatt feedback and "will attempt to maintain constant steam flow". The other form was prototyped: at 85 °F (29.4 °C) the valves go wide open, reactor power settles at 102.4 % and the 103 % rod stop comes in, from a weather knob.
 - **Size.** Webb, POWER magazine, Table 1, end-to-end secant; calculated, not plant data. Straight line per the 2026-08-08 ruling, so the cold end is overstated (`DESIGN_COMPANION` §8.35).
 - **Side effect.** The lost work goes to the condenser as heat: the largest air leak trips the turbine at 384 s, was 412 s; the C-9 dump cycling of #945 starts at 79.7 °F (26.5 °C), was 80.6 °F (27 °C).
-- **Walkthroughs start on 50 °F water** (`simulation_service` `_cwInletToDesign`, the ordinary command). Grading those rows on the LOAD setpoint was declined: the player is told to watch OUTPUT reach a number.
+- **Walkthroughs start on 50 °F water** (`simulation_service` `_cwInletToDesign`, the ordinary command). Grading those rows on the LOAD setpoint was declined: the player is told to watch OUTPUT reach a number. The prerequisite check waits 60 s after a reset. A change during the run gets the same card line, only while the water is what holds OUTPUT off the row (warm and under it, cold and over it).
 
 ## 2026-12-22-develop-a — The ring's flows are solved inside the step; #928's two limits go (#929) — AWAITING OWNER'S YES
 
