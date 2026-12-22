@@ -3581,7 +3581,7 @@ if (!only && RUN_LIVE) {
       var unmet = c3 && c3.preconditions ? c3.preconditions.filter(function (r) { return !r.met; }).length : 0;
       var m3 = (s3.instructor && s3.instructor.message) || null;
       ck('2ac.4 ...and the catch-up fast-forward does NOT eat the preconditions comment (#749 item 4)',
-         caughtUp && unmet > 0 && !!m3 && /prerequisite/i.test(String(m3)),
+         caughtUp && unmet > 0 && !!m3 && /does not match all of its starting conditions/.test(String(m3)),
          !c3 ? 'no checklist' : 'caught_up ' + caughtUp + ' (done_by ' + JSON.stringify(c3.done_by) +
            '), ' + unmet + ' precondition row(s) unmet, message ' +
            (m3 ? JSON.stringify(String(m3).slice(0, 48) + '…') : 'NONE'));
