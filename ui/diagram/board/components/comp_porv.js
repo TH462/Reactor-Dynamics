@@ -1,12 +1,15 @@
 /* comp_porv.js — PORV (spring-bonnet angle relief valve), ported from
  * inbox/design_import/PORV.dc.html per ui/diagram/board/PORTING_CONTRACT.md.
  *
- * update({ open, flowing, showLabel }) — `open` drives the stem/disc lift and
+ * update({ open, flowing, contents, temp, outContents, outTemp }) — `open` drives the stem/disc lift and
  * body-stroke glow (the VALVE POSITION); `flowing` drives the vent plume, status
  * glow and port data-active (the ACTUAL DISCHARGE). They differ when the PORV is
  * stuck open but the block valve has isolated the line: the disc stays lifted
  * (open) yet nothing vents (flowing=false), so closing the block visibly stops
  * the plume/flow. `flowing` defaults to `open` for callers that pass only `open`.
+ * `contents`/`temp` are what stands at the inlet and `outContents`/`outTemp` what the discharge line carries, the same
+ * phase and temperature the pipe on each side is drawn with, so a relief valve passing water is not drawn passing steam.
+ * Left out, both sides are cfg.fluid (steam).
  * The body click only emits env.onControl('toggle', !openProp); visual state
  * changes only via update(). The draggable indication card is stripped.
  * Redrawn 2026-12-22 in section, to match the redrawn components: the inlet passage comes up to the seat,
@@ -71,6 +74,23 @@
     var openProp = false;   // last `open` received from update() — click emits its inverse
     var appliedOpen = null; // last disc-position value applied to the DOM
     var appliedFlow = null; // last discharge (plume/flow) value applied to the DOM
+    var VENT_STEAM = '#d7dde1', outBore = fl.bore;
+    var inFl = side(function (c) { inletBore.setAttribute('fill', c.bore); });
+    var outFl = side(function (c, water) {
+      outBore = c.bore;
+      if (appliedFlow) chamber.setAttribute('fill', outBore);
+      gGlow.setColor(outBore);
+      ventG.setAttribute('fill', water ? outBore : VENT_STEAM);
+    });
+    // one side's colour, looked up again only when its phase changes or its temperature moves half a degree
+    function side(paint) {
+      var ph = null, t = null;
+      return function (contents, temp) {
+        if (!contents || (contents === ph && Math.abs(temp - t) < 0.5)) return;
+        ph = contents; t = temp;
+        paint(K.phaseTempColor(contents, temp), contents === 'water');
+      };
+    }
 
     var flD = (K.SIZES && K.SIZES[portSize]) || 4;
     var sc = 1;
@@ -91,16 +111,16 @@
     // ---- discharge vent when the valve is lifted (steam vents right at the flange
     // face). Built once, shown/hidden by update(); animations only run while shown. ----
     var vent = [
-      h('polygon', { key: 'plume', points: '53,115 53,133 17,141 17,107', fill: '#c7d0d6', opacity: 0.12 })
+      h('polygon', { key: 'plume', points: '53,115 53,133 17,141 17,107', opacity: 0.12 })
     ];
     for (var i = 0; i < 5; i++) {
-      vent.push(h('circle', { key: 'pv' + i, cx: 51, cy: 124, r: 3 + (i % 3), fill: '#d7dde1', opacity: 0.78,
+      vent.push(h('circle', { key: 'pv' + i, cx: 51, cy: 124, r: 3 + (i % 3), opacity: 0.78,
         style: { animation: 'porvVent ' + (0.9 + (i % 3) * 0.25).toFixed(2) + 's linear infinite', animationDelay: (i * 0.16).toFixed(2) + 's', transformBox: 'fill-box' } }));
     }
     // `control: false` (the code safeties) draws at 18 px on the board, where the cyan stroke alone does not read: its
     // plume is drawn 1.8x about the outlet, and a cyan wash lights the body and bonnet while open (critic H1, 2026-12-11).
     var small = cfg.control === false;
-    var ventG = h('g', { key: 'vent', style: { display: 'none' }, transform: small ? 'translate(53 124) scale(1.8) translate(-53 -124)' : null }, vent);
+    var ventG = h('g', { key: 'vent', fill: VENT_STEAM, style: { display: 'none' }, transform: small ? 'translate(53 124) scale(1.8) translate(-53 -124)' : null }, vent);
     var litG = small ? h('g', { key: 'lit', style: { display: 'none', pointerEvents: 'none' } }, [
       h('rect', { key: 'lb', x: 58, y: 100, width: 54, height: 48, rx: 16, fill: CYAN, opacity: 0.55 }),
       h('rect', { key: 'lo', x: 72, y: 40, width: 26, height: 52, rx: 6, fill: CYAN, opacity: 0.4 })]) : null;
@@ -177,6 +197,8 @@
       // but the board passes false when the block valve isolates a stuck-open PORV.
       var flowing = props.flowing != null ? !!props.flowing : open;
       openProp = open;
+      inFl(props.contents, props.temp);
+      outFl(props.outContents, props.outTemp);
       // Disc position + body-open glow track `open`, which the board feeds from the commanded-position indication (#943), not the true disc.
       if (open !== appliedOpen) {
         appliedOpen = open;
@@ -189,13 +211,11 @@
       if (flowing !== appliedFlow) {
         appliedFlow = flowing;
         ventG.style.display = flowing ? '' : 'none';
-        chamber.setAttribute('fill', flowing ? fl.bore : EMPTY);
+        chamber.setAttribute('fill', flowing ? outBore : EMPTY);
         glowC.style.display = (glowOn && flowing) ? '' : 'none';
         portIn.setAttribute('data-active', flowing ? '1' : '0');
         portOut.setAttribute('data-active', flowing ? '1' : '0');
       }
-      // showLabel is accepted for API parity, but the design source declares the
-      // label/showLabel props without drawing any label geometry — nothing to toggle.
     }
 
     function destroy() {

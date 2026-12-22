@@ -1359,8 +1359,9 @@ function runSuite(quietRec) {
   q('SAFETY word at 3600x: a lift between two updates lights it and holds 900 s; a jump and a falling count do not',
     sfFast === 'SHUT,OPEN,OPEN,SHUT,SHUT,SHUT', sfFast);
   var sfOn = sfSnap(2000, true, 3), sfOff = sfSnap(2100, false, 3), sfPipe = function (sn) { var f = D.pipeFlow('pmSafetyDisch', sn) || {}; return (f.active ? 'flow' : 'still') + ' ' + f.phase; };
-  var sfOnAll = [sfWord(sfOn).text, sfWord(sfOn).color, JSON.stringify(D.compProps({ id: 'bdSafetyValve' }, sfOn)), sfPipe(sfOn), D.compProps({ id: 'imrsi2svtgn' }, sfOn).receiving].join(' ');
-  var sfOffAll = [sfWord(sfOff).text, JSON.stringify(D.compProps({ id: 'bdSafetyValve' }, sfOff)), sfPipe(sfOff), D.compProps({ id: 'imrsi2svtgn' }, sfOff).receiving].join(' ');
+  var sfDisc = function (sn) { var p = D.compProps({ id: 'bdSafetyValve' }, sn); return JSON.stringify({ open: p.open, flowing: p.flowing }); };
+  var sfOnAll = [sfWord(sfOn).text, sfWord(sfOn).color, sfDisc(sfOn), sfPipe(sfOn), D.compProps({ id: 'imrsi2svtgn' }, sfOn).receiving].join(' ');
+  var sfOffAll = [sfWord(sfOff).text, sfDisc(sfOff), sfPipe(sfOff), D.compProps({ id: 'imrsi2svtgn' }, sfOff).receiving].join(' ');
   q('lifting: the word reads OPEN in amber, the valve opens and vents, its line to the relief tank flows steam, the tank receives (PORV shut)',
     sfOnAll === 'OPEN #d8a657 {"open":true,"flowing":true} flow steam true', sfOnAll);
   q('reseated: SHUT, the valve shut and still, the line still steam, the tank quiet', sfOffAll === 'SHUT {"open":false,"flowing":false} still steam false', sfOffAll);
@@ -1402,6 +1403,12 @@ function runSuite(quietRec) {
   sfIns.pzr_level = 100; sfIns.porv_tailpipe_temp = 140; sfSolid.instruments = sfIns;
   var sfSolidPipe = sfPipe(sfSolid) + '@' + Math.round(D.pipeTemp('pmSafetyDisch', sfSolid));
   q('lifting off a solid pressurizer the safety line flows water at the tailpipe temperature, the PORV tailpipe\'s colour', sfSolidPipe === 'flow water@140', sfSolidPipe);
+  /* The two relief valves are drawn passing what their own lines carry (critic M1, 2026-12-22: both drew steam between water
+   * lines on a solid pressurizer). INJECTION: reliefSides hands the inlet or the outlet 'steam' -> red. */
+  var rvSide = function (id, sn) { var p = D.compProps({ id: id }, sn); return p.contents + '@' + Math.round(p.temp) + ' ' + p.outContents + '@' + Math.round(p.outTemp); };
+  var rvAll = [rvSide('porv', solidSnap(true)), rvSide('porv', solidSnap(false)), rvSide('bdSafetyValve', sfSolid).replace(/@\d+/, ''), rvSide('bdSafetyValve', sfOff).replace(/@\d+/g, '')].join(' / ');
+  q('the relief and safety valves take the phase and temperature of the lines on each side of them (solid, block valve shut, solid, bubble)',
+    rvAll === 'water@342 water@60 / steam@60 steam@60 / water water@140 / steam steam', rvAll);
   var rtB = RD.BoardComps['Relief Tank'];
   if (rtB) {
     var rtN = rtB.build({}, { h: fakeH, uid: function (b) { return b; } });
@@ -3009,7 +3016,11 @@ var MUTS = [
   ['the status word stops reading the isolate (dark lamps with nothing saying why)',
    WIRING_PATH, WSRC,
    "    if (ltdnIsolated(s)) return { text: 'ISOLATED', color: BD_WARN };",
-   '']
+   ''],
+  ['the relief and safety valve inlets are always steam (critic M1, 2026-12-22)', WIRING_PATH, WSRC,
+   "p.contents = PIPE_PHASE[inPipe](s);", "p.contents = 'steam';"],
+  ['the relief and safety valve outlets are always steam (critic M1, 2026-12-22)', WIRING_PATH, WSRC,
+   "p.outContents = PIPE_PHASE[outPipe](s);", "p.outContents = 'steam';"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an

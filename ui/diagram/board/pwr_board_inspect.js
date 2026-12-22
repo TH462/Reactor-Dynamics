@@ -944,7 +944,7 @@
       'The throttling valve that lets steam out to atmosphere.',
       'It sits on the steam-generator side of the isolation valve, so it keeps working when the ' +
       'main steam line is isolated and when the condenser is gone. Its opening modulates — the ' +
-      'wedge and the needle show how far — because a cooldown is walked down rather than switched on.', CI, '12.3'),
+      'gate and the needle show how far — because a cooldown is walked down rather than switched on.', CI, '12.3'),
     imsgujvh6iw: e('Atmospheric Dump Discharge',
       'Where the steam actually leaves the plant.',
       'The silencer stack and its plume. The plume grows with discharge rate, so a cracked relief ' +

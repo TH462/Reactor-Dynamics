@@ -2031,6 +2031,15 @@
   // sys: the valve's own system (PIPE_SYSTEM), so its necks' dashes run with the pipes bolted to them.
   function valveProps(s, sys, openFrac, contents, temp, flowing, disabled) { return { openFrac: openFrac, contents: contents, temp: temp, flow: flowing !== false, disabled: disabled === true, speed: sysSpeed(s, sys), sys: sys }; }
 
+  /* A relief valve's two sides take the phase and temperature of the pipes they stand between (`inPipe`, `outPipe`: pipe ids),
+   * so the valve and its lines cannot disagree about what it is passing. The safeties sit on the pressurizer itself, whose
+   * own tap is the block valve's upstream pipe. */
+  function reliefSides(s, p, inPipe, outPipe) {
+    p.contents = PIPE_PHASE[inPipe](s); p.temp = PIPE_TEMP[inPipe](s);
+    p.outContents = PIPE_PHASE[outPipe](s); p.outTemp = PIPE_TEMP[outPipe](s);
+    return p;
+  }
+
   var COMPPROPS = {
     reactorVessel: function (s) {
       var cr = rodGroup(s, 'control_rods'), sr = rodGroup(s, 'shutdown_rods');
@@ -2152,11 +2161,11 @@
     // nothing — which is how the operator sees the block-valve isolation take effect.
     // Falls back to the indicator if a snapshot ever lacks true_state (defensive).
     // The code safeties: lifted and venting together, off the one held signal (see safetyLifting).
-    bdSafetyValve: function (s) { var o = safetyLifting(s); return { open: o, flowing: o }; },
+    bdSafetyValve: function (s) { var o = safetyLifting(s); return reliefSides(s, { open: o, flowing: o }, 'pms3tda86bw', 'pmSafetyDisch'); },
     porv: function (s) {
       var open = porvIndOpen(s);   // the commanded-position indication, as the lamp (#943)
       var blockOpen = CS(s).porv_block_open !== false;   // the same block-valve read as the relief line and valve
-      return { open: open, flowing: open && blockOpen };
+      return reliefSides(s, { open: open, flowing: open && blockOpen }, 'pms3tcop5ni', 'pms3tdwi5n9');
     },
     condenser: function (s) {
       // hotwell/condensate temperature rises modestly with load (higher backpressure) but

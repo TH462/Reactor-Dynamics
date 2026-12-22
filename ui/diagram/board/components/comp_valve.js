@@ -1,4 +1,4 @@
-/* comp_valve.js — V-port throttling valve, ported from inbox/design_import/Valve.dc.html.
+/* comp_valve.js — throttling gate valve, ported from inbox/design_import/Valve.dc.html.
  * Board mount only: the builder mounts with throttle={{false}} and show-label={{false}},
  * so the THROTTLE slider box and label are not ported and the svg uses the embedded
  * crop viewBox '40 40 60 60' (ports at ±R from centre land on the tile edges).
