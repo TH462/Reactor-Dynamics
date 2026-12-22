@@ -319,7 +319,7 @@ function runSuite(C, rec, quiet) {
    * may hold at the end is what it held plus what reached it, and that is asked of the flows the step's own mass
    * changes imply, not of anything the solve reports. `gas` puts hydrogen in `n2`. */
   function ringRig(o) {
-    var y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: o.V1 || 0.3, h: 2760 }, { id: 'n2', V: 2, h: o.h2 || 2700 },
+    var y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: 0.3, h: 2760 }, { id: 'n2', V: 2, h: 2700 },
                                      { id: 'n3', V: 20, h: 2760 }], P: 0.5 });
     if (o.gas) y.gas = { n_kmol: 0.05, order: [2], cap_frac: 0.9, vapourFirst: true };
     var g = { flows: ringFlows(y, o.mdot === undefined ? 100 : o.mdot), heats: o.heats || {},
@@ -361,10 +361,18 @@ function runSuite(C, rec, quiet) {
   ckT('...and `residual` is the miss of the state it left, not of a projection from the wrong pressure',
       Math.abs(rOn.r.residual - rOn.miss) < 1e-6 && Math.abs(rOff.r.residual - rOff.miss) < 1e-6,
       rOff.r.residual.toExponential(3) + ' reported, ' + rOff.miss.toExponential(3) + ' true');
-  /* a CLIFF: `n2` is water, so the draw between it and the steam reverses, and the total steps by tonnes inside the last bracket */
-  var rCl = ringRig({ mdot: 50, V1: 2, h2: 500 });
-  ckT('...and where the total has a cliff that no pressure closes, the mass still closes', rCl.r.ringSolved && Math.abs(rCl.miss) < 0.2,
-      rCl.miss.toExponential(2) + ' kg, pressure moved ' + (rCl.r.dP * 145.04).toFixed(1) + ' psi');
+  /* a CLIFF. 145 psia (1.0 MPa), the ring running BACKWARD, one node of steam beside water: cold water condenses the steam, which
+   * makes room for more, so past one pressure the node has no answer left but full and the total steps by 5 tonnes
+   * inside the last bracket. No pressure closes that; the state adopted has to be mixed from the bracket's two ends. */
+  function cliffRig() {
+    var ids = ['n0', 'n1', 'n2', 'n3'], y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: 2, h: W.h_f(1) + 1 },
+                                                                   { id: 'n2', V: 5, h: 1500 }, { id: 'n3', V: 5, h: 2760 }], P: 1 });
+    var r = C.step(y, 0.02, { flows: ringFlows(y, -100), ring: { ids: ids, mdot: -100 } });
+    return { r: r, y: y, miss: C.totalMass(y) - y.M_total };
+  }
+  var rCl = cliffRig();
+  ckT('...and where the total has a cliff that no pressure closes, the mass still closes', rCl.r.ringSolved && !rCl.r.unbracketed && Math.abs(rCl.miss) < 0.2,
+      rCl.miss.toExponential(2) + ' kg of ' + rCl.y.M_total.toFixed(0) + ', pressure moved ' + (rCl.r.dP * 145.04).toFixed(1) + ' psi');
   var qOn = ringRig({ mdot: 1, heats: { n3: 500 } }), qOff = ringRig({ mdot: 1, heats: { n3: 500 }, ring: false });
   ckT('...and on a step where no node changes its mass by 10 % it is not there, to the last bit', !qOn.r.ringSolved && qOn.y.P === qOff.y.P &&
       qOn.y.nodes.every(function (n, i) { return n.h === qOff.y.nodes[i].h; }), 'P ' + qOn.y.P);
