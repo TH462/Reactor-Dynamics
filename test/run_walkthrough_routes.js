@@ -95,7 +95,7 @@ var ENTRY_S = 5;        // hollow window: plant-seconds after step entry with no
 var PASS_S = 10;
 /* the operating legs whose newly-lit cautions `named_alarms` grades (2026-12-21); pwr_tmi2_meltdown is left out on purpose,
  * see the grading block in verdicts() */
-var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
+var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)
 var BOUND_FLOOR_S = 1800;
 var CMDWAIT_S = 120;    // a rod row waited on with every graded row met (pass 7 S-1: 3 plant-min dark)
@@ -549,6 +549,134 @@ var ROUTES = {
       { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} }
     ],
   },
+  /* PRESSURE CONTROL (#878). The typical player presses each lettered row when it goes live. PZR PRESS LOW lights 71 plant-s into 50 %
+   * spray (seeds 42 / 7 / 123), 43 s after the tile first reads 2200 psi. `final`: every step carries a press. */
+  pwr_pressure_control: {
+    final: true, steps: {},
+    mistakes: [
+      { id: 'spray_left_open', kind: 'walks away', at: '#2', want: 'trip_named', set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } }] } },
+      /* 30 plant-s slow on the OFF: MEASURED margin to the low-pressure warning, no alarm may light in step 2 */
+      { id: 'spray_slow_30', kind: 'slow', at: '#2', must_complete: true, forbid: ['pzr_pressure_low'], set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', from_row: 2, then_s: 30, cmd: { action: 'set_spray', pct: 0 } }] } },
+      /* two plant-minutes slow: the warning lights, the next step still brings the plant back */
+      { id: 'spray_late_120', kind: 'slow', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', v: 15.172, then_s: 120, cmd: { action: 'set_spray', pct: 0 } }] } },
+      /* OFF at 2215 psi, then MANUAL again as 2b's note says */
+      { id: 'spray_short', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', v: 15.272, cmd: { action: 'set_spray', pct: 0 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /Stopped early\? Press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', v: 15.172, after_s: 90, cmd: { action: 'set_spray', pct: 0 } }] } },
+      /* the heaters left on: 20 plant-minutes before AUTO. The relief valve holds pressure; the leg still finishes */
+      { id: 'heaters_left_on', kind: 'walks away', at: '#4', must_complete: true, set: { delay_s: 1200 } },
+      /* 2200 typed for 2180: 5a stays unmet, so the player reads the ask again and retypes it */
+      { id: 'typed_2200_5', kind: 'wrong value', at: '#5', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_pressure_setpoint', mpa: 15.168 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 180, if_row_unmet: 1, cmd: { action: 'set_pressure_setpoint', mpa: 15.031 } }] } },
+      /* a control switched off early: each row's own line is the way back (critic round 2 sweep) */
+      { id: 'heaters_off_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
+        { p: 'pressure_mpa', op: '>', v: 15.341, cmd: { action: 'set_heater', power_pct: 0 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 400, if_text: /Pressure not climbing\? Press MANUAL under HEATER again/, cmd: { action: 'set_heater', power_pct: 50 } }] } },
+      { id: 'spray_off_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 1, cmd: { action: 'set_spray', pct: 0 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 200, if_text: /Spray not opening\? Press AUTO under SPRAY/, cmd: { action: 'set_spray', auto: true } }] } },
+      { id: 'heaters_off_6', kind: 'wrong key', at: '#6', must_complete: true, set: { policy: 'when', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 300, if_text: /Pressure not climbing\? Press AUTO under HEATER/, cmd: { action: 'set_heater', auto: true } }] } },
+      { id: 'rewind_mid_3', kind: 'rewind mid-step', at: '#3', must_complete: true, set: { rewind_after: 120 } },
+      { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
+      { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} },
+    ],
+  },
+  /* STEAM GENERATOR LEVEL (#878), from 50_percent. The typical player presses each lettered row when it goes live. */
+  pwr_sg_level: {
+    final: true,
+    steps: {   /* the second press of a step waits for the row before it, as the card's lettered order does */
+      /* MAN sends what the BOARD sends (pwr_board_wiring imrsgjuh7l0): the pump speed as it stands, never a clean 50 */
+      '#1': { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 2, cmd: 'board_feed_man' },
+        { p: 'sg_level_pct', op: '>', v: 0, after_row: 1, after_row_s: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] },
+      '#6': { policy: 'when', on: [{ p: 'sg_level_pct', op: '>', v: 0, after_row: 3, cmd: { action: 'set_load_rate', mwe_per_min: 5 } }] },
+      '#3': { policy: 'when', on: [{ p: 'sg_level_pct', op: '>', v: 0, after_row: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] },
+      '#4': { policy: 'when', on: [{ p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } }] },
+    },
+    mistakes: [
+      /* FEED LEFT SHORT at half load: 450 gpm against 500, nobody back */
+      { id: 'feed_left_short', kind: 'walks away', at: '#3', want: 'trip_named', set: { policy: 'observe' } },
+      /* two plant-minutes late on the 500 in step 3 */
+      { id: 'feed_late_500', kind: 'slow', at: '#3', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 64.5, then_s: 120, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
+      /* the load goes up and AUTO comes 90 plant-s after the level reads 60 */
+      { id: 'auto_late_90', kind: 'slow', at: '#5', must_complete: true, forbid: ['sg_level_low'], set: { delay_s: 90 } },
+      /* LOAD pressed late at step 6, then 60 s to notice Continue: the flat wait before the press must not count toward settled */
+      { id: 'load_late_30', kind: 'slow', at: '#6', must_complete: true, ack_s: 60, set: { delay_s: 30 } },
+      { id: 'load_late_150', kind: 'slow', at: '#6', seed: 907, must_complete: true, ack_s: 60, set: { delay_s: 150 } },
+      /* MAN pressed 15 s in, while half load's feed transient is still moving, and the 500 typed 20 s after that */
+      { id: 'man_late_15', kind: 'slow', at: '#1', seed: 1, must_complete: true, ack_s: 60, set: { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 15, cmd: 'board_feed_man' },
+        { p: 'sg_level_pct', op: '>', v: 0, after_row: 1, after_row_s: 20, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
+      { id: 'auto_never', kind: 'walks away', at: '#5', want: 'trip_named', set: { policy: 'observe' } },
+      /* #878 critic round 2: an early or wrong press that leaves a healthy plant must not strand the leg */
+      { id: 'load_cut_5', kind: 'too soon', at: '#5', must_complete: true, ack_s: 60, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 90, cmd: { action: 'set_load_target', mwe: 50 } }] } },
+      { id: 'load_cut_lit_5', kind: 'too soon', at: '#5', must_complete: true, ack_s: 60, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_row: 4, after_row_s: 5, cmd: { action: 'set_load_target', mwe: 50 } }] } },
+      /* AUTO two plant-minutes late with the load already back down: the level runs on to 70 % with Continue lit */
+      { id: 'load_cut_first_5', kind: 'wrong order', at: '#5', seed: 11, must_complete: true, ack_s: 60, set: { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 130, cmd: { action: 'set_load_target', mwe: 50 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 131, cmd: { action: 'set_feed_coupled', active: true } }] } },
+      { id: 'load_65_4', kind: 'wrong value', at: '#4', must_complete: true, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 65 } }] } },
+      /* critic round 3: a mistake put right must take its relief down again. `own`: that row ticks on its own grading */
+      { id: 'load_65_fixed_5', kind: 'corrected', at: '#5', must_complete: true, own: { step: 5, row: 3 }, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_s: 2, cmd: { action: 'set_load_target', mwe: 65 } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 20, cmd: { action: 'set_load_target', mwe: 60 } }] } },
+      { id: 'auto_tapped_4', kind: 'corrected', at: '#4', must_complete: true, own: { step: 4, row: 3 }, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_s: 2, cmd: { action: 'set_feed_coupled', active: true } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 10, cmd: { action: 'set_feed_pump_speed', pct: 50 } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 14, cmd: { action: 'set_load_target', mwe: 60 } }] } },
+      { id: 'auto_early_4', kind: 'too soon', at: '#4', must_complete: true, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
+        { p: 'mwe_output', op: '>', v: 58.5, then_s: 5, cmd: { action: 'set_feed_coupled', active: true } }] } },
+      { id: 'feed_matched_4', kind: 'wrong response', at: '#4', must_complete: true, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
+        { p: 'mwe_output', op: '>', v: 58.5, then_s: 10, cmd: { action: 'set_feed_pump_speed', pct: 60 } }] } },
+      /* 45 typed for 50: 6a stays unticked, so the player reads the ask again and retypes it */
+      { id: 'load_45_6', kind: 'wrong value', at: '#6', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'mwe_output', op: '>', v: 0, cmd: { action: 'set_load_target', mwe: 45 } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 180, if_row_unmet: 1, cmd: { action: 'set_load_target', mwe: 50 } },
+        { p: 'mwe_output', op: '>', v: 0, after_row: 3, cmd: { action: 'set_load_rate', mwe_per_min: 5 } }] } },
+      /* the row's own "Type 450 again" / "Type 550 again" / "Press AUTO again" line is the way back */
+      { id: 'auto_early_2', kind: 'wrong key', at: '#2', must_complete: true, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 40, cmd: { action: 'set_feed_coupled', active: true } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /Level not falling\? Type 450 again/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
+      { id: 'feed_500_early_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 62, cmd: { action: 'set_feed_pump_speed', pct: 50 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /Level not climbing\? Type 550 again/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_row: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
+      { id: 'man_again_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 20, cmd: { action: 'set_feed_pump_speed', pct: 60 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /Level not climbing\? Press AUTO again/, cmd: { action: 'set_feed_coupled', active: true } }] } },
+      /* cuts feed on the swell, the mistake step 4's background names, then AUTO */
+      { id: 'cut_on_swell', kind: 'wrong response', at: '#4', must_complete: true, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
+        { p: 'mwe_output', op: '>', v: 58.5, cmd: { action: 'set_feed_pump_speed', pct: 40 } }] } },
+      /* RATE left as it stood: LOAD typed first, RATE when the card still asks */
+      { id: 'load_before_rate', kind: 'wrong order', at: '#4', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'mwe_output', op: '>', v: 0, cmd: { action: 'set_load_target', mwe: 60 } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 20, cmd: { action: 'set_load_rate', mwe_per_min: 30 } }] } },
+      { id: 'rewind_mid_3', kind: 'rewind mid-step', at: '#3', must_complete: true, set: { rewind_after: 60 } },
+      { id: 'typical_seed1', kind: 'seed', at: '#4', seed: 1, must_complete: true, set: {} },
+      { id: 'typical_seed7', kind: 'seed', at: '#4', seed: 7, must_complete: true, set: {} },
+      { id: 'typical_seed99', kind: 'seed', at: '#4', seed: 99, must_complete: true, set: {} },
+      { id: 'typical_seed123', kind: 'seed', at: '#4', seed: 123, must_complete: true, set: {} },
+      { id: 'typical_seed2024', kind: 'seed', at: '#4', seed: 2024, must_complete: true, set: {} },
+    ],
+  },
   pwr_lower_power: {
     chain_steps: { '#1': { policy: 'seq', cmds: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'chem+30' }] } },   // #879: from the climb the card's number is 30 ppm above BORON CHEM
     /* #942 (2026-12-18): step 5 also forbids COOLDOWN RATE HI. MEASURED, typical route on the old card (10 taps after the cuts, then 5):
@@ -916,6 +1044,11 @@ function OLD_BORON_STARTUP(P) {
   st.accs.forEach(function (e) { if (e.p === 'boron_target_ppm' || e.p === 'boron_ppm') e.v = 719; });
 }
 var OLD_BORON_TOPS = { '#5': { policy: 'pull_count', top: 80, tap_wait_s: 30 }, '#6': { policy: 'pull_count', top: 155, tap_wait_s: 30 }, '#7': { policy: 'pull_count', top: 192 } };
+/* #878 critic round 1: step 6 as first shipped, a level row that reads steady */
+function LEVEL_STEADY_6(P) {
+  var a = P.steps[5].accs; a[1] = Object.assign({}, a[1], { p: 'sg_level_pct', op: 'steady', v: 0.02, window: 120 });
+  delete a[1].hold_s; delete a[1].tol; a.length = 3; delete P.steps[5].replay_then;
+}
 var MUTATIONS = [
   /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
   { id: 'hold_row_always_overtaken_3', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
@@ -938,6 +1071,80 @@ var MUTATIONS = [
   { id: 'hold_no_withdraw_3', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
     why: 'step 3 without its WITHDRAW line: the xenon cools the plant and the leg never finishes',
     mutate: function (P) { P.steps[2].accs[0].ask = 'Wait.'; } },
+  /* PRESSURE CONTROL (#878) */
+  { id: 'press_no_restart_note_2', leg: 'pwr_pressure_control', route: 'spray_short', expect: 'must_complete',
+    why: "step 2 without 'Stopped early? Press MANUAL again': OFF at 2215 psi strands",
+    mutate: function (P) { delete P.steps[1].accs[1].note; P.steps.length = 2; } },
+  { id: 'press_grade_setpoint_5', leg: 'pwr_pressure_control', route: 'typical', expect: 'complete',
+    why: 'step 5 graded on the setpoint itself (2180 psi): AUTO parks about 20 psi above it and Continue never lights',
+    mutate: function (P) { P.steps[4].accs[1].v = 15.031; P.steps.length = 5; } },
+  { id: 'press_stop_2160', leg: 'pwr_pressure_control', route: 'spray_slow_30', expect: 'forbid',
+    why: 'the spray stop at 2160 psi instead of 2200: a player 30 plant-s slow lights the low-pressure warning',
+    mutate: function (P) { P.steps[1].accs[1].v = 14.893; P.steps.length = 2; } },
+  { id: 'press_no_spray_2', leg: 'pwr_pressure_control', route: 'typical', expect: 'complete',
+    why: 'step 2 with no spray press: nothing lowers pressure and the step strands',
+    mutate: function (P) { var st = P.steps[1]; delete st.cmd; delete st.accs[0].cmd; st.accs[1].cmd = undefined; P.steps.length = 2; } },
+  /* STEAM GENERATOR LEVEL (#878) */
+  { id: 'level_feed_ungraded_1', leg: 'pwr_sg_level', route: 'typical', expect: 'first',
+    why: 'step 1 without its MAN row: FEED FLOW already reads 500 gpm in AUTO, so the step ticks with nothing pressed',
+    mutate: function (P) { delete P.steps[0].cmd; P.steps[0].accs.shift(); P.steps.length = 2; } },
+  { id: 'level_steady_6_30', leg: 'pwr_sg_level', route: 'load_late_30', expect: 'flash',
+    why: 'step 6 graded on a level steady over 120 s, as first shipped: the flat wait before the LOAD press counts, so it reads settled in mid-shrink and lets go',
+    mutate: function (P) { LEVEL_STEADY_6(P); } },
+  { id: 'level_steady_6_150', leg: 'pwr_sg_level', route: 'load_late_150', expect: 'flash',
+    why: 'the same row with LOAD pressed 150 s in: every row ticks as the load arrives, before the shrink shows',
+    mutate: function (P) { LEVEL_STEADY_6(P); } },
+  { id: 'level_no_hold_1', leg: 'pwr_sg_level', route: 'man_late_15', expect: 'flash',
+    why: 'step 1b without its 10 s hold: the flow sweeps through 500 gpm on its way to the MAN speed, ticks and lets go',
+    mutate: function (P) { delete P.steps[0].accs[1].hold_s; P.steps.length = 2; } },
+  { id: 'level_no_auto_5', leg: 'pwr_sg_level', route: 'typical', expect: 'complete',
+    why: 'step 5 without its AUTO press: feed stays at 500 against 600 of steam and the plant trips',
+    mutate: function (P) { var st = P.steps[4]; delete st.cmd; delete st.accs[0].cmd; P.steps.length = 5; } },
+  { id: 'level_no_relief_5', leg: 'pwr_sg_level', route: 'load_cut_5', expect: 'must_complete',
+    why: "step 5 as critic round 2 found it: LOAD lowered early settles the feed at 500 gpm and the 600 gpm row never ticks",
+    mutate: function (P) { delete P.steps[4].accs[2].overtaken; P.steps.length = 5; } },
+  { id: 'level_no_latch_5', leg: 'pwr_sg_level', route: 'load_cut_lit_5', expect: 'flash',
+    why: "step 5's feed row without its latch: LOAD lowered while Continue is lit puts it out",
+    mutate: function (P) { delete P.steps[4].accs[2].latch; P.steps.length = 5; } },
+  { id: 'level_no_level_relief_5', leg: 'pwr_sg_level', route: 'load_cut_first_5', expect: 'flash',
+    why: "step 5's level row without its relief: the level runs past 69.5 % with Continue lit and puts it out",
+    mutate: function (P) { delete P.steps[4].accs[3].overtaken; P.steps.length = 5; } },
+  { id: 'level_no_relief_65', leg: 'pwr_sg_level', route: 'load_65_4', expect: 'must_complete',
+    why: "the same feed row with 65 MW typed at step 4: feed settles near 650 gpm",
+    mutate: function (P) { delete P.steps[4].accs[2].overtaken; P.steps.length = 5; } },
+  { id: 'level_no_relief_4', leg: 'pwr_sg_level', route: 'auto_early_4', expect: 'must_complete',
+    why: "step 4's level row without its relief: AUTO pressed early holds the level above 60 % for good",
+    mutate: function (P) { delete P.steps[3].accs[2].overtaken; P.steps.length = 4; } },
+  { id: 'level_relief_sticks_5', leg: 'pwr_sg_level', route: 'load_65_fixed_5', expect: 'own',
+    why: "step 5's feed row with a relief that never lets go: LOAD put back to 60 still reads Skipped",
+    mutate: function (P) { delete P.steps[4].accs[2].overtaken.live; P.steps.length = 5; } },
+  { id: 'level_relief_sticks_4', leg: 'pwr_sg_level', route: 'auto_tapped_4', expect: 'own',
+    why: "step 4's level row the same way: AUTO tapped and put back skips the fall the step teaches",
+    mutate: function (P) { delete P.steps[3].accs[2].overtaken.live; P.steps.length = 4; } },
+  { id: 'level_open_6', leg: 'pwr_sg_level', route: 'load_45_6', expect: 'must_complete',
+    why: "step 6a as any load under 51.5 MW: 45 ticks it, and the 500 gpm row never ticks",
+    mutate: function (P) { var e = P.steps[5].accs[0]; e.op = '<'; e.v = 51.5; delete e.tol; } },
+  { id: 'level_no_note_2', leg: 'pwr_sg_level', route: 'auto_early_2', expect: 'must_complete',
+    why: "step 2b without 'Level not falling? Type 450 again'",
+    mutate: function (P) { delete P.steps[1].accs[1].note; P.steps.length = 2; } },
+  { id: 'level_no_note_3', leg: 'pwr_sg_level', route: 'feed_500_early_3', expect: 'must_complete',
+    why: "step 3b without 'Level not climbing? Type 550 again'",
+    mutate: function (P) { delete P.steps[2].accs[1].note; P.steps.length = 3; } },
+  { id: 'level_no_note_5', leg: 'pwr_sg_level', route: 'man_again_5', expect: 'must_complete',
+    why: "step 5b without 'Level not climbing? Press AUTO again'",
+    mutate: function (P) { delete P.steps[4].accs[1].note; P.steps.length = 5; } },
+  { id: 'press_no_note_3', leg: 'pwr_pressure_control', route: 'heaters_off_3', expect: 'must_complete',
+    why: "step 3b without its way back to MANUAL",
+    mutate: function (P) { delete P.steps[2].accs[1].note; P.steps.length = 3; } },
+  { id: 'press_no_note_5', leg: 'pwr_pressure_control', route: 'spray_off_5', expect: 'must_complete',
+    why: "step 5b without 'Spray not opening?'",
+    mutate: function (P) { delete P.steps[4].accs[1].note; P.steps.length = 5; } },
+  { id: 'press_no_note_6', leg: 'pwr_pressure_control', route: 'heaters_off_6', expect: 'must_complete',
+    why: "step 6b without 'Pressure not climbing?'",
+    mutate: function (P) { delete P.steps[5].accs[1].note; } },
+  { id: 'level_wait_40', leg: 'pwr_sg_level', route: 'auto_late_90', expect: 'forbid',
+    why: 'step 4 graded at 40 % instead of 60: a player 90 plant-s late with AUTO lights the low-level warning',
+    mutate: function (P) { P.steps[3].accs[2].v = 40.5; P.steps.length = 5; } },
   /* TMI-2 meltdown leg (#670 Fable pass, 2026-10-14; the incident leg's injections left with it, 2026-12-12): each check made to go red on the defect it was written for */
   /* `tmi_melt_no_relief_12` RETIRED 2026-12-10 (injected water reaches the core, PWR2_VALIDATION section 137). It removed step 12's
    * damage relief and expected a 28-30 plant-min strand at 700 psi. MEASURED on the new plant the row meets itself: 15.9
@@ -2106,7 +2313,7 @@ function runJob(legId, routeId, mutId, ctx) {
       break;
     }
     /* --- Continue -------------------------------------------------------------------- */
-    if (c.awaiting_ack && (t() - S.ack0 >= ACK_S || (c.paused && ++S.pauseN > 20))) {
+    if (c.awaiting_ack && (t() - S.ack0 >= (MIS0 && MIS0.ack_s && cur === resolveKey(proc, MIS0.at) ? MIS0.ack_s : ACK_S) || (c.paused && ++S.pauseN > 20))) {
       if (st.pause_on_met) { out[k].pom = true; out[k].lit_adv_s = t() - S.ack0; }   // plant-s the clock ran while Continue was lit (S-1)
       if (S.spec.rewind_on_lit && !rewound) {   // the player presses Rewind on the lit card instead of Continue
         rewound = true; S.ack0 = null;
@@ -2911,6 +3118,7 @@ function runJob(legId, routeId, mutId, ctx) {
           S.memo['v' + i] = wm ? (+wm[1]) * 5 / 9 : null; out[cur]['trig' + i + '_F'] = wm ? +wm[1] : null;
         }
         if (w.from_text) { if (S.memo['v' + i] == null) return; w = Object.assign({}, w, { v: S.memo['v' + i] }); }
+        if (w.from_row != null) w = Object.assign({}, w, { v: st2.accs[w.from_row - 1].v });   /* `from_row` (#878): the threshold is that row's own (1-based), so the route follows the card */
         var v = w.ins ? (s.instruments || {})[w.p] : pv(w.p);   // `ins`: the TILE's instrument, what the player reads
         var vOk = v != null && isFinite(v) && (w.op === '<' ? v < w.v : v > w.v);
         /* `then_s` (#965 round 2): the player acts this many plant-seconds after the reading FIRST came true (a late
@@ -2920,8 +3128,9 @@ function runJob(legId, routeId, mutId, ctx) {
           vOk = S.memo['c' + i] != null && t() - S.memo['c' + i] >= w.then_s;
         }
         if (vOk) {
-          S.memo['w' + i] = true; S.acts++; if (w.run_once) WD.ran[w.run_once] = true; press(w.cmd);
-          (out[cur].fired = out[cur].fired || []).push(cmdAction(w.cmd) + '@' + f(t() - S.t0, 0) + 's');
+          var wc = w.cmd === 'board_feed_man' ? { action: 'set_feed_pump_speed', pct: (s.control_state || {}).feed_pump_speed_pct || 100 } : w.cmd;   /* the MAN key's own press (pwr_board_wiring) */
+          S.memo['w' + i] = true; S.acts++; if (w.run_once) WD.ran[w.run_once] = true; press(wc);
+          (out[cur].fired = out[cur].fired || []).push(cmdAction(wc) + '@' + f(t() - S.t0, 0) + 's');
         }
       });
       return;
@@ -3034,15 +3243,17 @@ var PART_F = ['pwr_heatup'];
  * keeps its own fixture). Whole jobs only, no check added or removed: F + H = the old F's 145, B + G = the old B's 172. */
 var PART_G = ['pwr_raise_power_muts'];
 var PART_H = ['pwr_hold_power'];
+/* PART I (#878, 2026-12-22): the two standalone at-power control legs, their routes and mutations. */
+var PART_I = ['pwr_pressure_control', 'pwr_sg_level'];
 PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0 && PART_F.indexOf(g) < 0 && PART_H.indexOf(g) < 0; });
-PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H).forEach(function (g) {
+PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H, PART_I).forEach(function (g) {
   if (GROUPS.indexOf(g) < 0)
     throw new Error('run_walkthrough_routes: PART_B/PART_C/PART_D names group ' + g +
       ', which is not in GROUPS (' + GROUPS.join(' ') + ')');
-  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) + (PART_G.indexOf(g) >= 0) + (PART_H.indexOf(g) >= 0) > 1)
-    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F, G, H');
+  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) + (PART_G.indexOf(g) >= 0) + (PART_H.indexOf(g) >= 0) + (PART_I.indexOf(g) >= 0) > 1)
+    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F, G, H, I');
 });
-function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : PART_G.indexOf(g) >= 0 ? 6 : PART_H.indexOf(g) >= 0 ? 7 : 0; }
+function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : PART_G.indexOf(g) >= 0 ? 6 : PART_H.indexOf(g) >= 0 ? 7 : PART_I.indexOf(g) >= 0 ? 8 : 0; }
 /* a job KEY is 'leg:route' or 'leg:route:mutId' ('chain:chain[:mutId]' for the chained plant).
  * Only pwr_cooldown splits routes from mutations; every other leg's mutations stay with its
  * routes (its own group), which is why the length check below is scoped to that one leg. */
@@ -3160,7 +3371,7 @@ function launch() {
   }
 }
 var PART_LABEL = ALL ? 'the UNSPLIT whole (--all)' : FILTERED ? 'a FILTERED subset (--leg/--route, ignores the split)'
-  : 'part ' + ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'][PART];
+  : 'part ' + ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'][PART];
 console.log(B + '\nWALKTHROUGH ROUTES — each leg on a typical-player route and on scripted mistakes (live runtime)' + X);
 console.log(D + '  ' + PART_LABEL + ' — ' + jobs.length + ' runs, ' + JOBS + ' at a time' + X);
 if (!jobs.length) { console.log('no jobs match'); process.exit(1); }
@@ -3379,6 +3590,14 @@ function verdicts(r) {
           note: WW.fixed[MW.id] ? WW.fixed[MW.id].text : fxSt ? 'recovered (layer state) at sim-time ' + f(fxSt.t, 0) + ' s; the drawn line fell between two broadcasts' : 'never fixed' };
       }
     }
+    /* `want` / `forbid` (#878): the result this mistake must end on, and alarms the route may raise nowhere */
+    if (MD && MD.want) v.want = { ok: res.kind === MD.want, name: '[' + r.kind + ']: the run ends as ' + MD.want, note: res.kind + (res.why ? ': ' + res.why : '') };
+    if (MD && MD.own) { var oS = (r.steps || []).filter(function (st) { return st.n === MD.own.step; })[0], oI = MD.own.row - 1;
+      var oT = oS && oS.ticks && oS.ticks[oI], oR = !!(oS && ((oS.overtaken && oS.overtaken[oI]) || (oS.implied && oS.implied[oI])));
+      v.own = { ok: !!oT && !oR, name: '[' + r.kind + ']: step ' + MD.own.step + ' row ' + MD.own.row + ' ticks on its own grading, not by its relief',
+        note: !oT ? 'never ticked' : (oR ? 'RELIEVED at ' : 'own tick at ') + oT[0] + ' plant-min (reading ' + oT[1] + ')' }; }
+    if (MD && MD.forbid) { var fbR = []; (r.steps || []).forEach(function (st) { (st.raised || []).forEach(function (a) { if (MD.forbid.indexOf(a.split('@')[0]) >= 0) fbR.push('step ' + st.n + ' ' + a); }); });
+      v.forbid = { ok: !fbR.length, name: '[' + r.kind + ']: never lights ' + MD.forbid.join(', '), note: fbR.join('; ') || 'none lit' }; }
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
       name: '[' + r.kind + ']: the card recovery completes the leg (no trip, no strand)',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + res.why : '') + ' | ' + f(res.t_min) + ' plant-min' };
