@@ -69,7 +69,7 @@ Extra feed raises the level, but putting it back to 500 is what stops it. Match 
 
 ()4c. Now watch it fall. Wait until STEAM GENERATOR LEVEL reads 60 % or lower, then go straight on to the next step.
 
-Note: STEAM FLOW is 600 gpm and FEED FLOW is still 500, so the level drops about 9 points a plant-minute. Left alone, the reactor trips about 6 plant-minutes after the load change.
+Note: With STEAM FLOW at 600 gpm and FEED FLOW left at 500, the level drops about 9 points a plant-minute. Left alone, the reactor trips about 6 plant-minutes after the load change.
 
 Background
 
@@ -129,6 +129,7 @@ This is the same trick backwards. Less steam drawn raises the pressure, the frot
 - **Order matters.** A cut first, 50 to 40 MW with the feed in hand, lights Steam Generator Level High at 75 plant-seconds and SG PRESS HIGH at 150, all three seeds. So the load goes up first and comes down last, in AUTO.
 - **Early and wrong presses must not strand a healthy plant** (critic round 2). FEED FLOW follows the load, 10 gpm a MW, so step 5's 600 gpm row could never tick once LOAD left 60: 45 to 57, 65 and 70 MW stranded, 58 and 62 did not. It and the level row under it now stand down when LOAD is under 58 or over 62 MW. MEASURED, 8 seeds each (42 / 7 / 11 / 123 / 377 / 801 / 907 / 1): LOAD to 50 at 1 s or 90 s into step 5, or with Continue lit, and 65 or 70 MW typed at step 4, all complete.
 - **4b has no upper bound on purpose.** With a 60 +/- 1.5 band, a player who typed 65 and did not look back stayed on step 4 with the feed at 500 and the reactor tripped at 262 to 265 s (3 of 3 seeds).
+- **Every relief is `live`** (critic round 3): LOAD put back to 60, or AUTO tapped and put back to MAN 500, takes the relief down again. Without it both read Skipped after the player had corrected them, on 5 of 5 seeds.
 - **4c stands down** when SG FEED is in AUTO or FEED FLOW is over 585 gpm: the level then holds at 61 to 65 % and never reads 60. **6a is a band**, 50 +/- 1.5 MW held 10 s: at 45 or 47 the 500 gpm row never ticked.
 - **LOAD already at 50 when step 6 opens:** 6a ticks by itself, the 90 s hold runs from there, and the player types RATE 5. That player saw the shrink during step 5, not step 6.
 - **Typical ride:** 12.7 to 13.4 plant-minutes, no alarm, seeds 42 / 7 / 123 / 1 / 99 / 2024. AVG COOLANT TEMPERATURE goes 563 to 555 °F at 60 MW with the rods untouched, and returns.

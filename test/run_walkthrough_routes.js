@@ -631,6 +631,14 @@ var ROUTES = {
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 131, cmd: { action: 'set_feed_coupled', active: true } }] } },
       { id: 'load_65_4', kind: 'wrong value', at: '#4', must_complete: true, set: { policy: 'when', on: [
         { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 65 } }] } },
+      /* critic round 3: a mistake put right must take its relief down again. `own`: that row ticks on its own grading */
+      { id: 'load_65_fixed_5', kind: 'corrected', at: '#5', must_complete: true, own: { step: 5, row: 3 }, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_s: 2, cmd: { action: 'set_load_target', mwe: 65 } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 20, cmd: { action: 'set_load_target', mwe: 60 } }] } },
+      { id: 'auto_tapped_4', kind: 'corrected', at: '#4', must_complete: true, own: { step: 4, row: 3 }, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_s: 2, cmd: { action: 'set_feed_coupled', active: true } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 10, cmd: { action: 'set_feed_pump_speed', pct: 50 } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 14, cmd: { action: 'set_load_target', mwe: 60 } }] } },
       { id: 'auto_early_4', kind: 'too soon', at: '#4', must_complete: true, set: { policy: 'when', on: [
         { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
         { p: 'mwe_output', op: '>', v: 58.5, then_s: 5, cmd: { action: 'set_feed_coupled', active: true } }] } },
@@ -1107,6 +1115,12 @@ var MUTATIONS = [
   { id: 'level_no_relief_4', leg: 'pwr_sg_level', route: 'auto_early_4', expect: 'must_complete',
     why: "step 4's level row without its relief: AUTO pressed early holds the level above 60 % for good",
     mutate: function (P) { delete P.steps[3].accs[2].overtaken; P.steps.length = 4; } },
+  { id: 'level_relief_sticks_5', leg: 'pwr_sg_level', route: 'load_65_fixed_5', expect: 'own',
+    why: "step 5's feed row with a relief that never lets go: LOAD put back to 60 still reads Skipped",
+    mutate: function (P) { delete P.steps[4].accs[2].overtaken.live; P.steps.length = 5; } },
+  { id: 'level_relief_sticks_4', leg: 'pwr_sg_level', route: 'auto_tapped_4', expect: 'own',
+    why: "step 4's level row the same way: AUTO tapped and put back skips the fall the step teaches",
+    mutate: function (P) { delete P.steps[3].accs[2].overtaken.live; P.steps.length = 4; } },
   { id: 'level_open_6', leg: 'pwr_sg_level', route: 'load_45_6', expect: 'must_complete',
     why: "step 6a as any load under 51.5 MW: 45 ticks it, and the 500 gpm row never ticks",
     mutate: function (P) { var e = P.steps[5].accs[0]; e.op = '<'; e.v = 51.5; delete e.tol; } },
@@ -3578,6 +3592,10 @@ function verdicts(r) {
     }
     /* `want` / `forbid` (#878): the result this mistake must end on, and alarms the route may raise nowhere */
     if (MD && MD.want) v.want = { ok: res.kind === MD.want, name: '[' + r.kind + ']: the run ends as ' + MD.want, note: res.kind + (res.why ? ': ' + res.why : '') };
+    if (MD && MD.own) { var oS = (r.steps || []).filter(function (st) { return st.n === MD.own.step; })[0], oI = MD.own.row - 1;
+      var oT = oS && oS.ticks && oS.ticks[oI], oR = !!(oS && ((oS.overtaken && oS.overtaken[oI]) || (oS.implied && oS.implied[oI])));
+      v.own = { ok: !!oT && !oR, name: '[' + r.kind + ']: step ' + MD.own.step + ' row ' + MD.own.row + ' ticks on its own grading, not by its relief',
+        note: !oT ? 'never ticked' : (oR ? 'RELIEVED at ' : 'own tick at ') + oT[0] + ' plant-min (reading ' + oT[1] + ')' }; }
     if (MD && MD.forbid) { var fbR = []; (r.steps || []).forEach(function (st) { (st.raised || []).forEach(function (a) { if (MD.forbid.indexOf(a.split('@')[0]) >= 0) fbR.push('step ' + st.n + ' ' + a); }); });
       v.forbid = { ok: !fbR.length, name: '[' + r.kind + ']: never lights ' + MD.forbid.join(', '), note: fbR.join('; ') || 'none lit' }; }
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
