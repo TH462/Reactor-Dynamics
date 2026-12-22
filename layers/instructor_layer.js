@@ -3359,7 +3359,7 @@
    * grade on position. Listed so the §SENSE check can tell "decided" from "never looked at". */
   var CMD_NO_SENSE = { open_accumulator_valve: 1, close_accumulator_valve: 1, close_block_valve: 1, open_block_valve: 1,
     latch_turbine: 1, plot_1m_point: 1, reset_rps: 1, scram: 1, manual_scram: 1, rod_nudge: 1,
-    set_load_target: 1, set_pressure_setpoint: 1, set_steam_dump_setpoint: 1, set_rhr_hx: 1, set_feed_pump_speed: 1,
+    set_load_target: 1, set_load_rate: 1, set_pressure_setpoint: 1, set_steam_dump_setpoint: 1, set_rhr_hx: 1, set_feed_pump_speed: 1,
     set_channel_flow: 1, set_recirc_flow: 1, set_rcic: 1 };
   InstructorLayer.cmdSenseClass = function (action) {
     if (action === 'inject_failure' || action === 'set_trip_block') return 'keyed';

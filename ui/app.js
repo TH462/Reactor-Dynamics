@@ -8565,6 +8565,8 @@
                        desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
     pwr_pressure_control: { group: 'Full Power', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
                        desc: 'Lower pressure with spray, raise it with the heaters, then let AUTO do both.' },
+    pwr_sg_level:    { group: 'Full Power', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
+                       desc: 'Hold the steam generator level by hand at half load, see it move the wrong way first when the load changes, then let AUTO do it.' },
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
     pwr_shutdown:    { group: 'Shutdown', part: 2, modes: 'Mode 1, At Power → Mode 3, Hot Standby',
@@ -8576,7 +8578,7 @@
    * you about how long it will take the user to get through it?")*. MEASURED 2026-12-11: the clock time the
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
-  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_lower_power: 10,
+  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
                   pwr_shutdown: 5, pwr_cooldown: 15, pwr_tmi2_meltdown: 15 };
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
@@ -8644,8 +8646,8 @@
     var GROUPS = msel.engine === 'pwr2' ? [
       { title: 'Startup', note: 'Cold Shutdown to full power.',
         ids: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'] },
-      { title: 'Full Power', note: 'Run the plant at full power.',
-        ids: ['pwr_hold_power', 'pwr_pressure_control'] },
+      { title: 'At Power', note: 'Hold the plant steady, by hand and in AUTO.',
+        ids: ['pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] },
       { title: 'Incidents', note: 'Real events, replayed on this plant.',

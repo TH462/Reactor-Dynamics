@@ -95,7 +95,7 @@ var ENTRY_S = 5;        // hollow window: plant-seconds after step entry with no
 var PASS_S = 10;
 /* the operating legs whose newly-lit cautions `named_alarms` grades (2026-12-21); pwr_tmi2_meltdown is left out on purpose,
  * see the grading block in verdicts() */
-var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
+var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)
 var BOUND_FLOOR_S = 1800;
 var CMDWAIT_S = 120;    // a rod row waited on with every graded row met (pass 7 S-1: 3 plant-min dark)
@@ -581,6 +581,39 @@ var ROUTES = {
       { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} },
     ],
   },
+  /* STEAM GENERATOR LEVEL (#878), from 50_percent. The typical player presses each lettered row when it goes live. */
+  pwr_sg_level: {
+    final: true,
+    steps: {   /* the second press of a step waits for the row before it, as the card's lettered order does */
+      '#3': { policy: 'when', on: [{ p: 'sg_level_pct', op: '>', v: 0, after_row: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] },
+      '#4': { policy: 'when', on: [{ p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } }] },
+    },
+    mistakes: [
+      /* FEED LEFT SHORT at half load: 450 gpm against 500, nobody back */
+      { id: 'feed_left_short', kind: 'walks away', at: '#3', want: 'trip_named', set: { policy: 'observe' } },
+      /* two plant-minutes late on the 500 in step 3 */
+      { id: 'feed_late_500', kind: 'slow', at: '#3', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 64.5, then_s: 120, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
+      /* the load goes up and AUTO comes 90 plant-s after the level reads 60 */
+      { id: 'auto_late_90', kind: 'slow', at: '#5', must_complete: true, forbid: ['sg_level_low'], set: { delay_s: 90 } },
+      { id: 'auto_never', kind: 'walks away', at: '#5', want: 'trip_named', set: { policy: 'observe' } },
+      /* cuts feed on the swell, the mistake step 4's background names, then AUTO */
+      { id: 'cut_on_swell', kind: 'wrong response', at: '#4', must_complete: true, set: { policy: 'when', on: [
+        { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
+        { p: 'mwe_output', op: '>', v: 58.5, cmd: { action: 'set_feed_pump_speed', pct: 40 } }] } },
+      /* RATE left as it stood: LOAD typed first, RATE when the card still asks */
+      { id: 'load_before_rate', kind: 'wrong order', at: '#4', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'mwe_output', op: '>', v: 0, cmd: { action: 'set_load_target', mwe: 60 } },
+        { p: 'mwe_output', op: '>', v: 0, after_s: 20, cmd: { action: 'set_load_rate', mwe_per_min: 30 } }] } },
+      { id: 'rewind_mid_3', kind: 'rewind mid-step', at: '#3', must_complete: true, set: { rewind_after: 60 } },
+      { id: 'typical_seed1', kind: 'seed', at: '#4', seed: 1, must_complete: true, set: {} },
+      { id: 'typical_seed7', kind: 'seed', at: '#4', seed: 7, must_complete: true, set: {} },
+      { id: 'typical_seed99', kind: 'seed', at: '#4', seed: 99, must_complete: true, set: {} },
+      { id: 'typical_seed123', kind: 'seed', at: '#4', seed: 123, must_complete: true, set: {} },
+      { id: 'typical_seed2024', kind: 'seed', at: '#4', seed: 2024, must_complete: true, set: {} },
+    ],
+  },
   pwr_lower_power: {
     chain_steps: { '#1': { policy: 'seq', cmds: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'chem+30' }] } },   // #879: from the climb the card's number is 30 ppm above BORON CHEM
     /* #942 (2026-12-18): step 5 also forbids COOLDOWN RATE HI. MEASURED, typical route on the old card (10 taps after the cuts, then 5):
@@ -983,6 +1016,19 @@ var MUTATIONS = [
   { id: 'press_no_spray_2', leg: 'pwr_pressure_control', route: 'typical', expect: 'complete',
     why: 'step 2 with no spray press: nothing lowers pressure and the step strands',
     mutate: function (P) { var st = P.steps[1]; delete st.cmd; delete st.accs[0].cmd; st.accs[1].cmd = undefined; P.steps.length = 2; } },
+  /* STEAM GENERATOR LEVEL (#878) */
+  { id: 'level_feed_ungraded_1', leg: 'pwr_sg_level', route: 'typical', expect: 'first',
+    why: 'step 1 without its MAN row: FEED FLOW already reads 500 gpm in AUTO, so the step ticks with nothing pressed',
+    mutate: function (P) { delete P.steps[0].cmd; P.steps[0].accs.shift(); P.steps.length = 2; } },
+  { id: 'level_steady_alone_5', leg: 'pwr_sg_level', route: 'auto_late_90', expect: 'flash',
+    why: 'step 5 without its 63 % row: the bottom of the dip reads as settled, ticks and lets go',
+    mutate: function (P) { P.steps[4].accs.splice(1, 1); delete P.steps[4].accs[1].cont; P.steps.length = 5; } },
+  { id: 'level_no_auto_5', leg: 'pwr_sg_level', route: 'typical', expect: 'complete',
+    why: 'step 5 without its AUTO press: feed stays at 500 against 600 of steam and the plant trips',
+    mutate: function (P) { var st = P.steps[4]; delete st.cmd; delete st.accs[0].cmd; P.steps.length = 5; } },
+  { id: 'level_wait_40', leg: 'pwr_sg_level', route: 'auto_late_90', expect: 'forbid',
+    why: 'step 4 graded at 40 % instead of 60: a player 90 plant-s late with AUTO lights the low-level warning',
+    mutate: function (P) { P.steps[3].accs[2].v = 40.5; P.steps.length = 5; } },
   /* TMI-2 meltdown leg (#670 Fable pass, 2026-10-14; the incident leg's injections left with it, 2026-12-12): each check made to go red on the defect it was written for */
   /* `tmi_melt_no_relief_12` RETIRED 2026-12-10 (injected water reaches the core, PWR2_VALIDATION section 137). It removed step 12's
    * damage relief and expected a 28-30 plant-min strand at 700 psi. MEASURED on the new plant the row meets itself: 15.9
@@ -3081,7 +3127,7 @@ var PART_F = ['pwr_heatup'];
 var PART_G = ['pwr_raise_power_muts'];
 var PART_H = ['pwr_hold_power'];
 /* PART I (#878, 2026-12-22): the two standalone at-power control legs, their routes and mutations. */
-var PART_I = ['pwr_pressure_control'];
+var PART_I = ['pwr_pressure_control', 'pwr_sg_level'];
 PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0 && PART_F.indexOf(g) < 0 && PART_H.indexOf(g) < 0; });
 PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H, PART_I).forEach(function (g) {
   if (GROUPS.indexOf(g) < 0)

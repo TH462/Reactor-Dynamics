@@ -35,6 +35,9 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **AUTO does not correct a high pressure under about 2260 psi (15.58 MPa).** Handed over at 2256 psi (15.55 MPa) it sat at 2256-2259 for 3.5 plant-minutes, heaters off, spray shut. A lowered setpoint parks 20 to 25 psi (0.14 to 0.17 MPa) above itself. Not changed; the text does not claim otherwise.
 - **The spray stop is 2200 psi (15.17 MPa), not lower:** the low-pressure warning lights 43 plant-seconds after the tile first reads it. At 2160 psi (14.89 MPa) a player 30 s slow lights it (injection `press_stop_2160`).
 - **TRAP: a row carrying both `cmd` and a latching predicate ticks on the press alone, whatever number was typed.** Only a `~` row un-ticks. Rows that grade a typed number carry no `cmd`; the step's second press is `replay_then` and a `when` route.
+- **SG level (`pwr_sg_level`) authored, preview.** Numbers: `Blueprint/walkthrough_steps/03d_sg_level.md`. The swell is 1.5 to 2.3 points over 0.5 to 1 of noise, so no row grades it; the row is the later fall to 60 %.
+- **TRAP: `steady` reads true at a turning point.** A player 90 s late with AUTO ticked "settled" at 58 % for 2 to 4 s, at the bottom of the dip. A latching level row goes in front of it (injection `level_steady_alone_5`).
+- **Feed left at 450 gpm at half load, never run before:** low-level warning at 9 plant-minutes, low-low trip at 12, seeds 42 / 7 / 123.
 - **Standalone legs** are pinned in `run_checklist_pwr2` (`STANDALONE`): no `next`, and no leg names them.
 
 ## Session log — 2026-12-21-develop-p (lane/db, #856: the Davis-Besse start after the solid-flag change)
