@@ -725,7 +725,7 @@ var MUTATIONS = [
   ['a new critical alarm on a lit board rides again', "var ANY_BOARD_PRIORITIES = { critical: true };", "var ANY_BOARD_PRIORITIES = {};"],
   ['WARP keeps the 0.5 s step through a leak', "if (this._tier !== 'warp' || !this.engine.warpStepLimit) return this._dt;", 'return this._dt;'],
   ['a leak opening mid-broadcast rides the old step out', "if (this._stepDt() < dt) break;", ''],
-  ['low inventory alone does not limit the step', 'if (e.sys.flowCeiling) return 0.02;', '', 'shell'],
+  ['low inventory alone does not limit the step', 'if (e.sys.halfEmpty) return 0.02;', '', 'shell'],
   ['a closed leak keeps the finer step until reset', '(e.brk && e.brk.open)', '(e.brk)', 'shell'],
   ['every standing alarm is ignored (the quiet-board rule is gone)',
    "if (alarms[i].state !== 'clear' && ALARM_DROP_PRIORITIES[alarms[i].priority]) return false;", ''],
