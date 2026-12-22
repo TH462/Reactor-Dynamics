@@ -70,7 +70,7 @@ var HAND = {
   charging_high: ['imsgti1p0rm'],
   otdt_approach: ['bdDtMargin'], opdt_approach: ['bdDtMargin'],
   ctmt_press_hi: ['bdCtmtPress'], ctmt_press_hihi: ['bdCtmtPress'],
-  sg_press_high: ['imrr1gwi93j'],
+  sg_press_high: ['bdSgPress', 'imrr1gwi93j'],   // + the reading inside the vessel (owner, 2026-12-22)
   cond_vac_low: ['imrqzuhzre3', 'ims3xp168iy'], cond_vac_trip: ['imrqzuhzre3', 'ims3xp168iy']
 };
 var PORT = 0;
@@ -163,8 +163,11 @@ var TOOLKIT = function () {
             /* the reading's OWN caption (same board item) is not a neighbour */
             if (t.closest('[data-item]') === e.closest('[data-item]')) return;
             if (getComputedStyle(t).visibility === 'hidden' || !t.offsetParent) return;
+            /* a component's wrapper holds a drawing: its neighbours are the words drawn in it, one rect each, not the whole
+             * vessel's box (the SG pressure reading sits INSIDE the steam generator, owner 2026-12-22) */
+            var svgTxt = t.querySelectorAll('svg text');
             var rg = document.createRange(); rg.selectNodeContents(t);
-            [].slice.call(rg.getClientRects()).forEach(function (q) {
+            [].slice.call(svgTxt.length ? [].map.call(svgTxt, function (x) { return x.getBoundingClientRect(); }) : rg.getClientRects()).forEach(function (q) {
               if (q.width < 0.5 || q.height < 0.5) return;
               /* 1.5 px of VERTICAL kiss is allowed: a text rect is its font's content box (ascent + descent),
                * which runs past the ink; the captions directly above COND VAC and CHARGING sit there. */
@@ -307,7 +310,7 @@ var TOOLKIT = function () {
   var sg = lc.filter(function (c) { return c.id === SG_READ; })[0];
   ck('the SG pressure reading is amber, dashed amber box, HI tag, steady', !!sg && sg.color === AMBER && sg.tag === 'HI' && sg.anim === 'none' && sg.line.indexOf('dashed ') === 0 && sg.lineColor === AMBER,
     JSON.stringify(sg || null));
-  var others = lc.filter(function (c) { return c.id !== SG_READ; });
+  var others = lc.filter(function (c) { return HAND.sg_press_high.indexOf(c.id) < 0; });
   /* other alarms are standing on this plant too; any cue elsewhere must belong to one of them —
    * checked exactly in section 2. Here: only that SG PRESS HI's own reading is lit. */
   ck('…and the cue landed on a drawn element (width > 0)', !!sg && sg.w > 0, sg ? sg.w + ' px' : 'none');
@@ -500,8 +503,8 @@ var TOOLKIT = function () {
     });
     if (!(clr.lineTop != null && clr.boxBottom <= clr.lineTop + 0.1)) bad.push('SG PRESS box bottom ' + clr.boxBottom.toFixed(1) + ' crosses the DUMP SETPOINT range line top ' + clr.lineTop);
     var lines = g.map(function (x) { return x.lineScreen; }), tags = g.map(function (x) { return x.tagScreen; });
-    ck(label + ': box line >= 2 screen px, tag >= min(9 px, 0.85 x digits), tag/digits/unit inside the box (9 distinct readings), SG box clear of the DUMP SETPOINT range line, no box over neighbouring board text',
-      bad.length === 0 && g.length === 9, bad.slice(0, 4).join(' | ') || (g.length + ' readings, line ' + Math.min.apply(null, lines) +
+    ck(label + ': box line >= 2 screen px, tag >= min(9 px, 0.85 x digits), tag/digits/unit inside the box (10 distinct readings), SG box clear of the DUMP SETPOINT range line, no box over neighbouring board text',
+      bad.length === 0 && g.length === 10, bad.slice(0, 4).join(' | ') || (g.length + ' readings, line ' + Math.min.apply(null, lines) +
       '-' + Math.max.apply(null, lines) + ' px, tag ' + Math.min.apply(null, tags) + '-' + Math.max.apply(null, tags) + ' px, SG box bottom ' +
       clr.boxBottom.toFixed(1) + ' vs range line ' + clr.lineTop.toFixed(1)));
   }

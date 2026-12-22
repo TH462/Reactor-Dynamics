@@ -471,7 +471,7 @@
                   ['steam_break_outside', 'Steam break outside containment',
                    'A steam pipe breaks in the turbine building, past the main steam valve. Find it and shut the valve: you can stop this one.'],
                   ['steam_break_inside', 'Steam break inside containment',
-                   'The same pipe breaks inside containment, on the generator side of the valve. Nothing can isolate it: keep feeding and ride it out.']],
+                   'The same pipe breaks inside containment, on the generator side of the valve. Nothing can isolate it: keep feedwater going and cool the plant until containment pressure falls.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +
@@ -4399,6 +4399,7 @@
     var crw = $('chartRewindBtn');
     if (crw) crw.disabled = noCp || wtRunning;
     syncSpeedUI(s);
+    syncWarpFrame();
     syncPacingUI(s);
     renderHighlight(s);
     renderScope(s);
@@ -10521,7 +10522,25 @@
    * a plant rebuild -- and while the tour is up. The veil passes clicks through except its
    * button, so a paused plant can still be inspected and commanded. The 2026-08-11 removal of
    * the old full-board curtain was about a pause the plant no longer starts in; it loads running. */
+  /* THE TIME WARP FRAME (owner, 2026-12-22: "Need a way to make it clearer that time warp is on."). On while the clock is
+   * running at 600x or more, read off the service and never off the pressed button: a refused WARP runs at 60x and shows
+   * none, a pause or a drop takes it away. Called on every render and on every pause change. */
+  function syncWarpFrame() {
+    var el = $('warpFrame'); if (!el || !service) return;
+    var rate = service.running ? service.timeAcceleration : 0, on = rate >= 600;
+    txt($('warpFrameTab'), on ? 'TIME WARP' : '');   // no rate: the clock can run well below the one asked for
+    if (el.hidden === !on) return;
+    el.hidden = !on;
+    placeWarpTab();
+  }
+  /* Centred over the board; the board's ResizeObserver (updatePausedVeil) calls it again when the board moves. */
+  function placeWarpTab() {
+    if ($('warpFrame').hidden) return;
+    var r = $('viewArea').getBoundingClientRect();
+    $('warpFrameTab').style.left = Math.round(r.left + r.width / 2 - 5) + 'px';
+  }
   function updatePausedVeil() {
+    syncWarpFrame();
     var area = $('viewArea'); if (!area || !service) return;
     var el = $('pausedVeil');
     if (!el) {
@@ -10532,7 +10551,7 @@
       el.querySelector('button').addEventListener('click', function () { if (!service.running) $('playBtn').click(); });
       area.appendChild(el);
       // The board refits to its own ResizeObserver, after any resize event; one frame later it has.
-      new ResizeObserver(function () { requestAnimationFrame(placePausedVeil); }).observe(area);
+      new ResizeObserver(function () { requestAnimationFrame(function () { placePausedVeil(); placeWarpTab(); }); }).observe(area);
     }
     var plain = Object.keys(pauseWhy).every(function (k) { return k === 'user'; });
     var was = el.classList.contains('on'), on = !service.running && plain && !tourOn;
