@@ -141,7 +141,7 @@ reads about 15 psi higher.) Three differences:
   wide-range level), so it keeps cooling the coolant and pressure keeps falling. Forced dry by 1 min 45 s as a test, the
   pressurizer goes off scale at 6.9 min.
 - **High-head injection delivers nothing above about 1375 psig (9.48 MPa)**, the anchor plant's pump limit, so injected water enters
-  at 4.6 min. TMI-2's makeup pumps fed *"up to a rate of 1,000 gpm at 1,600 psig"* (Kemeny), from 2 min.
+  at 4.6 min. TMI-2's makeup pumps gave *"a total injection flow rate of about 1,000 gpm"* from 2 min (Kemeny, 00:02:01).
 - **The stuck valve is about 82 % of TMI-2's size per MWt.** At full size the pressurizer goes off scale at 9.4 min; the pressure low
   hardly moves.
 
