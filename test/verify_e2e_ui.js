@@ -274,7 +274,7 @@ async function testUnitsAndInstructor(page) {
     throw new Error('XFAIL #111 unexpectedly passes: the manual now re-renders on the units ' +
       'toggle. Promote this to a real US-vs-SI assertion and close #111.');
   }
-  if (!/1200\s*°C/.test(siDoc)) throw new Error('SI manual safety limit expected 1200 °C in the setpoints doc');
+  if (!/1204\.4\s*°C/.test(siDoc)) throw new Error('SI manual safety limit expected 1204.4 °C in the setpoints doc');
 
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
