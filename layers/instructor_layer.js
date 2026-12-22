@@ -574,8 +574,8 @@
   function cwF(c) { return Math.round(c * 9 / 5 + 32) + ' °F'; }
   InstructorLayer.cwResetText = function (c, follows) {
     if (c == null) return null;
-    return { learning: 'The water temperature on the CONDENSER COOLING card was set back to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT takes about a minute to follow.' : ''),
-             industry: 'CW INLET TEMP was reset to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT follows in about a minute.' : '') };
+    return { learning: 'WATER TEMP on the CONDENSER COOLING card was set back to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT takes about a minute to follow.' : ''),
+             industry: 'WATER TEMP was reset to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT follows in about a minute.' : '') };
   };
 
   /* WHAT OUTPUT WOULD READ ON 50 degF WATER (#968): the gauge over the condenser's work factor. While the water moves the
@@ -606,7 +606,7 @@
       return a.op === '~' ? Math.abs(d - a.v) <= (a.tol != null ? a.tol : 1) + CW_NOISE_MWE : d >= a.v - CW_NOISE_MWE;
     });
     if (!held) return null;
-    var s = 'The water temperature on the CONDENSER COOLING card is ' + now + ', so OUTPUT reads ' + (warm ? 'low' : 'high') + '. Set it to ' + want + '.';
+    var s = 'WATER TEMP on the CONDENSER COOLING card is ' + now + ', so OUTPUT reads ' + (warm ? 'low' : 'high') + '. Set it to ' + want + '.';
     return { learning: s, industry: s };
   };
 

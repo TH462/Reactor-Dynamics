@@ -618,6 +618,12 @@
       var mc = msivCause(s, REG());
       return mc ? { channel: null, engaged: false, note: mc.note, text: mc.note } : null;
     }
+    if (id === 'condenser') {   // the level as a number: the drawing shows it, no tile does (#950)
+      var hw = s && IN(s).hotwell_level, lo = liveAlarmSp('hotwell_lvl_lo'), hi = liveAlarmSp('hotwell_lvl_hi');
+      if (hw == null || !isFinite(hw) || !isFinite(lo) || !isFinite(hi)) return null;
+      var ht = 'Hotwell level ' + hw.toFixed(0) + ' % (normal ' + lo.toFixed(0) + ' to ' + hi.toFixed(0) + ' %)';
+      return { channel: null, engaged: false, note: ht, text: ht };
+    }
     var cid = ITEM_CHANNEL[id];
     if (!cid || !s) return null;
     var c = chan(s, cid);
@@ -1208,6 +1214,9 @@
      * Both sit in the steam dome, between the steam nozzle and the narrow-range 100 tick, above the bubbles. */
     { id: 'bdSgPress', kind: 'value', name: 'SG pressure inside the vessel  ·  sim: in.steam_pressure MPa→psi',
       left: 1088, top: 302, value: '820', unit: 'psi', color: '#5aad7c', fontSize: 15, rAnchor: true },
+    /* THE WATER TEMPERATURE BOX GETS ITS NAME (owner, 2026-12-22: "Yes label the water temp box."). COND VAC's type, 2 px
+     * higher so its capitals clear the box, which moves down under it (`ims3v42jghn`, DOC_PATCHES). */
+    { id: 'bdWaterTempLbl', kind: 'text', name: '', left: 1552, top: 736, text: 'WATER TEMP', fontSize: 13, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -2031,6 +2040,15 @@
   // sys: the valve's own system (PIPE_SYSTEM), so its necks' dashes run with the pipes bolted to them.
   function valveProps(s, sys, openFrac, contents, temp, flowing, disabled) { return { openFrac: openFrac, contents: contents, temp: temp, flow: flowing !== false, disabled: disabled === true, speed: sysSpeed(s, sys), sys: sys }; }
 
+  /* A relief valve's two sides take the phase and temperature of the pipes they stand between (`inPipe`, `outPipe`: pipe ids),
+   * so the valve and its lines cannot disagree about what it is passing. The safeties sit on the pressurizer itself, whose
+   * own tap is the block valve's upstream pipe. */
+  function reliefSides(s, p, inPipe, outPipe) {
+    p.contents = PIPE_PHASE[inPipe](s); p.temp = PIPE_TEMP[inPipe](s);
+    p.outContents = PIPE_PHASE[outPipe](s); p.outTemp = PIPE_TEMP[outPipe](s);
+    return p;
+  }
+
   var COMPPROPS = {
     reactorVessel: function (s) {
       var cr = rodGroup(s, 'control_rods'), sr = rodGroup(s, 'shutdown_rods');
@@ -2152,11 +2170,11 @@
     // nothing — which is how the operator sees the block-valve isolation take effect.
     // Falls back to the indicator if a snapshot ever lacks true_state (defensive).
     // The code safeties: lifted and venting together, off the one held signal (see safetyLifting).
-    bdSafetyValve: function (s) { var o = safetyLifting(s); return { open: o, flowing: o }; },
+    bdSafetyValve: function (s) { var o = safetyLifting(s); return reliefSides(s, { open: o, flowing: o }, 'pms3tda86bw', 'pmSafetyDisch'); },
     porv: function (s) {
       var open = porvIndOpen(s);   // the commanded-position indication, as the lamp (#943)
       var blockOpen = CS(s).porv_block_open !== false;   // the same block-valve read as the relief line and valve
-      return { open: open, flowing: open && blockOpen };
+      return reliefSides(s, { open: open, flowing: open && blockOpen }, 'pms3tcop5ni', 'pms3tdwi5n9');
     },
     condenser: function (s) {
       // hotwell/condensate temperature rises modestly with load (higher backpressure) but
@@ -2170,7 +2188,10 @@
       // family treatment and a prop name that does not claim a unit.
       // hotwellLevel (#950): the hotwell INSTRUMENT, % of span (HR1) — it was a hard-coded 55, a
       // gauge that could not move while the inventory it drew emptied.
+      // normLo / normHi: the running plant's own HOTWELL LVL LO / HI setpoints, so the scale's NORM bracket and the
+      // alarms are one pair of numbers (run_pwr2_hotwell holds them to pwr2_condenser hotwellBand()).
       return { steamLoad: IN(s).power_range, hotwellLevel: IN(s).hotwell_level,
+        normLo: liveAlarmSp('hotwell_lvl_lo'), normHi: liveAlarmSp('hotwell_lvl_hi'),
         coolingFlow: IN(s).condenser_cooling_available ? 80 : 0,
         temp: condTemp(s),
         vacuumInHg: kPa2inHg(IN(s).condenser_vacuum) };
@@ -5195,6 +5216,7 @@
        * growing the card downward shrinks EVERY tile on the board. That is not hypothetical: it
        * is exactly the regression DOC_REMOVE's `imrzmlyafa3` entry above was written to undo. */
       ims3xtrobbq: { props: { text: 'HX SPLIT', fontSize: 13 } },
+      ims3v42jghn: { props: { top: 753 } },   // under its WATER TEMP label (bdWaterTempLbl, owner 2026-12-22)
       /* THE ECCS INDICATION CARD'S THREE ROWS MOVE UP SO THE MODE WORD GETS ITS OWN LINE
        * *(#630, owner: "ECCS STANDBY text sits on top of MODE text. Shift the elements in this
        * card up so that the mode indication can sit below MODE.")*.
@@ -6242,7 +6264,7 @@
        * one AUTO walks to once the turbine is off line — the heatup walkthrough types it cold)
        * and 'manual' (the position). An absent mode (retired engine) leaves it live. */
       if (item.id === 'ims31tq7mgc') return CS(s).steam_dump_mode === 'tavg';
-      /* CW INLET TEMP: dark on a plant that does not publish the sink (#591 item 1 replaced
+      /* WATER TEMP (circulating-water inlet): dark on a plant that does not publish the sink (#591 item 1 replaced
        * the #567 `condenser_cw_temp_fixed` flag, which was true only because the action was
        * refused for the RETIRED plant's reason). PWR2 publishes it and the box is live. */
       if (item.id === 'ims3v42jghn') return CS(s).cw_inlet_temp_c === undefined;

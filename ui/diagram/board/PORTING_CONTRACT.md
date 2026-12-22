@@ -68,6 +68,9 @@ works if motion is CSS-driven.
 
 ## What must be preserved exactly
 
+**2026-12-22:** the owner's request ("I want you to design upgraded versions of the major components.") supersedes
+"pixel-identical to the design render" below for a redrawn component; ports, viewBoxes and behavior still bind.
+
 - All SVG geometry, gradients, filters, colors, stroke styles, animation keyframes —
   the board must look pixel-identical to the design render (`inbox/Diagram.png`).
 - `data-port` marker elements with their exact positions and `data-port`, `data-dir`,
