@@ -72,10 +72,12 @@ var SOLVE_RIDES = [
   { seed: 42, secs: 1300, ev: [[20, 'large_loca', 0.2], [22, 'station_blackout', 1], [22, 'afw_failure', 1]] }     /* a kilogram of steam
     between the steam generator and its tubes: most energy made while the tubes kept heat the water never gave them */
   , { seed: 9020, secs: 1520, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
-  /* largest single step: hydrogen gives its room back to a node just at boiling. Ridden past 1,500 s for the energy; the worst
+  /* ridden past 1,500 s for the energy; the worst
      seeds of this case make 1.5 to 2.0 GJ in it (101, 303, 7), this one does not, and that is open (PWR2_VALIDATION 142.4) */
   , { seed: 9063, secs: 1470, accel: 60, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
   /* the pressurizer took 800 kg from a hot leg holding a tenth of one: 20.2 points of level in one step at 1,458 s, 0.6 now */
+  , { seed: 202, secs: 880, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
+  /* hydrogen gives its room back to a node just at boiling: 312 MJ in one step at 854 s without the split, 17 with it */
 ];
 var PSI_PER_MPA = 145.0377;
 function psig(mpa) { return mpa * PSI_PER_MPA - 14.696; }
@@ -551,9 +553,9 @@ function solveRides(engDir, only) {                       /* `only`: the rides a
  * `ran`: under 10 % of rated inventory, and hydrogen on the first, or the ride never got to the regime. */
 var ENERGY_GJ = 1.0, STEP_MJ = 120, LEVEL_PTS = 5;
 var SOLVE = {
-  'solve-no-freeze': function (x, i) { return x.held === null && x.inv < 0.10 && (i !== 0 && i !== 6 || x.kmol > 0.01); },
+  'solve-no-freeze': function (x, i) { return x.held === null && x.inv < 0.10 && (i !== 0 && i < 6 || x.kmol > 0.01); },
   'solve-mass': function (x) { return x.miss < 1; },
-  'solve-below': function (x, i) { return x.below < (i === 0 || i === 6 ? 58 : 40); },
+  'solve-below': function (x, i) { return x.below < (i === 0 || i >= 6 ? 58 : 40); },
   'solve-energy': function (x) { return Math.abs(x.net) < ENERGY_GJ; },
   'solve-step': function (x) { return x.step < STEP_MJ; },
   'solve-level': function (x) { return x.jump < LEVEL_PTS; },
@@ -563,7 +565,7 @@ var SOLVE = {
 function solveOk(r, id) { return !!r.rides && r.rides.every(function (x, i) { return x === null || SOLVE[id](x, i); }); }
 function solveSays(r, f) { return r.rides ? r.rides.filter(Boolean).map(f).join('; ') : r.error; }
 var SOL = solveRides(path.join(ROOT, 'engines', 'pwr2'));
-ck('solve-no-freeze', 'none of the seven worst break-and-blackout rides freezes, hydrogen and power restored included (#928, #929)', solveOk(SOL, 'solve-no-freeze'),
+ck('solve-no-freeze', 'none of the eight worst break-and-blackout rides freezes, hydrogen and power restored included (#928, #929)', solveOk(SOL, 'solve-no-freeze'),
    solveSays(SOL, function (x) { return (x.held === null ? 'ran, down to ' + (100 * x.inv).toFixed(1) + ' %' : 'HELD at ' + x.held.toFixed(0) + ' s') + (x.kmol ? ', ' + x.kmol.toFixed(2) + ' kmol' : ''); }));
 ck('solve-mass', '...and every step of them places every kilogram, to 1 kg (2.2 lb)', solveOk(SOL, 'solve-mass'),
    'worst ' + solveSays(SOL, function (x) { return x.miss.toFixed(2); }) + ' kg');
@@ -699,7 +701,7 @@ var MUTATIONS = [
   ['...and the hydrogen ride past 1,500 s sees that by itself (2.4 GJ)', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
    ['solve-energy'], [5]],
   ['a node hydrogen leaves, just at boiling, is left on one side of the jump', 'pwr2_core.js', 'if (Math.abs(m - reach + skip - q) > 0.01 &&', 'if (false &&',
-   ['solve-step']],
+   ['solve-step'], [7]],
   ['the pressurizer takes an outsurge at the density before the pressure fall', 'pwr2_pressurizer.js',
    'return m < keep - tol ? keep - tol : (m > keep + tol ? keep + tol : m);', 'return m;',
    ['solve-level'], [6]]
