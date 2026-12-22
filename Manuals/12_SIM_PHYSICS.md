@@ -384,13 +384,13 @@ Measured on this plant, a full-size large break with station blackout (accumulat
 
 | | Oxidation heat on | Off |
 |---|---|---|
-| Cladding failure to cladding melt | **0.9 min**, or about **3.5 min** | 8.4 to 8.5 min |
-| Cladding failure to fuel melt | **22.6 min** | 29.2 to 29.4 min |
-| Each 360 °F (200 °C) from 1832 to 3272 °F (1000 to 1800 °C) | 72 / 38 / 14 / 4 s | 132 / 141 / 154 / 173 s |
+| Cladding failure to cladding melt | **0.9 min**, or about **3.5 min** | 8.5 min |
+| Cladding failure to fuel melt | **22.7 min** | 29.3 to 29.4 min |
+| Each 360 °F (200 °C) from 1832 to 3272 °F (1000 to 1800 °C) | 73 / 37 / 14 / 4 s | 132 / 141 / 154 / 172 s |
 
 With it each band is *quicker* than the last; without it each is *slower*.
 
-The first row has two answers. On half of 12 rides (six noise seeds, blackout at the break or 2 seconds after it) the cladding ran straight through its melting point. On the other half it peaked just below 3362 °F (1850 °C), eased back, and melted about two and a half minutes later. The fuel melted at about the same time either way.
+The first row has two answers. On 3 of 12 rides (six noise seeds, blackout at the break or 2 seconds after it) the cladding ran straight through its melting point. On the other 9 it peaked just below 3362 °F (1850 °C), eased back, and melted about two and a half minutes later. The fuel melted at about the same time either way.
 
 > **NOTE — what this does not model.** The heat goes onto the peak node only, not the whole uncovered region. The **hydrogen** the reaction produces goes into the primary as gas (§12.4f) and reaches the containment building's combustible inventory only through the relief valves or a break (§12.4e — **this plant has no recombiners and no burn**, and nothing removes what accumulates), in exact proportion to the oxidation heat: the same reaction event yields 190 kJ and 2 mol of H₂ per mol of zirconium, so the two cannot disagree. Generation inherits this node's limits — it stops at the melt endpoint (real accidents make most of their hydrogen during melt progression; ours cannot) and is zero on a covered core. The reaction is **never steam-starved**, and that is not a shortcut: 10 CFR 50 Appendix K requires exactly that — *"The reaction shall be assumed not to be steam limited."*
 
