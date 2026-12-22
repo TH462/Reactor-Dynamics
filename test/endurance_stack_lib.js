@@ -10,13 +10,13 @@
  *   holding (hot_full_power, 50_percent, hot_zero_power): 12-24 h fitted slope <= 0.031 degF/hr,
  *     0.018 psi/hr, 0.034 %/hr pressurizer level, 0.0024 %/hr SG level, 0.24 psi/hr steam
  *     pressure; hour 24 against hour 1 <= 0.46 degF, 0.83 psi, 0.50 % level, 3.6 psi steam.
- *   walking (FINDINGS, asserted as walks, two-sided, so a fix or a worsening both redden):
+ *   walking (FINDINGS, reported on #883 and #881, not approvals; asserted as walks, two-sided, so a fix or a worsening both redden):
  *     low_power     -4.24 degF/hr, -104 degF and -601 psi steam pressure in 23 h; no trip
  *     hot_shutdown  -0.71 degF/hr, -16 degF; -1.36 to -1.55 psi/hr
  *     cold_shutdown +0.03 degF/hr; -2.1 to -2.4 psi/hr, -46 to -53 psi
  *
- * INJECTION (each check proven red): RD_ENDUR_INJECT=trip|esf|relief|alarm|boron|pressure|level|
- * rhr|heater|dilute|fastload|feed|load|norods|rods  (see inject() below). RD_ENDUR_IC=<ic> rides one condition, RD_ENDUR_SEED. */
+ * INJECTION (each CLASS of check proven red, not every check on every condition): RD_ENDUR_INJECT=trip|esf|relief|alarm|boron|pressure|level|
+ * rhr|heater|dilute|fastload|feed|load|norods|rods|noload  (see inject() below). RD_ENDUR_IC=<ic> rides one condition, RD_ENDUR_SEED. */
 'use strict';
 var path = require('path');
 var ROOT = path.join(__dirname, '..');
@@ -259,7 +259,7 @@ function follow(steps, rods) {
   var top = s.control_state.rod_groups[0].max_steps - 3;
   if (INJECT === 'fastload') cmd(svc, { action: 'set_load_rate', mwe_per_min: 200 });
   steps.forEach(function (leg) {
-    if (leg[1] !== null) cmd(svc, { action: 'set_load_target', mwe: leg[1] });
+    if (leg[1] !== null && INJECT !== 'noload') cmd(svc, { action: 'set_load_target', mwe: leg[1] });
     var end = svc.simTime + leg[0] * 60;
     while (svc.simTime < end - 1e-6) {
       if (rods && svc.simTime >= nextOp) {
@@ -285,26 +285,30 @@ function follow(steps, rods) {
 function legText(o) {
   return o.legs.map(function (l) { return 'LOAD ' + l.load.toFixed(0) + ' -> ' + l.mwe.toFixed(1) + ' MWe, ' + l.pwr.toFixed(1) + ' % power'; }).join('; ');
 }
-function follows(o) {
-  return o.legs.every(function (l) { return Math.abs(l.mwe - l.load) <= 0.5 && Math.abs(l.pwr - l.load) <= 3.0; });
+/* `want` = the LOAD the script asked for at the end of each leg. Grading against `l.load` alone passed with every
+ * load command swallowed (critic, 2026-12-21): 100 -> 100 -> 100 MWe "follows" itself. */
+function follows(o, want) {
+  return o.legs.length === want.length && o.legs.every(function (l, i) {
+    return Math.abs(l.load - want[i]) <= 0.5 && Math.abs(l.mwe - want[i]) <= 0.5 && Math.abs(l.pwr - want[i]) <= 3.0;
+  });
 }
 function loadFollow() {
   console.log('\n' + B + 'LOAD FOLLOW at the shipped 5 MWe/min (full stack)' + X);
   var rods = INJECT !== 'norods';
   var a = follow([[5, null], [35, 70], [35, 100]], false);
   ck('lf-mtc-100-70-100', 'rods untouched, 100 -> 70 -> 100: power follows the load on temperature feedback alone, no safety lift, no trip',
-    follows(a) && a.safetyAt === null && !a.trip, legText(a) + (a.safetyAt !== null ? '; SG safety at ' + a.safetyAt.toFixed(1) + ' min' : ''));
+    follows(a, [100, 70, 100]) && a.safetyAt === null && !a.trip, legText(a) + (a.safetyAt !== null ? '; SG safety at ' + a.safetyAt.toFixed(1) + ' min' : ''));
   var b = follow([[5, null], [35, 50], [35, 100]], rods);
   ck('lf-rods-100-50-100', 'operator holds Tavg on program with the rods, 100 -> 50 -> 100: power follows, no safety lift, no trip, no warning',
-    follows(b) && b.safetyAt === null && !b.trip && !Object.keys(b.alarms).some(function (id) { return b.alarms[id].priority !== 'caution' && b.alarms[id].priority !== 'status'; }),
+    follows(b, [100, 50, 100]) && b.safetyAt === null && !b.trip && !Object.keys(b.alarms).some(function (id) { return b.alarms[id].priority !== 'caution' && b.alarms[id].priority !== 'status'; }),
     legText(b) + (b.safetyAt !== null ? '; SG safety at ' + b.safetyAt.toFixed(1) + ' min' : '') + (b.trip ? '; trip ' + b.trip : ''));
   var c = follow([[5, null], [30, 50], [40, null]], INJECT === 'rods');
   var at30 = c.legs[1];
   ck('lf-handsoff-50-safety', 'FINDING: rods untouched, LOAD 50: SG safety valves lift at 10-20 min and power stays above 58 %',
     c.safetyAt !== null && c.safetyAt >= 10 && c.safetyAt <= 20 && at30.pwr > 58 && at30.pwr < 70,
     'safety at ' + (c.safetyAt === null ? 'never' : c.safetyAt.toFixed(1) + ' min') + ', power ' + at30.pwr.toFixed(1) + ' % at LOAD 50');
-  ck('lf-handsoff-50-trip', 'FINDING: left there, the plant trips between 50 and 75 min with the condensate tank drained',
-    !!c.trip && c.tripAt >= 50 && c.tripAt <= 75 && c.legs[2].cst < 5,
+  ck('lf-handsoff-50-trip', 'FINDING: left there, the plant trips on SG low-low level between 50 and 75 min with the condensate tank drained',
+    c.trip === 'sg_lolo_level' && c.tripAt >= 50 && c.tripAt <= 75 && c.legs[2].cst < 5,
     c.trip ? 'trip "' + c.trip + '" at ' + c.tripAt.toFixed(1) + ' min, CST ' + c.legs[2].cst.toFixed(1) + ' %' : 'no trip');
 }
 
