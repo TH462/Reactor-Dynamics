@@ -1374,7 +1374,7 @@ function runSuite(RD, rec, quiet) {
    * 900 s, 60x, seed 9027, 1,734 s): 44.0 -> 24.4 psia (0.30 -> 0.17 MPa) in one step, the steam priced at the density before
    * the fall, and 807 kg of water in the next step into the room that left: level 0 -> 20 % beside a melted core. */
   function seatSys(P, h, up, out) {
-    return { P: P, nodes: [{ id: 'hot_leg', V: 2.0, h: h }, { id: 'cold_leg', V: 2.0, h: 500 }], junctionFlow: { upper_plenum: up, hot_leg: out } };
+    return { P: P, halfEmpty: true, nodes: [{ id: 'hot_leg', V: 2.0, h: h }, { id: 'cold_leg', V: 2.0, h: 500 }], junctionFlow: { upper_plenum: up, hot_leg: out } };
   }
   function seatFill(p, P) {                          /* the share of the vessel its regions fill at P */
     return ((p.m_stm ? p.m_stm / globalThis.RD.pwr2.vtable.rho_from_h(p.h_stm, P) : 0) + (p.m_sat ? p.m_sat / globalThis.RD.pwr2.vtable.rho_from_h(p.h_sat, P) : 0) +
