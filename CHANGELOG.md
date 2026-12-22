@@ -32,6 +32,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc24] — 2026-12-21
 
+- **The Davis-Besse list's last three steps re-measured after the water-solid change** (#856, lane/db). The relieving vessel now keeps 0.1-0.2 % vapour, not up to 0.32 %, so level comes off scale higher and falls below 95 % about 10 min later. Restart prints ~2 h 15 min (was ~2 h), the last STOP ~2 h 30 min (was ~2 h 15 min), both timed from the board's own level tile, the fall "about 2 points an hour" (was 3). *Drops to 99 %* now needs the tile there for half of 2 min, not 80 % of 1 min: MEASURED over 39 rides the widest gap between clock speeds is 52 s, was 157 s. No engine change.
+
 - **LO TAVG comes in once, not 6 to 16 times** (#883). The alarm had no reset differential, so 0.27 °F (0.15 °C) of instrument noise re-lit it as Tavg walked through 532.4 °F (278 °C). It now clears 1 °F (0.56 °C) above, as Tavg deviation does. MEASURED low power, seeds 99 / 42 / 7: 6 / 8 / 16 activations before, 1 / 1 / 1 after; gated by `low_power.low-tavg-once`.
 - **New gate: the shipped PWR held hands-off for a plant-day, and followed on load** (#883). `run_pwr2_endurance_stack{,_b,_c}` ride six initial conditions for 24 plant-hours at the full stack. Full power, 50 % and hot standby hold (Tavg rate under 0.1 °F/hr (0.06 °C/hr)). Three do not, and the gate pins what they do rather than passing them: low power cools 104 °F (58 °C) in a day as xenon builds, hot shutdown cools 16 °F (9 °C), cold shutdown loses 53 psi (0.37 MPa). With the rods untouched, a LOAD cut from 100 to 50 MWe at 5 MWe/min lifts the steam generator safety valves at 13 min and trips on low-low level at 64 min. Tests only; no plant change.
 
