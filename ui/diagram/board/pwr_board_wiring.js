@@ -5104,7 +5104,9 @@
       pmsgu7y5cn4: { props: { phase: 'steam' }, waypoints: [[1046, 230]] },   // x 1045 -> 1046 = steamGenerator/steam-out, MEASURED: the riser leaned 1 px in 36
       // Layout pass 2026-12-22, two more 1 px leans pinned to the MEASURED port (RD.PwrBoard.ports()):
       pmrr0u9nib3: { waypoints: [[1190, 356]] },   // y 355 -> 356 = condenser/bypass-in: the 11 px stub into the condenser ran 1 px downhill
-      pms2kovvgnh: { waypoints: [[1074, 575]] }    // x 1075 -> 1074 = steamGenerator/cold-out: the 13 px drop under the SG leaned 1 px
+      // x = steamGenerator/cold-out (authored 1 px right of it); y 575 -> 590 with the pump's suction (see THE PUMPS below)
+      pms2kovvgnh: { waypoints: [[1074, 590]] },
+      pms31qm4iqh: { waypoints: [[1190, 457], [1190, 395]] }   // the feed pump's outlet, off its top edge (y 465 -> 457)
     },
     items: {
       // LETDOWN OPEN / SHUT (row 4, 2026-12-14): the old A+B 7 % button is OPEN and the old CLOSE
@@ -5163,7 +5165,7 @@
        * rather than merge with it (the object-literal trap the row-layout comment already
        * names for `bdOneOverM`; it bit this fix on the first attempt). */
       imrqrnzbm6h: { props: { fontSize: 13 } },   // CONDENSATE
-      imsgtedbunb: { props: { fontSize: 13 } },   // RCP FLOW
+      imsgtedbunb: { props: { fontSize: 13, top: 637 } },   // RCP FLOW
       /* THE STEAM DUMP STATUS WORD FITS BESIDE ITS TITLE AT EVERY WORD (2026-09-28 rulings: STM
        * PRESS replaces PRESS, RAMPING is new). MEASURED in board_check under the native stack and
        * CI's DejaVu: at the authored 15 px, right edge 1642, STM PRESS overprinted the STEAM DUMP
@@ -5469,7 +5471,30 @@
       // at the discharge. Swapping the angles puts suction on the right and discharge on
       // the left at the SAME positions, and the discharge nozzle art now faces the way
       // the water actually goes.
-      imrobpq4a70: { props: { suctionAngle: 0, dischargeAngle: 180 } },
+      /* THE PUMPS STAND BESIDE THEIR DISCHARGE LINE (owner, 2026-12-22: "adjust them so that the outlet comes out tangently
+       * from the casing of the pump like they do in a real centrifugal pump"). The suction runs to the shaft and the outlet
+       * leaves `e` px to one side of it (comp_pump.js GEOM: 12 small, 18 medium, 15 large), so of the two pipes at a pump one
+       * keeps its line and the other moves with the shaft. Every run stays straight; the centres below are whole px.
+       *   RCP         shaft (970,590)  outlet off the TOP edge, left, on the cold leg's line (y 575). A mirror pump. The run from
+       *               the steam generator is 15 px lower, as the crossover leg of a real loop is; 15 is what clears the ECCS panel (y 600).
+       *   charging    shaft (882,620)  outlet off the LEFT edge, up, under its tee (x 870)
+       *   ECCS        shaft (787,620)  outlet off the LEFT edge, up, under its cross (x 775)
+       *   feed        shaft (1245,475) outlet off the TOP edge, left (y 457); the suction comes in at the bottom, so a mirror pump
+       *   condensate  shaft (1315,475) outlet off the LEFT edge, down (x 1297). A mirror pump: the right edge meets the ATMOS DUMP card. */
+      imrobpq4a70: { props: { suctionAngle: 0, dischargeAngle: 180, mirror: true, left: 930, top: 564, width: 80, height: 52 } },
+      imrqp87ueqb: { props: { left: 862, top: 598, width: 40, height: 44 } },
+      imrobnzlha1: { props: { left: 767, top: 598, width: 40, height: 44 } },
+      imrobph7xrq: { props: { left: 1215, top: 445, width: 60, height: 60 } },
+      imrqvzbd9hd: { props: { mirror: true, left: 1285, top: 445, width: 60, height: 60 } },
+      ims2k3q7ehq: { props: { top: 575 } },                                     // the letdown tee, on the suction run
+      ims3x01kvp4: { props: { left: 874, nudge: false } },                      // the tee under the charging pump (x 882)
+      imrmsjta95r: { ports: { ptmrqtdq8ikl: { off: 47 } } },                    // and the riser under that
+      imrqrnclhn: { ports: { ptmrqteexd9e: { off: 67 } } },                     // the polisher's inlet, under the condensate pump's outlet
+      // the RCP's card and its buttons, 10 px down with the pump
+      imrsjyqoq6t: { props: { top: 555 } },
+      imrsjy59pnu: { props: { top: 615 } },
+      imrsjy1m9g: { props: { top: 615 } },
+      imsgteavgid: { props: { top: 652 } },
       // SG FEED card title, shortened from 'STEAM GEN FEED' to free its top-right corner
       // for the feed controller status word (#214, bdFeedStatus in EXTRA_ITEMS). MEASURED:
       // the full title runs to x=1812 and the longest status word (ISOLATED, 73 px at
@@ -5583,7 +5608,7 @@
       // polisher↔feed-pump-suction (both 1455) were ALREADY plumb. So moving the three
       // tiles right would have straightened one drop and bent two that were fine.
       //
-      // AND THE PUMPS CANNOT BE THE THING THAT MOVES. `Pump` is in NUDGE_KINDS
+      // AND THE PUMPS CANNOT BE THE THING THAT MOVES (until 2026-12-22, when `Pump` left the list). `Pump` was in NUDGE_KINDS
       // (pwr_board.js), so its flange faces are snapped onto the doc grid (5 px) — every
       // pump port lands on a multiple of 5, which 1527 is not. Measured on the attempt:
       // condensate pump left 1480→1482 moved its suction 1525→1530, a 5 px jump, not 2.
@@ -5638,7 +5663,7 @@
       // runs (all pinned plumb against this same tile) moving as one body.
       pressurizer: { props: { top: 193, tapDx: PZR_TAP_DX } },   // tapDx: the PORV tap follows the riser left (owner 2026-12-13)
       // CONDENSER -2. `condenser/condensate-out` sits 2 px right of the condensate pump's
-      // suction (MEASURED: outlet x 1317, suction 1315), and `Pump` is in NUDGE_KINDS so the
+      // suction (MEASURED: outlet x 1317, suction 1315), and `Pump` was in NUDGE_KINDS (until 2026-12-22) so the
       // pump's flange snaps to the 5 px doc grid and can never meet it halfway. Authored
       // left 1195 - 2. The turbine-exhaust riser waypoint above rides on this number.
       condenser: { props: { left: 1193 } },
@@ -5657,7 +5682,7 @@
       ims5gprvl7n: { props: { left: 930 } },    // HTR PWR 925 -> 930: its "%" onto PZR SPRAY's and PZR TEMP's right edge
       imsgti1p0rm: { props: { left: 905 } },    // CHARGING 895 -> 905: the HI tag crossed the box's left edge at 1366x768 (tag 834.4, box 835)
       reactorVessel: { props: { top: 374 } },   // 375 - 1: hot-out 536 and cold-in 576 each sat 1 px under their tees (535, 575)
-      ims3vqox0fc: { ports: { ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
+      ims3vqox0fc: { ports: { ptms3x17rrim: { off: 52 } /* under the ECCS pump's shaft */, ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
     }
   };
   /* THE RATE ROW'S ROOM (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other

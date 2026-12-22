@@ -130,7 +130,10 @@
     var items = KEEP.map(function (id) {
       var it = JSON.parse(JSON.stringify(byId[id]));
       if (it.comp === 'Pump') it.showControls = false;
-      if (id === 'imrobph7xrq') { it.left = 1272; it.top = 440; it.suctionAngle = 270; it.dischargeAngle = 180; }
+      // the shaft is the tile's centre; the outlet leaves along the casing's edge (comp_pump.js): the feed pump's off the bottom,
+      // the coolant pump's off the top, on the cold leg's line. The coolant pump's inlet faces the steam generator, as on the full board.
+      if (id === 'imrobph7xrq') { it.left = 1287; it.top = 435; it.width = 60; it.height = 60; it.suctionAngle = 270; it.dischargeAngle = 180; }
+      if (id === 'imrobpq4a70') { it.left = 930; it.top = 564; it.width = 80; it.height = 52; it.suctionAngle = 0; it.dischargeAngle = 180; it.mirror = true; }
       return it;
     });
     var tee = JSON.parse(JSON.stringify(byId.ims2kt7fu64));     // the surge tee's art, re-used for the spray take-off
@@ -162,8 +165,8 @@
       pipe('p_hot1', 'ims2kt7fu64/a', 'reactorVessel/hot-out', W, 321, 'large', [], 'rev'),
       pipe('p_hot2', 'steamGenerator/hot-in', 'ims2kt7fu64/b', W, 321, 'large'),
       pipe('p_surge', 'ims2kt7fu64/c', 'pressurizer/surge', W, 330, 'medium'),
-      pipe('p_cold1', 'steamGenerator/cold-out', 'imrobpq4a70/discharge', W, 288, 'large', [[1075, 575]]),
-      pipe('p_cold2', 'imrobpq4a70/suction', SPRAY_TEE + '/b', W, 288, 'large', [], 'fwd'),
+      pipe('p_cold1', 'steamGenerator/cold-out', 'imrobpq4a70/suction', W, 288, 'large', [[1074, 590]]),
+      pipe('p_cold2', 'imrobpq4a70/discharge', SPRAY_TEE + '/b', W, 288, 'large'),
       pipe('p_cold3', SPRAY_TEE + '/a', 'reactorVessel/cold-in', W, 288, 'large'),
       pipe('p_spray', 'pressurizer/spray-in', SPRAY_TEE + '/c', W, 288, 'small', [[795, 295], [795, 490], [775, 490]]),
       pipe('p_st1', 'steamGenerator/steam-out', 'imsgu024ehh/a', S, 272, 'medium', [[1045, 230]]),
@@ -173,7 +176,7 @@
       pipe('p_du2', 'imrprmm4u5q/b', 'condenser/bypass-in', S, 272, 'medium', [[1190, 355]]),
       pipe('p_ex', 'turbineGenerator/exhaust-out', 'condenser/steam-in', S, 60, 'medium', [[1365, 300], [1345, 300]]),
       pipe('p_cd1', 'condenser/condensate-out', 'imrobph7xrq/suction', W, 45, 'medium'),
-      pipe('p_fw', 'imrobph7xrq/discharge', 'steamGenerator/fw-in', W, FEED_C, 'medium', [[1190, 475], [1190, 395]]),
+      pipe('p_fw', 'imrobph7xrq/discharge', 'steamGenerator/fw-in', W, FEED_C, 'medium', [[1190, 483], [1190, 395]]),
       pipe('p_cw1', 'condenser/cw-supply', 'coolingTower/cold-out', W, 30, 'small'),
       pipe('p_cw2', 'condenser/cw-return', 'coolingTower/hot-in', W, 42, 'small')
     ];
@@ -664,6 +667,7 @@
 
   RD.PwrArcadeBoard = {
     boot: boot,
+    doc: function () { if (!FULL) FULL = JSON.parse(JSON.stringify(window.RD_PWR_BOARD_DOC)); return makeDoc(false); },   // test seam: where things stand (run_pwr2_board_art)
     shownTrips: function () { return wtShown.slice(); },   // test seam: the held trip list the lamp draws
     lastSnapshot: function () { return last; },
     slider: function (k) { return sliders[k] || null; },   // test seam (verify_arcade_board_ui)
