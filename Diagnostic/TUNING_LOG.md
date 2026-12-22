@@ -34,6 +34,8 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **Built: a break takes the hydrogen of its own leg with the water** (`pwr2_engine.js` `h2Account`). Fuel melt 21 -> 0 of 84; 0.5 / 600 s 0.04 -> 0.31 of rated at 30 min. Numbers, checks and what is still worse than shipped: `PWR2_VALIDATION.md` §142.9.
 - **TRAP: a cure can blind a neighbour's mutation.** Two of 28 in `run_pwr2_ctmt_esf` went blind: with the gas gone, their rides no longer reached the fault. The hydrogen split moved to a ride that still shows it (426 MJ, 70 clean). The outsurge fault moves the level 2.3 points at most in 120 rides now, so its ride mutation also holds the gas back.
 - **TRAP: a "step" has two sizes.** The harness sums a 0.02 s plant step, the ride gate reads one loop solve; a large break takes six of those to a step. 125.7 MJ on one count is 53 on the other. Say which.
+- **TRAP: a mutation caught by one ride can be caught by luck.** Three in `run_pwr2_ctmt_esf` read red here and blind some or all of the time with last-bit noise in the maths library, as GitHub's Linux may have it. Ride a mutation under noise before trusting it; a one-step fixture does not move.
+- **TRAP: a count "by 50 min" is where the ride ended.** "Cooled on 14 of 84" became 27 of 27 at 2 h, on both plants. Ride until the count stops changing, or say what it counts.
 
 ## Session log — 2026-12-22-develop-d (lane/solve, #929: option C, and the pressurizer's seat)
 
