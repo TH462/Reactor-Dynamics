@@ -206,7 +206,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 | reactor_trip | REACTOR TRIP | rps_scrammed | true | — | critical |
 | high_flux | HI FLUX | power_range | high | **108 %** | critical |
 | high_tavg | HI TAVG | tavg | high | **594 °F (312.2 °C)** | warning |
-| low_tavg | LO TAVG | tavg | low | **532.4 °F (278 °C)** | warning † |
+| low_tavg | LO TAVG | tavg | low | **532.4 °F (278 °C)** (clears above 533.4 °F (278.6 °C), simulator deadband) | warning † |
 | cooldown_rate_high | RCS COOLDOWN RATE HI | tavg_rate | low | **−100 °F/hr (−55.6 °C/hr)** | warning |
 | heatup_rate_high | RCS HEATUP RATE HI | tavg_rate | high | **100 °F/hr (55.6 °C/hr)** | warning |
 | pzr_pressure_high | PZR PRESS HI | primary_pressure | high | **2300 psi (15.86 MPa)** | warning |
