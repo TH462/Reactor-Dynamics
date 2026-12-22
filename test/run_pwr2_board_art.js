@@ -55,14 +55,15 @@ function suite(ck) {
   /* ---- ports: pipes are routed off these; a moved one bends the pipe ---- */
   var PORTS = { 'Turbine and Generator': 'steam-in 314,115 left|exhaust-out 560,225 down', 'Cooling Tower': 'hot-in 238,101 left|cold-out 208,207 left',
     'Pump': 'suction 86,135 left|discharge 150,61 up', 'Valve': 'a 40,70 left|b 100,70 right', 'Valve Horizontal': 'a 41,70 left|b 99,70 right',
-    'Valve Vertical': 'a 70,41 up|b 70,99 down', 'PORV': 'in 85,154 down|out 52,124 left', 'Atmospheric Dump': 'in 60,6 up' };
+    'Valve Vertical': 'a 70,41 up|b 70,99 down', 'PORV': 'in 85,154 down|out 52,124 left', 'Atmospheric Dump': 'in 60,6 up',
+    'Condenser': 'steam-in 506,185 up|steam-in-2 254,185 up|bypass-in 230,229 left|cw-return 530,239 right|cw-supply 530,285 right|condensate-out 455,362 down' };
   Object.keys(PORTS).forEach(function (n) {
     var got = build(n).find(function (e) { return e.attrs['data-port']; }).map(function (e) { return e.attrs['data-port'] + ' ' + e.attrs.cx + ',' + e.attrs.cy + ' ' + e.attrs['data-dir']; }).join('|');
     ck(n + ': ports where the pipes expect them', got === PORTS[n], got);
   });
   /* a blur is re-rasterised whenever anything invalidates its tile (#613); hidden hover rings and the ADV's plume cone are the standing exceptions */
-  var blur = ['Turbine and Generator', 'Cooling Tower', 'Pump'].filter(function (n) { return build(n).find(function (e) { return e.tag === 'feGaussianBlur'; }).length; });
-  ck('no blur filter in the turbine, the tower or the pump', !blur.length, blur.join());
+  var blur = ['Turbine and Generator', 'Cooling Tower', 'Pump', 'Condenser'].filter(function (n) { return build(n).find(function (e) { return e.tag === 'feGaussianBlur'; }).length; });
+  ck('no blur filter in the turbine, the tower, the pump or the condenser', !blur.length, blur.join());
 
   /* ---- turbine ---- */
   var t = build('Turbine and Generator');
@@ -95,6 +96,21 @@ function suite(ck) {
   var hi = tow(1, 80), mid = tow(0.3, 80), idle = tow(0, 80), off = tow(0, 0);
   ck('tower: vapor grows and thickens with heat, none without it', hi.vapor && hi.k > mid.k && hi.d > mid.d && mid.vapor && !idle.vapor, JSON.stringify([hi, mid, idle]));
   ck('tower: water falls while circulating water runs, gone when it stops', idle.rain === 'rain' && idle.op > 0.4 && off.rain === '' && off.op === 0, JSON.stringify(off));
+
+  /* ---- condenser (its level map, scale and NORM band are graded in the page by verify_board_playtest) ---- */
+  var k = build('Condenser'), role = function (r) { return k.find(function (n) { return n.attrs['data-role'] === r; }); }, wtr = role('hotwell-water')[0];
+  var dashes = k.find(function (n) { return n.tag === 'path' && n.attrs.strokeDasharray; }), line = k.find(function (n) { return n.tag === 'line'; })[0], drain = k.find(function (n) { return n.attrs.x === 447; })[1];
+  var con = function (o) { k.update(Object.assign({ steamLoad: 100, hotwellLevel: 50, coolingFlow: 80, temp: 45 }, o)); return { run: dashes.filter(function (d) { return shown(d) && d.attrs['class'] === 'flow'; }).length, seen: dashes.filter(shown).length,
+    cold: k.find(function (n) { return n.attrs.stroke === 'water@25'; }).length, warm: k.find(function (n) { return n.attrs.stroke === 'water@39'; }).length, h: +wtr.attrs.height, line: shown(line), drain: shown(drain) }; };
+  var kOn = con({}), kOff = con({ coolingFlow: 0 }), kIdle = con({ steamLoad: 0 }), kDry = con({ hotwellLevel: 0 });
+  ck('condenser: dashes run through both passes with cooling water, gone when it is lost', kOn.run === 2 && kOff.seen === 0, JSON.stringify([kOn, kOff]));
+  ck('condenser: the pass going out is warmer than the pass coming in, by the load', kOn.cold === 1 && kOn.warm === 1 && kIdle.cold === 2 && kIdle.warm === 0, JSON.stringify([kOn, kIdle]));
+  ck('condenser: empty shows no water, no water line and a dark outlet', kOn.h > 50 && kOn.line && kOn.drain && kDry.h === 0 && !kDry.line && !kDry.drain, JSON.stringify([kOn, kDry]));
+  // the outline copies the drawing without its clip paths: nothing may reach past the shell, whose lower right corner steps in at x 494
+  con({ hotwellLevel: 0 }); var wide = k.find(function (n) { return n.tag === 'rect' && n.attrs.clipPath && +n.attrs.x + n.attrs.width > 494; }).length + (+wtr.attrs.x + wtr.attrs.width > 494 ? 1 : 0);
+  // hardware over the hotwell's water line at the top of the normal band (58 %, y 278.2), or over the scale (x under 293)
+  var low = k.find(function (n) { return n.tag === 'rect' && n.attrs.x > 243 && n.attrs.x + n.attrs.width < 482 && n.attrs.y < 278 && n.attrs.y + n.attrs.height > 278; }).length, tubeL = role('condenser-tube').map(function (n) { return n.attrs.d.match(/[\d.]+/g).map(Number); });
+  ck('condenser: hardware stands clear of the scale and the normal band, contents inside the shell', !wide && !low && tubeL.length === 3 && tubeL.every(function (q) { return Math.min(q[0], q[2]) > 293 && q[1] + 3 < 278; }), wide + ' ' + low + ' ' + JSON.stringify(tubeL));
 
   /* ---- pump ---- */
   var p = build('Pump'), wheel = p.find(function (n) { return n.style.transformBox === 'fill-box'; })[0], vanes = wheel.children[0];
@@ -156,7 +172,7 @@ function suite(ck) {
   ck('atmospheric dump: the riser takes the steam colour only while it is lifting', a0 === 0 && a1 === 1, a0 + ' / ' + a1);
 }
 
-var FILES = {}; ['turbine_generator', 'cooling_tower', 'pump', 'valve', 'valve_horizontal', 'valve_vertical', 'porv', 'atmospheric_dump'].forEach(function (f) {
+var FILES = {}; ['turbine_generator', 'cooling_tower', 'pump', 'valve', 'valve_horizontal', 'valve_vertical', 'porv', 'atmospheric_dump', 'condenser'].forEach(function (f) {
   FILES[f] = fs.readFileSync(path.join(DIR, 'comp_' + f + '.js'), 'utf8').replace(/\r\n/g, '\n'); (0, eval)(FILES[f]); });
 
 var pass = 0, fail = 0;
@@ -170,6 +186,11 @@ var MUTS = [
   ['the exhaust port moved', 'turbine_generator', "cx: 560, cy: 225", "cx: 560, cy: 235"],
   ['the vapor has one size', 'cooling_tower', "0.45 + 0.75 * Math.sqrt(evap)", "1"],
   ['water falls with no circulating water', 'cooling_tower', "(showFlow && coolOn)", "(showFlow)"],
+  ['condenser dashes run with no cooling water', 'condenser', "var coolOn = coolingFlow > 2", "var coolOn = true"],
+  ['condenser: both passes one temperature', 'condenser', "phaseTempColor('water', CW_IN + rise))", "phaseTempColor('water', CW_IN))"],
+  ['an empty condenser keeps its water line and outlet', 'condenser', "level > 0 ? '' : 'none'", "''"],
+  ['the tubes hang into the normal band', 'condenser', "[7.5, 17, 26.5]", "[15, 26, 37]"],
+  ['the support plates hang into the normal band', 'condenser', "208, 6, 69, STEEL", "208, 6, 80, STEEL"],
   ['a stopped pump keeps its bright wheel', 'pump', "on ? VANE_ON : VANE_OFF", "VANE_ON"],
   ['vanes lead the rotation', 'pump', "C138.8,116 131,110.4 128.7,108.7 C135.4,105.9 145.5,108.1 152.2,121.6", "C161.2,116 169,110.4 171.3,108.7 C164.6,105.9 154.5,108.1 147.8,121.6"],
   ['horizontal valve: open and still reads dark', 'valve_horizontal', "open && !isEmpty ? fl.bore : EMPTY", "wet ? fl.bore : EMPTY"],

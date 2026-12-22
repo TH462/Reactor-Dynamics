@@ -32,7 +32,7 @@ var INJECTS = {
   hwmap:    { file: CD, from: 'var levelY = levelYOf(level);', to: 'var levelY = 354 - (level / 100) * 150;' },
   hwtruth:  { file: W, from: 'hotwellLevel: IN(s).hotwell_level,', to: 'hotwellLevel: s.true_state.hotwell_level_pct,' },
   hwband:   { file: W, from: "normLo: liveAlarmSp('hotwell_lvl_lo')", to: 'normLo: 40' },
-  hwtubes:  { file: CD, from: 'var radii = [8, 16, 24];', to: 'var radii = [15, 26, 37];' },
+  hwtubes:  { file: CD, from: 'var radii = [7.5, 17, 26.5];', to: 'var radii = [15, 26, 37];' },
   hwunder:  { file: CD, from: '    C.push(scaleG);', to: '    C.splice(1, 0, scaleG);' },
   hwarcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'hotwellLevel: 50,', to: 'hotwellLevel: 50, normLo: 43.75, normHi: 58.33,' },
   wlabel:   { file: W, from: "text: 'WATER TEMP'", to: "text: ''" },
