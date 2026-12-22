@@ -446,8 +446,8 @@ equivalent annunciator.
 
 | Field | Content |
 |-------|---------|
-| **Logic** | `rcp_cavitating` true — suction-node subcooling `Tsat(P_suction) − Tcold` below ~14.4 °F (8 °C) on a running pump |
-| **Means** | The RCS is approaching saturation at the pump suction — the pumps are drawing two-phase fluid, losing head and flow. A voiding / depressurizing primary. **Not** an instrument fault — believe it. |
+| **Logic** | `rcp_cavitating` true — the water at the suction of a running pump is within 2.7 °F (1.5 °C) of boiling |
+| **Means** | The RCS is approaching saturation at the pump suction — the pumps are close to drawing steam. On this plant the alarm is an indication only and takes no flow away; flow falls as the loop fills with steam (**12** §6.2). A voiding / depressurizing primary. **Not** an instrument fault — believe it. |
 | **Actions** | 1) Cross-check **LO SUBCOOL / SUBCOOL LOST** and pressurizer pressure — treat as loss of subcooling. 2) Suspect a LOCA / stuck-open relief path; do **not** secure injection for level alone. 3) Restore subcooling (inject, arrest depressurization). 4) Per site EOPs, trip the RCPs if subcooling cannot be restored (avoid running cavitating pumps). → **PWR-E07 / X01** |
 
 ---

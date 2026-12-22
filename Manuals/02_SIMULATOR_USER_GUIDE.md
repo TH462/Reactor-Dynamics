@@ -432,7 +432,7 @@ or none wired to a readout — and are ordered along the energy path. Five group
 | **Reactivity** | Net reactivity (pcm) · fuel temperature (the Doppler driver) · xenon (% eq) · true RCS boron |
 | **Core heat** | Fission power · decay heat (% and MWt) · **total core heat** · peak clad temperature · core void fraction |
 | **Primary coolant** | Core ΔT (hot − cold) · true subcooling margin · heatup/cooldown rate · RCS inventory · loop void fraction · loop flow |
-| **Loop pressure** | Hot leg (the pressurizer datum) · cold leg (pump discharge) · pump suction · suction subcooling · RCP cavitation · primary leak flow |
+| **Loop pressure** | Hot leg · cold leg · pump suction (one pressure on this plant, below) · suction subcooling · RCP cavitation · primary leak flow |
 | **Heat sink & output** | Steam − feed mismatch · turbine steam demand · gross electrical · cycle efficiency |
 
 Three of those repay a second look:
@@ -440,12 +440,11 @@ Three of those repay a second look:
 - **Fission power is not total core heat.** The first is the chain reaction alone; the second
   adds the decay tail. At steady power they are the same number, which is why one gauge is
   enough on a real board — but a scram drops fission through the floor while the core is still
-  making about **7 %** of rated. The plant is cooled against the second figure, never the first.
-- **The loop pressure split.** There is no per-node pressure gauge on this plant; the single
-  primary-pressure instrument reads the hot-leg/pressurizer datum. The cold leg runs highest
-  (pump discharge — the ECCS and letdown datum) and the pump suction lowest, and at power the
-  spread is about **80 psi (0.55 MPa)** end to end. It is why the pump suction flashes and
-  cavitates before anything on the board says so.
+  making about **3 %** of rated three minutes later. The plant is cooled against the second figure, never the first.
+- **The three loop pressures always read the same.** The model carries one primary pressure and
+  does not show the rise across the pump, about 84 psi (0.58 MPa) at rated flow, as a difference
+  between the legs (**12** §6.1). Suction subcooling is the row to watch: it is how far the water
+  reaching the pump is from boiling.
 - **Values marked in colour** are states that should read exactly zero on a healthy plant —
   voiding, RCP cavitation, leak flow — or that have crossed a threshold the engine itself
   uses (clad temperature against the fuel-damage limit; subcooling against saturation). This

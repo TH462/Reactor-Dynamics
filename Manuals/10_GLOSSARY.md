@@ -50,7 +50,7 @@ Terms used in the PWR manuals and on the simulator board. Acronym first, then pl
 
 | Term | Definition |
 |------|------------|
-| **Decay heat** | Heat from radioactive decay after fission stops (~7 % of rated after a power run, then falling). |
+| **Decay heat** | Heat from radioactive decay after fission stops (about 6 % of rated at shutdown after a power run, then falling). |
 | **RHR** | Residual Heat Removal — the low-pressure system that removes leftover decay heat after shutdown. |
 | **DNB** | Departure from Nucleate Boiling — heat-transfer crisis; fuel temperature rises sharply. |
 | **Doppler** | Negative reactivity feedback from hotter fuel absorbing more neutrons (prompt stabilizer). |
