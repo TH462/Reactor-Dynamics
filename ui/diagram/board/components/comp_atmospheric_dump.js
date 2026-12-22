@@ -11,6 +11,8 @@
  *
  * openFrac/contents/temp arrive via update(); the plume is gated on openFrac so a shut
  * valve draws nothing above the mouth.
+ * Hardware redrawn 2026-12-22 in flat cut steel, to match the redrawn components. The board draws it at
+ * 0.29 px per unit, so the silencer has three slots and not five.
  */
 (function () {
   'use strict';
@@ -19,7 +21,7 @@
   RD.BoardComps['Atmospheric Dump'] = { build: build };
 
   var CYAN = '#4fe3ff';
-  var FLANGE = '#4a5f6e', FLANGE_DK = '#243642';
+  var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', EMPTY = '#0b141b';
 
   function ensureStyles() {
     if (document.getElementById('bd-adv-styles')) return;
@@ -62,17 +64,13 @@
     };
 
     var gid = env.uid('adv');
-    var STEEL = 'advSteel' + gid, PLUME = 'advPlume' + gid,
+    var PLUME = 'advPlume' + gid,
         GLOW = 'advGlow' + gid, SOFT = 'advSoft' + gid;
     /* filter-free halos (#613 wave 4) — see RD.BoardH.softGlow. */
     var gMouth = RD.BoardH.softGlow(GLOW, '#ffffff');
     var gPuff = RD.BoardH.softGlow('advPuff' + gid, '#dfe8ee');
 
     var defs = h('defs', null, [
-      h('linearGradient', { id: STEEL, x1: '0', y1: '0', x2: '1', y2: '0' }, [
-        h('stop', { offset: '0', stopColor: '#0c141c' }),
-        h('stop', { offset: '0.45', stopColor: '#3a4c58' }),
-        h('stop', { offset: '1', stopColor: '#0c141c' })]),
       h('linearGradient', { id: PLUME, x1: '0', y1: '1', x2: '0', y2: '0' }, [
         h('stop', { offset: '0', stopColor: '#e8f2f8', stopOpacity: 0.30 }),
         h('stop', { offset: '0.55', stopColor: '#cfdce6', stopOpacity: 0.13 }),
@@ -107,20 +105,20 @@
 
     // ---- hardware ----
     var hw = [];
-    hw.push(h('rect', { x: cx - 11, y: 118, width: 22, height: 44, fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2 }));
-    var riserBore = h('rect', { x: cx - bore / 2, y: 118, width: bore, height: 44, fill: '#16222c', opacity: 0.9 });
-    hw.push(riserBore);
+    hw.push(h('rect', { x: cx - 13, y: 118, width: 26, height: 44, fill: CUT, stroke: CUTHI, strokeWidth: 2.4 }));
+    var riserBore = h('rect', { x: cx - 7, y: 116, width: 14, height: 46, fill: EMPTY, stroke: EDGE, strokeWidth: 1.6 });
     // diffuser cone opening out to the exit
-    hw.push(h('polygon', { points: [cx - 11, 120, cx + 11, 120, cx + 22, 96, cx - 22, 96].join(' '), fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2 }));
+    hw.push(h('polygon', { points: [cx - 13, 121, cx + 13, 121, cx + 24, 97, cx - 24, 97].join(' '), fill: CUT, stroke: CUTHI, strokeWidth: 2.4, strokeLinejoin: 'round' }));
+    hw.push(riserBore);
     if (silencer) {
-      hw.push(h('rect', { x: cx - 26, y: MOUTH + 2, width: 52, height: 16, rx: 3, fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2 }));
-      [-18, -10, -2, 6, 14].forEach(function (dx) {
-        hw.push(h('line', { x1: cx + dx, y1: MOUTH + 5, x2: cx + dx, y2: MOUTH + 15, stroke: '#1b2933', strokeWidth: 2, strokeLinecap: 'round' }));
+      hw.push(h('rect', { x: cx - 27, y: MOUTH + 1, width: 54, height: 18, rx: 2, fill: '#5d7383', stroke: EDGE, strokeWidth: 1.6 }));
+      [-16, 0, 16].forEach(function (dx) {
+        hw.push(h('rect', { x: cx + dx - 3.5, y: MOUTH + 6, width: 7, height: 9, fill: EMPTY }));
       });
     }
     // exit lip — the ring the steam actually leaves through
-    hw.push(h('rect', { x: cx - 22, y: MOUTH - 6, width: 44, height: 9, rx: 2.5, fill: FLANGE, stroke: FLANGE_DK, strokeWidth: 1.2 }));
-    var mouthEl = h('ellipse', { cx: cx, cy: MOUTH - 6, rx: 15, ry: 3.6, fill: '#0a1017', stroke: '#3d5162', strokeWidth: 1.6, style: { transition: 'stroke 0.4s ease' } });
+    hw.push(h('rect', { x: cx - 23, y: MOUTH - 7, width: 46, height: 10, rx: 2, fill: '#7d92a0', stroke: EDGE, strokeWidth: 1.6 }));
+    var mouthEl = h('ellipse', { cx: cx, cy: MOUTH - 6, rx: 15, ry: 3.6, fill: EMPTY, stroke: '#3d5162', strokeWidth: 2.4, style: { transition: 'stroke 0.4s ease' } });
     hw.push(mouthEl);
     var mglowEl = h('ellipse', { cx: cx, cy: MOUTH - 6, rx: 30, ry: 18, fill: gMouth.paint, opacity: 0, style: { pointerEvents: 'none' } });
     if (glowOn) hw.push(mglowEl);
@@ -128,7 +126,7 @@
     var pipEl = h('circle', { cx: cx + 20, cy: 138, r: 3.4, fill: '#2a3a46', stroke: '#121b23', strokeWidth: 1 });
     hw.push(pipEl);
     // ATMOSPHERE tick marks — the universal "discharges to air" mark
-    hw.push(h('g', { stroke: '#4a5f6e', strokeWidth: 1.6, strokeLinecap: 'round', opacity: 0.8 }, [
+    hw.push(h('g', { stroke: '#7d92a0', strokeWidth: 3.4, strokeLinecap: 'round', opacity: 0.8 }, [
       h('line', { x1: cx - 34, y1: MOUTH - 16, x2: cx - 27, y2: MOUTH - 22 }),
       h('line', { x1: cx + 27, y1: MOUTH - 22, x2: cx + 34, y2: MOUTH - 16 })
     ]));
@@ -169,7 +167,7 @@
       st.fl = fl;
       var open = f > 0.02;
 
-      riserBore.setAttribute('fill', open ? fl.bore : '#16222c');
+      riserBore.setAttribute('fill', open ? fl.bore : EMPTY);
       mouthEl.setAttribute('stroke', open ? CYAN : '#3d5162');
       pipEl.setAttribute('fill', open ? CYAN : '#2a3a46');
       gMouth.setColor(fl.flow);

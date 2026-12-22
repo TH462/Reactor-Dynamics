@@ -1635,7 +1635,7 @@
         Object.keys(s0.instruments).forEach(function (k) { ins[k] = s0.instruments[k]; }); ins.safety_relief_active = true; ins.safety_lift_count = (ins.safety_lift_count || 0) + 1; sn.instruments = ins;
         Object.keys(s0.metadata || {}).forEach(function (k) { md[k] = s0.metadata[k]; }); md.sim_time = (md.sim_time || 0) + 1; sn.metadata = md;
         RD.PwrBoard.render(sn);
-        var body = q('bdSafetyValve').querySelector('rect[rx="16"]');
+        var body = q('bdSafetyValve').querySelector('[data-relief-body]');
         var word = q('bdSafetyStatus').textContent.trim(), vent = q('bdSafetyValve').querySelector('polygon');
         ck('safety: lifting, the word reads OPEN and the valve opens, lights cyan and vents',
           word === 'OPEN' && body && body.getAttribute('stroke') === '#4fe3ff' && vent && vent.parentNode.style.display !== 'none' &&
