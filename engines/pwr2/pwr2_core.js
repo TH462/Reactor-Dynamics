@@ -443,56 +443,117 @@
     return Ve[k] * RHO(h, P);
   }
 
+  /* heldWater(R, at, q) — the enthalpy, kJ, in the first q kg found going downstream from ring place `at`: what each
+   * node held, nearest first, as far as the node that closes the ring. */
+  function heldWater(R, at, q) {
+    var NR = R.ids.length, E = 0;
+    for (;; at++) {
+      var n = R.ids[at % NR], take = at >= NR ? q : Math.min(q, R.m0[n]);
+      E += take * R.h0[n]; q -= take;
+      if (!(q > 0) || at >= NR) return E;
+    }
+  }
+
+  /* exchanged(R, n, A, B) — A kJ in B kg of water, plus what its heat exchanges gave it. The WHOLE duty goes in,
+   * because the other side has already booked it, up to the point where the water would pass the body it is
+   * exchanging with: what it held on its own, or all of it together, whichever takes more. */
+  function exchanged(R, n, A, B) {
+    var h = A / B, sum = 0;
+    for (var s = 0; s < 2; s++) {
+      var x = R.exch[s], Q = x.Q[n], g = s ? -1 : 1;             /* 0 heating, 1 cooling */
+      if (!Q) continue;
+      var to = x.Gh[n] / x.G[n], room = Math.max(R.m0[n] * g * (to - R.h0[n]), B * g * (to - h), 0);
+      sum += g * Math.min(g * Q, room);
+    }
+    R.took[n] = sum;
+    return (A + sum) / B;
+  }
+
   /* ringWalk(R, P) -> total mass less the target, kg. Leaves the nodes' enthalpies in R.H, what they were before
-   * the envelope in R.raw, and the mass each was mixed over in R.D. */
+   * the envelope in R.raw, the mass each was mixed over in R.D, the mass each holds in R.M, and the heat each exchanged in R.took. */
   function ringWalk(R, P) {
     var ids = R.ids, NR = ids.length, dP = 1000 * (P - R.P0), nodes = R.sys.nodes, m0 = R.m0;
     var Ve = R.T_K ? gasAlloc(R.sys, P, R.T_K) : null;
-    var H = new Array(nodes.length), raw = new Array(nodes.length), D = new Array(nodes.length);
-    var total = 0, dHead = 0, extra = 0, J = R.J, k, m;
+    var H = new Array(nodes.length), raw = new Array(nodes.length), D = new Array(nodes.length), M = new Array(nodes.length), drew = new Array(NR);
+    var total = 0, dHead = 0, headE = 0, extra = 0, J = R.J, k, m;
+    R.took = R.zero.slice();
     for (k = 0; k < nodes.length; k++) {
       if (R.onRing[k]) continue;                    /* off the ring: its flows are as given, so the plain step's */
       raw[k] = R.a[k] + nodes[k].V * dP / m0[k]; D[k] = m0[k];
-      m = nodeMass(R, k, R.clamp(raw[k]), P, Ve); H[k] = R.h;
+      m = nodeMass(R, k, R.clamp(raw[k]), P, Ve);
+      if (k === R.head) {
+        /* it fills with water from the ring node below; whatever that estimate of the mass misses moves at its own */
+        var in_ = Math.max(0, m - m0[k]);
+        if (in_ > 0) {
+          raw[k] = (m0[k] * raw[k] + in_ * R.h0[R.headAt]) / (m0[k] + in_); D[k] += in_;
+          m = nodeMass(R, k, R.clamp(raw[k]), P, Ve);
+        }
+        dHead = m - m0[k]; headE = in_ * R.h0[R.headAt] + (dHead - in_) * R.h;
+      }
+      H[k] = R.h; M[k] = m;
       total += m;
-      if (k === R.head) dHead = m - m0[k];
     }
     if (R.sys.extraMass) { extra = R.sys.extraMass(P); total += extra; }
+    /* What a link carries leaves one node and reaches the next with the SAME enthalpy. Downstream, that is the
+     * donor's new one, already walked. Upstream (a draw), and out of the node that closes the ring, the donor is
+     * not walked yet: it gives water it held, and `gave` and `gaveE` take it out of the donor's own balance. */
+    var gave = Math.max(0, (R.bypassed ? R.bypass : 0) - J), gaveE = gave > 0 ? heldWater(R, 1, gave) : 0;
+    var first = Math.max(0, J);
     for (var c = 1; c <= NR; c++) {
-      var at = c % NR, n = ids[at], up = ids[at === 0 ? NR - 1 : at - 1], dn = ids[(at + 1) % NR];
+      var at = c % NR, n = ids[at], up = ids[at === 0 ? NR - 1 : at - 1];
       var past = J - (at >= 1 && at <= R.bypassed ? R.bypass : 0);          /* what crosses the link itself */
+      var skip = at < R.bypassed ? R.bypass : 0;                             /* what the next link does not carry */
       var A = R.num[n] + nodes[n].V * dP, B = R.den[n];
-      if (past > 0) { A += past * (H[up] === undefined ? nodes[up].h : H[up]); B += past; }
+      if (at === 0) {                               /* it can give no more than it held; the rest leaves at its new h */
+        var most = 0.9 * m0[n], g = Math.min(first, most), g2 = Math.min(gave, most - g);
+        A -= g * R.h0[n] + (gave > 0 ? gaveE * g2 / gave : 0); B -= g + g2;
+      } else { A -= gaveE; B -= gave; }
+      if (past > 0) { A += past * (H[up] === undefined ? R.h0[up] : H[up]); B += past; }
       var reach = J + R.bnd[n] + m0[n] - (n === R.surgeAt ? extra - R.extra0 : 0) - (n === R.headAt ? dHead : 0);
-      raw[n] = A / B; D[n] = B;
-      m = nodeMass(R, n, R.clamp(raw[n]), P, Ve);
-      if (at !== 0 && m > reach) {
-        var lo = 0, hi = RHO_OVER * nodes[n].V + Math.max(0, -reach);
-        for (var it = 0; it < 26; it++) {
-          var q = 0.5 * (lo + hi);
-          raw[n] = (A + q * nodes[dn].h) / (B + q); D[n] = B + q;
+      if (n === R.headAt) { A -= headE; B -= dHead; }     /* what the head took, or gave back */
+      gave = 0; gaveE = 0; m = Infinity;
+      if (B > 1e-6 * m0[n]) { raw[n] = exchanged(R, n, A, B); D[n] = B; m = nodeMass(R, n, R.clamp(raw[n]), P, Ve); }
+      if (at !== 0 && m > reach - skip) {
+        /* THE SMALLEST DRAW THAT BALANCES. Cold water condenses the steam it meets and makes room for more, so a node
+         * of steam can have two answers: a few kilograms, or full. It is steam now, and stays so while it can. The
+         * search widens from nothing; halving the whole range at once found the full one wherever it existed, and the
+         * total then had a cliff at the pressure where the donor's water starts to boil. */
+        var lo = Math.max(0, 1e-6 * m0[n] - B), most_ = lo + RHO_OVER * nodes[n].V + Math.max(0, skip - reach);
+        var hi = Math.min(most_, lo + 0.02 * m0[n] + 0.01), wide = true, q = hi, qE = 0;
+        for (var it = 0; it < 40; it++) {
+          qE = heldWater(R, at + 1, q);
+          raw[n] = exchanged(R, n, A + qE, B + q); D[n] = B + q;
           m = nodeMass(R, n, R.clamp(raw[n]), P, Ve);
-          if (m - reach > q) lo = q; else hi = q;
+          if (m - reach + skip > q) lo = q; else { hi = q; wide = false; }
+          if (wide) { if (lo >= most_) break; q = hi = Math.min(most_, 2 * hi + 0.01); }
+          else { if (hi - lo < 1e-4) break; q = 0.5 * (lo + hi); }
         }
+        gave = q; gaveE = qE;
       }
-      H[n] = R.h; total += m;
+      drew[at] = gave; H[n] = R.h; M[n] = m; total += m;
       J = reach - m;
     }
-    R.H = H; R.raw = raw; R.D = D;
+    R.H = H; R.raw = raw; R.D = D; R.M = M; R.drew = drew;
     return total - R.target;
   }
 
   /* ringClose(R, sol) — the mass, closed at the root the solve found. Where a draw reverses, the total steps by
    * hundreds of kilograms between two pressures 0.1 psi apart, and no pressure closes it. The two ends of the last
    * bracket are both solutions of the step at nearly the same pressure, one light and one heavy: the state adopted
-   * is the mixture of them that has the right mass. Returns the pressure. */
+   * is the mixture of them that has the right mass, w of the heavy one and 1 - w of the light. MIXED AS KILOGRAMS,
+   * not as enthalpies: each node takes w of the heavy end's mass, with its energy. Water and steam at one pressure
+   * hold energy per m3 in a straight line against mass per m3, so that mixture fills its node and keeps its
+   * energy; averaging the two enthalpies made up to 107 MJ in one step. Returns the pressure. */
   function ringClose(R, sol) {
     if (Math.abs(ringWalk(R, sol.P)) <= 0.1 || sol.unbracketed || !(sol.hi > sol.lo)) return sol.P;
-    var fLo = ringWalk(R, sol.lo), a = { H: R.H, raw: R.raw, D: R.D };
-    var fHi = ringWalk(R, sol.hi), b = { H: R.H, raw: R.raw, D: R.D };
+    var fLo = ringWalk(R, sol.lo), a = { H: R.H, raw: R.raw, D: R.D, took: R.took, M: R.M };
+    var fHi = ringWalk(R, sol.hi), b = { H: R.H, raw: R.raw, D: R.D, took: R.took, M: R.M };
     function mix(u, v, w) { return u.map(function (x, i) { return x + w * (v[i] - x); }); }
+    function mixKg(u, v, w) {
+      return u.map(function (x, i) { var p = (1 - w) * a.M[i], q = w * b.M[i]; return (p * x + q * v[i]) / (p + q); });
+    }
     function massAt(w) {
-      var P = sol.lo + w * (sol.hi - sol.lo), H = mix(a.H, b.H, w);
+      var P = sol.lo + w * (sol.hi - sol.lo), H = mixKg(a.H, b.H, w);
       var Ve = R.T_K ? gasAlloc(R.sys, P, R.T_K) : null, s = R.sys.extraMass ? R.sys.extraMass(P) : 0;
       for (var i = 0; i < H.length; i++) s += (Ve ? Ve[i] : R.sys.nodes[i].V) * RHO(H[i], P);
       return s - R.target;
@@ -500,7 +561,7 @@
     if (!(fLo <= 0 && fHi >= 0)) { ringWalk(R, sol.P); return sol.P; }
     var w0 = 0, w1 = 1, w = 0.5;
     for (var it = 0; it < 24; it++) { if (massAt(w) < 0) w0 = w; else w1 = w; w = 0.5 * (w0 + w1); }
-    R.H = mix(a.H, b.H, w); R.raw = mix(a.raw, b.raw, w); R.D = mix(a.D, b.D, w);
+    R.H = mixKg(a.H, b.H, w); R.raw = mixKg(a.raw, b.raw, w); R.D = mix(a.D, b.D, w); R.took = mix(a.took, b.took, w);
     return sol.lo + w * (sol.hi - sol.lo);
   }
 
@@ -745,7 +806,9 @@
      * a transported front from being smeared, and it is why the sign of mdot matters. */
     /* qIn/qhIn — the SAME inflow terms, accumulated for the limiter below (declared with the
      * exchange half at the top of the step; one ledger, one principle). */
-    flows.forEach(function (f) {
+    /* The step after a ring solve carries none: these are that step's own flows, and it moved their enthalpy itself. */
+    var carried = !!(drivers.ring && sys.ringPaid);
+    if (!carried) flows.forEach(function (f) {
       var A = idx[f.from], B = idx[f.to], md = f.mdot;
       if (A === undefined || B === undefined || !md) return;
       var don = md > 0 ? A : B, rec = md > 0 ? B : A, q = Math.abs(md);
@@ -1025,15 +1088,25 @@
       R.J = dt * ring.mdot; R.bypass = dt * (ring.bypass || 0); R.bypassed = ring.bypassed || 0;
       R.head = idx[ring.head]; R.headAt = idx[ring.headAt]; R.surgeAt = idx[ring.surgeAt];
       R.onRing = new Array(N); R.num = new Array(N); R.den = new Array(N); R.bnd = new Array(N);
+      R.zero = m_n.map(function () { return 0; });
       R.extra0 = sys.M_total;                  /* what the nodes do not hold is the pressurizer's */
       if (!sys.extraMass) R.extra0 = 0; else for (i = 0; i < N; i++) R.extra0 -= m_n[i];
-      for (i = 0; i < N; i++) { R.onRing[i] = false; gIn[i] = 0; ghIn[i] = 0; exQ[i] = 0; }
+      for (i = 0; i < N; i++) R.onRing[i] = false;
       R.ids.forEach(function (n) { R.onRing[n] = true; });
-      /* every declared heat exchange goes in as the relaxation it is: conductance in the denominator */
-      for (i = 0; i < xNode.length; i++) resolveExchange(i);
+      R.h0 = sys.nodes.map(function (n) { return n.h; });
+      if (!carried) ringOwed();
+      /* the declared heat exchanges, heating and cooling apart, each with the enthalpy it stops at */
+      R.exch = [0, 1].map(function () { return { Q: R.zero.slice(), G: R.zero.slice(), Gh: R.zero.slice() }; });
+      var exSum = R.zero.slice();
+      for (i = 0; i < xNode.length; i++) {
+        var xn = xNode[i], xs = R.exch[xQ[i] > 0 ? 0 : 1];
+        gIn[xn] = 0; ghIn[xn] = 0; exQ[xn] = 0;
+        resolveExchange(i);
+        xs.Q[xn] += dt * exQ[xn]; xs.G[xn] += gIn[xn]; xs.Gh[xn] += ghIn[xn]; exSum[xn] += exQ[xn];
+      }
       for (i = 0; i < N; i++) {
-        R.num[i] = m_n[i] * sys.nodes[i].h + dt * ((heats[sys.nodes[i].id] || 0) + wallQ[i] - exQ[i] + ghIn[i]);
-        R.den[i] = m_n[i] + dt * gIn[i];
+        R.num[i] = m_n[i] * R.h0[i] + dt * ((heats[sys.nodes[i].id] || 0) + wallQ[i] - exSum[i]);
+        R.den[i] = m_n[i];
         R.bnd[i] = 0;
       }
       sources.forEach(function (s) {
@@ -1042,11 +1115,38 @@
         R.bnd[A] += dt * s.mdot;
         if (s.mdot > 0) { R.num[A] += dt * s.mdot * s.h; R.den[A] += dt * s.mdot; }
       });
-      flows.slice(R.ids.length).forEach(function (f) {
-        var don = idx[f.mdot > 0 ? f.from : f.to], rec = idx[f.mdot > 0 ? f.to : f.from], q = dt * Math.abs(f.mdot);
-        if (don === undefined || rec === undefined || !R.onRing[rec]) return;
-        R.num[rec] += q * sys.nodes[don].h; R.den[rec] += q;
+      /* the bypass, through the head: in at the giver's held enthalpy, out at the head's */
+      var by = Math.abs(R.bypass), byTo = R.bypass > 0 ? R.headAt : R.ids[0], byFrom = R.bypass > 0 ? R.ids[0] : R.headAt;
+      if (by > 0) {
+        R.num[byTo] += by * R.h0[R.head]; R.den[byTo] += by;
+        a[R.head] += by * (R.h0[byFrom] - R.h0[R.head]) / m_n[R.head];
+      }
+    }
+    /* What the last plain step's flows still owe. That step moved their mass and left the enthalpy to this one, so
+     * it is settled first, into the water held. A node takes no more than would bring it to what reached it; the
+     * rest went through, and goes on to the next. */
+    function ringOwed() {
+      var ids = R.ids, NR = ids.length, E = R.zero.slice(), into = R.zero.slice(), done = [], left = 0;
+      ids.forEach(function (n, p) {
+        var q = dt * flows[p].mdot, don = q > 0 ? n : ids[(p + 1) % NR], rec = q > 0 ? ids[(p + 1) % NR] : n;
+        E[rec] += Math.abs(q) * (sys.nodes[don].h - sys.nodes[rec].h); into[rec] += Math.abs(q);
       });
+      flows.slice(NR).forEach(function (f) {             /* the head's: its own share is in `a` already */
+        var q = dt * Math.abs(f.mdot), don = idx[f.mdot > 0 ? f.from : f.to], rec = idx[f.mdot > 0 ? f.to : f.from];
+        if (q > 0 && R.onRing[rec]) { E[rec] += q * (sys.nodes[don].h - sys.nodes[rec].h); into[rec] += q; }
+      });
+      for (var pass = 0; pass < NR; pass++) for (var c = 1; c <= NR; c++) {
+        var at = c % NR, n = ids[at], prev = (at + NR - 1) % NR, next = (at + 1) % NR;
+        var fromUp = flows[prev].mdot > 0, fromDn = flows[at].mdot < 0;
+        if (done[at] || (fromUp && at !== 1 && !done[prev]) || (fromDn && !done[next])) continue;
+        done[at] = true;
+        var take = into[n] > m_n[n] ? E[n] * m_n[n] / into[n] : E[n];
+        R.h0[n] += take / m_n[n]; left = E[n] - take;
+        if (!left) continue;
+        if (flows[at].mdot > 0 && !done[next]) E[ids[next]] += left;
+        else if (flows[prev].mdot < 0 && !done[prev]) E[ids[prev]] += left;
+        else R.lost = (R.lost || 0) + left;
+      }
     }
     var sol = R ? null : solveP(F, sys.P, sys.iterCap);
     /* ...or where the plain solve's last bracket still holds more than a kilogram: the total has a cliff inside it
@@ -1142,7 +1242,8 @@
     }
     if (R) {                                   /* the plain step's limiter did not make this step: book this one's */
       limiterBound = 0; limiterWithheld_kJ = 0;
-      for (i = 0; i < N; i++) if (R.onRing[i]) limiterWithheld_kJ += dt * (exQ[i] - (ghIn[i] - gIn[i] * h_next[i]));
+      for (i = 0; i < N; i++) if (R.onRing[i]) limiterWithheld_kJ += R.exch[0].Q[i] + R.exch[1].Q[i] - R.took[i];
+      limiterWithheld_kJ += R.lost || 0;
     }
     /* #535: consecutive seconds of active ceiling discard. Rides `sys` into every save;
      * absent on an old save reads 0, healthy. Reset by ANY step with no active ceiling
@@ -1221,6 +1322,7 @@
       sys._gasReport = gasReport;              /* read by Layer 5 (the blanket, the vent share) */
     } else if (sys._gasReport) sys._gasReport = null;
     sys.M_total = M_target;
+    if (ring) sys.ringPaid = !!R;
     sys.simTime += dt;                                    // EXACTLY dt. Always.
 
     /* ---- 4. JUNCTIONS — an exact mass DIFFERENCE, not a modelled flow ---- */
