@@ -471,7 +471,7 @@
                   ['steam_break_outside', 'Steam break outside containment',
                    'A steam pipe breaks in the turbine building, past the main steam valve. Find it and shut the valve: you can stop this one.'],
                   ['steam_break_inside', 'Steam break inside containment',
-                   'The same pipe breaks inside containment, on the generator side of the valve. Nothing can isolate it: keep feeding and ride it out.']],
+                   'The same pipe breaks inside containment, on the generator side of the valve. Nothing can isolate it: keep feedwater going and cool the plant until containment pressure falls.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +
@@ -3396,7 +3396,7 @@
         ? ' data-scanner-doc="06_alarm_response" data-scanner-sec="3.0"' : '';
       return '<div class="alarm-tile ' + sev + unack + '" data-ack="' + a.id +
         '" data-scanner-hint="' + esc(label) + ' — ' + prioTxt + ' alarm (' + cat + '), annunciated ' + stamp + ' sim time' +
-          (predA[a.id] ? ', predicted by walkthrough step ' + predA[a.id] : '') +
+          (predA[a.id] ? ', named in step ' + predA[a.id] + ' of the walkthrough, which says why it lights' : '') +
           '. Reads the instrument; ' + (unack ? 'click to acknowledge.' : 'acknowledged.') + '"' +
         ' data-scanner-detail="' + esc(alarmDetail(a)) + '"' + docAttr + '>' +
         '<span class="bar" role="img" aria-label="' + a.priority + '"></span>' + (stamp ? '<span class="alarm-t">' + stamp.replace('T+', '') + '</span>' : '') +
@@ -5650,7 +5650,7 @@
       return 'Wait complete — back at ' + cur + '× (this step fast-forwards at ' + rung.speed + '×).';
     }
     var lead = span ? span.text + (span.left ? ' left' : '') + ' at 1× — '
-                    : 'A wait whose length depends on the plant — ';
+                    : 'How long this takes depends on the plant — ';
     var want = cklStepSpeed(s, a);
     /* NEVER "fast-forwarding at 1×" (layman pass 4): that sentence contradicts itself, and it is
      * what the line printed on an action substep authored at 1× (pwr_heatup 3a) and would have
@@ -6164,8 +6164,8 @@
        * the band (the whole 6.6-min walk down on lower power 5a). The count runs only once the reading is in (`counting`,
        * applyHold); until then the line says what it is waiting for. */
       t = p.counting === false
-        ? 'Waiting for the band — the ' + need + '-plant-second count starts when the reading is inside it' + (restarted ? ' again' : '')
-        : 'Holding in the band… ' + el + ' of ' + need + ' plant-seconds' + (restarted ? ' — started again when it left the band' : '');
+        ? 'The ' + need + '-plant-second count starts ' + (restarted ? 'again ' : '') + 'when the reading for this line is in range'
+        : 'In range… ' + el + ' of ' + need + ' plant-seconds' + (restarted ? ' — started again when it went out of range' : '');
     } else if (p.k === 'mean') {
       var pd = PRED_DISPLAY[en.p];
       t = (p.mean == null) ? 'Averaging… ' + el + ' of ' + need + ' plant-seconds'
@@ -6534,7 +6534,7 @@
         ? '<div class="ckl-kind ckl-kind-action"><i aria-hidden="true"></i>Your action</div>'
         : '<div class="ckl-kind ckl-kind-event"><i aria-hidden="true"></i>Watch</div>';
       h += '<div class="ckl-txt">' + (i + 1) + '. ' + mesc(st.text) +
-        (st.crew ? ' <span class="ckl-crew">the crew\'s action, as taken — not a recommendation</span>' : '') + '</div>';
+        (st.crew ? ' <span class="ckl-crew">what the crew did, not a recommendation</span>' : '') + '</div>';
       /* `idea` — WHAT TO UNDERSTAND, GIVEN MORE WEIGHT THAN WHAT TO DO NEXT *(OWNER RULING, 2026-11-13:
        * "I agree with adjusting the steps and giving more weight to the important parts to help people
        * understand")*. Three blocks, three jobs, three looks: the chip says what KIND of step this is,
@@ -7168,19 +7168,14 @@
       var advanced = cklState.step !== ck.step_index;
       cklState.step = ck.step_index;
       if (!ck.complete) cklState.completeScrolled = false;
-      if (!pointerInside(log)) {
-        if (ck.complete) {
-          /* ONCE, ON THE COMPLETION EVENT, NEVER ON A REPAINT (#605; critic round 3): the render key still moves after completion (speed bar, rewind_ready,
-           * plant mode), and a rebuild that re-scrolled snapped a reader back from the banner to the step head. `completeScrolled` latches until the run un-completes. */
-          if (!cklState.completeScrolled) {
-          cklState.completeScrolled = true;
-          /* ON COMPLETION SHOW THE KEPT LAST STEP FROM ITS HEAD (#825, critic M-A): scrolling to the bottom put a tall banner (the TMI-2 recap,
-           * ~760 px) in view and the kept step with its Rewind above the fold. The banner is below the step, so it still scrolls into reach. */
-          var keptEl = log.querySelector('.ckl-complete-head') || log.querySelector('.ckl-last-kept');   // the completion line, then the step head under it (#825 S-3)
-          log.scrollTop = keptEl ? Math.max(0, keptEl.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 4) : log.scrollHeight;
-          }
-        }
-        else if (!firstBuild && advanced && !cklState.userScrolled) {
+      /* A NEW STEP ALWAYS OPENS AT ITS START, WHOEVER SCROLLED (#969, layman pass 2026-12-22 S-1). The two reader guards (`userScrolled`, the pointer
+       * in the log) date from the list view, where steps ticked off by themselves under a player reading ahead. One step is drawn now, it advances only
+       * on the player's own Continue or Rewind, and that button is IN the log: so the guards stood down on every real click, and a player who had
+       * scrolled to read BACKGROUND got the next step with its instruction above the top edge. A new checklist (firstBuild) starts at 0. */
+      if (advanced && !ck.complete) {
+        cklState.userScrolled = false;
+        if (firstBuild) log.scrollTop = 0;
+        else {
           /* SCROLL THE LOG, NOTHING ELSE (#612). `scrollIntoView` walks up and scrolls EVERY
            * scrollable ancestor, so with the checklist hosted in a content-sized pane it moved
            * `.tab-body` as well — and only the log's position is preserved across the rebuild,
@@ -7214,6 +7209,19 @@
             if (top < log.scrollTop) log.scrollTop = top;
             else if (act.offsetHeight > log.clientHeight) log.scrollTop = top;
             else if (bot > log.scrollTop + log.clientHeight) log.scrollTop = bot - log.clientHeight;
+          }
+        }
+      }
+      if (!pointerInside(log)) {
+        if (ck.complete) {
+          /* ONCE, ON THE COMPLETION EVENT, NEVER ON A REPAINT (#605; critic round 3): the render key still moves after completion (speed bar, rewind_ready,
+           * plant mode), and a rebuild that re-scrolled snapped a reader back from the banner to the step head. `completeScrolled` latches until the run un-completes. */
+          if (!cklState.completeScrolled) {
+          cklState.completeScrolled = true;
+          /* ON COMPLETION SHOW THE KEPT LAST STEP FROM ITS HEAD (#825, critic M-A): scrolling to the bottom put a tall banner (the TMI-2 recap,
+           * ~760 px) in view and the kept step with its Rewind above the fold. The banner is below the step, so it still scrolls into reach. */
+          var keptEl = log.querySelector('.ckl-complete-head') || log.querySelector('.ckl-last-kept');   // the completion line, then the step head under it (#825 S-3)
+          log.scrollTop = keptEl ? Math.max(0, keptEl.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop - 4) : log.scrollHeight;
           }
         }
         /* CONTINUE LIGHTING BELOW THE FOLD IS AN EVENT TOO (#653, layman pass 3, 2026-09-24).

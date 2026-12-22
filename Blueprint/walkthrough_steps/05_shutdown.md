@@ -12,53 +12,53 @@
 > step, or under a substep only when the substeps differ. A Note follows the warp it belongs to.
 > Background closes the step. Agent notes go at the END of the file, never between the steps.
 
+> **#969 (2026-12-22):** the step text below was written out from the shipped pool (`ui/manual_procedures.js`)
+> after the plain-language pass (`Blueprint/RULINGS.md`, `CHECKLIST_WRITING_GUIDE.md` §5 W8). Older step numbers
+> and wording in the records at the end are in git history.
+
 ---
 
 1. Shut the reactor down.
 
-*Hot Standby is a shut-down reactor, and a scram gets it there in seconds.*
+*In Hot Standby the reactor is shut down, and a scram does that in seconds.*
 
 ()1a. Press SCRAM on the ROD CONTROL card: once to arm it (PRESS TO ARM), then again to scram.
+
+Note: Expect two alarms at the scram: Reactor Trip and Turbine Trip / Low Steam Demand. You shut both down on purpose. This is normal.
 
 ()1b. Check CONTROL ROD POSITION and SHUTDOWN ROD POSITION both read 0 of 627.
 
 ()1c. Check REACTOR POWER is falling below 5 %.
 
-()1d. Check OUTPUT has fallen below 5 MW: the trip took the turbine off line too.
+()1d. Check OUTPUT has fallen below 5 MW: the trip stopped the turbine too.
 
 Suggested time warp: 1×.
 
-
-
 Background
 
-A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip trips the turbine with it, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights: leave it, aux feed now carries the steam generator. The fuel keeps making about 2 % of full power from decay; step 3 checks where that heat goes.
+This is a planned scram from low power. Both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip also trips the turbine, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and auxiliary feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while the level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights. Leave it alone, because auxiliary feed now supplies the steam generator. The fuel keeps making about 2 % of full power as decay heat, and step 3 checks where that heat goes.
 
 [HIGHLIGHTED: SCRAM (pulsing); Control Rod Position, Shutdown Rod Position, Reactor Power, Generator Output (steady)]
 
 
+2. Set the turbine's LOAD to 0.
 
-2. Take the load demand off the turbine.
-
-*Clear the load setting the trip left behind.*
+*The trip leaves the old load setting behind, so clear it.*
 
 ()2a. Set LOAD to 0 MW.
 
 Suggested time warp: 1×.
 
-
-
 Background
 
-The trip took the generator off line, but LOAD still holds the 10 to 15 MWe it had. At 0 MWe the turbine has no load waiting when the startup latches it again; that walkthrough raises LOAD itself.
+The trip stopped the generator, but LOAD still holds the 10 to 15 MWe it had. At 0 MWe, the turbine does not pick up load at once when the startup walkthrough latches it again. That walkthrough raises LOAD itself.
 
 [HIGHLIGHTED: Load Setpoint (pulsing); Turbine Load (steady)]
 
 
+3. Send the decay heat to the steam dump: Mode 3, Hot Standby.
 
-3. Put the decay heat on the steam dump: Mode 3, Hot Standby.
-
-*With the turbine off line, the steam dump is where the decay heat leaves.*
+*With the turbine stopped, the decay heat leaves through the steam dump.*
 
 ()3a. Press AUTO on the STEAM DUMP card (amber or dark): it turns green, and the status word at its top right changes from TAVG to STM PRESS.
 
@@ -66,22 +66,19 @@ Suggested time warp: 1×.
 
 ()3b. Check REACTOR POWER reads below 1 %.
 
-Note: Cooldown Rate High (>100 °F/hr) may come in about a minute after the trip, or not at all. Either is expected: the coolant is settling to its no-load temperature.
+Note: You may see an alarm about a minute after the trip: Cooldown Rate High (>100 °F/hr). The water cools quickly after a trip. This is normal, and so is no alarm at all.
 
-()3c. Check SG PRESS is holding near 1020 psi.
+()3c. Check SG PRESS is holding at 1015 to 1025 psi.
 
-()3d. Check the STEAM DUMP is open a little.
+()3d. Check the STEAM DUMP is open, above 0 %.
 
 Suggested time warp: 10×.
 
-
-
 Background
 
-REACTOR POWER does not show the decay heat, about 2 % of full power. With the turbine tripped, AUTO puts the steam dump in pressure-holding mode and it carries that heat to the condenser. Hot, at pressure, shut down: Mode 3, Hot Standby.
+REACTOR POWER does not show the decay heat, about 2 % of full power. With the turbine tripped, AUTO makes the steam dump hold steam pressure, and the dump carries that heat to the condenser. The plant is hot, at pressure and shut down, which is Mode 3, Hot Standby.
 
 [HIGHLIGHTED: Steam Dump — Auto (pulsing); Steam Dump, Steam Dump Status, Reactor Power, SG Pressure, Steam Dump Opening (steady)]
-
 
 
 ## Notes — agent record, NOT step text

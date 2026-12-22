@@ -1056,8 +1056,8 @@ function ck(name, ok, detail) {
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
   var qorow = qot.rows.filter(function (t) { return /\u0394REF on ROD CONTROL has fallen 2 \u00B0F/.test(t); })[0] || '';
-  ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods led the load..."), never a plain tick',
-     qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods led the load, so AVG COOLANT TEMPERATURE ran ahead of its program instead of lagging it/.test(qorow) &&
+  ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods moved before the load..."), never a plain tick',
+     qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it/.test(qorow) &&
      !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF on ROD CONTROL has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
   await QO.ctx.close();
 
