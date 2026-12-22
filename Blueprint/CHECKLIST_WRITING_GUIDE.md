@@ -302,7 +302,8 @@ defined anywhere a player will see.
   | Pressurizer Level Above Program can light near 375 °F as the water swells | You may see an alarm near 375 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 420 °F. |
 
   The last row's "Expect" became "You may see" the same day: the alarm does not light on the typical
-  route (MEASURED, seeds 42 and 7).
+  route (MEASURED, seeds 42 and 7). Its ending ("while SUBCOOLING MARGIN stays high …") was added then
+and was not in the approved pair.
 
 **The glossary a player needs**, keyed to first visible use, is §3 of the layman review. Any
 term in it that a step uses without its one-line definition is a defect in that step.
