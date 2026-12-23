@@ -802,6 +802,7 @@
     el.style.width = '';
     el.style.color = it.color || '#4fe3ff';
     el.style.fontSize = (it.fontSize || 22) + 'px';
+    if (it.lineHeight) el.style.lineHeight = String(it.lineHeight);   // a tight row, where the space above and below is short
     var valEl = document.createTextNode(it.value == null ? '' : String(it.value));
     var unitEl = h('span', { className: 'bd-unit' }, it.unit || '');
     unitEl.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 22) * 0.68))) + 'px';

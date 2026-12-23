@@ -1148,7 +1148,11 @@
   // the left." ... "Try to fit the vertical safety text horizontally." The riser moves 10 px left (block valve 825 -> 815, the
   // pressurizer's tap with it, PZR_TAP_DX in its viewBox units), the tank 8 px right (885 -> 893), the mark lies flat over
   // the valve, and the discharge leaves the valve level and enters the tank's left wall at SAFETY_TANK_PORT_Y.
-  var SAFETY_MARK_L = 851, SAFETY_MARK_T = 234, SAFETY_TANK_PORT_Y = 13, PRT_LEFT = 893, PZR_TAP_DX = -20;
+  /* TWO NOZZLES ON THE DOME (owner, 2026-12-22: "The way the pressurizer relief valve attaches to the PZR looks disjointed").
+   * The relief riser stands 15 px left of the vessel axis (x 845) and the safeties 15 px right, each on its own nozzle, faces at
+   * y 277 (comp_pressurizer `reliefDx`, 30.5 of its units). The safeties, their mark and the tank came up 5 to 9 px for the
+   * necks to show, and the discharge still runs level into the tank's left wall. */
+  var SAFETY_MARK_L = 849, SAFETY_MARK_T = 226, SAFETY_TANK_PORT_Y = 9, PRT_LEFT = 893, PRT_TOP = 260, PZR_RELIEF_DX = 30.5;
   var EXTRA_ITEMS = [
     /* RATE (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other elements down.";
      * "Do we need Rpm?  We could drop it") — the row under LOAD on the TURBINE-GENERATOR card; the buttons, OUTPUT
@@ -1272,7 +1276,7 @@
      * pair is the PORV pair's second row; the PORV pair moves up and left so both rows clear the PORV body (DOC_PATCHES). */
     { id: 'bdSafetyValve', kind: 'component', comp: 'PORV', control: false,
       name: 'PRESSURIZER SAFETY VALVES (spring-loaded, no controls)  ·  sim: in.safety_relief_active / safety_lift_count',
-      left: 852, top: 247, width: 18, height: 40, flip: true, fluid: 'steam', psize: 'small', showControls: false, ports: [] },
+      left: 849, top: 238, width: 18, height: 40, flip: true, fluid: 'steam', psize: 'small', showControls: false, ports: [] },
     { id: 'bdSafetyMark', kind: 'text', name: '', left: SAFETY_MARK_L, top: SAFETY_MARK_T, text: 'SAFETY', fontSize: 8, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdSafetyLbl', kind: 'text', name: '', left: 786, top: 199, text: 'SAFETY', fontSize: 12, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdSafetyStatus', kind: 'value', name: 'PRESSURIZER SAFETY VALVE status: SHUT / OPEN  ·  sim: in.safety_relief_active / safety_lift_count',
@@ -1285,7 +1289,7 @@
      * (instrument [-0.1034, 1.0342] MPa g), so the widest value is three characters; right edge 947 centres it
      * under the tank (885-935), in the band the containment readout left (owner note 5). */
     { id: 'bdPrtPress', kind: 'value', name: 'PRESSURIZER RELIEF TANK PRESSURE  ·  sim: in.prt_pressure MPa gauge →psig',
-      left: PRT_LEFT + 54, top: 304, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
+      left: PRT_LEFT + 54, top: PRT_TOP + 39, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
     /* PRT SPRAY (#953): its SPRAY button and "PRT" caption stood here until 2026-12-18, when the spray
      * became automatic (owner: "Could we make it automatic?") — engine prt_spray_auto, 200/120 degF. */
     /* CONTAINMENT PRESSURE (2026-12-14, inventory row #100). The containment model always ran (spray, fans, six
@@ -2431,16 +2435,10 @@
     imrppxt2aqd: function (s) { return valveProps(s, 'accum', CS(s).accumulator_valve_open === false ? 0 : 1, 'water', ECCS_T(), IN(s).accumulators_discharging, CS(s).accumulator_valve_fixed === true); },
     imrprmm4u5q: function (s) { return valveProps(s, 'dump', (IN(s).steam_dump_valve || 0) / 100, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'dump') > 0); }, // steam dump valve
     // ---- the ADV branch, SG side of the MSIV (#371) ------------------------
-    // The valve is the throttling element; the Atmospheric Dump beyond it is the
-    // discharge to air. Both read `adv_valve`, so the plume and the valve position
-    // are the same signal — the plume cannot show steam a shut valve is not passing.
+    // One relief valve standing on the steam pipe (owner, 2026-12-22; it was a valve and a horn). Its lift and its plume
+    // both read `adv_valve`, so the plume cannot show steam a shut valve is not passing.
     imsgu6qi776: function (s) {
-      var v = IN(s).adv_valve || 0;
-      return valveProps(s, 'adv', v / 100, 'steam', satTempC(IN(s).steam_pressure), v > 2);
-    },
-    imsgujvh6iw: function (s) {
-      var v = IN(s).adv_valve || 0;
-      return { openFrac: v / 100, contents: v > 2 ? 'steam' : 'empty', temp: satTempC(IN(s).steam_pressure) };
+      return { openFrac: (IN(s).adv_valve || 0) / 100, contents: 'steam', temp: satTempC(IN(s).steam_pressure) };
     },
     // The two steam-header tees. UPSTREAM (imsgu622dld) splits SG steam between the
     // MSIV and the ADV branch; DOWNSTREAM (imsgu024ehh) splits it between the turbine
@@ -3440,8 +3438,6 @@
     pmsgu7mar1c: function (s) { return satTempC(IN(s).steam_pressure); }, // MSIV → downstream tee
     pmsgu156z57: function (s) { return satTempC(IN(s).steam_pressure); }, // downstream tee → TCV
     pmsgu16h63l: function (s) { return satTempC(IN(s).steam_pressure); }, // downstream tee → condenser dump
-    pmsgugdumjc: function (s) { return satTempC(IN(s).steam_pressure); }, // upstream tee → ADV valve
-    pmsgum4orcr: function (s) { return satTempC(IN(s).steam_pressure); }, // ADV valve → atmosphere
     // --- PORV relief path. NOTE V2 re-ordered this: the block valve is now UPSTREAM of the
     // PORV (pressurizer → block valve → PORV → quench drain), which is the prototypical
     // arrangement — the block valve exists to isolate a stuck-open PORV, so it has to be
@@ -3761,8 +3757,6 @@
     pmsgu7y5cn4: 'steam', pmsgu7yzs7q: 'steam', pmsgu7mar1c: 'msl', pmsgu156z57: 'msl',   // 'msl': past the MSIV
     pmrr499yfkb: 'turbine', pmrr14xbt2h: 'turbine',
     pmsgu16h63l: 'dump', pmrr0u9nib3: 'dump',
-    // The ADV branch is its own system — it must animate when the condenser dump is dead.
-    pmsgugdumjc: 'adv', pmsgum4orcr: 'adv',
     // relief path — the whole run is either passing or dead-ended
     pms3tda86bw: 'relief', pms3tcop5ni: 'relief', pms3tdwi5n9: 'relief',
     pmSafetyDisch: 'safety',
@@ -4443,7 +4437,7 @@
     secondary: [
       'steamGenerator', 'imsgu622dld', 'imsgu024ehh' /* steam tees */, 'imrpp99kx2y' /* MSIV */, 'imrr45syy4v' /* TCV */,
       'turbineGenerator', 'bdTurbRpm', 'imrprmm4u5q' /* steam dump valve */, 'condenser', 'coolingTower',
-      'imsgu6qi776', 'imsgujvh6iw' /* atmospheric dump */, 'imsgt98wjjc', 'bdSgPress' /* inside the SG */,
+      'imsgu6qi776' /* atmospheric dump valve */, 'imsgt98wjjc', 'bdSgPress' /* inside the SG */,
       'imsgt8to27x', 'imrr1gttt2l', 'imsgupfprkp', 'ims31ngjkf8' /* steam flow */, 'imsgunuyvon', 'imsguptyg16', 'imrqzuhzre3',
       'imro8k5pzem' /* TURBINE-GENERATOR card */, 'imrop5ouw7h' /* STEAM DUMP card */, 'imsgt1ebv1d' /* ATMOS DUMP card */,
       'ims3v3lpw5v' /* CONDENSER COOLING card */,
@@ -5035,6 +5029,12 @@
   // the 1/M plot are both written against. Two readouts for one fact is DESIGN_CRITERIA Q4.
   // PERIOD takes the vacated slot (see EXTRA_ITEMS) rather than leaving a hole.
   var DOC_REMOVE = {
+    /* THE ATMOSPHERIC DUMP'S HORN AND THE TWO PIPES UNDER THE STEAM LINE (owner, 2026-12-22: "replace the secondary relief valve
+     * with one like the relief valve on the PZR ... put the valve above the pipe"). `imsgu6qi776` is the whole valve now,
+     * standing on the tee (DOC_PATCHES). */
+    imsgujvh6iw: 1,    // the silencer horn
+    pmsgugdumjc: 1,    // tee -> old valve
+    pmsgum4orcr: 1,    // old valve -> horn
     /* The SG TEMP caption and its box (owner, 2026-12-22: "move the SG TEMP gauge to inside the SG without the "SG TEMP"
      * label."). The value moves into the vessel (DOC_PATCHES). */
     imsgt8z606k: 1,    // "SG TEMP" caption
@@ -5180,7 +5180,7 @@
       pms2kozvu94: { props: { to: 'imrobpq4a70/suction' } },
       // the PORV tailpipe lands on the relief tank's own port now that the tank is a component (the box port was '~ptmrsi3kjfr5')
       pms3tdwi5n9: { props: { to: 'imrsi2svtgn/in' } },
-      pms3tcop5ni: { waypoints: [[835, 220]] },   // the riser, 10 px left with the block valve (owner 2026-12-13)
+      pms3tcop5ni: { waypoints: [[830, 220]] },   // the riser, over its nozzle (see SAFETY_MARK_L)
       pms2kp1148p: { props: { from: 'imrobpq4a70/discharge', flowDir: null } },
       // SG outlet → upstream steam tee, authored `phase: 'water'` in the 2026-08-05 re-export
       // *(OWNER, 2026-08-05: "the pipe coming off the SG is water green, it should be steam")*.
@@ -5210,9 +5210,9 @@
       imrpq29jo7t: { props: { label: '0-2500 ppm', labelSize: 14, labelColor: '#9fb3c4', labelWeight: 600 } },
       // PORV discharge → quench-tank box. The box's top port is authored 2 px left of the
       // PORV outlet above it, so the drop leans instead of falling straight in.
-      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', left: PRT_LEFT, portOff: 902 - PRT_LEFT, safetyPortY: SAFETY_TANK_PORT_Y, ports: [] } },   // portOff: under the PORV tailpipe (x 902)
-      // The PORV riser moves 10 px left with its block valve (owner 2026-12-13, see SAFETY_MARK_L).
-      imrppb3kuav: { props: { left: 815 } },
+      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', left: PRT_LEFT, top: PRT_TOP, portOff: 902 - PRT_LEFT, safetyPortY: SAFETY_TANK_PORT_Y, ports: [] } },   // portOff: under the PORV tailpipe (x 902)
+      // The PORV riser and its block valve stand over the relief nozzle (see SAFETY_MARK_L).
+      imrppb3kuav: { props: { left: 810, top: 225 } },
       /* THE PORV PAIR MAKES ROOM FOR THE SAFETY ROW UNDER IT (owner 2026-12-11, "A SAFETY status word under the PORV STATUS
        * reading ... in the same style"). Under CLOSED's old column sits the PORV body (art from y 200, x 885), so both rows
        * move left to captions at x 790 and words right-aligned at 884, clear of it (the PORV highlight takes the word in
@@ -5275,16 +5275,20 @@
        * browser gates were dead — which is the standing trap in CLAUDE.md ("a gate that is not
        * a run_*.js is invisible to run_all") arriving by a different road: the runner exists and
        * could not load. */
-      imrsgch20pv: { props: { label: 'TAILPIPE', labelSize: 10, left: 951 } },   // left (rAnchor, right edge) 945 -> 951: the digits sat on the tailpipe (owner 2026-12-13)
+      imrsgch20pv: { props: { label: 'TAILPIPE', labelSize: 10, left: 955, top: 236 } },   // left (rAnchor, right edge) 945 -> 951: the digits sat on the tailpipe (owner 2026-12-13); -> 955: they still did in wider fonts (Menlo, DejaVu)
       /* THE TWO % TAGS BY THE CONDENSER GET CAPTIONS (#811 layman pass 2, OWNER RULING 2026-09-28:
        * "All as recommended"). `imsgunuyvon` reads the condenser steam dump, `imsguptyg16` the
        * atmospheric dump (ADV); the ADV's 0 % sat against the dump valve's left edge, so the valve
        * was bracketed by two identical unlabelled numbers. `caption` (buildValue) hangs the word
        * under the number. The ADV tag's authored name was a copy-paste "STEAM TURB FLOW
        * indication" from the turbine-flow tag; renamed here, re-export-safe. */
+      /* THE ATMOSPHERIC DUMP VALVE STANDS ON THE STEAM PIPE (owner, 2026-12-22; see DOC_REMOVE): the tee's branch turns up and the
+       * valve's flange sits on it, x 1095, y 219. Its reading (above) is beside it; the STEAM tile gives it 8 px on the left. */
+      imsgu622dld: { props: { teeOrient: 'up' } },
+      imsgu6qi776: { props: { comp: 'Atmospheric Dump', left: 1071, top: 183, width: 40, height: 36, showControls: false, name: 'ATMOSPHERIC DUMP VALVE  ·  sim: compProps openFrac: in.adv_valve %' } },
       imsgupfprkp: { props: { left: 1285 } },   // 5 px off the control valve's stem (2026-12-22)
       imsgunuyvon: { props: { caption: 'DUMP', left: 1252 } },   // was 1235: "100" started inside the valve (owner, 2026-12-22)
-      imsguptyg16: { props: { caption: 'ADV', left: 1177, top: 298, name: 'ATMOSPHERIC DUMP (ADV) position indication' } },
+      imsguptyg16: { props: { caption: 'ADV', left: 1148, top: 184, lineHeight: 0.9, name: 'ATMOSPHERIC DUMP (ADV) position indication' } },
       /* THE HX FLOW CAPTION IS RENAMED *(OWNER RULING, 2026-09-10, option A, #700)*. The ruled
        * name is "COOLDOWN RATE / HX SPLIT" and it is rendered as its TWO HALVES, each attached
        * to the thing it names: this caption becomes "HX SPLIT" (the lever) and the new
@@ -5616,7 +5620,8 @@
        * (the 2026-08-02 equal-spacing ask, pinned by pwr_board_selftest) are untouched. */
       imrqr8ecji6: { props: { fontSize: 15 } },   // 2026-12-19 CI 50530499141: 38 px / 16 px left the label's text box 0.6 px past the border at 1366x768 on CI's Linux font (Mac: 0.9-2.1 px inside)
       /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
-      imsgt8to27x: { props: { height: 40 } },   // the STEAM tile's box, one reading since its temperature left (DOC_REMOVE)
+      imrr1gttt2l: { props: { left: 957 } },   // the STEAM tile, 8 px left of authored for the atmospheric dump's vent (2026-12-22)
+      imsgt8to27x: { props: { height: 40, left: 957 } },   // the STEAM tile's box, one reading since its temperature left (DOC_REMOVE)
       turbineGenerator: { props: { top: 203 } },   // 205 -> 203: the steam inlet meets the main steam line (y 230), no jog (gauntlet review 2026-12-22)
       steamGenerator: { props: { readingPlate: true } },   // the backing for the two readings inside it
       imsgt98wjjc: { props: { left: 1088, top: 279 } },   // inside the SG, over bdSgPress (owner, 2026-12-22); 4 px further apart than first drawn: CI's Linux font is taller, and the lit PRESS box met this line by 1.8 screen px (run 51177428016)
@@ -5700,7 +5705,7 @@
       // — the one segment the eye reads flat against the vessel top. Authored top 190 + 3.
       // Nudging the vessel rather than the waypoint keeps the surge, relief and PORV-tap
       // runs (all pinned plumb against this same tile) moving as one body.
-      pressurizer: { props: { top: 193, tapDx: PZR_TAP_DX } },   // tapDx: the PORV tap follows the riser left (owner 2026-12-13)
+      pressurizer: { props: { top: 193, reliefDx: PZR_RELIEF_DX } },   // reliefDx: the two relief nozzles (see SAFETY_MARK_L)
       // CONDENSER -2. `condenser/condensate-out` sits 2 px right of the condensate pump's
       // suction (MEASURED: outlet x 1317, suction 1315), and `Pump` was in NUDGE_KINDS (until 2026-12-22) so the
       // pump's flange snaps to the 5 px doc grid and can never meet it halfway. Authored
@@ -5714,7 +5719,7 @@
       imrppx5n1ay: { props: { }, ports: { ptmrqtduj11d: { off: 165 } } },
       /* AUX FEED WATER status word, off the title row (it sat 0.3 px from the title's last letter) into the empty third button slot,
        * level with STOP and AUTO. All four words are 7 letters (STANDBY / RUNNING / HOLDING / SECURED). */
-      ims31ngjkf8: { props: { left: 1034 } },   // STEAM flow 1030 -> 1034: "1000" began 1.7 px inside the box, left of its own STEAM caption
+      ims31ngjkf8: { props: { left: 1026 } },   // STEAM flow, 4 px right of its place in the tile: "1000" began 1.7 px inside the box, left of its own STEAM caption
       ims5gprvl7n: { props: { left: 930 } },    // HTR PWR 925 -> 930: its "%" onto PZR SPRAY's and PZR TEMP's right edge
       reactorVessel: { props: { top: 374 } },   // 375 - 1: hot-out 536 and cold-in 576 each sat 1 px under their tees (535, 575)
       ims3vqox0fc: { ports: { ptms3x17rrim: { off: 52 } /* under the ECCS pump's shaft */, ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
@@ -5922,6 +5927,7 @@
     if (doc.items) {
       doc.items = doc.items.filter(function (it) { return !DOC_REMOVE[it.id]; });
     }
+    if (doc.pipes) doc.pipes = doc.pipes.filter(function (p) { return !DOC_REMOVE[p.id]; });
     function setProps(target, props) {
       for (var k in props) {
         if (!Object.prototype.hasOwnProperty.call(props, k)) continue;

@@ -414,7 +414,7 @@
       'One click shuts it; a second click opens it again.', CI, '6.2'),
     imrsi2svtgn: e('Pressurizer Relief Tank',
       'Where the PORV (power-operated relief valve) and the code safety valves discharge. Steam is condensed under water inside it.',
-      'The number inside is the tank pressure above containment, about 3 psig (0.02 MPa) normally. It climbs while a relief valve passes ' +
+      'The number under it is the tank pressure above containment, about 3 psig (0.02 MPa) normally. It climbs while a relief valve passes ' +
       'and holds after the valve shuts. A cooling spray starts by itself when the tank water reaches 200 °F (93.3 °C), ' +
       'the PRT HI TEMP alarm, and stops at 120 °F (48.9 °C); it needs AC power and cannot keep up with a relief valve ' +
       'that keeps lifting. At 100 psig (0.69 MPa) the rupture disc blows, the tank ' +
@@ -947,15 +947,11 @@
     // ---- indications authored in the 2026-08-05 diagram (#371) --------------
     // the ADV branch hardware, and the two header tees the 2026-08-05 diagram added
     imsgu6qi776: e('Atmospheric Dump Valve',
-      'The throttling valve that lets steam out to atmosphere.',
+      'The relief valve on the main steam pipe. It lets steam out to the air.',
       'It sits on the steam-generator side of the isolation valve, so it keeps working when the ' +
-      'main steam line is isolated and when the condenser is gone. Its opening modulates — the ' +
-      'gate and the needle show how far — because a cooldown is walked down rather than switched on.', CI, '12.3'),
-    imsgujvh6iw: e('Atmospheric Dump Discharge',
-      'Where the steam actually leaves the plant.',
-      'The silencer stack and its plume. The plume grows with discharge rate, so a cracked relief ' +
-      'and a full-open dump look different. Steam leaving here is heat leaving the plant, and ' +
-      'inventory leaving the steam generator — feed has to make it up.', CI, '12.3'),
+      'main steam line is isolated and when the condenser is gone. It opens part way or all the way: the disc ' +
+      'rises off its seat and the plume grows as it opens. Steam leaving here is heat leaving the plant, and ' +
+      'water leaving the steam generator, which feed has to make up. Work it from the ATMOS DUMP card.', CI, '12.3'),
     imsgu622dld: e('Main Steam Tee (generator side)',
       'Splits generator steam between the isolation valve and the atmospheric dump.',
       'Everything upstream of the isolation valve. Shutting the isolation valve dead-ends the ' +
