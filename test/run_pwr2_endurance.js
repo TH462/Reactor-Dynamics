@@ -603,13 +603,29 @@ function pzrRide(eng, secs) {
   return { dP_psi: (ts.pressure_mpa - P0) * 145.038, dT_F: (ts.tavg_c - T0) * 9 / 5, ts: ts };
 }
 
-(function () {  /* A. Mode 5: the heaters-off steam bubble decays through the surge line */
-  var ship = pzrRide(EN.createEngine({ initial_state: 'cold_shutdown' }), 7200);
-  var twinE = EN.createEngine({ initial_state: 'cold_shutdown' });
+(function () {  /* A. Mode 5: the bubble needs its heaters; the surge line takes the rest */
+  /* The surge line's own share, alone: a vessel that loses nothing, heaters OFF. */
+  var AM = globalThis.RD.pwr2.pressurizer.AMBIENT, UA0 = AM.UA_kW_per_K;
+  var noLoss = function () {
+    AM.UA_kW_per_K = 0;
+    var e = EN.createEngine({ initial_state: 'cold_shutdown' });
+    e.pzDrivers.heaters_manual = 0;
+    return e;
+  };
+  var held = pzrRide(EN.createEngine({ initial_state: 'cold_shutdown' }), 7200);
+  ck('mode5-bubble-held-by-the-idle', 'cold_shutdown as shipped, heaters in hand at the idle: pressure holds within 8 psi over 2 h (#865)',
+     Math.abs(held.dP_psi) < 8, held.dP_psi.toFixed(2) + ' psi in 2 h');
+  var offE = EN.createEngine({ initial_state: 'cold_shutdown' });
+  offE.pzDrivers.heaters_manual = 0;
+  var off = pzrRide(offE, 3600);
+  ck('mode5-heaters-off-loses-the-bubble', '...and with the heaters OFF it falls 15 to 45 psi in 1 h: the heat lost through the insulation (#855)',
+     off.dP_psi < -15 && off.dP_psi > -45, off.dP_psi.toFixed(2) + ' psi in 1 h');
+  var ship = pzrRide(noLoss(), 7200);
+  var twinE = noLoss();
   twinE._plcsAuto = false;              /* charging held at its boot demand: no net surge */
   var twin = pzrRide(twinE, 3600);
-  ck('mode5-bubble-decays-heaters-off',
-     'cold_shutdown, heaters OFF (#624 lineup): the steam bubble DECAYS, slowly — 2 h fall ' +
+  ck('mode5-bubble-decays-through-the-surge-line',
+     'cold_shutdown, no heat loss, heaters OFF: the steam bubble DECAYS, slowly — 2 h fall ' +
      'between 1 and 20 psi (WTSM 19: a bubble is held "by pressurizer heater and spray valve ' +
      'operation")', ship.dP_psi < -1 && ship.dP_psi > -20,
      ship.dP_psi.toFixed(2) + ' psi in 2 h');
@@ -617,16 +633,16 @@ function pzrRide(eng, secs) {
      '...and with charging held (no net surge) it holds to 0.5 psi over 1 h: the decay is the ' +
      'cold insurge mixing in, not an energy leak in the vessel',
      Math.abs(twin.dP_psi) < 0.5, twin.dP_psi.toFixed(3) + ' psi in 1 h');
-  /* #884 critic L-1: the twin that removes the NAMED cause. Charging stays in AUTO; only the
-   * stratified layer's mixing is switched off. Critic MEASURED +0.09 / +0.12 psi over 1 / 2 h. */
-  var ST = globalThis.RD.pwr2.pressurizer.STRATIFY, tmix = ST.tau_mix_s, noMix;
-  ST.tau_mix_s = Infinity;
-  try { noMix = pzrRide(EN.createEngine({ initial_state: 'cold_shutdown' }), 3600); }
-  finally { ST.tau_mix_s = tmix; }
-  ck('mode5-bubble-mixing-is-the-cause',
-     '...and with charging still in AUTO but the stratified layer\'s mixing off (tau_mix_s ' +
-     'infinite) it holds to 1 psi over 1 h: the mixing is the decay',
-     Math.abs(noMix.dP_psi) < 1, noMix.dP_psi.toFixed(3) + ' psi in 1 h, mixing off');
+  /* #884 critic L-1: the twin that removes the NAMED cause, with charging still in AUTO. Two roads warm the cold insurge: it
+   * mixes into the pool, and since 2026-12-23 the steel beside it carries heat down to it. MEASURED over 3 h: as shipped -8.2 psi,
+   * mixing off -8.8, mixing off and no steel 0.01. The old form (mixing off alone) reads -1.7 in 1 h, as the shipped plant does. */
+  var ST = globalThis.RD.pwr2.pressurizer.STRATIFY, tmix = ST.tau_mix_s, noMix, nmE = noLoss();
+  ST.tau_mix_s = Infinity; delete nmE.pz.wall;
+  try { noMix = pzrRide(nmE, 3600); }
+  finally { ST.tau_mix_s = tmix; AM.UA_kW_per_K = UA0; }
+  ck('mode5-bubble-cold-insurge-is-the-cause',
+     '...and with charging still in AUTO but nothing to warm the cold insurge (no mixing, no steel) it holds to 0.5 psi over 1 h',
+     Math.abs(noMix.dP_psi) < 0.5, noMix.dP_psi.toFixed(3) + ' psi in 1 h');
 })();
 
 (function () {  /* B. Mode 4: the clean-core preset cools on the charging stream's parasitic */

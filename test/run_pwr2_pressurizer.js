@@ -483,7 +483,8 @@ function runSuite(RD, rec, quiet) {
     }
     return pr;
   }
-  ride(quiet ? 120 : 300, 1.0);
+  /* 1,200 s, not 300: the stub's opening outsurge bottoms at ~360 s, and with the heat loss in, 300 s samples the dip */
+  ride(quiet ? 120 : 1200, 1.0);
   ckT('a balanced plant SETTLES inside the proportional band -- #486\'s defect, gone',
       Math.abs(pr.err_psi) <= (quiet ? 60 : 15.5) && sys.P > (quiet ? 14.9 : 15.2) && sys.P < 15.6,
       (sys.P * PSI).toFixed(1) + ' psia, err ' + pr.err_psi.toFixed(1) + ' psi -- the plant ' +
@@ -509,6 +510,46 @@ function runSuite(RD, rec, quiet) {
   function coreH(s) {
     for (var k = 0; k < s.nodes.length; k++) if (s.nodes[k].id === 'core') return s.nodes[k].h;
   }
+
+  /* ---- 5a. WHAT THE HEATERS IDLE FOR (#855, #767). WTSM 3.2: "a small number of heaters are energized
+   * to make up for ambient heat losses"; WTSM 10.2 (ML11223A287): and for "the continuous bypass spray
+   * flow (approximately one gpm)". Before, the vessel lost nothing: 18.2 kW drove it to +15 psi and a dead
+   * bank changed nothing (-2 psi in an hour, MEASURED). */
+  head('THE HEAT LOSS  [out of the outer steel, to the containment air; the heaters idle to pay for it]');
+  var pzA = PZ.createPressurizer({}), rA = PZ.stepPressurizer(pzA, stub(15.41), DT, {}), idle = 0.5 * PZ.HEATERS.prop_kW;
+  ckT('the heat lost and the bypass spray together are what the proportional heaters put out on setpoint (50 %)',
+      rA.ambient_loss_kW > 5 && rA.bypass_spray_duty_kW > 0.3 &&
+      Math.abs(rA.ambient_loss_kW + rA.bypass_spray_duty_kW - idle) < 0.2 * idle,
+      rA.ambient_loss_kW.toFixed(2) + ' + ' + rA.bypass_spray_duty_kW.toFixed(2) + ' kW against ' + idle.toFixed(1));
+  ck('the bypass is 1 gpm of the source\'s 840 gpm maximum, as a fraction of max_kgs', rA.bypass_spray_kgs, 3.45 / 840, 1e-6, 'kg/s');
+  var rAt = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41, 0, true), DT, {});
+  ckT('...and it needs the pumps: tripped, no bypass', rAt.bypass_spray_kgs === 0 && rAt.bypass_spray_duty_kW === 0, rAt.bypass_spray_kgs + ' kg/s');
+  var rAc = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41), DT, { vessel_air_c: 20 });
+  ckT('the loss is toward the air the caller passes, not a constant', rAc.ambient_loss_kW > rA.ambient_loss_kW * 1.05,
+      rAc.ambient_loss_kW.toFixed(2) + ' kW at 68 degF, ' + rA.ambient_loss_kW.toFixed(2) + ' at 125');
+  /* one step, bank dead, two vessels: the steel ends colder by exactly the heat reported, and only the OUTER lumps feel it */
+  var pH = PZ.createPressurizer({}), T0h = pH.wall.T.slice(), pI = PZ.createPressurizer({});
+  var rH = PZ.stepPressurizer(pH, stub(15.41), DT, { heaters_failed: true });
+  PZ.stepPressurizer(pI, stub(15.41), DT, { heaters_failed: true, vessel_air_c: pI.wall.T[pI.wall.n - 1] });
+  var dIn = 0, dOut = 0, wn = pH.wall.nb;
+  for (var iw = 0; iw < wn; iw++) { dIn += pI.wall.T[iw] - pH.wall.T[iw]; dOut += pI.wall.T[wn + iw] - pH.wall.T[wn + iw]; }
+  ckT('...and it comes out of the OUTER steel, all of it, once',
+      Math.abs(dOut * pH.wall.C - rH.ambient_loss_kW * DT) < 0.02 * rH.ambient_loss_kW * DT && Math.abs(dIn) < 1e-9,
+      (dOut * pH.wall.C / DT).toFixed(2) + ' kW from the outer lumps, ' + rH.ambient_loss_kW.toFixed(2) + ' reported, inner ' + dIn.toFixed(6));
+  /* seeded at its steady lean: the plant does not open by warming or cooling its own steel */
+  var maxW = 0; for (iw = 0; iw < 2 * wn; iw++) maxW = Math.max(maxW, Math.abs(pH.wall.T[iw] - T0h[iw]) / DT);
+  ckT('a new vessel opens with the steel already leaning toward the air', T0h[wn] < T0h[0] - 0.1 && maxW < 0.02,
+      'inner ' + T0h[0].toFixed(2) + ', outer ' + T0h[wn].toFixed(2) + ' degC, moving ' + maxW.toFixed(4) + ' degC/s at most');
+  var pzF = PZ.createPressurizer({}), sysF = S.createPlant({ h: W.h_l(304.5, 15.41), P: 15.41, extraMass: PZ.extraMassFn(pzF) });
+  var pwF = 0, P1F = 0, nF = quiet ? 900 : 1800;
+  for (var iF = 0; iF < 2 * nF / DT; iF++) {
+    pwF = S.stepPlant(sysF, DT, { corePower: 300000, sgDuty: 300000 + pwF }).pumpWork_kW;
+    PZ.stepPressurizer(pzF, sysF, DT, { heaters_failed: true });
+    if (iF === Math.round(nF / DT)) P1F = sysF.P;
+  }
+  var fF = (sysF.P - P1F) * PSI * 3600 / nF;
+  ckT('a dead heater bank lets pressure FALL, 60 to 250 psi an hour (TMI-1, 1981, all heaters off: "approximately 110 PSI / hour", ML20067D243)',
+      fF < -60 && fF > -250, fF.toFixed(1) + ' psi an hour');
 
   /* ---- 5b. THE LEVEL CONTROL SYSTEM (stage 2a — WTSM 10.3) --------------------------------- */
   head('LEVEL CONTROL  [PI on charging; the program follows Tavg; two sourced protections]');
@@ -1063,16 +1104,16 @@ function runSuite(RD, rec, quiet) {
                                   P: 15.41, extraMass: PZ.extraMassFn(pz) });
       s.mdot_loop = 1630;
       var drv = { spray_manual: 0, heaters_manual: 0, block_valve: false },
-          hh = W.h_l(316, 15.41), Q = 0, peak = 0, r;
+          hh = W.h_l(316, 15.41), Q = 0, air = 0, peak = 0, r;
       PZ.stepPressurizer(pz, s, DT, drv);
       var metal = function () { return pz.wall ? pz.wall.C * pz.wall.T.reduce(function (a, b) { return a + b; }, 0) : 0; }, m0 = metal();
       for (var t = 0; t < 3.0; t += DT) {
         CORE.step(s, DT, { sources: [{ node: 'hot_leg', mdot: 37, h: hh }] });
         r = PZ.stepPressurizer(pz, s, DT, drv);
-        Q += (r.wall_kW || 0) * DT;
+        Q += (r.wall_kW || 0) * DT; air += r.ambient_loss_kW * DT;
         if (Math.abs(r.wall_kW || 0) > peak) peak = Math.abs(r.wall_kW || 0);
       }
-      return { Q: Q, peak: peak, dMetal: metal() - m0 };
+      return { Q: Q, air: air, peak: peak, dMetal: metal() - m0 };
     }
     var restored = PZ.migrateState(PZ.createPressurizer({ P: 15.41, dryWall: true }), 15.41);
     var fresh = PZ.createPressurizer({ P: 15.41 });
@@ -1088,9 +1129,9 @@ function runSuite(RD, rec, quiet) {
       'insurge (peak ' + wallAB.r.peak.toFixed(2) + ' kW) against ' + (-wallAB.f.Q).toFixed(2) +
       ' kJ for a freshly built vessel and ' + wallAB.d.Q.toFixed(2) + ' for one with no metal');
 
-  ckT('...and the metal gains exactly what the fluid gives it',
-      wallAB.f.dMetal > 1 && Math.abs(wallAB.f.dMetal + wallAB.f.Q) < 0.001,
-      'metal +' + wallAB.f.dMetal.toFixed(3) + ' kJ, fluid ' + wallAB.f.Q.toFixed(3) + ' kJ');
+  ckT('...and the metal gains exactly what the fluid gives it, less the heat lost outside',
+      wallAB.f.dMetal > 1 && Math.abs(wallAB.f.dMetal + wallAB.f.Q + wallAB.f.air) < 0.001,
+      'metal +' + wallAB.f.dMetal.toFixed(3) + ' kJ, fluid ' + wallAB.f.Q.toFixed(3) + ' kJ, outside ' + wallAB.f.air.toFixed(3) + ' kJ');
 
   /* THE SHELL STANDS IN SLICES (2026-12-23). A vessel 30 % full whose pressure is let down through the PORV: the
    * steel below the water boils it and follows saturation; the steel in the steam lags. One temperature for
@@ -1100,11 +1141,11 @@ function runSuite(RD, rec, quiet) {
       return pz.wall.C * pz.wall.T.reduce(function (a, b) { return a + b; }, 0); };
     var s = CORE.createSystem({ nodes: [{ id: 'hot_leg', V: 1.0, h: W.h_l(250, 15.41) }, { id: 'cold_leg', V: 1.0, h: W.h_l(240, 15.41) }],
                                 P: P, extraMass: PZ.extraMassFn(pz) });
-    var drv = { spray_manual: 0, heaters_manual: 0 }, m0 = stored(), Q = 0;
+    var drv = { spray_manual: 0, heaters_manual: 0 }, m0 = stored(), Q = 0;   /* Q: out of the steel, to the fluid and to the air */
     for (var i = 0; i < 600 / DT; i++) {
       CORE.step(s, DT, { sources: [] });
       r = PZ.stepPressurizer(pz, s, DT, i < 60 / DT ? Object.assign({ porv_manual: true }, drv) : drv);
-      Q += r.wall_kW * DT; if (i > 60 / DT) boil = Math.max(boil, r.boil_kgs);
+      Q += (r.wall_kW + r.ambient_loss_kW) * DT; if (i > 60 / DT) boil = Math.max(boil, r.boil_kgs);
     }
     var Ts = W.T_sat(s.P), w = pz.wall;
     /* then cold steel under steam: the film condenses, and the metal gains it */
@@ -1123,7 +1164,7 @@ function runSuite(RD, rec, quiet) {
       Math.abs(slab.low) < 8 && slab.top > 12 && slab.boil > 0.01,
       '20 to 30 % up: ' + (slab.low * 1.8).toFixed(0) + ' degF, top slice +' + (slab.top * 1.8).toFixed(0) + ' degF over saturation, boiling up to ' +
       slab.boil.toFixed(3) + ' kg/s, level ' + slab.lvl.toFixed(0) + ' %, ' + (slab.P * PSI).toFixed(0) + ' psia');
-  ckT('...and every kilojoule the steel lost is in the water or the steam', Math.abs(slab.err) < 0.01, slab.err.toFixed(4) + ' kJ');
+  ckT('...and every kilojoule the steel lost is in the water, the steam or the air outside', Math.abs(slab.err) < 0.01, slab.err.toFixed(4) + ' kJ');
   ckT('steam condenses on steel colder than itself, and the steel warms', slab.dTop > 0 && slab.lost > 0 && slab.kW < -100,
       (-slab.kW).toFixed(0) + ' kW, ' + slab.lost.toFixed(3) + ' kg in a step');
   ckT('a save with one wall temperature comes back in slices holding the same heat', slab.nb === PZ.WALL.bands && Math.abs(slab.mig) < 1e-6,
@@ -1502,6 +1543,12 @@ var PZSRC = fs.readFileSync(path.join(SRC, 'pwr2_pressurizer.js'), 'utf8').repla
 var MUTATIONS = [
   ['the steel beside the pool is inert again', 'fP = pool ? Math.max(0, hi - lo - fB - fT) : 0;', 'fP = 0;'],
   ['the whole shell sits in water (no slice sees steam)', 'fT = Math.max(0, hi - Math.max(lo, zStm))', 'fT = 0'],
+  ['the heat loss is reported and never taken (#855)', '(r - upO - qA) * dt / w.C', '(r - upO) * dt / w.C'],
+  ['the heat loss comes out of the inner steel', 'w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C; w.T[nb + i] += (r - upO - qA) * dt / w.C;',
+   'w.T[i] -= (qn[i] + qc[i] * cut + r + up + qA) * dt / w.C; w.T[nb + i] += (r - upO) * dt / w.C;'],
+  ['the heat loss ignores the air it is given', 'made, T_air) : 0;', 'made, AMBIENT.air_default_c) : 0;'],
+  ['the vessel loses nothing (#855 undone)', 'UA_kW_per_K: 0.0571', 'UA_kW_per_K: 0'],
+  ['the bypass spray runs without the pumps (#767)', 'pz.waterSolid || sys.pumpTripped === true ? 0 : SPRAY.max_kgs', 'pz.waterSolid ? 0 : SPRAY.max_kgs'],
   ['steam does not condense on cold steel, but the steel warms all the same', 'if (dmC > 0) { pz.m_stm -= dmC; addPool(pz, dmC, hf); }', ''],
   ['the steel gives heat to the water and keeps it', 'w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C;', 'w.T[i] -= (r + up) * dt / w.C;'],
   ['an old save keeps its one-temperature wall', 'else if (w.nb !== WALL.bands) pz.wall', 'else if (false) pz.wall'],
