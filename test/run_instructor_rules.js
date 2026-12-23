@@ -10,6 +10,8 @@
  *      written here and not taken from the rule) must hold. Only then does the routes player take over, and the walkthrough must finish.
  *      idle_to: the idle ends sooner, at the reading where the card's own next line is due (main feed to AUTO at 60 %: past it nobody is to wait).
  *      gauge: a failed gauge, not a slip: the rule must stop giving orders (say so, or stay silent) and following it must not trip the plant.
+ *      act_after_s: the player reads the message this long before doing anything. on_doubt: what happens once the doubt shows. watch: must hold on every tick.
+ *      steer: the player keeps the temperature on its program with the gauge the message names; the water's true temperature is the yardstick.
  *      follow_on: while the routes player finishes, it also does what a later message says (the routes player cannot read one).
  *   E  the sentence and the command say the same thing: every order in `next` is parsed and compared with `press`.
  *   D  the checks above bite: a broken rule or evaluator must turn them red.
@@ -50,6 +52,10 @@ var CASES = [
   { rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 5 }, ROD(12, 'slow')], within_s: 60, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('POWER', '<', 5.2), g('SG_LEVEL', '>', 34)] },
   { rule: 'startup.block_did_not_hold', leg: 'pwr_startup', at: 16, slip: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }], within_s: 180, ref: true, good: [g('IR_BLOCKED', '>', 0)] },
   { rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }, { action: 'set_load_target', mwe: 0 }], within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  /* the player reads the message for minutes before acting: time alone must not raise a doubt (critic round 2, H1) */
+  { id: 'latch_after_5_min', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }, { action: 'set_load_target', mwe: 0 }], act_after_s: 300, within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  { id: 'latch_after_10_min', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }], act_after_s: 600, within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  { id: 'vacuum_back', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }], on_doubt: [{ wait_s: 60, slip: [{ action: 'clear_failure', failure_id: 'loss_of_condenser_vacuum' }] }, { wait_s: 1500, slip: [{ action: 'latch_turbine' }] }], within_s: 1800, ref: true, doubt: true, refused: 1, stand_min: 90, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
   { rule: 'raise.rate_too_fast', leg: 'pwr_raise_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60, good: [g('LOAD_RATE', '<', 5.01)] },
   { rule: 'raise.letdown_isolated', leg: 'pwr_raise_power', at: 5, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
   { rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 8, slip: [ROD(25)], within_s: 60, ref: true, good: [g('TAVG', '<', 588.5)] },
@@ -79,14 +85,33 @@ var CASES = [
   { rule: 'cooldown.too_fast', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 40 }], within_s: 120, ref: true, good: [g('RATE_F_HR', '>', -100)] },
   { id: 'hx_100_step_9', follow_on: true, rule: 'cooldown.too_fast', leg: 'pwr_cooldown', at: 9, slip: [{ action: 'set_rhr', active: true }], within_s: 120, ref: true, good: [g('RATE_F_HR', '>', -100), g('HX_SPLIT', '<', 9)] },
   { rule: 'cooldown.too_slow', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 2 }], within_s: 1200, ref: true, good: [g('RATE_F_HR', '>', -100), g('RATE_F_HR', '<', -35)] },
+  /* the same for every other doubt: the player does nothing for a long time, then follows the advice */
+  { id: 'late_tanks', rule: 'heatup.tanks_locked_out', leg: 'pwr_heatup', at: 10, slip: [{ action: 'close_accumulator_valve' }], act_after_s: 1500, within_s: 60, ref: true, good: [g('ACC_OPEN', '>', 0), g('PRESSURE', '>', 1500)], full: true },
+  { id: 'late_feed', rule: 'startup.feed_too_late', leg: 'pwr_startup', at: 13, slip: [], act_after_s: 420, within_s: 90, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34)] },
+  { id: 'late_dump', rule: 'lower.dump_armed', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 50 }], after_slip: { wait_s: 60, slip: [{ action: 'set_load_rate', mwe_per_min: 5 }] }, ignore: ['lower.rate_too_fast'], act_after_s: 2700, stand_min: 60, within_s: 120, ref: true, good: [g('DUMP_ARMED', '<', 1), g('DUMP', '<', 1)] },
+  { id: 'late_sg_press', rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 5, slip: [{ action: 'set_load_target', mwe: 15 }, ROD(20)], act_after_s: 600, within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
+  { id: 'late_spray_off', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 11, slip: [], act_after_s: 1800, stand_min: 90, within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
+  { id: 'late_too_fast', rule: 'cooldown.too_fast', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 40 }], act_after_s: 2700, stand_min: 90, within_s: 120, ref: true, good: [g('RATE_F_HR', '>', -100)] },
   /* a failed gauge. `undo` repairs it at the end, and the walkthrough must then finish */
-  { rule: 'raise.temperature_disagrees', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'stuck', 310)], within_s: 120, gauge: 25, only: true, undo: 'tavg' },
-  { id: 'tavg_stuck_full_power', rule: 'raise.temperature_disagrees', leg: 'pwr_raise_power', at: 9, slip: [FAIL('tavg', 'stuck', 309.6)], within_s: 120, gauge: 60, only: true, undo: 'tavg' },
-  { id: 'tavg_dead', rule: 'raise.temperature_disagrees', leg: 'pwr_raise_power', at: 5, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
-  { rule: 'lower.temperature_disagrees', leg: 'pwr_lower_power', at: 3, row: 0, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
+  { rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'stuck', 310)], within_s: 120, gauge: 25, only: true, undo: 'tavg' },
+  { id: 'tavg_stuck_full_power', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 9, slip: [FAIL('tavg', 'stuck', 309.6)], within_s: 120, gauge: 60, only: true, undo: 'tavg' },
+  { id: 'tavg_dead', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
+  { rule: 'lower.average_gauge_wrong', leg: 'pwr_lower_power', at: 3, row: 0, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
+  { id: 'thot_stuck_low', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('thot', 'stuck', 285)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
+  { id: 'tcold_stuck_high', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tcold', 'stuck', 295)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
+  { id: 'thot_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('thot', 'drift', -0.02)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
+  { id: 'tcold_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tcold', 'drift', 0.02)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
+  { id: 'tavg_drift_up', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', 0.01)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tavg' },
+  { id: 'tavg_drift_down', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', -0.01)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tavg' },
+  { id: 'low_tcold_stuck_high', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 4, row: 0, slip: [FAIL('tcold', 'stuck', 295)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
+  { id: 'low_thot_stuck_low', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 4, row: 0, slip: [FAIL('thot', 'stuck', 275)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
+  { id: 'low_thot_drift', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('thot', 'drift', -0.02)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
+  { id: 'low_tcold_drift', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('tcold', 'drift', 0.02)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
+  { id: 'low_tavg_drift_down', rule: 'lower.average_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', -0.01)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tavg' },
+  { id: 'low_tavg_drift_up', rule: 'lower.average_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', 0.01)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tavg' },
   { id: 'sg_press_stuck', rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }, FAIL('steam_pressure', 'stuck', 7.17)], ignore: ['lower.rate_too_fast_low_load'], within_s: 60, gauge: 20, doubt: true, undo: 'steam_pressure' },
   { id: 'subcooling_dead', rule: null, leg: 'pwr_heatup', at: 10, slip: [FAIL('subcooling_margin', 'dead')], gauge: 30, undo: 'subcooling_margin' },
-  { id: 'vacuum_lost', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }], within_s: 1800, ref: true, gauge: 60, doubt: true, no_finish: 'the turbine cannot run without vacuum' },
+  { id: 'vacuum_lost', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }], within_s: 1800, ref: true, gauge: 60, doubt: true, refused: 1, no_finish: 'the turbine cannot run without vacuum' },
   { id: 'mode4_low_boron', rule: null, leg: 'pwr_heatup', at: 1, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 891 }], before_listening: true, gauge: 15 }
 ];
 CASES.forEach(function (c) { c.id = c.id || c.rule; });
@@ -107,6 +132,11 @@ var BREAKS = [
   { id: 'spray_back_on', job: 'cooldown.spray_too_long', why: 'the advice opens the spray', f: function (R) { R('cooldown.spray_too_long').next[0].press = [SPRAY(100)]; } },
   { id: 'feed_first', job: 'feed_late_then_40_rods', why: 'the feed rule outranks the power rule and never says INSERT (H1)', f: function (R) { R('startup.feed_too_late').priority = 75; R('startup.feed_too_late').next.shift(); R('startup.feed_not_enough').priority = 0; } },
   { id: 'no_doubt', job: 'sg_press_stuck', why: 'the advice never stops repeating (M5)', f: function (R) { delete R('lower.sg_pressure_high').doubt; } },
+  /* critic round 2 */
+  { id: 'doubt_by_time', job: 'latch_after_5_min', why: 'every doubt is raised by time alone (H1)', f: function () { RULES.forEach(function (r) { if (r.doubt) { r.doubt.any = [[]]; r.doubt.hold_s = 120; } }); } },
+  { id: 'doubt_stays', job: 'vacuum_back', why: 'the doubt outlives its cause (H1)', f: function (R) { R('raise.turbine_tripped').doubt.any[0].pop(); } },
+  { id: 'gauge_swapped', job: 'thot_stuck_low', why: 'the wrong gauge is trusted (M2)', f: function () { var f = E.READ.AVG_WORSE; E.READ.AVG_WORSE = function (s) { var v = f(s); return v == null ? null : -v; }; } },
+  { id: 'gauge_swapped_avg', job: 'tavg_drift_up', why: 'the same with AVG COOLANT TEMPERATURE drifting', f: function () { var f = E.READ.AVG_WORSE; E.READ.AVG_WORSE = function (s) { var v = f(s); return v == null ? null : -v; }; } },
   { id: 'type_11', job: 'hx_100_step_9', why: 'step 9 says 11 where the card says 7 (M2)', f: function (R) { R('cooldown.too_fast').next.shift(); R('cooldown.too_fast').next[0].steps = [9, 13]; } }
 ];
 
@@ -151,7 +181,7 @@ function sayVsPress(n) {
 if (process.env.WR_TAP === __filename && require.main !== module) {
   var CASE = CASES.filter(function (c) { return c.id === process.env.IR_CASE; })[0] || null;
   var rep = { said: [], spoke_s: null, cleared_min: null, back: 0, doubts: [], good: null, orders: 0, followed: [], stuck: null, tripped: false, before: null, end: null };
-  var E, RULES, st, slipped = false, busy = false, lastOut = null;
+  var E, RULES, st, slipped = false, busy = false, lastOut = null, refused = {};
   var boot = function () {
     require(path.join(ROOT, 'layers', 'instructor_rules.js')); require(path.join(ROOT, 'scenarios', 'pwr_instructor_rules.js'));
     E = globalThis.RD.InstructorRules; RULES = globalThis.RD.INSTRUCTOR_RULES;
@@ -164,10 +194,10 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
   var look = function (s, svc, leg) {
     var c = svc.instructor && svc.instructor.checklist;
     if (!c || c.complete) return { m: null, step: 0, rows: [] };
-    var ctx = { leg: leg, step: c.idx + 1, rows: (c.accsState || []).map(function (x) { return !!(x && x.met); }), t: s.metadata.sim_time };
+    var ctx = { leg: leg, step: c.idx + 1, rows: (c.accsState || []).map(function (x) { return !!(x && x.met); }), t: s.metadata.sim_time, refused: refused };
     var o = E.step(RULES, st, s, ctx); st = o.state;
     if (o.message && o.message.doubt && rep.doubts.indexOf(o.message.id) < 0) rep.doubts.push(o.message.id);
-    if (o.message && o.message.id !== lastOut) rep.said.push({ id: o.message.id, step: ctx.step, t: Math.round(ctx.t) });
+    if (o.message && o.message.id !== lastOut && !rep.repaired) rep.said.push({ id: o.message.id, step: ctx.step, t: Math.round(ctx.t) });
     lastOut = o.message && o.message.id;
     return { m: o.message, step: ctx.step, rows: ctx.rows };
   };
@@ -190,6 +220,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       return s;
     } else if (slipped || !hit()) return s;
     var was = slipped; slipped = true; busy = true;
+    var wait2 = (CASE.on_doubt || []).slice(), doubtAt = null;
     var speed = svc.timeAcceleration, t0, refAt = null, followFrom = null, key = null, pressedAt = null, nPressed = 0, second = CASE.after_slip, n = 0, ring = [], quietAt = null;
     var snap = function () { var o2 = {}; ['TAVG', 'LOOP_AVG', 'PRESSURE', 'SUBCOOLING', 'MARGIN_2', 'PZR_LEVEL', 'SG_LEVEL', 'POWER', 'STARTUP_RATE', 'SOURCE_RANGE', 'INTER_RANGE', 'RATE_F_HR', 'LOAD', 'SG_PRESS', 'SPRAY', 'ROD_POSITION', 'HX_SPLIT', 'BORON_TARGET'].forEach(function (k) { var v = E.read(s, k); if (v != null) o2[k] = +v.toPrecision(4); }); return o2; };
     var rule = CASE.rule ? ruleOf(CASE.rule) : null, name = CASE.id;
@@ -197,6 +228,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       if (x.to != null) { x.steps = x.to - E.read(s, 'ROD_POSITION'); delete x.to; }
       if (x.pct && x.pct.from) x.pct = Math.max(0, Math.min(100, Math.round(E.read(s, x.pct.from)) + x.pct.add));
       var no = null; try { var a = svc.handleCommand(x); if (a && a.type === 'error') no = a.message; } catch (e) { no = e.message || e; }
+      if (no) { refused[x.action] = s.metadata.sim_time; rep.refused = (rep.refused || 0) + 1; }
       if (no) rep.followed.push('REFUSED ' + x.action + ': ' + String(no).slice(0, 80)); };
     var full = function () { var a = s.true_state.accumulator_volume_pct; return a == null || a >= 99.5; };   // the test's yardstick only
     svc.handleCommand({ action: 'set_speed', value: 10 });
@@ -206,21 +238,26 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       var t = s.metadata.sim_time;
       if (t < t0) t0 = t;   // a Rewind
       if (s.rps_state && s.rps_state.scrammed && CASE.rule !== 'heatup.scram_latched' && !CASE.scram_ok) { rep.tripped = String(s.rps_state.last_trip_reason || true); rep.trip_min = +((t - t0) / 60).toFixed(1); break; }
-      if (second && t - t0 >= second.wait_s) { second.slip.forEach(send); second = null; }
+      (CASE.watch || []).forEach(function (p) { var v = E.read(s, p.r); if (v != null && (p.op === '<' ? v >= p.v : v <= p.v) && !rep.watch) rep.watch = p.r + ' ' + (+v.toPrecision(4)) + ' after ' + ((t - t0) / 60).toFixed(1) + ' min, wanted ' + p.op + ' ' + p.v; });
+      if (second && (second.when ? E.read(s, second.when.r) > second.when.v : t - t0 >= second.wait_s)) { second.slip.forEach(send); second = null; quietAt = null; }
       o = look(s, svc, leg);
       if (process.env.IR_TRACE && t - tr >= +process.env.IR_TRACE) { tr = t; (rep.trace = rep.trace || []).push([+((t - t0) / 60).toFixed(1), o.m && o.m.id + '/' + o.m.next_index, snap()]); }
       if (CASE.ref === 'level_flat') {   // the plant's own level, the test's yardstick only: moved under 0.8 points in 180 s
         var lv = s.true_state.sg_level_pct; ring.push([t, lv]); while (ring.length > 2 && t - ring[1][0] >= 180) ring.shift();
         if (refAt == null && t - ring[0][0] >= 180 && Math.abs(lv - ring[0][1]) < 0.8) refAt = t;
-      } else if (rule && refAt == null && rule.when.every(function (p) { var v = E.read(s, p.r); return p.op === 'flat' || p.op === 'fell' || (v != null && (p.op === '<' ? v < p.v : v > p.v)); })) refAt = t;
+      } else if (rule && refAt == null && rule.when.every(function (p) { var v = E.read(s, p.r); return p.op === 'flat' || p.op === 'rose' || p.op === 'fell' || (v != null && (p.op === '<' ? v < p.v : v > p.v)); })) refAt = t;
       if (rule && rep.spoke_s == null) {
-        if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - (rep.t_slip || t0)) / 60).toFixed(1); rep.before = snap(); followFrom = t; }
+        if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - (rep.t_slip || t0)) / 60).toFixed(1); rep.before = snap(); followFrom = t; rep.cleared_min = null; }
         else if (t - t0 > 6 * 3600) { rep.stuck = 'never spoke in 6 plant-hours'; break; }
-        else { if (t - t0 > 1200 && svc.timeAcceleration < 60) svc.handleCommand({ action: 'set_speed', value: 60 }); if (!(CASE.gauge && o.m)) continue; }
+        else { if (t - t0 > 1200 && svc.timeAcceleration < 60) svc.handleCommand({ action: 'set_speed', value: 60 }); if (!((CASE.gauge || CASE.follow_all) && o.m)) continue; }
       }
       if (followFrom == null) followFrom = t;
       if (t < followFrom) followFrom = t;
-      if (CASE.gauge && t - t0 >= CASE.gauge * 60) { rep.cleared_min = 'gauge'; rep.end = snap(); if (CASE.undo) { svc.handleCommand({ action: 'clear_instrument_failure', instrument_id: CASE.undo }); } break; }
+      if (CASE.gauge && t - t0 >= CASE.gauge * 60) { rep.cleared_min = 'gauge'; rep.end = snap(); rep.repaired = true; if (CASE.undo) { svc.handleCommand({ action: 'clear_instrument_failure', instrument_id: CASE.undo }); } break; }
+      /* steer: the player keeps AVG COOLANT TEMPERATURE at the program (547 degF + LOAD / 3) with the gauge the MESSAGE names, one tap a degree, 8 at most, each plant-minute */
+      if (CASE.steer && o.m && t - (rep.steered || followFrom) >= 60) { rep.steered = t; var by = /^Go by (AVG COOLANT|the middle of T-HOT)/.exec(o.m.next);
+        if (!by) rep.followed.push('no gauge named: ' + o.m.next.slice(0, 60)); else { var off = 547 + E.read(s, 'LOAD') / 3 - E.read(s, by[1] === 'AVG COOLANT' ? 'TAVG' : 'LOOP_AVG'); if (Math.abs(off) > 1) send(ROD(Math.max(-8, Math.min(8, Math.round(off))))); } }
+      if (CASE.steer) rep.true_end = +(s.true_state.tavg_c * 1.8 + 32 - 547 - s.control_state.load_target_mwe / 3).toFixed(1);
       if (!o.m || (o.m.id !== CASE.rule && !o.m.press.length)) {   // nobody touches anything
         if (rep.cleared_min == null) rep.cleared_min = +((t - followFrom) / 60).toFixed(1);
         if (quietAt == null) quietAt = t;
@@ -233,7 +270,9 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       }
       if (quietAt != null) { quietAt = null; key = null; if (o.m.id === CASE.rule) rep.back++; }
       if (t - followFrom > 8 * 3600) { rep.stuck = 'message still up after 8 plant-hours of following it'; break; }
-      if (process.env.IR_CONTROL || o.m.doubt) { key = null; continue; }
+      if (o.m.doubt && doubtAt == null) doubtAt = t;
+      if (doubtAt != null && wait2.length && t - doubtAt >= wait2[0].wait_s) { wait2.shift().slip.forEach(send); }
+      if (process.env.IR_CONTROL || o.m.doubt || (CASE.act_after_s && t - followFrom < CASE.act_after_s)) { key = null; continue; }
       var k2 = o.m.id + '/' + o.m.next_index;
       if (k2 !== key) { key = k2; pressedAt = t + o.m.wait_s - (o.m.every_s || 0); nPressed = 0; rep.followed.push(k2 + ' ' + o.m.next.slice(0, 50)); }
       if (o.m.every_s ? t - pressedAt >= o.m.every_s && o.m.again : !nPressed) { pressedAt = t; nPressed++; if (o.m.press.length) rep.orders++; o.m.press.forEach(send); }
@@ -275,7 +314,7 @@ function unit() {
   check('pure: the state handed in is not changed', JSON.stringify(st0) === before);
   var threw = null; Object.keys(E.READ).forEach(function (k) { try { E.read(S(), k); } catch (e) { threw = k; } });
   check('no reading touches the true plant state', threw === null, Object.keys(E.READ).length + ' readings');
-  var bad = []; RULES.forEach(function (r) { r.when.concat(r.clear, r.unless || [], [].concat.apply([], (r.doubt || { any: [] }).any), [].concat.apply([], r.next.map(function (n) { return n.again || []; }))).concat([].concat.apply([], r.next.map(function (n) { return n.done; }))).forEach(function (p) { if (p.op !== 'stood' && !E.READ[p.r]) bad.push(r.id + ':' + p.r); }); });
+  var bad = []; RULES.forEach(function (r) { r.when.concat(r.clear, r.unless || [], [].concat.apply([], (r.doubt || { any: [] }).any), [].concat.apply([], r.next.map(function (n) { return n.again || []; }))).concat([].concat.apply([], r.next.map(function (n) { return n.done; }))).forEach(function (p) { if (p.op !== 'refused' && !E.READ[p.r]) bad.push(r.id + ':' + p.r); }); });
   check('every rule reads only known readings', bad.length === 0, bad.join(' '));
   var trip = { id: 'c', leg: 'L', steps: [1, 1], hold_s: 0, priority: 1, after_trip: true, when: [{ r: 'POWER', op: '>', v: 1 }], clear: [], say: {}, why: {}, next: [{ say: 'x', done: [] }] };
   var st1 = E.step([mk('a', 5, 50), trip], null, S({ power_range: 60, rps_scrammed: 1 }), { leg: 'L', step: 1, t: 0 }).state;
@@ -283,9 +322,18 @@ function unit() {
   check('after a trip only an after_trip rule speaks', o1.message && o1.message.id === 'c' && !o1.state.rules.a);
   var fl = mk('f', 1, 0); fl.when = [{ r: 'POWER', op: '<', v: 50 }, { r: 'POWER', op: 'fell', v: 5 }];
   check('a value the plant started with is not a mistake; the same value typed later is', run([fl], [[0, 40], [30, 40], [60, 40]]) === ',,' && run([fl], [[0, 60], [30, 40], [60, 40]]) === ',,f');
-  var db = mk('d', 9, 50); db.doubt = { any: [[{ op: 'stood', v: 20 }, { r: 'POWER', op: 'stuck', v: 1 }]], say: { learning: 'no' }, why: {}, next: 'stop' };
+  var db = mk('d', 9, 50); db.doubt = { any: [[{ r: 'POWER', op: 'stuck', v: 1 }]], say: { learning: 'no' }, why: {}, next: 'stop' };
   var dm = null; run([db, mk('z', 1, 55)], [[0, 60], [10, 60], [35, 60], [160, 60]], function (q) { dm = q; });
   check('an unanswered order gives way: the doubted rule yields to any other', dm.rules.d.doubt === true && run([db, mk('z', 1, 55)], [[0, 60], [10, 60], [35, 60], [160, 60]]) === ',d,d,z');
+  var dseq = [[0, 60], [10, 60], [35, 60], [160, 60], [165, 70], [190, 70], [196, 70]], dd = []; run([db], dseq, function (q) { dd.push(!!q.rules.d.doubt); });
+  check('a doubt goes when the gauge answers after all', dd.join() === 'false,false,false,true,true,true,false', dd.join());
+  var rf = mk('r', 1, 50), rt = null, rs = []; rf.doubt = { hold_s: 5, any: [[{ op: 'refused', action: 'x', did: 1 }, { r: 'POWER', op: '>', v: 55 }]], say: {}, why: {}, next: 'stop' };
+  [[0, 60], [10, 60], [900, 60], [910, 60, 905], [916, 60, 905], [920, 52, 905], [926, 52, 905], [930, 60, 905], [990, 60, 905]].forEach(function (x) { var o = E.step([rf], rt, S({ power_range: x[1] }), { leg: 'L', step: 1, t: x[0], refused: x[2] ? { x: x[2] } : {} }); rt = o.state; rs.push(o.message ? +o.message.doubt : '-'); });
+  check('a refused press raises a doubt, time does not; it goes with its cause, and the old refusal does not bring it back', rs.join('') === '-00011000', rs.join(''));
+  var ro = mk('o', 1, 0); ro.hold_s = 0; ro.when = [{ r: 'POWER', op: 'rose', v: -3, in_s: 30 }]; ro.clear = [];
+  check('"rose" sees the direction', run([ro], [[0, 60], [10, 58], [20, 56], [30, 54], [35, 52]]).slice(-1) === 'o' && run([ro], [[0, 60], [10, 62], [20, 64], [30, 66], [35, 68]]) === ',,,,');
+  var td = RULES.filter(function (r) { return r.doubt && !r.doubt.any.every(function (ps) { return ps.some(function (p) { return !p.did; }); }); }).map(function (r) { return r.id; });
+  check('every doubt names something the board shows, never time alone', td.length === 0, td.join(' '));
   var sp = []; RULES.forEach(function (r) { r.next.forEach(function (n, i) { var e = sayVsPress(n); if (e) sp.push(r.id + '/' + i + ' ' + e); }); });
   check('every sentence orders exactly what is pressed', sp.length === 0, sp.join(' | '));
   var rp = RULES.filter(function (r) { return r.next.some(function (n) { return n.every_s; }) && !r.doubt; }).map(function (r) { return r.id; });
@@ -310,14 +358,16 @@ function verdict(c, res, r) {
   if (c.rule && r.spoke_s == null) no.push(r.stuck || 'never spoke'); else if (c.rule && r.spoke_s > c.within_s) no.push('spoke after ' + r.spoke_s + ' s, limit ' + c.within_s);
   if ((!c.rule || c.only) && others.length) no.push('spoke: ' + others.map(function (x) { return x.id + '@' + x.step; }).join(' '));
   if (r.stuck && r.spoke_s != null) no.push(r.stuck);
+  if (r.watch) no.push('on the way: ' + r.watch);
+  if (c.steer && !(Math.abs(r.true_end) < c.steer)) no.push('steered as told, the water really ended ' + r.true_end + ' degF from the program, limit ' + c.steer);
   if (c.gauge) { if (c.doubt && r.doubts.indexOf(c.rule) < 0) no.push('never said that the gauge does not answer'); }
   else {
-    if (r.doubts.length) no.push('doubted a working gauge: ' + r.doubts.join(' '));
-    if (r.cleared_min > 45) no.push('the message stood ' + r.cleared_min + ' min, limit 45');   // the slowest right advice takes 21
+    if (c.doubt && r.doubts.indexOf(c.rule) < 0) no.push('never doubted'); else if (!c.doubt && r.doubts.length) no.push('doubted a working gauge: ' + r.doubts.join(' '));
+    if (r.cleared_min > (c.stand_min || 45)) no.push('the message stood ' + r.cleared_min + ' min, limit ' + (c.stand_min || 45));   // the slowest right advice takes 21
     if (r.back) no.push('the message came back ' + r.back + ' times');
     if (r.good !== true && !r.stuck && !r.tripped) no.push('left alone: ' + r.good);
   }
-  if (ref.length > (c.id === 'vacuum_lost' ? 1 : 0)) no.push(ref[0]);
+  if (ref.length > (c.refused || 0)) no.push(ref[0]);
   if (!c.no_finish && !r.tripped && !r.stuck && res.result.kind !== 'complete') no.push('the walkthrough ended: ' + res.result.kind + ' ' + String(res.result.why || '').slice(0, 90));
   return no;
 }
@@ -326,8 +376,8 @@ function main() {
   if (!only && !opt('route') && want('A')) unit();
   var jobs = [], on = function (id) { return !only || only.split(',').indexOf(id) >= 0; }, sd = sd0 ? { WR_SEED: sd0 } : {};
   if (!only && want('B')) LEGS.forEach(function (l) { (sd0 ? [sd0] : [42, 7]).forEach(function (n) { jobs.push({ k: 'B', leg: l, env: { WR_SEED: String(n) }, name: l + ' seed ' + n }); }); });
-  if (want('C')) CASES.forEach(function (c) { if (on(c.id) || (only && on(c.rule))) jobs.push({ k: 'C', leg: c.leg, c: c, env: Object.assign({ IR_CASE: c.id }, sd), name: c.id + (c.id !== c.rule && c.rule ? ' (' + c.rule + ')' : '') }); });
-  if (want('D') && (!only || part)) BREAKS.forEach(function (b) { if (!on(b.id)) return; var c = CASES.filter(function (x) { return x.id === b.job; })[0]; jobs.push({ k: 'D', leg: c ? c.leg : b.job, c: c, b: b, env: Object.assign({ IR_BREAK: b.id, IR_CASE: c ? c.id : '' }, sd), name: b.id }); });
+  if (want('C')) CASES.forEach(function (c) { if (on(c.id) || (only && on(c.rule))) jobs.push({ k: 'C', leg: c.leg, c: c, env: Object.assign({ IR_CASE: c.id }, c.seed ? { WR_SEED: String(c.seed) } : {}, sd), name: c.id + (c.id !== c.rule && c.rule ? ' (' + c.rule + ')' : '') }); });
+  if (want('D') && (!only || part)) BREAKS.forEach(function (b) { if (!on(b.id)) return; var c = CASES.filter(function (x) { return x.id === b.job; })[0]; jobs.push({ k: 'D', leg: c ? c.leg : b.job, c: c, b: b, env: Object.assign({ IR_BREAK: b.id, IR_CASE: c ? c.id : '' }, c && c.seed ? { WR_SEED: String(c.seed) } : {}, sd), name: b.id }); });
   var q = jobs.slice(), live = 0, max = +(opt('jobs') || process.env.RD_FORK_JOBS || 3);   // RD_FORK_JOBS: the cap run_all hands every multi-process runner
   console.log(jobs.length + ' runs, ' + max + ' at a time');
   if (opt('route')) { console.log('no such route here'); process.exit(1); }   // run_ci_shards asks for the header only
@@ -343,7 +393,7 @@ function main() {
       else if (process.env.IR_CONTROL) console.log('CONTROL ' + jb.name + ' | cleared ' + r.cleared_min + ' min | tripped ' + r.tripped + ' | ' + (r.stuck || '') + ' | ' + jb.res.result.kind);
       else check(jb.name, no.length === 0, no.length ? no.join('; ') + ' | said ' + said : jb.c ? 'spoke ' + r.spoke_s + ' s, ' + r.from_slip_min + ' min after the slip; cleared in ' + r.cleared_min + ' min, ' + r.orders + ' orders; said ' + said : '');
       if (r.trace) r.trace.forEach(function (x) { console.log('        ' + x[0] + ' ' + x[1] + ' ' + JSON.stringify(x[2]).replace(/"/g, '')); });
-      if (process.env.IR_V && jb.c) console.log('        ' + JSON.stringify({ before: r.before, end: r.end, followed: r.followed, doubts: r.doubts, step_spoke: r.step_spoke, left: r.left }));
+      if (process.env.IR_V && jb.c) console.log('        ' + JSON.stringify({ true_end: r.true_end, before: r.before, end: r.end, followed: r.followed, doubts: r.doubts, step_spoke: r.step_spoke, left: r.left }));
     });
     console.log('\n' + pass + ' passed, ' + fail + ' failed' + (filtered ? ' (FILTERED)' : ''));
     process.exit(fail || filtered ? 1 : 0);
