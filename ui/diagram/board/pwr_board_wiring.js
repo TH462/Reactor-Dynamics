@@ -317,6 +317,18 @@
   // one step the filter is bypassed, so a scram, a trip or a break reads instantly — which
   // is also what a real meter does, since its damping is small against a step that size.
   var DAMP_STEP_SIGMA = 6;
+  /* ADAPTIVE (owner, 2026-12-22, "Yes" to replacing the fixed filter): heavy while a reading is steady, light as soon as it moves.
+   * The gap between instrument and drawn value is averaged over 1 s; noise averages out, a real change does not. As that average grows
+   * past DAMP_GAP_SIGMA of the instrument's noise, the time constant falls from DAMP_STEADY x its table value. An indication with no
+   * noise of its own (subcooling, derived) has nothing to judge the gap by and keeps the fixed time constant, and so does SG level: its
+   * wobble is the boiling, not the sensor, and the adaptive filter followed it (MEASURED at full power: 0.31 % rms against 0.28). */
+  var DAMP_STEADY = 2.5, DAMP_GAP_TAU = 1, DAMP_GAP_SIGMA = 0.6, DAMP_GAP_GAIN = 4;
+  function _dampTau(k, gap) {
+    var n = ((_CFG.instruments || {})[k] || {}).noise;
+    if (!(n > 0) || k === 'sg_level') return DISPLAY_DAMP[k];
+    var z = gap / (n * DAMP_GAP_SIGMA);
+    return DISPLAY_DAMP[k] * DAMP_STEADY / (1 + DAMP_GAP_GAIN * z * z);
+  }
   function _dampSigma(id) {
     var spec = (_CFG.instruments || {})[id];
     if (!spec) return 0;
@@ -325,7 +337,7 @@
     var r = spec.range;
     return (r && isFinite(r[1] - r[0])) ? (r[1] - r[0]) * 0.002 : 0;
   }
-  var _damp = { t: null, vals: {}, snap: null, out: null };
+  var _damp = { t: null, vals: {}, gap: {}, snap: null, out: null };
   /* tile id -> its reading function, perturbed by readoutDeps like a VALUES formatter. Declared up here because
    * tile() is first called while the VALUES table builds, long before its own definition site runs. */
   var TILE_READ = {};
@@ -341,15 +353,16 @@
     for (k in raw) out[k] = raw[k];
     for (k in DISPLAY_DAMP) {
       var v = raw[k];
-      if (v == null || typeof v !== 'number' || !isFinite(v)) { delete _damp.vals[k]; continue; }
+      if (v == null || typeof v !== 'number' || !isFinite(v)) { delete _damp.vals[k]; delete _damp.gap[k]; continue; }
       var prev = _damp.vals[k];
-      if (reseed || prev == null) { _damp.vals[k] = v; out[k] = v; continue; }
+      if (reseed || prev == null) { _damp.vals[k] = v; _damp.gap[k] = 0; out[k] = v; continue; }
       var sig = _dampSigma(k);
-      if (sig > 0 && Math.abs(v - prev) > DAMP_STEP_SIGMA * sig) { _damp.vals[k] = v; out[k] = v; continue; }
+      if (sig > 0 && Math.abs(v - prev) > DAMP_STEP_SIGMA * sig) { _damp.vals[k] = v; _damp.gap[k] = 0; out[k] = v; continue; }
       if (dt > 0) {
         // dt is SIM time, so under time acceleration a = dt/(tau+dt) → 1 and the indicator
         // settles the way a real one does when you look away for a minute.
-        prev += (v - prev) * (dt / (DISPLAY_DAMP[k] + dt));
+        var g = _damp.gap[k] || 0; g += (v - prev - g) * (dt / (DAMP_GAP_TAU + dt)); _damp.gap[k] = g;
+        prev += (v - prev) * (dt / (_dampTau(k, g) + dt));
         _damp.vals[k] = prev;
       }
       out[k] = prev;
@@ -6258,6 +6271,7 @@
     /* For the gates: the reading map for a snapshot, and one instrument's measured dependents
      * (`raw` = before the declared exclusions). */
     readoutAlarms: function (s) { return readoutAlarms(s); },
+    dampedInstruments: function (s) { return IN(s); },   // what the board draws, for the smoothing checks
     readoutDeps: function (inst, s, raw) { return readoutDeps(inst, s, raw); },
     alarmReadoutExclude: function () { return ALARM_READOUT_EXCLUDE; },
     valueCue: function (item, s) {

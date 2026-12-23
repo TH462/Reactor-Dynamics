@@ -2364,9 +2364,16 @@
   // formatter, so a value can never disagree with its trace. Reads the side the row IS: the
   // channel for an instrument, the demand for a commanded position, truth only when the
   // series has nothing else (the RBMK/BWR list-everything case).
+  /* The instruments as the PWR board DRAWS them (its display smoothing), so a number here moves and reads as the board's does (owner,
+   * 2026-12-22). The chart's lines keep the raw channel and their own centred average. The filter walks one snapshot at a time:
+   * only the live one is asked for, any other (a rewind preview) reads raw. */
+  function drawnInstruments(snap) {
+    var D = RD.PwrBoardDriver;
+    return (ui.plant === 'pwr' && snap === latest && D && D.dampedInstruments) ? D.dampedInstruments(snap) : snap.instruments;
+  }
   function seriesLive(s, snap) {
     try {
-      if (s.get && snap.instruments) return s.fmt(s.get(snap.instruments));
+      if (s.get && snap.instruments) return s.fmt(s.get(drawnInstruments(snap)));
       if (s.ctl && snap.control_state) return s.fmt(s.ctl(snap.control_state, setpointsOf(snap)));
       if (s.tru && snap.true_state) return s.fmt(s.tru(snap.true_state));
     } catch (e) { /* a channel this plant does not publish */ }
@@ -10057,7 +10064,9 @@
       // A demoted 'both' channel keeps BOTH figures. It is the same pinned channel in a
       // different rendering, so dropping the second side here would silently answer the
       // player's comparison with one number the moment the stack ran out of lanes.
-      numRows.push({ ser: ser, val: seriesVal(ser, last, sideSolid(sd)),
+      var nv = seriesVal(ser, last, sideSolid(sd));
+      if (nv != null && ser.get && sideSolid(sd) !== 'phys' && latest && latest.instruments) { var dv = ser.get(drawnInstruments(latest)); if (dv != null && isFinite(dv)) nv = dv; }
+      numRows.push({ ser: ser, val: nv,
                      dval: dsd ? seriesVal(ser, last, dsd) : null, hot: seriesAlarmed(ser) });
     });
     // Rewind-pick mode: mark every checkpoint inside the window as a jump target. FULL
