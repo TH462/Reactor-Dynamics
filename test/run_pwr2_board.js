@@ -3077,7 +3077,11 @@ var MUTS = [
   ['the relief and safety valve inlets are always steam (critic M1, 2026-12-22)', WIRING_PATH, WSRC,
    "p.contents = PIPE_PHASE[inPipe](s);", "p.contents = 'steam';"],
   ['the relief and safety valve outlets are always steam (critic M1, 2026-12-22)', WIRING_PATH, WSRC,
-   "p.outContents = PIPE_PHASE[outPipe](s);", "p.outContents = 'steam';"]
+   "p.outContents = PIPE_PHASE[outPipe](s);", "p.outContents = 'steam';"],
+  ['the coolant pump bubbles are not held between onset and 3 % (critic LOW 1, 2026-12-22)', WIRING_PATH, WSRC,
+   "|| (rcpBub && cf >= 0.03) ? 1 : 0;", "? 1 : 0;"],
+  ['the condensate pump bubbles start at 7 % hotwell instead of 5 % (critic LOW 1, 2026-12-22)', WIRING_PATH, WSRC,
+   "under(5, 1) ? 1 : 0;", "under(7, 1) ? 1 : 0;"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an
