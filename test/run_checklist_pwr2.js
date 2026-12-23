@@ -5926,6 +5926,41 @@ if (RUN_B) {
        'at 14 s ' + JSON.stringify(mid) + '; at 31 s ' + JSON.stringify(mx.prog));
   })();
 }
+/* 2mor — A TICKED RATE ROW LETS GO AT ITS OWN WIDER EDGE (#969). The shipped `pwr_startup` 11b through the live `_gradeAccs`, at a broadcast each
+ * half plant-second: ticked at +0.020 after its rods-still wait, then the reading held past the +/-0.025 tick band.
+ * INJECTION-PROVEN: `release_tol` deleted from the row -> 2mor.1 red; `release_tol` 0.045 -> 9 -> 2mor.2 red; the row's `still_s` deleted -> 2mor.3
+ * red; the widened band used before the tick (`ax.met &&` dropped in _gradeAccs) -> 2mor.4 red. */
+if (RUN_B) {
+  (function () {
+    var st = (RD.MANUAL_PROCEDURES.pwr2 || []).filter(function (p) { return p.id === 'pwr_startup'; })[0].steps[10], j = st.accs.findIndex(function (e) { return e.p === 'startup_rate_dpm'; });
+    function rider() {
+      var inst = new RD.InstructorLayer(), h = {}, t = 0, only = { accs: [st.accs[j]] };
+      return function (secs, v, bank) { var m = false, off = 0;
+        for (var i = 0; i < secs * 2; i++) { t += 0.5;
+          inst._gradeAccs(h, only, { metadata: { sim_time: t }, instruments: { startup_rate: v }, true_state: { startup_rate_dpm: v, control_bank_steps: bank }, control_state: { rod_groups: [{ id: 'control_rods', steps: bank }] } });
+          m = h.accsState[0].met; if (!m) off++; }
+        return { met: m, off: off }; };
+    }
+    var a = rider(), a1 = a(130, 0.020, 493), a2 = a(60, 0.035, 493);
+    ck('2mor.1 startup 11b, ticked at +0.020, stays ticked while the reading sits at +0.035 with the rods still', a1.met && a2.met && a2.off === 0, JSON.stringify([a1, a2]));
+    var a3 = a(10, 0.055, 493);
+    ck('2mor.2 ...and un-ticks when the reactor is truly drifting away (+0.055 for 10 plant-s)', !a3.met, JSON.stringify(a3));
+    var b = rider(), b1 = b(130, 0.020, 493), b2 = b(5, 0.035, 494);
+    ck('2mor.3 ...and when a rod moves, whatever the reading', b1.met && !b2.met, JSON.stringify([b1, b2]));
+    var c = rider(), c1 = c(200, 0.035, 493);
+    /* 2mor.5: ACROSS A SAVE/LOAD (critic round 1 L1). INJECTIONS: code 5 dropped from accsRelief -> red; the served-wait seed dropped in _gradeAccs -> red. */
+    var IL = RD.InstructorLayer, IA = Object.create(IL.prototype), stL = { accs: [st.accs[j]] }, tL = 0;
+    function rideL(h, secs, v, bank) { var off = 0; for (var i = 0; i < secs * 2; i++) { tL += 0.5;
+      IA._gradeAccs(h, stL, { metadata: { sim_time: tL }, instruments: { startup_rate: v }, true_state: { startup_rate_dpm: v, control_bank_steps: bank }, control_state: { rod_groups: [{ id: 'control_rods', steps: bank }] } }); if (!h.accsState[0].met) off++; } return off; }
+    function load(h, rel) { return { accsState: h.accsState.map(function (x, i) { return IL.reliefState(x.met, rel, i); }) }; }
+    var d = {}; rideL(d, 130, 0.020, 493); rideL(d, 10, 0.035, 493);
+    var relD = JSON.parse(JSON.stringify(IL.accsRelief(d.accsState))), dn = load(d, relD), dm = load(d, relD), dold = load(d, null);
+    var offN = rideL(dn, 60, 0.035, 493); rideL(dm, 5, 0.020, 493); rideL(dm, 5, 0.020, 494); rideL(dold, 5, 0.035, 493); var oldOff = !dold.accsState[0].met; rideL(dold, 130, 0.020, 493);
+    ck('2mor.5 a save/load keeps the ticked row under its own release edge, a rod move after the load still un-ticks it, and an older save loads and ticks again',
+       offN === 0 && dn.accsState[0].met && !dm.accsState[0].met && oldOff && dold.accsState[0].met, JSON.stringify({ rel: relD, offN: offN, moved: dm.accsState[0].met, oldOff: oldOff, oldAgain: dold.accsState[0].met }));
+    ck('2mor.4 ...and +0.035 never ticks it in the first place', !c1.met, JSON.stringify(c1));
+  })();
+}
 /* 2mp — A HOLD SURVIVES READOUT NOISE, NOT LEAVING THE BAND (2026-12-19-develop-b). `InstructorLayer.applyHold` forgives an
  * out-of-band spell of HOLD_GRACE_S plant-seconds or less once its count runs, restarts it past the grace, and still
  * needs an in-band reading to start the count and to tick it. Before this ONE reading restarted a 120 s hold: ΔREF's
@@ -6648,17 +6683,17 @@ if (RUN_B) {
       if (!e.p) bad.push(p.id + ' ' + (si + 1) + ' accs[' + j + '] (overtaken on a cmd row)');
     }); }); });
     ck('2ar.6 every row-level overtaken is a legal threshold with a label the card can say; raise power 4 carries one on its relation row, after the OUTPUT row, with the chart pair TAVG / TREF',
-       bad.length === 0 && !!row && s4.accs.indexOf(row) === 3 && !row.cont && row.overtaken.op === '>=' && row.op === 'moves' && row.dir === 'down' && !!row.with && row.with.p === 'load_target_mwe' &&
+       bad.length === 0 && !!row && s4.accs.indexOf(row) === 4 && !row.cont && row.overtaken.op === '>=' && row.op === 'moves' && row.dir === 'down' && !!row.with && row.with.p === 'load_target_mwe' &&
        JSON.stringify(s4.pair) === '["tavg","tref"]',
        bad.length ? 'ILLEGAL: ' + bad.join('; ') : 'legal; raise power 4 row at accs[' + (s4 && row ? s4.accs.indexOf(row) : '-') + ']');
     /* --- the REPLAY grades it the same way: raise power 1-4 with the stage-4 pull made 60 steps at once (the
      * routes gate's overpull_60), with and without the row's `overtaken` (the control leg) --- */
     function rep(keepOt) {
       var pr = JSON.parse(JSON.stringify(rp)); pr.steps = pr.steps.slice(0, 4); delete pr.next;
-      pr.steps[3].replay_then = { after_acc: 1, cmd: { action: 'rod_nudge', group_id: 'control', steps: 60, speed: 'normal' } };   /* develop-l: the card's fixed pull is gone; the mistake is planted here */
-      if (!keepOt) delete pr.steps[3].accs[3].overtaken;
+      pr.steps[3].replay_then = { after_acc: 2, cmd: { action: 'rod_nudge', group_id: 'control', steps: 60, speed: 'normal' } };   /* develop-l: the card's fixed pull is gone; the mistake is planted here */
+      if (!keepOt) delete pr.steps[3].accs[4].overtaken;
       var r = RD.ProceduresHarness.runProcedure('pwr2', pr, { seed: 42 });
-      var c = (r.checks || []).filter(function (x) { return /^step 4 accs\[3\] tavg_tref_dev_c/.test(x.d); })[0];
+      var c = (r.checks || []).filter(function (x) { return /^step 4 accs\[4\] tavg_tref_dev_c/.test(x.d); })[0];
       var o = (r.checks || []).filter(function (x) { return /^step 4 ordered accs/.test(x.d); })[0];
       return { row: c ? c.pass : null, obs: c ? String(c.obs) : 'no row check', ord: o ? o.obs : '-' };
     }

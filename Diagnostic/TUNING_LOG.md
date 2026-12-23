@@ -29,6 +29,39 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-h (lane/words2, #969: the first-time player's defects)
+
+- **Raise power 4's swing is the dilution, not the tap rule; fewer taps and longer waits make it worse.** MEASURED, typical route, seeds 42 / 7, ΔREF from the 15 MW row's opening to its tick, then the 30 MW stage:
+
+  | rule | 15 MW swing, °F (°C) | min | 30 MW swing, °F (°C) | min |
+  |---|---|---|---|---|
+  | shipped: a tap a degree, to 8, each plant-minute | −10.1 to +9.8 (−5.6 to +5.4) | 8.6 / 8.8 | −15.1 to +11.2 (−8.4 to +6.2) | 12.3 |
+  | to 4 taps | −11.7 to +9.1 (−6.5 to +5.1) | 11.9 | −19.2 to +16.3 (−10.7 to +9.1) | 19.1 |
+  | a tap per 2 °F | −11.7 to +11.6 (−6.5 to +6.4) | 31.4 | −16.7 to +6.6 (−9.3 to +3.7) | 10.5 |
+  | 90 s wait | −10.1 to +9.8 (−5.6 to +5.4) | 10.8 / 11.5 | −19.7 to +14.7 (−10.9 to +8.2) | 15.7 |
+  | 120 s wait | −10.1 to +13.4 (−5.6 to +7.4) | 34 | −17.4 to +4.9 (−9.7 to +2.7) | 8.6 |
+  | to 4 WITHDRAW, 8 INSERT | −11.7 to +8.3 (−6.5 to +4.6) | 9.0 | −18.4 to +10.8 (−10.2 to +6.0) | 12.6 |
+  | 2 INSERT a degree (to 10), rods left when already returning | −10.1 to +6.2 (−5.6 to +3.4) | 7.2 / 12.1 | −15.6 to +9.1 (−8.7 to +5.1) | 12.0 / 14.5 |
+
+  The rule stays; the notes now state the swing and its time. The last row is the only better one, and it needs two extra conditions in a 40-word line. The stage's rods are 53 steps out and 82 in: the boron is what drives it.
+- **Startup 11b flickered on noise.** Continue held 40 plant-min after the tick, 8 typical seeds and 4 mistake routes: sigma 0.004 DPM; seed 7 sat at +0.0205, read to +0.033 and un-ticked with the rods still. All ten typical legs with Continue held 5 plant-min, seeds 42 / 7: the only other `~` row that lets go is lower power 5's temperature rate, where the plant really is moving. Hence a per-row field; a general release would re-open #683.
+- **TRAP: "at the active step" asked for both edges of the view.** The step starts 42 px down the panel, so a reader who scrolled to the top read as gone, and the live row was not followed again in that step.
+- **CONTROL ROD POSITION on entry to raise power 6: 479 to 491 of 627 on 20 routes** ("near the top" is step 8's 594). Startup 6's prediction: +4 to +18 steps high on 26 of 28 routes, low on two (−0.7, and −15 on `double_plot`); the player's read 4 low.
+- **Critic round 1: raise power 4's times were read off the leg played alone.** After the startup leg the swing is different. MEASURED minutes to settle, ΔREF range:
+
+  | route | 15 MW, min | °F (°C) | 30 MW, min | °F (°C) |
+  |---|---|---|---|---|
+  | alone, seeds 42 / 7 | 8.6 / 8.8 | −10.1 to +9.8 (−5.6 to +5.4) | 12.3 / 12.3 | −15.0 to +11.2 (−8.3 to +6.2) |
+  | chained, seeds 42 / 7 / 123 | 19.7 / 20.0 / 8.3 | −9.1 to +8.2 (−5.1 to +4.6) | 10.0 / 9.8 / 10.9 | −12.7 to +12.6 (−7.1 to +7.0) |
+  | first taps 5 min late, seeds 42 / 7 | 27.8 / 16.4 | −14.5 to +8.3 (−8.1 to +4.6) | 7.9 / 10.0 | −23.2 to +10.2 (−12.9 to +5.7) |
+  | 14 more mistake rides | 4.8 to 17.7 | up to +19.8 (+11.0) | 8.7 to 12.3 | up to +13.6 (+7.6) |
+
+  "Longer waits make it swing further" is gone, and "take longer" does not replace it: at a 120 s wait the 30 MW stage took 8.6 min against 12.3.
+- **TRAP: a mouse at rest is not always a player who stopped reading.** The 5 s rest rule pulled a player who had scrolled down to read from 1343 to 537 px when a row ticked. Their own scroll now holds the panel until the pointer leaves it, the step changes, or the live row is back in view.
+- **The wider release edge did not survive a load:** the row un-ticked on the first grading and, at +0.035 DPM, never ticked again. `accs_relief` code 5 keeps it; older saves load as before.
+- **Not a defect: the low-low steam generator level trip on entering SG level step 5.** It comes from holding Continue on step 4 for 5 plant-minutes with feed in MAN. Step 4 says to go straight on, and that the reactor trips about 6 plant-minutes after the load change (MEASURED 6.1, seeds 42 / 7).
+- **Open, not fixed: startup step 12 says nothing about steam generator level.** Holding every startup Continue for 20 plant-minutes (seed 7) tripped there on low-low level at 295 plant-minutes, 3.1 after the step's last row ticked. Only the two level alarms warn; step 13's "Auxiliary feed can supply the steam generator only up to about 1 % power" is on the next card.
+
 ## Session log — 2026-12-22-develop-g (lane/words, #969: the ten walkthroughs in plain language)
 
 - **419 lines reworded, no number changed.** A script compared the figures in every line before and after; the ones added repeat a figure the same step already carried. Rules and approved pairs: `CHECKLIST_WRITING_GUIDE.md` §5 W8.
