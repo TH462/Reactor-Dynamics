@@ -3,10 +3,17 @@
 .scanline.lesson { height: 26px; align-items: center; padding: 0 3px 0 8px; line-height: 1; }
 .scanline.lesson > .scanline-tag, .scanline.lesson > .scanline-body, .scanline.lesson > .scan-exp { display: none; }
 .scanline.lesson > .lsn-tag { display: block; flex: 0 0 auto; font-size: 10px; letter-spacing: .1em; color: var(--text-2); }
-.scanline.lesson > .lsn-line { display: block; flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: #fff; line-height: 20px;
+.scanline.lesson > .lsn-line { display: block; flex: 0 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: #fff; line-height: 20px;
   white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
-.scanline.lesson > .lsn-key:not([hidden]) { display: block; flex: 0 0 auto; height: 20px; padding: 0 9px; font-size: 12px; line-height: 18px; white-space: nowrap; }
-.scanline.lesson > .lsn-choices:not(:empty) { display: flex; flex: 0 0 auto; gap: 5px; }
+/* two rows, for a font or a window where the widest line and its key do not fit in one (fitBar): for the whole lesson, never line by line */
+.scanline.lesson.lsn-tall { height: 42px; }
+.scanline.lesson.lsn-tall > .lsn-line { white-space: normal; line-height: 17px; }
+/* the second row comes out of the chart row, so the board keeps its size */
+.app.pwr-synoptic .plant-area > .scanline.lesson.lsn-tall + .bottom-row { flex-basis: calc(var(--bottomrow-h) - 16px); }
+/* The key stands right after the line, and again under the same line on the Instructor tab. Go on is white, so it is not taken for Show me. */
+.scanline.lesson > .lsn-key:not([hidden]) { display: block; flex: 0 0 auto; margin-left: 10px; height: 22px; padding: 0 16px; font-size: 13px; line-height: 20px; white-space: nowrap; }
+.lsn-key[data-lsn-key="go"], .lsn-key[data-lsn-key="go"]:hover { background: #fff; border-color: #fff; color: #0b0e13; font-weight: 700; }
+.scanline.lesson > .lsn-choices:not(:empty) { display: flex; flex: 0 0 auto; gap: 5px; margin-left: 10px; }
 .lsn-choice { height: 20px; padding: 0 9px; font-size: 12px; line-height: 18px; white-space: nowrap; }
 .lsn-line.lsn-flash { animation: lsn-blink .5s ease-out 1; }
 @keyframes lsn-blink { from { background: #ffffff55; } }
@@ -19,6 +26,7 @@
 .lsn-hit:hover { background: rgba(255, 255, 255, .09); }
 .lsn-hit:focus-visible { outline: 4px solid #fff; outline-offset: 1px; }
 .lsn-nudge .lsn-hit, .lsn-nudge .lsn-out { animation: lsn-nudge 1.2s ease-in-out 1; }
+.lsn-out.lsn-shown { border-width: 4px; animation: lsn-nudge 1.2s ease-in-out 3; }
 @keyframes lsn-nudge { 50% { box-shadow: 0 0 0 4px #fff; } }
 
 .lsn-name { position: absolute; transform: translateX(-50%); padding: 0 4px; border-radius: 3px; background: #0b0e13e6; color: #fff;
@@ -32,6 +40,13 @@
 .lsn-title { font-size: 18px; font-weight: 700; color: #fff; margin: 3px 0 2px; }
 .lsn-q { font-size: 14px; color: var(--text); padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
 .lsn-now { height: 58px; overflow: auto; font-size: 14px; font-weight: 600; line-height: 19px; color: #fff; padding-left: 10px; border-left: 3px solid #fff; }
+/* its height is kept while it is empty */
+.lsn-act { height: 34px; margin-top: 10px; display: flex; gap: 6px; }
+.lsn-act .lsn-choices { display: contents; }
+.lsn-act .lsn-key:not([hidden]) { display: block; }
+.lsn-act .btn { height: 34px; min-width: 76px; padding: 0 12px; font-size: 14px; line-height: 20px; }
+.lsn-act .lsn-key { min-width: 120px; }
+.lsn-foot { padding-top: 8px; margin-top: 6px; border-top: 1px solid var(--border); }
 .lsn-more { height: 112px; overflow: auto; margin: 8px 0; font-size: 13px; line-height: 18px; color: var(--text); }
 .lsn-end { display: flex; flex-wrap: wrap; gap: 6px; }
 .lsn-end:focus { outline: none; }
@@ -40,16 +55,15 @@
 .lsn-under b { color: var(--text); }
 .lsn-pane > .lsn-list { flex: 1 1 60px; min-height: 60px; overflow: auto; list-style: none; margin: 6px 0 0; padding: 0; }
 .lsn-list li { font-size: 13px; line-height: 1.35; color: var(--text); padding: 2px 10px; margin: 0 0 4px; border-left: 2px solid var(--border); }
-.lsn-why { color: #fff; }
+.lsn-why, .lsn-warn { color: #fff; }
+.lsn-warn { font-weight: 600; }
 
-@media (max-width: 900px) {
-  .scanline.lesson { height: auto; min-height: 26px; padding: 5px 8px; }
-  .scanline.lesson > .lsn-line { white-space: normal; }
+@media (max-width: 760px) {                       /* the key and the choices stand under the line, not beside it */
+  .scanline.lesson, .scanline.lesson.lsn-tall { flex-wrap: wrap; row-gap: 5px; padding: 5px 8px; }
+  .scanline.lesson > .lsn-line, .scanline.lesson.lsn-tall > .lsn-line { flex: 1 1 0; white-space: normal; line-height: 18px; }
+  .scanline.lesson > .lsn-choices:not(:empty), .scanline.lesson > .lsn-key:not([hidden]) { flex: 1 0 100%; margin-left: 0; }
+  .scanline.lesson > .lsn-key:not([hidden]), .scanline.lesson .lsn-choice { height: 34px; font-size: 14px; line-height: 20px; }
+  .scanline.lesson, .scanline.lesson.lsn-tall { height: 130px; align-content: flex-start; }   /* four rows of text and the key: the page under it stays where it is */
 }
-@media (max-width: 600px) {                       /* the choices stand under the line, not beside it */
-  .scanline.lesson { flex-wrap: wrap; row-gap: 5px; }
-  .scanline.lesson > .lsn-line { flex-basis: 0; }
-  .scanline.lesson > .lsn-choices:not(:empty) { flex: 1 0 100%; }
-}
-@media (prefers-reduced-motion: reduce) { .lsn-key.lsn-flash, .lsn-nudge .lsn-hit, .lsn-nudge .lsn-out { animation: none; }
+@media (prefers-reduced-motion: reduce) { .lsn-key.lsn-flash, .lsn-nudge .lsn-hit, .lsn-nudge .lsn-out, .lsn-out.lsn-shown { animation: none; }
   .lsn-nudge .lsn-hit, .lsn-nudge .lsn-out { border-width: 4px; } }

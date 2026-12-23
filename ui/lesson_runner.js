@@ -3,8 +3,8 @@
  *
  *   var L = new RD.LessonRunner(RD.LESSONS.lesson_shut_down);
  *   L.feed(snapshot, wallMs, { running, armed, warpOk })   every broadcast, and a few times a second while paused
- *   L.point(id) · L.elsewhere(itemId) · L.goOn() · L.showMe() · L.choose(id) · L.command(c) · L.playerSpeed() · L.resume(wallMs)
- *   L.view() -> { line, more, keys, choices, targets, names, outline, scope, step, steps, list, over }
+ *   L.point(id) · L.elsewhere(itemId, pipeId, near) · L.goOn() · L.showMe() · L.choose(id) · L.command(c) · L.playerSpeed() · L.resume(wallMs)
+ *   L.view() -> { line, more, keys, choices, targets, names, outline, scope, warn, step, steps, list, over }
  *   `line` is the one thing the lesson asks for: the bar and the Instructor tab both draw it.
  *   L.speed()  the clock the lesson wants, or null    L.take() -> commands Show me asks for
  *
@@ -14,6 +14,7 @@
   'use strict';
   var RD = g.RD = g.RD || {};
   var HINT_MS = 40000, NUDGE_MS = 20000, WARN_MS = 2000, READ_MS = 6000, LAPSE_MS = 500, FAST = 5, FAST_MIN_S = 20, ALL_IN_S = 5;
+  var MWT = 300;                                  // this plant's full thermal power, megawatts (pwr2_reactor.js RATED_THERMAL_KW; run_lesson.js compares them)
 
   function F(c) { return Math.round(c * 9 / 5 + 32); }
   function mins(s) {
@@ -30,8 +31,10 @@
     return { t: s.metadata.sim_time, thot: F(i.thot), tcold: F(i.tcold), tavg: F(i.tavg), mwe: Math.round(i.mwe_output) || 0,
              power: Math.max(0, i.power_range), rods: rg.steps, rodsFull: rg.max_steps, dump: Math.round(i.steam_dump_valve) || 0,
              adv: Math.round(i.adv_valve) || 0, tcv: Math.round(i.steam_flow * 100) || 0,
+             feed: (i.fw_flow || 0) + (i.afw_flow || 0), afw: i.afw_flow || 0, afwPump: !!i.afw_pump_running,
              rcp: !!i.rcp_running, mg: !!i.rod_mg_tripped, scrammed: !!(s.rps_state && s.rps_state.scrammed),
-             byHand: /^manual/.test((s.rps_state && s.rps_state.last_trip_reason) || ''), decay: Math.round(s.true_state.decay_heat_pct) };
+             byHand: /^manual/.test((s.rps_state && s.rps_state.last_trip_reason) || ''), decay: Math.round(s.true_state.decay_heat_pct),
+             decayMw: Math.max(1, Math.round(s.true_state.decay_heat_pct / 100 * MWT)) };
   }
 
   function LessonRunner(def) {
@@ -39,7 +42,7 @@
     this.r = null; this.base = {}; this.said = {}; this.out = []; this.aside = null; this.asideKind = null; this.reason = null;
     this.line = null; this.lineAt = 0; this.wall = 0; this.quietAt = 0; this.nudged = 0; this.hinted = false;
     this.tripT = null; this.shown = false; this.wait = null; this.mid = 0; this.unarmedAt = 0; this.over5 = false; this.paused = false; this.armed = false; this.flash = 0;
-    this.tpl = null; this.choice = null; this.from = 0; this.hi = 0; this.skipped = false; this.mine = false;
+    this.tpl = null; this.choice = null; this.from = 0; this.hi = 0; this.skipped = false; this.mine = false; this.last = null; this.pointed = null;
   }
   var P = LessonRunner.prototype;
   P.step = function () { return this.def.steps[this.n]; };
@@ -55,7 +58,8 @@
     f.waited = this.wait ? mins(r.t - this.wait.t0) : '';
     f.fast = !!(this.wait && this.wait.fast);
     f.left = this.wait ? clock(this.wait.end - r.t) : '';
-    f.choice = this.choice; f.expect = this.choice === 'same' ? 'the same' : this.choice; f.skipped = this.skipped;
+    f.choice = this.choice; f.expect = this.choice === 'same' ? 'the same' : this.choice; f.skipped = this.skipped; f.shown = this.shown;
+    f.kettles = String(Math.round(r.decayMw * 1000 / 1.5 / 1000) * 1000).replace(/(\d)(?=(\d{3})+$)/g, '$1,');   // kettles of 1,500 watts
     return f;
   };
   P.live = function (t) { var f = this.facts(); return t.replace(/\{=?(\w+)\}/g, function (m, k) { return k === 'power' ? f.power.toFixed(1) : f[k]; }); };
@@ -71,7 +75,7 @@
   P.forget = function (n) { var m = this.marks; this.list = this.list.filter(function (t, k) { return m[k] < n; }); this.marks = m.filter(function (k) { return k < n; }); };
 
   P.enter = function (n) {
-    this.n = n; this.phase = 'ask'; this.wait = null; this.mid = 0; this.hinted = false; this.nudged = 0; this.shown = false; this.holding = false; this.mine = false; this.armed = false; this.unarmedAt = 0;
+    this.n = n; this.phase = 'ask'; this.wait = null; this.mid = 0; this.hinted = false; this.nudged = 0; this.shown = false; this.pointed = null; this.holding = false; this.mine = false; this.armed = false; this.unarmedAt = 0;
     var st = this.step();
     if (st.move === 'wait') {
       var from = st.until === 'trip' && this.tripT != null ? this.tripT : this.r.t, left = from + st.seconds - this.r.t;
@@ -83,7 +87,7 @@
     if (st.ready && !this.val(st.ready)) { this.holding = true; this.say(st.waiting); return; }
     this.say(st.ask);
   };
-  P.answered = function () { var st = this.step(); this.phase = 'yes'; this.mine = false; this.say(st.yes); this.record(st.found); };
+  P.answered = function () { var st = this.step(); this.phase = 'yes'; this.mine = false; this.say(this.shown && st.yesShown ? st.yesShown : st.yes); this.record(st.found); };
   P.next = function () { this.enter(this.n + 1); };
 
   P.feed = function (s, wall, env) {
@@ -143,8 +147,13 @@
     if (this.phase !== 'ask' || this.holding || !st.ready || this.val(st.ready)) return false;
     this.holding = true; this.say(st.waiting); return true;
   };
-  /* a control the plant refused: a short line under the diagram, the plant's own reason on the Instructor tab */
-  P.refused = function (why) { if (!this.line) return; this.setAside('refused', this.def.aside.refused); this.reason = why; this.flash++; };
+  /* a control the plant refused. After a shutdown the lesson knows why and says it; otherwise a short line, and the plant's own reason under it */
+  P.refused = function (why) {
+    if (!this.line) return;
+    var c = this.last || {}, K = this.def.refusals || {}, k = !this.r || !this.r.scrammed ? null
+      : /^rod_(nudge|start)$/.test(c.action) ? (c.direction < 0 ? 'insert' : 'withdraw') : c.action === 'latch_turbine' ? 'latch' : null;
+    this.setAside('refused', k && K[k] || this.def.aside.refused); this.reason = k && K[k] ? null : why; this.flash++;
+  };
   P.accepted = function (a) {
     if (this.asideKind === 'refused' && !/^(set_speed|rod_stop|pause|resume|set_retry_mark|acknowledge_\w+)$/.test(a)) this.clearAside();
   };
@@ -164,6 +173,7 @@
     if (this.unready()) return false;
     var st = this.step(), no = st.no || {};
     if (this.val(st.right).indexOf(id) !== -1) {
+      this.pointed = id;
       if (st.move === 'wait') { this.say(st.mid); this.mid = this.wall; return true; }
       this.answered(); return true;
     }
@@ -171,15 +181,16 @@
     return false;
   };
   /* a click on the board that hit no target: every one gets an answer */
-  P.elsewhere = function (item) {
-    var st = this.step();
+  P.elsewhere = function (item, pipe, near) {
+    var st = this.step(), said;
     if (this.paused) return false;
-    if (this.phase === 'ask' && !this.midDone() && item) {
-      var t = this.targets().filter(function (x) { return x.items.indexOf(item) !== -1; })[0];
+    if (this.phase === 'ask' && !this.midDone() && (item || pipe)) {
+      var t = this.targets().filter(function (x) { return x.items.indexOf(item) !== -1 || pipe && (x.pipes || []).indexOf(pipe) !== -1; })[0];
       if (t) return this.point(t.id);
     }
     if (this.aside || this.phase !== 'ask' || this.midDone() || this.holding) { this.flash++; this.quietAt = this.wall; return false; }
-    this.say(item && st.anyItem && st.anyItem[item] ? st.anyItem[item] : st.any);
+    said = item && st.anyItem && st.anyItem[item] || pipe && st.anyPipe && st.anyPipe[pipe] || near && this.def.near;
+    this.say(said || st.any);
     return false;
   };
   P.canShow = function () { var m = this.step().move; return this.asking() && (m === 'point' || m === 'do'); };
@@ -187,12 +198,13 @@
     if (!this.canShow()) return;
     this.clearAside();
     if (this.step().move === 'do') { this.shown = true; this.out.push({ action: 'scram' }); return; }
-    this.point(this.val(this.step().right)[0]);
+    this.shown = true; if (!this.point(this.val(this.step().right)[0])) this.shown = false;
   };
   P.choices = function () { return this.asking() && !this.paused && !this.aside && this.step().choices || []; };
   P.choose = function (id) {
     if (!this.choices().some(function (c) { return c.id === id; })) return;
-    this.choice = id; this.next();
+    this.choice = id;
+    if (this.step().yes) this.answered(); else this.next();
   };
   /* the player left and came back to the same plant */
   P.resume = function (wall) {
@@ -210,6 +222,7 @@
   P.playerSpeed = function () { this.over5 = true; this.mine = true; };
   /* A control the player used. The lesson says what it was, once, and carries on. */
   P.command = function (c) {
+    this.last = c;
     if (!c || this.over || !this.r || !this.line) return;
     var a = c.action, K = this.def.aside, late = this.tripT != null, kind = null, text;
     if (a === 'trip_rod_mg' && !late) kind = 'mg';
@@ -225,7 +238,7 @@
     } else if (/^(set_(load_rate|adv|adv_setpoint|afw|afw_block|auto_channel|auto_setpoint|charging_flow|charging_pump|condenser_cw_temp|cvcs_auto|esf_auto|feed_coupled|feed_pump_speed|heater|hpi|letdown|pressure_setpoint|rhr|rhr_hx|spray|steam_dump_setpoint|trip_block)|open_\w+|close_\w+|isolate_\w+|latch_turbine|disconnect_grid|trip_turbine)$/.test(a)) kind = 'other';
     if (!kind || this.said[kind]) return;
     this.said[kind] = 1;
-    text = K[kind]; if (text.early) text = late ? text.late : text.early;
+    text = kind === 'rods' && late && c.direction < 0 && this.def.refusals ? this.def.refusals.insert : K[kind]; if (text.early) text = late ? text.late : text.early;   // INSERT with the rods down is taken by the plant and does nothing
     this.setAside(kind, text);
   };
   P.take = function () { var o = this.out; this.out = []; return o; };
@@ -246,11 +259,17 @@
     else if (yes || st.move === 'go' || this.holding) keys.push('go');
     else if (this.canShow()) keys.push('show');
     var t = this.targets(), more = yes ? st.moreYes : st.more, quiet = this.aside || this.paused || this.phase === 'falling' || this.holding, scope = yes && st.scopeYes !== undefined ? st.scopeYes : st.scope;
+    /* what is outlined: the readings to watch for as long as the step stands, SCRAM while it is asked for, and after Show me the part itself */
+    var out = this.paused || this.over ? [] : (st.outline || []).filter(function (o) { return o.yes !== false || self.phase === 'ask' || self.shown; });
+    if (yes && this.shown && this.pointed) out = out.concat(st.targets.filter(function (x) { return x.id === self.pointed; }));
+    /* a pump the player stopped stays named, lit and outlined until it runs again */
+    var off = !!(this.r && !this.r.rcp && this.def.pumpOff), lit = (off ? this.def.lit.rcp : []).concat(this.def.lit && this.def.lit[this.asideKind] || []);
+    if (off && !this.paused) out = out.concat([{ frame: this.def.lit.rcp }]);
     return { line: line, keys: keys, step: this.n + 1, steps: this.def.steps.length, stepId: st.id, phase: this.phase,
-             targets: t.map(function (x) { return { id: x.id, label: self.fill(x.label), rect: x.rect }; }),
-             outline: this.phase === 'ask' && !this.paused && st.outline ? st.outline : [], scope: scope || null, omit: st.omit || [], list: this.list.slice(),
-             names: st.names || [], choices: this.choices(), more: quiet && !this.over || more == null ? '' : this.fill(more), over: this.over,
-             reason: this.reason, nudge: this.nudged, flash: this.flash };
+             targets: t.map(function (x) { return { id: x.id, label: self.fill(x.label), frame: x.frame || x.items }; }),
+             outline: out.map(function (o) { return o.frame || o.items; }), scope: scope ? scope.concat(lit) : null, omit: st.omit || [], list: this.list.slice(),
+             names: st.names || [], choices: this.choices(), more: quiet && !this.over || more == null ? '' : this.fill(more), over: this.over, shown: yes && this.shown,
+             warn: off ? this.def.pumpOff : '', reason: this.reason, nudge: this.nudged, flash: this.flash };
   };
   LessonRunner.read = read;
   RD.LessonRunner = LessonRunner;

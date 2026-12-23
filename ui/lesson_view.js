@@ -1,8 +1,10 @@
 /* lesson_view.js: RD.LessonView draws a running lesson (ui/lesson_runner.js holds the rules, scenarios/lesson_*.js the words).
- *   THE LINE    in the Scanner's place under the diagram, with one key at its right end.
- *   THE PARTS   real buttons laid over the diagram in board pixels, so Tab, Enter and a screen reader reach them.
+ *   THE LINE    in the Scanner's place under the diagram, with its key right after it.
+ *   THE PARTS   real buttons laid over the diagram, so Tab, Enter and a screen reader reach them. Where they stand is read off
+ *               the board's own drawing (frameOf), never written down.
  *   THE NAMES   of the lit parts, small, in the same layer, clear of every reading.
- *   THE PANE    on the Instructor tab: the same line, the longer text, what the pointer is on, and "What you have found".
+ *   THE PANE    on the Instructor tab: the same line with the same key under it, the longer text, what the pointer is on, and "What you have found".
+ *               Leave lesson stands apart, at the foot.
  *               Its boxes keep their size, so nothing in it moves; the list scrolls by itself.
  * Dimming is the board's own setScope (pwr_board.js), asked for by app.js renderScope. */
 (function (g) {
@@ -36,41 +38,79 @@
     }
     if (L.over && !finished) { finished = true; H.done(); }
   }
-  function box(cls, r, pad) {
-    return 'class="' + cls + '" style="left:' + (r[0] - pad) + 'px;top:' + (r[1] - pad) + 'px;width:' + (r[2] + 2 * pad) + 'px;height:' + (r[3] + 2 * pad) + 'px"';
+  /* WHERE A PART IS DRAWN, in board px [left, top, right, bottom]: a control or a card is its whole box, a piece of art its drawn metal,
+   * a reading its digits. The board is the only source, so an outline cannot drift from the thing it names. */
+  function inkOf(e, st, k) {
+    var o = [1e9, 1e9, -1e9, -1e9], q = e.getBoundingClientRect(), cs = getComputedStyle(e), n = 0;
+    function add(b, dy) { if (b.width < .5 || b.height < .5) return; n++; o[0] = Math.min(o[0], b.left); o[1] = Math.min(o[1], b.top + b.height * dy); o[2] = Math.max(o[2], b.right); o[3] = Math.max(o[3], b.bottom - b.height * dy); }
+    var art = e.querySelector('svg'), box = !art && (e.querySelector('button') || parseFloat(cs.borderTopWidth) > 0 || !/^(rgba\(0, 0, 0, 0\)|transparent)$/.test(cs.backgroundColor));
+    if (!box) {
+      if (art) e.querySelectorAll('svg path, svg rect, svg circle, svg ellipse, svg polygon, svg line').forEach(function (m) { if (!m.closest('defs, clipPath, mask')) add(m.getBoundingClientRect(), 0); });
+      texts(e).forEach(function (b) { add(b, .2); });
+    }
+    if (box || !n) { o = [1e9, 1e9, -1e9, -1e9]; add(q, 0); }
+    return [(o[0] - st.left) / k, (o[1] - st.top) / k, (o[2] - st.left) / k, (o[3] - st.top) / k];
+  }
+  function texts(root) {
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), t, out = [];
+    while ((t = w.nextNode())) { if (!t.textContent.trim() || t.parentElement.closest('.lsn-layer')) continue; var g = document.createRange(); g.selectNodeContents(t); out.push(g.getBoundingClientRect()); }
+    return out;
+  }
+  /* The outline round some items: a little air on each side, less of it where the line would run through a number or a word. */
+  var AIR = [5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6];
+  function frameOf(ids) {
+    var el = stage(), st = el.getBoundingClientRect(), k = st.width / el.offsetWidth, o = [1e9, 1e9, -1e9, -1e9];
+    ids.forEach(function (id) { var e = el.querySelector('[data-item="' + id + '"]'); if (!e) return; var b = inkOf(e, st, k); o = [Math.min(o[0], b[0]), Math.min(o[1], b[1]), Math.max(o[2], b[2]), Math.max(o[3], b[3])]; });
+    if (o[0] > o[2]) return null;
+    var ink = texts(el).filter(function (b) { return b.width; }).map(function (b) { return [(b.left - st.left) / k, (b.top + b.height * .15 - st.top) / k, (b.right - st.left) / k, (b.bottom - b.height * .15 - st.top) / k]; });
+    [0, 1, 2, 3].forEach(function (side) {
+      var x = side % 2 === 0, sign = side < 2 ? -1 : 1, lo = x ? 1 : 0, at = AIR.map(function (a) { return o[side] + sign * a; });
+      var ok = at.filter(function (v) { return !ink.some(function (b) { return b[x ? 0 : 1] < v + 1.5 && b[x ? 2 : 3] > v - 1.5 && b[lo] < o[lo + 2] && b[lo + 2] > o[lo]; }); });
+      o[side] = ok.length ? ok[0] : at[0];
+    });
+    return [o[0], o[1], o[2] - o[0], o[3] - o[1]];
+  }
+  function box(cls, frame) {
+    var r = V.frameOf(frame);
+    return 'class="' + cls + '" style="' + (r ? 'left:' + r[0].toFixed(1) + 'px;top:' + r[1].toFixed(1) + 'px;width:' + r[2].toFixed(1) + 'px;height:' + r[3].toFixed(1) + 'px' : 'display:none') + '"';
   }
   function draw() {
     if (!L || L.line == null) return;
     var v = L.view(), a = document.activeElement, free = !drawn.placed || !a || a === document.body || ours(a), built = false, st = stage(), line = $('lessonLine'), key = $('lessonKey'), k = v.keys[0] || '';
+    fitBar(); drawPane(v);
+    var keys = [key].concat([].slice.call(document.querySelectorAll('.lsn-pane .lsn-key')));
     var same = drawn.said === v.line, ch = v.choices.map(function (c) { return c.id; }).join();
     if (line.textContent !== v.line) {
       line.setAttribute('aria-live', drawn.flash === v.flash ? 'off' : 'polite');      // a number that follows the board is not read out again
       line.textContent = v.line; line.title = v.line;
     }
-    if (drawn.key !== k) { built = true; drawn.key = k; keyAt = performance.now(); key.hidden = !k; key.textContent = KEY[k] || ''; key.setAttribute('data-lsn-key', k); }
+    if (drawn.key !== k) { built = true; drawn.key = k; keyAt = performance.now(); }
+    keys.forEach(function (b) { if (b.getAttribute('data-lsn-key') === k) return; b.hidden = !k; b.textContent = KEY[k] || ''; b.setAttribute('data-lsn-key', k); });
     if (drawn.choices !== ch) {
       drawn.choices = ch; built = true; keyAt = performance.now();
-      $('lessonChoices').innerHTML = v.choices.map(function (c) { return '<button type="button" class="btn lsn-choice" data-lsn-choice="' + c.id + '">' + esc(c.label) + '</button>'; }).join('');
     }
+    [$('lessonChoices')].concat([].slice.call(document.querySelectorAll('.lsn-pane .lsn-choices'))).forEach(function (e) {
+      if (e._lsn === ch) return; e._lsn = ch;
+      e.innerHTML = v.choices.map(function (c) { return '<button type="button" class="btn lsn-choice" data-lsn-choice="' + c.id + '">' + esc(c.label) + '</button>'; }).join('');
+    });
     if (drawn.flash !== v.flash) {
       drawn.flash = v.flash;
-      [line, key].forEach(function (el) { el.classList.remove('lsn-flash'); });
+      [line].concat(keys).forEach(function (el) { el.classList.remove('lsn-flash'); });
       /* the same answer twice still shows that the click was heard: the line blinks, and Go on with it when that is what is left */
-      if (same) (k === 'go' ? [line, key] : [line]).forEach(function (el) { void el.offsetWidth; el.classList.add('lsn-flash'); });
+      if (same) (k === 'go' ? [line].concat(keys) : [line]).forEach(function (el) { void el.offsetWidth; el.classList.add('lsn-flash'); });
     }
     drawn.said = v.line;
     if (st && (!layer || layer.parentNode !== st)) { layer = document.createElement('div'); layer.className = 'lsn-layer'; st.appendChild(layer); drawn.hits = null; }
-    var ids = v.stepId + '|' + v.targets.map(function (t) { return t.id; }).join() + '|' + v.outline.length + '|' + v.names.length;
+    var ids = v.stepId + '|' + v.targets.map(function (t) { return t.id; }).join() + '|' + v.outline.map(function (o) { return o.join('+'); }).join() + '|' + v.shown + '|' + v.names.length;
     if (layer && drawn.hits !== ids) {
       drawn.hits = ids; built = true; a = null;
-      layer.innerHTML = v.names.map(function (m) { return '<b class="lsn-name" style="left:' + m.at[0] + 'px;top:' + m.at[1] + 'px">' + esc(m.t) + '</b>'; }).join('') + v.outline.map(function (o) { return '<i ' + box('lsn-out', o.rect, 0) + '></i>'; }).join('') +
-        v.targets.map(function (t) { return '<button type="button" data-lsn-hit="' + t.id + '" ' + box('lsn-hit', t.rect, 0) + '></button>'; }).join('');
+      layer.innerHTML = v.names.map(function (m) { return '<b class="lsn-name" style="left:' + m.at[0] + 'px;top:' + m.at[1] + 'px">' + esc(m.t) + '</b>'; }).join('') + v.outline.map(function (o) { return '<i ' + box('lsn-out' + (v.shown ? ' lsn-shown' : ''), o) + '></i>'; }).join('') +
+        v.targets.map(function (t) { return '<button type="button" data-lsn-hit="' + t.id + '" ' + box('lsn-hit', t.frame) + '></button>'; }).join('');
     }
     if (layer) {
       v.targets.forEach(function (t, i) { var b = layer.querySelectorAll('.lsn-hit')[i]; if (b.getAttribute('aria-label') !== t.label) b.setAttribute('aria-label', t.label); });
       layer.classList.toggle('lsn-nudge', !!v.nudge);
     }
-    drawPane(v);
     /* Focus goes to the first part of a new question, or to the key when that is all there is. It stays put while it still stands
      * on something of the lesson's, and it is never taken from the rest of the page. */
     if (built && free && !pointer && !(drawn.placed && a && a !== document.body && a.offsetParent && !a.classList.contains('lsn-end'))) {
@@ -79,39 +119,69 @@
     }
     drawn.placed = true;                          // the menu gives its own button the focus back; the lesson's first part comes after that
   }
+  /* THE BAR'S ROOM IS SETTLED ONCE, for the whole lesson: one row where the widest line and its key fit in this font at this width,
+   * else two rows from the first step to the last. A line that wrapped only when it had to would move the page under the player. */
+  function fitBar() {
+    var bar = $('scannerPanel'), w = bar.clientWidth;
+    if (!w || drawn.barW === w) return;
+    drawn.barW = w;
+    var c = document.createElement('div'), need = 0;
+    function wide(cls, text) { c.className = cls; c.textContent = text; return c.getBoundingClientRect().width; }
+    c.setAttribute('style', 'position:absolute!important;visibility:hidden!important;display:block!important;white-space:nowrap!important;width:auto!important;margin:0!important');
+    bar.appendChild(c);
+    var tag = wide('lsn-tag', 'LESSON ' + def.number), show = wide('btn lsn-key', KEY.show);
+    need = wide('lsn-line', def.widest) + wide('btn lsn-key', KEY.go);
+    def.steps.forEach(function (st) {
+      if (st.targets || st.move === 'do') [st.ask, st.any, st.hint, st.lapsed, def.near].concat(Object.keys(st.no || {}).map(function (k) { return st.no[k]; })).forEach(function (t) {
+        if (typeof t === 'string') need = Math.max(need, wide('lsn-line', t.replace(/\{=?\w+\}/g, '555')) + show);
+      });
+      if (st.choices) need = Math.max(need, st.choices.reduce(function (n, x) { return n + wide('btn lsn-choice', x.label) + 6; }, wide('lsn-line', typeof st.ask === 'string' ? st.ask : def.widest)));
+    });
+    bar.removeChild(c);
+    bar.classList.toggle('lsn-tall', tag + need + 38 > w);      // 38: the bar's padding and its gaps
+  }
   /* The pane is built once and its texts are changed one by one: a line that counts down must not replace a button under the pointer. */
   function put(sel, html) { var e = document.querySelector('.lsn-pane ' + sel); if (e && e._lsn !== html) { e._lsn = html; e.innerHTML = html; } }
-  /* The box for what the pointer is on is as high as its longest text needs at this width, so no text is cut and none moves the
-   * list. Measured once, and again only when the panel's own width changes. */
+  /* WHAT THE POINTER IS ON. A part this step names has its description; any other part has its plain name and no more, because the
+   * board's descriptions are written for people who know the plant, and the pointer crosses many of them on its way to Go on. */
+  function parts(st) { return [].concat.apply([], (st.targets || []).map(function (t) { return t.items; }).concat((st.outline || []).map(function (o) { return o.frame; }))); }
+  function underHtml(it, st) {
+    if (it.liveItem && parts(st).indexOf(it.liveItem) !== -1) return '<b>' + esc(it.title || '') + '</b> ' + esc(it.brief || '');
+    var name = it.liveItem && !it.inherited ? String(it.title || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+[—–-]\s.*$/, '').trim() : '';
+    return name && name.length <= 40 ? '<b>' + esc(name) + '</b>' : '';
+  }
+  var IDLE = 'Point at any part of the plant to see its name here.';
+  function warnHtml(t) { return t ? '<div class="lsn-warn">' + esc(t) + '</div>' : ''; }
+  /* The box is as high as the longest text of this lesson needs at this width, so none is cut and none moves the list. Measured
+   * once, and again only when the panel's own width changes. */
   function fitUnder() {
     var box = document.querySelector('.lsn-pane .lsn-under'), w = box ? box.clientWidth : 0;
     if (!w || (drawn.underW === w && drawn.underBox === box)) return;
     drawn.underW = w; drawn.underBox = box;
-    var B = H.board(), all = [], c = document.createElement('div'), high = 36;
-    if (B && B.inspect) document.querySelectorAll('.pwr-board-stage [data-item]').forEach(function (e) { var i = B.inspect(e.getAttribute('data-item')); if (i) all.push(underHtml(i)); });
-    document.querySelectorAll('[data-scanner-hint]').forEach(function (e) { all.push(esc(e.getAttribute('data-scanner-hint'))); });
-    all.sort(function (a, b) { return b.length - a.length; });
+    var B = H.board(), all = [IDLE], c = document.createElement('div'), high = 36, warn = warnHtml(def.pumpOff);
+    if (B && B.inspect) def.steps.forEach(function (st) { parts(st).forEach(function (id) { var i = B.inspect(id); if (i) all.push(underHtml({ title: i.title, brief: i.brief, liveItem: id }, st)); }); });
     c.className = 'lsn-under'; c.style.cssText = 'height:auto;margin:0;position:absolute;visibility:hidden;width:' + w + 'px';
     box.parentNode.appendChild(c);
-    all.slice(0, 20).forEach(function (t) { c.innerHTML = t; high = Math.max(high, c.offsetHeight); });
+    all.forEach(function (t) { c.innerHTML = t; high = Math.max(high, c.offsetHeight); });
+    c.innerHTML = warn + '<b>A name on one row</b>'; high = Math.max(high, c.offsetHeight);
     box.parentNode.removeChild(c); box.style.height = high + 'px';
   }
-  function underHtml(i) { return '<b>' + esc(i.title || '') + '</b> ' + esc(i.brief || ''); }
   function drawPane(v) {
     var cur = $('instrCurrent'), shape = v.over ? 'over' : 'on';
     if (drawn.shape !== shape || !cur.querySelector('.lsn-pane')) {
       drawn.shape = shape; drawn.n = -1;
       cur.classList.remove('instr-standby'); cur.removeAttribute('data-idle-key'); cur.classList.add('lsn-host');
       cur.innerHTML = '<div class="lsn-pane"><div class="lsn-kicker"></div><div class="lsn-title">' + esc(def.title) + '</div><div class="lsn-q">' + esc(def.question) + '</div>' +
-        '<div class="lsn-now"></div><div class="lsn-more"></div><div class="lsn-end" tabindex="-1">' +
-        (v.over ? '<button type="button" class="btn" data-lsn="next">Three Mile Island</button><button type="button" class="btn" id="lsnAgain" data-lsn="again">Run it again</button><button type="button" class="btn" data-lsn="leave">Stay here</button>'
-          : '<button type="button" class="btn" data-lsn="leave">Leave lesson</button>') +
-        '</div><div class="lsn-under"></div><div class="lsn-h">What you have found</div><ul class="lsn-list" tabindex="0" aria-label="What you have found"></ul></div>';
+        '<div class="lsn-now"></div>' + (v.over ? '' : '<div class="lsn-act"><button type="button" class="btn lsn-key" hidden></button><span class="lsn-choices"></span></div>') +
+        '<div class="lsn-more"></div>' + (v.over ? '<div class="lsn-end" tabindex="-1">' + '<button type="button" class="btn" data-lsn="next">Three Mile Island</button><button type="button" class="btn" id="lsnAgain" data-lsn="again">Run it again</button><button type="button" class="btn" data-lsn="leave">Stay here</button></div>' : '') +
+        '<div class="lsn-under"></div><div class="lsn-h">What you have found</div><ul class="lsn-list" tabindex="0" aria-label="What you have found"></ul>' +
+        (v.over ? '' : '<div class="lsn-foot"><button type="button" class="btn" data-lsn="leave">Leave lesson</button></div>') + '</div>';
     }
     put('.lsn-kicker', 'Lesson ' + def.number + ' · ' + (v.over ? 'Complete' : 'Step ' + v.step + ' of ' + v.steps));
     put('.lsn-now', esc(v.line));                 // the same text as the bar, never a second task
     put('.lsn-more', v.reason ? '<div class="lsn-why"><b>Why that control did not work:</b> ' + esc(v.reason) + '</div>' : esc(nb(v.more)));
-    put('.lsn-under', under ? underHtml(under) : 'Point at any part of the plant to see its name here.');
+    var u = under ? underHtml(under, L.step()) : '';
+    put('.lsn-under', warnHtml(v.warn) + (u || (v.warn ? '' : IDLE)));
     fitUnder();
     put('.lsn-list', v.list.map(function (t) { return '<li>' + esc(nb(t)) + '</li>'; }).join(''));
     if (drawn.n !== v.list.length) { drawn.n = v.list.length; var l = cur.querySelector('.lsn-list'); l.scrollTop = l.scrollHeight; }
@@ -123,7 +193,7 @@
   function onKeydown(e) { if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault(); }
   function onClick(e) {
     if (!L || !e.target.closest) return;
-    var t = e.target, h = t.closest('[data-lsn-hit]'), k = t.closest('#lessonKey'), p = t.closest('[data-lsn]'), c = t.closest('[data-lsn-choice]');
+    var t = e.target, h = t.closest('[data-lsn-hit]'), k = t.closest('[data-lsn-key]'), p = t.closest('[data-lsn]'), c = t.closest('[data-lsn-choice]');
     if (h) { act(function () { L.point(h.getAttribute('data-lsn-hit')); }); keyAt = -1e9; return; }   // a press on the diagram is no half of a double click on the key: a quick "Go on" after it counts
     if (k) {
       var what = k.getAttribute('data-lsn-key'), now = performance.now();
@@ -136,10 +206,20 @@
     if (!t.closest('.pwr-board-stage')) return;
     var B = H.board(), id = B ? B.itemIdFor(t) || B.itemIdAt(e.clientX, e.clientY) : null;
     if (id === SCRAM_ITEM) return;                // SCRAM answers for itself, on every step
-    act(function () { L.elsewhere(id); });
+    act(function () { L.elsewhere(id, B && B.pipeIdAt ? B.pipeIdAt(e.clientX, e.clientY, PIPE_SLACK) : null, beside(B, id, e.clientX, e.clientY)); });
+  }
+
+  /* A NEAR MISS: a click within NEAR board px of an outlined part that hit nothing else that is drawn. A click on another machine is a
+   * click on that machine; a click on a card's background or on the empty board is not. */
+  var PIPE_SLACK = 5, NEAR = 26;
+  function beside(B, id, x, y) {
+    var tile = id && B && B.tileFor ? B.tileFor(id) : null, k = stage().getBoundingClientRect().width / stage().offsetWidth;
+    if (tile && tile.querySelector('svg, button')) return false;
+    return [].some.call(document.querySelectorAll('.lsn-hit'), function (h) { var r = h.getBoundingClientRect(); return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) <= NEAR * k; });
   }
 
   var V = {
+    frameOf: frameOf,
     active: function () { return !!L; },
     id: function () { return def && def.id; },
     stepIndex: function () { return L ? L.n : 0; },
@@ -159,7 +239,7 @@
       clearInterval(tick); document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKeydown, true);
       if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
       layer = null; L = null; def = null; lastSnap = null;
-      $('scannerPanel').classList.remove('lesson');
+      $('scannerPanel').classList.remove('lesson', 'lsn-tall');
       $('lessonLine').textContent = ''; $('lessonKey').hidden = true; $('lessonChoices').innerHTML = '';
       var B = H.board(); if (B && B.setScope) B.setScope(null);
       var cur = $('instrCurrent'); if (cur) cur.classList.remove('lsn-host'); if (cur && cur.querySelector('.lsn-pane')) cur.innerHTML = '';
@@ -178,7 +258,7 @@
     playerSpeed: function () { if (L) L.playerSpeed(); },
     label: function () { return L ? 'Lesson ' + def.number + ', ' + (L.over ? 'complete' : 'step ' + (L.n + 1) + ' of ' + def.steps.length) : ''; },
     /* the Scanner's own entry for what the pointer is on; an outlined part answers for the part under it */
-    hover: function (it) { if (L && it && !/^flash:/.test(it.key)) { under = it; if (L.line != null) drawPane(L.view()); } },
+    hover: function (it) { if (L && it && it.liveItem && !/^flash:/.test(it.key)) { under = it; if (L.line != null) drawPane(L.view()); } },
     itemOf: function (el) {
       var h = L && el.closest && el.closest('[data-lsn-hit]'), id = h && h.getAttribute('data-lsn-hit');
       var t = id && (L.step().targets || []).filter(function (x) { return x.id === id; })[0];
