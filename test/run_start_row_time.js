@@ -44,7 +44,7 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
  * `list.rev` and give `list.renumber` (critic, 2026-12-15). The fingerprint is the order of the rows' `done` channels
  * (p and id; text and thresholds may change freely). A new order with the same rev is red: bump rev, add the old -> new
  * map, then record the new fingerprint here. INJECTION, by hand 2026-12-15: Davis-Besse rows 6 and 7 swapped -> red. */ /* 2026-12-15 round 3: DB and outside fingerprints re-recorded for a channel change (true state -> the tile's instrument), order unchanged. Three Mile Island re-recorded (layman pass 2026-12-15): the RCP ON row took the id 'rcp_on' for its verdict, order unchanged. 2026-12-21 (#851 critic M1): outside re-recorded, the tell row's channel true STEAM -> the tile's instrumented steam_flow, order unchanged. */
-var ORDER = { three_mile_island: [3, '1w5zn2n.15'], davis_besse: [1, 'nu3dlw.12'], steam_break_outside: [1, '1ab3syp.9'], steam_break_inside: [1, 'ovsr48.10'], small_break_loca: [1, 'z4xqw0.11'] };
+var ORDER = { three_mile_island: [4, '1v0jdth.18'], davis_besse: [1, 'nu3dlw.12'], steam_break_outside: [1, '1ab3syp.9'], steam_break_inside: [1, 'ovsr48.10'], small_break_loca: [1, 'z4xqw0.11'] };
 function orderFp(L) { var a = [], h = 5381, i, t; L.parts.forEach(function (p) { p.rows.forEach(function (r) { var d = r[3].done; a.push(d.p + ':' + (d.id || '')); }); });
   t = a.join('|'); for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + '.' + a.length; }
 if (process.env.INJECT === 'swap') { var R0 = RD.FREE_PLAY_STARTS.davis_besse.list.parts[0].rows, x = R0[6]; R0[6] = R0[7]; R0[7] = x; }
@@ -53,7 +53,8 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
   ck(id + ': row order matches its recorded revision (rev ' + rev + ')', !!rec && rec[0] === rev && rec[1] === f,
      'fingerprint ' + f + (rec ? ', recorded rev ' + rec[0] + ' ' + rec[1] : ', none recorded'));
   if (L.renumber) Object.keys(L.renumber).forEach(function (k) { var m = L.renumber[k], n = 0; L.parts.forEach(function (p) { n += p.rows.length; });
-    ck(id + ': renumber from rev ' + k + ' is a permutation of all ' + n + ' rows', m.length === n && m.slice().sort(function (a, b) { return a - b; }).join() === m.map(function (_, i) { return i; }).join()); });
+    var t = m.filter(function (i) { return i !== null; });   // null: a row the new list dropped (rev 4 of Three Mile Island, 2026-12-23: rows may be dropped or added, not two sent to one)
+    ck(id + ': renumber from rev ' + k + ' sends no two rows to one, and none off the list of ' + n, m.length > 0 && new Set(t).size === t.length && t.every(function (i) { return i >= 0 && i < n; })); });
 });
 
 console.log('\n' + (pass + fail) + ' checks ' + fail + ' failed');

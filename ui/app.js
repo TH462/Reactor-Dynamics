@@ -4177,7 +4177,13 @@
      * current row is where it has got to. It is cyan with a cyan bar in the gutter (the shape cue); a current row that
      * is also overdue keeps the bar and takes the overdue amber and "!", because late is the louder fact. */
     var curN = -1;
-    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { curN = k; break; }
+    /* AN EVENT THE PLAYER HAS GONE PAST IS NOT WAITED FOR (#972, 2026-12-23): on the saved-core route "The fuel is damaged" never
+     * checks, stood as the current row, and no later step lit its card. An unchecked event with a checked step of the player's below it
+     * is skipped; the player's own unchecked step is skipped only where its `only` condition says it does not apply (Three Mile Island's
+     * steps after the damage, on a core the player saved). */
+    var pastE = function (k) { var o = flat[k][3]; if (o && o.only && !RD.startCondMet(o.only, s.true_state, s.instruments)) return true;
+      return !(flat[k][3] && flat[k][3].act) && flat.some(function (r, j) { return j > k && r[3] && r[3].act && done.indexOf(j) >= 0; }); };
+    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0 && !pastE(k)) { curN = k; break; }
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
       var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
@@ -4191,7 +4197,7 @@
     /* EVERY ROW CHECKED: "Was this clear?" under the list, once per run (the guided_complete
      * condition, rows counted on the list). It stays once drawn, though a `live` row un-checks. */
     var ss = s.metadata.start_script, runK = slId + '|' + ss.armed_at, nRows = cur.querySelectorAll('[data-sl-row]').length;
-    if (ss.armed_at != null && nRows && done.length >= nRows && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]')) {
+    if (ss.armed_at != null && nRows && curN < 0 && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]')) {
       var old = cur.querySelector('.start-list .fb-rate'); if (old) old.remove();
       cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
       fitStartList(cur.querySelector('.start-list'), true);
@@ -4240,6 +4246,9 @@
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
     var r = all[startUi.cur];
+    /* a step cued on a reading lights its card only once the reading is there (`cue`, conditions shaped like `done`; #972): STOP lit from
+     * the moment START was pressed invites an early stop */
+    if (r && r[3] && r[3].cue && ![].concat(r[3].cue).every(function (c) { return RD.startCondMet(c, latest.true_state, latest.instruments); })) return null;
     return (r && r[3] && r[3].act && r[3].hl && r[3].hl[0]) || null;
   }
   function startCurGlow(force) {
