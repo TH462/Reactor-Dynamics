@@ -244,7 +244,7 @@
     function ellX(a, b, y) { return a * Math.sqrt(Math.max(0, 1 - Math.pow((y - 462) / b, 2))); }
     function ellY(a, b, x, r) { return b * Math.sqrt(Math.max(0, 1 - Math.pow((x - cx) / a, 2))) + r; }
     var NZ = [
-      { id: 'hot-in', at: HOT, to: [160, 499], d: 12, art: { dir: 'left', d: BORE, wall: 6, flare: 9, skin: function (n) { return cx - ellX(89, 84, 499 + n) - HOT[0]; }, inner: function (n) { return cx - ellX(78, 73, 499 + n) - HOT[0]; } } },
+      { id: 'hot-in', at: HOT, to: [160, 499], d: 12, art: { dir: 'left', d: BORE, wall: 6, flare: 7.5, skin: function (n) { return cx - ellX(89, 84, 499 + n) - HOT[0]; }, inner: function (n) { return cx - ellX(78, 73, 499 + n) - HOT[0]; } } },
       { id: 'cold-out', at: COLD, to: [COLD[0], 505], d: 12, art: { dir: 'down', d: BORE, wall: 6, flare: 9, skin: function (n) { return COLD[1] - ellY(89, 84, COLD[0] + n, 462); }, inner: function (n) { return COLD[1] - ellY(78, 73, COLD[0] + n, 462); } } },
       { id: 'steam-out', at: ST, to: [210, 60], d: 8, art: { dir: 'up', d: SMALL, wall: 5, flare: 8, skin: function (n) { return ellY(-100, -82, cx + n, 112) - ST[1]; }, reach: 21.4, inner: function (n) { return ellY(-88, -71, cx + n, 112) - ST[1]; } } },
       { id: 'fw-in', at: FW, to: [276, FW[1]], d: 8, art: { dir: 'right', d: SMALL, wall: 5, flare: 8, reach: FW[0] - 289, skin: function () { return FW[0] - 310; }, inner: function () { return FW[0] - 298; } } }], NOZ = {};
@@ -412,7 +412,7 @@
       // the tube sheet spans wall to wall — an earlier one left an ~8 px water-painted gap
       // each side and "looked like water can pass by it" (#509 item 8)
       // a forging: a ring of it stands in the shell on both sides
-      h('path', { d: 'M119.5,431 H133 V456 H119.5 Z M287,431 H300.5 V456 H287 Z', fill: 'url(#' + ids.sheet + ')', stroke: EDGE, strokeWidth: 1.2 }),
+      h('path', { d: 'M121,431 H133 V456 H121 Z M287,431 H299 V456 H287 Z', fill: 'url(#' + ids.sheet + ')', stroke: EDGE, strokeWidth: 1.2 }),
       h('rect', { x: 131, y: tubeSheetY, width: 158, height: sheetH, fill: 'url(#' + ids.sheet + ')', stroke: EDGE, strokeWidth: 1.6 }),
       hotHoles, coldHoles,
       NZ.slice(0, 2).map(function (q) { return q.art.light; }),
