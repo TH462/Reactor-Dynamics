@@ -869,7 +869,7 @@ export const GUIDED_STARTS = {
     "CTMT H2 HI lit, or RCP on: close the block valve.",
     "Press AUTO under HEATER.",
     "Margin over 50 °F, level over 5 %: press STOP.",
-    "Press ON on the RCP FLOW card.",
+    "Press ON (RCP FLOW).",
     "LETDOWN shut, level over 25 %: press OPEN.",
   ] },
 };

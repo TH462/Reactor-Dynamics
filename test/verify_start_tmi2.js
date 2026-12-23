@@ -303,7 +303,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('a saved core: AFW, ECCS STOP, RCP OFF light their cards in turn', c1.row === 4 && c1.afw && c2.row === 5 && c2.eccs && c3.row === 7 && c3.rcp, JSON.stringify([c1, c2, c3]));
   ck('...after the block valve, START lights ECCS though the core was never damaged', c5.row === 11 && c5.eccs && !c5.hurt, JSON.stringify(c5));
   /* INJECTION: `quiet` dropped from either row -> red */
-  ck('...the two side steps (RCP ON over trapped gas, LETDOWN) are not drawn while they do not apply', await p.evaluate(function () { return [15, 20].every(function (n) { return document.querySelector('[data-sl-row="' + n + '"]').hidden; }) && document.querySelectorAll('[data-sl-row][hidden]').length === 2; }));
+  ck('...the two side steps (RCP ON over trapped gas, LETDOWN) are not drawn while they do not apply', await sp.evaluate(function () { return [15, 20].every(function (n) { return document.querySelector('[data-sl-row="' + n + '"]').hidden; }) && document.querySelectorAll('[data-sl-row][hidden]').length === 2; }));
   ck('...then the list goes to the last three steps, and HEATER AUTO lights the heater card', c6.row === 17 && c6.htr, JSON.stringify(c6));
   ck('...STOP stays dark until SUBCOOLING MARGIN and PRESSURIZER LEVEL say so', cH.row === 18 && cH.lit === 0 && c7.row === 18 && c7.eccs && c7.sub >= 50, JSON.stringify([cH, c7]));
   ck('...then RCP ON lights its card, and the verdict says the fuel was never damaged', c8.row === 19 && c8.rcp && c9.row === -1 && c9.lit === 0 && /never damaged/.test(c9.verdict), JSON.stringify([c8, c9]));

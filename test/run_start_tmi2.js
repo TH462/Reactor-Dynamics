@@ -151,7 +151,7 @@ ck('...and with no injection the dry core does not recover by itself: the claddi
  * Every reason a row after the START gives is asked of the plant here. Replaces the rides of the 75 % STOP and the heater and letdown
  * band (2026-12-11 to 2026-12-21), whose rows are gone. Seed 42 in the gate; seed 7 measured by hand (start_tmi2.js).
  * RE-FORMED the same day: the list ended 30 min after RCP ON, and the plant did not: the margin was 0 again 3 h later and the pump cavitated (heaters
- * shed, no row to bring them back). The ride now goes ten hours past the last step. The old list's steps on this form: red (no `heat`; cavitates 17 h 48).
+ * shed, no row to bring them back). The ride now goes ten hours past the last step. The old list's steps on this form: red (no `heat`).
  * INJECTIONS, by hand 2026-12-23: see each check. */
 var rowsT = []; RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { rowsT = rowsT.concat(x.rows); });
 function cueMet(i, z, since) { return [].concat(rowsT[i][3].cue || []).every(function (c) { return RD.startCondMet(c, z.true_state, z.instruments, null, since); }); }
@@ -219,7 +219,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   ck('shut ten minutes after it opened, the block valve checks nothing: the open row un-checks, the shut row stays open, and opening it again takes the list back',
      !!early && early.join(' ') === 'true,false false,false true,false', early && early.join(' '));
   ck('from 4 h on the core stays covered, no safety valve lifts and the core flood tanks, open all along, never discharge', unc2 === 0 && ins.safety_lift_count === lifts0 && acc > 99.5, 'uncovered ' + unc2 + ', lifts ' + (ins.safety_lift_count - lifts0) + ', tanks ' + acc.toFixed(1) + ' %');
-  /* INJECTIONS, by hand 2026-12-23: the `heat` step taken out of SEQ -> red (cavitating); the `let` step -> red (2,377-2,500 psi, 225 safety lifts). */
+  /* INJECTIONS, by hand 2026-12-23: the `heat` step taken out of SEQ -> red (no STOP cue by 25 h); the `let` step -> red (2,377-2,500 psi, 225 safety lifts). */
   ck('THE END IS AN END: with nothing more pressed the pump runs ten hours without cavitating, never within 25 degF of boiling, and from the fourth hour pressure holds 2,200-2,300 psi', end === 'smooth' && low * 1.8 > 25 && ts.pump_running === true && tail.p0 > 2200 && tail.p1 < 2300 && tail.low > 90,
      end + ', lowest margin ' + (low * 1.8).toFixed(1) + ' degF, then ' + tail.p0.toFixed(0) + '-' + tail.p1.toFixed(0) + ' psi, ' + tail.low.toFixed(0) + ' degF');
   /* the owner has approved (2026-12-23) weaker spray with the pump off: nothing here may lean on it */

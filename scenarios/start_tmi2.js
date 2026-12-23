@@ -164,7 +164,7 @@
             { act: true, only: DETOUR, cue: { p: 'subcooling_margin', ch: 'instr', max: 0.28 }, done: { id: 'restart2', p: 'eccs_pumps_running', v: true, after: 'stop2' }, hl: ['ECCS — Start', 'Subcooling Margin'], due: false }],
           // the reading is there from 4 h on, so the card waits for the hour too: 1979's, and the row prints it. Over 2,000 psi it does not wait
           // (MEASURED seed 42, ECCS STOP one minute late at 9 min: 2,457 psi and five safety lifts by 7 h 30 min).
-          ['~7 h 30 min', 'Open the PORV block valve.', 'INJ FLOW near 0: lower pressure lets water in.',
+          ['~7 h 30 min', 'Open the PORV block valve.', 'INJ FLOW near 0: this lets water in.',
             { act: true, only: DETOUR.concat({ p: 'rcs_h2_kg', min: 6.6 }), cue: [{ any: [{ clock: 27000 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }] }, { any: [{ p: 'subcooling_margin', ch: 'instr', max: 2.8 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }] }],
               done: { id: 'vent', p: 'block_valve_open', v: true, live: true, after: 'restart2' }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
           /* WATER OVER THE GAS (not in 1979's order). MEASURED with the ECCS STOP at 9 min (seeds 42, 7) or everything 20 min late: the open valve lets
@@ -190,7 +190,7 @@
             { act: true, only: WHOLE, cue: [{ p: 'subcooling_margin', ch: 'instr', min: 49.5 / 1.8 }, { p: 'pzr_level', ch: 'instr', min: 5 }],
               done: { id: 'stop3', p: 'eccs_pumps_running', v: false, after: 'heat', and: [{ p: 'subcooling_margin', ch: 'instr', min: 25 }, { p: 'pzr_level', ch: 'instr', min: 4 }] },
               hl: ['ECCS — Stop', 'Subcooling Margin', 'Pressurizer Level'], due: false }],
-          ['~12 h', 'Press ON on the RCP FLOW card.', 'No shaking now.',
+          ['~12 h', 'Press ON (RCP FLOW).', 'No shaking now.',
             { act: true, only: WHOLE, cue: { p: 'subcooling_margin', ch: 'instr', min: 30 / 1.8 }, done: { id: 'rcp_on', p: 'pump_running', v: true, live: true, after: 'stop3' }, hl: ['RCP — On'] }],
           /* LETDOWN (owner ruling 2026-12-11, "2 yes", a reopen-letdown row). MEASURED seed 42, block valve opened and shut by hand at 4 h: starting the pump took
            * the level from 22 % under 17 %, the interlock shut letdown (it stays shut until pressed), and seal water filled the pressurizer: 100 % by 12 h,
