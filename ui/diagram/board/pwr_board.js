@@ -1533,7 +1533,7 @@
       if (lit[id]) return;
       var t = tiles[id], it = itemById(id);
       var m = it && it.kind === 'text' ? 14 : 4;
-      var x0 = t.offsetLeft, y0 = t.offsetTop, x1 = x0 + t.offsetWidth, y1 = y0 + t.offsetHeight;
+      var x0 = t.offsetLeft - (t.classList.contains('bd-mid') ? t.offsetWidth / 2 : 0) /* a centred caption's left is its middle */, y0 = t.offsetTop, x1 = x0 + t.offsetWidth, y1 = y0 + t.offsetHeight;
       for (var i = 0; i < boxes.length; i++) {
         var b = boxes[i];
         if (x0 >= b.l - m && y0 >= b.t - m && x1 <= b.r + m && y1 <= b.b + m) { lit[id] = true; break; }

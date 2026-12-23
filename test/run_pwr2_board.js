@@ -2985,9 +2985,11 @@ var MUTS = [
     * enough to be seen: with only CLOSED reverted the standing selection is A, so CLOSED stays
     * dark for the right reason by accident and the check passes on a mutated board. Measured —
     * that first attempt came back BLIND. The `warn` goes with them; it did not exist either. */
+   /* re-anchored 2026-12-22: SHUT has no warn of its own any more, it is lit (white) while the cut stands */
    "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); },\n" +
-   "                   active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === false; },\n" +
-   "                   warn: function (s) { return ltdnIsolated(s); } },\n" +
+   "                   /* also when the low-level cut shut it: SHUT is where the valves are, and white says that is right (BUTTON_FIT);\n" +
+   "                    * the card's word says ISOLATED */\n" +
+   "                   active: function (s) { return ltdnIsolated(s) || CS(s).letdown_open === false; } },\n" +
    "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === true; } },",
    "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); }, active: function (s) { return CS(s).letdown_open === false; } },\n" +
    "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return CS(s).letdown_open === true; } },"],
