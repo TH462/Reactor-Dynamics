@@ -1469,8 +1469,15 @@
       Q_aux_kW = m_aux * (hf - W.h_l(SPRAY.aux_water_c, P));   /* VCT-cold water */
       Q_spray_kW += Q_aux_kW;
     }
-    var spray_cond_kgs = 0;
+    /* THE DUTY IS A TRANSFER TO THE LOOP, NOT A SINK (#857). The spray is cold-leg water; the steam
+     * heats it to h_f, and it leaves by the surge line, so the loop gains what the steam lost,
+     * m_spray (h_f - h_cold). Its mass never left the loop's ledger here (declared), so only the heat
+     * is handed over: `spray_heat_to_loop_kW`, which the engine lands on the hot leg next step, like
+     * the outsurge heat. Not back into this vessel: the pool is saturated and would boil again what
+     * the spray condensed. Published only when debited (no steam, no debit). */
+    var spray_cond_kgs = 0, spray_to_loop_kW = 0;
     if (Q_spray_kW > 0 && pz.m_stm > 0) {
+      spray_to_loop_kW = Q_spray_kW;
       var dmS = Math.min(Q_spray_kW * dt / Math.max(pz.h_stm - hf, 1), pz.m_stm);
       var Hgain = dmS * pz.h_stm - Q_spray_kW * dt;         /* = dmS·h_f unless steam ran out */
       pz.m_stm -= dmS;
@@ -1551,7 +1558,8 @@
                          ? clip(drivers.spray_manual, 0, 1) : sprayAuto,
       spray_stuck: pz.sprayStuck === true,
       spray_kgs: m_spray,
-      spray_duty_kW: Q_spray_kW,
+      spray_duty_kW: Q_spray_kW,          /* main + auxiliary condensing duty */
+      spray_heat_to_loop_kW: spray_to_loop_kW,   /* #857: what was debited, for the hot leg */
       aux_spray_frac: auxFrac,
       aux_spray_kgs: m_aux,
       aux_spray_duty_kW: Q_aux_kW,

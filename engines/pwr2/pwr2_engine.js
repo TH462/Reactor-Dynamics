@@ -883,7 +883,7 @@
       slb: null, _slbKgs: 0,
       /* one-step-lag carriers. _ctP starts UNDEFINED on purpose: pwr2_break falls to its
        * sourced 0 psig initial default until containment has stepped once (#543; owner 2026-12-15, was 1.0). */
-      _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _eccsKgs: 0, cwi: null, _cwiKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
+      _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _pzSprayHeat: 0, _eccsKgs: 0, cwi: null, _cwiKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
       _letdownKgs: 0,
       _ctP: undefined,
       _pzr: null, _dcr: null, _lastTrip: false,
@@ -2415,6 +2415,12 @@
       if (heats === rrx.heats) heats = Object.assign({}, rrx.heats);
       heats.hot_leg = (heats.hot_leg || 0) + eng._pzSurgeHeat;
     }
+    /* the spray's condensing duty, same line, same lag (#857): the spray water carried it out
+     * through the surge line. Until this the vessel paid it and nothing received it. */
+    if (eng._pzSprayHeat > 0) {
+      if (heats === rrx.heats) heats = Object.assign({}, rrx.heats);
+      heats.hot_leg = (heats.hot_leg || 0) + eng._pzSprayHeat;
+    }
     /* ---- THE DECLARED HEAT EXCHANGES (#588) ---------------------------------------------------
      * Layer 2 bounds a relaxation at the temperature it relaxes TOWARD, and only the component
      * that computed the duty knows what that temperature is. Two duties in this engine are
@@ -2483,6 +2489,7 @@
     eng._pzRelief = pzr.relief_kgs;
     eng._pzReliefH = pzr.relief_h;
     eng._pzSurgeHeat = pzr.surge_heat_kW || 0;
+    eng._pzSprayHeat = pzr.spray_heat_to_loop_kW || 0;
     /* the level controller drives charging unless the operator took it */
     /* #950: the simplified plant's PRIMARY AUTO-FILL OFF holds the level controller off whatever
      * else asks for AUTO (always true on the full PWR) */

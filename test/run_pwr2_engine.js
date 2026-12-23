@@ -517,76 +517,86 @@ function runSuite(RD, rec, quiet, only) {
    * from its own regions at the discharge's enthalpy; the loop-side sink then removes the
    * refill mass at the HOT LEG's h. Booked at the discharge enthalpy instead, the energy
    * left twice: measured pre-fix, |residual + relief energy| = 1,062.7 MJ over 300 s of
-   * hot-standby relief (post-fix 265.2 MJ — the h-basis audit's own flow-work term, see the
-   * band note below). The ride is
+   * hot-standby relief (post-fix 265.2 MJ, the old
+   * enthalpy ledger's own flow-work term). The ride is
    * HOT ZERO POWER on purpose — there the PORV passes ~2,750 kJ/kg steam against a
    * ~1,240 kJ/kg hot leg; at full power the two enthalpies nearly agree and the defect
    * (and this check) go blind. The claim: energy leaves the plant ONLY with the mass
    * that carries it, so the ledger residual must equal minus the relieved stream's own
    * energy. */
-  var eaA = { heats: 0, sg: 0, srcOther: 0, pump: 0, heater: 0, spray: 0, surge: 0,
-              reliefKg: 0, reliefE: 0, sinkN: 0, sinkAtHot: 0, sinkVsRelief_min: 1e9 };
-  var eaRho = (RD.vtable && RD.vtable.rho_from_h) || W.rho_from_h;
-  var eaEtot = function (e) {
-    var E = 0, sy = e.sys;
-    for (var ei = 0; ei < sy.nodes.length; ei++)
-      E += sy.nodes[ei].V * eaRho(sy.nodes[ei].h, sy.P) * sy.nodes[ei].h;
-    return E + (e.pz.m_stm || 0) * (e.pz.h_stm || 0) + (e.pz.m_sub || 0) * (e.pz.h_sub || 0) +
-           (e.pz.m_sat || 0) * (e.pz.h_sat || 0);
+  /* THE LEDGER IS STRICT SINCE #857 (2026-12-23). It holds the plant's INTERNAL energy, loop,
+   * pressurizer and metal, against ONLY what crosses the plant's boundary. The form before it worked
+   * in enthalpy (a flow-work term of ~145 MJ it could not see, so a 250 MJ band) and subtracted the
+   * spray's duty as if it left the plant, which is how a destroyed 1.1 MW passed. The two heats the
+   * pressurizer hands the hot leg are internal, so they come back out of `heats`. */
+  var eaC = RD.core;
+  var eaU = function (e) {
+    var p = e.pz, U = eaC.internalEnergy(e.sys) + p.m_stm * p.h_stm + p.m_sub * p.h_sub +
+                      p.m_sat * p.h_sat - 1000 * e.sys.P * p.V;
+    if (p.wall) for (var j = 0; j < p.wall.n; j++) U += p.wall.C * p.wall.T[j];
+    return U + ((e._pzSurgeHeat || 0) + (e._pzSprayHeat || 0)) * DT;     /* handed over, landing next step */
   };
+  var eaRide = function (e, secs) {
+    var A = { ext: 0, spray: 0, reliefKg: 0, reliefE: 0, sinkN: 0, sinkAtHot: 0 };
+    var plant0 = S.stepPlant, pz0 = PZ.stepPressurizer;
+    S.stepPlant = function (sy, dt, d) {
+      var q = -(e._pzSurgeHeat || 0) - (e._pzSprayHeat || 0), hh = 0, k;
+      sy.nodes.forEach(function (n) { if (n.id === 'hot_leg') hh = n.h; });
+      for (k in (d.heats || {})) q += d.heats[k];
+      (d.sources || []).forEach(function (s) {
+        q += (s.mdot || 0) * (s.h || 0);
+        if (s.node === 'hot_leg' && s.mdot < 0) { A.sinkN++; if (s.h === hh) A.sinkAtHot++; }
+      });
+      /* a relief leaves the VESSEL at its own enthalpy, booked below. The loop's sink is the refill
+       * that follows it, and at the hot leg's enthalpy that is internal too */
+      if (e._pzRelief > 0) q += e._pzRelief * hh;
+      var r = plant0(sy, dt, d);
+      A.ext += (q - (d.sgDuty || 0) + (r.pumpWork_kW || 0)) * dt + (r.sgRefused_kJ || 0);
+      return r;
+    };
+    PZ.stepPressurizer = function (pz, sy, dt, d) {
+      var r = pz0(pz, sy, dt, d);
+      A.ext += ((r.heater_kW || 0) - (r.relief_kgs || 0) * (r.relief_h || 0)) * dt;
+      A.spray += (r.spray_duty_kW || 0) * dt;
+      A.reliefKg += (r.relief_kgs || 0) * dt;
+      A.reliefE += (r.relief_kgs || 0) * (r.relief_h || 0) * dt;
+      return r;
+    };
+    var U0 = eaU(e);
+    try { run(e, secs); }
+    finally { S.stepPlant = plant0; PZ.stepPressurizer = pz0; }
+    A.resid = eaU(e) - U0 - A.ext;
+    return A;
+  };
+  var MJ = function (kJ) { return (kJ / 1000).toFixed(1) + ' MJ'; };
   var engEA = EN.createEngine({ initial_state: 'hot_zero_power' });
   run(engEA, 30);
   EN.command(engEA, 'porv_stick', true); EN.command(engEA, 'porv_manual', true);
-  var eaPlant = S.stepPlant, eaPzStep = PZ.stepPressurizer;
-  S.stepPlant = function (sy, dt, d) {
-    var k; for (k in (d.heats || {})) eaA.heats += d.heats[k] * dt;
-    eaA.sg += (d.sgDuty || 0) * dt;
-    (d.sources || []).forEach(function (s) {
-      if (s.node === 'hot_leg' && s.mdot < 0) {
-        /* the wire half: the sink's booked h vs the hot leg's own, at call time */
-        eaA.sinkN++;
-        for (var ni = 0; ni < sy.nodes.length; ni++) {
-          if (sy.nodes[ni].id === 'hot_leg') {
-            if (s.h === sy.nodes[ni].h) eaA.sinkAtHot++;
-            break;
-          }
-        }
-      } else {
-        eaA.srcOther += (s.mdot || 0) * (s.h || 0) * dt;
-      }
-    });
-    var r = eaPlant(sy, dt, d);
-    eaA.pump += (r.pumpWork_kW || 0) * dt;
-    return r;
-  };
-  PZ.stepPressurizer = function (pz, sy, dt, d) {
-    var r = eaPzStep(pz, sy, dt, d);
-    eaA.heater += (r.heater_kW || 0) * dt;
-    eaA.spray += ((r.spray_duty_kW || 0) + (r.aux_spray_duty_kW || 0)) * dt;
-    eaA.surge += (r.surge_heat_kW || 0) * dt;
-    eaA.reliefKg += (r.relief_kgs || 0) * dt;
-    eaA.reliefE += (r.relief_kgs || 0) * (r.relief_h || 0) * dt;
-    return r;
-  };
-  var eaE0 = eaEtot(engEA);
-  try { run(engEA, 60); }
-  finally { S.stepPlant = eaPlant; PZ.stepPressurizer = eaPzStep; }
-  var eaAcc = eaA.heats - eaA.sg + eaA.srcOther + eaA.pump + eaA.heater - eaA.spray - eaA.surge;
-  var eaResid = (eaEtot(engEA) - eaE0) - eaAcc;
+  var eaA = eaRide(engEA, 60);
   ckT('the relief sink is booked at the HOT LEG\'s own enthalpy, every push',
       eaA.sinkN > 100 && eaA.sinkAtHot === eaA.sinkN,
       eaA.sinkAtHot + ' of ' + eaA.sinkN + ' sink pushes at the hot leg\'s h — booked at the ' +
       'DISCHARGE h (~2,700 vs ~1,240 kJ/kg here) the discharge enthalpy leaves twice');
-  /* the band carries the h-basis ledger's own flow-work term (sum m*h is not sum m*u, and this
-   * ride drops P ~6 MPa across ~45 m3 — a ~200 MJ book-keeping term the audit cannot see), so
-   * it is a COARSE guard: measured 145.1 MJ fixed vs 430.6 MJ double-debited on this exact
-   * ride (2026-08-28). */
-  ckT('the relief debits the loop ONCE — the ledger gap stays at the flow-work scale',
-      eaA.reliefKg > 50 && Math.abs(eaResid + eaA.reliefE) < 250000,
-      'residual ' + (eaResid / 1000).toFixed(1) + ' MJ vs -reliefE ' +
-      (-eaA.reliefE / 1000).toFixed(1) + ' MJ (gap ' +
-      (Math.abs(eaResid + eaA.reliefE) / 1000).toFixed(1) +
-      ' MJ; fixed 145.1, double-debit 430.6), relief ' + eaA.reliefKg.toFixed(1) + ' kg');
+  ckT('the relief debits the plant ONCE: the energy ledger closes',
+      eaA.reliefKg > 50 && Math.abs(eaA.resid) < 2000,
+      'ledger ' + MJ(eaA.resid) + ' against ' + MJ(eaA.reliefE) + ' relieved, ' +
+      eaA.reliefKg.toFixed(1) + ' kg');
+  /* #857 — audit #833 F-D4: the vessel paid the spray's condensing duty and nothing received it. */
+  var engSP = EN.createEngine({});
+  run(engSP, 10);
+  EN.command(engSP, 'pzr_spray_manual', 1);
+  var spA = eaRide(engSP, 60);
+  ckT('the spray\'s condensing duty reaches the loop: the energy ledger closes at full spray (#857)',
+      spA.spray > 60000 && Math.abs(spA.resid) < 1000,
+      'ledger ' + MJ(spA.resid) + ' against ' + MJ(spA.spray) + ' of spray duty in 60 s (undelivered, ' +
+      'the ledger reads minus the duty)');
+  var engAX = EN.createEngine({ initial_state: 'hot_zero_power' });
+  run(engAX, 10);
+  EN.command(engAX, 'aux_spray', 1);
+  var axA = eaRide(engAX, 60);
+  ckT('...and auxiliary spray, counted once',
+      axA.spray > 60000 && Math.abs(axA.resid) < 1000,
+      'ledger ' + MJ(axA.resid) + ' against ' + MJ(axA.spray));
   var engQ2 = EN.createEngine({});
   var tsQ0 = run(engQ2, 30);
   var cdQ0 = engQ2.cv.chargingDemand, chQ0 = tsQ0.charging_flow_actual;
@@ -3839,6 +3849,9 @@ var MUTATIONS = [
   ['the pressurizer relief sink is dropped (mass relieves without leaving)',
    "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });",
    '', { grp: 'A' }],
+  ['the spray duty is paid by the vessel and delivered nowhere (#857 undone)',
+   'heats.hot_leg = (heats.hot_leg || 0) + eng._pzSprayHeat;', 'heats.hot_leg = heats.hot_leg;',
+   { grp: 'A' }],
   ['the relief sink is booked at the DISCHARGE enthalpy again (#563 item 5 — the double debit)',
    "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });",
    "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: eng._pzReliefH });",
