@@ -175,7 +175,8 @@ function fakeKit(extra) {
     fluidAt: function (ph, t, v) { return ph === 'water' && v > 0 ? tag('mix' + v.toFixed(2), t) : tag(ph, t); },
     settledAt: function (t, v, k) { return Object.assign(window.StdPipe.settledAt(t, v, k), { body: (v > 0 ? 'mix' + v.toFixed(2) : 'water') + '@' + t }); },   // its layers are real, a part drawn in one colour is tagged
     steamShare: window.StdPipe.steamShare, BUBBLE: window.StdPipe.BUBBLE, dress: no, follow: no, seat: no,
-    streakPath: function () { return fakeH('g', { 'data-role': 'streaks' }); }, litOf: function (c) { return c + '+'; } }, extra || {});
+    streakPath: function () { return fakeH('g', { 'data-role': 'streaks' }); }, litOf: function (c) { return c + '+'; },
+    STREAK: window.StdPipe.STREAK, AHEAD: window.StdPipe.AHEAD, LANES: window.StdPipe.LANES, lane: function () { return null; }, beat: function () { return no; } }, extra || {});
 }
 function buildSG() {
   var comp = RD.BoardComps && RD.BoardComps['Steam Generator'];

@@ -5244,7 +5244,7 @@
       // Layout pass 2026-12-22, two more 1 px leans pinned to the MEASURED port (RD.PwrBoard.ports()):
       pmrr0u9nib3: { waypoints: [[1190, 356]] },   // y 355 -> 356 = condenser/bypass-in: the 11 px stub into the condenser ran 1 px downhill
       // x = steamGenerator/cold-out (authored 1 px right of it); y 575 -> 590 with the pump's suction (see THE PUMPS below)
-      pms2kovvgnh: { waypoints: [[1074, 590]] },
+      pms2kovvgnh: { waypoints: [[1071, 590]] },   // 1074 -> 1071 with the outlet, nearer the middle of the cold half (2026-12-23)
       pms31qm4iqh: { waypoints: [[1190, 457], [1190, 395]] }   // the feed pump's outlet, off its top edge (y 465 -> 457)
     },
     items: {

@@ -84,7 +84,8 @@
     kids.push(T.run(pout, [[OUT, 0], [OUT, 51.5], [xs[1], 51.5], [xs[1], bot - 3]], 5), T.run(pout, [[xs[0], 51.5], [xs[0], bot - 3]], 5));
     xs.forEach(function (x) {
       var o = T.vessel(x - w / 2, top, w, bot - top, 8), inner = T.vessel(x - w / 2 + 3, top + 3, w - 6, bot - top - 6, 6), beads = [], i;
-      for (i = 0; i < 26; i++) beads.push(h('circle', { cx: x - 10 + (i * 7 % 21), cy: 28 + (i * 5 % 15), r: 1.3, fill: i % 3 ? '#c39a56' : '#8c6a36' }));
+      // one stroke of round dots a colour, not 26 circles: the lines beside them move, so the bed is drawn again in every paint
+      ['#c39a56', '#8c6a36'].forEach(function (c, k) { var p = ''; for (i = 0; i < 26; i++) if (!(i % 3) === !!k) p += 'M' + (x - 10 + (i * 7 % 21)) + ',' + (28 + (i * 5 % 15)) + ' h0.01 '; beads.push(h('path', { d: p, fill: 'none', stroke: c, strokeWidth: 2.6, strokeLinecap: 'round' })); });
       kids.push(T.path(o, T.round(x - w / 2, x + w / 2), { stroke: HI, strokeWidth: 1 }), T.path(inner, INNER),
         h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, h('rect', { 'data-role': 'polisher-water', x: x - w / 2, y: top, width: w, height: 15, fill: '#2a6fb8' }), h('rect', { x: x - w / 2, y: 27, width: w, height: 20, fill: '#a57f43' }), beads),
         T.box(x - w / 2 - 1.5, top + 9, w + 3, 3, PLATE, 0.5), T.flange(x, top - 0.5, 5), T.flange(x, bot + 0.5, 5));

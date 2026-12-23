@@ -655,8 +655,10 @@
       flowPhase[k] = (flowPhase[k] + d) % 8;   // eight dash periods = 200 px: the longest repeat of a row of marks (100 px) at half speed
     }
   }
+  var beats = new Set();   // a machine's own marks that run with a pipe's (the steam generator's streams): called on every beat, after the pipes
   function writeDashes() {
     if (dressed.size) writeRows();
+    beats.forEach(function (f) { f(); });
     var els = document.querySelectorAll('polyline[data-dash-cyc]');
     if (!els.length) return;
     var t = flowClockMs / 1000;
@@ -846,7 +848,7 @@
    * ROUND, never outlined, never as wide as the pipe: that is what a bubble or a slug is (owner, 2026-12-23: "One thing to watch is
    * that the new water flow look doesn't get confused with a steam water mix"). STREAK: [length px, width / bore, strength, how far its
    * middle stands ahead of the streak's]. They fade out as the bubbles take over. `fwd`: which way the line runs against its drawing. */
-  var STREAK = [[36, 0.08, 0.6], [19, 0.17, 0.85]], AHEAD = [0, 3], LIT = 0.5;
+  var STREAK = [[36, 0.08, 0.6], [19, 0.17, 0.85]], AHEAD = [0, 3], LIT = 0.5, LANES = [[-0.17, 14], [0.2, 39]];   // LANES: a large pipe's two lines of streaks, [offset / bore, place in the repeat]
   function litOf(hex) { var n = parseInt(hex.slice(1), 16); return toHex(mix3([n >> 16, (n >> 8) & 255, n & 255], WHITE, LIT)); }
   /* the same streaks on a machine's own water path (generator tubes, condenser tubes, tower rain): one <g> to colour (`stroke`), show
    * and run (class 'flow-streak'), one mark every `pitch` drawing units, all heads at the repeat's end. */
@@ -864,7 +866,7 @@
   function streaks(out, d, w, a, fwd, moving) {
     if (a <= 0.02) return;
     var c = mix3(w, WHITE, LIT), way = fwd < 0 ? -1 : 1;
-    (d < 6 ? [[0, 20]] : d < 10 ? [[0.13, 20]] : [[-0.17, 14], [0.2, 39]]).forEach(function (lane, second) {
+    (d < 6 ? [[0, 20]] : d < 10 ? [[0.13, 20]] : LANES).forEach(function (lane, second) {
       STREAK.forEach(function (q, i) {
         if (i && (!moving || second || d < 10)) return;   // the second line of streaks is the fainter; under 2 px on the screen a point cannot be seen: one thin stroke   // standing water: the faint outer line alone, so stopped and moving differ in a still picture too
         var rw = row(lane[0] * d, d < 6 ? 0.3 * d : d < 10 ? 0.14 * d : d * q[1], 50, [[lane[1] + way * AHEAD[i], q[0]]], mix3(w, c, !moving ? 0.45 : d < 10 ? 0.75 : q[2]), a, 0.8);
@@ -1051,6 +1053,14 @@
       put(el.__dress.g, 'display', 'inline');
       if (el.style.animationPlayState !== 'paused') placeRows(el, el.__dress, true);
     });
+  }
+  /* where line i of a large pipe's streaks stands NOW on a dressed line `el`: its two ends, its length, and `at`, the arc length from
+   * the first of them to the middle of a streak (they repeat every 50). For a machine whose own streaks carry on from the pipe's. */
+  function lane(el, i) {
+    var D = el && el.__dress; if (!D || D.base == null) return null;
+    var p = sidePts(D.pts, LANES[i][0] * (parseFloat(el.getAttribute('data-d')) || 12), D.side), len = 0, k;
+    for (k = 1; k < D.pts.length; k++) len += Math.hypot(D.pts[k][0] - D.pts[k - 1][0], D.pts[k][1] - D.pts[k - 1][1]);
+    return { a: p[0], b: p[p.length - 1], first: D.pts[0], len: len, at: LANES[i][1] - D.base - D.run };
   }
   var stillPrefs = null;   // a player who asks for reduced motion gets the same picture, standing still
   function wantsStill() { if (!stillPrefs) stillPrefs = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }; return stillPrefs.matches; }
@@ -1269,6 +1279,6 @@
 
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode === 'paint') flowTick(true); }
-  window.StdPipe = { dress: dress, streakPath: streakPath, litOf: litOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, flowMode: function () { return flowMode; },
-    _forcePaintLock: function () { flowMode = 'paint'; }, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+  window.StdPipe = { dress: dress, streakPath: streakPath, STREAK: STREAK, AHEAD: AHEAD, LANES: LANES, lane: lane, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, litOf: litOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, flowMode: function () { return flowMode; },
+    _forcePaintLock: function () { flowMode = 'paint'; }, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _advanceClock: advanceClock, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();

@@ -650,6 +650,10 @@ before you dose.
   the bottom of the vessel, up between the fuel bundles and out at the hot leg. The streaks take the
   water's own color, so they change as the core heats it. Their speed follows the loop flow. With the
   coolant pump off they creep in natural circulation, and with no flow they stand still and fade.
+- **The coolant's path through the steam generator is drawn the same way** (2026-12-23): four streams, one
+  for each tube drawn. They come in from the hot leg at the side of the lower bowl, go up through the tube
+  sheet, over the bend and down, and leave by the cold leg at the bottom. They run at the loop's measured
+  flow, and stand still and fade when it stops.
 - Infer inventory from PZR level + CVCS + subcooling when overlay off.  
 
 ---
