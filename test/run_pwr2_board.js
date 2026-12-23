@@ -1609,7 +1609,8 @@ function runSuite(quietRec) {
     /* AMBER AUTO (OWNER RULING 2026-12-14, row 2): `amb` reads the lamp as green (g), amber (a) or dark (-). */
     function amb(sn) { return D.buttonWarn(DAUTO, sn) ? 'a' : (D.buttonActive(DAUTO, sn) ? 'g' : '-'); }
     var w1 = word(sH), l1 = amb(sH); wH.svc.engine.eng.dc.c7Armed = true; wH.tick(2);
-    var w2 = word(wH.snap()), l2 = amb(wH.snap());
+    var w2 = word(wH.snap()); amb(wH.snap()); wH.tick(5);   // the lamp turns after the dump has stood shut and armed 3 s
+    var l2 = amb(wH.snap());
     D.onButton(DAUTO, {}); wH.tick(2);
     q('the steam dump word reads ARMED while the loss-of-load arm stands, AUTO turns amber, and pressing ' +
       'the amber AUTO resets it to TAVG and green (#881; row 2, 2026-12-14)',
@@ -1671,6 +1672,7 @@ function runSuite(quietRec) {
     /* C-9: a manual demand with no condenser vacuum moves nothing, and the word says why */
     wP.cmd({ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }); wP.tick(60);
     /* 2026-12-14 (owner: "Make the dump-interlock change"): C-9 lost reads on the card in AUTO as well */
+    amb(wP.snap()); wP.tick(25);   // the lamp turns after the condenser has been out 20 s
     var sPA = wP.snap(), wPA = D.valueFor(WORD, sPA);
     q('C-9 lost shows in AUTO too: the dump in steam-pressure mode with the circulating water lost reads NO CIRC WTR in amber, not STM PRESS',
       CS0(sPA).steam_dump_mode === 'pressure' && CS0(sPA).steam_dump_c9 === false && amb(sPA) === 'a' &&

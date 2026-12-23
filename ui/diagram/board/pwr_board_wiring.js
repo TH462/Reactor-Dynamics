@@ -771,6 +771,9 @@
    * band(name, value, on, off): true past `on`, false past `off`, in between it stays as it was. */
   var FIT_F = function (f) { return (f - 32) * 5 / 9; };
   var FIT_HOLD_S = 3;
+  /* The condenser interlock comes and goes near its setpoint: MEASURED after a load cut with 85 °F (29.4 °C) circulating
+   * water, STEAM DUMP AUTO changed colour 93 times in 1500 s. Yellow once it has been out this long without a break. */
+  var FIT_C9_HOLD_S = 20;
   function nextFit(s, was) {
     var i = (s && s.instruments) || {}, c = CS(s), P = RD.pwr2 && RD.pwr2.protection, R = RD.pwr2 && RD.pwr2.rhr;
     var blocks = (s && s.rps_state && s.rps_state.trip_blocks) || {}, E = (P && P.ESFAS) || {}, psi = 145.03774;
@@ -798,6 +801,13 @@
     var now = s && s.metadata ? s.metadata.sim_time : null, need = o.hot && o.noFeed && o.sgLow;
     o.drySince = !need ? null : !was || now == null ? -1e9 : was.drySince != null ? was.drySince : now;   // no history: it was standing
     o.dry = need && (now == null || now - o.drySince >= FIT_HOLD_S);
+    var out = c.steam_dump_c9 === false;
+    o.c9Since = !out ? null : !was || now == null ? -1e9 : was.c9Since != null ? was.c9Since : now;   // as drySince
+    o.c9Lost = out && (now == null || now - o.c9Since >= FIT_C9_HOLD_S);
+    /* and the mode term stands FIT_HOLD_S: a load cut arms the dump 1.5 s before its valves open (MEASURED), a flash of yellow */
+    var off = c.steam_dump_off_normal === true && !i.turbine_tripped;
+    o.offSince = !off ? null : !was || now == null ? -1e9 : was.offSince != null ? was.offSince : now;
+    o.dumpOff = off && (now == null || now - o.offSince >= FIT_HOLD_S);
     var rp = ((R && R.RHR && R.RHR.permissive_open_psig) || 425) + 14.7;
     o.aboveRhr = band('aboveRhr', i.primary_pressure, (rp + 10) / psi, rp / psi);
     /* the low alarms, held 4 points past their setpoints (20 below program; 17 %): the alarm alone came, went and came again
@@ -817,8 +827,8 @@
     return _fit.out;
   }
   function dumpAutoWrong(s) {
-    var c = CS(s);
-    return c.steam_dump_c9 === false || (c.steam_dump_off_normal === true && !IN(s).turbine_tripped);
+    var f = fitConditions(s);
+    return f.c9Lost || f.dumpOff;
   }
   var BUTTONS = {
     // --- HPI / ECCS ---
