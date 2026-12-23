@@ -136,9 +136,11 @@ var ROUTES = {
       /* #807 review item 2 (2026-09-26): `top` is the NOTE's window top, which is now the measured
        * landing range on this count-led route (the old window tops 110 / 175 were 30 and 20 past it) */
       '#2': { policy: 'default', bound_s: 7200 },   // #870: from the preset the 719 -> ECP boration (about 70 plant-minutes)
-      '#5': { policy: 'pull_count', top: 385, tap_wait_s: 30 },    // #870 note: lands 380 to 385 (hold-to-count 383); short at 385 -> taps, half a plant-minute apart
-      '#6': { policy: 'pull_count', top: 438, tap_wait_s: 30 },   // #870 note: lands 433 to 437
-      '#7': { policy: 'hold_count' },   // #870 layman S-10: one held button at the card's speed; the old tap staircase (top 470) never tested it
+      /* 2026-12-23 (#972): 5 and 6 are one HELD button too, at the speed the card names. The staircase (`pull_count`, one MED step per
+       * broadcast, capped at 385 / 438) could not see FAST, which passes 385 before the tile reads 7.0e2; it lives on in the mistakes that need it. */
+      '#5': { policy: 'hold_count', tap_wait_s: 30 },
+      '#6': { policy: 'hold_count', tap_wait_s: 30 },
+      '#7': { policy: 'hold_count', tap_wait_s: 60 },   // held to the position 7a names, then the count. #870 layman S-10: one held button at the card's speed; the old tap staircase (top 470) never tested it
       '#8': { policy: 'hold_count' },   // 8a held at the card's speed until the count (S-1, 2026-10-15); the old staircase stopped at its 205 cap and never tested the count
       // 9 and 10 are slow by the card's own design (a tap, a read once the rate has stopped falling —
       // about 10 minutes — repeat; then 30 to 60 minutes of climb after a 0.06 to 0.10 read), so their
@@ -177,7 +179,8 @@ var ROUTES = {
        * (`sr_trip_max_min` is that number's gate). */
       { id: 'no_sr_block', kind: 'skip', at: '#9', set: { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, sr_trip_max_min: true } },
       { id: 'overpull_10', kind: 'overshoot', at: '#10', must_complete: true, set: { hold_to: 1.5 } },     // released past 1.0: the card's "if higher, tap INSERT once" (MEASURED: too slow at ~1.3 DPM; step 10 and 11 are overtaken at 0.5 %)
-      { id: 'overpull_notrim', kind: 'overshoot', at: '#10', set: { hold_to: 1.5, max_rate: 99 } },   // ...and the INSERT never tapped: nothing may tick step 10 on its band
+      { id: 'overpull_notrim', kind: 'overshoot', at: '#10', set: { hold_to: 1.3, max_rate: 99 } },   /* 1.5 -> 1.3 (2026-12-23): at 1.5 REACTOR POWER reached the 0.5 % relief within seconds of
+                                                                                                           * 10b's still minute, and overpull_band_10 went blind when the prediction moved from 491 to 493 */   // ...and the INSERT never tapped: nothing may tick step 10 on its band
       /* 2026-11-06-develop-a: 11b inserts to the card's 1/M number, so the undershoot stops 2 short of it (was 10 of 12
        * back) and the overshoot goes 3 past it (subcritical: the WITHDRAW trims finish it); the reads and taps finish both */
       { id: 'level_short_11', kind: 'undershoot', at: '#11', set: { pred_off: 2 } },
@@ -185,10 +188,10 @@ var ROUTES = {
       // lets go of WITHDRAW at bank 378 (69 before #870) on a noisy 7.0e2 flicker, at 1x (0.1 s gradings): the settled count
       // there is ~680, so 5a must NOT tick (807f). RECOVERY = 5a's note since #807 review item 1: "if it
       // only touches 7.0e2 now and then ... tap WITHDRAW one step and wait half a plant-minute"
-      { id: 'flicker_release_5', kind: 'undershoot', at: '#5', set: { rel_at: 378, at_speed: 1 } },
+      { id: 'flicker_release_5', kind: 'undershoot', at: '#5', set: { policy: 'pull_count', top: 385, tap_wait_s: 30, rel_at: 378, at_speed: 1 } },
       { id: 'window_overshoot', kind: 'overshoot', at: '#5', set: { policy: 'pull_plot', to: 413 } },   // held 30 past the count (120 against 78 before #870)
       { id: 'plot_early', kind: 'press early', at: '#8', set: { plot_rate: 99 } },
-      { id: 'double_plot', kind: 'double press', at: '#6', set: { repeat: 2 } },
+      { id: 'double_plot', kind: 'double press', at: '#6', set: { policy: 'pull_count', top: 438, tap_wait_s: 30, repeat: 2 } },
       { id: 'fast_tap', kind: 'tap at speed', at: '#10', set: { tap: 8 } },
       /* 2026-09-26-develop-k (owner release blocker on 9a/9b): PAST the prediction (a slow hold let go
        * 2 steps beyond it — 9a must still tick, on arrival, and 9b's note corrects the rate), and a
@@ -230,6 +233,8 @@ var ROUTES = {
       /* #824 critic round 2: the typical route on a SECOND seed, so `plot_band` is not pinned to seed 42's one point (seed 7
        * MEASURED 211 against 208, +3: the band's top). No player mistake: the typical policy, another seed. */
       { id: 'typical_seed7', kind: 'seed', at: '#8', typical_base: true, seed: 7, must_complete: true, band: true, set: {} },
+      /* 2026-12-23 (#972): step 7 at MED, the button let go 2 wall-s late. `starts_short`: step 8 must open with SOURCE RANGE under its own target. */
+      { id: 'late_let_go_7', kind: 'overshoot', at: '#7', typical_base: true, must_complete: true, starts_short: 8, set: { react_s: 2 } },
       /* #808: SG FEED AUTO pressed straight from the aux-feed level, skipping 13a's manual fill -- the
        * card's own warning ("switched on 30 points below that it rushes cold water in"). MEASURED on the
        * harness: Tavg -9.8 degF in a minute, power 0.9 -> 3.9 % with rods still, no trip; the step must
@@ -1171,6 +1176,14 @@ var MUTATIONS = [
   { id: 'startup8_med_hold', route: 'typical', expect: 'complete',
     why: 'step 8a asking for the hold without SLOW (the rc5 text: the count-led hold at MED released at 209-211)',
     mutate: function (P) { P.steps[7].accs[0].ask = P.steps[7].accs[0].ask.replace('Press SLOW, then hold', 'Hold'); } },
+  /* 2026-12-23 (#972): step 7 at MED held to the COUNT at 10x, the card before S-10: let go 2 wall-s late it settles near 20,000 counts a
+   * second, past step 8's whole range. And step 6 naming no speed: the player keeps step 5's FAST. */
+  { id: 'startup7_med_to_count', route: 'late_let_go_7', expect: 'starts_short',
+    why: 'step 7 held at MED to the count with no 5x rung (bank 488-489 of a critical 492)',
+    mutate: function (P) { var a = P.steps[6]; delete a.moving_speed; a.accs[0].ask = 'Press MED, then hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.'; } },
+  { id: 'startup6_no_speed', route: 'typical', expect: 'rod_speed',
+    why: 'step 6 asks for the hold and names no rod speed (step 5 left it on FAST)',
+    mutate: function (P) { P.steps[5].accs[0].ask = P.steps[5].accs[0].ask.replace('Press MED, then hold', 'Hold'); } },
   /* #824: the three fixes, each re-opened. 12a without its row-level `overtaken`: the stop-short player strands with
    * REACTOR POWER at 1.0 % and trips on SG LO-LO. */
   { id: 'startup12_no_overtaken', route: 'stop_short_12', expect: 'must_complete',
@@ -1892,7 +1905,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (cmdAction(c) === 'plot_1m_point') return plot();
     send(typeof c === 'string' ? { action: c } : c); return true;
   }
-  var speedNow = null;
+  var speedNow = null, rodSel = 'normal';   // rodSel: the ROD SPEED selector (MED at boot, ui.rodSpeed)
   var critSeen = null, critPrev = null, critBelow = null;   // #824 plot_band: first bank at true reactivity >= 0 (#768: + the last sample under it)
   /* `speed_resync` (#965 sweep): a route riding the speed holds asks again whenever the clock is not at its rung (a hold
    * refused or dropped it), as a player presses the speed button again once the hold lets go */
@@ -1975,7 +1988,7 @@ function runJob(legId, routeId, mutId, ctx) {
       var estR = routeField(st, c.done_by, 'wait_est_s'), estF = routeField(st, c.done_by, 'wait_est_from');
       out[k] = { n: k + 1, policy: spec.policy || 'default', stated_max_min: spec.stated_max_min,
                  est_s: typeof estR === 'number' ? estR : null, est_from: estF || null, t0_min: (t() - T0) / 60,
-                 est_alt: routeField(st, c.done_by, '__alt_wait_est') === true };
+                 est_alt: routeField(st, c.done_by, '__alt_wait_est') === true, sr_in: pv('sr_counts_cps') };
       /* pass 6: "settle(s) on N degF" (settle_check) and the alarms a step must not raise (forbid_raise) */
       var stx = [st.text].concat((st.accs || []).map(function (e) { return e.ask || ''; })).join(' '), sm = /settle[sd]? (?:the temperature )?(?:on|near) (\d{3}) °F/.exec(stx);   /* + 'near' (critic M-1, 2026-11-04): raise 8 now says 'near 580' */
       if (table.settle_check && sm) {
@@ -2294,7 +2307,7 @@ function runJob(legId, routeId, mutId, ctx) {
     /* no authored rung (an unported leg): a step whose settle is 30+ plant-minutes is one the
      * player rides at WARP, as the ported legs' rungs say; everything else at 10x. */
     var spd = S.spec.at_speed || rung || st.wait_speed || (st.acc && st.acc.wait_speed) || ((st.hold || 0) >= 1800 ? 600 : 10);
-    /* `moving_speed` (startup 8): the app's auto rung while the control bank moves (ui/app.js cklStepSpeed,
+    /* `moving_speed` (startup 7 and 8): the app's auto rung while the control bank moves (ui/app.js cklStepSpeed,
      * OWNER RULING 2026-09-28 option D "In step 8 5x while the rods move") -- the player's clock during the hold */
     if (!S.spec.at_speed && +st.moving_speed > 0 && spd > +st.moving_speed && grp().moving) spd = +st.moving_speed;
     setSpeed(spd);
@@ -2357,6 +2370,15 @@ function runJob(legId, routeId, mutId, ctx) {
   if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038,   /* prt_pressure_mpa is GAUGE (CONTEXT §6.3) */
     lifts: W952.lifts.map(function (x) { return (x - T0) / 60; }) };
   if (process.env.WR_HLOG) ret.hlog = HLOG;
+  if (table.plot_band_step) {
+    ret.sr_floor = {}; if (routeId === 'typical') ret.rod_speed_bad = [];
+    proc.steps.forEach(function (st, i) { var e = (st.accs || [])[0]; if (!e || e.p !== 'sr_counts_cps' || e.op !== '>=') return;
+      ret.sr_floor[i + 1] = e.v; if (!ret.rod_speed_bad) return;
+      var nm = /\bPress (SLOW|MED|FAST)\b/.exec(e.ask || ''), want = nm && { SLOW: 'Rod Speed — Slow', MED: 'Rod Speed — Normal', FAST: 'Rod Speed — Fast' }[nm[1]];
+      if (!nm) ret.rod_speed_bad.push('step ' + (i + 1) + ' names no speed');
+      [e.hl, st.hl].forEach(function (h) { var lit = (h || []).filter(function (x) { return /^Rod Speed/.test(x); });
+        if (lit.length !== 1 || lit[0] !== want) ret.rod_speed_bad.push('step ' + (i + 1) + ' lights ' + (lit.join('+') || 'none') + ', wants ' + want); }); });
+  }
   ret.watch = { has: IL.watchList(proc).length > 0, ids: WD.ids, raised: WD.raised, fixed: WD.fixed, drops: WD.drops, dtMax: WD.dtMax, close: WD.close, broke: WD.broke, acted: WD.acted, fixedSt: WD.fixedSt };
   ret.lifts = LIFT.list.map(function (x) { return { k: x.k, step: x.step, min: (x.t - T0) / 60 }; });
   ret.hour = { fall_F: HR_.fall * 9 / 5, fall_step: HR_.fall_step, fall_min: HR_.fall_t, rise_F: HR_.rise * 9 / 5, rise_step: HR_.rise_step, rise_min: HR_.rise_t };
@@ -2534,13 +2556,18 @@ function runJob(legId, routeId, mutId, ctx) {
     if (P === 'hold_count') {
       var hr0 = (st2.accs || [])[0] || {}, hm0 = rows2[0] && rows2[0].met;
       var htile = (s.instruments || {}).source_range; if (htile && typeof htile === 'object') htile = htile.value;
-      var hsp = spec.speed || (/\bPress SLOW\b/.test(hr0.ask || '') ? 'slow' : 'normal');
+      /* the speed the ask names; an ask that names none leaves the selector where the last step put it, as the board does */
+      var hNamed = /\bPress (SLOW|MED|FAST)\b/.exec(hr0.ask || '');
+      if (hNamed && !S.memo.go) rodSel = { SLOW: 'slow', MED: 'normal', FAST: 'fast' }[hNamed[1]];
+      var hsp = spec.speed || rodSel;
+      /* "until CONTROL ROD POSITION reads N": the position is the cue to let go, the count still the graded row (step 7, 2026-12-23) */
+      var hPos = /until CONTROL ROD POSITION reads (\d+)/.exec(hr0.ask || '');
       if (!S.memo.go) { S.memo.go = true; S.acts++; out[cur].hold_speed = hsp; out[cur].start_bank = bank();
         send({ action: 'rod_start', group_id: 'control', direction: 1, speed: hsp }); }
       /* THE PLAYER'S REACTION (quality pass 2026-10-15): the release lands `react_s` WALL seconds (default 0.5) after
        * the tile first reads the target, i.e. react_s x the clock rate in plant-seconds -- at the step's 5x moving
        * rung 2.5 plant-s. MEASURED by the reviewer at 60x: 0.5 s -> releases 207-209, 1 of 5 tripped; 1 s -> 5 of 5. */
-      if (S.memo.seen == null && (htile >= hr0.v || hm0)) { S.memo.seen = t(); out[cur].seen_bank = bank(); out[cur].react_speed = speedNow; }
+      if (S.memo.seen == null && (hPos ? bank() >= +hPos[1] : (htile >= hr0.v || hm0))) { S.memo.seen = t(); out[cur].seen_bank = bank(); out[cur].react_speed = speedNow; }
       /* #824 THE LATE LET-GO: `past` releases WITHDRAW that many steps beyond the bank where the tile first read the
        * target (MEASURED, no recovery: 5 past completes, 6 past trips on seed 7, 7 / 10 / 20 past trip on SR HIGH FLUX). */
       if (S.memo.seen != null && S.memo.seenBank == null) S.memo.seenBank = bank();
@@ -2570,8 +2597,8 @@ function runJob(legId, routeId, mutId, ctx) {
       }
       if (S.memo.rel) {
         if (S.memo.lb2 !== bank() || moving()) { S.memo.lb2 = bank(); S.memo.still = t(); }
-        if (!hm0 && !moving() && t() - S.memo.still >= 60 && pv('startup_rate_dpm') <= 0.03) {
-          nudge(1, 'slow'); S.acts++; S.memo.still = t(); out[cur].taps = (out[cur].taps || 0) + 1; }
+        if (!hm0 && !moving() && (spec.tap_wait_s != null ? t() - S.memo.still >= spec.tap_wait_s : t() - S.memo.still >= 60 && pv('startup_rate_dpm') <= 0.03)) {
+          nudge(1, hsp); S.acts++; S.memo.still = t(); out[cur].taps = (out[cur].taps || 0) + 1; }
         var hpRow = -1; (st2.accs || []).forEach(function (e, i) { if (cmdAction(e.cmd) === 'plot_1m_point') hpRow = i; });
         /* #824 critic round 1: `plot_on_pulse` is the player who FOLLOWS THE BOARD -- presses Plot point the broadcast 8b's
          * pulse lights (its `hl_when`, latched per substep as ui/app.js cklHlWhenMet does), moving or not, recovery or
@@ -3732,6 +3759,16 @@ function verdicts(r) {
     v.settled_plot = { ok: recRan && sp0 && sp0.plot_sur != null && sp0.plot_sur >= -0.03, name: 'the step ' + PB + ' point is plotted with STARTUP RATE at -0.03 or above (the count is no longer falling)',
       note: 'STARTUP RATE ' + (sp0 && sp0.plot_sur != null ? f(sp0.plot_sur, 3) : '?') + ' at the plot' };
   }
+  /* 2026-12-23 (#972, step 7 at MED): a step whose point is taken on a count must OPEN under that count, or the pull it asks for is
+   * already done. On the typical route and on the player who lets go late (`starts_short`). */
+  var SS = MD0 && MD0.starts_short || (PB && r.route === 'typical' ? PB : null);
+  if (SS) { var ss0 = (r.steps || []).filter(function (st) { return st.n === SS; })[0], ssV = (r.sr_floor || {})[SS];
+    v.starts_short = { ok: !!(ss0 && ss0.sr_in != null && ssV > 0 && ss0.sr_in < ssV), name: 'step ' + SS + ' opens with SOURCE RANGE under its own target (the step before did not overrun it)',
+      note: 'SOURCE RANGE ' + (ss0 && ss0.sr_in != null ? Math.round(ss0.sr_in) : '?') + ' at entry against ' + ssV + ' | ' +
+        (r.steps || []).filter(function (st) { return st.hold_speed; }).map(function (st) { return st.n + ' ' + st.hold_speed + ' ' + st.start_bank + '->' + st.rel_bank + (st.taps ? '+' + st.taps : '') + ', plotted ' + st.plot_sr; }).join('; ') }; }
+  /* ...and every held pull names its ROD SPEED and lights that button and no other: a step that names none runs at whatever the last one left */
+  if (r.rod_speed_bad) v.rod_speed = { ok: r.rod_speed_bad.length === 0, name: 'every "hold CONTROL WITHDRAW until" row of the 1/M ladder names its ROD SPEED and lights that button only',
+    note: r.rod_speed_bad.join('; ') || 'steps 5 to 8' };
   /* 10b's band on the route that pulls past +1.0: the step must not complete while STARTUP RATE reads above 1.0 */
   var r10 = (r.steps || []).filter(function (st) { return st.n === 10 && st.at_done && st.by !== 'overtaken' && r.leg === 'pwr_startup'; });
   if (r10.length) v.rate10 = { ok: r10[0].at_done.sur_dpm <= 1.005, name: 'step 10 checks off with STARTUP RATE inside +0.3..+1.0',

@@ -321,15 +321,15 @@
  *           instructor sees that command's family (`cklActionPending`, ui/app.js: "speed the wait, not the
  *           action"); this opts a step out, for one whose wait comes before its press (retired `pwr_tmi2_incident` 9)
  *           or whose action is a tap that is one step at any rung on a steady plant (`pwr_startup` 12, #825).
- *   moving_speed OPTIONAL number, `pwr_startup` 8 and `pwr_hold_power` 2-5 (#932: the player holds INSERT
+ *   moving_speed OPTIONAL number, `pwr_startup` 7 and 8 and `pwr_hold_power` 2-5 (#932: the player holds INSERT
  *           for 10 steps on a 60x clock, 48 steps a wall-second without it) — THE RUNG WHILE THE CONTROL BANK IS MOVING
  *           *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*. Auto plays
  *           this rung while the control rod group reports `moving` NOW, and the step's own rung
  *           (`wait_speed`) the moment it stops — not merely once the rods have moved, which is what
  *           `cmd_seen` already tells auto. Step 8's stop is 205, the last point before criticality;
  *           MED is 0.8 steps a plant-second, so a hold let go half a wall-second late lands 4 steps
- *           past it at 10× and 2 at 5×. Steps 5-7 stay at 10× (his 2026-09-25 ruling). Named steps
- *           only: not a general rule.
+ *           past it at 10× and 2 at 5×. Steps 5 and 6 stay at 10× (his 2026-09-25 ruling); step 7 took the 5× rung
+ *           when his 2026-12-23 ruling put its rods back at MED. Named steps only: not a general rule.
  *   overtaken OPTIONAL {p,op,v[,tol],text[,industry]} — the plant condition under which
  *           this step NO LONGER APPLIES (#641): graded like `acc` while the step is active,
  *           and when it holds the live checklist checks the step off as 'overtaken', posts
@@ -2024,7 +2024,7 @@
           /* the step-level `note` moved into 5a's own `note` (2026-09-23 reconcile) — his 5a note is the one sentence below; the rod-speed and early-plot sentences it used to carry are NOT in his file and went with it (recorded in the step file's Notes). */
           control: 'Control Bank', target: 'SOURCE RANGE above 7.0e2 (700 counts a second); point 2 plotted',
           /* #870: the replay pulls below are the 920 ppm approach as the routes measured it: 383 / 53 / 34 / 14 (484), critical 491.8 */
-          cmd: { action: 'rod_nudge', group_id: 'control', steps: 383, speed: 'normal' }, hold: 900,
+          cmd: { action: 'rod_nudge', group_id: 'control', steps: 383, speed: 'fast' }, hold: 900,
           /* THE COUNT IS WRITTEN THE WAY THE METER WRITES IT *(OWNER, #724 item 6: "Whenever the
            * SOURCE RANGE is referenced it should be in the format of 7.0e2 not 700cps. this is
            * not consistant. it can still have '7.0e2 (700 counts per second)', this is
@@ -2161,15 +2161,20 @@
            * the CPS target because we still have to wait for the STARTUP RATE to drop. steps 5, 6 7
            * should be at 10x.")*. Supersedes the 2026-09-24 "7a 5×" selection and the per-substep
            * 5×/1× rungs: the plot substep's 1× was the jump out of warp. Auto still holds 1× until
-           * the rods start moving (`cmd_seen`). MED is 48 steps a plant-minute (ROD_SPEEDS), so at
-           * 10× the bank moves 8 steps a wall-second; the narrowest window (step 7, 14 steps) says so. */
+           * the rods start moving (`cmd_seen`).
+           * FAST HERE, MED ON 6 AND 7 *(OWNER RULING, 2026-12-23, #972: "Startup part 2, step 5, the rod should be in fast for
+           * this step. It takes too long in medium and players get bored.  Step 7 should be at medium.")*. FAST is 72 steps
+           * a plant-minute, 12 a wall-second at 10×; MED is 48, 8 a wall-second (ROD_SPEEDS). MEASURED, 6 seeds + the chained
+           * plant, one held button: step 5 was held 49 s at MED and is 33 s at FAST. The tile reads 7.0e2 at 387-388; let go
+           * 0.5 / 1 / 2 / 3 wall-s later the bank rests at 393-394 / 399-400 / 411-412 / 423-424, and the count settles at 790 to
+           * 1,190, under step 6's 1,350 every time. */
           wait_speed: 10, speed_text: '10×. The clock changes by itself once the rods start moving.',
           accs_ordered: true,
           wait_hint: false,
           accs: [{ p: 'sr_counts_cps', op: '>=', v: 695, mean_s: 30,
-                   hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Source Range', 'Control Rod Position'],
-                   ask: 'Press MED, hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e2 or more. If the 30-second average shown below stays under 7.0e2, tap WITHDRAW once and wait half a plant-minute; repeat until it reaches 7.0e2.',
-                   note: 'Keep the button held down. The CONTROL rods stop when you let go, unlike the SHUTDOWN rods. Expect the count near CONTROL ROD POSITION 380 to 400, after about 8 plant-minutes of rod motion, or about 50 seconds at 10×. 7.0e2 is 700 counts a second.',
+                   hl: ['Rod Speed — Fast', 'Withdraw'], hl_watch: ['Source Range', 'Control Rod Position'],
+                   ask: 'Press FAST, hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e2 or more. If the 30-second average shown below stays under 7.0e2, tap WITHDRAW once and wait half a plant-minute; repeat until it reaches 7.0e2.',
+                   note: 'Keep the button held down. The CONTROL rods stop when you let go, unlike the SHUTDOWN rods. Expect the count near CONTROL ROD POSITION 380 to 410, after about 5 plant-minutes of rod motion, or about 35 seconds at 10×. 7.0e2 is 700 counts a second.',
                    label: 'SOURCE RANGE reads 7.0e2 (700 counts per second) or more' },
                  { cmd: 'plot_1m_point', hl: ['Plot point'], hl_when: { p: 'startup_rate_dpm', op: '<', v: 0.035 }, hl_watch: ['Startup Rate', 'Source Range'],
                                          ask: 'Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point.',
@@ -2179,10 +2184,10 @@
           /* CONTROL ROD POSITION IS WHAT THE 1/M PANEL'S PREDICTION IS A NUMBER ON (#735, owner
            * playtest #724 item 10: "we should probably highlight CONTROL ROD POSITION in the
            * step the first time we mvoe the rods as well"). This is that first move. */
-          hl: ['Rod Speed — Normal', 'Withdraw', 'Plot point'],
+          hl: ['Rod Speed — Fast', 'Withdraw', 'Plot point'],
           hl_watch: ['Source Range', 'Startup Rate', 'Control Rod Position'] },
         { text: 'Plot the third 1/M point.',
-        why: 'Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower. It can move higher first if an early point was plotted while the count was jumping. The prediction is usually still too high, by about 5 to 18 steps.',
+        why: 'Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower. It can move higher first if an early point was plotted while the count was jumping. The prediction is now usually within about 8 steps of the real position.',
           aim: 'Each point closer to critical brings the prediction nearer the real position.',
           /* NO AUTHORED `wait_hint` (#653 S-5, 2026-09-15): `hold` is 300 s, so ui/app.js already
            * prints "About 5 plant-minutes at 1× — set the speed control to 10×." on this card, and
@@ -2197,16 +2202,19 @@
           accs_ordered: true,
           wait_hint: false,
           accs: [{ p: 'sr_counts_cps', op: '>=', v: 1350, mean_s: 30,   // the 1.4e3 band's lower edge — see step 5's RENDER BAND block
-                   hl: ['Withdraw'], hl_watch: ['Source Range', 'Control Rod Position'],
-                   ask: 'Hold CONTROL WITHDRAW until SOURCE RANGE reads 1.4e3 or more.',
-                   note: 'Expect it near CONTROL ROD POSITION 433 to 455. If the 30-second average stays too low, tap WITHDRAW once, wait half a plant-minute, and repeat.',
+                   hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Source Range', 'Control Rod Position'],
+                   /* THE SPEED IS NAMED (2026-12-23): step 5 leaves the selector on FAST. MED by measurement, 6 seeds + the chained plant:
+                    * FAST here saves 1 s of 16 and a button let go 3 wall-s late rests at 472-473, past where step 7 stops;
+                    * at MED the same player rests at 459. */
+                   ask: 'Press MED, then hold CONTROL WITHDRAW until SOURCE RANGE reads 1.4e3 or more.',
+                   note: 'Expect it near CONTROL ROD POSITION 435 to 455. If the 30-second average stays too low, tap WITHDRAW once, wait half a plant-minute, and repeat.',
                    label: 'SOURCE RANGE reads 1.4e3 (1,400 counts per second) or more' },
                  { cmd: 'plot_1m_point', hl: ['Plot point'], hl_when: { p: 'startup_rate_dpm', op: '<', v: 0.035 }, hl_watch: ['Startup Rate', 'Source Range'],
                                          ask: 'Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the predicted rod position.',
                    note: 'This takes about half a plant-minute after the rods stop.',
                    label: 'Point plotted' }],
           overtaken: SR_OVERTAKEN,
-          hl: ['Withdraw', 'Plot point'],
+          hl: ['Rod Speed — Normal', 'Withdraw', 'Plot point'],
           hl_watch: ['Source Range', 'Startup Rate', 'Control Rod Position'] },
         { text: 'Plot the fourth 1/M point after a shorter rod withdrawal.',
         why: 'While STARTUP RATE is still falling, the count is still rising. A point plotted then puts the predicted rod position too high. The prediction is now close enough to use, so this wait matters.',
@@ -2219,35 +2227,32 @@
            * after ROD-STOP, so the settle genuinely does stretch — but only from rung 7 on, where
            * the startup rate becomes the long pole. The removed sentence is still not restored
            * here, because it would be false of rungs 5 and 6. */
-          /* THIS ONE KEEPS ITS `wait_hint`, AND IT SAYS THE OPPOSITE OF WHAT IT USED TO. `hold` is
-           * 420 s here, so the generated line offers 60× — right for the settle, WRONG for the
-           * pull this step opens with: the rung is only 14 steps wide (180 to 194 since 2026-09-25, owner "A": it no longer contains step 8's 195 to 205) and MED is
-           * 48 steps a MINUTE at 1×, i.e. 48 a SECOND at 60× (#653 S-5; the 48/min figure is the
-           * pool's own, authored on step 5). The old string just said "10×" beside the app's
-           * "60×" and left the player to pick. Same trap as step 9's note, two steps down. */
-          /* ⚰ THE AUTHORED `wait_hint` IS GONE (2026-09-23): his 7a authors 10× for the pull-and-settle
-           * substep and its note carries "watch the position, not the clock" — the rung the old
-           * string argued for, now set rather than argued. */
           wait_hint: false,
           control: 'Control Bank', target: 'SOURCE RANGE above 3.0e3 (3,000 counts a second); point 4 plotted',
           cmd: { action: 'rod_nudge', group_id: 'control', steps: 34, speed: 'normal' }, hold: 420,
-          /* ONE WARP FOR BOTH SUBSTEPS (#807 item 9, 2026-09-26) — see step 5. */
-          wait_speed: 10, speed_text: '10×. The clock changes by itself once the rods start moving.',
+          /* 10× FOR THE STEP (#807 item 9), 5× WHILE THE RODS MOVE: what lets the rods run at MED here (his 2026-12-23 ruling, on
+           * step 5) without step 8's position being overrun. Numbers on the row below. */
+          wait_speed: 10, moving_speed: 5, speed_text: '5× while the rods move, then 10×. The clock changes by itself.',
           accs_ordered: true,
           /* One step per plot point since #796 item 3 — the reasoning is on step 5. */
           accs: [{ p: 'sr_counts_cps', op: '>=', v: 2950, mean_s: 30,   // the 3.0e3 band's lower edge — see step 5's RENDER BAND block
-                   hl: ['Rod Speed — Slow', 'Withdraw'], hl_watch: ['Source Range', 'Control Rod Position'],
-                   /* SLOW (#870 layman S-10). The 10x here is an owner ruling, so the drive speed is what moved. MEASURED at MED, one held
-                    * button let go 0.5 / 1 / 2 wall-s after the tile reads 3.0e3: released at 479-491 of a critical 492, counts coasting to
-                    * 6.5e3-3.1e4 at rest. At SLOW, 6 seeds x 3 reactions: 464-467, plotted at 2.8e3-3.6e3. */
-                   ask: 'Press SLOW, then hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.',
-                   note: 'Expect it near CONTROL ROD POSITION 463 to 470.',
+                   hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Control Rod Position', 'Source Range'],
+                   /* MED, AND A ROD POSITION TO STOP ON (OWNER RULING 2026-12-23, "Step 7 should be at medium."; supersedes SLOW, #870
+                    * layman S-10). At MED the count lags the rods: held to the count, the tile first reads 3.0e3 at 471-475, some ten
+                    * steps past the bank that settles there. MEASURED, 6 seeds + the chained plant (critical 492), let go 0.5 / 1 / 2 / 3
+                    * wall-s late, where the bank rests and what the count settles at:
+                    *   held to the count, 10×   479-480 / 483-484 / 488-489 (19,000-23,000) / trips on SR HIGH FLUX, 7 of 7
+                    *   held to the count, 5×    477-478 / 478-479 / 480-481 / 480-482 (7,000-7,600: step 8 ticks on entry)
+                    *   held to 465, 5× (this)   467 / 469 / 473 / 477 (5,400-5,700)
+                    * 465 settles above 3.0e3 by itself. The COUNT stays the graded target; the position is only the cue to let go. */
+                   ask: 'Press MED, then hold CONTROL WITHDRAW until CONTROL ROD POSITION reads 465. Wait for SOURCE RANGE to read 3.0e3 or more.',
+                   note: 'The count keeps rising for about a plant-minute after the rods stop. If it then stays under 3.0e3, tap WITHDRAW once and wait again.',
                    label: 'SOURCE RANGE reads 3.0e3 (3,000 counts per second) or more' },
                  { cmd: 'plot_1m_point', hl: ['Plot point'], hl_when: { p: 'startup_rate_dpm', op: '<', v: 0.035 }, hl_watch: ['Startup Rate', 'Source Range'],
                                          ask: 'Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the prediction again.',
                    label: 'Point plotted' }],
           overtaken: SR_OVERTAKEN,
-          hl: ['Rod Speed — Slow', 'Withdraw', 'Plot point'],
+          hl: ['Rod Speed — Normal', 'Withdraw', 'Plot point'],
           hl_watch: ['Source Range', 'Startup Rate', 'Control Rod Position'] },
         /* THE LADDER ENDS HERE NOW — THE 2.0e4 BURST IS GONE *(OWNER RULING, 2026-09-14, #750:
          * "I think there's one too many 1/m plot steps. If we remove one it doesn't change the

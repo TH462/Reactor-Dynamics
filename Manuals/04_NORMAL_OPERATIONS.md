@@ -337,13 +337,13 @@ the counts settle to the value in the third column, then plot. The first burst i
 bank starts far from critical; the rest shorten. At a different boron the whole ladder moves —
 re-scale it to your own ECC rather than reading it as the plant's burst pattern.
 
-| Burst | Steps (Norm) | Settle to | Lands near | Role |
-|-------|--------------|-----------|-----------|------|
-| 1 | 383 | > 7.0e2 (700 counts per second) | 383 | First prediction, about 518: high |
-| 2 | 53 | > 1.4e3 (1,400 counts per second) | 436 | About 506: still high |
-| 3 | 34 | > 3.0e3 (3,000 counts per second) | 470 | About 488 |
-| 4 | 14 | > 7.0e3 (7,000 counts per second) | 484 | **The last plotted point**, ρ = **−48 pcm**; it predicts **492**, and criticality is at **492** |
-| Creep | Slow | SUR positive, rods stopped | past 492 | Criticality is confirmed on the instruments. Below the point of adding heat nothing takes the excess back out for you: stop short of the prediction and read the startup rate |
+| Burst | Rod speed | Steps | Settle to | Lands near | Role |
+|-------|-----------|-------|-----------|-----------|------|
+| 1 | Fast | 383 | > 7.0e2 (700 counts per second) | 383 | First prediction, about 518: high |
+| 2 | Normal | 53 | > 1.4e3 (1,400 counts per second) | 436 | About 506: still high |
+| 3 | Normal | 34 | > 3.0e3 (3,000 counts per second) | 470 | About 488 |
+| 4 | Slow | 14 | > 7.0e3 (7,000 counts per second) | 484 | **The last plotted point**, ρ = **−48 pcm**; it predicts **492**, and criticality is at **492** |
+| Creep | Slow | single | SUR positive, rods stopped | past 492 | Criticality is confirmed on the instruments. Below the point of adding heat nothing takes the excess back out for you: stop short of the prediction and read the startup rate |
 
 > **There used to be a fifth burst, and it went critical.** Plotting a 1/M point on a core that is
 > already critical is the one thing a 1/CR approach exists to avoid, so it was removed.

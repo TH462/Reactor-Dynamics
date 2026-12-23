@@ -103,9 +103,9 @@ Background
 
 *The second point gives the plot its first prediction of where the reactor goes critical.*
 
-()5a. Press MED, hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e2 or more. If the 30-second average shown below stays under 7.0e2, tap WITHDRAW once and wait half a plant-minute; repeat until it reaches 7.0e2.
+()5a. Press FAST, hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e2 or more. If the 30-second average shown below stays under 7.0e2, tap WITHDRAW once and wait half a plant-minute; repeat until it reaches 7.0e2.
 
-Note: Expect it near CONTROL ROD POSITION 380 to 400, after about 8 plant-minutes of rod motion. 7.0e2 is 700 counts a second.
+Note: Keep the button held down. The CONTROL rods stop when you let go, unlike the SHUTDOWN rods. Expect the count near CONTROL ROD POSITION 380 to 410, after about 5 plant-minutes of rod motion, or about 35 seconds at 10×. 7.0e2 is 700 counts a second.
 
 ()5b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point.
 
@@ -117,16 +117,16 @@ Background
 
 Only the SOURCE RANGE count shows how close a shut-down reactor is to critical. Rod position does not. The first two points usually predict a rod position that is too high, because each rod step has little effect near the bottom of the core.
 
-[HIGHLIGHTED: Rod Speed — Normal, Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
+[HIGHLIGHTED: Rod Speed — Fast, Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
 
 
 6. Plot the third 1/M point.
 
 *Each point closer to critical brings the prediction nearer the real position.*
 
-()6a. Hold CONTROL WITHDRAW until SOURCE RANGE reads 1.4e3 or more.
+()6a. Press MED, then hold CONTROL WITHDRAW until SOURCE RANGE reads 1.4e3 or more.
 
-Note: Expect it near CONTROL ROD POSITION 433 to 455. If the 30-second average stays too low, tap WITHDRAW once, wait half a plant-minute, and repeat.
+Note: Expect it near CONTROL ROD POSITION 435 to 455. If the 30-second average stays too low, tap WITHDRAW once, wait half a plant-minute, and repeat.
 
 ()6b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the predicted rod position.
 
@@ -136,28 +136,28 @@ Suggested time warp: 10×. The clock changes by itself once the rods start movin
 
 Background
 
-Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower. It can move higher first if an early point was plotted while the count was jumping. The prediction is usually still too high, by about 5 to 18 steps.
+Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower. It can move higher first if an early point was plotted while the count was jumping. The prediction is now usually within about 8 steps of the real position.
 
-[HIGHLIGHTED: Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
+[HIGHLIGHTED: Rod Speed — Normal, Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
 
 
 7. Plot the fourth 1/M point after a shorter rod withdrawal.
 
 *Near critical each rod step has a bigger effect, so each withdrawal gets shorter.*
 
-()7a. Press SLOW, then hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.
+()7a. Press MED, then hold CONTROL WITHDRAW until CONTROL ROD POSITION reads 465. Wait for SOURCE RANGE to read 3.0e3 or more.
 
-Note: Expect it near CONTROL ROD POSITION 463 to 470.
+Note: The count keeps rising for about a plant-minute after the rods stop. If it then stays under 3.0e3, tap WITHDRAW once and wait again.
 
 ()7b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the prediction again.
 
-Suggested time warp: 10×. The clock changes by itself once the rods start moving.
+Suggested time warp: 5× while the rods move, then 10×. The clock changes by itself.
 
 Background
 
 While STARTUP RATE is still falling, the count is still rising. A point plotted then puts the predicted rod position too high. The prediction is now close enough to use, so this wait matters.
 
-[HIGHLIGHTED: Rod Speed — Slow, Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
+[HIGHLIGHTED: Rod Speed — Normal, Withdraw, Plot point (pulsing); Control Rod Position, Source Range, Startup Rate (steady)]
 
 
 8. Plot the last 1/M point. Step 10 uses its prediction.
