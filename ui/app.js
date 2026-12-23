@@ -3294,7 +3294,10 @@
     });
     var cap = Math.max(1, Math.min(ALARM_COLS_MAX, Math.floor(((stacked ? stack.clientWidth : (avail - 8) * ALARM_SHARE) - 10 + ALARM_COL_GAP) /
       (ALARM_COL_W + ALARM_COL_GAP))));
-    if (!tiles.length) { alarmNeed = 1; settleAlarmCols(panel, cap, stacked); return; }
+    /* A LESSON HOLDS THE PANEL AT ITS FULL WIDTH from its first step to its end: an alarm that opened the second column in the middle
+     * of a wait moved the chart and the panel under the player (GitHub's run of rc30: wider fonts wrap more names, so it came sooner). */
+    var least = lessonOn() && !stacked ? cap : 1;
+    if (!tiles.length) { alarmNeed = least; settleAlarmCols(panel, cap, stacked); return; }
     // Heights are taken with every tile in one column of the real width: a name wraps rather than being cut.
     var probe = document.createElement('div');
     probe.className = 'alarm-col alarm-probe';
@@ -3307,7 +3310,7 @@
       if (y && y + hs[i] > H) { cols.push([]); y = 0; }
       cols[cols.length - 1].push(t); y += hs[i] + ALARM_TILE_GAP;
     });
-    alarmNeed = Math.min(cap, cols.length);
+    alarmNeed = Math.max(least, Math.min(cap, cols.length));
     while (cols.length > cap) { var rest = cols.pop(); cols[cols.length - 1] = cols[cols.length - 1].concat(rest); }
     stack.innerHTML = '';
     cols.forEach(function (c) {
@@ -8813,6 +8816,7 @@
         if (latest) render(latest);
       }
     }, runner);
+    layoutAlarms();
     setFocus('instructor', true);
     inspectClear();
     resumeSim();
@@ -11189,7 +11193,7 @@
     // a refused/unknown command — flashes the same way (#505: an errored press reading
     // as a dead button is exactly what the 2026-08-21 telemetry session was).
     if (r && r.type === 'blocked') {
-      if (r.code === 'INTERLOCK' && r.message) { inspectFlash('⛔ Blocked', r.message); showToast('⛔ ' + r.message, 'error'); }
+      if (r.code === 'INTERLOCK' && r.message) { inspectFlash('⛔ Blocked', r.message); if (!lessonOn()) showToast('⛔ ' + r.message, 'error'); }   // a lesson's own line says it
       /* A HELD CLOCK IS A PLANT REFUSAL, NOT INSTRUCTOR FEEDBACK *(owner playtest, 2026-09-04:
        * "when gated and i click on a warp button, it closes the checklist")*. SPEED_HELD comes
        * back `blocked` and fell into the instructor branch below, whose setFocus('instructor')
