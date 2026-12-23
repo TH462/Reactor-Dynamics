@@ -244,6 +244,9 @@
     if (Math.abs(g) < 0.005) g = 0;
     return ui.units === 'SI' ? (g * 1000).toFixed(0) + ' kPa g' : (g * 145.038).toFixed(1) + ' psig';
   }
+  // A number that rounds to zero is written without a sign: "-0 pcm" and "-0.00 DPM" read as a direction (2026-12-22).
+  function noNegZero(v, d) { var x = v.toFixed(d); return +x === 0 ? (0).toFixed(d) : x; }
+  function signedNum(v, d) { var x = noNegZero(v, d); return (+x > 0 ? '+' : '') + x; }
   // Temperature DIFFERENCE without the "-0" artefact. A subcooling margin sitting
   // a hundredth of a degree below saturation is 0, not "-0 °F" — the minus sign is
   // the only thing on that line, and it is noise.
@@ -649,10 +652,10 @@
       series: [
         // ---------------------------------------------------------------- reactor core
         { id: 'power',    instr: 'power_range', grp: 'Reactor core', label: 'Power %',  c: '#6a90b0', get: function (i) { return i.power_range; }, tru: function (t) { return t.power_pct; }, range: [0, 120], minSpan: 2, dHi: 115, fmt: function (v) { return v.toFixed(0) + '%'; } },
-        { id: 'sur',      instr: 'startup_rate', grp: 'Reactor core', label: 'Startup Rate', c: '#c0913e', get: function (i) { return i.startup_rate; }, tru: function (t) { return t.startup_rate_dpm; }, range: [-2, 3], fmt: function (v) { return v.toFixed(1) + ' DPM'; } },
+        { id: 'sur',      instr: 'startup_rate', grp: 'Reactor core', label: 'Startup Rate', c: '#c0913e', get: function (i) { return i.startup_rate; }, tru: function (t) { return t.startup_rate_dpm; }, range: [-2, 3], fmt: function (v) { return noNegZero(v, 1) + ' DPM'; } },
         // Net reactivity has no instrument — the board shows it as a true-state teaching
         // quantity, and this is the same number over time.
-        { id: 'rho',      grp: 'Reactor core', label: 'Reactivity', c: '#d08fc0', tru: function (t) { return t.reactivity_pcm; }, range: [-500, 500], minSpan: 10, fmt: function (v) { return v.toFixed(0) + ' pcm'; } },
+        { id: 'rho',      grp: 'Reactor core', label: 'Reactivity', c: '#d08fc0', tru: function (t) { return t.reactivity_pcm; }, range: [-500, 500], minSpan: 10, fmt: function (v) { return noNegZero(v, 0) + ' pcm'; } },
         // Xenon has no instrument at all — true state in both modes, which `seriesTruth`
         // already delivers for any series with `tru` and no `get`. It used to declare a `get`
         // reading `i.xenon_pct_eq`, a key no instrument publishes, with `chartSample` copying
@@ -1443,7 +1446,7 @@
           { k: 'Operating Reactivity Margin (ORM)', inst: function (s) { return s.instruments.orm_display.toFixed(1) + ' rods'; }, truth: function (s) { return s.true_state.orm_equiv_rods.toFixed(1) + ' rods'; } },
           { k: 'ORM Alarm', inst: function (s) { return bool(s.instruments.orm_alarm_active, 'YES', 'no'); } },
           { k: 'Void Fraction', inst: function (s) { return pctOf(s.instruments.void_fraction); }, truth: function (s) { return pctOf(s.true_state.void_fraction_avg); } },
-          { k: 'Reactivity', truth: function (s) { return (s.true_state.reactivity_pcm >= 0 ? '+' : '') + s.true_state.reactivity_pcm.toFixed(0) + ' pcm'; } },
+          { k: 'Reactivity', truth: function (s) { return signedNum(s.true_state.reactivity_pcm, 0) + ' pcm'; } },
           { k: 'Xenon', truth: function (s) { return s.true_state.xenon_pct_eq.toFixed(0) + ' % eq'; } },
         ] },
         { title: 'Steam Drum', rows: [
@@ -8598,7 +8601,7 @@
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
     if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'Long, step-by-step guides through major evolutions, such as a full startup.' });
-    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor. Best if you are new.' });
+    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
@@ -14320,7 +14323,7 @@
     if (fn === 'shutdown' && g.position_pct >= 99.5) return base + ' · parked out';
     return base;
   }
-  function sur(s) { var v = s.true_state.startup_rate_dpm; if (v == null) return '—'; return Math.abs(v) < 0.01 ? { dim: v.toFixed(2) + ' dpm' } : v.toFixed(2) + ' dpm'; }
+  function sur(s) { var v = s.true_state.startup_rate_dpm; if (v == null) return '—'; return Math.abs(v) < 0.01 ? { dim: noNegZero(v, 2) + ' dpm' } : v.toFixed(2) + ' dpm'; }
 
   function R(k, get, opts) { var r = { k: k, get: get }; if (opts) for (var o in opts) r[o] = opts[o]; return r; }
 
@@ -14361,7 +14364,7 @@
           ] },
           { title: 'Reactivity & ORM', rows: [
             R('ORM', function (s) { return s.instruments.orm_display.toFixed(1) + ' rods'; }), R('ORM Alarm', function (s) { return bool(s.true_state.orm_alarm_active, 'YES', 'no'); }),
-            R('Void', function (s) { return pctOf(s.instruments.void_fraction); }), R('Reactivity', function (s) { return (s.true_state.reactivity_pcm >= 0 ? '+' : '') + s.true_state.reactivity_pcm.toFixed(0) + ' pcm'; }),
+            R('Void', function (s) { return pctOf(s.instruments.void_fraction); }), R('Reactivity', function (s) { return signedNum(s.true_state.reactivity_pcm, 0) + ' pcm'; }),
             R('Xenon', function (s) { return s.true_state.xenon_pct_eq.toFixed(0) + ' %'; }),
           ] },
           { title: 'Coolant Channels', rows: [

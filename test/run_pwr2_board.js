@@ -1188,6 +1188,9 @@ function runSuite(quietRec) {
   var cvOff = D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100)).cavitating;
   q('RCP cavitating prop: true when cavitating AND turning; false when cavitating but stopped; false when not cavitating',
     cvRun === true && cvStop === false && cvOff === false, 'run ' + cvRun + ', stopped ' + cvStop + ', not cavitating ' + cvOff);
+  function surTxt(v) { var sn = rcpSnap(false, true, 100), i = {}; Object.keys(sn.instruments).forEach(function (k) { i[k] = sn.instruments[k]; }); i.startup_rate = v; sn.instruments = i; sn.metadata = {};   /* no time: the display damping starts fresh */ return D.valueFor({ id: 'imro6qsncb9' }, sn).text; }
+  var st = [surTxt(-0.004), surTxt(0.004), surTxt(-0.02), surTxt(0.02)].join(' ');
+  q('STARTUP RATE that rounds to zero has no sign, a real rate keeps it', st === '0.00 0.00 -0.02 +0.02', st);
   /* the bubbles' two drives: the coolant pump's suction margin, the condensate pump's hotwell */
   function bubRcp(f, c, v, on) { var sn = rcpSnap(c, on !== false, on === false ? 0 : 100); sn.true_state.rcp_cavitation_frac = f; sn.true_state.cold_leg_void_fraction = v; return D.compProps({ id: 'imrobpq4a70' }, sn).bubbles; }
   var br = [bubRcp(0, false, 0), bubRcp(0.05, false, 0), bubRcp(0.3, false, 0), bubRcp(0.05, false, 0), bubRcp(0.01, false, 0), bubRcp(0.8, true, 0), bubRcp(1, true, 0.3), bubRcp(1, true, 0.3, false)].join('');

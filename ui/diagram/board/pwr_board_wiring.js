@@ -1679,7 +1679,8 @@
     // withdrawals accepted.
     imro6qsncb9: function (s) {
       var v = IN(s).startup_rate || 0;
-      var text = (v >= 0 ? '+' : '') + v.toFixed(2);
+      var text = v.toFixed(2);
+      if (+text === 0) text = '0.00'; else if (v > 0) text = '+' + text;   /* zero has no sign: "-0.00" read as falling (2026-12-22) */
       var blk = surBlockDpm(s);
       var color = (blk != null && v >= blk) ? NIS_TRIP_COLOR
                 : v >= surAlarmDpm() ? SR_HANDOFF_COLOR
