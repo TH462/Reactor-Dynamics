@@ -3220,17 +3220,22 @@
                    wait_speed: 1,
                    hl: ['SG Feed AUTO'], hl_watch: ['SG Level'],
                    label: 'SG FEED AUTO lit' },
-                 /* AUTO, not STOP, since 2026-12-23: STOP turns the automatic start off, and at power it has to stay on. [sourced]
-                  * Ginna UFSAR 10.5.3.1.2: "the system is shut down and set up for automatic start operations." */
-                 { cmd: { action: 'set_afw', auto: true }, p: 'afw_pump_running', op: '<', v: 0.5,
-                   ask: 'Press AUTO on the AUX FEED WATER card, even though it is already lit. The pump stops and the card reads STANDBY.',
-                   note: 'Do not press STOP. STOP keeps the pumps from starting by themselves if main feed is lost.',
+                 /* STOP, THEN AUTO (2026-12-23): each press changes what the card shows. Pressing the lit AUTO also stops the pump, but
+                  * asked for a press of a button already lit. AUTO has to be the last one: STOP turns the automatic start off, and at
+                  * power it has to stay on. [sourced] Ginna UFSAR 10.5.3.1.2: "the system is shut down and set up for automatic start
+                  * operations." A player who presses only AUTO meets both rows. */
+                 { cmd: { action: 'set_afw', active: false }, p: 'afw_pump_running', op: '<', v: 0.5,
+                   ask: 'Press STOP on the AUX FEED WATER card and check STOP is lit. The pump stops.',
+                   wait_speed: 1,
+                   hl: ['AFW — Stop'], hl_watch: ['AFW', 'SG Level'],
+                   label: 'The auxiliary feed pump is off' },
+                 { cmd: { action: 'set_afw', auto: true }, p: 'afw_auto_on', op: '>', v: 0,
+                   ask: 'Press AUTO on the AUX FEED WATER card and check the card reads STANDBY. The pump stays off, and it starts by itself if main feed is lost.',
                    wait_speed: 1,
                    hl: ['AFW — Auto'], hl_watch: ['AFW', 'SG Level'],
-                   label: 'AUX FEED WATER reads STANDBY' },
-                 { cont: true, p: 'afw_auto_on', op: '>', v: 0, label: 'AUX FEED WATER AUTO lit' }],
+                   label: 'AUX FEED WATER AUTO lit' }],
           press_expected: true,
-          hl: ['SG Feed Rate', 'SG Feed AUTO', 'AFW — Auto'],
+          hl: ['SG Feed Rate', 'SG Feed AUTO', 'AFW — Stop', 'AFW — Auto'],
           hl_watch: ['SG Level', 'Feed Pumps', 'Feed Flow', 'AFW', 'Reactor Power'] },
         { text: 'Raise power past 5 %, into Mode 1, At Power.',
         why: 'Warmer water now limits power. Each rod step raises power about half a percent, and then it settles at the new level.',
