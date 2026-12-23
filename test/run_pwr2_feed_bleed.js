@@ -118,7 +118,7 @@ var H = ride(null, 150);
  * the core covered" proves nothing. So it asserts the opposite of check 2, term by term: the core uncovers, the inventory falls under
  * its 75 % floor, and the cladding passes its 700 degF limit, with 100 degF (56 degC) to spare. It used to ask for 1,000 degF, a number the
  * ride happened to reach. MEASURED 2026-12-23, seeds 42 / 7: uncovered at 69:36 / 69:51, inventory floor 10.4 / 10.7 %, cladding 971 / 951 degF
- * (522 / 511 degC), 979 with 17 kW lost to the room (a trial, #855). It levels off there because the pressurizer
+ * (522 / 511 degC), 69:48 / 69:54, 10.6 % and 955 / 954 degF once the pressurizer lost heat (#855). It levels off there because the pressurizer
  * drains sooner and automatic charging comes on at about 110 min. INJECTION (below): aux feed left working, so the accident has no harm in it -> the check goes red. */
 function harmed(R) { return R.unc !== null && R.minInv < 40 && R.maxCladAfter > 800; }
 ck('hands off, the same loss of feed uncovers the core inside 150 min and heats the cladding past 800 degF (427 degC) — the procedure is the difference',

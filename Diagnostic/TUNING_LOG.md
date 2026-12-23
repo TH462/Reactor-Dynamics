@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-d (lane/phys: the pressurizer's heat loss, #855, #865, #767)
+
+- **The size is UNVERIFIED and has one real test beside it.** ML20067D243 (GPU to NRC, 1982-12-07; TMI-1 test TP 664/2, 1981): all heaters off 2 h at 2163.75 psig, 533 degF, four pumps, "approximately 110 PSI / hour"; 126 kW then held it. Ours loses 110 psi in the first hour. By shell area 126 kW is 27 kW here, by volume 12; ours is 16.7 (UA 0.0571 kW/K, air 125 degF), set so loss + 1.45 kW of bypass spray is the proportional heaters' half output, 18.2 kW.
+- **Before -> after, engine-direct:** full power AUTO 1 h +14.9 -> -0.6 psi; heaters OFF -2 -> -110.3 (2 h -217.2); hot zero power AUTO +13.8 -> -1.5; cold shutdown heaters OFF -28.3; as shipped (7.5 %, 11.8 kW) +4.4 / -1.3 / -3.6 at 1 / 2 / 3 h. The energy ledger closes to 0.00 MJ with 59.5 MJ lost.
+- **Trap: the idle is measured engine-direct.** On the full stack the same cold start loses 5 psi an hour over a day (362.6 -> 242.0 psia; hot shutdown 364.0 -> 267.1), because the charging loop trims.
+- **Trap: pass the containment temperature under its own name** (`vessel_air_c`). Reusing `ambient_c` also moves the relief tailpipe (#531), which is not this change.
+- **A mutation anchored on a neighbour's text goes ANCHOR MISS, not red.** Five in `run_pwr2_engine` did; re-pointed.
+
 ## Session log — 2026-12-23-develop-c (lane/phys: the pressurizer's steel in slices by height)
 
 - **What cools the steel is the water under it.** One temperature for the whole shell, inert beside the saturated pool, left all of it ~230 degF (128 degC) over saturation when the cooldown shut its spray. Ten slices now (`stepShell`): boiling on wetted steel (Jens-Lottes), natural convection (McAdams), film condensation (Nusselt), conduction up the shell. No source gives a pressurizer's own wall coefficients: UNVERIFIED, textbook forms; the general forms are in RELAP5/MOD3 (NUREG/CR-5535 Vol. 4, ML20092E790, section 4.2: Churchill-Chu, Nusselt). Conduction through half the steel sets the wetted rate, so only the steam film matters, and x0.5 / x2 on it moves Davis-Besse's 95 % crossing by about a minute.
@@ -36,7 +44,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **The spray-heat fix needs the signed surge heat** (review of lane/phys-safe). Pumps off, full spray, 1,500 s: +1,142 MJ and a 717 degF (381 degC) hot leg without it; -0.6 to -0.2 MJ with everything in, at 0.05 / 0.02 / 0.01 s. Of that, 4.2 MJ was superheated steam booked at saturation as it came up the surge line. **Trap: a 60 s ledger with the pumps on saw none of it.** Left over, in the loop and older than this lane: a break ride down to 5 % inventory misses by 7 to 146 MJ (0.02 / 0.05 s; develop 32 to 111).
 - **Trap: the metal-energy fix alone (1ed612cd) made the plant worse.** It is right, and it exposed that nothing cooled the steel. Take the three together.
 
-## Session log — 2026-12-23-develop-a (lane/phys: pressurizer steps and energy; #801, #857, #855, #865, #853, #970)
+## Session log — 2026-12-23-develop-b (lane/phys: pressurizer steps and energy; #801, #857, #855, #865, #853, #970)
 
 - **#801 does not happen any more, MEASURED engine-direct** (20 cm² cold-leg break, 1200 s, inventory down to 1.8-2.2 %, the filed ride): worst step 6.5 psi (0.045 MPa) at 0.02 s, 12.0 at 0.01, 15.6 at 0.04; filed 235. Three starting ulps per 0.02 s agree. The #929 solver cured it.
 - **The steam line break's one-step drop was the pressurizer's last steam.** 14 % break from full power: 475.8 to 391.6 psia (3.28 to 2.70 MPa) in 0.02 s at 994 s; up to 134 psi (0.92 MPa) at 50 %. Two causes: the last 0.5 kg merged into water too cold to carry it, and steam merged with no water under it lost its superheat. Worst now 17 psi and it halves with the step. **Trap: the old jump was the same at 0.005 and 0.05 s**, so a step sweep reads it as physics; what named it was that it landed on the 0.5 kg floor every time.

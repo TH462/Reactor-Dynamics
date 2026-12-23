@@ -896,8 +896,8 @@
          * ⚠ SUPERSEDED 2026-12-14 (#884): true on 2026-09-04, not on this tree. Since the stratified
          * layer mixes (tau_mix_s, 2026-09-25) the heaters-off bubble DECAYS: 362.6 -> 311.0 psia in
          * 24 h, full stack (DESIGN_COMPANION 8.52). The 16 kW / -68 psi/hr figure stays false.
-         * There is no standing conduction path out of the vessel in this model, so a still
-         * isothermal plant has nothing to bleed. The prose below says what is true instead.
+         * ⚠ SUPERSEDED 2026-12-23 (#855): the vessel loses heat to the room now, so the cold start boots with the heaters
+         * in MANUAL at 7.5 % and step 8 presses OFF. With them OFF it loses 28 psi in the first hour.
          *
          * THE TWO CARDS ARE NOW TWO STEPS, AND THE DIAL STEP IS RETIRED (#755 item 11)
          * *(OWNER RULING, 2026-09-15: selected "Floor the Mode 5 seed to 1700 psi" from three
@@ -5840,9 +5840,9 @@
          * is cold by now, so the pressurizer shell has almost nothing left to give: MEASURED,
          * shutting the spray at 274.7 degF put pressure up 33 psi/min and cost the leg its RHR;
          * shutting it at Mode 5 moves pressure +1 psi per 5 plant-minutes. Since 2026-12-10 step 11 shuts it at 45 °F of
-         * margin, so pressure is still climbing here: MEASURED 1 psi a plant-minute, seed 42. */
+         * margin. MEASURED 2026-12-23 (#855), seed 42: 0.1 psi a plant-minute up on this leg's own start, 0.2 down after the shutdown walkthrough. */
         { text: 'Check the spray is shut now that the plant is cold.',
-        why: 'With the spray shut, pressure rises about 1 psi a plant-minute. The heaters are off and the spray is shut, the same as in the Cold Shutdown starting condition.',
+        why: 'The heaters are off and the spray is shut, so PRIMARY PRESSURE changes slowly, by less than 1 psi a plant-minute.',
           aim: 'The metal of the pressurizer has given up most of its stored heat, so the spray has little left to remove.',
           control: 'Pressurizer Spray (PZR)', target: 'OFF lit under SPRAY',
           cmd: { action: 'set_spray', open: false }, hold: 60,
@@ -5895,8 +5895,10 @@
            * spray_off_at_rhr 369; lingering after step 11 (verifier, typical seed 42): 10 plant-min at 1x 366 (374 max), 78 plant-min
            * 406, 300 plant-min 411.5, peak 414.7 psia near 9 plant-h then falling (366 at 28.8 h); never 440. Off the card, the spray
            * shut at 30 degF (spray_off_late) arrives at 237 and peaks at 312.5 over 10 plant-h. The 440 psi figure is ALIGN's
-           * interlock only; the open valve auto-closes at 600 psia, never approached. */
-          note: 'PRIMARY PRESSURE reads about 330 to 415 psi. It rises about 1 psi a plant-minute, goes no higher than about 415 psi, then falls again. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION reads 0 if you came here from the shutdown walkthrough and 627 if you started from this one. Either is fine, because Mode 5 depends on coolant temperature and boron, not rod position.',
+           * interlock only; the open valve auto-closes at 600 psia, never approached.
+           * RE-MEASURED 2026-12-23 (#855, the vessel loses heat): arriving 208 / 209 / 206 psia on this leg's own start, 288 / 286 / 285 after
+           * the shutdown walkthrough (peak 299 on the way), seeds 42 / 1 / 3. The figures above are older. */
+          note: 'PRIMARY PRESSURE reads about 200 to 300 psi and changes by less than 1 psi a plant-minute. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION reads 0 if you came here from the shutdown walkthrough and 627 if you started from this one. Either is fine, because Mode 5 depends on coolant temperature and boron, not rod position.',
           accs: [{ p: 'tavg_c', op: '<', v: 92.5,
                    ask: 'Check AVG COOLANT TEMPERATURE reads below 199 °F.',
                    label: 'AVG COOLANT TEMPERATURE below 199 °F' },

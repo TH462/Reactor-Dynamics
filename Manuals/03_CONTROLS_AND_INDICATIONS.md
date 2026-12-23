@@ -304,19 +304,19 @@ Blocks **auto-reinstate** when power falls below their permissive — the SR blo
 
 **Use to RAISE pressure** (restore subcooling, recover after spray/overcooling).
 
-**The heaters pay for heat the pressurizer loses.** The vessel loses about **17 kW** through its insulation at 2235 psi
-(15.41 MPa), and a small bypass spray takes about 1.5 kW more. In AUTO, on setpoint, the proportional heaters therefore stay partly on:
+**The heaters pay for heat the pressurizer loses.** The vessel loses about **17 kW** through its insulation
+at 2235 psi (15.41 MPa), and a small bypass spray takes about 1.5 kW more. In AUTO, on setpoint, the proportional heaters therefore stay partly on:
 HTR PWR reads about **11 to 13 %** (18 to 21 kW). With the heaters OFF at full power, pressure falls about
 **110 psi (0.76 MPa) an hour** (12 §7.1).
 
 **In BOTH cold modes — Mode 5, Cold Shutdown and Mode 4, Hot Shutdown — the heaters start in MANUAL at 7.5 %.** That is about
-12 kW, enough to hold pressure: untouched, Mode 5 moves from **362.6 to C24P** and Mode 4 from **364.0 to H24P** in 24
-plant-hours. With the heaters OFF, Mode 5 falls **28 psi (0.19 MPa) in the first hour** and 55 psi (0.38 MPa) in two. PWR-N12 turns
+12 kW. It holds pressure within 5 psi (0.034 MPa) for the first three hours. Over 24 plant-hours untouched, pressure still falls
+about 5 psi (0.034 MPa) an hour in Mode 5 and 4 psi (0.03 MPa) an hour in Mode 4. With the heaters OFF, Mode 5 falls **28 psi (0.19 MPa) in the first hour** and 55 psi (0.38 MPa) in two. PWR-N12 turns
 the heaters OFF on the way down, so a plant you cooled down yourself loses pressure this way until you warm it up again.
 Putting the heaters in AUTO is an operator action, and it is **PWR-N01 step 6**, from either start, once AVG COOLANT TEMPERATURE
 reads 330 °F (165.6 °C): heat first, then pressurize (#854). Until you take it, the Pressure SP does nothing: measured on this
 engine, dialling **1700 psig (11.72 MPa)** with the heaters in MANUAL moves the plant **1.4 psi (0.01 MPa) in 10 plant-minutes**,
-against **+53 psi (0.37 MPa)** once AUTO is selected. Basis: WTSM ch. 19, *"All groups of pressurizer heaters are energized to
+against **+53 psi (0.365 MPa)** once AUTO is selected. Basis: WTSM ch. 19, *"All groups of pressurizer heaters are energized to
 raise the pressurizer water temperature to saturation"* — an operator act during the heatup, not a standing lineup.
 
 **Four different things put heater power at 0 %, and only one of them is a mode above.**
@@ -377,7 +377,7 @@ at 2235 psi (15.41 MPa) with every RCP secured, 600 s at 100 %:
 | lever | pressure after 600 s |
 |---|---|
 | normal spray | **1270 psi (8.76 MPa)** |
-| auxiliary spray | **1367 psi (9.42 MPa)** |
+| auxiliary spray | **1367 psi (9.425 MPa)** |
 | neither | 2204 psi (15.20 MPa) |
 
 The stand-in is the **stronger** lever here, not the weaker one.
