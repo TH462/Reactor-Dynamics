@@ -5750,7 +5750,10 @@
     if (!g) return false;
     var pct = g.position_pct;
     if (pct == null) return false;
-    return direction > 0 ? pct >= 99.9 : pct <= 0.1;
+    /* THE END OF TRAVEL, NOT NEAR IT. The latch's `rod_stop` cut the drive at the old 99.9 %, step 626.4 of 627: the shutdown bank
+     * parked at 626 and startup step 1 ("reads 627 of 627") could not be met after the heatup (layman pass 2026-12-22, S-1).
+     * The engine clamps to the target exactly, so the end is reached. */
+    return direction > 0 ? pct >= 100 - 1e-6 : pct <= 1e-6;
   }
   function toggleLatchRod(group, direction) {
     var wasSame = !!(latchedRod && latchedRod.group === group && latchedRod.direction === direction);
