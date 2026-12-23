@@ -1,8 +1,11 @@
-/* THE TIME WARP FRAME (owner, 2026-12-22). ui/warp_frame.js sets the four values; the numbers are there. Every strip runs one
+/* THE TIME WARP FRAME (owner, 2026-12-22), round the plant diagram since 2026-12-23 ("lets put this around the diagram instead of the
+   whole screen"). In the control room it is a child of the diagram's own box, 5 px larger on every side, so it follows the diagram
+   through any resize with no script; on the arcade page warp_frame.js puts it into that page's diagram. ui/warp_frame.js sets the four values; the numbers are there. Every strip runs one
    period past both of its ends and slides by exactly one period, so the loop has no seam. transform only: the compositor
-   moves it and the page is not repainted. Inside the page's 8 px margin, so it covers nothing; it takes no clicks.
+   moves it and the page is not repainted. It lies in the gap the layout leaves round the diagram (12 px or more), under the drag
+   bars there (z 40), so it covers nothing; it takes no clicks.
    Gray (owner: "could you make them gray"), and every other hue here already means something. */
-.warp-frame { position: fixed; inset: 0; z-index: 110; pointer-events: none; overflow: hidden; contain: strict; animation: wfIn .4s ease-out; }
+.warp-frame { position: absolute; inset: -5px; z-index: 39; pointer-events: none; overflow: hidden; contain: strict; animation: wfIn .4s ease-out; }
 .warp-frame[hidden] { display: none; }
 .warp-frame.wf-out { opacity: 0; transition: opacity .25s linear; }
 .warp-frame i { position: absolute; display: block; will-change: transform; }
@@ -17,12 +20,12 @@
 @keyframes wfX { to { transform: translateX(var(--wf-p)); } }
 @keyframes wfY { to { transform: translateY(var(--wf-p)); } }
 @keyframes wfIn { from { opacity: 0; } }
-/* A slow machine (std_pipe.js's paint mode, set by warp_frame.js): dashes along the top edge only, standing still, painted with
-   the page. MEASURED with 64 MB of tile memory (the verify_paint_strobe regime), frames drawn with a piece missing, three runs of
-   about 42: no frame 0/2/1, top edge 0/0/1, all four edges 13/11/12, and four moving strips on layers of their own 10/10/12. */
-.warp-frame.wf-still { z-index: -1; contain: none; animation: none; }
+/* A slow machine (std_pipe.js's paint mode, set by warp_frame.js): the dashes stand still, painted with the panel behind them.
+   ALL FOUR SIDES since 2026-12-23: until then only the top edge was drawn here, which is what the owner saw ("only visible on the
+   top"). No z-index, and the element stands before the diagram in the page: over the diagram's own moving layers it would need a
+   layer of the diagram's size. */
+.warp-frame.wf-still { z-index: auto; contain: none; animation: none; }
 .warp-frame.wf-still i { animation: none; will-change: auto; }
-.warp-frame.wf-still .wf-r, .warp-frame.wf-still .wf-b, .warp-frame.wf-still .wf-l { display: none; }
 /* Reduced motion: the dashes stand still and still lengthen with the speed. */
 @media (prefers-reduced-motion: reduce) {
   .warp-frame, .warp-frame i { animation: none; }

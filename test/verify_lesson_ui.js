@@ -43,6 +43,7 @@ const INJECT = {
   underlow: css('.lsn-under { height: 30px !important; }'),
   squeeze: css('.scanline.lesson { flex-wrap: nowrap !important; } .scanline.lesson > .lsn-choices { flex: 0 0 auto !important; }'),
   melts: js(() => { const f = RD.LessonRunner.prototype.feed; RD.LessonRunner.prototype.feed = function (s, w, e) { f.call(this, s, w, e); if (this.phase === 'yes' && this.step().id === 'valve' && w - this.lineAt > 3000) this.say(this.step().ask); }; }),
+  gear: css('.scanline.lesson + .bottom-row #graphWindow [data-win] { min-width: 4.4em !important; }'),
   buttons: css('.scanline.lesson + .bottom-row #graphWindow [data-win] { min-width: 0 !important; }'),
   shutquiet: js(() => { const S = RD.LESSONS.lesson_shut_down.steps.find(s => s.id === 'nocool'), o = S.outline; S.outline = r => o(r).slice(0, 2); }),
   boardwords: js(() => { RD.LESSONS.lesson_shut_down.plain = {}; }),
@@ -145,6 +146,8 @@ async function play(b, W, H, keys) {
   await p.waitForSelector('#scannerPanel.lesson'); await p.waitForFunction(() => document.getElementById('lessonLine').textContent);
   await p.waitForTimeout(600);
   const boxOf = (s, k) => (s.boxes.split('\n').find(x => x.startsWith(k)) || '');
+  const gear = await p.evaluate(() => { const g = document.getElementById('chartOptsBtn').getBoundingClientRect(), c = document.querySelector('.strip-chart').getBoundingClientRect(); return Math.round(c.right - g.right); });
+  ck('the chart\'s gear button stands inside the chart' + at, gear >= 0, gear + ' px');
   let s = await p.evaluate(look); const home = s.boxes, moved = [], over = [], dead = [], cross = [], named = [], two = [], pane0 = s.pane, unnamed = [], cut = [];
   /* the page picks one row or two by its font (fitBar), and GitHub's own font needs two at 1366: the Mac's must give one, the wide font two */
   const tall = await p.evaluate(() => document.getElementById('scannerPanel').classList.contains('lsn-tall')), forced = !!process.env.RD_WIDE_FONT, mac = process.platform === 'darwin' && !forced;
