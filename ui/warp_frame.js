@@ -2,8 +2,8 @@
  * of the time warp like it could be dashed and the dashes could get bigger and move faster the faster the time warp is
  * going"; then "could you make them gray so that they don't distract quite as much?").
  *
- * Four strips of dashes round the page, clockwise. CSS moves them (transform only), so nothing runs per frame here;
- * on a slow machine they stand still, along the top edge only (warp_frame.css).
+ * Four strips of dashes round the plant diagram, clockwise. CSS moves them (transform only), so nothing runs per frame here;
+ * on a slow machine they stand still (warp_frame.css).
  *   RD.WarpFrame.set(rate)   above 1: draw that speed. 1: slow, shorten and go, over EASE_MS. 0: off at once (paused, rewound).
  * It only draws. The clock has already changed when this is called; the shell and the arcade page both call it. */
 (function (g) {
@@ -21,7 +21,8 @@
       el = document.createElement('div'); el.id = 'warpFrame'; el.className = 'warp-frame'; el.hidden = true;
       el.setAttribute('aria-hidden', 'true');
       el.innerHTML = '<i class="wf-t"></i><i class="wf-r"></i><i class="wf-b"></i><i class="wf-l"></i>';
-      document.body.appendChild(el);
+      var dg = document.getElementById('dg') || document.body;   // the arcade page's diagram; the control room has the element in its page
+      dg.insertBefore(el, dg.firstChild);
     }
     return el;
   }

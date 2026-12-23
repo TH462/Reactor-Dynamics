@@ -30,8 +30,26 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc31] — 2026-12-23
+- **Three Mile Island re-timed on the plant whose pressurizer loses heat and drains** (#972, 2026-12-23). MEASURED seeds 42, 7 and 4660: the core uncovers at
+  1 h 27 min (was 1 h 29), the fuel is damaged at 2 h 9 min (2 h 11), the block valve shuts at about 10 h (11) and the last STOP and RCP ON come at about 11 h (12).
+  Then ten hours with nothing pressed: 2,225-2,233 psi, over 100 °F of margin. The HEATER AUTO step no longer un-checks for about 50 seconds when PRESSURIZER LEVEL dips under 17 % and the
+  heaters cut out and come back by themselves. Manual chapter 08 carries the new numbers.
 
+## [Alpha 1.11.3-rc32] — 2026-12-23
+
+- **Three Mile Island follows the 1979 order to the end** (owner, 2026-12-23). After ECCS START at 3 h 20 min: STOP when the pressurizer
+  reads full, START again when the loop is still boiling, open the block valve at 7 h 30 min, close it when the containment hydrogen alarm lights
+  (with cold water over trapped gas: RCP ON first), HEATER AUTO, STOP on SUBCOOLING MARGIN and PRESSURIZER LEVEL together, RCP ON, and LETDOWN open again if the pump start shut it. The plant then stays stable for ten hours
+  with nothing pressed (it lost its margin after three, and asked for START again without end). A block valve shut too soon un-checks and asks to be
+  opened again; a melted core ends the list with a result line. The STOP at 75 % inventory and the letdown row are gone. A core saved by 1 h 40 min
+  goes straight to the last three steps. A step cued on a reading lights its card only once the reading is there. Older saves renumber (list rev 5).
+- **The accumulator valve starts open in Three Mile Island** (owner, 2026-12-23): the operators' interviews say it was shut during the
+  accident, not before. The tanks never discharge on the list's route.
+- **The time warp frame goes round the plant diagram, on all four sides** (owner, 2026-12-23: "only visible on the top"). On a computer
+  that draws without a graphics card the still frame was drawn along the top edge only, to save drawing. All four sides cost nothing
+  measurable there: 9.8 redraws a second with and without the frame at 2391x1293 (software drawing, 60x). `verify_warp_frame` 55 to 69 checks.
+- **The clock stands at the top of the side panel** (owner, 2026-12-23), with Play beside it and the speed buttons under it; the logo (with room for its version in a wide font) and
+  the tool row are below. The phone layout is unchanged. `verify_panel_ui` 34 to 36 checks.
 - **The pressurizer spray pipe runs straight down to its own place on the cold leg** (#972, owner, 2026-12-23): it jogged left and met the leg opposite the
   ECCS pipe, so the two read as one pipe passing under it. The ECCS keeps its joint, now a plain tee, 20 px away. The arcade board's spray pipe is straight too.
 - **The strip chart draws the plant's indications** (#972, owner, 2026-12-23): in Learning mode it drew the physics. Physics now stands only where the plant has
