@@ -841,7 +841,7 @@
    * ROUND, never outlined, never as wide as the pipe: that is what a bubble or a slug is (owner, 2026-12-23: "One thing to watch is
    * that the new water flow look doesn't get confused with a steam water mix"). STREAK: [length px, width / bore, strength, how far its
    * middle stands ahead of the streak's]. They fade out as the bubbles take over. `fwd`: which way the line runs against its drawing. */
-  var STREAK = [[36, 0.07, 0.6], [24, 0.13, 0.75], [12, 0.18, 0.95]], AHEAD = [0, 2, 4], LIT = 0.5;
+  var STREAK = [[36, 0.08, 0.6], [19, 0.17, 0.85]], AHEAD = [0, 3], LIT = 0.5;
   function litOf(hex) { var n = parseInt(hex.slice(1), 16); return toHex(mix3([n >> 16, (n >> 8) & 255, n & 255], WHITE, LIT)); }
   /* the same streaks on a machine's own water path (generator tubes, condenser tubes, tower rain): one <g> to colour (`stroke`), show
    * and run (class 'flow-streak'), one mark every `pitch` drawing units, all heads at the repeat's end. */
@@ -853,16 +853,16 @@
     }
     return h('g', { fill: 'none', 'data-role': 'streaks', style: '--pitch:' + pitch }, STREAK.map(function (q, i) {
       var len = q[0] / 50 * pitch, end = (STREAK[0][0] / 2 - AHEAD[i] - q[0] / 2) / 50 * pitch;   // end: how far this one stops short of the longest
-      return h('path', { d: d, strokeWidth: (w * q[1] / STREAK[2][1]).toFixed(2), strokeOpacity: q[2] * 0.8, strokeLinecap: 'butt', strokeLinejoin: 'bevel', strokeDasharray: '0 ' + (pitch - len - end).toFixed(2) + ' ' + len.toFixed(2) + ' ' + end.toFixed(2) });
+      return h('path', { d: d, strokeWidth: (w * q[1] / STREAK[1][1]).toFixed(2), strokeOpacity: q[2] * 0.8, strokeLinecap: 'butt', strokeLinejoin: 'bevel', strokeDasharray: '0 ' + (pitch - len - end).toFixed(2) + ' ' + len.toFixed(2) + ' ' + end.toFixed(2) });
     }));
   }
   function streaks(out, d, w, a, fwd, moving) {
     if (a <= 0.02) return;
     var c = mix3(w, WHITE, LIT), way = fwd < 0 ? -1 : 1;
-    (d < 6 ? [[0, 20]] : [[-0.17, 14], [0.2, 39]]).forEach(function (lane) {
+    (d < 6 ? [[0, 20]] : d < 10 ? [[0.13, 20]] : [[-0.17, 14], [0.2, 39]]).forEach(function (lane) {
       STREAK.forEach(function (q, i) {
-        if (i && (!moving || d < 10 && i === 1 || d < 6)) return;   // standing water: the faint outer line alone, so stopped and moving differ in a still picture too
-        var rw = row(lane[0] * d, d < 6 ? 0.3 * d : Math.max(0.8, d * q[1]), 50, [[lane[1] + way * AHEAD[i], q[0]]], mix3(w, c, moving ? q[2] : 0.45), a, 0.8);
+        if (i && (!moving || d < 10)) return;   // under 2 px on the screen a point cannot be seen: one thin stroke   // standing water: the faint outer line alone, so stopped and moving differ in a still picture too
+        var rw = row(lane[0] * d, d < 6 ? 0.3 * d : d < 10 ? 0.14 * d : d * q[1], 50, [[lane[1] + way * AHEAD[i], q[0]]], mix3(w, c, !moving ? 0.45 : d < 10 ? 0.75 : q[2]), a, 0.8);
         rw.cap = 'butt'; out.push(rw);
       });
     });
@@ -872,14 +872,14 @@
   function wisps(out, d, sg, a, strong) {
     if (a <= 0.02) return;
     var c = mix3(sg, WHITE, strong ? 0.95 : 0.8), f = strong ? 1.25 : 1, S = [];
-    S.push(row(-0.02 * d, 0.7 * d, 100, [[30, 50], [80, 28]], mix3(sg, c, 0.13 * f), a, 0.6), row(-0.02 * d, 0.46 * d, 100, [[30, 28], [80, 14]], mix3(sg, c, 0.3 * f), a, 0.6), row(-0.02 * d, Math.max(1, 0.2 * d), 100, [[26, 46], [76, 30]], mix3(sg, c, 0.65 * f), a, 0.6));
+    S.push(row(-0.02 * d, 0.7 * d, 100, [[30, 50], [80, 28]], mix3(sg, c, 0.13 * f), a, 0.6), row(-0.02 * d, 0.46 * d, 100, [[30, 28], [80, 14]], mix3(sg, c, 0.3 * f), a, 0.6), row(-0.02 * d, d * (d < 6 ? 0.34 : 0.2), 100, [[26, 46], [76, 30]], mix3(sg, c, (d < 6 ? 0.8 : 0.65) * f), a, 0.6));
     S[0].k = S[1].k = 0.5; S[0].wave = S[1].wave = [0.1 * d, 100, 0]; S[2].wave = [0.2 * d, 50, 0]; S[0].cap = S[1].cap = 'butt';
     S.forEach(function (rw) { rw.thread = true; out.push(rw); });   // they stay when the rest settles
   }
   /* a few small bubbles, then more and larger; past about 35 % the big ones stretch into slugs and take the small ones in, so from
    * there the lit share of the pipe is the steam share; at the end the last of the water rides as drops in the steam */
   function bubblesThenSlugs(out, d, v, w) {
-    var fat = d > 6, room = fat ? 0 : 0.2 * ss(0, 0.1, v), gone = 1 - ss(0.76, 0.9, v), share = SLUGS;
+    var fat = d > 6, room = fat ? 0 : 0.26 * ss(0, 0.05, v), gone = 1 - ss(0.76, 0.9, v), share = SLUGS;
     var g = ss(0.3, 0.55, v), bw = d * (0.2 + room + 0.54 * ss(0, 0.5, v)), sm = 1 - ss(0.42, 0.6, v);
     var big = row(fat ? -0.08 * d * (1 - g) : 0, Math.max(1.5, bw), 100, dots([13, 48, 82], share.map(function (q) { return g * Math.max(0, q * 100 * v * 1.02 - bw * 0.8); })), BUBBLE, 0.95 * ss(0, 0.03, v) * gone);
     big.big = true; rim(out, big, d, w, 1 - ss(0.7, 0.8, v)); out.push(big);
