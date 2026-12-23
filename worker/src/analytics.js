@@ -180,7 +180,7 @@ const RUM_COLS = [
  *
  * SPLIT FROM THE QUERY on purpose, same idiom as `renderThrottleLine` above: `markersByDay`
  * is a pure function of the SQL rows and the day range, testable with no fake transport. */
-function markersByDay(releaseRows, days) {
+export function markersByDay(releaseRows, days) {
   const inWindow = new Set(days);
   const by = new Map();
   (releaseRows || []).forEach((r) => {
@@ -194,7 +194,7 @@ function markersByDay(releaseRows, days) {
   return by;
 }
 
-async function fetchReleaseMarkers(apiToken) {
+export async function fetchReleaseMarkers(apiToken) {
   return sql(apiToken, `SELECT blob3 AS release, min(timestamp) AS first_seen
      FROM ${DATASET} WHERE blob2 = 'public' AND blob3 <> '' GROUP BY release`);
 }
