@@ -64,15 +64,15 @@ function suite(ck) {
   /* ---- ports: pipes are routed off these; a moved one bends the pipe ---- */
   var PORTS = { 'Turbine and Generator': 'steam-in 314,115 left|exhaust-out 560,225 down', 'Cooling Tower': 'hot-in 238,101 left|cold-out 208,207 left',
     'Pump': 'suction -35.00,0.00 left|discharge 15.00,-40.00 up', 'Valve': 'a 40,70 left|b 100,70 right', 'Valve Horizontal': 'a 41,70 left|b 99,70 right',
-    'Valve Vertical': 'a 70,41 up|b 70,99 down', 'PORV': 'in 85,154 down|out 52,124 left', 'Atmospheric Dump': 'in 60,6 up',
+    'Valve Vertical': 'a 70,41 up|b 70,99 down', 'PORV': 'in 85,154 down|out 52,124 left', 'Atmospheric Dump': 'in 60,90 down',
     'Condenser': 'steam-in 506,185 up|steam-in-2 254,185 up|bypass-in 230,229 left|cw-return 530,239 right|cw-supply 530,285 right|condensate-out 455,362 down' };
   Object.keys(PORTS).forEach(function (n) {
     var got = build(n).find(function (e) { return e.attrs['data-port']; }).map(function (e) { return e.attrs['data-port'] + ' ' + e.attrs.cx + ',' + e.attrs.cy + ' ' + e.attrs['data-dir']; }).join('|');
     ck(n + ': ports where the pipes expect them', got === PORTS[n], got);
   });
-  /* a blur is re-rasterised whenever anything invalidates its tile (#613); hidden hover rings and the ADV's plume cone are the standing exceptions */
-  var blur = ['Turbine and Generator', 'Cooling Tower', 'Pump', 'Condenser'].filter(function (n) { return build(n).find(function (e) { return e.tag === 'feGaussianBlur'; }).length; });
-  ck('no blur filter in the turbine, the tower, the pump or the condenser', !blur.length, blur.join());
+  /* a blur is re-rasterised whenever anything invalidates its tile (#613); hidden hover rings are the standing exception */
+  var blur = ['Turbine and Generator', 'Cooling Tower', 'Pump', 'Condenser', 'Atmospheric Dump'].filter(function (n) { return build(n).find(function (e) { return e.tag === 'feGaussianBlur'; }).length; });
+  ck('no blur filter in the turbine, the tower, the pump, the condenser or the atmospheric dump', !blur.length, blur.join());
 
   /* ---- turbine ---- */
   var t = build('Turbine and Generator');
@@ -249,9 +249,42 @@ function suite(ck) {
 
   /* ---- atmospheric dump ---- */
   var a = build('Atmospheric Dump');
-  a.update({ openFrac: 0, contents: 'steam', temp: 272 }); var a0 = a.filled('steam@272');
-  a.update({ openFrac: 0.5, contents: 'steam', temp: 272 }); var a1 = a.filled('steam@272');
-  ck('atmospheric dump: the riser takes the steam colour only while it is lifting', a0 === 0 && a1 === 1, a0 + ' / ' + a1);
+  var part = function (c, r) { return c.find(function (n) { return n.attrs['data-role'] === r; }); };
+  var dump = function (f) {
+    a.update({ openFrac: f, contents: 'steam', temp: 272 });
+    var up = -parseFloat(part(a, 'adv-plug')[0].attrs.transform.split(' ')[1]), ds = part(a, 'adv-disc')[0].attrs, sp = part(a, 'adv-spring')[0].attrs.d.match(/,[\d.]+/g).map(function (q) { return +q.slice(1); });
+    var on = shown(part(a, 'adv-plume')[0]), cl = part(a, 'adv-cloud').map(function (n) { return n.attrs; });
+    var span = function (lo, hi) { return on ? Math.max.apply(null, cl.map(hi)) - Math.min.apply(null, cl.map(lo)) : 0; };
+    return { gap: +(+part(a, 'adv-inlet')[0].attrs.y - ds.y - ds.height + up).toFixed(2), spring: +(sp[sp.length - 1] - sp[0]).toFixed(1), tall: Math.round(span(function (q) { return +q.cy - q.ry; }, function (q) { return +q.cy; })), wide: Math.round(span(function (q) { return +q.cx - q.rx; }, function (q) { return +q.cx + +q.rx; })),
+      top: Math.min.apply(null, cl.map(function (q) { return q.cy - q.ry; })), right: Math.max.apply(null, cl.map(function (q) { return +q.cx + +q.rx; })),
+      steam: [part(a, 'adv-inlet')[0], part(a, 'adv-outlet')[0]].map(function (n) { return n.attrs.fill === 'steam@272' ? 1 : 0; }).join(''), port: a.port('in').attrs['data-active'] };
+  };
+  var A0 = dump(0), A25 = dump(0.25), A100 = dump(1), aAll = JSON.stringify([A0, A25, A100]);
+  ck('atmospheric dump: the disc is on its seat shut, a quarter of the way up at 25 %, right up at 100 %, and the spring closes with it',
+    A0.gap === 0 && A25.gap === 2.5 && A100.gap === 10 && A0.spring > A25.spring && A25.spring > A100.spring && A100.spring > 6, aAll);
+  ck('atmospheric dump: no plume shut; at 100 % at least twice as tall and wide as at 25 %', A0.tall === 0 && A25.tall > 8 && A100.tall >= 2 * A25.tall && A100.wide >= 1.9 * A25.wide, aAll);
+  ck('atmospheric dump: the plume at 100 % stays under the gauge row and off the bonnet', A100.top >= 0 && A100.right < 45.8, aAll);
+  ck('atmospheric dump: the inlet holds the line\'s steam throughout, the outlet only while it lifts', A0.steam === '10' && A25.steam === '11' && A0.port === '0' && A25.port === '1', aAll);
+  a.update({ openFrac: 0.3, contents: 'steam', temp: 272 }); var pf = a.find(function (n) { return /^advPuff/.test(n.style.animation || ''); }), pa = pf.map(function (n) { return n.style.animation + n.style.animationDelay; }).join(), pr = pf.map(function (n) { return n.__animRate; });
+  a.update({ openFrac: 0.6, contents: 'steam', temp: 272 }); ck('atmospheric dump: a new opening changes the puffs\' pace and does not restart them', pf.length === 5 && pf.map(function (n) { return n.style.animation + n.style.animationDelay; }).join() === pa && pf.every(function (n, i) { return n.__animRate > pr[i]; }), pa);
+
+  /* ---- the two relief nozzles on the pressurizer, and the valve on the steam pipe, as the full board places them (owner, 2026-12-22) ---- */
+  var doc = JSON.parse(JSON.stringify(window.RD_PWR_BOARD_DOC)); RD.PwrBoardDriver.docPatches(doc);
+  var it = function (id) { return doc.items.concat(RD.PwrBoardDriver.extraItems()).filter(function (q) { return q.id === id; })[0]; }, pi = it('pressurizer'), sv = it('bdSafetyValve'), bv = it('imrppb3kuav'), te = it('imsgu622dld'), dv = it('imsgu6qi776'), tk = it('imrsi2svtgn');
+  var pz = build('Pressurizer', pi), ks = Math.min(pi.width / 220, pi.height / 466), px = function (x, y) { return [pi.left + 6 + (pi.width - 220 * ks) / 2 + (x - 10) * ks, pi.top + 84 + (pi.height - 466 * ks) / 2 + (y - 90) * ks]; };   // its svg's own fit and offset
+  var bores = part(pz, 'relief-bore').map(function (n) { return px(+n.attrs.x + n.attrs.width / 2, +n.attrs.y); }), sk = Math.min(sv.width / 70, sv.height / 152), svIn = [sv.left + (sv.width - 70 * sk) / 2 + 41 * sk, sv.top + (sv.height - 152 * sk) / 2 + 149 * sk], svOut = sv.top + (sv.height - 152 * sk) / 2 + 119 * sk;
+  var tap = pz.port('pressure-tap'), tp = tap ? px(+tap.attrs.cx, +tap.attrs.cy) : [0, 0], near = function (p, q, d) { return Math.abs(p - q) <= d; }, nzs = JSON.stringify([bores, tp, svIn, svOut]);
+  ck('pressurizer: the relief line and the safeties each meet a nozzle, both faces at one height, either side of the axis', bores.length === 2 && near(bores[0][0], bv.left + 20, 1) && near(tp[0], bores[0][0], 0.1) && near(tp[1], bores[0][1], 0.1) &&
+    near(bores[1][0], svIn[0], 1) && near(bores[1][1], svIn[1], 1.2) && near(bores[0][0] + bores[1][0], 2 * px(100, 0)[0], 0.1) && near(svOut, tk.top + tk.safetyPortY, 1), nzs);
+  // each neck's foot ends ON the dome's skin and its bore reaches the steam space
+  var skin = function (x, r, b, y0) { return y0 - b * Math.sqrt(1 - Math.pow((x - 100) / r, 2)); }, feet = pz.find(function (n) { return /^(relief|safety)-nozzle$/.test(n.attrs['data-role'] || ''); }).map(function (g) {
+    var q = g.children[1].attrs.d.split('M').filter(Boolean).map(function (s) { return s.trim().split(' ').pop().split(',').map(Number); }), b = g.children[3].children[0].attrs;
+    return q.map(function (e) { return Math.abs(e[1] - skin(e[0], 60, 55, 150)); }).concat(+b.y + b.height - skin(b.x + b.width / 2, 50, 45, 151)); });
+  ck('pressurizer: both nozzle necks foot on the dome, and their bores open inside it', feet.length === 2 && feet.every(function (f) { return f.length === 3 && f[0] < 0.1 && f[1] < 0.1 && f[2] > 0; }), JSON.stringify(feet));
+  var bare = pz.all.filter(function (n) { return n.attrs['data-port']; }).map(function (n) { return 'pressurizer/' + n.attrs['data-port']; }).filter(function (k) { return !doc.pipes.some(function (p) { return p.from === k || p.to === k; }); });
+  ck('pressurizer: every flange has a line on it; a board with no relief line gets no nozzle', !bare.length && !part(build('Pressurizer'), 'relief-bore').length && !build('Pressurizer').port('pressure-tap'), bare.join());
+  var gone = ['imsgujvh6iw', 'pmsgugdumjc', 'pmsgum4orcr'].filter(function (id) { return doc.items.concat(doc.pipes).some(function (q) { return q.id === id; }); });
+  ck('atmospheric dump: one valve, standing on the steam tee\'s upward branch, nothing left under the pipe', !gone.length && dv.comp === 'Atmospheric Dump' && te.teeOrient === 'up' && near(dv.left + 0.6 * dv.width, te.left + 11, 1.5) && near(dv.top + dv.height, te.top, 1.5), JSON.stringify([gone, dv.comp, te.teeOrient, dv.left, dv.top]));
 }
 
 /* ---- THE PIPE LOOK (owner, 2026-12-22: "Wisp"; bubbles, then slugs; settling at low flow) ----
@@ -511,7 +544,23 @@ var MUTS = [
   ['the relief outlet is always steam', 'porv', "outFl(props.outContents, props.outTemp);", ""],
   ['the relief plume is always steam', 'porv', "water ? outBore : VENT_STEAM", "VENT_STEAM"],
   ['the relief disc does not lift', 'porv', "open ? 'translateY(0px)'", "false ? 'translateY(0px)'"],
-  ['the dump riser is always lit', 'atmospheric_dump', "open ? (s ? s.bore : (st.fl || {}).bore) || EMPTY : EMPTY", "(st.fl || {}).bore"],
+  ['the dump outlet is always lit', 'atmospheric_dump', "outlet.setAttribute('fill', open ? fl.bore : EMPTY)", "outlet.setAttribute('fill', fl.bore)"],
+  ['the dump disc does not lift', 'atmospheric_dump', "up = LIFT * f", "up = 0"],
+  ['the dump disc is open or shut only', 'atmospheric_dump', "up = LIFT * f", "up = f > 0.02 ? LIFT : 0"],
+  ['the dump spring stands still', 'atmospheric_dump', "y1 = 42 - up", "y1 = 42"],
+  ['the dump plume has one size', 'atmospheric_dump', "var tall = 8 + 30 * f, wide = 6 + 16 * f;", "var tall = 38, wide = 22;"],
+  ['the dump vents while shut', 'atmospheric_dump', "plumeG.style.display = open ? '' : 'none'", "plumeG.style.display = ''"],
+  ['the dump plume runs into the gauge row', 'atmospheric_dump', "var tall = 8 + 30 * f", "var tall = 8 + 40 * f"],
+  ['the dump plume does not lean', 'atmospheric_dump', "[1, -13]]", "[1, 13]]"],
+  ['the dump puffs restart at every new opening', 'atmospheric_dump', "if (!p.__bdDur) {", "if (true) {"],
+  ['the relief nozzle stands off its line', 'pwr_board_wiring', "PZR_RELIEF_DX = 30.5", "PZR_RELIEF_DX = 26"],
+  ['the safety valve floats off its nozzle', 'pwr_board_wiring', "left: 849, top: 238, width: 18", "left: 849, top: 234, width: 18"],
+  ['the safety discharge misses the tank\'s port', 'pwr_board_wiring', "SAFETY_TANK_PORT_Y = 9", "SAFETY_TANK_PORT_Y = 13"],
+  ['the nozzle feet hang off the dome', 'pressurizer', "+ skin(f).toFixed(2); };", "+ (skin(f) - 3).toFixed(2); };"],
+  ['the nozzle bores stop in the shell wall', 'pressurizer', "foot = Math.max(fa, fb)", "foot = Math.max(fa, fb) - 8"],
+  ['the spare flange is back on the dome', 'pressurizer', "      // the relief line bolts to", "      h('circle', { cx: cx, cy: 95, 'data-port': 'relief-out' }),\n      // the relief line bolts to"],
+  ['the old horn is back under the pipe', 'pwr_board_wiring', "    imsgujvh6iw: 1,", ""],
+  ['the steam tee still points down', 'pwr_board_wiring', "imsgu622dld: { props: { teeOrient: 'up' } },", ""],
   // the pipe look
   ['a bore flips from water to steam at 55 %', 'std_pipe', "return ss(0.66, 0.9, v); }", "return v > 0.55 ? 1 : 0; }"],
   ['slugs appear at once at 35 %', 'std_pipe', "var g = ss(0.3, 0.55, v)", "var g = v > 0.35 ? 1 : 0"],
