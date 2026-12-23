@@ -98,6 +98,11 @@ var LISTED = ('close_accumulator_valve close_block_valve close_msiv close_porv d
   'set_rhr set_rhr_hx set_spray set_steam_dump set_steam_dump_setpoint set_trip_block ' +
   'take_boron_sample trip_rod_mg trip_turbine').split(' ');
 var lost = LISTED.filter(function (a) { return !actions[a] && (KERNEL_OWNED[a] || SH.MAPPED[a] || SH.REHOMED[a]); });
+/* Two rows name no command in the Command column, so the list above cannot miss them. */
+[['the circulating-water temperature row', /^\|\s*Circulating-water inlet temperature.*`set_condenser_cw_temp`/],
+ ['the source-range detector row', /^\|\s*SR detector/]].forEach(function (r) {
+  if (!section.some(function (l) { return r[1].test(l); })) lost.push(r[0]);
+});
 ck('the command table parses — §18 exists and carries rows',
    Object.keys(actions).length > 20 && !lost.length,
    (lost.length ? 'NO ROW for ' + lost.join(', ') + '; ' : '') + Object.keys(actions).length + ' actions found (a parse that silently found none would pass ' +
