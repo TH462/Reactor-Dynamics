@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Pressurizer spray with the coolant pump stopped comes from the charging pumps** (#973, owner 2026-12-23). Same control.
+  Hot Standby, pump off, 100 % for 600 s: 1892 psi (13.04 MPa), was 1270 (8.76); no spray 2203 (15.19). No charging flow or no
+  power, no spray. AUTO does not use it (WTSM 4.1, 10.2). PZR SPRAY shows the reason when nothing can flow. Its water leaves
+  the cold-leg stream, so mass and energy are counted once. The separate `set_aux_spray` command is gone. Saves: `_pzAuxKgs` is
+  new and reads 0 when absent; a save in mid-spray with the pump off carries on from the charging pumps.
+
 ## [Alpha 1.11.3-rc31] — 2026-12-23
 
 - **The pressurizer spray pipe runs straight down to its own place on the cold leg** (#972, owner, 2026-12-23): it jogged left and met the leg opposite the

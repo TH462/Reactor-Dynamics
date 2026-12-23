@@ -522,3 +522,8 @@ and a quote.
   *(OWNER RULING, 2026-12-18: "Let's impliment the improvements" — given to a ranked list drawn from the Atomic Sandbox's
   2026-11-08 to 2026-12-03 token and time decisions (`~/dev/Project_Gadget/lab/wiki/02 Decisions/`).)* Item 5 (the shared lock)
   offered slots or windows without a pick; the agent chose a priority wait instead, as `tools/heavy_lock.js` records.
+- **Pressurizer spray with the coolant pump stopped comes from the charging pumps: same one control, weaker, none without a
+  charging pump or power, and the board says why (#973).**
+  *(OWNER RULING, 2026-12-23: "Go with your suggestion.")* Replaces the 2026-08-28 ruling "Leave the spray working during a
+  blackout to cover the lack of an aux spray. Declare the deviation." and #594's "Keep it, close the issue" (2026-09-21).
+  "Only have one set of spray controls" (2026-08-28) stands.
