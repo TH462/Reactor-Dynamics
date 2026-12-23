@@ -85,6 +85,9 @@ var CASES = [
   { id: 'emptied_in_step_6', rule: 'cooldown.tanks_emptying', leg: 'pwr_cooldown', at: 6, slip: [{ action: 'set_heater', power_pct: 0 }, SPRAY(50)], ignore: ['cooldown.close_the_tanks'], within_s: 60, ref: true, full: true },
   { id: 'overspray_step_8', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_letdown', open: false }, SPRAY(100)], within_s: 60, ref: true, good: [g('PZR_LEVEL', '<', 60), g('SUBCOOLING', '>', 40)] },
   { rule: 'cooldown.spray_off_step_8', leg: 'pwr_cooldown', at: 8, slip: [SPRAY(0)], within_s: 90, ref: true, good: [g('PRESSURE', '<', 430)] },
+  /* deaf_until: the rules hear nothing until the level is there. At 70 % SPRAY 50 still works; from 80 % it must not be asked for (critic round 2, L5) */
+  { id: 'spray_off_level_70', rule: 'cooldown.spray_off_step_8', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_letdown', open: false }, SPRAY(0)], deaf_until: g('PZR_LEVEL', '>', 70), within_s: 6000, idle_to: g('PZR_LEVEL', '>', 1), watch: [g('PZR_LEVEL', '<', 85)], good: [g('SPRAY', '>', 5)] },
+  { id: 'spray_off_level_100', rule: null, leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_letdown', open: false }, SPRAY(0)], deaf_until: g('PZR_LEVEL', '>', 82), gauge: 180, no_finish: 'the pressurizer is full' },
   { rule: 'cooldown.spray_shut_early', leg: 'pwr_cooldown', at: 11, row: 0, slip: [SPRAY(0)], within_s: 60, ref: true, good: [g('SUBCOOLING', '<', 60)] },
   { rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 11, row: 1, slip: [], within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
   { id: 'spray_too_long_no_hx', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 11, slip: [], within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
@@ -146,6 +149,8 @@ var BREAKS = [
   { id: 'gauge_swapped_avg', job: 'tavg_drift_up', why: 'the same with AVG COOLANT TEMPERATURE drifting', f: function () { var f = E.READ.AVG_WORSE; E.READ.AVG_WORSE = function (s) { var v = f(s); return v == null ? null : -v; }; } },
   { id: 'no_letdown', job: 'still_cooling_60', why: 'nobody says that letdown is shut (M3)', f: function (R) { R('lower.letdown_isolated').when[0].v = 9; } },
   { id: 'no_early_power', job: 'trickle_40_rods_full_feed', why: 'nobody watches the power once the feed is on (L4)', f: function (R) { R('startup.power_too_high_early').when[0].v = 999; } },
+  { id: 'no_level_limit', job: 'spray_off_level_100', why: 'spray is asked for with a full pressurizer (L5)', f: function (R) { R('cooldown.spray_off_step_8').when.pop(); } },
+  { id: 'limit_too_low', job: 'spray_off_level_70', why: 'the level limit silences advice that still works', f: function (R) { R('cooldown.spray_off_step_8').when.slice(-1)[0].v = 60; } },
   { id: 'type_11', job: 'hx_100_step_9', why: 'step 9 says 11 where the card says 7 (M2)', f: function (R) { R('cooldown.too_fast').next.shift(); R('cooldown.too_fast').next[0].steps = [9, 13]; } }
 ];
 
@@ -204,6 +209,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
     var c = svc.instructor && svc.instructor.checklist;
     if (!c || c.complete) return { m: null, step: 0, rows: [] };
     var ctx = { leg: leg, step: c.idx + 1, rows: (c.accsState || []).map(function (x) { return !!(x && x.met); }), t: s.metadata.sim_time, refused: refused };
+    if (CASE && CASE.deaf_until && !rep.heard) { if (!(E.read(s, CASE.deaf_until.r) > CASE.deaf_until.v)) return { m: null, step: ctx.step, rows: ctx.rows }; rep.heard = true; }
     var o = E.step(RULES, st, s, ctx); st = o.state;
     if (o.message && o.message.doubt && rep.doubts.indexOf(o.message.id) < 0) rep.doubts.push(o.message.id);
     if (o.message && o.message.id !== lastOut && !rep.repaired) rep.said.push({ id: o.message.id, step: ctx.step, t: Math.round(ctx.t) });

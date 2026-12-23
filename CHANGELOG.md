@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Instructor rules, second review round** (not wired to the simulator; no page loads them). "LATCH was refused" shows only after a refused LATCH and goes when the turbine latches; no doubt comes from elapsed time any more. When AVG COOLANT TEMPERATURE does not agree with T-HOT and T-COLD, SG PRESS decides which side is wrong. New rules: letdown shut in Shutdown Part 1, power above 9 % too early in Startup Part 2. SPRAY 50 is not asked for from PRESSURIZER LEVEL 80 % up. `run_instructor_rules` 107 to 148.
+
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
 - **Control room sound, a prototype, preview only** (`ui/sound.js`, the `sound` flag). Alarm tones by priority that stop on acknowledge, the reactor trip, turbine and coolant pump hum, pump cavitation, relief valve and steam dump rush, a board button click; all synthesised, no files. On from the player's first click, with an Off switch and volume in Settings (owner, 2026-12-23); a hidden tab is silent. It reads instruments and alarms, never true state. Alarm codes follow NUREG-0700 Rev 3 (ML20162A214) 4.2.6.3; letting the player turn alarms off departs from its -11. New gate `verify_sound`.
