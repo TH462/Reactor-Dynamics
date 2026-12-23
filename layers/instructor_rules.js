@@ -36,6 +36,7 @@
  * A PRED is { r: reading, op: '<' | '<=' | '>' | '>=', v } or { r, op: 'flat', v, in_s }: moved less than v over the last in_s seconds (the mean
  * of the first third against the mean of the last third, so gauge noise does not hide it);
  *   { r, op: 'fell', v }      v or more below the first value read in this walkthrough (a plant that STARTED there is not a mistake);
+ *   { r, op: 'left', v }      v or more above that first value, the same way round;
  *   { r, op: 'moved', v }     since the message appeared, moved by v or more, in the direction of v's sign;
  *   { r, op: 'stuck', v | pct }   since the message appeared, moved less than v (or pct percent) either way;
  *   { r, op: 'rose', v, in_s }    moved by v or more over the last in_s seconds, in the direction of v's sign (means of thirds, as 'flat');
@@ -84,6 +85,7 @@
     var v = read(s, p.r);
     if (v == null) return false;
     if (p.op === 'fell') { var f = ((hist || {}).first || {})[p.r]; return f != null && f - v >= p.v; }
+    if (p.op === 'left') { var f1 = ((hist || {}).first || {})[p.r]; return f1 != null && v - f1 >= p.v; }
     if (p.op === 'moved' || p.op === 'stuck') { var b0 = ((q || {}).base || {})[p.r]; return b0 != null && (p.op === 'stuck' ? Math.abs(v - b0) < (p.pct ? Math.abs(b0) * p.pct / 100 : p.v) : p.v < 0 ? v - b0 <= p.v : v - b0 >= p.v); }
     if (p.op === 'flat' || p.op === 'rose') {
       var h = (hist || {})[p.r] || [], a = [0, 0], b = [0, 0];
@@ -113,7 +115,7 @@
     var tripped = read(s, 'SCRAMMED') > 0;
     if (tripped) rules.forEach(function (r) { if (!r.after_trip) { delete st.rules[r.id]; delete st.hist[r.id]; } });   // after a trip the walkthrough's own card speaks
     rules = rules.filter(function (r) { return r.leg === ctx.leg && (!tripped || r.after_trip); });
-    rules.forEach(function (r) { r.when.forEach(function (p) { if (p.op !== 'fell' || st.first[p.r] != null) return; var v = read(s, p.r); if (v != null) st.first[p.r] = v; }); });
+    rules.forEach(function (r) { r.when.forEach(function (p) { if ((p.op !== 'fell' && p.op !== 'left') || st.first[p.r] != null) return; var v = read(s, p.r); if (v != null) st.first[p.r] = v; }); });
     rules.forEach(function (r) { r.when.concat.apply(r.when, (r.doubt || { any: [] }).any).forEach(function (p) {   // the trail a 'flat' or 'rose' test reads: it starts when the rule starts to listen
       if (p.op !== 'flat' && p.op !== 'rose') return;
       var h = st.hist[r.id] = st.hist[r.id] || {}, v = read(s, p.r);

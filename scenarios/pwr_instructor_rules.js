@@ -71,7 +71,8 @@
       next: [{ seen: [1, 8], say: 'Go back to the start of step {step}. Leave the accumulator valve shut until PRIMARY PRESSURE reads 665 psi.', done: [], press: [{ action: 'rewind_to_step', step: '{step}' }], hl: [] },
              { seen: [9, 14], say: 'Go back to the start of step {step}. Then keep HEATER in AUTO, so PRIMARY PRESSURE only rises.', done: [], press: [{ action: 'rewind_to_step', step: '{step}' }], hl: [] }] },
     { id: 'heatup.control_rods_out', leg: 'pwr_heatup', steps: [1, 14], hold_s: 5, priority: 75, pause: true, quiet_s: null, notes: ['heatup-14'],
-      when: [{ r: 'ROD_POSITION', op: '>', v: 0.5 }], clear: [{ r: 'ROD_POSITION', op: '<', v: 0.5 }], clear_hold_s: 5,
+      when: [{ r: 'ROD_POSITION', op: '>', v: 0.5 }, { r: 'ROD_POSITION', op: 'left', v: 0.5 }],   /* a plant whose rods were out when the walkthrough was opened did not move them */
+      clear: [{ r: 'ROD_POSITION', op: '<', v: 0.5 }], clear_hold_s: 5,
       say: W('The control rods have moved out.'), why: W('This walkthrough keeps the reactor shut down. CONTROL ROD POSITION must stay at 0.'),
       next: [{ say: 'Hold INSERT under CONTROL until CONTROL ROD POSITION reads 0.', done: [{ r: 'ROD_POSITION', op: '<', v: 0.5 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: -627, speed: 'normal' }], hl: ['Insert'] }] },
     { id: 'heatup.boron_low', leg: 'pwr_heatup', steps: [1, 14], hold_s: 5, priority: 74, pause: true, quiet_s: null, notes: ['heatup-14'],
