@@ -1149,15 +1149,15 @@ function readMenu(page) {
         /* "directly under": the aim is the next element after the step line */
         return { aim: aim ? aim.textContent.trim() : null, next: !!txt && txt.nextElementSibling === aim,
                  aboveRows: rows.length === 2 && before(aim, rows[0]),
-                 italic: aim ? getComputedStyle(aim).fontStyle : null, isNote: !!aim && aim.classList.contains('ckl-crit-note'),
+                 weight: aim ? getComputedStyle(aim).fontWeight : null, isNote: !!aim && aim.classList.contains('ckl-crit-note'),
                  speeds: speeds, speedAfterRows: speeds.length === 1 && before(rows[1], card.querySelector('.ckl-step-speed')),
                  speedBeforeNote: before(card.querySelector('.ckl-step-speed'), note) };
       });
       ck('#aim: the one-line WHY draws directly under the step line and ABOVE the first substep row',
          !!r && r.aim === 'Why this step exists, in one line.' && r.next && r.aboveRows,
          r ? JSON.stringify({ aim: r.aim, next: r.next, aboveRows: r.aboveRows }) : 'the probe leg did not render');
-      ck('...italic, and its own class, not a substep note',
-         !!r && r.italic === 'italic' && !r.isNote, r ? 'font-style ' + r.italic + ', ckl-crit-note ' + r.isNote : 'no card');
+      ck('...lighter than the step line (weight 400), and its own class, not a substep note',
+         !!r && r.weight === '400' && !r.isNote, r ? 'font-weight ' + r.weight + ', ckl-crit-note ' + r.isNote : 'no card');
       ck('...a step-level warp draws ONCE, after the substep rows and before the step Note; the heads draw none',
          !!r && r.speeds.length === 1 && r.speeds[0] === 'Suggested time warp: 1×.' && r.speedAfterRows && r.speedBeforeNote,
          r ? JSON.stringify(r.speeds) + ' after rows ' + r.speedAfterRows + ' before note ' + r.speedBeforeNote : 'no card');
