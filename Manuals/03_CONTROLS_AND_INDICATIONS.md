@@ -309,13 +309,12 @@ at 2235 psi (15.41 MPa), and a small bypass spray takes about 1.5 kW more. In AU
 HTR PWR reads about **11 to 13 %** (18 to 21 kW). With the heaters OFF at full power, pressure falls about
 **110 psi (0.76 MPa) an hour** (12 §7.1).
 
-**In BOTH cold modes — Mode 5, Cold Shutdown and Mode 4, Hot Shutdown — the heaters start in MANUAL at 7.5 %.** That is about
-12 kW. It holds pressure within 5 psi (0.034 MPa) for the first three hours. Over 24 plant-hours untouched, pressure still falls
-about 5 psi (0.034 MPa) an hour in Mode 5 and 4 psi (0.03 MPa) an hour in Mode 4. With the heaters OFF, Mode 5 falls **28 psi (0.19 MPa) in the first hour** and 55 psi (0.38 MPa) in two. PWR-N12 turns
+**In BOTH cold modes — Mode 5, Cold Shutdown and Mode 4, Hot Shutdown — the heaters start in MANUAL at 8.9 %.** That is
+14 kW. Untouched for 24 plant-hours, pressure falls about 2 psi (0.014 MPa) an hour in Mode 5 and less than 1 psi (0.007 MPa) an hour in Mode 4. With the heaters OFF, Mode 5 falls **28 psi (0.19 MPa) in the first hour** and 55 psi (0.38 MPa) in two. PWR-N12 turns
 the heaters OFF on the way down, so a plant you cooled down yourself loses pressure this way until you warm it up again.
 Putting the heaters in AUTO is an operator action, and it is **PWR-N01 step 6**, from either start, once AVG COOLANT TEMPERATURE
 reads 330 °F (165.6 °C): heat first, then pressurize (#854). Until you take it, the Pressure SP does nothing: measured on this
-engine, dialling **1700 psig (11.72 MPa)** with the heaters in MANUAL moves the plant **1.4 psi (0.01 MPa) in 10 plant-minutes**,
+engine, dialling **1700 psig (11.72 MPa)** with the heaters in MANUAL moves the plant **2.5 psi (0.017 MPa) in 10 plant-minutes**, no more than with the dial left alone,
 against **+53 psi (0.365 MPa)** once AUTO is selected. Basis: WTSM ch. 19, *"All groups of pressurizer heaters are energized to
 raise the pressurizer water temperature to saturation"* — an operator act during the heatup, not a standing lineup.
 

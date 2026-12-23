@@ -3677,17 +3677,17 @@ function runSuite(RD, rec, quiet, only) {
   var tsR5 = EN.step(engR5, DT);
   var tsR4 = EN.step(engR4, DT);
   /* #865: heaters OFF was no equilibrium once the vessel lost heat (#855): -28 psi in the first hour. Asserted
-   * against the vessel's OWN reported loss: the idle covers it, with at most 3 kW over for the surge line. */
+   * against the vessel's OWN reported loss: the idle covers it, with at most 5 kW over for the surge line. */
   var loss5 = engR5._pzr.ambient_loss_kW, loss4 = engR4._pzr.ambient_loss_kW;
   ckT('Mode 5 boots HEATERS IN HAND AT THE IDLE and SPRAY IN HAND, SHUT (#865)',
       engR5.pzDrivers.heaters_manual > 0 && engR5.pzDrivers.spray_manual === 0 && loss5 > 5 &&
-      tsR5.pzr_heater_kw > loss5 && tsR5.pzr_heater_kw < loss5 + 3,
+      tsR5.pzr_heater_kw > loss5 && tsR5.pzr_heater_kw < loss5 + 5,
       'heaters_manual ' + engR5.pzDrivers.heaters_manual + ', spray_manual ' +
       engR5.pzDrivers.spray_manual + ', ' + tsR5.pzr_heater_kw.toFixed(1) + ' kW against ' + loss5.toFixed(1) + ' lost — ' +
       'the AUTO boot delivered 18.2 kW at zero error and crept the IC off its own point');
   ckT('...and so does MODE 4 — both cold ICs follow, at-power does not',
       engR4.pzDrivers.heaters_manual > 0 && engR4.pzDrivers.spray_manual === 0 &&
-      tsR4.pzr_heater_kw > loss4 && tsR4.pzr_heater_kw < loss4 + 3 &&
+      tsR4.pzr_heater_kw > loss4 && tsR4.pzr_heater_kw < loss4 + 5 &&
       engR1.pzDrivers.heaters_manual === undefined &&
       engR1.pzDrivers.spray_manual === undefined,
       'Mode 4 ' + JSON.stringify(engR4.pzDrivers) + ' at ' + tsR4.pzr_heater_kw.toFixed(1) +
@@ -3736,7 +3736,7 @@ function runSuite(RD, rec, quiet, only) {
    * level. Both arms, because either alone passes on the wrong plant: "the setpoint does
    * nothing" is satisfied by a plant whose heaters are broken, and "AUTO pressurizes" is
    * satisfied by the old boot, where the heaters were in AUTO all along. */
-  function spRide(pressAuto) {
+  function spRide(pressAuto, noDial) {
     var e = EN.createEngine({ initial_state: 'cold_shutdown' });
     var a = EN.step(e, DT);
     if (pressAuto) {
@@ -3745,16 +3745,17 @@ function runSuite(RD, rec, quiet, only) {
     }
     /* 11.72 MPa is 1700 psig, the floor of the dial's sourced span (WTSM 10.2) and exactly what
      * the heatup's next step asks for. A lower entry clamps to it — see pwr2_shell's span note. */
-    EN.command(e, 'pzr_setpoint_mpa', 11.72);
+    if (!noDial) EN.command(e, 'pzr_setpoint_mpa', 11.72);
     var b = run(e, quiet ? 300 : 600);
     return { d: (b.pressure_mpa - a.pressure_mpa) * 145.0377, kw: b.pzr_heater_kw, kw0: a.pzr_heater_kw,
              hm: e.pzDrivers.heaters_manual, sm: e.pzDrivers.spray_manual, shed: e.pz.shedLatch };
   }
-  var spOff = spRide(false), spOn = spRide(true);
+  var spOff = spRide(false), spNone = spRide(false, true), spOn = spRide(true);
   ckT('the Pressure SP alone is INERT with the heaters in hand — dialling 1700 psig on the cold ' +
       'board moves nothing, which is why the heatup needs a step and not a comment',
-      Math.abs(spOff.d) < 1.5 && spOff.kw > 0 && spOff.kw === spOff.kw0,
-      spOff.d.toFixed(3) + ' psi over ' + (quiet ? 5 : 10) + ' plant-min at ' +
+      /* against a twin nobody dialled: the plant itself drifts a little on its idle (#865) */
+      Math.abs(spOff.d - spNone.d) < 0.01 && spOff.kw > 0 && spOff.kw === spOff.kw0,
+      spOff.d.toFixed(3) + ' psi, undialled ' + spNone.d.toFixed(3) + ', over ' + (quiet ? 5 : 10) + ' plant-min at ' +
       spOff.kw.toFixed(1) + ' kW');
   ckT('...and pressing AUTO puts the ladder back in service: full bank, and the plant climbs',
       spOn.hm === undefined && spOn.sm === undefined && spOn.shed === false &&

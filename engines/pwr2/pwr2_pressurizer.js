@@ -1714,10 +1714,11 @@
 
   /* idleHeaterFrac(P) -> 0..1 of the INSTALLED bank (the MANUAL currency, #538): the demand that
    * holds a cold plant's pressure by hand. The cold initial conditions boot on it (#865). It pays
-   * the heat loss plus the 2 kW the surge line carries off: level control cycles ~130 kg/h of water
-   * in and out, and what leaves is the water the heaters warmed (#884). MEASURED over 3 h, cold and
-   * hot shutdown: at the loss alone (6.2 %) -18 and -15 psi; at this (7.5 %) -4 and 0. */
-  var SURGE_IDLE_kW = 2.0;
+   * the heat loss plus what the surge line carries off: level control moves water in and out, and what
+   * leaves is the water the heaters warmed (#884). SET BY THE FULL STACK (its charging control trims more
+   * than the engine alone): cold shutdown over 24 h, 362.6 psia -> 242.0 at 2.0 kW, 289.0 at 3.5, 313.3 at
+   * 4.2, which is the 2 psi/h it had before the vessel lost heat (311.0). */
+  var SURGE_IDLE_kW = 4.2;
   function idleHeaterFrac(P) {
     return clip((AMBIENT.UA_kW_per_K * (W.T_sat(P) - AMBIENT.air_default_c) + SURGE_IDLE_kW) /
                 (HEATERS.prop_kW + HEATERS.backup_kW), 0, 1);
