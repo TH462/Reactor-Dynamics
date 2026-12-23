@@ -2731,7 +2731,7 @@
    * comes in — the OTdT/OPdT box prints nothing in cold shutdown and after a loss of offsite power, and a plant
    * change (selectPlant) does not re-mount the board — so an empty list is re-derived on a plant-mode change or
    * after 30 s of sim time, never every snapshot (~13 ms an instrument at 10x CPU throttle). Time going
-   * backwards (rewind, reset) drops the entry, as legSync does. A non-empty list stands for the mount. */
+   * backwards (rewind, reset) drops the entry, as loopFill does. A non-empty list stands for the mount. */
   var ALM_REDERIVE_S = 30;
   function depsFor(inst, s) {
     var t = (s && s.metadata && s.metadata.sim_time != null) ? s.metadata.sim_time : null;

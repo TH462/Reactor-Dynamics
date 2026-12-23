@@ -31,6 +31,8 @@ function ck(id, name, ok, note) { results[id] = !!ok; ok ? pass++ : fail++; cons
 var B = 'ui/diagram/board/pwr_arcade_board.js', H = 'ui/arcade.html', C = 'ui/diagram/board/pwr_arcade_board.css';
 /* name: [file, anchor, replacement, the check ids it must redden] */
 var PATCH = {
+  hot_leg_never_empties: [B, "v: hot ? loopSteam(s) : 0", "v: 0", ['9a']],
+  hot_leg_not_eased: [B, "first || t < steamSeen.t)", "true)", ['9a']],
   gate_open:        [H, "if (!RD.Flags.on('pwr_arcade') || !RD.pwr_arcade || !RD.pwr_arcade.available()) {", "if (false) {", ['1a']],
   row_ungated:      ['index.html', '<div class="row" data-flag="pwr_arcade">', '<div class="row">', ['1a']],
   row_wrong_link:   ['index.html', '<a href="ui/arcade.html">Open the Arcade PWR</a>', '<a href="test_pwr_arcade.html">Open the Arcade PWR</a>', ['1b']],
@@ -352,6 +354,20 @@ function helpers() {
   var drop = Math.round(r7 - r7b.t), said = +((/Rewound (\d+) seconds/.exec(r7b.txt) || [])[1]);
   ck('7b', 'REWIND says how far it went (the plant-time drop), and a tap on RELIEF OPEN says that REWIND or TRY AGAIN restores the coolant',
      drop > 0 && said === drop && /REWIND or TRY AGAIN/.test(r7c), 'dropped ' + drop + ' s, toast "' + r7b.txt + '"; tap "' + r7c.slice(0, 60) + '"');
+
+  /* ---- 9. steam in the hot leg (owner's brief, 2026-12-22): one number for the hot pipes, the surge line, the vessel's outlet and
+   * the steam generator's bowl, from how much of the core is covered; eased; the cold leg stays water ---- */
+  await fresh();
+  var st9 = await p.evaluate(function () {
+    var base = RD.PwrArcadeBoard.lastSnapshot() || __T.svc().assembleSnapshot(), t = (base.metadata.sim_time || 0) + 1, out = [];
+    function show(cov) { var s = JSON.parse(JSON.stringify(base)); s.metadata.sim_time = ++t; s.instruments.core_level_pct = cov; RD.PwrBoard.render(s);
+      var js = RD.PwrBoard.pipeJoints(), of = function (id) { return (js.filter(function (j) { return j.pipe === id; })[0] || {}).pipeDraws; };
+      out.push({ cov: cov, n: js.length, bad: js.filter(function (j) { return j.pipeDraws !== j.legDraws; }).length, hot: of('p_hot1'), hot2: of('p_hot2'), surge: of('p_surge'), cold: of('p_cold1') }); }
+    show(100); for (var i = 0; i < 12; i++) show(60); return out; });
+  var v9 = st9.map(function (q) { return +(/water ([\d.]+)/.exec(q.hot) || [])[1]; });
+  ck('9a', 'an uncovered core empties the hot leg: water at first, steam within 12 paints, no step over 20 points, the cold leg water throughout',
+     v9[0] === 0 && v9[12] === 1 && v9.every(function (v, i) { return !i || v - v9[i - 1] <= 0.21 && v >= v9[i - 1]; }) && st9.every(function (q) { return / water 0\.00 /.test(q.cold); }), v9.join(' '));
+  ck('9b', 'every joint shows what its pipe shows, all the way', st9.every(function (q) { return q.n >= 20 && !q.bad; }), st9[0].n + ' joints, bad ' + st9.map(function (q) { return q.bad; }).join(''));
 
   /* ---- 7. no console errors anywhere above ---- */
   ck('7a', 'no console errors and no page errors on any page above', errs.length === 0, errs.slice(0, 3).join(' | ') || 'none');
