@@ -152,6 +152,10 @@
       when: [{ r: 'LOAD_TYPED', op: '<', v: 73 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 73 }],
       say: W('LOAD is set below 75 MW.'), why: W('This step stops at 75 MW. A bigger drop in one go heats the water more than the rods can follow.'),
       next: [{ say: 'Type 75 in LOAD on the turbine card and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: 73 }], press: [{ action: 'set_load_target', mwe: 75 }], hl: ['LOAD'] }] },
+    { id: 'lower.letdown_isolated', leg: 'pwr_lower_power', steps: [1, 5], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: [],
+      when: [{ r: 'LETDOWN_SHUT', op: '>', v: 0 }, { r: 'PZR_LEVEL', op: '>', v: 20.5 }], clear: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }],
+      say: W('LETDOWN reads ISOLATED.'), why: W('Letdown takes water out. It shuts by itself when PRESSURIZER LEVEL falls under 17 %. If it stays shut, the level climbs until the reactor trips.'),
+      next: [{ say: 'Press OPEN on the LETDOWN card.', done: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }], press: [{ action: 'set_letdown', open: true }], hl: ['LETDOWN OPEN'] }] },
     /* lower-2d (rods in too fast, pressure falls toward the trip) has NO rule: tried 2026-12-23, a rule that spoke at 2100 psi did not get the
      * walkthrough finished with 'leave the rods alone' nor with 'tap WITHDRAW 8 a minute' after an 80-step insertion. Its note stays. */
     /* lower-3c and lower-4c (water too cold: "leave the rods alone, the next load drop warms it") have NO rule: measured 2026-12-23 with the advice

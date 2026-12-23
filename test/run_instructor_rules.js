@@ -64,11 +64,15 @@ var CASES = [
   { id: 'rate_30_at_step_4', rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 45 }], within_s: 60, idle_min: 5, only: true, good: [g('LOAD_RATE', '<', 2.01)] },
   { rule: 'lower.rate_too_fast_low_load', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }], within_s: 60, idle_min: 5, good: [g('LOAD_RATE', '<', 2.01)] },
   { rule: 'lower.dump_armed', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 50 }], after_slip: { wait_s: 60, slip: [{ action: 'set_load_rate', mwe_per_min: 5 }] }, ignore: ['lower.rate_too_fast'], within_s: 120, ref: true, good: [g('DUMP_ARMED', '<', 1), g('DUMP', '<', 1)] },
+  { rule: 'lower.letdown_isolated', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
   { rule: 'lower.load_too_low', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_target', mwe: 15 }], within_s: 60, good: [g('LOAD_TYPED', '>', 74), g('LOAD_TYPED', '<', 76)] },
   { rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }, ROD(10)], ignore: ['lower.rate_too_fast_low_load'], within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
   { id: 'sg_pressure_step_5', rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 5, slip: [{ action: 'set_load_target', mwe: 15 }, ROD(20)], within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
   { rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [ROD(-25, 'fast')], within_s: 180, ref: true, idle_min: 10, good: [g('TAVG', '>', 547), g('RATE_F_HR', '>', -30)] },
   { id: 'still_cooling_40', rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [ROD(-40, 'fast')], within_s: 180, ref: true, idle_min: 10, good: [g('TAVG', '>', 547), g('RATE_F_HR', '>', -30)] },
+  /* a large overshoot shuts letdown by itself, and the level then climbs to the trip (critic round 2, M3) */
+  { id: 'still_cooling_40_seed3', seed: 3, rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [ROD(-40)], within_s: 180, ref: true, idle_min: 10, watch: [g('PZR_LEVEL', '<', 60)], good: [g('TAVG', '>', 547), g('LETDOWN_SHUT', '<', 1)] },
+  { id: 'still_cooling_60', rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [ROD(-60)], within_s: 180, ref: true, idle_min: 10, watch: [g('PZR_LEVEL', '<', 70)], good: [g('TAVG', '>', 547), g('LETDOWN_SHUT', '<', 1)] },
   { rule: 'cooldown.cooling_before_boron', leg: 'pwr_cooldown', at: 1, slip: [{ action: 'set_steam_dump_setpoint', mpa: 0.8274 }], within_s: 60, good: [g('DUMP_SETPOINT', '>', 1015), g('TAVG', '>', 535)] },
   { rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_heater', auto: true }], within_s: 120, good: [g('HEATER_ON', '<', 1)] },
   { id: 'after_a_scram', rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'scram' }, { action: 'set_heater', auto: true }], within_s: 120, scram_ok: true, no_finish: 'the routes player ends a leg at a trip', good: [g('HEATER_ON', '<', 1)] },
@@ -137,6 +141,7 @@ var BREAKS = [
   { id: 'doubt_stays', job: 'vacuum_back', why: 'the doubt outlives its cause (H1)', f: function (R) { R('raise.turbine_tripped').doubt.any[0].pop(); } },
   { id: 'gauge_swapped', job: 'thot_stuck_low', why: 'the wrong gauge is trusted (M2)', f: function () { var f = E.READ.AVG_WORSE; E.READ.AVG_WORSE = function (s) { var v = f(s); return v == null ? null : -v; }; } },
   { id: 'gauge_swapped_avg', job: 'tavg_drift_up', why: 'the same with AVG COOLANT TEMPERATURE drifting', f: function () { var f = E.READ.AVG_WORSE; E.READ.AVG_WORSE = function (s) { var v = f(s); return v == null ? null : -v; }; } },
+  { id: 'no_letdown', job: 'still_cooling_60', why: 'nobody says that letdown is shut (M3)', f: function (R) { R('lower.letdown_isolated').when[0].v = 9; } },
   { id: 'type_11', job: 'hx_100_step_9', why: 'step 9 says 11 where the card says 7 (M2)', f: function (R) { R('cooldown.too_fast').next.shift(); R('cooldown.too_fast').next[0].steps = [9, 13]; } }
 ];
 
