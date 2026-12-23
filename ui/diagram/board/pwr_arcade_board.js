@@ -489,6 +489,7 @@
   function paintTop(s) {
     var m = s.metadata || {}, run = m.running !== false, acc = m.time_acceleration || 1;
     setText($('clock'), clock(m.sim_time));
+    if (RD.WarpFrame) RD.WarpFrame.set(run ? acc : 0);   // the dashed frame (owner, 2026-12-22); the lit button above it says the speed
     Array.prototype.forEach.call(document.querySelectorAll('#warp button'), function (b) {
       var w = +b.getAttribute('data-w'); b.classList.toggle('bd-active', run ? w === acc : w === 0);
     });
