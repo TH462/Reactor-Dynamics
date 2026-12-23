@@ -7,7 +7,8 @@
  * PORV's family (comp_porv.js: cut body, inlet up to the seat, disc on its stem, spring bonnet, cap), at the
  * PORV's own body size, with a short bonnet because only 36 px stand between the pipe and the gauge row.
  *
- * update({ openFrac, contents, temp }) — it is a THROTTLING valve, 0 to 1:
+ * update({ openFrac, flowing, contents, temp }) — `flowing: false` is a lifted valve with no steam behind it: the disc is up,
+ * no light and no plume. Left out, an open valve passes. It is a THROTTLING valve, 0 to 1:
  *   the disc lifts off the seat, the spring closes up and the stem rises through the cap, all in step with
  *   openFrac; the plume grows with it and points LEFT, out of the vent (owner, 2026-12-23: "Make the exhaust from the SG
  *   relief valve come out pointing left so its more obvious its activated"); the lit body is board_h.js reliefLit. Shut (2 % or less, the board's own flow gate) it vents
@@ -41,7 +42,7 @@
     ensureStyles();
     var h = env.h, K = env.StdPipe.createKit(h);
     var fluidKey = cfg.fluid || 'steam', psize = cfg.psize || 'small', d = (K.SIZES && K.SIZES[psize]) || 4;
-    var st = { openFrac: 0, contents: cfg.contents || 'steam', temp: cfg.temp != null ? cfg.temp : 270 };
+    var st = { openFrac: 0, flowing: true, contents: cfg.contents || 'steam', temp: cfg.temp != null ? cfg.temp : 270 };
     var gPuff = RD.BoardH.softGlow(env.uid('advPuff'), '#dfe8ee');
 
     /* ---- plume: a standing cloud (its size IS the opening, with motion off too) and puffs climbing through it ---- */
@@ -86,7 +87,7 @@
       paint();
     }
     function paint() {
-      var open = st.openFrac > 0.02, fl = K.phaseTempColor(st.contents, st.temp);
+      var open = st.openFrac > 0.02 && st.flowing, fl = K.phaseTempColor(st.contents, st.temp);
       inlet.setAttribute('fill', fl.bore);
       outlet.setAttribute('fill', open ? fl.bore : EMPTY);
       if (ventBore) ventBore.setAttribute('stroke', open ? fl.bore : EMPTY);
@@ -97,10 +98,10 @@
 
     var last = {};
     function apply() {
-      var f = Math.max(0, Math.min(1, +st.openFrac || 0)), open = f > 0.02, up = LIFT * f;
-      if (last.f === f && last.c === st.contents && last.t === st.temp) return;
+      var f = Math.max(0, Math.min(1, +st.openFrac || 0)), open = f > 0.02 && st.flowing, up = LIFT * f;
+      if (last.f === f && last.o === open && last.c === st.contents && last.t === st.temp) return;
       paint();
-      if (last.f !== f) {
+      if (last.f !== f || last.o !== open) {
         plug.setAttribute('transform', 'translate(0 ' + (-up).toFixed(2) + ')');
         // the spring stands between the cap and a plate that rides up on the stem
         var y0 = 23, y1 = 42 - up, n = 4, q = [];
@@ -138,7 +139,7 @@
           p.__animRate = p.__bdDur / dur;
         });
       }
-      last = { f: f, c: st.contents, t: st.temp };
+      last = { f: f, o: open, c: st.contents, t: st.temp };
     }
     flanges(); apply();
     var unwatch = env.StdPipe.watchScale(svg, function (s) { if (Math.abs(s - scale) / s > 0.015) { scale = s; flanges(); } });
@@ -148,6 +149,7 @@
       update: function (p) {
         if (!p) return;
         if (p.openFrac != null) st.openFrac = p.openFrac;
+        if (p.flowing != null) st.flowing = !!p.flowing;
         if (p.contents != null) st.contents = p.contents;
         if (p.temp != null) st.temp = p.temp;
         apply();

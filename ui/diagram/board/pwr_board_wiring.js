@@ -2460,10 +2460,10 @@
     imrppxt2aqd: function (s) { return valveProps(s, 'accum', VALVE_OPEN.imrppxt2aqd(s) ? 1 : 0, 'water', ECCS_T(), IN(s).accumulators_discharging, CS(s).accumulator_valve_fixed === true); },
     imrprmm4u5q: function (s) { return valveProps(s, 'dump', (IN(s).steam_dump_valve || 0) / 100, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'dump') > 0); }, // steam dump valve
     // ---- the ADV branch, SG side of the MSIV (#371) ------------------------
-    // One relief valve standing on the steam pipe (owner, 2026-12-22; it was a valve and a horn). Its lift and its plume
-    // both read `adv_valve`, so the plume cannot show steam a shut valve is not passing.
+    // One relief valve standing on the steam pipe (owner, 2026-12-22; it was a valve and a horn). Its lift reads
+    // `adv_valve`; its light and its plume also need steam to push out (advPassing).
     imsgu6qi776: function (s) {
-      return { openFrac: (IN(s).adv_valve || 0) / 100, contents: 'steam', temp: satTempC(IN(s).steam_pressure) };
+      return { openFrac: (IN(s).adv_valve || 0) / 100, flowing: advPassing(s), contents: 'steam', temp: satTempC(IN(s).steam_pressure) };
     },
     // The two steam-header tees. UPSTREAM (imsgu622dld) splits SG steam between the
     // MSIV and the ADV branch; DOWNSTREAM (imsgu024ehh) splits it between the turbine
@@ -2471,9 +2471,9 @@
     // steam, so a shut ADV or a shut dump leaves its leg dark.
     imsgu622dld: function (s) {
       return { temp: satTempC(IN(s).steam_pressure), contents: 'steam',
-        flowing: LF(s).steam > 0 || (IN(s).adv_valve || 0) > 2, speed: sysSpeed(s, 'steam'),
+        flowing: LF(s).steam > 0 || advPassing(s), speed: sysSpeed(s, 'steam'),
         legB: LF(s).msl > 0 ? 'out' : 'off',   // the MSIV leg: the indicated valve (HR1), was true_state.msiv_open
-        legC: (IN(s).adv_valve || 0) > 2 ? 'out' : 'off' };
+        legC: advPassing(s) ? 'out' : 'off' };
     },
     imsgu024ehh: function (s) {
       return { temp: satTempC(IN(s).steam_pressure), contents: 'steam',
@@ -3626,7 +3626,7 @@
       // ADV (#371) — scaled by its own capacity, which is a quarter of the condenser
       // dump's, so a fully-open ADV animates slower than a fully-open bypass. That is
       // the honest picture: it is the smaller valve.
-      adv:      ((i.adv_valve || 0) > 2) ? (i.adv_valve / 100) * ADV_CAP : 0,
+      adv:      advPassing(s) ? (i.adv_valve / 100) * ADV_CAP : 0,
       feed:     i.fw_flow || 0,
       afw:      i.afw_flow || 0,
       // The one run downstream of the feed tee: it carries main feed AND auxiliary feed, so
@@ -3644,6 +3644,11 @@
       accum:    i.accumulators_discharging ? Math.max(0.15, i.accumulator_flow || 0) : 0
     };
   }
+
+  /* Steam LEAVES THE ATMOSPHERIC DUMP only when it is open and the steam generator stands above the air outside, both as
+   * indicated. MEASURED 2026-12-23, cold shutdown, manual 100 %: 1.8 psia (0.012 MPa), no flow, and the valve was lit with
+   * a full plume. The air is 14.7 psia (0.1013 MPa); it starts at 15.7 and stops at 15.1, so a reading on the line does not flicker. */
+  function advPassing(s) { var i = IN(s); return (i.adv_valve || 0) > 2 && hyst('advSteam', i.steam_pressure, 0.108, 0.104); }
 
   /* Steam PAST THE MSIV, fraction of rated: only what leaves downstream of it — the turbine, the condenser dump and a
    * break outside containment (downstream of the MSIV). Not `sg_steam_flow`: that is everything leaving the generator,
