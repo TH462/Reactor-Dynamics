@@ -30,7 +30,8 @@
     return { t: s.metadata.sim_time, thot: F(i.thot), tcold: F(i.tcold), tavg: F(i.tavg), mwe: Math.round(i.mwe_output) || 0,
              power: Math.max(0, i.power_range), rods: rg.steps, rodsFull: rg.max_steps, dump: Math.round(i.steam_dump_valve) || 0,
              adv: Math.round(i.adv_valve) || 0, tcv: Math.round(i.steam_flow * 100) || 0,
-             rcp: !!i.rcp_running, scrammed: !!(s.rps_state && s.rps_state.scrammed), decay: Math.round(s.true_state.decay_heat_pct) };
+             rcp: !!i.rcp_running, mg: !!i.rod_mg_tripped, scrammed: !!(s.rps_state && s.rps_state.scrammed),
+             byHand: /^manual/.test((s.rps_state && s.rps_state.last_trip_reason) || ''), decay: Math.round(s.true_state.decay_heat_pct) };
   }
 
   function LessonRunner(def) {
@@ -102,7 +103,7 @@
     }
     if (r.scrammed && this.tripT != null) this.hi = r.t;
     if (this.tripT == null) {
-      if (!r.scrammed) { this.base.rods = r.rods; this.base.power = r.power; }   // the last readings at power
+      if (!r.scrammed) { if (!r.mg && r.rods > 0) { this.base.rods = r.rods; this.base.power = r.power; } }   // the last readings at power; ROD MG TRIP drops the rods first
       else {
         var at = this.index('scram'), tour = this.index('tower');
         this.tripT = this.hi = r.t; this.from = this.n; this.skipped = this.n < tour || (this.n === tour && this.phase !== 'yes');
@@ -111,7 +112,7 @@
       }
     }
     if (this.phase === 'falling') {              // the rods take a moment to reach the bottom
-      if (r.rods === 0 || r.t - this.tripT > ALL_IN_S) { this.phase = 'yes'; this.say(st.yes); this.record(this.shown ? st.foundShown : st.found); }
+      if (r.rods === 0 || r.t - this.tripT > ALL_IN_S) { this.phase = 'yes'; this.say(st.yes); this.record(!r.byHand ? st.foundSelf : this.shown ? st.foundShown : st.found); }
       return;
     }
     if (this.holding && this.val(st.ready)) { this.holding = false; this.say(st.ask); }
@@ -211,7 +212,8 @@
   P.command = function (c) {
     if (!c || this.over || !this.r || !this.line) return;
     var a = c.action, K = this.def.aside, late = this.tripT != null, kind = null, text;
-    if (a === 'set_load_target') kind = 'load';
+    if (a === 'trip_rod_mg' && !late) kind = 'mg';
+    else if (a === 'set_load_target') kind = 'load';
     else if (/^rod_(nudge|start)$/.test(a)) kind = 'rods';
     else if (a === 'set_boron_target' || (c.channel_id === 'boron_conc')) kind = 'boron';
     else if (a === 'set_steam_dump') {

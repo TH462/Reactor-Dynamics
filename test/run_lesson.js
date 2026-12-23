@@ -43,6 +43,8 @@ const INJECT = {
   fullpower: () => { stepOf('scram').moreYes = 'CONTROL ROD POSITION reads {rods} of {rodsFull}. At full power it read {rods0}.'; },
   keeplist: () => { P.forget = () => {}; },
   pumpline: () => { stepOf('source').no.rcp = 'The pump does add a little heat as it moves the water.'; },
+  credit:  () => { stepOf('scram').foundSelf = stepOf('scram').found; },
+  mgzero:  () => { const f = P.feed; P.feed = function (s, w, e) { f.call(this, s, w, e); if (this.tripT == null) this.base.rods = this.r.rods; }; },
   promise: () => { P.playerSpeed = function () { this.over5 = true; this.mine = true; if (this.wait) this.wait.fast = false; }; },
   /* the fault of 2026-12-23: the caption going back at the trip was called a lapse, over the line that says the reactor is shut down */
   lapse:   () => { const f = P.feed; P.feed = function (s, w, e) { const had = this.armed && this.step().id === 'scram'; f.call(this, s, w, e); if (had && this.phase === 'falling') this.gone = w; if (this.gone && this.phase === 'yes' && w - this.gone >= 500) { this.gone = 0; this.say(this.step().lapsed); } }; },
@@ -201,6 +203,11 @@ for (const [at, skips] of [['hot_leg', true], ['steam', true]]) {
 }
 const trip = off('turbine tripped on step 2', 'steam', a => { a.cmd({ action: 'trip_turbine' }); });
 ck('turbine tripped on step 2: still ends', trip.end, trip.steps.join());
+ck('turbine tripped on step 2: the list does not credit SCRAM', trip.list.some(x => /^The plant shut the reactor down by itself\. .* from 6\d\d to 0\./.test(x)) && !trip.list.some(x => /with SCRAM|pressed SCRAM/.test(x)), trip.list.join(' / '));
+const off1 = off('coolant pump stopped on step 1', 'hot_leg', a => { a.cmd({ action: 'set_rcp', running: false }); a.stop = 1; a.after(20, () => {}); });
+ck('coolant pump stopped on step 1: the plant trips, and the list does not credit SCRAM', off1.L.tripT != null && off1.list.some(x => /^The plant shut the reactor down by itself\./.test(x)) && !off1.list.some(x => /with SCRAM|pressed SCRAM/.test(x)), off1.list.join(' / '));
+const mg = off('ROD MG TRIP at the SCRAM step', 'scram', a => { a.cmd({ action: 'trip_rod_mg' }); a.R.mgLine = a.L.view().line; a.stop = 1; a.after(4, () => { a.L.clearAside(); a.scram(); }); });
+ck('ROD MG TRIP: the lesson says the rods dropped, and the list has the number they dropped from', /ROD MG TRIP/.test(mg.mgLine) && mg.list.some(x => /from 6\d\d to 0\./.test(x)) && !mg.list.some(x => /from 0 to 0/.test(x)), mg.mgLine + ' / ' + mg.list.join(' / '));
 const shut = off('steam dump closed', 'valve', a => { a.cmd({ action: 'set_steam_dump', mode: 'closed' }); a.stop = 0; });
 ck('steam dump closed: says how to put it back', has(shut, /press AUTO on the STEAM DUMP card/), 'no line');
 const shutRods = play('steam dump closed before the valve step', (id, phase, a) => { if (id === 'scram' && phase === 'yes' && !a.did) { a.did = 1; a.cmd({ action: 'set_steam_dump', mode: 'closed' }); } right(id, phase, a); }, { quiet: true });
