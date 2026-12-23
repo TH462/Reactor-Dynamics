@@ -297,8 +297,37 @@
      * [derived ~55 degC]: the per-kg condensing duty is h_f(P) − h_l(55, P), several times the
      * loop-water spray's, on a quarter of the flow. */
     aux_max_kgs: 1.65,
-    aux_water_c: 55
+    aux_water_c: 55,
+    /* CONTINUOUS BYPASS SPRAY (#767). WTSM 3.2 (ML11223A213, p. 3.2-9): "In parallel with each
+     * spray valve is a manual throttle valve which permits a small continuous flow to bypass the
+     * spray valves. This small flow (one gpm) is provided to reduce the thermal stresses and/or
+     * thermal shock". [derived] 1 gpm against the same source's 840 gpm maximum, kept as that
+     * ratio of max_kgs: 0.0041 kg/s here (0.088 gpm; never quote it as a real-plant figure). It
+     * needs the reactor coolant pumps' head and is not the operator's lever. About 1.5 kW. */
+    bypass_frac: 1 / 840
   };
+
+  /* HEAT LOST THROUGH THE INSULATION (#855) *(OWNER RULING, 2026-12-23: "Build the heat loss from
+   * the pressurizer.")*. It leaves the OUTER STEEL, slice by slice, toward the containment air:
+   * stepShell. Steam above the water condenses on the cooler steel and the water cools beside it.
+   *   [sourced mechanism] WTSM 3.2 (ML11223A213, p. 3.2-7): "During steady-state operations a
+   *   small number of heaters are energized to make up for ambient heat losses."
+   *   [measured at a plant] TMI-1 hot functional test TP 664/2, 1981 (ML20067D243, GPU to NRC
+   *   1982-12-07): all heaters off for two hours at 2163.75 psig, 533 degF, four pumps running.
+   *   "The average rate of depressurization was found to be approximately 110 PSI / hour", and
+   *   126 kW then held pressure: "pressurizer heat losses do not exceed 126KW".
+   * [derived] UA. THE SIZE FOR THIS VESSEL IS UNVERIFIED: 0.0571 kW/K makes loss plus bypass equal
+   *   the proportional bank's output at zero error (50 %, 18.2 kW, WTSM Fig 10.2-3), so AUTO holds
+   *   the plant on its setpoint: 16.7 kW at 2235 psia. Checked against TMI-1's 126 kW ceiling, on
+   *   its 1,500 ft3 vessel (Kemeny report, ML12167A050, for TMI-2: "800 cubic feet of water and
+   *   700 cubic feet of steam"): 27 kW here by shell area (V^(2/3)), 12 kW by volume. Ginna's
+   *   100 kW (ML20339A221, B 3.4.9) is a heater capacity, 34 kW here by area.
+   *   A small vessel has more shell for each pound of water, so it falls FASTER than TMI-1's.
+   * The air is the containment model's, or its normal 125 degF (Ginna UFSAR 6.2.2.1.2.2,
+   *   ML20339A065). The heat is not booked into that air: its fan coolers are "sized to remove the
+   *   normal heat loss from equipment and piping" (6.2.2.1.1.1), and the model's 125 degF is that
+   *   balance already struck. DECLARED. */
+  var AMBIENT = { kind: '[derived; mechanism sourced, size UNVERIFIED]', UA_kW_per_K: 0.0571, air_default_c: 51.67 };
 
   var CONTROL = {
     kind: '[sourced]',                   /* the delta ladder, WTSM Fig 10.2-3, page image */
@@ -735,7 +764,12 @@
   /* a save from before the bands holds one temperature a lump: the same heat, spread evenly */
   function restoreShell(pz, P) {
     var w = pz.wall, Ts = W.T_sat(P);
-    if (!w) pz.wall = buildShell(Ts, Ts);
+    if (!w) {                              /* at its steady lean: the loss flows out through it */
+      pz.wall = w = buildShell(Ts, Ts);
+      if (!w) return;
+      var q = AMBIENT.UA_kW_per_K * (Ts - AMBIENT.air_default_c), Ti = Ts - q / (w.Ui_W * w.A_m2 / 1000);
+      for (var i = 0; i < w.nb; i++) { w.T[i] = Ti; w.T[w.nb + i] = Ti - q / (w.Gc * w.nb); }
+    }
     else if (w.nb !== WALL.bands) pz.wall = buildShell(w.T[0], w.T[w.n - 1]);
   }
   function natFilm(C, dT) { return C * Math.cbrt(dT > 0 ? dT : -dT); }
@@ -749,8 +783,10 @@
    *           it, and the interface re-saturates it from the steam (1c), as after an insurge.
    *   steam   steel above saturation: natural convection. Below: steam condenses on it, and the
    *           condensate joins the pool.
-   * Returns kW into the fluid; `made.boil` is the steam raised in the pool, kg/s. */
-  function stepShell(pz, P, hf, hg, dt, made) {
+   * The outer lumps lose heat through the insulation to air at T_air (AMBIENT).
+   * Returns kW into the fluid; `made.boil` is the steam raised in the pool, kg/s, and `made.loss`
+   * the kW that left the plant. */
+  function stepShell(pz, P, hf, hg, dt, made, T_air) {
     var w = pz.wall, nb = w.nb, V = pz.V, Ts = W.T_sat(P), Ui = w.Ui_W, a = w.A_m2 / 1000, i;
     var T_stm = pz.m_stm > 0 ? Math.max(Ts, TFH(pz.h_stm, P)) : Ts, T_sub = pz.m_sub > 0 ? TFH(pz.h_sub, P) : Ts;
     var zSub = pz.m_sub > STRATIFY.m_liq_floor_kg ? clip(pz.m_sub / RHO(pz.h_sub, P) / V, 0, 1) : 0;
@@ -798,7 +834,8 @@
     for (i = 0; i < nb; i++) {
       var r = w.Gc * (T0[i] - T0[nb + i]), up = i < nb - 1 ? w.Gz * (T0[i] - T0[i + 1]) : 0,
           upO = i < nb - 1 ? w.Gz * (T0[nb + i] - T0[nb + i + 1]) : 0;
-      w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C; w.T[nb + i] += (r - upO) * dt / w.C;
+      var qA = AMBIENT.UA_kW_per_K / nb * (T0[nb + i] - T_air); made.loss += qA;
+      w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C; w.T[nb + i] += (r - upO - qA) * dt / w.C;
       if (i < nb - 1) { w.T[i + 1] += up * dt / w.C; w.T[nb + i + 1] += upO * dt / w.C; }
     }
     return qSub + qSat + qStm + qCond;
@@ -1488,7 +1525,9 @@
      * SLICES BY HEIGHT since 2026-12-23 (`stepShell`). One chain for the whole shell, weighted by
      * level and inert beside the saturated pool, cooled far too slowly: MEASURED on the cooldown
      * walkthrough, all of it still 230 degF (128 degC) above saturation when the spray went shut. */
-    var made = { boil: 0 }, Q_wall_kW = pz.wall ? stepShell(pz, P, hf, hg, dt, made) : 0;
+    var made = { boil: 0, loss: 0 },
+        T_air = typeof drivers.vessel_air_c === 'number' && isFinite(drivers.vessel_air_c) ? drivers.vessel_air_c : AMBIENT.air_default_c,
+        Q_wall_kW = pz.wall ? stepShell(pz, P, hf, hg, dt, made, T_air) : 0;
     boil_kgs += made.boil;
     /* ---- 1d. THE LAYER MIXES (STRATIFY.tau_mix_s, declared). Mass moves from the bottom layer
      * into the pool at its own enthalpy — energy conserved exactly; the pool, now subcooled,
@@ -1511,6 +1550,13 @@
       if (h_cold !== undefined && h_cold < hf) {
         Q_spray_kW = m_spray * (hf - h_cold);              /* condensing duty */
       }
+    }
+    /* the continuous bypass (#767): pump head and a steam space, not the lever */
+    var m_byp = pz.waterSolid || sys.pumpTripped === true ? 0 : SPRAY.max_kgs * SPRAY.bypass_frac, Q_byp_kW = 0;
+    if (m_byp > 0) {
+      var h_cb = nodeH(sys, 'cold_leg');
+      if (h_cb !== undefined && h_cb < hf) Q_byp_kW = m_byp * (hf - h_cb);
+      Q_spray_kW += Q_byp_kW;
     }
     var m_aux = auxFrac * SPRAY.aux_max_kgs, Q_aux_kW = 0;
     if (m_aux > 0) {
@@ -1607,7 +1653,10 @@
                          ? clip(drivers.spray_manual, 0, 1) : sprayAuto,
       spray_stuck: pz.sprayStuck === true,
       spray_kgs: m_spray,
-      spray_duty_kW: Q_spray_kW,          /* main + auxiliary condensing duty */
+      spray_duty_kW: Q_spray_kW,          /* main + bypass + auxiliary condensing duty */
+      bypass_spray_kgs: m_byp,            /* #767: past the valve, not through it */
+      bypass_spray_duty_kW: Q_byp_kW,
+      ambient_loss_kW: made.loss,         /* #855: out through the insulation, leaves the plant */
       spray_heat_to_loop_kW: spray_to_loop_kW,   /* #857: what was debited, for the hot leg */
       aux_spray_frac: auxFrac,
       aux_spray_kgs: m_aux,
@@ -1663,7 +1712,19 @@
   }
   function clip(x, a, b) { return x < a ? a : (x > b ? b : x); }
 
+  /* idleHeaterFrac(P) -> 0..1 of the INSTALLED bank (the MANUAL currency, #538): the demand that
+   * holds a cold plant's pressure by hand. The cold initial conditions boot on it (#865). It pays
+   * the heat loss plus the 2 kW the surge line carries off: level control cycles ~130 kg/h of water
+   * in and out, and what leaves is the water the heaters warmed (#884). MEASURED over 3 h, cold and
+   * hot shutdown: at the loss alone (6.2 %) -18 and -15 psi; at this (7.5 %) -4 and 0. */
+  var SURGE_IDLE_kW = 2.0;
+  function idleHeaterFrac(P) {
+    return clip((AMBIENT.UA_kW_per_K * (W.T_sat(P) - AMBIENT.air_default_c) + SURGE_IDLE_kW) /
+                (HEATERS.prop_kW + HEATERS.backup_kW), 0, 1);
+  }
+
   root.RD.pwr2.pressurizer = {
+    idleHeaterFrac: idleHeaterFrac, AMBIENT: AMBIENT,
     GEOM: GEOM, HEATERS: HEATERS, SPRAY: SPRAY, WALL: WALL, CONTROL: CONTROL, RELIEF: RELIEF, LEVEL: LEVEL,
     STRATIFY: STRATIFY,
     createPressurizer: createPressurizer,

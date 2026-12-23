@@ -556,7 +556,8 @@ function runSuite(RD, rec, quiet, only) {
     };
     PZ.stepPressurizer = function (pz, sy, dt, d) {
       var r = pz0(pz, sy, dt, d);
-      A.ext += ((r.heater_kW || 0) - (r.relief_kgs || 0) * (r.relief_h || 0)) * dt;
+      A.loss = (A.loss || 0) + (r.ambient_loss_kW || 0) * dt;
+      A.ext += ((r.heater_kW || 0) - (r.ambient_loss_kW || 0) - (r.relief_kgs || 0) * (r.relief_h || 0)) * dt;
       A.spray += (r.spray_duty_kW || 0) * dt;
       A.reliefKg += (r.relief_kgs || 0) * dt;
       A.reliefE += (r.relief_kgs || 0) * (r.relief_h || 0) * dt;
@@ -597,6 +598,14 @@ function runSuite(RD, rec, quiet, only) {
   ckT('...and auxiliary spray, counted once',
       axA.spray > 60000 && Math.abs(axA.resid) < 1000,
       'ledger ' + MJ(axA.resid) + ' against ' + MJ(axA.spray));
+  /* #855: the heat lost through the insulation leaves the plant ONCE, heaters failed */
+  var engLS = EN.createEngine({});
+  run(engLS, 10);
+  EN.command(engLS, 'pzr_heaters_failed', true);
+  var lsA = eaRide(engLS, 600);
+  ckT('...and with the heaters failed the heat lost through the insulation leaves the plant once (#855)',
+      lsA.loss > 5000 && Math.abs(lsA.resid) < 100,
+      'ledger ' + lsA.resid.toFixed(1) + ' kJ against ' + MJ(lsA.loss) + ' lost in 10 min');
   /* PUMPS OFF, FULL SPRAY, 1,500 s (reviewer's ride, 2026-12-23): the hot leg voids and superheats, the vessel fills, and the surge
    * line carries water colder than the hot leg. MEASURED: +1,142 MJ with the outsurge's cooling dropped (hot leg 717 degF, pressure
    * climbing against an open spray); -4.2 with superheated steam arriving at saturation; under 0.5 now at 0.01, 0.02 and 0.05 s. */
@@ -3640,9 +3649,8 @@ function runSuite(RD, rec, quiet, only) {
    * cold_shutdown and land item 14's remaining halves"; Mode 4 followed the same hour —
    * coordinator's call, 2026-09-04, on the measured Mode 4 numbers below.)*
    *
-   * BOTH COLD INITIAL CONDITIONS boot with the pressurizer HEATERS OFF and the SPRAY IN HAND AND
-   * SHUT — the lineup `pwr_cooldown` leaves behind, so the boot IC and a player's own
-   * cooled-down plant now agree. Before this the engine set `pzDrivers: {}` for every initial
+   * BOTH COLD INITIAL CONDITIONS boot with the pressurizer HEATERS AND SPRAY IN HAND, the spray
+   * SHUT. Before #624 the engine set `pzDrivers: {}` for every initial
    * condition, i.e. heaters AUTO and spray AUTO on a plant whose reactor coolant pumps are
    * secured (the spray has no head: `SPRAY.needs_rcp` is true, and `rcp_gate_enforced: false` is
    * a declared deviation that lets the one lever stand in for auxiliary spray).
@@ -3653,20 +3661,9 @@ function runSuite(RD, rec, quiet, only) {
    * +0.2 psi/hr off, the same defect at the same size — and the boundary went. A boundary drawn
    * from the WORDING of a ruling rather than from a measurement is the thing to distrust here.
    *
-   * ⚠ THE CLAIM THE OLD NOTE MADE IS FALSE ON THIS ENGINE AND THESE CHECKS SAY SO. It read
-   * "the surge-line exchange bleeds ~16 kW, -68 psi/hr", and the build plan for this change
-   * asked for a check that pressure FALLS. Measured 2026-09-04, 60 plant-minutes from the boot
-   * ⚠ SUPERSEDED 2026-12-14 (#884): the +0.3 psi/hr below predates the stratified layer's mixing
-   * (tau_mix_s, 2026-09-25); on this tree the heaters-off bubble decays, -1.8 psi in the first hour
-   * engine-direct, 362.6 -> 311.0 psia in 24 h full stack (DESIGN_COMPANION 8.52). This check's
-   * 3 psi band over 15 min still holds; the -68 psi/hr claim stays false.
-   * with the heaters off: 362.59 -> 362.85 psia, i.e. +0.3 psi/hr, RISING by a whisker. It is
-   * structural: `surge_heat_kW` in pwr2_pressurizer is a MASS-TRANSPORT term (an outsurge
-   * debiting its donor enthalpy to the hot leg) and this model carries no standing conduction
-   * path out of the vessel, so a still isothermal plant has nothing to bleed. The claim asserted
-   * below is therefore the one that is true and the one that matters — THE BUBBLE SURVIVES —
-   * not the direction somebody expected it to move. */
-  head('THE COLD PRESSURE-CONTROL LINEUP  [both cold ICs: heaters OFF, spray in hand; the ' +
+   * SINCE THE VESSEL LOSES HEAT (#855, 2026-12-23) heaters OFF falls 28 psi in the first hour, so both
+   * boot in hand at the idle that holds them (#865). The claim asserted is THE BUBBLE SURVIVES. */
+  head('THE COLD PRESSURE-CONTROL LINEUP  [both cold ICs: heaters in hand at the idle, spray in hand; the ' +
        'bubble survives; the setpoint is inert until AUTO]');
 
   /* R1. THE BOOT LINEUP, AND THE SCOPE IN THE SAME BREATH: BOTH cold initial conditions follow,
@@ -3679,16 +3676,18 @@ function runSuite(RD, rec, quiet, only) {
   var engR1 = EN.createEngine({});
   var tsR5 = EN.step(engR5, DT);
   var tsR4 = EN.step(engR4, DT);
-  ckT('Mode 5 boots HEATERS OFF and SPRAY IN HAND, SHUT — the lineup pwr_cooldown leaves',
-      engR5.pzDrivers.heaters_manual === 0 && engR5.pzDrivers.spray_manual === 0 &&
-      tsR5.pzr_heater_kw === 0,
+  /* #865: heaters OFF was no equilibrium once the vessel lost heat (#855): -28 psi in the first hour. Asserted
+   * against the vessel's OWN reported loss: the idle covers it, with at most 3 kW over for the surge line. */
+  var loss5 = engR5._pzr.ambient_loss_kW, loss4 = engR4._pzr.ambient_loss_kW;
+  ckT('Mode 5 boots HEATERS IN HAND AT THE IDLE and SPRAY IN HAND, SHUT (#865)',
+      engR5.pzDrivers.heaters_manual > 0 && engR5.pzDrivers.spray_manual === 0 && loss5 > 5 &&
+      tsR5.pzr_heater_kw > loss5 && tsR5.pzr_heater_kw < loss5 + 3,
       'heaters_manual ' + engR5.pzDrivers.heaters_manual + ', spray_manual ' +
-      engR5.pzDrivers.spray_manual + ', ' + tsR5.pzr_heater_kw.toFixed(1) + ' kW on the bus — ' +
+      engR5.pzDrivers.spray_manual + ', ' + tsR5.pzr_heater_kw.toFixed(1) + ' kW against ' + loss5.toFixed(1) + ' lost — ' +
       'the AUTO boot delivered 18.2 kW at zero error and crept the IC off its own point');
-  ckT('...and so does MODE 4 — both cold ICs follow, at-power does not (the cooldown turns the ' +
-      'heaters off BEFORE the RHR align that makes the plant Mode 4)',
-      engR4.pzDrivers.heaters_manual === 0 && engR4.pzDrivers.spray_manual === 0 &&
-      tsR4.pzr_heater_kw === 0 &&
+  ckT('...and so does MODE 4 — both cold ICs follow, at-power does not',
+      engR4.pzDrivers.heaters_manual > 0 && engR4.pzDrivers.spray_manual === 0 &&
+      tsR4.pzr_heater_kw > loss4 && tsR4.pzr_heater_kw < loss4 + 3 &&
       engR1.pzDrivers.heaters_manual === undefined &&
       engR1.pzDrivers.spray_manual === undefined,
       'Mode 4 ' + JSON.stringify(engR4.pzDrivers) + ' at ' + tsR4.pzr_heater_kw.toFixed(1) +
@@ -3709,8 +3708,7 @@ function runSuite(RD, rec, quiet, only) {
       Math.abs(pR15 - pR0) < 3.0 && pR15 > 300 &&
       Math.abs(tsR15.pzr_level_pct - lR0) < 3.0 && engR5.pz.lowLevelCut === false,
       pR0.toFixed(2) + ' -> ' + pR15.toFixed(2) + ' psia over ' + (quiet ? 5 : 15) +
-      ' plant-min (' + ((pR15 - pR0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr; 60-min ' +
-      'measurement 362.59 -> 362.85 on 2026-09-04, SUPERSEDED: -1.8 psi in 1 h since #884), level ' + lR0.toFixed(2) + ' -> ' +
+      ' plant-min (' + ((pR15 - pR0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr), level ' + lR0.toFixed(2) + ' -> ' +
       tsR15.pzr_level_pct.toFixed(2) + ' %');
 
   /* R2b. AND SO DOES MODE 4's, WHICH IS THE CLAIM THAT MOVED THE SCOPE. Asserted separately
@@ -3730,8 +3728,7 @@ function runSuite(RD, rec, quiet, only) {
       Math.abs(p4b1 - p4b0) < 3.0 && p4b1 > 300 &&
       Math.abs(ts4b1.pzr_level_pct - l4b0) < 3.0 && engR4b.pz.lowLevelCut === false,
       p4b0.toFixed(2) + ' -> ' + p4b1.toFixed(2) + ' psia over ' + (quiet ? 5 : 15) +
-      ' plant-min (' + ((p4b1 - p4b0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr; 60-min ' +
-      'measurement 364.04 -> 364.21, +0.2 psi/hr, against +12.2 psi/hr in AUTO), level ' +
+      ' plant-min (' + ((p4b1 - p4b0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr), level ' +
       l4b0.toFixed(2) + ' -> ' + ts4b1.pzr_level_pct.toFixed(2) + ' %');
 
   /* R3. THE NEXT CHECKLIST STEP IS INERT UNTIL THE HEATERS ARE IN AUTO — which is the whole
@@ -3750,13 +3747,13 @@ function runSuite(RD, rec, quiet, only) {
      * the heatup's next step asks for. A lower entry clamps to it — see pwr2_shell's span note. */
     EN.command(e, 'pzr_setpoint_mpa', 11.72);
     var b = run(e, quiet ? 300 : 600);
-    return { d: (b.pressure_mpa - a.pressure_mpa) * 145.0377, kw: b.pzr_heater_kw,
+    return { d: (b.pressure_mpa - a.pressure_mpa) * 145.0377, kw: b.pzr_heater_kw, kw0: a.pzr_heater_kw,
              hm: e.pzDrivers.heaters_manual, sm: e.pzDrivers.spray_manual, shed: e.pz.shedLatch };
   }
   var spOff = spRide(false), spOn = spRide(true);
-  ckT('the Pressure SP alone is INERT with the heaters off — dialling 1700 psig on the cold ' +
+  ckT('the Pressure SP alone is INERT with the heaters in hand — dialling 1700 psig on the cold ' +
       'board moves nothing, which is why the heatup needs a step and not a comment',
-      Math.abs(spOff.d) < 1.0 && spOff.kw === 0,
+      Math.abs(spOff.d) < 1.5 && spOff.kw > 0 && spOff.kw === spOff.kw0,
       spOff.d.toFixed(3) + ' psi over ' + (quiet ? 5 : 10) + ' plant-min at ' +
       spOff.kw.toFixed(1) + ' kW');
   ckT('...and pressing AUTO puts the ladder back in service: full bank, and the plant climbs',
@@ -3879,6 +3876,10 @@ var MUTATIONS = [
   ['the spray duty is paid by the vessel and delivered nowhere (#857 undone)',
    'heats.hot_leg = (heats.hot_leg || 0) + eng._pzSprayHeat;', 'heats.hot_leg = heats.hot_leg;',
    { grp: 'A' }],
+  ['the heat loss is reported and never leaves the steel (#855)',
+   '(r - upO - qA) * dt / w.C', '(r - upO) * dt / w.C', { grp: 'A' }],
+  ['the cold plants boot with the heaters OFF again (#865)',
+   'heaters_manual: PZ.idleHeaterFrac(icP)', 'heaters_manual: 0', { grp: 'R' }],
   ['the relief sink is booked at the DISCHARGE enthalpy again (#563 item 5 — the double debit)',
    "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });",
    "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: eng._pzReliefH });",

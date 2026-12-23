@@ -443,10 +443,8 @@
      * on a Layer-0 extension below the floor — a review call, recorded in #507.
      * The #468 order is STRUCTURAL here: boron trims with the shutdown bank OUT, the bank
      * inserts AFTER, so its 3676 pcm is margin in RODS, not boron.
-     * SINCE #624 IT ALSO BOOTS HEATERS OFF AND SPRAY IN HAND, SHUT, like Mode 5 — the cooldown
-     * turns the heaters off at its depressurization step, BEFORE the RHR alignment that makes
-     * the plant Mode 4, so this is "the cooldown's own lineup" for the pressurizer too. See the
-     * pzDrivers note for the measurement that decided it. */
+     * Heaters in hand at the idle that holds pressure, spray in hand and shut, like Mode 5: see
+     * the pzDrivers note (#624, #865). */
     /* pzr_level 0.25 (#510 H-2, owner-ruled 2026-08-23): the LEVEL PROGRAM's own value at
      * 250 degF (levelProgram clamps to 25 % there) — settled construction, every state at
      * its own equilibrium. The old 0.30 booted the controller 5 points above program, so
@@ -458,8 +456,8 @@
      * state the old floor pinned at 211 degF. 122 degF / 363 psia is the retired preset's
      * own point and what the manuals' cooldown procedures already print; construction is the
      * wave-10 Mode 4 lineup one step colder — RHR aligned HX-shut (the hold), RCPs SECURED,
-     * heaters OFF and the spray in hand and shut (#624 — the lineup `pwr_cooldown` leaves, and
-     * the one Mode 4 shares; see the pzDrivers note), dumps OFF, P-11 blocks taken, accumulators
+     * heaters in hand at the idle and the spray in hand and shut (#624, #865; the lineup Mode 4
+     * shares, see the pzDrivers note), dumps OFF, P-11 blocks taken, accumulators
      * isolated, and the #468 order pays the shutdown bank's worth in RODS, not boron. */
     cold_shutdown:  { pf: 0, load_mwe: 0, subcritical: true, cold: true,
                       tavg_c: 50.0, P_mpa: 2.5, pzr_level: 0.25 }
@@ -506,11 +504,8 @@
      * Below P-11 the real plant holds pressure by PROCEDURE — the operator jogging heaters —
      * and a preset is that procedure already performed (the #460 rods-in-MANUAL argument).
      * THE SETPOINT SEED IS NOT THE SAME THING AS THE HEATERS BEING IN AUTO, and since #624 BOTH
-     * cold lineups boot them OFF — the seed is what the ladder comes back to when the heatup
-     * step presses AUTO. With the heaters OFF the bubble DOES decay, slowly, and that is the
-     * plant, not a leak (#884, DESIGN_COMPANION 8.52): MEASURED 2026-12-14, full stack, 362.6 ->
-     * 311.0 psia in 24 h (-2.1 psi/hr). The 2026-09-04 "+0.3 psi/hr" predates the stratified
-     * layer's mixing (tau_mix_s, 2026-09-25). See the pzDrivers note.
+     * cold lineups boot them in MANUAL — the seed is what the ladder comes back to when the heatup
+     * step presses AUTO. See the pzDrivers note.
      *
      * AND THE SEED IS NOW FLOORED AT THE BOARD SPAN'S OWN BOTTOM (#755 item 11)
      * *(OWNER RULING, 2026-09-15: selected "Floor the Mode 5 seed to 1700 psi" from three
@@ -526,7 +521,7 @@
      *
      * IT MOVES NOTHING UNTIL THE PLAYER ACTS — the property the ruling rests on, MEASURED, not
      * argued (2026-09-17, full stack from `cold_shutdown` with heatup steps 1-7 replayed, at
-     * the start of step 8): both cold lineups still boot `heaters_manual: 0` / `spray_manual: 0`
+     * the start of step 8; the heaters booted at 0 then): both cold lineups boot in MANUAL
      * (see the pzDrivers line below), so the seat has no actuator. Nothing pressed, 10
      * plant-minutes: 363.14 -> 363.19 psia, heater 0.0 %, spray 0.00 % — the same two numbers
      * the unfloored seed gives. SPRAY AUTO alone, 10 plant-minutes: 363.14 -> 363.19 psia,
@@ -783,72 +778,22 @@
        * DECLARED. Which load hangs on which bus is each module's own wire, sourced at the
        * wire (WTSM 3.2/5.7, NUREG-0737 II.E.3.1). */
       elec: { offsite: true, blackout: false },
-      /* BOTH COLD INITIAL CONDITIONS BOOT WITH THE HEATERS OFF AND THE SPRAY IN HAND, SHUT
-       * (#624 / #619 item 14) *(OWNER, 2026-09-04: "next", to the recommendation "measure the
-       * heaters-OFF drift from cold_shutdown and land item 14's remaining halves")*.
+      /* BOTH COLD INITIAL CONDITIONS BOOT WITH THE HEATERS IN HAND AT THE IDLE THAT HOLDS THE PLANT,
+       * AND THE SPRAY IN HAND, SHUT (#865, 2026-12-23; heaters OFF from #624 / #619 item 14 until
+       * the vessel lost heat, #855). MEASURED engine-direct, 3 h, at `PZ.idleHeaterFrac` (7.5 % of
+       * the bank, 11.8 kW): cold_shutdown -4 psi, hot_shutdown 0. Heaters OFF: cold_shutdown -28 psi
+       * in 1 h, -55 in 2. MANUAL, not AUTO: AUTO climbs to the floored 1700 psig seat above, and
+       * before that seat was floored it walked both states up +12 psi/hr. Both cold states follow,
+       * at-power does not (coordinator's call, 2026-09-04, on the measured Mode 4 numbers).
+       *   What still moves it is the surge line: level control's small trims push cold loop water
+       * in, it mixes into the saturated water, and the next outsurge carries the heat away (#884;
+       * WTSM 10.3, ML11223A290: "over time the cooler water that has entered the pressurizer would
+       * cause a pressure reduction"). Pinned by run_pwr2_endurance "mode5-bubble-*"; DESIGN_COMPANION
+       * 8.52.
        *
-       * MODE 5 WAS BUILT FIRST AND MODE 4 FOLLOWED THE SAME HOUR, on the measurement rather
-       * than on the wording *(coordinator's call, 2026-09-04, on the measured Mode 4 numbers;
-       * the owner's ruling named the Mode 5 lineup because that was the question asked, and he
-       * sees this on #624 under status-owner-review)*. The first build keyed on
-       * `icName === 'cold_shutdown'` and asserted Mode 4's AUTO lineup as a deliberate scope
-       * boundary. Then Mode 4 was measured and it is the SAME defect at the same size — the
-       * ladder walking an initial condition off its own construction point:
-       *     hot_shutdown, AUTO      364.04 psia (2.510 MPa) -> 373.10 -> 376.28 at 0/15/60 min
-       *                             = +12.2 psi/hr
-       *     hot_shutdown, heaters   364.04 psia (2.510 MPa) -> 364.05 -> 364.21 at 0/15/60 min
-       *     off, spray shut         = +0.2 psi/hr
-       * Three more reasons the boundary was not worth defending: `hot_shutdown` is ENGINE-ONLY
-       * and not on the Free Play picker, so nobody is handed it as a starting plant; the
-       * cooldown puts the heaters OFF at its depressurization step, BEFORE the RHR alignment
-       * that makes the plant Mode 4, so a Mode 4 reached BY THE BOOK already has them off; and
-       * the sentence the Mode-5-only build put in `Manuals/04` — "Mode 4 arrives with heaters
-       * and spray in AUTO, so its step 5b is a check rather than an action" — is exactly the
-       * authored-instruction-the-plant-has-already-carried-out trap #624 has now found four
-       * times (#619 items 11, 16, 27, 28). Mode 4's pumps are equally secured, so its spray was
-       * equally a control with no head behind it.
-       *
-       * THIS LINE USED TO BE `{}` FOR EVERY IC, i.e. heaters AUTO and spray AUTO at Mode 5,
-       * and the note beside it said the MANUAL-0 lineup had been "measured false twice over".
-       * Both of those counter-measurements were against a STEAM bubble, which condenses without
-       * heat — that is precisely why a real cold plant holds a NITROGEN bubble — so neither was
-       * evidence that the heaters must be AUTO; they were evidence that an AUTO ladder was
-       * propping up an inherited initial condition. And the first of the two (364 → 29 psia in
-       * 75 min) was a SINCE-FIXED CONFIGURATION: seal injection with no letdown path below
-       * 300 psia. The RHR-to-CVCS cross-connect (#624 item 25) closes that balance now.
-       *
-       * ⚠ SUPERSEDED 2026-12-14 (#884): the paragraph below was TRUE ON 2026-09-04 AND IS NOT
-       * ON THIS TREE. Since the stratified layer mixes into the pool (pwr2_pressurizer
-       * STRATIFY.tau_mix_s, 2026-09-25), every cold insurge the charging controller makes is
-       * mixed into the saturated pool, condenses steam, and the outsurge carries the heat to the
-       * loop: the heaters-OFF bubble DECAYS. MEASURED engine-direct, cold_shutdown, heaters 0:
-       * -1.8 psi in the first hour, -4.1 psi in 2 h (full stack: 362.6 -> 311.0 psia in 24 h);
-       * with charging held in manual (no net surge) -0.009 psi in 1 h — no leak, the surge path
-       * is the whole mechanism. That is the sourced direction (WTSM 10.3, ML11223A290: "over time
-       * the cooler water that has entered the pressurizer would cause a pressure reduction";
-       * WTSM 19, ML11223A342: with a bubble, "RCS pressure is controlled ... by pressurizer
-       * heater and spray valve operation"), and it UNDERSTATES a real vessel, which also loses
-       * heat through its insulation (Ginna TS Bases B 3.4.9) — this model has none. Pinned by
-       * run_pwr2_endurance "mode5-bubble-*"; declared in DESIGN_COMPANION 8.52.
-       * THE SECOND CLAIM — "the surge-line exchange bleeds ~16 kW, −68 psi/hr" — WAS NEVER
-       * MEASURED ON THIS ENGINE AND IS FALSE HERE. Measured 2026-09-04, cold_shutdown with
-       * `heaters_manual: 0` and `spray_manual: 0`, 60 plant-minutes at DT 0.02:
-       *     0 min  362.59 psia (2.5000 MPa)   15 min  362.61 psia   60 min  362.85 psia
-       *   = +0.26 psi (+0.0018 MPa) in an hour, +0.3 psi/hr, +0.004 psi/min — and the
-       *   pressurizer level moves 25.000 → 25.031 % over the same hour.
-       * The reason is structural, not a tuning accident: `surge_heat_kW` in pwr2_pressurizer is
-       * a MASS-TRANSPORT term (an outsurge debiting its donor enthalpy to the hot leg), and
-       * this model carries no standing conduction path out of the vessel at all. On a still,
-       * isothermal plant there is no net surge, so there is nothing to bleed. Assert it the
-       * other way and it becomes visible: the AUTO ladder does not HOLD 362.6 psia, it CREEPS
-       * OFF it — 362.59 → 371.62 → 374.32 psia at 0/15/60 min, +11.7 psi/hr, because the
-       * proportional bank delivers 18.2 kW at zero error. The OFF lineup is the one that
-       * actually sits still, which is what an initial condition is supposed to do.
-       *
-       * IT IS ALSO WHERE THE COOLDOWN LEAVES THE PLANT. `pwr_cooldown` (ui/manual_procedures.js,
+       * THE SPRAY HALF IS WHERE THE COOLDOWN LEAVES THE PLANT; the heaters it leaves OFF. `pwr_cooldown` (ui/manual_procedures.js,
        * pwr2 pool) ends Mode 5 with `set_heater mode:'manual' pct:0` and `set_spray open:false`,
-       * so a player who cools this plant down by the book arrives at exactly this lineup. Before
-       * this change the boot IC and the player's own plant disagreed.
+       * so that plant's pressure falls about 28 psi in its first hour, until its operator warms it.
        *   [sourced] WTSM ch.19 (ML11223A342): "All groups of pressurizer heaters are energized
        *   to raise the pressurizer water temperature to saturation" — an operator ACT during
        *   the heatup, with the RCPs started only after the bubble is drawn at 320 psig. The
@@ -858,7 +803,7 @@
        * true and the pumps are secured at Mode 5. `rcp_gate_enforced: false` is a DECLARED
        * deviation that lets the one lever stand in for auxiliary spray (pwr2_pressurizer ~256),
        * so leaving it in AUTO armed a valve with no head behind it. */
-      pzDrivers: ic.cold ? { heaters_manual: 0, spray_manual: 0 } : {},
+      pzDrivers: ic.cold ? { heaters_manual: PZ.idleHeaterFrac(icP), spray_manual: 0 } : {},
       /* HZP: the dumps boot in STEAM PRESSURE mode at the sourced 1005 psig no-load — the
        * prototypical no-load lineup, and what physically holds the plant there (in tavg
        * mode the pump-heated plant would ride the 1085 psig MSSVs instead — the ICS
@@ -2486,7 +2431,8 @@
        * wave 4: it was documented, read, and never passed — a wire that was dark).
        * offsite_ok arms the module's shed LATCH on a plain LOOP. */
       ac_available: acAvail,
-      offsite_ok: offsiteOk
+      offsite_ok: offsiteOk,
+      vessel_air_c: eng.ctm ? eng.ctm.T_c : undefined      /* what the insulation loses heat to (#855) */
     }, eng.pzDrivers));
     eng._pzRelief = pzr.relief_kgs;
     eng._pzReliefH = pzr.relief_h;
