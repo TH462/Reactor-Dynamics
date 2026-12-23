@@ -503,6 +503,11 @@ function machines(ck) {
   ck('each aux feed pump turns with its own shaft and stops with it', tn === '10 01 00', tn);
   // tanks whose inventory the plant does not keep draw no level
   ck('no level is drawn on the two tanks the plant keeps no level for', ['ims3vqox0fc', 'imrmsjta95r'].every(function (i) { return !mk(i).find(function (q) { return /water|surface/.test(q.attrs['data-role'] || ''); }).length; }));
+  // the relief tank: a shell on two saddles, dark and dry at rest; receiving, the hollow is washed in the phase's color, two drips fall and the rim lights
+  var rt = build('Relief Tank'), D = function (q) { return q.attrs.d || ''; }, cl = function (c) { return rt.find(function (q) { return c.test(q.attrs['class'] || ''); }); };
+  var sad = rt.find(function (q) { return /^M\d+,25 h6 l2,8 h-10 Z$/.test(D(q)); }), hol = rt.find(function (q) { return /^M7,4 H43 /.test(D(q)); }), shown = function () { return [hol[1]].concat(cl(/^rt-rim/), cl(/^rt-drip/)).map(function (q) { return q.style.display === 'none' ? 0 : 1; }).join(''); };
+  var seen = [[false, 'steam'], [true, 'steam'], [true, 'water'], [false, 'water']].map(function (q) { rt.update({ receiving: q[0], contents: q[1] }); return shown() + (q[0] ? hol[1].attrs.fill : ''); }).join(' ');
+  ck('the relief tank stands on two saddles, dry at rest; receiving, it shows a wash in the phase\'s color, two drips and a lit rim, and no level', sad.length === 2 && hol.length === 2 && seen === '0000 1111#8a949a 1111#2a6fb8 0000' && !rt.find(function (q) { return /water|surface|level/.test(q.attrs['data-role'] || ''); }).length, [sad.length, hol.length, seen].join(' '));
   // the vessel: each core stream's marks carry on from the lower head's, and those from the annulus's
   var V = build('Reactor Vessel v2', { real: true, scaled: true }), S = V.find(function (q) { return q.attrs['data-role'] === 'rv-stream'; });
   V.all = []; (function walk(q) { V.all.push(q); q.children.forEach(walk); })(V.el); S = V.all.filter(function (q) { return q.attrs['data-role'] === 'rv-stream'; });
@@ -687,6 +692,9 @@ var MUTS = [
   ['both aux feed pumps turn together', 'plant_machines', "[p.motor, p.turbine].forEach", "[p.motor || p.turbine, p.motor || p.turbine].forEach"],
   ['the polisher\'s outlet stands off its pipe', 'plant_machines', "T.run(pout, [[OUT, 0]", "T.run(pout, [[OUT + 4, 0]"],
   ['the water tank grows a level nobody computed', 'plant_machines', "T.box(-1, 23, w + 2, 3, STEEL, 0.6)", "T.box(-1, 23, w + 2, 3, STEEL, 0.6, { 'data-role': 'acc-water' })"],
+  ['the relief tank\'s wash and drips never clear', 'porv', "e.style.display = recv ? '' : 'none'", "e.style.display = ''"],
+  ['the relief tank\'s wash is always steam', 'porv', "contents === 'water' ? '#2a6fb8' : '#8a949a'", "'#8a949a'"],
+  ['the relief tank lost a saddle', 'porv', "[10, 34].map(function (x) { return h('path', { d: 'M' + x + ',25", "[10].map(function (x) { return h('path', { d: 'M' + x + ',25"],
   ['the core\'s streaks start on their own beat', 'reactor_vessel', "stream(p, L[i < 2 ? 0 : 1] + arcLen(TURN[i]) * s,", "stream(p, 0,"],
   ['the streams stop short of the hot leg', 'reactor_vessel', "[[424, y]]", "[[390, y]]"],
   ['the streams run through the steam', 'reactor_vessel', "R.wetClipRect.setAttribute('y', String(yIn));", ""]

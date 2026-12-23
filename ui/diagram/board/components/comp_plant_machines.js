@@ -59,9 +59,9 @@
     };
     T.flange = function (x, y, d, level) { return K.flange({ x: x, y: y, angle: level ? 0 : 90, d: d, over: 2.6, t: 3 }); };
     T.panel = function (x, y, w, hh) { var c = PANEL[cfg.loop] || PANEL.P; return h('rect', { x: x + 0.5, y: y + 0.5, width: w - 1, height: hh - 1, rx: 3, fill: c[0], stroke: c[1], strokeWidth: 1 }); };
-    T.title = function (x, y) {
+    T.title = function (x, y, size, gap) {   // `gap`: letter spacing, for a name that must fit a tank
       var t = h('div', { className: 'bd-box-title' }, cfg.title || '');
-      t.style.cssText = 'left:' + x + 'px;top:' + y + 'px;font-size:12px;color:' + (PANEL[cfg.loop] || PANEL.P)[2];
+      t.style.cssText = 'left:' + x + 'px;top:' + y + 'px;font-size:' + (size || 12) + 'px;' + (gap ? 'letter-spacing:' + gap + ';' : '') + 'color:' + (PANEL[cfg.loop] || PANEL.P)[2];
       return t;
     };
     T.done = function (kids, extra, update) {
@@ -75,18 +75,18 @@
   }
 
   RD.BoardComps['Condensate Polisher'] = { build: function (cfg, env) {
-    var T = shop(cfg, env), h = T.h, IN = cfg.ports[0].off, OUT = cfg.ports[1].off, xs = [cfg.beds[0], cfg.beds[1]], d = 8, w = 28, top = 14, bot = 53, kids = [];
+    var T = shop(cfg, env), h = T.h, IN = cfg.ports[0].off, OUT = cfg.ports[1].off, xs = [cfg.beds[0], cfg.beds[1]], d = 8, w = 28, top = 12, bot = 47, kids = [];
     if (/ted2hiw/.test(cfg.ports[0].id)) { var q = IN; IN = OUT; OUT = q; }
     var pin = '~ptmrqteexd9e', pout = '~ptmrqted2hiw';
     // the header in along the top, the header out along the bottom and up to the feed pump
-    kids.push(T.run(pin, [[IN, 0], [IN, 8], [xs[0], 8], [xs[0], top + 3]], 5));
-    if (Math.abs(xs[1] - IN) > 1) kids.push(T.run(pin, [[IN, 8], [xs[1], 8], [xs[1], top + 3]], 5));
-    kids.push(T.run(pout, [[OUT, 0], [OUT, 58], [xs[1], 58], [xs[1], bot - 3]], 5), T.run(pout, [[xs[0], 58], [xs[0], bot - 3]], 5));
+    kids.push(T.run(pin, [[IN, 0], [IN, 6], [xs[0], 6], [xs[0], top + 3]], 5));
+    if (Math.abs(xs[1] - IN) > 1) kids.push(T.run(pin, [[IN, 6], [xs[1], 6], [xs[1], top + 3]], 5));
+    kids.push(T.run(pout, [[OUT, 0], [OUT, 51.5], [xs[1], 51.5], [xs[1], bot - 3]], 5), T.run(pout, [[xs[0], 51.5], [xs[0], bot - 3]], 5));
     xs.forEach(function (x) {
       var o = T.vessel(x - w / 2, top, w, bot - top, 8), inner = T.vessel(x - w / 2 + 3, top + 3, w - 6, bot - top - 6, 6), beads = [], i;
-      for (i = 0; i < 26; i++) beads.push(h('circle', { cx: x - 10 + (i * 7 % 21), cy: 32 + (i * 5 % 17), r: 1.3, fill: i % 3 ? '#c39a56' : '#8c6a36' }));
+      for (i = 0; i < 26; i++) beads.push(h('circle', { cx: x - 10 + (i * 7 % 21), cy: 28 + (i * 5 % 15), r: 1.3, fill: i % 3 ? '#c39a56' : '#8c6a36' }));
       kids.push(T.path(o, T.round(x - w / 2, x + w / 2), { stroke: HI, strokeWidth: 1 }), T.path(inner, INNER),
-        h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, h('rect', { 'data-role': 'polisher-water', x: x - w / 2, y: top, width: w, height: 17, fill: '#2a6fb8' }), h('rect', { x: x - w / 2, y: 31, width: w, height: 24, fill: '#a57f43' }), beads),
+        h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, h('rect', { 'data-role': 'polisher-water', x: x - w / 2, y: top, width: w, height: 15, fill: '#2a6fb8' }), h('rect', { x: x - w / 2, y: 27, width: w, height: 20, fill: '#a57f43' }), beads),
         T.box(x - w / 2 - 1.5, top + 9, w + 3, 3, PLATE, 0.5), T.flange(x, top - 0.5, 5), T.flange(x, bot + 0.5, 5));
     });
     kids.push(T.flange(IN, 0, d), T.flange(OUT, 0, d));
@@ -141,17 +141,17 @@
       T.path('M0,24 Q' + w / 2 + ',10 ' + w + ',24 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 12.5, 8, 4.5, PLATE, 1),
       T.box(0, 24, w, 102, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
       T.box(-1, 23, w + 2, 3, STEEL, 0.6), T.box(-3, 125.5, w + 6, 4.5, PLATE, 0.8), T.flange(w + 1.5, 119, 4, true), T.flange(up.off, 0, 4), T.flange(T.W, y, 4, true)];
-    return T.done(kids, [T.title(6, 28)]);
+    return T.done(kids, [T.title(6, 28, 11, '0.04em')]);
   } };
 
   RD.BoardComps['Volume Control Tank'] = { build: function (cfg, env) {
     var T = shop(cfg, env), out = cfg.ports[0].id === 'ptmrqtdq8ikl' ? cfg.ports[0] : cfg.ports[1], inn = out === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0];
-    var x = out.off + 12, w = inn.off - 13 - x, m = x + w / 2; T.face = x + w;
+    var x = out.off + 9, w = inn.off - 10 - x, m = x + w / 2; T.face = x + w;
     var kids = [T.run('~' + out.id, [[out.off, 0], [out.off, 98], [m, 98], [m, 88]], 4), T.run('~' + inn.id, [[inn.off, 0], [inn.off, 24], [x + w - 1, 24]], 4),
       T.box(x + 8, 84, 6, 20, DARK), T.box(x + w - 14, 84, 6, 20, DARK), T.box(x + 5, 102, 12, 3, PLATE), T.box(x + w - 17, 102, 12, 3, PLATE),
       T.path(T.vessel(x, 3, w, 87, 11), T.round(x, x + w, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x - 1, 13, w + 2, 2.6, STEEL, 0.5), T.box(x - 1, 77.5, w + 2, 2.6, STEEL, 0.5),
       T.flange(x + w + 1.5, 24, 4, true), T.flange(m, 91, 4), T.flange(out.off, 0, 4), T.flange(inn.off, 0, 4)];
-    return T.done(kids);
+    return T.done(kids, [T.title(x + 6, 15.5, 10, '0.06em')]);
   } };
 
   RD.BoardComps['Accumulator'] = { build: function (cfg, env) {

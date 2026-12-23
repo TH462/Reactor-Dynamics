@@ -16,6 +16,7 @@
  * Run: node test/verify_board_playtest.js
  *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | relay | button | sticky | cover | simple | plate | cher
  *                       | hwmap | hwtruth | hwband | hwtubes | hwunder | hwarcade | wlabel | wbox
+ *                       | mafw | mpol | mvct | mtitle | msurface | mprt
  *                       | pjoin | pseat | pstill | psimple | pmove | parcade
  *   An injection run exits 0 only when the gate CAUGHT it. (NODE_PATH must reach playwright.) */
 'use strict';
@@ -57,6 +58,12 @@ var INJECTS = {
   parcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'it.left = 1287', to: 'it.left = 1284' },
   wlabel:   { file: W, from: "text: 'WATER TEMP'", to: "text: ''" },
   wbox:     { file: W, from: 'ims3v42jghn: { props: { top: 753 } }', to: 'ims3v42jghn: { props: { top: 740 } }' },
+  mafw:     { file: W, from: "imrmsu1bl4r: read(1199, 572, 'r', 13, { unitSlot: 19 })", to: "imrmsu1bl4r: read(1187, 572, 'r', 14, { unitSlot: 19 })" },   // the old crowding: "1204 psi" over DISCG
+  mpol:     { file: W, from: "imrqrnzbm6h: mix(small(1275, 564, 11), { anchor: 'c' }), imrqro8k68f: mix(small(1275, 575, 11), { anchor: 'c' })", to: 'imrqrnzbm6h: small(1208, 574, 11), imrqro8k68f: small(1285, 574, 11)' },
+  mvct:     { file: W, from: "imsgti1p0rm: read(1014, 711, 'r', 12, { unitSlot: 18 })", to: "imsgti1p0rm: read(1004, 711, 'r', 14, { unitSlot: 26 })" },
+  mtitle:   { file: '/ui/diagram/board/components/comp_plant_machines.js', from: 'T.title(x + 6, 15.5, 10,', to: 'T.title(x + 6, 24, 10,' },
+  msurface: { file: '/ui/diagram/board/components/comp_plant_machines.js', from: "T.title(6, 28, 11, '0.04em')", to: 'T.title(6, 28)' },
+  mprt:     { file: W, from: 'left: PRT_LEFT + 54, top: PRT_TOP + 39', to: 'left: PRT_LEFT + 30, top: PRT_TOP - 20' },
   simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 20px; line-height: 20px;\n  background: #8393a0' }
 };
 var J = INJ ? INJECTS[INJ] : null;
@@ -170,6 +177,56 @@ function gradeHotwell(at, h, full) {
   ck(at + 'the tubes are clear of the water at normal level and of the whole normal band', h.tubes === 3 && h.tubeGap >= 3 && h.bandGap >= 1, JSON.stringify([h.tubes, h.tubeGap, h.bandGap]));
   ck(at + 'the scale is drawn over the water, its words apart' + (full ? ', below the vacuum reading' : ''), h.over && !h.clash.length && h.words === '100 58 44 0' && (!full || h.vacClear >= 1), JSON.stringify([h.over, h.words, h.clash, h.vacClear]));
 }
+/* THE MACHINES' READINGS (#972, owner 2026-12-23): each reading at the widest text its plant can send, against every caption, title,
+ * unit and reading on the board, by the INK of the letters (a line box is taller than its letters). In page px / board scale. Sideways
+ * 3 px: CI's Linux face is wider and taller than the Mac's. Digits: four on every pressure and on the two safety flows; three on the
+ * charging-side flows (26 gpm is the pumps' most, pwr2_cvcs.js) and on the relief tank (its disc bursts at 100 psig). */
+var WIDEST = {
+  'AFW Pumps': { imrmstovyli: ['8888'], imrmsu1bl4r: ['8888'] },
+  'Refueling Water Tank': { ims3w1cb6jc: ['8888'], ims3w1lj7n6: ['8888'], ims3w61jjbi: ['STANDBY', 'BLOCKED', 'NOT AUTO', 'NO AUTO'] },
+  'Volume Control Tank': { imsgti1p0rm: ['888'], imsgti0gnpf: ['888'], bdSealInjection: ['888'] },
+  'Accumulator': { imrppyp0wfo: ['8888'], imrpq0n2ujv: ['100'], imrppztrng1: ['INJECTING', 'ISOLATED'] },
+  'Condensate Polisher': { imrqrouhrdr: ['IN SERVICE', 'STANDBY', 'FAILED'] },
+  'Relief Tank': { bdPrtPress: ['888'] }
+};
+var MACHINE_TEXT = function (W) {
+  var stage = document.querySelector('.pwr-board-stage'), S = stage.getBoundingClientRect(), k = new DOMMatrix(getComputedStyle(stage).transform).a, cx = document.createElement('canvas').getContext('2d'), out = {};
+  function ink(n) {
+    var t = n.data, a = t.length - t.trimStart().length, g = document.createRange(), cs = getComputedStyle(n.parentElement), w = t.trim(); g.setStart(n, a); g.setEnd(n, a + w.length);
+    var q = g.getBoundingClientRect(); if (!q.width || cs.visibility === 'hidden') return null;
+    cx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; var m = cx.measureText(w), L = (q.left - S.left) / k, base = (q.top - S.top) / k + m.fontBoundingBoxAscent;
+    return { t: w, el: n.parentElement, l: L, r: L + q.width / k - (parseFloat(cs.letterSpacing) || 0), top: base - m.actualBoundingBoxAscent, bot: base + m.actualBoundingBoxDescent };
+  }
+  function all() {
+    var o = [], n, w = document.createTreeWalker(stage, NodeFilter.SHOW_TEXT);
+    while ((n = w.nextNode())) if (n.data.trim() && !n.parentElement.closest('svg, style')) { var i = ink(n); if (i) { i.n = n; o.push(i); } }
+    return o;
+  }
+  function near(a, b) { return a.l < b.r + 3 && b.l < a.r + 3 && a.top < b.bot + 1 && b.top < a.bot + 1; }
+  // the cards beside the machines: no machine's word within 3 px of one it does not stand on
+  var cards = [].filter.call(stage.querySelectorAll('.bd-card'), function (c) { return !c.classList.contains('bd-notched'); }).map(function (c) { var q = c.getBoundingClientRect(); return { l: (q.left - S.left) / k, r: (q.right - S.left) / k, top: (q.top - S.top) / k, bot: (q.bottom - S.top) / k, id: c.getAttribute('data-item') }; });
+  Object.keys(W).forEach(function (name) {
+    var svg = stage.querySelector(name === 'Relief Tank' ? 'svg[data-relief-tank]' : 'svg[data-machine="' + name + '"]'), bad = [], read = 0; out[name] = { bad: bad };
+    if (!svg) { bad.push('no such machine'); return; }
+    var tile = svg.closest('[data-item]').getBoundingClientRect(), T = { l: (tile.left - S.left) / k, r: (tile.right - S.left) / k, top: (tile.top - S.top) / k, bot: (tile.bottom - S.top) / k }, face = svg.getAttribute('data-face');
+    if (face) T.r = T.l + +face;
+    var nodes = Object.keys(W[name]).map(function (id) { var e = stage.querySelector('[data-item="' + id + '"]'); return e && e.firstChild && e.firstChild.nodeType === 3 ? [id, e.firstChild, W[name][id]] : (bad.push(id + ' missing'), null); }).filter(Boolean);
+    var was = nodes.map(function (q) { return q[1].data; }), most = Math.max.apply(null, nodes.map(function (q) { return q[2].length; }));
+    for (var i = 0; i < most; i++) {
+      nodes.forEach(function (q) { q[1].data = q[2][Math.min(i, q[2].length - 1)]; });   // every reading at its widest at once
+      var A = all(), mine = A.filter(function (a) { return nodes.some(function (q) { return a.el === q[1].parentElement || a.el.parentElement === q[1].parentElement; }) || (a.l < T.r && a.r > T.l && a.top < T.bot && a.bot > T.top); });
+      read = Math.max(read, mine.length);
+      mine.forEach(function (a) {
+        A.forEach(function (b) { if (a !== b && near(a, b)) bad.push(a.t + ' / ' + b.t + ' ' + Math.max(a.l - b.r, b.l - a.r).toFixed(1) + ' px'); });
+        if (face && (a.l < T.l + 3 || a.r > T.r - 3)) bad.push(a.t + ' off the surface: ' + a.l.toFixed(1) + '-' + a.r.toFixed(1) + ' of ' + T.l.toFixed(1) + '-' + T.r.toFixed(1));
+        cards.forEach(function (c) { if (a.l < c.r + 3 && a.r > c.l - 3 && a.top < c.bot + 1 && a.bot > c.top - 1) bad.push(a.t + ' by card ' + c.id); });
+      });
+    }
+    nodes.forEach(function (q, j) { q[1].data = was[j]; }); out[name].read = read;
+  });
+  return out;
+};
+
 (async function () {
   var server = await serve(), base = 'http://127.0.0.1:' + server.address().port + '/ui/shell.html?engine=pwr2&dev=1';
   var browser = await require('playwright').chromium.launch({ headless: true });
@@ -481,6 +538,16 @@ function gradeHotwell(at, h, full) {
       await p2.evaluate(TOOLKIT); await p2.evaluate(function () { var s = window.__p.svc(); s.pause ? s.pause() : s.stop(); }); await p2.waitForTimeout(300);
       gradeHotwell(at + 'Simplified board: ', await p2.evaluate(function () { return window.__p.hotwell(RD.PwrSimpleBoard); }), false);
       await cx2.close();
+    }
+    for (var mv of [[1366, 768], [1600, 1000]]) {
+      var mp = await browser.newPage({ viewport: { width: mv[0], height: mv[1] } }); await mp.goto(base); await mp.waitForSelector('svg[data-machine]', { state: 'attached' }); await mp.waitForTimeout(1500);
+      var own = await mp.evaluate(MACHINE_TEXT, WIDEST);
+      await mp.addStyleTag({ content: '.pwr-board-stage * { font-family: Menlo, "DejaVu Sans Mono", monospace !important; }' });
+      var men = await mp.evaluate(MACHINE_TEXT, WIDEST); await mp.close();
+      Object.keys(WIDEST).forEach(function (m) {
+        var b = own[m].bad.concat(men[m].bad.map(function (x) { return 'Menlo: ' + x; }));
+        ck(mv.join('x') + '  ' + m + ': at their widest, its readings clear every caption, unit and card, in Menlo too', !b.length && own[m].read >= 2, b.slice(0, 6).join(' | ') || own[m].read + ' texts');
+      });
     }
     /* the arcade board hands its condenser a fixed level: a scale there would read a number no plant made */
     var ar = await browser.newPage(); await ar.goto(base.replace(/ui\/shell.*/, 'ui/arcade.html?channel=preview&dev=1&nohowto=1')); await ar.waitForSelector('[data-role="hotwell-water"]', { state: 'attached' }); await ar.waitForTimeout(1200);

@@ -5572,7 +5572,7 @@
       imrqvzbd9hd: { props: { mirror: true, left: 1285, top: 445, width: 60, height: 60 } },
       ims2k3q7ehq: { props: { top: 575 } },                                     // the letdown tee, on the suction run
       ims3x01kvp4: { props: { left: 874, nudge: false } },                      // the tee under the charging pump (x 882)
-      imrmsjta95r: { props: machine('Volume Control Tank', ''), ports: { ptmrqtdq8ikl: { off: 47 } } },                    // and the riser under that
+      imrmsjta95r: { props: machine('Volume Control Tank', 'VOL CONTROL TANK'), ports: { ptmrqtdq8ikl: { off: 47 } } },                    // and the riser under that
       imrqrnclhn: { props: machine('Condensate Polisher', '', { beds: [60, 103] }), ports: { ptmrqteexd9e: { off: 91 }, ptmrqted2hiw: { off: 39 } } },   // the polisher's inlet, under the condensate pump's outlet
       // the RCP's card and its buttons, 10 px down with the pump
       imrsjyqoq6t: { props: { top: 555 } },
@@ -5748,8 +5748,8 @@
       ims31ngjkf8: { props: { left: 1026 } },   // STEAM flow, 4 px right of its place in the tile: "1000" began 1.7 px inside the box, left of its own STEAM caption
       ims5gprvl7n: { props: { left: 930 } },    // HTR PWR 925 -> 930: its "%" onto PZR SPRAY's and PZR TEMP's right edge
       reactorVessel: { props: { top: 374 } },   // 375 - 1: hot-out 536 and cold-in 576 each sat 1 px under their tees (535, 575)
-      ims2k81zwi8: { props: machine('AFW Pumps', 'AFW'), ports: { ptmrqtdx1sos: { off: 38 } } },
-      ims3vqox0fc: { props: machine('Refueling Water Tank', 'ECCS'), ports: { ptms3x17rrim: { off: 52 } /* under the ECCS pump's shaft */, ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
+      ims2k81zwi8: { props: machine('AFW Pumps', 'AFW'), ports: { ptmrqtdx1sos: { off: 48 } } },
+      ims3vqox0fc: { props: machine('Refueling Water Tank', 'ECCS TANK'), ports: { ptms3x17rrim: { off: 52 } /* under the ECCS pump's shaft */, ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
     }
   };
   /* WHERE EVERYTHING ON A CARD SITS (owner, 2026-12-22, the card mock-ups). ONE table, applied after DOC_PATCHES, and it
@@ -5853,12 +5853,13 @@
     ims3w61jjbi: read(804, 767, 'r', 12, { unitSize: 9 }),
     // imrmsjta95r
     imrmsjta95r: plant(835, 680, 205, 105, 'P'),
-    imsgti5l6ib: small(896, 700),
-    imsgti1p0rm: read(1010, 699, 'r', 14, { unitSlot: 20 }),
-    imsgti5glbn: small(896, 720),
-    imsgti0gnpf: read(1010, 719, 'r', 14, { unitSlot: 20 }),
-    bdSealInjectionLabel: small(896, 740),
-    bdSealInjection: read(1010, 739, 'r', 14, { unitSlot: 20 }),
+    // rows 16 to 17.5 px apart and 12 px digits: the CHARGING HIGH alarm draws a box round its reading, with HI in front
+    imsgti5l6ib: small(893, 711, 11),
+    imsgti1p0rm: read(1014, 711, 'r', 12, { unitSlot: 18 }),
+    imsgti5glbn: small(893, 728.5, 11),
+    imsgti0gnpf: read(1014, 728.5, 'r', 12, { unitSlot: 18 }),
+    bdSealInjectionLabel: small(893, 744.5, 11),
+    bdSealInjection: read(1014, 744.5, 'r', 12, { unitSlot: 18 }),
     /* RHR / ECCS / CHARGING / LETDOWN, L-shaped: the corner under CHARGING and LETDOWN is CONTAINMENT's. The charging demand box
      * stood in that corner (it shows in MANUAL only), so it takes COOLDOWN RATE's place under ECCS, and COOLDOWN RATE, an RHR
      * reading, takes RHR's empty third row. */
@@ -5939,16 +5940,17 @@
     bdAdvSp: box(1352, 503, 88, { labelAt: [0,-18,'cap'] }),
     bdAdvMan: key(1352, 543, 36, 22),
     bdAdvPct: read(1441, 545, 'r', 15, { unitSlot: 8 }),
-    // AFW
-    ims2k81zwi8: plant(1102, 485, 100, 106, 'S'),
-    imrmsti6p7h: small(1109, 554, 11),
-    imrmstovyli: read(1197, 553, 'r', 14, { unitSlot: 19, unit: 'gpm' }),
-    imrmstve93r: small(1109, 572, 11),
-    imrmsu1bl4r: read(1197, 571, 'r', 14, { unitSlot: 19 }),
+    // AFW: "1204 psi" printed over DISCG, so the panel is 10 px wider to the left and the readings are 13 px
+    ims2k81zwi8: plant(1092, 485, 110, 106, 'S'),
+    imrmsti6p7h: small(1099, 554, 11),
+    imrmstovyli: read(1199, 554, 'r', 13, { unitSlot: 19, unit: 'gpm' }),
+    imrmstve93r: small(1099, 572, 11),
+    imrmsu1bl4r: read(1199, 572, 'r', 13, { unitSlot: 19 }),
     // on the diagram, not re-laid out: the tint only
     imsgt7mfbq1: { loop: 'P', surface: 'card' }, imrsjyqoq6t: { loop: 'P', surface: 'card' },
     imrqrnclhn: plant(1206, 510, 138, 87, 'S'),
-    imrqrnzbm6h: small(1208, 574, 11), imrqro8k68f: small(1285, 574, 11), imrqrouhrdr: read(1275, 587, 'c', 12),
+    // three lines under the vessels; side by side the two words ran together and reached the ATMOS DUMP card
+    imrqrnzbm6h: mix(small(1275, 564, 11), { anchor: 'c' }), imrqro8k68f: mix(small(1275, 575, 11), { anchor: 'c' }), imrqrouhrdr: read(1278, 587, 'c', 11),
     imsgt8to27x: { loop: 'S', surface: 'card' }
   };
   /* the driver's own tiles join the document after docPatches ran, so they take their places here */
