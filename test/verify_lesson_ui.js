@@ -26,6 +26,7 @@ const INJECT = {
 /* the ones a page script cannot reach: one line of the source changed, in a tree of links */
 const APP = 'ui/app.js', VIEW = 'ui/lesson_view.js', PATCH = {
   double: [VIEW, 'if (e.detail > 1 || now - keyAt < GUARD_MS) return;', ''],
+  quick: [VIEW, 'keyAt = -1e9; return; }', 'return; }'],
   held: [VIEW, "if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault();", ''],
   stays5: [APP, "if (slow) cmd({ action: 'set_speed', value: 1 });", ''],
   unseen: [APP, "lessonStop();   // from the Manual", '// from the Manual'],
@@ -136,7 +137,8 @@ async function play(b, W, H, keys) {
   await hit('hot'); await see();
   ck('the right pipe: the line has the board\'s two numbers' + at, Math.abs(num(/leaves at (\d+)/) - s.thot) <= 1 && Math.abs(num(/back at (\d+)/) - s.tcold) <= 1, s.line + ' / board ' + s.thot + ' ' + s.tcold);
   ck('...the outlines are gone and the key says Go on' + at, !s.hits.length && s.key === 'Go on', s.hits.length + ' ' + s.key);
-  await go(); await see();
+  await p.waitForTimeout(100); await press('#lessonKey', 'Go on'); await see();   // well inside the half second
+  ck('step 1: a quick Go on after the right answer is taken' + at, s.step === 'power' || s.hits.length > 0, s.step + ' ' + s.key);
   /* steps 2 and 3 */
   await hit('condenser'); await see(); ck('step 2, wrong part: told why' + at, /second/.test(s.line), s.line);
   await hit('turbine'); await see();

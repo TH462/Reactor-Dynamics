@@ -53,8 +53,7 @@ not what the simulator is about.
   steam-generator behavior; and a complete balance of plant from the core through the
   turbine to the grid.
 - **Guided training** — step-by-step walkthroughs (heatup, startup, power changes, shutdown,
-  cooldown), short lessons with an instructor, and a Three Mile Island scenario set during the
-  night shift of March 28, 1979.
+  cooldown) and a Three Mile Island scenario set during the night shift of March 28, 1979.
 - **Commercial-format operator manuals** built into the simulator's Training tab.
 - **Break it on purpose** — inject stuck valves, failed sensors, and pump trips, then work out
   what the plant is actually doing from the couplings that still hold.
