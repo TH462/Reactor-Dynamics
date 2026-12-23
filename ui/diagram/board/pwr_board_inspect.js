@@ -689,7 +689,8 @@
       'Motor-operated valve in series with the accumulator check valves. Normally open.',
       'Shut it before deliberately depressurizing below the check-valve setpoint on a normal cooldown, ' +
       'or the tanks will dump into a plant that does not need them. A shut valve blocks discharge at ' +
-      'any pressure.', CI, '11.1'),
+      'any pressure. The Three Mile Island scenario starts with it open. In 1979 the crew shut it during ' +
+      'the first hour or so of the accident; the reports do not settle the exact time.', CI, '11.1'),
 
     ims3xf18pk8: e('RHR',
       'Residual heat removal — the shutdown cooling path. An alignment, not a separate pump.',

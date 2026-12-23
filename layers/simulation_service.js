@@ -483,7 +483,7 @@
   function renumberDone(done, def, savedRev) {
     var L = def && def.list, cur = (L && L.rev) || 1, map = L && L.renumber && L.renumber[savedRev || 1];
     if ((savedRev || 1) === cur || !map) return done;
-    return done.map(function (i) { return map[i] == null ? i : map[i]; });
+    return done.map(function (i) { return map[i] === undefined ? i : map[i]; }).filter(function (i) { return i !== null; });   // null: the row is gone
   }
   SimulationService.prototype._startDef = function (id, plantId) {
     var all = RD.FREE_PLAY_STARTS, d = all && Object.prototype.hasOwnProperty.call(all, id) ? all[id] : null;
@@ -524,6 +524,7 @@
     var x = (src || {})[c.p];
     return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v;
   }
+  RD.startCondMet = startCondMet;   // ui/app.js: a cued row's card lights only once its reading is there (`cue`)
   /* THE VERDICT *(layman pass 2026-12-15, Three Mile Island: "The ending gives no verdict")*: `list.verdict` is
    * `{ after: <row id>, cases: [{ if: <condition>, text }, ..., { text }] }`. Once the row with that `done.id` is checked, the
    * first case whose `if` holds (or that has none) replaces the list's `end` line; null before. Read by ui/app.js. */

@@ -23,7 +23,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return { names: [].map.call(m.querySelectorAll('.mp-cat-t'), function (e) { return e.firstChild.textContent; }).join(),
                ch: RD.Flags.channel ? RD.Flags.channel() : '?',
                badges: b.map(function (e) { var r = e.closest('[data-mmode]'); return (r ? r.getAttribute('data-mmode') : '?') + ' ' + getComputedStyle(e).backgroundColor; }).join() }; });
-    ck(T + 'the public menu lists Free Play, Scenarios, Walkthroughs, Lessons', menu.names === 'Free Play,Scenarios,Walkthroughs,Lessons' && menu.ch === 'public', JSON.stringify(menu));
+    /* Lessons went to preview on 2026-12-23 (046c2721), so the public menu lists it only once `openers` is public again */
+    var lsn = await p.evaluate(function () { return RD.Flags.entry('openers').stage === 'public'; });
+    ck(T + 'the public menu lists Free Play, Scenarios, Walkthroughs, and Lessons only when public', menu.names === 'Free Play,Scenarios,Walkthroughs' + (lsn ? ',Lessons' : '') && menu.ch === 'public', JSON.stringify(menu));
     ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(47, 107, 74)', menu.badges);
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '.png') });
     await p.click('[data-mmode="free"]');
@@ -58,7 +60,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
     ck(T + 'the eight steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,10,11,12,13,14' && /^ECCS off damaged the fuel\.[\s\S]*save the core\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,10,11,12,13,14,15,16,17' && /^ECCS off damaged the fuel\.[\s\S]*save the core; then do the last two steps\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -110,7 +112,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"): with the RCP ON row checked, the end line becomes the
      * result (RD.startVerdict; the fuel is intact this early, so the saved case), and the list still fits. Drawn from one hand-made
      * snapshot on a paused clock (the service re-grades `done` on every snapshot), then a real one. INJECTION: drop the verdict lines in app.js renderStartList -> red. */
-    await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([14]); s._broadcast(sn); });
+    await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([17]); s._broadcast(sn); });
     await p.waitForTimeout(400);
     var vtxt = await text('.sl-end'), vf = await fit();
     ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
@@ -271,6 +273,36 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'no page errors', !errs.length, errs[0]);
     await p.close();
   }
+  /* THE CORE SAVED (#972, 2026-12-23): AFW at 8 min, block valve and ECCS START at 1 h 40 min. "The core uncovers" / "The fuel is damaged" never
+   * check, and stood as the current row, so no later step lit its card; the crew's four steps are for a damaged core (`only`). Each step of
+   * the player's lights its own card in turn, and STOP only once both tiles read what the row says (`cue`).
+   * INJECT=stuck: the old "first unchecked row" -> red. INJECT=early: `cue` ignored -> red. INJECT=crew: `only` ignored -> red. */
+  var INJ = process.env.INJECT, sp = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  if (INJ) await sp.route('**/ui/app.js*', async function (r) { var t = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'), n = t.length;
+    t = INJ === 'stuck' ? t.replace('&& !pastE(k)) { curN', ') { curN') : INJ === 'early' ? t.replace('r[3].cue && ![]', 'false && ![]') : t.replace('if (o && o.only &&', 'if (false && o.only &&');
+    if (t.length === n) throw new Error('injection anchor lost'); r.fulfill({ contentType: 'application/javascript', body: t }); });
+  await sp.goto(URL); await sp.waitForSelector('#mainMenuBtn');
+  await sp.evaluate(function (ic) { var s = RD.__dev.service(); s.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: ic }); }, 'three_mile_island');
+  await sp.waitForTimeout(500); if (await sp.isVisible('#missionOverlay')) await sp.click('#missionClose');
+  await sp.click('[data-tab="instructor"]').catch(function () {}); await sp.waitForSelector('[data-sl-start]'); await sp.click('[data-sl-start]');
+  var seen = [];
+  var go = async function (min, cmds) {
+    await sp.evaluate(function (a) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
+      a[1].forEach(function (c) { s.handleCommand(c); }); while (s.simTime < a[0] * 60 + 5) s.advanceCycles(1); s._broadcast(s.assembleSnapshot()); }, [min, cmds]);
+    await sp.waitForTimeout(500);
+    var o = await sp.evaluate(function () { var s = RD.__dev.service(), z = s.assembleSnapshot(), c = document.querySelector('.sl-cur');
+      var on = [].slice.call(document.querySelectorAll('.ckl-glow')), want = function (l) { var e = RD.PwrBoard.controlCard(l); return !!e && on.length === 1 && on[0] === e; };
+      return { min: Math.round((s.simTime - 5) / 60), row: c ? +c.getAttribute('data-sl-row') : -1, lit: on.length, afw: want('AFW — Block Valve'), blk: want('PORV Block Valve'), eccs: want('ECCS — Start') || want('ECCS — Stop'), rcp: want('RCP — On'),
+               sub: Math.round(z.instruments.subcooling_margin * 1.8), hurt: z.true_state.fuel_damaged, verdict: (document.querySelector('.sl-verdict') || {}).textContent || '' }; });
+    seen.push(o); return o; };
+  var c1 = await go(8, []), c2 = await go(9, [{ action: 'set_afw_block', open: true }]), c3 = await go(73, [{ action: 'set_hpi', active: false }]),
+      c4 = await go(100, [{ action: 'set_rcp', running: false }]), c5 = await go(100.2, [{ action: 'close_block_valve' }]), c6 = await go(102, [{ action: 'set_hpi', active: true }]);
+  var c7 = c6; for (var m = 130; m <= 160 && !(c7.sub >= 51); m++) c7 = await go(m, []);
+  var c8 = await go(c7.min + 1, [{ action: 'set_hpi', active: false }]), c9 = await go(c7.min + 2, [{ action: 'set_rcp', running: true }]);
+  ck('a saved core: AFW, ECCS STOP, RCP OFF light their cards in turn', c1.row === 4 && c1.afw && c2.row === 5 && c2.eccs && c3.row === 7 && c3.rcp, JSON.stringify([c1, c2, c3]));
+  ck('...after the block valve, START lights ECCS though the core was never damaged', c5.row === 11 && c5.eccs && !c5.hurt, JSON.stringify(c5));
+  ck('...then the list goes to the last two steps, and STOP stays dark until SUBCOOLING MARGIN and PRESSURIZER LEVEL say so', c6.row === 16 && c6.lit === 0 && c7.row === 16 && c7.eccs && c7.sub >= 50, JSON.stringify([c6, c7]));
+  ck('...then RCP ON lights its card, and the verdict says the fuel was never damaged', c8.row === 17 && c8.rcp && c9.row === -1 && c9.lit === 0 && /never damaged/.test(c9.verdict), JSON.stringify([c8, c9]));
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

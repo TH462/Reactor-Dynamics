@@ -30,6 +30,18 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Three Mile Island follows the 1979 order to the end** (owner, 2026-12-23). After ECCS START at 3 h 20 min: STOP when the pressurizer
+  reads full, START again when the loop is still boiling, open the block valve at 7 h 30 min, shut it at 13 h 30 min, STOP on SUBCOOLING
+  MARGIN and PRESSURIZER LEVEL together, RCP ON. The STOP at 75 % inventory and the heater and letdown row are gone; the pump now restarts
+  without cavitating. A core saved by 1 h 40 min goes straight to the last two steps. A step cued on a reading lights its card only once the
+  reading is there, and an event that can no longer happen no longer keeps later steps dark. Older saves renumber (list rev 4).
+- **The accumulator valve starts open in Three Mile Island** (owner, 2026-12-23): the operators' interviews say it was shut during the
+  accident, not before. The tanks never discharge on the list's route.
+- **The time warp frame goes round the plant diagram, on all four sides** (owner, 2026-12-23: "only visible on the top"). On a computer
+  that draws without a graphics card the still frame was drawn along the top edge only, to save drawing. All four sides cost nothing
+  measurable there: 9.8 redraws a second with and without the frame at 2391x1293 (software drawing, 60x). `verify_warp_frame` 55 to 69 checks.
+- **The clock stands at the top of the side panel** (owner, 2026-12-23), with Play beside it and the speed buttons under it; the logo and
+  the tool row are below. The phone layout is unchanged. `verify_panel_ui` 34 to 36 checks.
 - **Less strobing on a computer that draws without a graphics card** (owner, 2026-12-23: the strip chart, the Instructor and the
   vital strip). One flashing alarm made the browser redraw the whole window 60 times a second over 34 layers, and each valve
   stroke added more. Measured with software drawing at 2391x1293: 11 redraws a second and 2 layers now. On such a computer alarm
