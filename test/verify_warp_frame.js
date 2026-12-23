@@ -47,6 +47,7 @@ var INJECTS = {
   rewound:  { file: A, from: 'if (back) { warpRun = null; warpEnd = null; RD.WarpFrame.set(0); }', to: '' },
   wide:     { file: A, from: '* 1.03 <= room', to: '* 0 <= room' },
   chatter:  { file: A, from: "say = 'Time warp ' + rate + '×';", to: 'say = forms[0];' },
+  staleover: { file: A, from: 'cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }', to: '}' },
   arcade:   { file: AR, from: 'if (RD.WarpFrame) RD.WarpFrame.set(run ? acc : 0);', to: '' }
 };
 var J = INJ ? INJECTS[INJ] : null;
@@ -326,6 +327,18 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
       return go(1, 200).then(function (a) { return go(60, 400).then(function (b) { return go(0, 200).then(function (c) { return go(10, 400).then(function (d) { return go(1, 1500).then(function (e) { return [a, b, c, d, e]; }); }); }); }); });
     });
     ck('arcade board: the same frame at 10× and 60×, none at 1× or paused', ar.join('|') === ['', WANT[60], '', WANT[10], ''].join('|'), ar); await page.close();
+
+    /* a speed pressed before a Rewind does not hold the clock after it (2026-12-22, chained layman S-3: 19 plant-minutes at 10×) */
+    ctx = await open(); await play([step([Object.assign({}, P2400, { wait_speed: 5 })]), step([Object.assign({}, P2400, { wait_speed: 10 }), Object.assign({}, P2400, { wait_speed: 60 })], { accs_ordered: true })]);
+    var toB = async function () {   // step 1 done, then step 2's first row: the speed at its 10× row, and at its 60× row
+      await until(function (q) { return q.rate === 5; }, 6000); await page.evaluate(function () { window.__w.meet(0); }); await cont();
+      var x = await until(function (q) { return q.rate === 10; }, 6000); await page.evaluate(function () { window.__w.meet(0); });
+      return [x.rate, (await until(function (q) { return q.rate === 60; }, 6000)).rate]; };
+    var w1 = await toB(); await press(5); await press(60); await wait(300);
+    var w2 = await page.evaluate(function () { var b = document.querySelector('[data-wt-rewind]'); if (!b || b.disabled) return 'no rewind'; b.click(); return 'ok'; }); await wait(400);
+    var w3 = await toB();
+    ck('a speed pressed before a Rewind: the walkthrough sets the step\'s speeds again after it', w1.join() === '10,60' && w2 === 'ok' && w3.join() === '10,60', [w1, w2, w3]);
+    await ctx.close();
 
     /* ================ shipped content: pwr_cooldown step 1, played with the BORON box */
     ctx = await open(); await page.evaluate(function () { window.__w.svc().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_cooldown' }); }); await wait(2600);

@@ -29,6 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-22-develop-i (lane/cool11: Shutdown Part 3 step 11 on a plant with decay heat)
+
+- **The walkthrough's number was wrong, not the RHR.** MEASURED full stack, seed 42, heat balance at step 11 (HX SPLIT 11 %, MW): from Part 1, core 2.89 → 2.30 over
+  7.3 plant-h, RHR 2.31, steam generator still taking 0.6 → 0; stranded at 339.9 °F (171.1 °C), 528 psia (3.64 MPa). Own start: core 0.03, RHR 2.07 at 306 °F (152 °C).
+  RHR fully open removes 20.9 MW at 340 °F; its 150.4 kW/K is the WTSM 5.1 (ML11223A219) design point and stays.
+- **The trap: a chain that reaches a leg is not the player's chain.** `chain:chain` goes cold → 100 % → cold in 16 plant-h and arrives at RHR cut-in with 0.28 MW
+  of decay heat (this tree's ladder fills only while the core runs), so it passed at 11 %. `chain:down` starts at the full-power equilibrium.
+- Steering, `chain:down`, raise 5 / lower 3 / every 10 plant-min: 11 → 46 %, 152 plant-min, tile peak −86 °F/hr, worst hour 74.4 °F, no relief lift. Seeds 7, 123 the same.
+  Wrong readers: every 5 min −85; raise by 10, −110 with the alarm, worst hour 87.8 °F, completes; read every 30 min, 200 plant-min, 3 relief lifts at 412 psia, completes.
+- Without 11e/11f (spray under 200 psi at 300 °F) pressure reaches 415–419 psia (2.86–2.89 MPa) and the cold overpressure relief lifts 8 to 15 times.
+- Lingering after the leg, 20 plant-h: pressure peaks 384 psia from Part 1, 414 psia on its own start (one relief lift at 2.1 plant-h, as before).
+
 ## Session log — 2026-12-22-develop-h (lane/words2, #969: the first-time player's defects)
 
 - **Raise power 4's swing is the dilution, not the tap rule; fewer taps and longer waits make it worse.** MEASURED, typical route, seeds 42 / 7, ΔREF from the 15 MW row's opening to its tick, then the 30 MW stage:

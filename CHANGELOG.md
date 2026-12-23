@@ -32,6 +32,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc28] — 2026-12-22
 
+- **Shutdown Part 3 step 11 is steered by COOLDOWN RATE** (first-time-player pass, 2026-12-22): a plant arriving from Part 1 makes 2.9 MW of decay
+  heat, a fixed HX SPLIT 11 % removes 2.3 MW, and the step never finished. New rows: steer the split between -50 and -90 °F/hr, and one more spell
+  of spray at 300 °F. Physics unchanged. New gate route `chain:down`. A Rewind also drops a speed the player pressed before it.
 - **The board's major components are redrawn** (owner, 2026-12-22): vessel, steam generator, pressurizer, turbine set, condenser, pumps, valves,
   cooling tower. Four staggered rod drives (control, shutdown, control, shutdown): a drawing only, the plant has ONE control bank. New
   `true_state` fields let the vessel drain below the core and carry a froth layer; nothing in the plant reads them back.
