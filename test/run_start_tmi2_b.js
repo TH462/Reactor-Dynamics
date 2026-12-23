@@ -1,6 +1,6 @@
 /* run_start_tmi2_b.js — the "Three Mile Island" list's SIDE ROUTES (#972, 2026-12-23), FULL STACK. A player who does what the current step says
  * must reach an end on every branch. The follower below reads the list as ui/app.js draws it (the first unchecked row whose `only` holds; its
- * card lit by `cue`) and presses that card. run_start_tmi2.js rides the listed route; these two are the ones that had none:
+ * card lit by `cue`) and presses that card. run_start_tmi2.js rides the listed route; these are the ones that had none:
  *   A. the block valve opened at 3 h 56 min and shut at 4 h by hand: the pump start drops the level under 17 %, letdown shuts, the pressurizer fills
  *      (225 safety lifts in ten hours before the LETDOWN step; whether letdown shuts turns on a level point, so the LETDOWN press is gated by run_start_tmi2);
  *   B. ECCS STOP late and ten minutes between presses: cold water over trapped gas (23 safety lifts by 16 h before the early RCP step).
@@ -66,5 +66,9 @@ var A = ride(42, 60, [[480, 'stop'], [14160, 'vent'], [14400, 'block']]);
 ck('block valve opened and shut at 4 h: the list asks for it again and ends stable', stable(A) && A.rows.indexOf(14) >= 0, txt(A));
 var B = ride(7, 600, []);
 ck('ten minutes between presses: cold water over the gas asks for the pump before the valve is shut, and the list ends stable', stable(B) && B.rows.indexOf(15) >= 0 && B.rows.indexOf(15) < B.rows.indexOf(16), txt(B));
+/* C. RCP ON pressed at 5 h, before the list asks: the pump holds 37 degF of margin at 1,378 psi, and the block valve's card waited for a margin near 0 that never came
+ *    (dark to 25 h, seed 42). INJECTION: `pump_running` dropped from the open row's cue -> red (end never). */
+var C = ride(42, 60, [[18000, 'on']]), v7 = +((/(?:^|, )14 at ([\d.]+)/.exec(C.log) || [])[1]);
+ck('RCP ON pressed at 5 h: the block valve step still comes due at 7 h 30 min, and the list ends stable', stable(C) && v7 >= 450 && v7 <= 452, txt(C));
 console.log('\n' + pass + ' checks, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
