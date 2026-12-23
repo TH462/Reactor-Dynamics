@@ -1616,6 +1616,7 @@
   // Does the packed manual for the active plant carry this document? Only the PWR
   // manual set is written, so the citation link has to be conditional.
   function manualDoc(id) {
+    if (!RD.MANUAL_MD) return ui.plant === 'pwr';   // not loaded yet (#935): run_inspect proves the ids asked for here are in the pack
     var mm = (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant];
     return !!(mm && (mm.docs || []).some(function (d) { return d.id === id; }));
   }
@@ -2810,6 +2811,8 @@
       try {
         if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
         renderNow(snap);
+        if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
+        instrLogLayer();
       } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
     });
   }
@@ -2820,11 +2823,24 @@
    * the raster, not the script, is the bottleneck -- and the held-back time sits idle. MEASURED, same profile, 60x:
    * budget 40 -> 20.9x at 4.03 frames/s, 60 -> 31.6x at 3.78, 80 -> 40.6x at 3.78. So in paint mode PLAY gets WARP's 70.
    * A machine that never latches paint mode keeps 40. */
-  var PAINT_MODE_STEP_BUDGET_MS = 70;
+  /* THE INSTRUCTOR'S TEXT IS A SCROLLER, AND A SCROLLER IS ITS OWN COMPOSITOR LAYER (530x1031 at 2391x1293), blanked apart from the rest
+   * of the page when a software-drawn page runs short of tile memory (#972; std_pipe's enterPaint has the numbers). While its text
+   * fits there is nothing to scroll, so in paint mode it is not a scroller. */
+  function instrLogLayer() {
+    var log = $('instrLog');
+    if (!window.StdPipe || !StdPipe.flowMode || StdPipe.flowMode() !== 'paint') { if (log && log.classList.contains('instr-fits')) log.classList.remove('instr-fits'); return; }
+    if (log) log.classList.toggle('instr-fits', log.scrollHeight <= log.clientHeight + 1);
+  }
+  var PAINT_MODE_STEP_BUDGET_MS = 70, _budgetWas = null;
   function paintModeBudget() {
     if (!service || !service.configurePacing || !service.pacing || !window.StdPipe || !StdPipe.flowMode) return;
-    if (StdPipe.flowMode() === 'paint' && service.pacing.stepBudgetMs > 0 && service.pacing.stepBudgetMs < PAINT_MODE_STEP_BUDGET_MS)
-      service.configurePacing({ stepBudgetMs: PAINT_MODE_STEP_BUDGET_MS });
+    var b = service.pacing.stepBudgetMs;
+    if (StdPipe.flowMode() === 'paint') {
+      if (b > 0 && b < PAINT_MODE_STEP_BUDGET_MS) { _budgetWas = { service: service, ms: b }; service.configurePacing({ stepBudgetMs: PAINT_MODE_STEP_BUDGET_MS }); }
+    } else if (_budgetWas) {   // the clock came back (std_pipe leavePaint): so does the time held for input and paint
+      if (_budgetWas.service === service && b === PAINT_MODE_STEP_BUDGET_MS) service.configurePacing({ stepBudgetMs: _budgetWas.ms });
+      _budgetWas = null;
+    }
   }
   function renderNow(s) {
     // `rawIns` used to mean "captured BEFORE display damping". There is no damping
@@ -3293,7 +3309,10 @@
     });
     var cap = Math.max(1, Math.min(ALARM_COLS_MAX, Math.floor(((stacked ? stack.clientWidth : (avail - 8) * ALARM_SHARE) - 10 + ALARM_COL_GAP) /
       (ALARM_COL_W + ALARM_COL_GAP))));
-    if (!tiles.length) { alarmNeed = 1; settleAlarmCols(panel, cap, stacked); return; }
+    /* A LESSON HOLDS THE PANEL AT ITS FULL WIDTH from its first step to its end: an alarm that opened the second column in the middle
+     * of a wait moved the chart and the panel under the player (GitHub's run of rc30: wider fonts wrap more names, so it came sooner). */
+    var least = lessonOn() && !stacked ? cap : 1;
+    if (!tiles.length) { alarmNeed = least; settleAlarmCols(panel, cap, stacked); return; }
     // Heights are taken with every tile in one column of the real width: a name wraps rather than being cut.
     var probe = document.createElement('div');
     probe.className = 'alarm-col alarm-probe';
@@ -3306,7 +3325,7 @@
       if (y && y + hs[i] > H) { cols.push([]); y = 0; }
       cols[cols.length - 1].push(t); y += hs[i] + ALARM_TILE_GAP;
     });
-    alarmNeed = Math.min(cap, cols.length);
+    alarmNeed = Math.max(least, Math.min(cap, cols.length));
     while (cols.length > cap) { var rest = cols.pop(); cols[cols.length - 1] = cols[cols.length - 1].concat(rest); }
     stack.innerHTML = '';
     cols.forEach(function (c) {
@@ -3540,7 +3559,7 @@
     // the same `cklActiveStep` truth `syncCklAutoSpeed` gates on, so the two can never disagree
     // about whether one is running. Hidden in free play, missions, and after the last step.
     var wpRow = $('cklWarpPrefRow');
-    if (wpRow) wpRow.hidden = !actv;
+    if (wpRow) { wpRow.hidden = !actv && !lessonOn(); wpRow.title = 'The ' + (lessonOn() ? 'lesson' : 'walkthrough') + ' sets the time warp'; }
     /* EVERY DROP STATES ITS OWN REASON, not just the held-at-real-time one (2026-09-15 layman
      * pass, #653). This branch read `warpNote.reason === 'hold'` and fell through for the other
      * reasons — alarm, scram and failure (and, until 2026-09-17, step) — printing the step's
@@ -3718,6 +3737,7 @@
       var shown = Math.abs(ratio - 1) <= 0.02 ? req
         : (_shownRate && _shownReq === req && Math.abs(ach / _shownRate - 1) <= 0.03 ? _shownRate : ach);
       _shownRate = shown; _shownReq = req;
+      if (shown > req) shown = req;   // never faster than the speed set: the tab says the same number
       _badgeRate = shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown);
       text = 'actual ' + _badgeRate.toLocaleString() + '×';
     }
@@ -4049,11 +4069,14 @@
    * is now a one-line CONFIRM when the plant is not fresh (SimulationService.isFreshPlant); a fresh
    * plant starts at once. `openerConfirm` is the id awaiting that confirm. */
   var openerConfirm = null;
+  /* THE OLD LESSON IS OFFERED NOWHERE (owner, 2026-12-23: "scrap the old lessons completely"). Its file stays loaded because a
+   * save made inside it must still open, and the chat, dimming and trend gates drive those through it: `?opener=1`. */
+  function openerDoor() { return /[?&]opener=1/.test(location.search || ''); }
   function openerFor() {
     /* The Simplified PWR (#950 critic H2): the openers are authored on the full plant's board and
      * lineup, so none is offered there. Keyed on the profile, not on freePlayOnly — the full PWR
      * wears freePlayOnly too and keeps its opener. */
-    if (!flagOn('openers') || !service || engSimp()) return null;
+    if (!openerDoor() || !flagOn('openers') || !service || engSimp()) return null;
     var all = RD.OPENERS || {};
     for (var k in all) {
       var o = all[k];
@@ -4144,7 +4167,7 @@
         '<p class="sl-legend">Underlined steps are yours. The rest happens by itself.</p>' +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
-            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + slTimeHtml(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
+            return '<tr data-sl-row="' + rowN++ + '" tabindex="0"><td class="sl-time">' + slTimeHtml(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
           }).join('') + '</table>';
         }).join('') + (list.end ? '<p class="sl-end">' + mesc(list.end) + '</p>' : '') + '</div>';
     }
@@ -4215,21 +4238,31 @@
     fitStartList(cur.querySelector('.start-list'));
     if (curN !== startUi.cur) { startUi.cur = curN; startCurGlow(true); } else startCurGlow(false);
   }
-  /* The current row's board glow: the same steady cyan halo a pointed-at row draws (.ckl-glow), standing while it
-   * is current. Pointing at another row replaces it; leaving the rows brings it back (startRowGlow). Re-applied when
-   * the board has re-drawn a tile out from under it. `startListGone` takes it back when the list leaves the tab. */
-  function startCurHl() {
+  /* WHAT LIGHTS BY ITSELF *(OWNER, 2026-12-23: "in the scenerios, dont have it automatically highlight the things that are happeneing.
+   * just leave it so that hovering over a step highlights. instead have it highlight the card that requires user action. For example
+   * highlight the ECCS card but not the full invintory card it sits on.")*: nothing, unless the current row asks the player to act (`act`).
+   * Then the smallest card that holds that row's control, which is the first label in its `hl` (the rest are readings to watch;
+   * verify_start_slb holds every action row to that); a control on no card, a valve on its pipe, lights itself. Same cyan halo as a pointed-at
+   * row; pointing at a row replaces it, leaving the rows brings it back (startRowGlow). A row that asks for a press only in one case
+   * (`act_if: { p, hl }`) lights that control while the plant is in that case (`p`, a published true-or-false state). Re-applied when the board has re-drawn a tile out
+   * from under it. `startListGone` takes it back when the list leaves the tab. */
+  function startCurControl() {
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
     var r = all[startUi.cur];
-    return (r && r[3] && r[3].hl) || [];
+    var o = r && r[3], c = o && o.act_if;
+    if (c) return latest && latest.true_state && latest.true_state[c.p] === true ? c.hl : null;
+    return (o && o.act && o.hl && o.hl[0]) || null;
   }
   function startCurGlow(force) {
     if (startUi.lit >= 0) return;   // a pointed-at row owns the glow until the pointer leaves the rows
-    if (startUi.cur < 0) { if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; } return; }
+    var lab = startUi.cur < 0 ? null : startCurControl();
+    if (!lab) { if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; } return; }
     if (!force && startUi.curEls.length && startUi.curEls.every(function (e) { return e.isConnected && e.classList.contains('ckl-glow'); })) return;
-    glowLabels(startCurHl());
-    startUi.curEls = [].slice.call(document.querySelectorAll('.ckl-glow'));
+    clearHoverGlow();
+    var el = RD.PwrBoard && RD.PwrBoard.controlCard ? RD.PwrBoard.controlCard(lab) : null;
+    if (el) el.classList.add('ckl-glow');
+    startUi.curEls = el ? [el] : [];
   }
   function startListGone() {
     if (startUi.cur < 0 && !startUi.curEls.length) return;
@@ -4253,6 +4286,12 @@
     glowLabels((all[n] && all[n][3] && all[n][3].hl) || []);
   }
   document.addEventListener('mouseover', startRowGlow);
+  /* the same for the keyboard: a row the Tab key reaches lights what it is about, and leaving the rows puts it back */
+  document.addEventListener('focusin', function (e) { if (e.target.closest && e.target.closest('[data-sl-row]')) startRowGlow(e); });
+  document.addEventListener('focusout', function (e) {
+    var to = e.relatedTarget;
+    if (e.target.closest && e.target.closest('[data-sl-row]') && !(to && to.closest && to.closest('[data-sl-row]'))) startRowGlow({ target: document.body });
+  });
   document.documentElement.addEventListener('mouseleave', startRowGlow);   // the pointer left the window: no mouseover follows
   window.addEventListener('resize', function () { fitStartList(document.querySelector('.start-list'), true); });   // paused, nothing else refits it
   /* The list shows whole, with nothing to scroll, whatever font the player's system draws: it clears
@@ -4380,7 +4419,7 @@
     if (t) t.classList.remove('show');
   }
   function coachToastTick(s) {
-    var c = coachOf(s), t = $('coachToast');
+    var c = lessonOn() ? null : coachOf(s), t = $('coachToast');
     if (!c || coachUi.hidden[c.seq]) { if (t) coachToastHide(); return; }
     if (paneVisible('instructor')) { if (t) coachToastHide(); coachUi.toastSeq = c.seq; return; }
     if (c.seq === coachUi.toastSeq) return;      // one toast per event, never a repeat
@@ -4448,6 +4487,7 @@
     // Follow state is derived FROM the snapshot (the Instructor owns it); ui.follow
     // is just a synced mirror. This survives start_follow's internal plant reset,
     // save/load restores, and anything else that broadcasts mid-transition.
+    if (lessonOn()) { if (cklState.key) resetCkl(); setInstrRole('Lesson'); RD.LessonView.render(s); return; }
     var cklRun = $('cklRun');
     var runningCkl = !!(s.instructor && s.instructor.checklist);
     if (!runningCkl && cklState.view === 'run') cklState.view = 'list';
@@ -5521,7 +5561,7 @@
     if (!btn) return;
     var ins = s && s.instructor || {};
     /* the instructor's one free-play predicate (#818 review); opener/scenario are UI-side state */
-    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario ||
+    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario || lessonOn() ||
       /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */
       engSimp();
     /* hidden, it can no longer be where "hand it back to the tools" goes (#950 critic round 2) */
@@ -5939,6 +5979,8 @@
     steam_dump_off_mode:    { bool: 'STEAM DUMP CLOSE lit' },
     eccs_auto_off:          { bool: 'ECCS AUTO dark' },
     eccs_auto_on:           { bool: 'ECCS AUTO lit' },
+    afw_auto_on:            { bool: 'AUX FEED WATER AUTO lit' },
+    afw_auto_off:           { bool: 'AUX FEED WATER STOP lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer
      * from `control_state.boron_adjust` with the tile's own test */
     boron_status_hold:      { bool: 'BORON STATUS reads HOLD' },
@@ -6250,6 +6292,9 @@
    * player watching SOURCE RANGE sit on 7.0e2 saw a dark row and no reason. This prints the count
    * the runtime is keeping (`prog`, InstructorLayer.holdProgress: plant-seconds off the grader's own
    * bag) and says so when it starts again. Unmet rows only; a met row has nothing left to count. */
+  function cklRecapHtml(t) {
+    return t ? '<div class="ckl-complete"><div class="m-note' + (t.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(t) + '</div></div>' : '';
+  }
   /* A ROW'S ACTION LINE. `ask_1m` (pwr_startup 10a, layman chain pass 2 S-3, 2026-10-15) is the ask with the
    * 1/M stop written in as a number: drawn when the runtime has a prediction for the row (`pred_1m`, never
    * re-derived here), with {stop} = prediction minus the row's `reach_1m` margin rounded down and {pred} = the
@@ -6590,6 +6635,10 @@
     if (ck.complete) h += ck.outcome_verified === false
       ? '<div class="ckl-complete-head ckl-complete-warn">⚠ Walkthrough complete, but the board does not match this leg\'s expected finish. Read the board.</div>'
       : '<div class="ckl-complete-head">✓ Walkthrough complete</div>';
+    /* THE CLOSING MESSAGE FOLLOWS THE HEAD LINE, above the kept last step (layman 2026-12-22: it was under the fold on all six legs). A leg
+     * with `ideas` keeps its list and recap below the step: they are too long to go over it. */
+    var recapTop = !!(ck.complete && ck.outcome_verified !== false && !(pr.ideas && pr.ideas.length));
+    if (recapTop) h += cklRecapHtml(cklRouteField(pr, ck, 'outcome'));
     for (var i = 0; i < pr.steps.length; i++) {
       var st = pr.steps[i];
       var done = !!(ck.steps_done && ck.steps_done[i]);
@@ -7149,7 +7198,7 @@
       var outTxt = cklRouteField(pr, ck, 'outcome');   // the recap of the route this run took (#670)
       /* the recap; titled by `.ckl-complete-head` above the kept step (#825 S-3). On a failed guard the recap's claim is
        * withheld here and the warning is the head line's (critic L-4). */
-      if (outTxt && outcomeOk) h += '<div class="ckl-complete"><div class="m-note' + (outTxt.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(outTxt) + '</div></div>';   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
+      if (outcomeOk && !recapTop) h += cklRecapHtml(outTxt);   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
       /* the scroll cue for the recap itself: the one on the kept step's pinned row scrolls away with the step (layman pass 2026-12-10, S-7) */
       h += rateHtml(ck.procedure_id, 'walkthrough', legName(ui.engineKey, pr) || pr.title || ck.procedure_id);   // "Was this clear?" (2026-12-15)
       h += '<div class="ckl-end-cue" aria-hidden="true">▾ scroll for more</div>';
@@ -7871,6 +7920,7 @@
    * ranking itself survives in InstructorLayer.prototype.rankProcedures. A run started from the
    * Manual's 📋 Walkthrough button or a finished card's "Next:" still lands here. */
   function startChecklist(id) {
+    lessonStop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
     var running = latest && latest.instructor && latest.instructor.checklist;
     if (running && running.procedure_id === id) {
       cklState.view = 'run';
@@ -8047,6 +8097,7 @@
   function renderScope(s) {
     var B = scopeBoard();
     if (!B || !B.setScope) return;
+    if (lessonOn()) { cklDimAlarms(false); B.setScope(RD.LessonView.scope()); return; }
     var ins = s && s.instructor;
     var live = !!(ins && ins.scenario_id && !ins.level_complete);
     if (!live) B.clearPointers();
@@ -8339,6 +8390,7 @@
   // `?mmode=` picks a category at open (dev/screenshots/gates); without it every open is the list.
   function urlMenuMode() {
     var m = /[?&]mmode=(free|campaign|scenarios|walkthroughs|lessons|accidents)/.exec(location.search || '');
+    if (m && m[1] === 'lessons' && !flagOn('openers')) return null;   // not offered here: open the list
     return m ? m[1] : null;
   }
   // `mode` opens straight at a category ('walkthroughs' from the idle bar, "← All walkthroughs"
@@ -8639,11 +8691,11 @@
       t.event('cta_click', { to: to, device: coarse ? 'coarse' : 'fine', width: t.widthBucket() });
     } catch (e) { /* never break the menu */ }
   }
-  function openerForEngine(key) {
-    if (!flagOn('openers') || engSimp(key)) return null;   // none on the Simplified PWR (#950 critic H2)
-    var pid = engId(key), all = RD.OPENERS || {};
-    for (var k in all) if (all[k].plant_id === pid) return all[k];
-    return null;
+  function lessonsForEngine(key) {
+    if (!flagOn('openers') || engSimp(key)) return [];   // none on the Simplified PWR (#950 critic H2)
+    var pid = engId(key), all = RD.LESSONS || {};
+    return Object.keys(all).map(function (k) { return all[k]; }).filter(function (l) { return l.plant_id === pid; })
+      .sort(function (a, b) { return a.number - b.number; });
   }
   // The legs in chain order: the pool's first leg, then each `next` (pwr2's round trip; the loop
   // back to the first leg ends it). A pool without `next` pointers is taken in list order.
@@ -8671,7 +8723,7 @@
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
     if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'Long, step-by-step guides through major evolutions, such as a full startup.' });
-    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor.' });
+    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short lessons you answer by clicking the plant itself.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
@@ -8732,22 +8784,56 @@
     el.innerHTML = h;
     el.hidden = !h;
   }
-  /* The Lessons pane: the guided opener for this plant (#811). Copy keyed by opener id; an opener
-   * with no entry falls back to its own `offer` line, so a new one is never blank. */
-  var LESSON_COPY = {
-    opener_pwr2_hfp: { mins: 'About 5 minutes',
-      desc: 'The Instructor walks you through the plant at full power: cut the load, move the rods, change the pressure, then trip the reactor.' }
-  };
+  /* The Lessons pane: RD.LESSONS for this plant, in order (scenarios/lesson_*.js). */
   function mpLessons() {
-    var op = openerForEngine(msel.engine);
-    if (!op) return '<div class="m-note">More lessons are on the way.</div>';
-    var cp = LESSON_COPY[op.id] || { mins: '', desc: op.offer || '' };
-    var done = (progress().completed_openers || []).indexOf(op.id) !== -1;
-    return '<div class="wt-row"><div class="wt-main">' +
-      '<div class="wt-name">' + (done ? '✓ ' : '') + mesc(op.title) +
-      (cp.mins ? '<span class="wt-modes"> · ' + mesc(cp.mins) + '</span>' : '') + '</div>' +
-      '<div class="wt-desc">' + mesc(cp.desc) + '</div></div>' +
-      '<button class="btn" data-mopener="' + mesc(op.id) + '">▶ Start</button></div>';
+    var all = lessonsForEngine(msel.engine), doneL = progress().completed_openers || [];
+    if (!all.length) return '<div class="m-note">More lessons are on the way.</div>';
+    return all.map(function (l) {
+      return '<div class="wt-row"><div class="wt-main">' +
+        '<div class="wt-name">' + (doneL.indexOf(l.id) !== -1 ? '✓ ' : '') + 'Lesson ' + l.number + ': ' + mesc(l.title) +
+        '<span class="wt-modes"> · ' + mesc(l.mins) + '</span></div>' +
+        '<div class="wt-desc">' + mesc(l.desc) + '</div></div>' +
+        '<button class="btn" data-mlesson="' + mesc(l.id) + '">▶ Start</button></div>';
+    }).join('');
+  }
+  /* A LESSON ON THE BOARD (ui/lesson_view.js draws it, ui/lesson_runner.js runs it). It starts the free-play plant, so everything
+   * that belongs to a new plant happens by switchEngine; `lessonStarting` keeps that same reset from ending the lesson. */
+  var lessonStarting = false;
+  function lessonOn() { return !!(RD.LessonView && RD.LessonView.active()); }
+  function startLesson(id) {
+    var def = (RD.LESSONS || {})[id]; if (!def) return;
+    lessonStop();
+    ui.opener = null;
+    lessonStarting = true;
+    try { switchEngine(msel.engine || ui.engineKey, def.initial_state); } finally { lessonStarting = false; }
+    diagReset('scenario', { scenario_id: id });
+    resetInstrFlow();
+    RD.LessonView.start(def, {
+      service: function () { return service; }, board: scopeBoard, cmd: cmd,
+      warpOk: function () { return cklAutoWarpOn; },
+      done: function () {
+        var co = progress().completed_openers || [];
+        if (co.indexOf(id) === -1) { co.push(id); saveProgress({ completed_openers: co }); }
+        TEL.lessonComplete(id);
+      },
+      again: function () { startLesson(id); },
+      leave: function (step) { lessonStop(step); if (latest) render(latest); }
+    });
+    setFocus('instructor', true);
+    inspectClear();
+    resumeSim();
+    layoutAlarms();                       // to its full width at the press of Start, not at the first alarm
+    if (latest) render(latest);
+  }
+  /* Ends the lesson and leaves the plant as it is. Any new plant ends it too. */
+  function lessonStop(step, newPlant) {
+    if (!lessonOn() || lessonStarting) return;
+    var slow = !newPlant && RD.LessonView.raised() && service.timeAcceleration > 1;   // 5x was the lesson's choice, not the player's
+    TEL.missionAbandon(RD.LessonView.id(), step == null ? RD.LessonView.stepIndex() : step);
+    RD.LessonView.stop();
+    alarmCols = 1; alarmShrink = null; layoutAlarms();   // the lesson held the panel wide: it goes back to what its alarms need (critic, 2026-12-23)
+    if (slow) cmd({ action: 'set_speed', value: 1 });
+    lastInstrMsg = null; msgHold.shown = null;
   }
   function mpWalkthroughs() {
     /* #244/#526 (owner-ruled 2026-08-31): walkthroughs run the validated procedure artifact
@@ -9088,6 +9174,7 @@
   function followProcedure(id) {
     var procs = (RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [];
     if (!procs.filter(function (x) { return x.id === id; })[0]) return;
+    lessonStop();
     // start_follow resets the plant to the procedure's `from` state and loads it;
     // ui.follow syncs from the resulting snapshot in renderInstructor. Fresh
     // timeline → fresh trend history and gauge smoothing.
@@ -9429,7 +9516,7 @@
     /* THE FREE-PLAY DEBRIEF IS LIVE TOO (#818): its readings and lines update in place, and the
      * welcome it replaces is not a message. Measured in headless Chromium: without this the
      * welcome text was folded into the log above the debrief. */
-    if (cur.querySelector('.coach, .start-list')) { instrLog.key = null; instrLog.html = ''; return; }
+    if (cur.querySelector('.coach, .start-list, .lsn-pane')) { instrLog.key = null; instrLog.html = ''; return; }
     var first = (cur.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
     if (!first) return;
     if (first === instrLog.key) { instrLog.html = cur.innerHTML; return; }  // same message, live
@@ -10395,8 +10482,21 @@
   var laneDom = null;   // { key, host, lanes: [{ chrome, rng, val, phys }], nums: [{ val, phys }], tag }
   function setTxt(el, s) { if (el && el.__t !== s) { el.__t = s; el.textContent = s; } }
   function setPos(el, prop, s) { if (el && el['__' + prop] !== s) { el['__' + prop] = s; el.style[prop] = s; } }
+  /* A NAME THAT NEEDS A THIRD LINE IN THE PLAYER'S FONT IS DRAWN SMALLER, 8.5 px at the least. The column's width is the chart's, so the
+   * numbers and the traces stay where they are. MEASURED 2026-12-23 at 1366x768: 6 of 136 names were cut in Verdana, none now, and none
+   * in the Mac's own font. At 1024x768 the column is 58 px and many names are cut in any font; those keep their size. */
+  function fitLaneNames(host, colW) {
+    if (laneDom.colW === colW) return;
+    laneDom.colW = colW;
+    host.querySelectorAll('.lane-value .lane-name').forEach(function (n) {
+      n.style.fontSize = '';
+      for (var px = parseFloat(getComputedStyle(n).fontSize); px > 8.5 && n.scrollHeight > n.clientHeight + 1;) { px = Math.max(8.5, px - 0.5); n.style.fontSize = px + 'px'; }
+      if (n.scrollHeight > n.clientHeight + 1) n.style.fontSize = '';
+    });
+  }
   function drawLanes(lanes, numRows, zeroPct) {
     var host = $('chartFloats'); if (!host) return;
+    var colW = host.clientWidth;                         // read before this paint writes anything
     numRows = numRows || [];
     if (!lanes.length && !numRows.length) { laneDom = null; setHTML(host, ''); return; }
     /* The run-start line's LABEL. Without it the line is one more unexplained vertical among
@@ -10467,6 +10567,7 @@
       if (d.phys) setTxt(d.phys, R.ser.fmt(R.dval));
     });
     if (laneDom.tag) setPos(laneDom.tag, 'left', zeroPct.toFixed(2) + '%');
+    fitLaneNames(host, colW);
   }
 
   /* ==================================== CHART SETTINGS WINDOW (#454, 2026-08-11) ========
@@ -10718,7 +10819,8 @@
   }
   /* The speed, as it is: the number the badge beside the speed buttons last wrote, so the page never gives two (2026-12-22). */
   function warpRateText(rate) {
-    return _shownReq === rate && _badgeRate !== rate ? 'Running at ' + _badgeRate.toLocaleString() + '× (' + rate + '× asked)' : rate + '×';
+    /* a clock a little ABOVE the request is the measurement's own scatter: "6× (5× asked)" read as a fault (layman 2026-12-22) */
+    return _shownReq === rate && _badgeRate < rate ? 'Running at ' + _badgeRate.toLocaleString() + '× (' + rate + '× asked)' : rate + '×';
   }
   function syncWarpFrame(snap) {
     if (!service || !$('warpTab')) return;
@@ -11072,6 +11174,7 @@
     // release the transcript's reading dwell so the exchange answers promptly.
     if (c && c.action === 'instructor_interact') chatState.nextAt = 0;
     if (c) bootUntouched = false;   // the player is acting on this plant: it is theirs now
+    if (c && lessonOn()) RD.LessonView.command(c, latest);
     // A THROW is a refusal, not a crash (#505/#506). The pwr2 shell deliberately throws
     // on a REFUSED command — right for a harness, but nothing on the click path caught it,
     // so the handler unwound silently: no record, no message, and the SECOND command of a
@@ -11101,6 +11204,7 @@
                         { wall: Date.now(), units: ACT_UNITS, rodPos: rodPos0 != null ? rodPos0 : rodPosNow(c, 'rod_stop'), seq: service.cpSeq || 0 });
     }
     TEL.command(c, !!(r && r.type === 'blocked'));
+    if (c && lessonOn() && !(r && (r.type === 'blocked' || r.type === 'error'))) RD.LessonView.accepted(c);
     if (c && REBASE_ON[c.action] && !(r && (r.type === 'blocked' || r.type === 'error'))) rebaseAutosave();   // #816
     // The command was blocked or refused, not executed — show why. Instructor gates focus
     // the Instructor card (its commentary carries the message); plant interlocks
@@ -11539,6 +11643,11 @@
         if (ck.complete) this.walkthroughEnd('complete');
       },
 
+      lessonComplete: function (id) {
+        if (!mission || mission.id !== id) return;
+        ev('mission_complete', { id: id, seconds: since(mission.at) });
+        mission = null;
+      },
       // An opener closed with End before its level_complete (#811) — the beat index is how far
       // they got. Same row a pagehide files for a mission, with a real beat instead of 0.
       missionAbandon: function (id, beat) {
@@ -11571,7 +11680,8 @@
         // the first 21 opener abandons happened (all tab closes, 2026-10).
         if (mission) {
           var op = mission.openerBeat && RD.OPENERS && RD.OPENERS[mission.id];
-          var beat = op ? Math.max(0, op.beats.map(function (b) { return b.id; }).indexOf(mission.openerBeat)) : 0;
+          var beat = op ? Math.max(0, op.beats.map(function (b) { return b.id; }).indexOf(mission.openerBeat)) :
+            RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;
           ev('mission_abandon', { id: mission.id, seconds: since(mission.at), beat: beat });
         }
         // A walkthrough still running when the tab goes away never sees another tick, so
@@ -11693,7 +11803,7 @@
    * are not scenarios here; their check-offs are the trigger. */
   function nudgeHeld() {
     var ins = latest && latest.instructor;
-    return !!(ins && ins.scenario_id && !ins.level_complete);
+    return lessonOn() || !!(ins && ins.scenario_id && !ins.level_complete);
   }
   function nudgeTrigger(why) {
     if (nudge.el || nudgeOff() || nudgeHeld()) return;
@@ -12344,6 +12454,10 @@
        * drop to 1× does NOT, because it goes straight to `cmd()`: a resume is not the player
        * choosing a rate. */
       cklAuto.over = cklAutoKey(latest);
+      if (lessonOn()) RD.LessonView.playerSpeed();
+      /* ...and the latch goes with it (layman 2026-12-22, cooldown 1). A speed pressed during the "Speeding up to" warning left the latch on
+       * the step's 1× key; the met step asks for that same key, read as already done, and the clock stayed at 600×. */
+      cklAuto.key = null;
       cmd({ action: 'set_speed', value: +b.getAttribute('data-speed') });
     });
     $('warpStay').addEventListener('click', function () {
@@ -12860,14 +12974,19 @@
     // About docs (#259) — Settings → Disclaimer / License / Changelog. Content is
     // packed into RD.SITE_DOCS so the portable single-file build has them offline.
     (function initSiteDocs() {
+      var SITE_DOC_TITLES = { disclaimer: 'Disclaimer', license: 'License', changelog: 'Changelog' };   // shown while the file loads
       function openSiteDoc(id) {
-        var docs = (RD && RD.SITE_DOCS) || {};
-        var d = docs[id];
-        if (!d) return;
-        $('docTitle').textContent = d.title || id;
-        $('docBody').innerHTML = d.html || '';
-        $('docBody').scrollTop = 0;
+        if (RD.SITE_DOCS && !RD.SITE_DOCS[id]) return;
+        drawSiteDoc(id, false);
         openModal('docOverlay');
+      }
+      function drawSiteDoc(id, failed) {
+        var d = (RD.SITE_DOCS || {})[id], name = SITE_DOC_TITLES[id] || id;
+        $('docTitle').textContent = (d && d.title) || name;
+        $('docBody').scrollTop = 0;
+        if (d) { $('docBody').innerHTML = d.html || ''; return; }
+        lateNote($('docBody'), 'the ' + name.toLowerCase(), failed, function () { drawSiteDoc(id, false); });
+        if (!failed) lateLoad('SITE_DOCS', function (ok) { drawSiteDoc(id, !ok || !RD.SITE_DOCS[id]); });   // answered in the order asked, so the last page asked for is the one left on screen
       }
       function closeSiteDoc() { closeModal('docOverlay'); }
       var settingsPane = $('settingsOverlay');    // Settings is a modal now (#439)
@@ -12887,7 +13006,6 @@
       // Logo version chip — same changelog the Settings button opens.
       if ($('logoVer')) {
         $('logoVer').style.cursor = 'pointer';
-        $('logoVer').title = 'Release version — open the changelog';
         $('logoVer').addEventListener('click', function () { openSiteDoc('changelog'); });
       }
       /* THE LOGO GOES HOME EVEN UNDER A BACKDROP (owner, 2026-12-09: "Clicking on the reactor
@@ -13010,7 +13128,7 @@
         if (goEl) { if (goEl.hasAttribute('data-mreset')) { closeMissionSelect(); doReset(true); } else goEl.click(); }
         return;
       }
-      var arm = e.target.closest('#mpContent [data-mopener], #mpContent [data-wtstart], #mpContent [data-mscenario], #mpContent [data-mfree]');
+      var arm = e.target.closest('#mpContent [data-mlesson], #mpContent [data-wtstart], #mpContent [data-mscenario], #mpContent [data-mfree]');
       if (arm && plantHasRun() && arm.getAttribute('data-armed') !== '1') {
         // One confirm at a time: arming this one clears every other.
         clearRestartConfirm();
@@ -13018,8 +13136,8 @@
         showRestartConfirm(arm);
         return;
       }
-      var mo = e.target.closest('[data-mopener]');
-      if (mo) { menuCta('start_opener'); closeMissionSelect(); startOpener(mo.getAttribute('data-mopener')); return; }
+      var mo = e.target.closest('[data-mlesson]');
+      if (mo) { menuCta('start_opener'); closeMissionSelect(); startLesson(mo.getAttribute('data-mlesson')); return; }
       if (e.target.closest('[data-mcta]')) menuCta(e.target.closest('[data-mcta]').getAttribute('data-mcta'));
       // Reset lives here because reset is "restart what the session bar describes"
       // (#443, spec §9) — and it is a two-press arm rather than a browser confirm(),
@@ -13391,6 +13509,7 @@
   // It goes through the same state as a hover so expanding does not silently
   // replace it with whatever was last inspected, and the next hover clears it.
   function inspectFlash(title, msg) {
+    if (lessonOn()) RD.LessonView.refused(msg);   // the lesson's line stands where the Scanner's was
     /* `flashAt` stamps which click dispatch raised this — inspectAt's guard (#558). */
     inspectCur = { key: 'flash:' + msg, title: title, brief: msg, detail: null, inherited: false,
                    flashAt: inspectClickSeq };
@@ -13439,6 +13558,10 @@
     if (docId) ui.manualSection = docId;
     openManual();
     if (!sec) return;
+    if (!RD.MANUAL_MD) { manualGoSec = sec; return; }   // renderManualMd goes there when the file is in
+    scrollManualTo(sec);
+  }
+  function scrollManualTo(sec) {
     var content = $('manualContent'); if (!content) return;
     // ANCHOR FIRST (#443): md_render now emits `id="s7-3"` from the section number, which
     // is the stable part — the number is what the manual's own cross-references, the
@@ -13561,7 +13684,7 @@
       title: 'The reference tabs',
       body: '<p><b>Indications</b> for every reading the plant produces, and <b>Inject ' +
         'Failure</b> (free play) when you are ready for casualties. A running walkthrough ' +
-        'or lesson shows in the <b>Instructor</b> tab. None of them stops the plant.</p>',
+        'shows in the <b>Instructor</b> tab. None of them stops the plant.</p>',
       prep: function () {
         var t = document.querySelector('#tabbar [data-tab="indications"]');
         if (t) t.click();
@@ -13580,7 +13703,7 @@
       sel: '#mainMenuBtn',
       place: 'bottom',
       title: 'Main Menu',
-      body: '<p>Free Play, Scenarios, guided <b>Walkthroughs</b> and Lessons, plus Reset. Walkthroughs ' +
+      body: '<p>Free Play, Scenarios and guided <b>Walkthroughs</b>, plus Reset. Walkthroughs ' +
         'are interactive procedures that check themselves off the instruments — the best next ' +
         'step after this tour. Starting any of them restarts the plant from a clean initial state.</p>'
     },
@@ -13869,8 +13992,44 @@
    * time it opened the manual on ?engine=pwr2. The two call sites had disagreed since the
    * pwr2 card landed; the one with the fallback was right. */
   function mdManual() { return (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant]; }
-  function openManual() { if (!mdManual() && !manualProfile()) { showToast('Manual data not loaded.', 'error'); return; } $('manualOverlay').hidden = false; renderManual(); }
-  function closeManual() { $('manualOverlay').hidden = true; }
+  function openManual() {
+    if (RD.MANUAL_MD && !mdManual() && !manualProfile()) { showToast('Manual data not loaded.', 'error'); return; }
+    manualGoSec = null; manualFailed = false;   // opening it again tries again
+    $('manualOverlay').hidden = false; renderManual();
+  }
+  function closeManual() { $('manualOverlay').hidden = true; manualGoSec = null; }
+
+  /* LATE FILES (#935): the packed manual and the About pages are 0.9 MB most players never open, so shell.html only
+   * names them (link rel="late-script") and the first reader loads the file. A script tag and not a fetch, because
+   * fetch does not work from file://. In the offline build both are inline, so RD[name] is there from the start and
+   * nothing below runs. One tag per file however many ask; a failed tag is removed, so the next ask tries again. A
+   * connection that hangs says nothing, so after LATE_MS the reader gets Retry; if the first tag comes in later, it still counts. */
+  var lateWait = {}, lateHung = {}, LATE_MS = 20000;   // RD name -> who is waiting for the tag now on its way; how often it hung
+  function lateLoad(name, done) {
+    if (RD[name]) { done(true); return; }
+    if (lateWait[name]) { lateWait[name].push(done); return; }
+    var link = document.querySelector('link[data-late="' + name + '"]');
+    if (!link) { done(false); return; }
+    var mine = lateWait[name] = [done], s = document.createElement('script');
+    var end = function () {   // a sign-in page sent in place of the file still fires onload: ask for the data itself
+      clearTimeout(limit); s.remove();
+      if (!RD[name] && lateWait[name] !== mine) return;   // given up on already, and a newer tag is on its way
+      var w = lateWait[name] || []; delete lateWait[name];
+      w.forEach(function (f) { f(!!RD[name]); });
+    };
+    var limit = setTimeout(function () { lateHung[name] = (lateHung[name] || 0) + 1; end(); }, LATE_MS);
+    s.onload = s.onerror = end;
+    s.src = link.getAttribute('href');     // carries the build stamp on the site
+    if (lateHung[name]) s.src += (s.src.indexOf('?') < 0 ? '?' : '&') + 'again=' + lateHung[name];   // the same address would join the request that hangs (MEASURED, Chromium)
+    document.body.appendChild(s);
+  }
+  function lateNote(box, what, failed, retry) {
+    box.innerHTML = failed
+      ? '<p role="alert">Could not load ' + what + '. Check your internet connection, then press Retry.</p><button class="btn" type="button" data-late-retry>Retry</button>'
+      : '<p role="status">Loading ' + what + '…</p>';
+    if (failed) box.querySelector('[data-late-retry]').addEventListener('click', retry);
+  }
+  var manualFailed = false, manualLoading = false, manualGoSec = null;   // manualGoSec: the section a link asked for before the file was in
 
   /* THE MANUAL IN ITS OWN TAB *(OWNER, 2026-12-11: "Add an option to the manual to open it in a new tab.")*.
    * Every chapter on one page, so the browser's Find searches the whole set, opened at the chapter on
@@ -13914,9 +14073,16 @@
     // render the real operator documents; the generated RD.MANUAL reference is
     // the fallback for plants that don't have one yet (RBMK / BWR).
     if (mdManual()) { renderManualMd(mdManual()); return; }
-    if (document.readyState !== 'complete') {   // manual_md.js loads async
-      $('manualContent').innerHTML = '<p>Loading the manual…</p>';
-      window.addEventListener('load', function () { if (!$('manualOverlay').hidden) renderManual(); }, { once: true });
+    if (!RD.MANUAL_MD) {
+      $('manualTab').hidden = true; $('manualNav').innerHTML = '';
+      lateNote($('manualContent'), 'the manual', manualFailed, function () { manualFailed = false; renderManual(); });
+      if (!manualFailed && !manualLoading) {
+        manualLoading = true;
+        lateLoad('MANUAL_MD', function (ok) {
+          manualLoading = false; manualFailed = !ok;
+          if (!$('manualOverlay').hidden) renderManual();
+        });
+      }
       return;
     }
     $('manualTab').hidden = true;   // the generated reference has no chapters to open
@@ -13960,6 +14126,7 @@
     }
     $('manualContent').innerHTML = h;
     $('manualContent').scrollTop = 0;
+    if (manualGoSec) { var go = manualGoSec; manualGoSec = null; scrollManualTo(go); }
   }
 
   // shared procedure step + card renderers (single integrated voice, rich steps)
@@ -14194,6 +14361,7 @@
   }
 
   function rebuildPlantUI() {
+    lessonStop(null, true);   /* another plant: the lesson was about the one that is gone */
     heldShown = false;        /* #520 — a rebuilt plant can halt again, and must say so again */
     rebaseAutosave();   /* #816 — no autosave until THIS plant has run */
     bootUntouched = false;
@@ -14325,7 +14493,7 @@
   var REBASE_ON = { rewind: 1, start_follow: 1, start_checklist: 1, start_opener: 1, start_scenario: 1, reset: 1 };
   function plantHasRun() { return !!service && plantBaseT != null && service.simTime !== plantBaseT; }
   function autosaveEligible() {
-    if (!service || ui.opener || ui.scenario) return false;
+    if (!service || ui.opener || ui.scenario || lessonOn()) return false;
     var ins = latest && latest.instructor;
     if (ins && ins.mode === 'scenario') return false;
     if (bootUntouched && !bootWrote) {
@@ -14885,11 +15053,20 @@
     buildStatusBar(); buildViewSwitcher(); buildViews();
   }
 
+  /* The whole version where the row has room for it, else without its first word: beside TEST BUILD a wide font left it 14 px short
+   * (MEASURED 2026-12-23 in Verdana, 1250 to 1400 px windows). The hover always has all of it. */
+  function fitVersion() {
+    var e = $('logoVer'), full = window.RD_RELEASE || ''; if (!e) return;
+    if (e.textContent !== full) e.textContent = full;
+    if (e.scrollWidth > e.clientWidth) e.textContent = full.replace(/^\w+ (?=\d)/, '');
+    e.title = full + (full ? '. ' : '') + 'Open the changelog';
+  }
   // ============================================================ init
   function init() {
     // Release version by the logo (site/release.js). Stays blank if the file is
     // missing rather than printing a placeholder that could go stale unnoticed.
-    if ($('logoVer')) $('logoVer').textContent = window.RD_RELEASE || '';
+    fitVersion();
+    if ($('logoVer') && typeof ResizeObserver !== 'undefined') new ResizeObserver(fitVersion).observe($('logoVer').parentNode);
     ui.series = Object.assign({}, PROFILES.pwr.defaultSeries);
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     service = new RD.SimulationService({ seed: 0x1234 });

@@ -319,12 +319,13 @@ ck('...and there the press is refused below the 20 % the row names and takes at 
   q.handleCommand({ action: 'set_hpi', active: false }); to(q, 600);
   ck('by 10 minutes boiling has checked off, and stopping ECCS checks that row, and not the restart', done() === '0,1,2,3,5,6', done());
   var sv = JSON.parse(JSON.stringify(q.saveState()));
-  to(q, 4380);
+  to(q, 4500);
   /* THE CODE SAFETIES LIFT ON THE SOLID PRESSURIZER, AND THE BOARD'S COUNT SAYS SO (owner 2026-12-11, the SAFETY indication).
-   * MEASURED on this ride (one pump, STOP 11 min): the first lift at 70.3 min, open 12 s; two pumps, STOP 8 min: 1 lift by 73 min, 2 by 4 h; the count is what the SAFETY word reads.
+   * MEASURED on this ride (one pump, STOP 11 min): the first lift at 70.3 min, open 12 s; two pumps, STOP 8 min: 73.9 min since the pressurizer loses heat to the room (2026-12-23, #855;
+   * 68.5 on the plant before, 67.7 on this one with no loss), so read at 75 min, was 73. The count is what the SAFETY word reads.
    * INJECTION: drop the `safetyLifts` increment in pwr2_pressurizer.js -> red. */
   var sfN = q.assembleSnapshot().instruments.safety_lift_count;
-  ck('the pressurizer safeties have lifted by 73 min with no AFW, and the plant counts it for the board', sfN >= 1, sfN);
+  ck('the pressurizer safeties have lifted by 75 min with no AFW, and the plant counts it for the board', sfN >= 1, sfN);
   q.handleCommand({ action: 'set_rcp', running: false }); to(q, 4960);
   ck('pumps off and the core uncovering check off; the AFW row waits for the player', done() === '0,1,2,3,5,6,7,8', done());
   q.handleCommand({ action: 'close_block_valve' }); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: true });

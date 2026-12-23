@@ -180,6 +180,7 @@
 'use strict';
 var path = require('path');
 var ROOT = path.join(__dirname, '..');
+var WIDE = require('./wide_font.js');
 var SHELL = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2';
 
 var C = { red: '\x1b[31m', green: '\x1b[32m', dim: '\x1b[2m', bold: '\x1b[1m', off: '\x1b[0m' };
@@ -245,8 +246,9 @@ function sweepCaptions(args) {
   var tiles = document.querySelectorAll('.bd-tile');
   for (var t = 0; t < tiles.length; t++) {
     var tl = tiles[t];
-    if (!tl.style.background && !/\bbd-(card|cell)\b/.test(tl.className)) continue;   // 2026-12-22: the cards are painted by class now (pwr_board.css .bd-cards)
-    var pw = parseFloat(tl.style.width), ph = parseFloat(tl.style.height);
+    var face = tl.querySelector('svg[data-face]');   // a machine that carries readings: its surface ends at data-face (2026-12-23)
+    if (!face && !tl.style.background && !/\bbd-(card|cell)\b/.test(tl.className)) continue;   // 2026-12-22: the cards are painted by class now (pwr_board.css .bd-cards)
+    var pw = face ? +face.getAttribute('data-face') : parseFloat(tl.style.width), ph = parseFloat(tl.style.height);
     if (!(pw > 0) || !(ph > 0)) continue;
     panels.push({ left: parseFloat(tl.style.left), top: parseFloat(tl.style.top), width: pw, height: ph });
   }
@@ -530,6 +532,24 @@ function ckCaptionSweep(tag, res, floor) {
      * that clamped it no longer exist, so the five checks lost their subject. */
 
     await ctx.close();
+  }
+
+  /* ────────── PART 3 again, in a font as wide as GitHub's (test/wide_font.js): rc30 run 51362041077, "Alpha 1.11.3-rc30" 14 px over
+   * its box beside TEST BUILD at 1250 and 1400. INJECTION: fitVersion's shorter text taken out of ui/app.js -> red. ────────── */
+  for (var j = 0; j < VIEWPORTS.length; j++) {
+    var wtag = VIEWPORTS[j].w + 'x' + VIEWPORTS[j].h + ' [wide font]';
+    var wp = await browser.newPage({ viewport: { width: VIEWPORTS[j].w, height: VIEWPORTS[j].h } });
+    await WIDE.add(wp);
+    await wp.goto(SHELL);
+    await wp.waitForSelector('.pwr-board-wrap', { timeout: 30000 });
+    await wp.waitForTimeout(1500);
+    var ww = await WIDE.width(wp), ws = await wp.evaluate(sweepCaptions, { TOL: 1, PIN_IDS: [] });
+    var ver = await wp.evaluate(function () { var e = document.getElementById('logoVer'); return { t: e.textContent, hover: e.title.indexOf(window.RD_RELEASE) === 0, whole: e.clientWidth > 0 && e.scrollWidth <= e.clientWidth, has: window.RD_RELEASE.slice(-e.textContent.length) === e.textContent && /\d+\.\d+\.\d+/.test(e.textContent) }; });
+    ck(wtag + ': no nowrap caption/readout overflows its box, no caption escapes its card',
+      ww > 460 && ws.nowrapTestable >= 90 && ws.textCount >= 35 && !ws.nowrapFails.length && !ws.textFails.length,
+      'sample text ' + ww.toFixed(0) + ' px, ' + ws.nowrapTestable + '/' + ws.textCount + ' tested; ' + JSON.stringify(ws.nowrapFails.concat(ws.textFails).slice(0, 5)));
+    ck(wtag + ': the whole version number stands beside the logo, and the hover has all of it', ver.whole && ver.has && ver.hover, JSON.stringify(ver));
+    await wp.close();
   }
 
   /* ─────────────── #723 sibling 3: #laneStack (ui/test_panel/lane_reference.html) ─────────────── */

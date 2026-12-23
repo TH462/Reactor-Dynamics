@@ -146,20 +146,46 @@ var STARTS = [
       var done = RD.__dev.service().assembleSnapshot().metadata.start_script.done, want = -1;
       for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { want = k; break; }
       var tr = document.querySelector('.sl-cur'), n = tr ? +tr.getAttribute('data-sl-row') : -1;
-      var lit = [].slice.call(document.querySelectorAll('#viewArea .ckl-glow')), hl = flat[want] ? flat[want][3].hl : [];
-      var res = hl.map(function (l) { return RD.Highlight.resolve(l); }).filter(Boolean);
+      var lit = [].slice.call(document.querySelectorAll('#viewArea .ckl-glow'));
       var c = tr ? getComputedStyle(tr.querySelector('td b')).color : '', bar = tr ? getComputedStyle(tr.querySelector('.sl-time'), '::before').backgroundColor : '';
-      return { want: want, n: n, color: c, bar: bar, ok: res.length > 0 && res.every(function (e) { return e.classList.contains('ckl-glow'); }), lit: lit.length, late: !!(tr && tr.classList.contains('sl-late')) };
+      return { want: want, n: n, color: c, bar: bar, ok: (function () { var r = flat[want] && flat[want][3], e = r && r.act ? RD.PwrBoard.controlCard(r.hl[0]) : null; return e ? lit.length === 1 && lit[0] === e : lit.length === 0; })(), act: !!(flat[want] && flat[want][3].act), lit: lit.length, late: !!(tr && tr.classList.contains('sl-late')) };
     }, S.id);
     ck(T + 'the current step is the first unchecked row, cyan (amber if overdue) with the cyan gutter bar', cur.n === cur.want && cur.want >= 0 && /rgb\(90, 240, 255\)/.test(cur.bar) &&
       (cur.late ? !/124, 241, 255/.test(cur.color) : /124, 241, 255/.test(cur.color)), JSON.stringify(cur));
-    ck(T + 'with no pointer, the current step lights its board items', cur.ok, JSON.stringify(cur));
+    ck(T + 'with no pointer, only a step the player must act on lights anything: the card that holds its control (owner 2026-12-23)', cur.ok, JSON.stringify(cur));
+    /* every guided scenario's action rows: the first label is the control, and what lights is the smallest card (INVENTORY holds ECCS,
+     * CHARGING and LETDOWN cards, so it is never the answer). INJECTION: `isCard` in pwr_board.js controlCard back to bd-card alone -> red. */
+    var acts = await p.evaluate(function () { var bad = [], n = 0, d = RD.PwrBoardDriver, press = d.pressableIds();
+      Object.keys(RD.FREE_PLAY_STARTS).forEach(function (k) { var L = RD.FREE_PLAY_STARTS[k].list; if (!L || RD.FREE_PLAY_STARTS[k].plant_id !== 'pwr2') return; L.parts.forEach(function (x) { x.rows.forEach(function (r) { if (!r[3] || !r[3].act) return; n++;
+        var l = r[3].hl[0], id = d.controlLabelItem(l), e = RD.PwrBoard.controlCard(l), t = e && e.closest('[data-item]'), q = t && t.getBoundingClientRect();
+        if (!t || (press.indexOf(id) < 0 && !document.querySelector('[data-item="' + id + '"] .vlv-hit, [data-item="' + id + '"] [class*="hit"]')) ||
+          [].some.call(document.querySelectorAll('.pwr-board-stage > .bd-cell'), function (c) { var b = c.getBoundingClientRect(); return c !== t && b.left >= q.left && b.right <= q.right && b.top >= q.top && b.bottom <= q.bottom; })) bad.push(k + ': ' + l); }); }); });
+      return { n: n, bad: bad.join('; ') }; });
+    ck(T + 'every action row of the five scenarios lights the smallest card holding a control the player can press', acts.n >= 16 && acts.bad === '', JSON.stringify(acts));
     var other = S.hover === cur.want ? (S.hover + 1) : S.hover;
     await p.hover('[data-sl-row="' + other + '"]'); var one = await lit();
     var oneOk = await p.evaluate(function (a) { var flat = []; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
       return flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }); }, [S.id, other]);
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(150); var back = await lit();
-    ck(T + 'pointing at another row lights its items instead; leaving brings the current step\'s back', oneOk && back === cur.lit && back > 0, one + ',' + back + ' (current ' + cur.lit + ')');
+    ck(T + 'pointing at another row lights its items instead; leaving brings the current step\'s back', oneOk && back === cur.lit, one + ',' + back + ' (current ' + cur.lit + ')');
+    /* the keyboard does the same (2026-12-23). INJECTION: INJECT=no_focus takes the rows out of the Tab order -> red */
+    if (INJ === 'no_focus') await p.evaluate(function () { document.querySelectorAll('[data-sl-row]').forEach(function (r) { r.removeAttribute('tabindex'); }); });
+    await p.evaluate(function (n) { var r = document.querySelector('[data-sl-row="' + n + '"]'); r.focus(); }, other); await p.waitForTimeout(150);
+    var kf = await p.evaluate(function (a) { var flat = []; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
+      return { on: document.activeElement.getAttribute('data-sl-row') === String(a[1]), lit: flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }) }; }, [S.id, other]);
+    await p.evaluate(function () { document.activeElement.blur(); }); await p.waitForTimeout(150); var kback = await lit();
+    ck(T + 'keyboard focus on a row lights its items; leaving brings the current step\'s back', kf.on && kf.lit && kback === cur.lit, JSON.stringify(kf) + ',' + kback);
+    /* THE HEATER CUE (critic 2026-12-23): the outside list's last row says "If heater AUTO lights ... press it", and the press had nothing
+     * lit. The app draws a snapshot with every other row done, the heaters shed or not. INJECTION: INJECT=no_act_if drops the row's cue -> red.
+     * It does happen on the plant: MSIV shut at 2 / 2.5 / 3 / 4 min, seed 42, the last row stands with the heaters shed at 16.6 / 18.4 / 21.2 / 30.5 min (seed 7 agrees). */
+    if (S.id === 'steam_break_outside') {
+      if (INJ === 'no_act_if') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) { delete r[3].act_if; }); }); }, S.id);
+      var ht = await p.evaluate(async function (n) { var s = RD.__dev.service(), was = s.running; s.stop(); var e = RD.PwrBoard.controlCard('Pressurizer Heater — Auto'), out = [];
+        for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 1; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
+          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit'); }
+        if (was) s.start(); return out.join(', '); }, S.n);
+      ck(T + 'the last row lights the HEATER card only while the heaters are shed', ht === 'none, heater card, none', ht); await p.waitForTimeout(400);
+    }
     /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
     ck(T + 'closing the list clears the current step\'s glow', gone === 0, gone);
@@ -220,12 +246,10 @@ var STARTS = [
       of.room + ' px room at ' + of.px + ', list ' + of.h + ' px ' + of.bad);
     await p.close();
   }
-  /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15: his second MSIV click, at ~8 s, opened the turbine
-   * valve that had been under the tag). Click the MSIV once, let the 3 s window lapse, click where CONFIRM? was at 3.5 s:
-   * the click reaches nothing under it, no command reaches the service, the MSIV is still open. MEASURED at 1440x900: under the
-   * tag is the Turbine Control Valve (imrr45syy4v), which has no click action, so his click opened nothing either; the guard
-   * is for any control a layout puts there. INJECTION, by hand 2026-12-15: the capture guard (msivGhostGuard in
-   * pwr_board_wiring.js) not installed -> red, 3 pointer events (pointerdown, mousedown, click) reach the valve's element. */
+  /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15: his second MSIV click, at ~8 s, landed on the turbine valve that
+   * had been under the CONFIRM? tag). Since 2026-12-23 CONFIRM? is the caption of the valve's own CLOSE button, so nothing is under
+   * it: click the MSIV once, let the 3 s window lapse, click the same place at 3.5 s. No command reaches the service, the MSIV is
+   * still open, and the button asks again. INJECTION, by hand 2026-12-23: the 3 s timer never disarms -> red, the late click closes it. */
   p = await b.newPage({ viewport: { width: 1440, height: 900 } }); errs = [];
   p.on('pageerror', function (e) { errs.push(e.message); });
   await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
@@ -238,14 +262,53 @@ var STARTS = [
     s.handleCommand = function (c) { window.__cmds.push(c && c.action); return h.apply(this, arguments); };
     return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
   await p.waitForTimeout(3500);
-  /* the element under the tag gets a listener of its own: the guard must stop the click before any control's handler */
-  var under = tag && await p.evaluate(function (t) { var e = document.elementFromPoint(t.x, t.y), it = e && e.closest('[data-item]'); window.__hits = 0;
-    if (e) ['pointerdown', 'mousedown', 'click'].forEach(function (ev) { e.addEventListener(ev, function () { window.__hits++; }); }); return it ? it.getAttribute('data-item') : (e && e.tagName); }, tag);
+  var under = tag && await p.evaluate(function (t) { var e = document.elementFromPoint(t.x, t.y), it = e && e.closest('[data-item]'); window.__lapsed = !document.querySelector('.bd-msiv-confirm'); return it ? it.getAttribute('data-item') : (e && e.tagName); }, tag);
   if (tag) await p.mouse.click(tag.x, tag.y);
   await p.waitForTimeout(400);
-  var after = await p.evaluate(function () { return { hits: window.__hits, cmds: window.__cmds.join(','), msiv: RD.__dev.service().assembleSnapshot().instruments.msiv_open, tag: !!document.querySelector('.bd-msiv-confirm') }; });
-  ck('MSIV: a click where CONFIRM? was, 0.5 s after it expired, operates nothing', !!tag && after.hits === 0 && after.cmds === '' && after.msiv === true && !after.tag,
-    'under the tag: ' + under + ', pointer events reaching it ' + after.hits + ', commands [' + after.cmds + '], MSIV open ' + after.msiv);
+  var after = await p.evaluate(function () { return { lapsed: window.__lapsed, cmds: window.__cmds.join(','), msiv: RD.__dev.service().assembleSnapshot().instruments.msiv_open, tag: !!document.querySelector('.bd-msiv-confirm') }; });
+  ck('MSIV: a click where CONFIRM? was, 0.5 s after it expired, closes nothing; it asks again', !!tag && under === 'bdVlvMsiv' && after.lapsed && after.cmds === '' && after.msiv === true && after.tag,
+    'under the tag: ' + under + ', expired ' + after.lapsed + ', commands [' + after.cmds + '], MSIV open ' + after.msiv);
+  /* A HELD KEY IS ONE PRESS (critic, 2026-12-23). The browser repeats the click of a focused button while Enter is held: 0.9 s on the MSIV button sent
+   * 17 commands past its two-press guard, and SCRAM sent scram, then reset_rps. The number arrows keep repeating.
+   * INJECTION, by hand 2026-12-23: pwr_board.js's keydown listener on the stage taken out -> the Enter check goes red. */
+  await p.waitForTimeout(3200);
+  var heldKey = async function (sel, key) {
+    await p.evaluate(function (q) { window.__cmds.length = 0; document.querySelector(q).focus(); }, sel);
+    for (var i = 0; i < 20; i++) { await p.keyboard.down(key); await p.waitForTimeout(25); }
+    await p.keyboard.up(key); await p.waitForTimeout(80);
+    return p.evaluate(function () { return window.__cmds.join(','); });
+  };
+  var bt = function (id) { return '[data-item="' + id + '"] button'; }, hk = {};
+  for (var kn of ['Enter', 'Space']) {
+    hk[kn] = [];
+    for (var hid of ['bdVlvMsiv', 'imrqr8ecji6', 'bdRodMg', 'bdVlvAfw', 'imrprbi6ui1']) hk[kn].push(await heldKey(bt(hid), kn));
+    await p.waitForTimeout(3200);   // the three arms lapse
+  }
+  var one = ',,,set_afw_block,set_charging_pump,set_cvcs_auto';   // the MSIV, SCRAM and ROD MG only ask; the two others act once
+  ck('a held Enter, and a held Space, is one press: no MSIV, SCRAM or ROD MG command, one press of the others', hk.Enter.join() === one && hk.Space.join() === one, JSON.stringify(hk));
+  var arrow = (await heldKey('[data-item="imrpq29jo7t"] .bd-num-steps button', 'Enter')).split(',').length;
+  ck('...and a number arrow still repeats while Enter is held', arrow >= 10, arrow + ' commands');
+  /* THE PLANT SHUTS THE VALVE BETWEEN THE TWO PRESSES (critic, 2026-12-23): the second press of CONFIRM? sent open_msiv. Armed, shut by a command that is not the
+   * player's, pressed again at once and 0.6 s later: nothing opens, and the tag is gone. Seen red on 3062501f, 2026-12-23. */
+  await p.waitForTimeout(3200);
+  await p.evaluate(function () { window.__cmds.length = 0; document.querySelector('[data-item="bdVlvMsiv"] button').click(); });
+  var race = await p.evaluate(async function () {
+    var say = function () { var e = document.querySelector('[data-item="bdVlvMsiv"]'); return e.querySelector('button').textContent + (e.classList.contains('bd-msiv-confirm') ? '+tag' : ''); }, o = { armed: say() };
+    RD.__dev.service().handleCommand({ action: 'close_msiv' }); window.__cmds.length = 0;
+    for (var i = 0; i < 20 && RD.PwrBoard.lastSnapshot().instruments.msiv_open; i++) await new Promise(function (r) { setTimeout(r, 40); });
+    document.querySelector('[data-item="bdVlvMsiv"] button').click(); await new Promise(function (r) { setTimeout(r, 500); });
+    o.after = say(); o.cmds = window.__cmds.join(','); o.open = RD.__dev.service().assembleSnapshot().instruments.msiv_open; return o; });
+  ck('MSIV: shut by the plant while CONFIRM? stands, the second press does not open it, and the button says OPEN', race.armed === 'CONFIRM?+tag' && race.cmds === '' && race.open === false && race.after === 'OPEN', JSON.stringify(race));
+  await p.waitForTimeout(3200);
+  await p.evaluate(function () { document.querySelector('[data-item="bdVlvMsiv"] button').click(); }); await p.waitForTimeout(600);
+  var reop = await p.evaluate(function () { return window.__cmds.join(','); });
+  /* and a Rewind past the press clears it: the board is drawn from a snapshot 5 s older (critic, 2026-12-23). Red without msivHere's sim_time test */
+  var rew = await p.evaluate(async function () { var s = RD.__dev.service(), b = document.querySelector('[data-item="bdVlvMsiv"] button'), was = s.running; s.stop();
+    var sn = s.assembleSnapshot(); sn.instruments.msiv_open = true; s._broadcast(sn); await new Promise(function (r) { setTimeout(r, 200); }); b.click(); var armed = b.textContent;
+    var old = s.assembleSnapshot(); old.instruments.msiv_open = true; old.metadata.sim_time -= 5; s._broadcast(old); await new Promise(function (r) { setTimeout(r, 400); }); var after = b.textContent;
+    if (was) s.start(); return armed + ' > ' + after; });
+  ck('MSIV: a Rewind past the first press clears CONFIRM?', rew === 'CONFIRM? > CLOSE', rew);
+  ck('...and 3 s later one press on OPEN asks the plant to open it', reop === 'open_msiv', reop);
   ck('MSIV guard: no page errors', !errs.length, errs[0]);
   await p.close();
   await b.close();

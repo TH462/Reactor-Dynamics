@@ -174,7 +174,9 @@ function fakeKit(extra) {
   return Object.assign({ createKit: function () { return kit; }, watchScale: function () { return function () {}; }, phaseTempColor: tag,
     fluidAt: function (ph, t, v) { return ph === 'water' && v > 0 ? tag('mix' + v.toFixed(2), t) : tag(ph, t); },
     settledAt: function (t, v, k) { return Object.assign(window.StdPipe.settledAt(t, v, k), { body: (v > 0 ? 'mix' + v.toFixed(2) : 'water') + '@' + t }); },   // its layers are real, a part drawn in one colour is tagged
-    steamShare: window.StdPipe.steamShare, BUBBLE: window.StdPipe.BUBBLE, dress: no, follow: no, seat: no }, extra || {});
+    steamShare: window.StdPipe.steamShare, BUBBLE: window.StdPipe.BUBBLE, dress: no, follow: no, seat: no,
+    streakPath: function () { return fakeH('g', { 'data-role': 'streaks' }); }, litOf: function (c) { return c + '+'; },
+    STREAK: window.StdPipe.STREAK, AHEAD: window.StdPipe.AHEAD, LANES: window.StdPipe.LANES, lane: function () { return null; }, beat: function () { return no; } }, extra || {});
 }
 function buildSG() {
   var comp = RD.BoardComps && RD.BoardComps['Steam Generator'];
@@ -390,23 +392,19 @@ function runSuite(quietRec) {
   w.tick(5);
 
   if (!rec) head('AFW PANEL LAMPS + STATUS  [owner playtest 2026-12-09: AUTO "running but its not", STOP "says it\'s in auto"]');
-  /* Pressed through the BOARD's own handlers at hot full power. The arm is 'auto' throughout on
-   * PWR2 (the AFAS is in the engine), so the lamps must read the PUMP; and with SG level far
-   * above the 33 % hold the controller keeps the valve shut, which the status must name. */
+  /* THE SELECTOR (owner, 2026-12-23), pressed through the BOARD's own handlers at hot full power, main feed in service: the pump
+   * the fixture above started by hand goes to standby on AUTO, STOP disarms, AUTO arms again. */
+  function afLook() { var s = w.snap(); return { st: (D.valueFor({ id: 'ims3xw3vue6' }, s) || {}).text, run: s.instruments.afw_pump_running,
+    auto: D.buttonActive({ id: 'imrmssr9ihq' }, s), stop: D.buttonActive({ id: 'imrmssoa137' }, s), arm: (s.automation.esf || {}).afw, sel: s.control_state.afw_auto }; }
   D.onButton({ id: 'imrmssr9ihq' }, {}); w.tick(20);
-  var afA = { st: (D.valueFor({ id: 'ims3xw3vue6' }, w.snap()) || {}).text,
-              auto: D.buttonActive({ id: 'imrmssr9ihq' }, w.snap()), stop: D.buttonActive({ id: 'imrmssoa137' }, w.snap()),
-              thr: w.snap().control_state.afw_throttle_pct, run: w.snap().instruments.afw_pump_running };
-  q('AFW AUTO at power: the pump runs, the level hold keeps the valve shut, and the status says HOLDING with AUTO lit and STOP dark',
-    afA.run === true && afA.thr === 0 && afA.st === 'HOLDING' && afA.auto === true && afA.stop === false,
-    JSON.stringify(afA));
+  var afA = afLook();
+  q('AFW AUTO at power, main feed in service: no pump runs, AUTO is lit, STOP is dark, and the status says STANDBY',
+    afA.run === false && afA.st === 'STANDBY' && afA.auto === true && afA.stop === false && afA.arm === 'auto' && afA.sel === true, JSON.stringify(afA));
   D.onButton({ id: 'imrmssoa137' }, {}); w.tick(20);
-  var afS = { st: (D.valueFor({ id: 'ims3xw3vue6' }, w.snap()) || {}).text,
-              auto: D.buttonActive({ id: 'imrmssr9ihq' }, w.snap()), stop: D.buttonActive({ id: 'imrmssoa137' }, w.snap()),
-              run: w.snap().instruments.afw_pump_running, arm: (w.snap().automation.esf || {}).afw };
-  q('AFW STOP: the pump stops, STOP lights and AUTO goes dark, and the status reads STANDBY (auto-start still armed in the engine)',
-    afS.run === false && afS.stop === true && afS.auto === false && afS.st === 'STANDBY' && afS.arm === 'auto',
-    JSON.stringify(afS));
+  var afS = afLook();
+  q('AFW STOP: no pump runs, STOP lights, AUTO goes dark, the status says SECURED, and the arm is off in the plant',
+    afS.run === false && afS.stop === true && afS.auto === false && afS.st === 'SECURED' && afS.arm === 'manual' && afS.sel === false, JSON.stringify(afS));
+  D.onButton({ id: 'imrmssr9ihq' }, {}); w.tick(20);
 
   if (!rec) head('PZR LEVEL TILE  [the trip line is THIS plant\'s, #556]');
   /* AT POWER the at-power permissive P-7 is met, so the 87 % high-level scram is armed and the
@@ -1851,7 +1849,8 @@ function runSuite(quietRec) {
    * popover OPENS a panel, S/M/F set the driver's rod-speed selection (it rides out on the
    * next rod command), and the scram tile is a renderer-managed press-to-arm confirm */
   var LOCAL = { imrsk4xz2dm: 1, imrpk8169ds: 1, imrpk8grvcz: 1, imrpk8kjsjs: 1,
-                bdOneOverM: 1 /* opens the 1/M plot window */ };
+                bdOneOverM: 1 /* opens the 1/M plot window */,
+                bdVlvMsiv: 1 /* the first press only arms; both presses are graded under #924 below */ };
   var buttons = items.filter(function (it) { return it.kind === 'button'; });
   var orphans = [], disabled = 0, momentary = 0, local = 0, unreasoned = [], refused = [];
   var alwaysThrows = [];
@@ -1861,6 +1860,7 @@ function runSuite(quietRec) {
    * tinguishable from a control that can never work, which is the defect this list exists beside. */
   var CONDITIONAL = {
     ims3wg27iif: 'RHR ALIGN — the sourced 425 psig suction-valve permissive; works on a cooldown',
+    bdVlvAccum: 'accumulator valve CLOSE — power is off its operator above 1600 psig; works on a cooldown',
     ims3xfeye1q: 'RHR ISOLATE — the mirror of the above',
     imro8ktzs3u: 'TURBINE LATCH — refuses while any of the six trip conditions stands (#551)',
     imrmssoa137: 'AFW STOP — refuses inside the sourced actuation reset window / under a standing SI',
@@ -2013,6 +2013,21 @@ function runSuite(quietRec) {
   var msivShut = w3.snap().control_state.msiv_open === false &&
                  w3.snap().true_state.turbine_tripped === true;
   D.onControl({ id: 'imrpp99kx2y' }, 'toggle', 1); w3.tick(8);
+  /* THE BUTTON BESIDE EACH VALVE (owner, 2026-12-23): it names the action, from the indication and never the true position */
+  var VK = { bdVlvPorv: ['instruments', 'porv_indicator', 'open', 'closed'], bdVlvBlock: ['control_state', 'porv_block_open', true, false], bdVlvAccum: ['control_state', 'accumulator_valve_open', true, false], bdVlvAfw: ['instruments', 'afw_block_open', true, false], bdVlvMsiv: ['instruments', 'msiv_open', true, false] };
+  var vkBad = Object.keys(VK).filter(function (id) {
+    var k = VK[id], s = JSON.parse(JSON.stringify(w3.snap())), t = s.true_state, say = function (v) { s = JSON.parse(JSON.stringify(s)); s[k[0]][k[1]] = v; /* a new object each time: the driver keeps its smoothed readings per snapshot */ return D.buttonLabel({ id: id }, s) + '/' + D.buttonTitle({ id: id }, s).split(' ')[0]; };
+    var a = [say(k[2]), say(k[3])]; t = s.true_state; Object.keys(t).forEach(function (n) { if (/open|valve/.test(n)) t[n] = typeof t[n] === 'boolean' ? !t[n] : 100; }); return a.concat(say(k[2]), say(k[3])).join() !== 'CLOSE/Close,OPEN/Open,CLOSE/Close,OPEN/Open';
+  });
+  q('valve buttons: each reads CLOSE while its valve is indicated open and OPEN while it is shut, whatever the true position', !vkBad.length, vkBad.join());
+  /* THE ATMOSPHERIC DUMP NEEDS STEAM TO SHOW ANY (critic, 2026-12-23): cold shutdown, manual 100 %, 1.8 psia, was lit with a full plume */
+  var dry = function (psia, pct) { var s = JSON.parse(JSON.stringify(w3.snap())); s.instruments.steam_pressure = psia / 145.038; s.instruments.adv_valve = pct; s.true_state.sg_pressure = 5; var v = D.compProps({ id: 'imsgu6qi776' }, s), t = D.compProps({ id: 'imsgu622dld' }, s); return [v.openFrac, v.flowing, t.legC].join(); };
+  var dr = [dry(1.8, 100), dry(14.7, 100), dry(60, 100), dry(900, 0), dry(900, 100)];
+  q('atmospheric dump: open below the pressure of the air outside it shows no steam, by the indicated pressure; above it, it does', dr.join(' ') === '1,false,off 1,false,off 1,true,out 0,false,off 1,true,out', dr.join(' '));
+  var vkLog = w3.log.length, vkMsiv = { id: 'bdVlvMsiv' };
+  D.onButton(vkMsiv, {}); var vk1 = [w3.log.length - vkLog, D.buttonLabel(vkMsiv, w3.snap()), D.buttonFit(vkMsiv, w3.snap())]; D.onButton(vkMsiv, {}); w3.tick(8);
+  var vk2 = [w3.log.length - vkLog, w3.snap().instruments.msiv_open, D.buttonLabel(vkMsiv, w3.snap())]; D.onButton(vkMsiv, {}); w3.tick(8);
+  q('valve buttons: the MSIV one closes on the second press, reading CONFIRM? in yellow between; opening takes one', vk1.join() === '0,CONFIRM?,y' && vk2.join() === '1,false,OPEN' && w3.snap().instruments.msiv_open === true, vk1.join() + ' then ' + vk2.join());
   q('MSIV: the confirming close click shuts it through the stack and trips the turbine; open click restores',
     msivShut && w3.snap().control_state.msiv_open === true,
     'shut leg ' + msivShut + ' -> reopened ' + (w3.snap().control_state.msiv_open === true));
@@ -3062,6 +3077,12 @@ var MUTS = [
    "CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';", "'TAVG';"],
   ['the readouts ignore the plant mode again (#923)', WIRING_PATH, WSRC,
    "    return m != null && m >= 4;", "    return false;"],
+  ['the PORV button reads the true disc, not the indication', WIRING_PATH, WSRC,
+   "porv: function (s) { return porvIndOpen(s); },", "porv: function (s) { return !!s.true_state.porv_open; },"],
+  ['the atmospheric dump shows steam with none behind it', WIRING_PATH, WSRC,
+   "return (i.adv_valve || 0) > 2 && hyst('advSteam', i.steam_pressure, 0.108, 0.104);", "return (i.adv_valve || 0) > 2;"],
+  ['the armed MSIV button does not say CONFIRM?', WIRING_PATH, WSRC,
+   "id === 'bdVlvMsiv' && msivArmed(s) ? 'CONFIRM?' :", ""],
   ['the MSIV closes on the first click again (#924)', WIRING_PATH, WSRC,
    "if (msivArm) fireMsivClose(); else armMsivClose();", "fireMsivClose();"],
   ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,

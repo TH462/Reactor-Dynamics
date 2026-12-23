@@ -43,6 +43,7 @@ var PATCH = {
   feed_man_dead:    [B, "else cmd({ action: 'set_feedwater_flow', pct: Math.round((last && IN(last).feed_flow_pct) || 100) });", 'else {}', ['2c']],
   feed_auto_dead:   [B, "if (b.getAttribute('data-feed') === 'auto') cmd({ action: 'set_feed_coupled', coupled: true });", "if (b.getAttribute('data-feed') === 'auto') {}", ['2c']],
   rcp_dead:         [B, "b.addEventListener('click', function () { cmd({ action: 'set_rcp', running: b.getAttribute('data-rcp') === 'on' }); });", "b.addEventListener('click', function () {});", ['2d']],
+  held_key_repeats: [B, "$('tripBtn').addEventListener('keydown', function (e) { if (e.repeat", "$('tripBtn').addEventListener('keydown', function (e) { if (0", ['2i']],
   no_reset:         [B, "cmd({ action: tripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });", ['2g']],
   no_flash:         [B, 'var i = IN(s), tripped = i.rps_scrammed === true, lit = wt.length > 0 && !tripped, b = $(\'tripBtn\');', 'var i = IN(s), tripped = i.rps_scrammed === true, lit = false, b = $(\'tripBtn\');', ['3a', '8c']],
   flash_sticks:     [B, "setCls(b, 'bd-scram ' + (tripped ? 'fired' : lit ? 'limit' : 'idle'));", "setCls(b, 'bd-scram ' + (tripped ? 'fired' : (lit || / limit/.test(b.className)) ? 'limit' : 'idle'));", ['3b']],
@@ -64,7 +65,7 @@ var PATCH = {
   phone_small:      [C, '  .top .bd-btn { height: 40px; min-width: 40px; padding: 0 8px; font-size: 11px; }', '  .top .bd-btn { height: 30px; min-width: 30px; padding: 0 8px; font-size: 11px; }', ['6b']],
   console_error:    [B, '    drawChart(false);\n  }', "    drawChart(false);\n    if (!window.__injErr) { window.__injErr = 1; console.error('injected'); }\n  }", ['7a']],
   recreate_text:    [B, '    if (!el) return; var f = el.firstChild;', "    if (el) { el.innerHTML = '<span>' + t + '</span>'; return; } var f = null;", ['8a']],
-  flash_stepped:    ['ui/diagram/board/std_pipe.js', ", arcTripFlash: 1 };", ' };', ['8b']]
+  flash_stepped:    ['ui/diagram/board/std_pipe.js', ", '.bd-scram.limit::after'];", '];', ['8b']]
 };
 if (process.argv.indexOf('--injections') >= 0) { Object.keys(PATCH).forEach(function (k) { console.log(k + ' -> ' + PATCH[k][3].join(',')); }); process.exit(0); }
 
@@ -203,7 +204,10 @@ function helpers() {
   ck('2f', 'SPRAY slider to 100 %: pressure falls', sp.pct > 98 && sp.p < sp.p0 - 5 / 145.04,
      'demand ' + sp.pct + ' %, pressure ' + ((sp.p - sp.p0) * 145.04).toFixed(1) + ' psi in 10 s');
   await fresh();
-  await p.click('#tripBtn');
+  await p.evaluate(function () { var b = document.getElementById('tripBtn'); window.__held = 0; b.focus(); b.addEventListener('click', function () { window.__held++; }); });
+  for (var hk = 0; hk < 12; hk++) await p.keyboard.down('Enter'); await p.keyboard.up('Enter');
+  var held = await p.evaluate(function () { return window.__held; });
+  ck('2i', 'REACTOR TRIP: Enter held down is one press, so it never trips and then resets', held === 1, held + ' presses');
   var tr = await p.evaluate(function () { __T.adv(5); var i = __T.I(); RD.PwrArcadeBoard.paintNow(); return { scr: i.rps_scrammed, power: i.power_pct, rods: i.rod_steps, cap: document.getElementById('tripBtn').textContent }; });
   await p.click('#tripBtn');
   var rs = await p.evaluate(function () { __T.adv(1); RD.PwrArcadeBoard.paintNow(); return { scr: __T.I().rps_scrammed, cap: document.getElementById('tripBtn').textContent }; });
@@ -321,7 +325,7 @@ function helpers() {
   var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
   await p.waitForTimeout(2500);
   var m8 = await p.evaluate(function () { return new Promise(function (res) {
-    var added = 0, where = {}, paints0 = 0, n = 0, notRun = 0, off0 = 0, samples = 0;
+    var added = 0, where = {}, paints0 = 0, n = 0, notRun = 0, samples = 0;
     /* RE-CREATED = an ELEMENT carrying text inserted, or a text node replaced by one with the SAME text (a label rebuilt
      * though nothing changed). A text node replaced by a different value is a reading changing, and not counted. */
     var mo = new MutationObserver(function (list) { list.forEach(function (m) {
@@ -332,16 +336,18 @@ function helpers() {
         added++; var k = (m.target.id || m.target.className && String(m.target.className.baseVal != null ? m.target.className.baseVal : m.target.className) || m.target.nodeName).slice(0, 30) + ':' + (a.nodeName || '') + ':' + txt.slice(0, 12); where[k] = (where[k] || 0) + 1; }); }); });
     mo.observe(document.body, { childList: true, subtree: true });
     var t0 = performance.now(), c0 = (RD.PwrArcadeBoard.lastSnapshot().metadata.sim_time);
+    var lastO = null, turns = 0;
     var iv = setInterval(function () {
-      document.getAnimations().forEach(function (a) { if (a.animationName !== 'arcTripFlash') return; samples++; if (a.playState !== 'running') notRun++; if (a.startTime !== 0) off0++; });
+      samples++; document.getAnimations().forEach(function (a) { if (a.animationName === 'arcTripFlash') notRun++; });   // #972: none may be live in paint mode
+      var o = getComputedStyle(document.getElementById('tripBtn'), '::after').opacity; if (lastO !== null && o !== lastO) turns++; lastO = o;
       if (performance.now() - t0 > 5000) { clearInterval(iv); mo.disconnect();
-        res({ added: added, where: where, simAdvanced: RD.PwrArcadeBoard.lastSnapshot().metadata.sim_time - c0, samples: samples, notRunning: notRun, offOrigin: off0, cls: document.getElementById('tripBtn').className }); }
+        res({ added: added, where: where, simAdvanced: RD.PwrArcadeBoard.lastSnapshot().metadata.sim_time - c0, samples: samples, live: notRun, turns: turns, cls: document.getElementById('tripBtn').className }); }
     }, 50); }); });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   ck('8a', 'paint lock + CPU x8, 5 s live with a trip limit standing: no label is re-created per paint (no text-bearing element inserted, no text node replaced by the same text)', m8.added === 0 && m8.simAdvanced > 1,
      m8.added + ' insertions ' + JSON.stringify(m8.where) + ', plant advanced ' + m8.simAdvanced.toFixed(1) + ' s');
-  ck('8b', 'paint lock + CPU x8: the trip flash (arcTripFlash) is running, never stepped, on the one flasher (startTime 0)', m8.samples > 10 && m8.notRunning === 0 && m8.offOrigin === 0,
-     m8.samples + ' samples, ' + m8.notRunning + ' paused, ' + m8.offOrigin + ' off origin; ' + m8.cls);
+  ck('8b', 'paint lock + CPU x8: the trip button blinks by the root class (std_pipe enterPaint), 4 to 12 changes in 5 s, no flash animation live (#972)', m8.samples > 10 && m8.live === 0 && m8.turns >= 4 && m8.turns <= 12,
+     m8.samples + ' samples, ' + m8.live + ' with a live flash, ' + m8.turns + ' changes; ' + m8.cls);
   ck('8c', 'paint lock: the button is lit (the flash being sampled exists)', /\blimit\b/.test(m8.cls), m8.cls);
 
   /* ---- 7b. taste pass copy that states a number or a route (Fable 2026-12-17): the REWIND toast names the real

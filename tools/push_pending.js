@@ -9,7 +9,7 @@
  *   index.json     { "waiting": [ { "id", "title", "decide", "options": [..], "pick", "default",
  *                                   "report": "<report id>" (optional) } ],
  *                    "reports": [ { "id", "title", "date": "YYYY-MM-DD",
- *                                   "status": "planned" | "waiting on you" | "being built" } ] }
+ *                                   "status": "planned" | "waiting on you" | "being built" | "live" } ] }
  *   <id>.md        one per report; pictures as ![what it shows](img/<name>)
  *   img/<name>     png, jpg, jpeg, gif or webp; lower-case names
  *
@@ -32,7 +32,7 @@ var MAX = 2 * 1024 * 1024;
 // The same allow-lists as worker/src/pending.js; test/run_pending.js holds them together.
 var REPORT_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 var IMG_NAME = /^[a-z0-9_-][a-z0-9._-]{0,99}\.(png|jpg|jpeg|gif|webp)$/;
-var STATUSES = ['planned', 'waiting on you', 'being built'];
+var STATUSES = ['planned', 'waiting on you', 'being built', 'live'];
 var TYPES = { json: 'application/json', md: 'text/markdown; charset=utf-8', png: 'image/png',
   jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 

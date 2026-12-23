@@ -29,7 +29,7 @@ These manuals are written from the simulator as it is built, and they are the op
 | Chapter | Use when… |
 |---------|-----------|
 | [01 · Plant general description](01_GENERAL_DESCRIPTION.md) | Learning what a PWR is and how this plant is modeled |
-| [02 · Simulator user guide](02_SIMULATOR_USER_GUIDE.md) | Starting the trainer, the board layout, Free Play, Walkthroughs and Lessons |
+| [02 · Simulator user guide](02_SIMULATOR_USER_GUIDE.md) | Starting the trainer, the board layout, Free Play, Scenarios and Walkthroughs |
 | [03 · Controls & indications](03_CONTROLS_AND_INDICATIONS.md) | Operating any individual control or reading any gauge |
 | [04 · Normal operating procedures](04_NORMAL_OPERATIONS.md) | Startup, power operation, shutdown, system control procedures |
 | [05 · Mode transition procedures](05_MODE_TRANSITIONS.md) | Mode 5, Cold Shutdown ↔ Mode 1, At Power; Mode 3, Hot Standby ↔ Mode 1, At Power; load changes |

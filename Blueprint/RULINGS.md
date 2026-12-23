@@ -143,6 +143,17 @@ and a quote.
   the only flash (2026-12-17).
 - **The Three Mile Island walkthrough is removed; the Three Mile Island scenario is kept.**
   *(OWNER RULING, 2026-12-22: "there are two old versions of three mile island in the walkthroughs that should be removed. I think we should just keep the scenario version unless you disagree.")*
+- **A selected board button's color is an indication, read from the instruments: green as it should be, white off or isolated and right to be, yellow abnormal but not dangerous, red off when it should not be.** *(OWNER RULING, 2026-12-22: "I think off and other buttons should be an indication with the color. If the system shouldn't be off at that time, the off button should be red.  I was thinking that yellow could be abnormal but not dangerous conditions of equipment like having it in manual.")*
+  White for a selected STOP or ISOLATE that is right was the answer earlier the same evening *(OWNER RULING, 2026-12-22: "1. Yes, white.")*.
+- **Coolant pump OFF stays red while the coolant boils, though stopping it is right.** *(OWNER RULING, 2026-12-22: "Coolant pump should be red in that instance since the operators will know the coolant is boiling but the plant might now")* Read as "might not".
+- **ECCS (emergency core cooling) STOP is red in the Three Mile Island scenario too.** *(OWNER RULING, 2026-12-22: "In the TMI incident it should make ECCS OFF red like it does in our plant in that situation normally")*
+- **The board's layout moves only when the player moves it.** *(OWNER RULING, 2026-12-22: "Don't automatically resize the bottom strip. It would be annoying to the player to have the diagram resize on them uncommanded.")*
+- **The old lessons are scrapped for a new design; the first one tours the three loops, then scrams.** *(OWNER RULING, 2026-12-22: "I want you to scrap the old lessons completely and come up with a novel lesson design. The old lessons were quickly thrown together and never fully refined.")* *(OWNER RULING, 2026-12-22: "start with a quick tour of the three loops and then a scram. This way they know a tiny bit about the plant before scramming.")*
+- **The pressurizer loses heat to the room (#855).** *(OWNER RULING, 2026-12-23: "Build the heat loss from the pressurizer.")*
+- **Lessons stay last in the Main Menu until refined.** *(OWNER RULING, 2026-12-22: "last until we have them properly refined.")*
+- **The Instructor may pause a step to help the player recover, with a "Leave it" button.** *(OWNER RULING, 2026-12-22: "Yes, with a "Leave it" button")*
+- **The "if this goes wrong" notes come off the step cards once the Instructor covers them.** *(OWNER RULING, 2026-12-22: "Yes, remove the if this goes wrong text once the instructor can handle that.")* Agent's reading: note by note, only where the Instructor handles that exact case on screen.
+- **The website does not describe the BWR and RBMK.** *(OWNER RULING, 2026-12-22: "Remove info about the BWR and RBMK.")*
 
 ## The plant is the ground truth; evidence; testing order
 

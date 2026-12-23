@@ -37,7 +37,7 @@ var PATCH = {
   no_speed_drop:       [S, "    if (wtRose && this._simplified === true && !this._snapScrammed(snap)) return 'trip_limit';", "    if (false) return 'trip_limit';"],
   drop_after_trip:     [S, "if (wtRose && this._simplified === true && !this._snapScrammed(snap))", "if (wtRose && this._simplified === true)"],
   load_full_board:     [A, ": (pid === 'pwr2' && service._simplified === true) ? 'pwr_simple' : pid;", ": pid;"],
-  opener_offered:      [A, "if (!flagOn('openers') || !service || engSimp()) return null;", "if (!flagOn('openers') || !service) return null;"],
+  opener_offered:      [A, "if (!openerDoor() || !flagOn('openers') || !service || engSimp()) return null;", "if (!flagOn('openers') || !service) return null;"],
   walkthroughs_bar:    [A, "if (!flagOn('checklists') || engSimp()) return '';", "if (!flagOn('checklists')) return '';"],
   idle_full_text:      [A, "(engSimp() ? IDLE_INSTR_SIMPLE_HTML : IDLE_INSTR_HTML)", "IDLE_INSTR_HTML"],
   no_shed_word:        [B, "warn: function (s) { return CS(s).heaters_shed === true ? 'SHED' : null; },", ""],
@@ -50,8 +50,9 @@ var PATCH = {
   rod_no_stop:         [B, "heldRod = 0; cmd({ action: 'rod_stop', group_id: heldGid });", 'heldRod = 0;'],
   switch_keeps_profile:[A, ", simplified: engSimp(key) });\n    simpleLineup();", " });\n    simpleLineup();"],
   feed_auto_wrong:     [B, "ba.addEventListener('click', function () { cmd({ action: 'set_feed_coupled', active: true }); });", "ba.addEventListener('click', function () { cmd({ action: 'set_feedwater_flow', pct: 50 }); });"],
+  held_key_repeats:    [B, "t.addEventListener('keydown', function (e) { if (e.repeat", "t.addEventListener('keydown', function (e) { if (0"],
   no_reset_path:       [B, "cmd({ action: isTripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });"],
-  failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario;"],
+  failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario || lessonOn() ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario || lessonOn();"],
   tools_tab_kept:      [A, "    if (busy && lastToolsTab === 'failures') lastToolsTab = 'indications';\n", ''],
   /* #950 arcade, Try again (coordinator proposal 2026-12-16) */
   retry_ignored:       [B, "mark = null; cmd({ action: 'try_again' });", "mark = null;"],
@@ -114,9 +115,7 @@ function shadowRoot() {
   await p.goto(idx + '?channel=preview');
   await Promise.all([p.waitForNavigation(), p.click('[data-flag="simple_pwr"] a')]);
   await p.waitForSelector('#mainMenuBtn');
-  await p.evaluate(function () {   // ?dev=1 is not on the card's link: install the hook the shell's own way
-    if (!RD.__dev) throw new Error('no RD.__dev');
-  }).catch(async function () { await p.goto(p.url() + '&dev=1'); await p.waitForSelector('#mainMenuBtn'); });
+  await p.goto(p.url() + '&dev=1&opener=1'); await p.waitForSelector('#mainMenuBtn');   // neither is on the card's link: the test hook, and the old lesson's door (6a2)
   await p.waitForTimeout(800);
   if (await p.isVisible('#missionOverlay')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
   await p.evaluate(function () {
@@ -306,7 +305,11 @@ function shadowRoot() {
      rf.dropWhy + ' at ' + (rf.dropAt && rf.dropAt.toFixed(1)) + ', now ' + rf.accNow + 'x');
   ck('4d. ...and still no automatic trip', f1.t.scrammed !== true, String(f1.t.scrammed));
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'simple_board_flash.png') });
-  await p.click('#sbTrip'); await ride(2, 1);
+  await p.evaluate(function () { var b = document.getElementById('sbTrip'); window.__held = 0; b.focus(); b.addEventListener('click', function () { window.__held++; }); });
+  for (var hk = 0; hk < 12; hk++) await p.keyboard.down('Enter'); await p.keyboard.up('Enter');
+  var held = await p.evaluate(function () { return window.__held; });
+  ck('4-key. Enter held down on REACTOR TRIP is one press, so it never trips and then resets', held === 1, held + ' presses');
+  await ride(2, 1);
   var ft = await snap(), tcls = await p.evaluate(function () { return document.getElementById('sbTrip').className; });
   ck('4e. a press of the Reactor Trip button trips the reactor', ft.t.scrammed === true && /tripped/.test(tcls), ft.t.scrammed + ' ' + tcls);
   await p.evaluate(function () { window.__cmds = []; });

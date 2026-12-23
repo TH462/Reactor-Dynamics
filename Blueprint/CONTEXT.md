@@ -590,6 +590,7 @@ physical-quantity vocabulary.
                                       //   (_heater_cut), and the failed_pzr_heaters casualty — and only this one
                                       //   has an indication, so do not read a zero as "shed" without checking it.
     "afw_pump_running": bool,         // AFW PUMP demand (run lights, honest) — distinct from delivered flow afw_active; the TMI-2 pumps-running/valves-shut split
+    "afw_motor_pump_turning": bool, "afw_turbine_pump_turning": bool,   // PWR2: each aux feed pump's own SHAFT (a blackout turns the turbine pump alone); the board draws both
     "afw_blocked": bool,              // AFW block/discharge valve SHUT — pumps can run against it (the TMI-2 tag-out)
     "afw_discharge_pressure_mpa": float,   // AFW discharge head: SG pressure + margin while delivering, pinned at
                                       //   SHUTOFF when demanded into a blocked discharge, 0 when not demanded.
@@ -843,6 +844,7 @@ physical-quantity vocabulary.
     "hpi_active": bool, "rhr_active": bool,   // operator-actuated ECCS / cooldown (set_hpi — the merged HPI/LPI — / set_rhr)
     "rhr_valve_open": bool, "rhr_hx_fraction": float, "eccs_mode": string, "eccs_pumps_running": bool,   // RHR hot-leg valve state; HX flow split 0–1; ECCS card mode — retired engine "HPI"|"LPI"|"RHR"|"off", PWR2 "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" (see the true_state block above for "armed")
     "afw_throttle_pct": float,                // AFW throttle position (set_afw_flow)
+    "afw_auto": bool,                         // PWR2: the aux feed selector, saved. true = automatic starts armed (standing by or running), false = STOP; absent in an old save = true
     "sr_energized": bool, "msiv_open": bool,  // SR detector high voltage (PWR2: OFF exactly while the P-6 SR HIGH FLUX block is taken — OWNER RULING 2026-09-26 "B"); main steam isolation valve
     "governor_valve_pct": float,     // turbine admission valve % (engine-driven; read-only readout)
     "work_frac": float,              // PWR2: the condenser's factor on the turbine's work, 1 on clean 50 °F (10 °C) water (#968); leads OUTPUT by the steam-path lag
@@ -921,7 +923,7 @@ set_spray           { open }
 open_porv
 close_porv
 set_hpi             { active }                 // the merged HPI/LPI system; manual use disarms its ESF auto
-set_afw             { active }                 // AFW pumps; manual use disarms the AFW ESF auto
+set_afw             { active, pump? } | { auto: true }   // PWR2: active:false stops both pumps and disarms their automatic starts; auto:true arms them, and starts the motor-driven pump only with main feed out of service; pump names one and leaves the selector. PWR: manual use disarms the AFW ESF auto
 set_afw_flow        { pct }                    // AFW throttle, 0–100 % of capacity (also disarms the AFW auto)
 set_esf_auto        { system: "hpi"|"afw"|"rhr", auto }   // re-arm (or disarm) an ESF system's auto-actuation
 set_rhr             { active }                 // RHR hot-leg suction VALVE (doubles as LPI cooldown) — open honored only < 2.76 MPa (400 psi), auto-closes above it (was DHR)
