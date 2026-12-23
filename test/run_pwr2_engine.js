@@ -1683,6 +1683,7 @@ function runSuite(RD, rec, quiet, only) {
    * BOTH DIRECTIONS ARE ASSERTED, here and above, because either one alone is satisfiable by a
    * chain that never fires at all — the #605 first attempt passed this half and broke that one. */
   var engC5 = EN.createEngine({ initial_state: 'cold_shutdown' });
+  EN.command(engC5, 'afw_auto', true);   // the plant boots with the aux feed selector in STOP (2026-12-23), which holds every start: in AUTO only the arming keeps it quiet
   var tsC5 = run(engC5, 60);
   ckT('a cold plant on RHR with its main feed pumps secured does NOT fire the ch10 chain',
       engC5.rh.running === true && engC5.fw.pumpA === false && engC5.fw.pumpB === false &&
