@@ -3,14 +3,14 @@
  * selected key differs from an unselected one without its colour; that no caption, reading, key or box on a card lies over
  * another, at full power and with the widest values the two moved readings can show; that ΔREF still turns yellow.
  * WHICH colour a button takes is run_pwr2_button_colors.js. The CSS comment in pwr_board.css quotes the ratios printed here.
- *   node test/verify_button_paint.js [--inject=red|flat|wide|notch|small|tight] */
+ *   node test/verify_button_paint.js [--inject=red|flat|wide|notch|small|tight|line] */
 'use strict';
 var path = require('path'), pw; try { pw = require('playwright-core'); } catch (e) { pw = require('playwright'); }
 var INJ = (process.argv.slice(2).join(' ').match(/--inject=(\w+)/) || [])[1], nP = 0, nF = 0;
 function ck(n, ok, note) { ok ? nP++ : nF++; console.log((ok ? 'PASS  ' : 'FAIL  ') + n + (note ? '   (' + note + ')' : '')); }
 var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-cards .bd-btn[class*=bd-fit]{border:1px solid #44596c!important;border-bottom:3px solid #05080c!important;font-weight:inherit!important}',
   wide: '[data-item="bdTrefDev"]{letter-spacing:6px}', notch: '[data-item="bdCtmtLbl"]{margin-left:40px}',
-  small: '.bd-num-hint{font-size:10px!important;font-weight:400!important}', tight: '[data-item="bdCtmtPress"],[data-item="bdRhrCooldownRate"] .bd-ro-read{padding:2px!important}' };
+  line: '[data-item="imrqro8k68f"]{margin-top:-5px}', small: '.bd-num-hint{font-size:10px!important;font-weight:400!important}', tight: '[data-item="bdCtmtPress"],[data-item="bdRhrCooldownRate"] .bd-ro-read{padding:2px!important}' };
 (async function () {
   var b = await pw.chromium.launch(), errs = [];
   for (var vp of [[1600, 1000], [1366, 768]]) {
@@ -35,8 +35,10 @@ var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-car
       function clashes() {
         var k = stage.getBoundingClientRect().width / 2400;
         var L = [].slice.call(stage.querySelectorAll('.bd-cap,.bd-box-title,.bd-num-hint,.bd-num-cap,.bd-read,.bd-btn,.bd-scram,.bd-num-frame,.bd-ro-read,.bd-ro-label')).filter(function (e) { return getComputedStyle(e).visibility !== 'hidden' && e.offsetWidth; }).map(function (e) {
-          var R = document.createRange(); R.selectNodeContents(e); var q = (/bd-btn|scram|frame/.test(e.className) ? e : R).getBoundingClientRect();
-          return { e: e, l: q.left / k, t: q.top / k, r: q.right / k, b: q.bottom / k, n: (e.textContent || 'box').trim().slice(0, 14) };
+          var R = document.createRange(); R.selectNodeContents(e); var isKey = /bd-btn|scram|frame/.test(e.className), q = (isKey ? e : R).getBoundingClientRect(), hh = isKey ? 0 : q.height;
+          /* a text's box is its font's, taller than its letters: the top fifth and the bottom tenth are blank over capitals and digits. The three 11 px lines under the
+           * polisher, 11 px apart, read 4 px of overlap with 3 px of clear air between the letters (2026-12-23). INJECTION: line -> red */
+          return { e: e, l: q.left / k, t: (q.top + 0.2 * hh) / k, r: q.right / k, b: (q.bottom - 0.1 * hh) / k, n: (e.textContent || 'box').trim().slice(0, 14) };
         }), o = [];
         L.forEach(function (a, i) { L.slice(i + 1).forEach(function (c) {
           if (a.e.contains(c.e) || c.e.contains(a.e)) return;

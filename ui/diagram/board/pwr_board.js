@@ -820,7 +820,7 @@
     if (it.caption) {
       var capEl = h('div', { className: 'bd-val-caption' }, it.caption);
       capEl.style.cssText = 'color:#6b8598;font-size:' + (it.captionSize || 10) + 'px;font-weight:600;' +
-        'letter-spacing:0.1em;line-height:1;' + (it.captionSide ? 'position:absolute;left:calc(100% + 3px);bottom:2px' : 'text-align:right;margin-top:1px');   // beside it, where the art below needs the room
+        'letter-spacing:0.1em;line-height:1;' + (it.captionSide ? 'display:inline-block;margin-left:3px' : 'text-align:right;margin-top:1px');   // beside it, where the art below needs the room
       el.appendChild(capEl);
     }
     valueEls[it.id] = { el: el, valEl: valEl, unitEl: unitEl, item: it };

@@ -5340,7 +5340,7 @@
       imsgu6qi776: { props: { comp: 'Atmospheric Dump', left: 1071, top: 183, width: 40, height: 36, showControls: false, name: 'ATMOSPHERIC DUMP VALVE  ·  sim: compProps openFrac: in.adv_valve %' } },
       imsgupfprkp: { props: { left: 1285 } },   // 5 px off the control valve's stem (2026-12-22)
       imsgunuyvon: { props: { caption: 'DUMP', left: 1252 } },   // was 1235: "100" started inside the valve (owner, 2026-12-22)
-      imsguptyg16: { props: { caption: 'ADV', captionSide: 'r' /* under the number it stood in the MSIV's outline */, left: 1148, top: 184, lineHeight: 0.9, name: 'ATMOSPHERIC DUMP (ADV) position indication' } },
+      imsguptyg16: { props: { caption: 'ADV', captionSide: 'r' /* under the number it stood in the MSIV's outline */, left: 1172, top: 184, lineHeight: 0.9, name: 'ATMOSPHERIC DUMP (ADV) position indication' } },
       /* THE HX FLOW CAPTION IS RENAMED *(OWNER RULING, 2026-09-10, option A, #700)*. The ruled
        * name is "COOLDOWN RATE / HX SPLIT" and it is rendered as its TWO HALVES, each attached
        * to the thing it names: this caption becomes "HX SPLIT" (the lever) and the new
