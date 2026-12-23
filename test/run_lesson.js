@@ -240,18 +240,18 @@ const BAD = /°C|MPa|—|–|[Gg]uess|score/;
 ck('words: US units only, no dashes as punctuation, no "guess"', !texts.some(t => BAD.test(t)), texts.filter(t => BAD.test(t)).join(' | '));
 ck('words: decay heat is named before it is used', DEF.steps.findIndex(s => /decay heat/i.test(String(s.yes))) < DEF.steps.findIndex(s => s.id === 'fades'), '');
 
-/* ---- 6 the plant without cooling, as the last steps tell it: SCRAM, no feedwater of any kind, nobody acting */
+/* ---- 6 the plant without cooling, as the last steps tell it: SCRAM, no water fed at all: no feedwater of any kind and charging off (in AUTO it saves the fuel, 2026-12-23) */
 if (!INJ || INJ === 'hours') {
   const svc = new RD.SimulationService({ seed: 42 }); svc.selectPlant('pwr2', 'hot_full_power'); svc.running = true;
   let s; for (let i = 0; i < 20; i++) s = svc.tick();
   const t0 = s.metadata.sim_time, at = {};
-  [{ action: 'scram' }, { action: 'set_afw_block', open: false }, { action: 'inject_failure', failure_id: 'loss_of_feedwater', severity: 1 }].forEach(c => svc.handleCommand(c));
+  [{ action: 'scram' }, { action: 'set_afw_block', open: false }, { action: 'inject_failure', failure_id: 'loss_of_feedwater', severity: 1 }, { action: 'set_cvcs_auto', active: false }, { action: 'set_charging_flow', normalized: 0 }].forEach(c => svc.handleCommand(c));
   while (!at.damage && !(at.t > 330)) {
     if (svc.timeAcceleration !== 600) svc.handleCommand({ action: 'set_speed', value: 600 }); svc.running = true; s = svc.tick();
     const x = s.true_state; at.t = (s.metadata.sim_time - t0) / 60;
     if (!at.bare && x.core_uncovered_frac > .001) at.bare = at.t; if (x.fuel_damaged) at.damage = at.t;
   }
-  const st = stepOf('nocool'), m = /water after (\d+) minutes.*after (\d+) hours and (\d+) minutes/.exec(st.moreYes), h = +/about (\d+) hours/.exec(typeof st.yes === 'function' ? st.yes({ afwPump: true }) : st.yes)[1];
+  const st = stepOf('nocool'), m = /dry after (\d+) minutes.*after (\d+) hours and (\d+) minutes/.exec(st.moreYes), h = +/about (\d+) hours/.exec(typeof st.yes === 'function' ? st.yes({ afwPump: true }) : st.yes)[1];
   ck('no cooling: the times in the text are this plant\'s', Math.abs(at.bare - m[1]) < 3 && Math.abs(at.damage - m[2] * 60 - m[3]) < 5 && Math.round(at.damage / 60) === h, JSON.stringify(at));
 }
 
