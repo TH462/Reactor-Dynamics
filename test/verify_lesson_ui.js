@@ -269,7 +269,7 @@ async function play(b, W, H, keys) {
   await go(); await see(); await go(); await see(600);
   ck('step 11 asks what the player expects, and says that it is not happening' + at, s.step === 'nocool' && await p.evaluate(() => document.querySelectorAll('.lsn-act [data-lsn-choice]').length === 3 && /^This is not happening now/.test(document.querySelector('.lsn-more').textContent)), s.step);
   await press((keys ? '#lessonChoices ' : '.lsn-act ') + '[data-lsn-choice="days"]', 'Days'); await see();
-  ck('step 11: the answer names the hours and says again that it is not happening' + at, /about 4 hours\. That is not happening now/.test(s.line), s.line);
+  ck('step 11: the answer names the hours and says again that it is not happening' + at, /about 5 hours\. That is not happening now/.test(s.line), s.line);
   await twice(); await see(700);
   now = await p.evaluate(() => ({ t: RD.__dev.service().simTime }));
   ck((keys ? 'Enter held down' : 'a double click') + ' at step 11 stops at the end and keeps the plant and the list' + at, s.step === 'end' && s.key === '' && now.t > 150, s.step + ' ' + s.key + ' T+' + now.t);

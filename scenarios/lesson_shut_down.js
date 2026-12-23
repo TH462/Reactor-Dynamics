@@ -56,7 +56,7 @@
     sg: { t: 'Steam\ngenerator', at: [1060, 331] }, pump: { t: 'Coolant\npump', at: [888, 565] }, turbine: { t: 'Turbine', at: [1326, 275] },
     condenser: { t: 'Condenser', at: [1290, 404] }, tower: { t: 'Cooling tower', at: [1409, 426] }, feed: { t: 'Feed pump', at: [1238, 511] },
     adv: { t: 'Atmospheric\ndump', at: [1068, 241] }, dump: { t: 'Steam dump', at: [1316, 280] }, tcv: { t: 'Turbine valve', at: [1344, 234] } };
-  /* MEASURED 2026-12-23, full stack, seeds 42 and 7: SCRAM from full power, no feedwater of any kind, nobody acting. The core began to uncover at 78 min, the fuel was damaged (2200 °F cladding) at 225 min. run_lesson.js rides it again. */
+  /* MEASURED 2026-12-23, full stack, seeds 42 and 7: SCRAM from full power, no feedwater of any kind and charging off. The core began to uncover at 79 to 80 min, the fuel was damaged (2200 °F cladding) at 279 min (seed 1 too). With charging left in AUTO the falling pressurizer level makes it pump, and the fuel survives (since the pressurizer drains into a boiling loop, lane/phys); before that it was 78 and 225 min with charging in AUTO. run_lesson.js rides it again. */
   RD.LESSONS = RD.LESSONS || {};
   RD.LESSONS.lesson_shut_down = {
     id: 'lesson_shut_down', number: 1, title: 'Shut it down', question: 'Does a reactor stop when you switch it off?',
@@ -258,12 +258,12 @@
             : 'No feed pump is running now' + (full ? ', but the steam generator still holds plenty of water.' : '.') + ' To start one, press AUTO on the AUX FEED WATER card.' +
               (r.afwOpen ? '' : ' The valve after that pump is shut too. To open it, click the outlined valve.');
         },
-        moreYes: 'Nothing would take the heat from loop one. Its water would boil away and leave the fuel dry. On this plant the top of the fuel was out of the water after 78 minutes and damaged after 3 hours and 45 minutes.',
+        moreYes: 'Nothing would take the heat from loop one. Its water would boil away and leave the fuel dry. On this plant, with no water added to either loop, the top of the fuel was dry after 80 minutes and damaged after 4 hours and 40 minutes.',
         any: 'Press Minutes, Hours or Days.',
         hint: 'Press the one you expect. The next line has the answer.',
-        yes: function (r) { return fed(r) ? 'With no water fed at all, the fuel would be damaged in about 4 hours. That is not happening now.'
-          : 'With no water fed at all, the fuel would be damaged about 4 hours after the shutdown.'; },
-        found: 'With no water fed to the steam generator, loop one would boil away and the fuel would be damaged in about 4 hours.' },
+        yes: function (r) { return fed(r) ? 'With no water fed at all, the fuel would be damaged in about 5 hours. That is not happening now.'
+          : 'With no water fed at all, the fuel would be damaged about 5 hours after the shutdown.'; },
+        found: 'With no water fed at all, loop one would boil away and the fuel would be damaged in about 5 hours.' },
 
       { id: 'end', move: 'end', scope: null,
         ask: 'Lesson complete. A reactor that is shut down still has to be cooled.',
