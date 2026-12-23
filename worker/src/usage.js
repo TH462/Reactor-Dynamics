@@ -317,7 +317,8 @@ export async function usagePage(env, url) {
     ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where + mine)), ask(() => fetchReleaseMarkers(t)),
     ask(() => byKey(t, where, 'session_start', 'blob5', (k) => (Object.prototype.hasOwnProperty.call(GUIDED_STARTS, k) ? GUIDED_STARTS[k].title + ' (scenario)' : startName(k)))),
     ask(() => readFirstMinute(t, where)),
-    ask(() => byKey(t, where, 'command', 'blob5', controlName)), ask(() => byKey(t, where, 'panel_open', 'blob5', panelName)),
+    ask(() => byKey(t, where, 'command', 'blob5', controlName).then((v) => v.filter((r) => r.id !== 'rod_stop'))),      // letting go of a held rod button is not a press
+    ask(() => byKey(t, where, 'panel_open', 'blob5', panelName)),
     ask(() => sql(t, `SELECT blob1 AS ev, count(DISTINCT blob4) AS n FROM ${DATASET} WHERE blob1 IN ('walkthrough_start', 'guided_start', 'mission_start', 'failure_inject', 'walkthrough_rewind', 'feedback_open', 'rating')
       AND ${where} GROUP BY ev`)),
     ask(() => byKey(t, where, 'failure_inject', 'blob8', (k) => failureName(String(k || '')))),
@@ -359,6 +360,11 @@ export async function usagePage(env, url) {
   const bad = (v) => ['scram', 'core_damage'].map((k) => ({ name: WRONG[k], n: (v.find((r) => r.id === k) || { n: 0 }).n }));
   const grid = (v) => { const g = v.find((r) => r.id === 'on_grid'); return sub(visits(g ? g.n : 0) + ' connected the generator to the grid.'); };
 
+  /* MEASURED 2026-12-23: most visits with a trip have no press of SCRAM, so "many are on purpose" was wrong. The page counts it
+   * instead of saying it. A press is matched to a visit, not to the trip, hence the wording. */
+  const pressedTrip = (v) => { const all = (v.find((r) => r.id === 'scram') || { n: 0 }).n, own = controls.v && (controls.v.find((r) => r.id === 'scram') || { n: 0 }).n;
+    return !controls.v || !all ? '' : sub(visits(own) + ' pressed SCRAM themselves.' + (own < all ? ' In the others no such press is recorded.' : '')); };
+
   return page(top0 + few
     + (total == null ? '' : '<p><b>' + visits(total) + '</b> opened the simulator in ' + esc(range.label) + ', ' + esc(label) + '.</p>')
     + '<div class="pg wide2">'
@@ -377,10 +383,10 @@ export async function usagePage(env, url) {
 
     + '</div><h2>What do they use?</h2><div class="pg">'
     + box('Controls', controls, 'Controls', (v) => top(v, total, { none: 'No control was pressed.' }) + uses(v, 'Control', 'Presses')
-      + sub('A walkthrough or scenario presses some controls itself, and those are counted too.'))
-    + box('Parts and features', parts, 'Parts and features', (v) => top(partRows(v), total, { none: 'None of them was used.' }) + '<p class="sub"><a href="?view=walkthroughs' + range.qs + '">How far they get in each one</a></p>')
-    + '<div>' + box('Panels', panels, 'Panels', (v) => top(v, total, { none: 'No panel was opened.' }) + uses(v, 'Panel', 'Times opened')) + '<div style="height:10px"></div>'
-    + box('Failures they injected', failures, 'Failures', (v) => top(v, 0, { none: 'Nobody injected a failure.' }) + uses(v, 'Failure', 'Times injected')
+      + sub('Only what people pressed: what a walkthrough or a scenario does by itself is not in here. The exception is a lesson: it sets the simulation speed itself, and its Show me button can press SCRAM. Quick repeats of one control count as one press.'))
+    + '<div>' + box('Parts and features', parts, 'Parts and features', (v) => top(partRows(v), total, { none: 'None of them was used.' }) + '<p class="sub"><a href="?view=walkthroughs' + range.qs + '">How far they get in each one</a></p>') + '<div style="height:10px"></div>'
+    + box('Panels', panels, 'Panels', (v) => top(v, total, { none: 'No panel was opened.' }) + uses(v, 'Panel', 'Times opened'))
+    + '</div><div>' + box('Failures they injected', failures, 'Failures', (v) => top(v, 0, { none: 'Nobody injected a failure.' }) + uses(v, 'Failure', 'Times injected')
       + (v.length ? sub('Only those chosen on the Inject Failure tab.') : '')) + '</div>'
 
     + '</div><h2>How long do they stay?</h2><div class="pg wide2">'
@@ -389,11 +395,11 @@ export async function usagePage(env, url) {
       + sub('A mode counts when the plant changes into it, so the mode a visit starts in is not counted. A reactor trip at power puts the plant in Mode 3.'))
 
     + '</div><h2>What goes wrong?</h2><div class="pg wide2">'
-    + box('Trips and core damage', wrong, 'Trips', (v) => top(bad(v), total, { max: total || undefined }) + grid(v) + sub('Many trips are on purpose: some walkthroughs and scenarios ask for one.'))
+    + box('Trips and core damage', wrong, 'Trips', (v) => top(bad(v), total, { max: total || undefined }) + grid(v) + pressedTrip(v))
     + box('Commands the plant refused', refused, 'Refused commands', (v) => top(v.map((r) => ({ name: r.name, n: r.refused, note: count(r.refused) + ' of ' + count(r.presses) + ' presses' })), 0, { none: 'No command was refused.' })
       + asTable(v.map((r) => ({ name: r.name, refused: r.refused, presses: r.presses, share: Math.round((100 * r.refused) / r.presses) + ' %',
         why: [...r.why.entries()].map(([k, n]) => k + ' ' + n).join(', ') || 'not recorded' })), [col('name', 'Control', 1), col('refused', 'Refused'), col('presses', 'Presses'), col('share', 'Share'), col('why', 'Reason', 1)])
       + fold('What is not in here', sub('Play, reset and starting a scenario do not go through this check. Presses from versions too old to report a refusal are left out, not counted as accepted.')))
-    + '</div>' + fold('How these are counted', sub('These are visits, not people. The data store drops a small share of the rows, so visits are a low count, while presses are corrected for it. '
+    + '</div>' + fold('How these are counted', sub('These are visits, not people. The data store drops a small share of the rows, so visits are a low count, while presses are corrected for it. Quick repeats of one control, less than a quarter of a second apart, are one press. '
       + 'Bots, test builds and visits that only saw the website are left out.')) );
 }

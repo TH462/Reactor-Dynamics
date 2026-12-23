@@ -123,7 +123,7 @@ export const CHART_CSS = `<style>
   svg.slim { display:none !important; }
   .rk { margin:0 0 9px; } .rk div { display:flex; justify-content:space-between; gap:10px; }
   .rk div span:first-child { min-width:0; overflow-wrap:anywhere; }
-  .rk div span:last-child { font-variant-numeric:tabular-nums; text-align:right; }
+  .rk div span:last-child { white-space:nowrap; font-variant-numeric:tabular-nums; text-align:right; }
   .rk i { display:block; height:8px; margin-top:3px; border-radius:0 4px 4px 0; background:#1d3350; }
   .rk i u { display:block; height:8px; border-radius:0 4px 4px 0; background:#3987e5; }
   .two { display:flex; flex-wrap:wrap; gap:0 28px; } .two > details[open] { flex-basis:100%; }
