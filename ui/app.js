@@ -11820,8 +11820,8 @@
       txt($('fbAttachSum'),
         'Attached: a record of this session — ' + hms(ro.t) +   // plain words: "PWR2 session" read as jargon to a layman (playtest 2026-12-15)
         ' of plant readings (' + ro.samples + ' samples), ' + ro.events + ' alarm/plant events, ' +
-        ro.commands + ' commands you issued, and an end-of-session snapshot. Nothing about you ' +
-        'or your device. Untick it to send just your message.');
+        ro.commands + ' commands you issued, and an end-of-session snapshot. It also holds your browser ' +
+        'version and some details of your computer, such as screen size and graphics chip. Untick it to send just your message.');
     }
     openModal('feedbackOverlay');
     /* PUT THE CARET IN THE BOX (#605, owner playtest 2026-09-02: "Cant type into feed back

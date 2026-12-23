@@ -73,9 +73,9 @@ function describe(md, file) {
   throw new Error('no description paragraph found');
 }
 
-const NAV_ITEMS = [['../ui/shell.html?engine=pwr2', 'Simulator'], ['../about.html', 'About'],
-  ['../physics.html', 'Physics'], ['../roadmap.html', 'Roadmap'], ['./index.html', 'Manual'],
-  ['../download.html', 'Download'], ['../changelog.html', 'Changelog']];
+const NAV_ITEMS = [['../ui/shell.html?engine=pwr2', 'Simulator'], ['./index.html', 'Manual'],
+  ['../physics.html', 'Physics'], ['../roadmap.html', 'Roadmap'], ['../download.html', 'Download'],
+  ['../changelog.html', 'Changelog'], ['../about.html', 'About']];
 
 function page(o) {
   const nav = NAV_ITEMS.map((n) => '      <a' + (n[1] === 'Manual' ? ' class="active"' : '') +
@@ -114,17 +114,16 @@ function page(o) {
 <body>
 
 <div class="dev-bar" role="status">
-  <strong>TEST BUILD</strong> &mdash; an unstable work in progress, not the released
-  simulator. Things here are half-finished on purpose. The stable version is at
-  <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
 </div>
 
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="../index.html">Reactor⚛️Dynamics</a>
-    <span class="brand-alpha" title="This is an early alpha build — a work in progress.">ALPHA</span>
+    <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
     <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
-    <span class="brand-ver" id="brandVer" title="The release this build ships as — see the Changelog."></span>
+    <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
     <div class="nav-wrap">
       <button type="button" class="nav-burger" id="navBurger"
               aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
@@ -153,17 +152,12 @@ ${o.body}
 
 <footer class="site-footer">
   <div class="inner">
-    <div>Reactor Dynamics is an educational simulation — not engineering
-    software, and no substitute for real operator training.</div>
+    <div>An educational simulation. Not engineering software, and no substitute for operator training.</div>
     <div class="links">
-      <a href="../about.html">About</a>
-      <a href="../physics.html">Physics</a>
-      <a href="../roadmap.html">Roadmap</a>
-      <a href="./index.html">Manual</a>
-      <a href="../changelog.html">Changelog</a>
+      <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+      <a href="mailto:reactordynamics@gmail.com">Contact</a>
       <a href="../privacy.html">Privacy</a>
       <a href="../legal.html">Legal</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
       <span id="ver" class="mono"></span>
     </div>
   </div>
