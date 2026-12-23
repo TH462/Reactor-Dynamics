@@ -240,7 +240,7 @@
              a pacing courtesy — see the ruling in ui/app.js beside cklAutoWarpOn). -->
         <label class="ckl-warp-pref" id="cklWarpPrefRow" hidden
             title="The walkthrough sets the time warp"
-            data-scanner-hint="Auto warp: the walkthrough sets the time warp. On (default) lets the running walkthrough raise and drop this bar for you, exactly as it always has. Off leaves the bar to you for the rest of the walkthrough; the step card's own Suggested time warp line still tells you the rung it is written for.">
+            data-scanner-hint="Auto warp — the walkthrough sets the time warp. On (default) lets the running walkthrough raise and drop this bar for you, exactly as it always has. Off leaves the bar to you for the rest of the walkthrough; the step card's own Suggested time warp line still tells you the rung it is written for.">
           <input type="checkbox" id="cklWarpPrefBox" checked> Auto warp</label>
         <div class="warp-info mono" id="warpInfo" aria-live="polite"></div>
         </div>
@@ -938,11 +938,14 @@
   <script src="diagram/board/pwr_board.js"></script>
   <script src="diagram/board/pwr_simple_board_data.js"></script>
   <script src="diagram/board/pwr_simple_board.js"></script>
-  <script src="site_docs.js"></script>  <!-- packed disclaimer / license / changelog (#259) -->
   <script src="diag_recorder.js"></script>  <!-- session recorder behind the bug report; app.js constructs one at load -->
   <script src="event_stream.js"></script>   <!-- RD.Events: the sequence-of-events stream (#437) -->
   <script src="sound.js"></script>          <!-- RD.Sound: control room sound, behind the `sound` flag -->
+  <!-- LATE FILES (#935): not loaded here. A browser ignores a link with this rel; lateLoad() in app.js reads the address
+       when the manual or an About page is first opened. They are links so site/build_site.js stamps and checks the address
+       like any other, and tools/make_portable.js puts the file inline in the offline build. Before app.js for that build. -->
+  <link rel="late-script" data-late="SITE_DOCS" href="site_docs.js">  <!-- packed disclaimer / license / changelog (#259) -->
+  <link rel="late-script" data-late="MANUAL_MD" href="manual_md.js">  <!-- the packed operator's manual, 0.8 MB -->
   <script src="app.js"></script>
-  <script async src="manual_md.js"></script>  <!-- 0.85 MB, read only when the manual opens: the board does not wait for it -->
 </body>
 </html>
