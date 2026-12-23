@@ -1518,17 +1518,19 @@ function runSuite(quietRec) {
   w.tick(1);
   var litIso = oriIds.filter(function (id) { return D.buttonActive({ id: id }, w.snap()); });
   var warnIso = D.buttonWarn({ id: 'imrmtin8wm3' }, w.snap());
+  var fitIso = D.buttonFit({ id: 'imrmtin8wm3' }, w.snap());
   var wordIso = D.valueFor({ id: 'bdLetdownStatus' }, w.snap());
-  q('a standing 17 % letdown isolate DARKENS both letdown lamps — the valves are ' +
+  /* 2026-12-22 (owner, the button colour table): SHUT now LIGHTS, white, while the cut stands. It says where the valves
+   * are and that shut is right at a low level; it was dark with an amber warn. OPEN still goes dark. */
+  q('a standing 17 % letdown isolate darkens OPEN and lights SHUT — the valves are ' +
     'shut whatever the operator last selected (the field had no consumer in ui/ at all)',
-    litNormal.length === 1 && litNormal[0] === 'imrmtimyxef' && litIso.length === 0,
+    litNormal.length === 1 && litNormal[0] === 'imrmtimyxef' && litIso.join() === 'imrmtin8wm3',
     'lit before: ' + (litNormal.join(',') || 'none') + ' -> lit while isolated: ' +
     (litIso.join(',') || 'none'));
-  q('...CLOSED carries the amber "the plant did this" warn instead of the green "you selected ' +
-    'this" active, and the card\'s status word reads ISOLATED',
-    warnIso === true && !!wordIso && wordIso.text === 'ISOLATED' &&
+  q('...SHUT is white (off and right), with no caution on it, and the card\'s status word reads ISOLATED',
+    fitIso === 'w' && warnIso === false && !!wordIso && wordIso.text === 'ISOLATED' &&
     !!wordNormal && wordNormal.text === 'NORMAL',
-    'CLOSED warn ' + warnIso + ', word "' + (wordIso && wordIso.text) + '" (was "' +
+    'SHUT colour ' + fitIso + ', warn ' + warnIso + ', word "' + (wordIso && wordIso.text) + '" (was "' +
     (wordNormal && wordNormal.text) + '")');
   /* AND THE CONTROL IS STILL REACHABLE. Dark lamps must not read as a dead panel: pressing any
    * orifice re-lines letdown, because the engine clears the isolate once the level latch itself

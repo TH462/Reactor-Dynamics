@@ -550,8 +550,8 @@
       'Letdown out of service — no flow through the orifices.',
       'The lineup for raising level quickly, and the automatic response to a low pressurizer level ' +
       '(17 %), which isolates letdown to protect inventory. When that cut is standing, OPEN goes ' +
-      'dark — the valves are shut whatever you last selected — SHUT lights amber ' +
-      'to say the plant did it rather than you, and the status word reads ISOLATED. Press OPEN ' +
+      'dark — the valves are shut whatever you last selected — SHUT lights white ' +
+      'because shut is right at a low level, and the status word reads ISOLATED: the plant did it, not you. Press OPEN ' +
       'to line letdown back up once level is above 20 %.', CI, '7.3'),
     imrmtimyxef: e('OPEN (letdown)',
       'Letdown in service — coolant leaves the primary through the orifices.',
@@ -1027,9 +1027,9 @@
       'Picks the dump mode when pressed: STM PRESS with the turbine tripped, TAVG with it on line.',
       'STM PRESS holds Steam Generator (SG) pressure at the dump setpoint; in TAVG the dump stays shut ' +
       'unless a load cut of more than 10 % armed it, or the turbine trips. The status line shows which. ' +
-      'Green is normal. It turns AMBER when the dump is not in its normal mode: after a turbine trip (the ' +
+      'Green is normal. It turns YELLOW when the dump is not in its normal mode: after a turbine trip (the ' +
       'trip controller takes over by itself), in STM PRESS once the turbine is on line, or while ARMED. ' +
-      'Press the amber AUTO to return it to normal: STM PRESS with the turbine tripped, TAVG with it on line. ' +
+      'Press the yellow AUTO to return it to normal: STM PRESS with the turbine tripped, TAVG with it on line. ' +
       'It is also the reset: a load cut of more than 10 % arms the dump, the status reads ARMED, and it ' +
       'stays armed until you press AUTO; wait about 3 minutes after the cut, or the press does nothing. ' +
       'Insert rods first: reset with the coolant still hot and the dump ' +

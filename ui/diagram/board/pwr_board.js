@@ -332,9 +332,13 @@
 
   function buildBox(it) {
     var el = tileBase(it);
-    el.style.background = it.bg || '#0e1620';
-    el.style.border = '1px solid ' + (it.border || '#25333e');
-    el.style.borderRadius = (it.radius == null ? 8 : it.radius) + 'px';
+    var skin = it.surface && driver() && driver().cardSkin;
+    if (skin) el.className += ' bd-' + it.surface + ' bd-loop-' + it.loop + (it.title ? '' : ' bd-untitled');   // painted by pwr_board.css .bd-cards
+    else {
+      el.style.background = it.bg || '#0e1620';
+      el.style.border = '1px solid ' + (it.border || '#25333e');
+      el.style.borderRadius = (it.radius == null ? 8 : it.radius) + 'px';
+    }
     if (it.pipeTop) el.style.zIndex = '-1';
     if (it.title) {
       var t = h('div', { className: 'bd-box-title' }, it.title);
@@ -346,7 +350,7 @@
 
   function buildText(it) {
     var el = tileBase(it, 'nohgt');
-    el.className += ' bd-text';
+    el.className += ' bd-text' + (it.cardCap ? ' bd-cap' : '') + (it.anchor === 'c' ? ' bd-mid' : '');
     var inner = h('div', null, it.text || '');
     inner.style.color = it.color || '#9fb3c4';
     inner.style.fontFamily = it.mono === false ? SANS : MONO;
@@ -550,6 +554,11 @@
       /* #825: a box may author its caption brighter/larger (the BORON range, which the owner could not see at 7 px in #6b8598) */
       if (it.labelColor) lab.style.color = it.labelColor;
       if (it.labelWeight) lab.style.fontWeight = it.labelWeight;
+      if (it.labelAt) {   // the range line stands clear of the box, so the tile's corner IS the box's corner
+        var la = it.labelAt;
+        lab.className = la[2] === 'cap' ? 'bd-num-cap' : 'bd-num-hint';
+        lab.style.cssText = 'position:absolute;top:' + la[1] + 'px;' + (la[2] === 'r' ? 'right:0' : 'left:' + la[0] + 'px');
+      }
       el.appendChild(lab);
       labEl = lab;
     }
@@ -736,11 +745,12 @@
     // the setpoint boxes and not only the readouts.
     if (it.unit) {
       var u = h('span', { className: 'bd-num-unit' }, it.unit);
-      u.style.fontSize = Math.max(8, Math.round((it.fontSize || 10) * 0.9)) + 'px';
+      u.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 10) * 0.9))) + 'px';
       frame.appendChild(u);
       rec.unitEl = u;
     }
     frame.appendChild(stepBox);
+    if (it.boxH) frame.style.height = it.boxH + 'px';
     rec.frameEl = frame;        // the refusal flash goes on the frame — see commit() above
     el.appendChild(frame);
     /* THE WHOLE TILE IS THE TARGET, NOT JUST THE FRAME (#615, owner playtest 2026-09-03: "I'm
@@ -768,13 +778,14 @@
 
   function buildValue(it) {
     var el = tileBase(it, 'nohgt');
-    el.className += ' bd-value';
+    el.className += ' bd-value' + (it.cardRead ? ' bd-read' : '') + (it.anchor === 'c' ? ' bd-mid' : it.anchor === 'l' ? ' bd-lft' : '');
     el.style.width = '';
     el.style.color = it.color || '#4fe3ff';
     el.style.fontSize = (it.fontSize || 22) + 'px';
     var valEl = document.createTextNode(it.value == null ? '' : String(it.value));
     var unitEl = h('span', { className: 'bd-unit' }, it.unit || '');
-    unitEl.style.fontSize = Math.max(8, Math.round((it.fontSize || 22) * 0.68)) + 'px';
+    unitEl.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 22) * 0.68))) + 'px';
+    if (it.unitSlot) { unitEl.style.display = 'inline-block'; unitEl.style.minWidth = it.unitSlot + 'px'; }
     el.appendChild(valEl);
     el.appendChild(document.createTextNode(' '));
     el.appendChild(unitEl);
@@ -805,7 +816,7 @@
   // lands on the number and leaves the caption muted.
   function buildReadout(it) {
     var el = tileBase(it, 'nohgt');
-    el.className += ' bd-readout';
+    el.className += ' bd-readout' + (it.cardRead ? ' bd-read-r' : '');
     var labelEl = h('div', { className: 'bd-ro-label' }, it.label || '');
     // The caption is derived from the reading size, EXCEPT where an item overrides it.
     // `labelSize` exists for #350 item 27: the CVCS flow captions had to reach the 14 px of
@@ -818,7 +829,7 @@
     readEl.style.fontSize = (it.fontSize || 16) + 'px';
     var valEl = document.createTextNode(it.value == null ? '' : String(it.value));
     var unitEl = h('span', { className: 'bd-unit' }, it.unit || '');
-    unitEl.style.fontSize = Math.max(8, Math.round((it.fontSize || 16) * 0.68)) + 'px';
+    unitEl.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 16) * 0.68))) + 'px';
     readEl.appendChild(valEl);
     readEl.appendChild(document.createTextNode(' '));
     readEl.appendChild(unitEl);
@@ -1706,7 +1717,7 @@
     }
     host.innerHTML = '';
     wrap = h('div', { className: 'pwr-board-wrap' });
-    stage = h('div', { className: 'pwr-board-stage' });
+    stage = h('div', { className: 'pwr-board-stage' + (drv0 && drv0.cardSkin ? ' bd-cards' : '') });
     underSvg = document.createElementNS(RD.BoardH.svgNS, 'svg');
     underSvg.setAttribute('width', CANVAS_W);
     underSvg.setAttribute('height', CANVAS_H);
@@ -2001,6 +2012,14 @@
         var it = itemById(id);
         var on = d.buttonActive ? !!d.buttonActive(it, s) : false;
         btn.classList.toggle('bd-active', on);
+        if (d.buttonFit) {
+          var fit = d.buttonFit(it, s) || '';
+          if (btn._fit !== fit) {
+            ['g', 'w', 'y', 'r'].forEach(function (k) { btn.classList.toggle('bd-fit-' + k, k === fit); });
+            btn._fit = fit;
+          }
+          if (d.buttonSelects && d.buttonSelects(it) && btn._sel !== on) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn._sel = on; }
+        }
         // Warning (yellow) state — independent of the authored active color, for genuine
         // "needs attention" conditions on the green/yellow/red scale.
         var warn = d.buttonWarn ? !!d.buttonWarn(it, s) : false;

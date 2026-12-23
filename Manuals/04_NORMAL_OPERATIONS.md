@@ -605,7 +605,7 @@ Mode 1 (or Mode 2) with turbine on line.
 | 2 | Insert rods (bursts) and/or borate | Rods / Borate | Power to target |
 | 3 | Watch SG level; Feed AUTO or manual trim | Feed | Level ~65 % class |
 | 4 | Stabilize Tavg and pressure | PZR / rods | Quiet board |
-| 5 | After the last cut, reset the loss-of-load arm: if the status reads **ARMED**, wait for **AUTO** to turn amber (the dumps have shut), then press it | Steam Dump — AUTO | AUTO green; status word reads **TAVG**, not **ARMED** |
+| 5 | After the last cut, reset the loss-of-load arm: if the status reads **ARMED**, wait for **AUTO** to turn yellow (the dumps have shut), then press it | Steam Dump — AUTO | AUTO green; status word reads **TAVG**, not **ARMED** |
 
 ### Outcome
 Stable lower plateau.
