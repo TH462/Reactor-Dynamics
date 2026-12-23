@@ -17,13 +17,15 @@
  *              (returning.js). A cleared or different browser reads as new, so it is low.
  *   finished   walkthrough_end{complete}, guided_complete, mission_complete for the lesson.
  *   stopped at walkthrough_end's `step`, the step they were ON (0-based on the wire, printed from 1),
- *              from each visit's LAST ending of that walkthrough, and only if it never finished it.
+ *              from each visit's LAST ending of that walkthrough, and only if it never finished it
+ *              and did not start it again afterwards.
  * Dev builds and bots are left out, as on every other page.
  *
- * A FAILED READ IS SAID, NEVER A ZERO: each block is read on its own through `attempt`. */
+ * A FAILED READ IS SAID, NEVER A ZERO: each block is read on its own through `attempt`, and one that
+ * gives no answer in WAIT_MS is a failed read, so one stuck query cannot hold the page blank. */
 import { esc, html, PAGE_HEAD, nav, etDay, etFull, etDayStartMs } from './render.js';
 import { sql, DATASET } from './cfapi.js';
-import { botFilter, botNote } from './filters.js';
+import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { readReturning, windowClause, RETURNING_SINCE_DAY } from './returning.js';
 import { bundlesInWindow } from './feedback.js';
 import { groupBy, referrerBreakdown, dailyTotals, priorRange, prevDay, dayRange } from './stats.js';
@@ -34,7 +36,8 @@ import { WALKTHROUGH_STEPS } from './walkthrough_steps.js';
 const PLAYED = "('command', 'walkthrough_start', 'guided_start', 'mission_start', 'failure_inject')";
 const LESSONS = { opener_pwr2_hfp: 'First lesson' };
 const END_CAP = 20000;
-const QUIET_HOURS = 24;      // no event for this long and a zero below may be a fault
+const WAIT_MS = 8000;
+const QUIET_HOURS = 24;      // no simulator event for this long and a zero below may be a fault
 const NOTES_SHOWN = 3;
 const num = (v) => (v == null || v === '' ? 0 : Number(v) || 0);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -42,8 +45,13 @@ const count = (n) => Math.round(n).toLocaleString('en-US');
 const visits = (n) => count(n) + (n === 1 ? ' visit' : ' visits');
 
 async function attempt(fn) {
-  try { return { v: await fn() }; }
+  let timer;
+  const late = new Promise((_, no) => {
+    timer = setTimeout(() => no(new Error('It took too long: no answer in ' + WAIT_MS / 1000 + ' seconds.')), WAIT_MS);
+  });
+  try { return { v: await Promise.race([fn(), late]) }; }
   catch (e) { return { err: String((e && e.message) || e).slice(0, 200) }; }
+  finally { clearTimeout(timer); }
 }
 const failed = (what, r) => '<p class="err">' + esc(what) + ' could not be read. This is not a zero. '
   + '<span class="mono">' + esc(r.err) + '</span></p>';
@@ -61,16 +69,19 @@ function parseUtc(s) {
   return Number.isFinite(t) && t > 86400000 ? t : null;
 }
 
-// -> { finish: [{ kind, name, id, started, finished }], quits: [{ id, step, n }], left, capped }
+// `earlier`: finishes whose start is not in the window (the visit ran across its first midnight).
+// -> { finish: [{ kind, name, id, started, finished, earlier }], quits: [{ id, step, n }], left, capped }
 async function readFinishes(apiToken, where) {
   const starts = await sql(apiToken, `SELECT blob1 AS ev, blob5 AS id, count(DISTINCT blob4) AS n FROM ${DATASET}
       WHERE blob1 IN ('walkthrough_start', 'guided_start', 'guided_complete', 'mission_start', 'mission_complete')
         AND ${where} GROUP BY ev, id LIMIT 2000`);
-  const anyEnd = starts.length ? await sql(apiToken, `SELECT count() AS n FROM ${DATASET}
-      WHERE blob1 = 'walkthrough_end' AND ${where}`) : [];
+  const any = await sql(apiToken, `SELECT count() AS n FROM ${DATASET}
+      WHERE blob1 IN ('walkthrough_start', 'walkthrough_end') AND ${where}`);
   // double9 is named only once a row is known to exist: a double no row carries is a 422 (usage.js).
-  const ends = num(anyEnd[0] && anyEnd[0].n) ? await sql(apiToken, `SELECT blob4 AS s, blob5 AS k, double9 AS step,
-      timestamp AS t FROM ${DATASET} WHERE blob1 = 'walkthrough_end' AND ${where} LIMIT ${END_CAP}`) : [];
+  // The write time is the batch's, shared by up to a batch of events; double6 orders within it (sessions.js).
+  const rows = num(any[0] && any[0].n) ? await sql(apiToken, `SELECT blob1 AS ev, blob4 AS s, blob5 AS k, double9 AS step,
+      double6 AS st, timestamp AS t FROM ${DATASET}
+      WHERE blob1 IN ('walkthrough_start', 'walkthrough_end') AND ${where} LIMIT ${END_CAP}`) : [];
 
   const by = new Map();
   const get = (kind, id) => {
@@ -79,7 +90,7 @@ async function readFinishes(apiToken, where) {
       const name = kind === 'Walkthrough' ? walkthroughName(id)
         : kind === 'Scenario' ? (own(GUIDED_STARTS, id) ? GUIDED_STARTS[id].title : id)
           : (own(LESSONS, id) ? LESSONS[id] : id);
-      by.set(k, { kind, id, name, started: 0, finished: 0 });
+      by.set(k, { kind, id, name, started: 0, finished: 0, earlier: 0 });
     }
     return by.get(k);
   };
@@ -95,40 +106,48 @@ async function readFinishes(apiToken, where) {
     else if (/^opener_/.test(id)) get('Lesson', id)[ev === 'mission_start' ? 'started' : 'finished'] += n;
   }
 
-  const runs = new Map();        // visit + walkthrough -> its last ending, and whether any was a finish
-  for (const r of ends) {
+  // visit + walkthrough -> did it finish, and the step it stopped on. A later start is a resume, not a quit.
+  const sorted = rows.slice().sort((a, b) => (String(a.t) < String(b.t) ? -1 : String(a.t) > String(b.t) ? 1 : num(a.st) - num(b.st)
+    || (a.ev === b.ev ? 0 : a.ev === 'walkthrough_start' ? -1 : 1)));
+  const runs = new Map();
+  for (const r of sorted) {
     const [id, reason] = String(r.k || '').split(':');
     const key = String(r.s) + '|' + id;
-    const o = runs.get(key) || { id, done: false, t: '', step: 0 };
-    if (reason === 'complete') o.done = true;
-    if (String(r.t) >= o.t) { o.t = String(r.t); o.step = num(r.step); }
+    const o = runs.get(key) || { id, began: false, done: false, step: null };
     runs.set(key, o);
+    if (r.ev === 'walkthrough_start') { o.began = true; o.step = null; continue; }
+    if (reason === 'complete') o.done = true;
+    o.step = num(r.step);
   }
   const at = new Map();
   let left = 0;
   runs.forEach((o) => {
-    if (o.done) { get('Walkthrough', o.id).finished++; return; }
+    if (o.done) { const f = get('Walkthrough', o.id); f.finished++; if (!o.began) f.earlier++; return; }
+    if (o.step == null) return;
     left++;
     const k = o.id + '|' + o.step;
     const q = at.get(k) || { id: o.id, step: o.step, n: 0 };
     q.n++;
     at.set(k, q);
   });
+  by.forEach((f) => { if (f.kind !== 'Walkthrough') f.earlier = Math.max(0, f.finished - f.started); });
   const quits = [...at.values()].sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : a.id > b.id ? 1 : a.step - b.step));
-  return { finish: [...by.values()], quits, left, capped: ends.length >= END_CAP || starts.length >= 2000 };
+  return { finish: [...by.values()], quits, left, capped: rows.length >= END_CAP || starts.length >= 2000 };
 }
 
 async function readTraffic(db, w) {
   if (!db) throw new Error('no STATS binding');
   const [days, countries, refs] = await Promise.all([dailyTotals(db, w.from, w.to),
     groupBy(db, 'country', w.from, w.to, 1000), referrerBreakdown(db, w.from, w.to, 1000)]);
-  const top = (rows) => rows.filter((r) => r.n > 0)
+  // Summed by the name PRINTED, before the cut to three: two stored keys can be one place.
+  const top = (rows) => [...rows.reduce((m, r) => m.set(r.key, (m.get(r.key) || 0) + r.n), new Map())]
+    .map(([key, n]) => ({ key, n })).filter((r) => r.n > 0)
     .sort((a, b) => b.n - a.n || (a.key < b.key ? -1 : 1)).slice(0, 3);
   return {
     missing: days.filter((d) => d.missing).length,
     total: countries.reduce((a, r) => a + r.visits, 0),
-    countries: top(countries.map((r) => ({ key: r.key, n: r.visits }))),
-    referrers: top(refs.filter((r) => r.kind === 'external').map((r) => ({ key: r.host, n: r.visits }))),
+    countries: top(countries.map((r) => ({ key: countryName(r.key), n: r.visits }))),
+    referrers: top(refs.filter((r) => r.kind === 'external').map((r) => ({ key: r.host.replace(/^www\./, ''), n: r.visits }))),
     direct: refs.filter((r) => r.kind === 'direct').reduce((a, r) => a + r.visits, 0),
   };
 }
@@ -163,6 +182,8 @@ async function readNewest(env, w, today, fetchBundle) {
 }
 
 export function countryName(code) {
+  if (code === 'XX') return 'Unknown';       // Cloudflare's own two: no country, and the Tor network
+  if (code === 'T1') return 'Tor';
   if (!/^[A-Z]{2}$/.test(code)) return code || 'Unknown';
   try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch (e) { return code; }
 }
@@ -204,6 +225,7 @@ const STYLE = `<style>
   .box { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:12px 14px; min-width:0; overflow-wrap:anywhere; }
   .kpis .n { font-size:34px; line-height:1.15; font-weight:600; }
   .kpis .hero .n { font-size:52px; }
+  .kpis .n small { font-size:16px; font-weight:400; color:#8fa2b3; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; align-items:start; }
   .stack { display:grid; gap:10px; }
   .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -213,6 +235,7 @@ const STYLE = `<style>
   .fin { margin:0 0 9px; }
   .fin div { display:flex; justify-content:space-between; gap:10px; }
   .fin div span:last-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .fin div span.wide { white-space:normal; text-align:right; }
   .fin i { display:block; height:8px; margin-top:3px; border-radius:0 4px 4px 0; background:#1d3350; }
   .fin i u { display:block; height:8px; border-radius:0 4px 4px 0; background:#3987e5; }
   .home h3 { font-size:13px; color:#8fa2b3; margin:12px 0 6px; font-weight:600; }
@@ -229,8 +252,9 @@ const STYLE = `<style>
   }
 </style>`;
 
-const tile = (cls, label, r, prev, note) => '<div class="box' + cls + '"><h2>' + label + '</h2>'
-  + (r.err ? failed('This number', r) : '<div class="n">' + count(r.v) + '</div><p>' + change(r.v, prev) + '</p>')
+const big = (n, unit) => '<div class="n">' + count(n) + ' <small>' + unit + (n === 1 ? '' : 's') + '</small></div>';
+const tile = (cls, label, r, prev, note, unit) => '<div class="box' + cls + '"><h2>' + label + '</h2>'
+  + (r.err ? failed('This number', r) : big(r.v, unit) + '<p>' + change(r.v, prev) + '</p>')
   + (note ? '<p class="sub">' + note + '</p>' : '') + '</div>';
 
 function finishBox(r) {
@@ -239,9 +263,10 @@ function finishBox(r) {
   const group = (kind, head) => {
     const rows = shown.filter((f) => f.kind === kind).sort((a, b) => b.started - a.started || (a.name < b.name ? -1 : 1));
     return rows.length ? '<h3>' + head + '</h3>' + rows.map((f) => {
-      const w = f.started ? Math.min(100, (100 * f.finished) / f.started) : (f.finished ? 100 : 0);
-      return '<div class="fin"><div><span>' + esc(f.name) + '</span><span>' + count(f.finished) + ' of '
-        + (f.started ? count(f.started) : '—') + '</span></div><i><u style="width:' + w.toFixed(1) + '%"></u></i></div>';
+      const here = f.finished - f.earlier, w = f.started ? Math.min(100, (100 * here) / f.started) : 100;
+      const across = f.earlier ? count(f.earlier) + (f.started ? ' more' : '') + ' finished (started the week before)' : '';
+      return '<div class="fin"><div><span>' + esc(f.name) + '</span><span' + (across ? ' class="wide"' : '') + '>'
+        + (f.started ? count(here) + ' of ' + count(f.started) + (across ? ', ' : '') : '') + across + '</span></div><i><u style="width:' + w.toFixed(1) + '%"></u></i></div>';
     }).join('') : '';
   };
   return '<p class="sub">Visits that finished, of the visits that started it.</p>'
@@ -257,13 +282,15 @@ function quitBox(r) {
   const text = (q) => ((own(WALKTHROUGH_STEPS, q.id) ? WALKTHROUGH_STEPS[q.id] : [])[q.step] || '');
   const at = (q) => esc(walkthroughName(q.id)) + ', step ' + (q.step + 1);
   const best = r.quits[0], rest = r.quits.slice(1, 3);
-  return '<p><b>' + at(best) + '</b></p>' + (text(best) ? '<p>“' + esc(text(best)) + '”</p>' : '')
+  return '<p><b>' + at(best) + '</b></p>' + (text(best) ? '<p>“' + esc(text(best)) + '”</p>'
+    + '<p class="sub">Wording from the newest version.</p>' : '')
     + '<p class="sub">' + visits(best.n) + ' stopped here, of ' + count(r.left) + ' that left a walkthrough unfinished.</p>'
     + (rest.length ? '<p class="sub">Next: ' + rest.map((q) => at(q) + ' (' + count(q.n) + ')').join('; ') + '.</p>' : '');
 }
 
-const topList = (rows, name) => (rows.length ? '<ol>' + rows.map((r) => '<li><span>' + esc(name(r.key))
-  + '</span><span>' + count(r.n) + '</span></li>').join('') + '</ol>' : '<p>None this week.</p>');
+const topList = (rows, missing) => (rows.length ? '<ol>' + rows.map((r) => '<li><span>' + esc(r.key)
+  + '</span><span>' + count(r.n) + '</span></li>').join('') + '</ol>'
+  : '<p>' + (missing ? 'Not recorded for ' + missing + ' of the 7 days.' : 'None this week.') + '</p>');
 
 const MORE = '<div class="more">'
   + '<div><h2>Players</h2><a href="?view=usage&amp;days=7">What they did in the simulator</a><a href="?view=sessions&amp;days=7">Visits one by one</a></div>'
@@ -276,49 +303,55 @@ export async function homePage(env, fetchBundle) {
   const w = weekEnding(today), p = priorRange(w.from, w.to), t = env.CF_ANALYTICS_TOKEN;
   const span = (a, b) => plainDay(a) + ' to ' + plainDay(b);
 
-  const feed = await attempt(async () => {
-    if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set');
-    const r = (await sql(t, `SELECT min(timestamp) AS a, max(timestamp) AS b FROM ${DATASET} WHERE blob2 <> 'dev'`))[0] || {};
-    return { first: parseUtc(r.a), last: parseUtc(r.b) };
-  });
-  const live = !feed.err;
-  // An earlier week exists only if data was already arriving when it opened.
-  const hasPrior = live && feed.v.first != null && feed.v.first <= etDayStartMs(p.from);
-  const bots = live ? await botFilter(t, `timestamp >= toDateTime('${new Date(etDayStartMs(p.from)).toISOString().slice(0, 19).replace('T', ' ')}')`) : { where: '', err: '' };
+  const live = !!t, noToken = { err: 'no CF_ANALYTICS_TOKEN secret is set' };
+  const ask = (fn) => (live ? attempt(fn) : Promise.resolve(noToken));
+  const sinceSql = `timestamp >= toDateTime('${new Date(etDayStartMs(p.from)).toISOString().slice(0, 19).replace('T', ' ')}')`;
+  const botRead = await ask(() => botFilter(t, sinceSql));
+  const bots = botRead.v || { where: '', err: live ? botRead.err : '' };
   const where = (a, b) => `blob2 <> 'dev' AND blob4 <> '' AND ${windowClause(a, b)}${bots.where}`;
-  const ask = (fn) => (live ? attempt(fn) : Promise.resolve(feed));
   const played = (a, b) => ask(async () => num(((await sql(t, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET}
       WHERE blob1 IN ${PLAYED} AND ${where(a, b)}`))[0] || {}).n));
-  const prior = (fn) => (hasPrior ? ask(fn) : Promise.resolve({ v: null }));
 
-  const [cur, prev, now, ret, retPrev, fin, finPrev, traffic, reports, newest] = await Promise.all([
-    played(w.from, w.to), hasPrior ? played(p.from, p.to) : { v: null }, played(today, today),
-    ask(() => readReturning(t, w.from, w.to)),
-    p.from > RETURNING_SINCE_DAY ? prior(() => readReturning(t, p.from, p.to)) : { v: null },
-    ask(() => readFinishes(t, where(w.from, w.to))), prior(() => readFinishes(t, where(p.from, p.to))),
+  // The earlier week is read alongside, then shown only if there was one.
+  const [feed, cur, prev0, now, ret, retPrev0, fin, finPrev0, traffic, reports, newest] = await Promise.all([
+    // SIMULATOR ROWS ONLY, no bots: website page views keep coming while the simulator sends nothing.
+    ask(async () => {
+      const r = (await sql(t, `SELECT min(timestamp) AS a, max(timestamp) AS b FROM ${DATASET}
+        WHERE blob2 <> 'dev'${SIM_ROWS}${bots.where}`))[0] || {};
+      return { first: parseUtc(r.a), last: parseUtc(r.b) };
+    }),
+    played(w.from, w.to), played(p.from, p.to), played(today, today),
+    ask(() => readReturning(t, w.from, w.to, bots)),
+    p.from > RETURNING_SINCE_DAY ? ask(() => readReturning(t, p.from, p.to, bots)) : { v: null },
+    ask(() => readFinishes(t, where(w.from, w.to))), ask(() => readFinishes(t, where(p.from, p.to))),
     attempt(() => readTraffic(env.STATS, w)),
     attempt(async () => { const b = await bundlesInWindow(env, w.from, today); if (b.err) throw new Error(b.err); return b.n; }),
     attempt(() => readNewest(env, w, today, fetchBundle)),
   ]);
+  // An earlier week exists only if data was already arriving when it opened.
+  const hasPrior = feed.v && feed.v.first != null && feed.v.first <= etDayStartMs(p.from);
+  const prior = (r) => (feed.err ? { err: feed.err } : hasPrior ? r : { v: null });
+  const prev = prior(prev0), retPrev = prior(retPrev0), finPrev = prior(finPrev0);
 
   // An earlier week that could not be READ is not an earlier week that does not exist.
-  const withPrev = (label, cls, r, pr, note) => (pr.err && !r.err
-    ? '<div class="box' + cls + '"><h2>' + label + '</h2><div class="n">' + count(r.v) + '</div>' + failed('The week before', pr)
+  const withPrev = (label, cls, r, pr, note, unit) => (pr.err && !r.err
+    ? '<div class="box' + cls + '"><h2>' + label + '</h2>' + big(r.v, unit) + failed('The week before', pr)
       + (note ? '<p class="sub">' + note + '</p>' : '') + '</div>'
-    : tile(cls, label, r, pr.v, note));
+    : tile(cls, label, r, pr.v, note, unit));
   const sum = (r) => (r.err || r.v == null ? r : { v: r.v.finish.reduce((a, f) => a + f.finished, 0) });
   const back = (r) => (r.err || r.v == null ? r : { v: r.v.ret });
 
-  const quiet = live && (feed.v.last == null || nowMs - feed.v.last > QUIET_HOURS * 3600000);
+  const quiet = feed.v && (feed.v.last == null || nowMs - feed.v.last > QUIET_HOURS * 3600000);
   const missing = traffic.v ? traffic.v.missing : 0;
   const problems = [];
-  if (feed.err) problems.push('The simulator’s data could not be read (' + esc(feed.err) + ').');
-  else if (quiet) problems.push((feed.v.last == null ? 'No data has ever arrived.' : 'No data has arrived since '
+  if (feed.err) problems.push((cur.err ? 'The simulator’s data could not be read (' : 'Whether the simulator is still sending data could not be read (')
+    + esc(feed.err) + ').');
+  else if (quiet) problems.push((feed.v.last == null ? 'No simulator event has ever arrived.' : 'No simulator event has arrived since '
     + esc(etFull(feed.v.last)) + '.') + ' A zero below may be a fault.');
   if (missing) problems.push('Website visits are missing for ' + missing + ' of the 7 days, so countries and referrers are short.');
   if (traffic.err) problems.push('Website visits could not be read.');
   const alive = '<p class="alive' + (problems.length ? ' bad' : '') + '">' + (problems.length ? '⚠ ' + problems.join(' ')
-    : '✓ Data is arriving. The last event came ' + ago(nowMs - feed.v.last) + '.') + '</p>';
+    : '✓ Data is arriving. The last simulator event came ' + ago(nowMs - feed.v.last) + '.') + '</p>';
 
   const block = (title, r, what, draw) => '<div class="box"><h2>' + title + '</h2>' + (r.err ? failed(what, r) : draw(r.v)) + '</div>';
   const opened = ret.v ? ret.v.total : 0;
@@ -329,13 +362,13 @@ export async function homePage(env, fetchBundle) {
     + '<h1>This week</h1><p class="sub">' + esc(span(w.from, w.to)) + ', seven full days, Eastern time.</p>'
     + alive + (live ? botNote(bots, esc) : '')
     + '<div class="kpis">'
-    + withPrev('Played', ' hero', cur, prev, playedNote)
-    + withPrev('Came back', '', back(ret), back(retPrev), 'Visits from a browser that had been here before.')
-    + withPrev('Finished', '', sum(fin), sum(finPrev), 'Walkthroughs, scenarios and lessons.')
+    + withPrev('Played', ' hero', cur, prev, playedNote, 'visit')
+    + withPrev('Came back', '', back(ret), back(retPrev), 'Visits from a browser that had been here before.', 'visit')
+    + withPrev('Parts finished', '', sum(fin), sum(finPrev), 'Walkthroughs, scenarios and lessons. One visit can finish several.', 'part')
     + '</div><div class="grid"><div class="stack">'
     + '<div class="pair">'
-    + block('Top countries', traffic, 'Countries', (v) => topList(v.countries, countryName))
-    + block('Top referrers', traffic, 'Referrers', (v) => topList(v.referrers, (k) => k.replace(/^www\./, ''))
+    + block('Top countries', traffic, 'Countries', (v) => topList(v.countries, v.missing))
+    + block('Top referrers', traffic, 'Referrers', (v) => topList(v.referrers, v.missing)
       + (v.direct ? '<p class="sub">' + count(v.direct) + ' more came with no referrer.</p>' : ''))
     + '</div>'
     + block('Where most people quit', fin, 'The step people stop at', quitBox)
@@ -345,7 +378,8 @@ export async function homePage(env, fetchBundle) {
     + (newest.err ? (reports.err ? '' : failed('The newest reports', newest)) : newest.v.map((n) => '<a class="fb" href="?key='
       + encodeURIComponent(n.key) + '"><span>' + esc(plainDay(etDay(n.when))) + '</span>' + esc(n.text) + '</a>').join(''))
     + '</div></div><div class="stack">' + block('Finished, by part', fin, 'Finishes', finishBox) + '</div></div>'
-    + '<p class="sub">Each number counts visits, not people: nothing links two visits, so one person on two days counts twice. '
+    + '<p class="sub">Played and Came back count visits, not people: nothing links two visits, so one person on two days counts twice. '
+    + 'Parts finished adds up the list of parts, so a visit that finished three parts counts three times. '
     + 'Someone who returns on another browser counts as new. Countries and referrers count visits to the whole website.</p>'
     + MORE + '</div></body></html>');
 }
