@@ -122,6 +122,14 @@
       desc: 'The home-page card (index.html) for the all-manual Simplified PWR (ui/shell.html?engine=pwr_simple).',
       soon: 'The Simplified PWR, an all-manual plant for watching the dynamics, is in review.',
     },
+    /* The Instructor's rules in the walkthroughs (layers/instructor_rules.js, 2026-12-23): it says what went wrong, pauses the step and
+     * gives the one next thing to do. Replaces the walkthrough watchdog's messages while on. PREVIEW until the owner has played it. */
+    instructor_rules: {
+      label: 'Instructor in walkthroughs',
+      stage: 'preview',
+      desc: 'In a walkthrough the Instructor says what went wrong and what to do next, and can pause the step until it is fixed.',
+      soon: 'The Instructor for walkthroughs is being tried out and is not yet part of the public simulator.',
+    },
     /* Control room sound, a prototype (2026-12-23): ui/sound.js. On by default where the flag is on, with
      * an Off switch in Settings (owner, 2026-12-23: "an option in the settings to turn off sound"). PREVIEW until a release. */
     sound: {

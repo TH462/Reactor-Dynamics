@@ -4420,6 +4420,10 @@
   }
   function coachToastTick(s) {
     var c = lessonOn() ? null : coachOf(s), t = $('coachToast');
+    /* the Instructor's rules use the same one small notice, once per message */
+    var wr = s && s.instructor && s.instructor.checklist && s.instructor.checklist.watch_notice;
+    if (wr && wr.rule && wr.state === 'broken') c = { seq: 'rule:' + wr.id, line: (wr.text[ui.register] || wr.text.learning).lead + ' The Instructor tab says what to do.' };
+    else if (coachUi.toastSeq && String(coachUi.toastSeq).indexOf('rule:') === 0) { coachUi.toastSeq = 0; if (t) coachToastHide(); }
     if (!c || coachUi.hidden[c.seq]) { if (t) coachToastHide(); return; }
     if (paneVisible('instructor')) { if (t) coachToastHide(); coachUi.toastSeq = c.seq; return; }
     if (c.seq === coachUi.toastSeq) return;      // one toast per event, never a repeat
@@ -4445,7 +4449,7 @@
       });
       host.appendChild(t);
     }
-    t.querySelector('.coach-toast-msg').textContent = c.title + ': the Instructor tab has a short summary of what the board shows.';
+    t.querySelector('.coach-toast-msg').textContent = c.line || c.title + ': the Instructor tab has a short summary of what the board shows.';
     var r = bar.getBoundingClientRect();
     t.style.top = Math.round(r.bottom + 6) + 'px';
     t.style.left = Math.round(r.left + 6) + 'px';
@@ -4458,6 +4462,7 @@
     var p = wn && wn.text && (wn.text[register] || wn.text.learning);
     if (!p) return '';
     var lead = (wn.state === 'fixed' && wdFast.id === wn.id && wdFast.fast && !warpAsk && p.lead_fast) ? p.lead_fast : p.lead;
+    if (wn.rule) return insRuleHtml(wn, p, lead);
     var h = '<b>' + mesc(lead) + '</b>';
     if (p.body) h += ' ' + mesc(p.body);
     if (p.action) { var am = /^([^:]+:)\s*([\s\S]*)$/.exec(p.action); h += am ? ' <b>' + mesc(am[1]) + '</b> ' + mesc(am[2]) : ' ' + mesc(p.action); }
@@ -4467,6 +4472,31 @@
     if (p.more) h += ' <span class="wd-more">(' + mesc(p.more) + ')</span>';
     return h;
   }
+  /* THE INSTRUCTOR'S RULE MESSAGE (preview flag `instructor_rules`): what is wrong, why, the one next thing, then the buttons. */
+  function insRuleHtml(wn, p, lead) {
+    if (wn.state === 'fixed') return '<div class="ins-msg ins-ok">' + mesc(lead) + '</div>';
+    var acts = (p.button ? '<button type="button" class="btn wd-back" data-wd-back="' + (+wn.step) + '">' + mesc(p.button) + '</button>' : '') +
+      '<button type="button" class="btn ins-leave" data-ins-leave="' + mesc(wn.id) + '" title="Take this message away' + (wn.pause ? ' and go on with the step' : '') + '">Leave it</button>';
+    return '<div class="ins-msg" role="status"><p class="ins-lead">' + mesc(lead) + '</p><p>' + mesc(p.body) + '</p><p class="ins-do">' + mesc(p.action.replace(/^Do this: /, '')) + '</p>' +
+      (p.restart ? '<p>' + mesc(p.restart) + '</p>' : '') + (p.paused ? '<p class="ins-paused">' + mesc(p.paused) + '</p>' : '') + '<div class="ins-acts">' + acts + '</div></div>';
+  }
+  /* "Back in order" stands for 20 plant-seconds in the layer, a third of a second at 60x: the page keeps it up for 8 real seconds. */
+  var insOk = { html: '', at: 0, step: -1 };
+  function insHold(ckb, h) {
+    var wn = ckb.watch_notice, now = Date.now();
+    if (wn && wn.rule && wn.state === 'fixed') { if (insOk.html !== h) insOk = { html: h, at: now, step: ckb.step_index }; return h; }
+    if (h || insOk.step !== ckb.step_index || now - insOk.at > 8000) { insOk.html = ''; return h; }
+    return insOk.html;
+  }
+  /* the notes the rules replace are not drawn while the flag is on (RD.INSTRUCTOR_NOTES: which sentences go) */
+  function insNote(pr, i, j, text) {
+    if (!text || !RD.INSTRUCTOR_NOTES || !flagOn('instructor_rules')) return text;
+    var n = 0, st = pr.steps[i];
+    for (var k = 0; j != null && k < j; k++) if (!st.accs[k].cont) n++;
+    var gone = RD.INSTRUCTOR_NOTES[pr.id + '-' + (i + 1) + (j == null ? '' : String.fromCharCode(97 + n))];
+    return gone ? text.split(/(?<=[.!?])\s+/).filter(function (x, k) { return gone.indexOf(k) < 0; }).join(' ') : text;
+  }
+  function insSync() { if (service) service.handleCommand({ action: 'set_instructor_rules', on: !!(RD.Flags && RD.Flags.on('instructor_rules')) }); }
   function renderInstructorInner(s) {
     // Rewind is live whenever a checkpoint exists (beats / follow steps / sandbox).
     var noCp = !(service && service.checkpoints && service.checkpoints.length);
@@ -4538,6 +4568,7 @@
         /* THE WATCHDOG'S MESSAGE (WATCHDOG_SPEC §4) lives HERE, the instructor's comment, never a modal. The layer withholds it
          * while the trip notice owns the panel (`watch_notice` is null then), so the trip comment above is what draws. */
         var wnH = ckb.watch_notice && !ckb.complete ? cklWatchHtml(ckb.watch_notice, ui.register) : '';
+        wnH = insHold(ckb, wnH);
         if (wnH) {
           if (curW.getAttribute('data-wd') !== wnH) { curW.innerHTML = wnH; curW.setAttribute('data-wd', wnH); }
         } else {
@@ -5657,7 +5688,7 @@
     /* ---- A BROKEN WATCH HOLDS THE CLOCK DOWN (watchdog round-2 critic) ----
      * The step-entry raise would otherwise carry a player past a standing watchdog message. The key is left unlatched, so the
      * rung is applied on the first broadcast after the watch recovers; a DROP (want < cur) still goes through. */
-    if (a.ck.watch_notice && a.ck.watch_notice.state === 'broken' && want > cur) return;
+    if (a.ck.watch_notice && a.ck.watch_notice.state === 'broken' && a.ck.watch_notice.pause !== false && want > cur) return;   // an Instructor's message that does not pause leaves the clock alone
     var key = cklAutoKeyStr(a, s, want);
     /* ---- A STOPPED CLOCK DROPS THE LATCH, AND THAT IS A FIX, NOT A STYLE (quality pass,
      * 2026-09-20) ---- This read `if (!running) return;` with the key ALREADY LATCHED, under a
@@ -6418,7 +6449,7 @@
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
       /* the watchdog's message and its pulse (WATCHDOG_SPEC): they move while no row, step or acceptance does */
-      ck.watch_notice ? ck.watch_notice.id + ':' + ck.watch_notice.state + ':' + ck.watch_notice.more + ':' + (ck.watch_notice.rewind_ok ? 1 : 0) + ':' + (wdFast.id === ck.watch_notice.id && wdFast.fast && !warpAsk ? 1 : 0) : '',
+      ck.watch_notice ? (ck.watch_notice.key || '') + ck.watch_notice.id + ':' + ck.watch_notice.state + ':' + ck.watch_notice.more + ':' + (ck.watch_notice.rewind_ok ? 1 : 0) + ':' + (wdFast.id === ck.watch_notice.id && wdFast.fast && !warpAsk ? 1 : 0) : '',
       /* the two-second warning (critic round 1, 2026-12-22): Stay at 1x, or 1x pressed in it, moves nothing else here, and the wait line went on
        * saying "speeding up" (MEASURED: 10 s later) */
       warpAsk ? 'ask' + warpAsk.want : '',
@@ -6814,7 +6845,7 @@
              * treatment, not two" idiom `ckl-crit-wait` already uses for the ask text, so a
              * substep the sequencer has not reached yet reads as coming, quietly, rather than
              * being hidden outright (#756's principle) or needing a second waiting-state style. */
-            var subNote = (!en.cont && en.note) ? mesc(en.note) : '';
+            var subNote = (!en.cont && en.note) ? mesc(insNote(pr, i, pr.steps[i].accs.indexOf(en), en.note)) : '';
             /* `speed_text` carries its OWN trailing punctuation (same trust as `wait_hint`'s
              * authored string, above) — only the bare-rung fallback gets one appended here, so an
              * authored sentence is never printed with a mechanically doubled full stop. */
@@ -7080,6 +7111,7 @@
           (ck.complete ? '' :   /* the finished leg's last step keeps Rewind (go back a step) but has nothing to continue to (#825) */
             '<button class="btn ckl-ack wt-continue' + (ck.awaiting_ack ? ' ready' : '') + '" data-ckl-check="' + i + '"' +
               (ck.awaiting_ack ? '' : ' disabled') + '>Continue ▶</button>') +
+          (ck.watch_notice && ck.watch_notice.pause && !ck.complete ? '<span class="ckl-ack-note ins-hold">Step paused: ' + mesc((ck.watch_notice.text[ui.register] || ck.watch_notice.text.learning).lead) + '</span>' : '') +
           (ck.awaiting_ack ? '<span class="ckl-ack-note">Step done — press Continue.</span>' : '') +
           /* the "more above" cue (#818): drawn always, shown by CSS only while #cklLog has text
            * hidden behind this pinned row (`.ckl-more`, set by cklMoreCue) */
@@ -7263,7 +7295,7 @@
      * lists stand down while it is up, through the same `.ckl-step-glow` the step's press uses. */
     var wdHl = (ck.watch_notice && ck.watch_notice.hl && ck.watch_notice.hl.length && !ck.complete) ? ck.watch_notice.hl : null;
     if (wdHl) {
-      applyCklStepGlow(wdHl, pr.id + '#watch:' + ck.watch_notice.id);
+      applyCklStepGlow(wdHl, pr.id + '#watch:' + ck.watch_notice.id + (ck.watch_notice.rule ? '/' + wdHl.join() : ''));   // a rule's next sentence lights its own control
       applyCklWatchGlow(null, wdHl);
     } else {
       applyCklStepGlow(actPress, actSt ? (pr.id + '#' + ck.step_index + (subHl ? '/' + subHl.head : '')) : null);
@@ -9070,6 +9102,8 @@
   }
   // A flag change can move anything the window or manual lists, so re-render both.
   function featureChanged() {
+    insSync();
+    cklState.key = null;   // the step card draws its notes by the flag
     renderFeaturePanel();
     refreshMissionSelect();
     if (!$('manualOverlay').hidden) renderManual();
@@ -12771,6 +12805,8 @@
        * plant. The chart's rewind is disabled while a walkthrough runs. */
       /* ⏪ BACK TO STEP N (WATCHDOG_SPEC §6): the watchdog's own button, in the instructor's comment. Down through the service
        * like every command (HR5); the service lands on the newest checkpoint laid at the start of that step. */
+      var ilv = e.target.closest('[data-ins-leave]');   // "Leave it" on the Instructor's message
+      if (ilv) { cmd({ action: 'instructor_leave', id: ilv.getAttribute('data-ins-leave') }); return; }
       var wdb = e.target.closest('[data-wd-back]');
       if (wdb) { retireWarpNote(); TEL.walkthroughRewind(); releaseHold('walkthrough'); cmd({ action: 'rewind_to_step', step: +wdb.getAttribute('data-wd-back') }); return; }
       var rw = e.target.closest('[data-wt-rewind]');
@@ -15070,6 +15106,7 @@
     ui.series = Object.assign({}, PROFILES.pwr.defaultSeries);
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     service = new RD.SimulationService({ seed: 0x1234 });
+    insSync();
     // DEV HOOK (?dev=1) — hands the harness the live service, nothing else. Exists for
     // verify_e2e_ui's #520 held-dialog fixture (#524, 2026-08-31): the engine no longer
     // reaches `beyond_model` on any menu-injectable casualty inside a testable window (the
