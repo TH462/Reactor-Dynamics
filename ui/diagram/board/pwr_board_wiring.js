@@ -4838,6 +4838,15 @@
    *
    * HR5 is untouched: this reads state and adds a class. It issues no command and grades
    * nothing — the trip-block ACCEPTANCE is #724 item 13 and belongs to another lane. */
+  /* A row asks for a block by its own command, or by what it is graded on: `ir_high_blocked > 0` is "IR HIGH FLUX reads
+   * BLOCKED". The two rows of startup 16 carry no command (#731), so the step's one command kept the ring on the first
+   * row through the second press (OWNER playtest 2026-12-23: "the second trip block didnt highlight like it should"). */
+  function tripAsk(a) {
+    if (!a) return null;
+    if (a.cmd && a.cmd.action === 'set_trip_block' && a.cmd.trip_id) return a.cmd;
+    var m = /^(\w+)_blocked$/.exec(a.p || '');
+    return m && TB_IDS.indexOf(m[1]) >= 0 && a.op === '>' && a.v === 0 ? { trip_id: m[1], blocked: true } : null;
+  }
   function stepTripWants(s) {
     var want = {};
     var cs = s && s.instructor && s.instructor.checklist;
@@ -4864,15 +4873,13 @@
      * wait dark. The step-level `cmd` is the fallback for steps with none on their rows. */
     var accs = (st && st.accs) || [], verdicts = cs.accs || [];
     for (var k = 0; k < accs.length; k++) {
-      var ac = accs[k] && accs[k].cmd;
-      if (!ac || ac.action !== 'set_trip_block' || !ac.trip_id) continue;
+      var ac = tripAsk(accs[k]);
+      if (!ac) continue;
       want[ac.trip_id] = ac.blocked !== false;
       if (!(verdicts[k] && verdicts[k].met)) return want;
     }
     var c = st && st.cmd;
-    if (c && c.action === 'set_trip_block' && c.trip_id && !accs.some(function (a) {
-      return a && a.cmd && a.cmd.action === 'set_trip_block';
-    })) want[c.trip_id] = c.blocked !== false;
+    if (c && c.action === 'set_trip_block' && c.trip_id && !accs.some(tripAsk)) want[c.trip_id] = c.blocked !== false;
     return want;
   }
 

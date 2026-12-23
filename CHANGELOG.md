@@ -107,6 +107,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   stand under the line. The hover box is as high as its longest text. A lesson left, gone on with and finished files its completion. After a page reload
   the Main Menu says that the lesson ended and where to find it. New checks: every answer still stands 5 s later, four SCRAM timings, every outline
   contains its items.
+- **TRIP BLOCKS ring (owner playtest 2026-12-23):** in Startup step 16 the ring moves to the PR HIGH row when the IR HIGH row is blocked. The rows are graded on `<trip>_blocked` and carry no command, so the panel kept the step's one command. Raise Power step 1 had the same gap. `verify_board_cues` checks every line of the pool that asks for a block.
 - **Wide fonts (Linux, and players who set their own).** rc30 passed on the Mac and failed four layout checks on GitHub. A strip chart name that needs
   a third line is drawn smaller, 8.5 px at the least: at 1366x768 6 of 136 names were cut. The version beside the logo drops the word "Alpha"
   where TEST BUILD leaves no room (the hover has all of it). A lesson's bar takes two rows for the whole lesson when its widest line does not fit in
