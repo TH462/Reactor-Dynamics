@@ -1692,16 +1692,18 @@ function pinChannel(ch) {
 
   var s1 = await menuPage('public');
   var v1 = await sh(s1.page);
-  ck('#816 public, first visit: four categories; the Walkthroughs pane marks Startup Part 1 NEXT; Lessons offers Lesson 1',
-    v1.cats.join() === 'free,accidents,walkthroughs,lessons' && v1.next === 'pwr_heatup' && v1.opener &&
-    /About 5 minutes/.test(v1.lesson), JSON.stringify(v1));
+  ck('#816 public, first visit: three categories, no Lessons (preview since 2026-12-23); the Walkthroughs pane marks Startup Part 1 NEXT',
+    v1.cats.join() === 'free,accidents,walkthroughs' && v1.next === 'pwr_heatup' && !v1.opener && !v1.lesson, JSON.stringify(v1));
+  var sL = await menuPage('preview'), vL = await sh(sL.page);
+  ck('#816 preview: Lessons is the fourth category and offers Lesson 1',
+    vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /About 5 minutes/.test(vL.lesson), JSON.stringify(vL));
   ck('#816 public: the six parts are named Startup/Shutdown Part 1-3, in cycle order',
     v1.legs.join() === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     v1.names.map(function (n) { return n.replace(/NEXT$/, '').trim(); }).join('|') ===
       'Startup Part 1|Startup Part 2|Startup Part 3|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
   ck('#816 public: no Continue on a device with no autosave', v1.cont === '', v1.cont);
   // A CATEGORY CLICK FILES cta_click (to = menu_<category>), through the real menu handler.
-  var tel = await s1.page.evaluate(function () {
+  var tel = await sL.page.evaluate(function () {
     if (!RD.Telemetry) return { none: true };
     var got = [], orig = RD.Telemetry.event;
     RD.Telemetry.event = function (n, p) { got.push(n + ':' + (p && p.to)); return orig.apply(this, arguments); };
@@ -1711,7 +1713,7 @@ function pinChannel(ch) {
   });
   ck('#816: each category click emits cta_click to=menu_free / menu_walkthroughs / menu_lessons',
     !!tel.got && tel.got.join() === 'cta_click:menu_free,cta_click:menu_walkthroughs,cta_click:menu_lessons', JSON.stringify(tel));
-  await s1.ctx.close();
+  await s1.ctx.close(); await sL.ctx.close();
 
   // A GATED LEG IS NEVER OFFERED, AND THE OTHERS KEEP THEIR NUMBERS: heatup done, startup (Part 2)
   // forced off for this load -> the list is Part 1 and Part 3, and NEXT is Part 3.

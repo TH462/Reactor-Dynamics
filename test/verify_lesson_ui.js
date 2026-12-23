@@ -2,10 +2,10 @@
  * 1366x768 is played with the mouse (and every wrong turn), 1600x1000 with the keyboard alone. The words and the plant's
  * numbers are run_lesson.js's; here the board's own drawn numbers are read against the line.
  *
- *   node test/verify_lesson_ui.js [--only=1366|1600]
+ *   node test/verify_lesson_ui.js [--only=1366|1600|off] [--shot=<folder>]
  *   node test/verify_lesson_ui.js --inject=<name>       breaks one thing; exits 0 only when the gate CAUGHT it */
 'use strict';
-const path = require('path'), { chromium } = require('playwright-core');
+const path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright-core');
 const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
 const INJ = arg('inject'), ONLY = arg('only');
 const css = t => p => p.addStyleTag({ content: t }), js = f => p => p.evaluate(f);
@@ -23,7 +23,30 @@ const INJECT = {
   number: js(() => { const r = RD.LESSONS.lesson_shut_down.steps[0]; r.yes = 'It leaves at 590 °F and comes back at 550 °F.'; }),
   old: null
 };
-if (INJ && !(INJ in INJECT)) { console.error('unknown injection ' + INJ); process.exit(2); }
+/* the ones a page script cannot reach: one line of the source changed, in a tree of links */
+const APP = 'ui/app.js', VIEW = 'ui/lesson_view.js', PATCH = {
+  double: [VIEW, 'if (e.detail > 1 || now - keyAt < GUARD_MS) return;', ''],
+  held: [VIEW, "if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault();", ''],
+  stays5: [APP, "if (slow) cmd({ action: 'set_speed', value: 1 });", ''],
+  unseen: [APP, "lessonStop();   // from the Manual", '// from the Manual'],
+  cutoff: ['ui/lesson_runner.js', "this.setAside('refused', this.def.aside.refused); this.reason = why;", "this.setAside('refused', why);"],
+  beat0: [APP, 'RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;', '0;'],
+  public: ['site/flags.js', "label: 'Lessons',\n      stage: 'preview',", "label: 'Lessons',\n      stage: 'public',"]
+};
+const ROOT = path.join(__dirname, '..');
+function root() {
+  const pt = PATCH[INJ]; if (!pt) return ROOT;
+  const src = fs.readFileSync(path.join(ROOT, pt[0]), 'utf8');
+  if (src.split(pt[1]).length !== 2) { console.error('injection ' + INJ + ': its line is not in the source exactly once'); process.exit(2); }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd_lesson_')), parts = pt[0].split('/'); let from = ROOT, to = dir;
+  parts.forEach((x, i) => {
+    fs.readdirSync(from).forEach(n => { if (n !== x) fs.symlinkSync(path.join(from, n), path.join(to, n)); });
+    from = path.join(from, x); to = path.join(to, x); if (i < parts.length - 1) fs.mkdirSync(to);
+  });
+  fs.writeFileSync(to, src.replace(pt[1], pt[2]));
+  return dir;
+}
+if (INJ && !(INJ in INJECT) && !(INJ in PATCH)) { console.error('unknown injection ' + INJ); process.exit(2); }
 let n = 0, bad = 0;
 const ck = (name, ok, got) => { n++; if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : ' :: ' + got)); };
 
@@ -54,10 +77,11 @@ const look = () => {
     list: [...document.querySelectorAll('.lsn-list li:not(.lsn-now)')].map(e => e.textContent), dimming: !!q('.pwr-board-stage.bd-dimming') };
 };
 
+const SHELL = 'file://' + path.join(root(), 'ui', 'shell.html') + '?engine=pwr2&dev=1';
 async function play(b, W, H, keys) {
   const at = ' at ' + W + 'x' + H, p = await b.newPage({ viewport: { width: W, height: H } }), errs = [];
   p.on('pageerror', e => errs.push(e.message));
-  await p.goto('file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1' + (INJ === 'old' ? '&opener=1' : ''));
+  await p.goto(SHELL + (INJ === 'old' ? '&opener=1' : ''));
   await p.waitForTimeout(1200);
   if (INJ && INJECT[INJ]) await INJECT[INJ](p);
   const cats = await p.evaluate(() => [...document.querySelectorAll('#mpModes [data-mmode]')].map(e => e.getAttribute('data-mmode')));
@@ -86,7 +110,7 @@ async function play(b, W, H, keys) {
     if (k === 18) { far.push(label + ' (focus on ' + (await p.evaluate(look)).focus + ')'); await p.focus(sel); }
     await p.keyboard.press('Enter');
   };
-  const hit = id => press('[data-lsn-hit="' + id + '"]', id), go = () => press('#lessonKey', 'Go on');
+  const hit = id => press('[data-lsn-hit="' + id + '"]', id), go = async () => { await p.waitForTimeout(550); await press('#lessonKey', 'Go on'); };   // a press in the first half second is not taken
   const until = (re, ms) => p.waitForFunction(r => new RegExp(r).test(document.getElementById('lessonLine').textContent), re, { timeout: ms || 20000 }).then(() => true, () => false);
   const num = re => { const m = re.exec(s.line); return m ? +m[1] : NaN; };
 
@@ -122,7 +146,15 @@ async function play(b, W, H, keys) {
   await see();
   ck('step 3: ' + (keys ? 'Show me answers it' : 'the tower answers it') + at, /In the tower/.test(s.line), s.line);
   ck('...and the whole board is lit' + at, !s.dimming, 'still dim');
-  await go(); await see();
+  const live = () => p.evaluate(() => { const L = RD.LessonView.runner(), s = RD.__dev.service().assembleSnapshot(); return { step: L.step().id, scrammed: !!s.rps_state.scrammed, armed: L.armed, list: L.list.length }; });
+  /* two presses of the key where the second would land on "Show me", which presses SCRAM */
+  const twice = async () => {
+    await p.waitForTimeout(550);
+    if (!keys) { await p.dblclick('#lessonKey'); await p.waitForTimeout(120); await p.click('#lessonKey', { timeout: 300 }).catch(() => {}); return; }
+    await p.focus('#lessonKey'); for (let i = 0; i < 30; i++) { await p.keyboard.down('Enter'); await p.waitForTimeout(40); } await p.keyboard.up('Enter');
+  };
+  await twice(); await see(900); let now = await live();
+  ck((keys ? 'Enter held down' : 'a double click, then a third click,') + ' on Go on at step 3 does not press SCRAM' + at, now.step === 'scram' && !now.scrammed && s.key === 'Show me', JSON.stringify(now) + ' ' + s.key);
   /* step 4 */
   const SCRAM = '[data-item="imrqr8ecji6"]';
   if (!keys) {
@@ -146,7 +178,9 @@ async function play(b, W, H, keys) {
   ck('step 8 ends by the plant\'s clock' + at, await until('has held for 3 minutes', 90000), (await p.evaluate(look)).line); await see();
   ck('...with the board\'s temperature, back at 1x' + at, Math.abs(num(/reads (\d+) °F/) - s.tavg) <= 1 && await p.evaluate(() => RD.__dev.service().timeAcceleration) === 1, s.line + ' / board ' + s.tavg);
   await go(); await see(); await hit('rcp'); await see(); ck('step 9: the pump gets partial credit' + at, /does add a little heat/.test(s.line), s.line);
-  await hit('reactor'); await see(); await go(); await see(); await go(); await see(); await go(); await see();
+  await hit('reactor'); await see(); await go(); await see(); await go(); await see(); await twice(); await see(700);
+  now = await p.evaluate(() => ({ t: RD.__dev.service().simTime }));
+  ck((keys ? 'Enter held down' : 'a double click') + ' at step 11 stops at the end and keeps the plant and the list' + at, s.step === 'end' && s.key === '' && now.t > 200, s.step + ' ' + s.key + ' T+' + now.t);
   ck('the end: the last line, the whole list' + at, s.step === 'end' && s.list.length === 11, s.step + ' ' + s.list.length);
   ck('the end: both buttons are in view' + at, await p.evaluate(() => [...document.querySelectorAll('.lsn-end button')].filter(e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; }).length) === 2, 'covered or scrolled away');
   ck('nothing on the page moved during the lesson' + at, !moved.length, moved.slice(0, 3).join('\n'));
@@ -166,11 +200,68 @@ async function play(b, W, H, keys) {
   ck('no page error' + at, !errs.length, errs.join(' | '));
   await p.close();
 }
+/* leaving mid-wait, a refused control, a walkthrough from the Manual, a closed tab, and the public site */
+async function off(b) {
+  const errs = [], open = async (q, init) => {
+    const c = await b.newContext({ viewport: { width: 1366, height: 768 } }); if (init) await c.addInitScript(init);
+    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(SHELL + (q || '')); await p.waitForTimeout(1200); return p;
+  };
+  const begin = async p => { if (!await p.isVisible('[data-mmode="lessons"]')) await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]'); await p.click('[data-mlesson]'); await p.waitForTimeout(200); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForSelector('.lsn-hit'); };
+  const speed = p => p.evaluate(() => RD.__dev.service().timeAcceleration), go = async p => { await p.waitForTimeout(600); await p.click('#lessonKey'); };
+  const until = (p, re) => p.waitForFunction(r => new RegExp(r).test(document.getElementById('lessonLine').textContent), re, { timeout: 20000 }).then(() => true, () => false);
+  let p = await open(); await begin(p);
+  await p.click('[data-item="imrqr8ecji6"]'); await p.waitForTimeout(400); await p.click('[data-item="imrqr8ecji6"]');
+  await p.waitForSelector('[data-lsn-hit="control"]', { timeout: 15000 }); await go(p); await p.click('[data-lsn-hit="control"]');
+  /* a control the tripped plant refuses, by the board's own button */
+  const boxes = () => p.evaluate(() => ['.pwr-board-stage', '#scannerPanel', '.bottom-row', '#instructorCard'].map(s => { const e = document.querySelector(s); if (!e) return s; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }).join(' '));
+  const b0 = await boxes(), wd = await p.evaluate(() => { const card = document.querySelector('[data-item="imrqr8ecji6"]').getBoundingClientRect(); const e = [...document.querySelectorAll('.pwr-board-stage [data-item]')].filter(x => /^WITHDRAW$/i.test(x.textContent.trim())).sort((a, c) => a.getBoundingClientRect().x - c.getBoundingClientRect().x)[0]; const r = e && e.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; });
+  await p.mouse.move(...wd); await p.mouse.down(); await p.waitForTimeout(150); await p.mouse.up(); await p.waitForTimeout(500);
+  const ref = await p.evaluate(() => { const l = document.getElementById('lessonLine'), w = document.querySelector('.lsn-why'), g = document.createRange(); g.selectNodeContents(l); const r = w && w.getBoundingClientRect(), v = r && document.elementFromPoint(r.x + r.width / 2, r.bottom - 6);
+    return { line: l.textContent, fits: g.getBoundingClientRect().width <= l.clientWidth + .5, why: w ? w.textContent : '', seen: !!v && !!v.closest('.lsn-why') }; });
+  ck('a refused control: a short line that fits, and the whole reason with its fix in view on the Instructor tab', ref.fits && /reason is on the Instructor tab/.test(ref.line) && /PRESS TO RESET/.test(ref.why) && ref.seen, JSON.stringify(ref));
+  ck('...and nothing on the page moved', await boxes() === b0, b0 + ' -> ' + await boxes());
+  await p.evaluate(() => { const e = [...document.querySelectorAll('.pwr-board-stage [data-item]')].filter(x => /^LATCH$/i.test(x.textContent.trim()))[0]; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }).then(q => p.mouse.click(...q));
+  await p.waitForTimeout(500);
+  /* on to the 5x wait, then leave */
+  for (let i = 0; i < 6 && !/clock goes to 5/.test(await p.textContent('#lessonLine')); i++) { if (await p.$('[data-lsn-hit="dump"]')) await p.click('[data-lsn-hit="dump"]'); await go(p); await p.waitForTimeout(200); }
+  await p.waitForFunction(() => RD.__dev.service().timeAcceleration === 5, null, { timeout: 8000 }).catch(() => {});
+  const up = await speed(p); await p.click('[data-lsn="leave"]'); await p.waitForTimeout(600);
+  ck('leaving in a 5x wait puts the clock back to 1x', up === 5 && await speed(p) === 1, up + 'x then ' + await speed(p) + 'x');
+  /* a walkthrough started from the Manual */
+  await begin(p); await p.click('#manualBtn'); await p.click('#manualNav [data-msec="procedures"]'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('#manualContent [data-checklist="pwr_hold_power"]').click()); await p.waitForTimeout(900);
+  const wk = await p.evaluate(() => { const c = document.getElementById('cklRun'); return { lesson: RD.LessonView.active(), card: !!c && c.offsetHeight > 40, line: document.querySelector('#scannerPanel.lesson') !== null }; });
+  ck('a walkthrough from the Manual ends the lesson and shows its card', !wk.lesson && !wk.line && wk.card, JSON.stringify(wk));
+  await p.context().close();
+  /* the tab closed on step 3 */
+  p = await open(); await begin(p); await p.click('[data-lsn-hit="hot"]'); await go(p); await p.click('[data-lsn-hit="turbine"]'); await go(p); await p.waitForTimeout(300);
+  const ab = await p.evaluate(() => { const got = [], f = RD.Telemetry.event; RD.Telemetry.event = function (n, o) { if (n === 'mission_abandon') got.push(o); return true; }; window.dispatchEvent(new Event('pagehide')); RD.Telemetry.event = f; return got; });
+  ck('a tab closed on step 3 files step 3', ab.length === 1 && ab[0].id === 'lesson_shut_down' && ab[0].beat === 2, JSON.stringify(ab));
+  await p.context().close();
+  /* the public site: no Lessons, and a save made inside the old lesson still opens */
+  p = await open('&opener=1'); await p.evaluate(() => RD.__dev.service().handleCommand({ action: 'start_opener', opener_id: 'opener_pwr2_hfp' })); await p.waitForTimeout(600);
+  const save = await p.evaluate(() => JSON.stringify(RD.__dev.service().handleCommand({ action: 'save_state' })));
+  await p.context().close();
+  const pub = 'Object.defineProperty(window, "RD_CHANNEL", { value: "public", writable: false, configurable: false });';
+  p = await open('', pub);
+  const m = await p.evaluate(() => { const r = [...document.querySelectorAll('#mpModes [data-mmode]')]; return { cats: r.map(e => e.getAttribute('data-mmode')).join(), blank: r.some(e => !e.textContent.trim() || !e.offsetHeight), said: /lesson/i.test(document.querySelector('#missionOverlay').textContent + document.getElementById('mainMenuBtn').title) }; });
+  ck('public: the menu has three rows and no word of lessons', m.cats === 'free,accidents,walkthroughs' && !m.blank && !m.said, JSON.stringify(m));
+  if (arg('shot')) { await p.screenshot({ path: path.join(arg('shot'), '23_public_menu.png') }); }
+  await p.keyboard.press('Escape'); await p.setInputFiles('#loadFile', { name: 'old.json', mimeType: 'application/json', buffer: Buffer.from(save) }); await p.waitForTimeout(2000);
+  const old = await p.evaluate(() => { const s = RD.__dev.service().assembleSnapshot(); return { id: s.instructor && s.instructor.scenario_id, text: document.getElementById('instrCurrent').textContent.trim().length, t: s.metadata.sim_time, power: s.instruments.power_range }; });
+  ck('public: a save made inside the old lesson still opens there', old.id === 'opener_pwr2_hfp' && old.text > 20 && old.power > 90, JSON.stringify(old) + ' save ' + save.slice(0, 120));
+  await p.context().close();
+  p = await open('&mmode=lessons', pub); await p.waitForTimeout(300);
+  ck('public: a link to the Lessons row opens the list', await p.evaluate(() => !/lesson/i.test(document.getElementById('mpContent').textContent)), 'the pane names lessons');
+  await p.context().close();
+  ck('no page error off the path', !errs.length, errs.join(' | '));
+}
 (async () => {
   const b = await chromium.launch();
   try {
-    if (ONLY !== '1600') await play(b, 1366, 768, false);
-    if (ONLY !== '1366') await play(b, 1600, 1000, true);
+    if (!ONLY || ONLY === 'off') await off(b);
+    if (!ONLY || ONLY === '1366') await play(b, 1366, 768, false);
+    if (!ONLY || ONLY === '1600') await play(b, 1600, 1000, true);
   } catch (e) { ck('ran to the end', false, e.message.split('\n')[0]); }
   await b.close();
   console.log((n - bad) + '/' + n);

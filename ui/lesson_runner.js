@@ -28,12 +28,12 @@
     return { t: s.metadata.sim_time, thot: F(i.thot), tcold: F(i.tcold), tavg: F(i.tavg), mwe: Math.round(i.mwe_output) || 0,
              power: Math.max(0, i.power_range), rods: rg.steps, rodsFull: rg.max_steps, dump: Math.round(i.steam_dump_valve) || 0,
              adv: Math.round(i.adv_valve) || 0, tcv: Math.round(i.steam_flow * 100) || 0,
-             scrammed: !!(s.rps_state && s.rps_state.scrammed), decay: Math.round(s.true_state.decay_heat_pct) };
+             rcp: !!i.rcp_running, scrammed: !!(s.rps_state && s.rps_state.scrammed), decay: Math.round(s.true_state.decay_heat_pct) };
   }
 
   function LessonRunner(def) {
-    this.def = def; this.n = 0; this.phase = 'ask'; this.list = []; this.over = false;
-    this.r = null; this.base = {}; this.said = {}; this.out = []; this.aside = null; this.asideKind = null;
+    this.def = def; this.n = 0; this.phase = 'ask'; this.list = []; this.marks = []; this.over = false;
+    this.r = null; this.base = {}; this.said = {}; this.out = []; this.aside = null; this.asideKind = null; this.reason = null;
     this.line = null; this.lineAt = 0; this.wall = 0; this.quietAt = 0; this.nudged = 0; this.hinted = false;
     this.tripT = null; this.shown = false; this.wait = null; this.mid = 0; this.unarmedAt = 0; this.over5 = false; this.paused = false; this.armed = false; this.flash = 0;
   }
@@ -57,7 +57,9 @@
     return t == null ? null : t.replace(/\{(\w+)\}/g, function (m, k) { return k === 'power' ? f.power.toFixed(1) : f[k]; });
   };
   P.say = function (v, id) { this.line = this.fill(v, id); this.lineAt = this.quietAt = this.wall; this.flash++; };
-  P.record = function (v) { var t = this.fill(v); if (t) this.list.push(t); };
+  P.record = function (v, at) { var t = this.fill(v); if (t) { this.list.push(t); this.marks.push(at == null ? this.n : at); } };
+  /* what was found at step n and after it is gone: the plant is back before it */
+  P.forget = function (n) { var m = this.marks; this.list = this.list.filter(function (t, k) { return m[k] < n; }); this.marks = m.filter(function (k) { return k < n; }); };
 
   P.enter = function (n) {
     this.n = n; this.phase = 'ask'; this.wait = null; this.mid = 0; this.hinted = false; this.nudged = 0; this.shown = false; this.holding = false;
@@ -86,15 +88,15 @@
     st = this.step();
     /* a rewind to before the shutdown (the checkpoint can stand on the very second of it), or a reactor started again */
     if (this.tripT != null && !r.scrammed && (r.t < this.tripT || r.power > 5)) {
-      this.tripT = null; this.over5 = false; this.enter(this.index('scram')); this.setAside('rewound', this.def.aside.rewound); return;
+      this.tripT = null; this.over5 = false; this.forget(this.index('scram')); this.enter(this.index('scram')); this.setAside('rewound', this.def.aside.rewound); return;
     }
     if (this.tripT == null) {
       if (!r.scrammed) { this.base.rods = r.rods; this.base.power = r.power; }   // the last readings at power
       else {
         this.tripT = r.t;
-        this.aside = null; this.asideKind = null;
+        this.clearAside();
         if (st.id === 'scram') { this.record(this.shown ? st.foundShown : st.found); this.phase = 'falling'; this.lineAt = wall; }
-        else { this.phase = 'falling'; this.setAside('tripped', this.def.aside.tripped); this.list.push('The reactor was shut down early.'); }
+        else { this.phase = 'falling'; this.setAside('tripped', this.def.aside.tripped); this.record('The reactor was shut down early.', this.index('scram')); }
         return;
       }
     }
@@ -103,6 +105,13 @@
       return;
     }
     if (this.holding && this.val(st.ready)) { this.holding = false; this.say(st.ask); }
+    else this.unready();
+    /* the player took the clock during a wait: a line that promises 5x is no longer true */
+    if (this.wait && this.wait.fast && this.phase === 'ask' && (this.over5 || !this.warpOk)) {
+      var promised = this.line === this.fill(st.ask);
+      this.wait.fast = false;
+      if (promised) this.say(st.ask);
+    }
     if (st.id === 'scram') {
       /* the caption goes back a broadcast before the trip shows, so a press that worked is not called a lapse */
       if (env.armed) { this.armed = true; this.unarmedAt = 0; }
@@ -116,8 +125,19 @@
     if (this.phase === 'ask' && !this.nudged && wall - this.quietAt >= NUDGE_MS) this.nudged = 1;
   };
 
-  P.setAside = function (kind, text) { this.aside = this.fill(text); this.asideKind = kind; };
-  P.clearAside = function () { this.aside = null; this.asideKind = null; };
+  /* the question has no answer any more (the open valve has shut): back to waiting for one */
+  P.unready = function () {
+    var st = this.step();
+    if (this.phase !== 'ask' || this.holding || !st.ready || this.val(st.ready)) return false;
+    this.holding = true; this.say(st.waiting); return true;
+  };
+  /* a control the plant refused: a short line under the diagram, the plant's own reason on the Instructor tab */
+  P.refused = function (why) { if (!this.line) return; this.setAside('refused', this.def.aside.refused); this.reason = why; this.flash++; };
+  P.accepted = function (a) {
+    if (this.asideKind === 'refused' && !/^(set_speed|rod_stop|pause|resume|set_retry_mark|acknowledge_\w+)$/.test(a)) this.clearAside();
+  };
+  P.setAside = function (kind, text) { this.aside = this.fill(text); this.asideKind = kind; this.reason = null; };
+  P.clearAside = function () { this.aside = null; this.asideKind = null; this.reason = null; };
   P.asking = function () { return !this.over && this.phase === 'ask' && !this.holding; };
 
   P.targets = function () {
@@ -129,6 +149,7 @@
   P.point = function (id) {
     if (this.targets().every(function (t) { return t.id !== id; })) return this.elsewhere(null);
     this.clearAside();
+    if (this.unready()) return false;
     var st = this.step(), no = st.no || {};
     if (this.val(st.right).indexOf(id) !== -1) {
       if (st.move === 'wait') { this.say(st.mid); this.mid = this.wall; return true; }
@@ -199,12 +220,11 @@
     else if (this.aside) { line = this.aside; keys.push('go'); }
     else if (yes || st.move === 'go' || this.holding) keys.push('go');
     else if (this.canShow()) keys.push('show');
-    else if (this.over) keys.push('again');
     var t = this.targets(), scope = yes && st.scopeYes !== undefined ? st.scopeYes : st.scope;
     return { line: line, keys: keys, step: this.n + 1, steps: this.def.steps.length, stepId: st.id, phase: this.phase,
              targets: t.map(function (x) { return { id: x.id, label: self.fill(x.label), rect: x.rect }; }),
              outline: this.phase === 'ask' && !this.paused && st.outline ? st.outline : [], scope: scope || null, omit: st.omit || [], list: this.list.slice(),
-             now: this.over ? null : yes ? 'press Go on.' : st.now, over: this.over, nudge: this.nudged, flash: this.flash };
+             now: this.over ? null : yes ? 'press Go on.' : st.now, over: this.over, reason: this.reason, nudge: this.nudged, flash: this.flash };
   };
   LessonRunner.read = read;
   RD.LessonRunner = LessonRunner;

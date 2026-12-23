@@ -7863,6 +7863,7 @@
    * ranking itself survives in InstructorLayer.prototype.rankProcedures. A run started from the
    * Manual's 📋 Walkthrough button or a finished card's "Next:" still lands here. */
   function startChecklist(id) {
+    lessonStop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
     var running = latest && latest.instructor && latest.instructor.checklist;
     if (running && running.procedure_id === id) {
       cklState.view = 'run';
@@ -8332,6 +8333,7 @@
   // `?mmode=` picks a category at open (dev/screenshots/gates); without it every open is the list.
   function urlMenuMode() {
     var m = /[?&]mmode=(free|campaign|scenarios|walkthroughs|lessons|accidents)/.exec(location.search || '');
+    if (m && m[1] === 'lessons' && !flagOn('openers')) return null;   // not offered here: open the list
     return m ? m[1] : null;
   }
   // `mode` opens straight at a category ('walkthroughs' from the idle bar, "← All walkthroughs"
@@ -8766,10 +8768,12 @@
     if (latest) render(latest);
   }
   /* Ends the lesson and leaves the plant as it is. Any new plant ends it too. */
-  function lessonStop(step) {
+  function lessonStop(step, newPlant) {
     if (!lessonOn() || lessonStarting) return;
+    var slow = !newPlant && RD.LessonView.raised() && service.timeAcceleration > 1;   // 5x was the lesson's choice, not the player's
     TEL.missionAbandon(RD.LessonView.id(), step == null ? RD.LessonView.stepIndex() : step);
     RD.LessonView.stop();
+    if (slow) cmd({ action: 'set_speed', value: 1 });
     lastInstrMsg = null; msgHold.shown = null;
   }
   function mpWalkthroughs() {
@@ -9113,6 +9117,7 @@
   function followProcedure(id) {
     var procs = (RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [];
     if (!procs.filter(function (x) { return x.id === id; })[0]) return;
+    lessonStop();
     // start_follow resets the plant to the procedure's `from` state and loads it;
     // ui.follow syncs from the resulting snapshot in renderInstructor. Fresh
     // timeline → fresh trend history and gauge smoothing.
@@ -11125,6 +11130,7 @@
                         { wall: Date.now(), units: ACT_UNITS, rodPos: rodPos0 != null ? rodPos0 : rodPosNow(c, 'rod_stop'), seq: service.cpSeq || 0 });
     }
     TEL.command(c, !!(r && r.type === 'blocked'));
+    if (c && lessonOn() && !(r && (r.type === 'blocked' || r.type === 'error'))) RD.LessonView.accepted(c);
     if (c && REBASE_ON[c.action] && !(r && (r.type === 'blocked' || r.type === 'error'))) rebaseAutosave();   // #816
     // The command was blocked or refused, not executed — show why. Instructor gates focus
     // the Instructor card (its commentary carries the message); plant interlocks
@@ -11600,7 +11606,8 @@
         // the first 21 opener abandons happened (all tab closes, 2026-10).
         if (mission) {
           var op = mission.openerBeat && RD.OPENERS && RD.OPENERS[mission.id];
-          var beat = op ? Math.max(0, op.beats.map(function (b) { return b.id; }).indexOf(mission.openerBeat)) : 0;
+          var beat = op ? Math.max(0, op.beats.map(function (b) { return b.id; }).indexOf(mission.openerBeat)) :
+            RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;
           ev('mission_abandon', { id: mission.id, seconds: since(mission.at), beat: beat });
         }
         // A walkthrough still running when the tab goes away never sees another tick, so
@@ -13592,7 +13599,7 @@
       title: 'The reference tabs',
       body: '<p><b>Indications</b> for every reading the plant produces, and <b>Inject ' +
         'Failure</b> (free play) when you are ready for casualties. A running walkthrough ' +
-        'or lesson shows in the <b>Instructor</b> tab. None of them stops the plant.</p>',
+        'shows in the <b>Instructor</b> tab. None of them stops the plant.</p>',
       prep: function () {
         var t = document.querySelector('#tabbar [data-tab="indications"]');
         if (t) t.click();
@@ -13611,7 +13618,7 @@
       sel: '#mainMenuBtn',
       place: 'bottom',
       title: 'Main Menu',
-      body: '<p>Free Play, Scenarios, guided <b>Walkthroughs</b> and Lessons, plus Reset. Walkthroughs ' +
+      body: '<p>Free Play, Scenarios and guided <b>Walkthroughs</b>, plus Reset. Walkthroughs ' +
         'are interactive procedures that check themselves off the instruments — the best next ' +
         'step after this tour. Starting any of them restarts the plant from a clean initial state.</p>'
     },
@@ -14225,7 +14232,7 @@
   }
 
   function rebuildPlantUI() {
-    lessonStop();             /* another plant: the lesson was about the one that is gone */
+    lessonStop(null, true);   /* another plant: the lesson was about the one that is gone */
     heldShown = false;        /* #520 — a rebuilt plant can halt again, and must say so again */
     rebaseAutosave();   /* #816 — no autosave until THIS plant has run */
     bootUntouched = false;

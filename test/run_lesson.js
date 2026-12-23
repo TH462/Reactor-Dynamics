@@ -27,6 +27,12 @@ const INJECT = {
   early:   () => { const f = P.feed; P.feed = function (s, w, e) { const n = this.step().id; if (n === 'hot_leg' || n === 'steam') { s = Object.assign({}, s, { rps_state: {} }); } f.call(this, s, w, e); }; },
   slow:    () => { P.speed = () => null; },
   rewind:  () => { const f = P.feed; P.feed = function (s, w, e) { if (this.tripT != null) s = Object.assign({}, s, { rps_state: { scrammed: true } }); f.call(this, s, w, e); }; },
+  stale:   () => { P.unready = () => false; },
+  fullpower: () => { stepOf('rods').yes = 'CONTROL ROD POSITION reads {rods} of {rodsFull}. At full power it read {rods0}.'; },
+  keeplist: () => { P.forget = () => {}; },
+  pumpline: () => { stepOf('source').no.rcp = 'The pump does add a little heat as it moves the water.'; },
+  promise: () => { P.playerSpeed = function () { this.over5 = true; if (this.wait) this.wait.fast = false; }; },
+  whystays: () => { P.accepted = () => {}; },
   dumpaside: () => { DEF.aside.dump = 'You changed the steam dump.'; }
 };
 if (INJ) { if (!INJECT[INJ]) { console.error('unknown injection ' + INJ); process.exit(2); } INJECT[INJ](); }
@@ -69,6 +75,8 @@ function play(name, on, o) {
     if (want != null && svc.timeAcceleration !== want && (want < svc.timeAcceleration || wall - raised > 3)) { raised = wall; svc.handleCommand({ action: 'set_speed', value: want }); }
     note();
     sc = sc.filter(x => { if (wall < x.w) return true; x.fn(); return false; });
+    if (L.step().id === 'valve' && L.asking() && !L.aside && L.r.dump < 1 && L.r.adv < 1) R.bad.push('T+' + L.r.t.toFixed(0) + ' asks for an open valve with both at 0 %');
+    if (/\b0 % open/.test(L.view().line)) R.bad.push(L.view().line);
     const v = L.view(), k = L.n + v.phase + (L.holding ? 'h' : '');
     if (k !== seen) { seen = k; due = wall + (o.pace || 5); if (v.phase === 'ask') { R.steps.push(v.stepId); R.at[v.stepId] = { t: L.r.t, wall }; } else if (v.phase === 'yes') R.at[v.stepId + '!'] = { t: L.r.t, wall }; }
     if (due && wall >= due) { due = 0; if (v.over) R.end = true; else if (on(v.stepId, v.phase, api, v) !== false && (v.phase === 'yes' || L.step().move === 'go' || L.aside)) { api.go(); if (L.view().phase === v.phase && L.n + v.phase === seen) due = wall + 3; } }
@@ -137,21 +145,41 @@ ck('turbine tripped on step 2: still ends', trip.end, trip.steps.join());
 const shut = off('steam dump closed', 'valve', a => { a.cmd({ action: 'set_steam_dump', mode: 'closed' }); a.stop = 0; });
 ck('steam dump closed: says how to put it back', has(shut, /press AUTO on the STEAM DUMP card/), 'no line');
 const shutRods = off('steam dump closed before the valve step', 'rods', a => { a.cmd({ action: 'set_steam_dump', mode: 'closed' }); });
-ck('steam dump closed early: the lesson takes the valve that is open, or lets the player go on', shutRods.end, shutRods.lines.filter(x => x.step === 'valve').map(x => x.line).join(' | '));
-const pump = off('coolant pump stopped in the long wait', 'output', a => { a.cmd({ action: 'set_rcp', running: false }); });
+ck('steam dump closed early: the lesson takes the valve that is open, or lets the player go on', shutRods.end && shutRods.lines.some(x => x.step === 'valve' && /This is the ADV, the atmospheric dump\. It reads [1-9]\d* %|Wait until one opens/.test(x.line)), shutRods.lines.filter(x => x.step === 'valve').map(x => x.line).join(' | '));
+/* the question is up, then the valve it is about shuts */
+const gone = off('steam dump closed while the valve question stands', 'valve', a => { a.cmd({ action: 'set_steam_dump', mode: 'closed' }); a.L.clearAside(); a.stop = 1;
+  a.after(8, () => { a.R.view = a.L.view(); a.L.showMe(); a.point('dump'); a.R.after = a.L.view().line; }); }, { pace: 5 });
+ck('valve shut under the question: the lesson says none is open, and nothing can answer it', gone.view && !gone.view.targets.length && /all read 0 % now/.test(gone.after), JSON.stringify([gone.view && gone.view.targets.length, gone.after]));
+ck('valve shut under the question: the line does not flicker', gone.lines.filter(x => x.step === 'valve' && /all read 0 %/.test(x.line)).length <= 3, gone.lines.filter(x => x.step === 'valve').length + ' lines');
+const inserted = off('rods driven in on step 1', 'hot_leg', a => { a.cmd({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'med' }); a.after(8, () => a.cmd({ action: 'rod_stop', group_id: 'control_rods' })); a.stop = 1; a.after(10, () => a.point('hot')); });
+const rodsLine = inserted.lines.find(x => /POSITION reads/.test(x.line)) || {};
+ck('rods driven in first: the line gives the last number before the shutdown and does not call it full power', inserted.L.base.rods < 606 && new RegExp('Before the shutdown it read ' + inserted.L.base.rods + '\\.').test(rodsLine.line) && !DEF.steps.some(s => /power0?\} % at full power|At full power it read/.test(String(s.yes))), inserted.L.base.rods + ' :: ' + rodsLine.line);
+let pumpSaid = '';
+const pump = play('coolant pump stopped in the long wait', (id, phase, a) => {
+  if (id === 'output' && phase === 'ask' && !a.did) { a.did = 1; a.cmd({ action: 'set_rcp', running: false }); }
+  if (id === 'source' && phase === 'ask') { a.point('rcp'); pumpSaid = a.L.view().line; }
+  right(id, phase, a);
+}, { quiet: true });
 ck('coolant pump stopped: says how to start it', has(pump, /press ON beside the pump/), 'no line');
+ck('coolant pump stopped: clicking it does not say it adds heat', (l => /stopped/.test(l) && !/does add/.test(l))(pumpSaid), pumpSaid);
 const load = off('LOAD to 80 on step 1', 'hot_leg', a => { a.cmd({ action: 'set_load_target', mwe: 80 }); });
 ck('LOAD to 80: says so once', load.lines.filter(x => /^You changed LOAD/.test(x.line)).length === 1, '');
 const open = off('steam dump held wide open', 'output', a => { a.cmd({ action: 'set_steam_dump', mode: 'manual', pct: 60 }); });
 ck('dump held open: the lesson reports the fall and does not claim it held', has(open, /TEMPERATURE fell to/) && !has(open, /has held/), open.lines.filter(x => /TEMPERATURE (reads|fell|rose)/.test(x.line)).map(x => x.line).join());
-const own = off('player sets 60x', 'output', a => { a.L.playerSpeed(); a.svc.handleCommand({ action: 'set_speed', value: 60 }); });
+const own = off('player sets 60x', 'output', a => { a.L.playerSpeed(); a.svc.handleCommand({ action: 'set_speed', value: 60 }); a.stop = 1; });
 ck('player sets 60x: the lesson leaves the clock alone', own.svc.timeAcceleration === 60, own.svc.timeAcceleration + 'x');
+ck('player sets 60x: the line stops promising 5x', (i => i >= 0 && !own.lines.slice(i + 1).some(x => /5×/.test(x.line)) && own.lines.slice(i + 1).some(x => /^Wait here for 3 minutes/.test(x.line)))(own.lines.map(x => /5× for 3/.test(x.line)).lastIndexOf(true)), own.lines.filter(x => x.step === 'output').map(x => x.line).join(' | '));
 const slow = off('lesson may not set the clock', 'hot_leg', () => {}, { warp: false });
 ck('box unticked: no line says 5x and the clock stays at 1x', !has(slow, /5×/) && slow.lines.every(x => x.acc === 1), slow.lines.filter(x => /5×/.test(x.line)).map(x => x.line).join());
 const back = off('rewound to before the shutdown', 'valve', a => {
   a.svc.handleCommand({ action: 'rewind' });   // a hand SCRAM lays a checkpoint the instant before it acts
+  a.after(2, () => { a.R.atRewind = a.L.list.length; }); a.stop = 1;
 });
 ck('rewound: asks for SCRAM again', back.steps.filter(s => s === 'scram').length === 2, back.steps.join());
+
+ck('rewound: the list has the shutdown once', back.list.filter(x => /with SCRAM/.test(x)).length === 1 && back.list.length === 11 && back.atRewind === 3, back.atRewind + ' then ' + back.list.length);
+const no = off('a refused control', 'source', a => { a.L.refused('The rods cannot move.'); a.R.v1 = a.L.view(); a.cmd({ action: 'rod_stop', group_id: 'control_rods' }); a.L.accepted('rod_stop'); a.R.v2 = a.L.view(); a.L.accepted('reset_trip'); a.R.v3 = a.L.view(); });
+ck('refused: a short line, the plant\'s reason apart, kept on letting go of the button and gone at the next control that works', no.v1.reason === 'The rods cannot move.' && /Instructor tab/.test(no.v1.line) && no.v2.reason && !no.v3.reason && !/did not work/.test(no.v3.line), JSON.stringify([no.v1.line, no.v2.reason, no.v3.line]));
 
 /* ---- 5 the words */
 const texts = []; (function walk(x) { if (typeof x === 'string') texts.push(x); else if (typeof x === 'function') texts.push(...(String(x).match(/'[^']{12,}'/g) || [])); else if (x && typeof x === 'object') Object.values(x).forEach(walk); })(DEF);
