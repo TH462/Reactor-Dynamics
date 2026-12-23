@@ -90,8 +90,12 @@ console.log('\nINJECTION RESTARTED IN THE HEAT-UP  [peak cladding, degF]');
 var A = LADDER.map(function (f) { return ride(P, f, 0.02); }), sv = A.map(function (r) { return r.saved; });
 ckT('every press was made (the cladding did reach each temperature)', A.every(function (r) { return r.pressed; }), show(A));
 ckT('NO EARLIER PRESS IS LOST WHERE A LATER ONE SAVES', backward(sv) === -1, backward(sv) === -1 ? 'one edge' : LADDER[backward(sv)] + ' degF lost below a saved press');
-ckT('...and waiting longer never leaves the cladding cooler at its peak',
-    A.every(function (r, i) { return !i || !r.saved || !A[i - 1].saved || r.peak > A[i - 1].peak - 5; }), 'peaks rise along the ladder');
+/* GRADED WITH THE ACCUMULATORS ISOLATED since 2026-12-23, ADJUDICATED (HR10). With them in, pressed at 1,200 degF the peak is 1,527
+ * against 1,706 for a press at 1,100 (1,527 and 1,707 at half the time step), because the later press comes at a lower pressure and the
+ * accumulators inject as well. Isolated, the same ladder rises: 1,268 1,509 1,605 1,728 1,892 2,183, then lost. The claim is the pumps'. */
+var AI = [700, 900, 1100, 1300].map(function (f) { return ride(P, f, 0.02, true); });
+ckT('...and by the pumps alone (accumulators isolated), waiting longer never leaves the cladding cooler at its peak',
+    AI.every(function (r, i) { return r.saved && (!i || r.peak > AI[i - 1].peak - 5); }), 'peaks ' + AI.map(function (r) { return r.peak.toFixed(0); }).join(' '));
 var e0 = sv.indexOf(false);
 /* PINNED to the measured pattern (critic round 1 M1, 2026-12-11): "any one edge" let the edge wander two rungs unseen. */
 /* MOVED ONE RUNG DOWN 2026-12-18 (#956): 1,300 is now lost. ADJUDICATED (HR10): the vessel manometer's flow, which carries the
@@ -99,14 +103,17 @@ var e0 = sv.indexOf(false);
  * once that flow passed 3 % of rated, before the water had filled it; now the core's own void decides (pwr2_sources circShare).
  * The later re-wet is the fix working: Ginna UFSAR ch15 §15.6.4.2.3.4, "The hot assembly continues to experience a nearly
  * adiabatic heatup as the lower plenum fills with ECCS water". MEASURED: 700 saved (1,252), 900 (1,603), 1,100 (1,861), 1,300 lost. */
-ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 to 1,100 degF saved, 1,300 and above lost', sv.join() === 'true,true,true,false,false,false', show(A));
+/* MOVED TWO RUNGS UP 2026-12-23, ADJUDICATED by commit: the surge line carries heat both ways (bbe77949). A cold outsurge used to
+ * arrive in the hot leg at the hot leg's own heat, up to 135 MJ from nowhere in a loss of coolant; without it the core is cooler and
+ * the pressure lower, so the accumulators reach it. The steel slices move no rung (held tree 1,839 at 1,500, with them 1,835). */
+ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 to 1,500 degF saved, 1,900 lost', sv.join() === 'true,true,true,true,true,false', show(A));
 var never = ride(P, null, 0.02);
 ckT('with no press at all the fuel IS damaged', !never.saved, 'peak ' + never.peak.toFixed(0));
-var fLo = 1100, fHi = 1300;   /* pinned: the two rungs either side of the 0.02 s edge (M1; moved 900/1100 -> 1300/1500 by #140; 1100/1300 by #956) */
+var fLo = 1500, fHi = 1900;   /* pinned: the two rungs either side of the 0.02 s edge (M1; moved 900/1100 -> 1300/1500 by #140; 1100/1300 by #956) */
 var h1 = ride(P, fLo, 0.01), h2 = ride(P, fHi, 0.01);
-ckT('the edge is the same at HALF the time step: 1,100 degF saved, 1,300 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
-var n1 = ride(P, LADDER[0], 0.02, true), n2 = ride(P, LADDER[e0 - 1], 0.02, true);
-ckT('injection alone does it: accumulators ISOLATED, every press below the edge is still saved', n1.saved && n2.saved, LADDER[0] + ' and ' + LADDER[e0 - 1] + ' degF: peaks ' + n1.peak.toFixed(0) + ' and ' + n2.peak.toFixed(0));
+ckT('the edge is the same at HALF the time step: 1,500 degF saved, 1,900 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
+var n5 = ride(P, 1500, 0.02, true);
+ckT('injection alone does it up to 1,300 degF; above, it takes the accumulators too (1,500 is lost without them)', AI[3].saved && !n5.saved, '1,300 peak ' + AI[3].peak.toFixed(0) + ', 1,500 ' + (n5.saved ? 'saved' : 'lost'));
 
 if (process.argv.indexOf('--no-mutations') === -1) {
   var out = cp.execFileSync(process.execPath, [__filename, '--mutant-ride'], { encoding: 'utf8' }), m = /MUTANT (.*)/.exec(out);

@@ -150,7 +150,8 @@ function runSuite(RD, rec, quiet) {
     var t = GEOx.ASME.P_design_mpa * r / (GEOx.ASME.S_allow_mpa - 0.6 * GEOx.ASME.P_design_mpa);
     var M = (Math.PI * L * t * (D + t) + 2 * Math.PI * r * r * t) * GEOx.WALL_MAT.cs.rho;
     ckT('the shell is ASME on the vessel-s OWN volume, retyped independently',
-        !!pzW.wall && Math.abs(pzW.wall.M_kg / M - 1) < 1e-9 && pzW.wall.n === 2,
+        !!pzW.wall && Math.abs(pzW.wall.M_kg / M - 1) < 1e-9 && pzW.wall.n === 2 * PZ.WALL.bands &&
+        Math.abs(pzW.wall.C * pzW.wall.n / (M * GEOx.WALL_MAT.cs.cp) - 1) < 1e-9,
         (pzW.wall ? pzW.wall.M_kg.toFixed(0) : '-') + ' kg (' +
         (pzW.wall ? (pzW.wall.M_kg * 2.20462).toFixed(0) : '-') + ' lbm), ' +
         (pzW.wall ? (pzW.wall.C * pzW.wall.n).toFixed(0) : '-') + ' kJ/K, ' +
@@ -768,7 +769,7 @@ function runSuite(RD, rec, quiet) {
       prT.relief_kgs.toFixed(3) + ' kg/s against ' + (4 * lawQ).toFixed(3) + ' fully stuck');
   rideT(1, { porv_stick: true });
   var invMid = 100 * sysT.M_total / M0T;
-  rideT(1200, { porv_stick: true });   /* 160 -> 200 (2026-12-10): the short replay only. The level is still swelling at 160 s (87.8 %, was 92.2) and full at 480 (99.98 both ways) */
+  rideT(2400, { porv_stick: true });   /* 1200 -> 2400 (2026-12-23): the hot steel boils the pool while pressure falls, so the vessel fills at 2,400 s, not 1,500 (85 % and 99.9 there). 160 -> 200 (2026-12-10): the short replay only. The level is still swelling at 160 s (87.8 %, was 92.2) and full at 480 (99.98 both ways) */
   var invLate = 100 * sysT.M_total / M0T;
   /* ⚠ THE MEASUREMENT THIS STAGE EXISTS FOR. Measured on the first probe: from 3 to 11 minutes
    * stuck, the LEVEL reads 100 % — high-level alarm in — while INVENTORY falls 96 -> 84 %
@@ -1064,7 +1065,7 @@ function runSuite(RD, rec, quiet) {
       var drv = { spray_manual: 0, heaters_manual: 0, block_valve: false },
           hh = W.h_l(316, 15.41), Q = 0, peak = 0, r;
       PZ.stepPressurizer(pz, s, DT, drv);
-      var metal = function () { return pz.wall ? pz.wall.C * (pz.wall.T[0] + pz.wall.T[1]) : 0; }, m0 = metal();
+      var metal = function () { return pz.wall ? pz.wall.C * pz.wall.T.reduce(function (a, b) { return a + b; }, 0) : 0; }, m0 = metal();
       for (var t = 0; t < 3.0; t += DT) {
         CORE.step(s, DT, { sources: [{ node: 'hot_leg', mdot: 37, h: hh }] });
         r = PZ.stepPressurizer(pz, s, DT, drv);
@@ -1087,10 +1088,58 @@ function runSuite(RD, rec, quiet) {
       'insurge (peak ' + wallAB.r.peak.toFixed(2) + ' kW) against ' + (-wallAB.f.Q).toFixed(2) +
       ' kJ for a freshly built vessel and ' + wallAB.d.Q.toFixed(2) + ' for one with no metal');
 
-  ckT('...and the metal gains exactly what the fluid gives it: the share of the shell on the saturated ' +
-      'pool exchanges nothing, on either side',
+  ckT('...and the metal gains exactly what the fluid gives it',
       wallAB.f.dMetal > 1 && Math.abs(wallAB.f.dMetal + wallAB.f.Q) < 0.001,
       'metal +' + wallAB.f.dMetal.toFixed(3) + ' kJ, fluid ' + wallAB.f.Q.toFixed(3) + ' kJ');
+
+  /* THE SHELL STANDS IN SLICES (2026-12-23). A vessel 30 % full whose pressure is let down through the PORV: the
+   * steel below the water boils it and follows saturation; the steel in the steam lags. One temperature for
+   * the whole shell cannot do both, and inert steel beside the pool did neither. */
+  var slab = (function () {
+    var pz = PZ.createPressurizer({ P: 15.41, level_frac: 0.3 }), P = 15.41, r, boil = 0, stored = function () {
+      return pz.wall.C * pz.wall.T.reduce(function (a, b) { return a + b; }, 0); };
+    var s = CORE.createSystem({ nodes: [{ id: 'hot_leg', V: 1.0, h: W.h_l(250, 15.41) }, { id: 'cold_leg', V: 1.0, h: W.h_l(240, 15.41) }],
+                                P: P, extraMass: PZ.extraMassFn(pz) });
+    var drv = { spray_manual: 0, heaters_manual: 0 }, m0 = stored(), Q = 0;
+    for (var i = 0; i < 600 / DT; i++) {
+      CORE.step(s, DT, { sources: [] });
+      r = PZ.stepPressurizer(pz, s, DT, i < 60 / DT ? Object.assign({ porv_manual: true }, drv) : drv);
+      Q += r.wall_kW * DT; if (i > 60 / DT) boil = Math.max(boil, r.boil_kgs);
+    }
+    var Ts = W.T_sat(s.P), w = pz.wall;
+    /* then cold steel under steam: the film condenses, and the metal gains it */
+    var c = PZ.createPressurizer({ P: 7, level_frac: 0.3 }), cs = CORE.createSystem({ nodes: [{ id: 'hot_leg', V: 1.0, h: W.h_f(7) }],
+      P: 7, extraMass: PZ.extraMassFn(c) }), k, ms = c.m_stm, cr;
+    for (k = 0; k < c.wall.n; k++) c.wall.T[k] -= 40;
+    var top0 = c.wall.T[c.wall.nb - 1]; CORE.step(cs, DT, { sources: [] }); cr = PZ.stepPressurizer(c, cs, DT, drv);
+    /* and a save from before the slices: one chain of two lumps */
+    var o = PZ.createPressurizer({ P: 7 }); o.wall = { n: 2, C: 5 * o.wall.n * o.wall.C / 10, T: [250, 270], M_kg: o.wall.M_kg };
+    var h0 = o.wall.C * 520; PZ.migrateState(o, 7);
+    return { low: w.T[2] - Ts, top: w.T[w.nb - 1] - Ts, err: stored() - m0 + Q, boil: boil, lvl: r.level_pct, P: s.P,
+             dTop: c.wall.T[c.wall.nb - 1] - top0, lost: ms - c.m_stm, kW: cr.wall_kW,
+             mig: o.wall.C * o.wall.T.reduce(function (a, b) { return a + b; }, 0) - h0, nb: o.wall.nb };
+  })();
+  ckT('ten minutes after a relief the steel under water is near saturation, and the steel in steam is still hot',
+      Math.abs(slab.low) < 8 && slab.top > 12 && slab.boil > 0.01,
+      '20 to 30 % up: ' + (slab.low * 1.8).toFixed(0) + ' degF, top slice +' + (slab.top * 1.8).toFixed(0) + ' degF over saturation, boiling up to ' +
+      slab.boil.toFixed(3) + ' kg/s, level ' + slab.lvl.toFixed(0) + ' %, ' + (slab.P * PSI).toFixed(0) + ' psia');
+  ckT('...and every kilojoule the steel lost is in the water or the steam', Math.abs(slab.err) < 0.01, slab.err.toFixed(4) + ' kJ');
+  ckT('steam condenses on steel colder than itself, and the steel warms', slab.dTop > 0 && slab.lost > 0 && slab.kW < -100,
+      (-slab.kW).toFixed(0) + ' kW, ' + slab.lost.toFixed(3) + ' kg in a step');
+  ckT('a save with one wall temperature comes back in slices holding the same heat', slab.nb === PZ.WALL.bands && Math.abs(slab.mig) < 1e-6,
+      slab.nb + ' slices, ' + slab.mig.toFixed(6) + ' kJ');
+
+  /* A POOL THAT IS ALL DRY STEAM (the last steam merged into no pool) leaves at its own enthalpy. Built directly: the
+   * steam line break ride that found it no longer passes through it, its hot steel keeps a steam space. */
+  var dry = (function () {
+    var pz = PZ.createPressurizer({ P: 3, level_frac: 0.98, dryWall: true }), s = CORE.createSystem({
+      nodes: [{ id: 'hot_leg', V: 1.0, h: W.h_f(3) }], P: 3, extraMass: PZ.extraMassFn(pz) });
+    var h = W.h_g(3) + 300; pz.m_sub = pz.m_sat; pz.h_sub = W.h_f(3) - 50; pz.m_sat = 0.49; pz.h_sat = h; pz.m_stm = 0;
+    pz.m_pzr = pz.m_sub + pz.m_sat;
+    PZ.stepPressurizer(pz, s, DT, { spray_manual: 0, heaters_manual: 0 });
+    return { want: h, got: pz.m_stm > 0 ? pz.h_stm : pz.h_sat };
+  })();
+  ckT('a pool of dry steam leaves with its superheat', Math.abs(dry.got - dry.want) < 5, dry.got.toFixed(0) + ' of ' + dry.want.toFixed(0) + ' kJ/kg');
 
   /* ---- 8. THE CHOKED RELIEF LAW (#515 Build 2, 2026-08-26) --------------------------------- */
   head('THE CHOKED RELIEF  [area from the rating, flux from Layer 0; steam, then flashing water]');
@@ -1439,8 +1488,13 @@ MUT.requireCleanRun(rec, '  run_pwr2_pressurizer: ' + pass + ' passed, ' + fail 
 
 var PZSRC = fs.readFileSync(path.join(SRC, 'pwr2_pressurizer.js'), 'utf8').replace(/\r\n/g, '\n');
 var MUTATIONS = [
-  ['the shell is charged for its whole area, the fluid for part of it (2026-12-23)',
-   'pz.wall.T[0] += (Q_full - Q_wall_kW) * dt / pz.wall.C;', ';'],
+  ['the steel beside the pool is inert again', 'fP = pool ? Math.max(0, hi - lo - fB - fT) : 0;', 'fP = 0;'],
+  ['the whole shell sits in water (no slice sees steam)', 'fT = Math.max(0, hi - Math.max(lo, zStm))', 'fT = 0'],
+  ['steam does not condense on cold steel, but the steel warms all the same', 'if (dmC > 0) { pz.m_stm -= dmC; addPool(pz, dmC, hf); }', ''],
+  ['the steel gives heat to the water and keeps it', 'w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C;', 'w.T[i] -= (r + up) * dt / w.C;'],
+  ['an old save keeps its one-temperature wall', 'else if (w.nb !== WALL.bands) pz.wall', 'else if (false) pz.wall'],
+  ['a pool of dry steam loses its superheat when it flashes',
+   'if (pz.m_sat > 0 && pz.h_sat >= hg) {', 'if (false) {'],
   ['LTOP never arms (#854 -- the cold plant relieves at setpoint + 100 psi again)',
    '    var cold = T <= RELIEF.ltop_enable_c ? true',
    '    var cold = false ? true'],
@@ -1506,7 +1560,7 @@ var MUTATIONS = [
   /* #587 — and the wall must be built for a save that needs no OTHER migration, which is the
    * path that looks like it needs nothing done to it. */
   ['a restored save comes back with no shell metal (the path that needs no other migration)',
-   'if (!pz.wall) {', 'if (false) {'],
+   'restoreShell(pz, P);\n    if (pz.m_stm !== undefined) return pz;', 'if (pz.m_stm !== undefined) return pz;'],
   ['the spray gate reads FLOW again instead of the breaker (#537 -- natural circulation sprays)',
    'if (SPRAY.needs_rcp && SPRAY.rcp_gate_enforced && sys.pumpTripped === true) sprayFrac = 0;',
    'if (SPRAY.needs_rcp && SPRAY.rcp_gate_enforced && !(sys.mdot_loop > 100)) sprayFrac = 0;'],

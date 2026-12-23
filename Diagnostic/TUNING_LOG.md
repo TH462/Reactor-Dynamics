@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-b (lane/phys: the pressurizer's steel in slices by height)
+
+- **What cools the steel is the water under it.** One temperature for the whole shell, inert beside the saturated pool, left all of it ~230 degF (128 degC) over saturation when the cooldown shut its spray. Ten slices now (`stepShell`): boiling on wetted steel (Jens-Lottes), natural convection (McAdams), film condensation (Nusselt), conduction up the shell. No source gives a pressurizer's own wall coefficients: UNVERIFIED, textbook forms; the general forms are in RELAP5/MOD3 (NUREG/CR-5535 Vol. 4, ML20092E790, section 4.2: Churchill-Chu, Nusselt). Conduction through half the steel sets the wetted rate, so only the steam film matters, and x0.5 / x2 on it moves Davis-Besse's 95 % crossing by about a minute.
+- **Evidence it is right that no gate holds:** Davis-Besse 1977, level came on scale at 31 min and reached the low interlock by 43 (BWT-1589 p. 4). The old plant took 2 h to lose 5 points; now it loses 6 in 5 min after the block valve and 13 in 40. Still too slow, no longer by ten times.
+- **Trap: the metal-energy fix alone (1ed612cd) made the plant worse.** It is right, and it exposed that nothing cooled the steel. Take the three together.
+
 ## Session log — 2026-12-23-develop-a (lane/phys: pressurizer steps and energy; #801, #857, #855, #865, #853, #970)
 
 - **#801 does not happen any more, MEASURED engine-direct** (20 cm² cold-leg break, 1200 s, inventory down to 1.8-2.2 %, the filed ride): worst step 6.5 psi (0.045 MPa) at 0.02 s, 12.0 at 0.01, 15.6 at 0.04; filed 235. Three starting ulps per 0.02 s agree. The #929 solver cured it.
