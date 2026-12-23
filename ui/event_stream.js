@@ -133,7 +133,7 @@
   var MINOR_BY_DESIGN = {
     rod_start: 'rod motion is a control mark, not an event', rod_nudge: 'rod motion is a control mark, not an event',
     rod_stop: 'ends the mark rod_start opened', set_trip_block: 'a permissive block, shown on the TRIP BLOCKS card',
-    set_esf_auto: REG, set_charging_pump: REG, set_cvcs_auto: REG, set_charging_flow: REG, set_letdown: REG,
+    set_charging_pump: REG, set_cvcs_auto: REG, set_charging_flow: REG, set_letdown: REG,
     set_auto_channel: REG, set_auto_setpoint: REG, set_spray: REG, set_heater: REG, set_steam_dump: REG,
     set_steam_dump_setpoint: REG, set_adv: REG, set_adv_setpoint: REG, set_pressure_setpoint: REG, set_load_target: REG, set_load_rate: REG,
     set_feed_coupled: REG, set_feed_pump_speed: REG, isolate_feedwater: REG, set_rhr_hx: REG, set_condenser_cw_temp: REG,
