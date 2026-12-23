@@ -193,6 +193,9 @@ and a quote.
   **2** a boron dose keeps running after a trip (#904); **3** the power-reduction walkthrough targets
   680 ppm, was 719 (#879, over #870's number); **4** the steam dump shuts itself when the plant gets
   too cold, the number to be sourced (#893); **5** close #891, #858, #588, #758, #925 and #896.
+- **Raise power is graded on ΔREF, not on rod counts.** *(OWNER RULING, 2026-12-14: "5. Yes")*, answering row 5 of
+  the realism list (`TUNING_LOG.md` 2026-12-14-develop-l). The ruling names the reading; the width of the band is
+  tuning (±1.5 °F held for 2 plant-minutes until 2026-12-23, then −1.5 to +5.0 °F in steps 4 to 7).
 - **CLOSE holds the atmospheric dump valve shut (#875).** *(OWNER RULING, 2026-12-11: "Yes", to "With
   your yes, CLOSE would hold it shut until you press AUTO or MAN.")*
 - **The schematic PORV follows the commanded position, like the lamp (#943).** *(OWNER RULING,
