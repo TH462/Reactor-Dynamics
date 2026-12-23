@@ -725,7 +725,7 @@ var WBREAKS = [
   ['details.js', "const pub = `blob2 = 'public' AND ${where}`", 'const pub = `${where}`', 'walkthroughs: public'],
   ['walkthroughs.js', 'readDetails(t, since + SIM_ROWS + b.where)', 'readDetails(t, since + SIM_ROWS)', 'walkthroughs: bots'],
   ['details.js', "blob1 = 'guided_row'", "blob1 = 'guided_start'", 'walkthroughs: the folds'],
-  ['walkthroughs.js', 'quantileExactWeighted(0.9)', 'quantileExactWeighted(0.5)', 'walkthroughs: the slowest'],
+  ['walkthroughs.js', '(a, b) => a - b), 0.9)', '(a, b) => a - b), 0.5)', 'walkthroughs: the slowest'],
   ['walkthroughs.js', 'const TENTH_MIN = 10', 'const TENTH_MIN = 1', 'walkthroughs: under ten'],
   ['walkthroughs.js', '% of the visits that started it.', '', 'walkthroughs: the finish'],
 ];

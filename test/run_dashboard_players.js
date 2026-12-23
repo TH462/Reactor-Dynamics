@@ -212,7 +212,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   var h3 = await RT.returningSection('tok', '2026-11-10', '2026-11-12');
   ck('an empty window prints a dash, refuses the comparison, and says no returning players',
      /<div class="v">—<\/div><div class="k">Returning<\/div>/.test(h3)
-     && /No comparison: this window has no simulator sessions\./.test(h3) && /No returning sessions in this window\./.test(h3));
+     && /No comparison: this window has no simulator sessions\./.test(h3) && /No returning visits in this range\./.test(h3));
   BOT_FAIL = true;
   var h4 = await RT.returningSection('tok', '2026-12-01', '2026-12-07');
   BOT_FAIL = false;

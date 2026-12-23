@@ -108,11 +108,11 @@ export async function returningSection(apiToken, from, to, botList) {
     ? '<p class="muted">Counted from ' + RETURNING_SINCE_DAY + ' (Alpha 1.8.1), when the simulator started '
       + 'reporting it; sessions earlier in this window are not counted.</p>' : '';
   return tiles + '<p>' + cmp + '</p>' + edge + botNote(cur.bots, esc)
-    + (cur.capped ? '<p class="warn">⚠ Capped at the first ' + CAP + ' sessions.</p>' : '')
-    + (cur.ret ? table(rows, [{ key: 'when', label: 'Returning sessions that…' },
+    + (cur.capped ? '<p class="warn">⚠ Counted from the first ' + CAP + ' visits only.</p>' : '')
+    + (cur.ret ? table(rows, [{ key: 'when', label: 'Returning visits that…' },
       { key: 'n', label: 'Sessions', num: true }, { key: 'bar', label: 'Share of returning', raw: true }])
-      : '<p class="muted">No returning sessions in this window.</p>')
+      : '<p class="muted">No returning visits in this range.</p>')
     + '<p class="muted">One count per simulator session (a browser visit), not per person: the device '
     + 'remembers the date of its last visit locally and sends only "been here before" and the days since. '
-    + 'Dev builds and bot sessions are left out.</p>';
+    + 'Test copies and bots are left out.</p>';
 }
