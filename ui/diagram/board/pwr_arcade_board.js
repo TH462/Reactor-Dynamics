@@ -153,7 +153,7 @@
       text('t_hot', 722, 500, 'hot', 'T-hot', { color: '#d47622' });
       text('t_cold', 722, 596, 'cold', 'T-cold', { color: '#38a84e' });
       text('t_du', 1108, 262, 'STEAM\nDUMP', 'STEAM\nDUMP', { fontSize: 11 });
-      text('t_stp', 1096, 196, 'steam', 'SG press', { fontSize: 11 });
+      text('t_stp', reg === 'ind' ? 1076 : 1096, 196, 'steam', 'SG press', { fontSize: 11 });
       value('v_hot', 822, 497, '°F', '#c7d6e0'); value('v_cold', 822, 593, '°F', '#c7d6e0');
       value('v_dump', 1156, 296, '%'); value('v_stp', 1218, 193, reg === 'ind' ? 'psia' : 'psi', '#c7d6e0');
       value('v_sub', 716, 733, '°F', '#c7d6e0'); text('t_sub', 716, 733, 'to boiling', 'subcooled', { color: '#55636e' });
