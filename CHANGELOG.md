@@ -32,6 +32,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
+- **The manual and the About pages load when first opened, not with the board** (#935). The public page starts at 2,478 KB instead of 3,397 KB (87 files instead of 89). A short
+  loading line shows meanwhile; a failed load says so and offers Retry. The offline copy still carries both files. New gate `verify_late_load`.
 - **Control room sound, a prototype, preview only** (`ui/sound.js`, the `sound` flag). Alarm tones by priority that stop on acknowledge, the reactor trip, turbine and coolant pump hum, pump cavitation, relief valve and steam dump rush, a board button click; all synthesised, no files. On from the player's first click, with an Off switch and volume in Settings (owner, 2026-12-23); a hidden tab is silent. It reads instruments and alarms, never true state. Alarm codes follow NUREG-0700 Rev 3 (ML20162A214) 4.2.6.3; letting the player turn alarms off departs from its -11. New gate `verify_sound`.
 - **The Three Mile Island walkthrough and the Incidents group are removed** (owner, 2026-12-22). Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.
 - **Side panel, bottom strip and Main Menu restyled** (owner, 2026-12-22). A notice has one fixed 28 px row beside "Auto warp", so it moves nothing: the walkthrough
