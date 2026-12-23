@@ -42,6 +42,20 @@ function labelFor(file, md) {
   return t.replace(/\s+[—–-]\s+/, ' · ');
 }
 
+/* The in-app copy carries the newest KEEP_ROWS revisions. MEASURED 2026-12-22: the whole table was 300 KB, 8 % of everything
+ * ui/shell.html loads, and pushed it past its cap (run_site_build G2). The repo's file keeps every row. */
+var KEEP_ROWS = 3;
+function recentRevisions(md) {
+  var n = 0, cut = 0;
+  var out = md.split('\n').filter(function (l) {
+    if (!/^\| \d+ \| \d{4}-/.test(l)) return true;
+    if (++n <= KEEP_ROWS) return true;
+    cut++; return false;
+  }).join('\n');
+  if (!cut) throw new Error('pack_manuals: no older revision rows found to leave out; has the table changed shape?');
+  return out.replace(/^(\| Rev \| Date \|)/m, 'The ' + KEEP_ROWS + ' newest revisions. The full history is on GitHub, in `Manuals/00_REVISION_HISTORY.md`.\n\n$1');
+}
+
 /* site/build_manuals.js reads this list to publish the same chapters as static pages (SEO), so
  * the website and the in-app manual cannot disagree about which documents are the manual. */
 module.exports = { DOCS: DOCS, labelFor: labelFor };
@@ -49,6 +63,7 @@ module.exports = { DOCS: DOCS, labelFor: labelFor };
 if (require.main === module) {
 var docs = DOCS.map(function (file) {
   var md = fs.readFileSync(path.join(SRC, file), 'utf8').replace(/^﻿/, '');
+  if (file === '00_REVISION_HISTORY.md') md = recentRevisions(md);
   return {
     id: file.replace(/\.md$/, '').toLowerCase(),
     file: file,
