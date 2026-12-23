@@ -495,11 +495,53 @@ function steamIn(ck) {
     var need = 6 / sc, over = P.map(function (p) { return Math.max(+b.x - p[0], p[0] - +b.x - +b.width, +b.y - p[1], p[1] - +b.y - +b.height); }); return Math.max.apply(null, over) >= need * 0.6 ? 1 : 0; }).join(''); }).join(' ');
   ck('nozzles of the steam generator, the vessel and the pressurizer: the pipe\'s marks run on past the mouth, clipped to the bore', nz === '11 11 1', nz);
 }
-var suite0 = suite; suite = function (ck) { suite0(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); };
+/* ---- THE CARDS THAT BECAME MACHINES, and the water's path through the vessel (owner, 2026-12-23) ---- */
+function machines(ck) {
+  var full = JSON.parse(JSON.stringify(window.RD_PWR_BOARD_DOC)); RD.PwrBoardDriver.docPatches(full);
+  var it = function (id) { return full.items.filter(function (i) { return i.id === id; })[0]; };
+  var mk = function (id) { return build(it(id).comp, Object.assign({ real: true }, it(id))); };
+  var ids = ['imrqrnclhn', 'ims2k81zwi8', 'ims3vqox0fc', 'imrmsjta95r', 'imrppx5n1ay'];
+  ck('the polisher, the aux feed pumps, the two water tanks and the accumulator are drawn as equipment, not cards', ids.every(function (i) { return it(i).kind === 'component' && !it(i).surface && RD.BoardComps[it(i).comp]; }), ids.map(function (i) { return it(i).kind; }).join());
+  // every board pipe that ends on one has a run of its own inside, starting where the pipe ends
+  var bad = [], n = 0;
+  full.pipes.forEach(function (p) { [p.from, p.to].forEach(function (e) {
+    var id = e.split('/')[0], port = e.split('/')[1]; if (ids.indexOf(id) < 0) return; n++;
+    var I = it(id), pt = I.ports.filter(function (q) { return '~' + q.id === port; })[0], L = mk(id).legEls(port), at = pt.edge === 'right' ? [I.width, pt.off] : [pt.off, 0];
+    if (!L || Math.hypot(L.pts[0][0] - at[0], L.pts[0][1] - at[1]) > 0.5) bad.push(e); }); });
+  ck('every pipe that ends at a machine runs on inside it from the same point', n === 8 && !bad.length, n + ' ends, off: ' + bad.join());
+  // the accumulator: two thirds water at 100 %, falling with the fill, no water line on an empty tank
+  var A = mk('imrppx5n1ay'), w = A.find(function (q) { return q.attrs['data-role'] === 'acc-water'; })[0], ln = A.find(function (q) { return q.attrs['data-role'] === 'acc-surface'; })[0];
+  var lv = [100, 50, 0].map(function (f) { A.update({ fill: f, temp: 49 }); return +w.attrs.height / 50; });
+  ck('the accumulator stands two thirds full at 100 % and its level follows the fill to empty', Math.abs(lv[0] - 2 / 3) < 0.01 && Math.abs(lv[1] - 1 / 3) < 0.01 && lv[2] === 0 && ln.attrs.display === 'none', lv.join() + ' ' + ln.attrs.display);
+  // the aux feed pumps: each wheel turns with its own shaft
+  var P = mk('ims2k81zwi8'), wh = P.find(function (q) { return q.attrs['class'] === 'pm-wheel'; });
+  var tn = [[1, 0], [0, 1], [0, 0]].map(function (q) { P.update({ motor: q[0], turbine: q[1], temp: 40 }); return wh.map(function (e) { return e.style.animation ? 1 : 0; }).join(''); }).join(' ');
+  ck('each aux feed pump turns with its own shaft and stops with it', tn === '10 01 00', tn);
+  // tanks whose inventory the plant does not keep draw no level
+  ck('no level is drawn on the two tanks the plant keeps no level for', ['ims3vqox0fc', 'imrmsjta95r'].every(function (i) { return !mk(i).find(function (q) { return /water|surface/.test(q.attrs['data-role'] || ''); }).length; }));
+  // the relief tank: a shell on two saddles, dark and dry at rest; receiving, the hollow is washed in the phase's color, two drips fall and the rim lights
+  var rt = build('Relief Tank'), D = function (q) { return q.attrs.d || ''; }, cl = function (c) { return rt.find(function (q) { return c.test(q.attrs['class'] || ''); }); };
+  var sad = rt.find(function (q) { return /^M\d+,25 h6 l2,8 h-10 Z$/.test(D(q)); }), hol = rt.find(function (q) { return /^M7,4 H43 /.test(D(q)); }), shown = function () { return [hol[1]].concat(cl(/^rt-rim/), cl(/^rt-drip/)).map(function (q) { return q.style.display === 'none' ? 0 : 1; }).join(''); };
+  var seen = [[false, 'steam'], [true, 'steam'], [true, 'water'], [false, 'water']].map(function (q) { rt.update({ receiving: q[0], contents: q[1] }); return shown() + (q[0] ? hol[1].attrs.fill : ''); }).join(' ');
+  ck('the relief tank stands on two saddles, dry at rest; receiving, it shows a wash in the phase\'s color, two drips and a lit rim, and no level', sad.length === 2 && hol.length === 2 && seen === '0000 1111#8a949a 1111#2a6fb8 0000' && !rt.find(function (q) { return /water|surface|level/.test(q.attrs['data-role'] || ''); }).length, [sad.length, hol.length, seen].join(' '));
+  // the vessel: each core stream's marks carry on from the lower head's, and those from the annulus's
+  var V = build('Reactor Vessel v2', { real: true, scaled: true }), S = V.find(function (q) { return q.attrs['data-role'] === 'rv-stream'; });
+  V.all = []; (function walk(q) { V.all.push(q); q.children.forEach(walk); })(V.el); S = V.all.filter(function (q) { return q.attrs['data-role'] === 'rv-stream'; });
+  var P0 = function (q) { return q.attrs.points.split(' ').map(function (p) { return p.split(',').map(Number); }); }, len = function (p) { for (var i = 1, a = 0; i < p.length; i++) a += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return a; };
+  var gap = 0, off = 0, heads = S.filter(function (q, i) { return i % 3 === 2; }), starts = 0, outs = 0;
+  heads.forEach(function (q) {
+    var p = P0(q), up = heads.filter(function (o) { var z = P0(o), e = z[z.length - 1]; return o !== q && Math.hypot(e[0] - p[0][0], e[1] - p[0][1]) < 0.1; })[0];
+    if (!up) { starts++; if (p[0][0] > 200 * 0.6) gap = Math.max(gap, Math.abs(p[0][1] - 295 * 0.6)); } else off = Math.max(off, Math.abs(+q.attrs['data-dash-s0'] - +up.attrs['data-dash-s0'] - len(P0(up))));
+    if (Math.abs(p[p.length - 1][0] - 424 * 0.6) < 0.5) outs++; });
+  ck('the vessel\'s water runs unbroken from the cold leg, down, round the head, up the core and out at the hot leg', heads.length === 10 && starts === 2 && outs === 4 && gap < 0.5 && off < 0.2, [heads.length, starts, outs, gap, off.toFixed(2)].join());
+  V.update({ tcold: 280, thot: 320, coreInv: 60, showFlow: true }); var clip = V.all.filter(function (q) { return q.attrs['data-role'] === 'rv-wet-clip'; })[0], sf = V.all.filter(function (q) { return q.attrs['data-role'] === 'rv-surface'; })[0];
+  ck('with the vessel drained the streams run only below the water line', +clip.attrs.y > 200 && Math.abs(+clip.attrs.y - +sf.attrs.y1) < 0.5, clip.attrs.y + ' ' + sf.attrs.y1);
+}
+var suite0 = suite; suite = function (ck) { suite0(ck); machines(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); };
 var STEAMY = { std_pipe: 1, board_h: 1, pump: 1, steam_generator: 1, reactor_vessel: 1, pressurizer: 1 };   // the files those checks read
 
 require(path.join(DIR, '..', '..', '..', '..', 'engines', 'pwr', 'pwr_config.js'));
-var FILES = {}; ['turbine_generator', 'cooling_tower', 'pump', 'valve', 'valve_horizontal', 'valve_vertical', 'tee', 'cross', 'porv', 'atmospheric_dump', 'condenser', 'steam_generator', 'reactor_vessel', 'pressurizer'].forEach(function (f) {
+var FILES = {}; ['turbine_generator', 'cooling_tower', 'pump', 'valve', 'valve_horizontal', 'valve_vertical', 'tee', 'cross', 'porv', 'atmospheric_dump', 'condenser', 'steam_generator', 'reactor_vessel', 'pressurizer', 'plant_machines'].forEach(function (f) {
   FILES[f] = fs.readFileSync(path.join(DIR, 'comp_' + f + '.js'), 'utf8').replace(/\r\n/g, '\n'); (0, eval)(FILES[f]); });
 
 /* where the pumps stand: the full board's document as its driver patches it, and the two smaller boards' own */
@@ -575,7 +617,7 @@ var MUTS = [
   ['the dashes run with no flow', 'std_pipe', "s.moving ? 'running' : 'paused'", "'running'"],
   ['the feed line kept its old height', 'pwr_board_wiring', "[[1190, 457], [1190, 395]]", "[[1190, 465], [1190, 395]]"],
   ['the coolant pump is not mirrored on the full board', 'pwr_board_wiring', "dischargeAngle: 180, mirror: true, left: 930", "dischargeAngle: 180, mirror: false, left: 930"],
-  ['the polisher\'s inlet did not move', 'pwr_board_wiring', "ptmrqteexd9e: { off: 67 }", "ptmrqteexd9e: { off: 85 }"],
+  ['the polisher\'s inlet did not move', 'pwr_board_wiring', "ptmrqteexd9e: { off: 91 }", "ptmrqteexd9e: { off: 85 }"],
   ['the ECCS riser did not move', 'pwr_board_wiring', "ptms3x17rrim: { off: 52 }", "ptms3x17rrim: { off: 40 }"],
   ['the tee under the charging pump did not move', 'pwr_board_wiring', "left: 874, nudge: false", "left: 860"],
   ['the arcade feed line kept its old height', 'pwr_arcade_board', "[[1190, 483], [1190, 395]]", "[[1190, 475], [1190, 395]]"],
@@ -665,7 +707,18 @@ var MUTS = [
   ['the vessel outlet\'s marks stop short of the plenum', 'reactor_vessel', "[362, 214]", "[388, 214]"],
   ['the generator\'s inlet marks stop short of the bowl', 'steam_generator', "[160, 499]", "[134, 499]"],
   ['the surge nozzle shows no steam', 'pressurizer', "[100, 500]", "[100, 540]"],
-  ['the pump\'s bubbles outlast the pipe\'s', 'pump', "!(props.v >= 0.9)", "true"]
+  ['the pump\'s bubbles outlast the pipe\'s', 'pump', "!(props.v >= 0.9)", "true"],
+  ['the accumulator is drawn full of water', 'plant_machines', "/ 100)) * RATED_FILL", "/ 100))"],
+  ['the accumulator\'s level never moves', 'plant_machines', "(p.fill == null ? 100 : p.fill)", "100"],
+  ['both aux feed pumps turn together', 'plant_machines', "[p.motor, p.turbine].forEach", "[p.motor || p.turbine, p.motor || p.turbine].forEach"],
+  ['the polisher\'s outlet stands off its pipe', 'plant_machines', "T.run(pout, [[OUT, 0]", "T.run(pout, [[OUT + 4, 0]"],
+  ['the water tank grows a level nobody computed', 'plant_machines', "T.box(-1, 23, w + 2, 3, STEEL, 0.6)", "T.box(-1, 23, w + 2, 3, STEEL, 0.6, { 'data-role': 'acc-water' })"],
+  ['the relief tank\'s wash and drips never clear', 'porv', "e.style.display = recv ? '' : 'none'", "e.style.display = ''"],
+  ['the relief tank\'s wash is always steam', 'porv', "contents === 'water' ? '#2a6fb8' : '#8a949a'", "'#8a949a'"],
+  ['the relief tank lost a saddle', 'porv', "[10, 34].map(function (x) { return h('path', { d: 'M' + x + ',25", "[10].map(function (x) { return h('path', { d: 'M' + x + ',25"],
+  ['the core\'s streaks start on their own beat', 'reactor_vessel', "stream(p, L[i < 2 ? 0 : 1] + arcLen(TURN[i]) * s,", "stream(p, 0,"],
+  ['the streams stop short of the hot leg', 'reactor_vessel', "[[424, y]]", "[[390, y]]"],
+  ['the streams run through the steam', 'reactor_vessel', "R.wetClipRect.setAttribute('y', String(yIn));", ""]
 ];
 var blind = 0;
 if (!fail) MUTS.forEach(function (m) {

@@ -681,7 +681,12 @@
       var sign = isFinite(signAttr) ? signAttr : drawn;
       if (sign !== drawn) ph = (1 - ph) % 1;   // same complement setFlowSpeed's reverse used
       var sys = el.getAttribute('data-dash-sys');
-      var prog = ((sys && flowPhase[sys] != null ? flowPhase[sys] : t / cyc) + ph) % 1;
+      var clock = sys && flowPhase[sys] != null ? flowPhase[sys] : t / cyc, wide = +el.getAttribute('data-dash-wide') || 1;
+      if (wide > 1) {   // a mark repeating every 2 or 4 dash periods (the reactor's streaks): the same px a second as the dashes, drawn forward
+        el.setAttribute('stroke-dashoffset', ((parseFloat(el.getAttribute('data-dash-s0')) || 0) - DASH_PERIOD * (clock % wide)).toFixed(2));
+        continue;
+      }
+      var prog = (clock + ph) % 1;
       el.setAttribute('stroke-dashoffset', ((sign < 0 ? DASH_PERIOD : -DASH_PERIOD) * prog).toFixed(2));
     }
   }
