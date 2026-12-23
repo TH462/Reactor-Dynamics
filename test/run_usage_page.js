@@ -626,6 +626,13 @@ async function renderSessionDetail(rows, sid, seen) {
 (async function main() {
   console.log(BOLD + '\nops dashboard — Feature usage view (#674)' + RST);
   var page = await render(ROWS);
+  // Rows written under a removed walkthrough's id still read by name.
+  var oldPage = await render(Object.assign({}, ROWS, {
+    starts: [{ wt: 'pwr_tmi2_meltdown', sessions: 2, n: 2, steps: 12 }],
+    rewinds: [{ wt: 'pwr_tmi2_incident', step: 1, sessions: 1, n: 1 }] }));
+  ck('a removed walkthrough shows by name, not id',
+    /Three Mile Island walkthrough \(retired\)/.test(oldPage) && /first version \(retired\)/.test(oldPage) &&
+    !/pwr_tmi2_/.test(oldPage.replace(/pwr_tmi2_\w+:(complete|00)/g, '')));
 
   /* ------------------------------------------------------------------ 1. it is a page */
   head('1. the view renders, and knows which nav tab it is');

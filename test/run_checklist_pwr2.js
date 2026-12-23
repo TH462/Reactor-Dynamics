@@ -4520,8 +4520,6 @@ if (!only && RUN_LIVE) {
       'pwr_cooldown:1:boron_ppm': 'boron_analyzer',          // > 880 [SOLE]  dead 0.000 vs true 718.9 ppm
       'pwr_cooldown:4:steam_pressure_mpa': 'steam_pressure', // moves down   dead 0.000 MPa, flat: the relation row (relations plan, 2026-10-15) cannot see SG PRESS fall
       'pwr_cooldown:6:spray_flow_pct': 'pzr_spray_flow',     // ~ 50          dead 0.000 %
-      /* pwr_tmi2_meltdown [hot_full_power] -- the same four gauges the sibling leg's rows read, none SOLE */
-      'pwr_tmi2_meltdown:3:porv_tailpipe_temp_c': 'porv_tailpipe_temp',   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg)
       /* the three `saw` rows — no `implied_by` can reach a `saw`, so these have no relief at all */
       'pwr_heatup:10:saw:tavg_c': 'tavg',                    // > 150         same channel as the step's acc
       /* 'pwr_startup:11:saw:startup_rate_dpm' LEFT with old step 11 (2026-09-27-develop-a, OWNER RULING 2026-09-26 "B") */
@@ -4561,7 +4559,6 @@ if (!only && RUN_LIVE) {
        * clicked — see the step's own note for the measurement and for why no `implied_by` could
        * reach it (the board carries no second measurement of pressurizer level). It now grades
        * SUBCOOLING MARGIN — see the three rows below, moved here from `skipped` by #789. */
-      'pwr_tmi2_meltdown:11:porv_tailpipe_temp_c': 1,   /* the meltdown row: #933 (its step-11 pressure row left with the feed card, owner ruling 2026-12-11) */
       'pwr_cooldown:4:saw:tavg_c': 1,   // `saw tavg_c < 250` — a dead tavg reads 30.00 and is "seen"
       /* #789 (2026-09-20) — `subcooling_margin` went from UNBREAKABLE (silent no-op, skipped)
        * to directly failable, so these three `<=` rows now measure like every other channel: a
@@ -4570,7 +4567,6 @@ if (!only && RUN_LIVE) {
        * is really at a healthy +23.4 degC (+42.1 degF) of margin. FALSE-TICKS, not strands —
        * step 19's `> 5.56` is the one direction a pinned-low floor can never clear, so it
        * strands instead (STRAND_EXPECTED above). */
-      'pwr_tmi2_meltdown:2:fw_flow_normalized': 1,   // MEASURED by this gate 2026-11-13: the opening's FEED FLOW falling row, a `<` on a channel that reads 0 dead
       /* cooldown 11b (2026-09-26, #807 review item 4): "watch SUBCOOLING MARGIN fall to 32 degF", a `<`
        * row on the same derived channel -- a dead margin pins at -28 degC and false-ticks it, as the TMI rows */
       'pwr_cooldown:11:subcooling_c': 1,
@@ -4590,8 +4586,6 @@ if (!only && RUN_LIVE) {
       'pwr_startup:10:startup_rate_dpm': 1,   // 10b, relieved by step 10's `overtaken` (power_range), §2aj
       'pwr_startup:11:ir_amps': 1,            // 11a, step 11's `overtaken`
       'pwr_startup:11:startup_rate_dpm': 1,   // 11b
-      'pwr_tmi2_meltdown:5:pzr_level_pct': 1, 'pwr_tmi2_meltdown:6:pzr_level_pct': 1, 'pwr_tmi2_meltdown:6:subcooling_c': 1,   // steps 4-6 stand down on a closed relief line (#933 critic L4)
-      'pwr_tmi2_meltdown:8:pump_flow_pct': 1,   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg; step 7 until the AFW step, 2026-12-11): relieved by step 10's `overtaken` (block valve position or injection flow)
       /* 'pwr_startup:11:boron_ppm' LEFT with 11c's BORON CHEM row (#809 item 10, 2026-09-27) */
     };
 
@@ -4709,7 +4703,6 @@ if (!only && RUN_LIVE) {
       'pwr_raise_power:9': 'power_pct,mwe_output,tavg_tref_dev_c',   /* #931: the boron wait moved to step 8; develop-l: the temperature row is the ΔREF hold */
       'pwr_cooldown:8': 'pressure_mpa',
       'pwr_cooldown:13': 'tavg_c',              // 13a/13b replace plant_mode (2026-09-25); 13b is the OFF lamp since workbench-f
-      'pwr_tmi2_meltdown:2': 'fw_flow_normalized', 'pwr_tmi2_meltdown:3': 'porv_tailpipe_temp_c', 'pwr_tmi2_meltdown:6': 'pzr_level_pct,subcooling_c', 'pwr_tmi2_meltdown:8': 'pump_flow_pct',   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg)
     };
     var TRUE_STATE_EXPECTED = {
       /* pwr_heatup:1 and :15 left 2026-09-25: their `plant_mode` rows were retired for tile checks */
@@ -4720,8 +4713,6 @@ if (!only && RUN_LIVE) {
       'pwr_heatup:14': 'accumulator_valve_open,accumulator_volume_pct',   // #965 strand sweep: the tank volume and (round 2) the open valve the Hot Standby confirm needs above 1600 psig (no tile prints the volume beyond the ACCUMULATORS word)
       /* pwr_tmi2_meltdown (2026-11-12; step 2 gained the turbine-trip event row 2026-11-13): valve, trip and injection facts, RCS INVENTORY (no instrument on this board), and the
        * cladding itself on step 11 -- there is no gauge inside the cladding, so the leg's last link is graded on truth (HR1: declared) */
-      'pwr_tmi2_meltdown:2': 'turbine_tripped,porv_open', 'pwr_tmi2_meltdown:3': 'scrammed', 'pwr_tmi2_meltdown:4': 'hpi_active',
-      'pwr_tmi2_meltdown:8': 'core_inventory_pct', 'pwr_tmi2_meltdown:10': 'clad_temp_c,fuel_damaged',   // 7 and 9 until the AFW step (2026-12-11)
     };
 
     var live = {}, ts = {}, lineup = {}, nObs = 0, noWhy = [];
@@ -5022,65 +5013,6 @@ if (!only && RUN_LIVE) {
          Object.keys(built).length + ' instrument-type failure(s); `dead` is panel-only');
     })();
 
-    /* --- 2ag.2 the one the WALKTHROUGH injects breaks nothing. THREE claims, because any two
-     * of them are hollow on their own: no row grades the channel (asked of the LAYER, not of a
-     * list); the injection moves nothing else; and THE INJECTION LANDED AT ALL, which is the
-     * control an absence check owes. The control is the awkward one and it is worth reading:
-     * healthy, the lamp reads `open` for about a second after the valve lifts and then goes
-     * dark on its own as the solenoid de-energizes — MEASURED at `hot_full_power` with the
-     * leg's own feed loss, `open` at t+5.0 s and `closed` from t+6.0 s over
-     * a valve that is truly open for the rest of the ride. So the deception is already there
-     * without the casualty, and the ONLY window in which the injection changes the lamp is that
-     * first second. The control injects inside it; the sweep uses the authored moment. */
-    (function () {
-      var graded = rows.filter(function (r) { return r.chan === 'porv_indicator'; });
-      function lampAtLift(inject) {
-        var w = boot('hot_full_power', 10), s = w.snap, i;
-        for (i = 0; i < 10; i++) s = w.svc.tick();
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
-        if (inject) w.svc.handleCommand({ action: 'inject_failure', failure_id: 'porv_indicator_stuck_closed' });
-        var lamp = null;
-        for (i = 0; i < 8; i++) {
-          s = w.svc.tick();
-          if (s.true_state.porv_open && lamp === null) lamp = s.instruments.porv_indicator;
-        }
-        return lamp;
-      }
-      var lampH = lampAtLift(false), lampF = lampAtLift(true);
-      function run(inject) {
-        var w = boot('hot_full_power', 60), s = w.snap, i;
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
-        for (i = 0; i < 20; i++) s = w.svc.tick();
-        if (inject) w.svc.handleCommand({ action: 'inject_failure', failure_id: 'porv_indicator_stuck_closed' });
-        var v = {};
-        for (i = 0; i < 300; i++) s = w.svc.tick();
-        rows.forEach(function (r) { v[r.key] = grader._grade(s, r.en).met; });
-        var ins = {}; Object.keys(s.instruments).forEach(function (k) { ins[k] = s.instruments[k]; });
-        return { v: v, ins: ins, open: s.true_state.porv_open, tail: s.instruments.porv_tailpipe_temp };
-      }
-      var a = run(false), b = run(true);
-      var moved = Object.keys(a.ins).filter(function (k) {
-        var x = a.ins[k], y = b.ins[k];
-        return (typeof x === 'number' && typeof y === 'number') ? Math.abs(x - y) > 1e-9 : x !== y;
-      });
-      var flipped = rows.filter(function (r) { return a.v[r.key] !== b.v[r.key]; })
-                        .map(function (r) { return r.key; });
-      ck('2ag.2 the TMI-2 leg\u2019s OWN porv_indicator_stuck_closed strands and false-ticks nothing (#788)',
-         graded.length === 0 && moved.length === 0 && flipped.length === 0 &&
-         lampH === 'open' && lampF === 'closed' && a.open === true,
-         (graded.length ? graded.length + ' pool row(s) grade it: ' +
-            graded.map(function (r) { return r.key; }).join(', ') + '. ' : 'no pool row grades it; ') +
-         (moved.length ? moved.length + ' channel(s) differ: ' + moved.slice(0, 6).join(', ') + '. '
-                       : 'no channel of ' + Object.keys(a.ins).length + ' differs; ') +
-         (flipped.length ? 'FLIPPED: ' + flipped.join(', ') + '. '
-                         : 'none of ' + rows.length + ' rows flips; ') +
-         'CONTROL: at the lift the lamp reads ' + JSON.stringify(lampH) + ' healthy / ' +
-         JSON.stringify(lampF) + ' injected, valve truly open ' + a.open +
-         ', and the honest tell PORV TAILPIPE reads ' + Number(a.tail).toFixed(2) + ' degC both ways');
-    })();
-
     /* --- the drift sweep. ONE boot per leg; verdicts are HELD at each mark, never the
      * snapshot (see the header's second hollow shape). A row is a STRAND at a mark when the
      * plant's own truth satisfies it and the gauge refuses, and a FALSE-TICK when the gauge
@@ -5164,99 +5096,6 @@ if (!only && RUN_LIVE) {
      * satisfies it and the truth does not. A single verdict per row would have to pick one.
      * Both are counted against PERSIST below rather than against zero — see the note there. */
     var PERSIST = 10;              // broadcasts of gauge/truth disagreement that is not the lag
-    function tmiSweep(fid, delayTicks, ticks) {
-      var w = boot('hot_full_power', 60), s = w.snap, i;
-      for (i = 0; i < 20; i++) s = w.svc.tick();
-      w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
-      w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
-      for (i = 0; i < (delayTicks || 0); i++) s = w.svc.tick();
-      var froze = s.instruments.pzr_level;
-      if (fid) w.svc.handleCommand({ action: 'inject_failure', failure_id: fid });
-      var mine = rows.filter(function (r) { return r.chan === 'pzr_level'; });
-      var acc = {}; mine.forEach(function (r) { acc[r.key] = { s: 0, t: 0 }; });
-      var N = ticks || 300;
-      for (i = 0; i < N; i++) {
-        s = w.svc.tick();
-        mine.forEach(function (r) {
-          var g = grader._grade(s, r.en).met, tm = truthMet(s, r.en);
-          if (!g && tm) acc[r.key].s++;
-          if (g && !tm) acc[r.key].t++;
-        });
-      }
-      /* PERSIST, not `> 0`. A HEALTHY gauge disagrees with the truth for a broadcast or two
-       * either side of a crossing — that is the instrument lag, HR1, and it is the plant working.
-       * MEASURED on the un-injected rig: 3 broadcasts on step 15 and 1 on step 16, against 259
-       * to 290 for the casualty. Anything under PERSIST is the lag straddle, and check 2ag.4's
-       * control asserts the un-injected rig stays there so this threshold cannot quietly become
-       * the thing that hides a real defect. */
-      var strand = [], tick = [], endMet = {};
-      mine.forEach(function (r) {
-        if (acc[r.key].s >= PERSIST) strand.push(r.key);
-        if (acc[r.key].t >= PERSIST) tick.push(r.key);
-        endMet[r.key] = grader._grade(s, r.en).met;
-      });
-      return { strand: strand, tick: tick, froze: froze, endMet: endMet, acc: acc, N: N,
-               gauge: s.instruments.pzr_level, truth: s.true_state.pzr_level_pct, rows: mine };
-    }
-
-    /* --- 2ag.4 pzr_level_sensor_low: frozen at 20.0 % whatever the plant is doing, so this
-     * verdict does not depend on when the player clicked. */
-    (function () {
-      var LOW_STRAND = { 
-                         'pwr_tmi2_meltdown:5:pzr_level_pct': 1, 'pwr_tmi2_meltdown:6:pzr_level_pct': 1 };   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg): both rows read the frozen gauge
-      /* STEP 15 LEFT THIS SET on 2026-09-19 — its `pzr_level_pct < 80` entry is gone, replaced by
-       * SUBCOOLING MARGIN at the bottom of its scale (2ag.8 is the measurement). Steps 12 and 16
-       * stay: both are SOLE rows on the gauge whose reading is the step's whole subject, and the
-       * pool has nothing to relieve them with — see the header's adjudication. */
-      var LOW_TICK = { };
-      var base = tmiSweep(null, 0), low = tmiSweep('pzr_level_sensor_low', 0);
-      var dS = diffSet(low.strand, LOW_STRAND), dT = diffSet(low.tick, LOW_TICK);
-      /* THE CONTROL: on the same rig with nothing injected NO row strands and step 12's
-       * criterion is genuinely reached, so the strand above is the casualty and not the rig
-       * failing to drive the plant into the deception. */
-      var k12 = 'pwr_tmi2_meltdown:6:pzr_level_pct';
-      var worst = Math.max.apply(null, Object.keys(base.acc).map(function (k) {
-        return Math.max(base.acc[k].s, base.acc[k].t); }));
-      var control = base.strand.length === 0 && base.tick.length === 0 &&
-                    base.endMet[k12] === true && worst <= 5;
-      ck('2ag.4 pzr_level_sensor_low strands the TMI-2 deception step (#788; meltdown step 6, was step 7 of the retired incident leg)',
-         dS.ok && dT.ok && control,
-         dS.note + dT.note +
-         (control ? 'control: the un-injected rig reaches meltdown step 6 and its worst gauge/truth ' +
-            'disagreement is ' + worst + ' broadcast(s), the lag. '
-                   : 'CONTROL FAILED: un-injected rig strands [' + base.strand.join(', ') +
-            '], false-ticks [' + base.tick.join(', ') + '], step 6 met ' + base.endMet[k12] +
-            ', worst disagreement ' + worst + ' broadcast(s). ') +
-         'gauge frozen at ' + Number(low.gauge).toFixed(2) + ' % against a true ' +
-         Number(low.truth).toFixed(2) + ' %; step 6 refused on ' + low.acc[k12].s + '/' + low.N +
-         ' broadcasts its own criterion was met');
-    })();
-
-    /* --- 2ag.5 pzr_level_sensor_stuck: the SAME casualty, and WHICH rows it breaks is decided
-     * by the moment of the click. This is the `stuck`-vs-`dead` difference in one measurement.
-     * §2ae pins steps 15 and 16 in TICK_EXPECTED because a DEAD gauge reads 0.0 % and satisfies
-     * `< 80` and `< 50`; a gauge stuck while PEGGED can never satisfy either, for ever.
-     * Asserted on the GAUGE's own verdict rather than on a strand count, because the plant takes
-     * about 95 plant-minutes to bring the true level back under 50 % and a window that long
-     * would be the most expensive check in this file for no extra claim. */
-    (function () {
-      var early = tmiSweep('pzr_level_sensor_stuck', 0);
-      var late = tmiSweep('pzr_level_sensor_stuck', 150);
-      var K12 = 'pwr_tmi2_meltdown:6:pzr_level_pct';   // old step 16 (the reversal) left in the #670 redesign
-      /* STEP 15 IS NO LONGER IN THIS MEASUREMENT (2026-09-19): it authors no pzr_level row, so
-       * `tmiSweep` cannot see it and neither casualty can reach it. 2ag.8 is the check that says
-       * so, and it asserts the OLD entry would still have broken on this same rig — otherwise
-       * "the casualty no longer breaks step 15" would be true of a rig that had stopped driving. */
-      var earlyOk = early.froze < 80 && early.endMet[K12] === false;
-      var lateOk = late.froze >= 99 && late.endMet[K12] === true;
-      ck('2ag.5 ...and a STUCK gauge breaks a DIFFERENT set depending on when it was clicked (#788)',
-         earlyOk && lateOk,
-         'clicked at ' + Number(early.froze).toFixed(2) + ' % -> step 6 ' + early.endMet[K12] +
-         '' +
-         '  |  clicked at ' + Number(late.froze).toFixed(2) + ' % -> step 6 ' + late.endMet[K12] +
-         '' +
-         ' (meltdown step 6)');
-    })();
 
     /* --- 2ag.6 THE FAILURE MODEL'S OWN DEFECT, WAS pinned as a canary (see the header) —
      * FIXED at #791 (2026-09-20). `drift` and `stuck` used to return out of `_applyFailure`
@@ -5320,72 +5159,6 @@ if (!only && RUN_LIVE) {
          JSON.stringify(panel.engine));
     })();
 
-    /* --- 2ag.8 THE RELIEF #788 ACTUALLY SHIPPED: step 15's wait entry is off the breakable
-     * channel (content pass, 2026-09-19).
-     *
-     * The step asks the player to secure the reactor coolant pumps at 1 h 13 min, and the entry
-     * that made them WAIT for it was `pzr_level_pct < 80`. That is the pressurizer level gauge
-     * keeping a clock, on the one leg two of the four named casualties freeze, and it broke in
-     * both directions at once: frozen at 20.0 % it is satisfied from the injection onward (the
-     * player secures at ten minutes, which is what the entry existed to stop); frozen while the
-     * gauge is pegged it can never be satisfied at all and the step is a soft lock. The step now
-     * grades SUBCOOLING MARGIN at the bottom of its scale — the cue that decides this action,
-     * and the DERIVED channel 2ae.3 measures as refusing an instrument failure silently.
-     *
-     * THREE CLAIMS, because the first two are hollow apart. (1) No entry of the step grades a
-     * param the layer maps to `pzr_level` — asked of the MAP, not of a list. (2) THE OLD ENTRY
-     * WOULD STILL BREAK ON THIS RIG: graded alongside, it false-ticks on hundreds of the same
-     * broadcasts, so "the casualty no longer reaches step 15" is a fact about the step and not
-     * about a rig that has stopped driving the plant into the deception. (3) The wait is still a
-     * wait: the new entry is unmet through all 300 broadcasts on BOTH rigs — measured on the
-     * authored replay, the margin reaches its -28.00 degC (-50.4 degF) floor at t = 3420 s
-     * (57.0 min) against the old entry's 3980 s (66.3 min) and the replay's own press at 4400 s.
-     *
-     * INJECTION (2026-09-19): restore `{p:'pzr_level_pct',op:'<',v:80}` as the step's first entry
-     * -> 2ag.8 red, "step 15 grades pzr_level on 1 entry"; and 2ae.4 red with it, "UNPINNED:
-     * pwr_tmi2_incident:15:pzr_level_pct", and 2ag.4 red, same key. Raise the new entry's
-     * threshold to `<= 0` (a margin the plant reaches in three minutes) -> 2ag.8 red, "the wait
-     * entry is met on 300/300 broadcasts". */
-    (function () {
-      var st = null;
-      POOL.forEach(function (p) {
-        if (p.id === 'pwr_tmi2_meltdown') st = (p.steps || [])[7];   // the pumps step (meltdown 8; the retired incident leg's 9)
-      });
-      var accs = (st && st.accs) || [];
-      var onLevel = accs.filter(function (e) { return e && e.p && MAP[e.p] === 'pzr_level'; });
-      var wait = accs.filter(function (e) { return e && e.p === 'pump_flow_pct'; })[0];   // RCP FLOW since #933 (was subcooling_c)
-      var OLD = { p: 'pzr_level_pct', op: '<', v: 80 };
-      function drive(fid) {
-        var w = boot('hot_full_power', 60), s = w.snap, i;
-        for (i = 0; i < 20; i++) s = w.svc.tick();
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
-        if (fid) w.svc.handleCommand({ action: 'inject_failure', failure_id: fid });
-        var old = 0, met = 0, N = 300;
-        for (i = 0; i < N; i++) {
-          s = w.svc.tick();
-          if (grader._grade(s, OLD).met && !grader._predMet(s.true_state.pzr_level_pct, OLD)) old++;
-          if (wait && grader._grade(s, wait).met) met++;
-        }
-        return { old: old, met: met, N: N, gauge: s.instruments.pzr_level,
-                 margin: s.instruments.subcooling_margin };
-      }
-      var base = drive(null), low = drive('pzr_level_sensor_low');
-      ck('2ag.8 TMI-2 step 9’s wait entry is off the channel the casualty freezes, and it is still a wait (#788)',
-         onLevel.length === 0 && !!wait && low.old >= 150 && base.old <= 5   /* 200 -> 150 (#933): the true level itself dips to 38 % now, so the gauge is false on fewer broadcasts (189) */ &&
-         low.met === 0 && base.met === 0,
-         (onLevel.length ? 'step 9 grades pzr_level on ' + onLevel.length + ' entry(ies): ' +
-            onLevel.map(function (e) { return e.p; }).join(', ') + '. '
-                         : 'no entry of step 9 grades pzr_level; ') +
-         (wait ? 'the wait entry is ' + wait.p + ' ' + wait.op + ' ' + wait.v + ', met on ' +
-            low.met + '/' + low.N + ' broadcasts with the casualty in and ' + base.met + '/' +
-            base.N + ' without (it arrives at 76 plant-min); '
-               : 'NO RCP FLOW ENTRY ON STEP 9; ') +
-         'CONTROL: the OLD `pzr_level_pct < 80` entry false-ticks on ' + low.old + '/' + low.N +
-         ' broadcasts with the gauge frozen at ' + Number(low.gauge).toFixed(2) + ' % against ' +
-         base.old + '/' + base.N + ' un-injected');
-    })();
-
     /* --- 2ag.9 THE DRIFT SWEEP'S BLIND SPOT: A DERIVED CHANNEL INHERITS ITS INPUTS' CASUALTIES
      * (#788 content pass, 2026-09-19 — found while adjudicating step 15, not looked for).
      *
@@ -5420,7 +5193,6 @@ if (!only && RUN_LIVE) {
     (function () {
       var SUB_TICK = { 'pwr_pressure_control:2:subcooling_c': 1,   // #878, 41 degF or lower
                        // step 9's row left for RCP FLOW (#933)
-                       'pwr_tmi2_meltdown:6:subcooling_c': 1,   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg)
                        'pwr_cooldown:11:subcooling_c': 1 };   // 11b, `< 17.78` (#807 review item 4, 2026-09-26)
       var SUB_STRAND = { 'pwr_heatup:8:subcooling_c': 1, 'pwr_pressure_control:3:subcooling_c': 1 /* #878, 42 degF or higher */ };   // 8e's margin row `> 11.11` (#965): the drifted margin reads -28 degC, the row cannot be met -- a strand, MEASURED by this gate 2026-12-19
       var mine = rows.filter(function (r) { return r.chan === 'subcooling_margin'; });

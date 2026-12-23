@@ -2447,10 +2447,19 @@ function runSuite(quietRec) {
     function run(P, n, last) { for (var i = 0; i < n; i++) { var s = P.svc.tick(); if (s) last = s; } return last; }
     /* walk the leg to the polisher's fire: since the #670 redesign it is STEP 1 (old steps 1-3 merged),
      * so start, take the entry tick, then tick */
+    /* No shipped walkthrough injects this failure since 2026-12-22 (the Three Mile Island walkthrough was removed; the
+     * `three_mile_island` start fires it itself). The walkthrough `inject` path is driven by a synthetic leg. */
+    RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_inject_probe', category: 'incident', title: 'probe', from: 'hot_full_power', steps: [
+      { text: 'Look.' },
+      { text: 'Watch.', inject_delay_s: 4, inject: [{ failure: 'condensate_polisher_trip' }, { failure: 'loss_of_feedwater', delay_s: 4 },
+        { failure: 'stuck_porv_open' }], acc: { p: 'porv_open', op: '>', v: 0 } },
+      { text: 'Watch.', acc: { p: 'scrammed', op: '>', v: 0 } },
+      { text: 'Watch.', acc: { p: 'hpi_active', op: '>', v: 0 } },
+    ] });
     function toPolisher() {
       var P = mkWorld(); bindWorld(P);
       var pre = lamp(P.snap()), s = P.snap(), i, c;
-      P.cmd({ action: 'start_checklist', procedure_id: 'pwr_tmi2_meltdown' });
+      P.cmd({ action: 'start_checklist', procedure_id: 'zz_inject_probe' });
       s = run(P, 1, s);
       P.cmd({ action: 'checklist_check', index: 0 });   /* step 1 is a look-over: Continue starts step 2, which arms the fault */
       var t0 = P.svc.simTime, lofAtLamp = null;
@@ -2465,7 +2474,7 @@ function runSuite(quietRec) {
     var A = toPolisher();
     q('polisher: before the walkthrough fires it the lamp reads IN SERVICE in green (the control)',
       A.pre === 'IN SERVICE/' + BD_OK, A.pre);
-    q('polisher: TMI-2 meltdown step 2 lights POLISHER STATUS FAILED in amber',
+    q('polisher: the step that injects it lights POLISHER STATUS FAILED in amber',
       A.step === 1 && lamp(A.s) === 'FAILED/' + BD_WARN && A.running !== false,
       'step ' + A.step + ', lamp ' + lamp(A.s) + ', running ' + A.running);
     q('polisher: the lamp lights BEFORE the feed loss (the stuck-valve arm lands inside its 21 s window)',

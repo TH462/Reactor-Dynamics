@@ -16,35 +16,17 @@ listed in §7.0. Every plant number is a measurement taken on this plant through
 (service → control layer → engine), re-taken on 2026-12-12 on the walkthrough's own route (§6.0, last paragraph); where the model departs from the history, the
 departure is stated in the same row rather than smoothed over.
 
-**How to run it.** Open **Main Menu → Walkthroughs** and press **Start** on the *Three Mile Island Unit 2 — the chain of events to core damage* row, under *Incidents*. The walkthrough
-starts at full power and injects the failures behind the scenes, on the step that needs them; you
-operate the board. It is on the **preview channel** while the two playthrough reviews are open.
-Free play alternative: start Hot Full Power and inject **Loss of Main Feedwater**, **Auxiliary
-Feedwater Failure**, **PORV Stuck Open** and **PORV Indicator Stuck Closed** together
-(**07** PWR-E01, PWR-E12, PWR-E07, PWR-E08).
+**How to run it.** Press **Main Menu → Scenarios → Three Mile Island → Start** (**02** §5.4); nothing
+goes wrong until you press **Start the accident** on the Instructor tab. Free play alternative: start
+Hot Full Power and inject **Loss of Main Feedwater**, **Auxiliary Feedwater Failure**, **PORV Stuck
+Open** and **PORV Indicator Stuck Closed** together (**07** PWR-E01, PWR-E12, PWR-E07, PWR-E08). The
+chain-of-events walkthrough that also covered this accident was removed on 2026-12-22.
 
-**One walkthrough.** The walkthrough runs twelve steps in the right-hand column, organised around five key ideas, with a **What happens next** block on each card. It follows the causes until the cladding passes 2200 °F (1204.4 °C), then plays the actions that end it: the block valve and injection. The board dims to what each step is about, and the opening shows its events one at a time. Step 7 opens the auxiliary feed block valves, as the crew opened theirs at eight minutes; it comes after the crew's STOP, as in 1979, so on this plant it lands near 12 plant-minutes. A longer walkthrough, *the four hours and the pump restart*, stopped short of core damage because the core heat-up had not been built when it was written; it was retired on 2026-12-12 (owner: *"That walkthrough is defunct."*). Every plant figure in §2.0 to §6.0 below is measured on the walkthrough that remains.
-
-**The strip chart carries the chain.** From step 1 the chart shows primary
-pressure, pressurizer level, RCS inventory and the relief valve on a 30-minute window, which step 8 widens to 2 hours and adds CORE UNCOVERED to; the deciding steps also print the live pair **PRESSURIZER LEVEL | RCS
-INVENTORY** on the card, so the gauge and the water it is supposed to measure can be read side by
-side. RCS inventory has no instrument on this board: it is the true coolant mass, shown as the
-explicit diagnostic overlay, and in Realistic mode the card prints only the gauge.
-
-**The first minute arrives one event at a time.** Step 2 is the polisher (its POLISHER STATUS lamp
-reads FAILED; no polisher model, §6.0), the main feed pumps tripping, the turbine trip after them,
-and the relief valve lifting and not reseating. Each event holds the clock for a few seconds with
-the board lit on that row, because the events are seconds wide and are not the player's to control:
-the primary pressure spike peaks about seven and a half seconds in and is back under 2235 psi (15.41 MPa) by fifteen. The sim resumes
-when you press **Continue**; **Rewind step** and **Stop** release it too.
-
-**One thing is armed earlier than it is narrated, and it is a plant fact rather than an authoring
-choice.** The stuck relief valve is armed with the polisher fault on step 2, 4 s before the feed-pump trip and before the beat that
-tells you about it. The stick does nothing to a shut valve: it latches on the first lift,
-the valve lifts about five seconds in and reseats near twelve and a half, and measured full-stack the
-accident happens if the failure is armed at or before **12 seconds** after the feed loss and does not happen at all at
-12.5 — ten minutes on, the plant is at **2139 psi (14.75 MPa)** with pressurizer level 33 % and the valve
-shut. A narrated chain cannot spend that budget, so the arming rides with the initiating event.
+**The stuck relief valve has to be armed early, and that is a plant fact.** The stick does nothing to a
+shut valve: it latches on the first lift, the valve lifts about five seconds in and reseats near twelve
+and a half, and measured full-stack the accident happens if the failure is armed at or before **12
+seconds** after the feed loss and does not happen at all at 12.5 — ten minutes on, the plant is at
+**2139 psi (14.75 MPa)** with pressurizer level 33 % and the valve shut.
 
 ### 1.1 Two different plants
 
@@ -242,9 +224,9 @@ rather than asserted.
 | **Offsite release and dose** | No source term, no release model, no radiation monitors. The simulation keeps running after fuel damage (**12** §13.0) |
 
 **Where the numbers come from, and how far they carry.** Every plant figure in §2.0–§5.0 was taken
-full-stack from Hot Full Power on 2026-12-12 (except the §3.2 note, which is the Three Mile Island start on 2026-12-21), on the walkthrough's typical-player route (each press made
-when its card asks; seeds 42 and 7 agree to within 0.1 plant-minute). Elapsed times count from the feed-pump trip. A player who presses late
-moves the later clocks by under a minute, because the walkthrough stops the clock on a late press; one who leaves the walkthrough's pace runs later. Treat them as the shape of the ride, not as step
+full-stack from Hot Full Power on 2026-12-12 (except the §3.2 note, which is the Three Mile Island start on 2026-12-21), on the typical-player route of the chain-of-events
+walkthrough (removed 2026-12-22; each press made when its card asked; seeds 42 and 7 agree to within 0.1 plant-minute). Elapsed times count from the feed-pump trip. A player who presses late
+moved the later clocks by under a minute there, because that route stopped the clock on a late press; in the scenario a late press runs later. Treat them as the shape of the ride, not as step
 targets.
 
 ---

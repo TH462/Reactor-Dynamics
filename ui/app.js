@@ -8669,7 +8669,7 @@
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
   var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
-                  pwr_shutdown: 5, pwr_cooldown: 15, pwr_tmi2_meltdown: 15 };
+                  pwr_shutdown: 5, pwr_cooldown: 15 };
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
   function legName(engKey, pr) {
@@ -8739,9 +8739,7 @@
       { title: 'At Power', note: 'Hold the plant steady, by hand and in AUTO.',
         ids: ['pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
-        ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] },
-      { title: 'Incidents', note: 'Real events, replayed on this plant.',
-        ids: ['pwr_tmi2_meltdown'] }
+        ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }
     ] : [];
     function row(x) {
       var part = legPart(msel.engine, x.id), isNext = x.id === nextId;

@@ -143,13 +143,6 @@ function readMenu(page) {
      * list is populated, in the operating-cycle order, the same at every plant, incident last. */
     ck('Mode 1 boot: the Main Menu walkthrough list is populated',
        atPower.length >= 5, atPower.length + ' rows');
-    /* ONE INCIDENT LEG SINCE 2026-12-12 (`pwr_tmi2_incident` retired, owner: "That walkthrough is defunct."): the Incidents
-     * group follows the cycle legs and holds `pwr_tmi2_meltdown`, the chain to core damage. */
-    ck('Mode 1 boot: the TMI-2 incident walkthrough is listed, LAST (#670)',
-       atPower.length > 1 && atPower[atPower.length - 1].id === 'pwr_tmi2_meltdown' &&
-       atPower.every(function (r) { return r.id !== 'pwr_tmi2_incident'; }),
-       'position ' + (atPower.map(function (r) { return r.id; }).indexOf('pwr_tmi2_meltdown') + 1) + ' of ' + atPower.length);
-
     /* ---- 2. the player switches to Cold Shutdown (Mode 5) ------------------------------ */
     /* Through the Plant & Mission window, which is the only path a player has to a different
      * initial condition. A fresh load lands on that window, so reloading IS the player's
@@ -180,14 +173,10 @@ function readMenu(page) {
      * because reading it off the same array the renderer sorts by would assert nothing. It is
      * the pool's declaration order, which run_checklist_pwr2 independently gates against the
      * `next` chain — so if this list and that chain ever disagree, one of the two reddens. */
-    /* THE TMI-2 INCIDENT WALKTHROUGH LISTS AFTER ALL SIX (#670 Phase 2). Its category is
-     * `incident`; since #818 the list is the Main Menu's, whose Incidents group follows Startup
-     * and Shutdown, so it cannot land between two cycle legs however the pool is later re-typed. Written into the literal for the reason the paragraph
-     * above gives — reading the expected order off the pool would assert nothing. */
     var CYCLE = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level', 'pwr_lower_power',
-                 'pwr_shutdown', 'pwr_cooldown', 'pwr_tmi2_meltdown'];
+                 'pwr_shutdown', 'pwr_cooldown'];
     var order = mode5.map(function (r) { return r.id; });
-    ck('the list runs the plant operating cycle: Mode 5 -> Mode 3 first, Mode 3 -> Mode 5 last, the incident after all six',
+    ck('the list runs the plant operating cycle: Mode 5 -> Mode 3 first, Mode 3 -> Mode 5 last',
        order.join(',') === CYCLE.join(','), order.join(' -> '));
     ck('and the same order at Mode 1 — it is a STANDARD order, not one recomputed from the plant',
        atPower.map(function (r) { return r.id; }).join(',') === order.join(','),
