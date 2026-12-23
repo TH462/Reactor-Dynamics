@@ -187,6 +187,7 @@
   "verify_readout_alarm.js": 23.9,
   "verify_reduced_motion.js": 21.2,
   "verify_simple_board_ui.js": 34.8,
+  "verify_site_layout.js": 40,
   "verify_start_davis_besse.js": 42.8,
   "verify_start_sbloca.js": 28.3,
   "verify_start_slb.js": 97.5,
