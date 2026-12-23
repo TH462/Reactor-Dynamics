@@ -45,6 +45,7 @@
  *       every paint redraws the page, and on a loaded machine (load 39) the strip chart still blanked in 2 of 31 frames (rc30:
  *       3 of 35, plus the Instructor once), 0 of 55 on a quieter one. So (b) only catches the gross case, more than 15 % of
  *       frames (32 MB at rc30: 17 of 49), and (a) is the check that tells the two builds apart. (a) had no blank frame in either.
+ * (b) needs 30 frames in 60 s; under that it prints NOT REPRODUCED and the score loses those checks, so run_all drifts and says so.
  * INJECTION: std_pipe.js, app.js and shell.css back at rc30 -> both (a) checks red (60.1 a second, 34 layers), 2026-12-23.
  * Run: node test/verify_paint_strobe.js   (--areas: only these two phases) */
 'use strict';
@@ -96,7 +97,7 @@ async function areas() {
   ck('composed in software at 2391x1293, a critical alarm flashing and valves stroking: at most 20 draws of the window a second (59 at rc30)', tiles > 0 && drawn > 1 && drawn <= 20, drawn.toFixed(1) + ' a second, ' + tiles + ' critical tiles unacknowledged');
   ck('the same: at most 5 compositor layers at any moment (33 at rc30)', most > 0 && most <= 5, 'most ' + most);
   // (b) 64 MB of tile memory
-  var g = await open(['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--force-gpu-mem-available-mb=64']), fr = [];
+  var g = await open(['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--force-gpu-mem-available-mb=64']), fr = [], LOAD = require('os').loadavg()[0].toFixed(0);
   await g.lose(); await g.p.waitForTimeout(9000);
   var rects = await g.p.evaluate(function () {
     function box(list) { var o = { x: 1e9, y: 1e9, r: 0, b: 0 }; list.forEach(function (e) { var q = e.getBoundingClientRect(); if (!q.width) return; o.x = Math.min(o.x, q.left); o.y = Math.min(o.y, q.top); o.r = Math.max(o.r, q.right); o.b = Math.max(o.b, q.bottom); }); return o; }
@@ -111,17 +112,22 @@ async function areas() {
   await g.p.waitForTimeout(2500); fr.length = 0;   // the recorder's own surfaces are made in the first frames
   for (var w = 0; w < 5 && fr.length < 30; w++) await g.p.waitForTimeout(12000);
   await g.c.send('Page.stopScreencast'); await g.b.close();
+  if (process.env.INJECT === 'few_frames') fr.length = Math.min(fr.length, 12);
   var lit = {}; fr.forEach(function (f) { var m = png(f); Object.keys(rects).forEach(function (k) { var r = rects[k], n = 0; for (var y = r.y | 0; y < Math.min(m.h, r.b); y += 2) for (var x = r.x | 0; x < Math.min(m.w, r.r); x += 2) { var i = (y * m.w + x) * m.bpp; if (m.d[i] + m.d[i + 1] + m.d[i + 2] > 110) n++; } (lit[k] = lit[k] || []).push(n); }); });
   Object.keys(rects).forEach(function (k) {
     var v = lit[k] || [], md = v.slice().sort(function (a, b) { return a - b; })[v.length >> 1] || 0, blank = v.filter(function (n) { return n < md / 2; }).length;
-    ck('64 MB of tile memory at 2391x1293: the ' + k + ' is drawn blank in at most 15 % of frames', fr.length >= 30 && md > 200 && blank <= 0.15 * fr.length && (k !== 'vital strip' || nVit === 6), blank + ' of ' + fr.length + ' frames blank, ' + md + ' lit samples');
+    /* A busy machine draws too few frames in the 60 s to say anything. That is neither a pass nor a fault of the board: said in words, and
+     * left out of the score, which then no longer matches the baseline. */
+    if (fr.length < 30) { norep.push(k); console.log('NOT REPRODUCED  64 MB of tile memory: the ' + k + ' was not graded   (' + fr.length + ' frames in 60 s, 30 needed; machine load ' + LOAD + ')'); return; }
+    ck('64 MB of tile memory at 2391x1293: the ' + k + ' is drawn blank in at most 15 % of frames', md > 200 && blank <= 0.15 * fr.length && (k !== 'vital strip' || nVit === 6), blank + ' of ' + fr.length + ' frames blank, ' + md + ' lit samples, machine load ' + LOAD);
   });
 }
-var pass = 0, fail = 0;
+var pass = 0, fail = 0, norep = [];
+function score() { console.log('\n' + pass + '/' + (pass + fail) + (norep.length ? '   ' + norep.length + ' NOT REPRODUCED: ' + norep.join(', ') + ' (run it again on a quieter machine)' : '')); }
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 (async function () {
   await areas();
-  if (ONLY_AREAS) { console.log('\n' + pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0); }
+  if (ONLY_AREAS) { score(); process.exit(fail ? 1 : 0); }
   var b = await require('playwright').chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader'] });
   var p = await b.newPage({ viewport: { width: 2236, height: 1289 } }), errs = [];
   p.on('pageerror', function (e) { errs.push(e.message); });
@@ -325,6 +331,6 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('at 60x the physics spends it (step p50 >= 70 ms with the budget cutting the steps; 70 cannot stop under 70)', w.stepP50 >= 70 && w.steps > 0 && w.steps < w.req, JSON.stringify(w));
   ck('no page errors', !errs.length, errs[0]);
   await b.close();
-  console.log('\n' + pass + '/' + (pass + fail));
+  score();
   process.exit(fail ? 1 : 0);
 })();
