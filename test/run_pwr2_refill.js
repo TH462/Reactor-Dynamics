@@ -92,8 +92,10 @@ ckT('every press was made (the cladding did reach each temperature)', A.every(fu
 ckT('NO EARLIER PRESS IS LOST WHERE A LATER ONE SAVES', backward(sv) === -1, backward(sv) === -1 ? 'one edge' : LADDER[backward(sv)] + ' degF lost below a saved press');
 /* GRADED WITH THE ACCUMULATORS ISOLATED since 2026-12-23, ADJUDICATED (HR10). With them in, pressed at 1,200 degF the peak is 1,527
  * against 1,706 for a press at 1,100 (1,527 and 1,707 at half the time step), because the later press comes at a lower pressure and the
- * accumulators inject as well. Isolated, the same ladder rises: 1,268 1,509 1,605 1,728 1,892 2,183, then lost. The claim is the pumps'. */
-var AI = [700, 900, 1100, 1300].map(function (f) { return ride(P, f, 0.02, true); });
+ * accumulators inject as well. Isolated, the same ladder rises: 1,273 1,515 1,737 1,903 at 700 / 900 / 1,100 / 1,200. The claim is the pumps'.
+ * The last rung was 1,300 until the steel's sourced thickness: it peaked at 2,176, 24 degF under the 2,200 that counts as lost, and is lost now
+ * (2,200; the same at 0.01 s). The pressurizer's shell does it, not the vessel's: the fixture's save carries the vessel it was made with. */
+var AI = [700, 900, 1100, 1200].map(function (f) { return ride(P, f, 0.02, true); });
 ckT('...and by the pumps alone (accumulators isolated), waiting longer never leaves the cladding cooler at its peak',
     AI.every(function (r, i) { return r.saved && (!i || r.peak > AI[i - 1].peak - 5); }), 'peaks ' + AI.map(function (r) { return r.peak.toFixed(0); }).join(' '));
 var e0 = sv.indexOf(false);
@@ -112,8 +114,9 @@ ckT('with no press at all the fuel IS damaged', !never.saved, 'peak ' + never.pe
 var fLo = 1500, fHi = 1700;   /* pinned: the two rungs either side of the 0.02 s edge (M1; moved 900/1100 -> 1300/1500 by #140; 1100/1300 by #956) */
 var h1 = ride(P, fLo, 0.01), h2 = ride(P, fHi, 0.01);
 ckT('the edge is the same at HALF the time step: 1,500 degF saved, 1,700 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
-var n5 = ride(P, 1500, 0.02, true);
-ckT('injection alone does it up to 1,300 degF; above, it takes the accumulators too (1,500 is lost without them)', AI[3].saved && !n5.saved, '1,300 peak ' + AI[3].peak.toFixed(0) + ', 1,500 ' + (n5.saved ? 'saved' : 'lost'));
+var n5 = ride(P, 1300, 0.02, true);
+/* the third term is what the plant before 2026-12-23 fails: it lost 1,300 with the accumulators too */
+ckT('injection alone does it up to 1,200 degF; above, it takes the accumulators too (1,300 is saved with them and lost without)', AI[3].saved && !n5.saved && sv[3], '1,200 peak ' + AI[3].peak.toFixed(0) + ', 1,300 ' + (n5.saved ? 'saved' : 'lost') + ' without, ' + (sv[3] ? 'saved' : 'lost') + ' with');
 
 if (process.argv.indexOf('--no-mutations') === -1) {
   var out = cp.execFileSync(process.execPath, [__filename, '--mutant-ride'], { encoding: 'utf8' }), m = /MUTANT (.*)/.exec(out);
