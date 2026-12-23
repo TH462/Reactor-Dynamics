@@ -49,25 +49,25 @@ export async function readReturnDays(token, from, to, botsWhere) {
   return { by, capped: rows.length >= CAP };
 }
 
-export async function readSiteDays(db, from, today) {
+export async function readSiteDays(db, from, last, today) {
   if (!db) throw new Error('no STATS binding');
-  const to = prevDay(today);
+  const to = last === today ? prevDay(today) : last;
   const rows = from <= to ? await dailyTotals(db, from, to) : [];
   return new Map(rows.filter((r) => !r.missing).map((r) => [r.day, r.visits]));
 }
 
 /* The rows trend() draws. `site`, `play` and `ret` are null when that read failed: the line is then
  * missing everywhere, and the page says why. */
-export function visitDays(from, today, site, play, rel) {
-  return dayRange(from, today).map((day) => {
+export function visitDays(from, to, today, site, play, rel) {
+  return dayRange(from, to).map((day) => {
     const p = play && play.by.get(day);
     const s = site ? site.get(day) : null;
     return { day, partial: day === today, rel: rel ? rel.get(day) || null : null,
       v: [s == null ? null : s, p ? p.opened : null, p ? p.played : null] };
   });
 }
-export function returnDays(from, today, ret) {
-  return dayRange(from, today).map((day) => {
+export function returnDays(from, to, today, ret) {
+  return dayRange(from, to).map((day) => {
     const r = day >= RETURNING_SINCE_DAY ? ret.by.get(day) : null;
     return { day, partial: day === today, v: [r ? r.first : null, r ? r.ret : null] };
   });

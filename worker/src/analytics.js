@@ -434,8 +434,7 @@ export async function analyticsPage(env, url) {
     + 'if(document.visibilityState!=="visible"||!n0)return;if(/[?&]to=\\d/.test(location.search))return;'
     + 'var n=e();if(n&&n>n0)location.reload();}document.addEventListener("visibilitychange",c);window.addEventListener("pageshow",c);})();</script>'
     // the window the nav carries to Usage/Sessions: the days asked for, or the 7-day default
-    + nav('analytics', url.searchParams.get('from') || url.searchParams.get('to') ? null
-      : (Number(url.searchParams.get('days')) || 7));
+    + nav('analytics', ['from', 'to', 'days'].some((k) => url.searchParams.get(k)) ? url : 7);
 
   if (!db) {
     return html(head + '<h1>Analytics</h1>'
@@ -506,6 +505,7 @@ export async function analyticsPage(env, url) {
   }
 
   let { from, to } = w;
+  if (url.searchParams.get('days') === 'all' && allFrom) from = allFrom;
   // The WHOLE selection predates recorded history: clamping `from` alone here would leave
   // `from > to`, which every day-arithmetic call downstream treats as a reversed range and
   // throws on — and even if it did not throw, showing a window that opens AFTER it closes

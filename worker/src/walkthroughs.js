@@ -9,11 +9,14 @@
  * THE COMPARISON IS NEWEST AGAINST THE LAST VERSION THAT HAS ENOUGH STARTS, per walkthrough.
  * STEPS ARE COMPARED ONLY WHEN BOTH VERSIONS HAVE THE SAME NUMBER OF STEPS: the wire carries a
  * position, not an identity, so after a step is added or removed "step 5" is another step. */
-import { esc, html, PAGE_HEAD, nav, windowBar, dur, etDay } from './render.js';
+import { esc, html, PAGE_HEAD, nav, dur, etDay } from './render.js';
 import { sql, DATASET } from './cfapi.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { fetchReleaseMarkers } from './analytics.js';
-import { walkthroughName, WALKTHROUGHS } from './names.js';
+import { walkthroughName, WALKTHROUGHS, LESSONS } from './names.js';
+import { windowClause } from './returning.js';
+import { GUIDED_STARTS } from './usage.js';
+import { readRange, rangeBar, shortDate, attempt } from './range.js';
 import { WALKTHROUGH_STEPS } from './walkthrough_steps.js';
 import { rankBars, fold, CHART_CSS } from './charts.js';
 
@@ -22,19 +25,19 @@ export const MIN_DROP = 0.15;      // a finish rate has to fall by this much, an
 export const MIN_SLOWER = 2;       // a step has to take this many times as long, and MIN_SLOWER_S more
 export const MIN_SLOWER_S = 60;
 const Z = 1.64;
-const WAIT_MS = 8000;
+const FEW = 5;                     // fewer starts than this: the step list is folded
 const num = (v) => Number(v) || 0;
 const short = (r) => String(r).replace(/^Alpha /, '');
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const SCENARIO = 'scenario:', LESSON = 'lesson:';      // the map holds all three kinds; a walkthrough's key is its bare id
+export function nameOf(k) {
+  const id = k.slice(k.indexOf(':') + 1);
+  return k.startsWith(SCENARIO) ? (own(GUIDED_STARTS, id) ? GUIDED_STARTS[id].title : id)
+    : k.startsWith(LESSON) ? (own(LESSONS, id) ? LESSONS[id] : id) : walkthroughName(k);
+}
+const isPart = (k) => k.startsWith(SCENARIO) || k.startsWith(LESSON);
 const stepText = (id, i) => ((own(WALKTHROUGH_STEPS, id) ? WALKTHROUGH_STEPS[id] : [])[i] || '');
 
-async function attempt(fn) {
-  let timer;
-  const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('It took too long: no answer in ' + WAIT_MS / 1000 + ' seconds.')), WAIT_MS); });
-  try { return { v: await Promise.race([fn(), late]) }; }
-  catch (e) { return { err: String((e && e.message) || e).slice(0, 200) }; }
-  finally { clearTimeout(timer); }
-}
 
 // How sure a fall from a/n to b/m is: the two-proportion z.
 export function fallZ(a, n, b, m) {
@@ -82,9 +85,9 @@ export function compare(runs, order) {
   return { worse, few, same, alone };
 }
 
-async function readRuns(t, where) {
+export async function readRuns(t, where) {
   const pub = `blob2 = 'public' AND ${where}`;
-  const [starts, ends, steps] = await Promise.all([
+  const [starts, ends, steps, parts] = await Promise.all([
     sql(t, `SELECT blob3 AS rel, blob5 AS id, count(DISTINCT blob4) AS n, max(double10) AS steps FROM ${DATASET}
       WHERE blob1 = 'walkthrough_start' AND ${pub} GROUP BY rel, id LIMIT 5000`),
     sql(t, `SELECT blob3 AS rel, blob5 AS id, count(DISTINCT blob4) AS n FROM ${DATASET}
@@ -92,6 +95,8 @@ async function readRuns(t, where) {
     sql(t, `SELECT blob3 AS rel, blob8 AS id, double9 AS step, count(DISTINCT blob4) AS n,
         quantileExactWeighted(0.5)(double1, _sample_interval) AS med FROM ${DATASET}
       WHERE blob1 = 'walkthrough_step' AND ${pub} GROUP BY rel, id, step LIMIT 10000`),
+    sql(t, `SELECT blob1 AS ev, blob3 AS rel, blob5 AS id, count(DISTINCT blob4) AS n FROM ${DATASET}
+      WHERE blob1 IN ('guided_start', 'guided_complete', 'mission_start', 'mission_complete') AND ${pub} GROUP BY ev, rel, id LIMIT 5000`),
   ]);
   const runs = new Map();
   const get = (id, rel) => {
@@ -103,6 +108,11 @@ async function readRuns(t, where) {
   starts.forEach((r) => { const o = get(String(r.id), String(r.rel)); o.started = num(r.n); o.steps = num(r.steps); });
   ends.forEach((r) => { get(String(r.id).split(':')[0], String(r.rel)).finished = num(r.n); });
   steps.forEach((r) => { get(String(r.id), String(r.rel)).at.set(num(r.step), { n: num(r.n), med: num(r.med) }); });
+  parts.forEach((r) => {
+    const ev = String(r.ev), id = String(r.id || '');
+    if (/^mission/.test(ev) && !/^opener_/.test(id)) return;       // the campaign's missions are not a lesson
+    get((/^guided/.test(ev) ? SCENARIO : LESSON) + id, String(r.rel))[/_start$/.test(ev) ? 'started' : 'finished'] = num(r.n);
+  });
   return runs;
 }
 
@@ -116,20 +126,36 @@ function where(w) {
     + (stepText(w.id, l.i) ? ' <span class="sub">“' + esc(stepText(w.id, l.i)) + '”</span>' : '');
 }
 const share = (o) => (o.started ? Math.round((100 * o.finished) / o.started) + ' % (' + o.finished + ' of ' + o.started + ')' : o.finished + ' finished');
-const names = (ids) => ids.map(walkthroughName).join(', ');
+const names = (ids) => ids.map(nameOf).join(', ');
+
+const itemsOf = (c, newest, brief) => {
+  const v = esc(short(newest));
+  const item = (w) => '<li><b>' + esc(nameOf(w.id)) + '</b>: ' + w.found.map((f) => (f.kind === 'finish'
+    ? 'fewer people finish it. ' + share(w.cur) + ' in ' + v + ', ' + share(w.was) + ' in ' + esc(short(w.old)) + '.' + (brief ? '' : where(w))
+    : 'step ' + (f.step + 1) + ' takes much longer. The middle visit needed ' + dur(f.now.med) + ' (' + f.now.n + ' visits), up from ' + dur(f.was.med)
+      + ' (' + f.was.n + ' visits) in ' + esc(short(w.old)) + '.' + (!brief && stepText(w.id, f.step) && !(w.found[0].kind === 'finish' && biggestLoss(w.cur).i === f.step) ? ' <span class="sub">“' + esc(stepText(w.id, f.step)) + '”</span>' : ''))).join(' ')
+    + (w.moved && !brief ? ' <span class="sub">Its number of steps changed between the two versions, so its steps are not compared.</span>' : '') + '</li>';
+  return c.worse.length ? '<ul>' + c.worse.map(item).join('') + '</ul>' : '';
+};
+/* Newest first, by the first event each version sent. */
+export function versionOrder(runs, marks) {
+  const seen = new Set(), first = new Map(marks.map((r) => [String(r.release), String(r.first_seen)]));
+  runs.forEach((by) => by.forEach((_, r) => seen.add(r)));
+  return [...seen].sort((x, y) => (String(first.get(x) || '') < String(first.get(y) || '') ? 1 : -1));
+}
+/* For the Overview: only what got worse, or nothing. */
+export function worseNow(runs, marks) {
+  const order = versionOrder(runs, marks);
+  return order.length ? { version: esc(short(order[0])), items: itemsOf(compare(runs, order), order[0], true) } : { items: '' };
+}
 
 function changedBox(c, newest) {
   const v = esc(short(newest));
-  const item = (w) => '<li><b>' + esc(walkthroughName(w.id)) + '</b>: ' + w.found.map((f) => (f.kind === 'finish'
-    ? 'fewer people finish it. ' + share(w.cur) + ' in ' + v + ', ' + share(w.was) + ' in ' + esc(short(w.old)) + '.' + where(w)
-    : 'step ' + (f.step + 1) + ' takes much longer. The middle visit needed ' + dur(f.now.med) + ' (' + f.now.n + ' visits), up from ' + dur(f.was.med)
-      + ' (' + f.was.n + ' visits) in ' + esc(short(w.old)) + '.' + (stepText(w.id, f.step) && !(w.found[0].kind === 'finish' && biggestLoss(w.cur).i === f.step) ? ' <span class="sub">“' + esc(stepText(w.id, f.step)) + '”</span>' : ''))).join(' ')
-    + (w.moved ? ' <span class="sub">Its number of steps changed between the two versions, so its steps are not compared.</span>' : '') + '</li>';
   return '<div class="box' + (c.worse.length ? ' bad' : '') + '"><h2>What got worse in ' + v + '</h2>'
-    + (c.worse.length ? '<ul>' + c.worse.map(item).join('') + '</ul>' : '<p>' + (c.same.length ? '✓ Nothing got clearly worse.' : 'Not enough visits yet to judge this version.') + '</p>')
+    + (itemsOf(c, newest) || '<p>' + (c.same.length ? '✓ Nothing got clearly worse.' : 'Not enough visits yet to judge this version.') + '</p>')
     + (c.few.length ? '<p class="sub">Fewer than ' + MIN_STARTS + ' starts in ' + v + ', so not judged: ' + esc(names(c.few)) + '.</p>' : '')
     + (c.alone.length ? '<p class="sub">No earlier version with enough starts to compare: ' + esc(names(c.alone)) + '.</p>' : '')
-    + fold('What counts as worse', '<p class="sub">Each walkthrough is compared with the last version that at least ' + MIN_STARTS + ' visits started. '
+    + fold('What counts as worse', '<p class="sub">Each walkthrough, scenario and lesson is compared with the last version that at least ' + MIN_STARTS + ' visits started. '
       + 'The share that finishes has to fall by ' + MIN_DROP * 100 + ' points or more, by more than chance explains. '
       + 'A step has to take at least ' + MIN_SLOWER + ' times as long and ' + MIN_SLOWER_S + ' seconds more, with ' + MIN_STARTS + ' visits in both versions.</p>') + '</div>';
 }
@@ -140,17 +166,19 @@ function oneWalkthrough(id, by, order, rel, slow) {
   const bars = (vs) => rankBars(vs.map((r) => ({ name: short(r),
     n: Math.min(100, (100 * by.get(r).finished) / by.get(r).started), note: share(by.get(r)) })), { max: 100 });
   let body = '<h3>Finished, by version</h3>' + bars(versions.slice(0, 5)) + (versions.length > 5 ? fold((versions.length - 5) + ' older', bars(versions.slice(5))) : '');
-  if (cur && cur.started) {
+  if (isPart(id)) { /* no steps are recorded for these */ } else if (cur && cur.started) {
     const worst = biggestLoss(cur), r0 = reached(cur);
     const rows = r0.map((n, i) => ({ i, n, lost: (i ? r0[i - 1] : cur.started) - n, med: cur.at.has(i) ? cur.at.get(i).med : null }));
-    body += '<h3>Step by step in ' + esc(short(rel)) + '</h3><p class="sub">Visits that got past each step, and how many stopped there, of ' + cur.started + ' that started. Time is the middle visit’s.</p>'
+    const list = '<p class="sub">Visits that got past each step, and how many stopped there, of ' + cur.started + ' that started. Time is the middle visit’s.</p>'
       + '<ol class="fun">' + rows.map((r) => '<li' + (worst && worst.i === r.i && cur.started >= MIN_STARTS ? ' class="w"' : '') + '><details><summary><span>' + (r.i + 1) + '</span><i><u style="width:'
         + Math.min(100, (100 * r.n) / cur.started).toFixed(1) + '%"></u></i><span>' + r.n + '</span><span>' + (r.lost > 0 ? '−' + r.lost : '') + '</span><span'
         + (slow.has(r.i) ? ' class="warn">▲ ' : '>') + (r.med == null ? '' : dur(r.med)) + '</span></summary><p class="sub">' + esc(stepText(id, r.i) || 'No wording kept for this step.')
         + '</p></details></li>').join('') + '</ol>'
       + (worst ? '<p class="sub">Biggest loss: step ' + (worst.i + 1) + ', where ' + worst.lost + ' stopped.</p>' : '');
+    const head = 'Step by step in ' + short(rel);
+    body += cur.started < FEW ? fold(head + ' (' + cur.started + (cur.started === 1 ? ' start)' : ' starts)'), list) : '<h3>' + esc(head) + '</h3>' + list;
   } else body += '<p>Nobody started it in ' + esc(short(rel)) + '.</p>';
-  return '<div class="box"><h2>' + esc(walkthroughName(id)) + '</h2>' + body + '</div>';
+  return '<div class="box"><h2>' + esc(nameOf(id)) + '</h2>' + body + '</div>';
 }
 
 const STYLE = `<style>
@@ -167,33 +195,34 @@ const STYLE = `<style>
 </style>`;
 
 export async function walkthroughsPage(env, url) {
-  const days = Math.max(1, Math.min(90, Number(url.searchParams.get('days')) || 30));
-  const t = env.CF_ANALYTICS_TOKEN, since = `timestamp > NOW() - INTERVAL '${days}' DAY`;
+  const today = etDay(Date.now()), range = readRange(url, today);
+  const t = env.CF_ANALYTICS_TOKEN, since = windowClause(range.from, range.to);
   const top = '<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + CHART_CSS + STYLE + '<title>Walkthroughs — Reactor Dynamics</title></head><body>'
-    + nav('walkthroughs', days) + '<div class="wt"><h1>Walkthroughs</h1>';
+    + nav('walkthroughs', range) + '<div class="wt"><h1>Walkthroughs</h1>';
   const fail = (e) => html(top + '<p class="err">The walkthroughs could not be read. This is not a zero. <span class="mono">' + esc(e) + '</span></p></div></body></html>');
   if (!t) return fail('no CF_ANALYTICS_TOKEN secret is set');
   const bots = (await attempt(() => botFilter(t, since)));
   const b = bots.v || { where: '', err: bots.err };
   const [runsR, relR] = await Promise.all([attempt(() => readRuns(t, since + SIM_ROWS + b.where)), attempt(() => fetchReleaseMarkers(t))]);
   if (runsR.err || relR.err) return fail(runsR.err || relR.err);
-  const runs = runsR.v, seen = new Set();
-  runs.forEach((by) => by.forEach((_, r) => seen.add(r)));
+  const runs = runsR.v, order = versionOrder(runs, relR.v);
   const first = new Map(relR.v.map((r) => [String(r.release), String(r.first_seen)]));
-  const order = [...seen].sort((x, y) => (String(first.get(x) || '') < String(first.get(y) || '') ? 1 : -1));
-  const bar = windowBar('walkthroughs', days);
-  if (!order.length) return html(top + bar + '<p>Nobody started a walkthrough in these ' + days + ' days.</p></div></body></html>');
+  const bar = rangeBar('walkthroughs', range, today, { v: url.searchParams.get('v') });
+  if (!order.length) return html(top + bar + '<p>Nobody started a walkthrough in ' + esc(range.label) + '.</p></div></body></html>');
   const asked = 'Alpha ' + (url.searchParams.get('v') || ''), rel = order.indexOf(asked) >= 0 ? asked : order[0];
   const c = compare(runs, order);
   const slow = (id) => new Set(rel !== order[0] ? [] : c.worse.filter((w) => w.id === id).flatMap((w) => w.found.filter((f) => f.kind === 'slow').map((f) => f.step)));
   const list = [...runs.keys()].filter((id) => [...runs.get(id).values()].some((o) => o.started));
-  const live = Object.keys(WALKTHROUGHS).filter((id) => list.indexOf(id) >= 0), gone = list.filter((id) => live.indexOf(id) < 0);
+  const live = Object.keys(WALKTHROUGHS).filter((id) => list.indexOf(id) >= 0), gone = list.filter((id) => !isPart(id) && live.indexOf(id) < 0);
+  const most = (id) => [...runs.get(id).values()].reduce((a, o) => a + o.started, 0);
+  const kind = (k) => list.filter((id) => id.startsWith(k)).sort((a, b) => most(b) - most(a) || (a < b ? -1 : 1));
   const draw = (ids) => '<div class="wg">' + ids.map((id) => oneWalkthrough(id, runs.get(id), order, rel, slow(id))).join('') + '</div>';
   return html(top + bar + botNote(b, esc) + changedBox(c, order[0])
-    + '<p>Steps shown for version: ' + order.map((r) => '<a class="pbtn' + (r === rel ? ' on' : '') + '" href="?view=walkthroughs&amp;days=' + days + '&amp;v='
+    + '<p>Steps shown for version: ' + order.map((r) => '<a class="pbtn' + (r === rel ? ' on' : '') + '" href="?view=walkthroughs' + range.qs + '&amp;v='
       + encodeURIComponent(short(r)) + '">' + esc(short(r)) + '</a>').join(' ') + '</p>'
-    + '<p class="sub">Tap a step to read it. The wording is from the newest version. Newest version first seen ' + esc(etDay(first.get(order[0]) || '') || 'unknown') + '.</p>'
-    + draw(live) + (gone.length ? fold('Walkthroughs that were removed (' + gone.length + ')', draw(gone)) : '')
+    + '<p class="sub">Tap a step to read it. The wording is from the newest version. Newest version first seen ' + esc(shortDate(etDay(first.get(order[0]) || ''), today) || 'unknown') + '.</p>'
+    + draw(live)
+    + [['Scenarios', SCENARIO], ['Lessons', LESSON]].map(([h, k]) => (kind(k).length ? '<h1>' + h + '</h1>' + draw(kind(k)) : '')).join('') + (gone.length ? fold('Walkthroughs that were removed (' + gone.length + ')', draw(gone)) : '')
     + fold('How these are counted', '<p class="sub">These are visits, not people, and only real visitors on public versions. The data store drops a small share of the rows, '
-      + 'so a visit seen at a later step is counted as past the earlier ones. The scenarios and the first lesson are on the Playing page.</p>') + '</div></body></html>');
+      + 'so a visit seen at a later step is counted as past the earlier ones.</p>') + '</div></body></html>');
 }

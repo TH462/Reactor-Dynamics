@@ -157,9 +157,9 @@ const STYLE = `<style>
   .said b { color:#d9a85f; font-size:13px; margin-left:8px; }
 </style>`;
 
-function page(title, body, status) {
+function page(title, body, status, url) {
   return html('<!doctype html><html><head><meta charset="utf-8">' + PAGE_HEAD + STYLE
-    + '<title>' + esc(title) + ' — Reactor Dynamics</title></head><body>' + nav('pending')
+    + '<title>' + esc(title) + ' — Reactor Dynamics</title></head><body>' + nav('pending', url)
     + '<div class="pd">' + body + '</div></body></html>', status || 200,
   { 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'same-origin' });
 }
@@ -282,13 +282,13 @@ async function listPage(env, opts) {
     body += '<h2>Waiting on you (' + idx.waiting.length + ')</h2>' + (items || '<p class="muted">Nothing.</p>')
       + '<h2>Reports</h2>' + (rows || '<p class="muted">None.</p>');
   }
-  return page('Pending', body, o.status);
+  return page('Pending', body, o.status, o.url);
 }
 
 async function reportPage(env, id, opts) {
   const o = opts || {};
   const back = '<a class="backlink" href="?view=pending">&larr; all pending</a>';
-  const notFound = () => page('Not found', back + '<p>Not found.</p>', 404);
+  const notFound = () => page('Not found', back + '<p>Not found.</p>', 404, o.url);
   if (!isId(id)) return notFound();
   let text;
   try {
@@ -392,7 +392,7 @@ export async function pendingPage(env, url) {
   if (!env.BUNDLES) return html('no bucket bound', 503);
   const img = url.searchParams.get('img');
   if (img !== null) return image(env, img);
-  const opts = { saved: url.searchParams.get('saved') === '1' };
+  const opts = { url, saved: url.searchParams.get('saved') === '1' };
   const report = url.searchParams.get('report');
   if (report !== null) return reportPage(env, report, opts);
   return listPage(env, opts);

@@ -46,7 +46,9 @@
  *    `>= 0` reads a whole release as a plant that never refused anything.
  */
 
-import { esc, html, PAGE_HEAD, nav, table, cards, errBlock, etWithDow, dur, windowBar, caveats } from './render.js';
+import { esc, html, PAGE_HEAD, nav, table, cards, errBlock, etWithDow, dur, caveats, etDay } from './render.js';
+import { readRange, rangeBar, rangeFields, rangeParams } from './range.js';
+import { windowClause } from './returning.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { sql, DATASET, COLUMNS_SINCE, COLUMNS_SINCE_TS } from './cfapi.js';
 // OWN_COLUMNS_SINCE guards the 2026-09-20 device/country/referrer columns (blob10/11/13)
@@ -141,15 +143,15 @@ const sqlStr = (s) => "'" + String(s == null ? '' : s).replace(/'/g, "''") + "'"
 
 export async function sessionList(env, url) {
   const apiToken = env.CF_ANALYTICS_TOKEN;
-  const days = Math.max(1, Math.min(90, Number(url.searchParams.get('days')) || 30));
+  const today = etDay(Date.now()), range = readRange(url, today);
   const head = '<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Sessions — Reactor Dynamics</title></head><body>' + nav('sessions', days);
+    + '<title>Sessions — Reactor Dynamics</title></head><body>' + nav('sessions', range);
 
   if (!apiToken) return html(head + '<h1>Sessions</h1><p class="warn">No '
     + '<span class="mono">CF_ANALYTICS_TOKEN</span> secret is set on this Worker.</p></body></html>');
   /* NO BOTS (review 2026-12-15, filters.js): the bot sessions ride `since` into every query here. */
-  const bots = await botFilter(apiToken, `timestamp > NOW() - INTERVAL '${days}' DAY`);
-  const since = `timestamp > NOW() - INTERVAL '${days}' DAY` + bots.where;
+  const bots = await botFilter(apiToken, windowClause(range.from, range.to));
+  const since = windowClause(range.from, range.to) + bots.where;
 
   const rawSort = url.searchParams.get('sort') || 'start_desc';
   const sort = SORTS.indexOf(rawSort) !== -1 ? rawSort : 'start_desc';
@@ -199,7 +201,7 @@ export async function sessionList(env, url) {
   const qs = (overrides) => {
     const p = new URLSearchParams();
     p.set('view', 'sessions');
-    p.set('days', String(days));
+    rangeParams(range).forEach(([k, v]) => p.set(k, v));
     p.set('sort', sort);
     if (device !== 'all') p.set('device', device);
     if (refKind !== 'all') p.set('ref', refKind);
@@ -221,7 +223,7 @@ export async function sessionList(env, url) {
     + (value === current ? ' selected' : '') + '>' + esc(label) + '</option>';
   const filterForm = '<form method="GET" style="margin:8px 0">'
     + '<input type="hidden" name="view" value="sessions">'
-    + '<input type="hidden" name="days" value="' + days + '">'
+    + rangeFields(range)
     + '<input type="hidden" name="sort" value="' + esc(sort) + '">'
     + ' Device <select name="device">' + opt('all', 'All', device)
     + DEVICE_KINDS.map((d) => opt(d, d, device)).join('') + '</select>'
@@ -439,10 +441,10 @@ export async function sessionList(env, url) {
     : '';
 
   return html(head
-    + '<h1>Sessions <span class="muted">— last ' + days + ' days</span></h1>'
-    + windowBar('sessions', days, { keep: { sort: sort === 'start_desc' ? null : sort,
+    + '<h1>Sessions <span class="muted">— ' + esc(range.label) + '</span></h1>'
+    + rangeBar('sessions', range, today, { sort: sort === 'start_desc' ? null : sort,
         device: device === 'all' ? null : device, ref: refKind === 'all' ? null : refKind,
-        country: country === 'all' ? null : country, scram: scram === 'all' ? null : scram } })
+        country: country === 'all' ? null : country, scram: scram === 'all' ? null : scram })
     + '<p class="muted">Simulator sessions only: bots and site-page-only visits are left out.</p>'
     + botNote(bots, esc)
     + sortBar + filterForm
@@ -467,7 +469,7 @@ export async function sessionList(env, url) {
 export async function sessionDetail(env, url, sid) {
   const apiToken = env.CF_ANALYTICS_TOKEN;
   const head = '<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Session ' + esc(sid) + '</title></head><body>' + nav('sessions');
+    + '<title>Session ' + esc(sid) + '</title></head><body>' + nav('sessions', url);
   const backHref = '?view=sessions';
 
   if (!apiToken) return html(head + '<p class="warn">No CF_ANALYTICS_TOKEN secret set.</p></body></html>');

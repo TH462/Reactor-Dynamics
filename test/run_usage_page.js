@@ -642,7 +642,7 @@ async function renderSessionDetail(rows, sid, seen) {
    * a rename would break every bookmark the owner holds, so the two live side by side and
    * BOTH must be reachable from here. */
   ck('the Features (flags) tab is still in the nav and is a different view',
-    /href="[^"]*view=features"/.test(page) && /href="[^"]*view=usage(&amp;days=\d+)?"/.test(page));
+    /href="[^"]*view=features[&"]/.test(page) && /href="[^"]*view=usage(&amp;days=\d+)?"/.test(page));
 
   /* ---------------------------------------------------------- 2. started / ended / rate */
   head('2. started, finished, abandoned — and the completion rate');
@@ -913,8 +913,10 @@ async function renderSessionDetail(rows, sid, seen) {
   var seenBoth = [];
   var pageBoth = await renderSessionListQS(mkSortRows(),
     '&days=14&sort=dur_asc&country=US&scram=yes', seenBoth);
+  /* 14 whole Eastern days since 2026-12-23: a clause with a start and an end, not a rolling INTERVAL. */
+  var spanDays = function (q) { var m = /timestamp >= toDateTime\('([^']+)'\) AND timestamp < toDateTime\('([^']+)'\)/.exec(q); return m ? Math.round((Date.parse(m[2] + 'Z') - Date.parse(m[1] + 'Z')) / 86400000) : 0; };
   ck('the primary query carries the 14-day window',
-    seenBoth.some(function (q) { return q.indexOf("INTERVAL \'14\' DAY") !== -1; }));
+    seenBoth.some(function (q) { return spanDays(q) === 14; }));
   ck('the filter form\'s hidden days field reads 14, not the 30-day default',
     pageBoth.indexOf('<input type="hidden" name="days" value="14">') !== -1);
   ck('a sort link carries the 14-day window AND the active country + scram filters',
@@ -1250,7 +1252,7 @@ async function renderSessionDetail(rows, sid, seen) {
     /<td>PORV Stuck Open<\/td><td class="num">3<\/td><td class="num">5<\/td><\/tr><tr><td>future_failure_x<\/td><td class="num">2<\/td><td class="num">2<\/td><\/tr><tr><td>Instrument failure: pzr_level \(stuck\)<\/td><td class="num">1<\/td><td class="num">3<\/td><\/tr><tr><td>Steam Generator Tube Rupture<\/td><td class="num">1<\/td><td class="num">1<\/td>/.test(flSec), flSec.slice(0, 400));
   var fq = seenGd.filter(function (q) { return /'failure_inject'/.test(q); });
   ck('the failure query carries the window, the version filter slot and the dev exclusion',
-    fq.length === 1 && /blob2 <> 'dev'/.test(fq[0]) && /INTERVAL '30' DAY/.test(fq[0]), fq.join(' | '));
+    fq.length === 1 && /blob2 <> 'dev'/.test(fq[0]) && spanDays(fq[0]) === 30, fq.join(' | '));
   ck('an Advanced instrument failure prints as one (instr.stuck.pzr_level -> Instrument failure: pzr_level (stuck))',
     /<td>Instrument failure: pzr_level \(stuck\)<\/td><td class="num">1<\/td><td class="num">3<\/td>/.test(flSec));
   /* ------------------------------------------------ review round 1 (2026-12-15): who is counted */
@@ -1298,8 +1300,8 @@ async function renderSessionDetail(rows, sid, seen) {
   ck('Sessions: "Since reset" reads 54m 30s, not 3270 s', /54m 30s/.test(sPage) && !/3270 s/.test(sPage));
   ck('Sessions: the longest-tab figure is measured (2h 10m), never the old 11h 34m literal',
     /the longest here is 2h 10m/.test(sPage) && !/11h 34m/.test(sPage));
-  ck('Sessions: one window control (7/14/30/90) carrying the window, and a sign-out in the nav',
-    /Window: <a class="pbtn[^"]*" href="\?view=sessions&amp;days=7"/.test(sPage) && /class="signout"/.test(sPage)
+  ck('Sessions: one range control (7, 30, 90, all) carrying the window, and a sign-out in the nav',
+    /<a class="pbtn[^"]*" href="\/dashboard\?view=sessions&amp;days=7">7 days/.test(sPage) && /class="signout"/.test(sPage)
     && /href="\?view=usage&amp;days=30"/.test(sPage));
 
   /* THE COPIES vs THE AUTHORED CONTENT. usage.js cannot load scenarios/ or layers/. */

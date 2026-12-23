@@ -445,6 +445,8 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
   nav form { display:inline; margin:0 0 0 auto; }
   nav button.signout { background:none; border:0; padding:0; color:#5fb3d9; font:inherit; cursor:pointer;
                        text-decoration:underline; }
+  .rng { margin:0 0 8px; } .rng a.pbtn { padding:7px 12px; font-size:14px; margin:0 6px 6px 0; }
+  .rng details { display:inline-block; vertical-align:top; } .rng details[open] { display:block; } .rng summary { cursor:pointer; color:#8fa2b3; padding:7px 4px; font-size:14px; }
   details.caveats { margin:0 0 16px; }
   details.caveats summary { cursor:pointer; color:#8fa2b3; }
   details.caveats > *:not(summary) { margin-left:16px; }
@@ -454,6 +456,9 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
      readable height, and the page padding shrinks. */
   @media (max-width: 720px) {
     body { padding:12px; }
+    nav { gap:2px 11px; margin-bottom:10px; padding-bottom:6px; font-size:13.5px; }
+    nav a, nav button.signout { padding:5px 0; }
+    .rng a.pbtn { padding:7px 9px; margin-right:3px; }
     table { display:block; overflow-x:auto; max-width:100%; }
     svg { min-height:180px; max-width:100%; }
     .cards { grid-template-columns:1fr; }
@@ -471,18 +476,21 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
 /* THE WINDOW RIDES THE NAV (review 2026-12-15): `days`, when given, is carried onto the three
  * windowed views so moving between Analytics, Usage and Sessions keeps the window picked. A
  * window, never a credential (see the note above). */
-export function nav(current, days) {
-  const d = WINDOW_DAYS.indexOf(Number(days)) !== -1 ? '&amp;days=' + Number(days) : '';
+export function nav(current, range) {
+  /* `range`: a readRange() answer, a number of days, or the page's URL, whose range is passed on untouched. */
+  const p = range && range.searchParams;
+  const val = (k) => (p && /^[\w-]{1,10}$/.test(p.get(k) || '') ? '&amp;' + k + '=' + p.get(k) : '');
+  const d = !range ? '' : p ? val('days') + val('from') + val('to') : range.qs != null ? range.qs : '&amp;days=' + Number(range);
   const link = (view, label) => {
-    const href = view ? '?view=' + view + (WINDOWED[view] ? d : '') : '/dashboard';
+    const href = view ? '?view=' + view + d : '/dashboard' + d.replace('&amp;', '?');
     return '<a class="' + (current === view ? 'on' : '') + '" href="' + href + '">' + label + '</a>';
   };
   /* `usage` is the FEATURE USAGE page (#674) and `features` is the feature FLAGS page.
    * Two different things with confusingly close names, and the flags view had the good
    * name first — renaming it would break every bookmark the owner holds. */
   /* ONE ENTRY PER QUESTION (OWNER, 2026-12-23): who comes, what they do, how far they get, what they say. */
-  return '<nav>' + link('', 'Overview') + link('analytics', 'Visitors') + link('usage', 'Playing') + link('sessions', 'Visits one by one')
-    + link('walkthroughs', 'Walkthroughs') + link('reports', 'Feedback') + link('pending', 'Pending') + link('features', 'Features')
+  return '<nav>' + link('', 'Overview') + link('analytics', 'Visitors') + link('usage', 'Playing') + link('walkthroughs', 'Walkthroughs')
+    + link('reports', 'Feedback') + link('sessions', 'Visits one by one') + link('pending', 'Pending') + link('features', 'Features')
     + '<form method="post" action="/dashboard"><input type="hidden" name="action" value="logout">'
     + '<button type="submit" class="signout">Sign out</button></form></nav>';
 }
@@ -492,7 +500,6 @@ export function nav(current, days) {
  * also "all"; Analytics adds its own All (the first-party store reaches further back) through
  * `opts.allHref`. `opts.keep` carries the page's other parameters (version, sort, filters). */
 export const WINDOW_DAYS = [7, 14, 30, 90];
-const WINDOWED = { walkthroughs: true, analytics: true, usage: true, sessions: true };
 export function windowBar(view, days, opts) {
   const o = opts || {};
   const keep = Object.keys(o.keep || {}).filter((k) => o.keep[k] != null && o.keep[k] !== '')
