@@ -3277,9 +3277,9 @@ select.num-input { width: auto; }
      leave the viewport at all — 340px at 1500px and 1920px wide, 20px at 400px, 12px at
      300px. One rule rather than a breakpoint, because a breakpoint is a claim about which
      widths are narrow and this is arithmetic that holds at all of them.
-     340 -> 384 (layman 2026-12-22): the side panel is 360px wide with an 8px margin, so at 340 the window lay over its
-     pause button and the first 27px of the walkthrough text. */
-  right: max(12px, min(384px, calc(100vw - 380px)));
+     The gutter itself is `--oom-right`, set by one_over_m.js place() from the side panel's real left edge (critic
+     2026-12-23: a fixed 384px still covered the pause button at 1280, 1366, 1536 and 1920). 384px is the default panel's. */
+  right: max(12px, min(var(--oom-right, 384px), calc(100vw - 380px)));
   width: min(356px, calc(100vw - 24px));
   background: var(--bg-elevated); border: 1px solid var(--border);
   border-radius: 8px; box-shadow: 0 12px 48px rgba(0,0,0,0.6);

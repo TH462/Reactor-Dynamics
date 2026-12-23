@@ -1191,14 +1191,14 @@ var MUTATIONS = [
   /* critic round 1 L2: raise power 5's caution note removed. The caution lights on seeds 42/123/1 (2 s) and on late_pull_7 / cold_late_5; the
    * typical route is graded on its default seed, so the injection is a typical-route one and reds only where the seed lights it (measured below). */
   /* seed 5 since 2026-12-23 (lane/findings): 4a at 1x and the step's own rung after it moved the noise phase. MEASURED pzr_level_dev_low in step 5 at +404 s on
-   * seed 5, unlit at 42 / 1 / 2 / 3 / 13 / 123 / 4242 / 99 / 11. */
+   * seed 5, unlit at 42 / 1 / 2 / 3 / 13 / 123 / 4242 / 99 / 11. Spares, found by the critic: 4 and 24. */
   { id: 'raise_5_caution_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms', seed: 5,
     why: '2026-12-21 cautions sweep: raise power 5\'s ΔREF row without its note -- Pressurizer Level Below Program lights unnamed',
     mutate: function (P) { P.steps[4].accs.forEach(function (e) { if (/Pressurizer Level Below Program/.test(e.note || '')) delete e.note; }); } },
   /* 2026-12-21 (lane/sgph): raise power 4f's SG PRESS HI sentence removed. MEASURED typical route, step 4: the rods lead LOAD 15 (core 19-20 %),
    * Tavg 542 -> 561.6 degF against its 552 program, SG PRESS climbs to the ATMOS DUMP's 1040 psig band (ADV 23-30 %) and parks 0.7-2 psi
    * under the 1048.4 psig alarm: closest unlit 0.9 sigma at seeds 42 / 7, LIT at 4242 (+313 s). Since 2026-12-23 (lane/findings, 4a at 1x) 4242 is unlit and the injection carries seed 23: MEASURED lit at 23 (+311 s)
-   * and 26 (+338 s), unlit on 17 others. */
+   * and 26 (+338 s), unlit on the 33 others swept (1 2 3 5 11 13 42 99 123 4242, 20-44). Spares, found by the critic: 4, 15, 16. */
   { id: 'raise_4_sgph_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms', seed: 23,
     why: 'raise power 4 without its SG PRESS HI sentence -- Steam Generator Pressure High lights unnamed at seed 23',
     mutate: function (P) { var n = 0; P.steps[3].accs.forEach(function (e) { if (/Steam Generator Pressure High/.test(e.note || '')) { e.note = e.note.replace(/ Steam Generator Pressure High[^]*$/, ''); n++; } });
