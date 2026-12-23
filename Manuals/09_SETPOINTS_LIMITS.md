@@ -625,12 +625,12 @@ Notes:
 - **Boron differs per IC by design** (rod position and xenon differ); the `hot_zero_power`
   value is low because the control bank is fully inserted and xenon-free ≈ criticality is
   held down by rods, not boron.
-- `hot_shutdown` starts with RCPs secured, RHR aligned, both banks in, the SR detector energized, the pressurizer heaters in MANUAL at 7.5 % and the spray in hand and shut, with the P-11 blocks already taken. PWR-N12 turns the heaters off at its depressurization step, **before** the RHR alignment that makes the plant Mode 4, so a Mode 4 reached by the book has them off and loses pressure faster than the preset (next note). See `05_MODE_TRANSITIONS.md` PWR-T20 for the climb out, and read its Mode 5 steps against the note above.
-- **BOTH cold columns boot with pressurizer pressure control in MANUAL.** Heaters at **7.5 %** (about 12 kW), spray **in hand and shut**. Until
+- `hot_shutdown` starts with RCPs secured, RHR aligned, both banks in, the SR detector energized, the pressurizer heaters in MANUAL at 8.9 % and the spray in hand and shut, with the P-11 blocks already taken. PWR-N12 turns the heaters off at its depressurization step, **before** the RHR alignment that makes the plant Mode 4, so a Mode 4 reached by the book has them off and loses pressure faster than the preset (next note). See `05_MODE_TRANSITIONS.md` PWR-T20 for the climb out, and read its Mode 5 steps against the note above.
+- **BOTH cold columns boot with pressurizer pressure control in MANUAL.** Heaters at **8.9 %** (14 kW), spray **in hand and shut**. Until
   2026-12-23 the heaters booted OFF; the pressurizer now loses heat through its insulation (12 §7.1), and with the heaters OFF
   `cold_shutdown` falls **28 psi (0.19 MPa) in the first hour**. As shipped, untouched for 24 plant-hours, `cold_shutdown` moves
-  **362.6 psi (2.500 MPa) → 242.0 psi (1.669 MPa)** (about −5 psi/hr) and `hot_shutdown` **364.0 psi (2.510 MPa) → 267.1 psi (1.842 MPa)** (about −4 psi/hr). Putting pressure control back in AUTO is
-  **PWR-N01 step 6** (heaters to AUTO at 330 °F (165.6 °C), #854), from either start, and until you do the Pressure SP is inert: 1.4 psi (0.01 MPa) in 10
+  **362.6 psi (2.500 MPa) → 313.3 psi (2.160 MPa)** (about −2 psi/hr) and `hot_shutdown` **364.0 psi (2.510 MPa) → 350.2 psi (2.415 MPa)** (about −0.6 psi/hr). Putting pressure control back in AUTO is
+  **PWR-N01 step 6** (heaters to AUTO at 330 °F (165.6 °C), #854), from either start, and until you do the Pressure SP is inert: 2.5 psi (0.017 MPa) in 10
   plant-minutes against +53 psi (0.365 MPa) with the heaters in AUTO.
 - **Two Primary pressure cells moved with it, and both were reading the same artefact**:
   `cold_shutdown` **368 → 363 psi (2.537 → 2.500 MPa)** and `hot_shutdown`

@@ -897,7 +897,7 @@
          * layer mixes (tau_mix_s, 2026-09-25) the heaters-off bubble DECAYS: 362.6 -> 311.0 psia in
          * 24 h, full stack (DESIGN_COMPANION 8.52). The 16 kW / -68 psi/hr figure stays false.
          * ⚠ SUPERSEDED 2026-12-23 (#855): the vessel loses heat to the room now, so the cold start boots with the heaters
-         * in MANUAL at 7.5 % and step 8 presses OFF. With them OFF it loses 28 psi in the first hour.
+         * in MANUAL at 8.9 % and step 8 presses OFF. With them OFF it loses 28 psi in the first hour.
          *
          * THE TWO CARDS ARE NOW TWO STEPS, AND THE DIAL STEP IS RETIRED (#755 item 11)
          * *(OWNER RULING, 2026-09-15: selected "Floor the Mode 5 seed to 1700 psi" from three
@@ -1030,7 +1030,7 @@
         why: 'The steel reactor vessel is brittle when cold, so pressure stays low until it is warm. Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel. Above that temperature the heaters can raise pressure. SET PZR PRESSURE reads 1700 psi, its lowest setting, so they run at full power until pressure is near it. You pause at 665 psi only to open the accumulator valve in step 9. HEATER stays in AUTO, and pressure keeps rising to about 1700 psi, where it holds until step 13. It holds there because emergency injection turns back on by itself above 1972 psi. While the steam side is cold, that would start injection with nothing wrong.',
           predicts_alarms: ['rhr_not_aligned'], aim: 'The accumulator valve opens only between 665 and 1615 psi, so raise pressure into that range once the plant is warm.',
           control: 'Pressurizer Heaters (PZR)', target: 'HX SPLIT 0 %; OFF lit under HEATER; AVG COOLANT TEMPERATURE 330 °F, then AUTO lit under HEATER; PRIMARY PRESSURE rising to 665 psi',
-          hold: 15000, wait_hint: false, accs_ordered: true,   /* 12600 -> 15000 s (2026-12-21-develop-e, #860): the player route reaches 665 psia 230.5 plant-min into this step (MEASURED, seed 42; heaters_early 217.2, heater_off_8d 233.4 step-end), so 210 min left the replay at 453 psia; 250 min is the route plus ~17 min. Replay-side only (wait_hint false). */
+          hold: 17000, wait_hint: false, accs_ordered: true,   /* 15000 -> 17000 s (2026-12-23, #855): the route reaches 665 psia at 259.6 plant-min. 12600 -> 15000 s (2026-12-21-develop-e, #860): the player route reaches 665 psia 230.5 plant-min into this step (MEASURED, seed 42; heaters_early 217.2, heater_off_8d 233.4 step-end), so 210 min left the replay at 453 psia; 250 min is the route plus ~17 min. Replay-side only (wait_hint false). */
           /* THE WATCHDOG'S PROVING ENTRY (Blueprint/WATCHDOG_SPEC.md §3/§8; #965, bundle mxtp0xvr): arms when 8d's AUTO row first ticks
            * (row 3), retires after step 10, and says so if the heaters leave AUTO. `hl` is the control it pulses. The step number in the
            * message is computed from the step carrying this watch, never written here. Gated: run_checklist §9w, the
@@ -4231,7 +4231,7 @@
         { text: 'Put the setpoint back and watch AUTO use the heaters.',
         why: 'AUTO turns the heaters up, then eases them back as pressure nears the setpoint. Pressure rises slowly, as it did when you worked the heaters by hand, because AUTO has the same heaters.',
           aim: 'Leave the plant the way you found it.',
-          control: 'Pressure SP', target: 'SET PZR PRESSURE 2235 psi, PRIMARY PRESSURE 2230 psi or higher',
+          control: 'Pressure SP', target: 'SET PZR PRESSURE 2235 psi, PRIMARY PRESSURE 2225 psi or higher',
           trend: ['pressure', 'subcool'], window: 900,
           cmd: { action: 'set_pressure_setpoint', mpa: 15.41 }, hold: 600, wait_hint: false,
           accs_ordered: true,
@@ -4239,11 +4239,11 @@
                    hl: ['Pressure SP'], hl_watch: ['Pressurizer Heaters (PZR)'], wait_speed: 1,
                    ask: 'Type 2235 in the SET PZR PRESSURE box and press Enter.',
                    label: 'SET PZR PRESSURE reads 2235 psi' },
-                 { p: 'pressure_mpa', op: '>', v: 15.372,   /* 2229.5 psi */
+                 { p: 'pressure_mpa', op: '>', v: 15.338,   /* 2224.5 psi, was 2229.5: AUTO settles at 2234 now that the vessel loses heat (#855). MEASURED 2224.5 at 5.0 / 4.9 plant-min, 2229.5 at 11.6 / 10.9, seeds 42 / 1 */
                    hl: [], hl_watch: ['Pressurizer Heaters (PZR)', 'Primary Pressure'], wait_speed: 10,
-                   ask: 'Wait until PRIMARY PRESSURE reads 2230 psi or higher: about 5 plant-minutes.',
+                   ask: 'Wait until PRIMARY PRESSURE reads 2225 psi or higher: about 5 plant-minutes.',
                    note: 'If pressure is not rising, press AUTO under HEATER.',
-                   label: 'PRIMARY PRESSURE 2230 psi or higher' }],
+                   label: 'PRIMARY PRESSURE 2225 psi or higher' }],
           hl: ['Pressure SP'], hl_watch: ['Pressurizer Heaters (PZR)', 'Primary Pressure'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },

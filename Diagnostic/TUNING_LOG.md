@@ -32,10 +32,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 ## Session log — 2026-12-23-develop-d (lane/phys: the pressurizer's heat loss, #855, #865, #767)
 
 - **The size is UNVERIFIED and has one real test beside it.** ML20067D243 (GPU to NRC, 1982-12-07; TMI-1 test TP 664/2, 1981): all heaters off 2 h at 2163.75 psig, 533 degF, four pumps, "approximately 110 PSI / hour"; 126 kW then held it. Ours loses 110 psi in the first hour. By shell area 126 kW is 27 kW here, by volume 12; ours is 16.7 (UA 0.0571 kW/K, air 125 degF), set so loss + 1.45 kW of bypass spray is the proportional heaters' half output, 18.2 kW.
-- **Before -> after, engine-direct:** full power AUTO 1 h +14.9 -> -0.6 psi; heaters OFF -2 -> -110.3 (2 h -217.2); hot zero power AUTO +13.8 -> -1.5; cold shutdown heaters OFF -28.3; as shipped (7.5 %, 11.8 kW) +4.4 / -1.3 / -3.6 at 1 / 2 / 3 h. The energy ledger closes to 0.00 MJ with 59.5 MJ lost.
-- **Trap: the idle is measured engine-direct.** On the full stack the same cold start loses 5 psi an hour over a day (362.6 -> 242.0 psia; hot shutdown 364.0 -> 267.1), because the charging loop trims.
+- **Before -> after, engine-direct:** full power AUTO 1 h +14.9 -> -0.6 psi; heaters OFF -2 -> -110.3 (2 h -217.2); hot zero power AUTO +13.8 -> -1.5; cold shutdown heaters OFF -28.3; as shipped (8.9 %, 14.0 kW) +8 at 1.5 h, +14 at 3 h. The energy ledger closes to 0.00 MJ with 59.5 MJ lost.
+- **Trap: an idle set engine-direct is wrong on the full stack,** where the charging control trims more. 11.8 kW held the engine alone within 4 psi for 3 h and lost 5 psi an hour on the plant the player gets (362.6 -> 242.0 psia in 24 h). Set on the full stack: 14.0 kW, 362.6 -> 313.3, as before the heat loss (311.0); hot shutdown 364.0 -> 350.2.
+- **Pressure control step 6 stood 4 psi under where AUTO settles** and took 11 plant-min against a printed 5; three of that leg's injections and one of the cooldown's went blind because the plant no longer strands there (set the loss to zero and they strand again).
 - **Trap: pass the containment temperature under its own name** (`vessel_air_c`). Reusing `ambient_c` also moves the relief tailpipe (#531), which is not this change.
-- **A mutation anchored on a neighbour's text goes ANCHOR MISS, not red.** Five in `run_pwr2_engine` did; re-pointed.
+- **A mutation anchored on a neighbour's text goes ANCHOR MISS, not red.** Five in `run_pwr2_engine` did; re-pointed. `solve-step` in `run_pwr2_ctmt_esf` rested on one ride of nine, 113 MJ against 120; it is proven on the never-solved ring now (159 to 373 on every ride).
 
 ## Session log — 2026-12-23-develop-c (lane/phys: the pressurizer's steel in slices by height)
 

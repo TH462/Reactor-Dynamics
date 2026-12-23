@@ -780,8 +780,8 @@
       elec: { offsite: true, blackout: false },
       /* BOTH COLD INITIAL CONDITIONS BOOT WITH THE HEATERS IN HAND AT THE IDLE THAT HOLDS THE PLANT,
        * AND THE SPRAY IN HAND, SHUT (#865, 2026-12-23; heaters OFF from #624 / #619 item 14 until
-       * the vessel lost heat, #855). MEASURED engine-direct, 3 h, at `PZ.idleHeaterFrac` (7.5 % of
-       * the bank, 11.8 kW): cold_shutdown -4 psi, hot_shutdown 0. Heaters OFF: cold_shutdown -28 psi
+       * the vessel lost heat, #855). MEASURED full stack, 24 h, at `PZ.idleHeaterFrac` (8.9 % of
+       * the bank, 14.0 kW): cold_shutdown 362.6 -> 313.3 psia, hot_shutdown 364.0 -> 350.2. Heaters OFF: cold_shutdown -28 psi
        * in 1 h, -55 in 2. MANUAL, not AUTO: AUTO climbs to the floored 1700 psig seat above, and
        * before that seat was floored it walked both states up +12 psi/hr. Both cold states follow,
        * at-power does not (coordinator's call, 2026-09-04, on the measured Mode 4 numbers).

@@ -776,7 +776,7 @@
     imrsgjuh7l0: 'y',                                                                              // SG FEED MAN
     imrsgjwq1q0: function (c) { return c.atPower ? 'r' : 'w'; },                                    // SG FEED OFF
     imro900yzeq: 'y', imro901sddd: byMode('y', 'y', 'w'),                                          // SPRAY MANUAL, OFF
-    imro96ei9hd: 'y', imro96h8lip: byMode('y', 'y', 'w'),                                          // HEATER MANUAL, OFF
+    imro96ei9hd: byMode('y', 'w', 'w'), imro96h8lip: byMode('y', 'y', 'w'),                        // HEATER MANUAL (the cold plants boot in it, holding pressure against the heat loss, #865), OFF
     imrppquqg16: 'y', imrppqxggbj: byMode('y', 'y', 'w'),                                          // STEAM DUMP MAN, CLOSE
     bdAdvMan: 'y', bdAdvClose: byMode('y', 'y', 'w'),                                              // ATMOS DUMP MAN, CLOSE
     imro8lddxi: 'w', imro8len0oi: 'w',                                                             // TURBINE TRIP, UNLOAD
