@@ -887,6 +887,14 @@ function runSuite(RD, rec, quiet) {
   ckT('...and with 5 % of the vessel still steam an open PORV passes STEAM, not pool water',
       relC !== null && !relC.water_solid && relC.relief_h > W.h_g(sysC.P) - 60,
       relC === null ? 'never sampled' : 'steam space ' + Vv0.toFixed(1) + ' %, relief at ' + relC.relief_h.toFixed(0) + ' kJ/kg');
+  /* the same steam over a pool AT saturation still merges into it (2026-12-23: over a colder one it
+   * stays steam, which is why the fill above no longer reaches this), and must not read as level */
+  var sysAt = function (P) { return RD.core.createSystem({ nodes: [{ id: 'hot_leg', V: 20, h: hC }, { id: 'cold_leg', V: 20, h: hC }], P: P }); };
+  var pzM = PZ.createPressurizer({ P: 30 / PSI, level_frac: 0.92 });
+  var lvM = PZ.stepPressurizer(pzM, sysAt(30 / PSI), DT, drvC);
+  ckT('...and steam carried inside a saturated pool is not read as level',
+      pzM.m_stm === 0 && pzM.h_sat > W.h_f(30 / PSI) && Math.abs(lvM.level_pct - 92) < 0.5,
+      'merged ' + (pzM.m_stm === 0) + ', level ' + lvM.level_pct.toFixed(2) + ' % of a vessel built at 92');
   /* ---- 7. THE INSURGE COMPRESSES THE STEAM (2026-08-25, #515 — D5 §84/§85) ----------------
    * Ginna UFSAR ch15 Table 15.2-1: a loss of load with no anticipatory trip reaches the 2425
    * psia high-pressure trip in 5.4 s from 2190 (+235 psi). The equilibrium vessel answered the
