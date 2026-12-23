@@ -4132,8 +4132,8 @@ var MUTATIONS = [
   ['the operator\'s charging-pump state is not passed to the CVCS step (OFF stops the pump in name only)',
    'pump_running: eng._chargingPumpOn !== false, ', '', { grp: 'G' }],
   ['the pressurizer\'s electrical drivers are cut (the wire that was dark before wave 4)',
-   '      ac_available: acAvail,\n      offsite_ok: offsiteOk,\n      vessel_air_c:',
-   '      vessel_air_c:', { grp: 'G' }],
+   '      ac_available: acAvail,\n      offsite_ok: offsiteOk,\n      /* the charging stream',   /* re-pointed #973: two drivers now sit between these and vessel_air_c */
+   '      /* the charging stream', { grp: 'G' }],
   ['the MDAFW power wire is cut (a blacked-out motor pump keeps pumping)',
    /* anchor re-pointed #877 (twice: the steam-pressure wire, then the break wire) */
    "    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P,",

@@ -5592,8 +5592,8 @@
           /* WATCHDOG_SPEC §8: from 6b (SPRAY at 50 %) until step 10. No RHR exemption: the strand is spray shut at step 9 with RHR aligned (401 psia). */
           watch: [{ id: 'cooldown.spray_until_rhr', from: 1, until: 10, p: 'spray_flow_pct', op: '>', v: 1, grace_s: 30,
                     kind: 'fixable', fix: 'Type 50 in the box under SPRAY, press Enter, then press MANUAL under SPRAY', hl: ['Pressurizer Spray — Manual'],
-                    say: { learning: 'The spray is off, so PRIMARY PRESSURE stops falling. Left off, it stays above 440 psi, and ALIGN on the RHR card does not work.',
-                           industry: 'PZR spray secured early; RCS pressure no longer falling. RHR suction cannot be opened above 440 psi.' } }],
+                    say: { learning: 'The spray is off, so PRIMARY PRESSURE stops falling. Left off, it stays above 440 psi, and you cannot press ALIGN on the RHR card in step 9.',
+                           industry: 'PZR spray secured early; RCS pressure no longer falling. RHR suction (step 9) cannot be opened above 440 psi.' } }],
           hl: ['Pressurizer Heater — Off', 'Pressurizer Spray — Manual'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)', 'Primary Pressure'] },
         /* "green ring" -> "pulsing ring" — the sibling of the heatup step, same #653 S-8 fix. */
         { text: 'Close the accumulator valve while PRIMARY PRESSURE is between 1615 and 665 psi.',

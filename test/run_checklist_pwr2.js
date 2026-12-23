@@ -4586,7 +4586,7 @@ if (!only && RUN_LIVE) {
        * strands instead (STRAND_EXPECTED above). */
       /* cooldown 11b (2026-09-26, #807 review item 4): "watch SUBCOOLING MARGIN fall to 32 degF", a `<`
        * row on the same derived channel -- a dead margin pins at -28 degC and false-ticks it, as the TMI rows */
-      'pwr_cooldown:11:subcooling_c': 1,
+      'pwr_cooldown:11:pressure_mpa': 1,   // 11b goes by pressure since #973 (`< 2.2718`), reads DOWNWARD like the row it replaces
     };
     /* ⚰ THE FOUR `startup_rate_dpm` ROWS LEFT THIS SET WITH THE ROWS THEMSELVES (#796 item 3,
      * 2026-09-20): the 1/M rungs collapsed to one step per plot point by directive, so there is
@@ -5208,9 +5208,7 @@ if (!only && RUN_LIVE) {
      * NOT SEEN". Grading `subcooling_c` on true_state instead of the instrument would clear the
      * whole set, which is why the control below asserts the un-injected rig stays quiet. */
     (function () {
-      var SUB_TICK = { 'pwr_pressure_control:2:subcooling_c': 1,   // #878, 41 degF or lower
-                       // step 9's row left for RCP FLOW (#933)
-                       'pwr_cooldown:11:subcooling_c': 1 };   // 11b, `< 17.78` (#807 review item 4, 2026-09-26)
+      var SUB_TICK = { 'pwr_pressure_control:2:subcooling_c': 1 };   // #878, 41 degF or lower. Cooldown 11b left for PRIMARY PRESSURE (#973)
       var SUB_STRAND = { 'pwr_heatup:8:subcooling_c': 1, 'pwr_pressure_control:3:subcooling_c': 1 /* #878, 42 degF or higher */ };   // 8e's margin row `> 11.11` (#965): the drifted margin reads -28 degC, the row cannot be met -- a strand, MEASURED by this gate 2026-12-19
       var mine = rows.filter(function (r) { return r.chan === 'subcooling_margin'; });
       function sweep(fid) {
@@ -5242,7 +5240,7 @@ if (!only && RUN_LIVE) {
       var dS = diffSet(dr.strand, SUB_STRAND), dT = diffSet(dr.tick, SUB_TICK);
       var control = base.strand.length === 0 && base.tick.length === 0;   // 4 -> 2 rows MEASURED 2026-12-12: the retired incident leg graded two of the four
       ck('2ag.9 a DRIFTING T-avg breaks every SUBCOOLING MARGIN row, which 2ag.3’s channel filter cannot see (#788)',
-         mine.length === 4 && dS.ok && dT.ok && control,   // 5 -> 4: the Three Mile Island walkthrough left   // 3 -> 5 (#878): pressure control 2c and 3b's margin rows   // 2 -> 3 (#965): heatup 8e's margin row   // 5 -> 4 (#933): TMI-2 step 9's margin row left. 4 -> 5 MEASURED 2026-11-12: pwr_tmi2_meltdown 6's SUBCOOLING MARGIN row. // 5 -> 4: TMI-2 old step 17's row left in the #670 redesign (2026-10-14). 4 -> 5: cooldown 11b (#807 review item 4, 2026-09-26)
+         mine.length === 3 && dS.ok && dT.ok && control,   // 4 -> 3 (#973): cooldown 11b went to PRIMARY PRESSURE   // 5 -> 4: the Three Mile Island walkthrough left   // 3 -> 5 (#878): pressure control 2c and 3b's margin rows   // 2 -> 3 (#965): heatup 8e's margin row   // 5 -> 4 (#933): TMI-2 step 9's margin row left. 4 -> 5 MEASURED 2026-11-12: pwr_tmi2_meltdown 6's SUBCOOLING MARGIN row. // 5 -> 4: TMI-2 old step 17's row left in the #670 redesign (2026-10-14). 4 -> 5: cooldown 11b (#807 review item 4, 2026-09-26)
          dS.note + dT.note + mine.length + ' pool row(s) grade the derived channel, ' +
          dr.tick.length + ' false-tick and ' + dr.strand.length + ' strand under the drift; ' +
          (control ? 'control: the un-injected rig does neither on any of them. '

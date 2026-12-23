@@ -35,6 +35,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   power, no spray. AUTO does not use it (WTSM 4.1, 10.2). PZR SPRAY shows the reason when nothing can flow. Its water leaves
   the cold-leg stream, so mass and energy are counted once. The separate `set_aux_spray` command is gone. Saves: `_pzAuxKgs` is
   new and reads 0 when absent; a save in mid-spray with the pump off carries on from the charging pumps.
+- **Shutdown Part 3 step 11 shuts the spray on pressure** (#973): below 330 psi (2.275 MPa), about 10 plant-minutes after the pump stops, 26 after a run at full power;
+  it waited for 47 °F of subcooling margin, which the weaker spray no longer reaches while the plant is hot. HX SPLIT is steered from the start of the step. Mode 5 at
+  376 psi (2.59 MPa), was 208. Board: the three spray messages start under the PZR SPRAY label, and NO CHG FLOW reads NO CHARGING.
 
 ## [Alpha 1.11.3-rc31] — 2026-12-23
 
