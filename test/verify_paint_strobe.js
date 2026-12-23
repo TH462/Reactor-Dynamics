@@ -72,12 +72,19 @@ async function areas() {
     await p.goto(U); await p.waitForSelector('#mainMenuBtn'); await p.waitForTimeout(1500);
     if (!(await p.evaluate(function () { return document.getElementById('missionOverlay').hidden; }))) await p.keyboard.press('Escape');
     await p.evaluate(function () { window.StdPipe._forcePaintLock(); }); await p.waitForTimeout(3000);
-    await p.evaluate(function () { RD.__dev.cmd({ action: 'disconnect_grid' }); }); await p.waitForTimeout(9000);
-    return { b: b, p: p, c: await p.context().newCDPSession(p) };
+    if (process.env.INJECT === 'no_settle') await p.evaluate(function () { StdPipe.paintSettle = function () {}; });
+    return { b: b, p: p, c: await p.context().newCDPSession(p), lose: function () { return p.evaluate(function () { RD.__dev.cmd({ action: 'disconnect_grid' }); }); } };
   }
   function stroke(p) { return p.evaluate(function () { var on = true; window.__stroke = setInterval(function () { RD.__dev.cmd({ action: on ? 'close_msiv' : 'open_msiv' }); on = !on; }, 1500); }); }
   // (a) composed in software
   var s = await open(['--disable-gpu', '--disable-gpu-compositing', '--enable-unsafe-swiftshader']), most = 0, fs = require('fs'), tp = path.join(require('os').tmpdir(), 'rd_areas_' + process.pid + '.json');
+  /* FROM THE LOSS ITSELF (critic 2026-12-23): sampling began 9 s after it and missed the loops the event starts, each live for one paint:
+   * 36 layers at 4.2 s, 33 at 14.4 s, 35 at 19.8 s. INJECT=no_settle (StdPipe.paintSettle off) -> red. */
+  var early = 0, earlyAt = 0, nUp = 0, t0;
+  function onEarly(e) { if (!e.layers) return; nUp++; var n = e.layers.filter(function (l) { return l.drawsContent; }).length; if (n > early) { early = n; earlyAt = (Date.now() - t0) / 1000; } }
+  s.c.on('LayerTree.layerTreeDidChange', onEarly); await s.c.send('LayerTree.enable'); t0 = Date.now(); await s.lose(); await s.p.waitForTimeout(25000);
+  await s.c.send('LayerTree.disable'); s.c.off('LayerTree.layerTreeDidChange', onEarly);
+  ck('composed in software: from the loss of the grid through 25 s, at most 5 compositor layers at any moment (36 before the render\'s own new motions were posed)', nUp >= 20 && early > 0 && early <= 5, 'most ' + early + ' at ' + earlyAt.toFixed(1) + ' s, ' + nUp + ' updates');
   var tiles = await s.p.evaluate(function () { return document.querySelectorAll('.alarm-tile.unack.crit').length; });
   await stroke(s.p);
   s.c.on('LayerTree.layerTreeDidChange', function (e) { if (e.layers) most = Math.max(most, e.layers.filter(function (l) { return l.drawsContent; }).length); });
@@ -90,6 +97,7 @@ async function areas() {
   ck('the same: at most 5 compositor layers at any moment (33 at rc30)', most > 0 && most <= 5, 'most ' + most);
   // (b) 64 MB of tile memory
   var g = await open(['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--force-gpu-mem-available-mb=64']), fr = [];
+  await g.lose(); await g.p.waitForTimeout(9000);
   var rects = await g.p.evaluate(function () {
     function box(list) { var o = { x: 1e9, y: 1e9, r: 0, b: 0 }; list.forEach(function (e) { var q = e.getBoundingClientRect(); if (!q.width) return; o.x = Math.min(o.x, q.left); o.y = Math.min(o.y, q.top); o.r = Math.max(o.r, q.right); o.b = Math.max(o.b, q.bottom); }); return o; }
     var ids = ['REACTOR POWER', 'AVG COOLANT', 'SUBCOOLING', 'PRIMARY PRESSURE', 'PRESSURIZER LEVEL', 'STEAM GENERATOR LEVEL'];

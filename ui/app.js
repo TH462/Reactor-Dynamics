@@ -2811,6 +2811,7 @@
       try {
         if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
         renderNow(snap);
+        if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
         instrLogLayer();
       } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
     });

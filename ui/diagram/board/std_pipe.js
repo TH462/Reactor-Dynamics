@@ -400,23 +400,37 @@
   var inlAddMO = null;
   function inlAdopt(recs) {
     if (flowMode !== 'paint' || inlOff) return;
-    var rows = [], frozenStage = document.querySelector('.pwr-board-stage.bd-frozen');
+    var lists = [];
     recs.forEach(function (m) {
       for (var i = 0; i < m.addedNodes.length; i++) {
-        var n = m.addedNodes[i], list;
+        var n = m.addedNodes[i];
         if (n.nodeType !== 1 || !n.getAnimations) continue;
-        try { list = n.getAnimations({ subtree: true }); } catch (e) { continue; }
-        var per = new Map();
-        list.forEach(function (a) { var t = a.effect && a.effect.target; if (t) per.set(t, (per.get(t) || []).concat([a])); });
-        per.forEach(function (as, el) {
-          if (as.length !== 1 || !el.classList || el.classList.contains(INL_CLASS)) return;
-          var a = as[0], tm; try { tm = a.effect.getTiming(); } catch (e) { return; }
-          if (tm.iterations !== Infinity || ALARM_FLASH[a.animationName] || a.constructor.name === 'CSSTransition' || !inlEligible(a) || !(+tm.duration > 0)) return;
-          try { a.pause(); } catch (e) { return; }
-          var t = a.currentTime || 0;
-          rows.push({ a: a, el: el, t: t, t1: t, dur: +tm.duration, delay: +tm.delay || 0, dir: tm.direction || 'normal', loop: true, inl: true, key: inlKey(el, a, +tm.duration) });
-        });
+        try { lists.push(n.getAnimations({ subtree: true })); } catch (e) { continue; }
       }
+    });
+    inlAdoptLists(lists);
+  }
+  /* LOOPS BORN IN THE PAINT ITSELF (critic 2026-12-23). The render that follows paintTick starts a motion on a part already there (a pump
+   * spins up, a relief lifts), and it ran live until the next paint. MEASURED, software drawing at 2391x1293 after a loss of the grid: 2
+   * layers became 33 to 36 for one paint at 4.2 s (relief tank spray), 14.4 s (atmospheric dump) and 19.8 s (coolant pump). The app calls
+   * this after its render. Gate: verify_paint_strobe. */
+  function paintSettle() {
+    if (flowMode !== 'paint' || inlOff || !document.getAnimations) return;
+    try { inlSheet(); inlAdoptLists([document.getAnimations()]); } catch (e) { /* motion only */ }
+  }
+  function inlAdoptLists(lists) {
+    var rows = [], frozenStage = document.querySelector('.pwr-board-stage.bd-frozen');
+    lists.forEach(function (list) {
+      var per = new Map();
+      list.forEach(function (a) { var t = a.effect && a.effect.target; if (t) per.set(t, (per.get(t) || []).concat([a])); });
+      per.forEach(function (as, el) {
+        if (as.length !== 1 || !el.classList || el.classList.contains(INL_CLASS)) return;
+        var a = as[0], tm; try { tm = a.effect.getTiming(); } catch (e) { return; }
+        if (tm.iterations !== Infinity || ALARM_FLASH[a.animationName] || a.constructor.name === 'CSSTransition' || !inlEligible(a) || !(+tm.duration > 0)) return;
+        try { a.pause(); } catch (e) { return; }
+        var t = a.currentTime || 0;
+        rows.push({ a: a, el: el, t: t, t1: t, dur: +tm.duration, delay: +tm.delay || 0, dir: tm.direction || 'normal', loop: true, inl: true, key: inlKey(el, a, +tm.duration) });
+      });
     });
     if (rows.length) { inlStats.adopted = (inlStats.adopted || 0) + rows.length; inlFreeze(rows, frozenStage, 0); }
   }
@@ -1199,6 +1213,6 @@
 
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); }
-  window.StdPipe = { dress: dress, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, flowMode: function () { return flowMode; },
+  window.StdPipe = { dress: dress, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
     _forcePaintLock: enterPaint, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();
