@@ -703,7 +703,9 @@ var MUTATIONS = [
    'function step(eng, dt) {', 'function step(eng, dt) { if (eng.simTime > 100 && eng.sys) eng.sys.beyond_model = true;',
    ['no-ride-held']],
   ['#929 re-armed: the ring is never solved', 'pwr2_loop.js', 'ring: { ids: RING', 'ring: false && { ids: RING',
-   ['solve-no-freeze', 'solve-mass', 'solve-energy']],          /* not `solve-below`: 30 to 60 psi by luck, under the bound on some machines */
+   /* `solve-step` moved here 2026-12-23 (#855): every ride of this fault makes or loses 159 to 373 MJ in one step against the 120 bound. It rested on
+    * the wrong-temperature fault below, on one ride of nine: 113 MJ once the pressurizer lost heat. */
+   ['solve-no-freeze', 'solve-mass', 'solve-energy', 'solve-step']],          /* not `solve-below`: 30 to 60 psi by luck, under the bound on some machines */
   /* so that check is shown its own fault: the building's pressure thrown up in one step, 82 psi (0.57 MPa) over the primary */
   ['the building jumps far over the primary (15 GJ put into it at 300 s)', 'pwr2_containment.js',
    'var mdot = drivers.mdot_kgs || 0;', 'var mdot = drivers.mdot_kgs || 0; ct.ran = (ct.ran || 0) + dt; if (ct.ran > 300 && !ct.jolt) { ct.jolt = true; ct.U_total_kJ += 1.5e7; }',
@@ -713,7 +715,7 @@ var MUTATIONS = [
   ['the steam generator keeps heat the loop did not give it', 'pwr2_engine.js', 'if (pr.sgRefused_kJ) G.unbook(', 'if (false) G.unbook(',
    ['solve-one-duty']],
   ['a heat exchange is worked at the temperature the water started with', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
-   ['solve-energy', 'solve-step']],
+   ['solve-energy']],
   ['...and the hydrogen ride past 1,500 s sees that by itself (2.4 GJ)', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
    ['solve-energy'], [5]],
   /* the level check, shown a jump: half a tonne of water put into the vessel in one step. The fault that once made one (an
