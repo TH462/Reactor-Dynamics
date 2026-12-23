@@ -11678,18 +11678,17 @@
         var ar = an.getBoundingClientRect(); clip.l = Math.max(clip.l, ar.left); clip.r = Math.min(clip.r, ar.right);
       }
     }
+    var pl = $('playBtn').getBoundingClientRect(); if (pl.width) clip.l = Math.max(clip.l, pl.right);
     el.style.maxWidth = Math.max(160, Math.min(340, clip.r - clip.l - 8)) + 'px';
     var w = el.offsetWidth;
     var left = Math.max(clip.l + 4, Math.min(clip.r - w - 4, r.left + r.width / 2 - w / 2));
     var op = (el.offsetParent || document.body).getBoundingClientRect();
     el.style.left = (left - op.left) + 'px';
-    /* ABOVE THE BUTTON, over the logo and the clock. The logo is a link home, and while the note stands a press
-     * there opens the form instead: harmless, it is not a plant control. Below it sat on the
-     * Play button and the speed ladder (measured at 1440x900), so a press meant for Play opened the
-     * form. Below only when there is no room above. */
-    var h = el.offsetHeight, top = r.top - 9 - h;
-    el.classList.add(top >= 2 ? 'fbn-above' : 'fbn-below');
-    el.style.top = ((top >= 2 ? top : r.bottom + 9) - op.top) + 'px';
+    /* BELOW THE BUTTON, over the clock only, right of Play and above the speed buttons: a press meant for a
+     * control must never land on the note (it did at 1440x900). Above it there is no room since the tools row
+     * moved to the top of the header (owner, 2026-12-22). */
+    el.classList.add('fbn-below');
+    el.style.top = (r.bottom + 7 - op.top) + 'px';
     el.style.setProperty('--fbn-arrow', (r.left + r.width / 2 - left) + 'px');
     $('fbNudgeGo').addEventListener('click', nudgeOpen);
     $('fbNudgeX').addEventListener('click', function () { nudgeHide('x'); });
