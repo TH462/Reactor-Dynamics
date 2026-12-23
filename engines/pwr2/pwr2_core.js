@@ -883,8 +883,8 @@
       dM += s.mdot;
       /* An INJECTION is a relaxation toward its own enthalpy, exactly like a junction inflow,
        * so it belongs in the limiter's conductance. A WITHDRAWAL (mdot < 0) is not: it carries
-       * the node's own h in every caller here, so the term is ~0 and there is no donor to
-       * relax toward. It stays in dH and out of qIn, which leaves it in the unlimited
+       * the node's own h (the break from a settled cold leg excepted, #946), and there is no donor
+       * to relax toward. It stays in dH and out of qIn, which leaves it in the unlimited
        * remainder below — the honest place for a term this limiter cannot speak about. */
       if (s.mdot > 0) { qIn[A] += s.mdot; qhIn[A] += s.mdot * s.h; }
     });
@@ -1176,6 +1176,7 @@
         if (A === undefined) return;
         R.bnd[A] += dt * s.mdot;
         if (s.mdot > 0) { R.num[A] += dt * s.mdot * s.h; R.den[A] += dt * s.mdot; }
+        else if (s.mdot < 0) R.num[A] += dt * s.mdot * (s.h - R.h0[A]);   /* #946: a settled pipe's break; 0 for every other caller */
       });
       /* the bypass, through the head: in at the giver's held enthalpy, out at the head's */
       var by = Math.abs(R.bypass), byTo = R.bypass > 0 ? R.headAt : R.ids[0], byFrom = R.bypass > 0 ? R.ids[0] : R.headAt;
