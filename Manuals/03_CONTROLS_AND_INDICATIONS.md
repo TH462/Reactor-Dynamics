@@ -304,23 +304,20 @@ Blocks **auto-reinstate** when power falls below their permissive — the SR blo
 
 **Use to RAISE pressure** (restore subcooling, recover after spray/overcooling).
 
-**In BOTH cold modes — Mode 5, Cold Shutdown and Mode 4, Hot Shutdown — the heaters boot OFF, and
-that is the correct lineup.** It is where PWR-N12 leaves them on the way down: it turns them off at
-the depressurization step, *before* the RHR alignment that makes the plant Mode 4, so either plant
-you are handed matches the plant you would have cooled down yourself. Putting them back in AUTO is
-an operator action, and it is **PWR-N01 step 6**, from either start, once AVG COOLANT TEMPERATURE reads 330 °F (165.6 °C) — heat first, then pressurize (#854). Until you take it, the
-Pressure SP does nothing: measured on this engine, dialling **1700 psig (11.72 MPa)** with the
-heaters off moves the plant **0.05 psi in 10 plant-minutes**, against **+133 psi (0.92 MPa)** once
-AUTO is selected. Basis: WTSM ch. 19, *"All groups of pressurizer heaters are energized to raise the
-pressurizer water temperature to saturation"* — an operator act during the heatup, not a standing
-lineup.
+**The heaters pay for heat the pressurizer loses.** The vessel loses about **17 kW** through its insulation at 2235 psi
+(15.41 MPa), and a small bypass spray takes about 1.5 kW more. In AUTO, on setpoint, the proportional heaters therefore stay partly on:
+HTR PWR reads about **11 to 13 %** (18 to 21 kW). With the heaters OFF at full power, pressure falls about
+**110 psi (0.76 MPa) an hour** (12 §7.1).
 
-With them off, both cold plants lose pressure slowly by themselves. Over 24 plant-hours untouched:
-Mode 5 **362.6 psi (2.500 MPa) → 311.0 psi (2.144 MPa)**, about **−2.1 psi/hr**; Mode 4
-**364.0 psi (2.510 MPa) → 332.2 psi (2.290 MPa)**, about **−1.3 psi/hr**. Each small charging trim
-mixes cold water into the bubble's saturated water, and the outsurge carries the heat away
-(12 §7.1). In the first hour the change is a few psi, so it is easy to miss; to hold the bubble, run
-the heaters.
+**In BOTH cold modes — Mode 5, Cold Shutdown and Mode 4, Hot Shutdown — the heaters start in MANUAL at 7.5 %.** That is about
+12 kW, enough to hold pressure: untouched, Mode 5 moves from **362.6 to C24P** and Mode 4 from **364.0 to H24P** in 24
+plant-hours. With the heaters OFF, Mode 5 falls **28 psi (0.19 MPa) in the first hour** and 55 psi (0.38 MPa) in two. PWR-N12 turns
+the heaters OFF on the way down, so a plant you cooled down yourself loses pressure this way until you warm it up again.
+Putting the heaters in AUTO is an operator action, and it is **PWR-N01 step 6**, from either start, once AVG COOLANT TEMPERATURE
+reads 330 °F (165.6 °C): heat first, then pressurize (#854). Until you take it, the Pressure SP does nothing: measured on this
+engine, dialling **1700 psig (11.72 MPa)** with the heaters in MANUAL moves the plant **1.4 psi (0.01 MPa) in 10 plant-minutes**,
+against **+53 psi (0.37 MPa)** once AUTO is selected. Basis: WTSM ch. 19, *"All groups of pressurizer heaters are energized to
+raise the pressurizer water temperature to saturation"* — an operator act during the heatup, not a standing lineup.
 
 **Four different things put heater power at 0 %, and only one of them is a mode above.**
 The selector stays exactly where you left it in all four, so the panel alone cannot tell
@@ -379,14 +376,13 @@ at 2235 psi (15.41 MPa) with every RCP secured, 600 s at 100 %:
 
 | lever | pressure after 600 s |
 |---|---|
-| normal spray | **1212 psi (8.36 MPa)** |
-| auxiliary spray | **1353 psi (9.33 MPa)** |
-| neither | 2245 psi (15.48 MPa) |
+| normal spray | **1270 psi (8.76 MPa)** |
+| auxiliary spray | **1367 psi (9.42 MPa)** |
+| neither | 2204 psi (15.20 MPa) |
 
 The stand-in is the **stronger** lever here, not the weaker one.
 
-**In both cold modes the spray boots in hand and SHUT**, alongside the heaters (§5.2), and for the
-same two reasons: it is where PWR-N12 leaves it, and with every RCP secured — which they are at
+**In both cold modes the spray boots in hand and SHUT**, for two reasons: it is where PWR-N12 leaves it, and with every RCP secured — which they are at
 Mode 4 as well as Mode 5 — a real spray valve has no head behind it. On this board the departure above means the lever would still act —
 which is exactly why leaving it in AUTO on a cold plant was wrong, not harmless. It goes back to
 AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.

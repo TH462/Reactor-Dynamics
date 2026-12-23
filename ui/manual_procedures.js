@@ -5751,10 +5751,7 @@
            * at 30 degF): 32 plant-min into the step; step still 141 min; the cooldown ends at 240
            * psia and the second heatup keeps SUBCOOLING MARGIN above 196 degF. Shut at the step's
            * START instead, pressure climbs to 593 psia, past the RHR limit, and step 15 strands. */
-          replay_then: { when: { p: 'subcooling_c', op: '<', v: 25 }, cmd: { action: 'set_spray', open: false },
-            /* 11e / 11f on the replay: MANUAL at 300 degF, OFF under 200 psi */
-            next: [{ when: { p: 'tavg_c', op: '<', v: 148.5 }, cmd: { action: 'set_spray', open: true, pct: 50 } },
-                   { when: { p: 'pressure_mpa', op: '<', v: 1.36 }, cmd: { action: 'set_spray', open: false } }] },
+          replay_then: { when: { p: 'subcooling_c', op: '<', v: 25 }, cmd: { action: 'set_spray', open: false } },
           /* `< 93` (199.4 °F, printed "199") -> `< 92.5` (198.5 °F, the floor of "198"). */
           /* STEERED BY THE READOUT, NOT A FIXED SPLIT (2026-12-22, chained layman S-1). MEASURED full stack, seed 42: arriving from
            * pwr_shutdown the core still makes 2.9 MW (4.2 plant-h after the trip) and 11 % removes 2.3 MW at 340 degF, so step 11
@@ -5827,39 +5824,18 @@
                    ask: 'When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
                    note: 'Do not wait long. Below 40 °F, water boils at the top of the reactor vessel: PRESSURIZER LEVEL jumps up, then drops when you press OFF.',
                    wait_speed: 10, speed_text: '10× while you wait to shut the spray.', label: 'OFF lit under SPRAY' },
-                 /* RAISE BY 3, NOT 5 (2026-12-23). Spray heat now reaches the coolant loop, so while the second spray runs COOLDOWN RATE reads
-                  * -33 where the plant was at -80. A player who raised by 5 on that reading passed -100 °F/hr when the spray stopped. MEASURED,
-                  * lower power -> shutdown -> cooldown, step peak °F/hr and plant-minutes:
-                  *   raise 5, also during the spray   -101.0 / -100.8 seeds 42 / 1, alarm for 219 to 267 s, 146 min
-                  *   raise 5, never during the spray   -86.5, 152 min
-                  *   raise 3, never during the spray   -67.0 / -68.2 / -68.5 seeds 42 / 1 / 3, 178 min (every 5 min instead of 10: -68.8)
-                  *   raise 3, also during the spray    -74.7
-                  * From this leg's own start 11 % alone sets the peak: -89.9 / -89.7 / -90.2 seeds 42 / 1 / 3, 121 min. */
-                 /* 11d: `< 148.6` is 299.5 degF, the first "299". The steering sentence is what the route harness reads (`steerRate`). */
-                 { p: 'tavg_c', op: '<', v: 148.6,
-                   hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Tavg'],
-                   ask: 'Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 300 °F.',
-                   note: 'Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 3. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change.',
-                   wait_speed: 60, speed_text: '60×. 10 plant-minutes take 10 seconds.', label: 'AVG COOLANT TEMPERATURE below 300 °F' },
-                 /* 11e: `< 1.3754` is 199.5 psi, the first "199". */
-                 { p: 'pressure_mpa', op: '<', v: 1.3754,
-                   hl: ['Pressurizer Spray — Manual'], hl_watch: ['Primary Pressure'],
-                   ask: 'If PRIMARY PRESSURE reads 200 psi or more, press MANUAL under SPRAY and wait for it to read below 200 psi.',
-                   note: 'The metal of the pressurizer is still hot, so pressure climbs while the spray is off. Lowering it now keeps it under the RHR limit until the plant is cold. Leave the spray on until this line checks off. If you shut it early, press MANUAL again. Do not change HX SPLIT while the spray runs: COOLDOWN RATE reads too slow for a few plant-minutes.',
-                   wait_speed: 10, speed_text: '10× while the spray runs.', label: 'PRIMARY PRESSURE below 200 psi' },
-                 { p: 'spray_flow_pct', op: '<', v: 1,
-                   hl: ['Pressurizer Spray — Off'], hl_watch: ['Primary Pressure'],
-                   ask: 'Press OFF under SPRAY, if it is not already lit.',
-                   wait_speed: 1, label: 'OFF lit under SPRAY again' },
+                 /* 11d: the steering sentence is what the route harness reads (`steerRate`). ONE RAISE IS 3, and there is
+                  * ONE spell of spray (2026-12-23; a second one, 11e / 11f, left with the pressurizer's heat loss, #855). MEASURED:
+                  *   lower power -> shutdown -> cooldown, seeds 42 / 1 / 3: tile peak -68 / -70 / -68 °F/hr, step 176 plant-min. After the
+                  *   spray is off pressure climbs from 224 to its peak, 299 / 298 / 298 psia, near 257 °F; the relief lifts at 415
+                  *   this leg's own start, 42 / 1 / 3: -91 / -91 / -90, 121 to 132 min, peak 209 / 209 / 207 psia */
                  { p: 'tavg_c', op: '<', v: 92.5,
                    hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Tavg'],
-                   ask: 'Hold COOLDOWN RATE between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.',
-                   /* LAYMAN 2026-12-20 b S-1: the tile goes back to its 149 degF top during this wait and stays there to the end.
-                    * MEASURED (routes harness): back on the stop at 341.4 plant-min (253 psia) typical seed 42, 341.5 seed 7, 347.0 with
-                    * the spray shut at 40 degF, 370.0 spray_off_late; every route after the spray came off and before 11d ticks. */
-                   note: 'As before, raise HX SPLIT by 3 if COOLDOWN RATE is slower than -50 °F per hour, and lower it by 3 if it is faster than -90 °F per hour. SUBCOOLING MARGIN rises back to the top of its scale, 149 °F, as the water cools.',
+                   ask: 'Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 199 °F.',
+                   /* LAYMAN 2026-12-20 b S-1: the margin goes back to its 149 degF top during this wait and stays there. */
+                   note: 'Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 3. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change. SUBCOOLING MARGIN rises back to the top of its scale, 149 °F, as the water cools.',
                    wait_speed: 60, speed_text: '60×. 10 plant-minutes take 10 seconds.', label: 'AVG COOLANT TEMPERATURE below 199 °F' }],
-          hl: ['RHR — HX Split', 'Pressurizer Spray — Off', 'Pressurizer Spray — Manual'], hl_watch: ['Residual Heat Removal (RHR)', 'Pressurizer Spray (PZR)', 'Subcooling Margin', 'Primary Pressure', 'Tavg'] },
+          hl: ['RHR — HX Split', 'Pressurizer Spray — Off'], hl_watch: ['Residual Heat Removal (RHR)', 'Pressurizer Spray (PZR)', 'Subcooling Margin', 'Tavg'] },
         /* THE SPRAY COMES OFF HERE, NOT AT THE RCP STEP — see the note on that step. The plant
          * is cold by now, so the pressurizer shell has almost nothing left to give: MEASURED,
          * shutting the spray at 274.7 degF put pressure up 33 psi/min and cost the leg its RHR;

@@ -146,7 +146,7 @@ function TOL(p) { return Math.max(20, 0.1 * p); }
 /* ---------------------------------------------------------------- 2. OUTSIDE: THE ROUTE THE LIST DESCRIBES (MSIV SHUT at 60 s) */
 var oT = {}, O_MSIV = INJ === 'o_late' ? 180 : 60;
 [42, 7, 2024].forEach(function (seed) {   // 2024: graded on true state the tell ticked at the trip second (0:26, 1,155 gpm), #851 critic M1
-  var r = oT[seed] = ride(OUT, seed, { end: 1800, msiv: O_MSIV, marks: [40, 1500, 1800] });
+  var r = oT[seed] = ride(OUT, seed, { end: 2100, msiv: O_MSIV, marks: [40, 1500, 1800] });
   var off = rowTimes(RO, r, TOL);
   ck('outside seed ' + seed + ': every row checks off within 20 s (or 10 %) of the time it prints', !off.length, off.join('; ') || RO.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'o_late');
   ck('outside seed ' + seed + ': the reactor trips on its own, peak power 110-120 % ("near 115 %")', r.trip !== null && r.trip < 45 && r.pwMax > 110 && r.pwMax < 120, mmss(r.trip) + ', peak ' + r.pwMax.toFixed(1) + ' %', 'o_inside');

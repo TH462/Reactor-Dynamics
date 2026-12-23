@@ -75,21 +75,16 @@ ck('and the incident does not start on its own', sn.metadata.start_script.fired 
 /* 2. THE ROUTE THE LIST DESCRIBES: STOP at 6 min 16 s (1977's), the block valve at 20 min, START at 25 min on a SUBCOOLING
  * MARGIN that still reads near 0, STOP when the board's PRESSURIZER LEVEL tile reads 100 again. Until 2026-12-23 START waited for a
  * level under 95 %; see the restart row in the scenario. `ride` returns each row's check-off time from the first event, and the
- * plant. `o.block` / `o.start`: seconds of the block valve and of START (null: never). `o.loss`: kW taken from the pressurizer's
- * outer steel, a trial of the heat lost to the room (#855, not in the plant). */
+ * plant. `o.block` / `o.start`: seconds of the block valve and of START (null: never). `o.loss`: times the
+ * pressurizer's heat loss (#855), whose size is unverified. */
 if (process.env.INJECT === 'level_cue') {   // the cue before 2026-12-23: level under 99.5 %, then START
   ROWS[9][3].done = { ch: 'instr', p: 'pzr_level', max: 95, hold: 60, after: 'full', and: { p: 'block_valve_open', v: false } };
 }
 if (process.env.INJECT === 'no_margin') delete ROWS[11][3].done.and;
-var stepPzr = RD.pwr2.pressurizer.stepPressurizer, LOSS = 0;
-RD.pwr2.pressurizer.stepPressurizer = function (pz, inp, dt, d) {
-  var w = LOSS && pz.wall;
-  if (w) for (var i = 0; i < w.nb; i++) w.T[w.nb + i] -= LOSS * dt / (w.C * w.nb);
-  return stepPzr(pz, inp, dt, d);
-};
+var AMB = RD.pwr2.pressurizer.AMBIENT, UA0 = AMB.UA_kW_per_K;
 function ride(seed, o) {
   var q = boot(seed); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
-  LOSS = o.loss || 0;
+  AMB.UA_kW_per_K = UA0 * (o.loss == null ? 1 : o.loss);
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, chk = {}, r = { minP: 1e9, maxL: 0, dip: 1e9, unc: 0, dmg: false, lifts: 0, peakAfter: 0, disc: null, tail: null, unc_at: null, deceive: null, heat10: null };
   q.timeAcceleration = o.accel || 60;
   var tile = null, sub = null;
@@ -118,12 +113,12 @@ function ride(seed, o) {
     r.minSub = Math.min(r.minSub == null ? 1e9 : r.minSub, ts.subcooling_c);
     r.lifts = z.instruments.safety_lift_count;
   }
-  LOSS = 0;
+  AMB.UA_kW_per_K = UA0;
   r.chk = chk; r.restart = restart; r.stop2 = stop2; r.msiv = msiv; r.porv = porv; r.scram = scram; r.q = q;
   return r;
 }
 /* The rows' printed times, read back as plant seconds, and the window each must check off in. MEASURED 2026-12-23, seeds 42 / 7 / 1 / 3:
- * boil 9:14-9:20, 100 % 15:17-15:35, STOP 36:30-36:38.
+ * boil 9:11-9:14, 100 % 14:59-15:02, STOP 36:35-36:38 (42 / 7, with the heat loss, #855).
  * Read by the service's own parser (RD.startRowTime, text review 2026-12-15): a range checks anywhere in it. */
 function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == null) return false; var lo = w.kind === 'range' ? w.lo : w.t;
   function tol(p) { return Math.max(45, 0.05 * p); } return c < lo - tol(lo) || c > w.t + tol(w.t); }
@@ -138,9 +133,9 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
   ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart', r.minP0 > 1000 && r.minP0 < 1100, r.minP0.toFixed(0) + ' psig');
   ck('seed ' + seed + ': the SUBCOOLING MARGIN tile reads 0 or 1 from a minute after the block valve until START', r.subTile <= 1, r.subTile + ' degF');
   /* THE DIP COLD WATER MAKES. START is on the clock now, so this is the route's own low (from 2026-12-21 it was taken from a copy
-   * started at a fixed 2 h, because the level cue moved START). MEASURED 932 psig (6.53 MPa absolute), seeds 42 and 7; INJECT=cold (ECCS water 30 degF, 16.7 degC, colder) 926-927, INJECT=hot 938, both red. A regression pin on this plant's condensation,
+   * started at a fixed 2 h, because the level cue moved START). MEASURED 928-929 psig (6.50 MPa absolute), seeds 42 and 7 (932 before the vessel lost heat, #855); INJECT=cold (ECCS water 30 degF, 16.7 degC, colder) 922.6-923.4, INJECT=hot 933.8-934.4, both red. A regression pin on this plant's condensation,
    * not a sourced limit. */
-  ck('seed ' + seed + ': the restarted ECCS takes pressure down to 929-935 psig', r.minP > 929 && r.minP < 935, r.minP.toFixed(1) + ' psig');
+  ck('seed ' + seed + ': the restarted ECCS takes pressure down to 925.5-931.5 psig', r.minP > 925.5 && r.minP < 931.5, r.minP.toFixed(1) + ' psig');
   // MEASURED 12:59 at 60x, 13:04 at 1x and 10x, 2026-12-21 (13:02 on 12-18, was written 12:53) against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates
   // it before PRT HI TEMP, as in 1977 -- TECo ML19322C362 "quench tank cooling being isolated by the SFAS actuation"); tailpipe 200 degF at 1:08 against 1977's alarm at 1:35
   ck('seed ' + seed + ': the relief tank disc bursts by 15 min and the tailpipe passes 200 degF within 30 s of the valve opening', r.disc !== null && r.disc < 900 && r.tail - r.porv < 30, mmss(r.disc) + ', ' + mmss(r.tail));
@@ -173,16 +168,16 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
      d.indexOf(9) < 0 && d.indexOf(10) < 0 && d.indexOf(8) >= 0 && z.true_state.eccs_pumps_running && z.true_state.pzr_level_pct < 99, d.slice().sort(function (a, b) { return a - b; }).join());
 })();
 
-/* 2c. THE CUES HOLD FOR A LATE PLAYER AND FOR A PLANT THAT LOSES HEAT (2026-12-23). The block valve at 17, 25 and 40 min, START 5 min
- * after it, with nothing lost to the room and with 17 kW (#855). Asserted: the margin tile reads 0 or 1 from a minute after the valve until
+/* 2c. THE CUES HOLD FOR A LATE PLAYER AND FOR ANY SIZE OF HEAT LOSS (2026-12-23). The block valve at 17, 25 and 40 min, START 5 min
+ * after it; at 40, with no heat lost to the room and with twice the plant's (#855, its size is UNVERIFIED). Asserted: the margin tile reads 0 or 1 from a minute after the valve until
  * START, the "still boils" row checks within 90 s of the valve, level dips and comes back, and every row ends checked.
  * This replaces three checks of the old level row (2c, 2c', 2d: the tile really reads 99 when "drops to 99 %" ticks, at any clock
  * speed); their purpose, a cue the player can see on the board, is the first assertion here. INJECTION: INJECT=level_cue, the row
  * graded on a level under 95 % again -> red. */
-[[1020, 0], [1500, 17], [2400, 0], [2400, 17]].forEach(function (c) {
+[[1020, 1], [1500, 1], [2400, 0], [2400, 2]].forEach(function (c) {
   var r = ride(42, { end: c[0] + 2400, block: c[0], start: c[0] + 300, stopAt: 30, loss: c[1] });
   var d = (r.q.assembleSnapshot().metadata.start_script.done || []).length;
-  ck('block valve at ' + c[0] / 60 + ' min, ' + c[1] + ' kW lost to the room: the margin reads 0 or 1 until START, and every row checks',
+  ck('block valve at ' + c[0] / 60 + ' min, ' + c[1] + ' times the heat loss: the margin reads 0 or 1 until START, and every row checks',
      r.subTile <= 1 && r.chk[9] != null && r.chk[9] - c[0] <= 90 && r.stop2 !== null && r.dip < 60 && r.lifts === 0 && r.unc === 0 && d === 12,
      'margin ' + r.subTile + ' degF, row 9 at ' + mmss(r.chk[9]) + ', dip ' + r.dip.toFixed(0) + ' %, STOP at ' + mmss(r.stop2) + ', ' + d + ' rows');
 });
