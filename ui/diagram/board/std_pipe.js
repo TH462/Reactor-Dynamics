@@ -1164,8 +1164,10 @@
    *   - an unacknowledged critical alarm's flash ran on the compositor. It promoted itself and everything over it (3 layers ->
    *     7, one of them 1792x986) and made the browser draw the whole window 59 times a second, from 10 without it;
    *   - each valve stroke's 0.4 s transform transition did the same to every tile drawn after it: 33 layers;
-   *   - short of tile memory the browser then draws without a tile, and a tile is the window's width by a quarter of its height:
-   *     the vital strip, the middle of the board or the strip chart goes black for a frame.
+   * WHAT THIS IS AND IS NOT: it brings the redraws down to about 11 a second and the page to 2 layers. That this is what he sees as strobing
+   * is a guess. A frame drawn without a tile (short of tile memory) does lose the vital strip, the middle of the board or the strip chart,
+   * a tile being the window's width by a quarter of its height, but at 64 MB the strip chart went in 3 of 35 frames before and 2 of 31
+   * after: no difference shown, and never seen on his machine from here. Not confirmed cured until he says so.
    * So in this mode there are no transitions, no promotion hints and no flash animations. ONE CLASS on the root blinks every
    * alarm flash, all in step, 0.45 s on and off, changed on a paint that was coming anyway (on its own only while none comes,
    * the plant paused). The rules are here, not in a stylesheet, so all three boards get them. A frozen board holds its own
