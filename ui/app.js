@@ -3646,7 +3646,7 @@
    * faster than they land (RD.Perf's own verdicts) *(OWNER RULING, 2026-09-04: "2A" — red is
    * the page straining, not the physics behind the request)*. The WARP buttons go dark while the
    * service would refuse them, so a click that would land at 60x is never offered as 3600x. */
-  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _strainShown = false, _strainSince = 0;
+  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _badgeRate = 0, _strainShown = false, _strainSince = 0;
   function syncPacingUI(s) {
     var p = s && s.metadata ? s.metadata.pacing : null;
     var el = $('ffRate');
@@ -3682,7 +3682,8 @@
       var shown = Math.abs(ratio - 1) <= 0.02 ? req
         : (_shownRate && _shownReq === req && Math.abs(ach / _shownRate - 1) <= 0.03 ? _shownRate : ach);
       _shownRate = shown; _shownReq = req;
-      text = 'actual ' + (shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown)).toLocaleString() + '×';
+      _badgeRate = shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown);
+      text = 'actual ' + _badgeRate.toLocaleString() + '×';
     }
     var key = cls + '|' + text + '|' + (p.warp_available ? 1 : 0) + '|' + (p.warp_lock || '');
     if (key === _lastPacingKey) return;   // (syncWarpInfo above has its own change guard)
@@ -3724,6 +3725,7 @@
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
       warpNote = { text: speedSnapText(snap), reason: snap.reason, detail: snap.detail || '', step: pend.step };
+      warpWhy = warpNote.text;   // the tab's "Back to 1×" names the same reason (syncWarpFrame)
       if (isRateSnap(snap)) {   // counted for #warpInfo's recurrence wording (syncWarpInfo)
         /* a new step, or the clock went BACK on the same one (a Rewind, a restarted leg): count afresh */
         var tDrop = pend.t;
@@ -4399,8 +4401,8 @@
     var crw = $('chartRewindBtn');
     if (crw) crw.disabled = noCp || wtRunning;
     syncSpeedUI(s);
-    syncWarpFrame();
     syncPacingUI(s);
+    syncWarpFrame(s);   // after the badge: the tab gives the badge's number
     renderHighlight(s);
     renderScope(s);
     applyStartChart(s);   // before the two that borrow the chart from it
@@ -5496,6 +5498,24 @@
    * step's rung (want > cur, auto on, clock running, rung not the player's). Latched once per recovered notice so the clause does
    * not vanish the moment the raise lands. `cklWatchHtml` reads it; the same want/cur the raise below uses. */
   var wdFast = { id: null, fast: false };
+  /* THE WARNING BEFORE THE WALKTHROUGH SPEEDS UP (owner, 2026-12-22: "it could be a little disconcerting when the plant automatically fast
+   * forwards in the walk-through"). When auto would raise the clock FROM 1×, it first says so on the tab for WARP_ASK_MS of real time, the plant
+   * still running at 1×, with a "Stay at 1×" button. Only the raise from 1× waits: a change between two fast speeds, a drop, and any speed the
+   * player presses are as before. `warpAsk` lives from one broadcast to the next only while auto still wants the raise, so a met step, a pause,
+   * a Rewind, the box switched off or a speed press takes it away. `warpStay` is the player's answer, good for that step. */
+  var WARP_ASK_MS = 2000;
+  var warpAsk = null;    // { step, want, t, epoch, until }
+  var warpStay = null;   // { step, t, epoch }
+  function warpSame(m, s) {   // the same step on the same run, and the clock has not gone back (Rewind, Reset, a loaded save)
+    return !!m && m.step === cklNoteStepKey(s) && m.epoch === service.timelineEpoch && service.simTime >= m.t - 1e-6;
+  }
+  function warpMark(s) { return { step: cklNoteStepKey(s), t: service.simTime, epoch: service.timelineEpoch }; }
+  function syncCklAutoSpeed(s) {
+    var was = warpAsk;
+    if (warpStay && !warpSame(warpStay, s)) warpStay = null;
+    warpAsk = null;
+    cklAutoSpeed(s, warpSame(was, s) ? was : null);
+  }
   function syncWatchFast(a, s, want, cur, idle) {
     var wn = a && a.ck.watch_notice;
     if (!wn || wn.state !== 'fixed') { wdFast.id = null; wdFast.fast = false; return; }
@@ -5514,7 +5534,7 @@
     if (wdFast.fast) cklAuto.key = null;
     if (warpNote && warpNote.reason === 'watchdog') warpNote = null;
   }
-  function syncCklAutoSpeed(s) {
+  function cklAutoSpeed(s, asked) {
     /* A BEAT (`beat_s`) IS NOT A PAUSE AND NOT A STEP CHANGE: nothing here moves while one holds the
      * clock. Without this the stopped clock dropped the latch below (`idle`), and the first broadcast
      * after the beat re-applied the step's rung over a speed the player had since chosen. */
@@ -5589,6 +5609,7 @@
       }
       return;
     }
+    if (warpStay && want > cur) return;      // "Stay at 1×": no raise for the rest of this step
     /* ---- A BRIEF-SWING DROP IS PUT BACK (TMI-2 layman pass 2026-10-14, S-2) ----
      * The service's in-loop WARP watch drops the clock to 60x on a half-second pressure or power
      * rate and reports it as a `transient` speed_snap. When that rate is gone by the next
@@ -5613,6 +5634,10 @@
         if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
       }
       return;
+    }
+    if (cur <= 1 && want > cur && !(s.true_state && s.true_state.speed_hold)) {   // the warning first; the key stays unlatched until it has run
+      if (!asked) { asked = warpMark(s); asked.until = Date.now() + WARP_ASK_MS; }
+      if (Date.now() < asked.until) { asked.want = want; warpAsk = asked; return; }
     }
     cklAuto.back = (moved && want === +a.st.moving_speed && cklAuto.over) ? cur : 0;
     cklAuto.key = key;
@@ -5656,6 +5681,7 @@
      * what the line printed on an action substep authored at 1× (pwr_heatup 3a) and would have
      * printed under the action gate above. Say what is actually true: real time now, and the rung
      * this step moves to once the player has acted. */
+    if (warpAsk && cur === 1) return lead + 'speeding up to ' + want + '×.';   // the two seconds before the walkthrough's own raise: nothing to press
     if (want === 1 && cur === 1) {
       var next = rung.speed > 1 ? rung.speed : cklStepTopRung(a.st);
       return lead + (next > 1 ? 'real time until you make this change, then ' + next + '×.' : 'at real time.');
@@ -7777,6 +7803,7 @@
      * 10× one a player would otherwise be invited to press mid-pull */
     if (st && +st.moving_speed > 0 && rung0.speed > +st.moving_speed && cklRodsMoving(s)) rung0 = cklSnapRung(+st.moving_speed);
     if (warpNote && warpNote.reason === 'hold') return;   // the clock is held; the press would refuse
+    if (warpAsk) return;   // the walkthrough is about to press it
     var bar = document.getElementById('speed');
     if (!bar) return;
     var el = rung0.speed != null ? bar.querySelector('[data-speed="' + rung0.speed + '"]') : null;
@@ -10578,22 +10605,133 @@
    * a plant rebuild -- and while the tour is up. The veil passes clicks through except its
    * button, so a paused plant can still be inspected and commanded. The 2026-08-11 removal of
    * the old full-board curtain was about a pause the plant no longer starts in; it loads running. */
-  /* THE TIME WARP FRAME (owner, 2026-12-22: "Need a way to make it clearer that time warp is on."). On while the clock is
-   * running at 600x or more, read off the service and never off the pressed button: a refused WARP runs at 60x and shows
-   * none, a pause or a drop takes it away. Called on every render and on every pause change. */
-  function syncWarpFrame() {
-    var el = $('warpFrame'); if (!el || !service) return;
-    var rate = service.running ? service.timeAcceleration : 0, on = rate >= 600;
-    txt($('warpFrameTab'), on ? 'TIME WARP' : '');   // no rate: the clock can run well below the one asked for
-    if (el.hidden === !on) return;
-    el.hidden = !on;
-    placeWarpTab();
+  /* THE TIME WARP FRAME AND TAB (owner, 2026-12-22: "it's not obvious when the plant is in time warp, especially during a walk-through"). The
+   * frame is drawn at every speed above 1× (warp_frame.js); the tab says the speed, the plant time passed since the clock left 1×, and on a
+   * walkthrough step that wants the speed, what it waits for. Everything is read off the service's own clock, never off the pressed button:
+   * a refused WARP runs at 60× and says 60×. Paused, both are gone at once. Called on every paint and on every pause change.
+   * When the clock is back at 1× only the drawing eases; the tab then says so for WARP_END_MS, with the reason if the plant stopped it. */
+  var WARP_END_MS = 4000;    // one second with the dashes going, three without
+  var warpRun = null;        // { t0, held } while the clock is above 1×
+  var warpEnd = null;        // { sec, why, until } | { said, until }
+  var warpWhy = null;        // why the plant last took the clock down (syncSpeedUI), for the message above
+  var warpSeen = { t: 0, epoch: null };
+  function warpPlantTime(sec) {
+    if (sec < 119.5) return Math.round(sec) + ' s';
+    var m = Math.round(sec / 60);
+    return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+  }
+  /* WHAT THE STEP WAITS FOR, in the open row's own words: its label's board name and target ("PRIMARY PRESSURE", "above 2200 psi") and the
+   * reading the row is graded on, in the label's unit. null for a row that is not one reading against one number (a press, a hold time, a
+   * steadiness or chart test) or whose label does not open with the board's name: then the tab says nothing about it. `ends`: the clock comes
+   * back down when this row is met, so "until" is true. */
+  var WARP_NAME = { boron_ppm: 'BORON CHEM', tavg_tref_dev_c: 'ΔREF' }, WARP_DP = { power_pct: 1, startup_rate_dpm: 2, tavg_tref_dev_c: 1 };
+  function warpWaitFor(s) {
+    var a = cklActiveStep(s), fast = a ? cklStepSpeed(s, a) : 1;
+    if (!(fast > 1) || !a.st.accs) return null;
+    var accs = a.st.accs, open = [];
+    accs.forEach(function (e, i) { if (!e.hidden && !((a.ck.accs && a.ck.accs[i]) || {}).met) open.push(i); });
+    var IL = RD.InstructorLayer;
+    function reads(e) { var id = IL && e.p ? IL.gradedInstrument(s, e.p) : null; return id ? s.instruments[id] : IL && e.p ? IL.paramValue(s, e.p) : null; }
+    function there(e) {   // already at its number and about to tick (the target box just typed): the wait is for the next row
+      var x = reads(e);
+      return typeof x === 'number' && (e.op === '>' ? x > e.v : e.op === '>=' ? x >= e.v : e.op === '<' ? x < e.v : e.op === '<=' ? x <= e.v : e.op === '~' ? Math.abs(x - e.v) <= (+e.tol || 0) : false);
+    }
+    while (open.length && there(accs[open[0]]) && !accs[open[0]].hold_s && !accs[open[0]].still_s && !accs[open[0]].mean_s) open.shift();
+    var e = accs[open[0]], pd = e && PRED_DISPLAY[e.p];
+    if (!pd || !pd.label || !/^([<>]=?|~)$/.test(e.op) || e.cmd || e.hold_s || e.still_s) return null;
+    var name = WARP_NAME[e.p] || pd.label, label = String(e.label || '');
+    if (label.indexOf(name + ' ') !== 0) return null;
+    var goal = label.slice(name.length + 1).replace(/\s*\([^)]*\)/g, '').split(/[,:;] /)[0].replace(/^still /, '');
+    var num = /[+−-]?\d[\d,]*(\.\d+)?(e\d+)?\s*(°F\/hr|°F|psi|%|ppm|MW\/min|MW|DPM|gpm)?(?!.*\d)/.exec(goal);
+    if (!num || /^on the chart/.test(goal)) return null;
+    var out = { name: name, goal: goal, now: null, ends: true };
+    if (open.length > 1) {
+      var h = open[1];
+      while (h > 0 && accs[h].cont) h--;
+      out.ends = !!accs[h].act_first || (+accs[h].wait_speed || +a.st.wait_speed || fast) < fast;
+    }
+    var u = num[3] || '', v = IL && (IL.gradedInstrument(s, e.p) || IL.isControlParam(e.p)) ? reads(e) : null;   // never a true state shown as a reading (HR1)
+    if (typeof v !== 'number' || !isFinite(v) || pd.scale || (pd.dim && unit(pd.dim) + (pd.suffix || '') !== u)) return out;
+    if (pd.dim) v = conv(v, pd.dim);
+    if (pd.sci) out.now = v > 0 ? v.toExponential(1).replace('e+', 'e') : '0';
+    else {
+      var dp = WARP_DP[e.p] || (num[1] ? num[1].length - 1 : 0), txtV = Math.abs(v).toFixed(dp), zero = +txtV === 0;
+      out.now = (v < 0 && !zero ? '−' : /\+\d/.test(goal) && !zero ? '+' : '') + txtV + (u === '%' ? ' %' : u ? ' ' + u : '');
+    }
+    return out;
+  }
+  /* The speed, as it is: the number the badge beside the speed buttons last wrote, so the page never gives two (2026-12-22). */
+  function warpRateText(rate) {
+    return _shownReq === rate && _badgeRate !== rate ? 'Running at ' + _badgeRate.toLocaleString() + '× (' + rate + '× asked)' : rate + '×';
+  }
+  function syncWarpFrame(snap) {
+    if (!service || !$('warpTab')) return;
+    var s = snap || latest, run = !!service.running, rate = service.timeAcceleration || 1, t = service.simTime, nowW = Date.now();
+    var back = warpSeen.epoch !== service.timelineEpoch || t < warpSeen.t - 1e-6;   // Rewind, Reset, a loaded save: no time "passed"
+    if (back) { warpRun = null; warpEnd = null; RD.WarpFrame.set(0); }
+    var from = back ? t : warpSeen.t;
+    warpSeen = { t: t, epoch: service.timelineEpoch };
+    if (!run) {
+      if (warpRun) warpRun.held = true;
+      warpEnd = null;
+      RD.WarpFrame.set(0); warpTab(null); return;
+    }
+    if (rate > 1) {
+      if (!warpRun) warpRun = { t0: from };
+      warpRun.held = false; warpEnd = null; warpWhy = null;
+    } else if (warpRun) {
+      if (!warpRun.held) warpEnd = { sec: t - warpRun.t0, until: nowW + WARP_END_MS };   // resumed at 1× after a pause: the pause was the end
+      warpRun = null;
+    }
+    RD.WarpFrame.set(rate);
+    if (warpEnd && warpWhy) {   // "Dropped to real time — reactor trip" -> "Reactor trip. "
+      var y = warpWhy.replace(/^.* real time — /, '').replace(/\.$/, '');
+      warpEnd.why = y.charAt(0).toUpperCase() + y.slice(1) + '. '; warpWhy = null;
+    }
+    if (warpEnd && nowW >= warpEnd.until) warpEnd = null;
+    var w = warpRun || warpAsk ? warpWaitFor(s) : null, say, forms, reads = !!w && /^reads /.test(w.goal);
+    var wait = w && 'Waiting for ' + w.name + ' ' + (reads ? 'to read ' + w.goal.slice(6) : w.goal);   // "SOURCE RANGE reads 7.0e2 or more"
+    if (warpRun) {
+      var rt = warpRateText(rate), pt = warpPlantTime(t - warpRun.t0) + ' of plant time passed';
+      forms = [rt + ' · ' + pt, rt];
+      if (w) forms.unshift(rt + ' · ' + pt + ' · ' + wait + (w.now ? ', now ' + w.now : ''), rt + ' · ' + w.name + ' ' + (w.now || w.goal));
+      say = 'Time warp ' + rate + '×';
+    } else if (warpAsk) {
+      /* MEASURED (cooldown 1, a trip at 600×): with WARP refused the step still wants 60×, so auto asks again within a second. The reason stays in front. */
+      if (warpEnd && warpEnd.why) warpAsk.why = warpEnd.why;
+      var up = (warpAsk.why || '') + 'Speeding up to ' + warpAsk.want + '×';
+      forms = [up];
+      if (w) forms.unshift(up + (w.ends ? ' until ' + w.name + (reads ? ' ' : ' is ') + w.goal : '. ' + wait));
+      say = forms[0];
+    } else if (warpEnd) {
+      if (warpEnd.said) forms = [warpEnd.said];
+      else {
+        var lead = 'Back to 1×. ' + (warpEnd.why || '');
+        forms = [lead + warpPlantTime(warpEnd.sec) + ' of plant time passed.', lead.trim(), 'Back to 1×.'];
+      }
+      say = forms[0];
+    }
+    warpTab(forms, say);
+  }
+  /* The longest form that fits over the board. Measured on a canvas, so the paint is not made to lay out. */
+  var warpCtx = null, warpBox = { w: 0 };
+  function warpTab(forms, say) {
+    var el = $('warpTab'), ask = !!(forms && warpAsk);
+    if (el.hidden === !!forms) { el.hidden = !forms; if (forms) placeWarpTab(); }
+    if (el.lastChild.hidden === ask) el.lastChild.hidden = !ask;
+    txt($('warpSay'), say || '');
+    if (!forms) return;
+    if (!warpCtx) { warpCtx = document.createElement('canvas').getContext('2d'); warpCtx.font = '700 12px ' + getComputedStyle(el).fontFamily; }
+    var room = warpBox.w - 34 - (ask ? warpCtx.measureText('Stay at 1×').width + 28 : 0), pick = forms[forms.length - 1];
+    for (var i = 0; i < forms.length; i++) if (warpCtx.measureText(forms[i]).width * 1.03 <= room) { pick = forms[i]; break; }
+    txt($('warpTabText'), pick);
   }
   /* Centred over the board; the board's ResizeObserver (updatePausedVeil) calls it again when the board moves. */
   function placeWarpTab() {
-    if ($('warpFrame').hidden) return;
+    if ($('warpTab').hidden) return;
     var r = $('viewArea').getBoundingClientRect();
-    $('warpFrameTab').style.left = Math.round(r.left + r.width / 2 - 5) + 'px';
+    warpBox = { w: r.width };
+    $('warpTab').style.left = Math.round(r.left + r.width / 2) + 'px';
   }
   function updatePausedVeil() {
     syncWarpFrame();
@@ -12153,6 +12291,13 @@
       cklAuto.over = cklAutoKey(latest);
       cmd({ action: 'set_speed', value: +b.getAttribute('data-speed') });
     });
+    $('warpStay').addEventListener('click', function () {
+      if (!warpAsk || !latest) return;
+      warpAsk = null; warpStay = warpMark(latest);
+      wdFast.fast = false;   // the "Fixed" line must not say the clock is back at the step's speed
+      warpEnd = { said: 'Staying at 1× for this step.', until: Date.now() + 2000 };
+      render(latest);
+    });
     // "Walkthrough sets time warp" (#807 item 7) — a UI preference only, never routed through
     // cmd()/handleCommand: it decides whether THIS BROWSER'S walkthrough pacing is allowed to
     // touch the speed bar at all, which is not a plant act and has no SOE/telemetry business
@@ -12163,7 +12308,7 @@
       saveCklAutoWarpPref(cklAutoWarpOn);
       // back ON = the walkthrough may pace THIS step again: forget the stale latch and any
       // override of it, or the step's rung would wait for the next step to apply
-      if (cklAutoWarpOn) { cklAuto.key = null; cklAuto.over = null; }
+      if (cklAutoWarpOn) { cklAuto.key = null; cklAuto.over = null; warpStay = null; }
     });
     // Settings: Units only under Display (#277 removed Values / Terminology /
     // Physics Overlay). RBMK/BWR All-view Instruments/True/Both still lives on

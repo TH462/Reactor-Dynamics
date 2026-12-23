@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Reactor⚛️Dynamics — Control Room</title>
   <link rel="stylesheet" href="shell.css">
+  <link rel="stylesheet" href="warp_frame.css">
   <link rel="stylesheet" href="diagram/board/pwr_board.css">
   <link rel="stylesheet" href="diagram/board/pwr_simple_board.css">
   <!-- No analytics tag here, deliberately. The Vercel beacons were removed when the site
@@ -13,8 +14,12 @@
        rather than a swap — and why the control room now loads nothing it does not use. -->
 </head>
 <body>
-  <!-- TIME WARP frame (owner, 2026-12-22: "Need a way to make it clearer that time warp is on."). app.js syncWarpFrame. -->
-  <div class="warp-frame" id="warpFrame" hidden><span class="warp-frame-tab" id="warpFrameTab" role="status"></span></div>
+  <!-- TIME WARP (owner, 2026-12-22: "it's not obvious when the plant is in time warp, especially during a walk-through"). The dashed frame
+       (warp_frame.js) and the tab over the board (app.js syncWarpFrame). The tab's readings change ten times a second, so a screen reader is
+       told through #warpSay, only when the speed changes. -->
+  <div class="warp-frame" id="warpFrame" aria-hidden="true" hidden><i class="wf-t"></i><i class="wf-r"></i><i class="wf-b"></i><i class="wf-l"></i></div>
+  <div class="warp-tab" id="warpTab" hidden><span id="warpTabText" aria-hidden="true"></span><button type="button" id="warpStay" hidden>Stay at 1×</button></div>
+  <span class="warp-say" id="warpSay" role="status"></span>
   <div class="app">
     <!-- ============================ LEFT: PLANT-CONTROL AREA ================ -->
     <div class="plant-area">
@@ -831,6 +836,7 @@
   <!-- Frame-time instrumentation (RD.Perf). Before app.js: render() samples through it
        from the first broadcast, and it must never be the thing that is missing. -->
   <script src="perf.js"></script>
+  <script src="warp_frame.js"></script>
   <!-- TEST-BUILD marker, same contract as the site pages: html[data-channel] drives
        .logo-test in shell.css. The control room is where a tester actually spends the
        session, so the site's banner alone would leave the distinction behind at the

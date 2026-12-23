@@ -1,0 +1,61 @@
+/* warp_frame.js: the time warp frame (owner, 2026-12-22: "What if we made the white frame change depending on the speed
+ * of the time warp like it could be dashed and the dashes could get bigger and move faster the faster the time warp is
+ * going"; then "could you make them gray so that they don't distract quite as much?").
+ *
+ * Four strips of dashes round the page, clockwise. CSS moves them (transform only), so nothing runs per frame here;
+ * on a slow machine they stand still, along the top edge only (warp_frame.css).
+ *   RD.WarpFrame.set(rate)   above 1: draw that speed. 1: slow, shorten and go, over EASE_MS. 0: off at once (paused, rewound).
+ * It only draws. The clock has already changed when this is called; the shell and the arcade page both call it. */
+(function (g) {
+  'use strict';
+  var RD = g.RD = g.RD || {};
+  /* speed -> [thickness, dash, period (px), seconds a period]: the owner-approved values */
+  var LEVELS = { 5: [3, 14, 36, 1.8], 10: [3, 18, 42, 1.3], 60: [4, 36, 64, 1.0], 600: [6, 72, 112, 0.86], 3600: [7, 130, 180, 0.69] };
+  var REST = [3, 8, 36, 3];          // the last thing drawn on the way out, slower and shorter than 5x
+  var STEPS = [5, 10, 60, 600, 3600], EASE_MS = 1000, FADE_MS = 250;
+  var el = null, now = 0, easing = false, timers = [];
+  function host() {
+    if (el) return el;
+    el = document.getElementById('warpFrame');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'warpFrame'; el.className = 'warp-frame'; el.hidden = true;
+      el.setAttribute('aria-hidden', 'true');
+      el.innerHTML = '<i class="wf-t"></i><i class="wf-r"></i><i class="wf-b"></i><i class="wf-l"></i>';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function step(rate) {              // the drawn step at or below this speed
+    var s = STEPS[0];
+    STEPS.forEach(function (v) { if (v <= rate) s = v; });
+    return s;
+  }
+  function put(L) {
+    [].forEach.call(el.children, function (i) {
+      ['--wf-w', '--wf-d', '--wf-p'].forEach(function (k, n) { i.style.setProperty(k, L[n] + 'px'); });
+      i.style.setProperty('--wf-s', L[3] + 's');
+    });
+  }
+  function stop() { timers.forEach(clearTimeout); timers = []; easing = false; el.classList.remove('wf-out'); }
+  function off() { stop(); now = 0; el.hidden = true; }
+  function ease() {
+    var down = STEPS.filter(function (v) { return v < now; }).reverse().map(function (v) { return LEVELS[v]; });
+    down.push(REST);
+    easing = true;
+    down.forEach(function (L, i) { timers.push(setTimeout(function () { put(L); }, i * EASE_MS / down.length)); });
+    timers.push(setTimeout(function () { el.classList.add('wf-out'); }, EASE_MS - FADE_MS));
+    timers.push(setTimeout(off, EASE_MS));
+  }
+  RD.WarpFrame = {
+    LEVELS: LEVELS,
+    set: function (rate) {
+      host();
+      el.classList.toggle('wf-still', !!(g.StdPipe && g.StdPipe.flowMode && g.StdPipe.flowMode() === 'paint'));   // a slow machine: warp_frame.css
+      if (!(rate > 0)) { if (now) off(); return; }
+      if (rate <= 1) { if (now && !easing) ease(); return; }
+      var s = step(rate);
+      if (s === now && !easing) return;
+      stop(); now = s; put(LEVELS[s]); el.hidden = false;
+    }
+  };
+})(window);

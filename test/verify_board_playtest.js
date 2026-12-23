@@ -26,9 +26,9 @@ var INJECTS = {
   label:  { file: W, from: '    imsgt8z606k: 1,', to: '' },
   twin:   { file: W, from: '    imrr1hecwq7: 1,', to: '', also: ['    bdSgPress: function (s)', '    imrr1hecwq7: function (s) { return dT(satTempC(IN(s).steam_pressure)); },\n    bdSgPress: function (s)'] },
   crowd:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'x: brx + 5, y: brY100 + 23.5', to: 'x: brx + 12, y: brY100 + 6' },
-  button: { file: A, from: 'rate = service.running ? service.timeAcceleration : 0', to: 'rate = window.__pressed || 0' },
-  sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
-  cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
+  button: { file: A, from: 'run = !!service.running, rate = service.timeAcceleration || 1,', to: 'run = !!service.running, rate = window.__pressed || 1,' },
+  sticky: { file: '/ui/warp_frame.js', from: 'if (rate <= 1) { if (now && !easing) ease(); return; }', to: 'if (rate <= 1) return;' },
+  cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 60px; line-height: 60px;\n  background: #8393a0' },
   hwmap:    { file: CD, from: 'var levelY = levelYOf(level);', to: 'var levelY = 354 - (level / 100) * 150;' },
   hwtruth:  { file: W, from: 'hotwellLevel: IN(s).hotwell_level,', to: 'hotwellLevel: s.true_state.hotwell_level_pct,' },
   hwband:   { file: W, from: "normLo: liveAlarmSp('hotwell_lvl_lo')", to: 'normLo: 40' },
@@ -37,7 +37,7 @@ var INJECTS = {
   hwarcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'hotwellLevel: 50,', to: 'hotwellLevel: 50, normLo: 43.75, normHi: 58.33,' },
   wlabel:   { file: W, from: "text: 'WATER TEMP'", to: "text: ''" },
   wbox:     { file: W, from: 'ims3v42jghn: { props: { top: 753 } }', to: 'ims3v42jghn: { props: { top: 740 } }' },
-  simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 20px; line-height: 20px;' }
+  simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 20px; line-height: 20px;\n  background: #8393a0' }
 };
 var J = INJ ? INJECTS[INJ] : null;
 if (INJ && (!J || fs.readFileSync(path.join(ROOT, J.file), 'utf8').indexOf(J.from) < 0)) { console.error('--inject=' + INJ + ': unknown, or its anchor is gone. Re-point it.'); process.exit(2); }
@@ -98,15 +98,15 @@ var TOOLKIT = function () {
       return out;
     },
     frame: function () {
-      var f = document.getElementById('warpFrame'), t = document.getElementById('warpFrameTab'), s = window.__p.svc(), hit = [];
-      var r = t.getBoundingClientRect(), cs = getComputedStyle(f), on = cs.display !== 'none';
+      var f = document.getElementById('warpFrame'), t = document.getElementById('warpTab'), s = window.__p.svc(), hit = [];
+      var r = t.getBoundingClientRect(), cs = getComputedStyle(f), on = cs.display !== 'none', strip = f.querySelector('.wf-t'), bw = strip.getBoundingClientRect().height;
       if (on) [].forEach.call(document.querySelectorAll('[data-item], button, input, .alarm-tile, #clock, #ffRate'), function (e) {
-        var q = e.getBoundingClientRect(), bw = parseFloat(cs.borderTopWidth); if (!q.width || !q.height) return;
+        var q = e.getBoundingClientRect(); if (!q.width || !q.height || e.closest('#warpTab')) return;
         if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) hit.push('tab/' + (e.getAttribute('data-item') || e.id || e.className));
         if (q.left < bw - 0.5 || q.top < bw - 0.5 || q.right > innerWidth - bw + 0.5 || q.bottom > innerHeight - bw + 0.5) hit.push('edge/' + (e.getAttribute('data-item') || e.id || e.className));
       });
-      return { on: on, text: t.textContent, rate: s.timeAcceleration, running: s.running, hit: hit, anim: cs.animationName + '/' + getComputedStyle(t).animationName,
-        pe: cs.pointerEvents, w: parseFloat(cs.borderTopWidth), wide: f.getBoundingClientRect().width === innerWidth };
+      return { on: on, text: document.getElementById('warpTabText').textContent, rate: s.timeAcceleration, running: s.running, hit: hit, anim: cs.animationName + '/' + getComputedStyle(strip).animationName,
+        pe: cs.pointerEvents, w: bw, wide: f.getBoundingClientRect().width === innerWidth };
     }
   };
 };
@@ -258,9 +258,10 @@ function gradeHotwell(at, h, full) {
         return page.evaluate(function () { return window.__p.frame(); });
       }
       var f60 = await press(60), f600 = await press(600), f3600 = await press(3600);
-      ck(at + 'no frame at 60x; at 600x and 3600x a frame round the page and a tab that reads TIME WARP, with no rate',
-        !f60.on && f60.rate === 60 && f600.on && f600.rate === 600 && f600.text === 'TIME WARP' && f3600.on && f3600.text === 'TIME WARP' && f600.wide && f600.w >= 4, JSON.stringify([f60.on, f600.text, f3600.text]));
-      ck(at + 'it covers no reading, control or alarm, takes no clicks and does not move', f600.hit.length === 0 && f600.pe === 'none' && f600.anim === 'none/none', JSON.stringify([f600.hit.slice(0, 4), f600.pe, f600.anim]));
+      /* the look and the walkthrough's warning are verify_warp_frame.js's; here: the frame follows the clock (OWNER, 2026-12-22: at every speed above 1x) */
+      ck(at + 'a frame round the page at 60x, thicker at 600x and 3600x, and a tab that names the speed',
+        f60.on && f60.rate === 60 && f60.w === 4 && f600.on && f600.rate === 600 && f600.w === 6 && f3600.on && f3600.w === 7 && f600.wide && /^(60×|Running at [\d,]+× \(60× asked\))/.test(f60.text) && /600×/.test(f600.text) && /3600×/.test(f3600.text), JSON.stringify([f60.w, f60.text, f600.text, f3600.text]));
+      ck(at + 'it covers no reading, control or alarm, takes no clicks and, under reduced motion, does not move', f600.hit.length === 0 && f600.pe === 'none' && f600.anim === 'none/none', JSON.stringify([f600.hit.slice(0, 4), f600.pe, f600.anim]));
       await page.click('#playBtn'); await page.waitForTimeout(300);
       var fP = await page.evaluate(function () { return window.__p.frame(); });
       ck(at + 'a pause takes it away', !fP.running && !fP.on, JSON.stringify(fP));
@@ -270,7 +271,7 @@ function gradeHotwell(at, h, full) {
        * painted frame after it. */
       var drop = await page.evaluate(function () {
         return new Promise(function (res) {
-          var s = window.__p.svc(), t0 = performance.now(), was = !document.getElementById('warpFrame').hidden;
+          var s = window.__p.svc(), t0 = performance.now(), was = window.__p.frame().w === 6;
           s.handleCommand({ action: 'inject_failure', failure_id: 'rcp_trip' });
           (function poll() {
             if (s.timeAcceleration < 600) { requestAnimationFrame(function () { requestAnimationFrame(function () { res({ was: was, rate: s.timeAcceleration, frame: window.__p.frame() }); }); }); return; }
@@ -279,12 +280,12 @@ function gradeHotwell(at, h, full) {
           })();
         });
       });
-      ck(at + 'a WARP drop on a plant event takes it away within two painted frames', f2.on && drop.was && !drop.timeout && drop.rate < 600 && !drop.frame.on, JSON.stringify(drop));
+      ck(at + 'a WARP drop on a plant event takes the 600x frame away within two painted frames', f2.on && drop.was && !drop.timeout && drop.rate < 600 && drop.frame.w < 6, JSON.stringify(drop));
       /* refused: the button is pressed, the clock is not in WARP */
       await page.evaluate(function () { window.__p.svc().handleCommand({ action: 'scram' }); }); await page.waitForTimeout(700);
       await page.evaluate(function () { var s = window.__p.svc(); s._warpBlocked = function () { return 'plant in transient'; }; });
       var fR = await press(600);
-      ck(at + 'WARP pressed and refused: the clock is not at 600x and there is no frame', fR.rate < 600 && !fR.on, JSON.stringify([fR.rate, fR.on, fR.text]));
+      ck(at + 'WARP pressed and refused: the clock runs at 60x and the frame and tab say 60x', fR.rate === 60 && fR.w === 4 && /^(60×|Running at [\d,]+× \(60× asked\))/.test(fR.text), JSON.stringify([fR.rate, fR.on, fR.text]));
       ck(at + 'no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));
       await ctx.close();
 
@@ -294,7 +295,7 @@ function gradeHotwell(at, h, full) {
       if (await p2.isVisible('#missionOverlay')) await p2.click('#missionClose');
       await p2.evaluate(function () { document.querySelector('#speed [data-speed="600"]').click(); }); await p2.waitForTimeout(700);
       var sb = await p2.evaluate(function () {
-        var t = document.getElementById('warpFrameTab'), r = t.getBoundingClientRect(), hit = [], n, near = 1e9;
+        var t = document.getElementById('warpTab'), r = t.getBoundingClientRect(), hit = [], n, near = 1e9;
         function test(q, name) {
           if (!q.width || !q.height || q.left >= r.right || q.right <= r.left) return;
           near = Math.min(near, q.top); if (q.top < r.bottom && q.bottom > r.top) hit.push(name + ' ' + q.top.toFixed(1));
@@ -302,9 +303,9 @@ function gradeHotwell(at, h, full) {
         [].forEach.call(document.querySelectorAll('.sbd-tile, #viewArea button, #viewArea input'), function (e) { test(e.getBoundingClientRect(), e.className || e.id); });
         var w = document.createTreeWalker(document.getElementById('viewArea'), NodeFilter.SHOW_TEXT);
         while ((n = w.nextNode())) { if (!n.data.trim()) continue; var g = document.createRange(); g.selectNodeContents(n); test(g.getBoundingClientRect(), n.data.trim()); }
-        return { on: !document.getElementById('warpFrame').hidden, text: t.textContent, bottom: r.bottom, near: near, hit: hit, tiles: document.querySelectorAll('.sbd-tile').length };
+        return { on: !document.getElementById('warpFrame').hidden, text: document.getElementById('warpTabText').textContent, bottom: r.bottom, near: near, hit: hit, tiles: document.querySelectorAll('.sbd-tile').length };
       });
-      ck(at + 'Simplified board: the tab shows at 600x and covers no tile or word', sb.on && sb.text === 'TIME WARP' && sb.tiles > 3 && sb.near < 100 && sb.hit.length === 0, JSON.stringify(sb));
+      ck(at + 'Simplified board: the tab shows at 600x and covers no tile or word', sb.on && /600×/.test(sb.text) && sb.tiles > 3 && sb.near < 100 && sb.hit.length === 0, JSON.stringify(sb));
       await p2.evaluate(TOOLKIT); await p2.evaluate(function () { var s = window.__p.svc(); s.pause ? s.pause() : s.stop(); }); await p2.waitForTimeout(300);
       gradeHotwell(at + 'Simplified board: ', await p2.evaluate(function () { return window.__p.hotwell(RD.PwrSimpleBoard); }), false);
       await cx2.close();

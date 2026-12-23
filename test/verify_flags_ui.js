@@ -44,6 +44,9 @@ function ck(name, ok, detail) {
  * walkthrough ON THE PLANT AS IT SAT, so they now press the Manual's Procedures (live)
  * "Walkthrough" button, the player route with exactly those semantics (no reset). Idempotent:
  * an already-open manual just re-selects the page. */
+/* The walkthrough warns for two real seconds at 1x before it raises the clock (verify_warp_frame.js owns the warning; owner, 2026-12-22):
+ * a reading of the raised speed is taken after it. */
+var WARNED = 3800;
 async function openManualProcs(page) {
   var open = await page.evaluate(function () { var o = document.getElementById('manualOverlay'); return !!o && !o.hidden; });
   if (!open) await page.click('#manualBtn', { timeout: 4000 });
@@ -534,7 +537,7 @@ function pinChannel(ch) {
       };
       return true;
     }, ws.idx);
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     wsGot = await b.page.evaluate(function () {
       return { accel: globalThis.RD.__dev.service().timeAcceleration,
                rung: (document.querySelector('#speed .ckl-speed-rung') || {}).getAttribute
@@ -577,7 +580,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_probe"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var pace = await b.page.evaluate(function () {
     return { accel: globalThis.RD.__dev.service().timeAcceleration,
              rung: (document.querySelector('#speed .ckl-speed-rung') || {}).getAttribute
@@ -609,7 +612,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_fallback"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var fb = await b.page.evaluate(function () {
     return { accel: globalThis.RD.__dev.service().timeAcceleration,
              rung: (document.querySelector('#speed .ckl-speed-rung') || {}).getAttribute
@@ -644,7 +647,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_legacy"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var lg0 = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   await b.page.evaluate(function () {
     var btn = document.querySelector('#speed [data-speed="1"]'); if (btn) btn.click();
@@ -655,7 +658,7 @@ function pinChannel(ch) {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
   });
-  await b.page.waitForTimeout(2000);
+  await b.page.waitForTimeout(WARNED);
   var ov1 = await b.page.evaluate(function () {
     var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
     return { accel: svc.timeAcceleration, met0: !!(c.accsState && c.accsState[0] && c.accsState[0].met) };
@@ -689,7 +692,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_rowrung"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var rr0 = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   await b.page.evaluate(function () {
     var btn = document.querySelector('#speed [data-speed="5"]'); if (btn) btn.click();
@@ -700,13 +703,13 @@ function pinChannel(ch) {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
   });
-  await b.page.waitForTimeout(2000);
+  await b.page.waitForTimeout(WARNED);
   var rr2 = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   await b.page.evaluate(function () {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     if (c.accsState && c.accsState[1]) c.accsState[1].met = true;
   });
-  await b.page.waitForTimeout(2000);
+  await b.page.waitForTimeout(WARNED);
   var rr3 = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   ck('dev (pwr2): on a step with a per-row rung, a row without one ticking keeps the player\'s override; the rung row still acts',
     rr0 === 10 && rr1 === 5 && rr2 === 5 && rr3 === 1,
@@ -811,7 +814,7 @@ function pinChannel(ch) {
   await b.page.click('#manualContent [data-checklist="zz_pace_action"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
   await b.page.evaluate(function () { globalThis.RD.__dev.service().attentionStops = false; });
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var pa1 = await paceRead();
   ck('dev (pwr2): a step whose action is a command opens at 1×, not on the rung of its wait (S-1)',
     pa1.accel === 1 && /real time until you make this change, then 60×/.test(pa1.info) && !/fast-forwarding at 1×/.test(pa1.info),
@@ -832,7 +835,7 @@ function pinChannel(ch) {
   await b.page.evaluate(function () {
     globalThis.RD.__dev.service().handleCommand({ action: 'set_pressure_setpoint', mpa: 15.41 });
   });
-  await b.page.waitForTimeout(2000);
+  await b.page.waitForTimeout(WARNED);
   var pa3b = await paceRead();
   ck('dev (pwr2): once the command of the step lands the clock takes the rung of the wait (S-1)',
     pa3b.accel === 60, 'clock ' + pa3b.accel + '× 2 s after the command');
@@ -875,7 +878,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_wfirst"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var pw1 = await paceRead();
   ck('dev (pwr2): a wait_first step is paced from entry (the opt-out)', pw1.accel === 60, 'clock ' + pw1.accel + '×');
   await b.ctx.close();
@@ -902,7 +905,7 @@ function pinChannel(ch) {
     await openManualProcs(b.page).catch(function () {});
     await b.page.click('#manualContent [data-checklist="zz_pace_watch"]', { timeout: 4000 }).catch(function () {});
     await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-    await b.page.waitForTimeout(1800);
+    await b.page.waitForTimeout(WARNED);
     var r = await paceRead();
     await b.ctx.close();
     return r;
@@ -935,7 +938,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_down"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var pdA = await paceRead();
   await b.page.evaluate(function () {
     var c = globalThis.RD.__dev.service().instructor.checklist;
@@ -968,7 +971,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_wd"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var wdA = await paceRead();
   /* recovered: the layer's own "fixed" notice, words from the real `watchParts` (the clause itself is the UI's call) */
   await b.page.evaluate(function () {
@@ -976,7 +979,7 @@ function pinChannel(ch) {
     ins._watchNotice = function () { return { id: 'zz.w', state: 'fixed', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [],
       text: IL.watchParts({ id: 'zz.w', kind: 'fixable', say: {} }, { state: 'fixed', resume_step: 1 }) }; };
   });
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var wdB = await paceRead();
   var wdBTxt = await b.page.evaluate(function () { var e = document.querySelector('[data-wd]'); return e ? e.textContent : ''; });
   await b.ctx.close();
@@ -997,7 +1000,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_wd"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var wdC = await paceRead();
   var wdCTxt = await b.page.evaluate(function () { var e = document.querySelector('[data-wd]'); return e ? e.textContent : ''; });
   await b.ctx.close();
@@ -1033,7 +1036,7 @@ function pinChannel(ch) {
     await openManualProcs(bb.page).catch(function () {});
     await bb.page.click('#manualContent [data-checklist="zz_pace_wr"]', { timeout: 4000 }).catch(function () {});
     await bb.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-    await bb.page.waitForTimeout(1800);
+    await bb.page.waitForTimeout(WARNED);
     var r0 = await paceRead();                       // the step-entry raise has latched at 60x
     if (mode === 'off') await bb.page.evaluate(function () { var x = document.getElementById('cklWarpPrefBox'); x.checked = false; x.dispatchEvent(new Event('change', { bubbles: true })); });
     await bb.page.evaluate(function () {
@@ -1050,7 +1053,7 @@ function pinChannel(ch) {
       ins._watchNotice = function () { return { id: 'zz.w', state: 'fixed', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [],
         text: IL.watchParts({ id: 'zz.w', kind: 'fixable', say: {} }, { state: 'fixed', resume_step: 1 }) }; };
     });
-    await bb.page.waitForTimeout(2500);
+    await bb.page.waitForTimeout(WARNED);
     var r3 = await paceRead();
     var txt = await bb.page.evaluate(function () { var e = document.querySelector('[data-wd]'); return e ? e.textContent : ''; });
     await bb.ctx.close();
@@ -1133,7 +1136,7 @@ function pinChannel(ch) {
       var c = svc.instructor.checklist;
       c.idx = 4; c.stepAt = null; c.awaitingAck = false; c.accsState = null; c.predBags = null; c.cmdSeen = false;
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     /* PHASE 0 (layman pass 4, S-1): 5a is "hold WITHDRAW" — the ACTION is the press, the 5× is
      * for the wait it starts. Until the step's `cmd` family (rod_nudge) has been seen the clock
      * stays 1×; the runtime's own latch (`cmdSeen`) is then set the way the instructor sets it
@@ -1141,7 +1144,7 @@ function pinChannel(ch) {
      * read 5× on entry, which pinned the S-1 defect; phases 1-2 still pass on the pre-fix build. */
     sub.z = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
     await b.page.evaluate(function () { globalThis.RD.__dev.service().instructor.checklist.cmdSeen = true; });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     sub.a = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       return { accel: svc.timeAcceleration, idx: c.idx,
@@ -1151,7 +1154,7 @@ function pinChannel(ch) {
       var c = globalThis.RD.__dev.service().instructor.checklist;
       if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     sub.b = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       return { accel: svc.timeAcceleration, idx: c.idx,
@@ -1190,13 +1193,13 @@ function pinChannel(ch) {
       c.cmdSeen = false; c.cmdSeenHead = -1;
       svc.handleCommand({ action: 'rod_stop', group_id: 'control' });   // 9a's press
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     s9.a = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       if (c.accsState && c.accsState[0]) c.accsState[0].met = true;      // 9a done: 9b is active
       return { accel: svc.timeAcceleration, idx: c.idx, head: c.cmdSeenHead };
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     s9.b = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       return { accel: svc.timeAcceleration, idx: c.idx, head: c.cmdSeenHead,
@@ -1205,7 +1208,7 @@ function pinChannel(ch) {
     await b.page.evaluate(function () {
       globalThis.RD.__dev.service().handleCommand({ action: 'rod_stop', group_id: 'control' });   // 9b's first tap
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     s9.c = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       /* 9b's HEAD INDEX, read off the pool: it was 3 until #807 item 10 took the settle row out of 9
