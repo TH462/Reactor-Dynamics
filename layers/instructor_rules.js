@@ -1,6 +1,7 @@
 /* instructor_rules.js — the Instructor's rule evaluator (owner, 2026-12-19: "I never intended it to be ai I meant the complex logic tree").
  * PURE: no DOM, no clock, no command, no service. `step(rules, state, snapshot, ctx)` returns { state, message }; `state` is plain JSON.
- * The rules are data (scenarios/pwr_instructor_rules.js). NOT WIRED to the simulator yet: no page loads this file.
+ * The rules are data (scenarios/pwr_instructor_rules.js). layers/instructor_layer.js (`_rulesTick`) calls it once per plant-second of a running walkthrough,
+ * only while the page's preview flag `instructor_rules` is on.
  *
  * INSTRUMENTS ONLY (Hard Rule 1; the approved teaching plan: "Use a value the player's instruments do not show" is forbidden).
  * READ below takes instruments, switch and lamp positions, and trip blocks. It never touches `snapshot.true_state`, and a reading that
@@ -57,6 +58,8 @@
     TANKS_EMPTYING: I('accumulators_discharging'), ACC_OPEN: I('accum_valve_open'), TURBINE_TRIP: I('turbine_tripped'), SCRAMMED: I('rps_scrammed'),
     RHR_ALIGN: I('rhr_valve_open'), GOVERNOR: I('governor_valve'),
     HEATER_AUTO: C('heater_auto'), HEATER_ON: function (s) { var a = C('heater_auto')(s), d = C('heater_demand_pct')(s); return a == null ? null : a > 0 || d > 0 ? 1 : 0; },   // OFF is dark
+    /* the cold plant starts with its heaters holding at 8.9 % by hand, against the pressurizer's own heat loss: that is no mistake */
+    HEATER_HIGH: function (s) { var a = C('heater_auto')(s), d = C('heater_demand_pct')(s); return a == null ? null : a > 0 || d > 15 ? 1 : 0; },
     SPRAY_AUTO: C('spray_auto'), FEED_ASKED: C('feed_asked_pct'),
     LETDOWN_SHUT: function (s) { var o = C('letdown_open')(s), i = C('letdown_isolated')(s); return o == null ? null : o < 1 || i > 0 ? 1 : 0; },
     /* second readings, for a rule that must not trust one gauge: T-HOT and T-COLD on the diagram, and how far the water is from boiling by
