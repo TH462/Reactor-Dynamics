@@ -15,7 +15,7 @@
   /* the top row of readings is never dimmed */
   var TOP = ['imrzl4b7g9m', 'ims2immk7ks', 'ims2immxl2s', 'ims2immsvn6', 'ims2immon9z', 'ims2imn1nny'];
   var LOOP1 = ['reactorVessel', 'steamGenerator', 'imrobpq4a70', 'imrr4fnxhlc', 'imrr4g29a7c', 'ims2kt7fu64', 'ims2k3q7ehq',
-    'ims2k1rhzh3', 'ims3yt5oyp8', 'ims3x2n4o2p'].concat(TOP);
+    'ims2k1rhzh3', 'ims3yt5oyp8', 'bdSprayTee', 'ims3x2n4o2p'].concat(TOP);
   /* drawn over the rod drives, so the vessel's art would light them */
   var OVER_VESSEL = ['ims2hnpzc1t', 'imrpk4pjcpd', 'ims15i4eyhf', 'ims2hnyt0jk', 'imrpnzfsfcx', 'bdCtmtLbl', 'bdCtmtPress'];
   var LOOP2 = ['steamGenerator', 'imsgu622dld', 'imrpp99kx2y', 'imsgu024ehh', 'imrr45syy4v', 'imsgupfprkp', 'turbineGenerator',
@@ -34,7 +34,7 @@
         ask: 'The reactor heats the water that flows through it. Click the pipe where the water comes out.',
         scope: LOOP1, omit: OVER_VESSEL,
         targets: [{ id: 'hot', label: 'Upper pipe, {thot} °F', rect: [697, 503, 180, 42], items: ['imrr4fnxhlc', 'ims2kt7fu64'] },
-                  { id: 'cold', label: 'Lower pipe, {tcold} °F', rect: [697, 546, 230, 41], items: ['imrr4g29a7c', 'ims3x2n4o2p', 'ims3yt5oyp8', 'ims2k1rhzh3'] }],
+                  { id: 'cold', label: 'Lower pipe, {tcold} °F', rect: [697, 546, 230, 41], items: ['imrr4g29a7c', 'ims3x2n4o2p', 'ims3yt5oyp8', 'bdSprayTee', 'ims2k1rhzh3'] }],
         right: ['hot'],
         yes: 'It leaves at {thot} °F, heats the steam generator and comes back at {tcold} °F. This is loop one.',
         no: { cold: 'That pipe reads {tcold} °F. Water comes out hotter than it went in. Click the other pipe.' },

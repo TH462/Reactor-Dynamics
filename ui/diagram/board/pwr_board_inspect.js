@@ -494,11 +494,14 @@
       'Where the accumulators discharge into the cold leg.',
       'Dry unless the accumulators are actually injecting — which happens on its own when cold-leg ' +
       'pressure falls below the check-valve setpoint. Nothing on the board commands it.', CI, '11.1'),
-    ims3yt5oyp8: e('Cold Leg Cross — spray and Emergency Core Cooling System (ECCS)',
-      'The cold-leg junction that feeds pressurizer spray and takes ECCS injection.',
-      'Two independent branches on one fitting: spray flows out to the pressurizer only when the ' +
-      'spray valve is cracked, and ECCS flows in only when the pump is actually injecting. Each ' +
-      'branch animates on its own system, so the board cannot imply injection that is not happening.', CI, '5.3'),
+    ims3yt5oyp8: e('Cold Leg — Emergency Core Cooling System (ECCS) connection',
+      'Where the ECCS pump injects into the cold leg.',
+      'The branch moves only while the pump is actually injecting. Standing water in it means the ' +
+      'pump is off, or the loop pressure is above what the pump can push against.', CI, '11.1'),
+    bdSprayTee: e('Cold Leg — pressurizer spray connection',
+      'Where the pressurizer spray line leaves the cold leg.',
+      'Spray water is the coldest water in the loop, which is why it condenses steam in the ' +
+      'pressurizer and lowers the pressure. The branch moves only while the spray valve is open.', CI, '5.3'),
 
     // ------------------------------------------------------------------- CVCS
     ims3l6k3mb0: e('Chemical and Volume Control System (CVCS) and Safety Injection Panel',

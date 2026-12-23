@@ -32,6 +32,17 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc31] — 2026-12-23
 
+- **The pressurizer spray pipe runs straight down to its own place on the cold leg** (#972, owner, 2026-12-23): it jogged left and met the leg opposite the
+  ECCS pipe, so the two read as one pipe passing under it. The ECCS keeps its joint, now a plain tee, 20 px away. The arcade board's spray pipe is straight too.
+- **The strip chart draws the plant's indications** (#972, owner, 2026-12-23): in Learning mode it drew the physics. Physics now stands only where the plant has
+  no instrument (reactivity, decay heat, coolant inventory), or where you pick it. An indicated line is averaged over 6 plant-seconds (3 before) and at
+  least 60 samples, and keeps the edge of a trip or a valve. At steady full power it wanders over 2 to 7 % of its lane in the
+  5 and 30 minute windows (physics 1 to 5 %); in the 1 minute window Tavg reaches 14 %. The number beside it is the one the board shows.
+  On the arcade board the hot leg reading moved left of the spray pipe, which ran through its digits.
+- **No shaded area round a steady strip chart line** (#972, owner, 2026-12-23): it was sensor noise. Shading now marks only a swing the line hides, such as a
+  pressure spike or a relief lift between two points at 600×.
+- **The steam generator walkthrough's three level steps draw both SG Level lines** (#972): the gauge solid, the true level dashed, as their notes say.
+
 - **Pipes match the machines** (#972, owner, 2026-12-23): steel walls lit from the upper left, shaded water, real bends in place of sharp corners, weld lines at
   bends and tees, and tees whose mouths flare into the main pipe.
 - **Moving water has the reactor's look everywhere** (#972): thin streaks in the water's own color replace the dark dashes in the pipes, tees, valves, pump

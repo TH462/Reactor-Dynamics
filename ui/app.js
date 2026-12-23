@@ -49,10 +49,8 @@
     windowAuto: true,       // QW3: until the player clicks a rung, the shown window fits the data (chartWindowEff)
     series: {},             // per-plant; defaults set on plant load — "is it plotted at all"
     /* WHICH SIDE(S) each plotted channel traces (#454): id -> 'ind' | 'phys' | 'both'.
-     * ABSENT MEANS "follow the global Learning/Realistic rule", which is why this starts
-     * empty and is never pre-filled — a pre-filled map would freeze every channel against
-     * the diagMode that happened to be set when the plant loaded, and the Settings switch
-     * would then appear to do nothing. See sideOf().
+     * ABSENT MEANS the default: the instrument or the control position where there is one,
+     * physics where there is not. See sideOf().
      *
      * Deliberately NOT persisted, unlike the panel state: it would save the SIDES of channel
      * selections that are themselves forgotten on reload. Reset wherever `series` is. */
@@ -167,6 +165,7 @@
   var CHART_RECORD_SEC = 1800;   // recomputed from the speed; the chart DISPLAYS only ui.window
   var CHART_ROW_BUDGET = 9000;   // rows retained, regardless of how much sim time they span
   var CHART_SAMPLE_SEC = 0.2;    // …at most one row per 0.2 s of SIM time — see the record path
+  var chartLastMeans = {};       // ...and its columns, so a gate can read the line and the shading (dev hook only)
   var chartLastExt = {};         // last drawChart's per-series data extent (dev hook only)
   var chartBucketStore = {};     // 'serId|side' -> RD.ChartMath.bucketMeans store; self-validating, see there
   var CHART_SHRINK_FRAMES = 40;  // frames a trace must sit well inside its band before the axis zooms in (~4 s)
@@ -631,12 +630,11 @@
       //
       // THREE KINDS OF SERIES, and the accessors are what distinguish them — there is no
       // "kind" flag, because the accessor set already says everything:
-      //   get + tru   an instrumented quantity. Realistic traces the channel, Learning
-      //               traces the physics, and a failed transmitter separates them.
+      //   get + tru   an instrumented quantity. The chart traces the channel, and the
+      //               physics where the player asks for it; a failed transmitter separates them.
       //   tru only    a quantity with NO instrument on this plant (decay heat, xenon,
-      //               voiding, the loop pressure split, core damage). `seriesVal` falls
-      //               back to truth in BOTH modes for these, because there is nothing
-      //               else to show — the alternative was a blank trace in Realistic.
+      //               voiding, the loop pressure split, core damage). The chart traces the
+      //               physics, because there is nothing else to show.
       //   ctl only    a COMMANDED position (rod steps, heater, spray, dump, setpoints).
       //               Not an instrument and not physics: it is what the operator asked
       //               for, identical in both modes *(OWNER, 2026-08-03: "add rod steps
@@ -795,15 +793,13 @@
         // THE Three Mile Island CHANNEL, and the reason it carries both sides. `get` reads
         // `porv_indicator`, which reports the DEMAND signal sent to the valve; `tru` reads the
         // valve. On an intact plant they are the same trace. With the valve stuck they are not,
-        // and because the chart picks its side by mode (physics in Teaching, instruments in
-        // Realistic), plotting this in Realistic shows the operator exactly the lie TMI-2's
-        // control room was shown for two hours and twenty minutes.
+        // and because the chart traces the instrument unless the player asks for physics, this lane
+        // shows the operator exactly the lie TMI-2's control room was shown for two hours and twenty minutes.
         // AUTHORED hint, overriding the manual's own first sentence (`measures` opens with
-        // "Relief-valve indicator.", i.e. the LIGHT). The hint describes what the LANE DRAWS: in
-        // Learning mode (`chartTruth`, the only mode built) that is `tru`, the valve's true
-        // position, not the light (review 2026-10-15: the old hint called the lane the light).
+        // "Relief-valve indicator."). The hint says what the LANE DRAWS: the light, until the
+        // player sets the channel to physics (owner, 2026-12-23).
         { id: 'porv',     instr: 'porv_indicator', grp: 'Pressure boundary', label: 'PORV Open', c: '#e08050',
-          hint: 'the relief valve itself, open or shut. The relief-valve light on the board shows the commanded position, so a stuck-open valve reads OPEN here beside a CLOSED light.',
+          hint: 'the relief-valve light, open or shut. It shows the position the valve was told to take, so a valve stuck open still reads shut here. Its physics value in the chart settings shows the valve itself.',
           get: function (i) { return i.porv_indicator === 'open' ? 1 : 0; }, tru: function (t) { return t.porv_open ? 1 : 0; }, range: [0, 1], dHi: 1, fmt: function (v) { return v > 0.5 ? 'OPEN' : 'shut'; } },
         // #854 LTOP: the armed state and the controller's own lift, both instrument channels
         // (pwr2_true_state.js put(); the alarm tiles read them). Charted so a cold lift can be
@@ -4828,12 +4824,13 @@
    * authors `pair: true` draws PRESSURIZER LEVEL (the board's gauge) beside RCS INVENTORY (the
    * plant's true coolant mass) with the direction each is moving, so the deciding card shows the
    * two disagreeing. HARD RULE 1, instruments vs truth: RCS INVENTORY has no instrument on this
-   * board, so it is the explicit diagnostic overlay and is drawn only where the strip chart draws
-   * truth (`chartTruth()`, Learning mode). In Realistic mode the row keeps the gauge alone and
+   * board, so it is the explicit diagnostic overlay and is drawn only in Learning mode
+   * (`truthShown()`). In Realistic mode the row keeps the gauge alone and
    * says where the other number lives: the strip chart, which traces RCS INVENTORY (a series with
    * no instrument) as truth in both modes — so the card must not call it Learning-only while the
    * chart below it draws it (quality pass 2026-10-14). Direction is read over the last 30 plant-seconds; while a
    * pause holds the clock, the last direction stands. */
+  function truthShown() { return ui.diagMode !== 'realistic'; }
   var cklPairHist = { gk: null, rows: [], dir: {} };
   function cklPairRow(s, gk, spec, st) {
     if (Array.isArray(spec)) return cklPairSeries(s, gk, spec, st);   // `pair: [seriesA, seriesB]` (2026-10-14) -- `pair: true` below is untouched
@@ -4867,7 +4864,7 @@
       return cklPairHist.dir[key] || '';
     }
     var dl = dir('l', lvl), di = dir('i', inv);
-    var showInv = chartTruth() && inv != null;
+    var showInv = truthShown() && inv != null;
     return 'PRESSURIZER LEVEL ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
       (showInv ? 'RCS INVENTORY ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
         // the strip chart traces a no-instrument series as truth in BOTH modes (sideOf), and this
@@ -4877,19 +4874,16 @@
   /* THE GENERAL PAIR (2026-10-14, OWNER RULING: a walkthrough leg grades ONE plant relationship, chart-led).
    * `pair: [idA, idB]` names two strip-chart series; the row reads `LABEL A nn unit direction  |  LABEL B ...`
    * off the SAME series definitions the chart draws: their label, their fmt (US units first, as the board
-   * shows) and their side -- the instrument where one exists, truth where the chart traces truth
+   * shows) and their side -- the instrument where one exists, truth where there is none
    * (sideOf), so Hard Rule 1 is the chart's own and not re-decided here. Direction is the change over a
    * trailing window (60 plant-seconds, or the graded row's own `window`) against 0.25 % of the series' own range (instrument noise sits below that on
    * the PWR2 channels); under 5 s of history the last direction stands. History is keyed to the step
    * (`gk`) and dropped on a step change or when the clock goes back (Rewind). An id that is not a
    * series on this plant, or has no reading yet, draws no row at all rather than half of one. */
-  /* THE GRADED SIDE WINS (heatup step 11 review, 2026-10-15, browser-measured): in Learning mode sideOf() traces
-   * TRUTH, so the row read the TRUE margin (297 degF "falling" at step entry) beside a SUBCOOLING MARGIN tile pegged
-   * at 149 degF -- and the step's `moves` row grades that pegged instrument. A series whose instrument channel a
-   * `moves` row on this step grades (its `p` or `with.p`) is read off that instrument, so the card's two numbers are
-   * the ones the row ticks on. Rows graded on true state (TMI-2 step 9's RCS INVENTORY, `pair: true` above) and
-   * every other series keep sideOf; the chart's own Learning-mode truth is not touched. Pure, so the browser gate
-   * calls it directly. */
+  /* THE GRADED SIDE WINS (heatup step 11 review, 2026-10-15): a series whose instrument channel a `moves` row on this step
+   * grades (its `p` or `with.p`) is read off that instrument even where the player has set the channel to physics, so the
+   * card's two numbers are the ones the row ticks on (MEASURED then: a true margin of 297 degF beside a tile pegged at 149).
+   * Every other series keeps sideOf. Pure, so the browser gate calls it directly. */
   function cklGradedIns(s, st) {
     var IL = RD.InstructorLayer, out = {};
     if (!st || !s || !IL || !IL.gradedInstrument) return out;
@@ -8051,8 +8045,9 @@
     cklChart.key = key;
     if (tr) {
       var next = {};
-      tr.forEach(function (id) { if (seriesById(id)) next[id] = true; });
-      ui.series = next; ui.seriesSide = {};
+      var sides = {};
+      tr.forEach(function (e) { var q = e.split(':'); if (seriesById(q[0])) { next[q[0]] = true; if (q[1]) sides[q[0]] = q[1]; } });   // 'sg_level:both': the gauge, and the physics dashed
+      ui.series = next; ui.seriesSide = sides;
     }
     if (win) {
       cklChart.pin = win; ui.window = win; ui.windowAuto = false;
@@ -9598,40 +9593,18 @@
   }
 
   // ============================================================ strip chart
-  // WHAT THE CHART TRACES. Learning plots the PHYSICS (true_state) — instrument noise
-  // is not a lesson, it just makes a trend unreadable. Realistic plots the INSTRUMENTS,
-  // so a drifting Tavg or a stuck PZR level channel (PWR-E20/E21/E22) still shows up
-  // as an honest disagreement between the chart and the other indications. This is a
-  // display choice only: alarms and protection read instruments in both modes (HR1).
-  // A series with no `tru` (RBMK/BWR) always traces its instrument.
-  function chartTruth() { return ui.diagMode !== 'realistic'; }
-  // Truth is used in Learning mode, AND whenever the series has no `get` at all — a
-  // quantity with no instrument on this plant (decay heat, voiding, the loop pressure
-  // split, core damage) has nothing else to trace, and the alternative is a blank line in
-  // Realistic. That is not a softening of HR1: it is the same explicit diagnostic overlay
-  // the Physics tab is, and it is visible as such because those series carry no channel.
-  // Since #454 that rule is the DEFAULT rather than the whole story — see sideOf below.
-  /* WHICH SIDE(S) A CHANNEL TRACES — PER SERIES SINCE #454 *(OWNER DIRECTIVE, 2026-08-11:
-   * "You should be able to choose the indication or the physics value for each. Put a radial
-   * next to each value to let the user choose so they could even choose both the indication
-   * and physics if they want.")*.
+  /* WHAT THE CHART TRACES *(OWNER RULING, 2026-12-23: "If the plant has indications for it we should default the stirp chart to
+   * show them. eg. the indicated power not the physics power.")*. A series with an instrument (`get`) or a control position (`ctl`)
+   * traces that, in Learning and in Realistic. Physics (`tru`) is traced only where the plant has nothing else to show (decay
+   * heat, voiding, reactivity, the loop pressure split), or where the player, or a walkthrough step's `trend`, asks for it.
+   * Until this ruling Learning traced the physics; what was wrong with an indicated line there was its noise, and the line's
+   * smoothing and the shading rule in drawChart now take care of that.
    *
-   * TWO MAPS, NOT ONE, and the split is load-bearing. `ui.series[id]` still means exactly
-   * what it meant before — "is this channel plotted at all". `ui.seriesSide[id]` is the NEW
-   * question and only ever refines an already-plotted channel.
-   *
-   * SINCE #477 THE CHART-SETTINGS WINDOW IS THE ONLY WRITER of either. The Indications tab
-   * used to write `ui.series` through a tick on the row; that tick now curates the Monitoring
-   * list, and the row shows the plotted state as a passive dot instead (syncIndCells).
-   *
-   * THE FALLBACK IS THE OLD GLOBAL RULE, VERBATIM. A series nobody has overridden traces
-   * whatever `chartTruth()` says, so an untouched plant charts identically to before and the
-   * Settings Learning/Realistic switch keeps moving every series it used to move. Writing the
-   * default as `(chartTruth() || !ser.get)` rather than as "whichever side exists" is
-   * deliberate: they differ for a `ctl` series that also carries `tru`, and taking the
-   * convenient form would have silently changed such a channel in Realistic mode. There is no
-   * such series on any plant today — which is exactly why it had to be checked rather than
-   * assumed, since the first one added would have inherited the bug. */
+   * WHICH SIDE(S), PER SERIES (#454, OWNER DIRECTIVE, 2026-08-11: "You should be able to choose the indication or the physics
+   * value for each. Put a radial next to each value to let the user choose so they could even choose both the indication and
+   * physics if they want."). Two maps: `ui.series[id]` is "is this channel plotted at all", `ui.seriesSide[id]` only refines a
+   * plotted one, and an absent entry means the default above. The chart settings window is the only place a player writes
+   * either (#477); the Indications tab shows the plotted state as a passive dot (syncIndCells). */
   function sideAvail(ser) {
     return { ind: !!(ser.get || ser.ctl), phys: !!ser.tru };
   }
@@ -9645,8 +9618,10 @@
     if (want === 'both' && av.ind && av.phys) return 'both';
     if (want === 'ind' && av.ind) return 'ind';
     if (want === 'phys' && av.phys) return 'phys';
-    return (!!ser.tru && (chartTruth() || !ser.get)) ? 'phys' : 'ind';
+    return av.ind ? 'ind' : 'phys';
   }
+  // The least a lane's scale may span, in the series' own unit (the reasons stand at the fit in drawChart).
+  function laneFloor(ser) { var r = serRange(ser); return ser.minSpan || (Math.abs(r[1] - r[0]) || 1) * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1); }
   // The SOLID trace's side, and the DASHED twin's — 'both' is one lane with two traces, so
   // every drawing site asks these two rather than branching on the string three times.
   function sideSolid(side) { return side === 'phys' ? 'phys' : 'ind'; }
@@ -9929,22 +9904,18 @@
     var startI = RD.ChartMath.windowStart(chartBuf, t0);
     var NB = Math.max(2, Math.round(PW));   // one bucket per plot pixel
     var ranges = {}, extents = {}, seriesMeans = {}, seriesDash = {};
-    // Realistic traces the raw instrument, so it still carries sensor noise. Bucket
-    // averaging alone thins out at short windows (fewer samples per bucket), so smooth
-    // over a FIXED TIME width instead — the trace reads the same at 1 min and 30 min.
-    // Truth needs none of this: the physics has no noise to remove.
+    // An indicated line carries sensor noise. Bucket averaging alone thins out at short windows
+    // (fewer samples per bucket), so it is smoothed over a FIXED TIME width as well — the trace
+    // reads the same at 1 min and 30 min. Physics needs none of this: it has no noise to remove.
     var secPerBucket = span / NB;
     var bOrigin = Math.floor(t0 / secPerBucket);   // absolute grid index of the left edge
-    var SMOOTH_SEC = 3;
-    /* SMOOTHING IS PER SIDE, NOT PER CHART (#454). It used to key on `chartTruth()`, which
-     * was right while every trace on the chart came from the same side; a 'both' lane draws
-     * an instrument and the physics TOGETHER, and running the 3-second centred average over
-     * the true side would smooth a signal that has no noise in it — inventing a difference
-     * between the two traces at exactly the moment the player put them side by side to
-     * compare them. The comment above ("Truth needs none of this") was already the rule; it
-     * simply had nowhere per-trace to live. */
-    var kInd = Math.min(12, Math.floor(SMOOTH_SEC / Math.max(1e-6, secPerBucket) / 2));
-    function smoothFor(side) { return side === 'phys' ? 0 : kInd; }
+    var SMOOTH_SEC = 6;
+    /* SMOOTHING IS PER SIDE, NOT PER CHART (#454): a 'both' lane draws an instrument and the physics
+     * together, and averaging the physics would invent a difference between the two traces. */
+    /* ...and over at least SMOOTH_ROWS samples: at 600x a sample stands for 1.5 plant-seconds, a column of a 30-minute window
+     * holds three or four, and averaging those alone left the line jumping (MEASURED, see RD.ChartMath.smooth). */
+    var SMOOTH_ROWS = 60, rowsPer = (chartBuf.length - startI) / Math.max(1, Math.min(NB, chartBuf.length - startI));
+    var kInd = Math.min(20, Math.max(Math.floor(SMOOTH_SEC / Math.max(1e-6, secPerBucket) / 2), Math.ceil((SMOOTH_ROWS / rowsPer - 1) / 2)));
     /* ONE SIDE'S BUCKETED MEANS. Extracted from the loop below so a lane can ask for two of
      * them; the arithmetic is unchanged, including that the BAND is never smoothed. */
     /* The per-bucket sums are KEPT between paints (RD.ChartMath.bucketMeans, lane/chartperf):
@@ -9960,22 +9931,10 @@
         function (row, val) { return seriesExt(ser, row, val, side); });
       chartBucketStore[key] = r.store;
       var means = r.means;
-      // centred moving average — zero net lag, unlike an EWMA (a drifting or stuck
-      // sensor survives it untouched; only the per-sample jitter goes)
-      // What the player set carries no sensor noise, and averaging it smears the step just made
-      // away from its own mark (#938: 700 ppm set read 647 for 3 s).
-      var kSmooth = ser.setting ? 0 : smoothFor(side);
-      if (kSmooth > 0 && means.length > 2 * kSmooth) {
-        var sm = new Array(means.length);
-        for (var m = 0; m < means.length; m++) {
-          var a = Math.max(0, m - kSmooth), z = Math.min(means.length - 1, m + kSmooth), acc = 0;
-          for (var q = a; q <= z; q++) acc += means[q].v;
-          // the BAND is not smoothed — it is an envelope, and averaging it would shrink
-          // the very excursions it exists to show
-          sm[m] = { t: means[m].t, v: acc / (z - a + 1), lo: means[m].lo, hi: means[m].hi };
-        }
-        means = sm;
-      }
+      // centred average, zero net lag: a drifting or stuck sensor survives it untouched, only the per-sample jitter goes. The
+      // shading's extremes are not smoothed. What the player set carries no noise (#938: 700 ppm set read 647 for 3 s).
+      if (!ser.setting && side !== 'phys') means = RD.ChartMath.smooth(means, kInd);
+      RD.ChartMath.markSwings(means, 0.03 * laneFloor(ser));   // which columns hide a swing the line does not show: only those are shaded
       return means;
     }
     var chartBucketUsed = {};
@@ -9985,7 +9944,7 @@
       var dashSide = sideDashed(side);
       var dashMeans = dashSide ? bucketSide(ser, dashSide) : null;
       var vmin = Infinity, vmax = -Infinity;
-      // the BAND sets the range, not the line — otherwise a transient the band exists to
+      // a SHADED swing sets the range too — otherwise a transient the shading exists to
       // reveal would be drawn outside the axis and clipped away
       /* ONE SCALE FOR BOTH TRACES *(OWNER RULING, 2026-08-11, selecting "One lane, dashed
        * twin" from the options presented)*. The fit spans the UNION of the two sides, which
@@ -9993,8 +9952,8 @@
        * a true 551 °F on the same pixel and draw the disagreement as agreement. */
       function grow(list) {
         list.forEach(function (p) {
-          var a2 = (p.lo != null && isFinite(p.lo)) ? p.lo : p.v;
-          var b2 = (p.hi != null && isFinite(p.hi)) ? p.hi : p.v;
+          var a2 = p.swing && isFinite(p.lo) ? Math.min(p.lo, p.v) : p.v;
+          var b2 = p.swing && isFinite(p.hi) ? Math.max(p.hi, p.v) : p.v;
           if (a2 < vmin) vmin = a2; if (b2 > vmax) vmax = b2;
         });
       }
@@ -10030,7 +9989,7 @@
       // y axis bands are too wide to see the subtle changes for things like dropping load from 100 to 80%"). MEASURED on
       // a 100 -> 80 MWe cut, 300 s window: the tenth gave reactivity a 200 pcm band for an 18.7 pcm excursion (9 %) and
       // Tavg 18 °F (10 °C) for 3.6 °F (2.0 °C) (20 %). The floor still keeps a flat noisy channel from filling its lane.
-      var minSpan = ser.minSpan || full * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1);
+      var minSpan = laneFloor(ser);
       var h = chartRange[ser.id];
       if (!isFinite(vmin) || !isFinite(vmax)) {
         ranges[ser.id] = h ? [h.lo, h.hi] : [sr[0], sr[1]];
@@ -10060,7 +10019,7 @@
       ranges[ser.id] = [h.lo, h.hi];
     });
     active.forEach(function (ser) { if (!ranges[ser.id]) ranges[ser.id] = ranges[ser.scaleOf]; });
-    chartLastExt = extents;   // the data's extent per series this draw — RD.__dev.chartBands (verify_chart_bands)
+    chartLastMeans = seriesMeans; chartLastExt = extents;   // the data's extent per series this draw — RD.__dev.chartBands (verify_chart_bands)
     // NO LEGEND BLOCK (#440, spec §8). It carried a swatch, a name and the fitted range
     // for every trace — exactly the three things that now sit INSIDE each lane, where they
     // name the trace they belong to instead of asking the eye to match a colour. Removing
@@ -10117,26 +10076,27 @@
       if (si > 0) html += '<line x1="0" y1="' + (bnd.top - LANE_GAP).toFixed(1) + '" x2="' + W +
         '" y2="' + (bnd.top - LANE_GAP).toFixed(1) + '" stroke="#1e2831" stroke-width="0.6" vector-effect="non-scaling-stroke"/>';
       var mmB = seriesMeans[ser.id];
-      // MIN/MAX BAND, drawn UNDER the line. Each bucket knows the extremes the plant
-      // reached over the sim time it covers, so a transient shorter than the sample
-      // interval still shows — at 3600x a bucket spans several seconds of plant and the
-      // line alone would step straight over a relief lift inside it. Emitted only where
-      // the band is wider than the stroke: at 1x it collapses onto the line.
-      var wide = false, up = [], dn = [];
+      /* THE SHADING, UNDER THE LINE, ONLY WHERE THE LINE HIDES SOMETHING (owner, 2026-12-23: "whey do they often have shaded areas
+       * around the line?"). Each column knows the extremes the plant reached over the time it covers. That used to be shaded in
+       * every column, and at steady power it was sensor noise. Now a column is shaded only where its extremes stand well outside
+       * the line and outside the channel's own noise (RD.ChartMath.markSwings): a relief lift or a rod drop between two samples at
+       * 600x. One polygon per run of such columns, closing onto the line at each side. */
+      var shade = '';
       for (var bi = 0; bi < mmB.length; bi++) {
-        var m2 = mmB[bi];
-        if (m2.lo == null || !isFinite(m2.lo) || m2.hi == null || !isFinite(m2.hi)) continue;
-        var xb = ((m2.t - t0) / span * PW).toFixed(1);
-        var yh = yOf(m2.hi), yl = yOf(m2.lo);
-        if (yl - yh > 1.0) wide = true;
-        up.push(xb + ',' + yh.toFixed(1));
-        dn.push(xb + ',' + yl.toFixed(1));
+        if (!mmB[bi].swing) continue;
+        var b1 = bi; while (b1 + 1 < mmB.length && mmB[b1 + 1].swing) b1++;
+        var up = [], dn = [], far = 0;
+        for (var bj = Math.max(0, bi - 1); bj <= Math.min(mmB.length - 1, b1 + 1); bj++) {
+          var m2 = mmB[bj], xb = ((m2.t - t0) / span * PW).toFixed(1), yv = yOf(m2.v);
+          var yh = m2.swing ? Math.min(yv, yOf(m2.hi)) : yv, yl = m2.swing ? Math.max(yv, yOf(m2.lo)) : yv;
+          far = Math.max(far, yv - yh, yl - yv);
+          up.push(xb + ',' + yh.toFixed(1)); dn.push(xb + ',' + yl.toFixed(1));
+        }
+        if (far > 1.5) shade += '<polygon points="' + up.concat(dn.reverse()).join(' ') + '" fill="' + ser.c + '" fill-opacity="0.35" stroke="none"/>';
+        bi = b1;
       }
       var hot = seriesAlarmed(ser);
-      if (wide && up.length > 1) {
-        html += '<polygon points="' + up.concat(dn.reverse()).join(' ') + '" fill="' + ser.c +
-          '" fill-opacity="0.22" stroke="none"/>';
-      }
+      html += shade;
       var ly = bnd.bot;
       var pts = mmB.map(function (m) {
         var x = (m.t - t0) / span * PW;
@@ -10161,9 +10121,7 @@
        * stroke makes the dashes read against the solid line where they coincide, and the two
        * still read as one quantity rather than as two unrelated channels.
        *
-       * Drawn AFTER the solid line so the dashes sit on top. Only the solid trace gets the
-       * min/max band: two overlapping 0.22-opacity polygons in one hue is mud, and the
-       * physics side has no noise envelope worth the second draw. */
+       * Drawn AFTER the solid line so the dashes sit on top. Only the solid trace is shaded. */
       var dashB = seriesDash[ser.id];
       if (dashB && dashB.length > 1) {
         html += '<polyline class="trace-phys" points="' + dashB.map(function (m) {
@@ -10177,6 +10135,8 @@
       // under the cursor, and inventing a value between two samples would be a reading the
       // plant never produced.
       var val = mmB.length ? mmB[mmB.length - 1].v : seriesVal(ser, chartBuf[chartBuf.length - 1], sideSolid(sideOf(ser)));
+      // the live number is the one the board draws for this instrument (as the numeric rows below), so the two agree and hold as still
+      if (val != null && ser.get && sideSolid(sideOf(ser)) !== 'phys' && latest && latest.instruments) { var bv = ser.get(drawnInstruments(latest)); if (bv != null && isFinite(bv)) val = bv; }
       var dval = dashB && dashB.length ? dashB[dashB.length - 1].v : null;
       var atCursor = false;
       if (chartCursor.frac != null && mmB.length) {
@@ -15113,6 +15073,7 @@
         /* verify_chart_bands: each traced series' held band and the data extent it was fitted to, as drawChart left them */
         chartBands: function () { var o = {}; Object.keys(chartRange).forEach(function (k) { var h = chartRange[k], e = chartLastExt[k];
           o[k] = { lo: h.lo, hi: h.hi, small: h.small, vmin: e ? e[0] : null, vmax: e ? e[1] : null }; }); return o; },
+        chartMeans: function () { return chartLastMeans; }, setWindow: function (w) { ui.window = w; ui.windowAuto = false; chartRange = {}; },
         drawChart: function () { drawChart(); },
       };
     }

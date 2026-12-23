@@ -285,6 +285,13 @@ function suite(ck) {
     ck('tee: ' + q[0] + ' ' + (q[1].teeOrient || '') + ': no flange, every wall under every bore, and the main pipe\'s colour at the mouth', /^w+b+x+m+$/.test(kids.join('')) && !te0.find(function (n) { return n.attrs['data-role'] === 'flange' || n.tag === 'circle' && !n.attrs['data-port']; }).length && mix.length === 2 * q[2] && mix.every(function (n) { return n.attrs['stop-color'] === '#112233'; }), kids.join('') + ' ' + mix.length);
   });
 
+  /* a box narrower than it is tall: the run shortens, the branch and its weld do not (owner, 2026-12-23: the spray tee, 20 px from the ECCS tee) */
+  (function () {
+    var full = { teeOrient: 'up', psize: 'large', branchSize: 'small', real: true }, A = build('Tee', Object.assign({ width: 30, height: 30 }, full)), N = build('Tee', Object.assign({ width: 16, height: 30 }, full));
+    var at = function (q) { return ['a', 'b', 'c'].map(function (i) { var p = q.port(i).attrs; return (+p.cx - 70).toFixed(2) + '/' + (+p.cy - 70).toFixed(2); }).join(' '); }, weld = function (q) { return q.find(function (n) { return n.attrs['data-role'] === 'tee-weld'; }).map(function (n) { return n.attrs.d; }).join(); };
+    ck('tee: in a 16 x 30 box the run ends 8 px out, and the branch and its weld are those of a 30 x 30 one', at(A) === '-10.00/0.00 10.00/0.00 0.00/-10.00' && at(N) === '-5.33/0.00 5.33/0.00 0.00/-10.00' && weld(A) && weld(A) === weld(N), at(N));
+  })();
+
   /* ---- the two relief nozzles on the pressurizer, and the valve on the steam pipe, as the full board places them (owner, 2026-12-22) ---- */
   var doc = JSON.parse(JSON.stringify(window.RD_PWR_BOARD_DOC)); RD.PwrBoardDriver.docPatches(doc);
   var it = function (id) { return doc.items.concat(RD.PwrBoardDriver.extraItems()).filter(function (q) { return q.id === id; })[0]; }, pi = it('pressurizer'), sv = it('bdSafetyValve'), bv = it('imrppb3kuav'), te = it('imsgu622dld'), dv = it('imsgu6qi776'), tk = it('imrsi2svtgn');
