@@ -3,8 +3,9 @@
  *
  *   var L = new RD.LessonRunner(RD.LESSONS.lesson_shut_down);
  *   L.feed(snapshot, wallMs, { running, armed, warpOk })   every broadcast, and a few times a second while paused
- *   L.point(id) · L.elsewhere(itemId) · L.goOn() · L.showMe() · L.command(c) · L.playerSpeed()
- *   L.view() -> { line, keys, targets, outline, scope, step, steps, list, now, over }
+ *   L.point(id) · L.elsewhere(itemId) · L.goOn() · L.showMe() · L.choose(id) · L.command(c) · L.playerSpeed() · L.resume(wallMs)
+ *   L.view() -> { line, more, keys, choices, targets, names, outline, scope, step, steps, list, over }
+ *   `line` is the one thing the lesson asks for: the bar and the Instructor tab both draw it.
  *   L.speed()  the clock the lesson wants, or null    L.take() -> commands Show me asks for
  *
  * THREE PHASES: 'ask' (the question stands), 'yes' (answered: Go on), and a wait's 'ask' that ends by the plant's clock.
@@ -22,6 +23,7 @@
     n = Math.round(s / 3600);
     return n < 48 ? n + ' hours' : Math.round(s / 86400) + ' days';
   }
+  function clock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   /* THE READINGS, rounded as the board draws them (pwr_board_wiring.js). `decay` alone is not on the board, and the line says so. */
   function read(s) {
     var i = s.instruments, rg = ((s.control_state || {}).rod_groups || []).filter(function (x) { return x.id === 'control_rods'; })[0] || {};
@@ -36,6 +38,7 @@
     this.r = null; this.base = {}; this.said = {}; this.out = []; this.aside = null; this.asideKind = null; this.reason = null;
     this.line = null; this.lineAt = 0; this.wall = 0; this.quietAt = 0; this.nudged = 0; this.hinted = false;
     this.tripT = null; this.shown = false; this.wait = null; this.mid = 0; this.unarmedAt = 0; this.over5 = false; this.paused = false; this.armed = false; this.flash = 0;
+    this.tpl = null; this.choice = null; this.from = 0; this.hi = 0; this.skipped = false; this.mine = false;
   }
   var P = LessonRunner.prototype;
   P.step = function () { return this.def.steps[this.n]; };
@@ -50,19 +53,24 @@
     f.moved = b.tavg == null ? 0 : r.tavg - b.tavg;
     f.waited = this.wait ? mins(r.t - this.wait.t0) : '';
     f.fast = !!(this.wait && this.wait.fast);
+    f.left = this.wait ? clock(this.wait.end - r.t) : '';
+    f.choice = this.choice; f.expect = this.choice === 'same' ? 'the same' : this.choice; f.skipped = this.skipped;
     return f;
   };
-  P.fill = function (v, id) {
-    var t = this.val(v, id), f = this.facts();
-    return t == null ? null : t.replace(/\{(\w+)\}/g, function (m, k) { return k === 'power' ? f.power.toFixed(1) : f[k]; });
+  P.live = function (t) { var f = this.facts(); return t.replace(/\{=?(\w+)\}/g, function (m, k) { return k === 'power' ? f.power.toFixed(1) : f[k]; }); };
+  P.fill = function (v, id) { var t = this.val(v, id); return t == null ? null : this.live(t); };
+  /* the words are settled when the line appears, and so is every {=reading}; the other readings follow the board */
+  P.say = function (v, id) {
+    var self = this;
+    this.tpl = (this.val(v, id) || '').replace(/\{=\w+\}/g, function (m) { return self.live(m); });
+    this.line = this.live(this.tpl); this.lineAt = this.quietAt = this.wall; this.flash++;
   };
-  P.say = function (v, id) { this.line = this.fill(v, id); this.lineAt = this.quietAt = this.wall; this.flash++; };
   P.record = function (v, at) { var t = this.fill(v); if (t) { this.list.push(t); this.marks.push(at == null ? this.n : at); } };
   /* what was found at step n and after it is gone: the plant is back before it */
   P.forget = function (n) { var m = this.marks; this.list = this.list.filter(function (t, k) { return m[k] < n; }); this.marks = m.filter(function (k) { return k < n; }); };
 
   P.enter = function (n) {
-    this.n = n; this.phase = 'ask'; this.wait = null; this.mid = 0; this.hinted = false; this.nudged = 0; this.shown = false; this.holding = false;
+    this.n = n; this.phase = 'ask'; this.wait = null; this.mid = 0; this.hinted = false; this.nudged = 0; this.shown = false; this.holding = false; this.mine = false;
     var st = this.step();
     if (st.move === 'wait') {
       var from = st.until === 'trip' && this.tripT != null ? this.tripT : this.r.t, left = from + st.seconds - this.r.t;
@@ -74,7 +82,7 @@
     if (st.ready && !this.val(st.ready)) { this.holding = true; this.say(st.waiting); return; }
     this.say(st.ask);
   };
-  P.answered = function () { var st = this.step(); this.phase = 'yes'; this.say(st.yes); this.record(st.found); };
+  P.answered = function () { var st = this.step(); this.phase = 'yes'; this.mine = false; this.say(st.yes); this.record(st.found); };
   P.next = function () { this.enter(this.n + 1); };
 
   P.feed = function (s, wall, env) {
@@ -82,26 +90,28 @@
     this.wall = wall; this.warpOk = env.warpOk !== false;
     var r = this.r = read(s), st;
     if (this.line == null) { this.base.rods = r.rods; this.base.power = r.power; this.enter(0); }
+    else this.line = this.live(this.tpl);
     this.paused = env.running === false;
     if (this.paused) { this.quietAt = wall; return; }
     if (this.over) return;
     st = this.step();
     /* a rewind to before the shutdown (the checkpoint can stand on the very second of it), or a reactor started again */
-    if (this.tripT != null && !r.scrammed && (r.t < this.tripT || r.power > 5)) {
-      this.tripT = null; this.over5 = false; this.forget(this.index('scram')); this.enter(this.index('scram')); this.setAside('rewound', this.def.aside.rewound); return;
+    if (this.tripT != null && !r.scrammed && (r.t < this.hi || r.power > 5)) {
+      var to = r.t < this.hi ? this.from : this.index('scram');      // back to the step the player was on when it was pressed
+      this.tripT = null; this.over5 = false; this.skipped = false; this.choice = null; this.forget(to); this.enter(to); this.setAside('rewound', this.def.aside.rewound); return;
     }
+    if (r.scrammed && this.tripT != null) this.hi = r.t;
     if (this.tripT == null) {
       if (!r.scrammed) { this.base.rods = r.rods; this.base.power = r.power; }   // the last readings at power
       else {
-        this.tripT = r.t;
-        this.clearAside();
-        if (st.id === 'scram') { this.record(this.shown ? st.foundShown : st.found); this.phase = 'falling'; this.lineAt = wall; }
-        else { this.phase = 'falling'; this.setAside('tripped', this.def.aside.tripped); this.record('The reactor was shut down early.', this.index('scram')); }
+        var at = this.index('scram'), tour = this.index('tower');
+        this.tripT = this.hi = r.t; this.from = this.n; this.skipped = this.n < tour || (this.n === tour && this.phase !== 'yes');
+        this.clearAside(); this.n = at; this.wait = null; this.holding = false; this.phase = 'falling'; this.say(this.step().falling);
         return;
       }
     }
     if (this.phase === 'falling') {              // the rods take a moment to reach the bottom
-      if (r.rods === 0 || r.t - this.tripT > ALL_IN_S) { this.enter(this.index('rods')); }
+      if (r.rods === 0 || r.t - this.tripT > ALL_IN_S) { this.phase = 'yes'; this.say(st.yes); this.record(this.shown ? st.foundShown : st.found); }
       return;
     }
     if (this.holding && this.val(st.ready)) { this.holding = false; this.say(st.ask); }
@@ -114,9 +124,9 @@
     }
     if (st.id === 'scram') {
       /* the caption goes back a broadcast before the trip shows, so a press that worked is not called a lapse */
-      if (env.armed) { this.armed = true; this.unarmedAt = 0; }
+      if (env.armed) { if (this.asideKind === 'rewound') this.clearAside(); this.armed = true; this.unarmedAt = 0; }
       else if (this.armed && !this.unarmedAt) this.unarmedAt = wall;
-      else if (this.armed && wall - this.unarmedAt >= LAPSE_MS) { this.armed = false; this.say(st.lapsed); }
+      else if (this.armed && wall - this.unarmedAt >= LAPSE_MS) { this.armed = false; this.clearAside(); this.say(st.lapsed); }
     }
     if (this.wait && this.phase === 'ask' && r.t >= this.wait.end && (!this.mid || wall - this.mid >= READ_MS)) {
       this.mid = 0; this.answered(); return;
@@ -177,6 +187,16 @@
     if (this.step().move === 'do') { this.shown = true; this.out.push({ action: 'scram' }); return; }
     this.point(this.val(this.step().right)[0]);
   };
+  P.choices = function () { return this.asking() && !this.paused && !this.aside && this.step().choices || []; };
+  P.choose = function (id) {
+    if (!this.choices().some(function (c) { return c.id === id; })) return;
+    this.choice = id; this.next();
+  };
+  /* the player left and came back to the same plant */
+  P.resume = function (wall) {
+    this.clearAside(); this.over5 = false; this.wall = this.lineAt = this.quietAt = wall; this.nudged = 0;
+    if (this.wait) this.wait.at = wall;
+  };
   P.goOn = function () {
     if (this.aside) { this.clearAside(); this.quietAt = this.wall; return; }
     var st = this.step();
@@ -185,7 +205,7 @@
     if (this.holding) { this.next(); return; }                    // no valve opened: nothing to find, so nothing to wait for
     if (st.move === 'go') { this.record(st.found); this.next(); }
   };
-  P.playerSpeed = function () { this.over5 = true; };
+  P.playerSpeed = function () { this.over5 = true; this.mine = true; };
   /* A control the player used. The lesson says what it was, once, and carries on. */
   P.command = function (c) {
     if (!c || this.over || !this.r || !this.line) return;
@@ -207,11 +227,13 @@
   };
   P.take = function () { var o = this.out; this.out = []; return o; };
 
-  /* 5x for a wait, two seconds after the line has said so; 1x when it is over. Null: leave the clock alone. */
+  /* 5x for a wait, two seconds after the line has said so, unless the player has chosen a speed in this wait. When the wait is
+   * over the clock is 1x, whoever raised it, so the plant does not run on while the player reads. Null: leave the clock alone. */
   P.speed = function () {
-    if (!this.r || this.over5 || !this.warpOk || this.paused) return null;
-    if (this.wait && this.wait.fast && this.phase === 'ask' && this.r.t < this.wait.end) return this.wall - this.wait.at >= WARN_MS ? FAST : null;
-    return this.wait && this.wait.fast ? 1 : null;
+    var w = this.wait;
+    if (!this.r || !w || !this.warpOk || this.paused) return null;
+    if (this.phase === 'yes') return this.mine ? null : 1;
+    return w.fast && !this.over5 && this.phase === 'ask' && this.r.t < w.end && this.wall - w.at >= WARN_MS ? FAST : null;
   };
 
   P.view = function () {
@@ -220,11 +242,12 @@
     else if (this.aside) { line = this.aside; keys.push('go'); }
     else if (yes || st.move === 'go' || this.holding) keys.push('go');
     else if (this.canShow()) keys.push('show');
-    var t = this.targets(), scope = yes && st.scopeYes !== undefined ? st.scopeYes : st.scope;
+    var t = this.targets(), more = yes ? st.moreYes : st.more, quiet = this.aside || this.paused || this.phase === 'falling' || this.holding, scope = yes && st.scopeYes !== undefined ? st.scopeYes : st.scope;
     return { line: line, keys: keys, step: this.n + 1, steps: this.def.steps.length, stepId: st.id, phase: this.phase,
              targets: t.map(function (x) { return { id: x.id, label: self.fill(x.label), rect: x.rect }; }),
              outline: this.phase === 'ask' && !this.paused && st.outline ? st.outline : [], scope: scope || null, omit: st.omit || [], list: this.list.slice(),
-             now: this.over ? null : yes ? 'press Go on.' : st.now, over: this.over, reason: this.reason, nudge: this.nudged, flash: this.flash };
+             names: st.names || [], choices: this.choices(), more: quiet && !this.over || more == null ? '' : this.fill(more), over: this.over,
+             reason: this.reason, nudge: this.nudged, flash: this.flash };
   };
   LessonRunner.read = read;
   RD.LessonRunner = LessonRunner;

@@ -34,6 +34,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
   the Scanner's place, answered by clicking parts of the diagram: the three loops, a scram, and the heat that remains. The
   full-power opener is offered nowhere; its file still loads, so a save made inside it opens (`?opener=1` is the gates' door).
+  After the first beginner trial (2026-12-23): the parts carry their names, the bar and the Instructor tab show the same line,
+  the lesson says what the rods do and asks what you expect before the 3-minute wait, SCRAM pressed early can be rewound to the
+  step you were on, Continue in the Main Menu goes back to the lesson, and a lesson left can be gone on with on the same plant.
   The `openers` flag is back to preview until one beginner has tried Lesson 1: the public Main Menu has no Lessons row.
 
 ## [Alpha 1.11.3-rc28] — 2026-12-22

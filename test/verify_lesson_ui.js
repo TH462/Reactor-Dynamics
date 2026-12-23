@@ -21,14 +21,24 @@ const INJECT = {
   silent: js(() => { RD.LessonRunner.prototype.elsewhere = () => false; }),
   leave: js(() => { const s = RD.LessonView.stop; RD.LessonView.stop = function () { s(); document.getElementById('scannerPanel').classList.add('lesson'); }; }),
   number: js(() => { const r = RD.LESSONS.lesson_shut_down.steps[0]; r.yes = 'It leaves at 590 °F and comes back at 550 °F.'; }),
+  names: css('.lsn-name { display: none; }'),
+  cover: js(() => { RD.LESSONS.lesson_shut_down.steps[1].names[2].at = [1235, 360]; }),
+  hover: js(() => { RD.LessonView.hover = () => {}; }),
+  boxoff: js(() => { RD.LESSONS.lesson_shut_down.steps.find(s => s.id === 'source').targets[0].rect = [533, 456, 162, 273]; }),
+  panemoves: css('.lsn-now, .lsn-more { height: auto !important; }'),
   old: null
 };
 /* the ones a page script cannot reach: one line of the source changed, in a tree of links */
 const APP = 'ui/app.js', VIEW = 'ui/lesson_view.js', PATCH = {
   double: [VIEW, 'if (e.detail > 1 || now - keyAt < GUARD_MS) return;', ''],
+  twotasks: [VIEW, "put('.lsn-now', esc(v.line));", "put('.lsn-now', v.phase === 'yes' ? 'Press Go on.' : esc(v.line));"],
+  autosave: [APP, "if (lessonOn()) h = '<div class", "if (false) h = '<div class"],
+  leave60: [APP, "if (!newPlant && service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever", "// whoever"],
+  forgets: [APP, 'lessonStop(step); lessonKept = keep;', 'lessonStop(step);'],
+  keeps: [APP, "    lessonKept = null;\n    lessonStop(null, true);", "    lessonStop(null, true);"],
+  rebuilt: [VIEW, "if (drawn.shape !== shape || !cur.querySelector('.lsn-pane')) {", 'if (true) {'],
   quick: [VIEW, 'keyAt = -1e9; return; }', 'return; }'],
   held: [VIEW, "if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault();", ''],
-  stays5: [APP, "if (slow) cmd({ action: 'set_speed', value: 1 });", ''],
   unseen: [APP, "lessonStop();   // from the Manual", '// from the Manual'],
   cutoff: ['ui/lesson_runner.js', "this.setAside('refused', this.def.aside.refused); this.reason = why;", "this.setAside('refused', why);"],
   beat0: [APP, 'RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;', '0;'],
@@ -67,7 +77,12 @@ const look = () => {
       if ((inX && ((r.top > y0 && r.top < y1) || (r.bottom > y0 && r.bottom < y1))) || (inY && ((r.left > b.left + 1 && r.left < b.right - 1) || (r.right > b.left + 1 && r.right < b.right - 1)))) cross.push(id + ' x "' + t + '"'); });
     return { id, top: at === h, label: h.getAttribute('aria-label') };
   });
-  const board = q('.pwr-board-stage').getBoundingClientRect();
+  const board = q('.pwr-board-stage').getBoundingClientRect(), meet = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+  const nm = [...document.querySelectorAll('.lsn-name')].map(e => [e.textContent.replace(/\s/, ' '), e.getBoundingClientRect()]).filter(x => x[1].width), over = [];
+  const ink = []; { const w = document.createTreeWalker(q('.pwr-board-stage'), NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) { if (!t.textContent.trim() || t.parentElement.closest('.lsn-layer')) continue; const g = document.createRange(); g.selectNodeContents(t); const b = g.getBoundingClientRect(); if (b.width) ink.push([t.textContent.trim(), { left: b.left, right: b.right, top: b.top + b.height * .2, bottom: b.bottom - b.height * .2 }]); } }
+  nm.forEach(([t, b], i) => { ink.forEach(([u, c]) => { if (meet(b, c)) over.push(t + ' on "' + u + '"'); }); nm.slice(i + 1).forEach(([u, c]) => { if (meet(b, c)) over.push(t + ' on ' + u); }); if (b.left < board.left || b.right > board.right || b.bottom > board.bottom) over.push(t + ' off the board');
+    document.querySelectorAll('.lsn-hit').forEach(h => { const c = h.getBoundingClientRect(); if (meet(b, c) && !(b.left >= c.left && b.right <= c.right && b.top >= c.top && b.bottom <= c.bottom)) over.push(t + ' across an outline'); }); });
+  const pn = q('.lsn-pane');
   return { line: line.textContent, fits: rg.getBoundingClientRect().width <= line.clientWidth + .5, key: key.hidden ? '' : key.textContent, hits, cross,
     out: hits.length && [...document.querySelectorAll('.lsn-hit')].some(h => { const r = h.getBoundingClientRect(); return r.left < board.left || r.right > board.right || r.top < board.top || r.bottom > board.bottom; }),
     boxes: ['.pwr-board-stage', '#scannerPanel', '.bottom-row', '.strip-chart', '.alarm-panel', '#speed', '#tabbar', '.sim-controls', '#instructorCard'].map(s => s + ' ' + (q(s) ? R(q(s)) : '-')).join('\n'),
@@ -75,7 +90,9 @@ const look = () => {
     thot: parseInt(text('imrr4fnxhlc')), tcold: parseInt(text('imrr4g29a7c')), mwe: parseInt(text('imrppeh5hkb')), dump: parseInt(text('imsgunuyvon')),
     power: parseFloat((/([\d.]+)%\D*$/.exec(text('imrzl4b7g9m')) || [])[1]), tavg: parseInt(text('ims2immk7ks').replace(/\D*/, '')),
     focus: document.activeElement ? document.activeElement.getAttribute('data-lsn-hit') || document.activeElement.id : '', step: RD.LessonView.active() ? RD.LessonView.runner().step().id : null,
-    list: [...document.querySelectorAll('.lsn-list li:not(.lsn-now)')].map(e => e.textContent), dimming: !!q('.pwr-board-stage.bd-dimming') };
+    names: nm.map(x => x[0]), over, now: pn ? pn.querySelector('.lsn-now').textContent : '', pane: pn ? ['.lsn-now', '.lsn-more', '.lsn-end', '.lsn-under', '.lsn-list'].map(k => { const b = pn.querySelector(k).getBoundingClientRect(); return k + ' ' + Math.round(b.top) + ' ' + Math.round(b.bottom); }).join() : '', under: pn ? pn.querySelector('.lsn-under').textContent : '',
+      clipped: pn ? ['.lsn-now', '.lsn-more'].filter(k => { const e = pn.querySelector(k); return e.scrollHeight > e.clientHeight + 1; }).join() : '',
+    list: [...document.querySelectorAll('.lsn-list li')].map(e => e.textContent), dimming: !!q('.pwr-board-stage.bd-dimming') };
 };
 
 const SHELL = 'file://' + path.join(root(), 'ui', 'shell.html') + '?engine=pwr2&dev=1';
@@ -98,11 +115,13 @@ async function play(b, W, H, keys) {
   await p.waitForSelector('#scannerPanel.lesson'); await p.waitForFunction(() => document.getElementById('lessonLine').textContent);
   await p.waitForTimeout(600);
   const boxOf = (s, k) => (s.boxes.split('\n').find(x => x.startsWith(k)) || '');
-  let s = await p.evaluate(look); const home = s.boxes, moved = [], over = [], dead = [], cross = [];
+  let s = await p.evaluate(look); const home = s.boxes, moved = [], over = [], dead = [], cross = [], named = [], two = [], pane0 = s.pane, unnamed = [], cut = [];
   ck('the line stands exactly where the Scanner stood' + at, ['.pwr-board-stage', '#scannerPanel', '.bottom-row'].every(k => boxOf(s, k) === boxOf(before, k)), before.boxes + '\n->\n' + s.boxes);
   const see = async (ms) => { await p.waitForTimeout(ms == null ? 200 : ms); s = await p.evaluate(look);
     if (s.boxes !== home) moved.push(s.step + ': ' + s.boxes.split('\n').filter((x, i) => x !== home.split('\n')[i]).join(' ')); if (!s.fits) over.push(s.line); if (s.out) over.push('a part outside the board on ' + s.step);
-    s.hits.filter(h => !h.top || !h.label || /[{}]/.test(h.label)).forEach(h => dead.push(s.step + '/' + h.id)); cross.push(...s.cross.map(c => s.step + ': ' + c)); return s; };
+    s.hits.filter(h => !h.top || !h.label || /[{}]/.test(h.label)).forEach(h => dead.push(s.step + '/' + h.id)); cross.push(...s.cross.map(c => s.step + ': ' + c));
+    if (s.pane !== pane0) moved.push(s.step + ' pane: ' + s.pane + ' was ' + pane0); named.push(...s.over.map(c => s.step + ': ' + c)); if (s.now !== s.line) two.push(s.step + ': ' + s.line + ' / ' + s.now); if (s.clipped) cut.push(s.step + ' ' + s.clipped);
+    if (s.hits.length && s.names.length < 2) unnamed.push(s.step); return s; };
   /* mouse: click it. keyboard: Tab to it (never more than its neighbours away), then Enter */
   let far = [];
   const press = async (sel, label) => {
@@ -131,6 +150,13 @@ async function play(b, W, H, keys) {
     ck('paused: the line says how to go on' + at, /paused\. Press Play/.test(s.line), s.line);
     await p.click('#playBtn'); await see(500);
     ck('...and the question is back after Play' + at, s.hits.length === 2 && !/paused/.test(s.line), s.line);
+  }
+  ck('step 1: the lit parts carry their names' + at, s.names.join() === 'Reactor,Fuel,Steam generator,Coolant pump', s.names.join());
+  if (!keys) {
+    const mid = q => p.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height * .6]; }, q);
+    await p.mouse.move(...await mid('[data-item="steamGenerator"]')); await see(); const u1 = s.under;
+    await p.mouse.move(...await mid('[data-item="condenser"]')); await see();
+    ck('pointing at a part names it, as in free play' + at, /^Steam Generator/i.test(u1) && /^(Main )?Condenser/i.test(s.under), u1 + ' / ' + s.under);
   }
   await hit('cold'); await see();
   ck('the wrong pipe is told its own temperature' + at, Math.abs(num(/reads (\d+) °F/) - s.tcold) <= 1, s.line + ' / board ' + s.tcold);
@@ -163,34 +189,51 @@ async function play(b, W, H, keys) {
     await p.click(SCRAM); ck('step 4: one press of SCRAM is explained when it runs out' + at, await until('^The button went back', 8000), (await p.evaluate(look)).line);
     await p.click(SCRAM); await p.waitForTimeout(400); await p.click(SCRAM);
   } else await go();                                    // Show me presses SCRAM
-  await p.waitForSelector('[data-lsn-hit="control"]', { timeout: 15000 }).catch(() => {}); await see();
-  ck('step 5 comes up when the rods are in' + at, s.step === 'rods' && s.hits.length === 6, s.step + ' ' + s.hits.length);
-  await hit('sur'); await see(); ck('step 5: another reading is told what to look for' + at, /POSITION/.test(s.line), s.line);
-  await hit('control'); await see(); await go(); await see();
-  /* step 6 */
-  await hit('adv'); await see(); ck('step 6: a shut valve is told it is shut' + at, /0 %, so it is shut/.test(s.line), s.line);
+  await until('alarms are expected', 15000); await see();
+  ck('step 4: the shutdown is said, with the alarms expected' + at, s.step === 'scram' && s.key === 'Go on', s.step + ' ' + s.line);
+  await go(); await see();
+  /* step 5 */
+  await hit('adv'); await see(); ck('step 5: a shut valve is told it is shut' + at, /0 %, so it is shut/.test(s.line), s.line);
   await hit('dump'); await see();
-  ck('step 6: the steam dump\'s number is the board\'s' + at, Math.abs(num(/reads (\d+) % open/) - s.dump) <= 6, s.line + ' / board ' + s.dump);
+  ck('step 5: the steam dump\'s number is the board\'s' + at, Math.abs(num(/read (\d+) % when/) - s.dump) <= 6, s.line + ' / board ' + s.dump);
   await go(); await see(3200);
-  ck('step 7: the lesson has put the clock at 5x' + at, await p.evaluate(() => RD.__dev.service().timeAcceleration) === 5, 'not 5x');
-  await until('REACTOR POWER reads', 60000); await see();
-  ck('step 7: REACTOR POWER in the line is the board\'s' + at, Math.abs(num(/reads ([\d.]+) %/) - s.power) <= .1, s.line + ' / board ' + s.power);
-  await go(); await see(400); await hit('governor'); await see(); ck('step 8: the wrong reading is told the right one\'s name' + at, /name is OUTPUT/.test(s.line), s.line);
-  await hit('output'); await see(); ck('step 8: OUTPUT reads 0 MW on both' + at, num(/reads (\d+) MW/) === s.mwe && s.mwe === 0, s.line + ' / board ' + s.mwe);
-  ck('step 8 ends by the plant\'s clock' + at, await until('has held for 3 minutes', 90000), (await p.evaluate(look)).line); await see();
-  ck('...with the board\'s temperature, back at 1x' + at, Math.abs(num(/reads (\d+) °F/) - s.tavg) <= 1 && await p.evaluate(() => RD.__dev.service().timeAcceleration) === 1, s.line + ' / board ' + s.tavg);
-  await go(); await see(); await hit('rcp'); await see(); ck('step 9: the pump gets partial credit' + at, /does add a little heat/.test(s.line), s.line);
+  ck('step 6: the lesson has put the clock at 5x' + at, await p.evaluate(() => RD.__dev.service().timeAcceleration) === 5, 'not 5x');
+  ck('step 6: the line counts plant time down, and the button under the pointer is not replaced' + at, await p.evaluate(async () => { const b = document.querySelector('[data-lsn="leave"]'), l = document.getElementById('lessonLine').textContent; await new Promise(r => setTimeout(r, 700)); const m = document.getElementById('lessonLine').textContent; return b === document.querySelector('[data-lsn="leave"]') && l !== m && /plant time left/.test(m); }), 'no countdown, or a new button');
+  await until('REACTOR POWER read ', 60000); await see();
+  ck('step 6: REACTOR POWER in the line is the board\'s' + at, Math.abs(num(/read ([\d.]+) %/) - s.power) <= .1, s.line + ' / board ' + s.power);
+  if (!keys) { await p.waitForTimeout(550); await p.dblclick('#lessonKey'); await p.waitForTimeout(120); } else await go();
+  await see(600);
+  ck('step 7: three choices on the line, and none pressed for the player' + at, s.step === 'expect' && await p.evaluate(() => document.querySelectorAll('#lessonChoices button').length) === 3, s.step);
+  if (keys) ck('step 7: the focus is on the first choice' + at, await p.evaluate(() => document.activeElement.getAttribute('data-lsn-choice')) === 'warmer', s.focus);
+  await press('[data-lsn-choice="cooler"]', 'Cooler'); await see();
+  ck('step 8 ends by the plant\'s clock and answers what the player expected' + at, await until('^You expected cooler\\. .* about the same', 90000), (await p.evaluate(look)).line); await see();
+  ck('...with the board\'s temperature, back at 1x' + at, Math.abs(num(/is (\d+) °F now/) - s.tavg) <= 1 && await p.evaluate(() => RD.__dev.service().timeAcceleration) === 1, s.line + ' / board ' + s.tavg);
+  await go(); await see();
+  /* the outlines against the drawn metal */
+  const off = await p.evaluate(() => { const st = document.querySelector('.pwr-board-stage').getBoundingClientRect(), k = st.width / 2400;
+    const art = { reactor: ['reactorVessel', 0], sg: ['steamGenerator', 1], rcp: ['imrobpq4a70', 0] }, out = [];
+    for (const id in art) { const svg = document.querySelector('[data-item="' + art[id][0] + '"] svg'), h = document.querySelector('[data-lsn-hit="' + id + '"]').getBoundingClientRect(); let a = svg.children[art[id][1]].getBoundingClientRect(), L = 1e9, R = 0;
+      [...svg.children].forEach(c => { const b = c.getBoundingClientRect(); if (b.width > a.width * .5) { L = Math.min(L, b.left); R = Math.max(R, b.right); } });
+      const l = (L - h.left) / k, r = (h.right - R) / k; if (l < 0 || r < 0 || Math.abs(l - r) > 8) out.push(id + ' left ' + l.toFixed(0) + ' right ' + r.toFixed(0)); }
+    return out; });
+  ck('step 9: each outline stands even about its part' + at, !off.length, off.join());
+  await hit('rcp'); await see(); ck('step 9: the pump gets partial credit' + at, /does add a little heat/.test(s.line), s.line);
   await hit('reactor'); await see(); await go(); await see(); await go(); await see(); await twice(); await see(700);
   now = await p.evaluate(() => ({ t: RD.__dev.service().simTime }));
   ck((keys ? 'Enter held down' : 'a double click') + ' at step 11 stops at the end and keeps the plant and the list' + at, s.step === 'end' && s.key === '' && now.t > 200, s.step + ' ' + s.key + ' T+' + now.t);
   ck('the end: the last line, the whole list' + at, s.step === 'end' && s.list.length === 11, s.step + ' ' + s.list.length);
-  ck('the end: both buttons are in view' + at, await p.evaluate(() => [...document.querySelectorAll('.lsn-end button')].filter(e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; }).length) === 2, 'covered or scrolled away');
+  ck('the end: all three buttons are in view' + at, await p.evaluate(() => [...document.querySelectorAll('.lsn-end button')].filter(e => { const r = e.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === e; }).length) === 3, 'covered or scrolled away');
   ck('nothing on the page moved during the lesson' + at, !moved.length, moved.slice(0, 3).join('\n'));
   ck('every line fits its row' + at, !over.length, over.join(' | '));
   ck('every part can be clicked and has a name' + at, !dead.length, dead.join());
+  ck('no name stands on a reading, another name or an outline' + at, !named.length, [...new Set(named)].join(' | '));
+  ck('every question with parts to click names the parts' + at, !unnamed.length, unnamed.join());
+  ck('the bar and the Instructor tab say the same thing at every step' + at, !two.length, two.slice(0, 3).join(' | '));
+  ck('no text on the Instructor tab is cut off' + at, !cut.length, cut.join());
   ck('no outline crosses a number or a name' + at, !cross.length, [...new Set(cross)].join(' | '));
   if (keys) ck('Tab reaches every part and the key, and Enter presses it' + at, !far.length, far.join(' | '));
-  await p.click('[data-lsn="leave"]'); await see(300);
+  if (!keys) { await p.click('[data-lsn="next"]'); await p.waitForTimeout(300); ck('the end: the next thing to try opens the Scenarios list' + at, /Three Mile Island/.test(await p.textContent('#mpContent')), 'not in the list'); await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
+  await p.click('[data-lsn="leave"]'); await see(300).catch(() => {});
   ck('leaving: the Scanner is back, nothing is outlined or dim' + at, await p.evaluate(() => !document.querySelector('#scannerPanel.lesson, .lsn-layer, .lsn-pane, .bd-dimming') && document.getElementById('scanner').offsetWidth > 0), 'something stayed');
   await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]');
   ck('the menu ticks the finished lesson' + at, /✓ Lesson 1/.test(await p.textContent('#mpContent')), 'no tick');
@@ -213,7 +256,7 @@ async function off(b) {
   const until = (p, re) => p.waitForFunction(r => new RegExp(r).test(document.getElementById('lessonLine').textContent), re, { timeout: 20000 }).then(() => true, () => false);
   let p = await open(); await begin(p);
   await p.click('[data-item="imrqr8ecji6"]'); await p.waitForTimeout(400); await p.click('[data-item="imrqr8ecji6"]');
-  await p.waitForSelector('[data-lsn-hit="control"]', { timeout: 15000 }); await go(p); await p.click('[data-lsn-hit="control"]');
+  await until(p, 'alarms are expected'); ck('SCRAM on step 1: the line says Rewind brings the loops back', /Rewind brings back the loops/.test(await p.textContent('#lessonLine')), await p.textContent('#lessonLine'));
   /* a control the tripped plant refuses, by the board's own button */
   const boxes = () => p.evaluate(() => ['.pwr-board-stage', '#scannerPanel', '.bottom-row', '#instructorCard'].map(s => { const e = document.querySelector(s); if (!e) return s; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }).join(' '));
   const b0 = await boxes(), wd = await p.evaluate(() => { const card = document.querySelector('[data-item="imrqr8ecji6"]').getBoundingClientRect(); const e = [...document.querySelectorAll('.pwr-board-stage [data-item]')].filter(x => /^WITHDRAW$/i.test(x.textContent.trim())).sort((a, c) => a.getBoundingClientRect().x - c.getBoundingClientRect().x)[0]; const r = e && e.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; });
@@ -225,10 +268,25 @@ async function off(b) {
   await p.evaluate(() => { const e = [...document.querySelectorAll('.pwr-board-stage [data-item]')].filter(x => /^LATCH$/i.test(x.textContent.trim()))[0]; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }).then(q => p.mouse.click(...q));
   await p.waitForTimeout(500);
   /* on to the 5x wait, then leave */
-  for (let i = 0; i < 6 && !/clock goes to 5/.test(await p.textContent('#lessonLine')); i++) { if (await p.$('[data-lsn-hit="dump"]')) await p.click('[data-lsn-hit="dump"]'); await go(p); await p.waitForTimeout(200); }
+  for (let i = 0; i < 6 && !/clock runs at 5/.test(await p.textContent('#lessonLine')); i++) { if (await p.$('[data-lsn-hit="dump"]')) await p.click('[data-lsn-hit="dump"]'); await go(p); await p.waitForTimeout(200); }
   await p.waitForFunction(() => RD.__dev.service().timeAcceleration === 5, null, { timeout: 8000 }).catch(() => {});
   const up = await speed(p); await p.click('[data-lsn="leave"]'); await p.waitForTimeout(600);
   ck('leaving in a 5x wait puts the clock back to 1x', up === 5 && await speed(p) === 1, up + 'x then ' + await speed(p) + 'x');
+  /* the same plant: the lesson can go on; the player's own speed is put back too */
+  await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]');
+  const offer = await p.textContent('#mpContent'); if (await p.$('[data-mlesson-go]')) await p.click('[data-mlesson-go]'); await p.waitForTimeout(500);
+  const on = await p.evaluate(() => ({ step: RD.LessonView.active() && RD.LessonView.runner().step().id, n: document.querySelectorAll('.lsn-list li').length, scrammed: !!RD.__dev.service().assembleSnapshot().rps_state.scrammed }));
+  ck('opened again on the same plant: it goes on from the step the player left', /Go on from step 6/.test(offer) && on.step === 'minute' && on.n >= 2 && on.scrammed, offer.slice(0, 160) + JSON.stringify(on));
+  if (!on.step) await begin(p);
+  /* Continue, while a lesson runs, is the lesson, whatever is in the autosave */
+  await p.click('[data-speed="10"]'); await p.click('#mainMenuBtn'); await p.waitForTimeout(200); const t0 = await p.evaluate(() => RD.__dev.service().simTime), cont = await p.textContent('#mpStart'); if (await p.isVisible('#mpStart button')) await p.click('#mpStart button'); else await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  const aft = await p.evaluate(() => ({ on: RD.LessonView.active(), t: RD.__dev.service().simTime }));
+  ck('Main Menu, Continue: names the lesson and goes back to it on the same plant', /Lesson 1, step \d+ of 12/.test(cont) && aft.on && aft.t >= t0 && aft.t < t0 + 30, cont + JSON.stringify(aft));
+  await p.click('[data-speed="60"]'); await p.waitForTimeout(300); if (await p.evaluate(() => RD.LessonView.active())) await p.click('[data-lsn="leave"]'); await p.waitForTimeout(400);
+  ck('leaving at the player\'s own 60x puts the clock back to 1x', await speed(p) === 1, await speed(p) + 'x');
+  /* another plant: nothing to go on with */
+  await p.evaluate(() => RD.__dev.switchEngine('pwr2', 'hot_full_power')); await p.waitForTimeout(400); await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]');
+  ck('another plant: the lesson is offered from the start only', !await p.$('[data-mlesson-go]') && !!await p.$('[data-mlesson]'), 'still offers to go on'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   /* a walkthrough started from the Manual */
   await begin(p); await p.click('#manualBtn'); await p.click('#manualNav [data-msec="procedures"]'); await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector('#manualContent [data-checklist="pwr_hold_power"]').click()); await p.waitForTimeout(900);
