@@ -793,7 +793,7 @@
 
         var TOL = 1.0;
         var tilesEls = document.querySelectorAll('.pwr-board-stage [data-item]');
-        var over = [], shrunk = [], measured = 0, worst = 0, worstId = '';
+        var over = [], shrunk = [], low = [], lifted = 0, measured = 0, worst = 0, worstId = '';
         for (var t = 0; t < tilesEls.length; t++) {
           var tile = tilesEls[t], id = tile.getAttribute('data-item');
           var tr = tile.getBoundingClientRect();
@@ -802,8 +802,11 @@
           if (!halo) continue;
           measured++;
           var gr = halo.getBoundingClientRect();
-          // 1. the glow box never SHRINKS below the authored tile box
-          if (Math.max(gr.left - tr.left, gr.top - tr.top,
+          // 1. the glow box never SHRINKS below the authored tile box, but for five readings whose ring starts 4 canvas px lower,
+          //    clear of the caption above (2026-12-23); check 2 still holds their digits inside it. Kept by hand: not read from the board.
+          var lift = ({ imro6qsncb9: 4, imro6qutiht: 4, imro6rctcgm: 4, imrpk4pjcpd: 4, imrpnzfsfcx: 4 }[id] || 0) * (tr.height / (tile.offsetHeight || tr.height));
+          if (lift) { lifted++; if (gr.top - tr.top < lift - 0.3) low.push(id + '(' + (gr.top - tr.top).toFixed(1) + ' of ' + lift.toFixed(1) + 'px)'); }
+          if (Math.max(gr.left - tr.left, gr.top - tr.top - lift,
                        tr.right - gr.right, tr.bottom - gr.bottom) > 0.05) shrunk.push(id);
           // 2. no visible art hangs outside it
           var ab = artBox(tile);
@@ -820,6 +823,8 @@
           '  worst ' + worst.toFixed(2) + ' px on ' + (worstId || '(none)'));
         ck('halo: no tile’s glow box is SMALLER than its authored tile box',
           shrunk.length === 0, shrunk.length + ' shrunk: ' + shrunk.slice(0, 8).join(' '));
+        ck('halo: the five readings under a caption start their ring 4 canvas px below the tile top', lifted === 5 && low.length === 0,
+          lifted + ' found, too high: ' + (low.join(' ') || 'none'));
 
         /* THE OTHER SIDE OF THE BADGE EXCLUSION (#727). artBox above stops COUNTING badges; this
          * asserts the renderer stops COVERING them — the positive claim, so that removing the
