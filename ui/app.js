@@ -2774,6 +2774,7 @@
      * second later, with 105 board animations running. The push was right and a stale
      * snapshot was overwriting it. */
     if (s && s.metadata && service) s.metadata.running = !!service.running;
+    if (RD.Sound) RD.Sound.update(s);   // after the restamp: a held plant is quiet
     if (s && s.metadata) dropChartFuture(s.metadata.sim_time);   // before drainFine: the service's own buffer restarts clean
     drainFine();
     // Perf sampling (ui/perf.js). The service measured its own physics loop and left it on

@@ -139,3 +139,5 @@ item it keeps.
 **Fixes applied in mockup v2:** eyebrows cut to the hero spec line only; slogans rewritten as
 plain statements about this plant; monospace kept for data, version, figure caption and title
 block only; row numbers dropped; section heading made specific; copy dashes removed.
+
+- **2026-12-23, sound demo (alarm tones, trip, turbine and pump hum, relief valve, steam dump):** "The sound sounds good. We should add an option in the settings to turn off sound."
