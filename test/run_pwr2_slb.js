@@ -62,7 +62,11 @@ var MUTATIONS = [
   ['save drops the break', 'engines/pwr2/pwr2_shell.js',
    'slb: e.slb || null, _slbKgs', 'slb: null, _slbKgs'],
   ['second location silently replaces the first', 'engines/pwr2/pwr2_shell.js',
-   'if (e.slb && e.slb.inside !== inside) {', 'if (false) {']
+   'if (e.slb && e.slb.inside !== inside) {', 'if (false) {'],
+  ['the last steam merges into a pool too cold to carry it (2026-12-23)', 'engines/pwr2/pwr2_pressurizer.js',
+   ' && V_lost <= STRATIFY.v_merge_lost_frac * V) {', ') {'],
+  ['a pool of dry steam loses its superheat when it flashes (2026-12-23)', 'engines/pwr2/pwr2_pressurizer.js',
+   'if (pz.m_sat > 0 && pz.h_sat >= hg) {', 'if (false) {']
 ];
 
 var argv = process.argv.slice(2);
@@ -304,6 +308,30 @@ wrapErr(function () {
   run(e, 1);
   ck('clearing the other location leaves the break open; clearing its own closes it',
      stillOpen && e.eng.slb === null && e.eng._slbKgs === 0 && e.getActiveFailures().indexOf('steam_line_break') < 0);
+});
+
+head('H -- THE VESSEL FILLS WITHOUT A PRESSURE STEP  [safety injection refills the pressurizer to solid after the break]');
+wrapErr(function () {
+  /* Steam that condenses takes time, so a filling vessel's pressure may not step. Two routes, because
+   * the last steam sits over a cold pool on one and over no pool at all on the other. MEASURED,
+   * worst 0.02 s step from 98 % level to solid, before -> after: hot zero power 101 -> 13-17 psi, full
+   * power 134 -> 7 psi (0.70 -> 0.12, 0.92 -> 0.05 MPa). What is left is the full vessel stiffening,
+   * and it halves with the step; the defects did not (89 psi at 0.005 s and at 0.02 s alike). */
+  [['hot_zero_power', 'a cold pool under the last steam', 340],
+   ['hot_full_power', 'no pool under the last steam', 430]].forEach(function (r) {
+    var e = mk(r[0]), worst = 0, at = 0, filled = false;
+    run(e, 2);
+    inj(e, 'steam_line_break', 0.5);
+    for (var i = 1, n = Math.round(r[2] / DT); i <= n; i++) {
+      var P0 = e.eng.sys.P, near = e.eng.pz.V_liq > 0.98 * e.eng.pz.V; e.step(DT);
+      var d = Math.abs(e.eng.sys.P - P0) * 145.0377;
+      if (near && d > worst) { worst = d; at = i * DT; }
+      if (e.eng.pz.waterSolid) filled = true;
+    }
+    ck('50 % break outside, MSIV open, ' + r[0] + ' (' + r[1] + '): the vessel goes solid and no 0.02 s step past ' +
+       '98 % level moves pressure 30 psi (0.21 MPa)',
+       filled && worst < 30, 'worst ' + worst.toFixed(1) + ' psi at ' + at.toFixed(1) + ' s, solid ' + filled);
+  });
 });
 
 var fail = rec.filter(function (r) { return !r.ok; }).length, pass = rec.length - fail;

@@ -594,6 +594,10 @@
    *   volume was built and REJECTED on measurement: a few grams of steam over 3,000 kg of
    *   saturated pool is too stiff for the explicit interface step (30 psi (0.20 MPa) steps at
    *   dt 0.02 s, and the solve lost its root at 0.1 s). [declared]
+   * v_merge_lost_frac — that merge may not destroy more room than this fraction of the vessel (42 cm3).
+   *   [declared], numerical. Worst single step on a 14 % steam line break: 1e-3 42.7 psi, 1e-4 11.3,
+   *   1e-5 and 0 both 6.3 (0.29, 0.078, 0.043 MPa); with no such test 84.1 (0.58). Zero is not
+   *   used: rounding on a pool at saturation would then hold grams of steam apart from it.
    * m_liq_floor_kg — below this much liquid the vessel is EMPTIED (heaters shed). [declared] */
   var STRATIFY = {
     kind: '[open — one calibrated constant, declared as such]',
@@ -619,6 +623,7 @@
     v_stm_solid_frac: 0.001,
     solid_release: 2,
     m_stm_floor_kg: 0.5,
+    v_merge_lost_frac: 1e-5,
     m_liq_floor_kg: 1.0
   };
 
@@ -985,11 +990,15 @@
      * to help maintain system pressure"; steam below h_g (an expansion made it wet) rains
      * out to the pool at h_f. Every region is single-phase when the level is computed, which
      * is formulation 1's killer applied by construction. ---- */
+    /* A pool with NO liquid left in it (the last steam merged into no pool, step 5) leaves whole, at its own enthalpy: flashed at h_g it lost its
+     * superheat, and the room with it (MEASURED: 0.49 kg at 1.2 of the way to dry steam, 82 psi
+     * (0.57 MPa) in one step on a steam line break from hot zero power). */
     var boil_kgs = 0, rain_kgs = 0, mv;
     if (pz.m_sub > 0 && pz.h_sub > hf) {
       mv = Math.min(1, (pz.h_sub - hf) / hfg) * pz.m_sub;
       pz.m_sub -= mv; pz.h_sub = hf; addSteam(pz, mv, hg); boil_kgs += mv / dt;
     }
+    if (pz.m_sat > 0 && pz.h_sat >= hg) { addSteam(pz, pz.m_sat, pz.h_sat); boil_kgs += pz.m_sat / dt; pz.m_sat = 0; pz.h_sat = hf; }
     if (pz.m_sat > 0 && pz.h_sat > hf) {
       mv = Math.min(1, (pz.h_sat - hf) / hfg) * pz.m_sat;
       pz.m_sat -= mv; pz.h_sat = hf; addSteam(pz, mv, hg); boil_kgs += mv / dt;
@@ -1478,7 +1487,14 @@
     }
 
     /* ---- 5. THE REGIMES, THE LEVEL, THE FREEZE (D2 §25.3: transitions, not clips). ---- */
-    if (pz.m_stm <= STRATIFY.m_stm_floor_kg) {
+    /* THE LAST STEAM MERGES ONLY INTO A POOL THAT CAN CARRY IT. A pool under saturation takes the
+     * remnant's heat and condenses it, so its room vanishes: MEASURED on a 14 % steam line break,
+     * 0.51 kg of steam (1 % of the vessel) over a pool 49 kJ/kg short of boiling took pressure from
+     * 475.8 to 391.6 psia (3.28 to 2.70 MPa) in one 0.02 s step. Such a remnant stays steam, and
+     * 1c condenses it at the interface rate. `V_lost` is the room the merge would destroy. */
+    var V_lost = pz.m_stm > 0 && pz.m_sat > 0 ?
+      Math.min(1, Math.max(0, pz.m_sat * (hf - pz.h_sat)) / (pz.m_stm * hfg)) * pz.m_stm / RHO(pz.h_stm, P) : 0;
+    if (pz.m_stm <= STRATIFY.m_stm_floor_kg && V_lost <= STRATIFY.v_merge_lost_frac * V) {
       if (pz.m_stm > 0) { addPool(pz, pz.m_stm, pz.h_stm); pz.m_stm = 0; }
     }
     var m_liq = pz.m_sub + pz.m_sat;
