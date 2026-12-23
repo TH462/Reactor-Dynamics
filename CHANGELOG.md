@@ -35,7 +35,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   browser redrew the whole window 60 times a second, now about 11, and the page is 2 layers instead of up to 36. **The strobing is not
   confirmed cured**: no test here has shown what causes it. With 64 MB of drawing memory on a loaded machine the strip chart blanked in 3 of
   35 frames before and 2 of 31 after, which is no difference. On such a computer alarm flashes still blink, all in step, and valves
-  change position without a slide. `verify_paint_strobe`.
+  change position without a slide. A computer with a graphics card that was slow for a few seconds stayed that way until a reload; it now
+  goes back after 30 s of fast frames, then 2 min, 8 min and so on if it is slow again. `verify_paint_strobe`.
 - **Scenarios light the board only when you must act** (owner, 2026-12-23): an event lights nothing by itself, a step that is yours
   lights the smallest card that holds its control (ECCS, not INVENTORY), and pointing at any step still shows its parts.
   A step reached with the Tab key now lights its parts too.

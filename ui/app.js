@@ -2827,15 +2827,20 @@
    * of the page when a software-drawn page runs short of tile memory (#972; std_pipe's enterPaint has the numbers). While its text
    * fits there is nothing to scroll, so in paint mode it is not a scroller. */
   function instrLogLayer() {
-    if (!window.StdPipe || !StdPipe.flowMode || StdPipe.flowMode() !== 'paint') return;
     var log = $('instrLog');
+    if (!window.StdPipe || !StdPipe.flowMode || StdPipe.flowMode() !== 'paint') { if (log && log.classList.contains('instr-fits')) log.classList.remove('instr-fits'); return; }
     if (log) log.classList.toggle('instr-fits', log.scrollHeight <= log.clientHeight + 1);
   }
-  var PAINT_MODE_STEP_BUDGET_MS = 70;
+  var PAINT_MODE_STEP_BUDGET_MS = 70, _budgetWas = null;
   function paintModeBudget() {
     if (!service || !service.configurePacing || !service.pacing || !window.StdPipe || !StdPipe.flowMode) return;
-    if (StdPipe.flowMode() === 'paint' && service.pacing.stepBudgetMs > 0 && service.pacing.stepBudgetMs < PAINT_MODE_STEP_BUDGET_MS)
-      service.configurePacing({ stepBudgetMs: PAINT_MODE_STEP_BUDGET_MS });
+    var b = service.pacing.stepBudgetMs;
+    if (StdPipe.flowMode() === 'paint') {
+      if (b > 0 && b < PAINT_MODE_STEP_BUDGET_MS) { _budgetWas = { service: service, ms: b }; service.configurePacing({ stepBudgetMs: PAINT_MODE_STEP_BUDGET_MS }); }
+    } else if (_budgetWas) {   // the clock came back (std_pipe leavePaint): so does the time held for input and paint
+      if (_budgetWas.service === service && b === PAINT_MODE_STEP_BUDGET_MS) service.configurePacing({ stepBudgetMs: _budgetWas.ms });
+      _budgetWas = null;
+    }
   }
   function renderNow(s) {
     // `rawIns` used to mean "captured BEFORE display damping". There is no damping

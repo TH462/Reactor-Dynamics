@@ -595,10 +595,10 @@
    * clock's own 24 Hz rAF request is a SECOND frame producer competing with the app's paint
    * (measured on a fast box, wave 3: the request alone commits and draws a frame even when it
    * writes nothing). So when our own interval stays under PAINT_LOCK_FPS for PAINT_LOCK_HOLD_MS
-   * while the tab is visible, the clock stops requesting frames for the rest of the session and
+   * while the tab is visible, the clock stops requesting frames and
    * the app's paint drives it instead (`StdPipe.paintTick`, called from ui/app.js's paint rAF):
-   * one dash step per painted broadcast. Latched, not re-tried: re-enabling the clock to test
-   * the machine would bring back the slowness it is testing for. Whether it buys frames on his
+   * one dash step per painted broadcast. It is never re-tried on such a machine: re-enabling the
+   * clock to test it would bring back the slowness it is testing for (a machine with a graphics card gets out: maybeLeavePaint). Whether it buys frames on his
    * machine is UNMEASURED — the bundle carries `flow_mode` so his next report says. */
   var PAINT_LOCK_FPS = 12, PAINT_LOCK_HOLD_MS = 3000;
   var flowMode = 'clock', slowSinceMs = 0, heldClock = false;
@@ -618,7 +618,7 @@
     var nominal = 1000 / FLOW_FPS;
     /* A hidden tab's timers are throttled by the browser, not by this machine — never count it. */
     /* Focus too (review, 2026-10-04): an occluded or background window can report 'visible'
-     * while the browser throttles its frames, and the latch is permanent. */
+     * while the browser throttles its frames, and the latch lasts half a minute at least. */
     var visible = (!document.visibilityState || document.visibilityState === 'visible') &&
       (!document.hasFocus || document.hasFocus());
     if (visible && !heldClock && frameMs < 2000 && animEma > 1000 / PAINT_LOCK_FPS) {
@@ -1189,10 +1189,12 @@
   var BLINK_MS = 450, BLINK_WAIT_MS = 250, blinkDue = 0;
   var BLINK_FULL = ['.alarm-tile.unack.crit::after', '#simpleBoard .sbd-trip.lit::after', '.bd-scram.limit::after'];
   var BLINK_DIM = ['.bd-btn.bd-actuated', '.bd-btn.bd-msg.bd-unack', '.bd-value.bd-val-hfas', '.gauge.alarm .g-value', '.pd-row.subcool .pv.alarm'];
-  function enterPaint() {
+  function enterPaint(forced) {
     if (flowMode === 'paint') return;
     flowMode = 'paint';
-    var R = 'html.rd-paint ', B = 'html.rd-paint.rd-blink ', all = BLINK_FULL.concat(BLINK_DIM), css = document.createElement('style');
+    canLeave = forced !== true && hasGraphicsCard(); fastSinceMs = 0; probeAtMs = performance.now();
+    needMs = needMs ? Math.min(NEED_MAX_MS, needMs * 4) : NEED_FIRST_MS;
+    var R = 'html.rd-paint ', B = 'html.rd-paint.rd-blink ', all = BLINK_FULL.concat(BLINK_DIM), css = paintCss = document.createElement('style');
     function each(pre, list) { return list.map(function (x) { return pre + x; }).join(','); }
     css.textContent =
       R + '*,' + R + '*::before,' + R + '*::after{transition:none!important;will-change:auto!important}' +
@@ -1203,16 +1205,58 @@
     (document.head || document.documentElement).appendChild(css);
     document.documentElement.classList.add('rd-paint');
     var some = all.map(function (x) { return x.replace('::after', ''); }).join(',');
-    setInterval(function () {
+    blinkTimer = setInterval(function () {
       if (!document.querySelector(some)) return;
       var due = blinkDue = performance.now();
       setTimeout(function () { if (blinkDue === due) blink(); }, BLINK_WAIT_MS);
     }, BLINK_MS);
   }
+  /* A COMPUTER WITH A GRAPHICS CARD GETS OUT AGAIN (critic 2026-12-23). The latch was for the rest of the session, so 3 slow seconds, a scan
+   * or a call starting, cost valve slides and smooth motion until a reload. MEASURED: 5 s of CPU throttling, then none for 60 s, still paint
+   * mode. Now, every PROBE_EVERY_MS, three frames are timed from a paint; when all are under PROBE_FAST_MS for `needMs` on end the clock comes
+   * back. It cannot flap: each new latch asks four times as long a stretch (30 s, 2 min, 8 min, 32 min, then an hour). A browser that draws in
+   * software (no WebGL, or WebGL with a performance caveat) never leaves: with nothing moving its frames look fast, and the clock is what
+   * makes them slow. Neither does a gate that forced the mode. */
+  var PROBE_EVERY_MS = 5000, PROBE_FAST_MS = 40, NEED_FIRST_MS = 30000, NEED_MAX_MS = 3600000;
+  var needMs = 0, fastSinceMs = 0, probeAtMs = 0, probing = false, canLeave = false, blinkTimer = 0, paintCss = null;
+  function hasGraphicsCard() {
+    try {
+      var c = document.createElement('canvas'), o = { failIfMajorPerformanceCaveat: true }, gl = c.getContext('webgl2', o) || c.getContext('webgl', o);
+      if (!gl) return false;
+      var x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), l = gl.getExtension('WEBGL_lose_context');
+      if (l) l.loseContext();
+      return !/swiftshader|llvmpipe|software|basic render/i.test(n);
+    } catch (e) { return false; }
+  }
+  function maybeLeavePaint() {
+    var now = performance.now();
+    if (!canLeave || probing || now - probeAtMs < PROBE_EVERY_MS) return;
+    probing = true; probeAtMs = now;
+    var last = now, worst = 0, n = 0;
+    requestAnimationFrame(function f() {
+      var at = performance.now(); worst = Math.max(worst, at - last); last = at;
+      if (++n < 3) { requestAnimationFrame(f); return; }
+      probing = false;
+      if (document.visibilityState === 'hidden' || (document.hasFocus && !document.hasFocus())) return;   // the browser's own throttling, not this machine
+      probed(worst, at);
+    });
+  }
+  function probed(worst, at) {
+    if (flowMode !== 'paint' || !canLeave) return;
+    if (worst > PROBE_FAST_MS) { fastSinceMs = 0; return; }
+    if (!fastSinceMs) fastSinceMs = at;
+    else if (at - fastSinceMs >= needMs) leavePaint();
+  }
+  function leavePaint() {
+    flowMode = 'clock'; slowSinceMs = 0; animEma = 0; animSkip = 0; blinkDue = 0;
+    clearInterval(blinkTimer);
+    if (paintCss) paintCss.remove();
+    document.documentElement.classList.remove('rd-paint', 'rd-blink');
+  }
   function blink() { blinkDue = 0; document.documentElement.classList.toggle('rd-blink'); }
 
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
-  function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); }
+  function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); maybeLeavePaint(); }
   window.StdPipe = { dress: dress, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
-    _forcePaintLock: enterPaint, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+    _forcePaintLock: function () { enterPaint(true); }, _latch: function (card) { enterPaint(); if (card != null) canLeave = !!card; return { canLeave: canLeave, needS: needMs / 1000 }; }, _probed: probed, _hasCard: hasGraphicsCard, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();
