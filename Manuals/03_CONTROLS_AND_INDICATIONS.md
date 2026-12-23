@@ -598,6 +598,14 @@ before you dose.
 ### 8.2 Inventory / void (Physics Overlay)
 
 - `core_inventory_pct`, `primary_void_fraction` — Learning + overlay.  
+- **The loop pipes show how much of what is in them is steam** (2026-12-22). Dark dashes are water. White
+  bubbles are steam in the water: a few at first, then more and larger, then long pockets, until the pipe
+  is pale grey with thin streaks, which is steam. The hot leg and the cold leg each show their own amount,
+  and the vessel's nozzles, the lower bowl of the steam generator, the reactor coolant pump and the spray
+  line show the same as the pipe they join. With the pumps running the bubbles ride along mixed in; once
+  flow falls below about 15 % of rated they rise, and below 5 % the steam lies along the top of the level
+  pipes with the water under it. The 15 % and 5 % are a drawing choice, not a measured flow limit. The steam
+  lines always show thin streaks, and a line with no flow stands still.
 - Infer inventory from PZR level + CVCS + subcooling when overlay off.  
 
 ---

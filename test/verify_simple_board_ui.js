@@ -435,6 +435,22 @@ function shadowRoot() {
      /\bidle\b/.test(g0.cls) && g0.green && /within trip limits/i.test(g0.sub) && /\blit\b/.test(g1.cls) && g1.red && gWt.length === 0 && /\bidle\b/.test(g2.cls) && g2.green && /within trip limits/i.test(g2.sub),
      JSON.stringify({ start: g0, crossed: g1, after: g2, wt: gWt }));
 
+  /* ---- 6d. the loop shows its steam, as the full board does (owner's brief, 2026-12-22) ---- */
+  var g = await ctx.newPage(); g.on('pageerror', function (e) { errs.push(e.message); });
+  await g.goto('file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr_simple&dev=1'); await g.waitForSelector('#mainMenuBtn'); await g.waitForTimeout(600);
+  var lp6 = await g.evaluate(function () {
+    var svc = RD.__dev.service(); svc.stop(); var base = svc.assembleSnapshot(), out = [], first = null;
+    [0, 0.3, 0.56, 0.8, 1].forEach(function (v) {
+      var s = JSON.parse(JSON.stringify(base)); s.metadata.running = false; s.true_state.primary_void_fraction = v; s.true_state.cold_leg_void_fraction = v / 2; RD.PwrSimpleBoard.render(s);
+      var q = function (r) { return document.querySelector('[data-role="' + r + '"]').getAttribute('fill'); }, want = function (x, t) { return StdPipe.fluidAt('water', Math.round(t / 5) * 5, x).bore; };
+      var pl = [].filter.call(document.querySelectorAll('polyline[data-dash-cyc]'), function (e) { return /^water/.test(e.__drawn || ''); }), hot = pl.filter(function (e) { return e.__drawn.indexOf('water ' + v.toFixed(2)) === 0; });
+      if (!first) first = pl[0];
+      out.push({ v: v, outlet: q('hot-outlet') === want(v, s.instruments.thot), inlet: q('cold-inlet') === want(v / 2, s.instruments.tcold), lines: hot.length, kept: first.isConnected });
+    });
+    return out; });
+  await g.close();
+  ck('6d. the hot and cold legs, the vessel nozzles and the pipes show the same steam at 0, 30, 56, 80 and 100 %, and the pipes are not redrawn', lp6.every(function (o) { return o.outlet && o.inlet && o.lines >= 3 && o.kept; }), JSON.stringify(lp6));
+
   /* ---- 7. save, reload, Continue (critic H1) ---- */
   /* close the first page: it shares this context's localStorage, was switched to pwr2 in section 6, and its own 30 s
    * autosave timer overwrote q's pagehide save on a slow CI runner (run 50071967642: "saved as pwr2", t 0). */

@@ -4,7 +4,7 @@
  * TIGHT viewBox crop ('69 20 244 535') is used. The vessel was redrawn 2026-12-22 (owner: "I want you to
  * design upgraded versions of the major components"): a recirculating steam generator in section, with its
  * dryers, separators, shroud, feed ring, support plates and channel head.
- * update({ power, level, boil, temp, showFlow, glow, thot, tcold, hotVoid, coldVoid, simTime, feedC })
+ * update({ power, level, boil, temp, showFlow, glow, thot, tcold, hotVoid, coldVoid, feedC })
  *   cfg.readingPlate  the board writes the steam temperature and pressure in the dome: draw their backing plate
  *   feedC  feedwater temperature, degC: the feed ring's colour. Without it the ring is bare steel.
  */

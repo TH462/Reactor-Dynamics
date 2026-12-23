@@ -297,9 +297,11 @@ function look(ck) {
   var lit = [0.1, 0.3, 0.5, 0.7].map(function (v) { var p = pipe(LV, mix(v, 0)), b = rgb(S.BUBBLE); return strip(p.bore, [p.fl], BOX).filter(function (c) { return Math.abs(c[0] - b[0]) < 26 && Math.abs(c[1] - b[1]) < 26; }).length / 1; });
   ck('pipe look: more steam shows more bubble', lit[0] > 0 && lit[0] < lit[1] && lit[1] < lit[2] && lit[2] < lit[3], lit.join(' '));
   // the ends
-  var w0 = pipe(LV, mix(0, 0)), full = pipe(LV, mix(1, 0)), st = pipe(LV, { phase: 'steam', temp: 300, v: 0, moving: true });
+  var w0 = pipe(LV, mix(0, 0)), full = pipe(LV, mix(1, 0)), slow = pipe(LV, mix(1, 1)), st = pipe(LV, { phase: 'steam', temp: 300, v: 0, moving: true });
   ck('pipe look: plain water keeps the pipe\'s one dark dash', !w0.fl.__dress && w0.fl.attrs.visibility !== 'hidden', '');
   ck('pipe look: a pipe that has filled with steam is drawn as a steam pipe', diff(strip(full.bore, [full.fl], BOX), strip(st.bore, [st.fl], BOX)) < 1, '');
+  var thr = marks(slow.fl).filter(function (e) { return +e.attrs['stroke-width'] < 3 && +e.attrs['stroke-dasharray'].split(' ')[0] >= 18; }).length;
+  ck('pipe look: ...and keeps its wisps when the flow has died away', thr === 2, String(thr));
   // wisps: long thin threads, on steam and nowhere else
   var threads = function (v) { return marks(pipe(LV, mix(v, 0)).fl).filter(function (e) { var da = e.attrs['stroke-dasharray']; return da && +e.attrs['stroke-width'] < 3 && +da.split(' ')[0] >= 18; }).length; };
   var ths = [marks(st.fl).filter(function (e) { return +e.attrs['stroke-width'] < 3 && +e.attrs['stroke-dasharray'].split(' ')[0] >= 18; }).length, threads(0.1), threads(0.4), threads(0.7), threads(0.85)].join();
@@ -447,6 +449,7 @@ var MUTS = [
   ['wisps in a mixture', 'std_pipe', "steamy ? 1 : ss(0.86, 1, v), strong", "1, strong"],
   ['steam lines keep the dark dash', 'std_pipe', "steam: wisps", "steam: function (o, d, sg, a) { darkDash(o, d, sg, a); }"],
   ['the main steam wisps are no stronger', 'std_pipe', "var STRONG = { steam: 1, msl: 1, turbine: 1 };", "var STRONG = {};"],
+  ['a leg full of steam goes blank at low flow', 'std_pipe', "rw.a * (rw.thread ? 1 : 1 -", "rw.a * (false ? 1 : 1 -"],
   ['a riser settles too', 'std_pipe', "(level ? LOOK.settled(", "(true ? LOOK.settled("],
   ['nothing settles', 'std_pipe', "settled: settle }", "settled: function (l) { return l; } }"],
   ['the steam settles to the bottom', 'std_pipe', "rw.o * flip * (1 - e) - (d - h) / 2 * e", "rw.o * flip * (1 - e) + (d - h) / 2 * e"],

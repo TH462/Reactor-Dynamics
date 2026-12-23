@@ -846,6 +846,7 @@
     var c = mix3(sg, WHITE, strong ? 0.85 : 0.7), k = mix3(sg, DARK, strong ? 0.55 : 0.42), f = strong ? 1.45 : 1;
     out.push(row(-0.2 * d, Math.max(1, 0.13 * d * f), 100, [[20, 30], [68, 20]], c, (strong ? 1 : 0.85) * a, 0.3));
     if (d > 5) out.push(row(0.19 * d, Math.max(1, 0.11 * d * f), 100, [[44, 22], [92, 26]], k, (strong ? 0.75 : 0.5) * a, 0.3));
+    out.forEach(function (rw) { if (rw.p === 100 && !rw.big && rw.c.length === 2) rw.thread = true; });   // they stay when the rest settles
   }
   /* a few small bubbles, then more and larger; past about 35 % the big ones stretch into slugs and take the small ones in, so from
    * there the lit share of the pipe is the steam share; at the end the last of the water rides as drops in the steam */
@@ -875,7 +876,7 @@
         if (e > 0.98) c = [[50, 99.98]];
         out.push(row(rw.o * flip * (1 - e) - (d - h) / 2 * e, rw.w + (h - rw.w) * e, 100, c, mix3(rw.col, lay, e), rw.a + (ss(0, 0.03, v) - rw.a) * e));
         if (e > 0.98) out[out.length - 1].cap = 'butt';
-      } else out.push(row(rw.o * flip, rw.w, rw.p, rw.c, rw.col, rw.a * (1 - ss(0, 0.6, k) * few), rw.still));
+      } else out.push(row(rw.o * flip, rw.w, rw.p, rw.c, rw.col, rw.a * (rw.thread ? 1 : 1 - ss(0, 0.6, k) * few), rw.still));
     });
     // the water still moves under it, slowly
     out.push(row(d / 2 - (d - h) / 2, Math.max(1.3, Math.min(0.36 * d, 0.5 * (d - h))), 25, [[5, 7]], mix3(w, DARK, 0.48), 0.8 * e * few * (1 - ss(0.8, 0.93, v)), 0.3));

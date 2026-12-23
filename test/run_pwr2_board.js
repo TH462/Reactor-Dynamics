@@ -1143,7 +1143,8 @@ function runSuite(quietRec) {
    * loop reads the one eased number. It is history, not state of the plant (critic L-5): a rewind, a load, a stopped clock or
    * another plant shows the truth at once. ------------- */
   function timedSnap(t, hv, cv, run) { var sn = legSnap(hv, cv); sn.metadata = Object.assign({}, sn.metadata, { sim_time: t, running: run !== false }); return sn; }
-  function hotV(sn) { return +D.pipeFlow('pms2ktjq4ma', sn).v.toFixed(3); }
+  function r3(v) { return typeof v === 'number' ? +v.toFixed(3) : null; }   // a missing number is a red check, not a crash of the run
+  function hotV(sn) { return r3(D.pipeFlow('pms2ktjq4ma', sn).v); }
   var from0 = function (t) { hotV(timedSnap(t, 0, 0, false)); };
   from0(100);
   var seq = [], j; for (j = 1; j <= 12; j++) seq.push(hotV(timedSnap(100 + j, 0.8, 0.8)));
@@ -1152,8 +1153,8 @@ function runSuite(quietRec) {
     seq.every(function (v, i) { return !i || v >= seq[i - 1]; }), seq.join(' '));
   from0(200); var small = hotV(timedSnap(201, 0.02, 0.02));
   q('an ordinary change (2 points) is drawn as it comes', small === 0.02, String(small));
-  from0(300); var mid1 = timedSnap(301, 0.8, 0.6), md2 = [hotV(mid1), D.compProps({ id: 'ims2kt7fu64' }, mid1).v, D.compProps({ id: 'reactorVessel' }, mid1).hotVoid, D.compProps({ id: 'steamGenerator' }, mid1).hotVoid, D.loopFill(mid1).hot].map(function (v) { return +v.toFixed(3); });
-  var cm = [D.pipeFlow('pms2kovvgnh', mid1).v, D.pipeFlow('pms3ytzwwqw', mid1).v, D.compProps({ id: 'imrobpq4a70' }, mid1).v, D.compProps({ id: 'steamGenerator' }, mid1).coldVoid].map(function (v) { return +v.toFixed(3); });
+  from0(300); var mid1 = timedSnap(301, 0.8, 0.6), md2 = [hotV(mid1), D.compProps({ id: 'ims2kt7fu64' }, mid1).v, D.compProps({ id: 'reactorVessel' }, mid1).hotVoid, D.compProps({ id: 'steamGenerator' }, mid1).hotVoid, D.loopFill(mid1).hot].map(r3);
+  var cm = [D.pipeFlow('pms2kovvgnh', mid1).v, D.pipeFlow('pms3ytzwwqw', mid1).v, D.compProps({ id: 'imrobpq4a70' }, mid1).v, D.compProps({ id: 'steamGenerator' }, mid1).coldVoid].map(r3);
   q('part way through a jump the pipe, the tee, the vessel, the steam generator and the pump all show the same steam',
     allOf(md2, md2[0]) && md2[0] > 0 && md2[0] < 0.8 && allOf(cm, cm[0]) && cm[0] > 0 && cm[0] < 0.6, md2.join() + ' / ' + cm.join());
   var snaps = { rewind: function () { return hotV(timedSnap(40, 0.8, 0.8)); }, 'stopped clock': function () { return hotV(timedSnap(501, 0.8, 0.8, false)); },
@@ -2638,7 +2639,7 @@ var MUTS = [
   ['the plant stops publishing safety_lift_count', SHPATH, SHSRC,
    "    ex.safety_lift_count = e.pz.safetyLifts || 0;", ""],
   ['the safety line never takes the tailpipe phase (grey steam while a solid pressurizer lifts it)', WIRING_PATH, WSRC,
-   "    pmSafetyDisch: function (s) { return safetyLifting(s) && pzrSolid(s) ? 'water' : 'steam'; },", "    pmSafetyDisch: function (s) { return 'steam'; },"],
+   "    pmSafetyDisch: function (s) { return safetyLifting(s) && pzrSolid(s) ? 'water' : 'steam'; }", "    pmSafetyDisch: function (s) { return 'steam'; }"],
   ['the relief tank ignores the safeties', WIRING_PATH, WSRC,
    "receiving: reliefFlowing(s) || safetyLifting(s),", "receiving: reliefFlowing(s),"],
   ['the safety discharge line never flows', WIRING_PATH, WSRC,
