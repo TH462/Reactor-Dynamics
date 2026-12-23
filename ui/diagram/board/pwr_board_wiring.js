@@ -1899,7 +1899,7 @@
     // Condensate polisher: there is no polisher model, so this cannot report resin condition.
     // It reports the one thing that IS modeled — whether condensate is flowing through it —
     // instead of the hard-coded 'NORMAL' it displayed until 2026-07-25.
-    // FAILED is the TMI-2 walkthrough's scripted polisher failure (owner ruling 2026-10-10,
+    // FAILED is the three_mile_island start's scripted polisher failure (owner ruling 2026-10-10,
     // `condensate_polisher_trip` in pwr_control.js) — indicator only, read off the control
     // layer's active failures because no engine field exists to carry it.
     imrqrouhrdr: function (s) {
