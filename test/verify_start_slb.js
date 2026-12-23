@@ -146,20 +146,46 @@ var STARTS = [
       var done = RD.__dev.service().assembleSnapshot().metadata.start_script.done, want = -1;
       for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { want = k; break; }
       var tr = document.querySelector('.sl-cur'), n = tr ? +tr.getAttribute('data-sl-row') : -1;
-      var lit = [].slice.call(document.querySelectorAll('#viewArea .ckl-glow')), hl = flat[want] ? flat[want][3].hl : [];
-      var res = hl.map(function (l) { return RD.Highlight.resolve(l); }).filter(Boolean);
+      var lit = [].slice.call(document.querySelectorAll('#viewArea .ckl-glow'));
       var c = tr ? getComputedStyle(tr.querySelector('td b')).color : '', bar = tr ? getComputedStyle(tr.querySelector('.sl-time'), '::before').backgroundColor : '';
-      return { want: want, n: n, color: c, bar: bar, ok: res.length > 0 && res.every(function (e) { return e.classList.contains('ckl-glow'); }), lit: lit.length, late: !!(tr && tr.classList.contains('sl-late')) };
+      return { want: want, n: n, color: c, bar: bar, ok: (function () { var r = flat[want] && flat[want][3], e = r && r.act ? RD.PwrBoard.controlCard(r.hl[0]) : null; return e ? lit.length === 1 && lit[0] === e : lit.length === 0; })(), act: !!(flat[want] && flat[want][3].act), lit: lit.length, late: !!(tr && tr.classList.contains('sl-late')) };
     }, S.id);
     ck(T + 'the current step is the first unchecked row, cyan (amber if overdue) with the cyan gutter bar', cur.n === cur.want && cur.want >= 0 && /rgb\(90, 240, 255\)/.test(cur.bar) &&
       (cur.late ? !/124, 241, 255/.test(cur.color) : /124, 241, 255/.test(cur.color)), JSON.stringify(cur));
-    ck(T + 'with no pointer, the current step lights its board items', cur.ok, JSON.stringify(cur));
+    ck(T + 'with no pointer, only a step the player must act on lights anything: the card that holds its control (owner 2026-12-23)', cur.ok, JSON.stringify(cur));
+    /* every guided scenario's action rows: the first label is the control, and what lights is the smallest card (INVENTORY holds ECCS,
+     * CHARGING and LETDOWN cards, so it is never the answer). INJECTION: `isCard` in pwr_board.js controlCard back to bd-card alone -> red. */
+    var acts = await p.evaluate(function () { var bad = [], n = 0, d = RD.PwrBoardDriver, press = d.pressableIds();
+      Object.keys(RD.FREE_PLAY_STARTS).forEach(function (k) { var L = RD.FREE_PLAY_STARTS[k].list; if (!L || RD.FREE_PLAY_STARTS[k].plant_id !== 'pwr2') return; L.parts.forEach(function (x) { x.rows.forEach(function (r) { if (!r[3] || !r[3].act) return; n++;
+        var l = r[3].hl[0], id = d.controlLabelItem(l), e = RD.PwrBoard.controlCard(l), t = e && e.closest('[data-item]'), q = t && t.getBoundingClientRect();
+        if (!t || (press.indexOf(id) < 0 && !document.querySelector('[data-item="' + id + '"] .vlv-hit, [data-item="' + id + '"] [class*="hit"]')) ||
+          [].some.call(document.querySelectorAll('.pwr-board-stage > .bd-cell'), function (c) { var b = c.getBoundingClientRect(); return c !== t && b.left >= q.left && b.right <= q.right && b.top >= q.top && b.bottom <= q.bottom; })) bad.push(k + ': ' + l); }); }); });
+      return { n: n, bad: bad.join('; ') }; });
+    ck(T + 'every action row of the five scenarios lights the smallest card holding a control the player can press', acts.n >= 16 && acts.bad === '', JSON.stringify(acts));
     var other = S.hover === cur.want ? (S.hover + 1) : S.hover;
     await p.hover('[data-sl-row="' + other + '"]'); var one = await lit();
     var oneOk = await p.evaluate(function (a) { var flat = []; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
       return flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }); }, [S.id, other]);
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(150); var back = await lit();
-    ck(T + 'pointing at another row lights its items instead; leaving brings the current step\'s back', oneOk && back === cur.lit && back > 0, one + ',' + back + ' (current ' + cur.lit + ')');
+    ck(T + 'pointing at another row lights its items instead; leaving brings the current step\'s back', oneOk && back === cur.lit, one + ',' + back + ' (current ' + cur.lit + ')');
+    /* the keyboard does the same (2026-12-23). INJECTION: INJECT=no_focus takes the rows out of the Tab order -> red */
+    if (INJ === 'no_focus') await p.evaluate(function () { document.querySelectorAll('[data-sl-row]').forEach(function (r) { r.removeAttribute('tabindex'); }); });
+    await p.evaluate(function (n) { var r = document.querySelector('[data-sl-row="' + n + '"]'); r.focus(); }, other); await p.waitForTimeout(150);
+    var kf = await p.evaluate(function (a) { var flat = []; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
+      return { on: document.activeElement.getAttribute('data-sl-row') === String(a[1]), lit: flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }) }; }, [S.id, other]);
+    await p.evaluate(function () { document.activeElement.blur(); }); await p.waitForTimeout(150); var kback = await lit();
+    ck(T + 'keyboard focus on a row lights its items; leaving brings the current step\'s back', kf.on && kf.lit && kback === cur.lit, JSON.stringify(kf) + ',' + kback);
+    /* THE HEATER CUE (critic 2026-12-23): the outside list's last row says "If heater AUTO lights ... press it", and the press had nothing
+     * lit. The app draws a snapshot with every other row done, the heaters shed or not. INJECTION: INJECT=no_act_if drops the row's cue -> red.
+     * It does happen on the plant: MSIV shut at 2 / 2.5 / 3 / 4 min, seed 42, the last row stands with the heaters shed at 16.6 / 18.4 / 21.2 / 30.5 min (seed 7 agrees). */
+    if (S.id === 'steam_break_outside') {
+      if (INJ === 'no_act_if') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) { delete r[3].act_if; }); }); }, S.id);
+      var ht = await p.evaluate(async function (n) { var s = RD.__dev.service(), was = s.running; s.stop(); var e = RD.PwrBoard.controlCard('Pressurizer Heater — Auto'), out = [];
+        for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 1; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
+          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit'); }
+        if (was) s.start(); return out.join(', '); }, S.n);
+      ck(T + 'the last row lights the HEATER card only while the heaters are shed', ht === 'none, heater card, none', ht); await p.waitForTimeout(400);
+    }
     /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
     ck(T + 'closing the list clears the current step\'s glow', gone === 0, gone);

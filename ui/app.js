@@ -2811,6 +2811,8 @@
       try {
         if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
         renderNow(snap);
+        if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
+        instrLogLayer();
       } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
     });
   }
@@ -2821,11 +2823,24 @@
    * the raster, not the script, is the bottleneck -- and the held-back time sits idle. MEASURED, same profile, 60x:
    * budget 40 -> 20.9x at 4.03 frames/s, 60 -> 31.6x at 3.78, 80 -> 40.6x at 3.78. So in paint mode PLAY gets WARP's 70.
    * A machine that never latches paint mode keeps 40. */
-  var PAINT_MODE_STEP_BUDGET_MS = 70;
+  /* THE INSTRUCTOR'S TEXT IS A SCROLLER, AND A SCROLLER IS ITS OWN COMPOSITOR LAYER (530x1031 at 2391x1293), blanked apart from the rest
+   * of the page when a software-drawn page runs short of tile memory (#972; std_pipe's enterPaint has the numbers). While its text
+   * fits there is nothing to scroll, so in paint mode it is not a scroller. */
+  function instrLogLayer() {
+    var log = $('instrLog');
+    if (!window.StdPipe || !StdPipe.flowMode || StdPipe.flowMode() !== 'paint') { if (log && log.classList.contains('instr-fits')) log.classList.remove('instr-fits'); return; }
+    if (log) log.classList.toggle('instr-fits', log.scrollHeight <= log.clientHeight + 1);
+  }
+  var PAINT_MODE_STEP_BUDGET_MS = 70, _budgetWas = null;
   function paintModeBudget() {
     if (!service || !service.configurePacing || !service.pacing || !window.StdPipe || !StdPipe.flowMode) return;
-    if (StdPipe.flowMode() === 'paint' && service.pacing.stepBudgetMs > 0 && service.pacing.stepBudgetMs < PAINT_MODE_STEP_BUDGET_MS)
-      service.configurePacing({ stepBudgetMs: PAINT_MODE_STEP_BUDGET_MS });
+    var b = service.pacing.stepBudgetMs;
+    if (StdPipe.flowMode() === 'paint') {
+      if (b > 0 && b < PAINT_MODE_STEP_BUDGET_MS) { _budgetWas = { service: service, ms: b }; service.configurePacing({ stepBudgetMs: PAINT_MODE_STEP_BUDGET_MS }); }
+    } else if (_budgetWas) {   // the clock came back (std_pipe leavePaint): so does the time held for input and paint
+      if (_budgetWas.service === service && b === PAINT_MODE_STEP_BUDGET_MS) service.configurePacing({ stepBudgetMs: _budgetWas.ms });
+      _budgetWas = null;
+    }
   }
   function renderNow(s) {
     // `rawIns` used to mean "captured BEFORE display damping". There is no damping
@@ -4152,7 +4167,7 @@
         '<p class="sl-legend">Underlined steps are yours. The rest happens by itself.</p>' +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
-            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + slTimeHtml(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
+            return '<tr data-sl-row="' + rowN++ + '" tabindex="0"><td class="sl-time">' + slTimeHtml(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
           }).join('') + '</table>';
         }).join('') + (list.end ? '<p class="sl-end">' + mesc(list.end) + '</p>' : '') + '</div>';
     }
@@ -4223,21 +4238,31 @@
     fitStartList(cur.querySelector('.start-list'));
     if (curN !== startUi.cur) { startUi.cur = curN; startCurGlow(true); } else startCurGlow(false);
   }
-  /* The current row's board glow: the same steady cyan halo a pointed-at row draws (.ckl-glow), standing while it
-   * is current. Pointing at another row replaces it; leaving the rows brings it back (startRowGlow). Re-applied when
-   * the board has re-drawn a tile out from under it. `startListGone` takes it back when the list leaves the tab. */
-  function startCurHl() {
+  /* WHAT LIGHTS BY ITSELF *(OWNER, 2026-12-23: "in the scenerios, dont have it automatically highlight the things that are happeneing.
+   * just leave it so that hovering over a step highlights. instead have it highlight the card that requires user action. For example
+   * highlight the ECCS card but not the full invintory card it sits on.")*: nothing, unless the current row asks the player to act (`act`).
+   * Then the smallest card that holds that row's control, which is the first label in its `hl` (the rest are readings to watch;
+   * verify_start_slb holds every action row to that); a control on no card, a valve on its pipe, lights itself. Same cyan halo as a pointed-at
+   * row; pointing at a row replaces it, leaving the rows brings it back (startRowGlow). A row that asks for a press only in one case
+   * (`act_if: { p, hl }`) lights that control while the plant is in that case (`p`, a published true-or-false state). Re-applied when the board has re-drawn a tile out
+   * from under it. `startListGone` takes it back when the list leaves the tab. */
+  function startCurControl() {
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
     var r = all[startUi.cur];
-    return (r && r[3] && r[3].hl) || [];
+    var o = r && r[3], c = o && o.act_if;
+    if (c) return latest && latest.true_state && latest.true_state[c.p] === true ? c.hl : null;
+    return (o && o.act && o.hl && o.hl[0]) || null;
   }
   function startCurGlow(force) {
     if (startUi.lit >= 0) return;   // a pointed-at row owns the glow until the pointer leaves the rows
-    if (startUi.cur < 0) { if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; } return; }
+    var lab = startUi.cur < 0 ? null : startCurControl();
+    if (!lab) { if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; } return; }
     if (!force && startUi.curEls.length && startUi.curEls.every(function (e) { return e.isConnected && e.classList.contains('ckl-glow'); })) return;
-    glowLabels(startCurHl());
-    startUi.curEls = [].slice.call(document.querySelectorAll('.ckl-glow'));
+    clearHoverGlow();
+    var el = RD.PwrBoard && RD.PwrBoard.controlCard ? RD.PwrBoard.controlCard(lab) : null;
+    if (el) el.classList.add('ckl-glow');
+    startUi.curEls = el ? [el] : [];
   }
   function startListGone() {
     if (startUi.cur < 0 && !startUi.curEls.length) return;
@@ -4261,6 +4286,12 @@
     glowLabels((all[n] && all[n][3] && all[n][3].hl) || []);
   }
   document.addEventListener('mouseover', startRowGlow);
+  /* the same for the keyboard: a row the Tab key reaches lights what it is about, and leaving the rows puts it back */
+  document.addEventListener('focusin', function (e) { if (e.target.closest && e.target.closest('[data-sl-row]')) startRowGlow(e); });
+  document.addEventListener('focusout', function (e) {
+    var to = e.relatedTarget;
+    if (e.target.closest && e.target.closest('[data-sl-row]') && !(to && to.closest && to.closest('[data-sl-row]'))) startRowGlow({ target: document.body });
+  });
   document.documentElement.addEventListener('mouseleave', startRowGlow);   // the pointer left the window: no mouseover follows
   window.addEventListener('resize', function () { fitStartList(document.querySelector('.start-list'), true); });   // paused, nothing else refits it
   /* The list shows whole, with nothing to scroll, whatever font the player's system draws: it clears
@@ -5948,6 +5979,8 @@
     steam_dump_off_mode:    { bool: 'STEAM DUMP CLOSE lit' },
     eccs_auto_off:          { bool: 'ECCS AUTO dark' },
     eccs_auto_on:           { bool: 'ECCS AUTO lit' },
+    afw_auto_on:            { bool: 'AUX FEED WATER AUTO lit' },
+    afw_auto_off:           { bool: 'AUX FEED WATER STOP lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer
      * from `control_state.boron_adjust` with the tile's own test */
     boron_status_hold:      { bool: 'BORON STATUS reads HOLD' },

@@ -60,6 +60,25 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   saddles. Readings sit on the machine or on a small panel fixed to it, with room for their widest values. New `true_state` fields `afw_motor_pump_turning` and `afw_turbine_pump_turning`. `comp_plant_machines.js`.
 - **The water's path through the reactor can be followed** (owner, 2026-12-23, #972): a faint band with bright streaks from the cold leg, down, round the bottom, up the core and out at the
   hot leg, warming in color. It moves with the measured loop flow, so natural circulation creeps (it stood still when the pump was off). Raster cost of the vessel alone 1.02 ms a paint against 1.03 before; the machines were not in that measurement.
+- **A computer that draws without a graphics card has less to redraw** (owner, 2026-12-23: "Still getting strobing of some elements like
+  the strip chart, instructor block and vital gauge strip."). Measured with software drawing at 2391x1293: while an alarm flashed the
+  browser redrew the whole window 60 times a second, now about 11, and the page is 2 layers instead of up to 36. **The strobing is not
+  confirmed cured**: no test here has shown what causes it. With 64 MB of drawing memory on a loaded machine the strip chart blanked in 3 of
+  35 frames before and 2 of 31 after, which is no difference. On such a computer alarm flashes still blink, all in step, and valves
+  change position without a slide. A computer with a graphics card that was slow for a few seconds stayed that way until a reload; it now
+  goes back after 30 s of fast frames, then 2 min, 8 min and so on if it is slow again. `verify_paint_strobe`.
+- **Scenarios light the board only when you must act** (owner, 2026-12-23): an event lights nothing by itself, a step that is yours
+  lights the smallest card that holds its control (ECCS, not INVENTORY), and pointing at any step still shows its parts.
+  A step reached with the Tab key now lights its parts too.
+- **The repair tag on the AFW valve in Three Mile Island is blank** (owner, 2026-12-23): the word TAGGED is gone.
+- **AUX FEED WATER is a real switch, and it is in AUTO when the plant is running** (owner, 2026-12-23: "Shouldnt AUX FEED WATER be in
+  AUTO when the plant is running?"). STOP was lit at full power while the pump still started 0.1 s after a loss of feedwater, whatever had been
+  pressed. Now AUTO lit means the automatic starts are on (the card reads STANDBY, RUNNING or HOLDING). STOP stops both pumps and
+  turns those starts off (SECURED); it is red in Modes 1 to 3 and white in Modes 4 and 5. AUTO with main feed in service starts nothing
+  and returns a running pump to standby; with main feed off it starts the motor-driven pump. Hot and cold shutdown start in STOP. A
+  save made before this loads in AUTO. Raise power 13c stops the pump with STOP and 13d presses AUTO, and the cooldown presses STOP once residual heat removal
+  cools the plant (10b). MEASURED, seed 42, selector in AUTO: loss of feed, loss of offsite power, station blackout, large break, valves
+  failed shut, failure to scram and Three Mile Island start and feed exactly as before; in STOP no pump starts in any of the seven. `run_pwr2_fwi_stack` check 8.
 - **Wide fonts (Linux, and players who set their own).** rc30 passed on the Mac and failed four layout checks on GitHub. A strip chart name that needs
   a third line is drawn smaller, 8.5 px at the least: at 1366x768 6 of 136 names were cut. The version beside the logo drops the word "Alpha"
   where TEST BUILD leaves no room (the hover has all of it). A lesson's bar takes two rows for the whole lesson when its widest line does not fit in

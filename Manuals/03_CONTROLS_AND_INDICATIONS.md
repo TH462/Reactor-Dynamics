@@ -21,7 +21,7 @@ Describe every operator control and major indication on the PWR board, with purp
 | **Command path** | Controls issue commands; the next snapshot shows the result. Nothing “teleports.” |
 | **Instruments only** | You see lagged/noisy/failable readings, not true state (unless diagnostic overlay). |
 | **AUTO vs MAN** | Manual action on an automated control often forces MAN until re-engaged. |
-| **ESF actuations LATCH** | Safety injection and aux feed start themselves and **stay started**. A manual stop is not a MANUAL selection — it is **refused**, out loud, until the actuation's reset permissive is satisfied (§17.4). |
+| **ESF actuations LATCH** | Safety injection and aux feed start themselves and **stay started**. Stopping them is **refused**, out loud, until the actuation's reset permissive is satisfied (§17.4). |
 | **Two-press** | SCRAM, ROD MG and closing the MSIV need a second press within 3 s. No other control asks for one. |
 | **OPEN / CLOSE beside a valve** | Five valves on the diagram have a small button: the PORV, its block valve, the accumulator isolation valve, the AFW block valve and the MSIV. The word is what a press does: **CLOSE** while the valve is indicated open, **OPEN** while it is indicated shut. Clicking the valve does the same. The other valves are worked from their cards. |
 | **A lit relief valve** | The PORV, the pressurizer safety valves and the atmospheric dump valve light up in light blue, with steam at the outlet, while they pass steam. The PORV follows its commanded position (§6.1), so one that has stuck open can look shut. The steam generator safety valves are not drawn. |
@@ -49,7 +49,7 @@ judged from the gauges and the safety signals.
 |---|---|---|---|
 | ECCS **STOP** | Cold | Hot or cooling down, no safety injection called for | Safety injection called for |
 | ECCS **START** | — | Started by hand, none called for | — (green when called for) |
-| Aux feed **STOP** | Steam generator level in or above the 28 to 38 % band aux feed holds, or feedwater flowing, or not hot | — | Hot, no feedwater flowing (main or aux), and level below 28 %, all for 3 seconds. White again above 31 % |
+| Aux feed **STOP** | Cooling down or cold | — | Hot: the plant needs aux feed ready to start by itself |
 | Steam dump **AUTO** | — (green, also while it holds temperature after a trip) | The condenser has been lost for 20 seconds, so it cannot open; or, turbine on line, it is in steam-pressure mode or was left **ARMED** with the dump shut, for 3 seconds | — |
 | Coolant pump **OFF** | Cold | Cooling down | Hot, even if the coolant is boiling |
 | RHR **ISOLATE** | Hot | Cooling down | Cold |
@@ -798,8 +798,8 @@ only the turbine-driven pump moves. The small panel under them reads **FLOW** an
 
 | Control | Effect |
 |---------|--------|
-| **STOP** | Stops the aux feed pumps and **leaves the auto-start armed**: the card reads **STANDBY**, and a low-low SG level starts both pumps again (measured from Mode 3, Hot Standby with no feed: level 36.5 → 16.5 % in 47 plant-minutes, both pumps started, and the reactor tripped on the same signal). **STOP secures BOTH** — the motor-driven and the turbine-driven pump are separate machines with a switch each, and this button works both. There is **no separate START button:** the card is STOP and AUTO, and AUTO is what starts the motor-driven pump (below) |
-| **AUTO** | **Puts aux feed in service: starts the motor-driven pump on the 33 % level hold** — the normal startup lineup, pressed in the heatup (**PWR-N01** step 4) and still running in Hot Standby until main feed takes over near 1 % power. At power the hold keeps the valve shut above 38 %, so a press there runs the pump into a shut valve and changes no flow (measured at 100 %: aux feed flow 0.000 over 10 plant-minutes, SG level and Tavg unchanged). **The card's word says so: HOLDING** (2026-12-09) — a pump running with the level hold keeping its valve shut; measured on the cold plant after AUTO, HOLDING with the throttle at 0 % and SG level 64.8 %. It reads **RUNNING** while the hold is feeding, and also whenever the level hold is out of service, so HOLDING never vouches for a controller that is not there. **Simplification, declared:** on a real board the pump starts from its own START switch and AUTO only arms it; this card has two buttons, AUTO and OFF. AUTO is also a **lamp, not a defeat**. The actuation starts the pumps on **low-low SG level, 17 % of narrow range** — the same signal that trips the reactor — and also on a standing safety injection, loss of main feed above 5 % power, or loss of offsite power. **Nothing you can press disarms it**, so the lamp is lit whenever the pumps are not in your hands, and pressing AUTO cannot make it lit any harder. |
+| **STOP** | Stops **both** aux feed pumps, motor-driven and turbine-driven, and **turns off their automatic starts**: the card reads **SECURED**. Nothing then starts them: not low-low SG level, safety injection, loss of main feed or loss of offsite power. The button is red in Modes 1 to 3, where the plant needs those starts, and white in Modes 4 and 5, where residual heat removal carries the heat. The hot shutdown and cold shutdown starts open in STOP. There is **no separate START button** (below) |
+| **AUTO** | **Turns the automatic starts on.** This is the normal position in Modes 1 to 3, and AUTO stays lit whether the pumps stand by or run. The pumps then start on **low-low SG level, 17 % of narrow range** (the same signal that trips the reactor), a safety injection, loss of main feed above 5 % power, loss of offsite power, or a reactor trip with low Tavg. **With main feed in service**, pressing AUTO starts no pump, and a pump you started goes back to **STANDBY**. **With main feed off**, pressing AUTO also starts the motor-driven pump on the 33 % level hold: the startup lineup, pressed in the heatup (**PWR-N01** step 4) and still running in Hot Standby until main feed takes over near 1 % power. **The card's word says which:** **STANDBY** (no pump running, starts on), **RUNNING**, **HOLDING** (a pump runs and the level hold keeps its valve shut, above 38 %) or **SECURED** (STOP). With the level hold out of service it reads RUNNING, never HOLDING. **Simplifications, declared:** on a real board the pump starts from its own START switch and AUTO only arms it, and there is more than one switch. That an operator can defeat the starts is real: at Ginna the turbine-driven pump's automatic start signals *"can be overridden by the operator to prevent excessive cooldown of the primary system"*, and the motor-driven pumps' start on loss of main feed *"may be defeated during startup or shutdown when the turbine generator is off the line"*. There the defeat ends by itself when the turbine is latched; here **STOP holds at power too**, and the board shows it: STOP lit red, the card's word **SECURED** (UFSAR §10.5.5.2, ADAMS ML20339A040) |
 | **Manual action** | Securing the pumps is the one manual action on this card. While an actuation is latched the pumps are held running and a stop is refused — see the securing note below |
 | **Delivery** | Capacity × throttle, and **the throttle is not yours.** Level control lives in the **`afw_level` automation channel**, which holds narrow-range level at **33 ± 5 %** — full flow below 28 %, tapering shut by 38 % |
 
@@ -823,9 +823,9 @@ only the turbine-driven pump moves. The small panel under them reads **FLOW** an
 
 1. Confirm main feed lost / SG level falling.  
 2. SCRAM if not already tripped.  
-3. **Verify the auto-start.** The pumps start themselves on low-low SG level, a standing safety injection, loss of main feed above 5 % power, or loss of offsite power — there is no manual start to press.  
+3. **Verify the auto-start.** With AUTO lit the pumps start themselves on low-low SG level, a safety injection, loss of main feed above 5 % power, or loss of offsite power. If STOP is lit, press **AUTO**.  
 4. Verify the level recovers toward **33 % narrow range** and that the steam dumps are not all shut — the channel throttles, and shut dumps with falling temperature mean it is overfeeding.  
-5. When stable, secure the pumps with **STOP** if the procedure calls for it — the actuation is standing whether or not you touched the pumps. Pressing **AUTO** afterwards restarts the motor-driven pump on the level hold.  
+5. When stable, secure the pumps with **STOP** if the procedure calls for it. STOP also turns the automatic starts off, so in Modes 1 to 3 press **AUTO** afterwards; with main feed still off that restarts the motor-driven pump on the level hold.  
 
 **Securing note:** an aux feed stop is refused while a **safety injection** is standing, because
 the SI signal is itself an aux feed start — secure the injection at its own panel first. Inside
@@ -1275,11 +1275,9 @@ level will not admit it for several minutes. Re-engage AUTO when done — **PWR-
 
 ### 17.4 Getting an ESF actuation back — the reset permissive (Mode 1)
 
-**There is no ESF AUTO / MAN selector on this plant.** A real plant gives the operator an arm
-switch per engineered-safeguard system, and pressing MAN takes that system out of automatic. Here
-the actuations live inside the protection logic and **nothing on the board defeats them** — the
-HPI AUTO button is dark, and the AFW AUTO button is a lamp that is already lit. What you get
-instead is a **reset permissive**, and it is a better thing to learn, because it is what a real
+**Two cards carry the arm switch: ECCS (§11) and AUX FEED WATER (§10).** AUTO lets the actuation
+start the pumps, and STOP keeps it from starting them. Pressed before an actuation, STOP takes effect at once. Once the
+actuation has started the pumps, STOP waits for a **reset permissive**, and that is what a real
 operator is actually fighting on a trip.
 
 **What an actuation does.** Safety injection and aux feed **latch**. While a latch stands the
@@ -1297,8 +1295,8 @@ Once satisfied, **one click both resets the function and secures the pumps** —
 and then stop as two actions. And it works **with the actuating signal still present**: the
 circuit blocks automatic *re*-actuation, so securing injection while pressure is still low is a
 thing the board will let you do. For safety injection the block holds **until the reactor trip is
-reset** (P-4 clears), whatever the signals do in the meantime; for aux feed it clears when the
-start signal itself clears. That is the decision the delay exists
+reset** (P-4 clears), whatever the signals do in the meantime; for aux feed it holds **until you
+press AUTO**, and a start signal that still stands then starts the pumps again. That is the decision the delay exists
 to make you own.
 
 **The trap.** The refusal counts down in seconds and reads like a malfunction the first time. It
@@ -1353,10 +1351,10 @@ Listed for cross-reference — normal operation never requires typing a command.
 | RCP run / stop (§8.1) | `set_rcp` | `{running}` |
 | Feed pump speed (§9.2) | `set_feed_pump_speed` | `{pct}` |
 | Feed pump nudge (§9.2) | `feed_pump_nudge` | `{delta_pct}` |
-| AFW start / stop (§10) | `set_afw` | `{active}` |
+| AFW STOP / AUTO (§10) | `set_afw` | `{active: false}` / `{auto: true}` |
 | AFW throttle (§10) | `set_afw_flow` | `{pct}` |
 | AFW block / discharge valve (§10) | `set_afw_block` | `{open}` |
-| ESF arm — **`afw` only**, and only `auto: true` (§17.4) | `set_esf_auto` | `{system: 'afw', auto}` |
+| ESF arm — **`afw` only**, the same switch as `set_afw` without starting a pump (§17.4) | `set_esf_auto` | `{system: 'afw', auto}` |
 | Accumulator discharge isolation (§11.1) | `open_accumulator_valve` / `close_accumulator_valve` | — |
 | Generator **LATCH** (§12.1) | `latch_turbine` | — |
 | Generator **TRIP** (§12.1) | `trip_turbine` | — |

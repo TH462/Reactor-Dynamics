@@ -952,6 +952,10 @@
       eng.fw.manual_frac = 0;
       eng.fw.pumpA = false;
       eng.fw.pumpB = false;
+      /* ...AND AUX FEED OUT OF AUTO (owner, 2026-12-23). [sourced] Ginna TS Bases B 3.3.2 (ML20339A221): "In MODE 4, AFW
+       * actuation is not required to be OPERABLE because either AFW or residual heat removal (RHR) will" carry the heat.
+       * The heatup puts it in AUTO (step 4). */
+      eng.aw.auto = false;
     }
     /* THE TURBINE IS TRIPPED IN EVERY MODE THAT CARRIES NO LOAD *(OWNER, 2026-09-03, #619
      * item 11: "Mode 3 start: Turbine should start tripped, right?")* — so Mode 3, Hot Standby
@@ -1305,6 +1309,8 @@
        * set_afw/set_afw_flow route here); 'afw_tdafw' is the turbine-driven pump's own. */
       case 'afw':            eng.aw.mdafwRunning = !!value; break;
       case 'afw_tdafw':      eng.aw.tdafwRunning = !!value; break;
+      /* the selector: out of AUTO no signal starts a pump; back in AUTO a signal that still stands does */
+      case 'afw_auto':       eng.aw.auto = !!value; if (value) eng.pt.afas_rearm_block = false; break;
       /* THE FLOW CONTROL VALVES (#562) — 0..1, ONE valve downstream of both pumps. It is
        * the operator's continuous post-trip task on a real plant (WAT 05 Transients: "it is
        * necessary to throttle AFW flow to control RCS temperature at this point"), and until
@@ -1565,6 +1571,13 @@
       default:
         throw new Error('pwr2_engine: unknown command "' + name + '" — one door, spelled right');
     }
+  }
+
+  /* Is main feed in service: a pump that can run on a live bus, the valves not isolated, and a demand (AUTO, or a flow set by
+   * hand). The aux feed AUTO button asks: with main feed in service it only arms (owner, 2026-12-23). */
+  function mainFeedInService(eng) {
+    var f = eng.fw, bus = eng.elec.offsite && !eng.elec.blackout;
+    return bus && !f.isolated && (f.auto || f.manual_frac > 0) && !!((f.pumpA && f.pumpAAvail > 0) || (f.pumpB && f.pumpBAvail > 0));
   }
 
   /* ---- THE STEP ------------------------------------------------------------------------------ */
@@ -2558,6 +2571,7 @@
        * function out below Mode 1; the power line is that applicability, stated as a gate.
        * A loss of main feed AT power still starts the MDAFW the same step (the reading is
        * one step old, and still reads rated). */
+      afw_auto: eng.aw.auto,
       main_feed_lost: mfLost && (rd.power_range !== undefined ? rd.power_range : rrx.power_pct) > 5,
       /* [sourced ch10] the loss-of-offsite-power AFW start's input — the same state-signal
        * class (#507 wave 4; the deferred start pwr2_protection.js recorded is now built) */
@@ -3075,6 +3089,7 @@
   root.RD.pwr2.engine = {
     createEngine: createEngine,
     command: command,
+    mainFeedInService: mainFeedInService,
     step: step,
     turbineTripCauses: turbineTripCauses,
     designHmap: designHmap,   /* exported so the equivalence fixture boots the SAME plant */
