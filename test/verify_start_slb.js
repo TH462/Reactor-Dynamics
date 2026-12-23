@@ -168,6 +168,13 @@ var STARTS = [
       return flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }); }, [S.id, other]);
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(150); var back = await lit();
     ck(T + 'pointing at another row lights its items instead; leaving brings the current step\'s back', oneOk && back === cur.lit, one + ',' + back + ' (current ' + cur.lit + ')');
+    /* the keyboard does the same (2026-12-23). INJECTION: INJECT=no_focus takes the rows out of the Tab order -> red */
+    if (INJ === 'no_focus') await p.evaluate(function () { document.querySelectorAll('[data-sl-row]').forEach(function (r) { r.removeAttribute('tabindex'); }); });
+    await p.evaluate(function (n) { var r = document.querySelector('[data-sl-row="' + n + '"]'); r.focus(); }, other); await p.waitForTimeout(150);
+    var kf = await p.evaluate(function (a) { var flat = []; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
+      return { on: document.activeElement.getAttribute('data-sl-row') === String(a[1]), lit: flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }) }; }, [S.id, other]);
+    await p.evaluate(function () { document.activeElement.blur(); }); await p.waitForTimeout(150); var kback = await lit();
+    ck(T + 'keyboard focus on a row lights its items; leaving brings the current step\'s back', kf.on && kf.lit && kback === cur.lit, JSON.stringify(kf) + ',' + kback);
     /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
     ck(T + 'closing the list clears the current step\'s glow', gone === 0, gone);

@@ -174,7 +174,7 @@
     disconnect_grid: function () { return ['TURBINE', 'UNLOAD']; },
     set_rcp: function (c) { return ['RCP', onOff(c.running)]; },
     set_hpi: function (c) { return ['ECCS', c.active ? 'START' : 'STOP']; },
-    set_afw: function (c) { return ['AUX FEED WATER', c.active ? 'AUTO' : 'STOP']; },   // the board's AUTO button starts the pump, then arms it
+    set_afw: function (c) { return ['AUX FEED WATER', c.auto || c.active ? 'AUTO' : 'STOP']; },   // the board's two buttons: {auto:true} and {active:false}
     set_esf_auto: function (c) { return c.system === 'hpi' ? ['ECCS', c.auto ? 'AUTO' : 'MANUAL'] : null; },
     set_afw_block: function (c) { return ['AFW BLOCK VALVE', openClose(c.open)]; },
     set_rhr: function (c) { return ['RHR', c.active ? 'ALIGN' : 'ISOLATE']; },

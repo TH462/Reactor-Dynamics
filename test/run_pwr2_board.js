@@ -390,23 +390,19 @@ function runSuite(quietRec) {
   w.tick(5);
 
   if (!rec) head('AFW PANEL LAMPS + STATUS  [owner playtest 2026-12-09: AUTO "running but its not", STOP "says it\'s in auto"]');
-  /* Pressed through the BOARD's own handlers at hot full power. The arm is 'auto' throughout on
-   * PWR2 (the AFAS is in the engine), so the lamps must read the PUMP; and with SG level far
-   * above the 33 % hold the controller keeps the valve shut, which the status must name. */
+  /* THE SELECTOR (owner, 2026-12-23), pressed through the BOARD's own handlers at hot full power, main feed in service: the pump
+   * the fixture above started by hand goes to standby on AUTO, STOP disarms, AUTO arms again. */
+  function afLook() { var s = w.snap(); return { st: (D.valueFor({ id: 'ims3xw3vue6' }, s) || {}).text, run: s.instruments.afw_pump_running,
+    auto: D.buttonActive({ id: 'imrmssr9ihq' }, s), stop: D.buttonActive({ id: 'imrmssoa137' }, s), arm: (s.automation.esf || {}).afw, sel: s.control_state.afw_auto }; }
   D.onButton({ id: 'imrmssr9ihq' }, {}); w.tick(20);
-  var afA = { st: (D.valueFor({ id: 'ims3xw3vue6' }, w.snap()) || {}).text,
-              auto: D.buttonActive({ id: 'imrmssr9ihq' }, w.snap()), stop: D.buttonActive({ id: 'imrmssoa137' }, w.snap()),
-              thr: w.snap().control_state.afw_throttle_pct, run: w.snap().instruments.afw_pump_running };
-  q('AFW AUTO at power: the pump runs, the level hold keeps the valve shut, and the status says HOLDING with AUTO lit and STOP dark',
-    afA.run === true && afA.thr === 0 && afA.st === 'HOLDING' && afA.auto === true && afA.stop === false,
-    JSON.stringify(afA));
+  var afA = afLook();
+  q('AFW AUTO at power, main feed in service: no pump runs, AUTO is lit, STOP is dark, and the status says STANDBY',
+    afA.run === false && afA.st === 'STANDBY' && afA.auto === true && afA.stop === false && afA.arm === 'auto' && afA.sel === true, JSON.stringify(afA));
   D.onButton({ id: 'imrmssoa137' }, {}); w.tick(20);
-  var afS = { st: (D.valueFor({ id: 'ims3xw3vue6' }, w.snap()) || {}).text,
-              auto: D.buttonActive({ id: 'imrmssr9ihq' }, w.snap()), stop: D.buttonActive({ id: 'imrmssoa137' }, w.snap()),
-              run: w.snap().instruments.afw_pump_running, arm: (w.snap().automation.esf || {}).afw };
-  q('AFW STOP: the pump stops, STOP lights and AUTO goes dark, and the status reads STANDBY (auto-start still armed in the engine)',
-    afS.run === false && afS.stop === true && afS.auto === false && afS.st === 'STANDBY' && afS.arm === 'auto',
-    JSON.stringify(afS));
+  var afS = afLook();
+  q('AFW STOP: no pump runs, STOP lights, AUTO goes dark, the status says SECURED, and the arm is off in the plant',
+    afS.run === false && afS.stop === true && afS.auto === false && afS.st === 'SECURED' && afS.arm === 'manual' && afS.sel === false, JSON.stringify(afS));
+  D.onButton({ id: 'imrmssr9ihq' }, {}); w.tick(20);
 
   if (!rec) head('PZR LEVEL TILE  [the trip line is THIS plant\'s, #556]');
   /* AT POWER the at-power permissive P-7 is met, so the 87 % high-level scram is armed and the

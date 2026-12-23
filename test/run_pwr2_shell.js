@@ -352,14 +352,17 @@ function runSuite(SH, rec, quiet, only) {
      'captions (#783, caption only); boron_conc by reference');
   /* THE ONE ESF ENTRY (2026-08-20, the AFAS build). The board's AUX FEED word needs
    * automation.esf.afw === 'auto' to say STANDBY, and the kernel only emits that for a
-   * listed system — before this entry the tile read SECURED over an armed AFAS. commands
-   * MUST stay empty: a listed command would let the kernel's manual-override scan flip the
-   * arm to MANUAL, a state the engine's own AFAS (not defeatable, pwr2_protection SGLL)
-   * would immediately make a lie. */
-  ck('esf_systems carries exactly the afw arm, and it is UNDISARMABLE (commands empty)',
+   * listed system. commands stays empty; the arm is the engine's own selector, read and set through `arm`
+   * (2026-12-23), so the kernel's word cannot differ from the plant. */
+  ck('esf_systems carries exactly the afw arm, no command list, and its arm IS the engine\'s selector',
      pc.esf_systems.length === 1 && pc.esf_systems[0].id === 'afw' &&
-     Array.isArray(pc.esf_systems[0].commands) && pc.esf_systems[0].commands.length === 0,
-     'the arm is display-true because nothing can flip it');
+     Array.isArray(pc.esf_systems[0].commands) && pc.esf_systems[0].commands.length === 0 &&
+     (function () {
+       var lay = new globalThis.RD.ControlLayer(eng, pc), word = function () { return lay.getAutomationState().esf.afw; }, a = [word()];
+       lay.setEsfAuto('afw', false); a.push(word(), eng.eng.aw.auto); lay.setEsfAuto('afw', true); a.push(word(), eng.eng.aw.auto);
+       eng.applyCommand({ action: 'set_afw', active: false }); a.push(word()); eng.applyCommand({ action: 'set_afw', auto: true }); a.push(word());
+       return a.join() === 'auto,manual,false,auto,true,manual,auto';
+     })(), 'the word, set_esf_auto and STOP/AUTO move one switch');
   /* THE SEAM THE HEADLESS PASS CAUGHT (2026-08-20): the kernel's channel-less fast path in
    * getAutomationState returned {channels: []} WITHOUT the esf dict — a path only PWR2's
    * config (esf_systems, no channels) reaches, so no PWR1 gate could ever see it and the
@@ -3932,13 +3935,10 @@ var MUTATIONS = [
    '      charging_flow_normalized: (e.cv.chargingDemand === null ? 0 : e.cv.chargingDemand) *\n                                RD.cvcs.CVCS.charging_max_gpm() / 450000,',
    '      charging_flow_normalized: e.cv.chargingDemand === null ? 0 : e.cv.chargingDemand,',
    { grp: 'A' }],
-  ['the afw esf arm is dropped again (the AUX FEED tile reads SECURED over an armed AFAS)',
-   "        esf_systems: [{ id: 'afw', label: 'Auxiliary feedwater', commands: [] }],",
-   '        esf_systems: [],', { grp: 'A' }],
-  ['the afw arm grows a command list (the kernel\'s manual scan could flip a lie into the word)',
-   "        esf_systems: [{ id: 'afw', label: 'Auxiliary feedwater', commands: [] }],",
-   "        esf_systems: [{ id: 'afw', label: 'Auxiliary feedwater', commands: ['set_afw'] }],",
-   { grp: 'A' }],
+  ['the afw esf arm is dropped again (the AUX FEED AUTO button goes dark)',
+   "        esf_systems: [{ id: 'afw', label: 'Auxiliary feedwater', commands: [],", "        esf_systems: [{ id: 'none', label: 'Auxiliary feedwater', commands: [],", { grp: 'A' }],
+  ['the afw arm stops reading the engine (the word says auto after STOP)',
+   'arm: { get: function () { return self.eng.aw.auto !== false; },', 'arm: { get: function () { return true; },', { grp: 'A' }],
   /* #563 item 2 RETURNS, as the SEAT rather than the action: the door still exists and still
    * accepts, and lands the demand nowhere — which is the shape the original defect would most
    * plausibly have been "fixed" into, and the one a check that only asserted acceptance would

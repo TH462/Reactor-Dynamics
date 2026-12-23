@@ -762,7 +762,7 @@
         { text: 'Set auxiliary feed to AUTO so it holds the steam generator\'s water level.',
         why: 'The steam generator is the boiler: heat from the reactor water turns its water into steam. The main feed pumps need a steam load to run, so a small auxiliary feed pump supplies the water until about 1 % power. AUTO holds the level near 33 % and lets water in only when the level reads below 38 %. STEAM GENERATOR LEVEL starts near 65 %, so no water goes in yet.',
           control: 'AFW', target: 'AUX FEED WATER reads HOLDING',
-          cmd: { action: 'set_afw', active: true, pump: 'mdafw' }, hold: 5,
+          cmd: { action: 'set_afw', auto: true }, hold: 5,
           aim: 'Once the steam generator boils, its level falls. Auxiliary feed has to be ready before then.',
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'afw_pump_running', op: '>', v: 0,
@@ -1937,15 +1937,17 @@
         { text: 'Get the steam generator (SG) ready before the reactor goes critical.',
         why: 'In AUTO the steam dump holds steam pressure at 1020 psi. Water boils at 547 °F at that pressure, so the reactor water stays at 547 °F too. Auxiliary feed replaces the water that boils away, up to about 1 % power. Above that, main feed takes over.',
           aim: 'Once the reactor makes power, its heat has to leave through the steam generator.',
-          control: 'AFW', target: 'AUX FEED WATER reads RUNNING or HOLDING; STEAM DUMP AUTO lit, DUMP SETPOINT 1020 psi',
+          control: 'AFW', target: 'AUX FEED WATER AUTO lit; STEAM DUMP AUTO lit, DUMP SETPOINT 1020 psi',
           hold: 5,
           wait_speed: 1, speed_text: true,
           /* #808: 3a grades AUX FEED, not main feed — Mode 3 runs on the motor-driven aux feed pump,
            * main feed secured (the Hot Standby preset boots so; the heatup's step 4 starts it; step 5 before the #823 fold). */
-          accs: [{ p: 'afw_pump_running', op: '>', v: 0,
-                   hl: ['AFW — Auto'], hl_watch: ['SG Level'],
-                   ask: 'Check the AUX FEED WATER card reads RUNNING (feeding) or HOLDING (pump running, valve shut because the level is high enough). If not, press AUTO on that card.',
-                   label: 'AUX FEED WATER reads RUNNING or HOLDING' },
+          /* graded on the AUTO light since 2026-12-23: with main feed in service AUTO leaves the pump in standby, and a row that
+           * wanted it running could then never tick */
+          accs: [{ p: 'afw_auto_on', op: '>', v: 0,
+                   hl: ['AFW — Auto'], hl_watch: ['AFW', 'SG Level'],
+                   ask: 'Check that AUTO is lit on the AUX FEED WATER card and that the card reads RUNNING (feeding) or HOLDING (pump running, valve shut because the level is high enough). If not, press AUTO on that card.',
+                   label: 'AUX FEED WATER AUTO lit' },
                  { p: 'steam_dump_auto', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Dump Setpoint', 'SG Pressure'],
                    ask: 'Check STEAM DUMP AUTO is lit and DUMP SETPOINT reads 1020 psi. If AUTO is not lit, press AUTO.',
@@ -3191,10 +3193,10 @@
          * aux feed adds nothing. Card's order, typical / base route: 9.6 / 9.8 plant-min, power ends
          * 2.71 / 2.74 %, Tavg never under 547.8 degF. So the order stays, each control now lights only
          * in its own substep (`accs[].hl`), and "leave the rods alone" is gone (no rod action here). */
-        { text: 'Start main feed, then stop auxiliary feed.',
+        { text: 'Start main feed, then put auxiliary feed on standby.',
         why: 'Real crews stop raising power here, start a main feed pump by hand, and stop auxiliary feed once the main pump holds the level. AUTO on main feed aims for 65 %. If you switch it on far below that, it pumps in cold water fast. The reactor water cools about 10 °F, and power jumps from 1 % to about 4 %. If you fill to 60 % by hand first, AUTO has only 5 points left to add.',
           aim: 'Auxiliary feed can supply the steam generator only up to about 1 % power.',
-          control: 'Feed Pumps', target: 'SG FEED AUTO lit, STEAM GENERATOR LEVEL near 65 %; AUX FEED WATER reads STANDBY',
+          control: 'Feed Pumps', target: 'SG FEED AUTO lit, STEAM GENERATOR LEVEL near 65 %; AUX FEED WATER AUTO lit and reads STANDBY',
           cmd: { action: 'set_feed_pump_speed', pct: 5 }, hold: 1200,
           wait_hint: false, wait_speed: 10, wait_est_s: false,
           accs_ordered: true,
@@ -3218,14 +3220,17 @@
                    wait_speed: 1,
                    hl: ['SG Feed AUTO'], hl_watch: ['SG Level'],
                    label: 'SG FEED AUTO lit' },
-                 { cmd: { action: 'set_afw', active: false }, p: 'afw_pump_running', op: '<', v: 0.5,
-                   ask: 'Press STOP on the AUX FEED WATER card and check the card reads STANDBY.',
-                   note: 'If STEAM GENERATOR LEVEL falls to 17 %, the reactor trips.',
+                 /* AUTO, not STOP, since 2026-12-23: STOP turns the automatic start off, and at power it has to stay on. [sourced]
+                  * Ginna UFSAR 10.5.3.1.2: "the system is shut down and set up for automatic start operations." */
+                 { cmd: { action: 'set_afw', auto: true }, p: 'afw_pump_running', op: '<', v: 0.5,
+                   ask: 'Press AUTO on the AUX FEED WATER card, even though it is already lit. The pump stops and the card reads STANDBY.',
+                   note: 'Do not press STOP. STOP keeps the pumps from starting by themselves if main feed is lost.',
                    wait_speed: 1,
-                   hl: ['AFW — Stop'], hl_watch: ['AFW', 'SG Level'],
-                   label: 'AUX FEED WATER reads STANDBY' }],
+                   hl: ['AFW — Auto'], hl_watch: ['AFW', 'SG Level'],
+                   label: 'AUX FEED WATER reads STANDBY' },
+                 { cont: true, p: 'afw_auto_on', op: '>', v: 0, label: 'AUX FEED WATER AUTO lit' }],
           press_expected: true,
-          hl: ['SG Feed Rate', 'SG Feed AUTO', 'AFW — Stop'],
+          hl: ['SG Feed Rate', 'SG Feed AUTO', 'AFW — Auto'],
           hl_watch: ['SG Level', 'Feed Pumps', 'Feed Flow', 'AFW', 'Reactor Power'] },
         { text: 'Raise power past 5 %, into Mode 1, At Power.',
         why: 'Warmer water now limits power. Each rod step raises power about half a percent, and then it settles at the new level.',
@@ -5652,10 +5657,10 @@
          * the spray first bounces pressure back over the 425 psig block-open permissive —
          * measured, the order is the lesson"* — and the manual never told the operator to shut
          * it. Only this step did. */
-        { text: 'Stop the reactor coolant pumps now that RHR is moving the water.',
+        { text: 'Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.',
         why: 'The spray stays on. The metal of the pressurizer is still hot, so it keeps boiling water and pushing pressure up. With the heaters off and the setpoint at its lowest, 1700 psi, only the spray removes that heat.',
           aim: 'RHR now moves the water, so the reactor coolant pumps only add heat.',
-          control: 'RCP ON/OFF', target: 'RCP FLOW falling',
+          control: 'RCP ON/OFF', target: 'RCP FLOW falling; STOP lit on the AUX FEED WATER card',
           cmd: { action: 'set_rcp', running: false }, hold: 60,
           wait_speed: 1, speed_text: true,
           /* NO "LEAVE THE SPRAY ON" ROW OR NOTE (OWNER playtest 2026-09-28: "we dont need to keep saying
@@ -5664,7 +5669,15 @@
           accs: [{ p: 'pump_flow_pct', op: '<', v: 50,
                    hl: ['RCP — Off'],
                    ask: 'Press OFF beside the reactor coolant pump, above RCP FLOW, and check RCP FLOW falls below 50 %.',
-                   label: 'The pumps are slowing down' }],
+                   label: 'The pumps are slowing down' },
+                 /* AUX FEED OUT OF AUTO, HERE (2026-12-23): Mode 4, RHR in service, and the coolant pumps' heat gone. [sourced]
+                  * Ginna TS Bases B 3.3.2 (ML20339A221): "In MODE 4, AFW actuation is not required to be OPERABLE because either
+                  * AFW or residual heat removal (RHR) will" carry the heat. Graded on the STOP light. */
+                 { cmd: { action: 'set_afw', active: false },
+                   p: 'afw_auto_off', op: '>', v: 0,
+                   hl: ['AFW — Stop'], hl_watch: ['AFW', 'SG Level'],
+                   ask: 'Press STOP on the AUX FEED WATER card and check STOP is lit. RHR now removes the heat, so the steam generator does not need more water.',
+                   label: 'STOP lit on the AUX FEED WATER card' }],
           /* THE CARD, NOT ALSO THE PUMP *(OWNER, 2026-09-09 playtest, #684 §D: "When the RCP is
            * highlighted it should highlight the RCP card not the pump. Currently both get
            * highlighted.")* — his SECOND report of it, after #607 item 1. One label lights one
@@ -5673,7 +5686,7 @@
            * (imrobpq4a70), and their rects overlap. Every other pwr2 RCP step already names
            * the card alone; this was the last one that did not. The pump label STAYS in the
            * vocabulary — the wiring reserves it for watch-the-flow steps. */
-          hl: ['RCP — Off'], hl_watch: ['RCP ON/OFF'] },
+          hl: ['RCP — Off', 'AFW — Stop'], hl_watch: ['RCP ON/OFF', 'AFW'] },
         /* 25 % WAS OVER THE 100 degF/hr LIMIT THIS STEP'S OWN NOTE CITES (#729, 2026-09-12,
          * owner playtest #724 item 19: "average coolant temperature isnt dropping and if it is
          * it iwll take hours at real time" — he had it backwards, and so did this step).

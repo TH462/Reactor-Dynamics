@@ -725,6 +725,8 @@
    * switch's AUTO/MAN, `control_state.eccs_auto`), so it no longer depends on a kernel ESF arm PWR2 does not declare. */
   var ESF_ARM_BUTTONS = { imrmssr9ihq: 'afw' };
   /* The ECCS pump switch is in AUTO: PWR2 publishes it; an engine with a kernel `hpi` ESF arm reads that. */
+  /* The aux feed selector (2026-12-23): PWR2 publishes it; an engine that does not reads its kernel arm. */
+  function afwArmed(s) { var a = CS(s).afw_auto; return a !== undefined ? a === true : esfAuto(s, 'afw'); }
   function eccsArmed(s) { var a = CS(s).eccs_auto; return a !== undefined ? a === true : esfAuto(s, 'hpi'); }
   // The per-system latch lamps (#512): button id -> the control_state flag that holds it.
   // ECCS AUTO while safety injection is latched · AFW AUTO while the aux feed actuation is
@@ -766,7 +768,7 @@
   var BUTTON_FIT = {
     imrldz0wqds: function (c) { return c.siCalled ? 'r' : c.cold ? 'w' : 'y'; },                    // ECCS STOP
     imrldymb837: function (c) { return c.siCalled ? 'g' : 'y'; },                                  // ECCS START
-    imrmssoa137: function (c) { return c.dry ? 'r' : 'w'; },                                     // AUX FEED STOP
+    imrmssoa137: byMode('r', 'w', 'w'),                                                            // AUX FEED STOP
     imrsjy59pnu: byMode('r', 'y', 'w'),                                                            // COOLANT PUMP OFF
     ims3xfeye1q: byMode('w', 'y', 'r'),                                                            // RHR ISOLATE
     ims3wg27iif: function (c) { return c.hot && c.aboveRhr ? 'r' : 'g'; },                          // RHR ALIGN
@@ -811,15 +813,9 @@
     o.loSteam = band('loSteam', i.steam_pressure, (E.si_lo_steam_press_psia || 327.7) / psi, ((E.si_lo_steam_press_psia || 327.7) + 20) / psi);
     o.siCalled = c.si_actuated === true || alarmIn(s, 'ctmt_press_hi') || (!blocks.si_trip && !o.cold && (o.loPress || o.loSteam));
     o.siHeld = c.si_rearm_blocked === true;
-    /* aux feed needed and not there: hot, no feedwater of either kind flowing (fw_flow is main + aux), and the level under the
-     * 28 to 38 % band aux feed holds. It must stand FIT_HOLD_S of plant time, or the automatic start would flash it. */
-    o.noFeed = band('noFeed', i.fw_flow, 0.002, 0.004);
-    o.sgLow = band('sgLow', i.sg_level, 28, 31);
-    var now = s && s.metadata ? s.metadata.sim_time : null, need = o.hot && o.noFeed && o.sgLow;
-    o.drySince = !need ? null : !was || now == null ? -1e9 : was.drySince != null ? was.drySince : now;   // no history: it was standing
-    o.dry = need && (now == null || now - o.drySince >= FIT_HOLD_S);
+    var now = s && s.metadata ? s.metadata.sim_time : null;
     var out = c.steam_dump_c9 === false;
-    o.c9Since = !out ? null : !was || now == null ? -1e9 : was.c9Since != null ? was.c9Since : now;   // as drySince
+    o.c9Since = !out ? null : !was || now == null ? -1e9 : was.c9Since != null ? was.c9Since : now;   // no history: it was standing
     o.c9Lost = out && (now == null || now - o.c9Since >= FIT_C9_HOLD_S);
     /* and the mode term stands FIT_HOLD_S: a load cut arms the dump 1.5 s before its valves open (MEASURED), a flash of yellow */
     var off = c.steam_dump_off_normal === true && !i.turbine_tripped;
@@ -886,26 +882,17 @@
      * the same hygiene as `afw-flow-set` in ui/app.js, which #562 had to BUILD a tile for
      * because it had been sitting here emitting into nothing. `set_afw {active:true}` is
      * still a live command for scenarios and the instructor. */
-    /* THE LAMPS READ THE PUMP, NOT THE ARM (owner playtest, 2026-12-09: "When I click AUTO, the
-     * status says it's running but its not. When I click off or close or whatever it is, it says
-     * it's in auto."). PWR2's AFW auto-start lives in the engine and cannot be disarmed from this
-     * card (pwr2_shell esf_systems: commands []), so `automation.esf.afw` is 'auto' FOREVER there:
-     * the STOP lamp (which required the arm OFF) could never light, and the AUTO lamp stayed lit
-     * after STOP. Measured full stack, hot full power: esf.afw 'auto' at boot, after AUTO and
-     * after STOP. STOP now lights whenever no AFW pump runs; AUTO while one runs under the arm.
-     * The status word still says STANDBY after STOP — stopped, auto-start armed — which is true. */
-    imrmssoa137: { press: function () { cmd({ action: 'set_afw', active: false }); }, active: function (s) { return !(IN(s).afw_active || IN(s).afw_pump_running); } },
-    /* AUTO PUTS AUX FEED IN SERVICE (#808 item A, 2026-09-27). Mode 3 now runs on the motor-
-     * driven pump (GIN-10 §10.5.3.1.2, the startup lineup) and the heatup has to start it — but
-     * #591 item 2 left this card only STOP and AUTO *(OWNER, 2026-08-30: "leave just STOP and
-     * AUTO controls")*, and the work order is "NO NEW CONTROLS". So AUTO is read in the owner's
-     * own #591 words (coordinator's call, 2026-09-27, within that wording), "automatic mode and off": it starts the MOTOR-DRIVEN pump on the
-     * `afw_level` channel's 33 % hold (which throttles it; nothing here opens the valve) and
-     * re-arms, as before. STOP secures. At power the hold keeps the valve shut above 38 %, so a
-     * press there runs a pump into a shut valve and changes no flow. DECLARED DEPARTURE: a real
-     * AFW control switch starts the pump from START, not AUTO. The turbine-driven pump is not
-     * started here — it stays the casualty backup its own AFAS starts. */
-    imrmssr9ihq: { press: function () { cmd({ action: 'set_afw', active: true, pump: 'mdafw' }); cmd({ action: 'set_esf_auto', system: 'afw', auto: true }); }, active: function (s) { return esfAuto(s, 'afw') && !!(IN(s).afw_active || IN(s).afw_pump_running); } },
+    /* THE LAMPS ARE THE SELECTOR (owner, 2026-12-23: "Shouldnt AUX FEED WATER be in AUTO when the plant is running? it
+     * defaults to OFF when starting the 100% power fee play."). AUTO lit = the automatic starts are armed, standing by or
+     * running; STOP lit = both pumps stopped and nothing starts them. The word beside them says which: STANDBY, HOLDING,
+     * RUNNING or SECURED. The lamps read the pump from 2026-12-09 to today, because nothing on this card could disarm
+     * the start then; now STOP does (pwr2_shell set_afw). */
+    imrmssoa137: { press: function () { cmd({ action: 'set_afw', active: false }); }, active: function (s) { return !afwArmed(s); } },
+    /* AUTO arms. With main feed out of service it also starts the motor-driven pump on the `afw_level` channel's 33 % hold (the
+     * heatup's press, #808 item A: Mode 3 runs on it, GIN-10 10.5.3.1.2), and with main feed in service it sends a running
+     * pump back to standby. The shell decides which. No START button (owner, 2026-08-30: "leave just STOP and AUTO
+     * controls"). DECLARED DEPARTURE: a real switch starts the pump from START. The turbine-driven pump only starts by itself. */
+    imrmssr9ihq: { press: function () { cmd({ action: 'set_afw', auto: true }); }, active: function (s) { return afwArmed(s); } },
     // --- Charging panel: AUTO / MAN / OFF (this panel is the charging pump's control;
     //     OFF stops the charging pump, AUTO/MANUAL run it in auto make-up / manual charging) ---
     imrmtg3r8ez: { press: function () { cmd({ action: 'set_charging_pump', running: true }); cmd({ action: 'set_cvcs_auto', active: true }); }, active: function (s) { return CS(s).charging_pump_running && CS(s).cvcs_auto; } },
@@ -1716,7 +1703,7 @@
       if (IN(s).afw_pump_running && lvl && lvl.engaged && CS(s).afw_throttle_pct !== undefined &&
           CS(s).afw_throttle_pct <= 0) return 'HOLDING';
       if (IN(s).afw_pump_running) return 'RUNNING';
-      return esfAuto(s, 'afw') ? 'STANDBY' : 'SECURED';
+      return afwArmed(s) ? 'STANDBY' : 'SECURED';
     },
     // PORV position light — the COMMANDED state, not the disc. This is the TMI-2 lie: it
     // reads CLOSED while a stuck valve keeps venting, and the tailpipe temperature below is

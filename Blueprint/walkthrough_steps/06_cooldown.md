@@ -197,11 +197,13 @@ ALIGN opens RHR's inlet valve, which the plant allows only below 440 psi. HX SPL
 [HIGHLIGHTED: RHR — Align, RHR — HX Split (pulsing); Residual Heat Removal (RHR), Primary Pressure (steady)]
 
 
-10. Stop the reactor coolant pumps now that RHR is moving the water.
+10. Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.
 
 *RHR now moves the water, so the reactor coolant pumps only add heat.*
 
 ()10a. Press OFF beside the reactor coolant pump, above RCP FLOW, and check RCP FLOW falls below 50 %.
+
+()10b. Press STOP on the AUX FEED WATER card and check STOP is lit. RHR now removes the heat, so the steam generator does not need more water.
 
 Suggested time warp: 1×.
 
