@@ -1049,7 +1049,8 @@
        * chattered the solve at +/-600 kg/s on the accumulator blowdown (measured 2026-08-25). */
       if (h_in > hf) {
         var xin = h_in >= hg ? 1 : (h_in - hf) / hfg;
-        addSteam(pz, xin * dm, hg);
+        /* superheated steam arrives WITH its superheat: at h_g, 4.2 MJ went missing in a 25 min pumps-off spray ride */
+        addSteam(pz, xin * dm, Math.max(h_in, hg));
         dm *= (1 - xin); h_in = hf;
       }
       if (dm > 0) {

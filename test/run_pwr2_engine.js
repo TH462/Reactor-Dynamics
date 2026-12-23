@@ -597,6 +597,16 @@ function runSuite(RD, rec, quiet, only) {
   ckT('...and auxiliary spray, counted once',
       axA.spray > 60000 && Math.abs(axA.resid) < 1000,
       'ledger ' + MJ(axA.resid) + ' against ' + MJ(axA.spray));
+  /* PUMPS OFF, FULL SPRAY, 1,500 s (reviewer's ride, 2026-12-23): the hot leg voids and superheats, the vessel fills, and the surge
+   * line carries water colder than the hot leg. MEASURED: +1,142 MJ with the outsurge's cooling dropped (hot leg 717 degF, pressure
+   * climbing against an open spray); -4.2 with superheated steam arriving at saturation; under 0.5 now at 0.01, 0.02 and 0.05 s. */
+  var engNC = EN.createEngine({ initial_state: 'hot_zero_power' });
+  run(engNC, 10);
+  EN.command(engNC, 'pump_trip', true); EN.command(engNC, 'pzr_heaters_manual', 0); EN.command(engNC, 'pzr_spray_manual', 1);
+  var ncA = eaRide(engNC, 1500);
+  ckT('...and over 1,500 s with the pumps off and the spray full open, through a voided hot leg',
+      ncA.spray > 1e6 && Math.abs(ncA.resid) < 1000,
+      'ledger ' + MJ(ncA.resid) + ' against ' + MJ(ncA.spray) + ' of spray duty, ' + (engNC.sys.P * 145.0377).toFixed(0) + ' psia');
   /* the shell's metal: only the part of it that touches steam or the bottom water exchanges heat, and
    * it must be charged for that part alone. MEASURED on the auxiliary spray ride, metal cooling with
    * the falling pressure: 0.03 kJ off now, 80 to 100 kJ when the whole area was charged. */

@@ -1141,6 +1141,18 @@ function runSuite(RD, rec, quiet) {
   })();
   ckT('a pool of dry steam leaves with its superheat', Math.abs(dry.got - dry.want) < 5, dry.got.toFixed(0) + ' of ' + dry.want.toFixed(0) + ' kJ/kg');
 
+  /* steam hotter than saturation comes up the surge line with its superheat: the vessel's heat rises by V dP and dm x h */
+  var hotIn = [0, 300].map(function (sh) {
+    var pz = PZ.createPressurizer({ P: 3, level_frac: 0.3, dryWall: true }), P1 = 3.01, s = CORE.createSystem({
+      nodes: [{ id: 'hot_leg', V: 1.0, h: W.h_g(3) + sh }], P: 3, extraMass: PZ.extraMassFn(pz) });
+    var H = function () { return pz.m_stm * pz.h_stm + pz.m_sub * pz.h_sub + pz.m_sat * pz.h_sat; }, drv = { spray_manual: 0, heaters_manual: 0 };
+    PZ.stepPressurizer(pz, s, DT, drv); var h0 = H(), hin = pz.h_fill; s.P = P1;
+    var r = PZ.stepPressurizer(pz, s, DT, drv), dm = r.surge_kgs * DT;
+    return { dm: dm, err: H() - h0 - dm * hin - 1000 * pz.V * 0.01 };
+  });
+  ckT('superheated steam coming up the surge line keeps its superheat', hotIn[1].dm > 0.01 && hotIn.every(function (x) { return Math.abs(x.err) < 0.1 * hotIn[1].dm * 300; }),
+      hotIn[1].dm.toFixed(3) + ' kg carrying ' + (hotIn[1].dm * 300).toFixed(2) + ' kJ of superheat; out of balance ' + hotIn.map(function (x) { return x.err.toFixed(3); }).join(' / ') + ' kJ');
+
   /* ---- 8. THE CHOKED RELIEF LAW (#515 Build 2, 2026-08-26) --------------------------------- */
   head('THE CHOKED RELIEF  [area from the rating, flux from Layer 0; steam, then flashing water]');
   var Ar = PZ.reliefAreas(), Pr = PZ.RELIEF.porv_rated_mpa;
@@ -1493,6 +1505,8 @@ var MUTATIONS = [
   ['steam does not condense on cold steel, but the steel warms all the same', 'if (dmC > 0) { pz.m_stm -= dmC; addPool(pz, dmC, hf); }', ''],
   ['the steel gives heat to the water and keeps it', 'w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C;', 'w.T[i] -= (r + up) * dt / w.C;'],
   ['an old save keeps its one-temperature wall', 'else if (w.nb !== WALL.bands) pz.wall', 'else if (false) pz.wall'],
+  ['superheated steam comes up the surge line at saturation',
+   'addSteam(pz, xin * dm, Math.max(h_in, hg));', 'addSteam(pz, xin * dm, hg);'],
   ['a pool of dry steam loses its superheat when it flashes',
    'if (pz.m_sat > 0 && pz.h_sat >= hg) {', 'if (false) {'],
   ['LTOP never arms (#854 -- the cold plant relieves at setpoint + 100 psi again)',
