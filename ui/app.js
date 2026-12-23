@@ -8823,11 +8823,12 @@
     if (latest) render(latest);
   }
   /* Ends the lesson and leaves the plant as it is. Any new plant ends it too. */
-  function lessonStop(step, newPlant) {
+  function lessonStop(step) {
     if (!lessonOn() || lessonStarting) return;
     TEL.missionAbandon(RD.LessonView.id(), step == null ? RD.LessonView.stepIndex() : step);
     RD.LessonView.stop();
-    if (!newPlant && service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever raised it: the lesson was what the wait was for
+    alarmCols = 1; alarmShrink = null; layoutAlarms();   // the lesson held the panel wide: it goes back to what its alarms need (critic, 2026-12-23)
+    if (service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever raised it, and on a new plant too: the lesson was what the wait was for
     lastInstrMsg = null; msgHold.shown = null;
   }
   function mpWalkthroughs() {
@@ -14357,7 +14358,7 @@
 
   function rebuildPlantUI() {
     lessonKept = null;
-    lessonStop(null, true);   /* another plant: the lesson was about the one that is gone */
+    lessonStop();   /* another plant: the lesson was about the one that is gone */
     lessonMark(null);
     heldShown = false;        /* #520 — a rebuilt plant can halt again, and must say so again */
     rebaseAutosave();   /* #816 — no autosave until THIS plant has run */

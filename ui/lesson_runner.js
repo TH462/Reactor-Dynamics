@@ -31,7 +31,8 @@
     return { t: s.metadata.sim_time, thot: F(i.thot), tcold: F(i.tcold), tavg: F(i.tavg), mwe: Math.round(i.mwe_output) || 0,
              power: Math.max(0, i.power_range), rods: rg.steps, rodsFull: rg.max_steps, dump: Math.round(i.steam_dump_valve) || 0,
              adv: Math.round(i.adv_valve) || 0, tcv: Math.round(i.steam_flow * 100) || 0,
-             feed: (i.fw_flow || 0) + (i.afw_flow || 0), afw: i.afw_flow || 0, afwPump: !!i.afw_pump_running,
+             feed: (i.fw_flow || 0) + (i.afw_flow || 0), afw: i.afw_flow || 0, afwPump: !!i.afw_pump_running, afwOpen: i.afw_block_open !== false,
+             msiv: i.msiv_open !== false, safety: !!i.sg_safety_open, tripped: !!i.turbine_tripped, dumpHand: /^manual/.test((s.control_state || {}).steam_dump_mode || ''), advHand: (s.control_state || {}).adv_mode === 'manual',
              rcp: !!i.rcp_running, mg: !!i.rod_mg_tripped, scrammed: !!(s.rps_state && s.rps_state.scrammed),
              byHand: /^manual/.test((s.rps_state && s.rps_state.last_trip_reason) || ''), decay: Math.round(s.true_state.decay_heat_pct),
              decayMw: Math.max(1, Math.round(s.true_state.decay_heat_pct / 100 * MWT)) };
@@ -42,7 +43,7 @@
     this.r = null; this.base = {}; this.said = {}; this.out = []; this.aside = null; this.asideKind = null; this.reason = null;
     this.line = null; this.lineAt = 0; this.wall = 0; this.quietAt = 0; this.nudged = 0; this.hinted = false;
     this.tripT = null; this.shown = false; this.wait = null; this.mid = 0; this.unarmedAt = 0; this.over5 = false; this.paused = false; this.armed = false; this.flash = 0;
-    this.tpl = null; this.choice = null; this.from = 0; this.hi = 0; this.skipped = false; this.mine = false; this.last = null; this.pointed = null;
+    this.tpl = null; this.choice = null; this.from = 0; this.hi = 0; this.skipped = false; this.mine = false; this.last = null; this.pointed = null; this.steamT = null;
   }
   var P = LessonRunner.prototype;
   P.step = function () { return this.def.steps[this.n]; };
@@ -51,6 +52,9 @@
   P.facts = function () {
     var f = {}, r = this.r, b = this.base, k;
     for (k in r) f[k] = r[k];
+    /* steam that passes, not a valve that reads open: the steam dump is behind the main steam isolation valve. A valve that opens and shuts by turns still carries heat away. */
+    f.dumpOn = r.dump > 0 && r.msiv; f.advOn = r.adv > 0; f.pointed = this.pointed;
+    f.leaving = this.steamT != null && r.t - this.steamT < 60;
     f.rods0 = b.rods; f.power0 = b.power == null ? null : b.power.toFixed(1); f.tavg0 = b.tavg;
     var since = this.tripT == null ? 0 : r.t - this.tripT;
     f.since = mins(since); f.Since = f.since.charAt(0).toUpperCase() + f.since.slice(1);
@@ -67,6 +71,7 @@
   /* the words are settled when the line appears, and so is every {=reading}; the other readings follow the board */
   P.say = function (v, id) {
     var self = this;
+    this.asked = v === this.step().ask || v === this.step().yes ? this.val(v) : null;
     this.tpl = (this.val(v, id) || '').replace(/\{=\w+\}/g, function (m) { return self.live(m); });
     this.line = this.live(this.tpl); this.lineAt = this.quietAt = this.wall; this.flash++;
   };
@@ -94,6 +99,8 @@
     env = env || {};
     this.wall = wall; this.warpOk = env.warpOk !== false;
     var r = this.r = read(s), st;
+    if (this.steamT > r.t) this.steamT = null;
+    if (r.dump > 0 && r.msiv || r.adv > 0 || r.safety) this.steamT = r.t;
     if (this.line == null) { this.base.rods = r.rods; this.base.power = r.power; this.enter(0); }
     else this.line = this.live(this.tpl);
     this.paused = env.running === false;
@@ -120,7 +127,8 @@
       return;
     }
     if (this.holding && this.val(st.ready)) { this.holding = false; this.say(st.ask); }
-    else this.unready();
+    /* a step that `follows` the plant: its question (or its answer) is another one once the player took the valve by hand or stopped the turbine */
+    else if (!this.unready() && this.asked && (st.follows === this.phase) && this.asked !== this.val(st[this.phase])) this.say(st[this.phase]);
     /* the player took the clock during a wait: a line that promises 5x is no longer true */
     if (this.wait && this.wait.fast && this.phase === 'ask' && (this.over5 || !this.warpOk)) {
       var promised = this.line === this.fill(st.ask);
@@ -150,7 +158,7 @@
   /* a control the plant refused. After a shutdown the lesson knows why and says it; otherwise a short line, and the plant's own reason under it */
   P.refused = function (why) {
     if (!this.line) return;
-    var c = this.last || {}, K = this.def.refusals || {}, k = !this.r || !this.r.scrammed ? null
+    var c = this.last || {}, K = this.def.refusals || {}, k = !this.r || this.tripT == null ? null : c.action === 'isolate_feedwater' ? 'restore' : !this.r.scrammed ? null
       : /^rod_(nudge|start)$/.test(c.action) ? ((c.direction || c.steps) < 0 ? 'insert' : 'withdraw') : c.action === 'latch_turbine' ? 'latch' : null;
     this.setAside('refused', k && K[k] || this.def.aside.refused); this.reason = k && K[k] ? null : why; this.flash++;
   };
@@ -225,7 +233,13 @@
     this.last = c;
     if (!c || this.over || !this.r || !this.line) return;
     var a = c.action, K = this.def.aside, late = this.tripT != null, kind = null, text;
-    if (a === 'trip_rod_mg' && !late) kind = 'mg';
+    /* two valves on the diagram that a later step speaks of: shut, the line says how to open them; open again, there is nothing more to say */
+    var valve = /_msiv$/.test(a) ? 'msiv' : a === 'set_afw_block' ? 'afwv' : null;
+    if (valve && (a === 'open_msiv' || c.open === true)) { if (this.asideKind === valve) this.clearAside(); this.said[valve] = 0; return; }
+    if (late && a === 'scram') { this.clearAside(); return; }
+    if (valve) kind = valve;
+    else if (a === 'trip_rod_mg' && !late) kind = 'mg';
+    else if (a === 'reset_rps' && late) { kind = 'reset'; this.said.reset = 0; }
     else if (a === 'set_load_target') kind = 'load';
     else if (/^rod_(nudge|start)$/.test(a)) kind = 'rods';
     else if (a === 'set_boron_target' || (c.channel_id === 'boron_conc')) kind = 'boron';
@@ -237,7 +251,11 @@
       kind = 'rcp';
     } else if (/^(set_(load_rate|adv|adv_setpoint|afw|afw_block|auto_channel|auto_setpoint|charging_flow|charging_pump|condenser_cw_temp|cvcs_auto|esf_auto|feed_coupled|feed_pump_speed|heater|hpi|letdown|pressure_setpoint|rhr|rhr_hx|spray|steam_dump_setpoint|trip_block)|open_\w+|close_\w+|isolate_\w+|latch_turbine|disconnect_grid|trip_turbine)$/.test(a)) kind = 'other';
     /* INSERT with the rods down is taken by the plant and does nothing: said at every press. A tap sends steps, a hold sends direction. */
-    if (kind === 'rods' && late && (c.direction || c.steps) < 0 && (this.def.refusals || {}).insert) { this.setAside(kind, this.def.refusals.insert); return; }
+    if (kind === 'rods' && late && (c.direction || c.steps) < 0 && (this.def.refusals || {}).insert) {
+      if (this.r.rods > 0) { if (this.asideKind === 'out') this.clearAside(); return; }          // the trip was reset and the rods were moved out: INSERT works
+      this.setAside(kind, this.def.refusals.insert); return;
+    }
+    if (kind === 'rods' && late && !this.r.scrammed && c.group_id !== 'shutdown_rods') { kind = 'out'; this.said.out = 0; }
     if (!kind || this.said[kind]) return;
     this.said[kind] = 1;
     text = K[kind]; if (text.early) text = late ? text.late : text.early;
@@ -262,7 +280,7 @@
     else if (this.canShow()) keys.push('show');
     var t = this.targets(), more = yes ? st.moreYes : st.more, quiet = this.aside || this.paused || this.phase === 'falling' || this.holding, scope = yes && st.scopeYes !== undefined ? st.scopeYes : st.scope;
     /* what is outlined: the readings to watch for as long as the step stands, SCRAM while it is asked for, and after Show me the part itself */
-    var out = this.paused || this.over ? [] : (st.outline || []).filter(function (o) { return o.yes !== false || self.phase === 'ask' || self.shown; });
+    var out = this.paused || this.over ? [] : (this.val(st.outline) || []).filter(function (o) { return o.yes !== false || self.phase === 'ask' || self.shown; });
     if (yes && this.shown && this.pointed) out = out.concat(st.targets.filter(function (x) { return x.id === self.pointed; }));
     /* a pump the player stopped stays named, lit and outlined until it runs again */
     var off = !!(this.r && !this.r.rcp && this.def.pumpOff), lit = (off ? this.def.lit.rcp : []).concat(this.def.lit && this.def.lit[this.asideKind] || []);
