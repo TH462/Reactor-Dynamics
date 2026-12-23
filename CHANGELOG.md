@@ -7,6 +7,8 @@ For the dense engineering rationale behind each change (spec deviations, tuning,
 tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summary.
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
+
+- **Pressurizer (lane/phys, 2026-12-23):** after a steam line break, primary pressure no longer drops 84-134 psi (0.58-0.92 MPa) in one step as the pressurizer fills (now at most 17). Spray heat goes to the coolant loop (#857), the vessel's metal gives up only what the water receives, and cold water leaving the pressurizer cools the loop. The energy check in `run_pwr2_engine` is strict.
 > below to the version being shipped (`## [Alpha X.Y.Z] — YYYY-MM-DD`) and open a fresh
 > empty `## [Unreleased]` above it. The version must match the top entry of
 > `changelog.html` and the string in `site/release.js`.
