@@ -25,7 +25,7 @@
 var path = require('path');
 var ROOT = path.join(__dirname, '..');
 var SHELL = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') +
-  '?engine=pwr2&init=hot_full_power&dev=1';
+  '?engine=pwr2&init=hot_full_power&dev=1&opener=1';   // the old lesson's door: it is offered nowhere since 2026-12-23
 
 var pass = 0, fail = 0;
 function ck(name, ok, detail) {
