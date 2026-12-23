@@ -1332,6 +1332,14 @@
     /* THE WATER TEMPERATURE BOX GETS ITS NAME (owner, 2026-12-22: "Yes label the water temp box."). COND VAC's type, 2 px
      * higher so its capitals clear the box, which moves down under it (`ims3v42jghn`, DOC_PATCHES). */
     { id: 'bdWaterTempLbl', kind: 'text', name: '', left: 1552, top: 736, text: 'WATER TEMP', fontSize: 13, color: '#9fb3c4', weight: 600, mono: true },
+    /* THE BUTTON BESIDE EACH VALVE (VALVE_KEYS, owner 2026-12-23). One size for all five. Each stands in the bare board next to its
+     * valve: the PORV's between the word CLOSED and the STEAM tile, over the body; the block valve's in the 35 px between the nuclear
+     * instruments card and the valve's nozzle; the accumulator's and AFW's in the corner their own pipe makes; the MSIV's under it. */
+    { id: 'bdVlvPorv', kind: 'button', name: 'PORV: OPEN / CLOSE  ·  sim: open_porv_manual / close_porv', left: 890, top: 185, width: 36, height: 19, label: 'OPEN', fontSize: 10 },
+    { id: 'bdVlvBlock', kind: 'button', name: 'PORV block valve: OPEN / CLOSE  ·  sim: open_block_valve / close_block_valve', left: 787, top: 264, width: 36, height: 19, label: 'CLOSE', fontSize: 10 },
+    { id: 'bdVlvAccum', kind: 'button', name: 'Accumulator isolation valve: OPEN / CLOSE  ·  sim: open_accumulator_valve / close_accumulator_valve', left: 729, top: 591, width: 36, height: 19, label: 'CLOSE', fontSize: 10 },
+    { id: 'bdVlvAfw', kind: 'button', name: 'AFW block valve: OPEN / CLOSE  ·  sim: set_afw_block', left: 1148, top: 407, width: 36, height: 19, label: 'CLOSE', fontSize: 10 },
+    { id: 'bdVlvMsiv', kind: 'button', name: 'MSIV: OPEN / CLOSE, two presses to close  ·  sim: open_msiv / close_msiv', left: 1125, top: 255, width: 36, height: 19, label: 'CLOSE', fontSize: 10 },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -2428,12 +2436,12 @@
     // leg (ims31q71cmu legC) gates on delivery, and the two halves of one line must agree:
     // gating here on the command showed supply→valve running while valve→tee sat still
     // whenever AFW was demanded but not delivering (#236).
-    imrpp2g2m8k: function (s) { return valveProps(s, 'afw', IN(s).afw_block_open === false ? 0 : 1, 'water', ECCS_T(), LF(s).afw > 0 && sysSpeed(s, 'afw') > 0); }, // afw block valve
+    imrpp2g2m8k: function (s) { return valveProps(s, 'afw', VALVE_OPEN.imrpp2g2m8k(s) ? 1 : 0, 'water', ECCS_T(), LF(s).afw > 0 && sysSpeed(s, 'afw') > 0); }, // afw block valve
     // Flow gates on total steam actually leaving the SG (turbine + dump) — an open MSIV on
     // a steamless plant (Mode 5: 0 flow, 15 psi) is open but NOT flowing (#236).
     // Its flow is the line DOWNSTREAM of it ('msl'): a shut MSIV passes nothing, whatever still leaves the generator
     // upstream (the inside break, the ADV, the safeties all sit on the SG side; owner 2026-12-15, note 2).
-    imrpp99kx2y: function (s) { return valveProps(s, 'msl', IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'msl') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
+    imrpp99kx2y: function (s) { return valveProps(s, 'msl', VALVE_OPEN.imrpp99kx2y(s) ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'msl') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
     // The relief tank the PORV tailpipe drops into: RECEIVING while the relief line passes (indicated porv open AND an open block valve);
     // no level is drawn -- see comp_porv.js 'Relief Tank'. Its pressure is the bdPrtPress value drawn over it. Phase follows the relief pipes.
     imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s) || safetyLifting(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },   // the safeties discharge here too
@@ -2444,12 +2452,12 @@
     // RCS saturation, same source as the pipes either side of it (was a static 250).
     imrppb3kuav: function (s) {
       var pOpen = porvIndOpen(s);   // indication, not true disc (#943)
-      return valveProps(s, 'relief', CS(s).porv_block_open ? 1 : 0, pzrSolid(s) ? 'water' : 'steam', satTempC(IN(s).primary_pressure), pOpen && CS(s).porv_block_open !== false);
+      return valveProps(s, 'relief', VALVE_OPEN.imrppb3kuav(s) ? 1 : 0, pzrSolid(s) ? 'water' : 'steam', satTempC(IN(s).primary_pressure), pOpen && CS(s).porv_block_open !== false);
     },
     // accumulator shutoff (isolation) valve — normally OPEN/aligned, but the accumulators
     // only inject once RCS pressure falls below the 600 psi check-valve setpoint, so the
     // discharge only "flows" while accumulators_discharging (no flow into the Rx at power).
-    imrppxt2aqd: function (s) { return valveProps(s, 'accum', CS(s).accumulator_valve_open === false ? 0 : 1, 'water', ECCS_T(), IN(s).accumulators_discharging, CS(s).accumulator_valve_fixed === true); },
+    imrppxt2aqd: function (s) { return valveProps(s, 'accum', VALVE_OPEN.imrppxt2aqd(s) ? 1 : 0, 'water', ECCS_T(), IN(s).accumulators_discharging, CS(s).accumulator_valve_fixed === true); },
     imrprmm4u5q: function (s) { return valveProps(s, 'dump', (IN(s).steam_dump_valve || 0) / 100, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'dump') > 0); }, // steam dump valve
     // ---- the ADV branch, SG side of the MSIV (#371) ------------------------
     // One relief valve standing on the steam pipe (owner, 2026-12-22; it was a valve and a horn). Its lift and its plume
@@ -3342,55 +3350,68 @@
   /* MSIV CLOSE TAKES A SECOND PRESS (#924). It trips the turbine and then the reactor, and one
    * click on the valve symbol did it with no question asked; the M8 HMI spec (§5.4, §5.5) and
    * Manuals/03 §2.0 list it as a two-press control, and the old board armed it with the same
-   * CONFIRM? for 3 s that SCRAM uses (ui/app.js armedConfirm). The first press puts a CONFIRM?
-   * button beside the valve; the valve or that button within 3 s closes it. Opening is one click. */
-  var MSIV_ID = 'imrpp99kx2y', msivArm = null, msivGhost = null, MSIV_GHOST_MS = 1000;
-  /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15): the tag expires after 3 s and the layman's second
-   * click, at ~8 s, landed on the turbine valve that had been under it. For 1 s after the tag times out, a click inside
-   * the rectangle it covered is swallowed (pointerdown, mousedown and click, capture phase: board buttons act on pointerdown, pwr_board.js); clicks anywhere else are
-   * untouched, and the 3 s window stays (the SCRAM precedent). test/verify_start_slb.js gates it. */
-  function msivGhostGuard(e) {
-    var g = msivGhost;
-    if (!g || Date.now() > g.until) { msivGhost = null; return; }
-    if (e.clientX >= g.l && e.clientX <= g.r && e.clientY >= g.t && e.clientY <= g.b) { e.stopPropagation(); e.preventDefault(); }
-  }
-  function expireMsiv() {
-    var el = msivArm && msivArm.el;
-    if (el && el.getBoundingClientRect) {
-      var r = el.getBoundingClientRect();
-      msivGhost = { l: r.left, r: r.right, t: r.top, b: r.bottom, until: Date.now() + MSIV_GHOST_MS };
-    }
-    disarmMsiv();
-  }
+   * CONFIRM? for 3 s that SCRAM uses (ui/app.js armedConfirm). The first press, on the valve or on its CLOSE button, turns
+   * that button yellow and it reads CONFIRM? for 3 s; a press on either within that time closes the valve. Opening is one press.
+   * Until 2026-12-23 CONFIRM? was a tag of its own over the turbine valve, and a late click landed on what was under it
+   * (layman pass 2026-12-15). It is the button's own caption now, so a late press only asks again. verify_start_slb.js gates it. */
+  var msivArm = null;
   function disarmMsiv() {
     if (!msivArm) return;
-    clearTimeout(msivArm.timer);
-    if (msivArm.el && msivArm.el.parentNode) msivArm.el.parentNode.removeChild(msivArm.el);
-    msivArm = null;
+    clearTimeout(msivArm);
+    msivArm = null; paintMsivKey();
   }
   function fireMsivClose() { disarmMsiv(); cmd({ action: 'close_msiv' }); }
   function armMsivClose() {
     disarmMsiv();
-    msivArm = { el: null, timer: setTimeout(expireMsiv, 3000) };
-    var stage = refs && refs.stage, item = null;
-    if (!stage || typeof document === 'undefined') return;   /* headless: the arm still stands */
-    ((window.RD_PWR_BOARD_DOC && window.RD_PWR_BOARD_DOC.items) || []).forEach(function (it) { if (it.id === MSIV_ID) item = it; });
-    if (!item) return;
-    var pop = document.createElement('div');
-    pop.className = 'bd-pop bd-mono bd-msiv-confirm';
-    pop.style.minWidth = '0';
-    pop.style.left = (item.left + (item.width || 50) + 6) + 'px';
-    pop.style.top = item.top + 'px';
-    var b = document.createElement('button');
-    b.className = 'bd-confirm';
-    b.textContent = 'CONFIRM?';
-    b.title = 'Closing the main steam isolation valve trips the turbine and the reactor. Press again within 3 s to close it.';
-    b.addEventListener('click', fireMsivClose);
-    pop.appendChild(b);
-    stage.appendChild(pop);
-    msivArm.el = pop;
-    if (!stage._msivGhostGuard) { stage._msivGhostGuard = true; ['pointerdown', 'mousedown', 'click'].forEach(function (ev) { stage.addEventListener(ev, msivGhostGuard, true); }); }
+    msivArm = setTimeout(disarmMsiv, 3000);
+    paintMsivKey();
   }
+  /* at once, not at the next broadcast: a paused plant sends none */
+  function paintMsivKey() {
+    var stage = refs && refs.stage, tile = stage && stage.querySelector ? stage.querySelector('[data-item="bdVlvMsiv"]') : null, b = tile && tile.querySelector('button');
+    if (!b) return;
+    var s = snapNow(), it = { id: 'bdVlvMsiv' }, D = RD.PwrBoardDriver;
+    tile.classList.toggle('bd-msiv-confirm', !!msivArm);
+    b.classList.toggle('bd-warn', !!msivArm); b.classList.toggle('bd-fit-y', !!msivArm); b._fit = msivArm ? 'y' : '';
+    if (s && b.firstChild) { b.firstChild.nodeValue = D.buttonLabel(it, s); b.title = D.buttonTitle(it, s); b.setAttribute('aria-label', b.title); }
+  }
+
+  /* THE BUTTON BESIDE EACH VALVE THE PLAYER CAN WORK (owner, 2026-12-23: "It is not clear that you can interface with the
+   * valves. I think we should add a small button next to them that is contextual and changes from OPEN/CLOSE."). It names the
+   * ACTION, from the same indication the drawing is drawn from (HR1), and does what a click on the drawing does. These five are
+   * every valve the diagram works by a click. The rest have their keys on a card: steam dump, atmospheric dump, turbine
+   * control (LOAD and TRIP), letdown, charging. The code safeties have no switch. */
+  var VALVE_OPEN = {
+    porv: function (s) { return porvIndOpen(s); },
+    imrppb3kuav: function (s) { return CS(s).porv_block_open !== false; },
+    imrppxt2aqd: function (s) { return CS(s).accumulator_valve_open !== false; },
+    imrpp2g2m8k: function (s) { return IN(s).afw_block_open !== false; },
+    imrpp99kx2y: function (s) { return !!IN(s).msiv_open; }
+  };
+  var VALVE_KEYS = {
+    bdVlvPorv: ['porv', 'the pressurizer relief valve (PORV)'],
+    bdVlvBlock: ['imrppb3kuav', 'the PORV block valve'],
+    bdVlvAccum: ['imrppxt2aqd', 'the accumulator isolation valve'],
+    bdVlvAfw: ['imrpp2g2m8k', 'the auxiliary feedwater block valve'],
+    bdVlvMsiv: ['imrpp99kx2y', 'the main steam isolation valve (MSIV)']
+  };
+  function valveKeyTitle(id, s) {
+    var k = VALVE_KEYS[id];
+    if (!k) return null;
+    if (valveKeyFixed(id, s)) return 'This plant has no control for ' + k[1] + '.';
+    if (id === 'bdVlvMsiv' && msivArm) return 'Press again within 3 seconds to close ' + k[1] + '. This trips the turbine and the reactor.';
+    var open = VALVE_OPEN[k[0]](s);
+    return (open ? 'Close ' : 'Open ') + k[1] + (open && id === 'bdVlvMsiv' ? '. It takes two presses, because it trips the turbine and the reactor.' : '.');
+  }
+  function valveKeyFixed(id, s) { return (id === 'bdVlvMsiv' && CS(s).msiv_fixed === true) || (id === 'bdVlvAccum' && CS(s).accumulator_valve_fixed === true); }
+  Object.keys(VALVE_KEYS).forEach(function (id) {
+    var vid = VALVE_KEYS[id][0];
+    BUTTONS[id] = {
+      press: function (s) { VALVE_TOGGLE[vid](!VALVE_OPEN[vid](s)); },
+      label: function (s) { return id === 'bdVlvMsiv' && msivArm ? 'CONFIRM?' : VALVE_OPEN[vid](s) ? 'CLOSE' : 'OPEN'; }
+    };
+  });
+  BUTTONS.bdVlvMsiv.warn = function () { return !!msivArm; };
 
   // Clickable-valve toggle targets (component onControl 'toggle')
   var VALVE_TOGGLE = {
@@ -4434,7 +4455,7 @@
       'imrzl4b7g9m' /* Reactor Power */, 'ims2immk7ks' /* Tavg */, 'ims2immxl2s' /* Subcooling */, 'ims2immsvn6' /* Plant Pressure */,
     ],
     pressurizer: [
-      'pressurizer', 'porv', 'imrppb3kuav' /* PORV block */, 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
+      'pressurizer', 'porv', 'bdVlvPorv', 'imrppb3kuav' /* PORV block */, 'bdVlvBlock', 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
       'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
       'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdCtmtCard', 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
       'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
@@ -4452,7 +4473,7 @@
       'imro6qsncb9', 'imro6rctcgm' /* startup rate, IR readouts */, 'bdDtMargin' /* core ΔT margin */,
     ],
     secondary: [
-      'steamGenerator', 'imsgu622dld', 'imsgu024ehh' /* steam tees */, 'imrpp99kx2y' /* MSIV */, 'imrr45syy4v' /* TCV */,
+      'steamGenerator', 'imsgu622dld', 'imsgu024ehh' /* steam tees */, 'imrpp99kx2y' /* MSIV */, 'bdVlvMsiv', 'imrr45syy4v' /* TCV */,
       'turbineGenerator', 'bdTurbRpm', 'imrprmm4u5q' /* steam dump valve */, 'condenser', 'coolingTower',
       'imsgu6qi776' /* atmospheric dump valve */, 'imsgt98wjjc', 'bdSgPress' /* inside the SG */,
       'imsgt8to27x', 'imrr1gttt2l', 'imsgupfprkp', 'ims31ngjkf8' /* steam flow */, 'imsgunuyvon', 'imsguptyg16', 'imrqzuhzre3',
@@ -4463,7 +4484,7 @@
     ],
     feed: [
       'steamGenerator', 'condenser', 'imrqvzbd9hd' /* condensate pump */, 'imrqrnclhn' /* polisher */, 'imrqrouhrdr',
-      'imrobph7xrq' /* feed pump */, 'ims31q71cmu' /* feed junction */, 'imrpp2g2m8k' /* AFW valve */,
+      'imrobph7xrq' /* feed pump */, 'ims31q71cmu' /* feed junction */, 'imrpp2g2m8k' /* AFW valve */, 'bdVlvAfw',
       'ims2k81zwi8' /* AFW indications */, 'imrmstovyli', 'imrmsu1bl4r',
       'imrqxsodu5j' /* SG FEED card */, 'imrmssto6d' /* AUX FEED WATER card */, 'ims3xw3vue6', 'ims89lnqmip', 'imrsgkz4lq0',
       'ims2imn1nny' /* SG Level */,
@@ -4477,7 +4498,7 @@
     eccs: [
       'imrzpfd4qox' /* ECCS card */, 'ims3xf18pk8' /* RHR card */, 'bdRhrCooldownRate', 'ims3vqox0fc' /* ECCS indications */, 'ims3w1cb6jc', 'ims3w61jjbi', 'ims3w1lj7n6',
       'imrobnzlha1' /* ECCS pump */, 'imrppx5n1ay' /* ACCUMULATORS */, 'imrppyp0wfo', 'imrppztrng1', 'imrpq0n2ujv', 'imrppzjvfpf',
-      'imrppxt2aqd' /* accumulator valve */, 'ims3x2n4o2p', 'ims3yt5oyp8', 'ims3x01kvp4',
+      'imrppxt2aqd' /* accumulator valve */, 'bdVlvAccum', 'ims3x2n4o2p', 'ims3yt5oyp8', 'ims3x01kvp4',
     ],
   };
   var CONTROL_LABEL_MAP = {
@@ -5638,7 +5659,7 @@
       imrqr8ecji6: { props: { fontSize: 15 } },   // 2026-12-19 CI 50530499141: 38 px / 16 px left the label's text box 0.6 px past the border at 1366x768 on CI's Linux font (Mac: 0.9-2.1 px inside)
       /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
       imrr1gttt2l: { props: { left: 957 } },   // the STEAM tile, 8 px left of authored for the atmospheric dump's vent (2026-12-22)
-      imsgt8to27x: { props: { height: 40, left: 957 } },   // the STEAM tile's box, one reading since its temperature left (DOC_REMOVE)
+      imsgt8to27x: { props: { height: 40, left: 957, width: 76 } },   // 24 px narrower on the right for the atmospheric dump's plume (2026-12-23). The STEAM tile's box, one reading since its temperature left (DOC_REMOVE)
       turbineGenerator: { props: { top: 203 } },   // 205 -> 203: the steam inlet meets the main steam line (y 230), no jog (gauntlet review 2026-12-22)
       steamGenerator: { props: { readingPlate: true } },   // the backing for the two readings inside it
       imsgt98wjjc: { props: { left: 1088, top: 279 } },   // inside the SG, over bdSgPress (owner, 2026-12-22); 4 px further apart than first drawn: CI's Linux font is taller, and the lit PRESS box met this line by 1.8 screen px (run 51177428016)
@@ -5804,14 +5825,14 @@
     imsgtgacdhu: cap(340, 765),
     imrsg8b7b9o: box(415, 749, 100),
     // NUC INSTR
-    ims175lciah: card(530, 190, 255, 225, 'P'),
+    ims175lciah: card(530, 190, 255, 218, 'P'),   // 7 px short of the row beside it, clear of the rod drives (owner, 2026-12-23)
     bdDtMargin: read(775, 196, 'r', 12, { unitSize: 9 }),
     ims175ay22g: cell(535, 220, 120, 55, 'P'),
     ims175yp3k8: cell(660, 220, 120, 55, 'P'),
     ims176nions: cell(535, 280, 120, 55, 'P'),
     ims176t4e8s: cell(660, 280, 120, 55, 'P'),
-    ims2hvqbvee: cell(535, 340, 120, 70, 'P'),
-    ims2hvv0wgo: cell(660, 340, 120, 70, 'P'),
+    ims2hvqbvee: cell(535, 340, 120, 63, 'P'),
+    ims2hvv0wgo: cell(660, 340, 120, 63, 'P'),
     imrsho1qu6t: cap(595, 227, 'c'),
     imro6qpci2d: read(595, 246, 'c', 17, { unitSize: 11 }),
     imrshos9w20: cap(720, 227, 'c'),
@@ -5822,10 +5843,10 @@
     imro6rctcgm: read(720, 306, 'c', 17, { unitSize: 11 }),
     ims15i4eyhf: cap(595, 347, 'c'),
     ims2hnpzc1t: cap(595, 362, 'c'),
-    imrpk4pjcpd: read(595, 383, 'c', 17, { unitSize: 11 }),
+    imrpk4pjcpd: read(595, 381, 'c', 17, { unitSize: 11 }),
     ims15i60dd8: cap(720, 347, 'c'),
     ims2hnyt0jk: cap(720, 362, 'c'),
-    imrpnzfsfcx: read(720, 383, 'c', 17, { unitSize: 11 }),
+    imrpnzfsfcx: read(720, 381, 'c', 17, { unitSize: 11 }),
     // ACCUMULATORS
     imrppx5n1ay: card(535, 735, 190, 50, 'P'),
     imrpq0n2ujv: read(715, 741, 'r', 15, { unitSlot: 8 }),
@@ -6523,6 +6544,10 @@
     // (the NUREG-0737 shed latch has always cleared on the operator's heater click).
     /* A button's caption when its state has words of its own (#35); null = the authored label. */
     buttonLabel: function (item, s) { var b = BUTTONS[item.id]; return b && b.label ? b.label(s) : null; },
+    // what a press does, for the buttons whose word alone does not say of what (VALVE_KEYS); null = no hover text of its own
+    buttonTitle: function (item, s) { return valveKeyTitle(item.id, s); },
+    // the tag hung on the AFW block valve covers its button too (setTag)
+    tagHides: function () { return 'bdVlvAfw'; },
     buttonActuated: function (item, s) {
       var f = ACTUATED_BUTTONS[item.id];
       return f ? lampOn(item.id, CS(s)[f] === true, s) : false;
@@ -6534,6 +6559,7 @@
     // owner's click in silence). Keyed off the snapshot, not the engine name, so any engine
     // that declares the arm gets the button back for free.
     buttonDisabled: function (item, s) {
+      if (valveKeyFixed(item.id, s)) return true;
       var sys = ESF_ARM_BUTTONS[item.id];
       if (sys) {
         var e = s.automation && s.automation.esf;
@@ -6611,7 +6637,8 @@
      * feet of STARTUP RATE and SHUTDOWN ROD POSITION) */
     haloTrim: function () { return { imro6qsncb9: 4, imro6qutiht: 4, imro6rctcgm: 4, imrpk4pjcpd: 4, imrpnzfsfcx: 4 }; },
     haloWith: function () { return { bdCtmtPress: ['bdCtmtLbl'], bdTrefDev: ['bdTrefLbl'],   // each reading with its caption
-                                  porv: ['ims2jf7fv7m', 'imsgurhunn9', 'imrsgch20pv'] }; },   // the whole PORV block: word, caption, tailpipe reading (critic M1)
+                                  porv: ['ims2jf7fv7m', 'imsgurhunn9', 'imrsgch20pv', 'bdVlvPorv'],
+                                  imrppb3kuav: ['bdVlvBlock'], imrppxt2aqd: ['bdVlvAccum'], imrpp2g2m8k: ['bdVlvAfw'], imrpp99kx2y: ['bdVlvMsiv'] }; },   // the whole PORV block: word, caption, tailpipe reading (critic M1)
     // Absolute, idempotent geometry corrections to the generated doc — see DOC_PATCHES.
     docPatches: function (doc) {
       applyDocPatches(doc);

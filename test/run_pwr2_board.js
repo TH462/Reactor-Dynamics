@@ -1851,7 +1851,8 @@ function runSuite(quietRec) {
    * popover OPENS a panel, S/M/F set the driver's rod-speed selection (it rides out on the
    * next rod command), and the scram tile is a renderer-managed press-to-arm confirm */
   var LOCAL = { imrsk4xz2dm: 1, imrpk8169ds: 1, imrpk8grvcz: 1, imrpk8kjsjs: 1,
-                bdOneOverM: 1 /* opens the 1/M plot window */ };
+                bdOneOverM: 1 /* opens the 1/M plot window */,
+                bdVlvMsiv: 1 /* the first press only arms; both presses are graded under #924 below */ };
   var buttons = items.filter(function (it) { return it.kind === 'button'; });
   var orphans = [], disabled = 0, momentary = 0, local = 0, unreasoned = [], refused = [];
   var alwaysThrows = [];
@@ -1861,6 +1862,7 @@ function runSuite(quietRec) {
    * tinguishable from a control that can never work, which is the defect this list exists beside. */
   var CONDITIONAL = {
     ims3wg27iif: 'RHR ALIGN — the sourced 425 psig suction-valve permissive; works on a cooldown',
+    bdVlvAccum: 'accumulator valve CLOSE — power is off its operator above 1600 psig; works on a cooldown',
     ims3xfeye1q: 'RHR ISOLATE — the mirror of the above',
     imro8ktzs3u: 'TURBINE LATCH — refuses while any of the six trip conditions stands (#551)',
     imrmssoa137: 'AFW STOP — refuses inside the sourced actuation reset window / under a standing SI',
@@ -2013,6 +2015,17 @@ function runSuite(quietRec) {
   var msivShut = w3.snap().control_state.msiv_open === false &&
                  w3.snap().true_state.turbine_tripped === true;
   D.onControl({ id: 'imrpp99kx2y' }, 'toggle', 1); w3.tick(8);
+  /* THE BUTTON BESIDE EACH VALVE (owner, 2026-12-23): it names the action, from the indication and never the true position */
+  var VK = { bdVlvPorv: ['instruments', 'porv_indicator', 'open', 'closed'], bdVlvBlock: ['control_state', 'porv_block_open', true, false], bdVlvAccum: ['control_state', 'accumulator_valve_open', true, false], bdVlvAfw: ['instruments', 'afw_block_open', true, false], bdVlvMsiv: ['instruments', 'msiv_open', true, false] };
+  var vkBad = Object.keys(VK).filter(function (id) {
+    var k = VK[id], s = JSON.parse(JSON.stringify(w3.snap())), t = s.true_state, say = function (v) { s = JSON.parse(JSON.stringify(s)); s[k[0]][k[1]] = v; /* a new object each time: the driver keeps its smoothed readings per snapshot */ return D.buttonLabel({ id: id }, s) + '/' + D.buttonTitle({ id: id }, s).split(' ')[0]; };
+    var a = [say(k[2]), say(k[3])]; t = s.true_state; Object.keys(t).forEach(function (n) { if (/open|valve/.test(n)) t[n] = typeof t[n] === 'boolean' ? !t[n] : 100; }); return a.concat(say(k[2]), say(k[3])).join() !== 'CLOSE/Close,OPEN/Open,CLOSE/Close,OPEN/Open';
+  });
+  q('valve buttons: each reads CLOSE while its valve is indicated open and OPEN while it is shut, whatever the true position', !vkBad.length, vkBad.join());
+  var vkLog = w3.log.length, vkMsiv = { id: 'bdVlvMsiv' };
+  D.onButton(vkMsiv, {}); var vk1 = [w3.log.length - vkLog, D.buttonLabel(vkMsiv, w3.snap()), D.buttonFit(vkMsiv, w3.snap())]; D.onButton(vkMsiv, {}); w3.tick(8);
+  var vk2 = [w3.log.length - vkLog, w3.snap().instruments.msiv_open, D.buttonLabel(vkMsiv, w3.snap())]; D.onButton(vkMsiv, {}); w3.tick(8);
+  q('valve buttons: the MSIV one closes on the second press, reading CONFIRM? in yellow between; opening takes one', vk1.join() === '0,CONFIRM?,y' && vk2.join() === '1,false,OPEN' && w3.snap().instruments.msiv_open === true, vk1.join() + ' then ' + vk2.join());
   q('MSIV: the confirming close click shuts it through the stack and trips the turbine; open click restores',
     msivShut && w3.snap().control_state.msiv_open === true,
     'shut leg ' + msivShut + ' -> reopened ' + (w3.snap().control_state.msiv_open === true));
@@ -3062,6 +3075,10 @@ var MUTS = [
    "CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';", "'TAVG';"],
   ['the readouts ignore the plant mode again (#923)', WIRING_PATH, WSRC,
    "    return m != null && m >= 4;", "    return false;"],
+  ['the PORV button reads the true disc, not the indication', WIRING_PATH, WSRC,
+   "porv: function (s) { return porvIndOpen(s); },", "porv: function (s) { return !!s.true_state.porv_open; },"],
+  ['the armed MSIV button does not say CONFIRM?', WIRING_PATH, WSRC,
+   "id === 'bdVlvMsiv' && msivArm ? 'CONFIRM?' :", ""],
   ['the MSIV closes on the first click again (#924)', WIRING_PATH, WSRC,
    "if (msivArm) fireMsivClose(); else armMsivClose();", "fireMsivClose();"],
   ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,

@@ -589,7 +589,7 @@
   --fit-g-bg: #2f6b4a; --fit-g-text: #eaf6ef; --fit-g-edge: #5c9a7a;   /* the quiet green: it is the normal state */
   --fit-y-bg: #ffd166; --fit-y-text: #06100a; --fit-y-edge: #ffe3a1;
   --fit-r-bg: #d93a21; --fit-r-text: #ffffff; --fit-r-edge: #ffe1da;
-  --fit-w-bg: #1b2732; --fit-w-text: #ffffff; --fit-w-edge: #dbe4ea;
+  --fit-w-bg: #1b2732; --fit-w-text: #ffffff; --fit-w-edge: #aebcc7;   /* was #dbe4ea: "slightly darker" (owner, 2026-12-23) */
 }
 .bd-cards .bd-card { border: 1px solid; border-radius: 8px; }
 .bd-cards .bd-card.bd-loop-P { background: #0b1524; border-color: #2b4266; }
@@ -625,6 +625,9 @@
 /* the key: raised (a dark ledge under it). SELECTED = the whole key filled, pressed in (no ledge) and bold, so the lit one
    reads without its colour; white keeps the key's own fill inside a heavy bright frame. */
 .bd-cards .bd-btn { background: var(--key-bg); color: var(--key-text); border: 1px solid var(--key-edge); border-bottom: 3px solid var(--key-under); border-radius: 2px; }
+/* the OPEN / CLOSE button beside a valve: the same key, its word tight, because the room beside a valve is 36 px */
+.bd-cards [data-item^="bdVlv"] .bd-btn { letter-spacing: 0; padding: 0; font-weight: 600; border-bottom-width: 2px; white-space: nowrap; }
+.bd-cards [data-item="bdVlvMsiv"].bd-msiv-confirm { width: 58px !important; margin-left: -16px; }
 .bd-cards .bd-btn.bd-pressed, .bd-cards .bd-btn:active { border-color: #4fe3ff; color: #ffffff; }
 .bd-cards .bd-btn:disabled { color: #8a99a6; border-color: #26333d; }
 .bd-cards .bd-btn.bd-fit-g { background: var(--fit-g-bg); color: var(--fit-g-text); border: 1px solid var(--fit-g-edge); font-weight: 700; }

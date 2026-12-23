@@ -30,6 +30,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Each valve you can work on the diagram has an OPEN or CLOSE button beside it** (#972, owner, 2026-12-23): the PORV, its block valve, the accumulator
+  isolation valve, the AFW block valve and the MSIV. The word is the action, read from the indication. Closing the MSIV still takes two presses; the button
+  itself now reads `CONFIRM?` in yellow, and the separate tag over the turbine valve is gone.
+- **Tees are one piece of pipe** (#972): no flanged tee piece, on any of the nine junctions; walls, colour, steam and moving marks run through the join.
+- **An open relief valve lights up** (#972): the PORV, the pressurizer safeties and the atmospheric dump, in one style, while they pass steam. The atmospheric
+  dump's plume points left and grows with the opening; the STEAM tile is 24 px narrower to give it room.
+- **A selected OFF, STOP or ISOLATE that is right has a darker white border** (#972): 7.8:1 on its key, was 11.8:1.
+- **The nuclear instruments card is 7 px shorter**, clear of the rod drives (#972): 4.7 px apart at 1366x768, 6.8 px at 1600x1000.
+
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in

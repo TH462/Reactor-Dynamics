@@ -98,7 +98,11 @@ visible at once, which is the point of a single-stage board.
 Drag the grey bar at the diagram's right or bottom edge to resize it; double-click the bar to reset.
 
 PORV, block valve, RCPs, MSIV and the safety valves live **on the mimic itself** rather than
-on a card — click the component. `03_CONTROLS_AND_INDICATIONS.md` is the per-control reference.
+on a card. Each valve you can work has a small button beside it: it reads **OPEN** while the valve is
+shut and **CLOSE** while it is open, from the plant's indications. The PORV, its block valve, the
+accumulator isolation valve, the AFW block valve and the MSIV have one; clicking the valve itself does
+the same. A relief or safety valve that is passing steam lights up light blue, with steam at its outlet.
+`03_CONTROLS_AND_INDICATIONS.md` is the per-control reference.
 
 ### 3.3 Right column
 
@@ -213,8 +217,8 @@ After the trip the same button becomes the **RPS reset** — it reads `PRESS TO 
 what is blocking the reset when the plant is not ready (see `03` §3.5.1). The reset is refused
 until the rods are seated.
 
-Closing the **MSIV** works the same way: the first press puts a `CONFIRM?` button beside the valve,
-and a second press within 3 s closes it. Opening it takes one press.
+Closing the **MSIV** works the same way: the first press turns the button beside
+the valve yellow and it reads `CONFIRM?`, and a second press within 3 s closes it. Opening it takes one press.
 
 **NOTE:** every **other** control acts on a **single press**, including ones with real
 consequences: the **PORV block valve**, the turbine **TRIP**, and taking the generator **Off**

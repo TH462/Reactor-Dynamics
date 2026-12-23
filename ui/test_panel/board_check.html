@@ -184,6 +184,18 @@
           Object.keys(P).filter(function (k) { return /^pressurizer\//.test(k); }).join());
         plumb('geom: SG feed line level with the feed tee (#237)', 'steamGenerator/fw-in', 'ims31q71cmu/a', 'y');
 
+        // a tee is one piece with its pipes (owner, 2026-12-23): on their whole pixels, and no flange where they meet
+        var teeAt = [], teeOff = [], flAt = [].map.call(document.querySelectorAll('.pwr-board-stage g[transform^="translate("]'), function (g) { return g.querySelector(':scope > rect[rx="1.5"]') && g.querySelectorAll(':scope > circle').length === 2 ? /^translate\(([\d.]+),([\d.]+)\)/.exec(g.getAttribute('transform')) : null; }).filter(Boolean);
+        var stq = document.querySelector('.pwr-board-stage').getBoundingClientRect(), stk = stq.width / document.querySelector('.pwr-board-stage').offsetWidth;
+        document.querySelectorAll('.pwr-board-stage [data-item]').forEach(function (t) { var ti = (window.RD_PWR_BOARD_DOC.items || []).filter(function (q) { return q.id === t.getAttribute('data-item'); })[0]; if (!ti || !/^(Tee|Cross)$/.test(ti.comp)) return;
+          t.querySelectorAll('[data-port]').forEach(function (e) { var q = e.getBoundingClientRect(), x = (q.left + q.width / 2 - stq.left) / stk, y = (q.top + q.height / 2 - stq.top) / stk; teeAt.push([ti.id, x, y]);
+            if (Math.abs(x - Math.round(x)) > 0.1 || Math.abs(y - Math.round(y)) > 0.1) teeOff.push(ti.id + ' ' + x.toFixed(2) + ',' + y.toFixed(2)); }); });
+        ck('geom: every tee leg ends on its pipe\'s own pixel (' + teeAt.length + ' legs)', teeAt.length === 28 && !teeOff.length, teeAt.length + ' ' + teeOff.join('; '));
+        // a valve bolted straight to a tee keeps its own flange there; the board draws none for the tee itself
+        var own = [].concat.apply([], Object.keys(P).filter(function (k) { return !teeAt.some(function (t) { return t[0] === k.split('/')[0]; }); }).map(function (k) { return [[P[k].x, P[k].y]]; }));
+        var teeFl = teeAt.filter(function (t) { var hit = function (q) { return Math.abs(+q[0] - t[1]) < 1.5 && Math.abs(+q[1] - t[2]) < 1.5; }; return flAt.some(function (f) { return hit([f[1], f[2]]); }) && !own.some(hit); });
+        ck('geom: no flange stands where a pipe meets a tee (' + flAt.length + ' flanges looked at)', flAt.length > 20 && !teeFl.length, teeFl.map(function (t) { return t[0]; }).join());
+
         // --- 2026-08-03 owner board walk-round -------------------------------------
         // The spray stub. `pressurizer/spray-in` scanned at y=332 against a run whose
         // first waypoint is authored at y=335, so the 17 px stub leaned 3 px — 10°, and

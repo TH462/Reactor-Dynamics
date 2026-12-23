@@ -261,11 +261,21 @@
       } };
   }
 
+  /* THE ONE SIGN THAT A RELIEF VALVE IS PASSING (owner, 2026-12-23: "Should we have something that indicates that relief valves
+   * are open?"). Every relief and safety valve on the board uses it: its body and spring bonnet light in the cyan the board
+   * already gives an open valve, and steam stands at its outlet. `boxes`: [x, y, w, h, rx] in the drawing's own units, body first. */
+  function reliefLit(h, boxes) {
+    return h('g', { 'data-role': 'relief-lit', style: { display: 'none', pointerEvents: 'none' } }, boxes.map(function (b, i) {
+      return h('rect', { x: b[0], y: b[1], width: b[2], height: b[3], rx: b[4], fill: '#4fe3ff', opacity: i ? 0.4 : 0.55 });
+    }));
+  }
+
   var uidCounter = 0;
   RD.BoardH = {
     h: h,
     svgNS: SVG_NS,
     softGlow: softGlow,
+    reliefLit: reliefLit,
     valveFlow: valveFlow,
     nozzle: nozzle,
     hollow: hollow,

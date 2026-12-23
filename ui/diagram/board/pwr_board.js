@@ -966,6 +966,10 @@
       var entries = byItem[itemId];
       var it = itemById(itemId);
       var nud = (it && NUDGE_KINDS[it.comp] && it.nudge !== false) ? gridNudge(entries, g) : { dx: 0, dy: 0 };
+      if (it && (it.comp === 'Tee' || it.comp === 'Cross') && it.nudge !== false) {   // on the pipes' own whole px: with no flange over the joint, a third of a px is a step in the pipe
+        nud.dx += Math.round(entries[0].rawx + nud.dx) - (entries[0].rawx + nud.dx);
+        nud.dy += Math.round(entries[0].rawy + nud.dy) - (entries[0].rawy + nud.dy);
+      }
       nextNudge[itemId] = nud;
       var rec = comps[itemId];
       if (rec && rec.bodyEl) {
@@ -1023,7 +1027,8 @@
     function endItem(e) { return typeof e === 'string' ? e.split('/')[0] : null; }
     var K = window.StdPipe.createKit(RD.BoardH.h);
     Object.keys(ports).forEach(function (key) {
-      var p = ports[key];
+      var p = ports[key], pit = itemById(endItem(key));
+      if (pit && (pit.comp === 'Tee' || pit.comp === 'Cross')) return;   // a tee is one piece with its pipes (comp_tee.js)
       var fAng = (p.dir === 'up' || p.dir === 'down') ? 90 : 0;
       var fl = K.flange({ x: p.x, y: p.y, angle: fAng, d: STD_SIZES[p.size] || 8 });
       underSvg.appendChild(fl);
@@ -2076,6 +2081,8 @@
         setBadge(btn, badge);
         var dis = d.buttonDisabled ? !!d.buttonDisabled(it, s) : false;
         if (btn.disabled !== dis) btn.disabled = dis;
+        var bt = d.buttonTitle ? d.buttonTitle(it, s) : null;
+        if (bt && btn.title !== bt) { btn.title = bt; btn.setAttribute('aria-label', bt); }
         /* A caption that carries state (#35, driver.buttonLabel); null restores the authored label. A label longer
          * than the authored one steps the font down so it stays on one line (RESET SCRAM in an 80 px button). */
         if (d.buttonLabel && btn.firstChild && btn.firstChild.nodeType === 3) {
@@ -2221,6 +2228,8 @@
       var host = id && tiles[id];
       if (!host) return;
       var tag = host.querySelector('.bd-maint-tag');
+      var key = d.tagHides && tiles[d.tagHides()];   // a tag over the valve is over its button: the button's word would say which way the valve is
+      if (key) key.style.visibility = tagId && visible && !(opts && opts.compact) ? 'hidden' : '';
       if (!!(tagId && visible)) {
         if (!tag) {
           tag = h('div', { className: 'bd-maint-tag bd-mono' }, 'TAGGED');
