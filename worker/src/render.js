@@ -480,8 +480,9 @@ export function nav(current, days) {
   /* `usage` is the FEATURE USAGE page (#674) and `features` is the feature FLAGS page.
    * Two different things with confusingly close names, and the flags view had the good
    * name first — renaming it would break every bookmark the owner holds. */
-  return '<nav>' + link('', 'Dashboard') + link('pending', 'Pending') + link('usage', 'Players') + link('sessions', 'Visits')
-    + link('analytics', 'Website') + link('reports', 'Feedback') + link('features', 'Switches')
+  /* ONE ENTRY PER QUESTION (OWNER, 2026-12-23): who comes, what they do, how far they get, what they say. */
+  return '<nav>' + link('', 'Overview') + link('analytics', 'Visitors') + link('usage', 'Playing') + link('sessions', 'Visits one by one')
+    + link('walkthroughs', 'Walkthroughs') + link('reports', 'Feedback') + link('pending', 'Pending') + link('features', 'Features')
     + '<form method="post" action="/dashboard"><input type="hidden" name="action" value="logout">'
     + '<button type="submit" class="signout">Sign out</button></form></nav>';
 }
@@ -491,7 +492,7 @@ export function nav(current, days) {
  * also "all"; Analytics adds its own All (the first-party store reaches further back) through
  * `opts.allHref`. `opts.keep` carries the page's other parameters (version, sort, filters). */
 export const WINDOW_DAYS = [7, 14, 30, 90];
-const WINDOWED = { analytics: true, usage: true, sessions: true };
+const WINDOWED = { walkthroughs: true, analytics: true, usage: true, sessions: true };
 export function windowBar(view, days, opts) {
   const o = opts || {};
   const keep = Object.keys(o.keep || {}).filter((k) => o.keep[k] != null && o.keep[k] !== '')
