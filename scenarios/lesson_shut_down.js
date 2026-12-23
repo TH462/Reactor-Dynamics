@@ -105,6 +105,8 @@
         yes: function (r) { return r.skipped ? 'The reactor is shut down. The alarms are expected. Rewind brings back the loops you skipped.'
           : 'The rods are in and the reactor is shut down. The alarms are expected and need no action.'; },
         found: 'You shut the reactor down with SCRAM. CONTROL ROD POSITION went from {rods0} to {rods}.',
+        /* a trip nobody asked for with SCRAM: coolant pump off, turbine tripped (critic round 4, 2026-12-23) */
+        foundSelf: 'The plant shut the reactor down by itself. CONTROL ROD POSITION went from {rods0} to {rods}.',
         foundShown: 'The lesson pressed SCRAM for you. CONTROL ROD POSITION went from {rods0} to {rods}.' },
 
       { id: 'valve', move: 'point',
@@ -222,6 +224,7 @@
               late: 'LOAD does nothing now, because the turbine has stopped. The lesson can go on.' },
       rods: { early: 'You moved the rods. That is fine. The lesson can go on as it is.',
               late: 'You used a rod control. The lesson can go on as it is.' },
+      mg: 'ROD MG TRIP cut the power to the rods, and they dropped. The lesson goes on with SCRAM.',
       boron: 'You changed the boron. It acts slowly, so the lesson can go on as it is.',
       dump: 'You changed the steam dump. To put it back, press AUTO on the STEAM DUMP card.',
       rcp: 'You stopped the coolant pump. To start it again, press ON beside the pump.',
