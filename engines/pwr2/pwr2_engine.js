@@ -2411,7 +2411,9 @@
     }
     /* the pressurizer's outsurge enthalpy difference lands on the hot leg (one step old, the
      * house lag convention) — energy conservation across the surge line (#510 batch 1) */
-    if (eng._pzSurgeHeat > 0) {
+    /* SIGNED: water that leaves the vessel colder than the hot leg cools it. Passing only the warm
+     * half made energy: MEASURED 51 to 135 MJ on loss-of-coolant rides as the vessel emptied. */
+    if (eng._pzSurgeHeat) {
       if (heats === rrx.heats) heats = Object.assign({}, rrx.heats);
       heats.hot_leg = (heats.hot_leg || 0) + eng._pzSurgeHeat;
     }
