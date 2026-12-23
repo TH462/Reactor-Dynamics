@@ -4382,7 +4382,7 @@
   function cklWatchHtml(wn, register) {
     var p = wn && wn.text && (wn.text[register] || wn.text.learning);
     if (!p) return '';
-    var lead = (wn.state === 'fixed' && wdFast.id === wn.id && wdFast.fast && p.lead_fast) ? p.lead_fast : p.lead;
+    var lead = (wn.state === 'fixed' && wdFast.id === wn.id && wdFast.fast && !warpAsk && p.lead_fast) ? p.lead_fast : p.lead;
     var h = '<b>' + mesc(lead) + '</b>';
     if (p.body) h += ' ' + mesc(p.body);
     if (p.action) { var am = /^([^:]+:)\s*([\s\S]*)$/.exec(p.action); h += am ? ' <b>' + mesc(am[1]) + '</b> ' + mesc(am[2]) : ' ' + mesc(p.action); }
@@ -5515,6 +5515,7 @@
     if (warpStay && !warpSame(warpStay, s)) warpStay = null;
     warpAsk = null;
     cklAutoSpeed(s, warpSame(was, s) ? was : null);
+    if (was && !warpAsk && service.timeAcceleration === 1) wdFast.fast = false;   // the warning ended with no raise (1× pressed, a pause, the step met): the clock is not "back"
   }
   function syncWatchFast(a, s, want, cur, idle) {
     var wn = a && a.ck.watch_notice;
@@ -5525,7 +5526,7 @@
      * an alarm, trip or failure stop's note stands, since those stops are never put back (rule in syncCklAutoSpeed). */
     var held = !!(s && s.true_state && s.true_state.speed_hold);
     var otherStop = !!(warpNote && warpNote.reason && warpNote.reason !== 'watchdog');
-    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
+    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && !warpStay && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
     /* RECOVERY PUTS THE CLOCK BACK (render check 2026-12-20, MEASURED: 600x -> 1x on the break, "Fixed. ... the clock is back at this
      * step's speed" printed, clock still 1x 40 s later). The break landed mid-step, after the step-entry raise had latched
      * `cklAuto.key`, so nothing re-raised. Unlatch it here (same want/cur test as the clause, so the clause is true by
@@ -6330,7 +6331,10 @@
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
       /* the watchdog's message and its pulse (WATCHDOG_SPEC): they move while no row, step or acceptance does */
-      ck.watch_notice ? ck.watch_notice.id + ':' + ck.watch_notice.state + ':' + ck.watch_notice.more + ':' + (ck.watch_notice.rewind_ok ? 1 : 0) + ':' + (wdFast.id === ck.watch_notice.id && wdFast.fast ? 1 : 0) : '',
+      ck.watch_notice ? ck.watch_notice.id + ':' + ck.watch_notice.state + ':' + ck.watch_notice.more + ':' + (ck.watch_notice.rewind_ok ? 1 : 0) + ':' + (wdFast.id === ck.watch_notice.id && wdFast.fast && !warpAsk ? 1 : 0) : '',
+      /* the two-second warning (critic round 1, 2026-12-22): Stay at 1x, or 1x pressed in it, moves nothing else here, and the wait line went on
+       * saying "speeding up" (MEASURED: 10 s later) */
+      warpAsk ? 'ask' + warpAsk.want : '',
       /* #660 items 17-18: BOTH BUTTONS' LIT STATES BELONG IN THE KEY. `awaiting_ack` is what
        * lights Continue and draws its note, and `rewind_ready` is what enables Rewind — neither
        * was here, and neither is implied by the rest of the key: `rewind_ready` can flip while
@@ -10651,6 +10655,7 @@
       out.ends = !!accs[h].act_first || (+accs[h].wait_speed || +a.st.wait_speed || fast) < fast;
     }
     var u = num[3] || '', v = IL && (IL.gradedInstrument(s, e.p) || IL.isControlParam(e.p)) ? reads(e) : null;   // never a true state shown as a reading (HR1)
+    if (e.mean_s) return out;   // graded on an average the snapshot does not carry: the reading now is not the figure waited for
     if (typeof v !== 'number' || !isFinite(v) || pd.scale || (pd.dim && unit(pd.dim) + (pd.suffix || '') !== u)) return out;
     if (pd.dim) v = conv(v, pd.dim);
     if (pd.sci) out.now = v > 0 ? v.toExponential(1).replace('e+', 'e') : '0';

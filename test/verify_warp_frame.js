@@ -35,7 +35,12 @@ var INJECTS = {
   reading:  { file: A, from: 'return id ? s.instruments[id]', to: 'return id ? s.true_state[e.p]' },
   anyrow:   { file: A, from: ' || e.cmd || e.hold_s || e.still_s) return null;', to: ') return null;' },
   until:    { file: A, from: 'out.ends = !!accs[h].act_first', to: 'out.ends = true || !!accs[h].act_first' },
-  claim:    { file: A, from: "return r.slow ? 'Running at '", to: "return false ? 'Running at '" },
+  claim:    { file: A, from: "return _shownReq === rate && _badgeRate !== rate ? 'Running at '", to: "return false ? 'Running at '" },
+  cardkey:  { file: A, from: "warpAsk ? 'ask' + warpAsk.want : '',", to: '' },
+  staywatch: { file: A, from: '!otherStop && !warpStay && want', to: '!otherStop && want' },
+  early:    { file: A, from: 'wdFast.fast && !warpAsk && p.lead_fast', to: 'wdFast.fast && p.lead_fast' },
+  noraise:  { file: A, from: 'if (was && !warpAsk && service.timeAcceleration === 1) wdFast.fast = false;', to: '' },
+  mean:     { file: A, from: 'if (e.mean_s) return out;', to: '' },
   cut:      { file: F, from: 'if (now && !easing) ease(); return;', to: 'if (now) off(); return;' },
   askwhy:   { file: A, from: "(warpAsk.why || '') + 'Speeding", to: "'Speeding" },
   why:      { file: A, from: 'warpWhy = warpNote.text;', to: '' },
@@ -212,6 +217,34 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     ck('the button is reached and pressed from the keyboard', foc === 'warpStay' && s5.rate === 1 && !s5.btn, [foc, s5.rate]);
     await ctx.close();
 
+    /* the card's wait line and the line under the speed buttons, through the warning (critic round 1: the card kept "speeding up") */
+    function lines() { return page.evaluate(function () { var c = document.querySelector('#cklRun .ckl-wait'), t = function (e) { return e ? e.textContent.replace(/^.* — /, '') : null; }; return [t(c), t(document.getElementById('warpInfo')), window.__w.svc().timeAcceleration]; }); }
+    var two = [];
+    for (var how of ['stay', '1x']) {
+      ctx = await open(); await play([step([P2400], { wait_hint: undefined })]); await until(function (q) { return q.btn; }, 2500); await wait(400);
+      two.push(await lines()); if (how === 'stay') await page.click('#warpStay'); else await press(1);
+      await wait(6000); two.push(await lines()); await ctx.close();
+    }
+    ck('the card and the line under the speed buttons say the same: during the warning, after Stay, after 1× pressed', [0, 2].every(function (k) { return two[k][0] === 'speeding up to 600×.' && two[k][1] === two[k][0]; }) && [1, 3].every(function (k) { return two[k][0] === 'set the speed control to 600×.' && two[k][1] === two[k][0] && two[k][2] === 1; }), two);
+    /* a watch breaks and recovers: "the clock is back at this step's speed" only when it is */
+    function watch(state) { return page.evaluate(function (state) {
+      var ins = window.__w.svc().instructor, IL = RD.InstructorLayer, once = state === 'broken';
+      ins.consumeWatchDrop = function () { if (!once) return null; once = false; return { id: 'zz.w', detail: 'The zz watch has come undone.' }; };
+      ins._watchNotice = function () { return { id: 'zz.w', state: state, kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [], text: IL.watchParts({ id: 'zz.w', kind: 'fixable', say: {} }, { state: state, resume_step: 1 }) }; };
+    }, state); }
+    function fixed() { return page.evaluate(function () { var e = document.querySelector('[data-wd]'); return [e ? e.textContent : '', window.__w.svc().timeAcceleration]; }); }
+    var PLAIN = 'Fixed. Carry on with step 1.', BACK = "Fixed. Carry on with step 1; the clock is back at this step's speed.";
+    ctx = await open(); await play([step([P2400])]); await until(function (q) { return q.btn; }, 2500); await page.click('#warpStay'); await wait(300);
+    await watch('broken'); await wait(900); await watch('fixed'); await wait(900); var w0 = await fixed(); await wait(2500); var w1 = await fixed(); await ctx.close();
+    ck('Stay at 1×, then a watch breaks and recovers: the clock stays at 1× and the card does not say it is back', [w0, w1].every(function (q) { return q[0] === PLAIN && q[1] === 1; }), [w0, w1]);
+    var rec = [];
+    for (how of ['raise', '1x']) {
+      ctx = await open(); await play([step([P2400])]); await until(function (q) { return q.rate === 600; }, 5000); await watch('broken'); await until(function (q) { return q.rate === 1; }, 3000); await wait(500);
+      await watch('fixed'); await until(function (q) { return q.btn; }, 2500); await wait(500); rec.push(await fixed());
+      if (how === '1x') await press(1); await wait(2600); rec.push(await fixed()); await ctx.close();
+    }
+    ck('a recovery that raises the clock: the plain line during the warning, "back at this step\'s speed" once it is; 1× pressed instead keeps it plain', JSON.stringify(rec) === JSON.stringify([[PLAIN, 1], [BACK, 600], [PLAIN, 1], [PLAIN, 1]]), rec);
+
     /* paused, met, or switched off during the warning; the Main Menu */
     ctx = await open(); await play([step([P2400])]);
     await until(function (q) { return q.btn; }, 2500); await wait(900); await page.click('#playBtn'); await wait(100); var p0 = await read(); await wait(2200); await page.click('#playBtn');
@@ -232,7 +265,11 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     await play([step([{ p: 'tavg_tref_dev_c', op: '~', v: 9, tol: 1, hold_s: 120, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes', wait_speed: 60 }])]);
     var h0 = await until(function (q) { return q.btn; }, 2500); await until(function (q) { return q.rate === 60; }, 4000); await wait(300); var h1 = await read();
     ck('a row with no single reading is left out, not described', h0.tab === 'Speeding up to 60×' && /plant time passed$/.test(h1.tab), [h0.tab, h1.tab]);
+    /* a row graded on an average: the reading now is not what is waited for */
     await ctx.close(); ctx = await open();   /* the speed pressed above is remembered against that step */
+    await play([step([Object.assign({}, P2400, { mean_s: 60 })])]); await until(function (q) { return q.rate === 600; }, 5000); await wait(300); var mn = await read();
+    ck('a row graded on an average gives its target and no reading now', /· Waiting for PRIMARY PRESSURE above 2400 psi$/.test(mn.tab), mn.tab);
+    await ctx.close(); ctx = await open();
     /* a clock that cannot keep up */
     await page.evaluate(function () { var s = window.__w.svc(); Object.defineProperty(s, '_achieved', { get: function () { return 240; }, set: function () {}, configurable: true }); });
     await play([step([P2400])]); await until(function (q) { return q.rate === 600; }, 5000); await wait(1700); var c1 = await read();
