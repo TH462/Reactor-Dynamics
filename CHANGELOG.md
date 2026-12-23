@@ -40,7 +40,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The time warp frame goes round the plant diagram, on all four sides** (owner, 2026-12-23: "only visible on the top"). On a computer
   that draws without a graphics card the still frame was drawn along the top edge only, to save drawing. All four sides cost nothing
   measurable there: 9.8 redraws a second with and without the frame at 2391x1293 (software drawing, 60x). `verify_warp_frame` 55 to 69 checks.
-- **The clock stands at the top of the side panel** (owner, 2026-12-23), with Play beside it and the speed buttons under it; the logo and
+- **The clock stands at the top of the side panel** (owner, 2026-12-23), with Play beside it and the speed buttons under it; the logo (with room for its version in a wide font) and
   the tool row are below. The phone layout is unchanged. `verify_panel_ui` 34 to 36 checks.
 - **Less strobing on a computer that draws without a graphics card** (owner, 2026-12-23: the strip chart, the Instructor and the
   vital strip). One flashing alarm made the browser redraw the whole window 60 times a second over 34 layers, and each valve

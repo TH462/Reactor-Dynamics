@@ -11821,8 +11821,11 @@
     /* BELOW THE BUTTON, over the clock only, right of Play and above the speed buttons: a press meant for a
      * control must never land on the note (it did at 1440x900). Above it there is no room since the tools row
      * moved to the top of the header (owner, 2026-12-22). */
-    el.classList.add('fbn-below');
-    el.style.top = (r.bottom + 7 - op.top) + 'px';
+    /* Since the clock moved to the top of the panel (owner, 2026-12-23) the tools stand under the logo with the tab buttons below them, so
+     * there the note goes ABOVE the button, over the logo's line; stacked (phone), the clock is still under the tools. */
+    var over = $('playBtn').getBoundingClientRect().bottom < r.top;
+    el.classList.add(over ? 'fbn-above' : 'fbn-below');
+    el.style.top = (over ? r.top - 7 - el.offsetHeight - op.top : r.bottom + 7 - op.top) + 'px';
     el.style.setProperty('--fbn-arrow', (r.left + r.width / 2 - left) + 'px');
     $('fbNudgeGo').addEventListener('click', nudgeOpen);
     $('fbNudgeX').addEventListener('click', function () { nudgeHide('x'); });
