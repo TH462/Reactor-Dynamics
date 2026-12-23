@@ -238,14 +238,16 @@ var CONDITIONS = {
     ckWalk(ic, r, 'tavg', 'rate', -0.90, -0.50);
     ckWalk(ic, r, 'tavg', 'move', -20, -12);
     ckWalk(ic, r, 'p', 'rate', -2.3, -0.7);
-    ckWalk(ic, r, 'p', 'move', -45, -18);
+    ckWalk(ic, r, 'p', 'move', -60, -5);   /* -45..-18 -> -60..-5 (2026-12-23, #855 / #865): MEASURED -46 on this seed and -14 on seed 42, heaters in hand at the 14 kW idle; at 11.8 kW it lost 97 */
     ckFlat(ic, r, 'pzr', 0.1, 0.6, 1);
     ckFlat(ic, r, 'sg', 0.05, 0.6, 1);
   },
   cold_shutdown: function (ic, r) {
     ckQuiet(ic, r, []);
-    ckWalk(ic, r, 'tavg', 'rate', 0.015, 0.06);
-    ckWalk(ic, r, 'tavg', 'move', 0.3, 1.2);
+    /* 0.015..0.06 and 0.3..1.2 until 2026-12-23 (#855 / #865): the idle heaters send about 4 kW down the surge line, and nothing else heats or cools
+     * this loop (no decay heat, RHR exchanger shut). MEASURED +0.207 degF/h, +4.77 degF in 23 h. */
+    ckWalk(ic, r, 'tavg', 'rate', 0.1, 0.35);
+    ckWalk(ic, r, 'tavg', 'move', 2.5, 7);
     ckWalk(ic, r, 'p', 'rate', -3.5, -1.0);
     ckWalk(ic, r, 'p', 'move', -70, -30);
     ckFlat(ic, r, 'pzr', 0.1, 0.6, 1);

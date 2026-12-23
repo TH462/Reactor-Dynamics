@@ -73,9 +73,9 @@ var S = {}, FILM = {}, w, i;
   w.press('RCP OFF', 'FEED OFF'); S.rcpOffHot = w.go(20);
   w = world('hot_zero_power'); S.hzp = w.go(60);
   w = world('hot_shutdown'); S.mode4 = w.go(60);
-  w.press('RHR ISOLATE', 'ECCS STOP', 'CHG OFF', 'ADV CLOSE'); S.mode4off = w.go(10);
+  w.press('RHR ISOLATE', 'ECCS STOP', 'CHG OFF', 'ADV CLOSE', 'HTR OFF'); S.mode4off = w.go(10);
   w = world('cold_shutdown'); S.cold = w.go(60);
-  w.press('RHR ISOLATE', 'ECCS STOP', 'CHG OFF', 'ADV CLOSE'); S.coldOff = w.go(10);
+  w.press('RHR ISOLATE', 'ECCS STOP', 'CHG OFF', 'ADV CLOSE', 'HTR OFF'); S.coldOff = w.go(10);
   /* charging stopped at power with letdown open: the level falls through its low alarm and on to the letdown cut */
   w = world(); w.press('CHG OFF'); S.chgOff = w.go(420, 60); FILM.level = w.film(300); S.chgLow = keep(w.snap()); S.ltdnCut = w.go(700, 60);
   /* a large break: injection called for, then stopped by hand while still called for, then started by hand */
@@ -98,7 +98,7 @@ var S = {}, FILM = {}, w, i;
   w.press('ECCS STOP'); FILM.tmi = w.film(600, 20); S.tmi = keep(w.snap());
   w.press('RCP OFF'); S.tmiRcp = w.go(20); FILM.tmiHour = w.film(3000, 60);
   /* a heatup with RHR left aligned past Mode 3, the pressure held by hand between its two interlocks */
-  w = world('hot_shutdown'); w.cmd({ action: 'set_rhr_hx', pct: 0 }); w.press('RCP ON', 'HTR MANUAL', 'SPRAY OFF', 'LTDN OPEN'); FILM.heat = [];
+  w = world('hot_shutdown'); w.cmd({ action: 'set_rhr_hx', pct: 0 }); w.press('RCP ON', 'SPRAY OFF', 'LTDN OPEN'); w.cmd({ action: 'set_heater', power_pct: 50 }); FILM.heat = [];   /* the preset stands in MANUAL at 8.9 %, so the button alone keeps that (#865) */
   for (i = 0; i < 200 && w.snap().instruments.tavg < F(352); i++) {
     S.rhrHot = w.go(60, 60); var p = S.rhrHot.instruments.primary_pressure * PSI - 14.7;
     if (S.rhrHot.instruments.tavg > F(340)) FILM.heat = FILM.heat.concat(w.film(20, 5));
@@ -139,20 +139,23 @@ function suite() {
   whole('ten minutes after a trip: everything fits, the dump holding temperature too', S.trip,
     { g: AUTO.concat('DUMP AUTO'), w: ['RHR ISOLATE', 'TRIP', 'MED'], O: ['AFW AUTO'] });
   whole('hot zero power', S.hzp, { g: ['ECCS AUTO', 'AFW AUTO', 'CHG AUTO', 'LTDN OPEN', 'SPRAY AUTO', 'HTR AUTO', 'ADV AUTO', 'RCP ON', 'DUMP AUTO'], w: ['RHR ISOLATE', 'FEED OFF', 'TRIP', 'MED'] });
-  whole('cooling down, Mode 4', S.mode4, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO'], w: ['AFW STOP', 'FEED OFF', 'TRIP', 'MED'], y: ['RCP OFF', 'LTDN SHUT', 'SPRAY OFF', 'HTR OFF', 'DUMP CLOSE'] });
-  whole('cold, Mode 5', S.cold, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO'], w: ['AFW STOP', 'RCP OFF', 'LTDN SHUT', 'FEED OFF', 'SPRAY OFF', 'HTR OFF', 'DUMP CLOSE', 'TRIP', 'MED'] });
+  whole('cooling down, Mode 4', S.mode4, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO', 'HTR MANUAL'], w: ['AFW STOP', 'FEED OFF', 'TRIP', 'MED'], y: ['RCP OFF', 'LTDN SHUT', 'SPRAY OFF', 'DUMP CLOSE'] });
+  whole('cold, Mode 5', S.cold, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO', 'HTR MANUAL'], w: ['AFW STOP', 'RCP OFF', 'LTDN SHUT', 'FEED OFF', 'SPRAY OFF', 'DUMP CLOSE', 'TRIP', 'MED'] });
   whole('every MANUAL at full power is yellow, and so is ECCS START with nothing calling for it', S.manual,
     { g: ['RCP ON', 'LTDN OPEN', 'LATCH', 'AFW AUTO'], w: ['RHR ISOLATE', 'BORON STOP', 'MED'], y: ['ECCS START', 'CHG MANUAL', 'FEED MAN', 'SPRAY MANUAL', 'HTR MANUAL', 'DUMP MAN', 'ADV MAN'] });
   whole('every OFF at full power is yellow', S.off,
     { g: ['RCP ON', 'LATCH', 'AFW AUTO'], w: ['RHR ISOLATE', 'BORON STOP', 'MED'], y: ['ECCS STOP', 'CHG OFF', 'LTDN SHUT', 'FEED MAN', 'SPRAY OFF', 'HTR OFF', 'DUMP CLOSE', 'ADV CLOSE'] });
   is('main feed stopped at power', S.feedOff, 'FEED OFF', 'r'); is('main feed stopped after the trip', S.rcpOffHot, 'FEED OFF', 'w');
   is('the turbine being unloaded', S.unload, 'UNLOAD', 'w');
-  ['RHR ISOLATE', 'ECCS STOP', 'CHG OFF', 'ADV CLOSE'].forEach(function (n) { is('Mode 4, set by hand', S.mode4off, n, 'y'); });
-  is('cold, set by hand', S.coldOff, 'RHR ISOLATE', 'r'); ['ECCS STOP', 'CHG OFF', 'ADV CLOSE'].forEach(function (n) { is('cold, set by hand', S.coldOff, n, 'w'); });
+  ['RHR ISOLATE', 'ECCS STOP', 'CHG OFF', 'ADV CLOSE', 'HTR OFF'].forEach(function (n) { is('Mode 4, set by hand', S.mode4off, n, 'y'); });
+  is('cold, set by hand', S.coldOff, 'RHR ISOLATE', 'r'); ['ECCS STOP', 'CHG OFF', 'ADV CLOSE', 'HTR OFF'].forEach(function (n) { is('cold, set by hand', S.coldOff, n, 'w'); });
   is('RHR left aligned into Mode 3, ' + (S.rhrHot.instruments.primary_pressure * PSI - 14.7).toFixed(0) + ' psig', S.rhrHot, 'RHR ALIGN', 'r');
   (function () {   // the rod speed keys are a plain highlight, whichever is picked
     var D = RD.PwrBoardDriver; ['SLOW', 'FAST', 'MED'].forEach(function (n) { D.onButton({ id: ID[n] }, {}); is('rod speed picked', S.full, n, 'w'); });
   })();
+  [['cold', S.cold], ['Mode 4', S.mode4]].forEach(function (r) {   // the idle heat is right there; more climbs to the relief valve
+    is(r[0] + ', heaters by hand at 20 %', edit(r[1], null, { heater_power_pct: 20 }), 'HTR MANUAL', 'y'); });
+  is('hot, heaters by hand at 9 %', edit(S.manual, null, { heater_power_pct: 9 }), 'HTR MANUAL', 'y');
   /* 2. THE CASUALTIES */
   is('coolant pump stopped, hot', S.rcpOffHot, 'RCP OFF', 'r');
   is('charging off, level still good', S.chgOff, 'CHG OFF', 'y'); is('charging off, level low alarm in', S.chgLow, 'CHG OFF', 'r');

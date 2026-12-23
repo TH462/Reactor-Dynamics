@@ -588,8 +588,8 @@ persists is either a transient in progress or a failed instrument.
 | Control bank (steps of 627) | 606 | **599** | 606 | **507** | 0 | 0 | 0 | 606 | 507 | 606 | 606 | 606 |
 | Tavg °F (°C) | 580.4 (304.7) | 578.4 (303.5) | 563.9 (295.5) | 550.3 (288.0) | 547.2 (286.2) | 250.4 (121.3) | 123.0 (50.6) | 579.2 (304.0) | 550.3 (288.0) | 580.4 (304.7) | 580.4 (304.7) | 580.4 (304.7) |
 | T-hot / T-cold °F (°C) | 609.8 / 550.9 (321.0 / 288.3) | 607.9 / 548.9 (319.9 / 287.2) | 579.2 / 548.5 (304.0 / 286.9) | 553.4 / 547.3 (289.7 / 286.3) | 547.2 / 547.2 (286.2 / 286.2) | 250.4 / 250.5 (121.3 / 121.4) | 123.0 / 123.0 (50.6 / 50.6) | 607.9 / 550.6 (319.9 / 288.1) | 553.4 / 547.3 (289.6 / 286.3) | 609.8 / 550.9 (321.0 / 288.3) | 609.8 / 550.9 (321.0 / 288.3) | 609.8 / 550.9 (321.0 / 288.3) |
-| Primary pressure psi (MPa) | 2247 (15.493) | 2239 (15.438) | 2243 (15.466) | 2240 (15.441) | 2246 (15.482) | 364 (2.510) | 363 (2.500) | 2247 (15.489) | 2242 (15.458) | 2247 (15.493) | 2247 (15.493) | 2247 (15.493) |
-| Subcooling margin °F (°C) | 43 (23.7) | 44 (24.5) | 73 (40.5) | 99 (54.9) | 105 (58.5) | 186 (103.6) | 313 (174.2) | 45 (24.8) | 99 (54.8) | 43 (23.7) | 43 (23.7) | 43 (23.7) |
+| Primary pressure psi (MPa) | 2236 (15.416) | 2228 (15.363) | 2233 (15.395) | 2229 (15.366) | 2234 (15.402) | 364 (2.512) | 363 (2.502) | 2236 (15.417) | 2229 (15.366) | 2236 (15.416) | 2236 (15.416) | 2236 (15.416) |
+| Subcooling margin °F (°C) | 42 (23.4) | 43 (24.1) | 72 (40.2) | 98 (54.4) | 104 (58.0) | 186 (103.1) | 313 (174.0) | 44 (24.4) | 98 (54.4) | 42 (23.4) | 42 (23.4) | 42 (23.4) |
 | PZR level (%) | 62 | 60 | 44 | 29 | 25 | 25 | 25 | 61 | 29 | 62 | 62 | 62 |
 | SG level (%) | 65 | 65 | 65 | 65 | 37 | 65 | 66 | 65 | 65 | 65 | 65 | 65 |
 | SG / steam pressure psi (MPa) | 827 (5.702) | 813 (5.605) | 921 (6.349) | 999 (6.887) | 1020 (7.03) | 30 (0.207) | 1.8 (0.0127) | 832 (5.733) | 999 (6.887) | 827 (5.702) | 827 (5.702) | 827 (5.702) |
@@ -625,20 +625,18 @@ Notes:
 - **Boron differs per IC by design** (rod position and xenon differ); the `hot_zero_power`
   value is low because the control bank is fully inserted and xenon-free ≈ criticality is
   held down by rods, not boron.
-- `hot_shutdown` starts with RCPs secured, RHR aligned, both banks in, the SR detector energized and (since 2026-09-04) the pressurizer heaters off with the spray in hand — the cooldown's own lineup throughout, with the P-11 blocks already taken. PWR-N12 turns the heaters off at its depressurization step, **before** the RHR alignment that makes the plant Mode 4, so a Mode 4 reached by the book already has them off. See `05_MODE_TRANSITIONS.md` PWR-T20 for the climb out, and read its Mode 5 steps against the note above.
-- **BOTH cold columns boot with pressurizer pressure control OUT OF SERVICE**. Heaters **OFF**, spray **in hand and shut** — the lineup PWR-N12 leaves behind, so a preset
-  and a plant you cooled down yourself finally read the same. Neither is a degraded state, but neither holds pressure:
-  measured untouched for 24 plant-hours, `cold_shutdown` moves
-  **362.6 psi (2.500 MPa) → 311.0 psi (2.144 MPa)** (about −2.1 psi/hr) and `hot_shutdown`
-  **364.0 psi (2.510 MPa) → 332.2 psi (2.290 MPa)** (about −1.3 psi/hr) — the bubble decays as cold
-  charging trims mix into it (12 §7.1). Putting it back in service is
-  **PWR-N01 step 6** (heaters to AUTO at 330 °F (165.6 °C), #854), from either start, and until you do the Pressure SP is inert — 0.05 psi in 10
-  plant-minutes against +133 psi (0.92 MPa) with the heaters in AUTO.
+- `hot_shutdown` starts with RCPs secured, RHR aligned, both banks in, the SR detector energized, the pressurizer heaters in MANUAL at 8.9 % and the spray in hand and shut, with the P-11 blocks already taken. PWR-N12 turns the heaters off at its depressurization step, **before** the RHR alignment that makes the plant Mode 4, so a Mode 4 reached by the book has them off and loses pressure faster than the preset (next note). See `05_MODE_TRANSITIONS.md` PWR-T20 for the climb out, and read its Mode 5 steps against the note above.
+- **BOTH cold columns boot with pressurizer pressure control in MANUAL.** Heaters at **8.9 %** (14 kW), spray **in hand and shut**. Until
+  2026-12-23 the heaters booted OFF; the pressurizer now loses heat through its insulation (12 §7.1), and with the heaters OFF
+  `cold_shutdown` falls **28 psi (0.19 MPa) in the first hour**. As shipped, untouched for 24 plant-hours, `cold_shutdown` moves
+  **362.6 psi (2.500 MPa) → 313.3 psi (2.160 MPa)** (about −2 psi/hr) and `hot_shutdown` **364.0 psi (2.510 MPa) → 350.2 psi (2.415 MPa)** (about −0.6 psi/hr). Putting pressure control back in AUTO is
+  **PWR-N01 step 6** (heaters to AUTO at 330 °F (165.6 °C), #854), from either start, and until you do the Pressure SP is inert: 2.5 psi (0.017 MPa) in 10
+  plant-minutes against +53 psi (0.365 MPa) with the heaters in AUTO.
 - **Two Primary pressure cells moved with it, and both were reading the same artefact**:
   `cold_shutdown` **368 → 363 psi (2.537 → 2.500 MPa)** and `hot_shutdown`
   **369 → 364 psi (2.545 → 2.510 MPa)**. Neither old figure was that state's settled pressure — each
   was the AUTO ladder walking its own preset off its construction point during this table's
-  70-second settle, at **+11.7 psi/hr** and **+12.2 psi/hr** respectively. With the heaters off both
+  70-second settle, at **+11.7 psi/hr** and **+12.2 psi/hr** respectively. With the heaters in hand both
   columns read what the initial condition is actually built at. `hot_shutdown` was left in AUTO for
   about an hour on the day of the change, on the reading that the ruling named the Mode 5 lineup;
   the measurement above is what took it across.

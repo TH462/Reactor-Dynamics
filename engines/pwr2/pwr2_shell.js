@@ -780,9 +780,9 @@
      * system carries auxiliary spray to avoid (WTSM 3.2, quoted in pwr2_pressurizer.js:263).
      *
      * MEASURED authority — hot zero power, every pump tripped, heaters manual 0, 600 s:
-     *   with aux spray 100 %:  2238.1 -> 1365.3 psia (15.43 -> 9.41 MPa)
-     *   with it shut:          2238.1 -> 2229.2 psia (15.43 -> 15.37 MPa)
-     * 864 psi (5.96 MPa) of depressurization authority, 1.83 kg/s (29.0 gpm), up to 2,523 kW.
+     *   with aux spray 100 %:  2235.6 -> 1366.6 psia (15.41 -> 9.42 MPa)
+     *   with it shut:          2235.6 -> 2204.2 psia (15.41 -> 15.20 MPa)  (the heat lost to the room, #855)
+     * 838 psi (5.78 MPa) of depressurization authority (re-measured 2026-12-23).
      *
      * NO AUTO BRANCH, deliberately: the module is explicit that this is an operator command and
      * never automatic. The payload otherwise follows set_spray's exactly — `open` key included
@@ -2967,7 +2967,7 @@
         _rbOn: e._rbOn,
         /* the outsurge-heat and SI-boron one-step carriers (#510 batches 1+3) — old saves
          * land on 0, healthy */
-        _pzSurgeHeat: e._pzSurgeHeat, _eccsKgs: e._eccsKgs,
+        _pzSurgeHeat: e._pzSurgeHeat, _pzSprayHeat: e._pzSprayHeat, _eccsKgs: e._eccsKgs,
         /* the stepped letdown flow the board reads back (#624 item 14) — an old save lands on
          * the constructor's 0 and the first step overwrites it, so a restored plant shows a
          * zero letdown for the length of one broadcast at worst */
