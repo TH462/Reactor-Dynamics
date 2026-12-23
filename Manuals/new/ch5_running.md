@@ -63,7 +63,7 @@ Do all of this in the first ten minutes, before the plant warms.
 3. Check that **TRIP** is lit on the **TURBINE-GENERATOR** card and **CLOSE** on the **STEAM DUMP** card. Any steam that leaves takes your heat with it.
 4. Press **AUTO** on the **AUX FEED WATER** card. The steam generator is already full enough, so the card reads **HOLDING**.
 5. Press **OPEN** on the **LETDOWN** card. Letdown is the path that lets coolant out.
-6. Press **AUTO** under **SPRAY**. Leave **HEATER** on **OFF**.
+6. Press **AUTO** under **SPRAY**. Press **OFF** under **HEATER**.
 7. Check that **HX SPLIT** on the **RHR** card reads 0 %. RHR is residual heat removal, the shutdown cooling system. Above 0 % it cools the water you are trying to heat.
 
 Letdown matters because the charging pump always adds water. On the cold plant that water leaves through the shutdown cooling system. That path closes by itself at 600 psi (4.14 MPa). After that, letdown is the only way out.
@@ -127,6 +127,8 @@ The limit for heating is 100 °F (55.6 °C) an hour. The pump alone cannot reach
 
 Start from **Hot Standby (Mode 3)**. The goal is a reactor at about 9 % power and a generator making 10 MW.
 
+If you have just shut down, the trip is still latched. Press **SCRAM** once to reset it. Press **FAST**, then click **WITHDRAW** under **SHUTDOWN** once, and wait for 627. If **SG FEED** reads **ISOLATED**, press **RESTORE**.
+
 Power grows more than a hundred million times in this section, and almost none of it shows on **REACTOR POWER**. You steer by two other instruments. **SOURCE RANGE** counts neutrons each second (cps). **STARTUP RATE** shows how fast the count is growing, in decades per minute (DPM). At 1 DPM it grows ten times each minute.
 
 ### 5.3.1 Set the boron first
@@ -189,7 +191,7 @@ If you press **AUTO** on **SG FEED** at 35 %, the control pumps in cold water to
 2. Press **LATCH** on the **TURBINE-GENERATOR** card. Type 10 in **LOAD**.
 3. **AUTO** on the **STEAM DUMP** card turns yellow. Press it. It turns green and the card reads **TAVG**.
 4. Leave the rods still and watch power rise to about 9 %. The turbine took more steam, the coolant cooled by about 10 °F (5.6 °C), and the reactor followed.
-5. When power is above 8 %, open **TRIP BLOCKS**. Press **BLOCK** on **IR HIGH FLUX** and on **PR HIGH (LOW SETPT)**. These two trips are for startups only.
+5. When power is above 9 %, open **TRIP BLOCKS**. Press **BLOCK** on **IR HIGH FLUX** and on **PR HIGH (LOW SETPT)**. Check that both rows read **BLOCKED**. These two trips are for startups only.
 
 ### 5.3.7 What goes wrong
 
@@ -236,11 +238,11 @@ At 95 MW, warm the water until **ΔREF** reads about +7 °F (+3.9 °C) before th
 
 After a climb, xenon builds up and cools the plant. With nothing done, the coolant fell from 580 to 570 °F (304.4 to 298.9 °C) in the first hour. The turbine valve was fully open after 40 minutes. After 4 hours the plant made only 77 MW.
 
-Dilute the boron by 10 to 20 ppm at a time. Insert rods as the water warms, then withdraw them again as xenon cools it. The build-up slows over the next day.
+Dilute the boron by 10 ppm at a time. After 20 ppm at once with the rods left alone, the core came close to its overtemperature trip. Insert rods as the water warms, then withdraw them again as xenon cools it. The build-up slows over the next day.
 
 ### 5.4.3 Lowering power
 
-1. Raise the boron target. From a long run at full power, type 680.
+1. Raise the boron target. From a long run at full power, type 680. Otherwise type a number 30 above **BORON CHEM**.
 2. Lower **LOAD** one stage: 75, 50, 30, then 15 MW. Below 50 MW set **RATE** to 2.
 3. Once a minute, tap **INSERT** 3 to 5 times if the coolant is still above its band. The number on the **AVG COOLANT TEMPERATURE** tile is green inside the band.
 4. Hold the load for 2 minutes after each stage, until the temperature is back.
@@ -292,7 +294,7 @@ This was tried without the boron, at 719 ppm, with the shutdown bank out and the
 Falling pressure looks like a leak to the plant. You are about to lower it on purpose.
 
 1. Type 1900 in **SET PZR PRESSURE**. The relief valve opens for a few seconds, because the new setting is far below the present pressure.
-2. When pressure is below 1973 psi (13.6 MPa), open **TRIP BLOCKS**. Press **BLOCK** on **PZR PRESS LO-LO** and on **SI REACTOR TRIP**.
+2. When pressure is below 1960 psi (13.514 MPa), open **TRIP BLOCKS**. Press **BLOCK** on **PZR PRESS LO-LO** and on **SI REACTOR TRIP**. Check that both rows read **BLOCKED**. Without these blocks, emergency injection starts later in the cooldown.
 3. Press **STOP** on the **ECCS** card.
 
 From here on a real leak will not start injection on low pressure. You are the protection. Watch **SUBCOOLING MARGIN** and **PRESSURIZER LEVEL**.
@@ -312,7 +314,7 @@ Shutdown cooling has thin pipes. You cannot connect it above 440 psi (3.03 MPa).
 1. Type 1700 in **SET PZR PRESSURE**, its lowest value. The relief valve opens briefly again.
 2. Press **OFF** under **HEATER**.
 3. Type 50 in the box under **SPRAY** and press **MANUAL**. More would leave you less time for the valve.
-4. When pressure is below 1615 psi (11.135 MPa), press **CLOSE** beside the accumulator. Above that pressure the plant refuses.
+4. When pressure is below 1600 psi (11.032 MPa), press **CLOSE** beside the accumulator. Check that it reads **ISOLATED**. Above 1615 psi (11.135 MPa) the plant refuses.
 5. Keep the spray on until pressure is below 413 psi (2.85 MPa). If you stop early, the hot metal of the pressurizer raises it again.
 
 **You have about 8 minutes for the valve.** Pressure falls from 1615 to 665 psi (11.135 to 4.585 MPa) in that time. Below 665 psi the tank pushes its water into the loop, and nothing stops it.
@@ -325,8 +327,8 @@ If **PRESSURIZER LEVEL** passes 80 %, lower the spray.
 
 Shutdown cooling, the **RHR** card, now takes the heat.
 
-1. Press **ALIGN**.
-2. Set **HX SPLIT** to 7 %. Set it low, because at 100 % the plant cools several times faster than the limit (section 2.7.3).
+1. Set **HX SPLIT** to 7 % first. It may read 100 %, which cools the plant several times faster than the limit (section 2.7.3).
+2. Press **ALIGN**.
 
 TODO-973: the steps from here to the end of the pressure drop. They are the coolant pump **OFF**, auxiliary feedwater **STOP**, and when to shut the spray.
 

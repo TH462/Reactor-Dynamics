@@ -14,7 +14,7 @@ Do the same things whatever happened.
 6. Check that the coolant is staying in. If **SUBCOOLING MARGIN** is falling toward zero, find the leak.
 7. Leave emergency injection running if it started by itself. Section 6.3 says when it matters most.
 
-After any trip from full power, pressure falls to about 2050 psi (14.134 MPa), pressurizer level falls to about 40 %, and the average temperature settles near 550 °F (287.8 °C). That is normal. The alarms Pressurizer Pressure Low and Cooldown Rate High come on for a few minutes. They need no action if the numbers settle.
+After any trip from full power, pressure falls to about 2050 psi (14.134 MPa), pressurizer level falls to about 40 % and then drifts to 25 % over 20 minutes, and the average temperature settles near 550 °F (287.8 °C). That is normal. The alarms Pressurizer Pressure Low and Cooldown Rate High come on for a few minutes. They need no action if the numbers settle.
 
 ## 6.2 Every alarm
 <!-- was 06 §3.0 -->
@@ -37,7 +37,7 @@ The pressurizer level has a normal value for each temperature, called the progra
 | Pressurizer Pressure Very Low | **1800 psi (12.41 MPa)** | critical | The trip at 1775 psi (12.24 MPa) and emergency injection at 1715 psi (11.824 MPa) are next | **SCRAM**. Find where the coolant is going |
 | Pressure Relief Valve Open | the relief valve is told to open | warning | Steam is leaving the pressurizer | Check that it closes below 2320 psi (15.996 MPa). If not, shut the block valve |
 | Cold Overpressure Relief Lifted (LTOP) | **PORV** opens at 425 psi (2.93 MPa) below 322 °F (161.1 °C) | warning | The cold plant was protected from too much pressure | Lower the pressure. Stop the heaters or the charging |
-| Startup Rate High | **1.0** decade per minute | caution | Power is growing tenfold each minute. At 1.5 the rods refuse to go out | Stop withdrawing |
+| Startup Rate High | **1.0** decade per minute | caution | Power is growing tenfold each minute. Nothing stops the rods | Stop withdrawing |
 | Source Range Count Rate High | **50000** counts per second | caution | The startup counter is near the top of its range. The reactor trips on it at 100,000 | On a normal startup, block that trip once the next range reads |
 | Source Counts Rising at Shutdown | counts reach 10 times their settled value, rods in | warning | The shut down reactor is moving toward criticality. Water without boron is getting in | Stop the dilution, then add boron |
 | Low Subcooling Margin | **20 °F (11.1 °C)** | warning | The hottest water is close to boiling | Find the leak. Keep injection running |
@@ -114,7 +114,7 @@ A few failures wait. The menu says **Armed** until the thing they spoil is neede
 **What to do.**
 
 1. Press **ROD MG** twice. It cuts the power that holds the rods, and they fall.
-2. If you do not have it, drive the control rods in at **FAST**. Power was 6 % after 3½ minutes.
+2. If the rods stay up, drive the control rods in at **FAST**. Power was 6 % after 3½ minutes.
 3. Adding boron works too, but took 20 minutes to bring power to 35 %.
 4. Keep water in the steam generator. If feedwater is lost as well, it is empty in under 2 minutes, and the coolant goes past 640 °F (337.8 °C).
 
@@ -123,7 +123,7 @@ A few failures wait. The menu says **Armed** until the thing they spoil is neede
 ### 6.3.3 Small-break LOCA (cold leg)
 <!-- check:failure large_loca -->
 
-**What happened.** A hole opens in the cold leg, and coolant pours into the containment. The menu offers 40 % of the largest hole, which is 3.1 in² (20 cm²).
+**What happened.** A hole opens in the cold leg, and coolant pours into the containment. The menu starts at 40 %. The largest hole, 100 %, is 3.1 in² (20 cm²).
 
 **What you see.** Pressurizer Pressure Low at 2 seconds, a trip at 9, injection at 14, and boiling at 15 seconds. The pressurizer reads 0 % in half a minute. Containment pressure rises. A 5 % hole does the same more slowly: the trip comes at 1 min 13 s and boiling at 1 min 56 s.
 
@@ -167,7 +167,7 @@ A few failures wait. The menu says **Armed** until the thing they spoil is neede
 
 **What happened.** The relief valve on top of the pressurizer opens as it should and does not close. It waits until the valve opens, and a turbine trip will do that. The slider sets how far it sticks open.
 
-**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve stays above 500 °F (260 °C). Then the misleading part starts. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
+**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the misleading part starts. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
 
 **What to do.** Shut the block valve on the same line. Leave injection running, whatever the level says, until subcooling is back.
 
@@ -277,7 +277,7 @@ A few failures wait. The menu says **Armed** until the thing they spoil is neede
 
 **What happened.** The cooling water pumps for the condenser stop. The turbine trips at once, and the steam dump to the condenser is blocked.
 
-**What you see.** The same trip as above, at 7 seconds. But the **STEAM DUMP** stays shut, and steam pressure settles near 1075 psi (7.41 MPa) instead of 1040 (7.17).
+**What you see.** The same trip as above, at 7 seconds. But the **STEAM DUMP** stays shut, and steam pressure settles near 1075 psi (7.41 MPa) instead of 1040 psi (7.17 MPa).
 
 **What to do.** Check that **ATMOS DUMP** is in **AUTO**. It opens and blows the steam outside. Watch the water supply, because this steam does not come back.
 
@@ -385,7 +385,7 @@ A few failures wait. The menu says **Armed** until the thing they spoil is neede
 
 **What you see.** Two level alarms at once, but pressure does not fall. A real loss of water would take the pressure with it. Charging goes to its maximum and fills the pressurizer. It is completely full at about 12 minutes, and the relief valve opens. The trip on high level cannot help, because it reads the same gauge.
 
-**What to do.** Set **CHARGING** to **MANUAL** at about 5.7 gpm (0.36 kg/s), so that it balances letdown. If it ran at maximum for several minutes, use 0 gpm first. That lowers the level about 1 % a minute.
+**What to do.** Set **CHARGING** to **MANUAL** at about 6.7 gpm (0.42 kg/s), so that it balances letdown. If it ran at maximum for several minutes, use 0 gpm first. That lowers the level about 1 % a minute.
 
 **How you know it worked.** Pressure returns to 2235 psi (15.41 MPa) and stays there. With charging reduced at 1 minute, the real level stayed near 64 %.
 

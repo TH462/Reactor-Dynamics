@@ -69,7 +69,13 @@ The right number depends on power: about 1000 gpm at full power, 500 at half pow
 
 ### 3.1.5 When main feed is shut off
 
-The plant shuts main feed by itself in three cases: the reactor has tripped and the coolant is below 554 °F (290 °C), the steam generator level is too high, or emergency injection has started. The card reads **ISOLATED** and auxiliary feedwater takes over.
+The plant shuts main feed by itself in three cases:
+
+- The reactor has tripped and the coolant is below 554 °F (290 °C).
+- The steam generator level is too high.
+- Emergency injection has started.
+
+The card then reads **ISOLATED**, and auxiliary feedwater takes over.
 
 You do not need main feed back after a normal trip. If you want it:
 
@@ -143,7 +149,7 @@ When the turbine cannot take the steam, the heat has to go somewhere else. There
 
 | Button | What it does |
 |---|---|
-| **AUTO** | The plant works the dump. With the turbine running, it reacts to coolant temperature. With the turbine tripped, it holds steam pressure at **DUMP SETPOINT** |
+| **AUTO** | The plant works the dump. With the turbine running, it reacts to coolant temperature. Pressed after the turbine has tripped, it holds steam pressure at **DUMP SETPOINT** |
 | **MAN** | The box becomes the valve position, 0 to 100 % |
 | **CLOSE** | The dump stays shut |
 
@@ -151,7 +157,7 @@ When the turbine cannot take the steam, the heat has to go somewhere else. There
 
 | Word on the card | Meaning |
 |---|---|
-| **TAVG** | Turbine running. The dump stays shut unless the load falls fast or the turbine trips |
+| **TAVG** | The dump follows coolant temperature. It stays shut unless the load falls fast or the turbine trips. After a trip it stays in **TAVG** until you press **AUTO** |
 | **ARMED** | The load fell fast. The dump opens when the coolant gets too hot |
 | **STM PRESS** | Holding steam pressure at the setpoint |
 | **RAMPING** | Lowering the pressure to a new setpoint |
@@ -164,7 +170,7 @@ When the turbine cannot take the steam, the heat has to go somewhere else. There
 
 Insert rods first, until the coolant is back near its normal temperature. Wait about 3 minutes after the load stops moving, then press **AUTO**. In the same case, **AUTO** with the coolant still hot shut the dump at once, and the relief valve on the pressurizer opened 11 seconds later.
 
-**Cooling down.** With the turbine tripped, type a lower value in **DUMP SETPOINT**. The dump lowers the pressure at a rate that cools the coolant by 60 °F (33.3 °C) an hour. From 1020 to 900 psi (7.03 to 6.21 MPa) took about 15 minutes. A higher value shuts the dump at once, and the pressure rises as the plant warms.
+**Cooling down.** After a trip, press **AUTO** first and check that the card reads **STM PRESS**. While it reads **TAVG**, **DUMP SETPOINT** does nothing. Then type a lower value in **DUMP SETPOINT**. The dump lowers the pressure at a rate that cools the coolant by 60 °F (33.3 °C) an hour. From 1020 to 900 psi (7.03 to 6.21 MPa) took about 15 minutes. A higher value shuts the dump at once, and the pressure rises as the plant warms.
 
 **By hand is much faster.** With the reactor hot and at no power, 20 % cooled the coolant from 547 to 439 °F (286 to 226 °C) in 10 minutes. The limit is 100 °F (55.6 °C) an hour. The low steam generator level tripped the reactor protection at 6 minutes.
 
@@ -258,7 +264,14 @@ Lower the load first. From full power, both **TRIP** and **UNLOAD** made the pre
 
 From half power the reactor stayed on, at about 35 %, with the steam going to the dumps.
 
-The turbine also trips by itself on any of these: a reactor trip, the main steam valve shut, both main feed pumps lost, steam generator level at 90 %, condenser vacuum too low, or no cooling water to the condenser.
+The turbine also trips by itself on any of these:
+
+- a reactor trip
+- the main steam valve shut
+- both main feed pumps lost
+- steam generator level at 90 %
+- condenser vacuum too low
+- no cooling water to the condenser
 
 ### 3.4.5 Getting back on line
 
@@ -281,7 +294,7 @@ You control one thing, on the **CONDENSER COOLING** card: **WATER TEMP**, the te
 
 | Water temperature | Vacuum at full power | Output with **LOAD** at 100 |
 |---|---|---|
-| 35 °F (1.7 °C) | 28.4 inHg (96.3 kPa) | 102.6 MW |
+| 35 °F (1.7 °C) | 28.4 inHg (inches of mercury; 96.3 kPa) | 102.6 MW |
 | 50 °F (10 °C) | 27.5 inHg (93.2 kPa) | 100.0 MW |
 | 60 °F (15.6 °C) | 26.7 inHg (90.3 kPa) | 98.3 MW |
 | 77 °F (25 °C) | 24.7 inHg (83.6 kPa) | 95.3 MW |
@@ -313,7 +326,7 @@ A level that keeps falling means steam is leaving the plant and not coming back.
 
 ### 3.6.1 The clock and speed
 
-The plant's clock is at the top of the side panel. The ▶ button under it starts and stops the plant. When you start it again it always runs at 1×.
+The plant's clock is at the top of the side panel. The ▶ button beside it starts and stops the plant. When you start it again it always runs at 1×.
 
 The speed buttons are under **Time Warp**. From 1× to 60× the plant is calculated in the same small steps. At 600× and 3600× the steps are larger. Use those two for long quiet waits, such as a heatup.
 
