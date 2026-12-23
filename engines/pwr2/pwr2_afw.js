@@ -275,6 +275,8 @@
        * there, and it has not failed — which is exactly the three terms of `md`/`td` above MINUS
        * the two that are downstream of the pump (`blocked`, `thr`). The TDAFW train takes no
        * power term by design (WTSM 5.7.5, the do-not-gate note in this function's header). */
+      mdafw_turning: !!af.mdafwRunning && mdPowered && mdAvail > 0,             // each shaft by itself (the board draws both pumps)
+      tdafw_turning: !!af.tdafwRunning && tdAvail > 0 && steamF > 0,
       pump_turning: (!!af.mdafwRunning && mdPowered && mdAvail > 0) ||
                     (!!af.tdafwRunning && tdAvail > 0 && steamF > 0),
       blocked: !!af.blocked,

@@ -33,11 +33,22 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Each valve you can work on the diagram has an OPEN or CLOSE button beside it** (#972, owner, 2026-12-23): the PORV, its block valve, the accumulator
   isolation valve, the AFW block valve and the MSIV. The word is the action, read from the indication. Closing the MSIV still takes two presses; the button
   itself now reads `CONFIRM?` in yellow, and the separate tag over the turbine valve is gone.
+  When a walkthrough outlines one of these valves, its button is outlined too. The ADV caption moved beside its number, out of the MSIV's outline.
 - **Tees are one piece of pipe** (#972): no flanged tee piece, on any of the nine junctions; walls, colour, steam and moving marks run through the join.
 - **An open relief valve lights up** (#972): the PORV, the pressurizer safeties and the atmospheric dump, in one style, while they pass steam. The atmospheric
   dump's plume points left and grows with the opening; the STEAM tile is 24 px narrower to give it room.
+- **Holding Enter on a board button is one press** (#972): it repeated about 30 times a second, so 0.9 s on the MSIV button sent 17 commands past its
+  two-press guard, and a held Enter on SCRAM tripped the reactor and then reset the trip. The same on the simplified and arcade trip buttons. The number
+  arrows still repeat.
+- **An open atmospheric dump with no steam behind it shows none** (#972): in cold shutdown, 1.8 psia (0.012 MPa), it was lit with a full plume.
+  The steam sound follows the same rule for both steam dumps: it hissed at -32 dB there.
 - **A selected OFF, STOP or ISOLATE that is right has a darker white border** (#972): 7.8:1 on its key, was 11.8:1.
 - **The nuclear instruments card is 7 px shorter**, clear of the rod drives (#972): 4.7 px apart at 1366x768, 6.8 px at 1600x1000.
+- **Equipment that stood on the diagram as cards is drawn as machines** (owner, 2026-12-23, #972): two resin vessels for the condensate polisher, a motor-driven and a turbine-driven
+  aux feed pump, the refueling water tank under the ECCS pump, the volume control tank between letdown and charging, one accumulator whose level follows its fill, and a relief tank on
+  saddles. Readings sit on the machine or on a small panel fixed to it, with room for their widest values. New `true_state` fields `afw_motor_pump_turning` and `afw_turbine_pump_turning`. `comp_plant_machines.js`.
+- **The water's path through the reactor can be followed** (owner, 2026-12-23, #972): a faint band with bright streaks from the cold leg, down, round the bottom, up the core and out at the
+  hot leg, warming in color. It moves with the measured loop flow, so natural circulation creeps (it stood still when the pump was off). Raster cost of the vessel alone 1.02 ms a paint against 1.03 before; the machines were not in that measurement.
 
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 

@@ -73,6 +73,7 @@
   <script src="../diagram/board/components/comp_steam_generator.js"></script>
   <script src="../diagram/board/components/comp_pressurizer.js"></script>
   <script src="../diagram/board/components/comp_porv.js"></script>
+  <script src="../diagram/board/components/comp_plant_machines.js"></script>
   <script src="../diagram/board/components/comp_pump.js"></script>
   <script src="../diagram/board/components/comp_valve.js"></script>
   <script src="../diagram/board/components/comp_atmospheric_dump.js"></script>
@@ -2548,12 +2549,17 @@
         var oS = outside('steamGenerator', 'M110,112', 1e9), oP = outside('pressurizer', 'M40,', 500);
         RD.PwrBoard.setStepOutlines(null);
         ck('outline: nothing in the walkthrough copy of the SG or the pressurizer lies outside its shell, nozzles aside', oS.n > 30 && oP.n > 10 && !oS.bad.length && !oP.bad.length, JSON.stringify([oS, oP]));
+        /* the water's path keeps moving with the pumps off (it was tied to the pump's switch, so natural circulation stood still), and
+         * stops only when the loop does. INJECTION: showFlow back on rcp_running -> red. */
+        function flowS(q) { shot(function (s) { s.instruments.rcs_flow = q; s.instruments.rcp_running = false; }, 2); var e = rv.querySelector('[data-role="rv-stream"]'); return e.style.animationPlayState + ' ' + (+e.getAttribute('data-dash-cyc') > 5); }
+        var fNat = flowS(4), fNone = flowS(0);
+        ck('vessel: the water streams creep in natural circulation and stand still with no flow', /^running true/.test(fNat) && /^paused/.test(fNone), fNat + ' / ' + fNone);
         function flowW(pos) {
           shot(function (s) { (s.control_state.rod_groups || []).forEach(function (g) { g.position_pct = pos; }); }, 2);
-          return [].map.call(rv.querySelectorAll('[data-role="rv-upflow"]'), function (e) { return +e.getAttribute('stroke-width'); });
+          return [].map.call(rv.querySelectorAll('[data-role="rv-stream"][stroke^="url"]'), function (e) { return +e.getAttribute('stroke-width'); });   // canvas px since 2026-12-23; a rod is 5
         }
         var fOut = flowW(100), fIn = flowW(0);
-        ck('vessel: the upflow between the bundles shows past an inserted 10 px absorber', fOut.length === 4 && fIn.every(function (w) { return w >= 12; }) && fOut.every(function (w) { return w < 8; }), fOut + ' / ' + fIn);
+        ck('vessel: the upflow between the bundles shows past an inserted 10 px absorber', fOut.length === 12 && fIn.every(function (w) { return w >= 6; }) && fOut.every(function (w) { return w < 5; }), fOut + ' / ' + fIn);
 
         // 15c. the control rods (owner, 2026-12-22): each one piece from its drive to the core, and its travel is the indication
         function rodsAt(ctl, sd) {

@@ -43,6 +43,7 @@ var PATCH = {
   feed_man_dead:    [B, "else cmd({ action: 'set_feedwater_flow', pct: Math.round((last && IN(last).feed_flow_pct) || 100) });", 'else {}', ['2c']],
   feed_auto_dead:   [B, "if (b.getAttribute('data-feed') === 'auto') cmd({ action: 'set_feed_coupled', coupled: true });", "if (b.getAttribute('data-feed') === 'auto') {}", ['2c']],
   rcp_dead:         [B, "b.addEventListener('click', function () { cmd({ action: 'set_rcp', running: b.getAttribute('data-rcp') === 'on' }); });", "b.addEventListener('click', function () {});", ['2d']],
+  held_key_repeats: [B, "$('tripBtn').addEventListener('keydown', function (e) { if (e.repeat", "$('tripBtn').addEventListener('keydown', function (e) { if (0", ['2i']],
   no_reset:         [B, "cmd({ action: tripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });", ['2g']],
   no_flash:         [B, 'var i = IN(s), tripped = i.rps_scrammed === true, lit = wt.length > 0 && !tripped, b = $(\'tripBtn\');', 'var i = IN(s), tripped = i.rps_scrammed === true, lit = false, b = $(\'tripBtn\');', ['3a', '8c']],
   flash_sticks:     [B, "setCls(b, 'bd-scram ' + (tripped ? 'fired' : lit ? 'limit' : 'idle'));", "setCls(b, 'bd-scram ' + (tripped ? 'fired' : (lit || / limit/.test(b.className)) ? 'limit' : 'idle'));", ['3b']],
@@ -203,7 +204,10 @@ function helpers() {
   ck('2f', 'SPRAY slider to 100 %: pressure falls', sp.pct > 98 && sp.p < sp.p0 - 5 / 145.04,
      'demand ' + sp.pct + ' %, pressure ' + ((sp.p - sp.p0) * 145.04).toFixed(1) + ' psi in 10 s');
   await fresh();
-  await p.click('#tripBtn');
+  await p.evaluate(function () { var b = document.getElementById('tripBtn'); window.__held = 0; b.focus(); b.addEventListener('click', function () { window.__held++; }); });
+  for (var hk = 0; hk < 12; hk++) await p.keyboard.down('Enter'); await p.keyboard.up('Enter');
+  var held = await p.evaluate(function () { return window.__held; });
+  ck('2i', 'REACTOR TRIP: Enter held down is one press, so it never trips and then resets', held === 1, held + ' presses');
   var tr = await p.evaluate(function () { __T.adv(5); var i = __T.I(); RD.PwrArcadeBoard.paintNow(); return { scr: i.rps_scrammed, power: i.power_pct, rods: i.rod_steps, cap: document.getElementById('tripBtn').textContent }; });
   await p.click('#tripBtn');
   var rs = await p.evaluate(function () { __T.adv(1); RD.PwrArcadeBoard.paintNow(); return { scr: __T.I().rps_scrammed, cap: document.getElementById('tripBtn').textContent }; });

@@ -820,7 +820,7 @@
     if (it.caption) {
       var capEl = h('div', { className: 'bd-val-caption' }, it.caption);
       capEl.style.cssText = 'color:#6b8598;font-size:' + (it.captionSize || 10) + 'px;font-weight:600;' +
-        'letter-spacing:0.1em;line-height:1;text-align:right;margin-top:1px';
+        'letter-spacing:0.1em;line-height:1;' + (it.captionSide ? 'position:absolute;left:calc(100% + 3px);bottom:2px' : 'text-align:right;margin-top:1px');   // beside it, where the art below needs the room
       el.appendChild(capEl);
     }
     valueEls[it.id] = { el: el, valEl: valEl, unitEl: unitEl, item: it };
@@ -1540,10 +1540,11 @@
   // Everything a lit item's art box CONTAINS is lit with it (a card's buttons and readouts, the
   // label engraved beside a vessel), so a lit panel never shows dim buttons on a bright card.
   function focusExpand(ids) {
-    var lit = {}, boxes = [];
+    var lit = {}, boxes = [], d = driver(), hw = (d && d.haloWith && d.haloWith()) || {};
     ids.forEach(function (id) {
       if (!tiles[id]) return;
       lit[id] = true;
+      (hw[id] || []).forEach(function (m) { if (tiles[m]) lit[m] = true; });   // a valve's button and words stay lit with it
       var b = focusArtBox(id);
       if (b) boxes.push(b);
     });
@@ -1683,6 +1684,15 @@
     var rec = comps[id];
     return !!(rec && rec.inst && rec.item && !NOT_ART[rec.item.comp]);
   }
+  /* A valve's outline follows its art, so the OPEN / CLOSE button beside it is ringed on its own: the step says "click the MSIV", and
+   * the button is where to click (2026-12-23). On the button's own tile, so the ring keeps the size of CONFIRM? too. */
+  function stepKeyRing(id, kind) {
+    var d = driver(), mates = (d && d.haloWith && d.haloWith()[id]) || [];
+    mates.forEach(function (m) {
+      if (!tiles[m] || !buttonEls[m]) return;
+      tiles[m].classList.toggle('bd-key-press', kind === 'press'); tiles[m].classList.toggle('bd-key-watch', kind === 'watch');
+    });
+  }
   function setStepOutlines(spec) {
     if (!stage) return [];
     var want = {}, order = [];
@@ -1698,6 +1708,7 @@
       var el = focus.stepOl[id];
       if (el.parentNode) el.parentNode.removeChild(el);
       delete focus.stepOl[id];
+      stepKeyRing(id, null);
       if (haloEls[id]) haloEls[id].classList.remove('bd-halo-sil');
     });
     if (!order.length) return order;
@@ -1717,6 +1728,7 @@
       }
       el.classList.toggle('bd-step-press', want[id] === 'press');
       el.classList.toggle('bd-step-watch', want[id] === 'watch');
+      stepKeyRing(id, want[id]);
     });
     return order;
   }
@@ -1752,6 +1764,14 @@
     host.innerHTML = '';
     wrap = h('div', { className: 'pwr-board-wrap' });
     stage = h('div', { className: 'pwr-board-stage' + (drv0 && drv0.cardSkin ? ' bd-cards' : '') });
+    /* A HELD KEY IS ONE PRESS. The browser clicks a focused button again at every repeat of a held Enter, and a button whose next
+     * press undoes or confirms the last ran away: MEASURED 2026-12-23, 0.5 s on the MSIV button closed and opened it 11 times past
+     * its two-press guard, and on SCRAM sent scram, then reset_rps. Every button on the board and its trip-block panel; only the
+     * number arrows repeat (the rod keys time their own hold). verify_start_slb.js gates it. */
+    stage.addEventListener('keydown', function (e) {
+      if (!e.repeat || (e.key !== 'Enter' && e.key !== ' ') || !e.target.closest) return;
+      if (e.target.closest('button') && !e.target.closest('.bd-num-steps')) e.preventDefault();
+    });
     underSvg = document.createElementNS(RD.BoardH.svgNS, 'svg');
     underSvg.setAttribute('width', CANVAS_W);
     underSvg.setAttribute('height', CANVAS_H);

@@ -2022,6 +2022,10 @@ function runSuite(quietRec) {
     var a = [say(k[2]), say(k[3])]; t = s.true_state; Object.keys(t).forEach(function (n) { if (/open|valve/.test(n)) t[n] = typeof t[n] === 'boolean' ? !t[n] : 100; }); return a.concat(say(k[2]), say(k[3])).join() !== 'CLOSE/Close,OPEN/Open,CLOSE/Close,OPEN/Open';
   });
   q('valve buttons: each reads CLOSE while its valve is indicated open and OPEN while it is shut, whatever the true position', !vkBad.length, vkBad.join());
+  /* THE ATMOSPHERIC DUMP NEEDS STEAM TO SHOW ANY (critic, 2026-12-23): cold shutdown, manual 100 %, 1.8 psia, was lit with a full plume */
+  var dry = function (psia, pct) { var s = JSON.parse(JSON.stringify(w3.snap())); s.instruments.steam_pressure = psia / 145.038; s.instruments.adv_valve = pct; s.true_state.sg_pressure = 5; var v = D.compProps({ id: 'imsgu6qi776' }, s), t = D.compProps({ id: 'imsgu622dld' }, s); return [v.openFrac, v.flowing, t.legC].join(); };
+  var dr = [dry(1.8, 100), dry(14.7, 100), dry(60, 100), dry(900, 0), dry(900, 100)];
+  q('atmospheric dump: open below the pressure of the air outside it shows no steam, by the indicated pressure; above it, it does', dr.join(' ') === '1,false,off 1,false,off 1,true,out 0,false,off 1,true,out', dr.join(' '));
   var vkLog = w3.log.length, vkMsiv = { id: 'bdVlvMsiv' };
   D.onButton(vkMsiv, {}); var vk1 = [w3.log.length - vkLog, D.buttonLabel(vkMsiv, w3.snap()), D.buttonFit(vkMsiv, w3.snap())]; D.onButton(vkMsiv, {}); w3.tick(8);
   var vk2 = [w3.log.length - vkLog, w3.snap().instruments.msiv_open, D.buttonLabel(vkMsiv, w3.snap())]; D.onButton(vkMsiv, {}); w3.tick(8);
@@ -3077,6 +3081,8 @@ var MUTS = [
    "    return m != null && m >= 4;", "    return false;"],
   ['the PORV button reads the true disc, not the indication', WIRING_PATH, WSRC,
    "porv: function (s) { return porvIndOpen(s); },", "porv: function (s) { return !!s.true_state.porv_open; },"],
+  ['the atmospheric dump shows steam with none behind it', WIRING_PATH, WSRC,
+   "return (i.adv_valve || 0) > 2 && hyst('advSteam', i.steam_pressure, 0.108, 0.104);", "return (i.adv_valve || 0) > 2;"],
   ['the armed MSIV button does not say CONFIRM?', WIRING_PATH, WSRC,
    "id === 'bdVlvMsiv' && msivArm ? 'CONFIRM?' :", ""],
   ['the MSIV closes on the first click again (#924)', WIRING_PATH, WSRC,
