@@ -3809,7 +3809,7 @@ async function testSpeedRungGlowRendered(page) {
   });
   if (paused.running) throw new Error('#796 fixture: #playBtn did not pause — ' + JSON.stringify(paused));
   await page.click('#playBtn');
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3800);   // the walkthrough warns for two seconds before it raises the clock (verify_warp_frame.js)
   var resumed = await page.evaluate(function (sp) {
     var b = document.querySelector('#speed [data-speed="' + sp + '"]');
     return { running: globalThis.RD.__dev.service().running,
@@ -3842,7 +3842,7 @@ async function testSpeedRungGlowRendered(page) {
     return { ok: true };
   });
   if (pressed.err) throw new Error('#796 fixture: ' + pressed.err);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3800);
   var after = await page.evaluate(function (sp) {
     var b = document.querySelector('#speed [data-speed="' + sp + '"]');
     return { accel: globalThis.RD.__dev.service().timeAcceleration,
@@ -3869,7 +3869,7 @@ async function testSpeedRungGlowRendered(page) {
   await page.click('#playBtn');
   await page.waitForTimeout(400);
   await page.click('#playBtn');
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3800);
   var overHeld = await page.evaluate(function () {
     return { running: globalThis.RD.__dev.service().running,
              accel: globalThis.RD.__dev.service().timeAcceleration };
@@ -3942,7 +3942,7 @@ async function testSpeedRungGlowRendered(page) {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     c.idx = idx; c.stepAt = null; c.awaitingAck = false; c.cmdSeen = true;   // action taken (S-1, above)
   }, jumped.idx);
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(3800);
   var beforeStop = await page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   if (beforeStop <= 1) {
     throw new Error('#796 fixture: the step did not go back to fast-forwarding (' + beforeStop +
@@ -4105,7 +4105,7 @@ async function testWalkthroughWarpTogglePref(page) {
 
   var j2 = await jumpToRungStep();
   await setSpeed1();
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var offAccel = await accel();
   if (offAccel !== 1) {
     throw new Error('#807: with the box OFF the walkthrough must make NO automatic change — clock read ' +
@@ -4130,7 +4130,7 @@ async function testWalkthroughWarpTogglePref(page) {
   await page.click('#cklWarpPrefBox');
   var onBox2 = await readRow();
   if (onBox2.checked !== true) throw new Error('#807: the second click did not re-check the box — ' + JSON.stringify(onBox2));
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var backAccel = await accel();
   if (backAccel !== j2.speed) {
     throw new Error('#807: re-checking the box must resume the walkthrough\'s own pacing — read ' +
@@ -4150,7 +4150,7 @@ async function testWalkthroughWarpTogglePref(page) {
   await setSpeed1();
   await page.waitForTimeout(1000);
   await page.click('#cklWarpPrefBox');
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var relatch = await accel();
   if (relatch !== j2.speed) {
     throw new Error('#807 review: OFF, 1x, ON again on the same step must re-apply the step rung, ' + j2.speed +
@@ -4165,7 +4165,7 @@ async function testWalkthroughWarpTogglePref(page) {
   var offAgain = await readRow();
   if (offAgain.checked !== false) throw new Error('#807 review: the click did not uncheck the box — ' + JSON.stringify(offAgain));
   await page.evaluate(function () { globalThis.RD.__dev.service().handleCommand({ action: 'stop_checklist' }); });
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var noDrop = await accel();
   if (noDrop !== j2.speed) {
     throw new Error('#807 review: with the box OFF the end of the walkthrough must not touch the clock — read ' +

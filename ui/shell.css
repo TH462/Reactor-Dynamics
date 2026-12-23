@@ -813,13 +813,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .paused-veil-btn .pv-word { font-size: 40px; font-weight: 800; letter-spacing: .18em; line-height: 1; color: var(--caution, #d9a441); }
 .paused-veil-btn .pv-go { font-size: 15px; font-weight: 600; letter-spacing: .06em; color: var(--running, #6FD089); }
 
-/* TIME WARP FRAME (owner, 2026-12-22): steady, in the page's own 8 px margin, so it covers nothing. The tab is
-   16 px high: the Simplified board's vital tiles start at 17. Off-white because every hue here already means something: amber and red are alarms,
-   green is normal, blue and cyan are water and setpoints. No animation. Under the toasts (120) and the dialogs (200+). */
-.warp-frame { position: fixed; inset: 0; z-index: 110; pointer-events: none; border: 5px solid #dfe9f0; }
-.warp-frame[hidden] { display: none; }
-.warp-frame-tab { position: absolute; top: -5px; transform: translateX(-50%); padding: 0 16px; height: 16px; line-height: 16px;
-  background: #dfe9f0; color: #0b1119; border-radius: 0 0 4px 4px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+/* THE TIME WARP TAB (owner, 2026-12-22). The frame itself is ui/warp_frame.css. The tab is 16 px high: the board and the Simplified board's
+   vital tiles start at 17, so it covers no reading. app.js keeps it inside the board's width. Over the frame (110), under the toasts
+   (120) and the dialogs (200+). Only its button takes clicks, and that is the tab's full height, at the screen's edge. */
+.warp-tab { position: fixed; top: 0; z-index: 111; transform: translateX(-50%); display: flex; pointer-events: none; padding: 0 16px; height: 16px; line-height: 16px;
+  background: #8393a0; color: #0b1119; border-radius: 0 0 4px 4px; font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.warp-tab[hidden], .warp-tab button[hidden] { display: none; }
+.warp-tab button { pointer-events: auto; cursor: pointer; margin: 0 -16px 0 14px; padding: 0 14px; height: 16px; border: 0; border-radius: 0 0 4px 0;
+  background: #dfe9f0; color: #0b1119; font: inherit; }
+.warp-tab button:hover { background: #fff; }
+.warp-tab button:focus-visible { outline: 2px solid #0b1119; outline-offset: -3px; }
+.warp-say { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* App-level feedback toast (save / load / file errors) */
 .app-toast {
