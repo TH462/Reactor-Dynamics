@@ -1,8 +1,10 @@
-/* run_instructor_rules.js — the Instructor's rules (scenarios/pwr_instructor_rules.js) on the full simulator.
+/* run_instructor_rules_a.js — part A of six (_b to _f); --all runs the unsplit whole, forced non-zero. The Instructor's rules (scenarios/pwr_instructor_rules.js) on the full simulator.
  *
  *   A  the evaluator alone: hold time, clear margin, priority, "Leave it", a Rewind, a blank gauge, instruments only
  *   B  SILENCE: the six main walkthroughs, typical player of run_walkthrough_routes, every rule listening. Any message is a failure:
  *      a rule that speaks on a correct run is a defect. Seeds 42 and 7.
+ *   W  THE WAITING PLAYER: the same player, but nothing is touched for 20 plant-minutes before each press and each Continue (WAIT_SHORT: the presses where the
+ *      plant is moving and the card allows no such wait, each with its reason). Any message is a failure. Being slow is not a mistake.
  *   C  MISTAKES: the same player, one scripted slip. While the slip stands nobody acts, so the plant runs on; the rule must speak
  *      within `within_s` of the slip (or of `ref`, the instant the plant first meets the rule's own condition). Then `press` is followed
  *      literally and nothing else is touched: no other player is at the board. When the message goes away the plant is left ALONE for
@@ -18,7 +20,7 @@
  *
  * Layer: full stack (service + engine + control + instructor), no browser. B, C and D run run_walkthrough_routes.js --job with
  * WR_TAP pointing at this file. NOT COVERED: the screen, the wording, and any mistake not listed in CASES.
- *   node test/run_instructor_rules.js [--case=<id>,...] [--part=C] [--seed=N] [--jobs=N]   (--case: filtered, forced non-zero)
+ *   node test/run_instructor_rules_a.js [--case=<id>,...] [--part=C] [--seed=N] [--jobs=N]   (--case: filtered, forced non-zero)
  *   IR_CONTROL=1: nobody follows the advice (a measurement: does the message clear by itself?); IR_V=1: readings and sentences */
 'use strict';
 var path = require('path'), cp = require('child_process');
@@ -357,7 +359,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
 
 /* ============================ the parent ============================ */
 var args = process.argv.slice(2), opt = function (n) { var a = args.filter(function (x) { return x.indexOf('--' + n + '=') === 0; })[0]; return a ? a.slice(n.length + 3) : null; };
-var NPARTS = 4, PART = (globalThis.__IR_PART | 0) % NPARTS, ALL = args.indexOf('--all') >= 0;
+var NPARTS = 6, PART = (globalThis.__IR_PART | 0) % NPARTS, ALL = args.indexOf('--all') >= 0;
 var pass = 0, fail = 0, only = opt('case');
 function check(name, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (note ? '  [' + note + ']' : '')); }
 
@@ -457,11 +459,11 @@ function main() {
     var n = jobs.map(function () { return 0; }), un = {}; for (var pp = 0; pp < NPARTS; pp++) jobs.filter(mine(pp)).forEach(function (jb) { n[jobs.indexOf(jb)]++; });
     jobs.forEach(function (jb) { un[jb.k + ' ' + jb.name] = 1; });
     check('every run is in exactly one of the ' + NPARTS + ' parts', n.every(function (x) { return x === 1; }) && Object.keys(un).length === jobs.length, jobs.length + ' runs');
-    var fs = require('fs'), files = ['', '_b', '_c', '_d', '_e', '_f', '_g', '_h'].map(function (x, i) { try { var t = fs.readFileSync(path.join(__dirname, 'run_instructor_rules' + x + '.js'), 'utf8'); return i ? +(/__IR_PART = (\d+);/.exec(t) || [])[1] : 0; } catch (e) { return -1; } });
+    var fs = require('fs'), files = ['_a', '_b', '_c', '_d', '_e', '_f', '_g', '_h'].map(function (x, i) { try { var t = fs.readFileSync(path.join(__dirname, 'run_instructor_rules' + x + '.js'), 'utf8'); return i ? +(/__IR_PART = (\d+);/.exec(t) || [])[1] : 0; } catch (e) { return -1; } });
     check('every part has its file, and no more', files.filter(function (x) { return x !== -1; }).join() === jobs.slice(0, NPARTS).map(function (x, i) { return i; }).join(), files.join());
     if (!ALL) jobs = jobs.filter(mine(PART));
   }
-  var q = jobs.slice(), live = 0, max = +(opt('jobs') || process.env.RD_FORK_JOBS || 3);   // RD_FORK_JOBS: the cap run_all hands every multi-process runner
+  var q = jobs.slice(), live = 0, max = +(opt('jobs') || 1);   // one at a time on the gate: a part is a one-lane runner there
   console.log(jobs.length + ' runs, ' + max + ' at a time');
   if (opt('route')) { console.log('no such route here'); process.exit(1); }   // run_ci_shards asks for the header only
   (function pump() {

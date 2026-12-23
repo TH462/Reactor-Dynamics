@@ -1,5 +1,5 @@
 /* pwr_instructor_rules.js — what the Instructor watches for in the six main walkthroughs. Data only; the format is documented in
- * layers/instructor_rules.js. Every rule has a mistake case in test/run_instructor_rules.js: the mistake is made on the full simulator,
+ * layers/instructor_rules.js. Every rule has a mistake case in test/run_instructor_rules_a.js: the mistake is made on the full simulator,
  * the rule must speak in time, `press` is followed literally, and the walkthrough must then finish. None may speak on a correct run.
  * KNOWN LIMIT: two failed gauges at once. The temperature rules use SG PRESS to decide which temperature gauge is wrong; with SG PRESS and AVG COOLANT TEMPERATURE both stuck,
  * a player who steers by what the message says trips the reactor (critic round 3, 2026-12-23).

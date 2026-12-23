@@ -1787,7 +1787,7 @@ function runJob(legId, routeId, mutId, ctx) {
       if (a.condition && !L._evaluateCondition(a.condition, ins)) return;
       var m = a.direction === 'high' ? a.setpoint - v : v - a.setpoint;
       if (!o[a.id] || m < o[a.id].m) o[a.id] = { m: m, v: v, t: Math.round(t() - S.t0) }; }); }
-  /* WR_TAP=<module>: `module(s, svc, legId)` is called on every tick (test/run_instructor_rules.js: the Instructor's rules watch the
+  /* WR_TAP=<module>: `module(s, svc, legId)` is called on every tick (test/run_instructor_rules_a.js: the Instructor's rules watch the
    * same six walkthroughs, and its mistake cases act inside the call). Never set on the gate; a returned snapshot replaces `s`. */
   var TAP = process.env.WR_TAP ? require(process.env.WR_TAP) : null;
   function tick() { var r = svc.tick(); if (r) s = r; if (TAP && s) s = TAP(s, svc, legId) || s; watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_NEAR) nearTrack(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
