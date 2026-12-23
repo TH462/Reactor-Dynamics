@@ -32,9 +32,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Equipment that stood on the diagram as cards is drawn as machines** (owner, 2026-12-23, #972): two resin vessels for the condensate polisher, a motor-driven and a turbine-driven
   aux feed pump, the refueling water tank under the ECCS pump, the volume control tank between letdown and charging, one accumulator whose level follows its fill, and a relief tank on
-  saddles. Readings sit on the machine or on a small panel fixed to it. New `true_state` fields `afw_motor_pump_turning` and `afw_turbine_pump_turning`. `comp_plant_machines.js`.
+  saddles. Readings sit on the machine or on a small panel fixed to it, with room for their widest values. New `true_state` fields `afw_motor_pump_turning` and `afw_turbine_pump_turning`. `comp_plant_machines.js`.
 - **The water's path through the reactor can be followed** (owner, 2026-12-23, #972): a faint band with bright streaks from the cold leg, down, round the bottom, up the core and out at the
-  hot leg, warming in color. It moves with the measured loop flow, so natural circulation creeps (it stood still when the pump was off). Raster cost 1.02 ms a paint against 1.03 before.
+  hot leg, warming in color. It moves with the measured loop flow, so natural circulation creeps (it stood still when the pump was off). Raster cost of the vessel alone 1.02 ms a paint against 1.03 before; the machines were not in that measurement.
 
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
