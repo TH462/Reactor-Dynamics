@@ -242,7 +242,7 @@ async function play(b, W, H, keys) {
   await hit('dump'); await see();
   ck('step 5: the steam dump\'s number is the board\'s' + at, Math.abs(num(/read (\d+) % when/) - s.dump) <= 6, s.line + ' / board ' + s.dump);
   await stands('valve'); await go(); await see(3200);
-  ck('step 6: the lesson has put the clock at 5x' + at, await p.evaluate(() => RD.__dev.service().timeAcceleration) === 5, 'not 5x');
+  ck('step 6: the lesson has put the clock at 5x' + at, await p.waitForFunction(() => RD.__dev.service().timeAcceleration === 5, null, { timeout: 10000 }).then(() => true, () => false), 'not 5x in 10 s');   // waited for, not read once: the Pressurizer Pressure Low alarm drops the clock to 1x for 1.3 to 1.6 s about here and the lesson puts it back (run 51411794730 read inside that gap)
   ck('step 6: the line counts plant time down, and the button under the pointer is not replaced' + at, await p.evaluate(async () => { const b = document.querySelector('[data-lsn="leave"]'), l = document.getElementById('lessonLine').textContent; await new Promise(r => setTimeout(r, 700)); const m = document.getElementById('lessonLine').textContent; return b === document.querySelector('[data-lsn="leave"]') && l !== m && /plant time left/.test(m); }), 'no countdown, or a new button');
   await until('REACTOR POWER read ', 60000); await see();
   ck('step 6: REACTOR POWER in the line is the board\'s' + at, Math.abs(num(/read ([\d.]+) %/) - s.power) <= .1, s.line + ' / board ' + s.power);
