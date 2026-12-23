@@ -136,7 +136,7 @@ Suggested time warp: 10×. The clock changes by itself once the rods start movin
 
 Background
 
-Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower. It can move higher first if an early point was plotted while the count was jumping. The prediction is still a little too high.
+Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower. It can move higher first if an early point was plotted while the count was jumping. The prediction is usually still too high, by about 5 to 18 steps.
 
 [HIGHLIGHTED: Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
 
@@ -263,6 +263,7 @@ Suggested time warp: 60×.
 Note: Expect this to take 20 to 26 plant-minutes. REACTOR POWER reads 0.0 % for most of that time.
 
 ()12c. Wait for STARTUP RATE to fall to +0.10 or less.
+   Note: Press Continue within 5 plant-minutes. Power is still rising, and auxiliary feed cannot hold STEAM GENERATOR LEVEL for long.
 
 Suggested time warp: 10×.
 
@@ -337,7 +338,7 @@ Suggested time warp: 10×.
 
 Note: AVG COOLANT TEMPERATURE falls to about 540 °F. This is normal. The next walkthrough warms it.
 
-()15c. AUTO on the STEAM DUMP card turns amber once the turbine is running. Press the amber AUTO to return it to normal: it turns green and its status reads TAVG.
+()15c. AUTO on the STEAM DUMP card turns yellow once the turbine is running. Press the yellow AUTO to return it to normal: it turns green and its status reads TAVG.
 
 Suggested time warp: 1×.
 

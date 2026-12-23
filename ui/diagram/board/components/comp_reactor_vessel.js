@@ -6,6 +6,8 @@
  * callback were not ported (external panels exist elsewhere on the board).
  * The internal rod-worth/power rAF loop is stripped — update() drives display:
  *   update({ regFrac, shutFrac, power, coreInv, boil, glow, showFlow })
+ * Redrawn 2026-12-22 (owner: "I want you to design upgraded versions of the major components"): shell in
+ * section, bolted head, five three-pin fuel bundles with grids and nozzles, four control rods, each one piece from its drive to the core.
  * CORE DAMAGE (2026-11-12, OWNER: "add a core melting animation to the diagram"), all four
  * read off the plant and none of them latched or advanced here, so the drawing cannot show
  * a melt the plant is not having (rewind the plant and the drawing rewinds with it):
@@ -19,6 +21,13 @@
  *   damaged  the engine's fuel-damage latch (cladding past 2200 degF): the halo pulses.
  *   melted   the engine's fuel-melt latch: the rods are stubs and a molten pool lies in the
  *            core and the lower plenum.
+ * WHERE THE WATER STANDS (2026-12-22, OWNER: "We should add bottom of the vessel able to drain. We could add a froth
+ * layer."), from the engine's own nodes; a plant that publishes none of the four keeps a full lower plenum and no froth:
+ *   coreInv                    the level the RODS see, 0..100: the top of the mixture (the wiring's comment has its law)
+ *   lpVoid, dcVoid             void fraction of the lower plenum and of the downcomer
+ *   coreVoid, headVoid         void fraction of the core and of the hot side above it
+ * The liquid those four hold is stacked from the bottom of the vessel (`stack`), and whatever stands between that water and
+ * the top of the mixture is FROTH.
  * Rod motion arrives at snapshot cadence, so rod position is applied as a CSS
  * transform on moving groups instead of per-frame geometry rebuilds; bubble
  * rise / flow dashes are pausable CSS keyframes. The transform carried a
@@ -32,37 +41,58 @@
   RD.BoardComps = RD.BoardComps || {};
   RD.BoardComps['Reactor Vessel v2'] = { build: build };
 
-  // Geometry constants — verbatim from the design source.
-  var coreL = 186, coreR = 374, coreTop = 276, coreBot = 454;
-  /* THE CORE FLUID COLUMN'S OWN EXTENTS (#516 item 5, owner playtest 2026-08-29). The pool and
-   * its upflow were authored 269..456 while the fuel rods run coreTop..coreBot = 276..454, so
-   * the water started 7 px ABOVE the rods — and 276 is exactly where the upper-plenum fluid
-   * (`hotresFullBot = coreTop`) ENDS, which is why the two overlapped instead of meeting.
-   * The bottom now reaches the lower support plate's flow-hole blocks (now derived — see
-   * floorTop/floorBot below — rather than the authored y 455, height 17 this was written
-   * against), so the column runs from the top of the fuel to the bottom of the blocks beneath
-   * it, which is what the owner asked for and what the drawn internals actually show. */
+  // Geometry constants.
+  var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', INNER = '#0b141b', STEEL = '#7d92a0', STEEL2 = '#5d7383', PLATE = '#6c8292';
+  var coreL = 183, coreR = 377, coreTop = 276, coreBot = 454;
+  /* THE CORE FLUID COLUMN'S OWN EXTENTS (#516 item 5, owner playtest 2026-08-29: the water started above the
+   * rods and overlapped the plenum fluid instead of meeting it). The column runs from the plenum fluid's foot
+   * down to the lower support plate's flow holes, so water stands from the plate to the plenum without a gap. */
   /* #825 (owner playtest 2026-11-03: "the water flowing up between the rods never quite reaches the upper hot side
-   * water ... the moving water should extend up to this water above it"): the column now runs up through the upper
-   * plate's flow holes (plateTop = coreTop - 7) to the plenum fluid, instead of stopping 7 px under a solid plate. */
-  var plateTop = coreTop - 7;
-  var poolTop = plateTop, poolBot = 472, poolH = poolBot - poolTop;   /* 269..472, 203 */
+   * water ... the moving water should extend up to this water above it"): the column runs up past the bundles' top
+   * nozzles into the plenum fluid. There is no plate across the top of the core to stop it. */
+  var poolTop = coreTop - 7, poolBot = 472, poolH = poolBot - poolTop;   /* 269..472, 203 */
   var coreW = coreR - coreL, coreH = coreBot - coreTop, cx = 280;
-  var barrelL = 180, barrelR = 380;
-  var stripBottom = 216, stripH = 216, tubeTop = -20, tubeW = 26;
-  var hotresFullTop = 160, hotresFullBot = coreTop, hotresFullH = hotresFullBot - hotresFullTop; // 116
-  var barrelTop = 150, dcTop = 244, legGapTop = 203, legGapBot = 226;
-  var fuelXs = [196, 238, 280, 322, 364];              // fuel-rod x centers (5)
-  var ctrlXs = [217, 259, 301, 343];                    // control-rod x centers, 2 per bank (4)
-  /* THE CORE-BOTTOM FLOW-CHANNEL BLOCKS (#809 item 5, owner playtest 2026-09-27): "small
-   * blocks similar color to the casing under the rods, both control and fuel ... simulate the
-   * water channels at the bottom of the core ... extend from the bottom of the rods to the
-   * bottom of the moving water column." One block per rod (9 = 5 fuel + 4 control), running
-   * from coreBot (bottom of the active fuel/absorber length) to poolBot (bottom of the
-   * animated core water column) — both already-authored constants above, no new magic
-   * numbers. Drawn casing-colored; see the paint-order note where they're pushed, below,
-   * for why they sit between the water wash and the animated upflow dashes. */
-  var floorTop = coreBot, floorBot = poolBot, floorH = floorBot - floorTop;
+  /* A ROD (drawn fully in): the lit drive rod from driveTop down to the core's top, then the absorber down to its foot. Travel is
+   * coreH, one for one, so fully out the foot is at coreTop and the drive rod's top stands coreH higher, just inside the window. */
+  var driveTop = 166, winTop = -15, housBot = 177;
+  /* THE CONTROL PAIR IS STAGGERED (owner, 2026-12-22: "Should we stagger the control rods"). The board's 627 steps are the count of
+   * a four-bank overlap program: each bank is released when the one before it is 131 of 231 steps out (WTSM 8.1 8.1.5.4,
+   * ML11223A252; pwr2_kinetics.js). Two rods stand for the four banks, so the second is released at 131/231 of the first. The
+   * plant still has ONE control bank: this is only how its position is drawn. The shutdown pair moves together. */
+  var STAGGER = 131 / 231;
+  function leadFrac(w) { return clamp(w * (1 + STAGGER), 0, 1); }
+  function followFrac(w) { return clamp(w * (1 + STAGGER) - STAGGER, 0, 1); }
+  var hotresFullTop = 160, hotresFullH = coreTop - hotresFullTop; // 116
+  var legGapTop = 203, legGapBot = 226;
+  var fuelXs = [196, 238, 280, 322, 364];              // fuel-bundle x centers (5)
+  var ctrlXs = [217, 259, 301, 343];                    // rod x centers: control, shutdown, control, shutdown
+  var PIN_DX = [-7.9, 0, 7.9], PIN_W = 7, pinTop = 280, pinBot = 452, pinH = pinBot - pinTop;
+  /* THE WATER LINE'S TWO SPANS: the plenum drains down to the top of the fuel, and the uncovered share of the core (0 to 1)
+   * runs over the drawn pins, pinTop to pinBot, so the line leaves the fuel exactly when the core is dry. */
+  var plenumH = pinTop - hotresFullTop;   // 120
+  /* THE VESSEL'S LIQUID, STACKED (2026-12-22). Water runs to the bottom, so the lower plenum fills first, out of the core side
+   * and the downcomer in proportion to what each holds; what is left stands in each at its own height. Below the core plate
+   * that is one surface; above it the two legs stand apart only when the engine says they hold different amounts (a refill:
+   * downcomer full, core still steam). VOL is the engine's node volumes, ft3 (pwr2_geometry NODES; run_pwr2_board holds the
+   * pair). The downcomer is read on the core side's own height scale, so equal void draws one level across the vessel; it
+   * shows only the part below its own top. body 0..1: the froth fades out over the vessel's last 5 ft3 (2 % of it), because the
+   * published uncovery settles over a minute and would otherwise hold foam over an empty vessel. fill 0..1, yIn, yDc: canvas y of the water inside the barrel and outside it. */
+  var VOL = { lp: 49, dc: 62.5, core: 72.8, up: 67.9 }, headBot = 590, dcTop = 240, DRY = 0.02;
+  function rise(v) { return v <= VOL.core ? poolBot - (poolBot - pinTop) * v / VOL.core : pinTop - plenumH * (v - VOL.core) / VOL.up; }
+  function stack(lpV, dcV, coreV, upV) {
+    var lp = VOL.lp * (1 - lpV), inn = VOL.core * (1 - coreV) + VOL.up * (1 - upV), dc = VOL.dc * (1 - dcV);
+    var need = VOL.lp - lp, have = inn + dc;
+    if (have <= need) {
+      var fill = Math.max(0, ((lp + have) / VOL.lp - DRY) / (1 - DRY)), y = headBot - (headBot - poolBot) * fill;
+      return { fill: fill, yIn: y, yDc: y, body: Math.min(1, (lp + have) / 5) };
+    }
+    var keep = 1 - need / have; inn *= keep; dc *= keep;
+    return { fill: 1, body: 1, yDc: Math.max(dcTop, rise(dc / VOL.dc * (VOL.core + VOL.up))), yIn: rise(inn) };
+  }
+  /* CORE-BOTTOM FLOW CHANNELS (#809 item 5, owner playtest 2026-09-27: "simulate the water channels at the bottom of
+   * the core"). Once a casing-coloured block under every rod; now the lower support plate itself, with one flow
+   * hole per rod (9 = 5 fuel + 4 control) painted as the water passing through it. */
+  var plateY = 463, plateH = 12;
 
   function ensureStyles() {
     if (document.getElementById('bd-reactorvessel-styles')) return;
@@ -79,41 +109,42 @@
     (document.head || document.documentElement).appendChild(s);
   }
 
-  var STEAM_PIPE_C = 300;   // pwr_board_wiring.js STEAM_PIPE_C: the pipes' steam tone
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function mixArr(a, b, t) {
     t = clamp(t, 0, 1);
     return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
   }
+  function hexArr(x) { var n = parseInt(x.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
+  function frac(v) { return v == null || !isFinite(v) ? null : clamp(v, 0, 1); }
   function rgbStr(c) { return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')'; }
 
   function build(cfg, env) {
     ensureStyles();
     var h = env.h;
+    var K = env.StdPipe.createKit(h);
     var gid = env.uid('rv');
     var ids = {
-      steel: gid + 'Steel', cflow: gid + 'Cflow', cdash: gid + 'Cdash', pool: gid + 'Pool', strip: gid + 'Strip',
-      fuel: gid + 'Fuel', ctrl: gid + 'Ctrl', coreClip: gid + 'CoreClip',
-      poolClip: gid + 'PoolClip', stripClip: gid + 'StripClip', glow: gid + 'Glow', glow2: gid + 'Glow2',
-      cher: gid + 'Cher', cherCore: gid + 'CherCore'
+      cflow: gid + 'Cflow', cdash: gid + 'Cdash', fuel: gid + 'Fuel', inner: gid + 'Inner',
+      poolClip: gid + 'PoolClip', cher: gid + 'Cher', cherCore: gid + 'CherCore'
     };
     var R = {};   // refs to dynamic elements
     var st = { regFrac: 0.8333, shutFrac: 0.8333, power: 1, coreInv: 100, boil: 45, glow: true, showFlow: true, tcold: 290, thot: 320, cherenkov: 70,
-               cladC: 300, oxFrac: 0, damaged: false, melted: false, froth: false, steamHead: false };
+               cladC: 300, oxFrac: 0, damaged: false, melted: false, hotVoid: 0, lpVoid: null, dcVoid: 0, coreVoid: 0, headVoid: 0 };
     var last = {};
     var lastBoil = -1;
-    /* filter-free halos (#613 wave 4) — see RD.BoardH.softGlow. `glow` used to be ONE blur
-     * shared by the thermal and fuel halos; a gradient carries its own colour, so the two
-     * now hold one gradient each and `fuelGlow` is a third id. */
-    var gFlux = RD.BoardH.softGlow(ids.glow2, '#22d8c4');
-    var gTherm = RD.BoardH.softGlow(ids.glow, 'rgb(44,88,152)');
-    var gFuel = RD.BoardH.softGlow(gid + 'FuelGlow', 'rgb(61,38,22)');
+    /* filter-free halo (#613 wave 4) — see RD.BoardH.softGlow. */
     var gMelt = RD.BoardH.softGlow(gid + 'MeltGlow', 'rgb(255,96,30)');   // the overheat halo (core damage)
+
+    var innerD = 'M152,162 A128 84 0 0 1 408,162 L408,536 A128 54 0 0 1 152,536 Z';
+    // a drive housing's round-body shading: one light, upper left
+    function houseGrad(xc) {
+      return h('linearGradient', { id: gid + 'House' + xc, gradientUnits: 'userSpaceOnUse', x1: xc - 10, x2: xc + 10, y1: 0, y2: 0 },
+        [['0', '#16212a'], ['0.14', '#394b57'], ['0.34', '#7b909e'], ['0.46', '#647987'], ['0.78', '#2c3b46'], ['1', '#121b22']].map(function (q) { return h('stop', { offset: q[0], stopColor: q[1] }); }));
+    }
+    function box(x, y, w, hh, f, sw, rx) { return h('rect', { x: x, y: y, width: w, height: hh, fill: f, stroke: EDGE, strokeWidth: sw || 1, rx: rx || 0 }); }
 
     // ---- defs (all ids per-instance unique) ----
     var defs = h('defs', null,
-      h('linearGradient', { id: ids.steel, x1: '0', y1: '0', x2: '0', y2: '1' },
-        h('stop', { offset: '0', stopColor: '#2a3844' }), h('stop', { offset: '1', stopColor: '#0c141c' })),
       h('linearGradient', { id: ids.cflow, gradientUnits: 'userSpaceOnUse', x1: '0', y1: coreBot, x2: '0', y2: coreTop },
         R.cflow0 = h('stop', { offset: '0' }), R.cflow1 = h('stop', { offset: '0.5' }), R.cflow2 = h('stop', { offset: '1' })),
       // The core upflow DASH runs the same inlet→exit temperature sweep as the channel it
@@ -122,38 +153,26 @@
       // BRIGHT one, and a dash painted with its own background is not a dash.
       h('linearGradient', { id: ids.cdash, gradientUnits: 'userSpaceOnUse', x1: '0', y1: coreBot, x2: '0', y2: coreTop },
         R.cdash0 = h('stop', { offset: '0' }), R.cdash1 = h('stop', { offset: '0.5' }), R.cdash2 = h('stop', { offset: '1' })),
-      h('linearGradient', { id: ids.pool, gradientUnits: 'userSpaceOnUse', x1: '0', y1: 244, x2: '0', y2: 585 },
-        R.pool0 = h('stop', { offset: '0' }), R.pool1 = h('stop', { offset: '0.55' }), R.pool2 = h('stop', { offset: '1' })),
-      h('linearGradient', { id: ids.strip, x1: '0', y1: '1', x2: '0', y2: '0' },
-        h('stop', { offset: '0', stopColor: '#0a3542' }), h('stop', { offset: '1', stopColor: '#2193a9' })),
       h('linearGradient', { id: ids.fuel, x1: '0', y1: '0', x2: '1', y2: '0' },
-        R.fuel0 = h('stop', { offset: '0' }), R.fuel1 = h('stop', { offset: '0.5' }), R.fuel2 = h('stop', { offset: '1' })),
-      h('linearGradient', { id: ids.ctrl, x1: '0', y1: '0', x2: '1', y2: '0' },
-        h('stop', { offset: '0', stopColor: '#1c232a' }), h('stop', { offset: '0.5', stopColor: '#48535e' }), h('stop', { offset: '1', stopColor: '#1c232a' })),
-      h('clipPath', { id: ids.coreClip }, h('rect', { x: coreL, y: coreTop, width: coreW, height: coreH })),
-      /* the downcomer + lower-plenum water body is clipped to the SOLID-water surface (owner 2026-11-13: a drained vessel read as full
-       * because this body was always drawn to the brim). `bodyClipRect` is moved by applyInventory; `bodyTopClipRect` bounds the
-       * froth/steam tint over the same shape, from the brim down to that surface. */
-      h('clipPath', { id: gid + 'BodyClip' }, R.bodyClipRect = h('rect', { x: 150, y: 240, width: 260, height: 350 })),
-      h('clipPath', { id: gid + 'BodyTopClip' }, R.bodyTopClipRect = h('rect', { x: 150, y: 240, width: 260, height: 0 })),
-      h('clipPath', { id: ids.poolClip }, R.poolClipRect = h('rect', { x: coreL, y: poolTop, width: coreW, height: poolH })),
-      // stripClip: clip windows for the two moving indicator fills (one rect per bank tube)
-      h('clipPath', { id: ids.stripClip },
-        h('rect', { x: 225, y: 0, width: tubeW, height: stripH }),
-        h('rect', { x: 309, y: 0, width: tubeW, height: stripH })),
-      /* The three halos below were solid rects behind an feGaussianBlur (stdDeviation 9 and 11)
-       * until #613 wave 4. They are now radial-gradient fills grown by ~2*stdDeviation, which
-       * is where the blur's light actually reached — RD.BoardH.softGlow carries the numbers.
-       * The thermal and fuel halos recolour through setColor(); writing `fill` on the rect
-       * would now paint over the gradient reference and kill the glow outright. */
-      gFlux.def, gTherm.def, gFuel.def, gMelt.def,
+        R.fuel0 = h('stop', { offset: '0' }), R.fuel1 = h('stop', { offset: '0.4' }), R.fuel2 = h('stop', { offset: '1' })),
+      ctrlXs.map(houseGrad),
+      h('clipPath', { id: ids.inner }, h('path', { d: innerD })),
+      /* the downcomer + lower-plenum water body is clipped to the water's surface (owner 2026-11-13: a drained vessel read as full
+       * because this body was always drawn to the brim); the froth over it, and over the core, to the band between that surface
+       * and the top of the mixture. applyInventory moves all three. */
+      h('clipPath', { id: gid + 'BodyClip' }, R.bodyClipRect = h('rect', { 'data-role': 'rv-downcomer-clip', x: 150, y: dcTop, width: 275, height: headBot - dcTop })),
+      h('clipPath', { id: gid + 'BodyFrothClip' }, R.bodyFrothRect = h('rect', { 'data-role': 'rv-body-froth-clip', x: 150, y: dcTop, width: 275, height: 0 })),
+      // foam: packed bubbles, so a still or reduced-motion board reads it as foam and not as a pale liquid
+      h('pattern', { id: gid + 'Foam', patternUnits: 'userSpaceOnUse', width: 26, height: 22 },
+        h('rect', { width: 26, height: 22, fill: '#9ccbc2' }),
+        [[5, 5, 4.2], [15, 4, 3.2], [22.2, 8.6, 3.4], [11.5, 12.2, 4.4], [3.6, 15.4, 2.8], [19.5, 17, 4], [9.8, 19.6, 1.9], [24, 1.8, 1.5]].map(function (c) {
+          return h('circle', { cx: c[0], cy: c[1], r: c[2], fill: '#abd4cb' }); })),
+      h('clipPath', { id: gid + 'FrothClip' }, R.frothClipRect = h('rect', { 'data-role': 'rv-froth-clip', x: coreL, y: coreTop, width: coreW, height: 0 })),
+      h('clipPath', { id: ids.poolClip }, R.poolClipRect = h('rect', { 'data-role': 'rv-pool-clip', x: coreL, y: poolTop, width: coreW, height: poolH })),
+      gMelt.def,
       h('linearGradient', { id: gid + 'Corium', x1: '0', y1: '0', x2: '0', y2: '1' },
         h('stop', { offset: '0', stopColor: '#ffe9a8' }), h('stop', { offset: '0.35', stopColor: '#ff9a2e' }), h('stop', { offset: '1', stopColor: '#a8260f' })),
-      // CHERENKOV: electric-blue radiance from the core. Both gradients keep the default
-      // objectBoundingBox units so they stretch with the ellipse they fill — that way the
-      // falloff stays a true width-wise oval instead of a circle clipped to an oval.
-      // (The design source defines cherCoreGrad twice, the second time in userSpaceOnUse;
-      // url(#id) resolves to the FIRST match, so that second block is dead and is not ported.)
+      // CHERENKOV: radiance from the core. objectBoundingBox units, so the falloff stretches with the ellipse it fills.
       h('radialGradient', { id: ids.cher },
         h('stop', { offset: '0', stopColor: '#a6e2ff', stopOpacity: 0.16 }),
         h('stop', { offset: '0.46', stopColor: '#86d2ff', stopOpacity: 0.22 }),
@@ -169,205 +188,138 @@
         h('stop', { offset: '1', stopColor: '#5ab8ff', stopOpacity: 0 }))
     );
 
-    // ---- rod bank group (statics + CSS-transform moving parts) ----
-    // The design resized the indicator fill / absorber rects per frame; here the
-    // dynamic parts live in translated groups, so a rod step is one `transform`
-    // write instead of a geometry rebuild.
-    // NO CSS TRANSITION on those groups (#613 wave 3). They carried
-    // 'transition: transform 0.3s linear' "so snapshot-cadence updates glide" — but rods move
-    // continuously during a startup and under automatic rod control, so the transition was
-    // restarted by every broadcast and never idle. See std_pipe.js's tickAnimations comment for
-    // the rule and the measurement.
-    function rodGroup(rodXs, cxs) {
-      var stripL = cxs - (tubeW / 2 - 1);
-      var els = [];
-      // penetration standpipe — grounds the drive tube onto the vessel head dome
-      els.push(h('rect', { x: cxs - 15, y: 8, width: 30, height: 58, rx: 3, fill: '#141f29', stroke: '#2c3f4c', strokeWidth: 1 }));
-      els.push(h('rect', { x: cxs - 19, y: 58, width: 38, height: 9, rx: 3, fill: '#22323e', stroke: '#1d2a33', strokeWidth: 1 }));
-      // outer casing tube
-      els.push(h('rect', { x: stripL - 1, y: tubeTop, width: tubeW, height: stripBottom - tubeTop, rx: 6, fill: '#0a131a', stroke: '#2c3f4c', strokeWidth: 1.3 }));
-      // top cap
-      els.push(h('rect', { x: cxs - 8, y: tubeTop - 12, width: 16, height: 14, rx: 4, fill: '#20303a', stroke: '#425863', strokeWidth: 1 }));
-      // coil-stack ridges
-      [0, 1].forEach(function (ri) {
-        els.push(h('rect', { x: stripL - 1, y: tubeTop + 4 + ri * 8, width: tubeW, height: 4, rx: 1, fill: '#0d151b', stroke: '#2c3d47', strokeWidth: 0.6 }));
+    // ---- rod bank: a pair of rods, their two drive housings and the coil yoke that ties them ----
+    /* EACH ROD IS ONE PIECE *(OWNER, 2026-12-22, on one drive per bank over two short rods: "it looks like the roads that grow inside
+     * just kind of come out of of nothing")*: a lit drive rod over a dark absorber, in one group, drawn over the housing's
+     * window, the head and the plenum, so nothing cuts it between its drive and the core. The lit top against the window is
+     * the position indication. A step is one `transform` write per bank.
+     * NO CSS TRANSITION on that group (#613 wave 3). It carried 'transition: transform 0.3s linear' "so snapshot-cadence
+     * updates glide" — but rods move continuously during a startup and under automatic rod control, so the transition was
+     * restarted by every broadcast and never idle. See std_pipe.js's tickAnimations comment for the rule and the measurement. */
+    function rodGroup(bank, xs) {
+      /* the shutdown rods wear pale steel, the control rods the lit cyan: the two kinds stand in turn across the core *(OWNER,
+       * 2026-12-22: "Instead of the pair bundled we could do control, shutdown, control , shutdown")*, so colour says which is which */
+      var els = [], C = bank === 'control' ? ['#2fa9c0', '#a5ecf7', '#c8f8ff'] : ['#8496a2', '#d5dfe5', '#f2f6f8'];
+      xs.forEach(function (x) {   // housing: cap (short: the NUC INSTR card's border is just above), body, window
+        els.push(box(x - 5, -26, 10, 8, STEEL, 1.2, 2), box(x - 10, -20, 20, housBot + 20, 'url(#' + gid + 'House' + x + ')', 1.4, 3.5),
+          box(x - 13, 2, 26, 8, PLATE, 1.2, 1), box(x - 13, 16, 26, 8, PLATE, 1.2, 1), box(x - 13, 30, 26, 8, PLATE, 1.2, 1),   // the drive's coils, clear of the head
+          h('rect', { 'data-role': 'rv-rod-window', x: x - 6.5, y: winTop, width: 13, height: housBot - 5 - winTop, rx: 2, fill: '#22323d', stroke: EDGE, strokeWidth: 1 }));
       });
-      // vessel-head penetration flange
-      els.push(h('rect', { x: cxs - 19, y: 0, width: 38, height: 11, rx: 2, fill: '#3c505c', stroke: '#232f37', strokeWidth: 1 }));
-      // travel scale ticks
-      [0, 0.25, 0.5, 0.75, 1].forEach(function (f, ti) {
-        var y = stripBottom - f * stripH; var lng = (ti % 2 === 0);
-        els.push(h('line', { x1: stripL - 1 + tubeW, y1: y, x2: stripL - 1 + tubeW + (lng ? 7 : 4), y2: y, stroke: '#3b4f5e', strokeWidth: 1 }));
+      var mv = xs.map(function (x) {
+        return h('g', { 'data-role': 'rv-rod' }, [
+          h('rect', { 'data-role': 'rv-absorber', x: x - 5, y: coreTop, width: 10, height: coreH, rx: 1.5, fill: '#0a1016', stroke: '#a3b6c2', strokeWidth: 1 }),
+          h('rect', { x: x - 2.6, y: coreTop + 4, width: 1.8, height: coreH - 12, fill: '#465c6b' }),
+          box(x - 5, coreBot - 6, 10, 6, '#7deeff', 0.8, 1),
+          h('rect', { 'data-role': 'rv-drive-rod', x: x - 4, y: driveTop, width: 8, height: coreTop - driveTop, rx: 1, fill: C[0], stroke: EDGE, strokeWidth: 1 }),
+          h('rect', { x: x - 2.8, y: driveTop + 2, width: 2.6, height: coreTop - driveTop - 6, fill: C[1] }),
+          box(x - 5.5, coreTop - 4, 11, 7, CUTHI, 0.9, 1), box(x - 5.5, driveTop - 2, 11, 8, C[2], 1, 1.5)]);
       });
-      // guide shafts (static full span; the source redrew them identically each frame)
-      rodXs.forEach(function (x) {
-        els.push(h('line', { x1: x, y1: stripBottom, x2: x, y2: coreTop, stroke: '#5d6d79', strokeWidth: 3, strokeLinecap: 'round' }));
-      });
-      // position fill — full-travel rect anchored at the w=0 position, clipped to the
-      // tube window; translating by -w*stripH reproduces the variable-height fill
-      // with the bright leading edge always under the knob.
-      var mvFill = h('g', null,
-        h('rect', { x: stripL + 1.5, y: stripBottom, width: tubeW - 5, height: stripH, rx: 4, fill: 'url(#' + ids.strip + ')' }));
-      els.push(h('g', { clipPath: 'url(#' + ids.stripClip + ')' }, mvFill));
-      var mvKnob = h('g', null,
-        h('rect', { x: stripL - 5, y: stripBottom - 4, width: tubeW + 8, height: 8, rx: 3, fill: '#7deeff', stroke: '#2ab5cc', strokeWidth: 1 }));
-      els.push(mvKnob);
-      // absorbers — drawn at the fully-withdrawn reference (bottom edge at coreTop)
-      // and translated down by (1-w)*coreH; clipped to the core so nothing shows
-      // above the upper plate. Tip rings ride unclipped so they overlay the lower
-      // plate at full insertion, like the source.
-      var abs = [], tips = [];
-      rodXs.forEach(function (x) {
-        abs.push(h('rect', { x: x - 7, y: coreTop - coreH, width: 14, height: coreH, rx: 3, fill: 'url(#' + ids.ctrl + ')', stroke: '#141a20', strokeWidth: 1 }));
-        tips.push(h('circle', { cx: x, cy: coreTop, r: 6, fill: '#26333d', stroke: '#3ec7dd', strokeWidth: 1.2 }));
-      });
-      var mvAbs = h('g', null, abs);
-      var mvTips = h('g', null, tips);
-      els.push(h('g', { clipPath: 'url(#' + ids.coreClip + ')' }, mvAbs));
-      els.push(mvTips);
-      var moveInd = [mvFill, mvKnob], moveCore = [mvAbs, mvTips];
-      return {
-        el: h('g', null, els),
-        setW: function (w) {
-          var dyI = (-w * stripH).toFixed(2), dyC = ((1 - w) * coreH).toFixed(2);
-          moveInd.forEach(function (g) { g.style.transform = 'translate(0px,' + dyI + 'px)'; });
-          moveCore.forEach(function (g) { g.style.transform = 'translate(0px,' + dyC + 'px)'; });
-        }
-      };
+      els.push(h('g', { 'data-role': 'rv-rods', 'data-bank': bank }, mv));
+      return { el: h('g', null, els), setW: function (a, b) { [a, b].forEach(function (w, i) { mv[i].style.transform = 'translate(0px,' + (-w * coreH).toFixed(2) + 'px)'; }); } };
     }
 
-    var bankA = rodGroup([217, 259], 238);
-    var bankB = rodGroup([301, 343], 322);
+    var bankA = rodGroup('control', [ctrlXs[0], ctrlXs[2]]);
+    var bankB = rodGroup('shutdown', [ctrlXs[1], ctrlXs[3]]);
 
-    // ---- static vessel scene, in source paint order ----
+    /* foam: filled, rising bubbles (2026-11-13, live capture: hollow rings on a pale wash read as the steam space) */
+    var FROTH = 'url(#' + gid + 'Foam)', FROTH_MIN = 3;   // canvas units: a thinner band is not drawn
+    function foamField(n, x0, w, y0, hh, seed) {
+      var out = [];
+      for (var i = 0; i < n; i++) {
+        out.push(h('circle', { cx: x0 + 6 + ((i * 47 + (i % 4) * 19 + seed * 13) % (w - 12)), cy: y0 + 6 + ((i * 29) % (hh - 8)),
+          r: (2.2 + (i % 4) * 1.4).toFixed(1), fill: '#ffffff', opacity: 0.9, class: 'rv-froth-b',
+          style: 'animation:' + ['bubbleRiseS', 'bubbleRiseM', 'bubbleRiseL'][i % 3] + ' ' + (1.1 + (i % 5) * 0.22).toFixed(2) + 's linear ' + (-(i % 7) * 0.19).toFixed(2) + 's infinite' }));
+      }
+      return out;
+    }
+
+    // ---- vessel scene, in paint order ----
     var svgKids = [defs];
-    // vessel shells
-    svgKids.push(h('path', { d: 'M138,160 A142 96 0 0 1 422 160 L422 540 A142 60 0 0 1 138 540 Z', fill: 'url(#' + ids.steel + ')', stroke: '#46596a', strokeWidth: 2.4 }));
-    svgKids.push(h('path', { d: 'M151,161 A129 84 0 0 1 409 161 L409 539 A129 52 0 0 1 151 539 Z', fill: '#0b141d', stroke: '#1b2a36', strokeWidth: 1 }));
-    // bolted head closure — flange tabs where the dome meets the shell
-    svgKids.push(h('g', null,
-      h('rect', { x: 128, y: 149, width: 27, height: 7, rx: 2, fill: '#384c58', stroke: '#1c2830', strokeWidth: 0.8 }),
-      h('rect', { x: 128, y: 158, width: 27, height: 7, rx: 2, fill: '#2c3d48', stroke: '#1c2830', strokeWidth: 0.8 }),
-      h('rect', { x: 405, y: 149, width: 27, height: 7, rx: 2, fill: '#384c58', stroke: '#1c2830', strokeWidth: 0.8 }),
-      h('rect', { x: 405, y: 158, width: 27, height: 7, rx: 2, fill: '#2c3d48', stroke: '#1c2830', strokeWidth: 0.8 })));
-    // neutron-flux glow, tightened to the barrel extent
-    svgKids.push(R.fluxglow = h('rect', { x: barrelL - 30, y: 120, width: (barrelR - barrelL) + 60, height: 375, rx: 44, fill: gFlux.paint, opacity: 0.04 }));
-    svgKids.push(h('rect', { x: barrelL, y: 150, width: barrelR - barrelL, height: 315, rx: 14, fill: '#0a161f', stroke: '#223543', strokeWidth: 1.2 }));
-    // thermal glow behind core
-    svgKids.push(R.glowr = h('rect', { x: coreL - 26, y: coreTop - 30, width: coreW + 52, height: coreH + 60, rx: 30, fill: gTherm.paint }));
+    // vessel wall and head in section, and the cavity
+    svgKids.push(h('path', { d: 'M138,170 L138,538 A142 64 0 0 0 422,538 L422,170 Z M140,150 A140 90 0 0 1 420,150 Z', fill: CUT, stroke: CUTHI, strokeWidth: 1.8 }));
+    svgKids.push(h('path', { d: innerD, fill: INNER, stroke: EDGE, strokeWidth: 2 }));
+    /* downcomer + lower plenum + cold-leg inlet: one continuous water body. FLAT cold-leg colour, no depth shading
+     * *(OWNER DIRECTIVE, 2026-08-04: "the cold side of the reactor should not show a gradient. currently its darker
+     * on the bottom.")*, #350 item 22: it is the same water, and a temperature-coded board must not spend its colour
+     * scale on depth. */
+    var bodyD = 'M152,240 L152,536 A128 54 0 0 0 408,536 L408,306 L424,306 L424,284 L408,284 L408,240 L383,240 L383,472 L177,472 L177,240 Z';
+    /* under the water: steam where the vessel is drained, then froth over whatever part of that the mixture reaches */
+    svgKids.push(R.bodyTint = h('path', { d: bodyD.replace('M152,240', 'M152,157').replace('L408,240 L383,240', 'L408,157 L383,157').replace('L177,240', 'L177,157'), fill: '#aab4ba', opacity: 0.5, display: 'none' }));
+    svgKids.push(R.bodyFroth = h('g', { clipPath: 'url(#' + gid + 'BodyFrothClip)', display: 'none' },
+      h('path', { d: bodyD, fill: FROTH }), h('g', { clipPath: 'url(#' + ids.inner + ')' }, foamField(10, 156, 248, 486, 100, 3))));
+    svgKids.push(R.body = h('path', { clipPath: 'url(#' + gid + 'BodyClip)', d: bodyD }));
+    // the downcomer streaks (filled by rebuildConns), under the water body's clip so none runs through a drained downcomer
+    var streaksG = h('g');
+    svgKids.push(h('g', { clipPath: 'url(#' + gid + 'BodyClip)' }, streaksG));
+    // lower internals: support columns and the flow-distribution plate
+    svgKids.push(h('g', { clipPath: 'url(#' + ids.inner + ')' },
+      [206, 243, 280, 317, 354].map(function (x) { return box(x - 4, 476, 8, 34, '#3f525f'); }),
+      h('path', { d: 'M186,508 Q280,532 374,508 L374,516 Q280,541 186,516 Z', fill: '#54697a', stroke: EDGE, strokeWidth: 1.2 })));
     // hot reservoir above the core
-    svgKids.push(R.hotresSteam = h('rect', { x: barrelL + 6, y: hotresFullTop, width: barrelR - barrelL - 12, height: hotresFullH, rx: 10, fill: '#d7e0e5', opacity: 0.16 }));
-    svgKids.push(R.hotres = h('rect', { x: barrelL + 6, y: hotresFullTop, width: barrelR - barrelL - 12, height: hotresFullH, rx: 10, stroke: '#3a2320', strokeWidth: 1 }));
-    // downcomer + lower plenum: one continuous water body (evenodd cut removes the barrel footprint)
-    var bodyD = 'M155,244 L155,538 A125 50 0 0 0 405,538 L405,244 Z M177,244 L177,465 Q177,471 183,471 L377,471 Q383,471 383,465 L383,244 Z';
-    svgKids.push(h('path', { fillRule: 'evenodd', fill: 'url(#' + ids.pool + ')', clipPath: 'url(#' + gid + 'BodyClip)', d: bodyD }));
-    /* above the solid-water surface in the downcomer: froth (pale) when the pumps are pushing a mixture, steam (grey) otherwise */
-    svgKids.push(R.bodyTint = h('path', { fillRule: 'evenodd', clipPath: 'url(#' + gid + 'BodyTopClip)', d: bodyD, fill: '#cfeaf0', opacity: 0.4, display: 'none' }));
-    // outer casing liner, broken only at the cold-leg inlet on the right
-    svgKids.push(h('path', { d: 'M152,240 L152,539 A128 51 0 0 0 408,539 L408,309 M408,281 L408,240', fill: 'none', stroke: '#2c3f4c', strokeWidth: 5, strokeLinecap: 'round', strokeLinejoin: 'round' }));
-    // inner (core-barrel) walls, ending at the lower support plate
-    function barrelWall(xc) {
-      return h('g', null,
-        h('rect', { x: xc - 2.5, y: dcTop - 3, width: 5, height: 460 - (dcTop - 3), rx: 2.5, fill: '#2c3f4c', stroke: '#46596a', strokeWidth: 0.9 }),
-        h('line', { x1: xc - 0.6, y1: dcTop, x2: xc - 0.6, y2: 456, stroke: '#5a7183', strokeWidth: 0.8, opacity: 0.7 }));
-    }
-    svgKids.push(h('g', null, barrelWall(180), barrelWall(380)));
-    // hot-side casing framing the upper plenum, with the hot-leg opening on the right
-    var hotTop = barrelTop + 4, hotBot = dcTop - 3;
-    function hotSeg(xc, y0, y1) {
-      return h('g', null,
-        h('rect', { x: xc - 2.5, y: y0, width: 5, height: y1 - y0, rx: 2.5, fill: '#2c3f4c', stroke: '#46596a', strokeWidth: 0.9 }),
-        h('line', { x1: xc - 0.6, y1: y0 + 3, x2: xc - 0.6, y2: y1 - 3, stroke: '#5a7183', strokeWidth: 0.8, opacity: 0.7 }));
-    }
-    svgKids.push(h('g', null,
-      hotSeg(180, hotTop, hotBot),
-      hotSeg(380, hotTop, legGapTop),
-      hotSeg(380, legGapBot, hotBot),
-      h('rect', { x: 377, y: legGapTop - 3, width: 22, height: 4, rx: 1.5, fill: '#39505f' }),
-      h('rect', { x: 377, y: legGapBot - 1, width: 22, height: 4, rx: 1.5, fill: '#39505f' }),
-      h('rect', { x: 176, y: barrelTop - 3, width: 208, height: 8, rx: 4, fill: '#2c3f4c', stroke: '#46596a', strokeWidth: 0.9 })));
-    // hot-leg throat: carries the hot-side coolant color out to the flange face
-    svgKids.push(R.hotThroat = h('rect', { 'data-role': 'hot-outlet', x: 380, y: legGapTop, width: 42, height: legGapBot - legGapTop, stroke: '#3a2320', strokeWidth: 1 }));
-    // downcomer channel caps
-    svgKids.push(h('g', null,
-      h('rect', { x: 149, y: 239, width: 35, height: 6, rx: 2.5, fill: '#2c3f4c', stroke: '#46596a', strokeWidth: 0.9 }),
-      h('rect', { x: 377, y: 239, width: 35, height: 6, rx: 2.5, fill: '#2c3f4c', stroke: '#46596a', strokeWidth: 0.9 })));
-    // core plates: upper plate + lower support plate
-    /* the upper plate is drawn AFTER the core water (see the flow holes below), so the upflow can reach the plenum */
-    svgKids.push(h('rect', { x: 177, y: 456, width: 206, height: 15, rx: 4, fill: '#2c3f4c', stroke: '#46596a', strokeWidth: 0.9 }));
-    svgKids.push(h('rect', { x: coreL, y: coreTop, width: coreW, height: coreH, fill: '#07121a' }));
+    svgKids.push(R.hotresSteam = h('rect', { x: coreL, y: hotresFullTop, width: coreW, height: hotresFullH, fill: '#d7e0e5', opacity: 0.16, shapeRendering: 'crispEdges' }));
+    svgKids.push(R.hotres = h('rect', { 'data-role': 'rv-plenum', x: coreL, y: hotresFullTop, width: coreW, height: hotresFullH }));
     // core steam space (visible as inventory drains below 50%)
-    svgKids.push(R.coreSteam = h('g', { clipPath: 'url(#' + ids.coreClip + ')' },
-      R.coreSteamRect = h('rect', { x: coreL, y: 276, width: coreW, height: 180, fill: '#d7e0e5', opacity: 0.14 })));
-    /* FROTH (owner 2026-11-13: "the reactor vessel does not show steam inside it"). Pumps turning with a mostly-void core is a
-     * two-phase MIXTURE, not water: it is drawn paler and foamed, over the part of the core above the solid-water surface
-     * (applyInventory sizes it), so a vessel at 26 % inventory cannot read as full. Drawn BEFORE the rods, the heat glow, the
-     * debris and the corium (all added below), so none of the damage art is ever under it. */
-    var foam = [];
-    for (var fi = 0; fi < 26; fi++) {
-      /* FILLED AND RISING (2026-11-13, live capture): hollow 0.7 rings on a 0.55 wash read as the same grey as the steam
-       * space after the pumps stop, so the one visual change idea 4 turns on was invisible. */
-      foam.push(h('circle', { cx: coreL + 8 + ((fi * 47 + (fi % 4) * 19) % (coreW - 16)), cy: coreTop + 6 + ((fi * 29) % (coreH - 12)),
-        r: (2.4 + (fi % 4) * 1.5).toFixed(1), fill: '#ffffff', opacity: 0.9, class: 'rv-froth-b',
-        style: 'animation:' + (fi % 3 === 0 ? 'bubbleRiseS' : (fi % 3 === 1 ? 'bubbleRiseM' : 'bubbleRiseL')) + ' ' + (1.1 + (fi % 5) * 0.22).toFixed(2) + 's linear ' + (-(fi % 7) * 0.19).toFixed(2) + 's infinite' }));
-    }
-    svgKids.push(R.froth = h('g', { clipPath: 'url(#' + ids.coreClip + ')', 'data-rv-froth': '1', display: 'none' },
-      R.frothRect = h('rect', { x: coreL, y: coreTop, width: coreW, height: coreH, fill: '#bdf2e2', opacity: 0.86 }), foam));
-    // core channel water + upflow, clipped to the (dynamic) core pool level
-    R.wideflow = h('line', {
-      x1: cx, y1: poolBot, x2: cx, y2: poolTop, stroke: 'url(#' + ids.cdash + ')', strokeWidth: coreW,
-      strokeLinecap: 'butt', strokeDasharray: '15 9', opacity: 0.94,
-      // .flowwide from the source, applied inline (dasharray 15 9 + flowmove 1.5s)
-      style: { animation: 'flowmove 1.5s linear infinite' }
+    svgKids.push(R.coreSteam = R.coreSteamRect = h('rect', { x: coreL, y: coreTop, width: coreW, height: poolBot - coreTop, fill: '#d7e0e5', opacity: 0.14, shapeRendering: 'crispEdges' }));
+    /* FROTH (owner 2026-11-13: "the reactor vessel does not show steam inside it"; 2026-12-22: "We could add a froth layer."):
+     * boiling mixture, paler than water and foamed, from the water's surface to the top of the mixture. The rods it reaches are
+     * wet; the length standing above it is in steam. Drawn BEFORE the rods, the heat glow, the debris and the corium (all added
+     * below), so none of the damage art is ever under it. */
+    svgKids.push(R.froth = h('g', { clipPath: 'url(#' + gid + 'FrothClip)', 'data-rv-froth': '1', display: 'none' },
+      h('rect', { x: coreL, y: hotresFullTop, width: coreW, height: poolBot - hotresFullTop, fill: FROTH }), foamField(28, coreL, coreW, hotresFullTop, poolBot - hotresFullTop + 90, 0)));
+    // core channel water, clipped to the (dynamic) core pool level
+    // the upflow between the bundles, one path per rod, in ctrlXs order (dash period 24, the keyframe's own travel)
+    R.upflow = ctrlXs.map(function (x) {
+      return h('path', { 'data-role': 'rv-upflow',
+        d: 'M' + x + ',' + (poolBot - 12) + ' V' + (poolTop + 3),
+        fill: 'none', stroke: 'url(#' + ids.cdash + ')', style: { animation: 'flowmove 1.5s linear infinite' }
+      });
     });
     svgKids.push(h('g', { clipPath: 'url(#' + ids.poolClip + ')' },
-      h('rect', { x: coreL, y: poolTop, width: coreW, height: poolH, fill: 'url(#' + ids.cflow + ')', opacity: 0.45 }),
-      h('line', { x1: cx, y1: poolBot, x2: cx, y2: poolTop, stroke: 'url(#' + ids.cflow + ')', strokeWidth: coreW, strokeLinecap: 'butt', opacity: 0.78 })));
-    /* #809 item 5 (owner playtest 2026-09-27): the core-bottom flow-channel blocks, one per
-     * rod — see floorTop/floorBot up top. Drawn OVER the base water wash above (so they read
-     * as solid casing-colored structure rather than washing out under the tint — measured:
-     * at .78 opacity the wash left only 22% of a block painted BEFORE it) but BEFORE the
-     * animated upflow dashes (R.wideflow, next), which still pass in front through their own
-     * dash gaps — "must not cover... the water animation's moving parts". NOT wrapped in the
-     * poolClip group: this is STRUCTURE, and it does not empty when the water does (the clip
-     * shrinks from the top on falling inventory, coreBot..poolBot is always its bottom edge —
-     * but a drained core should still show the metal, not have it vanish with the water). */
+      h('rect', { x: coreL, y: poolTop, width: coreW, height: poolH, fill: 'url(#' + ids.cflow + ')' })));
+    // core barrel, open on the right for the hot leg, its top plate, and the lower support plate with its flow holes
     svgKids.push(h('g', null,
-      fuelXs.concat(ctrlXs).map(function (x) {
-        return h('rect', { x: x - 7, y: floorTop, width: 14, height: floorH, rx: 2, fill: '#2c3f4c', stroke: '#46596a', strokeWidth: 0.8 });
-      })));
-    svgKids.push(h('g', { clipPath: 'url(#' + ids.poolClip + ')' }, R.wideflow));
-    /* UPPER CORE PLATE WITH FLOW HOLES (#825): solid over each rod's footprint and at the barrel edges, open in the 7 px
-     * gap between neighbouring rods, so the animated upflow visibly passes through into the hot plenum water above. */
-    (function () {
-      var xs = fuelXs.concat(ctrlXs).sort(function (a, b) { return a - b; }), x0 = barrelL + 4, x1 = barrelR - 4;
-      var plate = [[x0, xs[0] - 7]];
-      xs.forEach(function (x) { plate.push([x - 7, x + 7]); });
-      plate.push([xs[xs.length - 1] + 7, x1]);
-      svgKids.push(h('g', null, plate.map(function (r, i) {
-        return h('rect', { key: 'plate' + i, x: r[0], y: plateTop, width: Math.max(0, r[1] - r[0]), height: 7, rx: 2, fill: '#2b3d4a' });
-      })));
-    }());
-    // fuel rods (fuelXs is the module-level array, above)
-    svgKids.push(R.fuelglow = h('rect', { x: coreL - 24, y: coreTop - 26, width: coreW + 48, height: coreH + 52, rx: 28, fill: gFuel.paint }));
+      box(176, 152, 7, 322, PLATE, 1.2, 1.5), box(377, 152, 7, 48, PLATE, 1.2, 1.5), box(377, 229, 7, 245, PLATE, 1.2, 1.5),
+      box(172, 146, 216, 9, PLATE, 1.2, 2), box(177, plateY, 206, plateH, PLATE, 1.2, 1.5)));
+    svgKids.push(R.plateHoles = h('g', null, fuelXs.concat(ctrlXs).map(function (x) { return h('rect', { x: x - 4, y: plateY + 1.5, width: 8, height: plateH - 3 }); })));
+    // hot-leg throat: carries the hot-side coolant color out to the flange face; then the nozzles' cut walls
+    svgKids.push(R.hotThroat = h('rect', { 'data-role': 'hot-outlet', x: 377, y: legGapTop, width: 46, height: legGapBot - legGapTop }));
+    svgKids.push(R.coldThroat = h('rect', { 'data-role': 'cold-inlet', x: 408, y: 284, width: 16, height: 22 }));
+    var hotNz = RD.BoardH.nozzle(h, env.StdPipe, K, R.hotThroat, 12), coldNz = RD.BoardH.nozzle(h, env.StdPipe, K, R.coldThroat, 12);
+    svgKids.push(hotNz.g, coldNz.g);
+    svgKids.push(h('path', { fill: CUT, stroke: EDGE, strokeWidth: 1.2,
+      d: 'M409,190 L423,200 V203 H382 V199 H409 Z M409,239 L423,229 V226 H382 V230 H409 Z M409,271 L423,281 V284 H408 Z M409,319 L423,309 V306 H408 Z' }));
     /* CORE DAMAGE, behind the rods: the overheat halo, then (in front, below) the debris bed and the pool */
     svgKids.push(R.meltGlow = h('rect', { 'class': 'rv-core-pulse', x: coreL - 30, y: coreTop - 30, width: coreW + 60, height: coreH + 70, rx: 30,
       fill: gMelt.paint, opacity: 0, display: 'none', style: { pointerEvents: 'none' } }));
-    R.fuelRods = fuelXs.map(function (x) {
-      return h('rect', { x: x - 7, y: coreTop, width: 14, height: coreH, rx: 3, fill: 'url(#' + ids.fuel + ')', strokeWidth: 0.6 });
+    /* FIVE BUNDLES OF THREE PINS. R.intact holds what a damaged core no longer has (straight pins, top nozzles, upper
+     * grids); R.bent is drawn in its place once the fuel has lost its shape. The lowest grid and the bottom nozzles stay until it melts. */
+    var pins = [];
+    fuelXs.forEach(function (x, b) { PIN_DX.forEach(function (dx, k) { pins.push({ x: x + dx, b: b, k: k }); }); });
+    function grids(ys, y0) {
+      return fuelXs.map(function (x) {
+        return ys.map(function (y) { return h('rect', { x: x - 12.5, y: y, width: 25, height: 5, rx: 0.8, fill: '#a9b9c4', stroke: '#22303a', strokeWidth: 0.8 }); })
+          .concat([box(x - 12.5, y0, 25, 8, STEEL, 1, 1.5)]);
+      });
+    }
+    R.intact = h('g', null, pins.map(function (q) {
+      return h('rect', { 'data-role': 'fuel-pin', x: q.x - PIN_W / 2, y: pinTop, width: PIN_W, height: pinH, rx: 2, fill: 'url(#' + ids.fuel + ')' });
+    }), grids([300, 338, 376], coreTop - 3));
+    R.bentRods = pins.map(function () {   // drawn in a pin's place once it has lost its shape
+      return h('path', { 'data-role': 'bent-rod', fill: 'url(#' + ids.fuel + ')', strokeLinejoin: 'round', display: 'none' });
     });
-    R.bentRods = fuelXs.map(function () {   // drawn in a rod's place once it has lost its shape
-      return h('path', { 'data-role': 'bent-rod', fill: 'url(#' + ids.fuel + ')', strokeWidth: 0.6, strokeLinejoin: 'round', display: 'none' });
-    });
-    svgKids.push(h('g', null, R.fuelRods, R.bentRods));
+    svgKids.push(R.fuelG = h('g', { strokeWidth: 0.7 }, R.intact, R.bentRods, R.foot = h('g', null, grids([414], 450))));
+    svgKids.push(h('g', { clipPath: 'url(#' + ids.poolClip + ')' }, R.upflow));
     /* the debris bed on the lower core plate and the molten pool in the lower plenum, drawn OVER the rods' feet */
     svgKids.push(R.debris = h('path', { 'class': 'rv-core-pulse', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
-    svgKids.push(R.corium = h('ellipse', { 'class': 'rv-core-pulse', cx: cx, cy: 549, rx: 0, ry: 0, fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
+    svgKids.push(R.corium = h('path', { 'class': 'rv-core-pulse', 'data-role': 'corium', d: 'M165.3,560 Q222,552 280,557 T394.7,560 A128 54 0 0 1 165.3,560 Z', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
     // ---- standardized connectors + uniform circulation flow ----
     // Drawn inside a scale(1/s) group with coordinates pre-multiplied by s, so every
     // diameter/dash renders at constant canvas px (watchScale pattern from the source).
     var connsG = h('g');
     svgKids.push(connsG);
+    // closure flange and studs
+    svgKids.push(h('g', null, box(124, 146, 312, 11, STEEL2, 1.4, 2), box(124, 159, 312, 12, '#4b606f', 1.4, 2),
+      [133, 427].map(function (x) { return [box(x - 3.5, 128, 7, 52, '#a7b8c3', 1.2, 1), box(x - 7, 134, 14, 9, STEEL, 1.2, 1.5), box(x - 7, 172, 14, 7, STEEL, 1.2, 1.5)]; })));
     // data-port markers (hot-out / cold-in) — positions and attrs verbatim
     svgKids.push(h('circle', { cx: 422, cy: 214, r: 0.75, fill: 'none', 'data-port': 'hot-out', 'data-fluid': 'hotLeg', 'data-dir': 'right', 'data-size': 'large', 'data-out': '1' }));
     svgKids.push(h('circle', { cx: 422, cy: 295, r: 0.75, fill: 'none', 'data-port': 'cold-in', 'data-fluid': 'coldLeg', 'data-dir': 'right', 'data-size': 'large', 'data-out': '0' }));
@@ -376,21 +328,23 @@
     svgKids.push(bankB.el);
     // boiling bubbles, clipped to core water (children rebuilt when boil changes)
     svgKids.push(R.bubbleG = h('g', { clipPath: 'url(#' + ids.poolClip + ')' }));
-    // ---- CHERENKOV RADIANCE (overlay, on top of the core art) ----
-    // FISSION RATE sets the intensity, not transient reactivity: at zero power there is no
-    // glow at all, and it grows and widens toward rated power. `cherenkov` is a gain on top.
-    // Two nested groups on purpose: the breathing keyframes animate opacity, so they must sit
-    // on the INNER group — on the outer one they would overwrite the intensity opacity and
-    // the gain would collapse to on/off. Nested, the two opacities multiply.
+    /* the water line while the vessel is short of full, over the bundles, the rods and the bubbles: the fuel in front of
+     * the pool would otherwise hide where the water stands. applyInventory moves it. */
+    /* CHERENKOV RADIANCE, over the core and out past the casing: a glow, not blue water *(OWNER, 2026-12-22, on a version kept
+     * inside the gaps: "I prefer the old blue glow ... It doesn't really look like a blue glow.")*. FISSION RATE sets the
+     * intensity, not transient reactivity: no glow at zero power, growing and widening toward rated power; `cherenkov` is a gain
+     * on top. Two nested groups on purpose: the breathing keyframes animate opacity, so they sit on the INNER one, or they
+     * would overwrite the intensity. */
     R.cherHeart = h('ellipse', { cx: cx, cy: 365, fill: 'url(#' + ids.cherCore + ')' });
     R.cherHalo = h('ellipse', { cx: cx, cy: 365, fill: 'url(#' + ids.cher + ')' });
     R.cherWash = h('ellipse', { cx: cx, cy: 365, fill: 'url(#' + ids.cher + ')', opacity: 0.42 });
-    R.cherG = h('g', { style: { mixBlendMode: 'screen', pointerEvents: 'none' } },
+    R.cherG = h('g', { 'data-role': 'rv-cherenkov', style: { mixBlendMode: 'screen', pointerEvents: 'none' } },
       h('g', { style: { animation: 'cherBreathe 4.2s ease-in-out infinite' } },
         R.cherWash,      // widest, faintest wash — carries the light sideways past the casing
         R.cherHalo,      // main lens, laid width-wise across the core
         R.cherHeart));   // bright heart, same aspect so it never reads as a circle
     svgKids.push(R.cherG);
+    svgKids.push(h('g', { clipPath: 'url(#' + ids.inner + ')' }, R.surf = h('line', { 'data-role': 'rv-surface', x1: coreL, x2: coreR, stroke: '#d6f7ea', strokeWidth: 2.6, display: 'none' })));
 
     // compact (vessel-only) frame from the source (showControls:false path)
     var svg = h('svg', { viewBox: '100 -110 362 715', width: '100%', height: '100%', style: { overflow: 'visible' } }, svgKids);
@@ -403,11 +357,22 @@
     }
 
     function applyRods(force) {
-      if (force || last.regFrac !== st.regFrac) { last.regFrac = st.regFrac; bankA.setW(st.regFrac); }
-      if (force || last.shutFrac !== st.shutFrac) { last.shutFrac = st.shutFrac; bankB.setW(st.shutFrac); }
+      if (force || last.regFrac !== st.regFrac) { last.regFrac = st.regFrac; var a = leadFrac(st.regFrac), b = followFrac(st.regFrac); bankA.setW(a, b); streaks(0, a < 0.15); streaks(2, b < 0.15); }
+      if (force || last.shutFrac !== st.shutFrac) { last.shutFrac = st.shutFrac; bankB.setW(st.shutFrac, st.shutFrac); streaks(1, st.shutFrac < 0.15); streaks(3, st.shutFrac < 0.15); }
+    }
+    /* An inserted absorber stands in the middle of the channel and would hide the 5 px streaks, so a rod within 15 % of
+     * the bottom gets streaks the width of the channel, seen on both sides of it. Higher than that, the 5 px streaks show below
+     * its foot, where the wide ones would read as blocks. Written only when it crosses. */
+    var wide = [];
+    function streaks(i, w) {
+      if (wide[i] === w) return;
+      wide[i] = w;
+      R.upflow[i].setAttribute('stroke-width', w ? '15' : '5');
+      R.upflow[i].setAttribute('stroke-linecap', w ? 'butt' : 'round');
+      R.upflow[i].setAttribute('stroke-dasharray', w ? '14 10' : '10 14');
     }
 
-    // Fuel rods + glows track POWER (heat being generated / Cherenkov). The coolant water
+    // Fuel rods + the Cherenkov light track POWER (heat being generated). The coolant water
     // color tracks TEMPERATURE (see applyFluidTemp) — the fuel glowing hot in a hot-but-
     // low-power state, or a cool pool at power, is exactly the intended reading.
     function applyColors(force) {
@@ -415,9 +380,6 @@
       if (!force && last.power === st.power && last.glow === st.glow && last.heat === heat) return;
       last.power = st.power; last.glow = st.glow; last.heat = heat;
       var p = st.power, glowOn = st.glow;
-      var COOL = [44, 88, 152], HOT = [176, 56, 34];
-      var cTopA = mixArr(COOL, HOT, p * 1.05);
-      var cTop = rgbStr(cTopA);   // hot-side power tone — only the thermal glow behind the core uses it now
       var fuelBrown = [61, 38, 22], fuelOrange = [255, 140, 26], fuelYellow = [255, 226, 90], fuelWhite = [255, 255, 255];
       var fuelBaseArr;
       if (p <= 1) fuelBaseArr = mixArr(fuelBrown, fuelOrange, p);
@@ -429,30 +391,17 @@
         var hot = heat < 0.5 ? mixArr([150, 34, 22], [255, 122, 30], heat / 0.5) : mixArr([255, 122, 30], [255, 240, 190], (heat - 0.5) / 0.5);
         fuelBaseArr = mixArr(fuelBaseArr, hot, Math.min(1, 0.35 + heat * 1.3));
       }
-      var fuelBase = rgbStr(fuelBaseArr);
-      var fuelGlowOpacity = clamp((p - 0.03) / 0.5, 0, 1);
       var fuelEdge = rgbStr(mixArr(fuelBaseArr, [0, 0, 0], 0.48));
       var fuelMid = rgbStr(mixArr(fuelBaseArr, [255, 226, 175], Math.min(0.55, 0.1 + p * 0.5)));
       R.fuel0.setAttribute('stop-color', fuelEdge);
       R.fuel1.setAttribute('stop-color', fuelMid);
       R.fuel2.setAttribute('stop-color', fuelEdge);
-      R.fuelRods.concat(R.bentRods).forEach(function (r) { r.setAttribute('stroke', fuelEdge); });
-      // glow prop = master enable for Cherenkov/thermal glows (learning mode);
-      // the source gated only the thermal glow — here it also gates the flux and
-      // fuel halos per the board's glow semantics.
-      R.fluxglow.setAttribute('opacity', String(Math.min(0.58, 0.04 + p * 0.58)));
-      show(R.fluxglow, glowOn);
-      gTherm.setColor(cTop);
-      R.glowr.setAttribute('opacity', String(Math.min(0.42, p * 0.5)));
-      show(R.glowr, glowOn && p > 0.02);
-      gFuel.setColor(fuelBase);
-      R.fuelglow.setAttribute('opacity', String(fuelGlowOpacity * 0.28));
-      show(R.fuelglow, glowOn && fuelGlowOpacity > 0.01);
+      R.fuelG.setAttribute('stroke', fuelEdge);
       applyCherenkov(p, glowOn);
     }
 
     // Cherenkov intensity AND size both track fission rate, so the glow grows out of the core
-    // as power comes up rather than switching on. Gated by `glow` with the other halos.
+    // as power comes up rather than switching on. Gated by `glow`.
     function applyCherenkov(p, glowOn) {
       var pf = clamp(p, 0, 1);
       var amt = (clamp(st.cherenkov, 0, 100) / 100) * pf;
@@ -472,8 +421,8 @@
     // Downcomer + lower plenum pool = cold-leg temp (Tcold); the core channel upflow runs
     // Tcold (inlet, bottom) → Thot (core exit, top); the hot reservoir / hot-leg throat = Thot.
     function applyFluidTemp(force) {
-      if (!force && last.throatSteam === st.steamHead && Math.abs(last.tcold - st.tcold) < 0.5 && Math.abs(last.thot - st.thot) < 0.5) return;
-      last.tcold = st.tcold; last.thot = st.thot; last.throatSteam = st.steamHead;
+      if (!force && last.throatVoid === st.hotVoid && Math.abs(last.tcold - st.tcold) < 0.5 && Math.abs(last.thot - st.thot) < 0.5) return;
+      last.tcold = st.tcold; last.thot = st.thot; last.throatVoid = st.hotVoid;
       var cold = env.StdPipe.phaseTempColor('water', st.tcold);
       var hot = env.StdPipe.phaseTempColor('water', st.thot);
       var mid = env.StdPipe.phaseTempColor('water', (st.tcold + st.thot) / 2);
@@ -486,20 +435,14 @@
       R.cdash0.setAttribute('stop-color', cold.flow);
       R.cdash1.setAttribute('stop-color', mid.flow);
       R.cdash2.setAttribute('stop-color', hot.flow);
-      // Downcomer + lower plenum: cold-leg water, FLAT *(OWNER DIRECTIVE, 2026-08-04: "the
-      // cold side of the reactor should not show a gradient. currently its darker on the
-      // bottom.")*, #350 item 22. The bottom stop used to be the dark `bore`, which shaded
-      // the plenum as though the water down there were colder — it is the same water, and a
-      // temperature-coded board must not spend its colour scale on depth. All three stops
-      // are one colour now; the gradient element stays so the three refs keep working.
-      R.pool0.setAttribute('stop-color', cold.bore);
-      R.pool1.setAttribute('stop-color', cold.bore);
-      R.pool2.setAttribute('stop-color', cold.bore);
+      R.body.setAttribute('fill', cold.bore);
+      R.plateHoles.setAttribute('fill', cold.flow);
       // hot reservoir above the core + hot-leg throat: hot-leg water
       R.hotres.setAttribute('fill', hot.bore);
-      /* the outlet is the start of the hot-leg pipe, so it shows what that pipe shows: the same void latch
-       * (`steamHead`) and the pipes' one fixed steam tone. It was painted as water whatever was in it. */
-      R.hotThroat.setAttribute('fill', st.steamHead ? env.StdPipe.phaseTempColor('steam', STEAM_PIPE_C).bore : hot.bore);
+      /* the outlet and the inlet are the ends of the leg pipes, so with pipes on them they are painted from the pipes (nozzles);
+       * on a bare mount the outlet takes the hot leg's steam fraction itself */
+      if (!hotNz.joined()) R.hotThroat.setAttribute('fill', env.StdPipe.fluidAt('water', st.thot, st.hotVoid).bore);
+      if (!coldNz.joined()) R.coldThroat.setAttribute('fill', cold.bore);
       // Downcomer circulation streaks — item 12. These were a hard-coded '#7fb0dd', the one
       // water surface on the whole board that did NOT track temperature, so the cold leg read
       // pale blue whether the plant was at 68 F or 550 F while the pipe feeding it swept the
@@ -508,39 +451,56 @@
     }
 
     function applyInventory(force) {
-      if (!force && last.coreInv === st.coreInv && last.froth === st.froth && last.steamHead === st.steamHead) return;
-      last.coreInv = st.coreInv; last.froth = st.froth; last.steamHead = st.steamHead;
+      if (!force && last.coreInv === st.coreInv && last.hotVoid === st.hotVoid && last.lpVoid === st.lpVoid &&
+          last.dcVoid === st.dcVoid && last.coreVoid === st.coreVoid && last.headVoid === st.headVoid) return;
+      last.coreInv = st.coreInv; last.hotVoid = st.hotVoid;
+      last.lpVoid = st.lpVoid; last.dcVoid = st.dcVoid; last.coreVoid = st.coreVoid; last.headVoid = st.headVoid;
       var inv = clamp(st.coreInv, 0, 100) / 100;
-      var hotresFrac = inv <= 0.5 ? 0 : (inv - 0.5) / 0.5;
-      var corePoolFrac = inv >= 0.5 ? 1 : inv / 0.5;
-      var hotresH = hotresFullH * hotresFrac;
-      show(R.hotresSteam, hotresFrac < 0.999);
-      show(R.hotres, hotresH > 0.5);
-      R.hotres.setAttribute('y', String(hotresFullBot - hotresH));
-      R.hotres.setAttribute('height', String(hotresH));
-      R.hotres.setAttribute('rx', String(Math.min(10, hotresH / 2)));
-      show(R.coreSteam, corePoolFrac < 0.999);
-      R.poolClipRect.setAttribute('y', String(poolBot - poolH * corePoolFrac));
-      R.poolClipRect.setAttribute('height', String(poolH * corePoolFrac));
-      /* the three states of the space above the solid water: steam (grey, the pipes' steam language), froth (pale, foamed),
-       * or nothing special. `steamHead` is the hot-leg void latch the pipes share; `froth` is pumps-turning + core void. */
-      var waterY = poolBot - poolH * corePoolFrac;          /* solid-water surface, canvas y */
-      var bodyY = corePoolFrac >= 0.999 ? 240 : Math.max(240, Math.min(590, waterY));
-      R.bodyClipRect.setAttribute('y', String(bodyY));
-      R.bodyClipRect.setAttribute('height', String(590 - bodyY));
-      R.bodyTopClipRect.setAttribute('height', String(Math.max(0, bodyY - 240)));
-      show(R.bodyTint, bodyY > 244 && (!!st.froth || !!st.steamHead));
-      R.bodyTint.setAttribute('fill', st.froth ? '#bdf2e2' : '#aab4ba');
-      R.bodyTint.setAttribute('opacity', st.froth ? '0.7' : '0.5');
-      var surfY = Math.max(coreTop, Math.min(coreBot, waterY));
-      var frothH = coreBot - coreTop - (coreBot - surfY);
-      show(R.froth, !!st.froth && frothH > 2);
-      R.frothRect.setAttribute('height', String(Math.max(0, frothH)));
-      var steamy = !!st.steamHead && !st.froth;
-      R.coreSteamRect.setAttribute('fill', steamy ? '#aab4ba' : '#d7e0e5');
-      R.coreSteamRect.setAttribute('opacity', steamy ? '0.5' : '0.14');
-      R.hotresSteam.setAttribute('fill', st.steamHead ? '#aab4ba' : '#d7e0e5');
-      R.hotresSteam.setAttribute('opacity', st.steamHead ? '0.5' : '0.16');
+      var plenum = inv <= 0.5 ? 0 : (inv - 0.5) / 0.5, pool = inv >= 0.5 ? 1 : inv / 0.5;
+      /* THE TOP OF THE MIXTURE. Over the fuel it is the published uncovery and nothing else; as the last DRAIN of the fuel's
+       * length clears, it runs on down to the water in the lower plenum, so one surface leaves the core and empties the head. */
+      var topY = pool < 0.999 ? pinBot - pinH * pool : pinTop - plenumH * plenum;
+      var k = st.lpVoid == null ? null : stack(st.lpVoid, st.dcVoid, st.coreVoid, st.headVoid), DRAIN = 0.04;
+      if (k && pool < DRAIN) topY += (1 - pool / DRAIN) * (Math.max(pinBot, k.yIn) - pinBot);
+      /* the water never stands above the level the rods see, inside the barrel; the downcomer may (that head is what refills the core) */
+      var yIn = k ? Math.max(topY, k.yIn) : topY, yDc = k ? k.yDc : Math.max(dcTop, topY), dry = !!k && k.fill <= 0;
+      topY = Math.round(topY * 4) / 4; yIn = Math.round(yIn * 4) / 4; yDc = Math.round(yDc * 4) / 4;
+      if (yIn - topY < FROTH_MIN) yIn = topY;
+      var body = k ? Math.round(k.body * 10) / 10 : 1;
+      var key = topY + '|' + yIn + '|' + yDc + '|' + dry + '|' + body + '|' + st.hotVoid;
+      if (!force && last.invKey === key) return;
+      last.invKey = key;
+      show(R.hotresSteam, topY > hotresFullTop + 0.1);
+      show(R.hotres, yIn < pinTop - 0.5);
+      R.hotres.setAttribute('y', String(yIn));
+      R.hotres.setAttribute('height', String(Math.max(0, pinTop - yIn)));
+      var poolY = clamp(yIn, poolTop, poolBot);
+      show(R.coreSteam, topY > coreTop);
+      R.poolClipRect.setAttribute('y', String(poolY));
+      R.poolClipRect.setAttribute('height', String(poolBot - poolY));
+      var frothBot = Math.min(yIn, poolBot);
+      show(R.froth, frothBot - topY > 0);
+      R.frothClipRect.setAttribute('y', String(topY));
+      R.frothClipRect.setAttribute('height', String(Math.max(0, frothBot - topY)));
+      R.bodyClipRect.setAttribute('y', String(yDc));
+      R.bodyClipRect.setAttribute('height', String(headBot - yDc));
+      /* the downcomer and the lower plenum froth only up to the core's own top of mixture */
+      var bf = Math.max(dcTop, topY), bodyFroth = yDc - bf >= FROTH_MIN && yIn > topY;
+      R.froth.setAttribute('opacity', String(body)); R.bodyFroth.setAttribute('opacity', String(body));
+      show(R.bodyFroth, bodyFroth);
+      R.bodyFrothRect.setAttribute('y', String(bf));
+      R.bodyFrothRect.setAttribute('height', String(Math.max(0, yDc - bf)));
+      /* the steam above the water takes the leg pipes' grey by the same curve the pipes do (std_pipe steamShare), not at a switch */
+      var gs = env.StdPipe.steamShare(st.hotVoid), gc = rgbStr(mixArr(hexArr('#d7e0e5'), hexArr('#aab4ba'), gs));
+      show(R.bodyTint, gs > 0.01 && yDc > dcTop + 4); R.bodyTint.setAttribute('opacity', (0.5 * gs).toFixed(3));
+      show(R.plateHoles, topY < plateY + plateH);
+      /* above 172 the closure flange covers the plenum (a full vessel stands at 160); a dry vessel has no water to draw a line on */
+      var wet = k ? !dry : pool > 0.005, low = topY > poolBot;
+      show(R.surf, topY > 172 && wet && (topY < plateY || topY > plateY + plateH));   // nor across the core plate's edge
+      R.surf.setAttribute('y1', String(topY)); R.surf.setAttribute('y2', String(topY));
+      R.surf.setAttribute('x1', low ? '150' : String(coreL)); R.surf.setAttribute('x2', low ? '410' : String(coreR));
+      R.coreSteamRect.setAttribute('fill', gc); R.coreSteamRect.setAttribute('opacity', (0.14 + 0.36 * gs).toFixed(3));
+      R.hotresSteam.setAttribute('fill', gc); R.hotresSteam.setAttribute('opacity', (0.16 + 0.34 * gs).toFixed(3));
     }
 
     function applyBubbles(force) {
@@ -595,7 +555,7 @@
       if (!force && last.showFlow === st.showFlow) return;
       last.showFlow = st.showFlow;
       var ps = st.showFlow ? 'running' : 'paused';
-      R.wideflow.style.animationPlayState = ps;
+      R.upflow.forEach(function (l) { l.style.animationPlayState = ps; });
       (R.connFlows || []).forEach(function (l) { l.style.animationPlayState = ps; });
     }
     function applySpeed() {
@@ -606,12 +566,12 @@
 
     /* A ROD THAT HAS SOFTENED (owner, 2026-12-11: "the rods get slightly bent/slumpy"). `s` 0..1 is the same slump the
      * height loss uses: the rod sags into a shallow S and its top droops over to one side. It keeps its thickness, or it
-     * reads as a spike. At s = 0 it is not drawn this way at all. Each rod's lean is fixed, so a state always draws the
-     * same core; the tip's sideways travel is capped so a rod never lies across its neighbour. */
+     * reads as a spike. At s = 0 it is not drawn this way at all. Each pin's lean is fixed, so a state always draws the
+     * same core. A bundle's three pins lean the same way, by slightly different amounts, so it splays without tangling. */
     var LEAN = [1, -0.8, 0.9, -1, -0.75];
-    function bentRod(i, hh, s) {
-      var n = 16, w = 6.5, x = fuelXs[i], y = coreTop + coreH, L = [], Rr = [];
-      var droop = LEAN[i] * Math.min(1.5 * s, 68 / hh), sag = -LEAN[i] * Math.min(0.4 * s, 26 / hh) * (i % 4 ? 1 : 0.4);   // the outer two keep off the core barrel
+    function bentRod(q, hh, s) {
+      var n = 4, w = PIN_W / 2, x = q.x, y = pinBot, L = [], Rr = [], lean = LEAN[q.b] * (1 + 0.16 * (q.k - 1) * (LEAN[q.b] > 0 ? 1 : -1));
+      var droop = lean * Math.min(1.5 * s, 58 / hh), sag = -lean * Math.min(0.4 * s, 22 / hh) * (q.b % 4 ? 1 : 0.4);   // the outer two bundles keep off the core barrel
       function pt(q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }
       for (var j = 0; j <= n; j++) {
         var u = j / n, th = droop * u * u * u + sag * Math.sin(Math.PI * u);
@@ -619,7 +579,7 @@
         var nx = w * Math.cos(th), ny = w * Math.sin(th);
         L.push([x - nx, y - ny]); Rr.push([x + nx, y + ny]);
       }
-      var tip = [x + Math.sin(droop) * 5, y - Math.cos(droop) * 5];
+      var tip = [x + Math.sin(droop) * 3, y - Math.cos(droop) * 3];
       return 'M' + L.map(pt).join(' L') + ' Q' + pt(tip) + ' ' + pt(Rr[n]) + ' L' + Rr.reverse().map(pt).join(' L') + ' Z';
     }
 
@@ -643,20 +603,18 @@
       show(R.meltGlow, haloOp > 0.02);
       R.meltGlow.setAttribute('opacity', haloOp.toFixed(3));
       R.meltGlow.style.animation = (dmg || melted) ? 'corePulse 1.6s ease-in-out infinite' : '';
-      var coreBotY = coreTop + coreH;
-      R.fuelRods.forEach(function (r, i) {
-        var lose = melted ? 0.82 + 0.05 * ((i * 7) % 3) : slump * (0.34 + 0.09 * ((i * 5) % 4));
-        var hh = coreH * (1 - clamp(lose, 0, 0.94));
-        r.setAttribute('y', String(coreBotY - hh));
-        r.setAttribute('height', String(hh));
-        var bent = melted || slump > 0;
-        show(r, !bent); show(R.bentRods[i], bent);
-        if (bent) R.bentRods[i].setAttribute('d', bentRod(i, hh, melted ? 1 : slump));
+      var bent = melted || slump > 0;
+      show(R.intact, !bent); show(R.foot, !melted);
+      R.bentRods.forEach(function (r, i) {
+        show(r, bent);
+        if (!bent) return;
+        var lose = melted ? 0.8 + 0.05 * ((i * 7) % 4) : slump * (0.34 + 0.09 * ((i * 5) % 4));
+        r.setAttribute('d', bentRod(pins[i], pinH * (1 - clamp(lose, 0, 0.94)), melted ? 1 : slump));
       });
       /* the debris bed: a mound across the core's floor, as tall as what the rods lost on average */
-      var bedH = coreH * (melted ? 0.2 : slump * 0.16);
+      var bedH = coreH * (melted ? 0.24 : slump * 0.2);
       if (bedH > 1) {
-        var x0 = coreL + 2, x1 = coreL + coreW - 2, yB = coreBotY, yT = yB - bedH, xm = (x0 + x1) / 2;
+        var x0 = coreL + 1, x1 = coreR - 1, yB = plateY, yT = yB - bedH, xm = (x0 + x1) / 2;
         R.debris.setAttribute('d', 'M' + x0 + ',' + yB + ' L' + x0 + ',' + (yT + bedH * 0.45).toFixed(1) +
           ' Q' + ((x0 + xm) / 2).toFixed(1) + ',' + (yT - bedH * 0.15).toFixed(1) + ' ' + xm.toFixed(1) + ',' + (yT + bedH * 0.1).toFixed(1) +
           ' Q' + ((xm + x1) / 2).toFixed(1) + ',' + (yT + bedH * 0.3).toFixed(1) + ' ' + x1 + ',' + (yT + bedH * 0.5).toFixed(1) + ' L' + x1 + ',' + yB + ' Z');
@@ -666,9 +624,9 @@
         R.debris.style.animation = bedHot ? 'corePulse 2.2s ease-in-out infinite' : '';
       }
       show(R.debris, bedH > 1);
-      /* the pool in the lower plenum: only on the engine's melt latch */
+      /* the pool on the floor of the lower head, where it lies whether the head is full or dry: only on the engine's melt latch */
       show(R.corium, melted);
-      if (melted) { R.corium.setAttribute('rx', '84'); R.corium.setAttribute('ry', '20'); R.corium.style.animation = 'corePulse 2.8s ease-in-out infinite'; }
+      if (melted) { R.corium.style.animation = 'corePulse 2.8s ease-in-out infinite'; }
     }
 
     function applyAll(force) {
@@ -683,31 +641,24 @@
     }
 
     // ---- scale-compensated flange + circulation group (watchScale pattern) ----
-    var K = env.StdPipe.createKit(h);
     var curS = 0.65;
     function rebuildConns() {
       var s = curS, kP = 1 / s, D = 12; // 'large' standard bore, canvas px
-      while (connsG.firstChild) connsG.removeChild(connsG.firstChild);
-      connsG.setAttribute('transform', 'scale(' + kP.toFixed(4) + ')');
+      [connsG, streaksG].forEach(function (g) {
+        while (g.firstChild) g.removeChild(g.firstChild);
+        g.setAttribute('transform', 'scale(' + kP.toFixed(4) + ')');
+      });
       // Internal circulation streaks are hand-drawn (no casing/bore), but they must sit on the
       // SAME dash grid and timebase as every K.pipe run or they drift out of phase with the
       // cold-leg pipe that joins them — and hard-coding a duration silently breaks whenever
       // the kit's period changes. Take both from the kit (#233).
-      var CYC = K.DASH_CYCLE_S || 1.04;
+      // They keep the water's dash at every steam fraction: they run only in the water BELOW the drawn level, and the steam in the
+      // downcomer is already drawn as that level and the froth on it.
       function flowLine(pts) {
-        var scaled = pts.map(function (q) { return [q[0] * s, q[1] * s]; });
-        var ph = K.dashPhase ? K.dashPhase(scaled, 1, CYC) : { pts: scaled, dir: 1, offset: 0, delay: 0, t: 0 };
-        return h('polyline', {
-          points: ph.pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '),
-          fill: 'none', stroke: env.StdPipe.phaseTempColor('water', st.tcold).flow,
-          strokeWidth: D * 0.42, strokeLinecap: 'round', strokeLinejoin: 'round',
-          strokeDasharray: '10 15', strokeDashoffset: ph.offset, opacity: 0.9,
-          // Driven by StdPipe's shared ~12 Hz dash clock (std_pipe.js flowTick), not a CSS
-          // animation — same contract as every K.pipe run, same grid, same timebase.
-          'data-dash-t': ph.t.toFixed(6), 'data-dash-dir': String(ph.dir),
-          'data-dash-cyc': CYC.toFixed(4), 'data-dash-sign': String(ph.dir)
-        });
+        return K.flowLine({ points: pts.map(function (q) { return [q[0] * s, q[1] * s]; }), d: D, fluid: { phase: 'water', temp: st.tcold } });
       }
+      hotNz.place(s, [[422, 214], [362, 214]]);
+      coldNz.place(s, [[422, 295], [392, 295]]);
       // hot leg / cold leg: bare mating flanges at the vessel wall (no protruding stub);
       // the modular pipe in the full diagram connects straight to these.
       connsG.appendChild(K.flange({ x: 422 * s, y: 214 * s, angle: 0, d: D }));
@@ -717,7 +668,7 @@
         flowLine([[394, 301], [394, 500], [316, 536]]),
         flowLine([[166, 250], [166, 500], [246, 536]])
       ];
-      R.connFlows.forEach(function (l) { connsG.appendChild(l); });
+      R.connFlows.forEach(function (l) { streaksG.appendChild(l); });
       applyFlow(true);
       last.speed = null; applySpeed();
     }
@@ -745,8 +696,11 @@
       if (props.oxFrac != null && isFinite(props.oxFrac)) st.oxFrac = clamp(props.oxFrac, 0, 1);
       if (props.damaged != null) st.damaged = !!props.damaged;
       if (props.melted != null) st.melted = !!props.melted;
-      if (props.froth != null) st.froth = !!props.froth;
-      if (props.steamHead != null) st.steamHead = !!props.steamHead;
+      if (props.lpVoid !== undefined) st.lpVoid = frac(props.lpVoid);
+      if (props.dcVoid !== undefined) st.dcVoid = frac(props.dcVoid) || 0;
+      if (props.coreVoid !== undefined) st.coreVoid = frac(props.coreVoid) || 0;
+      if (props.headVoid !== undefined) st.headVoid = frac(props.headVoid) || 0;
+      if (props.hotVoid !== undefined) st.hotVoid = Math.round((frac(props.hotVoid) || 0) * 100) / 100;
       applyAll(false);
     }
 
@@ -754,6 +708,10 @@
       if (unwatch) { unwatch(); unwatch = null; }
     }
 
-    return { el: root, update: update, destroy: destroy };
+    var nozzles = { 'hot-out': hotNz, 'cold-in': coldNz };   // painted from the leg pipes on them
+    return { el: root, update: update, destroy: destroy,
+      joinPipe: function (id, j) { if (!nozzles[id]) return false; nozzles[id].joinPipe(j); },
+      paintLeg: function (id, s) { if (nozzles[id]) nozzles[id].paintLeg(s); },
+      legEls: function (id) { return nozzles[id] ? nozzles[id].els() : null; } };
   }
 })();

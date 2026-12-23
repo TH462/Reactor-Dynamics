@@ -441,8 +441,6 @@
   font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 .bd-value .bd-unit { color: #7f96a8; margin-left: -0.18em; }
-/* The two readings inside the steam generator sit on steam, water or bubbles as the level moves: a dark edge keeps the digits. */
-[data-item="imsgt98wjjc"], [data-item="bdSgPress"] { text-shadow: 0 0 2px #0b141d, 0 0 2px #0b141d, 0 0 3px #0b141d, 0 0 4px #0b141d; }
 [data-item="imsgt98wjjc"] .bd-unit, [data-item="bdSgPress"] .bd-unit { color: #b4c6d3; }
 .bd-text { padding: 2px 4px; letter-spacing: 0.06em; white-space: pre-wrap; }
 
@@ -572,7 +570,72 @@
    ~7 px and pushed it past its authored tile width (#235 finding 4) */
 .bd-readout .bd-ro-label { color: #7f96a8; letter-spacing: normal; line-height: 1.25; }
 .bd-readout .bd-ro-read { font-weight: 600; line-height: 1.15; }
+/* Layout pass 2026-12-22: the one readout (COOLDOWN RATE) fills its 90 px slot between two cards, so the outward cue box of a
+   boxed reading (offset 3px) reached both card edges (1150, 1250) and cut through its own caption. It takes .bd-value's form
+   instead: 2px of padding and the box's inner edge on that padding edge. 5 px of air under the caption; the item's top went up
+   7 (wiring), so the digits did not move. */
+.bd-readout .bd-ro-read { margin-top: 5px; padding: 2px; }
+.pwr-board-stage .bd-readout .ro-alarm-caution,
+.pwr-board-stage .bd-readout .ro-alarm-alarm { outline-offset: -2px; }
 .bd-readout .bd-unit { color: #7f96a8; margin-left: -0.18em; }
+
+/* ---- THE CONTROL CARDS AND THEIR KEYS (owner, 2026-12-22) ----
+   Only on a stage whose driver sets cardSkin (.bd-cards): the arcade board and page share .bd-btn and keep the plain look.
+   THE COLOURS ARE HERE AND NOWHERE ELSE. Fill and text per lit state; which state a button is in is BUTTON_FIT
+   (pwr_board_wiring.js). Fills and the green ruled 2026-12-22 (mock-up B, "more subdued green"). Text contrast MEASURED in the browser, 2026-12-22 (verify_button_paint.js prints and gates it): unselected 10.4, white 15.2,
+   green 5.7, yellow 13.4, red 4.6, orange 7.5 to 1. */
+.bd-cards {
+  --key-bg: #1b2732;   --key-edge: #44596c;  --key-text: #cbd7e0;  --key-under: #05080c;
+  --fit-g-bg: #2f6b4a; --fit-g-text: #eaf6ef; --fit-g-edge: #5c9a7a;   /* the quiet green: it is the normal state */
+  --fit-y-bg: #ffd166; --fit-y-text: #06100a; --fit-y-edge: #ffe3a1;
+  --fit-r-bg: #d93a21; --fit-r-text: #ffffff; --fit-r-edge: #ffe1da;
+  --fit-w-bg: #1b2732; --fit-w-text: #ffffff; --fit-w-edge: #dbe4ea;
+}
+.bd-cards .bd-card { border: 1px solid; border-radius: 8px; }
+.bd-cards .bd-card.bd-loop-P { background: #0b1524; border-color: #2b4266; }
+.bd-cards .bd-card.bd-loop-S { background: #171515; border-color: #4a433d; }
+.bd-cards .bd-card.bd-loop-C { background: #181624; border-color: #474060; }
+/* an L-shaped card is drawn by its path (pwr_board.js notchCard); the box itself paints nothing */
+.bd-cards .bd-card.bd-notched { background: none; border-color: transparent; }
+.bd-notch path { fill: #0b1524; stroke: #2b4266; stroke-width: 1; }
+.bd-cards .bd-loop-P > .bd-box-title { color: #7f9dca; }
+.bd-cards .bd-loop-S > .bd-box-title { color: #b5aaa2; }
+.bd-cards .bd-loop-C > .bd-box-title { color: #a79fc0; }
+.bd-cards .bd-box-title { letter-spacing: 0.1em; font-weight: 400; line-height: 14px; }
+/* a cell is a rule, not a box: beside its title, or across its top when it has none */
+.bd-cards .bd-cell > .bd-box-title { right: 6px; display: flex; align-items: center; }
+.bd-cards .bd-cell > .bd-box-title::after { content: ''; flex: 1; height: 1px; background: #2a3d52; margin-left: 6px; }
+.bd-cards .bd-cell.bd-untitled { border-top: 1px solid #2a3d52; }
+.bd-cards .bd-cap { padding: 0; line-height: 15px; white-space: pre; }
+.bd-cards .bd-mid { transform: translateX(-50%); }
+.bd-cards .bd-read { line-height: 1.2; }
+.bd-cards .bd-read .bd-unit { margin-left: 0; text-align: left; }
+.bd-cards .bd-read .bd-unit:empty { display: none !important; }
+.bd-cards .bd-value.bd-lft { transform: none; }
+.bd-cards .bd-read-r .bd-ro-label { color: #9fb3c4; font-weight: 600; }
+.bd-cards .bd-read-r .bd-ro-read { text-align: right; line-height: 1.35; margin-top: 2px; }
+.bd-num-hint { color: #6b8598; font: 400 10px/12px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.04em; white-space: nowrap; }
+.bd-num-cap { color: #9fb3c4; font: 600 13px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.06em; white-space: nowrap; }
+.bd-cards .bd-num-hint { color: #7f96a8; }
+/* the two readings whose alarm box ran over the unit's last letter: 3 px of air inside the box at each end */
+.bd-cards [data-item="bdCtmtPress"], .bd-cards [data-item="bdRhrCooldownRate"] .bd-ro-read { padding-left: 5px; padding-right: 5px; }
+.bd-cards [data-item="bdRhrCooldownRate"] .bd-ro-label { margin-left: 3px; }
+.bd-cards .bd-num-frame { background: #04070a; border-color: #1a2530; border-bottom-color: #4fe3ff; border-radius: 0; }
+.bd-cards .bd-num-steps button { background: var(--key-bg); color: var(--key-text); }
+/* the key: raised (a dark ledge under it). SELECTED = the whole key filled, pressed in (no ledge) and bold, so the lit one
+   reads without its colour; white keeps the key's own fill inside a heavy bright frame. */
+.bd-cards .bd-btn { background: var(--key-bg); color: var(--key-text); border: 1px solid var(--key-edge); border-bottom: 3px solid var(--key-under); border-radius: 2px; }
+.bd-cards .bd-btn.bd-pressed, .bd-cards .bd-btn:active { border-color: #4fe3ff; color: #ffffff; }
+.bd-cards .bd-btn:disabled { color: #8a99a6; border-color: #26333d; }
+.bd-cards .bd-btn.bd-fit-g { background: var(--fit-g-bg); color: var(--fit-g-text); border: 1px solid var(--fit-g-edge); font-weight: 700; }
+.bd-cards .bd-btn.bd-fit-y, .bd-cards .bd-btn.bd-warn { background: var(--fit-y-bg); color: var(--fit-y-text); border: 1px solid var(--fit-y-edge); font-weight: 700; }
+.bd-cards .bd-btn.bd-fit-r { background: var(--fit-r-bg); color: var(--fit-r-text); border: 2px solid var(--fit-r-edge); font-weight: 700; }
+.bd-cards .bd-btn.bd-fit-w { background: var(--fit-w-bg); color: var(--fit-w-text); border: 2px solid var(--fit-w-edge); font-weight: 700; }
+/* ORANGE, "the plant did this by itself", wins over green; a waiting message keeps its amber; both as before (#512, #738) */
+.bd-cards .bd-btn.bd-actuated { background: #3d1c06; border: 1px solid #ff9e57; color: #ff9e57; }
+.bd-cards .bd-btn.bd-msg { background: #3a2408; border: 1px solid #ffd166; color: #ffd166; }
+/* and a refused press is red and crossed out whatever the key was showing (.bd-refused above; without this it stood in the yellow) */
+.bd-cards .bd-btn.bd-refused { background: #3a0d0d; border-color: #ff6b6b; color: #ff6b6b; }
 
 /* ---- popover menus (TRIP BLOCKS etc.) ---- */
 /* MAX-WIDTH IS LOAD-BEARING, NOT COSMETIC (#670 operator pass, S-1). The popover is
@@ -775,3 +838,7 @@
   .pwr-board-stage.bd-dimming > .bd-tile, .pwr-board-stage.bd-dimming > svg:first-child > *,
   .pwr-board-stage.bd-undimming > .bd-tile, .pwr-board-stage.bd-undimming > svg:first-child > * { transition: none; }
 }
+
+/* The two readings inside the steam generator stand on a half-clear plate with the water behind it (owner, 2026-12-22): a dark
+ * edge round every digit keeps them readable whatever the level is. */
+[data-item="imsgt98wjjc"], [data-item="bdSgPress"] { text-shadow: 0 0 2px #0b141b, 0 0 2px #0b141b, 0 0 3px #0b141b, 0 0 3px #0b141b, 0 0 5px #0b141b; }

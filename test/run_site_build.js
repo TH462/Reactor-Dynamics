@@ -461,7 +461,12 @@ check('STRIP', 'public: runtime source readers', readers.length ? readers.join('
 // the old 3500. Cap 3600, tighter than 10 % on purpose: the next crossing should be looked at. The manual is 30 % of it (#935).
 var G2_BYTES = 3600 * 1024, G2_REQUESTS = 95;
 var pubHtml = pub.html, refs = [], rm_, reRef = /(?:src|href)="([^"?#]+\.(?:js|css))[^"]*"/g;
-while ((rm_ = reRef.exec(pubHtml))) if (!/^(https?:|\/)/.test(rm_[1])) refs.push(rm_[1]);
+// The late files (#935) are named by the page and not loaded by it, so they are counted apart. That is only honest while
+// a browser really ignores the tag: verify_late_load compares these numbers with the requests the page makes.
+var LATE_RE = /<link\s+rel="late-script"[^>]*?\shref="([^"?#]+)[^"]*"[^>]*>/g, lateRefs = [];
+pubHtml.replace(LATE_RE, function (m, f) { lateRefs.push(f); });
+var startHtml = pubHtml.replace(LATE_RE, '');
+while ((rm_ = reRef.exec(startHtml))) if (!/^(https?:|\/)/.test(rm_[1])) refs.push(rm_[1]);
 var shipped = Buffer.byteLength(pubHtml);
 refs.forEach(function (r) {
   var q = path.join(pub.dir, 'ui', r);
@@ -469,6 +474,10 @@ refs.forEach(function (r) {
 });
 check('STRIP', 'G2 public: bytes ui/shell.html loads', (shipped / 1024).toFixed(0) + ' KB of ' + (G2_BYTES / 1024) + ' KB',
   shipped <= G2_BYTES ? 'under the cap (6,907 KB before stripping)' : null);
+var lateKB = lateRefs.map(function (f) { var q = path.join(pub.dir, 'ui', f); return f + ' ' + (fs.existsSync(q) ? (fs.statSync(q).size / 1024).toFixed(0) : '?') + ' KB'; });
+check('STRIP', 'G2 public: files loaded only when opened', lateKB.join(', ') || 'none',
+  lateRefs.slice().sort().join() === 'manual_md.js,site_docs.js' && lateRefs.every(function (f) { return refs.indexOf(f) === -1; })
+    ? 'the manual and the About pages, and nothing else is left out of the two counts' : null);
 check('STRIP', 'G2 public: requests ui/shell.html makes', refs.length + ' of ' + G2_REQUESTS,
   refs.length <= G2_REQUESTS ? 'script and stylesheet requests under the cap' : null);
 

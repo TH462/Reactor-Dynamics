@@ -167,7 +167,7 @@ Suggested time warp: 10×.
 
 Note: If COOLDOWN RATE reads below −30 °F/hr here, the last inserts left REACTOR POWER below what 15 MW of load needs. The water keeps cooling until you withdraw the rods a little.
 
-()5e. If the steam dump card reads ARMED, wait for AUTO to turn amber (the dumps have shut), then press it to return it to normal: it turns green and the status reads TAVG. If it already reads TAVG, go on.
+()5e. If the steam dump card reads ARMED, wait for AUTO to turn yellow (the dumps have shut), then press it to return it to normal: it turns green and the status reads TAVG. If it already reads TAVG, go on.
 
 Suggested time warp: 10×.
 

@@ -1,19 +1,18 @@
-/* comp_turbine_generator.js — ported from inbox/design_import/Turbine and Generator.dc.html
- *
- * Machine SVG only: the STEAM FLOW slider / TRIP / RESET control card was not ported
- * (board uses showControls:false).
+/* comp_turbine_generator.js — turbine and generator in section: high-pressure cylinder, crossover
+ * pipe, low-pressure cylinder (steam enters the middle and splits both ways), shaft, generator.
+ * Redrawn 2026-12-22 (owner: "I want you to design upgraded versions of the major components.");
+ * the viewBox and both ports are the ported design's.
  *
  * update({ flowFrac, rpmFrac }):
- *   flowFrac 0..1 — steam through the machine (glow, steam fill, port activity).
+ *   flowFrac 0..1 — steam through the machine (steam fill, port activity).
  *   rpmFrac  0..1 — rotor speed fraction of rated (blade + winding scroll). Falls back
  *                   to flowFrac when omitted (legacy callers). Spin is keyed off RPM so
  *                   a trip/offline coasts down with the engine (~40 s) instead of
  *                   freezing the instant steam demand drops.
- * Scroll period: 1.8 s (slow) … 0.2 s (fast); stopped at rpmFrac <= 0.01.
+ * Scroll period: 1.8 s (slow) … 0.3 s (rated); stopped at rpmFrac <= 0.01, where the blades and
+ * the copper also go dull, so a stopped machine differs from a running one in a still picture.
  *
- * NOTE: the source has no flanges and no StdPipe usage in the machine (its kit handle
- * was created but never used), and defines no tcv-drain port — only steam-in and
- * exhaust-out port markers exist.
+ * SIZE: the board draws this at about 0.31 px per unit. A mark under about 6 units is noise there.
  */
 (function () {
   'use strict';
@@ -21,13 +20,16 @@
   RD.BoardComps = RD.BoardComps || {};
   RD.BoardComps['Turbine and Generator'] = { build: build };
 
+  var EDGE = '#0a1218', CUTHI = '#8ea4b3', INNER = '#0c151c', STEEL = '#7d92a0', LEG = '#2f404c';
+  var BLADE_ON = '#a9b8c2', BLADE_OFF = '#71838f', COPPER_ON = '#a5692f', COPPER_OFF = '#54402f', BAR_ON = '#d9a066', BAR_OFF = '#75583c';
+
   function ensureStyles() {
     if (document.getElementById('bd-turbinegenerator-styles')) return;
     var s = document.createElement('style');
     s.id = 'bd-turbinegenerator-styles';
     s.textContent =
-      '@keyframes tgScrollBlade{to{transform:translateY(40px)}}' +
-      '@keyframes tgScrollGen{to{transform:translateY(24px)}}';
+      '@keyframes tgScrollBlade{to{transform:translateY(24px)}}' +
+      '@keyframes tgScrollGen{to{transform:translateY(30px)}}';
     (document.head || document.documentElement).appendChild(s);
   }
 
@@ -35,112 +37,103 @@
     ensureStyles();
     var h = env.h;
     var gid = env.uid('tg');
-    var glowOn = true;
     var cy = 150;
+    var STEAM_IN = env.StdPipe.phaseTempColor('steam', 272).bore, STEAM_LP = '#8d999f';   // 825 psi (5.69 MPa) steam, as the pipe that feeds it
 
-    // dynamic element refs
-    var scrollGroups = [];   // 5 blade scrolls (tgScrollBlade)
-    var genScroll = null;    // winding scroll (tgScrollGen)
-    var turbGlow, turbSteam, genGlow;
-    /* filter-free halos (#613 wave 4) — see RD.BoardH.softGlow. */
-    var gTurb = RD.BoardH.softGlow(gid + 'Glow', '#c7d0d6');
-    var gGen = RD.BoardH.softGlow(gid + 'GenGlow', '#4fe3ff');
-
-    // a single rotor stage: the angled blade fins scroll top-to-bottom within a clipped
-    // window, which reads as blades sweeping around the horizontal driveshaft — the vertical
-    // spine stays fixed as the blade root; speed tied to steam flow
-    function stage(x, cyy, halfH, idx) {
-      var y0 = cyy - halfH * 0.82, y1 = cyy + halfH * 0.82;
-      var period = 40, dx = halfH * 0.24;
-      var phase = (idx % 2) * (period / 2); // alternate stages by half a period so each column sits in the gap between its neighbors
-      var clipId = gid + 'BladeClip' + idx;
-      var ticks = [];
-      var i = 0;
-      for (var ty = y0 - period + phase; ty <= y1 + period; ty += period) {
-        // dark halo + bright fin so blades stay legible against bare steel AND against steam
-        ticks.push(h('line', { key: 'tkb' + i, x1: x - dx, y1: ty - 5, x2: x + dx, y2: ty + 5, stroke: '#0a0e13', strokeWidth: 6, strokeLinecap: 'round' }));
-        ticks.push(h('line', { key: 'tk' + i, x1: x - dx, y1: ty - 5, x2: x + dx, y2: ty + 5, stroke: '#d7e1e8', strokeWidth: 3.4, strokeLinecap: 'round' }));
-        i++;
-      }
-      var scroll = h('g', { key: 'scroll', ref: function (el) { scrollGroups.push(el); } }, ticks);
-      return h('g', { key: 'stage' + idx }, [
-        h('defs', { key: 'd' }, [h('clipPath', { key: 'cp', id: clipId }, [h('rect', { key: 0, x: x - halfH * 0.5, y: y0, width: halfH, height: y1 - y0 })])]),
-        h('line', { key: 'v', x1: x, y1: y0, x2: x, y2: y1, stroke: '#12181e', strokeWidth: 2.4, strokeLinecap: 'round' }),
-        h('g', { key: 'clip', clipPath: 'url(#' + clipId + ')' }, [scroll])
-      ]);
+    function R(x, y, w, ht, fill, sw, rx, stroke) {
+      return h('rect', { x: x, y: y, width: w, height: ht, rx: rx || 0, fill: fill, stroke: sw ? (stroke || EDGE) : 'none', strokeWidth: sw || 0 });
     }
+    function P(d, fill, sw, stroke) {
+      return h('path', { d: d, fill: fill, stroke: sw ? (stroke || EDGE) : 'none', strokeWidth: sw || 0, strokeLinejoin: 'round' });
+    }
+    // a round body lit from above
+    function cyl(id, y1, y2) {
+      return h('linearGradient', { id: gid + id, gradientUnits: 'userSpaceOnUse', x1: 0, x2: 0, y1: y1, y2: y2 },
+        [['0', '#16212a'], ['.14', '#394b57'], ['.34', '#7b909e'], ['.46', '#647987'], ['.78', '#2c3b46'], ['1', '#121b22']].map(function (s) {
+          return h('stop', { offset: s[0], stopColor: s[1] }); }));
+    }
+    function ref(id) { return 'url(#' + gid + id + ')'; }
 
-    var C = [];
-    C.push(h('defs', { key: 'defs' }, [
-      h('linearGradient', { key: 'steel', id: gid + 'SteelGrad', x1: '0', y1: '0', x2: '0', y2: '1' }, [
-        h('stop', { key: 0, offset: '0', stopColor: '#3a4c58' }), h('stop', { key: 1, offset: '1', stopColor: '#0c141c' })]),
-      h('linearGradient', { key: 'metal', id: gid + 'MetalGrad', x1: '0', y1: '0', x2: '1', y2: '0' }, [
-        h('stop', { key: 0, offset: '0', stopColor: '#1c232a' }), h('stop', { key: 1, offset: '0.5', stopColor: '#7a8994' }), h('stop', { key: 2, offset: '1', stopColor: '#1c232a' })]),
-      h('linearGradient', { key: 'steam', id: gid + 'SteamGrad', x1: '0', y1: '0', x2: '1', y2: '0' }, [
-        h('stop', { key: 0, offset: '0', stopColor: '#c7d0d6' }), h('stop', { key: 1, offset: '0.5', stopColor: '#a4aeb4' }), h('stop', { key: 2, offset: '1', stopColor: '#7f8a91' })]),
-      /* The turbine and generator halos shared one feGaussianBlur (stdDeviation 10) until #613
-       * wave 4; each holds its own radial gradient now (RD.BoardH.softGlow). The turbine's is
-       * an ELLIPSE over the casing's bbox, not a second copy of the casing path — a gradient
-       * fill stops at the shape's edge, so the trapezoid would have drawn a hard-edged halo. */
-      gTurb.def, gGen.def
-    ]));
+    // blade rows [centre x, half height]: the high-pressure rows grow along the flow, the low-pressure ones outward from the middle
+    var ROWS = [[355, 18], [375, 22], [395, 27], [416, 32], [474, 46], [490, 38], [506, 30], [534, 30], [550, 38], [566, 46]];
+    var HALF_W = 5.5, PITCH = 24;
 
-    // standardized medium steam-inlet port (the board draws the connecting stub to the TCV).
+    /* THE MOTION. The shaft lies across the picture, so a turning blade row is seen edge-on and its blades pass straight
+     * down the row. Each row is a light strip; the dark gaps between its blades scroll down it, each row a third of a
+     * pitch on from the last, so the gaps sweep across the rotor (half a pitch read as a checkerboard). One path carries
+     * every gap, so the whole rotor is ONE animated element. The gaps lean, as blades do.
+     * Turning, a row needs a gap in hand above its strip, which the clip hides. The walkthrough outline copies a still
+     * machine without its clips, so a stopped rotor is given only the gaps that lie inside the strips. */
+    function gapPath(turning) {
+      var d = '';
+      ROWS.forEach(function (r, i) {
+        for (var y = cy - r[1] - 2 * PITCH + (i % 3) * PITCH / 3; y <= cy + r[1] + 4; y += PITCH) {
+          if (turning || Math.abs(y - cy) <= r[1] - 5) d += 'M' + (r[0] - 7) + ',' + (y - 3) + ' l14,6 ';
+        }
+      });
+      return d;
+    }
+    var GAPS_ON = gapPath(true), GAPS_OFF = gapPath(false);
+    var gapsEl = h('path', { d: GAPS_OFF, fill: 'none', stroke: '#22303a', strokeWidth: 5 });
+    var bladeScroll = h('g', null, gapsEl);
+    var bladeStrips = h('g', { fill: BLADE_OFF }, ROWS.map(function (r) { return h('rect', { x: r[0] - HALF_W, y: cy - r[1], width: 2 * HALF_W, height: 2 * r[1] }); }));
+    var bladeEdges = h('g', { fill: 'none', stroke: EDGE, strokeWidth: 1.6 }, ROWS.map(function (r) { return h('rect', { x: r[0] - HALF_W, y: cy - r[1], width: 2 * HALF_W, height: 2 * r[1], rx: 1 }); }));
+
+    // the generator's rotor windings scroll at the same rate, inside the rotor's outline
+    var bars = [];
+    for (var by = 113; by <= 173; by += 15) bars.push(h('rect', { x: 638, y: by - 3, width: 108, height: 6 }));
+    var genScroll = h('g', { fill: BAR_OFF }, bars);
+    var stator = [];
+    for (var sx = 641; sx < 744; sx += 17.6) { stator.push(R(sx, 106, 12, 26, 'inherit', 1)); stator.push(R(sx, 168, 12, 26, 'inherit', 1)); }
+    var statorG = h('g', { fill: COPPER_OFF }, stator);
+
+    var HP = 'M344,128 L428,112 L428,188 L344,172 Z';
+    var LP = 'M460,222 L460,120 Q460,87 494,87 L546,87 Q580,87 580,120 L580,222 Z';
+    var XO = 'M410,112 V66 Q410,54 422,54 H506 Q518,54 518,66 V84';
+    var NOZ = 'M312,108 L340,108 L350,114 L350,128 L340,124 L312,122 Z', NECK = 'M508,86 L508,122 L532,122 L532,86 Z';
+    function pipe(stroke, w) { return h('path', { d: XO, fill: 'none', stroke: stroke, strokeWidth: w }); }
+    // steam is drawn over the empty machine, in two layers because the cylinders cover the crossover's ends
+    var steamXo = h('g', { style: { display: 'none' } }, pipe(STEAM_LP, 13));
+    var steamIn = h('g', { style: { display: 'none' } },
+      h('path', { d: HP, fill: STEAM_IN, opacity: 0.6 }), h('path', { d: LP, fill: STEAM_LP, opacity: 0.3 }));
+    var steamNoz = h('g', { style: { display: 'none' } }, P(NOZ, STEAM_IN), P(NECK, STEAM_LP));
+
     // Ports carry data-active driven from flowFrac in update() — a port with NO data-active
     // reads as always-flowing to updatePipeFlowStates, which kept the inlet stub and the
     // exhaust-to-condenser pipe animating on a steamless plant (#236).
-    var portSteamIn, portExhaust;
-    C.push(h('circle', { key: 'pmSteamIn', ref: function (el) { portSteamIn = el; }, cx: 314, cy: 115, r: 0.75, fill: 'none', 'data-port': 'steam-in', 'data-fluid': 'steam', 'data-dir': 'left', 'data-size': 'medium', 'data-out': '0', 'data-active': '1' }));
+    var portSteamIn = h('circle', { cx: 314, cy: 115, r: 0.75, fill: 'none', 'data-port': 'steam-in', 'data-fluid': 'steam', 'data-dir': 'left', 'data-size': 'medium', 'data-out': '0', 'data-active': '1' });
+    var portExhaust = h('circle', { cx: 560, cy: 225, r: 0.75, fill: 'none', 'data-port': 'exhaust-out', 'data-fluid': 'wetSteam', 'data-dir': 'down', 'data-size': 'medium', 'data-out': '1', 'data-active': '1' });
 
-    // turbine steam exhaust — outlet underneath the casing down toward the condenser (grey steam)
-    // drawn before the casing so the casing's sloped underside overlaps it
-    var exX = 560, exTopY = 213;
-    C.push(h('rect', { key: 'exNoz', x: exX - 16, y: exTopY - 6, width: 32, height: 18, rx: 4, fill: 'url(#' + gid + 'SteelGrad)', stroke: '#223543', strokeWidth: 1.2 }));
-    // standardized medium exhaust port (the board draws the connecting stub to the condenser)
-    C.push(h('circle', { key: 'pmExhaust', ref: function (el) { portExhaust = el; }, cx: exX, cy: exTopY + 12, r: 0.75, fill: 'none', 'data-port': 'exhaust-out', 'data-fluid': 'wetSteam', 'data-dir': 'down', 'data-size': 'medium', 'data-out': '1', 'data-active': '1' }));
-
-    // turbine casing (narrowed left/right; left edge stays put so the steam-inlet stub
-    // doesn't have to move)
-    var turbD = 'M330,40 L586,90 L586,210 L330,260 Z';
-    turbGlow = h('ellipse', { key: 'turbGlow', cx: 458, cy: 150, rx: 148, ry: 130, fill: gTurb.paint, opacity: 0.14, style: { display: 'none' } });
-    C.push(turbGlow);
-    C.push(h('path', { key: 'turbCasing', d: turbD, fill: 'url(#' + gid + 'SteelGrad)', stroke: '#46596a', strokeWidth: 2.4, strokeLinejoin: 'round' }));
-    // steam filling the turbine interior -- only present when steam is flowing in;
-    // hot at the left (inlet) grading to cool at the right as it expands through the stages
-    turbSteam = h('path', { key: 'turbSteam', d: turbD, fill: 'url(#' + gid + 'SteamGrad)', opacity: 0.3, style: { display: 'none' } });
-    C.push(turbSteam);
-
-    // generator casing
-    var genX = 614, genY = 90, genW = 168, genH = 120;
-    var CYAN = '#4fe3ff';
-    genGlow = h('rect', { key: 'genGlow', x: genX - 32, y: genY - 32, width: genW + 64, height: genH + 64, rx: 40, fill: gGen.paint, opacity: 0.2, style: { display: 'none' } });
-    C.push(genGlow);
-    C.push(h('rect', { key: 'genBox', x: genX, y: genY, width: genW, height: genH, rx: 6, fill: 'url(#' + gid + 'SteelGrad)', stroke: '#46596a', strokeWidth: 2.4 }));
-
-    // driveshaft — one continuous, stationary line running from the turbine inlet straight
-    // through the turbine casing and on through the generator casing
-    C.push(h('line', { key: 'shaftBase', x1: 330, y1: cy, x2: genX + genW - 16, y2: cy, stroke: '#0c141c', strokeWidth: 8, strokeLinecap: 'round' }));
-    C.push(h('line', { key: 'shaftHi', x1: 330, y1: cy, x2: genX + genW - 16, y2: cy, stroke: '#7a8994', strokeWidth: 2 }));
-
-    // rotor stages sit on top of the shaft inside the turbine housing, tapering down the length
-    var bladeXs = [374, 420, 466, 512, 558];
-    bladeXs.forEach(function (x, si) {
-      var halfH = 110 + (60 - 110) * ((x - 330) / 256);
-      C.push(stage(x, cy, halfH, si));
-    });
-
-    // generator windings scroll top-to-bottom at the same rate as the turbine blades,
-    // reading as the rotor spinning inside the casing
-    var genInnerY0 = genY + 15, genInnerY1 = genY + genH - 15, genPeriod = 24;
-    var windLines = [];
-    var wi = 0;
-    for (var ty = genInnerY0 - genPeriod; ty <= genInnerY1 + genPeriod; ty += genPeriod) {
-      windLines.push(h('line', { key: 'gw' + wi, x1: genX + 22, y1: ty, x2: genX + genW - 22, y2: ty, stroke: '#8fa2b4', strokeWidth: 3, strokeLinecap: 'round' }));
-      wi++;
-    }
-    genScroll = h('g', { key: 'genScroll' }, windLines);
-    C.push(h('defs', { key: 'genClipDefs' }, [h('clipPath', { key: 'cp', id: gid + 'GenClip' }, [h('rect', { key: 0, x: genX + 22, y: genInnerY0, width: genW - 44, height: genInnerY1 - genInnerY0 })])]));
-    C.push(h('g', { key: 'genClip', clipPath: 'url(#' + gid + 'GenClip)' }, [genScroll]));
+    var C = [
+      h('defs', null, cyl('Hp', 98, 202), cyl('Lp', 62, 224), cyl('Gen', 88, 212), cyl('Shaft', 142, 158),
+        h('linearGradient', { id: gid + 'Rotor', x1: 0, y1: 0, x2: 0, y2: 1 },   // the rotor's round edges, laid over the moving bars
+          h('stop', { offset: '0', stopColor: EDGE, stopOpacity: 0.8 }), h('stop', { offset: '.4', stopColor: EDGE, stopOpacity: 0 }), h('stop', { offset: '1', stopColor: EDGE, stopOpacity: 0.8 })),
+        h('clipPath', { id: gid + 'BladeClip' }, ROWS.map(function (r) { return h('rect', { x: r[0] - HALF_W, y: cy - r[1], width: 2 * HALF_W, height: 2 * r[1] }); })),
+        h('clipPath', { id: gid + 'GenClip' }, h('rect', { x: 628, y: 135, width: 128, height: 30, rx: 3 }))),
+      // foundation
+      R(338, 226, 440, 8, '#24323c', 1.4), R(352, 204, 16, 24, LEG, 1.2), R(424, 196, 16, 32, LEG, 1.2), R(630, 206, 20, 22, LEG, 1.2), R(736, 206, 20, 22, LEG, 1.2),
+      // crossover pipe
+      pipe(EDGE, 25), pipe('#566975', 21.5), pipe(INNER, 13), steamXo,
+      // high-pressure cylinder, with the steam inlet
+      P('M340,118 L430,100 Q438,100 438,108 L438,192 Q438,200 430,200 L340,182 Q334,180 334,174 L334,126 Q334,120 340,118 Z', ref('Hp'), 1.8, CUTHI),
+      P(HP, INNER, 1.6),
+      // low-pressure cylinder and its inner casing
+      P('M450,226 L450,118 Q450,76 494,76 L546,76 Q590,76 590,118 L590,226 Z', ref('Lp'), 1.8, CUTHI),
+      P(LP, INNER, 1.6), steamIn,
+      P('M518,120 L468,100 L468,200 L520,180 L572,200 L572,100 Z', '#1a262f', 1.6, CUTHI),
+      P(NOZ, INNER, 2.6, '#566975'), P(NECK, INNER, 1.2), steamNoz,
+      R(338, 102, 9, 28, STEEL, 1.2, 1),
+      // shaft, blade rows
+      R(328, 143, 296, 14, ref('Shaft'), 1.4), R(440, 138, 9, 24, STEEL, 1.2, 1), R(594, 136, 12, 28, STEEL, 1.2, 1),
+      bladeStrips, h('g', { clipPath: ref('BladeClip') }, bladeScroll), bladeEdges,
+      // exhaust, down to the condenser
+      R(541, 214, 38, 12, '#6c8292', 1.4, 1.5), portSteamIn, portExhaust,
+      // generator: stator copper above and below the rotor
+      R(614, 92, 156, 116, ref('Gen'), 1.8, 12, CUTHI), R(636, 104, 112, 92, INNER, 1.6, 2), statorG,
+      R(628, 135, 128, 30, '#33444f', 0, 3), h('g', { clipPath: ref('GenClip') }, genScroll), R(628, 135, 128, 30, ref('Rotor'), 1.6, 3),
+      R(606, 143, 24, 14, ref('Shaft'), 1.2), R(754, 143, 20, 14, ref('Shaft'), 1.2), R(770, 126, 16, 48, '#5d7383', 1.4, 3),
+      R(678, 76, 28, 17, STEEL, 1.4, 2), R(395, 93, 30, 6, STEEL, 1.2, 1.5), R(503, 71, 30, 6, STEEL, 1.2, 1.5)
+    ];
 
     // crop the machine frame tight when controls are hidden (as in the diagram builders)
     var vb = cfg.showControls ? '308 18 490 290' : '326 37 457 256';
@@ -151,18 +144,17 @@
     // ---- dynamic state application ----
     var lastDur = null, lastOpen = null, lastSpin = null, lastOp = null;
 
-    function setScroll(el, name, dur) {
-      if (!el) return;
+    function setScroll(el, name, sym, dur) {
       if (dur > 0) {
         el.__animRate = 1 / dur;   // speed as a rate on the shared clock (std_pipe tickAnimations), never a new duration
-        if (name === 'tgScrollBlade') el.__animSym = 2;   // stages sit half a 40 px period apart: the eye sees a 20 px repeat (std_pipe step cap)
+        el.__animSym = sym;   // repeats per cycle for the std_pipe step cap
         if (!el.__bdAnim) { el.style.animation = name + ' 1s linear infinite'; el.__bdAnim = true; }
       } else if (el.__bdAnim) { el.style.animation = ''; el.__bdAnim = false; }
     }
 
     function update(props) {
       props = props || {};
-      // Steam admission (governor / demand) — drives the casing fill and steam ports.
+      // Steam admission (governor / demand) — drives the steam fill and steam ports.
       var frac = props.flowFrac;
       frac = frac == null ? 0 : Math.max(0, Math.min(1, frac));
       // Rotor speed — drives the blade / winding scroll. Prefer the plant's RPM so a
@@ -175,30 +167,34 @@
       var spinning = rpm > 0.01;             // ~1 % of rated still readable as a coast
       // Period scales with speed: rated → 0.3 s, near-idle → ~1.8 s, then stop.
       var spinCap = Math.min(1, rpm);
-      var spinDur = spinning ? Math.max(0.2, 1.8 - spinCap * 1.5).toFixed(2) : 0;
+      var spinDur = spinning ? (1.8 - spinCap * 1.5).toFixed(2) : 0;
 
       if (spinDur !== lastDur) {
         lastDur = spinDur;
-        for (var i = 0; i < scrollGroups.length; i++) setScroll(scrollGroups[i], 'tgScrollBlade', spinDur);
-        setScroll(genScroll, 'tgScrollGen', spinDur);
+        // The bars repeat twice per cycle (travel 30, pitch 15). The blades repeat once (travel 24 = PITCH); 2 is kept for
+        // them on purpose, because it holds a slow machine's step to 0.125 of a pitch, under the third the rows are staggered by.
+        setScroll(bladeScroll, 'tgScrollBlade', 2, spinDur);
+        setScroll(genScroll, 'tgScrollGen', 2, spinDur);
       }
       if (open !== lastOpen) {
         lastOpen = open;
-        turbGlow.style.display = (glowOn && open) ? '' : 'none';
-        turbSteam.style.display = open ? '' : 'none';
+        [steamXo, steamIn, steamNoz].forEach(function (g) { g.style.display = open ? '' : 'none'; });
         // no steam through the machine → the inlet stub and exhaust line stop with it
         var act = open ? '1' : '0';
-        if (portSteamIn) portSteamIn.setAttribute('data-active', act);
-        if (portExhaust) portExhaust.setAttribute('data-active', act);
+        portSteamIn.setAttribute('data-active', act);
+        portExhaust.setAttribute('data-active', act);
       }
-      // Generator cyan glow tracks the rotor, not steam: after a trip the steam
+      // Bright blades and copper track the rotor, not steam: after a trip the steam
       // vanishes immediately but the shaft is still turning through the coastdown.
       if (spinning !== lastSpin) {
         lastSpin = spinning;
-        genGlow.style.display = (glowOn && spinning) ? '' : 'none';
+        gapsEl.setAttribute('d', spinning ? GAPS_ON : GAPS_OFF);
+        bladeStrips.setAttribute('fill', spinning ? BLADE_ON : BLADE_OFF);
+        statorG.setAttribute('fill', spinning ? COPPER_ON : COPPER_OFF);
+        genScroll.setAttribute('fill', spinning ? BAR_ON : BAR_OFF);
       }
-      var op = (0.3 + frac * 0.35).toFixed(3);
-      if (op !== lastOp) { lastOp = op; turbSteam.setAttribute('opacity', op); }
+      var op = (0.35 + frac * 0.65).toFixed(2);
+      if (op !== lastOp) { lastOp = op; steamXo.setAttribute('opacity', op); steamIn.setAttribute('opacity', op); steamNoz.setAttribute('opacity', op); }
     }
 
     return { el: root, update: update };

@@ -244,6 +244,9 @@
     if (Math.abs(g) < 0.005) g = 0;
     return ui.units === 'SI' ? (g * 1000).toFixed(0) + ' kPa g' : (g * 145.038).toFixed(1) + ' psig';
   }
+  // A number that rounds to zero is written without a sign: "-0 pcm" and "-0.00 DPM" read as a direction (2026-12-22).
+  function noNegZero(v, d) { var x = v.toFixed(d); return +x === 0 ? (0).toFixed(d) : x; }
+  function signedNum(v, d) { var x = noNegZero(v, d); return (+x > 0 ? '+' : '') + x; }
   // Temperature DIFFERENCE without the "-0" artefact. A subcooling margin sitting
   // a hundredth of a degree below saturation is 0, not "-0 °F" — the minus sign is
   // the only thing on that line, and it is noise.
@@ -649,10 +652,10 @@
       series: [
         // ---------------------------------------------------------------- reactor core
         { id: 'power',    instr: 'power_range', grp: 'Reactor core', label: 'Power %',  c: '#6a90b0', get: function (i) { return i.power_range; }, tru: function (t) { return t.power_pct; }, range: [0, 120], minSpan: 2, dHi: 115, fmt: function (v) { return v.toFixed(0) + '%'; } },
-        { id: 'sur',      instr: 'startup_rate', grp: 'Reactor core', label: 'Startup Rate', c: '#c0913e', get: function (i) { return i.startup_rate; }, tru: function (t) { return t.startup_rate_dpm; }, range: [-2, 3], fmt: function (v) { return v.toFixed(1) + ' DPM'; } },
+        { id: 'sur',      instr: 'startup_rate', grp: 'Reactor core', label: 'Startup Rate', c: '#c0913e', get: function (i) { return i.startup_rate; }, tru: function (t) { return t.startup_rate_dpm; }, range: [-2, 3], fmt: function (v) { return noNegZero(v, 1) + ' DPM'; } },
         // Net reactivity has no instrument — the board shows it as a true-state teaching
         // quantity, and this is the same number over time.
-        { id: 'rho',      grp: 'Reactor core', label: 'Reactivity', c: '#d08fc0', tru: function (t) { return t.reactivity_pcm; }, range: [-500, 500], minSpan: 10, fmt: function (v) { return v.toFixed(0) + ' pcm'; } },
+        { id: 'rho',      grp: 'Reactor core', label: 'Reactivity', c: '#d08fc0', tru: function (t) { return t.reactivity_pcm; }, range: [-500, 500], minSpan: 10, fmt: function (v) { return noNegZero(v, 0) + ' pcm'; } },
         // Xenon has no instrument at all — true state in both modes, which `seriesTruth`
         // already delivers for any series with `tru` and no `get`. It used to declare a `get`
         // reading `i.xenon_pct_eq`, a key no instrument publishes, with `chartSample` copying
@@ -711,9 +714,9 @@
         // ---------------------------------------------------------------- primary coolant
         { id: 'tavg',     instr: 'tavg', grp: 'Primary coolant', label: 'Tavg',     c: '#b07830', get: function (i) { return i.tavg; }, tru: function (t) { return t.tavg_c; }, range: [270, 330], minSpan: 1, dHi: 335, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         // #818: the Tavg program (Tref, off turbine load) and indicated Tavg's deviation from it —
-        // the number manual rod control is about, shown as ΔREF on the ROD CONTROL card.
+        // the number manual rod control is about, shown as ΔREF beside the rod drives.
         { id: 'tref',     instr: 'tref', grp: 'Primary coolant', label: 'Tref (Tavg program)', c: '#8a7a50', hint: 'the average coolant temperature the plant is programmed to hold at the present turbine load', get: function (i) { return i.tref; }, tru: function (t) { return t.tref_c; }, range: [270, 330], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
-        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the ROD CONTROL card shows it as ΔREF', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
+        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the board shows it as ΔREF, beside the rod drives', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
         { id: 'thot',     instr: 'thot', grp: 'Primary coolant', label: 'Hot Leg',  c: '#c0563e', get: function (i) { return i.thot; }, tru: function (t) { return t.thot_c; }, range: [270, 335], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'tcold',    instr: 'tcold', grp: 'Primary coolant', label: 'Cold Leg', c: '#4a86c0', get: function (i) { return i.tcold; }, tru: function (t) { return t.tcold_c; }, range: [260, 320], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         // Loop ΔT. INSTRUMENTED (both legs are), so it keeps a `get` — and #315 is
@@ -838,15 +841,15 @@
         { id: 'prt_t',    instr: 'prt_temp', grp: 'Pressure boundary', label: 'Relief Tank Temp', c: '#c0a070', get: function (i) { return i.prt_temp; }, tru: function (t) { return t.prt_temp_c; }, range: [20, 180], dHi: 93.33, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'ctmt_t',   instr: 'containment_temp', grp: 'Containment', label: 'Containment Temp', c: '#c08890', get: function (i) { return i.containment_temp; }, tru: function (t) { return t.containment_temp_c; }, range: [20, 200], dHi: 100, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'ctmt_sump',instr: 'containment_sump_level', grp: 'Containment', label: 'Containment Sump', c: '#7898c0', get: function (i) { return i.containment_sump_level; }, tru: function (t) { return t.containment_sump_pct; }, range: [0, 100], dHi: 0.1, fmt: function (v) { return v.toFixed(1) + '%'; } },
-        { id: 'ctmt_h2',  instr: 'ctmt_h2', grp: 'Containment', label: 'Containment H₂', c: '#d05070', get: function (i) { return i.ctmt_h2; }, tru: function (t) { return t.ctmt_h2_pct; }, range: [0, 10], dHi: 4.1, fmt: function (v) { return v.toFixed(2) + '% vol'; } },
+        { id: 'ctmt_h2',  instr: 'ctmt_h2', grp: 'Containment', label: 'Containment H₂', c: '#d75374', get: function (i) { return i.ctmt_h2; }, tru: function (t) { return t.ctmt_h2_pct; }, range: [0, 10], dHi: 4.1, fmt: function (v) { return v.toFixed(2) + '% vol'; } },
         stat({ id: 'ctmt_spray', grp: 'Containment', label: 'Containment Spray', c: '#88a8d0', ins: 'ctmt_spray_active', tru: 'ctmt_spray_active', on: 'SPRAY', off: 'off', alarm: 'on', hint: 'whether containment spray is running.', detail: 'Sprays water into the building atmosphere to condense steam and knock pressure down, starting automatically on the high-high containment pressure signal. It is a big hammer: it works, and it floods the building floor. Running spray is unambiguous evidence that containment pressure reached the actuation point.' }),
         stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'Four fan coolers run all the time at power and hold the building at its normal 125 °F (51.7 °C); on any safety injection signal they realign to their safety lineup and this tile reads SI MODE. In this build the realign keeps all four running, so it adds no capacity. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
         stat({ id: 'ctmt_recomb',grp: 'Containment', label: 'H₂ Recombiners', c: '#b06888', ins: 'ctmt_recomb_active', tru: 'ctmt_recomb_active', on: 'RUN', off: 'idle', hint: 'whether the hydrogen recombiners are running.', detail: 'Recombiners burn hydrogen back to water catalytically and slowly, over hours. They start automatically on rising concentration and secure themselves once it is back down. They are sized for the slow accumulation a small leak produces, not for a rapidly oxidizing core — against a real core-damage hydrogen source they cannot keep up.' }),
-        stat({ id: 'ctmt_burn',  grp: 'Containment', label: 'H₂ Burn Occurred', c: '#e04060', ins: 'ctmt_h2_burned', tru: 'ctmt_h2_burned', on: 'BURNED', off: 'no', alarm: 'on', hint: 'whether a hydrogen deflagration has already happened in the building.', detail: 'Latches forever, because a burn is a one-time event: it consumes most of the hydrogen inventory in seconds and leaves a sharp pressure spike the containment is designed to survive. At Three Mile Island the spike was recorded at 9 hours 50 minutes and the operators first read it as electrical noise.' }),
+        stat({ id: 'ctmt_burn',  grp: 'Containment', label: 'H₂ Burn Occurred', c: '#e84364', ins: 'ctmt_h2_burned', tru: 'ctmt_h2_burned', on: 'BURNED', off: 'no', alarm: 'on', hint: 'whether a hydrogen deflagration has already happened in the building.', detail: 'Latches forever, because a burn is a one-time event: it consumes most of the hydrogen inventory in seconds and leaves a sharp pressure spike the containment is designed to survive. At Three Mile Island the spike was recorded at 9 hours 50 minutes and the operators first read it as electrical noise.' }),
 
         // ---------------------------------------------------------------- steam & feed
-        { id: 'steam_p',  instr: 'steam_pressure', grp: 'Steam & feed', label: 'Steam P',  c: '#60789a', get: function (i) { return i.steam_pressure; }, tru: function (t) { return t.steam_pressure_mpa; }, range: [0, 10], dHi: 8.0, fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); } },
-        { id: 'sg_level', instr: 'sg_level', grp: 'Steam & feed', label: 'SG Level', c: '#806890', get: function (i) { return i.sg_level; }, tru: function (t) { return t.sg_level_pct; }, range: [0, 100], dLo: 12, fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'steam_p',  instr: 'steam_pressure', grp: 'Steam & feed', label: 'Steam P',  c: '#6882a6', get: function (i) { return i.steam_pressure; }, tru: function (t) { return t.steam_pressure_mpa; }, range: [0, 10], dHi: 8.0, fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); } },
+        { id: 'sg_level', instr: 'sg_level', grp: 'Steam & feed', label: 'SG Level', c: '#8f74a0', get: function (i) { return i.sg_level; }, tru: function (t) { return t.sg_level_pct; }, range: [0, 100], dLo: 12, fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'cst',      instr: 'cst_level', grp: 'Steam & feed', label: 'CST Level', c: '#7a9a6a', get: function (i) { return i.cst_level; }, tru: function (t) { return t.cst_level_pct; }, range: [0, 100], dLo: 40.58, fmt: function (v) { return v.toFixed(0) + '%'; } },   // condensate storage tank; dLo = the TS minimum (CST LVL LO)
         { id: 'hotwell',  instr: 'hotwell_level', grp: 'Steam & feed', label: 'Hotwell Level', c: '#5a8a9a', get: function (i) { return i.hotwell_level; }, tru: function (t) { return t.hotwell_level_pct; }, range: [0, 100], dLo: 5, fmt: function (v) { return v.toFixed(0) + '%'; } },   // #950: % of span, normal 50; dLo = the feed pumps' suction knee
         { id: 'steam_flow',instr: 'steam_flow', grp: 'Steam & feed', label: 'Steam Flow',c: '#8a9a5a', get: function (i) { return i.steam_flow * 100; }, tru: function (t) { return t.steam_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
@@ -878,15 +881,15 @@
         { id: 'sg_draw',  instr: 'sg_steam_flow', grp: 'Steam & feed', label: 'Total SG Steam Draw', c: '#a0b070', get: function (i) { return i.sg_steam_flow * 100; }, tru: function (t) { return t.steam_out_total * 100; }, range: [0, 200], fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'cond_flow',instr: 'condensate_flow', grp: 'Steam & feed', label: 'Condensate Flow', c: '#68a898', get: function (i) { return i.condensate_flow * 100; }, tru: function (t) { return t.condensate_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
         stat({ id: 'msiv',      grp: 'Steam & feed', label: 'MSIV Open', c: '#8090a8', ins: 'msiv_open', tru: 'msiv_open', on: 'OPEN', off: 'SHUT', alarm: 'off', hint: 'whether the main steam isolation valve is open.', detail: 'The boundary between the steam generator and everything downstream of it. Shutting it isolates a steam line break outside containment and stops the generator being blown down through it — at the cost of the turbine, the dump valves and the condenser all at once, leaving the atmospheric dump and the code safeties as the only heat removal path.' }),
-        stat({ id: 'mfw_iso',   grp: 'Steam & feed', label: 'Main Feed Isolated', c: '#a06868', ins: 'mfw_isolated', on: 'ISOLATED', off: 'no', alarm: 'on', hint: 'whether main feedwater has been isolated from the steam generator.', detail: 'Main feed is isolated automatically on a safety injection and on high steam generator level. It is the right action — cold feed into a depressurizing generator makes things worse — but it means the only water going in is auxiliary feedwater, at a small fraction of the flow, so level will fall for a while and that is expected.' }),
+        stat({ id: 'mfw_iso',   grp: 'Steam & feed', label: 'Main Feed Isolated', c: '#ac7070', ins: 'mfw_isolated', on: 'ISOLATED', off: 'no', alarm: 'on', hint: 'whether main feedwater has been isolated from the steam generator.', detail: 'Main feed is isolated automatically on a safety injection and on high steam generator level. It is the right action — cold feed into a depressurizing generator makes things worse — but it means the only water going in is auxiliary feedwater, at a small fraction of the flow, so level will fall for a while and that is expected.' }),
         stat({ id: 'cond_pump', grp: 'Steam & feed', label: 'Condensate Pump', c: '#588880', ins: 'condensate_pump_running', tru: 'condensate_pump_running', on: 'RUN', off: 'stopped', hint: 'whether the condensate pump is running.', detail: 'Condensate is the first stage of the feed path: it takes water out of the condenser hotwell and sends it toward the feed pumps. This simulator has no separate condensate pump: the reading is RUN while the condenser is available. Losing the condenser does not stop main feedwater at once; the feed lasts until the hotwell is empty.' }),
         stat({ id: 'afw_act',   grp: 'Steam & feed', label: 'AFW Actuated', c: '#5ab0a8', ins: 'afw_active', tru: 'afw_active', on: 'ACTUATED', off: 'no', hint: 'whether the auxiliary feedwater system has been actuated.', detail: 'The signal, not the flow. Auxiliary feedwater is the backup water supply to the steam generators for when main feed is gone, and it actuates automatically on a reactor trip. Actuated with no flow beside it is normal: the flow control valves are held shut by the level controller until generator level falls into its band, and they open as it does. Take that controller to MANUAL and the throttle is yours — which is the real job, because unthrottled auxiliary feed overcools the primary.' }),
         stat({ id: 'afw_pump',  grp: 'Steam & feed', label: 'AFW Pump Running', c: '#48908a', ins: 'afw_pump_running', tru: 'afw_pump_running', on: 'RUN', off: 'stopped', hint: 'whether an auxiliary feedwater pump is turning.', detail: 'Distinct from the actuation signal above: this says a pump is actually running. It matters most in a blackout, where the electric pumps are gone and only steam-driven capability remains — the demand can stand while nothing is delivering.' }),
-        stat({ id: 'afw_block', grp: 'Steam & feed', label: 'AFW Block Valve', c: '#3a7870', ins: 'afw_block_open', on: 'OPEN', off: 'SHUT', hint: 'whether the auxiliary feedwater block valve is open.', detail: 'The flow path downstream of the pump. A running pump against a shut block valve delivers nothing, and the two readings are separate here precisely so that combination is visible rather than hidden inside one "auxiliary feedwater OK" light.' }),
+        stat({ id: 'afw_block', grp: 'Steam & feed', label: 'AFW Block Valve', c: '#468c82', ins: 'afw_block_open', on: 'OPEN', off: 'SHUT', hint: 'whether the auxiliary feedwater block valve is open.', detail: 'The flow path downstream of the pump. A running pump against a shut block valve delivers nothing, and the two readings are separate here precisely so that combination is visible rather than hidden inside one "auxiliary feedwater OK" light.' }),
         stat({ id: 'sg_imbal',  grp: 'Steam & feed', label: 'SG Level Imbalance', c: '#b09068', ins: 'sg_imbalance_active', tru: 'sg_imbalance_active', on: 'ACTIVE', off: 'no', alarm: 'on', hint: 'whether the steam generator level control has gone out of balance.', detail: 'Flags the feed controller failing to hold level against the steam being drawn — the mismatch that precedes both an overfill and a boil-down. Read it against the steam-minus-feed row on the Physics tab, which is the number it is computed from.' }),
 
         // ---------------------------------------------------------------- turbine & output
-        { id: 'mwe',      instr: 'mwe_output', grp: 'Turbine & output', label: 'Output MW',c: '#506880', get: function (i) { return i.mwe_output; }, tru: function (t) { return t.mwe_output; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + ' MWe'; } },
+        { id: 'mwe',      instr: 'mwe_output', grp: 'Turbine & output', label: 'Output MW',c: '#93a3b5', get: function (i) { return i.mwe_output; }, tru: function (t) { return t.mwe_output; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + ' MWe'; } },
         { id: 'demand',   grp: 'Turbine & output', label: 'Steam Demand MW', c: '#7a90a8', tru: function (t) { return t.steam_demand_mwe; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + ' MWe'; } },
         { id: 'gov',      instr: 'governor_valve', grp: 'Turbine & output', label: 'Governor Valve', c: '#90a860', get: function (i) { return i.governor_valve; }, tru: function (t) { return t.governor_valve_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'rpm',      instr: 'turbine_rpm', grp: 'Turbine & output', label: 'Turbine RPM', c: '#a09070', get: function (i) { return i.turbine_rpm; }, tru: function (t) { return t.turbine_rpm; }, range: [0, 2000], fmt: function (v) { return v.toFixed(0) + ' rpm'; } },
@@ -895,7 +898,7 @@
         // Gross electrical over TOTAL core heat — the honest denominator (#315), not
         // fission power, or the number goes to infinity after a scram.
         { id: 'eff',      grp: 'Turbine & output', label: 'Cycle Efficiency', c: '#8a8a5a', tru: function (t) { var q = mwtOf(t.core_heat_pct); return q > 1 ? t.mwe_output / q * 100 : null; }, range: [0, 45], fmt: function (v) { return v.toFixed(1) + '%'; } },
-        { id: 'vacuum',   instr: 'condenser_vacuum', grp: 'Turbine & output', label: 'Condenser Vacuum', c: '#6080a0', get: function (i) { return i.condenser_vacuum; }, tru: function (t) { return t.condenser_vacuum_kpa; }, range: [0, 100], dLo: 74.5, fmt: function (v) { return v.toFixed(1) + ' kPa'; } },
+        { id: 'vacuum',   instr: 'condenser_vacuum', grp: 'Turbine & output', label: 'Condenser Vacuum', c: '#6485a6', get: function (i) { return i.condenser_vacuum; }, tru: function (t) { return t.condenser_vacuum_kpa; }, range: [0, 100], dLo: 74.5, fmt: function (v) { return v.toFixed(1) + ' kPa'; } },
 
         // ---------------------------------------------------------------- support systems
         // Why the pumps stopped, and what is putting water back. `ac_avail` is a boolean
@@ -910,7 +913,7 @@
         { id: 'hpi_flow', instr: 'hpi_flow', grp: 'Support systems', label: 'HPI/LPI Flow', c: '#48b088', get: function (i) { return i.hpi_flow * 100; }, tru: function (t) { return t.hpi_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'accum_flow',instr: 'accumulator_flow', grp: 'Support systems', label: 'Accumulator Flow', c: '#88c070', get: function (i) { return i.accumulator_flow * 100; }, tru: function (t) { return t.accumulator_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'hpi_dp',   instr: 'hpi_discharge_pressure', grp: 'Support systems', label: 'HPI Discharge Press', c: '#409878', get: function (i) { return i.hpi_discharge_pressure; }, tru: function (t) { return t.hpi_discharge_pressure_mpa; }, range: [0, 18], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); } },
-        { id: 'afw_dp',   instr: 'afw_discharge_pressure', grp: 'Support systems', label: 'AFW Discharge Press', c: '#38887e', get: function (i) { return i.afw_discharge_pressure; }, tru: function (t) { return t.afw_discharge_pressure_mpa; }, range: [0, 12], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); } },
+        { id: 'afw_dp',   instr: 'afw_discharge_pressure', grp: 'Support systems', label: 'AFW Discharge Press', c: '#3b8d83', get: function (i) { return i.afw_discharge_pressure; }, tru: function (t) { return t.afw_discharge_pressure_mpa; }, range: [0, 12], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); } },
         stat({ id: 'hpi_on',    grp: 'Support systems', label: 'HPI Actuated', c: '#50c0a0', ins: 'hpi_active', tru: 'hpi_active', on: 'ACTUATED', off: 'no', hint: 'whether high-pressure injection has been actuated.', detail: 'The pumped emergency injection path, and the only one that works against a nearly intact primary. It actuates automatically on low pressure or on high containment pressure. Actuated does not mean delivering — at normal operating pressure the pumps can barely overcome the system, which is why the flow row beside it is the one to read.' }),
         stat({ id: 'htr_shed',  grp: 'Support systems', label: 'PZR Heaters Shed', c: '#c08850', ins: 'pzr_heaters_shed', tru: 'pzr_heaters_shed', on: 'SHED', off: 'no', alarm: 'on', hint: 'whether the pressurizer heaters have been taken off the bus by a safety injection or a loss of offsite power.', detail: 'The heaters are a large non-safety load, so a safety injection signal automatically drops them off the emergency buses to leave room for equipment that matters more. They do not come back on their own — someone has to put them back deliberately. Read this row whenever heater power sits at zero and you did not put it there: it separates a load shed, which you can undo with one button, from a low-level cutoff or a dead bus, which you cannot.' }),
         stat({ id: 'accum_disch',grp: 'Support systems', label: 'Accumulators Discharging', c: '#98c860', ins: 'accumulators_discharging', tru: 'accumulators_discharging', on: 'DISCHARGING', off: 'no', hint: 'whether the passive accumulators are dumping into the cold leg.', detail: 'The accumulators are nitrogen-pressurized tanks behind check valves: no power, no signal, no operator. They fire on their own the moment primary pressure falls below them and they empty in minutes. They fire once, so a discharging accumulator is a clock running down.' }),
@@ -931,7 +934,7 @@
         // are what turn a trend into a cause: rod steps beside Tavg, spray and heater
         // beside pressure, dump beside steam flow.
         { id: 'rod_steps', setting: true,grp: 'Controls', label: 'Control Rod Steps', c: '#5ac0a0', ctl: function (c) { var g = rodGrp(c, 'control_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'control_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the control bank is, in steps withdrawn.', detail: 'The operator\'s fast reactivity control, and the only one that acts in seconds. Withdrawing adds reactivity and raises power; inserting does the reverse. Plot it against average coolant temperature and the whole rod-control loop becomes visible — the bank chasing the temperature program rather than power directly.' },
-        { id: 'sd_steps', setting: true, grp: 'Controls', label: 'Shutdown Rod Steps', c: '#3a8070', ctl: function (c) { var g = rodGrp(c, 'shutdown_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'shutdown_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the shutdown bank is, in steps withdrawn.', detail: 'The shutdown bank is parked fully out during power operation and exists to be dropped. Its worth is the margin that makes a trip effective, which is why it is withdrawn first during a startup and why an insertion limit on the control bank is enforced separately.' },
+        { id: 'sd_steps', setting: true, grp: 'Controls', label: 'Shutdown Rod Steps', c: '#438f7d', ctl: function (c) { var g = rodGrp(c, 'shutdown_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'shutdown_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the shutdown bank is, in steps withdrawn.', detail: 'The shutdown bank is parked fully out during power operation and exists to be dropped. Its worth is the margin that makes a trip effective, which is why it is withdrawn first during a startup and why an insertion limit on the control bank is enforced separately.' },
         { id: 'heater',   grp: 'Controls', label: 'PZR Heater', c: '#d09040', ctl: function (c) { return c.heater_power_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how hard the pressurizer heaters are being driven, as a percentage.', detail: 'Heaters are the slow way UP in pressure: they boil water in the pressurizer steam space over minutes, where spray drops pressure in seconds. They also need alternating-current power, so pressure control is asymmetric in a blackout — and a safety injection or a loss of offsite power SHEDS them off the bus until you put them back — you can still spray, but you cannot heat.' },
         { id: 'spray',    grp: 'Controls', label: 'PZR Spray', c: '#50a8d0', ctl: function (c) { return c.spray_valve_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how far the pressurizer spray valve has been commanded open.', detail: 'Spray is the fast way DOWN in pressure: cold leg water sprayed into the steam space condenses steam and drops pressure in seconds. It is drawn from the reactor coolant pump discharge, so on a real unit it needs a running pump and a loss of offsite power takes it away — there, you depressurize with the relief valve instead. This simulator keeps the spray working without the pumps, standing in for the auxiliary spray line it has no separate control for; that stand-in is deliberately the weaker half of the trade, giving about half the condensing duty real auxiliary spray would.' },
         { id: 'dump',     grp: 'Controls', label: 'Steam Dump', c: '#a0b850', ctl: function (c) { return c.steam_dump_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how far the steam dump valves have been commanded open.', detail: 'The turbine bypass: steam routed straight to the condenser instead of the turbine. It is what lets the plant survive a load rejection without tripping, and it only works while the condenser is available. Plot it against steam pressure to see the pressure control loop working.' },
@@ -1443,7 +1446,7 @@
           { k: 'Operating Reactivity Margin (ORM)', inst: function (s) { return s.instruments.orm_display.toFixed(1) + ' rods'; }, truth: function (s) { return s.true_state.orm_equiv_rods.toFixed(1) + ' rods'; } },
           { k: 'ORM Alarm', inst: function (s) { return bool(s.instruments.orm_alarm_active, 'YES', 'no'); } },
           { k: 'Void Fraction', inst: function (s) { return pctOf(s.instruments.void_fraction); }, truth: function (s) { return pctOf(s.true_state.void_fraction_avg); } },
-          { k: 'Reactivity', truth: function (s) { return (s.true_state.reactivity_pcm >= 0 ? '+' : '') + s.true_state.reactivity_pcm.toFixed(0) + ' pcm'; } },
+          { k: 'Reactivity', truth: function (s) { return signedNum(s.true_state.reactivity_pcm, 0) + ' pcm'; } },
           { k: 'Xenon', truth: function (s) { return s.true_state.xenon_pct_eq.toFixed(0) + ' % eq'; } },
         ] },
         { title: 'Steam Drum', rows: [
@@ -1613,6 +1616,7 @@
   // Does the packed manual for the active plant carry this document? Only the PWR
   // manual set is written, so the citation link has to be conditional.
   function manualDoc(id) {
+    if (!RD.MANUAL_MD) return ui.plant === 'pwr';   // not loaded yet (#935): run_inspect proves the ids asked for here are in the pack
     var mm = (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant];
     return !!(mm && (mm.docs || []).some(function (d) { return d.id === id; }));
   }
@@ -2361,9 +2365,16 @@
   // formatter, so a value can never disagree with its trace. Reads the side the row IS: the
   // channel for an instrument, the demand for a commanded position, truth only when the
   // series has nothing else (the RBMK/BWR list-everything case).
+  /* The instruments as the PWR board DRAWS them (its display smoothing), so a number here moves and reads as the board's does (owner,
+   * 2026-12-22). The chart's lines keep the raw channel and their own centred average. The filter walks one snapshot at a time:
+   * only the live one is asked for, any other (a rewind preview) reads raw. */
+  function drawnInstruments(snap) {
+    var D = RD.PwrBoardDriver;
+    return (ui.plant === 'pwr' && snap === latest && D && D.dampedInstruments) ? D.dampedInstruments(snap) : snap.instruments;
+  }
   function seriesLive(s, snap) {
     try {
-      if (s.get && snap.instruments) return s.fmt(s.get(snap.instruments));
+      if (s.get && snap.instruments) return s.fmt(s.get(drawnInstruments(snap)));
       if (s.ctl && snap.control_state) return s.fmt(s.ctl(snap.control_state, setpointsOf(snap)));
       if (s.tru && snap.true_state) return s.fmt(s.tru(snap.true_state));
     } catch (e) { /* a channel this plant does not publish */ }
@@ -2764,6 +2775,7 @@
      * second later, with 105 board animations running. The push was right and a stale
      * snapshot was overwriting it. */
     if (s && s.metadata && service) s.metadata.running = !!service.running;
+    if (RD.Sound) RD.Sound.update(s);   // after the restamp: a held plant is quiet
     if (s && s.metadata) dropChartFuture(s.metadata.sim_time);   // before drainFine: the service's own buffer restarts clean
     drainFine();
     // Perf sampling (ui/perf.js). The service measured its own physics loop and left it on
@@ -3492,10 +3504,28 @@
     return a >= 100 ? Math.floor(a / 50) * 50 : a < 10 ? Math.max(1, Math.round(a)) : Math.round(a / 5) * 5;
   }
   var budgetNote = { step: null, req: 0, since: 0, on: false, shown: 0 };   // the step-budget shortfall sentence's state (V-3, below)
+  /* THE NOTICE HAS ONE FIXED TWO-LINE SLOT (owner: the layout moves only when the player moves it). The narrowest header holds about 86
+   * letters beside the "Auto warp" box; 76 leaves room for a font 15% wider. What does not fit goes to the hover, last part first: the step's
+   * own advice is on its card, and the drop reason is nowhere else that stays. */
+  var WARP_LINE_MAX = 76;
+  function warpLineFit(parts) {
+    var out = '';
+    parts.forEach(function (p) {
+      if (!p) return;
+      var j = out ? out.replace(/\.?$/, '. ') + p : p;
+      if (!out || j.length <= WARP_LINE_MAX) out = j;
+    });
+    return out;
+  }
+  function warpLineShort(t, reason) {
+    if (reason === 'watchdog') return 'Dropped to real time — see the instructor\'s message.';   // the card prints the watch's sentence in full
+    t = t.replace(/ right now( \(.*\))?$/, '');
+    return t.length > WARP_LINE_MAX ? t.replace(/^.* — new alarm: /, 'New alarm: ') : t;
+  }
   function syncWarpInfo(s) {
     var el = $('warpInfo');
     if (!el) return;
-    var text = '', cls = '';
+    var text = '', cls = '', extra = '', full = '';
     /* THE ACTIVE STEP'S OWN FAST-FORWARD ADVICE — computed first now, because it is no longer
      * the only thing this line can say and the drop reason has to be able to sit in front of
      * it (see below). Unchanged in what it says or when it qualifies. */
@@ -3574,9 +3604,11 @@
           ? 'WARP keeps dropping to 60× on brief ' + swing + ' swings (' + nDrops + ' times on this step)'
           : 'WARP dropped to 60× on a brief ' + swing + ' swing — it has passed';
       }
-      text = noteText + (warpNote.reason !== 'hold' && advice ? '. ' + advice : '');
+      full = noteText;
+      text = warpLineShort(noteText, warpNote.reason);
+      if (warpNote.reason === 'hold') advice = '';
     } else {
-      text = advice;
+      text = advice; advice = '';
       if (autoSpeedNote) {
         var curRate = (s.metadata && s.metadata.time_acceleration) || 1;
         if (curRate !== autoSpeedNote.rate || autoSpeedNote.step !== cklNoteStepKey(s)) autoSpeedNote = null;
@@ -3623,15 +3655,20 @@
       if (budgetNote.on) {
         var achF = budgetShownRate(achR);
         if (!budgetNote.shown || Math.abs(achF - budgetNote.shown) >= 0.25 * budgetNote.shown) budgetNote.shown = achF;
-        text = (text ? text.replace(/\.?$/, '. ') : '') + 'This computer can only run the plant at about ' + budgetNote.shown + '× here.';
+        extra = 'This computer can only run the plant at about ' + budgetNote.shown + '× here.';
       }
     }
     /* WARP RIDING PLAY'S STEP (#928): below half the coolant inventory 600x and 3600x both run at about 89x, and an
      * amber badge was the only sign. The engine's own step says so; nothing here reads the inventory. */
     if (pcB && pcB.tier === 'warp' && pcB.physics_dt <= 0.02) {
-      text = (text ? text.replace(/\.?$/, '. ') : '') + 'WARP is slow here: the plant needs small steps.';
+      extra = 'WARP is slow here: the plant needs small steps.';
     }
+    /* A drop reason or "Step done" leads; otherwise the slow-plant line does, since the card already prints the wait. */
+    var parts = warpNote || /^Step done/.test(text) ? [text, extra, advice] : [extra, text];
+    full = (warpNote ? [full, extra, advice] : parts).filter(Boolean).map(function (p) { return p.replace(/\.?$/, '.'); }).join(' ');
+    text = warpLineFit(parts);
     if (el.textContent !== text) el.textContent = text;
+    if (el.title !== full) el.title = full;
     el.hidden = !text;
     var want = 'warp-info mono' + (cls ? ' ' + cls : '');
     if (el.className !== want) el.className = want;
@@ -3646,7 +3683,7 @@
    * faster than they land (RD.Perf's own verdicts) *(OWNER RULING, 2026-09-04: "2A" — red is
    * the page straining, not the physics behind the request)*. The WARP buttons go dark while the
    * service would refuse them, so a click that would land at 60x is never offered as 3600x. */
-  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _strainShown = false, _strainSince = 0;
+  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _badgeRate = 0, _strainShown = false, _strainSince = 0;
   function syncPacingUI(s) {
     var p = s && s.metadata ? s.metadata.pacing : null;
     var el = $('ffRate');
@@ -3682,7 +3719,8 @@
       var shown = Math.abs(ratio - 1) <= 0.02 ? req
         : (_shownRate && _shownReq === req && Math.abs(ach / _shownRate - 1) <= 0.03 ? _shownRate : ach);
       _shownRate = shown; _shownReq = req;
-      text = 'actual ' + (shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown)).toLocaleString() + '×';
+      _badgeRate = shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown);
+      text = 'actual ' + _badgeRate.toLocaleString() + '×';
     }
     var key = cls + '|' + text + '|' + (p.warp_available ? 1 : 0) + '|' + (p.warp_lock || '');
     if (key === _lastPacingKey) return;   // (syncWarpInfo above has its own change guard)
@@ -3724,6 +3762,7 @@
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
       warpNote = { text: speedSnapText(snap), reason: snap.reason, detail: snap.detail || '', step: pend.step };
+      warpWhy = warpNote.text;   // the tab's "Back to 1×" names the same reason (syncWarpFrame)
       if (isRateSnap(snap)) {   // counted for #warpInfo's recurrence wording (syncWarpInfo)
         /* a new step, or the clock went BACK on the same one (a Rewind, a restarted leg): count afresh */
         var tDrop = pend.t;
@@ -4380,7 +4419,7 @@
   function cklWatchHtml(wn, register) {
     var p = wn && wn.text && (wn.text[register] || wn.text.learning);
     if (!p) return '';
-    var lead = (wn.state === 'fixed' && wdFast.id === wn.id && wdFast.fast && p.lead_fast) ? p.lead_fast : p.lead;
+    var lead = (wn.state === 'fixed' && wdFast.id === wn.id && wdFast.fast && !warpAsk && p.lead_fast) ? p.lead_fast : p.lead;
     var h = '<b>' + mesc(lead) + '</b>';
     if (p.body) h += ' ' + mesc(p.body);
     if (p.action) { var am = /^([^:]+:)\s*([\s\S]*)$/.exec(p.action); h += am ? ' <b>' + mesc(am[1]) + '</b> ' + mesc(am[2]) : ' ' + mesc(p.action); }
@@ -4399,8 +4438,8 @@
     var crw = $('chartRewindBtn');
     if (crw) crw.disabled = noCp || wtRunning;
     syncSpeedUI(s);
-    syncWarpFrame();
     syncPacingUI(s);
+    syncWarpFrame(s);   // after the badge: the tab gives the badge's number
     renderHighlight(s);
     renderScope(s);
     applyStartChart(s);   // before the two that borrow the chart from it
@@ -4678,7 +4717,7 @@
         chatState.lcKey = lcKey; chatState.btnKey = null;
         recordCompletion();
         var ab = (lc.actions || []).map(function (a) {
-          var lbl = a === 'continue' ? 'Continue' : a === 'retry' ? '↺ Retry' : '⏪ Rewind';
+          var lbl = a === 'continue' ? 'Continue' : a === 'retry' ? '↺ Retry' : 'Rewind';
           return '<button class="btn" data-lc="' + a + '">' + lbl + '</button>';
         }).join(' ');
         btns.innerHTML = '<div class="lc-panel"><div class="lc-title">🏁 ' + mesc(lc.title) + '</div>' +
@@ -5496,6 +5535,25 @@
    * step's rung (want > cur, auto on, clock running, rung not the player's). Latched once per recovered notice so the clause does
    * not vanish the moment the raise lands. `cklWatchHtml` reads it; the same want/cur the raise below uses. */
   var wdFast = { id: null, fast: false };
+  /* THE WARNING BEFORE THE WALKTHROUGH SPEEDS UP (owner, 2026-12-22: "it could be a little disconcerting when the plant automatically fast
+   * forwards in the walk-through"). When auto would raise the clock FROM 1×, it first says so on the tab for WARP_ASK_MS of real time, the plant
+   * still running at 1×, with a "Stay at 1×" button. Only the raise from 1× waits: a change between two fast speeds, a drop, and any speed the
+   * player presses are as before. `warpAsk` lives from one broadcast to the next only while auto still wants the raise, so a met step, a pause,
+   * a Rewind, the box switched off or a speed press takes it away. `warpStay` is the player's answer, good for that step. */
+  var WARP_ASK_MS = 2000;
+  var warpAsk = null;    // { step, want, t, epoch, until }
+  var warpStay = null;   // { step, t, epoch }
+  function warpSame(m, s) {   // the same step on the same run, and the clock has not gone back (Rewind, Reset, a loaded save)
+    return !!m && m.step === cklNoteStepKey(s) && m.epoch === service.timelineEpoch && service.simTime >= m.t - 1e-6;
+  }
+  function warpMark(s) { return { step: cklNoteStepKey(s), t: service.simTime, epoch: service.timelineEpoch }; }
+  function syncCklAutoSpeed(s) {
+    var was = warpAsk;
+    if (warpStay && !warpSame(warpStay, s)) warpStay = null;
+    warpAsk = null;
+    cklAutoSpeed(s, warpSame(was, s) ? was : null);
+    if (was && !warpAsk && service.timeAcceleration === 1) wdFast.fast = false;   // the warning ended with no raise (1× pressed, a pause, the step met): the clock is not "back"
+  }
   function syncWatchFast(a, s, want, cur, idle) {
     var wn = a && a.ck.watch_notice;
     if (!wn || wn.state !== 'fixed') { wdFast.id = null; wdFast.fast = false; return; }
@@ -5505,7 +5563,7 @@
      * an alarm, trip or failure stop's note stands, since those stops are never put back (rule in syncCklAutoSpeed). */
     var held = !!(s && s.true_state && s.true_state.speed_hold);
     var otherStop = !!(warpNote && warpNote.reason && warpNote.reason !== 'watchdog');
-    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
+    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && !warpStay && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
     /* RECOVERY PUTS THE CLOCK BACK (render check 2026-12-20, MEASURED: 600x -> 1x on the break, "Fixed. ... the clock is back at this
      * step's speed" printed, clock still 1x 40 s later). The break landed mid-step, after the step-entry raise had latched
      * `cklAuto.key`, so nothing re-raised. Unlatch it here (same want/cur test as the clause, so the clause is true by
@@ -5514,11 +5572,15 @@
     if (wdFast.fast) cklAuto.key = null;
     if (warpNote && warpNote.reason === 'watchdog') warpNote = null;
   }
-  function syncCklAutoSpeed(s) {
+  function cklAutoSpeed(s, asked) {
     /* A BEAT (`beat_s`) IS NOT A PAUSE AND NOT A STEP CHANGE: nothing here moves while one holds the
      * clock. Without this the stopped clock dropped the latch below (`idle`), and the first broadcast
      * after the beat re-applied the step's rung over a speed the player had since chosen. */
     if (pausedFor('beat')) return;
+    /* A REWIND STARTS THE STEP OVER, SO A SPEED PRESSED BEFORE IT NO LONGER COUNTS (2026-12-22, chained layman S-3): `over` is keyed on
+     * step, row and rung, which come back the same, so a 600× pressed on cooldown 11 before a Rewind held the clock at 10× after it. */
+    if (cklAuto.t != null && service.simTime < cklAuto.t - 1e-6) { cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }
+    cklAuto.t = service.simTime;
     var a = cklActiveStep(s);
     var want = cklStepSpeed(s, a);
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;
@@ -5589,6 +5651,7 @@
       }
       return;
     }
+    if (warpStay && want > cur) return;      // "Stay at 1×": no raise for the rest of this step
     /* ---- A BRIEF-SWING DROP IS PUT BACK (TMI-2 layman pass 2026-10-14, S-2) ----
      * The service's in-loop WARP watch drops the clock to 60x on a half-second pressure or power
      * rate and reports it as a `transient` speed_snap. When that rate is gone by the next
@@ -5613,6 +5676,10 @@
         if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
       }
       return;
+    }
+    if (cur <= 1 && want > cur && !(s.true_state && s.true_state.speed_hold)) {   // the warning first; the key stays unlatched until it has run
+      if (!asked) { asked = warpMark(s); asked.until = Date.now() + WARP_ASK_MS; }
+      if (Date.now() < asked.until) { asked.want = want; warpAsk = asked; return; }
     }
     cklAuto.back = (moved && want === +a.st.moving_speed && cklAuto.over) ? cur : 0;
     cklAuto.key = key;
@@ -5649,13 +5716,16 @@
     if (a.ck.acc_met || a.ck.awaiting_ack) {
       return 'Wait complete — back at ' + cur + '× (this step fast-forwards at ' + rung.speed + '×).';
     }
-    var lead = span ? span.text + (span.left ? ' left' : '') + ' at 1× — '
-                    : 'How long this takes depends on the plant — ';
+    var lead = forBar   // the bar's slot is two lines beside "Auto warp": the same facts, shorter lead
+      ? (span ? span.text.replace(/^About a /, '~1 ').replace(/^About /, '~').replace(/^Under a /, 'Under 1 ') + (span.left ? ' left' : '') : 'Time depends on the plant') + ' — '
+      : span ? span.text + (span.left ? ' left' : '') + ' at 1× — '
+             : 'How long this takes depends on the plant — ';
     var want = cklStepSpeed(s, a);
     /* NEVER "fast-forwarding at 1×" (layman pass 4): that sentence contradicts itself, and it is
      * what the line printed on an action substep authored at 1× (pwr_heatup 3a) and would have
      * printed under the action gate above. Say what is actually true: real time now, and the rung
      * this step moves to once the player has acted. */
+    if (warpAsk && cur === 1) return lead + 'speeding up to ' + want + '×.';   // the two seconds before the walkthrough's own raise: nothing to press
     if (want === 1 && cur === 1) {
       var next = rung.speed > 1 ? rung.speed : cklStepTopRung(a.st);
       return lead + (next > 1 ? 'real time until you make this change, then ' + next + '×.' : 'at real time.');
@@ -5666,7 +5736,7 @@
      * two-surfaces-disagreeing defect this formatter exists to prevent. */
     return lead + (want === rung.speed
       ? 'fast-forwarding at ' + want + '×.'
-      : 'fast-forwarding at ' + want + '× — ' + rung.speed + '× needs a quiet plant.');
+      : (forBar ? 'now ' + want + '×; ' : 'fast-forwarding at ' + want + '× — ') + rung.speed + '× needs a quiet plant.');
   }
   /* IS THE POINTER IN THIS ELEMENT? (#605.) `:hover` cannot answer it here — the element is
    * BRAND NEW, built microseconds ago by an innerHTML rebuild, and the browser does not
@@ -5678,13 +5748,61 @@
   var lastPtr = null;
   function pointerInside(el) {
     if (!lastPtr) {
-      document.addEventListener('pointermove', function (e) { lastPtr = { x: e.clientX, y: e.clientY }; }, true);
-      lastPtr = { x: -1, y: -1 };
+      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now() }; };
+      ['pointermove', 'pointerdown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, seen, { capture: true, passive: true }); });
+      lastPtr = { x: -1, y: -1, t: 0 };
       return false;
     }
     if (!el || lastPtr.x < 0) return false;
     var r = el.getBoundingClientRect();
     return lastPtr.x >= r.left && lastPtr.x <= r.right && lastPtr.y >= r.top && lastPtr.y <= r.bottom;
+  }
+  /* A POINTER AT REST IS NOT A READER AT WORK (#969). Continue is in the log, so the press leaves the pointer there; a player who then only watches
+   * never moves it, and "pointer in the log" alone held the live row off the screen for the rest of the step. */
+  var CKL_REST_MS = 5000;
+  function pointerBusyIn(el) { return pointerInside(el) && Date.now() - (lastPtr.t || 0) < CKL_REST_MS; }
+  /* When the live row (the `.ckl-crit` neither met nor waiting) CHANGES inside the same step, scroll the least distance that shows it with its
+   * tail, above the pinned Continue row (MEASURED 57 px of its note sat under it at 1600x1000). Never for a reader who scrolled the step out of
+   * view. While the pointer is being moved in the log the scroll is held (`livePend`) and made when it leaves or rests: before #969 it was
+   * dropped, and nothing brought raise power 4's ΔREF row up (839 to 1161 on a floor of 931).
+   *
+   * A READER WHO SCROLLED IS NOT A RESTING POINTER (critic round 1 M1). They wheel down to BACKGROUND, hold the mouse still and read: MEASURED at
+   * 1440x900, a row that ticked 8 s later pulled them from 1343 to 537. So `reading` is set by their own scroll with the pointer in the log, and
+   * the scroll stays held until the pointer leaves, the step changes (Continue), or they bring the live row back into view themselves. */
+  function cklLiveRow(log) {
+    var a = log.querySelector('.ckl-active'), rs = a ? a.querySelectorAll('.ckl-crit') : [];
+    for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) return rs[q]; }
+    return null;
+  }
+  function cklLiveFloor(log) {
+    var ack = log.querySelector('.ckl-active .ckl-ack-row'), b = log.getBoundingClientRect().bottom;
+    return ack ? Math.min(b, ack.getBoundingClientRect().top) : b;
+  }
+  /* Called wherever the view may have been moved by someone else; `ownTop` is the last position known, ours or theirs. True when they moved it. */
+  function cklNoteReader(log) {
+    if (cklState.ownTop != null && Math.abs(log.scrollTop - cklState.ownTop) <= 2) return false;
+    cklState.ownTop = log.scrollTop;
+    var r = cklLiveRow(log), b = r && r.getBoundingClientRect(), top = log.getBoundingClientRect().top;
+    var inView = !!b && b.top >= top - 1 && (b.bottom <= cklLiveFloor(log) + 1 || b.top <= top + 5);   /* wholly, or from its start when it is taller than the view */
+    cklState.reading = !inView && pointerInside(log);
+    if (!cklState.reading) cklState.livePend = false;       /* they chose where to look, or the row is already up */
+    return true;
+  }
+  function cklFollowLive(log, ck, quiet) {
+    var liveEl = cklLiveRow(log);
+    var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) : null;
+    if (cklState.liveKey !== liveKey) cklState.livePend = !!liveEl && !quiet;
+    cklState.liveKey = liveKey;
+    if (quiet || !liveEl || ck.complete || cklState.userScrolled) { cklState.livePend = false; return; }
+    if (cklState.reading && !pointerInside(log)) cklState.reading = false;
+    if (!cklState.livePend || cklState.reading || pointerBusyIn(log)) return;
+    cklState.livePend = false;
+    var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect();
+    var lb = (tl && tl.classList.contains('ckl-crit-tail')) ? tl.getBoundingClientRect().bottom : lr.bottom;
+    var floor = cklLiveFloor(log), was = log.scrollTop;
+    if (lb > floor) log.scrollTop = was + Math.min(Math.ceil(lb - floor) + 4, Math.max(0, Math.floor(lr.top - gr.top)));
+    else if (lr.top < gr.top) log.scrollTop = was - Math.ceil(gr.top - lr.top) - 4;
+    cklState.ownTop = log.scrollTop;
   }
   /* WHICH ELEMENT ACTUALLY SCROLLS THE CHECKLIST. Not always `#cklLog`: since #605 gave the log
    * the full column height it is a plain block in chat-mode and `#instrLog` around it is the
@@ -6077,7 +6195,7 @@
   /* THE TRIP BANNER'S WORDS, both registers (#709). The shorter twin of the instructor's
    * comment in `layers/instructor_layer.js` (`SCRAM_NOTICE_MSG`), which carries the WHY; this
    * is a banner and says what happened and what the player can do. Board words only — the two
-   * routes out are the card's own buttons, "⏪ Rewind step" and "← All walkthroughs". No units,
+   * routes out are the card's own buttons, "Rewind step" and "← All walkthroughs". No units,
    * so the no-SI-in-walkthroughs ruling (2026-09-06) has nothing to bite on. */
   var CKL_TRIP_NOTICE = {
     learning: 'The reactor has tripped. This walkthrough cannot carry on from here — the step you are on will not check off. ',
@@ -6094,7 +6212,7 @@
       return lead + (toStep > 0 ? 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.'
                                 : 'No pre-trip checkpoint is available; exit the procedure.');
     }
-    return lead + (toStep > 0 ? 'Press ⏪ Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.'
+    return lead + (toStep > 0 ? 'Press Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.'
                               : 'Nothing is broken. Press ← All walkthroughs to leave this one and start it again from the beginning.');
   }
 
@@ -6256,7 +6374,10 @@
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
       /* the watchdog's message and its pulse (WATCHDOG_SPEC): they move while no row, step or acceptance does */
-      ck.watch_notice ? ck.watch_notice.id + ':' + ck.watch_notice.state + ':' + ck.watch_notice.more + ':' + (ck.watch_notice.rewind_ok ? 1 : 0) + ':' + (wdFast.id === ck.watch_notice.id && wdFast.fast ? 1 : 0) : '',
+      ck.watch_notice ? ck.watch_notice.id + ':' + ck.watch_notice.state + ':' + ck.watch_notice.more + ':' + (ck.watch_notice.rewind_ok ? 1 : 0) + ':' + (wdFast.id === ck.watch_notice.id && wdFast.fast && !warpAsk ? 1 : 0) : '',
+      /* the two-second warning (critic round 1, 2026-12-22): Stay at 1x, or 1x pressed in it, moves nothing else here, and the wait line went on
+       * saying "speeding up" (MEASURED: 10 s later) */
+      warpAsk ? 'ask' + warpAsk.want : '',
       /* #660 items 17-18: BOTH BUTTONS' LIT STATES BELONG IN THE KEY. `awaiting_ack` is what
        * lights Continue and draws its note, and `rewind_ready` is what enables Rewind — neither
        * was here, and neither is implied by the rest of the key: `rewind_ready` can flip while
@@ -6297,7 +6418,11 @@
        * stop moves it, which is a handful of times in a whole leg. */
       (s && s.metadata && s.metadata.time_acceleration) || 1,
       cklState.view].join('|');
-    if (key === cklState.key) { cklPairPanel(s, ck, pr); return; }
+    if (key === cklState.key) {
+      cklPairPanel(s, ck, pr);
+      if (cklState.livePend || cklState.reading) { var logP = cklScroller(); if (logP) cklFollowLive(logP, ck, false); }
+      return;
+    }
     var firstBuild = !cklState.key;
     cklState.key = key;
     /* ONE STEP AT A TIME *(OWNER, 2026-09-08, #660 items 15-16)*: the card is the current step
@@ -6903,7 +7028,7 @@
               : ck.step_index > 0
                 ? 'Rewind is not available here — this step\'s saved plant state is not in memory (loading a saved game clears it)'
                 : 'This is the first step — there is nothing to go back to') +
-            '">⏪ Rewind step</button>' +
+            '">Rewind step</button>' +
           (ck.complete ? '' :   /* the finished leg's last step keeps Rewind (go back a step) but has nothing to continue to (#825) */
             '<button class="btn ckl-ack wt-continue' + (ck.awaiting_ack ? ' ready' : '') + '" data-ckl-check="' + i + '"' +
               (ck.awaiting_ack ? '' : ' disabled') + '>Continue ▶</button>') +
@@ -7070,6 +7195,7 @@
      * Read the position BEFORE the rebuild; it is restored immediately after. */
     var prevLog = cklScroller();
     var prevTop = prevLog ? prevLog.scrollTop : 0;
+    if (prevLog && !firstBuild && cklState.ownTop != null) cklNoteReader(prevLog);   /* a scroll whose event has not arrived yet: the rebuild would claim its position as ours */
     cur.innerHTML = h;
     /* `why_fold`: the rebuild replaced the disclosure the keyboard was on; put focus back on the new one
      * (here, not in the click handler: the card is rebuilt on the paint after it) */
@@ -7145,6 +7271,7 @@
         log.addEventListener('scroll', function () {
           cklMoreCue(log);                           /* #818: before the early return, every scroll */
           if (cklAutoScroll) return;                 /* our write, not theirs */
+          cklNoteReader(log);
           var act = cklActiveRow(log);
           if (!act) { cklState.userScrolled = true; return; }
           /* Back at the active step = back in step with the checklist; let it drive again. */
@@ -7153,8 +7280,11 @@
            * active step" means the view lies inside it (#653 pass 3: the full-visibility test
            * alone read every scroll of step 9 — the app's own included — as the reader leaving,
            * which disarmed the Continue scroll below). */
+          /* ...and "inside it" is the middle of the view, not both edges (#969): the step starts 42 px down the panel, so a reader who scrolled
+           * to the very top counted as gone, and the live row was never brought up again in that step. */
+          var mid = log.scrollTop + log.clientHeight / 2;
           var visible = act.offsetHeight > log.clientHeight
-            ? top <= log.scrollTop + 4 && top + act.offsetHeight >= log.scrollTop + log.clientHeight - 4
+            ? top <= mid && top + act.offsetHeight >= mid
             : top >= log.scrollTop - 4 && top + act.offsetHeight <= log.scrollTop + log.clientHeight + 4;
           cklState.userScrolled = !visible;
         }, { passive: true });
@@ -7173,7 +7303,7 @@
        * on the player's own Continue or Rewind, and that button is IN the log: so the guards stood down on every real click, and a player who had
        * scrolled to read BACKGROUND got the next step with its instruction above the top edge. A new checklist (firstBuild) starts at 0. */
       if (advanced && !ck.complete) {
-        cklState.userScrolled = false;
+        cklState.userScrolled = false; cklState.reading = false;
         if (firstBuild) log.scrollTop = 0;
         else {
           /* SCROLL THE LOG, NOTHING ELSE (#612). `scrollIntoView` walks up and scrolls EVERY
@@ -7243,25 +7373,11 @@
           }
         }
       }
-      /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1). A step taller than the log opens at its top and its
-       * Continue is brought up when ready (above), but nothing followed the rows in between: raise power 4 (11 rows) left 4f-4h
-       * below the fold for about 12 plant-minutes. When the live row (the `.ckl-crit` neither met nor waiting) CHANGES inside
-       * the same step, scroll the least distance that shows it with its tail -- never on the advance itself (the step opens at
-       * its top), never for a reader who scrolled away or whose pointer is in the log. */
-      var liveEl = null;
-      (function () { var a = log.querySelector('.ckl-active'); if (!a) return;
-        var rs = a.querySelectorAll('.ckl-crit');
-        for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) { liveEl = rs[q]; break; } } })();
-      var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) : null;
-      if (liveEl && !ck.complete && !advanced && !firstBuild && cklState.liveKey !== liveKey && !cklState.userScrolled && !pointerInside(log)) {
-        var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect();
-        var lb = (tl && tl.classList.contains('ckl-crit-tail')) ? tl.getBoundingClientRect().bottom : lr.bottom;
-        if (lb > gr.bottom) log.scrollTop = log.scrollTop + Math.min(Math.ceil(lb - gr.bottom) + 4, Math.max(0, Math.floor(lr.top - gr.top)));
-        else if (lr.top < gr.top) log.scrollTop = log.scrollTop - Math.ceil(gr.top - lr.top) - 4;
-      }
-      cklState.liveKey = liveKey;
+      /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1): `cklFollowLive`. Never on the advance itself (the step opens at its top). */
+      cklFollowLive(log, ck, advanced || firstBuild);
       cklState.readyStep = (!!ck.awaiting_ack && !ck.complete) ? ck.step_index : null;
       /* The scroll event is asynchronous, so the guard has to outlive this frame. */
+      cklState.ownTop = log.scrollTop;               /* ...and the late event for our own write is known by its position */
       setTimeout(function () { cklAutoScroll = false; }, 0);
     }
     /* Stay on the Checklists tab (#607 item 6). startChecklist selects it; this path
@@ -7734,6 +7850,7 @@
      * 10× one a player would otherwise be invited to press mid-pull */
     if (st && +st.moving_speed > 0 && rung0.speed > +st.moving_speed && cklRodsMoving(s)) rung0 = cklSnapRung(+st.moving_speed);
     if (warpNote && warpNote.reason === 'hold') return;   // the clock is held; the press would refuse
+    if (warpAsk) return;   // the walkthrough is about to press it
     var bar = document.getElementById('speed');
     if (!bar) return;
     var el = rung0.speed != null ? bar.querySelector('[data-speed="' + rung0.speed + '"]') : null;
@@ -7992,7 +8109,7 @@
     lastLcKey = key;
     recordCompletion();                 // progression (hook flag, completed lists)
     var btns = (lc.actions || []).map(function (a) {
-      var lbl = a === 'continue' ? 'Continue' : a === 'retry' ? '↺ Retry' : '⏪ Rewind';
+      var lbl = a === 'continue' ? 'Continue' : a === 'retry' ? '↺ Retry' : 'Rewind';
       return '<button class="btn" data-lc="' + a + '">' + lbl + '</button>';
     }).join(' ');
     // The endpoint beat's commentary used to be covered instantly by this
@@ -8555,7 +8672,7 @@
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
     if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'Long, step-by-step guides through major evolutions, such as a full startup.' });
-    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor. Best if you are new.' });
+    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
@@ -8592,7 +8709,7 @@
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
   var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
-                  pwr_shutdown: 5, pwr_cooldown: 15, pwr_tmi2_meltdown: 15 };
+                  pwr_shutdown: 5, pwr_cooldown: 15 };
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
   function legName(engKey, pr) {
@@ -8662,9 +8779,7 @@
       { title: 'At Power', note: 'Hold the plant steady, by hand and in AUTO.',
         ids: ['pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
-        ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] },
-      { title: 'Incidents', note: 'Real events, replayed on this plant.',
-        ids: ['pwr_tmi2_meltdown'] }
+        ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }
     ] : [];
     function row(x) {
       var part = legPart(msel.engine, x.id), isNext = x.id === nextId;
@@ -10011,7 +10126,9 @@
       // A demoted 'both' channel keeps BOTH figures. It is the same pinned channel in a
       // different rendering, so dropping the second side here would silently answer the
       // player's comparison with one number the moment the stack ran out of lanes.
-      numRows.push({ ser: ser, val: seriesVal(ser, last, sideSolid(sd)),
+      var nv = seriesVal(ser, last, sideSolid(sd));
+      if (nv != null && ser.get && sideSolid(sd) !== 'phys' && latest && latest.instruments) { var dv = ser.get(drawnInstruments(latest)); if (dv != null && isFinite(dv)) nv = dv; }
+      numRows.push({ ser: ser, val: nv,
                      dval: dsd ? seriesVal(ser, last, dsd) : null, hot: seriesAlarmed(ser) });
     });
     // Rewind-pick mode: mark every checkpoint inside the window as a jump target. FULL
@@ -10269,6 +10386,13 @@
    * layer is rebuilt only when its STRUCTURE changes (a lane added or dropped, a lane turning hot, the cursor, a pair).
    * An honest value change still writes its digits — that is the reading moving, not flicker. verify_chart_bands
    * "no label flicker" pins the node identity. */
+  /* A lane name has two short lines beside its value. The names that need three on a laptop have a shorter one here; the
+   * picker and the Indications tab keep the full name. */
+  var LANE_NAME = { 'Boron Sample Pending': 'Boron Smp Pending', 'Boron Sample Count': 'Boron Smp Count', 'Rod Drive MG Sets Tripped': 'Rod Drive MG Trip',
+    'Control Bank Fully Inserted': 'Ctrl Bank Inserted', 'Pump Suction Press': 'Pump Suct Press', 'PORV Tailpipe Temp': 'Tailpipe Temp',
+    'HPI Discharge Press': 'HPI Disch Press', 'AFW Discharge Press': 'AFW Disch Press', 'Accumulators Discharging': 'Accum Discharge',
+    'Condenser Cooling Water Temp': 'CW Temp' };
+  function laneName(s) { return LANE_NAME[s.label] || s.label; }
   var laneDom = null;   // { key, host, lanes: [{ chrome, rng, val, phys }], nums: [{ val, phys }], tag }
   function setTxt(el, s) { if (el && el.__t !== s) { el.__t = s; el.textContent = s; } }
   function setPos(el, prop, s) { if (el && el['__' + prop] !== s) { el['__' + prop] = s; el.style[prop] = s; } }
@@ -10299,11 +10423,13 @@
          * tell you BY HOW MUCH, which is the question #449 raised (three steady-state
          * disagreements 20-400x larger than instrument lag). */
         return '<div class="lane-chrome' + (L.hot ? ' hot' : '') + '" data-ser="' + esc(s.id) + '">' +
-                 '<span class="lane-name" style="color:' + s.c + '">' + mesc(s.label) + '</span>' +
                  '<span class="lane-rng"></span>' +
                '</div>' +
                '<div class="lane-value' + (L.hot ? ' hot' : '') + (L.cursor ? ' at-cursor' : '') +
-                 (L.dval == null ? '' : ' paired') + '" style="--cf:' + s.c + '"><span class="lv-n"></span>' +
+                 (L.dval == null ? '' : ' paired') + '" data-ser="' + esc(s.id) + '" style="--cf:' + s.c + '">' +
+                 // THE NAME SITS ON ITS VALUE (owner, 2026-12-23: "putting the names to the right lets me associate the
+                 // indication with the name faster"). The range stays at the left edge.
+                 '<span class="lane-name" style="color:' + s.c + '">' + mesc(laneName(s)) + '</span><span class="lv-n"></span>' +
                  (L.dval == null ? '' : '<span class="lane-value-phys"></span>') +
                '</div>';
       }).join('');
@@ -10535,22 +10661,134 @@
    * a plant rebuild -- and while the tour is up. The veil passes clicks through except its
    * button, so a paused plant can still be inspected and commanded. The 2026-08-11 removal of
    * the old full-board curtain was about a pause the plant no longer starts in; it loads running. */
-  /* THE TIME WARP FRAME (owner, 2026-12-22: "Need a way to make it clearer that time warp is on."). On while the clock is
-   * running at 600x or more, read off the service and never off the pressed button: a refused WARP runs at 60x and shows
-   * none, a pause or a drop takes it away. Called on every render and on every pause change. */
-  function syncWarpFrame() {
-    var el = $('warpFrame'); if (!el || !service) return;
-    var rate = service.running ? service.timeAcceleration : 0, on = rate >= 600;
-    txt($('warpFrameTab'), on ? 'TIME WARP' : '');   // no rate: the clock can run well below the one asked for
-    if (el.hidden === !on) return;
-    el.hidden = !on;
-    placeWarpTab();
+  /* THE TIME WARP FRAME AND TAB (owner, 2026-12-22: "it's not obvious when the plant is in time warp, especially during a walk-through"). The
+   * frame is drawn at every speed above 1× (warp_frame.js); the tab says the speed, the plant time passed since the clock left 1×, and on a
+   * walkthrough step that wants the speed, what it waits for. Everything is read off the service's own clock, never off the pressed button:
+   * a refused WARP runs at 60× and says 60×. Paused, both are gone at once. Called on every paint and on every pause change.
+   * When the clock is back at 1× only the drawing eases; the tab then says so for WARP_END_MS, with the reason if the plant stopped it. */
+  var WARP_END_MS = 4000;    // one second with the dashes going, three without
+  var warpRun = null;        // { t0, held } while the clock is above 1×
+  var warpEnd = null;        // { sec, why, until } | { said, until }
+  var warpWhy = null;        // why the plant last took the clock down (syncSpeedUI), for the message above
+  var warpSeen = { t: 0, epoch: null };
+  function warpPlantTime(sec) {
+    if (sec < 119.5) return Math.round(sec) + ' s';
+    var m = Math.round(sec / 60);
+    return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+  }
+  /* WHAT THE STEP WAITS FOR, in the open row's own words: its label's board name and target ("PRIMARY PRESSURE", "above 2200 psi") and the
+   * reading the row is graded on, in the label's unit. null for a row that is not one reading against one number (a press, a hold time, a
+   * steadiness or chart test) or whose label does not open with the board's name: then the tab says nothing about it. `ends`: the clock comes
+   * back down when this row is met, so "until" is true. */
+  var WARP_NAME = { boron_ppm: 'BORON CHEM', tavg_tref_dev_c: 'ΔREF' }, WARP_DP = { power_pct: 1, startup_rate_dpm: 2, tavg_tref_dev_c: 1 };
+  function warpWaitFor(s) {
+    var a = cklActiveStep(s), fast = a ? cklStepSpeed(s, a) : 1;
+    if (!(fast > 1) || !a.st.accs) return null;
+    var accs = a.st.accs, open = [];
+    accs.forEach(function (e, i) { if (!e.hidden && !((a.ck.accs && a.ck.accs[i]) || {}).met) open.push(i); });
+    var IL = RD.InstructorLayer;
+    function reads(e) { var id = IL && e.p ? IL.gradedInstrument(s, e.p) : null; return id ? s.instruments[id] : IL && e.p ? IL.paramValue(s, e.p) : null; }
+    function there(e) {   // already at its number and about to tick (the target box just typed): the wait is for the next row
+      var x = reads(e);
+      return typeof x === 'number' && (e.op === '>' ? x > e.v : e.op === '>=' ? x >= e.v : e.op === '<' ? x < e.v : e.op === '<=' ? x <= e.v : e.op === '~' ? Math.abs(x - e.v) <= (+e.tol || 0) : false);
+    }
+    while (open.length && there(accs[open[0]]) && !accs[open[0]].hold_s && !accs[open[0]].still_s && !accs[open[0]].mean_s) open.shift();
+    var e = accs[open[0]], pd = e && PRED_DISPLAY[e.p];
+    if (!pd || !pd.label || !/^([<>]=?|~)$/.test(e.op) || e.cmd || e.hold_s || e.still_s) return null;
+    var name = WARP_NAME[e.p] || pd.label, label = String(e.label || '');
+    if (label.indexOf(name + ' ') !== 0) return null;
+    var goal = label.slice(name.length + 1).replace(/\s*\([^)]*\)/g, '').split(/[,:;] /)[0].replace(/^still /, '');
+    var num = /[+−-]?\d[\d,]*(\.\d+)?(e\d+)?\s*(°F\/hr|°F|psi|%|ppm|MW\/min|MW|DPM|gpm)?(?!.*\d)/.exec(goal);
+    if (!num || /^on the chart/.test(goal)) return null;
+    var out = { name: name, goal: goal, now: null, ends: true };
+    if (open.length > 1) {
+      var h = open[1];
+      while (h > 0 && accs[h].cont) h--;
+      out.ends = !!accs[h].act_first || (+accs[h].wait_speed || +a.st.wait_speed || fast) < fast;
+    }
+    var u = num[3] || '', v = IL && (IL.gradedInstrument(s, e.p) || IL.isControlParam(e.p)) ? reads(e) : null;   // never a true state shown as a reading (HR1)
+    if (e.mean_s) return out;   // graded on an average the snapshot does not carry: the reading now is not the figure waited for
+    if (typeof v !== 'number' || !isFinite(v) || pd.scale || (pd.dim && unit(pd.dim) + (pd.suffix || '') !== u)) return out;
+    if (pd.dim) v = conv(v, pd.dim);
+    if (pd.sci) out.now = v > 0 ? v.toExponential(1).replace('e+', 'e') : '0';
+    else {
+      var dp = WARP_DP[e.p] || (num[1] ? num[1].length - 1 : 0), txtV = Math.abs(v).toFixed(dp), zero = +txtV === 0;
+      out.now = (v < 0 && !zero ? '−' : /\+\d/.test(goal) && !zero ? '+' : '') + txtV + (u === '%' ? ' %' : u ? ' ' + u : '');
+    }
+    return out;
+  }
+  /* The speed, as it is: the number the badge beside the speed buttons last wrote, so the page never gives two (2026-12-22). */
+  function warpRateText(rate) {
+    return _shownReq === rate && _badgeRate !== rate ? 'Running at ' + _badgeRate.toLocaleString() + '× (' + rate + '× asked)' : rate + '×';
+  }
+  function syncWarpFrame(snap) {
+    if (!service || !$('warpTab')) return;
+    var s = snap || latest, run = !!service.running, rate = service.timeAcceleration || 1, t = service.simTime, nowW = Date.now();
+    var back = warpSeen.epoch !== service.timelineEpoch || t < warpSeen.t - 1e-6;   // Rewind, Reset, a loaded save: no time "passed"
+    if (back) { warpRun = null; warpEnd = null; RD.WarpFrame.set(0); }
+    var from = back ? t : warpSeen.t;
+    warpSeen = { t: t, epoch: service.timelineEpoch };
+    if (!run) {
+      if (warpRun) warpRun.held = true;
+      warpEnd = null;
+      RD.WarpFrame.set(0); warpTab(null); return;
+    }
+    if (rate > 1) {
+      if (!warpRun) warpRun = { t0: from };
+      warpRun.held = false; warpEnd = null; warpWhy = null;
+    } else if (warpRun) {
+      if (!warpRun.held) warpEnd = { sec: t - warpRun.t0, until: nowW + WARP_END_MS };   // resumed at 1× after a pause: the pause was the end
+      warpRun = null;
+    }
+    RD.WarpFrame.set(rate);
+    if (warpEnd && warpWhy) {   // "Dropped to real time — reactor trip" -> "Reactor trip. "
+      var y = warpWhy.replace(/^.* real time — /, '').replace(/\.$/, '');
+      warpEnd.why = y.charAt(0).toUpperCase() + y.slice(1) + '. '; warpWhy = null;
+    }
+    if (warpEnd && nowW >= warpEnd.until) warpEnd = null;
+    var w = warpRun || warpAsk ? warpWaitFor(s) : null, say, forms, reads = !!w && /^reads /.test(w.goal);
+    var wait = w && 'Waiting for ' + w.name + ' ' + (reads ? 'to read ' + w.goal.slice(6) : w.goal);   // "SOURCE RANGE reads 7.0e2 or more"
+    if (warpRun) {
+      var rt = warpRateText(rate), pt = warpPlantTime(t - warpRun.t0) + ' of plant time passed';
+      forms = [rt + ' · ' + pt, rt];
+      if (w) forms.unshift(rt + ' · ' + pt + ' · ' + wait + (w.now ? ', now ' + w.now : ''), rt + ' · ' + w.name + ' ' + (w.now || w.goal));
+      say = 'Time warp ' + rate + '×';
+    } else if (warpAsk) {
+      /* MEASURED (cooldown 1, a trip at 600×): with WARP refused the step still wants 60×, so auto asks again within a second. The reason stays in front. */
+      if (warpEnd && warpEnd.why) warpAsk.why = warpEnd.why;
+      var up = (warpAsk.why || '') + 'Speeding up to ' + warpAsk.want + '×';
+      forms = [up];
+      if (w) forms.unshift(up + (w.ends ? ' until ' + w.name + (reads ? ' ' : ' is ') + w.goal : '. ' + wait));
+      say = forms[0];
+    } else if (warpEnd) {
+      if (warpEnd.said) forms = [warpEnd.said];
+      else {
+        var lead = 'Back to 1×. ' + (warpEnd.why || '');
+        forms = [lead + warpPlantTime(warpEnd.sec) + ' of plant time passed.', lead.trim(), 'Back to 1×.'];
+      }
+      say = forms[0];
+    }
+    warpTab(forms, say);
+  }
+  /* The longest form that fits over the board. Measured on a canvas, so the paint is not made to lay out. */
+  var warpCtx = null, warpBox = { w: 0 };
+  function warpTab(forms, say) {
+    var el = $('warpTab'), ask = !!(forms && warpAsk);
+    if (el.hidden === !!forms) { el.hidden = !forms; if (forms) placeWarpTab(); }
+    if (el.lastChild.hidden === ask) el.lastChild.hidden = !ask;
+    txt($('warpSay'), say || '');
+    if (!forms) return;
+    if (!warpCtx) { warpCtx = document.createElement('canvas').getContext('2d'); warpCtx.font = '700 12px ' + getComputedStyle(el).fontFamily; }
+    var room = warpBox.w - 34 - (ask ? warpCtx.measureText('Stay at 1×').width + 28 : 0), pick = forms[forms.length - 1];
+    for (var i = 0; i < forms.length; i++) if (warpCtx.measureText(forms[i]).width * 1.03 <= room) { pick = forms[i]; break; }
+    txt($('warpTabText'), pick);
   }
   /* Centred over the board; the board's ResizeObserver (updatePausedVeil) calls it again when the board moves. */
   function placeWarpTab() {
-    if ($('warpFrame').hidden) return;
+    if ($('warpTab').hidden) return;
     var r = $('viewArea').getBoundingClientRect();
-    $('warpFrameTab').style.left = Math.round(r.left + r.width / 2 - 5) + 'px';
+    warpBox = { w: r.width };
+    $('warpTab').style.left = Math.round(r.left + r.width / 2) + 'px';
   }
   function updatePausedVeil() {
     syncWarpFrame();
@@ -11489,18 +11727,17 @@
         var ar = an.getBoundingClientRect(); clip.l = Math.max(clip.l, ar.left); clip.r = Math.min(clip.r, ar.right);
       }
     }
+    var pl = $('playBtn').getBoundingClientRect(); if (pl.width) clip.l = Math.max(clip.l, pl.right);
     el.style.maxWidth = Math.max(160, Math.min(340, clip.r - clip.l - 8)) + 'px';
     var w = el.offsetWidth;
     var left = Math.max(clip.l + 4, Math.min(clip.r - w - 4, r.left + r.width / 2 - w / 2));
     var op = (el.offsetParent || document.body).getBoundingClientRect();
     el.style.left = (left - op.left) + 'px';
-    /* ABOVE THE BUTTON, over the logo and the clock. The logo is a link home, and while the note stands a press
-     * there opens the form instead: harmless, it is not a plant control. Below it sat on the
-     * Play button and the speed ladder (measured at 1440x900), so a press meant for Play opened the
-     * form. Below only when there is no room above. */
-    var h = el.offsetHeight, top = r.top - 9 - h;
-    el.classList.add(top >= 2 ? 'fbn-above' : 'fbn-below');
-    el.style.top = ((top >= 2 ? top : r.bottom + 9) - op.top) + 'px';
+    /* BELOW THE BUTTON, over the clock only, right of Play and above the speed buttons: a press meant for a
+     * control must never land on the note (it did at 1440x900). Above it there is no room since the tools row
+     * moved to the top of the header (owner, 2026-12-22). */
+    el.classList.add('fbn-below');
+    el.style.top = (r.bottom + 7 - op.top) + 'px';
     el.style.setProperty('--fbn-arrow', (r.left + r.width / 2 - left) + 'px');
     $('fbNudgeGo').addEventListener('click', nudgeOpen);
     $('fbNudgeX').addEventListener('click', function () { nudgeHide('x'); });
@@ -11631,8 +11868,8 @@
       txt($('fbAttachSum'),
         'Attached: a record of this session — ' + hms(ro.t) +   // plain words: "PWR2 session" read as jargon to a layman (playtest 2026-12-15)
         ' of plant readings (' + ro.samples + ' samples), ' + ro.events + ' alarm/plant events, ' +
-        ro.commands + ' commands you issued, and an end-of-session snapshot. Nothing about you ' +
-        'or your device. Untick it to send just your message.');
+        ro.commands + ' commands you issued, and an end-of-session snapshot. It also holds your browser ' +
+        'version and some details of your computer, such as screen size and graphics chip. Untick it to send just your message.');
     }
     openModal('feedbackOverlay');
     /* PUT THE CARET IN THE BOX (#605, owner playtest 2026-09-02: "Cant type into feed back
@@ -12110,7 +12347,14 @@
       cklAuto.over = cklAutoKey(latest);
       cmd({ action: 'set_speed', value: +b.getAttribute('data-speed') });
     });
-    // "Walkthrough sets time warp" (#807 item 7) — a UI preference only, never routed through
+    $('warpStay').addEventListener('click', function () {
+      if (!warpAsk || !latest) return;
+      warpAsk = null; warpStay = warpMark(latest);
+      wdFast.fast = false;   // the "Fixed" line must not say the clock is back at the step's speed
+      warpEnd = { said: 'Staying at 1× for this step.', until: Date.now() + 2000 };
+      render(latest);
+    });
+    // "Auto warp" (the walkthrough sets time warp; #807 item 7) — a UI preference only, never routed through
     // cmd()/handleCommand: it decides whether THIS BROWSER'S walkthrough pacing is allowed to
     // touch the speed bar at all, which is not a plant act and has no SOE/telemetry business
     // (same reasoning as `cklAuto.over` above, one comment block up).
@@ -12120,7 +12364,7 @@
       saveCklAutoWarpPref(cklAutoWarpOn);
       // back ON = the walkthrough may pace THIS step again: forget the stale latch and any
       // override of it, or the step's rung would wait for the next step to apply
-      if (cklAutoWarpOn) { cklAuto.key = null; cklAuto.over = null; }
+      if (cklAutoWarpOn) { cklAuto.key = null; cklAuto.over = null; warpStay = null; }
     });
     // Settings: Units only under Display (#277 removed Values / Terminology /
     // Physics Overlay). RBMK/BWR All-view Instruments/True/Both still lives on
@@ -12617,14 +12861,19 @@
     // About docs (#259) — Settings → Disclaimer / License / Changelog. Content is
     // packed into RD.SITE_DOCS so the portable single-file build has them offline.
     (function initSiteDocs() {
+      var SITE_DOC_TITLES = { disclaimer: 'Disclaimer', license: 'License', changelog: 'Changelog' };   // shown while the file loads
       function openSiteDoc(id) {
-        var docs = (RD && RD.SITE_DOCS) || {};
-        var d = docs[id];
-        if (!d) return;
-        $('docTitle').textContent = d.title || id;
-        $('docBody').innerHTML = d.html || '';
-        $('docBody').scrollTop = 0;
+        if (RD.SITE_DOCS && !RD.SITE_DOCS[id]) return;
+        drawSiteDoc(id, false);
         openModal('docOverlay');
+      }
+      function drawSiteDoc(id, failed) {
+        var d = (RD.SITE_DOCS || {})[id], name = SITE_DOC_TITLES[id] || id;
+        $('docTitle').textContent = (d && d.title) || name;
+        $('docBody').scrollTop = 0;
+        if (d) { $('docBody').innerHTML = d.html || ''; return; }
+        lateNote($('docBody'), 'the ' + name.toLowerCase(), failed, function () { drawSiteDoc(id, false); });
+        if (!failed) lateLoad('SITE_DOCS', function (ok) { drawSiteDoc(id, !ok); });   // answered in the order asked, so the last page asked for is the one left on screen
       }
       function closeSiteDoc() { closeModal('docOverlay'); }
       var settingsPane = $('settingsOverlay');    // Settings is a modal now (#439)
@@ -13196,6 +13445,10 @@
     if (docId) ui.manualSection = docId;
     openManual();
     if (!sec) return;
+    if (!RD.MANUAL_MD) { manualGoSec = sec; return; }   // renderManualMd goes there when the file is in
+    scrollManualTo(sec);
+  }
+  function scrollManualTo(sec) {
     var content = $('manualContent'); if (!content) return;
     // ANCHOR FIRST (#443): md_render now emits `id="s7-3"` from the section number, which
     // is the stable part — the number is what the manual's own cross-references, the
@@ -13626,8 +13879,39 @@
    * time it opened the manual on ?engine=pwr2. The two call sites had disagreed since the
    * pwr2 card landed; the one with the fallback was right. */
   function mdManual() { return (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant]; }
-  function openManual() { if (!mdManual() && !manualProfile()) { showToast('Manual data not loaded.', 'error'); return; } $('manualOverlay').hidden = false; renderManual(); }
-  function closeManual() { $('manualOverlay').hidden = true; }
+  function openManual() {
+    if (RD.MANUAL_MD && !mdManual() && !manualProfile()) { showToast('Manual data not loaded.', 'error'); return; }
+    manualGoSec = null; manualFailed = false;   // opening it again tries again
+    $('manualOverlay').hidden = false; renderManual();
+  }
+  function closeManual() { $('manualOverlay').hidden = true; manualGoSec = null; }
+
+  /* LATE FILES (#935): the packed manual and the About pages are 0.9 MB most players never open, so shell.html only
+   * names them (link rel="late-script") and the first reader loads the file. A script tag and not a fetch, because
+   * fetch does not work from file://. In the offline build both are inline, so RD[name] is there from the start and
+   * nothing below runs. One tag per file however many ask; a failed tag is removed, so the next ask tries again. */
+  var lateWait = {};   // RD name -> who is waiting for the tag now on its way
+  function lateLoad(name, done) {
+    if (RD[name]) { done(true); return; }
+    if (lateWait[name]) { lateWait[name].push(done); return; }
+    var link = document.querySelector('link[data-late="' + name + '"]');
+    if (!link) { done(false); return; }
+    lateWait[name] = [done];
+    var s = document.createElement('script');
+    s.onload = s.onerror = function () {   // a sign-in page sent in place of the file still fires onload: ask for the data itself
+      var w = lateWait[name]; delete lateWait[name]; s.remove();
+      w.forEach(function (f) { f(!!RD[name]); });
+    };
+    s.src = link.getAttribute('href');     // carries the build stamp on the site
+    document.body.appendChild(s);
+  }
+  function lateNote(box, what, failed, retry) {
+    box.innerHTML = failed
+      ? '<p role="alert">Could not load ' + what + '. Check your internet connection, then press Retry.</p><button class="btn" type="button" data-late-retry>Retry</button>'
+      : '<p role="status">Loading ' + what + '…</p>';
+    if (failed) box.querySelector('[data-late-retry]').addEventListener('click', retry);
+  }
+  var manualFailed = false, manualLoading = false, manualGoSec = null;   // manualGoSec: the section a link asked for before the file was in
 
   /* THE MANUAL IN ITS OWN TAB *(OWNER, 2026-12-11: "Add an option to the manual to open it in a new tab.")*.
    * Every chapter on one page, so the browser's Find searches the whole set, opened at the chapter on
@@ -13671,9 +13955,16 @@
     // render the real operator documents; the generated RD.MANUAL reference is
     // the fallback for plants that don't have one yet (RBMK / BWR).
     if (mdManual()) { renderManualMd(mdManual()); return; }
-    if (document.readyState !== 'complete') {   // manual_md.js loads async
-      $('manualContent').innerHTML = '<p>Loading the manual…</p>';
-      window.addEventListener('load', function () { if (!$('manualOverlay').hidden) renderManual(); }, { once: true });
+    if (!RD.MANUAL_MD) {
+      $('manualTab').hidden = true; $('manualNav').innerHTML = '';
+      lateNote($('manualContent'), 'the manual', manualFailed, function () { manualFailed = false; renderManual(); });
+      if (!manualFailed && !manualLoading) {
+        manualLoading = true;
+        lateLoad('MANUAL_MD', function (ok) {
+          manualLoading = false; manualFailed = !ok;
+          if (!$('manualOverlay').hidden) renderManual();
+        });
+      }
       return;
     }
     $('manualTab').hidden = true;   // the generated reference has no chapters to open
@@ -13717,6 +14008,7 @@
     }
     $('manualContent').innerHTML = h;
     $('manualContent').scrollTop = 0;
+    if (manualGoSec) { var go = manualGoSec; manualGoSec = null; scrollManualTo(go); }
   }
 
   // shared procedure step + card renderers (single integrated voice, rich steps)
@@ -14027,6 +14319,7 @@
     try { res = service.loadState(state); }
     catch (err) { res = { type: 'error', message: String(err && err.message || err) }; }
     if (res && res.type === 'error') return res.message || 'not a valid save';
+    if (RD.PwrBoardDriver && RD.PwrBoardDriver.loopFillReset) RD.PwrBoardDriver.loopFillReset();   // another history: the pipes show it at once, not eased
     bootUntouched = false;
     /* WHAT IS RUNNING NOW IS WHAT THE SAVE SAYS (#816 review): an opener/scenario/follow from
      * BEFORE the load used to survive it in ui.*, leaving autosave off for the session and the
@@ -14277,7 +14570,7 @@
     if (fn === 'shutdown' && g.position_pct >= 99.5) return base + ' · parked out';
     return base;
   }
-  function sur(s) { var v = s.true_state.startup_rate_dpm; if (v == null) return '—'; return Math.abs(v) < 0.01 ? { dim: v.toFixed(2) + ' dpm' } : v.toFixed(2) + ' dpm'; }
+  function sur(s) { var v = s.true_state.startup_rate_dpm; if (v == null) return '—'; return Math.abs(v) < 0.01 ? { dim: noNegZero(v, 2) + ' dpm' } : v.toFixed(2) + ' dpm'; }
 
   function R(k, get, opts) { var r = { k: k, get: get }; if (opts) for (var o in opts) r[o] = opts[o]; return r; }
 
@@ -14318,7 +14611,7 @@
           ] },
           { title: 'Reactivity & ORM', rows: [
             R('ORM', function (s) { return s.instruments.orm_display.toFixed(1) + ' rods'; }), R('ORM Alarm', function (s) { return bool(s.true_state.orm_alarm_active, 'YES', 'no'); }),
-            R('Void', function (s) { return pctOf(s.instruments.void_fraction); }), R('Reactivity', function (s) { return (s.true_state.reactivity_pcm >= 0 ? '+' : '') + s.true_state.reactivity_pcm.toFixed(0) + ' pcm'; }),
+            R('Void', function (s) { return pctOf(s.instruments.void_fraction); }), R('Reactivity', function (s) { return signedNum(s.true_state.reactivity_pcm, 0) + ' pcm'; }),
             R('Xenon', function (s) { return s.true_state.xenon_pct_eq.toFixed(0) + ' %'; }),
           ] },
           { title: 'Coolant Channels', rows: [
@@ -14681,7 +14974,7 @@
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
         buildCsv: buildCsv, csvNum: csvNum, buildDiagBundle: buildDiagBundle,
-        setSeries: function (id, on) { ui.series[id] = !!on; },   /* #921: the export test switches the log channels on */
+        setSeries: function (id, on, side) { ui.series[id] = !!on; if (side) ui.seriesSide[id] = side; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
         /* #670 redesign — the walkthrough chart preset as the chart holds it, and the synoptic mode the

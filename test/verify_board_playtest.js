@@ -6,13 +6,17 @@
  *
  *   #950 (2026-12-16): "The diagram itself can be the hot well level gauge." and 2026-12-22 "Yes label the water temp box."
  *
+ *   2026-12-22: "adjust them so that the outlet comes out tangently from the casing of the pump" and "Also show the flow inside
+ *   the flanges of the pump as well": on all three boards, every pump's pipes meet its flanges and run on into it.
+ *
  * Item 4 is graded on PIXELS: heater bubbles are parked on the band's digits and every digit pixel must stay as it was
  * without them. Item 5 perturbs the instrument and the true state separately (Hard Rule 1) and measures the boxes. Item 6
  * reads the frame against the service's own clock through a press, a refusal, a pause, an alarm drop and a scram.
  *
  * Run: node test/verify_board_playtest.js
- *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | button | sticky | cover | simple
+ *      node test/verify_board_playtest.js --inject=band | truth | label | twin | crowd | relay | button | sticky | cover | simple | plate | cher
  *                       | hwmap | hwtruth | hwband | hwtubes | hwunder | hwarcade | wlabel | wbox
+ *                       | pjoin | pseat | pstill | psimple | pmove | parcade
  *   An injection run exits 0 only when the gate CAUGHT it. (NODE_PATH must reach playwright.) */
 'use strict';
 var path = require('path'), http = require('http'), fs = require('fs');
@@ -20,24 +24,40 @@ var ROOT = path.join(__dirname, '..');
 var INJ = (process.argv.filter(function (a) { return a.indexOf('--inject=') === 0; })[0] || '').slice(9);
 var W = '/ui/diagram/board/pwr_board_wiring.js', A = '/ui/app.js', CD = '/ui/diagram/board/components/comp_condenser.js';
 var INJECTS = {
-  band:   { file: '/ui/diagram/board/components/comp_pressurizer.js', from: '      heatGlow,\n      heaterBlock,', to: '      bandG, heatGlow,\n      heaterBlock,',
+  band:   { file: '/ui/diagram/board/components/comp_pressurizer.js', from: '      heatGlow,\n      h(', to: '      bandG, heatGlow,\n      h(',
             also: ['      bandG,   // over the bubbles', '      // over the bubbles'] },
   truth:  { file: W, from: 'bdSgPress: function (s) { return dP(IN(s).steam_pressure); }', to: 'bdSgPress: function (s) { return dP(s.true_state.steam_pressure_mpa); }' },
   label:  { file: W, from: '    imsgt8z606k: 1,', to: '' },
   twin:   { file: W, from: '    imrr1hecwq7: 1,', to: '', also: ['    bdSgPress: function (s)', '    imrr1hecwq7: function (s) { return dT(satTempC(IN(s).steam_pressure)); },\n    bdSgPress: function (s)'] },
   crowd:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'x: brx + 5, y: brY100 + 23.5', to: 'x: brx + 12, y: brY100 + 6' },
-  button: { file: A, from: 'rate = service.running ? service.timeAcceleration : 0', to: 'rate = window.__pressed || 0' },
-  sticky: { file: A, from: 'on = rate >= 600;', to: 'on = rate >= 600 || !el.hidden;' },
-  cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 44px; line-height: 44px;' },
+  button: { file: A, from: 'run = !!service.running, rate = service.timeAcceleration || 1,', to: 'run = !!service.running, rate = window.__pressed || 1,' },
+  sticky: { file: '/ui/warp_frame.js', from: 'if (rate <= 1) { if (now && !easing) ease(); return; }', to: 'if (rate <= 1) return;' },
+  cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 60px; line-height: 60px;\n  background: #8393a0' },
+  relay:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'rebuildConns(); relayText(brEls);', to: 'rebuildConns();' },
+  advtext: { file: W, from: "caption: 'ADV', left: 1148", to: "caption: 'ADV', left: 1134" },
+  sfmark:  { file: W, from: 'SAFETY_MARK_T = 226', to: 'SAFETY_MARK_T = 238' },
+  advplume: { file: '/ui/diagram/board/components/comp_atmospheric_dump.js', from: 'var tall = 8 + 30 * f, wide = 6 + 16 * f;', to: 'f = 1; var tall = 38, wide = 22;' },
+  advwide: { file: '/ui/diagram/board/components/comp_atmospheric_dump.js', from: 'wide = 6 + 16 * f;', to: 'wide = 6 + 200 * f;' },
+  plate:  { file: W, from: 'readingPlate: true', to: 'readingPlate: false' },
+  cavpose: { file: '/ui/diagram/board/std_pipe.js', from: ' + 2 * Math.ceil(Math.max(0, -r.delay) / r.dur)', to: '' },
+  valve:  { file: W, from: "caption: 'DUMP', left: 1252", to: "caption: 'DUMP', left: 1235" },
+  clear:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'fillOpacity: 0.7', to: 'fillOpacity: 1' },
+  cher:   { file: '/ui/diagram/board/components/comp_reactor_vessel.js', from: "R.cherG.setAttribute('opacity', String(Math.min(1, amt)));", to: "R.cherG.setAttribute('opacity', '0.02');" },
   hwmap:    { file: CD, from: 'var levelY = levelYOf(level);', to: 'var levelY = 354 - (level / 100) * 150;' },
   hwtruth:  { file: W, from: 'hotwellLevel: IN(s).hotwell_level,', to: 'hotwellLevel: s.true_state.hotwell_level_pct,' },
   hwband:   { file: W, from: "normLo: liveAlarmSp('hotwell_lvl_lo')", to: 'normLo: 40' },
-  hwtubes:  { file: CD, from: 'var radii = [8, 16, 24];', to: 'var radii = [15, 26, 37];' },
+  hwtubes:  { file: CD, from: 'var radii = [7.5, 17, 26.5];', to: 'var radii = [15, 26, 37];' },
   hwunder:  { file: CD, from: '    C.push(scaleG);', to: '    C.splice(1, 0, scaleG);' },
   hwarcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'hotwellLevel: 50,', to: 'hotwellLevel: 50, normLo: 43.75, normHi: 58.33,' },
+  pjoin:   { file: '/ui/diagram/board/pwr_board.js', from: 'rec.joins.push({ inst: inst', to: 'if (!/suction|discharge/.test(key)) rec.joins.push({ inst: inst' },
+  pseat:   { file: '/ui/diagram/board/components/comp_pump.js', from: 'j.atEnd ? j.len - N.over : N.over - N.len', to: '0' },
+  pstill:  { file: '/ui/diagram/board/components/comp_pump.js', from: "s.moving ? 'running' : 'paused'", to: "'running'" },
+  psimple: { file: '/ui/diagram/board/pwr_simple_board.js', from: 'if (!inst || !inst.joinPipe) return;', to: 'return;' },
+  pmove:   { file: W, from: 'left: 1215, top: 445', to: 'left: 1215, top: 447' },
+  parcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'it.left = 1287', to: 'it.left = 1284' },
   wlabel:   { file: W, from: "text: 'WATER TEMP'", to: "text: ''" },
   wbox:     { file: W, from: 'ims3v42jghn: { props: { top: 753 } }', to: 'ims3v42jghn: { props: { top: 740 } }' },
-  simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;', to: 'padding: 0 16px; height: 20px; line-height: 20px;' }
+  simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 20px; line-height: 20px;\n  background: #8393a0' }
 };
 var J = INJ ? INJECTS[INJ] : null;
 if (INJ && (!J || fs.readFileSync(path.join(ROOT, J.file), 'utf8').indexOf(J.from) < 0)) { console.error('--inject=' + INJ + ': unknown, or its anchor is gone. Re-point it.'); process.exit(2); }
@@ -98,17 +118,47 @@ var TOOLKIT = function () {
       return out;
     },
     frame: function () {
-      var f = document.getElementById('warpFrame'), t = document.getElementById('warpFrameTab'), s = window.__p.svc(), hit = [];
-      var r = t.getBoundingClientRect(), cs = getComputedStyle(f), on = cs.display !== 'none';
+      var f = document.getElementById('warpFrame'), t = document.getElementById('warpTab'), s = window.__p.svc(), hit = [];
+      var r = t.getBoundingClientRect(), cs = getComputedStyle(f), on = cs.display !== 'none', strip = f.querySelector('.wf-t'), bw = strip.getBoundingClientRect().height;
       if (on) [].forEach.call(document.querySelectorAll('[data-item], button, input, .alarm-tile, #clock, #ffRate'), function (e) {
-        var q = e.getBoundingClientRect(), bw = parseFloat(cs.borderTopWidth); if (!q.width || !q.height) return;
+        var q = e.getBoundingClientRect(); if (!q.width || !q.height || e.closest('#warpTab')) return;
         if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) hit.push('tab/' + (e.getAttribute('data-item') || e.id || e.className));
         if (q.left < bw - 0.5 || q.top < bw - 0.5 || q.right > innerWidth - bw + 0.5 || q.bottom > innerHeight - bw + 0.5) hit.push('edge/' + (e.getAttribute('data-item') || e.id || e.className));
       });
-      return { on: on, text: t.textContent, rate: s.timeAcceleration, running: s.running, hit: hit, anim: cs.animationName + '/' + getComputedStyle(t).animationName,
-        pe: cs.pointerEvents, w: parseFloat(cs.borderTopWidth), wide: f.getBoundingClientRect().width === innerWidth };
+      return { on: on, text: document.getElementById('warpTabText').textContent, rate: s.timeAcceleration, running: s.running, hit: hit, anim: cs.animationName + '/' + getComputedStyle(strip).animationName,
+        pe: cs.pointerEvents, w: bw, wide: f.getBoundingClientRect().width === innerWidth };
     }
   };
+};
+/* THE PUMP JOINTS, read off the drawing. For each neck: the pipe that ends at its flange (nearest pipe end), in the neck's own px:
+ * how far off it ends, how far the pipe leans, both colours, both dash colours, the step in the dash pattern at the flange, which
+ * way the dashes run, and whether they move. The two patterns are read in one task, so the clock cannot move between them. */
+var JOINTS = function () {
+  var pipes = [].filter.call(document.querySelectorAll('polyline'), function (e) { return e.getAttribute('stroke-dasharray') && !e.closest('[data-port]') && !e.hasAttribute('data-neck'); });
+  function dev(e, p) { var m = e.getScreenCTM(); return [p[0] * m.a + p[1] * m.c + m.e, p[0] * m.b + p[1] * m.d + m.f]; }
+  function pts(e) { return e.getAttribute('points').trim().split(/ +/).map(function (q) { return q.split(',').map(Number); }); }
+  function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  function sum(p) { var n = 0; for (var i = 1; i < p.length; i++) n += dist(p[i], p[i - 1]); return n; }
+  return [].map.call(document.querySelectorAll('[data-neck]'), function (nk) {
+    var id = nk.getAttribute('data-neck'), svg = nk.closest('svg'), port = svg.querySelector('[data-port="' + id + '"]'), c = [+port.getAttribute('cx'), +port.getAttribute('cy')], at = dev(port, c), k = nk.getScreenCTM().a, best = null;
+    pipes.forEach(function (e) {
+      if (e.closest('svg') === svg || (e.closest('[data-item]'))) return;
+      var p = pts(e), a = dist(dev(e, p[0]), at) / k, b = dist(dev(e, p[p.length - 1]), at) / k;
+      if (!best || Math.min(a, b) < best.gap) best = { e: e, p: p, gap: Math.min(a, b), end: b < a };
+    });
+    if (best && !best.e.previousElementSibling) best = null;
+    var out = { id: (nk.closest('[data-item],[data-sb-comp]').getAttribute('data-item') || nk.closest('[data-sb-comp]').getAttribute('data-sb-comp')) + '/' + id };
+    if (!best) { out.none = true; return out; }
+    var p = best.p, last = best.end ? [p[p.length - 1], p[p.length - 2]] : [p[0], p[1]], dir = port.getAttribute('data-dir'), horiz = dir === 'left' || dir === 'right';
+    out.gap = +best.gap.toFixed(2); out.lean = +Math.abs(horiz ? last[0][1] - last[1][1] : last[0][0] - last[1][0]).toFixed(2);
+    var g = svg.querySelector('linearGradient[id$="' + (id === 'suction' ? 'In' : 'Out') + '"]'), q = pts(nk), bore = best.e.previousElementSibling;
+    out.bore = g.children[1].getAttribute('stop-color') === bore.getAttribute('stroke'); out.dash = nk.getAttribute('stroke') === best.e.getAttribute('stroke');
+    var d = (+nk.getAttribute('stroke-dashoffset') + dist(q[0], c)) - (+best.e.getAttribute('stroke-dashoffset') + (best.end ? sum(p) : 0)); d = ((d % 25) + 25) % 25; out.step = +Math.min(d, 25 - d).toFixed(2);
+    var sg = +nk.getAttribute('data-dash-sign'), v = [(q[1][0] - q[0][0]) * sg, (q[1][1] - q[0][1]) * sg], away = v[0] * c[0] + v[1] * c[1];
+    out.into = (away < 0) === (id === 'suction');
+    out.moving = nk.style.animationPlayState !== 'paused'; out.pipeMoving = best.e.style.animationPlayState !== 'paused'; out.op = [+nk.style.opacity, +(best.e.style.opacity || best.e.getAttribute('opacity'))];
+    return out;
+  });
 };
 /* the band is typed nowhere here: the plant's alarm rows and pwr2_condenser's hotwellBand() are what it must equal */
 function gradeHotwell(at, h, full) {
@@ -118,7 +168,7 @@ function gradeHotwell(at, h, full) {
   ck(at + 'the NORM bracket sits at the HOTWELL LVL LO and HI setpoints, which are the engine\'s own band',
     [0, 1].every(function (i) { return h.want[i] > 0 && h.band[i] === h.want[i] && Math.abs(h.engine[i] - h.want[i]) < 0.01 && Math.abs(h.drawnBand[i] - h.want[i]) <= 1.5; }), JSON.stringify([h.band, h.want, h.engine, h.drawnBand]));
   ck(at + 'the tubes are clear of the water at normal level and of the whole normal band', h.tubes === 3 && h.tubeGap >= 3 && h.bandGap >= 1, JSON.stringify([h.tubes, h.tubeGap, h.bandGap]));
-  ck(at + 'the scale is drawn over the water, its words apart' + (full ? ', below the vacuum reading' : ''), h.over && !h.clash.length && h.words === '100 58 NORM 44 0' && (!full || h.vacClear >= 1), JSON.stringify([h.over, h.words, h.clash, h.vacClear]));
+  ck(at + 'the scale is drawn over the water, its words apart' + (full ? ', below the vacuum reading' : ''), h.over && !h.clash.length && h.words === '100 58 44 0' && (!full || h.vacClear >= 1), JSON.stringify([h.over, h.words, h.clash, h.vacClear]));
 }
 (async function () {
   var server = await serve(), base = 'http://127.0.0.1:' + server.address().port + '/ui/shell.html?engine=pwr2&dev=1';
@@ -132,6 +182,22 @@ function gradeHotwell(at, h, full) {
       await page.goto(base); await page.waitForSelector('#mainMenuBtn'); await page.waitForTimeout(800);
       if (await page.isVisible('#missionOverlay')) await page.click('#missionClose');
       await page.evaluate(TOOLKIT);
+
+      /* ---- 0. on a page of its own, the opening window left with Escape (clicking its X lays the text out afresh and hides the fault): the SG level marks are PAINTED where their boxes are. Chrome painted them at the scale they were laid out
+       * at, ~16 px low, while every getBoundingClientRect check here passed (2026-12-22). Ink = near-white pixels in the box. */
+      var p0 = await ctx.newPage(); await p0.goto(base); await p0.waitForSelector('#mainMenuBtn'); await p0.waitForTimeout(2200);
+      await p0.keyboard.press('Escape'); await p0.waitForTimeout(400);
+      var ink = [], marks = await p0.evaluate(function () {
+        return [].map.call(document.querySelectorAll('[data-sg-nr-bracket] text'), function (e) { var r = e.getBoundingClientRect(); return { t: e.textContent, clip: { x: r.x, y: r.y, width: r.width, height: r.height } }; }); });
+      for (var mk of marks) {
+        var shotB = (await p0.screenshot({ clip: mk.clip })).toString('base64');
+        ink.push([mk.t, await p0.evaluate(async function (b) {
+          var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0);
+          var a = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < a.length; k += 4) if (a[k] > 140 && a[k + 1] > 160 && a[k + 2] > 170) n++; return n;
+        }, shotB)]);
+      }
+      await p0.close();
+      ck(at + 'the steam generator\'s level marks 0, 100 and NR are painted inside their own boxes', ink.length === 3 && ink.every(function (q) { return q[1] >= 5; }), JSON.stringify(ink));
 
       /* ---- 4. the pressurizer band over the bubbles. Photographed on its own page at 3 device pixels to one: at 1366x768 a digit
        * has as few as 6 solid light pixels in CI's Linux font (run 51177428016), too few to grade. */
@@ -171,6 +237,104 @@ function gradeHotwell(at, h, full) {
       ck(at + 'the pressurizer band\'s digits are untouched by bubbles parked on them, and the bubbles are still drawn',
         nb > 20 && px.ink > 60 && px.moved === 0 && px.bub > 30, nb + ' bubbles, ' + JSON.stringify(px));
       await c4.close();
+
+      /* ---- 5a. what the redrawn vessels PAINT, off the pixels (critic, 2026-12-22): the two SG readings against whatever stands
+       * behind them with the water up in the dome, and the Cherenkov glow round the core against zero power. */
+      async function pixels(set, boxes) {   // set: [wide level, power %]; boxes: page rects, or [x0, y0, x1, y1] in the vessel's own units
+        var clips = await page.evaluate(function (a) {
+          var s = JSON.parse(JSON.stringify(window.__p.base5 = window.__p.base5 || window.__p.snap())); s.metadata.sim_time += 2e5 * (window.__p.k5 = (window.__p.k5 || 0) + 1);
+          s.instruments.sg_level_wide = a.set[0]; s.instruments.power_range = a.set[1]; s.instruments.steam_flow = 0; RD.PwrBoard.render(s);
+          var m = document.querySelector('[data-item="reactorVessel"] svg').getScreenCTM();
+          return a.boxes.map(function (b) {
+            if (typeof b === 'string') { var g = document.createRange(); g.selectNodeContents(document.querySelector('[data-item="' + b + '"]')); var r = g.getBoundingClientRect(); return { x: r.x - 2, y: r.y, width: r.width + 4, height: r.height, ink: getComputedStyle(document.querySelector('[data-item="' + b + '"]')).color }; }
+            var p = new DOMPoint(b[0], b[1]).matrixTransform(m), q = new DOMPoint(b[2], b[3]).matrixTransform(m); return { x: p.x, y: p.y, width: q.x - p.x, height: q.y - p.y };
+          });
+        }, { set: set, boxes: boxes });
+        await page.waitForTimeout(120);
+        var shot = (await page.screenshot()).toString('base64');
+        return page.evaluate(async function (a) {
+          var i = new Image(); i.src = 'data:image/png;base64,' + a.shot; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0);
+          function lum(q) { var v = q.map(function (n) { n /= 255; return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+          return a.clips.map(function (k) {
+            var d = x.getImageData(Math.round(k.x), Math.round(k.y), Math.max(1, Math.round(k.width)), Math.max(1, Math.round(k.height))), t = [0, 0, 0], n = d.data.length / 4, cs = [], ink = k.ink && lum(k.ink.match(/[\d.]+/g).slice(0, 3).map(Number));
+            for (var j = 0; j < d.data.length; j += 4) for (var h = 0; h < 3; h++) t[h] += d.data[j + h] / n;
+            /* the ground: a pixel column just outside each end of the text, where the water line would show too */
+            if (k.ink) for (var y = 0; y < d.height; y++) [0, d.width - 1].forEach(function (xx) { var o = (y * d.width + xx) * 4, g = lum([d.data[o], d.data[o + 1], d.data[o + 2]]); cs.push((Math.max(ink, g) + 0.05) / (Math.min(ink, g) + 0.05)); });
+            return k.ink ? +cs.sort(function (p, q) { return p - q; })[cs.length >> 2].toFixed(2) :   /* the lower quartile: the water line itself may cross the plate now */ t.map(Math.round);
+          });
+        }, { shot: shot, clips: clips });
+      }
+      var con = []; for (var wl of [50, 77, 87, 95]) con.push([wl].concat(await pixels([wl, 100], ['imsgt98wjjc', 'bdSgPress'])));
+      ck(at + 'SG temperature and pressure keep a contrast of 3.8:1 or better against their ground at wide level 50, 77, 87 and 95 %',
+        con.every(function (q) { return q[1] >= 3.8 && q[2] >= 3.8; }), JSON.stringify(con));
+      /* the plate lets the level show (owner, 2026-12-22): its ground gets greener when the water stands behind it */
+      var PB = await page.evaluate(function () { var r = (document.querySelector('[data-role="sg-plate"]') || document.querySelector('[data-item="bdSgPress"]')).getBoundingClientRect(); return { x: r.x + 4, y: r.y + r.height / 2 - 4, width: r.width * 0.12, height: 8 }; }), gr = [];
+      for (var w2 of [50, 95]) { await pixels([w2, 100], []); var g2 = (await page.screenshot({ clip: PB })).toString('base64');
+        gr.push(await page.evaluate(async function (b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, t = 0; for (var k = 0; k < d.length; k += 4) t += d[k + 1] - d[k]; return Math.round(4 * t / d.length); }, g2)); }
+      ck(at + 'the water level shows through the plate behind the two SG readings', gr[1] - gr[0] >= 25, JSON.stringify(gr));
+
+      /* a valve's percentage at 100 stands on bare board, not on the valve (owner, 2026-12-22) */
+      var on = [];
+      for (var vid of ['imsgunuyvon', 'imsguptyg16', 'imsgupfprkp']) {
+        var vb = await page.evaluate(function (id) {
+          var s = JSON.parse(JSON.stringify(window.__p.base5)); s.metadata.sim_time += 7e6; s.instruments.steam_dump_valve = s.instruments.adv_valve = 100; s.instruments.steam_flow = 1; RD.PwrBoard.render(s);
+          var e = document.querySelector('[data-item="' + id + '"]'), g = document.createRange(); g.selectNodeContents(e); var r = g.getBoundingClientRect(); window.__t = e.textContent; e.style.opacity = 0;
+          return { x: r.x - 1, y: r.y + r.height * 0.2, width: r.width + 2, height: r.height * 0.6 };   /* the glyph band: a tall font's blank leading is not text */
+        }, vid);
+        await page.waitForTimeout(100); var vs = (await page.screenshot({ clip: vb })).toString('base64');
+        on.push([vid].concat(await page.evaluate(async function (a) { document.querySelector('[data-item="' + a.id + '"]').style.opacity = ''; var i = new Image(); i.src = 'data:image/png;base64,' + a.b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 120) n++; return [/^100/.test(window.__t.trim()), n]; }, { id: vid, b: vs })));
+      }
+      ck(at + 'steam dump, atmospheric dump and turbine steam readings at 100 % stand clear of the drawings', on.every(function (q) { return q[1] && q[2] === 0; }), JSON.stringify(on));
+
+      /* the relief valves' drawings against every caption and reading round them, all three valves open and venting (owner, 2026-12-22).
+       * Each text is blanked and its own glyph band photographed: anything lit there is drawing under the words. */
+      var open3 = function (pct) { return page.evaluate(function (v) {
+        var s = JSON.parse(JSON.stringify(window.__p.base5)); s.metadata.sim_time += 9e6 + v; s.instruments.adv_valve = v; s.instruments.porv_indicator = v ? 'open' : 'closed'; s.instruments.safety_relief_active = !!v; RD.PwrBoard.render(s); }, pct); };
+      var RV = ['imsgurhunn9', 'ims2jf7fv7m', 'bdSafetyLbl', 'bdSafetyStatus', 'bdSafetyMark', 'imrsgch20pv', 'bdPrtPress', 'imrr1gttt2l', 'ims31ngjkf8', 'imsguptyg16'], under = [];
+      await open3(100); await page.waitForTimeout(500);
+      for (var rid of RV) {
+        var rb = await page.evaluate(function (id) {
+          var out = [], e = document.querySelector('[data-item="' + id + '"]'), w = document.createTreeWalker(e, 4), n; while ((n = w.nextNode())) { if (!n.data.trim()) continue; var g = document.createRange(); g.selectNodeContents(n); var r = g.getBoundingClientRect(); if (r.width) out.push({ x: r.x, y: r.y + r.height * 0.2, width: r.width, height: r.height * 0.6 }); }
+          e.style.opacity = 0; return out; }, rid), lit = 0;
+        await page.waitForTimeout(60);
+        for (var cb of rb) lit += await page.evaluate(async function (b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 120) n++; return n; }, (await page.screenshot({ clip: cb })).toString('base64'));
+        await page.evaluate(function (id) { document.querySelector('[data-item="' + id + '"]').style.opacity = ''; }, rid);
+        under.push([rid, rb.length, lit]);
+      }
+      ck(at + 'the relief valves, open, cover no caption or reading round them', under.every(function (q) { return q[1] > 0 && q[2] === 0; }), JSON.stringify(under));
+      /* the atmospheric dump's opening on the screen, motion off: the plume's light over the vent, and the disc's height */
+      var adv = {};
+      for (var av of [0, 25, 100]) { await open3(av); await page.waitForTimeout(500);
+        var ab = await page.evaluate(function () { var r = document.querySelector('[data-item="imsgu6qi776"]').getBoundingClientRect(), k = r.width / 100, d = document.querySelector('[data-role="adv-disc"]').getBoundingClientRect();
+          return { disc: r.bottom - d.bottom, clip: { x: r.x - 10 * k, y: r.y, width: 54 * k, height: 44 * k } }; });
+        adv[av] = [+ab.disc.toFixed(1), await page.evaluate(async function (b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 180) n++; return Math.round(1000 * n / (c.width * c.height)); }, (await page.screenshot({ clip: ab.clip })).toString('base64'))]; }
+      ck(at + 'the atmospheric dump valve shows its opening at 0, 25 and 100 %: the disc climbs, the plume grows from nothing', adv[25][0] >= adv[0][0] + 0.6 && adv[100][0] >= adv[25][0] + 1.8 && adv[0][1] <= 5 && adv[25][1] >= adv[0][1] + 30 && adv[100][1] >= 2 * adv[25][1], JSON.stringify(adv));
+
+      /* the glow (owner, 2026-12-22: it must read as a glow, not as blue water): light between the bundles from 30 %, and out past
+       * the vessel wall at full power, against zero power; none of it at the closure head or the bottom head */
+      var LIT = [[250.5, 340, 255, 392], [120, 345, 130, 385]], REST = [[270, 575, 290, 583], [200, 128, 210, 134]], ch = {};
+      for (var pw of [0, 30, 100]) ch[pw] = await pixels([60, pw], LIT.concat(REST));
+      function far(a, b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); }
+      ck(at + 'the core glows blue: at 30 % power inside it, more at 100 %, and then past the vessel wall',
+(function () { var up = function (p, i) { return ch[p][i][2] - ch[0][i][2]; }; return up(30, 0) >= 6 && up(100, 0) >= up(30, 0) + 15 && up(100, 1) >= 15; })(), JSON.stringify(ch));
+      ck(at + 'and only round the core: the two heads keep their colour', REST.every(function (g, i) { return far(ch[100][i + 2], ch[0][i + 2]) <= 12; }), JSON.stringify([ch[0].slice(2), ch[100].slice(2)]));
+
+      /* cavitation bubbles on the LIVE board in the slow-computer drawing mode (std_pipe paint mode): three rings, always at three
+       * different points of their path. MEASURED before the fix: a ring with a negative delay stood at full size for a third of its cycle. */
+      if (vp[0] === 1600) {
+        var pc = await ctx.browser().newPage({ viewport: { width: vp[0], height: vp[1] } }); await pc.goto(base); await pc.waitForSelector('#mainMenuBtn'); await pc.waitForTimeout(1500); await pc.keyboard.press('Escape');
+        await pc.evaluate(function () {
+          var o = RD.PwrBoard.render; RD.PwrBoard.render = function (s) { s = JSON.parse(JSON.stringify(s)); s.true_state.rcp_cavitation_frac = 1; s.true_state.rcp_cavitating = true; s.true_state.cold_leg_void_fraction = 0.3; return o.call(this, s); };
+          window.StdPipe._forcePaintLock(); var v = RD.__dev.service(); if (!v.running) v.start(); });
+        
+        /* a slow runner (MEASURED at 12x throttle, 2026-12-22): the first draw came after 0.5 s, and one sample in 30 caught a ring restarting. So wait for
+         * the first draw and allow four odd samples in twelve. MEASURED: on a loaded machine 6 runs of 12 had one odd sample; the fault this is for, put back, gives 8 in 12. */
+        await pc.waitForFunction(function () { var g = document.querySelector('[data-item="imrobpq4a70"] [data-pump-cav]'); return g && g.style.display !== 'none' && getComputedStyle(g).transform !== 'none'; }, null, { timeout: 15000 }).catch(function () {});
+        await pc.waitForTimeout(1000); var cr = [];
+        for (var ci = 0; ci < 12; ci++) { cr.push(await pc.evaluate(function () { return [].map.call(document.querySelectorAll('[data-item="imrobpq4a70"] [data-pump-cav]'), function (g) { var m = (getComputedStyle(g).transform.match(/-?[\d.]+/g) || [1, 0]); return g.style.display === 'none' ? 0 : +Math.hypot(+m[0], +m[1]).toFixed(2); }); })); await pc.waitForTimeout(130); }
+        await pc.close();
+        ck(at + 'pump cavitation bubbles stream from the eye to the rim, three rings apart, in the slow drawing mode', cr.filter(function (r) { return r.length === 3 && r.every(function (x) { return x > 0; }) && Math.min(Math.abs(r[0] - r[1]), Math.abs(r[1] - r[2]), Math.abs(r[0] - r[2])) >= 0.12; }).length >= 8, JSON.stringify(cr));
+      }
 
       /* ---- 5. the two readings inside the steam generator (the clock is still stopped) */
       var sg = await page.evaluate(function () {
@@ -266,9 +430,10 @@ function gradeHotwell(at, h, full) {
         return page.evaluate(function () { return window.__p.frame(); });
       }
       var f60 = await press(60), f600 = await press(600), f3600 = await press(3600);
-      ck(at + 'no frame at 60x; at 600x and 3600x a frame round the page and a tab that reads TIME WARP, with no rate',
-        !f60.on && f60.rate === 60 && f600.on && f600.rate === 600 && f600.text === 'TIME WARP' && f3600.on && f3600.text === 'TIME WARP' && f600.wide && f600.w >= 4, JSON.stringify([f60.on, f600.text, f3600.text]));
-      ck(at + 'it covers no reading, control or alarm, takes no clicks and does not move', f600.hit.length === 0 && f600.pe === 'none' && f600.anim === 'none/none', JSON.stringify([f600.hit.slice(0, 4), f600.pe, f600.anim]));
+      /* the look and the walkthrough's warning are verify_warp_frame.js's; here: the frame follows the clock (OWNER, 2026-12-22: at every speed above 1x) */
+      ck(at + 'a frame round the page at 60x, thicker at 600x and 3600x, and a tab that names the speed',
+        f60.on && f60.rate === 60 && f60.w === 3 && f600.on && f600.rate === 600 && f600.w === 4 && f3600.on && f3600.w === 5 && f600.wide && /^(60×|Running at [\d,]+× \(60× asked\))/.test(f60.text) && /600×/.test(f600.text) && /3600×/.test(f3600.text), JSON.stringify([f60.w, f60.text, f600.text, f3600.text]));
+      ck(at + 'it covers no reading, control or alarm, takes no clicks and, under reduced motion, does not move', f600.hit.length === 0 && f600.pe === 'none' && f600.anim === 'none/none', JSON.stringify([f600.hit.slice(0, 4), f600.pe, f600.anim]));
       await page.click('#playBtn'); await page.waitForTimeout(300);
       var fP = await page.evaluate(function () { return window.__p.frame(); });
       ck(at + 'a pause takes it away', !fP.running && !fP.on, JSON.stringify(fP));
@@ -278,7 +443,7 @@ function gradeHotwell(at, h, full) {
        * painted frame after it. */
       var drop = await page.evaluate(function () {
         return new Promise(function (res) {
-          var s = window.__p.svc(), t0 = performance.now(), was = !document.getElementById('warpFrame').hidden;
+          var s = window.__p.svc(), t0 = performance.now(), was = window.__p.frame().w === 4;
           s.handleCommand({ action: 'inject_failure', failure_id: 'rcp_trip' });
           (function poll() {
             if (s.timeAcceleration < 600) { requestAnimationFrame(function () { requestAnimationFrame(function () { res({ was: was, rate: s.timeAcceleration, frame: window.__p.frame() }); }); }); return; }
@@ -287,12 +452,12 @@ function gradeHotwell(at, h, full) {
           })();
         });
       });
-      ck(at + 'a WARP drop on a plant event takes it away within two painted frames', f2.on && drop.was && !drop.timeout && drop.rate < 600 && !drop.frame.on, JSON.stringify(drop));
+      ck(at + 'a WARP drop on a plant event takes the 600x frame away within two painted frames', f2.on && drop.was && !drop.timeout && drop.rate < 600 && drop.frame.w < 4, JSON.stringify(drop));
       /* refused: the button is pressed, the clock is not in WARP */
       await page.evaluate(function () { window.__p.svc().handleCommand({ action: 'scram' }); }); await page.waitForTimeout(700);
       await page.evaluate(function () { var s = window.__p.svc(); s._warpBlocked = function () { return 'plant in transient'; }; });
       var fR = await press(600);
-      ck(at + 'WARP pressed and refused: the clock is not at 600x and there is no frame', fR.rate < 600 && !fR.on, JSON.stringify([fR.rate, fR.on, fR.text]));
+      ck(at + 'WARP pressed and refused: the clock runs at 60x and the frame and tab say 60x', fR.rate === 60 && fR.w === 3 && /^(60×|Running at [\d,]+× \(60× asked\))/.test(fR.text), JSON.stringify([fR.rate, fR.on, fR.text]));
       ck(at + 'no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));
       await ctx.close();
 
@@ -302,7 +467,7 @@ function gradeHotwell(at, h, full) {
       if (await p2.isVisible('#missionOverlay')) await p2.click('#missionClose');
       await p2.evaluate(function () { document.querySelector('#speed [data-speed="600"]').click(); }); await p2.waitForTimeout(700);
       var sb = await p2.evaluate(function () {
-        var t = document.getElementById('warpFrameTab'), r = t.getBoundingClientRect(), hit = [], n, near = 1e9;
+        var t = document.getElementById('warpTab'), r = t.getBoundingClientRect(), hit = [], n, near = 1e9;
         function test(q, name) {
           if (!q.width || !q.height || q.left >= r.right || q.right <= r.left) return;
           near = Math.min(near, q.top); if (q.top < r.bottom && q.bottom > r.top) hit.push(name + ' ' + q.top.toFixed(1));
@@ -310,9 +475,9 @@ function gradeHotwell(at, h, full) {
         [].forEach.call(document.querySelectorAll('.sbd-tile, #viewArea button, #viewArea input'), function (e) { test(e.getBoundingClientRect(), e.className || e.id); });
         var w = document.createTreeWalker(document.getElementById('viewArea'), NodeFilter.SHOW_TEXT);
         while ((n = w.nextNode())) { if (!n.data.trim()) continue; var g = document.createRange(); g.selectNodeContents(n); test(g.getBoundingClientRect(), n.data.trim()); }
-        return { on: !document.getElementById('warpFrame').hidden, text: t.textContent, bottom: r.bottom, near: near, hit: hit, tiles: document.querySelectorAll('.sbd-tile').length };
+        return { on: !document.getElementById('warpFrame').hidden, text: document.getElementById('warpTabText').textContent, bottom: r.bottom, near: near, hit: hit, tiles: document.querySelectorAll('.sbd-tile').length };
       });
-      ck(at + 'Simplified board: the tab shows at 600x and covers no tile or word', sb.on && sb.text === 'TIME WARP' && sb.tiles > 3 && sb.near < 100 && sb.hit.length === 0, JSON.stringify(sb));
+      ck(at + 'Simplified board: the tab shows at 600x and covers no tile or word', sb.on && /600×/.test(sb.text) && sb.tiles > 3 && sb.near < 100 && sb.hit.length === 0, JSON.stringify(sb));
       await p2.evaluate(TOOLKIT); await p2.evaluate(function () { var s = window.__p.svc(); s.pause ? s.pause() : s.stop(); }); await p2.waitForTimeout(300);
       gradeHotwell(at + 'Simplified board: ', await p2.evaluate(function () { return window.__p.hotwell(RD.PwrSimpleBoard); }), false);
       await cx2.close();
@@ -321,6 +486,30 @@ function gradeHotwell(at, h, full) {
     var ar = await browser.newPage(); await ar.goto(base.replace(/ui\/shell.*/, 'ui/arcade.html?channel=preview&dev=1&nohowto=1')); await ar.waitForSelector('[data-role="hotwell-water"]', { state: 'attached' }); await ar.waitForTimeout(1200);
     var as = await ar.evaluate(function () { return { h: +document.querySelector('[data-role="hotwell-water"]').getAttribute('height'), show: getComputedStyle(document.querySelector('[data-role="hotwell-scale"]')).display }; });
     ck('arcade board: the condenser holds its fixed water and shows no level scale', as.h > 20 && as.show === 'none', JSON.stringify(as));
+    /* ---- the pump joints, on each board, running and stopped */
+    for (var bd of [['full board', base, 10], ['arcade board', base.replace(/ui\/shell.*/, 'ui/arcade.html?channel=preview&dev=1&nohowto=1'), 4], ['Simplified board', base.replace('engine=pwr2', 'engine=pwr_simple') + '&channel=preview', 4]]) {
+      var pj = await browser.newPage({ viewport: { width: 1600, height: 1000 } }); await pj.goto(bd[1]); await pj.waitForSelector('[data-neck]', { state: 'attached' }); await pj.waitForTimeout(2500);
+      var run = await pj.evaluate(JOINTS), bad = run.filter(function (j) { return j.none || j.gap > 0.6 || j.lean > 0.6; });
+      ck(bd[0] + ': every pump flange has its pipe, and the pipe runs straight into it', run.length === bd[2] && !bad.length, JSON.stringify(bad.length ? bad : run.length));
+      bad = run.filter(function (j) { return !j.bore || !j.dash || j.op[0] !== j.op[1] || j.moving !== j.pipeMoving; });
+      ck(bd[0] + ': every pump neck has its pipe\'s colour, and its dashes move when the pipe\'s do', run.length === bd[2] && !bad.length && run.filter(function (j) { return j.moving; }).length >= 4, JSON.stringify(bad));
+      bad = run.filter(function (j) { return !(j.step < 0.6) || !j.into; });
+      ck(bd[0] + ': the dashes cross every pump flange unbroken, into the suction and out of the discharge', run.length === bd[2] && !bad.length, JSON.stringify(bad));
+      await pj.evaluate(function () {
+        var arc = !!RD.PwrArcadeBoard, B = document.getElementById('simpleBoard') ? RD.PwrSimpleBoard : RD.PwrBoard, sv = RD.__dev.service ? RD.__dev.service() : RD.__dev; (sv.pause || sv.stop).call(sv);
+        var s = JSON.parse(JSON.stringify((arc ? RD.PwrArcadeBoard : B).lastSnapshot())), i = s.instruments; s.metadata.sim_time += 1e5;
+        i.fw_flow = i.condensate_flow = i.charging_flow = i.hpi_flow = i.rcs_flow = i.feed_flow_pct = i.flow_pct = 0; i.rhr_running = i.rcp_running = false; ((s.control_state || {}).pumps || []).forEach(function (p) { p.speed_pct = p.flow_pct = 0; p.running = false; });
+        window.__stop = s; window.__B = B; B.render(s); B.render(s);
+      });
+      await pj.waitForTimeout(400);
+      var off = await pj.evaluate(function (src) {
+        window.__B.render(window.__stop); var f = (0, eval)('(' + src + ')'), o = [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return { still: n.style.animationPlayState === 'paused', faint: +n.style.opacity < 0.3, at: n.getAttribute('stroke-dashoffset') }; });
+        return new Promise(function (r) { setTimeout(function () { r({ n: o, j: f(), later: [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return n.getAttribute('stroke-dashoffset'); }), fill: [].map.call(document.querySelectorAll('[data-role="pump-fluid"]'), function (e) { return getComputedStyle(e).fill !== 'none'; }) }); }, 300); });
+      }, JOINTS.toString());
+      ck(bd[0] + ': with every pump stopped the necks still hold their fluid and the dashes stand still', off.n.length === bd[2] && off.n.every(function (n, k) { return n.still && n.faint && n.at === off.later[k]; }) && off.fill.every(Boolean) && (bd[0][0] === 'S' || off.j.every(function (j) { return j.bore && j.step < 0.6; })),
+        JSON.stringify(off.n.filter(function (n) { return !n.still || !n.faint; }).concat(off.j.filter(function (j) { return j.none || !(j.step < 0.6); }))));
+      await pj.close();
+    }
   } finally { await browser.close(); server.close(); }
   console.log('\n' + nPass + ' passed, ' + nFail + ' failed');
   if (INJ) { console.log(nFail ? 'inject=' + INJ + ' CAUGHT' : 'inject=' + INJ + ' NOT CAUGHT'); process.exit(nFail ? 0 : 1); }

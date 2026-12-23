@@ -1,0 +1,662 @@
+/* run_pwr2_board_art.js — the redrawn board components say what state they are in.
+ *
+ * STATIC layer: each component is built in a small fake DOM and driven through update(); nothing here
+ * steps a plant or opens a browser. It asks what a player can read off the drawing: is the turbine
+ * turning, is steam in it, is the pump on, how far open is the valve, is the relief valve passing.
+ * run_pwr2_board.js proves the PROPS are right; before this runner nothing proved the art used them
+ * for the turbine, the tower and the valves (2026-12-22).
+ *
+ * Run: node test/run_pwr2_board_art.js      (every check is replayed against the mutations below)
+ */
+'use strict';
+var fs = require('fs'), path = require('path');
+var DIR = path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components');
+global.window = globalThis;
+var RD = globalThis.RD = globalThis.RD || {};
+var CSS = '';   // the last built component's injected stylesheet
+global.document = { createElementNS: function (ns, t) { return node(t); }, getElementById: function () { return null; }, createElement: function () { return {}; }, head: { appendChild: function (s) { CSS = s.textContent; } } };
+
+function node(tag, attrs) {
+  var n = { tag: tag, attrs: {}, style: { setProperty: function (k, v) { n.style[k] = v; } }, children: [] };
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (k === 'style') Object.keys(attrs.style).forEach(function (s) { n.style[s] = attrs.style[s]; });
+    else if (k === 'ref') { if (attrs.ref) attrs.ref(n); } else n.attrs[k] = attrs[k]; });
+  n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
+  n.getAttribute = function (k) { return n.attrs[k] == null ? null : String(n.attrs[k]); };
+  n.appendChild = function (c) { c.parentNode = n; n.children.push(c); return c; };
+  n.insertBefore = function (c, b) { c.parentNode = n; var i = n.children.indexOf(b); n.children.splice(i < 0 ? n.children.length : i, 0, c); return c; };
+  n.removeAttribute = function (k) { delete n.attrs[k]; };
+  Object.defineProperty(n, 'nextSibling', { get: function () { var q = n.parentNode; return q ? q.children[q.children.indexOf(n) + 1] || null : null; } });
+  n.removeChild = function (c) { n.children.splice(n.children.indexOf(c), 1); return c; };
+  Object.defineProperty(n, 'firstChild', { get: function () { return n.children[0] || null; } });
+  Object.defineProperty(n, 'childNodes', { get: function () { return n.children; } });
+  return n;
+}
+function h(tag, attrs) {
+  var n = node(tag, attrs);
+  (function add(l) { l.forEach(function (c) { if (Array.isArray(c)) add(c); else if (c && c.tag) n.appendChild(c); }); })([].slice.call(arguments, 2));
+  return n;
+}
+(0, eval)(fs.readFileSync(path.join(DIR, '..', 'board_h.js'), 'utf8'));
+function glow() { RD.BoardH.softGlow = function () { return { def: node('g'), paint: 'glow', setColor: function () {} }; }; }
+glow();
+
+function build(name, cfg) {
+  var u = 0, tc = function (ph, t) { return ph === 'empty' ? { bore: 'none', flow: 'none', empty: true } : { bore: ph + '@' + t, flow: ph + '~' + t }; };
+  var kit = { SIZES: { small: 4, medium: 8, large: 12 }, FLUIDS: { steam: { bore: 'steamBore', flow: 'steamFlow' }, coldWater: { bore: 'cw', flow: 'cwf' }, coolWater: { bore: 'cw', flow: 'cwf' } },
+    phaseTempColor: tc, setFlowSpeed: function () {}, flange: function () { return node('g'); }, pipe: function () { return h('g', null, h('line'), h('line'), h('line')); },
+    flowLine: function () { return h('polyline', { 'data-run': 1 }); } };
+  var no = function () {}, fake = { createKit: function () { return kit; }, watchScale: function () { return function () {}; }, phaseTempColor: tc, fluidAt: tc, dress: no, follow: no, seat: no, BUBBLE: '#e8eaeb' };
+  // the pump gets the real pipe kit: its necks are pipes, and their dashes are what is graded
+  var c = RD.BoardComps[name].build(cfg || {}, { h: h, uid: function (p) { return p + (++u); }, onControl: function () {},
+    StdPipe: name === 'Pump' ? window.StdPipe : cfg && cfg.real ? Object.assign({}, window.StdPipe, { watchScale: cfg.scaled ? function (e, f) { f(0.6); return function () {}; } : fake.watchScale }) : fake });
+  c.all = []; (function walk(n) { c.all.push(n); n.children.forEach(walk); })(c.el);
+  c.find = function (f) { return c.all.filter(f); };
+  c.port = function (id) { return c.find(function (n) { return n.attrs['data-port'] === id; })[0]; };
+  c.filled = function (v) { return c.find(function (n) { return n.attrs.fill === v; }).length; };
+  return c;
+}
+var shown = function (n) { return n.style.display !== 'none'; };
+var lum = function (hex) { return [1, 3, 5].reduce(function (a, i, k) { return a + parseInt(hex.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k]; }, 0); };
+var streak = function (c) { return c.find(function (n) { return n.tag === 'line' && n.attrs.className === 'flow'; })[0]; };
+
+function suite(ck) {
+  /* ---- ports: pipes are routed off these; a moved one bends the pipe ---- */
+  var PORTS = { 'Turbine and Generator': 'steam-in 314,115 left|exhaust-out 560,225 down', 'Cooling Tower': 'hot-in 238,101 left|cold-out 208,207 left',
+    'Pump': 'suction -35.00,0.00 left|discharge 15.00,-40.00 up', 'Valve': 'a 40,70 left|b 100,70 right', 'Valve Horizontal': 'a 41,70 left|b 99,70 right',
+    'Valve Vertical': 'a 70,41 up|b 70,99 down', 'PORV': 'in 85,154 down|out 52,124 left', 'Atmospheric Dump': 'in 60,90 down',
+    'Condenser': 'steam-in 506,185 up|steam-in-2 254,185 up|bypass-in 230,229 left|cw-return 530,239 right|cw-supply 530,285 right|condensate-out 455,362 down' };
+  Object.keys(PORTS).forEach(function (n) {
+    var got = build(n).find(function (e) { return e.attrs['data-port']; }).map(function (e) { return e.attrs['data-port'] + ' ' + e.attrs.cx + ',' + e.attrs.cy + ' ' + e.attrs['data-dir']; }).join('|');
+    ck(n + ': ports where the pipes expect them', got === PORTS[n], got);
+  });
+  /* a blur is re-rasterised whenever anything invalidates its tile (#613); hidden hover rings are the standing exception */
+  var blur = ['Turbine and Generator', 'Cooling Tower', 'Pump', 'Condenser', 'Atmospheric Dump'].filter(function (n) { return build(n).find(function (e) { return e.tag === 'feGaussianBlur'; }).length; });
+  ck('no blur filter in the turbine, the tower, the pump, the condenser or the atmospheric dump', !blur.length, blur.join());
+
+  /* ---- turbine ---- */
+  var t = build('Turbine and Generator');
+  var steam = t.find(function (n) { return n.tag === 'g' && 'display' in n.style; });
+  var read = function (flow, rpm) { t.update({ flowFrac: flow, rpmFrac: rpm }); var m = t.find(function (n) { return /^tgScroll/.test(n.style.animation || ''); });
+    return { steam: steam.filter(shown).length, op: +steam[0].attrs.opacity, moving: m.length, rate: m[0] ? m[0].__animRate : 0, sym: m.every(function (e) { return e.__animSym >= 2; }), port: t.port('steam-in').attrs['data-active'],
+      fills: t.find(function (n) { return n.tag === 'g' && n.attrs.fill && n.attrs.fill !== 'none'; }).map(function (n) { return n.attrs.fill; }).join() }; };
+  var full = read(1, 1), low = read(0.2, 1), coast = read(0, 0.4), stop = read(0, 0);
+  ck('turbine: steam fills it with flow, more at full flow than at 20 %', full.steam === 3 && full.op > low.op + 0.3, full.op + ' / ' + low.op);
+  ck('turbine: no steam and dead ports once the governor shuts, while the rotor still turns', coast.steam === 0 && coast.port === '0' && coast.moving === 2, JSON.stringify(coast));
+  ck('turbine: blades and windings run at a rate set by speed, and declare their repeat', full.moving === 2 && full.rate > 2 * coast.rate && coast.rate > 0 && full.sym, full.rate + ' / ' + coast.rate);
+  ck('turbine: stopped is still and dull, so it reads as stopped in one frame', stop.moving === 0 && stop.fills.split(',').every(function (f, i) { return f !== full.fills.split(',')[i]; }) && coast.fills === full.fills, stop.fills + ' / ' + full.fills);
+
+  /* the shaft turns one way: a scroll that ran up, or gaps drawn in the strip's own colour, still "animates" */
+  var tb = build('Turbine and Generator'), tCss = CSS;
+  var gapEl = tb.find(function (n) { return n.tag === 'path' && /l14,6/.test(n.attrs.d || ''); })[0], strips = tb.find(function (n) { return n.tag === 'g' && n.children.length === 10 && n.attrs.fill && n.attrs.fill !== 'none'; })[0];
+  tb.update({ flowFrac: 1, rpmFrac: 1 }); var contrast = lum(strips.attrs.fill) - lum(gapEl.attrs.stroke), dOn = gapEl.attrs.d;
+  ck('turbine: dark gaps cross bright blades, and scroll down', contrast > 100 && +gapEl.attrs.strokeWidth >= 4 && tb.all.indexOf(gapEl) > tb.all.indexOf(strips) &&
+    /tgScrollBlade\{to\{transform:translateY\(24px\)/.test(tCss), contrast + ' ' + tCss);
+  // the outline a walkthrough draws copies the still machine without its clip paths, so nothing may rely on one there
+  tb.update({ flowFrac: 0, rpmFrac: 0 });
+  var out = gapEl.attrs.d.split('M').filter(Boolean).filter(function (s) { var q = s.split(/[ ,l]+/).map(Number), r = strips.children.filter(function (b) { return Math.abs(b.attrs.x + b.attrs.width / 2 - q[0] - 7) < 0.1; })[0].attrs;
+    return q[1] - 2.5 < r.y || q[1] + 6 + 2.5 > r.y + r.height; });
+  ck('turbine: stopped, every blade gap lies inside its own row; turning, there is one in hand above', !out.length && gapEl.attrs.d.length > 60 && dOn.length > gapEl.attrs.d.length, out.join(' | '));
+
+  /* ---- tower ---- */
+  var c = build('Cooling Tower');
+  var plume = c.find(function (n) { return n.children[0] && n.children[0].attrs['class'] === 'ct-puff'; })[0], rain = c.find(function (n) { return n.attrs.strokeDasharray === '7 7'; });
+  var tow = function (heat, cool) { c.update({ heatFrac: heat, coolingFlow: cool }); return { vapor: shown(plume), k: +(/scale\(([\d.]+)/.exec(plume.attrs.transform) || [])[1], d: +plume.children[0].attrs['fill-opacity'], rain: rain[0].attrs['class'], op: +rain[0].attrs.opacity }; };
+  var hi = tow(1, 80), mid = tow(0.3, 80), idle = tow(0, 80), off = tow(0, 0);
+  ck('tower: vapor grows and thickens with heat, none without it', hi.vapor && hi.k > mid.k && hi.d > mid.d && mid.vapor && !idle.vapor, JSON.stringify([hi, mid, idle]));
+  ck('tower: water falls while circulating water runs, gone when it stops', idle.rain === 'rain' && idle.op > 0.4 && off.rain === '' && off.op === 0, JSON.stringify(off));
+
+  /* ---- condenser (its level map, scale and NORM band are graded in the page by verify_board_playtest) ---- */
+  var k = build('Condenser'), role = function (r) { return k.find(function (n) { return n.attrs['data-role'] === r; }); }, wtr = role('hotwell-water')[0];
+  var dashes = k.find(function (n) { return n.tag === 'path' && n.attrs.strokeDasharray; }), line = k.find(function (n) { return n.tag === 'line'; })[0], drain = k.find(function (n) { return n.attrs.x === 447; })[1];
+  var con = function (o) { k.update(Object.assign({ steamLoad: 100, hotwellLevel: 50, coolingFlow: 80, temp: 45 }, o)); return { run: dashes.filter(function (d) { return shown(d) && d.attrs['class'] === 'flow'; }).length, seen: dashes.filter(shown).length,
+    cold: k.find(function (n) { return n.attrs.stroke === 'water@25'; }).length, warm: k.find(function (n) { return n.attrs.stroke === 'water@39'; }).length, h: +wtr.attrs.height, line: shown(line), drain: shown(drain) }; };
+  var kOn = con({}), kOff = con({ coolingFlow: 0 }), kIdle = con({ steamLoad: 0 }), kDry = con({ hotwellLevel: 0 });
+  ck('condenser: dashes run through both passes with cooling water, gone when it is lost', kOn.run === 2 && kOff.seen === 0, JSON.stringify([kOn, kOff]));
+  ck('condenser: the pass going out is warmer than the pass coming in, by the load', kOn.cold === 1 && kOn.warm === 1 && kIdle.cold === 2 && kIdle.warm === 0, JSON.stringify([kOn, kIdle]));
+  ck('condenser: empty shows no water, no water line and a dark outlet', kOn.h > 50 && kOn.line && kOn.drain && kDry.h === 0 && !kDry.line && !kDry.drain, JSON.stringify([kOn, kDry]));
+  // the outline copies the drawing without its clip paths: nothing may reach past the shell, whose lower right corner steps in at x 494
+  con({ hotwellLevel: 0 }); var wide = k.find(function (n) { return n.tag === 'rect' && n.attrs.clipPath && +n.attrs.x + +n.attrs.width > 494 && +n.attrs.y + +n.attrs.height > 305; }).length + (+wtr.attrs.x + wtr.attrs.width > 494 ? 1 : 0);
+  // hardware over the hotwell's water line at the top of the normal band (58 %, y 278.2), or over the scale (x under 293)
+  var low = k.find(function (n) { return n.tag === 'rect' && n.attrs.x > 243 && n.attrs.x + n.attrs.width < 482 && n.attrs.y < 278 && n.attrs.y + n.attrs.height > 278; }).length, tubeL = role('condenser-tube').map(function (n) { return n.attrs.d.match(/[\d.]+/g).map(Number); });
+  ck('condenser: hardware stands clear of the scale and the normal band, contents inside the shell', !wide && !low && tubeL.length === 3 && tubeL.every(function (q) { return Math.min(q[0], q[2]) > 293 && q[1] + 3 < 278; }), wide + ' ' + low + ' ' + JSON.stringify(tubeL));
+
+  con({ hotwellLevel: 85 }); var at = function (n) { return k.all.indexOf(n); }, tubesAll = k.find(function (n) { return n.tag === 'path' && n.attrs.d && /^M[\d.]+,[\d.]+ H[\d.]+$/.test(n.attrs.d); });
+  ck('condenser: the water line lies on the water, and high water is drawn over the tubes', line.attrs.y1 === wtr.attrs.y && line.attrs.y2 === wtr.attrs.y && tubesAll.length === 6 && tubesAll.every(function (n) { return at(n) < at(wtr); }), [line.attrs.y1, line.attrs.y2, wtr.attrs.y, tubesAll.length].join(' '));
+  // cooling water runs in (leftward) through the lower pass and out (rightward) through the upper one
+  var runs = dashes.map(function (n) { var q = n.attrs.d.match(/[\d.]+/g).map(Number); return { dir: q[2] - q[0], y: q[1] }; }).sort(function (a, b) { return a.y - b.y; });
+  ck('condenser: the upper pass runs out to the right, the lower pass in to the left', runs.length === 2 && runs[0].dir > 0 && runs[1].dir < 0, JSON.stringify(runs));
+  var inl = role('exhaust-inlet')[0], st0 = k.find(function (n) { return n.tag === 'rect' && n !== inl && /SteamGrad/.test(n.attrs.fill || ''); })[0];
+  ck('condenser: steam fills the way in from the turbine', !!inl && +inl.attrs.x === +st0.attrs.x + +st0.attrs.width && +inl.attrs.x + +inl.attrs.width === 517 && inl.attrs.opacity === st0.attrs.opacity, '');
+  var vb = k.find(function (n) { return n.tag === 'svg'; })[0].attrs.viewBox;
+  ck('condenser: the viewBox the pipes are routed to', vb === '214 168 332 212', vb);
+
+  /* ---- pump ---- */
+  var p = build('Pump'), wheel = p.find(function (n) { return n.style.transformBox === 'fill-box'; })[0], vanes = wheel.children[0];
+  p.update({ running: false, speed: 1, temp: 20 }); var pOff = { a: wheel.style.animation, f: vanes.attrs.fill, port: p.port('discharge').attrs['data-active'] };
+  p.update({ running: true, speed: 0.3, temp: 20 }); var r3 = wheel.__animRate;
+  p.update({ running: true, speed: 1, temp: 20 }); var pOn = { a: wheel.style.animation, f: vanes.attrs.fill, port: p.port('discharge').attrs['data-active'] };
+  ck('pump: off is still with a dark wheel, on turns with a bright one', !pOff.a && /rcpSpin/.test(pOn.a) && pOff.f !== pOn.f && pOff.port === '0' && pOn.port === '1', JSON.stringify([pOff, pOn]));
+  ck('pump: spin rate follows speed, six vanes declared', wheel.__animRate > 1.5 * r3 && wheel.__animSym === 6 && vanes.children.length === 6, r3 + ' / ' + wheel.__animRate);
+  // rcpSpin turns clockwise. The first vane stands at 12 o'clock, so a tip that trails lies left of the shaft (x < 0).
+  var xs = vanes.children[0].attrs.d.match(/-?[\d.]+,/g).map(parseFloat);
+  ck('pump: vane tips trail the rotation (backward-curved)', Math.min.apply(null, xs) < -15 && Math.max.apply(null, xs) < 5 && /rcpSpin\{to\{transform:rotate\(360deg\)\}\}/.test(CSS), xs.join(' '));
+
+  /* ---- every pump as it stands on the three boards: the outlet leaves along the casing's edge, the way the wheel throws it ---- */
+  var bad = { edge: [], wide: [], shaft: [], pipe: [] }, table = [];
+  PLACED().forEach(function (P) {
+    var c = build('Pump', P.it), wh = c.find(function (n) { return n.attrs['data-role'] === 'pump-wheel'; })[0];
+    var sense = parseFloat(/scale\(([-\d.]+)/.exec(wh.attrs.transform)[1]) > 0 ? 1 : -1;       // +1 clockwise: a mirrored group turns the other way, vanes and all
+    var tip = 33.84 * Math.abs(parseFloat(/scale\(([-\d.]+)/.exec(wh.attrs.transform)[1]));
+    var pt = function (id) { var a = c.port(id).attrs, v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[a['data-dir']]; return { x: +a.cx, y: +a.cy, v: v, dir: a['data-dir'] }; };
+    var o = pt('discharge'), s = pt('suction'), along = o.x * o.v[0] + o.y * o.v[1], n = [o.x - along * o.v[0], o.y - along * o.v[1]], e = Math.hypot(n[0], n[1]);
+    // clockwise on a screen: the rim at r moves along (-ry, rx)
+    var throws = e ? sense * (-n[1] * o.v[0] + n[0] * o.v[1]) / e : 0, pts = function (r) { return c.find(function (q) { return q.attrs['data-role'] === r; })[0].attrs.d.match(/-?[\d.]+,-?[\d.]+/g).map(function (q) { return q.split(',').map(Number); }); };
+    var side = function (q) { return e ? (q[0] * n[0] + q[1] * n[1]) / e : 0; }, shell = pts('pump-casing'), far = Math.max.apply(null, shell.map(side));
+    if (!(throws > 0.99 && Math.abs(side(shell[0]) - far) < 0.05 && far > tip + 3)) bad.edge.push(P.name + ' ' + [throws.toFixed(2), side(shell[0]).toFixed(1), far.toFixed(1)]);
+    // the fluid's edge, walked against the rotation from the throat to the tongue: the radius only ever shrinks, and by more than 3 px in all
+    var rr = pts('pump-fluid').slice(2, -2).map(function (q) { return Math.hypot(q[0], q[1]); });
+    if (!(rr.length > 50 && rr.every(function (r, i) { return !i || r <= rr[i - 1] + 0.01; }) && rr[0] - rr[rr.length - 1] > 2.9)) bad.wide.push(P.name + ' ' + rr[0].toFixed(1) + ' to ' + rr[rr.length - 1].toFixed(1));
+    if (Math.abs(s.x * s.v[1] - s.y * s.v[0]) > 0.01 || side([s.x, s.y]) > far - 3 && s.v[0] * n[0] + s.v[1] * n[1] > 0) bad.shaft.push(P.name);
+    // the pipe at each port: its next corner straight out from the flange
+    ['suction', 'discharge'].forEach(function (id) {
+      var q = pt(id), X = P.it.left + P.it.width / 2 + q.x, Y = P.it.top + P.it.height / 2 + q.y, got = P.next(id);
+      if (!got || Math.abs((got[0] - X) * q.v[1] - (got[1] - Y) * q.v[0]) > 0.01 || (got[0] - X) * q.v[0] + (got[1] - Y) * q.v[1] < 1) bad.pipe.push(P.name + ' ' + id + ' ' + [X, Y] + ' to ' + got);
+    });
+    table.push(P.name + ': in ' + s.dir + ', out ' + o.dir + ' off the ' + (n[0] < -1 ? 'left' : n[0] > 1 ? 'right' : n[1] < 0 ? 'top' : 'bottom') + (sense < 0 ? ' (mirror)' : ''));
+  });
+  ck('pump: on every board the outlet lies on the casing\'s edge, along the way the rim moves there', table.length === 9 && !bad.edge.length, bad.edge.join(' | ') + ' of ' + table.length);
+  ck('pump: every casing widens with the rotation, tongue to throat', !bad.wide.length, bad.wide.join(' | '));
+  ck('pump: every suction runs to the shaft', !bad.shaft.length, bad.shaft.join());
+  ck('pump: every pipe meets its flange and runs straight out of it', !bad.pipe.length, bad.pipe.join(' | '));
+  suite.table = table;
+
+  /* ---- the necks: the pipe's fluid and dashes through the flange (owner, 2026-12-22) ---- */
+  var np = build('Pump', { psize: 'medium', suctionAngle: 90, dischargeAngle: 270, width: 60, height: 60 });
+  var K = window.StdPipe.createKit(h), neckOf = function (id) { return np.find(function (n) { return n.attrs['data-neck'] === id; })[0]; };
+  var stopsOf = function (id) { return np.find(function (n) { return n.tag === 'linearGradient' && (id === 'suction' ? /In$/ : /Out$/).test(n.attrs.id); })[0].children.map(function (s) { return s.attrs.stopColor || s.attrs['stop-color']; }); };
+  var lastStop = function (id) { var g = np.find(function (n) { return n.tag === 'linearGradient' && (id === 'suction' ? /In$/ : /Out$/).test(n.attrs.id); })[0].children[1]; return g.attrs['stop-color'] || g.attrs.stopColor; };
+  np.update({ running: true, speed: 1, temp: 40 });
+  // a pipe up into the suction flange (0,30) from (0,130), one up out of the discharge flange (-18,-30) to (-18,-130)
+  var neck = function (id, from, to, moving, rev) {
+    var pp = K.pipe({ x1: from[0], y1: from[1], x2: to[0], y2: to[1], d: 8, fluid: { phase: 'water', temp: id === 'suction' ? 40 : 220 }, dir: 1 }), fl = pp.childNodes[2], len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    var t = +fl.getAttribute('data-dash-t'), dr = +fl.getAttribute('data-dash-dir') < 0 ? -1 : 1, atEnd = (id === 'suction') !== (to[1] < from[1]);
+    np.joinPipe(id, { t: t, drawn: dr, len: len, atEnd: atEnd, offset: +(fl.getAttribute('stroke-dashoffset') || fl.attrs.strokeDashoffset) });
+    np.paintLeg(id, { bore: pp.childNodes[1].attrs.stroke, flow: fl.attrs.stroke, moving: moving, speed: 2, rev: !!rev, sys: '', still: 0.25 });
+    var nk = neckOf(id), q = nk.getAttribute('points').split(' ').map(function (s) { return s.split(',').map(Number); }), face = id === 'suction' ? [0, 30] : [-18, -30];
+    var sN = Math.hypot(face[0] - q[0][0], face[1] - q[0][1]), sP = atEnd ? len : 0, off = function (n) { var tt = +n.getAttribute('data-dash-t'), d = +n.getAttribute('data-dash-dir'); return (d < 0 ? 25 : -25) * tt; };
+    var gap = (((off(nk) + sN) - (off(fl) + sP)) % 25 + 25) % 25; gap = Math.min(gap, 25 - gap);
+    var gap0 = ((+nk.getAttribute('stroke-dashoffset') + sN - +(fl.attrs.strokeDashoffset) - sP) % 25 + 25) % 25; gap0 = Math.min(gap0, 25 - gap0);
+    return { bore: lastStop(id) === pp.childNodes[1].attrs.stroke, dash: nk.attrs.stroke === fl.attrs.stroke, gap: Math.max(gap, gap0), up: (q[1][1] - q[0][1]) * (+nk.getAttribute('data-dash-sign')) < 0,
+      play: nk.style.animationPlayState, op: nk.style.opacity, out: Math.max(sN, Math.hypot(face[0] - q[1][0], face[1] - q[1][1])), over: Math.min(sN, Math.hypot(face[0] - q[1][0], face[1] - q[1][1])), cyc: +nk.getAttribute('data-dash-cyc') };
+  };
+  var nS = neck('suction', [0, 130], [0, 30], true), nD = neck('discharge', [-18, -30], [-18, -130], true), nO = neck('discharge', [-18, -30], [-18, -130], false), nR = neck('discharge', [-18, -30], [-18, -130], true, true);
+  ck('pump: each neck carries its own pipe\'s colour and dash colour at the flange', nS.bore && nS.dash && nD.bore && nD.dash && stopsOf('suction')[0] !== undefined && lastStop('suction') !== lastStop('discharge'), JSON.stringify([nS, nD]));
+  ck('pump: the necks run through their flanges, to the shaft and to the casing', nS.over > 1.7 && nD.over > 1.7 && nS.out > 29 && nD.out > 28, JSON.stringify([nS.over, nS.out, nD.over, nD.out]));
+  ck('pump: a dash crosses each flange without a step, moving or held', nS.gap < 0.02 && nD.gap < 0.02, nS.gap + ' ' + nD.gap);
+  ck('pump: the dashes run into the suction and out of the discharge at the pipe\'s speed, and turn round with it', nS.up && nD.up && !nR.up && nS.play === 'running' && Math.abs(nD.cyc - 0.52) < 0.001, JSON.stringify([nS, nD, nR]));
+  ck('pump: with no flow the dashes stand still, as faint as the pipe\'s', nO.play === 'paused' && nO.op === 0.25 && nD.op === 0.92 && nO.bore, JSON.stringify(nO));
+  np.paintLeg('suction', { bore: '#101a22', flow: '#101a22', moving: false, speed: 0, rev: false, sys: '', still: 0.25 });
+  ck('pump: an empty pipe has an empty neck', lastStop('suction') === '#101a22' && neckOf('suction').attrs.stroke === '#101a22', lastStop('suction'));
+
+  var arcs = p.find(function (n) { return n.attrs['data-rcp-cav-arcs']; })[0], cav = function (on, run) { p.update({ running: run, speed: 1, temp: 20, cavitating: on, shake: 2 }); return shown(arcs) ? 1 : 0; };
+  var cv = [cav(true, true), cav(false, true), cav(true, false)].join('');
+  ck('pump: vibration marks while it cavitates, none when it does not or is stopped', cv === '100', cv);
+  var rings = p.find(function (n) { return n.attrs['data-pump-cav']; }), bub = function (o) { p.update(Object.assign({ running: true, speed: 1, temp: 20 }, o)); return rings.filter(shown).length; };
+  var bs = [0, 1, 2, 3].map(function (n) { return bub({ bubbles: n }); }).concat(bub({ bubbles: 3, running: false }), bub({ bubbles: 3, contents: 'steam' }), bub({})).join('');
+  ck('pump: cavitation bubbles, one to three rings of six; none in a stopped pump, in steam or by default', bs === '0123000' && rings.length === 3 && rings.every(function (g) { return g.childNodes.length === 6; }), bs);
+
+  /* ---- ball valves ---- */
+  ['Horizontal', 'Vertical'].forEach(function (o) {
+    var v = build('Valve ' + o), F = 'water@20', open = o === 'Vertical' ? 90 : 0;
+    var ball = v.find(function (n) { return /^rotate/.test(n.style.transform || ''); })[0];
+    var st = function (f, flow, ph) { v.update({ openFrac: f, contents: ph || 'water', temp: 20, flow: flow }); return { n: v.filled(F), rot: parseFloat(ball.style.transform.slice(7)), dash: shown(streak(v)), act: v.port('b').attrs['data-active'] }; };
+    var op = st(1, true), still = st(1, false), shut = st(0, false), dry = st(1, true, 'empty');
+    ck(o + ' ball valve: open, the fluid colour runs through ball and walls; shut, it stops at a ball turned across', op.n === 2 && op.rot === open && op.act === '1' && shut.n === 1 && shut.rot === open + 90 && shut.act === '0', JSON.stringify([op, shut]));
+    ck(o + ' ball valve: open with no flow still shows the fluid, an empty line shows none', still.n === 2 && dry.n === 0, JSON.stringify([still, dry]));
+    ck(o + ' ball valve: dashes and live ports only while it passes flow', op.dash && op.act === '1' && !still.dash && still.act === '0' && !shut.dash && !dry.dash && dry.act === '0', JSON.stringify([op, still, shut, dry]));
+  });
+
+  /* ---- throttle valve: the gap under the gate IS the opening ---- */
+  var g = build('Valve', { psize: 'medium' }), gate = g.find(function (n) { return n.tag === 'rect' && n.attrs.width === 16; })[0], FLOOR = 78, BORE = 16;
+  var gap = function (f) { g.update({ openFrac: f, contents: 'steam', temp: 272, flow: f > 0 }); return +(FLOOR - (+gate.attrs.y + +gate.attrs.height)).toFixed(2); };
+  var gaps = [0, 0.05, 0.5, 1].map(gap);
+  ck('throttle valve: gate on the floor shut, half the bore at 50 %, clear of it at 100 %', gaps[0] === 0 && gaps[2] === BORE / 2 && gaps[3] === BORE, gaps.join(' '));
+  ck('throttle valve: 5 % open still shows a gap (2 px at playing size)', gaps[1] >= 3 && gaps[1] < gaps[2], String(gaps[1]));
+
+  var needle = g.find(function (n) { return n.tag === 'line' && n.style.transition; })[0], tip = function (f, flow, ph) { g.update({ openFrac: f, contents: ph || 'steam', temp: 272, flow: flow }); return Math.round(needle.attrs.x2); };
+  var tips = [tip(0, false), tip(0.5, true), tip(1, true)];
+  ck('throttle valve: the needle sweeps from left (shut) over the top to right (open)', tips[0] < 60 && tips[1] === 70 && tips[2] > 80, tips.join(' '));
+  var runOf = function (c) { return c.find(function (n) { return n.attrs['data-run']; })[0]; };
+  var th = function (f, flow, ph) { tip(f, flow, ph); return g.filled('steam@272') + (shown(runOf(g)) ? 'd' : '') + g.port('b').attrs['data-active']; };
+  var tv = [th(1, true), th(1, false), th(0, false), th(1, true, 'empty')].join(' ');
+  ck('throttle valve: the bore holds the line\'s colour, dashes and live ports only while it passes flow, an empty line is dark', tv === '1d1 10 10 00', tv);
+  g.update({ openFrac: 1, contents: 'steam', temp: 272, flow: true }); var ws = [shown(streak(g)), shown(runOf(g))]; g.update({ openFrac: 1, contents: 'water', temp: 40, flow: true }); ws.push(shown(streak(g)), shown(runOf(g)));
+  ck('throttle valve: steam runs through on wisps, water on the valve\'s own streak, never both', ws.join() === 'false,true,true,false', ws.join());
+
+  /* ---- relief valve ---- */
+  var r = build('PORV'), disc = r.find(function (n) { return /^translateY/.test(n.style.transform || ''); })[0];
+  var pv = function (o, f) { r.update({ open: o, flowing: f }); return disc.style.transform + ' ' + r.filled('steamBore') + ' ' + r.port('out').attrs['data-active']; };
+  var ps = [pv(false, false), pv(true, true), pv(true, false)].join(' | ');
+  ck('relief valve: disc seated and outlet dark shut; lifted and steam-coloured open; lifted but dark when isolated',
+    ps === 'translateY(12px) 1 0 | translateY(0px) 2 1 | translateY(0px) 1 0', ps);
+
+  // on a pressurizer full of water both sides must be the colour of the pipes they stand between
+  var wv = function (o) { r.update({ open: o, flowing: o, contents: 'water', temp: 345, outContents: 'water', outTemp: 150 }); return [r.filled('water@345'), r.filled('water@150'), r.filled('steamBore')].join(''); };
+  var wat = [wv(true), wv(false)]; r.update({ open: true, flowing: true, contents: 'steam', temp: 345, outContents: 'steam', outTemp: 150 });
+  wat.push([r.filled('steam@345'), r.filled('steam@150'), r.filled('water@345') + r.filled('water@150')].join(''));
+  ck('relief valve: passing water it is water-coloured inlet, outlet and plume; seated, the inlet only; back on steam, steam', wat.join(' ') === '120 110 110', wat.join(' '));
+
+  /* ---- atmospheric dump ---- */
+  var a = build('Atmospheric Dump');
+  var part = function (c, r) { return c.find(function (n) { return n.attrs['data-role'] === r; }); };
+  var dump = function (f) {
+    a.update({ openFrac: f, contents: 'steam', temp: 272 });
+    var up = -parseFloat(part(a, 'adv-plug')[0].attrs.transform.split(' ')[1]), ds = part(a, 'adv-disc')[0].attrs, sp = part(a, 'adv-spring')[0].attrs.d.match(/,[\d.]+/g).map(function (q) { return +q.slice(1); });
+    var on = shown(part(a, 'adv-plume')[0]), cl = part(a, 'adv-cloud').map(function (n) { return n.attrs; });
+    var span = function (lo, hi) { return on ? Math.max.apply(null, cl.map(hi)) - Math.min.apply(null, cl.map(lo)) : 0; };
+    return { gap: +(+part(a, 'adv-inlet')[0].attrs.y - ds.y - ds.height + up).toFixed(2), spring: +(sp[sp.length - 1] - sp[0]).toFixed(1), tall: Math.round(span(function (q) { return +q.cy - q.ry; }, function (q) { return +q.cy; })), wide: Math.round(span(function (q) { return +q.cx - q.rx; }, function (q) { return +q.cx + +q.rx; })),
+      top: Math.min.apply(null, cl.map(function (q) { return q.cy - q.ry; })), right: Math.max.apply(null, cl.map(function (q) { return +q.cx + +q.rx; })),
+      steam: [part(a, 'adv-inlet')[0], part(a, 'adv-outlet')[0]].map(function (n) { return n.attrs.fill === 'steam@272' ? 1 : 0; }).join(''), port: a.port('in').attrs['data-active'] };
+  };
+  var A0 = dump(0), A25 = dump(0.25), A100 = dump(1), aAll = JSON.stringify([A0, A25, A100]);
+  ck('atmospheric dump: the disc is on its seat shut, a quarter of the way up at 25 %, right up at 100 %, and the spring closes with it',
+    A0.gap === 0 && A25.gap === 2.5 && A100.gap === 10 && A0.spring > A25.spring && A25.spring > A100.spring && A100.spring > 6, aAll);
+  ck('atmospheric dump: no plume shut; at 100 % at least twice as tall and wide as at 25 %', A0.tall === 0 && A25.tall > 8 && A100.tall >= 2 * A25.tall && A100.wide >= 1.9 * A25.wide, aAll);
+  ck('atmospheric dump: the plume at 100 % stays under the gauge row and off the bonnet', A100.top >= 0 && A100.right < 45.8, aAll);
+  ck('atmospheric dump: the inlet holds the line\'s steam throughout, the outlet only while it lifts', A0.steam === '10' && A25.steam === '11' && A0.port === '0' && A25.port === '1', aAll);
+  a.update({ openFrac: 0.3, contents: 'steam', temp: 272 }); var pf = a.find(function (n) { return /^advPuff/.test(n.style.animation || ''); }), pa = pf.map(function (n) { return n.style.animation + n.style.animationDelay; }).join(), pr = pf.map(function (n) { return n.__animRate; });
+  a.update({ openFrac: 0.6, contents: 'steam', temp: 272 }); ck('atmospheric dump: a new opening changes the puffs\' pace and does not restart them', pf.length === 5 && pf.map(function (n) { return n.style.animation + n.style.animationDelay; }).join() === pa && pf.every(function (n, i) { return n.__animRate > pr[i]; }), pa);
+
+  /* ---- the two relief nozzles on the pressurizer, and the valve on the steam pipe, as the full board places them (owner, 2026-12-22) ---- */
+  var doc = JSON.parse(JSON.stringify(window.RD_PWR_BOARD_DOC)); RD.PwrBoardDriver.docPatches(doc);
+  var it = function (id) { return doc.items.concat(RD.PwrBoardDriver.extraItems()).filter(function (q) { return q.id === id; })[0]; }, pi = it('pressurizer'), sv = it('bdSafetyValve'), bv = it('imrppb3kuav'), te = it('imsgu622dld'), dv = it('imsgu6qi776'), tk = it('imrsi2svtgn');
+  var pz = build('Pressurizer', pi), ks = Math.min(pi.width / 220, pi.height / 466), px = function (x, y) { return [pi.left + 6 + (pi.width - 220 * ks) / 2 + (x - 10) * ks, pi.top + 84 + (pi.height - 466 * ks) / 2 + (y - 90) * ks]; };   // its svg's own fit and offset
+  var bores = part(pz, 'relief-bore').map(function (n) { return px(+n.attrs.x + n.attrs.width / 2, +n.attrs.y); }), sk = Math.min(sv.width / 70, sv.height / 152), svIn = [sv.left + (sv.width - 70 * sk) / 2 + 41 * sk, sv.top + (sv.height - 152 * sk) / 2 + 149 * sk], svOut = sv.top + (sv.height - 152 * sk) / 2 + 119 * sk;
+  var tap = pz.port('pressure-tap'), tp = tap ? px(+tap.attrs.cx, +tap.attrs.cy) : [0, 0], near = function (p, q, d) { return Math.abs(p - q) <= d; }, nzs = JSON.stringify([bores, tp, svIn, svOut]);
+  ck('pressurizer: the relief line and the safeties each meet a nozzle, both faces at one height, either side of the axis', bores.length === 2 && near(bores[0][0], bv.left + 20, 1) && near(tp[0], bores[0][0], 0.1) && near(tp[1], bores[0][1], 0.1) &&
+    near(bores[1][0], svIn[0], 1) && near(bores[1][1], svIn[1], 1.2) && near(bores[0][0] + bores[1][0], 2 * px(100, 0)[0], 0.1) && near(svOut, tk.top + tk.safetyPortY, 1), nzs);
+  // each neck's foot ends ON the dome's skin and its bore reaches the steam space
+  var skin = function (x, r, b, y0) { return y0 - b * Math.sqrt(1 - Math.pow((x - 100) / r, 2)); }, feet = pz.find(function (n) { return /^(relief|safety)-nozzle$/.test(n.attrs['data-role'] || ''); }).map(function (g) {
+    var q = g.children[1].attrs.d.split('M').filter(Boolean).map(function (s) { return s.trim().split(' ').pop().split(',').map(Number); }), b = g.children[3].children[0].attrs;
+    return q.map(function (e) { return Math.abs(e[1] - skin(e[0], 60, 55, 150)); }).concat(+b.y + b.height - skin(b.x + b.width / 2, 50, 45, 151)); });
+  ck('pressurizer: both nozzle necks foot on the dome, and their bores open inside it', feet.length === 2 && feet.every(function (f) { return f.length === 3 && f[0] < 0.1 && f[1] < 0.1 && f[2] > 0; }), JSON.stringify(feet));
+  var bare = pz.all.filter(function (n) { return n.attrs['data-port']; }).map(function (n) { return 'pressurizer/' + n.attrs['data-port']; }).filter(function (k) { return !doc.pipes.some(function (p) { return p.from === k || p.to === k; }); });
+  ck('pressurizer: every flange has a line on it; a board with no relief line gets no nozzle', !bare.length && !part(build('Pressurizer'), 'relief-bore').length && !build('Pressurizer').port('pressure-tap'), bare.join());
+  var gone = ['imsgujvh6iw', 'pmsgugdumjc', 'pmsgum4orcr'].filter(function (id) { return doc.items.concat(doc.pipes).some(function (q) { return q.id === id; }); });
+  ck('atmospheric dump: one valve, standing on the steam tee\'s upward branch, nothing left under the pipe', !gone.length && dv.comp === 'Atmospheric Dump' && te.teeOrient === 'up' && near(dv.left + 0.6 * dv.width, te.left + 11, 1.5) && near(dv.top + dv.height, te.top, 1.5), JSON.stringify([gone, dv.comp, te.teeOrient, dv.left, dv.top]));
+}
+
+/* ---- THE PIPE LOOK (owner, 2026-12-22: "Wisp"; bubbles, then slugs; settling at low flow) ----
+ * Graded on the PICTURE: strip() draws a level or upright line's bore and marks into a small raster the way the browser strokes
+ * them (dash pattern, offset, round caps, opacity), so nothing here names a row or a size. */
+function rgb(x) { return [1, 3, 5].map(function (i) { return parseInt(x.slice(i, i + 2), 16); }); }
+function marks(fl) { return fl.__dress ? fl.__dress.g.children.filter(function (e) { return e.attrs.display !== 'none'; }) : [fl]; }
+function strip(bore, fls, box, sx, sy) {   // box: x0, x1, y0, y1; sampled every sx by sy px
+  var px = [], els = [], x, y; fls.forEach(function (f) { if (f.attrs.visibility !== 'hidden' || f.__dress) els = els.concat(marks(f)); });
+  var L = els.map(function (e) { var A = function (a, b) { return e.attrs[a] != null ? e.attrs[a] : e.attrs[b]; };
+    return { p: e.attrs.points.trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); }), w: +A('stroke-width', 'strokeWidth'), c: rgb(A('stroke')), a: +A('opacity'), cap: A('stroke-linecap', 'strokeLinecap') !== 'butt',
+      da: A('stroke-dasharray', 'strokeDasharray').split(' ').map(Number), off: +A('stroke-dashoffset', 'strokeDashoffset') }; });
+  for (x = box[0] + 0.25; x < box[1]; x += sx || 1) for (y = box[2] + 0.25; y < box[3]; y += sy || 0.5) {
+    var c = rgb(bore);
+    L.forEach(function (l) {
+      var arc = 0, hit = false, P = l.da.reduce(function (a, b) { return a + b; }, 0);
+      for (var i = 1; i < l.p.length && !hit; i++) {
+        var a = l.p[i - 1], b = l.p[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len, s = (x - a[0]) * ux + (y - a[1]) * uy, n = Math.abs((x - a[0]) * uy - (y - a[1]) * ux);
+        if (n <= l.w / 2 && s >= 0 && s <= len) {
+          var m = (((arc + s + l.off) % P) + P) % P, at = 0;
+          for (var k = 0; k < l.da.length; k += 2) { [0, P, -P].forEach(function (sh) { var d = Math.max(at + sh - m, m - at - sh - l.da[k]); if (d <= 0 || l.cap && d * d + n * n <= l.w * l.w / 4) hit = true; }); at += l.da[k] + l.da[k + 1]; }
+        }
+        arc += len;
+      }
+      if (hit) c = c.map(function (v, i) { return v + (l.c[i] - v) * l.a; });
+    });
+    px.push(c);
+  }
+  return px;
+}
+function diff(a, b) { var s = 0; a.forEach(function (p, i) { s += Math.abs(p[0] - b[i][0]) + Math.abs(p[1] - b[i][1]) + Math.abs(p[2] - b[i][2]); }); return s / a.length / 3; }
+function look(ck) {
+  var S = window.StdPipe, K = S.createKit(h);
+  function pipe(pts, s, sys, dir) { var g = K.pipe({ points: pts, d: 12, fluid: { phase: s.phase, temp: s.temp }, dir: dir || 1 }), c = S.fluidAt(s.phase, s.temp, s.v); if (sys) S.setFlowSpeed(g.childNodes[2], 1, false, sys); S.dress(g.childNodes[2], s); return { fl: g.childNodes[2], bore: c.bore, s: Object.assign({ bore: c.bore, flow: c.flow, speed: 0, still: 0.25 }, s) }; }
+  function mix(v, strat, more) { return Object.assign({ phase: 'water', temp: 290, v: v, strat: strat, moving: true }, more || {}); }
+  var LV = [[0, 0], [150, 0]], UP = [[0, 0], [0, 150]], BOX = [0, 100, -6, 6];
+  // one per cent of steam at a time: the picture never jumps
+  [0, 1].forEach(function (k) {
+    var was = null, worst = 0, at = 0;
+    for (var i = 0; i <= 100; i++) { var p = pipe(LV, mix(i / 100, k)), r = strip(p.bore, [p.fl], BOX), d = was ? diff(was, r) : 0; if (d > worst) { worst = d; at = i; } was = r; }
+    ck('pipe look: from 0 to 100 % steam no single per cent changes the picture by more than 12 of 255 (' + (k ? 'settled' : 'mixed') + ')', worst > 0 && worst <= 12, worst.toFixed(1) + ' at ' + at + ' %'); look.worst = (look.worst || '') + ' ' + worst.toFixed(1);
+  });
+  var lit = [0.1, 0.3, 0.5, 0.7].map(function (v) { var p = pipe(LV, mix(v, 0)), b = rgb(S.BUBBLE); return strip(p.bore, [p.fl], BOX).filter(function (c) { return Math.abs(c[0] - b[0]) < 26 && Math.abs(c[1] - b[1]) < 26; }).length / 1; });
+  ck('pipe look: more steam shows more bubble', lit[0] > 0 && lit[0] < lit[1] && lit[1] < lit[2] && lit[2] < lit[3], lit.join(' '));
+  // the ends
+  var w0 = pipe(LV, mix(0, 0)), full = pipe(LV, mix(1, 0)), slow = pipe(LV, mix(1, 1)), st = pipe(LV, { phase: 'steam', temp: 300, v: 0, moving: true });
+  ck('pipe look: plain water keeps the pipe\'s one dark dash', !w0.fl.__dress && w0.fl.attrs.visibility !== 'hidden', '');
+  ck('pipe look: a pipe that has filled with steam is drawn as a steam pipe', diff(strip(full.bore, [full.fl], BOX), strip(st.bore, [st.fl], BOX)) < 1, '');
+  var thr = marks(slow.fl).filter(function (e) { return +e.attrs['stroke-width'] < 3 && +e.attrs['stroke-dasharray'].split(' ')[0] >= 18; }).length;
+  ck('pipe look: ...and keeps its wisps when the flow has died away', thr === 2, String(thr));
+  // wisps: long thin threads, on steam and nowhere else
+  var threads = function (v) { return marks(pipe(LV, mix(v, 0)).fl).filter(function (e) { var da = e.attrs['stroke-dasharray']; return da && +e.attrs['stroke-width'] < 3 && +da.split(' ')[0] >= 18; }).length; };
+  var ths = [marks(st.fl).filter(function (e) { return +e.attrs['stroke-width'] < 3 && +e.attrs['stroke-dasharray'].split(' ')[0] >= 18; }).length, threads(0.1), threads(0.4), threads(0.7), threads(0.85)].join();
+  ck('pipe look: wisps on steam, none on water or a mixture', ths === '2,0,0,0,0', ths);
+  var hdr = ['steam', 'msl', 'turbine', 'dump', 'adv'].map(function (sys) { var p = pipe(LV, { phase: 'steam', temp: 272, v: 0, moving: true }, sys), r = strip(p.bore, [p.fl], BOX), b = rgb(p.bore), s = 0; r.forEach(function (c) { s += Math.abs(c[1] - b[1]); }); return s / r.length; });
+  ck('pipe look: the main steam and turbine lines\' wisps are the stronger ones', Math.min(hdr[0], hdr[1], hdr[2]) > 1.3 * Math.max(hdr[3], hdr[4]) && hdr[4] > 0, hdr.map(function (q) { return q.toFixed(1); }).join(' '));
+  // settling
+  var UBOX = [-6, 6, 0, 100], u0 = pipe(UP, mix(0.4, 0)), u1 = pipe(UP, mix(0.4, 1)), l0 = pipe(LV, mix(0.4, 0)), l1 = pipe(LV, mix(0.4, 1));
+  ck('pipe look: a riser keeps its bubbles when the flow dies, a level run does not', diff(strip(u0.bore, [u0.fl], UBOX), strip(u1.bore, [u1.fl], UBOX)) < 0.01 && diff(strip(l0.bore, [l0.fl], BOX), strip(l1.bore, [l1.fl], BOX)) > 10, '');
+  var band = function (pts, y0, y1) { var p = pipe(pts, mix(0.5, 1)), r = strip(p.bore, [p.fl], [10, 90, y0, y1]); return r.reduce(function (s, c) { return s + c[0]; }, 0) / r.length; };
+  var tops = [band(LV, -5, -1), band(LV, 1, 5), band([[150, 0], [0, 0]], -5, -1), band([[150, 0], [0, 0]], 1, 5)];
+  ck('pipe look: settled, the steam lies along the top of the pipe whichever way it was drawn', tops[0] > tops[1] + 100 && tops[2] > tops[3] + 100, tops.map(Math.round).join(' '));
+  // the joint: one long line against a pipe to 100 and a component's own line from there on, both ends, both directions
+  var worstJ = 0, exJ = '';
+  [mix(0.12, 0), mix(0.45, 0), mix(0.45, 1), mix(0.85, 0), { phase: 'steam', temp: 272, v: 0, moving: true }, mix(0, 0)].forEach(function (s, si) {
+    [1, -1].forEach(function (dir) { [true, false].forEach(function (end) {
+      var whole = pipe([[0, 0], [150, 0]], s, 'steam', dir), a = pipe(end ? [[0, 0], [100, 0]] : [[50, 0], [150, 0]], s, 'steam', dir), own = K.flowLine({ x1: 0, y1: 0, x2: 1, y2: 0, d: 12, fluid: { phase: 'water', temp: 20 } }), hold = node('g'); hold.appendChild(own);
+      var j = { t: +a.fl.attrs['data-dash-t'], w: +a.fl.attrs['data-dash-w'], side: +a.fl.attrs['data-dash-side'], drawn: +a.fl.attrs['data-dash-dir'], len: 100, atEnd: end, offset: +(a.fl.attrs['stroke-dashoffset'] || a.fl.attrs.strokeDashoffset) };
+      S.follow(own, Object.assign({}, a.s, { speed: 1, sys: 'steam' })); S.seat(own, end ? [[100, 0], [150, 0]] : [[50, 0], [0, 0]], j, 0); S.follow(own, Object.assign({}, a.s, { speed: 1, sys: 'steam' }));
+      var bx = end ? [112, 138, -6, 6] : [12, 38, -6, 6], d = diff(strip(whole.bore, [whole.fl], bx), strip(a.bore, [own], bx)); if (d > worstJ) { worstJ = d; exJ = si + ' ' + dir + ' ' + end; }
+    }); }); });
+  ck('pipe look: marks run on through a joint as if there were none (six contents, either end, either way)', worstJ < 1.5, worstJ.toFixed(2) + ' ' + exJ);
+  // a valve on a real pipe: neck and bore carry its steam; a shut one passes none
+  var v = build('Valve Horizontal', { psize: 'large', real: true }), jp = { t: 0.2, w: 0.3, side: 1, drawn: 1, len: 80, atEnd: true, offset: 20 }, sp = { bore: '#aab4ba', flow: '#445', moving: true, speed: 1, rev: false, sys: 'msl', still: 0.25, phase: 'steam', temp: 272, v: 0, strat: 0 };
+  v.joinPipe('a', jp); v.joinPipe('b', Object.assign({}, jp, { atEnd: false })); v.paintLeg('a', sp); v.paintLeg('b', sp);
+  v.update({ openFrac: 1, contents: 'steam', temp: 272, flow: true, speed: 1, sys: 'msl' });
+  var nk = v.legEls('a'), all = []; (function wk(n) { all.push(n); n.children.forEach(wk); })(v.el); var runs = all.filter(function (n) { return n.__dress && n !== nk.flow && n !== v.legEls('b').flow; });
+  var vOpen = [nk.bore.attrs.stroke === sp.bore, !!nk.flow.__dress, runs.length, runs[0] && shown(runs[0])].join(); v.update({ openFrac: 0, flow: false }); var vShut = runs[0] ? !!runs[0].__dress : 'none';
+  ck('valve: its necks and its bore carry the pipe\'s steam; shut, the bore carries none', vOpen === 'true,true,1,true' && vShut === false, vOpen + ' ' + vShut);
+  // the bubbles are one family
+  var pb = build('Pump').find(function (n) { return n.attrs['data-pump-cav']; })[0], fam = []; (function up(n) { while (n) { if (n.attrs.fill) { fam.push(n.attrs.fill); return; } n = n.parentNode; } })(pb);
+  ck('pump: its cavitation bubbles are the pipes\' colour, and stop where the pipes\' do (90 % steam)', fam[0] === S.BUBBLE && (function () { var q = build('Pump'), n = function (x) { q.update({ running: true, speed: 1, temp: 290, contents: 'water', v: x, bubbles: 3 }); return q.find(function (e) { return e.attrs['data-pump-cav']; }).filter(shown).length; }; return n(0.89) === 3 && n(0.9) === 0; })(), fam[0] + ' ' + S.BUBBLE);
+}
+/* ---- STEAM IN THE PUMP, THE BOWL AND THE TUBES (owner, 2026-12-22: "Those pictures still show water in the pumps when the line is full
+ * of steam."; "Does it also show steam in the U-tubes?") ---- measured on the drawn shapes, by sampling them */
+function poly(d) { var q = [], c = [0, 0]; d.replace(/([MHLZ])([^MHLZ]*)/g, function (_, k, a) { var n = a.split(/[ ,]+/).filter(Boolean).map(Number); if (k === 'H') c = [n[0], c[1]]; else if (k !== 'Z') c = [n[0], n[1]]; if (k !== 'Z') q.push(c); }); return q; }
+function inside(P, x, y) { var n = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) n = !n; return n; }
+function below(n, f) { var o = []; (function w(q) { if (f(q)) o.push(q); q.children.forEach(w); })(n); return o; }
+function hollowOf(g) { var a = function (k) { return below(g, function (n) { return n.attrs['data-hollow'] === k; })[0]; }, w = a('water'), s = a('steam'), P = poly(w.attrs.d), S = s.attrs.d ? poly(s.attrs.d) : [], X = P.map(function (p) { return p[0]; }), Y = P.map(function (p) { return p[1]; });
+  var H = { P: P, S: S, w: w, s: s, pts: [], box: [Math.min.apply(null, X), Math.max.apply(null, X), Math.min.apply(null, Y), Math.max.apply(null, Y)] };
+  var big = H.box[1] - H.box[0] > 60, sx = big ? 3 : 2, sy = big ? 2 : 1;
+  for (var x = H.box[0] + 0.25; x < H.box[1]; x += sx) for (var y = H.box[2] + 0.25; y < H.box[3]; y += sy) H.pts.push([x, y, inside(P, x, y)]);
+  H.on = g.style.display !== 'none'; H.share = function () { var n = 0, m = 0; H.pts.forEach(function (p) { if (p[2]) { m++; if (H.on && +s.attrs.opacity > 0.9 && inside(S, p[0], p[1])) n++; } }); return n / m; };
+  H.surface = function (x) { var lo = null; for (var y = H.box[2]; y < H.box[3]; y += 0.05) if (inside(S, x, y)) lo = y; return lo; };
+  // the picture: the body's own colour, the marks riding in it, then the settled water and steam
+  H.shot = function (body, runs) { var px = strip(body, runs, H.box, sx, sy), lay = [[P, w], [S, s]].map(function (q) { return { p: q[0], c: q[1].attrs.fill && rgb(q[1].attrs.fill), a: H.on ? +q[1].attrs.opacity || 0 : 0 }; }), out = [];
+    H.pts.forEach(function (p, i) { if (!p[2]) return; var c = px[i]; lay.forEach(function (l) { if (l.a > 0 && inside(l.p, p[0], p[1])) c = c.map(function (v, k) { return v + (l.c[k] - v) * l.a; }); }); out.push(c); }); return out; };
+  return H; }
+function avg(px) { return px.reduce(function (s, c) { return s + (c[0] + c[1] + c[2]) / 3; }, 0) / px.length; }
+function steamIn(ck) {
+  var S = window.StdPipe, J = { t: 0.2, w: 0.3, side: 1, drawn: 1, len: 80, atEnd: true, offset: 20 };
+  function st(v, strat, mv) { var f = S.fluidAt('water', 285, v); return { bore: f.bore, flow: f.flow, moving: mv !== false, speed: 1, rev: false, sys: 'primary', still: 0.25, phase: 'water', temp: 285, v: v, strat: strat }; }
+  var rcp = { suctionAngle: 0, dischargeAngle: 180, mirror: true, psize: 'large', real: true };
+  function pump(v, k, mv, c) { if (!c) { c = build('Pump', rcp); ['suction', 'discharge'].forEach(function (id) { c.joinPipe(id, J); }); } c.update({ running: k < 1, speed: 1, temp: 285, contents: 'water', v: v }); ['suction', 'discharge'].forEach(function (id) { c.paintLeg(id, st(v, k, mv)); });
+    var role = function (r) { return below(c.el, function (n) { return n.attrs['data-role'] === r; })[0]; }; c.H = hollowOf(role('settled')); c.runs = below(role('pump-mixture'), function (n) { return n.__dress; }); c.body = S.fluidAt('water', 285, v).bore; c.shot = function () { return c.H.shot(c.body, c.runs); }; return c; }
+  function sg(hv, cv, k, c, T) { if (!c) { c = build('Steam Generator', { real: true }); c.joinPipe('hot-in', J); c.joinPipe('cold-out', J); } c.update({ thot: T ? T[0] : 285, tcold: T ? T[1] : 285, hotVoid: hv, coldVoid: cv, strat: k }); c.paintLeg('hot-in', st(hv, k)); c.paintLeg('cold-out', st(cv, k));
+    c.bowls = below(c.el, function (n) { return n.attrs['data-role'] === 'sg-bowl'; }).map(function (g) { var H = hollowOf(below(g, function (n) { return n.attrs['data-role'] === 'settled'; })[0]); H.runs = below(g, function (n) { return n.__dress; }); return H; });
+    c.tubes = below(c.el, function (n) { return n.attrs['data-role'] === 'sg-tubes-settled'; })[0]; return c; }
+  var tubeB = +/ L148,([\d.]+) A62/.exec(below(sg(0.4, 0.4, 1).tubes, function (n) { return n.tag === 'path' && / A62/.test(n.attrs.d); })[0].attrs.d)[1];   // where the bends start
+  var FR = [0, 0.25, 0.5, 0.75, 1], near = function (a, b) { return a.every(function (x, i) { return Math.abs(x - b[i]) <= 0.02; }); }, pc = function (a) { return a.map(function (x) { return (100 * x).toFixed(0); }).join(' '); };
+  var ps = FR.map(function (v) { return pump(v, 1).H.share(); });
+  ck('pump, settled: the steam fills the pipe\'s share of the casing (0 25 50 75 100 %)', near(ps, FR), pc(ps));
+  var lv = [0.25, 0.5, 0.75].map(function (v) { var H = pump(v, 1).H; return [H.surface(-6), H.surface(0), H.surface(12), H.surface(-16.7)]; });
+  ck('pump, settled: the surface is level, and meets the outlet pipe\'s own at its mouth', lv.every(function (q, i) { return Math.abs(q[0] - q[1]) < 0.06 && Math.abs(q[1] - q[2]) < 0.06 && (i === 2 || Math.abs(q[3] - (-21 + 12 * [0.25, 0.5][i])) < 0.6); }), JSON.stringify(lv));
+  // beside its pipe: how pale each is, as a share of the way from water to steam
+  function pipePale(v, k) { var K = S.createKit(h), g = K.pipe({ points: [[0, 0], [100, 0]], d: 12, fluid: { phase: 'water', temp: 285 } }), s = st(v, k); S.dress(g.childNodes[2], s); return avg(strip(s.bore, [g.childNodes[2]], [0, 100, -6, 6])); }
+  var gap = []; [0, 1].forEach(function (k) { [0.25, 0.5, 0.75, 0.9, 1].forEach(function (v) { gap.push(avg(pump(v, k).shot()) - pipePale(v, k)); }); });
+  ck('pump: never a water-filled pump beside a steam-filled pipe, turning or settled (within 25 of 255 of the pipe at 25 to 100 %)', gap.every(function (d) { return Math.abs(d) < 25; }), gap.map(Math.round).join(' ')); steamIn.gap = gap.map(Math.round).join(' ');
+  // nothing jumps: one per cent of steam at a time, and through the settling a twentieth at a time (the board's own steps)
+  function worst(shot) { var w = [0, '']; [0, 0.5, 1].forEach(function (k) { var was = null; for (var i = 0; i <= 100; i += 1) { var p = shot(i / 100, k), d = was ? diff(was, p) : 0; if (d > w[0]) w = [d, i + ' % at ' + k]; was = p; } });
+    [0.1, 0.4, 0.7, 0.95].forEach(function (v) { var was = null; for (var i = 0; i <= 20; i++) { var p = shot(v, i / 20), d = was ? diff(was, p) : 0; if (d > w[0]) w = [d, 'settling ' + i / 20 + ' at ' + v]; was = p; } }); return w; }
+  var P1 = pump(0, 0), G1 = sg(0, 0, 0);   // one pump and one generator, driven through all of it
+  var wp = worst(function (v, k) { return pump(v, k, true, P1).shot(); }), wb = worst(function (v, k) { var H = sg(v, v, k, G1).bowls[0]; return H.shot(S.fluidAt('water', 285, v).bore, H.runs); });
+  var G2 = sg(0, 0, 0), LEGS = [300, 270], shots = {}, tubeShot = function (v, k) { var id = v + '|' + k; return shots[id] || (shots[id] = tubePx(sg(v, v, k, G2, LEGS), null, true)); };
+  var wt = worst(tubeShot);
+  ck('pump, bowl and tubes: no per cent of steam and no step of the settling changes the picture by more than 12 of 255', wp[0] <= 12 && wb[0] <= 12 && wt[0] <= 12 && wp[0] > 0 && wb[0] > 0 && wt[0] > 0, [wp, wb, wt].join(' | '));
+  steamIn.worst = [wp, wb, wt].map(function (q) { return q[0].toFixed(1) + ' (' + q[1] + ')'; }).join(', ');
+  // ...and nothing in the tubes is swapped at a stroke: how many of their pixels one per cent (or one step of the settling) visibly changes
+  var most = [0, '']; function swap(was, p, at) { var n = 100 * p.filter(function (q, i) { return diff([q], [was[i]]) > 25; }).length / p.length; if (n > most[0]) most = [n, at]; }
+  [0, 0.5, 1].forEach(function (k) { for (var i = 1, was = tubeShot(0, k); i <= 100; i++) { var p = tubeShot(i / 100, k); swap(was, p, i + ' % at ' + k); was = p; } });
+  [0.02, 0.1, 0.4].forEach(function (v) { for (var i = 1, was = tubeShot(v, 0); i <= 20; i++) { var p = tubeShot(v, i / 20); swap(was, p, 'settling ' + i / 20 + ' at ' + v); was = p; } });
+  ck('tubes: no per cent of steam and no step of the settling visibly changes more than 8 % of what is drawn in them', most[0] > 0 && most[0] <= 8, most.join(' ')); steamIn.most = most[0].toFixed(1) + ' (' + most[1] + ')';
+  var nx = function (px) { var w = 0; for (var i = 1; i < px.length; i++) w = Math.max(w, diff([px[i]], [px[i - 1]])); return w; }, legsOf = function (v) { var c = sg(v, v, 1, null, LEGS), a = tubePx(c, 0).slice(0, Math.floor(436 - tubeB + 17 * Math.PI / 2)), b = tubePx(c, 1).slice(0, a.length); return nx(a.concat(b.reverse())); }, seam = [0.06, 0.1].map(legsOf);
+  ck('tubes, settled: along a bend still full of water the hot leg\'s colour turns to the cold leg\'s by degrees, with no seam at the top', seam.every(function (d) { return d > 0 && d < 12; }), seam.map(function (d) { return d.toFixed(1); }).join(' '));
+  // the generator: each side to its own fraction
+  var bs = FR.map(function (v) { return sg(v, 0.4, 1).bowls.map(function (H) { return H.share(); }); });
+  ck('steam generator bowl, settled: steam under the tube sheet, each half to its own fraction', near(bs.map(function (q) { return q[0]; }), FR) && bs.every(function (q) { return Math.abs(q[1] - 0.4) <= 0.02; }), bs.map(pc).join(' | '));
+  var bl = sg(0.5, 0.5, 1).bowls; ck('steam generator bowl, settled: both surfaces are level', Math.abs(bl[0].surface(165) - bl[0].surface(200)) < 0.06 && Math.abs(bl[1].surface(220) - bl[1].surface(270)) < 0.06, '');
+  // the tubes, by length: walk each one from the sheet to the top of its bend
+  function walk(side, off, n, f) { [17, 32, 47, 62].forEach(function (g) { var B = tubeB, y, a; for (y = 435.5; y > B; y -= n) f(210 + side * (g + off), y, g); for (a = 0; a < Math.PI / 2; a += n / g) f(210 + side * (g + off) * Math.cos(a), B - (g + off) * Math.sin(a), g); }); }
+  /* every stroke of the tubes in drawing order, as the browser lays them: the bore's own hot-to-cold colour, its shine, the dashes, the bubbles,
+   * then the settled water, steam and shine. all: both sides and across the bore; else side i, along the middle, without the shine. */
+  function tubePx(c, i, all) {
+    var A = function (n, a, b) { return n.attrs[a] != null ? n.attrs[a] : n.attrs[b]; }, hid = function (n) { while (n) { if (n.style.display === 'none') return true; n = n.parentNode; } return false; }, out = [];
+    var ramp = function (u) { var g = below(c.el, function (n) { return n.tag === 'linearGradient' && 'url(#' + n.attrs.id + ')' === u; })[0]; return { user: g.attrs.gradientUnits ? [+g.attrs.x1, +g.attrs.x2] : null, st: g.children.map(function (s) { var o = A(s, 'stop-opacity', 'stopOpacity'); return [+s.attrs.offset, rgb(A(s, 'stop-color', 'stopColor')), o == null ? 1 : +o]; }) }; };
+    var L = below(c.el, function (n) { return n.tag === 'path' && / A(17|32|47|62) \1 0 0 1 /.test(n.attrs.d || '') && n.attrs.stroke && !hid(n); }).map(function (n) {
+      var s = n.attrs.stroke, cl = n.parentNode.attrs.clipPath, da = A(n, 'stroke-dasharray', 'strokeDasharray'), mv = /translate\(([-\d.]+),([-\d.]+)\)/.exec(n.attrs.transform || '');
+      var gr = s[0] === '#' ? { st: [[0, rgb(s), 1]] } : ramp(s); return { d: n.attrs.d, shine: gr.st[0][1].join() === '255,255,255', grad: gr, w: +A(n, 'stroke-width', 'strokeWidth'), a: n.attrs.opacity == null ? 1 : +n.attrs.opacity, da: da && da.split(' ').map(Number), mv: mv ? [+mv[1], +mv[2]] : [0, 0],
+        clip: cl && below(below(c.el, function (q) { return q.tag === 'clipPath' && 'url(#' + q.attrs.id + ')' === cl; })[0], function (q) { return q.tag === 'rect'; }).map(function (q) { return q.attrs; }) }; });
+    var own = {}; [17, 32, 47, 62].forEach(function (g) { own[g] = L.filter(function (l) { return (all || !l.shine) && l.d.indexOf('M' + (210 - g) + ',') >= 0; }); });
+    function at(x, y, g) {
+      var q = [0, 0, 0];
+      own[g].forEach(function (l) {
+        if (l.clip && !l.clip.some(function (R) { return y >= +R.y && y <= +R.y + +R.height && x >= +R.x && x <= +R.x + +R.width; })) return;
+        var X = x - l.mv[0] - 210, Y = y - l.mv[1], up = Y < tubeB, off = Math.abs((up ? Math.hypot(X, tubeB - Y) : Math.abs(X)) - g); if (off > l.w / 2) return;
+        if (l.da) { var foot = 444 - tubeB, s = up ? foot + g * Math.atan2(tubeB - Y, -X) : X < 0 ? 444 - Y : foot + Math.PI * g + Y - tubeB, P = l.da.reduce(function (a, b) { return a + b; }, 0), m = s % P, t = 0, hit = false;
+          for (var k = 0; k < l.da.length; k += 2) { [0, P, -P].forEach(function (sh) { var e = Math.max(0, t + sh - m, m - t - sh - l.da[k]); if (e * e + off * off <= l.w * l.w / 4) hit = true; }); t += l.da[k] + l.da[k + 1]; }
+          if (!hit) return; }
+        var st = l.grad.st, f = l.grad.user ? (x - l.grad.user[0]) / (l.grad.user[1] - l.grad.user[0]) : (X + g) / (2 * g), n = 0; while (n < st.length && st[n][0] <= f) n++;
+        var a = st[Math.max(0, n - 1)], b = st[Math.min(n, st.length - 1)], z = b[0] > a[0] ? (f - a[0]) / (b[0] - a[0]) : 0, o = (a[2] + (b[2] - a[2]) * z) * l.a;
+        q = q.map(function (v, k) { return v + (a[1][k] + (b[1][k] - a[1][k]) * z - v) * o; });
+      });
+      out.push(q);
+    }
+    (all ? [-1, 1] : [i ? 1 : -1]).forEach(function (side) { (all ? [-3, -1, 1, 3] : [0]).forEach(function (off) { walk(side, off, all ? 2 : 1, at); }); });
+    return out;
+  }
+  function tubeShare(c, i, v) { var pale = rgb(S.settledAt(285, v, 1).steam), px = tubePx(c, i); return px.filter(function (q) { return diff([q], [pale]) < 3; }).length / px.length; }
+  var ts = FR.map(function (v) { var c = sg(v, 0.4, 1); return [v ? tubeShare(c, 0, v) : +(c.tubes.style.display !== 'none' && +below(c.tubes, function (n) { return n.tag === 'linearGradient'; })[1].children[0].attrs['stop-opacity'] > 0), tubeShare(c, 1, 0.4)]; });
+  ck('tubes, settled: steam in the top of the bends, each side to its own fraction of the tubes\' length', near(ts.map(function (q) { return q[0]; }), FR) && ts.every(function (q) { return Math.abs(q[1] - 0.4) <= 0.02; }), ts.map(pc).join(' | '));
+  var up = tubePx(sg(0.4, 0.4, 1), 0), at1 = Math.floor(436 - tubeB + 17 * Math.PI / 2) - 2; ck('tubes, settled: water stands in the legs and steam in the bends', up[0][0] < 120 && up[at1][0] > 180, up[0] + ' / ' + up[at1]);
+  ck('pump, bowl and tubes: with the flow up there is no layer, only the mixture', !pump(0.5, 0).H.on && pump(0.5, 0).runs.length === 1 && sg(0.5, 0.5, 0).bowls.every(function (H) { return !H.on && H.runs.length === 1; }) && sg(0.5, 0.5, 0).tubes.style.display === 'none', '');
+  // more steam, more bubble, in the bowl; and no dotted lines: no row of its marks has two within three widths of each other
+  var bub = rgb(S.BUBBLE), lit = [0.05, 0.2, 0.4, 0.6].map(function (v) { var H = sg(v, v, 0).bowls[0]; return H.shot(S.fluidAt('water', 285, v).bore, H.runs).filter(function (c) { return diff([c], [bub]) < 20; }).length; });
+  var tight = marks(sg(0.4, 0.4, 0).bowls[0].runs[0] || node("g")).filter(function (e) { var d = e.attrs['stroke-dasharray'].split(' ').map(Number); return d.some(function (q, i) { return i % 2 && q < 3 * +e.attrs['stroke-width']; }); }).length;
+  ck('steam generator bowl, with flow: loose bubbles, more with more steam, and none in a line', lit[0] > 0 && lit[0] < lit[1] && lit[1] < lit[2] && lit[2] < lit[3] && tight === 0, lit.join(' ') + ' tight ' + tight);
+  // a stopped loop stands still: nothing settled is a dash or an animation, and the marks under it are held
+  var ds = [pump(0.5, 1, false).el, sg(0.5, 0.5, 1).el].map(function (el) { return below(el, function (n) { return n.attrs['data-role'] === 'settled' || n.attrs['data-role'] === 'sg-tubes-settled'; }).reduce(function (a, g) { return a + below(g, function (n) { return n.attrs['stroke-dasharray'] || n.attrs.strokeDasharray || n.style.animation || n.attrs['class']; }).length; }, 0); }), hr = pump(0.5, 1, false).runs[0], hd = hr ? hr.style.animationPlayState : "none";
+  ck('settled layers have no moving part, and the marks under them are held when the flow is', ds.join() === '0,0' && hd === 'paused', ds.join() + ' ' + hd);
+  // a line redrawn before the clock ticks takes its marks with it, and one still off the board on its second tick is let go
+  (function () {
+    var kit = S.createKit(h), had = S._dressedCount(), box = node('g'), old = [], q, s = st(0.4, 0);
+    function tick() { document.querySelectorAll = function () { return []; }; S._writeDashes(); }
+    tick(); tick(); had = S._dressedCount();
+    for (q = 0; q < 80; q++) { var g = kit.pipe({ points: [[0, 0], [100, 0]], d: 12, fluid: { phase: 'water', temp: 285 } }), fl = g.childNodes[2]; S.dress(fl, s); fl.isConnected = q === 79; old.push(fl); }
+    tick(); tick(); var kept = S._dressedCount() - had; old[0].isConnected = true; S.dress(old[0], s); var back = S._dressedCount() - had;
+    ck('pipe look: of 80 redrawn lines only the one on the board is still written each tick, and one put back is written again', kept === 1 && back === 2, had + ' ' + kept + ' ' + back);
+  })();
+  // the vessel's own nozzles: the pipe's marks run right through the mouth
+  var nz = [['Steam Generator', 3], ['Reactor Vessel v2', 3], ['Pressurizer', 1]].map(function (q) { var c = build(q[0], { real: true, scaled: true }); return below(c.el, function (n) { return n.attrs['data-role'] === 'nozzle-flow'; }).map(function (g) {
+    var b = below(g, function (n) { return n.tag === 'rect'; })[0].attrs, run = below(g, function (n) { return n.tag === 'polyline' && n.attrs['data-dash-t'] != null; })[0], sc = 1 / +/scale\(([\d.]+)/.exec(run.parentNode.attrs.transform)[1], P = run.attrs.points.split(' ').map(function (p) { return p.split(',').map(function (v) { return v / sc; }); });
+    var need = 6 / sc, over = P.map(function (p) { return Math.max(+b.x - p[0], p[0] - +b.x - +b.width, +b.y - p[1], p[1] - +b.y - +b.height); }); return Math.max.apply(null, over) >= need * 0.6 ? 1 : 0; }).join(''); }).join(' ');
+  ck('nozzles of the steam generator, the vessel and the pressurizer: the pipe\'s marks run on past the mouth, clipped to the bore', nz === '11 11 1', nz);
+}
+var suite0 = suite; suite = function (ck) { suite0(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); };
+var STEAMY = { std_pipe: 1, board_h: 1, pump: 1, steam_generator: 1, reactor_vessel: 1, pressurizer: 1 };   // the files those checks read
+
+require(path.join(DIR, '..', '..', '..', '..', 'engines', 'pwr', 'pwr_config.js'));
+var FILES = {}; ['turbine_generator', 'cooling_tower', 'pump', 'valve', 'valve_horizontal', 'valve_vertical', 'porv', 'atmospheric_dump', 'condenser', 'steam_generator', 'reactor_vessel', 'pressurizer'].forEach(function (f) {
+  FILES[f] = fs.readFileSync(path.join(DIR, 'comp_' + f + '.js'), 'utf8').replace(/\r\n/g, '\n'); (0, eval)(FILES[f]); });
+
+/* where the pumps stand: the full board's document as its driver patches it, and the two smaller boards' own */
+var BD = path.join(DIR, '..'), SRCS = {};
+['board_h', 'std_pipe', 'pwr_board_data', 'pwr_board_wiring', 'pwr_simple_board_data', 'pwr_arcade_board'].forEach(function (f) {
+  SRCS[f] = fs.readFileSync(path.join(BD, f + '.js'), 'utf8').replace(/\r\n/g, '\n'); (0, eval)(SRCS[f]); if (f === 'board_h') glow(); });
+function PLACED() {
+  var out = [], raw = JSON.stringify(window.RD_PWR_BOARD_DOC), full = JSON.parse(raw);
+  RD.PwrBoardDriver.docPatches(full);
+  function board(tag, doc) {
+    doc.items.filter(function (i) { return i.comp === 'Pump'; }).forEach(function (it) {
+      out.push({ name: tag + ' ' + it.id, it: it, next: function (port) {
+        var key = it.id + '/' + port, p = doc.pipes.filter(function (q) { return q.from === key || q.to === key; })[0], atTo = p && p.to === key, w = (p && p.waypoints) || [];
+        if (!p) return null;
+        if (w.length) return w[atTo ? w.length - 1 : 0];
+        var o = (atTo ? p.from : p.to).split('/'), j = doc.items.filter(function (q) { return q.id === o[0]; })[0], u = (j.ports || []).filter(function (q) { return '~' + q.id === o[1]; })[0];
+        if (u) return [j.left + u.off, j.top + (u.edge === 'bottom' ? j.height : 0)];
+        if (o[1] === 'condensate-out') return [Math.round(j.left + (455 - 214) * j.width / 332), j.top + 97];    // the condenser's outlet (its port table, above)
+        return [j.left + j.width / 2, j.top + j.height / 2];                                                     // a tee or cross: its runs meet at the centre
+      } });
+    });
+  }
+  board('full', full); board('arcade', RD.PwrArcadeBoard.doc());
+  // the simplified board routes by port: its `via` shapes always leave a pump's flange level or plumb, so only the turn is given here
+  var S = window.RD_PWR_SIMPLE_BOARD_DOC, base = JSON.parse(raw);
+  S.comps.forEach(function (r) {
+    var it = Object.assign({}, base.items.filter(function (i) { return i.id === r[0]; })[0], r[4] || {}); if (it.comp !== 'Pump') return;
+    it.left = r[1]; it.top = r[2];
+    out.push({ name: 'simple ' + it.id, it: it, next: function (port) {
+      var p = S.pipes.filter(function (q) { return q[0] === it.id && q[1] === port || q[2] === it.id && q[3] === port; })[0], a = build('Pump', it).port(port).attrs, x = it.left + it.width / 2 + +a.cx, y = it.top + it.height / 2 + +a.cy, r = p[6];
+      return r.via === 'x' ? [r.x, y] : r.via === 'loop' ? [x, y + r.dy] : r.via === 'down' ? [1e4, y] : null;
+    } });
+  });
+  return out;
+}
+
+var pass = 0, fail = 0;
+suite(function (name, ok, note) { ok ? pass++ : fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (ok || !note ? '' : '  -- ' + note)); });
+
+var MUTS = [
+  ['turbine steam ignores flow', 'turbine_generator', "(0.35 + frac * 0.65)", "(1)"],
+  ['turbine steam never cleared', 'turbine_generator', "g.style.display = open ? '' : 'none'", "g.style.display = ''"],
+  ['blades run at one speed', 'turbine_generator', "1.8 - spinCap * 1.5", "0.3"],
+  ['a stopped turbine stays bright', 'turbine_generator', "spinning ? BLADE_ON : BLADE_OFF", "BLADE_ON"],
+  ['the exhaust port moved', 'turbine_generator', "cx: 560, cy: 225", "cx: 560, cy: 235"],
+  ['the vapor has one size', 'cooling_tower', "0.45 + 0.75 * Math.sqrt(evap)", "1"],
+  ['water falls with no circulating water', 'cooling_tower', "(showFlow && coolOn)", "(showFlow)"],
+  ['condenser dashes run with no cooling water', 'condenser', "var coolOn = coolingFlow > 2", "var coolOn = true"],
+  ['condenser: both passes one temperature', 'condenser', "phaseTempColor('water', CW_IN + rise))", "phaseTempColor('water', CW_IN))"],
+  ['an empty condenser keeps its water line and outlet', 'condenser', "level > 0 ? '' : 'none'", "''"],
+  ['the tubes hang into the normal band', 'condenser', "[7.5, 17, 26.5]", "[15, 26, 37]"],
+  ['the support plates hang into the normal band', 'condenser', "208, 6, 68, STEEL", "208, 6, 80, STEEL"],
+  ['high water hides behind the tubes', 'condenser', "C.push(h('g', { key: 'contents'", "C.splice(2, 0, h('g', { key: 'contents'"],
+  ['one end of the water line is stuck', 'condenser', "surfLine.setAttribute('y1', levelY);", ""],
+  ['both passes run the same way', 'condenser', "warm = pass(1)", "warm = pass(-1)"],
+  ['the exhaust opens into a black pocket', 'condenser', "'data-role': 'exhaust-inlet'", "'data-role': 'gone'"],
+  ['a stopped pump keeps its bright wheel', 'pump', "on ? VANE_ON : VANE_OFF", "VANE_ON"],
+  ['vanes lead the rotation', 'pump', "C-11.2,-19 -19,-24.6 -21.3,-26.3 C-14.6,-29.1 -4.5,-26.9 2.2,-13.4", "C11.2,-19 19,-24.6 21.3,-26.3 C14.6,-29.1 4.5,-26.9 -2.2,-13.4"],
+  ['the outlet leaves on the shaft\'s line, as it used to', 'pump', "return at(-G.e, -r); }, 1)", "return at(0, -r); }, 1)"],
+  ['the outlet leaves the wrong edge for the wheel', 'pump', "(mirror ? -k : k)", "(mirror ? k : -k)"],
+  ['a pump is never mirrored', 'pump', "if (mirror) x = -x;", ""],
+  ['the casing is a circle', 'pump', "return G.r0 + (G.rm - G.r0) * Math.max(0, (a - A0) / (540 - A0));", "return G.r0;"],
+  ['the casing narrows with the rotation', 'pump', "Math.max(0, (a - A0) / (540 - A0))", "Math.max(0, (540 - a) / (540 - A0))"],
+  ['the outlet stands in from the casing\'s edge', 'pump', "[[-(w ? G.rm + w : xo), -reach]]", "[[-(w ? G.rm + w - 4 : xo), -reach]]"],
+  ['the suction misses the shaft', 'pump', "return [v[0] * r, v[1] * r]; }, 0)", "return [v[0] * r + 4 * v[1], v[1] * r + 4 * v[0]]; }, 0)"],
+  ['a neck keeps the pump\'s colour, not its pipe\'s', 'pump', "N.stop1.setAttribute('stop-color', s.bore);", ""],
+  ['a neck\'s dashes keep their first colour', 'std_pipe', "    el.setAttribute('stroke', s.flow);\n", ""],
+  ['a neck stops at its flange', 'pump', "var OVER = Math.max(3.5, G.d * 0.32) / 2 + 0.6;", "var OVER = 0;"],
+  ['the dashes step at the joint (the overlap left out)', 'pump', "N.join, -N.over)", "N.join, 0)"],
+  ['held dashes step at the joint', 'std_pipe', "(j.offset + shift).toFixed(2)", "(j.offset).toFixed(2)"],
+  ['the dashes run against the pipe', 'pump', "[N.q, N.c], N.join", "[N.c, N.q], N.join"],
+  ['the dashes never turn round', 'std_pipe', "setFlowSpeed(el, s.speed, s.rev, s.sys)", "setFlowSpeed(el, s.speed, false, s.sys)"],
+  ['the dashes run with no flow', 'std_pipe', "s.moving ? 'running' : 'paused'", "'running'"],
+  ['the feed line kept its old height', 'pwr_board_wiring', "[[1190, 457], [1190, 395]]", "[[1190, 465], [1190, 395]]"],
+  ['the coolant pump is not mirrored on the full board', 'pwr_board_wiring', "dischargeAngle: 180, mirror: true, left: 930", "dischargeAngle: 180, mirror: false, left: 930"],
+  ['the polisher\'s inlet did not move', 'pwr_board_wiring', "ptmrqteexd9e: { off: 67 }", "ptmrqteexd9e: { off: 85 }"],
+  ['the ECCS riser did not move', 'pwr_board_wiring', "ptms3x17rrim: { off: 52 }", "ptms3x17rrim: { off: 40 }"],
+  ['the tee under the charging pump did not move', 'pwr_board_wiring', "left: 874, nudge: false", "left: 860"],
+  ['the arcade feed line kept its old height', 'pwr_arcade_board', "[[1190, 483], [1190, 395]]", "[[1190, 475], [1190, 395]]"],
+  ['horizontal valve: open and still reads dark', 'valve_horizontal', "open && !isEmpty ? fl.bore : EMPTY", "wet ? fl.bore : EMPTY"],
+  ['vertical valve: the ball does not turn', 'valve_vertical', "(open ? OPEN_ANG : OPEN_ANG + 90)", "OPEN_ANG"],
+  ['throttle gate ignores the opening', 'valve', "Math.max(3, bore * openFrac)", "bore"],
+  ['a cracked throttle valve reads shut', 'valve', "Math.max(3, bore * openFrac)", "bore * openFrac"],
+  ['the relief outlet fills on position, not discharge', 'porv', "chamber.setAttribute('fill', flowing ?", "chamber.setAttribute('fill', open ?"],
+  ['blades scroll upward', 'turbine_generator', "translateY(24px)", "translateY(-24px)"],
+  ['blade gaps the colour of the blades', 'turbine_generator', "stroke: '#22303a'", "stroke: '#a9b8c2'"],
+  ['a stopped rotor keeps the gaps outside its rows', 'turbine_generator', "spinning ? GAPS_ON : GAPS_OFF", "GAPS_ON"],
+  ['bubbles in a stopped pump', 'pump', "var bub = spd > 2 && ", "var bub = "],
+  ['bubbles in a pump full of steam', 'pump', "props.contents !== 'steam' && !(props.v >= 0.9)", "true"],
+  ['bubbles never cleared', 'pump', "g.style.display = n < bub ? '' : 'none'", "if (n < bub) g.style.display = ''"],
+  ['cavitation marks never shown', 'pump', "arcsG.style.display = cav ? '' : 'none'", "arcsG.style.display = 'none'"],
+  ['horizontal valve: dashes with no flow', 'valve_horizontal', "var wet = open && !isEmpty && st.flow", "var wet = open && !isEmpty"],
+  ['horizontal valve: live ports with no flow', 'valve_horizontal', "(openFrac > 0 && !isEmpty && st.flow)", "(openFrac > 0 && !isEmpty)"],
+  ['vertical valve: dashes and live ports with no flow', 'valve_vertical', "var wet = filled && st.flow", "var wet = filled"],
+  ['the throttle bore is always dark', 'valve', "channelEl.setAttribute('fill', isEmpty ? EMPTY : fl.bore)", "channelEl.setAttribute('fill', EMPTY)"],
+  ['the throttle needle is frozen', 'valve', "180 * (1 - openFrac)", "180 * 0"],
+  ['throttle valve: dashes with no flow', 'valve', "var wet = open && !isEmpty && st.flow", "var wet = open && !isEmpty"],
+  ['throttle valve: live ports with no flow', 'valve', "(openFrac > 0 && !isEmpty && st.flow)", "(openFrac > 0 && !isEmpty)"],
+  ['the relief inlet is always steam', 'porv', "inFl(props.contents, props.temp);", ""],
+  ['the relief outlet is always steam', 'porv', "outFl(props.outContents, props.outTemp);", ""],
+  ['the relief plume is always steam', 'porv', "water ? outBore : VENT_STEAM", "VENT_STEAM"],
+  ['the relief disc does not lift', 'porv', "open ? 'translateY(0px)'", "false ? 'translateY(0px)'"],
+  ['the dump outlet is always lit', 'atmospheric_dump', "outlet.setAttribute('fill', open ? fl.bore : EMPTY)", "outlet.setAttribute('fill', fl.bore)"],
+  ['the dump disc does not lift', 'atmospheric_dump', "up = LIFT * f", "up = 0"],
+  ['the dump disc is open or shut only', 'atmospheric_dump', "up = LIFT * f", "up = f > 0.02 ? LIFT : 0"],
+  ['the dump spring stands still', 'atmospheric_dump', "y1 = 42 - up", "y1 = 42"],
+  ['the dump plume has one size', 'atmospheric_dump', "var tall = 8 + 30 * f, wide = 6 + 16 * f;", "var tall = 38, wide = 22;"],
+  ['the dump vents while shut', 'atmospheric_dump', "plumeG.style.display = open ? '' : 'none'", "plumeG.style.display = ''"],
+  ['the dump plume runs into the gauge row', 'atmospheric_dump', "var tall = 8 + 30 * f", "var tall = 8 + 40 * f"],
+  ['the dump plume does not lean', 'atmospheric_dump', "[1, -13]]", "[1, 13]]"],
+  ['the dump puffs restart at every new opening', 'atmospheric_dump', "if (!p.__bdDur) {", "if (true) {"],
+  ['the relief nozzle stands off its line', 'pwr_board_wiring', "PZR_RELIEF_DX = 30.5", "PZR_RELIEF_DX = 26"],
+  ['the safety valve floats off its nozzle', 'pwr_board_wiring', "left: 849, top: 238, width: 18", "left: 849, top: 234, width: 18"],
+  ['the safety discharge misses the tank\'s port', 'pwr_board_wiring', "SAFETY_TANK_PORT_Y = 9", "SAFETY_TANK_PORT_Y = 13"],
+  ['the nozzle feet hang off the dome', 'pressurizer', "+ skin(f).toFixed(2); };", "+ (skin(f) - 3).toFixed(2); };"],
+  ['the nozzle bores stop in the shell wall', 'pressurizer', "foot = Math.max(fa, fb)", "foot = Math.max(fa, fb) - 8"],
+  ['the spare flange is back on the dome', 'pressurizer', "      // the relief line bolts to", "      h('circle', { cx: cx, cy: 95, 'data-port': 'relief-out' }),\n      // the relief line bolts to"],
+  ['the old horn is back under the pipe', 'pwr_board_wiring', "    imsgujvh6iw: 1,", ""],
+  ['the steam tee still points down', 'pwr_board_wiring', "imsgu622dld: { props: { teeOrient: 'up' } },", ""],
+  // the pipe look
+  ['a bore flips from water to steam at 55 %', 'std_pipe', "return ss(0.66, 0.9, v); }", "return v > 0.55 ? 1 : 0; }"],
+  ['slugs appear at once at 35 %', 'std_pipe', "var g = ss(0.3, 0.55, v)", "var g = v > 0.35 ? 1 : 0"],
+  ['a mixture shows no bubbles', 'std_pipe', "mixture: bubblesThenSlugs", "mixture: function () {}"],
+  ['wisps in a mixture', 'std_pipe', "steamy ? 1 : ss(0.86, 1, v), strong", "1, strong"],
+  ['steam lines keep the dark dash', 'std_pipe', "steam: wisps", "steam: function (o, d, sg, a) { darkDash(o, d, sg, a); }"],
+  ['the main steam wisps are no stronger', 'std_pipe', "var STRONG = { steam: 1, msl: 1, turbine: 1 };", "var STRONG = {};"],
+  ['a leg full of steam goes blank at low flow', 'std_pipe', "rw.a * (rw.thread ? 1 : 1 -", "rw.a * (false ? 1 : 1 -"],
+  ['a riser settles too', 'std_pipe', "(level ? LOOK.settled(", "(true ? LOOK.settled("],
+  ['nothing settles', 'std_pipe', "settled: settle, pool", "settled: function (l) { return l; }, pool"],
+  ['the steam settles to the bottom', 'std_pipe', "rw.o * flip * (1 - e) - (d - h) / 2 * e", "rw.o * flip * (1 - e) + (d - h) / 2 * e"],
+  ['the marks step at a joint', 'std_pipe', "at(100, j.w || 0)", "at(100, 0)"],
+  ['a valve\'s bore passes no steam marks', 'board_h', "on = wet && !!own && own.phase === 'steam'", "on = false"],
+  ['a shut valve still passes steam', 'board_h', "on = wet && !!own && own.phase === 'steam'", "on = !!own && own.phase === 'steam'"],
+  ['the pump\'s bubbles are a colour of their own', 'pump', "env.StdPipe.BUBBLE || '#e8eaeb'", "'#eefaff'"],
+  // steam in the pump, the bowl and the tubes
+  ['the first per cent of steam wipes out the water\'s dashes and colours', 'std_pipe', "aw = e * ss(0, 0.06, v) * (1", "aw = e * (1"],
+  ['the settled water has a seam at the top of the bends', 'steam_generator', "h('stop', { offset: '0' }), h('stop', { offset: '1' }), h('stop', { offset: '0.5' })]; });", "h('stop', { offset: '0.5' }), h('stop', { offset: '0.5' }), h('stop', { offset: '0.5' })]; });"],
+  ['the casing never settles', 'pump', "s.v || 0, s.strat || 0);", "s.v || 0, 0);"],
+  ['the casing holds no mixture', 'pump', "if (!(s.v > 0)) return;", "return;"],
+  ['the casing keeps water when its pipe has steam', 'pump', "if (N === DI) paintCasing(s);", ""],
+  ['the casing\'s layer steps at the outlet', 'pump', "DIRV[outDir][0] ? { x:", "false ? { x:"],
+  ['the surface stands at the steam\'s share of the height, not the area', 'board_h', "      return (lo + hi) / 2;\n    }\n    var outline", "      return y0 + v * (y1 - y0);\n    }\n    var outline"],
+  ['the steam settles under the water', 'board_h', "(y0 - 1).toFixed(2) + ' H'", "(y1 + 1).toFixed(2) + ' H'"],
+  ['the surface slopes', 'board_h', "if (!lip) return y;", "y += (x - x0) * 0.1; if (!lip) return y;"],
+  ['the layers appear at once', 'std_pipe', "e = v > 0 ? ss(0.05, 0.75, clamp01(strat || 0)) : 0", "e = v > 0 && strat > 0.3 ? 1 : 0"],
+  ['the first per cent of steam brings a layer', 'std_pipe', "as: e * ss(0, 0.03, v)", "as: v > 0.2 ? e : 0"],
+  ['the bowl never settles', 'steam_generator', "B.hol.paint(temp, p.v || 0, p.strat || 0);", ""],
+  ['both halves of the bowl take one side\'s steam', 'steam_generator', "B = id === 'hot-in' ? hotBowl : coldBowl;", "B = hotBowl;"],
+  ['the bowl\'s bubbles are a dotted line again', 'std_pipe', "if (i % 2) c.push([(q[1] + 52) % 100, 0]);", "c = [[5, 0], [25, 0], [45, 0], [65, 0], [85, 0]];"],
+  ['no bubbles in the bowl', 'std_pipe', "pool: scattered }", "pool: function () {} }"],
+  ['the tubes never settle', 'steam_generator', "tubeStood.style.display = set[0].as + set[1].as > 0 ? '' : 'none';", ""],
+  ['the tubes\' level goes by height, not length', 'steam_generator', "      return y;\n    }\n    var tubeClip", "      return tubeTopY + v * (tubeSheetY - tubeTopY);\n    }\n    var tubeClip"],
+  ['both sides of the tubes take the hot leg\'s steam', 'steam_generator', "tubeLevel(i ? cq : hq)", "tubeLevel(hq)"],
+  ['the tubes\' layer stays when the flow is back', 'steam_generator', "tubeStood.style.display = set[0].as + set[1].as > 0 ? '' : 'none';", "tubeStood.style.display = '';"],
+  ['redrawn lines are kept for ever', 'std_pipe', "if (el.__seen) dressed.delete(el); el.__seen = true; return;", "if (el.__seen) dressed.delete(el); return;"],
+  ['a line put back on the board stands still', 'std_pipe', "    dressed.add(el);   // every", "    if (!D.key) dressed.add(el);   // every"],
+  ['the marks in a stopped casing run on', 'pump', "Object.assign({}, s, { strat: 0 }), true);", "Object.assign({}, s, { strat: 0, moving: true }), true);"],
+  ['the vessel outlet\'s marks stop short of the plenum', 'reactor_vessel', "[362, 214]", "[388, 214]"],
+  ['the generator\'s inlet marks stop short of the bowl', 'steam_generator', "[160, 499]", "[134, 499]"],
+  ['the surge nozzle shows no steam', 'pressurizer', "[100, 500]", "[100, 540]"],
+  ['the pump\'s bubbles outlast the pipe\'s', 'pump', "!(props.v >= 0.9)", "true"]
+];
+var blind = 0;
+if (!fail) MUTS.forEach(function (m) {
+  var src = FILES[m[1]] || SRCS[m[1]], s = src.replace(m[2], m[3]), red = 0;
+  if (s === src) { blind++; console.log('  ANCHOR MISS  ' + m[0]); return; }
+  (0, eval)(s); glow(); suite.quick = !STEAMY[m[1]]; suite(function (n, ok) { if (!ok) red++; }); (0, eval)(src); glow();
+  if (!red) blind++;
+  console.log((red ? '  caught     ' : '  BLIND TO   ') + m[0] + (red ? '  (' + red + ' red)' : ''));
+});
+console.log('\n  largest picture change for one per cent of steam, mixed and settled (of 255):' + look.worst.split(' ').slice(0, 3).join(' '));
+console.log('  ...in the pump, the bowl and the tubes, settling included: ' + steamIn.worst + '\n  share of the tubes visibly changed, at most (%): ' + steamIn.most + '\n  pump paler (+) or darker than its pipe, turning then settled, at 25 50 75 90 100 %: ' + steamIn.gap);
+console.log('\n  pumps as placed:\n    ' + suite.table.join('\n    '));
+console.log('\n  injection self-test: ' + (fail ? 'NOT RUN on a red clean pass' : (MUTS.length - blind) + '/' + MUTS.length + ' mutations caught'));
+console.log('  run_pwr2_board_art: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
+process.exit(fail || blind ? 1 : 0);

@@ -43,6 +43,51 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **#857 and two more leaks of the same kind.** Spray duty (68.7 MJ in 60 s at full spray), the vessel's metal (12.5 MJ in a 1 h cooldown), and outsurge water colder than the hot leg (51 to 135 MJ MADE on loss-of-coolant rides). Seven rides now close to 0.03 MJ. **Trap: a ledger in enthalpy needed a 250 MJ band and could not see any of them; in internal energy, with the metal, 2 MJ is generous.**
 - **#855 and #865 are built on the held lane/pzr.** Trial-merged and re-measured: hot plants hold within 3 psi (0.02 MPa) of setpoint for 1 h (12-15 psi high without it). Full power, heaters failed: -50 psi (0.34 MPa) in 1 h, not the -137 its first commit states: a later commit takes the loss from the ~1 kg bottom layer, so 40.5 of 59.9 MJ came back through the surge line.
 
+## Session log — 2026-12-22-develop-i (lane/cool11: Shutdown Part 3 step 11 on a plant with decay heat)
+
+- **The walkthrough's number was wrong, not the RHR.** MEASURED full stack, seed 42, heat balance at step 11 (HX SPLIT 11 %, MW): from Part 1, core 2.89 → 2.30 over
+  7.3 plant-h, RHR 2.31, steam generator still taking 0.6 → 0; stranded at 339.9 °F (171.1 °C), 528 psia (3.64 MPa). Own start: core 0.03, RHR 2.07 at 306 °F (152 °C).
+  RHR fully open removes 20.9 MW at 340 °F; its 150.4 kW/K is the WTSM 5.1 (ML11223A219) design point and stays.
+- **The trap: a chain that reaches a leg is not the player's chain.** `chain:chain` goes cold → 100 % → cold in 16 plant-h and arrives at RHR cut-in with 0.28 MW
+  of decay heat (this tree's ladder fills only while the core runs), so it passed at 11 %. `chain:down` starts at the full-power equilibrium.
+- Steering, `chain:down`, raise 5 / lower 3 / every 10 plant-min: 11 → 46 %, 152 plant-min, tile peak −86 °F/hr, worst hour 74.4 °F, no relief lift. Seeds 7, 123 the same.
+  Wrong readers: every 5 min −85; raise by 10, −110 with the alarm, worst hour 87.8 °F, completes; read every 30 min, 200 plant-min, 3 relief lifts at 412 psia, completes.
+- Without 11e/11f (spray under 200 psi at 300 °F) pressure reaches 415–419 psia (2.86–2.89 MPa) and the cold overpressure relief lifts 8 to 15 times.
+- Lingering after the leg, 20 plant-h: pressure peaks 384 psia from Part 1, 414 psia on its own start (one relief lift at 2.1 plant-h, as before).
+
+## Session log — 2026-12-22-develop-h (lane/words2, #969: the first-time player's defects)
+
+- **Raise power 4's swing is the dilution, not the tap rule; fewer taps and longer waits make it worse.** MEASURED, typical route, seeds 42 / 7, ΔREF from the 15 MW row's opening to its tick, then the 30 MW stage:
+
+  | rule | 15 MW swing, °F (°C) | min | 30 MW swing, °F (°C) | min |
+  |---|---|---|---|---|
+  | shipped: a tap a degree, to 8, each plant-minute | −10.1 to +9.8 (−5.6 to +5.4) | 8.6 / 8.8 | −15.1 to +11.2 (−8.4 to +6.2) | 12.3 |
+  | to 4 taps | −11.7 to +9.1 (−6.5 to +5.1) | 11.9 | −19.2 to +16.3 (−10.7 to +9.1) | 19.1 |
+  | a tap per 2 °F | −11.7 to +11.6 (−6.5 to +6.4) | 31.4 | −16.7 to +6.6 (−9.3 to +3.7) | 10.5 |
+  | 90 s wait | −10.1 to +9.8 (−5.6 to +5.4) | 10.8 / 11.5 | −19.7 to +14.7 (−10.9 to +8.2) | 15.7 |
+  | 120 s wait | −10.1 to +13.4 (−5.6 to +7.4) | 34 | −17.4 to +4.9 (−9.7 to +2.7) | 8.6 |
+  | to 4 WITHDRAW, 8 INSERT | −11.7 to +8.3 (−6.5 to +4.6) | 9.0 | −18.4 to +10.8 (−10.2 to +6.0) | 12.6 |
+  | 2 INSERT a degree (to 10), rods left when already returning | −10.1 to +6.2 (−5.6 to +3.4) | 7.2 / 12.1 | −15.6 to +9.1 (−8.7 to +5.1) | 12.0 / 14.5 |
+
+  The rule stays; the notes now state the swing and its time. The last row is the only better one, and it needs two extra conditions in a 40-word line. The stage's rods are 53 steps out and 82 in: the boron is what drives it.
+- **Startup 11b flickered on noise.** Continue held 40 plant-min after the tick, 8 typical seeds and 4 mistake routes: sigma 0.004 DPM; seed 7 sat at +0.0205, read to +0.033 and un-ticked with the rods still. All ten typical legs with Continue held 5 plant-min, seeds 42 / 7: the only other `~` row that lets go is lower power 5's temperature rate, where the plant really is moving. Hence a per-row field; a general release would re-open #683.
+- **TRAP: "at the active step" asked for both edges of the view.** The step starts 42 px down the panel, so a reader who scrolled to the top read as gone, and the live row was not followed again in that step.
+- **CONTROL ROD POSITION on entry to raise power 6: 479 to 491 of 627 on 20 routes** ("near the top" is step 8's 594). Startup 6's prediction: +4 to +18 steps high on 26 of 28 routes, low on two (−0.7, and −15 on `double_plot`); the player's read 4 low.
+- **Critic round 1: raise power 4's times were read off the leg played alone.** After the startup leg the swing is different. MEASURED minutes to settle, ΔREF range:
+
+  | route | 15 MW, min | °F (°C) | 30 MW, min | °F (°C) |
+  |---|---|---|---|---|
+  | alone, seeds 42 / 7 | 8.6 / 8.8 | −10.1 to +9.8 (−5.6 to +5.4) | 12.3 / 12.3 | −15.0 to +11.2 (−8.3 to +6.2) |
+  | chained, seeds 42 / 7 / 123 | 19.7 / 20.0 / 8.3 | −9.1 to +8.2 (−5.1 to +4.6) | 10.0 / 9.8 / 10.9 | −12.7 to +12.6 (−7.1 to +7.0) |
+  | first taps 5 min late, seeds 42 / 7 | 27.8 / 16.4 | −14.5 to +8.3 (−8.1 to +4.6) | 7.9 / 10.0 | −23.2 to +10.2 (−12.9 to +5.7) |
+  | 14 more mistake rides | 4.8 to 17.7 | up to +19.8 (+11.0) | 8.7 to 12.3 | up to +13.6 (+7.6) |
+
+  "Longer waits make it swing further" is gone, and "take longer" does not replace it: at a 120 s wait the 30 MW stage took 8.6 min against 12.3.
+- **TRAP: a mouse at rest is not always a player who stopped reading.** The 5 s rest rule pulled a player who had scrolled down to read from 1343 to 537 px when a row ticked. Their own scroll now holds the panel until the pointer leaves it, the step changes, or the live row is back in view.
+- **The wider release edge did not survive a load:** the row un-ticked on the first grading and, at +0.035 DPM, never ticked again. `accs_relief` code 5 keeps it; older saves load as before.
+- **Not a defect: the low-low steam generator level trip on entering SG level step 5.** It comes from holding Continue on step 4 for 5 plant-minutes with feed in MAN. Step 4 says to go straight on, and that the reactor trips about 6 plant-minutes after the load change (MEASURED 6.1, seeds 42 / 7).
+- **Open, not fixed: startup step 12 says nothing about steam generator level.** Holding every startup Continue for 20 plant-minutes (seed 7) tripped there on low-low level at 295 plant-minutes, 3.1 after the step's last row ticked. Only the two level alarms warn; step 13's "Auxiliary feed can supply the steam generator only up to about 1 % power" is on the next card.
+
 ## Session log — 2026-12-22-develop-g (lane/words, #969: the ten walkthroughs in plain language)
 
 - **419 lines reworded, no number changed.** A script compared the figures in every line before and after; the ones added repeat a figure the same step already carried. Rules and approved pairs: `CHECKLIST_WRITING_GUIDE.md` §5 W8.
@@ -38184,6 +38229,7 @@ fixed 2026-07-24 (dryout depletion). Report auto-writes to `Diagnostic/MELTDOWN_
 > depletion, fixed 2026-07-24) — the battery is now fully green with an empty XFAIL list.
 
 | **S12** | PWR | **TRAINING OVERHAUL WORKLIST (owner: Opus does this later; trainings need a major overhaul anyway).** Boron analyzer was UI-REMOVED 2026-07-23 (chemistry sampling is the teaching tool); training content still *narrates* the analyzer. Complete inventory of what to rework: **(a)** `scenarios/pwr_boron.js` beats at lines ~36 and ~47 — "the boron analyzer shows the number" / "watch the boron analyzer creeping down"; re-teach as dose-order + CHEM SAMPLE confirmation (the scenario's decision logic already gates on operator_action + settle, not the analyzer — text-only change); **(b)** `layers/instructor_layer.js` line ~45 maps `boron_ppm → boron_analyzer` for beat conditions — still FUNCTIONAL (instrument exists, just undisplayed) but consider re-keying teaching beats to `boron_sample` or true-state; **(c)** `ui/campaign_data.js` mission 7 (`pwr_boron`) teaches-line "boron vs rods: chemistry for the long game" — fine, but the mission should introduce the sampling ritual; **(d)** Manuals 04 PWR-N09 got minimal line-fixes only (steps now say "confirm with a chem sample") — the full procedure should teach the batch-dose + sample workflow properly; **(e)** any walkthrough/checklist prose that says "watch the boron ppm fall" live (checklists key on `boron_ppm` acceptance checks — functional, fine). UI restore path if ever wanted: `pwr_board_wiring.js` extraItems() splice + 'CHEM' relabel, `pwr_synoptic.js` B-row comment, `app.js` boron series comment, `pvDisplay:false` on the channel def — all one-line reverts, instrument untouched | Teaching-content debt, not a defect; the sim mechanics are already sample-first |
+| **S16** | UI | **Code no shipped walkthrough uses since the Three Mile Island walkthrough was removed (2026-12-22). KEEP IT: board dimming may be reused for the new lessons.** Step or leg fields read by `ui/app.js` and the instructor, authored nowhere in `ui/manual_procedures.js` (measured 2026-12-23): `scope` (board and alarm-panel dimming), `tag`, `step_kinds`, `ahead` / `ahead_label`, `beat_s` with its spotlight, `idea` / `idea_text` / `ideas`, `why_fold`, `story` / `story_year` / `clock` (the story clock), `inject_delay_s`, `act_pause_s` | Their browser gate, `test/verify_ckl_focus.js`, went with the walkthrough, so none of them has a browser check; the outline checks live on in `verify_ckl_live_row.js` O1-O5 | `git show d97c1876:test/verify_ckl_focus.js` | Reused with its check restored, or removed once the lessons are designed |
 
 ---
 

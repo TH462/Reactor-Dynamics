@@ -60,7 +60,7 @@ FISSION HEAT (core)
 | **Boron (CVCS chemical shim)** | Dissolved neutron absorber — borate lowers power, dilute raises power (slow) |
 | **Nuclear Instrumentation (NIS)** | Source Range (SR), Intermediate Range (IR), Power Range (PR) |
 
-**Simplification:** One control group + one shutdown group (no multi-bank overlap sequencing).
+**Simplification:** One control group + one shutdown group (no multi-bank overlap sequencing). The board draws the one control bank as two rods that leave one after the other, the way a real plant's banks overlap; both show the same bank position.
 
 ### 4.2 Reactor Coolant System (RCS) / primary
 
