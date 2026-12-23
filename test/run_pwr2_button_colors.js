@@ -139,8 +139,8 @@ function suite() {
   whole('ten minutes after a trip: everything fits, the dump holding temperature too', S.trip,
     { g: AUTO.concat('DUMP AUTO'), w: ['RHR ISOLATE', 'TRIP', 'MED'], O: ['AFW AUTO'] });
   whole('hot zero power', S.hzp, { g: ['ECCS AUTO', 'AFW AUTO', 'CHG AUTO', 'LTDN OPEN', 'SPRAY AUTO', 'HTR AUTO', 'ADV AUTO', 'RCP ON', 'DUMP AUTO'], w: ['RHR ISOLATE', 'FEED OFF', 'TRIP', 'MED'] });
-  whole('cooling down, Mode 4', S.mode4, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO'], w: ['AFW STOP', 'FEED OFF', 'HTR MANUAL', 'TRIP', 'MED'], y: ['RCP OFF', 'LTDN SHUT', 'SPRAY OFF', 'DUMP CLOSE'] });
-  whole('cold, Mode 5', S.cold, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO'], w: ['AFW STOP', 'RCP OFF', 'LTDN SHUT', 'FEED OFF', 'SPRAY OFF', 'HTR MANUAL', 'DUMP CLOSE', 'TRIP', 'MED'] });
+  whole('cooling down, Mode 4', S.mode4, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO', 'HTR MANUAL'], w: ['AFW STOP', 'FEED OFF', 'TRIP', 'MED'], y: ['RCP OFF', 'LTDN SHUT', 'SPRAY OFF', 'DUMP CLOSE'] });
+  whole('cold, Mode 5', S.cold, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO', 'HTR MANUAL'], w: ['AFW STOP', 'RCP OFF', 'LTDN SHUT', 'FEED OFF', 'SPRAY OFF', 'DUMP CLOSE', 'TRIP', 'MED'] });
   whole('every MANUAL at full power is yellow, and so is ECCS START with nothing calling for it', S.manual,
     { g: ['RCP ON', 'LTDN OPEN', 'LATCH'], w: ['AFW STOP', 'RHR ISOLATE', 'BORON STOP', 'MED'], y: ['ECCS START', 'CHG MANUAL', 'FEED MAN', 'SPRAY MANUAL', 'HTR MANUAL', 'DUMP MAN', 'ADV MAN'] });
   whole('every OFF at full power is yellow', S.off,
@@ -153,6 +153,9 @@ function suite() {
   (function () {   // the rod speed keys are a plain highlight, whichever is picked
     var D = RD.PwrBoardDriver; ['SLOW', 'FAST', 'MED'].forEach(function (n) { D.onButton({ id: ID[n] }, {}); is('rod speed picked', S.full, n, 'w'); });
   })();
+  [['cold', S.cold], ['Mode 4', S.mode4]].forEach(function (r) {   // the idle heat is right there; more climbs to the relief valve
+    is(r[0] + ', heaters by hand at 20 %', edit(r[1], null, { heater_power_pct: 20 }), 'HTR MANUAL', 'y'); });
+  is('hot, heaters by hand at 9 %', edit(S.manual, null, { heater_power_pct: 9 }), 'HTR MANUAL', 'y');
   /* 2. THE CASUALTIES */
   is('coolant pump stopped, hot', S.rcpOffHot, 'RCP OFF', 'r');
   is('charging off, level still good', S.chgOff, 'CHG OFF', 'y'); is('charging off, level low alarm in', S.chgLow, 'CHG OFF', 'r');

@@ -238,17 +238,7 @@ Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
 
 Note: Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 3. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change.
 
-()11e. If PRIMARY PRESSURE reads 200 psi or more, press MANUAL under SPRAY and wait for it to read below 200 psi.
-
-Suggested time warp: 10× while the spray runs.
-
-Note: The metal of the pressurizer is still hot, so pressure climbs while the spray is off. Lowering it now keeps it under the RHR limit until the plant is cold. Leave the spray on until this line checks off. If you shut it early, press MANUAL again. Do not change HX SPLIT while the spray runs: COOLDOWN RATE reads too slow for a few plant-minutes.
-
-()11f. Press OFF under SPRAY, if it is not already lit.
-
-Suggested time warp: 1×.
-
-()11g. Hold COOLDOWN RATE between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.
+()11e. Hold COOLDOWN RATE between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.
 
 Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
 

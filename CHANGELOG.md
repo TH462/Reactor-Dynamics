@@ -35,8 +35,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   bypass spray of 1/840 of full spray (#767). AUTO holds full power within 1 psi (0.007 MPa) for an hour (it crept up 15) with HTR PWR at 11 to 13 %; heaters OFF loses 110 psi
   (0.76 MPa) an hour (was 2). Both cold starts boot with the heaters in MANUAL at 8.9 % (#865). A save from before loads with its vessel already losing heat.
 - **Retimed on that plant:** cooldown step 11 needs one spell of spray, not two (rows 11e and 11f gone; pressure peaks at 299 psi (2.06 MPa), 116 psi (0.80 MPa) under the cold relief);
-  small break's cut-back cue 2 h 30 to 2 h 34 min; steam break outside, pressure back at 2,200 psi by 32 min (was 28);
-  pressure control step 6 waits for 2,225 psi, was 2,230 (AUTO settles at 2,234). HEATER MANUAL is a plain highlight below 350 °F (177 °C), not yellow: it is the cold lineup.
+  small break's cut-back cue 2 h 30 to 2 h 34 min; steam break outside, pressure back at 2,200 psi by 34 min (was 28);
+  pressure control step 6 waits for 2,225 psi, was 2,230 (AUTO settles at 2,234). HEATER MANUAL is green below 350 °F (177 °C) up to 12 %, the cold lineup, and yellow above that.
 
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 

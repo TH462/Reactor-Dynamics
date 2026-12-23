@@ -809,9 +809,9 @@ export const GUIDED_STARTS = {
     "The water boils.",
     "PRESSURIZER LEVEL climbs to 100 %.",
     "Close the PORV block valve:",
-    "PRESSURIZER LEVEL drops to 99 %, then falls about 2 points an hour.",
-    "When PRESSURIZER LEVEL is below 95 %, press ECCS START.",
-    "When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.",
+    "SUBCOOLING MARGIN stays near 0: the water still boils.",
+    "SUBCOOLING MARGIN still reads near 0, so press ECCS START.",
+    "After the dip, when PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.",
   ] },
   small_break_loca: { title: "Small-break LOCA", rows: [
     "A small pipe breaks in the coolant loop.",

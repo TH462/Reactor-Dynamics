@@ -26,7 +26,7 @@ Suggested time warp: 1×.
 
 Background
 
-The pressurizer is a tank with water below and steam on top, and that steam sets the pressure for the whole coolant loop. Boil some water and pressure rises. Condense some steam and it falls. If neither happens, the pressure stays the same.
+The pressurizer is a tank with water below and steam on top, and that steam sets the pressure for the whole coolant loop. Boil some water and pressure rises. Condense some steam and it falls. If neither happens, the pressure slowly falls, because the tank loses a little heat to the room.
 
 [HIGHLIGHTED: Pressurizer Heater — Off, Pressurizer Spray — Off (pulsing); Pressurizer Heaters (PZR), Pressurizer Spray (PZR), Primary Pressure, Subcooling Margin (steady)]
 
@@ -106,7 +106,7 @@ Note: If the spray does not open, press AUTO under SPRAY.
 
 Background
 
-The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi, and stays there with the heaters and spray both off.
+The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi. The tank slowly loses heat to the room, so the pressure then drifts down to 2180 psi over about an hour, and the heaters come on to hold it there.
 
 [HIGHLIGHTED: Pressure SP (pulsing); Pressurizer Spray (PZR), Primary Pressure (steady)]
 
@@ -139,7 +139,7 @@ AUTO turns the heaters up, then eases them back as pressure nears the setpoint. 
 - **Every number here is full stack, `hot_full_power`, seeds 42 / 7 / 123** (2026-12-22, #878) unless it says otherwise.
 - **Both controls OFF:** 2234 to 2237 psi for 3 plant-minutes.
 - **Spray at 50 %:** about 72 psi a plant-minute. From 2235 psi the tile reads 2200 at 28 plant-seconds, and 2180 at 45.
-- **The row grades 2205 psi, 5 above the number it prints** (2026-12-23). The hot steel of the pressurizer boils a little water when the spray stops, so pressure turns back up: a player who pressed OFF at the first 2200 came to rest at 2202 to 2207 psi and stranded (seed 42). Route `spray_off_2204`, injection `press_grade_2200_2`. Holds with 17 kW of heat lost to the room as well (a trial, #855).
+- **The row grades 2205 psi, 5 above the number it prints** (2026-12-23). The hot steel of the pressurizer boils a little water when the spray stops, so pressure turns back up: a player who pressed OFF at the first 2200 came to rest at 2202 to 2207 psi and stranded (seed 42). Route `spray_off_2204` (its injection retired with the heat loss, #855, which cures the strand by itself). Holds with 17 kW of heat lost to the room as well (a trial, #855).
 - **The margin on the spray stop.** Pressurizer Pressure Low (14.82 MPa, 2149 psi) lights 71 plant-seconds after the press on all three seeds: 43 after the tile first reads 2200, at 1×. Route `spray_slow_30` stops 30 plant-seconds late with no alarm. A stop at 2160 psi has no such room (injection `press_stop_2160`).
 - **Spray left open and nobody there:** Pressurizer Pressure Low at 71 s, OTDT approach at 269 to 274 s, reactor trip at 342 to 350 s, safety injection at 383 to 386 s after the press.
 - **Heaters at 50 %:** about 10 psi a plant-minute, 2197 to 2235 psi in 4.3 plant-minutes. At 100 %, about 19.
