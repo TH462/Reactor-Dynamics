@@ -3086,7 +3086,7 @@ var MUTS = [
   ['the atmospheric dump shows steam with none behind it', WIRING_PATH, WSRC,
    "return (i.adv_valve || 0) > 2 && hyst('advSteam', i.steam_pressure, 0.108, 0.104);", "return (i.adv_valve || 0) > 2;"],
   ['the armed MSIV button does not say CONFIRM?', WIRING_PATH, WSRC,
-   "id === 'bdVlvMsiv' && msivArm ? 'CONFIRM?' :", ""],
+   "id === 'bdVlvMsiv' && msivArmed(s) ? 'CONFIRM?' :", ""],
   ['the MSIV closes on the first click again (#924)', WIRING_PATH, WSRC,
    "if (msivArm) fireMsivClose(); else armMsivClose();", "fireMsivClose();"],
   ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,
