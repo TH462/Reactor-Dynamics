@@ -32,6 +32,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc29] — 2026-12-23
 
+- **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
+  block valve, the safety valve and the relief tank moved 5 to 9 px to make room.
+- **The atmospheric dump valve is one spring relief valve on top of the steam pipe** (owner, 2026-12-22), in place of a valve and a horn under it.
+  Its disc and its plume show the opening from 0 to 100 %; the ADV reading is beside it. Drawing only: the plant is unchanged.
 - **SHUTDOWN WITHDRAW drives the bank to 627** (first-time-player pass, S-1): the board's latch sent `rod_stop` at 99.9 % of travel, step 626, and
   startup step 1 asks for 627. It lets go at the end of travel now.
 - **Shutdown Part 3 step 11 is steered by COOLDOWN RATE** (first-time-player pass, 2026-12-22): a plant arriving from Part 1 makes 2.9 MW of decay
