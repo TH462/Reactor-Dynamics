@@ -29,6 +29,19 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-e (lane/startup-rods, #972: startup 5 at FAST, 7 at MED)
+
+- **At MED the count lags the rods, so "hold to the count" fails on step 7 at any clock.** The tile first reads 3.0e3 at bank 471-475; 465 settles there. Six seeds (42, 7,
+  1, 123, 5, 4242) from the menu plus the chained plant (seed 42), one held button, let go 0.5 / 1 / 2 / 3 wall-s late. To the count at 10×: rests at 479-480 / 483-484 / 488-489 /
+  SR HIGH FLUX trip 7 of 7. To the count at 5×: 477-482, settles at up to 7,600, past step 8's target. To position 465 at 5×: 467 / 469 / 473 / 477, settles at 3,300 to 5,700,
+  15 steps under critical (492). To 465 at 10×, 3 s late: 489-490, and step 8 then reaches critical.
+- **Wall seconds, steps 5 / 6 / 7 / 8 (a player reading 3 s, 0.5 s reaction): 59 / 16 / 28 / 58 -> 42 / 16 / 21 / 58** (160 -> 137). A player reading 8 s a row with a 3 s
+  reaction: 75 / 30 / 29 / 71 -> 58 / 28 / 33 / 48 (205 -> 166); step 7 alone is 4 s LONGER for them, since a late release goes further and settles longer.
+- **Step 5's button is still held 33 s at 10×.** A 60× clock up to rod position 300, then 10×, measures 12 s with the same landing (394-395). NOT built: "steps 5, 6 7
+  should be at 10x" (#807 item 9) is a ruling.
+- Step 6's "too high, by about 5 to 18 steps" did not reproduce: predictions 484-500 on the new card and 487-501 on the old, against 492. Now "within about 8 steps".
+- The routes harness's step 5 and 6 staircase (`pull_count`, one MED step a broadcast, capped at 385 / 438) could not see the rod speed: the typical route now holds the button there too.
+
 ## Session log — 2026-12-23-develop-d (lane/phys: the pressurizer's heat loss, #855, #865, #767)
 
 - **The size is UNVERIFIED and has one real test beside it.** ML20067D243 (GPU to NRC, 1982-12-07; TMI-1 test TP 664/2, 1981): all heaters off 2 h at 2163.75 psig, 533 degF, four pumps, "approximately 110 PSI / hour"; 126 kW then held it. Ours loses 110 psi in the first hour. By shell area 126 kW is 27 kW here, by volume 12; ours is 16.7 (UA 0.0571 kW/K, air 125 degF), set so loss + 1.45 kW of bypass spray is the proportional heaters' half output, 18.2 kW.
