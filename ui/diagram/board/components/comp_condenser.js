@@ -5,7 +5,7 @@
  *
  * update({ steamLoad, hotwellLevel, normLo, normHi, coolingFlow, temp, vacuumInHg, hotwellTempC })
  *   normLo / normHi: the normal hotwell band, % of span. Given both and a hotwellLevel, the level scale is
- *   drawn (0, 100 and the NORM bracket); without them there is no scale (the arcade board's fixed level).
+ *   drawn (0, 100 and the normal-band bracket); without them there is no scale (the arcade board's fixed level).
  *   steamLoad / hotwellLevel / coolingFlow: 0..100, temp: deg C (design props).
  *   vacuumInHg / hotwellTempC: optional overrides for the internal computed readouts —
  *   if provided they are displayed instead of the computed values (the sim has a real
@@ -130,7 +130,7 @@
       [h('line', { x1: SX, y1: y100, x2: SX, y2: y0, stroke: '#5b93b8', strokeWidth: 2 }),
         h('line', { x1: SX, y1: yh, x2: SX, y2: yl, stroke: '#8fb8d4', strokeWidth: 5 }),
         mark(y100, 2.4, 100), mark(yh, 2.4, hi), mark(yl, 2.4, lo), mark(y0 - 1, 2.4, 0),
-        word(SX + 5, y100 + 19, '100'), word(SX + 5, yh - 4, String(Math.round(hi))), word(SX + 8, (yl + yh) / 2 + 6, 'NORM'),
+        word(SX + 5, y100 + 19, '100'), word(SX + 5, yh - 4, String(Math.round(hi))),   // no word NORM: it ran into the two numbers (owner, 2026-12-22: "Drop norm")
         word(SX + 5, yl + 17, String(Math.round(lo))), word(SX + 5, y0 - 5, '0')].forEach(function (el) { scaleG.appendChild(el); });
       scaleG.style.display = '';
     }

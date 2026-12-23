@@ -16,7 +16,7 @@
  * well"): the board hands each neck its pipe (joinPipe, once per layout) and that pipe's colour and motion
  * (paintLeg, when they change), as it does the tees (comp_tee.js), so a dash crosses the flange unbroken.
  *
- * update({ running, speed, temp }) — running + speed (0..1) drive the impeller spin (2.8 s slow -> 0.35 s
+ * update({ running, speed, temp, contents, cavitating, shake, bubbles }) — running + speed (0..1) drive the impeller spin (2.8 s slow -> 0.35 s
  * fast, stopped below 2%; a stopped wheel is dark steel, a turning one bright, so the two differ in a still
  * picture); temp (deg C) drives the fluid colour via StdPipe.phaseTempColor. Suction/discharge angles are
  * fixed from cfg. The control box (cfg.showControls) renders an ON/OFF toggle or a speed slider per
@@ -30,7 +30,7 @@
   RD.BoardComps['Pump'] = { build: build };
 
   var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
-  var EDGE = '#0a1218', VANE_ON = '#e4ecf0', VANE_OFF = '#4a5e6c', HUB_ON = '#7d92a0', HUB_OFF = '#33444f';
+  var EDGE = '#0a1218', VANE_ON = '#b9c8d1', VANE_OFF = '#4a5e6c', HUB_ON = '#7d92a0', HUB_OFF = '#33444f';
   var MONO = "'IBM Plex Mono',monospace";
 
   function ensureStyles() {
@@ -48,7 +48,11 @@
       '.rcp-cav .rcp-cav-arcs{animation:rcpArcPulse .5s ease-in-out infinite}' +
       // three severities (owner 2026-12-11): one pair of marks and a slow tremble, two pairs, three pairs and a fast one
       '.rcp-cav.lv1 .l2,.rcp-cav.lv1 .l3,.rcp-cav.lv2 .l3{display:none}.rcp-cav.lv1 .rcp-body{animation-duration:.2s}.rcp-cav.lv3 .rcp-body{animation-duration:.07s}' +
-      '@media (prefers-reduced-motion: reduce){.rcp-cav .rcp-body,.rcp-cav .rcp-cav-arcs{animation:none!important}.rcp-cav .rcp-cav-arcs{opacity:1}}';
+      /* CAVITATION BUBBLES (owner, 2026-12-22: "Let's add cavitation bubbles in the pumps."): steam flashes at the eye, is thrown out
+       * between the vanes and collapses where the pressure comes back, at the rim. Three rings of six, a third of a cycle apart. */
+      '@keyframes pumpCav{0%{transform:rotate(14deg) scale(.42);opacity:0}18%{opacity:1}72%{opacity:1}100%{transform:rotate(-14deg) scale(1.02);opacity:0}}' +
+      '.pump-cav{transform-origin:0 0;animation:pumpCav .9s linear infinite}.pump-cav.r2{animation-delay:-.3s}.pump-cav.r3{animation-delay:-.6s}' +
+      '@media (prefers-reduced-motion: reduce){.pump-cav{animation:none!important;transform:rotate(6deg) scale(.62)}.pump-cav.r2{transform:rotate(-2deg) scale(.8)}.pump-cav.r3{transform:rotate(-12deg) scale(.98)}.rcp-cav .rcp-body,.rcp-cav .rcp-cav-arcs{animation:none!important}.rcp-cav .rcp-cav-arcs{opacity:1}}';
     (document.head || document.documentElement).appendChild(s);
   }
 
@@ -158,7 +162,14 @@
     var vaneG = h('g', { key: 'vanes', fill: VANE_OFF }, vanes);
     var hub = h('circle', { key: 'hub', cx: 0, cy: 0, r: 11, fill: HUB_OFF, stroke: EDGE, strokeWidth: 1.6 });
     var nut = h('path', { key: 'nut', d: 'M0,-6 L5.2,-3 L5.2,3 L0,6 L-5.2,3 L-5.2,-3 Z', fill: '#c4d3dc', stroke: EDGE, strokeWidth: 1.1 });
-    var impellerG = h('g', { key: 'impeller', style: { transformBox: 'fill-box', transformOrigin: 'center' } }, [vaneG, hub, nut]);
+    /* the bubbles ride in the wheel's own group, so they turn with it; six of each, like the vanes, so the wheel's capped step stays unseen */
+    var cavRings = [[50, 29, 5.2], [46, 30, 4.2], [53, 28.5, 4.8]]   /* angle in the gap (the turn in pumpCav follows its curve), reach, size */.map(function (b, n) {
+      var kids = [];
+      for (var j = 0; j < 6; j++) { var t = (b[0] + j * 60) * Math.PI / 180; kids.push(h('circle', { cx: (b[1] * Math.cos(t)).toFixed(2), cy: (b[1] * Math.sin(t)).toFixed(2), r: b[2] })); }
+      return h('g', { 'class': 'pump-cav r' + (n + 1), 'data-pump-cav': String(n + 1), style: { display: 'none' } }, kids);
+    });
+    var cavG = h('g', { fill: '#eefaff', stroke: EDGE, strokeWidth: 0.9 }, cavRings);
+    var impellerG = h('g', { key: 'impeller', style: { transformBox: 'fill-box', transformOrigin: 'center' } }, [vaneG, cavG, hub, nut]);
     var wheelG = h('g', { 'data-role': 'pump-wheel', transform: 'scale(' + (mirror ? -k : k).toFixed(4) + ' ' + k.toFixed(4) + ')' }, impellerG);
 
     var casing = h('path', { 'data-role': 'pump-casing', d: shell(G.w, G.out), fill: '#4a5e6c', stroke: '#8ea4b3', strokeWidth: 1, strokeLinejoin: 'round' });
@@ -249,7 +260,7 @@
     var lastSpd = null;       // last applied display speed (0..100)
     var lastAnim = null;
     var lastTemp = void 0, lastContents = null, lastV = 0;
-    var lastCav = null;
+    var lastCav = null, lastBub = null;
 
     function update(props) {
       props = props || {};
@@ -295,6 +306,13 @@
         svg.setAttribute('class', cav ? 'rcp-cav lv' + cav : '');
         arcsG.style.display = cav ? '' : 'none';
         bodyG.style.display = cav ? '' : 'none';
+      }
+
+      // how many rings of bubbles, 0 to 3: only in a turning wheel, and only in water (a pump full of steam has nothing left to boil)
+      var bub = spd > 2 && props.contents !== 'steam' ? Math.max(0, Math.min(3, props.bubbles || 0)) : 0;
+      if (bub !== lastBub) {
+        lastBub = bub;
+        cavRings.forEach(function (g, n) { g.style.display = n < bub ? '' : 'none'; });
       }
 
       var temp = props.temp != null && Math.abs(props.temp - lastTemp) < 0.5 ? lastTemp : props.temp;   // not on noise

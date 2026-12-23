@@ -21,7 +21,7 @@
   RD.BoardComps['Turbine and Generator'] = { build: build };
 
   var EDGE = '#0a1218', CUTHI = '#8ea4b3', INNER = '#0c151c', STEEL = '#7d92a0', LEG = '#2f404c';
-  var BLADE_ON = '#dfe7ec', BLADE_OFF = '#71838f', COPPER_ON = '#a5692f', COPPER_OFF = '#54402f', BAR_ON = '#d9a066', BAR_OFF = '#75583c';
+  var BLADE_ON = '#a9b8c2', BLADE_OFF = '#71838f', COPPER_ON = '#a5692f', COPPER_OFF = '#54402f', BAR_ON = '#d9a066', BAR_OFF = '#75583c';
 
   function ensureStyles() {
     if (document.getElementById('bd-turbinegenerator-styles')) return;
