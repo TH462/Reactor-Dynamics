@@ -2359,15 +2359,33 @@
          ['full power again', null]].forEach(function (c) {
           shot(c[1]);
           var js = RD.PwrBoard.pipeJoints(), bad = js.filter(function (j) { return j.pipeDraws !== j.legDraws; });
-          ck('tees: every tee leg draws what its pipe draws (' + c[0] + ', ' + js.length + ' joints)', js.length >= 28 && !bad.length,
+          ck('tees: every tee leg draws what its pipe draws (' + c[0] + ', ' + js.length + ' joints)', js.length >= 50 && !bad.length,
             bad.slice(0, 2).map(function (j) { return j.pipe + '/' + j.leg + ' ' + j.pipeDraws + ' vs ' + j.legDraws; }).join('; '));
+        });
+
+        /* 3b. THE LOOP AT EVERY STEAM FRACTION (owner, 2026-12-22). Pipe, tee, nozzle, bowl flange, pump neck and spray line agree at
+         * each per cent, flowing and stalled, and no colour jumps: the outlet flipped to grey at 55 % while its pipe did not. */
+        [true, false].forEach(function (pumps) {
+          var badV = [], jump = 0, was = {}, kinds = {}, spray = 0;
+          for (var pc = 0; pc <= 100; pc += 2) {
+            shot(function (s) { s.metadata.running = false; s.true_state.primary_void_fraction = pc / 100; s.true_state.cold_leg_void_fraction = pc / 100; s.control_state.spray_valve_pct = 50; s.instruments.rcs_flow = pumps ? 100 : 3; }, 1);
+            RD.PwrBoard.pipeJoints().forEach(function (j, i) {
+              if (j.pipeDraws !== j.legDraws) badV.push(pc + ' % ' + j.item + '/' + j.leg + ' ' + j.pipeDraws + ' vs ' + j.legDraws);
+              kinds[j.item + '/' + j.leg] = 1; if (/spray-in/.test(j.leg)) spray++;
+              var c = /#([0-9a-f]{6})/i.exec(j.legDraws); if (!c) return; c = [0, 2, 4].map(function (k) { return parseInt(c[1].substr(k, 2), 16); });
+              if (was[i]) jump = Math.max(jump, Math.abs(c[0] - was[i][0]), Math.abs(c[1] - was[i][1]), Math.abs(c[2] - was[i][2])); was[i] = c;
+            });
+          }
+          var must = ['reactorVessel/hot-out', 'reactorVessel/cold-in', 'steamGenerator/hot-in', 'steamGenerator/cold-out', 'imrobpq4a70/suction', 'imrobpq4a70/discharge', 'pressurizer/spray-in', 'ims2kt7fu64/a'].filter(function (k) { return !kinds[k]; });
+          ck('pipes: every joint shows the same colour and contents from 0 to 100 % steam, ' + (pumps ? 'pumps running' : 'pumps stopped'), !badV.length && !must.length, badV.slice(0, 2).join('; ') + ' missing ' + must.join());
+          ck('pipes: ...and no part of the loop changes colour by more than 25 of 255 for two points of steam', jump > 0 && jump <= 25, String(jump));
         });
 
         // 2. outlet
         var out = tile('reactorVessel').querySelector('[data-role="hot-outlet"]');
         shot(voided);
         var steamBore = window.StdPipe.phaseTempColor('steam', 300).bore;
-        ck('vessel: the outlet is steam when the hot leg is', out.getAttribute('fill') === steamBore, out.getAttribute('fill'));
+        ck('vessel: the outlet is steam when the hot leg is (95 %)', out.getAttribute('fill') === steamBore, out.getAttribute('fill'));
         shot(null);
         ck('vessel: ...and water when it is water', out.getAttribute('fill') !== steamBore, out.getAttribute('fill'));
 

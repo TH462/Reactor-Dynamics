@@ -434,7 +434,9 @@
       'Coolant enters cold, is heated by fission and decay in the fuel, and leaves through the hot ' +
       'leg to the steam generator. The art is live: rod banks move with their groups (cyan for control, steel for shutdown). This plant has one control bank: the drawing shows its position as two rods that leave ' +
       'one after the other, the way a real plant\'s several banks overlap. The water ' +
-      'colour tracks leg temperatures, and bubbles appear when the core actually voids. Decay heat ' +
+      'colour tracks leg temperatures, and bubbles appear when the core actually voids. The loop pipes show what is in them: dark dashes ' +
+      'in water, white bubbles that grow and join as the water boils away, thin pale streaks in steam. With little flow the steam lies ' +
+      'along the top of the level pipes. Decay heat ' +
       'continues after a trip — a shut-down reactor still needs a heat sink.', CI, '4.0'),
     imrzl4b7g9m: e('Reactor Power',
       'Neutron power as a percentage of rated — the power-range instrument.',
@@ -451,7 +453,8 @@
       'Running, it circulates coolant through the core and steam generator and provides the driving ' +
       'head for pressurizer spray. Stopped, the plant falls back to natural circulation: flow drops, ' +
       'ΔT widens, and spray stops working. At power a loss of flow is an immediate trip condition. ' +
-      'White bubbles in the wheel mean the water at its inlet is close to boiling (cavitation): a few at first, more as it gets worse. A pump full of steam shows none, but it still shakes.', CI, '8.1'),
+      'White bubbles in the wheel mean the water at its inlet is close to boiling (cavitation): a few at first, more as it gets worse. A pump full of steam shows none, but it still shakes. The casing shows how much of the coolant in it is steam: ' +
+      'pale pockets among the water while it flows, steam above a flat water surface when it hardly does.', CI, '8.1'),
     imrsjyqoq6t: e('RCP Control',
       'Start and stop the reactor coolant pump.',
       'ON starts the pump and clears an RCP trip failure; OFF secures it. Starting the RCPs is the ' +
@@ -744,7 +747,8 @@
     steamGenerator: e('Steam Generator',
       'Where primary heat becomes steam — the plant\'s heat sink and the boundary between the loops.',
       'Primary water flows through the U-tubes; secondary water boils around them. The tube boundary ' +
-      'is what keeps the two sides separate, and a tube rupture is what breaches it. Level, pressure ' +
+      'is what keeps the two sides separate, and a tube rupture is what breaches it. If the primary boils, the tubes and the bowl under ' +
+      'them show it: white bubbles while it flows, steam over standing water when it hardly does. Level, pressure ' +
       'and steam flow are the three numbers that say whether the heat sink is working.', CI, '9.0'),
     imrr1gwi93j: e('SG Pressure',
       'Steam generator pressure — the secondary side\'s working pressure.',

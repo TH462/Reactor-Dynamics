@@ -175,7 +175,7 @@
       pipe('p_st3', 'imrr45syy4v/b', 'turbineGenerator/steam-in', S, 220, 'medium'),
       pipe('p_du1', 'imsgu024ehh/c', 'imrprmm4u5q/a', S, 272, 'medium'),
       pipe('p_du2', 'imrprmm4u5q/b', 'condenser/bypass-in', S, 272, 'medium', [[1190, 355]]),
-      pipe('p_ex', 'turbineGenerator/exhaust-out', 'condenser/steam-in', S, 60, 'medium', [[1365, 300], [1345, 300]]),
+      pipe('p_ex', 'turbineGenerator/exhaust-out', 'condenser/steam-in', S, 60, 'medium', [[1364, 300], [1343, 300]]),
       pipe('p_cd1', 'condenser/condensate-out', 'imrobph7xrq/suction', W, 45, 'medium'),
       pipe('p_fw', 'imrobph7xrq/discharge', 'steamGenerator/fw-in', W, FEED_C, 'medium', [[1190, 483], [1190, 395]]),
       pipe('p_cw1', 'condenser/cw-supply', 'coolingTower/cold-out', W, 30, 'small'),
@@ -187,7 +187,24 @@
   function tsatP(mpa) { return NS.water && fin(mpa) && mpa > 0.1 ? NS.water.tsatPri(mpa, 340) : 344; }
   function tsatS(mpa) { return NS.water && fin(mpa) && mpa > 0.1 ? NS.water.tsatSec(mpa) : 280; }
   function rodGroup(s, id) { var g = CS(s).rod_groups || []; for (var k = 0; k < g.length; k++) if (g[k].id === id) return g[k]; return null; }
+  /* steam in the hot leg, as drawn. The arcade plant publishes no steam fraction, only how much of the core is covered: the hot
+   * leg leaves above the core, so it empties as the core starts to show. ONE number for the vessel's outlet, the hot-leg and surge
+   * pipes and the steam generator, eased as the full board's is (std_pipe easer). */
+  var steamSeen = { snap: null, t: null, v: 0, ease: null };
+  function loopSteam(s) {
+    if (steamSeen.snap === s) return steamSeen.v;
+    var lv = IN(s).core_level_pct, t = (s.metadata && s.metadata.sim_time) || 0, first = !steamSeen.ease;
+    if (first) steamSeen.ease = window.StdPipe.easer();
+    steamSeen.v = steamSeen.ease('hot', fin(lv) ? Math.max(0, Math.min(1, (100 - lv) / 10)) : 0, first || t < steamSeen.t);
+    steamSeen.snap = s; steamSeen.t = t;
+    return steamSeen.v;
+  }
   /* the component props the full board's components take, built from instruments only (HR1) */
+  // the pipes that run together (std_pipe setFlowSpeed), named as on the full board: the steam and turbine lines' wisps are the stronger ones
+  var PIPE_SYS = { p_hot1: 'primary', p_hot2: 'primary', p_surge: 'surge', p_cold1: 'primary', p_cold2: 'primary', p_cold3: 'primary', p_spray: 'spray',
+    p_st1: 'steam', p_st2: 'turbine', p_st3: 'turbine', p_ex: 'exhaust', p_du1: 'dump', p_du2: 'dump', p_cd1: 'feed', p_fw: 'feed', p_cw1: 'circ', p_cw2: 'circ' };
+  // how far the loop has settled: the full board's own 15 % and 5 % of flow
+  function loopStill(i) { return fin(i.flow_pct) ? Math.max(0, Math.min(1, (15 - i.flow_pct) / 10)) : 0; }
   var DRIVER = {
     suppressBuiltInControls: function () { return true; },
     compProps: function (item, s) {
@@ -197,12 +214,12 @@
       switch (item.id) {
         case 'reactorVessel': return { regFrac: (i.rod_steps || 0) / 627, shutFrac: sd ? sd.position_steps / sd.max_steps : 1, power: pw / 100,
           coreInv: fin(i.core_level_pct) ? i.core_level_pct : 100, boil: 0, tcold: tcold, thot: thot, glow: pw > 2, showFlow: true, cladC: thot, oxFrac: 0,
-          damaged: cs === 'damaged' || cs === 'melted', melted: cs === 'melted', froth: false, steamHead: cs === 'uncovered', speed: Math.max(0.06, flow / 100) };
+          damaged: cs === 'damaged' || cs === 'melted', melted: cs === 'melted', froth: false, hotVoid: loopSteam(s), speed: Math.max(0.05, flow / 100) };
         case 'pressurizer': { var hk = fin(i.heater_kw) ? i.heater_kw : 0;
           return { level: i.pzr_level_pct, normLo: 57, normHi: 67, heaterPower: 100 * hk / heaterCap(), heaterElevPct: [5, 15], heaterOn: hk > 0.5,
             spray: (i.spray_valve_pct || 0) > 0.5, temp: tsatP(i.pressure_mpa), sprayTemp: tcold, glow: true, showFlow: true }; }
         case 'steamGenerator': return { power: i.core_heat_pct, level: (i.sg_level_pct || 0) * 0.91, narrowLevel: i.sg_level_pct, boil: Math.min(100, (i.steam_flow_pct || 0) * 0.85),
-          temp: tst, thot: thot, tcold: tcold, showFlow: true, glow: true, simTime: (s.metadata && s.metadata.sim_time) || 0, hotVoid: 0, coldVoid: 0, feedC: FEED_C };
+          temp: tst, thot: thot, tcold: tcold, showFlow: true, glow: true, hotVoid: loopSteam(s), coldVoid: 0, strat: loopStill(i), feedC: FEED_C };
         case 'imrobpq4a70': return { running: i.rcp_running === true, speed: i.rcp_running ? 1 : Math.max(0, flow / 100 - 0.2), temp: tcold, cavitating: false, shake: 0, contents: 'water' };
         case 'imrr45syy4v': return { openFrac: (i.governor_pct || 0) / 100, contents: 'steam', temp: tst, flow: mwe > 0.5, disabled: false, speed: mwe / 100, sys: 'turbine' };
         case 'imrprmm4u5q': return { openFrac: dump / 100, contents: 'steam', temp: tst, flow: dump > 0.5, disabled: false, speed: dump > 0.5 ? 0.3 + dump / 100 : 0, sys: 'dump' };
@@ -232,11 +249,17 @@
       var f = { p_st2: tu, p_st3: tu, p_ex: tu, p_du1: du, p_du2: du, p_fw: i.feed_flow_pct || 0, p_cd1: i.feed_flow_pct || 0, p_st1: st,
         p_spray: i.spray_valve_pct || 0 }[id];
       if (f == null) f = fin(i.flow_pct) ? i.flow_pct : 100;
-      return { active: f > 0.5, speed: Math.max(0.05, f / 100), dir: 1 };
+      var hot = id === 'p_hot1' || id === 'p_hot2' || id === 'p_surge';
+      return { active: f > 0.5, speed: Math.max(0.05, f / 100), dir: 1, sys: PIPE_SYS[id], v: hot ? loopSteam(s) : 0, strat: hot ? loopStill(i) : 0 };
+    },
+    pipeTemp: function (id, s) {
+      var i = IN(s);
+      return { p_hot1: i.thot_c, p_hot2: i.thot_c, p_surge: i.thot_c, p_cold1: i.tcold_c, p_cold2: i.tcold_c, p_cold3: i.tcold_c, p_spray: i.tcold_c }[id] ||
+        (/^p_(st|du)/.test(id) ? tsatS(i.steam_pressure_mpa) : null);
     }
   };
   function mountBoard() {
-    RD.PwrBoardDriver = DRIVER;
+    RD.PwrBoardDriver = DRIVER; steamSeen.ease = null;
     window.RD_PWR_BOARD_DOC = makeDoc(mqPhone.matches);
     RD.PwrBoard.mount($('boardHost'), {});
     if (last) RD.PwrBoard.render(last);

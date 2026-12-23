@@ -68,7 +68,7 @@
     var GLOW = env.uid('vlvGlow');
 
     var boreRect, streakEl, ballRotG, channelEl;
-    var portEls = {}, neckRefs = [];
+    var portEls = {}, legs = RD.BoardH.valveFlow(env.StdPipe, K), runG = h('g', null);   // runG: the steam through the bore
 
     var defs = h('defs', null,
       h('filter', { id: GLOW, x: '-60%', y: '-60%', width: '220%', height: '220%' }, [h('feGaussianBlur', { stdDeviation: '6' })]));
@@ -119,40 +119,33 @@
     var svg = h('svg', {
       viewBox: '41 41 58 58',
       style: { width: '100%', height: '100%', display: 'block', overflow: 'visible' }
-    }, defs, connG, body, bolts, channelEl, walls, ballbg, ballRotG, portEls.a, portEls.b, hit, hoverring);
+    }, defs, connG, body, bolts, channelEl, walls, ballbg, ballRotG, runG, portEls.a, portEls.b, hit, hoverring);
 
     // Stubs are rebuilt only on scale change (so the dash animation never restarts);
     // fluid recolor + flow show/hide are cheap in-place mutations via colorizeConns.
     function rebuildConns() {
       var sc = scale || 1, kP = 1 / sc;
       connG.setAttribute('transform', 'scale(' + kP.toFixed(4) + ')');
-      while (connG.firstChild) connG.removeChild(connG.firstChild);
-      neckRefs.length = 0;
+      runG.setAttribute('transform', 'scale(' + kP.toFixed(4) + ')');
+      RD.BoardH.clear(connG); RD.BoardH.clear(runG);
+      function P(r) { return [(cx + r) * sc, cy * sc]; }
       [-1, 1].forEach(function (s) {
         var pg = K.pipe({ x1: (cx + s * Rc) * sc, y1: cy * sc, x2: (cx + s * R) * sc, y2: cy * sc, d: sizeD, fluid: { bore: '#000000', flow: '#ffffff' }, flow: true, dir: s * flowDir > 0 ? 1 : -1 });
-        neckRefs.push({ bore: pg.childNodes[1], flow: pg.childNodes[2] });
+        legs.neck(s < 0 ? 'a' : 'b', pg, P(s * R), P(s * Rc));
         connG.appendChild(pg);
         connG.appendChild(K.flange({ x: (cx + s * R) * sc, y: cy * sc, angle: 0, d: sizeD }));
       });
-      colorizeConns();
-    }
-
-    function colorizeConns() {
-      var fl = st.fl;
-      if (!fl) return;
-      neckRefs.forEach(function (r) {
-        r.bore.setAttribute('stroke', fl.bore);
-        r.flow.setAttribute('stroke', fl.flow);
-        r.flow.style.display = st.wet ? '' : 'none';
-        if (st.speed > 0) K.setFlowSpeed(r.flow, st.speed, false, st.sys);   // runs with the pipe bolted to it
-      });
+      var run = K.flowLine({ x1: P(-Rc)[0], y1: P(-Rc)[1], x2: P(Rc)[0], y2: P(Rc)[1], d: sizeD, fluid: { bore: '#000000', flow: '#000000' }, dir: flowDir });
+      runG.appendChild(run);
+      legs.bore(run, P(-Rc), P(Rc), sizeD);
+      legs.seat();
     }
 
     var applied = {};
     function applyState(force) {
       var openFrac = Math.max(0, Math.min(1, st.openFrac));
-      if (!force && applied.openFrac === openFrac && applied.contents === st.contents && applied.temp === st.temp && applied.flow === st.flow && applied.disabled === st.disabled) return;
-      applied.openFrac = openFrac; applied.contents = st.contents; applied.temp = st.temp; applied.flow = st.flow; applied.disabled = st.disabled;
+      if (!force && applied.openFrac === openFrac && applied.contents === st.contents && applied.temp === st.temp && applied.flow === st.flow && applied.speed === st.speed && applied.disabled === st.disabled) return;
+      applied.openFrac = openFrac; applied.contents = st.contents; applied.temp = st.temp; applied.flow = st.flow; applied.speed = st.speed; applied.disabled = st.disabled;
 
       // disabled drops the pointer affordance (cursor + hover ring via pointer-events)
       var canClick = clickable && !st.disabled;
@@ -182,7 +175,7 @@
       // `fl.flow` is the DARKER of the pair since #350 item 20 inverted the convention, and it is
       // exactly what the adjoining pipe's dashes use, so a dash crosses the valve unchanged.
       streakEl.setAttribute('stroke', fl.flow);
-      streakEl.style.display = wet ? '' : 'none';
+      streakEl.style.display = wet && st.contents !== 'steam' ? '' : 'none';
 
       // ports — data-active gates downstream pipe animation on open AND non-empty
       // (source only checked empty; the board rule adds openFrac > 0)
@@ -195,7 +188,7 @@
         portEls[id].setAttribute('data-active', active);
       });
 
-      colorizeConns();
+      legs.update({ bore: fl.bore, flow: fl.flow, phase: st.contents || 'water', temp: st.temp, speed: st.speed, sys: st.sys, rev: false, moving: true, still: 0 }, wet);
     }
 
     rebuildConns();
@@ -212,7 +205,6 @@
       if (props.temp != null && !(Math.abs(props.temp - st.temp) < 0.5)) st.temp = props.temp;   // not on noise
       if (props.speed > 0 && props.speed !== st.speed) {
         st.speed = props.speed; st.sys = props.sys;
-        neckRefs.forEach(function (r) { K.setFlowSpeed(r.flow, st.speed, false, st.sys); });
       }
       if (props.flow != null) st.flow = !!props.flow;
       if (props.disabled != null) st.disabled = !!props.disabled;
@@ -223,6 +215,6 @@
       if (unwatch) { unwatch(); unwatch = null; }
     }
 
-    return { el: svg, update: update, destroy: destroy };
+    return { el: svg, update: update, destroy: destroy, joinPipe: legs.joinPipe, paintLeg: legs.paintLeg, legEls: legs.legEls };
   }
 })();
