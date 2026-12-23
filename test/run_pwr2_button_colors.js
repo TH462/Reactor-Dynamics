@@ -194,7 +194,8 @@ function suite() {
     var c = [r[1], (r[1] + r[2]) / 2, r[2]].map(function (x) { return course(made(function () { return parked(r[3], r[0], x); }), r[4]); });
     ck(r[4] + ' with ' + r[0] + ' parked on its threshold, noise and all: one change at most', c.every(function (x) { return x.split('>').length <= 2; }), c.join('  '));
     var past = {}, back = {}, d = r[1] - r[2]; past[r[0]] = r[1] + d; back[r[0]] = r[2] - d;
-    ck('...and it does change across it: ' + r[5] + ' past, ' + r[6] + ' back', at(edit(r[3], past, null, function (q) { q.alarms = []; }), r[4]) === r[5] && at(edit(r[3], back, null, function (q) { q.alarms = []; }), r[4]) === r[6]);
+    var p1 = edit(r[3], past, null, function (q) { q.alarms = []; }), p2 = edit(r[3], back, null, function (q) { q.alarms = []; });   // both made whatever the answers: fixtures are kept by order
+    ck('...and it does change across it: ' + r[5] + ' past, ' + r[6] + ' back', at(p1, r[4]) === r[5] && at(p2, r[4]) === r[6]);
   });
   return rec;
 }

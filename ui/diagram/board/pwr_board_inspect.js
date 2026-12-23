@@ -1248,7 +1248,8 @@
     imsgt8to27x: 'imsgupfprkp',         // its surround
     imsgurhunn9: 'imrsgch20pv',         // "PORV" caption beside the relief-line temperature
     bdSafetyLbl: 'bdSafetyStatus',      // "SAFETY" caption of the safety status word
-    bdCtmtLbl: 'bdCtmtPress',           // "CTMT" caption of the containment pressure (#100)
+    bdCtmtLbl: 'bdCtmtPress', bdCtmtCard: 'bdCtmtPress',   // the CONTAINMENT card is its one reading (#100)
+    bdTrefLbl: 'bdTrefDev',             // "ΔREF" caption over the reading (#818)
     bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
     bdWaterTempLbl: 'ims3v42jghn',     // "WATER TEMP" caption over the condenser water temperature box
     bdLoadRateLbl: 'bdLoadRate',        // "RATE" caption of the turbine card's RATE box (#959)

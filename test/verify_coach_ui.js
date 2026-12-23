@@ -160,7 +160,7 @@ function ck(name, ok, detail) {
   ck('the refusal toast covers neither the level/pressure/temperature tiles nor the scanner bar',
      tz.shown && tz.tilesFound === 4 && !tz.overTile && !tz.overScanner,
      'tiles found ' + tz.tilesFound + ', over a tile ' + tz.overTile + ', over the scanner ' + tz.overScanner);
-  var dref = await page.evaluate(function () { var e = document.querySelector('[data-item="bdTrefDev"]'); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; });
+  var dref = await page.evaluate(function () { var e = document.querySelector('[data-item="bdTrefDev"]'), l = document.querySelector('[data-item="bdTrefLbl"]'); return e && l ? (l.textContent + ' ' + e.textContent).replace(/\s+/g, ' ').trim() : null; });
   ck('the Tavg minus Tref readout reads to a tenth of a degree (the amber band starts at 1.4 degF)', !!dref && /ΔREF [+-]?\d+\.\d\b/.test(dref), dref);
   ck('no page errors', errs.length === 0, errs.join(' | '));
 
