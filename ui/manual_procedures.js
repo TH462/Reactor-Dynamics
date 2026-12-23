@@ -5653,10 +5653,12 @@
            * '(observe)', so `stepHlLabels`' fallback produces no press target at all. */
           hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure', 'Pressurizer Level'] },
         { text: 'Connect RHR to the reactor water so it can cool the plant.',
-        why: 'ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi. HX SPLIT is the share of the flow that goes through the heat exchanger, so it now sets how fast the plant cools. 7 % is a gentle start.',
+        why: 'ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi. HX SPLIT is the share of the flow that goes through the heat exchanger, so it now sets how fast the plant cools. It may read 100 %, so you turn it down before you connect RHR. 7 % is a gentle start.',
           aim: 'From here until the plant is cold, RHR carries the heat out.',
           control: 'Residual Heat Removal (RHR)', target: 'ALIGN lit on the RHR card; HX SPLIT 7 %',
-          cmd: { action: 'set_rhr', active: true }, hold: 60,
+          cmd: { action: 'set_rhr_hx', pct: 7 }, hold: 60,
+          /* THE SPLIT FIRST, THEN ALIGN (2026-12-23, manual review): MEASURED seed 7, ALIGN pressed with the split still at 100 % took the coolant
+           * from 341 to 314 degF in about 2 minutes and to 280 in 5, and letdown shut on low level. */
           /* HX SPLIT IS GRADED NOW (#739, 2026-09-13), AND #739's OWN REASON FOR IT WAS WRONG.
            * The issue argued the check is not vacuous because `pwr2_engine.js:707` initialises
            * `hx_fraction = 0`. That line is inside `if (ic.cold)` and this leg starts from
@@ -5671,16 +5673,16 @@
            * throttled there ticks the box. `rhr_hx_fraction` is a FRACTION on the wire and 7 %
            * on the card; tol 0.02 is +/- 2 points. */
           wait_speed: 1, speed_text: true,
-          accs: [{ p: 'rhr_valve_open', op: '>', v: 0,
+          accs: [{ p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02,
+                   hl: ['RHR — HX Split'],
+                   ask: 'Type 7 into HX SPLIT on the RHR card and press Enter.',
+                   label: 'HX SPLIT at 7 %' },
+                 { cmd: { action: 'set_rhr', active: true },
+                   p: 'rhr_valve_open', op: '>', v: 0,
                    hl: ['RHR — Align'], hl_watch: ['Primary Pressure'],
                    ask: 'Press ALIGN on the RHR card.',
-                   label: 'ALIGN lit on the RHR card' },
-                 { cmd: { action: 'set_rhr_hx', pct: 7 },
-                   p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02,
-                   hl: ['RHR — HX Split'],
-                   ask: 'Type 7 into HX SPLIT and press Enter.',
-                   label: 'HX SPLIT at 7 %' }],
-          hl: ['RHR — Align', 'RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Primary Pressure'] },
+                   label: 'ALIGN lit on the RHR card' }],
+          hl: ['RHR — HX Split', 'RHR — Align'], hl_watch: ['Residual Heat Removal (RHR)', 'Primary Pressure'] },
         /* ⚠ THE SPRAY STAYS ON HERE. THIS STEP USED TO SHUT IT AND THAT WAS THE #729 BLOCKER
          * (owner playtest #724 item 19, 2026-09-12: "the RHR put itself into ISOLOATE and now i
          * cant complete this step ... I cant put RHR into ALIGN. THIS IS A BLOCKER.").
