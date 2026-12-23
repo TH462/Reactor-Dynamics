@@ -915,7 +915,7 @@ In order: **first-order lag → noise → range clipping → active failure**.
 
 Noise is **not** simple white noise. It is a correlated random walk with a configurable correlation time, so readings *wander* rather than jumping the full width of their band between samples — and it **tapers with signal**, so a secured pump's flow indication sits at a still zero instead of hunting around it.
 
-> **NOTE — where damping lives.** Measurement noise (the sensor wobbles, the process is steady) stays uncorrelated in the plant model, and the calm look of the board comes from the **indicator's own damping**, which is a display property. Process noise — where the thing genuinely is moving, as narrow-range SG level genuinely does — is correlated in the plant, because a controller really does see it. Damping *that* at the indicator would be lying about the plant.
+> **NOTE — where damping lives.** Measurement noise (the sensor wobbles, the process is steady) stays uncorrelated in the plant model, and the calm look of the board comes from the **indicator's own damping**, which is a display property. That damping is heavy while a reading is steady and light as soon as it really moves, so a steady number holds still and a moving one keeps up; steam generator level keeps a light fixed damping, because its wobble is boiling, not the sensor. The board, the strip chart's number rows and the Indications tab show the damped number. Alarms, trips and walkthrough checks use the undamped one. Process noise — where the thing genuinely is moving, as narrow-range SG level genuinely does — is correlated in the plant, because a controller really does see it. Damping *that* at the indicator would be lying about the plant.
 
 ### 10.2 Derived indications inherit their inputs' faults
 

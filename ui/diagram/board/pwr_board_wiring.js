@@ -337,7 +337,8 @@
     var r = spec.range;
     return (r && isFinite(r[1] - r[0])) ? (r[1] - r[0]) * 0.002 : 0;
   }
-  var _damp = { t: null, vals: {}, gap: {}, snap: null, out: null };
+  function _dampNew() { return { t: null, vals: {}, gap: {}, snap: null, out: null }; }   // one shape for the live filter and readoutDeps' probe
+  var _damp = _dampNew();
   /* tile id -> its reading function, perturbed by readoutDeps like a VALUES formatter. Declared up here because
    * tile() is first called while the VALUES table builds, long before its own definition site runs. */
   var TILE_READ = {};
@@ -2746,7 +2747,7 @@
       return c;
     }
     function txt(f, c) {
-      _damp = { t: null, vals: {}, snap: null, out: null }; _hyst = _shallow(saveH); _band = _shallow(saveB);
+      _damp = _dampNew(); _hyst = _shallow(saveH); _band = _shallow(saveB);
       try { var o = f(c); return o == null ? '' : (typeof o === 'object' ? o.text + '|' + o.unit : String(o)); }
       catch (e) { return '!'; }
     }
