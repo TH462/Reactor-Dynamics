@@ -59,8 +59,10 @@
     TANKS_EMPTYING: I('accumulators_discharging'), ACC_OPEN: I('accum_valve_open'), TURBINE_TRIP: I('turbine_tripped'), SCRAMMED: I('rps_scrammed'),
     RHR_ALIGN: I('rhr_valve_open'), GOVERNOR: I('governor_valve'),
     HEATER_AUTO: C('heater_auto'), HEATER_ON: function (s) { var a = C('heater_auto')(s), d = C('heater_demand_pct')(s); return a == null ? null : a > 0 || d > 0 ? 1 : 0; },   // OFF is dark
-    /* the cold plant starts with its heaters holding at 8.9 % by hand, against the pressurizer's own heat loss: that is no mistake */
-    HEATER_HIGH: function (s) { var a = C('heater_auto')(s), d = C('heater_demand_pct')(s); return a == null ? null : a > 0 || d > 15 ? 1 : 0; },
+    /* the cold plant starts with its heaters holding at 8.9 % by hand, against the pressurizer's own heat loss: that is no mistake.
+     * MEASURED 2026-12-23, one hand setting held from step 1 to 330 degF, seeds 42 and 7: up to 12.5 % the relief valve stayed shut (12 % peaked at 408 psi); 13 % opened it
+     * after 3 plant-hours, 15 % after 141 plant-minutes, 20 % after 78, 40 % after 26. */
+    HEATER_HIGH: function (s) { var a = C('heater_auto')(s), d = C('heater_demand_pct')(s); return a == null ? null : a > 0 || d > 12.5 ? 1 : 0; },
     SPRAY_AUTO: C('spray_auto'), FEED_ASKED: C('feed_asked_pct'),
     LETDOWN_SHUT: function (s) { var o = C('letdown_open')(s), i = C('letdown_isolated')(s); return o == null ? null : o < 1 || i > 0 ? 1 : 0; },
     /* second readings, for a rule that must not trust one gauge: T-HOT and T-COLD on the diagram, and how far the water is from boiling by

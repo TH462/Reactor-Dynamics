@@ -277,13 +277,24 @@
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 15, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.', 600) }
   ];
   /* THE STEP-CARD SENTENCES THE RULES REPLACE *(OWNER, 2026-12-22: "Yes, remove the if this goes wrong text once the instructor can handle that")*.
-   * Hidden while the flag is on. Key: walkthrough, step, row letter. Value: which sentences of that note go, counted from 0; what stays tells the
-   * player how to do the step, what to expect or which limit to keep. */
+   * Hidden while the flag is on. Key: walkthrough and step. Value: how each sentence that goes begins, in the step's own note or in a row's; what stays tells the
+   * player how to do the step, what to expect or which limit to keep. A sentence that is reworded shows again, and run_instructor_rules_a says so. */
   RD.INSTRUCTOR_NOTES = {
-    'pwr_heatup-2a': [0], 'pwr_heatup-8b': [0, 1, 2], 'pwr_heatup-9': [2], 'pwr_heatup-14': [1],
-    'pwr_startup-8a': [3], 'pwr_startup-9b': [0], 'pwr_startup-11a': [1], 'pwr_startup-13a': [0, 1, 2, 3], 'pwr_startup-16b': [0],
-    'pwr_raise_power-2': [0, 1], 'pwr_raise_power-4a': [0], 'pwr_raise_power-4f': [2], 'pwr_raise_power-4i': [3], 'pwr_raise_power-5c': [0, 1],
-    'pwr_lower_power-2a': [1], 'pwr_lower_power-4a': [2], 'pwr_lower_power-5a': [3], 'pwr_lower_power-5d': [0, 1],
-    'pwr_cooldown-11': [1], 'pwr_cooldown-11b': [0, 1]
+    'pwr_heatup-2': ["If SCRAM reads SCRAMMED / PRESS TO"],
+    'pwr_heatup-8': ["If the heaters are on now, the", "Each opening slows the clock.", "It also fills the relief tank, until"],
+    'pwr_heatup-9': ["If you missed it, press OFF under"],
+    'pwr_heatup-14': ["If SOURCE RANGE rises or REACTOR POWER"],
+    'pwr_startup-8': ["If SOURCE RANGE passes 2.0e4, the rods"],
+    'pwr_startup-9': ["If you skip this, the reactor trips"],
+    'pwr_startup-11': ["If INTER RANGE settles lower, tap WITHDRAW"],
+    'pwr_startup-13': ["If REACTOR POWER reads above 5 %,", "Then tap INSERT 5 times in one", "This takes about 30 taps.", "If STEAM GENERATOR LEVEL stops rising for"],
+    'pwr_startup-16': ["If BLOCK is dark or the block"],
+    'pwr_raise_power-2': ["LATCH does not work while the cause", "The card names the cause."],
+    'pwr_raise_power-4': ["At low power, a faster rate cools", "If LETDOWN reads ISOLATED, press OPEN as"],
+    'pwr_raise_power-5': ["If LETDOWN reads ISOLATED, press OPEN as", "If letdown stays shut, the warming water"],
+    'pwr_lower_power-2': ["A faster RATE makes the steam dump"],
+    'pwr_lower_power-4': ["At 5 MW/min the coolant gets hot"],
+    'pwr_lower_power-5': ["If it gets hotter than that, the", "If COOLDOWN RATE reads below −30 °F/hr", "The water keeps cooling until you withdraw"],
+    'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,", "If you shut the spray before this,", "If OFF is already lit under SPRAY,"]
   };
 })();

@@ -4488,13 +4488,11 @@
     if (h || insOk.step !== ckb.step_index || now - insOk.at > 8000) { insOk.html = ''; return h; }
     return insOk.html;
   }
-  /* the notes the rules replace are not drawn while the flag is on (RD.INSTRUCTOR_NOTES: which sentences go) */
-  function insNote(pr, i, j, text) {
-    if (!text || !RD.INSTRUCTOR_NOTES || !flagOn('instructor_rules')) return text;
-    var n = 0, st = pr.steps[i];
-    for (var k = 0; j != null && k < j; k++) if (!st.accs[k].cont) n++;
-    var gone = RD.INSTRUCTOR_NOTES[pr.id + '-' + (i + 1) + (j == null ? '' : String.fromCharCode(97 + n))];
-    return gone ? text.split(/(?<=[.!?])\s+/).filter(function (x, k) { return gone.indexOf(k) < 0; }).join(' ') : text;
+  /* the note sentences the rules replace are not drawn while the flag is on (RD.INSTRUCTOR_NOTES: how each one begins). No lookbehind: older iPhones cannot parse it. */
+  function insNote(pr, i, text) {
+    var gone = text && flagOn('instructor_rules') && (RD.INSTRUCTOR_NOTES || {})[pr.id + '-' + (i + 1)];
+    return !gone ? text : (text.match(/[^.!?]*(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g) || []).filter(function (x) {
+      return !gone.some(function (g) { return x.indexOf(g) === 0; }); }).join('').trim();
   }
   function insSync() { if (service) service.handleCommand({ action: 'set_instructor_rules', on: !!(RD.Flags && RD.Flags.on('instructor_rules')) }); }
   function renderInstructorInner(s) {
@@ -6845,7 +6843,7 @@
              * treatment, not two" idiom `ckl-crit-wait` already uses for the ask text, so a
              * substep the sequencer has not reached yet reads as coming, quietly, rather than
              * being hidden outright (#756's principle) or needing a second waiting-state style. */
-            var subNote = (!en.cont && en.note) ? mesc(insNote(pr, i, pr.steps[i].accs.indexOf(en), en.note)) : '';
+            var subNote = (!en.cont && en.note) ? mesc(insNote(pr, i, en.note)) : '';
             /* `speed_text` carries its OWN trailing punctuation (same trust as `wait_hint`'s
              * authored string, above) — only the bare-rung fallback gets one appended here, so an
              * authored sentence is never printed with a mechanically doubled full stop. */
@@ -7119,7 +7117,7 @@
         h += '</div>';
       }
       var det = '';
-      var stNoteR = cklRouteField(st, ck, 'note'), stHintR = cklRouteField(st, ck, 'wait_hint');   // route-true (#670)
+      var stNoteR = insNote(pr, i, cklRouteField(st, ck, 'note')), stHintR = cklRouteField(st, ck, 'wait_hint');   // route-true (#670)
       if (stNoteR) det += '<div class="ckl-sub muted ckl-step-note">' + mesc(stNoteR) + '</div>';
       if (stHintR && !waitLineShown) {
         det += '<div class="ckl-sub ckl-wait">⏩ ' + mesc(stHintR === true

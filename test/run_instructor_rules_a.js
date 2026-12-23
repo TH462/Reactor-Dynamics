@@ -6,7 +6,9 @@
  *   W  THE WAITING PLAYER: the same player, but nothing is touched for 20 plant-minutes before each press and each Continue (WAIT_SHORT: the presses where the
  *      plant is moving and the card allows no such wait, each with its reason). Any message is a failure. Being slow is not a mistake.
  *   C  MISTAKES: the same player, one scripted slip. While the slip stands nobody acts, so the plant runs on; the rule must speak
- *      within `within_s` of the slip (or of `ref`, the instant the plant first meets the rule's own condition). Then `press` is followed
+ *      within `within_s` of the slip (or of `ref`, the instant the plant first meets the rule's own condition;
+ *      ref 'drift': the instant the gauge's own error alone passes the rule's limit. The readings are noisy: on a slow drift one sample touches the limit up to a plant-minute
+ *      before the error is there, and each dip rightly restarts the hold. MEASURED 2026-12-23, 4 drifts, seeds 42, 7, 3, 11: 97 to 137 s after the first touch, 79 to 103 s after the error). Then `press` is followed
  *      literally and nothing else is touched: no other player is at the board. When the message goes away the plant is left ALONE for
  *      `idle_min` plant-minutes (15): the message must not return, the reactor must not trip, and `good` (the state the advice promises,
  *      written here and not taken from the rule) must hold. Only then does the routes player take over, and the walkthrough must finish.
@@ -18,6 +20,8 @@
  *   E  the sentence and the command say the same thing: every order in `next` is parsed and compared with `press`.
  *   D  the checks above bite: a broken rule or evaluator must turn them red.
  *
+ * The evaluator is asked once per plant-second, as the simulator asks it. Until 2026-12-23 it was asked on every tick: the tank flow flickers on and off as it starts, so an unbroken
+ * 3 s of it took 291 to 299 s there and takes 15 to 103 s at the shipped cadence. A `blocked` or `refused` answer counts as a refusal, as in the simulator.
  * Layer: full stack (service + engine + control + instructor), no browser. B, C and D run run_walkthrough_routes.js --job with
  * WR_TAP pointing at this file. NOT COVERED: the screen, the wording, and any mistake not listed in CASES.
  *   node test/run_instructor_rules_a.js [--case=<id>,...] [--part=C] [--seed=N] [--jobs=N]   (--case: filtered, forced non-zero)
@@ -33,6 +37,8 @@ function g(r, op, v) { return { r: r, op: op, v: v }; }
 var CASES = [
   { rule: 'heatup.scram_latched', leg: 'pwr_heatup', at: 2, slip: [{ action: 'scram' }], within_s: 60, good: [g('SHUTDOWN_ROD', '>', 614), g('SCRAMMED', '<', 1)] },
   { rule: 'heatup.heaters_early', leg: 'pwr_heatup', at: 8, slip: [{ action: 'set_heater', auto: true }], within_s: 60, good: [g('PRESSURE', '<', 425)] },
+  { id: 'heaters_13_by_hand', rule: 'heatup.heaters_early', leg: 'pwr_heatup', at: 1, slip: [{ action: 'set_heater', power_pct: 13 }], within_s: 60, good: [g('PRESSURE', '<', 425)] },   // the lowest whole number that opens the relief valve
+  { id: 'heaters_12_by_hand', rule: null, leg: 'pwr_heatup', at: 1, slip: [{ action: 'set_heater', power_pct: 12 }], gauge: 15 },
   { rule: 'heatup.heater_not_auto', leg: 'pwr_heatup', at: 10, slip: [{ action: 'set_heater', power_pct: 0 }], within_s: 120, good: [g('SUBCOOLING', '>', 20), g('PRESSURE', '>', 665)] },
   { rule: 'heatup.boiling', leg: 'pwr_heatup', at: 8, slip: [], cond: { r: 'TAVG', v: 325 }, ignore: ['heatup.heater_not_auto'], within_s: 90, ref: true, good: [g('SUBCOOLING', '>', 20)] },
   { rule: 'heatup.tanks_locked_out', leg: 'pwr_heatup', at: 10, slip: [{ action: 'close_accumulator_valve' }], within_s: 60, ref: true, good: [g('ACC_OPEN', '>', 0), g('PRESSURE', '>', 1500)], full: true },
@@ -59,7 +65,7 @@ var CASES = [
    * its own 13a number, which takes the feed out of AUTO again: that is what tripped the critic's run an hour later. It needs the later messages too. */
   { rule: 'startup.feed_isolated', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 10 }], deaf_until: g('SG_LEVEL', '<', 30), within_s: 4000, idle_min: 30, bound_s: 14400, follow_on: true, good: [g('SG_LEVEL', '>', 55), g('SG_LEVEL', '<', 75), g('FEED_ISOLATED', '<', 1)] },
   /* a high level trips the turbine too: LATCH, LOAD, and in step 17 both blocks again */
-  { rule: 'startup.turbine_tripped', leg: 'pwr_startup', at: 15, row: 1, slip: [{ action: 'set_feed_pump_speed', pct: 20 }], ignore: ['startup.feed_not_in_auto'], follow_all: true, within_s: 1200, ref: false, bound_s: 7200, good: [g('OUTPUT', '>', 7.5), g('SG_LEVEL', '<', 75)] },
+  { rule: 'startup.turbine_tripped', leg: 'pwr_startup', at: 15, row: 1, slip: [{ action: 'set_feed_pump_speed', pct: 20 }], ignore: ['startup.feed_not_in_auto'], follow_all: true, refused: 1, within_s: 1200, ref: false, bound_s: 7200, good: [g('OUTPUT', '>', 7.5), g('SG_LEVEL', '<', 75)] },   // the first RESTORE comes before the level permits it: the message says to repeat it
   { rule: 'startup.blocks_released', leg: 'pwr_startup', at: 17, slip: [{ action: 'set_feed_pump_speed', pct: 20 }], ignore: ['startup.feed_not_in_auto'], follow_all: true, within_s: 1500, bound_s: 7200, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
   { rule: 'startup.letdown_isolated', leg: 'pwr_startup', at: 15, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
   { id: 'feed_late_step_12', rule: 'startup.feed_too_late', leg: 'pwr_startup', at: 12, row: 2, slip: [], within_s: 90, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34)] },
@@ -122,16 +128,16 @@ var CASES = [
   { rule: 'lower.average_gauge_wrong', leg: 'pwr_lower_power', at: 3, row: 0, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
   { id: 'thot_stuck_low', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('thot', 'stuck', 285)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
   { id: 'tcold_stuck_high', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tcold', 'stuck', 295)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
-  { id: 'thot_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('thot', 'drift', -0.02)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
-  { id: 'tcold_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tcold', 'drift', 0.02)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
-  { id: 'tavg_drift_up', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', 0.01)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tavg' },
-  { id: 'tavg_drift_down', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', -0.01)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tavg' },
+  { id: 'thot_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('thot', 'drift', -0.02)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'thot' },
+  { id: 'tcold_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tcold', 'drift', 0.02)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tcold' },
+  { id: 'tavg_drift_up', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', 0.01)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tavg' },
+  { id: 'tavg_drift_down', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', -0.01)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tavg' },
   { id: 'low_tcold_stuck_high', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 4, row: 0, slip: [FAIL('tcold', 'stuck', 295)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
   { id: 'low_thot_stuck_low', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 4, row: 0, slip: [FAIL('thot', 'stuck', 275)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
-  { id: 'low_thot_drift', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('thot', 'drift', -0.02)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
-  { id: 'low_tcold_drift', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('tcold', 'drift', 0.02)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
-  { id: 'low_tavg_drift_down', rule: 'lower.average_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', -0.01)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tavg' },
-  { id: 'low_tavg_drift_up', rule: 'lower.average_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', 0.01)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tavg' },
+  { id: 'low_thot_drift', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('thot', 'drift', -0.02)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'thot' },
+  { id: 'low_tcold_drift', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('tcold', 'drift', 0.02)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tcold' },
+  { id: 'low_tavg_drift_down', rule: 'lower.average_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', -0.01)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tavg' },
+  { id: 'low_tavg_drift_up', rule: 'lower.average_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', 0.01)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tavg' },
   { id: 'sg_press_stuck', rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }, FAIL('steam_pressure', 'stuck', 7.17)], ignore: ['lower.rate_too_fast_low_load'], within_s: 60, gauge: 20, doubt: true, undo: 'steam_pressure' },
   { id: 'subcooling_dead', rule: null, leg: 'pwr_heatup', at: 10, slip: [FAIL('subcooling_margin', 'dead')], gauge: 30, undo: 'subcooling_margin' },
   { id: 'vacuum_lost', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }], within_s: 1800, ref: true, gauge: 60, doubt: true, refused: 1, no_finish: 'the turbine cannot run without vacuum' },
@@ -223,7 +229,7 @@ function sayVsPress(n) {
 if (process.env.WR_TAP === __filename && require.main !== module) {
   var CASE = CASES.filter(function (c) { return c.id === process.env.IR_CASE; })[0] || null;
   var rep = { waits: [], skipped: [], waited_min: 0, said: [], spoke_s: null, cleared_min: null, back: 0, doubts: [], good: null, orders: 0, followed: [], stuck: null, tripped: false, before: null, end: null };
-  var E, RULES, st, slipped = false, busy = false, lastOut = null, refused = {};
+  var E, RULES, st, slipped = false, busy = false, lastOut = null, refused = {}, seen = null;
   var boot = function () {
     require(path.join(ROOT, 'layers', 'instructor_rules.js')); require(path.join(ROOT, 'scenarios', 'pwr_instructor_rules.js'));
     E = globalThis.RD.InstructorRules; RULES = globalThis.RD.INSTRUCTOR_RULES;
@@ -238,7 +244,8 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
     if (!c || c.complete) return { m: null, step: 0, rows: [] };
     var ctx = { leg: leg, step: c.idx + 1, rows: (c.accsState || []).map(function (x) { return !!(x && x.met); }), t: s.metadata.sim_time, refused: refused };
     if (CASE && CASE.deaf_until && !rep.heard) { var dv = E.read(s, CASE.deaf_until.r); if (dv == null || !slipped || !(CASE.deaf_until.op === '<' ? dv < CASE.deaf_until.v : dv > CASE.deaf_until.v)) return { m: null, step: ctx.step, rows: ctx.rows }; rep.heard = true; }
-    var o = E.step(RULES, st, s, ctx); st = o.state;
+    if (seen && ctx.t >= seen.t && ctx.t - seen.t < 1 - 1e-6) return { m: seen.m, step: ctx.step, rows: ctx.rows };   // once per plant-second, as layers/instructor_layer.js asks (RULE_EVERY_S)
+    var o = E.step(RULES, st, s, ctx); st = o.state; seen = { t: ctx.t, m: o.message };
     if (o.message && o.message.doubt && rep.doubts.indexOf(o.message.id) < 0) rep.doubts.push(o.message.id);
     if (o.message && o.message.id !== lastOut && !rep.repaired) rep.said.push({ id: o.message.id, step: ctx.step, t: Math.round(ctx.t) });
     lastOut = o.message && o.message.id;
@@ -276,7 +283,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
     /* away: the slip is made, and the player goes on with the walkthrough without noticing until the rule speaks (or presses "Leave it" until a step) */
     if (CASE.away && !slipped && hit()) { slipped = true; riding = true; CASE.slip.forEach(function (c) { svc.handleCommand(c); }); rep.t_slip = s.metadata.sim_time; return s; }
     if (riding) {
-      if (CASE.leave_until && o.m && o.step < CASE.leave_until) { st = E.leave(RULES, st, o.m.id, { leg: leg, step: o.step, t: s.metadata.sim_time }); rep.left = (rep.left || 0) + 1; return s; }
+      if (CASE.leave_until && o.m && o.step < CASE.leave_until) { st = E.leave(RULES, st, o.m.id, { leg: leg, step: o.step, t: s.metadata.sim_time }); seen = null; rep.left = (rep.left || 0) + 1; return s; }
       if (!(o.m && o.m.id === CASE.rule)) return s;
       riding = false; rep.step_spoke = o.step;
     } else if (slipped && CASE.follow_on && o.m) {   // the routes player finishes the leg, and still does what the Instructor says
@@ -292,7 +299,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
     var send = function (c) { var x = JSON.parse(JSON.stringify(c));
       if (x.to != null) { x.steps = x.to - E.read(s, 'ROD_POSITION'); delete x.to; }
       if (x.pct && x.pct.from) x.pct = Math.max(0, Math.min(100, Math.round(E.read(s, x.pct.from)) + x.pct.add));
-      var no = null; try { var a = svc.handleCommand(x); if (a && a.type === 'error') no = a.message; } catch (e) { no = e.message || e; }
+      var no = null; try { var a = svc.handleCommand(x); if (a && /^(refused|blocked|error)$/.test(a.type)) no = a.message || a.code || a.type; } catch (e) { no = e.message || e; }
       if (no) { refused[x.action] = s.metadata.sim_time; rep.refused = (rep.refused || 0) + 1; }
       if (no) rep.followed.push('REFUSED ' + x.action + ': ' + String(no).slice(0, 80)); };
     var full = function () { var a = s.true_state.accumulator_volume_pct; return a == null || a >= 99.5; };   // the test's yardstick only
@@ -307,7 +314,9 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       if (second && (second.when ? E.read(s, second.when.r) > second.when.v : t - t0 >= second.wait_s)) { second.slip.forEach(send); second = null; quietAt = null; }
       o = look(s, svc, leg);
       if (process.env.IR_TRACE && t - tr >= +process.env.IR_TRACE) { tr = t; (rep.trace = rep.trace || []).push([+((t - t0) / 60).toFixed(1), o.m && o.m.id + '/' + o.m.next_index, snap()]); }
-      if (CASE.ref === 'level_flat') {   // the plant's own level, the test's yardstick only: moved under 0.8 points in 180 s
+      if (CASE.ref === 'drift') {   // degC/s on one of the two loop gauges moves their middle half as far as on the average gauge
+        if (refAt == null && Math.abs(CASE.slip[0].value) * (CASE.slip[0].instrument_id === 'tavg' ? 1.8 : 0.9) * (t - t0) >= rule.when[0].v) refAt = t;
+      } else if (CASE.ref === 'level_flat') {   // the plant's own level, the test's yardstick only: moved under 0.8 points in 180 s
         var lv = s.true_state.sg_level_pct; ring.push([t, lv]); while (ring.length > 2 && t - ring[1][0] >= 180) ring.shift();
         if (refAt == null && t - ring[0][0] >= 180 && Math.abs(lv - ring[0][1]) < 0.8) refAt = t;
       } else if (rule && refAt == null && rule.when.every(function (p) { var v = p.r ? E.read(s, p.r) : null; return p.op === 'refused' || p.op === 'flat' || p.op === 'rose' || p.op === 'fell' || (v != null && (p.op === '<' ? v < p.v : v > p.v)); })) refAt = t;
@@ -414,6 +423,11 @@ function unit() {
   check('every advice that repeats knows when to stop', rp.length === 0, rp.join(' '));
   [['no INSERT', 'startup.power_too_high_for_feed', [{ action: 'set_feed_pump_speed', pct: 10 }]], ['1 step for 5', 'lower.still_cooling', [ROD(1)]], ['scram', 'lower.sg_pressure_high', [{ action: 'scram' }]]].forEach(function (b) {
     var r = RULES.filter(function (x) { return x.id === b[1]; })[0]; check('broken: ' + b[1] + ' pressing "' + b[0] + '" is noticed by the sentence check', !!sayVsPress(Object.assign({}, r.next[0], { press: b[2] }))); });
+  globalThis.RD.MANUAL_PROCEDURES || require(path.join(ROOT, 'ui', 'manual_procedures.js'));
+  var pool = {}, lost = []; (function walk(o) { if (!o || typeof o !== 'object') return; if (o.id && o.steps) pool[o.id] = o; else Object.keys(o).forEach(function (k) { walk(o[k]); }); })(globalThis.RD.MANUAL_PROCEDURES);
+  Object.keys(globalThis.RD.INSTRUCTOR_NOTES).forEach(function (k) { var m = /^(.*)-(\d+)$/.exec(k), s = pool[m[1]].steps[m[2] - 1], said = [s.note].concat((s.accs || []).map(function (a) { return a.note; })).filter(Boolean).join(' ').split(/(?<=[.!?])\s+/);
+    globalThis.RD.INSTRUCTOR_NOTES[k].forEach(function (g0) { if (!said.some(function (x) { return x.indexOf(g0) === 0; })) lost.push(k + ' "' + g0 + '"'); }); });
+  check('every card sentence the rules replace is still on its card', lost.length === 0, lost.join(' | '));
   var un = RULES.filter(function (r) { return !CASES.some(function (c) { return c.rule === r.id; }); }).map(function (r) { return r.id; });
   check('every rule has a mistake case', un.length === 0, un.join(' ') || RULES.length + ' rules');
 }

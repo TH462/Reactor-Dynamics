@@ -14,6 +14,8 @@ The watchdog is a set of **invisible checks attached to walkthrough steps**. Eac
 2. **Says what is wrong, which step set it up, and how to fix it**, in the instructor comment panel, in both registers.
 3. **Offers the way back.** The way back is either the control to press now, or one button that rewinds to the start of the step that set the condition up.
 
+**With the preview flag `instructor_rules` on (2026-12-23), the Instructor's rules use this message slot.** A rule names the checks it takes over (`watch` in `scenarios/pwr_instructor_rules.js`); those stay silent in the rule's steps. A rule, unlike the watchdog, may pause the step.
+
 It **never grades**. It does not tick, untick or block any row or Continue. Grading stays where it is (`acc`, `accs`, `overtaken`, holds). The watchdog only explains, and offers the rewind.
 
 ## 2. What it is not
