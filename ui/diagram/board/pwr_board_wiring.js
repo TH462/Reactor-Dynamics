@@ -783,7 +783,7 @@
     var o = {};
     o.hot = band('hot', i.tavg, FIT_F(350), FIT_F(345));          // Mode 3 at 350 F (176.7 C), 5 F deadband
     o.cold = !o.hot && band('cold', i.tavg, FIT_F(200), FIT_F(205));   // Mode 5 at 200 F (93.3 C)
-    o.atPower = i.rps_scrammed !== true && band('atPower', i.power_range, 5, 4);   // Mode 1 above 5 %
+    o.atPower = i.rps_scrammed !== true && band('atPower', i.power_range, 5, 3);   // Mode 1 above 5 %
     /* safety injection called for: its latch, or a reading past its actuation setpoint with that signal not blocked. The
      * latch alone is not enough: STOP resets it, so with pressure still low the call would vanish on the press. */
     o.loPress = band('loPress', i.primary_pressure, (E.si_lo_pzr_press_psia || 1715) / psi, ((E.si_lo_pzr_press_psia || 1715) + 50) / psi);
@@ -791,10 +791,16 @@
     o.siCalled = c.si_actuated === true || alarmIn(s, 'ctmt_press_hi') || (!blocks.si_trip && !o.cold && (o.loPress || o.loSteam));
     o.siHeld = c.si_rearm_blocked === true;
     o.sgLoLo = alarmIn(s, 'sg_level_lolo') || band('sgLoLo', i.sg_level, 17, 20);
-    o.afwCalled = c.afas_actuated === true;
+    /* aux feed called for: its latch, or a start signal still standing after STOP has reset the latch (pwr2_protection.js:
+     * safety injection starts it, and so does losing main feed, which the SG FEED card already reads as NO FLOW) */
+    o.afwCalled = c.afas_actuated === true || o.siCalled || (o.hot && feedNoFlow(s));
     var rp = ((R && R.RHR && R.RHR.permissive_open_psig) || 425) + 14.7;
     o.aboveRhr = band('aboveRhr', i.primary_pressure, (rp + 10) / psi, rp / psi);
-    o.pzrLow = alarmIn(s, 'pzr_level_low') || alarmIn(s, 'pzr_level_cutoff') || alarmIn(s, 'pzr_level_lolo');
+    /* the low alarms, held 4 points past their setpoints (20 below program; 17 %): the alarm alone came, went and came again
+     * inside 4 s on a falling level, and CHARGING OFF went red, yellow, red with it (MEASURED; the reading's noise is 2.4 points) */
+    o.lvlDev = band('lvlDev', i.pzr_level_dev, -20, -16);
+    o.lvlLow = band('lvlLow', i.pzr_level, 17, 21);
+    o.pzrLow = o.lvlDev || o.lvlLow || alarmIn(s, 'pzr_level_low') || alarmIn(s, 'pzr_level_cutoff') || alarmIn(s, 'pzr_level_lolo');
     o.ltdnCut = c.letdown_isolated === true;
     return o;
   }
