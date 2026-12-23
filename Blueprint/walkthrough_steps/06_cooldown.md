@@ -28,7 +28,7 @@
 
 Suggested time warp: 600×.
 
-Note: Do not start cooling until BORON CHEM reads 880 ppm.
+Note: Do not start cooling until BORON CHEM reads 880 ppm. If the reactor was running earlier today, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.
 
 Background
 
@@ -220,33 +220,49 @@ The spray stays on. The metal of the pressurizer is still hot, so it keeps boili
 
 Suggested time warp: 1×.
 
-()11b. Wait for SUBCOOLING MARGIN to fall to 47 °F. To shut the spray on time you need 10× or slower. With Auto warp ticked, the walkthrough sets the speed.
+()11b. Wait for SUBCOOLING MARGIN to fall to 47 °F, with the spray still on. You shut the spray next.
 
 Suggested time warp: 60×. At 600× the margin can fall 10 °F between two looks at the gauge.
 
-Note: If you shut the spray even 5 °F early, at 50 °F, pressure rises back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.
+Note: If you shut the spray before this, pressure rises back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.
 
-()11c. When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card. Press it before the margin gets down to 40 °F.
+()11c. When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.
 
 Suggested time warp: 10× while you wait to shut the spray.
 
-Note: Below 40 °F, water boils at the top of the reactor vessel: PRESSURIZER LEVEL jumps up, then drops when you press OFF.
+Note: Do not wait long. Below 40 °F, water boils at the top of the reactor vessel: PRESSURIZER LEVEL jumps up, then drops when you press OFF.
 
-()11d. Wait for AVG COOLANT TEMPERATURE to read below 199 °F.
+()11d. Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 300 °F.
 
-Suggested time warp: 600×.
+Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
+
+Note: Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 5. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change.
+
+()11e. If PRIMARY PRESSURE reads 200 psi or more, press MANUAL under SPRAY and wait for it to read below 200 psi.
+
+Suggested time warp: 10× while the spray runs.
+
+Note: The metal of the pressurizer is still hot, so pressure climbs while the spray is off. Lowering it now keeps it under the RHR limit until the plant is cold.
+
+()11f. Press OFF under SPRAY, if it is not already lit.
+
+Suggested time warp: 1×.
+
+()11g. Hold COOLDOWN RATE between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.
+
+Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
 
 Note: SUBCOOLING MARGIN rises back to the top of its scale, 149 °F, as the water cools.
 
-Suggested time warp: 600×.
+Suggested time warp: 60×.
 
-Note: Keep COOLDOWN RATE under 100 °F per hour (it reads negative). If the Cooldown Rate High alarm lights, lower HX SPLIT.
+Note: COOLDOWN RATE reads negative while the plant cools. If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.
 
 Background
 
-At 11 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then falls. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit. At 12 % the tile reaches about 100 °F per hour and can set off the alarm, while the water cools about 91 °F in its worst hour. At 16 % it reads about 120 °F per hour, and the water cools more than 100 °F in an hour. A higher HX SPLIT cools the plant faster and shrinks SUBCOOLING MARGIN faster.
+A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.
 
-[HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Tavg (steady)]
+[HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off, Pressurizer Spray — Manual (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Primary Pressure, Tavg (steady)]
 
 
 12. Check the spray is shut now that the plant is cold.
@@ -280,7 +296,7 @@ With the spray shut, pressure rises about 1 psi a plant-minute. The heaters are 
 
 Suggested time warp: 1×.
 
-Note: PRIMARY PRESSURE reads about 330 to 415 psi. It rises about 1 psi a plant-minute, goes no higher than about 415 psi, then falls again. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION can still read 627. Mode 5 depends on coolant temperature and boron, not rod position. Step 14 inserts the bank for the next heatup.
+Note: PRIMARY PRESSURE reads about 330 to 415 psi. It rises about 1 psi a plant-minute, goes no higher than about 415 psi, then falls again. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION reads 0 if you came here from the shutdown walkthrough and 627 if you started from this one. Either is fine, because Mode 5 depends on coolant temperature and boron, not rod position.
 
 Background
 
@@ -778,3 +794,7 @@ MEASURED (route runner, seeds 42 / 7):
 ### Concise pass — 2026-10-02 (#819)
 
 2026-10-02 (#819): concise pass, owner directive 2026-10-01 ("we dont need to hide the background. we just need to clean up the steps and subtext to be more streamlined and concise."). Words/step 171 -> 121 (2737 -> 1942 over 16 steps; step line through Background, HIGHLIGHTED lines excluded). No predicate, target, band, hold, command, highlight or step/substep count changed; the pool is brought down word for word (script compare). develop text carried in (#818 package G): 11a HX SPLIT 8 %; Background "At 8 % ... about two and a half hours", 9 % about 95 °F per hour; 11b note keeps "Low Subcooling Margin comes in at 20 °F" (the step's predicts_alarms names it). 11b note keeps "If OFF is already lit under SPRAY": the route gate fires its spray_off_at_entry recovery only when the card says so (if_text), and the draft's "If OFF is lit" stranded that route at step 11.
+
+### Step 11 steered by COOLDOWN RATE — 2026-12-22 (AGENT-DRAFTED, chained layman pass S-1 to S-5)
+
+A plant that starts at Shutdown Part 1 brings 2.9 MW of decay heat to step 11; the cooldown's own start brings 0.03 MW. HX SPLIT 11 % removes 2.3 MW at 340 °F, so the old card stranded on the first (339.9 °F, 528 psia after 466 plant-minutes) and worked on the second. 11d and 11g now steer HX SPLIT by COOLDOWN RATE; 11e and 11f are a second spell of spray, without which the cold overpressure relief lifts 8 to 15 times. MEASURED, seed 42: from Part 1 the split goes 11 to 46 %, 152 plant-minutes, tile peak −86 °F/hr, worst hour 74 °F, 329 psia at the end, no relief lift; own start 11 then 16 %, 118 plant-minutes, tile −94, worst hour 86 °F, 339 psia. Gate: `run_walkthrough_routes` route `chain:down` (part E).

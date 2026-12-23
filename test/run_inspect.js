@@ -404,6 +404,10 @@ test('shell inline tier', function (ck) {
   });
   var bad = cites.filter(function (id) { return !docs[id]; });
   ck('shell citations resolve', bad.length === 0, bad.join(', '));
+  // app.js links to these before the manual is loaded (#935), when it cannot look them up.
+  var asked = (read('ui/app.js').match(/manualDoc\('([^']+)'\)/g) || []).map(function (m) { return m.split("'")[1]; });
+  var gone = asked.filter(function (id) { return !docs[id]; });
+  ck('chapters app.js links to are in the pack', asked.length > 0 && gone.length === 0, asked.length + ' asked for; missing ' + gone.join(', '));
 });
 
 // ============================================================ app.js wiring

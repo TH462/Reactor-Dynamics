@@ -714,9 +714,9 @@
         // ---------------------------------------------------------------- primary coolant
         { id: 'tavg',     instr: 'tavg', grp: 'Primary coolant', label: 'Tavg',     c: '#b07830', get: function (i) { return i.tavg; }, tru: function (t) { return t.tavg_c; }, range: [270, 330], minSpan: 1, dHi: 335, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         // #818: the Tavg program (Tref, off turbine load) and indicated Tavg's deviation from it —
-        // the number manual rod control is about, shown as ΔREF on the ROD CONTROL card.
+        // the number manual rod control is about, shown as ΔREF beside the rod drives.
         { id: 'tref',     instr: 'tref', grp: 'Primary coolant', label: 'Tref (Tavg program)', c: '#8a7a50', hint: 'the average coolant temperature the plant is programmed to hold at the present turbine load', get: function (i) { return i.tref; }, tru: function (t) { return t.tref_c; }, range: [270, 330], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
-        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the ROD CONTROL card shows it as ΔREF', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
+        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the board shows it as ΔREF, beside the rod drives', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
         { id: 'thot',     instr: 'thot', grp: 'Primary coolant', label: 'Hot Leg',  c: '#c0563e', get: function (i) { return i.thot; }, tru: function (t) { return t.thot_c; }, range: [270, 335], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'tcold',    instr: 'tcold', grp: 'Primary coolant', label: 'Cold Leg', c: '#4a86c0', get: function (i) { return i.tcold; }, tru: function (t) { return t.tcold_c; }, range: [260, 320], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         // Loop ΔT. INSTRUMENTED (both legs are), so it keeps a `get` — and #315 is
@@ -1616,6 +1616,7 @@
   // Does the packed manual for the active plant carry this document? Only the PWR
   // manual set is written, so the citation link has to be conditional.
   function manualDoc(id) {
+    if (!RD.MANUAL_MD) return ui.plant === 'pwr';   // not loaded yet (#935): run_inspect proves the ids asked for here are in the pack
     var mm = (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant];
     return !!(mm && (mm.docs || []).some(function (d) { return d.id === id; }));
   }
@@ -2364,9 +2365,16 @@
   // formatter, so a value can never disagree with its trace. Reads the side the row IS: the
   // channel for an instrument, the demand for a commanded position, truth only when the
   // series has nothing else (the RBMK/BWR list-everything case).
+  /* The instruments as the PWR board DRAWS them (its display smoothing), so a number here moves and reads as the board's does (owner,
+   * 2026-12-22). The chart's lines keep the raw channel and their own centred average. The filter walks one snapshot at a time:
+   * only the live one is asked for, any other (a rewind preview) reads raw. */
+  function drawnInstruments(snap) {
+    var D = RD.PwrBoardDriver;
+    return (ui.plant === 'pwr' && snap === latest && D && D.dampedInstruments) ? D.dampedInstruments(snap) : snap.instruments;
+  }
   function seriesLive(s, snap) {
     try {
-      if (s.get && snap.instruments) return s.fmt(s.get(snap.instruments));
+      if (s.get && snap.instruments) return s.fmt(s.get(drawnInstruments(snap)));
       if (s.ctl && snap.control_state) return s.fmt(s.ctl(snap.control_state, setpointsOf(snap)));
       if (s.tru && snap.true_state) return s.fmt(s.tru(snap.true_state));
     } catch (e) { /* a channel this plant does not publish */ }
@@ -2767,6 +2775,7 @@
      * second later, with 105 board animations running. The push was right and a stale
      * snapshot was overwriting it. */
     if (s && s.metadata && service) s.metadata.running = !!service.running;
+    if (RD.Sound) RD.Sound.update(s);   // after the restamp: a held plant is quiet
     if (s && s.metadata) dropChartFuture(s.metadata.sim_time);   // before drainFine: the service's own buffer restarts clean
     drainFine();
     // Perf sampling (ui/perf.js). The service measured its own physics loop and left it on
@@ -3710,6 +3719,7 @@
       var shown = Math.abs(ratio - 1) <= 0.02 ? req
         : (_shownRate && _shownReq === req && Math.abs(ach / _shownRate - 1) <= 0.03 ? _shownRate : ach);
       _shownRate = shown; _shownReq = req;
+      if (shown > req) shown = req;   // never faster than the speed set: the tab says the same number
       _badgeRate = shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown);
       text = 'actual ' + _badgeRate.toLocaleString() + '×';
     }
@@ -5572,6 +5582,10 @@
      * clock. Without this the stopped clock dropped the latch below (`idle`), and the first broadcast
      * after the beat re-applied the step's rung over a speed the player had since chosen. */
     if (pausedFor('beat')) return;
+    /* A REWIND STARTS THE STEP OVER, SO A SPEED PRESSED BEFORE IT NO LONGER COUNTS (2026-12-22, chained layman S-3): `over` is keyed on
+     * step, row and rung, which come back the same, so a 600× pressed on cooldown 11 before a Rewind held the clock at 10× after it. */
+    if (cklAuto.t != null && service.simTime < cklAuto.t - 1e-6) { cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }
+    cklAuto.t = service.simTime;
     var a = cklActiveStep(s);
     var want = cklStepSpeed(s, a);
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;
@@ -6242,6 +6256,9 @@
    * player watching SOURCE RANGE sit on 7.0e2 saw a dark row and no reason. This prints the count
    * the runtime is keeping (`prog`, InstructorLayer.holdProgress: plant-seconds off the grader's own
    * bag) and says so when it starts again. Unmet rows only; a met row has nothing left to count. */
+  function cklRecapHtml(t) {
+    return t ? '<div class="ckl-complete"><div class="m-note' + (t.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(t) + '</div></div>' : '';
+  }
   /* A ROW'S ACTION LINE. `ask_1m` (pwr_startup 10a, layman chain pass 2 S-3, 2026-10-15) is the ask with the
    * 1/M stop written in as a number: drawn when the runtime has a prediction for the row (`pred_1m`, never
    * re-derived here), with {stop} = prediction minus the row's `reach_1m` margin rounded down and {pred} = the
@@ -6582,6 +6599,10 @@
     if (ck.complete) h += ck.outcome_verified === false
       ? '<div class="ckl-complete-head ckl-complete-warn">⚠ Walkthrough complete, but the board does not match this leg\'s expected finish. Read the board.</div>'
       : '<div class="ckl-complete-head">✓ Walkthrough complete</div>';
+    /* THE CLOSING MESSAGE FOLLOWS THE HEAD LINE, above the kept last step (layman 2026-12-22: it was under the fold on all six legs). A leg
+     * with `ideas` keeps its list and recap below the step: they are too long to go over it. */
+    var recapTop = !!(ck.complete && ck.outcome_verified !== false && !(pr.ideas && pr.ideas.length));
+    if (recapTop) h += cklRecapHtml(cklRouteField(pr, ck, 'outcome'));
     for (var i = 0; i < pr.steps.length; i++) {
       var st = pr.steps[i];
       var done = !!(ck.steps_done && ck.steps_done[i]);
@@ -7141,7 +7162,7 @@
       var outTxt = cklRouteField(pr, ck, 'outcome');   // the recap of the route this run took (#670)
       /* the recap; titled by `.ckl-complete-head` above the kept step (#825 S-3). On a failed guard the recap's claim is
        * withheld here and the warning is the head line's (critic L-4). */
-      if (outTxt && outcomeOk) h += '<div class="ckl-complete"><div class="m-note' + (outTxt.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(outTxt) + '</div></div>';   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
+      if (outcomeOk && !recapTop) h += cklRecapHtml(outTxt);   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
       /* the scroll cue for the recap itself: the one on the kept step's pinned row scrolls away with the step (layman pass 2026-12-10, S-7) */
       h += rateHtml(ck.procedure_id, 'walkthrough', legName(ui.engineKey, pr) || pr.title || ck.procedure_id);   // "Was this clear?" (2026-12-15)
       h += '<div class="ckl-end-cue" aria-hidden="true">▾ scroll for more</div>';
@@ -8703,7 +8724,7 @@
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
   var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
-                  pwr_shutdown: 5, pwr_cooldown: 15, pwr_tmi2_meltdown: 15 };
+                  pwr_shutdown: 5, pwr_cooldown: 15 };
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
   function legName(engKey, pr) {
@@ -8819,9 +8840,7 @@
       { title: 'At Power', note: 'Hold the plant steady, by hand and in AUTO.',
         ids: ['pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
-        ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] },
-      { title: 'Incidents', note: 'Real events, replayed on this plant.',
-        ids: ['pwr_tmi2_meltdown'] }
+        ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }
     ] : [];
     function row(x) {
       var part = legPart(msel.engine, x.id), isNext = x.id === nextId;
@@ -10169,7 +10188,9 @@
       // A demoted 'both' channel keeps BOTH figures. It is the same pinned channel in a
       // different rendering, so dropping the second side here would silently answer the
       // player's comparison with one number the moment the stack ran out of lanes.
-      numRows.push({ ser: ser, val: seriesVal(ser, last, sideSolid(sd)),
+      var nv = seriesVal(ser, last, sideSolid(sd));
+      if (nv != null && ser.get && sideSolid(sd) !== 'phys' && latest && latest.instruments) { var dv = ser.get(drawnInstruments(latest)); if (dv != null && isFinite(dv)) nv = dv; }
+      numRows.push({ ser: ser, val: nv,
                      dval: dsd ? seriesVal(ser, last, dsd) : null, hot: seriesAlarmed(ser) });
     });
     // Rewind-pick mode: mark every checkpoint inside the window as a jump target. FULL
@@ -10760,7 +10781,8 @@
   }
   /* The speed, as it is: the number the badge beside the speed buttons last wrote, so the page never gives two (2026-12-22). */
   function warpRateText(rate) {
-    return _shownReq === rate && _badgeRate !== rate ? 'Running at ' + _badgeRate.toLocaleString() + '× (' + rate + '× asked)' : rate + '×';
+    /* a clock a little ABOVE the request is the measurement's own scatter: "6× (5× asked)" read as a fault (layman 2026-12-22) */
+    return _shownReq === rate && _badgeRate < rate ? 'Running at ' + _badgeRate.toLocaleString() + '× (' + rate + '× asked)' : rate + '×';
   }
   function syncWarpFrame(snap) {
     if (!service || !$('warpTab')) return;
@@ -11917,8 +11939,8 @@
       txt($('fbAttachSum'),
         'Attached: a record of this session — ' + hms(ro.t) +   // plain words: "PWR2 session" read as jargon to a layman (playtest 2026-12-15)
         ' of plant readings (' + ro.samples + ' samples), ' + ro.events + ' alarm/plant events, ' +
-        ro.commands + ' commands you issued, and an end-of-session snapshot. Nothing about you ' +
-        'or your device. Untick it to send just your message.');
+        ro.commands + ' commands you issued, and an end-of-session snapshot. It also holds your browser ' +
+        'version and some details of your computer, such as screen size and graphics chip. Untick it to send just your message.');
     }
     openModal('feedbackOverlay');
     /* PUT THE CARET IN THE BOX (#605, owner playtest 2026-09-02: "Cant type into feed back
@@ -12395,6 +12417,9 @@
        * choosing a rate. */
       cklAuto.over = cklAutoKey(latest);
       if (lessonOn()) RD.LessonView.playerSpeed();
+      /* ...and the latch goes with it (layman 2026-12-22, cooldown 1). A speed pressed during the "Speeding up to" warning left the latch on
+       * the step's 1× key; the met step asks for that same key, read as already done, and the clock stayed at 600×. */
+      cklAuto.key = null;
       cmd({ action: 'set_speed', value: +b.getAttribute('data-speed') });
     });
     $('warpStay').addEventListener('click', function () {
@@ -12911,14 +12936,19 @@
     // About docs (#259) — Settings → Disclaimer / License / Changelog. Content is
     // packed into RD.SITE_DOCS so the portable single-file build has them offline.
     (function initSiteDocs() {
+      var SITE_DOC_TITLES = { disclaimer: 'Disclaimer', license: 'License', changelog: 'Changelog' };   // shown while the file loads
       function openSiteDoc(id) {
-        var docs = (RD && RD.SITE_DOCS) || {};
-        var d = docs[id];
-        if (!d) return;
-        $('docTitle').textContent = d.title || id;
-        $('docBody').innerHTML = d.html || '';
-        $('docBody').scrollTop = 0;
+        if (RD.SITE_DOCS && !RD.SITE_DOCS[id]) return;
+        drawSiteDoc(id, false);
         openModal('docOverlay');
+      }
+      function drawSiteDoc(id, failed) {
+        var d = (RD.SITE_DOCS || {})[id], name = SITE_DOC_TITLES[id] || id;
+        $('docTitle').textContent = (d && d.title) || name;
+        $('docBody').scrollTop = 0;
+        if (d) { $('docBody').innerHTML = d.html || ''; return; }
+        lateNote($('docBody'), 'the ' + name.toLowerCase(), failed, function () { drawSiteDoc(id, false); });
+        if (!failed) lateLoad('SITE_DOCS', function (ok) { drawSiteDoc(id, !ok || !RD.SITE_DOCS[id]); });   // answered in the order asked, so the last page asked for is the one left on screen
       }
       function closeSiteDoc() { closeModal('docOverlay'); }
       var settingsPane = $('settingsOverlay');    // Settings is a modal now (#439)
@@ -13495,6 +13525,10 @@
     if (docId) ui.manualSection = docId;
     openManual();
     if (!sec) return;
+    if (!RD.MANUAL_MD) { manualGoSec = sec; return; }   // renderManualMd goes there when the file is in
+    scrollManualTo(sec);
+  }
+  function scrollManualTo(sec) {
     var content = $('manualContent'); if (!content) return;
     // ANCHOR FIRST (#443): md_render now emits `id="s7-3"` from the section number, which
     // is the stable part — the number is what the manual's own cross-references, the
@@ -13925,8 +13959,44 @@
    * time it opened the manual on ?engine=pwr2. The two call sites had disagreed since the
    * pwr2 card landed; the one with the fallback was right. */
   function mdManual() { return (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant]; }
-  function openManual() { if (!mdManual() && !manualProfile()) { showToast('Manual data not loaded.', 'error'); return; } $('manualOverlay').hidden = false; renderManual(); }
-  function closeManual() { $('manualOverlay').hidden = true; }
+  function openManual() {
+    if (RD.MANUAL_MD && !mdManual() && !manualProfile()) { showToast('Manual data not loaded.', 'error'); return; }
+    manualGoSec = null; manualFailed = false;   // opening it again tries again
+    $('manualOverlay').hidden = false; renderManual();
+  }
+  function closeManual() { $('manualOverlay').hidden = true; manualGoSec = null; }
+
+  /* LATE FILES (#935): the packed manual and the About pages are 0.9 MB most players never open, so shell.html only
+   * names them (link rel="late-script") and the first reader loads the file. A script tag and not a fetch, because
+   * fetch does not work from file://. In the offline build both are inline, so RD[name] is there from the start and
+   * nothing below runs. One tag per file however many ask; a failed tag is removed, so the next ask tries again. A
+   * connection that hangs says nothing, so after LATE_MS the reader gets Retry; if the first tag comes in later, it still counts. */
+  var lateWait = {}, lateHung = {}, LATE_MS = 20000;   // RD name -> who is waiting for the tag now on its way; how often it hung
+  function lateLoad(name, done) {
+    if (RD[name]) { done(true); return; }
+    if (lateWait[name]) { lateWait[name].push(done); return; }
+    var link = document.querySelector('link[data-late="' + name + '"]');
+    if (!link) { done(false); return; }
+    var mine = lateWait[name] = [done], s = document.createElement('script');
+    var end = function () {   // a sign-in page sent in place of the file still fires onload: ask for the data itself
+      clearTimeout(limit); s.remove();
+      if (!RD[name] && lateWait[name] !== mine) return;   // given up on already, and a newer tag is on its way
+      var w = lateWait[name] || []; delete lateWait[name];
+      w.forEach(function (f) { f(!!RD[name]); });
+    };
+    var limit = setTimeout(function () { lateHung[name] = (lateHung[name] || 0) + 1; end(); }, LATE_MS);
+    s.onload = s.onerror = end;
+    s.src = link.getAttribute('href');     // carries the build stamp on the site
+    if (lateHung[name]) s.src += (s.src.indexOf('?') < 0 ? '?' : '&') + 'again=' + lateHung[name];   // the same address would join the request that hangs (MEASURED, Chromium)
+    document.body.appendChild(s);
+  }
+  function lateNote(box, what, failed, retry) {
+    box.innerHTML = failed
+      ? '<p role="alert">Could not load ' + what + '. Check your internet connection, then press Retry.</p><button class="btn" type="button" data-late-retry>Retry</button>'
+      : '<p role="status">Loading ' + what + '…</p>';
+    if (failed) box.querySelector('[data-late-retry]').addEventListener('click', retry);
+  }
+  var manualFailed = false, manualLoading = false, manualGoSec = null;   // manualGoSec: the section a link asked for before the file was in
 
   /* THE MANUAL IN ITS OWN TAB *(OWNER, 2026-12-11: "Add an option to the manual to open it in a new tab.")*.
    * Every chapter on one page, so the browser's Find searches the whole set, opened at the chapter on
@@ -13970,9 +14040,16 @@
     // render the real operator documents; the generated RD.MANUAL reference is
     // the fallback for plants that don't have one yet (RBMK / BWR).
     if (mdManual()) { renderManualMd(mdManual()); return; }
-    if (document.readyState !== 'complete') {   // manual_md.js loads async
-      $('manualContent').innerHTML = '<p>Loading the manual…</p>';
-      window.addEventListener('load', function () { if (!$('manualOverlay').hidden) renderManual(); }, { once: true });
+    if (!RD.MANUAL_MD) {
+      $('manualTab').hidden = true; $('manualNav').innerHTML = '';
+      lateNote($('manualContent'), 'the manual', manualFailed, function () { manualFailed = false; renderManual(); });
+      if (!manualFailed && !manualLoading) {
+        manualLoading = true;
+        lateLoad('MANUAL_MD', function (ok) {
+          manualLoading = false; manualFailed = !ok;
+          if (!$('manualOverlay').hidden) renderManual();
+        });
+      }
       return;
     }
     $('manualTab').hidden = true;   // the generated reference has no chapters to open
@@ -14016,6 +14093,7 @@
     }
     $('manualContent').innerHTML = h;
     $('manualContent').scrollTop = 0;
+    if (manualGoSec) { var go = manualGoSec; manualGoSec = null; scrollManualTo(go); }
   }
 
   // shared procedure step + card renderers (single integrated voice, rich steps)

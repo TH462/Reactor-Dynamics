@@ -29,6 +29,31 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-a (lane/findings: the two beginner playthroughs, re-measured)
+
+- **Raise power 4f is slow because the dilution runs against the rule.** One tap a degree a plant-minute meets a boron drift worth 3 to 4 steps a plant-minute, so
+  ΔREF can sit at +2 to +5 °F until the dilution ends. MEASURED, a literal reader, seeds 42/7/1/123, taps every 60/65/75/90 s, 64 runs: 8.6–29.2 plant-min. If the
+  first pass through zero holds 120 s it is 9–17; if not, about 27–29. Five other rules (cap 4, half gain, wait while it returns, +2 or +3 INSERT) were no better.
+- **Trap: `cklAuto.over` without clearing `cklAuto.key`.** A step that opens at 1× latches a 1× key; a player's press during the two-second warning left that latch
+  standing, the met step asked for the same key and nothing dropped the clock. `verify_warp_frame` holds it (injection `askpress`).
+- **Trap: a wait row ahead of the step's own `cmd` idles at 1× unless the step says `wait_first`** (raise 4b, startup 16a). The card still prints the faster rung.
+- **A pacing change moves the sampling phase, so seed-dependent injections go blind.** `raise_4_sgph_unnamed` 4242 → 23, `raise_5_caution_unnamed` 42 → 5,
+  `lower_3_ppl_unnamed` 7 → 13. MEASURED on the typical route: Steam Generator Pressure High lights on 2 of 35 seeds
+  (23, 26; the critic's own seeds add 4, 15, 16), Pressurizer Level Below Program on 1 of 10 (5; the critic adds 4, 24).
+- **A run from the menu plant is not the player's run.** Raise power 4f took 19.3–20.3 plant-min on 6 of 7 `chain:chain` seeds (critic), 9–17 from the menu plant.
+
+## Session log — 2026-12-22-develop-i (lane/cool11: Shutdown Part 3 step 11 on a plant with decay heat)
+
+- **The walkthrough's number was wrong, not the RHR.** MEASURED full stack, seed 42, heat balance at step 11 (HX SPLIT 11 %, MW): from Part 1, core 2.89 → 2.30 over
+  7.3 plant-h, RHR 2.31, steam generator still taking 0.6 → 0; stranded at 339.9 °F (171.1 °C), 528 psia (3.64 MPa). Own start: core 0.03, RHR 2.07 at 306 °F (152 °C).
+  RHR fully open removes 20.9 MW at 340 °F; its 150.4 kW/K is the WTSM 5.1 (ML11223A219) design point and stays.
+- **The trap: a chain that reaches a leg is not the player's chain.** `chain:chain` goes cold → 100 % → cold in 16 plant-h and arrives at RHR cut-in with 0.28 MW
+  of decay heat (this tree's ladder fills only while the core runs), so it passed at 11 %. `chain:down` starts at the full-power equilibrium.
+- Steering, `chain:down`, raise 5 / lower 3 / every 10 plant-min: 11 → 46 %, 152 plant-min, tile peak −86 °F/hr, worst hour 74.4 °F, no relief lift. Seeds 7, 123 the same.
+  Wrong readers: every 5 min −85; raise by 10, −110 with the alarm, worst hour 87.8 °F, completes; read every 30 min, 200 plant-min, 3 relief lifts at 412 psia, completes.
+- Without 11e/11f (spray under 200 psi at 300 °F) pressure reaches 415–419 psia (2.86–2.89 MPa) and the cold overpressure relief lifts 8 to 15 times.
+- Lingering after the leg, 20 plant-h: pressure peaks 384 psia from Part 1, 414 psia on its own start (one relief lift at 2.1 plant-h, as before).
+
 ## Session log — 2026-12-22-develop-h (lane/words2, #969: the first-time player's defects)
 
 - **Raise power 4's swing is the dilution, not the tap rule; fewer taps and longer waits make it worse.** MEASURED, typical route, seeds 42 / 7, ΔREF from the 15 MW row's opening to its tick, then the 30 MW stage:
@@ -38203,6 +38228,7 @@ fixed 2026-07-24 (dryout depletion). Report auto-writes to `Diagnostic/MELTDOWN_
 > depletion, fixed 2026-07-24) — the battery is now fully green with an empty XFAIL list.
 
 | **S12** | PWR | **TRAINING OVERHAUL WORKLIST (owner: Opus does this later; trainings need a major overhaul anyway).** Boron analyzer was UI-REMOVED 2026-07-23 (chemistry sampling is the teaching tool); training content still *narrates* the analyzer. Complete inventory of what to rework: **(a)** `scenarios/pwr_boron.js` beats at lines ~36 and ~47 — "the boron analyzer shows the number" / "watch the boron analyzer creeping down"; re-teach as dose-order + CHEM SAMPLE confirmation (the scenario's decision logic already gates on operator_action + settle, not the analyzer — text-only change); **(b)** `layers/instructor_layer.js` line ~45 maps `boron_ppm → boron_analyzer` for beat conditions — still FUNCTIONAL (instrument exists, just undisplayed) but consider re-keying teaching beats to `boron_sample` or true-state; **(c)** `ui/campaign_data.js` mission 7 (`pwr_boron`) teaches-line "boron vs rods: chemistry for the long game" — fine, but the mission should introduce the sampling ritual; **(d)** Manuals 04 PWR-N09 got minimal line-fixes only (steps now say "confirm with a chem sample") — the full procedure should teach the batch-dose + sample workflow properly; **(e)** any walkthrough/checklist prose that says "watch the boron ppm fall" live (checklists key on `boron_ppm` acceptance checks — functional, fine). UI restore path if ever wanted: `pwr_board_wiring.js` extraItems() splice + 'CHEM' relabel, `pwr_synoptic.js` B-row comment, `app.js` boron series comment, `pvDisplay:false` on the channel def — all one-line reverts, instrument untouched | Teaching-content debt, not a defect; the sim mechanics are already sample-first |
+| **S16** | UI | **Code no shipped walkthrough uses since the Three Mile Island walkthrough was removed (2026-12-22). KEEP IT: board dimming may be reused for the new lessons.** Step or leg fields read by `ui/app.js` and the instructor, authored nowhere in `ui/manual_procedures.js` (measured 2026-12-23): `scope` (board and alarm-panel dimming), `tag`, `step_kinds`, `ahead` / `ahead_label`, `beat_s` with its spotlight, `idea` / `idea_text` / `ideas`, `why_fold`, `story` / `story_year` / `clock` (the story clock), `inject_delay_s`, `act_pause_s` | Their browser gate, `test/verify_ckl_focus.js`, went with the walkthrough, so none of them has a browser check; the outline checks live on in `verify_ckl_live_row.js` O1-O5 | `git show d97c1876:test/verify_ckl_focus.js` | Reused with its check restored, or removed once the lessons are designed |
 
 ---
 

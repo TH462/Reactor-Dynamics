@@ -338,7 +338,7 @@ Suggested time warp: 10×.
 
 Note: AVG COOLANT TEMPERATURE falls to about 540 °F. This is normal. The next walkthrough warms it.
 
-()15c. AUTO on the STEAM DUMP card turns amber once the turbine is running. Press the amber AUTO to return it to normal: it turns green and its status reads TAVG.
+()15c. AUTO on the STEAM DUMP card turns yellow once the turbine is running. Press the yellow AUTO to return it to normal: it turns green and its status reads TAVG.
 
 Suggested time warp: 1×.
 

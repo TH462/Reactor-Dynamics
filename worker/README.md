@@ -126,10 +126,12 @@ than the CORS origin check the ingestion routes use. Views:
 
 | | |
 |---|---|
-| `/dashboard` | **Bug reports** — the R2 bundles, newest first, with a detail view per report and `&raw=1` for the JSON. `src/dashboard.js` |
+| `/dashboard` | **Dashboard** — the last seven full Eastern days against the seven before: played, came back, finished by part, top countries and referrers, the step people quit at, new feedback, whether data is arriving. `src/home.js`; walkthrough names in `src/names.js` |
+| `?view=reports` | **Bug reports** — the R2 bundles, newest first, with a detail view per report and `&raw=1` for the JSON. `src/dashboard.js` |
 | `?view=analytics` | **Analytics** — traffic + in-sim usage over an arbitrary `&from=&to=` range. Bars to 14 days, a DAILY LINE beyond. Carries **deep-link landings** (a returning-visitor proxy needing no identifier), a **pipeline-health** warning and a **throttle** warning, both of which render NOTHING when healthy. `src/analytics.js`, reading `src/stats.js` |
 | `?view=sessions` | **Sessions** — one row per session; click through to its ordered event trace. `src/sessions.js` |
 | `?view=usage` | **Feature usage** — what people do at the board, walkthrough funnels, session length. **Filters by RELEASE**, defaulting to the newest by most recent event (never by sorting the version string — `Alpha 1.7.10` sorts below `Alpha 1.7.9`). `src/usage.js` |
+| `?view=pending` | **Pending** — decisions waiting on the owner and reports on work not built yet (`&report=<id>`), with **Leave a note** boxes. Content is in R2 under `pending/` (the expiry rule is on `bundles/` only), uploaded from a folder outside the repo: `node tools/push_pending.js <folder> [--dry-run]` (format in that file's header). Notes are read with `env -u CLOUDFLARE_API_TOKEN node tools/read_pending_notes.js [--mark-read]`. `src/pending.js` |
 | `?view=features` | **Features** — what the live sim gates, and the control that changes it. `src/features.js` |
 
 **No secret goes in the URL.** The bookmark is the clean path; the address bar, browser

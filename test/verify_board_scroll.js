@@ -245,7 +245,7 @@ function sweepCaptions(args) {
   var tiles = document.querySelectorAll('.bd-tile');
   for (var t = 0; t < tiles.length; t++) {
     var tl = tiles[t];
-    if (!tl.style.background) continue;
+    if (!tl.style.background && !/\bbd-(card|cell)\b/.test(tl.className)) continue;   // 2026-12-22: the cards are painted by class now (pwr_board.css .bd-cards)
     var pw = parseFloat(tl.style.width), ph = parseFloat(tl.style.height);
     if (!(pw > 0) || !(ph > 0)) continue;
     panels.push({ left: parseFloat(tl.style.left), top: parseFloat(tl.style.top), width: pw, height: ph });
@@ -254,7 +254,8 @@ function sweepCaptions(args) {
   function checkBdText(el) {
     var cx = parseFloat(el.style.left), cy = parseFloat(el.style.top);
     var panel = findEnclosingPanel(cx, cy, panels);
-    var rightEdge = cx + el.offsetWidth;   // local, unscaled — offsetWidth is the shrink-to-fit tile's real content width
+    var rightEdge = cx + el.offsetWidth / (el.classList.contains('bd-mid') ? 2 : 1);   // a centred caption's left is its middle
+     // local, unscaled — offsetWidth is the shrink-to-fit tile's real content width
     if (!panel) return { hasPanel: false, over: 0 };
     var over = Math.max(0, rightEdge - (panel.left + panel.width));
     return { hasPanel: true, over: Math.round(over * 10) / 10, panelRight: panel.left + panel.width, rightEdge: rightEdge };
@@ -273,7 +274,9 @@ function sweepCaptions(args) {
     var er = el.getBoundingClientRect();
     if (er.width < 1 || er.height < 1) continue;
 
-    if (cs.whiteSpace === 'nowrap' || cs.whiteSpace === 'pre') {
+    /* a card caption is `pre` since 2026-12-22: it is still a caption, measured against its card below */
+    var isCap = !!(el.parentElement && el.parentElement.classList && el.parentElement.classList.contains('bd-text'));
+    if (!isCap && (cs.whiteSpace === 'nowrap' || cs.whiteSpace === 'pre')) {
       out.nowrapCount++;
       // clientWidth is SPEC-ZERO for an inline non-replaced element regardless of its real
       // rendered size (CSSOM View, "clientWidth ... return zero if ... element has no

@@ -34,39 +34,32 @@
 <body>
 
 <div class="dev-bar" role="status">
-  <strong>TEST BUILD</strong> &mdash; an unstable work in progress, not the released
-  simulator. Things here are half-finished on purpose. The stable version is at
-  <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
 </div>
 
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
-    <span class="brand-alpha" title="This is an early alpha build — a work in progress.">ALPHA</span>
+    <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
+    <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
     <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
-    <span class="brand-ver" id="brandVer" title="The release this build ships as — see the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
-      <a href="about.html">About</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="manuals/index.html">Manual</a>
       <a href="physics.html">Physics</a>
       <a href="roadmap.html">Roadmap</a>
-      <a href="manuals/index.html">Manual</a>
-      <a href="download.html">Download</a>
-      <a class="active" href="changelog.html">Changelog</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+      <a href="about.html">About</a>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page">
-  <h1>Changelog</h1>
-  <p class="lede">What has changed in the simulator, newest first.</p>
+<main class="doc">
+  <div class="doc-head">
+    <h1>Changelog</h1>
+    <p>What has changed in the simulator, newest first.</p>
+  </div>
+  <div class="body">
   <p class="log-note">Older releases are collapsed — click a version to open it.</p>
 
   <!-- ==================================================================
@@ -168,8 +161,8 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc28</span>
-      <time class="log-date mono" datetime="2026-12-22">22 December 2026</time>
+      <span class="log-ver mono">Alpha 1.11.3-rc30</span>
+      <time class="log-date mono" datetime="2026-12-23">23 December 2026</time>
     </summary>
     <ul>
       <li><span class="log-tag added">Added</span><strong>Walkthrough watchdog.</strong> If something an earlier step set up comes undone, the clock drops to 1× once and the instructor panel says which step, what is wrong and the fix; the control pulses. Where only going back helps, ⏪ Back to step N. Six checks across heat-up, cooldown and lower power.</li>
@@ -179,6 +172,13 @@
       <li><span class="log-tag changed">Changed</span><strong>Pumps have the outlet of a real centrifugal pump</strong>, leaving along the edge of the casing, with the flow drawn through both nozzles.</li>
       <li><span class="log-tag added">Added</span><strong>Cavitation bubbles.</strong> They show in the reactor coolant pump as its water nears boiling, before the alarm, and in the condensate pump when the hotwell is nearly empty.</li>
       <li><span class="log-tag changed">Changed</span><strong>Pipes show what is in them.</strong> Streaks in steam, bubbles that grow into pockets as water boils, and steam lying on top of the water when the flow is low. The coolant pump and the steam generator's bowl and U-tubes show it too.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Buttons and cards have a new look.</strong> A selected button is green when its setting fits the plant, white when it is off or isolated and that is right, yellow when it is unusual, and red when it is off and should not be.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The side panel, bottom strip and Main Menu have a cleaner look.</strong> The clock sits beside Play, the speed buttons are larger, the menu opens as a short list, and small text is easier to read.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Strip chart names stand on their values at the right.</strong> The ranges stay at the left.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The Three Mile Island walkthrough is removed.</strong> The accident is still under Main Menu, Scenarios.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Containment pressure has its own card</strong>, and ΔREF stands beside the rod drives.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The pressurizer's relief line and safety valve each have their own nozzle</strong>, and the atmospheric dump is one valve on top of the steam pipe.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Board numbers are steadier.</strong> They hold still when the plant is steady and follow quickly when it moves.</li>
       <li><span class="log-tag changed">Changed</span><strong>The water level shows behind the steam generator's readings.</strong></li>
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> Sets how fast LOAD walks, up and down: 1–200 MW/min, default 5.</li>
       <li><span class="log-tag added">Added</span><strong>Alarming numbers are boxed.</strong> While a limit alarm is in, the readings it watches turn amber (dashed box) or red (solid box) with a HI or LO tag.</li>
@@ -193,9 +193,14 @@
       <li><span class="log-tag changed">Changed</span><strong>STEAM PRESS is now SG PRESS</strong> on the steam dump card, the chart and the walkthroughs, matching the SG PRESS HI alarm.</li>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough and scenario steps ask for feedback in words.</strong> The 👍/👎 under each step is now "If you had issues with this step, leave feedback." The link opens the feedback form for that step.</li>
       <li><span class="log-tag changed">Changed</span><strong>Accumulators Still Lined Up alarms below 1600 psig</strong> (was 1000 psig), the Ginna value; manual chapters 04, 05, 06, 09 and 12 follow.</li>
-      <li><span class="log-tag changed">Changed</span><strong>The residual heat removal (RHR) heat exchanger is about a quarter smaller</strong>, sized to its sourced design point. Cooldown step 11 now sets HX SPLIT to 11 % (was 8 %) for the same cooling rate; old saves get the new exchanger.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The residual heat removal (RHR) heat exchanger is about a quarter smaller</strong>, sized to its sourced design point. In the cooldown walkthrough you now set HX SPLIT by watching COOLDOWN RATE; old saves get the new exchanger.</li>
       <li><span class="log-tag changed">Changed</span><strong>Warm cooling water costs output.</strong> At full power 85 °F (29.4 °C) water makes 94 MW, not 100; the reactor does not move. Walkthroughs start at 50 °F (10 °C).</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A notice in the side panel no longer pushes the walkthrough down.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Names and values on Indications are no longer cut off.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>The plant no longer freezes late in a large break.</strong> It could stop when power came back after fuel damage. Now emergency injection refills the vessel and cools the core.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The simulator starts with a smaller download.</strong> The manual loads when you first open it.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Primary pressure no longer drops in one jump after a steam line break.</strong> It could fall 84 to 134 psi (0.58 to 0.92 MPa) at once as injection filled the pressurizer.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Shutdown rods withdraw to 627 steps.</strong> One press used to stop them at 626, and the startup walkthrough waited for 627.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The overtemperature and overpower rod stop and turbine runback no longer fire on instrument noise.</strong> They need the margin inside the 3 % band for 2 seconds; the ROD STOP alarm lights with the stop itself.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min over a minute.</li>
       <li><span class="log-tag changed">Changed</span><strong>Lessons.</strong> The full-power lesson is gone from the Main Menu.</li>
@@ -253,6 +258,11 @@
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough notes corrected: hotwell alarm on cooldown, relief valve timings, Mode 5 with rods out, subcooling scale top, TRIP BLOCKS cue.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>A cold pressurizer reads 100 % only when it is full.</strong> It used to read full with about a tenth of the vessel still steam.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>When the clock drops to 1×, the reason always shows.</strong> On a slow computer the message could be skipped.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Shutdown Part 3 finishes after Parts 1 and 2.</strong> Step 11 now has you set HX SPLIT by COOLDOWN RATE; the fixed 11 % did not cool a plant that had just run at full power.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>After a Rewind, the walkthrough sets the time warp again.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough speed.</strong> The clock speeds up for the boron wait in Startup Part 3 step 4, and a speed pressed during the "Speeding up" message ends when the step is done.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Walkthrough text.</strong> Waiting times, expected alarms and board locations corrected; the closing message is at the top of the finished card.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The 1/M plot window</strong> no longer opens over the pause button.</li>
     </ul>
   </details>
 
@@ -953,31 +963,22 @@
     </ul>
   </details>
 
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>Reactor Dynamics is an educational simulation — not engineering
-    software, and no substitute for real operator training.</div>
-    <div style="margin-top: 8px;">Found a bug, or something that does not match
-    plant behavior? <a href="https://github.com/TH462/Reactor-Dynamics/issues"
-    rel="noopener">Open a GitHub issue</a> &mdash; public and tracked, and you can
-    read what is already known before you write. Anything else: <a
-    href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</div>
-    <div class="links">
-      <a href="about.html">About</a>
-      <a href="physics.html">Physics</a>
-      <a href="roadmap.html">Roadmap</a>
-      <a href="manuals/index.html">Manual</a>
-      <a href="changelog.html">Changelog</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="legal.html">Legal</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
-
 
 <script src="site/version.js"></script>
   <script src="site/release.js"></script>
