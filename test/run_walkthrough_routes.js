@@ -1141,12 +1141,14 @@ var MUTATIONS = [
   /* 2026-12-21 near-miss sweep: lower power 3's Pressurizer Pressure Low sentence. MEASURED first lit in step 3 on climb seeds 7, 1, 13
    * (seed 7: step 2's closest unlit approach 3.4 psi, then lit at 2150 psia in step 3); at seed 42 it lights in step 2 and stands.
    * Since 2026-12-23 (lane/findings) the climb seeds that light it first in step 3 are 13 and 5 (+1 s); 7, 42, 2, 3 and 123 light it in step 2. */
-  { id: 'lower_3_ppl_unnamed', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms', seed: 13,
-    why: 'lower power 3 naming another alarm in place of Pressurizer Pressure Low -- the alarm lights unnamed in step 3 on the climb chain at seed 13',
+  /* MOVED TO STEP 2, 2026-12-23 (#855): with the pressurizer losing heat the alarm lights first in step 2 on every climb seed ridden (1 2 3 5 7 11 13
+   * 20 21 26), and stands into step 3, so an unnamed step 3 lit nothing new. Same verdict, on the step that lights it. Was `lower_3_ppl_unnamed`. */
+  { id: 'lower_2_ppl_unnamed', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
+    why: 'lower power 2 naming another alarm in place of Pressurizer Pressure Low -- the alarm lights unnamed in step 2 on the climb chain',
     /* the sentence is SWAPPED, not deleted: `named_alarms` grades a raised warning only on a step with an "expected" note (a caution on
-     * any operating-leg step), so a bare deletion left step 3 ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
-    mutate: function (P) { var n = 0; P.steps[2].accs.forEach(function (e) { if (/Pressurizer Pressure Low/.test(e.note || '')) { e.note = e.note.replace(/ Pressurizer Pressure Low[^]*$/, ' Heatup Rate High can light as the water cools: expected.'); n++; } });
-      if (n !== 1) throw new Error('lower_3_ppl_unnamed: sentence not found'); } },
+     * any operating-leg step), so a bare deletion can leave the step ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
+    mutate: function (P) { var n = 0; P.steps[1].accs.forEach(function (e) { if (/Pressurizer Pressure Low/.test(e.note || '')) { e.note = e.note.replace(/ You may see an alarm: Pressurizer Pressure Low[^]*$/, ' You may see an alarm: Heatup Rate High. This is normal.'); n++; } });
+      if (n !== 1) throw new Error('lower_2_ppl_unnamed: sentence not found'); } },
   { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'invariant',
     why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman; 550 since #870)',
     /* #808: on the aux-feed Mode 3 lineup a plant stranded at 7 % TRIPS on SG lo-lo at ~28 plant-min
