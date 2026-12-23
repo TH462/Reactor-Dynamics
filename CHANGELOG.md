@@ -30,6 +30,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Removed (lane/tmi-walk, 2026-12-22)
+- The Three Mile Island walkthrough and the Incidents group. Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.
+
 ## [Alpha 1.11.3-rc28] — 2026-12-22
 
 - **The board's major components are redrawn** (owner, 2026-12-22): vessel, steam generator, pressurizer, turbine set, condenser, pumps, valves,

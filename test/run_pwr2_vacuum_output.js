@@ -153,8 +153,8 @@ function runSuite(RD, rec, quiet) {
   var r2ok = false, h2 = entry('pwr_hold_power', 'full_power_fresh', 85, { ride: 40, save: function (j) {
     var c = (j.instructor || {}).checklist; r2ok = !!c && !('cw_settle_t' in c); if (c) c.cw_settle_t = 1e6; return j; } });
   ck('a save that carries the old wait field loads, and the prerequisites are read on at once', r2ok && h2.bad === 0 && h2.msg === 0 && h2.seen > 40, h2.seen + ' reads');
-  var h3 = entry('pwr_tmi2_meltdown', 'hot_full_power', 85, { ride: 120, ticks: [10, 18, 26] });
-  ck('Three Mile Island from 85 degF water, check-offs at 10, 18 and 26 s: the first read is before the trip and REACTOR POWER is met',
+  var h3 = entry('pwr_lower_power', 'hot_full_power', 85, { ride: 120, ticks: [10, 18, 26] });
+  ck('lower power from 85 degF water, check-offs at 10, 18 and 26 s: the first read is at once and REACTOR POWER is met',
      h3.t < 0.2 && h3.first[0].met && h3.first[0].obs > 90 && h3.msg === 0, 'first read at ' + h3.t.toFixed(1) + ' s: ' + h3.first[0].obs.toFixed(1) + ' %; last ' + h3.last[0].obs.toFixed(1) + ' %');
   var h4 = entry('pwr_hold_power', 'hot_full_power', 85, { ticks: [10] });
   ck('hold power with boron under 800 ppm, from 85 degF water, step 1 checked off at 10 s: the message appears at once', !!h4.first && h4.first[0].met && !h4.first[1].met && h4.msgT !== null && h4.msgT < 0.2,

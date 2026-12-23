@@ -147,8 +147,7 @@
      *
      * ENUMERATED FROM THE BUILT POOL, not from a list: RD.MANUAL_PROCEDURES.pwr2 holds the
      * non-narrative entries, and `run_checklist_pwr2` names the split — the six below are the
-     * operating cycle, chained Mode 5 → full power → Mode 5 through `next`, and the incident
-     * leg (pwr_tmi2_meltdown) chains to nothing and stays preview. Measured on the pool before flipping: every step of all six
+     * operating cycle, chained Mode 5 → full power → Mode 5 through `next`. Measured on the pool before flipping: every step of all six
      * carries an acceptance (17/17, 18/18, 10/10, 5/5, 3/3, 15/15), each leg carries purpose,
      * outcome, prerequisites and cautions, and `run_checklist_pwr2` drives all six end to end.
      *
@@ -172,7 +171,8 @@
      * by up to 4x, so the predicate's window was tuned against a fixture that may not be what a
      * player experiences. Gating pwr_startup takes that uncertainty out of the public build. */
     /* The five other cycle legs PUBLIC since Alpha 1.8.0 (OWNER, 2026-09-29: "Do a full release and
-     * unlock the walkthroughs (except the TMI2 one) and the hot full power preview."); TMI-2 stays preview. */
+     * unlock the walkthroughs (except the TMI2 one) and the hot full power preview."). The TMI-2
+     * walkthrough was removed 2026-12-22; Three Mile Island is the `three_mile_island` start. */
     'procedure:pwr_heatup': 'public',
     'procedure:pwr_startup': 'public',
     'procedure:pwr_raise_power': 'public',
@@ -182,10 +182,6 @@
     'procedure:pwr_lower_power': 'public',
     'procedure:pwr_shutdown': 'public',
     'procedure:pwr_cooldown': 'public',
-    /* THE TMI-2 LEG (OWNER, 2026-11-12): the causal chain to core damage, in the right
-     * column. Preview: no layman or operator playthrough has run on it yet. Its predecessor
-     * `procedure:pwr_tmi2_incident` was retired 2026-12-12 (OWNER: "That walkthrough is defunct."). */
-    'procedure:pwr_tmi2_meltdown': 'preview',
     // ---- RBMK (plant on hold; its control room is not built) ----
     'scenario:rbmk_tour': 'preview',
     'scenario:rbmk_void': 'preview',
