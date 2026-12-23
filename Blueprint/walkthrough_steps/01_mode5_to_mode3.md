@@ -149,7 +149,7 @@ The pressurizer is a tank, half water and half steam, that sets the pressure of 
 
 8. Let the pumps heat the plant to 330 °F, then use the heaters to raise PRIMARY PRESSURE to 665 psi.
 
-*The accumulator valve opens only between 665 and 1615 psi, so raise pressure into that range once the plant is warm.*
+*In step 9 you open the accumulator valve between 665 and 1615 psi, so raise pressure into that range once the plant is warm.*
 
 ()8a. Check HX SPLIT on the RHR card reads 0 %. If it does not, set it to 0 %.
 
@@ -190,7 +190,7 @@ The steel reactor vessel is brittle when cold, so pressure stays low until it is
 
 ()9a. Open the accumulator valve while PRIMARY PRESSURE reads 665 to 1615 psi, and check the ACCUMULATORS tile no longer reads ISOLATED.
 
-Note: Expect an alarm when the valve opens: Accumulators Still Lined Up. This is normal. It clears by itself when PRIMARY PRESSURE passes 1615 psi in step 10.
+Note: You may see an alarm when the valve opens: Accumulators Still Lined Up. This is normal. It clears by itself when PRIMARY PRESSURE passes 1615 psi in step 10.
 
 Suggested time warp: 1×.
 
@@ -198,7 +198,7 @@ Note: The valve symbol is just above the ACCUMULATORS tile, left of ECCS INJ FLO
 
 Background
 
-The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi. If the pressure in the reactor coolant falls below that, they push their water into the plant. That is why their valve stays shut while the plant is cold and pressure is low. Above 1615 psi the plant removes the valve's power.
+The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi. If the pressure in the reactor coolant falls below that, they push their water into the plant. That is why their valve stays shut while the plant is cold and pressure is low. Above 1615 psi an open valve cannot be shut.
 
 [HIGHLIGHTED: Accumulator valve (pulsing); Accumulators, Primary Pressure (steady)]
 
@@ -209,7 +209,7 @@ The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi
 
 ()10a. Watch SUBCOOLING MARGIN, how far the water is below boiling, rise to 149 °F, the top of its scale, and stay there. Then watch it fall as the water gets closer to boiling.
 
-Note: You may see an alarm near 375 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 420 °F.
+Note: You may see an alarm near 400 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 495 °F.
 
 ()10b. Wait until AVG COOLANT TEMPERATURE reaches 542 °F. Do not move rods or change BORON.
 
