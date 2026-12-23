@@ -84,7 +84,8 @@
  *     slightly more); neutral on pressure.
  *   - The interface condensation / de-superheat rate is ONE time constant (tau_int, [open]),
  *     calibrated to Ginna Table 15.2-1's trip time and declared as this vessel's one fitted
- *     constant. Wall metal is not modelled (no heat capacity, no wall condensation).
+ *     constant. The shell's metal (#587) stands in WALL.bands slices, each on the water or steam
+ *     beside it; steam condenses on it (the WALL block). Spray falling on it is not modelled.
  *   - Relief discharge is REPORTED (`relief_kgs` at the steam region's own h — superheated when
  *     it is; liquid from the pool when solid) and must be wired by the caller as a negative
  *     source, the same one-step-lag convention as the break.
@@ -146,7 +147,7 @@
      * diffusion time `t²/α` is **459 s** against the reactor vessel's 1,275 s at 3 lumps. A
      * scram reaches its inner lump; a cooldown reaches all of it. */
     wall_LD: 5,
-    wall_lumps: 2,
+    wall_lumps: 2,                     /* through the thickness; WALL.bands gives the height */
     level_program_full: 0.615,           /* WTSM 10.3 (ML11223A290): "high level setpoint of 61.5%" */
     level_program_noload: 0.25,          /* WTSM 10.3: "low level setpoint of 25%" */
     /* ⚠ #647 EVIDENCE PASS, 2026-09-11: THESE TWO ENDPOINTS ARE A DIFFERENT PLANT'S FROM THE
@@ -698,6 +699,111 @@
              A_m2: Math.PI * D * L + 2 * Math.PI * r * r, lumps: GEOM.wall_lumps };
   }
 
+  /* THE WALL'S FILMS. Four textbook relations by name; no source found gives a pressurizer's own
+   * wall coefficients (UNVERIFIED for this vessel). The steel's own conduction, k/(t/4) = 2,100
+   * W/m2K, is the larger resistance everywhere but on dry steel at low pressure, so the wetted
+   * coefficients barely matter and the steam one does.
+   *   natural convection  McAdams, turbulent vertical surface: Nu = 0.13 Ra^(1/3), which drops the
+   *                       length: h = C dT^(1/3), C = 0.13 k (g beta rho^2 cp / (mu k))^(1/3).
+   *                       Steam: C from Layer 0's vapour properties. Water: C = 253 + 2.15 T(degC),
+   *                       a line through the saturated-water values at 100, 200 and 300 degC
+   *                       (468, 685, 898).
+   *   boiling             Jens-Lottes: T_surface - T_sat = 25 q^(1/4) exp(-P/6.2), MW/m2 and MPa.
+   *   film condensation   Nusselt, vertical plate, McAdams' 1.13:
+   *                       h = 1.13 [g rho_l (rho_l - rho_g) h_fg k^3 / (mu L dT)]^(1/4),
+   *                       k^3/mu = 2,000 (1,110 to 2,175 from 100 to 300 degC, to the 1/4 power).
+   * Radiation from dry steel (~10 % of its convection) and spray wetting the wall are left out. */
+  var WALL = { bands: 10, nat_c: 0.13, water_c0: 253, water_c1: 2.15, jl_K: 25, jl_mpa: 6.2,
+               cond_c: 1.13, k3_mu: 2000 };
+
+  /* buildShell(P, T_in, T_out) — the shell as WALL.bands equal slices of its height, bottom first,
+   * each GEOM.wall_lumps lumps deep. ONE chain for the whole shell (the form before 2026-12-23) had
+   * one temperature: it could not be hot above the water and cool below it. T is flat, the inner
+   * lumps first, every lump the same capacity, so the stored heat is C x sum(T). */
+  function buildShell(T_in, T_out) {
+    var ws = wallSpec(), CORE = RD && RD.core;
+    if (!ws || !CORE || !CORE.buildWall) return undefined;
+    var w = CORE.buildWall(ws, T_in), nb = WALL.bands, T = [], i;
+    var D = Math.cbrt(4 * GEOM.V_pzr_m3 / (GEOM.wall_LD * Math.PI)), H = GEOM.wall_LD * D;
+    for (i = 0; i < nb; i++) T.push(T_in);
+    for (i = 0; i < nb; i++) T.push(T_out);
+    return { n: 2 * nb, nb: nb, T: T, M_kg: w.M_kg, cp: w.cp, k: w.k, t_m: w.t_m, A_m2: w.A_m2,
+             C: w.C / nb, Gc: w.Gc / nb, H_m: H,
+             Ui_W: 1000 / (w.R_half_KW * w.A_m2),                       /* half an inner lump, W/m2K */
+             Gz: w.k * Math.PI * (D + w.t_m) * (w.t_m / 2) / (H / nb) / 1000 };   /* up the shell, kW/K */
+  }
+  /* a save from before the bands holds one temperature a lump: the same heat, spread evenly */
+  function restoreShell(pz, P) {
+    var w = pz.wall, Ts = W.T_sat(P);
+    if (!w) pz.wall = buildShell(Ts, Ts);
+    else if (w.nb !== WALL.bands) pz.wall = buildShell(w.T[0], w.T[w.n - 1]);
+  }
+  function natFilm(C, dT) { return C * Math.cbrt(dT > 0 ? dT : -dT); }
+  function inSeries(h, U) { return h > 0 ? h * U / (h + U) : 0; }
+
+  /* stepShell — every slice against the water or steam beside it, by height: the bottom layer, the
+   * saturated pool, the steam. A slice the surface crosses is split. Heat moves once: what a slice
+   * loses a region gains.
+   *   layer   natural convection, or boiling where the steel is above saturation.
+   *   pool    steel above saturation boils it. Steel below cools
+   *           it, and the interface re-saturates it from the steam (1c), as after an insurge.
+   *   steam   steel above saturation: natural convection. Below: steam condenses on it, and the
+   *           condensate joins the pool.
+   * Returns kW into the fluid; `made.boil` is the steam raised in the pool, kg/s. */
+  function stepShell(pz, P, hf, hg, dt, made) {
+    var w = pz.wall, nb = w.nb, V = pz.V, Ts = W.T_sat(P), Ui = w.Ui_W, a = w.A_m2 / 1000, i;
+    var T_stm = pz.m_stm > 0 ? Math.max(Ts, TFH(pz.h_stm, P)) : Ts, T_sub = pz.m_sub > 0 ? TFH(pz.h_sub, P) : Ts;
+    var zSub = pz.m_sub > STRATIFY.m_liq_floor_kg ? clip(pz.m_sub / RHO(pz.h_sub, P) / V, 0, 1) : 0;
+    var zStm = pz.m_stm > STRATIFY.m_stm_floor_kg ? 1 - clip(pz.m_stm / RHO(pz.h_stm, P) / V, 0, 1) : 1;
+    if (zStm < zSub) zStm = zSub;
+    var pool = pz.m_sat > STRATIFY.m_liq_floor_kg, T_pool = pool ? Math.min(Ts, TFH(pz.h_sat, P)) : Ts;
+    var rg = RHO(hg, P), rs = pz.m_stm > 0 ? RHO(pz.h_stm, P) : rg, kv = W.k_v(T_stm, rs);
+    var beta = Math.max(0, (1 - W.rho_v(T_stm + 2, P) / W.rho_v(T_stm, P)) / 2);
+    var Cs = WALL.nat_c * kv * Math.cbrt(9.81 * beta * rs * rs * 1000 * W.cp_v(T_stm, P) / (W.mu_v(T_stm, rs) * kv));
+    var rl = RHO(hf, P), Cn = WALL.cond_c * Math.pow(9.81 * rl * (rl - rg) * 1000 * (hg - hf) * WALL.k3_mu / w.H_m, 0.25);
+    var water = function (Tw, T) {                                  /* W/m2 from the steel to water at T */
+      var U = inSeries(natFilm(WALL.water_c0 + WALL.water_c1 * T, Tw - T), Ui), q = U * (Tw - T);
+      if (Tw > Ts) {
+        var dJ = WALL.jl_K * Math.pow(Ui * (Tw - Ts) / 1e6, 0.25) * Math.exp(-P / WALL.jl_mpa);
+        q = Math.max(q, Ui * (Tw - Ts - dJ));
+      }
+      return q;
+    };
+    var qSub = 0, qSat = 0, qStm = 0, qCond = 0, qn = [], qc = [];
+    for (i = 0; i < nb; i++) {
+      var lo = i / nb, hi = (i + 1) / nb, Tw = w.T[i], q, c = 0, net = 0;
+      var fB = Math.max(0, Math.min(hi, zSub) - lo), fT = Math.max(0, hi - Math.max(lo, zStm)), fP = pool ? Math.max(0, hi - lo - fB - fT) : 0;
+      if (fB > 0) { q = a * fB * water(Tw, T_sub); qSub += q; net += q; }
+      if (fP > 0) { q = a * fP * water(Tw, T_pool); qSat += q; net += q; }
+      if (fT > 0) {
+        if (Tw >= Ts) { q = a * fT * inSeries(natFilm(Cs, Tw - T_stm), Ui) * (Tw - T_stm); qStm += q; net += q; }
+        else { c = a * fT * inSeries(Cn / Math.pow(Math.max(Ts - Tw, 0.01), 0.25), Ui) * (Tw - Ts); qCond += c; }
+      }
+      qn.push(net); qc.push(c);
+    }
+    /* the film cannot condense steam that is not there */
+    var dmC = -qCond * dt / Math.max(pz.h_stm - hf, 1), cut = dmC > 0.5 * pz.m_stm ? 0.5 * pz.m_stm / dmC : 1;
+    dmC *= cut; qCond *= cut;
+    if (qSub !== 0) pz.h_sub += qSub * dt / pz.m_sub;
+    if (qSat !== 0) {
+      pz.h_sat += qSat * dt / pz.m_sat;
+      if (pz.h_sat > hf) {                        /* what boils on the steel is steam now, as 1a would make it */
+        var dmB = Math.min(1, (pz.h_sat - hf) / (hg - hf)) * pz.m_sat;
+        pz.m_sat -= dmB; pz.h_sat = hf; addSteam(pz, dmB, hg); made.boil = dmB / dt;
+      }
+    }
+    if (dmC > 0) { pz.m_stm -= dmC; addPool(pz, dmC, hf); }
+    if (qStm !== 0) pz.h_stm += qStm * dt / pz.m_stm;
+    var T0 = w.T.slice();
+    for (i = 0; i < nb; i++) {
+      var r = w.Gc * (T0[i] - T0[nb + i]), up = i < nb - 1 ? w.Gz * (T0[i] - T0[i + 1]) : 0,
+          upO = i < nb - 1 ? w.Gz * (T0[nb + i] - T0[nb + i + 1]) : 0;
+      w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C; w.T[nb + i] += (r - upO) * dt / w.C;
+      if (i < nb - 1) { w.T[i + 1] += up * dt / w.C; w.T[nb + i + 1] += upO * dt / w.C; }
+    }
+    return qSub + qSat + qStm + qCond;
+  }
+
   function createPressurizer(opts) {
     opts = opts || {};
     var P = opts.P === undefined ? CONTROL.setpoint_default_mpa : opts.P;
@@ -743,10 +849,7 @@
      * seeded anywhere else makes every initial condition ring for minutes, which is the defect
      * wearing a transient's face (Layer 2's own note, and it applies identically here).
      * `opts.dryWall` builds the pre-#587 vessel so the effect can be A/B'd against its absence. */
-    if (!opts.dryWall) {
-      var ws = wallSpec(), CORE = RD && RD.core;
-      if (ws && CORE && CORE.buildWall) pz.wall = CORE.buildWall(ws, W.T_sat(P));
-    }
+    if (!opts.dryWall) restoreShell(pz, P);
     freeze(pz, P);
     return pz;
   }
@@ -764,10 +867,7 @@
      * path that looks like it needs no migration. Seeded at the restored plant's saturation
      * rather than at a stored temperature: the wall's own history is not in an old save, and
      * saturation is the state it would have been sitting at. */
-    if (!pz.wall) {
-      var ws0 = wallSpec(), CORE0 = RD && RD.core;
-      if (ws0 && CORE0 && CORE0.buildWall) pz.wall = CORE0.buildWall(ws0, W.T_sat(P));
-    }
+    restoreShell(pz, P);
     if (pz.m_stm !== undefined) return pz;
     var V = pz.V === undefined ? GEOM.V_pzr_m3 : pz.V;
     var hf = W.h_f(P), hg = W.h_g(P), m = pz.m_pzr, hb = pz.h_bar;
@@ -1384,68 +1484,11 @@
      * depend on the candidate pressure; evaluating it there would be paid eleven times for
      * nothing, and #514's whole point was that this hot path is measured.
      *
-     * ONE LUMP CHAIN OVER THE WHOLE SHELL, area-weighted by level. The vessel is wetted below
-     * the water line and dry above, at very different films, so both the fluid temperature the
-     * metal talks to and the film coefficient are weighted by the steam VOLUME fraction:
-     *   f_dry = 1 − V_liq/V ;  T_fluid = f_dry·T_steam + (1−f_dry)·T_liquid ;  film v = f_dry
-     * `wallFilm(0, v)` then lands on Layer 2's FREE-convection floor — there is no forced flow
-     * in a pressurizer — so this introduces NO new coefficient. **DECLARED SIMPLIFICATION**: a
-     * real vessel has two walls at two temperatures, not one at their mixture; the mixture
-     * cannot represent a hot dry shell above a cold pool. The level is last step's (the house
-     * one-step-lag convention, as `h_fill` and the relief already use).
-     *
-     * WALL CONDENSATION IS STILL NOT MODELLED — the module header's other half. Steam touching
-     * cold metal condenses on it, which damps an insurge beyond what heat capacity alone does.
-     * This change is the capacity, and only the capacity. */
-    var Q_wall_kW = 0;
-    if (pz.wall && RD.core && RD.core.stepWall) {
-      /* ⚠⚠ THE SHELL DOES NOT TOUCH THE SATURATED POOL, and that is a REGIME rule rather than a
-       * geometry one. The pool region is saturated BY DEFINITION here — `addPool` and the
-       * flash/rain-out step both re-establish it — so heat taken out of it does not lower its
-       * temperature, it CONDENSES STEAM. That is wall condensation, which this change does not
-       * model. MEASURED with the pool coupled anyway: after an insurge the pool came out
-       * **subcooled by 40.7 kJ/kg** beside steam superheated by 43.2, and
-       * `run_pwr2_pressurizer`'s "every region is SINGLE-PHASE at the step boundary" check —
-       * which exists because that is formulation 1's killer — went red. A lumped wall that can
-       * subcool a saturated pool is not a simplification, it is a broken invariant.
-       *
-       * So the metal exchanges with the two regions that legitimately CARRY a temperature: the
-       * steam space, and the stratified bottom layer when there is one. Weights are VOLUME
-       * fractions, and the saturated pool's share of the shell is **inert** — declared, not
-       * hidden. At the design point that is 61.5 % of the area doing nothing, which is most of
-       * why this metal turns out to be nearly inert (§113).
-       *
-       * ⚠ AND THE FIRST VERSION HAD A SECOND DEFECT, same family: the liquid temperature took
-       * the HEATERS' priority (`m_sub` if present, else the pool). That is right for a heater
-       * sitting in the bottom layer and wrong for a shell. The wall read the stratified insurge
-       * layer at ~304 degC as the whole wetted wall, sat 33 K hotter than the fluid, and pushed
-       * 92 kW / 5.54 MJ INTO the vessel — 58 % more than the heaters — making the heater-driven
-       * rate FASTER (0.2093 -> 0.2594 psi/s). **A heat sink that heats is the sign the
-       * temperature it is differenced against is the wrong one.** */
-      var V_stm = pz.m_stm > 0 ? pz.m_stm / RHO(pz.h_stm, P) : 0;
-      var V_sub = pz.m_sub > 0 ? pz.m_sub / RHO(pz.h_sub, P) : 0;
-      var fStm = clip(V_stm / V, 0, 1), fSub = clip(V_sub / V, 0, 1);
-      var fAct = fStm + fSub;                       /* the participating area fraction */
-      if (fAct > 1) { fStm /= fAct; fSub /= fAct; fAct = 1; }
-      if (fAct > 1e-6) {
-        var T_stmW = pz.m_stm > 0 ? TFH(pz.h_stm, P) : W.T_sat(P);
-        var T_subW = pz.m_sub > 0 ? TFH(pz.h_sub, P) : W.T_sat(P);
-        var T_wallFluid = (fStm * T_stmW + fSub * T_subW) / fAct;
-        /* `flowFrac` 0 — there is no forced flow in a pressurizer, so Layer 2's film lands on
-         * its FREE-convection floor and this introduces no new coefficient. The void the film
-         * sees is the steam share OF THE PARTICIPATING AREA. */
-        var Q_full = RD.core.stepWall(pz.wall, T_wallFluid, 0, fStm / fAct, dt);
-        Q_wall_kW = Q_full * fAct;
-        /* the inert share of the shell gives nothing up. `stepWall` charged the metal for the whole
-         * area while the fluid received `fAct` of it: MEASURED, 12.5 MJ gone in a 1 h cooldown. */
-        pz.wall.T[0] += (Q_full - Q_wall_kW) * dt / pz.wall.C;
-        var dHw = Q_wall_kW * dt;
-        var dHwS = fAct > 0 ? dHw * (fStm / fAct) : 0, dHwB = dHw - dHwS;
-        if (pz.m_stm > 0) pz.h_stm += dHwS / pz.m_stm; else dHwB += dHwS;
-        if (pz.m_sub > STRATIFY.m_liq_floor_kg) pz.h_sub += dHwB / pz.m_sub;
-        else if (pz.m_stm > 0) pz.h_stm += dHwB / pz.m_stm;
-      }
-    }
+     * SLICES BY HEIGHT since 2026-12-23 (`stepShell`). One chain for the whole shell, weighted by
+     * level and inert beside the saturated pool, cooled far too slowly: MEASURED on the cooldown
+     * walkthrough, all of it still 230 degF (128 degC) above saturation when the spray went shut. */
+    var made = { boil: 0 }, Q_wall_kW = pz.wall ? stepShell(pz, P, hf, hg, dt, made) : 0;
+    boil_kgs += made.boil;
     /* ---- 1d. THE LAYER MIXES (STRATIFY.tau_mix_s, declared). Mass moves from the bottom layer
      * into the pool at its own enthalpy — energy conserved exactly; the pool, now subcooled,
      * re-saturates by condensing steam through 1c's interface term (the sourced "pressure
@@ -1539,7 +1582,8 @@
        * is giving heat back — plus the inner lump's temperature, because a wall that is not
        * tracking its fluid is the failure mode a heat number alone cannot show. */
       wall_kW: Q_wall_kW,
-      wall_T_inner_c: pz.wall ? pz.wall.T[0] : undefined,
+      wall_T_inner_c: pz.wall ? pz.wall.T[0] : undefined,                     /* the bottom slice */
+      wall_T_top_c: pz.wall ? pz.wall.T[pz.wall.nb - 1] : undefined,          /* the top one, in steam */
       wall_T_outer_c: pz.wall ? pz.wall.T[pz.wall.n - 1] : undefined,
       /* THE BUS LOAD, un-derated — what an electrical kW indication reads, and what the shell
        * publishes so #538's readback round trip stays an identity on an uncovered bank. */
@@ -1619,7 +1663,7 @@
   function clip(x, a, b) { return x < a ? a : (x > b ? b : x); }
 
   root.RD.pwr2.pressurizer = {
-    GEOM: GEOM, HEATERS: HEATERS, SPRAY: SPRAY, CONTROL: CONTROL, RELIEF: RELIEF, LEVEL: LEVEL,
+    GEOM: GEOM, HEATERS: HEATERS, SPRAY: SPRAY, WALL: WALL, CONTROL: CONTROL, RELIEF: RELIEF, LEVEL: LEVEL,
     STRATIFY: STRATIFY,
     createPressurizer: createPressurizer,
     migrateState: migrateState,
