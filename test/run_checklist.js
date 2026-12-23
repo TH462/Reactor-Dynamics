@@ -1027,7 +1027,7 @@ head('pair series are on the walkthrough chart they draw');
  * asks for WITHDRAW. INJECT=ckl_leave_rods_withdraw puts Withdraw back on raise 4a (-> red). */
 (function () {
   if (process.env.INJECT === 'ckl_leave_rods_withdraw') RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) {
-    if (p.id === 'pwr_raise_power') p.steps[3].accs[0].hl = ['Withdraw'].concat(p.steps[3].accs[0].hl || []); });
+    if (p.id === 'pwr_raise_power') p.steps[3].accs[1].hl = ['Withdraw'].concat(p.steps[3].accs[1].hl || []); });
   var seen = 0, bad = [];
   Object.keys(RD.MANUAL_PROCEDURES).forEach(function (k) {
     (RD.MANUAL_PROCEDURES[k] || []).forEach(function (p) {
