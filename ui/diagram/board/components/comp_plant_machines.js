@@ -65,7 +65,7 @@
       return t;
     };
     T.done = function (kids, extra, update) {
-      var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, 'data-machine': cfg.comp, style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', display: 'block' } }, [h('defs', null, defs)].concat(kids));
+      var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, 'data-machine': cfg.comp, 'data-face': String(T.face || W) /* right edge of the surface the readings stand on */, style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible', display: 'block' } }, [h('defs', null, defs)].concat(kids));
       return { el: h('div', { style: { position: 'absolute', inset: 0 } }, [svg].concat(extra || [])), update: update || function () {}, destroy: function () {},
         legEls: function (id) { return legs[id] && legs[id][0]; },
         joinPipe: function (id, j) { if (!legs[id]) return false; legs[id].forEach(function (L) { S.seat(L.flow, L.pts, j, L.gap); }); },
@@ -136,7 +136,7 @@
   } };
 
   RD.BoardComps['Refueling Water Tank'] = { build: function (cfg, env) {
-    var T = shop(cfg, env), h = T.h, up = cfg.ports[0].id === 'ptms3x17rrim' ? cfg.ports[0] : cfg.ports[1], side = up === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0], y = side.off, X = 82, w = 73;
+    var T = shop(cfg, env), h = T.h, up = cfg.ports[0].id === 'ptms3x17rrim' ? cfg.ports[0] : cfg.ports[1], side = up === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0], y = side.off, X = 82, w = 73; T.face = w;
     var kids = [T.run('~' + side.id, [[T.W, y], [X, y]], 4), T.run('~' + up.id, [[up.off, 0], [up.off, y], [X, y], [X, 119], [w - 1, 119]], 4),
       T.path('M0,24 Q' + w / 2 + ',10 ' + w + ',24 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 12.5, 8, 4.5, PLATE, 1),
       T.box(0, 24, w, 102, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
@@ -146,7 +146,7 @@
 
   RD.BoardComps['Volume Control Tank'] = { build: function (cfg, env) {
     var T = shop(cfg, env), out = cfg.ports[0].id === 'ptmrqtdq8ikl' ? cfg.ports[0] : cfg.ports[1], inn = out === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0];
-    var x = out.off + 12, w = inn.off - 13 - x, m = x + w / 2;
+    var x = out.off + 12, w = inn.off - 13 - x, m = x + w / 2; T.face = x + w;
     var kids = [T.run('~' + out.id, [[out.off, 0], [out.off, 98], [m, 98], [m, 88]], 4), T.run('~' + inn.id, [[inn.off, 0], [inn.off, 24], [x + w - 1, 24]], 4),
       T.box(x + 8, 84, 6, 20, DARK), T.box(x + w - 14, 84, 6, 20, DARK), T.box(x + 5, 102, 12, 3, PLATE), T.box(x + w - 17, 102, 12, 3, PLATE),
       T.path(T.vessel(x, 3, w, 87, 11), T.round(x, x + w, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x - 1, 13, w + 2, 2.6, STEEL, 0.5), T.box(x - 1, 77.5, w + 2, 2.6, STEEL, 0.5),
@@ -162,6 +162,7 @@
       T.path(T.vessel(x, top, w, bot - top, 12), T.round(x, x + w), { stroke: HI, strokeWidth: 1 }), T.path(inner, '#3d4b56'),
       h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, water, line),
       T.box(m - 3, top - 2.5, 6, 4, STEEL, 0.8), T.flange(m, bot + 1, 4), T.flange(P.off, 0, 4), T.box(x - 9, 40, 9, 3, STEEL), T.panel(0, 19, x - 8, T.H - 19)];
+    T.face = x - 8;
     var key = null, col = null;
     return T.done(kids, [T.title(8, 22)], function (p) {
       var f = Math.max(0, Math.min(1, (p.fill == null ? 100 : p.fill) / 100)) * RATED_FILL, y = (i1 - (i1 - i0) * f).toFixed(1), c = T.S.phaseTempColor('water', p.temp == null ? 49 : p.temp).bore;
