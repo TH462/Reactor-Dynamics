@@ -4181,11 +4181,15 @@
      * checks, stood as the current row, and no later step lit its card. An unchecked event with a checked step of the player's below it
      * is skipped; the player's own unchecked step is skipped only where its `only` condition says it does not apply (Three Mile Island's
      * steps after the damage, on a core the player saved). */
-    var pastE = function (k) { var o = flat[k][3]; if (o && o.only && !RD.startCondMet(o.only, s.true_state, s.instruments)) return true;
+    var pastE = function (k) { var o = flat[k][3]; if (o && o.only && ![].concat(o.only).every(function (c) { return RD.startCondMet(c, s.true_state, s.instruments); })) return true;
       return !(flat[k][3] && flat[k][3].act) && flat.some(function (r, j) { return j > k && r[3] && r[3].act && done.indexOf(j) >= 0; }); };
     if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0 && !pastE(k)) { curN = k; break; }
+    var moved = false;
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
+      /* A SIDE STEP (`quiet`, #972): drawn only while it is the current step. Most runs never need it, and the list has no room for it. */
+      var hide = !!(flat[n][3] && flat[n][3].quiet) && n !== curN;
+      if (hide !== tr.hidden) { tr.hidden = hide; moved = true; }
       var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
       tr.classList.toggle('sl-done', isDone);
       if ((n === curN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === curN);
@@ -4194,6 +4198,7 @@
         if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
       }
     });
+    if (moved) fitStartList(cur.querySelector('.start-list'), true);
     /* EVERY ROW CHECKED: "Was this clear?" under the list, once per run (the guided_complete
      * condition, rows counted on the list). It stays once drawn, though a `live` row un-checks. */
     var ss = s.metadata.start_script, runK = slId + '|' + ss.armed_at, nRows = cur.querySelectorAll('[data-sl-row]').length;
@@ -4245,10 +4250,10 @@
   function startCurControl() {
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
-    var r = all[startUi.cur];
+    var r = all[startUi.cur], sst = (latest && latest.metadata && latest.metadata.start_script) || {};
     /* a step cued on a reading lights its card only once the reading is there (`cue`, conditions shaped like `done`; #972): STOP lit from
      * the moment START was pressed invites an early stop */
-    if (r && r[3] && r[3].cue && ![].concat(r[3].cue).every(function (c) { return RD.startCondMet(c, latest.true_state, latest.instruments); })) return null;
+    if (r && r[3] && r[3].cue && ![].concat(r[3].cue).every(function (c) { return RD.startCondMet(c, latest.true_state, latest.instruments, null, sst.fired ? latest.metadata.sim_time - sst.starts_at : null); })) return null;
     return (r && r[3] && r[3].act && r[3].hl && r[3].hl[0]) || null;
   }
   function startCurGlow(force) {

@@ -31,10 +31,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [Unreleased]
 
 - **Three Mile Island follows the 1979 order to the end** (owner, 2026-12-23). After ECCS START at 3 h 20 min: STOP when the pressurizer
-  reads full, START again when the loop is still boiling, open the block valve at 7 h 30 min, shut it at 13 h 30 min, STOP on SUBCOOLING
-  MARGIN and PRESSURIZER LEVEL together, RCP ON. The STOP at 75 % inventory and the heater and letdown row are gone; the pump now restarts
-  without cavitating. A core saved by 1 h 40 min goes straight to the last two steps. A step cued on a reading lights its card only once the
-  reading is there, and an event that can no longer happen no longer keeps later steps dark. Older saves renumber (list rev 4).
+  reads full, START again when the loop is still boiling, open the block valve at 7 h 30 min, close it when the containment hydrogen alarm lights
+  (with cold water over trapped gas: RCP ON first), HEATER AUTO, STOP on SUBCOOLING MARGIN and PRESSURIZER LEVEL together, RCP ON, and LETDOWN open again if the pump start shut it. The plant then stays stable for ten hours
+  with nothing pressed (it lost its margin after three, and asked for START again without end). A block valve shut too soon un-checks and asks to be
+  opened again; a melted core ends the list with a result line. The STOP at 75 % inventory and the letdown row are gone. A core saved by 1 h 40 min
+  goes straight to the last three steps. A step cued on a reading lights its card only once the reading is there. Older saves renumber (list rev 5).
 - **The accumulator valve starts open in Three Mile Island** (owner, 2026-12-23): the operators' interviews say it was shut during the
   accident, not before. The tanks never discharge on the list's route.
 - **The time warp frame goes round the plant diagram, on all four sides** (owner, 2026-12-23: "only visible on the top"). On a computer

@@ -58,9 +58,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
       var L = RD.FREE_PLAY_STARTS.three_mile_island.list, n = 0; L.parts.forEach(function (x) { n += x.rows.length; });
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
-    ck(T + 'the eight steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
+    ck(T + 'the fourteen steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,10,11,12,13,14,15,16,17' && /^ECCS off damaged the fuel\.[\s\S]*save the core; then do the last two steps\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^ECCS off damaged the fuel\.[\s\S]*save the core; then do the last three steps\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -112,10 +112,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"): with the RCP ON row checked, the end line becomes the
      * result (RD.startVerdict; the fuel is intact this early, so the saved case), and the list still fits. Drawn from one hand-made
      * snapshot on a paused clock (the service re-grades `done` on every snapshot), then a real one. INJECTION: drop the verdict lines in app.js renderStartList -> red. */
-    await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([17]); s._broadcast(sn); });
+    await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([19]); s._broadcast(sn); });
     await p.waitForTimeout(400);
     var vtxt = await text('.sl-end'), vf = await fit();
-    ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
+    ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
     await p.evaluate(function () { var s = RD.__dev.service(); s._broadcast(s.assembleSnapshot()); if (window.__vw) s.start(); });
     await p.waitForTimeout(300);
     ck(T + 'and un-checked, the end line is the lesson again', /^ECCS off damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
@@ -292,17 +292,21 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await sp.waitForTimeout(500);
     var o = await sp.evaluate(function () { var s = RD.__dev.service(), z = s.assembleSnapshot(), c = document.querySelector('.sl-cur');
       var on = [].slice.call(document.querySelectorAll('.ckl-glow')), want = function (l) { var e = RD.PwrBoard.controlCard(l); return !!e && on.length === 1 && on[0] === e; };
-      return { min: Math.round((s.simTime - 5) / 60), row: c ? +c.getAttribute('data-sl-row') : -1, lit: on.length, afw: want('AFW — Block Valve'), blk: want('PORV Block Valve'), eccs: want('ECCS — Start') || want('ECCS — Stop'), rcp: want('RCP — On'),
+      return { min: Math.round((s.simTime - 5) / 60), row: c ? +c.getAttribute('data-sl-row') : -1, lit: on.length, afw: want('AFW — Block Valve'), blk: want('PORV Block Valve'), htr: want('Pressurizer Heater — Auto'), eccs: want('ECCS — Start') || want('ECCS — Stop'), rcp: want('RCP — On'),
                sub: Math.round(z.instruments.subcooling_margin * 1.8), hurt: z.true_state.fuel_damaged, verdict: (document.querySelector('.sl-verdict') || {}).textContent || '' }; });
     seen.push(o); return o; };
   var c1 = await go(8, []), c2 = await go(9, [{ action: 'set_afw_block', open: true }]), c3 = await go(73, [{ action: 'set_hpi', active: false }]),
       c4 = await go(100, [{ action: 'set_rcp', running: false }]), c5 = await go(100.2, [{ action: 'close_block_valve' }]), c6 = await go(102, [{ action: 'set_hpi', active: true }]);
-  var c7 = c6; for (var m = 130; m <= 160 && !(c7.sub >= 51); m++) c7 = await go(m, []);
+  var cH = await go(102.5, [{ action: 'set_heater', auto: true }]);
+  var c7 = cH; for (var m = 130; m <= 160 && !(c7.sub >= 51); m++) c7 = await go(m, []);
   var c8 = await go(c7.min + 1, [{ action: 'set_hpi', active: false }]), c9 = await go(c7.min + 2, [{ action: 'set_rcp', running: true }]);
   ck('a saved core: AFW, ECCS STOP, RCP OFF light their cards in turn', c1.row === 4 && c1.afw && c2.row === 5 && c2.eccs && c3.row === 7 && c3.rcp, JSON.stringify([c1, c2, c3]));
   ck('...after the block valve, START lights ECCS though the core was never damaged', c5.row === 11 && c5.eccs && !c5.hurt, JSON.stringify(c5));
-  ck('...then the list goes to the last two steps, and STOP stays dark until SUBCOOLING MARGIN and PRESSURIZER LEVEL say so', c6.row === 16 && c6.lit === 0 && c7.row === 16 && c7.eccs && c7.sub >= 50, JSON.stringify([c6, c7]));
-  ck('...then RCP ON lights its card, and the verdict says the fuel was never damaged', c8.row === 17 && c8.rcp && c9.row === -1 && c9.lit === 0 && /never damaged/.test(c9.verdict), JSON.stringify([c8, c9]));
+  /* INJECTION: `quiet` dropped from either row -> red */
+  ck('...the two side steps (RCP ON over trapped gas, LETDOWN) are not drawn while they do not apply', await p.evaluate(function () { return [15, 20].every(function (n) { return document.querySelector('[data-sl-row="' + n + '"]').hidden; }) && document.querySelectorAll('[data-sl-row][hidden]').length === 2; }));
+  ck('...then the list goes to the last three steps, and HEATER AUTO lights the heater card', c6.row === 17 && c6.htr, JSON.stringify(c6));
+  ck('...STOP stays dark until SUBCOOLING MARGIN and PRESSURIZER LEVEL say so', cH.row === 18 && cH.lit === 0 && c7.row === 18 && c7.eccs && c7.sub >= 50, JSON.stringify([cH, c7]));
+  ck('...then RCP ON lights its card, and the verdict says the fuel was never damaged', c8.row === 19 && c8.rcp && c9.row === -1 && c9.lit === 0 && /never damaged/.test(c9.verdict), JSON.stringify([c8, c9]));
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

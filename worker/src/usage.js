@@ -865,9 +865,12 @@ export const GUIDED_STARTS = {
     "PRESSURIZER LEVEL full, over 1,300 psi: press STOP.",
     "SUBCOOLING MARGIN falls to 0: press START.",
     "Open the PORV block valve.",
-    "Close the block valve",
-    "SUBCOOLING MARGIN over 50 °F, PRESSURIZER LEVEL over 30 %: press STOP.",
+    "Margin over 50 °F, block valve open: press ON (RCP).",
+    "CTMT H2 HI lit, or RCP on: close the block valve.",
+    "Press AUTO under HEATER.",
+    "Margin over 50 °F, level over 5 %: press STOP.",
     "Press ON on the RCP FLOW card.",
+    "LETDOWN shut, level over 25 %: press OPEN.",
   ] },
 };
 const rowName = (id, i) => {

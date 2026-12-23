@@ -150,15 +150,17 @@ ck('...and with no injection the dry core does not recover by itself: the claddi
  * Owner: "We don't have to follow their times exactly but we should try to have the same order and reasoning as much as possible."
  * Every reason a row after the START gives is asked of the plant here. Replaces the rides of the 75 % STOP and the heater and letdown
  * band (2026-12-11 to 2026-12-21), whose rows are gone. Seed 42 in the gate; seed 7 measured by hand (start_tmi2.js).
- * INJECTION (by hand 2026-12-23): the last STOP's cue raised from 50 to 95 degF -> red (the cue never comes, seven checks). */
+ * RE-FORMED the same day: the list ended 30 min after RCP ON, and the plant did not: the margin was 0 again 3 h later and the pump cavitated (heaters
+ * shed, no row to bring them back). The ride now goes ten hours past the last step. The old list's steps on this form: red (no `heat`; cavitates 17 h 48).
+ * INJECTIONS, by hand 2026-12-23: see each check. */
 var rowsT = []; RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { rowsT = rowsT.concat(x.rows); });
-function cueMet(i, z) { return [].concat(rowsT[i][3].cue || []).every(function (c) { return RD.startCondMet(c, z.true_state, z.instruments); }); }
+function cueMet(i, z, since) { return [].concat(rowsT[i][3].cue || []).every(function (c) { return RD.startCondMet(c, z.true_state, z.instruments, null, since); }); }
 function rowOf(id) { for (var i = 0; i < rowsT.length; i++) if (rowsT[i][3].done.id === id) return i; return -1; }
 var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { action: 'set_hpi', active: true }], ['vent', { action: 'open_block_valve' }],
-           ['shut2', { action: 'close_block_valve' }], ['stop3', { action: 'set_hpi', active: false }], ['rcp_on', { action: 'set_rcp', running: true }]];
+           ['shut2', { action: 'close_block_valve' }], ['heat', { action: 'set_heater', auto: true }], ['stop3', { action: 'set_hpi', active: false }], ['rcp_on', { action: 'set_rcp', running: true }], ['let', { action: 'set_letdown', open: true }]];
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, on = {}, chk = {}, at = {}, k = 0, z, ts, ins,
-      uncB = { min: Infinity, t: null }, stopT = null, unc2 = 0, acc = 101, lifts0 = null, pk = 0, hot = null, low = Infinity, flowHi = null, flowVent = 0, gas = {}, end = null;
+      uncB = { min: Infinity, t: null }, stopT = null, unc2 = 0, acc = 101, lifts0 = null, pk = 0, hot = null, low = Infinity, flowHi = null, flowVent = 0, gas = {}, end = null, early = null, spr = 0, tail = { p0: Infinity, p1: 0, low: Infinity, unc: 0 };
   /* TURN-OFF MARGINS (owner 2026-12-16): every evaluation of the two tiles counted from ECCS START (3 h 20 min) to the STOP. */
   var AL = { cooldown_rate_high: { arr: 0, relit: 0, gaps: [] }, otdt_approach: { arr: 0, relit: 0, gaps: [] } }, alT = 0, alPrev = {}, alClr = {};
   var alL = q.layer, alE = alL._evalAlarms;
@@ -171,7 +173,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   };
   var ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }],
             [8280, { action: 'close_block_valve' }], [12000, { action: 'set_hpi', active: true }]];
-  for (var t = 30; t <= 57600 && !end; t += 30) {
+  for (var t = 30; t <= 90000 && !end; t += 30) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
     z = to(q, t0 + t); ts = z.true_state; ins = z.instruments;
     (z.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
@@ -181,11 +183,19 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
     if (t > 14400) unc2 = Math.max(unc2, ts.core_uncovered_frac);
     if (at.restart2 && !at.vent && t > at.restart2 + 600) { flowHi = Math.max(flowHi || 0, ts.hpi_flow_normalized || 0); hot = Math.max(hot || 0, ts.subcooling_c); }
     if (at.vent && !at.shut2) flowVent = Math.max(flowVent, ts.hpi_flow_normalized || 0);
-    if (at.rcp_on) { low = Math.min(low, ts.subcooling_c); if (ts.rcp_cavitating) end = 'cavitating'; else if (t >= at.rcp_on + 1800) end = 'smooth'; }
+    if (at.rcp_on) { low = Math.min(low, ts.subcooling_c); if (ts.rcp_cavitating) end = 'cavitating'; else if (t >= at.rcp_on + 36000) end = 'smooth';
+      if (t >= at.rcp_on + 14400) { tail.p0 = Math.min(tail.p0, ts.pressure_mpa * 145.038); tail.p1 = Math.max(tail.p1, ts.pressure_mpa * 145.038); tail.low = Math.min(tail.low, ts.subcooling_c * 1.8); } }
+    if (t > 12000 && !ts.pump_running) spr = Math.max(spr, ts.spray_flow_pct || 0);
+    /* SHUT TOO SOON, ON A COPY OF THE PLANT: ten minutes after the block valve opens, shut it, then open it again */
+    if (at.vent && !early && t >= at.vent + 600) {
+      var c = new RD.SimulationService({ seed: 42 }); c.selectPlant('pwr2', 'hot_full_power', null); c.loadState(JSON.parse(JSON.stringify(q.saveState()))); c.attentionStops = false; c.timeAcceleration = 1;
+      var V = rowOf('vent'), S = rowOf('shut2'), dn = function () { var d = ss(c).done; return [d.indexOf(V) >= 0, d.indexOf(S) >= 0].join(); };
+      early = [dn()]; c.handleCommand({ action: 'close_block_valve' }); to(c, c.simTime + 5); early.push(dn()); c.handleCommand({ action: 'open_block_valve' }); to(c, c.simTime + 5); early.push(dn());
+    }
     if (k < SEQ.length && t > 12060) {
-      var row = rowOf(SEQ[k][0]), w = RD.startRowTime(rowsT[row][0]);
-      if (rowsT[row][3].cue ? cueMet(row, z) && (k !== 4 || at.shut2) : t >= w.t) {
-        at[SEQ[k][0]] = t; on[SEQ[k][0]] = { p: ins.primary_pressure * 145.038, sub: ins.subcooling_margin * 1.8, lvl: ins.pzr_level, gas: ts.rcs_h2_kg };
+      var row = rowOf(SEQ[k][0]);
+      if (cueMet(row, z, t) && (SEQ[k][0] !== 'let' || ts.letdown_flow_actual < 1e-5) && (k < 1 || t >= at[SEQ[k - 1][0]] + 60)) {   // a player who presses as each card lights, a minute between presses
+        at[SEQ[k][0]] = t; on[SEQ[k][0]] = { p: ins.primary_pressure * 145.038, sub: ins.subcooling_margin * 1.8, lvl: ins.pzr_level, gas: ts.rcs_h2_kg, h2: ins.ctmt_h2 };
         if (k === 0) stopT = t; q.handleCommand(SEQ[k][1]); k++;
       }
     }
@@ -196,15 +206,24 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
    * INJECTION: the pre-#956 plant (circShare and fluidShare both forced to 1) -> 0.000 at 176 min, red. */
   ck('the list\'s own times: from 5 min after the block valve to the ECCS START, with no injection, more than a quarter of the core stays uncovered (#956)',
      uncB.min > 0.25, 'lowest ' + uncB.min.toFixed(3) + ' at ' + (uncB.t / 60) + ' min');
-  ck('every cued step after the START finds its cue, in 1979\'s order: STOP, START, block valve open, shut, STOP, RCP ON', k === SEQ.length, SEQ.map(function (x) { return txt(x[0]); }).join('; '));
-  ck('...each within 10 min of the time its row prints', k === SEQ.length && SEQ.every(function (x) { return Math.abs(at[x[0]] - RD.startRowTime(rowsT[rowOf(x[0])][0]).t) <= 600; }));
+  ck('every cued step after the START finds its cue, in 1979\'s order: STOP, START, block valve open, shut, HEATER AUTO, STOP, RCP ON, LETDOWN open again (the pump start shut it)', k === SEQ.length, SEQ.map(function (x) { return txt(x[0]); }).join('; '));
+  ck('...each within 45 min of the time its row prints (the ECCS STOP pressed at 9 min instead of 8 moves the valve\'s shutting from 10 h 31 min to 11 h 15 min)', k === SEQ.length && SEQ.every(function (x) { return Math.abs(at[x[0]] - RD.startRowTime(rowsT[rowOf(x[0])][0]).t) <= 2700; }));
   ck('...and each row checks itself off once its step is taken, the crew\'s STOP not as the last STOP', SEQ.every(function (x) { var c = chk[rowOf(x[0])]; return c != null && c >= at[x[0]] && c <= at[x[0]] + 60; }), JSON.stringify(chk));
   ck('the crew\'s STOP: the pressurizer reads full and the loop boils again, SUBCOOLING MARGIN at 0 within 10 min', !!at.restart2 && on.stop2.lvl > 98 && at.restart2 - at.stop2 <= 600 && on.restart2.sub <= 0.5, txt('restart2'));
   ck('up to the block valve\'s opening the loop stays at boiling, and the open valve lowers pressure and lets more water in', hot !== null && hot * 1.8 < 5 && on.vent && on.shut2 && on.shut2.p < on.vent.p - 50 && flowVent > 0.05,
      'highest margin ' + (hot * 1.8).toFixed(1) + ' degF; ' + txt('vent') + '; ' + txt('shut2') + '; flow ' + flowVent.toFixed(3));
-  ck('gas leaves while it is open, and with the valve shut again the loop refills: SUBCOOLING MARGIN past 50 degF within 90 min', on.shut2 && on.shut2.gas < 0.25 * on.vent.gas && at.stop3 - at.shut2 <= 5400, txt('stop3'));
+  /* INJECTION, by hand 2026-12-23: the shut row's cue and `and` 6.6 kg raised to 12 and the 4.1 % dropped -> red. */
+  ck('gas leaves while it is open until the containment hydrogen alarm (4.1 %) stands, and with the heaters on SUBCOOLING MARGIN passes 50 degF within 90 min of the valve shutting',
+     on.shut2 && on.shut2.gas <= 6.7 && on.shut2.h2 >= 4.1 && at.stop3 - at.shut2 <= 5400, txt('shut2') + ', containment ' + (on.shut2 && on.shut2.h2.toFixed(2)) + ' %; ' + txt('stop3'));
+  /* INJECTIONS: `live` dropped from the open row -> red (true,false after the shut); `and` dropped from the shut row -> red (true,true). */
+  ck('shut ten minutes after it opened, the block valve checks nothing: the open row un-checks, the shut row stays open, and opening it again takes the list back',
+     !!early && early.join(' ') === 'true,false false,false true,false', early && early.join(' '));
   ck('from 4 h on the core stays covered, no safety valve lifts and the core flood tanks, open all along, never discharge', unc2 === 0 && ins.safety_lift_count === lifts0 && acc > 99.5, 'uncovered ' + unc2 + ', lifts ' + (ins.safety_lift_count - lifts0) + ', tanks ' + acc.toFixed(1) + ' %');
-  ck('the restarted pump runs 30 min without cavitating, below boiling', end === 'smooth' && low > 0 && ts.pump_running === true, end + ', lowest margin ' + (low * 1.8).toFixed(1) + ' degF');
+  /* INJECTIONS, by hand 2026-12-23: the `heat` step taken out of SEQ -> red (cavitating); the `let` step -> red (2,377-2,500 psi, 225 safety lifts). */
+  ck('THE END IS AN END: with nothing more pressed the pump runs ten hours without cavitating, never within 25 degF of boiling, and from the fourth hour pressure holds 2,200-2,300 psi', end === 'smooth' && low * 1.8 > 25 && ts.pump_running === true && tail.p0 > 2200 && tail.p1 < 2300 && tail.low > 90,
+     end + ', lowest margin ' + (low * 1.8).toFixed(1) + ' degF, then ' + tail.p0.toFixed(0) + '-' + tail.p1.toFixed(0) + ' psi, ' + tail.low.toFixed(0) + ' degF');
+  /* the owner has approved (2026-12-23) weaker spray with the pump off: nothing here may lean on it */
+  ck('...and no step leans on pressurizer spray while the pump is off: it never opens', spr === 0, spr);
   /* OVERDUE (owner 2026-12-15: "when the time is up for a step, turn that step yellow"): the clock steps check off before their due time.
    * INJECTION, by hand: the STOP at 8 min moved to 10 min -> row 5 late, red. */
   var lateT = rowsT.map(function (row, i) { var due = RD.startRowDue(row); return due != null && !(chk[i] <= due) ? 'row ' + i + ' at ' + chk[i] + ' s, due ' + due + ' s' : null; }).filter(Boolean);
@@ -218,7 +237,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   ck('...and OTdT ROD STOP stays dark from ECCS START to STOP', ot.arr === 0, ot.arr + ' arrivals');
 })();
 
-/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-8 the accident (4 is the AFW valve, 6 the boil, after the two 8 min steps), 9 the fuel, 10-17 the recovery (12-15 the crew's, for a damaged core). */
+/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-8 the accident (4 is the AFW valve, 6 the boil, after the two 8 min steps), 9 the fuel, 10-20 the recovery (12-16 the crew's and the pump over trapped gas, for a damaged core; 17 the heaters; 20 letdown). */
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false;
   var done = function () { return ss(q).done.slice().sort(function (a, b) { return a - b; }).join(); };
@@ -242,27 +261,25 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   ck('pumps off and the core uncovering check off; the AFW row waits for the player', done() === '0,1,2,3,5,6,7,8', done());
   q.handleCommand({ action: 'close_block_valve' }); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: true });
   to(q, 5000); ck('the AFW row and the two recovery rows check off as they are done; the fuel, ECCS-stop and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,8,10,11', done());
+  /* RE-FORMED 2026-12-23: this pump start checked the last row and drew the verdict. The verdict now says the plant is stable, and at 1 h 24 min, the
+   * heaters off and ECCS running, it is not: the row waits for the last STOP. INJECTION, by hand: its `after` back to 'restart' -> red. */
   q.handleCommand({ action: 'set_rcp', running: true }); to(q, 5040);
-  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,8,10,11,17', done());
-  /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"). Here the block valve, AFW and ECCS START came at 1 h 22 min,
-   * before any damage, so the saved case. INJECTION: `verdict` deleted from start_tmi2.js -> red. */
   var LT = RD.FREE_PLAY_STARTS.three_mile_island.list, vz = q.assembleSnapshot();
-  ck('with the pump restarted and the fuel never damaged, the end line gives the saved verdict', vz.true_state.fuel_damaged === false &&
-     /never damaged/.test(RD.startVerdict(LT, vz.true_state, vz.instruments, ss(q).done) || ''), RD.startVerdict(LT, vz.true_state, vz.instruments, ss(q).done));
+  ck('restarting the pump before the heaters and the last STOP checks nothing and gives no verdict', done() === '0,1,2,3,4,5,6,7,8,10,11' && RD.startVerdict(LT, vz.true_state, vz.instruments, ss(q).done) === null, done());
   q.handleCommand({ action: 'set_hpi', active: false }); to(q, 5050);
   /* OWNER 2026-12-15 (Davis-Besse playthrough, the same START-then-STOP pair): the STOP row reverses the live START row,
    * so the START row stays checked (simulation_service.js `reversed`); this asserted the un-check before.
-   * INJECTION, by hand 2026-12-15: `reversed` returning false -> 0-8,10,12,17 and red. */
-  ck('stopping the restarted ECCS checks the stop row and leaves the start row checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,17', done());
+   * INJECTION, by hand 2026-12-15: `reversed` returning false -> 0-8,10,12 and red. */
+  ck('stopping the restarted ECCS checks the stop row and leaves the start row checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12', done());
   q.handleCommand({ action: 'set_hpi', active: true }); to(q, q.simTime + 5);
-  ck('a second START checks its own row and leaves the start and stop rows checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,13,17', done());
+  ck('a second START checks its own row and leaves the start and stop rows checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,13', done());
   q.handleCommand({ action: 'open_block_valve' }); to(q, q.simTime + 5);
-  ck('reopening the block valve checks the opening row, and the shut row stays checked: the list reversed it', done() === '0,1,2,3,4,5,6,7,8,10,11,12,13,14,17', done());
+  ck('reopening the block valve checks the opening row, and the shut row stays checked: the list reversed it (15, the pump over trapped gas, checks too: the pump is running)', done() === '0,1,2,3,4,5,6,7,8,10,11,12,13,14,15', done());
   q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,5,6', done());
   /* A SAVE FROM BEFORE THE REORDER (rev 1, no list_rev) checked the same rows under their old numbers: boil 4, STOP 6. It loads
    * renumbered (simulation_service.js renumberDone). INJECTION, by hand 2026-12-15: `renumber` deleted from start_tmi2.js -> '0,1,2,3,4,6', red. */
   var old = JSON.parse(JSON.stringify(sv)); delete old.metadata.start_script.list_rev; old.metadata.start_script.done = [0, 1, 2, 3, 4, 6];
-  q.loadState(old); ck('a save from before the 2026-12-15 reorder loads its checked rows renumbered (boil 4 -> 6, STOP 6 -> 5)', done() === '0,1,2,3,5,6' && sv.metadata.start_script.list_rev === 4, done() + ' rev ' + sv.metadata.start_script.list_rev);
+  q.loadState(old); ck('a save from before the 2026-12-15 reorder loads its checked rows renumbered (boil 4 -> 6, STOP 6 -> 5)', done() === '0,1,2,3,5,6' && sv.metadata.start_script.list_rev === 5, done() + ' rev ' + sv.metadata.start_script.list_rev);
   /* A REV-2 SAVE (#956 critic round 1, 2026-12-18): the fuel row moved above the block valve, fuel 10 -> 9, block 9 -> 10. The fuel
    * row is not `live`, so once checked it stays checked through the load's re-grade (the live block valve row would be re-graded
    * against this 10-minute plant, valve open, and drop out -- MEASURED, so it cannot carry the proof). A rev-2 save with its fuel
@@ -274,11 +291,11 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   q.loadState(old2); ck('a rev-2 save with its fuel row (10 then) checked loads with the fuel as row 9, row 10 unchecked', has(9) && !has(10), done());
   var old1b = JSON.parse(JSON.stringify(sv)); delete old1b.metadata.start_script.list_rev; old1b.metadata.start_script.done = [0, 1, 2, 3, 9];
   q.loadState(old1b); ck('...and a rev-1 save with its fuel row (9 then, as now) checked keeps row 9', has(9) && !has(10), done());
-  /* A REV-3 SAVE (2026-12-23): the heater row (13) is gone and the pump row went from 14 to 17. A pump row is `live`, so the map itself is
+  /* A REV-3 SAVE (2026-12-23): the heater row (13) is gone and the pump row went from 14 to 17, 19 since rev 5. A pump row is `live`, so the map itself is
    * read here. INJECTION: `3:` deleted from `renumber` -> red. */
   var m3 = RD.FREE_PLAY_STARTS.three_mile_island.list.renumber[3];
   var old3 = JSON.parse(JSON.stringify(sv)); old3.metadata.start_script.list_rev = 3; old3.metadata.start_script.done = [0, 1, 2, 3, 13];
-  q.loadState(old3); ck('a rev-3 save with the heater row checked loads with that row dropped, not sent to another', !!m3 && m3[14] === 17 && !has(13) && !has(12) && has(3), done());
+  q.loadState(old3); ck('a rev-3 save with the heater row checked loads with that row dropped, not sent to another', !!m3 && m3[14] === 19 && !has(13) && !has(12) && has(3), done());
   delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
   ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,6', done());
 })();
@@ -293,7 +310,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   to(q, t0 + 4816); q.handleCommand({ action: 'set_rcp', running: true }); var z = to(q, t0 + 4846);
   var LT = RD.FREE_PLAY_STARTS.three_mile_island.list, d = ss(q).done || [], v = RD.startVerdict(LT, z.true_state, z.instruments, d);
   ck('a pump bumped back on at 80 min, before the block valve or an ECCS restart, does not check the last row or give a verdict',
-     z.true_state.pump_running === true && d.indexOf(17) < 0 && v === null, 'done ' + d.join(',') + '; verdict ' + v);
+     z.true_state.pump_running === true && d.indexOf(19) < 0 && v === null, 'done ' + d.join(',') + '; verdict ' + v);
 })();
 
 /* THE VERDICT'S PICKER (RD.startVerdict, simulation_service.js): none until the RCP ON row is checked; then by fuel_damaged.
@@ -301,9 +318,18 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
 (function () {
   var LT = RD.FREE_PLAY_STARTS.three_mile_island.list;
   ck('no verdict before the last step; after it, damaged fuel gets the damaged verdict and intact fuel the saved one',
-     RD.startVerdict(LT, { fuel_damaged: true }, {}, [0, 1, 16]) === null &&
-     /damaged, as in 1979/.test(RD.startVerdict(LT, { fuel_damaged: true }, {}, [17]) || '') &&
-     /never damaged/.test(RD.startVerdict(LT, { fuel_damaged: false }, {}, [17]) || ''));
+     RD.startVerdict(LT, { fuel_damaged: true }, {}, [0, 1, 18]) === null &&
+     /damaged as in 1979/.test(RD.startVerdict(LT, { fuel_damaged: true, letdown_flow_actual: 1 }, {}, [19]) || '') && RD.startVerdict(LT, { fuel_damaged: true, letdown_flow_actual: 0 }, {}, [19]) === null &&
+     /never damaged/.test(RD.startVerdict(LT, { fuel_damaged: false, letdown_flow_actual: 1 }, {}, [19]) || ''));
+})();
+
+/* A MELTED CORE ENDS THE LIST, whatever is checked, and no step after ECCS START applies to it (start_tmi2.js `verdict`). INJECTIONS: `now`
+ * dropped from the case -> red; `WHOLE` dropped from the HEATER row's `only` -> red. */
+(function () {
+  var LT = RD.FREE_PLAY_STARTS.three_mile_island.list, M = { fuel_damaged: true, melted: true, block_valve_open: false, rcs_h2_kg: 8, letdown_flow_actual: 0 };
+  var left = rowsT.map(function (x, i) { return i; }).filter(function (i) { return i > 11 && (!rowsT[i][3].only || [].concat(rowsT[i][3].only).every(function (c) { return RD.startCondMet(c, M, { subcooling_margin: 0 }); })); });
+  ck('a melted core gets its verdict at once and no step after ECCS START', /the core melted/.test(RD.startVerdict(LT, M, {}, [0, 1]) || '') && RD.startVerdict(LT, { fuel_damaged: true, melted: false }, {}, [0, 1]) === null && !left.length, 'steps left ' + left.join());
+  ck('a `clock` condition is met from its hour on, and never without a clock', RD.startCondMet({ clock: 27000 }, {}, {}, null, 27000) && !RD.startCondMet({ clock: 27000 }, {}, {}, null, 26999) && !RD.startCondMet({ clock: 27000 }, {}, {}));
 })();
 
 /* THE VERDICT'S AND THE END LINE'S CLAIM, ON BOTH ROUTES (critic round 1, 2026-12-15): "AFW at 8 min, block valve and ECCS START by
@@ -322,7 +348,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
     return dmg;
   }
   var withA = ride(true), noA = ride(false), LT = RD.FREE_PLAY_STARTS.three_mile_island.list;
-  var vD = RD.startVerdict(LT, { fuel_damaged: true }, {}, [17]) || '';
+  var vD = RD.startVerdict(LT, { fuel_damaged: true, letdown_flow_actual: 1 }, {}, [19]) || '';
   ck('block valve and ECCS START at 1 h 40 min save the fuel with the AFW opened at 8 min and not without it, and the damaged verdict and the end line both name the AFW',
      withA === null && noA !== null && /AFW at 8 min, block valve and ECCS START by 1 h 40 min/.test(vD) && /AFW at 8 min, block valve and ECCS START by 1 h 40 min/.test(LT.end),
      'AFW 8 min: ' + (withA === null ? 'never damaged' : 'damaged ' + withA / 60 + ' min') + '; no AFW: ' + (noA === null ? 'never damaged' : 'damaged ' + noA / 60 + ' min'));
