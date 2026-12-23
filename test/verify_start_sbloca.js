@@ -69,11 +69,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return out.join(); });
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
-    /* the current step here is an event, so nothing is lit without a pointer (owner 2026-12-23; was the 2026-12-15 standing glow) */
-    await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit();
+    /* the current step here is the player's (RCP OFF), so with no pointer its card is lit and nothing else (owner 2026-12-23) */
+    await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit(), own = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#viewArea .ckl-glow'), function (e) { return e.closest('[data-item]').getAttribute('data-item'); }).join(); });
     await p.hover('[data-sl-row="8"]'); var one = await lit();   // the accumulators row: one label
     await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at the accumulators row lights them, leaving clears it: an event row lights nothing by itself (owner 2026-12-23)', one === 1 && base === 0 && off === 0, one + ',' + off + ' (current ' + base + ')');
+    ck(T + 'pointing at the accumulators row lights them, leaving brings back the RCP card the current step is worked on (owner 2026-12-23)', one === 1 && own === 'imrsjyqoq6t' && off === 1, one + ',' + off + ' (current ' + base + ' ' + own + ')');
     await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the break reads active on the Inject Failure tab', act === 'fail-large_loca', act);
