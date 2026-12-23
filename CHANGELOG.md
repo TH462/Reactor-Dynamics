@@ -48,6 +48,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   meanwhile, and a Retry button if it fails or takes over 20 s. The offline copy still holds everything. Gate `verify_late_load`.
 - **Primary pressure no longer drops in one jump after a steam line break.** The pressurizer's last steam vanished in one 0.02 s step as injection filled it: 84 psi (0.58 MPa) on a 14 % break, 134 psi
   (0.92 MPa) on a 50 % one. It condenses at a finite rate now: 6 to 17 psi (0.04 to 0.12 MPa).
+- **Two beginner playthroughs, re-measured (lane/findings).** Raise power 4: the clock now speeds up for the dilution wait (`wait_first`; it sat at 1×),
+  4f says 9 to 20 plant-minutes and up to 30 (MEASURED 8.3–29.2) and why ΔREF stays high, 4i 9 to 19. 9c says to tap again when a tap does nothing. Steps 6 and 7 name the alarms they raise. Startup
+  12a waits one plant-minute a tap (was "about 70 plant-seconds" over a 60 s counter), 16a runs at 5×. Shutdown Part 1 step 3's
+  SG PRESS row holds for 10 plant-seconds before it ticks (it ticked, then un-ticked 3.4 s later).
+- **A speed pressed during "Speeding up to…" ends with the step.** The 1× latch survived the press and matched the met step's key, so 600× ran on.
+- **A finished walkthrough shows its closing message above the last step**; the 1/M window opens clear of the side panel; a reading's ring stands clear
+  of its caption; the time warp tab never shows more than the speed set.
 - **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
   block valve, the safety valve and the relief tank moved 5 to 9 px to make room.
 - **The atmospheric dump valve is one spring relief valve on top of the steam pipe** (owner, 2026-12-22), in place of a valve and a horn under it.

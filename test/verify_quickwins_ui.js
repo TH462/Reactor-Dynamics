@@ -12,7 +12,7 @@
  *   QW4  PAUSED veil: a plainly stopped clock (Escape out of the Quick tour, the player's pause) puts a
  *        big PAUSED over the board whose Resume button plays; none under a dialog, the tour, or a
  *        walkthrough hold; clicks pass through everywhere else.
- *   QW5  Board temperature units read `°F` (degree sign), as the chart and manual do. (The on/off selector
+ *   QW5  Board temperature units read `ï¿½F` (degree sign), as the chart and manual do. (The on/off selector
  *        vocabulary half of QW5 is NOT done -- see the commit message.)
  *   QW6  The number boxes' step arrows keep their look but get a 24 screen-px hit zone.
  *   QW7  The opener's Show me button acknowledges the press at once ("Doing it..."), step still runs.
@@ -185,7 +185,7 @@ function ck(name, ok, detail) {
         function look(t) { if (!t) return ''; var c = getComputedStyle(t); return c.borderTopColor + '|' + c.color + '|' + getComputedStyle(t.querySelector('.label')).fontWeight; }
         function bar(t) { return getComputedStyle(t.querySelector('.bar')).backgroundColor; }
         var by = {}; ts.forEach(function (t) { by[t.className.replace(/alarm-tile|unack|\s/g, '')] = bar(t); });
-        return { bad: ts.filter(function (t) { return !/^\d\d:\d\d:\d\d\S/.test(t.textContent) || /unacknowledged|caution|warning|critical ·|ACK/.test(t.textContent); }).map(function (t) { return t.textContent; }),
+        return { bad: ts.filter(function (t) { return !/^\d\d:\d\d:\d\d\S/.test(t.textContent) || /unacknowledged|caution|warning|critical ï¿½|ACK/.test(t.textContent); }).map(function (t) { return t.textContent; }),
                  hints: ts.filter(function (t) { return !/(critical|warning|caution|status).* alarm \(/.test(t.getAttribute('data-scanner-hint')); }).length,
                  same: !u || !k || look(u) === look(k), bars: Object.keys(by).map(function (b) { return by[b]; }), id: (u || k).getAttribute('data-ack'), n: ts.length };
       });
@@ -520,7 +520,7 @@ function ck(name, ok, detail) {
       var lr = log ? log.getBoundingClientRect() : null, kr = k ? k.getBoundingClientRect() : null, rr = rw ? rw.getBoundingClientRect() : null;
       var hd = run.querySelector('.ckl-complete-head'), hr = hd ? hd.getBoundingClientRect() : null;   // the completion line (#825 layman S-3)
       function inside(r) { return !!(r && lr && r.width > 0 && r.height > 0 && r.top >= lr.top - 1 && r.bottom <= lr.bottom + 1); }
-      return { kept: !!k, banner: !!run.querySelector('.ckl-complete'), rewind: !!rw,
+      return { kept: !!k, banner: !!run.querySelector('.ckl-complete'), recapInView: (function (b) { return inside(b && b.getBoundingClientRect()); })(run.querySelector('.ckl-complete')), ideas: !!run.querySelector('.ckl-ideas'), rewind: !!rw,
                headLine: hd ? hd.textContent : null, headLineInView: inside(hr),
                wait: !!(k && k.querySelector('.ckl-wait')),
                ticked: k ? k.querySelectorAll('.ckl-crit.ckl-crit-met').length : 0,
@@ -542,6 +542,8 @@ function ck(name, ok, detail) {
        * (title top 516 / 472 px into a 467 px log) and sat on the floor at 1600x1000 on the layman's route. The completion line now sits
        * above the kept step and the kept step's Rewind row is pinned to the log floor, so all three are in view on every leg. */
       ck('QW8 ' + tag + ': the "Walkthrough complete" line, the kept step head and its Rewind are all inside the log viewport', fin.headLineInView && /Walkthrough complete/.test(fin.headLine || '') && fin.keptHeadInView && fin.rewindInView, JSON.stringify(fin));
+      /* layman 2026-12-22: the closing message was under the fold on every leg; a leg with a key-ideas list keeps it below (too long to go over the step) */
+      if (!fin.ideas) ck('QW8 ' + tag + ': the closing message is in view without scrolling', fin.recapInView, JSON.stringify(fin));
       ck('QW8 ' + tag + ': every row drawn met, no wait advice', fin.unticked === 0 && !fin.wait, JSON.stringify(fin));
     }
   }
@@ -879,6 +881,19 @@ function ck(name, ok, detail) {
     ck('QW12 ' + nt + ': the walkthrough step and Continue can be read and reached, ' + (nw[2] ? 'under' : 'beside') + ' the board',
        nr.log > 250 && nr.step && nr.step.hit && nr.cont && nr.cont.hit && nr.beside === !nw[2], JSON.stringify(nr));
     await nq.c.close();
+  }
+  // the 1/M PLOT window opens clear of the pause button and the step text, and stays clear when the window or the panel changes width
+  // (critic 2026-12-23: a fixed gutter covered both at 1366 and 1920). Broken: the `place()` call out, or both the resize listener and the ResizeObserver out -> both sizes red (a drag of the bar sends both).
+  for (var ow of [[1366, 768, 1536, 864], [1920, 1080, 1366, 768]]) {
+    var oq = await qwOpen(ow[0], ow[1], 'pwr_startup'), oread = function () { return oq.p.evaluate(function () {
+      var w = document.getElementById('oomWin').getBoundingClientRect(), b = document.getElementById('playBtn').getBoundingClientRect(), t = document.querySelector('.ckl-step').getBoundingClientRect();
+      return { win: [w.left, w.right].map(Math.round), pause: Math.round(b.left), step: Math.round(t.left), ok: w.width > 300 && b.width > 0 && w.left >= 0 && w.right <= b.left && w.right <= t.left }; }); };
+    await oq.p.evaluate(function () { RD.OneOverM.open(); }); await oq.p.waitForTimeout(300); var o1 = await oread();
+    await oq.p.setViewportSize({ width: ow[2], height: ow[3] }); await oq.p.waitForTimeout(700); var o2 = await oread();
+    var obar = await oq.p.evaluate(function () { var e = [].filter.call(document.querySelectorAll('[class*="split"]'), function (x) { var r = x.getBoundingClientRect(); return r.height > r.width && r.width > 0; })[0], r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await oq.p.mouse.move(obar[0], obar[1]); await oq.p.mouse.down(); await oq.p.mouse.move(obar[0] - 120, obar[1], { steps: 6 }); await oq.p.mouse.up(); await oq.p.waitForTimeout(300); var o3 = await oread();
+    ck('QW12 ' + ow[0] + 'x' + ow[1] + ': the 1/M PLOT window is clear of the pause button and the step text, then at ' + ow[2] + ' px, then beside a panel dragged wider', o1.ok && o2.ok && o3.ok && o2.pause - o3.pause > 60, JSON.stringify([o1, o2, o3]));
+    await oq.c.close();
   }
   var qs = await browser.newContext({ viewport: { width: 1024, height: 768 } }), qsp = await qs.newPage();
   await qsp.addInitScript(function () { localStorage.setItem('RD_BOARD_SPLIT', '{"simW":900}'); });

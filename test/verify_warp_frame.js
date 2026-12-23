@@ -35,7 +35,7 @@ var INJECTS = {
   reading:  { file: A, from: 'return id ? s.instruments[id]', to: 'return id ? s.true_state[e.p]' },
   anyrow:   { file: A, from: ' || e.cmd || e.hold_s || e.still_s) return null;', to: ') return null;' },
   until:    { file: A, from: 'out.ends = !!accs[h].act_first', to: 'out.ends = true || !!accs[h].act_first' },
-  claim:    { file: A, from: "return _shownReq === rate && _badgeRate !== rate ? 'Running at '", to: "return false ? 'Running at '" },
+  claim:    { file: A, from: "return _shownReq === rate && _badgeRate < rate ? 'Running at '", to: "return false ? 'Running at '" },
   cardkey:  { file: A, from: "warpAsk ? 'ask' + warpAsk.want : '',", to: '' },
   staywatch: { file: A, from: '!otherStop && !warpStay && want', to: '!otherStop && want' },
   early:    { file: A, from: 'wdFast.fast && !warpAsk && p.lead_fast', to: 'wdFast.fast && p.lead_fast' },
@@ -47,6 +47,8 @@ var INJECTS = {
   rewound:  { file: A, from: 'if (back) { warpRun = null; warpEnd = null; RD.WarpFrame.set(0); }', to: '' },
   wide:     { file: A, from: '* 1.03 <= room', to: '* 0 <= room' },
   chatter:  { file: A, from: "say = 'Time warp ' + rate + '×';", to: 'say = forms[0];' },
+  askpress: { file: A, from: 'cklAuto.over = cklAutoKey(latest);', to: 'cklAuto.over = cklAutoKey(latest); var keyWas = cklAuto.key; setTimeout(function () { cklAuto.key = keyWas; }, 0);' },
+  overrate: { file: A, from: 'if (shown > req) shown = req;', to: '' },
   staleover: { file: A, from: 'cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }', to: '}' },
   arcade:   { file: AR, from: 'if (RD.WarpFrame) RD.WarpFrame.set(run ? acc : 0);', to: '' }
 };
@@ -328,6 +330,11 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     });
     ck('arcade board: the same frame at 10× and 60×, none at 1× or paused', ar.join('|') === ['', WANT[60], '', WANT[10], ''].join('|'), ar); await page.close();
 
+    /* ...and one a little ahead of it says the speed set, never "6× (5× asked)" (layman 2026-12-22) */
+    ctx = await open(); await page.evaluate(function () { var s = window.__w.svc(); Object.defineProperty(s, '_achieved', { get: function () { return 5.6; }, set: function () {}, configurable: true }); });
+    await play([step([Object.assign({}, P2400, { wait_speed: 5 })])]); await until(function (q) { return q.rate === 5; }, 6000); await wait(1700); var ov = await read(), ovB = await page.evaluate(function () { return document.getElementById('ffRate').textContent; });
+    ck('a clock a little ahead of the speed set shows the speed set, on the tab and the badge', /^5× · /.test(ov.tab) && ovB === 'actual 5×', [ov.tab, ovB]); await ctx.close();
+
     /* a speed pressed before a Rewind does not hold the clock after it (2026-12-22, chained layman S-3: 19 plant-minutes at 10×) */
     ctx = await open(); await play([step([Object.assign({}, P2400, { wait_speed: 5 })]), step([Object.assign({}, P2400, { wait_speed: 10 }), Object.assign({}, P2400, { wait_speed: 60 })], { accs_ordered: true })]);
     var toB = async function () {   // step 1 done, then step 2's first row: the speed at its 10× row, and at its 60× row
@@ -345,6 +352,14 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     var k0 = await read(); await page.fill('[data-item="imrpq29jo7t"] input', '938'); await page.keyboard.press('Enter');
     var k1 = await until(function (q) { return q.btn; }, 4000), k2 = await until(function (q) { return q.rate === 600; }, 4000); await wait(500); k2 = await read();
     ck('pwr_cooldown step 1: 1× until the target is set, then the warning and the reading in the card\'s words', k0.rate === 1 && k0.tab == null && /^Speeding up to 600× until BORON CHEM is 880 ppm or more$/.test(k1.tab) && /Waiting for BORON CHEM 880 ppm or more, now \d+ ppm$/.test(k2.tab), [k0.tab, k1.tab, k2.tab]);
+    await ctx.close();
+    /* a speed pressed during the warning still ends with the step (layman 2026-12-22, cooldown 1: 600× ran on 46 plant-minutes past a met
+     * step). The step opens at 1× on its own action, so the latch holds a 1× key before the warning. The speed is the STEP's, as on cooldown 1: a row's own speed gives the met step a different key, and the defect hides. */
+    ctx = await open(); await play([step([Object.assign({}, P2400, { wait_speed: undefined })], { wait_first: false, wait_speed: 600, cmd: { action: 'set_pressure_setpoint', mpa: 15.5 } })]); await wait(1200); var p0 = await read();
+    await page.evaluate(function () { window.__w.svc().handleCommand({ action: 'set_pressure_setpoint', mpa: 15.5 }); }); var p1 = await until(function (q) { return q.btn; }, 4000);
+    await press(600); await wait(500); var p2 = await read(); await page.evaluate(function () { window.__w.meet(0); }); await wait(1200);
+    var p3 = await read(), p4 = await page.evaluate(function () { return !!window.__w.svc().instructor.checklist.awaitingAck; });
+    ck('600× pressed during the warning goes back to 1× when the step is met', p0.rate === 1 && !p0.btn && p1.btn && p2.rate === 600 && p4 && p3.rate === 1, [p0.rate, p1.btn, p2.rate, p4, p3.rate]);
     await ctx.close();
     ck('no page errors', errs.length === 0, errs.slice(0, 2));
   } finally { await browser.close(); server.close(); }
