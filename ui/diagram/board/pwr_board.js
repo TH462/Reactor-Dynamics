@@ -1752,6 +1752,14 @@
     host.innerHTML = '';
     wrap = h('div', { className: 'pwr-board-wrap' });
     stage = h('div', { className: 'pwr-board-stage' + (drv0 && drv0.cardSkin ? ' bd-cards' : '') });
+    /* A HELD KEY IS ONE PRESS. The browser clicks a focused button again at every repeat of a held Enter, and a button whose next
+     * press undoes or confirms the last ran away: MEASURED 2026-12-23, 0.5 s on the MSIV button closed and opened it 11 times past
+     * its two-press guard, and on SCRAM sent scram, then reset_rps. Every button on the board and its trip-block panel; only the
+     * number arrows repeat (the rod keys time their own hold). verify_start_slb.js gates it. */
+    stage.addEventListener('keydown', function (e) {
+      if (!e.repeat || (e.key !== 'Enter' && e.key !== ' ') || !e.target.closest) return;
+      if (e.target.closest('button') && !e.target.closest('.bd-num-steps')) e.preventDefault();
+    });
     underSvg = document.createElementNS(RD.BoardH.svgNS, 'svg');
     underSvg.setAttribute('width', CANVAS_W);
     underSvg.setAttribute('height', CANVAS_H);

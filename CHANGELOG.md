@@ -36,6 +36,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Tees are one piece of pipe** (#972): no flanged tee piece, on any of the nine junctions; walls, colour, steam and moving marks run through the join.
 - **An open relief valve lights up** (#972): the PORV, the pressurizer safeties and the atmospheric dump, in one style, while they pass steam. The atmospheric
   dump's plume points left and grows with the opening; the STEAM tile is 24 px narrower to give it room.
+- **Holding Enter on a board button is one press** (#972): it repeated about 30 times a second, so 0.9 s on the MSIV button sent 17 commands past its
+  two-press guard, and a held Enter on SCRAM tripped the reactor and then reset the trip. The same on the simplified and arcade trip buttons. The number
+  arrows still repeat.
+- **An open atmospheric dump with no steam behind it shows none** (#972): in cold shutdown, 1.8 psia (0.012 MPa), it was lit with a full plume.
 - **A selected OFF, STOP or ISOLATE that is right has a darker white border** (#972): 7.8:1 on its key, was 11.8:1.
 - **The nuclear instruments card is 7 px shorter**, clear of the rod drives (#972): 4.7 px apart at 1366x768, 6.8 px at 1600x1000.
 
