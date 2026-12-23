@@ -113,7 +113,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 3, re: /every (\d+) plant-minutes\. If the plant cools slower than -(\d+) °F per hour, raise HX SPLIT by (\d+)\. If it cools faster than -(\d+) °F per hour, lower HX SPLIT by (\d+)/, order: [1, 2, 3, 4, 0] };
+var COOL11_STEER = { after_row: 3, re: /every (\d+) plant-minutes\. If the plant cools slower than -(\d+) °F per hour[^.]*, raise HX SPLIT by (\d+)\. If it cools faster than -(\d+) °F per hour, lower HX SPLIT by (\d+)/, order: [1, 2, 3, 4, 0] };
 /* 11e / 11f: MANUAL while row 5 is unmet, then OFF below the pressure row 5 grades. `n`: this pair's index in the step's `on` list */
 function cool11Trim(n) { return [
   { after_row: 4, after_row_s: 10, if_row_unmet: 5, if_text: /press MANUAL under SPRAY and wait/, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 50 } },
@@ -1408,7 +1408,7 @@ var MUTATIONS = [
    * it strands at 340 degF, 528 psia (MEASURED). */
   { id: 'cooldown11_fixed_split', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'complete',
     why: 'cooldown 11 at a fixed HX SPLIT 11 % with no steering by COOLDOWN RATE, on the plant that ran at full power',
-    mutate: function (P) { var a = P.steps[10].accs; if (!COOL11_STEER.re.test(a[3].ask)) throw new Error('cooldown11_fixed_split: step 11 moved');
+    mutate: function (P) { var a = P.steps[10].accs; if (!COOL11_STEER.re.test(a[3].note)) throw new Error('cooldown11_fixed_split: step 11 moved');
       a[6].ask = 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.'; a.splice(3, 3); } },
   { id: 'cooldown11_no_second_spray', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'forbid',
     why: 'cooldown 11 steered but without 11e / 11f: the cold overpressure relief lifts before the plant is cold',
@@ -1447,7 +1447,7 @@ var MUTATIONS = [
     mutate: function (P) {
       var st = P.steps[10]; delete st.accs_ordered;
       st.accs = [st.accs[0], { p: 'spray_flow_pct', op: '<', v: 1, ask: 'Watch SUBCOOLING MARGIN, and when it reads below 30 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
-        note: 'The spray is still running and keeps taking SUBCOOLING MARGIN down; the Low Subcooling Margin alarm comes in at 20 °F. Shut it much earlier and pressure climbs back over the RHR limit.', wait_speed: 60, label: 'OFF lit under SPRAY' }, st.accs[3]];
+        note: 'The spray is still running and keeps taking SUBCOOLING MARGIN down; the Low Subcooling Margin alarm comes in at 20 °F. Shut it much earlier and pressure climbs back over the RHR limit.', wait_speed: 60, label: 'OFF lit under SPRAY' }, st.accs[6]];
     } },
   /* #931: raise power 8 as the 1.9.3 card had it -- no 95 MWe stop, the pulls made at full load */
   { id: 'raise_pull_at_100', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
