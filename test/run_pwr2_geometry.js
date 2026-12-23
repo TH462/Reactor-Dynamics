@@ -275,7 +275,10 @@ function runSuite(G, rec, quiet) {
    * pressurizer node took 8,708 kg of metal AND 2,772 kg of fluid out together, so the absolute
    * band failed while the RATIO — the thing the ruling was actually about — went UP, 46.3 % to
    * 49.2 %. A typed denominator cannot tell those two cases apart; a live one can. Both numbers
-   * are reported so a future edit is read, not just judged. */
+   * are reported so a future edit is read, not just judged.
+   *
+   * 49.2 % -> 44.1 % (2026-12-23): the steel's allowable stress is sourced now, and the vessel is thinner.
+   * The band follows it (it was 42-56), so the old, unsourced 20.0 ksi fails it. */
   (function () {
     var C = 0, Cf = 0;
     var rhoD = W.rho_l(304.5, 15.41);                        // design-point liquid density
@@ -284,12 +287,19 @@ function runSuite(G, rec, quiet) {
       var w = G.WALLS[n.id]; C += w.M_kg * G.WALL_MAT[w.mat].cp;
       Cf += n.V * rhoD * cpD;
     });
-    ckT('the metal:fluid heat-capacity ratio is where the #574 ruling was taken (~49 %)',
-        C / Cf > 0.42 && C / Cf < 0.56,
+    ckT('the metal:fluid heat-capacity ratio is ~44 % (~49 % at the #574 ruling, on thicker steel)',
+        C / Cf > 0.42 && C / Cf < 0.47,
         C.toFixed(0) + ' kJ/K of metal against ' + Cf.toFixed(0) + ' of ring fluid = ' +
         (100 * C / Cf).toFixed(1) + ' % (was 46.3 % of 93,855 before #583 removed the ' +
         'phantom pressurizer node — metal AND fluid left together)');
   })();
+  /* THE WALL RULE AGAINST TWO REAL WALLS (2026-12-23). Ginna UFSAR Rev 29, ML20339A013: Table 5.4-7,
+   * pressurizer "Shell I.D., in./calculated minimum shell thickness, in. 84/4.1"; Table 5.3-2, reactor vessel
+   * "I.D. at shell, in. 132.0" and "Minimum vessel beltline thickness, in. 6.5". At 20.0 ksi: 5.64 and 8.86. */
+  [['pressurizer', 84, 4.1], ['reactor vessel', 132, 6.5]].forEach(function (x) {
+    var t = G.ASME.P_design_mpa * x[1] / 2 / (G.ASME.S_allow_mpa - 0.6 * G.ASME.P_design_mpa);
+    ckT('the wall rule gives Ginna\'s ' + x[0] + ': ' + x[2] + ' in on ' + x[1] + ' in', Math.abs(t - x[2]) < 0.05, t.toFixed(2) + ' in');
+  });
   /* ⚠ THE FUEL IS NOT IN HERE. `pwr2_fuel` owns the rods' thermal mass; a "core wall" that
    * included them would double-count the one metal capacity the plant already had. The core's
    * wall is the BARREL, and its mass has to be barrel-sized, not core-sized. */
@@ -318,8 +328,9 @@ var MUTATIONS = [
   ['the pipe wall stops scaling with the r_D rule (reference thickness used raw)',
    '      var t = REF_PIPE[id].t * IN_M * (D / (REF_PIPE[id].D * IN_M));',
    '      var t = REF_PIPE[id].t * IN_M;'],
+  ['the steel\'s allowable stress goes back to the unsourced 20.0 ksi', 'S_allow_mpa: 184', 'S_allow_mpa: 138'],
   ['the ASME wall goes thin (the vessel stops being the biggest term)',
-   'S_allow_mpa: 138', 'S_allow_mpa: 400'],
+   'S_allow_mpa: 184', 'S_allow_mpa: 400'],
   ['the core wall takes the FUEL as well as the barrel (the rods counted twice)',
    "    var t_barrel = 0.050;", "    var t_barrel = 0.400;"],
   ['downcomer takes the AREA-RULE volume (the rejected basis)', "V: ft3(62.5), z: -0.30", "V: ft3(44.7), z: -0.30"],
