@@ -120,7 +120,8 @@
       desc: 'The home-page card (index.html) for the all-manual Simplified PWR (ui/shell.html?engine=pwr_simple).',
       soon: 'The Simplified PWR, an all-manual plant for watching the dynamics, is in review.',
     },
-    /* Control room sound, a prototype (2026-12-23): ui/sound.js, off by default even where the flag is on. */
+    /* Control room sound, a prototype (2026-12-23): ui/sound.js. On by default where the flag is on, with
+     * an Off switch in Settings (owner, 2026-12-23: "an option in the settings to turn off sound"). PREVIEW until a release. */
     sound: {
       label: 'Sound',
       stage: 'preview',
