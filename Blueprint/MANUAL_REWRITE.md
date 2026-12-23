@@ -15,7 +15,9 @@ numbers, and how the model changed over time. Nothing is deleted.
 
 Write drafts in `Manuals/new/`. No manual check and no pack reads that folder
 (only `run_hardrules` does, for dated quotes). Test one with
-`RD_MANUAL_DIR=Manuals/new node test/run_manual_setpoints.js` (it reddens for tables other writers own).
+`RD_MANUAL_DIR=Manuals/new node test/run_manual_setpoints.js` (it reddens for tables other writers
+own). In a draft folder the `ch` files count as the player's manual, and `run_manual_units` checks only the
+figures it finds. In `Manuals/` itself only the files in the pack's list `DOCS` count.
 Use these file names: the `ch` prefix keeps them apart from the old two-digit chapter numbers.
 
 | File | Section | Words | Fed by (old chapter and section) | Checked tables it carries |
@@ -40,15 +42,15 @@ Use these file names: the `ch` prefix keeps them apart from the old two-digit ch
 | | 3.6 Speed, chart, saving, settings, failures menu, keys | 900 | 02 §4, §6, §7, §11; 03 §15 | |
 | `ch4_how_it_works.md` (3,000) | 4.1 The energy path, and the nine couplings (`CURRICULUM.md` Tier A) | 1,500 | 01 §3; 12 §4–§9 | |
 | | 4.2 Heat after shutdown, xenon, boiling and level | 600 | 12 §4.5, §4.6, §7 | |
-| | 4.3 What a gauge shows and what is true | 400 | 12 §10, §11; 01 §7 | |
-| | 4.4 How this differs from a real plant (§6 below) | 500 | 01 §8; 12 §12–§14 | |
+| | 4.3 What a gauge shows and what is true (put `<!-- was 03 §16.0 -->` here: every gauge links to it) | 400 | 12 §10, §11; 01 §7; 03 §16 | |
+| | 4.4 How this differs from a real plant (§6 below) | 500 | 01 §8; 12 §12–§14; README "Scope disclaimer" | |
 | `ch5_running.md` (5,000) | 5.1 The five plant modes | 300 | 05 §2; 01 §5 | |
 | | 5.2 Cold to hot | 1,300 | 04 N01, N02; 05 §3 | |
 | | 5.3 Hot to critical, and onto the grid | 1,300 | 04 N03–N06; 03 §17.1; 09 §7.5 | |
 | | 5.4 Change power | 700 | 04 N07, N08; 03 §17.2 | |
 | | 5.5 Shut down and cool down | 1,400 | 04 N14, N15; 05 §4 | |
 | `ch6_when_things_go_wrong.md` (6,500) | 6.1 The first minute, whatever happened | 200 | 06 §2; 07 §3 | |
-| | 6.2 Every alarm: name, when it comes on, what it means, first action | 2,700 | 06 §3 and cards; 09 §4 | `check:alarms` |
+| | 6.2 Every alarm, all 58: name, when it comes on, what it means, first action (put `<!-- was 06 §3.0 -->` here: every alarm tile links to it) | 2,700 | 06 §3 and cards; 09 §4 | `check:alarms` |
 | | 6.3 Every failure, half a page each | 3,300 | 07 E01–E24 | `check:failure` on each |
 | | 6.4 Which failure is it? | 300 | 06 §4; 07 §5 | |
 | `ch7_three_mile_island.md` (1,700) | 7.1 What happened | 700 | 08 §1–§5 | |
@@ -70,9 +72,9 @@ once and pointed to**, except where the player needs it in the middle of a step.
 
 | Marker | Player's table | Development table |
 |---|---|---|
-| `check:alarms` | ch 6: `Alarm` (the words on the tile), `Comes on at`, `Priority`; other columns are free | `PLANT_DATA.md`: today's two tables, with ID, instrument, direction |
+| `check:alarms` | ch 6: `Alarm` (the words on the tile), `Comes on at`, `Priority`; other columns are free. All 58 | `PLANT_DATA.md`: today's two tables, with ID, instrument, direction, plus the 16 they lack |
 | `check:trips`, `permissives`, `rod-stops`, `esf` | ch 8: the rows the plant acts on, keeping today's first cell word for word and a **bold** US value | `PLANT_DATA.md`: the ten **NOT MODELLED** rows, under the same marker |
-| `check:initial-conditions` | ch 8: the starts on the menu; the marker lists the internal names: `<!-- check:initial-conditions hot_full_power low_power hot_zero_power cold_shutdown -->` | `PLANT_DATA.md`: the other starts |
+| `check:initial-conditions` | ch 8: the starts on the menu; the marker lists the internal names: `<!-- check:initial-conditions hot_full_power low_power hot_zero_power cold_shutdown -->` | `PLANT_DATA.md`: the other starts, keeping all 30 rows. The player's table must keep Tavg, pressure, subcooling, both levels, boron and control bank |
 | `check:normal-values`, `check:ecc` | ch 8 | none |
 | `check:commands`, `check:rod-drive` | none | `PLANT_DATA.md` |
 | `check:flow-ratings` | none | stays in 12 §6.3 |
@@ -88,7 +90,7 @@ above. `Manuals/00_REVISION_HISTORY.md` also stays in place and leaves the pack.
 
 | Old section | Goes to | Of which duplicate |
 |---|---|---|
-| README | ch 1 (order of reading), ch 8 (units). README itself becomes the contents page, 150 words | "Where the numbers come from": of 12 §14 |
+| README | ch 1 (order of reading), ch 8 (units), ch 4.4 ("Scope disclaimer"). README itself becomes the contents page, 150 words | "Where the numbers come from": of 12 §14 |
 | 01 §1, §9, §10 | record | §9 of 08 |
 | 01 §2 | ch 8.1 | of 09 §1 |
 | 01 §3, §7 | ch 4.1, 4.3 | §7 of 12 §10 |
@@ -109,7 +111,7 @@ above. `Manuals/00_REVISION_HISTORY.md` also stays in place and leaves the pack.
 | 03 §11 | ch 2.7 | §11 of 12 §6.4 |
 | 03 §14 | ch 2.1; §14.3 ch 2.2 | |
 | 03 §15 | ch 3.6 | of 02 §7.2 |
-| 03 §16 | the board's own descriptions cover it; range and lag: `ui/manual_data.js` | of 03 §3–§13 |
+| 03 §16 | ch 4.3, in general terms; each gauge's own range and lag: the board's description, from `ui/manual_data.js` | of 03 §3–§13 |
 | 03 §17 | §17.1 ch 5.3; §17.2 ch 5.4; §17.3 ch 3.1; §17.4 ch 2.7; §17.5 ch 3.3 | |
 | 03 §18 | PLANT_DATA | |
 | 04 §1, §4, §5 | record (§5 lists sources) | |
@@ -182,19 +184,35 @@ Markers are found by `tools/manual_tables.js`. All were injected in a copy: tabl
 | `run_flags` | no page offers Lessons early | all files but 00 | the packed chapters |
 | `run_inspect` | the board's and shell's links land | document id and section | the same, then `was` markers, as the app does (`RD.manualFind`) |
 | `verify_e2e_ui` | the setpoint page renders | document id | the chapter with `check:trips` |
-| `run_site_build`, `verify_site_layout` | web pages of the manual | the pack's list, at least 12; the 06 page | the pack's list, at least 9; the page with `check:alarms` |
+| `run_site_build`, `verify_site_layout` | web pages of the manual | the pack's list, at least 12; the 06 page | the pack's list, at least 12 until the joiner lowers it; the page with `check:alarms` |
 | `pack_manuals`, `site/build_manuals` | in-app copy, web pages | `DOCS` list of names | unchanged: the joiner edits `DOCS`. `check:` lines are left out of the pack |
 | `run_released_frozen`, `seal_released` | released revision rows | file 00 | unchanged: 00 stays |
 | `run_portable`, `verify_late_load`, `hook_repack_manuals` | the packed copy loads, and is packed after an edit | the packed file; the folder | unchanged |
 | `run_style`, `merge_audit`, `run_hardrules` | printed word counts; headings lost in a merge; dated quotes | whole folder | unchanged |
 | `run_manual_controls`, `verify_manual_follow`, `verify_manual_data`, `verify_flags_ui` | walkthrough steps and the instrument list | not `Manuals/` text | unchanged |
 
-**What dropped rows did before:** nothing, in `run_manual_setpoints` and `run_manual_commands`. Both now
-assert that every row they expect is there. A new alarm or command still needs no row.
+**The plant the numbers are compared with** is the one that ships. `run_manual_setpoints` read the alarm table
+of the shared configuration, where ROD LIMIT LO is 40 steps; the plant alarms at 10. It now asks the plant.
+The other manual checks were searched for the same fault. `run_manual_units` reads `pwr_config` only to compare
+it with the board's fallback scale; the pump ratings come from the plant. `verify_manual_data` and one tile text
+in `run_inspect` read the shared configuration, where the plant changes nothing they use.
 
-**Not covered:** two rows that share a label (the overtemperature and overpower trips, and the rod stops
-of the same name) count as one, so losing one of the pair passes. A number quoted in running text outside a marked
-table is checked for its conversion only.
+**Every alarm needs a row.** The plant has 58. Today 42 have a row in chapter 09, 15 have only a card in
+chapter 06, and ROD LIMIT LO has neither: the check prints this count and names it as a declared gap. When chapter
+06 leaves the pack, the cards and the declared gap stop counting and all 58 need a row in the player's table
+and a row with instrument and direction somewhere. No one has to switch that on.
+
+**A link that lands nowhere.** `run_inspect` is red when a section the board or `ui/app.js` links to has no
+heading and no `was` marker. In the page such a link opens the contents and says the section is gone.
+
+**Rows that can be dropped.** Before, no check noticed. Now every row of the trip, block, rod stop, automatic
+action, alarm, normal value, boron, rod drive, rating and command tables is missed when it goes. Still weak:
+
+- Starting conditions: all 30 rows must exist in one of the tables, but only 7 are compared with the plant. If the
+  starts are split over two tables, one of the other 23 can go from one table unseen.
+- Rod drive: speeds, both scram times and the insertion limit must be there, but their figures are not compared.
+- A command added to the plant later needs no row.
+- A number quoted in running text outside a marked table is checked for its conversion only.
 
 **Markers and the rc32 merges.** Each of the 12 is one added line above a table heading, a line no rc32
 branch touches. Simulated with the seven branches one after another: 4 conflicts in the chapters
@@ -206,7 +224,8 @@ in a hand-resolved conflict reddens the check that owns it.
 old web addresses redirects in `site/build_site.js` (`/manuals/03-controls-and-indications` and so on);
 update the "Eleven chapters" line and the casualty link in `index.html`, the physics-chapter sentence in
 `physics.html`, `DESC_OVERRIDE` in `site/build_manuals.js`, the section numbers in
-`pwr_board_inspect.js` (the **Manual §** button prints them), and the re-counted score of `run_site_build`.
+`pwr_board_inspect.js` (the **Manual §** button prints them), the re-counted score of `run_site_build` and
+its floor of 12 manual pages (the new set has 9), and the section numbers in `ui/app.js` (`manualDoc`).
 
 ## 6. How this differs from a real plant (list for ch 4.4)
 
@@ -222,12 +241,13 @@ knowledge: find the source with `node tools/find_source.js` before printing one.
 | 4 | You move the rods. A real plant can hold temperature with automatic rods. One control bank and one shutdown bank replace several | no rod AUTO on the board; two groups in the command set |
 | 5 | A turbine trip does not trip the reactor directly. Here high pressure trips it seconds later | from full power: tripped on high pressurizer pressure at 7.4 s |
 | 6 | The main steam valve does not shut by itself on low steam pressure alone. Shut it yourself | 30 % steam break downstream: injection at 45 s, valve still open at 10 min, steam pressure 39 psi (0.27 MPa) |
-| 7 | Spray works with the coolant pump stopped. A real plant loses it | full spray for 60 s at hot standby: 200 psi (1.38 MPa) with the pump, 223 psi (1.54 MPa) without |
+| 7 | **Leaves this page when issue #973 lands** (after rc32): spray with the pump stopped will then come from the charging pumps. Until then: spray works with the coolant pump stopped | full spray for 60 s at hot standby: 200 psi (1.38 MPa) with the pump, 223 psi (1.54 MPa) without |
 | 8 | Hydrogen can pass its burning limit in containment and never burns here | `ctmt_h2_burned` is a fixed zero; the row is NOT MODELLED |
 | 9 | Containment spray and fans start by themselves and have no switch | no command for either in the command table |
 | 10 | Putting the generator on the grid is one press. Matching speed is not modelled | **LATCH** is the only command; 12 §12.14 |
 | 11 | On a cooldown, pressure falls much faster than in a real plant, so the time to shut the accumulators is short | about 7 plant-minutes at 50 % spray: INHERITED from 12 §14.1, not re-measured |
 | 12 | The boron reading is live. A real crew waits for a laboratory sample | 12 §12.22 and the BORON CHEM tile |
+| 13 | There are no radiation monitors. A real crew uses them to recognize a tube rupture; here the sign is steam generator level rising while the pressurizer empties | no such instrument, alarm or board item in the engine, control layer or board (searched). Real plant: Ginna safety analysis report chapter 15 (ML20339A101), page 174: "high radiation from a steam line radiation monitor" |
 
 ## 7. Ledger of facts that disagree
 
@@ -238,7 +258,7 @@ corrected: writers use the last column.
 |---|---|---|---|---|
 | 1 | Lowest pressure setting | 03 §5.1a: box 15 to 2466 psi (0.1 to 17 MPa). 04 N01, N15, 06 A20 and the board text: 1700 | asked for 0.1 MPa, set to 11.72; asked for 17.5, set to 17.24 | 1700 to 2500 psi (11.72 to 17.24 MPa) |
 | 2 | The same floor in psig | 06 A20 and the board text: "1700 psig (11.72 MPa)" | 11.72 MPa is absolute | 1700 psi |
-| 3 | Spray with the pump stopped | 01 §4, 06 A04 and 07 E14 step 4: weaker or gone. 03 §5.3 and the board: still works | still works, and slightly stronger (§6 row 7) | it works. E14's reason for keeping the pump running is wrong; the flow is still needed |
+| 3 | Spray with the pump stopped | 01 §4, 06 A04 and 07 E14 step 4: weaker or gone. 03 §5.3 and the board: still works | still works, and slightly stronger (§6 row 7) | **changes with issue #973**, which makes this spray come from the charging pumps. Measure it after that lands and write what it does then |
 | 4 | Subcooling at full power | 04 §3: 73.8 °F (41 °C). README, 01, 09: about 42.7 °F (23.7 °C) | 42.3 °F (23.5 °C) at 2 minutes | about 42 °F; measure again on rc32 |
 | 5 | Bank position at criticality, 719 ppm | 04 N02, N03 and 05 §3 phase A: 223 steps, also 207 and 208 | 207 | not needed: the startup uses 920 ppm, critical at 492 |
 | 6 | Boron the startup dilutes to | 05 §3 phase A: 719 ppm. 04 N03, 05 §3 phase C, 09 §7: 920 ppm | the walkthrough commands 920 | 920 ppm |
@@ -260,6 +280,7 @@ corrected: writers use the last column.
 | 22 | Arrow keys | 02 §4.2 leaves them out | up and down drive the control bank | add them |
 | 23 | Boron in the walkthrough banner example | 02 §8.3: 683 ppm expected | no start or step uses 683 | drop the example |
 | 24 | Gauges that are compared with each other | 12 §12.6: none | one case: P-12 takes the middle of three temperature gauges | ch 4.4 row 3 |
+| 25 | Steam generator level in a tube rupture | 07 E05: does not rise ("delivering neither mass nor energy to the secondary") | rises: 65 % to 90 % within a minute of a full-size rupture at full power, 100 % at 7 min, while pressurizer level goes to 0 % | it rises |
 
 Found by comparing topics, all alarm rows and all failure rows by script. **Times and pressures inside the
 procedures and failure pages were not compared one by one.** The writer of each chapter steps the ones

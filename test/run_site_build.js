@@ -146,7 +146,7 @@ var slugPage = function (f) {
 };
 var MANUAL_PAGES = MANUAL_DOCS.map(slugPage);
 check('PAGES', 'tools/pack_manuals.js', 'DOCS gives ' + MANUAL_PAGES.length + ' manual pages',
-  MANUAL_PAGES.length >= 9 && MANUAL_PAGES.indexOf('manuals/index.html') !== -1
+  MANUAL_PAGES.length >= 12 && MANUAL_PAGES.indexOf('manuals/index.html') !== -1
     ? 'the chapters the in-app manual packs' : null);
 var OUT_FILES = walk(OUT, []);
 var OUT_HTML = OUT_FILES.filter(function (f) { return /\.html$/.test(f); }).sort();

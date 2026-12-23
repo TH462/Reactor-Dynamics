@@ -24,6 +24,10 @@
  *
  * Names in use: README of the set is Blueprint/MANUAL_REWRITE.md.
  * RD_MANUAL_DIR / RD_RECORD_DIR point a run at other folders (drafts, injections).
+ *
+ * THE PLAYER'S MANUAL is what tools/pack_manuals.js packs (DOCS), and nothing else: a chapter nobody
+ * added to DOCS is a chapter the player cannot open. Only a DRAFT folder (RD_MANUAL_DIR, no revision
+ * history in it) counts its ch<N>_ files as the player's, because they are not in DOCS yet.
  */
 'use strict';
 var fs = require('fs'), path = require('path');
@@ -31,6 +35,7 @@ var ROOT = path.join(__dirname, '..');
 var DIR = process.env.RD_MANUAL_DIR ? path.resolve(process.env.RD_MANUAL_DIR) : path.join(ROOT, 'Manuals');
 var RECORD = process.env.RD_RECORD_DIR ? path.resolve(process.env.RD_RECORD_DIR) : path.join(ROOT, 'Blueprint');
 var HISTORY = '00_REVISION_HISTORY.md';
+var DRAFT = !!process.env.RD_MANUAL_DIR && !fs.existsSync(path.join(DIR, HISTORY));
 /* Working notes and the revision history are not manual text. */
 var NOT_MANUAL = /^(00_REVISION_HISTORY|ISSUES_AND_FINDINGS|CAMPAIGN_)/;
 var MARKER_LINE = /^<!-- (check:|was \d\d |manual-record).*-->[ \t]*$/;
@@ -49,7 +54,7 @@ function docs() {
     return { file: f, path: p, text: t, lines: t.split('\n'), player: player };
   }
   cache = mdFiles(DIR).filter(function (f) { return !NOT_MANUAL.test(f); })
-    .map(function (f) { return load(DIR, f, packed.indexOf(f) !== -1 || /^ch\d+_/.test(f)); })
+    .map(function (f) { return load(DIR, f, packed.indexOf(f) !== -1 || (DRAFT && /^ch\d+_/.test(f))); })
     .concat(mdFiles(RECORD).map(function (f) { return load(RECORD, f, false); })
       .filter(function (d) { return d.lines.slice(0, 12).indexOf('<!-- manual-record -->') !== -1; }));
   return cache;
@@ -70,4 +75,4 @@ function table(name) {
   });
   return out;
 }
-module.exports = { docs: docs, table: table, DIR: DIR, HISTORY: HISTORY, MARKER_LINE: MARKER_LINE, CHECK_LINE: CHECK_LINE };
+module.exports = { docs: docs, table: table, DIR: DIR, DRAFT: DRAFT, HISTORY: HISTORY, MARKER_LINE: MARKER_LINE, CHECK_LINE: CHECK_LINE };

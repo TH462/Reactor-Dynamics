@@ -237,12 +237,22 @@ console.log('\n' + BOLD + 'the derivation behind pwr_startup\'s creep onto criti
   // already walks that chapter), so the plant-vs-content comparison survives the caution's
   // removal and now guards the document a future agent is most likely to edit from recall.
   var quoted = null;
-  var mch = /critical band it is \*{0,2}([\d.]+) pcm\/step/.exec(
-    MT.table('rod-drive').map(function (l) { return l.text; }).join('\n'));
+  var rd = MT.table('rod-drive').map(function (l) { return l.text; }), drive = rd.join('\n');
+  var mch = /critical band it is \*{0,2}([\d.]+) pcm\/step/.exec(drive);
   if (mch) quoted = parseFloat(mch[1]);
+  /* The other rows of the same table: the bank length and the two worths against the plant, the rest present. */
+  var gone = [
+    ['bank length', new RegExp('^\\| Control bank max steps \\| \\*\\*' + K2.RODS.max_steps + '\\*\\*', 'm')],
+    ['speeds', /^\| Speed slow \/ normal \/ fast/m],
+    ['scram time, control', /^\| Scram insertion time \(control\)/m],
+    ['scram time, shutdown', /^\| Scram insertion time \(shutdown\)/m],
+    ['insertion limit', /^\| Insertion limit/m],
+    ['control worth', new RegExp('^\\| Control worth[^|]*\\| \\*\\*' + Math.round(K2.RODS.worth_control * 1e5) + ' pcm', 'm')],
+    ['shutdown worth', new RegExp('^\\| Shutdown worth[^|]*\\| \\*\\*' + Math.round(K2.RODS.worth_shutdown * 1e5) + ' pcm', 'm')]
+  ].filter(function (r) { return !r[1].test(drive); }).map(function (r) { return r[0]; });
   ck('Manuals/09 quotes the critical-band worth the plant actually has',
-     quoted !== null && Math.abs(quoted - dw) <= 0.1,
-     'the manual says ' + quoted + ' pcm/step, plant is ' + dw.toFixed(2));
+     quoted !== null && Math.abs(quoted - dw) <= 0.1 && !gone.length,
+     (gone.length ? 'ROWS LOST OR WRONG: ' + gone.join(', ') + '; ' : '') + 'the manual says ' + quoted + ' pcm/step, plant is ' + dw.toFixed(2));
   // The creep must land PAST critical but not far past: all the excess it leaves has to come
   // back out by hand, because below the point of adding heat there is no temperature feedback.
   var excess = rhoAt(PLOTTED + CREEP) - rhoAt(crit);
