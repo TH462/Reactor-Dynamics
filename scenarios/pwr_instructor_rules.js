@@ -201,12 +201,14 @@
     /* cooldown-8 (PRESSURIZER LEVEL past 80 %: "lower SPRAY") has NO rule of its own: measured 2026-12-23, with letdown open or shut, SPRAY at 10 left the
      * level climbing from 81 to 99 % in 40 plant-minutes, and SPRAY off left it full. What starts it is too much spray, long before: cooldown.spray_too_long
      * speaks at SUBCOOLING MARGIN 40 °F, with the level near 33 %, and that advice works. The note stays. */
+    /* SPRAY 50 raises PRESSURIZER LEVEL too. MEASURED 2026-12-23 in step 8 with letdown shut: from 80 % PRIMARY PRESSURE came under 413 psi with the level near 84 %,
+     * and by 100 % there is no steam left to spray. Both rules that ask for SPRAY 50 are therefore silent from 80 %, where nothing tried so far helps. */
     { id: 'cooldown.spray_shut_early', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, row_met: [0], row_unmet: [1], hold_s: 15, priority: 70, pause: true, quiet_s: 600, notes: ['cooldown-11b', 'cooldown-11b-strand'],
-      when: [{ r: 'SPRAY', op: '<', v: 1 }, { r: 'SUBCOOLING', op: '>', v: 50 }, { r: 'MARGIN_2', op: '>', v: 40 }, { r: 'TAVG', op: '>', v: 200 }], clear: [{ r: 'SPRAY', op: '>', v: 5 }],
+      when: [{ r: 'SPRAY', op: '<', v: 1 }, { r: 'SUBCOOLING', op: '>', v: 50 }, { r: 'MARGIN_2', op: '>', v: 40 }, { r: 'TAVG', op: '>', v: 200 }, { r: 'PZR_LEVEL', op: '<', v: 80 }], clear: [{ r: 'SPRAY', op: '>', v: 5 }],
       say: W('The spray is off too early.'), why: W('Without spray, PRIMARY PRESSURE climbs back over the limit for residual heat removal (RHR).'),
       next: [{ say: 'Type 50 in the box under SPRAY, press Enter, then press MANUAL.', done: [{ r: 'SPRAY', op: '>', v: 5 }], press: [{ action: 'set_spray', open: true, pct: 50 }], hl: ['SPRAY MANUAL'] }] },
     { id: 'cooldown.spray_off_step_8', leg: 'pwr_cooldown', steps: [7, 8], after_trip: true, hold_s: 60, priority: 68, pause: true, quiet_s: 600, notes: [],
-      when: [{ r: 'SPRAY', op: '<', v: 1 }, { r: 'PRESSURE', op: '>', v: 430 }, { r: 'SUBCOOLING', op: '>', v: 60 }, { r: 'MARGIN_2', op: '>', v: 60 }], clear: [{ r: 'SPRAY', op: '>', v: 5 }],
+      when: [{ r: 'SPRAY', op: '<', v: 1 }, { r: 'PRESSURE', op: '>', v: 430 }, { r: 'SUBCOOLING', op: '>', v: 60 }, { r: 'MARGIN_2', op: '>', v: 60 }, { r: 'PZR_LEVEL', op: '<', v: 80 }], clear: [{ r: 'SPRAY', op: '>', v: 5 }],
       say: W('The spray is off.'), why: W('Without spray, PRIMARY PRESSURE does not come down to 413 psi, and residual heat removal (RHR) cannot be connected.'),
       next: [{ say: 'Type 50 in the box under SPRAY, press Enter, then press MANUAL.', done: [{ r: 'SPRAY', op: '>', v: 5 }], press: [{ action: 'set_spray', open: true, pct: 50 }], hl: ['SPRAY MANUAL'] }] },
     { id: 'cooldown.spray_too_long', leg: 'pwr_cooldown', steps: [7, 11], after_trip: true, hold_s: 10, priority: 72, pause: true, quiet_s: 600, notes: ['cooldown-11c'],
