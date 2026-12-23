@@ -4,7 +4,9 @@
  *
  * WHY THIS EXISTS. `tools/make_portable.js` collapses the control room into one emailable
  * .html file. That only works because of a property nothing else in the suite asserts:
- * **nothing in the runtime loads anything at runtime.** No fetch, no ES module, no worker,
+ * **nothing in the runtime loads anything the bundle does not already carry.** (One declared
+ * exception since #935, 2026-12-23: app.js adds a script tag for ui/manual_md.js and
+ * ui/site_docs.js on first use. The bundle holds both inline, so there it never does.) No fetch, no ES module, no worker,
  * no service worker, no web font, no CDN tag, no image — every asset is a plain
  * `<script src>` or `<link rel=stylesheet>` a bundler can see and inline.
  *
@@ -49,11 +51,10 @@ var bundler = require('../tools/make_portable.js');
 // itself — this file's own doc comment would trip half these rules, and so does
 // comp_porv.js's `<dc-import …>` note. Newlines are preserved so line numbers stay true:
 // a diagnostic that reports a real finding at the wrong line is its own kind of lie.
-function stripComments(src) {
-  return src
-    .replace(/\/\*[\s\S]*?\*\//g, function (m) { return m.replace(/[^\n]/g, ' '); })
-    .replace(/(^|[^:])\/\/.*$/gm, '$1');
-}
+// With the build's own tokenizer since 2026-12-23: the two regexes used before read the "/*" inside a
+// line comment ("Manuals/*.md") as an opening one, and hid the code up to the next "*/" from this scan.
+var STRIP = require('../tools/strip_comments.js');
+function stripComments(src) { return STRIP.strip(src, 'run_portable').slice(STRIP.BANNER.length); }
 
 // ---------------------------------------------------------------- what may load at runtime
 // Every way a browser can be told to go and get something, plus ES module syntax (which
@@ -75,10 +76,11 @@ var LOADERS = [
 ];
 
 // DECLARED runtime loads: 'file.js:token' -> why it is safe in a portable build.
-// EMPTY, and that is a measured fact, not an aspiration — as of 2026-07-29 no file the
-// shell loads contains any of the patterns above. Add an entry only with a reason that
+// One entry (#935); part B2 below proves the reason it gives. Add an entry only with a reason that
 // survives the question "what happens when this file is opened from a USB stick?"
-var LOAD_DECLARED = {};
+var LOAD_DECLARED = {
+  "app.js:createElement('script')": 'lateLoad(): the files shell.html names with rel="late-script". Both are inline in the bundle, so RD[name] exists and no tag is made',
+};
 
 // Absolute-path tags in ui/shell.html that the bundler drops. Single source of truth is
 // tools/make_portable.js — duplicating the list here is how the two drift apart.
@@ -103,7 +105,7 @@ function check(rule, where, text, why) {
 // ---------------------------------------------------------------- the shell's asset list
 var shellSrc = fs.readFileSync(bundler.SHELL, 'utf8');
 var SHELL_DIR = path.dirname(bundler.SHELL);
-var scripts = [], sheets = [], externals = [];
+var scripts = [], sheets = [], externals = [], late = [];
 
 var re = /<script\b[^>]*\ssrc="([^"]+)"[^>]*>|<link\s+rel="stylesheet"\s+href="([^"]+)"/g, m;
 while ((m = re.exec(shellSrc)) !== null) {
@@ -111,9 +113,13 @@ while ((m = re.exec(shellSrc)) !== null) {
   if (/^(?:[a-z]+:)?\/\//i.test(href) || href[0] === '/') externals.push(href);
   else (m[1] ? scripts : sheets).push(href);
 }
+// Files the page only names, and app.js loads on first use (#935). Shipped, so scanned like the rest.
+(shellSrc.match(/<link\s+rel="late-script"[^>]*>/g) || []).forEach(function (tag) {
+  late.push({ name: (/data-late="([^"]+)"/.exec(tag) || [])[1], href: (/\shref="([^"]+)"/.exec(tag) || [])[1] });
+});
 
 // ---- A. every tag resolves locally, or is a DECLARED drop -----------------------
-scripts.concat(sheets).forEach(function (href) {
+scripts.concat(late.map(function (l) { return l.href; }), sheets).forEach(function (href) {
   var abs = path.join(SHELL_DIR, href);
   check('TAGS', 'ui/shell.html', href,
     fs.existsSync(abs) ? 'resolves to a local file' : null);
@@ -125,7 +131,7 @@ var staleDrop = Object.keys(DROP).filter(function (k) { return externals.indexOf
 
 // ---- B. no runtime loads in anything the shell ships ---------------------------
 var loadUsed = {};
-scripts.filter(function (href) { return !OMIT[href]; }).forEach(function (href) {
+scripts.concat(late.map(function (l) { return l.href; })).filter(function (href) { return !OMIT[href]; }).forEach(function (href) {
   var src = stripComments(fs.readFileSync(path.join(SHELL_DIR, href), 'utf8'));
   LOADERS.forEach(function (pair) {
     if (!pair[0].test(src)) return;
@@ -135,6 +141,18 @@ scripts.filter(function (href) { return !OMIT[href]; }).forEach(function (href) 
   });
 });
 var staleLoad = Object.keys(LOAD_DECLARED).filter(function (k) { return !loadUsed[k]; });
+
+// ---- B2. the late files (#935) -------------------------------------------------
+var appSrc = stripComments(fs.readFileSync(path.join(SHELL_DIR, 'app.js'), 'utf8'));
+var asked = (appSrc.match(/\blateLoad\('(\w+)'/g) || []).map(function (s) { return /'(\w+)'/.exec(s)[1]; });
+var makers = (appSrc.match(/createElement\s*\(\s*['"]script['"]/g) || []).length;
+check('LATE', 'ui/app.js', makers + ' place makes a script tag', makers === 1 ? 'lateLoad(), the declared one' : null);
+check('LATE', 'ui/app.js', 'asks for ' + asked.slice().sort().join(', ') + '; the page names ' + late.map(function (l) { return l.name; }).sort().join(', '),
+  asked.length && asked.slice().sort().join() === late.map(function (l) { return l.name; }).sort().join() ? 'every file asked for is named, and the other way round' : null);
+late.forEach(function (l) {
+  check('LATE', 'ui/' + l.href, 'sets RD.' + l.name,
+    new RegExp('RD\\.' + l.name + '\\s*=\\s*\\{').test(fs.readFileSync(path.join(SHELL_DIR, l.href), 'utf8')) ? 'what lateLoad looks for when the tag has loaded' : null);
+});
 
 // ---- C. stylesheets reference no external — and no RELATIVE — assets ----------
 // A relative url() is a bundle hazard even though it works on the site: inlined into
@@ -169,6 +187,10 @@ if (buildErr) {
   omitted.forEach(function (href) {
     check('BUNDLE', 'dist', 'omitted ' + href,
       built.js.indexOf(href) < 0 ? OMIT[href] : null);
+  });
+  late.forEach(function (l) {
+    var at = built.html.indexOf('/* ===== ' + l.href + ' ===== */'), app = built.html.indexOf('/* ===== app.js ===== */');
+    check('BUNDLE', 'dist', 'late file ' + l.href + ' is inline, ahead of app.js', at > 0 && app > at ? 'there when the page starts, no load' : null);
   });
   check('BUNDLE', 'dist', 'inlined ' + built.css.length + ' stylesheets (shell lists ' + sheets.length + ')',
     built.css.length === sheets.length ? 'all of them' : null);
@@ -367,19 +389,19 @@ findings.forEach(function (f) { (byRule[f.rule] = byRule[f.rule] || []).push(f);
 // of this loop skipped any empty rule, which meant the gate's HEADLINE assertion printed
 // NOTHING on a green run. A check you cannot see is a check nobody believes ran, so LOADS
 // always reports, with the scan coverage standing in for the (correctly empty) finding list.
-['TAGS', 'LOADS', 'CSS', 'BUNDLE', 'DIST', 'DOWNLOAD'].forEach(function (r) {
+['TAGS', 'LOADS', 'LATE', 'CSS', 'BUNDLE', 'DIST', 'DOWNLOAD'].forEach(function (r) {
   var all = byRule[r] || [], bad = all.filter(function (f) { return !f.why; });
   if (!all.length && r !== 'LOADS') return;
   console.log('\n' + B + (bad.length ? R + 'FAIL' : G + 'PASS') + X + '  ' + B + r + X +
-    D + '  (' + (r === 'LOADS' ? scripts.length + ' files scanned' :
+    D + '  (' + (r === 'LOADS' ? scripts.length + late.length + ' files scanned' :
       all.length + ' check' + (all.length === 1 ? '' : 's')) + ', ' + bad.length + ' failed)' + X);
   bad.forEach(function (f) {
     console.log(R + '  ✗' + X + ' ' + f.where + D + '  ' + f.text + X);
   });
   if (r === 'LOADS' && !bad.length) {
-    console.log(D + '  · nothing the shell ships can load anything: ' + scripts.length +
+    console.log(D + '  · nothing the shell ships can load anything undeclared: ' + (scripts.length + late.length) +
       ' scripts × ' + LOADERS.length + ' patterns (' +
-      LOADERS.slice(0, 4).map(function (p) { return p[1]; }).join(', ') + ', …) — no hits' + X);
+      LOADERS.slice(0, 4).map(function (p) { return p[1]; }).join(', ') + ', …) — ' + all.length + ' declared' + X);
   }
 });
 
