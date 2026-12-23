@@ -91,12 +91,12 @@
                    It used to live in the scrubber strip under the plot, which is gone. -->
               <button class="btn ghost" id="chartRewindBtn" disabled
                 data-scanner-hint="Rewind — jump back to an earlier moment. Press it, then click the moment you want on the graph."
-                data-scanner-detail="You always choose the moment; there is no one-step rewind. In free play the marks are laid every 20 seconds of real time, so a fast-forward still leaves you somewhere to land — each mark just covers more of the plant's life. Inside a scenario or walkthrough the marks are the authored checkpoints, one per beat or step. While you are picking, the graph widens to show every mark you can reach and the clock is paused. The button is disabled until at least one checkpoint exists.">⏪ Rewind</button>
+                data-scanner-detail="You always choose the moment; there is no one-step rewind. In free play the marks are laid every 20 seconds of real time, so a fast-forward still leaves you somewhere to land — each mark just covers more of the plant's life. Inside a scenario or walkthrough the marks are the authored checkpoints, one per beat or step. While you are picking, the graph widens to show every mark you can reach and the clock is paused. The button is disabled until at least one checkpoint exists.">Rewind</button>
               <div class="seg" id="graphWindow" data-scanner-hint="Strip chart window — how much plant history the chart shows at once. The ladder follows the time-acceleration setting, so the widest rung is always worth about the same in wall-clock time. Until you pick a width it fits the data: the chart opens at 1m and widens as you work, up to the dotted-underlined width."
                 data-scanner-detail="The plot keeps more history than it displays, so widening the window shows trend that was already recorded rather than starting a new trace. At fast time acceleration the rungs stretch: a 30-minute window empties in half a second of real time at 3600x, which is why the choices change with the speed control."><button data-win="60">1m</button><button class="on" data-win="300">5m</button><button data-win="600">10m</button><button data-win="1800">30m</button></div>
               <button class="btn ghost" data-act="export-csv" title="Export the chart's history as CSV"
                 data-scanner-hint="Export CSV — writes the strip chart's recorded history to a file, one column per plotted parameter."
-                data-scanner-detail="Exports what the buffer holds, not just the visible window, and only the parameters currently selected for the plot — plus the sequence of events as a second file, which is the artifact a classroom worksheet is built from. Use it to take a transient away and look at it in a spreadsheet.">CSV ⭳</button>
+                data-scanner-detail="Exports what the buffer holds, not just the visible window, and only the parameters currently selected for the plot — plus the sequence of events as a second file, which is the artifact a classroom worksheet is built from. Use it to take a transient away and look at it in a spreadsheet.">CSV</button>
               <!-- CHART SETTINGS *(OWNER DIRECTIVE, 2026-08-11: "The strip chart option menu
                    should be like the plant selection menu. It should be large and pause the
                    sim. … It should list all the indications you can put on the chart with
@@ -228,8 +228,9 @@
           </div>
 
         </div>
-        <div class="warp-info mono" id="warpInfo" aria-live="polite"></div>
-        <!-- "Walkthrough sets time warp" (#807 item 7, OWNER: "Add a setting that shows up under
+        <!-- One fixed row: the "Auto warp" box at the left, the notice at the right. It keeps its height when both are empty. -->
+        <div class="warp-row">
+        <!-- "Auto warp", until 2026-12-23 "Walkthrough sets time warp" (#807 item 7, OWNER: "Add a setting that shows up under
              the time warp bar that toggles the walkthrough automatically setting time warp. this
              setting only shows up when playing a walkthrough otherwise its not visible."). Hidden
              by default; app.js syncWarpInfo shows it iff a walkthrough step is active. Default ON
@@ -238,8 +239,11 @@
              is untouched, and so is the accumulator-arming speed_hold refusal (a plant fact, not
              a pacing courtesy — see the ruling in ui/app.js beside cklAutoWarpOn). -->
         <label class="ckl-warp-pref" id="cklWarpPrefRow" hidden
-            data-scanner-hint="Walkthrough sets time warp — On (default) lets the running walkthrough raise and drop this bar for you, exactly as it always has. Off leaves the bar to you for the rest of the walkthrough; the step card's own Suggested time warp line still tells you the rung it is written for.">
-          <input type="checkbox" id="cklWarpPrefBox" checked> Walkthrough sets time warp</label>
+            title="The walkthrough sets the time warp"
+            data-scanner-hint="Auto warp: the walkthrough sets the time warp. On (default) lets the running walkthrough raise and drop this bar for you, exactly as it always has. Off leaves the bar to you for the rest of the walkthrough; the step card's own Suggested time warp line still tells you the rung it is written for.">
+          <input type="checkbox" id="cklWarpPrefBox" checked> Auto warp</label>
+        <div class="warp-info mono" id="warpInfo" aria-live="polite"></div>
+        </div>
         <!-- THE .sim-status BAR THAT STOOD HERE IS GONE (#689, owner 2026-09-09: "Change the
              SELECT PLANT, MISSION & RESET menu to this button and get rid of the old button.").
              It was a full-width button reading "SELECT PLANT, MISSION & RESET" plus a live
@@ -311,14 +315,14 @@
           <div class="instr-nav" id="instrNav" hidden>
             <button class="btn" data-fnav="prev" data-scanner-hint="Previous step — go back one procedure step.">◀ Prev</button>
             <button class="btn" data-fnav="next" data-scanner-hint="Next step — advance to the next procedure step.">Next ▶</button>
-            <button class="btn" data-fnav="rewind" title="Rewind — pick a moment on the graph" data-scanner-hint="Rewind — pick a moment on the graph to restore. The marks are the checkpoints taken at the start of each step." disabled>⏪ Rewind</button>
+            <button class="btn" data-fnav="rewind" title="Rewind — pick a moment on the graph" data-scanner-hint="Rewind — pick a moment on the graph to restore. The marks are the checkpoints taken at the start of each step." disabled>Rewind</button>
             <button class="btn" data-fnav="restart" title="Restart procedure" data-scanner-hint="Restart — start this procedure over from its initial state.">↺</button>
             <button class="btn" data-fnav="stop" title="Stop following" data-scanner-hint="Stop — leave the walkthrough and return to free play.">✕</button>
           </div>
           <!-- Scenario continue — shown only when a scenario's commentary is on screen -->
           <div class="instr-ack" id="instrAckRow" hidden>
             <button class="ack-btn" id="instrAck" data-scanner-hint="Acknowledge — tell the Instructor you've read this and are ready to continue.">Acknowledge</button>
-            <button class="btn" data-fnav="rewind" title="Rewind — pick a moment on the graph" data-scanner-hint="Rewind — pick a moment on the graph and try a different path from there." disabled>⏪ Rewind</button>
+            <button class="btn" data-fnav="rewind" title="Rewind — pick a moment on the graph" data-scanner-hint="Rewind — pick a moment on the graph and try a different path from there." disabled>Rewind</button>
           </div>
         </div>
 
@@ -483,7 +487,7 @@
               <div class="g-section-title">Options</div>
               <label class="cs-opt"><input type="checkbox" id="coSoe" checked> Event ribbon (sequence of events)</label>
               <div class="g-section-title">Export</div>
-              <button class="btn ghost" data-act="export-csv">CSV ⭳ — trace and events</button>
+              <button class="btn ghost" data-act="export-csv">CSV — trace and events</button>
               <div class="g-section-title">Plotted</div>
               <div class="cs-count" id="coCount"></div>
               <p class="cs-note">Pick a side for each channel: <b>Indication</b> is what the

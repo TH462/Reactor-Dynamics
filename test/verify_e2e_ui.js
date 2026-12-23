@@ -2124,7 +2124,7 @@ async function testMissionMenuShape(page) {
       if (!s) continue;
       var r = s.getBoundingClientRect(), c = getComputedStyle(s);
       out.badges.push({ tab: b.getAttribute('data-mmode'), text: (s.textContent || '').trim(),
-                        color: c.color, w: Math.round(r.width), h: Math.round(r.height) });
+                        color: c.backgroundColor, w: Math.round(r.width), h: Math.round(r.height) });
     }
     return out;
   });
@@ -5912,12 +5912,16 @@ async function testWalkthroughPanelChrome(page) {
   await page.waitForTimeout(700);
   var after = await page.evaluate(function () {
     var b = document.getElementById('cklBtns'), p = document.querySelector('#instructorCard .persona');
-    return { personaDisplay: p ? getComputedStyle(p).display : null,
+    /* Restyle, owner 2026-12-22: at rest the heading is hidden under its own tab, and shows when it carries the
+     * unread badge. What this asserts is the walkthrough letting go of it, so the badge is raised for the read. */
+    var bd = document.getElementById('instrBadge'), was = bd.hidden, rest = getComputedStyle(p).display;
+    bd.hidden = false; var lit = getComputedStyle(p).display; bd.hidden = was;
+    return { personaDisplay: lit, atRest: was ? rest : 'none',
              role: (document.getElementById('instrRole') || {}).textContent,
              btnsH: b ? Math.round(b.getBoundingClientRect().height) : null,
              btnsHtml: b ? b.innerHTML.length : null };
   });
-  if (after.personaDisplay === 'none' || !after.role) {
+  if (after.personaDisplay === 'none' || after.atRest !== 'none' || !after.role) {
     throw new Error('#687 item 1: the persona header did not come back when the walkthrough ended — ' +
       JSON.stringify(after));
   }
