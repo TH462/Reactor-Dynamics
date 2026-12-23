@@ -22,8 +22,10 @@ function ck(name, cond, note) {
 
 var INJECT = (/--inject=([\w-]+)/.exec(process.argv.join(' ')) || [])[1] || null;
 var INJECTIONS = {
-  'no-auth': ['dashboard.js', "if (!session) return loginPage('');", "if (!session && url.searchParams.get('view') !== 'pending') return loginPage('');"],
-  'no-post-auth': ['dashboard.js', "if (!await authed(env, request)) return loginPage('Session expired — sign in again. The note was not saved.');", ''],
+  'no-auth': ['dashboard.js', "if (!session) return loginPage('', {}, 200,", "if (!session && url.searchParams.get('view') !== 'pending') return loginPage('', {}, 200,"],
+  'note-not-carried': ['dashboard.js', "+ hidden('next', c.next) + hidden('about', c.about) + hidden('text', c.text)", ''],
+  'carry-raw': ['dashboard.js', `value="' + esc(v) +`, `value="' + v +`],
+  'no-post-auth': ['dashboard.js', "if (!await authed(env, request)) return loginPage('Session expired. Sign in and your note comes back, ready to send.', {}, 200, carry);", ''],
   'no-origin': ['pending.js', "if (request.headers.get('Origin') !== url.origin)", 'if (false)'],
   'no-escape': ['pending.js', "const lines = esc(String(source == null ? '' : source).replace(/\\u0000/g, ''))", "const lines = (String(source == null ? '' : source).replace(/\\u0000/g, ''))"],
   'raw-note': ['pending.js', "'<div>' + esc(n.text) + '</div></div>'", "'<div>' + n.text + '</div></div>'"],
@@ -267,6 +269,27 @@ var column = function (page) { return page.slice(page.indexOf('<div class="pd">'
   delete store['pending/notes_read.json'];
   var gone = await go('?view=pending', Object.assign({}, env, { BUNDLES: bucket(Object.assign({}, store, { 'pending/index.json': '{"waiting":[],"reports":[]}' })) }));
   ck('notes on items since removed still show', /take the alarms/.test(gone.text) && /on the report/.test(gone.text));
+
+  console.log('\nA note whose session ran out');
+  var send = async function (fields) {
+    var body = new URLSearchParams(fields);
+    return answer(await dash.handleDashboard(env, new URL(ORIGIN + '/dashboard'), new Request(ORIGIN + '/dashboard', { method: 'POST', body: body })));
+  };
+  var typed = 'line one\n"><script>alert(9)</script>';
+  var before = notesIn(env.BUNDLES).length;
+  var out1 = await send({ action: 'note', about: 'item:pick-sound', text: typed });
+  ck('signed out: a sign-in page that carries the text, escaped, and shows nothing pending',
+    /name="password"/.test(out1.text) && out1.text.indexOf('name="about" value="item:pick-sound"') !== -1
+    && out1.text.indexOf('&lt;script&gt;alert(9)') !== -1 && out1.text.indexOf('<script>alert(9)') === -1 && out1.text.indexOf('Pick a sound') === -1);
+  var out2 = await send({ action: 'login', password: 'no', next: 'pending', about: 'item:pick-sound', text: typed });
+  ck('a wrong password keeps the text and gives no cookie', out2.status === 401 && out2.text.indexOf('&lt;script&gt;alert(9)') !== -1 && !out2.headers.get('Set-Cookie'));
+  var out3 = await send({ action: 'login', password: 'pw', next: 'pending', about: 'item:pick-sound', text: typed });
+  ck('the right one signs in and puts the text back in its box', out3.status === 200 && /HttpOnly/.test(out3.headers.get('Set-Cookie') || '')
+    && /<details class="note-form" open>[\s\S]*Press Send[\s\S]*value="item:pick-sound"[\s\S]*line one/.test(out3.text) && out3.text.indexOf('<script>alert(9)') === -1);
+  ck('and saves nothing until Send', notesIn(env.BUNDLES).length === before);
+  var land = async function (next) { var a = await send(Object.assign({ action: 'login', password: 'pw' }, next ? { next: next } : {})); return a.status + ' ' + a.headers.get('Location'); };
+  ck('sign-in lands where it was asked from', await land('pending') === '303 /dashboard?view=pending' && await land('') === '303 /dashboard?view=analytics');
+  ck('and never at another address', await land('https://evil.example') === '303 /dashboard?view=analytics');
 
   console.log('\nMissing and broken content');
   var empty = Object.assign({}, env, { BUNDLES: bucket({}) });
