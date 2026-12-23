@@ -12873,7 +12873,7 @@
         $('docBody').scrollTop = 0;
         if (d) { $('docBody').innerHTML = d.html || ''; return; }
         lateNote($('docBody'), 'the ' + name.toLowerCase(), failed, function () { drawSiteDoc(id, false); });
-        if (!failed) lateLoad('SITE_DOCS', function (ok) { drawSiteDoc(id, !ok); });   // answered in the order asked, so the last page asked for is the one left on screen
+        if (!failed) lateLoad('SITE_DOCS', function (ok) { drawSiteDoc(id, !ok || !RD.SITE_DOCS[id]); });   // answered in the order asked, so the last page asked for is the one left on screen
       }
       function closeSiteDoc() { closeModal('docOverlay'); }
       var settingsPane = $('settingsOverlay');    // Settings is a modal now (#439)
@@ -13889,20 +13889,25 @@
   /* LATE FILES (#935): the packed manual and the About pages are 0.9 MB most players never open, so shell.html only
    * names them (link rel="late-script") and the first reader loads the file. A script tag and not a fetch, because
    * fetch does not work from file://. In the offline build both are inline, so RD[name] is there from the start and
-   * nothing below runs. One tag per file however many ask; a failed tag is removed, so the next ask tries again. */
-  var lateWait = {};   // RD name -> who is waiting for the tag now on its way
+   * nothing below runs. One tag per file however many ask; a failed tag is removed, so the next ask tries again. A
+   * connection that hangs says nothing, so after LATE_MS the reader gets Retry; if the first tag comes in later, it still counts. */
+  var lateWait = {}, lateHung = {}, LATE_MS = 20000;   // RD name -> who is waiting for the tag now on its way; how often it hung
   function lateLoad(name, done) {
     if (RD[name]) { done(true); return; }
     if (lateWait[name]) { lateWait[name].push(done); return; }
     var link = document.querySelector('link[data-late="' + name + '"]');
     if (!link) { done(false); return; }
-    lateWait[name] = [done];
-    var s = document.createElement('script');
-    s.onload = s.onerror = function () {   // a sign-in page sent in place of the file still fires onload: ask for the data itself
-      var w = lateWait[name]; delete lateWait[name]; s.remove();
+    var mine = lateWait[name] = [done], s = document.createElement('script');
+    var end = function () {   // a sign-in page sent in place of the file still fires onload: ask for the data itself
+      clearTimeout(limit); s.remove();
+      if (!RD[name] && lateWait[name] !== mine) return;   // given up on already, and a newer tag is on its way
+      var w = lateWait[name] || []; delete lateWait[name];
       w.forEach(function (f) { f(!!RD[name]); });
     };
+    var limit = setTimeout(function () { lateHung[name] = (lateHung[name] || 0) + 1; end(); }, LATE_MS);
+    s.onload = s.onerror = end;
     s.src = link.getAttribute('href');     // carries the build stamp on the site
+    if (lateHung[name]) s.src += (s.src.indexOf('?') < 0 ? '?' : '&') + 'again=' + lateHung[name];   // the same address would join the request that hangs (MEASURED, Chromium)
     document.body.appendChild(s);
   }
   function lateNote(box, what, failed, retry) {
