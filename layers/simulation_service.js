@@ -599,7 +599,9 @@
         else { peak[i] = peak[i] == null ? pvl : Math.max(peak[i], pvl); ok = pvl <= peak[i] - d.peak; }
       }
       if (ok && at < 0) done.push(i);
-      else if (!ok && at >= 0 && d.live) drop.push(i);
+      /* `keep`: a checked `live` row does not un-check while this holds: the plant, not the player, took the condition away (Three Mile Island's
+       * HEATER AUTO: a PRESSURIZER LEVEL under 17 % cuts the heaters for under a minute and gives them back, still in AUTO). */
+      else if (!ok && at >= 0 && d.live && !(d.keep && met(d.keep))) drop.push(i);
       if (d.id && (ok || at >= 0)) ids[d.id] = true;
     });
     drop.forEach(function (i) { if (!reversed(i, rows[i][3].done.p)) done.splice(done.indexOf(i), 1); });

@@ -160,15 +160,16 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
            ['shut2', { action: 'close_block_valve' }], ['heat', { action: 'set_heater', auto: true }], ['stop3', { action: 'set_hpi', active: false }], ['rcp_on', { action: 'set_rcp', running: true }], ['let', { action: 'set_letdown', open: true }]];
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, on = {}, chk = {}, at = {}, k = 0, z, ts, ins,
-      uncB = { min: Infinity, t: null }, stopT = null, unc2 = 0, acc = 101, lifts0 = null, pk = 0, hot = null, low = Infinity, flowHi = null, flowVent = 0, gas = {}, end = null, early = null, spr = 0, tail = { p0: Infinity, p1: 0, low: Infinity, unc: 0 };
+      uncB = { min: Infinity, t: null }, stopT = null, unc2 = 0, acc = 101, lifts0 = null, pk = 0, hot = null, low = Infinity, flowHi = null, flowVent = 0, gas = {}, end = null, early = null, spr = 0, cut = 0, unchk = 0, man = null, tail = { p0: Infinity, p1: 0, low: Infinity, unc: 0 };
   /* TURN-OFF MARGINS (owner 2026-12-16): every evaluation of the two tiles counted from ECCS START (3 h 20 min) to the STOP. */
-  var AL = { cooldown_rate_high: { arr: 0, relit: 0, gaps: [] }, otdt_approach: { arr: 0, relit: 0, gaps: [] } }, alT = 0, alPrev = {}, alClr = {};
+  var AL = { cooldown_rate_high: { arr: 0, relit: 0, gaps: [] }, otdt_approach: { arr: 0, relit: 0, gaps: [] } }, alT = 0, alPrev = {}, alClr = {}, tv = [], relitAt = [];
   var alL = q.layer, alE = alL._evalAlarms;
   alL._evalAlarms = function (ins, dt) {
     alE.call(this, ins, dt); alT += dt || 0;
     if (stopT !== null || q.simTime - t0 < 12000) return;
+    tv.push([alT, q.engine.getTrueState().tavg_c * 1.8]);
     Object.keys(AL).forEach(function (id) { var on = (this.alarmStates[id] || 'clear') !== 'clear';
-      if (on && !alPrev[id]) { AL[id].arr++; if (alClr[id] != null) { var g = alT - alClr[id]; AL[id].gaps.push(g.toFixed(0)); if (g < 30) AL[id].relit++; } }
+      if (on && !alPrev[id]) { AL[id].arr++; if (alClr[id] != null) { var g = alT - alClr[id]; AL[id].gaps.push(g.toFixed(0)); if (g < 30) { AL[id].relit++; if (id === 'cooldown_rate_high') relitAt.push(alT); } } }
       if (!on && alPrev[id]) alClr[id] = alT; alPrev[id] = on; }, this);
   };
   var ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }],
@@ -192,6 +193,9 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
       var V = rowOf('vent'), S = rowOf('shut2'), dn = function () { var d = ss(c).done; return [d.indexOf(V) >= 0, d.indexOf(S) >= 0].join(); };
       early = [dn()]; c.handleCommand({ action: 'close_block_valve' }); to(c, c.simTime + 5); early.push(dn()); c.handleCommand({ action: 'open_block_valve' }); to(c, c.simTime + 5); early.push(dn());
     }
+    if (at.heat && t > at.heat + 60) { if (ts.pzr_heaters_shed) cut++; if (ss(q).done.indexOf(rowOf('heat')) < 0) unchk++;
+      if (!man) { var hm = new RD.SimulationService({ seed: 42 }); hm.selectPlant('pwr2', 'hot_full_power', null); hm.loadState(JSON.parse(JSON.stringify(q.saveState()))); hm.attentionStops = false; hm.timeAcceleration = 1;
+        var H = rowOf('heat'); man = [ss(hm).done.indexOf(H) >= 0]; hm.handleCommand({ action: 'set_heater', power_pct: 0 }); to(hm, hm.simTime + 5); man.push(ss(hm).done.indexOf(H) >= 0); } }
     if (k < SEQ.length && t > 12060) {
       var row = rowOf(SEQ[k][0]);
       if (cueMet(row, z, t) && (SEQ[k][0] !== 'let' || ts.letdown_flow_actual < 1e-5) && (k < 1 || t >= at[SEQ[k - 1][0]] + 60)) {   // a player who presses as each card lights, a minute between presses
@@ -207,7 +211,9 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   ck('the list\'s own times: from 5 min after the block valve to the ECCS START, with no injection, more than a quarter of the core stays uncovered (#956)',
      uncB.min > 0.25, 'lowest ' + uncB.min.toFixed(3) + ' at ' + (uncB.t / 60) + ' min');
   ck('every cued step after the START finds its cue, in 1979\'s order: STOP, START, block valve open, shut, HEATER AUTO, STOP, RCP ON, LETDOWN open again (the pump start shut it)', k === SEQ.length, SEQ.map(function (x) { return txt(x[0]); }).join('; '));
-  ck('...each within 45 min of the time its row prints (the ECCS STOP pressed at 9 min instead of 8 moves the valve\'s shutting from 10 h 31 min to 11 h 15 min)', k === SEQ.length && SEQ.every(function (x) { return Math.abs(at[x[0]] - RD.startRowTime(rowsT[rowOf(x[0])][0]).t) <= 2700; }));
+  /* RE-TIMED 2026-12-23 on the plant whose pressurizer loses heat and drains: the valve shuts at 10 h 5 min (was 10 h 31), the last STOP is 11 h 15 min; seeds 7 / 4660: 10 h 2 / 10 h 5,
+   * 11 h 22 / 11 h 15. The rows printed ~11 h and ~12 h -> red here at 45 min; 30 now. */
+  ck('...each within 30 min of the time its row prints', k === SEQ.length && SEQ.every(function (x) { return Math.abs(at[x[0]] - RD.startRowTime(rowsT[rowOf(x[0])][0]).t) <= 1800; }));
   ck('...and each row checks itself off once its step is taken, the crew\'s STOP not as the last STOP', SEQ.every(function (x) { var c = chk[rowOf(x[0])]; return c != null && c >= at[x[0]] && c <= at[x[0]] + 60; }), JSON.stringify(chk));
   ck('the crew\'s STOP: the pressurizer reads full and the loop boils again, SUBCOOLING MARGIN at 0 within 10 min', !!at.restart2 && on.stop2.lvl > 98 && at.restart2 - at.stop2 <= 600 && on.restart2.sub <= 0.5, txt('restart2'));
   ck('up to the block valve\'s opening the loop stays at boiling, and the open valve lowers pressure and lets more water in', hot !== null && hot * 1.8 < 5 && on.vent && on.shut2 && on.shut2.p < on.vent.p - 50 && flowVent > 0.05,
@@ -218,6 +224,9 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   /* INJECTIONS: `live` dropped from the open row -> red (true,false after the shut); `and` dropped from the shut row -> red (true,true). */
   ck('shut ten minutes after it opened, the block valve checks nothing: the open row un-checks, the shut row stays open, and opening it again takes the list back',
      !!early && early.join(' ') === 'true,false false,false true,false', early && early.join(' '));
+  /* THE PLANT'S OWN HEATER CUT DOES NOT UN-CHECK THE PLAYER'S STEP (2026-12-23). An hour after HEATER AUTO the level dips under 17 % for about 50 s: the heaters cut out and come back, still in AUTO, and
+   * the row un-checked and lit its card for a press already made. INJECTION: `keep` dropped from the row -> red. */
+  ck('the low-level heater cut leaves HEATER AUTO checked, and the player taking the heaters off AUTO un-checks it', cut > 0 && unchk === 0 && man && man.join() === 'true,false', cut + ' samples cut, ' + unchk + ' un-checked; ' + man);
   ck('from 4 h on the core stays covered, no safety valve lifts and the core flood tanks, open all along, never discharge', unc2 === 0 && ins.safety_lift_count === lifts0 && acc > 99.5, 'uncovered ' + unc2 + ', lifts ' + (ins.safety_lift_count - lifts0) + ', tanks ' + acc.toFixed(1) + ' %');
   /* INJECTIONS, by hand 2026-12-23: the `heat` step taken out of SEQ -> red (no STOP cue by 25 h); the `let` step -> red (2,377-2,500 psi, 225 safety lifts). */
   ck('THE END IS AN END: with nothing more pressed the pump runs ten hours without cavitating, never within 25 degF of boiling, and from the fourth hour pressure holds 2,200-2,300 psi', end === 'smooth' && low * 1.8 > 25 && ts.pump_running === true && tail.p0 > 2200 && tail.p1 < 2300 && tail.low > 90,
@@ -228,11 +237,18 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
    * INJECTION, by hand: the STOP at 8 min moved to 10 min -> row 5 late, red. */
   var lateT = rowsT.map(function (row, i) { var due = RD.startRowDue(row); return due != null && !(chk[i] <= due) ? 'row ' + i + ' at ' + chk[i] + ' s, due ' + due + ' s' : null; }).filter(Boolean);
   ck('the list\'s own times: every row checks off, none after its due time', !lateT.length && rowsT.every(function (_, i) { return chk[i] != null; }), lateT.join('; '));
-  /* MEASURED seed 42 (2026-12-16), ECCS START to STOP: the cold water cools Tavg at up to 407 degF/hr (226 degC/hr). INJECTION
-   * (2026-12-16): drop `clear_hold_s` from cooldown_rate_high -> red (6 arrivals, 3 re-lit). */
+  /* MEASURED seed 42 (2026-12-16), ECCS START to STOP: the cold water cools Tavg at up to 407 degF/hr (226 degC/hr). The 2026-12-16
+   * injection (drop `clear_hold_s`: 6 arrivals, 3 re-lit then) no longer reddens this route, below. */
   var cr = AL.cooldown_rate_high, ot = AL.otdt_approach;
-  ck('the list\'s own times, ECCS START to STOP: COOLDOWN RATE HI lights for the injection cooldown and never re-lights within 30 s of clearing',
-     cr.arr >= 1 && cr.arr <= 4 && cr.relit === 0, cr.arr + ' arrivals, gaps ' + (cr.gaps.join('/') || '-') + ' s');
+  /* A RE-LIGHT WITHIN 30 s IS CHATTER ONLY IF THE PLANT DID NOTHING (re-formed 2026-12-23; it was "none at all"). Seeds 42 / 7 / 4660, one each, 12 to 18 s after the clear at
+   * 3 h 49 min: Tavg really stops falling for about 45 s (507.3 to 506.9 degF, 40 degF/hr) and then drops 6 degF in 15 s. Two cooldowns, two alarms. So: before each re-light a
+   * 20 s stretch under the 100 degF/hr limit, and then a true fall past 300 degF/hr, which a meter hovering at its limit has not. INJECTION 2026-12-23: the setpoint at -110 degF/hr, where the meter hovers here,
+   * and `clear_hold_s` dropped -> red (9 arrivals, 160 / 160). Dropping the hold alone moves nothing on this route now (2 arrivals, 41 s apart); section 5's metered cycle gates the hold. */
+  var slope = function (from, to, best) { var v = null; for (var i = 0, j = 0; i < tv.length; i++) { if (tv[i][0] < from) continue; while (j < tv.length && tv[j][0] < tv[i][0] + 20) j++;
+    if (j >= tv.length || tv[j][0] > to) break; var x = (tv[i][1] - tv[j][1]) * 3600 / (tv[j][0] - tv[i][0]); v = v === null ? x : best(v, x); } return v; };
+  var pauses = relitAt.map(function (t) { return [slope(t - 60, t, Math.min), slope(t - 20, t + 40, Math.max)]; });
+  ck('the list\'s own times, ECCS START to STOP: COOLDOWN RATE HI lights for the injection cooldown, and a re-light within 30 s of clearing is a second real cooldown, not chatter',
+     cr.arr >= 1 && cr.arr <= 4 && pauses.every(function (x) { return x[0] < 100 && x[1] > 300; }), cr.arr + ' arrivals, gaps ' + (cr.gaps.join('/') || '-') + ' s; true cooldown before / after a re-light ' + pauses.map(function (x) { return x[0].toFixed(0) + ' / ' + x[1].toFixed(0); }).join(', ') + ' degF/hr');
   /* Since #966 the tile lights on the engine's own rod-stop bistable, disarmed on the tripped plant (#846). */
   ck('...and OTdT ROD STOP stays dark from ECCS START to STOP', ot.arr === 0, ot.arr + ' arrivals');
 })();

@@ -298,7 +298,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   var c1 = await go(8, []), c2 = await go(9, [{ action: 'set_afw_block', open: true }]), c3 = await go(73, [{ action: 'set_hpi', active: false }]),
       c4 = await go(100, [{ action: 'set_rcp', running: false }]), c5 = await go(100.2, [{ action: 'close_block_valve' }]), c6 = await go(102, [{ action: 'set_hpi', active: true }]);
   var cH = await go(102.5, [{ action: 'set_heater', auto: true }]);
-  var c7 = cH; for (var m = 130; m <= 160 && !(c7.sub >= 51); m++) c7 = await go(m, []);
+  /* MEASURED 2026-12-23, seeds 42 / 7: the margin reads 50 degF at 2 h 53 min on the plant whose pressurizer drains; this loop gave up at 2 h 40 and pressed STOP and ON at 41 degF. */
+  var c7 = cH; for (var m = 160; m <= 220 && !(c7.sub >= 51); m++) c7 = await go(m, []);
   var c8 = await go(c7.min + 1, [{ action: 'set_hpi', active: false }]), c9 = await go(c7.min + 2, [{ action: 'set_rcp', running: true }]);
   ck('a saved core: AFW, ECCS STOP, RCP OFF light their cards in turn', c1.row === 4 && c1.afw && c2.row === 5 && c2.eccs && c3.row === 7 && c3.rcp, JSON.stringify([c1, c2, c3]));
   ck('...after the block valve, START lights ECCS though the core was never damaged', c5.row === 11 && c5.eccs && !c5.hurt, JSON.stringify(c5));
