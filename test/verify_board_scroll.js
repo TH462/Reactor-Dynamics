@@ -245,8 +245,9 @@ function sweepCaptions(args) {
   var tiles = document.querySelectorAll('.bd-tile');
   for (var t = 0; t < tiles.length; t++) {
     var tl = tiles[t];
-    if (!tl.style.background && !/\bbd-(card|cell)\b/.test(tl.className)) continue;   // 2026-12-22: the cards are painted by class now (pwr_board.css .bd-cards)
-    var pw = parseFloat(tl.style.width), ph = parseFloat(tl.style.height);
+    var face = tl.querySelector('svg[data-face]');   // a machine that carries readings: its surface ends at data-face (2026-12-23)
+    if (!face && !tl.style.background && !/\bbd-(card|cell)\b/.test(tl.className)) continue;   // 2026-12-22: the cards are painted by class now (pwr_board.css .bd-cards)
+    var pw = face ? +face.getAttribute('data-face') : parseFloat(tl.style.width), ph = parseFloat(tl.style.height);
     if (!(pw > 0) || !(ph > 0)) continue;
     panels.push({ left: parseFloat(tl.style.left), top: parseFloat(tl.style.top), width: pw, height: ph });
   }

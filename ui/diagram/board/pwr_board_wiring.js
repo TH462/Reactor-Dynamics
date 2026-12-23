@@ -2225,7 +2225,7 @@
         boil: Math.min(100, Math.max(voidFrac * 400, (sub != null && sub < 0) ? -sub * 3 : 0)),
         // coolant water color = live leg temperatures (fuel/glow stay power-driven)
         tcold: IN(s).tcold, thot: IN(s).thot,
-        glow: true, showFlow: IN(s).rcp_running,
+        glow: true, showFlow: LF(s).primary > 0,   // the loop's measured flow, not the pump's switch: natural circulation is drawn, slowly
         /* CORE DAMAGE (OWNER, 2026-11-12): the four things the plant publishes about its fuel, passed
          * straight through. True state, like the level above -- there is no instrument inside the
          * cladding -- and drawn only in the vessel art, never on a gauge (Hard Rule 1). */
@@ -2459,6 +2459,11 @@
     // discharge only "flows" while accumulators_discharging (no flow into the Rx at power).
     imrppxt2aqd: function (s) { return valveProps(s, 'accum', VALVE_OPEN.imrppxt2aqd(s) ? 1 : 0, 'water', ECCS_T(), IN(s).accumulators_discharging, CS(s).accumulator_valve_fixed === true); },
     imrprmm4u5q: function (s) { return valveProps(s, 'dump', (IN(s).steam_dump_valve || 0) / 100, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'dump') > 0); }, // steam dump valve
+    // the machines that were cards (comp_plant_machines.js)
+    imrqrnclhn: function (s) { return { temp: condTemp(s) }; },
+    ims2k81zwi8: function (s) { var t = s.true_state || {}; return { temp: ECCS_T(), motor: t.afw_motor_pump_turning === true, turbine: t.afw_turbine_pump_turning === true }; },
+    imrppx5n1ay: function (s) { return { fill: accFill(s), temp: ECCS_T() }; },
+    ims3vqox0fc: function () { return {}; }, imrmsjta95r: function () { return {}; },   // the two tanks with no level: only their pipes are live, painted from the board's
     // ---- the ADV branch, SG side of the MSIV (#371) ------------------------
     // One relief valve standing on the steam pipe (owner, 2026-12-22; it was a valve and a horn). Its lift reads
     // `adv_valve`; its light and its plume also need steam to push out (advPassing).
@@ -5190,8 +5195,12 @@
   // without moving STEAM DUMP (the third readout, which is not part of the ask).
   // MEASURED to fit: 'CHARGING' is 8 characters, and IBM Plex Mono at 14 px is 8.4 px/char,
   // so 67 px inside a 95 px tile.
+  /* EQUIPMENT DRAWN AS A MACHINE, not as a card (owner, 2026-12-23; comp_plant_machines.js). The item keeps its id, its place in
+   * the walkthroughs' names and its pipe ports; only the art changes. */
+  function machine(comp, title, more) { var o = { kind: 'component', machine: true, comp: comp, title: title }; for (var k in more || {}) o[k] = more[k]; return o; }
   var DOC_PATCHES = {
     pipes: {
+      pms3l053p3x: { waypoints: [] },   // the accumulator's outlet, straight up to its valve
       // Turbine exhaust → condenser steam inlet. The route is authored orthogonally, but its
       // two waypoints sit a pixel or two off the ports they line up with, so both "vertical"
       // legs lean. Pin each to the real port x — MEASURED off `RD.PwrBoard.ports()`, never
@@ -5331,7 +5340,7 @@
       imsgu6qi776: { props: { comp: 'Atmospheric Dump', left: 1071, top: 183, width: 40, height: 36, showControls: false, name: 'ATMOSPHERIC DUMP VALVE  ·  sim: compProps openFrac: in.adv_valve %' } },
       imsgupfprkp: { props: { left: 1285 } },   // 5 px off the control valve's stem (2026-12-22)
       imsgunuyvon: { props: { caption: 'DUMP', left: 1252 } },   // was 1235: "100" started inside the valve (owner, 2026-12-22)
-      imsguptyg16: { props: { caption: 'ADV', left: 1148, top: 184, lineHeight: 0.9, name: 'ATMOSPHERIC DUMP (ADV) position indication' } },
+      imsguptyg16: { props: { caption: 'ADV', captionSide: 'r' /* under the number it stood in the MSIV's outline */, left: 1148, top: 184, lineHeight: 0.9, name: 'ATMOSPHERIC DUMP (ADV) position indication' } },
       /* THE HX FLOW CAPTION IS RENAMED *(OWNER RULING, 2026-09-10, option A, #700)*. The ruled
        * name is "COOLDOWN RATE / HX SPLIT" and it is rendered as its TWO HALVES, each attached
        * to the thing it names: this caption becomes "HX SPLIT" (the lever) and the new
@@ -5589,8 +5598,8 @@
       imrqvzbd9hd: { props: { mirror: true, left: 1285, top: 445, width: 60, height: 60 } },
       ims2k3q7ehq: { props: { top: 575 } },                                     // the letdown tee, on the suction run
       ims3x01kvp4: { props: { left: 874, nudge: false } },                      // the tee under the charging pump (x 882)
-      imrmsjta95r: { ports: { ptmrqtdq8ikl: { off: 47 } } },                    // and the riser under that
-      imrqrnclhn: { ports: { ptmrqteexd9e: { off: 67 } } },                     // the polisher's inlet, under the condensate pump's outlet
+      imrmsjta95r: { props: machine('Volume Control Tank', 'VOL CONTROL TANK'), ports: { ptmrqtdq8ikl: { off: 47 } } },                    // and the riser under that
+      imrqrnclhn: { props: machine('Condensate Polisher', '', { beds: [60, 103] }), ports: { ptmrqteexd9e: { off: 91 }, ptmrqted2hiw: { off: 39 } } },   // the polisher's inlet, under the condensate pump's outlet
       // the RCP's card and its buttons, 10 px down with the pump
       imrsjyqoq6t: { props: { top: 555 } },
       imrsjy59pnu: { props: { top: 615 } },
@@ -5759,13 +5768,14 @@
        * ACCUMULATORS: the title ended 0.6 px from its "100 %" (title 561-679.6, reading from 680.2). Title 13 -> 12 px like the other
        * cards; card 15 px wider to the LEFT (550 -> 535: the reactor vessel's and the NUC INSTR tiles' left edge, 10 px off the PZR card,
        * the same gap as to ECCS on its right). The pipe port keeps x 700 (off 150 -> 165); the pressure reading follows the edge. */
-      imrppx5n1ay: { props: { }, ports: { ptmrqtduj11d: { off: 165 } } },
+      imrppx5n1ay: { props: machine('Accumulator', 'ACCUMULATORS'), ports: { ptmrqtduj11d: { off: 185 } } },   // under its own valve (x 720)
       /* AUX FEED WATER status word, off the title row (it sat 0.3 px from the title's last letter) into the empty third button slot,
        * level with STOP and AUTO. All four words are 7 letters (STANDBY / RUNNING / HOLDING / SECURED). */
       ims31ngjkf8: { props: { left: 1026 } },   // STEAM flow, 4 px right of its place in the tile: "1000" began 1.7 px inside the box, left of its own STEAM caption
       ims5gprvl7n: { props: { left: 930 } },    // HTR PWR 925 -> 930: its "%" onto PZR SPRAY's and PZR TEMP's right edge
       reactorVessel: { props: { top: 374 } },   // 375 - 1: hot-out 536 and cold-in 576 each sat 1 px under their tees (535, 575)
-      ims3vqox0fc: { ports: { ptms3x17rrim: { off: 52 } /* under the ECCS pump's shaft */, ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
+      ims2k81zwi8: { props: machine('AFW Pumps', 'AFW'), ports: { ptmrqtdx1sos: { off: 48 } } },
+      ims3vqox0fc: { props: machine('Refueling Water Tank', 'ECCS TANK'), ports: { ptms3x17rrim: { off: 52 } /* under the ECCS pump's shaft */, ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
     }
   };
   /* WHERE EVERYTHING ON A CARD SITS (owner, 2026-12-22, the card mock-ups). ONE table, applied after DOC_PATCHES, and it
@@ -5786,8 +5796,10 @@
   function key(x, y, w, h, fs) { return mix({ left: x, top: y, width: w, height: h }, fs ? { fontSize: fs } : null); }
   function scram(x, y, w, h) { return { left: x, top: y, width: w, height: h }; }
   function cap(x, y, anchor) { return { left: x, top: y, fontSize: 13, cardCap: true, anchor: anchor || 'l' }; }
+  function small(x, y, fs) { return mix(cap(x, y), { fontSize: fs || 12 }); }   // a caption on a machine
   function read(x, y, anchor, fs, more) { return mix({ left: x, top: y - 2, fontSize: fs, unitSize: fs >= 17 ? 11 : 10, cardRead: true, anchor: anchor }, more); }
   function box(x, y, w, more) { return mix({ left: x, top: y, width: w, fontSize: 14, unitSize: 11, boxH: 30 }, more); }
+  function plant(x, y, w, h, loop) { return { left: x, top: y, width: w, height: h, loop: loop }; }   // a machine's tile: no card surface
   var CARD_LAYOUT = {
     // ROD CONTROL
     ims14ylw4az: card(330, 190, 195, 235, 'P'),
@@ -5853,26 +5865,27 @@
     ims2hnyt0jk: cap(720, 362, 'c'),
     imrpnzfsfcx: read(720, 381, 'c', 17, { unitSize: 11 }),
     // ACCUMULATORS
-    imrppx5n1ay: card(535, 735, 190, 50, 'P'),
-    imrpq0n2ujv: read(715, 741, 'r', 15, { unitSlot: 8 }),
-    imrppyp0wfo: read(546, 761, 'l', 15),
-    imrppztrng1: read(715, 761, 'r', 12, { unitSize: 9 }),
+    imrppx5n1ay: plant(535, 716, 192, 69, 'P'),
+    imrppyp0wfo: read(544, 754, 'l', 14),
+    imrpq0n2ujv: read(661, 754, 'r', 14),
+    imrppztrng1: read(661, 771, 'r', 12, { unitSize: 9 }),
     // ECCS
-    ims3vqox0fc: card(735, 655, 90, 130, 'P'),
-    ims3w19984s: cap(745, 678),
-    ims3w1cb6jc: read(815, 693, 'r', 15, { unitSlot: 20, unit: 'gpm' }),
-    ims3w1hf6n: cap(745, 713),
-    ims3w1lj7n6: read(815, 728, 'r', 15, { unitSlot: 20 }),
-    ims3w5t6q2u: cap(745, 748),
-    ims3w61jjbi: read(815, 763, 'r', 12, { unitSize: 9 }),
+    ims3vqox0fc: plant(735, 655, 90, 130, 'P'),
+    ims3w19984s: small(741, 698),
+    ims3w1cb6jc: read(804, 710, 'r', 14, { unitSlot: 20, unit: 'gpm' }),
+    ims3w1hf6n: small(741, 726),
+    ims3w1lj7n6: read(804, 738, 'r', 14, { unitSlot: 20 }),
+    ims3w5t6q2u: small(741, 754),
+    ims3w61jjbi: read(804, 767, 'r', 12, { unitSize: 9 }),
     // imrmsjta95r
-    imrmsjta95r: card(835, 680, 205, 105, 'P'),
-    imsgti5l6ib: cap(847, 695),
-    imsgti1p0rm: read(1028, 694, 'r', 15, { unitSlot: 22 }),
-    imsgti5glbn: cap(847, 723),
-    imsgti0gnpf: read(1028, 722, 'r', 15, { unitSlot: 22 }),
-    bdSealInjectionLabel: cap(847, 751),
-    bdSealInjection: read(1028, 750, 'r', 15, { unitSlot: 22 }),
+    imrmsjta95r: plant(835, 680, 205, 105, 'P'),
+    // rows 16 to 17.5 px apart and 12 px digits: the CHARGING HIGH alarm draws a box round its reading, with HI in front
+    imsgti5l6ib: small(893, 711, 11),
+    imsgti1p0rm: read(1014, 711, 'r', 12, { unitSlot: 18 }),
+    imsgti5glbn: small(893, 728.5, 11),
+    imsgti0gnpf: read(1014, 728.5, 'r', 12, { unitSlot: 18 }),
+    bdSealInjectionLabel: small(893, 744.5, 11),
+    bdSealInjection: read(1014, 744.5, 'r', 12, { unitSlot: 18 }),
     /* RHR / ECCS / CHARGING / LETDOWN, L-shaped: the corner under CHARGING and LETDOWN is CONTAINMENT's. The charging demand box
      * stood in that corner (it shows in MANUAL only), so it takes COOLDOWN RATE's place under ECCS, and COOLDOWN RATE, an RHR
      * reading, takes RHR's empty third row. */
@@ -5953,15 +5966,18 @@
     bdAdvSp: box(1352, 503, 88, { labelAt: [0,-18,'cap'] }),
     bdAdvMan: key(1352, 543, 36, 22),
     bdAdvPct: read(1441, 545, 'r', 15, { unitSlot: 8 }),
-    // AFW
-    ims2k81zwi8: card(1120, 485, 80, 105, 'S'),
-    imrmsti6p7h: cap(1130, 511),
-    imrmstovyli: read(1194, 526, 'r', 15, { unitSlot: 18, unit: 'gpm' }),
-    imrmstve93r: cap(1130, 548),
-    imrmsu1bl4r: read(1194, 563, 'r', 15, { unitSlot: 18 }),
+    // AFW: "1204 psi" printed over DISCG, so the panel is 10 px wider to the left and the readings are 13 px
+    ims2k81zwi8: plant(1092, 485, 110, 106, 'S'),
+    imrmsti6p7h: small(1099, 554, 11),
+    imrmstovyli: read(1199, 554, 'r', 13, { unitSlot: 19, unit: 'gpm' }),
+    imrmstve93r: small(1099, 572, 11),
+    imrmsu1bl4r: read(1199, 572, 'r', 13, { unitSlot: 19 }),
     // on the diagram, not re-laid out: the tint only
     imsgt7mfbq1: { loop: 'P', surface: 'card' }, imrsjyqoq6t: { loop: 'P', surface: 'card' },
-    imrqrnclhn: { loop: 'S', surface: 'card' }, imsgt8to27x: { loop: 'S', surface: 'card' }
+    imrqrnclhn: plant(1206, 510, 138, 87, 'S'),
+    // three lines under the vessels; side by side the two words ran together and reached the ATMOS DUMP card
+    imrqrnzbm6h: mix(small(1275, 564, 11), { anchor: 'c' }), imrqro8k68f: mix(small(1275, 575, 11), { anchor: 'c' }), imrqrouhrdr: read(1278, 587, 'c', 11),
+    imsgt8to27x: { loop: 'S', surface: 'card' }
   };
   /* the driver's own tiles join the document after docPatches ran, so they take their places here */
   EXTRA_ITEMS.forEach(function (it) { if (CARD_LAYOUT[it.id]) mix(it, CARD_LAYOUT[it.id]); });

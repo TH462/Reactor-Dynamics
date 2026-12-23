@@ -106,7 +106,9 @@
     to(this.cavitation.gain, i.rcp_cavitating === true && turning ? LEVEL.cavitation : 0, t, 0.15);
     rushTo(this.relief, i.porv_indicator === 'open' || i.safety_relief_active === true ? 1 : 0, LEVEL.relief, t);
     var steam = Math.max(num(i.steam_dump_valve), num(i.adv_valve)) / 100;
-    rushTo(this.dump, steam > 0.02 ? steam : 0, LEVEL.dump, t);
+    // An open valve with no steam behind it makes no sound: the board's own rule for the plume (pwr_board_wiring advPassing).
+    this.steamUp = num(i.steam_pressure) >= (this.steamUp ? 0.104 : 0.108);
+    rushTo(this.dump, steam > 0.02 && this.steamUp ? steam : 0, LEVEL.dump, t);
 
     // The trip is an edge on the scram indication. A reset or a rewind is not an edge.
     var same = p && p.epoch === m.timeline_epoch && num(m.sim_time) >= p.t;
