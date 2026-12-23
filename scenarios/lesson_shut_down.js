@@ -10,7 +10,18 @@
  * else, `hint` after 40 s, `scope` what stays lit (null: all of it), `found` the line for the list, `more` / `moreYes` the longer
  * text on the Instructor tab, `names` the names written on the picture ({ t, at: [centre x, top y] in board px }). A value may be
  * a function of the readings. {power} follows the board while the line stands; {=power} stays as it was when the line appeared. No
- * step ends on a timer except a `wait`. */
+ * step ends on a timer except a `wait`.
+ *
+ * SOURCES for what the lesson says of real reactors:
+ *   DOE-HDBK-1019/2-93 Vol. 2 (OSTI 10144945): "Most reactors contain control rods made of neutron absorbing materials" (module 3);
+ *     "the fission products created by the fission process continue to generate heat"; "When a reactor is shut down, fission
+ *     essentially ceases, but decay energy is still being produced"; it "diminishes to less than 1 % ... after about one hour"
+ *     and still "requires the continued removal of heat for an appreciable time after shutdown" (module 4, Decay Heat).
+ *   NRC glossary, Decay heat: "The heat produced by the decay of radioactive fission products after a reactor has been shut down."
+ *   NUREG/CR-1250 Vol. 1 (Rogovin), the narrative of Three Mile Island, 1979: the "radioactive waste in the fuel continues to
+ *     produce a considerable, though diminishing, amount of this decay heat in the hours and days following", and "the reactor
+ *     core was damaged" after the shutdown.
+ * The numbers on the lines are this plant's own, measured. */
 (function (g) {
   'use strict';
   var RD = g.RD = g.RD || {};
@@ -24,13 +35,13 @@
     'bdTurbRpm', 'condenser', 'coolingTower', 'imrqvzbd9hd', 'imrqrnclhn', 'imrqrouhrdr', 'imrobph7xrq', 'ims31q71cmu'].concat(TOP);
   var TURBINE_CARD = ['imro8k5pzem', 'imrppeh5hkb', 'imrppej8ulo'];
   var STEAM = ['imsgu622dld', 'imrpp99kx2y', 'imsgu024ehh', 'imrr45syy4v', 'imsgupfprkp', 'imrprmm4u5q', 'imsgunuyvon',
-    'imsgu6qi776', 'imsgujvh6iw', 'imsguptyg16', 'steamGenerator', 'turbineGenerator', 'condenser'].concat(TOP);
+    'imsgu6qi776', 'imsguptyg16', 'steamGenerator', 'turbineGenerator', 'condenser'].concat(TOP);
 
   /* the names on the picture stand clear of every reading (verify_lesson_ui.js); a line break is a second row */
   var N = { reactor: { t: 'Reactor', at: [624, 700] }, fuel: { t: 'Fuel', at: [624, 600] }, rods: { t: 'Control\nrods', at: [552, 420] },
     sg: { t: 'Steam\ngenerator', at: [1060, 331] }, pump: { t: 'Coolant\npump', at: [888, 565] }, turbine: { t: 'Turbine', at: [1326, 275] },
     condenser: { t: 'Condenser', at: [1290, 404] }, tower: { t: 'Cooling tower', at: [1409, 426] }, feed: { t: 'Feed pump', at: [1238, 511] },
-    adv: { t: 'Atmospheric\ndump', at: [1158, 333] }, dump: { t: 'Steam dump', at: [1316, 280] }, tcv: { t: 'Turbine valve', at: [1344, 234] } };
+    adv: { t: 'Atmospheric\ndump', at: [1068, 241] }, dump: { t: 'Steam dump', at: [1316, 280] }, tcv: { t: 'Turbine valve', at: [1344, 234] } };
   /* MEASURED 2026-12-23, full stack, seeds 42 and 7: SCRAM from full power, no feedwater of any kind, nobody acting. The core began to uncover at 78 min, the fuel was damaged (2200 °F cladding) at 225 min. run_lesson.js rides it again. */
   RD.LESSONS = RD.LESSONS || {};
   RD.LESSONS.lesson_shut_down = {
@@ -102,9 +113,9 @@
         waiting: 'The three steam valves with numbers all read 0 % now. Wait until one opens, or press Go on.',
         ask: 'Steam is still leaving through a valve that opened by itself. Click the valve that is open.',
         scope: STEAM, names: [N.adv, N.dump, N.tcv, N.condenser, N.sg],
-        targets: [{ id: 'adv', label: 'Atmospheric dump valve, ADV, {adv} %', rect: [1102, 268, 77, 62], items: ['imsgu6qi776', 'imsgujvh6iw', 'imsguptyg16'] },
-                  { id: 'dump', label: 'Steam dump valve, DUMP, {dump} %', rect: [1181, 257, 84, 69], items: ['imrprmm4u5q', 'imsgunuyvon'] },
-                  { id: 'tcv', label: 'Turbine valve, {tcv} %', rect: [1212, 192, 77, 61], items: ['imrr45syy4v', 'imsgupfprkp'] }],
+        targets: [{ id: 'adv', label: 'Atmospheric dump valve, ADV, {adv} %', rect: [1066, 181, 84, 40], items: ['imsgu6qi776', 'imsguptyg16'] },
+                  { id: 'dump', label: 'Steam dump valve, DUMP, {dump} %', rect: [1163, 252, 92, 69], items: ['imrprmm4u5q', 'imsgunuyvon'] },
+                  { id: 'tcv', label: 'Turbine valve, {tcv} %', rect: [1204, 194, 82, 57], items: ['imrr45syy4v', 'imsgupfprkp'] }],
         right: function (r) { return r.dump > 0 ? ['dump'] : ['adv']; },
         yes: function (r) {
           return r.dump > 0 ? 'It read {=dump} % when you clicked. The steam dump sends steam past the turbine to the condenser.'
@@ -114,7 +125,9 @@
           return r[id] > 0 ? 'That valve is open too, at {' + id + '} %. Look for the valve named DUMP.'
             : 'That valve reads {' + id + '} %, so it is shut. Find the valve that reads more than 0 %.';
         } },
-        anyItem: { imrpp99kx2y: 'That valve has no number beside it. Find the one that reads more than 0 %.' },
+        /* the main steam isolation valve, and the button that shuts it */
+        anyItem: { imrpp99kx2y: 'That valve has no number beside it. Find the one that reads more than 0 %.',
+                   bdVlvMsiv: 'That valve has no number beside it. Find the one that reads more than 0 %.' },
         more: 'The plant shut off the steam to the turbine, so it opened another valve to carry the heat away. The number beside each valve is how far it is open.',
         moreYes: 'The number keeps changing, because the plant adjusts the valve to hold its temperature.',
         any: 'That is not one of the three outlined valves. Find the one that reads more than 0 %.',

@@ -1308,6 +1308,16 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     var ab2 = b.events.filter(function (e) { return e.name === 'mission_abandon'; });
     ck('tab close on a non-opener mission still files beat 0',
       ab2.length === 1 && ab2[0].props.beat === 0, JSON.stringify(ab2));
+    /* A LESSON LEFT, GONE ON WITH AND FINISHED filed only its abandon (2026-12-23): leaving cleared the run, so the end had none to complete. */
+    var c = loadTEL(), run = function (t) { return t.events.map(function (e) { return e.name; }).filter(function (n) { return /^mission_/.test(n); }).join(' '); };
+    c.TEL.sessionStart('scenario', { scenario_id: 'lesson_x', initial_state: 'hot_full_power' });
+    c.TEL.missionAbandon('lesson_x', 3); c.TEL.lessonResume('lesson_x'); c.TEL.lessonComplete('lesson_x'); c.TEL.lessonComplete('lesson_x');
+    ck('a lesson left, gone on with and finished files its completion, once, with one start', run(c) === 'mission_start mission_abandon mission_complete', run(c));
+    var d = loadTEL();
+    d.TEL.sessionStart('scenario', { scenario_id: 'lesson_x', initial_state: 'hot_full_power' });
+    d.TEL.missionAbandon('lesson_x', 3); d.TEL.sessionStart('plant_change', { initial_state: 'hot_full_power' });
+    d.TEL.lessonResume('lesson_x'); d.TEL.lessonComplete('lesson_x');
+    ck('...and not after another plant was started', run(d) === 'mission_start mission_abandon', run(d));
   } finally {
     if (hadUi) global.ui = oldUi; else delete global.ui;
     if (hadLatest) global.latest = oldLatest; else delete global.latest;
