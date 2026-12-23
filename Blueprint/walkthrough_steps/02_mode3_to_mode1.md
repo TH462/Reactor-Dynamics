@@ -69,7 +69,7 @@ Boron absorbs neutrons, so its concentration decides where the rods are when the
 
 *Once the reactor makes power, its heat has to leave through the steam generator.*
 
-()3a. Check the AUX FEED WATER card reads RUNNING (feeding) or HOLDING (pump running, valve shut because the level is high enough). If not, press AUTO on that card.
+()3a. Check that AUTO is lit on the AUX FEED WATER card and that the card reads RUNNING (feeding) or HOLDING (pump running, valve shut because the level is high enough). If not, press AUTO on that card.
 
 ()3b. Check STEAM DUMP AUTO is lit and DUMP SETPOINT reads 1020 psi. If AUTO is not lit, press AUTO.
 
@@ -103,9 +103,9 @@ Background
 
 *The second point gives the plot its first prediction of where the reactor goes critical.*
 
-()5a. Press MED, hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e2 or more. If the 30-second average shown below stays under 7.0e2, tap WITHDRAW once and wait half a plant-minute; repeat until it reaches 7.0e2.
+()5a. Press FAST, hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e2 or more. If the 30-second average shown below stays under 7.0e2, tap WITHDRAW once and wait half a plant-minute; repeat until it reaches 7.0e2.
 
-Note: Expect it near CONTROL ROD POSITION 380 to 400, after about 8 plant-minutes of rod motion. 7.0e2 is 700 counts a second.
+Note: Keep the button held down. The CONTROL rods stop when you let go, unlike the SHUTDOWN rods. Expect the count near CONTROL ROD POSITION 380 to 410, after about 5 plant-minutes of rod motion, or about 35 seconds at 10×. 7.0e2 is 700 counts a second.
 
 ()5b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point.
 
@@ -117,16 +117,16 @@ Background
 
 Only the SOURCE RANGE count shows how close a shut-down reactor is to critical. Rod position does not. The first two points usually predict a rod position that is too high, because each rod step has little effect near the bottom of the core.
 
-[HIGHLIGHTED: Rod Speed — Normal, Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
+[HIGHLIGHTED: Rod Speed — Fast, Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
 
 
 6. Plot the third 1/M point.
 
 *Each point closer to critical brings the prediction nearer the real position.*
 
-()6a. Hold CONTROL WITHDRAW until SOURCE RANGE reads 1.4e3 or more.
+()6a. Press MED, then hold CONTROL WITHDRAW until SOURCE RANGE reads 1.4e3 or more.
 
-Note: Expect it near CONTROL ROD POSITION 433 to 455. If the 30-second average stays too low, tap WITHDRAW once, wait half a plant-minute, and repeat.
+Note: Expect it near CONTROL ROD POSITION 435 to 455. If the 30-second average stays too low, tap WITHDRAW once, wait half a plant-minute, and repeat.
 
 ()6b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the predicted rod position.
 
@@ -136,28 +136,28 @@ Suggested time warp: 10×. The clock changes by itself once the rods start movin
 
 Background
 
-Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower. It can move higher first if an early point was plotted while the count was jumping. The prediction is usually still too high, by about 5 to 18 steps.
+Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower. It can move higher first if an early point was plotted while the count was jumping. The prediction is now usually within about 8 steps of the real position.
 
-[HIGHLIGHTED: Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
+[HIGHLIGHTED: Rod Speed — Normal, Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
 
 
 7. Plot the fourth 1/M point after a shorter rod withdrawal.
 
 *Near critical each rod step has a bigger effect, so each withdrawal gets shorter.*
 
-()7a. Press SLOW, then hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.
+()7a. Press MED, then hold CONTROL WITHDRAW until CONTROL ROD POSITION reads 465. Wait for SOURCE RANGE to read 3.0e3 or more.
 
-Note: Expect it near CONTROL ROD POSITION 463 to 470.
+Note: At MED the rods move faster than the count can follow, so stop on the rod position. The count keeps rising for one to two plant-minutes after that. If it then stays under 3.0e3, tap WITHDRAW once and wait again.
 
 ()7b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the prediction again.
 
-Suggested time warp: 10×. The clock changes by itself once the rods start moving.
+Suggested time warp: 5× while the rods move, then 10×. The clock changes by itself.
 
 Background
 
 While STARTUP RATE is still falling, the count is still rising. A point plotted then puts the predicted rod position too high. The prediction is now close enough to use, so this wait matters.
 
-[HIGHLIGHTED: Rod Speed — Slow, Withdraw, Plot point (pulsing); Source Range, Startup Rate, Control Rod Position (steady)]
+[HIGHLIGHTED: Rod Speed — Normal, Withdraw, Plot point (pulsing); Control Rod Position, Source Range, Startup Rate (steady)]
 
 
 8. Plot the last 1/M point. Step 10 uses its prediction.
@@ -166,7 +166,7 @@ While STARTUP RATE is still falling, the count is still rising. A point plotted 
 
 ()8a. Press SLOW, then hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e3 or more.
 
-Note: Expect it near CONTROL ROD POSITION 485. Keep the clock at 5× while you hold the button. At a faster speed the rods go too far before the count shows it. If SOURCE RANGE passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once STARTUP RATE rises back to 0.00 or more.
+Note: Check that SLOW is lit first: at MED the reactor trips here. Expect 7.0e3 near CONTROL ROD POSITION 485. Keep the clock at 5× while you hold the button. At a faster speed the rods go too far before the count shows it. If SOURCE RANGE passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once STARTUP RATE rises back to 0.00 or more.
 
 ()8b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and note the predicted critical rod position.
 
@@ -290,11 +290,13 @@ Suggested time warp: 1×.
 
 Note: The card then reads HOLDING.
 
-()13c. Press STOP on the AUX FEED WATER card and check the card reads STANDBY.
+()13c. Press STOP on the AUX FEED WATER card and check STOP is lit. The pump stops.
 
 Suggested time warp: 1×.
 
-Note: If STEAM GENERATOR LEVEL falls to 17 %, the reactor trips.
+()13d. Press AUTO on the AUX FEED WATER card and check the card reads STANDBY. The pump stays off, and it starts by itself if main feed is lost.
+
+Suggested time warp: 1×.
 
 Suggested time warp: 10×.
 
@@ -302,7 +304,7 @@ Background
 
 Real crews stop raising power here, start a main feed pump by hand, and stop auxiliary feed once the main pump holds the level. AUTO on main feed aims for 65 %. If you switch it on far below that, it pumps in cold water fast. The reactor water cools about 10 °F, and power jumps from 1 % to about 4 %. If you fill to 60 % by hand first, AUTO has only 5 points left to add.
 
-[HIGHLIGHTED: SG Feed Rate, SG Feed AUTO, AFW — Stop (pulsing); SG Level, Feed Pumps, Feed Flow, AFW, Reactor Power (steady)]
+[HIGHLIGHTED: SG Feed Rate, SG Feed AUTO, AFW — Stop, AFW — Auto (pulsing); SG Level, Feed Pumps, Feed Flow, AFW, Reactor Power (steady)]
 
 
 14. Raise power past 5 %, into Mode 1, At Power.

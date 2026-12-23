@@ -126,13 +126,19 @@ than the CORS origin check the ingestion routes use. Views:
 
 | | |
 |---|---|
-| `/dashboard` | **Dashboard** — the last seven full Eastern days against the seven before: played, came back, finished by part, top countries and referrers, the step people quit at, new feedback, whether data is arriving. `src/home.js`; walkthrough names in `src/names.js` |
-| `?view=reports` | **Bug reports** — the R2 bundles, newest first, with a detail view per report and `&raw=1` for the JSON. `src/dashboard.js` |
-| `?view=analytics` | **Analytics** — traffic + in-sim usage over an arbitrary `&from=&to=` range. Bars to 14 days, a DAILY LINE beyond. Carries **deep-link landings** (a returning-visitor proxy needing no identifier), a **pipeline-health** warning and a **throttle** warning, both of which render NOTHING when healthy. `src/analytics.js`, reading `src/stats.js` |
-| `?view=sessions` | **Sessions** — one row per session; click through to its ordered event trace. `src/sessions.js` |
-| `?view=usage` | **Feature usage** — what people do at the board, walkthrough funnels, session length. **Filters by RELEASE**, defaulting to the newest by most recent event (never by sorting the version string — `Alpha 1.7.10` sorts below `Alpha 1.7.9`). `src/usage.js` |
+| `/dashboard` | **Overview** — visits over time, new and returning over time (`&days=7, 30, 90 or all`; `src/charts.js`, `src/daily.js`), and the last seven full Eastern days against the seven before: played, came back, finished by part, top countries and referrers, the step people quit at, new feedback, whether data is arriving. `src/home.js`; walkthrough names in `src/names.js`. Repeats the Walkthroughs page's "What got worse", over the last 30 days, only when there is something to say |
+| `?view=walkthroughs` | **Walkthroughs** — rewinds, check-offs, scenario rows and lesson parts in folds (`src/details.js`); what got worse in the newest version, finish rate by version, step-by-step loss and time; scenarios and lessons by version below. The newest version (by number) against all earlier ones in the range together, by exact tests that share one bar, so that a page with nothing wrong warns less than 1 time in 10. `src/walkthroughs.js`, `src/odds.js` (`test/run_dashboard_odds.js`) |
+| `?view=reports` | **Feedback** — bug reports newest first, then reports per day, ratings and form use over the range. Reports expire after 90 days: an older day is a gap. `src/dashboard.js`, `src/feedback.js` |
+| `?view=analytics` | **Visitors** — visits and page views per day, new against returning, countries, referrers, pages, devices, browsers; closed days from the daily store, today live. `src/analytics.js` |
+| `?view=health` | **Health** — is data arriving, days without data, refused requests, page speed by Google's limits, slowest pages by the 75th percentile with at least 10 measurements (fixed windows, no range). `src/health.js` |
+| `?view=sessions` | **Visits one by one** — visits per day, what they did, then one card a visit: when, how long, where from, what they did in words, how it ended. One read takes every visit of the range, so sorting and filters (`&sort= did= country= device= ref= scram= v=`) are over all of them, 50 a page. `?view=session&sid=` is one visit: a time line, with every row in a fold. 3 reads. `src/sessions.js` |
+| `?view=usage` | **Playing** — visits that played and the middle visit length per day, then four questions: how do they start, what do they use, how long do they stay, what goes wrong. All versions unless one is picked (listed by most recent event, never by the version string). 16 reads, side by side. A mode, a grid connection or a trip that came with a loaded, reset or rewound plant is not counted (`src/states.js`). `src/usage.js`, names in `src/controls.js` |
 | `?view=pending` | **Pending** — decisions waiting on the owner and reports on work not built yet (`&report=<id>`), with **Leave a note** boxes. Content is in R2 under `pending/` (the expiry rule is on `bundles/` only), uploaded from a folder outside the repo: `node tools/push_pending.js <folder> [--dry-run]` (format in that file's header). Notes are read with `env -u CLOUDFLARE_API_TOKEN node tools/read_pending_notes.js [--mark-read]`. `src/pending.js` |
 | `?view=features` | **Features** — what the live sim gates, and the control that changes it. `src/features.js` |
+
+**One range for every page** (`src/range.js`, 2026-12-23): `&days=7, 30, 90 or all`, or `&from=&to=`, in whole Eastern days;
+the menu carries it. `readRange` reads it, `rangeBar` draws the control, `attempt` gives a read its own 8 s limit.
+`&days=14` and other old addresses still open; more than 90 days opens as All. Page, browser and system names in plain words: `src/names.js`.
 
 **No secret goes in the URL.** The bookmark is the clean path; the address bar, browser
 history and any pasted link carry nothing. That was not true before 2026-09-18: the token

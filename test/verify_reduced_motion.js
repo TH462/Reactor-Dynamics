@@ -404,7 +404,7 @@ function probeAll() {
 
   /* THE PIPES (owner's brief, 2026-12-22): the bubbles, slugs, wisps and dashes stand still, and are still drawn, in a loop that is
    * boiling with its pumps running. Paired legs again: they must move with motion allowed. The tubes' and valves' own dashed lines
-   * (`flowmove`) are read off their animations. */
+   * (`flowmove`, `flowstreak`) are read off their animations. */
   var pipesOf = async function (mode, paint) {
     var pg = await load(mode); await pg.evaluate(BOIL, 0.4); if (paint) await pg.evaluate(function () { StdPipe._forcePaintLock(); });
     await pg.evaluate(function () { RD.__dev.service().handleCommand({ action: 'play' }); }); await pg.waitForTimeout(3000);
@@ -412,8 +412,8 @@ function probeAll() {
       document.querySelectorAll('.pwr-board-stage polyline[data-dash-cyc]').forEach(function (el) {
         if (el.style.display === 'none') return; if (el.style.animationPlayState === 'paused') { if (el.__dress && el.__dress.n) o.held.push(el.__dress.rows[0].el.getAttribute('stroke-dashoffset')); return; }
         if (!el.__dress) { o.dash.push(el.getAttribute('stroke-dashoffset')); return; }
-        if (!el.__dress.n) return; o[/^water/.test(el.__drawn) ? 'mix' : 'steam']++; o.rows.push(el.__dress.rows[0].el.getAttribute('stroke-dashoffset')); });
-      document.getAnimations().forEach(function (a) { if (a.animationName === 'flowmove' && getComputedStyle(a.effect.target).animationPlayState !== 'paused') o.css.push(Math.round(a.currentTime)); }); return o; };
+        if (!el.__dress.n) return; if (/^water 0\.00/.test(el.__drawn)) { o.dash.push(el.__dress.rows[0].el.getAttribute('stroke-dashoffset')); return; } o[/^water/.test(el.__drawn) ? 'mix' : 'steam']++; o.rows.push(el.__dress.rows[0].el.getAttribute('stroke-dashoffset')); });
+      document.getAnimations().forEach(function (a) { if (/^flow(move|streak)$/.test(a.animationName) && getComputedStyle(a.effect.target).animationPlayState !== 'paused') o.css.push(Math.round(a.currentTime)); }); return o; };
     var a = await pg.evaluate(read); await pg.waitForTimeout(1500); var b = await pg.evaluate(read), moved = function (k) { return a[k].filter(function (v, i) { return v !== b[k][i]; }).length + '/' + a[k].length; };
     return { rows: moved('rows'), dash: moved('dash'), css: moved('css'), held: moved('held'), mix: a.mix, steam: a.steam };
   };

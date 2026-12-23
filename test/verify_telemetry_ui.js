@@ -123,13 +123,14 @@ function shadowRoot() {
   ck('applying an Advanced instrument failure files ONE failure_inject, id instr.stuck.<instrument>',
     !!instr && fiAll.length === 2 && fiAll[1].id === ('instr.stuck.' + instr).slice(0, 48), instr + ' ' + JSON.stringify(fiAll[1]));
   /* COMPLETION ONLY AT THE LAST ROW: every row of the outside break checked (MSIV shut, then
-   * ride until all 9 rows are done, cap 1800 plant-s), and guided_complete files exactly once. 1500 -> 1800 s
+   * ride until all 9 rows are done, cap 2700 plant-s), and guided_complete files exactly once. 1500 -> 1800 s
    * (2026-12-18, #960): with SHUT at 55 s the 'stable' row ticks at 1619 s (26:59, MEASURED), inside the start's
-   * own 'by 28 min'; 1500 s stopped short of it. */
+   * own 'by 28 min'; 1500 s stopped short of it. 1800 -> 2700 s
+   * (2026-12-23, rc32): the pressurizer that loses heat brings pressure back later, by 34 min (was 28). */
   await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
     s.handleCommand({ action: 'close_msiv' });
     var at = s.assembleSnapshot().metadata.start_script.starts_at, n = 0;
-    while (s.simTime < at + 1800 && s.assembleSnapshot().metadata.start_script.done.length < 9 && n++ < 200000) s.advanceCycles(1);
+    while (s.simTime < at + 2700 && s.assembleSnapshot().metadata.start_script.done.length < 9 && n++ < 200000) s.advanceCycles(1);
     s.timeAcceleration = 1; s.start(); });
   await p.waitForTimeout(1200);
   var allDone = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().metadata.start_script.done.length; });

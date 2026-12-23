@@ -483,7 +483,7 @@
   function renumberDone(done, def, savedRev) {
     var L = def && def.list, cur = (L && L.rev) || 1, map = L && L.renumber && L.renumber[savedRev || 1];
     if ((savedRev || 1) === cur || !map) return done;
-    return done.map(function (i) { return map[i] == null ? i : map[i]; });
+    return done.map(function (i) { return map[i] === undefined ? i : map[i]; }).filter(function (i) { return i !== null; });   // null: the row is gone
   }
   SimulationService.prototype._startDef = function (id, plantId) {
     var all = RD.FREE_PLAY_STARTS, d = all && Object.prototype.hasOwnProperty.call(all, id) ? all[id] : null;
@@ -517,24 +517,29 @@
    * set rather than what the plant did with it: Three Mile Island's heater row grades `heater_auto` there (2026-12-16), where a
    * pressure proxy for "not AUTO" un-checked the row with the heaters correctly OFF while the restarted ECCS pushed pressure past
    * it. `ctl` is an object or a function returning one (read only when a condition asks for it). RD.startVerdict passes no `ctl`, so a
-   * verdict case cannot use `ch: 'ctl'` (it would never be met). */
-  function startCondMet(c, ts, ins, ctl) {
-    if (c.any) return c.any.some(function (k) { return startCondMet(k, ts, ins, ctl); });
+   * verdict case cannot use `ch: 'ctl'` (it would never be met). `clock: s` (2026-12-23): at or past `s` plant seconds since the
+   * accident began (`since`, the clock the panel shows); for a `cue` whose reading was there hours before the step's time. */
+  function startCondMet(c, ts, ins, ctl, since) {
+    if (c.any) return c.any.some(function (k) { return startCondMet(k, ts, ins, ctl, since); });
+    if (c.clock != null) return since != null && since >= c.clock - 1e-6;
     var src = c.ch === 'instr' ? ins : c.ch === 'ctl' ? (typeof ctl === 'function' ? ctl() : ctl) : ts;
     var x = (src || {})[c.p];
     return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v;
   }
+  RD.startCondMet = startCondMet;   // ui/app.js: a cued row's card lights only once its reading is there (`cue`)
   /* THE VERDICT *(layman pass 2026-12-15, Three Mile Island: "The ending gives no verdict")*: `list.verdict` is
    * `{ after: <row id>, cases: [{ if: <condition>, text }, ..., { text }] }`. Once the row with that `done.id` is checked, the
-   * first case whose `if` holds (or that has none) replaces the list's `end` line; null before. Read by ui/app.js. */
+   * first case whose `if` holds (or that has none) replaces the list's `end` line; null before, but for a case marked `now`, which
+   * needs no row (Three Mile Island's melted core). Read by ui/app.js. */
   RD.startVerdict = function (list, ts, ins, done) {
     var v = list && list.verdict, rows = [], at = -1;
     if (!v || !v.cases) return null;
     list.parts.forEach(function (p) { rows = rows.concat(p.rows); });
     rows.forEach(function (r, i) { if (r[3] && r[3].done && r[3].done.id === v.after) at = i; });
-    if (at < 0 || (done || []).indexOf(at) < 0) return null;
+    var over = at >= 0 && (done || []).indexOf(at) >= 0;
     for (var i = 0; i < v.cases.length; i++) {
       var c = v.cases[i];
+      if (!over && !c.now) continue;
       if (!c.if || [].concat(c.if).every(function (k) { return startCondMet(k, ts, ins); })) return c.text;
     }
     return null;
@@ -546,13 +551,13 @@
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
     var done = ss.done || (ss.done = []), ids = {}, rows = [], now = at != null ? at : this.simTime, held = this._startHeld || (this._startHeld = {});
-    var share = this._startShare || (this._startShare = {}), peak = this._startPeak || (this._startPeak = {});
+    var peak = this._startPeak || (this._startPeak = {});
     /* THE TIMED MAPS FOLLOW THE CLOCK (critic 2026-12-18 R2-M1): a rewind or a restore keeps the start's id and armed_at, so
-     * keying on those alone let a pre-rewind peak, hold or share survive, and a "peaked" row ticked at once while the
-     * plant was still rising. Plant time going backwards starts all three again (the restore path also clears them). */
+     * keying on those alone let a pre-rewind peak or hold survive, and a "peaked" row ticked at once while the
+     * plant was still rising. Plant time going backwards starts both again (the restore path also clears them). */
     var back = this._startLastNow != null && now < this._startLastNow - 1e-6 && RD.__startKeepTimed !== true;   // the hook: test-only, an injection that skips the reset (run_start_slb INJECT=rw_keep)
     this._startLastNow = now;
-    if (back || this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; peak = this._startPeak = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
+    if (back || this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; peak = this._startPeak = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
     def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
     var eng = this.engine, ctlC = null, ctl = function () { return ctlC || (ctlC = (eng && eng.getControlState && eng.getControlState()) || {}); };
     /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
@@ -573,7 +578,7 @@
       var d = row[3] && row[3].done, at = done.indexOf(i);
       if (!d) return;
       /* `ch: 'instr'` grades the instrument channel the tile draws (`instruments[c.p]`), not the true state */
-      var met = function (c) { return startCondMet(c, ts, ins, ctl); };
+      var met = function (c) { return startCondMet(c, ts, ins, ctl, now - ss.armed_at - def.events[0].at); };
       /* `and`: more conditions, same shape (one or an array), that must all hold too */
       var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
       /* `hold`: seconds the whole condition must stay true before the row checks (a noisy channel's first dip is not
@@ -581,17 +586,6 @@
       if (d.hold && at < 0) {
         if (!ok) delete held[i];
         else { if (held[i] == null) held[i] = now; ok = now - held[i] >= d.hold - 1e-6; }
-      }
-      /* `share: [f, w]`: the condition held for at least the fraction f of the last w plant-seconds, time-weighted (critic,
-       * 2026-12-15). A `hold` restarts on every noise crossing, so how often this runs (the clock speed) moved Davis-Besse's
-       * level row by minutes; a share reads the trend. Not saved: after a load or rewind the window fills again. */
-      if (d.share && at < 0) {
-        var hs = share[i] || (share[i] = []), w = d.share[1], on = 0;
-        hs.push([now, ok]);
-        while (hs.length > 1 && hs[1][0] <= now - w) hs.shift();
-        for (var k = 0; k + 1 < hs.length; k++) if (hs[k][1]) on += hs[k + 1][0] - Math.max(hs[k][0], now - w);
-        // ...and true NOW (layman pass 2026-12-15: the row ticked with the tile reading 100, in the 20 % the share allows)
-        ok = ok && now - hs[0][0] >= w - 1e-6 && on >= d.share[0] * w - 1e-6;
       }
       /* `peak: delta` (critic 2026-12-18, #960): the condition held and the row's own value has since fallen `delta` (its units)
        * below the highest it read while held -- "peaked", not "reached N", so a retune that moves the peak a tenth of a psi
@@ -605,7 +599,9 @@
         else { peak[i] = peak[i] == null ? pvl : Math.max(peak[i], pvl); ok = pvl <= peak[i] - d.peak; }
       }
       if (ok && at < 0) done.push(i);
-      else if (!ok && at >= 0 && d.live) drop.push(i);
+      /* `keep` (one or an array, all of them): a checked `live` row does not un-check while this holds: the plant, not the player, took the condition away (Three Mile Island's
+       * HEATER AUTO: a PRESSURIZER LEVEL under 17 % cuts the heaters for under a minute and gives them back, still in AUTO). */
+      else if (!ok && at >= 0 && d.live && !(d.keep && [].concat(d.keep).every(met))) drop.push(i);
       if (d.id && (ok || at >= 0)) ids[d.id] = true;
     });
     drop.forEach(function (i) { if (!reversed(i, rows[i][3].done.p)) done.splice(done.indexOf(i), 1); });
@@ -2068,7 +2064,7 @@
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js
      * releaseOrphanScriptedFailures) — after the instructor block, so a restored checklist keeps it */
     var ss = m.start_script;
-    if (RD.__startKeepTimed !== true) { this._startHeld = this._startShare = this._startPeak = null; this._startLastNow = null; this._startHeldKey = null; }   // R2-M1: a restore starts the timed row maps again
+    if (RD.__startKeepTimed !== true) { this._startHeld = this._startPeak = null; this._startLastNow = null; this._startHeldKey = null; }   // R2-M1: a restore starts the timed row maps again
     this.startScript = ss && this._startDef(ss.id, m.plant_id) ?
       { id: ss.id, armed_at: ss.armed_at > 0 || ss.armed_at === 0 ? ss.armed_at : null, fired: ss.fired || 0,
         done: renumberDone(Array.isArray(ss.done) ? ss.done.slice() : [], this._startDef(ss.id, m.plant_id), ss.list_rev), tag_off: !!ss.tag_off } : null;

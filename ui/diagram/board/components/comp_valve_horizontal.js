@@ -67,8 +67,8 @@
     // Unique per-instance def id: SVG resolves url(#id) to the FIRST matching id in the whole document.
     var GLOW = env.uid('vlvGlow');
 
-    var boreRect, streakEl, ballRotG, channelEl;
-    var portEls = {}, legs = RD.BoardH.valveFlow(env.StdPipe, K), runG = h('g', null);   // runG: the steam through the bore
+    var boreRect, ballRotG, channelEl;
+    var portEls = {}, legs = RD.BoardH.valveFlow(env.StdPipe, K), runG = h('g', null);   // runG: what runs through the bore
 
     var defs = h('defs', null,
       h('filter', { id: GLOW, x: '-60%', y: '-60%', width: '220%', height: '220%' }, [h('feGaussianBlur', { stdDeviation: '6' })]));
@@ -95,14 +95,9 @@
     var xe = Math.sqrt(Rb * Rb - bore * bore / 4).toFixed(2), arc = 'A' + Rb + ' ' + Rb + ' 0 0 1 ';
     boreRect = h('path', { d: 'M' + (cx - xe) + ',' + (cy - bore / 2) + ' H' + (cx + +xe) + ' ' + arc + (cx + +xe) + ',' + (cy + bore / 2) + ' H' + (cx - xe) + ' ' + arc + (cx - xe) + ',' + (cy - bore / 2) + ' Z',
       fill: EMPTY, stroke: EDGE, strokeWidth: 1.4, style: { transition: 'fill 0.4s ease' } });
-    streakEl = h('line', {
-      x1: cx - Rb + 4, y1: cy, x2: cx + Rb - 4, y2: cy, stroke: '#f2fbff',
-      strokeWidth: bore * 0.26, strokeLinecap: 'round', opacity: 0.7, className: 'flow',
-      style: { animationDirection: flowDir < 0 ? 'reverse' : 'normal' }
-    });
     ballRotG = h('g', {
       style: { transform: 'rotate(' + OPEN_ANG + 'deg)', transformBox: 'view-box', transformOrigin: cx + 'px ' + cy + 'px', transition: 'transform 0.4s ease' }
-    }, boreRect, streakEl);
+    }, boreRect);
 
     // connection ports (inline on a horizontal run) — read by the board to route pipes
     portEls.a = h('circle', { cx: cx - R, cy: cy, r: 0.75, fill: 'none', 'data-port': 'a', 'data-fluid': fluidKey, 'data-phase': '', 'data-temp': '', 'data-dir': 'left', 'data-size': vsize, 'data-out': flowDir < 0 ? '1' : '0', 'data-active': '1' });
@@ -168,14 +163,6 @@
       ballRotG.style.transform = 'rotate(' + (open ? OPEN_ANG : OPEN_ANG + 90) + 'deg)';
       // the bore shows fluid when open and filled (even if not flowing); dark when shut or empty
       boreRect.setAttribute('fill', open && !isEmpty ? fl.bore : EMPTY);
-      // The moving streak takes the FLUID'S DASH COLOUR, not a fixed near-white (#357). It was
-      // hardcoded '#f2fbff', so every valve on the board showed a pale streak while the pipe it
-      // sits in showed the fluid — the one place on the plant where a fitting disagreed with its
-      // own line, and the owner's "valves STILL have the light colored dashes" after #350.
-      // `fl.flow` is the DARKER of the pair since #350 item 20 inverted the convention, and it is
-      // exactly what the adjoining pipe's dashes use, so a dash crosses the valve unchanged.
-      streakEl.setAttribute('stroke', fl.flow);
-      streakEl.style.display = wet && st.contents !== 'steam' ? '' : 'none';
 
       // ports — data-active gates downstream pipe animation on open AND non-empty
       // (source only checked empty; the board rule adds openFrac > 0)

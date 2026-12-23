@@ -16,7 +16,9 @@
  *   4. NON-LATCHING: once the reactor trip is reset the signal clears, the valves stay shut (no
  *      automatic restoration), and the operator's restore is then accepted and feed flows;
  *   6. an accepted AUX FEED STOP holds while Tavg flickers on its setpoint (#906);
- *   7. ...and the pumps still come back on low-low level, hands off (#906 review, HIGH-1);
+ *   7. ...and the pumps still come back on low-low level, hands off (#906 review, HIGH-1), with the selector in AUTO;
+ *   8. THE SELECTOR (owner, 2026-12-23), by hand first, then the automatic starts: STOP keeps every start signal from
+ *      starting a pump, AUTO lets each do it, AUTO starts the motor-driven pump only with main feed out of service;
  *   5. the control: an untripped full-power plant never isolates.
  *
  * MEASURED 2026-10-02 (hot full power, manual trip at 10 s, 10x): indicated Tavg 577.9 degF at
@@ -61,6 +63,14 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_protection.js', '    if (pr.afas_rearm_block) pr.afas_tavg_block = true;', ''],
   ['a standing low-Tavg signal holds the aux feed re-arm block forever (the old line, #906 HIGH-1)',
    'engines/pwr2/pwr2_protection.js', '    if (!aSig || (aSig &', '    if ((!pr.afas_mdafw_live && !pr.afas_tdafw_live) || (false &'],
+  ['STOP leaves the automatic starts armed (as it was until 2026-12-23)',
+   'engines/pwr2/pwr2_protection.js', '    if (drivers.afw_auto === false) pr.afas_rearm_block = true;', ''],
+  ['the selector is not handed to the protection', 'engines/pwr2/pwr2_engine.js', '      afw_auto: eng.aw.auto,\n', ''],
+  ['AUTO starts the pump with main feed in service', 'engines/pwr2/pwr2_shell.js', 'var standby = EN.mainFeedInService(e);', 'var standby = false;'],
+  ['AUTO never starts the pump', 'engines/pwr2/pwr2_shell.js', 'var standby = EN.mainFeedInService(e);', 'var standby = true;'],
+  ['AUTO does not honour a signal that still stands', 'engines/pwr2/pwr2_engine.js', 'if (value) eng.pt.afas_rearm_block = false; break;', 'break;'],
+  ['the cold plant boots armed', 'engines/pwr2/pwr2_engine.js', '      eng.aw.auto = false;\n', ''],
+  ['an old save loads disarmed', 'engines/pwr2/pwr2_shell.js', 'if (e.aw && e.aw.auto === undefined) e.aw.auto = true;', 'if (e.aw && e.aw.auto === undefined) e.aw.auto = false;'],
 ];
 
 var MUT_IX = process.env.RD_FWI_MUT != null ? +process.env.RD_FWI_MUT : -1;
@@ -151,7 +161,9 @@ function tryCmd(svc, c) { try { return { r: svc.handleCommand(c) }; } catch (e) 
    * pump comes at about 71 s. Stop them the moment both run, as before. */
   while (svc.simTime < 120 && !(e.aw.mdafwRunning && e.aw.tdafwRunning)) svc.tick();
   var auto = e.aw.mdafwRunning === true && e.aw.tdafwRunning === true;
-  var r = tryCmd(svc, { action: 'set_afw', active: false });
+  /* one pump at a time leaves the selector in AUTO: STOP itself disarms since 2026-12-23 (check 8) */
+  var r = tryCmd(svc, { action: 'set_afw', active: false, pump: 'mdafw' }), rT = tryCmd(svc, { action: 'set_afw', active: false, pump: 'tdafw' });
+  r = r.err ? r : rT;
   svc.runTo(svc.simTime + 1);
   var off = e.aw.mdafwRunning === false && e.aw.tdafwRunning === false;
   var back = null, t0 = svc.simTime;
@@ -159,7 +171,7 @@ function tryCmd(svc, c) { try { return { r: svc.handleCommand(c) }; } catch (e) 
     svc.tick();
     if (back === null && (e.aw.mdafwRunning || e.aw.tdafwRunning)) back = svc.simTime - t0;
   }
-  ck('an accepted AFW STOP holds for 60 s after a loss of feed, Tavg flickering on its setpoint (#906)',
+  ck('both pumps stopped one at a time, the selector in AUTO, stay stopped for 60 s after a loss of feed, Tavg flickering on its setpoint (#906)',
      auto && !r.err && off && e.pt.reactor_trip === true && back === null,
      r.err ? r.err.slice(0, 90) : 'ran ' + auto + ', stopped ' + off +
        (back === null ? ', stayed off' : ', RESTARTED at +' + back.toFixed(1) + ' s'));
@@ -173,7 +185,9 @@ function tryCmd(svc, c) { try { return { r: svc.handleCommand(c) }; } catch (e) 
   svc.handleCommand({ action: 'scram' });
   while (svc.simTime < 120 && !(e.aw.mdafwRunning && e.aw.tdafwRunning)) svc.tick();
   svc.runTo(svc.simTime + 62);
-  var r = tryCmd(svc, { action: 'set_afw', active: false }), tS = svc.simTime, back = null, cause = null, lv = null, s;
+  /* one pump at a time leaves the selector in AUTO: STOP itself disarms since 2026-12-23 (check 8) */
+  var r = tryCmd(svc, { action: 'set_afw', active: false, pump: 'mdafw' }), tS = svc.simTime, back = null, cause = null, lv = null, s;
+  var rT = tryCmd(svc, { action: 'set_afw', active: false, pump: 'tdafw' }); r = r.err ? r : rT;
   /* #872: 2400 s, was 1100 — the generator starts the boil-down fuller (main feed chases the
    * trip shrink until isolation), so the hands-off level reaches the 17 % low-low later */
   while (svc.simTime < tS + 2400 && back === null) {
@@ -182,10 +196,44 @@ function tryCmd(svc, c) { try { return { r: svc.handleCommand(c) }; } catch (e) 
       back = svc.simTime - tS; cause = e.pt.afas_mdafw_cause; lv = s.instruments.sg_level;
     }
   }
-  ck('trip, AFW STOP, hands off: low-low SG level starts both pumps again (#906 HIGH-1)',
+  ck('trip, both aux feed pumps stopped with the selector in AUTO, hands off: low-low SG level starts both pumps again (#906 HIGH-1)',
      !r.err && cause === 'sg_lolo_level' && back > 300 && e.aw.mdafwRunning && e.aw.tdafwRunning,
      r.err ? r.err.slice(0, 90) : back === null ? 'NEVER RESTARTED' :
        'at +' + back.toFixed(0) + ' s, ' + cause + ', level ' + lv.toFixed(1) + ' %');
+})();
+
+// ---------------------------------------------------------------- 8. the selector (owner, 2026-12-23)
+(function () {
+  function up(ic) { var s = new RD.SimulationService({ seed: 42 }); s.selectPlant('pwr2', ic, null); s.attentionStops = false; s.timeAcceleration = 5; s.running = true; s.runTo = function (t) { while (s.simTime < t) s.tick(); }; s.runTo(5); return s; }
+  function look(s) { var a = s.engine.eng.aw; return (a.auto === false ? 'STOP' : 'AUTO') + ' ' + (a.mdafwRunning ? 'M' : '-') + (a.tdafwRunning ? 'T' : '-'); }
+  function go(s, sec) { s.runTo(s.simTime + sec); return look(s); }
+  // by hand, before any automatic start: the pump delivers when started and not when stopped
+  var svc = up('hot_zero_power'), sn;
+  tryCmd(svc, { action: 'set_auto_channel', channel_id: 'afw_level', engaged: false }); tryCmd(svc, { action: 'set_afw_flow', pct: 100 });
+  go(svc, 20); sn = svc.assembleSnapshot(); var on = sn.true_state.afw_flow_normalized;
+  tryCmd(svc, { action: 'set_afw', active: false }); go(svc, 5); var off = svc.assembleSnapshot().true_state.afw_flow_normalized;
+  ck('by hand: the motor-driven pump delivers a third of full flow with its valve open, nothing after STOP', Math.abs(on - 0.333) < 0.005 && off === 0, on.toFixed(3) + ' -> ' + off);
+  // the boot lineup and the two buttons, mode by mode
+  [['hot_full_power', 'AUTO --', 'AUTO --'], ['hot_zero_power', 'AUTO M-', 'AUTO M-'], ['hot_shutdown', 'STOP --', 'AUTO M-'], ['cold_shutdown', 'STOP --', 'AUTO M-']].forEach(function (m) {
+    var s = up(m[0]), a = look(s); tryCmd(s, { action: 'set_afw', active: false }); var b = go(s, 5); tryCmd(s, { action: 'set_afw', auto: true }); var c = go(s, 5);
+    ck(m[0] + ': boots ' + m[1] + '; STOP gives STOP --; AUTO gives ' + m[2], a === m[1] && b === 'STOP --' && c === m[2], [a, b, c].join(' | '));
+  });
+  var h = up('hot_full_power'); tryCmd(h, { action: 'set_afw', active: true, pump: 'mdafw' }); var h1 = go(h, 2); tryCmd(h, { action: 'set_afw', auto: true });
+  ck('at power, a pump started by hand goes back to standby on AUTO', h1 === 'AUTO M-' && go(h, 2) === 'AUTO --', h1 + ' | ' + look(h));
+  // every start signal, armed and not
+  [['loss of main feed', 'loss_of_feedwater', 90, 'AUTO MT'], ['loss of offsite power', 'loss_of_offsite_power', 5, 'AUTO MT'], ['station blackout', 'station_blackout', 5, 'AUTO MT'], ['large break, safety injection', 'large_loca', 15, 'AUTO M-']].forEach(function (c) {
+    var r = [false, true].map(function (stop) { var s = up('hot_full_power'); if (stop) tryCmd(s, { action: 'set_afw', active: false }); go(s, 5); s.handleCommand({ action: 'inject_failure', failure_id: c[1], severity: 1 }); return go(s, c[2]); });
+    ck(c[0] + ': AUTO starts the pumps, STOP keeps them stopped', r[0] === c[3] && r[1] === 'STOP --', r.join(' | '));
+  });
+  // low-low level: STOP holds through it, and AUTO then honours the signal that still stands
+  var d = up('hot_full_power'); tryCmd(d, { action: 'set_afw', active: false }); d.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
+  while (d.simTime < 1500 && d.assembleSnapshot().instruments.sg_level > 15) go(d, 10);
+  var lv = d.assembleSnapshot().instruments.sg_level, held = go(d, 60); tryCmd(d, { action: 'set_afw', auto: true });
+  ck('low-low level: no pump with STOP lit; AUTO then starts both on the level that still stands', lv <= 15 && held === 'STOP --' && go(d, 2) === 'AUTO MT', 'level ' + lv.toFixed(1) + ' %, ' + held + ' | ' + look(d));
+  // the save carries it; a save from before it was armed
+  var v = up('hot_full_power'); tryCmd(v, { action: 'set_afw', active: false }); go(v, 1); var st = v.engine.saveState(), eng = v.engine;
+  eng.loadState(st); var kept = eng.eng.aw.auto; delete st.state.aw.auto; eng.loadState(st);
+  ck('a save keeps STOP; a save from before the selector loads armed', kept === false && eng.eng.aw.auto === true, kept + ', ' + eng.eng.aw.auto);
 })();
 
 if (quiet) process.exit(nFail > 0 ? 1 : 0);

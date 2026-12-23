@@ -180,6 +180,9 @@
        * facade sets these booleans off its latches -- this file still decides nothing. */
       mdafwRunning: opts.mdafwRunning === undefined ? false : !!opts.mdafwRunning,
       tdafwRunning: opts.tdafwRunning === undefined ? false : !!opts.tdafwRunning,
+      /* the selector (owner, 2026-12-23): AUTO arms the automatic starts, STOP disarms them. Read by the protection driver
+       * `afw_auto`, never by stepAFW. An old save has none and was armed (migrated in the shell). */
+      auto: opts.auto === undefined ? true : !!opts.auto,
       mdafwAvail: opts.mdafwAvail === undefined ? 1 : opts.mdafwAvail,
       tdafwAvail: opts.tdafwAvail === undefined ? 1 : opts.tdafwAvail,
       /* THE DISCHARGE BLOCK (#507 wave 6) — the TMI-2 tagged-shut valves: downstream of
@@ -275,6 +278,8 @@
        * there, and it has not failed — which is exactly the three terms of `md`/`td` above MINUS
        * the two that are downstream of the pump (`blocked`, `thr`). The TDAFW train takes no
        * power term by design (WTSM 5.7.5, the do-not-gate note in this function's header). */
+      mdafw_turning: !!af.mdafwRunning && mdPowered && mdAvail > 0,             // each shaft by itself (the board draws both pumps)
+      tdafw_turning: !!af.tdafwRunning && tdAvail > 0 && steamF > 0,
       pump_turning: (!!af.mdafwRunning && mdPowered && mdAvail > 0) ||
                     (!!af.tdafwRunning && tdAvail > 0 && steamF > 0),
       blocked: !!af.blocked,
