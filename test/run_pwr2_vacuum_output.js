@@ -19,11 +19,15 @@
  *   9. The reset raises no false prerequisite: OUTPUT is graded on what it would read on 50 degF water, from the first
  *      tick. A player who moves the water during a run is told only when the water is what holds OUTPUT off the row.
  * NOT COVERED: the drawn card (ui/app.js paints checklist.cw_reset_notice).
- * Run: node test/run_pwr2_vacuum_output.js
+ * Run: node test/run_pwr2_vacuum_output.js (part A) | _b | _c | --all
+ * SPLIT IN THREE 2026-12-23: it ran past the 45 min limit on CI run 51321022209 with 14 of its shard's 15 runners done. Every part runs
+ * the whole suite and every third injection, so a new injection lands in a part by itself.
  */
 'use strict';
 var fs = require('fs'), path = require('path'), crypto = require('crypto');
 var MUT = require('./mut_flags.js');
+var PART = globalThis.__VACUUM_PART || 0, ALL = process.argv.indexOf('--all') > 0;
+var NAME = 'run_pwr2_vacuum_output' + (ALL ? '' : ['', '_b', '_c'][PART]);
 var ROOT = path.join(__dirname, '..');
 var P2 = 'engines/pwr2/pwr2_';
 require('./load_pwr2.js');
@@ -268,12 +272,12 @@ var rec = [];
 runSuite(loadAll(null), rec, false);
 var fail = rec.filter(function (r) { return !r.ok; }).length, pass = rec.length - fail;
 if (fail > 0) {
-  console.log('  run_pwr2_vacuum_output: ' + pass + ' passed, ' + fail + ' failed  (' + rec.length + ' checks)');
+  console.log('  ' + NAME + ': ' + pass + ' passed, ' + fail + ' failed  (' + rec.length + ' checks)');
   console.log('  MUTATION SELF-TEST SKIPPED -- a failing check fails in every mutant too.');
   process.exit(1);
 }
 console.log('\n  INJECTION SELF-TEST -- every mutation MUST redden at least one check');
-var blind = 0, sel = MUT.select(MUTATIONS);
+var blind = 0, sel = MUT.select(MUTATIONS.filter(function (m, i) { return ALL || i % 3 === PART; }));
 sel.forEach(function (m) {
   var t = TEXT[m[1]];
   if (t.split(m[2]).length !== 2) { console.log('  ERROR   anchor not found exactly once: ' + m[0]); blind++; return; }
@@ -285,7 +289,7 @@ sel.forEach(function (m) {
   else console.log('  caught    ' + m[0] + '  -- ' + red.length + ' red, first: ' + red[0].name);
 });
 loadAll(null);
-console.log('  injection self-test: ' + (sel.length - blind) + '/' + sel.length + ' mutations caught' +
+console.log('  injection self-test: ' + (sel.length - blind) + '/' + sel.length + ' mutations caught' + (ALL ? '' : ' (of ' + MUTATIONS.length + ', part ' + 'ABC'[PART] + ')') +
   (blind ? '  ** ' + blind + ' BLIND SPOTS -- GATE FAILS **' : ', no blind spots'));
-console.log('  run_pwr2_vacuum_output: ' + pass + ' passed, ' + fail + ' failed  (' + rec.length + ' checks)');
+console.log('  ' + NAME + ': ' + pass + ' passed, ' + fail + ' failed  (' + rec.length + ' checks)');
 process.exit(blind > 0 ? 1 : 0);

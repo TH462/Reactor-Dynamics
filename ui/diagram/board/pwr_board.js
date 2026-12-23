@@ -820,7 +820,7 @@
     if (it.caption) {
       var capEl = h('div', { className: 'bd-val-caption' }, it.caption);
       capEl.style.cssText = 'color:#6b8598;font-size:' + (it.captionSize || 10) + 'px;font-weight:600;' +
-        'letter-spacing:0.1em;line-height:1;text-align:right;margin-top:1px';
+        'letter-spacing:0.1em;line-height:1;' + (it.captionSide ? 'display:inline-block;margin-left:3px' : 'text-align:right;margin-top:1px');   // beside it, where the art below needs the room
       el.appendChild(capEl);
     }
     valueEls[it.id] = { el: el, valEl: valEl, unitEl: unitEl, item: it };
@@ -966,6 +966,10 @@
       var entries = byItem[itemId];
       var it = itemById(itemId);
       var nud = (it && NUDGE_KINDS[it.comp] && it.nudge !== false) ? gridNudge(entries, g) : { dx: 0, dy: 0 };
+      if (it && (it.comp === 'Tee' || it.comp === 'Cross') && it.nudge !== false) {   // on the pipes' own whole px: with no flange over the joint, a third of a px is a step in the pipe
+        nud.dx += Math.round(entries[0].rawx + nud.dx) - (entries[0].rawx + nud.dx);
+        nud.dy += Math.round(entries[0].rawy + nud.dy) - (entries[0].rawy + nud.dy);
+      }
       nextNudge[itemId] = nud;
       var rec = comps[itemId];
       if (rec && rec.bodyEl) {
@@ -1023,7 +1027,8 @@
     function endItem(e) { return typeof e === 'string' ? e.split('/')[0] : null; }
     var K = window.StdPipe.createKit(RD.BoardH.h);
     Object.keys(ports).forEach(function (key) {
-      var p = ports[key];
+      var p = ports[key], pit = itemById(endItem(key));
+      if (pit && (pit.comp === 'Tee' || pit.comp === 'Cross')) return;   // a tee is one piece with its pipes (comp_tee.js)
       var fAng = (p.dir === 'up' || p.dir === 'down') ? 90 : 0;
       var fl = K.flange({ x: p.x, y: p.y, angle: fAng, d: STD_SIZES[p.size] || 8 });
       underSvg.appendChild(fl);
@@ -1046,13 +1051,14 @@
       // The authored `speed` was dropped here entirely before #231, which is half of why
       // fittings and pipes disagreed. Canvas pipes are already in world coordinates, so
       // they need no phaseX/phaseY — StdPipe anchors their dash grid directly.
+      pts = K.bend(pts, d);
       var el = K.pipe({ points: pts, d: d, fluid: fluidArg, dir: flowDir, speed: p.speed });
       underSvg.appendChild(el);
       var part = { a: endItem(p.from), b: endItem(p.to), els: [el] };
       if (a.junction) { var ja = K.junction({ x: a.x, y: a.y, d: d, fluid: fluidArg }); underSvg.appendChild(ja); part.els.push(ja); }
       if (b.junction) { var jb = K.junction({ x: b.x, y: b.y, d: d, fluid: fluidArg }); underSvg.appendChild(jb); part.els.push(jb); }
       pipeParts.push(part);
-      var flowEl = el.lastChild && el.lastChild.getAttribute && el.lastChild.getAttribute('stroke-dasharray') ? el.lastChild : null;
+      var flowEl = el.childNodes[2] && el.childNodes[2].getAttribute('stroke-dasharray') ? el.childNodes[2] : null;
       var rec = {
         id: p.id || null,
         fromKey: typeof p.from === 'string' ? p.from : null,
@@ -1133,7 +1139,6 @@
       if (active !== rec.active) {
         rec.active = active;
         rec.flowEl.style.animationPlayState = active ? 'running' : 'paused';
-        rec.flowEl.style.opacity = active ? 0.92 : 0.25;
       }
       var key = [rec.bore, rec.flow, active, rec.speed, rec.dir, rec.drawnPhase, rec.v, rec.strat].join('|');
       if (key !== rec.joinKey) {
@@ -1337,7 +1342,8 @@
       b.b = parseFloat(cs.borderBottomWidth) || 0;
     }
     el.style.left = (-(o.l + b.l)).toFixed(2) + 'px';
-    el.style.top = (-(o.t + b.t)).toFixed(2) + 'px';
+    var drvT = driver(), trim = (drvT && drvT.haloTrim && drvT.haloTrim()[id]) || 0;   // a caption right above the reading
+    el.style.top = (trim - (o.t + b.t)).toFixed(2) + 'px';
     el.style.right = (-(o.r + b.r)).toFixed(2) + 'px';
     el.style.bottom = (-(o.b + b.b)).toFixed(2) + 'px';
   }
@@ -1534,10 +1540,11 @@
   // Everything a lit item's art box CONTAINS is lit with it (a card's buttons and readouts, the
   // label engraved beside a vessel), so a lit panel never shows dim buttons on a bright card.
   function focusExpand(ids) {
-    var lit = {}, boxes = [];
+    var lit = {}, boxes = [], d = driver(), hw = (d && d.haloWith && d.haloWith()) || {};
     ids.forEach(function (id) {
       if (!tiles[id]) return;
       lit[id] = true;
+      (hw[id] || []).forEach(function (m) { if (tiles[m]) lit[m] = true; });   // a valve's button and words stay lit with it
       var b = focusArtBox(id);
       if (b) boxes.push(b);
     });
@@ -1591,7 +1598,7 @@
    * Deduped by content, so the UI calls it every broadcast for free. */
   function setScope(spec) {
     if (!stage) return;
-    var key = spec ? JSON.stringify([spec.names || [], spec.lit || [], spec.ids || [], !!spec.tag, !!spec.spot]) : null;
+    var key = spec ? JSON.stringify([spec.names || [], spec.lit || [], spec.ids || [], !!spec.tag, !!spec.spot, spec.omit || []]) : null;
     if (key === focus.key) return;
     focus.key = key;
     if (!halosMeasured) measureHalos();     // BEFORE any dimming: the art-box measure reads ink
@@ -1607,6 +1614,8 @@
       var tagD = spec.tag ? driver() : null, tagIt = tagD && tagD.tagItem ? tagD.tagItem() : null;
       if (tagIt && tiles[tagIt] && seed.indexOf(tagIt) === -1) seed.push(tagIt);
       focus.lit = focusExpand(seed);
+      // `omit`: items the expansion caught that the caller wants dim (a lesson: the rod position over the vessel's drives).
+      if (spec.omit) focus.lit = focus.lit.filter(function (id) { return spec.omit.indexOf(id) === -1; });
       focus.lit.forEach(function (id) { tiles[id].classList.add('bd-lit'); });
     }
     if (dim !== focus.dim) {
@@ -1675,6 +1684,15 @@
     var rec = comps[id];
     return !!(rec && rec.inst && rec.item && !NOT_ART[rec.item.comp]);
   }
+  /* A valve's outline follows its art, so the OPEN / CLOSE button beside it is ringed on its own: the step says "click the MSIV", and
+   * the button is where to click (2026-12-23). On the button's own tile, so the ring keeps the size of CONFIRM? too. */
+  function stepKeyRing(id, kind) {
+    var d = driver(), mates = (d && d.haloWith && d.haloWith()[id]) || [];
+    mates.forEach(function (m) {
+      if (!tiles[m] || !buttonEls[m]) return;
+      tiles[m].classList.toggle('bd-key-press', kind === 'press'); tiles[m].classList.toggle('bd-key-watch', kind === 'watch');
+    });
+  }
   function setStepOutlines(spec) {
     if (!stage) return [];
     var want = {}, order = [];
@@ -1690,6 +1708,7 @@
       var el = focus.stepOl[id];
       if (el.parentNode) el.parentNode.removeChild(el);
       delete focus.stepOl[id];
+      stepKeyRing(id, null);
       if (haloEls[id]) haloEls[id].classList.remove('bd-halo-sil');
     });
     if (!order.length) return order;
@@ -1709,6 +1728,7 @@
       }
       el.classList.toggle('bd-step-press', want[id] === 'press');
       el.classList.toggle('bd-step-watch', want[id] === 'watch');
+      stepKeyRing(id, want[id]);
     });
     return order;
   }
@@ -1744,6 +1764,14 @@
     host.innerHTML = '';
     wrap = h('div', { className: 'pwr-board-wrap' });
     stage = h('div', { className: 'pwr-board-stage' + (drv0 && drv0.cardSkin ? ' bd-cards' : '') });
+    /* A HELD KEY IS ONE PRESS. The browser clicks a focused button again at every repeat of a held Enter, and a button whose next
+     * press undoes or confirms the last ran away: MEASURED 2026-12-23, 0.5 s on the MSIV button closed and opened it 11 times past
+     * its two-press guard, and on SCRAM sent scram, then reset_rps. Every button on the board and its trip-block panel; only the
+     * number arrows repeat (the rod keys time their own hold). verify_start_slb.js gates it. */
+    stage.addEventListener('keydown', function (e) {
+      if (!e.repeat || (e.key !== 'Enter' && e.key !== ' ') || !e.target.closest) return;
+      if (e.target.closest('button') && !e.target.closest('.bd-num-steps')) e.preventDefault();
+    });
     underSvg = document.createElementNS(RD.BoardH.svgNS, 'svg');
     underSvg.setAttribute('width', CANVAS_W);
     underSvg.setAttribute('height', CANVAS_H);
@@ -2073,6 +2101,8 @@
         setBadge(btn, badge);
         var dis = d.buttonDisabled ? !!d.buttonDisabled(it, s) : false;
         if (btn.disabled !== dis) btn.disabled = dis;
+        var bt = d.buttonTitle ? d.buttonTitle(it, s) : null;
+        if (bt && btn.title !== bt) { btn.title = bt; btn.setAttribute('aria-label', bt); }
         /* A caption that carries state (#35, driver.buttonLabel); null restores the authored label. A label longer
          * than the authored one steps the font down so it stays on one line (RESET SCRAM in an 80 px button). */
         if (d.buttonLabel && btn.firstChild && btn.firstChild.nodeType === 3) {
@@ -2206,7 +2236,22 @@
       // itemIdFor() and every hit test still resolve to the same item.
       return (id && tiles[id]) ? haloFor(id) : null;
     },
-    // The maintenance-tag prop (TMI-2): show/hide a TAGGED badge over the AFW valve tile.
+    /* The smallest card that holds a control, as a halo to light (#972). Found by where things are, not from a list: a card is a tile
+     * of class bd-card, or bd-cell for a small card standing on a bigger one (ECCS on INVENTORY). A control on no card gives its own halo. */
+    controlCard: function (label) {
+      var isCard = function (e) { return e.classList.contains('bd-card') || e.classList.contains('bd-cell'); };
+      var d = driver(), id = d && d.controlLabelItem ? d.controlLabelItem(label) : null, t = id && tiles[id];
+      if (!t) return null;
+      if (isCard(t)) return haloFor(id);
+      var r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, best = null, area = Infinity;
+      Object.keys(tiles).forEach(function (k) {
+        if (k === id || !isCard(tiles[k])) return;
+        var c = tiles[k].getBoundingClientRect();
+        if (c.left <= x && c.right >= x && c.top <= y && c.bottom >= y && c.width * c.height < area) { best = k; area = c.width * c.height; }
+      });
+      return haloFor(best || id);
+    },
+    // The maintenance-tag prop (TMI-2): show/hide a repair tag over the AFW valve tile.
     /* `opts.compact` — THE WALKTHROUGH'S TAG (owner playtest of pwr_tmi2_meltdown, 2026-11-13, item
      * 3: "Needs a small caution tag hanging over the AFW valve. this is why the crew didnt see the
      * valve was closed."). The scenario prop above covers the valve on purpose; this one is a third
@@ -2218,9 +2263,11 @@
       var host = id && tiles[id];
       if (!host) return;
       var tag = host.querySelector('.bd-maint-tag');
+      var key = d.tagHides && tiles[d.tagHides()];   // a tag over the valve is over its button: the button's word would say which way the valve is
+      if (key) key.style.visibility = tagId && visible && !(opts && opts.compact) ? 'hidden' : '';
       if (!!(tagId && visible)) {
         if (!tag) {
-          tag = h('div', { className: 'bd-maint-tag bd-mono' }, 'TAGGED');
+          tag = h('div', { className: 'bd-maint-tag bd-mono' });
           host.appendChild(tag);
         }
         /* `opts.tip` — the TMI start's tag (owner, 2026-12-11): full size over the valve, and a click
@@ -2230,7 +2277,7 @@
           tag.setAttribute('data-mode', mode);
           tag.classList.toggle('bd-tag-compact', mode === 'compact');
           tag.classList.toggle('bd-tag-lift', mode === 'lift');
-          tag.textContent = mode === 'compact' ? 'CAUTION' : 'TAGGED';
+          tag.textContent = mode === 'compact' ? 'CAUTION' : '';   /* no word on the full-size tag (owner, 2026-12-23: "remove the word \"TAGGED\" from the tag on the AFW valve"): a blank paper tag, its story in the hover */
           tag.title = mode === 'lift' ? opts.tip : '';
         }
         tag.style.display = '';

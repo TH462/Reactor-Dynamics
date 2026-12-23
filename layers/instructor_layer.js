@@ -2194,6 +2194,15 @@
       var a = cs ? cs.eccs_auto : undefined;
       return typeof a === 'boolean' ? (a ? 1 : 0) : undefined;
     },
+    /* THE AUX FEED SELECTOR (2026-12-23), the AUTO and STOP lights of its card. Absent = an engine without it, fails closed. */
+    afw_auto_on: function (cs) {
+      var a = cs ? cs.afw_auto : undefined;
+      return typeof a === 'boolean' ? (a ? 1 : 0) : undefined;
+    },
+    afw_auto_off: function (cs) {
+      var a = cs ? cs.afw_auto : undefined;
+      return typeof a === 'boolean' ? (a ? 0 : 1) : undefined;
+    },
     steam_dump_off_mode: function (cs) {
       var m = cs ? cs.steam_dump_mode : undefined;
       return typeof m === 'string' ? (m === 'off' ? 1 : 0) : undefined;
@@ -3400,8 +3409,8 @@
   var CMD_SENSE = {
     /* pwr2_shell eccsStop: AUTO is its own button and wins; otherwise START/STOP on `active` (or `running`) */
     set_hpi: function (c) { return c.auto === true ? 'auto' : ((c.active !== undefined ? c.active : c.running) !== false ? 'on' : 'off'); },
-    /* set_afw: START/STOP, and WHICH pump (absent = both, the shell's own reading) */
-    set_afw: function (c) { return ((c.active !== undefined ? c.active : c.running) !== false ? 'on' : 'off') + '|' + (c.pump || 'both'); },
+    /* set_afw: AUTO is its own button and wins; otherwise START/STOP, and WHICH pump (absent = both, the shell's own reading) */
+    set_afw: function (c) { return c.auto === true ? 'auto' : ((c.active !== undefined ? c.active : c.running) !== false ? 'on' : 'off') + '|' + (c.pump || 'both'); },
     /* set_heater: AUTO, OFF (0 %, the OFF button) or MANUAL at any other demand */
     set_heater: function (c) { if (c.auto) return 'auto'; var p = cmdPct(c); return p === undefined ? 'none' : (+p === 0 ? 'off' : 'manual'); },
     /* set_spray: AUTO, SHUT (0 % or open:false) or OPEN in manual at any demand (open:true reads 100 %) */

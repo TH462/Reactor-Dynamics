@@ -39,7 +39,15 @@ export const COLUMNS_SINCE_TS = '2026-08-11 02:54:00';
 // String types with the >= operator" — so the cast is required, not decorative.
 export const COLUMNS_SINCE = `toDateTime('${COLUMNS_SINCE_TS}')`;
 
+/* AN EMPTY ANSWER IS ASKED FOR TWICE. Seen 2026-12-23: in about 1 of 30 page loads one read came back as a 200 with
+ * nothing in it, and "Parts finished, the week before" printed 33 for 210 (the walkthroughs were missing). No error
+ * told it apart from a quiet week. The second answer stands: truly empty stays empty. */
+const nothing = (rows) => !rows.length || (rows.length === 1 && Object.values(rows[0]).every((v) => v == null || v === '' || Number(v) === 0));
 export async function sql(token, q) {
+  const rows = await ask(token, q);
+  return nothing(rows) ? ask(token, q) : rows;
+}
+async function ask(token, q) {
   const res = await fetch(
     'https://api.cloudflare.com/client/v4/accounts/' + ACCOUNT + '/analytics_engine/sql',
     { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'text/plain' }, body: q }

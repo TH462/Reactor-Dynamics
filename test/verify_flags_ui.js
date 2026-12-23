@@ -1682,7 +1682,7 @@ function pinChannel(ch) {
         });
       }
       if (click('[data-mmode="lessons"]')) {
-        out.opener = !!document.querySelector('#mpContent [data-mopener]');
+        out.opener = !!document.querySelector('#mpContent [data-mlesson="lesson_shut_down"]') && !document.querySelector('#mpContent [data-mopener]');
         out.lesson = document.getElementById('mpContent').textContent;
       }
       return out;
@@ -1692,16 +1692,18 @@ function pinChannel(ch) {
 
   var s1 = await menuPage('public');
   var v1 = await sh(s1.page);
-  ck('#816 public, first visit: four categories; the Walkthroughs pane marks Startup Part 1 NEXT; Lessons offers the opener',
-    v1.cats.join() === 'free,accidents,walkthroughs,lessons' && v1.next === 'pwr_heatup' && v1.opener &&
-    /About 5 minutes/.test(v1.lesson), JSON.stringify(v1));
+  ck('#816 public, first visit: three categories, no Lessons (preview since 2026-12-23); the Walkthroughs pane marks Startup Part 1 NEXT',
+    v1.cats.join() === 'free,accidents,walkthroughs' && v1.next === 'pwr_heatup' && !v1.opener && !v1.lesson, JSON.stringify(v1));
+  var sL = await menuPage('preview'), vL = await sh(sL.page);
+  ck('#816 preview: Lessons is the fourth category and offers Lesson 1',
+    vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /About 5 minutes/.test(vL.lesson), JSON.stringify(vL));
   ck('#816 public: the six parts are named Startup/Shutdown Part 1-3, in cycle order',
     v1.legs.join() === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     v1.names.map(function (n) { return n.replace(/NEXT$/, '').trim(); }).join('|') ===
       'Startup Part 1|Startup Part 2|Startup Part 3|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
   ck('#816 public: no Continue on a device with no autosave', v1.cont === '', v1.cont);
   // A CATEGORY CLICK FILES cta_click (to = menu_<category>), through the real menu handler.
-  var tel = await s1.page.evaluate(function () {
+  var tel = await sL.page.evaluate(function () {
     if (!RD.Telemetry) return { none: true };
     var got = [], orig = RD.Telemetry.event;
     RD.Telemetry.event = function (n, p) { got.push(n + ':' + (p && p.to)); return orig.apply(this, arguments); };
@@ -1711,7 +1713,7 @@ function pinChannel(ch) {
   });
   ck('#816: each category click emits cta_click to=menu_free / menu_walkthroughs / menu_lessons',
     !!tel.got && tel.got.join() === 'cta_click:menu_free,cta_click:menu_walkthroughs,cta_click:menu_lessons', JSON.stringify(tel));
-  await s1.ctx.close();
+  await s1.ctx.close(); await sL.ctx.close();
 
   // A GATED LEG IS NEVER OFFERED, AND THE OTHERS KEEP THEIR NUMBERS: heatup done, startup (Part 2)
   // forced off for this load -> the list is Part 1 and Part 3, and NEXT is Part 3.
@@ -1810,25 +1812,25 @@ function pinChannel(ch) {
   ck('#816: arming a second Start disarms the first (one armed at a time, first label restored)',
     one.n === 1 && one.who === 'pwr_startup' && /^▶ Start/.test(one.first), JSON.stringify(one));
   await p5.click('[data-mmode="lessons"]');
-  await p5.click('#mpContent [data-mopener]');
+  await p5.click('#mpContent [data-mlesson]');
   var armed = await p5.evaluate(function () {
-    var b = document.querySelector('#mpContent [data-mopener]');
-    return { armed: !!b && b.getAttribute('data-armed') === '1', mode: RD.__dev.service().instructor.mode };
+    var b = document.querySelector('#mpContent [data-mlesson]');
+    return { armed: !!b && b.getAttribute('data-armed') === '1', on: RD.LessonView.active() };
   });
   ck('#816: on a plant that has run, the lesson Start button asks before replacing it',
-    armed.armed && armed.mode !== 'scenario', JSON.stringify(armed));
-  await p5.click('#mpContent [data-mopener]');
-  await p5.waitForFunction(function () { return RD.__dev.service().instructor.mode === 'scenario'; });
+    armed.armed && !armed.on, JSON.stringify(armed));
+  await p5.click('#mpContent [data-mlesson]');
+  await p5.waitForFunction(function () { return RD.LessonView.active(); });
   await p5.click('#mainMenuBtn');
   await p5.click('#mpStart [data-mcontinue]');
   await runFor(p5, 1);
-  ck('#816: Continue out of a running opener -> autosave works afterwards',
+  ck('#816: Continue out of a running lesson -> autosave works afterwards',
     (await p5.evaluate(function () { return RD.__dev.autosave(); })) === true);
   await s5.ctx.close();
 
-  var s6 = await menuPage(null, prog({ completed_openers: ['opener_pwr2_hfp'] }));
+  var s6 = await menuPage(null, prog({ completed_openers: ['lesson_shut_down'] }));
   var v6 = await sh(s6.page);
-  ck('#816: only the opener done -> NEXT is Startup Part 1, and the lesson carries its ✓',
+  ck('#816: only the lesson done -> NEXT is Startup Part 1, and the lesson carries its ✓',
     v6.next === 'pwr_heatup' && /^✓ /.test(v6.lesson.trim()), JSON.stringify(v6));
   await s6.ctx.close();
 

@@ -30,11 +30,97 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.3-rc31] — 2026-12-23
+
 - **Instructor rules, third review round** (not wired to the simulator; no page loads them). Two rules spoke to a player who was only slow: power 9.6 to 10 % in step 15 of Startup Part 2 once OUTPUT reads 8 MW, and IR HIGH FLUX in step 16 before BLOCK was pressed. New rules in Startup Part 2: main feed isolated (RESTORE, then AUTO), main feed left out of AUTO, turbine tripped, trip blocks released, letdown shut. The gpm advice is silent while main feed is isolated or in AUTO. In Shutdown Part 1 WITHDRAW is no longer asked for with the rods all the way out: Rewind to step 5. "LATCH was refused" says what to press for each cause. `run_instructor_rules` runs in six parts, with a new check on all six walkthroughs: a player who waits 20 plant-minutes before each press.
 - **Instructor rules, second review round** (not wired to the simulator; no page loads them). "LATCH was refused" shows only after a refused LATCH and goes when the turbine latches; no doubt comes from elapsed time any more. When AVG COOLANT TEMPERATURE does not agree with T-HOT and T-COLD, SG PRESS decides which side is wrong. New rules: letdown shut in Shutdown Part 1, power above 9 % too early in Startup Part 2. SPRAY 50 is not asked for from PRESSURIZER LEVEL 80 % up. `run_instructor_rules` 107 to 148.
+- **Pipes match the machines** (#972, owner, 2026-12-23): steel walls lit from the upper left, shaded water, real bends in place of sharp corners, weld lines at
+  bends and tees, and tees whose mouths flare into the main pipe.
+- **Moving water has the reactor's look everywhere** (#972): thin streaks in the water's own color replace the dark dashes in the pipes, tees, valves, pump
+  necks, steam generator tubes, condenser tubes and cooling tower. Speed still follows the flow, and with no flow the streaks fade and stand still.
+  In the steam generator they run in one piece from the hot leg, through the bottom and the tubes, to the cold leg, at the loop's measured flow (the tubes'
+  streaks and bubbles ran at one fixed speed, and the bottom showed no movement). Its four pipe connections are drawn alike, with a neck and a flange clear of
+  the shell; the bottom has a thick wall, a tube sheet and a divider plate. It draws 18 boiling bubbles at full power instead of 38, a little larger.
+- **Water, steam and a mixture differ in shape, not only color** (#972): steam is soft wisps that curl; bubbles and steam pockets have a dark edge and, in thin
+  pipes, fill the width.
+- **Each valve you can work on the diagram has an OPEN or CLOSE button beside it** (#972, owner, 2026-12-23): the PORV, its block valve, the accumulator
+  isolation valve, the AFW block valve and the MSIV. The word is the action, read from the indication. Closing the MSIV still takes two presses; the button
+  itself now reads `CONFIRM?` in yellow, and the separate tag over the turbine valve is gone.
+  When a walkthrough outlines one of these valves, its button is outlined too. The ADV caption moved beside its number, out of the MSIV's outline.
+- **Tees are one piece of pipe** (#972): no flanged tee piece, on any of the nine junctions; walls, colour, steam and moving marks run through the join.
+- **An open relief valve lights up** (#972): the PORV, the pressurizer safeties and the atmospheric dump, in one style, while they pass steam. The atmospheric
+  dump's plume points left and grows with the opening; the STEAM tile is 24 px narrower to give it room.
+- **Holding Enter on a board button is one press** (#972): it repeated about 30 times a second, so 0.9 s on the MSIV button sent 17 commands past its
+  two-press guard, and a held Enter on SCRAM tripped the reactor and then reset the trip. The same on the simplified and arcade trip buttons. The number
+  arrows still repeat.
+- **An open atmospheric dump with no steam behind it shows none** (#972): in cold shutdown, 1.8 psia (0.012 MPa), it was lit with a full plume.
+  The steam sound follows the same rule for both steam dumps: it hissed at -32 dB there.
+- **A selected OFF, STOP or ISOLATE that is right has a darker white border** (#972): 7.8:1 on its key, was 11.8:1.
+- **The nuclear instruments card is 7 px shorter**, clear of the rod drives (#972): 4.7 px apart at 1366x768, 6.8 px at 1600x1000.
+- **Equipment that stood on the diagram as cards is drawn as machines** (owner, 2026-12-23, #972): two resin vessels for the condensate polisher, a motor-driven and a turbine-driven
+  aux feed pump, the refueling water tank under the ECCS pump, the volume control tank between letdown and charging, one accumulator whose level follows its fill, and a relief tank on
+  saddles. Readings sit on the machine or on a small panel fixed to it, with room for their widest values. New `true_state` fields `afw_motor_pump_turning` and `afw_turbine_pump_turning`. `comp_plant_machines.js`.
+- **The water's path through the reactor can be followed** (owner, 2026-12-23, #972): a faint band with bright streaks from the cold leg, down, round the bottom, up the core and out at the
+  hot leg, warming in color. It moves with the measured loop flow, so natural circulation creeps (it stood still when the pump was off). Raster cost of the vessel alone 1.02 ms a paint against 1.03 before; the machines were not in that measurement.
+- **A computer that draws without a graphics card has less to redraw** (owner, 2026-12-23: "Still getting strobing of some elements like
+  the strip chart, instructor block and vital gauge strip."). Measured with software drawing at 2391x1293: while an alarm flashed the
+  browser redrew the whole window 60 times a second, now about 11, and the page is 2 layers instead of up to 36. **The strobing is not
+  confirmed cured**: no test here has shown what causes it. With 64 MB of drawing memory on a loaded machine the strip chart blanked in 3 of
+  35 frames before and 2 of 31 after, which is no difference. On such a computer alarm flashes still blink, all in step, and valves
+  change position without a slide. A computer with a graphics card that was slow for a few seconds stayed that way until a reload; it now
+  goes back after 30 s of fast frames, then 2 min, 8 min and so on if it is slow again. `verify_paint_strobe`.
+- **Scenarios light the board only when you must act** (owner, 2026-12-23): an event lights nothing by itself, a step that is yours
+  lights the smallest card that holds its control (ECCS, not INVENTORY), and pointing at any step still shows its parts.
+  A step reached with the Tab key now lights its parts too.
+- **The repair tag on the AFW valve in Three Mile Island is blank** (owner, 2026-12-23): the word TAGGED is gone.
+- **AUX FEED WATER is a real switch, and it is in AUTO when the plant is running** (owner, 2026-12-23: "Shouldnt AUX FEED WATER be in
+  AUTO when the plant is running?"). STOP was lit at full power while the pump still started 0.1 s after a loss of feedwater, whatever had been
+  pressed. Now AUTO lit means the automatic starts are on (the card reads STANDBY, RUNNING or HOLDING). STOP stops both pumps and
+  turns those starts off (SECURED); it is red in Modes 1 to 3 and white in Modes 4 and 5. AUTO with main feed in service starts nothing
+  and returns a running pump to standby; with main feed off it starts the motor-driven pump. Hot and cold shutdown start in STOP. A
+  save made before this loads in AUTO. Raise power 13c stops the pump with STOP and 13d presses AUTO, and the cooldown presses STOP once residual heat removal
+  cools the plant (10b). MEASURED, seed 42, selector in AUTO: loss of feed, loss of offsite power, station blackout, large break, valves
+  failed shut, failure to scram and Three Mile Island start and feed exactly as before; in STOP no pump starts in any of the seven. `run_pwr2_fwi_stack` check 8.
+- **Pressurizer (lane/phys, 2026-12-23):** after a steam line break, primary pressure no longer drops 84-134 psi (0.58-0.92 MPa) in one step as the pressurizer fills (now at most 17). Spray heat goes to the coolant loop (#857), the vessel's metal gives up only what the water receives, and cold water leaving the pressurizer cools the loop. The energy check in `run_pwr2_engine` is strict. The vessel's steel now stands in ten slices, each on the water or steam beside it: under water it boils the water and follows saturation in minutes, in steam it lags, and steam condenses on it when it is the colder.
+- **The pressurizer loses heat to the room (#855)** (owner, 2026-12-23: "Build the heat loss from the pressurizer."), 16.7 kW hot, out of its outer steel, plus a
+  bypass spray of 1/840 of full spray (#767). AUTO holds full power within 1 psi (0.007 MPa) for an hour (it crept up 15) with HTR PWR at 11 to 13 %; heaters OFF loses 110 psi
+  (0.76 MPa) an hour (was 2). Both cold starts boot with the heaters in MANUAL at 8.9 % (#865). A save from before loads with its vessel already losing heat.
+- **Retimed on that plant:** cooldown step 11 needs one spell of spray, not two (rows 11e and 11f gone; pressure peaks at 299 psi (2.06 MPa), 116 psi (0.80 MPa) under the cold relief);
+  small break's cut-back cue 2 h 30 to 2 h 34 min; steam break outside, pressure back at 2,200 psi by 34 min (was 28);
+  pressure control step 6 waits for 2,225 psi, was 2,230 (AUTO settles at 2,234). HEATER MANUAL is green below 350 °F (177 °C) up to 12 %, the cold lineup, and yellow above that.
+- **Wide fonts (Linux, and players who set their own).** rc30 passed on the Mac and failed four layout checks on GitHub. A strip chart name that needs
+  a third line is drawn smaller, 8.5 px at the least: at 1366x768 6 of 136 names were cut. The version beside the logo drops the word "Alpha"
+  where TEST BUILD leaves no room (the hover has all of it). A lesson's bar takes two rows for the whole lesson when its widest line does not fit in
+  one, and the alarm panel keeps two columns for the whole lesson, so an alarm no longer moves the chart. Three gates now draw the page a second time
+  in Verdana and Menlo (`test/wide_font.js`; `RD_WIDE_FONT=1` does it to any browser gate). `verify_paint_strobe` prints NOT REPRODUCED on a
+  machine too slow for its time warp check, and the score then misses the baseline.
+- **Analytics site, wrong counts on Playing and Visits one by one corrected (owner only)** (2026-12-23). A plant that was loaded, reset or
+  rewound is no longer counted as a mode reached, a grid connection or a trip; a visit's time line says "Loaded". Parts that exist only since 1.11.0 are a
+  share of the visits since then, and older scenario and failure visits are found by their commands. A visit's length starts at its first
+  event in the simulator. The rods are one control. Every percentage says of what.
+- **Analytics site, Visits one by one rebuilt (owner only)** (owner, 2026-12-23: "Need better charts and organization"). Each visit is a
+  card: when, how long, where from, what they did in words, how it ended; a chart of visits per day above. Sorting and filters now cover the
+  whole range, not the newest 100 visits. The page of one visit is a time line, with every row in a fold. Two notes on Playing were wrong
+  and are corrected: presses are only what people pressed, and the number of visits that pressed SCRAM is counted. Wrong control
+  names now match the board.
+- **Analytics site, Playing rebuilt (owner only)** (owner, 2026-12-23: "Need better charts and organization"). Playing shows visits
+  that played and the middle visit length per day, then bars by question. Its walkthrough, scenario and lesson tables moved to folds on the
+  Walkthroughs page, counted from 1. It opens on all versions, not on the newest. A range older than 90 days says that simulator data is
+  kept for 90 days.
+- **Analytics site, second pass (owner only)** (owner, 2026-12-23: "Need better charts and organization"). The Overview shows visits,
+  and new and returning visits, over time, and says when the newest version made a walkthrough, scenario or lesson clearly worse.
+  The Walkthroughs page compares every version, for scenarios and lessons too, and folds the steps of a part with fewer than 5 starts.
+  One range (7, 30, 90 days, all, or two dates) is picked once and follows the menu to every page; `worker/src/range.js`.
+  Visitors opens on 30 days with visits, page views, and new against returning over time, five bars per list and the rest folded,
+  in under 3 s (it took 9 to 21 s). A new Health page says whether data is arriving, which days are missing and how fast the pages are.
+  Ratings, form use and reports per day are on Feedback, which still opens when the report store does not answer.
+  "What got worse" compares with all earlier versions together, by exact tests, so that a page with nothing wrong rarely warns.
+  Pages, browsers and systems have plain names; a rounded day is marked on the chart; a refused comparison says why. The old bar and line charts and `windowBar` are deleted.
 
-## [Alpha 1.11.3-rc30] — 2026-12-23
-
+- **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
+  the Scanner's place, answered by clicking parts of the diagram: the three loops, a scram, and the heat that remains. The
+  full-power opener is offered nowhere; its file still loads, so a save made inside it opens (`?opener=1` is the gates' door).
+  The `openers` flag is back to preview until one beginner has tried Lesson 1: the public Main Menu has no Lessons row.
 - **Control room sound, a prototype, preview only** (`ui/sound.js`, the `sound` flag). Alarm tones by priority that stop on acknowledge, the reactor trip, turbine and coolant pump hum, pump cavitation, relief valve and steam dump rush, a board button click; all synthesised, no files. On from the player's first click, with an Off switch and volume in Settings (owner, 2026-12-23); a hidden tab is silent. It reads instruments and alarms, never true state. Alarm codes follow NUREG-0700 Rev 3 (ML20162A214) 4.2.6.3; letting the player turn alarms off departs from its -11. New gate `verify_sound`.
 - **The Three Mile Island walkthrough and the Incidents group are removed** (owner, 2026-12-22). Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.
 - **Side panel, bottom strip and Main Menu restyled** (owner, 2026-12-22). A notice has one fixed 28 px row beside "Auto warp", so it moves nothing: the walkthrough
@@ -43,6 +129,17 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   left, up to 16 px, and never off the chart.
 - **Manual: three controls need a second press**, SCRAM, ROD MG and closing the MSIV; chapters 02 and 03 disagreed. The PORV block valve takes one.
 - **`run_release` compares the in-app changelog and legal text with the pages** they are built from: a page redesign broke the packer and no gate noticed.
+- **The manual and the About pages load when first opened, not with the board (#935).** The public page starts at 2,478 KB instead of 3,397 (compressed 773 KB instead of 1,091). "Loading the manual…" shows
+  meanwhile, and a Retry button if it fails or takes over 20 s. The offline copy still holds everything. Gate `verify_late_load`.
+- **Primary pressure no longer drops in one jump after a steam line break.** The pressurizer's last steam vanished in one 0.02 s step as injection filled it: 84 psi (0.58 MPa) on a 14 % break, 134 psi
+  (0.92 MPa) on a 50 % one. It condenses at a finite rate now: 6 to 17 psi (0.04 to 0.12 MPa).
+- **Two beginner playthroughs, re-measured (lane/findings).** Raise power 4: the clock now speeds up for the dilution wait (`wait_first`; it sat at 1×),
+  4f says 9 to 20 plant-minutes and up to 30 (MEASURED 8.3–29.2) and why ΔREF stays high, 4i 9 to 19. 9c says to tap again when a tap does nothing. Steps 6 and 7 name the alarms they raise. Startup
+  12a waits one plant-minute a tap (was "about 70 plant-seconds" over a 60 s counter), 16a runs at 5×. Shutdown Part 1 step 3's
+  SG PRESS row holds for 10 plant-seconds before it ticks (it ticked, then un-ticked 3.4 s later).
+- **A speed pressed during "Speeding up to…" ends with the step.** The 1× latch survived the press and matched the met step's key, so 600× ran on.
+- **A finished walkthrough shows its closing message above the last step**; the 1/M window opens clear of the side panel; a reading's ring stands clear
+  of its caption; the time warp tab never shows more than the speed set.
 - **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
   block valve, the safety valve and the relief tank moved 5 to 9 px to make room.
 - **The atmospheric dump valve is one spring relief valve on top of the steam pipe** (owner, 2026-12-22), in place of a valve and a horn under it.

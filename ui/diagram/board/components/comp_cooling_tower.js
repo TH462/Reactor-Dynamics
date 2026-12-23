@@ -18,8 +18,6 @@
     var s = document.createElement('style');
     s.id = 'bd-coolingtower-styles';
     s.textContent =
-      '@keyframes raindown{to{stroke-dashoffset:-28}}' +   // two dash periods, so the loop has no seam
-      '.rain{animation:raindown 1.6s linear infinite}' +
       /* no motion: the vapor stands still at the size the heat calls for */
       '@media (prefers-reduced-motion: reduce){.ct-puff{animation:none!important;opacity:0.55}}' +
       '@keyframes plumerise{0%{opacity:0;transform:translateY(10px) scale(0.9)}30%{opacity:1}100%{opacity:0;transform:translateY(-18px) scale(1.25)}}';
@@ -56,9 +54,7 @@
     }));
 
     // cutaway: spray header, two layers of fill, falling water
-    var rainLines = [256, 267, 278, 289].map(function (x, i) {
-      return h('line', { x1: x, y1: 138 + (i % 2) * 5, x2: x, y2: 185, strokeWidth: 2.6, strokeLinecap: 'round', strokeDasharray: '7 7' });
-    });
+    var rain = env.StdPipe.streakPath(h, [256, 267, 278, 289].map(function (x, i) { return 'M' + x + ',' + (138 + (i % 2) * 5) + ' V185'; }).join(' '), 2.6, 24);
     // raked columns over the air inlet
     var columns = '';
     for (var x = 224; x < 320; x += 12) columns += 'M' + x + ',192 l6,13 l6,-13';
@@ -72,7 +68,7 @@
       h('path', { d: 'M254,124 H290 C293,146 299,166 306,186 H238 C245,166 251,146 254,124 Z', fill: '#101a20', stroke: EDGE, strokeWidth: 1.6 }),
       h('rect', { x: 249, y: 130, width: 46, height: 5, fill: '#6c8292', stroke: EDGE, strokeWidth: 1 }),
       h('path', { d: 'M248,150 H296 M246,157 H298', stroke: STEEL, strokeWidth: 3 }),
-      rainLines,
+      rain,
       // rim, with the far inside wall showing
       h('ellipse', { cx: cx, cy: 72, rx: 35, ry: 6.5, fill: '#1a2021', stroke: RIM, strokeWidth: 2 }),
       h('path', { d: 'M240,70 A32 5 0 0 1 304,70', fill: 'none', stroke: '#545d5c', strokeWidth: 2.4 }),
@@ -122,12 +118,11 @@
       for (var i = 0; i < kids.length; i++) kids[i].setAttribute('fill-opacity', (0.25 + 0.75 * evap).toFixed(2));
 
       var rainOpacity = coolOn ? 0.4 + coolFrac * 0.6 : 0;
-      var rainCls = (showFlow && coolOn) ? 'rain' : '';
-      for (var j = 0; j < rainLines.length; j++) {
-        rainLines[j].setAttribute('opacity', String(rainOpacity));
-        rainLines[j].setAttribute('class', rainCls);
-        rainLines[j].setAttribute('stroke', rainC);
-      }
+      var rainCls = (showFlow && coolOn) ? 'flow-streak' : '';
+      rain.style.display = coolOn ? '' : 'none';
+      rain.setAttribute('class', rainCls);
+      rain.setAttribute('stroke', rainC);
+      for (i = 0; i < 2; i++) rain.childNodes[i].setAttribute('stroke-opacity', ((i ? 0.95 : 0.7) * rainOpacity).toFixed(2));   // on the strokes: an opacity on the group costs a layer in every paint
     }
 
     update({});

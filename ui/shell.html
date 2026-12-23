@@ -6,6 +6,7 @@
   <title>Reactor⚛️Dynamics — Control Room</title>
   <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="warp_frame.css">
+  <link rel="stylesheet" href="lesson_view.css">
   <link rel="stylesheet" href="diagram/board/pwr_board.css">
   <link rel="stylesheet" href="diagram/board/pwr_simple_board.css">
   <!-- No analytics tag here, deliberately. The Vercel beacons were removed when the site
@@ -69,6 +70,10 @@
         <span class="scanline-tag">SCANNER</span>
         <span class="scanline-body" id="scanner"><span class="idle">Hover or tap anything on the board to see what it does.</span></span>
         <button class="scan-exp" id="scannerToggle" title="Read the full description">Click to expand</button>
+        <!-- A LESSON'S LINE stands here instead of the Scanner's while one runs (ui/lesson_view.js), at the same height. -->
+        <span class="lsn-tag" id="lessonTag"></span>
+        <span class="lsn-line" id="lessonLine" role="status" aria-live="polite"></span>
+        <button class="btn lsn-key" id="lessonKey" hidden></button>
       </div>
 
       <!-- Bottom row: strip chart + alarm panel -->
@@ -188,8 +193,8 @@
                being mixed in with the simulation controls. ⛶ stays the row's end-cap: it is an
                icon toggle rather than a named tool, and "to the right of settings" is where
                this one was asked for. -->
-          <button class="btn text-btn" id="mainMenuBtn" title="Main Menu — Lessons, Walkthroughs, Scenarios, Free Play, Continue and Reset" data-scanner-hint="Main Menu — click to change what you are running or restart the plant from a clean initial condition."
-              data-scanner-detail="One window covers the choices: free play (with a starting plant condition), a guided walkthrough, a lesson, or a scenario (a famous accident to recreate). Starting any of them restarts the simulation from a fresh initial condition, and Reset is in the same window.">Main Menu</button>
+          <button class="btn text-btn" id="mainMenuBtn" title="Main Menu — Walkthroughs, Scenarios, Free Play, Continue and Reset" data-scanner-hint="Main Menu — click to change what you are running or restart the plant from a clean initial condition."
+              data-scanner-detail="One window covers the choices: free play (with a starting plant condition), a guided walkthrough, or a scenario (a famous accident to recreate). Starting any of them restarts the simulation from a fresh initial condition, and Reset is in the same window.">Main Menu</button>
           <button class="btn demo-btn" id="demoBtn" title="Board focus — hide the side panel and enlarge the plant diagram" data-scanner-hint="Board focus — hides the simulator panel on the right and moves the time controls atop the alarms/graph column, giving the plant diagram more room. Click again to bring the panel back.">⛶</button>
         </div>
         <!-- Points at the button that reopens the Plant &amp; Mission window, for a few
@@ -240,7 +245,7 @@
              a pacing courtesy — see the ruling in ui/app.js beside cklAutoWarpOn). -->
         <label class="ckl-warp-pref" id="cklWarpPrefRow" hidden
             title="The walkthrough sets the time warp"
-            data-scanner-hint="Auto warp: the walkthrough sets the time warp. On (default) lets the running walkthrough raise and drop this bar for you, exactly as it always has. Off leaves the bar to you for the rest of the walkthrough; the step card's own Suggested time warp line still tells you the rung it is written for.">
+            data-scanner-hint="Auto warp — the walkthrough sets the time warp. On (default) lets the running walkthrough raise and drop this bar for you, exactly as it always has. Off leaves the bar to you for the rest of the walkthrough; the step card's own Suggested time warp line still tells you the rung it is written for.">
           <input type="checkbox" id="cklWarpPrefBox" checked> Auto warp</label>
         <div class="warp-info mono" id="warpInfo" aria-live="polite"></div>
         </div>
@@ -642,7 +647,7 @@
               <p><b>Play</b> starts the clock — the ▶ button flashes whenever the plant is stopped. <b>F11</b> goes fullscreen, which suits the board.<br>
               <b>Instructor</b> (right column) — free-play coaching and, later, guided voices.<br>
               <b>Manual</b> — full operator reference and written procedures.<br>
-              <b>Main Menu</b> (in the tools row, beside Settings) — starting condition, Walkthroughs (interactive procedures that check themselves off the instruments), Lessons and reset.<br>
+              <b>Main Menu</b> (in the tools row, beside Settings) — starting condition, Walkthroughs (interactive procedures that check themselves off the instruments) and reset.<br>
               <b>System Scanner</b> (the line under the board) — hover anything for what it is and how to use it.</p>
             </div>
             <div class="help-sec">
@@ -900,6 +905,7 @@
   <script src="../layers/simulation_service.js"></script>
   <!-- M6 scenarios (authored content — each registers into RD.SCENARIOS) -->
   <script src="../scenarios/opener_pwr2_hfp.js"></script>
+  <script src="../scenarios/lesson_shut_down.js"></script>
   <script src="../scenarios/start_tmi2.js"></script>
   <script src="../scenarios/start_davis_besse.js"></script>
   <script src="../scenarios/start_sbloca.js"></script>
@@ -922,6 +928,7 @@
   <script src="diagram/board/components/comp_steam_generator.js"></script>
   <script src="diagram/board/components/comp_pressurizer.js"></script>
   <script src="diagram/board/components/comp_porv.js"></script>
+  <script src="diagram/board/components/comp_plant_machines.js"></script>
   <script src="diagram/board/components/comp_pump.js"></script>
   <script src="diagram/board/components/comp_valve.js"></script>
   <script src="diagram/board/components/comp_atmospheric_dump.js"></script>
@@ -938,11 +945,16 @@
   <script src="diagram/board/pwr_board.js"></script>
   <script src="diagram/board/pwr_simple_board_data.js"></script>
   <script src="diagram/board/pwr_simple_board.js"></script>
-  <script src="site_docs.js"></script>  <!-- packed disclaimer / license / changelog (#259) -->
   <script src="diag_recorder.js"></script>  <!-- session recorder behind the bug report; app.js constructs one at load -->
   <script src="event_stream.js"></script>   <!-- RD.Events: the sequence-of-events stream (#437) -->
+  <script src="lesson_runner.js"></script>  <!-- RD.LessonRunner: a lesson's rules, no DOM -->
+  <script src="lesson_view.js"></script>    <!-- RD.LessonView: its line, its outlines, its list -->
   <script src="sound.js"></script>          <!-- RD.Sound: control room sound, behind the `sound` flag -->
+  <!-- LATE FILES (#935): not loaded here. A browser ignores a link with this rel; lateLoad() in app.js reads the address
+       when the manual or an About page is first opened. They are links so site/build_site.js stamps and checks the address
+       like any other, and tools/make_portable.js puts the file inline in the offline build. Before app.js for that build. -->
+  <link rel="late-script" data-late="SITE_DOCS" href="site_docs.js">  <!-- packed disclaimer / license / changelog (#259) -->
+  <link rel="late-script" data-late="MANUAL_MD" href="manual_md.js">  <!-- the packed operator's manual, 0.8 MB -->
   <script src="app.js"></script>
-  <script async src="manual_md.js"></script>  <!-- 0.85 MB, read only when the manual opens: the board does not wait for it -->
 </body>
 </html>

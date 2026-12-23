@@ -1599,6 +1599,9 @@
 
   ControlLayer.prototype.setEsfAuto = function (system, auto) {
     if (!(system in this.esfAuto)) return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown esf system', received: system };
+    /* a system whose arm lives in the engine (`arm: {get, set}`): one switch, the plant's */
+    var own = (this.config.esf_systems || []).filter(function (e) { return e.id === system && e.arm; })[0];
+    if (own) { own.arm.set(!!auto); return null; }
     this.esfAuto[system] = !!auto;
     if (auto) {
       // Re-arm: clear this system's fired latches so its actuations re-evaluate.
@@ -2166,7 +2169,7 @@
       result.esf = {};
       for (var ei = 0; ei < this.config.esf_systems.length; ei++) {
         var sys = this.config.esf_systems[ei];
-        result.esf[sys.id] = this.esfAuto[sys.id] ? 'auto' : 'manual';
+        result.esf[sys.id] = (sys.arm ? sys.arm.get() : this.esfAuto[sys.id]) ? 'auto' : 'manual';
       }
     }
     return result;

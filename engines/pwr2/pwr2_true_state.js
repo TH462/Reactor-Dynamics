@@ -491,6 +491,8 @@
        * demand, the flow reads what arrives. Before 2026-08-20 both keyed on total_kgs > 0,
        * which made a demanded pump with avail 0 read SECURED — the self-healing shape. */
       put('afw_pump_running', !!(aw.mdafw_running || aw.tdafw_running));
+      put('afw_motor_pump_turning', aw.mdafw_turning === true);     // the shafts, not the demand: the board draws both pumps
+      put('afw_turbine_pump_turning', aw.tdafw_turning === true);
       put('afw_active',       aw.total_kgs > 0);
       put('afw_blocked',      aw.blocked === true);      /* LIVE since #507 wave 6 */
       put('afw_flow_normalized', aw.afw_flow_normalized);

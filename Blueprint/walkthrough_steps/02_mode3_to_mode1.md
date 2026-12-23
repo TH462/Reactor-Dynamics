@@ -69,7 +69,7 @@ Boron absorbs neutrons, so its concentration decides where the rods are when the
 
 *Once the reactor makes power, its heat has to leave through the steam generator.*
 
-()3a. Check the AUX FEED WATER card reads RUNNING (feeding) or HOLDING (pump running, valve shut because the level is high enough). If not, press AUTO on that card.
+()3a. Check that AUTO is lit on the AUX FEED WATER card and that the card reads RUNNING (feeding) or HOLDING (pump running, valve shut because the level is high enough). If not, press AUTO on that card.
 
 ()3b. Check STEAM DUMP AUTO is lit and DUMP SETPOINT reads 1020 psi. If AUTO is not lit, press AUTO.
 
@@ -290,11 +290,13 @@ Suggested time warp: 1×.
 
 Note: The card then reads HOLDING.
 
-()13c. Press STOP on the AUX FEED WATER card and check the card reads STANDBY.
+()13c. Press STOP on the AUX FEED WATER card and check STOP is lit. The pump stops.
 
 Suggested time warp: 1×.
 
-Note: If STEAM GENERATOR LEVEL falls to 17 %, the reactor trips.
+()13d. Press AUTO on the AUX FEED WATER card and check the card reads STANDBY. The pump stays off, and it starts by itself if main feed is lost.
+
+Suggested time warp: 1×.
 
 Suggested time warp: 10×.
 
@@ -302,7 +304,7 @@ Background
 
 Real crews stop raising power here, start a main feed pump by hand, and stop auxiliary feed once the main pump holds the level. AUTO on main feed aims for 65 %. If you switch it on far below that, it pumps in cold water fast. The reactor water cools about 10 °F, and power jumps from 1 % to about 4 %. If you fill to 60 % by hand first, AUTO has only 5 points left to add.
 
-[HIGHLIGHTED: SG Feed Rate, SG Feed AUTO, AFW — Stop (pulsing); SG Level, Feed Pumps, Feed Flow, AFW, Reactor Power (steady)]
+[HIGHLIGHTED: SG Feed Rate, SG Feed AUTO, AFW — Stop, AFW — Auto (pulsing); SG Level, Feed Pumps, Feed Flow, AFW, Reactor Power (steady)]
 
 
 14. Raise power past 5 %, into Mode 1, At Power.

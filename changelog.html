@@ -161,7 +161,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc30</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc31</span>
       <time class="log-date mono" datetime="2026-12-23">23 December 2026</time>
     </summary>
     <ul>
@@ -198,9 +198,12 @@
       <li><span class="log-tag fixed">Fixed</span><strong>A notice in the side panel no longer pushes the walkthrough down.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Names and values on Indications are no longer cut off.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>The plant no longer freezes late in a large break.</strong> It could stop when power came back after fuel damage. Now emergency injection refills the vessel and cools the core.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The simulator starts with a smaller download.</strong> The manual loads when you first open it.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Primary pressure no longer drops in one jump after a steam line break.</strong> It could fall 84 to 134 psi (0.58 to 0.92 MPa) at once as injection filled the pressurizer.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Shutdown rods withdraw to 627 steps.</strong> One press used to stop them at 626, and the startup walkthrough waited for 627.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The overtemperature and overpower rod stop and turbine runback no longer fire on instrument noise.</strong> They need the margin inside the 3 % band for 2 seconds; the ROD STOP alarm lights with the stop itself.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min over a minute.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Lessons.</strong> The full-power lesson is gone from the Main Menu.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Pressurizer bubbles no longer cover the level band's numbers.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>ΔREF on ROD CONTROL is no longer hidden under the ROD MG button.</strong> The SCRAM and rod buttons moved down to make room; SCRAM's captions fit inside the button in every state.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power's rod taps go in sets.</strong> "One tap per degree off, up to 8 in one go, then wait a plant-minute": one tap a plant-minute could trip the reactor. Press letdown OPEN as soon as the level allows.</li>
@@ -257,6 +260,9 @@
       <li><span class="log-tag fixed">Fixed</span><strong>When the clock drops to 1×, the reason always shows.</strong> On a slow computer the message could be skipped.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Shutdown Part 3 finishes after Parts 1 and 2.</strong> Step 11 now has you set HX SPLIT by COOLDOWN RATE; the fixed 11 % did not cool a plant that had just run at full power.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>After a Rewind, the walkthrough sets the time warp again.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough speed.</strong> The clock speeds up for the boron wait in Startup Part 3 step 4, and a speed pressed during the "Speeding up" message ends when the step is done.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Walkthrough text.</strong> Waiting times, expected alarms and board locations corrected; the closing message is at the top of the finished card.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The 1/M plot window</strong> no longer opens over the pause button.</li>
     </ul>
   </details>
 
