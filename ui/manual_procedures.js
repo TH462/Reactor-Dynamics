@@ -4133,7 +4133,7 @@
       ],
       steps: [
         { text: 'Switch both pressure controls off and see that pressure holds.',
-        why: 'The pressurizer is a tank with water below and steam on top, and that steam sets the pressure for the whole coolant loop. Boil some water and pressure rises. Condense some steam and it falls. If neither happens, the pressure stays the same.',
+        why: 'The pressurizer is a tank with water below and steam on top, and that steam sets the pressure for the whole coolant loop. Boil some water and pressure rises. Condense some steam and it falls. If neither happens, the pressure slowly falls, because the tank loses a little heat to the room.',
           aim: 'Turn AUTO off first, so every change after this is one you made.',
           control: 'Pressurizer Heaters (PZR)', target: 'OFF lit under HEATER and SPRAY, PRIMARY PRESSURE near 2235 psi',
           cmd: { action: 'set_heater', power_pct: 0 }, hold: 120, wait_hint: false,
@@ -4212,7 +4212,7 @@
                    label: 'AUTO lit under SPRAY' }],
           hl: ['Pressurizer Heater — Auto', 'Pressurizer Spray — Auto'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)'] },
         { text: 'Lower the setpoint, the pressure AUTO aims for, and watch AUTO spray.',
-        why: 'The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi, and stays there with the heaters and spray both off.',
+        why: 'The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi. The tank slowly loses heat to the room, so the pressure then drifts down to 2180 psi over about an hour, and the heaters come on to hold it there.',
           aim: 'You choose the pressure. AUTO chooses between the heaters and the spray.',
           control: 'Pressure SP', target: 'SET PZR PRESSURE 2180 psi, PRIMARY PRESSURE 2215 psi or lower',
           trend: ['pressure', 'spray_flow'], window: 900,

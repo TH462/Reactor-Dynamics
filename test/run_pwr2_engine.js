@@ -3699,7 +3699,8 @@ function runSuite(RD, rec, quiet, only) {
    * small holds), so this is the question a player's plant actually asks: is there still a
    * pressurizer when I get there? Measured on the new boot: +0.012 psi over 15 min and
    * -0.026 points of level. On the OLD heaters-AUTO boot the same window reads +9.02 psi
-   * (362.59 -> 371.62 psia), which the 3-psi band excludes — this check catches the revert. */
+   * (362.59 -> 371.62 psia), which the 3-psi band of the time excluded. Since #865 (heat loss): +3.2 shipped, OFF -6.9, AUTO +40 psi;
+   * the band is 5 (quiet mode rides 5 min and may miss OFF; the heater power check above it does not). */
   var pR0 = tsR5.pressure_mpa * 145.0377, lR0 = tsR5.pzr_level_pct;
   var tsR15 = run(engR5, (quiet ? 300 : 900) - DT);
   var pR15 = tsR15.pressure_mpa * 145.0377;

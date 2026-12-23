@@ -776,7 +776,7 @@
     imrsgjuh7l0: 'y',                                                                              // SG FEED MAN
     imrsgjwq1q0: function (c) { return c.atPower ? 'r' : 'w'; },                                    // SG FEED OFF
     imro900yzeq: 'y', imro901sddd: byMode('y', 'y', 'w'),                                          // SPRAY MANUAL, OFF
-    imro96ei9hd: byMode('y', 'w', 'w'), imro96h8lip: byMode('y', 'y', 'w'),                        // HEATER MANUAL (the cold plants boot in it, holding pressure against the heat loss, #865), OFF
+    imro96ei9hd: function (c) { return !c.hot && c.htrIdle ? 'g' : 'y'; }, imro96h8lip: byMode('y', 'y', 'w'),                        // HEATER MANUAL (green near the 8.9 % the cold plants boot in, paying the heat loss, #865; more climbs to the relief setpoint), OFF
     imrppquqg16: 'y', imrppqxggbj: byMode('y', 'y', 'w'),                                          // STEAM DUMP MAN, CLOSE
     bdAdvMan: 'y', bdAdvClose: byMode('y', 'y', 'w'),                                              // ATMOS DUMP MAN, CLOSE
     imro8lddxi: 'w', imro8len0oi: 'w',                                                             // TURBINE TRIP, UNLOAD
@@ -804,6 +804,7 @@
     var o = {};
     o.hot = band('hot', i.tavg, FIT_F(350), FIT_F(345));          // Mode 3 at 350 F (176.7 C), 5 F deadband
     o.cold = !o.hot && band('cold', i.tavg, FIT_F(200), FIT_F(205));   // Mode 5 at 200 F (93.3 C)
+    o.htrIdle = band('htrIdle', c.heater_power_pct, 12, 15);   // the cold lineup's heat, and no more
     o.atPower = i.rps_scrammed !== true && band('atPower', i.power_range, 5, 3);   // Mode 1 above 5 %
     /* safety injection called for: its latch, or a reading past its actuation setpoint with that signal not blocked. The
      * latch alone is not enough: STOP resets it, so with pressure still low the call would vanish on the press. */

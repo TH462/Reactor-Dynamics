@@ -1856,7 +1856,7 @@ function runSuite(SH, rec, quiet, only) {
       var e4h = new SH.PWR2Engine({ initial_state: 'hot_shutdown' });
       e4h.step(DT);
       var cs4h = e4h.getControlState();
-      /* IN HAND, NOT OFF, since #865: 7.5 % of the bank pays the heat lost through the insulation */
+      /* IN HAND, NOT OFF, since #865: 8.9 % of the bank pays the heat lost through the insulation */
       ck('BOTH cold boards open with PZR HEATERS and PZR SPRAY in hand, the heaters at the idle that holds pressure (#865)',
          cs5.heater_auto === false && cs5.spray_auto === false && cs5.heater_power_pct > 5 && cs5.heater_power_pct < 10 &&
          cs4h.heater_auto === false && cs4h.spray_auto === false && cs4h.heater_power_pct > 5 && cs4h.heater_power_pct < 10,
