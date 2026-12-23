@@ -75,19 +75,19 @@ As the fuel and water heat up, they weaken the reaction, and something has to ma
 [HIGHLIGHTED: Boron Target (pulsing); Boron Status, Boron Concentration (steady)]
 
 
-4. Raise the load to 15 MWe. Change LOAD first and the rods second.
+4. Raise the load to 15 MWe: LOAD first, rods second.
 
-*The turbine sets the power first. The rods then bring the water to the right temperature for that load.*
+*The turbine sets the power. The rods then set the water temperature.*
 
 ()4a. Check RATE on the turbine card reads 5 MW/min or less. If it reads more, type 5 and press Enter.
 
-Note: At low power, a faster rate cools the water quicker than the rods and the charging pump can make up for, and the pressurizer can empty.
+Note: At low power, a faster rate can empty the pressurizer.
 
-()4b. Check that ΔREF, beside the rod drives, reads within ±1.5 °F. If below, leave the rods while BORON CHEM falls. If above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()4b. Wait until ΔREF, beside the rod drives, reads within ±1.5 °F. If it is above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10×.
 
-Note: ΔREF is how far AVG COOLANT TEMPERATURE is from its target for the present load. Below zero is too cold. From the startup walkthrough it reads about −9 °F, and the dilution brings it within range in about 5 plant-minutes.
+Note: ΔREF is how far AVG COOLANT TEMPERATURE is from its target. After the startup it reads about −9 °F. Leave the rods alone: the falling boron warms the water in about 5 plant-minutes.
 
 ()4c. Set LOAD to 15 MW.
 
@@ -99,28 +99,28 @@ Suggested time warp: 10×.
 
 Note: You may see an alarm here: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal.
 
-()4e. Leave the rods alone until ΔREF, beside the rod drives, has fallen 2 °F. The target temperature rises with the turbine's load, and the water takes time to catch up.
+()4e. Leave the rods alone until ΔREF has fallen 2 °F.
 
 Suggested time warp: 5×.
 
-Note: If you withdrew rods early, this takes 1 to 2 plant-minutes longer.
+Note: The target temperature rises with the load, and the water takes time to catch up.
 
 ()4f. Bring ΔREF back between −1.5 and +5.0 °F for half a plant-minute. If it is below −1.5, tap WITHDRAW; if above +5.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 5×.
 
-Note: Go on as soon as this line is checked off, even if ΔREF is still rising: the falling boron keeps warming the water, and the next LOAD increase uses that heat. This usually takes 2 to 4 plant-minutes. If you stop here, press ⏸ (Pause). If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. Colder water shrinks, and letdown shuts off if PRESSURIZER LEVEL falls under 17 %. If LETDOWN reads ISOLATED, press OPEN as soon as the level is above 20 %.
+Note: This usually takes 2 to 4 plant-minutes. Go on even if ΔREF is still rising, because the next LOAD increase uses that heat. If you stop here, press ⏸ (Pause), or keep tapping INSERT whenever ΔREF reads above +5.0 °F. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.
 
 Background
 
-Raising LOAD draws more steam, which cools the reactor water. Cooler water strengthens the reaction, so power rises with the turbine while the temperature falls. Withdrawing rods then warms the water back up. The falling boron from step 3 warms it too, and each new LOAD increase uses that heat.
+Raising LOAD draws more steam, which cools the reactor water. Cooler water strengthens the reaction, so power rises with the turbine. Withdrawing rods then warms the water back up, and so does the falling boron from step 3.
 
 Real plants switch rod control to automatic near 15 %. This simulator keeps the rods manual on purpose.
 
 [HIGHLIGHTED: Load Setpoint, Rod Speed — Normal, Withdraw, Insert, Load Rate (pulsing); Turbine Load, Tavg, Generator Output, ΔREF, Boron Concentration (steady)]
 
 
-5. Raise the load to 30 MWe. Change LOAD first and the rods second.
+5. Raise the load to 30 MWe: LOAD first, rods second.
 
 *Two smaller load increases cool the water less than one large one.*
 
@@ -128,21 +128,21 @@ Real plants switch rod control to automatic near 15 %. This simulator keeps the 
 
 Suggested time warp: 1×.
 
-()5b. Wait for OUTPUT to reach 30 MW. ΔREF falls because the target temperature rises with the turbine's load. If it is below −1.5, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()5b. Wait for OUTPUT to reach 30 MW. If ΔREF is below −1.5, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
-Note: You may see an alarm here: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal. One plant-minute is 6 seconds at 10×.
+Note: You may see an alarm here: Pressurizer Pressure Low. This is normal. One plant-minute is 6 seconds at 10×.
 
 ()5c. Bring ΔREF back between −1.5 and +5.0 °F for half a plant-minute. If it is below −1.5, tap WITHDRAW; if above +5.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 5×.
 
-Note: If you stop here, press ⏸ (Pause). If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. This line usually takes 2 to 4 plant-minutes. ΔREF may keep rising after that, and the next LOAD increase brings it down. Keep AVG COOLANT TEMPERATURE under 590 °F in every stage, because the plant trips on high temperature before it trips on high power. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see two alarms: Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the warmer water raises SG PRESS until the ATMOS DUMP opens, near 1055 psi. This is normal, and they clear by themselves.
+Note: If you stop here, press ⏸ (Pause), or keep tapping INSERT whenever ΔREF reads above +5.0 °F. In every stage, keep AVG COOLANT TEMPERATURE under 590 °F, because high temperature trips the reactor. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see two alarms: Heatup Rate High, and Steam Generator Pressure High until the ATMOS DUMP opens near 1055 psi. This is normal, and they clear by themselves.
 
 Background
 
-Cooler water shrinks, so PRIMARY PRESSURE and PRESSURIZER LEVEL fall until the water warms again. If you raised the load from 10 to 30 MWe in one move and left the rods alone, PRESSURIZER LEVEL would fall under 17 %, and letdown would shut off.
+Cooler water shrinks, so PRIMARY PRESSURE and PRESSURIZER LEVEL fall until the water warms again. One move from 10 to 30 MWe with the rods left alone would take the level under 17 %, where letdown shuts off.
 
 [HIGHLIGHTED: Load Setpoint, Withdraw, Insert (pulsing); Turbine Load, Tavg, Generator Output, Reactor Power, ΔREF (steady)]
 
@@ -156,6 +156,8 @@ Suggested time warp: 1×.
 ()6b. Wait for OUTPUT to reach 50 MW. ΔREF falls because the target temperature rises with the turbine's load. If it is below −1.5, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
+
+Note: If you step away, press ⏸ (Pause) first. With the clock running and no one at the rods, the reactor can trip.
 
 ()6c. Bring ΔREF back between −1.5 and +5.0 °F for half a plant-minute. If it is below −1.5, tap WITHDRAW; if above +5.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
@@ -177,6 +179,8 @@ Cold water shrinks, so PRIMARY PRESSURE falls in each stage until the rods warm 
 ()7a. Wait for BORON CHEM to read 885 ppm or below, or for ΔREF to read above +5.0 °F. The falling boron warms the water, and the next LOAD increase uses that heat.
 
 Suggested time warp: 10× while the boron falls.
+
+Note: If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If it stays shut, the warming water fills the pressurizer and trips the reactor.
 
 ()7b. Set LOAD to 75 MW.
 

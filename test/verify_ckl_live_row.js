@@ -51,10 +51,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await push(4, 0); await p.waitForTimeout(500);
     var w0 = await where();
     ck(T + 'step 4 is taller than the log and opens at its own top', w0 && w0.tall && w0.stepTop >= -2 && w0.stepTop <= 40, JSON.stringify(w0));
-    for (var k = 1; k <= 8; k++) {
-      await push(4, k); await p.waitForTimeout(400);
-      var w = await where();
-      ck(T + 'step 4 row ' + 'abcdefghi'[k] + ' live: wholly inside the log', w && w.idx >= 0 && w.top >= -1 && w.bot <= 1, JSON.stringify(w));
+    /* the nine rows of the old step 4 are the six of step 4 and the first three of step 5 since 2026-12-23 */
+    for (var rw of [[4, 5], [5, 2]]) {
+      if (rw[0] === 5) { await push(5, 0); await p.waitForTimeout(500); var w5 = await where();
+        ck(T + 'step 5 opens at its own top', w5 && w5.idx === 0 && w5.stepTop >= -2 && w5.stepTop <= 40, JSON.stringify(w5)); }
+      for (var k = 1; k <= rw[1]; k++) {
+        await push(rw[0], k); await p.waitForTimeout(400);
+        var w = await where();
+        ck(T + 'step ' + rw[0] + ' row ' + 'abcdef'[k] + ' live: wholly inside the log', w && w.idx === k && w.top >= -1 && w.bot <= 1, JSON.stringify(w));
+      }
     }
     await p.close();
   }
