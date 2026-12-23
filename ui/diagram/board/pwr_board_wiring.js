@@ -285,7 +285,7 @@
   // A first-order filter on white noise PRODUCES correlated noise, so this delivers the
   // drifting look directly. It also shrinks the displayed amplitude — at dt = 1 s the
   // displayed sigma is sqrt(a/(2-a)) of the instrument's, a = dt/(tau+dt): about 0.45x at
-  // tau 2 s and 0.38x at tau 3 s. Both were asked for ("still drifts a little", "the
+  // tau 2 s and 0.38x at tau 3 s (the time constants below, before DAMP_STEADY and the adaptive part). Both were asked for ("still drifts a little", "the
   // amplitude may be too much"), and one knob per indication buys both.
   //
   // Time constants are per indication, by what the thing physically is — a single global
@@ -295,7 +295,7 @@
   // RULED (#670) — OWNER RULING, 2026-09-09: "A." A walkthrough acceptance grades the UNDAMPED
   // transmitter, not the number drawn here, so on a fast transient the tile can sit a point the
   // wrong side of the limit a step quotes — measured, `STEAM GENERATOR LEVEL below 55 %` ticked
-  // with the tile displaying 56 %, a 1 percentage point gap (it is rate x time constant). Known
+  // with the tile displaying 56 %, a 1 percentage point gap (about rate x time constant; less since the adaptive filter of 2026-12-22). Known
   // and accepted; the 58 acceptances across the seven walkthroughs that grade on a damped
   // channel are all covered. Do NOT retune these constants, or regrade on the drawn value, to
   // close it — that trades Hard Rule 1, instruments versus truth, for cosmetic agreement.
@@ -322,11 +322,14 @@
    * past DAMP_GAP_SIGMA of the instrument's noise, the time constant falls from DAMP_STEADY x its table value. An indication with no
    * noise of its own (subcooling, derived) has nothing to judge the gap by and keeps the fixed time constant, and so does SG level: its
    * wobble is the boiling, not the sensor, and the adaptive filter followed it (MEASURED at full power: 0.31 % rms against 0.28). */
-  var DAMP_STEADY = 2.5, DAMP_GAP_TAU = 1, DAMP_GAP_SIGMA = 0.6, DAMP_GAP_GAIN = 4;
-  function _dampTau(k, gap) {
+  var DAMP_STEADY = 2.5, DAMP_GAP_TAU = 1, DAMP_GAP_SIGMA = 0.6, DAMP_GAP_NOISE = 2.75, DAMP_GAP_GAIN = 4;
+  function _dampTau(k, gap, b) {
     var n = ((_CFG.instruments || {})[k] || {}).noise;
     if (!(n > 0) || k === 'sg_level') return DISPLAY_DAMP[k];
-    var z = gap / (n * DAMP_GAP_SIGMA);
+    /* b is the gap average's own weight for this step. Above 1x a step is 0.5 s or more, the average holds only a few samples and still
+     * carries noise in proportion to sqrt(b/(2-b)), so the threshold grows with it (critic round 1: a fixed one read noise as movement,
+     * and pressure jumped twice as far per update at 5x and 10x as under the fixed filter). */
+    var z = gap / (n * Math.max(DAMP_GAP_SIGMA, DAMP_GAP_NOISE * Math.sqrt(b / (2 - b))));
     return DISPLAY_DAMP[k] * DAMP_STEADY / (1 + DAMP_GAP_GAIN * z * z);
   }
   function _dampSigma(id) {
@@ -362,8 +365,8 @@
       if (dt > 0) {
         // dt is SIM time, so under time acceleration a = dt/(tau+dt) → 1 and the indicator
         // settles the way a real one does when you look away for a minute.
-        var g = _damp.gap[k] || 0; g += (v - prev - g) * (dt / (DAMP_GAP_TAU + dt)); _damp.gap[k] = g;
-        prev += (v - prev) * (dt / (_dampTau(k, g) + dt));
+        var b = dt / (DAMP_GAP_TAU + dt), g = _damp.gap[k] || 0; g += (v - prev - g) * b; _damp.gap[k] = g;
+        prev += (v - prev) * (dt / (_dampTau(k, g, b) + dt));
         _damp.vals[k] = prev;
       }
       out[k] = prev;
@@ -6272,7 +6275,7 @@
     /* For the gates: the reading map for a snapshot, and one instrument's measured dependents
      * (`raw` = before the declared exclusions). */
     readoutAlarms: function (s) { return readoutAlarms(s); },
-    dampedInstruments: function (s) { return IN(s); },   // what the board draws, for the smoothing checks
+    dampedInstruments: function (s) { return IN(s); },   // what the board draws; ui/app.js shows it on the Indications tab and the chart's number rows
     readoutDeps: function (inst, s, raw) { return readoutDeps(inst, s, raw); },
     alarmReadoutExclude: function () { return ALARM_READOUT_EXCLUDE; },
     valueCue: function (item, s) {
