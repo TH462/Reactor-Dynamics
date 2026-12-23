@@ -59,7 +59,7 @@
     }(window.RD_CHANNEL || 'dev'));</script>
     <script src="site/flags.js"></script>
 </head>
-<body class="lp">
+<body>
 
 <div class="dev-bar" role="status">
   <strong>TEST BUILD.</strong> This is an unfinished test version. The released
@@ -68,33 +68,25 @@
 
 <header class="site-header">
   <div class="bar">
-    <a class="brand" href="index.html">Reactor<span>⚛️</span>Dynamics</a>
+    <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
     <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
       <a href="physics.html">Physics</a>
       <a href="roadmap.html">Roadmap</a>
-      <a href="download.html">Download</a>
-      <a href="changelog.html">Changelog</a>
       <a href="about.html">About</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
+<main>
 <section class="hero">
-  <div class="left">
+  <div class="intro">
     <div class="tag">SLS-100 &middot; single-loop PWR &middot; <b>100 MWe</b></div>
-    <h1>Run a nuclear<br>power plant<br>from your<br>browser.</h1>
+    <h1>Run a nuclear <br>power plant <br>from your <br>browser.</h1>
     <!-- HERO BLURB. Keyed to `walkthroughs` (stage:'public' in site/flags.js). Any claim added
          here, in the walkthrough link or in the tiles must rest on a 'public' flag; check
          site/flags.js first. THE PRIMARY SENTENCE IS THE OWNER'S OWN WORDS, VERBATIM
@@ -103,7 +95,25 @@
          `.hero .sub`. -->
     <p class="sub" data-flag="walkthroughs"
        data-flag-off="Real reactor physics, a whole plant you take from cold shutdown to full power and back right in your browser.">Real reactor physics, with guided walkthroughs that take you from cold shutdown to full power and back right in your browser.</p>
-    <a class="btn cta" href="ui/shell.html?engine=pwr2"><i></i>Enter the control room</a>
+  </div>
+
+  <!-- The pictures are made by tools/capture_site_shots.js, which refuses to write one whose
+       readings do not match the captions here. Marker positions are % of the whole board and
+       must cover no reading. -->
+  <figure class="board">
+    <div class="shot">
+      <picture>
+        <source media="(max-width: 699px)" srcset="site/shots/board_close.webp" width="1000" height="625">
+        <img src="site/shots/board_1400.webp" srcset="site/shots/board_860.webp 860w, site/shots/board_1400.webp 1400w, site/shots/board_2120.webp 2120w" sizes="(min-width: 1200px) calc(100vw - 456px), calc(100vw - 64px)" width="1400" height="780" fetchpriority="high" alt="The Reactor Dynamics control-room board: reactor, pressurizer, steam generator, turbine and their controls.">
+      </picture>
+      <span class="mk" style="left:23%;top:77%">1</span><span class="mk" style="left:39.4%;top:48%">2</span><span class="mk" style="left:54.1%;top:54%">3</span><span class="mk" style="left:76.5%;top:25%">4</span>
+    </div>
+    <ol class="legend"><li><b>1</b>Core and rods</li><li><b>2</b>Pressurizer</li><li><b>3</b>Steam generator</li><li><b>4</b>Turbine</li></ol>
+    <figcaption class="figno">FIG. 1. THE SLS-100 BOARD AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</figcaption>
+  </figure>
+
+  <div class="act">
+    <a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Enter the control room</a>
     <div class="alt" data-flag="walkthroughs"><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start with a walkthrough &rarr;</a></div>
     <!-- DEV-ONLY-START - build_site.js deletes this block from every published page.
          The PWR2 physics-rebuild preview (#479): test_pwr2.html is in NOT_PUBLISHED, so a
@@ -112,62 +122,99 @@
     <a class="pwr2-dev-link" href="test_pwr2.html">🧪 PWR2 physics rebuild &mdash; dev preview
     (true values, no instruments)</a>
     <!-- DEV-ONLY-END -->
+    <!-- Phone widths only (landing.css). The link opens the reader's own mail program with the address filled in. -->
+    <p class="phone-note">The simulator is best on a desktop or laptop. It opens on a phone, but the controls are small. <a href="mailto:?subject=Reactor%20Dynamics&amp;body=https%3A%2F%2Freactordynamics.com%2F">Email this link to yourself</a></p>
     <div class="ann">
-      <div class="tile lit">Alpha<br>build</div><div class="tile lit">Desktop<br>only</div><div class="tile">No<br>install</div>
+      <div class="tile lit">Alpha<br>build</div><div class="tile lit">Best on<br>desktop</div><div class="tile">No<br>install</div>
       <div class="tile">Free<br>&amp; open</div><div class="tile">Works<br>offline</div><div class="tile" data-flag="walkthroughs">Guided<br>walkthroughs</div>
     </div>
   </div>
-  <div class="board">
-    <div class="shot">
-      <img src="site/hero.webp" width="1915" height="1045" alt="The Reactor Dynamics PWR control-room interface">
-      <span class="ld" style="left:22.4%;--y:63.7%"></span><span class="ld" style="left:39.1%;--y:41.4%"></span><span class="ld" style="left:55%;--y:41.4%"></span>
-      <span class="mk" style="left:22.4%;top:63.7%">1</span><span class="mk" style="left:39.1%;top:41.4%">2</span><span class="mk" style="left:55%;top:41.4%">3</span>
-      <span class="cl" style="left:22.4%"><b>1</b>Core &amp; rods</span><span class="cl" style="left:39.1%"><b>2</b>Pressurizer</span><span class="cl cl-r" style="left:55%"><b>3</b>Steam generator</span>
+</section>
+
+<!-- The minutes are WT_MINS in ui/app.js, the figures the simulator's own menu shows. -->
+<section class="sec" data-flag="walkthroughs">
+  <div>
+    <h2>Your first startup takes about an hour, in three parts.</h2>
+    <p>You don&rsquo;t need to know anything about nuclear power. The walkthroughs explain each step, and the plant terms as they come up. If you lose the plant, start again.</p>
+    <p>A real startup takes hours. You can speed up time, and the walkthroughs do it for you.</p>
+  </div>
+  <div class="first">
+    <div>
+      <ol class="legs">
+        <li><h3>Startup Part 1</h3><span class="min">about 15 min</span><p>Heat the plant up with the coolant pumps alone. The reactor stays shut down.</p></li>
+        <li><h3>Startup Part 2</h3><span class="min">about 25 min</span><p>Start the reactor, bring power up past 5 % and put the turbine on line.</p></li>
+        <li><h3>Startup Part 3</h3><span class="min">about 20 min</span><p>Raise power in stages to full power. The turbine leads and the rods follow.</p></li>
+      </ol>
+      <div class="legs-go"><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start Startup Part 1 &rarr;</a> <a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">The three shutdown parts</a></div>
     </div>
-    <ol class="legend"><li><b>1</b>Core &amp; rods</li><li><b>2</b>Pressurizer</li><li><b>3</b>Steam generator</li></ol>
-    <p class="figno">FIG. 1 &mdash; THE SLS-100 BOARD, AT 59 % POWER</p>
+    <figure class="step-shot">
+      <img loading="lazy" src="site/shots/step.webp" width="800" height="904" alt="The walkthrough panel at step 1 of Startup Part 1: Start the reactor coolant pumps, with its checks ticked off.">
+      <figcaption class="figcap">FIG. 2. STEP 1 OF 14, AS THE SIMULATOR SHOWS IT</figcaption>
+    </figure>
   </div>
 </section>
 
-<section class="strip">
+<section class="sec">
   <div><h2>Raise turbine load 25 MWe and reactor power climbs 25 points before you touch a rod.</h2>
   <p>Recorded in the simulator from 50 % power: load 50&rarr;75 MWe, rods out 20 steps, load 75&rarr;40 MWe, rods in 20 steps. Average coolant temperature (Tavg) falls 24 &deg;F on the way up; pressure spikes to 2302 psi on the way down. Recorded before load changes became gradual.</p></div>
   <div class="chart"><picture><source media="(max-width:699px)" srcset="site/strip_load_rods_m.png" width="1200" height="1366"><img loading="lazy" src="site/strip_load_rods.png" width="1820" height="886" alt="Strip chart: reactor power, average coolant temperature, pressure and electrical output through two load changes and two rod moves."></picture>
     <div class="ev" aria-hidden="true"><span style="left:4.2%"><b>1</b><i>Load 50&rarr;75 MWe</i></span><span style="left:22.8%"><b>2</b><i>Rods out 20 steps</i></span><span style="left:42.9%"><b>3</b><i>Load 75&rarr;40 MWe</i></span><span style="left:64.3%"><b>4</b><i>Rods in 20 steps</i></span></div>
     <ol class="evlist"><li>Load 50&rarr;75 MWe</li><li>Rods out 20 steps</li><li>Load 75&rarr;40 MWe</li><li>Rods in 20 steps</li></ol>
-    <p class="figcap">FIG. 2 &mdash; STRIP CHART, 30 MIN FROM 50 % POWER</p>
+    <p class="figcap">FIG. 3. STRIP CHART, 30 MIN FROM 50 % POWER</p>
   </div>
 </section>
 
-<section class="index">
+<section class="sec">
   <div><h2>In the simulator</h2></div>
   <div class="rows">
     <div class="row"><h3>Operate the plant</h3><p>Rods, boron, pressurizer, feed, steam, turbine.</p><a href="ui/shell.html?engine=pwr2">Free play</a></div>
     <div class="row"><h3>Learn the dynamics</h3><p>Change the load, and reactor power, coolant temperature and pressure all move.</p><a href="physics.html">Physics page</a></div>
-    <div class="row"><h3>Three Mile Island <small class="mono">new</small></h3><p>Play the 1979 accident minute by minute. A relief valve sticks open while its lamp reads closed. Do what the operators did, or save the core. Four more accidents are in the same menu.</p><a href="ui/shell.html?engine=pwr2&amp;mmode=accidents">Play the scenario</a></div>
+    <div class="row"><h3>Three Mile Island <small>new</small></h3><p>Play the 1979 accident minute by minute. A relief valve sticks open while its lamp reads closed. Do what the operators did, or save the core. Four more accidents are in the same menu.</p><a href="ui/shell.html?engine=pwr2&amp;mmode=accidents">Play the scenario</a></div>
     <div class="row"><h3>Casualties</h3><p>Inject a pipe break, a stuck valve, a pump trip, a tube leak or a loss of feedwater, and work the recovery.</p><a href="manuals/07-abnormal-emergency.html">Casualty procedures</a></div>
     <div class="row" data-flag="walkthroughs"><h3>Startup and shutdown</h3><p>Guided walkthroughs from cold shutdown to full power and back.</p><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start a walkthrough</a></div>
   </div>
 </section>
 
-<section class="index">
-  <div><h2>Works in progress</h2></div>
+<section class="sec">
+  <div><h2>Read more</h2></div>
   <div class="rows">
-    <div class="row" data-flag="simple_pwr"><h3>Simplified PWR <small class="mono">preview</small></h3><p>Being rebuilt as an arcade plant on its own faster engine. Today: the same physics with no automatic trip and no safety injection; feed and pressurizer start in manual. Use rods, boron, load and feed to see how power, temperature and reactivity respond. Starts at power or at low power.</p><a href="ui/shell.html?engine=pwr_simple">Open the Simplified PWR</a> &middot; <a href="ui/shell.html?engine=pwr_simple&amp;init=low_power">at low power</a></div>
-    <div class="row" data-flag="pwr_arcade"><h3>Arcade PWR <small class="mono">preview</small></h3><p>The Simplified PWR on its own faster engine, with a new board built for phones as well as desktops. Nothing trips for you: the trip button flashes when a real plant would have tripped. Move the rods, the turbine load, the feedwater and the pressurizer, and watch heat travel from the reactor to the cooling tower.</p><a href="ui/arcade.html">Open the Arcade PWR</a></div>
-    <div class="row" data-flag="lab"><h3>Atomic Sandbox <small class="mono">v0.1.0</small></h3><p>An early experiment: watch neutrons in a block of fuel. A very early work in progress: expect rough edges and changes.</p><a href="lab/">Open the lab</a></div>
+    <div class="row"><h3>Operator&rsquo;s manual</h3><p>Eleven chapters: the plant, the controls, the procedures, alarm response, setpoints, a glossary and a study of Three Mile Island.</p><a href="manuals/index.html">Open the manual</a></div>
+    <div class="row"><h3>Physics</h3><p>What the model includes and what it leaves out.</p><a href="physics.html">Physics page</a></div>
+    <div class="row"><h3>Roadmap</h3><p>One person builds this, so there are no dates. This is the order of work.</p><a href="roadmap.html">Roadmap</a></div>
+    <div class="row" data-flag="lab"><h3>Atomic Sandbox <small>v0.1.0</small></h3><p>An early experiment: watch neutrons in a block of fuel. A very early work in progress: expect rough edges and changes.</p><a href="lab/">Open the lab</a></div>
   </div>
 </section>
 
-<footer class="lp-foot">
-  <div class="tb">
-    <div><label>Title</label><span>Reactor Dynamics, educational PWR simulator</span></div>
-    <div><label>Rev</label><span id="ver"></span></div>
-    <div><label>Sheet</label><span>1 of 1</span></div>
-    <div><label>Drawn</label><span>Reactor Dynamics, 2026</span></div>
-    <div><label>License</label><span>AGPL-3.0 / CC BY 4.0</span></div>
+<!-- Test site only: every row here is a 'preview' flag. The section starts hidden and the script
+     at the foot shows it when a row survives the flags, so the released page never lists it, with
+     or without JavaScript. -->
+<section class="sec" id="wip" hidden>
+  <div><h2>Works in progress</h2></div>
+  <div class="rows">
+    <div class="row" data-flag="simple_pwr"><h3>Simplified PWR <small>preview</small></h3><p>Being rebuilt as an arcade plant on its own faster engine. Today: the same physics with no automatic trip and no safety injection; feed and pressurizer start in manual. Use rods, boron, load and feed to see how power, temperature and reactivity respond. Starts at power or at low power.</p><a href="ui/shell.html?engine=pwr_simple">Open the Simplified PWR</a> &middot; <a href="ui/shell.html?engine=pwr_simple&amp;init=low_power">at low power</a></div>
+    <div class="row" data-flag="pwr_arcade"><h3>Arcade PWR <small>preview</small></h3><p>The Simplified PWR on its own faster engine, with a new board built for phones as well as desktops. Nothing trips for you: the trip button flashes when a real plant would have tripped. Move the rods, the turbine load, the feedwater and the pressurizer, and watch heat travel from the reactor to the cooling tower.</p><a href="ui/arcade.html">Open the Arcade PWR</a></div>
   </div>
-  <div class="fl"><a href="privacy.html">Privacy</a><a href="legal.html">Legal</a><a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a><a href="mailto:reactordynamics@gmail.com">Contact</a><span class="note">An educational simulation. Not engineering software, and no substitute for operator training.</span></div>
+</section>
+</main>
+
+<div class="tb">
+  <div><b>Title</b><span>Reactor Dynamics, educational PWR simulator</span></div>
+  <div><b>Rev</b><span id="ver"></span></div>
+  <div><b>Sheet</b><span>1 of 1</span></div>
+  <div><b>Drawn</b><span>Reactor Dynamics, 2026</span></div>
+  <div><b>License</b><span>AGPL-3.0 / CC BY 4.0</span></div>
+</div>
+<footer class="site-footer">
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+  </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
 
 <script src="site/version.js"></script>
@@ -188,12 +235,10 @@
     var proto = (/[?&]dev=1/.test(location.search) && window.RD && RD.__labProtocol) || location.protocol;
     if (row && proto === 'file:') row.hidden = true;
   })();
-  /* A section whose every row is hidden (Works in Progress on the public channel offline: the lab cannot run from file://
-     and the Simplified PWR is a preview) would leave a bare heading: hide it too. */
-  Array.prototype.forEach.call(document.querySelectorAll('section.index'), function (sec) {
-    var rows = sec.querySelectorAll('.row');
-    if (rows.length && Array.prototype.every.call(rows, function (r) { return r.hidden; })) sec.hidden = true;
-  });
+  (function () {
+    var sec = document.getElementById('wip');
+    sec.hidden = !sec.querySelector('.row:not([hidden])');
+  })();
 </script>
 </body>
 </html>
