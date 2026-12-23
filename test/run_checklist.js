@@ -1140,7 +1140,7 @@ head('#965 — a press is evidence only for the sense it chose; the strand notic
   sv2.handleCommand({ action: 'set_heater', power_pct: 0 }); s5 = run(sv2, 10); c5 = ckl(s5);
   var nt = c5 && c5.strand_notice, msg = s5.instructor && s5.instructor.message, ml = msg && (msg.learning || msg.text || JSON.stringify(msg));
   ck('strand: the condition lights the notice — row still unmet, step unmoved, Rewind press count read off the ring, the instructor says it',
-     quiet && !!nt && nt.row === 0 && nt.presses === 1 && nt.to_step === 1 && !c5.accs[0].met && c5.step_index === 1 && /Stuck here\. Press ⏪ Rewind step once to go back to the start of step 1\./.test(JSON.stringify(msg) || ''),
+     quiet && !!nt && nt.row === 0 && nt.presses === 1 && nt.to_step === 1 && !c5.accs[0].met && c5.step_index === 1 && /Stuck here\. Press Rewind step once to go back to the start of step 1\./.test(JSON.stringify(msg) || ''),
      'quiet before ' + quiet + '; notice ' + JSON.stringify(nt) + '; message ' + String(ml).slice(0, 90));
   sv2.handleCommand({ action: 'set_heater', auto: true });
   var t0 = s5.metadata.sim_time; s5 = run(sv2, 50); var held = !!ckl(s5).strand_notice, tH = s5.metadata.sim_time - t0;
@@ -1170,7 +1170,7 @@ head('#965 — a press is evidence only for the sense it chose; the strand notic
   if (process.env.INJECT === 'ckl_strand_nocarry') sv3.instructor._strandLit = null;
   sv3.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s6 = run(sv3, 3); c6 = ckl(s6);
   var m1 = JSON.stringify(s6.instructor.message || null);
-  var once = c6 && c6.step_index === 1 && /Press ⏪ Rewind step once more to go back to the start of step 1\./.test(m1);
+  var once = c6 && c6.step_index === 1 && /Press Rewind step once more to go back to the start of step 1\./.test(m1);
   sv3.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s6 = run(sv3, 3); c6 = ckl(s6);
   var m2 = JSON.stringify(s6.instructor.message || null), quiet0 = c6 && c6.step_index === 0 && !/Rewind step/.test(m2);
   ck('strand: a notice naming two presses survives the first ("once more" on the step between) and goes quiet on the named step',
