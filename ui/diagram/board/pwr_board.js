@@ -571,7 +571,13 @@
       if (it.labelAt) {   // the range line stands clear of the box, so the tile's corner IS the box's corner
         var la = it.labelAt;
         lab.className = la[2] === 'cap' ? 'bd-num-cap' : 'bd-num-hint';
-        lab.style.cssText = 'position:absolute;top:' + la[1] + 'px;' + (la[2] === 'r' ? 'right:0' : 'left:' + la[0] + 'px');
+        /* one property at a time: an authored size, colour or weight stays (the owner could not read "0-2500 ppm" smaller,
+         * 2026-11-03); what the item does not author comes from the class. A cap takes the captions' own size. */
+        lab.style.position = 'absolute'; lab.style.top = la[1] + 'px';
+        if (la[2] === 'r') lab.style.right = '0'; else lab.style.left = la[0] + 'px';
+        lab.style.lineHeight = '1.15'; lab.style.marginBottom = '0';
+        if (!it.labelColor) lab.style.color = '';
+        if (la[2] === 'cap') { lab.style.fontSize = ''; lab.style.lineHeight = ''; }
       }
       el.appendChild(lab);
       labEl = lab;

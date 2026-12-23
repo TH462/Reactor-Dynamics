@@ -749,7 +749,7 @@
   var BUTTON_FIT = {
     imrldz0wqds: function (c) { return c.siCalled ? 'r' : c.cold ? 'w' : 'y'; },                    // ECCS STOP
     imrldymb837: function (c) { return c.siCalled ? 'g' : 'y'; },                                  // ECCS START
-    imrmssoa137: function (c) { return c.afwCalled || (c.hot && c.sgLoLo) ? 'r' : 'w'; },           // AUX FEED STOP
+    imrmssoa137: function (c) { return c.dry ? 'r' : 'w'; },                                     // AUX FEED STOP
     imrsjy59pnu: byMode('r', 'y', 'w'),                                                            // COOLANT PUMP OFF
     ims3xfeye1q: byMode('w', 'y', 'r'),                                                            // RHR ISOLATE
     ims3wg27iif: function (c) { return c.hot && c.aboveRhr ? 'r' : 'g'; },                          // RHR ALIGN
@@ -770,6 +770,7 @@
    * snapshot and the conditions before it, which hold each reading's deadband so a colour cannot flicker at its threshold.
    * band(name, value, on, off): true past `on`, false past `off`, in between it stays as it was. */
   var FIT_F = function (f) { return (f - 32) * 5 / 9; };
+  var FIT_HOLD_S = 3;
   function nextFit(s, was) {
     var i = (s && s.instruments) || {}, c = CS(s), P = RD.pwr2 && RD.pwr2.protection, R = RD.pwr2 && RD.pwr2.rhr;
     var blocks = (s && s.rps_state && s.rps_state.trip_blocks) || {}, E = (P && P.ESFAS) || {}, psi = 145.03774;
@@ -790,10 +791,13 @@
     o.loSteam = band('loSteam', i.steam_pressure, (E.si_lo_steam_press_psia || 327.7) / psi, ((E.si_lo_steam_press_psia || 327.7) + 20) / psi);
     o.siCalled = c.si_actuated === true || alarmIn(s, 'ctmt_press_hi') || (!blocks.si_trip && !o.cold && (o.loPress || o.loSteam));
     o.siHeld = c.si_rearm_blocked === true;
-    o.sgLoLo = alarmIn(s, 'sg_level_lolo') || band('sgLoLo', i.sg_level, 17, 20);
-    /* aux feed called for: its latch, or a start signal still standing after STOP has reset the latch (pwr2_protection.js:
-     * safety injection starts it, and so does losing main feed, which the SG FEED card already reads as NO FLOW) */
-    o.afwCalled = c.afas_actuated === true || o.siCalled || (o.hot && feedNoFlow(s));
+    /* aux feed needed and not there: hot, no feedwater of either kind flowing (fw_flow is main + aux), and the level under the
+     * 28 to 38 % band aux feed holds. It must stand FIT_HOLD_S of plant time, or the automatic start would flash it. */
+    o.noFeed = band('noFeed', i.fw_flow, 0.002, 0.004);
+    o.sgLow = band('sgLow', i.sg_level, 28, 31);
+    var now = s && s.metadata ? s.metadata.sim_time : null, need = o.hot && o.noFeed && o.sgLow;
+    o.drySince = !need ? null : !was || now == null ? -1e9 : was.drySince != null ? was.drySince : now;   // no history: it was standing
+    o.dry = need && (now == null || now - o.drySince >= FIT_HOLD_S);
     var rp = ((R && R.RHR && R.RHR.permissive_open_psig) || 425) + 14.7;
     o.aboveRhr = band('aboveRhr', i.primary_pressure, (rp + 10) / psi, rp / psi);
     /* the low alarms, held 4 points past their setpoints (20 below program; 17 %): the alarm alone came, went and came again
@@ -811,6 +815,10 @@
     _fit.out = nextFit(s, _fit.t != null && t != null && t >= _fit.t ? _fit.out : null);   // a rewind or a new plant starts afresh
     _fit.t = t; _fit.snap = s;
     return _fit.out;
+  }
+  function dumpAutoWrong(s) {
+    var c = CS(s);
+    return c.steam_dump_c9 === false || (c.steam_dump_off_normal === true && !IN(s).turbine_tripped);
   }
   var BUTTONS = {
     // --- HPI / ECCS ---
@@ -958,13 +966,13 @@
     imrpnyaxsb3: { press: function () { toggleLatchRod('shutdown_rods', 1); }, warn: function () { return latchActive('shutdown_rods', 1); } },
     imrpnyf37ju: { press: function () { toggleLatchRod('shutdown_rods', -1); }, warn: function () { return latchActive('shutdown_rods', -1); } },
     // --- Steam dump: AUTO / OPEN / CLOSE ---
-    /* AMBER WHEN OFF-NORMAL (OWNER RULING 2026-12-14, row 2): green in the mode the turbine calls for,
-     * amber in the turbine-trip controller, in steam-pressure mode with the turbine on line, or with
-     * C-7 armed (`steam_dump_off_normal`, pwr2_shell). Pressing it returns it to normal. The retired
-     * engine publishes no such field and keeps the green lamp. */
+    /* YELLOW WHEN AUTO IS SET WRONG OR CANNOT WORK. After a trip the turbine-trip controller holds temperature by itself, which
+     * is its job: green (2026-12-22, coordinator's decision put to the owner; it was yellow under OWNER RULING 2026-12-14, row 2).
+     * Yellow: the condenser is lost (C-9), so the dump cannot open; or, turbine on line, steam-pressure mode or a C-7 arm left
+     * standing with the dump shut (`steam_dump_off_normal`, pwr2_shell), which a press of AUTO puts right. */
     imrppqg6mcc: { press: function () { cmd({ action: 'set_steam_dump', mode: 'auto' }); },
-                   active: function (s) { return !!CS(s).steam_dump_auto && CS(s).steam_dump_off_normal !== true; },
-                   warn: function (s) { return CS(s).steam_dump_auto === true && CS(s).steam_dump_off_normal === true; } },
+                   active: function (s) { return !!CS(s).steam_dump_auto && !dumpAutoWrong(s); },
+                   warn: function (s) { return CS(s).steam_dump_auto === true && dumpAutoWrong(s); } },
     /* MAN (was OPEN, the #570 button that could only throw — OWNER, 2026-12-09: "Can we make the
      * steam dump Manual button work?"). Sends the PRESENT valve position as the manual demand, so
      * the transfer is bumpless; the DUMP SETPOINT box then takes the position (numPct). The
@@ -5759,7 +5767,7 @@
     // BORON
     imrmtlyf64y: card(330, 430, 195, 115, 'P'),
     imrqp6avzkw: key(340, 456, 55, 28),
-    imrpq29jo7t: box(405, 455, 110, { labelAt: [110,-15,'r'] }),
+    imrpq29jo7t: box(405, 455, 110, { labelAt: [110,-18,'r'] }),
     ims2jv3wydh: cap(340, 495),
     ims2jva1ff5: read(515, 494, 'r', 15, { unitSlot: 22 }),
     ims3wxqn8e2: cap(340, 518),
@@ -5771,11 +5779,11 @@
     imro8zestdm: key(340, 600, 80, 25),
     imro900yzeq: key(340, 630, 80, 25),
     imro901sddd: key(340, 660, 80, 25),
-    imro929i738: box(340, 706, 80, { labelAt: [80,-15,'r'] }),
+    imro929i738: box(340, 706, 80, { labelAt: [80,-16,'r'], labelSize: 12 }),
     imro969lnex: key(435, 600, 80, 25),
     imro96ei9hd: key(435, 630, 80, 25),
     imro96h8lip: key(435, 660, 80, 25),
-    imro96mj15p: box(435, 706, 80, { labelAt: [80,-15,'r'] }),
+    imro96mj15p: box(435, 706, 80, { labelAt: [80,-16,'r'], labelSize: 12 }),
     ims152h29ju: cap(340, 750),
     imsgtgacdhu: cap(340, 765),
     imrsg8b7b9o: box(415, 749, 100),
@@ -5829,7 +5837,7 @@
     ims3l6k3mb0: mix(card(1055, 600, 385, 185, 'P'), { notch: [186, 63] }),
     bdCtmtCard: card(1263, 731, 177, 54, 'P'),
     bdCtmtLbl: cap(1274, 762),
-    bdCtmtPress: read(1434, 762, 'r', 14, { unitSlot: 24 }),
+    bdCtmtPress: read(1437, 762, 'r', 13, { unitSlot: 24 }),
     ims3xf18pk8: cell(1060, 605, 90, 175, 'P'),
     ims3wg27iif: key(1065, 632, 80, 25),
     ims3xfeye1q: key(1065, 662, 80, 25),
@@ -5839,12 +5847,12 @@
     imrle1mc0lk: key(1160, 632, 80, 25),
     imrldymb837: key(1160, 662, 80, 25),
     imrldz0wqds: key(1160, 692, 80, 25),
-    bdRhrCooldownRate: { left: 1062, top: 689, width: 86, labelSize: 10, fontSize: 13, unitSize: 9, cardRead: true },
+    bdRhrCooldownRate: { left: 1060, top: 689, width: 92, labelSize: 10, fontSize: 12, unitSize: 9, cardRead: true },
     imrmslginf9: cell(1250, 605, 90, 117, 'P'),
     imrmtg3r8ez: key(1255, 632, 80, 25),
     imrprbi6ui1: key(1255, 662, 80, 25),
     imrqn630s3b: key(1255, 692, 80, 25),
-    imrpq48hn3t: box(1160, 744, 80, { labelAt: [80,-15,'r'], fontSize: 13, unitSize: 9 }),
+    imrpq48hn3t: box(1160, 744, 80, { labelAt: [80,-15,'r'], labelSize: 10, fontSize: 13, unitSize: 9 }),
     imrmslvu2c0: cell(1345, 605, 90, 117, 'P'),
     imrmtimyxef: key(1350, 632, 80, 25),
     imrmtin8wm3: key(1350, 662, 80, 25),
@@ -5870,9 +5878,9 @@
     imrppqxggbj: key(1585, 392, 55, 25),
     ims3wu2kxnl: cap(1465, 425),
     imrr1gwi93j: read(1640, 421, 'r', 15, { unitSlot: 26 }),
-    ims3wm9sud7: cap(1465, 459),
-    ims3wmlmmg0: cap(1465, 474),
-    ims31tq7mgc: box(1537, 459, 103, { labelAt: [103,-12,'r'] }),
+    ims3wm9sud7: cap(1465, 462),
+    ims3wmlmmg0: cap(1465, 477),
+    ims31tq7mgc: box(1537, 463, 103, { labelAt: [103,-17,'r'], labelSize: 14 }),
     // SG FEED
     imrqxsodu5j: card(1455, 505, 195, 140, 'S'),
     ims89lnqmip: read(1640, 511, 'r', 12, { unitSize: 9 }),

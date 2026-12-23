@@ -1673,7 +1673,7 @@ function runSuite(quietRec) {
     /* 2026-12-14 (owner: "Make the dump-interlock change"): C-9 lost reads on the card in AUTO as well */
     var sPA = wP.snap(), wPA = D.valueFor(WORD, sPA);
     q('C-9 lost shows in AUTO too: the dump in steam-pressure mode with the circulating water lost reads NO CIRC WTR in amber, not STM PRESS',
-      CS0(sPA).steam_dump_mode === 'pressure' && CS0(sPA).steam_dump_c9 === false &&
+      CS0(sPA).steam_dump_mode === 'pressure' && CS0(sPA).steam_dump_c9 === false && amb(sPA) === 'a' &&
       wPA && wPA.text === 'NO CIRC WTR' && wPA.color === '#d8a657',
       'mode ' + CS0(sPA).steam_dump_mode + ', c9 ' + CS0(sPA).steam_dump_c9 + ', word ' + JSON.stringify(wPA));
     var sPT = JSON.parse(JSON.stringify(sPA)); sPT.control_state.steam_dump_mode = 'tavg'; sPT.control_state.steam_dump_p12 = true;
@@ -1735,8 +1735,8 @@ function runSuite(quietRec) {
     q('AFW reads HOLDING only while the afw_level hold is engaged; disengaged at throttle 0 it reads RUNNING',
       hEng === 'HOLDING' && thrEng <= 0 && hDis === 'RUNNING' && thrDis <= 0 && IN0(wF.snap()).afw_pump_running,
       'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
-    /* THE TURBINE TRIP (row 2): Tavg mode follows the trip by itself (the C-8 trip controller) and AUTO
-     * turns amber; the press selects STM PRESS, normal with the turbine still tripped, and green. Then the
+    /* THE TURBINE TRIP: Tavg mode follows the trip by itself (the C-8 trip controller) and AUTO stays green
+     * (amber until 2026-12-22, row 2); the press selects STM PRESS, still green. Then the
      * startup-14c state: steam-pressure mode with the turbine on line is amber, and the press gives TAVG and
      * green. Own worlds, bound and re-bound (`bindWorld`). INJECTION: `steam_dump_off_normal: false` in
      * pwr2_shell reds it. */
@@ -1749,9 +1749,9 @@ function runSuite(quietRec) {
     wZ.cmd({ action: 'set_steam_dump', mode: 'pressure' }); wZ.tick(2);
     var zB = amb(wZ.snap()), zmB = CS0(wZ.snap()).steam_dump_mode;
     D.onButton(DAUTO, {}); wZ.tick(3);
-    q('a turbine trip turns the Tavg-mode AUTO amber by itself; pressing it gives STM PRESS and green. ' +
+    q('a turbine trip leaves the Tavg-mode AUTO green (2026-12-22: it is doing its job); pressing it gives STM PRESS and green. ' +
       'Steam-pressure mode with the turbine on line is amber, and the press gives TAVG and green (row 2)',
-      tA === 'g' && tB === 'a' && mB === 'tavg' && amb(sT2) === 'g' && CS0(sT2).steam_dump_mode === 'pressure' &&
+      tA === 'g' && tB === 'g' && mB === 'tavg' && amb(sT2) === 'g' && CS0(sT2).steam_dump_mode === 'pressure' &&
       zB === 'a' && zmB === 'pressure' && amb(wZ.snap()) === 'g' && CS0(wZ.snap()).steam_dump_mode === 'tavg',
       'trip: ' + tA + ' -> ' + tB + ' (' + mB + ') -> ' + amb(sT2) + ' (' + CS0(sT2).steam_dump_mode + '); on line: ' +
       zB + ' (' + zmB + ') -> ' + amb(wZ.snap()) + ' (' + CS0(wZ.snap()).steam_dump_mode + ')');

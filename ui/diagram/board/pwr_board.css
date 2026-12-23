@@ -617,6 +617,9 @@
 .bd-num-hint { color: #6b8598; font: 400 10px/12px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.04em; white-space: nowrap; }
 .bd-num-cap { color: #9fb3c4; font: 600 13px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.06em; white-space: nowrap; }
 .bd-cards .bd-num-hint { color: #7f96a8; }
+/* the two readings whose alarm box ran over the unit's last letter: 3 px of air inside the box at each end */
+.bd-cards [data-item="bdCtmtPress"], .bd-cards [data-item="bdRhrCooldownRate"] .bd-ro-read { padding-left: 5px; padding-right: 5px; }
+.bd-cards [data-item="bdRhrCooldownRate"] .bd-ro-label { margin-left: 3px; }
 .bd-cards .bd-num-frame { background: #04070a; border-color: #1a2530; border-bottom-color: #4fe3ff; border-radius: 0; }
 .bd-cards .bd-num-steps button { background: var(--key-bg); color: var(--key-text); }
 /* the key: raised (a dark ledge under it). SELECTED = the whole key filled, pressed in (no ledge) and bold, so the lit one
