@@ -1056,13 +1056,14 @@ function runSuite(RD, rec, quiet) {
       var drv = { spray_manual: 0, heaters_manual: 0, block_valve: false },
           hh = W.h_l(316, 15.41), Q = 0, peak = 0, r;
       PZ.stepPressurizer(pz, s, DT, drv);
+      var metal = function () { return pz.wall ? pz.wall.C * (pz.wall.T[0] + pz.wall.T[1]) : 0; }, m0 = metal();
       for (var t = 0; t < 3.0; t += DT) {
         CORE.step(s, DT, { sources: [{ node: 'hot_leg', mdot: 37, h: hh }] });
         r = PZ.stepPressurizer(pz, s, DT, drv);
         Q += (r.wall_kW || 0) * DT;
         if (Math.abs(r.wall_kW || 0) > peak) peak = Math.abs(r.wall_kW || 0);
       }
-      return { Q: Q, peak: peak };
+      return { Q: Q, peak: peak, dMetal: metal() - m0 };
     }
     var restored = PZ.migrateState(PZ.createPressurizer({ P: 15.41, dryWall: true }), 15.41);
     var fresh = PZ.createPressurizer({ P: 15.41 });
@@ -1077,6 +1078,11 @@ function runSuite(RD, rec, quiet) {
       wallAB.M.toFixed(0) + ' kg of metal taking ' + (-wallAB.r.Q).toFixed(2) + ' kJ out of the ' +
       'insurge (peak ' + wallAB.r.peak.toFixed(2) + ' kW) against ' + (-wallAB.f.Q).toFixed(2) +
       ' kJ for a freshly built vessel and ' + wallAB.d.Q.toFixed(2) + ' for one with no metal');
+
+  ckT('...and the metal gains exactly what the fluid gives it: the share of the shell on the saturated ' +
+      'pool exchanges nothing, on either side',
+      wallAB.f.dMetal > 1 && Math.abs(wallAB.f.dMetal + wallAB.f.Q) < 0.001,
+      'metal +' + wallAB.f.dMetal.toFixed(3) + ' kJ, fluid ' + wallAB.f.Q.toFixed(3) + ' kJ');
 
   /* ---- 8. THE CHOKED RELIEF LAW (#515 Build 2, 2026-08-26) --------------------------------- */
   head('THE CHOKED RELIEF  [area from the rating, flux from Layer 0; steam, then flashing water]');
@@ -1425,6 +1431,8 @@ MUT.requireCleanRun(rec, '  run_pwr2_pressurizer: ' + pass + ' passed, ' + fail 
 
 var PZSRC = fs.readFileSync(path.join(SRC, 'pwr2_pressurizer.js'), 'utf8').replace(/\r\n/g, '\n');
 var MUTATIONS = [
+  ['the shell is charged for its whole area, the fluid for part of it (2026-12-23)',
+   'pz.wall.T[0] += (Q_full - Q_wall_kW) * dt / pz.wall.C;', ';'],
   ['LTOP never arms (#854 -- the cold plant relieves at setpoint + 100 psi again)',
    '    var cold = T <= RELIEF.ltop_enable_c ? true',
    '    var cold = false ? true'],
