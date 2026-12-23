@@ -6,7 +6,8 @@
  *   GET  /dashboard?view=reports         bug reports, newest first
  *   GET  /dashboard?key=<r2 key>         one report
  *   GET  /dashboard?key=<r2 key>&raw=1   the decompressed JSON, as-is
- *   GET  /dashboard?view=analytics       traffic + page performance (analytics.js)
+ *   GET  /dashboard?view=analytics       visitors (analytics.js)
+ *   GET  /dashboard?view=health          is data arriving, days without data, page speed (health.js)
  *   GET  /dashboard?view=usage           walkthroughs + in-sim feature usage (usage.js)
  *   GET  /dashboard?view=sessions        per-session drill-down (sessions.js)
  *   GET  /dashboard?view=session&sid=…   one session's trace
@@ -70,8 +71,13 @@
  * safe to display.
  */
 
-import { esc, html, PAGE_HEAD, nav, cards, etWithDow, etFull } from './render.js';
+import { esc, html, PAGE_HEAD, nav, cards, et, etDay, etFull } from './render.js';
 import { analyticsPage } from './analytics.js';
+import { healthPage } from './health.js';
+import { feedbackSection } from './feedback.js';
+import { trend, fold, CHART_CSS, CHART_JS } from './charts.js';
+import { readRange, rangeBar, attempt, failed, shortDate } from './range.js';
+import { dayRange } from './stats.js';
 import { usagePage } from './usage.js';
 import { sessionList, sessionDetail } from './sessions.js';
 import { featuresPage, featuresAction } from './features.js';
@@ -211,13 +217,35 @@ async function fetchBundle(env, key) {
   return { bundle: JSON.parse(text), origin: (obj.customMetadata && obj.customMetadata.origin) || '' };
 }
 
+const FIRST = 6;       // reports shown before the fold; more would push the charts out of reach on a phone
+const REPORTS_CSS = `<style>
+  .fbp { max-width:1500px; margin:0 auto; } .fbg { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start; }
+  .fbx { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:12px 14px; min-width:0; overflow-wrap:anywhere; } .fbx h3 { margin:4px 0 8px; }
+  .fbx.slim svg.wide { display:none !important; } .fbx.slim svg.slim { display:block !important; max-width:620px; } .fbx th { overflow-wrap:normal; }
+  .fbx table { display:block; overflow-x:auto; max-width:100%; }
+  @media (max-width:1100px) { .fbg { grid-template-columns:1fr; } }
+</style>`;
 async function reportList(env, url) {
   if (!env.BUNDLES) return html('no bucket bound', 503);
 
   // Keys sort newest-first as plain strings: the date segment dominates, and within a
   // day the base36-millisecond id segment is monotonic too.
-  const listed = await env.BUNDLES.list({ prefix: 'bundles/', limit: 1000 });
-  const keys = listed.objects.map((o) => o.key).sort().reverse();
+  const keys = [];
+  let cursor;
+  do {     // every page: the store lists OLDEST first, so one page of 1000 would hide the newest
+    const l = await env.BUNDLES.list({ prefix: 'bundles/', limit: 1000, cursor });
+    l.objects.forEach((o) => keys.push(o.key));
+    cursor = l.truncated ? l.cursor : undefined;
+  } while (cursor);
+  keys.sort().reverse();
+  const today = etDay(Date.now()), t = env.CF_ANALYTICS_TOKEN;
+  const dayOf = (key) => { const ms = parseInt((String(key).split('/')[2] || '').split('-')[0], 36); return Number.isFinite(ms) ? etDay(ms) : ''; };
+  const daysOf = keys.map(dayOf).filter(Boolean).sort();
+  const r = readRange(url, today, daysOf[0]);
+  const perDay = new Map();
+  daysOf.forEach((day) => perDay.set(day, (perDay.get(day) || 0) + 1));
+  const inRange = daysOf.filter((day) => day >= r.from && day <= r.to).length;
+  const useP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return feedbackSection(t, env, r.from, r.to, { n: inRange, err: '' }); });
   const shown = keys.slice(0, 50);
 
   const rows = await Promise.all(shown.map(async (key) => {
@@ -241,7 +269,7 @@ async function reportList(env, url) {
     // it is a click away. The old 140 was sized for a table cell.
     const preview = note.length > 400 ? note.slice(0, 400) + '…' : note;
     return {
-      title: etWithDow(when),
+      title: shortDate(etDay(when), today) + ', ' + et(when).slice(11, 16),
       meta: [
         { k: 'Plant', v: plant || '—', mono: true },
         { k: 'Channel', v: channel || '—', mono: true },
@@ -252,13 +280,18 @@ async function reportList(env, url) {
     };
   }));
 
-  return html('<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports', url)
-    + '<h1>Bug reports — ' + rows.length + ' of ' + listed.objects.length + ', newest first</h1>'
-    + '<p class="muted">Times are Eastern.</p>'
-    + cards(rows)
-    + (listed.objects.length > rows.length ? '<p class="muted">Showing the most recent ' + rows.length + '.</p>' : '')
-    + '</body></html>');
+  const use = await useP;
+  /* The store keeps every report, so a day with none is a real zero, not a gap. */
+  const chart = trend(dayRange(r.from, r.to).map((day) => ({ day, partial: day === today, rel: null, v: [perDay.get(day) || 0] })), ['Reports'],
+    { dayText: (day) => shortDate(day, today), label: 'Reports per day' });
+  return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + CHART_CSS + REPORTS_CSS
+    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports', url) + '<div class="fbp">'
+    + '<h1>Feedback</h1><p class="muted"><b>' + keys.length + '</b> report' + (keys.length === 1 ? '' : 's') + ' in all, newest first. Times are Eastern. <a href="#ratings">Ratings and reports per day</a></p>'
+    + cards(rows.slice(0, FIRST))
+    + (rows.length > FIRST ? fold('The ' + (rows.length - FIRST) + ' before these' + (keys.length > rows.length ? ' (older ones are not listed)' : ''), cards(rows.slice(FIRST))) : '')
+    + '<h2 id="ratings">Over time</h2>' + rangeBar('reports', r, today)
+    + '<div class="fbg"><section class="fbx slim"><h3>Reports per day: ' + inRange + ' in this range</h3>' + chart + '</section>'
+    + '<section class="fbx">' + (use.err ? failed('Ratings and form use', use) : use.v) + '</section></div></div>' + CHART_JS + '</body></html>');
 }
 
 async function reportDetail(env, key, url) {
@@ -390,6 +423,7 @@ export async function handleDashboard(env, url, request) {
   const view = url.searchParams.get('view');
   if (view === 'pending') return pendingPage(env, url);
   if (view === 'analytics') return analyticsPage(env, url);
+  if (view === 'health') return healthPage(env, url);
   if (view === 'usage') return usagePage(env, url);
   if (view === 'walkthroughs') return walkthroughsPage(env, url);
   if (view === 'sessions') return sessionList(env, url);

@@ -297,7 +297,7 @@ function literals(src) {
   var okRes = await get(mod, '?view=analytics', goodCookie);
   var okBody = await okRes.text();
   ck('a well-formed, unexpired cookie reaches the analytics view',
-     /<h1>Analytics/.test(okBody) && !isLogin(okBody),
+     /<h1>Visitors/.test(okBody) && !isLogin(okBody),
      'status ' + okRes.status + ', ' + okBody.length + ' bytes');
 
   var wrongKey = await get(mod, '?view=analytics',

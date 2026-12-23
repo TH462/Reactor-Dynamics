@@ -37,3 +37,10 @@ export function walkthroughName(id) {
   if (own(RETIRED, k)) return RETIRED[k] + ' (retired)';
   return k || '(none)';
 }
+
+export function countryName(code) {
+  if (code === 'XX') return 'Unknown';       // Cloudflare's own two: no country, and the Tor network
+  if (code === 'T1') return 'Tor';
+  if (!/^[A-Z]{2}$/.test(code)) return code || 'Unknown';
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch (e) { return code; }
+}

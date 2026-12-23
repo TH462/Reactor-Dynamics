@@ -78,7 +78,7 @@ function literals(src) {
  * percentage or a duration, so it has no instant to convert and an ET import there would
  * be an unused symbol added to satisfy a gate. It is read anyway — it now owns the
  * Analytics Engine queries — and carries its own tripwire further down. */
-var VIEWS = ['worker/src/dashboard.js', 'worker/src/analytics.js',
+var VIEWS = ['worker/src/dashboard.js', 'worker/src/analytics.js', 'worker/src/health.js',
              'worker/src/sessions.js', 'worker/src/features.js'];
 var SRC = {};
 ['worker/src/render.js', 'worker/src/usage.js'].concat(VIEWS)
@@ -360,8 +360,8 @@ test('the traffic table is RE-GROUPED into Eastern days, not relabelled', functi
    * UTC calendar days; the row marked 2026-08-11 holds 20:00 on the 10th through 20:00
    * on the 11th Eastern. A page built on that dimension and headed "Date (ET)" is wrong
    * by four or five hours in every row and looks entirely correct. */
-  ck('the by-day query groups by datetimeHour', /rumGroup\(\s*'datetimeHour'/.test(a));
-  ck("no query asks for the API's own UTC `date` dimension", !/rumGroup\(\s*'date'/.test(a));
+  ck('the by-day query groups by datetimeHour', /live\('datetimeHour'/.test(a));
+  ck("no query asks for the API's own UTC `date` dimension", !/(rumGroup|live|by)\(\s*'date'/.test(a));
   /* WAS `/etDay\(d\.datetimeHour\)/` -- hour rows summed into Eastern days after the fetch.
    * Country x referrer x day stopped hour-bucketing on 2026-09-20: closed days come from the
    * first-party store already keyed by Eastern day, and only TODAY is fetched live, so there
@@ -381,7 +381,7 @@ test('the traffic table is RE-GROUPED into Eastern days, not relabelled', functi
    * it can tell you the helper stopped being called; it cannot tell you it is right. */
   ck('the live "today" window is still DERIVED from the helper (deletion tripwire only)',
     /todayFromIso\s*=\s*new Date\(etDayStartMs\(today\)\)/.test(a)
-    && /todayFrom\s*=\s*new Date\(etDayStartMs\(today\)\)/.test(a));
+    && /rumGroup\(dims, order, limit, todayFromIso, todayToIso\)/.test(a));
   ck('...and the by-day headline still buckets its hours with etDay()',
     /etDay\(\s*d\.datetimeHour\s*\)/.test(a) || /dailyTotals\(/.test(a));
   ck('the column says ET', /label:\s*'Date \(ET\)'/.test(a));
@@ -397,12 +397,9 @@ test('the traffic table is RE-GROUPED into Eastern days, not relabelled', functi
    * the live fetch is one day, and the floor under its limit is generous for one day's
    * country x referrer cardinality. (Neither form DETECTS truncation -- that gap is real and
    * is tracked separately; this check has never closed it.) */
-  ck('the country x referrer live fetch is scoped to today alone',
-    /* `[\s\S]{0,140}?` and not `[^)]*`: the call spans two physical lines AND contains
-     * `Math.max(limit, 500)`, whose own `)` ends a negated-class match early. */
-    /rumGroup\('countryName refererHost requestHost'[\s\S]{0,140}?todayFromIso, todayToIso\)/.test(a));
-  ck('...and its row limit has a floor rather than riding on the window length',
-    /hybridCountryReferrerDay\(500\)/.test(a) && /Math\.max\(limit, 500\)/.test(a));
+  // Every live query goes through one helper, so the window above is the only one there is (2026-12-23).
+  ck('every live Cloudflare read goes through the one today-only helper', (a.match(/rumGroup\(/g) || []).length === 2);
+  ck('...and its row limit has a floor rather than riding on the window length', /const SHOWN = 5, KEYS = 1000/.test(a));
 });
 
 /* #764 UNIT 2b REWROTE THE WINDOW ENTIRELY — arbitrary [from,to] read from the first-party
@@ -418,7 +415,7 @@ test('the arbitrary window: whole Eastern days by construction, and CLAMPED to t
    * Cloudflare query left on the page — Web Vitals — scoped exactly as render.js's header
    * requires ("still governs the live Cloudflare half"). */
   ck('Web Vitals still uses windowStartMs, scoped to its own fixed 7-day query',
-    /const vFrom = new Date\(windowStartMs\(nowMs, RUM_FULL_RES_DAYS\)\)\.toISOString\(\)/.test(a));
+    /const vFrom = new Date\(windowStartMs\(nowMs, RUM_FULL_RES_DAYS\)\)\.toISOString\(\)/.test(CODE['worker/src/health.js']));
   /* The old form: `new Date(...).toISOString().slice(0, 11) + '00:00:00Z'` — a UTC
    * midnight. It leaves the oldest row holding the last 19 or 20 hours of its Eastern
    * day, which reads as a quiet morning rather than as a partial bucket. */
@@ -428,14 +425,13 @@ test('the arbitrary window: whole Eastern days by construction, and CLAMPED to t
    * `partialDay` concept to say so. The NEW picker cannot produce that case at all — `from`
    * is always a whole Eastern day (`stats.parseDay` accepts nothing else), so the only
    * "partial" day left is TODAY, which has no first-party row yet and is fetched live. */
-  ck('a picked start before the store is CLAMPED to the store’s first day',
-    /if \(sr && from < sr\.first\) \{/.test(a));
+  /* WAS a clamp of the start. Days before the store began now stay in the range and read "no data", which
+   * run_dashboard_trend checks on the rendered page; the floor of All is what is left to pin here. */
+  ck('All is stopped at the retention floor', /early\.v\.first < floor \? floor : early\.v\.first/.test(a));
   ck('today, and only today, is marked partial', /partial: true/.test(a) && /if \(day === today\)/.test(a));
-  // The labelling itself is pinned behaviourally above; this is only that the by-day
-  // table routes through it and hands it the row it actually computed.
-  ck('the by-day rows are titled by dayLabel', /dateLabel: dayLabel\(r\.day, r\.partial \? r\.day : null\)/.test(a));
+  ck('the by-day rows are titled by shortDate, today marked (so far)', /dateLabel: shortDate\(r\.day, today\) \+ \(r\.partial \? ' \(so far\)' : ''\)/.test(a));
   ck('and the marker is explained inline, next to the row it marks',
-    /today, live/.test(a) && /today, live and partial/.test(a));
+    /Today is unfinished \(hollow point\)/.test(a));
 
   /* The old warning opened "Window > 7 days:" — a claim about the window rather than
    * about the answer, and false for every one of the four hours a day the 7d view was
@@ -452,9 +448,7 @@ test('the arbitrary window: whole Eastern days by construction, and CLAMPED to t
    * asserts the ABSENCE of the literal as well as the presence of the measured value.
    * FIVE OTHER SITES on the page still print the '+/-10' literal; they are the same latent
    * defect, deliberately not fixed in that change, and this check does not cover them. */
-  ck('the section reports the interval it MEASURED, not a hard-coded 10',
-    /coarse \(±' \+ r\.si \+ '\)/.test(a)
-      && /rounded to the nearest ' \+ \(worstSi/.test(a));
+  ck('a rounded row reports the interval it MEASURED', /'±' \+ \(r\.si > 1 \? r\.si : 10\)/.test(a));
   ck('...and that section no longer hard-codes the interval anywhere',
     !/countryReferrerDayNote[\s\S]{0,400}coarse \(±10\)/.test(a));
 });
@@ -472,7 +466,7 @@ test('every view routes its instants through the Eastern helpers', function (ck)
   ck('sessions: the written time is converted', /etWithDow\(r\.timestamp\)/.test(s));
   ck('sessions: first_seen is converted', /etWithDow\(r\.first_seen\)/.test(s));
   var d = CODE['worker/src/dashboard.js'];
-  ck('reports: the list is converted', /etWithDow\(when\)/.test(d));
+  ck('reports: the list is converted', /shortDate\(etDay\(when\), today\) \+ ', ' \+ et\(when\)/.test(d));
   ck('reports: the detail heading is converted', /etFull\(when\)/.test(d));
   ck('features: the KV stamp is converted', /etFull\(updated\)/.test(CODE['worker/src/features.js']));
   /* THE USAGE PAGE'S TRIPWIRE. It is exempt from the import sweep above because it prints

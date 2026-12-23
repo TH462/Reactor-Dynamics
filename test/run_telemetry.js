@@ -246,7 +246,7 @@ var INJECTIONS = {
     "        recordThrottle(env, (isBundle ? 'bundle' : 'events') + ':' + ip);"],
   // The dashboard line shown even at zero — the "0 requests rate-limited" drift the
   // function's own header warns against: a routine-looking line where `.warn` belongs.
-  'wk-throttle-line-shown-at-zero': ['worker/src/analytics.js',
+  'wk-throttle-line-shown-at-zero': ['worker/src/health.js',
     '  if (!throttled) return \'\';', ''],
   // `.warn` dropped: a non-zero count would render, but as neutral text indistinguishable
   // from every other line on the page — the one thing the task called out by name.
@@ -270,7 +270,7 @@ var INJECTIONS = {
   'tel-feedback-send-ok-forced': ['ui/app.js', "ev('feedback_send', { attached: !!attached, ok: !!ok });", "ev('feedback_send', { attached: !!attached, ok: true });"],
   'tel-feedback-caller-unnamed': ['ui/app.js', "openFeedback('settings');", 'openFeedback();'],
   'tel-failure-closed-list': ['site/telemetry.js', "failure_inject:  { props: { id: 'enum',", "failure_inject:  { props: { id: ['stuck_porv_open', 'sgtr'],"],
-  'wk-throttle-line-not-warn': ['worker/src/analytics.js',
+  'wk-throttle-line-not-warn': ['worker/src/health.js',
     "  return '<p class=\"warn\"><b>' + throttled + '</b> request'",
     "  return '<p><b>' + throttled + '</b> request'"],
 };
@@ -2348,14 +2348,14 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   })
   .then(function () {
     /* =========================== the dashboard's throttle line (#797) ===================
-     * renderThrottleLine (worker/src/analytics.js) is a PURE function of the query rows,
+     * renderThrottleLine (worker/src/health.js) is a PURE function of the query rows,
      * split out from the query specifically so it can be lifted and run directly — same
      * idiom as hostOf/edgeCountry/botClass above, and for the same reason (HR10: a source
      * scan proves the string exists, not that it renders the right thing under the right
      * condition). */
-    var asrc = readSrc('worker/src/analytics.js');
+    var asrc = readSrc('worker/src/health.js');
     var m = /function renderThrottleLine\(rows\) \{[\s\S]*?\r?\n\}/.exec(asrc);
-    ck('analytics.js\'s renderThrottleLine was found', !!m);
+    ck('health.js\'s renderThrottleLine was found', !!m);
     if (m) {
       var renderThrottleLine = new Function('esc', m[0] + '; return renderThrottleLine;')(function (s) { return String(s); });
       ck('zero rows renders NOTHING — no reassuring "0 requests" line',

@@ -70,13 +70,14 @@ export async function readReturning(apiToken, from, to, botList) {
 
 const pct = (a, b) => (b > 0 ? Math.round((1000 * a) / b) / 10 : null);
 
-export async function returningSection(apiToken, from, to) {
+export async function returningSection(apiToken, from, to, botList) {
   if (to < RETURNING_SINCE_DAY) {
     return '<p class="muted">Not recorded for this window: the simulator started reporting returning '
       + 'players on ' + RETURNING_SINCE_DAY + ' (Alpha 1.8.1).</p>';
   }
-  const cur = await readReturning(apiToken, from, to);
   const prior = priorRange(from, to);
+  const [cur, prev] = await Promise.all([readReturning(apiToken, from, to, botList),
+    prior.from <= RETURNING_SINCE_DAY ? null : readReturning(apiToken, prior.from, prior.to, botList)]);
   const n = dayRange(from, to).length;
   let cmp;
   if (prior.from <= RETURNING_SINCE_DAY) {
@@ -84,7 +85,6 @@ export async function returningSection(apiToken, from, to) {
       + esc(prior.from) + ' to ' + esc(prior.to) + ') reach back to or before ' + RETURNING_SINCE_DAY
       + ', when this was first recorded.</span>';
   } else {
-    const prev = await readReturning(apiToken, prior.from, prior.to);
     const a = pct(cur.ret, cur.total), b = pct(prev.ret, prev.total);
     cmp = a == null || b == null
       ? '<span class="muted">No comparison: ' + (a == null ? 'this window has no simulator sessions'
