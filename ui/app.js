@@ -5543,6 +5543,10 @@
      * clock. Without this the stopped clock dropped the latch below (`idle`), and the first broadcast
      * after the beat re-applied the step's rung over a speed the player had since chosen. */
     if (pausedFor('beat')) return;
+    /* A REWIND STARTS THE STEP OVER, SO A SPEED PRESSED BEFORE IT NO LONGER COUNTS (2026-12-22, chained layman S-3): `over` is keyed on
+     * step, row and rung, which come back the same, so a 600× pressed on cooldown 11 before a Rewind held the clock at 10× after it. */
+    if (cklAuto.t != null && service.simTime < cklAuto.t - 1e-6) { cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }
+    cklAuto.t = service.simTime;
     var a = cklActiveStep(s);
     var want = cklStepSpeed(s, a);
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;

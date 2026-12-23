@@ -5177,7 +5177,9 @@
            * The plant sits ~1 degF/hr from the alarm after every low-power trip, so which step it lands in is the route's,
            * not this card's; declared so it does not drop the 600x boration wait. */
           expect_alarms: ['cooldown_rate_high'],
-          note: 'Do not start cooling until BORON CHEM reads 880 ppm.',
+          /* 2026-12-22 (chained layman S-7): on the plant that ran at full power the dump is still carrying decay heat, and the hotwell
+           * level alarm lights 30 plant-min into this wait (MEASURED, chain:down, 548.1 degF); this leg's own start never lights it. */
+          note: 'Do not start cooling until BORON CHEM reads 880 ppm. If the reactor was running a few hours ago, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.',
           /* row 3 (2026-12-14): the ON row went with the ON button. */
           accs: [{ p: 'boron_target_ppm', op: '~', v: 1719, tol: 781.5,   /* 937.5-2500.5 ppm: the "938" floor to the box's ceiling (was 919.5, the "920" floor) */
                    hl: ['Boron Target'],
@@ -5689,7 +5691,7 @@
          * 5-minute rate peaks -158 degF/hr at +4 min. Authored replay (ramps 7 -> 12) -> tile peak
          * -85 at +42 min, never over 100, 199 degF at +120 min. Split and physics unchanged. */
         { text: 'Cool the plant with RHR into Mode 5, staying under 100 °F per hour.',
-        why: 'At 11 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then falls. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit. At 12 % the tile reaches about 100 °F per hour and can set off the alarm, while the water cools about 91 °F in its worst hour. At 16 % it reads about 120 °F per hour, and the water cools more than 100 °F in an hour. A higher HX SPLIT cools the plant faster and shrinks SUBCOOLING MARGIN faster.',
+        why: 'A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power a few hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.',
           aim: 'HX SPLIT controls how fast the plant cools, and COOLDOWN RATE shows the result.',
           control: 'Residual Heat Removal (RHR)', target: 'AVG COOLANT TEMPERATURE below 199 °F',
           wait_hint: false,
@@ -5739,10 +5741,18 @@
            * START instead, pressure climbs to 593 psia, past the RHR limit, and step 15 strands. */
           replay_then: { when: { p: 'subcooling_c', op: '<', v: 25 }, cmd: { action: 'set_spray', open: false } },
           /* `< 93` (199.4 °F, printed "199") -> `< 92.5` (198.5 °F, the floor of "198"). */
+          /* STEERED BY THE READOUT, NOT A FIXED SPLIT (2026-12-22, chained layman S-1). MEASURED full stack, seed 42: arriving from
+           * pwr_shutdown the core still makes 2.9 MW (4.2 plant-h after the trip) and 11 % removes 2.3 MW at 340 degF, so step 11
+           * STRANDED (339.9 degF, 528 psia after 466 plant-min); from this leg's own hot_zero_power start decay heat is 0.03 MW and
+           * the same 11 % peaks at -94 degF/hr. The exchanger is not short: 150.4 kW/K (both trains, WTSM 5.1 ML11223A219) removes
+           * 20.9 MW fully open here, and the source raises the flow as the water cools: "As the reactor coolant temperature
+           * decreases, the reactor coolant flow through the RHR heat exchangers is gradually increased". 11d-11g are new: the
+           * steering, and one more spell of spray at 300 degF, because the longer, hotter wait lets the pressurizer's metal carry
+           * pressure to the cold overpressure relief (415-419 psia, 8 to 15 lifts MEASURED without it). */
           /* LAYMAN PASS 8 (2026-09-26) S-11: `speed_text: true` dropped — 11a and 11b each print their own
            * line, and the step-level one printed "600×." a second time under 11b. */
-          wait_speed: 600,
-          note: 'Keep COOLDOWN RATE under 100 °F per hour (it reads negative). If the Cooldown Rate High alarm lights, lower HX SPLIT.',
+          wait_speed: 60,
+          note: 'COOLDOWN RATE reads negative while the plant cools. If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.',
           /* 11a split (#807 item 2, 2026-09-26): the raise was one clause of the spray substep and had no
            * check-off. Graded at the floor of the box's whole-% render of 8 (0.075); at entry it reads 7 (step 9). */
           accs_ordered: true,   // #807 review item 4: the spray press (11c) is not live before the margin (11b)
@@ -5772,10 +5782,10 @@
                   * 54 -> 18 %, 89 psi, SUBCOOLING LOW. 40 sat on the boiling point itself. `< 26.388` is 47.4984 °F, the first "47". */
                  { p: 'subcooling_c', op: '<', v: 26.388,
                    hl_watch: ['Subcooling Margin', 'Pressurizer Spray (PZR)'],
-                   ask: 'Wait for SUBCOOLING MARGIN to fall to 47 °F. To shut the spray on time you need 10× or slower. With Walkthrough sets time warp ticked, the walkthrough sets the speed.',
+                   ask: 'Wait for SUBCOOLING MARGIN to fall to 47 °F, with the spray still on. You shut the spray next.',
                    /* LAYMAN 2026-12-20 S-1: "much earlier" did not say how early is too early. MEASURED (verifier, seed 42): OFF at
                     * 50 degF (5 degF early) -> 416 psia, over the 400 psia RHR limit, LTOP lifts, the leg strands at 11b. */
-                   note: 'If you shut the spray even 5 °F early, at 50 °F, pressure rises back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
+                   note: 'If you shut the spray before this, pressure rises back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
                    /* #965 sweep: spray shut early (at step 9) and this note missed: the relief valve holds pressure up and the margin
                     * never comes down (MEASURED, seed 42: 465 plant-min at Tavg 108 degF, about 30 relief lifts). A notice, not a
                     * relief: a cold plant riding its relief valve is not the Mode 5 this step hands on (numbers: TUNING_LOG
@@ -5799,17 +5809,33 @@
                     * adds Low Subcooling Margin. So the window is 45 -> 40 degF, about 3 plant-minutes: 18 s of wall at 10x, 3 s at 60x.
                     * 10x on THIS row only (11b's 60x carries the long fall to 47 degF); the drop is announced in #warpInfo since
                     * the same pass (ui/app.js syncCklAutoSpeed, the downward branch). Route numbers: TUNING_LOG 2026-12-20-develop-a. */
-                   ask: 'When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card. Press it before the margin gets down to 40 °F.',
-                   note: 'Below 40 °F, water boils at the top of the reactor vessel: PRESSURIZER LEVEL jumps up, then drops when you press OFF.',
+                   ask: 'When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
+                   note: 'Do not wait long. Below 40 °F, water boils at the top of the reactor vessel: PRESSURIZER LEVEL jumps up, then drops when you press OFF.',
                    wait_speed: 10, speed_text: '10× while you wait to shut the spray.', label: 'OFF lit under SPRAY' },
+                 /* 11d: `< 148.6` is 299.5 degF, the first "299". The steering sentence is what the route harness reads (`steerRate`). */
+                 { p: 'tavg_c', op: '<', v: 148.6,
+                   hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Tavg'],
+                   ask: 'Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, raise HX SPLIT by 5. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. Do this until AVG COOLANT TEMPERATURE reads below 300 °F.',
+                   note: 'A reading of -20 or 0 is slower than -50. COOLDOWN RATE takes about 10 plant-minutes to show the effect of a change, so wait that long before you change HX SPLIT again.',
+                   wait_speed: 60, speed_text: '60×. 10 plant-minutes take 10 seconds.', label: 'AVG COOLANT TEMPERATURE below 300 °F' },
+                 /* 11e: `< 1.3754` is 199.5 psi, the first "199". */
+                 { p: 'pressure_mpa', op: '<', v: 1.3754,
+                   hl: ['Pressurizer Spray — Manual'], hl_watch: ['Primary Pressure'],
+                   ask: 'If PRIMARY PRESSURE reads 200 psi or more, press MANUAL under SPRAY and wait for it to read below 200 psi.',
+                   note: 'The metal of the pressurizer is still hot, so pressure climbs while the spray is off. Lowering it now keeps it under the RHR limit until the plant is cold.',
+                   wait_speed: 10, speed_text: '10× while the spray runs.', label: 'PRIMARY PRESSURE below 200 psi' },
+                 { p: 'spray_flow_pct', op: '<', v: 1,
+                   hl: ['Pressurizer Spray — Off'], hl_watch: ['Primary Pressure'],
+                   ask: 'Press OFF under SPRAY, if it is not already lit.',
+                   wait_speed: 1, label: 'OFF lit under SPRAY again' },
                  { p: 'tavg_c', op: '<', v: 92.5,
-                   hl_watch: ['Tavg'],
-                   ask: 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.',
+                   hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Tavg'],
+                   ask: 'Keep the cooling between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.',
                    /* LAYMAN 2026-12-20 b S-1: the tile goes back to its 149 degF top during this wait and stays there to the end.
                     * MEASURED (routes harness): back on the stop at 341.4 plant-min (253 psia) typical seed 42, 341.5 seed 7, 347.0 with
                     * the spray shut at 40 degF, 370.0 spray_off_late; every route after the spray came off and before 11d ticks. */
                    note: 'SUBCOOLING MARGIN rises back to the top of its scale, 149 °F, as the water cools.',
-                   wait_speed: 600, label: 'AVG COOLANT TEMPERATURE below 199 °F' }],
+                   wait_speed: 60, speed_text: '60×. 10 plant-minutes take 10 seconds.', label: 'AVG COOLANT TEMPERATURE below 199 °F' }],
           hl: ['RHR — HX Split', 'Pressurizer Spray — Off'], hl_watch: ['Residual Heat Removal (RHR)', 'Pressurizer Spray (PZR)', 'Subcooling Margin', 'Tavg'] },
         /* THE SPRAY COMES OFF HERE, NOT AT THE RCP STEP — see the note on that step. The plant
          * is cold by now, so the pressurizer shell has almost nothing left to give: MEASURED,
@@ -5871,7 +5897,7 @@
            * 406, 300 plant-min 411.5, peak 414.7 psia near 9 plant-h then falling (366 at 28.8 h); never 440. Off the card, the spray
            * shut at 30 degF (spray_off_late) arrives at 237 and peaks at 312.5 over 10 plant-h. The 440 psi figure is ALIGN's
            * interlock only; the open valve auto-closes at 600 psia, never approached. */
-          note: 'PRIMARY PRESSURE reads about 330 to 415 psi. It rises about 1 psi a plant-minute, goes no higher than about 415 psi, then falls again. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION can still read 627. Mode 5 depends on coolant temperature and boron, not rod position. Step 14 inserts the bank for the next heatup.',
+          note: 'PRIMARY PRESSURE reads about 330 to 415 psi. It rises about 1 psi a plant-minute, goes no higher than about 415 psi, then falls again. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION reads 0 if you came here from the shutdown walkthrough and 627 if you started from this one. Either is fine, because Mode 5 depends on coolant temperature and boron, not rod position.',
           accs: [{ p: 'tavg_c', op: '<', v: 92.5,
                    ask: 'Check AVG COOLANT TEMPERATURE reads below 199 °F.',
                    label: 'AVG COOLANT TEMPERATURE below 199 °F' },

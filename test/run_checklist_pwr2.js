@@ -4574,6 +4574,7 @@ if (!only && RUN_LIVE) {
       /* cooldown 11b (2026-09-26, #807 review item 4): "watch SUBCOOLING MARGIN fall to 32 degF", a `<`
        * row on the same derived channel -- a dead margin pins at -28 degC and false-ticks it, as the TMI rows */
       'pwr_cooldown:11:subcooling_c': 1,
+      'pwr_cooldown:11:pressure_mpa': 1,   /* 11e (2026-12-22): reads DOWNWARD like 8's */
     };
     /* ⚰ THE FOUR `startup_rate_dpm` ROWS LEFT THIS SET WITH THE ROWS THEMSELVES (#796 item 3,
      * 2026-09-20): the 1/M rungs collapsed to one step per plot point by directive, so there is
