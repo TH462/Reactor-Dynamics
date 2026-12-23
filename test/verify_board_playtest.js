@@ -34,6 +34,10 @@ var INJECTS = {
   sticky: { file: '/ui/warp_frame.js', from: 'if (rate <= 1) { if (now && !easing) ease(); return; }', to: 'if (rate <= 1) return;' },
   cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 60px; line-height: 60px;\n  background: #8393a0' },
   relay:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'rebuildConns(); relayText(brEls);', to: 'rebuildConns();' },
+  advtext: { file: W, from: "caption: 'ADV', left: 1148", to: "caption: 'ADV', left: 1134" },
+  sfmark:  { file: W, from: 'SAFETY_MARK_T = 226', to: 'SAFETY_MARK_T = 238' },
+  advplume: { file: '/ui/diagram/board/components/comp_atmospheric_dump.js', from: 'var tall = 8 + 30 * f, wide = 6 + 16 * f;', to: 'f = 1; var tall = 38, wide = 22;' },
+  advwide: { file: '/ui/diagram/board/components/comp_atmospheric_dump.js', from: 'wide = 6 + 16 * f;', to: 'wide = 6 + 200 * f;' },
   plate:  { file: W, from: 'readingPlate: true', to: 'readingPlate: false' },
   cavpose: { file: '/ui/diagram/board/std_pipe.js', from: ' + 2 * Math.ceil(Math.max(0, -r.delay) / r.dur)', to: '' },
   valve:  { file: W, from: "caption: 'DUMP', left: 1252", to: "caption: 'DUMP', left: 1235" },
@@ -275,12 +279,36 @@ function gradeHotwell(at, h, full) {
         var vb = await page.evaluate(function (id) {
           var s = JSON.parse(JSON.stringify(window.__p.base5)); s.metadata.sim_time += 7e6; s.instruments.steam_dump_valve = s.instruments.adv_valve = 100; s.instruments.steam_flow = 1; RD.PwrBoard.render(s);
           var e = document.querySelector('[data-item="' + id + '"]'), g = document.createRange(); g.selectNodeContents(e); var r = g.getBoundingClientRect(); window.__t = e.textContent; e.style.opacity = 0;
-          return { x: r.x - 1, y: r.y, width: r.width + 2, height: r.height };
+          return { x: r.x - 1, y: r.y + r.height * 0.2, width: r.width + 2, height: r.height * 0.6 };   /* the glyph band: a tall font's blank leading is not text */
         }, vid);
         await page.waitForTimeout(100); var vs = (await page.screenshot({ clip: vb })).toString('base64');
         on.push([vid].concat(await page.evaluate(async function (a) { document.querySelector('[data-item="' + a.id + '"]').style.opacity = ''; var i = new Image(); i.src = 'data:image/png;base64,' + a.b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 120) n++; return [/^100/.test(window.__t.trim()), n]; }, { id: vid, b: vs })));
       }
       ck(at + 'steam dump, atmospheric dump and turbine steam readings at 100 % stand clear of the drawings', on.every(function (q) { return q[1] && q[2] === 0; }), JSON.stringify(on));
+
+      /* the relief valves' drawings against every caption and reading round them, all three valves open and venting (owner, 2026-12-22).
+       * Each text is blanked and its own glyph band photographed: anything lit there is drawing under the words. */
+      var open3 = function (pct) { return page.evaluate(function (v) {
+        var s = JSON.parse(JSON.stringify(window.__p.base5)); s.metadata.sim_time += 9e6 + v; s.instruments.adv_valve = v; s.instruments.porv_indicator = v ? 'open' : 'closed'; s.instruments.safety_relief_active = !!v; RD.PwrBoard.render(s); }, pct); };
+      var RV = ['imsgurhunn9', 'ims2jf7fv7m', 'bdSafetyLbl', 'bdSafetyStatus', 'bdSafetyMark', 'imrsgch20pv', 'bdPrtPress', 'imrr1gttt2l', 'ims31ngjkf8', 'imsguptyg16'], under = [];
+      await open3(100); await page.waitForTimeout(500);
+      for (var rid of RV) {
+        var rb = await page.evaluate(function (id) {
+          var out = [], e = document.querySelector('[data-item="' + id + '"]'), w = document.createTreeWalker(e, 4), n; while ((n = w.nextNode())) { if (!n.data.trim()) continue; var g = document.createRange(); g.selectNodeContents(n); var r = g.getBoundingClientRect(); if (r.width) out.push({ x: r.x, y: r.y + r.height * 0.2, width: r.width, height: r.height * 0.6 }); }
+          e.style.opacity = 0; return out; }, rid), lit = 0;
+        await page.waitForTimeout(60);
+        for (var cb of rb) lit += await page.evaluate(async function (b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 120) n++; return n; }, (await page.screenshot({ clip: cb })).toString('base64'));
+        await page.evaluate(function (id) { document.querySelector('[data-item="' + id + '"]').style.opacity = ''; }, rid);
+        under.push([rid, rb.length, lit]);
+      }
+      ck(at + 'the relief valves, open, cover no caption or reading round them', under.every(function (q) { return q[1] > 0 && q[2] === 0; }), JSON.stringify(under));
+      /* the atmospheric dump's opening on the screen, motion off: the plume's light over the vent, and the disc's height */
+      var adv = {};
+      for (var av of [0, 25, 100]) { await open3(av); await page.waitForTimeout(500);
+        var ab = await page.evaluate(function () { var r = document.querySelector('[data-item="imsgu6qi776"]').getBoundingClientRect(), k = r.width / 100, d = document.querySelector('[data-role="adv-disc"]').getBoundingClientRect();
+          return { disc: r.bottom - d.bottom, clip: { x: r.x - 10 * k, y: r.y, width: 54 * k, height: 44 * k } }; });
+        adv[av] = [+ab.disc.toFixed(1), await page.evaluate(async function (b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 180) n++; return Math.round(1000 * n / (c.width * c.height)); }, (await page.screenshot({ clip: ab.clip })).toString('base64'))]; }
+      ck(at + 'the atmospheric dump valve shows its opening at 0, 25 and 100 %: the disc climbs, the plume grows from nothing', adv[25][0] >= adv[0][0] + 0.6 && adv[100][0] >= adv[25][0] + 1.8 && adv[0][1] <= 5 && adv[25][1] >= adv[0][1] + 30 && adv[100][1] >= 2 * adv[25][1], JSON.stringify(adv));
 
       /* the glow (owner, 2026-12-22: it must read as a glow, not as blue water): light between the bundles from 30 %, and out past
        * the vessel wall at full power, against zero power; none of it at the closure head or the bottom head */
@@ -404,7 +432,7 @@ function gradeHotwell(at, h, full) {
       var f60 = await press(60), f600 = await press(600), f3600 = await press(3600);
       /* the look and the walkthrough's warning are verify_warp_frame.js's; here: the frame follows the clock (OWNER, 2026-12-22: at every speed above 1x) */
       ck(at + 'a frame round the page at 60x, thicker at 600x and 3600x, and a tab that names the speed',
-        f60.on && f60.rate === 60 && f60.w === 4 && f600.on && f600.rate === 600 && f600.w === 6 && f3600.on && f3600.w === 7 && f600.wide && /^(60×|Running at [\d,]+× \(60× asked\))/.test(f60.text) && /600×/.test(f600.text) && /3600×/.test(f3600.text), JSON.stringify([f60.w, f60.text, f600.text, f3600.text]));
+        f60.on && f60.rate === 60 && f60.w === 3 && f600.on && f600.rate === 600 && f600.w === 4 && f3600.on && f3600.w === 5 && f600.wide && /^(60×|Running at [\d,]+× \(60× asked\))/.test(f60.text) && /600×/.test(f600.text) && /3600×/.test(f3600.text), JSON.stringify([f60.w, f60.text, f600.text, f3600.text]));
       ck(at + 'it covers no reading, control or alarm, takes no clicks and, under reduced motion, does not move', f600.hit.length === 0 && f600.pe === 'none' && f600.anim === 'none/none', JSON.stringify([f600.hit.slice(0, 4), f600.pe, f600.anim]));
       await page.click('#playBtn'); await page.waitForTimeout(300);
       var fP = await page.evaluate(function () { return window.__p.frame(); });
@@ -415,7 +443,7 @@ function gradeHotwell(at, h, full) {
        * painted frame after it. */
       var drop = await page.evaluate(function () {
         return new Promise(function (res) {
-          var s = window.__p.svc(), t0 = performance.now(), was = window.__p.frame().w === 6;
+          var s = window.__p.svc(), t0 = performance.now(), was = window.__p.frame().w === 4;
           s.handleCommand({ action: 'inject_failure', failure_id: 'rcp_trip' });
           (function poll() {
             if (s.timeAcceleration < 600) { requestAnimationFrame(function () { requestAnimationFrame(function () { res({ was: was, rate: s.timeAcceleration, frame: window.__p.frame() }); }); }); return; }
@@ -424,12 +452,12 @@ function gradeHotwell(at, h, full) {
           })();
         });
       });
-      ck(at + 'a WARP drop on a plant event takes the 600x frame away within two painted frames', f2.on && drop.was && !drop.timeout && drop.rate < 600 && drop.frame.w < 6, JSON.stringify(drop));
+      ck(at + 'a WARP drop on a plant event takes the 600x frame away within two painted frames', f2.on && drop.was && !drop.timeout && drop.rate < 600 && drop.frame.w < 4, JSON.stringify(drop));
       /* refused: the button is pressed, the clock is not in WARP */
       await page.evaluate(function () { window.__p.svc().handleCommand({ action: 'scram' }); }); await page.waitForTimeout(700);
       await page.evaluate(function () { var s = window.__p.svc(); s._warpBlocked = function () { return 'plant in transient'; }; });
       var fR = await press(600);
-      ck(at + 'WARP pressed and refused: the clock runs at 60x and the frame and tab say 60x', fR.rate === 60 && fR.w === 4 && /^(60×|Running at [\d,]+× \(60× asked\))/.test(fR.text), JSON.stringify([fR.rate, fR.on, fR.text]));
+      ck(at + 'WARP pressed and refused: the clock runs at 60x and the frame and tab say 60x', fR.rate === 60 && fR.w === 3 && /^(60×|Running at [\d,]+× \(60× asked\))/.test(fR.text), JSON.stringify([fR.rate, fR.on, fR.text]));
       ck(at + 'no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));
       await ctx.close();
 

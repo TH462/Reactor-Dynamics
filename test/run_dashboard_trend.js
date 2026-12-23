@@ -469,6 +469,7 @@ function dispatchSql(q) {
   if (s.indexOf('WHERE double11 = 1') !== -1) return [];
   if (s.indexOf("blob1 IN ('feedback_open'") !== -1) return [];
   if (s.indexOf("blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0") !== -1) return RETURNING_ROWS.slice();
+  if (s.indexOf("SELECT count() AS n") === 0 && s.indexOf("blob1 = 'session_start'") !== -1) return [{ n: String(RETURNING_ROWS.length) }];
   // The rate-limit probe (review 2026-12-15: its failure is now SHOWN, so the fake answers it).
   if (s.indexOf("blob1 = 'rate_limited'") !== -1) {
     if (THROTTLE_FAIL) throw new Error('run_dashboard_trend: simulated throttle probe failure');

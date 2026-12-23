@@ -36,7 +36,6 @@
  *   node test/run_walkthrough_routes.js                 part A -- pwr_startup (see THE PARTITION)
  *   node test/run_walkthrough_routes_b.js               part B
  *   node test/run_walkthrough_routes_c.js               part C
- *   node test/run_walkthrough_routes_d.js               part D -- pwr_tmi2_meltdown
  *   node test/run_walkthrough_routes.js --all           the unsplit whole, for local debugging
  *   node test/run_walkthrough_routes.js --leg=pwr_startup --route=typical   FILTERED: forced non-zero
  *     (`--leg x` / `--route x` also accepted; any other argument, or an unknown leg, is refused with exit 2)
@@ -93,7 +92,7 @@ var ENTRY_S = 5;        // hollow window: plant-seconds after step entry with no
  * band that ticks and lets go inside PASS_S — a transient pass through the band, or gauge noise
  * at its edge — so a `~` row's un-tick counts only when it had been met for less than PASS_S. */
 var PASS_S = 10;
-/* the operating legs whose newly-lit cautions `named_alarms` grades (2026-12-21); pwr_tmi2_meltdown is left out on purpose,
+/* the operating legs whose newly-lit cautions `named_alarms` grades (2026-12-21);
  * see the grading block in verdicts() */
 var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)
@@ -117,7 +116,9 @@ var COOL11_STEER = { after_row: 3, re: /every (\d+) plant-minutes\. If the plant
 /* 11e / 11f: MANUAL while row 5 is unmet, then OFF below the pressure row 5 grades. `n`: this pair's index in the step's `on` list */
 function cool11Trim(n) { return [
   { after_row: 4, after_row_s: 10, if_row_unmet: 5, if_text: /press MANUAL under SPRAY and wait/, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 50 } },
-  { after_fired: n, p: 'pressure_mpa', op: '<', from_row: 5, cmd: { action: 'set_spray', open: false } }]; }
+  /* OFF once the row has checked off, as the card tells it: pressed at the first reading under the threshold, seeds 1 and 3 turned
+   * at 199.1 psia before the row's five readings and stranded (critic, 2026-12-23) */
+  { after_fired: n, after_row: 5, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: false } }]; }
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -932,55 +933,6 @@ var ROUTES = {
           { after_fired: 2, ins: true, p: 'primary_pressure', op: '<', v: 2.5476, cmd: { action: 'set_spray', open: false } }].concat(cool11Trim(4)) } } },
     ],
   },
-  /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12; twelve steps since #933): the chain to
-   * core damage and the two recovery actions, right column; the AFW block valves open on step 7, as in 1979 (owner
-   * ruling 2026-12-11). Step 1 runs the clock (no `pause`); steps 2-6
-   * hold it when Continue lights; steps 5, 7, 9, 11 and 12 stop it on a late press (`act_pause_s`). The
-   * harness resumes on Continue and after a press that released a hold, as ui/app.js does. */
-  pwr_tmi2_meltdown: {
-    first_step_confirm: 'narrative opener: the starting plant, read with the clock running; its only ask is Continue',
-    final: true,
-    entry_met: ['#1'],
-    steps: {},
-    mistakes: [
-      /* SINCE 2026-11-13 A LATE PRESS CANNOT RUN THE PLANT ON (owner playtest item 10): `act_pause_s` stops the clock
-       * 30 s (step 7) / 60 s (step 9) after the ask, so these two players press on a held clock. `min_dur` is the hold
-       * landing, not the old 900 plant-s. */
-      { id: 'afw_late', kind: 'press late', at: '#7', min_dur: { step: 7, s: 28 }, set: { delay_s: 300 } },
-      { id: 'pumps_off_late', kind: 'press late', at: '#9', min_dur: { step: 9, s: 55 }, set: { delay_s: 900 } },
-      /* the two recoveries the sibling leg teaches, taken at the drain step's entry (critic round 1): each strands it
-       * without its `overtaken` (MEASURED 150 plant-min) */
-      { id: 'block_closed_early', kind: 'press early', at: '#8', set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
-      { id: 'injection_restarted', kind: 'press early', at: '#8', set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_hpi', active: true } }] } },
-      /* the AFW valves opened at once, on step 1, where the opening card outlines them (critic M2, #933): step 7 then finds them
-       * open, and the leg runs the crew's route to the damage. `afw_opened_in_drain` (#933) went with the 2026-12-11 ruling: the
-       * AFW step comes before the drain, so no player opens them during it. The recap is the leg's own end card: a drain step
-       * skipped on the fed generator (as #933 had it) would draw "You stopped the chain of events" instead. */
-      { id: 'afw_opened_at_start', kind: 'press early', at: '#1', must_complete: true, recap: /fed since step 7/, set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
-      /* the block valve shut on step 1 (a first-time player's stray click, 2026-12-10): the pipe stays cold on step 3, whose line says to open it again */
-      { id: 'block_closed_on_1', kind: 'press early', at: '#1', must_complete: true, set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] },
-        override: { '#3': { policy: 'when', base_spec: { policy: 'observe' }, on: [{ p: 'pressure_mpa', op: '>', v: 0, after_s: 30, if_text: /Click it to open it again/, cmd: { action: 'open_block_valve' } }] } } },
-      /* the block valve shut on step 4, before injection starts (critic L4): steps 4 to 6 stand down rather than run 35 wall-min at 1x */
-      { id: 'block_closed_on_4', kind: 'press early', at: '#4', must_complete: true, max_dur: { step: 4, s: 60 }, recap: /You stopped the chain of events/, set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
-      /* the recovery taken during the heat-up itself: step 9 is overtaken, not stranded. 500 -> 1,120 degC (2,048 degF)
-       * 2026-12-10: once injected water could reach the core, the valve shut at 932 or 1,472 degF no longer loses the fuel
-       * on this route (the driver injects when step 13 asks), so the damaged recap and step 12's relief went ungraded. */
-      { id: 'block_closed_in_heatup', kind: 'press early', at: '#10', must_complete: true, max_dur: { step: 11, s: 1200 }, recap: /fuel was damaged all the same/, set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'clad_temp_c', op: '>', v: 1120, cmd: { action: 'close_block_valve' } }] } },
-      /* ...and the whole recovery taken at 932 degF: block valve, feed, injection (#933: injection alone cannot enter at 2,000 psi). The
-       * core is saved, and the recap must say THAT */
-      { id: 'injection_in_heatup', kind: 'press early', at: '#10', must_complete: true, recap: /the cladding stayed under its damage limit/, set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'close_block_valve' } }, { p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_afw_block', open: true } },
-               { p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_hpi', active: true } }] } },
-      /* Rewind on step 3's lit Continue, back into step 2: the feed loss and the stick re-fire */
-      { id: 'rewind_3_to_2', kind: 'rewind back a step', at: '#3', set: { rewind_on_lit: true } },
-    ],
-  },
 };
 
 /* ================================ THE CHAIN ============================================== */
@@ -1156,20 +1108,6 @@ var MUTATIONS = [
   { id: 'level_wait_40', leg: 'pwr_sg_level', route: 'auto_late_90', expect: 'forbid',
     why: 'step 4 graded at 40 % instead of 60: a player 90 plant-s late with AUTO lights the low-level warning',
     mutate: function (P) { P.steps[3].accs[2].v = 40.5; P.steps.length = 5; } },
-  /* TMI-2 meltdown leg (#670 Fable pass, 2026-10-14; the incident leg's injections left with it, 2026-12-12): each check made to go red on the defect it was written for */
-  /* `tmi_melt_no_relief_12` RETIRED 2026-12-10 (injected water reaches the core, PWR2_VALIDATION section 137). It removed step 12's
-   * damage relief and expected a 28-30 plant-min strand at 700 psi. MEASURED on the new plant the row meets itself: 15.9
-   * plant-min with the valve shut at 932 degF (no fuel damage), 4.0 at 2,048. The relief stays authored (it costs nothing);
-   * what is gone is the proof that it is load-bearing. `tmi_melt_relief_at_entry_12` still holds its `arises`. */
-  /* `tmi_melt_relief_at_entry_12` RETIRED 2026-12-10 (#933): step 12's pressure row and its damage relief are gone (met on entry). */
-  /* `tmi_melt_no_afw_9` and `tmi_melt_fed_unnamed_8` RETIRED 2026-12-11 with the routes they rode (the AFW step is on the route,
-   * owner ruling): the fed-generator skip and its recap are gone. The two below are the new step 7 and the removed skip. */
-  { id: 'tmi_melt_no_press_7', leg: 'pwr_tmi2_meltdown', route: 'afw_late', expect: 'min_dur',
-    why: 'step 7 graded on a row the plant meets by itself, not the AFW press: it checks off before the late press',
-    mutate: function (P) { P.steps[6].accs = [{ p: 'pressure_mpa', op: '<', v: 99, label: 'mutant: any pressure' }]; delete P.steps[6].cmd; } },
-  { id: 'tmi_melt_fed_skips_drain_8', leg: 'pwr_tmi2_meltdown', route: 'afw_opened_at_start', expect: 'recap',
-    why: 'the drain step skipped on a fed generator again (#933): the pumps come off at 12 plant-min on a full, fed plant, the heat-up never comes, and the end card is never drawn (MEASURED: a strand)',
-    mutate: function (P) { P.steps[7].overtaken.or.push({ p: 'afw_blocked', op: '<', v: 1 }); } },
   { id: 'heatup_8b_ungraded', leg: 'pwr_heatup', route: 'heaters_on_entry', expect: 'row_hold',
     why: '#952: 8b graded on any pressure instead of the OFF lamp: it ticks on entry with the heaters ON and the wait runs heated',
     mutate: function (P) { var e = P.steps[7].accs[1]; e.p = 'pressure_mpa'; e.op = '>'; e.v = 0; } },
@@ -1208,15 +1146,6 @@ var MUTATIONS = [
      * any operating-leg step), so a bare deletion left step 3 ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
     mutate: function (P) { var n = 0; P.steps[2].accs.forEach(function (e) { if (/Pressurizer Pressure Low/.test(e.note || '')) { e.note = e.note.replace(/ Pressurizer Pressure Low[^]*$/, ' Heatup Rate High can light as the water cools: expected.'); n++; } });
       if (n !== 1) throw new Error('lower_3_ppl_unnamed: sentence not found'); } },
-  { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
-    why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
-    mutate: function (P) { delete P.steps[3].overtaken; } },
-  { id: 'tmi_melt_no_reopen_line_3', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_1', expect: 'invariant',
-    why: 'step 3 without the line that says to open the block valve again (the pipe never heats: a strand)',
-    mutate: function (P) { P.steps[2].accs.forEach(function (e) { delete e.note; }); } },
-  { id: 'tmi_melt_recap_blind_9', leg: 'pwr_tmi2_meltdown', route: 'injection_in_heatup', expect: 'recap',
-    why: "step 10's damaged recap drawn whatever the fuel did (one recap per route, the #896 review's M2)",
-    mutate: function (P) { P.route_alt.forEach(function (a) { delete a.damaged; }); } },
   { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'invariant',
     why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman; 550 since #870)',
     /* #808: on the aux-feed Mode 3 lineup a plant stranded at 7 % TRIPS on SG lo-lo at ~28 plant-min
@@ -3267,9 +3196,8 @@ if (LEG_F && LEG_F !== 'chain' && !ROUTES[LEG_F]) {   /* a misspelt leg ran zero
 var GROUPS = Object.keys(ROUTES).concat(['pwr_cooldown_muts', 'pwr_raise_power_muts', 'chain']);
 var PART_B = ['pwr_cooldown', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power', 'pwr_heatup', 'pwr_shutdown'];
 var PART_C = ['pwr_cooldown_muts', 'chain'];
-/* PART D (CI run 38652572708, 2026-10-14): the TMI-2 leg left part A. MEASURED solo, 8-way: its 12
- * jobs cost 993 job-s beside pwr_startup's 1295 (part A 302 s wall, 2288 job-s), and shard 3 timed out. */
-var PART_D = ['pwr_tmi2_meltdown'];
+/* PART D was the TMI-2 walkthrough alone; the leg was removed 2026-12-22 and the part is empty. */
+var PART_D = [];
 /* PART E (CI run 49558371823, 2026-12-15): part B hit 2691 s on CI and shard 1 timed out at 45 min. pwr_cooldown's
  * ROUTES and the hold/lower/heatup/shutdown legs left B for E; B keeps pwr_raise_power alone. MEASURED locally,
  * job-seconds by leg: raise_power 686, hold_power 442, lower_power 86, heatup 59, cooldown routes 71, shutdown 0. */
@@ -3502,7 +3430,7 @@ function verdicts(r) {
      * "expected" note, and the gate above only graded warning/critical on steps that had one). On the OPERATING legs every caution a
      * step newly lights on the typical route must be named in that step's "expected" note (a hedged "can light" note is enough);
      * a step with no expected note does not pass by silence -- its caution is unnamed. Lit-since cautions (standing at entry) are
-     * not graded: the step that lit them named them. EXCLUDED: pwr_tmi2_meltdown, the incident leg, where the alarms are the
+     * not graded: the step that lit them named them. An incident leg would be excluded: there the alarms are the
      * lesson and the card reads them out beat by beat. Typical routes only: a mistake route's caution is the slip's own
      * consequence (measured at build: see BASELINES' note). INJECTION heatup_9_caution_unnamed (was heatup_10_caution_unnamed until 2026-12-21-develop-e). */
     if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) (r.steps || []).forEach(function (st) {

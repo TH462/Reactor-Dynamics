@@ -626,6 +626,13 @@ async function renderSessionDetail(rows, sid, seen) {
 (async function main() {
   console.log(BOLD + '\nops dashboard — Feature usage view (#674)' + RST);
   var page = await render(ROWS);
+  // Rows written under a removed walkthrough's id still read by name.
+  var oldPage = await render(Object.assign({}, ROWS, {
+    starts: [{ wt: 'pwr_tmi2_meltdown', sessions: 2, n: 2, steps: 12 }],
+    rewinds: [{ wt: 'pwr_tmi2_incident', step: 1, sessions: 1, n: 1 }] }));
+  ck('a removed walkthrough shows by name, not id',
+    /Three Mile Island walkthrough \(retired\)/.test(oldPage) && /first version \(retired\)/.test(oldPage) &&
+    !/pwr_tmi2_/.test(oldPage.replace(/pwr_tmi2_\w+:(complete|00)/g, '')));
 
   /* ------------------------------------------------------------------ 1. it is a page */
   head('1. the view renders, and knows which nav tab it is');
@@ -639,7 +646,7 @@ async function renderSessionDetail(rows, sid, seen) {
 
   /* ---------------------------------------------------------- 2. started / ended / rate */
   head('2. started, finished, abandoned — and the completion rate');
-  ck('the walkthrough is listed with its step count', />pwr_heatup</.test(page) && />17</.test(page));
+  ck('the walkthrough is listed with its step count', />Heat up the plant</.test(page) && />17</.test(page));
   /* 2 completed of 5 started. The three abandon reasons are DIFFERENT FACTS and are
    * counted apart: closing it, switching away, and the tab going. */
   ck('the completion rate is 2 of 5 = 40%', page.indexOf('>40%</b>') !== -1,
@@ -676,7 +683,7 @@ async function renderSessionDetail(rows, sid, seen) {
    * passed all three checks above. `NaN` is asserted page-wide because it is what every
    * arithmetic mistake here degrades to, and it renders as a plausible-looking cell. */
   ck('the time row names its own walkthrough and step',
-    /<td>pwr_heatup<\/td><td class="num">2<\/td><td class="num">30s<\/td>/.test(page));
+    /<td>Heat up the plant<\/td><td class="num">2<\/td><td class="num">30s<\/td>/.test(page));
   ck('no cell anywhere on the page renders NaN', page.indexOf('NaN') === -1);
   ck('the internal group separator never reaches the page', page.indexOf('pwr_heatup|') === -1);
   /* THE RETENTION CAVEAT IS PART OF THE ANSWER. These durations are numeric columns and

@@ -143,13 +143,6 @@ function readMenu(page) {
      * list is populated, in the operating-cycle order, the same at every plant, incident last. */
     ck('Mode 1 boot: the Main Menu walkthrough list is populated',
        atPower.length >= 5, atPower.length + ' rows');
-    /* ONE INCIDENT LEG SINCE 2026-12-12 (`pwr_tmi2_incident` retired, owner: "That walkthrough is defunct."): the Incidents
-     * group follows the cycle legs and holds `pwr_tmi2_meltdown`, the chain to core damage. */
-    ck('Mode 1 boot: the TMI-2 incident walkthrough is listed, LAST (#670)',
-       atPower.length > 1 && atPower[atPower.length - 1].id === 'pwr_tmi2_meltdown' &&
-       atPower.every(function (r) { return r.id !== 'pwr_tmi2_incident'; }),
-       'position ' + (atPower.map(function (r) { return r.id; }).indexOf('pwr_tmi2_meltdown') + 1) + ' of ' + atPower.length);
-
     /* ---- 2. the player switches to Cold Shutdown (Mode 5) ------------------------------ */
     /* Through the Plant & Mission window, which is the only path a player has to a different
      * initial condition. A fresh load lands on that window, so reloading IS the player's
@@ -180,14 +173,10 @@ function readMenu(page) {
      * because reading it off the same array the renderer sorts by would assert nothing. It is
      * the pool's declaration order, which run_checklist_pwr2 independently gates against the
      * `next` chain — so if this list and that chain ever disagree, one of the two reddens. */
-    /* THE TMI-2 INCIDENT WALKTHROUGH LISTS AFTER ALL SIX (#670 Phase 2). Its category is
-     * `incident`; since #818 the list is the Main Menu's, whose Incidents group follows Startup
-     * and Shutdown, so it cannot land between two cycle legs however the pool is later re-typed. Written into the literal for the reason the paragraph
-     * above gives — reading the expected order off the pool would assert nothing. */
     var CYCLE = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level', 'pwr_lower_power',
-                 'pwr_shutdown', 'pwr_cooldown', 'pwr_tmi2_meltdown'];
+                 'pwr_shutdown', 'pwr_cooldown'];
     var order = mode5.map(function (r) { return r.id; });
-    ck('the list runs the plant operating cycle: Mode 5 -> Mode 3 first, Mode 3 -> Mode 5 last, the incident after all six',
+    ck('the list runs the plant operating cycle: Mode 5 -> Mode 3 first, Mode 3 -> Mode 5 last',
        order.join(',') === CYCLE.join(','), order.join(' -> '));
     ck('and the same order at Mode 1 — it is a STANDARD order, not one recomputed from the plant',
        atPower.map(function (r) { return r.id; }).join(',') === order.join(','),
@@ -431,14 +420,15 @@ function readMenu(page) {
     await startFreePlay(page);
     await page.waitForTimeout(2400);
     var band = await page.evaluate(function () {
+      /* RE-DERIVED 2026-12-22 (the control cards): the tile's corner is the box's corner now and its range line hangs above
+       * it as the tile's own child, so the band outside the frame IS that line. Same fault, same press. INJECTION: the tile's
+       * own pointerdown handler (pwr_board.js buildNumber) returned early -> red, keystrokes lost. */
       var hit = null;
-      [].forEach.call(document.querySelectorAll('.bd-num-frame'), function (f) {
-        if (hit) return;
-        var tile = f.closest('.bd-tile') || f.parentElement;
-        var fb = f.getBoundingClientRect(), tb = tile.getBoundingClientRect();
-        var top = fb.top - tb.top, bot = tb.bottom - fb.bottom;
-        if (top > 6) hit = { x: Math.round(tb.left + tb.width / 2), y: Math.round(tb.top + top / 2), px: Math.round(top) };
-        else if (bot > 6) hit = { x: Math.round(tb.left + tb.width / 2), y: Math.round(fb.bottom + bot / 2), px: Math.round(bot) };
+      [].forEach.call(document.querySelectorAll('.bd-num-hint, .bd-num-cap'), function (h) {
+        var tile = h.closest('.bd-tile'), i = tile && tile.querySelector('input'), r = h.getBoundingClientRect();
+        if (hit || !i || i.disabled || i.readOnly || r.width < 4 || getComputedStyle(h).visibility === 'hidden') return;
+        var x = r.left + r.width / 2, y = r.top + r.height / 2, f = tile.querySelector('.bd-num-frame').getBoundingClientRect();
+        if (y < f.top && h.contains(document.elementFromPoint(x, y))) hit = { x: x, y: y, px: Math.round(f.top - r.top) };
       });
       return hit;
     });
@@ -1149,15 +1139,15 @@ function readMenu(page) {
         /* "directly under": the aim is the next element after the step line */
         return { aim: aim ? aim.textContent.trim() : null, next: !!txt && txt.nextElementSibling === aim,
                  aboveRows: rows.length === 2 && before(aim, rows[0]),
-                 italic: aim ? getComputedStyle(aim).fontStyle : null, isNote: !!aim && aim.classList.contains('ckl-crit-note'),
+                 weight: aim ? getComputedStyle(aim).fontWeight : null, isNote: !!aim && aim.classList.contains('ckl-crit-note'),
                  speeds: speeds, speedAfterRows: speeds.length === 1 && before(rows[1], card.querySelector('.ckl-step-speed')),
                  speedBeforeNote: before(card.querySelector('.ckl-step-speed'), note) };
       });
       ck('#aim: the one-line WHY draws directly under the step line and ABOVE the first substep row',
          !!r && r.aim === 'Why this step exists, in one line.' && r.next && r.aboveRows,
          r ? JSON.stringify({ aim: r.aim, next: r.next, aboveRows: r.aboveRows }) : 'the probe leg did not render');
-      ck('...italic, and its own class, not a substep note',
-         !!r && r.italic === 'italic' && !r.isNote, r ? 'font-style ' + r.italic + ', ckl-crit-note ' + r.isNote : 'no card');
+      ck('...lighter than the step line (weight 400), and its own class, not a substep note',
+         !!r && r.weight === '400' && !r.isNote, r ? 'font-weight ' + r.weight + ', ckl-crit-note ' + r.isNote : 'no card');
       ck('...a step-level warp draws ONCE, after the substep rows and before the step Note; the heads draw none',
          !!r && r.speeds.length === 1 && r.speeds[0] === 'Suggested time warp: 1×.' && r.speedAfterRows && r.speedBeforeNote,
          r ? JSON.stringify(r.speeds) + ' after rows ' + r.speedAfterRows + ' before note ' + r.speedBeforeNote : 'no card');

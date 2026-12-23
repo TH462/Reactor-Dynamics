@@ -405,7 +405,7 @@ function ck(name, ok, detail) {
       return e && e.closest('button');
     }
     btns.forEach(function (b) { curTile = b.closest('[data-item]');
-      var r = b.getBoundingClientRect(); if (r.width < 2) return;
+      var r = b.getBoundingClientRect(); if (r.width < 2 || getComputedStyle(b).visibility === 'hidden') return;   // the charging box is hidden in AUTO: no zone to hit
       if (Math.abs(r.height - 14 * sc) > 1.5) shrunk++;                       // visuals unchanged
       var up = b.parentNode.firstChild === b, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       // 24 screen px zone: probe the far end of it, 11 px beyond the visual edge, and 11 px to the right
@@ -533,7 +533,7 @@ function ck(name, ok, detail) {
     await w2.ctx.close();
     return fin;
   }
-  var legs = ['pwr_lower_power', 'pwr_raise_power', 'pwr_startup', 'pwr_tmi2_meltdown'];   // + pwr_startup: the third leg of the #825 layman chain
+  var legs = ['pwr_lower_power', 'pwr_raise_power', 'pwr_startup'];   // + pwr_startup: the third leg of the #825 layman chain
   for (var vi2 = 0; vi2 < VPS.length - 1; vi2++) {   // 1366x768 and 1600x1000
     for (var li = 0; li < legs.length; li++) {
       var fin = await finishLeg(VPS[vi2], legs[li]), tag = legs[li] + ' @' + VPS[vi2].width;
@@ -546,10 +546,16 @@ function ck(name, ok, detail) {
     }
   }
 
-  // The completion scroll happens ONCE (#605: scroll on an event, never on a repaint). A reader who wheels down to the TMI-2 recap and
+  // The completion scroll happens ONCE (#605: scroll on an event, never on a repaint). A reader who wheels down to the startup recap and
   // then presses a speed button (which changes the render key) must not be snapped back to the step head.
   var rs = await session({ width: 1366, height: 768 });
-  await rs.page.evaluate(function (l) { var b = document.createElement('button'); b.setAttribute('data-ckl-start', l); document.body.appendChild(b); b.click(); }, 'pwr_tmi2_meltdown');
+  /* A finished card long enough to scroll: the leg's end text is padded before it is started (the Three Mile Island
+   * walkthrough's long recap did this until 2026-12-22). */
+  await rs.page.evaluate(function () {
+    var p = RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'pwr_startup'; })[0];
+    p.outcome = String(p.outcome) + new Array(40).join(' The plant is critical and climbing under control.');
+  });
+  await rs.page.evaluate(function (l) { var b = document.createElement('button'); b.setAttribute('data-ckl-start', l); document.body.appendChild(b); b.click(); }, 'pwr_startup');
   await rs.page.waitForTimeout(800);
   for (var rk = 0; rk < 60; rk++) {
     var rst = await rs.page.evaluate(function () { var c = RD.__dev.service().instructor.checklist; return c ? { c: c.complete, i: c.step_index } : null; });
@@ -567,7 +573,7 @@ function ck(name, ok, detail) {
   await rs.page.evaluate(function () { var b = document.querySelector('#speed [data-speed="5"]'); if (b) b.click(); });
   await rs.page.waitForTimeout(2500);
   var aft = await rs.page.evaluate(function () { return document.getElementById('cklLog').scrollTop; });
-  ck('QW8 the completion scroll is once: a reader at the bottom of the finished TMI-2 log is not snapped back by a speed press', bot > lp[2] + 50 && Math.abs(aft - bot) <= 2, JSON.stringify({ atCompletion: Math.round(lp[2]), afterWheel: Math.round(bot), afterSpeedPress: Math.round(aft) }));
+  ck('QW8 the completion scroll is once: a reader at the bottom of the finished startup log is not snapped back by a speed press', bot > lp[2] + 50 && Math.abs(aft - bot) <= 2, JSON.stringify({ atCompletion: Math.round(lp[2]), afterWheel: Math.round(bot), afterSpeedPress: Math.round(aft) }));
   await rs.ctx.close();
 
   /* ---- QW9 (#825 layman pass): the walkthrough's own speed on Shutdown Part 1, and what #warpInfo says about it -------------
@@ -754,7 +760,7 @@ function ck(name, ok, detail) {
     return cm.page.evaluate(function () {
       function rng(id) { var l = document.querySelector('#chartFloats .lane-chrome[data-ser="' + id + '"] .lane-rng'); return l ? l.textContent : null; }
       var names = [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (l) { return l.getAttribute('data-ser'); });
-      var vals = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (l) { return l.textContent; });
+      var vals = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (l) { var n = l.querySelector('.lv-n'); return (n || l).textContent; });
       var csv = RD.__dev.buildCsv().trim().split('\n'), col = csv[0].split(',').map(function (h) { return h === 'boron_sp (ppm)'; }).indexOf(true);
       return { a: rng('boron'), b: rng('boron_sp'), val: vals[names.indexOf('boron_sp')], csv: col < 0 ? null : +csv[csv.length - 1].split(',')[col], box: document.querySelector('.pwr-board-stage [data-item="imrpq29jo7t"] input').value };
     });
@@ -955,7 +961,7 @@ function ck(name, ok, detail) {
   }
   var QG = await session({ width: 1366, height: 768 });
   var qgOther = await QG.page.evaluate(function () {
-    return (RD.MANUAL_PROCEDURES.pwr2 || []).filter(function (p) { return p.from === 'hot_full_power' && p.steps.length > 2 && p.id !== 'pwr_tmi2_meltdown'; }).map(function (p) { return p.id; })[0];
+    return (RD.MANUAL_PROCEDURES.pwr2 || []).filter(function (p) { return p.from === 'hot_full_power' && p.steps.length > 2; }).map(function (p) { return p.id; })[0];
   });
   await QG.page.evaluate(function (id) {
     RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0].steps[1].pair = ['tavg', 'tavg_tref_dev'];
@@ -1055,10 +1061,10 @@ function ck(name, ok, detail) {
     var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent; });
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
-  var qorow = qot.rows.filter(function (t) { return /\u0394REF on ROD CONTROL has fallen 2 \u00B0F/.test(t); })[0] || '';
+  var qorow = qot.rows.filter(function (t) { return /\u0394REF, beside the rod drives, has fallen 2 \u00B0F/.test(t); })[0] || '';
   ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods moved before the load..."), never a plain tick',
      qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it/.test(qorow) &&
-     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF on ROD CONTROL has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
+     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF, beside the rod drives, has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
   await QO.ctx.close();
 
   await browser.close();

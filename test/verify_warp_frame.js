@@ -259,7 +259,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     ck('a step met during the warning never speeds up, and the warning goes', hi === 1 && y.tab == null && !y.btn, [hi, y.tab]);
     await play([step([P2400])]); await until(function (q) { return q.btn; }, 2500); await page.evaluate(function () { document.getElementById('cklWarpPrefBox').click(); }); await wait(300); var o1 = await read(); await wait(2600); var o2 = await read();
     await play([step([P2400])]); await wait(1200); var o3 = await read();
-    ck('"Walkthrough sets time warp" off: no warning and no raise, during one or on a new step', o1.tab == null && o2.rate === 1 && o3.tab == null && o3.rate === 1, [o1.tab, o2.rate, o3.tab]);
+    ck('"Auto warp" off: no warning and no raise, during one or on a new step', o1.tab == null && o2.rate === 1 && o3.tab == null && o3.rate === 1, [o1.tab, o2.rate, o3.tab]);
     await page.evaluate(function () { document.getElementById('cklWarpPrefBox').click(); }); await until(function (q) { return q.btn; }, 1500); await press(5); await wait(2700); var o4 = await read();
     ck('a speed the player presses during the warning stands', o4.rate === 5 && !o4.btn && o4.frame === WANT[5], [o4.rate, o4.tab]);
     /* a row that is not one reading against one number */

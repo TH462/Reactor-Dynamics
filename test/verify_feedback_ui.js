@@ -133,12 +133,12 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     var n = document.getElementById('fbNudge'), f = document.getElementById('fbHeaderBtn');
     if (!n) return null;
     var a = n.getBoundingClientRect(), c = f.getBoundingClientRect();
-    return { text: n.textContent.replace(/\s+/g, ' ').trim(), gap: Math.round(c.top - a.bottom), top: Math.round(a.top), arrowX: Math.round(a.left + parseFloat(getComputedStyle(n).getPropertyValue('--fbn-arrow'))), btnX: Math.round(c.left + c.width / 2), inView: a.left >= 0 && a.right <= innerWidth,
+    return { text: n.textContent.replace(/\s+/g, ' ').trim(), gap: Math.round(a.top - c.bottom), top: Math.round(a.top), arrowX: Math.round(a.left + parseFloat(getComputedStyle(n).getPropertyValue('--fbn-arrow'))), btnX: Math.round(c.left + c.width / 2), inView: a.left >= 0 && a.right <= innerWidth,
       under: (function () { var hit = {}; for (var x = a.left + 2; x < a.right; x += 6) for (var y = a.top + 2; y < a.bottom; y += 6) {
         document.elementsFromPoint(x, y).forEach(function (e) { if (!n.contains(e) && e.matches('button, input, select, textarea, [data-tab]')) hit[e.id || e.className || e.tagName] = 1; }); }
         return Object.keys(hit); })() };
   });
-  ck('...and shows once the menu closes, above the Feedback button with its arrow at the button', !!geo && geo.gap > 0 && geo.gap < 16 && geo.top >= 0
+  ck('...and shows once the menu closes, below the Feedback button, over no control, with its arrow at the button', !!geo && geo.gap > 0 && geo.gap < 16 && geo.top >= 0
     && Math.abs(geo.arrowX - geo.btnX) <= 2 && geo.inView && !geo.under.length && (await acts(p)) === 'shown', JSON.stringify(geo) + ' ' + await acts(p));
   ck('the wording', !!geo && geo.text === 'Confused, spotted something wrong, or have an idea? Tell us here.✕', geo && geo.text);
   ck('the flag is written when it shows (rd_seen_fbnudge = 1)', await p.evaluate(function () { return localStorage.getItem('rd_seen_fbnudge') === '1'; }));
@@ -211,11 +211,11 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     var a = n && n.getBoundingClientRect();
     var c = btn.getBoundingClientRect();
     return { btn: !!btn.offsetParent, shown: !!n, fits: a ? (a.left >= 0 && a.right <= innerWidth + 0.5) : null, w: a ? Math.round(a.width) : 0,
-      gap: a ? Math.round(c.top - a.bottom) : null, scrolled: Math.round(document.body.scrollTop) };
+      gap: a ? Math.round(a.top - c.bottom) : null, scrolled: Math.round(document.body.scrollTop) };
   });
-  ck('390 px: shown just above the drawn button on the scrolled page, inside the screen', ph.btn ? (ph.shown && ph.fits && ph.gap > 0 && ph.gap < 16) : !ph.shown, JSON.stringify(ph));
+  ck('390 px: shown just below the drawn button on the scrolled page, inside the screen', ph.btn ? (ph.shown && ph.fits && ph.gap > 0 && ph.gap < 16) : !ph.shown, JSON.stringify(ph));
   await f.p.evaluate(function () { document.body.scrollTop += 300; });   // the body is the phone's scroller await f.p.waitForTimeout(100);
-  var ph2 = await f.p.evaluate(function () { var a = document.getElementById('fbNudge'), c = document.getElementById('fbHeaderBtn').getBoundingClientRect(); return a ? Math.round(c.top - a.getBoundingClientRect().bottom) : null; });
+  var ph2 = await f.p.evaluate(function () { var a = document.getElementById('fbNudge'), c = document.getElementById('fbHeaderBtn').getBoundingClientRect(); return a ? Math.round(a.getBoundingClientRect().top - c.bottom) : null; });
   ck('...and stays with the button when the page scrolls', ph2 === ph.gap, ph.gap + ' -> ' + ph2);
   await f.c.close();
 
@@ -348,7 +348,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   /* one 26 px line (20 + 5 padding + 1 border) in the 268 px column on the Mac system font at 1440 and 1600 (MEASURED 2026-12-21: 250 px of text);
    * the bound allows a wrap, since the forced Verdana and CI's fonts are wider (#713) */
   /* a solid underline is reserved for "this is on the board" (design review 2026-12-21): the link is the cyan --normal, no underline at rest */
-  ck('..."leave feedback" is a colour link (cyan #5BB3C4), not underlined at rest', g1.linkDeco === 'none' && g1.linkColor === 'rgb(91, 179, 196)', g1.linkDeco + ' ' + g1.linkColor);
+  ck('..."leave feedback" is a colour link (#C8D0D8: no light blue in the panel, owner 2026-12-22), not underlined at rest', g1.linkDeco === 'none' && g1.linkColor === 'rgb(200, 208, 216)', g1.linkDeco + ' ' + g1.linkColor);
   ck('...small (11 px), at most two lines, and it does not take focus when the step is drawn', g1.fs === '11px' && g1.h > 0 && g1.h <= 46 && !/fb-step/.test(g1.focus), g1.fs + ' h=' + g1.h + ' focus=' + g1.focus);
   if (SHOTS) { var cardEl = await p6.$('#cklRun .ckl-step.ckl-active'); if (cardEl) await cardEl.screenshot({ path: path.join(SHOTS, 'step_feedback_card.png') }); await p6.screenshot({ path: path.join(SHOTS, 'step_feedback_full.png') }); }
   await p6.evaluate(function () { window.__ev = []; });
