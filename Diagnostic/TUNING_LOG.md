@@ -38,7 +38,9 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
   standing, the met step asked for the same key and nothing dropped the clock. `verify_warp_frame` holds it (injection `askpress`).
 - **Trap: a wait row ahead of the step's own `cmd` idles at 1× unless the step says `wait_first`** (raise 4b, startup 16a). The card still prints the faster rung.
 - **A pacing change moves the sampling phase, so seed-dependent injections go blind.** `raise_4_sgph_unnamed` 4242 → 23, `raise_5_caution_unnamed` 42 → 5,
-  `lower_3_ppl_unnamed` 7 → 13. MEASURED on the typical route: Steam Generator Pressure High lights on 2 of 35 seeds, Pressurizer Level Below Program on 1 of 10.
+  `lower_3_ppl_unnamed` 7 → 13. MEASURED on the typical route: Steam Generator Pressure High lights on 2 of 35 seeds
+  (23, 26; the critic's own seeds add 4, 15, 16), Pressurizer Level Below Program on 1 of 10 (5; the critic adds 4, 24).
+- **A run from the menu plant is not the player's run.** Raise power 4f took 19.3–20.3 plant-min on 6 of 7 `chain:chain` seeds (critic), 9–17 from the menu plant.
 
 ## Session log — 2026-12-22-develop-i (lane/cool11: Shutdown Part 3 step 11 on a plant with decay heat)
 

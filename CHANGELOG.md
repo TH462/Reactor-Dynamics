@@ -33,7 +33,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [Alpha 1.11.3-rc29] — 2026-12-23
 
 - **Two beginner playthroughs, re-measured (lane/findings).** Raise power 4: the clock now speeds up for the dilution wait (`wait_first`; it sat at 1×),
-  4f says 9 to 17 plant-minutes and up to 30 (MEASURED 8.6–29.2) and why ΔREF stays high, 4i 10 to 19. Steps 6 and 7 name the alarms they raise. Startup
+  4f says 9 to 20 plant-minutes and up to 30 (MEASURED 8.3–29.2) and why ΔREF stays high, 4i 9 to 19. 9c says to tap again when a tap does nothing. Steps 6 and 7 name the alarms they raise. Startup
   12a waits one plant-minute a tap (was "about 70 plant-seconds" over a 60 s counter), 16a runs at 5×. COOLDOWN RATE is "on the RHR card". Shutdown Part 1 step 3's
   SG PRESS row holds for 10 plant-seconds before it ticks (it ticked, then un-ticked 3.4 s later).
 - **A speed pressed during "Speeding up to…" ends with the step.** The 1× latch survived the press and matched the met step's key, so 600× ran on.
