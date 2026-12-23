@@ -141,7 +141,9 @@ jobs:
         # (walkthrough parts G, H; checklist part G; warp_tier parts B, C) and the fleet still plans ~2,130 s a shard at 9-way, so 11.
         # 11 -> 13 (2026-12-22, CI run 51120636768, fleet ~67,900 s of runner time): shard 6 finished all 16 runners green and hit the 45 min
         # limit; on the refreshed times 11 shards plan 2,062 s each against the 1,890 s line.
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+        # 13 -> 15 (2026-12-23, CI run 51422223339, fleet ~73,000 s of runner time): shard 13's gate step took 2575 s of 2700 s, and 13
+        # shards plan ~1,860 s each against the 1,890 s line. Two runners alone over it are split (board driver part C, walkthrough part D).
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     # 45 -> 35 (#637 Phase E, same day): the tail runner is split — see the step note.
     # 60 -> 45 (#637, 2026-09-05): a shard is a third of the suite, but the un-split tail runner
     # (run_pwr2_engine, 23-35 min depending on the runner class) can still land in one of them,
@@ -228,7 +230,7 @@ jobs:
       # was 7m42s-14m53s measured for ~52 runners with a ~2x runner-class spread; the merged
       # suite measures ~19 min locally at 10-way parallel, so the same 2x slow-end logic gives
       # ~38 — the step must always fail on its OWN name before the job's budget does.
-      - name: Aggregate gate (shard ${{ matrix.shard }} of 13)
+      - name: Aggregate gate (shard ${{ matrix.shard }} of 15)
         # 40 -> 30 (#637 Phase E, 2026-09-05, same day): run_pwr2_engine is now THREE runners
         # (325 / 330 / 835 s solo, local) and the new tail is part C — group I, the failure
         # levers, 9 mutations x 85 s of replay. On CI the old whole file ran at 0.71x (green,
@@ -265,7 +267,7 @@ jobs:
         # 45 -> 70 (#507 wave 8): timed out at 45 on the wave-7 push with every runner green
         # locally — see the job-level note
         timeout-minutes: 45
-        run: node test/run_all.js --shard=${{ matrix.shard }}/13
+        run: node test/run_all.js --shard=${{ matrix.shard }}/15
 
       - name: Upload diagnostic reports
         if: always()
