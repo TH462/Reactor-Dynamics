@@ -47,11 +47,11 @@ judged from the gauges and the safety signals.
 |---|---|---|---|
 | ECCS **STOP** | Cold | Hot or cooling down, no safety injection called for | Safety injection called for |
 | ECCS **START** | — | Started by hand, none called for | — (green when called for) |
-| Aux feed **STOP** | Not needed | — | Its start signal is in, or steam generator level is at 17 % or less while hot |
+| Aux feed **STOP** | Not needed | — | Its start signal is in, safety injection is called for, main feed is lost while hot, or steam generator level is at 17 % or less while hot |
 | Coolant pump **OFF** | Cold | Cooling down | Hot, even if the coolant is boiling |
 | RHR **ISOLATE** | Hot | Cooling down | Cold |
 | RHR **ALIGN** | — (green) | — | Hot and above 425 psig (2.93 MPa gauge) |
-| Charging **OFF** | Cold | Hot or cooling down | A low pressurizer level alarm is in |
+| Charging **OFF** | Cold | Hot or cooling down | A low pressurizer level alarm is in, until level is 4 points back above it |
 | Letdown **SHUT** | Cold, after safety injection, or at low pressurizer level | Otherwise | — |
 | SG feed **OFF** | Reactor shut down | — | Reactor above 5 % power |
 | Spray and heater **OFF**, steam and atmospheric dump **CLOSE** | Cold | Hot or cooling down | — |
@@ -73,7 +73,7 @@ The rod speed buttons only show which speed is selected; white there says nothin
 | **Quick click** | Steps the bank **one step** |
 | **Hold** | Drives continuously at the selected **Rod Speed**; release to halt |
 | **Indication** | Vertical bar + step count (0 = fully inserted, max **627** steps fully withdrawn — a fine-step drive: one step is **5.81 pcm ≈ 0.89 ¢** in the startup critical band, 4.15 off the bottom and 8.82 at mid-travel). **While the reactor is subcritical, read reactivity from the source range count rate, not from this bar** — bank position becomes the better reactivity indication once the reactor is critical (Ginna UFSAR §7.7.3.1, ML20339A027) |
-| **ΔREF readout** | In the card's corner: **Tavg minus Tref** — indicated average coolant temperature against the temperature the plant is programmed to hold at this load. Tref slides with turbine load from **547.0 °F (286.1 °C)** at no load to **580.1 °F (304.5 °C)** at full load. **+** means hotter than the program (insert), **−** colder (withdraw); it turns amber beyond about **1.4 °F (0.8 °C)**. Reads **0** at full power; after a 100 → 80 MWe load cut with the rods left alone it settles near **+10.4 °F (5.8 °C)** (§14.3). **Tref** and **Tavg − Tref** can also be plotted from the Indications tab |
+| **ΔREF readout** | Beside the rod drives, above the loop temperatures (moved off this card 2026-12-22): **Tavg minus Tref** — indicated average coolant temperature against the temperature the plant is programmed to hold at this load. Tref slides with turbine load from **547.0 °F (286.1 °C)** at no load to **580.1 °F (304.5 °C)** at full load. **+** means hotter than the program (insert), **−** colder (withdraw); it turns amber beyond about **1.4 °F (0.8 °C)**. Reads **0** at full power; after a 100 → 80 MWe load cut with the rods left alone it settles near **+10.4 °F (5.8 °C)** (§14.3). **Tref** and **Tavg − Tref** can also be plotted from the Indications tab |
 | **Operating position** | **96.7 % withdrawn — 606 of 627 steps** — at hot full power, and the plant boots there. Sourced: NUREG-1431 Rev 4 STS Bases B 3.2.3A (ML12100A228), control bank D *"near its normal position (i.e., 210 steps withdrawn)"* at high power, on this plant's bank-overlap step scale. **You have 21 steps of withdrawal left** — worth about **+4.7 °F (+2.6 °C)** of T-avg — and the whole bank below you. See **09** §11.0 |
 
 **Procedure — move rods**
@@ -474,7 +474,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 
 ### 6.5 Containment pressure (indication only, 2026-12-14)
 
-- The number marked **CTMT** just below the relief tank, in **psig**: the pressure inside the
+- **PRESSURE** on the **CONTAINMENT** card, under the CHARGING and LETDOWN buttons, in **psig**: the pressure inside the
   containment building, from its instrument. About **0 psig** at power (Ginna's normal operation, 14.7 psi absolute).  
 - A leak **inside** the building raises it as the water flashes to steam; a leak into a steam
   generator does not. That is the quickest way to tell a loss-of-coolant accident from a tube rupture.  
@@ -555,7 +555,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 | Mode | Behavior |
 |------|----------|
 | **AUTO** | Make-up modulates charging toward inventory hold |
-| **MANUAL** | Operator sets charging flow and the letdown orifice lineup. The charging flow box (gpm) is shown **only in MANUAL** (2026-12-14): in AUTO the make-up controller owns the valve and in OFF there is no pump, so there is nothing for a typed number to do |
+| **MANUAL** | Operator sets charging flow and the letdown orifice lineup. The charging flow box (gpm) is shown **only in MANUAL** (2026-12-14), under the ECCS buttons, marked **CHG**: in AUTO the make-up controller owns the valve and in OFF there is no pump, so there is nothing for a typed number to do |
 
 ### 7.5 Borate / Dilute / Hold
 
@@ -1106,7 +1106,7 @@ removal, or tube fouling.
 plant, and moving the rods yourself is how you learn what they do. A real plant hands the control
 bank to a controller that holds average coolant temperature (Tavg) on a reference (Tref)
 programmed from turbine load, and the operator supervises it. Here the operator IS that
-controller — and the **ΔREF** readout on the rod-control card (§3.1) is the error it would be
+controller — and the **ΔREF** readout beside the rod drives (§3.1) is the error it would be
 acting on.
 
 **What that leaves you holding:**
@@ -1212,7 +1212,7 @@ These topics were once dedicated campaign missions; the manuals cover them here 
 There is no automatic rod control on this plant (§14.3), so this is the drill that replaces the old
 engage-the-controller one.
 
-1. Read **ΔREF** on the rod-control card — Tavg minus Tref. Zero is on program; **+** means the
+1. Read **ΔREF** beside the rod drives — Tavg minus Tref. Zero is on program; **+** means the
    coolant is hotter than the program wants (insert), **−** colder (withdraw).
 2. Tap the bank in the direction that closes the deviation and **stop** — rod worth per step
    changes with bank position, so the same tap does not always move the plant the same amount.

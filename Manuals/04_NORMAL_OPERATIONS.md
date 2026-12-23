@@ -518,7 +518,7 @@ Increase power and MWe within Mode 1 from a partial-power plateau.
 Mode 1: critical, power > 5 %, turbine on line, stable.
 
 ### Precautions
-- Turbine **leads** up; rods **follow**: raise Turbine Load, then tap the rods to bring **ΔREF** on ROD CONTROL (Tavg minus its
+- Turbine **leads** up; rods **follow**: raise Turbine Load, then tap the rods to bring **ΔREF** beside the rod drives (Tavg minus its
   program) back within **±1.5 °F (±0.8 °C)** and hold it there for **2 plant-minutes** (**01** §6.0). Below −1.0 °F (−0.6 °C) tap
   WITHDRAW, above +1.0 °F (+0.6 °C) tap INSERT: one tap per degree off, **up to 8 in one go, then wait a plant-minute**.
   Measured: a step moves ΔREF **0.4 to 0.75 °F (0.2 to 0.4 °C)** at 50 to 95 % power, a minute or two after the tap, so

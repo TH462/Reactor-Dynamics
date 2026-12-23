@@ -582,18 +582,22 @@
 /* ---- THE CONTROL CARDS AND THEIR KEYS (owner, 2026-12-22) ----
    Only on a stage whose driver sets cardSkin (.bd-cards): the arcade board and page share .bd-btn and keep the plain look.
    THE COLOURS ARE HERE AND NOWHERE ELSE. Fill and text per lit state; which state a button is in is BUTTON_FIT
-   (pwr_board_wiring.js). Fills and the green ruled 2026-12-22 (mock-up B, "more subdued green"). MEASURED text contrast: white on the red is 4.0:1, every other pair is above 4.5:1. */
+   (pwr_board_wiring.js). Fills and the green ruled 2026-12-22 (mock-up B, "more subdued green"). Text contrast MEASURED in the browser, 2026-12-22 (verify_button_paint.js prints and gates it): unselected 10.4, white 15.2,
+   green 5.7, yellow 13.4, red 4.6, orange 7.5 to 1. */
 .bd-cards {
   --key-bg: #1b2732;   --key-edge: #44596c;  --key-text: #cbd7e0;  --key-under: #05080c;
   --fit-g-bg: #2f6b4a; --fit-g-text: #eaf6ef; --fit-g-edge: #5c9a7a;   /* the quiet green: it is the normal state */
   --fit-y-bg: #ffd166; --fit-y-text: #06100a; --fit-y-edge: #ffe3a1;
-  --fit-r-bg: #e5452b; --fit-r-text: #ffffff; --fit-r-edge: #ffe1da;
+  --fit-r-bg: #d93a21; --fit-r-text: #ffffff; --fit-r-edge: #ffe1da;
   --fit-w-bg: #1b2732; --fit-w-text: #ffffff; --fit-w-edge: #dbe4ea;
 }
 .bd-cards .bd-card { border: 1px solid; border-radius: 8px; }
 .bd-cards .bd-card.bd-loop-P { background: #0b1524; border-color: #2b4266; }
 .bd-cards .bd-card.bd-loop-S { background: #171515; border-color: #4a433d; }
 .bd-cards .bd-card.bd-loop-C { background: #181624; border-color: #474060; }
+/* an L-shaped card is drawn by its path (pwr_board.js notchCard); the box itself paints nothing */
+.bd-cards .bd-card.bd-notched { background: none; border-color: transparent; }
+.bd-notch path { fill: #0b1524; stroke: #2b4266; stroke-width: 1; }
 .bd-cards .bd-loop-P > .bd-box-title { color: #7f9dca; }
 .bd-cards .bd-loop-S > .bd-box-title { color: #b5aaa2; }
 .bd-cards .bd-loop-C > .bd-box-title { color: #a79fc0; }
@@ -609,7 +613,7 @@
 .bd-cards .bd-read .bd-unit:empty { display: none !important; }
 .bd-cards .bd-value.bd-lft { transform: none; }
 .bd-cards .bd-read-r .bd-ro-label { color: #9fb3c4; font-weight: 600; }
-.bd-cards .bd-read-r .bd-ro-read { text-align: right; }
+.bd-cards .bd-read-r .bd-ro-read { text-align: right; line-height: 1.35; margin-top: 2px; }
 .bd-num-hint { color: #6b8598; font: 400 10px/12px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.04em; white-space: nowrap; }
 .bd-num-cap { color: #9fb3c4; font: 600 13px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.06em; white-space: nowrap; }
 .bd-cards .bd-num-hint { color: #7f96a8; }
@@ -627,6 +631,8 @@
 /* ORANGE, "the plant did this by itself", wins over green; a waiting message keeps its amber; both as before (#512, #738) */
 .bd-cards .bd-btn.bd-actuated { background: #3d1c06; border: 1px solid #ff9e57; color: #ff9e57; }
 .bd-cards .bd-btn.bd-msg { background: #3a2408; border: 1px solid #ffd166; color: #ffd166; }
+/* and a refused press is red and crossed out whatever the key was showing (.bd-refused above; without this it stood in the yellow) */
+.bd-cards .bd-btn.bd-refused { background: #3a0d0d; border-color: #ff6b6b; color: #ff6b6b; }
 
 /* ---- popover menus (TRIP BLOCKS etc.) ---- */
 /* MAX-WIDTH IS LOAD-BEARING, NOT COSMETIC (#670 operator pass, S-1). The popover is

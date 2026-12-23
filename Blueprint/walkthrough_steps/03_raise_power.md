@@ -83,7 +83,7 @@ As the fuel and water heat up, they weaken the reaction, and something has to ma
 
 Note: At low power, a faster rate cools the water quicker than the rods and the charging pump can make up for, and the pressurizer can empty.
 
-()4b. Check that ΔREF on ROD CONTROL reads within ±1.5 °F. If below, leave the rods while BORON CHEM falls. If above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()4b. Check that ΔREF, beside the rod drives, reads within ±1.5 °F. If below, leave the rods while BORON CHEM falls. If above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 5×.
 
@@ -97,7 +97,7 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×.
 
-()4e. Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F. The target temperature rises with the turbine's load, and the water takes time to catch up.
+()4e. Leave the rods alone until ΔREF, beside the rod drives, has fallen 2 °F. The target temperature rises with the turbine's load, and the water takes time to catch up.
 
 Suggested time warp: 5×.
 

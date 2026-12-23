@@ -330,6 +330,19 @@
     return el;
   }
 
+  /* An L-shaped card: the lower right corner (w x h) belongs to another card, so the surface is a path, not the tile's box. */
+  function notchCard(it) {
+    var NS = RD.BoardH.svgNS, svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    var W = it.width - 1, H = it.height - 1, x = W - it.notch[0], y = H - it.notch[1], R = 8;
+    svg.setAttribute('class', 'bd-notch'); svg.setAttribute('width', it.width); svg.setAttribute('height', it.height);
+    svg.style.cssText = 'position:absolute;left:-1px;top:-1px;pointer-events:none';
+    function q(cx, cy, ex, ey) { return ' Q' + cx + ' ' + cy + ' ' + ex + ' ' + ey; }
+    p.setAttribute('d', 'M' + R + ' 0H' + (W - R) + q(W, 0, W, R) + 'V' + (y - R) + q(W, y, W - R, y) + 'H' + (x + R) + q(x, y, x, y + R) +
+      'V' + (H - R) + q(x, H, x - R, H) + 'H' + R + q(0, H, 0, H - R) + 'V' + R + q(0, 0, R, 0) + 'Z');
+    p.setAttribute('transform', 'translate(0.5 0.5)');
+    svg.appendChild(p); return svg;
+  }
+
   function buildBox(it) {
     var el = tileBase(it);
     var skin = it.surface && driver() && driver().cardSkin;
@@ -339,6 +352,7 @@
       el.style.border = '1px solid ' + (it.border || '#25333e');
       el.style.borderRadius = (it.radius == null ? 8 : it.radius) + 'px';
     }
+    if (skin && it.notch) { el.className += ' bd-notched'; el.appendChild(notchCard(it)); }
     if (it.pipeTop) el.style.zIndex = '-1';
     if (it.title) {
       var t = h('div', { className: 'bd-box-title' }, it.title);
@@ -495,7 +509,7 @@
        * would read as two authorities over one trip (DESIGN_CRITERIA Q4). */
       rec.btn.style.background = armed ? '#5a1408' : '#10161d';
       rec.btn.style.border = (armed ? '2px' : '1.5px') + ' solid ' + (fired || armed ? '#ffb400' : '#2f3f4b');
-      rec.btn.style.color = armed ? '#ffd166' : (fired ? '#ffb400' : '#7c93a4');
+      rec.btn.style.color = armed ? '#ffd166' : (fired ? '#ffb400' : '#cbd7e0');
       rec.btn.style.borderRadius = '4px';
       rec.btn.style.boxShadow = 'none';
     } else {
