@@ -3514,7 +3514,7 @@
     // the same `cklActiveStep` truth `syncCklAutoSpeed` gates on, so the two can never disagree
     // about whether one is running. Hidden in free play, missions, and after the last step.
     var wpRow = $('cklWarpPrefRow');
-    if (wpRow) wpRow.hidden = !actv;
+    if (wpRow) { wpRow.hidden = !actv && !lessonOn(); txt($('cklWarpPrefWho'), lessonOn() ? 'Lesson sets time warp' : 'Walkthrough sets time warp'); }
     /* EVERY DROP STATES ITS OWN REASON, not just the held-at-real-time one (2026-09-15 layman
      * pass, #653). This branch read `warpNote.reason === 'hold'` and fell through for the other
      * reasons — alarm, scram and failure (and, until 2026-09-17, step) — printing the step's
@@ -4016,11 +4016,14 @@
    * is now a one-line CONFIRM when the plant is not fresh (SimulationService.isFreshPlant); a fresh
    * plant starts at once. `openerConfirm` is the id awaiting that confirm. */
   var openerConfirm = null;
+  /* THE OLD LESSON IS OFFERED NOWHERE (owner, 2026-12-23: "scrap the old lessons completely"). Its file stays loaded because a
+   * save made inside it must still open, and the chat, dimming and trend gates drive those through it: `?opener=1`. */
+  function openerDoor() { return /[?&]opener=1/.test(location.search || ''); }
   function openerFor() {
     /* The Simplified PWR (#950 critic H2): the openers are authored on the full plant's board and
      * lineup, so none is offered there. Keyed on the profile, not on freePlayOnly — the full PWR
      * wears freePlayOnly too and keeps its opener. */
-    if (!flagOn('openers') || !service || engSimp()) return null;
+    if (!openerDoor() || !flagOn('openers') || !service || engSimp()) return null;
     var all = RD.OPENERS || {};
     for (var k in all) {
       var o = all[k];
@@ -4347,7 +4350,7 @@
     if (t) t.classList.remove('show');
   }
   function coachToastTick(s) {
-    var c = coachOf(s), t = $('coachToast');
+    var c = lessonOn() ? null : coachOf(s), t = $('coachToast');
     if (!c || coachUi.hidden[c.seq]) { if (t) coachToastHide(); return; }
     if (paneVisible('instructor')) { if (t) coachToastHide(); coachUi.toastSeq = c.seq; return; }
     if (c.seq === coachUi.toastSeq) return;      // one toast per event, never a repeat
@@ -4415,6 +4418,7 @@
     // Follow state is derived FROM the snapshot (the Instructor owns it); ui.follow
     // is just a synced mirror. This survives start_follow's internal plant reset,
     // save/load restores, and anything else that broadcasts mid-transition.
+    if (lessonOn()) { if (cklState.key) resetCkl(); setInstrRole('Lesson'); RD.LessonView.render(s); return; }
     var cklRun = $('cklRun');
     var runningCkl = !!(s.instructor && s.instructor.checklist);
     if (!runningCkl && cklState.view === 'run') cklState.view = 'list';
@@ -5488,7 +5492,7 @@
     if (!btn) return;
     var ins = s && s.instructor || {};
     /* the instructor's one free-play predicate (#818 review); opener/scenario are UI-side state */
-    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario ||
+    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario || lessonOn() ||
       /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */
       engSimp();
     /* hidden, it can no longer be where "hand it back to the tools" goes (#950 critic round 2) */
@@ -8008,6 +8012,7 @@
   function renderScope(s) {
     var B = scopeBoard();
     if (!B || !B.setScope) return;
+    if (lessonOn()) { cklDimAlarms(false); B.setScope(RD.LessonView.scope()); return; }
     var ins = s && s.instructor;
     var live = !!(ins && ins.scenario_id && !ins.level_complete);
     if (!live) B.clearPointers();
@@ -8600,11 +8605,11 @@
       t.event('cta_click', { to: to, device: coarse ? 'coarse' : 'fine', width: t.widthBucket() });
     } catch (e) { /* never break the menu */ }
   }
-  function openerForEngine(key) {
-    if (!flagOn('openers') || engSimp(key)) return null;   // none on the Simplified PWR (#950 critic H2)
-    var pid = engId(key), all = RD.OPENERS || {};
-    for (var k in all) if (all[k].plant_id === pid) return all[k];
-    return null;
+  function lessonsForEngine(key) {
+    if (!flagOn('openers') || engSimp(key)) return [];   // none on the Simplified PWR (#950 critic H2)
+    var pid = engId(key), all = RD.LESSONS || {};
+    return Object.keys(all).map(function (k) { return all[k]; }).filter(function (l) { return l.plant_id === pid; })
+      .sort(function (a, b) { return a.number - b.number; });
   }
   // The legs in chain order: the pool's first leg, then each `next` (pwr2's round trip; the loop
   // back to the first leg ends it). A pool without `next` pointers is taken in list order.
@@ -8632,7 +8637,7 @@
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
     if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'Long, step-by-step guides through major evolutions, such as a full startup.' });
-    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor.' });
+    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short lessons you answer by clicking the plant itself.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
@@ -8693,22 +8698,52 @@
     el.innerHTML = h;
     el.hidden = !h;
   }
-  /* The Lessons pane: the guided opener for this plant (#811). Copy keyed by opener id; an opener
-   * with no entry falls back to its own `offer` line, so a new one is never blank. */
-  var LESSON_COPY = {
-    opener_pwr2_hfp: { mins: 'About 5 minutes',
-      desc: 'The Instructor walks you through the plant at full power: cut the load, move the rods, change the pressure, then trip the reactor.' }
-  };
+  /* The Lessons pane: RD.LESSONS for this plant, in order (scenarios/lesson_*.js). */
   function mpLessons() {
-    var op = openerForEngine(msel.engine);
-    if (!op) return '<div class="m-note">More lessons are on the way.</div>';
-    var cp = LESSON_COPY[op.id] || { mins: '', desc: op.offer || '' };
-    var done = (progress().completed_openers || []).indexOf(op.id) !== -1;
-    return '<div class="wt-row"><div class="wt-main">' +
-      '<div class="wt-name">' + (done ? '✓ ' : '') + mesc(op.title) +
-      (cp.mins ? '<span class="wt-modes"> · ' + mesc(cp.mins) + '</span>' : '') + '</div>' +
-      '<div class="wt-desc">' + mesc(cp.desc) + '</div></div>' +
-      '<button class="btn" data-mopener="' + mesc(op.id) + '">▶ Start</button></div>';
+    var all = lessonsForEngine(msel.engine), doneL = progress().completed_openers || [];
+    if (!all.length) return '<div class="m-note">More lessons are on the way.</div>';
+    return all.map(function (l) {
+      return '<div class="wt-row"><div class="wt-main">' +
+        '<div class="wt-name">' + (doneL.indexOf(l.id) !== -1 ? '✓ ' : '') + 'Lesson ' + l.number + ': ' + mesc(l.title) +
+        '<span class="wt-modes"> · ' + mesc(l.mins) + '</span></div>' +
+        '<div class="wt-desc">' + mesc(l.desc) + '</div></div>' +
+        '<button class="btn" data-mlesson="' + mesc(l.id) + '">▶ Start</button></div>';
+    }).join('');
+  }
+  /* A LESSON ON THE BOARD (ui/lesson_view.js draws it, ui/lesson_runner.js runs it). It starts the free-play plant, so everything
+   * that belongs to a new plant happens by switchEngine; `lessonStarting` keeps that same reset from ending the lesson. */
+  var lessonStarting = false;
+  function lessonOn() { return !!(RD.LessonView && RD.LessonView.active()); }
+  function startLesson(id) {
+    var def = (RD.LESSONS || {})[id]; if (!def) return;
+    lessonStop();
+    ui.opener = null;
+    lessonStarting = true;
+    try { switchEngine(msel.engine || ui.engineKey, def.initial_state); } finally { lessonStarting = false; }
+    diagReset('scenario', { scenario_id: id });
+    resetInstrFlow();
+    RD.LessonView.start(def, {
+      service: function () { return service; }, board: scopeBoard, cmd: cmd,
+      warpOk: function () { return cklAutoWarpOn; },
+      done: function () {
+        var co = progress().completed_openers || [];
+        if (co.indexOf(id) === -1) { co.push(id); saveProgress({ completed_openers: co }); }
+        TEL.lessonComplete(id);
+      },
+      again: function () { startLesson(id); },
+      leave: function (step) { lessonStop(step); if (latest) render(latest); }
+    });
+    setFocus('instructor', true);
+    inspectClear();
+    resumeSim();
+    if (latest) render(latest);
+  }
+  /* Ends the lesson and leaves the plant as it is. Any new plant ends it too. */
+  function lessonStop(step) {
+    if (!lessonOn() || lessonStarting) return;
+    TEL.missionAbandon(RD.LessonView.id(), step == null ? RD.LessonView.stepIndex() : step);
+    RD.LessonView.stop();
+    lastInstrMsg = null; msgHold.shown = null;
   }
   function mpWalkthroughs() {
     /* #244/#526 (owner-ruled 2026-08-31): walkthroughs run the validated procedure artifact
@@ -9392,7 +9427,7 @@
     /* THE FREE-PLAY DEBRIEF IS LIVE TOO (#818): its readings and lines update in place, and the
      * welcome it replaces is not a message. Measured in headless Chromium: without this the
      * welcome text was folded into the log above the debrief. */
-    if (cur.querySelector('.coach, .start-list')) { instrLog.key = null; instrLog.html = ''; return; }
+    if (cur.querySelector('.coach, .start-list, .lsn-pane')) { instrLog.key = null; instrLog.html = ''; return; }
     var first = (cur.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
     if (!first) return;
     if (first === instrLog.key) { instrLog.html = cur.innerHTML; return; }  // same message, live
@@ -11033,6 +11068,7 @@
     // release the transcript's reading dwell so the exchange answers promptly.
     if (c && c.action === 'instructor_interact') chatState.nextAt = 0;
     if (c) bootUntouched = false;   // the player is acting on this plant: it is theirs now
+    if (c && lessonOn()) RD.LessonView.command(c, latest);
     // A THROW is a refusal, not a crash (#505/#506). The pwr2 shell deliberately throws
     // on a REFUSED command — right for a harness, but nothing on the click path caught it,
     // so the handler unwound silently: no record, no message, and the SECOND command of a
@@ -11500,6 +11536,11 @@
         if (ck.complete) this.walkthroughEnd('complete');
       },
 
+      lessonComplete: function (id) {
+        if (!mission || mission.id !== id) return;
+        ev('mission_complete', { id: id, seconds: since(mission.at) });
+        mission = null;
+      },
       // An opener closed with End before its level_complete (#811) — the beat index is how far
       // they got. Same row a pagehide files for a mission, with a real beat instead of 0.
       missionAbandon: function (id, beat) {
@@ -11654,7 +11695,7 @@
    * are not scenarios here; their check-offs are the trigger. */
   function nudgeHeld() {
     var ins = latest && latest.instructor;
-    return !!(ins && ins.scenario_id && !ins.level_complete);
+    return lessonOn() || !!(ins && ins.scenario_id && !ins.level_complete);
   }
   function nudgeTrigger(why) {
     if (nudge.el || nudgeOff() || nudgeHeld()) return;
@@ -12305,6 +12346,7 @@
        * drop to 1× does NOT, because it goes straight to `cmd()`: a resume is not the player
        * choosing a rate. */
       cklAuto.over = cklAutoKey(latest);
+      if (lessonOn()) RD.LessonView.playerSpeed();
       cmd({ action: 'set_speed', value: +b.getAttribute('data-speed') });
     });
     $('warpStay').addEventListener('click', function () {
@@ -12971,7 +13013,7 @@
         if (goEl) { if (goEl.hasAttribute('data-mreset')) { closeMissionSelect(); doReset(true); } else goEl.click(); }
         return;
       }
-      var arm = e.target.closest('#mpContent [data-mopener], #mpContent [data-wtstart], #mpContent [data-mscenario], #mpContent [data-mfree]');
+      var arm = e.target.closest('#mpContent [data-mlesson], #mpContent [data-wtstart], #mpContent [data-mscenario], #mpContent [data-mfree]');
       if (arm && plantHasRun() && arm.getAttribute('data-armed') !== '1') {
         // One confirm at a time: arming this one clears every other.
         clearRestartConfirm();
@@ -12979,8 +13021,8 @@
         showRestartConfirm(arm);
         return;
       }
-      var mo = e.target.closest('[data-mopener]');
-      if (mo) { menuCta('start_opener'); closeMissionSelect(); startOpener(mo.getAttribute('data-mopener')); return; }
+      var mo = e.target.closest('[data-mlesson]');
+      if (mo) { menuCta('start_opener'); closeMissionSelect(); startLesson(mo.getAttribute('data-mlesson')); return; }
       if (e.target.closest('[data-mcta]')) menuCta(e.target.closest('[data-mcta]').getAttribute('data-mcta'));
       // Reset lives here because reset is "restart what the session bar describes"
       // (#443, spec §9) — and it is a two-press arm rather than a browser confirm(),
@@ -13352,6 +13394,7 @@
   // It goes through the same state as a hover so expanding does not silently
   // replace it with whatever was last inspected, and the next hover clears it.
   function inspectFlash(title, msg) {
+    if (lessonOn()) RD.LessonView.refused(msg);   // the lesson's line stands where the Scanner's was
     /* `flashAt` stamps which click dispatch raised this — inspectAt's guard (#558). */
     inspectCur = { key: 'flash:' + msg, title: title, brief: msg, detail: null, inherited: false,
                    flashAt: inspectClickSeq };
@@ -14155,6 +14198,7 @@
   }
 
   function rebuildPlantUI() {
+    lessonStop();             /* another plant: the lesson was about the one that is gone */
     heldShown = false;        /* #520 — a rebuilt plant can halt again, and must say so again */
     rebaseAutosave();   /* #816 — no autosave until THIS plant has run */
     bootUntouched = false;
@@ -14286,7 +14330,7 @@
   var REBASE_ON = { rewind: 1, start_follow: 1, start_checklist: 1, start_opener: 1, start_scenario: 1, reset: 1 };
   function plantHasRun() { return !!service && plantBaseT != null && service.simTime !== plantBaseT; }
   function autosaveEligible() {
-    if (!service || ui.opener || ui.scenario) return false;
+    if (!service || ui.opener || ui.scenario || lessonOn()) return false;
     var ins = latest && latest.instructor;
     if (ins && ins.mode === 'scenario') return false;
     if (bootUntouched && !bootWrote) {

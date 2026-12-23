@@ -232,9 +232,9 @@ the plant paused until you close it or start something.
 1. **Continue** — shown only when this browser holds an autosave; picks up where you left off.
 2. **Category** — **Free Play**, **Scenarios** (famous accidents to recreate yourself),
    **Walkthroughs** (long, step-by-step guides through major evolutions) or **Lessons** (short
-   guided sessions with the Instructor). Clicking one moves the list to a narrow left
+   lessons you answer by clicking the plant). Clicking one moves the list to a narrow left
    column and shows that category's choices beside it; click another to switch.
-3. **The choice inside it** — for Lessons, the full-power opener (about 5 minutes); for
+3. **The choice inside it** — for Lessons, *Lesson 1: Shut it down* (about 5 minutes, §5.2); for
    Walkthroughs, a part of the **Startup** or **Shutdown** (*Startup Part 1* to *Part 3*, each with
    its starting and ending Mode; the next one to do is tagged **NEXT**); for Scenarios, **Three Mile Island** (§5.4); for Free Play, the
    starting condition and **Start Free Play**.
@@ -249,7 +249,7 @@ plant** and **Cancel** beside it. Nothing happens until you press one.
 |------|-----|
 | **Free Play** | Operator-driven; inject failures from the **Inject Failure** tab, which appears only in Free Play; the Instructor debriefs you after a trip or failure (§8.2) |
 | **Walkthroughs** | Step-graded Startup and Shutdown parts, run from authored procedures |
-| **Lessons** | Short guided sessions with the Instructor (the full-power opener) |
+| **Lessons** | Short lessons on the plant itself. One line under the diagram, in the Scanner's place, asks for one thing; you answer by clicking an outlined part or reading, or with a real control. The keyboard works too: Tab and Enter. A wrong click says why. The **Instructor** tab keeps the list of what you have found |
 | **Scenarios** | A famous accident to recreate and recover yourself, with every Free Play control (§5.4) |
 
 

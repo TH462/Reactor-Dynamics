@@ -1682,7 +1682,7 @@ function pinChannel(ch) {
         });
       }
       if (click('[data-mmode="lessons"]')) {
-        out.opener = !!document.querySelector('#mpContent [data-mopener]');
+        out.opener = !!document.querySelector('#mpContent [data-mlesson="lesson_shut_down"]') && !document.querySelector('#mpContent [data-mopener]');
         out.lesson = document.getElementById('mpContent').textContent;
       }
       return out;
@@ -1692,7 +1692,7 @@ function pinChannel(ch) {
 
   var s1 = await menuPage('public');
   var v1 = await sh(s1.page);
-  ck('#816 public, first visit: four categories; the Walkthroughs pane marks Startup Part 1 NEXT; Lessons offers the opener',
+  ck('#816 public, first visit: four categories; the Walkthroughs pane marks Startup Part 1 NEXT; Lessons offers Lesson 1',
     v1.cats.join() === 'free,accidents,walkthroughs,lessons' && v1.next === 'pwr_heatup' && v1.opener &&
     /About 5 minutes/.test(v1.lesson), JSON.stringify(v1));
   ck('#816 public: the six parts are named Startup/Shutdown Part 1-3, in cycle order',
@@ -1810,25 +1810,25 @@ function pinChannel(ch) {
   ck('#816: arming a second Start disarms the first (one armed at a time, first label restored)',
     one.n === 1 && one.who === 'pwr_startup' && /^▶ Start/.test(one.first), JSON.stringify(one));
   await p5.click('[data-mmode="lessons"]');
-  await p5.click('#mpContent [data-mopener]');
+  await p5.click('#mpContent [data-mlesson]');
   var armed = await p5.evaluate(function () {
-    var b = document.querySelector('#mpContent [data-mopener]');
-    return { armed: !!b && b.getAttribute('data-armed') === '1', mode: RD.__dev.service().instructor.mode };
+    var b = document.querySelector('#mpContent [data-mlesson]');
+    return { armed: !!b && b.getAttribute('data-armed') === '1', on: RD.LessonView.active() };
   });
   ck('#816: on a plant that has run, the lesson Start button asks before replacing it',
-    armed.armed && armed.mode !== 'scenario', JSON.stringify(armed));
-  await p5.click('#mpContent [data-mopener]');
-  await p5.waitForFunction(function () { return RD.__dev.service().instructor.mode === 'scenario'; });
+    armed.armed && !armed.on, JSON.stringify(armed));
+  await p5.click('#mpContent [data-mlesson]');
+  await p5.waitForFunction(function () { return RD.LessonView.active(); });
   await p5.click('#mainMenuBtn');
   await p5.click('#mpStart [data-mcontinue]');
   await runFor(p5, 1);
-  ck('#816: Continue out of a running opener -> autosave works afterwards',
+  ck('#816: Continue out of a running lesson -> autosave works afterwards',
     (await p5.evaluate(function () { return RD.__dev.autosave(); })) === true);
   await s5.ctx.close();
 
-  var s6 = await menuPage(null, prog({ completed_openers: ['opener_pwr2_hfp'] }));
+  var s6 = await menuPage(null, prog({ completed_openers: ['lesson_shut_down'] }));
   var v6 = await sh(s6.page);
-  ck('#816: only the opener done -> NEXT is Startup Part 1, and the lesson carries its ✓',
+  ck('#816: only the lesson done -> NEXT is Startup Part 1, and the lesson carries its ✓',
     v6.next === 'pwr_heatup' && /^✓ /.test(v6.lesson.trim()), JSON.stringify(v6));
   await s6.ctx.close();
 

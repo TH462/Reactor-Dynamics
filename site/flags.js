@@ -91,10 +91,10 @@
      * 2026-09-28). PUBLIC since Alpha 1.8.0 (OWNER, 2026-09-29: "Do a full release and unlock the
      * walkthroughs (except the TMI2 one) and the hot full power preview."). */
     openers: {
-      label: 'Guided openers',
+      label: 'Lessons',
       stage: 'public',
-      desc: 'A five-minute instructor chat on the Instructor tab: a few moves and what they do to the plant.',
-      soon: 'A short guided opener for each starting condition is in review.',
+      desc: 'Main Menu, Lessons: short lessons answered by clicking the plant (scenarios/lesson_*.js; new design 2026-12-23).',
+      soon: 'The lessons are in review.',
     },
     checklists: {
       label: 'Live walkthroughs',
