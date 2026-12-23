@@ -18,6 +18,7 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-22 | Selected buttons, mock-up 2: A (colored outline, dark tint, flat cards) or B (the whole key lights up)? | "Looking at your photos I prefer the more subdued look of A" | A. Subdued beats loud on the board; the color says enough without a solid block. |
 | 2026-12-22 | ECCS STOP in the Three Mile Island scenario: red as everywhere, or left plain because the 1979 crew had no such light? | "In the TMI incident it should make ECCS OFF red like it does in our plant in that situation normally" | One rule on every run; no scenario exceptions. |
 | 2026-12-22 | Coolant pump OFF while the coolant boils and the pump cavitates: right to stop it, so what color? | "Coolant pump should be red in that instance since the operators will know the coolant is boiling but the plant might now" (read as "might not") | Button colors follow simple plant logic. They do not make the operator's judgement; the operator may be right to leave one red. |
 | 2026-12-22 | Selected STOP and OFF buttons (amends "Yes, white", row below) | "I think off and other buttons should be an indication with the color. If the system shouldn't be off at that time, the off button should be red.  I was thinking that yellow could be abnormal but not dangerous conditions of equipment like having it in manual." | A lit button's color says whether the setting fits the plant now, not which word is on it. |
