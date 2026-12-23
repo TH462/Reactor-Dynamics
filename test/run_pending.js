@@ -169,7 +169,7 @@ var column = function (page) { return page.slice(page.indexOf('<div class="pd">'
   ck('list: says when notes are read', /read the next time Claude is working, not instantly/.test(list.text));
   ck('list: a note box for general and for the item', /name="about" value="general"/.test(list.text)
     && /name="about" value="item:pick-sound"/.test(list.text) && /\.note-form textarea \{[^}]*font:17px/.test(list.text));
-  ck('nav puts Pending first and marks it', /<nav><a class="on" href="\?view=pending">Pending<\/a>/.test(list.text));
+  ck('nav puts Pending right after the Dashboard and marks it', /<nav><a class="" href="\/dashboard">Dashboard<\/a><a class="on" href="\?view=pending">Pending<\/a>/.test(list.text));
   ck('the page sends its own Origin on the form (not no-referrer)', list.headers.get('Referrer-Policy') === 'same-origin');
   ck('a title from index.json is escaped', list.text.indexOf('<script>') === -1 && /&lt;script&gt;t/.test(list.text));
   var rep = await go('?view=pending&report=sound');
@@ -315,8 +315,8 @@ var column = function (page) { return page.slice(page.indexOf('<div class="pd">'
   ck('a report off the list: the text moves to the general box', o4.status === 400 && /value="general"[\s\S]*keep this<\/textarea>/.test(o4.text));
   ck('and saves nothing until Send', notesIn(env.BUNDLES).length === before);
   var land = async function (next) { var a = await send(Object.assign({ action: 'login', password: 'pw' }, next ? { next: next } : {})); return a.status + ' ' + a.headers.get('Location'); };
-  ck('sign-in lands where it was asked from', await land('pending') === '303 /dashboard?view=pending' && await land('') === '303 /dashboard?view=analytics');
-  ck('and never at another address', await land('https://evil.example') === '303 /dashboard?view=analytics');
+  ck('sign-in lands where it was asked from', await land('pending') === '303 /dashboard?view=pending' && await land('') === '303 /dashboard');
+  ck('and never at another address', await land('https://evil.example') === '303 /dashboard');
 
   console.log('\nMissing and broken content');
   var empty = Object.assign({}, env, { BUNDLES: bucket({}) });

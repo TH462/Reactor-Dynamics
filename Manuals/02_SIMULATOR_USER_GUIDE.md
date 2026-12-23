@@ -16,7 +16,8 @@ Provide step-by-step instructions to launch the simulator, navigate the human-ma
 
 ### 2.1 Requirements
 
-- Modern desktop browser (desktop is the design target; mobile is not supported).
+- A current browser. The simulator is best on a desktop or laptop. It opens on a phone, but the
+  controls are small.
 - No installation, server, or WebAssembly required for normal use.
 
 ### 2.2 Launch
@@ -41,8 +42,7 @@ Provide step-by-step instructions to launch the simulator, navigate the human-ma
 
 The PWR uses a **single full-plant synoptic board** as the sole control surface — one stage
 carrying the plant mimic, its control cards, and the vital-parameter tiles. **There is no view
-switcher and no separate gauge strip**: the tiles are part of the board. The legacy multi-view
-plant display with its own gauge strip applies to RBMK/BWR only.
+switcher and no separate gauge strip**: the tiles are part of the board.
 
 ```
 ┌─ PWR BOARD (one stage) ─────────────────────────────────────┐┌ Sim clock / Play / Speed ─┐
@@ -143,9 +143,10 @@ something you did *not* choose to look at.
 |---------|--------|
 | **Play / Pause** | Start or freeze simulated time (diagram freezes when paused) |
 | **Time Warp** | The speed buttons. Two tiers. **PLAY: 1×, 5×, 10×, 60×** — the full physics at its 0.02 s step, identical at every rung. **WARP: 600×, 3600×** — the same physics at a coarser 0.5 s step, for the long quiet evolutions: xenon, decay heat, boron, a heatup or cooldown |
-| **Time warp frame** | While the clock is running faster than 1×, gray dashes move clockwise round the edge of the page. The faster the speed, the longer, thicker and quicker the dashes. A tab over the board gives the speed and the plant time that has passed since the clock left 1×. If the plant cannot be run as fast as you asked, the tab gives the speed it is running at, the same number as the one beside the speed buttons. The frame follows the clock, not the button: WARP dropped or refused shows 60×, and a pause takes the frame away. Back at 1×, the tab says how much plant time passed, and the reason if an alarm or a trip slowed the clock. With reduced motion set on your computer, the dashes stand still. On a computer that is slow to draw the board, they stand still along the top edge only |
-| **Before a walkthrough speeds up** | When a walkthrough is about to raise the speed from 1× by itself, the tab says so for two seconds first, for example "Speeding up to 600× until PRIMARY PRESSURE is above 2200 psi". The plant keeps running at 1× during those two seconds. Press **Stay at 1×** to keep 1× for that step; the next step may speed up again. While it runs fast, the tab also gives what the step is waiting for and the reading now. To stop a walkthrough changing the speed at all, untick **Walkthrough sets time warp** under the speed buttons |
-| **Achieved rate** | The badge beside the buttons reads **actual N×** — the plant-time actually passing per second of wall clock. Green: keeping up with the request. Amber: behind it — the physics cannot keep up with the request, which at 3600× is the ordinary state of most machines. Red: the page itself is stalling |
+| **Time warp frame** | While the clock is running faster than 1×, gray dashes move clockwise round the edge of the page. The faster the speed, the longer, thicker and quicker the dashes. A tab over the board gives the speed and the plant time that has passed since the clock left 1×. If the plant cannot be run as fast as you asked, the tab gives the speed it is running at, the same number as the one above the speed buttons. The frame follows the clock, not the button: WARP dropped or refused shows 60×, and a pause takes the frame away. Back at 1×, the tab says how much plant time passed, and the reason if an alarm or a trip slowed the clock. With reduced motion set on your computer, the dashes stand still. On a computer that is slow to draw the board, they stand still along the top edge only |
+| **Before a walkthrough speeds up** | When a walkthrough is about to raise the speed from 1× by itself, the tab says so for two seconds first, for example "Speeding up to 600× until PRIMARY PRESSURE is above 2200 psi". The plant keeps running at 1× during those two seconds. Press **Stay at 1×** to keep 1× for that step; the next step may speed up again. While it runs fast, the tab also gives what the step is waiting for and the reading now. To stop a walkthrough changing the speed at all, untick **Auto warp** under the speed buttons |
+| **Auto warp** | A box under the speed buttons, shown only during a walkthrough. Ticked (the default), the walkthrough sets the time warp for you. Unticked, the speed is yours. Beside it, up to two lines say why the speed changed; point at them for the whole message |
+| **Achieved rate** | The badge under the words **Time Warp**, above the speed buttons, reads **actual N×** — the plant-time actually passing per second of wall clock. Green: keeping up with the request. Amber: behind it — the physics cannot keep up with the request, which at 3600× is the ordinary state of most machines. Red: the page itself is stalling |
 | **NOTE** | On PLAY the physics timestep stays 0.02 s and acceleration runs more steps per wall-clock second. On WARP the step is 0.5 s: over a sim hour every channel stays inside its own instrument noise of the 0.02 s plant (see **12** §2.1), and the buttons are **dark while the plant is in a transient** — WARP is refused then, and lets go on its own. While the plant is leaking WARP takes a finer step (0.25 or 0.1 s), and with less than half the coolant left it takes PLAY's 0.02 s, so late in a large break it runs much slower than the button says |
 
 **CAUTION:** High speed during approach to criticality or load rejection can leave you behind the plant. Use 1×–10× for startups and transients until proficient.
@@ -203,7 +204,8 @@ arrived on such a board and rode the clock for 1.7 plant-hours. Turn the whole b
 
 ### 4.3 Destructive control arming
 
-**SCRAM** is the one control on the PWR board that arms. It is a **two-press CONFIRM** with a
+Three controls on the board need a second press: **SCRAM**, **ROD MG** (the rod drive trip beside it)
+and **closing the MSIV**. **SCRAM** is a **two-press CONFIRM** with a
 **3 s** arm window: the first press reads `CONFIRM`, a second press inside the window trips the
 reactor, and letting the window expire disarms it with no action taken.
 
@@ -211,14 +213,13 @@ After the trip the same button becomes the **RPS reset** — it reads `PRESS TO 
 what is blocking the reset when the plant is not ready (see `03` §3.5.1). The reset is refused
 until the rods are seated.
 
-**NOTE:** every **other** control on the board acts on a **single press**, including ones with
-real consequences — **MSIV Close**, **PORV Block Valve Isolate**, and taking the generator
-**Off** (the planned offline). Read the control before you click it; there is no second-chance
-prompt. Save first (§11.0) if you are experimenting.
+Closing the **MSIV** works the same way: the first press puts a `CONFIRM?` button beside the valve,
+and a second press within 3 s closes it. Opening it takes one press.
 
-The wider two-press convention belongs to the **classic control-bar panels** the RBMK and BWR
-still use, where breaker-open, PORV block close, ADS and SLC all arm. The PWR board replaced
-that bar, and only SCRAM carried the idiom across.
+**NOTE:** every **other** control acts on a **single press**, including ones with real
+consequences: the **PORV block valve**, the turbine **TRIP**, and taking the generator **Off**
+(the planned offline). Read the control before you click it. Save first (§11.0) if you are
+experimenting.
 
 ---
 
@@ -397,6 +398,8 @@ this plant, and since Rev 17 there is no button for one either (**03 §14.3**).
 
 Strip / multi-parameter trends for post-event review and slow transients (xenon, boron).
 Pick which parameters plot under **Plot parameters**.
+Each channel's name and value stand at the right of the chart, beside the end of its trace; its range
+stands at the left.
 
 **Your control actions are marked.** Each time you work a control, the chart gets a small tick on
 its bottom edge. Point at a tick (or tap it on a phone) for the control, what you set and the plant
@@ -457,7 +460,7 @@ instruments teaches the wrong habit and skips the lesson the sensor-failure dril
 (PWR-E20/E21/E22 in `07_ABNORMAL_EMERGENCY.md`). Reading it afterwards to find out *why* the
 plant did what it did is the point.
 
-Units follow **Settings → Units** (§7.6). RBMK and BWR have no physics panel authored yet.
+Units follow **Settings → Units** (§7.6).
 
 ### 7.6 Settings
 
@@ -552,7 +555,7 @@ underneath it:
 | ⏩ wait line | Roughly how long the step takes **in plant time**, and what the clock is doing about it — the walkthrough sets the rung itself, and the line reads *set the speed control to N×* only when you have taken the bar back (§4.1). |
 | Hold progress | On a step that needs the plant to stay put for a while, a line counts it — *Averaging… 13 of 30 plant-seconds* — and says when a disturbance restarted the count. |
 | **Continue ▶** | On every step, and pinned to the bottom of the card so it never scrolls out of sight; a fade above it means there is more text to scroll. Dark until the instruments satisfy the step, lit when they do — press it to move on. |
-| **⏪ Rewind step** | Beside Continue. Takes the plant and the walkthrough back to the start of the previous step. Off on the first step. |
+| **Rewind step** | Beside Continue. Takes the plant and the walkthrough back to the start of the previous step. Off on the first step. |
 | **Background** | The step's reasoning, cautions and extra notes, drawn in full under the step. |
 
 When a step's text tells you an alarm is expected, that alarm's tile carries a small **predicted by

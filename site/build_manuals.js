@@ -73,14 +73,7 @@ function describe(md, file) {
   throw new Error('no description paragraph found');
 }
 
-const NAV_ITEMS = [['../ui/shell.html?engine=pwr2', 'Simulator'], ['../about.html', 'About'],
-  ['../physics.html', 'Physics'], ['../roadmap.html', 'Roadmap'], ['./index.html', 'Manual'],
-  ['../download.html', 'Download'], ['../changelog.html', 'Changelog']];
-
 function page(o) {
-  const nav = NAV_ITEMS.map((n) => '      <a' + (n[1] === 'Manual' ? ' class="active"' : '') +
-    ' href="' + n[0] + '">' + n[1] + '</a>').join('\n') +
-    '\n      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>';
   const url = SITE + '/' + o.rel;
   return `<!DOCTYPE html>
 <html lang="en">
@@ -114,32 +107,33 @@ function page(o) {
 <body>
 
 <div class="dev-bar" role="status">
-  <strong>TEST BUILD</strong> &mdash; an unstable work in progress, not the released
-  simulator. Things here are half-finished on purpose. The stable version is at
-  <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
 </div>
 
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="../index.html">Reactor⚛️Dynamics</a>
-    <span class="brand-alpha" title="This is an early alpha build — a work in progress.">ALPHA</span>
+    <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
+    <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
     <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
-    <span class="brand-ver" id="brandVer" title="The release this build ships as — see the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-${nav}
-      </nav>
-    </div>
+    <nav class="site-nav" aria-label="Site">
+      <a href="./index.html" aria-current="page">Manual</a>
+      <a href="../physics.html">Physics</a>
+      <a href="../roadmap.html">Roadmap</a>
+      <a href="../about.html">About</a>
+    </nav>
+    <a class="btn play" href="../ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page manual">
-  <p class="manual-crumb"><a href="./index.html">PWR Operator Manual</a> &middot;
-  <a class="cta-inline" href="../ui/shell.html?engine=pwr2">Open the simulator</a></p>
+<main class="doc manual${o.toc ? ' has-toc' : ''}">
+  <div class="doc-head">
+    <p class="manual-crumb"><a href="./index.html">PWR Operator Manual</a> &middot;
+    <a href="../ui/shell.html?engine=pwr2">Open the simulator</a></p>
+    ${o.h1}
+  </div>
+${o.toc}  <div class="body">
 ${o.body}
   <nav class="manual-pager" aria-label="Chapters">
     ${o.prev ? '<a rel="prev" href="' + o.prev.href + '">&larr; ' + esc(o.prev.label) + '</a>' : '<span></span>'}
@@ -149,24 +143,21 @@ ${o.body}
   <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>
   &mdash; see <a href="../legal.html">Legal</a>. Training documents for an educational
   simulator, not licensing-basis documents for a real plant.</p>
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>Reactor Dynamics is an educational simulation — not engineering
-    software, and no substitute for real operator training.</div>
-    <div class="links">
-      <a href="../about.html">About</a>
-      <a href="../physics.html">Physics</a>
-      <a href="../roadmap.html">Roadmap</a>
-      <a href="./index.html">Manual</a>
-      <a href="../changelog.html">Changelog</a>
-      <a href="../privacy.html">Privacy</a>
-      <a href="../legal.html">Legal</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="../download.html">Download</a>
+    <a href="../changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="../privacy.html">Privacy</a>
+    <a href="../legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
 
 <script src="../site/version.js"></script>
@@ -177,6 +168,28 @@ ${o.body}
 </body>
 </html>
 `;
+}
+
+/* The chapter's own h1 goes to the page head, and its h2 headings make the "On this page" list,
+ * the same layout as the root pages (.doc in site/site.css). A chapter that does not open with
+ * exactly one h1 fails the build. */
+function split(html, file) {
+  const h1 = html.match(/<h1[ >][\s\S]*?<\/h1>/g) || [];
+  if (h1.length !== 1) throw new Error(file + ' renders ' + h1.length + ' h1 headings, not 1');
+  const links = [];
+  html.replace(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g, (w, id, t) => {
+    links.push('        <a href="#' + id + '">' + t.replace(/<[^>]+>/g, '') + '</a>'); return w;
+  });
+  const toc = links.length < 2 ? '' : `  <div class="toc-col">
+    <details class="toc">
+      <summary>On this page</summary>
+      <nav aria-label="On this page">
+${links.join('\n')}
+      </nav>
+    </details>
+  </div>
+`;
+  return { h1: h1[0], toc, body: html.replace(h1[0], '').trim() };
 }
 
 /* Returns the output-relative paths of every page written, index first. */
@@ -222,7 +235,8 @@ function buildManuals(OUT) {
       ' — Reactor Dynamics';
     fs.mkdirSync(path.join(OUT, 'manuals'), { recursive: true });
     fs.writeFileSync(path.join(OUT, d.rel), page({
-      rel: isIndex ? 'manuals/index.html' : d.rel, title, desc: describe(d.md, d.file), body,
+      rel: isIndex ? 'manuals/index.html' : d.rel, title, desc: describe(d.md, d.file),
+      ...split(body, d.file),
       prev: pn(docs[i - 1]), next: pn(docs[i + 1]),
     }));
     written.push(d.rel);

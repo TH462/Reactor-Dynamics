@@ -30,8 +30,26 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc28] — 2026-12-22
+## [Alpha 1.11.3-rc30] — 2026-12-23
 
+- **Control room sound, a prototype, preview only** (`ui/sound.js`, the `sound` flag). Alarm tones by priority that stop on acknowledge, the reactor trip, turbine and coolant pump hum, pump cavitation, relief valve and steam dump rush, a board button click; all synthesised, no files. On from the player's first click, with an Off switch and volume in Settings (owner, 2026-12-23); a hidden tab is silent. It reads instruments and alarms, never true state. Alarm codes follow NUREG-0700 Rev 3 (ML20162A214) 4.2.6.3; letting the player turn alarms off departs from its -11. New gate `verify_sound`.
+- **The Three Mile Island walkthrough and the Incidents group are removed** (owner, 2026-12-22). Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.
+- **Side panel, bottom strip and Main Menu restyled** (owner, 2026-12-22). A notice has one fixed 28 px row beside "Auto warp", so it moves nothing: the walkthrough
+  used to jump 38 px at 1366x768. Long notices keep their full text in the hover. New gate `verify_panel_ui`.
+- **Strip chart names stand on their values at the right** (owner, 2026-12-23), ranges at the left. In a window under about 1100 px a long number grows to the
+  left, up to 16 px, and never off the chart.
+- **Manual: three controls need a second press**, SCRAM, ROD MG and closing the MSIV; chapters 02 and 03 disagreed. The PORV block valve takes one.
+- **`run_release` compares the in-app changelog and legal text with the pages** they are built from: a page redesign broke the packer and no gate noticed.
+- **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
+  block valve, the safety valve and the relief tank moved 5 to 9 px to make room.
+- **The atmospheric dump valve is one spring relief valve on top of the steam pipe** (owner, 2026-12-22), in place of a valve and a horn under it.
+  Its disc and its plume show the opening from 0 to 100 %; the ADV reading is beside it. Drawing only: the plant is unchanged.
+- **Cards and buttons** (owner, 2026-12-22): one card style for the three loops; a selected button's color says whether its setting fits the plant, read
+  from the instruments. AUX FEED STOP turns red when the plant is hot, has no feedwater and SG level is under 28 % for 3 s; STEAM DUMP AUTO turns yellow
+  20 s after the condenser is lost. This reverses the amber rows of 2026-12-14. Containment pressure has its own card; ΔREF is beside the rod drives.
+- **Board readings use adaptive smoothing** (owner, 2026-12-22): heavy when steady, close behind when the reading moves, at every clock speed.
+- **SHUTDOWN WITHDRAW drives the bank to 627** (first-time-player pass, S-1): the board's latch sent `rod_stop` at 99.9 % of travel, step 626, and
+  startup step 1 asks for 627. It lets go at the end of travel now.
 - **Shutdown Part 3 step 11 is steered by COOLDOWN RATE** (first-time-player pass, 2026-12-22): a plant arriving from Part 1 makes 2.9 MW of decay
   heat, a fixed HX SPLIT 11 % removes 2.3 MW, and the step never finished. New rows: steer the split between -50 and -90 °F/hr, and one more spell
   of spray at 300 °F. Physics unchanged. New gate route `chain:down`. A Rewind also drops a speed the player pressed before it.

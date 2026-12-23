@@ -1187,6 +1187,27 @@ function runSuite(quietRec) {
   var cvOff = D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100)).cavitating;
   q('RCP cavitating prop: true when cavitating AND turning; false when cavitating but stopped; false when not cavitating',
     cvRun === true && cvStop === false && cvOff === false, 'run ' + cvRun + ', stopped ' + cvStop + ', not cavitating ' + cvOff);
+  /* ADAPTIVE SMOOTHING (owner, 2026-12-22) on the driver's own reading, a synthetic instrument: calm when steady, close behind a ramp, at once
+   * on a step, at the step sizes of 1x, 5x, 10x and 60x (critic round 1: tuned at 1x only, it was twice as jumpy at 5x and 10x). The limits sit between
+   * the filter and its faults, both MEASURED here: rms with a fixed threshold 0.111 / 0.151 / 0.192 at 0.5 / 1 / 6 s; the old fixed filter trails by 0.17. */
+  (function () {
+    var seed = 7, T = 1e6, base = rcpSnap(false, true, 100);
+    function U() { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; }
+    function G() { return Math.sqrt(-2 * Math.log(U())) * Math.cos(2 * Math.PI * U()); }
+    function rd(id, v, dt) { var i = {}; Object.keys(base.instruments).forEach(function (q) { i[q] = base.instruments[q]; }); i[id] = v; T += dt;
+      return D.dampedInstruments({ metadata: { sim_time: T }, instruments: i, true_state: base.true_state, control_state: base.control_state })[id]; }
+    var ok = true, say = [];
+    [[0.1, 0.04, 0.12], [0.5, 0.085, 0.13], [1, 0.115, 0.13], [6, 0.175, 0.13]].forEach(function (c) {
+      var dt = c[0], v = 80, i, e = 0, m = 0, w = 0, x, per = Math.round(120 / dt), skip = Math.ceil(20 / dt);
+      rd('power_range', v, dt);
+      for (i = 0; i < 6000; i++) { x = rd('power_range', v + 0.2 * G(), dt); if (i > 600) w += (x - v) * (x - v); }
+      for (i = 0; i < 6000; i++) { if (i % per === 0) { v = 80; rd('power_range', 20, dt); rd('power_range', v, dt); } v += 0.0833 * dt; x = rd('power_range', v + 0.2 * G(), dt); if (i % per > skip) { e += v - x; m++; } }
+      var rms = Math.sqrt(w / 5399), lag = e / m, step = rd('power_range', 20, dt);
+      if (!(rms < c[1] && Math.abs(lag) < c[2] && step === 20)) ok = false;
+      say.push(dt + ' s: rms ' + rms.toFixed(3) + ', behind ' + lag.toFixed(3) + ', step ' + step);
+    });
+    q('board smoothing is adaptive at 1x, 5x, 10x and 60x: calm at steady power, close behind a 5 % a minute ramp, no delay on a trip', ok, say.join(' | '));
+  })();
   function surTxt(v) { var sn = rcpSnap(false, true, 100), i = {}; Object.keys(sn.instruments).forEach(function (k) { i[k] = sn.instruments[k]; }); i.startup_rate = v; sn.instruments = i; sn.metadata = {};   /* no time: the display damping starts fresh */ return D.valueFor({ id: 'imro6qsncb9' }, sn).text; }
   var st = [surTxt(-0.004), surTxt(0.004), surTxt(-0.02), surTxt(0.02)].join(' ');
   q('STARTUP RATE that rounds to zero has no sign, a real rate keeps it', st === '0.00 0.00 -0.02 +0.02', st);
@@ -1512,17 +1533,19 @@ function runSuite(quietRec) {
   w.tick(1);
   var litIso = oriIds.filter(function (id) { return D.buttonActive({ id: id }, w.snap()); });
   var warnIso = D.buttonWarn({ id: 'imrmtin8wm3' }, w.snap());
+  var fitIso = D.buttonFit({ id: 'imrmtin8wm3' }, w.snap());
   var wordIso = D.valueFor({ id: 'bdLetdownStatus' }, w.snap());
-  q('a standing 17 % letdown isolate DARKENS both letdown lamps — the valves are ' +
+  /* 2026-12-22 (owner, the button colour table): SHUT now LIGHTS, white, while the cut stands. It says where the valves
+   * are and that shut is right at a low level; it was dark with an amber warn. OPEN still goes dark. */
+  q('a standing 17 % letdown isolate darkens OPEN and lights SHUT — the valves are ' +
     'shut whatever the operator last selected (the field had no consumer in ui/ at all)',
-    litNormal.length === 1 && litNormal[0] === 'imrmtimyxef' && litIso.length === 0,
+    litNormal.length === 1 && litNormal[0] === 'imrmtimyxef' && litIso.join() === 'imrmtin8wm3',
     'lit before: ' + (litNormal.join(',') || 'none') + ' -> lit while isolated: ' +
     (litIso.join(',') || 'none'));
-  q('...CLOSED carries the amber "the plant did this" warn instead of the green "you selected ' +
-    'this" active, and the card\'s status word reads ISOLATED',
-    warnIso === true && !!wordIso && wordIso.text === 'ISOLATED' &&
+  q('...SHUT is white (off and right), with no caution on it, and the card\'s status word reads ISOLATED',
+    fitIso === 'w' && warnIso === false && !!wordIso && wordIso.text === 'ISOLATED' &&
     !!wordNormal && wordNormal.text === 'NORMAL',
-    'CLOSED warn ' + warnIso + ', word "' + (wordIso && wordIso.text) + '" (was "' +
+    'SHUT colour ' + fitIso + ', warn ' + warnIso + ', word "' + (wordIso && wordIso.text) + '" (was "' +
     (wordNormal && wordNormal.text) + '")');
   /* AND THE CONTROL IS STILL REACHABLE. Dark lamps must not read as a dead panel: pressing any
    * orifice re-lines letdown, because the engine clears the isolate once the level latch itself
@@ -1601,7 +1624,8 @@ function runSuite(quietRec) {
     /* AMBER AUTO (OWNER RULING 2026-12-14, row 2): `amb` reads the lamp as green (g), amber (a) or dark (-). */
     function amb(sn) { return D.buttonWarn(DAUTO, sn) ? 'a' : (D.buttonActive(DAUTO, sn) ? 'g' : '-'); }
     var w1 = word(sH), l1 = amb(sH); wH.svc.engine.eng.dc.c7Armed = true; wH.tick(2);
-    var w2 = word(wH.snap()), l2 = amb(wH.snap());
+    var w2 = word(wH.snap()); amb(wH.snap()); wH.tick(5);   // the lamp turns after the dump has stood shut and armed 3 s
+    var l2 = amb(wH.snap());
     D.onButton(DAUTO, {}); wH.tick(2);
     q('the steam dump word reads ARMED while the loss-of-load arm stands, AUTO turns amber, and pressing ' +
       'the amber AUTO resets it to TAVG and green (#881; row 2, 2026-12-14)',
@@ -1663,9 +1687,10 @@ function runSuite(quietRec) {
     /* C-9: a manual demand with no condenser vacuum moves nothing, and the word says why */
     wP.cmd({ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }); wP.tick(60);
     /* 2026-12-14 (owner: "Make the dump-interlock change"): C-9 lost reads on the card in AUTO as well */
+    amb(wP.snap()); wP.tick(25);   // the lamp turns after the condenser has been out 20 s
     var sPA = wP.snap(), wPA = D.valueFor(WORD, sPA);
     q('C-9 lost shows in AUTO too: the dump in steam-pressure mode with the circulating water lost reads NO CIRC WTR in amber, not STM PRESS',
-      CS0(sPA).steam_dump_mode === 'pressure' && CS0(sPA).steam_dump_c9 === false &&
+      CS0(sPA).steam_dump_mode === 'pressure' && CS0(sPA).steam_dump_c9 === false && amb(sPA) === 'a' &&
       wPA && wPA.text === 'NO CIRC WTR' && wPA.color === '#d8a657',
       'mode ' + CS0(sPA).steam_dump_mode + ', c9 ' + CS0(sPA).steam_dump_c9 + ', word ' + JSON.stringify(wPA));
     var sPT = JSON.parse(JSON.stringify(sPA)); sPT.control_state.steam_dump_mode = 'tavg'; sPT.control_state.steam_dump_p12 = true;
@@ -1727,8 +1752,8 @@ function runSuite(quietRec) {
     q('AFW reads HOLDING only while the afw_level hold is engaged; disengaged at throttle 0 it reads RUNNING',
       hEng === 'HOLDING' && thrEng <= 0 && hDis === 'RUNNING' && thrDis <= 0 && IN0(wF.snap()).afw_pump_running,
       'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
-    /* THE TURBINE TRIP (row 2): Tavg mode follows the trip by itself (the C-8 trip controller) and AUTO
-     * turns amber; the press selects STM PRESS, normal with the turbine still tripped, and green. Then the
+    /* THE TURBINE TRIP: Tavg mode follows the trip by itself (the C-8 trip controller) and AUTO stays green
+     * (amber until 2026-12-22, row 2); the press selects STM PRESS, still green. Then the
      * startup-14c state: steam-pressure mode with the turbine on line is amber, and the press gives TAVG and
      * green. Own worlds, bound and re-bound (`bindWorld`). INJECTION: `steam_dump_off_normal: false` in
      * pwr2_shell reds it. */
@@ -1741,9 +1766,9 @@ function runSuite(quietRec) {
     wZ.cmd({ action: 'set_steam_dump', mode: 'pressure' }); wZ.tick(2);
     var zB = amb(wZ.snap()), zmB = CS0(wZ.snap()).steam_dump_mode;
     D.onButton(DAUTO, {}); wZ.tick(3);
-    q('a turbine trip turns the Tavg-mode AUTO amber by itself; pressing it gives STM PRESS and green. ' +
+    q('a turbine trip leaves the Tavg-mode AUTO green (2026-12-22: it is doing its job); pressing it gives STM PRESS and green. ' +
       'Steam-pressure mode with the turbine on line is amber, and the press gives TAVG and green (row 2)',
-      tA === 'g' && tB === 'a' && mB === 'tavg' && amb(sT2) === 'g' && CS0(sT2).steam_dump_mode === 'pressure' &&
+      tA === 'g' && tB === 'g' && mB === 'tavg' && amb(sT2) === 'g' && CS0(sT2).steam_dump_mode === 'pressure' &&
       zB === 'a' && zmB === 'pressure' && amb(wZ.snap()) === 'g' && CS0(wZ.snap()).steam_dump_mode === 'tavg',
       'trip: ' + tA + ' -> ' + tB + ' (' + mB + ') -> ' + amb(sT2) + ' (' + CS0(sT2).steam_dump_mode + '); on line: ' +
       zB + ' (' + zmB + ') -> ' + amb(wZ.snap()) + ' (' + CS0(wZ.snap()).steam_dump_mode + ')');
@@ -2016,6 +2041,17 @@ function runSuite(quietRec) {
              sn: sn, md: sn.control_state.eccs_mode, word: D.valueFor({ id: 'ims3w61jjbi' }, sn) || {},
              inj: e.ec.injected_kg, auto: D.buttonActive({ id: 'imrle1mc0lk' }, sn), dis: D.buttonDisabled({ id: 'imrle1mc0lk' }, sn) };
   };
+  /* ONE PRESS OF SHUTDOWN WITHDRAW DRIVES THE BANK TO 627 (layman pass 2026-12-22, S-1): the latch cut the drive at 99.9 %, step 626,
+   * and startup step 1 asks for 627. INJECTION: the 99.9 % edge back -> red. */
+  var wSd = mkWorld('cold_shutdown'), sdN = 0;
+  var sdOf = function () { return wSd.snap().control_state.rod_groups.filter(function (g) { return g.id === 'shutdown_rods'; })[0]; };
+  D.onButton({ id: 'imrpk8kjsjs' }, null); D.onButton({ id: 'imrpnyaxsb3' }, null);
+  var sdLit = D.buttonWarn ? D.buttonWarn({ id: 'imrpnyaxsb3' }, wSd.snap()) : null;
+  for (; sdN < 900 && sdOf().steps < 627 && !(sdN > 5 && wSd.log[wSd.log.length - 1].action === 'rod_stop'); sdN++) { wSd.tick(1); D.afterRender(wSd.snap()); }
+  for (var sdT = 0; sdT < 3; sdT++) { wSd.tick(1); D.afterRender(wSd.snap()); }
+  q('one press of SHUTDOWN WITHDRAW takes the bank to 627 of 627, and the button lets go there',
+    sdOf().steps === 627 && sdOf().position_pct === 100 && wSd.log[wSd.log.length - 1].action === 'rod_stop',
+    sdOf().steps + ' of 627 after ' + sdN + ' ticks; lit ' + sdLit + '; last command ' + wSd.log[wSd.log.length - 1].action);
   var eMan = eccsWorld(null), eAuto = eccsWorld('imrle1mc0lk');
   /* MODE word with the pumps RUNNING under the re-arm block: it names the running mode, not BLOCKED (critic round 1).
    * INJECTION: drop the standby/off condition -> red. */
@@ -2447,10 +2483,19 @@ function runSuite(quietRec) {
     function run(P, n, last) { for (var i = 0; i < n; i++) { var s = P.svc.tick(); if (s) last = s; } return last; }
     /* walk the leg to the polisher's fire: since the #670 redesign it is STEP 1 (old steps 1-3 merged),
      * so start, take the entry tick, then tick */
+    /* No shipped walkthrough injects this failure since 2026-12-22 (the Three Mile Island walkthrough was removed; the
+     * `three_mile_island` start fires it itself). The walkthrough `inject` path is driven by a synthetic leg. */
+    RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_inject_probe', category: 'incident', title: 'probe', from: 'hot_full_power', steps: [
+      { text: 'Look.' },
+      { text: 'Watch.', inject_delay_s: 4, inject: [{ failure: 'condensate_polisher_trip' }, { failure: 'loss_of_feedwater', delay_s: 4 },
+        { failure: 'stuck_porv_open' }], acc: { p: 'porv_open', op: '>', v: 0 } },
+      { text: 'Watch.', acc: { p: 'scrammed', op: '>', v: 0 } },
+      { text: 'Watch.', acc: { p: 'hpi_active', op: '>', v: 0 } },
+    ] });
     function toPolisher() {
       var P = mkWorld(); bindWorld(P);
       var pre = lamp(P.snap()), s = P.snap(), i, c;
-      P.cmd({ action: 'start_checklist', procedure_id: 'pwr_tmi2_meltdown' });
+      P.cmd({ action: 'start_checklist', procedure_id: 'zz_inject_probe' });
       s = run(P, 1, s);
       P.cmd({ action: 'checklist_check', index: 0 });   /* step 1 is a look-over: Continue starts step 2, which arms the fault */
       var t0 = P.svc.simTime, lofAtLamp = null;
@@ -2465,7 +2510,7 @@ function runSuite(quietRec) {
     var A = toPolisher();
     q('polisher: before the walkthrough fires it the lamp reads IN SERVICE in green (the control)',
       A.pre === 'IN SERVICE/' + BD_OK, A.pre);
-    q('polisher: TMI-2 meltdown step 2 lights POLISHER STATUS FAILED in amber',
+    q('polisher: the step that injects it lights POLISHER STATUS FAILED in amber',
       A.step === 1 && lamp(A.s) === 'FAILED/' + BD_WARN && A.running !== false,
       'step ' + A.step + ', lamp ' + lamp(A.s) + ', running ' + A.running);
     q('polisher: the lamp lights BEFORE the feed loss (the stuck-valve arm lands inside its 21 s window)',
@@ -2719,8 +2764,6 @@ var MUTS = [
    "    this._clearScriptedFailures();\n    this.checklist = null;", "    this.checklist = null;"],
   ['a restore keeps a walkthrough-only failure with no walkthrough to own it (orphan FAILED lamp)', SVCPATH, SVCSRC,
    "    if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();\n", ""],
-  ['TMI-2 meltdown step 2 stops injecting the polisher failure (narrated only again)', MPPATH, MPSRC,
-   "inject: [{ failure: 'condensate_polisher_trip' },", "inject: ["],
   /* THE WORLD SEAM (#738 quality pass). Without the reset at onMount the message state from the
    * previous plant is compared against the new one, which raised two false "RELEASED BY THE PLANT"
    * messages and a flashing button on a brand-new plant. Reachable from the RESET button. */
@@ -2973,9 +3016,11 @@ var MUTS = [
     * enough to be seen: with only CLOSED reverted the standing selection is A, so CLOSED stays
     * dark for the right reason by accident and the check passes on a mutated board. Measured —
     * that first attempt came back BLIND. The `warn` goes with them; it did not exist either. */
+   /* re-anchored 2026-12-22: SHUT has no warn of its own any more, it is lit (white) while the cut stands */
    "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); },\n" +
-   "                   active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === false; },\n" +
-   "                   warn: function (s) { return ltdnIsolated(s); } },\n" +
+   "                   /* also when the low-level cut shut it: SHUT is where the valves are, and white says that is right (BUTTON_FIT);\n" +
+   "                    * the card's word says ISOLATED */\n" +
+   "                   active: function (s) { return ltdnIsolated(s) || CS(s).letdown_open === false; } },\n" +
    "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === true; } },",
    "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); }, active: function (s) { return CS(s).letdown_open === false; } },\n" +
    "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return CS(s).letdown_open === true; } },"],
@@ -3074,7 +3119,15 @@ var MUTS = [
   ['the coolant pump bubbles are not held between onset and 3 % (critic LOW 1, 2026-12-22)', WIRING_PATH, WSRC,
    "|| (rcpBub && cf >= 0.03) ? 1 : 0;", "? 1 : 0;"],
   ['the condensate pump bubbles start at 7 % hotwell instead of 5 % (critic LOW 1, 2026-12-22)', WIRING_PATH, WSRC,
-   "under(5, 1) ? 1 : 0;", "under(7, 1) ? 1 : 0;"]
+   "under(5, 1) ? 1 : 0;", "under(7, 1) ? 1 : 0;"],
+  ['the shutdown bank latch lets go at 99.9 %, step 626 (layman pass S-1, 2026-12-22)', WIRING_PATH, WSRC,
+   "pct >= 100 - 1e-6", "pct >= 99.9"],
+  ['the board smoothing never speeds up when the reading moves (2026-12-22)', WIRING_PATH, WSRC,
+   "DAMP_GAP_GAIN = 4;", "DAMP_GAP_GAIN = 0;"],
+  ['the board smoothing has no heavy damping when steady (critic round 1, 2026-12-22)', WIRING_PATH, WSRC,
+   "DAMP_STEADY = 2.5", "DAMP_STEADY = 1"],
+  ['the board smoothing reads noise as movement above 1x (critic round 1, 2026-12-22)', WIRING_PATH, WSRC,
+   "DAMP_GAP_NOISE = 2.75", "DAMP_GAP_NOISE = 0"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an

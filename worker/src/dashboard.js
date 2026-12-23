@@ -2,7 +2,8 @@
  *
  * Views, all behind one signed session cookie (see AUTH below):
  *
- *   GET  /dashboard                      bug reports, newest first
+ *   GET  /dashboard                      the week at a glance (home.js)
+ *   GET  /dashboard?view=reports         bug reports, newest first
  *   GET  /dashboard?key=<r2 key>         one report
  *   GET  /dashboard?key=<r2 key>&raw=1   the decompressed JSON, as-is
  *   GET  /dashboard?view=analytics       traffic + page performance (analytics.js)
@@ -74,6 +75,7 @@ import { analyticsPage } from './analytics.js';
 import { usagePage } from './usage.js';
 import { sessionList, sessionDetail } from './sessions.js';
 import { featuresPage, featuresAction } from './features.js';
+import { homePage } from './home.js';
 import { pendingPage, pendingNote, pendingDraft, NOTE_MAX } from './pending.js';
 
 function safeEqual(a, b) {
@@ -250,7 +252,7 @@ async function reportList(env) {
   }));
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('')
+    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports')
     + '<h1>Bug reports — ' + rows.length + ' of ' + listed.objects.length + ', newest first</h1>'
     + '<p class="muted">Times are Eastern.</p>'
     + cards(rows)
@@ -281,11 +283,11 @@ async function reportDetail(env, key) {
     + '</td><td>' + esc(c.blocked ? 'blocked' : (c.error || '')) + '</td></tr>'
   ).join('');
 
-  const backHref = '/dashboard';
+  const backHref = '?view=reports';
   const rawHref = '?key=' + encodeURIComponent(key) + '&raw=1';
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Report ' + esc(id) + '</title></head><body>' + nav('')
+    + '<title>Report ' + esc(id) + '</title></head><body>' + nav('reports')
     + '<a class="backlink" href="' + backHref + '">&larr; all reports</a>'
     + '<h1>' + esc(etFull(when)) + ' — <span class="mono">' + esc(id) + '</span></h1>'
     + '<p class="muted">Channel: <span class="mono">' + esc(bundle.channel || '—')
@@ -358,7 +360,7 @@ export async function handleDashboard(env, url, request) {
         return new Response(null, {
           status: 303,
           headers: {
-            Location: '/dashboard?view=' + (carry ? 'pending' : 'analytics'),
+            Location: '/dashboard' + (carry ? '?view=pending' : ''),
             'Set-Cookie': await mintCookie(env),
             'Cache-Control': 'no-store',
             'Referrer-Policy': 'no-referrer',
@@ -393,7 +395,7 @@ export async function handleDashboard(env, url, request) {
   if (view === 'session') return sessionDetail(env, url, url.searchParams.get('sid') || '');
 
   const key = url.searchParams.get('key');
-  if (!key) return reportList(env);
+  if (!key) return view === 'reports' ? reportList(env) : homePage(env, fetchBundle);
 
   if (url.searchParams.get('raw') === '1') {
     let fetched;

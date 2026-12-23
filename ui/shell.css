@@ -48,6 +48,16 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+/* THE PANEL'S OWN COLORS (owner, 2026-12-22). Everything outside the plant diagram: one key style, green for
+   what is selected, white and gray for the rest, amber and red for trouble only. No light blue. Scoped, because
+   the board's sheets read --muted and --normal too and the diagram keeps its colors. */
+.right-col, .bottom-row, .coach-toast {
+  --muted: #8a94a0;      /* 5.9:1 on the panel; :root's #69757F is 3.9:1 */
+  --normal: #c8d0d8; --accent: #c8d0d8;   /* neutral: links, focus rings, attention outlines */
+  --key-bg: #1a2129; --key-bd: #343e4a; --key-hi: #4a5663;
+  --key-on: #2f6b4a; --key-on-bd: #4f9a72; --key-on-tx: #f1f6f2;
+  --rule: #1e252d;
+}
 body {
   background: #070A0C;
   color: var(--text);
@@ -375,10 +385,10 @@ body {
 .ctl-readout { font-size: 12px; font-weight: 600; }
 
 /* button group (segmented) */
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.seg { display: inline-flex; border: 1px solid var(--key-bd, var(--border)); border-radius: 4px; overflow: hidden; }
 .seg button {
-  background: var(--bg-elevated); color: var(--text-2); border: none;
-  padding: 4px 8px; font-size: 11px; cursor: pointer; border-right: 1px solid var(--border);
+  background: var(--key-bg, var(--bg-elevated)); color: var(--text-2); border: none;
+  padding: 5px 12px; font-size: 12px; cursor: pointer; border-right: 1px solid var(--key-bd, var(--border)); font-weight: 600;
 }
 .seg button:last-child { border-right: none; }
 .seg button:hover { color: var(--text); }
@@ -386,19 +396,19 @@ body {
    thin colored ring + colored text marks the active option, the alternative
    stays muted gray. Exactly one accented chip per control = a calm board.
    .run = energized/armed (green), .warn = caution (amber). */
-.seg button.on { background: transparent; color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 1px #38424d; }
+.seg button.on { background: var(--key-on, transparent); color: var(--key-on-tx, var(--text)); font-weight: 700; box-shadow: inset 0 0 0 1px var(--key-on-bd, #38424d); }
 /* QW3: while the window is AUTO the lit width is only the cap, so it reads as a limit, not a choice. */
-.seg.win-auto button.on { font-weight: 400; color: var(--text-2); box-shadow: none; text-decoration: underline dotted; text-underline-offset: 3px; }
+.seg.win-auto button.on { font-weight: 400; color: var(--text-2); box-shadow: none; text-decoration: underline dotted; text-underline-offset: 3px; background: var(--key-bg, transparent); }
 .seg button.on.run { color: #6FD089; background: rgba(70,163,94,.08); box-shadow: inset 0 0 0 1px rgba(70,163,94,.65); }
 .seg button.on.warn { color: var(--caution); background: rgba(217,164,65,.10); box-shadow: inset 0 0 0 1px rgba(217,164,65,.65); }
 /* press-and-hold (rod drive) active state */
 .seg button.holding { color: #6FD089; background: rgba(70,163,94,.16); box-shadow: inset 0 0 0 1px rgba(70,163,94,.7); }
 
 .btn {
-  background: var(--bg-elevated); color: var(--text); border: 1px solid var(--border);
-  border-radius: 5px; padding: 5px 9px; font-size: 11px; cursor: pointer;
+  background: var(--key-bg, var(--bg-elevated)); color: var(--text); border: 1px solid var(--key-bd, var(--border));
+  border-radius: 4px; padding: 5px 10px; font-size: 12px; cursor: pointer; font-weight: 600; line-height: 1.25; box-shadow: inset 0 -1px 0 rgba(0,0,0,.4);
 }
-.btn:hover { border-color: var(--text-2); }
+.btn:hover { border-color: var(--key-hi, var(--text-2)); background: #202832; }
 .btn.ghost { background: transparent; }
 /* A control that can't act right now must look it (honest affordances) */
 button:disabled { opacity: .45; cursor: not-allowed; }
@@ -471,7 +481,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; overflow: auto; min-height: 0;
 }
 .num-col h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: .05em; color: var(--normal); text-transform: uppercase; }
-.num-line { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 3px 0; border-bottom: 1px dotted #23272d; }
+.num-line { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--rule); }
 .num-line .nk { color: var(--text-2); }
 .num-line .nv { font-weight: 600; color: var(--clr-status-normal); }
 /* Quiet board: status words are dim at normal; color is spent only on deviation. */
@@ -490,13 +500,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
    moment a HEADING joined it: "Plant indication" is far wider than "50 %", so the header's
    auto track came out 25px wider than the row's and every number sat left of its label.
    Two grids can only agree on `auto` if they contain the same text, which these never do. */
-:root { --ind-plot: 30px; --ind-v: 64px; --ind-t: 64px; }
+:root { --ind-plot: 26px; --ind-v: auto; --ind-t: 84px; }
 .num-line {
-  display: grid; align-items: baseline; gap: 0 8px;
-  grid-template-columns: var(--ind-plot) 1fr var(--ind-v) 0 0;
+  display: grid; align-items: baseline; gap: 0 6px;
+  grid-template-columns: var(--ind-plot) minmax(0, 1fr) var(--ind-v) 0 0;
 }
 #indicationsList.show-true .num-line {
-  grid-template-columns: var(--ind-plot) 1fr var(--ind-v) var(--ind-t) 12px;
+  grid-template-columns: var(--ind-plot) minmax(0, 1fr) var(--ind-v) var(--ind-t) 12px;
 }
 /* The column headings. SAME GRID TEMPLATE AS .num-line, deliberately duplicated rather
    than shared through a wrapper: the rows are grouped inside .ind-grp blocks with their
@@ -504,15 +514,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
    aligned by a common parent. Two identical templates that must move together is the
    honest cost of that; KEEP THEM IN SYNC — if a track is added below, add it here. */
 .ind-colhead {
-  display: grid; gap: 0 8px;
-  grid-template-columns: var(--ind-plot) 1fr var(--ind-v) 0 0;
+  display: grid; gap: 0 6px;
+  grid-template-columns: var(--ind-plot) minmax(0, 1fr) var(--ind-v) 0 0;
   align-items: baseline; position: sticky; top: 0; z-index: 2;
-  background: var(--bg-panel, var(--bg-elevated)); border-bottom: 1px solid var(--border);
-  padding: 2px 0 3px; margin-bottom: 2px;
-  font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  background: var(--bg-right); border-bottom: 1px solid var(--border);
+  padding: 5px 0; margin-bottom: 2px;
+  font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700;
 }
 .ind-colhead.show-true {
-  grid-template-columns: var(--ind-plot) 1fr var(--ind-v) var(--ind-t) 12px;
+  grid-template-columns: var(--ind-plot) minmax(0, 1fr) var(--ind-v) var(--ind-t) 12px;
 }
 /* The heading's first cell must be EXACTLY as wide as a row's .plot-cell, or every
    column below drifts left of its label: both tracks are `auto`, and an empty span
@@ -520,13 +530,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .ind-colhead .ch-plot { display: inline-block; }   /* the track sizes it now */
 .ind-colhead .ch-v, .ind-colhead .ch-t { text-align: right; white-space: nowrap; }
 .ind-colhead:not(.show-true) .ch-t, .ind-colhead:not(.show-true) .ch-w { display: none; }
-.num-line .nk { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num-line .nk { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
 .num-line .nv { text-align: right; white-space: nowrap; }
 /* The true side is deliberately quieter than the instrument beside it: the instrument
    is what the operator is meant to be reading, and this is the debug overlay. */
 .num-line .nv-true {
-  font-weight: 600; color: var(--muted); text-align: right; white-space: nowrap;
-  font-size: 12px; overflow: hidden;
+  font-weight: 600; color: var(--muted); text-align: right; white-space: normal;
+  font-size: 11px; line-height: 1.3; 
 }
 .num-line .nv-warn { color: var(--caution); font-size: 11px; visibility: hidden; }
 #indicationsList:not(.show-true) .nv-true,
@@ -543,13 +553,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .ind-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 8px; }
 .ind-filters { display: flex; }
 .ind-filters button {
-  background: var(--bg-elevated); border: 1px solid var(--border); color: var(--muted);
-  font: inherit; font-size: 11px; padding: 2px 8px; cursor: pointer;
+  background: var(--key-bg); border: 1px solid var(--key-bd); color: var(--text-2);
+  font: inherit; font-size: 11.5px; padding: 4px 9px; cursor: pointer; font-weight: 600;
 }
 .ind-filters button:first-child { border-radius: 4px 0 0 4px; }
 .ind-filters button:last-child { border-radius: 0 4px 4px 0; }
 .ind-filters button + button { border-left: none; }
-.ind-filters button.on { color: var(--text); border-color: var(--normal); background: rgba(91,179,196,.12); }
+.ind-filters button.on { color: var(--key-on-tx); border-color: var(--key-on-bd); background: var(--key-on); }
 .ind-truth { margin-left: auto; font-size: 11px; }
 .ind-truth.on { color: var(--normal); border-color: var(--normal); }
 /* A MONITORED ROW IGNORES THE FILTER (#477): the chips are a way of narrowing a 120-row
@@ -583,7 +593,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .bottom-row { flex: 0 0 196px; display: flex; gap: var(--gap); min-height: 150px; }
 .strip-chart {
   flex: 1 1 auto; background: var(--bg-strip); border: 1px solid var(--border); border-radius: var(--radius);
-  display: flex; flex-direction: column; padding: 6px 8px;
+  display: flex; flex-direction: column; padding: 7px 9px 6px;
 }
 /* The chart's own header (#439, spec §8): the legend on the left, the window ladder
    and CSV on the right. These two came OUT of Settings when Settings became a pausing
@@ -591,8 +601,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
    thing it changes, and must never stop the plant to do it. */
 .chart-head { display: flex; align-items: center; gap: 8px; min-height: 16px; }
 .chart-ctl { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; }
-.chart-ctl .seg button { font-size: 10px; padding: 1px 5px; min-height: 18px; }
-.chart-ctl .btn { font-size: 10px; padding: 1px 6px; }
+.chart-ctl .seg button { font-size: 11px; padding: 2px 8px; min-height: 22px; }
+.chart-ctl .btn { font-size: 11px; padding: 2px 8px; }
 .chart-legend { flex: 1 1 auto; min-width: 0; font-size: 10px; color: var(--muted); letter-spacing: .02em; }
 
 /* ---------------- the lane stack (#440, spec §8) ----------------------------
@@ -613,34 +623,42 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   position: absolute; left: 0; right: 0;
   display: flex; align-items: baseline; gap: 6px;
   padding: 0 2px 0 4px;                 /* 4 px horizontal, per the reference */
-  font-size: 10px; line-height: 1.1;
+  font-size: 11px; line-height: 1.1;
   pointer-events: none;
 }
 .lane-name {
-  font-weight: 600; letter-spacing: .02em;
+  font-weight: 700; letter-spacing: .02em;
   text-shadow: 0 0 3px var(--bg-strip), 0 0 3px var(--bg-strip);   /* readable over its own trace */
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* EACH LANE PRINTS ITS CURRENT RANGE, so no lane's amplitude is ambiguous — which is
    what makes per-lane autoscale honest now that traces are not overlaid. */
 .lane-rng {
-  margin-left: auto; margin-right: 14.5%;   /* clears the value column (1 - CHART_PLOT_FRAC) */
-  font-size: 9px; color: var(--muted); white-space: nowrap;
+  /* alone at the left edge, on the strip's own ground: never printed through a trace */
+  font-size: 10px; color: var(--muted); white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 3px var(--bg-strip);
+  text-shadow: 0 0 3px var(--bg-strip); background: var(--bg-strip); border-radius: 2px; padding: 0 4px;
 }
-/* The value column: fixed width and tabular, so its left edge never moves; each number starts at the
-   same x, beside the trace end, whatever its digit count. */
+/* The value column: tabular and one width, so its left edge holds still and each number starts at the same x,
+   beside the trace end. In a window under about 1100 px a long number is wider than the column: it grows to the
+   left, never off the chart's right edge; the name wraps and never widens the column. */
 .lane-value {
   position: absolute; right: 2px; transform: translateY(-50%);
-  min-width: 13%; text-align: left;   /* left: the number sits against its bar, at the trace end (owner, 2026-12-11: "a large gap between the number and the start of the chart" — 55 px for 0°F at 1440 wide) */
+  min-width: 13.6%; box-sizing: border-box; text-align: left;   /* left: the number sits against its bar, at the trace end (owner, 2026-12-11: "a large gap between the number and the start of the chart" — 55 px for 0°F at 1440 wide) */
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-variant-numeric: tabular-nums;
-  font-size: 11px; line-height: 1.15; color: var(--text);
+  font-size: 12px; line-height: 1.15; color: var(--text);
   border-left: 2px solid var(--cf, var(--text-2)); padding-left: 4px;
-  white-space: nowrap; pointer-events: none;
+  white-space: nowrap; pointer-events: none; font-weight: 600;
 }
-.lane-chrome.hot .lane-name, .lane-value.hot { color: var(--caution); }
+/* the name on its own line above its value */
+.lane-value .lane-name {
+  width: 0; min-width: 100%;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;   /* a long name takes two lines */
+  font-family: ui-sans-serif, "Segoe UI", Roboto, system-ui, sans-serif; font-size: 10.5px; line-height: 1.12; letter-spacing: -.01em; overflow-wrap: anywhere;
+}
+@media (max-width: 1440px) { .lane-value .lane-name { font-size: 10px; } }   /* "Containment" on one line of a laptop's column */
+.lane-value.hot .lane-name, .lane-value.hot { color: var(--caution); }
 /* Reading AT THE CURSOR rather than live — coloured so the two can never be confused.
    Cyan, because it is a property of the view and not of the plant. */
 .lane-value.at-cursor { color: var(--normal); }
@@ -655,7 +673,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   display: block; font-size: 9px; line-height: 1.1; color: var(--text-2);
   border-bottom: 1px dashed currentColor; padding-bottom: 1px;
 }
-.lane-value.paired { line-height: 1.05; }
+.lane-value.paired { line-height: 1; }
+.lane-value.paired .lane-name { font-size: 9.5px; line-height: 1; }   /* two readings and a two-line name fit a 42 px lane */
+.lane-value.paired .lane-value-phys { line-height: 1; padding-bottom: 0; }
 .lane-numv .lane-value-phys { display: inline; border-bottom: 1px dashed currentColor; margin-left: 4px; }
 
 /* NUMERIC ROWS — the pinned channels that did not fit as traces (#440, §14-7a ruling).
@@ -668,14 +688,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   pointer-events: none;
 }
 .lane-num {
-  display: flex; align-items: baseline; gap: 6px;
+  display: flex; align-items: baseline; justify-content: flex-end; gap: 6px;   /* name beside its number */
   height: 18px; padding: 0 2px 0 4px;
   border-top: 1px solid var(--border);
   font-size: 10px; line-height: 18px;
   background: var(--bg-strip);
 }
 .lane-numv {
-  margin-left: auto; min-width: 13%; text-align: right;
+  min-width: 13%; text-align: left;
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-variant-numeric: tabular-nums;
   font-size: 11px; color: var(--text);
@@ -743,7 +763,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 #chartCanvas .run-start { pointer-events: none; }
 .run-start-tag {
   position: absolute; bottom: 1px; transform: translateX(-100%);
-  padding: 0 3px; font-size: 8px; letter-spacing: .06em;
+  padding: 0 3px; font-size: 9px; letter-spacing: .06em;
   color: var(--muted); background: var(--bg-strip); border-radius: 2px;
   pointer-events: none; white-space: nowrap;
 }
@@ -843,9 +863,9 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
   flex: 0 0 33%; background: var(--bg-strip); border: 1px solid var(--border); border-radius: var(--radius);
   display: flex; flex-direction: column; min-width: 220px;
 }
-.alarm-head { display: flex; align-items: center; justify-content: space-between; padding: 3px 6px 3px 8px; border-bottom: 1px solid var(--border); }
+.alarm-head { display: flex; align-items: center; justify-content: space-between; padding: 5px 7px 5px 10px; border-bottom: 1px solid var(--border); }
 .alarm-head .btn { padding: 2px 8px; }
-.alarm-head .t { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); font-weight: 700; }
+.alarm-head .t { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text); font-weight: 700; }
 .alarm-stack { flex: 1 1 auto; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
 /* Columns, filled top to bottom in priority order (app.js sorts and packs them; #939). Every column but
    the last fits by construction; at the width cap the last one scrolls. */
@@ -855,21 +875,21 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
   flex-direction: row; gap: 4px; padding: 4px; overflow: hidden; min-height: 0;
 }
 .app.pwr-synoptic .alarm-stack > .alarm-col { flex: 0 1 232px; overflow-x: hidden; overflow-y: auto;
-  scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+  scrollbar-width: thin; scrollbar-color: #39434e transparent; }
 .app.pwr-synoptic .alarm-stack > .alarm-col.alarm-probe { flex: 0 0 auto; width: 100%; overflow: hidden; }
 .app.pwr-synoptic .alarm-stack > .alarm-empty { flex: 1 1 auto; }
 @media (max-width: 700px) { .app.pwr-synoptic .alarm-stack > .alarm-col { flex: 1 1 0; } }
-.alarm-empty { color: var(--muted); font-size: 11px; padding: 10px; text-align: center; font-style: italic; }
+.alarm-empty { color: var(--muted); font-size: 12px; padding: 22px 10px 10px; text-align: center; }
 /* ONE LINE: the time it alarmed and its name (#939). The bar is the severity. Unacknowledged = an edge in
    that colour, a bold name; acknowledged = no edge, quieter. Long names wrap, they are never cut. */
 .alarm-tile {
   --sev: var(--muted);
-  display: flex; gap: 5px; align-items: baseline; padding: 2px 5px 2px 0; border-radius: 3px;
+  display: flex; gap: 7px; align-items: baseline; padding: 3px 6px 3px 0; border-radius: 3px;
   background: var(--bg-elevated); border: 1px solid transparent; position: relative; cursor: pointer;
-  font-size: 11px; line-height: 14px; color: var(--text-2);
+  font-size: 12px; line-height: 15px; color: var(--text-2);
 }
-.alarm-tile .bar { width: 4px; align-self: stretch; margin: -2px 0; border-radius: 2px 0 0 2px; background: var(--sev); flex: 0 0 auto; }
-.alarm-tile .alarm-t { flex: 0 0 auto; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.alarm-tile .bar { width: 4px; align-self: stretch; margin: -3px 0; border-radius: 2px 0 0 2px; background: var(--sev); flex: 0 0 auto; }
+.alarm-tile .alarm-t { flex: 0 0 auto; font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--muted); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .alarm-tile .label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
 /* Severity without its hue: solid, broken once, broken twice, hairline. */
 .alarm-tile.warn .bar { background: linear-gradient(var(--sev) 0 42%, transparent 42% 58%, var(--sev) 58%); }
@@ -907,21 +927,21 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
 
 /* ===================================================== right col: sim ctrls */
 .sim-controls {
-  flex: 0 0 auto; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; position: relative;
+  flex: 0 0 auto; background: var(--bg-right); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 6px 12px 5px; display: grid; gap: 0 10px; position: relative; grid-template-columns: auto minmax(0, 1fr) auto; align-content: start;
 }
-.sim-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 8px; }
+.sim-top { display: contents; }
 /* THE CLOCK WRAPS, IT IS NEVER OVERDRAWN (2026-10-02, #819 layman S-8). With TEST BUILD showing
    (dev/preview channels) the brand is 303 px in a 338 px row at a 1600 px window, and `.brand`'s
    min-width:0 let it run 53 px under the clock ("TEST BUILD 0:18"). Wrapping drops the clock to
    its own line, right-aligned, only when the row cannot hold both; verify_flags_ui pins it. */
-.sim-top > .clock { margin-left: auto; white-space: nowrap; }
-.logo { font-weight: 800; letter-spacing: .01em; font-size: 15px; white-space: nowrap;
+.sim-top > .clock { white-space: nowrap; grid-column: 2; grid-row: 4; margin: 6px 0 0; align-self: center; justify-self: start; line-height: 1; }
+.logo { font-weight: 800; letter-spacing: .01em; font-size: 14px; white-space: nowrap;
   color: var(--text); text-decoration: none; cursor: pointer; }
 .logo:hover { color: var(--text); opacity: 0.82; text-decoration: none; }
 .logo .a { color: var(--normal); }
-.brand { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.logo-ver { font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 7px; min-width: 0; grid-column: 1 / -1; grid-row: 1; }
+.logo-ver { font-size: 10px; font-weight: 400; color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; }
 /* TEST-BUILD marker — shown only off the released channel, keyed off the
    html[data-channel] attribute shell.html sets from window.RD_CHANNEL. Hidden by
    DEFAULT and opted into per channel, so a missing or misspelled attribute leaves
@@ -931,11 +951,11 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
 html[data-channel="preview"] .logo-test,
 html[data-channel="dev"] .logo-test {
   display: inline-block;
-  background: var(--caution); color: #17120A;
-  border-radius: 999px; padding: 1px 7px;
-  font-size: 9px; font-weight: 700; letter-spacing: 1.2px; white-space: nowrap;
+  background: none; color: var(--caution);
+  border-radius: 3px; padding: 1px 5px;
+  font-size: 8.5px; font-weight: 700; letter-spacing: .8px; white-space: nowrap; margin-left: auto; flex: 0 0 auto; border: 1px solid color-mix(in srgb, var(--caution) 60%, transparent);
 }
-.clock { font-size: 18px; font-weight: 600; }
+.clock { font-size: 25px; font-weight: 600; }
 /* THE RUNNING CLOCK DOES NOT FADE (#687 item 1, OWNER 2026-09-09: "Other UI elements like the
    time keep doing the same [appearing and disappearing]"). It carried
    `animation: pulse 2s ease-in-out infinite`, i.e. opacity 1.0 -> 0.6 -> 1.0 for ever while the
@@ -951,9 +971,10 @@ html[data-channel="dev"] .logo-test {
 .clock.accel { color: var(--caution); }
 @keyframes pulse { 50% { opacity: .6; } }
 .sim-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sim-row:not(.sim-tools) { display: contents; }   /* Play and the speed buttons are cells of the header grid */
 .play {
-  width: 40px; height: 30px; border-radius: 6px; border: 1px solid var(--border);
-  background: var(--bg-right); color: var(--running); font-size: 15px; cursor: pointer; flex: 0 0 auto;
+  width: 46px; height: 40px; border-radius: 4px; border: 1px solid var(--key-bd);
+  background: var(--key-bg); color: var(--running); font-size: 18px; cursor: pointer; flex: 0 0 auto; grid-column: 1; grid-row: 4; margin-top: 6px;
 }
 .play.paused { color: var(--caution); }
 /* First-run cue: pulse the Play button until the sim is started for the first time. */
@@ -969,10 +990,11 @@ html[data-channel="dev"] .logo-test {
 /* ONE ROW, STATUS STRIP BELOW, TOOLS ABOVE (owner, 2026-09-08, #660 — the two-row form of #655
    lasted a day). The six rungs sit edge to edge in one strip; the status line is its own
    full-width row under it; Manual / Help / Feedback / Settings are the row above. */
-.speed { display: inline-flex; gap: 0; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; flex: 1 1 auto; }
-.speed button { flex: 1 1 0; background: var(--bg-right); color: var(--text-2); border: none; border-right: 1px solid var(--border);
-  padding: 4px 0; font-size: 11px; cursor: pointer; }
+.speed { display: inline-flex; gap: 0; border: 1px solid var(--key-bd); border-radius: 4px; overflow: hidden; flex: 1 1 auto; grid-column: 1 / -1; grid-row: 5; margin-top: 6px; }
+.speed button { flex: 1 1 0; background: var(--key-bg); color: var(--text-2); border: none; border-right: 1px solid var(--key-bd);
+  padding: 6px 0; font-size: 13px; cursor: pointer; font-weight: 600; }
 .speed button:last-child { border-right: none; }
+.speed button:focus-visible, .seg button:focus-visible { outline-offset: -4px; }   /* inside the key: both strips clip what is outside */
 /* SIX CONTROLS IN A 338 px ROW SINCE #689 ADDED MAIN MENU, and .sim-row wraps — so this is a
    measurement, not a taste. At the shipped padding the six came to 402 px of buttons plus 40 px
    of gaps against 338 px: the row WRAPPED and Main Menu dropped to a second line beside ⛶,
@@ -988,24 +1010,23 @@ html[data-channel="dev"] .logo-test {
    now asserts the ROW's painted height against its tallest control, which reds for whichever
    control wraps; the original two still red on reverting the padding here (Main Menu itself drops,
    gap -120 px). Both injection-proven. */
-.sim-tools { justify-content: flex-end; gap: 4px; }
-.sim-tools .btn { padding: 5px 5px; font-size: 11px; }
-.sim-tools .text-btn { padding: 4px 5px; font-size: 11px; }
-/* the status strip (#686): the active checklist step's own wait + recommended rung, or the
-   one exception that persists across clicks — the accumulator hold ("held at real time").
-   Empty and hidden otherwise; min-height keeps the speed bar from reflowing when it is. */
-.warp-info { min-height: calc(2.6em + 6px);   /* TWO lines reserved (review 2026-10-15): the line now wraps, and growing 20 -> 33 px moved the pacing row 152 -> 165 at 1366x768 */
-  margin: 4px 0 2px; padding: 2px 6px; font-size: 10.5px; line-height: 1.3; border-radius: 4px;
-  color: var(--text-2); background: var(--bg-elevated, var(--bg-right)); border: 1px solid var(--border);
-  white-space: normal; overflow-wrap: anywhere; }   /* wraps, never truncates: the step-8 line was cut at an ellipsis (TMI-2 layman pass 4) */
+.sim-tools { justify-content: space-between; gap: 0; grid-column: 1 / -1; grid-row: 2; margin: 2px -6px 6px; padding: 0; flex-wrap: nowrap; position: relative; }
+.sim-tools::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; border-bottom: 1px solid var(--border); }   /* outside the box: the row measures as one line of keys */
+.sim-tools .btn { padding: 4px 6px; font-size: 12px; background: none; border-color: transparent; box-shadow: none; color: var(--text-2); font-weight: 500; }
+.sim-tools .btn:hover { color: var(--text); background: var(--key-bg); border-color: var(--key-bd); }
+.sim-tools #mainMenuBtn { background: var(--key-bg); border-color: var(--key-bd); color: var(--text); font-weight: 600; padding: 4px 9px; }
+/* THE NOTICE ROW: the walkthrough's "Auto warp" box (#807 item 7) at the left, the notice (#686) at the right. The height is fixed at two
+   lines, so a notice that comes or goes moves nothing below it (owner; verify_panel_ui.js). The words are cut to fit in app.js
+   (WARP_LINE_MAX) and the whole notice is in the hover. */
+.warp-row { grid-column: 1 / -1; grid-row: 6; display: flex; align-items: center; gap: 10px; height: 28px; margin: 4px 0 0; overflow: hidden; }
+.warp-info { flex: 1 1 0; min-width: 0; max-height: 28px; font-size: 11px; line-height: 14px; color: var(--text-2); font-family: inherit;
+  overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.warp-info[hidden] { display: none; }
 .warp-info.dropped { color: var(--danger, #ef4444); }
-/* "Walkthrough sets time warp" (#807 item 7) — directly under .warp-info, same small-print
-   register as the strip above it. app.js's syncWarpInfo toggles [hidden], which `display: flex` below
-   beats without the rule after it: the box showed in free play and scenarios (owner, 2026-12-11). */
-.ckl-warp-pref[hidden] { display: none !important; }
-.ckl-warp-pref { display: flex; align-items: center; gap: 5px; margin: 0 0 4px; padding: 1px 6px;
-  font-size: 10.5px; line-height: 1.3; color: var(--text-2); cursor: pointer; user-select: none; }
-.ckl-warp-pref input { margin: 0; }
+.ckl-warp-pref[hidden] { display: none !important; }   /* the box shows only in a walkthrough (owner, 2026-12-11) */
+.ckl-warp-pref { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; margin: 0; padding: 0 0 0 2px;
+  font-size: 12px; line-height: 1.3; color: var(--text-2); cursor: pointer; user-select: none; white-space: nowrap; }
+.ckl-warp-pref input { margin: 0; accent-color: var(--key-on-bd); }
 /* SELECTED SPEED: GREEN FILL, LIGHT-GREY RING *(OWNER, 2026-09-14, #755 item 14: "The time
    controls are confusing when they are cyan since the highlight is cyan as well. lets make the
    background of the selected time rate green and the boarder a light grey.")*.
@@ -1021,12 +1042,12 @@ html[data-channel="dev"] .logo-test {
    `--bg-right` the label sits on #24402f and both the amber and the plain text clear contrast.
    The amber `.warp.on` ring below is left alone deliberately — the tier reading is a separate
    claim from "this one is selected", and the fill now carries the selection on its own. */
-.speed button.on { background: rgba(70, 163, 94, 0.42); color: var(--text); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(200, 208, 216, 0.85); }
+.speed button.on { background: var(--key-on); color: var(--key-on-tx); font-weight: 700; box-shadow: inset 0 0 0 1px var(--key-on-bd); }
 /* The two WARP rungs (#625): a coarser physics step for long quiet evolutions. Visibly a
    different tier, and DARK while the plant is in a transient — the service refuses them then,
    so a lit button that did nothing would read as broken. */
 .speed button.warp { color: var(--caution); letter-spacing: .02em; }
-.speed button.warp.on { box-shadow: inset 0 0 0 1px var(--caution); }
+.speed button.warp.on { box-shadow: inset 0 0 0 1px var(--caution); color: #ffd98a; }
 .speed button.warp.locked { color: var(--text-3, #6b7280); opacity: .45; cursor: not-allowed; }
 /* THE RECOMMENDED RUNG, AND ONLY IT *(OWNER, 2026-09-13 playtest, #743: "instead of highlighting
    all the speed controls, just highlight the one that is suggested.")*. Applied by
@@ -1117,7 +1138,7 @@ html[data-channel="dev"] .logo-test {
   /* AN OVERLAY, NOT A ROW (#818): in flow it pushed the whole side panel down ~48 px for 6 s. */
   position: absolute; left: 10px; right: 10px; z-index: 40; margin: 2px 0 0; padding: 4px 8px;
   pointer-events: none;   /* S-4 (#653): a coach tip must never swallow a click meant for the transport bar */
-  background: linear-gradient(rgba(91, 179, 196, .12), rgba(91, 179, 196, .12)), var(--bg-elevated); border: 1px solid var(--normal); border-radius: 5px;
+  background: var(--key-bg); border: 1px solid var(--normal); border-radius: 5px;
   color: var(--text); font-size: 11px; line-height: 1.35; text-align: center;
   animation: mmTipIn .18s ease-out;
 }
@@ -1274,11 +1295,12 @@ html[data-channel="dev"] .logo-test {
   position: relative;
   z-index: 9502 !important;
 }
-.instr-idle { font-size: 12px; line-height: 1.45; color: var(--text-2); }
-.instr-idle-lead { margin: 0 0 8px; color: var(--text); }
-.instr-idle-list { margin: 0 0 10px; padding-left: 1.2em; }
-.instr-idle-list li { margin-bottom: 4px; }
-.instr-idle-more { margin: 0; font-size: 11px; color: var(--muted); }
+.instr-idle { font-size: 12.5px; line-height: 1.45; color: var(--text-2); margin-top: 14px; }
+.instr-idle-lead { margin: 0 0 6px; color: var(--text); font-size: 13px; line-height: 1.5; }
+.instr-idle-list { margin: 0 0 12px; list-style: none; border-top: 1px solid var(--rule); padding: 0; }
+.instr-idle-list li { padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.instr-idle-list li > b:first-child { color: var(--text); }
+.instr-idle-more { margin: 0; font-size: 12px; color: var(--text-2); }
 .btn.linkish {
   display: inline; padding: 0; border: none; background: none;
   color: var(--normal); font-size: inherit; font-weight: 600; cursor: pointer;
@@ -1328,11 +1350,10 @@ html[data-channel="dev"] .logo-test {
 .fb-nudge::before {
   content: ''; position: absolute; left: calc(var(--fbn-arrow, 50%) - 7px); border: 7px solid transparent;
 }
-.fb-nudge.fbn-above::before { bottom: -7px; border-bottom: 0; border-top-color: var(--normal); }
 .fb-nudge.fbn-below::before { top: -7px; border-top: 0; border-bottom-color: var(--normal); }
 .fb-field label.fb-about[hidden] { display: none; }
 .fb-field label.fb-about { display: flex; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); }
-.fb-nudge-go { all: unset; cursor: pointer; font-size: 13px; line-height: 1.4; }
+.fb-nudge-go { all: unset; cursor: pointer; font-size: 12px; line-height: 1.3; }
 .fb-nudge-go b { color: var(--normal); font-weight: 600; }
 .fb-nudge-go:focus-visible { outline: 1px solid var(--normal); }
 .fb-nudge-x { all: unset; cursor: pointer; padding: 0 6px; font-size: 13px; color: var(--muted); }
@@ -1470,7 +1491,7 @@ html[data-channel="dev"] .logo-test {
 .instr-current .wd-back { font: inherit; font-weight: 600; color: var(--text); background: transparent; border: 1px solid var(--caution, #d8a03a); border-radius: 4px; padding: 1px 8px; cursor: pointer; }
 .instr-current .wd-back:hover, .instr-current .wd-back:focus-visible { background: var(--caution, #d8a03a); color: #111; }
 .instr-current .wd-more { opacity: .7; }
-.instr-standby { color: var(--muted); font-style: italic; }
+.instr-standby { color: var(--text-2); }
 .instr-nav { display: flex; gap: 6px; padding: 0 10px 8px; }
 .instr-nav[hidden] { display: none; }
 .instr-nav .btn { padding: 4px 8px; }
@@ -1485,12 +1506,12 @@ html[data-channel="dev"] .logo-test {
 /* ===================================================== right col: tools block */
 .tabbar { display: flex; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
 .tabbar button { flex: 1 1 0; background: transparent; border: none; color: var(--text-2);
-  padding: 8px 4px; font-size: 11px; cursor: pointer; border-bottom: 2px solid transparent; }
+  padding: 8px 4px 7px; font-size: 12.5px; cursor: pointer; border-bottom: 2px solid transparent; font-weight: 500; }
 .tabbar button[hidden] { display: none; }
 .tabbar button:hover { color: var(--text); }
-.tabbar button.on { color: var(--text); border-bottom-color: var(--normal); }
+.tabbar button.on { color: var(--text); border-bottom-color: #c8d0d8; font-weight: 700; background: linear-gradient(#0000, #ffffff08); }
 /* fixed height (fills the tools box); overflowing tab content scrolls here */
-.tab-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px; }
+.tab-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 12px; scrollbar-width: thin; scrollbar-color: #39434e transparent; }
 .tabpane { display: none; }
 .tabpane.on { display: block; }
 
@@ -1500,26 +1521,21 @@ html[data-channel="dev"] .logo-test {
    .phys-grp h4, because both lists are ordered on the same energy-path spine and
    should read as the same idea. No border: the .fail-row rules below already rule
    off every row, and a second line under the heading reads as an empty row. */
-.fail-grp { font-size: 10px; letter-spacing: .06em; text-transform: uppercase;
-            color: var(--normal); margin: 12px 0 2px; }
+.fail-grp { font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+            color: var(--text); margin: 16px 0 0; font-weight: 700; padding-bottom: 5px; border-bottom: 1px solid var(--key-bd); }
 .fail-grp:first-child { margin-top: 2px; }
-.fail-row { padding: 7px 0; border-bottom: 1px solid #23272d; }
+.fail-row { padding: 9px 0 10px; border-bottom: 1px solid var(--rule); }
 .fail-head { display: flex; align-items: center; gap: 8px; }
-.fail-name { flex: 1 1 auto; font-size: 12px; }
+.fail-name { flex: 1 1 auto; font-size: 13px; font-weight: 600; }
 /* category LABELS — low-saturation tinted background + brighter hue text (they
    classify a row; they are not warnings, so they don't get a saturated fill). */
-.fail-cat { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px; border-radius: 3px; }
+.fail-cat { font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 /* E4 — desaturated category pills (they classify a row; they are not status). */
-.fail-cat.reactivity    { background: #180a18; color: #9050a0; }
-.fail-cat.coolant       { background: #0a1820; color: #4a90c0; }
-.fail-cat.power         { background: #180d00; color: #b07828; }
-.fail-cat.instrument    { background: #141020; color: #6858a0; }
-.fail-cat.safety_system { background: #0a1608; color: #508040; }
-.fail-slider { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
-.fail-slider input[type=range] { flex: 1 1 auto; accent-color: var(--normal); }
-.fail-slider .sv { font-size: 11px; color: var(--text-2); min-width: 96px; text-align: right; }
-.fail-row.active { background: rgba(34,211,238,.05); }
-.fail-row.active .fail-name { color: var(--normal); }
+.fail-slider { display: flex; align-items: center; gap: 2px 8px; flex-wrap: wrap; margin: 7px 0 0 64px; }
+.fail-slider input[type=range] { flex: 1 1 auto; accent-color: #9aa5b1; height: 16px; }
+.fail-slider .sv { font-size: 11.5px; color: var(--text-2); min-width: 0; text-align: left; order: -1; flex: 1 0 100%; font-family: inherit; }
+.fail-row.active { background: rgba(229,72,77,.06); }
+.fail-row.active .fail-name { color: var(--text); }
 .m-filter { display: block; width: 240px; margin: 6px 0 10px; }
 .advanced-exp { margin-top: 10px; font-size: 11px; color: var(--text-2); cursor: pointer; user-select: none; }
 .advanced-exp:hover { color: var(--text); }
@@ -1537,8 +1553,8 @@ html[data-channel="dev"] .logo-test {
 
 /* physics tab — the true-state diagnostic overlay. One column, grouped along the
    energy path; reuses the numeric grid's row styling (.num-line/.nk/.nv). */
-.phys-note { font-size: 10px; color: var(--muted); line-height: 1.5; margin: 0 0 10px; }
-.phys-note b { color: var(--text-2); font-weight: 600; }
+.phys-note { font-size: 11.5px; color: var(--text-2); line-height: 1.5; margin: 0 0 10px; }
+.phys-note b { color: var(--text); font-weight: 600; }
 .phys-none { font-size: 11px; color: var(--muted); }
 .phys-grp + .phys-grp { margin-top: 12px; }
 .phys-grp h4 { margin: 0 0 4px; font-size: 10px; letter-spacing: .06em; color: var(--normal); text-transform: uppercase; }
@@ -1594,10 +1610,10 @@ html[data-channel="dev"] .logo-test {
    "listed" instead of "checked and fine", which is the distinction .phys-grp is built on. */
 .ind-grp .num-line { font-size: 12px; }
 .ind-grp .nk { padding-right: 8px; }
-.ind-grp .nv { color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ind-grp .nv { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Headers stay named while the list scrolls — it is ~100 rows on the PWR. */
-.ind-grp h4 { margin: 0 0 4px; font-size: 9px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase;
-  position: sticky; top: 0; z-index: 1; background: var(--bg-panel, #12181f); padding: 3px 0 2px; }
+.ind-grp h4 { margin: 8px 0 2px; font-size: 11px; letter-spacing: .08em; color: var(--text); text-transform: uppercase;
+  position: sticky; top: 23px; z-index: 1; background: var(--bg-right); padding: 5px 0 4px; border-bottom: 1px solid var(--key-bd); }
 /* ONE COLUMN *(OWNER DIRECTIVE, 2026-08-11: "Put indications in the indications tab into
    one column.")*. This SUPERSEDES the 2026-08-04 directive that asked for a second column
    when space allowed — and the reason that one has expired is that the rows changed under
@@ -1619,11 +1635,12 @@ html[data-channel="dev"] .logo-test {
 #indicationsList > .ind-grp:first-child { border-top: none; padding-top: 0; }
 
 /* settings tab rows */
-.set-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #23272d; }
+.set-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.set-body > .g-section-title { margin: 18px 0 2px; }
 /* display:flex above beats the `hidden` ATTRIBUTE, so a row hidden from script
    (the #241 Features row) stays on screen unless this says otherwise. */
 .set-row[hidden] { display: none; }
-.set-row .k { font-size: 12px; color: var(--text-2); }
+.set-row .k { font-size: 13.5px; color: var(--text); }
 
 /* ================================================ System Scanner — a STATUS LINE
    #439 / spec §6. It was a panel at the bottom of the right column, two fixed
@@ -1661,14 +1678,12 @@ html[data-channel="dev"] .logo-test {
    *(OWNER DIRECTIVE, 2026-08-11: "Find a max height for the expanded scanner and pin it
    to that height when maximized. The height jumps around shifting everything when the
    player mouses over things.")*.
-   
    The previous rule CLAIMED to be a fixed height in its own comment and was
    `height: auto; max-height: 190px` — content-sized, so every hover re-laid the board
    below it. 140px IS MEASURED, not chosen: across all 133 `data-scanner-hint` elements
    the tallest description renders 127px of content (p95 109, median 92, min 17), and
    140 = 127 + 10 padding + 2 border. So every description in the app fits with nothing
    clipped and nothing scrolling, and the height never changes while expanded.
-   
    The 190 it replaces was 50% taller than the tallest thing that exists. The body keeps
    `overflow-y: auto` purely as a safety net for copy written later — if that scrollbar
    ever appears, the right fix is to re-run the measurement, not to raise this number. */
@@ -1733,7 +1748,7 @@ select.num-input { width: auto; }
 /* strip-chart low-profile x-axis (time ticks). The right 14% is a gutter for the
    live value chips (traces stop at CHART_PLOT_FRAC), so reserve it here too — the
    "0" (now) tick then lines up with each trace's end. */
-.chart-xaxis { display: flex; justify-content: space-between; font-size: 9px; color: var(--muted);
+.chart-xaxis { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted);
   padding: 1px 14% 0 6px; line-height: 1.1; height: 12px; box-sizing: border-box; }
 
 /* Automate tab (operator automation toggles) */
@@ -1754,7 +1769,7 @@ select.num-input { width: auto; }
 .auto-sp:disabled { opacity: .35; }
 .auto-spunit { font-size: 10px; color: var(--muted); min-width: 18px; }
 
-.g-section-title { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); margin: 0 0 6px; }
+.g-section-title { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; font-weight: 700; }
 
 /* numeric placeholder — overlay/true tags + boolean states */
 .true-tag { color: var(--caution); font-size: 11px; font-weight: 600; margin-left: 4px; }
@@ -1765,32 +1780,36 @@ select.num-input { width: auto; }
 
 /* failures-tab inject toggle. #818: the grey-on-grey button read as DISABLED — full-strength
    text and an accent border so it reads as a live control, the same weight as a board button. */
-.fail-toggle { background: var(--bg-elevated); color: var(--text); border: 1px solid var(--normal);
-  border-radius: 4px; padding: 3px 10px; font-size: 11px; font-weight: 600; cursor: pointer; flex: 0 0 auto; min-width: 54px; }
-.fail-toggle:hover { background: rgba(34,211,238,.14); }
+.fail-toggle { background: var(--key-bg); color: var(--text); border: 1px solid var(--key-bd);
+  border-radius: 4px; padding: 5px 0; font-size: 12px; font-weight: 600; cursor: pointer; flex: 0 0 auto; min-width: 56px; }
+.fail-toggle:hover { background: #202832; border-color: var(--key-hi); }
 .fail-toggle:focus-visible { outline: 2px solid var(--normal); outline-offset: 1px; }
 .fail-row.active .fail-toggle { background: var(--critical); color: #fff; border-color: var(--critical); }
 /* #818: one plain line on what the failure does, and its armed/fired state */
-.fail-console-note { font-size: 11px; line-height: 1.35; color: var(--text-2); margin: 0 0 6px; padding: 4px 6px; border-left: 2px solid var(--border, #444); }
-.fail-desc { font-size: 11px; line-height: 1.35; color: var(--text-2); margin: 3px 0 0 62px; }
-.fail-arm { font-size: 11px; line-height: 1.35; margin: 3px 0 0 62px; }
+.fail-console-note { font-size: 11.5px; line-height: 1.5; color: var(--text-2); margin: 0 0 6px; padding: 2px 0 2px 10px; border-left: 2px solid var(--key-bd); }
+.fail-desc { font-size: 12px; line-height: 1.45; color: var(--text-2); margin: 4px 0 0 64px; }
+.fail-arm { font-size: 12px; line-height: 1.35; margin: 3px 0 0 64px; }
 .fail-arm.armed { color: #e0b44a; }
 .fail-arm.fired { color: var(--critical); }
 
 /* #818: the free-play debrief in the Instructor tab, and its one toast */
-.coach { font-size: 12px; line-height: 1.45; color: var(--text); font-style: normal; }
-.coach-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-.coach-title { font-weight: 600; }
-.coach-since { font-size: 11px; color: var(--text-2); }
-.coach-line { margin: 0 0 6px; }
-.coach-auto { color: var(--text-2); }
-.coach-watch .coach-lead { display: block; color: var(--text-2); margin-bottom: 2px; }
-.coach-watch ul { margin: 0; padding-left: 1.1em; }
-.coach-watch li { margin-bottom: 1px; }
-.coach-watch .cw-t { font-size: 11px; color: var(--text-2); }
+.coach { font-size: 12.5px; line-height: 1.45; color: var(--text); font-style: normal; }
+.coach-head { display: block; margin-bottom: 8px; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
+.coach-title { font-weight: 700; display: block; font-size: 16px; line-height: 1.25; }
+.coach-since { font-size: 11px; color: var(--muted); display: block; margin-top: 3px; }
+.coach-line { margin: 0 0 8px; }
+.coach-auto { color: var(--text-2); font-size: 12px; padding-left: 10px; border-left: 2px solid var(--key-bd); }
+.coach-watch .coach-lead { display: block; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin: 10px 0 3px; }
+.coach-watch ul { margin: 0; list-style: none; border-top: 1px solid var(--rule); padding: 0; }
+.coach-watch li { display: grid; grid-template-columns: minmax(0, 1fr) auto 50px; gap: 0 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.coach-watch .cw-k { color: var(--text-2); }
+.coach-watch .cw-v { text-align: right; font-size: 12px; font-weight: 600; }
+.coach-watch .cw-t { font-size: 11px; color: var(--text-2); text-align: right; }
 .coach-watch .cw-rising, .coach-watch .cw-falling { color: var(--text); }
 .coach-status.settled { color: var(--normal); }
-.coach-btns { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.coach-btns { display: flex; gap: 8px; align-items: center; margin-top: 10px; position: sticky; bottom: -10px; padding: 10px 0; border-top: 1px solid var(--border); background: var(--bg-right); }
+.coach-btns .btn { padding: 7px 12px; }
+.coach-btns .btn.linkish { background: none; box-shadow: none; border: 1px solid var(--key-bd); text-decoration: none; color: var(--text-2); font-weight: 500; }
 .coach-toast { position: fixed; z-index: 119; display: flex; align-items: center; gap: 8px; box-sizing: border-box;
   background: var(--bg-elevated); border: 1px solid var(--normal); border-radius: 6px;
   color: var(--text); font-size: 12px; padding: 7px 8px 7px 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .5);
@@ -1804,9 +1823,19 @@ select.num-input { width: auto; }
 .sl-act { text-decoration: underline; text-underline-offset: 2px; }   /* what the player does, against what happens */
 .sl-legend { margin: 0 0 2px; color: var(--text-2); }   /* the one line that says what the underline means */
 .sl-end { margin: 6px 0 0; font-weight: 600; }
-.warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); margin-bottom: -5px; }
+.warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); grid-column: 3; grid-row: 4; margin: 6px 0 0; align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 /* #ffRate on the label line: no padding or border-growth, so showing or hiding it never moves the row below */
-.warp-label .ff-rate { margin-left: 6px; padding: 0 4px; font-size: 10px; line-height: 1; font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.warp-label .ff-rate { padding: 0 4px; font-size: 11px; line-height: 1; font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; margin: 0; }
+/* A 768 px laptop: the step keeps the height, the header gives it up. */
+@media (max-height: 820px) {
+  .sim-tools { margin-top: 2px; margin-bottom: 5px; }
+  .sim-tools::after { bottom: -5px; }
+  .play { width: 42px; height: 32px; font-size: 15px; }
+  .clock { font-size: 21px; }
+  .speed { margin-top: 5px; }
+  .speed button { padding: 4px 0; }
+  .warp-row { margin-top: 3px; }
+}
 .sl-go { flex: 1 1 auto; }
 .sl-start { width: 100%; font-weight: 600; }
 .sl-x { background: none; border: 0; color: var(--text-2); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }
@@ -2502,7 +2531,7 @@ select.num-input { width: auto; }
   border: 1px solid var(--border); border-radius: 6px;
   padding: 8px 10px; margin-bottom: 8px; background: var(--bg-elevated);
 }
-.tr-card.active { border-color: rgba(122, 176, 255, 0.6); }
+.tr-card.active { border-color: rgba(79, 154, 114, 0.6); }
 .tr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .tr-title { font-weight: 700; font-size: 12px; color: var(--text); }
 .tr-badge {
@@ -2516,8 +2545,8 @@ select.num-input { width: auto; }
 }
 .tr-ptitle { font-size: 12px; color: var(--text); }
 /* Walkthrough groups in the Main Menu (OWNER 2026-09-28: "Maybe start grouping the walkthroughs"). */
-.wt-group { margin: 12px 0 2px; padding-bottom: 3px; border-bottom: 1px solid var(--border); }
-.wt-group-t { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.wt-group { margin: 18px 0 4px; padding-bottom: 5px; border-bottom: 1px solid var(--key-bd); }
+.wt-group-t { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text); }
 
 /* ---- Campaign (Plant & Mission window): acts, mission rows, progress ---- */
 .camp-head {
@@ -2527,7 +2556,7 @@ select.num-input { width: auto; }
 .camp-title { font-weight: 700; font-size: 13px; color: var(--text); }
 .camp-progress { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--muted); }
 .camp-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
-.camp-fill { height: 100%; background: rgba(122, 176, 255, 0.85); transition: width 300ms ease; }
+.camp-fill { height: 100%; background: rgba(79, 154, 114, 0.85); transition: width 300ms ease; }
 .camp-continue { margin-top: 8px; }
 .camp-done { margin-top: 8px; font-weight: 700; font-size: 12px; color: var(--text); }
 .camp-act {
@@ -2544,7 +2573,7 @@ select.num-input { width: auto; }
 .camp-mission.done .camp-mtitle { color: var(--muted); }
 .camp-mission.done .camp-mark { color: #79d297; }
 .camp-mission.locked { opacity: 0.55; }
-.camp-mission.next { background: rgba(122, 176, 255, 0.07); border-radius: 4px; }
+.camp-mission.next { background: rgba(79, 154, 114, 0.07); border-radius: 4px; }
 
 /* ---- First-run Hook invitation (prompted, never forced) ---- */
 .hook-prompt {
@@ -2565,12 +2594,12 @@ select.num-input { width: auto; }
 
 /* ---- Strip-chart rewind picker (sandbox: click a moment to jump back) ---- */
 .strip-chart.rewind-pick .chart-plot { cursor: crosshair; }
-.strip-chart.rewind-pick { outline: 1px solid rgba(122, 176, 255, 0.5); border-radius: 4px; }
+.strip-chart.rewind-pick { outline: 1px solid rgba(200, 208, 216, 0.5); border-radius: 4px; }
 .rewind-hint {
   position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
-  background: rgba(10, 16, 26, 0.9); border: 1px solid rgba(122, 176, 255, 0.5);
+  background: rgba(10, 16, 26, 0.9); border: 1px solid rgba(200, 208, 216, 0.5);
   border-radius: 4px; padding: 2px 10px;
-  font-size: 11px; color: #a8c6f0; white-space: nowrap; pointer-events: none; z-index: 6;
+  font-size: 11px; color: var(--text); white-space: nowrap; pointer-events: none; z-index: 6;
 }
 .rewind-hint[hidden] { display: none; }
 .scrubber #chartRewindBtn { margin-left: 6px; padding: 0 8px; }
@@ -2642,16 +2671,17 @@ select.num-input { width: auto; }
    the card — is the only one. `.instr-prev` is display:none in chat-mode, so the log is
    effectively alone in there. The 48vh cap stays for every other use of .ckl-log. */
 .instructor.chat-mode .ckl-log { max-height: none; overflow-y: visible; }
-.ckl-head { font-size: 14.5px; }
-.ckl-step { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; background: var(--bg-elevated); }
+.ckl-head { font-size: 13px; line-height: 1.3; display: flex; flex-direction: column-reverse; gap: 1px; }
+.ckl-head b { font-weight: 600; color: var(--text-2); }
+.ckl-step { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--border); border-radius: 4px; padding: 7px 11px 6px 10px; background: var(--bg-elevated); }
 .ckl-ico { font-weight: 700; width: 16px; text-align: center; flex: none; }
 .ckl-body { flex: 1; min-width: 0; }
-.ckl-txt { font-size: 14px; line-height: 1.4; color: var(--text); }
+.ckl-txt { font-size: 15px; line-height: 1.3; color: var(--text); font-weight: 700; }
 /* THE STEP'S ONE-LINE WHY (OWNER RULING 2026-09-24, the what / why / how format): directly under
    .ckl-txt, above the substep rows. Italic like a note but its own class, full width (no 20 px
    substep indent) and the secondary text token, so it reads as the reason for the whole step and
    not as a substep's tip. */
-.ckl-aim { font-size: 12.5px; font-style: italic; line-height: 1.4; color: var(--text-2); margin: 2px 0 4px; }
+.ckl-aim { font-size: 12.5px; line-height: 1.4; color: var(--text-2); margin: 2px 0 0; }
 /* An authored line break in a note or Background is a line break on the card (2026-09-25, the
    pwr_startup 9b reading list, one reading per line). No shipped string carried a newline. */
 .ckl-crit-note, .ckl-step-note, .ckl-why { white-space: pre-line; }
@@ -2671,13 +2701,13 @@ select.num-input { width: auto; }
    row's cobalt so it reads as the thing Continue leads to rather than as one more note. */
 .ckl-ahead {
   margin: 10px 0 4px; padding: 6px 9px 7px;
-  border: 1px solid rgba(127, 168, 221, 0.35); border-left: 3px solid #7fa8dd; border-radius: 0 4px 4px 0;
-  background: rgba(127, 168, 221, 0.09);
+  border: 1px solid rgba(170, 183, 196, 0.35); border-left: 3px solid #aab7c4; border-radius: 0 4px 4px 0;
+  background: rgba(170, 183, 196, 0.09);
   font-size: 13px; line-height: 1.45; color: var(--text);
 }
 /* the heading is the block's point (OWNER, 2026-11-13: the forecast went unread as a grey legend) */
 .ckl-ahead > span {
-  display: block; margin-bottom: 2px; color: #a9c6ea;
+  display: block; margin-bottom: 2px; color: #dfe6ec;
   font-size: 11.5px; font-weight: 700;
 }
 /* `step_kinds` -- WATCH or YOUR ACTION (ui/app.js renderChecklist). Words, mark and rule each carry
@@ -2688,12 +2718,11 @@ select.num-input { width: auto; }
   font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 7px 3px 6px; border-radius: 3px;
 }
 .ckl-kind > i { display: inline-block; flex: none; }
-.ckl-kind-event { color: #a9c6ea; border: 1px solid #7fa8dd; }
+.ckl-kind-event { color: #dfe6ec; border: 1px solid #aab7c4; }
 .ckl-kind-event > i { width: 6px; height: 6px; border: 1.5px solid currentColor; border-radius: 50%; }
 .ckl-kind-action { color: #17120a; background: var(--caution); border: 1px solid var(--caution); }
 .ckl-kind-action > i { width: 0; height: 0; border-left: 7px solid currentColor; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
-.ckl-step.ckl-active.ckl-k-event { border-left: 3px dashed #7fa8dd; }
-.ckl-step.ckl-active.ckl-k-event .ckl-ico { color: #7fa8dd; }
+.ckl-step.ckl-active.ckl-k-event { border-left: 3px dashed #aab7c4; }
 /* `why_fold` -- Background behind a one-line disclosure (opt-in; ui/app.js cklWhyFolded). The caret is
    drawn: right when closed, down when open. */
 .ckl-why.ckl-why-fold { margin-top: 8px; }
@@ -2703,7 +2732,7 @@ select.num-input { width: auto; }
   font: inherit; font-size: 12px; font-weight: 700; color: var(--text-2);
 }
 .ckl-why-tog:hover { color: var(--text); }
-.ckl-why-tog:focus-visible { outline: 2px solid #7fa8dd; outline-offset: 1px; }
+.ckl-why-tog:focus-visible { outline: 2px solid #aab7c4; outline-offset: 1px; }
 .ckl-why-tog > i { width: 0; height: 0; border-left: 6px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
 .ckl-why-open .ckl-why-tog > i { border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid currentColor; border-bottom: 0; }
 .ckl-why-body { margin-top: 4px; }
@@ -2729,12 +2758,12 @@ select.num-input { width: auto; }
 .ckl-ideas li { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text); margin: 2px 0; }
 /* `beat_s` -- the row that just ticked, while the clock is held for it. A filled "now" chip and a
    bar down the row's left edge; the row flashes ONCE as it arrives (never under reduced motion). */
-.ckl-crit.ckl-crit-now { box-shadow: -3px 0 0 #7fa8dd; background: rgba(127, 168, 221, 0.14); animation: cklBeatNow 0.9s ease-out 1; }
+.ckl-crit.ckl-crit-now { box-shadow: -3px 0 0 #aab7c4; background: rgba(170, 183, 196, 0.14); animation: cklBeatNow 0.9s ease-out 1; }
 .ckl-now {
   display: inline-block; margin-right: 6px; padding: 1px 5px; border-radius: 3px; vertical-align: 1px;
-  background: #7fa8dd; color: #0b1118; font-size: 10.5px; font-weight: 700; line-height: 1.3;
+  background: #aab7c4; color: #0b1118; font-size: 10.5px; font-weight: 700; line-height: 1.3;
 }
-@keyframes cklBeatNow { 0% { background: rgba(127, 168, 221, 0.5); } 100% { background: rgba(127, 168, 221, 0.14); } }
+@keyframes cklBeatNow { 0% { background: rgba(170, 183, 196, 0.5); } 100% { background: rgba(170, 183, 196, 0.14); } }
 @media (prefers-reduced-motion: reduce) { .ckl-crit.ckl-crit-now { animation: none; } }
 /* `act_pause_s` -- the clock is held for a press. The mark is the pause bars, drawn. */
 .ckl-held {
@@ -2762,7 +2791,7 @@ select.num-input { width: auto; }
    when its active goes below it."). Its only job is the gap: the criteria line carries
    margin-bottom and .ckl-use zeroes its margin-top, so without this the block butts straight
    against the step text it belongs to. */
-.ckl-act { margin-top: 5px; }
+.ckl-act { margin-top: 5px; border-top: 1px solid var(--rule); }
 .ckl-sub { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
 /* THE OPERATING TIP IS ITALIC *(OWNER, 2026-09-13: he renders the `note` in italics in his own
    step template — CHECKLIST_WRITING_GUIDE.md §15 T7 flagged it as a one-line CSS change pending
@@ -2779,13 +2808,12 @@ select.num-input { width: auto; }
    brings attention to it so people know this is the requirement the step is looking
    for.")*. A muted cobalt-blue, brighter when the requirement is met. */
 .ckl-crit {
-  font-size: 12.5px; font-weight: 700; color: #7fa8dd; line-height: 1.45;
-  margin-bottom: 2px;
+  font-size: 12.5px; font-weight: 700; color: var(--text); line-height: 1.3; padding: 1px 0 2px 28px; text-indent: -28px; border-bottom: 1px solid var(--rule);
 }
 /* A head's note + speed line drawn AFTER its `cont` check-offs (layman pass 2, 2026-09-24): the
    same colour rules as the .ckl-crit it belongs to, so the met/wait modifiers below still win. */
-.ckl-crit-tail { font-size: 12.5px; color: #7fa8dd; line-height: 1.45; margin-bottom: 2px; }
-.ckl-crit-met { color: var(--running); }
+.ckl-crit-tail { font-size: 12.5px; color: var(--text); line-height: 1.45; margin-bottom: 2px; }
+.ckl-crit-met { color: #7fb893; font-weight: 400; }
 /* THE LETTERED SUBSTEP PREFIX (#741) — `3a`, `3b`. A quiet fixed-width gutter, not a second
    headline: the row's own text is the thing to read and the letter only says "this is part of
    step 3". Muted rather than the row's cobalt so it does not compete with the ✓/○.
@@ -2797,9 +2825,19 @@ select.num-input { width: auto; }
    Drawn only when a step has more than one visible row. */
 .ckl-crit-n {
   margin-right: 4px;   /* "10a" filled its column and touched the circle (#969, layman pass 2026-12-22) */
-  display: inline-block; min-width: 20px; color: var(--muted);
-  font-weight: 600; font-variant-numeric: tabular-nums;
+  display: inline-block; min-width: 24px; color: var(--muted);
+  font-weight: 600; font-variant-numeric: tabular-nums; text-indent: 0; font-size: 11px;
 }
+.ckl-crit > * { text-indent: 0; }
+.ckl-crit:not(:has(.ckl-crit-n)) { text-indent: 0; }
+/* A 768 px laptop: rows close up, so a step is no taller than before the 2026-12-22 restyle (verify_panel_ui.js). */
+@media (max-height: 820px) {
+  #instructorCard .ckl-crit { padding-top: 1px; padding-bottom: 0; line-height: 1.3; }
+  #instructorCard .ckl-crit-note { margin: 1px 0; line-height: 1.35; }
+  #instructorCard .ckl-crit-speed { padding-top: 1px; }
+  #instructorCard .ckl-act { margin-top: 3px; }
+  #instructorCard .ckl-step { padding-top: 5px; }
+  }
 /* …AND THE DONE-WHEN UNDER IT, on an entry that carries an `ask`. The instruction is the bold
    cobalt row; this is what the sim is waiting for, so it is quieter and lighter — the same
    relationship .ckl-use has to the step text. Indented to the letter gutter so the two lines
@@ -2824,8 +2862,8 @@ select.num-input { width: auto; }
    everything else in its row, with nothing new to teach the renderer. `.ckl-crit-note` is
    additionally italic, the `.ckl-sub.muted` idiom for a tip in the player's own voice rather than
    the step's imperative one. */
-.ckl-crit-note { font-weight: 400; font-size: 11px; font-style: italic; margin-left: 20px; line-height: 1.4; }
-.ckl-crit-speed { font-weight: 400; font-size: 11px; margin-left: 20px; line-height: 1.4; }
+.ckl-crit-note { font-weight: 400; font-size: 12px; line-height: 1.4; margin: 3px 0 2px; padding-left: 9px; border-left: 2px solid var(--key-bd); color: var(--text-2); }
+.ckl-crit-speed { font-weight: 400; font-size: 12px; line-height: 1.4; margin: 0; padding: 2px 0 0 28px; color: var(--text-2); }
 /* THE OUT-OF-TURN REASON (#759, owner ruling 2026-09-15). Amber, not red: the press was not an
    error — the plant accepted it and the point really was plotted — it simply does not count
    toward a rung whose turn has not come. Red would say "you broke something", which is the
@@ -2872,12 +2910,12 @@ select.num-input { width: auto; }
    Still the quietest ground on the card, deliberately: this must not out-shout .ckl-crit, which
    is the row the player is being graded on. The border is --border, the same line the step card
    itself uses, so the box reads as "a different KIND of thing" rather than "an important thing". */
-.ckl-why { font-size: 13px; color: var(--text-2); line-height: 1.45; margin-top: 12px;
+.ckl-why { font-size: 13px; color: var(--text-2); line-height: 1.45; margin-top: 10px;
   border: 1px solid var(--border); padding: 6px 9px;
-  background: rgba(152,163,175,0.045); border-radius: 5px; }
+  background: rgba(152,163,175,0.045); border-radius: 4px; }
 .ckl-why-lbl {
   display: block; color: var(--muted);
-  font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 3px;
+  font-size: 10px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px; font-weight: 700;
 }
 /* CONTINUE IS ALWAYS ON SCREEN (#818). The Rewind / Continue row stays the LAST thing in the step
    (#687 item 3: under the text) but is pinned to the floor of the scrolling #cklLog, so a long step
@@ -2905,7 +2943,7 @@ select.num-input { width: auto; }
 .alarm-pred { display: inline-block; font-size: 9px; line-height: 11px; padding: 0 3px; font-weight: 400; border: 1px solid var(--border);
   border-radius: 3px; color: var(--text-2); white-space: nowrap; }
 /* A VISIBLE SCROLLBAR. Measured 0 px wide in the review: overlay scrollbars drew nothing at rest. */
-.ckl-log { scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+.ckl-log { scrollbar-width: thin; scrollbar-color: #39434e transparent; }
 /* THE LEG'S CAUTIONS, DRAWN DURING THE RUN (#653 product defect 1). Amber, because they are
    cautions and the board's own amber is what a player has been taught to read that way — the
    same idiom as .m-caution on the browse card, so the two screens agree. The summary line is a
@@ -2934,7 +2972,8 @@ select.num-input { width: auto; }
    because something in the tree emits it, and nothing does.
    `.ckl-why` and `.ckl-why-lbl` are LIVE and stay — `ui/app.js` emits them on every active step
    and `verify_ckl_relevance` asserts both. `.ckl-back` is live (the "All walkthroughs" button). */
-.ckl-back { font-size: 11px; padding: 2px 8px; margin-bottom: 6px; }
+.ckl-back { font-size: 12px; padding: 0; margin-bottom: 4px; display: block; width: auto; text-align: left; background: none; border: none; box-shadow: none; font-weight: 500; color: var(--text-2); }
+.ckl-back:hover { background: none; color: var(--text); }
 /* THE SPEED SUGGESTION IS NOT A CAUTION (#653 product defect 4). It wore var(--caution), the
    board's amber for "abnormal", so on a step whose `note` carries the plant's own limit — the
    heatup's 100 degF/hr, the ascension's 590 degF ceiling — the loudest line on the card was the
@@ -2949,7 +2988,7 @@ select.num-input { width: auto; }
 .ckl-done { opacity: 0.62; border-left: 3px solid var(--running); }
 .ckl-done .ckl-ico { color: var(--running); }
 .ckl-active { border-left: 3px solid var(--caution); }
-.ckl-active .ckl-ico { color: var(--caution); }
+.ckl-active .ckl-ico { display: none; }
 .ckl-pend { opacity: 0.45; }
 .ckl-mark { margin-top: 6px; font-size: 12px; padding: 3px 8px; }
 .ckl-complete { text-align: center; border: 1px solid var(--running); border-radius: 8px; padding: 8px; color: var(--running); }
@@ -2960,6 +2999,7 @@ select.num-input { width: auto; }
 .ckl-complete-head.ckl-complete-warn { border-color: #d8a657; color: #d8a657; text-align: left; }   /* the #715 mismatch: the board's caution amber (critic L-4) */
 .ckl-btns { display: flex; gap: 6px; }
 .ckl-btns .btn { flex: 1; }
+.ckl-btns .btn, .mission-head .btn { background: none; box-shadow: none; color: var(--text-2); font-weight: 500; }
 
 /* ============================ Plant & Mission window ======================
    Sim tab → ⚛️ Plant & Mission… — plant column (left), then mode tabs +
@@ -2974,14 +3014,14 @@ select.num-input { width: auto; }
 .mission-modal {
   width: min(940px, 96vw); height: min(84vh, 760px);
   display: flex; flex-direction: column;
-  background: var(--bg-plant); border: 1px solid var(--border);
-  border-radius: 8px; box-shadow: 0 12px 48px rgba(0,0,0,0.6); overflow: hidden;
+  background: #10151a; border: 1px solid var(--key-bd);
+  border-radius: 6px; box-shadow: 0 12px 48px rgba(0,0,0,0.6); overflow: hidden;
 }
 .mission-head {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px; border-bottom: 1px solid var(--border);
+  padding: 11px 16px; border-bottom: 1px solid var(--border); background: #151b21;
 }
-.mission-title { font-weight: 700; font-size: 14px; color: var(--text); }
+.mission-title { font-weight: 700; font-size: 16px; color: var(--text); }
 .mission-body { flex: 1; display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
 /* THE PLANT COLUMN IS GONE (#688, owner 2026-09-09) — .mp-plants and the whole .mplant-*
    family went with it. The 260px|1fr default above STAYS: the chart-settings window (#454)
@@ -3032,7 +3072,7 @@ select.num-input { width: auto; }
 /* Settings and the Scanner's long form: modal class, so they pause (#439, spec §1).
    Narrower than the Plant & Mission window — both are a column of rows, not a picker. */
 .set-modal { height: auto; max-height: min(84vh, 700px); width: min(560px, 96vw); }
-.set-body { padding: 12px 16px 16px; overflow-y: auto; }
+.set-body { padding: 6px 18px 18px; overflow-y: auto; }
 .set-body p { font-size: 13px; line-height: 1.55; color: var(--text-2); margin: 0 0 10px; }
 .set-body .scan-hint { color: var(--muted); }
 
@@ -3055,17 +3095,13 @@ select.num-input { width: auto; }
 .instr-launch { margin-bottom: 10px; }
 .instr-launch .btn { display: block; width: 100%; text-align: left; margin-bottom: 3px; font-size: 12px; }
 .instr-launch-bar {
-  text-align: center !important; font-size: 12.5px; font-weight: 600; padding: 9px 12px;
-  color: var(--accent, #7fd1c0);
-  border-color: color-mix(in srgb, var(--accent, #7fd1c0) 45%, transparent);
-  background: color-mix(in srgb, var(--accent, #7fd1c0) 10%, transparent);
+  font-size: 13px; font-weight: 600; padding: 10px 28px 10px 12px; position: relative;
 }
-.instr-launch-bar:hover {
-  background: color-mix(in srgb, var(--accent, #7fd1c0) 18%, transparent);
-  border-color: var(--accent, #7fd1c0);
-}
+.instr-launch-bar::after { content: "\203A"; position: absolute; right: 12px; top: 50%; transform: translateY(-54%); font-size: 18px; font-weight: 400; color: var(--text-2); }
+.instr-opener .instr-launch-bar { background: var(--key-on); border-color: var(--key-on-bd); color: var(--key-on-tx); }
+.instr-opener .instr-launch-bar::after { color: inherit; }
 /* The opener offer (#811): the bar plus one line saying what it is and a one-click "Not now". */
-.instr-opener-sub { font-size: 11.5px; color: var(--muted, #9aa); line-height: 1.35; margin: 2px 2px 0; }
+.instr-opener-sub { font-size: 12px; color: var(--text-2); line-height: 1.45; margin: 6px 2px 12px; }
 .instr-opener-sub .btn.linkish { display: inline; width: auto; margin: 0 0 0 4px; font-size: 11.5px; }
 .chat-end { display: flex; justify-content: flex-end; margin-top: 4px; }
 .chat-end .btn { font-size: 11.5px; padding: 3px 12px; }
@@ -3085,8 +3121,8 @@ select.num-input { width: auto; }
   border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
   background: var(--bg-elevated);
 }
-.start-act:hover { border-color: rgba(122, 176, 255, 0.4); }
-.start-act.on { border-color: rgba(122, 176, 255, 0.7); background: rgba(122, 176, 255, 0.08); }
+.start-act:hover { border-color: rgba(200, 208, 216, 0.4); }
+.start-act.on { border-color: rgba(79, 154, 114, 0.7); background: rgba(79, 154, 114, 0.08); }
 .sa-name { display: block; font-size: 13px; font-weight: 700; color: var(--text); }
 .sa-desc { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 .start-foot {
@@ -3097,7 +3133,7 @@ select.num-input { width: auto; }
 .start-foot .btn[hidden] { display: none; }
 
 /* ---- reset, in the session footer of the Plant & Mission window (#443) ---- */
-.mp-session { flex: 0 0 auto; padding: 10px 14px 12px; border-top: 1px solid var(--border); }
+.mp-session { flex: 0 0 auto; padding: 12px 16px 14px; border-top: 1px solid var(--border); background: #0d1115; }
 .mp-reset { margin-top: 8px; }
 /* the restart confirm (#818): the sentence and two real buttons, no timer, nothing that grows */
 .mp-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--caution); border-radius: 6px; background: rgba(245,158,11,.08); color: var(--text-1, inherit); font-size: 13px; }
@@ -3119,19 +3155,24 @@ select.num-input { width: auto; }
 .mp-split { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .mp-split:not(.picked) .mp-content { display: none; }
 .mp-split.picked { flex-direction: row; }
-.mp-modes { display: flex; flex-direction: column; gap: 8px; padding: 14px; overflow-y: auto; }
-.mp-split.picked .mp-modes { flex: 0 0 190px; padding: 12px 10px; border-right: 1px solid var(--border); }
+.mp-modes { display: flex; flex-direction: column; gap: 0; padding: 8px 16px 12px; overflow-y: auto; }
+.mp-split.picked .mp-modes { flex: 0 0 190px; padding: 12px 8px; border-right: 1px solid var(--border); gap: 2px; background: #0d1115; }
 .mp-modes .mp-cat {
   display: block; width: 100%; text-align: left; cursor: pointer; font: inherit;
-  padding: 14px 16px; border: 1px solid var(--border); border-radius: 6px;
-  background: var(--bg-elevated); color: var(--text);
-  transition: border-color .12s, background-color .12s;
+  padding: 16px 40px 16px 2px; border: none; border-radius: 0;
+  background: none; color: var(--text);
+  transition: border-color .12s, background-color .12s; position: relative; border-bottom: 1px solid var(--rule);
 }
-.mp-modes .mp-cat:hover { border-color: rgba(122, 176, 255, 0.4); }
-.mp-modes .mp-cat.on { border-color: rgba(122, 176, 255, 0.8); background: rgba(122, 176, 255, 0.10); }
-.mp-cat-t { display: block; font-size: 15px; font-weight: 700; }
-.mp-cat-d { display: block; margin-top: 3px; font-size: 12px; color: var(--text-2); }
-.mp-split.picked .mp-cat { padding: 9px 10px; }
+.mp-modes .mp-cat:hover { background: #ffffff07; }
+.mp-modes .mp-cat.on { border-color: var(--key-bd); background: var(--key-bg); color: var(--text); box-shadow: inset 3px 0 0 var(--key-on-bd); }
+.mp-cat-t { display: block; font-size: 18px; font-weight: 700; }
+.mp-cat-d { display: block; margin-top: 4px; font-size: 13px; color: var(--text-2); }
+.mp-split.picked .mp-cat { padding: 9px 10px; border: 1px solid transparent; border-radius: 4px; color: var(--text-2); }
+.mp-split:not(.picked) .mp-cat:last-child { border-bottom: none; }
+.mp-split:not(.picked) .mp-cat::after { content: "\203A"; position: absolute; right: 8px; top: 50%; transform: translateY(-55%); font-size: 26px; font-weight: 300; color: var(--muted); }
+.mp-split:not(.picked) .mp-cat:hover::after { color: var(--text); }
+/* First screen: four rows, so the window is as tall as what is in it. */
+.mission-modal:has(.mp-split:not(.picked)) { width: min(640px, 96vw); height: auto; max-height: min(84vh, 760px); }
 .mp-split.picked .mp-cat-t { font-size: 13px; }
 .mp-split.picked .mp-cat-d { display: none; }
 @media (max-width: 700px) {
@@ -3147,11 +3188,12 @@ select.num-input { width: auto; }
    the caution amber of the COMING SOON badge below: this one says "here now". */
 .mp-modes .mp-new {
   margin-left: 6px; display: inline-block; vertical-align: 1px;
-  border: 1px solid #79d297; color: #79d297; background: rgba(121, 210, 151, .10);
-  border-radius: 3px; padding: 0 4px;
+  border: none; color: var(--key-on-tx); background: var(--key-on);
+  border-radius: 2px; padding: 1px 5px;
   font-size: 9px; font-weight: 700; letter-spacing: .08em;
 }
-.mp-content { flex: 1; overflow-y: auto; padding: 12px 14px; }
+.mp-content { flex: 1; overflow-y: auto; padding: 14px 18px; }
+.mp-content > .m-note:first-child { font-size: 13px; line-height: 1.5; }
 /* campaign mission rows in the wide window: pin the Start button to the title
    row (the teaches line spans beneath it), instead of wrapping to its own row */
 .mp-content .camp-mission > .btn { grid-column: 3; grid-row: 1; white-space: nowrap; }
@@ -3211,27 +3253,28 @@ select.num-input { width: auto; }
   border: 1px solid var(--border); border-radius: 6px; margin-bottom: 6px;
   cursor: pointer; font-size: 12px; color: var(--text); background: var(--bg-elevated);
 }
-.init-row:hover { border-color: rgba(122, 176, 255, 0.4); }
-.init-row.on { border-color: rgba(122, 176, 255, 0.7); background: rgba(122, 176, 255, 0.08); }
-.init-dot { color: rgba(122, 176, 255, 0.9); }
+.init-row:hover { border-color: rgba(200, 208, 216, 0.4); }
+.init-row.on { border-color: rgba(79, 154, 114, 0.7); background: rgba(79, 154, 114, 0.08); }
+.init-dot { color: rgba(79, 154, 114, 0.9); }
 .mp-start { display: block; width: 100%; margin-top: 12px; padding: 10px; font-weight: 700; }
 /* Walkthrough parts and lessons (#816): name + NEXT tag, a plain line, the Modes; Start at right */
 .wt-row {
-  display: flex; align-items: center; gap: 12px; padding: 9px 10px; margin-top: 6px;
-  border: 1px solid var(--border); border-radius: 6px; background: var(--bg-elevated);
+  display: flex; align-items: center; gap: 12px; padding: 11px 2px; 
+  border: none; border-radius: 0; background: none; border-bottom: 1px solid var(--rule); margin: 0;
 }
-.wt-row.wt-next { border-color: var(--running); }
+.wt-row.wt-next { border: 1px solid var(--key-on-bd); border-radius: 4px; background: #2f6b4a26; padding: 11px 10px; margin: 6px 0 2px; }
+.wt-row.wt-next > .btn { background: var(--key-on); border-color: var(--key-on-bd); color: var(--key-on-tx); }
 .wt-main { flex: 1; min-width: 0; }
-.wt-name { font-size: 13px; font-weight: 700; color: var(--text); }
-.wt-desc { font-size: 12px; color: var(--text); margin-top: 2px; line-height: 1.4; }
-.wt-modes { font-size: 11px; color: var(--text-2); margin-top: 2px; font-weight: 400; }
+.wt-name { font-size: 14px; font-weight: 700; color: var(--text); }
+.wt-desc { font-size: 13px; color: var(--text); margin-top: 2px; line-height: 1.45; }
+.wt-modes { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-weight: 400; }
 .wt-row > .btn { flex: 0 0 auto; white-space: nowrap; }
 /* the restart confirm takes its own line under the row instead of squeezing the name and the button (playtest 2026-12-14) */
 .wt-row:has(> .mp-confirm) { flex-wrap: wrap; }
 .wt-row > .mp-confirm { flex: 1 0 100%; }
 .wt-next-tag {
-  margin-left: 8px; display: inline-block; vertical-align: 1px; border-radius: 3px; padding: 0 4px;
-  border: 1px solid #79d297; color: #79d297; font-size: 9px; font-weight: 700; letter-spacing: .08em;
+  margin-left: 8px; display: inline-block; vertical-align: 1px; border-radius: 2px; padding: 1px 5px;
+  border: none; color: var(--key-on-tx); font-size: 9px; font-weight: 700; letter-spacing: .08em; background: var(--key-on);
 }
 /* Continue (#816), above the category list */
 .mp-start-here { padding: 10px 14px 4px; border-bottom: 1px solid var(--border); }
@@ -3387,13 +3430,15 @@ select.num-input { width: auto; }
 .tab-body.instr-mode { overflow: hidden; overflow: clip; display: flex; flex-direction: column; }
 .tabpane.instructor { display: none; flex-direction: column; min-height: 0; }
 .tabpane.instructor.on { display: flex; flex: 1 1 auto; min-height: 0; }
-.tabpane.instructor .instr-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.tabpane.instructor .instr-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 2px 2px 0; }
 /* NO PERSONA HEADER WHILE A WALKTHROUGH RUNS (#687 item 1, OWNER 2026-09-09: "Remove this
    Walkthrough text, its not needed"). The class is set by instrHeaderless() on the walkthrough
    branch of renderInstructorInner and cleared by setInstrRole, so every other panel state keeps
    its header. Removing the word alone would have left a 32 px bordered strip carrying nothing;
    the row goes with it, and the walkthrough card gets the height back. */
 #instructorCard.wt-headerless .persona { display: none; }
+/* The tab above already says "Instructor": the heading earns its line only while it carries a badge or an icon. */
+#instructorCard .persona:has(#instrBadge[hidden]):has(.icon:empty) { display: none; }
 /* END WALKTHROUGH AT THE FOOT OF THE PANEL (#687 item 2). What puts it at the bottom of the
    SPACE rather than the bottom of the card is `.instr-log { flex: 1 1 0 }` above: the log is the
    growing child, it eats every pixel of free space in this column, and this row is what is left
@@ -3467,7 +3512,7 @@ select.num-input { width: auto; }
 #tabbar button[data-unseen]::after {
   content: attr(data-unseen);
   margin-left: 5px; padding: 0 4px; border-radius: 7px;
-  background: var(--accent, #2f81f7); color: #fff; font-size: 9px; font-weight: 700;
+  background: var(--accent); color: #0b1119; font-size: 9px; font-weight: 700;
 }
 @keyframes tabAttn { 0%, 100% { box-shadow: none; } 50% { box-shadow: 0 0 0 2px var(--accent, #2f81f7) inset; } }
 #tabbar button.tab-attn { animation: tabAttn .7s ease-in-out 2; }
@@ -3542,7 +3587,7 @@ select.num-input { width: auto; }
 }
 .cs-row { font-size: 12px; padding: 3px 6px; border-radius: 3px; }
 .cs-row:hover { background: rgba(255,255,255,.04); }
-.cs-row.on { background: rgba(122, 176, 255, 0.07); }
+.cs-row.on { background: rgba(79, 154, 114, 0.07); }
 .cs-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* THE SELECTOR SITS NEXT TO ITS VALUE *(OWNER DIRECTIVE: "Put a radial next to each value to
    let the user choose")* — one per side, so "both" is simply both lit. They are checkboxes
@@ -3569,10 +3614,11 @@ select.num-input { width: auto; }
 
 /* Walkthrough step card (#660 items 15-18): "Step X of N", a Continue that only lights when the
    step is satisfied, and the walkthrough's own one-step Rewind beside it. */
-.ckl-stepno { float: right; font-size: 12px; color: var(--text-2); font-weight: normal; }
-.wt-continue:not(.ready) { opacity: 0.45; animation: none; box-shadow: none; cursor: default; }
-.wt-continue:not(.ready):hover { background: transparent; }
-.wt-rewind[disabled] { opacity: 0.45; cursor: default; }
+.ckl-stepno { font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.wt-continue:not(.ready) { animation: none; box-shadow: none; cursor: default; color: #7d8792; background: none; border-style: dashed; border-color: var(--key-bd); opacity: 1; }
+.wt-continue:not(.ready):hover { background: none; }
+.wt-rewind[disabled] { cursor: default; color: #7d8792; background: none; box-shadow: none; border-style: dashed; opacity: 1; }
+.wt-continue.ready { background: var(--key-on); border-color: var(--key-on-bd); color: var(--key-on-tx); }
 
 /* (The 1/M plot's DOCK lived here and is gone — OWNER RULING, 2026-09-13: "let's make the card
    floating and dragable like it was originally". It docked into `.right-col` for one day under
