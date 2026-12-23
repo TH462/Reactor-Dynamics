@@ -176,7 +176,8 @@ var STARTS = [
     await p.evaluate(function () { document.activeElement.blur(); }); await p.waitForTimeout(150); var kback = await lit();
     ck(T + 'keyboard focus on a row lights its items; leaving brings the current step\'s back', kf.on && kf.lit && kback === cur.lit, JSON.stringify(kf) + ',' + kback);
     /* THE HEATER CUE (critic 2026-12-23): the outside list's last row says "If heater AUTO lights ... press it", and the press had nothing
-     * lit. The app draws a snapshot with every other row done, the heaters shed or not. INJECTION: INJECT=no_act_if drops the row's cue -> red */
+     * lit. The app draws a snapshot with every other row done, the heaters shed or not. INJECTION: INJECT=no_act_if drops the row's cue -> red.
+     * It does happen on the plant: MSIV shut at 2 / 2.5 / 3 / 4 min, seed 42, the last row stands with the heaters shed at 16.6 / 18.4 / 21.2 / 30.5 min (seed 7 agrees). */
     if (S.id === 'steam_break_outside') {
       if (INJ === 'no_act_if') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) { delete r[3].act_if; }); }); }, S.id);
       var ht = await p.evaluate(async function (n) { var s = RD.__dev.service(), was = s.running; s.stop(); var e = RD.PwrBoard.controlCard('Pressurizer Heater — Auto'), out = [];

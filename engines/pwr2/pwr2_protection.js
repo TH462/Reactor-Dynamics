@@ -1194,9 +1194,11 @@
      *   [sourced] Ginna UFSAR 10.5.5.2 (ML20339A040, p. 40-41): "The automatic open signals to the steam admission valves of
      *   the turbine-driven pump can be overridden by the operator to prevent excessive cooldown of the primary system"; "The
      *   automatic start of the preferred auxiliary feedwater motor-driven pumps resulting from the tripping of both main
-     *   feedwater pumps may be defeated during startup or shutdown"; alarm 6, "Engineered safety features equipment lock-off".
+     *   feedwater pumps may be defeated during startup or shutdown when the turbine generator is off the line. The defeat switch
+     *   is automatically bypassed when the turbine is latched. This bypass is alarmed in the control room."; alarm 6, "Engineered safety features equipment lock-off".
      *   NUREG/CR-5898 (Point Beach) and its Callaway twin: "Mispositioning of handswitches and procedural deficiencies have
-     *   prevented automatic pump start." DECLARED: one selector for both pumps and every start signal; the source has several. */
+     *   prevented automatic pump start." DECLARED: one selector for both pumps and every start signal; the source has several.
+     *   DECLARED: STOP also holds with the turbine latched, where Ginna bypasses the defeat; the board shows STOP lit red and SECURED. */
     if (drivers.afw_auto === false) pr.afas_rearm_block = true;
     if (sgLolo && !pr.afas_mdafw && !pr.afas_rearm_block) { pr.afas_mdafw = true; pr.afas_mdafw_cause = 'sg_lolo_level'; }
     if (sgLolo && !pr.afas_tdafw && !pr.afas_rearm_block) { pr.afas_tdafw = true; pr.afas_tdafw_cause = 'sg_lolo_level'; }

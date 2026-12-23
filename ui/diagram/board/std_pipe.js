@@ -1237,7 +1237,7 @@
       var at = performance.now(); worst = Math.max(worst, at - last); last = at;
       if (++n < 3) { requestAnimationFrame(f); return; }
       probing = false;
-      if (document.visibilityState === 'hidden' || (document.hasFocus && !document.hasFocus())) return;   // the browser's own throttling, not this machine
+      if (document.visibilityState === 'hidden' || (document.hasFocus && !document.hasFocus())) { fastSinceMs = 0; return; }   // the browser's own throttling, not this machine; away time is not fast time
       probed(worst, at);
     });
   }
