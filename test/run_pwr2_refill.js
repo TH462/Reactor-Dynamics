@@ -71,7 +71,7 @@ function ride(P, press_f, dt, noAcc) {
   }
   return { saved: true, peak: mx, pressed: press !== null };
 }
-var LADDER = [700, 900, 1100, 1300, 1500, 1900];
+var LADDER = [700, 900, 1100, 1300, 1500, 1700, 1900];   // 1,700 added 2026-12-23: 1,500 to 1,900 was a wide bracket
 if (process.argv[2] === '--mutant-ride') {
   var MP = boot(true);
   console.log('MUTANT ' + JSON.stringify([1100].map(function (f) { return ride(MP, f, 0.02, true).saved; })));
@@ -106,12 +106,12 @@ var e0 = sv.indexOf(false);
 /* MOVED TWO RUNGS UP 2026-12-23, ADJUDICATED by commit: the surge line carries heat both ways (bbe77949). A cold outsurge used to
  * arrive in the hot leg at the hot leg's own heat, up to 135 MJ from nowhere in a loss of coolant; without it the core is cooler and
  * the pressure lower, so the accumulators reach it. The steel slices move no rung (held tree 1,839 at 1,500, with them 1,835). */
-ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 to 1,500 degF saved, 1,900 lost', sv.join() === 'true,true,true,true,true,false', show(A));
+ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 to 1,500 degF saved, 1,700 and 1,900 lost', sv.join() === 'true,true,true,true,true,false,false', show(A));
 var never = ride(P, null, 0.02);
 ckT('with no press at all the fuel IS damaged', !never.saved, 'peak ' + never.peak.toFixed(0));
-var fLo = 1500, fHi = 1900;   /* pinned: the two rungs either side of the 0.02 s edge (M1; moved 900/1100 -> 1300/1500 by #140; 1100/1300 by #956) */
+var fLo = 1500, fHi = 1700;   /* pinned: the two rungs either side of the 0.02 s edge (M1; moved 900/1100 -> 1300/1500 by #140; 1100/1300 by #956) */
 var h1 = ride(P, fLo, 0.01), h2 = ride(P, fHi, 0.01);
-ckT('the edge is the same at HALF the time step: 1,500 degF saved, 1,900 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
+ckT('the edge is the same at HALF the time step: 1,500 degF saved, 1,700 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
 var n5 = ride(P, 1500, 0.02, true);
 ckT('injection alone does it up to 1,300 degF; above, it takes the accumulators too (1,500 is lost without them)', AI[3].saved && !n5.saved, '1,300 peak ' + AI[3].peak.toFixed(0) + ', 1,500 ' + (n5.saved ? 'saved' : 'lost'));
 

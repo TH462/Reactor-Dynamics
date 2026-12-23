@@ -112,7 +112,8 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 3, re: /every (\d+) plant-minutes\. If the plant cools slower than -(\d+) °F per hour[^.]*, raise HX SPLIT by (\d+)\. If it cools faster than -(\d+) °F per hour, lower HX SPLIT by (\d+)/, order: [1, 2, 3, 4, 0] };
+var COOL11_STEER = { after_row: 3, re: /every (\d+) plant-minutes\. If the plant cools slower than -(\d+) °F per hour[^.]*, raise HX SPLIT by (\d+)\. If it cools faster than -(\d+) °F per hour, lower HX SPLIT by (\d+)/, order: [1, 2, 3, 4, 0],
+  wait_re: /Do not change HX SPLIT while the spray runs/ };   // 11e's sentence: no change with the spray on, and the wait starts again after it
 /* 11e / 11f: MANUAL while row 5 is unmet, then OFF below the pressure row 5 grades. `n`: this pair's index in the step's `on` list */
 function cool11Trim(n) { return [
   { after_row: 4, after_row_s: 10, if_row_unmet: 5, if_text: /press MANUAL under SPRAY and wait/, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 50 } },
@@ -566,7 +567,7 @@ var ROUTES = {
       /* 30 plant-s slow on the OFF: MEASURED margin to the low-pressure warning, no alarm may light in step 2 */
       { id: 'spray_slow_30', kind: 'slow', at: '#2', must_complete: true, forbid: ['pzr_pressure_low'], set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
-        { ins: true, p: 'primary_pressure', op: '<', from_row: 2, then_s: 30, cmd: { action: 'set_spray', pct: 0 } }] } },
+        { ins: true, p: 'primary_pressure', op: '<', from_row: 2, then_s: 34, cmd: { action: 'set_spray', pct: 0 } }] } },   /* 30 -> 34: the row ticks 5 psi, 4 s, before the tile reads 2200 */
       /* two plant-minutes slow: the warning lights, the next step still brings the plant back */
       { id: 'spray_late_120', kind: 'slow', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
@@ -575,8 +576,12 @@ var ROUTES = {
       { id: 'spray_short', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.272, cmd: { action: 'set_spray', pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /If you stopped early, press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /If you pressed OFF too early and pressure stays above 2205 psi, press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.172, after_s: 90, cmd: { action: 'set_spray', pct: 0 } }] } },
+      /* OFF once, at 2204 psi, and no second press: inside the row's 5 psi of margin (2026-12-23; the seed 42 strand). Injection press_grade_2200_2 */
+      { id: 'spray_off_2204', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', v: 15.196, cmd: { action: 'set_spray', pct: 0 } }] } },
       /* the heaters left on: 20 plant-minutes before AUTO. The relief valve holds pressure; the leg still finishes */
       { id: 'heaters_left_on', kind: 'walks away', at: '#4', must_complete: true, set: { delay_s: 1200 } },
       /* 2200 typed for 2180: 5a stays unmet, so the player reads the ask again and retypes it */
@@ -1038,6 +1043,9 @@ var MUTATIONS = [
   { id: 'press_no_restart_note_2', leg: 'pwr_pressure_control', route: 'spray_short', expect: 'must_complete',
     why: "step 2 without 'Stopped early? Press MANUAL again': OFF at 2215 psi strands",
     mutate: function (P) { delete P.steps[1].accs[1].note; P.steps.length = 2; } },
+  { id: 'press_grade_2200_2', leg: 'pwr_pressure_control', route: 'spray_off_2204', expect: 'must_complete',
+    why: 'step 2 graded at 2200.5 psi with no margin: the hot steel turns pressure back up and the step strands',
+    mutate: function (P) { if (P.steps[1].accs[1].v !== 15.206) throw new Error('press_grade_2200_2: step 2 moved'); P.steps[1].accs[1].v = 15.172; P.steps.length = 2; } },
   { id: 'press_grade_setpoint_5', leg: 'pwr_pressure_control', route: 'typical', expect: 'complete',
     why: 'step 5 graded on the setpoint itself (2180 psi): AUTO parks about 20 psi above it and Continue never lights',
     mutate: function (P) { P.steps[4].accs[1].v = 15.031; P.steps.length = 5; } },
@@ -1339,9 +1347,14 @@ var MUTATIONS = [
     why: 'cooldown 11 at a fixed HX SPLIT 11 % with no steering by COOLDOWN RATE, on the plant that ran at full power',
     mutate: function (P) { var a = P.steps[10].accs; if (!COOL11_STEER.re.test(a[3].note)) throw new Error('cooldown11_fixed_split: step 11 moved');
       a[6].ask = 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.'; a.splice(3, 3); } },
-  { id: 'cooldown11_no_second_spray', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'forbid',
-    why: 'cooldown 11 steered but without 11e / 11f: the cold overpressure relief lifts before the plant is cold',
-    mutate: function (P) { P.steps[10].accs.splice(4, 2); } },
+  /* 2026-12-23: the card before it (raise by 5, also while the second spray slows the reading): -101 degF/hr, the alarm for 267 s */
+  { id: 'cooldown11_raise_by_5', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'rate',
+    why: 'cooldown 11 raising HX SPLIT by 5, also while the spray runs: Cooldown Rate High lights on the plant that ran at full power',
+    mutate: function (P) { var a = P.steps[10].accs, n0 = a[3].note, n1 = a[4].note; a[3].note = n0.replace('raise HX SPLIT by 3', 'raise HX SPLIT by 5'); a[4].note = n1.replace(/ Do not change HX SPLIT[^.]*\./, '');
+      if (a[3].note === n0 || a[4].note === n1) throw new Error('cooldown11_raise_by_5: step 11 moved'); } },
+  /* RETIRED 2026-12-23: `cooldown11_no_second_spray` (the leg without 11e / 11f lifted the cold overpressure relief at 415-419 psia, 8 to 15
+   * times). The defect cannot be reproduced now that the pressurizer's steel cools with the water beside it: MEASURED without the second
+   * spray, from Part 1, pressure ends at 359 psia, its highest, with no lift (254 psia with 17 kW of heat loss); 242 psia on the leg's own start. 11e / 11f are margin. */
   { id: 'cooldown11_old_watch', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
     why: 'cooldown 11 as pass 6 met it: one row at 600x, the spray-off a note ("if it falls below 20 degF, press OFF under SPRAY now")',
     mutate: function (P) {
@@ -2432,7 +2445,8 @@ function runJob(legId, routeId, mutId, ctx) {
       S.memo.sq = m ? (q.set ? m : q.order.map(function (g) { return +m[g + 1]; })) : null;
     }
     var n = S.memo.sq; if (!n || !(rows2[q.after_row - 1] && rows2[q.after_row - 1].met)) return;
-    if (S.memo.st0 == null) S.memo.st0 = t();
+    if (S.memo.st0 == null) { S.memo.st0 = t(); S.memo.sqWait = !!(q.wait_re && q.wait_re.test((st2.accs || []).map(function (e) { return e.note || ''; }).join(' '))); }
+    if (S.memo.sqWait && pv('spray_flow_pct') > 1) { S.memo.st0 = t(); return; }
     if (t() - S.memo.st0 < n[4] * 60) return;
     var r = Math.round((s.instruments || {}).tavg_rate * 9 / 5), hx = Math.round(pv('rhr_hx_fraction') * 100);
     var to = r > -n[0] ? hx + n[1] : r < -n[2] ? hx - n[3] : hx;
