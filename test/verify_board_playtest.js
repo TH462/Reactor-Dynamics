@@ -404,7 +404,7 @@ function gradeHotwell(at, h, full) {
       var f60 = await press(60), f600 = await press(600), f3600 = await press(3600);
       /* the look and the walkthrough's warning are verify_warp_frame.js's; here: the frame follows the clock (OWNER, 2026-12-22: at every speed above 1x) */
       ck(at + 'a frame round the page at 60x, thicker at 600x and 3600x, and a tab that names the speed',
-        f60.on && f60.rate === 60 && f60.w === 4 && f600.on && f600.rate === 600 && f600.w === 6 && f3600.on && f3600.w === 7 && f600.wide && /^(60×|Running at [\d,]+× \(60× asked\))/.test(f60.text) && /600×/.test(f600.text) && /3600×/.test(f3600.text), JSON.stringify([f60.w, f60.text, f600.text, f3600.text]));
+        f60.on && f60.rate === 60 && f60.w === 3 && f600.on && f600.rate === 600 && f600.w === 4 && f3600.on && f3600.w === 5 && f600.wide && /^(60×|Running at [\d,]+× \(60× asked\))/.test(f60.text) && /600×/.test(f600.text) && /3600×/.test(f3600.text), JSON.stringify([f60.w, f60.text, f600.text, f3600.text]));
       ck(at + 'it covers no reading, control or alarm, takes no clicks and, under reduced motion, does not move', f600.hit.length === 0 && f600.pe === 'none' && f600.anim === 'none/none', JSON.stringify([f600.hit.slice(0, 4), f600.pe, f600.anim]));
       await page.click('#playBtn'); await page.waitForTimeout(300);
       var fP = await page.evaluate(function () { return window.__p.frame(); });
@@ -415,7 +415,7 @@ function gradeHotwell(at, h, full) {
        * painted frame after it. */
       var drop = await page.evaluate(function () {
         return new Promise(function (res) {
-          var s = window.__p.svc(), t0 = performance.now(), was = window.__p.frame().w === 6;
+          var s = window.__p.svc(), t0 = performance.now(), was = window.__p.frame().w === 4;
           s.handleCommand({ action: 'inject_failure', failure_id: 'rcp_trip' });
           (function poll() {
             if (s.timeAcceleration < 600) { requestAnimationFrame(function () { requestAnimationFrame(function () { res({ was: was, rate: s.timeAcceleration, frame: window.__p.frame() }); }); }); return; }
@@ -424,12 +424,12 @@ function gradeHotwell(at, h, full) {
           })();
         });
       });
-      ck(at + 'a WARP drop on a plant event takes the 600x frame away within two painted frames', f2.on && drop.was && !drop.timeout && drop.rate < 600 && drop.frame.w < 6, JSON.stringify(drop));
+      ck(at + 'a WARP drop on a plant event takes the 600x frame away within two painted frames', f2.on && drop.was && !drop.timeout && drop.rate < 600 && drop.frame.w < 4, JSON.stringify(drop));
       /* refused: the button is pressed, the clock is not in WARP */
       await page.evaluate(function () { window.__p.svc().handleCommand({ action: 'scram' }); }); await page.waitForTimeout(700);
       await page.evaluate(function () { var s = window.__p.svc(); s._warpBlocked = function () { return 'plant in transient'; }; });
       var fR = await press(600);
-      ck(at + 'WARP pressed and refused: the clock runs at 60x and the frame and tab say 60x', fR.rate === 60 && fR.w === 4 && /^(60×|Running at [\d,]+× \(60× asked\))/.test(fR.text), JSON.stringify([fR.rate, fR.on, fR.text]));
+      ck(at + 'WARP pressed and refused: the clock runs at 60x and the frame and tab say 60x', fR.rate === 60 && fR.w === 3 && /^(60×|Running at [\d,]+× \(60× asked\))/.test(fR.text), JSON.stringify([fR.rate, fR.on, fR.text]));
       ck(at + 'no page errors', errs.length === 0, errs.slice(0, 2).join(' | '));
       await ctx.close();
 
