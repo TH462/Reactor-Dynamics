@@ -1,15 +1,41 @@
 /* verify_instructor_ui.js — the Instructor's rules on the page (flag `instructor_rules`), real clicks at 1366x768 and 1600x1000.
  * Heatup step 1: heaters pressed to AUTO too early -> message, light, pause, repair; the same again -> Leave it; tab hidden -> one notice;
- * save and load keep the message; the flag off -> nothing. FIRST CUT: see the handoff for what it does not cover yet.
+ * save and load keep the message; the flag off -> nothing. Then, at 1366x768 only: BORON 900 (a wrong number, typed), RATE 10 in raise power (a message that
+ * does not pause), LOAD 50 in lower power step 2, the accumulator valve opened too early (its own Back to step button), a control rod pulled and the card's
+ * Rewind step, a page reload and the Main Menu's Continue, the clock's drop to 1x and a speed raised again, heatup steps 1 to 6 done right, and the note
+ * sentences the rules replace. NOT COVERED: a phone, the other rules' words, the walkthroughs past those steps.
+ * IU_BREAK=<name> breaks one thing on purpose (BREAKS below); the run must then be red, and always exits 1.
  * RD_WIDE_FONT=1 NODE_OPTIONS="--require <repo>/test/wide_font.js" draws it in GitHub's font widths. IR_SHOTS=<dir> writes pictures.
  * Run: node test/verify_instructor_ui.js */
 'use strict';
 var path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1';
+var BREAKS = {
+  no_save: 'RD.InstructorLayer.prototype.loadState = (function (f) { return function (d) { if (d && d.checklist) d.checklist.rules = null; if (d && d.instructor && d.instructor.checklist) d.instructor.checklist.rules = null; return f.apply(this, arguments); }; })(RD.InstructorLayer.prototype.loadState);',
+  keeps_after_rewind: 'RD.InstructorLayer.prototype.loadState = (function (f) { return function () { var o = this.checklist && this.checklist.rules; var r = f.apply(this, arguments); if (this.checklist && o) { this.checklist.rules = o; o.state.t = -1e9; Object.keys(o.state.rules).forEach(function (k) { if (o.state.rules[k].on) o.state.rules[k].since = 0; }); RD.InstructorRules = Object.assign({}, RD.InstructorRules, { step: function (a, st, s, c) { return { state: Object.assign({}, st, { t: c.t }), message: o.kept }; } }); } return r; }; })(RD.InstructorLayer.prototype.loadState); RD.InstructorRules.step = (function (g) { return function () { var x = g.apply(this, arguments); if (x.message) { var c = RD.__dev.service().instructor.checklist; if (c && c.rules) c.rules.kept = x.message; } return x; }; })(RD.InstructorRules.step);',
+  no_drop: 'RD.InstructorLayer.prototype.consumeWatchDrop = function () { this._watchDrop = null; return null; };',
+  drops_again: 'RD.InstructorLayer.prototype.consumeWatchDrop = function () { this._watchDrop = null; return this._rulePaused() ? { id: "x", detail: "x" } : null; };',
+  nags: 'RD.INSTRUCTOR_RULES.filter(function (r) { return r.id === "heatup.heaters_early"; })[0].when[1].r = "HEATER_ON";',
+  notes_shown: 'RD.INSTRUCTOR_NOTES = {};',
+  notes_all_gone: 'Object.keys(RD.INSTRUCTOR_NOTES).forEach(function (k) { RD.INSTRUCTOR_NOTES[k] = [""]; });',
+  always_pauses: 'RD.INSTRUCTOR_RULES.forEach(function (r) { r.pause = true; });',
+  never_pauses: 'RD.INSTRUCTOR_RULES.forEach(function (r) { r.pause = false; });',
+  no_light: 'RD.INSTRUCTOR_RULES.forEach(function (r) { r.next.forEach(function (n) { n.hl = []; }); });',
+  boron_deaf: 'RD.INSTRUCTOR_RULES.forEach(function (r) { if (r.id === "heatup.boron_low") r.when[0].v = 1; });',
+  rate_deaf: 'RD.INSTRUCTOR_RULES.forEach(function (r) { if (r.id === "raise.rate_too_fast") r.when[0].v = 99; });',
+  load_deaf: 'RD.INSTRUCTOR_RULES.forEach(function (r) { if (r.id === "lower.load_too_low") r.when[0].v = 1; });',
+  leave_deaf: 'RD.InstructorLayer.prototype._ruleLeave = function () {};',
+  no_ok: 'RD.InstructorLayer.prototype._ruleNotice = (function (f) { return function (c) { var n = f.call(this, c); return n && n.state === "fixed" ? null : n; }; })(RD.InstructorLayer.prototype._ruleNotice);',
+  flag_deaf: 'RD.InstructorLayer.prototype.setRules = function () {}; RD.InstructorLayer.prototype.rulesOn = true;',
+  tick_anyway: 'RD.InstructorLayer.prototype.checklistCheck = (function (f) { return function (i) { var g = this._rulePaused; this._rulePaused = function () { return false; }; f.call(this, i); this._rulePaused = g; }; })(RD.InstructorLayer.prototype.checklistCheck);',
+  no_toast: 'setInterval(function () { var t = document.getElementById("coachToast"); if (t) t.remove(); }, 5);',
+  tanks_deaf: 'RD.INSTRUCTOR_RULES.forEach(function (r) { if (r.id === "heatup.tanks_emptying") r.steps = [99, 99]; });'
+}, BREAK = process.env.IU_BREAK;
+if (BREAK && !BREAKS[BREAK]) { console.log('no such break: ' + BREAK); process.exit(1); }
 var pass = 0, fail = 0;
 function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + n + (ok || note == null ? '' : '   (' + JSON.stringify(note) + ')')); }
 (async function () {
   var b = await require('playwright').chromium.launch({ headless: true });
-  for (var vp of [{ width: 1366, height: 768 }, { width: 1600, height: 1000 }]) {
+  for (var vp of [{ width: 1366, height: 768 }].concat(BREAK ? [] : [{ width: 1600, height: 1000 }])) {
     var p = await b.newPage({ viewport: vp }), T = vp.width + ': ', errs = [];
     p.on('pageerror', function (e) { errs.push(String(e)); });
     var shot = function (n) { return process.env.IR_SHOTS ? p.screenshot({ path: path.join(process.env.IR_SHOTS, vp.width + '_' + n + '.png') }) : null; };
@@ -19,7 +45,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
       var q = function (x) { return document.querySelector(x); }, m = q('#instrCurrent .ins-msg'), s = RD.__dev.service(), c = q('.wt-continue'), t = q('#coachToast');
       return { msg: m && m.innerText, leave: !!q('[data-ins-leave]'), hold: q('.ins-hold') && q('.ins-hold').innerText, card: !!(c && c.offsetWidth), cont: !!(c && !c.disabled), idx: s.instructor.checklist && s.instructor.checklist.idx,
         lit: Array.from(document.querySelectorAll('.ckl-step-glow')).map(function (e) { var i = e.closest('[data-item]') || e.querySelector('[data-item]'); return i && i.getAttribute('data-item'); }), speed: s.timeAcceleration, toast: !!(t && t.classList.contains('show')) && t.innerText }; }); };
-    await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    await p.goto(URL); await p.waitForSelector('#mainMenuBtn'); if (BREAK) await p.evaluate(function (x) { (0, eval)(x); }, BREAKS[BREAK]);
     await p.evaluate(function () { var o = document.getElementById('missionOverlay'); if (o) o.hidden = true; var s = RD.__dev.service();
       s.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'cold_shutdown' }); s.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' }); });
     if (!await p.evaluate(function () { var o = document.getElementById('manualOverlay'); return !!o && !o.hidden; })) await p.click('#manualBtn');
@@ -40,7 +66,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'checklist_check' }); }); await run(1);
     ck(T + 'a paused step cannot be checked off', (await look()).idx === 0);
     await p.evaluate(function () { window.__sv = JSON.parse(JSON.stringify(RD.__dev.service().saveState())); });
-    await p.click('[data-ins-leave]'); await run(60); await p.waitForTimeout(300); v = await look(); await shot('2_left');
+    await p.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await run(60); await p.waitForTimeout(300); v = await look(); await shot('2_left');
     ck(T + 'Leave it: message gone, step free, still quiet a minute later', !v.msg && !v.hold, v);
     await p.evaluate(function () { RD.__dev.service().loadState(window.__sv); }); await run(2); await p.waitForTimeout(300); v = await look();
     ck(T + 'a loaded save brings the message back', /too early/.test(v.msg || ''), v);
@@ -55,5 +81,101 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck(T + 'no page error', !errs.length, errs);
     await p.close();
   }
-  await b.close(); console.log('verify_instructor_ui: ' + pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0);
+  /* ---- the rest: each on a page of its own, started as a player starts it, from the walkthrough's card ---- */
+  var ctx, pg, errs2 = [];
+  var ev = function (f, a) { return pg.evaluate(f, a); }, wait = function (ms) { return pg.waitForTimeout(ms); };
+  var ride = async function (n) { await ev(function (n) { var s = RD.__dev.service(); s.stop(); s.running = true; var t = s.simTime, k = 0; while (s.simTime - t < n && k++ < 20000) s.tick(); s.running = false; }, n); await wait(300); };
+  var see = function () { return ev(function () {
+    var q = function (x) { return document.querySelector(x); }, vis = function (e) { return !!(e && e.offsetWidth); }, m = q('#instrCurrent .ins-msg'), s = RD.__dev.service(), k = s.instructor.checklist, c = q('.wt-continue'), a = q('.ckl-step.ckl-active');
+    return { msg: vis(m) ? m.innerText : null, hold: !!q('.ins-hold'), step: k && k.idx + 1, speed: s.timeAcceleration, back: vis(q('[data-wd-back]')) ? q('[data-wd-back]').innerText : null, cont: !!(c && !c.disabled),
+      lit: Array.from(document.querySelectorAll('.ckl-step-glow')).map(function (e) { var i = e.closest('[data-item]') || e.querySelector('[data-item]'); return i && i.getAttribute('data-item'); }), card: a && a.innerText }; }); };
+  var begin = async function (leg, step, off) {
+    if (ctx) await ctx.close();
+    ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); pg = await ctx.newPage(); pg.on('pageerror', function (e) { errs2.push(String(e)); });
+    await pg.goto(URL); await pg.waitForSelector('#mainMenuBtn');
+    if (off) { await ev(function () { RD.Flags.setOverride('instructor_rules', false); }); await pg.reload(); await pg.waitForSelector('#mainMenuBtn'); }   // the switch in Settings, kept by the browser
+    if (BREAK) await ev(function (x) { (0, eval)(x); }, BREAKS[BREAK]);
+    await ev(function (leg) { document.getElementById('missionOverlay').hidden = true; var p = null; (function w(o) { if (!o || typeof o !== 'object') return; if (o.id === leg && o.steps) p = p || o; else Object.keys(o).forEach(function (k) { w(o[k]); }); })(RD.MANUAL_PROCEDURES);
+      RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: p.from }); }, leg);
+    if (!await ev(function () { return !document.getElementById('manualOverlay').hidden; })) await pg.click('#manualBtn');
+    await pg.click('#manualNav [data-msec="procedures"]'); await pg.waitForSelector('#manualContent [data-checklist="' + leg + '"]', { timeout: 15000, state: 'attached' });
+    await ev(function (leg) { document.querySelector('#manualContent [data-checklist="' + leg + '"]').click(); }, leg);
+    await pg.waitForSelector('.ckl-step.ckl-active', { timeout: 20000 }); await ride(3);
+    if (step > 1) await to(step, off);
+  };
+  /* on to a later step without doing the earlier ones; the rules look away meanwhile */
+  var to = async function (n, off) { await ev(function (a) { var n = a[0]; var s = RD.__dev.service(), k = 0; s.handleCommand({ action: 'set_instructor_rules', on: false }); while (s.instructor.checklist.idx + 1 < n && k++ < 40) { s.handleCommand({ action: 'checklist_check' }); s.running = true; s.tick(); s.tick(); s.running = false; }
+    s.handleCommand({ action: 'set_instructor_rules', on: !a[1] }); }, [n, !!off]); await ride(2); };
+  var type = async function (id, v) { await pg.fill('[data-item="' + id + '"] input', String(v)); await pg.press('[data-item="' + id + '"] input', 'Enter'); };
+  var pic = function (n) { return process.env.IR_SHOTS ? pg.screenshot({ path: path.join(process.env.IR_SHOTS, n + '.png') }) : null; };
+  var BORON = 'imrpq29jo7t', LOAD = 'imro8rmka2y', RATE = 'bdLoadRate', v2;
+
+  await begin('pwr_heatup');
+  await type(BORON, 900); await ride(10); v2 = await see(); await pic('5_boron');
+  ck('BORON 900 typed: the message, the pause, one light on the BORON box', /boron target was lowered/.test(v2.msg || '') && /Type 938/.test(v2.msg || '') && v2.hold && v2.lit.join() === BORON, v2);
+  await type(BORON, 938); await ride(45); v2 = await see();
+  ck('BORON 938 typed: back in order, the pause is over', !/lowered/.test(v2.msg || '') && !v2.hold, v2);
+
+  await begin('pwr_raise_power');
+  await type(RATE, 10); await ride(10); v2 = await see(); await pic('6_rate');
+  ck('RATE 10 typed: the message and one light on RATE, and the step is not paused', /RATE is above 5/.test(v2.msg || '') && !v2.hold && !/paused/.test(v2.msg || '') && v2.lit.join() === RATE, v2);
+  await type(RATE, 5); await ride(3); v2 = await see();
+  ck('RATE 5 typed: back in order', /Back in order/.test(v2.msg || ''), v2);
+
+  await begin('pwr_lower_power', 2);
+  await type(LOAD, 50); await ride(10); v2 = await see(); await pic('7_load');
+  ck('LOAD 50 typed in step 2: the message, the pause, one light on LOAD', v2.step === 2 && /LOAD is set below 75/.test(v2.msg || '') && v2.hold && v2.lit.join() === LOAD, v2);
+  await type(LOAD, 75); await ride(3); v2 = await see();
+  ck('LOAD 75 typed: back in order, the pause is over', /Back in order/.test(v2.msg || '') && !v2.hold, v2);
+
+  await begin('pwr_heatup', 3);
+  await pg.click('[data-item="imrppxt2aqd"]', { timeout: 5000 }); await ride(15); v2 = await see(); await pic('8_tanks');
+  ck('accumulator valve opened in step 3: the message offers the way back', /tanks are emptying/.test(v2.msg || '') && /Back to step 3/.test(v2.back || ''), v2);
+  if (v2.back) await pg.click('[data-wd-back]'); await ride(20); v2 = await see();
+  var tank = await ev(function () { var s = RD.__dev.service().assembleSnapshot(); return [s.true_state.accumulator_volume_pct, s.instruments.accum_valve_open && s.instruments.accum_valve_open.value != null ? s.instruments.accum_valve_open.value : s.instruments.accum_valve_open]; });
+  ck('Back to step 3 pressed: tanks full, valve shut, no message 20 s later', !v2.msg && v2.step === 3 && tank[0] > 99.5 && !+tank[1], [v2, tank]);
+
+  /* the clock, by the page's own timer. Step 2's own speeds are in play here, so the box that lets the walkthrough set them is off */
+  await begin('pwr_heatup', 2);
+  await ev(function () { var x = document.querySelector('.warp-row input[type=checkbox]'); if (x && x.checked) x.click(); var s = RD.__dev.service(); s.start(); });
+  await pg.click('[data-speed="10"]'); await wait(400); var c0 = (await see()).speed;
+  await ev(function () { RD.__dev.service().handleCommand({ action: 'rod_nudge', group_id: 'control', steps: 5, speed: 'normal' }); });
+  await pg.waitForFunction(function () { return document.querySelector('#instrCurrent .ins-msg'); }, null, { timeout: 15000 }).catch(function () {}); await wait(500); v2 = await see(); await pic('9_rods');
+  ck('a control rod pulled at 10x: the clock comes down to 1x with the message', c0 === 10 && /control rods have moved out/.test(v2.msg || '') && v2.speed === 1, [c0, v2]);
+  await pg.click('[data-speed="10"]'); await wait(2500); v2 = await see();
+  ck('a speed the player raises again stands, with the message still up', /control rods/.test(v2.msg || '') && v2.speed === 10, v2);
+  await ev(function () { var s = RD.__dev.service(); s.stop(); s.running = false; });
+
+  await pg.click('[data-wt-rewind]', { timeout: 5000 }); await ride(10); v2 = await see();
+  var bank = await ev(function () { return RD.__dev.service().assembleSnapshot().control_state.rod_groups.filter(function (g) { return g.function === 'control'; })[0].steps; });
+  ck('Rewind step pressed: one step back, rods in, message and pause gone', !v2.msg && !v2.hold && v2.step === 1 && bank < 0.5, [v2, bank]);
+
+  /* a reload: what the page itself keeps, and the Main Menu's own Continue. The Rewind points do not outlive a reload, message or no message. */
+  await ev(function () { RD.__dev.service().handleCommand({ action: 'rod_nudge', group_id: 'control', steps: 5, speed: 'normal' }); }); await ride(20);
+  await pg.reload(); await pg.waitForSelector('#mainMenuBtn'); if (BREAK) await ev(function (x) { (0, eval)(x); }, BREAKS[BREAK]);
+  if (!await ev(function () { return !!document.querySelector('[data-mcontinue]') && !document.getElementById('missionOverlay').hidden; })) await pg.click('#mainMenuBtn');
+  await pg.click('[data-mcontinue]', { timeout: 8000 }); await wait(500); await ride(2); v2 = await see();
+  ck('after a page reload and Continue the message is there, the step still paused', v2.step === 1 && /control rods have moved out/.test(v2.msg || '') && v2.hold, v2);
+  /* heatup steps 1 to 6 as the card says; anything the Instructor says is a failure */
+  await begin('pwr_heatup'); var said = [], n2 = 0, at = null;
+  while ((v2 = await see()).step < 7 && n2++ < 120) {
+    if (v2.msg) said.push(v2.step + ': ' + v2.msg.slice(0, 60));
+    if (v2.cont) await pg.click('.wt-continue');
+    else if (at !== v2.step) { at = v2.step; await ev(function () { var s = RD.__dev.service(), c = s.instructor.checklist, st = c.proc.steps[c.idx]; if (st.cmd) s.handleCommand(st.cmd); }); }
+    await ride(10);
+  }
+  ck('six steps done right: not one message', v2.step === 7 && !said.length, [v2.step, said]);
+
+  /* the note sentences the rules replace. [walkthrough, step, a sentence that goes, a sentence of the same card that stays] */
+  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_heatup', 9, 'If you missed it, press OFF', 'Above 1615 psi it locks.'], ['pwr_heatup', 14, 'If SOURCE RANGE rises or REACTOR', 'Steady means the count'], ['pwr_raise_power', 2, 'LATCH does not work while', 'LATCH'],
+    ['pwr_cooldown', 11, 'If the Cooldown Rate High alarm', 'COOLDOWN RATE reads negative while']]) {
+    await begin(nt[0], nt[1]); var on = (await see()).card || '';
+    if (nt[1] === 9) await pic('10_note_on');
+    await begin(nt[0], nt[1], true);
+    var offT = (await see()).card || ''; if (nt[1] === 9) await pic('11_note_off');
+    ck('the note of ' + nt[0] + ' step ' + nt[1] + ': gone with the Instructor on, there with it off, the rest stays', on.indexOf(nt[2]) < 0 && offT.indexOf(nt[2]) >= 0 && on.indexOf(nt[3]) >= 0 && offT.indexOf(nt[3]) >= 0, [on.slice(-500), offT.slice(-500)]);
+  }
+  ck('no page error on any of these pages', !errs2.length, errs2);
+  await ctx.close();
+  await b.close(); console.log('verify_instructor_ui: ' + pass + '/' + (pass + fail)); process.exit(fail || BREAK ? 1 : 0);
 })().catch(function (e) { console.log(e.stack); process.exit(1); });

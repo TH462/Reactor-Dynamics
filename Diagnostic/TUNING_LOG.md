@@ -29,6 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-e (lane/instructor: the Instructor's rules on the page)
+
+- **Heaters too early, measured.** One hand setting held from heatup step 1 to 330 °F (166 °C), seeds 42 and 7: 8.9 % (the plant's own start) peaks at 364 psi
+  (2.51 MPa), 12 % at 408 psi (2.81 MPa), 12.5 % at 416 psi (2.87 MPa), relief valve shut. 13 % opens it after 192 plant-minutes, 15 % after 141, 20 % after 78, 40 % after 26. The rule's
+  limit was a judged 15 %; it is 12.5 %. Cases `heaters_13_by_hand` (speaks) and `heaters_12_by_hand` (silent).
+- **`tcold_drift` red at 122 s was the clock's start, not the rule.** `ref: true` starts at the first noisy sample over 7 °F (3.9 °C). On a 0.018 °F/s (0.010 °C/s) drift
+  that comes up to a plant-minute before the error is there, and each dip rightly restarts the 60 s hold. Four drifts, four seeds: 97 to 137 s from the first
+  touch, 79 to 103 s from the error itself. `ref: 'drift'` starts at the error; the limit stays 120 s, and a rule with a 120 s hold still fails it (162 s).
+- **The rules' harness asked the evaluator on every tick; the simulator asks once per plant-second.** The accumulator flow flickers on and off as it starts (about
+  1190 spells in 5 plant-minutes), so an unbroken 3 s took 291 to 299 s in the harness (red, limit 240) and 15 to 103 s at the simulator's cadence, four seeds. The tanks lose 0.3 % or less by then.
+- **A list of note sentences by number hides the wrong one after a rewording.** `RD.INSTRUCTOR_NOTES` now names how each sentence begins.
+
 ## Session log — 2026-12-23-develop-d (lane/phys: the pressurizer's heat loss, #855, #865, #767)
 
 - **The size is UNVERIFIED and has one real test beside it.** ML20067D243 (GPU to NRC, 1982-12-07; TMI-1 test TP 664/2, 1981): all heaters off 2 h at 2163.75 psig, 533 degF, four pumps, "approximately 110 PSI / hour"; 126 kW then held it. Ours loses 110 psi in the first hour. By shell area 126 kW is 27 kW here, by volume 12; ours is 16.7 (UA 0.0571 kW/K, air 125 degF), set so loss + 1.45 kW of bypass spray is the proportional heaters' half output, 18.2 kW.
