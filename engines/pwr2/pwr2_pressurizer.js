@@ -134,17 +134,17 @@
      * assumes for this vessel (Westinghouse pressurizers are tall), through Layer 1's own
      * `ASME` inputs and `WALL_MAT.cs` table so there is one rule and one material list.
      *
-     *   V 4.176 m3, L/D 5  ->  D 1.021 m, L 5.104 m, t 68.4 mm
-     *   M 10,262 kg (22,624 lbm)   C 5,131 kJ/K   A 18.00 m2
+     *   V 4.176 m3, L/D 5  ->  D 1.021 m, L 5.104 m, t 50.3 mm (1.98 in)
+     *   M 7,430 kg (16,381 lbm)   C 3,715 kJ/K   A 18.00 m2
      *
-     * ⚠ WHY IT IS WORTH HAVING. 5,131 kJ/K is **39 % of the vessel's own liquid heat capacity**
-     * (13,119 kJ/K at the design point) and **13x the steam space's** (~400 kJ/K) — and the
+     * ⚠ WHY IT IS WORTH HAVING. 3,715 kJ/K is **28 % of the vessel's own liquid heat capacity**
+     * (13,119 kJ/K at the design point) and **9x the steam space's** (~400 kJ/K) — and the
      * steam space is where the insurge superheat and the heater-driven pressure rate both live.
      * The module header declared "no wall metal" from #515 until now; #574 gave the ring's
      * PHANTOM pressurizer node a wall on the same rule, and #583 deleted it with the node.
      *
-     * `lumps: 2` by the same conduction-time rule Layer 1 states: this shell is 68.4 mm and its
-     * diffusion time `t²/α` is **459 s** against the reactor vessel's 1,275 s at 3 lumps. A
+     * `lumps: 2` by the same conduction-time rule Layer 1 states: this shell is 50.3 mm and its
+     * diffusion time `t²/α` is **248 s** against the reactor vessel's 684 s at 3 lumps. A
      * scram reaches its inner lump; a cooldown reaches all of it. */
     wall_LD: 5,
     wall_lumps: 2,                     /* through the thickness; WALL.bands gives the height */
@@ -700,7 +700,7 @@
   }
 
   /* THE WALL'S FILMS. Four textbook relations by name; no source found gives a pressurizer's own
-   * wall coefficients (UNVERIFIED for this vessel). The steel's own conduction, k/(t/4) = 2,100
+   * wall coefficients (UNVERIFIED for this vessel). The steel's own conduction, k/(t/4) = 3,200
    * W/m2K, is the larger resistance everywhere but on dry steel at low pressure, so the wetted
    * coefficients barely matter and the steam one does.
    *   natural convection  McAdams, turbulent vertical surface: Nu = 0.13 Ra^(1/3), which drops the
