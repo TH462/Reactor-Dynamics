@@ -1,0 +1,177 @@
+/* verify_sound.js — control room sound (ui/sound.js, the `sound` flag), rendered in an offline audio context.
+ *
+ * The snapshots come from the REAL plant (full stack, seed 4242), so a renamed instrument reddens this file; the
+ * cases the short ride does not reach are the same snapshot with one instrument changed. A sound is proved by
+ * SUBTRACTION: the same render with and without the event, and the difference has to be there after the event and
+ * be zero before it. Part 2 drives ui/shell.html: off is the default, off means no audio context, and nothing
+ * starts before the player's first click.
+ * Not checked: whether any of it is pleasant. That is the owner's ear.
+ * Run: node test/verify_sound.js */
+'use strict';
+var path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '..');
+require('./load_pwr2.js'); require('../layers/instructor_layer.js'); require('../layers/simulation_service.js');
+var RD = globalThis.RD, pass = 0, fail = 0;
+function ck(name, ok, detail) {
+  ok ? pass++ : fail++;
+  console.log((ok ? '\x1b[32mPASS' : '\x1b[31mFAIL') + '\x1b[0m  ' + name + (detail != null ? '   (' + detail + ')' : ''));
+}
+function db(x) { return x > 0 ? (20 * Math.log10(x)).toFixed(1) + ' dBFS' : 'silent'; }
+function slim(s) { return JSON.parse(JSON.stringify({ metadata: s.metadata, instruments: s.instruments, alarms: s.alarms, true_state: s.true_state })); }
+
+/* In the page. o.at: [{ t, s }] snapshots, held until the next; o.clicks. */
+async function renderIn(o) {
+  var SR = 22050, ctx = new OfflineAudioContext(1, Math.round(SR * o.dur), SR), y = new RD.Sound.Synth(ctx), k = 0, cur = null;
+  for (var n = 0; n * 0.1 < o.dur; n++) {
+    var t = n * 0.1;
+    while (k < o.at.length && o.at[k].t <= t + 1e-9) cur = o.at[k++].s;
+    if (cur) { cur.metadata.sim_time = o.simTime ? cur.metadata.sim_time : t; y.update(cur, t); }
+    (o.clicks || []).forEach(function (c) { if (Math.abs(c - t) < 0.05) y.click(t); });
+  }
+  var d = (await ctx.startRendering()).getChannelData(0);
+  window._r = window._r || {}; window._r[o.name] = d;
+  return { log: y.log };
+}
+function measureIn(o) {   // peak and rms of a window; `minus` subtracts another render; `hz` is one pitch's amplitude
+  var a = window._r[o.name], b = o.minus && window._r[o.minus], SR = 22050, i0 = Math.round(o.from * SR), i1 = Math.min(a.length, Math.round(o.to * SR)), p = 0, q = 0, re = 0, im = 0;
+  for (var i = i0; i < i1; i++) {
+    var v = a[i] - (b ? b[i] : 0); p = Math.max(p, Math.abs(v)); q += v * v;
+    if (o.hz) { re += v * Math.cos(2 * Math.PI * o.hz * i / SR); im += v * Math.sin(2 * Math.PI * o.hz * i / SR); }
+  }
+  return { peak: p, rms: Math.sqrt(q / (i1 - i0)), amp: 2 * Math.hypot(re, im) / (i1 - i0) };
+}
+
+(async function () {
+  // ---------------------------------------------------------------- the real plant
+  var svc = new RD.SimulationService({ seed: 4242 }); svc.selectPlant('pwr2', 'hot_full_power'); svc.running = true;
+  svc.handleCommand({ action: 'set_attention_stops', value: false });
+  var ride = [], t0 = null, base = null, acked = false, ACK = 22;
+  for (;;) {
+    svc.tick(); var s = svc.assembleSnapshot(); if (t0 === null) { t0 = s.metadata.sim_time; }
+    var t = s.metadata.sim_time - t0; if (t > 24.5) break;   // PZR PRESS LO, a new alarm, comes in at 24.9
+    if (!base) { base = slim(s); svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' }); }
+    if (!acked && t >= ACK) { acked = true; svc.handleCommand({ action: 'acknowledge_all_alarms' }); s = svc.assembleSnapshot(); }
+    ride.push({ t: t, s: slim(s) });
+  }
+  base.alarms.forEach(function (a) { a.state = 'clear'; });
+  function mod(f) { var c = JSON.parse(JSON.stringify(base)); f(c.instruments, c.metadata, c.alarms, c.true_state); return c; }
+  function alarm(p) { return function (i, m, al) { var a = al.filter(function (x) { return x.priority === p; })[0]; a.state = 'active_unacknowledged'; }; }
+  function off(i) { i.turbine_rpm = 0; i.rcs_flow = 0; i.rcp_running = false; }
+  var missing = ['turbine_rpm', 'rcs_flow', 'rcp_running', 'rcp_cavitating', 'porv_indicator', 'safety_relief_active', 'steam_dump_valve', 'adv_valve', 'rps_scrammed']
+    .filter(function (k) { return !(k in base.instruments); });
+  ck('every instrument the sounds read exists on the plant', !missing.length, missing.join(' ') || '9 of 9');
+
+  var browser = await require('playwright').chromium.launch({ headless: true });
+  var page = await (await browser.newContext()).newPage();
+  await page.goto('about:blank'); await page.addScriptTag({ path: path.join(ROOT, 'ui', 'sound.js') });
+  async function render(name, at, dur, extra) { return page.evaluate(renderIn, Object.assign({ name: name, at: at, dur: dur }, extra || {})); }
+  function measure(o) { return page.evaluate(measureIn, o); }
+  var codes = await page.evaluate(function () { return { L: RD.Sound.LEVEL, A: RD.Sound.ALARM, page: RD.Sound.state() }; });
+
+  // ---------------------------------------------------------------- each event makes a sound
+  await render('base', [{ t: 0, s: base }], 5);
+  var EV = {
+    'reactor trip': function (i) { i.rps_scrammed = true; },
+    'critical alarm': alarm('critical'), 'warning alarm': alarm('warning'), 'caution alarm': alarm('caution'),
+    'relief valve (PORV) indicated open': function (i) { i.porv_indicator = 'open'; },
+    'pressurizer safety valve': function (i) { i.safety_relief_active = true; },
+    'steam dump at 50 %': function (i) { i.steam_dump_valve = 50; },
+    'atmospheric dump at 50 %': function (i) { i.adv_valve = 50; },
+    'pump cavitation': function (i) { i.rcp_cavitating = true; },
+    'turbine stops': function (i) { i.turbine_rpm = 0; },
+    'coolant pumps stop': function (i) { i.rcp_running = false; i.rcs_flow = 0; },
+  };
+  for (var name in EV) {
+    await render(name, [{ t: 0, s: base }, { t: 2, s: mod(EV[name]) }], 5);
+    var before = await measure({ name: name, minus: 'base', from: 0, to: 1.95 }), after = await measure({ name: name, minus: 'base', from: 2, to: 4 });
+    ck(name + ' is heard, and nothing before it', before.peak < 1e-6 && after.rms > 0.004, db(after.rms));
+  }
+  await render('click', [{ t: 0, s: base }], 5, { clicks: [2] });
+  var c = await measure({ name: 'click', minus: 'base', from: 2, to: 2.03 });
+  ck('a board button clicks', c.peak > 0.02, 'peak ' + db(c.peak));
+
+  // ---------------------------------------------------------------- the instruments, never the hidden truth
+  await render('truth', [{ t: 0, s: base }, { t: 2, s: mod(function (i, m, a, tr) { tr.porv_open = true; tr.porv_position = 1; tr.scrammed = true; tr.rps_scrammed = true; tr.rcp_cavitating = true; tr.turbine_rpm = 0; }) }], 5);
+  ck('a hidden change the instruments do not show changes nothing', (await measure({ name: 'truth', minus: 'base', from: 0, to: 5 })).peak === 0);
+
+  // ---------------------------------------------------------------- pitch follows speed
+  await render('half', [{ t: 0, s: mod(function (i) { i.rcp_running = false; i.rcs_flow = 0; i.turbine_rpm = 900; }) }], 5);
+  await render('full', [{ t: 0, s: mod(function (i) { i.rcp_running = false; i.rcs_flow = 0; i.turbine_rpm = 1800; }) }], 5);
+  var h60 = await measure({ name: 'half', from: 3, to: 5, hz: 60 }), f60 = await measure({ name: 'full', from: 3, to: 5, hz: 60 }), f120 = await measure({ name: 'full', from: 3, to: 5, hz: 120 });
+  ck('the turbine is an octave lower at 900 rpm than at 1800', h60.amp > 0.002 && f120.amp > 0.005 && f60.amp < 0.001, [h60.amp, f60.amp, f120.amp].map(function (x) { return x.toFixed(4); }).join(' / '));
+
+  // ---------------------------------------------------------------- alarms: hold back, stop, repeat
+  var quiet = mod(off), crit = mod(function (i, m, a) { off(i); alarm('critical')(i, m, a); }), both = mod(function (i, m, a) { off(i); alarm('critical')(i, m, a); alarm('caution')(i, m, a); });
+  await render('ack', [{ t: 0, s: quiet }, { t: 1, s: crit }, { t: 1.5, s: quiet }], 8);
+  var on = await measure({ name: 'ack', from: 1, to: 1.5 }), gone = await measure({ name: 'ack', from: 1.6, to: 8 });
+  ck('acknowledge stops the tone, mid-burst', on.rms > 0.03 && gone.peak < 1e-4, db(on.rms) + ' then ' + db(gone.peak));
+  var alone = (await render('alone', [{ t: 0, s: quiet }, { t: 1, s: crit }], 10)).log, lg = (await render('held', [{ t: 0, s: quiet }, { t: 1, s: crit }, { t: 3, s: both }], 10)).log;
+  ck('a caution under a standing critical alarm adds nothing', lg.length >= 2 && JSON.stringify(lg) === JSON.stringify(alone), lg.length + ' bursts, ' + alone.length + ' without it');
+  lg = (await render('hour', [{ t: 0, s: crit }], 120)).log;
+  var gaps = lg.slice(1).map(function (e, i) { return e.t - lg[i].t; });
+  ck('an unanswered critical alarm repeats, then slows to a reminder', gaps[0] < 5 && gaps[gaps.length - 1] >= 19, lg.length + ' bursts in 2 min');
+
+  // ---------------------------------------------------------------- fast forward, pause, reset
+  function speed(x, f) { return mod(function (i, m, a) { if (f) f(i, m, a); m.time_acceleration = x; }); }
+  await render('ten', [{ t: 0, s: speed(10) }], 8); await render('sixty', [{ t: 0, s: base }, { t: 2, s: speed(60) }], 8);
+  await render('pause', [{ t: 0, s: base }, { t: 2, s: mod(function (i, m) { m.running = false; }) }], 8);
+  var ten = await measure({ name: 'ten', from: 6, to: 8 }), sixty = await measure({ name: 'sixty', from: 6, to: 8 }), paused = await measure({ name: 'pause', from: 6, to: 8 });
+  ck('steady sounds play at 10x and are gone at 60x', ten.rms > 0.005 && sixty.peak < 1e-4, db(ten.rms) + ' / ' + db(sixty.peak));
+  ck('a paused plant is quiet', paused.peak < 1e-4, db(paused.peak));
+  lg = (await render('warpalarm', [{ t: 0, s: speed(60) }, { t: 1, s: speed(60, alarm('critical')) }], 60)).log;
+  ck('at 60x an alarm sounds once', lg.length === 1, lg.length + ' burst in 59 s');
+  var reset = mod(function (i, m) { i.rps_scrammed = true; m.timeline_epoch = (m.timeline_epoch || 0) + 1; });
+  lg = (await render('reset', [{ t: 0, s: base }, { t: 2, s: reset }], 5)).log;
+  ck('loading a tripped plant is not a trip', !lg.some(function (e) { return e.what === 'trip'; }));
+
+  // ---------------------------------------------------------------- levels
+  var worst = mod(function (i, m, a) { i.rps_scrammed = true; i.porv_indicator = 'open'; i.steam_dump_valve = 100; i.rcp_cavitating = true; alarm('critical')(i, m, a); });
+  await render('worst', [{ t: 0, s: speed(1, alarm('warning')) }, { t: 0.5, s: worst }], 6, { clicks: [0.5, 1, 1.6, 2, 2.6] });
+  var w = await measure({ name: 'worst', from: 0, to: 6 }), sum = Object.keys(codes.L).reduce(function (a, k) { return a + codes.L[k]; }, 0);
+  ck('everything at once at full volume does not clip', w.peak < 0.95 && sum < 1, 'peak ' + db(w.peak) + ', levels sum to ' + sum.toFixed(2));
+  var steady = await measure({ name: 'base', from: 3, to: 5 }), burst = await measure({ name: 'critical alarm', minus: 'base', from: 2, to: 2.1 });
+  ck('steady running is at least 15 dB under a critical alarm', steady.rms > 0 && burst.rms / steady.rms > 5.6, db(steady.rms) + ' against ' + db(burst.rms));
+  var r = await render('ride', ride, 24.5, { simTime: true }), rp = await measure({ name: 'ride', from: 0, to: 24.5 });
+  var trips = r.log.filter(function (e) { return e.what === 'trip'; });
+  ck('a real loss of feedwater: one trip sound, alarms until acknowledge, none after', trips.length === 1 && r.log.some(function (e) { return e.what === 'alarm'; }) &&
+    !r.log.some(function (e) { return e.what === 'alarm' && e.t > ACK + 0.15; }) && rp.peak < 0.95, r.log.map(function (e) { return (e.hz || e.what) + '@' + e.t.toFixed(1); }).join(' ') + ', peak ' + db(rp.peak));
+
+  // ---------------------------------------------------------------- the page
+  async function shell(channelFlag, stored) {
+    var x = await browser.newContext({ viewport: { width: 1600, height: 1000 } }), p = await x.newPage();
+    await p.addInitScript(function (st) {
+      window._ctx = 0; var AC = window.AudioContext;
+      window.AudioContext = function () { window._ctx++; return new AC(); };
+      if (st && !localStorage.getItem('rd_sound')) localStorage.setItem('rd_sound', st);
+    }, stored);
+    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1' + channelFlag);
+    await p.waitForSelector('#mainMenuBtn'); await p.waitForTimeout(800);
+    if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
+    p.x = x; p.n = function () { return p.evaluate(function () { return { made: window._ctx, st: RD.Sound.state() }; }); };
+    return p;
+  }
+  var p = await shell('', null);
+  await p.click('#settingsBtn'); var a = await p.n();
+  ck('off by default, with the row in Settings and no audio context after clicks', a.made === 0 && a.st.on === false && await p.isVisible('#soundRow'));
+  await p.click('[data-sound="on"]'); await p.waitForTimeout(300); a = await p.n();
+  ck('the switch starts it and plays one tone', a.made === 1 && a.st.context === 'running' && a.st.log.length === 1, JSON.stringify(a.st.log.length));
+  await p.click('#settingsClose'); await p.waitForTimeout(500);
+  var calls = await p.evaluate(function () { var n = 0, f = RD.Sound.update; RD.Sound.update = function (s) { n++; return f(s); }; return new Promise(function (ok) { setTimeout(function () { ok(n); }, 2000); }); });
+  ck('the board feeds it every broadcast', calls >= 5, calls + ' in 2 s');
+  var clicked = await p.evaluate(function () { var n = RD.Sound.state().log.length; document.querySelector('.pwr-board-stage button').dispatchEvent(new MouseEvent('click', { bubbles: true })); return RD.Sound.state().log.slice(n); });
+  ck('a board button press clicks', clicked.some(function (e) { return e.what === 'click'; }));
+  await p.click('#settingsBtn'); await p.click('[data-sound="off"]'); a = await p.n();
+  ck('off closes the audio context', a.st.context === null && a.st.on === false); await p.x.close();
+
+  p = await shell('', '{"on":true,"vol":0.5}');
+  // shell() may have closed the opening menu with a click, so the claim is taken on a fresh load
+  await p.reload(); await p.waitForTimeout(1500); var early = await p.n();
+  await p.mouse.click(5, 5); await p.waitForTimeout(200); a = await p.n();
+  ck('left on from last time: silent until the first click', early.made === 0 && a.made === 1 && a.st.vol === 0.5, early.made + ' then ' + a.made); await p.x.close();
+
+  p = await shell('&flags=-sound', '{"on":true,"vol":0.5}');
+  await p.click('#settingsBtn'); a = await p.n();
+  ck('flag off: no row and no sound, whatever was stored', a.made === 0 && !(await p.isVisible('#soundRow')));
+  await browser.close();
+  console.log('\n' + pass + '/' + (pass + fail));
+  process.exit(fail ? 1 : 0);
+})().catch(function (e) { console.error(e); process.exit(2); });
