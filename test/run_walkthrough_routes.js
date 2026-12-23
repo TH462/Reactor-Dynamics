@@ -1309,7 +1309,7 @@ var MUTATIONS = [
       'cmd:set_load_target:4': { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 75 }, { action: 'rod_nudge', group_id: 'control', steps: 35, speed: 'normal' }] },
       'cmd:set_load_target:5': { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 90 }, { action: 'rod_nudge', group_id: 'control', steps: 25, speed: 'normal' }] },
       'cmd:set_load_target:6': { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 100 }, { action: 'rod_nudge', group_id: 'control', steps: 20, speed: 'normal' }] },
-      '#9': { policy: 'default' } } },
+      '#10': { policy: 'default' } } },
   /* `chain_step10_bank` RETIRED 2026-09-26 with raise-power step 10 (owner directive: xenon is a
    * different walkthrough). Its subject no longer exists. */
   /* LAYMAN PASS 5 (2026-09-25), S-1: the round trip. The mutation is on the COOLDOWN (step 16's
@@ -1457,7 +1457,7 @@ var MUTATIONS = [
   /* seed 42 -> 7, 2026-12-23-develop-t: with 15 and 30 MWe in two steps one tap a plant-minute no longer trips step 4; it strands step 10 on 4 of 8 seeds (2 3 6 7) and takes
    * 1338 to 1739 s in all. */
   { id: 'raise_pace_old', leg: 'pwr_raise_power', route: 'literal_pace', expect: 'must_complete', seed: 7,
-    why: 'raise power 4-9 with the pre-#963 set rule, "a plant-minute apart" and no "in one go": one tap a plant-minute trips the reactor in step 4',
+    why: 'raise power 4-9 with the pre-#963 set rule, "a plant-minute apart" and no "in one go": one tap a plant-minute never catches up, and the ride strands at step 10',
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { var o = e.ask || '';
       e.ask = o.replace(/[:,] (one tap per degree (?:off|short)), up to \d+ in one go, then wait a plant-minute/g, ', $1, a plant-minute apart'); if (e.ask !== o) n++; }); });
       if (n < 12) throw new Error('raise_pace_old: the set rule moved (' + n + ' rows)'); } },
@@ -1598,7 +1598,7 @@ var MUTATIONS = [
     why: 'raise-power 5 with its temperature row unlatched: Continue goes dark on a player who pauses 5 minutes on it',
     mutate: function (P) { var n = 0; [4, 5].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.cont && e.p === 'tavg_c' && e.latch) { delete e.latch; n++; } }); }); if (n !== 2) throw new Error('raise_pause_unlatched: ' + n); } },
   { id: 'raise_pause_7_unlatched', chain: 'pause_7', leg: 'pwr_raise_power', route: 'pause_7', expect: 'stays_lit',
-    why: 'raise-power 8 with its temperature row unlatched: Continue goes dark 146 to 168 s into a 5-minute pause',
+    why: 'raise-power 7 with its temperature row unlatched: Continue goes dark 146 to 168 s into a 5-minute pause',
     mutate: function (P) { var e = P.steps[6].accs.filter(function (x) { return x.cont && x.p === 'tavg_c' && x.latch; }); if (e.length !== 1) throw new Error('raise_pause_7_unlatched: ' + e.length); delete e[0].latch; } },
   /* seed 42 -> 123, 2026-12-23-develop-s: on the pressurizer that loses heat the water in step 7 peaks at 583.0 to 586.1 °F over 20 minutes and leaves the row's band on
    * 3 of 8 seeds: dark after 900 s (123), 975 s (5), 1020 s (2); 42 peaks at 584.7 and stays lit. */
@@ -3946,7 +3946,7 @@ function verdicts(r) {
     var cutP = [], cutOk = 0; (r.steps || []).forEach(function (st) { (st.cut || []).forEach(function (q) {
       /* ONE tap that did nothing is the case the card covers ("If a tap does nothing, wait a plant-minute and tap again"), on the step that says so only: MEASURED
        * step 10, seed 42 of 8, asked 1, got 0 near 102 %. A cut SET is still red, and so is a lone tap on a step without the sentence (raise_pull_at_100). */
-      if (st.tap_again && q.asked === 1 && q.got === 0) { cutOk++; return; }
+      if (st.tap_again && q.asked === 1 && q.got === 0 && !cutOk) { cutOk++; return; }   /* one a ride: with the stop lowered to 101 % there were 2, and it read green */
       cutP.push('step ' + st.n + ': asked ' + q.asked + ', got ' + q.got + ' at ' + q.p + ' %'); }); });
     if (r.typical) v.pulls = { ok: cutP.length === 0, name: 'no rod pull on the player route is cut short by the rod stop', note: cutP.join('; ') || 'none cut' + (cutOk ? ', ' + cutOk + ' single tap(s) the card says to repeat' : '') };
     if (res.end && res.end.tref_dev_F != null) { var edg = r.typical ? 4.0 : 5.04;

@@ -87,7 +87,7 @@ Note: At low power, a faster rate can empty the pressurizer.
 
 Suggested time warp: 10×.
 
-Note: ΔREF is how far AVG COOLANT TEMPERATURE is from its target. After the startup it reads about −9 °F. Leave the rods alone: the falling boron warms the water in about 5 plant-minutes.
+Note: ΔREF is how far AVG COOLANT TEMPERATURE is from its target. After the startup it reads about −9 °F. If it is below −1.5, leave the rods alone: the falling boron warms the water in about 5 plant-minutes. If IR HIGH FLUX or PR HIGH (LOW SETPT) stops reading BLOCKED on TRIP BLOCKS, block it again once REACTOR POWER is above 8 %.
 
 ()4c. Set LOAD to 15 MW.
 
