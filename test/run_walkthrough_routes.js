@@ -970,7 +970,7 @@ var ROUTES = {
    * attention stops off; that player hid step 6's wait to +23 degF and step 7's dropped clock. This one reads each row for `read` s of real time (twice
    * that on a step's first row), answers a reading `react` s late, and keeps the player's own attention stops ON. `reader_slow`: sets 90 plant-s apart.
    * `pause_4` to `pause_7`: 5 plant-minutes on a lit Continue (the card's clock there is 1x); it must stay lit (`flash`). `pause_7` waits 20: unlatched it
-   * stayed lit for 5 on 8 of 8 rides and went dark at 881 s from the menu (seed 42). `pause_6` is red unlatched only on the startup's plant at 5 minutes. */
+   * stayed lit for 5 on 8 of 8 rides and goes dark at 900 s from the menu (seed 123). `pause_6` is red unlatched only on the startup's plant at 5 minutes. */
   var RD8 = { read: 8, react: 3 }, sl = {}; Object.keys(R.steps).forEach(function (k) { sl[k] = Object.assign({}, R.steps[k], { dwell: 90 }); });
   R.mistakes.push({ id: 'reader', kind: 'reads', at: 'cmd:set_load_target:1', must_complete: true, reader: RD8, forbid: ['tavg_dev_high'], set: {} },
     { id: 'reader_slow', kind: 'reads', at: 'cmd:set_load_target:1', must_complete: true, reader: RD8, set: { dwell: 90 }, override: sl },
@@ -987,7 +987,6 @@ var CHAIN = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 
  * straight from the climb to the rampdown, the card's other button. */
 var CHAINS = { chain: CHAIN, hold: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power'],
   /* the climb two plant-hours late (its dawdle_8): the rods near 619, the boron target lowered; only the hold is graded here */
-  up: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'],   /* the climb on the plant the startup hands over, for injections only (raise_4_sgph_unnamed) */
   reader: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'], reader_slow: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'],   /* the reading player climbs on the startup's plant */
   pause_4: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'], pause_6: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'],
   climb: ['pwr_raise_power', 'pwr_lower_power'],   /* the rampdown straight from the climb, ending there: its ride after completion (`after_s`) */
@@ -1160,8 +1159,10 @@ var MUTATIONS = [
    * and 26 (+338 s), unlit on the 33 others swept (1 2 3 5 11 13 42 99 123 4242, 20-44). Spares, found by the critic: 4, 15, 16. */
   /* RE-POINTED 2026-12-23-develop-r, typical seed 23 -> the startup chain, seed 5: on the climb band the menu plant peaks near +10 degF and lights it on 0 of
    * 26 seeds; the chained plant reaches +15 to +17 degF and lights it on 5 and 99 of 8 (42 7 1 2 3 5 123 99). */
-  { id: 'raise_4_sgph_unnamed', chain: 'up', leg: 'pwr_raise_power', route: 'chain', expect: 'named_alarms', seed: 5,
-    why: 'raise power 4 without its SG PRESS HI clause -- Steam Generator Pressure High lights unnamed on the startup chain at seed 5',
+  /* RE-POINTED 2026-12-23-develop-s, seed 5 of the instant player's chain -> the reading player's chain, seed 42: on the pressurizer that loses heat the instant player
+   * lights it on 1 of 25 seeds (4), the reading player on 42 and 123 of 8 (42 7 1 123 5 99 2 3). `named_alarms` grades that route since. Chain `up` went with it. */
+  { id: 'raise_4_sgph_unnamed', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'named_alarms',
+    why: 'raise power 4 without its SG PRESS HI clause -- Steam Generator Pressure High lights unnamed on the reading player after the startup',
     mutate: function (P) { var n = 0; P.steps[3].accs.forEach(function (e) { if (/Steam Generator Pressure High/.test(e.note || '')) { e.note = e.note.replace('Steam Generator Pressure High', 'Another'); n++; } });
       if (n !== 1) throw new Error('raise_4_sgph_unnamed: sentence not found'); } },
   /* 2026-12-21 near-miss sweep: lower power 3's Pressurizer Pressure Low sentence. MEASURED first lit in step 3 on climb seeds 7, 1, 13
@@ -1451,7 +1452,9 @@ var MUTATIONS = [
       if (n < 12) throw new Error('raise_pace_old: the set rule moved (' + n + ' rows)'); } },
   /* The cap's work, re-aimed 2026-12-23-develop-r. On cold_late_5 it no longer decides anything (6 paired runs: same end with and without). On the reading
    * player after the startup it does: MEASURED seed 42, step 4 takes 154 s capped at 8 and 214 s uncapped, with the pressurizer heaters shed. */
-  { id: 'raise_set_uncapped', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'real_s',
+  /* seed 42 -> 14, 2026-12-23-develop-s: on the pressurizer that loses heat the uncapped set runs step 4 past 180 s on 4 of 18 seeds (99, 11, 13, 14: 211 to 219 s; the
+   * other 14: 137 to 149). Capped, the same four take 151 to 152 s. */
+  { id: 'raise_set_uncapped', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'real_s', seed: 14,
     why: 'raise-power 4-9 with "up to 8" cut from the set rule: one big set overshoots, and step 4 runs past 180 s',
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (/, up to 8 in one go/.test(e.ask || '')) { e.ask = e.ask.replace(', up to 8 in one go', ' in one go'); n++; } }); });
       if (n < 10) throw new Error('raise_set_uncapped: the set rule moved (' + n + ' rows)'); } },
@@ -1569,7 +1572,9 @@ var MUTATIONS = [
     why: 'raise-power 6a without its overtaken: the reading player waits for the boron while the water warms',
     mutate: function (P) { var e = P.steps[5].accs[0]; if (!e.overtaken) throw new Error('raise_6a_waits: no overtaken on 6a'); delete e.overtaken;
       e.ask = 'Wait for BORON CHEM to read 885 ppm or below. The dilution warms the water. Whenever ΔREF reads above +5.0 °F, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.'; } },
-  { id: 'raise_7_alarm_drops', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'clock_kept',
+  /* seed 42 -> 5, 2026-12-23-develop-s: seed 42 no longer lights the alarm in step 7, and the injection read red only on step 9's undeclared Pressurizer Pressure Low.
+   * It lights in step 7 on 5 of 8 chained reading rides (7 1 5 123 99; not 42 2 3). */
+  { id: 'raise_7_alarm_drops', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'clock_kept', seed: 5,
     why: 'raise-power 7 without heatup_rate_high in expect_alarms: the alarm drops the clock to 1x in step 7',
     mutate: function (P) { var x = P.steps[6].expect_alarms, q = x.indexOf('heatup_rate_high'); if (q < 0) throw new Error('raise_7_alarm_drops: not declared'); x.splice(q, 1); } },
   { id: 'raise_pause_unlatched', chain: 'pause_4', leg: 'pwr_raise_power', route: 'pause_4', expect: 'stays_lit',
@@ -1578,8 +1583,10 @@ var MUTATIONS = [
   { id: 'raise_pause_6_unlatched', chain: 'pause_6', leg: 'pwr_raise_power', route: 'pause_6', expect: 'stays_lit',
     why: 'raise-power 6 with its temperature row unlatched: Continue goes dark 146 to 168 s into a 5-minute pause',
     mutate: function (P) { var e = P.steps[5].accs.filter(function (x) { return x.cont && x.p === 'tavg_c' && x.latch; }); if (e.length !== 1) throw new Error('raise_pause_6_unlatched: ' + e.length); delete e[0].latch; } },
-  { id: 'raise_pause_7_unlatched', leg: 'pwr_raise_power', route: 'pause_7', expect: 'stays_lit',
-    why: 'raise-power 7 with its temperature row unlatched: Continue goes dark 881 s into a 20-minute pause',
+  /* seed 42 -> 123, 2026-12-23-develop-s: on the pressurizer that loses heat the water in step 7 peaks at 583.0 to 586.1 °F over 20 minutes and leaves the row's band on
+   * 3 of 8 seeds: dark after 900 s (123), 975 s (5), 1020 s (2); 42 peaks at 584.7 and stays lit. */
+  { id: 'raise_pause_7_unlatched', leg: 'pwr_raise_power', route: 'pause_7', expect: 'stays_lit', seed: 123,
+    why: 'raise-power 7 with its temperature row unlatched: Continue goes dark 900 s into a 20-minute pause',
     mutate: function (P) { var e = P.steps[6].accs.filter(function (x) { return x.cont && x.p === 'tavg_c' && x.latch; }); if (e.length !== 1) throw new Error('raise_pause_7_unlatched: ' + e.length); delete e[0].latch; } },
   { id: 'raise_dref_band_wide', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_hold',
     why: 'raise-power band rows graded at +/-20 degF while the card prints -1.5 to +5.0: a mistake route ticks them off-band',
@@ -3311,7 +3318,7 @@ function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 
  * Only pwr_cooldown splits routes from mutations; every other leg's mutations stay with its
  * routes (its own group), which is why the length check below is scoped to that one leg. */
 function groupOf(j) {
-  if (/^chain:(up|reader|pause)/.test(j)) return 'raise_chains';
+  if (/^chain:(reader|pause)/.test(j)) return 'raise_chains';
   if (j.indexOf('chain:down') === 0) return 'pwr_cooldown';   // 16 s, and part C is the full one: with the cooldown's own routes (part E)
   if (j.indexOf('chain:') === 0) return 'chain';
   var leg = j.split(':')[0];
@@ -3374,6 +3381,30 @@ function paceTaps(ask, off, spec) {
   var cm = /up to (\d+) in one go/.exec(ask || '');
   if (spec.literal_pace && !/in one go/.test(ask || '')) return 1;
   return Math.min(spec.dcap || +process.env.WR_DCAP || (cm ? +cm[1] : 99), Math.max(1, Math.round(Math.abs(off) * (spec.dgain || +process.env.WR_DGAIN || 1))));
+}
+/* `named_alarms`: see the comment at its typical-route call. A function since 2026-12-23 (lane/raise4), so raise power's reading player is graded on it too. */
+function namedAlarms(r) {
+  var nmS = (r.steps || []).filter(function (st) { return st.named; }), nmBad = [], nmCaut = 0;
+  nmS.forEach(function (st) {
+    var rw = st.raised_wc || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; });
+    if (!st.named_hedged) (st.named_req || st.named).forEach(function (id) { if (ra.indexOf(id) < 0 && (st.standing || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' names ' + id + ', never lit in the step'); });
+    rw.forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' raises ' + id + ', not named'); });
+    if (!st.named_hedged) (st.standing_wc || []).forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' opens with ' + id + ' lit, not named'); });
+  });
+  /* NEWLY-LIT CAUTIONS ARE NAMED TOO (2026-12-21, layman: heat-up 9's Accumulators Still Lined Up lit unnamed on a step with no
+   * "expected" note, and the gate above only graded warning/critical on steps that had one). On the OPERATING legs every caution a
+   * step newly lights on the typical route must be named in that step's "expected" note (a hedged "can light" note is enough);
+   * a step with no expected note does not pass by silence -- its caution is unnamed. Lit-since cautions (standing at entry) are
+   * not graded: the step that lit them named them. An incident leg would be excluded: there the alarms are the
+   * lesson and the card reads them out beat by beat. Typical routes only: a mistake route's caution is the slip's own
+   * consequence (measured at build: see BASELINES' note). INJECTION heatup_9_caution_unnamed (was heatup_10_caution_unnamed until 2026-12-21-develop-e). */
+  if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) (r.steps || []).forEach(function (st) {
+    (st.raised_caut || []).forEach(function (id) { nmCaut++;
+      if ((st.named || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' newly lights caution ' + id + ' at +' + (st.caut_at || {})[id] + ' s, ' + (st.named ? 'not named' : 'no "expected" note names it')); });
+  });
+  return nmS.length || nmCaut ? { ok: nmBad.length === 0,
+    name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises (or, for a "lit since" note, opens with) no warning or critical it does not name, and on an operating leg newly lights no caution it does not name',
+    note: nmBad.length ? nmBad.join('; ') : nmS.map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') + (nmCaut ? ' | cautions graded ' + nmCaut : '') } : null;
 }
 function stepPeakOver(st) { return st.peak_max != null && st.thi != null && st.thi > st.peak_max; }
 function plotBandOk(pp, critL, critX) {
@@ -3504,27 +3535,7 @@ function verdicts(r) {
     /* A NOTE'S "EXPECTED ALARMS" ARE A MEASUREMENT (2026-12-17, layman #952 S-1; see `named` at step entry). Two halves on the
      * typical route: every alarm the note names is lit during that step (standing at entry or raised in it), and every warning or critical the step raises is
      * named. Only steps whose note names an alarm and says "expected" are graded; a hedged note only on the second half. INJECTION heatup_8e_stale_alarms. */
-    var nmS = (r.steps || []).filter(function (st) { return st.named; }), nmBad = [], nmCaut = 0;
-    nmS.forEach(function (st) {
-      var rw = st.raised_wc || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; });
-      if (!st.named_hedged) (st.named_req || st.named).forEach(function (id) { if (ra.indexOf(id) < 0 && (st.standing || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' names ' + id + ', never lit in the step'); });
-      rw.forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' raises ' + id + ', not named'); });
-      if (!st.named_hedged) (st.standing_wc || []).forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' opens with ' + id + ' lit, not named'); });
-    });
-    /* NEWLY-LIT CAUTIONS ARE NAMED TOO (2026-12-21, layman: heat-up 9's Accumulators Still Lined Up lit unnamed on a step with no
-     * "expected" note, and the gate above only graded warning/critical on steps that had one). On the OPERATING legs every caution a
-     * step newly lights on the typical route must be named in that step's "expected" note (a hedged "can light" note is enough);
-     * a step with no expected note does not pass by silence -- its caution is unnamed. Lit-since cautions (standing at entry) are
-     * not graded: the step that lit them named them. An incident leg would be excluded: there the alarms are the
-     * lesson and the card reads them out beat by beat. Typical routes only: a mistake route's caution is the slip's own
-     * consequence (measured at build: see BASELINES' note). INJECTION heatup_9_caution_unnamed (was heatup_10_caution_unnamed until 2026-12-21-develop-e). */
-    if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) (r.steps || []).forEach(function (st) {
-      (st.raised_caut || []).forEach(function (id) { nmCaut++;
-        if ((st.named || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' newly lights caution ' + id + ' at +' + (st.caut_at || {})[id] + ' s, ' + (st.named ? 'not named' : 'no "expected" note names it')); });
-    });
-    if (nmS.length || nmCaut) v.named_alarms = { ok: nmBad.length === 0,
-      name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises (or, for a "lit since" note, opens with) no warning or critical it does not name, and on an operating leg newly lights no caution it does not name',
-      note: nmBad.length ? nmBad.join('; ') : nmS.map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') + (nmCaut ? ' | cautions graded ' + nmCaut : '') };
+    var nmV = namedAlarms(r); if (nmV) v.named_alarms = nmV;
     /* A STEP WITH NO "EXPECTED" NOTE RAISES NO WARNING OR CRITICAL EITHER (2026-12-21-develop-g). `named_alarms` above grades a raised
      * warning/critical only on a step whose note names an alarm as expected (51 of the 67 operating-leg steps carry none), so a
      * no-note step could light one unnamed and the gate stayed silent. On the OPERATING legs (CAUT_LEGS, the same set as the caution
@@ -3891,6 +3902,9 @@ function verdicts(r) {
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var dcB = [];
     (r.steps || []).forEach(function (st) { (st.raised_wc || []).forEach(function (id) { if ((st.expects || []).indexOf(id) < 0) dcB.push('step ' + st.n + ' ' + id); }); });
     v.clock_kept = { ok: (r.steps || []).length > 0 && dcB.length === 0, name: 'no step raises a warning or critical its expect_alarms does not declare (it would drop the clock)', note: dcB.join('; ') || 'none' }; }
+  /* and NAMED in the step's note, cautions included (2026-12-23, lane/raise4): the instant player never lit Pressurizer Pressure Low in steps 8 and 9 or, on this
+   * plant, Steam Generator Pressure High in step 4; the reading player after the startup does. INJECTION raise_4_sgph_unnamed. */
+  if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var nmR = namedAlarms(r); if (nmR) v.named_alarms = nmR; }
   /* step 6 on the reading player: MEASURED peak +6 to +9 degF at 4 to 15 s a row, +12 to +17 with 6a's overtaken gone (6 s a row and up) */
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var pk6 = ((r.steps || []).filter(function (st) { return st.n === 6; })[0] || {}).dref_max;
     v.dref_peak = { ok: pk6 != null && pk6 <= 13, name: 'step 6 never lets ΔREF pass +13 °F while the player reads', note: 'peak ' + f(pk6) + ' °F' }; }

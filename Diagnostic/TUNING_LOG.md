@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-s (lane/raise4: raise power on the pressurizer that loses heat)
+
+- **Step 9's Pressurizer Pressure Low is the plant, not a fault of the rework.** The last 5 MWe cools the water 585 -> 580 °F (307 -> 304 °C) with pressure still recovering from step 6. MEASURED, same harness and seeds, tree 2f10c87b (before lane/phys) against this one, reading player after the startup:
+  step 6 low 1892–1937 psia before (seeds 42 7 1 123 5), 1906–1950 now; step 9 low 2180–2198 before, 2150–2176 now; alarm line 2149.5; low-pressure trip 1800. All 157.8 kW of heaters are on from 45 MWe to full load on both. The heat loss (16.7 kW, develop-d) slows the last of the recovery by 20 to 30 psi.
+  It lights in step 9 on 3 of 14 chained reading rides (seeds 42, 13, 14), 0 of 25 instant ones, and from the menu 1 of 8 (slow reader, seed 42); in step 8 on 7 of the 14. Lowest reading anywhere 1876 psia (step 6, slow reader, seed 42).
+- **Undeclared, it dropped the clock to 1×:** step 9 took 274 s (chain) and 284 s (menu, slow reader). Declared: 65 and 63 s. Whole leg at the card's speeds, reading player, seed 42: 531 s from the menu, 570 s after the startup (546–574 over 11 seeds).
+- **Three injections went blind because the plant moved off a threshold, one seed each.** `raise_4_sgph_unnamed`: the instant player lights the alarm on 1 of 25 chained seeds (4) now; it rides the reading player, and `named_alarms` grades that route.
+  `raise_set_uncapped`: 4 of 18 seeds pass 180 s (99 11 13 14, 211–219 s, against 151–152 capped); seed 14. `raise_pause_7_unlatched`: dark on 3 of 8 (123 at 900 s, 5 at 975, 2 at 1020); seed 123. No injection retired.
+  A fourth was hollow: `raise_7_alarm_drops` read red on step 9's undeclared alarm, not on step 7. Declaring that one exposed it; it rides seed 5 now (step 7 lights Heatup Rate High on 5 of 8 chained reading rides).
+- **Stale manual claim dropped:** Ch 04 said that skipping the 885 ppm wait pins the rods by 90 MWe. 6a passes on ΔREF since develop-r and the bank still ends at 596–601.
+
 ## Session log — 2026-12-23-develop-r (lane/raise4: raise power step 4 in real time)
 
 - **Why few finished.** Usage: 74 % finished this walkthrough on 1.8.0 to 1.10.2 (84 of 114) and 3 of 17 on 1.11.x; the step-4 median went from 144–205 s to 850 s (4 readings, 1.11.2). Given to this lane, not re-queried.
