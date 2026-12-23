@@ -553,8 +553,8 @@
       'Letdown out of service — no flow through the orifices.',
       'The lineup for raising level quickly, and the automatic response to a low pressurizer level ' +
       '(17 %), which isolates letdown to protect inventory. When that cut is standing, OPEN goes ' +
-      'dark — the valves are shut whatever you last selected — SHUT lights amber ' +
-      'to say the plant did it rather than you, and the status word reads ISOLATED. Press OPEN ' +
+      'dark — the valves are shut whatever you last selected — SHUT lights white ' +
+      'because shut is right at a low level, and the status word reads ISOLATED: the plant did it, not you. Press OPEN ' +
       'to line letdown back up once level is above 20 %.', CI, '7.3'),
     imrmtimyxef: e('OPEN (letdown)',
       'Letdown in service — coolant leaves the primary through the orifices.',
@@ -629,7 +629,7 @@
     imrle1mc0lk: e('AUTO (Emergency Core Cooling System (ECCS))',
       'Puts the injection pumps in AUTO: a safety injection signal starts them.',
       'START and STOP take the pumps to MAN, where a signal leaves them as you set them. AUTO is the normal lineup. ' +
-      'It flashes amber while safety injection is actuated. After a reset no signal can start the pumps until the ' +
+      'It flashes orange while safety injection is actuated. After a reset no signal can start the pumps until the ' +
       'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and MODE reads BLOCKED.', CI, '11.0'),
     ims3vqox0fc: e('Emergency Core Cooling System (ECCS) Indications',
       'Injection flow, pump discharge pressure, and which alignment the train is in.',
@@ -801,9 +801,9 @@
       'residual heat removal cross-connect with both orifices out. SHUT means no flow and nothing ' +
       'holding it shut but your own lineup. ISOLATED is the one to know: pressurizer level reached ' +
       'the 17 % low-level cut, the plant shut letdown to stop the drain, and it also shed the ' +
-      'pressurizer heaters. While that stands the four lineup lamps are dark — the valves are shut ' +
-      'whatever you last selected — and CLOSE lights amber to say the plant did it. Press any ' +
-      'orifice to line back up once level is above 20 %.', CI, '7.3'),
+      'pressurizer heaters. While that stands OPEN goes dark and SHUT lights white, because shut is ' +
+      'right at a low level. Press ' +
+      'OPEN to line back up once level is above 20 %.', CI, '7.3'),
     // (A `bdRodStatus` entry stood here for the #306 rod status word, removed 2026-08-03 as
     // redundant against the IN-OUT lamps. This file is a THIRD independent copy of the
     // board's meaning — an orphan entry here describes an item nobody can click, which is
@@ -1031,9 +1031,9 @@
       'Picks the dump mode when pressed: STM PRESS with the turbine tripped, TAVG with it on line.',
       'STM PRESS holds Steam Generator (SG) pressure at the dump setpoint; in TAVG the dump stays shut ' +
       'unless a load cut of more than 10 % armed it, or the turbine trips. The status line shows which. ' +
-      'Green is normal. It turns AMBER when the dump is not in its normal mode: after a turbine trip (the ' +
-      'trip controller takes over by itself), in STM PRESS once the turbine is on line, or while ARMED. ' +
-      'Press the amber AUTO to return it to normal: STM PRESS with the turbine tripped, TAVG with it on line. ' +
+      'Green means it is doing its job, and that includes holding temperature after a turbine trip. It turns ' +
+      'YELLOW with the turbine on line in STM PRESS, or while ARMED with the dump shut: press it to go back to TAVG. ' +
+      'It is also yellow when the condenser is lost, because the dump cannot open; a press does not fix that. ' +
       'It is also the reset: a load cut of more than 10 % arms the dump, the status reads ARMED, and it ' +
       'stays armed until you press AUTO; wait about 3 minutes after the cut, or the press does nothing. ' +
       'Insert rods first: reset with the coolant still hot and the dump ' +
@@ -1252,7 +1252,8 @@
     imsgt8to27x: 'imsgupfprkp',         // its surround
     imsgurhunn9: 'imrsgch20pv',         // "PORV" caption beside the relief-line temperature
     bdSafetyLbl: 'bdSafetyStatus',      // "SAFETY" caption of the safety status word
-    bdCtmtLbl: 'bdCtmtPress',           // "CTMT" caption of the containment pressure (#100)
+    bdCtmtLbl: 'bdCtmtPress', bdCtmtCard: 'bdCtmtPress',   // the CONTAINMENT card is its one reading (#100)
+    bdTrefLbl: 'bdTrefDev',             // "ΔREF" caption over the reading (#818)
     bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
     bdWaterTempLbl: 'ims3v42jghn',     // "WATER TEMP" caption over the condenser water temperature box
     bdLoadRateLbl: 'bdLoadRate',        // "RATE" caption of the turbine card's RATE box (#959)

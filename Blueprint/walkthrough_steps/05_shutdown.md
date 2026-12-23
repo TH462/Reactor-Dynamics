@@ -60,7 +60,7 @@ The trip stopped the generator, but LOAD still holds the 10 to 15 MWe it had. At
 
 *With the turbine stopped, the decay heat leaves through the steam dump.*
 
-()3a. Press AUTO on the STEAM DUMP card (amber or dark): it turns green, and the status word at its top right changes from TAVG to STM PRESS.
+()3a. Press AUTO on the STEAM DUMP card, even if it is already green: the status word at its top right changes from TAVG to STM PRESS.
 
 Suggested time warp: 1×.
 

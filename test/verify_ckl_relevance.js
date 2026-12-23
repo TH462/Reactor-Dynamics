@@ -431,14 +431,15 @@ function readMenu(page) {
     await startFreePlay(page);
     await page.waitForTimeout(2400);
     var band = await page.evaluate(function () {
+      /* RE-DERIVED 2026-12-22 (the control cards): the tile's corner is the box's corner now and its range line hangs above
+       * it as the tile's own child, so the band outside the frame IS that line. Same fault, same press. INJECTION: the tile's
+       * own pointerdown handler (pwr_board.js buildNumber) returned early -> red, keystrokes lost. */
       var hit = null;
-      [].forEach.call(document.querySelectorAll('.bd-num-frame'), function (f) {
-        if (hit) return;
-        var tile = f.closest('.bd-tile') || f.parentElement;
-        var fb = f.getBoundingClientRect(), tb = tile.getBoundingClientRect();
-        var top = fb.top - tb.top, bot = tb.bottom - fb.bottom;
-        if (top > 6) hit = { x: Math.round(tb.left + tb.width / 2), y: Math.round(tb.top + top / 2), px: Math.round(top) };
-        else if (bot > 6) hit = { x: Math.round(tb.left + tb.width / 2), y: Math.round(fb.bottom + bot / 2), px: Math.round(bot) };
+      [].forEach.call(document.querySelectorAll('.bd-num-hint, .bd-num-cap'), function (h) {
+        var tile = h.closest('.bd-tile'), i = tile && tile.querySelector('input'), r = h.getBoundingClientRect();
+        if (hit || !i || i.disabled || i.readOnly || r.width < 4 || getComputedStyle(h).visibility === 'hidden') return;
+        var x = r.left + r.width / 2, y = r.top + r.height / 2, f = tile.querySelector('.bd-num-frame').getBoundingClientRect();
+        if (y < f.top && h.contains(document.elementFromPoint(x, y))) hit = { x: x, y: y, px: Math.round(f.top - r.top) };
       });
       return hit;
     });
