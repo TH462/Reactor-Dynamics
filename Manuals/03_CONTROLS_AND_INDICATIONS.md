@@ -356,41 +356,36 @@ failed.
 |------|--------|
 | **AUTO** | Spray when pressure above setpoint band |
 | **Manual open / %** | Condenses steam — **lowers** pressure |
-| **Requires** | Nothing on this simulator — see the note |
+| **Requires** | A running Reactor Coolant Pump (RCP); or, in MANUAL, charging flow |
 
-**DECLARED DEPARTURE — spray keeps working with the Reactor Coolant Pumps (RCPs) stopped.**
-On a real unit the spray line is driven by the pumps' own differential head, so a loss of
-offsite power takes normal spray away and the operator depressurizes with the Power Operated
-Relief Valve (PORV) instead. A real unit answers that with **auxiliary spray** from the
-charging pumps. This departure was declared because the board had no auxiliary spray control,
-so the one spray control was left working without the pumps, standing in for it.
+**One control, two sources of water.** With the RCP running, spray water comes from the cold leg. With the RCP stopped, MANUAL sends the spray water from the **charging pumps** instead, as a real plant's auxiliary spray does. The percentage you set is then the share of the charging flow that goes to the spray instead of the cold leg. The change follows the pump's speed as it slows, so there is no jump.
 
-**The engine models auxiliary spray, but it has no board control** — one was added 2026-08-30
-and removed the next day by owner direction, so on the board this departure is once again the
-only pump-less way down in pressure. The capability remains in the model for scenarios and the
-instructor. Retiring the departure — making normal spray lose its head with the pumps off,
-which is what the real plant does — is filed and will be its own change.
+- **It is weaker.** At normal charging, 100 % reads about 12 % on PZR SPRAY. More CHARGING makes it stronger.
+- **AUTO does not use the charging pumps**, on this plant or a real one. With the RCP stopped, press MANUAL.
+- **No charging flow, no spray.** That includes a station blackout, and level control turning charging down to zero. Your setting stays where you left it.
+- The water is warmed by the letdown flow. With letdown isolated it arrives cold.
 
-The stand-in's old "conservative direction" note is **withdrawn**: it claimed about **half** the
-condensing duty of real auxiliary spray, and this plant measures the opposite. From Hot Standby
-at 2235 psi (15.41 MPa) with every RCP secured, 600 s at 100 %:
+When spray is asked for and cannot flow, PZR SPRAY shows the reason instead of a number:
 
-| lever | pressure after 600 s |
+| PZR SPRAY reads | Meaning |
 |---|---|
-| normal spray | **1270 psi (8.76 MPa)** |
-| auxiliary spray | **1367 psi (9.425 MPa)** |
-| neither | 2204 psi (15.20 MPa) |
+| **NO CHG FLOW** | The RCP is stopped and no charging water is flowing |
+| **MANUAL ONLY** | The RCP is stopped and spray is in AUTO |
+| **PZR FULL** | The pressurizer has no steam left to condense |
 
-The stand-in is the **stronger** lever here, not the weaker one.
+From Hot Standby at 2235 psi (15.41 MPa), heaters off, spray at 100 % for 600 s:
 
-**In both cold modes the spray boots in hand and SHUT**, for two reasons: it is where PWR-N12 leaves it, and with every RCP secured — which they are at
-Mode 4 as well as Mode 5 — a real spray valve has no head behind it. On this board the departure above means the lever would still act —
-which is exactly why leaving it in AUTO on a cold plant was wrong, not harmless. It goes back to
-AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
+| Case | Pressure after 600 s |
+|---|---|
+| RCP running | 1304 psi (8.99 MPa) |
+| RCP stopped, charging in AUTO | **1892 psi (13.045 MPa)** |
+| RCP stopped, no spray | 2203 psi (15.19 MPa) |
+
+**In both cold modes the spray starts in MANUAL and shut**, which is where PWR-N12 leaves it. It goes back to AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 
 **Use to LOWER pressure** carefully. Return to AUTO when on target.
 
-**CAUTION:** Spray stuck open (failure) depressurizes continuously — isolate cause, heat if needed, trip if required.
+**CAUTION:** A spray valve stuck open lowers pressure for as long as the RCP runs. Stopping the RCP stops that flow.
 
 ### 5.4 PZR Level
 

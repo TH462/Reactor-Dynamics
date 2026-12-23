@@ -746,44 +746,36 @@ function runSuite(SH, rec, quiet, only) {
        (100 * IN2.DRIFT_SPAN_PER_MIN) + ' % of span a minute, x' + IN2.NOISY_MULT);
   })();
 
-  /* ---- 1d3c. AUXILIARY SPRAY HAS A DOOR (#563 item 2) ----------------------------------------
-   * Built at stage 2c, gated in run_pwr2_pressurizer, mutation-tested — and in NONE of MAPPED,
-   * REHOMED or REFUSED, so the partition this file asserts was satisfied by an action that did
-   * not exist rather than by one that worked. That is the hole a new capability falls through:
-   * the partition is checked against the RETIRED engine's action list, and the retired engine
-   * never had auxiliary spray.
-   *
-   * THE EFFECT, NOT THE WRITE, and it takes a real ride: the claim is depressurization
-   * authority with the reactor coolant pumps secured, which is the Mode 4 cooldown regime. */
+  /* ---- 1d3c. SPRAY WITH THE COOLANT PUMP STOPPED (#973), by the player's own control ----------- */
   (function () {
-    function ride(pct) {
+    function ride(cmds, secs) {
       var e = new SH.PWR2Engine({ initial_state: 'hot_zero_power' });
       e.applyCommand({ action: 'set_rcp', running: false });
-      if (pct !== null) e.applyCommand({ action: 'set_aux_spray', pct: pct });
-      for (var i = 0; i < 30000; i++) e.step(0.02);          /* 600 s */
+      e.applyCommand({ action: 'set_heater', mode: 'manual', pct: 0 });
+      cmds.forEach(function (c) { e.applyCommand(c); });
+      for (var i = 0; i < secs * 50; i++) e.step(0.02);
       return e;
     }
-    var eOff = ride(null), eOn = ride(100);
-    var pOff = eOff.eng.sys.P * 145.038, pOn = eOn.eng.sys.P * 145.038;
-    ck('set_aux_spray is a REAL door: 100 % with every reactor coolant pump secured takes the ' +
-       'plant down ~890 psi in 600 s where the shut leg holds — the normal spray draws its ' +
-       'motive head from the loop, so this is the only way down that does not lift the PORV',
-       pOff - pOn > 700 && pOn < 1600,
-       'shut ' + pOff.toFixed(0) + ' psia vs aux ' + pOn.toFixed(0) + ' psia (' +
-       (pOff - pOn).toFixed(0) + ' psi)');
-
-    /* the READBACK, because the board's own box reads this field and a demand the plant does
-     * not publish is a box that snaps back to zero under the player's fingers */
-    var eR = new SH.PWR2Engine({ initial_state: 'hot_zero_power' });
-    for (var k = 0; k < 50; k++) eR.step(0.02);
-    var before = eR.getControlState().aux_spray_pct;
-    eR.applyCommand({ action: 'set_aux_spray', pct: 60 });
-    eR.step(0.02);
-    var after = eR.getControlState().aux_spray_pct;
-    ck('...and the control state publishes the standing DEMAND back, so the board box holds ' +
-       'what the operator typed (0 -> 60)',
-       before === 0 && Math.abs(after - 60) < 1e-6,
-       'before ' + before + ', after ' + after);
+    function psia(e) { return e.eng.sys.P * 145.038; }
+    var SP = { action: 'set_spray', pct: 100 };
+    var eOff = ride([{ action: 'set_spray', pct: 0 }], 600), eOn = ride([SP], 600);
+    var c = eOn.getControlState();
+    ck('set_spray works with the coolant pump stopped, from the charging pumps, and weaker',
+       psia(eOff) - psia(eOn) > 150 && psia(eOn) > 1600 && c.spray_source === 'charging' && c.spray_valve_pct < 60,
+       'shut ' + psia(eOff).toFixed(0) + ' psia, open ' + psia(eOn).toFixed(0) + ' psia at 600 s; delivered ' + c.spray_valve_pct.toFixed(1) + ' %');
+    var eP = ride([SP, { action: 'set_charging_pump', running: false }], 200), cP = eP.getControlState();
+    var eB = ride([SP, { action: 'inject_failure', failure_id: 'station_blackout' }], 200), cB = eB.getControlState();
+    ck('charging pump off, or no power: nothing arrives, the player\'s 100 % stands, the reason is published',
+       [cP, cB].every(function (q) { return q.spray_valve_pct === 0 && q.spray_demand_pct === 100 && q.spray_no_flow === 'charging'; }),
+       'pump off ' + cP.spray_valve_pct + ' %, blackout ' + cB.spray_valve_pct + ' %');
+    /* a save from before #973, mid-spray with the pump off: no `_pzAuxKgs`, and the retired door's driver */
+    var sv = JSON.parse(JSON.stringify(eOn.saveState()));
+    delete sv.state.scalars._pzAuxKgs; sv.state.scalars.pzDrivers.aux_spray = 1;
+    var eL = new SH.PWR2Engine({ initial_state: 'hot_zero_power' }); eL.loadState(sv);
+    for (var i = 0; i < 500; i++) { eL.step(0.02); eOn.step(0.02); }
+    ck('an old save in mid-spray with the pump off loads and sprays from the charging pumps',
+       eL.getControlState().spray_source === 'charging' && Math.abs(psia(eL) - psia(eOn)) < 1,
+       'after 10 s ' + psia(eL).toFixed(1) + ' against ' + psia(eOn).toFixed(1) + ' psia');
   })();
   }
 
@@ -3940,13 +3932,8 @@ var MUTATIONS = [
    "        esf_systems: [{ id: 'afw', label: 'Auxiliary feedwater', commands: [],", "        esf_systems: [{ id: 'none', label: 'Auxiliary feedwater', commands: [],", { grp: 'A' }],
   ['the afw arm stops reading the engine (the word says auto after STOP)',
    'arm: { get: function () { return self.eng.aw.auto !== false; },', 'arm: { get: function () { return true; },', { grp: 'A' }],
-  /* #563 item 2 RETURNS, as the SEAT rather than the action: the door still exists and still
-   * accepts, and lands the demand nowhere — which is the shape the original defect would most
-   * plausibly have been "fixed" into, and the one a check that only asserted acceptance would
-   * pass. Reds the ride and the readback together. */
-  ['the aux-spray door accepts and drops the demand on the floor (a door onto a wall)',
-   "      EN.command(e, 'aux_spray', Math.max(0, Math.min(1, v)));",
-   '      EN.command(e, \'aux_spray\', 0);', { grp: 'D3' }],
+  ['the reason for no spray never reaches the board (#973)',
+   "spray_no_flow: (e._pzr && e._pzr.spray_no_flow) || '',", "spray_no_flow: '',", { grp: 'D3' }],
   /* #563 item 1 RETURNS: the mirror-only path is hard-coded back to the single id it carried
    * until 2026-08-30. Reds the "every panel row accepts" check (35 of 50 refuse again) and the
    * "reading moves" check with it, while leaving the unknown-id refusal green — which is the
