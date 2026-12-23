@@ -30,6 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
+  block valve, the safety valve and the relief tank moved 5 to 9 px to make room.
+- **The atmospheric dump valve is one spring relief valve on top of the steam pipe** (owner, 2026-12-22), in place of a valve and a horn under it.
+  Its disc and its plume show the opening from 0 to 100 %; the ADV reading is beside it. Drawing only: the plant is unchanged.
+
 ## [Alpha 1.11.3-rc28] — 2026-12-22
 
 - **The board's major components are redrawn** (owner, 2026-12-22): vessel, steam generator, pressurizer, turbine set, condenser, pumps, valves,
