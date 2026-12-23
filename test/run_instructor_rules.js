@@ -47,6 +47,9 @@ var CASES = [
   { rule: 'startup.feed_too_late', leg: 'pwr_startup', at: 13, slip: [], within_s: 90, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34)] },
   { id: 'feed_late_then_40_rods', rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [], after_slip: { wait_s: 400, slip: [ROD(40)] }, within_s: 900, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 5.2)] },
   { id: 'feed_trickle_then_40_rods', rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 1 }], after_slip: { wait_s: 700, slip: [ROD(40)] }, ignore: ['startup.feed_not_enough', 'startup.feed_too_late'], within_s: 900, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 5.2)] },
+  { id: 'trickle_40_rods_full_feed', rule: 'startup.power_too_high_early', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 1 }], after_slip: { when: g('SG_LEVEL', '>', 62), slip: [ROD(40)] }, follow_all: true, within_s: 900, idle_min: 1, good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 9)] },
+  { id: 'rods_40_step_14', rule: 'startup.power_too_high_early', leg: 'pwr_startup', at: 14, slip: [ROD(40)], within_s: 60, ref: true, idle_min: 5, good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 9)] },
+  { id: 'rods_25_step_15', rule: 'startup.power_too_high_early', leg: 'pwr_startup', at: 15, slip: [ROD(25)], within_s: 60, ref: true, idle_min: 5, good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 9)] },
   { id: 'feed_late_step_12', rule: 'startup.feed_too_late', leg: 'pwr_startup', at: 12, row: 2, slip: [], within_s: 90, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34)] },
   { rule: 'startup.feed_not_enough', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 3 }], within_s: 600, ref: 'level_flat', idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 50)] },
   { rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 5 }, ROD(12, 'slow')], within_s: 60, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('POWER', '<', 5.2), g('SG_LEVEL', '>', 34)] },
@@ -142,6 +145,7 @@ var BREAKS = [
   { id: 'gauge_swapped', job: 'thot_stuck_low', why: 'the wrong gauge is trusted (M2)', f: function () { var f = E.READ.AVG_WORSE; E.READ.AVG_WORSE = function (s) { var v = f(s); return v == null ? null : -v; }; } },
   { id: 'gauge_swapped_avg', job: 'tavg_drift_up', why: 'the same with AVG COOLANT TEMPERATURE drifting', f: function () { var f = E.READ.AVG_WORSE; E.READ.AVG_WORSE = function (s) { var v = f(s); return v == null ? null : -v; }; } },
   { id: 'no_letdown', job: 'still_cooling_60', why: 'nobody says that letdown is shut (M3)', f: function (R) { R('lower.letdown_isolated').when[0].v = 9; } },
+  { id: 'no_early_power', job: 'trickle_40_rods_full_feed', why: 'nobody watches the power once the feed is on (L4)', f: function (R) { R('startup.power_too_high_early').when[0].v = 999; } },
   { id: 'type_11', job: 'hx_100_step_9', why: 'step 9 says 11 where the card says 7 (M2)', f: function (R) { R('cooldown.too_fast').next.shift(); R('cooldown.too_fast').next[0].steps = [9, 13]; } }
 ];
 

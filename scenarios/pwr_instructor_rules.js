@@ -98,6 +98,12 @@
       say: W('REACTOR POWER is above 5 % before the feed is ready.'), why: W('More power boils more water, so the steam generator cannot fill.'),
       next: [{ say: 'Type 100 in the gpm box beside RESTORE on the SG FEED card and press Enter. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until REACTOR POWER reads under 5 %.', done: [{ r: 'POWER', op: '<', v: 4.9 }], press: [{ action: 'set_feed_pump_speed', pct: 10 }, { action: 'rod_nudge', group_id: 'control', steps: -5, speed: 'normal' }], every_s: 60, hl: ['SG FEED', 'CONTROL INSERT'] }],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -20, did: 1 }, { r: 'POWER', op: 'stuck', v: 0.3 }]], 'REACTOR POWER', 'INTER RANGE', 'Stop tapping INSERT.') },
+    /* the feed is on, and the power runs away before the turbine takes any steam. With the feed in MAN, 17 % power took 15 points of level a plant-minute; with it in AUTO the level held (measured 2026-12-23) */
+    { id: 'startup.power_too_high_early', leg: 'pwr_startup', steps: [13, 15], row_met_at: { 13: [0] }, hold_s: 10, priority: 73, pause: true, quiet_s: 600, notes: ['startup-13a'],
+      when: [{ r: 'POWER', op: '>', v: 9 }], clear: [{ r: 'POWER', op: '<', v: 7 }], clear_hold_s: 30,
+      say: W('REACTOR POWER is above 9 % too early.'), why: W('The turbine takes little or no steam yet. The feed may not keep up, and the reactor trips when STEAM GENERATOR LEVEL falls to 17 %.'),
+      next: [{ say: 'Tap INSERT 10 times in one go, then wait a plant-minute. Repeat until REACTOR POWER reads under 7 %.', done: [{ r: 'POWER', op: '<', v: 7 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: -10, speed: 'normal' }], every_s: 60, hl: ['CONTROL INSERT'] }],
+      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -20, did: 1 }, { r: 'POWER', op: 'stuck', v: 0.3 }]], 'REACTOR POWER', 'INTER RANGE', 'Stop tapping INSERT.') },
     { id: 'startup.block_did_not_hold', leg: 'pwr_startup', steps: [16, 16], hold_s: 120, priority: 50, pause: false, quiet_s: 600, notes: ['startup-16b'],
       when: [{ r: 'POWER', op: '>', v: 8.5 }, { r: 'IR_BLOCKED', op: '<', v: 1 }], clear: [{ r: 'IR_BLOCKED', op: '>', v: 0 }],
       say: W('IR HIGH FLUX is not blocked.'), why: W('BLOCK does nothing below 8 % power. Power is high enough now.'),
