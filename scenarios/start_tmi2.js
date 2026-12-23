@@ -126,7 +126,7 @@
           // #966 (2026-12-20): the OTΔT / OPΔT ROD STOP tiles now arrive on the engine's own rod-stop bistable, which the #846
           // Mode 1-2 gate disarms below P-6 — MEASURED, run_start_tmi2's whole run: 25 / 18 arrivals before, 0 / 0 after; the
           // 0 % power restarts above (8:46, 13:54) no longer light it.
-          ['3 h 20 min', 'Press START on the ECCS card.', 'The core is covered again about 22 min later.',
+          ['3 h 20 min', 'Press START on the ECCS card.', 'It covers the core in 22 min.',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
           /* WHAT THE CREW DID NEXT, IN THEIR ORDER AND FOR THEIR REASONS *(OWNER RULING, 2026-12-23: "We don't have to follow their times
            * exactly but we should try to have the same order and reasoning as much as possible.")*. It replaces the STOP at 75 % RCS
@@ -154,7 +154,7 @@
             { act: true, only: HURT, cue: { p: 'subcooling_margin', ch: 'instr', max: 0.28 }, done: { id: 'restart2', p: 'eccs_pumps_running', v: true, after: 'stop2' }, hl: ['ECCS — Start', 'Subcooling Margin'], due: false }],
           ['~7 h 30 min', 'Open the PORV block valve.', 'Lower pressure lets water in and gas out.',
             { act: true, only: HURT, done: { id: 'vent', p: 'block_valve_open', v: true, after: 'restart2' }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
-          ['~13 h 30 min', 'Close the block valve.', 'Higher pressure collapses the steam.',
+          ['~13 h 30 min', 'Close the block valve', 'to collapse steam.',
             { act: true, only: HURT, done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent' }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
           /* THE TWO-GAUGE RULE, written after 1979. IE Bulletin 79-06A item 7.b(2): injection stays on until the loop temperatures are "at least
            * 50 degrees below the saturation temperature". Ginna ES-1.1 Rev 8 (ML17263A200) stops it on subcooling, "PRZR level GREATER THAN 5%
@@ -164,7 +164,7 @@
             { act: true, cue: [{ p: 'subcooling_margin', ch: 'instr', min: 49.5 / 1.8 }, { p: 'pzr_level', ch: 'instr', min: 30 }],
               done: { id: 'stop3', p: 'eccs_pumps_running', v: false, after: 'restart', and: [{ p: 'subcooling_margin', ch: 'instr', min: 25 }, { p: 'pzr_level', ch: 'instr', min: 29 }] },
               hl: ['ECCS — Stop', 'Subcooling Margin', 'Pressurizer Level'], due: false }],
-          ['~14 h 30 min', 'Press ON on the RCP FLOW card.', 'It no longer shakes (1979: 15 h 50 min).',
+          ['~14 h 30 min', 'Press ON on the RCP FLOW card.', 'No shaking now (1979: 15 h 50 min).',
             { act: true, done: { id: 'rcp_on', p: 'pump_running', v: true, live: true, after: 'restart' }, hl: ['RCP — On'] }]] }],
           // AFTER THE ECCS RESTART, NOT AFTER THE PUMPS STOP (#955, owner playtest mxsyilq2): with `after: 'off'` a pump bumped
           // back on mid-accident (his 80.1 min, before any recovery) checked this row and RD.startVerdict printed "the fuel was

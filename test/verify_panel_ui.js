@@ -25,13 +25,14 @@ if (INJ && !CSS[INJ]) { console.error('unknown injection ' + INJ); process.exit(
  * the restyle (73e432aa, macOS) put BACKGROUND at [751, 684, 600, 723] and [574, 504, 503, 578]; TEXT0 is the text above it, measured the
  * same way by `above()` on macOS. The text is measured again in every run, so a wider font or a reworded step moves both sides. */
 const WHY_TOP = { 1600: [751, 684, 600, 723], 1366: [574, 504, 503, 578] };
-const TEXT0 = { 1600: [536, 444, 354, 519], 1366: [407, 337, 310, 375] };
+/* legs 1 and 2 less 15 on 2026-12-23: the Main Menu bubble, which hangs over the head and pushes nothing, is no longer counted (measured on the page before) */
+const TEXT0 = { 1600: [521, 429, 354, 519], 1366: [392, 322, 310, 375] };
 const above = () => {
   document.querySelector('.ckl-log').scrollTop = 0;
   const w = document.querySelector('.ckl-active .ckl-why'); if (!w) return null;
   const y = w.getBoundingClientRect().top, iv = [];
   document.querySelectorAll('.sim-controls *, #toolsCard *').forEach(e => {
-    if (e.closest('.warp-row, svg') || ![...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim())) return;
+    if (e.closest('.warp-row, #mainMenuTip, svg') || ![...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim())) return;
     while (getComputedStyle(e).display.indexOf('inline') === 0 && e.parentElement) e = e.parentElement;
     const r = e.getBoundingClientRect(), c = getComputedStyle(e), n = k => parseFloat(c[k]) || 0;
     const a = r.top + n('paddingTop') + n('borderTopWidth'), b = r.bottom - n('paddingBottom') - n('borderBottomWidth');

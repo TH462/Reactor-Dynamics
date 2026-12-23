@@ -865,7 +865,7 @@ export const GUIDED_STARTS = {
     "PRESSURIZER LEVEL full, over 1,300 psi: press STOP.",
     "SUBCOOLING MARGIN falls to 0: press START.",
     "Open the PORV block valve.",
-    "Close the block valve.",
+    "Close the block valve",
     "SUBCOOLING MARGIN over 50 °F, PRESSURIZER LEVEL over 30 %: press STOP.",
     "Press ON on the RCP FLOW card.",
   ] },
