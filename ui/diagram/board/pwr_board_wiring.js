@@ -3642,7 +3642,7 @@
       // dump's, so a fully-open ADV animates slower than a fully-open bypass. That is
       // the honest picture: it is the smaller valve.
       adv:      advPassing(s) ? (i.adv_valve / 100) * ADV_CAP : 0,
-      feed:     i.fw_flow || 0,
+      feed:     i.condensate_flow || 0,   // fw_flow is main PLUS auxiliary feed: on auxiliary feed alone this line crept (critic, 2026-12-23)
       afw:      i.afw_flow || 0,
       // The one run downstream of the feed tee: it carries main feed AND auxiliary feed, so
       // it is still only when BOTH are — item 9, which no single-train gate could express.
@@ -5244,6 +5244,9 @@
       pms3tdwi5n9: { props: { to: 'imrsi2svtgn/in' } },
       pms3tcop5ni: { waypoints: [[830, 220]] },   // the riser, over its nozzle (see SAFETY_MARK_L)
       pms2kp1148p: { props: { from: 'imrobpq4a70/discharge', flowDir: null } },
+      // the surge line is drawn from the pressurizer down, and surgeDir's +1 is an insurge: without this the marks ran
+      // down while the level rose (critic, 2026-12-23: level 62.5 to 66.6 %)
+      pms2kupl3b2: { props: { flowDir: 'fwd' } },
       // SG outlet → upstream steam tee, authored `phase: 'water'` in the 2026-08-05 re-export
       // *(OWNER, 2026-08-05: "the pipe coming off the SG is water green, it should be steam")*.
       // The other six runs the same export added are all authored steam; this one leaves the
