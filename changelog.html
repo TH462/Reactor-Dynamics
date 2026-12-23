@@ -161,7 +161,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc31</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc32</span>
       <time class="log-date mono" datetime="2026-12-23">23 December 2026</time>
     </summary>
     <ul>
@@ -172,6 +172,13 @@
       <li><span class="log-tag changed">Changed</span><strong>Pumps have the outlet of a real centrifugal pump</strong>, leaving along the edge of the casing, with the flow drawn through both nozzles.</li>
       <li><span class="log-tag added">Added</span><strong>Cavitation bubbles.</strong> They show in the reactor coolant pump as its water nears boiling, before the alarm, and in the condensate pump when the hotwell is nearly empty.</li>
       <li><span class="log-tag changed">Changed</span><strong>Pipes show what is in them.</strong> Streaks in steam, bubbles that grow into pockets as water boils, and steam lying on top of the water when the flow is low. The coolant pump and the steam generator's bowl and U-tubes show it too.</li>
+      <li><span class="log-tag added">Added</span><strong>OPEN and CLOSE buttons beside the valves on the diagram.</strong> The relief valve, its block valve, the accumulator valve, the auxiliary feedwater block valve and the main steam valve each have one.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The pressurizer loses heat to the room.</strong> With the heaters off, pressure falls about 110 psi (0.76 MPa) an hour at full power; it was 2.</li>
+      <li><span class="log-tag changed">Changed</span><strong>AUX FEED WATER has a working AUTO.</strong> AUTO starts the pumps when feedwater is lost. STOP turns those starts off.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island follows the 1979 order to the end.</strong> The crew’s emergency cooling stops and starts, the block valve, the hydrogen and the coolant pump start each have a step. The plant then stays stable.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Scenarios light the board only when you must act.</strong> Point at any step to see its parts.</li>
+      <li><span class="log-tag changed">Changed</span><strong>More equipment is drawn as machines.</strong> The condensate polisher, the auxiliary feedwater pumps and an open relief valve’s steam.</li>
+      <li><span class="log-tag changed">Changed</span><strong>You can follow the water through the reactor</strong>, down the side, round the bottom and up through the core.</li>
       <li><span class="log-tag changed">Changed</span><strong>Buttons and cards have a new look.</strong> A selected button is green when its setting fits the plant, white when it is off or isolated and that is right, yellow when it is unusual, and red when it is off and should not be.</li>
       <li><span class="log-tag changed">Changed</span><strong>The side panel, bottom strip and Main Menu have a cleaner look.</strong> The clock sits beside Play, the speed buttons are larger, the menu opens as a short list, and small text is easier to read.</li>
       <li><span class="log-tag changed">Changed</span><strong>Strip chart names stand on their values at the right.</strong> The ranges stay at the left.</li>
@@ -186,6 +193,8 @@
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> Sets how fast LOAD walks, up and down: 1–200 MW/min, default 5.</li>
       <li><span class="log-tag added">Added</span><strong>Alarming numbers are boxed.</strong> While a limit alarm is in, the readings it watches turn amber (dashed box) or red (solid box) with a HI or LO tag.</li>
       <li><span class="log-tag changed">Changed</span><strong>All ten walkthroughs are reworded in plain language.</strong> Plant terms are explained, and expected alarms say they are normal.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Raise power is shorter.</strong> About 9½ minutes at reading pace. Steps 8 and 9 name the low pressure alarm the last load increases can light.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Startup moves the rods faster.</strong> Step 5 asks for FAST and step 7 for MED.</li>
       <li><span class="log-tag changed">Changed</span><strong>Load cuts walk.</strong> At 5 MW/min a cut no longer opens the steam dump; UNLOAD and TRIP still take the load off at once.</li>
       <li><span class="log-tag changed">Changed</span><strong>Turbine rpm reads above the generator</strong> instead of on the turbine card.</li>
       <li><span class="log-tag changed">Changed</span><strong>The relief tank spray is automatic; its SPRAY button is gone.</strong> It starts at 200 °F (93.3 °C) and stops at 120 °F (48.9 °C); a safety injection closes it for the rest of the run.</li>
@@ -216,6 +225,7 @@
       <li><span class="log-tag fixed">Fixed</span><strong>LO TAVG no longer flickers.</strong> It lights at 532.4 °F (278 °C) and clears above 533.4 °F (278.6 °C).</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A new critical alarm now drops WARP even when other alarms are already lit.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Heat-up step text matches the plant.</strong> Step 9 names the accumulator alarm the valve lights, step 10 gives the measured pressurizer level peak (34 % near 380 °F, 193 °C), and steps 8, 10, 13 and 14 say what each alarm, pressure and flashing button means.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Startup step 16 outlines the second trip block</strong> once the first is blocked.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Cooldown step text matches the plant.</strong> Step 6 says the clock holds at 1× below 1615 psi (11.1 MPa) until the accumulator valve is shut, step 8 says to leave the spray running, number boxes say press Enter, and steps 11, 13 and 14 name the clock drop, the pump's OFF lamp and the SCRAM button states.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Heat-up step 10 and raise power step 5 name the pressurizer level alarms they light.</strong> Pressurizer Level Above Program near 380 °F (193 °C) clears by itself; Pressurizer Level Below Program can light while power climbs and clears on its own.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Heat-up: if the coolant boils because the heaters were left off, the walkthrough says how to recover.</strong> Steps 8 and 10 no longer leave the player stuck.</li>

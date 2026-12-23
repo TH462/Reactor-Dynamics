@@ -4181,9 +4181,19 @@
      * current row is where it has got to. It is cyan with a cyan bar in the gutter (the shape cue); a current row that
      * is also overdue keeps the bar and takes the overdue amber and "!", because late is the louder fact. */
     var curN = -1;
-    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { curN = k; break; }
+    /* AN EVENT THE PLAYER HAS GONE PAST IS NOT WAITED FOR (#972, 2026-12-23): on the saved-core route "The fuel is damaged" never
+     * checks, stood as the current row, and no later step lit its card. An unchecked event with a checked step of the player's below it
+     * is skipped; the player's own unchecked step is skipped only where its `only` condition says it does not apply (Three Mile Island's
+     * steps after the damage, on a core the player saved). */
+    var pastE = function (k) { var o = flat[k][3]; if (o && o.only && ![].concat(o.only).every(function (c) { return RD.startCondMet(c, s.true_state, s.instruments); })) return true;
+      return !(flat[k][3] && flat[k][3].act) && flat.some(function (r, j) { return j > k && r[3] && r[3].act && done.indexOf(j) >= 0; }); };
+    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0 && !pastE(k)) { curN = k; break; }
+    var moved = false;
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
+      /* A SIDE STEP (`quiet`, #972): drawn only while it is the current step. Most runs never need it, and the list has no room for it. */
+      var hide = !!(flat[n][3] && flat[n][3].quiet) && n !== curN;
+      if (hide !== tr.hidden) { tr.hidden = hide; moved = true; }
       var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
       tr.classList.toggle('sl-done', isDone);
       if ((n === curN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === curN);
@@ -4192,10 +4202,11 @@
         if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
       }
     });
+    if (moved) fitStartList(cur.querySelector('.start-list'), true);
     /* EVERY ROW CHECKED: "Was this clear?" under the list, once per run (the guided_complete
      * condition, rows counted on the list). It stays once drawn, though a `live` row un-checks. */
     var ss = s.metadata.start_script, runK = slId + '|' + ss.armed_at, nRows = cur.querySelectorAll('[data-sl-row]').length;
-    if (ss.armed_at != null && nRows && done.length >= nRows && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]')) {
+    if (ss.armed_at != null && nRows && curN < 0 && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]')) {
       var old = cur.querySelector('.start-list .fb-rate'); if (old) old.remove();
       cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
       fitStartList(cur.querySelector('.start-list'), true);
@@ -4244,7 +4255,10 @@
   function startCurControl() {
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
-    var r = all[startUi.cur];
+    var r = all[startUi.cur], sst = (latest && latest.metadata && latest.metadata.start_script) || {};
+    /* a step cued on a reading lights its card only once the reading is there (`cue`, conditions shaped like `done`; #972): STOP lit from
+     * the moment START was pressed invites an early stop */
+    if (r && r[3] && r[3].cue && ![].concat(r[3].cue).every(function (c) { return RD.startCondMet(c, latest.true_state, latest.instruments, null, sst.fired ? latest.metadata.sim_time - sst.starts_at : null); })) return null;
     var o = r && r[3], c = o && o.act_if;
     if (c) return latest && latest.true_state && latest.true_state[c.p] === true ? c.hl : null;
     return (o && o.act && o.hl && o.hl[0]) || null;
@@ -8428,8 +8442,11 @@
      * ▶ and all six [data-speed] buttons for 6 s (MEASURED 1600x1000: tip 1243,93 338x34 over
      * y 98-128); a layman read the running 1x clock as stopped, pressed ▶, and paused the plant.
      * The ▲ keeps the button's column; the bubble clears the transport controls. */
-    var bottom = bb.bottom, sel = '#playBtn,[data-speed]', ctl = document.querySelectorAll(sel);
-    for (var i = 0; i < ctl.length; i++) { var cb = ctl[i].getBoundingClientRect(); if (cb.width && cb.bottom > bottom) bottom = cb.bottom; }
+    var bottom = bb.bottom, sel = '#playBtn,[data-speed]', ctl = document.querySelectorAll(sel), keys = 0;
+    for (var i = 0; i < ctl.length; i++) { var cb = ctl[i].getBoundingClientRect(); if (cb.width && cb.bottom > keys) keys = cb.bottom; }
+    /* THE KEYS ARE ABOVE THE TOOLS (owner, 2026-12-23): the bubble stands on the logo's line, just above the button it names. */
+    if (keys + tb.height + 8 < bb.top) bottom = bb.top - tb.height - 6;
+    else if (keys > bottom) bottom = keys;
     if (par) tip.style.top = Math.round(bottom - par.getBoundingClientRect().top + 2) + 'px';
   }
   function closeMissionSelect() {
@@ -11865,8 +11882,11 @@
     /* BELOW THE BUTTON, over the clock only, right of Play and above the speed buttons: a press meant for a
      * control must never land on the note (it did at 1440x900). Above it there is no room since the tools row
      * moved to the top of the header (owner, 2026-12-22). */
-    el.classList.add('fbn-below');
-    el.style.top = (r.bottom + 7 - op.top) + 'px';
+    /* Since the clock moved to the top of the panel (owner, 2026-12-23) the tools stand under the logo with the tab buttons below them, so
+     * there the note goes ABOVE the button, over the logo's line; stacked (phone), the clock is still under the tools. */
+    var over = $('playBtn').getBoundingClientRect().bottom < r.top;
+    el.classList.add(over ? 'fbn-above' : 'fbn-below');
+    el.style.top = (over ? r.top - 7 - el.offsetHeight - op.top : r.bottom + 7 - op.top) + 'px';
     el.style.setProperty('--fbn-arrow', (r.left + r.width / 2 - left) + 'px');
     $('fbNudgeGo').addEventListener('click', nudgeOpen);
     $('fbNudgeX').addEventListener('click', function () { nudgeHide('x'); });

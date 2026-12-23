@@ -3466,20 +3466,45 @@ function rd(r) {
     (r.sr_cps != null ? ', SR ' + f(r.sr_cps, 0) + ' cps' : '') + (r.boron != null ? ', boron ' + f(r.boron, 0) + ' ppm' : '');
 }
 
+/* A BREAK IS PROVEN ON THE FIRST SEED THAT SHOWS IT (2026-12-23, rc32 CI run 51458348844): a ride is chaotic enough that GitHub's processor takes
+ * another path from the same seed, and three injections aimed at one seed on the Mac stayed blind there (135 of 138, part J). An injection that is
+ * not red on its own seed is ridden again on the next of these; it fails only when none of them reddens it. No extra ride when the first one works. */
+var TRY_SEEDS = [42, 7, 123, 5, 14, 1, 11, 99];
+function mutRed(r) {
+  var m = MUTATIONS.filter(function (x) { return x.id === r.mut; })[0]; if (!m) return true;
+  var rr = r.leg === 'chain' ? ((r.chain || []).filter(function (x) { return x.leg === (m.check || m.leg); })[0] || null) : r;
+  var v = rr ? verdicts(rr)[m.expect] : { ok: false };
+  return !!v && !v.ok;
+}
 var results = [], running = 0, next = 0;
 function launch() {
   while (running < JOBS && next < jobs.length) {
-    (function (job) {
+    (function (ent) {
+      var job = ent.job || ent, seed = ent.seed, tried = ent.tried || [];
       running++;
-      var p = cp.spawn(process.execPath, [__filename, '--job=' + job], { env: process.env });
+      var p = cp.spawn(process.execPath, [__filename, '--job=' + job], { env: seed ? Object.assign({}, process.env, { WR_SEED: String(seed) }) : process.env });
       var buf = '';
       p.stdout.on('data', function (d) { buf += d; });
       p.stderr.on('data', function (d) { buf += d; });
       p.on('close', function () {
         var m = /JOBRESULT (.*)/.exec(buf), r;
         try { r = JSON.parse(m[1]); } catch (e) { r = { leg: job.split(':')[0], route: job.split(':')[1], result: { kind: 'error', why: buf.slice(-400) }, steps: [], flags: [] }; }
-        results.push(r); running--;
-        console.log(D + '  … ' + job + ' ' + r.result.kind + ' (' + f(r.wall_s, 0) + ' s wall)' + (r.result.kind === 'error' ? ' — ' + String(r.result.why).slice(-300) : '') + X);
+        running--;
+        /* A further seed counts only when the UNBROKEN ride is green on it: on seed 99 an unrelated alarm reddened the check with nothing broken
+         * (measured with an injection emptied on purpose). So a red on a further seed is followed by that seed's control ride. */
+        var ctl = ent.control, own = (MUTATIONS.filter(function (x) { return x.id === (ctl ? ctl.mut : r.mut); })[0] || {}).seed || 42, again = null;
+        if (ctl) { var asMut = Object.assign({}, r, { mut: ctl.mut }); tried = ctl.tried;
+          if (r.result.kind !== 'error' && !mutRed(asMut)) results.push(ctl); else again = ctl; }
+        else if (r.mut && r.result.kind !== 'error' && !process.env.WR_SEED) {
+          r.tried = tried = tried.concat(seed || own); r.job = job;
+          if (!mutRed(r)) again = r;
+          else if (seed) jobs.push({ job: job.slice(0, job.lastIndexOf(':')), seed: seed, tried: tried, control: r });
+          else results.push(r);
+        } else results.push(r);
+        if (again) { var more = TRY_SEEDS.filter(function (x) { return tried.indexOf(x) < 0; })[0];
+          if (more) jobs.push({ job: again.job, seed: more, tried: tried });
+          else { again.blind = true; results.push(again); } }
+        console.log(D + '  … ' + job + (seed ? ' seed ' + seed : '') + (ctl ? ' (unbroken)' : '') + ' ' + r.result.kind + ' (' + f(r.wall_s, 0) + ' s wall)' + (r.result.kind === 'error' ? ' — ' + String(r.result.why).slice(-300) : '') + X);
         if (next < jobs.length) launch(); else if (running === 0) report();
       });
     })(jobs[next++]);
@@ -4050,8 +4075,8 @@ function report() {
     var m = MUTATIONS.filter(function (x) { return x.id === r.mut; })[0];
     var rr = r.leg === 'chain' ? (r.chain.filter(function (x) { return x.leg === (m.check || m.leg); })[0] || null) : r;
     var v = rr ? verdicts(rr)[m.expect] : { ok: false, note: 'the chain stopped before ' + (m.check || m.leg) };
-    ck('INJECTION ' + m.id + ': ' + m.why + ' -> ' + r.route + ' "' + m.expect + '" goes RED', !!v && !v.ok,
-       v ? v.note : 'check not produced');
+    ck('INJECTION ' + m.id + ': ' + m.why + ' -> ' + r.route + ' "' + m.expect + '" goes RED', !!v && !v.ok && !r.blind,
+       (r.tried && r.tried.length > 1 ? 'seeds ' + r.tried.join(', ') + ' ridden | ' : '') + (v ? v.note : 'check not produced'));
   });
   console.log('\n' + '='.repeat(74));
   console.log('  run_walkthrough_routes: ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)' +

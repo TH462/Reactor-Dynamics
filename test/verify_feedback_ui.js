@@ -133,12 +133,12 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     var n = document.getElementById('fbNudge'), f = document.getElementById('fbHeaderBtn');
     if (!n) return null;
     var a = n.getBoundingClientRect(), c = f.getBoundingClientRect();
-    return { text: n.textContent.replace(/\s+/g, ' ').trim(), gap: Math.round(a.top - c.bottom), top: Math.round(a.top), arrowX: Math.round(a.left + parseFloat(getComputedStyle(n).getPropertyValue('--fbn-arrow'))), btnX: Math.round(c.left + c.width / 2), inView: a.left >= 0 && a.right <= innerWidth,
+    return { text: n.textContent.replace(/\s+/g, ' ').trim(), gap: Math.round(c.top - a.bottom), top: Math.round(a.top), arrowX: Math.round(a.left + parseFloat(getComputedStyle(n).getPropertyValue('--fbn-arrow'))), btnX: Math.round(c.left + c.width / 2), inView: a.left >= 0 && a.right <= innerWidth,
       under: (function () { var hit = {}; for (var x = a.left + 2; x < a.right; x += 6) for (var y = a.top + 2; y < a.bottom; y += 6) {
         document.elementsFromPoint(x, y).forEach(function (e) { if (!n.contains(e) && e.matches('button, input, select, textarea, [data-tab]')) hit[e.id || e.className || e.tagName] = 1; }); }
         return Object.keys(hit); })() };
   });
-  ck('...and shows once the menu closes, below the Feedback button, over no control, with its arrow at the button', !!geo && geo.gap > 0 && geo.gap < 16 && geo.top >= 0
+  ck('...and shows once the menu closes, just above the Feedback button (the tools stand under the logo since 2026-12-23), over no control, with its arrow at the button', !!geo && geo.gap > 0 && geo.gap < 16 && geo.top >= 0
     && Math.abs(geo.arrowX - geo.btnX) <= 2 && geo.inView && !geo.under.length && (await acts(p)) === 'shown', JSON.stringify(geo) + ' ' + await acts(p));
   ck('the wording', !!geo && geo.text === 'Confused, spotted something wrong, or have an idea? Tell us here.✕', geo && geo.text);
   ck('the flag is written when it shows (rd_seen_fbnudge = 1)', await p.evaluate(function () { return localStorage.getItem('rd_seen_fbnudge') === '1'; }));
