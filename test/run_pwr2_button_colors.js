@@ -91,6 +91,8 @@ var S = {}, FILM = {}, w, i;
   w = world(); w.cmd({ action: 'scram' }); w.go(300); S.dumpOpen = keep(w.snap()); w.press('DUMP AUTO'); S.dumpPress = w.go(10);
   w = world('hot_zero_power'); w.fail('loss_of_condenser_vacuum'); FILM.cond = w.film(120, 5); S.cond = keep(w.snap());
   w = world(); w.cmd({ action: 'set_steam_dump', mode: 'pressure' }); S.dumpOnLine = w.go(5);
+  /* a load cut with warm circulating water: the condenser interlock goes out and comes back, over and over */
+  w = world(); w.cmd({ action: 'set_condenser_cw_temp', c: F(85) }); w.cmd({ action: 'set_load_rate', mwe_per_min: 200 }); w.go(1200, 10); w.cmd({ action: 'set_load_target', mwe: 60 }); FILM.warm = w.film(1500, 5);
   /* Three Mile Island, the crew's own presses: injection stopped at 8 min, the pumps later, both left that way for an hour */
   w = world('three_mile_island'); w.cmd({ action: 'begin_start_script' }); w.go(480, 60);
   w.press('ECCS STOP'); FILM.tmi = w.film(600, 20); S.tmi = keep(w.snap());
@@ -195,13 +197,24 @@ function suite() {
     forget(); var c = h.map(function (s) { return color(s, 'AFW STOP'); }).join('');
     ck('the level falls under the band with nothing flowing: red after 3 seconds, not before', c === 'wwwwwr', c);
   })();
+  (function () {   // the 20 seconds, on a history: the interlock in, out at t = 100, back for one reading, out again
+    var h = [[99, true], [100, false], [119, false], [120, false], [121, true], [122, false], [141, false], [142, false]].map(function (r) { return edit(S.full, null, { steam_dump_c9: r[1] }, function (o) { o.metadata.sim_time = r[0]; }); });
+    forget(); var c = h.map(function (s) { return color(s, 'DUMP AUTO'); }).join('');
+    ck('the condenser interlock goes out: yellow after 20 seconds without a break, not before', c === 'gggygggy', c);
+  })();
+  (function () {   // the 3 seconds of the mode term: steam-pressure mode with the turbine on line from t = 100
+    var h = [99, 100, 101, 102, 103.2].map(function (t) { return edit(S.full, null, { steam_dump_off_normal: t >= 100 }, function (o) { o.metadata.sim_time = t; }); });
+    forget(); var c = h.map(function (s) { return color(s, 'DUMP AUTO'); }).join('');
+    ck('the dump is left in the wrong state at power: yellow after 3 seconds, not before', c === 'ggggy', c);
+  })();
+  ck('the load cut with warm circulating water: the interlock does go out and come back', FILM.warm.filter(function (s, k) { return k && s.control_state.steam_dump_c9 !== FILM.warm[k - 1].control_state.steam_dump_c9; }).length > 10);
   is('RHR aligned hot, below its open interlock', edit(S.rhrHot, { primary_pressure: 300 / PSI }), 'RHR ALIGN', 'g');
   is('RHR aligned at 300 F, above that pressure', edit(S.rhrHot, { tavg: F(300) }), 'RHR ALIGN', 'g');
   is('main feed off at 10 % power', edit(S.feedOff, { power_range: 10, rps_scrammed: false }), 'FEED OFF', 'r'); is('main feed off at 10 % on the way down from a trip', edit(S.feedOff, { power_range: 10, rps_scrammed: true }), 'FEED OFF', 'w');
   is('main feed off at 2 % power', edit(S.feedOff, { power_range: 2, rps_scrammed: false }), 'FEED OFF', 'w');
   /* 4. NO FLICKER */
   ck('charging off as the level falls through its alarm: yellow, then red, once', course(FILM.level, 'CHG OFF') === 'y>r', course(FILM.level, 'CHG OFF'));
-  [['full power', FILM.full], ['ten minutes after a trip', FILM.trip], ['offsite power lost', FILM.loop], ['the condenser lost', FILM.cond], ['a large break', FILM.loca], ['...stopped', FILM.locaStop], ['Three Mile Island', FILM.tmi], ['its next hour', FILM.tmiHour], ['the heatup through Mode 3', FILM.heat]].forEach(function (r) {
+  [['full power', FILM.full], ['ten minutes after a trip', FILM.trip], ['offsite power lost', FILM.loop], ['the condenser lost', FILM.cond], ['a large break', FILM.loca], ['...stopped', FILM.locaStop], ['Three Mile Island', FILM.tmi], ['its next hour', FILM.tmiHour], ['the heatup through Mode 3', FILM.heat], ['a load cut with 85 F circulating water', FILM.warm]].forEach(function (r) {
     var bad = NAMES.map(function (n) { return n + ' ' + course(r[1], n); }).filter(function (x) { var c = x.slice(x.lastIndexOf(' ') + 1).split('>'); return !(r[1] === FILM.heat && /^HTR/.test(x)) &&   /* pressed by hand there */
          c.some(function (y, k) { return c.indexOf(y) !== k; }); });
     ck('no button comes back to a colour it left, ' + r[0], !bad.length, bad.join('; '));
@@ -241,8 +254,9 @@ mut('the reset hold is not read', 'c.siHeld || ', ''); mut('the letdown cut is n
 mut('the low level is not read for letdown', 'c.siHeld || c.pzrLow', 'c.siHeld');
 mut('aux feed: temperature is not read', 'need = o.hot && o.noFeed', 'need = o.noFeed'); mut('aux feed: flow is not read', 'o.hot && o.noFeed && o.sgLow', 'o.hot && o.sgLow');
 mut('aux feed: the level is not read', 'o.noFeed && o.sgLow', 'o.noFeed'); mut('aux feed: red only at the low-low level', 'i.sg_level, 28, 31', 'i.sg_level, 17, 20'); mut('aux feed: no wait', 'var FIT_HOLD_S = 3;', 'var FIT_HOLD_S = 0;');
-mut('dump: yellow after every trip (as it was)', '(c.steam_dump_off_normal === true && !IN(s).turbine_tripped)', 'c.steam_dump_off_normal === true');
-mut('dump: the mode is not read', ' || (c.steam_dump_off_normal === true && !IN(s).turbine_tripped)', ''); mut('dump: the condenser is not read', 'c.steam_dump_c9 === false || (c.', '(c.');
+mut('dump: yellow after every trip (as it was)', 'c.steam_dump_off_normal === true && !i.turbine_tripped', 'c.steam_dump_off_normal === true');
+mut('dump: the mode is not read', 'f.c9Lost || f.dumpOff', 'f.c9Lost'); mut('dump: the condenser is not read', 'f.c9Lost || f.dumpOff', 'f.dumpOff');
+mut('dump: no hold on the condenser', 'var FIT_C9_HOLD_S = 20;', 'var FIT_C9_HOLD_S = 0;'); mut('dump: no hold on the mode', 'now - o.offSince >= FIT_HOLD_S', 'true');
 mut('RHR: pressure is not read', 'c.hot && c.aboveRhr', 'c.hot'); mut('RHR: temperature is not read', 'c.hot && c.aboveRhr', 'c.aboveRhr');
 mut('feed: the trip is not read', 'i.rps_scrammed !== true && band', 'band');
 ["alarmIn(s, 'pzr_level_low') || ", "alarmIn(s, 'pzr_level_cutoff') || ", "o.lvlDev || ", "o.lvlLow || "].forEach(function (x) { mut('level: without ' + x, x, ''); });
