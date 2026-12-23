@@ -3275,9 +3275,10 @@ if (LEG_F && LEG_F !== 'chain' && !ROUTES[LEG_F]) {   /* a misspelt leg ran zero
  * 285, matching the unsplit file's 285 passed / 0 failed / 285 checks exactly. */
 var GROUPS = Object.keys(ROUTES).concat(['pwr_cooldown_muts', 'pwr_raise_power_muts', 'raise_chains', 'chain']);
 var PART_B = ['pwr_cooldown', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power', 'pwr_heatup', 'pwr_shutdown'];
-var PART_C = ['pwr_cooldown_muts', 'chain'];
-/* PART D was the TMI-2 walkthrough alone; the leg was removed 2026-12-22 and the part is empty. */
-var PART_D = [];
+var PART_C = ['chain'];
+/* PART D (2026-12-23, CI run 51422223339: part C 2053 s, alone over the 1890 s line): the cooldown's MUTATIONS, out of C. It was the
+ * TMI-2 walkthrough's until 2026-12-22. Whole jobs only: C + D = the old C's checks. */
+var PART_D = ['pwr_cooldown_muts'];
 /* PART E (CI run 49558371823, 2026-12-15): part B hit 2691 s on CI and shard 1 timed out at 45 min. pwr_cooldown's
  * ROUTES and the hold/lower/heatup/shutdown legs left B for E; B keeps pwr_raise_power alone. MEASURED locally,
  * job-seconds by leg: raise_power 686, hold_power 442, lower_power 86, heatup 59, cooldown routes 71, shutdown 0. */
