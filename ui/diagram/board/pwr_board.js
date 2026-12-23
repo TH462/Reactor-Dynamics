@@ -1337,7 +1337,8 @@
       b.b = parseFloat(cs.borderBottomWidth) || 0;
     }
     el.style.left = (-(o.l + b.l)).toFixed(2) + 'px';
-    el.style.top = (-(o.t + b.t)).toFixed(2) + 'px';
+    var drvT = driver(), trim = (drvT && drvT.haloTrim && drvT.haloTrim()[id]) || 0;   // a caption right above the reading
+    el.style.top = (trim - (o.t + b.t)).toFixed(2) + 'px';
     el.style.right = (-(o.r + b.r)).toFixed(2) + 'px';
     el.style.bottom = (-(o.b + b.b)).toFixed(2) + 'px';
   }
@@ -1591,7 +1592,7 @@
    * Deduped by content, so the UI calls it every broadcast for free. */
   function setScope(spec) {
     if (!stage) return;
-    var key = spec ? JSON.stringify([spec.names || [], spec.lit || [], spec.ids || [], !!spec.tag, !!spec.spot]) : null;
+    var key = spec ? JSON.stringify([spec.names || [], spec.lit || [], spec.ids || [], !!spec.tag, !!spec.spot, spec.omit || []]) : null;
     if (key === focus.key) return;
     focus.key = key;
     if (!halosMeasured) measureHalos();     // BEFORE any dimming: the art-box measure reads ink
@@ -1607,6 +1608,8 @@
       var tagD = spec.tag ? driver() : null, tagIt = tagD && tagD.tagItem ? tagD.tagItem() : null;
       if (tagIt && tiles[tagIt] && seed.indexOf(tagIt) === -1) seed.push(tagIt);
       focus.lit = focusExpand(seed);
+      // `omit`: items the expansion caught that the caller wants dim (a lesson: the rod position over the vessel's drives).
+      if (spec.omit) focus.lit = focus.lit.filter(function (id) { return spec.omit.indexOf(id) === -1; });
       focus.lit.forEach(function (id) { tiles[id].classList.add('bd-lit'); });
     }
     if (dim !== focus.dim) {

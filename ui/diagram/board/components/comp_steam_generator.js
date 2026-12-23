@@ -342,9 +342,9 @@
       h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, surfLine),
       /* ...except this: water rises behind the two readings (87 % wide, 25 min into a tube rupture), and green digits on
        * green water with the line through them cannot be read. Always drawn, so nothing pops in with the level,
-       * and wide enough for the pressure reading's HI flag. Half clear, so the level shows through it (owner, 2026-12-22); the digits
+       * wide enough for the pressure reading's HI flag and tall enough for CI's Linux font (its digits end at 150.4; run 51321022209). Half clear, so the level shows through it (owner, 2026-12-22); the digits
        * carry a dark edge of their own (pwr_board.css). */
-      cfg.readingPlate ? h('rect', { 'data-role': 'sg-plate', x: 142, y: 74, width: 141, height: 75, rx: 4, fill: INNER, fillOpacity: 0.7 }) : null,
+      cfg.readingPlate ? h('rect', { 'data-role': 'sg-plate', x: 142, y: 73, width: 141, height: 81, rx: 4, fill: INNER, fillOpacity: 0.7 }) : null,
       h('circle', { cx: 310, cy: 267.7, r: 0.75, fill: 'none', 'data-port': 'fw-in', 'data-fluid': 'coolWater', 'data-dir': 'right', 'data-size': 'medium', 'data-out': '0' }),
       h('circle', { cx: 210, cy: 55, r: 0.75, fill: 'none', 'data-port': 'steam-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '1' }),
       hotNoz, coldNoz, hotNz.g, coldNz.g, nozWalls,

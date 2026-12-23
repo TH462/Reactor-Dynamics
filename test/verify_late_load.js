@@ -2,9 +2,10 @@
  *  SITE     the built public site over http: the page requests exactly the files run_site_build counts, neither late file among
  *           them; the Scanner's manual link lands on its section; a double open makes one request, with the build stamp; About pages.
  *  FAILURE  the file is blocked, or answered with something else: a message and a Retry, and Retry still lands on the section.
+ *           A request that never answers gets the same after LATE_MS (cut to 1.5 s in the copy this test serves).
  *  FILE     ui/shell.html from file://, Full and Simplified board.
  *  OFFLINE  the single-file build with every request refused.
- * Prove a check: node test/verify_late_load.js --inject=eager|twice|stamp|anchor|silent|reopen|last|bundle  (must FAIL). */
+ * Prove a check: node test/verify_late_load.js --inject=eager|twice|stamp|anchor|silent|reopen|last|hang|bundle  (must FAIL). */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), cp = require('child_process');
 const { chromium } = require('playwright-core');
@@ -19,6 +20,7 @@ const MUT = {
   silent: ['app.js', 'manualLoading = false; manualFailed = !ok;', 'manualLoading = false; if (!ok) return;'],
   reopen: ['app.js', "if (!$('manualOverlay').hidden) renderManual();\n});", "$('manualOverlay').hidden = false; renderManual();\n});"],
   last: ['app.js', 'lateWait[name].push(done)', 'lateWait[name].unshift(done)'],
+  hang: ['app.js', 'end(); }, LATE_MS);', '}, LATE_MS);'],
   bundle: ['bundle', /<script>\n\/\* ===== manual_md\.js ===== \*\/[\s\S]*?\n<\/script>\n/, '<link rel="late-script" data-late="MANUAL_MD" href="manual_md.js">\n']
 };
 if (INJ && !MUT[INJ]) { console.error('unknown injection ' + INJ); process.exit(2); }
@@ -135,6 +137,16 @@ const aboutOk = a => a[0][0] === 'Disclaimer' && a[1][0] === 'License' && a[2][0
       ck('failure: License ' + how + ': a message, and Retry shows it', /^Could not load the license\. .*Retry$/.test(dm) && dl > 400, dm + ' then ' + dl);
       await s.c.close();
     }
+
+    let cut = 0;
+    s = await open(URL_, async p => { await p.route('**/ui/app.js*', async r => { const q = await r.fetch(), t = await q.text(); cut = t.split('LATE_MS = 20000').length - 1; await r.fulfill({ response: q, body: t.replace('LATE_MS = 20000', 'LATE_MS = 1500') }); });
+      await p.route(LATE, () => {}); }); p = s.p; at = await cite(p); await p.click('.scan-manual');
+    await p.waitForSelector('#manualContent [data-late-retry]', { timeout: 6000 }).catch(() => {});
+    const hm = await text(p, '#manualContent'); await p.unroute(LATE);
+    if (await p.isVisible('#manualContent [data-late-retry]')) await p.click('#manualContent [data-late-retry]');
+    await drawn(p); r = await landed(p, at[1]);
+    ck('failure: a request that never answers: a message after the time limit, and Retry lands on the section', cut === 1 && /^Could not load the manual\. .*Retry$/.test(hm) && onSection(r), cut + ' ' + hm + ' then ' + JSON.stringify(r));
+    await s.c.close();
 
     // ---- FILE and OFFLINE
     const FILE = 'file://' + path.join(ROOT, 'ui', 'shell.html');
