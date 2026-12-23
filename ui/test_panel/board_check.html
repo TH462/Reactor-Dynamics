@@ -802,8 +802,10 @@
           if (!halo) continue;
           measured++;
           var gr = halo.getBoundingClientRect();
-          // 1. the glow box never SHRINKS below the authored tile box
-          if (Math.max(gr.left - tr.left, gr.top - tr.top,
+          // 1. the glow box never SHRINKS below the authored tile box, but for five readings whose ring starts 4 canvas px lower,
+          //    clear of the caption above (2026-12-23); check 2 still holds their digits inside it. Kept by hand: not read from the board.
+          var lift = ({ imro6qsncb9: 4, imro6qutiht: 4, imro6rctcgm: 4, imrpk4pjcpd: 4, imrpnzfsfcx: 4 }[id] || 0) * (tr.height / (tile.offsetHeight || tr.height));
+          if (Math.max(gr.left - tr.left, gr.top - tr.top - lift,
                        tr.right - gr.right, tr.bottom - gr.bottom) > 0.05) shrunk.push(id);
           // 2. no visible art hangs outside it
           var ab = artBox(tile);

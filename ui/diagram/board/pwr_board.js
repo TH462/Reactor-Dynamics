@@ -1337,7 +1337,8 @@
       b.b = parseFloat(cs.borderBottomWidth) || 0;
     }
     el.style.left = (-(o.l + b.l)).toFixed(2) + 'px';
-    el.style.top = (-(o.t + b.t)).toFixed(2) + 'px';
+    var drvT = driver(), trim = (drvT && drvT.haloTrim && drvT.haloTrim()[id]) || 0;   // a caption right above the reading
+    el.style.top = (trim - (o.t + b.t)).toFixed(2) + 'px';
     el.style.right = (-(o.r + b.r)).toFixed(2) + 'px';
     el.style.bottom = (-(o.b + b.b)).toFixed(2) + 'px';
   }
