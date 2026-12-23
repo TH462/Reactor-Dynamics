@@ -2953,7 +2953,7 @@
         _rbOn: e._rbOn,
         /* the outsurge-heat and SI-boron one-step carriers (#510 batches 1+3) — old saves
          * land on 0, healthy */
-        _pzSurgeHeat: e._pzSurgeHeat, _eccsKgs: e._eccsKgs,
+        _pzSurgeHeat: e._pzSurgeHeat, _pzSprayHeat: e._pzSprayHeat, _eccsKgs: e._eccsKgs,
         /* the stepped letdown flow the board reads back (#624 item 14) — an old save lands on
          * the constructor's 0 and the first step overwrites it, so a restored plant shows a
          * zero letdown for the length of one broadcast at worst */
