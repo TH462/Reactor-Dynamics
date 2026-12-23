@@ -24,8 +24,11 @@ var INJECT = (/--inject=([\w-]+)/.exec(process.argv.join(' ')) || [])[1] || null
 var INJECTIONS = {
   'no-auth': ['dashboard.js', "if (!session) return loginPage('', {}, 200,", "if (!session && url.searchParams.get('view') !== 'pending') return loginPage('', {}, 200,"],
   'note-not-carried': ['dashboard.js', "+ hidden('next', c.next) + hidden('about', c.about) + hidden('text', c.text)", ''],
+  'carry-any-site': ['dashboard.js', "const ours = !!request.headers.get('Origin') && request.headers.get('Origin') === url.origin;", 'const ours = true;'],
+  'login-no-referrer': ['dashboard.js', "carry ? { 'Referrer-Policy': 'same-origin' } : {}", '{}'],
+  'outage-loses-text': ['pending.js', 'if (o.draft) return listPage(env, o); ', ''],
   'carry-raw': ['dashboard.js', `value="' + esc(v) +`, `value="' + v +`],
-  'no-post-auth': ['dashboard.js', "if (!await authed(env, request)) return loginPage('Session expired. Sign in and your note comes back, ready to send.', {}, 200, carry);", ''],
+  'no-post-auth': ['dashboard.js', "if (!await authed(env, request)) return loginPage(carry.text ?", "if (false) return loginPage(carry.text ?"],
   'no-origin': ['pending.js', "if (request.headers.get('Origin') !== url.origin)", 'if (false)'],
   'no-escape': ['pending.js', "const lines = esc(String(source == null ? '' : source).replace(/\\u0000/g, ''))", "const lines = (String(source == null ? '' : source).replace(/\\u0000/g, ''))"],
   'raw-note': ['pending.js', "'<div>' + esc(n.text) + '</div></div>'", "'<div>' + n.text + '</div></div>'"],
@@ -271,9 +274,10 @@ var column = function (page) { return page.slice(page.indexOf('<div class="pd">'
   ck('notes on items since removed still show', /take the alarms/.test(gone.text) && /on the report/.test(gone.text));
 
   console.log('\nA note whose session ran out');
-  var send = async function (fields) {
+  var send = async function (fields, from, e) {
     var body = new URLSearchParams(fields);
-    return answer(await dash.handleDashboard(env, new URL(ORIGIN + '/dashboard'), new Request(ORIGIN + '/dashboard', { method: 'POST', body: body })));
+    var h = from === null ? {} : { Origin: from || ORIGIN };
+    return answer(await dash.handleDashboard(e || env, new URL(ORIGIN + '/dashboard'), new Request(ORIGIN + '/dashboard', { method: 'POST', headers: h, body: body })));
   };
   var typed = 'line one\n"><script>alert(9)</script>';
   var before = notesIn(env.BUNDLES).length;
@@ -286,6 +290,29 @@ var column = function (page) { return page.slice(page.indexOf('<div class="pd">'
   var out3 = await send({ action: 'login', password: 'pw', next: 'pending', about: 'item:pick-sound', text: typed });
   ck('the right one signs in and puts the text back in its box', out3.status === 200 && /HttpOnly/.test(out3.headers.get('Set-Cookie') || '')
     && /<details class="note-form" open>[\s\S]*Press Send[\s\S]*value="item:pick-sound"[\s\S]*line one/.test(out3.text) && out3.text.indexOf('<script>alert(9)') === -1);
+  ck('the sign-in page that carries a note posts its own Origin', out1.headers.get('Referrer-Policy') === 'same-origin' && out2.headers.get('Referrer-Policy') === 'same-origin');
+  for (var bad2 of ['https://evil.example', 'null', null]) {
+    var e1 = await send({ action: 'note', about: 'general', text: 'EVIL' }, bad2);
+    var e2 = await send({ action: 'login', password: 'no', next: 'pending', about: 'general', text: 'EVIL' }, bad2);
+    var e3 = await send({ action: 'login', password: 'pw', next: 'pending', about: 'general', text: 'EVIL' }, bad2);
+    ck('text from another site is never carried: ' + bad2, (e1.text + e2.text + e3.text).indexOf('EVIL') === -1
+      && e3.headers.get('Location') === '/dashboard?view=pending' && /HttpOnly/.test(e3.headers.get('Set-Cookie') || ''));
+  }
+  var lines = new Array(100).join('0123456789012345678901234567890123456789\r\n').slice(0, 4080) + 'THE END';
+  var near = lines.replace(/\r\n/g, '\n').slice(-3990), raw = near.replace(/\n/g, '\r\n');
+  ck('a near-limit note keeps its ending', raw.length > 4000 && /THE END/.test((await send({ action: 'note', about: 'general', text: raw })).text));
+  var boom = async function () { throw new Error('R2 down'); };
+  var dead = Object.assign({}, env, { BUNDLES: { get: boom, put: boom, list: boom } });
+  var o1 = await post({ action: 'note', about: 'report:sound', text: 'keep this' }, { env: dead });
+  ck('storage down: a report note is not saved, says so, keeps the text', o1.status === 503 && /Not saved/.test(o1.text) && /keep this<\/textarea>/.test(o1.text));
+  var o2 = await send({ action: 'login', password: 'pw', next: 'pending', about: 'report:sound', text: 'keep this' }, ORIGIN, dead);
+  ck('storage down at sign-in: the carried note is kept', /keep this<\/textarea>/.test(o2.text));
+  var gone = Object.assign({}, env, { BUNDLES: bucket({ 'pending/index.json': JSON.stringify(INDEX) }) });
+  var o3 = await send({ action: 'login', password: 'pw', next: 'pending', about: 'report:sound', text: 'keep this' }, ORIGIN, gone);
+  ck('a report with no file: the carried note is kept', /keep this<\/textarea>/.test(o3.text));
+  var left = Object.assign({}, env, { BUNDLES: bucket({ 'pending/index.json': '{"waiting":[],"reports":[]}', 'pending/sound.md': NORMAL }) });
+  var o4 = await post({ action: 'note', about: 'report:sound', text: 'keep this' }, { env: left });
+  ck('a report off the list: the text moves to the general box', o4.status === 400 && /value="general"[\s\S]*keep this<\/textarea>/.test(o4.text));
   ck('and saves nothing until Send', notesIn(env.BUNDLES).length === before);
   var land = async function (next) { var a = await send(Object.assign({ action: 'login', password: 'pw' }, next ? { next: next } : {})); return a.status + ' ' + a.headers.get('Location'); };
   ck('sign-in lands where it was asked from', await land('pending') === '303 /dashboard?view=pending' && await land('') === '303 /dashboard?view=analytics');

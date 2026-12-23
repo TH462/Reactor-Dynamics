@@ -267,8 +267,8 @@ async function listPage(env, opts) {
       ? '<a class="rep" href="' + reportHref(r.id) + '">' + inner + '</a>' : inner) + '</div>';
   }).join('');
 
-  // A draft whose target has gone (unknown id) lands in the general box, never nowhere.
-  const draft = o.draft && !shown[o.draft.about]
+  // A draft with no box of its own on this page (reports have theirs elsewhere) lands in the general box, never nowhere.
+  const draft = o.draft && (!shown[o.draft.about] || /^report:/.test(o.draft.about))
     ? { about: 'general', text: o.draft.text, error: o.draft.error } : null;
   // General notes, and any note whose item or report has since left the list.
   const loose = notes.filter((n) => n.about === 'general' || !shown[targetOf(n)]);
@@ -293,9 +293,10 @@ async function reportPage(env, id, opts) {
   let text;
   try {
     const obj = await env.BUNDLES.get('pending/' + id + '.md');
-    if (!obj) return notFound();
+    if (!obj) return o.draft ? listPage(env, o) : notFound();
     text = await obj.text();
   } catch (e) {
+    if (o.draft) return listPage(env, o);      // it still has a box for the typed text
     return page('Pending', back + '<p class="err">Could not read this report: ' + esc((e && e.message) || e) + '</p>');
   }
   const read = await readIndex(env);
@@ -351,7 +352,9 @@ export async function pendingNote(env, url, request, form) {
     if (read.error) return refuse('Not saved: the pending list could not be read. Try Send again.', 503);
     const list = m && read.index ? read.index[m[1] === 'item' ? 'waiting' : 'reports'] : [];
     const found = m && isId(m[2]) ? list.find((x) => x.id === m[2]) : null;
-    if (!found) return refuse('Not saved: that item is no longer on the list. Send it as a general note.', 400);
+    if (!found) {
+      return listPage(env, { draft: { about: 'general', text, error: 'Not saved: that item is no longer on the list. Send it as a general note.' }, status: 400 });
+    }
     kind = m[1]; id = m[2]; title = String(found.title || '');
   }
   if (!text) return refuse('Not saved: the note is empty.', 400);

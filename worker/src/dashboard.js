@@ -167,7 +167,8 @@ async function authed(env, request) {
 function loginPage(msg, extra, status, carry) {
   const c = carry || {};
   const hidden = (name, v) => (v ? '<input type="hidden" name="' + name + '" value="' + esc(v) + '">' : '');
-  const headers = Object.assign({ 'X-Robots-Tag': 'noindex' }, extra || {});
+  // same-origin when carrying: under no-referrer this form would post `Origin: null` and lose the note.
+  const headers = Object.assign({ 'X-Robots-Tag': 'noindex' }, carry ? { 'Referrer-Policy': 'same-origin' } : {}, extra || {});
   return html('<!doctype html><html><head>' + PAGE_HEAD
     + '<title>Sign in — Reactor Dynamics</title></head><body>'
     + '<h1>Reactor Dynamics — ops</h1>'
@@ -321,8 +322,16 @@ export async function handleDashboard(env, url, request) {
 
     if (action === 'logout') return loginPage('Signed out.', { 'Set-Cookie': clearCookie() });
 
+    /* ONLY OUR OWN PAGE'S TEXT IS CARRIED (critic, 2026-12-22). SameSite=Lax withholds the cookie
+     * from another site's POST, so that POST arrives here looking like an expired session; carried,
+     * its text would come back after sign-in as the owner's own words. */
+    const ours = !!request.headers.get('Origin') && request.headers.get('Origin') === url.origin;
     const carry = String(form.get('next') || '') === 'pending' || action === 'note'
-      ? { next: 'pending', about: String(form.get('about') || '').slice(0, 80), text: String(form.get('text') || '').slice(0, NOTE_MAX) } : null;
+      ? {
+        next: 'pending',
+        about: ours ? String(form.get('about') || '').slice(0, 80) : '',
+        text: ours ? String(form.get('text') || '').replace(/\r\n?/g, '\n').slice(0, NOTE_MAX) : '',
+      } : null;
 
     if (action === 'login') {
       /* THE THROTTLE IS CHARGED BY EVERY ATTEMPT, AND BEFORE THE PASSWORD IS LOOKED AT
@@ -360,7 +369,7 @@ export async function handleDashboard(env, url, request) {
     }
 
     if (action === 'note') {
-      if (!await authed(env, request)) return loginPage('Session expired. Sign in and your note comes back, ready to send.', {}, 200, carry);
+      if (!await authed(env, request)) return loginPage(carry.text ? 'Session expired. Sign in and your note comes back, ready to send.' : 'Sign in first.', {}, 200, carry);
       return pendingNote(env, url, request, form);
     }
 
