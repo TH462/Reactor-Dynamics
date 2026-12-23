@@ -32,6 +32,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc31] — 2026-12-23
 
+- **Startup Part 2 moves the rods faster** (#972, owner, 2026-12-23): step 5 asks for FAST rods, so the button is held about 33 seconds instead of 49.
+  Step 6 asks for MED. Step 7 asks for MED instead of SLOW and stops at rod position 465, held about 6 seconds instead of 18; the clock plays 5× there
+  while the rods move. Steps 5 to 8 take about 137 seconds instead of 160.
 - **Pipes match the machines** (#972, owner, 2026-12-23): steel walls lit from the upper left, shaded water, real bends in place of sharp corners, weld lines at
   bends and tees, and tees whose mouths flare into the main pipe.
 - **Moving water has the reactor's look everywhere** (#972): thin streaks in the water's own color replace the dark dashes in the pipes, tees, valves, pump

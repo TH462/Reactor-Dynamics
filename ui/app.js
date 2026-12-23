@@ -5500,7 +5500,7 @@
     if (!rung) return 1;
     if (a.ck.acc_met || a.ck.awaiting_ack) return 1;      // the wait is over — hand it back
     if (rung.speed > 1 && cklActionPending(a)) return 1;  // the action first, then the wait (S-1)
-    /* `moving_speed` (startup 8 only) — the rung while the control bank is moving NOW, not merely
+    /* `moving_speed` (startup 7 and 8, hold power 2-5) — the rung while the control bank is moving NOW, not merely
      * once it has moved *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*.
      * `moving` is the rod group's own live flag; the instant it drops, the step's rung returns. */
     if (+a.st.moving_speed > 0 && rung.speed > +a.st.moving_speed && cklRodsMoving(s)) return +a.st.moving_speed;
