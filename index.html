@@ -103,13 +103,13 @@
   <figure class="board">
     <div class="shot">
       <picture>
-        <source media="(max-width: 699px)" srcset="site/shots/board_close.webp" width="1000" height="625">
-        <img src="site/shots/board_1400.webp" srcset="site/shots/board_860.webp 860w, site/shots/board_1400.webp 1400w, site/shots/board_2120.webp 2120w" sizes="(min-width: 1200px) calc(100vw - 456px), calc(100vw - 64px)" width="1400" height="780" fetchpriority="high" alt="The Reactor Dynamics control-room board: reactor, pressurizer, steam generator, turbine and their controls.">
+        <source media="(max-width: 699px)" srcset="site/shots/board_close.webp" width="1000" height="800">
+        <img src="site/shots/board_1400.webp" srcset="site/shots/board_860.webp 860w, site/shots/board_1400.webp 1400w, site/shots/board_2120.webp 2120w" sizes="(min-width: 1200px) calc(100vw - 456px), calc(100vw - 64px)" width="1400" height="780" fetchpriority="high" alt="The Reactor Dynamics control-room board at 70 % power, with the pressurizer, the steam generator and their readings.">
       </picture>
       <span class="mk" style="left:23%;top:77%">1</span><span class="mk" style="left:39.4%;top:48%">2</span><span class="mk" style="left:54.1%;top:54%">3</span><span class="mk" style="left:76.5%;top:25%">4</span>
     </div>
     <ol class="legend"><li><b>1</b>Core and rods</li><li><b>2</b>Pressurizer</li><li><b>3</b>Steam generator</li><li><b>4</b>Turbine</li></ol>
-    <figcaption class="figno">FIG. 1. THE SLS-100 BOARD AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</figcaption>
+    <figcaption class="figno"><span class="cap-whole">FIG. 1. THE SLS-100 BOARD AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</span><span class="cap-close">FIG. 1. PRESSURIZER AND STEAM GENERATOR ON THE SLS-100 BOARD, AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</span></figcaption>
   </figure>
 
   <div class="act">
@@ -145,10 +145,10 @@
         <li><h3>Startup Part 2</h3><span class="min">about 25 min</span><p>Start the reactor, bring power up past 5 % and put the turbine on line.</p></li>
         <li><h3>Startup Part 3</h3><span class="min">about 20 min</span><p>Raise power in stages to full power. The turbine leads and the rods follow.</p></li>
       </ol>
-      <div class="legs-go"><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start Startup Part 1 &rarr;</a> <a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">The three shutdown parts</a></div>
+      <div class="legs-go"><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Open Startup Part 1 &rarr;</a> <a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">The three shutdown parts</a></div>
     </div>
     <figure class="step-shot">
-      <img loading="lazy" src="site/shots/step.webp" width="800" height="904" alt="The walkthrough panel at step 1 of Startup Part 1: Start the reactor coolant pumps, with its checks ticked off.">
+      <img loading="lazy" src="site/shots/step.webp" width="800" height="904" alt="The walkthrough panel at step 1 of Startup Part 1: Start the reactor coolant pumps, with the first checks ticked off.">
       <figcaption class="figcap">FIG. 2. STEP 1 OF 14, AS THE SIMULATOR SHOWS IT</figcaption>
     </figure>
   </div>
@@ -237,7 +237,8 @@
   })();
   (function () {
     var sec = document.getElementById('wip');
-    sec.hidden = !sec.querySelector('.row:not([hidden])');
+    // No RD.Flags (site/flags.js did not load) means nothing hid the preview rows: stay hidden.
+    sec.hidden = !(window.RD && RD.Flags && sec.querySelector('.row:not([hidden])'));
   })();
 </script>
 </body>

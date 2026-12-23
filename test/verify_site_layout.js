@@ -11,6 +11,9 @@
  *   HEAD      one h1; every img has a non-empty alt
  *   CONTRAST  text against its own background is 4.5:1 or better, at 390 and 1366 px
  *   TESTSITE  the same fit with the test-site banner, pill and preview rows showing
+ *   TOC       at 1366 px a contents link shows, or shows after a click where ::details-content is unknown
+ *   FLAGS     the released home page never lists a preview row, even when site/flags.js does not load
+ *   FIGURE    the board caption is the one for the picture that width gets
  *   FILES     nothing the page asks for is missing (srcset is invisible to the build's link walk)
  * and on the home page: under 1.5 MB with every lazy picture loaded, readable without
  * JavaScript, a visible focus ring, and an "email this link" that carries the address.
@@ -44,6 +47,10 @@ var MUTATIONS = {
   table: css('\n.manual .mdoc-tw{overflow:visible}'),              // WIDTH, manual pages
   tap: css('\n.site-footer a{line-height:1.4}'),                   // TAP
   contrast: css('\n.site-footer .note{color:#4a525a}'),            // CONTRAST
+  opacity: css('\n.site-footer .note{opacity:.5}'),                 // CONTRAST, through an ancestor or the element itself
+  toc: function () { edit('site/site.css', function (s) { return s.replace('@supports selector(::details-content)', '@media all'); }); },   // TOC
+  caption: css('\n.cap-whole{display:inline !important}.cap-close{display:none !important}'),   // FIGURE
+  flagless: function () { edit('index.html', function (s) { return s.replace('window.RD && RD.Flags && sec', 'sec'); }); },   // FLAGS
   focus: css('\n:focus-visible{outline:none}'),                    // FOCUS
   h1: function () { edit('about.html', function (s) { return s.replace('</main>', '<h1>x</h1></main>'); }); },
   alt: function () { edit('physics.html', function (s) { return s.replace(/ alt="[^"]*"/, ' alt=""'); }); },
@@ -77,13 +84,19 @@ function survey(o) {
   function lum(c) { var v = c.slice(0, 3).map(function (x) { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }
   function rgba(s) { var m = s.match(/[\d.]+/g).map(Number); return m.length < 4 ? m.concat(1) : m; }
   function ground(el) { for (; el; el = el.parentElement) { var b = rgba(getComputedStyle(el).backgroundColor); if (b[3] === 1) return b; } return [255, 255, 255, 1]; }
+  function mix(c, under, op) { return c.slice(0, 3).map(function (x, i) { return x * op + under[i] * (1 - op); }); }
   Array.prototype.forEach.call(document.body.querySelectorAll('*'), function (el) {
     var q = el.getBoundingClientRect(); if (!q.width || !q.height) return;
     if (q.right > W + 1 && !scrolls(el)) out.past.push(name(el) + ' to ' + Math.round(q.right));
     if (o.tap && (el.tagName === 'A' || el.tagName === 'SUMMARY') && !el.closest('p:not(.phone-note):not(.manual-crumb), li, td, th, .dev-bar') &&
         (q.height < 43.5 || q.width < 43.5)) out.tap.push(name(el) + ' ' + Math.round(q.width) + ' x ' + Math.round(q.height));
     if (o.contrast && Array.prototype.some.call(el.childNodes, function (c) { return c.nodeType === 3 && c.data.trim(); })) {
-      var a = lum(rgba(getComputedStyle(el).color)), b = lum(ground(el)), k = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+      var fg = rgba(getComputedStyle(el).color), bg = ground(el);
+      for (var e = el; e; e = e.parentElement) {   // a faded ancestor fades the text and its ground into what is behind it
+        var op = parseFloat(getComputedStyle(e).opacity); if (op === 1) continue;
+        var behind = ground(e.parentElement); fg = mix(fg, behind, op); bg = mix(bg, behind, op);
+      }
+      var a = lum(fg), b = lum(bg), k = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
       if (k < 4.5) out.dim.push(name(el) + ' ' + k.toFixed(2));
     }
   });
@@ -108,6 +121,10 @@ function survey(o) {
       var s = await page.evaluate(survey, { tap: w === 390, contrast: w === 390 || w === 1366 });
       ck('WIDTH', at + ' does not scroll sideways', s.sw <= s.W && !s.past.length, 'page ' + s.sw + ' px wide; ' + s.past.slice(0, 3).join(', '));
       ck('FILES', at + ' loads everything it asks for', !missing.length, missing.join(', '));
+      if (f === 'index.html') {
+        var fig = await page.evaluate(function () { return { close: /board_close/.test(document.querySelector('.shot img').currentSrc), cap: document.querySelector('.figno').innerText }; });
+        ck('FIGURE', 'the board caption matches its picture at ' + w, fig.close === (w < 700) && fig.close === /PRESSURIZER AND STEAM GENERATOR/.test(fig.cap), JSON.stringify(fig));
+      }
       if (w === 390) {
         ck('TAP', f + ' links are 44 px', !s.tap.length, s.tap.slice(0, 5).join(', '));
         ck('HEAD', f + ' has one h1 and an alt on every picture', s.h1 === 1 && !s.noalt, s.h1 + ' h1, ' + s.noalt + ' without alt');
@@ -133,6 +150,33 @@ function survey(o) {
       if (PNG) await tp.screenshot({ path: path.join(PNG, 'testsite_' + tf.replace(/\.html$/, '').replace('/', '_').replace('index', 'home') + '_' + tw + '.png'), fullPage: true });
     }
     await tc.close();
+  }
+
+  /* the contents list on a desktop, as this browser draws it and as one without ::details-content would */
+  for (var known of [true, false]) {
+    var xc = await browser.newContext({ viewport: { width: 1366, height: 768 } }), xp = await xc.newPage(), renamed = 0;
+    if (!known) await xp.route('**/site/site.css*', function (q) {
+      q.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(OUT, 'site', 'site.css'), 'utf8').replace(/::details-content/g, function () { renamed++; return '::rd-unknown-part'; }) });
+    });
+    for (var xf of ['physics.html', 'manuals/06-alarm-response.html']) {
+      await xp.goto(url(xf));
+      var first = await xp.isVisible('.toc a'), box = await xp.locator('.toc summary').boundingBox();
+      if (!first && box) { await xp.mouse.click(box.x + 20, box.y + box.height / 2); }
+      ck('TOC', xf + (known ? ' shows its contents list' : ' opens its contents list on a click without ::details-content'),
+        (known ? first : renamed > 0 && !first) && await xp.isVisible('.toc a'), 'at first ' + first + ', rules renamed ' + renamed);
+    }
+    await xc.close();
+  }
+
+  /* released site, scripts on: site/flags.js served, then lost */
+  for (var lost of [false, true]) {
+    var fc = await browser.newContext({ viewport: { width: 1366, height: 768 } }), fp = await fc.newPage();
+    if (lost) await fp.route('**/site/flags.js*', function (q) { q.abort(); });
+    await fp.goto(url('index.html'));
+    var fl = await fp.evaluate(function () { return { flags: !!(window.RD && RD.Flags), channel: window.RD_CHANNEL }; });
+    ck('FLAGS', 'released home page hides Works in progress, flags.js ' + (lost ? 'lost' : 'loaded'),
+      fl.channel === 'public' && fl.flags === !lost && !(await fp.isVisible('#wip')), JSON.stringify(fl));
+    await fc.close();
   }
 
   /* the home page, once each way it is heaviest: a phone, and a large sharp desktop screen */
