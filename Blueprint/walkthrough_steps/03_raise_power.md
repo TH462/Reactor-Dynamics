@@ -79,51 +79,51 @@ As the fuel and water heat up, they weaken the reaction, and something has to ma
 
 *The turbine sets the power first. The rods then bring the water to the right temperature for that load.*
 
-()4a. Check first that ΔREF on ROD CONTROL reads within ±1.5 °F. If below, leave the rods while BORON CHEM falls. If above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()4a. Check RATE on the turbine card reads 5 MW/min or less. If it reads more, type 5 and press Enter.
+
+Note: At low power, a faster rate cools the water quicker than the rods and the charging pump can make up for, and the pressurizer can empty.
+
+()4b. Check that ΔREF on ROD CONTROL reads within ±1.5 °F. If below, leave the rods while BORON CHEM falls. If above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 5×.
 
 Note: ΔREF is how far AVG COOLANT TEMPERATURE is from its target for the present load. Below zero is too cold. From the startup walkthrough it reads about −8 °F, and the dilution brings it within range in about 5 plant-minutes.
 
-()4b. Set LOAD to 15 MW.
+()4c. Set LOAD to 15 MW.
 
 Suggested time warp: 1×.
 
-()4c. Wait for OUTPUT to reach 15 MW.
+()4d. Wait for OUTPUT to reach 15 MW.
 
 Suggested time warp: 10×.
 
-()4d. Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F. The target temperature rises with the turbine's load, and the water takes time to catch up.
+()4e. Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F. The target temperature rises with the turbine's load, and the water takes time to catch up.
 
 Suggested time warp: 5×.
 
 Note: If you withdrew rods early, this takes 2 to 5 plant-minutes longer.
 
-()4e. Bring ΔREF back within ±1.5 °F and keep it there for 2 plant-minutes. If it is below −1.0, tap WITHDRAW; if above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()4f. Bring ΔREF back within ±1.5 °F and keep it there for 2 plant-minutes. If it is below −1.0, tap WITHDRAW; if above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 5×.
 
-Note: Do this before the next move. Colder water shrinks, and letdown shuts off if PRESSURIZER LEVEL falls under 17 %. If LETDOWN reads ISOLATED, press OPEN as soon as the level is above 20 %. A tap takes a minute or two to show on ΔREF, so tapping faster goes too far. If ΔREF rises to about +10 °F, you may see an alarm: Steam Generator Pressure High. The warmer water raises SG PRESS until the ATMOS DUMP opens, near 1055 psi. This is normal, and the alarm clears as ΔREF comes back.
+Note: Do this before the next move. Colder water shrinks, and letdown shuts off if PRESSURIZER LEVEL falls under 17 %. If LETDOWN reads ISOLATED, press OPEN as soon as the level is above 20 %. ΔREF goes about 8 to 10 °F past zero before it settles, usually in 8 to 20 plant-minutes, and up to 28 if you tap late. If ΔREF rises to about +10 °F, you may see an alarm: Steam Generator Pressure High. The warmer water raises SG PRESS until the ATMOS DUMP opens, near 1055 psi. This is normal, and the alarm clears as ΔREF comes back.
 
-()4f. Set LOAD to 30 MW.
+()4g. Set LOAD to 30 MW.
 
 Suggested time warp: 1×.
 
-()4g. Wait for OUTPUT to reach 30 MW. ΔREF falls because the target temperature rises with the turbine's load. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()4h. Wait for OUTPUT to reach 30 MW. ΔREF falls because the target temperature rises with the turbine's load. If it is below −1.0, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 10× while OUTPUT rises.
 
 Note: You may see an alarm here: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal. One plant-minute is 6 seconds at 10×.
 
-()4h. Bring ΔREF within ±1.5 °F and hold it there for 2 plant-minutes. If it is below −1.0, tap WITHDRAW; if above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()4i. Bring ΔREF within ±1.5 °F and hold it there for 2 plant-minutes. If it is below −1.0, tap WITHDRAW; if above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
 Suggested time warp: 5×.
 
-Note: Keep AVG COOLANT TEMPERATURE under 590 °F in every stage, because the plant trips on high temperature before it trips on high power. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see an alarm: Heatup Rate High. The water is warming back up. This is normal.
-
-()4i. Check RATE on the turbine card reads 5 MW/min or less, the rate this procedure uses.
-
-Note: At low power, a faster rate cools the water quicker than the rods and the charging pump can make up for, and the pressurizer can empty.
+Note: ΔREF goes 10 to 13 °F above zero before it settles, in about 8 to 13 plant-minutes. Keep to the same rule. Keep AVG COOLANT TEMPERATURE under 590 °F in every stage, because the plant trips on high temperature before it trips on high power. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see an alarm: Heatup Rate High. The water is warming back up. This is normal.
 
 Background
 
@@ -181,14 +181,14 @@ Suggested time warp: 5×.
 
 Background
 
-The rods are near the top of their travel with half the power increase still to go. Falling boron strengthens the reaction. Inserting rods at the same time keeps power and temperature steady, and gives you rod travel to use later.
+CONTROL ROD POSITION reads about 480 of 627, and the rest of the power increase uses about 110 more steps. Falling boron strengthens the reaction. Inserting rods at the same time keeps power and temperature steady, and gives you rod travel to use later.
 
 [HIGHLIGHTED: Load Setpoint, Withdraw, Insert (pulsing); ΔREF, Boron Concentration, Control Rod Position, Turbine Load, Tavg, Generator Output, Reactor Power (steady)]
 
 
 7. Raise the load to 90 MWe the same way.
 
-*Near full power the rods stop withdrawing at 103 %, so make smaller withdrawals.*
+*The rods stop withdrawing at 103 % REACTOR POWER, so do most of the withdrawing here, below that.*
 
 ()7a. Set LOAD to 90 MW.
 
@@ -256,7 +256,7 @@ At full load the rods stop withdrawing at 103 % power, so you withdraw them at 9
 
 ()9a. Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.
 
-()9b. Hold ΔREF within ±1.5 for 5 plant-minutes. If below −1.0, tap WITHDRAW; if above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute. Above 101 % REACTOR POWER, tap WITHDRAW once.
+()9b. Hold ΔREF within ±1.5 for 5 plant-minutes. If below −1.0, tap WITHDRAW; above +1.0, INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute. Above 101 % REACTOR POWER, limit WITHDRAW to one tap.
 
 Note: At 103 % REACTOR POWER the rods stop withdrawing, so near full power go one tap at a time. If ΔREF stays below −1.0 °F with CONTROL ROD POSITION at 619 or more, set LOAD to 95 MW, warm to ΔREF +7.0 °F as in step 8, then set LOAD to 100 MW.
 
