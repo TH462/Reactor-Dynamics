@@ -433,7 +433,7 @@
           tap(n);
         } else if (D > hi) tap(-n);
       }
-      var thenIssued = false;
+      var thenIssued = false, nextN = 0;
       var sawHits = [], ticks = Math.round((st.hold || 0) / SEC_PER_TICK);
       for (var i = 0; i < ticks; i++) {
         if (st.ramp && (i % RAMP_EVERY === 0)) {
@@ -486,6 +486,8 @@
             if (tc.group_id === 'control' || tc.group_id === 'shutdown') tc.group_id = groupId(svc, tc.group_id);
             issue(tc); thenIssued = true;
           }
+        } else if (st.replay_then && st.replay_then.next && nextN < st.replay_then.next.length && pred(s, st.replay_then.next[nextN].when)) {
+          issue(JSON.parse(JSON.stringify(st.replay_then.next[nextN].cmd))); nextN++;   /* `next` (2026-12-22, cooldown 11e / 11f): further conditional presses, in order */
         }
         if (s.metadata && s.metadata.time_acceleration < ACCEL) {
           if (!slowTicks) firstSlow = 'step ' + curStep + ' @ t=' + s.metadata.sim_time.toFixed(1) +
@@ -620,7 +622,7 @@
          * route the player is forced onto is one the plant actually completes. This is what
          * reddens if a settle predicate is tightened past what its hold delivers. */
         if (st.replay_then) checks.push({ d: 'step ' + curStep + ' replay_then issued inside the hold',
-          pass: thenIssued, obs: thenIssued ? 'issued' : (st.replay_then.when ? JSON.stringify(st.replay_then.when) : 'accs[' + st.replay_then.after_acc + ']') + ' never met' });
+          pass: thenIssued && nextN === (st.replay_then.next || []).length, obs: thenIssued ? 'issued, ' + nextN + ' of ' + (st.replay_then.next || []).length + ' next' : (st.replay_then.when ? JSON.stringify(st.replay_then.when) : 'accs[' + st.replay_then.after_acc + ']') + ' never met' });
         if (st.accs_ordered) {
           for (var oi = 0; oi < st.accs.length; oi++) {
             if (!st.accs[oi] || !st.accs[oi].cmd) continue;

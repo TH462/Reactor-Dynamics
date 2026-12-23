@@ -5179,7 +5179,7 @@
           expect_alarms: ['cooldown_rate_high'],
           /* 2026-12-22 (chained layman S-7): on the plant that ran at full power the dump is still carrying decay heat, and the hotwell
            * level alarm lights 30 plant-min into this wait (MEASURED, chain:down, 548.1 degF); this leg's own start never lights it. */
-          note: 'Do not start cooling until BORON CHEM reads 880 ppm. If the reactor was running a few hours ago, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.',
+          note: 'Do not start cooling until BORON CHEM reads 880 ppm. If the reactor was running earlier today, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.',
           /* row 3 (2026-12-14): the ON row went with the ON button. */
           accs: [{ p: 'boron_target_ppm', op: '~', v: 1719, tol: 781.5,   /* 937.5-2500.5 ppm: the "938" floor to the box's ceiling (was 919.5, the "920" floor) */
                    hl: ['Boron Target'],
@@ -5691,7 +5691,7 @@
          * 5-minute rate peaks -158 degF/hr at +4 min. Authored replay (ramps 7 -> 12) -> tile peak
          * -85 at +42 min, never over 100, 199 degF at +120 min. Split and physics unchanged. */
         { text: 'Cool the plant with RHR into Mode 5, staying under 100 °F per hour.',
-        why: 'A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power a few hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.',
+        why: 'A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.',
           aim: 'HX SPLIT controls how fast the plant cools, and COOLDOWN RATE shows the result.',
           control: 'Residual Heat Removal (RHR)', target: 'AVG COOLANT TEMPERATURE below 199 °F',
           wait_hint: false,
@@ -5739,7 +5739,10 @@
            * at 30 degF): 32 plant-min into the step; step still 141 min; the cooldown ends at 240
            * psia and the second heatup keeps SUBCOOLING MARGIN above 196 degF. Shut at the step's
            * START instead, pressure climbs to 593 psia, past the RHR limit, and step 15 strands. */
-          replay_then: { when: { p: 'subcooling_c', op: '<', v: 25 }, cmd: { action: 'set_spray', open: false } },
+          replay_then: { when: { p: 'subcooling_c', op: '<', v: 25 }, cmd: { action: 'set_spray', open: false },
+            /* 11e / 11f on the replay: MANUAL at 300 degF, OFF under 200 psi */
+            next: [{ when: { p: 'tavg_c', op: '<', v: 148.5 }, cmd: { action: 'set_spray', open: true, pct: 50 } },
+                   { when: { p: 'pressure_mpa', op: '<', v: 1.36 }, cmd: { action: 'set_spray', open: false } }] },
           /* `< 93` (199.4 °F, printed "199") -> `< 92.5` (198.5 °F, the floor of "198"). */
           /* STEERED BY THE READOUT, NOT A FIXED SPLIT (2026-12-22, chained layman S-1). MEASURED full stack, seed 42: arriving from
            * pwr_shutdown the core still makes 2.9 MW (4.2 plant-h after the trip) and 11 % removes 2.3 MW at 340 degF, so step 11
@@ -5815,8 +5818,8 @@
                  /* 11d: `< 148.6` is 299.5 degF, the first "299". The steering sentence is what the route harness reads (`steerRate`). */
                  { p: 'tavg_c', op: '<', v: 148.6,
                    hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Tavg'],
-                   ask: 'Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, raise HX SPLIT by 5. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. Do this until AVG COOLANT TEMPERATURE reads below 300 °F.',
-                   note: 'A reading of -20 or 0 is slower than -50. COOLDOWN RATE takes about 10 plant-minutes to show the effect of a change, so wait that long before you change HX SPLIT again.',
+                   ask: 'Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 300 °F.',
+                   note: 'Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 5. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change.',
                    wait_speed: 60, speed_text: '60×. 10 plant-minutes take 10 seconds.', label: 'AVG COOLANT TEMPERATURE below 300 °F' },
                  /* 11e: `< 1.3754` is 199.5 psi, the first "199". */
                  { p: 'pressure_mpa', op: '<', v: 1.3754,
@@ -5830,13 +5833,13 @@
                    wait_speed: 1, label: 'OFF lit under SPRAY again' },
                  { p: 'tavg_c', op: '<', v: 92.5,
                    hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Tavg'],
-                   ask: 'Keep the cooling between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.',
+                   ask: 'Hold COOLDOWN RATE between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.',
                    /* LAYMAN 2026-12-20 b S-1: the tile goes back to its 149 degF top during this wait and stays there to the end.
                     * MEASURED (routes harness): back on the stop at 341.4 plant-min (253 psia) typical seed 42, 341.5 seed 7, 347.0 with
                     * the spray shut at 40 degF, 370.0 spray_off_late; every route after the spray came off and before 11d ticks. */
                    note: 'SUBCOOLING MARGIN rises back to the top of its scale, 149 °F, as the water cools.',
                    wait_speed: 60, speed_text: '60×. 10 plant-minutes take 10 seconds.', label: 'AVG COOLANT TEMPERATURE below 199 °F' }],
-          hl: ['RHR — HX Split', 'Pressurizer Spray — Off'], hl_watch: ['Residual Heat Removal (RHR)', 'Pressurizer Spray (PZR)', 'Subcooling Margin', 'Tavg'] },
+          hl: ['RHR — HX Split', 'Pressurizer Spray — Off', 'Pressurizer Spray — Manual'], hl_watch: ['Residual Heat Removal (RHR)', 'Pressurizer Spray (PZR)', 'Subcooling Margin', 'Primary Pressure', 'Tavg'] },
         /* THE SPRAY COMES OFF HERE, NOT AT THE RCP STEP — see the note on that step. The plant
          * is cold by now, so the pressurizer shell has almost nothing left to give: MEASURED,
          * shutting the spray at 274.7 degF put pressure up 33 psi/min and cost the leg its RHR;

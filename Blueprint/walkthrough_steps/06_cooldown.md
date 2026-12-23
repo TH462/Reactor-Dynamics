@@ -28,7 +28,7 @@
 
 Suggested time warp: 600×.
 
-Note: Do not start cooling until BORON CHEM reads 880 ppm. If the reactor was running a few hours ago, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.
+Note: Do not start cooling until BORON CHEM reads 880 ppm. If the reactor was running earlier today, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.
 
 Background
 
@@ -232,11 +232,11 @@ Suggested time warp: 10× while you wait to shut the spray.
 
 Note: Do not wait long. Below 40 °F, water boils at the top of the reactor vessel: PRESSURIZER LEVEL jumps up, then drops when you press OFF.
 
-()11d. Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, raise HX SPLIT by 5. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. Do this until AVG COOLANT TEMPERATURE reads below 300 °F.
+()11d. Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 300 °F.
 
 Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
 
-Note: A reading of -20 or 0 is slower than -50. COOLDOWN RATE takes about 10 plant-minutes to show the effect of a change, so wait that long before you change HX SPLIT again.
+Note: Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 5. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change.
 
 ()11e. If PRIMARY PRESSURE reads 200 psi or more, press MANUAL under SPRAY and wait for it to read below 200 psi.
 
@@ -248,7 +248,7 @@ Note: The metal of the pressurizer is still hot, so pressure climbs while the sp
 
 Suggested time warp: 1×.
 
-()11g. Keep the cooling between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.
+()11g. Hold COOLDOWN RATE between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.
 
 Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
 
@@ -260,9 +260,9 @@ Note: COOLDOWN RATE reads negative while the plant cools. If the Cooldown Rate H
 
 Background
 
-A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power a few hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.
+A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.
 
-[HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Tavg (steady)]
+[HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off, Pressurizer Spray — Manual (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Primary Pressure, Tavg (steady)]
 
 
 12. Check the spray is shut now that the plant is cold.
