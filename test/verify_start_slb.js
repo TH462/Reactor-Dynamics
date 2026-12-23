@@ -262,6 +262,21 @@ var STARTS = [
   ck('a held Enter, and a held Space, is one press: no MSIV, SCRAM or ROD MG command, one press of the others', hk.Enter.join() === one && hk.Space.join() === one, JSON.stringify(hk));
   var arrow = (await heldKey('[data-item="imrpq29jo7t"] .bd-num-steps button', 'Enter')).split(',').length;
   ck('...and a number arrow still repeats while Enter is held', arrow >= 10, arrow + ' commands');
+  /* THE PLANT SHUTS THE VALVE BETWEEN THE TWO PRESSES (critic, 2026-12-23): the second press of CONFIRM? sent open_msiv. Armed, shut by a command that is not the
+   * player's, pressed again at once and 0.6 s later: nothing opens, and the tag is gone. Seen red on 3062501f, 2026-12-23. */
+  await p.waitForTimeout(3200);
+  await p.evaluate(function () { window.__cmds.length = 0; document.querySelector('[data-item="bdVlvMsiv"] button').click(); });
+  var race = await p.evaluate(async function () {
+    var say = function () { var e = document.querySelector('[data-item="bdVlvMsiv"]'); return e.querySelector('button').textContent + (e.classList.contains('bd-msiv-confirm') ? '+tag' : ''); }, o = { armed: say() };
+    RD.__dev.service().handleCommand({ action: 'close_msiv' }); window.__cmds.length = 0;
+    for (var i = 0; i < 20 && RD.PwrBoard.lastSnapshot().instruments.msiv_open; i++) await new Promise(function (r) { setTimeout(r, 40); });
+    document.querySelector('[data-item="bdVlvMsiv"] button').click(); await new Promise(function (r) { setTimeout(r, 500); });
+    o.after = say(); o.cmds = window.__cmds.join(','); o.open = RD.__dev.service().assembleSnapshot().instruments.msiv_open; return o; });
+  ck('MSIV: shut by the plant while CONFIRM? stands, the second press does not open it, and the button says OPEN', race.armed === 'CONFIRM?+tag' && race.cmds === '' && race.open === false && race.after === 'OPEN', JSON.stringify(race));
+  await p.waitForTimeout(3200);
+  await p.evaluate(function () { document.querySelector('[data-item="bdVlvMsiv"] button').click(); }); await p.waitForTimeout(600);
+  var reop = await p.evaluate(function () { return window.__cmds.join(','); });
+  ck('...and 3 s later one press on OPEN asks the plant to open it', reop === 'open_msiv', reop);
   ck('MSIV guard: no page errors', !errs.length, errs[0]);
   await p.close();
   await b.close();

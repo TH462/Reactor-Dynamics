@@ -3359,7 +3359,11 @@
    * that button yellow and it reads CONFIRM? for 3 s; a press on either within that time closes the valve. Opening is one press.
    * Until 2026-12-23 CONFIRM? was a tag of its own over the turbine valve, and a late click landed on what was under it
    * (layman pass 2026-12-15). It is the button's own caption now, so a late press only asks again. verify_start_slb.js gates it. */
-  var msivArm = null;
+  var msivArm = null, msivEpoch = null;
+  function epochOf(s) { return s && s.metadata ? s.metadata.timeline_epoch : null; }
+  /* CONFIRM? stands only while there is a valve to close, on the plant it was asked about (critic 2026-12-23: the plant shut the
+   * MSIV between the two presses, the button still read CONFIRM? and the second press sent open_msiv). */
+  function msivArmed(s) { return !!msivArm && epochOf(s) === msivEpoch && !!IN(s).msiv_open; }
   function disarmMsiv() {
     if (!msivArm) return;
     clearTimeout(msivArm);
@@ -3368,16 +3372,16 @@
   function fireMsivClose() { disarmMsiv(); cmd({ action: 'close_msiv' }); }
   function armMsivClose() {
     disarmMsiv();
-    msivArm = setTimeout(disarmMsiv, 3000);
+    msivArm = setTimeout(disarmMsiv, 3000); msivEpoch = epochOf(snapNow());
     paintMsivKey();
   }
   /* at once, not at the next broadcast: a paused plant sends none */
   function paintMsivKey() {
     var stage = refs && refs.stage, tile = stage && stage.querySelector ? stage.querySelector('[data-item="bdVlvMsiv"]') : null, b = tile && tile.querySelector('button');
     if (!b) return;
-    var s = snapNow(), it = { id: 'bdVlvMsiv' }, D = RD.PwrBoardDriver;
-    tile.classList.toggle('bd-msiv-confirm', !!msivArm);
-    b.classList.toggle('bd-warn', !!msivArm); b.classList.toggle('bd-fit-y', !!msivArm); b._fit = msivArm ? 'y' : '';
+    var s = snapNow(), it = { id: 'bdVlvMsiv' }, D = RD.PwrBoardDriver, on = msivArmed(s);
+    tile.classList.toggle('bd-msiv-confirm', on);
+    b.classList.toggle('bd-warn', on); b.classList.toggle('bd-fit-y', on); b._fit = on ? 'y' : '';
     if (s && b.firstChild) { b.firstChild.nodeValue = D.buttonLabel(it, s); b.title = D.buttonTitle(it, s); b.setAttribute('aria-label', b.title); }
   }
 
@@ -3404,7 +3408,7 @@
     var k = VALVE_KEYS[id];
     if (!k) return null;
     if (valveKeyFixed(id, s)) return 'This plant has no control for ' + k[1] + '.';
-    if (id === 'bdVlvMsiv' && msivArm) return 'Press again within 3 seconds to close ' + k[1] + '. This trips the turbine and the reactor.';
+    if (id === 'bdVlvMsiv' && msivArmed(s)) return 'Press again within 3 seconds to close ' + k[1] + '. This trips the turbine and the reactor.';
     var open = VALVE_OPEN[k[0]](s);
     return (open ? 'Close ' : 'Open ') + k[1] + (open && id === 'bdVlvMsiv' ? '. It takes two presses, because it trips the turbine and the reactor.' : '.');
   }
@@ -3413,16 +3417,22 @@
     var vid = VALVE_KEYS[id][0];
     BUTTONS[id] = {
       press: function (s) { VALVE_TOGGLE[vid](!VALVE_OPEN[vid](s)); },
-      label: function (s) { return id === 'bdVlvMsiv' && msivArm ? 'CONFIRM?' : VALVE_OPEN[vid](s) ? 'CLOSE' : 'OPEN'; }
+      label: function (s) { return id === 'bdVlvMsiv' && msivArmed(s) ? 'CONFIRM?' : VALVE_OPEN[vid](s) ? 'CLOSE' : 'OPEN'; }
     };
   });
-  BUTTONS.bdVlvMsiv.warn = function () { return !!msivArm; };
+  BUTTONS.bdVlvMsiv.warn = function (s) {
+    if (msivArm && !msivArmed(s)) setTimeout(paintMsivKey, 0);      // the plant shut it, or another plant was loaded: the tile goes back too
+    return msivArmed(s);
+  };
 
   // Clickable-valve toggle targets (component onControl 'toggle')
   var VALVE_TOGGLE = {
     imrpp2g2m8k: function (open) { cmd({ action: 'set_afw_block', open: open }); },   // AFW block valve (independent of pump START/STOP)
     imrpp99kx2y: function (open) {
-      if (open) { disarmMsiv(); cmd({ action: 'open_msiv' }); return; }
+      var now = snapNow();
+      if (msivArm && epochOf(now) !== msivEpoch) disarmMsiv();
+      if (msivArm && !IN(now).msiv_open) return;            // the second press of a CONFIRM? never opens the valve that has just shut
+      if (open) { cmd({ action: 'open_msiv' }); return; }
       if (msivArm) fireMsivClose(); else armMsivClose();   // #924: two presses to close
     },
     imrppb3kuav: function (open) { cmd({ action: open ? 'open_block_valve' : 'close_block_valve' }); },
@@ -5884,8 +5894,8 @@
     imsgti1p0rm: read(1014, 711, 'r', 12, { unitSlot: 18 }),
     imsgti5glbn: small(893, 728.5, 11),
     imsgti0gnpf: read(1014, 728.5, 'r', 12, { unitSlot: 18 }),
-    bdSealInjectionLabel: small(893, 744.5, 11),
-    bdSealInjection: read(1014, 744.5, 'r', 12, { unitSlot: 18 }),
+    bdSealInjectionLabel: small(893, 742.5, 11),
+    bdSealInjection: read(1014, 742.5, 'r', 12, { unitSlot: 18 }),
     /* RHR / ECCS / CHARGING / LETDOWN, L-shaped: the corner under CHARGING and LETDOWN is CONTAINMENT's. The charging demand box
      * stood in that corner (it shows in MANUAL only), so it takes COOLDOWN RATE's place under ECCS, and COOLDOWN RATE, an RHR
      * reading, takes RHR's empty third row. */
