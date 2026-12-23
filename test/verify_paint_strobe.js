@@ -47,7 +47,7 @@
  *       frames (32 MB at rc30: 17 of 49), and (a) is the check that tells the two builds apart. (a) had no blank frame in either.
  * (b) needs 30 frames in 60 s; under that it prints NOT REPRODUCED and the score loses those checks, so run_all drifts and says so.
  * INJECTION: std_pipe.js, app.js and shell.css back at rc30 -> both (a) checks red (60.1 a second, 34 layers), 2026-12-23.
- * Run: node test/verify_paint_strobe.js   (--areas: only these two phases) */
+ * Run: node test/verify_paint_strobe.js   (--areas: only the latch and these two phases) */
 'use strict';
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&init=hot_full_power&run=1';
@@ -122,10 +122,34 @@ async function areas() {
     ck('64 MB of tile memory at 2391x1293: the ' + k + ' is drawn blank in at most 15 % of frames', md > 200 && blank <= 0.15 * fr.length && (k !== 'vital strip' || nVit === 6), blank + ' of ' + fr.length + ' frames blank, ' + md + ' lit samples, machine load ' + LOAD);
   });
 }
+/* THE LATCH LETS GO (critic 2026-12-23): it was for the rest of the session. The probe's verdicts are fed in on a made-up clock, so no runner's
+ * speed decides this; the whole path was MEASURED once on a Mac with its graphics card (CPU throttled 4 s, then not: back in 34 s; before,
+ * still paint mode at 60 s; software drawing, still paint mode at 60 s). INJECT=no_leave (the need never met) -> red. */
+async function latch() {
+  var b = await require('playwright').chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 1000, height: 700 } });
+  await p.goto(URL); await p.waitForSelector('#mainMenuBtn'); await p.waitForTimeout(1500);
+  if (!(await p.evaluate(function () { return document.getElementById('missionOverlay').hidden; }))) await p.keyboard.press('Escape');
+  var r = await p.evaluate(async function (inj) {
+    var P = window.StdPipe, s = RD.__dev.service(), o = {}, t = 1e6; P._holdClock();
+    function wait(ms) { return new Promise(function (f) { setTimeout(f, ms); }); }
+    function fast(sec, worst) { for (var e = t + sec * 1000; t < e; t += 5000) { if (inj === 'no_leave' && !worst) continue; P._probed(worst || 16, t); if (P.flowMode() !== 'paint') return; } }
+    function state() { return P.flowMode() + ' ' + s.pacing.stepBudgetMs + ' ' + (document.documentElement.classList.contains('rd-paint') ? 'still' : 'moving'); }
+    o.card = P._hasCard(); o.before = state();
+    o.first = P._latch(true); await wait(600); o.latched = state();
+    fast(25); fast(5, 90); fast(25); o.broken = P.flowMode();        // a slow frame starts the count again
+    fast(15); await wait(1500); o.out = state(); o.posed = document.querySelectorAll('.rd-anim-inl').length;
+    o.second = P._latch(true); fast(60); o.second60 = P.flowMode(); fast(70); o.second130 = P.flowMode();
+    o.soft = P._latch(); fast(4000); o.softAfter = P.flowMode(); return o;
+  }, process.env.INJECT || '');
+  await b.close();
+  ck('slow drawing ends after 30 s of fast frames on end: motion, valve slides and the 40 ms physics budget come back', r.before === 'clock 40 moving' && r.latched === 'paint 70 still' && r.broken === 'paint' && r.out === 'clock 40 moving' && r.posed === 0, JSON.stringify(r));
+  ck('it cannot flap (the next one asks 120 s), and a browser that draws in software never leaves it', r.first.needS === 30 && r.second.needS === 120 && r.second60 === 'paint' && r.second130 === 'clock' && r.card === false && r.soft.canLeave === false && r.softAfter === 'paint', JSON.stringify([r.card, r.second, r.second60, r.second130, r.soft, r.softAfter]));
+}
 var pass = 0, fail = 0, norep = [];
 function score() { console.log('\n' + pass + '/' + (pass + fail) + (norep.length ? '   ' + norep.length + ' NOT REPRODUCED: ' + norep.join(', ') + ' (run it again on a quieter machine)' : '')); }
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 (async function () {
+  await latch();
   await areas();
   if (ONLY_AREAS) { score(); process.exit(fail ? 1 : 0); }
   var b = await require('playwright').chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader'] });
