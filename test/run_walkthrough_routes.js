@@ -1858,7 +1858,10 @@ function runJob(legId, routeId, mutId, ctx) {
       if (a.condition && !L._evaluateCondition(a.condition, ins)) return;
       var m = a.direction === 'high' ? a.setpoint - v : v - a.setpoint;
       if (!o[a.id] || m < o[a.id].m) o[a.id] = { m: m, v: v, t: Math.round(t() - S.t0) }; }); }
-  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_NEAR) nearTrack(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
+  /* WR_TAP=<module>: `module(s, svc, legId)` is called on every tick (test/run_instructor_rules.js: the Instructor's rules watch the
+   * same six walkthroughs, and its mistake cases act inside the call). Never set on the gate; a returned snapshot replaces `s`. */
+  var TAP = process.env.WR_TAP ? require(process.env.WR_TAP) : null;
+  function tick() { var r = svc.tick(); if (r) s = r; if (TAP && s) s = TAP(s, svc, legId) || s; watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_NEAR) nearTrack(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
     if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
