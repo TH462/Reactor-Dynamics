@@ -887,7 +887,7 @@
     imrmssto6d: e('Auxiliary Feedwater',
       'The emergency feed path — starts, stops or arms AFW to the steam generator.',
       'AFW is the heat sink of last resort after main feed is lost. The pumps start by themselves on low-low SG ' +
-      'level (17 % of narrow range); STOP stops them and leaves that start armed. It delivers far less than main ' +
+      'level (17 % of narrow range) while AUTO is lit; STOP stops them and turns that start off. It delivers far less than main ' +
       'feed — enough to remove decay heat, not enough to run the plant. How much of that flow reaches ' +
       'the generator is the flow control valves\' business, and on this board they are the automation ' +
       'channel\'s, not yours: it holds narrow-range level in a band. Your levers are STOP and AUTO.',
@@ -897,20 +897,19 @@
      * on the board, which is what caught these: a Scanner description for a control nobody can
      * point at is copy that can never be read. */
     imrmssoa137: e('STOP (Auxiliary Feedwater (AFW))',
-      'Stops BOTH auxiliary feed pumps. The auto-start stays armed, so the card reads STANDBY.',
-      'STANDBY means stopped but still armed: if steam generator level falls to the low-low setpoint ' +
-      '(17 % of narrow range) both pumps start by themselves, and the same signal trips the reactor. ' +
-      'Nothing on this card disarms that start. It reaches the turbine-driven ' +
-      'pump as well as the motor-driven one — those are two separate machines with a switch each, and ' +
-      'this button works both. If a safety injection is standing, it will refuse and say so: an SI ' +
+      'Stops BOTH auxiliary feed pumps and turns off their automatic start. The card reads SECURED.',
+      'While STOP is lit nothing starts the pumps: not low-low steam generator level, not a safety ' +
+      'injection, not a loss of main feed or of offsite power. In Modes 1 to 3 the button is red, because ' +
+      'the plant needs that start; in Modes 4 and 5 it is white, because residual heat removal carries ' +
+      'the heat. It works the turbine-driven pump as well as the motor-driven one. If a safety injection is standing, it will refuse and say so: an SI ' +
       'signal is itself an aux feed start, so secure the injection first.', CI, '10.0'),
     imrmssr9ihq: e('AUTO (Auxiliary Feedwater (AFW))',
-      'Starts the motor-driven aux feed pump on its level hold.',
-      'The Hot Standby lineup: the pump runs, and its level hold lets water in only while steam ' +
-      'generator level is below 38 %. At power the level sits above that, so a press there changes no ' +
-      'flow. The lamp shows the auto-start is armed, which on this plant is always: low-low steam ' +
-      'generator level, a safety injection, loss of main feed above 5 % power or loss of offsite power ' +
-      'start the pumps whether AUTO was pressed or not.', CI, '10.0'),
+      'Lets the aux feed pumps start by themselves. Lit whenever that start is on.',
+      'The pumps then start on low-low steam generator level, a safety injection, loss of main feed ' +
+      'above 5 % power, loss of offsite power, or a reactor trip with low Tavg. With main feed in service a ' +
+      'press starts nothing, and a pump you started goes back to STANDBY. With main feed off, a press ' +
+      'also starts the motor-driven pump, as in Hot Standby: its level hold lets water in only while ' +
+      'steam generator level is below 38 %.', CI, '10.0'),
     ims2k81zwi8: e('Auxiliary Feedwater (AFW) Pumps',
       'These two pumps feed the steam generator when main feedwater is lost. A motor drives the left one and a turbine the right one.',
       'Each wheel turns only when the shaft of its own pump turns. With no electrical power, only the turbine-driven pump can ' +

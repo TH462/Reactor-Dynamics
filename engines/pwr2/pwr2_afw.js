@@ -180,6 +180,9 @@
        * facade sets these booleans off its latches -- this file still decides nothing. */
       mdafwRunning: opts.mdafwRunning === undefined ? false : !!opts.mdafwRunning,
       tdafwRunning: opts.tdafwRunning === undefined ? false : !!opts.tdafwRunning,
+      /* the selector (owner, 2026-12-23): AUTO arms the automatic starts, STOP disarms them. Read by the protection driver
+       * `afw_auto`, never by stepAFW. An old save has none and was armed (migrated in the shell). */
+      auto: opts.auto === undefined ? true : !!opts.auto,
       mdafwAvail: opts.mdafwAvail === undefined ? 1 : opts.mdafwAvail,
       tdafwAvail: opts.tdafwAvail === undefined ? 1 : opts.tdafwAvail,
       /* THE DISCHARGE BLOCK (#507 wave 6) — the TMI-2 tagged-shut valves: downstream of

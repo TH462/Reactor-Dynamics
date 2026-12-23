@@ -84,9 +84,9 @@ var S = {}, FILM = {}, w, i;
   w.press('AFW STOP'); w.go(2); w.press('ECCS START'); S.locaStart = w.go(5);
   /* every feedwater source gone: offsite power lost, then AUX FEED STOP with the level still good */
   w = world(); w.fail('loss_of_offsite_power'); FILM.loop = w.film(120, 5); S.loop = keep(w.snap()); w.press('AFW STOP'); S.afwStop = w.go(10);
-  /* AUX FEED STOP with nothing feeding, until the low-low level starts it again: after a trip, and with main feed turned off */
+  /* AUX FEED STOP with nothing feeding: no level starts a pump (owner, 2026-12-23), after a trip and with main feed turned off; then AUTO */
   w = world(); w.cmd({ action: 'scram' }); w.go(900, 30); w.press('FEED OFF', 'AFW STOP'); FILM.dryTrip = w.film(1500, 10);
-  w = world(); w.press('FEED OFF'); w.go(300, 10); w.press('AFW STOP'); FILM.dryOff = w.film(1500, 10);
+  w = world(); w.press('FEED OFF'); w.go(300, 10); w.press('AFW STOP'); FILM.dryOff = w.film(1500, 10); w.press('AFW AUTO'); S.dryAuto = w.go(5);
   /* the dump: AUTO pressed after a trip, and the condenser lost at hot zero power */
   w = world(); w.cmd({ action: 'scram' }); w.go(300); S.dumpOpen = keep(w.snap()); w.press('DUMP AUTO'); S.dumpPress = w.go(10);
   w = world('hot_zero_power'); w.fail('loss_of_condenser_vacuum'); FILM.cond = w.film(120, 5); S.cond = keep(w.snap());
@@ -134,7 +134,7 @@ function suite() {
   rec = []; madeAt = 0;
   /* 1. WHOLE BOARDS */
   var AUTO = ['ECCS AUTO', 'CHG AUTO', 'LTDN OPEN', 'FEED AUTO', 'SPRAY AUTO', 'HTR AUTO', 'ADV AUTO', 'RCP ON'];
-  whole('full power: green and white only', S.full, { g: AUTO.concat('DUMP AUTO', 'LATCH'), w: ['AFW STOP', 'RHR ISOLATE', 'MED'] });
+  whole('full power: green and white only', S.full, { g: AUTO.concat('DUMP AUTO', 'LATCH', 'AFW AUTO'), w: ['RHR ISOLATE', 'MED'] });
   ck('full power, 10 minutes: never a yellow or a red', (function () { forget(); return FILM.full.every(function (s) { return NAMES.every(function (n) { var c = color(s, n); return c !== 'y' && c !== 'r'; }); }); })());
   whole('ten minutes after a trip: everything fits, the dump holding temperature too', S.trip,
     { g: AUTO.concat('DUMP AUTO'), w: ['RHR ISOLATE', 'TRIP', 'MED'], O: ['AFW AUTO'] });
@@ -142,9 +142,9 @@ function suite() {
   whole('cooling down, Mode 4', S.mode4, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO'], w: ['AFW STOP', 'FEED OFF', 'TRIP', 'MED'], y: ['RCP OFF', 'LTDN SHUT', 'SPRAY OFF', 'HTR OFF', 'DUMP CLOSE'] });
   whole('cold, Mode 5', S.cold, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO'], w: ['AFW STOP', 'RCP OFF', 'LTDN SHUT', 'FEED OFF', 'SPRAY OFF', 'HTR OFF', 'DUMP CLOSE', 'TRIP', 'MED'] });
   whole('every MANUAL at full power is yellow, and so is ECCS START with nothing calling for it', S.manual,
-    { g: ['RCP ON', 'LTDN OPEN', 'LATCH'], w: ['AFW STOP', 'RHR ISOLATE', 'BORON STOP', 'MED'], y: ['ECCS START', 'CHG MANUAL', 'FEED MAN', 'SPRAY MANUAL', 'HTR MANUAL', 'DUMP MAN', 'ADV MAN'] });
+    { g: ['RCP ON', 'LTDN OPEN', 'LATCH', 'AFW AUTO'], w: ['RHR ISOLATE', 'BORON STOP', 'MED'], y: ['ECCS START', 'CHG MANUAL', 'FEED MAN', 'SPRAY MANUAL', 'HTR MANUAL', 'DUMP MAN', 'ADV MAN'] });
   whole('every OFF at full power is yellow', S.off,
-    { g: ['RCP ON', 'LATCH'], w: ['AFW STOP', 'RHR ISOLATE', 'BORON STOP', 'MED'], y: ['ECCS STOP', 'CHG OFF', 'LTDN SHUT', 'FEED MAN', 'SPRAY OFF', 'HTR OFF', 'DUMP CLOSE', 'ADV CLOSE'] });
+    { g: ['RCP ON', 'LATCH', 'AFW AUTO'], w: ['RHR ISOLATE', 'BORON STOP', 'MED'], y: ['ECCS STOP', 'CHG OFF', 'LTDN SHUT', 'FEED MAN', 'SPRAY OFF', 'HTR OFF', 'DUMP CLOSE', 'ADV CLOSE'] });
   is('main feed stopped at power', S.feedOff, 'FEED OFF', 'r'); is('main feed stopped after the trip', S.rcpOffHot, 'FEED OFF', 'w');
   is('the turbine being unloaded', S.unload, 'UNLOAD', 'w');
   ['RHR ISOLATE', 'ECCS STOP', 'CHG OFF', 'ADV CLOSE'].forEach(function (n) { is('Mode 4, set by hand', S.mode4off, n, 'y'); });
@@ -161,13 +161,13 @@ function suite() {
   ck('large break, STOP pressed: the press reset the latch, and pressure is still below the setpoint', S.locaStop.control_state.si_actuated === false && S.locaStop.instruments.primary_pressure * PSI < 1715);
   is('large break, STOP pressed', S.locaStop, 'ECCS STOP', 'r'); is('large break, STOP then START by hand', S.locaStart, 'ECCS START', 'g');
   ck('offsite power lost, aux feed stopped: the press reset its latch and the level is good', S.afwStop.control_state.afas_actuated === false && S.afwStop.instruments.sg_level > 30);
-  is('offsite power lost, aux feed stopped, level still good', S.afwStop, 'AFW STOP', 'w');
+  is('offsite power lost, aux feed stopped, level still good', S.afwStop, 'AFW STOP', 'r');
   [['after a trip, aux feed stopped', FILM.dryTrip], ['main feed off, aux feed stopped', FILM.dryOff]].forEach(function (r) {
-    ck(r[0] + ': STOP is white while the level is good, red under 28 %, and dark when the low-low level starts it', course(r[1], 'AFW STOP') === 'w>r>-', course(r[1], 'AFW STOP'));
-    forget(); var bad = r[1].filter(function (s) { var c = color(s, 'AFW STOP'), i = s.instruments; return c === 'r' ? !(i.sg_level < 31 && i.fw_flow < 0.004) : c === 'w' && i.sg_level < 26; });
-    ck('...red only with the level under the band and nothing flowing, and never white at 26 % or less', !bad.length, bad.length + ' snapshots');
+    var c = course(r[1], 'AFW STOP'), low = Math.min.apply(null, r[1].map(function (s) { return s.instruments.sg_level; })), ran = r[1].filter(function (s) { return s.instruments.afw_pump_running; }).length;
+    ck(r[0] + ': STOP stays red, and the level falls through 17 % with no pump starting', c === 'r' && low < 17 && ran === 0, c + ', lowest ' + low.toFixed(1) + ' %, pump running in ' + ran);
   });
-  ck('a large break: AUX FEED STOP is never red before the automatic start', course(FILM.loca, 'AFW STOP').indexOf('r') < 0, course(FILM.loca, 'AFW STOP'));
+  is('AUTO pressed on that dry generator', S.dryAuto, 'AFW STOP', null); ck('...and the motor-driven pump runs', S.dryAuto.instruments.afw_pump_running === true);
+  ck('a large break: AUX FEED STOP is never lit with the selector in AUTO', course(FILM.loca, 'AFW STOP') === '-', course(FILM.loca, 'AFW STOP'));
   ck('the dump is open five minutes after a trip, in its trip controller', S.dumpOpen.control_state.steam_dump_pct > 2 && S.dumpOpen.control_state.steam_dump_mode === 'tavg' && S.dumpOpen.control_state.steam_dump_off_normal === true);
   is('...holding temperature', S.dumpOpen, 'DUMP AUTO', 'g'); is('AUTO pressed after the trip', S.dumpPress, 'DUMP AUTO', 'g');
   is('steam-pressure mode with the turbine on line', S.dumpOnLine, 'DUMP AUTO', 'y');
@@ -189,14 +189,9 @@ function suite() {
   is('letdown shut at low level', edit(B, { pzr_level: 15 }), 'LTDN SHUT', 'w');
   is('level 21 points under its program', edit(B, { pzr_level_dev: -21 }), 'CHG OFF', 'r'); is('level 15 %', edit(B, { pzr_level: 15 }), 'CHG OFF', 'r');
   ['pzr_level_low', 'pzr_level_cutoff', 'pzr_level_lolo'].forEach(function (id) { is('alarm ' + id + ' in', edit(B, null, null, A(id)), 'CHG OFF', 'r'); });
-  is('level good, nothing flowing', edit(B, { fw_flow: 0 }), 'AFW STOP', 'w'); is('level 25 %, hot, nothing flowing', edit(B, { sg_level: 25, fw_flow: 0 }), 'AFW STOP', 'r');
-  is('level 25 %, hot, main feed flowing', edit(B, { sg_level: 25, fw_flow: 0.02 }), 'AFW STOP', 'w'); is('level 25 %, cold, nothing flowing', edit(B, { sg_level: 25, fw_flow: 0, tavg: F(150) }), 'AFW STOP', 'w');
+  var X = edit(B, null, { afw_auto: false });
+  is('aux feed out of AUTO, 400 F', X, 'AFW STOP', 'r'); is('aux feed out of AUTO, 300 F', edit(X, { tavg: F(300) }), 'AFW STOP', 'w'); is('aux feed out of AUTO, 150 F', edit(X, { tavg: F(150) }), 'AFW STOP', 'w');
   is('aux feed latch in', edit(B, null, { afas_actuated: true }, null), 'AFW AUTO', 'O');
-  (function () {   // the 3 seconds, on a history: level good, then dry at t = 100
-    var h = [98, 99, 100, 101, 102.5, 103.2].map(function (t) { return edit(B, { sg_level: t < 100 ? 50 : 25, fw_flow: 0 }, null, function (o) { o.metadata.sim_time = t; }); });
-    forget(); var c = h.map(function (s) { return color(s, 'AFW STOP'); }).join('');
-    ck('the level falls under the band with nothing flowing: red after 3 seconds, not before', c === 'wwwwwr', c);
-  })();
   (function () {   // the 20 seconds, on a history: the interlock in, out at t = 100, back for one reading, out again
     var h = [[99, true], [100, false], [119, false], [120, false], [121, true], [122, false], [141, false], [142, false]].map(function (r) { return edit(S.full, null, { steam_dump_c9: r[1] }, function (o) { o.metadata.sim_time = r[0]; }); });
     forget(); var c = h.map(function (s) { return color(s, 'DUMP AUTO'); }).join('');
@@ -222,7 +217,7 @@ function suite() {
   var O = edit(S.off, at350()), hotRcp = edit(S.rcpOffHot, at350()), rhr = edit(S.rhrHot, at350()), fo = edit(S.feedOff, at350({ rps_scrammed: false }));
   [['tavg', F(350), F(345), hotRcp, 'RCP OFF', 'r', 'y'], ['tavg', F(200), F(205), hotRcp, 'RCP OFF', 'w', 'y'], ['power_range', 5, 3, fo, 'FEED OFF', 'r', 'w'],
    ['primary_pressure', 1715 / PSI, 1765 / PSI, O, 'ECCS STOP', 'r', 'y'], ['steam_pressure', 327.7 / PSI, 347.7 / PSI, O, 'ECCS STOP', 'r', 'y'],
-   ['sg_level', 28, 31, edit(O, { fw_flow: 0 }), 'AFW STOP', 'r', 'w'], ['pzr_level_dev', -20, -16, O, 'CHG OFF', 'r', 'y'], ['pzr_level', 17, 21, O, 'CHG OFF', 'r', 'y'],
+   ['tavg', F(350), F(345), edit(O, null, { afw_auto: false }), 'AFW STOP', 'r', 'w'], ['pzr_level_dev', -20, -16, O, 'CHG OFF', 'r', 'y'], ['pzr_level', 17, 21, O, 'CHG OFF', 'r', 'y'],
    ['primary_pressure', 449.7 / PSI, 439.7 / PSI, rhr, 'RHR ALIGN', 'r', 'g']].forEach(function (r) {
     var c = [r[1], (r[1] + r[2]) / 2, r[2]].map(function (x) { return course(made(function () { return parked(r[3], r[0], x); }), r[4]); });
     ck(r[4] + ' with ' + r[0] + ' parked on its threshold, noise and all: one change at most', c.every(function (x) { return x.split('>').length <= 2; }), c.join('  '));
@@ -252,8 +247,7 @@ mut('low steam pressure is not read', '(o.loPress || o.loSteam)', '(o.loPress)')
 mut('a scenario exception', 'o.siHeld = c.si_rearm_blocked === true;', "o.siHeld = c.si_rearm_blocked === true; if (s.metadata.start_script) o.siCalled = false;");
 mut('the reset hold is not read', 'c.siHeld || ', ''); mut('the letdown cut is not read', ' || c.ltdnCut', '');
 mut('the low level is not read for letdown', 'c.siHeld || c.pzrLow', 'c.siHeld');
-mut('aux feed: temperature is not read', 'need = o.hot && o.noFeed', 'need = o.noFeed'); mut('aux feed: flow is not read', 'o.hot && o.noFeed && o.sgLow', 'o.hot && o.sgLow');
-mut('aux feed: the level is not read', 'o.noFeed && o.sgLow', 'o.noFeed'); mut('aux feed: red only at the low-low level', 'i.sg_level, 28, 31', 'i.sg_level, 17, 20'); mut('aux feed: no wait', 'var FIT_HOLD_S = 3;', 'var FIT_HOLD_S = 0;');
+mut('aux feed: STOP lights off the pump, not the selector (as it was)', 'active: function (s) { return !afwArmed(s); }', 'active: function (s) { return !(IN(s).afw_active || IN(s).afw_pump_running); }');
 mut('dump: yellow after every trip (as it was)', 'c.steam_dump_off_normal === true && !i.turbine_tripped', 'c.steam_dump_off_normal === true');
 mut('dump: the mode is not read', 'f.c9Lost || f.dumpOff', 'f.c9Lost'); mut('dump: the condenser is not read', 'f.c9Lost || f.dumpOff', 'f.dumpOff');
 mut('dump: no hold on the condenser', 'var FIT_C9_HOLD_S = 20;', 'var FIT_C9_HOLD_S = 0;'); mut('dump: no hold on the mode', 'now - o.offSince >= FIT_HOLD_S', 'true');
@@ -262,7 +256,7 @@ mut('feed: the trip is not read', 'i.rps_scrammed !== true && band', 'band');
 ["alarmIn(s, 'pzr_level_low') || ", "alarmIn(s, 'pzr_level_cutoff') || ", "o.lvlDev || ", "o.lvlLow || "].forEach(function (x) { mut('level: without ' + x, x, ''); });
 mut('level: without the low-low alarm', " || alarmIn(s, 'pzr_level_lolo');", ';');
 [["i.tavg, FIT_F(350), FIT_F(345)", "i.tavg, FIT_F(350), FIT_F(349.9)"], ["i.tavg, FIT_F(200), FIT_F(205)", "i.tavg, FIT_F(200), FIT_F(200.1)"], ['i.power_range, 5, 3', 'i.power_range, 5, 4.99'],
- ['|| 1715) + 50) / psi', '|| 1715) + 0.1) / psi'], ['|| 327.7) + 20) / psi', '|| 327.7) + 0.1) / psi'], ['i.sg_level, 28, 31', 'i.sg_level, 28, 28.01'],
+ ['|| 1715) + 50) / psi', '|| 1715) + 0.1) / psi'], ['|| 327.7) + 20) / psi', '|| 327.7) + 0.1) / psi'],
  ['i.pzr_level_dev, -20, -16', 'i.pzr_level_dev, -20, -19.99'], ['i.pzr_level, 17, 21', 'i.pzr_level, 17, 17.01'], ['(rp + 10) / psi, rp / psi', '(rp + 10) / psi, (rp + 9.9) / psi']]
   .forEach(function (r) { mut('deadband closed: ' + r[0], r[0], r[1]); });
 mut('the alarm alone, no deadband of its own (the shipped-first form)', 'o.pzrLow = o.lvlDev || o.lvlLow || ', 'o.pzrLow = ');

@@ -1843,7 +1843,9 @@ select.num-input { width: auto; }
 .sl-h { font-weight: 600; margin: 6px 0 2px; padding-bottom: 1px; border-bottom: 1px solid var(--border); }
 .sl-t { border-collapse: collapse; width: 100%; }
 .sl-t td { padding: 1px 0; vertical-align: top; }
-.sl-t tr[data-sl-row]:hover td { background: rgba(90, 240, 255, 0.10); }
+.sl-t tr[data-sl-row]:hover td, .sl-t tr[data-sl-row]:focus-visible td { background: rgba(90, 240, 255, 0.10); }
+.sl-t tr[data-sl-row]:focus { outline: none; }
+.sl-t tr[data-sl-row]:focus-visible { outline: 1px solid rgba(90, 240, 255, 0.8); outline-offset: -1px; }
 /* A step that has happened checks itself off in light green *(OWNER, 2026-12-11: "Have scenario steps
    self check off to a light green color so they are still legible")*; the tick sits in the gutter
    beside the time, so checking a row off moves no text. 13:1 on the panel. */
@@ -3496,6 +3498,7 @@ select.num-input { width: auto; }
   flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 6px; padding-right: 2px;
 }
+.instr-log.instr-fits { overflow: hidden; }   /* ui/app.js instrLogLayer: nothing to scroll, so no layer of its own */
 /* A frozen message. Quieter than the live one: it is history, and the eye should land on
    the newest bubble. Left rule instead of a full bubble outline — at 350px wide a boxed
    chat bubble spends most of its width on the box. */
