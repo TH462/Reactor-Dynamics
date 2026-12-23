@@ -2016,6 +2016,17 @@ function runSuite(quietRec) {
              sn: sn, md: sn.control_state.eccs_mode, word: D.valueFor({ id: 'ims3w61jjbi' }, sn) || {},
              inj: e.ec.injected_kg, auto: D.buttonActive({ id: 'imrle1mc0lk' }, sn), dis: D.buttonDisabled({ id: 'imrle1mc0lk' }, sn) };
   };
+  /* ONE PRESS OF SHUTDOWN WITHDRAW DRIVES THE BANK TO 627 (layman pass 2026-12-22, S-1): the latch cut the drive at 99.9 %, step 626,
+   * and startup step 1 asks for 627. INJECTION: the 99.9 % edge back -> red. */
+  var wSd = mkWorld('cold_shutdown'), sdN = 0;
+  var sdOf = function () { return wSd.snap().control_state.rod_groups.filter(function (g) { return g.id === 'shutdown_rods'; })[0]; };
+  D.onButton({ id: 'imrpk8kjsjs' }, null); D.onButton({ id: 'imrpnyaxsb3' }, null);
+  var sdLit = D.buttonWarn ? D.buttonWarn({ id: 'imrpnyaxsb3' }, wSd.snap()) : null;
+  for (; sdN < 900 && sdOf().steps < 627 && !(sdN > 5 && wSd.log[wSd.log.length - 1].action === 'rod_stop'); sdN++) { wSd.tick(1); D.afterRender(wSd.snap()); }
+  for (var sdT = 0; sdT < 3; sdT++) { wSd.tick(1); D.afterRender(wSd.snap()); }
+  q('one press of SHUTDOWN WITHDRAW takes the bank to 627 of 627, and the button lets go there',
+    sdOf().steps === 627 && sdOf().position_pct === 100 && wSd.log[wSd.log.length - 1].action === 'rod_stop',
+    sdOf().steps + ' of 627 after ' + sdN + ' ticks; lit ' + sdLit + '; last command ' + wSd.log[wSd.log.length - 1].action);
   var eMan = eccsWorld(null), eAuto = eccsWorld('imrle1mc0lk');
   /* MODE word with the pumps RUNNING under the re-arm block: it names the running mode, not BLOCKED (critic round 1).
    * INJECTION: drop the standby/off condition -> red. */
@@ -3074,7 +3085,9 @@ var MUTS = [
   ['the coolant pump bubbles are not held between onset and 3 % (critic LOW 1, 2026-12-22)', WIRING_PATH, WSRC,
    "|| (rcpBub && cf >= 0.03) ? 1 : 0;", "? 1 : 0;"],
   ['the condensate pump bubbles start at 7 % hotwell instead of 5 % (critic LOW 1, 2026-12-22)', WIRING_PATH, WSRC,
-   "under(5, 1) ? 1 : 0;", "under(7, 1) ? 1 : 0;"]
+   "under(5, 1) ? 1 : 0;", "under(7, 1) ? 1 : 0;"],
+  ['the shutdown bank latch lets go at 99.9 %, step 626 (layman pass S-1, 2026-12-22)', WIRING_PATH, WSRC,
+   "pct >= 100 - 1e-6", "pct >= 99.9"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an
