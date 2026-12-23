@@ -155,27 +155,41 @@
   }
 
   /* THE FLUID THROUGH AN IN-LINE VALVE: its two necks, each drawn from the pipe bolted to it (std_pipe seat / follow), and the
-   * steam through its bore. Water keeps the valve's own dark streak; steam runs through on the pipe's own wisps, so they cross the
-   * valve unbroken. With no pipe joined (a bare mount) the necks take the valve's own contents. */
+   * marks through its bore: the pipe's own streaks, bubbles or wisps, so they cross the valve unbroken. With no pipe joined (a bare mount) the necks take the valve's own contents. */
   function valveFlow(S, K) {
-    var N = { a: {}, b: {} }, run = null, own = null, wet = false;
+    var N = { a: {}, b: {} }, run = null, own = null, wet = false, through = false;
     function seat() {
       ['a', 'b'].forEach(function (id) { var n = N[id]; if (n.join && n.flow) S.seat(n.flow, n.pts, n.join, 0); });
       var id = N.a.join ? 'a' : 'b', n = N[id];
-      if (run && n.join && n.pts) S.seat(run.el, id === 'a' ? run.pts : run.pts.slice().reverse(), n.join, Math.hypot(n.pts[1][0] - n.pts[0][0], n.pts[1][1] - n.pts[0][1]));
+      if (!run || !n.join || !n.pts) return;
+      var back = id === 'b', q = back ? run.pts.slice().reverse() : run.pts, gap = Math.hypot(n.pts[1][0] - n.pts[0][0], n.pts[1][1] - n.pts[0][1]);
+      if (through) {   // out to just inside both flanges
+        var l = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), more = gap - 3, ux = (q[1][0] - q[0][0]) / l * more, uy = (q[1][1] - q[0][1]) / l * more;
+        q = [[q[0][0] - ux, q[0][1] - uy], [q[1][0] + ux, q[1][1] + uy]]; gap = 3;
+      }
+      S.seat(run.el, q, n.join, gap);
+    }
+    /* ONE LINE OF MARKS FROM FLANGE TO FLANGE when the valve stands open on two pipes with the same thing in them (it keeps pipe a's time), in place of three
+     * (neck, bore, neck): every moving stroke is a paint. Only a bore as wide as its necks, on their own line. */
+    function joinUp() {
+      var a = N.a, b = N.b, was = through, k = function (s) { return [s.phase, s.v, s.strat, s.moving, s.rev, Math.abs(s.temp - own.temp) < 3].join(); };
+      through = !!(run && wet && own && a.state && b.state && a.join && b.join && a.pts && k(a.state) === k(b.state) && a.state.phase === own.phase && a.state.moving &&
+        run.el.getAttribute('data-d') === a.flow.getAttribute('data-d') && Math.hypot(a.pts[1][0] - run.pts[0][0], a.pts[1][1] - run.pts[0][1]) < 1.5);
+      if (was !== through) seat();
     }
     function paint() {
+      joinUp();
       ['a', 'b'].forEach(function (id) {
         var n = N[id], s = n.state || own;
         if (!n.flow || !s) return;
         n.bore.setAttribute('stroke', s.bore);
-        n.flow.style.display = n.state || wet ? '' : 'none';
+        n.flow.style.display = !through && (n.state || wet) ? '' : 'none';
         S.follow(n.flow, n.state || Object.assign({}, own, wet ? null : { phase: 'empty' }));
       });
       if (!run) return;
-      var s = N.a.state || N.b.state || own, on = wet && !!own && own.phase === 'steam';
+      var s = N.a.state || N.b.state || own, on = wet && !!own;
       run.el.style.display = on ? '' : 'none';
-      if (on) S.follow(run.el, Object.assign({}, s, { phase: 'steam', temp: own.temp, moving: true })); else S.dress(run.el, { phase: 'empty' });
+      if (on) S.follow(run.el, Object.assign({}, s, { phase: own.phase, temp: own.temp, moving: true })); else S.dress(run.el, { phase: 'empty' });
     }
     return {
       neck: function (id, group, face, inner) { N[id].bore = group.childNodes[1]; N[id].flow = group.childNodes[2]; N[id].pts = [face, inner]; },
@@ -190,8 +204,8 @@
 
   /* A VESSEL'S NOZZLE, ITS BORE PAINTED FROM THE PIPE BOLTED TO IT: the same colour at every steam fraction, and the same bubbles
    * or wisps running on through it. The water's own dash stays out of it, as it always has. `bore` is the vessel's own rect;
-   * place(s, inward) sets the line, in vessel units from the flange inward, for a drawing at scale `s`. */
-  function nozzle(h, S, K, bore, d) {
+   * place(s, inward) sets the line, in vessel units from the flange inward, for a drawing at scale `s`. `dash`: with the water's streaks too. */
+  function nozzle(h, S, K, bore, d, dash) {
     // clipped to the bore, so its line can run past the mouth and leave no square of plain water there
     var id = RD.BoardH.uid('noz'), box = {}; ['x', 'y', 'width', 'height'].forEach(function (k) { box[k] = bore.getAttribute(k); });
     var g = h('g', null), run = null, join = null, state = null, pts = null;
@@ -200,7 +214,7 @@
     function paint() {
       if (!state || !run) return;
       bore.setAttribute('fill', state.bore);
-      S.follow(run, state, true);
+      S.follow(run, state, !dash);
     }
     return {
       g: hold,
@@ -218,6 +232,38 @@
       paintLeg: function (s) { state = s; paint(); },
       els: function () { return { bore: bore, flow: run, fill: true }; }
     };
+  }
+
+  /* A VESSEL'S NOZZLE IN SECTION, ONE FAMILY FOR EVERY CONNECTION (owner, 2026-12-23: "The pipe connections to the SG ... need work"):
+   * the pipe's wall goes on from the flange as a thicker collar and flares into the shell; the water runs through it with the pipe's
+   * own light and shade, which fade out at the mouth. o: { x, y the flange's middle; dir the way it faces; d bore; fill the shell's own paint; wall, flare
+   * in drawing units; skin(n), inner(n) how far in from the flange the shell's outer and inner faces stand at n off the middle line;
+   * reach how far in the bore is drawn (default: to the inner face) }. Off the middle, minus is up or left: the lit side.
+   * Gives { steel, box (the bore's rect), light }: draw them in that order, the bore between the last two. */
+  function neck(h, o) {
+    var v = { left: [1, 0], right: [-1, 0], up: [0, 1], down: [0, -1] }[o.dir], r = o.d / 2, hw = r + o.wall, ends = [];
+    function P(t, n) { return v[0] ? [o.x + v[0] * t, o.y + n] : [o.x + n, o.y + v[1] * t]; }
+    function at(t, n) { return P(t, n).map(function (q) { return +q.toFixed(2); }).join(','); }
+    function box(t0, t1, n0, n1) { var a = P(t0, n0), b = P(t1, n1); return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(b[0] - a[0]), height: Math.abs(b[1] - a[1]) }; }
+    var reach = o.reach || Math.max(o.inner(-r), o.inner(r)) + 1;
+    // each side: straight behind the flange, then one curve that meets the shell's own line at its slope
+    var sides = [-1, 1].map(function (k) {
+      var c = o.skin(k * hw), e = o.skin(k * (hw + o.flare)), a = Math.max(1, c - o.flare);
+      ends.push(e);
+      return 'L' + at(a, k * hw) + ' Q' + at(c, k * hw) + ' ' + at(e, k * (hw + o.flare));
+    });
+    var line = function (d, c, w) { return h('path', { d: d, fill: 'none', stroke: c, strokeWidth: w, strokeLinejoin: 'round' }); };
+    var steel = h('g', { 'data-role': 'neck' },
+      sides.map(function (d, i) { var k = i ? 1 : -1; return h('path', { d: 'M' + at(0, 0) + ' L' + at(0, k * hw) + ' ' + d + ' L' + at(ends[i] + 3, k * (hw + o.flare)) + ' L' + at(o.skin(0) + 4, 0) + ' Z', fill: o.fill }); }),
+      line('M' + at(0, hw) + ' ' + sides[1], '#708897', 1.4), line('M' + at(0, -hw) + ' ' + sides[0], '#b4c6d1', 1.8));
+    var id = RD.BoardH.uid('nk'), g0 = P(0, 0), g1 = P(reach, 0);
+    function fade(n, col, op) {
+      return h('linearGradient', { id: id + n, gradientUnits: 'userSpaceOnUse', x1: g0[0], y1: g0[1], x2: g1[0], y2: g1[1] }, h('stop', { offset: '0.45', stopColor: col, stopOpacity: op }), h('stop', { offset: '1', stopColor: col, stopOpacity: 0 }));
+    }
+    var light = h('g', { 'data-no-outline': '1' }, fade('s', '#060a0e', 0.26), fade('l', '#ffffff', 0.34),
+      h('rect', Object.assign(box(0, reach, 0.16 * o.d, 0.5 * o.d), { fill: 'url(#' + id + 's)' })), h('rect', Object.assign(box(0, reach, -0.335 * o.d, -0.165 * o.d), { fill: 'url(#' + id + 'l)' })),
+      line([-1, 1].map(function (k) { return 'M' + at(0, k * (r + 0.4)) + ' L' + at(o.reach || o.inner(k * r), k * (r + 0.4)); }).join(' '), '#0a1218', 1.5));
+    return { steel: steel, box: box(0, reach, -r, r), light: light };
   }
 
   /* A HOLLOW THAT IS NOT A PIPE, SETTLED: steam in the top of it, water in the bottom, the surface level. `pts` is its outline; the
@@ -261,13 +307,24 @@
       } };
   }
 
+  /* THE ONE SIGN THAT A RELIEF VALVE IS PASSING (owner, 2026-12-23: "Should we have something that indicates that relief valves
+   * are open?"). Every relief and safety valve on the board uses it: its body and spring bonnet light in the cyan the board
+   * already gives an open valve, and steam stands at its outlet. `boxes`: [x, y, w, h, rx] in the drawing's own units, body first. */
+  function reliefLit(h, boxes) {
+    return h('g', { 'data-role': 'relief-lit', style: { display: 'none', pointerEvents: 'none' } }, boxes.map(function (b, i) {
+      return h('rect', { x: b[0], y: b[1], width: b[2], height: b[3], rx: b[4], fill: '#4fe3ff', opacity: i ? 0.4 : 0.55 });
+    }));
+  }
+
   var uidCounter = 0;
   RD.BoardH = {
     h: h,
     svgNS: SVG_NS,
     softGlow: softGlow,
+    reliefLit: reliefLit,
     valveFlow: valveFlow,
     nozzle: nozzle,
+    neck: neck,
     hollow: hollow,
     uid: function (prefix) { return (prefix || 'bd') + (++uidCounter).toString(36); },
     clear: function (el) { while (el.firstChild) el.removeChild(el.firstChild); }

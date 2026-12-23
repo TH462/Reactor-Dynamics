@@ -154,6 +154,10 @@ and a quote.
 - **ECCS (emergency core cooling) STOP is red in the Three Mile Island scenario too.** *(OWNER RULING, 2026-12-22: "In the TMI incident it should make ECCS OFF red like it does in our plant in that situation normally")*
 - **The board's layout moves only when the player moves it.** *(OWNER RULING, 2026-12-22: "Don't automatically resize the bottom strip. It would be annoying to the player to have the diagram resize on them uncommanded.")*
 - **The old lessons are scrapped for a new design; the first one tours the three loops, then scrams.** *(OWNER RULING, 2026-12-22: "I want you to scrap the old lessons completely and come up with a novel lesson design. The old lessons were quickly thrown together and never fully refined.")* *(OWNER RULING, 2026-12-22: "start with a quick tour of the three loops and then a scram. This way they know a tiny bit about the plant before scramming.")*
+- **The pressurizer loses heat to the room (#855).** *(OWNER RULING, 2026-12-23: "Build the heat loss from the pressurizer.")*
+- **Startup Part 2: step 5's rods run at FAST, step 7's at MED (#972).** *(OWNER RULING, 2026-12-23: "Startup part 2, step 5, the rod should be in fast for this step. It takes too long in medium and players get bored.  Step 7 should be at medium.")*
+  Supersedes MED on step 5 and the agent's SLOW on step 7 (#870 layman S-10). Agent's build, not his words: step 6 names MED; step 7 plays 5× while the rods move (step 8's rung, his 2026-09-28 option D), so "steps 5, 6 7 should be at 10x" (#807 item 9) holds on 7 only once the rods stop; and step 7 is held to rod position 465, the count staying the graded target ("Guide, count is the target", 2026-09-26).
+  Real practice: WTSM 8.1 (ML11223A252), MANUAL: *"The rod speed is adjustable between 8 and 72 steps/min. ... The speed normally selected for manual operation is 48 steps/min."* So MED is the normal manual speed and FAST the top of the range; whether a crew withdraws at 72 on an approach to critical is UNSOURCED (`tools/find_source.js`, 45 documents). It does not change the ruling.
 - **Lessons stay last in the Main Menu until refined.** *(OWNER RULING, 2026-12-22: "last until we have them properly refined.")*
 - **The Instructor may pause a step to help the player recover, with a "Leave it" button.** *(OWNER RULING, 2026-12-22: "Yes, with a "Leave it" button")*
 - **The "if this goes wrong" notes come off the step cards once the Instructor covers them.** *(OWNER RULING, 2026-12-22: "Yes, remove the if this goes wrong text once the instructor can handle that.")* Agent's reading: note by note, only where the Instructor handles that exact case on screen.
@@ -194,6 +198,9 @@ and a quote.
   **2** a boron dose keeps running after a trip (#904); **3** the power-reduction walkthrough targets
   680 ppm, was 719 (#879, over #870's number); **4** the steam dump shuts itself when the plant gets
   too cold, the number to be sourced (#893); **5** close #891, #858, #588, #758, #925 and #896.
+- **Raise power is graded on ΔREF, not on rod counts.** *(OWNER RULING, 2026-12-14: "5. Yes")*, answering row 5 of
+  the realism list (`TUNING_LOG.md` 2026-12-14-develop-l). The ruling names the reading; the width of the band is
+  tuning (±1.5 °F held for 2 plant-minutes until 2026-12-23, then −1.5 to +5.0 °F in steps 4 to 7).
 - **CLOSE holds the atmospheric dump valve shut (#875).** *(OWNER RULING, 2026-12-11: "Yes", to "With
   your yes, CLOSE would hold it shut until you press AUTO or MAN.")*
 - **The schematic PORV follows the commanded position, like the lamp (#943).** *(OWNER RULING,
@@ -231,8 +238,9 @@ and a quote.
 - **Add a steam line break failure to the PWR.** *(OWNER RULING, 2026-12-14: "We should add a steam line break failure.", on the develop-n finding that PWR2 has no steam line break model, so the corrected high-high steam flow isolation could not be measured on a real break.)*
 - **Build a guided scenario for each steam line break location (inside containment, outside containment), after the break itself is done.** *(OWNER RULING, 2026-12-14: "When done with the steam leaks, create scenerios for both leak locations")*
 - **Containment starts at 0 psig (14.7 psia), the plant as operated (Ginna UFSAR ch6 §6.2.2.1.2.2), not the 1.0 psig analysis value (TS Bases B 3.6.4), so a small break does not trip on containment pressure first (#799).** *(OWNER RULING, 2026-12-15: "Yes", to "Start containment at 0 psig (normal operation), so the small break trips on low pressure first?")* MEASURED after: the 5 % small break trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure; containment does not reach 3.5 psig first.
-- **No repressurize step before the TMI-2 reactor coolant pump restart; the pump restarts at 0 subcooling margin and cavitates, as written.** *(OWNER RULING, 2026-12-16: "1. B", to "Option A: add a step at about 15 h... Option B: leave it as is.")*
-- **The TMI-2 ECCS STOP cue keeps its graph, labelled simulator-only.** *(OWNER RULING, 2026-12-16: "3. Keep it")*
+- **SUPERSEDED 2026-12-23 (next entry): the list now raises the pressure first, as 1979 did, with HEATER AUTO before the last STOP.** **No repressurize step before the TMI-2 reactor coolant pump restart; the pump restarts at 0 subcooling margin and cavitates, as written.** *(OWNER RULING, 2026-12-16: "1. B", to "Option A: add a step at about 15 h... Option B: leave it as is.")*
+- **The Three Mile Island list after 3 h 20 min keeps 1979's order and the crew's reasons; the times follow our plant** (supersedes the next entry). *(OWNER RULING, 2026-12-23: "We don't have to follow their times exactly but we should try to have the same order and reasoning as much as possible.")*
+- **SUPERSEDED 2026-12-23 (above).** **The TMI-2 ECCS STOP cue keeps its graph, labelled simulator-only.** *(OWNER RULING, 2026-12-16: "3. Keep it")*
 - **Git tags: the July pre-launch tags are renamed prelaunch-v1.10.0 / prelaunch-v1.11.0, and v1.10.0 / v1.11.0 now mark the December releases (c98e8d03, 8b1e4d41).** *(OWNER RULING, 2026-12-16: "4. Yes change them", reversing the same day's "4. Leave as is for now.")*
 - **Cooldown Rate High and the overtemperature-approach alarm get a turn-off margin (deadband), a declared simulator margin, as SUBCOOL LOST has.** *(OWNER RULING, 2026-12-16: "2. Yes, add a turn off margin")*
 - **The website changelog has no bullet cap; one clear, concise bullet per change, larger new features first and small bug fixes last** (supersedes the 8-bullet cap). *(OWNER RULINGS, 2026-12-16: "You can have more than 8 bullets in the changelog but keep each bullet clear and concise." / "For the changes in the changelog order them so that the larger new features are first and small bugfixes last.")*
@@ -513,6 +521,9 @@ and a quote.
 - **The standard PWR's free-play strip chart starts with net reactivity on it, beside Turbine Load, Reactor Power and Tavg.**
   *(OWNER RULING, 2026-12-18: "I want the plant to start in free play showing reactivity on the strip chart as well")*.
   `PROFILES.pwr.defaultSeries` in `ui/app.js`; walkthrough trend presets are unchanged.
+- **The strip chart draws the plant's own indication where there is one, in both display modes; physics only where nothing measures it, or where the
+  player picks it.** *(OWNER RULING, 2026-12-23: "If the plant has indications for it we should default the stirp chart to show them. eg. the indicated
+  power not the physics power.")*. Replaces the Learning-mode default of physics (`ui/app.js` `sideOf`).
 - **Lab efficiency rules adopted: notices answered only when a decision or the owner's wait changes; fresh builder past ~150k tokens; Haiku for mechanical work, Sonnet critics on low-risk lanes; re-checks read only the new diff; `tools/precritic.js` before every critic; a waiting full aggregate holds back new lab steps; sessions start in `~/dev/Reactor_Dynamics`.**
   *(OWNER RULING, 2026-12-18: "Let's impliment the improvements" — given to a ranked list drawn from the Atomic Sandbox's
   2026-11-08 to 2026-12-03 token and time decisions (`~/dev/Project_Gadget/lab/wiki/02 Decisions/`).)* Item 5 (the shared lock)

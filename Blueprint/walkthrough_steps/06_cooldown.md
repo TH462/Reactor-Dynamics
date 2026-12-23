@@ -197,11 +197,13 @@ ALIGN opens RHR's inlet valve, which the plant allows only below 440 psi. HX SPL
 [HIGHLIGHTED: RHR — Align, RHR — HX Split (pulsing); Residual Heat Removal (RHR), Primary Pressure (steady)]
 
 
-10. Stop the reactor coolant pumps now that RHR is moving the water.
+10. Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.
 
 *RHR now moves the water, so the reactor coolant pumps only add heat.*
 
 ()10a. Press OFF beside the reactor coolant pump, above RCP FLOW, and check RCP FLOW falls below 50 %.
+
+()10b. Press STOP on the AUX FEED WATER card and check STOP is lit. RHR now removes the heat, so the steam generator does not need more water.
 
 Suggested time warp: 1×.
 
@@ -232,27 +234,11 @@ Suggested time warp: 10× while you wait to shut the spray.
 
 Note: Do not wait long. Below 40 °F, water boils at the top of the reactor vessel: PRESSURIZER LEVEL jumps up, then drops when you press OFF.
 
-()11d. Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 300 °F.
+()11d. Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 199 °F.
 
 Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
 
-Note: Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 5. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change.
-
-()11e. If PRIMARY PRESSURE reads 200 psi or more, press MANUAL under SPRAY and wait for it to read below 200 psi.
-
-Suggested time warp: 10× while the spray runs.
-
-Note: The metal of the pressurizer is still hot, so pressure climbs while the spray is off. Lowering it now keeps it under the RHR limit until the plant is cold.
-
-()11f. Press OFF under SPRAY, if it is not already lit.
-
-Suggested time warp: 1×.
-
-()11g. Hold COOLDOWN RATE between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.
-
-Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
-
-Note: SUBCOOLING MARGIN rises back to the top of its scale, 149 °F, as the water cools.
+Note: Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 3. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change.
 
 Suggested time warp: 60×.
 
@@ -798,3 +784,5 @@ MEASURED (route runner, seeds 42 / 7):
 ### Step 11 steered by COOLDOWN RATE — 2026-12-22 (AGENT-DRAFTED, chained layman pass S-1 to S-5)
 
 A plant that starts at Shutdown Part 1 brings 2.9 MW of decay heat to step 11; the cooldown's own start brings 0.03 MW. HX SPLIT 11 % removes 2.3 MW at 340 °F, so the old card stranded on the first (339.9 °F, 528 psia after 466 plant-minutes) and worked on the second. 11d and 11g now steer HX SPLIT by COOLDOWN RATE; 11e and 11f are a second spell of spray, without which the cold overpressure relief lifts 8 to 15 times. MEASURED, seed 42: from Part 1 the split goes 11 to 46 %, 152 plant-minutes, tile peak −86 °F/hr, worst hour 74 °F, 329 psia at the end, no relief lift; own start 11 then 16 %, 118 plant-minutes, tile −94, worst hour 86 °F, 339 psia. Gate: `run_walkthrough_routes` route `chain:down` (part E).
+
+**2026-12-23 (AGENT-DRAFTED): raise by 3, not 5, and not while the spray runs.** The spray's heat now reaches the coolant loop, so COOLDOWN RATE reads slow during the second spell (−33 °F/hr where it was −80), and a raise on that reading passed −100 when the spray stopped. MEASURED from Part 1, step peak: the old card −101.0 / −100.8 °F/hr (seeds 42 / 1), alarm lit for 219 to 267 s, 146 plant-minutes; the new one −67.0 / −68.2 / −68.5 (seeds 42 / 1 / 3), no alarm, 178 plant-minutes, 257 psia at the end. Own start: −89.9 / −89.7 / −90.2, 121 plant-minutes. Injection: `cooldown11_raise_by_5`. The second spell of spray (11e, 11f) is margin now, not a need: without it pressure ends at 359 psia, and the relief lifts near 415.

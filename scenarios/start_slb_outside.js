@@ -71,9 +71,12 @@
           // #960 (2026-12-18), MSIV shut at 1:40, letdown re-opened at its cue: seed 42 sags to 1697 psig, ECCS starts 18:48, the SI
           // edge sheds the heaters (heater AUTO lit) and pressure sits at 1,550-1,580 psig for 2 h; heater AUTO pressed 30 s later
           // (19:18): stable 51:06. Seed 7 never reaches SI: stable 50:21. Hence the note's heater cue.
-          // 'by 28 min' (layman replay 2026-12-15: at 1x the tile read 2,198 at 27:14, unticked): 2,215-2,217 psi at 28:00 at 1x / 10x / 60x.
-          ['by 28 min', 'PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.', 'MSIV shut 40 s late: 45 min to an hour. If heater AUTO lights (safety injection shed the heaters), press it.',
-            { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg', 'Pressurizer Heater — Auto'] }]] }],
+          // RE-MEASURED 2026-12-23 (#855): 31:12 / 30:48 / 31:48 / 31:42, seeds 42 / 7 / 1 / 2024, and 32:30 on seed 5 (critic) (26:52 before the pressurizer lost heat: the heaters
+          // run full and pay 16.7 kW of loss and 1.5 of bypass spray). MSIV shut at 1:40: 47:24 / 47:30.
+          // Before: 'by 28 min' (layman replay 2026-12-15: at 1x the tile read 2,198 at 27:14, unticked): 2,215-2,217 psi at 28:00 at 1x / 10x / 60x.
+          ['by 34 min', 'PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.', 'MSIV shut 40 s late: 45 min to an hour. If heater AUTO lights (safety injection shed the heaters), press it.',
+            { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg', 'Pressurizer Heater — Auto'],
+              act_if: { p: 'pzr_heaters_shed', hl: 'Pressurizer Heater — Auto' } }]] }],   // the HEATER card lights while its AUTO asks for the press
       /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, true level 0 at 2:19 both, the tile 0 at 2:23 / 2:24 (critic round 3), hence "by 2½ min". */
       end: 'The MSIV shut at 1 min and stopped the break: PRESSURIZER LEVEL bottomed at 24 % and came back. Left open, the break empties the pressurizer by 2½ min.'
     }

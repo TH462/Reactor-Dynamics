@@ -780,9 +780,9 @@
      * system carries auxiliary spray to avoid (WTSM 3.2, quoted in pwr2_pressurizer.js:263).
      *
      * MEASURED authority — hot zero power, every pump tripped, heaters manual 0, 600 s:
-     *   with aux spray 100 %:  2238.1 -> 1365.3 psia (15.43 -> 9.41 MPa)
-     *   with it shut:          2238.1 -> 2229.2 psia (15.43 -> 15.37 MPa)
-     * 864 psi (5.96 MPa) of depressurization authority, 1.83 kg/s (29.0 gpm), up to 2,523 kW.
+     *   with aux spray 100 %:  2235.6 -> 1366.6 psia (15.41 -> 9.42 MPa)
+     *   with it shut:          2235.6 -> 2204.2 psia (15.41 -> 15.20 MPa)  (the heat lost to the room, #855)
+     * 838 psi (5.78 MPa) of depressurization authority (re-measured 2026-12-23).
      *
      * NO AUTO BRANCH, deliberately: the module is explicit that this is an operator command and
      * never automatic. The payload otherwise follows set_spray's exactly — `open` key included
@@ -926,7 +926,21 @@
      * existing caller (the board's old panel, the instructor, saved missions) meaning what it
      * meant, while the new per-pump switches say which one they are. The unlatch runs ONCE for
      * either, because the actuation latch is per FUNCTION, not per pump. */
+    /* ONE SELECTOR, SAVED (owner, 2026-12-23: "Shouldnt AUX FEED WATER be in AUTO when the plant is running?"). MEASURED before:
+     * STOP lit at full power, and a loss of feed started the pump 0.1 s later whatever had been pressed.
+     *   STOP {active:false}  stops both pumps and disarms every automatic start.
+     *   AUTO {auto:true}     arms them. With main feed in service a pump started by hand goes back to standby; without it the
+     *                        motor-driven pump starts on its level hold (the heatup needs it; DECLARED: a real switch has START).
+     * A start by command {active:true} arms too: no lamp says STOP over a running pump. One pump named: the selector stays. */
     set_afw:           function (e, c) {
+      if (c.auto === true) {
+        EN.command(e, 'afw_auto', true);
+        if (e.pt.afas_mdafw || e.pt.afas_tdafw) return;   /* an automatic start stands: it keeps its pumps */
+        var standby = EN.mainFeedInService(e);
+        EN.command(e, 'afw', !standby);
+        if (standby) EN.command(e, 'afw_tdafw', false);
+        return;
+      }
       var on = (c.active !== undefined ? c.active : c.running) !== false;
       var p = c.pump;
       if (p !== undefined && p !== 'mdafw' && p !== 'tdafw')
@@ -935,6 +949,7 @@
       if (!on) afwUnlatch(e);
       if (p !== 'tdafw') EN.command(e, 'afw', on);
       if (p !== 'mdafw') EN.command(e, 'afw_tdafw', on);
+      if (on || p === undefined) EN.command(e, 'afw_auto', on);
     },
     /* THE THROTTLE (#562). `pct` is what layers/control/control_kernel.js declares as this
      * action's value field, what Blueprint/CONTEXT.md names (`afw_throttle_pct`), what the
@@ -1898,6 +1913,7 @@
     return this.eng.pt.reactor_trip ? (this.eng.pt.trip_cause || 'reactor trip') : null;
   };
   PWR2Engine.prototype.getProtectionConfig = function () {
+    var self = this;                                  /* the aux feed arm reads the live engine */
     /* SUPERSEDES THE COURIER READING OF D4 (stage B3): handing back the pwr protection object
      * verbatim would run M4's pwr trip/actuation/automation DATA over this plant — and M4's
      * automation channels issue commands PWR2 REFUSES (set_feed_pump_speed and kin), which
@@ -1957,15 +1973,12 @@
          * like the alarms — the def is the pwr table's own. */
         channels: (base.channels || []).filter(function (ch) { return ch.id === 'boron_conc'; })
                     .concat([AFW_LEVEL_CHANNEL]),
-        /* ONE esf entry, DISPLAY-TRUE by construction (2026-08-20, the AFAS build): the board's
-         * AUX FEED word is RUNNING / STANDBY / SECURED and STANDBY requires
-         * automation.esf.afw === 'auto', which the kernel only emits for a listed system. The
-         * AFAS itself lives INSIDE the engine (pwr2_protection.js, the SGLL block) and is not
-         * defeatable, so this arm is honest exactly because nothing can flip it: commands: []
-         * means the kernel's manual-override scan never sets it MANUAL, and the board's only
-         * AFW arm control sends auto:true (a re-arm pushbutton). A disarmable arm here would
-         * claim an authority the engine does not grant it — the duplicate-authority veto. */
-        esf_systems: [{ id: 'afw', label: 'Auxiliary feedwater', commands: [] }],
+        /* ONE esf entry, and its arm IS the engine's aux feed selector (2026-12-23), read and set through `arm`, so
+         * automation.esf.afw, set_esf_auto and the board cannot disagree with the plant. commands stays empty: set_afw moves
+         * the selector itself, and the kernel's manual-override scan would be a second hand on it. */
+        esf_systems: [{ id: 'afw', label: 'Auxiliary feedwater', commands: [],
+                        arm: { get: function () { return self.eng.aw.auto !== false; },
+                               set: function (on) { EN.command(self.eng, 'afw_auto', on); } } }],
         /* THE ONE ALARM OVERRIDE LEFT, every other row riding through BY REFERENCE.
          *
          * ⚠ THE #500 OVERRIDE IS GONE (2026-08-29). It rebuilt `pzr_level_low` at 17 %, the
@@ -2632,6 +2645,7 @@
        * ECCS MODE word draws it */
       si_rearm_blocked: e.pt.si_rearm_block === true,
       eccs_auto: e.ec.auto !== false,   /* the ECCS pump switch in AUTO (2026-12-14) */
+      afw_auto: e.aw.auto !== false,    /* the aux feed selector in AUTO: standing by or running (2026-12-23) */
       afas_actuated: e.pt.afas_mdafw === true || e.pt.afas_tdafw === true,
       fwi_actuated: e.pt.fwi === true || e.pt.fwi_lo_tavg === true ||
                     (e.pt.si === true && e.fw.isolated === true),
@@ -2953,7 +2967,7 @@
         _rbOn: e._rbOn,
         /* the outsurge-heat and SI-boron one-step carriers (#510 batches 1+3) — old saves
          * land on 0, healthy */
-        _pzSurgeHeat: e._pzSurgeHeat, _eccsKgs: e._eccsKgs,
+        _pzSurgeHeat: e._pzSurgeHeat, _pzSprayHeat: e._pzSprayHeat, _eccsKgs: e._eccsKgs,
         /* the stepped letdown flow the board reads back (#624 item 14) — an old save lands on
          * the constructor's 0 and the first step overwrites it, so a restored plant shows a
          * zero letdown for the length of one broadcast at worst */
@@ -3054,6 +3068,8 @@
     /* M7 MIGRATION (2026-12-14): a save from before the ECCS AUTO/MAN switch has no `ec.auto`; it was AUTO
      * then (every SI signal started the pumps), so absent = AUTO. */
     if (e.ec && e.ec.auto === undefined) e.ec.auto = true;
+    /* 2026-12-23 MIGRATION: a save from before the aux feed selector was armed whatever was pressed, in every mode */
+    if (e.aw && e.aw.auto === undefined) e.aw.auto = true;
     /* #544 MIGRATION: a pre-air-ledger save carries the water-only U_water_kJ — reconstruct
      * the total at the saved temperature (exact residual continuity), same pattern */
     root.RD.pwr2.containment.migrateState(e.ctm);

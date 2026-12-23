@@ -94,12 +94,33 @@
    * hole per rod (9 = 5 fuel + 4 control) painted as the water passing through it. */
   var plateY = 463, plateH = 12;
 
+  /* THE WATER'S PATH (owner, 2026-12-23: "I would like it to be easier to follow the path of the water flow. It should also look good
+   * too."). Four unbroken streams, each in at the cold leg's side, down the annulus, round the lower head, up between two bundles and
+   * out at the hot leg. A faint ribbon marks the whole path and stands still; on it run comet streaks: a thin tail widening to a bright head, so the direction reads in a still picture.
+   * A streak is the water's own colour, lit: cold in the annulus and the head, warming up the core. One repeat is PITCH canvas px (two
+   * of the pipes' dashes) and moves at the pipes' own px a second; its 28 px length outruns the longest step the slow drawing mode
+   * takes (6 px), so there it slides instead of flickering. STREAK: [length, width, opacity], canvas px, heads aligned. WIDE is for a
+   * channel with a rod standing in it, seen on both sides of the rod. */
+  var PITCH = 50, LIGHT = 0.42, LIGHT_CORE = 0.62 /* over the core's own glow */, STREAK = [[28, 2.2, 0.4], [16, 3.6, 0.5], [6, 4.8, 0.9]], WIDE = [[28, 6, 0.4], [16, 7, 0.5], [6, 8, 0.9]];
+  var RIBBON = [5, 0.24];   // width and opacity of the standing ribbon under the streaks
+  function bez(a, b, c, d) {
+    var out = [];
+    for (var i = 0; i <= 12; i++) { var t = i / 12, u = 1 - t; out.push([0, 1].map(function (k) { return u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]; })); }
+    return out;
+  }
+  function arcLen(p) { for (var i = 1, n = 0; i < p.length; i++) n += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return n; }
+  var FALL = [[164.5, 262], [395.5, 312]].map(function (q, i) { return (i ? bez([410, 295], [401, 295], [395.5, 300], q) : [q]).concat([[q[0], 500]]); });
+  var TURN = ctrlXs.map(function (x) {   // round the head: the outer channel of each side inside, the inner one below it
+    var o = x < cx ? 164.5 : 395.5, y = Math.abs(x - cx) > 40 ? 560 : 590;
+    return bez([o, 500], [o, y], [x, y], [x, 486]);
+  });
+  var RISE = ctrlXs.map(function (x, i) { var y = 207.5 + 4.5 * i; return [[x, 486]].concat(bez([x, y + 34], [x, y + 12], [x + 12, y], [x + 34, y]), [[424, y]]); });
+
   function ensureStyles() {
     if (document.getElementById('bd-reactorvessel-styles')) return;
     var s = document.createElement('style');
     s.id = 'bd-reactorvessel-styles';
     s.textContent =
-      '@keyframes flowmove{to{stroke-dashoffset:-24}}' +
       '@keyframes bubbleRiseS{0%{transform:translateY(0);opacity:0}14%{opacity:1}82%{opacity:1}100%{transform:translateY(-80px);opacity:0}}' +
       '@keyframes bubbleRiseM{0%{transform:translateY(0);opacity:0}12%{opacity:1}85%{opacity:1}100%{transform:translateY(-130px);opacity:0}}' +
       '@keyframes bubbleRiseL{0%{transform:translateY(0);opacity:0}10%{opacity:1}88%{opacity:1}100%{transform:translateY(-180px);opacity:0}}' +
@@ -147,11 +168,8 @@
     var defs = h('defs', null,
       h('linearGradient', { id: ids.cflow, gradientUnits: 'userSpaceOnUse', x1: '0', y1: coreBot, x2: '0', y2: coreTop },
         R.cflow0 = h('stop', { offset: '0' }), R.cflow1 = h('stop', { offset: '0.5' }), R.cflow2 = h('stop', { offset: '1' })),
-      // The core upflow DASH runs the same inlet→exit temperature sweep as the channel it
-      // sits in, but in the darker of the two colours — the pipes' convention since #350
-      // item 20. It needs its own gradient because the channel fill under it uses the
-      // BRIGHT one, and a dash painted with its own background is not a dash.
-      h('linearGradient', { id: ids.cdash, gradientUnits: 'userSpaceOnUse', x1: '0', y1: coreBot, x2: '0', y2: coreTop },
+      // The streams through the core run the same inlet to exit temperature sweep as the water they sit in, lit (LIGHT).
+      R.cdashG = h('linearGradient', { id: ids.cdash, gradientUnits: 'userSpaceOnUse', x1: '0', y1: coreBot, x2: '0', y2: coreTop },
         R.cdash0 = h('stop', { offset: '0' }), R.cdash1 = h('stop', { offset: '0.5' }), R.cdash2 = h('stop', { offset: '1' })),
       h('linearGradient', { id: ids.fuel, x1: '0', y1: '0', x2: '1', y2: '0' },
         R.fuel0 = h('stop', { offset: '0' }), R.fuel1 = h('stop', { offset: '0.4' }), R.fuel2 = h('stop', { offset: '1' })),
@@ -169,6 +187,8 @@
           return h('circle', { cx: c[0], cy: c[1], r: c[2], fill: '#abd4cb' }); })),
       h('clipPath', { id: gid + 'FrothClip' }, R.frothClipRect = h('rect', { 'data-role': 'rv-froth-clip', x: coreL, y: coreTop, width: coreW, height: 0 })),
       h('clipPath', { id: ids.poolClip }, R.poolClipRect = h('rect', { 'data-role': 'rv-pool-clip', x: coreL, y: poolTop, width: coreW, height: poolH })),
+      // all the water inside the barrel, from its surface down, and the outlet
+      h('clipPath', { id: gid + 'WetClip' }, R.wetClipRect = h('rect', { 'data-role': 'rv-wet-clip', x: coreL, y: hotresFullTop, width: 424 - coreL, height: 600 - hotresFullTop })),
       gMelt.def,
       h('linearGradient', { id: gid + 'Corium', x1: '0', y1: '0', x2: '0', y2: '1' },
         h('stop', { offset: '0', stopColor: '#ffe9a8' }), h('stop', { offset: '0.35', stopColor: '#ff9a2e' }), h('stop', { offset: '1', stopColor: '#a8260f' })),
@@ -267,13 +287,8 @@
     svgKids.push(R.froth = h('g', { clipPath: 'url(#' + gid + 'FrothClip)', 'data-rv-froth': '1', display: 'none' },
       h('rect', { x: coreL, y: hotresFullTop, width: coreW, height: poolBot - hotresFullTop, fill: FROTH }), foamField(28, coreL, coreW, hotresFullTop, poolBot - hotresFullTop + 90, 0)));
     // core channel water, clipped to the (dynamic) core pool level
-    // the upflow between the bundles, one path per rod, in ctrlXs order (dash period 24, the keyframe's own travel)
-    R.upflow = ctrlXs.map(function (x) {
-      return h('path', { 'data-role': 'rv-upflow',
-        d: 'M' + x + ',' + (poolBot - 12) + ' V' + (poolTop + 3),
-        fill: 'none', stroke: 'url(#' + ids.cdash + ')', style: { animation: 'flowmove 1.5s linear infinite' }
-      });
-    });
+    // the streams through the core and out at the hot leg (filled by rebuildConns), in front of the fuel and behind the rods
+    var riseG = h('g');
     svgKids.push(h('g', { clipPath: 'url(#' + ids.poolClip + ')' },
       h('rect', { x: coreL, y: poolTop, width: coreW, height: poolH, fill: 'url(#' + ids.cflow + ')' })));
     // core barrel, open on the right for the hot leg, its top plate, and the lower support plate with its flow holes
@@ -308,7 +323,7 @@
       return h('path', { 'data-role': 'bent-rod', fill: 'url(#' + ids.fuel + ')', strokeLinejoin: 'round', display: 'none' });
     });
     svgKids.push(R.fuelG = h('g', { strokeWidth: 0.7 }, R.intact, R.bentRods, R.foot = h('g', null, grids([414], 450))));
-    svgKids.push(h('g', { clipPath: 'url(#' + ids.poolClip + ')' }, R.upflow));
+    svgKids.push(h('g', { clipPath: 'url(#' + gid + 'WetClip)' }, riseG));
     /* the debris bed on the lower core plate and the molten pool in the lower plenum, drawn OVER the rods' feet */
     svgKids.push(R.debris = h('path', { 'class': 'rv-core-pulse', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
     svgKids.push(R.corium = h('path', { 'class': 'rv-core-pulse', 'data-role': 'corium', d: 'M165.3,560 Q222,552 280,557 T394.7,560 A128 54 0 0 1 165.3,560 Z', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
@@ -360,16 +375,13 @@
       if (force || last.regFrac !== st.regFrac) { last.regFrac = st.regFrac; var a = leadFrac(st.regFrac), b = followFrac(st.regFrac); bankA.setW(a, b); streaks(0, a < 0.15); streaks(2, b < 0.15); }
       if (force || last.shutFrac !== st.shutFrac) { last.shutFrac = st.shutFrac; bankB.setW(st.shutFrac, st.shutFrac); streaks(1, st.shutFrac < 0.15); streaks(3, st.shutFrac < 0.15); }
     }
-    /* An inserted absorber stands in the middle of the channel and would hide the 5 px streaks, so a rod within 15 % of
-     * the bottom gets streaks the width of the channel, seen on both sides of it. Higher than that, the 5 px streaks show below
-     * its foot, where the wide ones would read as blocks. Written only when it crosses. */
+    /* An inserted absorber stands in the middle of the channel and would hide the streaks, so a rod within 15 % of the bottom gets
+     * streaks the width of the channel, seen on both sides of it. Written only when it crosses. */
     var wide = [];
     function streaks(i, w) {
       if (wide[i] === w) return;
       wide[i] = w;
-      R.upflow[i].setAttribute('stroke-width', w ? '15' : '5');
-      R.upflow[i].setAttribute('stroke-linecap', w ? 'butt' : 'round');
-      R.upflow[i].setAttribute('stroke-dasharray', w ? '14 10' : '10 14');
+      if (R.rise) R.rise[i].forEach(function (el, k) { el.setAttribute('stroke-width', (w ? WIDE : STREAK)[k][1]); });
     }
 
     // Fuel rods + the Cherenkov light track POWER (heat being generated). The coolant water
@@ -432,9 +444,8 @@
       R.cflow0.setAttribute('stop-color', cold.bore);
       R.cflow1.setAttribute('stop-color', mid.bore);
       R.cflow2.setAttribute('stop-color', hot.bore);
-      R.cdash0.setAttribute('stop-color', cold.flow);
-      R.cdash1.setAttribute('stop-color', mid.flow);
-      R.cdash2.setAttribute('stop-color', hot.flow);
+      R.lit = [cold, cold, mid, hot].map(function (c, i) { return rgbStr(mixArr(hexArr(c.bore), [255, 255, 255], i ? LIGHT_CORE : LIGHT)); });   // the streaks: the same water, lit
+      R.cdash0.setAttribute('stop-color', R.lit[1]); R.cdash1.setAttribute('stop-color', R.lit[2]); R.cdash2.setAttribute('stop-color', R.lit[3]);
       R.body.setAttribute('fill', cold.bore);
       R.plateHoles.setAttribute('fill', cold.flow);
       // hot reservoir above the core + hot-leg throat: hot-leg water
@@ -443,11 +454,7 @@
        * on a bare mount the outlet takes the hot leg's steam fraction itself */
       if (!hotNz.joined()) R.hotThroat.setAttribute('fill', env.StdPipe.fluidAt('water', st.thot, st.hotVoid).bore);
       if (!coldNz.joined()) R.coldThroat.setAttribute('fill', cold.bore);
-      // Downcomer circulation streaks — item 12. These were a hard-coded '#7fb0dd', the one
-      // water surface on the whole board that did NOT track temperature, so the cold leg read
-      // pale blue whether the plant was at 68 F or 550 F while the pipe feeding it swept the
-      // whole ramp. Painted from the same cold-leg colour as those pipes' dashes.
-      (R.connFlows || []).forEach(function (l) { l.setAttribute('stroke', cold.flow); });
+      (R.fall || []).forEach(function (l) { l.setAttribute('stroke', R.lit[0]); });
     }
 
     function applyInventory(force) {
@@ -478,6 +485,7 @@
       show(R.coreSteam, topY > coreTop);
       R.poolClipRect.setAttribute('y', String(poolY));
       R.poolClipRect.setAttribute('height', String(poolBot - poolY));
+      R.wetClipRect.setAttribute('y', String(yIn)); R.wetClipRect.setAttribute('height', String(Math.max(0, 600 - yIn)));
       var frothBot = Math.min(yIn, poolBot);
       show(R.froth, frothBot - topY > 0);
       R.frothClipRect.setAttribute('y', String(topY));
@@ -555,8 +563,8 @@
       if (!force && last.showFlow === st.showFlow) return;
       last.showFlow = st.showFlow;
       var ps = st.showFlow ? 'running' : 'paused';
-      R.upflow.forEach(function (l) { l.style.animationPlayState = ps; });
       (R.connFlows || []).forEach(function (l) { l.style.animationPlayState = ps; });
+      [streaksG, riseG].forEach(function (g) { g.setAttribute('opacity', st.showFlow ? '1' : '0.4'); });   // standing water: faint and still
     }
     function applySpeed() {
       if (!(st.speed > 0) || last.speed === st.speed) return;
@@ -644,18 +652,24 @@
     var curS = 0.65;
     function rebuildConns() {
       var s = curS, kP = 1 / s, D = 12; // 'large' standard bore, canvas px
-      [connsG, streaksG].forEach(function (g) {
+      [connsG, streaksG, riseG].forEach(function (g) {
         while (g.firstChild) g.removeChild(g.firstChild);
         g.setAttribute('transform', 'scale(' + kP.toFixed(4) + ')');
       });
-      // Internal circulation streaks are hand-drawn (no casing/bore), but they must sit on the
-      // SAME dash grid and timebase as every K.pipe run or they drift out of phase with the
-      // cold-leg pipe that joins them — and hard-coding a duration silently breaks whenever
-      // the kit's period changes. Take both from the kit (#233).
-      // They keep the water's dash at every steam fraction: they run only in the water BELOW the drawn level, and the steam in the
-      // downcomer is already drawn as that level and the froth on it.
-      function flowLine(pts) {
-        return K.flowLine({ points: pts.map(function (q) { return [q[0] * s, q[1] * s]; }), d: D, fluid: { phase: 'water', temp: st.tcold } });
+      // the core's temperature sweep, in the streams' own scaled units
+      R.cdashG.setAttribute('y1', String(coreBot * s)); R.cdashG.setAttribute('y2', String(coreTop * s));
+      function ribbon(pts, paint) {
+        return h('polyline', { points: pts.map(function (q) { return (q[0] * s).toFixed(2) + ',' + (q[1] * s).toFixed(2); }).join(' '), fill: 'none', stroke: paint, strokeWidth: RIBBON[0], opacity: RIBBON[1], strokeLinejoin: 'round', 'data-role': 'rv-ribbon' });
+      }
+      // The streams ride the shared clock with the leg pipes (std_pipe writeDashes, data-dash-wide), so they keep the loop's speed and stop
+      // with it. They run only in the water BELOW the drawn level; the steam is already drawn as that level and the froth on it.
+      function stream(pts, from, paint) {
+        var p = pts.map(function (q) { return (q[0] * s).toFixed(2) + ',' + (q[1] * s).toFixed(2); }).join(' ');
+        return STREAK.map(function (k) {
+          return h('polyline', { points: p, fill: 'none', stroke: paint, strokeWidth: k[1], opacity: k[2], strokeLinecap: 'round', strokeLinejoin: 'round',
+            strokeDasharray: k[0] + ' ' + (PITCH - k[0]), strokeDashoffset: (k[0] + k[1] / 2 + from).toFixed(2), 'data-dash-s0': (k[0] + k[1] / 2 + from).toFixed(2),
+            'data-dash-wide': String(PITCH / 25), 'data-dash-cyc': '1.04', 'data-dash-dir': '1', 'data-dash-sign': '1', 'data-role': 'rv-stream' });
+        });
       }
       hotNz.place(s, [[422, 214], [362, 214]]);
       coldNz.place(s, [[422, 295], [392, 295]]);
@@ -663,12 +677,16 @@
       // the modular pipe in the full diagram connects straight to these.
       connsG.appendChild(K.flange({ x: 422 * s, y: 214 * s, angle: 0, d: D }));
       connsG.appendChild(K.flange({ x: 422 * s, y: 295 * s, angle: 0, d: D }));
-      // uniform-width circulation: down both downcomer channels into the lower plenum pool
-      R.connFlows = [
-        flowLine([[394, 301], [394, 500], [316, 536]]),
-        flowLine([[166, 250], [166, 500], [246, 536]])
-      ];
-      R.connFlows.forEach(function (l) { streaksG.appendChild(l); });
+      var L = FALL.map(function (p) { return arcLen(p) * s; }), cold = R.lit ? R.lit[0] : '#ffffff';
+      R.fall = [].concat.apply([], FALL.map(function (p) { return stream(p, 0, cold); }).concat(TURN.map(function (p, i) { return stream(p, L[i < 2 ? 0 : 1], cold); })));
+      R.rise = RISE.map(function (p, i) { return stream(p, L[i < 2 ? 0 : 1] + arcLen(TURN[i]) * s, 'url(#' + ids.cdash + ')'); });
+      R.connFlows = R.fall.concat([].concat.apply([], R.rise));
+      var bands = FALL.concat(TURN).map(function (p) { return ribbon(p, cold); });
+      RISE.forEach(function (p) { riseG.appendChild(ribbon(p, 'url(#' + ids.cdash + ')')); });
+      bands.concat(R.fall).forEach(function (l) { streaksG.appendChild(l); });
+      R.fall = R.fall.concat(bands);
+      R.rise.forEach(function (q) { q.forEach(function (l) { riseG.appendChild(l); }); });
+      wide = []; last.regFrac = last.shutFrac = null; applyRods();
       applyFlow(true);
       last.speed = null; applySpeed();
     }

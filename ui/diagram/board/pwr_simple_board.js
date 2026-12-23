@@ -234,6 +234,7 @@
     var sub = t.querySelector('.sub'), big = t.querySelector('.big'), isTripped = false;
     /* Tripped, the same button resets the trip (the RPS refuses while a trip function still stands —
      * a real permissive, #950 Phase 1a notes — and the caption says which). */
+    t.addEventListener('keydown', function (e) { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });   // a held key is one press, or it trips and then resets
     t.addEventListener('click', function () { cmd({ action: isTripped ? 'reset_rps' : 'scram' }); });
     return { el: t, update: function (s) {
       var wt = ((s.rps_state || {}).would_trip) || [];

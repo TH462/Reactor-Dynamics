@@ -151,7 +151,7 @@ function stageControl(id, current, floored) {
 
 export async function featuresPage(env, url) {
   const head = '<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Features — Reactor Dynamics</title></head><body>' + nav('features');
+    + '<title>Features — Reactor Dynamics</title></head><body>' + nav('features', url);
 
   let body;
   try {

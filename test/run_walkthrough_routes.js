@@ -95,7 +95,7 @@ var PASS_S = 10;
 /* the operating legs whose newly-lit cautions `named_alarms` grades (2026-12-21);
  * see the grading block in verdicts() */
 var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
-var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)
+var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)   WR_PAUSE_S: the same knob for a pausing mistake's `ack_s`.
 var BOUND_FLOOR_S = 1800;
 var CMDWAIT_S = 120;    // a rod row waited on with every graded row met (pass 7 S-1: 3 plant-min dark)
 /* lower power: the alarms a load cut taken at once raised on the chain (layman pass 7; SG PRESS HIGH
@@ -113,12 +113,6 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
 var COOL11_STEER = { after_row: 3, re: /every (\d+) plant-minutes\. If the plant cools slower than -(\d+) °F per hour[^.]*, raise HX SPLIT by (\d+)\. If it cools faster than -(\d+) °F per hour, lower HX SPLIT by (\d+)/, order: [1, 2, 3, 4, 0] };
-/* 11e / 11f: MANUAL while row 5 is unmet, then OFF below the pressure row 5 grades. `n`: this pair's index in the step's `on` list */
-function cool11Trim(n) { return [
-  { after_row: 4, after_row_s: 10, if_row_unmet: 5, if_text: /press MANUAL under SPRAY and wait/, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 50 } },
-  /* OFF once the row has checked off, as the card tells it: pressed at the first reading under the threshold, seeds 1 and 3 turned
-   * at 199.1 psia before the row's five readings and stranded (critic, 2026-12-23) */
-  { after_fired: n, after_row: 5, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: false } }]; }
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -142,9 +136,11 @@ var ROUTES = {
       /* #807 review item 2 (2026-09-26): `top` is the NOTE's window top, which is now the measured
        * landing range on this count-led route (the old window tops 110 / 175 were 30 and 20 past it) */
       '#2': { policy: 'default', bound_s: 7200 },   // #870: from the preset the 719 -> ECP boration (about 70 plant-minutes)
-      '#5': { policy: 'pull_count', top: 385, tap_wait_s: 30 },    // #870 note: lands 380 to 385 (hold-to-count 383); short at 385 -> taps, half a plant-minute apart
-      '#6': { policy: 'pull_count', top: 438, tap_wait_s: 30 },   // #870 note: lands 433 to 437
-      '#7': { policy: 'hold_count' },   // #870 layman S-10: one held button at the card's speed; the old tap staircase (top 470) never tested it
+      /* 2026-12-23 (#972): 5 and 6 are one HELD button too, at the speed the card names. The staircase (`pull_count`, one MED step per
+       * broadcast, capped at 385 / 438) could not see FAST, which passes 385 before the tile reads 7.0e2; it lives on in the mistakes that need it. */
+      '#5': { policy: 'hold_count', tap_wait_s: 30 },
+      '#6': { policy: 'hold_count', tap_wait_s: 30 },
+      '#7': { policy: 'hold_count', tap_wait_s: 60 },   // held to the position 7a names, then the count. #870 layman S-10: one held button at the card's speed; the old tap staircase (top 470) never tested it
       '#8': { policy: 'hold_count' },   // 8a held at the card's speed until the count (S-1, 2026-10-15); the old staircase stopped at its 205 cap and never tested the count
       // 9 and 10 are slow by the card's own design (a tap, a read once the rate has stopped falling —
       // about 10 minutes — repeat; then 30 to 60 minutes of climb after a 0.06 to 0.10 read), so their
@@ -183,7 +179,8 @@ var ROUTES = {
        * (`sr_trip_max_min` is that number's gate). */
       { id: 'no_sr_block', kind: 'skip', at: '#9', set: { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, sr_trip_max_min: true } },
       { id: 'overpull_10', kind: 'overshoot', at: '#10', must_complete: true, set: { hold_to: 1.5 } },     // released past 1.0: the card's "if higher, tap INSERT once" (MEASURED: too slow at ~1.3 DPM; step 10 and 11 are overtaken at 0.5 %)
-      { id: 'overpull_notrim', kind: 'overshoot', at: '#10', set: { hold_to: 1.5, max_rate: 99 } },   // ...and the INSERT never tapped: nothing may tick step 10 on its band
+      { id: 'overpull_notrim', kind: 'overshoot', at: '#10', set: { hold_to: 1.3, max_rate: 99 } },   /* 1.5 -> 1.3 (2026-12-23): at 1.5 REACTOR POWER reached the 0.5 % relief within seconds of
+                                                                                                           * 10b's still minute, and overpull_band_10 went blind when the prediction moved from 491 to 493 */   // ...and the INSERT never tapped: nothing may tick step 10 on its band
       /* 2026-11-06-develop-a: 11b inserts to the card's 1/M number, so the undershoot stops 2 short of it (was 10 of 12
        * back) and the overshoot goes 3 past it (subcritical: the WITHDRAW trims finish it); the reads and taps finish both */
       { id: 'level_short_11', kind: 'undershoot', at: '#11', set: { pred_off: 2 } },
@@ -191,10 +188,10 @@ var ROUTES = {
       // lets go of WITHDRAW at bank 378 (69 before #870) on a noisy 7.0e2 flicker, at 1x (0.1 s gradings): the settled count
       // there is ~680, so 5a must NOT tick (807f). RECOVERY = 5a's note since #807 review item 1: "if it
       // only touches 7.0e2 now and then ... tap WITHDRAW one step and wait half a plant-minute"
-      { id: 'flicker_release_5', kind: 'undershoot', at: '#5', set: { rel_at: 378, at_speed: 1 } },
+      { id: 'flicker_release_5', kind: 'undershoot', at: '#5', set: { policy: 'pull_count', top: 385, tap_wait_s: 30, rel_at: 378, at_speed: 1 } },
       { id: 'window_overshoot', kind: 'overshoot', at: '#5', set: { policy: 'pull_plot', to: 413 } },   // held 30 past the count (120 against 78 before #870)
       { id: 'plot_early', kind: 'press early', at: '#8', set: { plot_rate: 99 } },
-      { id: 'double_plot', kind: 'double press', at: '#6', set: { repeat: 2 } },
+      { id: 'double_plot', kind: 'double press', at: '#6', set: { policy: 'pull_count', top: 438, tap_wait_s: 30, repeat: 2 } },
       { id: 'fast_tap', kind: 'tap at speed', at: '#10', set: { tap: 8 } },
       /* 2026-09-26-develop-k (owner release blocker on 9a/9b): PAST the prediction (a slow hold let go
        * 2 steps beyond it — 9a must still tick, on arrival, and 9b's note corrects the rate), and a
@@ -236,12 +233,14 @@ var ROUTES = {
       /* #824 critic round 2: the typical route on a SECOND seed, so `plot_band` is not pinned to seed 42's one point (seed 7
        * MEASURED 211 against 208, +3: the band's top). No player mistake: the typical policy, another seed. */
       { id: 'typical_seed7', kind: 'seed', at: '#8', typical_base: true, seed: 7, must_complete: true, band: true, set: {} },
+      /* 2026-12-23 (#972): step 7 at MED, the button let go 2 wall-s late. `starts_short`: step 8 must open with SOURCE RANGE under its own target. */
+      { id: 'late_let_go_7', kind: 'overshoot', at: '#7', typical_base: true, must_complete: true, starts_short: 8, set: { react_s: 2 } },
       /* #808: SG FEED AUTO pressed straight from the aux-feed level, skipping 13a's manual fill -- the
        * card's own warning ("switched on 30 points below that it rushes cold water in"). MEASURED on the
        * harness: Tavg -9.8 degF in a minute, power 0.9 -> 3.9 % with rods still, no trip; the step must
-       * still end (13a ticks on the overshoot, 13c's STOP is the remaining press). */
+       * still end (13a ticks on the overshoot, 13c's STOP and 13d's AUTO are the remaining presses). */
       { id: 'feed_auto_early', kind: 'press early', at: '#13', set: { policy: 'seq', cmds: [
-        { action: 'set_feed_coupled', active: true }, { action: 'set_afw', active: false }] } },
+        { action: 'set_feed_coupled', active: true }, { action: 'set_afw', active: false }, { action: 'set_afw', auto: true }] } },
       // never_tap_11 RETIRED 2026-09-27-develop-a: its tap was optional on a climbing core; 12a's tap is the
       // step's action on a LEVEL core, so skipping it is not a mistake the card can recover from
     ],
@@ -352,8 +351,10 @@ var ROUTES = {
          * watch breaks 30.1 plant-s after the margin first reads false, names step 8, AUTO fixes it; 200 (margin min 19.5 degF), 210, 220,
          * 230 never boil. The window is ~186-197 degC (367-387 degF); 192 degC (377.6 degF) sits mid-window. At 192: recovered 1698 plant-s
          * after AUTO, leg complete 595.1 plant-min. A narrow window by physics (a later slip leaves the heaters enough time): re-sweep it
-         * after any heat-up-rate change. */
-        set: { policy: 'when', bound_s: 40000, on: [{ p: 'tavg_c', op: '>', v: 192, cmd: { action: 'set_heater', power_pct: 0 } }] } },
+         * after any heat-up-rate change.
+         * RE-SWEPT 2026-12-23 (#855: with the heaters off the pressurizer now loses heat, so pressure falls faster and a later slip boils too):
+         * 192 to 204 degC empty the accumulators under 665 psia (named strand); 208 and 213 boil in step 10 and complete. 211 degC (411.8 degF). */
+        set: { policy: 'when', bound_s: 40000, on: [{ p: 'tavg_c', op: '>', v: 211, cmd: { action: 'set_heater', power_pct: 0 } }] } },
       { id: 'heater_auto_boil_14m', kind: 'undo, then recover late', at: '#8', must_complete: true,
         set: { policy: 'when', bound_s: 40000, on: [
           { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
@@ -387,7 +388,7 @@ var ROUTES = {
        * `steps['#6']` policy above is the card's recovery. A first draft put this mistake AT step 6
        * and was hollow: 6a is met on entry there, Continue goes at 3 s, and the presses never ran. */
       { id: 'dump_auto_early', kind: 'press early', at: 'cmd:set_afw', set: { policy: 'seq', cmds: [   // #808: step 5 is AUX FEED AUTO now
-        { action: 'set_afw', active: true, pump: 'mdafw' }, { action: 'set_steam_dump', mode: 'auto' }] } },
+        { action: 'set_afw', auto: true }, { action: 'set_steam_dump', mode: 'auto' }] } },
       /* OFF-PRESET STARTS (#823 critic round 1, MEDIUM). The manual's Walkthrough button starts this leg on the plant
        * as it stands, and Manuals/04 tells a player to secure the RCP to hold a heatup. Before the fold the confirm
        * step's catch-up (`past`: shutdown bank >= 98 %, Mode < 5) skipped these; on the merged step those clauses
@@ -456,7 +457,9 @@ var ROUTES = {
       { id: 'overpull_60', kind: 'overshoot', at: 'cmd:set_load_target:1', set: { early: 60 } },   /* develop-l: LOAD, then 60 out at once; the card's ΔREF trim recovers */
       /* #870 review H-1: no pull until 300 plant-s after EACH LOAD press of stages 1 and 2. On the one-move stage 1 a first pull 120 s
        * late already tripped on high level at step 6 (injection `raise_one_move_4`). */
-      { id: 'late_pull', kind: 'slow', at: 'cmd:set_load_target:1', must_complete: true, set: { late_s: 300 },
+      /* `forbid` (2026-12-23-develop-r): the harm the two moves prevent, now that the letdown cue lets the one-move card finish: MEASURED PZR LEVEL
+       * low 20 % on the shipped card, 12 % with Pressurizer Level Very Low lit on one 10 to 30 MWe move. */
+      { id: 'late_pull', kind: 'slow', at: 'cmd:set_load_target:1', must_complete: true, forbid: ['pzr_level_lolo'], set: { late_s: 300 },
         override: { 'cmd:set_load_target:2': { policy: 'to_band', tref: 563, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, late_s: 300 } } },
       /* develop-l: late_pull slower still (420 plant-s), the route that drops PRESSURIZER LEVEL through the 17 % cut on seed 42 -- the
        * card's letdown cue is what lets it finish (injection raise_no_letdown_cue) */
@@ -517,7 +520,7 @@ var ROUTES = {
       { id: 'short_warm', kind: 'short', at: 'cmd:set_load_target:5', must_complete: true, set: { policy: 'to_band', tref: 584, dead: 0.5, dead_hi: 5, pull: 3, dwell: 60, row_live: true, short_to: 578 },
         override: { '#9': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, cool_to: 580, cool_to_d: 1.5, cool_dwell_s: 420 } } },
       /* ...and one who pulls past 619: 8g's INSERT is the way back */
-      { id: 'past_619', kind: 'overshoot', at: 'cmd:set_load_target:5', must_complete: true, set: { delay_s: 4500, bound_s: 28800, no_low: true },   /* #944: 4900 -> 4500. Once the route followed 6a's INSERT taps (step 6 peak 589.2 -> 571.3 degF typical) the plant reaching step 8 ran out of rods before 586 degF at 4900 s (strand, bank 627, MEASURED 2026-12-13); window now 4200 s (bank 622, 3 taps back) to 4700 s (627, 8 back), 5000 s strands; 4500 s (625, 6 back) chosen mid-window. #873: delay 4200 -> 4900 s. Once the warm-up came ahead of OUTPUT 95 the 4200 s plant warmed to 586 degF before the bank reached 619 (MEASURED bank 619 with and without 8g's INSERT line), so the route lost its overshoot; 5150 s and over the rods run out before 586 degF with no boron lowered (no_low), a different mistake (MEASURED 2026-12-13). The window: 4200 s too early (no overshoot), 5150 s and over out of rods, 4900 s chosen inside it. */
+      { id: 'past_619', kind: 'overshoot', at: 'cmd:set_load_target:5', must_complete: true, set: { delay_s: 5100, bound_s: 28800, no_low: true },   /* 4500 -> 5100 (2026-12-23-develop-r): the climb reaches step 8 about 25 plant-min sooner. MEASURED: 4500 no overshoot, 4800 bank 620, 5100 622, 5300 624, 5700 out of rods. Before: #944: 4900 -> 4500. Once the route followed 6a's INSERT taps (step 6 peak 589.2 -> 571.3 degF typical) the plant reaching step 8 ran out of rods before 586 degF at 4900 s (strand, bank 627, MEASURED 2026-12-13); window now 4200 s (bank 622, 3 taps back) to 4700 s (627, 8 back), 5000 s strands; 4500 s (625, 6 back) chosen mid-window. #873: delay 4200 -> 4900 s. Once the warm-up came ahead of OUTPUT 95 the 4200 s plant warmed to 586 degF before the bank reached 619 (MEASURED bank 619 with and without 8g's INSERT line), so the route lost its overshoot; 5150 s and over the rods run out before 586 degF with no boron lowered (no_low), a different mistake (MEASURED 2026-12-13). The window: 4200 s too early (no overshoot), 5150 s and over out of rods, 4900 s chosen inside it. */
         override: { '#9': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 14400 } } },
       { id: 'band_floor', kind: 'literal reading', at: 'cmd:set_load_target:1', set: { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 },
         override: {
@@ -566,7 +569,7 @@ var ROUTES = {
       /* 30 plant-s slow on the OFF: MEASURED margin to the low-pressure warning, no alarm may light in step 2 */
       { id: 'spray_slow_30', kind: 'slow', at: '#2', must_complete: true, forbid: ['pzr_pressure_low'], set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
-        { ins: true, p: 'primary_pressure', op: '<', from_row: 2, then_s: 30, cmd: { action: 'set_spray', pct: 0 } }] } },
+        { ins: true, p: 'primary_pressure', op: '<', from_row: 2, then_s: 34, cmd: { action: 'set_spray', pct: 0 } }] } },   /* 30 -> 34: the row ticks 5 psi, 4 s, before the tile reads 2200 */
       /* two plant-minutes slow: the warning lights, the next step still brings the plant back */
       { id: 'spray_late_120', kind: 'slow', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
@@ -575,8 +578,12 @@ var ROUTES = {
       { id: 'spray_short', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.272, cmd: { action: 'set_spray', pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /If you stopped early, press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /If you pressed OFF too early and pressure stays above 2205 psi, press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.172, after_s: 90, cmd: { action: 'set_spray', pct: 0 } }] } },
+      /* OFF once, at 2204 psi, and no second press: inside the row's 5 psi of margin (2026-12-23; the seed 42 strand). Injection press_grade_2200_2 */
+      { id: 'spray_off_2204', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
+        { ins: true, p: 'primary_pressure', op: '<', v: 15.196, cmd: { action: 'set_spray', pct: 0 } }] } },
       /* the heaters left on: 20 plant-minutes before AUTO. The relief valve holds pressure; the leg still finishes */
       { id: 'heaters_left_on', kind: 'walks away', at: '#4', must_complete: true, set: { delay_s: 1200 } },
       /* 2200 typed for 2180: 5a stays unmet, so the player reads the ask again and retypes it */
@@ -838,7 +845,7 @@ var ROUTES = {
      * card's own speed (the `when` triggers below poll at 4 s x the rung) must catch step 11's
      * spray-off before the alarm. At 600x that is one read every 40 plant-minutes, and pass 6
      * pressed OFF at 19 °F, pressure 16 psi — which is also what handed the next heatup S-2. */
-    forbid_raise: { '#11': ['subcooling_low', 'ltop_porv_lift'] },   /* the relief, 2026-12-22: it lifted 8 to 15 times on the chained plant before 11e */
+    forbid_raise: { '#11': ['subcooling_low', 'ltop_porv_lift'] },   /* the relief, 2026-12-22: it lifted 8 to 15 times on the chained plant while the pressurizer's steel stayed hot (#855) */
     // 12 ("Press OFF under SPRAY ..., if step 11 has not already"): the typical route shut the spray in
     // step 11 on its SUBCOOLING MARGIN line (layman pass 5), so 12 is met on arrival
     entry_met: ['#12'],
@@ -855,10 +862,9 @@ var ROUTES = {
               * degF (11.1 degC, the alarm), SPRAY OFF. */
              /* pass 6: the spray trigger's threshold is READ FROM THE CARD (`from_text`), and every
               * trigger is polled at 4 s of wall x the speed the card has set (`poll_wall_s`) */
-             /* 2026-12-22 (chained layman S-1): the split is STEERED by COOLDOWN RATE from 11d on (`COOL11_STEER`, the card's own sentence),
-              * and 11e / 11f are one more spell of spray if PRIMARY PRESSURE reads 200 psi or more (`cool11Trim`). */
+             /* 2026-12-22 (chained layman S-1): the split is STEERED by COOLDOWN RATE from 11d on (`COOL11_STEER`, the card's own sentence). */
              'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, steer: COOL11_STEER, on: [
-               { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } }].concat(cool11Trim(1)) },
+               { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } }] },
              /* step 6 (2026-09-25 bring-down): the spray is no longer a row `cmd` (a press-latched
               * `~` row flashed off while the flow ramped), so the player's two presses are named:
               * HEATER OFF, then SPRAY MANUAL at 50 %, one per tick. */
@@ -878,7 +884,7 @@ var ROUTES = {
       { id: 'spray_off_late', kind: 'press late', at: 'cmd:set_rhr_hx:2', must_complete: true, no_forbid: true, set: {
         policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
           { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
-          { ins: true, p: 'subcooling_margin', op: '<', v: 16.667, cmd: { action: 'set_spray', open: false } }].concat(cool11Trim(2)) } },
+          { ins: true, p: 'subcooling_margin', op: '<', v: 16.667, cmd: { action: 'set_spray', open: false } }] } },
       /* #807 review item 4 (2026-09-26): spray OFF pressed at step 11's ENTRY (what the old card's
        * pulsing OFF invited), then 11b's own note two plant-minutes later -- "If OFF is already lit
        * under SPRAY, press MANUAL under SPRAY with its box at 50 %" -- then the typical 30 degF shut.
@@ -887,7 +893,7 @@ var ROUTES = {
         base_spec: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr_hx', pct: 11 }] },
         on: [{ ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
              { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } },
-             { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /If OFF is already lit under SPRAY/, cmd: { action: 'set_spray', open: true, pct: 50 } }].concat(cool11Trim(3)) } },
+             { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /If OFF is already lit under SPRAY/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
       /* #965 strand sweep, item 1a: step 7's isolation 8 WALL-seconds late, at 60x, riding the player's speed holds. Before the
        * falling-pressure hold the clock stayed at 60x through the window: 480 plant-s late, tanks 95.96 %, 13c never met.
        * Now the hold drops the clock to 1x as pressure falls below 1615 psi with the valve open, so 8 wall-s is 8 plant-s.
@@ -930,7 +936,7 @@ var ROUTES = {
           { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
           { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } },
           { if_notice: true, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 10 } },
-          { after_fired: 2, ins: true, p: 'primary_pressure', op: '<', v: 2.5476, cmd: { action: 'set_spray', open: false } }].concat(cool11Trim(4)) } } },
+          { after_fired: 2, ins: true, p: 'primary_pressure', op: '<', v: 2.5476, cmd: { action: 'set_spray', open: false } }] } } },
     ],
   },
 };
@@ -960,6 +966,18 @@ var ROUTES = {
  *                 At 40 steps in every cap trips on low pressure in the wait (29.6-30.4 plant-min), so 40 is no route. */
 (function () { var R = ROUTES.pwr_raise_power, ov = {};
   Object.keys(R.steps).forEach(function (k) { ov[k] = Object.assign({}, R.steps[k], { literal_pace: true }); });
+  /* THE READING PLAYER (2026-12-23-develop-r, critic round 1), graded on real time (`real_s`). Every other route acts the instant a row is live and rides with
+   * attention stops off; that player hid step 6's wait to +23 degF and step 7's dropped clock. This one reads each row for `read` s of real time (twice
+   * that on a step's first row), answers a reading `react` s late, and keeps the player's own attention stops ON. `reader_slow`: sets 90 plant-s apart.
+   * `pause_4` to `pause_7`: 5 plant-minutes on a lit Continue (the card's clock there is 1x); it must stay lit (`flash`). `pause_7` waits 20: unlatched it
+   * stayed lit for 5 on 8 of 8 rides and goes dark at 900 s from the menu (seed 123). `pause_6` is red unlatched only on the startup's plant at 5 minutes. */
+  var RD8 = { read: 8, react: 3 }, sl = {}; Object.keys(R.steps).forEach(function (k) { sl[k] = Object.assign({}, R.steps[k], { dwell: 90 }); });
+  R.mistakes.push({ id: 'reader', kind: 'reads', at: 'cmd:set_load_target:1', must_complete: true, reader: RD8, forbid: ['tavg_dev_high'], set: {} },
+    { id: 'reader_slow', kind: 'reads', at: 'cmd:set_load_target:1', must_complete: true, reader: RD8, set: { dwell: 90 }, override: sl },
+    { id: 'pause_4', kind: 'pauses', at: '#4', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} },
+    { id: 'pause_5', kind: 'pauses', at: '#5', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} },
+    { id: 'pause_6', kind: 'pauses', at: '#6', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} },
+    { id: 'pause_7', kind: 'pauses', at: '#7', must_complete: true, stays_lit: true, reader: RD8, ack_s: 1200, set: {} });
   R.mistakes.push({ id: 'literal_pace', kind: 'misread', at: 'cmd:set_load_target:1', must_complete: true, set: { literal_pace: true }, override: ov },
     { id: 'cold_late_5', kind: 'slow', at: 'cmd:set_load_target:2', must_complete: true,
       set: { late_s: 2040, ltdn_late: true, pre: [{ action: 'rod_nudge', group_id: 'control', steps: -30, speed: 'fast' }] } });
@@ -969,21 +987,25 @@ var CHAIN = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 
  * straight from the climb to the rampdown, the card's other button. */
 var CHAINS = { chain: CHAIN, hold: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power'],
   /* the climb two plant-hours late (its dawdle_8): the rods near 619, the boron target lowered; only the hold is graded here */
+  reader: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'], reader_slow: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'],   /* the reading player climbs on the startup's plant */
+  pause_4: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'], pause_6: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'],
   climb: ['pwr_raise_power', 'pwr_lower_power'],   /* the rampdown straight from the climb, ending there: its ride after completion (`after_s`) */
   hold_late: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power'],
   /* THE BRING-DOWN FROM FULL POWER (2026-12-22, chained layman S-1): the plant a player who starts at Shutdown Part 1 brings to the cooldown.
    * `chain` above reaches the cooldown on a core that ran only a few plant-hours, so it carries 0.2 MW of decay heat at RHR cut-in; this
    * one starts at the `full_power` equilibrium and carries 2.9 MW (MEASURED) -- the only route on which HX SPLIT 11 % could not cool. */
   down: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] };
+var READ_CHAINS = ['reader', 'reader_slow', 'pause_4', 'pause_6'];
 function runChain(mutId, which) {
   var CHAIN = CHAINS[which || 'chain'];
+  if (process.env.WR_CHAIN_LEGS) CHAIN = CHAIN.slice(0, +process.env.WR_CHAIN_LEGS);   /* a measurement knob, never the gate: stop after N legs */
   var legs = [], ctx = { chain: true, seed: null }, M = mutId ? MUTATIONS.filter(function (m) { return m.id === mutId; })[0] : null;
   for (var i = 0; i < CHAIN.length; i++) {
     var round = CHAIN.indexOf(CHAIN[i]) < i;
     if (i === 0 && M && M.seed) ctx.seed = M.seed;   /* a chain injection's `seed` (2026-12-21, lower_3_ppl_unnamed): the chain's plant is built on its FIRST leg */
     ctx.round = round; ctx.last = i === CHAIN.length - 1; ctx.late = which === 'hold_late';
-    var r = runJob(CHAIN[i], which === 'hold_late' && i === 0 ? 'dawdle_8' : 'typical', M && (M.leg === CHAIN[i] || (M.legs && M.legs[CHAIN[i]])) && (M.pass || 1) === (round ? 2 : 1) ? mutId : null, ctx);
-    ctx = r._ctx; delete r._ctx; r.route = 'chain'; if (round) r.leg = CHAIN[i] + '#2';
+    var r = runJob(CHAIN[i], which === 'hold_late' && i === 0 ? 'dawdle_8' : READ_CHAINS.indexOf(which) >= 0 && i === 2 ? which : 'typical', M && (M.leg === CHAIN[i] || (M.legs && M.legs[CHAIN[i]])) && (M.pass || 1) === (round ? 2 : 1) ? mutId : null, ctx);
+    ctx = r._ctx; delete r._ctx; r.route = READ_CHAINS.indexOf(which) >= 0 && i === 2 ? which : 'chain'; if (round) r.leg = CHAIN[i] + '#2';
     /* #873: the late climb's plant (dawdle_8) arrives at the hold with the rods near the top (MEASURED bank 609 at hold step 3, the climb
      * needing more rod once the governor valves stopped the turbine overcooling it), where 3a's top-of-travel relief is the card's
      * right answer. `own_row` asserts the TYPICAL plant's 3a ticks on the rods' own effect (injection hold_row_always_overtaken_3);
@@ -1035,9 +1057,10 @@ var MUTATIONS = [
     why: 'step 3 without its WITHDRAW line: the xenon cools the plant and the leg never finishes',
     mutate: function (P) { P.steps[2].accs[0].ask = 'Wait.'; } },
   /* PRESSURE CONTROL (#878) */
-  { id: 'press_no_restart_note_2', leg: 'pwr_pressure_control', route: 'spray_short', expect: 'must_complete',
-    why: "step 2 without 'Stopped early? Press MANUAL again': OFF at 2215 psi strands",
-    mutate: function (P) { delete P.steps[1].accs[1].note; P.steps.length = 2; } },
+  /* RETIRED 2026-12-23 (#855): `press_no_restart_note_2`, `press_grade_2200_2` and `press_no_note_5`. Each restored a strand that came from
+   * pressure turning back UP once the spray stopped with the heaters off. The pressurizer loses heat now, so pressure goes on DOWN by itself and
+   * the old cards finish: MEASURED seed 42, OFF at 2215 psi 7.6 plant-min, graded at 2200.5 psi 4.6, step 5 with the spray off 16.3.
+   * With the heat loss set to zero all three strand again (MEASURED). The routes stay and still must complete. */
   { id: 'press_grade_setpoint_5', leg: 'pwr_pressure_control', route: 'typical', expect: 'complete',
     why: 'step 5 graded on the setpoint itself (2180 psi): AUTO parks about 20 psi above it and Continue never lights',
     mutate: function (P) { P.steps[4].accs[1].v = 15.031; P.steps.length = 5; } },
@@ -1099,9 +1122,6 @@ var MUTATIONS = [
   { id: 'press_no_note_3', leg: 'pwr_pressure_control', route: 'heaters_off_3', expect: 'must_complete',
     why: "step 3b without its way back to MANUAL",
     mutate: function (P) { delete P.steps[2].accs[1].note; P.steps.length = 3; } },
-  { id: 'press_no_note_5', leg: 'pwr_pressure_control', route: 'spray_off_5', expect: 'must_complete',
-    why: "step 5b without 'Spray not opening?'",
-    mutate: function (P) { delete P.steps[4].accs[1].note; P.steps.length = 5; } },
   { id: 'press_no_note_6', leg: 'pwr_pressure_control', route: 'heaters_off_6', expect: 'must_complete',
     why: "step 6b without 'Pressure not climbing?'",
     mutate: function (P) { delete P.steps[5].accs[1].note; } },
@@ -1130,26 +1150,32 @@ var MUTATIONS = [
    * typical route is graded on its default seed, so the injection is a typical-route one and reds only where the seed lights it (measured below). */
   /* seed 5 since 2026-12-23 (lane/findings): 4a at 1x and the step's own rung after it moved the noise phase. MEASURED pzr_level_dev_low in step 5 at +404 s on
    * seed 5, unlit at 42 / 1 / 2 / 3 / 13 / 123 / 4242 / 99 / 11. Spares, found by the critic: 4 and 24. */
-  { id: 'raise_5_caution_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms', seed: 5,
-    why: '2026-12-21 cautions sweep: raise power 5\'s ΔREF row without its note -- Pressurizer Level Below Program lights unnamed',
-    mutate: function (P) { P.steps[4].accs.forEach(function (e) { if (/Pressurizer Level Below Program/.test(e.note || '')) delete e.note; }); } },
+  /* raise_5_caution_unnamed RETIRED 2026-12-23-develop-r (premise gone, MEASURED): on the climb band Pressurizer Level Below Program lit in step 5 on 0 of 26
+   * typical seeds and 0 of 24 paced runs (menu and startup chain, seeds 42 7 1 123, sets 60/75/90 s apart). It lit in step 6 on 2 of the 12 chained runs
+   * (seed 7 at 75 s, seed 123 at 90 s), so the sentence moved there. raise_4_sgph_unnamed is the leg's caution injection. */
   /* 2026-12-21 (lane/sgph): raise power 4f's SG PRESS HI sentence removed. MEASURED typical route, step 4: the rods lead LOAD 15 (core 19-20 %),
    * Tavg 542 -> 561.6 degF against its 552 program, SG PRESS climbs to the ATMOS DUMP's 1040 psig band (ADV 23-30 %) and parks 0.7-2 psi
    * under the 1048.4 psig alarm: closest unlit 0.9 sigma at seeds 42 / 7, LIT at 4242 (+313 s). Since 2026-12-23 (lane/findings, 4a at 1x) 4242 is unlit and the injection carries seed 23: MEASURED lit at 23 (+311 s)
    * and 26 (+338 s), unlit on the 33 others swept (1 2 3 5 11 13 42 99 123 4242, 20-44). Spares, found by the critic: 4, 15, 16. */
-  { id: 'raise_4_sgph_unnamed', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms', seed: 23,
-    why: 'raise power 4 without its SG PRESS HI sentence -- Steam Generator Pressure High lights unnamed at seed 23',
-    mutate: function (P) { var n = 0; P.steps[3].accs.forEach(function (e) { if (/Steam Generator Pressure High/.test(e.note || '')) { e.note = e.note.replace(/ Steam Generator Pressure High[^]*$/, ''); n++; } });
+  /* RE-POINTED 2026-12-23-develop-r, typical seed 23 -> the startup chain, seed 5: on the climb band the menu plant peaks near +10 degF and lights it on 0 of
+   * 26 seeds; the chained plant reaches +15 to +17 degF and lights it on 5 and 99 of 8 (42 7 1 2 3 5 123 99). */
+  /* RE-POINTED 2026-12-23-develop-s, seed 5 of the instant player's chain -> the reading player's chain, seed 42: on the pressurizer that loses heat the instant player
+   * lights it on 1 of 25 seeds (4), the reading player on 42 and 123 of 8 (42 7 1 123 5 99 2 3). `named_alarms` grades that route since. Chain `up` went with it. */
+  { id: 'raise_4_sgph_unnamed', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'named_alarms',
+    why: 'raise power 4 without its SG PRESS HI clause -- Steam Generator Pressure High lights unnamed on the reading player after the startup',
+    mutate: function (P) { var n = 0; P.steps[3].accs.forEach(function (e) { if (/Steam Generator Pressure High/.test(e.note || '')) { e.note = e.note.replace('Steam Generator Pressure High', 'Another'); n++; } });
       if (n !== 1) throw new Error('raise_4_sgph_unnamed: sentence not found'); } },
   /* 2026-12-21 near-miss sweep: lower power 3's Pressurizer Pressure Low sentence. MEASURED first lit in step 3 on climb seeds 7, 1, 13
    * (seed 7: step 2's closest unlit approach 3.4 psi, then lit at 2150 psia in step 3); at seed 42 it lights in step 2 and stands.
    * Since 2026-12-23 (lane/findings) the climb seeds that light it first in step 3 are 13 and 5 (+1 s); 7, 42, 2, 3 and 123 light it in step 2. */
-  { id: 'lower_3_ppl_unnamed', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms', seed: 13,
-    why: 'lower power 3 naming another alarm in place of Pressurizer Pressure Low -- the alarm lights unnamed in step 3 on the climb chain at seed 13',
+  /* MOVED TO STEP 2, 2026-12-23 (#855): with the pressurizer losing heat the alarm lights first in step 2 on every climb seed ridden (1 2 3 5 7 11 13
+   * 20 21 26), and stands into step 3, so an unnamed step 3 lit nothing new. Same verdict, on the step that lights it. Was `lower_3_ppl_unnamed`. */
+  { id: 'lower_2_ppl_unnamed', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
+    why: 'lower power 2 naming another alarm in place of Pressurizer Pressure Low -- the alarm lights unnamed in step 2 on the climb chain',
     /* the sentence is SWAPPED, not deleted: `named_alarms` grades a raised warning only on a step with an "expected" note (a caution on
-     * any operating-leg step), so a bare deletion left step 3 ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
-    mutate: function (P) { var n = 0; P.steps[2].accs.forEach(function (e) { if (/Pressurizer Pressure Low/.test(e.note || '')) { e.note = e.note.replace(/ Pressurizer Pressure Low[^]*$/, ' Heatup Rate High can light as the water cools: expected.'); n++; } });
-      if (n !== 1) throw new Error('lower_3_ppl_unnamed: sentence not found'); } },
+     * any operating-leg step), so a bare deletion can leave the step ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
+    mutate: function (P) { var n = 0; P.steps[1].accs.forEach(function (e) { if (/Pressurizer Pressure Low/.test(e.note || '')) { e.note = e.note.replace(/ You may see an alarm: Pressurizer Pressure Low[^]*$/, ' You may see an alarm: Heatup Rate High. This is normal.'); n++; } });
+      if (n !== 1) throw new Error('lower_2_ppl_unnamed: sentence not found'); } },
   { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'invariant',
     why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman; 550 since #870)',
     /* #808: on the aux-feed Mode 3 lineup a plant stranded at 7 % TRIPS on SG lo-lo at ~28 plant-min
@@ -1172,6 +1198,14 @@ var MUTATIONS = [
   { id: 'startup8_med_hold', route: 'typical', expect: 'complete',
     why: 'step 8a asking for the hold without SLOW (the rc5 text: the count-led hold at MED released at 209-211)',
     mutate: function (P) { P.steps[7].accs[0].ask = P.steps[7].accs[0].ask.replace('Press SLOW, then hold', 'Hold'); } },
+  /* 2026-12-23 (#972): step 7 at MED held to the COUNT at 10x, the card before S-10: let go 2 wall-s late it settles near 20,000 counts a
+   * second, past step 8's whole range. And step 6 naming no speed: the player keeps step 5's FAST. */
+  { id: 'startup7_med_to_count', route: 'late_let_go_7', expect: 'starts_short',
+    why: 'step 7 held at MED to the count with no 5x rung (bank 488-489 of a critical 492)',
+    mutate: function (P) { var a = P.steps[6]; delete a.moving_speed; a.accs[0].ask = 'Press MED, then hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.'; } },
+  { id: 'startup6_no_speed', route: 'typical', expect: 'rod_speed',
+    why: 'step 6 asks for the hold and names no rod speed (step 5 left it on FAST)',
+    mutate: function (P) { P.steps[5].accs[0].ask = P.steps[5].accs[0].ask.replace('Press MED, then hold', 'Hold'); } },
   /* #824: the three fixes, each re-opened. 12a without its row-level `overtaken`: the stop-short player strands with
    * REACTOR POWER at 1.0 % and trips on SG LO-LO. */
   { id: 'startup12_no_overtaken', route: 'stop_short_12', expect: 'must_complete',
@@ -1342,10 +1376,14 @@ var MUTATIONS = [
   { id: 'cooldown11_fixed_split', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'complete',
     why: 'cooldown 11 at a fixed HX SPLIT 11 % with no steering by COOLDOWN RATE, on the plant that ran at full power',
     mutate: function (P) { var a = P.steps[10].accs; if (!COOL11_STEER.re.test(a[3].note)) throw new Error('cooldown11_fixed_split: step 11 moved');
-      a[6].ask = 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.'; a.splice(3, 3); } },
-  { id: 'cooldown11_no_second_spray', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'forbid',
-    why: 'cooldown 11 steered but without 11e / 11f: the cold overpressure relief lifts before the plant is cold',
-    mutate: function (P) { P.steps[10].accs.splice(4, 2); } },
+      a[3].ask = 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.'; a[3].note = ''; } },
+  { id: 'cooldown11_raise_by_10', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'rate',
+    why: 'cooldown 11 raising HX SPLIT by 10: Cooldown Rate High lights on the plant that ran at full power',   /* MEASURED seed 42: -111 degF/hr, the alarm for 411 s; by 8 -93 and by 5 -87, no alarm (by 5 lit it while a second spray slowed the reading) */
+    mutate: function (P) { var a = P.steps[10].accs, n0 = a[3].note; a[3].note = n0.replace('raise HX SPLIT by 3', 'raise HX SPLIT by 10');
+      if (a[3].note === n0) throw new Error('cooldown11_raise_by_10: step 11 moved'); } },
+  /* RETIRED 2026-12-23: `cooldown11_no_second_spray`. The defect it restored (the cold overpressure relief lifting at 415-419 psia, 8 to 15
+   * times) is gone from the plant: the pressurizer's steel cools with the water beside it and loses heat (#855). Without the second spray pressure peaks at 299 psia, seeds 42 / 1 / 3.
+   * `forbid_raise` above still names the relief on step 11. */
   { id: 'cooldown11_old_watch', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
     why: 'cooldown 11 as pass 6 met it: one row at 600x, the spray-off a note ("if it falls below 20 degF, press OFF under SPRAY now")',
     mutate: function (P) {
@@ -1359,15 +1397,9 @@ var MUTATIONS = [
    * of 30; the margin then bottoms at 10.42 / 10.79 / 10.95 degC against the 11.1 degC (20 degF) alarm, seeds 4242 / 7 / 42 (MEASURED,
    * WR_PEAKS scmin): 0.15-0.68 degC of bite, which seed 42 on Linux lost once #851 moved the noise phase. The old card ran 11c at 60x
    * with no window (one read every 240 plant-s); that is what this injection now plays. Typical route, same seeds: 24.29-24.48 degC. */
-  { id: 'cooldown11_spray_30', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
-    why: 'cooldown 11 as the card read before 2026-12-10 (32 / 30 degF, the cut-off at 60x): the vessel head boils, then re-collapses when the spray stops',
-    mutate: function (P) { var a = P.steps[10].accs;
-      if (!(a[1].p === 'subcooling_c' && a[2].p === 'spray_flow_pct' && / 45 °F/.test(a[2].ask))) throw new Error('cooldown11_spray_30: step 11 moved');
-      a[1].v = 18.0555; a[1].ask = 'Wait for SUBCOOLING MARGIN to fall to 32 °F.';
-      a[1].note = 'Shut the spray much earlier than 30 °F and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.';
-      a[1].label = 'SUBCOOLING MARGIN down to 32 °F';
-      a[2] = { p: 'spray_flow_pct', op: '<', v: 1, hl: ['Pressurizer Spray — Off'], hl_watch: ['Subcooling Margin'],
-               ask: 'When SUBCOOLING MARGIN reads below 30 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.', wait_speed: 60, label: 'OFF lit under SPRAY' }; } },
+  /* RETIRED 2026-12-23 (#855): `cooldown11_spray_30`, the card above. The vessel's steel gives back less heat, so on this plant the margin bottoms
+   * at 12.58 degC (22.6 degF), over the 20 degF alarm: the card no longer does the harm. `cooldown11_old_watch` keeps the same `forbid`
+   * verdict proven on step 11 (Low Subcooling Margin at 78 psia). */
   /* #807 review item 4 (2026-09-26): cooldown 11 back to its one-row spray form (ungated, met by a press
    * at entry, no way-back line) on the route that presses OFF at entry */
   /* 2026-12-10: 'end_press' -> 'invariant'. The old card let the early press stand, and the leg ENDED at 463 psia; with the cooled vessel
@@ -1380,14 +1412,14 @@ var MUTATIONS = [
     mutate: function (P) {
       var st = P.steps[10]; delete st.accs_ordered;
       st.accs = [st.accs[0], { p: 'spray_flow_pct', op: '<', v: 1, ask: 'Watch SUBCOOLING MARGIN, and when it reads below 30 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
-        note: 'The spray is still running and keeps taking SUBCOOLING MARGIN down; the Low Subcooling Margin alarm comes in at 20 °F. Shut it much earlier and pressure climbs back over the RHR limit.', wait_speed: 60, label: 'OFF lit under SPRAY' }, st.accs[6]];
+        note: 'The spray is still running and keeps taking SUBCOOLING MARGIN down; the Low Subcooling Margin alarm comes in at 20 °F. Shut it much earlier and pressure climbs back over the RHR limit.', wait_speed: 60, label: 'OFF lit under SPRAY' }, st.accs[3]];
     } },
   /* #931: raise power 8 as the 1.9.3 card had it -- no 95 MWe stop, the pulls made at full load */
   { id: 'raise_pull_at_100', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
     why: 'raise-power 8 pulling at 100 MWe (the 1.9.3 card): the 103 % rod stop cuts the pulls',
     mutate: function (P) { var st = P.steps[7], tr = st.accs.filter(function (e) { return e.p === 'tavg_tref_dev_c'; })[0]; delete tr.overtaken; tr.v = 0; tr.ask = tr.ask.replace('+7.0', '+0.0');   /* develop-l: the warm point on the ΔREF card */
       st.accs = [st.accs[4], st.accs[5], tr, st.accs[6]]; } },
-  { id: 'raise_no_warm_8', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',   /* #873: was end_band. With the governor valves limited (#873) the un-warmed plant no longer lands off-band at 100 MW; it cannot make 100 MW and strands, so the mutant reddens `complete` instead (MEASURED 2026-12-13: strand) */
+  { id: 'raise_no_warm_8', leg: 'pwr_raise_power', route: 'reader_slow', expect: 'must_complete',   /* typical -> reader_slow 2026-12-23: 6a no longer waits, so the instant player reaches step 8 warm enough to finish; the slow reader strands at 9 on seeds 42, 7 and 1 */   /* #873: was end_band. With the governor valves limited (#873) the un-warmed plant no longer lands off-band at 100 MW; it cannot make 100 MW and strands, so the mutant reddens `complete` instead (MEASURED 2026-12-13: strand) */
     why: 'raise-power 8 without its warm-up, 9 without its temperature row: the leg ends under its green band',
     mutate: function (P) { [7, 8].forEach(function (k) { P.steps[k].accs = P.steps[k].accs.filter(function (e) { return e.p !== 'tavg_tref_dev_c'; }); }); } },
   { id: 'raise_no_low_boron_8', leg: 'pwr_raise_power', route: 'dawdle_8', expect: 'must_complete',
@@ -1418,12 +1450,14 @@ var MUTATIONS = [
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { var o = e.ask || '';
       e.ask = o.replace(/[:,] (one tap per degree (?:off|short)), up to \d+ in one go, then wait a plant-minute/g, ', $1, a plant-minute apart'); if (e.ask !== o) n++; }); });
       if (n < 12) throw new Error('raise_pace_old: the set rule moved (' + n + ' rows)'); } },
-  /* #963 S-3: the set rule with its cap cut, on the cold, late step-5 entry: the uncapped burst trips on high pressurizer level */
-  { id: 'raise_set_uncapped', leg: 'pwr_raise_power', route: 'cold_late_5', expect: 'must_complete',
-    why: 'raise power 4-9 with no cap on a set: the cold, late step-5 player bursts the rods out and trips on high pressurizer level',
-    mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { var o = e.ask || '';
-      e.ask = o.replace(/, up to \d+ in one go,/g, ', in one go,'); if (e.ask !== o) n++; }); });
-      if (n < 12) throw new Error('raise_set_uncapped: the cap moved (' + n + ' rows)'); } },
+  /* The cap's work, re-aimed 2026-12-23-develop-r. On cold_late_5 it no longer decides anything (6 paired runs: same end with and without). On the reading
+   * player after the startup it does: MEASURED seed 42, step 4 takes 154 s capped at 8 and 214 s uncapped, with the pressurizer heaters shed. */
+  /* seed 42 -> 14, 2026-12-23-develop-s: on the pressurizer that loses heat the uncapped set runs step 4 past 180 s on 4 of 18 seeds (99, 11, 13, 14: 211 to 219 s; the
+   * other 14: 137 to 149). Capped, the same four take 151 to 152 s. */
+  { id: 'raise_set_uncapped', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'real_s', seed: 14,
+    why: 'raise-power 4-9 with "up to 8" cut from the set rule: one big set overshoots, and step 4 runs past 180 s',
+    mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (/, up to 8 in one go/.test(e.ask || '')) { e.ask = e.ask.replace(', up to 8 in one go', ' in one go'); n++; } }); });
+      if (n < 10) throw new Error('raise_set_uncapped: the set rule moved (' + n + ' rows)'); } },
   { id: 'raise_insert_slow_9', leg: 'pwr_raise_power', route: 'double_dose', expect: 'must_complete',
     /* #966 (2026-12-20, MEASURED job runs): at 3 taps per 5 plant-minutes the doubled dose now COMPLETES (238.2 plant-min, 100 MWe,
      * Tavg 578.9 degF); before #966 it tripped on OTdT at 193.6 plant-min with ΔREF +53 degF, a load the one-sample runback nibbles had
@@ -1472,8 +1506,8 @@ var MUTATIONS = [
   { id: 'shutdown_old_order', leg: 'pwr_shutdown', route: 'typical', expect: 'no_lift',
     why: 'pwr_shutdown as it was before #880 (LOAD 0, then the scram a minute\'s read later): an SG safety valve lifts',
     mutate: function (P) { var a = P.steps[0], b = P.steps[1]; P.steps[0] = b; P.steps[1] = a; } },
-  { id: 'raise_one_move_4', leg: 'pwr_raise_power', route: 'late_pull', expect: 'must_complete',
-    why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
+  { id: 'raise_one_move_4', leg: 'pwr_raise_power', route: 'late_pull', expect: 'forbid',   /* must_complete -> forbid 2026-12-23: the one-move card now finishes (56.0 plant-min) through a 12 % level */
+    why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull lights Pressurizer Level Very Low',
     mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 5; }); } },   /* the RATE row is first now (#969) */
   { id: 'raise_no_boron_hold', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
     /* 2026-12-10: dropping the wait alone no longer pins. The 75 MWe sag now stops at 540 °F, not 530, so the player pulls
@@ -1501,7 +1535,7 @@ var MUTATIONS = [
    * 32-step hot stage 4, as a route override on typical (a mistake's own `set` would win over it). */
   /* RELATIONS PLAN, raise power 4 (2026-10-15): the row-level `overtaken` is what lets a player who pulled rods
    * ahead of the load finish the stage; and the typical route must tick the relation on its own, not by the relief. */
-  { id: 'raise_no_row_overtaken_4', leg: 'pwr_raise_power', route: 'early_pull_20', expect: 'invariant',
+  { id: 'raise_no_row_overtaken_4', leg: 'pwr_raise_power', route: 'early_pull_20', expect: 'must_complete',   /* invariant -> must_complete 2026-12-23: the stranded plant trips on SG LO-LO (34.9 plant-min) since #950's hotwell. Either end is a leg that did not finish, which is the defect */
     why: 'raise-power 4 relation row without its row-level overtaken (rods led the load, the lag never shows): strand',
     mutate: function (P) { delete P.steps[3].accs.filter(function (e) { return e.p === 'tavg_tref_dev_c' && e.op === 'moves'; })[0].overtaken; } },
   { id: 'raise_row_always_overtaken_4', leg: 'pwr_raise_power', route: 'typical', expect: 'own_row',
@@ -1519,7 +1553,7 @@ var MUTATIONS = [
   /* RETIRED 2026-12-14-develop-l with the old raise-power rod rows (owner realism row 5, the ΔREF card) -- the defect each re-opened
    * no longer arises on any route of the new card, so the mutant reads green and proves nothing (MEASURED, seed 42):
    *   raise_no_6a_insert   6a ticks on entry on every route (0.05 plant-min typical): the slower ΔREF climb reaches stage 3 after
-   *                        the dilution has passed 885 ppm, so no route waits on it and `wait_peak` is not produced.
+   *                        the dilution has passed 885 ppm, so no route waits on it. `wait_peak` is produced again since 2026-12-23: it reads the band top off step 6's latched temperature row.
    *   raise_output_latch_9 9's drop to 95 MW now fires only at the top of travel (past_619, dawdle_9); with OUTPUT one-sided the leg
    *                        still ended at 100.0 MW on both (end_band green).
    *   raise_relief_not_live_8, rods_row_5b  own ticks / no flash on past_619, slow_climb and typical: the governor-pinned spell and the
@@ -1529,9 +1563,34 @@ var MUTATIONS = [
    * are now guarded only by step 9's 5-minute ΔREF hold (and its `~` OUTPUT 99-101 row): no injection of their own reds them. */
   /* 2026-12-14-develop-l (owner realism row 5, the ΔREF card). A BAND TOO WIDE PASSES A MISTAKE: every hold row graded at ±10 degF,
    * so overpull_60's hold rows tick on readings the card's printed ±1.5 refuses -> `dref_hold` reds. */
+  { id: 'raise_fight_dilution', leg: 'pwr_raise_power', route: 'reader', expect: 'real_s',
+    why: 'raise-power 4-7 as 1.11.x graded them, ΔREF held within +/-1.5 degF for 2 plant-minutes: the player fights the dilution',
+    mutate: function (P) { var n = 0; [3, 4, 5, 6].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.p === 'tavg_tref_dev_c' && e.hold_s) { e.v = 0; e.tol = 0.861; e.hold_s = 120;
+      e.ask = e.ask.replace('below −1.5', 'below −1.0').replace('above +5.0', 'above +1.0'); e.label = 'ΔREF held within ±1.5 °F for 2 plant-minutes'; n++; } }); });
+      if (n !== 5) throw new Error('raise_fight_dilution: the band rows moved (' + n + ')'); } },
+  { id: 'raise_6a_waits', leg: 'pwr_raise_power', route: 'reader', expect: 'dref_peak',
+    why: 'raise-power 6a without its overtaken: the reading player waits for the boron while the water warms',
+    mutate: function (P) { var e = P.steps[5].accs[0]; if (!e.overtaken) throw new Error('raise_6a_waits: no overtaken on 6a'); delete e.overtaken;
+      e.ask = 'Wait for BORON CHEM to read 885 ppm or below. The dilution warms the water. Whenever ΔREF reads above +5.0 °F, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.'; } },
+  /* seed 42 -> 5, 2026-12-23-develop-s: seed 42 no longer lights the alarm in step 7, and the injection read red only on step 9's undeclared Pressurizer Pressure Low.
+   * It lights in step 7 on 5 of 8 chained reading rides (7 1 5 123 99; not 42 2 3). */
+  { id: 'raise_7_alarm_drops', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'clock_kept', seed: 5,
+    why: 'raise-power 7 without heatup_rate_high in expect_alarms: the alarm drops the clock to 1x in step 7',
+    mutate: function (P) { var x = P.steps[6].expect_alarms, q = x.indexOf('heatup_rate_high'); if (q < 0) throw new Error('raise_7_alarm_drops: not declared'); x.splice(q, 1); } },
+  { id: 'raise_pause_unlatched', chain: 'pause_4', leg: 'pwr_raise_power', route: 'pause_4', expect: 'stays_lit',
+    why: 'raise-power 4 with its temperature row unlatched: Continue goes dark on a player who pauses 5 minutes on it',
+    mutate: function (P) { var n = 0; [3, 4].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.cont && e.p === 'tavg_c' && e.latch) { delete e.latch; n++; } }); }); if (n !== 2) throw new Error('raise_pause_unlatched: ' + n); } },
+  { id: 'raise_pause_6_unlatched', chain: 'pause_6', leg: 'pwr_raise_power', route: 'pause_6', expect: 'stays_lit',
+    why: 'raise-power 6 with its temperature row unlatched: Continue goes dark 146 to 168 s into a 5-minute pause',
+    mutate: function (P) { var e = P.steps[5].accs.filter(function (x) { return x.cont && x.p === 'tavg_c' && x.latch; }); if (e.length !== 1) throw new Error('raise_pause_6_unlatched: ' + e.length); delete e[0].latch; } },
+  /* seed 42 -> 123, 2026-12-23-develop-s: on the pressurizer that loses heat the water in step 7 peaks at 583.0 to 586.1 °F over 20 minutes and leaves the row's band on
+   * 3 of 8 seeds: dark after 900 s (123), 975 s (5), 1020 s (2); 42 peaks at 584.7 and stays lit. */
+  { id: 'raise_pause_7_unlatched', leg: 'pwr_raise_power', route: 'pause_7', expect: 'stays_lit', seed: 123,
+    why: 'raise-power 7 with its temperature row unlatched: Continue goes dark 900 s into a 20-minute pause',
+    mutate: function (P) { var e = P.steps[6].accs.filter(function (x) { return x.cont && x.p === 'tavg_c' && x.latch; }); if (e.length !== 1) throw new Error('raise_pause_7_unlatched: ' + e.length); delete e[0].latch; } },
   { id: 'raise_dref_band_wide', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_hold',
-    why: 'raise-power hold rows graded at +/-10 degF while the card prints +/-1.5: a mistake route ticks them off-band',
-    mutate: function (P) { P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.p === 'tavg_tref_dev_c' && e.hold_s) e.tol = 5.556; }); }); } },
+    why: 'raise-power band rows graded at +/-20 degF while the card prints -1.5 to +5.0: a mistake route ticks them off-band',
+    mutate: function (P) { P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.p === 'tavg_tref_dev_c' && e.hold_s) e.tol = 11.111; }); }); } },
   /* ...and THE LETDOWN CUE (develop-l, late_pull adjudicated under HR9): the 17 % cut isolates letdown and it stays shut until the
    * operator presses OPEN (WTSM 4.1.3.1; pwr2_engine 'letdown'), so the reheat fills the pressurizer. The sentence cut from the
    * notes, late_pull_7 (seed 42 dips to 14.6 % in stage 1) trips on PRESSURIZER LEVEL high -> `must_complete` reds. */
@@ -1539,10 +1598,10 @@ var MUTATIONS = [
     why: 'the card never says to re-open an isolated letdown: a player late on the rods trips on pressurizer level high',
     mutate: function (P) { P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.note) e.note = e.note.replace(/ ?If LETDOWN reads ISOLATED[^.]*\./, ''); }); }); } },
   /* ...and THE DAWDLER WHO DOSES LATE (develop-l): 8c's trigger moved 619 -> 626 -> dawdle_8 'rods' red (bank at or past 619) */
-  { id: 'raise_dawdle_no_dose', leg: 'pwr_raise_power', route: 'dawdle_8', expect: 'rods',
-    why: 'the card doses only at the top stop (626), not at 619: the dawdler pulls to the 627 top stop in step 8 before dosing',
+  { id: 'raise_dawdle_no_dose', leg: 'pwr_raise_power', route: 'dawdle_8', expect: 'rods',   /* trigger 626 -> 627 (2026-12-23): on the warmer climb the dawdler stops at 626 exactly, one step short of the stop the check grades */
+    why: 'the card doses only at the top stop (627), not at 619: the dawdler pulls to the 627 top stop in step 8 before dosing',
     /* the sentence CUT strands the dawdler at step 8 (MEASURED, 480 plant-min bound, no 'rods' verdict), so the injection moves the trigger */
-    mutate: function (P) { P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.ask) e.ask = e.ask.replace('At CONTROL ROD POSITION 619 or more', 'At CONTROL ROD POSITION 626 or more'); }); }); } },
+    mutate: function (P) { P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.ask) e.ask = e.ask.replace('At CONTROL ROD POSITION 619 or more', 'At CONTROL ROD POSITION 627 or more'); }); }); } },
   /* ...and THE RECIPE PLAYER WHO IGNORES THE READOUT: the old card's pulls (10 a plant-minute while OUTPUT climbs) and no trim, on the
    * card as shipped -> the leg cannot complete (`complete` reds). No mutation: the route is the injection. */
   { id: 'raise_recipe_ignores_dref', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
@@ -1692,6 +1751,8 @@ function runJob(legId, routeId, mutId, ctx) {
   var MUT = mutId ? MUTATIONS.filter(function (m) { return m.id === mutId; })[0] : null;
   if (MUT && MUT.legs) MUT = MUT.legs[legId] || MUT;   // #870: one injection that touches more than one leg of the chain
   if (MUT && MUT.mutate) MUT.mutate(proc);
+  /* WR_PATCH=<file.js>: a measurement knob, never the gate -- module.exports = function (proc, harness-RD) edits the card in the child */
+  if (process.env.WR_PATCH) require(path.resolve(process.env.WR_PATCH))(proc, RD);
   var table = ROUTES[legId];
   var LCARRY = [], LCUT = { t: null, v: null };   /* #825: latch-through watches carried past Continue; the last LOAD cut */
   var byIdx = {};
@@ -1749,6 +1810,7 @@ function runJob(legId, routeId, mutId, ctx) {
     svc.configurePacing({ warp: true });
     svc.timeAcceleration = 10;
   }
+  var READER = MIS0 && MIS0.reader, RW = { wall: 0, key: null, at: 0 }; if (READER) { svc.attentionStops = true; if (process.env.WR_READ) READER = { read: +process.env.WR_READ, react: +(process.env.WR_REACT || READER.react) }; }   /* WR_READ / WR_REACT: measurement knobs, never the gate */
   var s = (ctx && ctx.s) || null;
   /* `prt` (#952 critic round 1 H1): the relief tank and the PORV's lifts, watched every tick on a route that names it */
   var W952 = { lifts: [], open: false, disc: null, prtMax: 0 };
@@ -1791,7 +1853,12 @@ function runJob(legId, routeId, mutId, ctx) {
       if (a.condition && !L._evaluateCondition(a.condition, ins)) return;
       var m = a.direction === 'high' ? a.setpoint - v : v - a.setpoint;
       if (!o[a.id] || m < o[a.id].m) o[a.id] = { m: m, v: v, t: Math.round(t() - S.t0) }; }); }
-  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_NEAR) nearTrack(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
+  /* REAL SECONDS (2026-12-23, lane/raise4): `wall_s` per step = plant time over the clock rate the service granted, i.e. what the player
+   * waits through at the card's own speeds (presses, reading and reaction not counted). `row_wall`: the same, per first unmet drawn row. */
+  function wallTick(t0) { if (!(cur >= 0 && out[cur] && s && s.metadata)) return; var d = (s.metadata.sim_time - t0) / Math.max(1, svc.timeAcceleration || 1); if (!(d > 0)) return; RW.wall += d;
+    out[cur].wall_s = (out[cur].wall_s || 0) + d; var c = s.instructor && s.instructor.checklist, q = c && c.accs ? c.accs.findIndex(function (x) { return !x.met; }) : -1;
+    var rw = out[cur].row_wall = out[cur].row_wall || {}; rw[q] = +((rw[q] || 0) + d).toFixed(2); }
+  function tick() { var t0w = s && s.metadata ? s.metadata.sim_time : null, r = svc.tick(); if (r) s = r; if (t0w != null) wallTick(t0w); watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_NEAR) nearTrack(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
     if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
@@ -1895,7 +1962,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (cmdAction(c) === 'plot_1m_point') return plot();
     send(typeof c === 'string' ? { action: c } : c); return true;
   }
-  var speedNow = null;
+  var speedNow = null, rodSel = 'normal';   // rodSel: the ROD SPEED selector (MED at boot, ui.rodSpeed)
   var critSeen = null, critPrev = null, critBelow = null;   // #824 plot_band: first bank at true reactivity >= 0 (#768: + the last sample under it)
   /* `speed_resync` (#965 sweep): a route riding the speed holds asks again whenever the clock is not at its rung (a hold
    * refused or dropped it), as a player presses the speed button again once the hold lets go */
@@ -1978,7 +2045,7 @@ function runJob(legId, routeId, mutId, ctx) {
       var estR = routeField(st, c.done_by, 'wait_est_s'), estF = routeField(st, c.done_by, 'wait_est_from');
       out[k] = { n: k + 1, policy: spec.policy || 'default', stated_max_min: spec.stated_max_min,
                  est_s: typeof estR === 'number' ? estR : null, est_from: estF || null, t0_min: (t() - T0) / 60,
-                 est_alt: routeField(st, c.done_by, '__alt_wait_est') === true };
+                 est_alt: routeField(st, c.done_by, '__alt_wait_est') === true, sr_in: pv('sr_counts_cps') };
       /* pass 6: "settle(s) on N degF" (settle_check) and the alarms a step must not raise (forbid_raise) */
       var stx = [st.text].concat((st.accs || []).map(function (e) { return e.ask || ''; })).join(' '), sm = /settle[sd]? (?:the temperature )?(?:on|near) (\d{3}) °F/.exec(stx);   /* + 'near' (critic M-1, 2026-11-04): raise 8 now says 'near 580' */
       if (table.settle_check && sm) {
@@ -2049,7 +2116,7 @@ function runJob(legId, routeId, mutId, ctx) {
     hourTrack();
     (s.alarms || []).forEach(function (a) {
       if (a.state && a.state !== 'clear' && !S.alarm0[a.id] && a.priority !== 'status') {
-        S.alarm0[a.id] = 1; (out[k].raised = out[k].raised || []).push(a.id + '@' + f(pNow, 0) + 'psia/' + f(pv('tavg_c') * 9 / 5 + 32) + 'F');
+        S.alarm0[a.id] = 1; out[k].expects = st.expect_alarms || []; (out[k].raised = out[k].raised || []).push(a.id + '@' + f(pNow, 0) + 'psia/' + f(pv('tavg_c') * 9 / 5 + 32) + 'F');
         if (a.priority === 'warning' || a.priority === 'critical') { (out[k].raised_wc = out[k].raised_wc || []).push(a.id); (out[k].wc_at = out[k].wc_at || {})[a.id] = Math.round(t() - S.t0); }   /* named_alarms */
         if (a.priority === 'caution') { (out[k].raised_caut = out[k].raised_caut || []).push(a.id); (out[k].caut_at = out[k].caut_at || {})[a.id] = Math.round(t() - S.t0); }   /* named_alarms, cautions (2026-12-21) */
         ALON[a.id] = t();
@@ -2227,16 +2294,17 @@ function runJob(legId, routeId, mutId, ctx) {
      * (instruments.tavg_tref_dev x 1.8, the tile's channel), bank, OUTPUT MWe, LOAD MWe] every 5 plant-seconds on every step */
     /* develop-l `dref_hold`: every hold row's tick checked against the tile's own trailing readings (the card's printed band) */
     if (S.dh == null) S.dh = [];
-    var dhv = drefTile(); if (dhv != null) { S.dh.push([t(), dhv]); while (S.dh.length && S.dh[0][0] < t() - 400) S.dh.shift(); }
+    var dhv = drefTile(); if (dhv != null) { out[k].dref_max = Math.max(out[k].dref_max == null ? -1e9 : out[k].dref_max, dhv); S.dh.push([t(), dhv]); while (S.dh.length && S.dh[0][0] < t() - 400) S.dh.shift(); }
     (c.accs || []).forEach(function (rw, q) { var en = (proc.steps[k].accs || [])[q];
       if (!en || !en.hold_s || en.p !== 'tavg_tref_dev_c' || !rw.met || (S.dhDone = S.dhDone || {})[q]) return; S.dhDone[q] = true;
-      var bm = /within ±(\d+(?:\.\d+)?) °F/.exec(en.label || ''); if (!bm || rw.overtaken) return;
-      var win = S.dh.filter(function (x) { return x[0] >= t() - en.hold_s + 1; }), worst = win.reduce(function (a, x) { return Math.max(a, Math.abs(x[1])); }, 0);
+      var b1 = /within ±(\d+(?:\.\d+)?) °F/.exec(en.label || ''), b2 = /between −(\d+(?:\.\d+)?) and \+(\d+(?:\.\d+)?) °F/.exec(en.label || ''); if (!(b1 || b2) || rw.overtaken) return;
+      var bLo = -(b1 || b2)[1], bHi = +(b1 ? b1[1] : b2[2]);
+      var win = S.dh.filter(function (x) { return x[0] >= t() - en.hold_s + 1; }), worst = win.reduce(function (a, x) { return Math.abs(x[1]) > Math.abs(a) ? x[1] : a; }, 0);
       /* 2026-12-19-develop-b: the hold forgives readout noise (InstructorLayer.HOLD_GRACE_S), so the tile may draw one or two
        * readings past the band inside the hold; what it must never do is STAY past it longer than the grace. `run` = the
        * longest spell of tile readings outside the printed band, first to last, in plant-seconds. */
-      var run = 0, r0 = null; win.forEach(function (x) { if (Math.abs(x[1]) > +bm[1] + 1e-9) { if (r0 == null) r0 = x[0]; run = Math.max(run, x[0] - r0); } else r0 = null; });
-      (out[k].dref_hold = out[k].dref_hold || []).push({ row: q + 1, band: +bm[1], worst: worst, run: run, grace: IL.HOLD_GRACE_S, n: win.length }); });
+      var run = 0, r0 = null; win.forEach(function (x) { if (x[1] > bHi + 1e-9 || x[1] < bLo - 1e-9) { if (r0 == null) r0 = x[0]; run = Math.max(run, x[0] - r0); } else r0 = null; });
+      (out[k].dref_hold = out[k].dref_hold || []).push({ row: q + 1, band: bLo + '..+' + bHi, worst: worst, run: run, grace: IL.HOLD_GRACE_S, n: win.length }); });
     if (process.env.WR_DREF && t() - (S.drT == null ? -1e9 : S.drT) >= 5) {
       S.drT = t(); (out[k].dref = out[k].dref || []).push([+(el / 60).toFixed(3), S.lastReadings.tref_dev_F != null ? +S.lastReadings.tref_dev_F.toFixed(3) : null,
         S.lastReadings.bank, +(S.lastReadings.mwe || 0).toFixed(2), pv('load_target_mwe'), +(pv('pzr_level_pct') || 0).toFixed(1), pv('letdown_open'), +(pv('tavg_c') * 1.8 + 32).toFixed(1)].concat((function () {
@@ -2266,7 +2334,7 @@ function runJob(legId, routeId, mutId, ctx) {
       break;
     }
     /* --- Continue -------------------------------------------------------------------- */
-    if (c.awaiting_ack && (t() - S.ack0 >= (MIS0 && MIS0.ack_s && cur === resolveKey(proc, MIS0.at) ? MIS0.ack_s : ACK_S) || (c.paused && ++S.pauseN > 20))) {
+    if (c.awaiting_ack && (t() - S.ack0 >= (MIS0 && MIS0.ack_s && cur === resolveKey(proc, MIS0.at) ? +(process.env.WR_PAUSE_S || MIS0.ack_s) : ACK_S) || (c.paused && ++S.pauseN > 20))) {
       if (st.pause_on_met) { out[k].pom = true; out[k].lit_adv_s = t() - S.ack0; }   // plant-s the clock ran while Continue was lit (S-1)
       if (S.spec.rewind_on_lit && !rewound) {   // the player presses Rewind on the lit card instead of Continue
         rewound = true; S.ack0 = null;
@@ -2297,7 +2365,7 @@ function runJob(legId, routeId, mutId, ctx) {
     /* no authored rung (an unported leg): a step whose settle is 30+ plant-minutes is one the
      * player rides at WARP, as the ported legs' rungs say; everything else at 10x. */
     var spd = S.spec.at_speed || rung || st.wait_speed || (st.acc && st.acc.wait_speed) || ((st.hold || 0) >= 1800 ? 600 : 10);
-    /* `moving_speed` (startup 8): the app's auto rung while the control bank moves (ui/app.js cklStepSpeed,
+    /* `moving_speed` (startup 7 and 8): the app's auto rung while the control bank moves (ui/app.js cklStepSpeed,
      * OWNER RULING 2026-09-28 option D "In step 8 5x while the rods move") -- the player's clock during the hold */
     if (!S.spec.at_speed && +st.moving_speed > 0 && spd > +st.moving_speed && grp().moving) spd = +st.moving_speed;
     setSpeed(spd);
@@ -2332,7 +2400,11 @@ function runJob(legId, routeId, mutId, ctx) {
       continue;
     }
     if (out[cur] && c.cmd_seen && out[cur].t_cmd_min == null) out[cur].t_cmd_min = (t() - T0) / 60;   // the wait estimate's 'cmd' anchor (V-1)
-    policy(S.spec, st, c, rows, el);
+    /* the reading player (`reader`): the live row is read before anything is pressed for it, and each set lands `react` real seconds late */
+    if (READER) { var rq = rows.findIndex(function (x, q) { return !x.met && !((st.accs || [])[q] || {}).hidden; }); while (rq > 0 && ((st.accs || [])[rq] || {}).cont) rq--;
+      if (RW.key !== k + ':' + rq) { RW.key = k + ':' + rq; RW.at = RW.wall; }
+      if (!heldForPress && RW.wall - RW.at < READER.read * (rq <= 0 ? 2 : 1)) continue; }
+    policy(READER ? Object.assign({}, S.spec, { dwell: (S.spec.dwell || 60) + READER.react * Math.max(1, svc.timeAcceleration || 1) }) : S.spec, st, c, rows, el);
     /* the press releases an `act_pause_s` hold inside handleCommand; ui/app.js then restarts the clock, and so must this */
     if (heldForPress && !svc.running) {
       /* ...BUT ONLY IF THE PRESS RELEASED IT (critic M-2, 2026-11-13). Restarting unconditionally let the next tick's
@@ -2360,6 +2432,15 @@ function runJob(legId, routeId, mutId, ctx) {
   if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038,   /* prt_pressure_mpa is GAUGE (CONTEXT §6.3) */
     lifts: W952.lifts.map(function (x) { return (x - T0) / 60; }) };
   if (process.env.WR_HLOG) ret.hlog = HLOG;
+  if (table.plot_band_step) {
+    ret.sr_floor = {}; if (routeId === 'typical') ret.rod_speed_bad = [];
+    proc.steps.forEach(function (st, i) { var e = (st.accs || [])[0]; if (!e || e.p !== 'sr_counts_cps' || e.op !== '>=') return;
+      ret.sr_floor[i + 1] = e.v; if (!ret.rod_speed_bad) return;
+      var nm = /\bPress (SLOW|MED|FAST)\b/.exec(e.ask || ''), want = nm && { SLOW: 'Rod Speed — Slow', MED: 'Rod Speed — Normal', FAST: 'Rod Speed — Fast' }[nm[1]];
+      if (!nm) ret.rod_speed_bad.push('step ' + (i + 1) + ' names no speed');
+      [e.hl, st.hl].forEach(function (h) { var lit = (h || []).filter(function (x) { return /^Rod Speed/.test(x); });
+        if (lit.length !== 1 || lit[0] !== want) ret.rod_speed_bad.push('step ' + (i + 1) + ' lights ' + (lit.join('+') || 'none') + ', wants ' + want); }); });
+  }
   ret.watch = { has: IL.watchList(proc).length > 0, ids: WD.ids, raised: WD.raised, fixed: WD.fixed, drops: WD.drops, dtMax: WD.dtMax, close: WD.close, broke: WD.broke, acted: WD.acted, fixedSt: WD.fixedSt };
   ret.lifts = LIFT.list.map(function (x) { return { k: x.k, step: x.step, min: (x.t - T0) / 60 }; });
   ret.hour = { fall_F: HR_.fall * 9 / 5, fall_step: HR_.fall_step, fall_min: HR_.fall_t, rise_F: HR_.rise * 9 / 5, rise_step: HR_.rise_step, rise_min: HR_.rise_t };
@@ -2436,7 +2517,7 @@ function runJob(legId, routeId, mutId, ctx) {
       S.memo.sq = m ? (q.set ? m : q.order.map(function (g) { return +m[g + 1]; })) : null;
     }
     var n = S.memo.sq; if (!n || !(rows2[q.after_row - 1] && rows2[q.after_row - 1].met)) return;
-    if (S.memo.st0 == null) S.memo.st0 = t();
+    if (S.memo.st0 == null) { S.memo.st0 = t(); }
     if (t() - S.memo.st0 < n[4] * 60) return;
     var r = Math.round((s.instruments || {}).tavg_rate * 9 / 5), hx = Math.round(pv('rhr_hx_fraction') * 100);
     var to = r > -n[0] ? hx + n[1] : r < -n[2] ? hx - n[3] : hx;
@@ -2537,13 +2618,18 @@ function runJob(legId, routeId, mutId, ctx) {
     if (P === 'hold_count') {
       var hr0 = (st2.accs || [])[0] || {}, hm0 = rows2[0] && rows2[0].met;
       var htile = (s.instruments || {}).source_range; if (htile && typeof htile === 'object') htile = htile.value;
-      var hsp = spec.speed || (/\bPress SLOW\b/.test(hr0.ask || '') ? 'slow' : 'normal');
+      /* the speed the ask names; an ask that names none leaves the selector where the last step put it, as the board does */
+      var hNamed = /\bPress (SLOW|MED|FAST)\b/.exec(hr0.ask || '');
+      if (hNamed && !S.memo.go) rodSel = { SLOW: 'slow', MED: 'normal', FAST: 'fast' }[hNamed[1]];
+      var hsp = spec.speed || rodSel;
+      /* "until CONTROL ROD POSITION reads N": the position is the cue to let go, the count still the graded row (step 7, 2026-12-23) */
+      var hPos = /until CONTROL ROD POSITION reads (\d+)/.exec(hr0.ask || '');
       if (!S.memo.go) { S.memo.go = true; S.acts++; out[cur].hold_speed = hsp; out[cur].start_bank = bank();
         send({ action: 'rod_start', group_id: 'control', direction: 1, speed: hsp }); }
       /* THE PLAYER'S REACTION (quality pass 2026-10-15): the release lands `react_s` WALL seconds (default 0.5) after
        * the tile first reads the target, i.e. react_s x the clock rate in plant-seconds -- at the step's 5x moving
        * rung 2.5 plant-s. MEASURED by the reviewer at 60x: 0.5 s -> releases 207-209, 1 of 5 tripped; 1 s -> 5 of 5. */
-      if (S.memo.seen == null && (htile >= hr0.v || hm0)) { S.memo.seen = t(); out[cur].seen_bank = bank(); out[cur].react_speed = speedNow; }
+      if (S.memo.seen == null && (hPos ? bank() >= +hPos[1] : (htile >= hr0.v || hm0))) { S.memo.seen = t(); out[cur].seen_bank = bank(); out[cur].react_speed = speedNow; }
       /* #824 THE LATE LET-GO: `past` releases WITHDRAW that many steps beyond the bank where the tile first read the
        * target (MEASURED, no recovery: 5 past completes, 6 past trips on seed 7, 7 / 10 / 20 past trip on SR HIGH FLUX). */
       if (S.memo.seen != null && S.memo.seenBank == null) S.memo.seenBank = bank();
@@ -2573,8 +2659,8 @@ function runJob(legId, routeId, mutId, ctx) {
       }
       if (S.memo.rel) {
         if (S.memo.lb2 !== bank() || moving()) { S.memo.lb2 = bank(); S.memo.still = t(); }
-        if (!hm0 && !moving() && t() - S.memo.still >= 60 && pv('startup_rate_dpm') <= 0.03) {
-          nudge(1, 'slow'); S.acts++; S.memo.still = t(); out[cur].taps = (out[cur].taps || 0) + 1; }
+        if (!hm0 && !moving() && (spec.tap_wait_s != null ? t() - S.memo.still >= spec.tap_wait_s : t() - S.memo.still >= 60 && pv('startup_rate_dpm') <= 0.03)) {
+          nudge(1, hsp); S.acts++; S.memo.still = t(); out[cur].taps = (out[cur].taps || 0) + 1; }
         var hpRow = -1; (st2.accs || []).forEach(function (e, i) { if (cmdAction(e.cmd) === 'plot_1m_point') hpRow = i; });
         /* #824 critic round 1: `plot_on_pulse` is the player who FOLLOWS THE BOARD -- presses Plot point the broadcast 8b's
          * pulse lights (its `hl_when`, latched per substep as ui/app.js cklHlWhenMet does), moving or not, recovery or
@@ -3194,11 +3280,12 @@ if (LEG_F && LEG_F !== 'chain' && !ROUTES[LEG_F]) {   /* a misspelt leg ran zero
  * MEASURED STANDALONE (this file's own default, now 8-way, uncontended): A 246 s (114 checks),
  * B 300 s (118 checks), C 417 s (53 checks) -- all under the ~450 s target; sum 114+118+53 =
  * 285, matching the unsplit file's 285 passed / 0 failed / 285 checks exactly. */
-var GROUPS = Object.keys(ROUTES).concat(['pwr_cooldown_muts', 'pwr_raise_power_muts', 'chain']);
+var GROUPS = Object.keys(ROUTES).concat(['pwr_cooldown_muts', 'pwr_raise_power_muts', 'raise_chains', 'chain']);
 var PART_B = ['pwr_cooldown', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power', 'pwr_heatup', 'pwr_shutdown'];
-var PART_C = ['pwr_cooldown_muts', 'chain'];
-/* PART D was the TMI-2 walkthrough alone; the leg was removed 2026-12-22 and the part is empty. */
-var PART_D = [];
+var PART_C = ['chain'];
+/* PART D (2026-12-23, CI run 51422223339: part C 2053 s, alone over the 1890 s line): the cooldown's MUTATIONS, out of C. It was the
+ * TMI-2 walkthrough's until 2026-12-22. Whole jobs only: C + D = the old C's checks. */
+var PART_D = ['pwr_cooldown_muts'];
 /* PART E (CI run 49558371823, 2026-12-15): part B hit 2691 s on CI and shard 1 timed out at 45 min. pwr_cooldown's
  * ROUTES and the hold/lower/heatup/shutdown legs left B for E; B keeps pwr_raise_power alone. MEASURED locally,
  * job-seconds by leg: raise_power 686, hold_power 442, lower_power 86, heatup 59, cooldown routes 71, shutdown 0. */
@@ -3216,19 +3303,23 @@ var PART_G = ['pwr_raise_power_muts'];
 var PART_H = ['pwr_hold_power'];
 /* PART I (#878, 2026-12-22): the two standalone at-power control legs, their routes and mutations. */
 var PART_I = ['pwr_pressure_control', 'pwr_sg_level'];
+/* PART J (2026-12-23, critic round 2): the raise-power rides on the startup's plant and their injections, split off part G: G was 306 s wall
+ * locally before `pause_6` joined it. Whole jobs only. */
+var PART_J = ['raise_chains'];
 PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0 && PART_F.indexOf(g) < 0 && PART_H.indexOf(g) < 0; });
-PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H, PART_I).forEach(function (g) {
+PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H, PART_I, PART_J).forEach(function (g) {
   if (GROUPS.indexOf(g) < 0)
     throw new Error('run_walkthrough_routes: PART_B/PART_C/PART_D names group ' + g +
       ', which is not in GROUPS (' + GROUPS.join(' ') + ')');
-  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) + (PART_G.indexOf(g) >= 0) + (PART_H.indexOf(g) >= 0) + (PART_I.indexOf(g) >= 0) > 1)
-    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F, G, H, I');
+  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) + (PART_G.indexOf(g) >= 0) + (PART_H.indexOf(g) >= 0) + (PART_I.indexOf(g) >= 0) + (PART_J.indexOf(g) >= 0) > 1)
+    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F, G, H, I, J');
 });
-function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : PART_G.indexOf(g) >= 0 ? 6 : PART_H.indexOf(g) >= 0 ? 7 : PART_I.indexOf(g) >= 0 ? 8 : 0; }
+function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : PART_G.indexOf(g) >= 0 ? 6 : PART_H.indexOf(g) >= 0 ? 7 : PART_I.indexOf(g) >= 0 ? 8 : PART_J.indexOf(g) >= 0 ? 9 : 0; }
 /* a job KEY is 'leg:route' or 'leg:route:mutId' ('chain:chain[:mutId]' for the chained plant).
  * Only pwr_cooldown splits routes from mutations; every other leg's mutations stay with its
  * routes (its own group), which is why the length check below is scoped to that one leg. */
 function groupOf(j) {
+  if (/^chain:(reader|pause)/.test(j)) return 'raise_chains';
   if (j.indexOf('chain:down') === 0) return 'pwr_cooldown';   // 16 s, and part C is the full one: with the cooldown's own routes (part E)
   if (j.indexOf('chain:') === 0) return 'chain';
   var leg = j.split(':')[0];
@@ -3249,6 +3340,7 @@ Object.keys(ROUTES).forEach(function (leg) {
 });
 if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || ROUTE_F === 'chain')) jobs.push('chain:chain');
 if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || /^hold/.test(ROUTE_F))) jobs.push('chain:hold', 'chain:hold_late');
+if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || READ_CHAINS.indexOf(ROUTE_F) >= 0)) READ_CHAINS.forEach(function (c) { if (!ROUTE_F || ROUTE_F === c) jobs.push('chain:' + c); });
 if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || ROUTE_F === 'climb')) jobs.push('chain:climb');
 if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || ROUTE_F === 'down')) jobs.push('chain:down');
 if (!ROUTE_F && ARGV.indexOf('--no-mutations') < 0)
@@ -3290,6 +3382,30 @@ function paceTaps(ask, off, spec) {
   var cm = /up to (\d+) in one go/.exec(ask || '');
   if (spec.literal_pace && !/in one go/.test(ask || '')) return 1;
   return Math.min(spec.dcap || +process.env.WR_DCAP || (cm ? +cm[1] : 99), Math.max(1, Math.round(Math.abs(off) * (spec.dgain || +process.env.WR_DGAIN || 1))));
+}
+/* `named_alarms`: see the comment at its typical-route call. A function since 2026-12-23 (lane/raise4), so raise power's reading player is graded on it too. */
+function namedAlarms(r) {
+  var nmS = (r.steps || []).filter(function (st) { return st.named; }), nmBad = [], nmCaut = 0;
+  nmS.forEach(function (st) {
+    var rw = st.raised_wc || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; });
+    if (!st.named_hedged) (st.named_req || st.named).forEach(function (id) { if (ra.indexOf(id) < 0 && (st.standing || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' names ' + id + ', never lit in the step'); });
+    rw.forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' raises ' + id + ', not named'); });
+    if (!st.named_hedged) (st.standing_wc || []).forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' opens with ' + id + ' lit, not named'); });
+  });
+  /* NEWLY-LIT CAUTIONS ARE NAMED TOO (2026-12-21, layman: heat-up 9's Accumulators Still Lined Up lit unnamed on a step with no
+   * "expected" note, and the gate above only graded warning/critical on steps that had one). On the OPERATING legs every caution a
+   * step newly lights on the typical route must be named in that step's "expected" note (a hedged "can light" note is enough);
+   * a step with no expected note does not pass by silence -- its caution is unnamed. Lit-since cautions (standing at entry) are
+   * not graded: the step that lit them named them. An incident leg would be excluded: there the alarms are the
+   * lesson and the card reads them out beat by beat. Typical routes only: a mistake route's caution is the slip's own
+   * consequence (measured at build: see BASELINES' note). INJECTION heatup_9_caution_unnamed (was heatup_10_caution_unnamed until 2026-12-21-develop-e). */
+  if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) (r.steps || []).forEach(function (st) {
+    (st.raised_caut || []).forEach(function (id) { nmCaut++;
+      if ((st.named || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' newly lights caution ' + id + ' at +' + (st.caut_at || {})[id] + ' s, ' + (st.named ? 'not named' : 'no "expected" note names it')); });
+  });
+  return nmS.length || nmCaut ? { ok: nmBad.length === 0,
+    name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises (or, for a "lit since" note, opens with) no warning or critical it does not name, and on an operating leg newly lights no caution it does not name',
+    note: nmBad.length ? nmBad.join('; ') : nmS.map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') + (nmCaut ? ' | cautions graded ' + nmCaut : '') } : null;
 }
 function stepPeakOver(st) { return st.peak_max != null && st.thi != null && st.thi > st.peak_max; }
 function plotBandOk(pp, critL, critX) {
@@ -3344,7 +3460,7 @@ function launch() {
   }
 }
 var PART_LABEL = ALL ? 'the UNSPLIT whole (--all)' : FILTERED ? 'a FILTERED subset (--leg/--route, ignores the split)'
-  : 'part ' + ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'][PART];
+  : 'part ' + ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'][PART];
 console.log(B + '\nWALKTHROUGH ROUTES — each leg on a typical-player route and on scripted mistakes (live runtime)' + X);
 console.log(D + '  ' + PART_LABEL + ' — ' + jobs.length + ' runs, ' + JOBS + ' at a time' + X);
 if (!jobs.length) { console.log('no jobs match'); process.exit(1); }
@@ -3420,27 +3536,7 @@ function verdicts(r) {
     /* A NOTE'S "EXPECTED ALARMS" ARE A MEASUREMENT (2026-12-17, layman #952 S-1; see `named` at step entry). Two halves on the
      * typical route: every alarm the note names is lit during that step (standing at entry or raised in it), and every warning or critical the step raises is
      * named. Only steps whose note names an alarm and says "expected" are graded; a hedged note only on the second half. INJECTION heatup_8e_stale_alarms. */
-    var nmS = (r.steps || []).filter(function (st) { return st.named; }), nmBad = [], nmCaut = 0;
-    nmS.forEach(function (st) {
-      var rw = st.raised_wc || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; });
-      if (!st.named_hedged) (st.named_req || st.named).forEach(function (id) { if (ra.indexOf(id) < 0 && (st.standing || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' names ' + id + ', never lit in the step'); });
-      rw.forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' raises ' + id + ', not named'); });
-      if (!st.named_hedged) (st.standing_wc || []).forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' opens with ' + id + ' lit, not named'); });
-    });
-    /* NEWLY-LIT CAUTIONS ARE NAMED TOO (2026-12-21, layman: heat-up 9's Accumulators Still Lined Up lit unnamed on a step with no
-     * "expected" note, and the gate above only graded warning/critical on steps that had one). On the OPERATING legs every caution a
-     * step newly lights on the typical route must be named in that step's "expected" note (a hedged "can light" note is enough);
-     * a step with no expected note does not pass by silence -- its caution is unnamed. Lit-since cautions (standing at entry) are
-     * not graded: the step that lit them named them. An incident leg would be excluded: there the alarms are the
-     * lesson and the card reads them out beat by beat. Typical routes only: a mistake route's caution is the slip's own
-     * consequence (measured at build: see BASELINES' note). INJECTION heatup_9_caution_unnamed (was heatup_10_caution_unnamed until 2026-12-21-develop-e). */
-    if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) (r.steps || []).forEach(function (st) {
-      (st.raised_caut || []).forEach(function (id) { nmCaut++;
-        if ((st.named || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' newly lights caution ' + id + ' at +' + (st.caut_at || {})[id] + ' s, ' + (st.named ? 'not named' : 'no "expected" note names it')); });
-    });
-    if (nmS.length || nmCaut) v.named_alarms = { ok: nmBad.length === 0,
-      name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises (or, for a "lit since" note, opens with) no warning or critical it does not name, and on an operating leg newly lights no caution it does not name',
-      note: nmBad.length ? nmBad.join('; ') : nmS.map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') + (nmCaut ? ' | cautions graded ' + nmCaut : '') };
+    var nmV = namedAlarms(r); if (nmV) v.named_alarms = nmV;
     /* A STEP WITH NO "EXPECTED" NOTE RAISES NO WARNING OR CRITICAL EITHER (2026-12-21-develop-g). `named_alarms` above grades a raised
      * warning/critical only on a step whose note names an alarm as expected (51 of the 67 operating-leg steps carry none), so a
      * no-note step could light one unnamed and the gate stayed silent. On the OPERATING legs (CAUT_LEGS, the same set as the caution
@@ -3569,6 +3665,8 @@ function verdicts(r) {
       var oT = oS && oS.ticks && oS.ticks[oI], oR = !!(oS && ((oS.overtaken && oS.overtaken[oI]) || (oS.implied && oS.implied[oI])));
       v.own = { ok: !!oT && !oR, name: '[' + r.kind + ']: step ' + MD.own.step + ' row ' + MD.own.row + ' ticks on its own grading, not by its relief',
         note: !oT ? 'never ticked' : (oR ? 'RELIEVED at ' : 'own tick at ') + oT[0] + ' plant-min (reading ' + oT[1] + ')' }; }
+    if (MD && MD.stays_lit) { var fD = (r.flags || []).filter(function (x) { return x.kind === 'flash'; });
+      v.stays_lit = { ok: r.result.kind === 'complete' && fD.length === 0, name: '[' + r.kind + ']: Continue stays lit through a ' + f(MD.ack_s / 60, 0) + '-minute pause, and the leg completes', note: fD.map(function (x) { return 'step ' + x.step + ' dark after ' + f(x.lit_s) + ' s'; }).join('; ') || 'stayed lit' }; }
     if (MD && MD.forbid) { var fbR = []; (r.steps || []).forEach(function (st) { (st.raised || []).forEach(function (a) { if (MD.forbid.indexOf(a.split('@')[0]) >= 0) fbR.push('step ' + st.n + ' ' + a); }); });
       v.forbid = { ok: !fbR.length, name: '[' + r.kind + ']: never lights ' + MD.forbid.join(', '), note: fbR.join('; ') || 'none lit' }; }
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
@@ -3640,7 +3738,7 @@ function verdicts(r) {
     note: dhs.map(function (x) { return x.n + String.fromCharCode(96 + x.h.row) + ' worst ' + x.h.worst.toFixed(1) + '/' + x.h.band + ' longest out ' + (x.h.run || 0).toFixed(1) + ' s'; }).join(', ') };
   var wpx = (r.steps || []).filter(function (st) { return st.wait_top != null && st.wait_hi > st.wait_top; });
   if ((r.steps || []).some(function (st) { return st.wait_top != null; }))
-    v.wait_peak = { ok: wpx.length === 0, name: 'a boron wait that says to tap INSERT keeps AVG COOLANT TEMPERATURE at or under its stage\'s band top',
+    v.wait_peak = { ok: wpx.length === 0, name: 'a boron wait keeps AVG COOLANT TEMPERATURE at or under its stage\'s band top',
       note: (r.steps || []).filter(function (st) { return st.wait_top != null; }).map(function (st) { return 'step ' + st.n + ' peaked ' + st.wait_hi + ' against ' + st.wait_top + ' °F, ' + (st.wait_sets || 0) + ' sets'; }).join('; ') };
   var AF = r.after, afm = misP && misP.no_after;
   if (AF && !afm) {
@@ -3735,6 +3833,16 @@ function verdicts(r) {
     v.settled_plot = { ok: recRan && sp0 && sp0.plot_sur != null && sp0.plot_sur >= -0.03, name: 'the step ' + PB + ' point is plotted with STARTUP RATE at -0.03 or above (the count is no longer falling)',
       note: 'STARTUP RATE ' + (sp0 && sp0.plot_sur != null ? f(sp0.plot_sur, 3) : '?') + ' at the plot' };
   }
+  /* 2026-12-23 (#972, step 7 at MED): a step whose point is taken on a count must OPEN under that count, or the pull it asks for is
+   * already done. On the typical route and on the player who lets go late (`starts_short`). */
+  var SS = MD0 && MD0.starts_short || (PB && r.route === 'typical' ? PB : null);
+  if (SS) { var ss0 = (r.steps || []).filter(function (st) { return st.n === SS; })[0], ssV = (r.sr_floor || {})[SS];
+    v.starts_short = { ok: !!(ss0 && ss0.sr_in != null && ssV > 0 && ss0.sr_in < ssV), name: 'step ' + SS + ' opens with SOURCE RANGE under its own target (the step before did not overrun it)',
+      note: 'SOURCE RANGE ' + (ss0 && ss0.sr_in != null ? Math.round(ss0.sr_in) : '?') + ' at entry against ' + ssV + ' | ' +
+        (r.steps || []).filter(function (st) { return st.hold_speed; }).map(function (st) { return st.n + ' ' + st.hold_speed + ' ' + st.start_bank + '->' + st.rel_bank + (st.taps ? '+' + st.taps : '') + ', plotted ' + st.plot_sr; }).join('; ') }; }
+  /* ...and every held pull names its ROD SPEED and lights that button and no other: a step that names none runs at whatever the last one left */
+  if (r.rod_speed_bad) v.rod_speed = { ok: r.rod_speed_bad.length === 0, name: 'every "hold CONTROL WITHDRAW until" row of the 1/M ladder names its ROD SPEED and lights that button only',
+    note: r.rod_speed_bad.join('; ') || 'steps 5 to 8' };
   /* 10b's band on the route that pulls past +1.0: the step must not complete while STARTUP RATE reads above 1.0 */
   var r10 = (r.steps || []).filter(function (st) { return st.n === 10 && st.at_done && st.by !== 'overtaken' && r.leg === 'pwr_startup'; });
   if (r10.length) v.rate10 = { ok: r10[0].at_done.sur_dpm <= 1.005, name: 'step 10 checks off with STARTUP RATE inside +0.3..+1.0',
@@ -3788,6 +3896,23 @@ function verdicts(r) {
     v.rods = { ok: rb.length === 0, name: 'the boron plan leaves the rods where a plant runs them (above the insertion limit; startup critical with bank D mid-travel; full power within 13 steps of 606, never pinned)',
       note: rb.join('; ') || ('bank ' + eb + (res.end.ril != null ? ', limit ' + res.end.ril : '') + (cx != null ? ', critical at ' + f(cx) : '')) };
   }
+  /* REAL TIME (2026-12-23-develop-r). Visits that finished this walkthrough fell from 74 % (1.8.0 to 1.10.2) to 3 of 17 (1.11.x) when step 4's
+   * median went from 144-205 s to 850-1677 s, and no gate read real seconds. Graded on the reading player,
+   * attention stops on: 180 s a step, 300 s for the one who taps every 90 s. Step 9 is included; dawdlers are not. */
+  /* every warning or critical a step raises on the reading player is declared in its `expect_alarms`: an undeclared one drops the clock to 1x for the rest of the row */
+  if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var dcB = [];
+    (r.steps || []).forEach(function (st) { (st.raised_wc || []).forEach(function (id) { if ((st.expects || []).indexOf(id) < 0) dcB.push('step ' + st.n + ' ' + id); }); });
+    v.clock_kept = { ok: (r.steps || []).length > 0 && dcB.length === 0, name: 'no step raises a warning or critical its expect_alarms does not declare (it would drop the clock)', note: dcB.join('; ') || 'none' }; }
+  /* and NAMED in the step's note, cautions included (2026-12-23, lane/raise4): the instant player never lit Pressurizer Pressure Low in steps 8 and 9 or, on this
+   * plant, Steam Generator Pressure High in step 4; the reading player after the startup does. INJECTION raise_4_sgph_unnamed. */
+  if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var nmR = namedAlarms(r); if (nmR) v.named_alarms = nmR; }
+  /* step 6 on the reading player: MEASURED peak +6 to +9 degF at 4 to 15 s a row, +12 to +17 with 6a's overtaken gone (6 s a row and up) */
+  if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var pk6 = ((r.steps || []).filter(function (st) { return st.n === 6; })[0] || {}).dref_max;
+    v.dref_peak = { ok: pk6 != null && pk6 <= 13, name: 'step 6 never lets ΔREF pass +13 °F while the player reads', note: 'peak ' + f(pk6) + ' °F' }; }
+  if (r.leg === 'pwr_raise_power' && /^reader/.test(r.route)) { var RSM = r.route === 'reader' ? 180 : 300,
+    rsB = (r.steps || []).filter(function (st) { return !(st.wall_s <= RSM); });
+    v.real_s = { ok: (r.steps || []).length > 0 && rsB.length === 0, name: 'no step takes more than ' + RSM + ' s of real time at the speeds the card gives',
+      note: (r.steps || []).map(function (st) { return st.n + ':' + f(st.wall_s, 0); }).join(' ') }; }
   /* #931 (owner, 2026-12-10): no pull on the player's route is cut by the rod stop, and the climb ends in the AVG COOLANT TEMPERATURE
    * tile's green band (program +/- 5.04 degF, pwr_board_wiring tavgBand); the typical route within 4 of the program. */
   if (r.leg === 'pwr_raise_power' && res.kind === 'complete') {

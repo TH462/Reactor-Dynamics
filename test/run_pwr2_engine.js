@@ -517,76 +517,120 @@ function runSuite(RD, rec, quiet, only) {
    * from its own regions at the discharge's enthalpy; the loop-side sink then removes the
    * refill mass at the HOT LEG's h. Booked at the discharge enthalpy instead, the energy
    * left twice: measured pre-fix, |residual + relief energy| = 1,062.7 MJ over 300 s of
-   * hot-standby relief (post-fix 265.2 MJ — the h-basis audit's own flow-work term, see the
-   * band note below). The ride is
+   * hot-standby relief (post-fix 265.2 MJ, the old
+   * enthalpy ledger's own flow-work term). The ride is
    * HOT ZERO POWER on purpose — there the PORV passes ~2,750 kJ/kg steam against a
    * ~1,240 kJ/kg hot leg; at full power the two enthalpies nearly agree and the defect
    * (and this check) go blind. The claim: energy leaves the plant ONLY with the mass
    * that carries it, so the ledger residual must equal minus the relieved stream's own
    * energy. */
-  var eaA = { heats: 0, sg: 0, srcOther: 0, pump: 0, heater: 0, spray: 0, surge: 0,
-              reliefKg: 0, reliefE: 0, sinkN: 0, sinkAtHot: 0, sinkVsRelief_min: 1e9 };
-  var eaRho = (RD.vtable && RD.vtable.rho_from_h) || W.rho_from_h;
-  var eaEtot = function (e) {
-    var E = 0, sy = e.sys;
-    for (var ei = 0; ei < sy.nodes.length; ei++)
-      E += sy.nodes[ei].V * eaRho(sy.nodes[ei].h, sy.P) * sy.nodes[ei].h;
-    return E + (e.pz.m_stm || 0) * (e.pz.h_stm || 0) + (e.pz.m_sub || 0) * (e.pz.h_sub || 0) +
-           (e.pz.m_sat || 0) * (e.pz.h_sat || 0);
+  /* THE LEDGER IS STRICT SINCE #857 (2026-12-23). It holds the plant's INTERNAL energy, loop,
+   * pressurizer and metal, against ONLY what crosses the plant's boundary. The form before it worked
+   * in enthalpy (a flow-work term of ~145 MJ it could not see, so a 250 MJ band) and subtracted the
+   * spray's duty as if it left the plant, which is how a destroyed 1.1 MW passed. The two heats the
+   * pressurizer hands the hot leg are internal, so they come back out of `heats`. */
+  var eaC = RD.core;
+  var eaU = function (e) {
+    var p = e.pz, U = eaC.internalEnergy(e.sys) + p.m_stm * p.h_stm + p.m_sub * p.h_sub +
+                      p.m_sat * p.h_sat - 1000 * e.sys.P * p.V;
+    if (p.wall) for (var j = 0; j < p.wall.n; j++) U += p.wall.C * p.wall.T[j];
+    return U + ((e._pzSurgeHeat || 0) + (e._pzSprayHeat || 0)) * DT;     /* handed over, landing next step */
   };
+  var eaRide = function (e, secs) {
+    var A = { ext: 0, spray: 0, reliefKg: 0, reliefE: 0, sinkN: 0, sinkAtHot: 0 };
+    var plant0 = S.stepPlant, pz0 = PZ.stepPressurizer;
+    S.stepPlant = function (sy, dt, d) {
+      var q = -(e._pzSurgeHeat || 0) - (e._pzSprayHeat || 0), hh = 0, k;
+      sy.nodes.forEach(function (n) { if (n.id === 'hot_leg') hh = n.h; });
+      for (k in (d.heats || {})) q += d.heats[k];
+      (d.sources || []).forEach(function (s) {
+        q += (s.mdot || 0) * (s.h || 0);
+        if (s.node === 'hot_leg' && s.mdot < 0) { A.sinkN++; if (s.h === hh) A.sinkAtHot++; }
+      });
+      /* a relief leaves the VESSEL at its own enthalpy, booked below. The loop's sink is the refill
+       * that follows it, and at the hot leg's enthalpy that is internal too */
+      if (e._pzRelief > 0) q += e._pzRelief * hh;
+      var r = plant0(sy, dt, d);
+      A.ext += (q - (d.sgDuty || 0) + (r.pumpWork_kW || 0)) * dt + (r.sgRefused_kJ || 0);
+      return r;
+    };
+    PZ.stepPressurizer = function (pz, sy, dt, d) {
+      var r = pz0(pz, sy, dt, d);
+      A.loss = (A.loss || 0) + (r.ambient_loss_kW || 0) * dt;
+      A.ext += ((r.heater_kW || 0) - (r.ambient_loss_kW || 0) - (r.relief_kgs || 0) * (r.relief_h || 0)) * dt;
+      A.spray += (r.spray_duty_kW || 0) * dt;
+      A.reliefKg += (r.relief_kgs || 0) * dt;
+      A.reliefE += (r.relief_kgs || 0) * (r.relief_h || 0) * dt;
+      return r;
+    };
+    var U0 = eaU(e);
+    try { run(e, secs); }
+    finally { S.stepPlant = plant0; PZ.stepPressurizer = pz0; }
+    A.resid = eaU(e) - U0 - A.ext;
+    return A;
+  };
+  var MJ = function (kJ) { return (kJ / 1000).toFixed(1) + ' MJ'; };
   var engEA = EN.createEngine({ initial_state: 'hot_zero_power' });
   run(engEA, 30);
   EN.command(engEA, 'porv_stick', true); EN.command(engEA, 'porv_manual', true);
-  var eaPlant = S.stepPlant, eaPzStep = PZ.stepPressurizer;
-  S.stepPlant = function (sy, dt, d) {
-    var k; for (k in (d.heats || {})) eaA.heats += d.heats[k] * dt;
-    eaA.sg += (d.sgDuty || 0) * dt;
-    (d.sources || []).forEach(function (s) {
-      if (s.node === 'hot_leg' && s.mdot < 0) {
-        /* the wire half: the sink's booked h vs the hot leg's own, at call time */
-        eaA.sinkN++;
-        for (var ni = 0; ni < sy.nodes.length; ni++) {
-          if (sy.nodes[ni].id === 'hot_leg') {
-            if (s.h === sy.nodes[ni].h) eaA.sinkAtHot++;
-            break;
-          }
-        }
-      } else {
-        eaA.srcOther += (s.mdot || 0) * (s.h || 0) * dt;
-      }
-    });
-    var r = eaPlant(sy, dt, d);
-    eaA.pump += (r.pumpWork_kW || 0) * dt;
-    return r;
-  };
-  PZ.stepPressurizer = function (pz, sy, dt, d) {
-    var r = eaPzStep(pz, sy, dt, d);
-    eaA.heater += (r.heater_kW || 0) * dt;
-    eaA.spray += ((r.spray_duty_kW || 0) + (r.aux_spray_duty_kW || 0)) * dt;
-    eaA.surge += (r.surge_heat_kW || 0) * dt;
-    eaA.reliefKg += (r.relief_kgs || 0) * dt;
-    eaA.reliefE += (r.relief_kgs || 0) * (r.relief_h || 0) * dt;
-    return r;
-  };
-  var eaE0 = eaEtot(engEA);
-  try { run(engEA, 60); }
-  finally { S.stepPlant = eaPlant; PZ.stepPressurizer = eaPzStep; }
-  var eaAcc = eaA.heats - eaA.sg + eaA.srcOther + eaA.pump + eaA.heater - eaA.spray - eaA.surge;
-  var eaResid = (eaEtot(engEA) - eaE0) - eaAcc;
+  var eaA = eaRide(engEA, 60);
   ckT('the relief sink is booked at the HOT LEG\'s own enthalpy, every push',
       eaA.sinkN > 100 && eaA.sinkAtHot === eaA.sinkN,
       eaA.sinkAtHot + ' of ' + eaA.sinkN + ' sink pushes at the hot leg\'s h — booked at the ' +
       'DISCHARGE h (~2,700 vs ~1,240 kJ/kg here) the discharge enthalpy leaves twice');
-  /* the band carries the h-basis ledger's own flow-work term (sum m*h is not sum m*u, and this
-   * ride drops P ~6 MPa across ~45 m3 — a ~200 MJ book-keeping term the audit cannot see), so
-   * it is a COARSE guard: measured 145.1 MJ fixed vs 430.6 MJ double-debited on this exact
-   * ride (2026-08-28). */
-  ckT('the relief debits the loop ONCE — the ledger gap stays at the flow-work scale',
-      eaA.reliefKg > 50 && Math.abs(eaResid + eaA.reliefE) < 250000,
-      'residual ' + (eaResid / 1000).toFixed(1) + ' MJ vs -reliefE ' +
-      (-eaA.reliefE / 1000).toFixed(1) + ' MJ (gap ' +
-      (Math.abs(eaResid + eaA.reliefE) / 1000).toFixed(1) +
-      ' MJ; fixed 145.1, double-debit 430.6), relief ' + eaA.reliefKg.toFixed(1) + ' kg');
+  ckT('the relief debits the plant ONCE: the energy ledger closes',
+      eaA.reliefKg > 50 && Math.abs(eaA.resid) < 2000,
+      'ledger ' + MJ(eaA.resid) + ' against ' + MJ(eaA.reliefE) + ' relieved, ' +
+      eaA.reliefKg.toFixed(1) + ' kg');
+  /* #857 — audit #833 F-D4: the vessel paid the spray's condensing duty and nothing received it. */
+  var engSP = EN.createEngine({});
+  run(engSP, 10);
+  EN.command(engSP, 'pzr_spray_manual', 1);
+  var spA = eaRide(engSP, 60);
+  ckT('the spray\'s condensing duty reaches the loop: the energy ledger closes at full spray (#857)',
+      spA.spray > 60000 && Math.abs(spA.resid) < 1000,
+      'ledger ' + MJ(spA.resid) + ' against ' + MJ(spA.spray) + ' of spray duty in 60 s (undelivered, ' +
+      'the ledger reads minus the duty)');
+  var engAX = EN.createEngine({ initial_state: 'hot_zero_power' });
+  run(engAX, 10);
+  EN.command(engAX, 'aux_spray', 1);
+  var axA = eaRide(engAX, 60);
+  ckT('...and auxiliary spray, counted once',
+      axA.spray > 60000 && Math.abs(axA.resid) < 1000,
+      'ledger ' + MJ(axA.resid) + ' against ' + MJ(axA.spray));
+  /* #855: the heat lost through the insulation leaves the plant ONCE, heaters failed */
+  var engLS = EN.createEngine({});
+  run(engLS, 10);
+  EN.command(engLS, 'pzr_heaters_failed', true);
+  var lsA = eaRide(engLS, 600);
+  ckT('...and with the heaters failed the heat lost through the insulation leaves the plant once (#855)',
+      lsA.loss > 5000 && Math.abs(lsA.resid) < 100,
+      'ledger ' + lsA.resid.toFixed(1) + ' kJ against ' + MJ(lsA.loss) + ' lost in 10 min');
+  /* PUMPS OFF, FULL SPRAY, 1,500 s (reviewer's ride, 2026-12-23): the hot leg voids and superheats, the vessel fills, and the surge
+   * line carries water colder than the hot leg. MEASURED: +1,142 MJ with the outsurge's cooling dropped (hot leg 717 degF, pressure
+   * climbing against an open spray); -4.2 with superheated steam arriving at saturation; under 0.5 now at 0.01, 0.02 and 0.05 s. */
+  var engNC = EN.createEngine({ initial_state: 'hot_zero_power' });
+  run(engNC, 10);
+  EN.command(engNC, 'pump_trip', true); EN.command(engNC, 'pzr_heaters_manual', 0); EN.command(engNC, 'pzr_spray_manual', 1);
+  var ncA = eaRide(engNC, 1500);
+  ckT('...and over 1,500 s with the pumps off and the spray full open, through a voided hot leg',
+      ncA.spray > 1e6 && Math.abs(ncA.resid) < 1000,
+      'ledger ' + MJ(ncA.resid) + ' against ' + MJ(ncA.spray) + ' of spray duty, ' + (engNC.sys.P * 145.0377).toFixed(0) + ' psia');
+  /* the shell's metal: only the part of it that touches steam or the bottom water exchanges heat, and
+   * it must be charged for that part alone. MEASURED on the auxiliary spray ride, metal cooling with
+   * the falling pressure: 0.03 kJ off now, 80 to 100 kJ when the whole area was charged. */
+  /* the surge line carries heat BOTH ways: two identical plants, one told that cold water left */
+  var twoWay = function (kW) {
+    var e = EN.createEngine({}); run(e, 1); e._pzSurgeHeat = kW; EN.step(e, DT);
+    return eaU(e);
+  };
+  var swC = twoWay(-50000) - twoWay(0), swH = twoWay(50000) - twoWay(0);
+  ckT('...and water leaving the vessel COLDER than the hot leg cools the loop as warmer water heats it',
+      Math.abs(swC + 1000) < 20 && Math.abs(swH - 1000) < 20,
+      '50 MW for one step: ' + swC.toFixed(0) + ' and +' + swH.toFixed(0) + ' kJ (dropped, the first reads 0)');
+  ckT('...and the shell gives up exactly what the water and steam receive: both spray ledgers close to 10 kJ',
+      Math.abs(axA.resid) < 10 && Math.abs(spA.resid) < 10,
+      'main ' + spA.resid.toFixed(2) + ' kJ, auxiliary ' + axA.resid.toFixed(2) + ' kJ');
   var engQ2 = EN.createEngine({});
   var tsQ0 = run(engQ2, 30);
   var cdQ0 = engQ2.cv.chargingDemand, chQ0 = tsQ0.charging_flow_actual;
@@ -1683,6 +1727,7 @@ function runSuite(RD, rec, quiet, only) {
    * BOTH DIRECTIONS ARE ASSERTED, here and above, because either one alone is satisfiable by a
    * chain that never fires at all — the #605 first attempt passed this half and broke that one. */
   var engC5 = EN.createEngine({ initial_state: 'cold_shutdown' });
+  EN.command(engC5, 'afw_auto', true);   // the plant boots with the aux feed selector in STOP (2026-12-23), which holds every start: in AUTO only the arming keeps it quiet
   var tsC5 = run(engC5, 60);
   ckT('a cold plant on RHR with its main feed pumps secured does NOT fire the ch10 chain',
       engC5.rh.running === true && engC5.fw.pumpA === false && engC5.fw.pumpB === false &&
@@ -3605,9 +3650,8 @@ function runSuite(RD, rec, quiet, only) {
    * cold_shutdown and land item 14's remaining halves"; Mode 4 followed the same hour —
    * coordinator's call, 2026-09-04, on the measured Mode 4 numbers below.)*
    *
-   * BOTH COLD INITIAL CONDITIONS boot with the pressurizer HEATERS OFF and the SPRAY IN HAND AND
-   * SHUT — the lineup `pwr_cooldown` leaves behind, so the boot IC and a player's own
-   * cooled-down plant now agree. Before this the engine set `pzDrivers: {}` for every initial
+   * BOTH COLD INITIAL CONDITIONS boot with the pressurizer HEATERS AND SPRAY IN HAND, the spray
+   * SHUT. Before #624 the engine set `pzDrivers: {}` for every initial
    * condition, i.e. heaters AUTO and spray AUTO on a plant whose reactor coolant pumps are
    * secured (the spray has no head: `SPRAY.needs_rcp` is true, and `rcp_gate_enforced: false` is
    * a declared deviation that lets the one lever stand in for auxiliary spray).
@@ -3618,20 +3662,9 @@ function runSuite(RD, rec, quiet, only) {
    * +0.2 psi/hr off, the same defect at the same size — and the boundary went. A boundary drawn
    * from the WORDING of a ruling rather than from a measurement is the thing to distrust here.
    *
-   * ⚠ THE CLAIM THE OLD NOTE MADE IS FALSE ON THIS ENGINE AND THESE CHECKS SAY SO. It read
-   * "the surge-line exchange bleeds ~16 kW, -68 psi/hr", and the build plan for this change
-   * asked for a check that pressure FALLS. Measured 2026-09-04, 60 plant-minutes from the boot
-   * ⚠ SUPERSEDED 2026-12-14 (#884): the +0.3 psi/hr below predates the stratified layer's mixing
-   * (tau_mix_s, 2026-09-25); on this tree the heaters-off bubble decays, -1.8 psi in the first hour
-   * engine-direct, 362.6 -> 311.0 psia in 24 h full stack (DESIGN_COMPANION 8.52). This check's
-   * 3 psi band over 15 min still holds; the -68 psi/hr claim stays false.
-   * with the heaters off: 362.59 -> 362.85 psia, i.e. +0.3 psi/hr, RISING by a whisker. It is
-   * structural: `surge_heat_kW` in pwr2_pressurizer is a MASS-TRANSPORT term (an outsurge
-   * debiting its donor enthalpy to the hot leg) and this model carries no standing conduction
-   * path out of the vessel, so a still isothermal plant has nothing to bleed. The claim asserted
-   * below is therefore the one that is true and the one that matters — THE BUBBLE SURVIVES —
-   * not the direction somebody expected it to move. */
-  head('THE COLD PRESSURE-CONTROL LINEUP  [both cold ICs: heaters OFF, spray in hand; the ' +
+   * SINCE THE VESSEL LOSES HEAT (#855, 2026-12-23) heaters OFF falls 28 psi in the first hour, so both
+   * boot in hand at the idle that holds them (#865). The claim asserted is THE BUBBLE SURVIVES. */
+  head('THE COLD PRESSURE-CONTROL LINEUP  [both cold ICs: heaters in hand at the idle, spray in hand; the ' +
        'bubble survives; the setpoint is inert until AUTO]');
 
   /* R1. THE BOOT LINEUP, AND THE SCOPE IN THE SAME BREATH: BOTH cold initial conditions follow,
@@ -3644,16 +3677,18 @@ function runSuite(RD, rec, quiet, only) {
   var engR1 = EN.createEngine({});
   var tsR5 = EN.step(engR5, DT);
   var tsR4 = EN.step(engR4, DT);
-  ckT('Mode 5 boots HEATERS OFF and SPRAY IN HAND, SHUT — the lineup pwr_cooldown leaves',
-      engR5.pzDrivers.heaters_manual === 0 && engR5.pzDrivers.spray_manual === 0 &&
-      tsR5.pzr_heater_kw === 0,
+  /* #865: heaters OFF was no equilibrium once the vessel lost heat (#855): -28 psi in the first hour. Asserted
+   * against the vessel's OWN reported loss: the idle covers it, with at most 5 kW over for the surge line. */
+  var loss5 = engR5._pzr.ambient_loss_kW, loss4 = engR4._pzr.ambient_loss_kW;
+  ckT('Mode 5 boots HEATERS IN HAND AT THE IDLE and SPRAY IN HAND, SHUT (#865)',
+      engR5.pzDrivers.heaters_manual > 0 && engR5.pzDrivers.spray_manual === 0 && loss5 > 5 &&
+      tsR5.pzr_heater_kw > loss5 && tsR5.pzr_heater_kw < loss5 + 5,
       'heaters_manual ' + engR5.pzDrivers.heaters_manual + ', spray_manual ' +
-      engR5.pzDrivers.spray_manual + ', ' + tsR5.pzr_heater_kw.toFixed(1) + ' kW on the bus — ' +
+      engR5.pzDrivers.spray_manual + ', ' + tsR5.pzr_heater_kw.toFixed(1) + ' kW against ' + loss5.toFixed(1) + ' lost — ' +
       'the AUTO boot delivered 18.2 kW at zero error and crept the IC off its own point');
-  ckT('...and so does MODE 4 — both cold ICs follow, at-power does not (the cooldown turns the ' +
-      'heaters off BEFORE the RHR align that makes the plant Mode 4)',
-      engR4.pzDrivers.heaters_manual === 0 && engR4.pzDrivers.spray_manual === 0 &&
-      tsR4.pzr_heater_kw === 0 &&
+  ckT('...and so does MODE 4 — both cold ICs follow, at-power does not',
+      engR4.pzDrivers.heaters_manual > 0 && engR4.pzDrivers.spray_manual === 0 &&
+      tsR4.pzr_heater_kw > loss4 && tsR4.pzr_heater_kw < loss4 + 5 &&
       engR1.pzDrivers.heaters_manual === undefined &&
       engR1.pzDrivers.spray_manual === undefined,
       'Mode 4 ' + JSON.stringify(engR4.pzDrivers) + ' at ' + tsR4.pzr_heater_kw.toFixed(1) +
@@ -3665,17 +3700,17 @@ function runSuite(RD, rec, quiet, only) {
    * small holds), so this is the question a player's plant actually asks: is there still a
    * pressurizer when I get there? Measured on the new boot: +0.012 psi over 15 min and
    * -0.026 points of level. On the OLD heaters-AUTO boot the same window reads +9.02 psi
-   * (362.59 -> 371.62 psia), which the 3-psi band excludes — this check catches the revert. */
+   * (362.59 -> 371.62 psia), which the 3-psi band of the time excluded. Since #865 (heat loss): +3.2 shipped, OFF -6.9, AUTO +40 psi;
+   * the band is 5 (quiet mode rides 5 min and may miss OFF; the heater power check above it does not). */
   var pR0 = tsR5.pressure_mpa * 145.0377, lR0 = tsR5.pzr_level_pct;
   var tsR15 = run(engR5, (quiet ? 300 : 900) - DT);
   var pR15 = tsR15.pressure_mpa * 145.0377;
   ckT('the bubble SURVIVES the alignment window: pressure holds, stays clear of the 300 psia ' +
       'orifice backpressure, level sits still and the 17 % cut never comes near',
-      Math.abs(pR15 - pR0) < 3.0 && pR15 > 300 &&
+      Math.abs(pR15 - pR0) < 5.0 &&   /* 3 -> 5 (#865): the idle is set on the full stack; heaters OFF here is -7, AUTO over +50 */ pR15 > 300 &&
       Math.abs(tsR15.pzr_level_pct - lR0) < 3.0 && engR5.pz.lowLevelCut === false,
       pR0.toFixed(2) + ' -> ' + pR15.toFixed(2) + ' psia over ' + (quiet ? 5 : 15) +
-      ' plant-min (' + ((pR15 - pR0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr; 60-min ' +
-      'measurement 362.59 -> 362.85 on 2026-09-04, SUPERSEDED: -1.8 psi in 1 h since #884), level ' + lR0.toFixed(2) + ' -> ' +
+      ' plant-min (' + ((pR15 - pR0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr), level ' + lR0.toFixed(2) + ' -> ' +
       tsR15.pzr_level_pct.toFixed(2) + ' %');
 
   /* R2b. AND SO DOES MODE 4's, WHICH IS THE CLAIM THAT MOVED THE SCOPE. Asserted separately
@@ -3692,11 +3727,10 @@ function runSuite(RD, rec, quiet, only) {
   var p4b1 = ts4b1.pressure_mpa * 145.0377;
   ckT('...and MODE 4\'s bubble survives its own window on the same lineup — the measurement ' +
       'that took hot_shutdown across the scope line',
-      Math.abs(p4b1 - p4b0) < 3.0 && p4b1 > 300 &&
+      Math.abs(p4b1 - p4b0) < 5.0 && p4b1 > 300 &&
       Math.abs(ts4b1.pzr_level_pct - l4b0) < 3.0 && engR4b.pz.lowLevelCut === false,
       p4b0.toFixed(2) + ' -> ' + p4b1.toFixed(2) + ' psia over ' + (quiet ? 5 : 15) +
-      ' plant-min (' + ((p4b1 - p4b0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr; 60-min ' +
-      'measurement 364.04 -> 364.21, +0.2 psi/hr, against +12.2 psi/hr in AUTO), level ' +
+      ' plant-min (' + ((p4b1 - p4b0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr), level ' +
       l4b0.toFixed(2) + ' -> ' + ts4b1.pzr_level_pct.toFixed(2) + ' %');
 
   /* R3. THE NEXT CHECKLIST STEP IS INERT UNTIL THE HEATERS ARE IN AUTO — which is the whole
@@ -3704,7 +3738,7 @@ function runSuite(RD, rec, quiet, only) {
    * level. Both arms, because either alone passes on the wrong plant: "the setpoint does
    * nothing" is satisfied by a plant whose heaters are broken, and "AUTO pressurizes" is
    * satisfied by the old boot, where the heaters were in AUTO all along. */
-  function spRide(pressAuto) {
+  function spRide(pressAuto, noDial) {
     var e = EN.createEngine({ initial_state: 'cold_shutdown' });
     var a = EN.step(e, DT);
     if (pressAuto) {
@@ -3713,16 +3747,17 @@ function runSuite(RD, rec, quiet, only) {
     }
     /* 11.72 MPa is 1700 psig, the floor of the dial's sourced span (WTSM 10.2) and exactly what
      * the heatup's next step asks for. A lower entry clamps to it — see pwr2_shell's span note. */
-    EN.command(e, 'pzr_setpoint_mpa', 11.72);
+    if (!noDial) EN.command(e, 'pzr_setpoint_mpa', 11.72);
     var b = run(e, quiet ? 300 : 600);
-    return { d: (b.pressure_mpa - a.pressure_mpa) * 145.0377, kw: b.pzr_heater_kw,
+    return { d: (b.pressure_mpa - a.pressure_mpa) * 145.0377, kw: b.pzr_heater_kw, kw0: a.pzr_heater_kw,
              hm: e.pzDrivers.heaters_manual, sm: e.pzDrivers.spray_manual, shed: e.pz.shedLatch };
   }
-  var spOff = spRide(false), spOn = spRide(true);
-  ckT('the Pressure SP alone is INERT with the heaters off — dialling 1700 psig on the cold ' +
+  var spOff = spRide(false), spNone = spRide(false, true), spOn = spRide(true);
+  ckT('the Pressure SP alone is INERT with the heaters in hand — dialling 1700 psig on the cold ' +
       'board moves nothing, which is why the heatup needs a step and not a comment',
-      Math.abs(spOff.d) < 1.0 && spOff.kw === 0,
-      spOff.d.toFixed(3) + ' psi over ' + (quiet ? 5 : 10) + ' plant-min at ' +
+      /* against a twin nobody dialled: the plant itself drifts a little on its idle (#865) */
+      Math.abs(spOff.d - spNone.d) < 0.01 && spOff.kw > 0 && spOff.kw === spOff.kw0,
+      spOff.d.toFixed(3) + ' psi, undialled ' + spNone.d.toFixed(3) + ', over ' + (quiet ? 5 : 10) + ' plant-min at ' +
       spOff.kw.toFixed(1) + ' kW');
   ckT('...and pressing AUTO puts the ladder back in service: full bank, and the plant climbs',
       spOn.hm === undefined && spOn.sm === undefined && spOn.shed === false &&
@@ -3839,6 +3874,15 @@ var MUTATIONS = [
   ['the pressurizer relief sink is dropped (mass relieves without leaving)',
    "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });",
    '', { grp: 'A' }],
+  ['the surge line hands over only the warm half of its heat (2026-12-23)',
+   'if (eng._pzSurgeHeat) {', 'if (eng._pzSurgeHeat > 0) {', { grp: 'A' }],
+  ['the spray duty is paid by the vessel and delivered nowhere (#857 undone)',
+   'heats.hot_leg = (heats.hot_leg || 0) + eng._pzSprayHeat;', 'heats.hot_leg = heats.hot_leg;',
+   { grp: 'A' }],
+  ['the vessel stands in air as hot as itself, so the pressurizer loses no heat (#855; the steel side is run_pwr2_pressurizer 5a)',
+   'vessel_air_c: eng.ctm ? eng.ctm.T_c : undefined', 'vessel_air_c: 345', { grp: 'A' }],
+  ['the cold plants boot with the heaters OFF again (#865)',
+   'heaters_manual: PZ.idleHeaterFrac(icP)', 'heaters_manual: 0', { grp: 'R' }],
   ['the relief sink is booked at the DISCHARGE enthalpy again (#563 item 5 — the double debit)',
    "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });",
    "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: eng._pzReliefH });",
@@ -4073,8 +4117,8 @@ var MUTATIONS = [
   ['the operator\'s charging-pump state is not passed to the CVCS step (OFF stops the pump in name only)',
    'pump_running: eng._chargingPumpOn !== false, ', '', { grp: 'G' }],
   ['the pressurizer\'s electrical drivers are cut (the wire that was dark before wave 4)',
-   '      ac_available: acAvail,\n      offsite_ok: offsiteOk\n    }, eng.pzDrivers));',
-   '    }, eng.pzDrivers));', { grp: 'G' }],
+   '      ac_available: acAvail,\n      offsite_ok: offsiteOk,\n      vessel_air_c:',
+   '      vessel_air_c:', { grp: 'G' }],
   ['the MDAFW power wire is cut (a blacked-out motor pump keeps pumping)',
    /* anchor re-pointed #877 (twice: the steam-pressure wire, then the break wire) */
    "    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P,",
@@ -4325,15 +4369,15 @@ var MUTATIONS = [
    * shipped with for an hour — `icName === 'cold_shutdown'`, which drops Mode 4 back to AUTO
    * and is invisible to any check that only looks at Mode 5. */
   ['both cold ICs boot with the heaters in AUTO again (the ladder does the operator\'s job)',
-   '      pzDrivers: ic.cold ? { heaters_manual: 0, spray_manual: 0 } : {},',
+   '      pzDrivers: ic.cold ? { heaters_manual: PZ.idleHeaterFrac(icP), spray_manual: 0 } : {},',
    '      pzDrivers: {},', { grp: 'R' }],
   ['MODE 4 drops back to AUTO (the Mode-5-only scope this group shipped with for an hour)',
-   '      pzDrivers: ic.cold ? { heaters_manual: 0, spray_manual: 0 } : {},',
-   '      pzDrivers: icName === \'cold_shutdown\' ? { heaters_manual: 0, spray_manual: 0 } : {},',
+   '      pzDrivers: ic.cold ? { heaters_manual: PZ.idleHeaterFrac(icP), spray_manual: 0 } : {},',
+   '      pzDrivers: icName === \'cold_shutdown\' ? { heaters_manual: PZ.idleHeaterFrac(icP), spray_manual: 0 } : {},',
    { grp: 'R' }],
   ['the spray is left in AUTO on the cold plants (a valve armed with no pump head behind it)',
-   '      pzDrivers: ic.cold ? { heaters_manual: 0, spray_manual: 0 } : {},',
-   '      pzDrivers: ic.cold ? { heaters_manual: 0 } : {},', { grp: 'R' }],
+   '      pzDrivers: ic.cold ? { heaters_manual: PZ.idleHeaterFrac(icP), spray_manual: 0 } : {},',
+   '      pzDrivers: ic.cold ? { heaters_manual: PZ.idleHeaterFrac(icP) } : {},', { grp: 'R' }],
   /* 2026-12-14 — high-high steam flow coincident with SI: the engine wire to the valve */
   ['the high-high steam flow isolation never reaches the MSIV',
    '    if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;',

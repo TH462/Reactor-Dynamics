@@ -246,7 +246,7 @@ var INJECTIONS = {
     "        recordThrottle(env, (isBundle ? 'bundle' : 'events') + ':' + ip);"],
   // The dashboard line shown even at zero — the "0 requests rate-limited" drift the
   // function's own header warns against: a routine-looking line where `.warn` belongs.
-  'wk-throttle-line-shown-at-zero': ['worker/src/analytics.js',
+  'wk-throttle-line-shown-at-zero': ['worker/src/health.js',
     '  if (!throttled) return \'\';', ''],
   // `.warn` dropped: a non-zero count would render, but as neutral text indistinguishable
   // from every other line on the page — the one thing the task called out by name.
@@ -270,7 +270,7 @@ var INJECTIONS = {
   'tel-feedback-send-ok-forced': ['ui/app.js', "ev('feedback_send', { attached: !!attached, ok: !!ok });", "ev('feedback_send', { attached: !!attached, ok: true });"],
   'tel-feedback-caller-unnamed': ['ui/app.js', "openFeedback('settings');", 'openFeedback();'],
   'tel-failure-closed-list': ['site/telemetry.js', "failure_inject:  { props: { id: 'enum',", "failure_inject:  { props: { id: ['stuck_porv_open', 'sgtr'],"],
-  'wk-throttle-line-not-warn': ['worker/src/analytics.js',
+  'wk-throttle-line-not-warn': ['worker/src/health.js',
     "  return '<p class=\"warn\"><b>' + throttled + '</b> request'",
     "  return '<p><b>' + throttled + '</b> request'"],
 };
@@ -1308,6 +1308,16 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     var ab2 = b.events.filter(function (e) { return e.name === 'mission_abandon'; });
     ck('tab close on a non-opener mission still files beat 0',
       ab2.length === 1 && ab2[0].props.beat === 0, JSON.stringify(ab2));
+    /* A LESSON LEFT, GONE ON WITH AND FINISHED filed only its abandon (2026-12-23): leaving cleared the run, so the end had none to complete. */
+    var c = loadTEL(), run = function (t) { return t.events.map(function (e) { return e.name; }).filter(function (n) { return /^mission_/.test(n); }).join(' '); };
+    c.TEL.sessionStart('scenario', { scenario_id: 'lesson_x', initial_state: 'hot_full_power' });
+    c.TEL.missionAbandon('lesson_x', 3); c.TEL.lessonResume('lesson_x'); c.TEL.lessonComplete('lesson_x'); c.TEL.lessonComplete('lesson_x');
+    ck('a lesson left, gone on with and finished files its completion, once, with one start', run(c) === 'mission_start mission_abandon mission_complete', run(c));
+    var d = loadTEL();
+    d.TEL.sessionStart('scenario', { scenario_id: 'lesson_x', initial_state: 'hot_full_power' });
+    d.TEL.missionAbandon('lesson_x', 3); d.TEL.sessionStart('plant_change', { initial_state: 'hot_full_power' });
+    d.TEL.lessonResume('lesson_x'); d.TEL.lessonComplete('lesson_x');
+    ck('...and not after another plant was started', run(d) === 'mission_start mission_abandon', run(d));
   } finally {
     if (hadUi) global.ui = oldUi; else delete global.ui;
     if (hadLatest) global.latest = oldLatest; else delete global.latest;
@@ -2348,14 +2358,14 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   })
   .then(function () {
     /* =========================== the dashboard's throttle line (#797) ===================
-     * renderThrottleLine (worker/src/analytics.js) is a PURE function of the query rows,
+     * renderThrottleLine (worker/src/health.js) is a PURE function of the query rows,
      * split out from the query specifically so it can be lifted and run directly — same
      * idiom as hostOf/edgeCountry/botClass above, and for the same reason (HR10: a source
      * scan proves the string exists, not that it renders the right thing under the right
      * condition). */
-    var asrc = readSrc('worker/src/analytics.js');
+    var asrc = readSrc('worker/src/health.js');
     var m = /function renderThrottleLine\(rows\) \{[\s\S]*?\r?\n\}/.exec(asrc);
-    ck('analytics.js\'s renderThrottleLine was found', !!m);
+    ck('health.js\'s renderThrottleLine was found', !!m);
     if (m) {
       var renderThrottleLine = new Function('esc', m[0] + '; return renderThrottleLine;')(function (s) { return String(s); });
       ck('zero rows renders NOTHING — no reassuring "0 requests" line',

@@ -29,6 +29,80 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-s (lane/raise4: raise power on the pressurizer that loses heat)
+
+- **Step 9's Pressurizer Pressure Low is the plant, not a fault of the rework.** The last 5 MWe cools the water 585 -> 580 °F (307 -> 304 °C) with pressure still recovering from step 6. MEASURED, same harness and seeds, tree 2f10c87b (before lane/phys) against this one, reading player after the startup:
+  step 6 low 1892–1937 psia before (seeds 42 7 1 123 5), 1906–1950 now; step 9 low 2180–2198 before, 2150–2176 now; alarm line 2149.5; low-pressure trip 1800. All 157.8 kW of heaters are on from 45 MWe to full load on both. The heat loss (16.7 kW, develop-d) slows the last of the recovery by 20 to 30 psi.
+  It lights in step 9 on 3 of 14 chained reading rides (seeds 42, 13, 14), 0 of 25 instant ones, and from the menu 1 of 8 (slow reader, seed 42); in step 8 on 7 of the 14. Lowest reading anywhere 1876 psia (step 6, slow reader, seed 42).
+- **Undeclared, it dropped the clock to 1×:** step 9 took 274 s (chain) and 284 s (menu, slow reader). Declared: 65 and 63 s. Whole leg at the card's speeds, reading player, seed 42: 531 s from the menu, 570 s after the startup (546–574 over 11 seeds).
+- **Three injections went blind because the plant moved off a threshold, one seed each.** `raise_4_sgph_unnamed`: the instant player lights the alarm on 1 of 25 chained seeds (4) now; it rides the reading player, and `named_alarms` grades that route.
+  `raise_set_uncapped`: 4 of 18 seeds pass 180 s (99 11 13 14, 211–219 s, against 151–152 capped); seed 14. `raise_pause_7_unlatched`: dark on 3 of 8 (123 at 900 s, 5 at 975, 2 at 1020); seed 123. No injection retired.
+  A fourth was hollow: `raise_7_alarm_drops` read red on step 9's undeclared alarm, not on step 7. Declaring that one exposed it; it rides seed 5 now (step 7 lights Heatup Rate High on 5 of 8 chained reading rides).
+- **Stale manual claim dropped:** Ch 04 said that skipping the 885 ppm wait pins the rods by 90 MWe. 6a passes on ΔREF since develop-r and the bank still ends at 596–601.
+
+## Session log — 2026-12-23-develop-r (lane/raise4: raise power step 4 in real time)
+
+- **Why few finished.** Usage: 74 % finished this walkthrough on 1.8.0 to 1.10.2 (84 of 114) and 3 of 17 on 1.11.x; the step-4 median went from 144–205 s to 850 s (4 readings, 1.11.2). Given to this lane, not re-queried.
+  2026-12-14-develop-l graded each stage on ΔREF held ±1.5 °F for 120 plant-s while step 3's dilution warms the water about 3 °F (1.7 °C) a plant-minute.
+  MEASURED on the old card: step 4 cost 286–291 s of real time from the menu and 446 s after the startup (seed 42: 50 steps out, 106 in, 41 plant-min).
+- **The cure keeps the grade on ΔREF** (owner, "5. Yes"): −1.5 to +5.0 °F for 30 plant-s, then load. MEASURED at the card's speeds, presses and reading not counted,
+  seeds 42/7/1/123: step 4 90–95 s menu and 118–127 s chain at a set a minute, 102–109 and 126–138 s at 90 s a set, no INSERT tap in step 4. Leg 407–502 s, was 758–1033 s.
+- **Rejected, MEASURED.** Holding 60 or 120 s in the new band misses the window and fights again (up to 291 and 324 s). A symmetric ±5 °F band ticks on entry on the chained plant while it is
+  still cooling (ΔREF to −28 °F, letdown cut off). No hold at all: 84–148 s, but a passing reading ticks it. A cap of 5 or 6 taps: no faster (102–136 s).
+- **The price.** The water runs warmer into the next increase: ΔREF peaks +10 to +13 °F from the menu and +14 to +17 °F after the startup, atmospheric dump valve up to 77 % open.
+- **Source.** WTSM 19 (ML11223A342), power defect "is thus overcome with boron dilution". A McGuire line cited in the first version (ML020440789, ±10 °F of Tref) is dropped: the words are there, but in a reactivity-calculation procedure ("to reduce uncertainties in calculations"), not as an operating limit.
+- **Trap: no gate read real time.** Plant-minutes stayed in bounds while the player waited. The routes harness now meters `wall_s` per step, and `real_s` grades it here only.
+  INJECTION `raise_fight_dilution` (the old card) reds it at 291 s.
+- **Injections moved.** `raise_4_sgph_unnamed` rides the startup chain, seed 5. `raise_one_move_4` and `raise_no_row_overtaken_4` name the end they reach now; the second was the tracked red.
+  `raise_5_caution_unnamed` retired: 50 runs never light its alarm in step 5. `raise_set_uncapped` rides the reading player on the startup's plant (step 4: 154 s capped, 214 s not).
+- **Critic round 1: the instant player hid three defects.** Its player reads 8 s a row, reacts in 3 s and keeps attention stops on; the routes now have the same one (`reader`, `reader_slow`, `pause_4`, `pause_5`).
+  (1) 6a waited for boron while 5c's heat was still arriving: ΔREF +20 to +23 °F, dump 53 to 100 %. 6a now also passes once ΔREF is above +5.0: peak +11 °F, dump shut, step 6 88 -> 48 s (menu, seed 42).
+  (2) Step 7 did not declare `heatup_rate_high`, so the clock dropped to 1x: 187 s, now 36 to 41 s.
+  (3) Continue went dark on a player who paused past 576 °F. After the startup that ends in an SG LO-LO trip (routes harness, seed 42). The rows latch now, and 4i and 5c say to press Pause, or to tap INSERT.
+  MEASURED, 5 real minutes on a lit Continue in steps 4 to 7, startup plant: ignored +24.4 °F, dump 100 %, no trip; the INSERT line followed +13.5 °F, dump 19 %. 15 minutes ignored on step 4: +29 °F, no trip.
+  Rejected: first boron target 900 or 890 with 855 in step 6 (the bank reaches 619 to 627, OT ΔT margin 0.04 at worst); a boron hold row at the end of steps 4 and 5 (+14.7 °F, two more typed entries).
+  Re-aimed after the warmer step 6: `raise_no_warm_8` (slow reader), `raise_dawdle_no_dose` (trigger 627), `lower_3_ppl_unnamed` -> `lower_2_ppl_unnamed` (the alarm lights in step 2 on 6 of 6 seeds).
+- **Critic round 2: steps 6 and 7 had the same dark Continue.** MEASURED (routes harness, reading player, seeds 42/7/1/123). Step 6 after the startup, unlatched: dark after 146–168 s, 4 of 4, and the
+  leg strands; from the menu, dark after 448–502 s (2 of 2 seeds). Step 7: lit through 5 minutes on 8 of 8, dark after 881 s and 1015 s from the menu (seeds 42 and 7). Both rows latch now. Latched, 5 minutes on step 6 after the startup ends at 591–592 °F (311 °C)
+  and 15 minutes at 595 °F (313 °C), no trip, leg complete; 6d says to press ⏸ or tap INSERT. Step 7 stays under 587 °F (308 °C) through 20 minutes, so it has no such line. Routes `pause_6` (startup plant) and `pause_7` (menu, 20 minutes), one injection each.
+- **Other legs, typical route, warnings that would drop the clock because no step declares them** (listed, not fixed): lower power 2 `pzr_pressure_low`;
+  cooldown 2 `porv_open` and `pzr_pressure_low`, 4 `low_tavg` and `rhr_not_aligned`, 5 `porv_open`. Shutdown 1's reactor and turbine trips are the step itself.
+
+## Session log — 2026-12-23-develop-e (lane/startup-rods, #972: startup 5 at FAST, 7 at MED)
+
+- **At MED the count lags the rods, so "hold to the count" fails on step 7 at any clock.** The tile first reads 3.0e3 at bank 471-475; 465 settles there. Six seeds (42, 7,
+  1, 123, 5, 4242) from the menu plus the chained plant (seed 42), one held button, let go 0.5 / 1 / 2 / 3 wall-s late. To the count at 10×: rests at 479-480 / 483-484 / 488-489 /
+  SR HIGH FLUX trip 7 of 7. To the count at 5×: 477-482, settles at up to 7,600, past step 8's target. To position 465 at 5×: 467 / 469 / 473 / 477, settles at 3,300 to 5,700,
+  15 steps under critical (492). To 465 at 10×, 3 s late: 489-490, and step 8 then reaches critical.
+- **Wall seconds, steps 5 / 6 / 7 / 8 (a player reading 3 s, 0.5 s reaction): 59 / 16 / 28 / 58 -> 42 / 16 / 21 / 58** (160 -> 137). A player reading 8 s a row with a 3 s
+  reaction: 75 / 30 / 29 / 71 -> 58 / 28 / 33 / 48 (205 -> 166); step 7 alone is 4 s LONGER for them, since a late release goes further and settles longer.
+- **Step 5's button is still held 33 s at 10×.** A 60× clock up to rod position 300, then 10×, measures 12 s with the same landing (394-395). NOT built: "steps 5, 6 7
+  should be at 10x" (#807 item 9) is a ruling.
+- Step 6's "too high, by about 5 to 18 steps" did not reproduce: predictions 484-500 on the new card and 487-501 on the old, against 492. Now "within about 8 steps".
+- The routes harness's step 5 and 6 staircase (`pull_count`, one MED step a broadcast, capped at 385 / 438) could not see the rod speed: the typical route now holds the button there too.
+
+## Session log — 2026-12-23-develop-d (lane/phys: the pressurizer's heat loss, #855, #865, #767)
+
+- **The size is UNVERIFIED and has one real test beside it.** ML20067D243 (GPU to NRC, 1982-12-07; TMI-1 test TP 664/2, 1981): all heaters off 2 h at 2163.75 psig, 533 degF, four pumps, "approximately 110 PSI / hour"; 126 kW then held it. Ours loses 110 psi in the first hour. By shell area 126 kW is 27 kW here, by volume 12; ours is 16.7 (UA 0.0571 kW/K, air 125 degF), set so loss + 1.45 kW of bypass spray is the proportional heaters' half output, 18.2 kW.
+- **Before -> after, engine-direct:** full power AUTO 1 h +14.9 -> -0.6 psi; heaters OFF -2 -> -110.3 (2 h -217.2); hot zero power AUTO +13.8 -> -1.5; cold shutdown heaters OFF -28.3; as shipped (8.9 %, 14.0 kW) +8 at 1.5 h, +14 at 3 h. The energy ledger closes to 0.00 MJ with 59.5 MJ lost.
+- **Trap: an idle set engine-direct is wrong on the full stack,** where the charging control trims more. 11.8 kW held the engine alone within 4 psi for 3 h and lost 5 psi an hour on the plant the player gets (362.6 -> 242.0 psia in 24 h). Set on the full stack: 14.0 kW, 362.6 -> 313.3, as before the heat loss (311.0); hot shutdown 364.0 -> 350.2.
+- **Pressure control step 6 stood 4 psi under where AUTO settles** and took 11 plant-min against a printed 5; three of that leg's injections and one of the cooldown's went blind because the plant no longer strands there (set the loss to zero and they strand again).
+- **Trap: pass the containment temperature under its own name** (`vessel_air_c`). Reusing `ambient_c` also moves the relief tailpipe (#531), which is not this change.
+- **A mutation anchored on a neighbour's text goes ANCHOR MISS, not red.** Five in `run_pwr2_engine` did; re-pointed. `solve-step` in `run_pwr2_ctmt_esf` rested on one ride of nine, 113 MJ against 120; it is proven on the never-solved ring now (159 to 373 on every ride).
+
+## Session log — 2026-12-23-develop-c (lane/phys: the pressurizer's steel in slices by height)
+
+- **What cools the steel is the water under it.** One temperature for the whole shell, inert beside the saturated pool, left all of it ~230 degF (128 degC) over saturation when the cooldown shut its spray. Ten slices now (`stepShell`): boiling on wetted steel (Jens-Lottes), natural convection (McAdams), film condensation (Nusselt), conduction up the shell. No source gives a pressurizer's own wall coefficients: UNVERIFIED, textbook forms; the general forms are in RELAP5/MOD3 (NUREG/CR-5535 Vol. 4, ML20092E790, section 4.2: Churchill-Chu, Nusselt). Conduction through half the steel sets the wetted rate, so only the steam film matters, and x0.5 / x2 on it moves Davis-Besse's 95 % crossing by about a minute.
+- **Evidence it is right that no gate holds:** Davis-Besse 1977, level came on scale at 31 min and reached the low interlock by 43 (BWT-1589 p. 4). The old plant took 2 h to lose 5 points; now it loses 6 in 5 min after the block valve and 13 in 40. Still too slow, no longer by ten times.
+- **The spray-heat fix needs the signed surge heat** (review of lane/phys-safe). Pumps off, full spray, 1,500 s: +1,142 MJ and a 717 degF (381 degC) hot leg without it; -0.6 to -0.2 MJ with everything in, at 0.05 / 0.02 / 0.01 s. Of that, 4.2 MJ was superheated steam booked at saturation as it came up the surge line. **Trap: a 60 s ledger with the pumps on saw none of it.** Left over, in the loop and older than this lane: a break ride down to 5 % inventory misses by 7 to 146 MJ (0.02 / 0.05 s; develop 32 to 111).
+- **Trap: the metal-energy fix alone (1ed612cd) made the plant worse.** It is right, and it exposed that nothing cooled the steel. Take the three together.
+
+## Session log — 2026-12-23-develop-b (lane/phys: pressurizer steps and energy; #801, #857, #855, #865, #853, #970)
+
+- **#801 does not happen any more, MEASURED engine-direct** (20 cm² cold-leg break, 1200 s, inventory down to 1.8-2.2 %, the filed ride): worst step 6.5 psi (0.045 MPa) at 0.02 s, 12.0 at 0.01, 15.6 at 0.04; filed 235. Three starting ulps per 0.02 s agree. The #929 solver cured it.
+- **The steam line break's one-step drop was the pressurizer's last steam.** 14 % break from full power: 475.8 to 391.6 psia (3.28 to 2.70 MPa) in 0.02 s at 994 s; up to 134 psi (0.92 MPa) at 50 %. Two causes: the last 0.5 kg merged into water too cold to carry it, and steam merged with no water under it lost its superheat. Worst now 17 psi and it halves with the step. **Trap: the old jump was the same at 0.005 and 0.05 s**, so a step sweep reads it as physics; what named it was that it landed on the 0.5 kg floor every time.
+- **#857 and two more leaks of the same kind.** Spray duty (68.7 MJ in 60 s at full spray), the vessel's metal (12.5 MJ in a 1 h cooldown), and outsurge water colder than the hot leg (51 to 135 MJ MADE on loss-of-coolant rides). Seven rides now close to 0.03 MJ. **Trap: a ledger in enthalpy needed a 250 MJ band and could not see any of them; in internal energy, with the metal, 2 MJ is generous.**
+- **#855 and #865 are built on the held lane/pzr.** Trial-merged and re-measured: hot plants hold within 3 psi (0.02 MPa) of setpoint for 1 h (12-15 psi high without it). Full power, heaters failed: -50 psi (0.34 MPa) in 1 h, not the -137 its first commit states: a later commit takes the loss from the ~1 kg bottom layer, so 40.5 of 59.9 MJ came back through the surge line.
 ## Session log — 2026-12-23-develop-a (lane/findings: the two beginner playthroughs, re-measured)
 
 - **Raise power 4f is slow because the dilution runs against the rule.** One tap a degree a plant-minute meets a boron drift worth 3 to 4 steps a plant-minute, so
