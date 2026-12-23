@@ -166,7 +166,7 @@
       pipe('p_hot1', 'ims2kt7fu64/a', 'reactorVessel/hot-out', W, 321, 'large', [], 'rev'),
       pipe('p_hot2', 'steamGenerator/hot-in', 'ims2kt7fu64/b', W, 321, 'large'),
       pipe('p_surge', 'ims2kt7fu64/c', 'pressurizer/surge', W, 330, 'medium'),
-      pipe('p_cold1', 'steamGenerator/cold-out', 'imrobpq4a70/suction', W, 288, 'large', [[1074, 590]]),
+      pipe('p_cold1', 'steamGenerator/cold-out', 'imrobpq4a70/suction', W, 288, 'large', [[1071, 590]]),
       pipe('p_cold2', 'imrobpq4a70/discharge', SPRAY_TEE + '/b', W, 288, 'large'),
       pipe('p_cold3', SPRAY_TEE + '/a', 'reactorVessel/cold-in', W, 288, 'large'),
       pipe('p_spray', 'pressurizer/spray-in', SPRAY_TEE + '/c', W, 288, 'small', [[795, 295], [795, 490], [775, 490]]),
