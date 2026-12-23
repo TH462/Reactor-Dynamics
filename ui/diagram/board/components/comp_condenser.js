@@ -88,7 +88,7 @@
     C.push(h('rect', { 'data-role': 'exhaust-inlet', x: innerR, y: innerTop, width: 36, height: 11, fill: 'url(#' + gid + 'SteamGrad)', opacity: 0.45, clipPath: 'url(#' + gid + 'InnerClip)' }));
 
     /* THE COOLING WATER. In at the lower half of the water box, left through the lower pass, round the return box, back
-     * through the upper pass and out. One line of dashes per pass, drawn the way it runs. */
+     * through the upper pass and out. One line of streaks per pass, drawn the way it runs. */
     function pass(dir, role) {
       var d = '', from = dir < 0 ? sheetR + 3 : sheetL + 4, to = dir < 0 ? sheetL + 4 : sheetR + 3;
       var tubes = h('g', { fill: 'none', strokeWidth: 6 }, radii.map(function (g) {
@@ -96,7 +96,7 @@
         d += one + ' ';
         return h('path', { 'data-role': role, d: one });
       }));
-      var dash = h('path', { d: d, fill: 'none', strokeWidth: 4.4, strokeDasharray: '9 15', opacity: 0.6, style: { display: 'none' } });
+      var dash = env.StdPipe.streakPath(h, d, 2.6, 48); dash.style.display = 'none';
       C.push(tubes, dash);
       return { tubes: tubes, dash: dash };
     }
@@ -236,7 +236,7 @@
     // ---- dynamic state application ----
     var last = {};
     function paintPass(p, c) {
-      p.tubes.setAttribute('stroke', c.bore); p.box.setAttribute('fill', c.bore); p.dash.setAttribute('stroke', c.flow);
+      p.tubes.setAttribute('stroke', c.bore); p.box.setAttribute('fill', c.bore); p.dash.setAttribute('stroke', env.StdPipe.litOf(c.bore));
     }
     // circulating water on the same ramp as every pipe: 25 °C in, up to 14 °C warmer out
     var CW_IN = 25;
@@ -285,7 +285,7 @@
       }
       if (coolOn !== last.coolOn) {
         last.coolOn = coolOn;
-        [supply.dash, warm.dash].forEach(function (d) { d.setAttribute('class', coolOn ? 'flow' : ''); d.style.display = coolOn ? '' : 'none'; });
+        [supply.dash, warm.dash].forEach(function (d) { d.setAttribute('class', coolOn ? 'flow-streak' : ''); d.style.display = coolOn ? '' : 'none'; });
       }
       if (loadFrac !== last.loadFrac) {
         last.loadFrac = loadFrac;

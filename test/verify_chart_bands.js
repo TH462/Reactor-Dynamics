@@ -98,6 +98,20 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   });
   ck('each lane name stands on its own value at the right, the range at the left', nm.L.length >= 3 && nm.L.every(function (x) { return x.right && x.above && x.rng; }), JSON.stringify(nm.L));
   ck('at 1366 x 768 the longest names are whole and no lane touches the next', nm.L.every(function (x) { return x.whole; }) && nm.clear, JSON.stringify(nm.L.map(function (x) { return x.t + (x.whole ? '' : ' CUT') + ' ' + Math.round(x.top) + '-' + Math.round(x.bot); })));
+  /* ---- 2b2 THE SAME IN A WIDE FONT (GitHub's Linux fonts, rc30 run 51362041077: "Atmospheric Dump (ADV)" cut). A second page, wide from its first
+   * paint, with the six names that were cut in it at 1366 x 768. INJECTION: the fitLaneNames call out of drawLanes -> red. */
+  var wide = require('./wide_font.js'), q = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  q.on('pageerror', function (e) { errs.push(e.message); });
+  await wide.add(q); await q.goto(URL); await q.waitForSelector('#mainMenuBtn'); await q.waitForTimeout(1500); await q.keyboard.press('Escape');
+  var fw = await wide.width(q), cut = [], seen = 0;
+  for (var ids of [['adv_valve', 'ir_amps', 'pzr_dev', 'accum_vol'], ['relief_act', 'ctmt_recomb', 'sg_wide', 'demand']]) {
+    var got = await q.evaluate(function (ids) { var d = RD.__dev; d.chart().series.forEach(function (k) { d.setSeries(k, false); }); ids.forEach(function (k) { d.setSeries(k, true); }); d.drawChart();
+      return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () { r([].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (v) { var n = v.querySelector('.lane-name'), a = n.getBoundingClientRect(), b = v.querySelector('.lv-n').getBoundingClientRect();
+        return { t: n.textContent, ok: n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1 && a.bottom <= b.top + 2, px: getComputedStyle(n).fontSize }; })); }); }); }); }, ids);
+    seen += got.length; got.forEach(function (x) { if (!x.ok) cut.push(x.t + ' at ' + x.px); });
+  }
+  await q.close();
+  ck('the longest names are whole at 1366 x 768 in a wide font too', fw > 460 && seen === 8 && !cut.length, seen + ' names, sample text ' + fw.toFixed(0) + ' px (407 in the Mac\'s font); cut: ' + (cut.join(', ') || 'none'));
   /* ---- 2c narrow windows and two readings (critic, 2026-12-23): the longest numbers end inside the chart at 1024 and 390, and a channel
    * showing the instrument AND physics fits its lane at 1366. INJECTIONS: `width: 13.6%` back on .lane-value -> 1024 and 390 red;
    * the .paired rules off -> the lane row red. */

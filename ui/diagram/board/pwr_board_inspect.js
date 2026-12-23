@@ -434,8 +434,8 @@
       'Coolant enters cold, is heated by fission and decay in the fuel, and leaves through the hot ' +
       'leg to the steam generator. The art is live: rod banks move with their groups (cyan for control, steel for shutdown). This plant has one control bank: the drawing shows its position as two rods that leave ' +
       'one after the other, the way a real plant\'s several banks overlap. The water ' +
-      'colour tracks leg temperatures, and bubbles appear when the core actually voids. The loop pipes show what is in them: dark dashes ' +
-      'in water, white bubbles that grow and join as the water boils away, thin pale streaks in steam. With little flow the steam lies ' +
+      'colour tracks leg temperatures, and bubbles appear when the core actually voids. The loop pipes show what is in them: thin straight streaks ' +
+      'in water, white bubbles that grow and join as the water boils away, soft curling wisps in steam. With little flow the steam lies ' +
       'along the top of the level pipes. Decay heat ' +
       'continues after a trip — a shut-down reactor still needs a heat sink.', CI, '4.0'),
     imrzl4b7g9m: e('Reactor Power',
@@ -561,11 +561,12 @@
       'Normal letdown, about 11.7 gpm at full pressure. Against normal charging the Chemical and Volume ' +
       'Control System (CVCS) Inventory Control holds level; with charging in MANUAL it is a net drain, so watch it. ' +
       'A real plant picks among several orifices; this plant has one letdown flow, so one button.', CI, '7.3'),
-    imrmsjta95r: e('Chemical and Volume Control System (CVCS) Flow Indications',
-      'Letdown out, charging in, and the boron dose status — the primary inventory balance.',
-      'Read as a pair: charging above letdown fills the plant, letdown above charging drains it, and ' +
-      'pressurizer level is the slow integral of the difference. The boron status line tells you ' +
-      'whether a dose is riding in on that charging flow.', CI, '7.0'),
+    imrmsjta95r: e('Volume Control Tank',
+      'This tank holds water between letdown and charging. Letdown runs into it, and the charging pump draws from it.',
+      'The three readings on the tank belong to the Chemical and Volume Control System (CVCS): charging flow, letdown flow and ' +
+      'seal injection flow. When charging and seal injection together are above letdown, the plant fills and pressurizer level ' +
+      'rises. When they are below letdown, the plant drains and the level falls. The simulator does not calculate a level for ' +
+      'this tank, so none is drawn.', CI, '7.0'),
 
     // ------------------------------------------------------------------- boron
     imrmtlyf64y: e('Boron Control',
@@ -631,9 +632,10 @@
       'START and STOP take the pumps to MAN, where a signal leaves them as you set them. AUTO is the normal lineup. ' +
       'It flashes orange while safety injection is actuated. After a reset no signal can start the pumps until the ' +
       'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and MODE reads BLOCKED.', CI, '11.0'),
-    ims3vqox0fc: e('Emergency Core Cooling System (ECCS) Indications',
-      'Injection flow, pump discharge pressure, and which alignment the train is in.',
-      'One pump serves two suctions on this plant, so MODE is the readout that tells you what it is ' +
+    ims3vqox0fc: e('Refueling Water Storage Tank',
+      'This tank holds the cold borated water that the emergency core cooling pump sends into the reactor.',
+      'The readings on the tank belong to the Emergency Core Cooling System (ECCS), whose pump is drawn above it: injection flow, pump discharge pressure and MODE. The simulator does not calculate a level for this ' +
+      'tank, so none is drawn. One pump serves two suctions on this plant, so MODE is the readout that tells you what it is ' +
       'doing: High Pressure Injection (HPI)/Low Pressure Injection (LPI) on the injection alignment, Residual Heat Removal (RHR) when the hot-leg suction valve is open, OFF ' +
       'when it is neither.', CI, '11.0'),
     ims3w1cb6jc: e('INJ FLOW — Emergency Core Cooling System (ECCS) injection flow',
@@ -886,7 +888,7 @@
     imrmssto6d: e('Auxiliary Feedwater',
       'The emergency feed path — starts, stops or arms AFW to the steam generator.',
       'AFW is the heat sink of last resort after main feed is lost. The pumps start by themselves on low-low SG ' +
-      'level (17 % of narrow range); STOP stops them and leaves that start armed. It delivers far less than main ' +
+      'level (17 % of narrow range) while AUTO is lit; STOP stops them and turns that start off. It delivers far less than main ' +
       'feed — enough to remove decay heat, not enough to run the plant. How much of that flow reaches ' +
       'the generator is the flow control valves\' business, and on this board they are the automation ' +
       'channel\'s, not yours: it holds narrow-range level in a band. Your levers are STOP and AUTO.',
@@ -896,23 +898,23 @@
      * on the board, which is what caught these: a Scanner description for a control nobody can
      * point at is copy that can never be read. */
     imrmssoa137: e('STOP (Auxiliary Feedwater (AFW))',
-      'Stops BOTH auxiliary feed pumps. The auto-start stays armed, so the card reads STANDBY.',
-      'STANDBY means stopped but still armed: if steam generator level falls to the low-low setpoint ' +
-      '(17 % of narrow range) both pumps start by themselves, and the same signal trips the reactor. ' +
-      'Nothing on this card disarms that start. It reaches the turbine-driven ' +
-      'pump as well as the motor-driven one — those are two separate machines with a switch each, and ' +
-      'this button works both. If a safety injection is standing, it will refuse and say so: an SI ' +
+      'Stops BOTH auxiliary feed pumps and turns off their automatic start. The card reads SECURED.',
+      'While STOP is lit nothing starts the pumps: not low-low steam generator level, not a safety ' +
+      'injection, not a loss of main feed or of offsite power. In Modes 1 to 3 the button is red, because ' +
+      'the plant needs that start; in Modes 4 and 5 it is white, because residual heat removal carries ' +
+      'the heat. It works the turbine-driven pump as well as the motor-driven one. If a safety injection is standing, it will refuse and say so: an SI ' +
       'signal is itself an aux feed start, so secure the injection first.', CI, '10.0'),
     imrmssr9ihq: e('AUTO (Auxiliary Feedwater (AFW))',
-      'Starts the motor-driven aux feed pump on its level hold.',
-      'The Hot Standby lineup: the pump runs, and its level hold lets water in only while steam ' +
-      'generator level is below 38 %. At power the level sits above that, so a press there changes no ' +
-      'flow. The lamp shows the auto-start is armed, which on this plant is always: low-low steam ' +
-      'generator level, a safety injection, loss of main feed above 5 % power or loss of offsite power ' +
-      'start the pumps whether AUTO was pressed or not.', CI, '10.0'),
-    ims2k81zwi8: e('Auxiliary Feedwater (AFW) Indications',
-      'Auxiliary feed flow and pump discharge pressure.',
-      'Read them together. Discharge at shutoff head with flow at zero is a pump running against a ' +
+      'Lets the aux feed pumps start by themselves. Lit whenever that start is on.',
+      'The pumps then start on low-low steam generator level, a safety injection, loss of main feed ' +
+      'above 5 % power, loss of offsite power, or a reactor trip with low Tavg. With main feed in service a ' +
+      'press starts nothing, and a pump you started goes back to STANDBY. With main feed off, a press ' +
+      'also starts the motor-driven pump, as in Hot Standby: its level hold lets water in only while ' +
+      'steam generator level is below 38 %.', CI, '10.0'),
+    ims2k81zwi8: e('Auxiliary Feedwater (AFW) Pumps',
+      'These two pumps feed the steam generator when main feedwater is lost. A motor drives the left one and a turbine the right one.',
+      'Each wheel turns only when the shaft of its own pump turns. With no electrical power, only the turbine-driven pump can ' +
+      'run, because steam drives it. The panel below shows the flow and the discharge pressure. Read them together. Discharge at shutoff head with flow at zero is a pump running against a ' +
       'shut valve — the Three Mile Island Unit 2 (TMI-2) lineup, where the AFW block valves were closed and the crew had run ' +
       'lights but no water.', TMI, '4.0'),
     imrmstovyli: e('Auxiliary Feedwater (AFW) Flow',
@@ -953,6 +955,24 @@
       'main steam line is isolated and when the condenser is gone. It opens part way or all the way: the disc ' +
       'rises off its seat and the plume grows as it opens. Steam leaving here is heat leaving the plant, and ' +
       'water leaving the steam generator, which feed has to make up. Work it from the ATMOS DUMP card.', CI, '12.3'),
+    // --- the OPEN / CLOSE button beside each valve the player can work (owner, 2026-12-23)
+    bdVlvPorv: e('PORV: OPEN / CLOSE',
+      'Opens or closes the power-operated relief valve (PORV). The word on it is what a press does.',
+      'It reads CLOSE while the valve is indicated open and OPEN while it is indicated shut. A click on the valve itself does ' +
+      'the same. The indication is the commanded position: a valve that has stuck open can still offer you OPEN.', CI, '6.1'),
+    bdVlvBlock: e('PORV Block Valve: OPEN / CLOSE',
+      'Opens or closes the block valve upstream of the power-operated relief valve (PORV). The word on it is what a press does.',
+      'Closing it stops the flow through the relief line, even with the PORV stuck open. A click on the valve itself does the same.', CI, '6.1'),
+    bdVlvAccum: e('Accumulator Isolation Valve: OPEN / CLOSE',
+      'Opens or closes the accumulator isolation valve. The word on it is what a press does.',
+      'Above 1600 psig (11.0 MPa) the valve has no power and a press is refused. A click on the valve itself does the same.', CI, '11.1'),
+    bdVlvAfw: e('AFW Block Valve: OPEN / CLOSE',
+      'Opens or closes the auxiliary feedwater (AFW) block valve. The word on it is what a press does.',
+      'With this valve shut the auxiliary feed pumps run and no water reaches the steam generator. A click on the valve itself does the same.', TMI, '2.0'),
+    bdVlvMsiv: e('MSIV: OPEN / CLOSE',
+      'Opens or closes the main steam isolation valve (MSIV). The word on it is what a press does.',
+      'Closing takes two presses, because it trips the turbine and the reactor. After the first press the button turns yellow and reads ' +
+      'CONFIRM? for 3 seconds. Press again in that time to close the valve. Opening takes one press.', CI, '9.2'),
     imsgu622dld: e('Main Steam Tee (generator side)',
       'Splits generator steam between the isolation valve and the atmospheric dump.',
       'Everything upstream of the isolation valve. Shutting the isolation valve dead-ends the ' +
@@ -1273,7 +1293,7 @@
     var items = (doc.items || []).slice();
     var extra = (RD.PwrBoardDriver && RD.PwrBoardDriver.extraItems) ? RD.PwrBoardDriver.extraItems() : [];
     items = items.concat(extra || []);
-    var boxes = items.filter(function (i) { return i.kind === 'box'; });
+    var boxes = items.filter(function (i) { return i.kind === 'box' || i.machine; });   // a machine carries its captions as a card did
     items.forEach(function (it) { itemById[it.id] = it; });
     items.forEach(function (it) {
       var cx = it.left + (it.width || 0) / 2, cy = it.top + (it.height || 0) / 2;

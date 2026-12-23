@@ -101,8 +101,8 @@
           ['50 min', 'Plant pressure holds near 600 psi; steam pressure keeps falling.', 'Injection holds it.',
             { done: { id: 'hold', p: 'steam_pressure_mpa', max: 3.204, after: 'acc', and: [{ p: 'pressure_mpa', min: 3.894 }, { p: 'subcooling_c', max: 0.27 }] }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // Ginna UFSAR ch15 §15.6.3.3.3.1 (tube rupture): SI is terminated with subcooling above 18 degF and pressurizer level
-          // above 10 % (and pressure steady or rising, AFW available). MEASURED 2:30:07 (seed 42) / 2:29:37 (seed 7) with the structural heat sinks and the 0 psig start (#799; 2:27:52 before), then lost within 10 min.
-          ['2 h 30 min', 'Subcooling and level return briefly.', 'Leave safety injection on: ECCS STOP here drains the loop.',
+          // above 10 % (and pressure steady or rising, AFW available). MEASURED 2026-12-23, seeds 42 / 7 / 1: 2:33:46 / 2:33:58 / 2:33:40, lost 8 min later (#855; 2:30:49 with no heat lost from the pressurizer, 2:36:34 with 1.5 times as much). Earlier: 2:30:07 (seed 42) / 2:29:37 (seed 7) with the structural heat sinks and the 0 psig start (#799; 2:27:52 before), then lost within 10 min.
+          ['2 h 34 min', 'Subcooling and level return briefly.', 'Leave safety injection on: ECCS STOP here drains the loop.',
             { done: { id: 'back', p: 'subcooling_c', min: 10, after: 'acc', and: { p: 'pzr_level_pct', min: 10 } }, hl: ['Subcooling Margin', 'Pressurizer Level', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
       end: 'Follow these steps and the fuel stays covered with water the whole way.'   // the RCP-trip result (#946) is declared in Manuals 02 section 5.6, not here (owner 2026-12-15, note 5)

@@ -212,9 +212,10 @@ var typ = {};
    * difference between machines picks the rung; the window now spans both with a rung to spare (2 h 28-33 min). The row's own
    * printed time is graded separately (within 45 s or 5 %). */
   /* The cut-back row: the cue comes at 2 h 27-30 min and is gone again inside 20 min ("for a few minutes"). #799 (2026-12-15):
-   * the structural heat sinks moved it 2:27:52 -> 2:29:19 (seed 42, MEASURED); the window moved with the measurement. */
-  ck('seed ' + seed + ': the cut-back cue (subcooling > 18 degF, level > 10 %) first comes at 2 h 28-33 min and is lost inside 20 min',
-     r.cue !== null && r.cue >= 8880 && r.cue <= 9180 && r.cueLost !== null && r.cueLost - r.cue < 1200, 'cue ' + mmss(r.cue) + ', lost ' + mmss(r.cueLost), 'man100');
+   * the structural heat sinks moved it 2:27:52 -> 2:29:19 (seed 42, MEASURED); the window moved with the measurement.
+   * 2026-12-23 (#855): 150:49 -> 153:46, the pressurizer's heat loss; 2 h 28-33 min -> 2 h 31-36½. It scales with the loss: half of it 152:22, 1.5 times 156:34. */
+  ck('seed ' + seed + ': the cut-back cue (subcooling > 18 degF, level > 10 %) first comes at 2 h 31-36½ min and is lost inside 20 min',
+     r.cue !== null && r.cue >= 9060 && r.cue <= 9390 && r.cueLost !== null && r.cueLost - r.cue < 1200, 'cue ' + mmss(r.cue) + ', lost ' + mmss(r.cueLost), 'man100');
   if (seed === 42) {
     /* critic round 1 (2026-12-16): this check read the walk flag and called it the card. MEASURED on the card's own word at
      * 15 min (seed 42): the walk is under way but the dumps stand at 0.06 % open — the break is already cooling the plant
@@ -241,9 +242,10 @@ var typ = {};
         else if (Math.abs(x - ext) > 0.05) { ex.push(ext); dir = -dir; ext = x; } }
       var rev = ex.length - 1, sw = 0; for (var k = 1; k < ex.length; k++) sw += Math.abs(ex[k] - ex[k - 1]);
       console.log('  MEASURE  13-25 min dump (1 s samples, 0.05 % hysteresis): ' + rev + ' reversals in 12 min (' + (rev / 12).toFixed(1) + '/min), period ~' + (rev ? (2 * a.length / rev).toFixed(1) : '-') + ' s, mean swing ' + (rev ? sw / rev : 0).toFixed(3) + ' %, range ' + Math.min.apply(null, a).toFixed(2) + '-' + Math.max.apply(null, a).toFixed(2) + ' %'); })(r.dumpTr || [0]);
-    /* THE END LINE: at 3 h primary pressure 560-640 psig, above RHR's 440 psi permissive; subcooling gone again. */
-    ck('the end line: at 3 h primary pressure reads 560-640 psig (about 600) and subcooling is under 18 degF',
-       r.end.P > 560 && r.end.P < 640 && r.end.sub < 18,
+    /* AT 3 H (Manuals 02 section 5.6): above RHR's 425 psi permissive, subcooling gone again. MEASURED 535-537 psig, seeds 42 / 7 / 1 (567 with no
+     * heat lost from the pressurizer, 530 with 1.5 times as much, #855). */
+    ck('the end line: at 3 h primary pressure reads 505-570 psig (about 535) and subcooling is under 18 degF',
+       r.end.P > 505 && r.end.P < 570 && r.end.sub < 18,
        r.end.P.toFixed(0) + ' psig, sub ' + r.end.sub.toFixed(1) + ' degF, L ' + r.end.L.toFixed(1) + ' %, CET ' + r.end.cet.toFixed(0) + ' degF, inventory ' + r.end.inv.toFixed(0) + ' %', 'rcp_stay');
   }
 });

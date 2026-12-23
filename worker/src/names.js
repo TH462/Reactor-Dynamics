@@ -14,6 +14,7 @@ export const WALKTHROUGHS = {
   pwr_shutdown: 'Shut down',
   pwr_cooldown: 'Cool down the plant',
 };
+export const LESSONS = { opener_pwr2_hfp: 'First lesson' };
 export const RETIRED = {
   pwr_tmi2_meltdown: 'Three Mile Island walkthrough',
   pwr_tmi2_incident: 'Three Mile Island, first version',
@@ -35,4 +36,42 @@ export function walkthroughName(id) {
   if (own(WALKTHROUGHS, k)) return WALKTHROUGHS[k];
   if (own(RETIRED, k)) return RETIRED[k] + ' (retired)';
   return k || '(none)';
+}
+
+export function countryName(code) {
+  if (code === 'XX') return 'Unknown';       // Cloudflare's own two: no country, and the Tor network
+  if (code === 'T1') return 'Tor';
+  if (!/^[A-Z]{2}$/.test(code)) return code || 'Unknown';
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch (e) { return code; }
+}
+
+/* A page's name; the address is printed small beside it. An address that is not here is its own name. */
+const PAGES = {
+  '/': 'Home page', '/ui/shell': 'Simulator', '/about': 'About', '/physics': 'Physics', '/download': 'Download', '/roadmap': 'Roadmap',
+  '/changelog': 'What’s new', '/lab/': 'Lab', '/legal': 'Legal terms', '/privacy': 'Privacy', '/contact-us': 'Contact', '/ui/arcade': 'Arcade',
+  '/manuals/': 'Manuals, contents', '/manuals/01-general-description': 'Manual 1, general description', '/manuals/02-simulator-user-guide': 'Manual 2, user guide',
+  '/manuals/03-controls-and-indications': 'Manual 3, controls', '/manuals/04-normal-operations': 'Manual 4, normal operations', '/manuals/05-mode-transitions': 'Manual 5, changing modes',
+  '/manuals/06-alarm-response': 'Manual 6, alarms', '/manuals/07-abnormal-emergency': 'Manual 7, emergencies', '/manuals/08-accident-tmi': 'Manual 8, Three Mile Island',
+  '/manuals/09-setpoints-limits': 'Manual 9, setpoints and limits', '/manuals/10-glossary': 'Manual 10, glossary', '/manuals/12-sim-physics': 'Manual 12, simulator physics',
+};
+// -> { name, small }: small is '' when the address is all there is.
+export function pageName(path) {
+  const p = String(path == null ? '' : path);
+  if (!p) return { name: 'Page not reported', small: '' };
+  const k = p.replace(/(index)?\.html$/, '') || '/', hit = [k, k + '/', k.replace(/(.)\/$/, '$1')].find((x) => own(PAGES, x));
+  return hit ? { name: PAGES[hit], small: p } : { name: p, small: '' };
+}
+
+/* Cloudflare's own spellings of browsers, systems, devices and ways to open a page, in ordinary words. One that is new to
+ * this list has its joined words split. */
+const SPELLED = {
+  ChromeMobile: 'Chrome on a phone or tablet', MobileSafari: 'Safari on an iPhone or iPad', FirefoxMobile: 'Firefox on a phone or tablet', OperaMobile: 'Opera on a phone or tablet',
+  ChromeMobileWebview: 'Inside an Android app', MobileSafariWebview: 'Inside an iPhone app', SamsungInternet: 'Samsung Internet', ChromeDerivative: 'Another browser built on Chrome',
+  ChromeHeadless: 'Chrome without a window', Facebook: 'Inside the Facebook app', Silk: 'Amazon Silk', MacOSX: 'macOS', ChromeOS: 'ChromeOS', iOS: 'iOS (iPhone, iPad)',
+  desktop: 'Computer', mobile: 'Phone', tablet: 'Tablet', navigate: 'A link, bookmark or typed address', reload: 'Reloaded', 'back-forward': 'Back or forward button',
+  restore: 'Tab opened again', prerender: 'Loaded ahead by the browser', 'routing-apis': 'Moved without a new load',
+};
+export function spelled(key) {
+  const k = String(key == null ? '' : key);
+  return !k ? 'Unknown' : own(SPELLED, k) ? SPELLED[k] : k.replace(/([a-z])([A-Z])/g, '$1 $2');
 }
