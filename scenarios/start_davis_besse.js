@@ -75,11 +75,11 @@
           // TECo chronology 21:40:22: "HPI pumps were shutdown at this time as pressurizer level was normal." (ML19322D924)
           ['6 min', 'Press STOP on the ECCS card.', 'PRESSURIZER LEVEL looks normal, as in 1977.',
             { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
-          // MEASURED 9 min 14 to 20 s (8 min 14 s until 2026-12-23: the pressurizer's steel now boils water as pressure falls, which holds
+          // MEASURED 9 min 11 to 14 s (8 min 14 s until 2026-12-23: the pressurizer's steel now boils water as pressure falls, which holds
           // pressure up longer). TECo 21:41:50, "Saturation pressure was reached" (7 min 30 s).
           ['9 min', 'The water boils.', 'SUBCOOLING MARGIN reads 0. (1977: 7½ min.)',
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin'] }],
-          // MEASURED 15 min 17 to 35 s (12 min 5 s until 2026-12-23, see the row above). BWT-1589 p. 3: off scale high at 320 inches, about 21:42 (8 min).
+          // MEASURED 14 min 59 s to 15 min 2 s (12 min 5 s until 2026-12-23, see the row above). BWT-1589 p. 3: off scale high at 320 inches, about 21:42 (8 min).
           // `hold: 5` (layman replay 2026-12-15: ticked at 12:06 with the tile on 99): the tile is the transmitter damped 2.5 s
           // (pwr_board_wiring DISPLAY_DAMP), so at the first 99.5 it drew 99.04-99.25 (seeds 42 / 7 / 4660 / 13); held 5 s it
           // draws 99.68-99.93, i.e. 100, at 12:14-12:19. Still graded on the transmitter (#670 ruling A), not on the drawn value.
@@ -91,20 +91,18 @@
           // THE RESTART CUE IS THE SUBCOOLING MARGIN, NOT THE LEVEL (2026-12-23). In 1977 a makeup pump was started because level was falling:
           // on scale at 31 min, at the low interlock by 43 (BWT-1589 p. 4). Here the level's fall hangs on how much heat the
           // pressurizer's steel still holds when the block valve shuts, so "below 95 %" was no cue. MEASURED, level under 95 % after a
-          // block valve at 17 / 20 / 25 / 30 / 40 min: 23 / 70 / 133 / 141 / 141 min; the 20 min one moved from 24 to 70 min on the
-          // steel's sourced thickness; and with 17 kW of heat lost to the room (#855, a trial) level never falls to 95 % at all.
+          // block valve at 20 min: 24 min, then 70 on the steel's sourced thickness, then never once the vessel lost heat to the room (#855).
           // What does not move: the coolant is boiling. SUBCOOLING MARGIN reads 0 (now and then 1) from 9 min until cold water arrives, on every one of
-          // those rides, with and without the heat loss, at 1,058-1,060 psia (7.30 MPa), and 92 % of the water is left.
+          // those rides, with no heat loss and with twice the plant's, at 1,058-1,060 psia (7.30 MPa), and 92 % of the water is left.
           ['from 21 min', 'SUBCOOLING MARGIN stays near 0: the water still boils.', 'The leak is shut, but steam fills part of the loop.',
             { done: { p: 'subcooling_c', max: 0.28, hold: 60, after: 'stop', and: [{ p: 'block_valve_open', v: false }, { p: 'eccs_pumps_running', v: false }] }, hl: ['Subcooling Margin', 'Plant Pressure'] }],
-          // MEASURED, START 5 min after the block valve, blocks at 17 / 20 / 30 / 40 min: the level tile dips to 54 / 52 / 38 / 24 %, STOP
-          // (tile back at 100 %) 10.6 / 11.6 / 14.9 / 18.2 min after START; with the 17 kW trial loss 56 / 52 / 39 / 26 % and 10.5 / 11.5 /
-          // 14.8 / 18.0. Waiting to 47 min, as in 1977: 47 %, 12.5 min. No safety valve lift on any, the core covered throughout.
+          // MEASURED, START 5 min after the block valve, blocks at 17 / 20 / 25 min: the level dips to 55 / 52 / 45 %, STOP
+          // (tile back at 100 %) 10.6 / 11.6 / 13.3 min after START; at 40 min, 24 % and 18.3 with no heat loss, 26 % and 18.0 with twice the plant's. No safety valve lift on any, the core covered throughout.
           // `after: 'stop'` + `and` (critic round 1): `after` is any-of, so the block valve is an `and` term — a player who never
           // pressed STOP, or whose block valve is open, does not tick this row.
           ['~25 min', 'SUBCOOLING MARGIN still reads near 0, so press ECCS START.', 'Cold water condenses steam: level dips first. (1977: 47 min, as level fell.)',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Subcooling Margin'], due: false }],
-          // MEASURED 36:30-36:38, seeds 42 / 7 / 1 / 3. The margin term (10 degF, 5.6 degC) keeps a STOP pressed before the dip from ending
+          // MEASURED 36:35-36:38, seeds 42 / 7 (2026-12-23, #855). The margin term (10 degF, 5.6 degC) keeps a STOP pressed before the dip from ending
           // the list: level still reads near 100 % for the first seconds after START. At the real STOP the margin is 33 degF (18 degC).
           ['~37 min', 'After the dip, when PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.', 'The loop is full again. The core never uncovered.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: { p: 'subcooling_c', min: 5.6 } }, hl: ['ECCS — Stop'], due: false }]] }],
