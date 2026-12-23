@@ -183,7 +183,11 @@ if (r.status !== 0) {
 var CHAPTERS = fs.readdirSync(DIR).filter(function (f) { return /^\d\d_.+\.md$/.test(f); });
 function chapterFile(nn) {
   var hit = CHAPTERS.filter(function (f) { return f.indexOf(nn + '_') === 0; });
-  return hit.length === 1 ? path.join(DIR, hit[0]) : null;
+  if (hit.length === 1) return path.join(DIR, hit[0]);
+  // A chapter the rewrite retired is kept whole in Blueprint/manual_record/ (Blueprint/MANUAL_REWRITE.md).
+  var old = path.join(__dirname, '..', 'Blueprint', 'manual_record');
+  hit = fs.existsSync(old) ? fs.readdirSync(old).filter(function (f) { return f.indexOf(nn + '_') === 0; }) : [];
+  return hit.length === 1 ? path.join(old, hit[0]) : null;
 }
 function sectionPresent(text, sec) {
   var q = sec.replace(/\./g, '\\.');

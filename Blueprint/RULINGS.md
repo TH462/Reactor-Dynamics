@@ -92,6 +92,11 @@ and a quote.
 
 ## Design criteria, curriculum and the premise
 
+- **The operator manual leaves out most deviations from the reference plant, and keeps one short page on how this
+  plant differs from a real one.** *(OWNER, 2026-12-23: "We should discuss the content of the manual. I don't think it
+  needs to include every deviation from the reference plant for example.")* *(OWNER RULING, 2026-12-23: "Keep it.")*, given
+  to the question whether to keep that page, about ten lines. The rewrite's outline and rules: `Blueprint/MANUAL_REWRITE.md`.
+- **The pressurizer sample sets the tone and length of the new manual.** *(OWNER RULING, 2026-12-23: "Looks ok.")*
 - **Authentic but accessible: the plant is its own simple teaching design; Ginna is a starting
   point.** *(OWNER DIRECTIVE, 2026-12-14: "My goal is "Authentic but accessible"")* *(OWNER
   DIRECTIVE, 2026-12-14: "Ginna is really just a starting point. My plant is its own design meant to
