@@ -454,7 +454,7 @@
       'head for pressurizer spray. Stopped, the plant falls back to natural circulation: flow drops, ' +
       'ΔT widens, and spray stops working. At power a loss of flow is an immediate trip condition. ' +
       'White bubbles in the wheel mean the water at its inlet is close to boiling (cavitation): a few at first, more as it gets worse. A pump full of steam shows none, but it still shakes. The casing shows how much of the coolant in it is steam: ' +
-      'pale pockets among the green while water flows, steam above a flat water surface when it hardly does.', CI, '8.1'),
+      'pale pockets among the water while it flows, steam above a flat water surface when it hardly does.', CI, '8.1'),
     imrsjyqoq6t: e('RCP Control',
       'Start and stop the reactor coolant pump.',
       'ON starts the pump and clears an RCP trip failure; OFF secures it. Starting the RCPs is the ' +

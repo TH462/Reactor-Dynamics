@@ -183,7 +183,6 @@
       applied.f = f; applied.contents = st.contents; applied.temp = st.temp;
 
       var fl = st.contents ? K.phaseTempColor(st.contents, st.temp) : (K.FLUIDS[fluidKey] || K.FLUIDS.steam);
-      st.fl = fl;
       var open = f > 0.02;
 
       st.fl = fl; paintRun();
