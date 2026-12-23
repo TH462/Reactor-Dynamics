@@ -2141,7 +2141,7 @@
         // U-tubes + channel-head reservoirs carry primary coolant — color by leg temps
         thot: IN(s).thot, feedC: fwTemp(s), tcold: IN(s).tcold, showFlow: true, glow: true,
         // each side of the bundle and its bowl show the steam fraction of the leg pipe bolted to it
-        hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold };
+        hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold, strat: loopFill(s).strat };
     },
     pressurizer: function (s) {
       var c = CS(s);

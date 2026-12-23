@@ -814,7 +814,7 @@
   // of v and strat: no thresholds, so nothing can flip.
   // ---------------------------------------------------------------------------
   /* WHAT EACH THING LOOKS LIKE IS PICKED HERE AND NOWHERE ELSE. Each entry pushes its rows of marks; swap one to change the look. */
-  var LOOK = { water: darkDash, mixture: bubblesThenSlugs, steam: wisps, settled: settle };
+  var LOOK = { water: darkDash, mixture: bubblesThenSlugs, steam: wisps, settled: settle, pool: scattered };
   /* the main steam header and the turbine's lines are short, 40 to 90 px of pipe: their wisps are drawn stronger. By system, so a
    * pipe, its tees and its valves cannot differ. */
   var STRONG = { steam: 1, msl: 1, turbine: 1 };
@@ -865,9 +865,32 @@
   }
   var SLUGS = [0.32, 0.38, 0.3];   // the three slugs' shares of a repeat
 
+  /* a WIDE body of coolant, not a pipe (the steam generator's bowl): loose bubbles of mixed sizes, spread so that no line of them
+   * reads as a dotted line; more and larger as the steam share rises, and gone where the bore itself has turned to steam */
+  var POOL = [[-0.42, 12, 1], [-0.3, 71, 0.7], [-0.2, 38, 1.15], [-0.07, 88, 0.8], [0.03, 20, 0.95], [0.14, 59, 1.2], [0.25, 5, 0.75], [0.33, 79, 1.05], [0.44, 43, 0.85]];
+  function scattered(out, d, v) {
+    var gone = 1 - ss(0.76, 0.9, v), g = 0.045 + 0.13 * ss(0, 0.6, v);
+    POOL.forEach(function (q, i) {
+      var late = 0.02 * ((i * 4 + 2) % 9), c = [[q[1], 0]];
+      if (i % 2) c.push([(q[1] + 52) % 100, 0]);
+      out.push(row(q[0] * d, d * g * q[2], 100, c, BUBBLE, 0.95 * ss(late, late + 0.05, v) * gone));
+    });
+  }
+
+  /* SETTLED COOLANT IN A HOLLOW THAT IS NOT A PIPE (a pump's casing, the bowl and the tubes of a steam generator): the two colours
+   * of a settled pipe, and how opaque each lies over the mixture (aw water, as steam) as the flow dies. settle() draws the pipes
+   * with the same steam colour, so the layers meet in one tone. `body`: a small part drawn in one colour. */
+  function layerRGB(sg, v) { return mix3(sg, WHITE, 0.5 - 0.35 * ss(0.75, 0.97, v)); }
+  function settledAt(tempC, v, strat) {
+    v = clamp01(v || 0);
+    var e = v > 0 ? ss(0.05, 0.75, clamp01(strat || 0)) : 0, aw = e * (1 - ss(0.96, 1, v)), w = waterRGB(tempC);
+    var b = v > 0 ? mix3(w, steamRGB(STEAM_LEG_C), steamShare(v)) : w;
+    return { water: toHex(w), steam: toHex(layerRGB(steamRGB(STEAM_LEG_C), v)), aw: aw, as: e * ss(0, 0.03, v), body: toHex(mix3(b, w, aw)) };
+  }
+
   // the rows of a level stretch as it settles: k 0 = mixed as given, 1 = a layer of steam over a layer of water
   function settle(list, d, v, k, flip, w, sg) {
-    var h = Math.max(0.6, v * d), out = [], lay = mix3(sg, WHITE, 0.5 - 0.35 * ss(0.75, 0.97, v)), e = ss(0, 1, k), few = ss(0, 0.06, v);
+    var h = Math.max(0.6, v * d), out = [], lay = layerRGB(sg, v), e = ss(0, 1, k), few = ss(0, 0.06, v);
     out.push(row(d / 2 - (d - h) / 2, Math.max(0.1, d - h), 100, [[50, 99.98]], w, e * (1 - ss(0.96, 1, v))));   // the water's own colour back under it
     out[0].cap = 'butt';
     list.forEach(function (rw) {
@@ -922,9 +945,12 @@
     D.key = key;
     if (gk !== D.gk) { D.gk = gk; D.pts = gk.trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); }); }
     var w = waterRGB(s.temp), sg = steamRGB(steamy ? s.temp : STEAM_LEG_C), list = [];
+    if (s.pool) { if (mixed) LOOK.pool(list, d, v); }
+    else {
     if (mixed && !s.noDash) LOOK.water(list, d, w, 1 - ss(0.04, 0.45, v));
     if (mixed) LOOK.mixture(list, d, v, w);
     LOOK.steam(list, d, sg, steamy ? 1 : ss(0.86, 1, v), strong);
+    }
     var n = 0;
     function draw(rw, pts, at, side) {
       var L = D.rows[n]; if (!L) L = D.rows[n] = { el: svgEl('polyline', D.g) }; n++;
@@ -1002,7 +1028,7 @@
     if (s.speed > 0) setFlowSpeed(el, s.speed, s.rev, s.sys);
     el.style.animationPlayState = s.moving ? 'running' : 'paused';
     el.style.opacity = s.moving ? 0.92 : s.still;
-    dress(el, noDash ? { phase: s.phase, temp: s.temp, v: s.v, strat: s.strat, moving: s.moving, noDash: true } : s);
+    dress(el, noDash ? { phase: s.phase, temp: s.temp, v: s.v, strat: s.strat, moving: s.moving, noDash: true, pool: s.pool } : s);
   }
   /* A STEAM FRACTION THAT JUMPS IS DRAWN OVER A FEW PAINTS (at 3600x one update carries six plant minutes). One step per
    * update: small moves pass straight through; a jump closes 40 % of the gap, at most a fifth of the range. `now` = no easing:
@@ -1132,6 +1158,6 @@
 
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode === 'paint') flowTick(true); }
-  window.StdPipe = { dress: dress, fluidAt: fluidAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, flowMode: function () { return flowMode; },
+  window.StdPipe = { dress: dress, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, flowMode: function () { return flowMode; },
     _forcePaintLock: function () { flowMode = 'paint'; }, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();
