@@ -3685,6 +3685,7 @@
       var shown = Math.abs(ratio - 1) <= 0.02 ? req
         : (_shownRate && _shownReq === req && Math.abs(ach / _shownRate - 1) <= 0.03 ? _shownRate : ach);
       _shownRate = shown; _shownReq = req;
+      if (shown > req) shown = req;   // never faster than the speed set: the tab says the same number
       _badgeRate = shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown);
       text = 'actual ' + _badgeRate.toLocaleString() + '×';
     }
@@ -6215,6 +6216,9 @@
    * player watching SOURCE RANGE sit on 7.0e2 saw a dark row and no reason. This prints the count
    * the runtime is keeping (`prog`, InstructorLayer.holdProgress: plant-seconds off the grader's own
    * bag) and says so when it starts again. Unmet rows only; a met row has nothing left to count. */
+  function cklRecapHtml(t) {
+    return t ? '<div class="ckl-complete"><div class="m-note' + (t.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(t) + '</div></div>' : '';
+  }
   /* A ROW'S ACTION LINE. `ask_1m` (pwr_startup 10a, layman chain pass 2 S-3, 2026-10-15) is the ask with the
    * 1/M stop written in as a number: drawn when the runtime has a prediction for the row (`pred_1m`, never
    * re-derived here), with {stop} = prediction minus the row's `reach_1m` margin rounded down and {pred} = the
@@ -6555,6 +6559,10 @@
     if (ck.complete) h += ck.outcome_verified === false
       ? '<div class="ckl-complete-head ckl-complete-warn">⚠ Walkthrough complete, but the board does not match this leg\'s expected finish. Read the board.</div>'
       : '<div class="ckl-complete-head">✓ Walkthrough complete</div>';
+    /* THE CLOSING MESSAGE FOLLOWS THE HEAD LINE, above the kept last step (layman 2026-12-22: it was under the fold on all six legs). A leg
+     * with `ideas` keeps its list and recap below the step: they are too long to go over it. */
+    var recapTop = !!(ck.complete && ck.outcome_verified !== false && !(pr.ideas && pr.ideas.length));
+    if (recapTop) h += cklRecapHtml(cklRouteField(pr, ck, 'outcome'));
     for (var i = 0; i < pr.steps.length; i++) {
       var st = pr.steps[i];
       var done = !!(ck.steps_done && ck.steps_done[i]);
@@ -7114,7 +7122,7 @@
       var outTxt = cklRouteField(pr, ck, 'outcome');   // the recap of the route this run took (#670)
       /* the recap; titled by `.ckl-complete-head` above the kept step (#825 S-3). On a failed guard the recap's claim is
        * withheld here and the warning is the head line's (critic L-4). */
-      if (outTxt && outcomeOk) h += '<div class="ckl-complete"><div class="m-note' + (outTxt.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(outTxt) + '</div></div>';   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
+      if (outcomeOk && !recapTop) h += cklRecapHtml(outTxt);   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
       /* the scroll cue for the recap itself: the one on the kept step's pinned row scrolls away with the step (layman pass 2026-12-10, S-7) */
       h += rateHtml(ck.procedure_id, 'walkthrough', legName(ui.engineKey, pr) || pr.title || ck.procedure_id);   // "Was this clear?" (2026-12-15)
       h += '<div class="ckl-end-cue" aria-hidden="true">▾ scroll for more</div>';
@@ -10674,7 +10682,8 @@
   }
   /* The speed, as it is: the number the badge beside the speed buttons last wrote, so the page never gives two (2026-12-22). */
   function warpRateText(rate) {
-    return _shownReq === rate && _badgeRate !== rate ? 'Running at ' + _badgeRate.toLocaleString() + '× (' + rate + '× asked)' : rate + '×';
+    /* a clock a little ABOVE the request is the measurement's own scatter: "6× (5× asked)" read as a fault (layman 2026-12-22) */
+    return _shownReq === rate && _badgeRate < rate ? 'Running at ' + _badgeRate.toLocaleString() + '× (' + rate + '× asked)' : rate + '×';
   }
   function syncWarpFrame(snap) {
     if (!service || !$('warpTab')) return;
@@ -12301,6 +12310,9 @@
        * drop to 1× does NOT, because it goes straight to `cmd()`: a resume is not the player
        * choosing a rate. */
       cklAuto.over = cklAutoKey(latest);
+      /* ...and the latch goes with it (layman 2026-12-22, cooldown 1). A speed pressed during the "Speeding up to" warning left the latch on
+       * the step's 1× key; the met step asks for that same key, read as already done, and the clock stayed at 600×. */
+      cklAuto.key = null;
       cmd({ action: 'set_speed', value: +b.getAttribute('data-speed') });
     });
     $('warpStay').addEventListener('click', function () {

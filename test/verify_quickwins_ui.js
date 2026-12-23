@@ -12,7 +12,7 @@
  *   QW4  PAUSED veil: a plainly stopped clock (Escape out of the Quick tour, the player's pause) puts a
  *        big PAUSED over the board whose Resume button plays; none under a dialog, the tour, or a
  *        walkthrough hold; clicks pass through everywhere else.
- *   QW5  Board temperature units read `°F` (degree sign), as the chart and manual do. (The on/off selector
+ *   QW5  Board temperature units read `ï¿½F` (degree sign), as the chart and manual do. (The on/off selector
  *        vocabulary half of QW5 is NOT done -- see the commit message.)
  *   QW6  The number boxes' step arrows keep their look but get a 24 screen-px hit zone.
  *   QW7  The opener's Show me button acknowledges the press at once ("Doing it..."), step still runs.
@@ -185,7 +185,7 @@ function ck(name, ok, detail) {
         function look(t) { if (!t) return ''; var c = getComputedStyle(t); return c.borderTopColor + '|' + c.color + '|' + getComputedStyle(t.querySelector('.label')).fontWeight; }
         function bar(t) { return getComputedStyle(t.querySelector('.bar')).backgroundColor; }
         var by = {}; ts.forEach(function (t) { by[t.className.replace(/alarm-tile|unack|\s/g, '')] = bar(t); });
-        return { bad: ts.filter(function (t) { return !/^\d\d:\d\d:\d\d\S/.test(t.textContent) || /unacknowledged|caution|warning|critical ·|ACK/.test(t.textContent); }).map(function (t) { return t.textContent; }),
+        return { bad: ts.filter(function (t) { return !/^\d\d:\d\d:\d\d\S/.test(t.textContent) || /unacknowledged|caution|warning|critical ï¿½|ACK/.test(t.textContent); }).map(function (t) { return t.textContent; }),
                  hints: ts.filter(function (t) { return !/(critical|warning|caution|status).* alarm \(/.test(t.getAttribute('data-scanner-hint')); }).length,
                  same: !u || !k || look(u) === look(k), bars: Object.keys(by).map(function (b) { return by[b]; }), id: (u || k).getAttribute('data-ack'), n: ts.length };
       });
@@ -520,7 +520,7 @@ function ck(name, ok, detail) {
       var lr = log ? log.getBoundingClientRect() : null, kr = k ? k.getBoundingClientRect() : null, rr = rw ? rw.getBoundingClientRect() : null;
       var hd = run.querySelector('.ckl-complete-head'), hr = hd ? hd.getBoundingClientRect() : null;   // the completion line (#825 layman S-3)
       function inside(r) { return !!(r && lr && r.width > 0 && r.height > 0 && r.top >= lr.top - 1 && r.bottom <= lr.bottom + 1); }
-      return { kept: !!k, banner: !!run.querySelector('.ckl-complete'), rewind: !!rw,
+      return { kept: !!k, banner: !!run.querySelector('.ckl-complete'), recapInView: (function (b) { return inside(b && b.getBoundingClientRect()); })(run.querySelector('.ckl-complete')), ideas: !!run.querySelector('.ckl-ideas'), rewind: !!rw,
                headLine: hd ? hd.textContent : null, headLineInView: inside(hr),
                wait: !!(k && k.querySelector('.ckl-wait')),
                ticked: k ? k.querySelectorAll('.ckl-crit.ckl-crit-met').length : 0,
@@ -542,6 +542,8 @@ function ck(name, ok, detail) {
        * (title top 516 / 472 px into a 467 px log) and sat on the floor at 1600x1000 on the layman's route. The completion line now sits
        * above the kept step and the kept step's Rewind row is pinned to the log floor, so all three are in view on every leg. */
       ck('QW8 ' + tag + ': the "Walkthrough complete" line, the kept step head and its Rewind are all inside the log viewport', fin.headLineInView && /Walkthrough complete/.test(fin.headLine || '') && fin.keptHeadInView && fin.rewindInView, JSON.stringify(fin));
+      /* layman 2026-12-22: the closing message was under the fold on every leg; a leg with a key-ideas list keeps it below (too long to go over the step) */
+      if (!fin.ideas) ck('QW8 ' + tag + ': the closing message is in view without scrolling', fin.recapInView, JSON.stringify(fin));
       ck('QW8 ' + tag + ': every row drawn met, no wait advice', fin.unticked === 0 && !fin.wait, JSON.stringify(fin));
     }
   }

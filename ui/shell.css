@@ -3276,8 +3276,10 @@ select.num-input { width: auto; }
      it, pulls the window back toward the right edge when there is not, and never lets it
      leave the viewport at all — 340px at 1500px and 1920px wide, 20px at 400px, 12px at
      300px. One rule rather than a breakpoint, because a breakpoint is a claim about which
-     widths are narrow and this is arithmetic that holds at all of them. */
-  right: max(12px, min(340px, calc(100vw - 380px)));
+     widths are narrow and this is arithmetic that holds at all of them.
+     340 -> 384 (layman 2026-12-22): the side panel is 360px wide with an 8px margin, so at 340 the window lay over its
+     pause button and the first 27px of the walkthrough text. */
+  right: max(12px, min(384px, calc(100vw - 380px)));
   width: min(356px, calc(100vw - 24px));
   background: var(--bg-elevated); border: 1px solid var(--border);
   border-radius: 8px; box-shadow: 0 12px 48px rgba(0,0,0,0.6);
