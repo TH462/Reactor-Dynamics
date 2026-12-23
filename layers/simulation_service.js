@@ -1236,7 +1236,7 @@
     return out;
   };
   /* `{action:'rewind_to_step', step:N}` (WATCHDOG_SPEC §6): N is the number the card prints (1-based). Restores the NEWEST
-   * checkpoint of this procedure laid at the start of step N, exactly (`_rewind(..., exact)`, the path ⏪ Rewind step takes).
+   * checkpoint of this procedure laid at the start of step N, exactly (`_rewind(..., exact)`, the path Rewind step takes).
    * Null when it has aged off the ring. */
   SimulationService.prototype.checklistRewindTo = function (stepNum) {
     var ck = this.instructor && this.instructor.checklist;

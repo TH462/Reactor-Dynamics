@@ -1383,7 +1383,7 @@
   function scramNoticeMsg(toStep) {
     var L = SCRAM_NOTICE_LEAD;
     return toStep > 0
-      ? { learning: L.learning + 'press ⏪ Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
+      ? { learning: L.learning + 'press Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
           industry: L.industry + 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.' }
       : { learning: L.learning + 'press ← All walkthroughs to leave this one and start it again from the beginning.',
           industry: L.industry + 'No pre-trip checkpoint is available; exit the procedure.' };
@@ -1884,7 +1884,7 @@
    * requests the step-boundary checkpoint and M5 services that request in
    * `_serviceInstructorRequests` — AFTER `instructor.step()` in the same `_assembleWithInstructor`
    * call (measured at #660: the ring goes 3 → 4 with no tick in between). So an injection fired on
-   * the entry tick lands INSIDE the checkpoint that Rewind restores, and "⏪ Rewind step" would
+   * the entry tick lands INSIDE the checkpoint that Rewind restores, and "Rewind step" would
    * hand the player back a plant that is already broken with the fired-set saying it had already
    * happened. One broadcast later (0.1 s of plant time) the checkpoint is on the ring holding the
    * clean plant, and a rewind genuinely un-does the failure. MEASURED BY INJECTION: firing on the
@@ -3286,7 +3286,7 @@
   function strandTimes(n) { return n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times'; }
   function strandNoticeMsg(spec, presses) {
     var to = spec.rewind_to;
-    var rl = presses > 0 ? 'Press ⏪ Rewind step ' + strandTimes(presses) + ' to go back to the start of step ' + to + '.'
+    var rl = presses > 0 ? 'Press Rewind step ' + strandTimes(presses) + ' to go back to the start of step ' + to + '.'
                          : 'Rewind cannot reach step ' + to + ' from here: press ← All walkthroughs and start this walkthrough again.';
     var ri = presses > 0 ? 'Rewind ' + presses + ' checkpoint' + (presses > 1 ? 's' : '') + ' to the start of step ' + to + '.'
                          : 'No checkpoint at step ' + to + '; exit and restart the procedure.';
@@ -3329,7 +3329,7 @@
   };
   function strandCarryMsg(spec, left) {
     var more = left === 1 ? 'once more' : strandTimes(left) + ' more';
-    return { learning: 'Press ⏪ Rewind step ' + more + ' to go back to the start of step ' + spec.rewind_to + '.',
+    return { learning: 'Press Rewind step ' + more + ' to go back to the start of step ' + spec.rewind_to + '.',
              industry: 'Rewind ' + left + ' more checkpoint' + (left > 1 ? 's' : '') + ' to the start of step ' + spec.rewind_to + '.' };
   }
   InstructorLayer.strandCarryMsg = strandCarryMsg;
