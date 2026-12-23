@@ -1272,7 +1272,7 @@
     var items = (doc.items || []).slice();
     var extra = (RD.PwrBoardDriver && RD.PwrBoardDriver.extraItems) ? RD.PwrBoardDriver.extraItems() : [];
     items = items.concat(extra || []);
-    var boxes = items.filter(function (i) { return i.kind === 'box'; });
+    var boxes = items.filter(function (i) { return i.kind === 'box' || i.machine; });   // a machine carries its captions as a card did
     items.forEach(function (it) { itemById[it.id] = it; });
     items.forEach(function (it) {
       var cx = it.left + (it.width || 0) / 2, cy = it.top + (it.height || 0) / 2;

@@ -643,6 +643,11 @@ before you dose.
   drawn is the pipe's own amount; the water level in the tubes is a drawing choice, because the simulator
   works out no level there. The 15 % and 5 % are a drawing choice, not a measured flow limit. The steam
   lines always show thin streaks, and a line with no flow stands still.
+- **The water's path through the reactor is drawn as four streams** (2026-12-23). A faint band marks the
+  path and bright streaks run along it: in at the cold leg, down the space outside the core barrel, round
+  the bottom of the vessel, up between the fuel bundles and out at the hot leg. The streaks take the
+  water's own color, so they change as the core heats it. Their speed follows the loop flow. With the
+  coolant pump off they creep in natural circulation, and with no flow they stand still and fade.
 - Infer inventory from PZR level + CVCS + subcooling when overlay off.  
 
 ---
@@ -778,6 +783,10 @@ heat that is a very small number.
 
 ## 10.0 Auxiliary Feedwater (AFW) — Emergency Cooling card
 
+**On the diagram** the two aux feed pumps stand under the AFW valve, the motor-driven one on the left and
+the turbine-driven one on the right. Each wheel turns when that pump's shaft turns, so in a station blackout
+only the turbine-driven pump moves. The small panel under them reads **FLOW** and **DISCG**.
+
 **Tab:** AFW  
 **Highlight id:** `emergency-cooling`
 
@@ -851,7 +860,15 @@ injection again until the reactor trip is reset** (P-4 clears): not low pressure
 containment pressure. Until then only **On** restarts it, and the board says so: **MODE** reads **BLOCKED** and the **AUTO** button reads **RESET TRIP** in yellow (Learning: **NO AUTO**, **RESET SCRAM**). **STOP** after the reset leaves the switch in **MAN**, so even after the trip is reset a signal will not start the pumps until you press **AUTO**. Aux feed cannot be secured underneath a standing
 injection at all (§10), because the SI signal is itself an aux feed start.
 
+**On the diagram** the tank under the ECCS pump is the refueling water storage tank (RWST), which the ECCS
+pump draws from; **INJ FLOW**, **DISCG** and **MODE** read on it. The tank beside it is the volume control
+tank: letdown runs into it and the charging pump draws from it, and it carries the **CHARGING**, **LETDOWN**
+and **SEAL INJ** readings. Neither shows a level, because the simulator keeps no level for them.
+
 ### 11.1 Accumulators (passive)
+
+- **The drawing** is one tank of water under nitrogen, two thirds full at 100 %. Its water level follows the
+  fill percentage beside it.
 
 - Embedded panel — status + flow when discharging.  
 - **Passive discharge:** the check valve opens automatically when primary (cold-leg) pressure falls

@@ -97,6 +97,10 @@ visible at once, which is the point of a single-stage board.
 
 Drag the grey bar at the diagram's right or bottom edge to resize it; double-click the bar to reset.
 
+The equipment stands on the mimic as machines, with its readings on it or on a small panel beside it: the
+condensate polisher (two resin vessels), the two aux feed pumps, the accumulator, the refueling water tank
+(ECCS), the volume control tank and the pressurizer relief tank.
+
 PORV, block valve, RCPs, MSIV and the safety valves live **on the mimic itself** rather than
 on a card — click the component. `03_CONTROLS_AND_INDICATIONS.md` is the per-control reference.
 
