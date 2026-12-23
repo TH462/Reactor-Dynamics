@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-a (lane/phys: pressurizer steps and energy; #801, #857, #855, #865, #853, #970)
+
+- **#801 does not happen any more, MEASURED engine-direct** (20 cm² cold-leg break, 1200 s, inventory down to 1.8-2.2 %, the filed ride): worst step 6.5 psi (0.045 MPa) at 0.02 s, 12.0 at 0.01, 15.6 at 0.04; filed 235. Three starting ulps per 0.02 s agree. The #929 solver cured it.
+- **The steam line break's one-step drop was the pressurizer's last steam.** 14 % break from full power: 475.8 to 391.6 psia (3.28 to 2.70 MPa) in 0.02 s at 994 s; up to 134 psi (0.92 MPa) at 50 %. Two causes: the last 0.5 kg merged into water too cold to carry it, and steam merged with no water under it lost its superheat. Worst now 17 psi and it halves with the step. **Trap: the old jump was the same at 0.005 and 0.05 s**, so a step sweep reads it as physics; what named it was that it landed on the 0.5 kg floor every time.
+- **#857 and two more leaks of the same kind.** Spray duty (68.7 MJ in 60 s at full spray), the vessel's metal (12.5 MJ in a 1 h cooldown), and outsurge water colder than the hot leg (51 to 135 MJ MADE on loss-of-coolant rides). Seven rides now close to 0.03 MJ. **Trap: a ledger in enthalpy needed a 250 MJ band and could not see any of them; in internal energy, with the metal, 2 MJ is generous.**
+- **#855 and #865 are built on the held lane/pzr.** Trial-merged and re-measured: hot plants hold within 3 psi (0.02 MPa) of setpoint for 1 h (12-15 psi high without it). Full power, heaters failed: -50 psi (0.34 MPa) in 1 h, not the -137 its first commit states: a later commit takes the loss from the ~1 kg bottom layer, so 40.5 of 59.9 MJ came back through the surge line.
+
 ## Session log — 2026-12-22-develop-g (lane/words, #969: the ten walkthroughs in plain language)
 
 - **419 lines reworded, no number changed.** A script compared the figures in every line before and after; the ones added repeat a figure the same step already carried. Rules and approved pairs: `CHECKLIST_WRITING_GUIDE.md` §5 W8.
