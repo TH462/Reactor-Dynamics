@@ -4,73 +4,153 @@
  *   B  SILENCE: the six main walkthroughs, typical player of run_walkthrough_routes, every rule listening. Any message is a failure:
  *      a rule that speaks on a correct run is a defect. Seeds 42 and 7.
  *   C  MISTAKES: the same player, one scripted slip. While the slip stands nobody acts, so the plant runs on; the rule must speak
- *      within `within_s` of the slip (or of `ref`, the instant the plant first meets the rule's own condition); then its sentences
- *      are followed literally (`press`), and nothing else is done; the message must clear by itself; and the walkthrough must then
- *      run to its end with no reactor trip.
+ *      within `within_s` of the slip (or of `ref`, the instant the plant first meets the rule's own condition). Then `press` is followed
+ *      literally and nothing else is touched: no other player is at the board. When the message goes away the plant is left ALONE for
+ *      `idle_min` plant-minutes (15): the message must not return, the reactor must not trip, and `good` (the state the advice promises,
+ *      written here and not taken from the rule) must hold. Only then does the routes player take over, and the walkthrough must finish.
+ *      idle_to: the idle ends sooner, at the reading where the card's own next line is due (main feed to AUTO at 60 %: past it nobody is to wait).
+ *      gauge: a failed gauge, not a slip: the rule must stop giving orders (say so, or stay silent) and following it must not trip the plant.
+ *      follow_on: while the routes player finishes, it also does what a later message says (the routes player cannot read one).
+ *   E  the sentence and the command say the same thing: every order in `next` is parsed and compared with `press`.
  *   D  the checks above bite: a broken rule or evaluator must turn them red.
  *
  * Layer: full stack (service + engine + control + instructor), no browser. B, C and D run run_walkthrough_routes.js --job with
  * WR_TAP pointing at this file. NOT COVERED: the screen, the wording, and any mistake not listed in CASES.
- *   node test/run_instructor_rules.js [--case=<id>] [--jobs=N]   (--case: filtered, forced non-zero)
+ *   node test/run_instructor_rules.js [--case=<id>,...] [--part=C] [--seed=N] [--jobs=N]   (--case: filtered, forced non-zero)
  *   IR_CONTROL=1: nobody follows the advice (a measurement: does the message clear by itself?); IR_V=1: readings and sentences */
 'use strict';
 var path = require('path'), cp = require('child_process');
 var ROOT = path.join(__dirname, '..');
 /* at: walkthrough step (1-based); when: extra test on the readings; wait_step: ride on until this step; slip: commands (or a function) */
+var ROD = function (n, sp) { return { action: 'rod_nudge', group_id: 'control', steps: n, speed: sp || 'normal' }; };
+var SPRAY = function (n) { return n ? { action: 'set_spray', open: true, pct: n } : { action: 'set_spray', open: false }; };
+var FAIL = function (id, mode, value) { return { action: 'set_instrument_failure', instrument_id: id, mode: mode, value: value }; };
+function g(r, op, v) { return { r: r, op: op, v: v }; }
 var CASES = [
-  { rule: 'heatup.scram_latched', leg: 'pwr_heatup', at: 2, slip: [{ action: 'scram' }], within_s: 60 },
-  { rule: 'heatup.heaters_early', leg: 'pwr_heatup', at: 8, slip: [{ action: 'set_heater', auto: true }], within_s: 60 },
-  { rule: 'heatup.heater_not_auto', leg: 'pwr_heatup', at: 10, slip: [{ action: 'set_heater', power_pct: 0 }], within_s: 120 },
-  { rule: 'heatup.boiling', leg: 'pwr_heatup', at: 8, slip: [], cond: { r: 'TAVG', v: 325 }, ignore: ['heatup.heater_not_auto'], within_s: 90, ref: true },
-  { rule: 'heatup.tanks_locked_out', leg: 'pwr_heatup', at: 10, slip: [{ action: 'close_accumulator_valve' }], within_s: 60, ref: true },
-  { rule: 'heatup.tanks_emptying', leg: 'pwr_heatup', at: 8, slip: [{ action: 'open_accumulator_valve' }], within_s: 60 },
-  { rule: 'heatup.control_rods_out', leg: 'pwr_heatup', at: 14, slip: [{ action: 'rod_nudge', group_id: 'control', steps: 60, speed: 'normal' }], within_s: 60 },
-  { rule: 'heatup.boron_low', leg: 'pwr_heatup', at: 4, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 600 }], within_s: 60 },
-  { rule: 'startup.count_too_high', leg: 'pwr_startup', at: 8, slip: [{ action: 'rod_nudge', group_id: 'control', steps: 27, speed: 'slow' }], within_s: 60, ref: true },
-  { rule: 'startup.source_trip_not_blocked', leg: 'pwr_startup', at: 9, slip: [{ action: 'rod_nudge', group_id: 'control', steps: 8, speed: 'slow' }], within_s: 60, ref: true },
-  { rule: 'startup.power_settled_low', leg: 'pwr_startup', at: 11, slip: [{ action: 'rod_nudge', group_id: 'control', steps: -25, speed: 'fast' }], within_s: 180, ref: true },
-  { rule: 'startup.feed_too_late', leg: 'pwr_startup', at: 13, slip: [], within_s: 90, ref: true },
-  { rule: 'startup.feed_not_enough', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 3 }], within_s: 600, ref: 'level_flat' },
-  { rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 5 }, { action: 'rod_nudge', group_id: 'control', steps: 12, speed: 'slow' }], within_s: 60, ref: true },
-  { rule: 'startup.block_did_not_hold', leg: 'pwr_startup', at: 16, slip: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }], within_s: 180, ref: true },
-  { rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }], within_s: 60 },
-  { rule: 'raise.rate_too_fast', leg: 'pwr_raise_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60 },
-  { rule: 'raise.letdown_isolated', leg: 'pwr_raise_power', at: 5, slip: [{ action: 'set_letdown', open: false }], within_s: 60 },
-  { rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 8, slip: [{ action: 'rod_nudge', group_id: 'control', steps: 25, speed: 'normal' }], within_s: 60, ref: true },
-  { rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60 },
-  { rule: 'lower.rate_too_fast_low_load', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }], within_s: 60 },
-  { rule: 'lower.dump_armed', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 50 }], after_slip: { wait_s: 60, slip: [{ action: 'set_load_rate', mwe_per_min: 5 }] }, ignore: ['lower.rate_too_fast'], within_s: 120, ref: true },
-  { rule: 'lower.load_too_low', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_target', mwe: 15 }], within_s: 60 },
-  { rule: 'lower.too_cold_3', leg: 'pwr_lower_power', at: 3, row: 0, slip: [{ action: 'rod_nudge', group_id: 'control', steps: -30, speed: 'normal' }], within_s: 60, ref: true, advance: true },
-  { rule: 'lower.too_cold_4', leg: 'pwr_lower_power', at: 4, row: 0, slip: [{ action: 'rod_nudge', group_id: 'control', steps: -30, speed: 'normal' }], within_s: 90, ref: true, advance: true },
-  { rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }, { action: 'rod_nudge', group_id: 'control', steps: 10, speed: 'normal' }], ignore: ['lower.rate_too_fast_low_load'], within_s: 60, ref: true },
-  { rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [{ action: 'rod_nudge', group_id: 'control', steps: -25, speed: 'fast' }], within_s: 180, ref: true },
-  { rule: 'cooldown.cooling_before_boron', leg: 'pwr_cooldown', at: 1, slip: [{ action: 'set_steam_dump_setpoint', mpa: 0.8274 }], within_s: 60 },
-  { rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_heater', auto: true }], within_s: 120 },
-  { rule: 'cooldown.close_the_tanks', leg: 'pwr_cooldown', at: 7, slip: [], within_s: 60, ref: true },
-  { rule: 'cooldown.tanks_emptying', leg: 'pwr_cooldown', at: 7, slip: [], ignore: ['cooldown.close_the_tanks'], within_s: 60, ref: true },
-  { rule: 'cooldown.pressurizer_filling', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_letdown', open: false }, { action: 'set_spray', open: true, pct: 100 }], within_s: 60, ref: true },
-  { rule: 'cooldown.spray_shut_early', leg: 'pwr_cooldown', at: 11, slip: [{ action: 'set_spray', open: false }], within_s: 60 },
-  { rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 11, row: 1, slip: [], within_s: 60, ref: true },
-  { rule: 'cooldown.too_fast', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 40 }], within_s: 120, ref: true, clear_min: 25 },
-  { rule: 'cooldown.too_slow', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 2 }], within_s: 1200, ref: true }
+  { rule: 'heatup.scram_latched', leg: 'pwr_heatup', at: 2, slip: [{ action: 'scram' }], within_s: 60, good: [g('SHUTDOWN_ROD', '>', 614), g('SCRAMMED', '<', 1)] },
+  { rule: 'heatup.heaters_early', leg: 'pwr_heatup', at: 8, slip: [{ action: 'set_heater', auto: true }], within_s: 60, good: [g('PRESSURE', '<', 425)] },
+  { rule: 'heatup.heater_not_auto', leg: 'pwr_heatup', at: 10, slip: [{ action: 'set_heater', power_pct: 0 }], within_s: 120, good: [g('SUBCOOLING', '>', 20), g('PRESSURE', '>', 665)] },
+  { rule: 'heatup.boiling', leg: 'pwr_heatup', at: 8, slip: [], cond: { r: 'TAVG', v: 325 }, ignore: ['heatup.heater_not_auto'], within_s: 90, ref: true, good: [g('SUBCOOLING', '>', 20)] },
+  { rule: 'heatup.tanks_locked_out', leg: 'pwr_heatup', at: 10, slip: [{ action: 'close_accumulator_valve' }], within_s: 60, ref: true, good: [g('ACC_OPEN', '>', 0), g('PRESSURE', '>', 1500)], full: true },
+  { rule: 'heatup.tanks_shut_again', leg: 'pwr_heatup', at: 10, slip: [{ action: 'close_accumulator_valve' }], ignore: ['heatup.tanks_locked_out'], away: true, within_s: 60, ref: true, good: [g('ACC_OPEN', '>', 0)], full: true },
+  { id: 'shut_again_at_14', rule: 'heatup.tanks_shut_again', leg: 'pwr_heatup', at: 10, slip: [{ action: 'close_accumulator_valve' }], ignore: ['heatup.tanks_locked_out'], away: true, leave_until: 14, within_s: 60, ref: true, good: [g('ACC_OPEN', '>', 0)], full: true },
+  { rule: 'heatup.tanks_emptying', leg: 'pwr_heatup', at: 8, slip: [{ action: 'open_accumulator_valve' }], within_s: 60, good: [g('ACC_OPEN', '<', 1)], full: true },
+  { id: 'tanks_open_at_3', rule: 'heatup.tanks_emptying', leg: 'pwr_heatup', at: 3, slip: [{ action: 'open_accumulator_valve' }], within_s: 60, good: [g('ACC_OPEN', '<', 1)], full: true },
+  { id: 'tanks_heater_off_10', rule: 'heatup.tanks_emptying', leg: 'pwr_heatup', at: 10, slip: [{ action: 'set_heater', power_pct: 0 }], ignore: ['heatup.heater_not_auto'], within_s: 240, ref: true, good: [g('PRESSURE', '>', 700), g('HEATER_AUTO', '>', 0)], full: true },
+  { rule: 'heatup.control_rods_out', leg: 'pwr_heatup', at: 14, slip: [ROD(60)], within_s: 60, good: [g('ROD_POSITION', '<', 0.5)] },
+  { rule: 'heatup.boron_low', leg: 'pwr_heatup', at: 4, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 600 }], within_s: 60, good: [g('BORON_CHEM', '>', 925)] },
+  { rule: 'startup.count_too_high', leg: 'pwr_startup', at: 8, slip: [ROD(27, 'slow')], within_s: 60, ref: true, good: [g('SOURCE_RANGE', '<', 2.0e4)] },
+  { rule: 'startup.source_trip_not_blocked', leg: 'pwr_startup', at: 9, slip: [ROD(8, 'slow')], within_s: 60, ref: true, good: [g('SR_BLOCKED', '>', 0)] },
+  { rule: 'startup.power_settled_low', leg: 'pwr_startup', at: 11, slip: [ROD(-25, 'fast')], within_s: 180, ref: true, idle_min: 5, good: [g('INTER_RANGE', '>', 1.0e-8), g('STARTUP_RATE', '<', 0.6)] },
+  { rule: 'startup.feed_too_late', leg: 'pwr_startup', at: 13, slip: [], within_s: 90, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34)] },
+  { id: 'feed_late_then_40_rods', rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [], after_slip: { wait_s: 400, slip: [ROD(40)] }, within_s: 900, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 5.2)] },
+  { id: 'feed_trickle_then_40_rods', rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 1 }], after_slip: { wait_s: 700, slip: [ROD(40)] }, ignore: ['startup.feed_not_enough', 'startup.feed_too_late'], within_s: 900, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 5.2)] },
+  { id: 'feed_late_step_12', rule: 'startup.feed_too_late', leg: 'pwr_startup', at: 12, row: 2, slip: [], within_s: 90, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34)] },
+  { rule: 'startup.feed_not_enough', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 3 }], within_s: 600, ref: 'level_flat', idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 50)] },
+  { rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 5 }, ROD(12, 'slow')], within_s: 60, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('POWER', '<', 5.2), g('SG_LEVEL', '>', 34)] },
+  { rule: 'startup.block_did_not_hold', leg: 'pwr_startup', at: 16, slip: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }], within_s: 180, ref: true, good: [g('IR_BLOCKED', '>', 0)] },
+  { rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }, { action: 'set_load_target', mwe: 0 }], within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  { rule: 'raise.rate_too_fast', leg: 'pwr_raise_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60, good: [g('LOAD_RATE', '<', 5.01)] },
+  { rule: 'raise.letdown_isolated', leg: 'pwr_raise_power', at: 5, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
+  { rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 8, slip: [ROD(25)], within_s: 60, ref: true, good: [g('TAVG', '<', 588.5)] },
+  { id: 'too_hot_step_6', rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 6, row: 2, slip: [ROD(60)], within_s: 60, ref: true, good: [g('TAVG', '<', 588.5)] },
+  { rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60, good: [g('LOAD_RATE', '<', 5.01)] },
+  { id: 'rate_30_at_step_4', rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 45 }], within_s: 60, idle_min: 5, only: true, good: [g('LOAD_RATE', '<', 2.01)] },
+  { rule: 'lower.rate_too_fast_low_load', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }], within_s: 60, idle_min: 5, good: [g('LOAD_RATE', '<', 2.01)] },
+  { rule: 'lower.dump_armed', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 50 }], after_slip: { wait_s: 60, slip: [{ action: 'set_load_rate', mwe_per_min: 5 }] }, ignore: ['lower.rate_too_fast'], within_s: 120, ref: true, good: [g('DUMP_ARMED', '<', 1), g('DUMP', '<', 1)] },
+  { rule: 'lower.load_too_low', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_target', mwe: 15 }], within_s: 60, good: [g('LOAD_TYPED', '>', 74), g('LOAD_TYPED', '<', 76)] },
+  { rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }, ROD(10)], ignore: ['lower.rate_too_fast_low_load'], within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
+  { id: 'sg_pressure_step_5', rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 5, slip: [{ action: 'set_load_target', mwe: 15 }, ROD(20)], within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
+  { rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [ROD(-25, 'fast')], within_s: 180, ref: true, idle_min: 10, good: [g('TAVG', '>', 547), g('RATE_F_HR', '>', -30)] },
+  { id: 'still_cooling_40', rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [ROD(-40, 'fast')], within_s: 180, ref: true, idle_min: 10, good: [g('TAVG', '>', 547), g('RATE_F_HR', '>', -30)] },
+  { rule: 'cooldown.cooling_before_boron', leg: 'pwr_cooldown', at: 1, slip: [{ action: 'set_steam_dump_setpoint', mpa: 0.8274 }], within_s: 60, good: [g('DUMP_SETPOINT', '>', 1015), g('TAVG', '>', 535)] },
+  { rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_heater', auto: true }], within_s: 120, good: [g('HEATER_ON', '<', 1)] },
+  { id: 'after_a_scram', rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'scram' }, { action: 'set_heater', auto: true }], within_s: 120, scram_ok: true, no_finish: 'the routes player ends a leg at a trip', good: [g('HEATER_ON', '<', 1)] },
+  { rule: 'cooldown.close_the_tanks', leg: 'pwr_cooldown', at: 7, slip: [], within_s: 60, ref: true, good: [g('ACC_OPEN', '<', 1)], full: true },
+  { id: 'dawdle_step_6', rule: 'cooldown.close_the_tanks', leg: 'pwr_cooldown', at: 6, slip: [{ action: 'set_heater', power_pct: 0 }, SPRAY(50)], within_s: 60, ref: true, good: [g('ACC_OPEN', '<', 1)], full: true },
+  { rule: 'cooldown.tanks_emptying', leg: 'pwr_cooldown', at: 7, slip: [], ignore: ['cooldown.close_the_tanks'], within_s: 60, ref: true, good: [g('ACC_OPEN', '<', 1)], full: true },
+  { id: 'emptied_in_step_6', rule: 'cooldown.tanks_emptying', leg: 'pwr_cooldown', at: 6, slip: [{ action: 'set_heater', power_pct: 0 }, SPRAY(50)], ignore: ['cooldown.close_the_tanks'], within_s: 60, ref: true, full: true },
+  { id: 'overspray_step_8', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_letdown', open: false }, SPRAY(100)], within_s: 60, ref: true, good: [g('PZR_LEVEL', '<', 60), g('SUBCOOLING', '>', 40)] },
+  { rule: 'cooldown.spray_off_step_8', leg: 'pwr_cooldown', at: 8, slip: [SPRAY(0)], within_s: 90, ref: true, good: [g('PRESSURE', '<', 430)] },
+  { rule: 'cooldown.spray_shut_early', leg: 'pwr_cooldown', at: 11, row: 0, slip: [SPRAY(0)], within_s: 60, ref: true, good: [g('SUBCOOLING', '<', 60)] },
+  { rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 11, row: 1, slip: [], within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
+  { id: 'spray_too_long_no_hx', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 11, slip: [], within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
+  { id: 'spray_too_long_step_9', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 9, slip: [], within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
+  { rule: 'cooldown.too_fast', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 40 }], within_s: 120, ref: true, good: [g('RATE_F_HR', '>', -100)] },
+  { id: 'hx_100_step_9', follow_on: true, rule: 'cooldown.too_fast', leg: 'pwr_cooldown', at: 9, slip: [{ action: 'set_rhr', active: true }], within_s: 120, ref: true, good: [g('RATE_F_HR', '>', -100), g('HX_SPLIT', '<', 9)] },
+  { rule: 'cooldown.too_slow', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 2 }], within_s: 1200, ref: true, good: [g('RATE_F_HR', '>', -100), g('RATE_F_HR', '<', -35)] },
+  /* a failed gauge. `undo` repairs it at the end, and the walkthrough must then finish */
+  { rule: 'raise.temperature_disagrees', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'stuck', 310)], within_s: 120, gauge: 25, only: true, undo: 'tavg' },
+  { id: 'tavg_stuck_full_power', rule: 'raise.temperature_disagrees', leg: 'pwr_raise_power', at: 9, slip: [FAIL('tavg', 'stuck', 309.6)], within_s: 120, gauge: 60, only: true, undo: 'tavg' },
+  { id: 'tavg_dead', rule: 'raise.temperature_disagrees', leg: 'pwr_raise_power', at: 5, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
+  { rule: 'lower.temperature_disagrees', leg: 'pwr_lower_power', at: 3, row: 0, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
+  { id: 'sg_press_stuck', rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }, FAIL('steam_pressure', 'stuck', 7.17)], ignore: ['lower.rate_too_fast_low_load'], within_s: 60, gauge: 20, doubt: true, undo: 'steam_pressure' },
+  { id: 'subcooling_dead', rule: null, leg: 'pwr_heatup', at: 10, slip: [FAIL('subcooling_margin', 'dead')], gauge: 30, undo: 'subcooling_margin' },
+  { id: 'vacuum_lost', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }], within_s: 1800, ref: true, gauge: 60, doubt: true, no_finish: 'the turbine cannot run without vacuum' },
+  { id: 'mode4_low_boron', rule: null, leg: 'pwr_heatup', at: 1, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 891 }], before_listening: true, gauge: 15 }
 ];
+CASES.forEach(function (c) { c.id = c.id || c.rule; });
 var LEGS = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'];
 /* D: each breaks one rule (or the evaluator) and names the job that must then fail */
 var BREAKS = [
   { id: 'nags', job: 'pwr_lower_power', why: 'the steam pressure limit set inside the normal range', f: function (R) { R('lower.sg_pressure_high').when[0].v = 900; } },
   { id: 'nags_level', job: 'pwr_startup', why: 'the steam generator limit set at the level a correct run has', f: function (R) { R('startup.feed_too_late').when[0].v = 37; } },
-  { id: 'late', job: 'cooldown.spray_shut_early', why: 'the rule waits 10 plant-minutes', f: function (R) { R('cooldown.spray_shut_early').hold_s = 600; } },
+  { id: 'late', job: 'cooldown.spray_shut_early', why: 'the rule waits 30 plant-minutes', f: function (R) { R('cooldown.spray_shut_early').hold_s = 1800; } },
   { id: 'wrong_advice', job: 'heatup.boiling', why: 'the advice says OFF where it must say AUTO', f: function (R) { R('heatup.boiling').next[0].press = [{ action: 'set_heater', power_pct: 0 }]; } },
-  { id: 'wrong_way', job: 'cooldown.too_fast', why: 'the advice opens HX SPLIT further', f: function (R) { R('cooldown.too_fast').next[0].press[0].pct = 60; } },
-  { id: 'no_rewind', job: 'cooldown.tanks_emptying', why: 'the advice only closes the valve', f: function (R) { R('cooldown.tanks_emptying').next[0].press = [{ action: 'close_accumulator_valve' }]; } },
-  { id: 'dead_gauge', job: 'raise.letdown_isolated', why: 'the rule reads a gauge that does not exist', f: function (R) { R('raise.letdown_isolated').when[0].r = 'NO_SUCH'; } }
+  { id: 'no_rewind', job: 'cooldown.tanks_emptying', why: 'the advice only closes the valve', f: function (R) { R('cooldown.tanks_emptying').next[1].press = [{ action: 'close_accumulator_valve' }]; } },
+  { id: 'rewind_wrong_step', job: 'tanks_open_at_3', why: 'back to step 8 for a valve opened in step 3', f: function (R) { R('heatup.tanks_emptying').next[0].press[0].step = 8; } },
+  { id: 'dead_gauge', job: 'raise.letdown_isolated', why: 'the rule reads a gauge that does not exist', f: function (R) { R('raise.letdown_isolated').when[0].r = 'NO_SUCH'; } },
+  /* critic round 1, M1: each of these passed the old test */
+  { id: 'no_insert', job: 'startup.power_too_high_for_feed', why: 'the INSERT is missing', f: function (R) { R('startup.power_too_high_for_feed').next[0].press.pop(); } },
+  { id: 'one_step', job: 'lower.still_cooling', why: 'the message goes away on the rate alone, as it did', f: function (R) { var r = R('lower.still_cooling'); r.clear = [g('RATE_F_HR', '>', -28)]; r.clear_hold_s = 0; } },
+  { id: 'no_load', job: 'raise.turbine_tripped', why: 'the LOAD order is missing', f: function (R) { R('raise.turbine_tripped').next[1].press = []; } },
+  { id: 'spray_back_on', job: 'cooldown.spray_too_long', why: 'the advice opens the spray', f: function (R) { R('cooldown.spray_too_long').next[0].press = [SPRAY(100)]; } },
+  { id: 'feed_first', job: 'feed_late_then_40_rods', why: 'the feed rule outranks the power rule and never says INSERT (H1)', f: function (R) { R('startup.feed_too_late').priority = 75; R('startup.feed_too_late').next.shift(); R('startup.feed_not_enough').priority = 0; } },
+  { id: 'no_doubt', job: 'sg_press_stuck', why: 'the advice never stops repeating (M5)', f: function (R) { delete R('lower.sg_pressure_high').doubt; } },
+  { id: 'type_11', job: 'hx_100_step_9', why: 'step 9 says 11 where the card says 7 (M2)', f: function (R) { R('cooldown.too_fast').next.shift(); R('cooldown.too_fast').next[0].steps = [9, 13]; } }
 ];
+
+/* E: what a sentence orders, as commands. Each pattern is one order; every order word must be used up by a pattern. */
+var SAYS = [
+  [/Press SCRAM once to reset it/, { action: 'reset_rps' }],
+  [/Press FAST, then click WITHDRAW under SHUTDOWN once/, { action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }],
+  [/Press OFF under HEATER/, { action: 'set_heater', power_pct: 0 }], [/Press AUTO under HEATER/, { action: 'set_heater', auto: true }],
+  [/and AUTO under SPRAY|Press AUTO under SPRAY/, { action: 'set_spray', auto: true }], [/Press OFF under SPRAY/, { action: 'set_spray', open: false }],
+  [/Type (\d+) (?:in the box )?under SPRAY(?:, press Enter, then press MANUAL| and press Enter)/, function (m) { return SPRAY(+m[1]); }],
+  [/Go back to the start of step (\{step\}|\d+)/, function (m) { return { action: 'rewind_to_step', step: isNaN(m[1]) ? m[1] : +m[1] }; }],
+  [/open the accumulator valve(?: again| now)/i, { action: 'open_accumulator_valve' }], [/close the accumulator valve/i, { action: 'close_accumulator_valve' }],
+  [/Hold INSERT under CONTROL until CONTROL ROD POSITION reads 0/, ROD(-627)],
+  [/Press MED and hold INSERT until CONTROL ROD POSITION reads (\d+)/, function (m) { return { action: 'rod_nudge', group_id: 'control', to: +m[1], speed: 'normal' }; }],
+  [/Type (\d+) in the BORON box and press Enter/, function (m) { return { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }; }],
+  [/and BLOCK on the PR HIGH \(LOW SETPT\) row/, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }],
+  [/Press TRIP BLOCKS, then BLOCK on the (SR|IR) HIGH FLUX row/i, function (m) { return { action: 'set_trip_block', trip_id: m[1].toLowerCase() + '_high', blocked: true }; }],
+  [/tap (INSERT|WITHDRAW) (\d+) times/i, function (m) { return ROD((m[1] === 'INSERT' ? -1 : 1) * m[2]); }],
+  [/Type (\d+) in the gpm box beside RESTORE on the SG FEED card and press Enter/, function (m) { return { action: 'set_feed_pump_speed', pct: m[1] / 10 }; }],
+  [/Press LATCH on the TURBINE-GENERATOR card once/, { action: 'latch_turbine' }], [/Type (\d+) in LOAD on the turbine card and press Enter/, function (m) { return { action: 'set_load_target', mwe: +m[1] }; }],
+  [/Type (\d+) in RATE on the turbine card and press Enter/, function (m) { return { action: 'set_load_rate', mwe_per_min: +m[1] }; }],
+  [/Press OPEN on the LETDOWN card/, { action: 'set_letdown', open: true }], [/When AUTO on the STEAM DUMP card turns yellow, press AUTO/, { action: 'set_steam_dump', mode: 'auto' }],
+  [/Type 1020 in DUMP SETPOINT and press Enter/, { action: 'set_steam_dump_setpoint', mpa: 7.0327 }],
+  [/Type (\d+) into HX SPLIT and press Enter/, function (m) { return { action: 'set_rhr_hx', pct: +m[1] }; }],
+  [/(raise|lower) HX SPLIT by (\d+)/i, function (m) { return { action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: (/raise/i.test(m[1]) ? 1 : -1) * m[2] } }; }]
+];
+var ORDER = /\b([Pp]ress|[Tt]ype|[Tt]ap|[Cc]lick|[Gg]o back|[Oo]pen the|[Cc]lose the|[Rr]aise HX|[Ll]ower HX|[Hh]old (?:INSERT|WITHDRAW))\b/;
+function key(c) { var x = JSON.parse(JSON.stringify(c)); if (x.action === 'rod_nudge' && x.group_id === 'control') delete x.speed; return JSON.stringify(Object.keys(x).sort().map(function (k) { return [k, x[k]]; })); }
+/* null when the sentence and the commands agree */
+function sayVsPress(n) {
+  var rest = n.say, got = [], hit = true;
+  while (hit) { hit = false; SAYS.forEach(function (p) { var m = p[0].exec(rest); if (!m) return; hit = true; got.push(typeof p[1] === 'function' ? p[1](m) : p[1]); rest = rest.replace(m[0], ' '); }); }
+  if (ORDER.test(rest)) return 'an order no pattern knows: "' + rest.trim().slice(0, 80) + '"';
+  var a = got.map(key).sort().join(' '), b = (n.press || []).map(key).sort().join(' ');
+  if (a !== b) return 'says ' + a + ' but presses ' + b;
+  var w = /(?:(\d+)|\ba) plant-minutes?/i.exec(n.say), s = w ? (w[1] ? +w[1] : 1) * 60 : null;
+  if (/repeat/i.test(n.say) !== !!n.every_s) return 'repeats in one and not in the other';
+  return n.every_s && s !== n.every_s ? 'says wait ' + s + ' s, presses every ' + n.every_s + ' s' : null;
+}
 
 /* ============================ the tap: runs INSIDE run_walkthrough_routes' tick ============================ */
 if (process.env.WR_TAP === __filename && require.main !== module) {
-  var CASE = CASES.filter(function (c) { return c.rule === process.env.IR_CASE; })[0] || null;
-  var rep = { said: [], spoke_s: null, cleared_min: null, followed: [], stuck: null, tripped: false, before: null, end: null };
+  var CASE = CASES.filter(function (c) { return c.id === process.env.IR_CASE; })[0] || null;
+  var rep = { said: [], spoke_s: null, cleared_min: null, back: 0, doubts: [], good: null, orders: 0, followed: [], stuck: null, tripped: false, before: null, end: null };
   var E, RULES, st, slipped = false, busy = false, lastOut = null;
   var boot = function () {
     require(path.join(ROOT, 'layers', 'instructor_rules.js')); require(path.join(ROOT, 'scenarios', 'pwr_instructor_rules.js'));
@@ -80,57 +160,88 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
     if (CASE && CASE.ignore) RULES = RULES.filter(function (r) { return CASE.ignore.indexOf(r.id) < 0; });
     st = E.fresh();
   };
+  var ruleOf = function (id) { return RULES.filter(function (r) { return r.id === id; })[0]; };
   var look = function (s, svc, leg) {
     var c = svc.instructor && svc.instructor.checklist;
     if (!c || c.complete) return { m: null, step: 0, rows: [] };
     var ctx = { leg: leg, step: c.idx + 1, rows: (c.accsState || []).map(function (x) { return !!(x && x.met); }), t: s.metadata.sim_time };
     var o = E.step(RULES, st, s, ctx); st = o.state;
+    if (o.message && o.message.doubt && rep.doubts.indexOf(o.message.id) < 0) rep.doubts.push(o.message.id);
     if (o.message && o.message.id !== lastOut) rep.said.push({ id: o.message.id, step: ctx.step, t: Math.round(ctx.t) });
     lastOut = o.message && o.message.id;
     return { m: o.message, step: ctx.step, rows: ctx.rows };
   };
+  var riding = false, stepSeen = 0;
   module.exports = function (s, svc, leg) {
     if (busy) return s;
     if (!E) boot();
+    if (CASE && CASE.before_listening && !slipped) { CASE.slip.forEach(function (c) { svc.handleCommand(c); }); }
     var o = look(s, svc, leg);
-    if (!CASE || slipped || o.step !== CASE.at || (CASE.row != null && !o.rows[CASE.row]) || (CASE.cond && !(E.read(s, CASE.cond.r) > CASE.cond.v))) return s;
-    slipped = true; busy = true;
-    var speed = svc.timeAcceleration, t0, refAt = null, followFrom = null, key = null, pressedAt = null, rule = RULES.filter(function (r) { return r.id === CASE.rule; })[0], second = CASE.after_slip, n = 0, ring = [];
-    var snap = function () { var o2 = {}; ['TAVG', 'PRESSURE', 'SUBCOOLING', 'PZR_LEVEL', 'SG_LEVEL', 'POWER', 'STARTUP_RATE', 'SOURCE_RANGE', 'RATE_F_HR', 'LOAD', 'SG_PRESS', 'SPRAY', 'ROD_POSITION', 'LOAD_TYPED', 'BORON_TARGET'].forEach(function (k) { var v = E.read(s, k); if (v != null) o2[k] = +v.toPrecision(4); }); return o2; };
+    if (!CASE) return s;
+    var hit = function () { return o.step === CASE.at && !(CASE.row != null && !o.rows[CASE.row]) && !(CASE.cond && !(E.read(s, CASE.cond.r) > CASE.cond.v)); };
+    /* away: the slip is made, and the player goes on with the walkthrough without noticing until the rule speaks (or presses "Leave it" until a step) */
+    if (CASE.away && !slipped && hit()) { slipped = true; riding = true; CASE.slip.forEach(function (c) { svc.handleCommand(c); }); rep.t_slip = s.metadata.sim_time; return s; }
+    if (riding) {
+      if (CASE.leave_until && o.m && o.step < CASE.leave_until) { st = E.leave(RULES, st, o.m.id, { leg: leg, step: o.step, t: s.metadata.sim_time }); rep.left = (rep.left || 0) + 1; return s; }
+      if (!(o.m && o.m.id === CASE.rule)) return s;
+      riding = false; rep.step_spoke = o.step;
+    } else if (slipped && CASE.follow_on && o.m) {   // the routes player finishes the leg, and still does what the Instructor says
+      var fk = o.m.id + '/' + o.m.next_index; if (fk !== module.exports.k) { module.exports.k = fk; o.m.press.forEach(function (c) { svc.handleCommand(c); }); }
+      return s;
+    } else if (slipped || !hit()) return s;
+    var was = slipped; slipped = true; busy = true;
+    var speed = svc.timeAcceleration, t0, refAt = null, followFrom = null, key = null, pressedAt = null, nPressed = 0, second = CASE.after_slip, n = 0, ring = [], quietAt = null;
+    var snap = function () { var o2 = {}; ['TAVG', 'LOOP_AVG', 'PRESSURE', 'SUBCOOLING', 'MARGIN_2', 'PZR_LEVEL', 'SG_LEVEL', 'POWER', 'STARTUP_RATE', 'SOURCE_RANGE', 'INTER_RANGE', 'RATE_F_HR', 'LOAD', 'SG_PRESS', 'SPRAY', 'ROD_POSITION', 'HX_SPLIT', 'BORON_TARGET'].forEach(function (k) { var v = E.read(s, k); if (v != null) o2[k] = +v.toPrecision(4); }); return o2; };
+    var rule = CASE.rule ? ruleOf(CASE.rule) : null, name = CASE.id;
     var send = function (c) { var x = JSON.parse(JSON.stringify(c));
       if (x.to != null) { x.steps = x.to - E.read(s, 'ROD_POSITION'); delete x.to; }
       if (x.pct && x.pct.from) x.pct = Math.max(0, Math.min(100, Math.round(E.read(s, x.pct.from)) + x.pct.add));
-      try { svc.handleCommand(x); } catch (e) { rep.followed.push('REFUSED ' + x.action + ': ' + String(e.message || e).slice(0, 60)); } };
+      var no = null; try { var a = svc.handleCommand(x); if (a && a.type === 'error') no = a.message; } catch (e) { no = e.message || e; }
+      if (no) rep.followed.push('REFUSED ' + x.action + ': ' + String(no).slice(0, 80)); };
+    var full = function () { var a = s.true_state.accumulator_volume_pct; return a == null || a >= 99.5; };   // the test's yardstick only
     svc.handleCommand({ action: 'set_speed', value: 10 });
-    t0 = s.metadata.sim_time; CASE.slip.forEach(send);
-    while (n++ < 60000) {
-      var r = svc.tick(); if (r) s = r; else continue;
+    t0 = s.metadata.sim_time; if (!was) CASE.slip.forEach(send); rep.followed = []; var tr = -1e9;   // a refused slip is part of the mistake
+    while (n++ < 90000) {
+      var r = svc.tick(); if (r) s = r; else { if (!svc.running) svc.running = true; continue; }
       var t = s.metadata.sim_time;
-      if (s.rps_state && s.rps_state.scrammed && CASE.rule !== 'heatup.scram_latched') { rep.tripped = String(s.rps_state.last_trip_reason || true); break; }
+      if (t < t0) t0 = t;   // a Rewind
+      if (s.rps_state && s.rps_state.scrammed && CASE.rule !== 'heatup.scram_latched' && !CASE.scram_ok) { rep.tripped = String(s.rps_state.last_trip_reason || true); rep.trip_min = +((t - t0) / 60).toFixed(1); break; }
       if (second && t - t0 >= second.wait_s) { second.slip.forEach(send); second = null; }
       o = look(s, svc, leg);
+      if (process.env.IR_TRACE && t - tr >= +process.env.IR_TRACE) { tr = t; (rep.trace = rep.trace || []).push([+((t - t0) / 60).toFixed(1), o.m && o.m.id + '/' + o.m.next_index, snap()]); }
       if (CASE.ref === 'level_flat') {   // the plant's own level, the test's yardstick only: moved under 0.8 points in 180 s
         var lv = s.true_state.sg_level_pct; ring.push([t, lv]); while (ring.length > 2 && t - ring[1][0] >= 180) ring.shift();
         if (refAt == null && t - ring[0][0] >= 180 && Math.abs(lv - ring[0][1]) < 0.8) refAt = t;
-      } else if (refAt == null && rule.when.every(function (p) { var v = E.read(s, p.r); return p.op === 'flat' || (v != null && (p.op === '<' ? v < p.v : v > p.v)); })) refAt = t;
-      if (rep.spoke_s == null) {
-        if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - t0) / 60).toFixed(1); rep.before = snap(); followFrom = t; }
+      } else if (rule && refAt == null && rule.when.every(function (p) { var v = E.read(s, p.r); return p.op === 'flat' || p.op === 'fell' || (v != null && (p.op === '<' ? v < p.v : v > p.v)); })) refAt = t;
+      if (rule && rep.spoke_s == null) {
+        if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - (rep.t_slip || t0)) / 60).toFixed(1); rep.before = snap(); followFrom = t; }
         else if (t - t0 > 6 * 3600) { rep.stuck = 'never spoke in 6 plant-hours'; break; }
-        else { if (t - t0 > 1200 && svc.timeAcceleration < 60) svc.handleCommand({ action: 'set_speed', value: 60 }); continue; }
+        else { if (t - t0 > 1200 && svc.timeAcceleration < 60) svc.handleCommand({ action: 'set_speed', value: 60 }); if (!(CASE.gauge && o.m)) continue; }
       }
-      if (!o.m) { rep.cleared_min = +((t - followFrom) / 60).toFixed(1); break; }
+      if (followFrom == null) followFrom = t;
       if (t < followFrom) followFrom = t;
-      if (CASE.advance) { rep.cleared_min = 'step'; break; }   // the advice is to leave the rods alone and go on: the player goes on
-      if (t - followFrom > 4 * 3600) { rep.stuck = 'message still up after 4 plant-hours of following it'; break; }
-      var nx = RULES.filter(function (x) { return x.id === o.m.id; })[0].next[o.m.next_index], k2 = o.m.id + '/' + o.m.next_index;
-      if (k2 !== key || (nx.every_s && t - pressedAt >= nx.every_s)) {
-        if (k2 !== key) rep.followed.push(o.m.next.slice(0, 60));
-        key = k2; pressedAt = t; if (!process.env.IR_CONTROL) (nx.press || []).forEach(send);
-        if ((nx.press || []).some(function (c) { return c.action === 'rewind_to_step'; })) { followFrom = svc.simTime; }
+      if (CASE.gauge && t - t0 >= CASE.gauge * 60) { rep.cleared_min = 'gauge'; rep.end = snap(); if (CASE.undo) { svc.handleCommand({ action: 'clear_instrument_failure', instrument_id: CASE.undo }); } break; }
+      if (!o.m || (o.m.id !== CASE.rule && !o.m.press.length)) {   // nobody touches anything
+        if (rep.cleared_min == null) rep.cleared_min = +((t - followFrom) / 60).toFixed(1);
+        if (quietAt == null) quietAt = t;
+        if (!CASE.gauge && !second && (t - quietAt >= (CASE.idle_min || 15) * 60 || (CASE.idle_to && E.read(s, CASE.idle_to.r) > CASE.idle_to.v))) {
+          var miss = (CASE.good || []).filter(function (p) { var v = E.read(s, p.r); return !(p.op === '<' ? v < p.v : v > p.v); }).map(function (p) { return p.r + ' ' + (+E.read(s, p.r).toPrecision(4)) + ', wanted ' + p.op + ' ' + p.v; });
+          if (CASE.full && !full()) miss.push('the tanks are not full');
+          rep.good = miss.length ? miss.join(', ') : true; break;
+        }
+        continue;
       }
+      if (quietAt != null) { quietAt = null; key = null; if (o.m.id === CASE.rule) rep.back++; }
+      if (t - followFrom > 8 * 3600) { rep.stuck = 'message still up after 8 plant-hours of following it'; break; }
+      if (process.env.IR_CONTROL || o.m.doubt) { key = null; continue; }
+      var k2 = o.m.id + '/' + o.m.next_index;
+      if (k2 !== key) { key = k2; pressedAt = t + o.m.wait_s - (o.m.every_s || 0); nPressed = 0; rep.followed.push(k2 + ' ' + o.m.next.slice(0, 50)); }
+      if (o.m.every_s ? t - pressedAt >= o.m.every_s && o.m.again : !nPressed) { pressedAt = t; nPressed++; if (o.m.press.length) rep.orders++; o.m.press.forEach(send); }
     }
-    rep.end = snap();
+    if (rep.cleared_min == null && !rep.stuck && !rep.tripped) rep.stuck = 'ran out of ticks';
+    rep.end = rep.end || snap(); if (rep.good !== true) rep.end = snap();
     svc.handleCommand({ action: 'set_speed', value: speed }); busy = false;
+    if (CASE.no_finish || rep.tripped || rep.stuck) process.exit(0);   // nothing more to learn from the rest of the leg
     return s;
   };
   process.on('exit', function () { require('fs').writeSync(1, '\nIRREPORT ' + JSON.stringify(rep) + '\n'); });
@@ -155,6 +266,8 @@ function unit() {
   check('stays up inside the margin, goes past it after its own hold', run(a, [[0, 60], [10, 60], [11, 47], [30, 47], [31, 44], [35, 44], [36, 44]]) === ',a,a,a,a,a,');
   check('the higher priority speaks when two are true', run(two, [[0, 60], [10, 60], [11, 90], [21, 90]]) === ',a,a,b');
   check('"Leave it" is quiet for quiet_s, then speaks if still true', run(a, [[0, 60], [10, 60], [50, 60], [109, 60], [110, 60]], function (st, t) { return t === 10 ? E.leave(a, st, 'a', { t: t, step: 1 }) : null; }) === ',a,,,a');
+  var lt = mk('l', 1, 50); lt.steps = [1, 9]; lt.quiet_s = undefined; lt.quiet_until_step = 7;
+  check('"Leave it" on a state nothing later can cure is quiet until the step that checks it', run([lt], [[0, 60, 2], [10, 60, 2], [20, 60, 3], [30, 60, 6], [40, 60, 7]], function (st, t) { return t === 10 ? E.leave([lt], st, 'l', { t: t, step: 2 }) : null; }) === ',l,,,l');
   check('a Rewind forgets what came after', run(a, [[0, 60], [10, 60], [5, 60]]) === ',a,');
   check('outside its steps it is silent', run(a, [[0, 60, 2], [10, 60, 2], [20, 60, 2]]) === ',,');
   check('a blank gauge never raises a message', run(a, [[0, null], [10, undefined], [30, NaN]]) === ',,');
@@ -162,8 +275,23 @@ function unit() {
   check('pure: the state handed in is not changed', JSON.stringify(st0) === before);
   var threw = null; Object.keys(E.READ).forEach(function (k) { try { E.read(S(), k); } catch (e) { threw = k; } });
   check('no reading touches the true plant state', threw === null, Object.keys(E.READ).length + ' readings');
-  var bad = []; RULES.forEach(function (r) { r.when.concat(r.clear, r.unless || []).concat([].concat.apply([], r.next.map(function (n) { return n.done; }))).forEach(function (p) { if (!E.READ[p.r]) bad.push(r.id + ':' + p.r); }); });
+  var bad = []; RULES.forEach(function (r) { r.when.concat(r.clear, r.unless || [], [].concat.apply([], (r.doubt || { any: [] }).any), [].concat.apply([], r.next.map(function (n) { return n.again || []; }))).concat([].concat.apply([], r.next.map(function (n) { return n.done; }))).forEach(function (p) { if (p.op !== 'stood' && !E.READ[p.r]) bad.push(r.id + ':' + p.r); }); });
   check('every rule reads only known readings', bad.length === 0, bad.join(' '));
+  var trip = { id: 'c', leg: 'L', steps: [1, 1], hold_s: 0, priority: 1, after_trip: true, when: [{ r: 'POWER', op: '>', v: 1 }], clear: [], say: {}, why: {}, next: [{ say: 'x', done: [] }] };
+  var st1 = E.step([mk('a', 5, 50), trip], null, S({ power_range: 60, rps_scrammed: 1 }), { leg: 'L', step: 1, t: 0 }).state;
+  var o1 = E.step([mk('a', 5, 50), trip], st1, S({ power_range: 60, rps_scrammed: 1 }), { leg: 'L', step: 1, t: 60 });
+  check('after a trip only an after_trip rule speaks', o1.message && o1.message.id === 'c' && !o1.state.rules.a);
+  var fl = mk('f', 1, 0); fl.when = [{ r: 'POWER', op: '<', v: 50 }, { r: 'POWER', op: 'fell', v: 5 }];
+  check('a value the plant started with is not a mistake; the same value typed later is', run([fl], [[0, 40], [30, 40], [60, 40]]) === ',,' && run([fl], [[0, 60], [30, 40], [60, 40]]) === ',,f');
+  var db = mk('d', 9, 50); db.doubt = { any: [[{ op: 'stood', v: 20 }, { r: 'POWER', op: 'stuck', v: 1 }]], say: { learning: 'no' }, why: {}, next: 'stop' };
+  var dm = null; run([db, mk('z', 1, 55)], [[0, 60], [10, 60], [35, 60], [160, 60]], function (q) { dm = q; });
+  check('an unanswered order gives way: the doubted rule yields to any other', dm.rules.d.doubt === true && run([db, mk('z', 1, 55)], [[0, 60], [10, 60], [35, 60], [160, 60]]) === ',d,d,z');
+  var sp = []; RULES.forEach(function (r) { r.next.forEach(function (n, i) { var e = sayVsPress(n); if (e) sp.push(r.id + '/' + i + ' ' + e); }); });
+  check('every sentence orders exactly what is pressed', sp.length === 0, sp.join(' | '));
+  var rp = RULES.filter(function (r) { return r.next.some(function (n) { return n.every_s; }) && !r.doubt; }).map(function (r) { return r.id; });
+  check('every advice that repeats knows when to stop', rp.length === 0, rp.join(' '));
+  [['no INSERT', 'startup.power_too_high_for_feed', [{ action: 'set_feed_pump_speed', pct: 10 }]], ['1 step for 5', 'lower.still_cooling', [ROD(1)]], ['scram', 'lower.sg_pressure_high', [{ action: 'scram' }]]].forEach(function (b) {
+    var r = RULES.filter(function (x) { return x.id === b[1]; })[0]; check('broken: ' + b[1] + ' pressing "' + b[0] + '" is noticed by the sentence check', !!sayVsPress(Object.assign({}, r.next[0], { press: b[2] }))); });
   var un = RULES.filter(function (r) { return !CASES.some(function (c) { return c.rule === r.id; }); }).map(function (r) { return r.id; });
   check('every rule has a mistake case', un.length === 0, un.join(' ') || RULES.length + ' rules');
 }
@@ -177,37 +305,46 @@ function job(leg, env, done) {
   });
 }
 function verdict(c, res, r) {
-  var no = [];
-  if (r.tripped) no.push('reactor tripped: ' + r.tripped);
-  if (r.spoke_s == null) no.push(r.stuck || 'never spoke'); else if (r.spoke_s > c.within_s) no.push('spoke after ' + r.spoke_s + ' s, limit ' + c.within_s);
-  if (c.clear_min && r.cleared_min > c.clear_min) no.push('cleared after ' + r.cleared_min + ' min, limit ' + c.clear_min);
-  if (r.spoke_s != null && r.cleared_min == null) no.push(r.stuck || 'never cleared');
-  var ref = (r.followed || []).filter(function (x) { return /^REFUSED/.test(x); }); if (ref.length) no.push(ref[0]);
-  if (res.result.kind !== 'complete') no.push('the walkthrough ended: ' + res.result.kind + ' ' + String(res.result.why || '').slice(0, 90));
+  var no = [], ref = (r.followed || []).filter(function (x) { return /^REFUSED/.test(x); }), others = r.said.filter(function (x) { return x.id !== c.rule; });
+  if (r.tripped) no.push('reactor tripped after ' + r.trip_min + ' min: ' + r.tripped);
+  if (c.rule && r.spoke_s == null) no.push(r.stuck || 'never spoke'); else if (c.rule && r.spoke_s > c.within_s) no.push('spoke after ' + r.spoke_s + ' s, limit ' + c.within_s);
+  if ((!c.rule || c.only) && others.length) no.push('spoke: ' + others.map(function (x) { return x.id + '@' + x.step; }).join(' '));
+  if (r.stuck && r.spoke_s != null) no.push(r.stuck);
+  if (c.gauge) { if (c.doubt && r.doubts.indexOf(c.rule) < 0) no.push('never said that the gauge does not answer'); }
+  else {
+    if (r.doubts.length) no.push('doubted a working gauge: ' + r.doubts.join(' '));
+    if (r.cleared_min > 45) no.push('the message stood ' + r.cleared_min + ' min, limit 45');   // the slowest right advice takes 21
+    if (r.back) no.push('the message came back ' + r.back + ' times');
+    if (r.good !== true && !r.stuck && !r.tripped) no.push('left alone: ' + r.good);
+  }
+  if (ref.length > (c.id === 'vacuum_lost' ? 1 : 0)) no.push(ref[0]);
+  if (!c.no_finish && !r.tripped && !r.stuck && res.result.kind !== 'complete') no.push('the walkthrough ended: ' + res.result.kind + ' ' + String(res.result.why || '').slice(0, 90));
   return no;
 }
 function main() {
-  if (!only) unit();
-  var jobs = [];
-  if (!only) LEGS.forEach(function (l) { [42, 7].forEach(function (sd) { jobs.push({ k: 'B', leg: l, env: { WR_SEED: String(sd) }, name: l + ' seed ' + sd }); }); });
-  CASES.forEach(function (c) { if (!only || only.split(',').indexOf(c.rule) >= 0) jobs.push({ k: 'C', leg: c.leg, c: c, env: { IR_CASE: c.rule }, name: c.rule }); });
-  if (!only) BREAKS.forEach(function (b) { var c = CASES.filter(function (x) { return x.rule === b.job; })[0]; jobs.push({ k: 'D', leg: c ? c.leg : b.job, c: c, b: b, env: { IR_BREAK: b.id, IR_CASE: c ? c.rule : '' }, name: b.id }); });
+  var part = opt('part'), sd0 = opt('seed'), want = function (k) { return !part || part.indexOf(k) >= 0; }, filtered = !!(only || part || sd0);
+  if (!only && want('A')) unit();
+  var jobs = [], on = function (id) { return !only || only.split(',').indexOf(id) >= 0; }, sd = sd0 ? { WR_SEED: sd0 } : {};
+  if (!only && want('B')) LEGS.forEach(function (l) { (sd0 ? [sd0] : [42, 7]).forEach(function (n) { jobs.push({ k: 'B', leg: l, env: { WR_SEED: String(n) }, name: l + ' seed ' + n }); }); });
+  if (want('C')) CASES.forEach(function (c) { if (on(c.id) || (only && on(c.rule))) jobs.push({ k: 'C', leg: c.leg, c: c, env: Object.assign({ IR_CASE: c.id }, sd), name: c.id + (c.id !== c.rule && c.rule ? ' (' + c.rule + ')' : '') }); });
+  if (want('D') && (!only || part)) BREAKS.forEach(function (b) { if (!on(b.id)) return; var c = CASES.filter(function (x) { return x.id === b.job; })[0]; jobs.push({ k: 'D', leg: c ? c.leg : b.job, c: c, b: b, env: Object.assign({ IR_BREAK: b.id, IR_CASE: c ? c.id : '' }, sd), name: b.id }); });
   var q = jobs.slice(), live = 0, max = +(opt('jobs') || 3);
   (function pump() {
     while (live < max && q.length) (function (jb) { live++; job(jb.leg, jb.env, function (res, r) { jb.res = res; jb.r = r; live--; pump(); }); })(q.shift());
     if (live || q.length) return;
-    var hd = { B: 'B. Silent on the correct route', C: 'C. Mistakes: speaks, its advice works, the walkthrough finishes', D: 'D. Broken on purpose: the check must fail' }, last = '';
+    var hd = { B: 'B. Silent on the correct route', C: 'C. Mistakes: speaks, its advice alone puts the plant right, it stays right, the walkthrough finishes', D: 'D. Broken on purpose: the check must fail' }, last = '';
     jobs.forEach(function (jb) {
       if (jb.k !== last) { console.log(hd[jb.k]); last = jb.k; }
       var r = jb.r, said = r.said.map(function (x) { return x.id + '@' + x.step; }).join(' ');
       var no = jb.c ? verdict(jb.c, jb.res, r) : (r.said.length ? ['spoke: ' + said] : []).concat(jb.res.result.kind !== 'complete' ? ['ended ' + jb.res.result.kind] : []);
       if (jb.k === 'D') check(jb.b.id + ': ' + jb.b.why, no.length > 0, no[0] || 'NOT NOTICED');
       else if (process.env.IR_CONTROL) console.log('CONTROL ' + jb.name + ' | cleared ' + r.cleared_min + ' min | tripped ' + r.tripped + ' | ' + (r.stuck || '') + ' | ' + jb.res.result.kind);
-      else check(jb.name, no.length === 0, no.length ? no.join('; ') + ' | said ' + said : jb.c ? 'spoke ' + r.spoke_s + ' s, ' + r.from_slip_min + ' min after the slip; cleared in ' + r.cleared_min + ' min; said ' + said : '');
-      if (process.env.IR_V && jb.c) console.log('        ' + JSON.stringify({ before: r.before, end: r.end, followed: r.followed }));
+      else check(jb.name, no.length === 0, no.length ? no.join('; ') + ' | said ' + said : jb.c ? 'spoke ' + r.spoke_s + ' s, ' + r.from_slip_min + ' min after the slip; cleared in ' + r.cleared_min + ' min, ' + r.orders + ' orders; said ' + said : '');
+      if (r.trace) r.trace.forEach(function (x) { console.log('        ' + x[0] + ' ' + x[1] + ' ' + JSON.stringify(x[2]).replace(/"/g, '')); });
+      if (process.env.IR_V && jb.c) console.log('        ' + JSON.stringify({ before: r.before, end: r.end, followed: r.followed, doubts: r.doubts, step_spoke: r.step_spoke, left: r.left }));
     });
-    console.log('\n' + pass + ' passed, ' + fail + ' failed' + (only ? ' (FILTERED)' : ''));
-    process.exit(fail || only ? 1 : 0);
+    console.log('\n' + pass + ' passed, ' + fail + ' failed' + (filtered ? ' (FILTERED)' : ''));
+    process.exit(fail || filtered ? 1 : 0);
   })();
 }
 main();
