@@ -4111,7 +4111,7 @@ if (!only && RUN_LIVE) {
     var tF = t();
     while (t() - tF < 1800 && !(s.instruments.sg_level >= 59.5)) tick();
     svc.handleCommand({ action: 'set_feed_coupled', active: true }); holdS(5);
-    svc.handleCommand({ action: 'set_afw', active: false });
+    svc.handleCommand({ action: 'set_afw', auto: true });
     toStep(S12 + 2, 120);
     /* to bank 223, where the old +13 from 210 landed (the fixture now leaves 12 at ~213) */
     svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: 512 - bank(), speed: 'slow' });

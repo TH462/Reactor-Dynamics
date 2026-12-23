@@ -900,6 +900,7 @@
    *   drivers.main_feed_lost     both main feed pumps failed               optional, STATE
    *                              (starts the MDAFW — sourced ch10; a breaker fact like
    *                              turbine_tripped, so absent simply means "not lost")
+   *   drivers.afw_auto           the aux feed selector; false holds off every AFW start    optional, STATE (absent = armed)
    *
    * The three REQUIRED readings are the ones every reactor trip in this table depends on; a caller
    * that omits them would silently get a plant with no protection at all, which is the reassuring
@@ -1188,6 +1189,15 @@
      * Lo-lo level starts BOTH pumps (the declared single-loop collapse); SI starts the
      * motor-driven pumps ONLY. Reported here, acted on by the caller (HR5) — this module
      * still starts nothing. */
+    /* THE SELECTOR (owner, 2026-12-23): out of AUTO, no signal below starts a pump. The hold is the reset's own
+     * block, asserted again each step before the latches, so a new signal cannot clear it. Absent driver = armed.
+     *   [sourced] Ginna UFSAR 10.5.5.2 (ML20339A040, p. 40-41): "The automatic open signals to the steam admission valves of
+     *   the turbine-driven pump can be overridden by the operator to prevent excessive cooldown of the primary system"; "The
+     *   automatic start of the preferred auxiliary feedwater motor-driven pumps resulting from the tripping of both main
+     *   feedwater pumps may be defeated during startup or shutdown"; alarm 6, "Engineered safety features equipment lock-off".
+     *   NUREG/CR-5898 (Point Beach) and its Callaway twin: "Mispositioning of handswitches and procedural deficiencies have
+     *   prevented automatic pump start." DECLARED: one selector for both pumps and every start signal; the source has several. */
+    if (drivers.afw_auto === false) pr.afas_rearm_block = true;
     if (sgLolo && !pr.afas_mdafw && !pr.afas_rearm_block) { pr.afas_mdafw = true; pr.afas_mdafw_cause = 'sg_lolo_level'; }
     if (sgLolo && !pr.afas_tdafw && !pr.afas_rearm_block) { pr.afas_tdafw = true; pr.afas_tdafw_cause = 'sg_lolo_level'; }
     if (pr.si && !pr.afas_mdafw && !pr.afas_rearm_block) { pr.afas_mdafw = true; pr.afas_mdafw_cause = 'si'; }

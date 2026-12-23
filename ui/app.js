@@ -4158,7 +4158,7 @@
         '<p class="sl-legend">Underlined steps are yours. The rest happens by itself.</p>' +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
-            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + slTimeHtml(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
+            return '<tr data-sl-row="' + rowN++ + '" tabindex="0"><td class="sl-time">' + slTimeHtml(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
           }).join('') + '</table>';
         }).join('') + (list.end ? '<p class="sl-end">' + mesc(list.end) + '</p>' : '') + '</div>';
     }
@@ -4274,6 +4274,12 @@
     glowLabels((all[n] && all[n][3] && all[n][3].hl) || []);
   }
   document.addEventListener('mouseover', startRowGlow);
+  /* the same for the keyboard: a row the Tab key reaches lights what it is about, and leaving the rows puts it back */
+  document.addEventListener('focusin', function (e) { if (e.target.closest && e.target.closest('[data-sl-row]')) startRowGlow(e); });
+  document.addEventListener('focusout', function (e) {
+    var to = e.relatedTarget;
+    if (e.target.closest && e.target.closest('[data-sl-row]') && !(to && to.closest && to.closest('[data-sl-row]'))) startRowGlow({ target: document.body });
+  });
   document.documentElement.addEventListener('mouseleave', startRowGlow);   // the pointer left the window: no mouseover follows
   window.addEventListener('resize', function () { fitStartList(document.querySelector('.start-list'), true); });   // paused, nothing else refits it
   /* The list shows whole, with nothing to scroll, whatever font the player's system draws: it clears
@@ -5961,6 +5967,8 @@
     steam_dump_off_mode:    { bool: 'STEAM DUMP CLOSE lit' },
     eccs_auto_off:          { bool: 'ECCS AUTO dark' },
     eccs_auto_on:           { bool: 'ECCS AUTO lit' },
+    afw_auto_on:            { bool: 'AUX FEED WATER AUTO lit' },
+    afw_auto_off:           { bool: 'AUX FEED WATER STOP lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer
      * from `control_state.boron_adjust` with the tile's own test */
     boron_status_hold:      { bool: 'BORON STATUS reads HOLD' },

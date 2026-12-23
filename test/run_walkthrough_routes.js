@@ -241,7 +241,7 @@ var ROUTES = {
        * harness: Tavg -9.8 degF in a minute, power 0.9 -> 3.9 % with rods still, no trip; the step must
        * still end (13a ticks on the overshoot, 13c's STOP is the remaining press). */
       { id: 'feed_auto_early', kind: 'press early', at: '#13', set: { policy: 'seq', cmds: [
-        { action: 'set_feed_coupled', active: true }, { action: 'set_afw', active: false }] } },
+        { action: 'set_feed_coupled', active: true }, { action: 'set_afw', auto: true }] } },
       // never_tap_11 RETIRED 2026-09-27-develop-a: its tap was optional on a climbing core; 12a's tap is the
       // step's action on a LEVEL core, so skipping it is not a mistake the card can recover from
     ],
@@ -387,7 +387,7 @@ var ROUTES = {
        * `steps['#6']` policy above is the card's recovery. A first draft put this mistake AT step 6
        * and was hollow: 6a is met on entry there, Continue goes at 3 s, and the presses never ran. */
       { id: 'dump_auto_early', kind: 'press early', at: 'cmd:set_afw', set: { policy: 'seq', cmds: [   // #808: step 5 is AUX FEED AUTO now
-        { action: 'set_afw', active: true, pump: 'mdafw' }, { action: 'set_steam_dump', mode: 'auto' }] } },
+        { action: 'set_afw', auto: true }, { action: 'set_steam_dump', mode: 'auto' }] } },
       /* OFF-PRESET STARTS (#823 critic round 1, MEDIUM). The manual's Walkthrough button starts this leg on the plant
        * as it stands, and Manuals/04 tells a player to secure the RCP to hold a heatup. Before the fold the confirm
        * step's catch-up (`past`: shutdown bank >= 98 %, Mode < 5) skipped these; on the merged step those clauses
