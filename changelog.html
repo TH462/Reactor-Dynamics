@@ -168,8 +168,8 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc28</span>
-      <time class="log-date mono" datetime="2026-12-22">22 December 2026</time>
+      <span class="log-ver mono">Alpha 1.11.3-rc29</span>
+      <time class="log-date mono" datetime="2026-12-23">23 December 2026</time>
     </summary>
     <ul>
       <li><span class="log-tag added">Added</span><strong>Walkthrough watchdog.</strong> If something an earlier step set up comes undone, the clock drops to 1× once and the instructor panel says which step, what is wrong and the fix; the control pulses. Where only going back helps, ⏪ Back to step N. Six checks across heat-up, cooldown and lower power.</li>
@@ -193,9 +193,10 @@
       <li><span class="log-tag changed">Changed</span><strong>STEAM PRESS is now SG PRESS</strong> on the steam dump card, the chart and the walkthroughs, matching the SG PRESS HI alarm.</li>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough and scenario steps ask for feedback in words.</strong> The 👍/👎 under each step is now "If you had issues with this step, leave feedback." The link opens the feedback form for that step.</li>
       <li><span class="log-tag changed">Changed</span><strong>Accumulators Still Lined Up alarms below 1600 psig</strong> (was 1000 psig), the Ginna value; manual chapters 04, 05, 06, 09 and 12 follow.</li>
-      <li><span class="log-tag changed">Changed</span><strong>The residual heat removal (RHR) heat exchanger is about a quarter smaller</strong>, sized to its sourced design point. Cooldown step 11 now sets HX SPLIT to 11 % (was 8 %) for the same cooling rate; old saves get the new exchanger.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The residual heat removal (RHR) heat exchanger is about a quarter smaller</strong>, sized to its sourced design point. In the cooldown walkthrough you now set HX SPLIT by watching COOLDOWN RATE; old saves get the new exchanger.</li>
       <li><span class="log-tag changed">Changed</span><strong>Warm cooling water costs output.</strong> At full power 85 °F (29.4 °C) water makes 94 MW, not 100; the reactor does not move. Walkthroughs start at 50 °F (10 °C).</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The plant no longer freezes late in a large break.</strong> It could stop when power came back after fuel damage. Now emergency injection refills the vessel and cools the core.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Shutdown rods withdraw to 627 steps.</strong> One press used to stop them at 626, and the startup walkthrough waited for 627.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The overtemperature and overpower rod stop and turbine runback no longer fire on instrument noise.</strong> They need the margin inside the 3 % band for 2 seconds; the ROD STOP alarm lights with the stop itself.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min over a minute.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Pressurizer bubbles no longer cover the level band's numbers.</strong></li>
