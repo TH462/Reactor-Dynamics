@@ -330,8 +330,8 @@ function literals(src) {
 
   var login = await post(mod, '', { action: 'login', password: PASSWORD });
   var setCookie = login.headers.get('Set-Cookie') || '';
-  ck('a correct password answers 303 to the analytics view',
-     login.status === 303 && login.headers.get('Location') === '/dashboard?view=analytics',
+  ck('a correct password answers 303 to the dashboard',
+     login.status === 303 && login.headers.get('Location') === '/dashboard',
      'status ' + login.status + ' -> ' + login.headers.get('Location'));
   ck('the cookie is HttpOnly, Secure and SameSite=Lax',
      /HttpOnly/.test(setCookie) && /Secure/.test(setCookie) && /SameSite=Lax/.test(setCookie),
