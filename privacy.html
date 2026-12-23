@@ -86,8 +86,8 @@
     <li data-collects="walkthrough_start.id walkthrough_start.steps walkthrough_step.id walkthrough_step.step walkthrough_step.seconds walkthrough_step.by walkthrough_rewind.id walkthrough_rewind.step walkthrough_end.id walkthrough_end.step walkthrough_end.steps walkthrough_end.seconds walkthrough_end.reason">the walkthrough you follow, how long each step took, how the step was checked off, when you rewind, and where and how it ended</li>
     <li data-collects="guided_start.id guided_start.steps guided_row.id guided_row.step guided_row.sim_seconds guided_complete.id guided_complete.sim_seconds">the scenario you start, and which rows of its list you reach and when</li>
     <li data-collects="failure_inject.id failure_inject.start failure_inject.mode">the failures you inject, what was running, and the plant mode at the time</li>
-    <li data-collects="feedback_open.from feedback_send.attached feedback_send.ok feedback_close.sent">that you opened the feedback form, from which button or link (including the one under each walkthrough step), whether you sent it, with or without the recording, and whether it arrived. Never what you wrote</li>
-    <li data-collects="feedback_nudge.act rating.id rating.kind rating.v">whether the one-time note about feedback was shown, closed or pressed, and your thumbs-up or thumbs-down at the end of a walkthrough, lesson or scenario</li>
+    <li data-collects="feedback_open.from feedback_send.attached feedback_send.ok feedback_close.sent">that you opened the feedback form, from which button or link (including the one for each walkthrough step and each row of a scenario&rsquo;s list), whether you sent it, with or without the recording, and whether it arrived. Never what you wrote</li>
+    <li data-collects="feedback_nudge.act rating.id rating.kind rating.v">whether the one-time note about feedback was shown, closed or pressed, and your thumbs-up or thumbs-down at the end of a walkthrough, lesson or scenario, with which one it was</li>
     <li data-collects="page_view.page cta_click.to cta_click.device cta_click.width">the pages you read here, and whether you press a link to the simulator, the download or GitHub, or certain Main Menu buttons. A press also records whether your device has a touch screen and which of four size bands your window is in</li>
   </ul>
 
@@ -96,7 +96,7 @@
   <p>The full list is in <code>site/telemetry.js</code> in the <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">source code</a>.</p>
 
   <h2>Feedback you send</h2>
-  <p>The Feedback form in the simulator sends your message <strong>only when you press Send</strong>. If you opened it from a walkthrough step or a rating, it adds which one, unless you untick that line.</p>
+  <p>The Feedback form in the simulator sends your message <strong>only when you press Send</strong>. If you opened it from a walkthrough step, a scenario row or a rating, it adds which one, unless you untick that line.</p>
   <p>A <strong>recording of the session</strong> is attached unless you untick it. It holds plant readings, alarms, the commands you issued, and the state of the plant. It also holds technical details of your computer, used to trace slow or flickering screens: the browser&rsquo;s identification text, screen and window size, number of processor cores, approximate memory, the name of the graphics chip, and drawing speed.</p>
   <p>Every report carries the build and which of our three sites sent it. Your IP address is not stored with it.</p>
   <p>You can write to <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a> instead. We use mail only to reply. We do not sell it or share it for advertising.</p>
