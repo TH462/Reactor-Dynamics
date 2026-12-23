@@ -53,7 +53,7 @@ judged from the gauges and the safety signals.
 | RHR **ISOLATE** | Hot | Cooling down | Cold |
 | RHR **ALIGN** | — (green) | — | Hot and above 425 psig (2.93 MPa gauge) |
 | Charging **OFF** | Cold | Hot or cooling down | A low pressurizer level alarm is in, until level is 4 points back above it |
-| Letdown **SHUT** | Cold, after safety injection, or at low pressurizer level | Otherwise | — |
+| Letdown **SHUT** | Cold, or after the plant has isolated letdown by itself | Otherwise | — |
 | SG feed **OFF** | Reactor shut down | — | Reactor above 5 % power |
 | Spray and heater **OFF**, steam and atmospheric dump **CLOSE** | Cold | Hot or cooling down | — |
 | Turbine **TRIP** and **UNLOAD**, boron **STOP** | Always | — | — |

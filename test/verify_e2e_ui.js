@@ -1465,6 +1465,24 @@ async function testChartSettings(page) {
   log.push('values match the Indications tab: ' + match.map(function (m) {
     return m.label + ' ' + m.csInd + '/' + m.csPhys;
   }).join(', '));
+  /* The tab shows the number the BOARD draws, its display smoothing included (owner, 2026-12-22), not the raw instrument: hand the
+   * driver's drawn reading a value no instrument has, and the row must print it. */
+  var drawn = await page.evaluate(async function (label) {
+    var D = RD.PwrBoardDriver, was = D.dampedInstruments;
+    function val() { var v = null; document.querySelectorAll('#indicationsList .num-line').forEach(function (l) {
+      if (v == null && l.querySelector('.nk').textContent === label) v = l.querySelector('.nv').textContent; }); return v; }
+    var before = val();
+    document.getElementById('playBtn').click();   // the clock is stopped here, and a stopped plant repaints nothing
+    D.dampedInstruments = function (s) { var o = Object.assign({}, was(s)); o.tavg = 100; return o; };
+    await new Promise(function (r) { setTimeout(r, 900); });
+    var during = val(); D.dampedInstruments = was;
+    await new Promise(function (r) { setTimeout(r, 900); });
+    document.getElementById('playBtn').click();
+    return { before: before, during: during, after: val() };
+  }, match[0].label);
+  if (!/^212(\.0)?\b/.test(drawn.during || '') || /^212/.test(drawn.before || '') || /^212/.test(drawn.after || ''))
+    throw new Error('the Indications tab does not show the number the board draws: ' + JSON.stringify(drawn));
+  log.push('the Indications tab follows the drawn number: ' + JSON.stringify(drawn));
 
   // ---- 5. sideOf's truth table -------------------------------------------------------
   // A physics-only quantity has no instrument selector to tick; a demand has no physics one.

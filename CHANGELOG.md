@@ -36,6 +36,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   block valve, the safety valve and the relief tank moved 5 to 9 px to make room.
 - **The atmospheric dump valve is one spring relief valve on top of the steam pipe** (owner, 2026-12-22), in place of a valve and a horn under it.
   Its disc and its plume show the opening from 0 to 100 %; the ADV reading is beside it. Drawing only: the plant is unchanged.
+- **Cards and buttons** (owner, 2026-12-22): one card style for the three loops; a selected button's color says whether its setting fits the plant, read
+  from the instruments. AUX FEED STOP turns red when the plant is hot, has no feedwater and SG level is under 28 % for 3 s; STEAM DUMP AUTO turns yellow
+  20 s after the condenser is lost. This reverses the amber rows of 2026-12-14. Containment pressure has its own card; ΔREF is beside the rod drives.
+- **Board readings use adaptive smoothing** (owner, 2026-12-22): heavy when steady, close behind when the reading moves, at every clock speed.
 - **SHUTDOWN WITHDRAW drives the bank to 627** (first-time-player pass, S-1): the board's latch sent `rod_stop` at 99.9 % of travel, step 626, and
   startup step 1 asks for 627. It lets go at the end of travel now.
 - **Shutdown Part 3 step 11 is steered by COOLDOWN RATE** (first-time-player pass, 2026-12-22): a plant arriving from Part 1 makes 2.9 MW of decay

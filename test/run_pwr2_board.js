@@ -1187,6 +1187,27 @@ function runSuite(quietRec) {
   var cvOff = D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100)).cavitating;
   q('RCP cavitating prop: true when cavitating AND turning; false when cavitating but stopped; false when not cavitating',
     cvRun === true && cvStop === false && cvOff === false, 'run ' + cvRun + ', stopped ' + cvStop + ', not cavitating ' + cvOff);
+  /* ADAPTIVE SMOOTHING (owner, 2026-12-22) on the driver's own reading, a synthetic instrument: calm when steady, close behind a ramp, at once
+   * on a step, at the step sizes of 1x, 5x, 10x and 60x (critic round 1: tuned at 1x only, it was twice as jumpy at 5x and 10x). The limits sit between
+   * the filter and its faults, both MEASURED here: rms with a fixed threshold 0.111 / 0.151 / 0.192 at 0.5 / 1 / 6 s; the old fixed filter trails by 0.17. */
+  (function () {
+    var seed = 7, T = 1e6, base = rcpSnap(false, true, 100);
+    function U() { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; }
+    function G() { return Math.sqrt(-2 * Math.log(U())) * Math.cos(2 * Math.PI * U()); }
+    function rd(id, v, dt) { var i = {}; Object.keys(base.instruments).forEach(function (q) { i[q] = base.instruments[q]; }); i[id] = v; T += dt;
+      return D.dampedInstruments({ metadata: { sim_time: T }, instruments: i, true_state: base.true_state, control_state: base.control_state })[id]; }
+    var ok = true, say = [];
+    [[0.1, 0.04, 0.12], [0.5, 0.085, 0.13], [1, 0.115, 0.13], [6, 0.175, 0.13]].forEach(function (c) {
+      var dt = c[0], v = 80, i, e = 0, m = 0, w = 0, x, per = Math.round(120 / dt), skip = Math.ceil(20 / dt);
+      rd('power_range', v, dt);
+      for (i = 0; i < 6000; i++) { x = rd('power_range', v + 0.2 * G(), dt); if (i > 600) w += (x - v) * (x - v); }
+      for (i = 0; i < 6000; i++) { if (i % per === 0) { v = 80; rd('power_range', 20, dt); rd('power_range', v, dt); } v += 0.0833 * dt; x = rd('power_range', v + 0.2 * G(), dt); if (i % per > skip) { e += v - x; m++; } }
+      var rms = Math.sqrt(w / 5399), lag = e / m, step = rd('power_range', 20, dt);
+      if (!(rms < c[1] && Math.abs(lag) < c[2] && step === 20)) ok = false;
+      say.push(dt + ' s: rms ' + rms.toFixed(3) + ', behind ' + lag.toFixed(3) + ', step ' + step);
+    });
+    q('board smoothing is adaptive at 1x, 5x, 10x and 60x: calm at steady power, close behind a 5 % a minute ramp, no delay on a trip', ok, say.join(' | '));
+  })();
   function surTxt(v) { var sn = rcpSnap(false, true, 100), i = {}; Object.keys(sn.instruments).forEach(function (k) { i[k] = sn.instruments[k]; }); i.startup_rate = v; sn.instruments = i; sn.metadata = {};   /* no time: the display damping starts fresh */ return D.valueFor({ id: 'imro6qsncb9' }, sn).text; }
   var st = [surTxt(-0.004), surTxt(0.004), surTxt(-0.02), surTxt(0.02)].join(' ');
   q('STARTUP RATE that rounds to zero has no sign, a real rate keeps it', st === '0.00 0.00 -0.02 +0.02', st);
@@ -3093,7 +3114,13 @@ var MUTS = [
   ['the condensate pump bubbles start at 7 % hotwell instead of 5 % (critic LOW 1, 2026-12-22)', WIRING_PATH, WSRC,
    "under(5, 1) ? 1 : 0;", "under(7, 1) ? 1 : 0;"],
   ['the shutdown bank latch lets go at 99.9 %, step 626 (layman pass S-1, 2026-12-22)', WIRING_PATH, WSRC,
-   "pct >= 100 - 1e-6", "pct >= 99.9"]
+   "pct >= 100 - 1e-6", "pct >= 99.9"],
+  ['the board smoothing never speeds up when the reading moves (2026-12-22)', WIRING_PATH, WSRC,
+   "DAMP_GAP_GAIN = 4;", "DAMP_GAP_GAIN = 0;"],
+  ['the board smoothing has no heavy damping when steady (critic round 1, 2026-12-22)', WIRING_PATH, WSRC,
+   "DAMP_STEADY = 2.5", "DAMP_STEADY = 1"],
+  ['the board smoothing reads noise as movement above 1x (critic round 1, 2026-12-22)', WIRING_PATH, WSRC,
+   "DAMP_GAP_NOISE = 2.75", "DAMP_GAP_NOISE = 0"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an
