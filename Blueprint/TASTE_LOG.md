@@ -18,6 +18,7 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-22 | Three questions on the card mock-up: selected STOP and ISOLATE white instead of red; BORON STATUS and SEAL INJ moved; one border for every card | "1. Yes, white. 2. Ok. 3. I initally tried to differentiate the three major loops with subtly different cards." | Red is for trouble. The card styles mean something: primary, secondary, cooling water. Make that readable, do not flatten it. |
 | 2026-12-22 | The board's control cards, seen with a mock-up of tidier ones | "It's not always clear what's a button and what's a card." | A button must look pressable, a card and a reading must not; one outline style for everything hides that. |
 | 2026-12-22 | "Is there a better way to reduce the number fluctuations and flicker that's more accurate?" Adaptive smoothing offered with its measurements | "Yes" | Heavy while steady, light while moving; the digit hold stays refused. |
 | 2026-12-22 | Idea: hold the last digit of the smoothed board readings (power changes 42 times a minute at steady power, startup rate 28, pressure 18) | "No, I don't notice much digit flicker." | No digit hold. (The smoothing itself was then made adaptive, row above.) |
