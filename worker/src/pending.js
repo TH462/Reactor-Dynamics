@@ -25,7 +25,7 @@ import { esc, html, PAGE_HEAD, nav, etFull } from './render.js';
  * dot. SVG is left out on purpose (it can carry script). */
 export const REPORT_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 export const IMG_NAME = /^[a-z0-9_-][a-z0-9._-]{0,99}\.(png|jpg|jpeg|gif|webp)$/;
-export const STATUSES = ['planned', 'waiting on you', 'being built'];
+export const STATUSES = ['planned', 'waiting on you', 'being built', 'live'];
 export const NOTE_MAX = 4000;
 const NOTE_PREFIX = 'pending/notes/';
 const NOTES_SHOWN = 100;      // newest; older ones stay in the bucket and in the reader tool
