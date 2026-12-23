@@ -220,8 +220,15 @@
                    crossover: { D: 31.0, t: 2.99 },
                    cold_leg:  { D: 27.5, t: 2.69 } };
   /* ASME thin-wall inputs. 17.13 MPa is the code-safety design pressure this plant is built to
-   * (pwr2_pressurizer's safety setpoint); 138 MPa is the SA-533B allowable at temperature. */
-  var ASME = { P_design_mpa: 17.13, S_allow_mpa: 138 };
+   * (pwr2_pressurizer's safety setpoint). S 184 MPa = 26.7 ksi, the Section III Class A stress
+   * intensity of this steel (ORNL-TM-3520, OSTI 4707468: "26,700 psi for A302-B"); 138 (20.0 ksi)
+   * stood here without a source until 2026-12-23. It reproduces both of Ginna's walls (UFSAR Rev 29,
+   * ML20339A013): pressurizer "Shell I.D., in./calculated minimum shell thickness, in. 84/4.1" (Table
+   * 5.4-7), the rule gives 4.14 (5.64 at 20.0 ksi); reactor vessel "I.D. at shell, in. 132.0 ... Minimum
+   * vessel beltline thickness, in. 6.5" (Table 5.3-2), the rule gives 6.51 (8.86). Kewaunee the same
+   * (USAR Table 4.1-3, ML071150387). LEFT OUT: the stainless cladding (0.188 in in the pressurizer,
+   * 0.156 in the vessel, minimum); the heads carry the shell's thickness (Ginna's are 4.125 and 5.375). */
+  var ASME = { P_design_mpa: 17.13, S_allow_mpa: 184 };
   function asmeT(r_m) { return ASME.P_design_mpa * r_m / (ASME.S_allow_mpa - 0.6 * ASME.P_design_mpa); }
 
   /* ---- the derivations, run once at load so the numbers ARE their rule ---------------------- */
