@@ -634,7 +634,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 /* EACH LANE PRINTS ITS CURRENT RANGE, so no lane's amplitude is ambiguous — which is
    what makes per-lane autoscale honest now that traces are not overlaid. */
 .lane-rng {
-  /* beside the name, on the strip's own ground: never printed through a trace */
+  /* alone at the left edge, on the strip's own ground: never printed through a trace */
   font-size: 10px; color: var(--muted); white-space: nowrap;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 3px var(--bg-strip); background: var(--bg-strip); border-radius: 2px; padding: 0 4px;
@@ -643,14 +643,20 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
    same x, beside the trace end, whatever its digit count. */
 .lane-value {
   position: absolute; right: 2px; transform: translateY(-50%);
-  min-width: 13%; text-align: left;   /* left: the number sits against its bar, at the trace end (owner, 2026-12-11: "a large gap between the number and the start of the chart" — 55 px for 0°F at 1440 wide) */
+  width: 13.6%; box-sizing: border-box; text-align: left;   /* left: the number sits against its bar, at the trace end (owner, 2026-12-11: "a large gap between the number and the start of the chart" — 55 px for 0°F at 1440 wide) */
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-variant-numeric: tabular-nums;
   font-size: 12px; line-height: 1.15; color: var(--text);
   border-left: 2px solid var(--cf, var(--text-2)); padding-left: 4px;
   white-space: nowrap; pointer-events: none; font-weight: 600;
 }
-.lane-chrome.hot .lane-name, .lane-value.hot { color: var(--caution); }
+/* the name on its own line above its value */
+.lane-value .lane-name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal;   /* a long name takes two lines */
+  font-family: ui-sans-serif, "Segoe UI", Roboto, system-ui, sans-serif; font-size: 10.5px; line-height: 1.12; letter-spacing: -.01em; overflow-wrap: anywhere;
+}
+@media (max-width: 1440px) { .lane-value .lane-name { font-size: 10px; } }   /* "Containment" on one line of a laptop's column */
+.lane-value.hot .lane-name, .lane-value.hot { color: var(--caution); }
 /* Reading AT THE CURSOR rather than live — coloured so the two can never be confused.
    Cyan, because it is a property of the view and not of the plant. */
 .lane-value.at-cursor { color: var(--normal); }
@@ -678,14 +684,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   pointer-events: none;
 }
 .lane-num {
-  display: flex; align-items: baseline; gap: 6px;
+  display: flex; align-items: baseline; justify-content: flex-end; gap: 6px;   /* name beside its number */
   height: 18px; padding: 0 2px 0 4px;
   border-top: 1px solid var(--border);
   font-size: 10px; line-height: 18px;
   background: var(--bg-strip);
 }
 .lane-numv {
-  margin-left: auto; min-width: 13%; text-align: right;
+  min-width: 13%; text-align: left;
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-variant-numeric: tabular-nums;
   font-size: 11px; color: var(--text);

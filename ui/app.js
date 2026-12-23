@@ -10346,6 +10346,13 @@
    * layer is rebuilt only when its STRUCTURE changes (a lane added or dropped, a lane turning hot, the cursor, a pair).
    * An honest value change still writes its digits — that is the reading moving, not flicker. verify_chart_bands
    * "no label flicker" pins the node identity. */
+  /* A lane name has two short lines beside its value. The names that need three on a laptop have a shorter one here; the
+   * picker and the Indications tab keep the full name. */
+  var LANE_NAME = { 'Boron Sample Pending': 'Boron Smp Pending', 'Boron Sample Count': 'Boron Smp Count', 'Rod Drive MG Sets Tripped': 'Rod Drive MG Trip',
+    'Control Bank Fully Inserted': 'Ctrl Bank Inserted', 'Pump Suction Press': 'Pump Suct Press', 'PORV Tailpipe Temp': 'Tailpipe Temp',
+    'HPI Discharge Press': 'HPI Disch Press', 'AFW Discharge Press': 'AFW Disch Press', 'Accumulators Discharging': 'Accum Discharge',
+    'Condenser Cooling Water Temp': 'CW Temp' };
+  function laneName(s) { return LANE_NAME[s.label] || s.label; }
   var laneDom = null;   // { key, host, lanes: [{ chrome, rng, val, phys }], nums: [{ val, phys }], tag }
   function setTxt(el, s) { if (el && el.__t !== s) { el.__t = s; el.textContent = s; } }
   function setPos(el, prop, s) { if (el && el['__' + prop] !== s) { el['__' + prop] = s; el.style[prop] = s; } }
@@ -10376,11 +10383,13 @@
          * tell you BY HOW MUCH, which is the question #449 raised (three steady-state
          * disagreements 20-400x larger than instrument lag). */
         return '<div class="lane-chrome' + (L.hot ? ' hot' : '') + '" data-ser="' + esc(s.id) + '">' +
-                 '<span class="lane-name" style="color:' + s.c + '">' + mesc(s.label) + '</span>' +
                  '<span class="lane-rng"></span>' +
                '</div>' +
                '<div class="lane-value' + (L.hot ? ' hot' : '') + (L.cursor ? ' at-cursor' : '') +
-                 (L.dval == null ? '' : ' paired') + '" style="--cf:' + s.c + '"><span class="lv-n"></span>' +
+                 (L.dval == null ? '' : ' paired') + '" data-ser="' + esc(s.id) + '" style="--cf:' + s.c + '">' +
+                 // THE NAME SITS ON ITS VALUE (owner, 2026-12-23: "putting the names to the right lets me associate the
+                 // indication with the name faster"). The range stays at the left edge.
+                 '<span class="lane-name" style="color:' + s.c + '">' + mesc(laneName(s)) + '</span><span class="lv-n"></span>' +
                  (L.dval == null ? '' : '<span class="lane-value-phys"></span>') +
                '</div>';
       }).join('');

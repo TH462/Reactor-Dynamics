@@ -81,6 +81,25 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   await p.evaluate(function (ids) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); ids.forEach(function (k) { RD.__dev.setSeries(k, true); }); }, IDS);
   ck('10 s into a raise to 100 MWe it reads the dial at once while the ramped reference lags', up.sp === '100 MWe' && up.ref < 99, JSON.stringify(up));
   ck('the CSV export carries load_sp, equal to the dial', up.csvSp != null && Math.abs(up.csvSp - up.cmd) < 1e-3, 'load_sp ' + up.csvSp + ', dial ' + up.cmd);
+  /* ---- 2b THE NAME STANDS ON ITS VALUE (owner, 2026-12-23: "the strip chart labels should be to the right of the chart"), the range stays
+   * left, and the four longest names fit their lanes at 1366 x 768. INJECTIONS: the name back in `.lane-chrome` -> red; the wrap off -> red. */
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.evaluate(function () { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); });
+    ['adv_valve', 'ir_amps', 'pzr_dev', 'accum_vol'].forEach(function (k) { RD.__dev.setSeries(k, true); }); });
+  await sec(2); await p.waitForTimeout(400);
+  var nm = await p.evaluate(function () {
+    var cv = document.getElementById('chartCanvas').getBoundingClientRect(), edge = cv.left + 0.86 * cv.width;
+    var L = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (v) {
+      var n = v.querySelector('.lane-name'), a = n && n.getBoundingClientRect(), b = v.querySelector('.lv-n').getBoundingClientRect(), r = v.previousElementSibling.querySelector('.lane-rng').getBoundingClientRect(), vb = v.getBoundingClientRect();
+      return { t: n && n.textContent, right: !!n && a.left >= edge - 1, above: !!n && a.bottom <= b.top + 2 && b.top - a.bottom < 8, whole: !!n && n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1 && a.right <= cv.right + 1,
+               rng: r.left < cv.left + 0.1 * cv.width, top: vb.top, bot: vb.bottom }; });
+    var clear = L.every(function (x, i) { return i === 0 ? x.top >= cv.top - 3 : x.top >= L[i - 1].bot; });
+    return { L: L, clear: clear };
+  });
+  ck('each lane name stands on its own value at the right, the range at the left', nm.L.length >= 3 && nm.L.every(function (x) { return x.right && x.above && x.rng; }), JSON.stringify(nm.L));
+  ck('at 1366 x 768 the longest names are whole and no lane touches the next', nm.L.every(function (x) { return x.whole; }) && nm.clear, JSON.stringify(nm.L.map(function (x) { return x.t + (x.whole ? '' : ' CUT') + ' ' + Math.round(x.top) + '-' + Math.round(x.bot); })));
+  await p.evaluate(function (ids) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); ids.forEach(function (k) { RD.__dev.setSeries(k, true); }); }, IDS);
+  await sec(1);
   // ---- 3 no label flicker under paint lock
   await p.evaluate(function () { var s = RD.__dev.service(); s.timeAcceleration = 5; s.start(); window.StdPipe._forcePaintLock(); });
   var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
@@ -91,7 +110,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     function snap() { var bb = RD.__dev.chartBands();
       return { svg: document.getElementById('chartCanvas').innerHTML.length + ':' + RD.__dev.service().simTime,
         L: [].slice.call(host.querySelectorAll('.lane-chrome')).map(function (c) { var k = c.getAttribute('data-ser'), x = bb[k];
-          return { k: k, n: id(c.querySelector('.lane-name')), r: id(c.querySelector('.lane-rng')), rt: c.querySelector('.lane-rng').textContent, band: x ? x.lo + ',' + x.hi : '' }; }) }; }
+          return { k: k, n: id(c.nextElementSibling.querySelector('.lane-name')), r: id(c.querySelector('.lane-rng')), rt: c.querySelector('.lane-rng').textContent, band: x ? x.lo + ',' + x.hi : '' }; }) }; }
     var prev = snap(), t0 = performance.now(), o = { frames: 0, paints: 0, replaced: 0, rngNoBand: 0, empty: 0 };
     (function tick() {
       var s = snap(); o.frames++;
