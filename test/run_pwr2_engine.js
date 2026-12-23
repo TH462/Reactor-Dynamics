@@ -600,6 +600,15 @@ function runSuite(RD, rec, quiet, only) {
   /* the shell's metal: only the part of it that touches steam or the bottom water exchanges heat, and
    * it must be charged for that part alone. MEASURED on the auxiliary spray ride, metal cooling with
    * the falling pressure: 0.03 kJ off now, 80 to 100 kJ when the whole area was charged. */
+  /* the surge line carries heat BOTH ways: two identical plants, one told that cold water left */
+  var twoWay = function (kW) {
+    var e = EN.createEngine({}); run(e, 1); e._pzSurgeHeat = kW; EN.step(e, DT);
+    return eaU(e);
+  };
+  var swC = twoWay(-50000) - twoWay(0), swH = twoWay(50000) - twoWay(0);
+  ckT('...and water leaving the vessel COLDER than the hot leg cools the loop as warmer water heats it',
+      Math.abs(swC + 1000) < 20 && Math.abs(swH - 1000) < 20,
+      '50 MW for one step: ' + swC.toFixed(0) + ' and +' + swH.toFixed(0) + ' kJ (dropped, the first reads 0)');
   ckT('...and the shell gives up exactly what the water and steam receive: both spray ledgers close to 10 kJ',
       Math.abs(axA.resid) < 10 && Math.abs(spA.resid) < 10,
       'main ' + spA.resid.toFixed(2) + ' kJ, auxiliary ' + axA.resid.toFixed(2) + ' kJ');
@@ -3855,6 +3864,8 @@ var MUTATIONS = [
   ['the pressurizer relief sink is dropped (mass relieves without leaving)',
    "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });",
    '', { grp: 'A' }],
+  ['the surge line hands over only the warm half of its heat (2026-12-23)',
+   'if (eng._pzSurgeHeat) {', 'if (eng._pzSurgeHeat > 0) {', { grp: 'A' }],
   ['the spray duty is paid by the vessel and delivered nowhere (#857 undone)',
    'heats.hot_leg = (heats.hot_leg || 0) + eng._pzSprayHeat;', 'heats.hot_leg = heats.hot_leg;',
    { grp: 'A' }],
