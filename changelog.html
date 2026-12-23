@@ -42,30 +42,24 @@
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
     <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
       <a href="physics.html">Physics</a>
       <a href="roadmap.html">Roadmap</a>
-      <a href="download.html">Download</a>
-      <a class="active" href="changelog.html">Changelog</a>
       <a href="about.html">About</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page">
-  <h1>Changelog</h1>
-  <p class="lede">What has changed in the simulator, newest first.</p>
+<main class="doc">
+  <div class="doc-head">
+    <h1>Changelog</h1>
+    <p>What has changed in the simulator, newest first.</p>
+  </div>
+  <div class="body">
   <p class="log-note">Older releases are collapsed — click a version to open it.</p>
 
   <!-- ==================================================================
@@ -958,21 +952,22 @@
     </ul>
   </details>
 
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>An educational simulation. Not engineering software, and no substitute for operator training.</div>
-    <div class="links">
-      <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
-      <a href="mailto:reactordynamics@gmail.com">Contact</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="legal.html">Legal</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
-
 
 <script src="site/version.js"></script>
   <script src="site/release.js"></script>

@@ -42,44 +42,49 @@
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
     <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
       <a href="physics.html">Physics</a>
       <a href="roadmap.html">Roadmap</a>
-      <a href="download.html">Download</a>
-      <a href="changelog.html">Changelog</a>
-      <a class="active" href="about.html">About</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+      <a href="about.html" aria-current="page">About</a>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page">
-  <h1>About Reactor Dynamics</h1>
-
-  <p class="lede">Run a nuclear power plant in your browser. Start it up, change its load, break something, and see why it responds the way it does.</p>
-
-  <p>It is free, with nothing to install and no account. It needs a desktop or laptop.</p>
+<main class="doc has-toc">
+  <div class="doc-head">
+    <h1>About Reactor Dynamics</h1>
+    <p>Run a nuclear power plant in your browser. Start it up, change its load, break something, and see why it responds the way it does.</p>
+  </div>
+  <div class="toc-col">
+    <details class="toc">
+      <summary>On this page</summary>
+      <nav aria-label="On this page">
+        <a href="#what-you-can-do">What you can do</a>
+        <a href="#who-it-is-for">Who it is for</a>
+        <a href="#the-plant">The plant</a>
+        <a href="#coming-next">Coming next</a>
+        <a href="#offline-copy">Offline copy</a>
+        <a href="#bugs-and-corrections">Bugs and corrections</a>
+      </nav>
+    </details>
+  </div>
+  <div class="body">
+  <p>It is free, with nothing to install and no account. It is best on a desktop or laptop.</p>
 
   <p class="page-cta">
-    <a class="cta" href="ui/shell.html?engine=pwr2">▶&nbsp; Enter the Control Room</a>
+    <a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Enter the Control Room</a>
   </p>
 
-  <div class="hero-shot page-hero">
-    <img src="site/hero.png" alt="The Reactor Dynamics PWR control-room interface"
-         onerror="this.parentNode.style.display='none'">
-  </div>
+  <figure class="fig">
+    <img src="site/shots/board_1400.webp" srcset="site/shots/board_860.webp 860w, site/shots/board_1400.webp 1400w, site/shots/board_2120.webp 2120w" sizes="(min-width: 960px) 860px, 100vw" width="1400" height="780" loading="lazy" alt="The SLS-100 board: reactor, pressurizer, steam generator, turbine, condenser and their controls.">
+    <figcaption>FIG. 1. THE WHOLE PLANT ON ONE BOARD, AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</figcaption>
+  </figure>
 
-  <h2>What you can do</h2>
+  <h2 id="what-you-can-do">What you can do</h2>
   <ul>
     <li><strong>Start the plant up and shut it down.</strong> Go from cold shutdown at 122&nbsp;&deg;F (50&nbsp;&deg;C) to full power on the grid, and back. Six walkthroughs guide you step by step.</li>
     <li><strong>Run it at power.</strong> Change the turbine load, move the rods, add or dilute boron, and hold pressure and water level.</li>
@@ -89,41 +94,42 @@
   <p>A real startup takes hours. You can speed up time, and the walkthroughs do it for you.</p>
   <p>New to this? <a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start with a walkthrough</a>.</p>
 
-  <h2>Who it is for</h2>
+  <h2 id="who-it-is-for">Who it is for</h2>
   <p>You don&rsquo;t need to know anything about nuclear power. The walkthroughs explain each step, and the plant terms as they come up. If you lose the plant, start again.</p>
   <p>If you do know plants, you can run this one like a plant. Boron, xenon, the pressurizer and the steam side affect one another through one physics model, and the responses are calculated, not scripted.</p>
 
-  <h2>The plant</h2>
+  <h2 id="the-plant">The plant</h2>
   <p>The <strong>SLS-100</strong> is a design made for this simulator: about 100&nbsp;MWe, with one coolant loop and one steam generator. It is not a copy of a real station. The <a href="physics.html">Physics</a> page lists what the model includes and what it leaves out.</p>
 
-  <h2>Coming next</h2>
+  <h2 id="coming-next">Coming next</h2>
   <p>See the <a href="roadmap.html">Roadmap</a>.</p>
 
-  <h2>Offline copy</h2>
+  <h2 id="offline-copy">Offline copy</h2>
   <p>The simulator also comes as a <a href="download.html">single file</a> that runs without an internet connection.</p>
 
-  <h2>Bugs and corrections</h2>
+  <h2 id="bugs-and-corrections">Bugs and corrections</h2>
   <p>Report bugs and physics corrections on <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">GitHub Issues</a>, where you can see what is already known. A correction with a source, such as an NRC document number, helps most. You can also email <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>, or press <strong>Feedback</strong> in the simulator.</p>
 
   <!-- The page-level safety disclaimer that stood here was deleted 2026-08-06: it
        printed the same sentence the site footer prints, immediately above the site
        footer, so the page said it twice in a row. The footer carries it on every
        page and legal.html carries the operative version. -->
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>An educational simulation. Not engineering software, and no substitute for operator training.</div>
-    <div class="links">
-      <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
-      <a href="mailto:reactordynamics@gmail.com">Contact</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="legal.html">Legal</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
-
 
 <script src="site/version.js"></script>
 <script src="site/release.js"></script>
