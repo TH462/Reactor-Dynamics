@@ -4104,14 +4104,14 @@ if (!only && RUN_LIVE) {
      * (2026-09-27: the pre-block fixture tripped on SR HIGH FLUX and the throw hid every check after it) */
     if (!at12 || s.true_state.scrammed) { ck('2al.2 ...LOAD 10 MWe, blocks pressed 20 plant-minutes later: the leg completes (step 18 at 9 %) and both blocks hold', false, 'not run: the fixture never reached step 12 or tripped'); return; }
     toStep(S12 + 1, 30);
-    /* #808: step 13 is the feed transfer -- the card's route: 50 gpm in MAN, AUTO at 60 %, aux feed STOP.
+    /* #808: step 13 is the feed transfer -- the card's route: 50 gpm in MAN, AUTO at 60 %, aux feed STOP then AUTO.
      * Without it the turbine LATCH below refuses on "both main feedwater pumps are lost". The step
      * offsets after it moved by one (S12 + 2 is the climb to 5 %, + 3 the turbine, + 4/+ 5 the blocks). */
     svc.handleCommand({ action: 'set_feed_pump_speed', pct: 5 });
     var tF = t();
     while (t() - tF < 1800 && !(s.instruments.sg_level >= 59.5)) tick();
     svc.handleCommand({ action: 'set_feed_coupled', active: true }); holdS(5);
-    svc.handleCommand({ action: 'set_afw', auto: true });
+    svc.handleCommand({ action: 'set_afw', active: false }); svc.handleCommand({ action: 'set_afw', auto: true });
     toStep(S12 + 2, 120);
     /* to bank 223, where the old +13 from 210 landed (the fixture now leaves 12 at ~213) */
     svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: 512 - bank(), speed: 'slow' });

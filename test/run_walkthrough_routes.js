@@ -239,9 +239,9 @@ var ROUTES = {
       /* #808: SG FEED AUTO pressed straight from the aux-feed level, skipping 13a's manual fill -- the
        * card's own warning ("switched on 30 points below that it rushes cold water in"). MEASURED on the
        * harness: Tavg -9.8 degF in a minute, power 0.9 -> 3.9 % with rods still, no trip; the step must
-       * still end (13a ticks on the overshoot, 13c's STOP is the remaining press). */
+       * still end (13a ticks on the overshoot, 13c's STOP and 13d's AUTO are the remaining presses). */
       { id: 'feed_auto_early', kind: 'press early', at: '#13', set: { policy: 'seq', cmds: [
-        { action: 'set_feed_coupled', active: true }, { action: 'set_afw', auto: true }] } },
+        { action: 'set_feed_coupled', active: true }, { action: 'set_afw', active: false }, { action: 'set_afw', auto: true }] } },
       // never_tap_11 RETIRED 2026-09-27-develop-a: its tap was optional on a climbing core; 12a's tap is the
       // step's action on a LEVEL core, so skipping it is not a mistake the card can recover from
     ],

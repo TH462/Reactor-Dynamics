@@ -44,7 +44,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   pressed. Now AUTO lit means the automatic starts are on (the card reads STANDBY, RUNNING or HOLDING). STOP stops both pumps and
   turns those starts off (SECURED); it is red in Modes 1 to 3 and white in Modes 4 and 5. AUTO with main feed in service starts nothing
   and returns a running pump to standby; with main feed off it starts the motor-driven pump. Hot and cold shutdown start in STOP. A
-  save made before this loads in AUTO. Raise power 13c now presses AUTO, and the cooldown presses STOP once residual heat removal
+  save made before this loads in AUTO. Raise power 13c stops the pump with STOP and 13d presses AUTO, and the cooldown presses STOP once residual heat removal
   cools the plant (10b). MEASURED, seed 42, selector in AUTO: loss of feed, loss of offsite power, station blackout, large break, valves
   failed shut, failure to scram and Three Mile Island start and feed exactly as before; in STOP no pump starts in any of the seven. `run_pwr2_fwi_stack` check 8.
 

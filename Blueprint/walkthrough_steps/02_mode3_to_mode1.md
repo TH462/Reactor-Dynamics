@@ -290,11 +290,13 @@ Suggested time warp: 1×.
 
 Note: The card then reads HOLDING.
 
-()13c. Press AUTO on the AUX FEED WATER card, even though it is already lit. The pump stops and the card reads STANDBY.
+()13c. Press STOP on the AUX FEED WATER card and check STOP is lit. The pump stops.
 
 Suggested time warp: 1×.
 
-Note: Do not press STOP. STOP keeps the pumps from starting by themselves if main feed is lost.
+()13d. Press AUTO on the AUX FEED WATER card and check the card reads STANDBY. The pump stays off, and it starts by itself if main feed is lost.
+
+Suggested time warp: 1×.
 
 Suggested time warp: 10×.
 
@@ -302,7 +304,7 @@ Background
 
 Real crews stop raising power here, start a main feed pump by hand, and stop auxiliary feed once the main pump holds the level. AUTO on main feed aims for 65 %. If you switch it on far below that, it pumps in cold water fast. The reactor water cools about 10 °F, and power jumps from 1 % to about 4 %. If you fill to 60 % by hand first, AUTO has only 5 points left to add.
 
-[HIGHLIGHTED: SG Feed Rate, SG Feed AUTO, AFW — Auto (pulsing); SG Level, Feed Pumps, Feed Flow, AFW, Reactor Power (steady)]
+[HIGHLIGHTED: SG Feed Rate, SG Feed AUTO, AFW — Stop, AFW — Auto (pulsing); SG Level, Feed Pumps, Feed Flow, AFW, Reactor Power (steady)]
 
 
 14. Raise power past 5 %, into Mode 1, At Power.
