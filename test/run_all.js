@@ -1001,7 +1001,7 @@ var BASELINES = {
   // 25 -> 27 on 2026-08-03 (#319): pwr_post_trip's two cross-reference checks — the checklist
   // names a manual procedure, and PWR-T06 is defined in the index. This gate also REPORTS the
   // coverage number #319 tracks (58 documented, N 15 / T 19 / E 24) without enforcing it.
-  'run_procdocs.js':       { code: 0, score: '21checks 0failed' },   // 17 -> 21 MEASURED 2026-12-22 (#878): two rows for each new leg.
+  'run_procdocs.js':       { code: 0, score: '19checks 0failed' },   // 21 -> 19 2026-12-23: the Three Mile Island walkthrough is gone (5a280cf3), two rows with it. 17 -> 21 MEASURED 2026-12-22 (#878): two rows for each new leg.
        // 19 -> 17 MEASURED 2026-12-12: the retired incident walkthrough's two rows (names a manual procedure; its reference is defined). 37 -> 19 MEASURED 2026-12-11: reads the PWR2 pool, the retired pool is deleted (owner)
   // New 2026-07-29 — the manual quotes US customary first with SI in parentheses
   // (owner request). This re-derives the US value from the SI value in every pair
