@@ -1,118 +1,103 @@
 /* ============================================================================
- * site.css — ReactorDynamics.com public site (landing / about / privacy /
- * legal / changelog).
+ * site.css: ReactorDynamics.com. Everything the public pages and the generated manual pages
+ * (site/build_manuals.js) share: fonts, colours, header, inner-page layout, footer.
+ * The home page adds site/landing.css.
  *
- * Same quiet-board palette as ui/shell.css so stepping from the site into the
- * control room doesn't feel like a site change. The site pages scroll (unlike
- * the shell); color is still spent only where it means something — green for
- * "live", amber for "coming soon" / alpha, red never (reserved for the board).
+ * Same dark palette as the control room, so stepping from the site into the simulator does not
+ * feel like changing sites. Green means "go to the simulator", amber means "note this", and red
+ * is reserved for the board. test/verify_site_layout.js opens every page at five widths.
  * ========================================================================== */
 
+/* self-hosted fonts (latin subset, SIL OFL: see site/fonts/OFL-*.txt) */
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/barlow-condensed-500.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/barlow-condensed-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/barlow-condensed-700.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/ibm-plex-sans-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/ibm-plex-sans-500.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/ibm-plex-mono-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/ibm-plex-mono-500.woff2) format("woff2")}
+
 :root {
-  --bg: #070A0C;
-  --bg-panel: #0E1216;
+  --bg: #0A0D0F;
+  --bg-deep: #06090B;       /* behind pictures of the board */
+  --bg-panel: #11161A;
   --bg-elevated: #161B21;
-  --border: #232931;
-  --text: #E4E9EE;
-  --text-2: #98A3AF;
-  --muted: #69757F;
+  --border: #262D34;
+  --rule-2: #1B2126;        /* between list rows */
+  --text: #E6EAEE;
+  --text-2: #B4BDC6;        /* reading text */
+  --dim: #9AA5B0;
+  --muted: #8A949E;
   --normal: #5BB3C4;
   --caution: #D9A441;
   --running: #46A35E;
-  --core-glow: #00C4FF;
-  --radius: 6px;
-  --content: 980px;
+  --radius: 2px;
+  --g: 16px;                /* page side margin */
+  --cond: "Barlow Condensed", system-ui, sans-serif;
+  --sans: "IBM Plex Sans", ui-sans-serif, "Segoe UI", Roboto, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
+@media (min-width: 700px) { :root { --g: 32px; } }
+@media (min-width: 1200px) { :root { --g: 48px; } }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: ui-sans-serif, "Segoe UI", Roboto, system-ui, sans-serif;
-  font-size: 16px;
-  line-height: 1.6;
-}
-.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
-
+html { scroll-behavior: smooth; scroll-padding-top: 16px; -webkit-text-size-adjust: 100%; }
+@media (min-width: 821px) { html { scroll-padding-top: 76px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--sans); }
+.mono { font-family: var(--mono); }
+img { display: block; max-width: 100%; height: auto; }
 a { color: var(--normal); text-decoration: none; }
 a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--caution); outline-offset: 3px; }
+[hidden] { display: none !important; }   /* RD.Flags.applyDom hides with the attribute; an author display rule would beat the UA one */
 
-/* ================================================================== header */
-.site-header {
-  position: sticky; top: 0; z-index: 10;
-  background: rgba(7, 10, 12, 0.92);
-  backdrop-filter: blur(6px);
-  border-bottom: 1px solid var(--border);
+h1 {
+  font: 600 clamp(38px, 9vw, 52px)/1 var(--cond); text-transform: uppercase;
+  letter-spacing: .5px; margin: 0 0 12px; overflow-wrap: break-word;
 }
-.site-header .bar {
-  max-width: var(--content); margin: 0 auto; padding: 12px 20px;
-  display: flex; align-items: center; gap: 16px;
-}
+h2 { font: 600 26px/1.1 var(--cond); text-transform: uppercase; letter-spacing: 1px; margin: 0 0 12px; }
+
+/* ================================================================== header
+ * Four links and one button on every page, always visible: no menu button, no script. */
+.site-header { background: var(--bg); border-bottom: 1px solid var(--border); }
+.site-header .bar { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 var(--g); }
 .brand {
-  font-weight: 700; font-size: 18px; color: var(--text); letter-spacing: 0.2px;
-  white-space: nowrap;
+  font: 700 21px/44px var(--cond); letter-spacing: 3px; text-transform: uppercase;
+  color: var(--text); white-space: nowrap;
 }
 .brand:hover { text-decoration: none; }
-.brand-alpha {
-  border: 1px solid var(--caution); color: var(--caution); border-radius: 999px;
-  padding: 2px 9px; font-size: 11px; font-weight: 700; letter-spacing: 1.4px;
-  line-height: 1.4; white-space: nowrap;
+/* ALPHA is the warning; the version beside it is what a bug report quotes. site/nav.js fills
+   the version from RD_RELEASE and leaves it empty when there is none. */
+.brand-alpha, .brand-ver { color: var(--muted); font: 500 11px var(--mono); letter-spacing: .8px; white-space: nowrap; }
+.brand-alpha { border-left: 1px solid var(--border); padding-left: 14px; }
+.brand-ver { margin-left: -8px; }
+.site-nav { margin-left: auto; display: flex; gap: 26px; font: 500 15px var(--sans); }
+.site-nav a { color: var(--dim); line-height: 44px; }
+.site-nav a:hover { color: var(--text); text-decoration: none; }
+.site-nav a[aria-current] { color: var(--text); box-shadow: inset 0 -2px 0 var(--caution); }
+.btn {
+  display: inline-flex; align-items: center; gap: 14px; max-width: 100%;
+  border: 2px solid var(--running); border-radius: var(--radius); background: #0F1F14; color: #9FE3B0;
+  font: 600 19px/1.2 var(--cond); letter-spacing: 2.5px; text-transform: uppercase; padding: 14px 22px;
 }
-/* Release number beside the ALPHA badge. Deliberately QUIETER than the badge — no border,
-   muted colour — because ALPHA is the warning and the version is only the reference you
-   quote in a bug report. Filled by site/nav.js from RD_RELEASE; empty when there is no
-   version to show, and an empty inline span occupies nothing, so the header is unchanged. */
-.brand-ver {
-  color: var(--muted, #8b96a5); font-size: 11px; font-weight: 600;
-  letter-spacing: 0.8px; line-height: 1.4; white-space: nowrap;
-  margin-left: -8px;   /* .bar sets gap:16px; pull the version toward the badge so they read as a pair */
+.btn:hover { background: #14291A; text-decoration: none; }
+.btn.play { border-width: 1px; font-size: 16px; letter-spacing: 2px; gap: 9px; padding: 6px 14px; min-height: 36px; }
+.btn .mono { font-size: 14px; letter-spacing: 1px; }
+.btn i { width: 8px; height: 8px; background: var(--running); flex: none; }
+@media (min-width: 821px) { .site-header { position: sticky; top: 0; z-index: 10; } }
+@media (max-width: 820px) {
+  .site-header .bar { flex-wrap: wrap; gap: 0 8px; padding-top: 6px; }
+  .brand { font-size: 19px; letter-spacing: 1.8px; }
+  .brand-alpha, .brand-ver { display: none; }
+  .btn.play { margin-left: auto; order: 2; min-height: 44px; }
+  .site-nav {
+    order: 3; flex: 0 0 calc(100% + var(--g) * 2); margin: 6px calc(var(--g) * -1) 0; padding: 0 var(--g);
+    gap: 0; justify-content: space-between; border-top: 1px solid var(--border);
+  }
+  .site-nav a { min-width: 44px; }
+  .brand-test { letter-spacing: .6px !important; padding: 2px 7px !important; }
 }
-/* Burger + dropdown (site menu) */
-.nav-wrap {
-  margin-left: auto;
-  position: relative;
-  flex: 0 0 auto;
-}
-.nav-burger {
-  display: flex; flex-direction: column; justify-content: center; gap: 5px;
-  width: 40px; height: 36px; padding: 8px 9px;
-  background: var(--bg-elevated); border: 1px solid var(--border);
-  border-radius: var(--radius); cursor: pointer;
-  color: var(--text-2);
-}
-.nav-burger:hover { border-color: var(--normal); color: var(--text); }
-.nav-burger span {
-  display: block; height: 2px; width: 100%;
-  background: currentColor; border-radius: 1px;
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-.nav-burger.is-open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
-.nav-burger.is-open span:nth-child(2) { opacity: 0; }
-.nav-burger.is-open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
-
-.site-nav {
-  display: none;
-  position: absolute; top: calc(100% + 8px); right: 0;
-  min-width: 200px;
-  flex-direction: column; gap: 0;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-  padding: 6px 0;
-  z-index: 20;
-}
-.site-nav.is-open { display: flex; }
-.site-nav a {
-  display: block; color: var(--text-2); font-size: 14px;
-  padding: 10px 16px; text-decoration: none; white-space: nowrap;
-}
-.site-nav a:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); text-decoration: none; }
-.site-nav a.active { color: var(--text); font-weight: 600; }
-/* Disabled links: intentional "not yet" (e.g. gated features), not broken links. */
-a.disabled { pointer-events: none; cursor: default; opacity: 0.4; text-decoration: none; }
 
 /* ========================================================== TEST BUILD marker
  * The test site (`develop.reactor-dynamics.pages.dev`) serves the same pages as the
@@ -169,150 +154,65 @@ html[data-channel="dev"] .brand-test {
   font-size: 11px; font-weight: 700; letter-spacing: 1.4px; white-space: nowrap;
 }
 
-/* ==================================================================== hero */
-.hero { text-align: center; padding: 64px 20px 40px; }
-/* Landing-page announcement (2026-09-28) — a quiet pill above the headline, green for
-   "new and running", deliberately smaller than the h1 and the CTA so it reads as news. */
-.announce {
-  display: block; width: fit-content; max-width: 100%; margin: 0 auto 18px;
-  border: 1px solid var(--running); border-radius: 999px;
-  background: rgba(70, 163, 94, 0.10); color: var(--text);
-  padding: 5px 14px 5px 6px; font-size: 13px; line-height: 1.4;
+/* ============================================================= inner pages
+ * <main class="doc"> = .doc-head, then .toc (optional) beside .body. */
+.doc { display: grid; grid-template-columns: minmax(0, 1fr); }
+.doc-head { padding: 36px var(--g) 28px; border-bottom: 1px solid var(--border); }
+.doc-head p { margin: 0; color: var(--dim); font-size: 17px; max-width: 640px; }
+/* "On this page": a closed list on a phone, always open at the left on a desktop. Holding it open
+   needs ::details-content, so everything that turns the summary into a plain heading is inside
+   @supports: a browser without it keeps a closed list that opens on a click. */
+.toc { border-bottom: 1px solid var(--border); font: 500 15px/1.4 var(--sans); }
+.toc summary {
+  padding: 0 var(--g); line-height: 48px; cursor: pointer; font: 500 12px/48px var(--mono);
+  letter-spacing: 1px; text-transform: uppercase; color: var(--dim);
 }
-.announce-tag {
-  display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px;
-  background: var(--running); color: #07130B;
-  font-size: 11px; font-weight: 700; letter-spacing: 1.2px;
-}
-/* Sits BELOW the CTA, not above it (2026-08-06). It was the first thing on the
-   page for a month: a visitor's opening handshake was a limitation, before they
-   had been told what the thing is or who it is for. It still has to be seen
-   before anyone downloads on a phone, so it keeps the caution border and stays
-   above the fold — it just no longer leads. */
-.alpha-note {
-  display: block; width: fit-content; max-width: 100%; margin: 22px auto 0;
-  background: rgba(217, 164, 65, 0.10); border: 1px solid var(--caution);
-  color: var(--caution); border-radius: var(--radius);
-  padding: 8px 16px; font-size: 13px; font-weight: 600; letter-spacing: 0.2px;
-}
-.hero h1 {
-  font-size: clamp(28px, 5vw, 44px); line-height: 1.15; margin: 0 0 14px;
-  letter-spacing: -0.5px;
-}
-.hero .sub {
-  color: var(--text-2); font-size: clamp(15px, 2.2vw, 19px);
-  max-width: 640px; margin: 0 auto 28px;
-}
-.cta {
-  display: inline-block;
-  background: var(--bg-elevated);
-  border: 1px solid var(--normal);
-  color: var(--text);
-  padding: 13px 30px; border-radius: var(--radius);
-  font-size: 17px; font-weight: 600;
-  box-shadow: 0 0 24px rgba(0, 196, 255, 0.12);
-  transition: box-shadow 0.15s, transform 0.15s;
-}
-.cta:hover {
-  text-decoration: none;
-  box-shadow: 0 0 34px rgba(0, 196, 255, 0.28);
-  transform: translateY(-1px);
-}
-/* Full control-room board at site/hero.png; frame collapses if the file is missing. */
-.hero-shot {
-  max-width: var(--content); margin: 40px auto 0; padding: 0 20px;
-}
-.hero-shot img {
-  width: 100%; display: block; border-radius: var(--radius);
-  border: 1px solid var(--border);
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55);
-}
-.hero-intro {
-  max-width: 640px; margin: 24px auto 0; padding: 0 20px;
-  color: var(--text-2); font-size: 15px; line-height: 1.55;
-  text-align: center;
-}
-
-/* ================================================================ sections */
-.section { max-width: var(--content); margin: 0 auto; padding: 48px 20px; }
-.section h2 {
-  font-size: 13px; font-weight: 600; letter-spacing: 2px;
-  text-transform: uppercase; color: var(--muted); margin: 0 0 22px;
-}
-
-/* ============================================================= plant cards */
-.plants-live { display: block; max-width: 520px; }
-.plants-later-label {
-  margin: 28px 0 12px; font-size: 12px; font-weight: 600;
-  letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted);
-}
-.plants-later {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
-}
-@media (max-width: 760px) { .plants-later { grid-template-columns: 1fr; } }
-.plant-card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 22px 20px;
-  display: flex; flex-direction: column; gap: 8px;
-  color: var(--text);
-}
-.plant-card h3 { margin: 0; font-size: 22px; }
-.plant-card .kind { color: var(--normal); font-size: 13px; letter-spacing: 0.5px; }
-.plant-card p { margin: 0; color: var(--text-2); font-size: 14px; flex: 1; }
-.plant-card .go {
-  margin-top: 14px; align-self: flex-start;
-  border: 1px solid var(--running); border-radius: var(--radius);
-  color: var(--text); padding: 8px 18px; font-size: 14px; font-weight: 600;
-}
-.plant-card.live { transition: border-color 0.15s, transform 0.15s; }
-.plant-card.live:hover {
-  text-decoration: none; border-color: var(--running); transform: translateY(-2px);
-}
-.plant-card.live:hover .go { background: rgba(70, 163, 94, 0.12); }
-.plant-card.soon { opacity: 0.48; }
-.badge-soon {
-  margin-top: 14px; align-self: flex-start;
-  border: 1px solid var(--border); border-radius: var(--radius);
-  color: var(--muted); padding: 8px 18px;
-  font-size: 12px; font-weight: 700; letter-spacing: 1.5px;
-}
-
-/* ================================================================ features */
-.features { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-@media (max-width: 760px) { .features { grid-template-columns: 1fr; } }
-.feature {
-  background: var(--bg-panel); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 18px 20px;
-}
-.feature h3 { margin: 0 0 6px; font-size: 16px; }
-.feature p { margin: 0; color: var(--text-2); font-size: 14px; }
-
-/* ============================================================ content pages */
-.page { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
-.page h1 { font-size: 32px; margin: 0 0 8px; letter-spacing: -0.5px; }
-.page .lede { color: var(--text-2); font-size: 18px; margin: 0 0 32px; }
-.page h2 {
-  font-size: 20px; margin: 36px 0 10px;
-  text-transform: none; letter-spacing: 0; color: var(--text);
-}
-.page h3 {
-  font-size: 16px; margin: 20px 0 8px; font-weight: 600; color: var(--text);
-}
-.page p, .page li { color: var(--text-2); }
-.page strong { color: var(--text); }
-.page ul { padding-left: 1.25em; }
-.page .page-cta { margin: 24px 0 8px; }
-.page .page-cta-bottom { margin: 32px 0 0; }
-.page .page-hero { padding: 0; margin: 28px 0 8px; }
-.page .page-disclaimer { color: var(--text-2); margin-top: 2rem; }
+.toc summary:focus-visible { outline-offset: -3px; }
+.toc nav { padding: 0 var(--g) 12px; }
+.toc a { display: flex; align-items: center; min-height: 44px; padding: 7px 0; color: var(--dim); border-top: 1px solid var(--rule-2); }
+.toc a:hover { color: var(--text); text-decoration: none; }
+.body { padding: 8px var(--g) 48px; min-width: 0; }
+.body h2 { border-top: 1px solid var(--border); margin: 32px 0 12px; padding-top: 28px; }
+.body > h2:first-child { border-top: 0; margin-top: 0; }
+.body h3 { font: 500 17px/1.35 var(--sans); margin: 24px 0 8px; color: var(--text); }
+.body p, .body li { color: var(--text-2); max-width: 680px; }
+.body p { margin: 0 0 12px; }
+.body > p:first-child { margin-top: 20px; }
+.body strong, .body b { color: var(--text); font-weight: 500; }
+.body p a, .body li a { text-decoration: underline; text-decoration-color: #2F5F69; text-underline-offset: 3px; }
+.body p a:hover, .body li a:hover { text-decoration-color: currentColor; }
+.body p a.btn { text-decoration: none; }
+.body ul { margin: 0 0 12px; padding: 0; list-style: none; max-width: 720px; }
+.body ul > li { padding: 9px 0 9px 18px; border-top: 1px solid var(--rule-2); position: relative; }
+.body ul > li:first-child { border-top: 0; }
+.body ul > li::before { content: ""; position: absolute; left: 0; top: 21px; width: 7px; height: 1px; background: var(--caution); }
+.body code { font-family: var(--mono); font-size: .9em; overflow-wrap: anywhere; }
+.body .page-cta { margin: 16px 0 24px; }
 .notice {
-  background: var(--bg-panel); border: 1px solid var(--caution);
-  border-radius: var(--radius); padding: 12px 16px;
-  color: var(--text-2); font-size: 14px; margin-bottom: 28px;
+  background: #1C160B; border: 1px solid #5A4520; border-radius: var(--radius); padding: 12px 16px;
+  color: #E8D3A4; max-width: 720px; margin: 24px 0 8px;
 }
-.notice strong { color: var(--caution); }
+.notice strong { color: #F0C469; }
+.fig { margin: 16px 0 0; border: 1px solid var(--border); background: var(--bg-deep); max-width: 860px; }
+.fig img { width: 100%; }
+.fig figcaption, .figcap { padding: 8px 12px 10px; font: 500 11px/1.5 var(--mono); color: var(--muted); letter-spacing: .6px; }
+.fig figcaption { border-top: 1px solid var(--border); }
+@media (min-width: 1000px) {
+  .doc-head { padding: 52px var(--g) 36px; }
+  .doc.has-toc { grid-template-columns: 300px minmax(0, 1fr); }
+  .has-toc .doc-head { grid-column: 1 / -1; }
+  .toc-col { border-right: 1px solid var(--border); padding: 28px 24px 36px var(--g); min-width: 0; }
+  .toc { position: sticky; top: 76px; border: 0; font-size: 14px; max-height: calc(100vh - 96px); overflow-y: auto; }
+  .toc summary { padding: 0; line-height: 24px; margin-bottom: 8px; }
+  .toc nav { padding: 0; }
+  .toc a { min-height: 0; }
+  @supports selector(::details-content) {
+    .toc summary { pointer-events: none; list-style: none; }
+    .toc summary::-webkit-details-marker { display: none; }
+    .toc::details-content { content-visibility: visible; display: block; block-size: auto; }
+  }
+  .has-toc .body { padding: 8px var(--g) 56px 44px; }
+}
 
 /* =============================================================== changelog */
 /* Entries are <details class="log-entry"><summary class="log-head">. Six releases
@@ -321,16 +221,19 @@ html[data-channel="dev"] .brand-test {
    scannable. `display:flex` on the summary suppresses the default disclosure
    triangle in every engine, so the chevron below is drawn by hand — do not
    remove it and leave the flex, or the rows lose their only affordance. */
-.log-entry { border-top: 1px solid var(--border); padding-top: 24px; margin-top: 32px; }
-.log-entry:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
+.log-entry { border-top: 1px solid var(--border); padding: 8px 0; }
+.log-entry[open] { padding-bottom: 20px; }
+.log-entry:first-of-type { border-top: none; }
 .log-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.log-head h2 { margin: 0; border: none; padding: 0; font-size: 20px; }
+.body .log-head h2 { margin: 0; border: none; padding: 0; font-size: 20px; }
+.body .log-entry li::before { content: none; }   /* the tag is the marker */
+.body .log-entry ul > li { border: 0; padding: 0; }
 /* nowrap + a shrinkable h2. The base .log-head wraps, which was invisible while every
    entry was expanded and its head was one line among twenty; collapsed, a long headline
    pushed the date onto a line of its own and the version list read as ragged pairs.
    The headline now wraps INSIDE its own box and the version and date stay on the first
    line, where a scanner is looking for them. Wrapping comes back on a narrow screen. */
-summary.log-head { cursor: pointer; list-style: none; flex-wrap: nowrap; }
+summary.log-head { cursor: pointer; list-style: none; flex-wrap: nowrap; min-height: 44px; padding: 8px 0; }
 summary.log-head h2 { flex: 1 1 auto; min-width: 0; }
 summary.log-head .log-ver, summary.log-head .log-date { flex: 0 0 auto; }
 @media (max-width: 620px) { summary.log-head { flex-wrap: wrap; } }
@@ -366,29 +269,8 @@ summary.log-head:focus-visible { outline: 2px solid var(--normal); outline-offse
   padding: 28px 20px; text-align: center; color: var(--muted); font-size: 15px;
 }
 
-/* ================================================================== footer */
-.site-footer {
-  border-top: 1px solid var(--border);
-  margin-top: 32px; padding: 28px 20px 40px;
-}
-.site-footer .inner {
-  max-width: var(--content); margin: 0 auto;
-  color: var(--muted); font-size: 13px;
-}
-.site-footer .links { margin-top: 8px; display: flex; gap: 18px; flex-wrap: wrap; }
-.site-footer a { color: var(--text-2); }
-
-/* Download page — the primary action. Deliberately the only button of its size on the
-   site: the page exists to do one thing. */
-.btn-download {
-  display: inline-block; padding: 14px 26px; margin: 8px 0 4px;
-  background: var(--accent, #2f81f7); color: #fff; border-radius: 8px;
-  font-size: 17px; font-weight: 600; text-decoration: none;
-  border: 1px solid rgba(255,255,255,.14);
-}
-.btn-download:hover { filter: brightness(1.08); text-decoration: none; }
-.btn-download .mono { opacity: .72; font-weight: 400; font-size: 14px; }
-.dl-note { color: var(--text-2); font-size: 14px; margin-top: 4px; }
+/* ================================================================ download */
+.dl-note { font-size: 15px; }
 /* Version · date · size, filled from download/manifest.js at deploy (2026-08-06).
    Without it "latest.zip" gave a returning visitor no way to tell whether they
    already had this build. Stays hidden until the manifest fills it, so a local
@@ -400,25 +282,35 @@ summary.log-head:focus-visible { outline: 2px solid var(--normal); outline-offse
 .dl-meta .sep { color: var(--muted); margin: 0 8px; }
 
 /* ================================================== operator manual pages (manuals/) */
-.page.manual { max-width: 900px; }
-.manual-crumb { font-size: 13px; color: var(--muted); margin: 0 0 18px; }
-.manual-crumb .cta-inline { font-weight: 600; }
-.page.manual h1 { margin-bottom: 12px; }
-.page.manual h4, .page.manual h5 { color: var(--text); margin: 18px 0 6px; }
-.page.manual hr { border: 0; border-top: 1px solid var(--border); margin: 22px 0; }
-.page.manual b { color: var(--text); }
-.page.manual code, .page.manual pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.88em; }
-.page.manual code { background: var(--bg-elevated); padding: 1px 5px; border-radius: 4px; }
-.page.manual pre { background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 12px 14px; overflow-x: auto; }
-.page.manual blockquote { margin: 14px 0; padding: 2px 16px; border-left: 3px solid var(--caution);
-  background: var(--bg-panel); }
-.page.manual .mdoc-tw { overflow-x: auto; margin: 14px 0; }
-.page.manual table { border-collapse: collapse; width: 100%; font-size: 14px; }
-.page.manual th, .page.manual td { border: 1px solid var(--border); padding: 6px 10px; text-align: left;
-  vertical-align: top; color: var(--text-2); }
-.page.manual th { background: var(--bg-elevated); color: var(--text); }
-.manual-pager { display: flex; justify-content: space-between; gap: 16px; margin: 40px 0 16px;
-  padding-top: 16px; border-top: 1px solid var(--border); font-size: 14px; }
-.manual-license { font-size: 13px; color: var(--muted); }
-.manual-toc { columns: 2 300px; }
+.doc-head .manual-crumb { font: 500 13px/44px var(--mono); margin: -20px 0 0; }
+.manual-crumb a { display: inline-block; }
+.manual .body > p, .manual .body li { max-width: 760px; }
+.manual .body ol { padding-left: 1.5em; max-width: 760px; }
+.manual .body ol > li { padding: 4px 0; }
+.manual .body li > ul { margin: 6px 0 0; }
+.manual .body h4, .manual .body h5 { font: 500 16px/1.35 var(--sans); margin: 18px 0 6px; }
+.manual .body hr { border: 0; margin: 0; }   /* the rule above each h2 already separates sections */
+.manual .body pre {
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 12px 14px; overflow-x: auto; font: 13.5px/1.5 var(--mono);
+}
+.manual .body p code, .manual .body li code, .manual .body td code { background: var(--bg-elevated); padding: 1px 5px; border-radius: var(--radius); }
+.manual .body blockquote { margin: 14px 0; padding: 10px 16px 1px; border-left: 3px solid var(--caution); background: var(--bg-panel); max-width: 780px; }
+.manual .mdoc-tw { overflow-x: auto; margin: 14px 0; }
+.manual table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.manual th, .manual td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; color: var(--text-2); }
+.manual th { background: var(--bg-elevated); color: var(--text); font-weight: 500; }
+.manual-pager {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; margin: 40px 0 16px;
+  padding-top: 8px; border-top: 1px solid var(--border); font: 500 15px/1.4 var(--sans);
+}
+.manual-pager a { display: inline-flex; align-items: center; min-height: 44px; }
+.body .manual-license { font-size: 13.5px; color: var(--muted); }
+
+/* ================================================================== footer */
+.site-footer { border-top: 1px solid var(--border); padding: 20px var(--g) 40px; font: 400 14px/1.5 var(--sans); }
+.site-footer .links { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.site-footer a { color: var(--dim); line-height: 44px; min-width: 44px; }
+.site-footer .note { margin: 8px 0 0; color: var(--muted); }
+.site-footer .links #ver { color: var(--muted); font-size: 12px; line-height: 44px; }
+@media (min-width: 821px) { .site-footer .links #ver { margin-left: auto; } }

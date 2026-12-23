@@ -42,34 +42,46 @@
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
     <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
-      <a class="active" href="physics.html">Physics</a>
+      <a href="physics.html" aria-current="page">Physics</a>
       <a href="roadmap.html">Roadmap</a>
-      <a href="download.html">Download</a>
-      <a href="changelog.html">Changelog</a>
       <a href="about.html">About</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page">
-  <h1>Physics behind the simulator</h1>
-
-  <h2>The plant: SLS-100</h2>
+<main class="doc has-toc">
+  <div class="doc-head">
+    <h1>Physics behind the simulator</h1>
+    <p>What the model includes and what it leaves out.</p>
+  </div>
+  <div class="toc-col">
+    <details class="toc">
+      <summary>On this page</summary>
+      <nav aria-label="On this page">
+        <a href="#the-plant-sls-100">The plant: SLS-100</a>
+        <a href="#core-power-and-reactivity">Core power and reactivity</a>
+        <a href="#heat-pressure-and-water-inventory">Heat, pressure and water inventory</a>
+        <a href="#steam-plant-and-generator">Steam plant and generator</a>
+        <a href="#containment">Containment</a>
+        <a href="#instruments-and-protection">Instruments and protection</a>
+        <a href="#what-is-left-out">What is left out</a>
+      </nav>
+    </details>
+  </div>
+  <div class="body">
+  <h2 id="the-plant-sls-100">The plant: SLS-100</h2>
   <p>The <strong>SLS-100</strong> (Single Loop Simulated) is a compact pressurized water reactor (PWR) of about 100&nbsp;MWe. It has one reactor coolant loop: core, coolant pump, U-tube steam generator and pressurizer. Around it are the steam and feedwater plant, charging and letdown, emergency core cooling with an accumulator, residual heat removal, containment, and reactor protection. One model covers cold shutdown at 122&nbsp;&deg;F (50&nbsp;&deg;C) through full power.</p>
+  <figure class="fig">
+    <img src="site/shots/board_1400.webp" srcset="site/shots/board_860.webp 860w, site/shots/board_1400.webp 1400w, site/shots/board_2120.webp 2120w" sizes="(min-width: 960px) 860px, 100vw" width="1400" height="780" fetchpriority="high" alt="The SLS-100 board: reactor, pressurizer, steam generator, turbine, condenser and their controls.">
+    <figcaption>FIG. 1. THE WHOLE PLANT ON ONE BOARD, AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</figcaption>
+  </figure>
 
-  <h2>Core power and reactivity</h2>
+  <h2 id="core-power-and-reactivity">Core power and reactivity</h2>
   <ul>
     <li><strong>Point kinetics</strong> with six delayed-neutron groups. The core has one average power and no shape.</li>
     <li><strong>Reactivity</strong> from control rods, fuel temperature (Doppler), coolant density, steam voids, boron and xenon.</li>
@@ -77,7 +89,7 @@
     <li><strong>Decay heat</strong> in four groups that follow the power history.</li>
   </ul>
 
-  <h2>Heat, pressure and water inventory</h2>
+  <h2 id="heat-pressure-and-water-inventory">Heat, pressure and water inventory</h2>
   <ul>
     <li><strong>Coolant loop:</strong> nine nodes around the loop and one for the vessel heads, with mass and energy balances. Loop flow is calculated from momentum.</li>
     <li><strong>Pressurizer:</strong> steam over layered water, with heaters, spray, a relief valve and safety valves. It can fill completely or empty.</li>
@@ -87,19 +99,19 @@
     <li><strong>Core damage:</strong> cladding oxidation and the hydrogen it makes.</li>
   </ul>
 
-  <h2>Steam plant and generator</h2>
+  <h2 id="steam-plant-and-generator">Steam plant and generator</h2>
   <ul>
     <li><strong>Steam generator:</strong> a mass and energy balance. Level moves with feedwater, auxiliary feedwater and steam flow. A generator that dries out stops removing heat.</li>
     <li><strong>Turbine load</strong> is a steam demand on the reactor. It moves at a rate you set, 5&nbsp;MWe a minute by default, and electrical output lags the steam by a few seconds.</li>
     <li><strong>Condenser:</strong> vacuum is calculated. Losing it trips the turbine and blocks the steam dump.</li>
   </ul>
-  <h2>Containment</h2>
+  <h2 id="containment">Containment</h2>
   <p>One volume with spray, fan coolers, and concrete and steel that absorb heat.</p>
 
-  <h2>Instruments and protection</h2>
+  <h2 id="instruments-and-protection">Instruments and protection</h2>
   <p>The board shows instrument readings, which lag, carry noise and can fail. Trips, interlocks and automatic controls use instrument readings too, so a failed transmitter can mislead them as well.</p>
 
-  <h2>What is left out</h2>
+  <h2 id="what-is-left-out">What is left out</h2>
   <ul>
     <li>No power shape across the core, and no xenon oscillation.</li>
     <li>One loop. No multi-loop or fuel-channel flow detail.</li>
@@ -109,21 +121,22 @@
   </ul>
 
   <p>For coefficients and known departures from real plants, see the simulation physics chapter of the <a href="manuals/index.html">manual</a> or the source on <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>.</p>
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>An educational simulation. Not engineering software, and no substitute for operator training.</div>
-    <div class="links">
-      <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
-      <a href="mailto:reactordynamics@gmail.com">Contact</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="legal.html">Legal</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
-
 
 <script src="site/version.js"></script>
 <script src="site/release.js"></script>

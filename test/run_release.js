@@ -177,6 +177,11 @@ function descending(list, get) {
   return null;
 }
 var siteOOO = descending(siteEntries, function (e) { return e.ver; });
+// The in-app copy (Settings, About) is built from changelog.html and legal.html. A page redesign broke the
+// packer on 2026-12-23 and every gate stayed green, so the copy is compared here.
+var packed = require('child_process').spawnSync(process.execPath, [path.join(ROOT, 'tools', 'pack_site_docs.js'), '--check'], { encoding: 'utf8' });
+check('SITE', 'ui/site_docs.js', 'the in-app changelog and legal text match the pages',
+  packed.status === 0 ? null : (packed.stdout + packed.stderr).trim().slice(0, 300));
 check('SITE', 'changelog.html', 'entries are newest-first',
   siteOOO ? null : 'strictly descending — a new entry went to the top, as the file says');
 

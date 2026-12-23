@@ -22,7 +22,7 @@ Describe every operator control and major indication on the PWR board, with purp
 | **Instruments only** | You see lagged/noisy/failable readings, not true state (unless diagnostic overlay). |
 | **AUTO vs MAN** | Manual action on an automated control often forces MAN until re-engaged. |
 | **ESF actuations LATCH** | Safety injection and aux feed start themselves and **stay started**. A manual stop is not a MANUAL selection — it is **refused**, out loud, until the actuation's reset permissive is satisfied (§17.4). |
-| **Two-press** | SCRAM, MSIV close, PORV block isolate, etc. require arm then confirm. |
+| **Two-press** | SCRAM, ROD MG and closing the MSIV need a second press within 3 s. No other control asks for one. |
 | **Tap vs. hold (rod drive)** | Control-bank Raise/Lower: a quick click steps one step; hold to drive continuously, release to stop. Shutdown-bank Withdraw/Insert: one click drives the whole way (fast speed) — no hold. |
 
 ---
@@ -434,7 +434,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 | **Purpose** | Isolation valve upstream of PORV |
 | **Default** | Open (relief path available) |
 | **Isolate** | Stops all PORV line flow even if PORV stuck open — **key TMI recovery** |
-| **Arming** | Two-press CONFIRM? on Isolate |
+| **Arming** | None: one press shuts or opens it |
 
 **NOTE:** Spring safety valves are a **separate** path; block valve does not isolate safeties.
 

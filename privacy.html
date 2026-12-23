@@ -42,39 +42,45 @@
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
     <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
       <a href="physics.html">Physics</a>
       <a href="roadmap.html">Roadmap</a>
-      <a href="download.html">Download</a>
-      <a href="changelog.html">Changelog</a>
       <a href="about.html">About</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page">
-  <h1>Privacy</h1>
-  <p class="lede">No accounts, no ads, and no tracking across other sites. The simulator runs in your browser.</p>
-
-  <h2>What stays on your machine</h2>
+<main class="doc has-toc">
+  <div class="doc-head">
+    <h1>Privacy</h1>
+    <p>No accounts, no ads, and no tracking across other sites. The simulator runs in your browser.</p>
+  </div>
+  <div class="toc-col">
+    <details class="toc">
+      <summary>On this page</summary>
+      <nav aria-label="On this page">
+        <a href="#what-stays-on-your-machine">What stays on your machine</a>
+        <a href="#page-views">Page views</a>
+        <a href="#usage-data">Usage data</a>
+        <a href="#feedback-you-send">Feedback you send</a>
+        <a href="#the-offline-download">The offline download</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </details>
+  </div>
+  <div class="body">
+  <h2 id="what-stays-on-your-machine">What stays on your machine</h2>
   <p>Your saved plants and your progress are kept in your browser. They are not uploaded, with one exception: a feedback report with the recording attached includes the state of the plant at that moment.</p>
 
-  <h2>Page views</h2>
+  <h2 id="page-views">Page views</h2>
   <p><strong>Cloudflare</strong>, who host this site, count page views. The count records the page, the link you came from, your country, and your device type, browser and operating system. It sets <strong>no cookies</strong> and does not follow you to other sites. If your browser blocks it, the site works the same.</p>
   <p>Cloudflare keeps the detail for a week. Once a day we save that day&rsquo;s <strong>totals</strong> and keep them for <strong>two years</strong>. They are counts, with nothing in them about one person.</p>
 
-  <h2>Usage data</h2>
+  <h2 id="usage-data">Usage data</h2>
   <p>The simulator and the pages of this site send anonymous usage data, so we can see which parts are confusing and where people stop. It sends:</p>
 
   <ul>
@@ -95,32 +101,33 @@
   <p>A random code groups what happens in one visit. It is dropped when you close the tab, so <strong>two visits cannot be linked together</strong>. This detail is kept for three months, and daily totals for two years.</p>
   <p>The full list is in <code>site/telemetry.js</code> in the <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">source code</a>.</p>
 
-  <h2>Feedback you send</h2>
+  <h2 id="feedback-you-send">Feedback you send</h2>
   <p>The Feedback form in the simulator sends your message <strong>only when you press Send</strong>. If you opened it from a walkthrough step, a scenario row or a rating, it adds which one, unless you untick that line.</p>
   <p>A <strong>recording of the session</strong> is attached unless you untick it. It holds plant readings, alarms, the commands you issued, and the state of the plant. It also holds technical details of your computer, used to trace slow or flickering screens: the browser&rsquo;s identification text, screen and window size, number of processor cores, approximate memory, the name of the graphics chip, and drawing speed.</p>
   <p>Every report carries the build and which of our three sites sent it. Your IP address is not stored with it.</p>
   <p>You can write to <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a> instead. We use mail only to reply. We do not sell it or share it for advertising.</p>
 
-  <h2>The offline download</h2>
+  <h2 id="the-offline-download">The offline download</h2>
   <p>The <a href="download.html">single-file download</a> sends no usage data. The code for it is not in the file.</p>
 
-  <h2>Contact</h2>
+  <h2 id="contact">Contact</h2>
   <p>Privacy questions: <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</p>
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>An educational simulation. Not engineering software, and no substitute for operator training.</div>
-    <div class="links">
-      <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
-      <a href="mailto:reactordynamics@gmail.com">Contact</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="legal.html">Legal</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
-
 
 <script src="site/version.js"></script>
   <script src="site/release.js"></script>
