@@ -4229,21 +4229,28 @@
     fitStartList(cur.querySelector('.start-list'));
     if (curN !== startUi.cur) { startUi.cur = curN; startCurGlow(true); } else startCurGlow(false);
   }
-  /* The current row's board glow: the same steady cyan halo a pointed-at row draws (.ckl-glow), standing while it
-   * is current. Pointing at another row replaces it; leaving the rows brings it back (startRowGlow). Re-applied when
-   * the board has re-drawn a tile out from under it. `startListGone` takes it back when the list leaves the tab. */
-  function startCurHl() {
+  /* WHAT LIGHTS BY ITSELF *(OWNER, 2026-12-23: "in the scenerios, dont have it automatically highlight the things that are happeneing.
+   * just leave it so that hovering over a step highlights. instead have it highlight the card that requires user action. For example
+   * highlight the ECCS card but not the full invintory card it sits on.")*: nothing, unless the current row asks the player to act (`act`).
+   * Then the smallest card that holds that row's control, which is the first label in its `hl` (the rest are readings to watch;
+   * verify_start_slb holds every action row to that); a control on no card, a valve on its pipe, lights itself. Same cyan halo as a pointed-at
+   * row; pointing at a row replaces it, leaving the rows brings it back (startRowGlow). Re-applied when the board has re-drawn a tile out
+   * from under it. `startListGone` takes it back when the list leaves the tab. */
+  function startCurControl() {
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
     var r = all[startUi.cur];
-    return (r && r[3] && r[3].hl) || [];
+    return (r && r[3] && r[3].act && r[3].hl && r[3].hl[0]) || null;
   }
   function startCurGlow(force) {
     if (startUi.lit >= 0) return;   // a pointed-at row owns the glow until the pointer leaves the rows
-    if (startUi.cur < 0) { if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; } return; }
+    var lab = startUi.cur < 0 ? null : startCurControl();
+    if (!lab) { if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; } return; }
     if (!force && startUi.curEls.length && startUi.curEls.every(function (e) { return e.isConnected && e.classList.contains('ckl-glow'); })) return;
-    glowLabels(startCurHl());
-    startUi.curEls = [].slice.call(document.querySelectorAll('.ckl-glow'));
+    clearHoverGlow();
+    var el = RD.PwrBoard && RD.PwrBoard.controlCard ? RD.PwrBoard.controlCard(lab) : null;
+    if (el) el.classList.add('ckl-glow');
+    startUi.curEls = el ? [el] : [];
   }
   function startListGone() {
     if (startUi.cur < 0 && !startUi.curEls.length) return;

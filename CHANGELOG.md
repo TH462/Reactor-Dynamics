@@ -30,6 +30,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Less strobing on a computer that draws without a graphics card** (owner, 2026-12-23: the strip chart, the Instructor and the
+  vital strip). One flashing alarm made the browser redraw the whole window 60 times a second over 34 layers, and each valve
+  stroke added more. Measured with software drawing at 2391x1293: 11 redraws a second and 2 layers now. On such a computer alarm
+  flashes still blink, all in step, and valves change position without a slide. `verify_paint_strobe` covers it (15 to 20 checks).
+  Not cured in the tightest case tested: with 64 MB of drawing memory on a loaded machine the strip chart still blanked in 2 of 31 frames.
+- **Scenarios light the board only when you must act** (owner, 2026-12-23): an event lights nothing by itself, a step that is yours
+  lights the smallest card that holds its control (ECCS, not INVENTORY), and pointing at any step still shows its parts.
+- **The repair tag on the AFW valve in Three Mile Island is blank** (owner, 2026-12-23): the word TAGGED is gone.
+
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in

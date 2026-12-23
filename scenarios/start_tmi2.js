@@ -53,7 +53,7 @@
             { done: { p: 'scrammed', v: true }, hl: ['Reactor Vessel', 'Plant Pressure'] }],
           ['2½ min', 'ECCS (emergency cooling) starts by itself.', '',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true }, hl: ['ECCS', 'HPI'] }],
-          ['8 min', 'Click the TAGGED label above AFW FLOW, then the valve.', 'In 1979 a tag hid its lamp.',
+          ['8 min', 'Click the yellow tag above AFW FLOW, then the valve.', 'In 1979 a tag hid its lamp.',
             { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
           // MOVED from 11 min (#140, 2026-12-14): two high-head pumps put an 11-minute STOP's fuel damage 7 min past NUREG/CR-1250.
           // 1979: Kemeny (ML12167A050) "About 2½ minutes after the HPI pumps began working, Frederick shut one down and reduced

@@ -80,11 +80,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return out.join(); });
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
-    /* the current step's own glow stands with no pointer and comes back when the pointer leaves (owner 2026-12-15, note 6) */
+    /* the current step here is an event, so nothing is lit without a pointer (owner 2026-12-23; was the 2026-12-15 standing glow) */
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit();
     await p.hover('[data-sl-row="8"]'); var one = await lit();
     await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at the block-valve row lights it, leaving brings back the current step\'s', one === 1 && base > 0 && off === base, one + ',' + off + ' (current ' + base + ')');
+    ck(T + 'pointing at the block-valve row lights it, leaving clears it: an event row lights nothing by itself (owner 2026-12-23)', one === 1 && base === 0 && off === 0, one + ',' + off + ' (current ' + base + ')');
     /* OVERDUE (owner 2026-12-15: "for all scenarios, when the time is up for a step, turn that step yellow."): at 7 min 30 s
      * with STOP not pressed, the 6 min STOP row (due 7 min) is amber with a "!" and no other row is; pressing STOP checks it
      * and clears the amber. INJECTION, by hand 2026-12-15: the sl-late toggle in renderStartList removed -> red. */
@@ -95,6 +95,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await ride(450); await p.waitForTimeout(800);
     var ln5 = await lateNow();
     ck(T + 'at 7 min 30 s with STOP not pressed, only the STOP row is late: amber, with a "!"', ln5 === '5:rgb(217, 164, 65):"!"', ln5);
+    /* the owner's own example: at the STOP row the ECCS card is lit, not INVENTORY under it, and nothing else */
+    await p.hover('#mainMenuBtn'); await p.waitForTimeout(300);
+    var own = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#viewArea .ckl-glow'), function (e) { return e.closest('[data-item]').getAttribute('data-item'); }).join(); });
+    ck(T + 'with no pointer, the STOP row lights the ECCS card and only that (owner 2026-12-23)', own === 'imrzpfd4qox', own);
     f = await fit(); ck(T + 'the list still fits with a late row', f.ok, f.note);
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_late.png') });
     await ride(455, { action: 'set_hpi', active: false }); await p.waitForTimeout(800);
