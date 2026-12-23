@@ -30,6 +30,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Lesson 1, second beginner trial and wide fonts.** The SCRAM outline stood 16 board px low at every window size, because its four numbers were
+  written by hand: every outline is now taken from the board's own drawing. A pipe can be clicked along its whole length, a near miss says that it was
+  close, and Show me keeps the part outlined. Go on stands under the text and right after the line; Leave lesson stands apart. Steps 4, 6 to 8, 10 and 11
+  dim the board and outline the reading to watch. The long wait is 2 plant-minutes (24 s at 5×). Step 10 gives decay heat in megawatts and kettles, step 11
+  asks what the player expects and says that it is not happening. A stopped coolant pump keeps its warning until it runs. INSERT, WITHDRAW and LATCH after
+  the shutdown are explained in the line. The hover box gives names, and descriptions only for the parts a step names. With a wide font the bar has two rows
+  for the whole lesson, taken from the chart row, and the alarm panel keeps its two-column width, so nothing moves.
 - **Lesson 1, second review.** After a SCRAM the line said "The button went back. Press SCRAM twice" with the reactor shut down, and doing so reset the
   trip: the lapse check now runs only while SCRAM is asked for. "Go on from step N" is gone once a walkthrough starts, so it cannot cover one. The
   outlines of the three steam valves stand on the valves again (the atmospheric dump had moved with the relief valves). On a phone the three choices

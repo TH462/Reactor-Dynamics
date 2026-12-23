@@ -52,22 +52,38 @@
     return [(o[0] - st.left) / k, (o[1] - st.top) / k, (o[2] - st.left) / k, (o[3] - st.top) / k];
   }
   function texts(root) {
-    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), t, out = [];
-    while ((t = w.nextNode())) { if (!t.textContent.trim() || t.parentElement.closest('.lsn-layer')) continue; var g = document.createRange(); g.selectNodeContents(t); out.push(g.getBoundingClientRect()); }
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), t, out = [], seen = [];
+    while ((t = w.nextNode())) {
+      if (!t.textContent.trim() || t.parentElement.closest('.lsn-layer')) continue;
+      var e = t.parentElement.closest('.bd-value, .bd-text') || t, g = document.createRange();    // a number and its unit are one reading
+      if (seen.indexOf(e) !== -1) continue;
+      seen.push(e); g.selectNodeContents(e); out.push(g.getBoundingClientRect());
+    }
     return out;
   }
   /* The outline round some items: a little air on each side, less of it where the line would run through a number or a word. */
-  var AIR = [5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6];
+  var AIR = [5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6, -7, -8, -9];
   function frameOf(ids) {
     var el = stage(), st = el.getBoundingClientRect(), k = st.width / el.offsetWidth, o = [1e9, 1e9, -1e9, -1e9];
     ids.forEach(function (id) { var e = el.querySelector('[data-item="' + id + '"]'); if (!e) return; var b = inkOf(e, st, k); o = [Math.min(o[0], b[0]), Math.min(o[1], b[1]), Math.max(o[2], b[2]), Math.max(o[3], b[3])]; });
     if (o[0] > o[2]) return null;
     var ink = texts(el).filter(function (b) { return b.width; }).map(function (b) { return [(b.left - st.left) / k, (b.top + b.height * .15 - st.top) / k, (b.right - st.left) / k, (b.bottom - b.height * .15 - st.top) / k]; });
-    [0, 1, 2, 3].forEach(function (side) {
-      var x = side % 2 === 0, sign = side < 2 ? -1 : 1, lo = x ? 1 : 0, at = AIR.map(function (a) { return o[side] + sign * a; });
-      var ok = at.filter(function (v) { return !ink.some(function (b) { return b[x ? 0 : 1] < v + 1.5 && b[x ? 2 : 3] > v - 1.5 && b[lo] < o[lo + 2] && b[lo + 2] > o[lo]; }); });
+    if (layer) layer.querySelectorAll('.lsn-name').forEach(function (n) { var b = n.getBoundingClientRect(); if (b.width) ink.push([(b.left - st.left) / k, (b.top - st.top) / k, (b.right - st.left) / k, (b.bottom - st.top) / k]); });
+    var drawn = o.slice();
+    function clear(side) {
+      var x = side % 2 === 0, lo = x ? 1 : 0, at = AIR.map(function (a) { return drawn[side] + (side < 2 ? -a : a); }), hit = [];
+      var ok = at.filter(function (v) { var h = ink.filter(function (b) { return b[x ? 0 : 1] < v + 1.5 && b[x ? 2 : 3] > v - 1.5 && b[lo] < o[lo + 2] && b[lo + 2] > o[lo]; }); hit = hit.concat(h); return !h.length; });
       o[side] = ok.length ? ok[0] : at[0];
+      return ok.length ? null : hit;
+    }
+    [0, 2].forEach(function (side) {
+      var hit = clear(side), top;
+      if (!hit) return;
+      /* a reading beside the top of the part leaves the line no room (the reactor's drives): the outline begins under it, if that costs little */
+      top = Math.max.apply(null, hit.filter(function (b) { return b[3] < drawn[1] + (drawn[3] - drawn[1]) * .15; }).map(function (b) { return b[3]; })) + 2;
+      if (top > drawn[1]) { o[1] = drawn[1] = top; clear(side); }
     });
+    clear(1); clear(3);
     return [o[0], o[1], o[2] - o[0], o[3] - o[1]];
   }
   function box(cls, frame) {
@@ -104,8 +120,9 @@
     var ids = v.stepId + '|' + v.targets.map(function (t) { return t.id; }).join() + '|' + v.outline.map(function (o) { return o.join('+'); }).join() + '|' + v.shown + '|' + v.names.length;
     if (layer && drawn.hits !== ids) {
       drawn.hits = ids; built = true; a = null;
-      layer.innerHTML = v.names.map(function (m) { return '<b class="lsn-name" style="left:' + m.at[0] + 'px;top:' + m.at[1] + 'px">' + esc(m.t) + '</b>'; }).join('') + v.outline.map(function (o) { return '<i ' + box('lsn-out' + (v.shown ? ' lsn-shown' : ''), o) + '></i>'; }).join('') +
-        v.targets.map(function (t) { return '<button type="button" data-lsn-hit="' + t.id + '" ' + box('lsn-hit', t.frame) + '></button>'; }).join('');
+      layer.innerHTML = v.names.map(function (m) { return '<b class="lsn-name" style="left:' + m.at[0] + 'px;top:' + m.at[1] + 'px">' + esc(m.t) + '</b>'; }).join('');
+      layer.insertAdjacentHTML('beforeend', v.outline.map(function (o) { return '<i ' + box('lsn-out' + (v.shown ? ' lsn-shown' : ''), o) + '></i>'; }).join('') +
+        v.targets.map(function (t) { return '<button type="button" data-lsn-hit="' + t.id + '" ' + box('lsn-hit', t.frame) + '></button>'; }).join(''));
     }
     if (layer) {
       v.targets.forEach(function (t, i) { var b = layer.querySelectorAll('.lsn-hit')[i]; if (b.getAttribute('aria-label') !== t.label) b.setAttribute('aria-label', t.label); });
