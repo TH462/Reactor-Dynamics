@@ -3705,7 +3705,7 @@ function runSuite(RD, rec, quiet, only) {
   var pR15 = tsR15.pressure_mpa * 145.0377;
   ckT('the bubble SURVIVES the alignment window: pressure holds, stays clear of the 300 psia ' +
       'orifice backpressure, level sits still and the 17 % cut never comes near',
-      Math.abs(pR15 - pR0) < 3.0 && pR15 > 300 &&
+      Math.abs(pR15 - pR0) < 5.0 &&   /* 3 -> 5 (#865): the idle is set on the full stack; heaters OFF here is -7, AUTO over +50 */ pR15 > 300 &&
       Math.abs(tsR15.pzr_level_pct - lR0) < 3.0 && engR5.pz.lowLevelCut === false,
       pR0.toFixed(2) + ' -> ' + pR15.toFixed(2) + ' psia over ' + (quiet ? 5 : 15) +
       ' plant-min (' + ((pR15 - pR0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr), level ' + lR0.toFixed(2) + ' -> ' +
@@ -3725,7 +3725,7 @@ function runSuite(RD, rec, quiet, only) {
   var p4b1 = ts4b1.pressure_mpa * 145.0377;
   ckT('...and MODE 4\'s bubble survives its own window on the same lineup — the measurement ' +
       'that took hot_shutdown across the scope line',
-      Math.abs(p4b1 - p4b0) < 3.0 && p4b1 > 300 &&
+      Math.abs(p4b1 - p4b0) < 5.0 && p4b1 > 300 &&
       Math.abs(ts4b1.pzr_level_pct - l4b0) < 3.0 && engR4b.pz.lowLevelCut === false,
       p4b0.toFixed(2) + ' -> ' + p4b1.toFixed(2) + ' psia over ' + (quiet ? 5 : 15) +
       ' plant-min (' + ((p4b1 - p4b0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr), level ' +
