@@ -793,6 +793,10 @@ if (!only && RUN_LIVE) {
       var r = { held: null, atP: null, refusal: null, minP: 1e9, maxP: 0, minAfterTop: 1e9, blocked: false, why: null };
       for (var c = 0; c < 20000 && !r.held; c++) {
         ss = sv.tick(); var pp = ss.true_state.pressure_mpa * 145.038; r.minP = Math.min(r.minP, pp); r.maxP = Math.max(r.maxP, pp); if (r.maxP > hi) r.minAfterTop = Math.min(r.minAfterTop, pp);
+        /* THE DIP IS MADE BY HAND (2026-12-23). It used to come from an accident: this ride never feeds the generator, both aux feed pumps
+         * started by themselves at its low-low level (692 plant-min) and cooled the plant. The cold plant now boots with aux feed in STOP, and
+         * with it in AUTO the level is held and pressure sits at 1,776-1,793 psia for 27 h. So the relief valve opens once past the top. */
+        if (viaSpray && !r.dip && pp > hi + 20) { r.dip = true; sv.handleCommand({ action: 'open_porv_manual' }); }
         if (blockSI && !r.blocked && pp < 1950) {
           sv.handleCommand({ action: 'set_trip_block', trip_id: 'lo_press', blocked: true });
           sv.handleCommand({ action: 'set_trip_block', trip_id: 'si_trip', blocked: true }); r.blocked = true;
