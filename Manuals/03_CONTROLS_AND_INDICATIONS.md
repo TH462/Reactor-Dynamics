@@ -633,9 +633,9 @@ before you dose.
 ### 8.2 Inventory / void (Physics Overlay)
 
 - `core_inventory_pct`, `primary_void_fraction` — Learning + overlay.  
-- **The loop pipes show how much of what is in them is steam** (2026-12-22). Dark dashes are water. White
-  bubbles are steam in the water: a few at first, then more and larger, then long pockets, until the pipe
-  is pale grey with thin streaks, which is steam. The hot leg and the cold leg each show their own amount,
+- **The loop pipes show how much of what is in them is steam** (2026-12-23). Thin straight streaks
+  in the water's own color are water. White bubbles with a dark edge are steam in the water: a few at first, then more and larger, then long pockets, until the pipe
+  is pale gray with soft curling wisps, which is steam. The hot leg and the cold leg each show their own amount,
   and the vessel's nozzles, the reactor coolant pump and the spray line show the same as the pipe they join.
   In the steam generator the hot half of the lower bowl and of the U-tubes shows the hot leg's amount, the
   cold half the cold leg's. With the pumps running the bubbles ride along mixed in; once
@@ -644,7 +644,7 @@ before you dose.
   and the U-tubes show steam in the top of the bends with water standing in the legs. The amount of steam
   drawn is the pipe's own amount; the water level in the tubes is a drawing choice, because the simulator
   works out no level there. The 15 % and 5 % are a drawing choice, not a measured flow limit. The steam
-  lines always show thin streaks, and a line with no flow stands still.
+  lines always show wisps. A line with no flow stands still, and an empty line is dark.
 - **The water's path through the reactor is drawn as four streams** (2026-12-23). A faint band marks the
   path and bright streaks run along it: in at the cold leg, down the space outside the core barrel, round
   the bottom of the vessel, up between the fuel bundles and out at the hot leg. The streaks take the

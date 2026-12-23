@@ -864,9 +864,9 @@
   function streaks(out, d, w, a, fwd, moving) {
     if (a <= 0.02) return;
     var c = mix3(w, WHITE, LIT), way = fwd < 0 ? -1 : 1;
-    (d < 6 ? [[0, 20]] : d < 10 ? [[0.13, 20]] : [[-0.17, 14], [0.2, 39]]).forEach(function (lane) {
+    (d < 6 ? [[0, 20]] : d < 10 ? [[0.13, 20]] : [[-0.17, 14], [0.2, 39]]).forEach(function (lane, second) {
       STREAK.forEach(function (q, i) {
-        if (i && (!moving || d < 10)) return;   // under 2 px on the screen a point cannot be seen: one thin stroke   // standing water: the faint outer line alone, so stopped and moving differ in a still picture too
+        if (i && (!moving || second || d < 10)) return;   // the second line of streaks is the fainter; under 2 px on the screen a point cannot be seen: one thin stroke   // standing water: the faint outer line alone, so stopped and moving differ in a still picture too
         var rw = row(lane[0] * d, d < 6 ? 0.3 * d : d < 10 ? 0.14 * d : d * q[1], 50, [[lane[1] + way * AHEAD[i], q[0]]], mix3(w, c, !moving ? 0.45 : d < 10 ? 0.75 : q[2]), a, 0.8);
         rw.cap = 'butt'; out.push(rw);
       });
@@ -877,8 +877,8 @@
   function wisps(out, d, sg, a, strong) {
     if (a <= 0.02) return;
     var c = mix3(sg, WHITE, strong ? 0.95 : 0.8), f = strong ? 1.25 : 1, S = [];
-    S.push(row(-0.02 * d, 0.7 * d, 100, [[30, 50], [80, 28]], mix3(sg, c, 0.13 * f), a, 0.6), row(-0.02 * d, 0.46 * d, 100, [[30, 28], [80, 14]], mix3(sg, c, 0.3 * f), a, 0.6), row(-0.02 * d, d * (d < 6 ? 0.34 : 0.2), 100, [[26, 46], [76, 30]], mix3(sg, c, (d < 6 ? 0.8 : 0.65) * f), a, 0.6));
-    S[0].k = S[1].k = 0.5; S[0].wave = S[1].wave = [0.1 * d, 100, 0]; S[2].wave = [0.2 * d, 50, 0]; S[0].cap = S[1].cap = 'butt';
+    S.push(row(-0.02 * d, 0.56 * d, 100, [[30, 32], [80, 14]], mix3(sg, c, 0.24 * f), a, 0.6), row(-0.02 * d, d * (d < 6 ? 0.34 : 0.2), 100, [[26, 46], [76, 30]], mix3(sg, c, (d < 6 ? 0.8 : 0.65) * f), a, 0.6));
+    S[0].k = 0.5; S[0].wave = [0.1 * d, 100, 0]; S[1].wave = [0.2 * d, 50, 0];
     S.forEach(function (rw) { rw.thread = true; out.push(rw); });   // they stay when the rest settles
   }
   /* a few small bubbles, then more and larger; past about 35 % the big ones stretch into slugs and take the small ones in, so from
@@ -1206,7 +1206,7 @@
         key: o.key,
         transform: 'translate(' + o.x + ',' + o.y + ') rotate(' + (90 - (o.angle || 0)) + ')'
       }, [
-        h('rect', { key: 'bar', x: -len / 2, y: -t / 2, width: len, height: t, rx: 1, fill: FLANGE, stroke: EDGE, strokeWidth: 1 }),
+        h('rect', { key: 'bar', 'data-role': 'flange', x: -len / 2, y: -t / 2, width: len, height: t, rx: 1, fill: FLANGE, stroke: EDGE, strokeWidth: 1 }),
         h('path', { key: 'bolts', d: 'M' + -bx + ',0 h0.01 M' + bx + ',0 h0.01', fill: 'none', stroke: BOLT, strokeWidth: 2.8, strokeLinecap: 'round' })   // both in one stroke
       ]);
     }

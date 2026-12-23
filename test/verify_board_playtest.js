@@ -166,10 +166,10 @@ var JOINTS = function () {
     out.gap = +best.gap.toFixed(2); out.lean = +Math.abs(horiz ? last[0][1] - last[1][1] : last[0][0] - last[1][0]).toFixed(2);
     var g = svg.querySelector('linearGradient[id$="' + (id === 'suction' ? 'In' : 'Out') + '"]'), q = pts(nk), bore = best.e.previousElementSibling;
     out.bore = g.children[1].getAttribute('stop-color') === bore.getAttribute('stroke'); out.dash = nk.getAttribute('stroke') === best.e.getAttribute('stroke');
-    var d = (+nk.getAttribute('stroke-dashoffset') + dist(q[0], c)) - (+best.e.getAttribute('stroke-dashoffset') + (best.end ? sum(p) : 0)); d = ((d % 25) + 25) % 25; out.step = +Math.min(d, 25 - d).toFixed(2);
+    var off = function (e) { var L = e.__dress && e.__dress.n && e.__dress.rows[0]; return L ? +L.el.getAttribute('stroke-dashoffset') : +e.getAttribute('stroke-dashoffset'); }; var d = (off(nk) + dist(q[0], c)) - (off(best.e) + (best.end ? sum(p) : 0)); d = ((d % 50) + 50) % 50; out.step = +Math.min(d, 50 - d).toFixed(2);
     var sg = +nk.getAttribute('data-dash-sign'), v = [(q[1][0] - q[0][0]) * sg, (q[1][1] - q[0][1]) * sg], away = v[0] * c[0] + v[1] * c[1];
     out.into = (away < 0) === (id === 'suction');
-    out.moving = nk.style.animationPlayState !== 'paused'; out.pipeMoving = best.e.style.animationPlayState !== 'paused'; out.op = [+nk.style.opacity, +(best.e.style.opacity || best.e.getAttribute('opacity'))];
+    out.moving = nk.style.animationPlayState !== 'paused'; out.pipeMoving = best.e.style.animationPlayState !== 'paused'; var marks = function (e) { var D = e.__dress, L = D && D.rows[0]; return L ? [D.n, L.el.getAttribute('stroke'), L.el.getAttribute('stroke-width'), L.el.getAttribute('stroke-opacity')].join() : 'none'; }; out.op = [marks(nk), marks(best.e)];
     return out;
   });
 };
@@ -603,8 +603,8 @@ var MACHINE_TEXT = function (W) {
       });
       await pj.waitForTimeout(400);
       var off = await pj.evaluate(function (src) {
-        window.__B.render(window.__stop); var f = (0, eval)('(' + src + ')'), o = [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return { still: n.style.animationPlayState === 'paused', faint: +n.style.opacity < 0.3, at: n.getAttribute('stroke-dashoffset') }; });
-        return new Promise(function (r) { setTimeout(function () { r({ n: o, j: f(), later: [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return n.getAttribute('stroke-dashoffset'); }), fill: [].map.call(document.querySelectorAll('[data-role="pump-fluid"]'), function (e) { return getComputedStyle(e).fill !== 'none'; }) }); }, 300); });
+        window.__B.render(window.__stop); var f = (0, eval)('(' + src + ')'), o = [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return { still: n.style.animationPlayState === 'paused', faint: !!n.__dress && [].every.call(n.__dress.rows.slice(0, n.__dress.n), function (L) { return +L.el.getAttribute('stroke-width') <= 0.31 * n.getAttribute('data-d'); }), at: n.__dress ? n.__dress.rows[0].el.getAttribute('stroke-dashoffset') : '' }; });
+        return new Promise(function (r) { setTimeout(function () { r({ n: o, j: f(), later: [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return n.__dress ? n.__dress.rows[0].el.getAttribute('stroke-dashoffset') : ''; }), fill: [].map.call(document.querySelectorAll('[data-role="pump-fluid"]'), function (e) { return getComputedStyle(e).fill !== 'none'; }) }); }, 300); });
       }, JOINTS.toString());
       ck(bd[0] + ': with every pump stopped the necks still hold their fluid and the dashes stand still', off.n.length === bd[2] && off.n.every(function (n, k) { return n.still && n.faint && n.at === off.later[k]; }) && off.fill.every(Boolean) && (bd[0][0] === 'S' || off.j.every(function (j) { return j.bore && j.step < 0.6; })),
         JSON.stringify(off.n.filter(function (n) { return !n.still || !n.faint; }).concat(off.j.filter(function (j) { return j.none || !(j.step < 0.6); }))));

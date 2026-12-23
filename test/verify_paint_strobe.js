@@ -99,11 +99,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
         if (el.style.display === 'none' || el.style.animationPlayState === 'paused') return;
         /* a line carrying steam draws its own rows of marks (std_pipe dress); the hidden dash under them stands still. All rows move
          * together, so the first is measured, in dash periods of 25 px like the dashes (one repeat in four of a 100 px row). */
-        var D = el.__dress, isMark = !!(D && D.rows[0]);
-        var off = parseFloat((isMark ? D.rows[0].el : el).getAttribute('stroke-dashoffset')) || 0, q = prevD.get(el), sign = parseFloat(el.getAttribute('data-dash-sign')) || 1;
+        var D = el.__dress, isMark = !!(D && D.rows[0]) && !/^water 0\.00/.test(el.__drawn);   // plain water's streaks are the dashes of the first check
+        var off = parseFloat((D && D.rows[0] ? D.rows[0].el : el).getAttribute('stroke-dashoffset')) || 0, q = prevD.get(el), sign = parseFloat(el.getAttribute('data-dash-sign')) || 1;
         var cyc = parseFloat(el.getAttribute('data-dash-cyc')) || 1.04;
-        prevD.set(el, { off: off, sign: sign, key: isMark ? D.key : '' });
-        if (q === undefined || !dt || q.key !== (isMark ? D.key : '')) return;   // redrawn with other contents: not a step
+        prevD.set(el, { off: off, sign: sign, key: D ? D.key : '' });
+        if (q === undefined || !dt || q.key !== (D ? D.key : '')) return;   // redrawn with other contents: not a step
         if (q.sign !== sign) { o.reversals = (o.reversals || 0) + 1; return; }   // a flow reversal re-phases the line once (setFlowSpeed); not a per-paint step
         var p0 = q.off, d = ((((sign > 0 ? p0 - off : off - p0) / 25) % 1) + 1) % 1;
         if (isMark) o.mark[/^water/.test(el.__drawn) ? 'mix' : 'steam']++;
@@ -132,7 +132,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   for (var li = 0; li < draw.length; li++) { try { var why = (await cdp.send('LayerTree.compositingReasons', { layerId: draw[li].layerId })).compositingReasons || []; if (why.some(function (x) { return /animation/.test(x); })) anim++; } catch (e) {} }
   await cdp.send('LayerTree.disable');
   /* A one-shot transition (a valve swinging) or an alarm flash may hold a layer while it runs: allow one per live one. */
-  var liveNames = await p.evaluate(function () { return document.getAnimations().map(function (a) { return a.animationName || a.transitionProperty || a.constructor.name; }).filter(function (n) { return !/flowmove|raindown/.test(n); }).join(','); });
+  var liveNames = await p.evaluate(function () { return document.getAnimations().map(function (a) { return a.animationName || a.transitionProperty || a.constructor.name; }).filter(function (n) { return !/flowmove|flowstreak/.test(n); }).join(','); });
   var liveOther = await p.evaluate(function () { return document.getAnimations().filter(function (a) { try { return a.effect.getTiming().iterations !== Infinity || /Flash/.test(a.animationName || ''); } catch (e) { return true; } }).length; });
   ck('paint mode: the board is a handful of compositor layers, none promoted by a looping animation (was 107, 61 by animation)', lt && draw.length <= 20 && anim <= liveOther, draw.length + ' drawing layers, ' + anim + ' promoted by an animation, ' + liveOther + ' one-shot/flash animations live' + (liveNames ? ' [' + liveNames.slice(0, 120) + ']' : ''));
   /* COST (critic 2026-12-18: the first inline freeze made paintTick ~5x dearer). Same page, same plant, alternating 7 s
