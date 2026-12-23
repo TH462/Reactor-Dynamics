@@ -279,7 +279,7 @@ function gradeHotwell(at, h, full) {
         var vb = await page.evaluate(function (id) {
           var s = JSON.parse(JSON.stringify(window.__p.base5)); s.metadata.sim_time += 7e6; s.instruments.steam_dump_valve = s.instruments.adv_valve = 100; s.instruments.steam_flow = 1; RD.PwrBoard.render(s);
           var e = document.querySelector('[data-item="' + id + '"]'), g = document.createRange(); g.selectNodeContents(e); var r = g.getBoundingClientRect(); window.__t = e.textContent; e.style.opacity = 0;
-          return { x: r.x - 1, y: r.y, width: r.width + 2, height: r.height };
+          return { x: r.x - 1, y: r.y + r.height * 0.2, width: r.width + 2, height: r.height * 0.6 };   /* the glyph band: a tall font's blank leading is not text */
         }, vid);
         await page.waitForTimeout(100); var vs = (await page.screenshot({ clip: vb })).toString('base64');
         on.push([vid].concat(await page.evaluate(async function (a) { document.querySelector('[data-item="' + a.id + '"]').style.opacity = ''; var i = new Image(); i.src = 'data:image/png;base64,' + a.b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 120) n++; return [/^100/.test(window.__t.trim()), n]; }, { id: vid, b: vs })));
