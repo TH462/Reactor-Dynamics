@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-t (lane/raise4: raise power step 4 split in two; UNFINISHED, routes parts b, c, g, j red)
+
+- **Step 4 (11 lines) is step 4, 15 MWe (6 lines), and step 5, 30 MWe (5).** Reading player, real seconds, seeds 42 7 5 123 14: from the menu 529–536 before, 552–563 after; after the startup 549–574 before, 563–581 after. Seed 42: old step 4 125 / 152 s,
+  now 62 + 76 / 89 + 76. The extra is one more card to read and Continue, then a longer warm-up in step 9.
+- **The routes harness gave the old step 4 two free plant-minutes.** Its replay-only `hold: 2900` put the lit Continue at 600× (`run_walkthrough_routes.js`, the `hold >= 1800` fallback in the speed choice), 2.00 plant-min against 0.07 on every other step. The split
+  removed that. MEASURED on the OLD card with the ride taken out: `cold_late_5` trips on pressurizer level high 4 of 4 (it completed 8 of 8 with the ride); on the new card 8 of 8. So the reds that follow are the test's clock, not the split. Do not restore the ride to go green.
+- **Both replays issued a step's `cmd` at entry even when it is a later row of an ordered step:** LOAD 15 went in at ΔREF −5.4 °F (−3.0 °C) and stood 4b down. They now wait for the row (`rowTurn`, and `staged` in procedures_harness).
+
 ## Session log — 2026-12-23-develop-s (lane/raise4: raise power on the pressurizer that loses heat)
 
 - **Step 9's Pressurizer Pressure Low is the plant, not a fault of the rework.** The last 5 MWe cools the water 585 -> 580 °F (307 -> 304 °C) with pressure still recovering from step 6. MEASURED, same harness and seeds, tree 2f10c87b (before lane/phys) against this one, reading player after the startup:
