@@ -18,6 +18,7 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-22 | Idea: hold the last digit of the smoothed board readings (power changes 42 times a minute at steady power, startup rate 28, pressure 18) | "No, I don't notice much digit flicker." | The smoothing stays as it is; do not raise it again. |
 | 2026-12-22 | Idea: shrink the bottom strip (chart, alarms) by itself when nothing is happening | "Don't automatically resize the bottom strip. It would be annoying to the player to have the diagram resize on them uncommanded." | The layout moves only when the player moves it. |
 | 2026-12-22 | Idea: Lessons first in the Main Menu | "The lesson section is the weakest part of the sim I put it last because it's not very good." | Menu order is by quality; do not steer players to Lessons. |
 | 2026-12-22 | The gauntlet review's three questions: NORM on the condenser scale, NR on the steam generator scale, the simplified board's turbine under its card | "Drop norm" / "Leave it" / "Shrink to fit" | A word that collides goes; a word that only looks obscure can stay; nothing hides behind a card. |
