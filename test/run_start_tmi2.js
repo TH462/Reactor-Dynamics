@@ -160,7 +160,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
            ['shut2', { action: 'close_block_valve' }], ['heat', { action: 'set_heater', auto: true }], ['stop3', { action: 'set_hpi', active: false }], ['rcp_on', { action: 'set_rcp', running: true }], ['let', { action: 'set_letdown', open: true }]];
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, on = {}, chk = {}, at = {}, k = 0, z, ts, ins,
-      uncB = { min: Infinity, t: null }, stopT = null, unc2 = 0, acc = 101, lifts0 = null, pk = 0, hot = null, low = Infinity, flowHi = null, flowVent = 0, gas = {}, end = null, early = null, spr = 0, cut = 0, unchk = 0, man = null, tail = { p0: Infinity, p1: 0, low: Infinity, unc: 0 };
+      uncB = { min: Infinity, t: null }, stopT = null, unc2 = 0, acc = 101, lifts0 = null, pk = 0, hot = null, low = Infinity, flowHi = null, flowVent = 0, gas = {}, end = null, early = null, spr = 0, cut = 0, unchk = 0, man = null, manCut = null, tail = { p0: Infinity, p1: 0, low: Infinity, unc: 0 };
   /* TURN-OFF MARGINS (owner 2026-12-16): every evaluation of the two tiles counted from ECCS START (3 h 20 min) to the STOP. */
   var AL = { cooldown_rate_high: { arr: 0, relit: 0, gaps: [] }, otdt_approach: { arr: 0, relit: 0, gaps: [] } }, alT = 0, alPrev = {}, alClr = {}, tv = [], relitAt = [];
   var alL = q.layer, alE = alL._evalAlarms;
@@ -194,8 +194,8 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
       early = [dn()]; c.handleCommand({ action: 'close_block_valve' }); to(c, c.simTime + 5); early.push(dn()); c.handleCommand({ action: 'open_block_valve' }); to(c, c.simTime + 5); early.push(dn());
     }
     if (at.heat && t > at.heat + 60) { if (ts.pzr_heaters_shed) cut++; if (ss(q).done.indexOf(rowOf('heat')) < 0) unchk++;
-      if (!man) { var hm = new RD.SimulationService({ seed: 42 }); hm.selectPlant('pwr2', 'hot_full_power', null); hm.loadState(JSON.parse(JSON.stringify(q.saveState()))); hm.attentionStops = false; hm.timeAcceleration = 1;
-        var H = rowOf('heat'); man = [ss(hm).done.indexOf(H) >= 0]; hm.handleCommand({ action: 'set_heater', power_pct: 0 }); to(hm, hm.simTime + 5); man.push(ss(hm).done.indexOf(H) >= 0); } }
+      if (!man || (!manCut && ts.pzr_heaters_shed)) { var hm = new RD.SimulationService({ seed: 42 }); hm.selectPlant('pwr2', 'hot_full_power', null); hm.loadState(JSON.parse(JSON.stringify(q.saveState()))); hm.attentionStops = false; hm.timeAcceleration = 1;
+        var H = rowOf('heat'), mv = [ss(hm).done.indexOf(H) >= 0]; hm.handleCommand({ action: 'set_heater', power_pct: 0 }); to(hm, hm.simTime + 5); mv.push(ss(hm).done.indexOf(H) >= 0); if (!man) man = mv; else manCut = mv; } }
     if (k < SEQ.length && t > 12060) {
       var row = rowOf(SEQ[k][0]);
       if (cueMet(row, z, t) && (SEQ[k][0] !== 'let' || ts.letdown_flow_actual < 1e-5) && (k < 1 || t >= at[SEQ[k - 1][0]] + 60)) {   // a player who presses as each card lights, a minute between presses
@@ -225,8 +225,8 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   ck('shut ten minutes after it opened, the block valve checks nothing: the open row un-checks, the shut row stays open, and opening it again takes the list back',
      !!early && early.join(' ') === 'true,false false,false true,false', early && early.join(' '));
   /* THE PLANT'S OWN HEATER CUT DOES NOT UN-CHECK THE PLAYER'S STEP (2026-12-23). An hour after HEATER AUTO the level dips under 17 % for about 50 s: the heaters cut out and come back, still in AUTO, and
-   * the row un-checked and lit its card for a press already made. INJECTION: `keep` dropped from the row -> red. */
-  ck('the low-level heater cut leaves HEATER AUTO checked, and the player taking the heaters off AUTO un-checks it', cut > 0 && unchk === 0 && man && man.join() === 'true,false', cut + ' samples cut, ' + unchk + ' un-checked; ' + man);
+   * the row un-checked and lit its card for a press already made. INJECTIONS: `keep` dropped from the row -> red; its `heater_auto` dropped -> red (OFF in the cut left it checked). */
+  ck('the low-level heater cut leaves HEATER AUTO checked, and the player taking the heaters off AUTO un-checks it, during the cut as well', cut > 0 && unchk === 0 && man && man.join() === 'true,false' && manCut && manCut.join() === 'true,false', cut + ' samples cut, ' + unchk + ' un-checked; ' + man + '; in the cut ' + manCut);
   ck('from 4 h on the core stays covered, no safety valve lifts and the core flood tanks, open all along, never discharge', unc2 === 0 && ins.safety_lift_count === lifts0 && acc > 99.5, 'uncovered ' + unc2 + ', lifts ' + (ins.safety_lift_count - lifts0) + ', tanks ' + acc.toFixed(1) + ' %');
   /* INJECTIONS, by hand 2026-12-23: the `heat` step taken out of SEQ -> red (no STOP cue by 25 h); the `let` step -> red (2,377-2,500 psi, 225 safety lifts). */
   ck('THE END IS AN END: with nothing more pressed the pump runs ten hours without cavitating, never within 25 degF of boiling, and from the fourth hour pressure holds 2,200-2,300 psi', end === 'smooth' && low * 1.8 > 25 && ts.pump_running === true && tail.p0 > 2200 && tail.p1 < 2300 && tail.low > 90,

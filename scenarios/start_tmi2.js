@@ -170,8 +170,10 @@
             { act: true, only: DETOUR, cue: { p: 'subcooling_margin', ch: 'instr', max: 0.28 }, done: { id: 'restart2', p: 'eccs_pumps_running', v: true, after: 'stop2' }, hl: ['ECCS — Start', 'Subcooling Margin'], due: false }],
           // the reading is there from 4 h on, so the card waits for the hour too: 1979's, and the row prints it. Over 2,000 psi it does not wait
           // (MEASURED seed 42, ECCS STOP one minute late at 9 min: 2,457 psi and five safety lifts by 7 h 30 min).
-          ['~7 h 30 min', 'Open the PORV block valve.', 'INJ FLOW near 0: this lets water in.',
-            { act: true, only: DETOUR.concat({ p: 'rcs_h2_kg', min: 6.6 }), cue: [{ any: [{ clock: 27000 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }] }, { any: [{ p: 'subcooling_margin', ch: 'instr', max: 2.8 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }] }],
+          // `pump_running`: RCP ON pressed before this step holds 37 degF of margin at 1,378 psi, and the card stayed dark for good (MEASURED, ON at 5 h, seeds 42 / 7;
+          // run_start_tmi2_b rides it). The pump is off here on the listed route, so it cannot light the card early.
+          ['~7 h 30 min', 'Open the PORV block valve.', 'It lets water in and hydrogen gas out.',
+            { act: true, only: DETOUR.concat({ p: 'rcs_h2_kg', min: 6.6 }), cue: [{ any: [{ clock: 27000 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }] }, { any: [{ p: 'subcooling_margin', ch: 'instr', max: 2.8 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }, { p: 'pump_running', v: true }] }],
               done: { id: 'vent', p: 'block_valve_open', v: true, live: true, after: 'restart2' }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
           /* WATER OVER THE GAS (not in 1979's order). MEASURED with the ECCS STOP at 9 min (seeds 42, 7) or everything 20 min late: the open valve lets
            * cold water in, the margin passes 50 degF in 2 to 33 minutes, and the gas stays (19.7 kg, 12 h). Shut, HEATER, STOP, RCP ON in that order then
@@ -180,11 +182,11 @@
           ['~7 h 45 min', 'Margin over 50 °F, block valve open: press ON (RCP).', 'It moves water past the gas.',
             { act: true, quiet: true, only: DETOUR.slice(0, 2).concat([{ p: 'block_valve_open', v: true }, { p: 'rcs_h2_kg', min: 6.6 }, { p: 'subcooling_margin', ch: 'instr', min: 45 / 1.8 }]), cue: { p: 'subcooling_margin', ch: 'instr', min: 49.5 / 1.8 },
               done: { id: 'rcp_early', p: 'pump_running', v: true, live: true, after: 'vent' }, hl: ['RCP — On', 'Subcooling Margin'], due: false }],
-          ['~10 h', 'CTMT H2 HI lit, or RCP on: close the block valve.', 'The gas is out, or moving.',
+          ['~10 h', 'CTMT H2 HI lit, or RCP on: close the block valve.', 'The hydrogen has left, or is moving.',
             { act: true, only: [WHOLE, { p: 'block_valve_open', v: true }], cue: [{ any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] }, { any: [{ p: 'ctmt_h2', ch: 'instr', min: 4.1 }, { p: 'rcs_h2_kg', max: 3 }, { p: 'pump_running', v: true }] }],
               done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent', and: { any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] } }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
           ['~10 h', 'Press AUTO under HEATER.', 'Pressure stops the boiling.',
-            { act: true, only: WHOLE, done: { id: 'heat', p: 'pzr_heaters_shed', v: false, live: true, keep: { p: 'pzr_level_pct', max: 22 }, after: 'restart', and: { p: 'heater_auto', ch: 'ctl', v: true } },
+            { act: true, only: WHOLE, done: { id: 'heat', p: 'pzr_heaters_shed', v: false, live: true, keep: [{ p: 'pzr_level_pct', max: 22 }, { p: 'heater_auto', ch: 'ctl', v: true }], after: 'restart', and: { p: 'heater_auto', ch: 'ctl', v: true } },
               hl: ['Pressurizer Heater — Auto', 'Plant Pressure', 'Subcooling Margin'], due: false }],
           /* THE TWO-GAUGE RULE, written after 1979. IE Bulletin 79-06A item 7.b(2): injection stays on until the loop temperatures are "at least
            * 50 degrees below the saturation temperature". Ginna ES-1.1 Rev 8 (ML17263A200) stops it on subcooling, "PRZR level GREATER THAN 5%
