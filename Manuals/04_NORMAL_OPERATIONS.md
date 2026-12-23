@@ -333,7 +333,7 @@ Take the reactor from **Mode 3, Hot Standby** to **Mode 2, Startup** (critical, 
 ### Typical 1/M burst sizes — **the 920 ppm reference startup**, bank starting fully inserted
 
 **The count rate is the cue; the step column is what the burst lands on.** Withdraw, **stop**, let
-the counts settle to the value in the third column, then plot. The first burst is long because the
+the counts settle to the value in the Settle to column, then plot. The first burst is long because the
 bank starts far from critical; the rest shorten. At a different boron the whole ladder moves —
 re-scale it to your own ECC rather than reading it as the plant's burst pattern.
 
