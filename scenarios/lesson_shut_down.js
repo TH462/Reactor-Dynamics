@@ -107,6 +107,7 @@
         found: 'You shut the reactor down with SCRAM. CONTROL ROD POSITION went from {rods0} to {rods}.',
         /* a trip nobody asked for with SCRAM: coolant pump off, turbine tripped (critic round 4, 2026-12-23) */
         foundSelf: 'The plant shut the reactor down by itself. CONTROL ROD POSITION went from {rods0} to {rods}.',
+        foundMg: 'You dropped the rods with ROD MG TRIP. CONTROL ROD POSITION went from {rods0} to {rods}.',
         foundShown: 'The lesson pressed SCRAM for you. CONTROL ROD POSITION went from {rods0} to {rods}.' },
 
       { id: 'valve', move: 'point',

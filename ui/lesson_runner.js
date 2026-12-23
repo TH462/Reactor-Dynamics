@@ -112,7 +112,7 @@
       }
     }
     if (this.phase === 'falling') {              // the rods take a moment to reach the bottom
-      if (r.rods === 0 || r.t - this.tripT > ALL_IN_S) { this.phase = 'yes'; this.say(st.yes); this.record(!r.byHand ? st.foundSelf : this.shown ? st.foundShown : st.found); }
+      if (r.rods === 0 || r.t - this.tripT > ALL_IN_S) { this.phase = 'yes'; this.say(st.yes); this.record(!r.byHand ? (r.mg ? st.foundMg : st.foundSelf) : this.shown ? st.foundShown : st.found); }
       return;
     }
     if (this.holding && this.val(st.ready)) { this.holding = false; this.say(st.ask); }

@@ -44,6 +44,7 @@ const INJECT = {
   keeplist: () => { P.forget = () => {}; },
   pumpline: () => { stepOf('source').no.rcp = 'The pump does add a little heat as it moves the water.'; },
   credit:  () => { stepOf('scram').foundSelf = stepOf('scram').found; },
+  mgself:  () => { stepOf('scram').foundMg = stepOf('scram').foundSelf; },
   mgzero:  () => { const f = P.feed; P.feed = function (s, w, e) { f.call(this, s, w, e); if (this.tripT == null) this.base.rods = this.r.rods; }; },
   promise: () => { P.playerSpeed = function () { this.over5 = true; this.mine = true; if (this.wait) this.wait.fast = false; }; },
   /* the fault of 2026-12-23: the caption going back at the trip was called a lapse, over the line that says the reactor is shut down */
@@ -208,6 +209,8 @@ const off1 = off('coolant pump stopped on step 1', 'hot_leg', a => { a.cmd({ act
 ck('coolant pump stopped on step 1: the plant trips, and the list does not credit SCRAM', off1.L.tripT != null && off1.list.some(x => /^The plant shut the reactor down by itself\./.test(x)) && !off1.list.some(x => /with SCRAM|pressed SCRAM/.test(x)), off1.list.join(' / '));
 const mg = off('ROD MG TRIP at the SCRAM step', 'scram', a => { a.cmd({ action: 'trip_rod_mg' }); a.R.mgLine = a.L.view().line; a.stop = 1; a.after(4, () => { a.L.clearAside(); a.scram(); }); });
 ck('ROD MG TRIP: the lesson says the rods dropped, and the list has the number they dropped from', /ROD MG TRIP/.test(mg.mgLine) && mg.list.some(x => /from 6\d\d to 0\./.test(x)) && !mg.list.some(x => /from 0 to 0/.test(x)), mg.mgLine + ' / ' + mg.list.join(' / '));
+const mgWait = off('ROD MG TRIP and no SCRAM', 'scram', a => { a.cmd({ action: 'trip_rod_mg' }); a.stop = 1; });
+ck('ROD MG TRIP and no SCRAM: the list says who dropped the rods', mgWait.list.some(x => /^You dropped the rods with ROD MG TRIP\. .* from 6\d\d to 0\./.test(x)) && !mgWait.list.some(x => /reactor down by itself|with SCRAM/.test(x)), mgWait.list.join(' / '));
 const shut = off('steam dump closed', 'valve', a => { a.cmd({ action: 'set_steam_dump', mode: 'closed' }); a.stop = 0; });
 ck('steam dump closed: says how to put it back', has(shut, /press AUTO on the STEAM DUMP card/), 'no line');
 const shutRods = play('steam dump closed before the valve step', (id, phase, a) => { if (id === 'scram' && phase === 'yes' && !a.did) { a.did = 1; a.cmd({ action: 'set_steam_dump', mode: 'closed' }); } right(id, phase, a); }, { quiet: true });
