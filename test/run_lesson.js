@@ -159,6 +159,6 @@ const BAD = /°C|MPa|—|–|[Gg]uess|score/;
 ck('words: US units only, no dashes as punctuation, no "guess"', !texts.some(t => BAD.test(t)), texts.filter(t => BAD.test(t)).join(' | '));
 ck('words: decay heat is named before it is used', DEF.steps.findIndex(s => /decay heat/i.test(String(s.yes))) < DEF.steps.findIndex(s => s.id === 'unseen'), '');
 
-console.log(pass + 'passed ' + fail + 'failed');
+console.log(pass + ' passed, ' + fail + ' failed');
 if (INJ) { console.log(fail ? 'CAUGHT ' + INJ : 'MISSED ' + INJ); process.exit(fail ? 0 : 1); }
 process.exit(fail ? 1 : 0);
