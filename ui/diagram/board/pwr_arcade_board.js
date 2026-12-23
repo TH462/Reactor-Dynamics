@@ -130,6 +130,7 @@
     var items = KEEP.map(function (id) {
       var it = JSON.parse(JSON.stringify(byId[id]));
       if (it.comp === 'Pump') it.showControls = false;
+      if (id === 'turbineGenerator') it.top = 203;   // its steam inlet on the main steam line (y 230), as on the full board
       // the shaft is the tile's centre; the outlet leaves along the casing's edge (comp_pump.js): the feed pump's off the bottom,
       // the coolant pump's off the top, on the cold leg's line. The coolant pump's inlet faces the steam generator, as on the full board.
       if (id === 'imrobph7xrq') { it.left = 1287; it.top = 435; it.width = 60; it.height = 60; it.suctionAngle = 270; it.dischargeAngle = 180; }
@@ -152,9 +153,9 @@
       text('t_hot', 722, 500, 'hot', 'T-hot', { color: '#d47622' });
       text('t_cold', 722, 596, 'cold', 'T-cold', { color: '#38a84e' });
       text('t_du', 1108, 262, 'STEAM\nDUMP', 'STEAM\nDUMP', { fontSize: 11 });
-      text('t_stp', 1108, 196, 'steam', 'SG press', { fontSize: 11 });
+      text('t_stp', 1096, 196, 'steam', 'SG press', { fontSize: 11 });
       value('v_hot', 822, 497, '°F', '#c7d6e0'); value('v_cold', 822, 593, '°F', '#c7d6e0');
-      value('v_dump', 1156, 296, '%'); value('v_stp', 1232, 193, reg === 'ind' ? 'psia' : 'psi', '#c7d6e0');
+      value('v_dump', 1156, 296, '%'); value('v_stp', 1218, 193, reg === 'ind' ? 'psia' : 'psi', '#c7d6e0');
       value('v_sub', 716, 733, '°F', '#c7d6e0'); text('t_sub', 716, 733, 'to boiling', 'subcooled', { color: '#55636e' });
     } else {
       text('t_du', 1070, 300, 'DUMP', 'DUMP', { fontSize: 24 }); value('v_dump', 1150, 328, '%');
@@ -171,7 +172,7 @@
       pipe('p_spray', 'pressurizer/spray-in', SPRAY_TEE + '/c', W, 288, 'small', [[795, 295], [795, 490], [775, 490]]),
       pipe('p_st1', 'steamGenerator/steam-out', 'imsgu024ehh/a', S, 272, 'medium', [[1045, 230]]),
       pipe('p_st2', 'imsgu024ehh/b', 'imrr45syy4v/a', S, 272, 'medium'),
-      pipe('p_st3', 'imrr45syy4v/b', 'turbineGenerator/steam-in', S, 220, 'medium', [[1283, 230]]),
+      pipe('p_st3', 'imrr45syy4v/b', 'turbineGenerator/steam-in', S, 220, 'medium'),
       pipe('p_du1', 'imsgu024ehh/c', 'imrprmm4u5q/a', S, 272, 'medium'),
       pipe('p_du2', 'imrprmm4u5q/b', 'condenser/bypass-in', S, 272, 'medium', [[1190, 355]]),
       pipe('p_ex', 'turbineGenerator/exhaust-out', 'condenser/steam-in', S, 60, 'medium', [[1365, 300], [1345, 300]]),

@@ -2307,8 +2307,9 @@
     imrqp87ueqb: function (s) { var on = !!CS(s).charging_pump_running && (IN(s).charging_flow || 0) > 1e-6; return pumpProps(on, on ? 0.8 : 0, ECCS_T()); },
     imrqvzbd9hd: function (s) {
       var f = IN(s).condensate_flow || 0, pr = pumpProps(f > 1e-3, f, condTemp(s));
-      /* It draws from the hotwell, and pwr2_condenser.js cuts its flow below 5 % of the scale as the suction head goes (hotwell_suction_frac):
-       * the bubbles show that same loss, more as the water runs out. */
+      /* It draws from the hotwell, and pwr2_condenser.js cuts what it CAN deliver below 5 % of the scale as the suction head goes
+       * (hotwell_suction_frac). The bubbles show that margin going. Flow itself falls later, once 1.2 x that share is under the demand
+       * (MEASURED at 50 % power, MSIV shut: three rings at 1.5 %, flow still 0.30). */
       var hw = ((s && s.true_state) || {}).hotwell_level_pct;
       function under(v, n) { return hw < v + (cdBub >= n ? 0.4 : 0); }
       cdBub = !(f > 1e-3) || hw == null ? 0 : under(1.5, 3) ? 3 : under(3.3, 2) ? 2 : under(5, 1) ? 1 : 0;
