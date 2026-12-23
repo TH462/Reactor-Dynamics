@@ -799,10 +799,8 @@
        *   the heatup, with the RCPs started only after the bubble is drawn at 320 psig. The
        *   heatup checklist now has that step (`pwr_heatup`, "Place pressurizer pressure control
        *   in service").
-       * AND THE SPRAY IS A CONTROL THAT CANNOT PROTOTYPICALLY ACT HERE: `SPRAY.needs_rcp` is
-       * true and the pumps are secured at Mode 5. `rcp_gate_enforced: false` is a DECLARED
-       * deviation that lets the one lever stand in for auxiliary spray (pwr2_pressurizer ~256),
-       * so leaving it in AUTO armed a valve with no head behind it. */
+       * AND THE SPRAY IS SHUT, NOT IN AUTO: the coolant pumps are stopped at Mode 5, and AUTO moves only the cold-leg spray valves,
+       * which have no head behind them then (#973, pwr2_pressurizer SPRAY). */
       pzDrivers: ic.cold ? { heaters_manual: PZ.idleHeaterFrac(icP), spray_manual: 0 } : {},
       /* HZP: the dumps boot in STEAM PRESSURE mode at the sourced 1005 psig no-load — the
        * prototypical no-load lineup, and what physically holds the plant there (in tavg

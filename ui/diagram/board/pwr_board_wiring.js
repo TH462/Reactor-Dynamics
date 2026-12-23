@@ -1772,7 +1772,7 @@
        * exists for rendered as "nothing to see", in green. */
       var asked = (sprayDemandPct(s) || 0) > 2, why = SPRAY_WHY[CS(s).spray_no_flow];
       /* asked for and nothing can flow: the reason in place of the 0 (#973). From the charging pumps a small number is right. */
-      if (why) return { text: why, unit: '', color: BD_WARN };
+      if (why) return { text: why, unit: '', color: BD_WARN, wordsAt: 880 };   // 880: the left edge of the PZR SPRAY label
       return { text: v.toFixed(0), color: (asked && v < 20 && CS(s).spray_source !== 'charging') ? BD_WARN : BD_OK };
     },
     // SUR, DPM (#271). NOT a log channel and it has no trip. The `sur_high` ALARM at 1.0 is
@@ -3161,7 +3161,7 @@
   /* THE OPERATOR'S SPRAY DEMAND (#564 item 1), with the retired engine's fallback. That engine
    * publishes `spray_valve_pct` AS the demand — its board box and this readout were both correct
    * against it — so absent a published demand the old behaviour is byte-identical. */
-  var SPRAY_WHY = { charging: 'NO CHG FLOW', auto: 'MANUAL ONLY', solid: 'PZR FULL' };
+  var SPRAY_WHY = { charging: 'NO CHARGING', auto: 'MANUAL ONLY', solid: 'PZR FULL' };
   function sprayDemandPct(s) {
     var d = CS(s).spray_demand_pct;
     return (d != null && isFinite(d)) ? d : CS(s).spray_valve_pct;

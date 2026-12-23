@@ -369,7 +369,7 @@ When spray is asked for and cannot flow, PZR SPRAY shows the reason instead of a
 
 | PZR SPRAY reads | Meaning |
 |---|---|
-| **NO CHG FLOW** | The RCP is stopped and no charging water is flowing |
+| **NO CHARGING** | The RCP is stopped and no charging water is flowing |
 | **MANUAL ONLY** | The RCP is stopped and spray is in AUTO |
 | **PZR FULL** | The pressurizer has no steam left to condense |
 
