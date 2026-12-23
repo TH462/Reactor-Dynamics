@@ -23,7 +23,7 @@ export function niceMax(v) {
   if (!(v > 4)) return 4;
   const p = Math.pow(10, Math.floor(Math.log10(v)));
   // Four equal steps of whole numbers: a label rounded from 1.5 to 2 would lie.
-  return [1, 1.2, 2, 4, 6, 8, 10, 12].map((k) => Math.round(k * p)).find((m) => m >= v && m % 4 === 0);
+  return [1, 1.2, 1.6, 2, 2.4, 3.2, 4, 6, 8, 10, 12].map((k) => Math.round(k * p)).find((m) => m >= v && m % 4 === 0);
 }
 
 /* One drawing. days: [{ day, partial, v: [n|null, ...], rel: [versions]|null }] */
@@ -70,7 +70,7 @@ function draw(days, series, W, H, cls, label) {
     s += '<path d="' + path + '" fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round" data-series="' + k + '"/>';
   });
   days.forEach((d, i) => {
-    if (d.v.some((v) => v == null)) s += '<line class="gap" x1="' + f(x(i) - 3) + '" x2="' + f(x(i) + 3) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '"/>';
+    if (!d.partial && d.v.some((v) => v == null)) s += '<line class="gap" x1="' + f(x(i) - 3) + '" x2="' + f(x(i) + 3) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '"/>';
   });
   s += '<line class="cur" x1="0" x2="0" y1="' + T + '" y2="' + (T + ph) + '" visibility="hidden"/>';
   return '<svg class="tc ' + cls + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" tabindex="0" data-l="' + L + '" data-r="' + (W - R)

@@ -20,6 +20,18 @@ function ck(name, cond, note) {
 var INJECT = (/--inject=([\w-]+)/.exec(process.argv.join(' ')) || [])[1] || null;
 var OUT = (/--html=(\S+)/.exec(process.argv.join(' ')) || [])[1] || null;
 var INJECTIONS = {
+  'gap-as-zero': ['daily.js', 'p ? p.opened : null, p ? p.played : null', 'p ? p.opened : 0, p ? p.played : 0'],
+  'gap-joined': ['charts.js', 'if (v == null) { open = false; return; }', 'if (v == null) return;'],
+  'utc-days': ['daily.js', "const dayOf = (h) => etDay(Date.parse(String(h).replace(' ', 'T') + 'Z'));", 'const dayOf = (h) => String(h).slice(0, 10);'],
+  'today-looks-done': ['charts.js', "data-partial=\"1\"", ''],
+  'range-ignored': ['home.js', 'back(today, Number(range) - 1)', 'back(today, 29)'],
+  'release-unmarked': ['daily.js', 'rel: rel ? rel.get(day)', 'rel: false ? rel.get(day)'],
+  'chart-error-silent': ['home.js', "].filter((x) => x[0].err).map((x) => failed(", "].filter((x) => false).map((x) => failed("],
+  'small-sample-judged': ['walkthroughs.js', 'export const MIN_STARTS = 8;', 'export const MIN_STARTS = 1;'],
+  'fall-unflagged': ['walkthroughs.js', "found.push({ kind: 'finish' })", 'void 0'],
+  'slow-unflagged': ['walkthroughs.js', "found.push({ kind: 'slow'", "[].push({ kind: 'slow'"],
+  'moved-steps-compared': ['walkthroughs.js', 'if (was.steps === cur.steps) {', 'if (true) {'],
+  'dip-is-loss': ['walkthroughs.js', 'most = Math.max(most, o.at.has(i) ? o.at.get(i).n : 0);', 'most = o.at.has(i) ? o.at.get(i).n : 0;'],
   'no-auth': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view')) return loginPage("],
   'no-auth-reports': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view') !== 'reports') return loginPage("],
   'opened-is-played': ['home.js', "const PLAYED = \"('command',", "const PLAYED = \"('session_start', 'command',"],
@@ -90,13 +102,14 @@ Date.now = function () { return NOW; };
 var at = function (day, hhmm) { return Date.parse(day + 'T' + (hhmm || '12:00') + ':00-05:00'); };
 var iso = function (ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); };
 
+var RELEASES = [], WT = { start: [], end: [], step: [] };
 var EVENTS = [], ASKED = [], SQL_FAIL = null, HANG = null;
 function answer(q) {
   ASKED.push(q);
   if (SQL_FAIL && SQL_FAIL.test(q)) return { status: 500, body: 'store <b>down</b>' };
   var one = /blob1 = '(\w+)'/.exec(q), many = /blob1 IN \(([^)]*)\)/.exec(q);
   var never = (/blob1 NOT IN \(([^)]*)\)/.exec(q) || ['', ''])[1];
-  var names = one ? [one[1]] : many ? many[1].match(/\w+/g) : null;
+  var names = /GROUP BY s, h/.test(q) && !/double13/.test(q) ? null : one ? [one[1]] : many ? many[1].match(/\w+/g) : null;
   var not = (/blob4 NOT IN \(([^)]*)\)/.exec(q) || [])[1], bots = not ? not.match(/[\w-]+/g) : [];
   var lo = 0, hi = Infinity;
   (q.match(/timestamp (>=|<) toDateTime\('[^']+'\)/g) || []).forEach(function (c) {
@@ -108,6 +121,17 @@ function answer(q) {
       && !(/blob2 <> 'dev'/.test(q) && e.dev) && !(/blob4 <> ''/.test(q) && !e.s) && !(/double11 = 1/.test(q) && !e.bot);
   });
   var distinct = function (r) { return new Set(r.map(function (e) { return e.s; })).size; };
+  if (/AS first_seen/.test(q)) return RELEASES;
+  if (/GROUP BY s, h/.test(q)) {
+    var hr = {}; rows.forEach(function (e) {
+      var h = iso(Math.floor(e.t / 3600000) * 3600000), k = e.s + h, r = hr[k] = hr[k] || { s: e.s, h: h, o: 0, p: 0, r: 0 };
+      if (e.ev === 'session_start') r.o++;
+      if ((/IN \(('command'[^)]*)\)/.exec(q) || ['', ''])[1].indexOf("'" + e.ev + "'") >= 0) r.p++;
+      if (e.ret) r.r = 1;
+    });
+    return Object.keys(hr).map(function (k) { return hr[k]; });
+  }
+  if (/GROUP BY rel, id/.test(q)) return WT[/'walkthrough_start'/.test(q) ? 'start' : /'walkthrough_end'/.test(q) ? 'end' : 'step'];
   if (/min\(timestamp\)/.test(q)) {
     var ts = rows.map(function (e) { return e.t; });
     return [{ a: iso(ts.length ? Math.min.apply(null, ts) : 0), b: iso(ts.length ? Math.max.apply(null, ts) : 0) }];
@@ -241,7 +265,7 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   var PLAY = 40 + 6 + 4 + 2 + 1 + 9 + 1 + 1 + 1 + 1 + 1 + 1;                                       // 68
   var p = await get(''), h = p.text, x = tag(h);
   save('normal', h);
-  ck('it is the front page, on its own nav entry', p.status === 200 && /<nav><a class="on" href="\/dashboard">Dashboard<\/a>/.test(h) && /<h1>This week</.test(h));
+  ck('it is the front page, on its own nav entry', p.status === 200 && /<nav><a class="on" href="\/dashboard">Overview<\/a>/.test(h) && /<h1>This week</.test(h));
   ck('names the seven full days', x.indexOf('Wednesday, Dec 16 to Tuesday, Dec 22, seven full days, Eastern time.') !== -1, x.slice(0, 260));
   ck('played: ' + PLAY + ', not opened-only, bots, dev, today or a blank id', x.indexOf('Played ' + PLAY + ' visits ▲ up 18 from 50 the week before') !== -1, (/Played .{60}/.exec(x) || [])[0]);
   ck('says how many opened it, and today apart', x.indexOf('80 visits opened the simulator. 3 played so far today.') !== -1, (/\d+ visits opened.{50}/.exec(x) || [])[0]);
@@ -361,6 +385,52 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   EVENTS = [old, ev(S, 'r', D3, 'pwr_heatup', null, 40), ev(E, 'r', D3, 'pwr_heatup:stopped', 6, 90), ev(S, 'r', D3, 'pwr_heatup', null, 10), ev(E, 'r', D3, 'pwr_heatup:stopped', 2, 30)];
   x = tag((await get('')).text);
   ck('one batch shares a write time: the visit’s own clock orders it', /Heat up the plant, step 7 /.test(x), (/Where most .{120}/.exec(x) || [])[0]);
+
+  console.log('\nVisits over time');
+  EVENTS = []; HANG = null; SQL_FAIL = null;
+  visit('2026-12-19', { ret: true }); visit('2026-12-21', { at: '23:30' });
+  visit('2026-12-22', {}); visit('2026-12-22', { played: false }); visit('2026-12-23', {});
+  RELEASES = [{ release: 'Alpha 9.9.9', first_seen: '2026-12-22 03:00:00' }];
+  var env7 = mk({ STATS: fullStore('2026-12-18') });
+  var reads = function (h, k) { return JSON.parse(h.split('data-reads="')[k + 1].split('"')[0].replace(/&quot;/g, '"')); };
+  var c7 = (await get('?days=7', env7)).text, rd = reads(c7, 0);
+  save('charts7', c7);
+  ck('seven days are seven points, today last and marked unfinished', rd.length === 7 && /^Thursday, Dec 17:/.test(rd[0]) && /^Wednesday, Dec 23 \(so far today\)/.test(rd[6]) && /data-partial/.test(c7), rd.length);
+  ck('90 days are 90 points', reads((await get('?days=90', env7)).text, 0).length === 90);
+  ck('a day no simulator event reached is a gap, not a zero', /Opened the simulator no data, Played no data/.test(rd[3]), rd[3]);
+  ck('a day the website store missed is a gap, not a zero', /Website visits no data/.test(rd[1]) && !/no data/.test(rd[2]), rd[1]);
+  ck('a late evening counts on its Eastern day, with its release', /Opened the simulator 1, Played 1\. Released Alpha 9\.9\.9/.test(rd[4]), rd[4]);
+  ck('opened and played are apart', /Opened the simulator 2, Played 1$/.test(rd[5]), rd[5]);
+  var line = /<path d="([^"]*)"[^>]*data-series="1"/.exec(c7)[1];
+  ck('the line breaks at the gap', (line.match(/M/g) || []).length === 2, line);
+  ck('new and returning by day', /New 0, Returning 1/.test(reads(c7, 1)[2]) && /New 2, Returning 0/.test(reads(c7, 1)[5]), reads(c7, 1)[2]);
+  SQL_FAIL = /GROUP BY s, h/;
+  var cf = (await get('?days=7', env7)).text; SQL_FAIL = null;
+  ck('a failed chart read says so, and the rest of the page stands', /Simulator visits could not be read\. This is not a zero/.test(cf) && /Opened the simulator could not be read/.test(reads(cf, 0)[2]) && /Top countries/.test(cf));
+
+  console.log('\nWalkthroughs: what got worse');
+  RELEASES = [['Alpha 2.0.10', '2026-12-20'], ['Alpha 2.0.9', '2026-12-10']].map(function (r) { return { release: r[0], first_seen: r[1] + ' 00:00:00' }; });
+  var put = function (id, rel, started, finished, steps) {
+    WT.start.push({ rel: rel, id: id, n: started, steps: steps.length }); WT.end.push({ rel: rel, id: id + ':complete', n: finished });
+    steps.forEach(function (s, i) { WT.step.push({ rel: rel, id: id, step: i, n: s[0], med: s[1] }); });
+  };
+  var N = 'Alpha 2.0.10', O = 'Alpha 2.0.9';
+  put('pwr_raise_power', O, 40, 30, [[40, 20], [32, 180], [30, 30]]); put('pwr_raise_power', N, 40, 9, [[40, 20], [10, 840], [9, 30]]);
+  put('pwr_shutdown', O, 4, 4, [[4, 10]]); put('pwr_shutdown', N, 4, 0, [[1, 900]]);
+  put('pwr_heatup', O, 30, 20, [[30, 10], [25, 10]]); put('pwr_heatup', N, 30, 20, [[30, 400], [12, 10], [25, 10]]);
+  var wp = (await get('?view=walkthroughs')).text, wx = tag(wp), worse = wx.slice(wx.indexOf('What got worse'), wx.indexOf('What counts as worse'));
+  save('walkthroughs', wp);
+  ck('the newest version is found by date, not by name', /What got worse in 2\.0\.10/.test(wx));
+  ck('a fall in finishing is flagged with both counts', /Raise power : fewer people finish it\. 23 % \(9 of 40\) in 2\.0\.10, 75 % \(30 of 40\) in 2\.0\.9/.test(worse), worse);
+  ck('it names the step they stopped at and its time then and now', /stopped at step 2 \(30 of the 40 who reached it\)\. Those who got past it needed 14m 0s \(10 visits\), against 3m 0s \(32 visits\)/.test(worse), worse);
+  ck('a much slower step is flagged by itself', /step 2 takes much longer\. The middle visit needed 14m/.test(worse), worse);
+  ck('a small sample is named, not judged', !/Shut down :/.test(worse) && /Fewer than 8 starts in 2\.0\.10, so not judged: Shut down/.test(worse), worse);
+  ck('steps are not compared when their number changed', !/Heat up the plant :/.test(worse), worse);
+  var hu = wx.slice(wx.indexOf('Step by step', wx.indexOf('Heat up the plant Finished')));
+  ck('a dip that comes back is not a loss', /^.*?Biggest loss: step 2, where 5 stopped/.test(hu), hu.slice(0, 260));
+  SQL_FAIL = /walkthrough_step/;
+  var wf = (await get('?view=walkthroughs')).text; SQL_FAIL = null;
+  ck('a failed read is said, with no verdict', /could not be read\. This is not a zero/.test(wf) && !/What got worse/.test(wf));
 
   console.log('\nNames');
   globalThis.RD = {};

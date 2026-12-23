@@ -425,8 +425,8 @@ export async function homePage(env, fetchBundle, url) {
     + (newest.err ? (reports.err ? '' : failed('The newest reports', newest)) : newest.v.map((n) => '<a class="fb" href="?key='
       + encodeURIComponent(n.key) + '"><span>' + esc(plainDay(etDay(n.when))) + '</span>' + esc(n.text) + '</a>').join(''))
     + '</div></div><div class="stack">' + block('Finished, by part', fin, 'Finishes', finishBox) + '</div></div>'
-    + '<p class="sub">Played and Came back count visits, not people: nothing links two visits, so one person on two days counts twice. '
+    + fold('What these numbers count', '<p class="sub">Played and Came back count visits, not people: nothing links two visits, so one person on two days counts twice. '
     + 'Parts finished adds up the list of parts, so a visit that finished three parts counts three times. '
-    + 'Someone who returns on another browser counts as new. Countries and referrers count visits to the whole website.</p>'
+    + 'Someone who returns on another browser counts as new. Countries and referrers count visits to the whole website.</p>')
     + MORE + '</div>' + CHART_JS + '</body></html>');
 }

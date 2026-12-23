@@ -76,6 +76,7 @@ import { usagePage } from './usage.js';
 import { sessionList, sessionDetail } from './sessions.js';
 import { featuresPage, featuresAction } from './features.js';
 import { homePage } from './home.js';
+import { walkthroughsPage } from './walkthroughs.js';
 import { pendingPage, pendingNote, pendingDraft, NOTE_MAX } from './pending.js';
 
 function safeEqual(a, b) {
@@ -390,6 +391,7 @@ export async function handleDashboard(env, url, request) {
   if (view === 'pending') return pendingPage(env, url);
   if (view === 'analytics') return analyticsPage(env, url);
   if (view === 'usage') return usagePage(env, url);
+  if (view === 'walkthroughs') return walkthroughsPage(env, url);
   if (view === 'sessions') return sessionList(env, url);
   if (view === 'features') return featuresPage(env, url);
   if (view === 'session') return sessionDetail(env, url, url.searchParams.get('sid') || '');
