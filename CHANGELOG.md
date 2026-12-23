@@ -42,6 +42,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   left, up to 16 px, and never off the chart.
 - **Manual: three controls need a second press**, SCRAM, ROD MG and closing the MSIV; chapters 02 and 03 disagreed. The PORV block valve takes one.
 - **`run_release` compares the in-app changelog and legal text with the pages** they are built from: a page redesign broke the packer and no gate noticed.
+- **The manual and the About pages load when first opened, not with the board (#935).** The public page starts at 2,478 KB instead of 3,397 (compressed 773 KB instead of 1,091). "Loading the manual…" shows
+  meanwhile, and a Retry button if it fails or takes over 20 s. The offline copy still holds everything. Gate `verify_late_load`.
 - **Primary pressure no longer drops in one jump after a steam line break.** The pressurizer's last steam vanished in one 0.02 s step as injection filled it: 84 psi (0.58 MPa) on a 14 % break, 134 psi
   (0.92 MPa) on a 50 % one. It condenses at a finite rate now: 6 to 17 psi (0.04 to 0.12 MPa).
 - **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
