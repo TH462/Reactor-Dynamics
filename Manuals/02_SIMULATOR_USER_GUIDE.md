@@ -16,7 +16,8 @@ Provide step-by-step instructions to launch the simulator, navigate the human-ma
 
 ### 2.1 Requirements
 
-- Modern desktop browser (desktop is the design target; mobile is not supported).
+- A current browser. The simulator is best on a desktop or laptop. It opens on a phone, but the
+  controls are small.
 - No installation, server, or WebAssembly required for normal use.
 
 ### 2.2 Launch
@@ -41,8 +42,7 @@ Provide step-by-step instructions to launch the simulator, navigate the human-ma
 
 The PWR uses a **single full-plant synoptic board** as the sole control surface — one stage
 carrying the plant mimic, its control cards, and the vital-parameter tiles. **There is no view
-switcher and no separate gauge strip**: the tiles are part of the board. The legacy multi-view
-plant display with its own gauge strip applies to RBMK/BWR only.
+switcher and no separate gauge strip**: the tiles are part of the board.
 
 ```
 ┌─ PWR BOARD (one stage) ─────────────────────────────────────┐┌ Sim clock / Play / Speed ─┐
@@ -215,10 +215,6 @@ until the rods are seated.
 real consequences — **MSIV Close**, **PORV Block Valve Isolate**, and taking the generator
 **Off** (the planned offline). Read the control before you click it; there is no second-chance
 prompt. Save first (§11.0) if you are experimenting.
-
-The wider two-press convention belongs to the **classic control-bar panels** the RBMK and BWR
-still use, where breaker-open, PORV block close, ADS and SLC all arm. The PWR board replaced
-that bar, and only SCRAM carried the idiom across.
 
 ---
 
@@ -457,7 +453,7 @@ instruments teaches the wrong habit and skips the lesson the sensor-failure dril
 (PWR-E20/E21/E22 in `07_ABNORMAL_EMERGENCY.md`). Reading it afterwards to find out *why* the
 plant did what it did is the point.
 
-Units follow **Settings → Units** (§7.6). RBMK and BWR have no physics panel authored yet.
+Units follow **Settings → Units** (§7.6).
 
 ### 7.6 Settings
 
