@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.3-rc31] — 2026-12-23
+
 - **Pipes match the machines** (#972, owner, 2026-12-23): steel walls lit from the upper left, shaded water, real bends in place of sharp corners, weld lines at
   bends and tees, and tees whose mouths flare into the main pipe.
 - **Moving water has the reactor's look everywhere** (#972): thin streaks in the water's own color replace the dark dashes in the pipes, tees, valves, pump
@@ -58,8 +60,34 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   saddles. Readings sit on the machine or on a small panel fixed to it, with room for their widest values. New `true_state` fields `afw_motor_pump_turning` and `afw_turbine_pump_turning`. `comp_plant_machines.js`.
 - **The water's path through the reactor can be followed** (owner, 2026-12-23, #972): a faint band with bright streaks from the cold leg, down, round the bottom, up the core and out at the
   hot leg, warming in color. It moves with the measured loop flow, so natural circulation creeps (it stood still when the pump was off). Raster cost of the vessel alone 1.02 ms a paint against 1.03 before; the machines were not in that measurement.
-
-## [Alpha 1.11.3-rc30] — 2026-12-23
+- **Wide fonts (Linux, and players who set their own).** rc30 passed on the Mac and failed four layout checks on GitHub. A strip chart name that needs
+  a third line is drawn smaller, 8.5 px at the least: at 1366x768 6 of 136 names were cut. The version beside the logo drops the word "Alpha"
+  where TEST BUILD leaves no room (the hover has all of it). A lesson's bar takes two rows for the whole lesson when its widest line does not fit in
+  one, and the alarm panel keeps two columns for the whole lesson, so an alarm no longer moves the chart. Three gates now draw the page a second time
+  in Verdana and Menlo (`test/wide_font.js`; `RD_WIDE_FONT=1` does it to any browser gate). `verify_paint_strobe` prints NOT REPRODUCED on a
+  machine too slow for its time warp check, and the score then misses the baseline.
+- **Analytics site, wrong counts on Playing and Visits one by one corrected (owner only)** (2026-12-23). A plant that was loaded, reset or
+  rewound is no longer counted as a mode reached, a grid connection or a trip; a visit's time line says "Loaded". Parts that exist only since 1.11.0 are a
+  share of the visits since then, and older scenario and failure visits are found by their commands. A visit's length starts at its first
+  event in the simulator. The rods are one control. Every percentage says of what.
+- **Analytics site, Visits one by one rebuilt (owner only)** (owner, 2026-12-23: "Need better charts and organization"). Each visit is a
+  card: when, how long, where from, what they did in words, how it ended; a chart of visits per day above. Sorting and filters now cover the
+  whole range, not the newest 100 visits. The page of one visit is a time line, with every row in a fold. Two notes on Playing were wrong
+  and are corrected: presses are only what people pressed, and the number of visits that pressed SCRAM is counted. Wrong control
+  names now match the board.
+- **Analytics site, Playing rebuilt (owner only)** (owner, 2026-12-23: "Need better charts and organization"). Playing shows visits
+  that played and the middle visit length per day, then bars by question. Its walkthrough, scenario and lesson tables moved to folds on the
+  Walkthroughs page, counted from 1. It opens on all versions, not on the newest. A range older than 90 days says that simulator data is
+  kept for 90 days.
+- **Analytics site, second pass (owner only)** (owner, 2026-12-23: "Need better charts and organization"). The Overview shows visits,
+  and new and returning visits, over time, and says when the newest version made a walkthrough, scenario or lesson clearly worse.
+  The Walkthroughs page compares every version, for scenarios and lessons too, and folds the steps of a part with fewer than 5 starts.
+  One range (7, 30, 90 days, all, or two dates) is picked once and follows the menu to every page; `worker/src/range.js`.
+  Visitors opens on 30 days with visits, page views, and new against returning over time, five bars per list and the rest folded,
+  in under 3 s (it took 9 to 21 s). A new Health page says whether data is arriving, which days are missing and how fast the pages are.
+  Ratings, form use and reports per day are on Feedback, which still opens when the report store does not answer.
+  "What got worse" compares with all earlier versions together, by exact tests, so that a page with nothing wrong rarely warns.
+  Pages, browsers and systems have plain names; a rounded day is marked on the chart; a refused comparison says why. The old bar and line charts and `windowBar` are deleted.
 
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
   the Scanner's place, answered by clicking parts of the diagram: the three loops, a scram, and the heat that remains. The

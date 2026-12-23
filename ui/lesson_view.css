@@ -5,6 +5,11 @@
 .scanline.lesson > .lsn-tag { display: block; flex: 0 0 auto; font-size: 10px; letter-spacing: .1em; color: var(--text-2); }
 .scanline.lesson > .lsn-line { display: block; flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: #fff; line-height: 20px;
   white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+/* two rows, for a font or a window where the widest line and its key do not fit in one (fitBar): for the whole lesson, never line by line */
+.scanline.lesson.lsn-tall { height: 42px; }
+.scanline.lesson.lsn-tall > .lsn-line { white-space: normal; line-height: 17px; }
+/* the second row comes out of the chart row, so the board keeps its size */
+.app.pwr-synoptic .plant-area > .scanline.lesson.lsn-tall + .bottom-row { flex-basis: calc(var(--bottomrow-h) - 16px); }
 .scanline.lesson > .lsn-key:not([hidden]) { display: block; flex: 0 0 auto; height: 20px; padding: 0 9px; font-size: 12px; line-height: 18px; white-space: nowrap; }
 .lsn-line.lsn-flash { animation: lsn-blink .5s ease-out 1; }
 @keyframes lsn-blink { from { background: #ffffff55; } }
@@ -32,7 +37,7 @@
 .lsn-title + .lsn-q { margin-bottom: 10px; padding-bottom: 10px; }
 
 @media (max-width: 900px) {
-  .scanline.lesson { height: auto; min-height: 26px; padding: 5px 8px; }
+  .scanline.lesson, .scanline.lesson.lsn-tall { height: auto; min-height: 26px; padding: 5px 8px; }
   .scanline.lesson > .lsn-line { white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { .lsn-key.lsn-flash, .lsn-nudge .lsn-hit, .lsn-nudge .lsn-out { animation: none; }

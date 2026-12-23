@@ -57,6 +57,9 @@ var os = require('os');
 var path = require('path');
 var cp = require('child_process');
 var ROOT = path.join(__dirname, '..');
+/* A CALLER'S RD_FORK_JOBS IS NOT OURS (2026-12-23): run_all hands it on to every child it lists, so with it set EVERY runner looked
+ * multi-process, and the reader check below then ran 100 of them in full, 58 minutes and still going. */
+delete process.env.RD_FORK_JOBS;
 var G = '\x1b[32m', R = '\x1b[31m', B = '\x1b[1m', D = '\x1b[2m', X = '\x1b[0m';
 
 var WF_REL = '.github/workflows/gates.yml';

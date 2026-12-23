@@ -240,6 +240,15 @@ var MUTATIONS = [
   ['the old-save migration of the profile is dropped',
    'engines/pwr2/pwr2_shell.js', '    if (st.scalars.simplified === undefined) e.simplified = false;\n', ''],
 ];
+var POOL = Math.max(1, +process.env.RD_FORK_JOBS || Math.min(16, require('os').cpus().length - 1));   // children at a time
+/* A --route THAT MATCHES NOTHING ANSWERS AT ONCE (2026-12-23): run_ci_shards asks each part how many children it would run, and
+ * each part ran its 36 s of plant checks first. */
+(function () {
+  var a = process.argv.filter(function (x) { return /^--route=/.test(x); })[0];
+  if (!a || process.env.RD_SIMP_MUT != null || MUTATIONS.some(function (m) { return m[0].indexOf(a.slice(8)) >= 0; })) return;
+  console.log('  0 runs, ' + POOL + ' at a time\n  no mutation matches ' + a);
+  process.exit(1);
+})();
 
 var MUT_IX = process.env.RD_SIMP_MUT != null ? +process.env.RD_SIMP_MUT : -1;
 FILES.forEach(function (f) {
@@ -1005,7 +1014,7 @@ if (!NO_MUT) {
    * children used to start at once: MEASURED shard 2 at RD_CORES=4, process tree 78 processes / 21.4 GB peak, almost
    * all of it these children at ~0.22 GB each, on a 16 GB hosted runner. RD_FORK_JOBS is run_all's share for this
    * runner (`lanes: 4` in BASELINES: 5 on CI, 8 locally); alone, cores - 1, at most 16 (~0.22 GB each). */
-  var POOL = Math.max(1, +process.env.RD_FORK_JOBS || Math.min(16, require('os').cpus().length - 1));
+  /* POOL is set beside MUTATIONS: a --route that names no mutation answers there, before the plant is run. */
   /* --route=<text>: only the mutations whose name contains it (debugging). Prints "N runs, K at a time" first, the line
    * run_ci_shards reads to prove the runner honours the RD_FORK_JOBS run_all gives it; no match exits 1 before a child. */
   routeArg = (process.argv.filter(function (a) { return /^--route=/.test(a); })[0] || '').slice(8);
