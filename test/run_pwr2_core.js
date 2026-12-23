@@ -353,6 +353,14 @@ function runSuite(C, rec, quiet) {
   ckT('the ring solve keeps its energy: after another, and after a plain step whose flows still owe theirs (#929)',
       bPaid.r.ringSolved && bOwed.r.ringSolved && Math.abs(bOwed.owed) > 1000 && Math.abs(bPaid.off) < 60 && Math.abs(bOwed.off) < 60,
       bPaid.off.toFixed(1) + ' kJ after a ring solve, ' + bOwed.off.toFixed(1) + ' kJ after a plain step owing ' + bOwed.owed.toFixed(0));
+  /* #946: a break from a settled pipe draws a fluid that is not the node's average. Two identical steps, the second
+   * drawing at 1000 kJ/kg above the node: the ring must be poorer by exactly that much more. */
+  function drawn(dh) { var y = C.createSystem({ nodes: [{ id: 'n0', V: 1, h: 130 }, { id: 'n1', V: 0.3, h: 2760 }, { id: 'n2', V: 2, h: 2700 },
+                                     { id: 'n3', V: 20, h: 2760 }], P: 0.5 });
+    var r = C.step(y, 0.02, { flows: ringFlows(y, 100), heats: {}, sources: [{ node: 'n3', mdot: -10, h: 2760 + dh }], ring: { ids: ['n0', 'n1', 'n2', 'n3'], mdot: 100 } });
+    return { r: r, U: C.internalEnergy(y) }; }
+  var dN = drawn(0), dS = drawn(-1000);
+  ck('a withdrawal off the node average takes its own enthalpy out of a solved ring (#946)', dN.r.ringSolved && dS.r.ringSolved ? dS.U - dN.U : NaN, 200, 4, 'kJ');
   ckT('...and the total closes, with hydrogen in the ring too', rGas.r.ringSolved && Math.abs(rOn.miss) < 0.2 && Math.abs(rGas.miss) < 0.2,
       rOn.miss.toExponential(2) + ' and ' + rGas.miss.toExponential(2) + ' kg');
   ckT('...and no node ends outside what it held and what could reach it', rOn.y.nodes.every(function (n, i) {
@@ -1052,6 +1060,8 @@ var MUTATIONS = [
   ['the wall keeps the heat the water did not take', 'xOf[i].T[0] += xBack[i] / xOf[i].C;', ''],
   ['the caller is not told what the water did not take', 'refused[xOf[i]] = (refused[xOf[i]] || 0) + xBack[i];', 'refused[xOf[i]] = 0;'],
   ['a plain step at the bound hands nothing back', 'xBack[kb] = dt * xQ[kb] -', 'xBack[kb] = 0 * dt * xQ[kb] - 0 *'],
+  ['a break off the node average pays nothing into the ring solve (#946)',
+   'else if (s.mdot < 0) R.num[A] += dt * s.mdot * (s.h - R.h0[A]);', ''],
   ['a cliff in the total is left open', 'if (Math.abs(ringWalk(R, sol.P)) <= 0.1 ||', 'ringWalk(R, sol.P); if (true ||'],
   ['a node hydrogen leaves, just at boiling, is left on one side of the jump', 'if (Math.abs(m - reach + skip - q) > 0.01 &&', 'if (false &&'],
   ['arrivals are left out of the mixing', 'B += past; }', '}'],

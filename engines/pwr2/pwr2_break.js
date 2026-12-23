@@ -23,26 +23,47 @@
  *   coefficients 0.75/1.0"*, which sits inside it.
  *
  * ---------------------------------------------------------------------------------------
- * ⚠ AND THE THING APPENDIX K ACTUALLY MANDATES IS THE ONE THING THIS FILE DOES NOT DO.
+ * THE BREAK CHOKES (#946, 2026-12-23). A primary pipe break passes the CRITICAL flux:
  *
- * **This is NOT the Moody model.** Moody is a two-phase critical-flow solution whose correlation is
- * not in this corpus — only the citation is — and implementing it from recall would be a fitted
- * constant wearing a regulation's name. What this file computes instead is a HOMOGENEOUS ORIFICE
- * discharge:
+ *     mdot = Cd * A * G_c(h0, P0, P_back),      G_c = max over the throat pressure of G(P_t)
  *
- *     mdot = Cd * A * sqrt(2 * rho_mix * dP)
+ * chokedFlux() walks the isentrope from the pipe's state (h0, P0) down in pressure, dh = v dP, so no
+ * entropy is needed and every property is Layer 0's own, and keeps the largest flux it meets:
+ *   the HOMOGENEOUS EQUILIBRIUM MODEL (HEM), what ships:  G = rho * sqrt(2 (h0 - h))
+ *   the MOODY slip flow model (`slip` true), for the comparison and for the gate:
+ *       G = sqrt(2 (h0 - h) / (x S^2 + 1 - x)) / ((1 - x) v_f + x v_g / S),   S = (v_g / v_f)^(1/3)
+ * [sourced] Kim and Mudawar, Int. J. Heat Mass Transfer 87 (2015) 497-511: HEM §3 ("equal phase
+ * velocities ... Sr = 1", eqs. 39-41); Moody §2.2, eqs. 29-36 (isentropic, energy equation 32, the
+ * slip ratio of eq. 36). The slip ratio again in NRC HRTD module 13 (ML12142A162), p. 15:
+ * "For condition imposed by Moody, the slip ratio is evaluated as S = S(p) = (rho_f/rho_g)^1/3".
+ * CHECKED AGAINST THE MODULE'S MOODY READINGS at 1000 psia (6.895 MPa): saturated steam 2000
+ * lbm/s-ft2 (9,765 kg/m2s, p. 17), saturated water 7500 (36,600, p. 29); run_pwr2_break holds both.
  *
- * with `rho_mix` the homogeneous density of whatever the node contains, from Layer 0.
+ * WHICH MODEL, AND THE COEFFICIENT. Appendix K names Moody with 0.6 to 1.0 on the area; it is a
+ * licensing rule, and Moody at 1.0 over-reads two-phase discharge. Validated best-estimate use is
+ * Moody at 0.75 (Tesinsky, APROS against the Marviken tests, 2020 [abstract only]: 0.75 "suggested
+ * for best estimate calculations" matches two-phase flow, 1.0 matches subcooled water). HEM at 1.0
+ * is one model for both: MEASURED here equal to Moody at 1.0 in subcooled water and in steam, and
+ * 1/1.47 = 0.68 of it for saturated water at 1000 psia, falling to 0.43 at 1 MPa. The rides that
+ * compare the two are in Diagnostic/TUNING_LOG.md, 2026-12-23.
  *
- * **THE CONSEQUENCE, STATED RATHER THAN DISCOVERED:** Moody flux is markedly LOWER than the
- * incompressible orifice form once the discharge flashes, because choking limits it. So this model
- * **OVERSTATES break flow in two-phase discharge** — it blows the plant down faster than a real
- * one. That is the wrong direction for a safety analysis and an acceptable one for a teaching sim
- * whose point is that inventory is lost and the ECCS answers, but it means **no number out of this
- * file may be quoted as a licensing figure**, and a Moody implementation is owed if that ever
- * matters. `CLAUDE.md` is explicit that this is an educational lumped-parameter plant and that a
- * simplification understating reality must be said plainly; this one overstates, which is worse to
- * leave unsaid.
+ * SUBCOOLED WATER chokes where it reaches its own saturation pressure, at sqrt(2 rho (P0 - P_sat)),
+ * and the two-phase walk continues from that same point, so subcooled, saturated, two-phase and
+ * steam inlets meet without a step. (The earlier flashing cap had no two-phase branch: it went to
+ * zero at saturation and the blowdown parked at 8.85 MPa. This is not that form.) With the receiver
+ * above the throat pressure the walk stops at the receiver, and the flux falls to zero with dP.
+ * DECLARED: no non-equilibrium flashing delay, which passes more through a short nozzle.
+ *
+ * TWO BREAKS KEEP THE ORIFICE LAW sqrt(2 rho dP) UNCHANGED (`ORIFICE_NODES`): the ruptured steam
+ * generator tube, whose flow a long tube's friction sets and no source here sizes, and the reactor
+ * coolant pump seal leak, whose area was fitted to its flow through that law. DECLARED: it
+ * overstates both where they would choke.
+ *
+ * WHAT THE HOLE DRAWS (#946). The cold leg is one mixed node. With the loop flowing the hole takes
+ * the mixture. With it stalled the water lies in the bottom of the pipe, so the hole takes water while
+ * the level stands above it, steam once the level is below: a hole at mid-height, `PORT`.
+ * `drivers.separation` (0 flowing ... 1 stalled, pwr2_fuel.separation on the lagged circulating flow,
+ * the core's own rule) blends the two. DECLARED: no source places the hole or sizes the band.
  *
  * UNITS: SI. Area m2, pressure MPa, mass flow kg/s, enthalpy kJ/kg.
  */
@@ -56,6 +77,7 @@
   var RHO = VT ? VT.rho_from_h : (W && W.rho_from_h);
   var TFH = VT ? VT.T_from_h : (W && W.T_from_h);
   var PSAT = VT ? VT.P_sat_T : (W && W.P_sat);
+  var SATP = VT ? VT.satPair : function (P) { return { hf: W.h_f(P), hg: W.h_g(P) }; };
 
   var BREAK = {
     /* [sourced] 10 CFR 50 App. K I.C.1.b — the coefficient range the analysis must span. */
@@ -63,12 +85,62 @@
     /* [sourced] "Primary NPP-discharge coefficients 0.75/1.0" — the working value sits inside
      * the App. K range, and 1.0 is the range's own upper bound. */
     cd_default: 1.0,
+    /* false: homogeneous equilibrium; true: Moody slip. See the header. */
+    slip: false,
     /* [sourced] containment's initial condition, what a break discharges INTO until containment has
      * stepped once: 0 psig, 14.7 psia, normal operation (Ginna UFSAR ch6 ML20339A065 §6.2.2.1.2.2;
      * owner ruling 2026-12-15 — was the ch15 analysis value, 1.0 psig). Matches CTMT.initial_psig. */
     backpressure_mpa: 14.696 / 145.0377,
     src: '10 CFR 50 App. K I.C.1.b; back-pressure from Ginna UFSAR ch6 (ML20339A065) §6.2.2.1.2.2'
   };
+
+  /* The nodes whose breaks keep the unchoked orifice law -- see the header. */
+  var ORIFICE_NODES = { sg_primary: true, rcp: true };
+  /* [declared] the hole's height as a share of the pipe, and the level band over which it goes
+   * from all water to all steam (the hole's own height against the pipe's, and the waves). */
+  var PORT = { kind: '[declared]', node: 'cold_leg', height: 0.5, band: 0.2 };
+
+  /* chokedFlux(h0, P0, Pb, slip) -> kg/m2s. h0 kJ/kg and P0 MPa upstream, Pb MPa downstream. */
+  var CHOKE_N = 60, CHOKE_SPAN = 0.1;
+  function chokedFlux(h0, P0, Pb, slip) {
+    if (!(P0 > Pb)) return 0;
+    var h = h0, P = P0, best = 0, s = SATP(P0);
+    if (h0 < s.hf) {
+      /* liquid down to its own saturation pressure (or the receiver), incompressible */
+      var Ps = Math.min(P0, PSAT(TFH(h0, P0))), rho0 = RHO(h0, P0);
+      if (Ps <= Pb) return Math.sqrt(2 * rho0 * (P0 - Pb) * 1e6);
+      best = Math.sqrt(2 * rho0 * (P0 - Ps) * 1e6);
+      h = h0 - (P0 - Ps) * 1e3 / rho0; P = Ps;
+    }
+    var end = Math.max(Pb, CHOKE_SPAN * P), r = Math.pow(end / P, 1 / CHOKE_N), v = 1 / RHO(h, P);
+    for (var i = 1; i <= CHOKE_N; i++) {
+      var Pn = P * r, hn = h - v * (P - Pn) * 1e3, vn = 1 / RHO(hn, Pn);
+      hn = h - 0.5 * (v + vn) * (P - Pn) * 1e3; vn = 1 / RHO(hn, Pn);
+      h = hn; P = Pn; v = vn;
+      var ke2 = 2e3 * Math.max(0, h0 - h), G;
+      if (slip) {
+        var q = SATP(P), x = (h - q.hf) / (q.hg - q.hf);
+        if (x > 0 && x < 1) {
+          var vf = 1 / RHO(q.hf, P), vg = 1 / RHO(q.hg, P), S = Math.cbrt(vg / vf);
+          G = Math.sqrt(ke2 / (x * S * S + 1 - x)) / ((1 - x) * vf + x * vg / S);
+        } else G = Math.sqrt(ke2) / v;
+      } else G = Math.sqrt(ke2) / v;
+      if (G > best) best = G; else if (G < 0.95 * best) break;        /* past the maximum */
+    }
+    return best;
+  }
+
+  /* portEnthalpy(node, P, sep) -> kJ/kg, what the hole draws. The node's own h unless the leg is
+   * two-phase AND at least partly settled. */
+  function portEnthalpy(node, P, sep) {
+    if (!(sep > 0) || node.id !== PORT.node) return node.h;
+    var s = SATP(P);
+    if (!(node.h > s.hf) || !(node.h < s.hg)) return node.h;
+    var level = 1 - W.voidFraction(node.h, P);
+    var w = (PORT.height - level) / PORT.band + 0.5;                  /* 0 all water ... 1 all steam */
+    w = w < 0 ? 0 : (w > 1 ? 1 : w);
+    return node.h + (sep > 1 ? 1 : sep) * (s.hf + w * (s.hg - s.hf) - node.h);
+  }
 
   /* Cold-leg pipe area, for expressing a break as a FRACTION of the pipe it is in — which is how
    * the accident family is actually named (a "double-ended cold leg" is 2x the pipe area). Derived
@@ -121,48 +193,19 @@
      * frozen, so a break that kept flowing would create mass out of nothing (measured before this
      * guard: 69.4 kg over 222 held steps, at the rate of the break, into containment). */
     if (sys.beyond_model === true) open = false;
-    var mdot = 0, rho = 0, G = 0;
+    var mdot = 0, rho = 0, G = 0, hOut = node.h;
     if (open) {
-      /* HOMOGENEOUS density of whatever the node holds — subcooled liquid, saturated mixture or
-       * steam all fall out of Layer 0 without a branch here. */
-      rho = RHO(node.h, sys.P);
-      if (!(rho > 0)) rho = 0;
-      /* ⚠ THE DRIVING HEAD IS LIMITED BY FLASHING, and without this the model is roughly TWICE
-       * the real critical flux. Measured before the limit: 148,100 kg/m2s at hot full power,
-       * against a literature range near 60,000-80,000 for subcooled water at this pressure --
-       * because plain Bernoulli lets the whole 15.3 MPa accelerate the fluid and ignores choking
-       * entirely.
-       *
-       * A discharging fluid cannot fall below its own saturation pressure inside the throat: at
-       * that point it FLASHES, the mixture density collapses and the flow chokes. So the head that
-       * actually accelerates it is capped at (P - P_sat(T_node)), which Layer 0 supplies directly
-       * and which needs no entropy. That is the standard Bernoulli-to-the-flashing-point
-       * approximation, and it is NOT Moody -- see the header. It is the closest principled bound
-       * available from the properties this engine has. */
-      /* ⚠ ONE FORM, DELIBERATELY, AFTER TRYING TWO. The full head accelerates the discharge and
-       * the homogeneous density does all the limiting:
-       *
-       *     G = sqrt(2 * rho_mix * (P - P_back))
-       *
-       * A TWO-REGIME VERSION WAS BUILT AND ABANDONED, and the reason is worth the space because it
-       * looks more physical and is worse. Capping the subcooled head at (P - P_sat(T)) -- the
-       * Bernoulli-to-flashing approximation -- is correct in isolation and brings the flux from
-       * 148,100 to 94,700 kg/m2s, against a literature range near 60,000-80,000. But it goes to
-       * ZERO at the saturation boundary, and the two-phase branch beyond it jumps straight back up,
-       * so there is a DISCONTINUITY at x = 0 and the plant parks on it. MEASURED: a 10 cm2 break
-       * drained 207 kg in 60 s and then essentially stopped, holding 8.85 MPa for ever, because
-       * P_sat(T_node) tracked the falling pressure to within 0.04 MPa. A LOCA that stops
-       * discharging is qualitatively wrong; one that discharges about twice too fast is
-       * quantitatively wrong. Given only those two, the second is the right failure.
-       *
-       * SO THE MEASURED OVERSTATEMENT IS ROUGHLY 2x AT SUBCOOLED CONDITIONS, and that number is
-       * this file's honest error bar. It is the price of not having Moody, whose correlation is
-       * cited by 10 CFR 50 App. K and is not in this corpus. */
-      var dP_eff = dP;
-      G = Math.sqrt(2 * rho * dP_eff * 1e6);      /* MPa -> Pa; kg/m2s */
+      if (ORIFICE_NODES[br.node]) {
+        rho = RHO(node.h, sys.P);
+        if (!(rho > 0)) rho = 0;
+        G = Math.sqrt(2 * rho * dP * 1e6);        /* MPa -> Pa; kg/m2s */
+      } else {
+        hOut = portEnthalpy(node, sys.P, drivers.separation);
+        rho = RHO(hOut, sys.P);
+        G = chokedFlux(hOut, sys.P, back, BREAK.slip);
+      }
       mdot = br.cd * br.area_m2 * G;
     }
-    /* computed ONCE for the two reporter fields below (#514 — it was evaluated twice) */
     var P_flash = PSAT(TFH(node.h, sys.P));
 
     return {
@@ -171,29 +214,22 @@
        * acceptance books. The caller commits with `book(br, r)` only after the core step comes
        * back un-held, so a step the core refuses puts nothing on the ledger. */
       step_kg: mdot * dt,
-      /* THE SHAPE LAYER 3 WANTS. Negative mdot REMOVES mass, and the enthalpy carried out is the
-       * NODE's — a break does not sort the fluid it takes. */
-      source: { node: br.node, mdot: -mdot, h: node.h },
+      /* THE SHAPE LAYER 3 WANTS. Negative mdot REMOVES mass at the enthalpy the hole draws: the
+       * node's, except from a settled two-phase cold leg (portEnthalpy). */
+      source: { node: br.node, mdot: -mdot, h: hOut },
       open: open,
       dP_mpa: dP,
-      dP_effective_mpa: open ? dP : 0,
-      /* what a flashing-limited model WOULD have used — reported so the abandoned approach stays visible */
-      dP_flash_limited_mpa: Math.max(0, sys.P - P_flash),
+      /* the pressure at which the pipe's water flashes: a subcooled break chokes there */
       P_flash_mpa: P_flash,
       flux_kg_m2s: G,
       rho_mix: rho,
-      quality: W.quality(node.h, sys.P),
+      quality: W.quality(hOut, sys.P),
       /* #585 — reported so a caller can SEE why a live break reads zero flow. The ledger itself
        * lives on `br` and moves only through book(). */
       held: sys.beyond_model === true,
       /* REPORTED so a caller can see the discharge is a fraction of a pipe, not a bare area. */
       area_m2: br.area_m2,
-      cd: br.cd,
-      /* ⚠ REPORTED, AND IT IS THE HONEST CAVEAT: this flux is the incompressible orifice value.
-       * Moody would choke it, so this is an UPPER bound on a two-phase discharge. Quoting it as
-       * a licensing figure would be wrong. */
-      is_two_phase: W.quality(node.h, sys.P) > 0,
-      moody_applies: W.quality(node.h, sys.P) > 0
+      cd: br.cd
     };
   }
 
@@ -220,7 +256,7 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.break_ = {
-    BREAK: BREAK, pipeAreaM2: pipeAreaM2,
+    BREAK: BREAK, PORT: PORT, chokedFlux: chokedFlux, portEnthalpy: portEnthalpy, pipeAreaM2: pipeAreaM2,
     createBreak: createBreak, stepBreak: stepBreak, book: book
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
