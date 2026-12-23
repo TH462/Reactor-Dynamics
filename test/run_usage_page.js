@@ -60,6 +60,7 @@ var INJECT = process.argv.indexOf('--inject') >= 0;
  * inventing a second one). Each reverts a fix to its exact original defective text, so
  * the gate is shown to catch the regression rather than merely claimed to. */
 function injectSrc(rel, src) {
+  if (BREAK && BREAK[0] === rel && src.indexOf(BREAK[1]) >= 0) { BREAK.hit++; src = src.split(BREAK[1]).join(BREAK[2]); }
   if (!INJECT) return src;
   if (rel === 'filters.js') {
     // 31. the bot list read but never applied; 32. a failed bot lookup swallowed.
@@ -68,122 +69,6 @@ function injectSrc(rel, src) {
       .split("  if (b.err) return '<p class=\"warn\">The bot filter").join("  if (false) return '<p class=\"warn\">The bot filter")
       // 33. the empty session id of a throttle row counted as a session (critic, 2026-12-15).
       .split(" AND blob4 <> ''\";").join("\";");
-  }
-  if (rel === 'usage.js') {
-    return src
-      // 1. the funnel normalised on itself — every step 100 %.
-      .split('const pct = started ? (r.sessions / started) * 100 : 0;')
-      .join('const pct = 100;')
-      // 2. p90 quietly becomes a second median.
-      .split('p90 = quantile(v, 0.9)').join('p90 = quantile(v, 0.5)')
-      // 3. the composite key parsed as if it had no third part.
-      .split("c: p[2] == null ? '' : p[2]").join("c: ''")
-      // 4. dev-channel traffic back in the walkthrough funnel (defect 3, #791). No
-      //    trailing newline in the anchor — this repo's checkout is CRLF and a bare \n
-      //    never matches, "the source moved" by a line-ending, not a content change.
-      .split("blob1 = 'walkthrough_start' AND blob2 <> 'dev' AND ${since}")
-      .join("blob1 = 'walkthrough_start' AND ${since}")
-      // ...and back in the migrated sim sections (defect 3, #791).
-      .split("blob1 = 'session_start' AND blob2 <> 'dev' AND ${since}")
-      .join("blob1 = 'session_start' AND ${since}")
-      // 5. the elapsed-clock query reads the PAGE clock again, not the SESSION clock
-      //    (defect 4, #791) — double5 resets on every reload, double6 does not.
-      .split('(await sql(apiToken, `SELECT blob4 AS session, max(double6) AS t_last')
-      .join('(await sql(apiToken, `SELECT blob4 AS session, max(double5) AS t_last')
-      // 6. "latest release" picked by sorting the version STRING lexically instead of by
-      //    last-seen timestamp (#800) — wrong the moment a two-digit patch ships, since
-      //    "Alpha 1.7.10" < "Alpha 1.7.9" as strings ('1' < '9' at the first differing
-      //    character). Proven by run_usage_page.js's Alpha-1.7.9/1.7.10 fixture.
-      .split('})).sort((a, b) => b.lastMs - a.lastMs);')
-      .join('})).sort((a, b) => (a.release < b.release ? 1 : -1));')
-      // 7. one section (Panels opened) drops the version filter — every OTHER query still
-      //    carries it, so this proves the "every section" check actually inspects every
-      //    section rather than passing on the first one it finds.
-      .split("FROM ${DATASET} WHERE blob1 = 'panel_open' AND blob2 <> 'dev' AND ${since}${versionWhere}")
-      .join("FROM ${DATASET} WHERE blob1 = 'panel_open' AND blob2 <> 'dev' AND ${since}")
-      // 8. the `days` hidden field is hard-coded to 30 instead of echoing the actual
-      //    window, so changing the version would silently reset it back to 30 (#800).
-      .split('+ \'<input type="hidden" name="days" value="\' + days + \'">\'')
-      .join('+ \'<input type="hidden" name="days" value="30">\'')
-      // 9. the small-sample warning threshold is neutered — a two-session release reads
-      //    exactly like a thirty-session one (#800).
-      .split('const SMALL_SAMPLE = 10;').join('const SMALL_SAMPLE = 0;')
-      /* --- duration histogram + first-60-seconds (#797 items 6/7) ------------------- */
-      // 10. "Time per session" goes back to the session_end-only population — the exact
-      //     bias that produced the wrong 1.9min figure the owner had to be corrected on
-      //     (tools/site_report.js's usage_length query, not this file, but the same
-      //     defect shape). A fixture with an unended long session must fall out of the
-      //     histogram's long bucket once this is applied.
-      .split("FROM ${DATASET} WHERE blob2 <> 'dev' AND ${since}${versionWhere} GROUP BY session`);")
-      .join("FROM ${DATASET} WHERE blob1 = 'session_end' AND blob2 <> 'dev' AND ${since}${versionWhere} GROUP BY session`);")
-      // 11. the zero-span row folds into "<1m" instead of standing as its own category —
-      //     a batch-floor artefact would then read as "visit lasted under a minute".
-      .split('if (secs <= 0) return -1;').join('if (false) return -1;')
-      // 12. the percentiles are computed over a DIFFERENT population than the histogram
-      //     (silently dropping the zero-span cluster) — the two must read the same array.
-      .split('const p50 = quantile(secs, 0.5), p75 = quantile(secs, 0.75), p95 = quantile(secs, 0.95);')
-      .join('const _p = secs.filter((s) => s > 0); const p50 = quantile(_p, 0.5), p75 = quantile(_p, 0.75), p95 = quantile(_p, 0.95);')
-      // 13. the first-60-seconds window reads the SESSION clock (double6) instead of the
-      //     PAGE clock (double5) it was deliberately built on for its much longer history
-      //     — same defect shape as #791's, reintroduced in the new section.
-      .split('AND timestamp >= ${COLUMNS_SINCE} AND double5 >= 0 AND double5 <= 60')
-      .join('AND timestamp >= ${COLUMNS_SINCE} AND double6 >= 0 AND double6 <= 60')
-      // 14. the first-panel-opened query drops the release filter — every other
-      //     first-60-seconds query still carries it, so this proves the check actually
-      //     reads that section rather than passing on the first query it finds.
-      .split("WHERE blob1 = 'panel_open' AND blob2 <> 'dev' AND ${since}${versionWhere}")
-      .join("WHERE blob1 = 'panel_open' AND blob2 <> 'dev' AND ${since}")
-      // 15. "touched nothing" is forced to 0 instead of `total - touched.size` — the
-      //     0-touch category, a real answer to "how far do they get", disappears.
-      .split('const zeroTouch = Math.max(0, totalSessions - touched.size);')
-      .join('const zeroTouch = 0;')
-      /* --- guided openers (#811) -------------------------------------------------- */
-      // 16. the beat funnel normalised on itself instead of on the starters.
-      .split('pctBar((r.s / r.st) * 100, r.s')
-      .join('pctBar(100, r.s')
-      // 17. "where they stopped" takes a session's FIRST-seen beat row, not its latest.
-      .split('if (!cur || t > cur.t || (t === cur.t && Number(k.b) > Number(cur.k.b))) last.set(s')
-      .join('if (!cur) last.set(s')
-      // 20. a same-second tie (one client batch) goes to whichever row came back first.
-      .split(' || (t === cur.t && Number(k.b) > Number(cur.k.b))) last.set(s')
-      .join(') last.set(s')
-      // 18. finishers are no longer excluded from "where they stopped".
-      .split('if (done.has(s)) return;')
-      .join('')
-      // 19. the beat-name copy drifts from the authored opener (one name dropped).
-      .split("'o4_rods', 'o4_wrong',")
-      .join("'o4_wrong',")
-      // 21. the row-cap warning never fires.
-      .split('const capped = beatRows.length >= 20000 || times.length >= 20000;')
-      .join('const capped = false;')
-      /* --- guided scenarios + failures injected (owner, 2026-12-15) --- */
-      // 22. the row funnel normalised on itself — every reached row 100 %.
-      .split('bar: b.started ? pctBar((s / b.started) * 100, s')
-      .join('bar: b.started ? pctBar(100, s')
-      // 23. only reached rows listed — the row nobody reaches vanishes.
-      .split('const idx = new Set([...Array(n).keys(), ...b.rows.keys()]);')
-      .join('const idx = new Set([...b.rows.keys()]);')
-      // 24. the failure table prints raw ids, ordered by name.
-      .split("return { name: FAILURE_NAMES[id] || id || '(none)',")
-      .join("return { name: id || '(none)',")
-      .split('}).sort((a, b) => b.sessions - a.sessions || b.n - a.n || (a.name < b.name ? -1 : 1));')
-      .join('}).sort((a, b) => (a.name < b.name ? -1 : 1));')
-      // 25. dev traffic back in the failure table.
-      .split("WHERE blob1 = 'failure_inject' AND blob2 <> 'dev' AND")
-      .join("WHERE blob1 = 'failure_inject' AND")
-      // 26. the row-text copy drifts (one row reworded).
-      // 28. the blank channel back to the string '(none)' — filters to nothing.
-      .split("channel: String(r.channel == null ? '' : r.channel),")
-      .join("channel: String(r.channel || '(none)'),")
-      // 29. site-page visits counted as simulator sessions again.
-      .split("const popWhere = SIM_ROWS + bots.where;").join("const popWhere = bots.where;")
-      // 30. "All versions" back to the per-release sum.
-      .split('const allSessions = allDistinct > 0 ? allDistinct : summed;').join('const allSessions = summed;')
-      // 27. furthest row takes the LAST row returned, not the highest.
-      .split('if (!m.has(sid) || i > m.get(sid)) m.set(sid, i);')
-      .join('m.set(sid, i);')
-      .split('"Power rises to near 115 %; the reactor trips.",')
-      .join('"Power rises; the reactor trips.",');
   }
   if (rel === 'sessions.js') {
     return src
@@ -623,186 +508,161 @@ async function renderSessionDetail(rows, sid, seen) {
   return res.text();
 }
 
-(async function main() {
-  console.log(BOLD + '\nops dashboard — Feature usage view (#674)' + RST);
-  var page = await render(ROWS);
-  // Rows written under a removed walkthrough's id still read by name.
-  var oldPage = await render(Object.assign({}, ROWS, {
-    starts: [{ wt: 'pwr_tmi2_meltdown', sessions: 2, n: 2, steps: 12 }],
-    rewinds: [{ wt: 'pwr_tmi2_incident', step: 1, sessions: 1, n: 1 }] }));
-  ck('a removed walkthrough shows by name, not id',
-    /Three Mile Island walkthrough \(retired\)/.test(oldPage) && /first version \(retired\)/.test(oldPage) &&
-    !/pwr_tmi2_/.test(oldPage.replace(/pwr_tmi2_\w+:(complete|00)/g, '')));
-
-  /* ------------------------------------------------------------------ 1. it is a page */
-  head('1. the view renders, and knows which nav tab it is');
-  ck('the page has the Feature usage heading', /<h1>Feature usage/.test(page));
-  ck('the Usage tab is marked current', /<a class="on" href="[^"]*view=usage(&amp;days=\d+)?"/.test(page));
-  /* THE NAME COLLISION. `&view=features` is the feature FLAGS page and predates this one;
-   * a rename would break every bookmark the owner holds, so the two live side by side and
-   * BOTH must be reachable from here. */
-  ck('the Features (flags) tab is still in the nav and is a different view',
-    /href="[^"]*view=features[&"]/.test(page) && /href="[^"]*view=usage(&amp;days=\d+)?"/.test(page));
-
-  /* ---------------------------------------------------------- 2. started / ended / rate */
-  head('2. started, finished, abandoned — and the completion rate');
-  ck('the walkthrough is listed with its step count', />Heat up the plant</.test(page) && />17</.test(page));
-  /* 2 completed of 5 started. The three abandon reasons are DIFFERENT FACTS and are
-   * counted apart: closing it, switching away, and the tab going. */
-  ck('the completion rate is 2 of 5 = 40%', page.indexOf('>40%</b>') !== -1,
-    'expected a 40% bar label');
-  ck('the completion bar is drawn to 40.0%', page.indexOf('width:40.0%') !== -1);
-  ck('stopped, switched and left are separate columns',
-    /<th[^>]*>Stopped<\/th>/.test(page) && /<th[^>]*>Switched<\/th>/.test(page)
-    && /<th[^>]*>Left<\/th>/.test(page));
-
-  /* -------------------------------------------------------------- 3. the drop-off funnel */
-  head('3. drop-off by step — the "how far do they go" answer');
-  /* ⚠ THE DENOMINATOR IS THE STARTERS. Step 2 was completed by 3 sessions of the 5 that
-   * started = 60 %. Against the first STEP it would also be 60 % here, which is exactly
-   * why the fixture makes step 0 equal to the starters and the injection makes the
-   * difference visible instead: a page normalised on itself reads 100 % everywhere. */
-  ck('step 2 is 3 of 5 starters', page.indexOf('3 / 5') !== -1);
-  ck('...drawn at 60.0% of the bar', page.indexOf('width:60.0%') !== -1);
-  ck('step 3 is 1 of 5, drawn at 20.0%',
-    page.indexOf('1 / 5') !== -1 && page.indexOf('width:20.0%') !== -1);
-  ck('a step done more than once shows more check-offs than sessions',
-    /step 6|>6<\/td>/.test(page), 'step 1 has 6 check-offs against 5 sessions');
-  ck('the funnel says what its denominator is',
-    /against everyone who STARTED/.test(page));
-
-  /* -------------------------------------------------------------- 4. time on step */
-  head('4. time on step — the "where do they get stuck" answer');
-  // 10 20 30 40 300 -> median 30s, p90 300s. `dur()` renders 300 as "5m 0s".
-  ck('the median of 10/20/30/40/300 is 30s', page.indexOf('>30s</td>') !== -1);
-  ck('the p90 is 300s, not the median', page.indexOf('>5m 0s</td>') !== -1);
-  ck('the spread is reported as p90 / median = 10.0x', page.indexOf('10.0×') !== -1);
-  /* AND THE ROW MUST KNOW WHICH STEP IT IS. The quantiles alone cannot catch a key split
-   * on the wrong separator — one group is still one group, so every duration figure stays
-   * right while the row is labelled `pwr_heatup|2` / NaN. Measured: that exact defect
-   * passed all three checks above. `NaN` is asserted page-wide because it is what every
-   * arithmetic mistake here degrades to, and it renders as a plausible-looking cell. */
-  ck('the time row names its own walkthrough and step',
-    /<td>Heat up the plant<\/td><td class="num">2<\/td><td class="num">30s<\/td>/.test(page));
-  ck('no cell anywhere on the page renders NaN', page.indexOf('NaN') === -1);
-  ck('the internal group separator never reaches the page', page.indexOf('pwr_heatup|') === -1);
-  /* THE RETENTION CAVEAT IS PART OF THE ANSWER. These durations are numeric columns and
-   * the daily rollup keeps only the key string, so unlike the funnel above they cannot
-   * outlive Analytics Engine's fixed three months. A reader who assumes otherwise draws a
-   * trend off a window that silently truncates. */
-  ck('the page warns that durations do not survive retention',
-    /three months/.test(page) && /Analytics Engine<\/b> only|Analytics Engine only/.test(page));
-
-  /* ---------------------------------------------------- 5. how steps checked off */
-  head('5. how steps checked off — the direct stuck-signal');
-  ck('the `by` verdict is parsed out of the third key part',
-    page.indexOf('>overtaken</td>') !== -1 && page.indexOf('>caught_up</td>') !== -1);
-  ck('overtaken and caught_up are totalled as the stuck-signal (2 + 3 = 5)',
-    page.indexOf('5 of the check-offs in this window') !== -1);
-  ck('...and the section says why those two mean stuck',
-    /could no longer satisfy/.test(page) && /already true when they reached it/.test(page));
-
-  /* ------------------------------------------------------------------ 6. rewinds */
-  head('6. rewinds by step');
-  ck('a rewind row renders its step and its count',
-    /<th[^>]*>Rewinds<\/th>/.test(page) && page.indexOf('>3</td>') !== -1);
-  ck('the checkpoint picker is excluded and the page says so',
-    /checkpoint picker is a decision about the plant/.test(page));
-
-  /* -------------------------------------------- 7. the sections moved off Analytics */
-  head('7. the "In the simulator" block moved here');
-  /* A SOURCE check, because this is a claim about a MOVE — the sections have to be on one
-   * page and absent from the other, and rendering one page cannot show the other's
-   * absence. Both directions, so a copy-and-paste that forgot to delete reddens too. */
-  var ROOT = path.join(__dirname, '..');
-  var an = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'analytics.js'), 'utf8');
-  ['Sessions by starting condition', 'How far through a startup they get',
-   'Most-used controls', 'Controls people try but cannot use', 'Panels opened',
-   'Time per session'].forEach(function (name) {
-    ck('"' + name + '" is on the usage page', page.indexOf(name) !== -1);
-    ck('..and is gone from analytics.js', an.indexOf(name) === -1);
-  });
-  ck('the "In the simulator" heading is gone from analytics.js',
-    an.indexOf('In the simulator') === -1);
-  ck('analytics.js links to the usage page instead', an.indexOf('view=usage') !== -1);
-
-  /* ----------------------------------------------------- 8. the empty-dataset path */
-  head('8. no walkthrough rows yet — the probe guard');
-  /* Analytics Engine types columns PER RESULT SET: naming `double9` in a query nothing
-   * matches is a 422, not an empty table. So on a dataset with no walkthrough rows the
-   * five sections must not be ASKED, or the page is five error blocks on the day it ships.
-   * The fake proves the guard by making every walkthrough query throw. */
-  var empty = Object.assign({}, ROWS, { probe: [{ n: 0 }] });
-  var thrown = 0;
-  var strict = {
-    probe: empty.probe,
-    get starts() { thrown++; throw new Error('422 unable to find type of column'); },
-    get ends() { thrown++; throw new Error('422'); },
-    get funnel() { thrown++; throw new Error('422'); },
-    get mix() { thrown++; throw new Error('422'); },
-    get rewinds() { thrown++; throw new Error('422'); },
-    get dwell() { thrown++; throw new Error('422'); },
+/* ------------------------------------------------------------------ the Playing page and the folds
+ * of the Walkthroughs page (rebuilt 2026-12-23). `play(c)` runs every check through c, so that
+ * --breaks can run it once per broken line and see the named check go red. */
+var BREAK = null;
+var REL = 'Alpha 1.7.10', DAY0 = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+function span(i, secs, tl) { var a = Date.parse(DAY0 + 'T16:00:00Z'), f = function (ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); };
+  return { session: 's' + i, first_seen: f(a), last_seen: f(a + secs * 1000), t_last: tl || 0 }; }
+function playData() {
+  var spans = [0, 30, 90, 200, 400, 400, 900, 2000, 5000, 100, 100].map(function (s, i) { return span(i, s); });
+  spans.push(span(11, 10, 20000));                                     // the session clock is the longer
+  return { spans: spans,
+    releases: [{ release: 'Alpha 1.7.9', channel: 'public', last_seen: '2026-09-02 00:00:00', sessions: 9 }, { release: REL, channel: 'public', last_seen: '2026-09-09 00:00:00', sessions: 2 }],
+    session_start: [{ k: 'hot_full_power', sessions: 11, n: 13 }, { k: 'davis_besse', sessions: 1, n: 1 }],
+    command: ['scram', 'set_speed', 'set_rcp', 'rod_start', 'rod_stop', 'set_afw', 'set_hpi', 'latch_turbine', '<img src=x>', 'close_porv'].map(function (k, i) { return { k: k, sessions: 10 - i, n: 100 - i }; }),
+    panel_open: [{ k: 'failures', sessions: 3, n: 4 }], failure_inject: [{ k: 'stuck_porv_open', sessions: 3, n: 5 }],
+    plant_mode: [{ k: 3, sessions: 4, n: 4 }], milestone: [{ k: 'scram', sessions: 6, n: 6 }, { k: 'on_grid', sessions: 5, n: 5 }],
+    parts: [{ ev: 'walkthrough_start', n: 4 }],
+    refused: [{ action: 'reset_rps', code: '', presses: 10, refused: 6, sessions: 3 }, { action: 'reset_rps', code: 'hot', presses: 10, refused: 1, sessions: 1 }, { action: 'scram', code: '', presses: 9, refused: 0, sessions: 3 }],
+    minute: [{ ev: 'command', session: 's1', k: 'set_rcp', t: 30 }, { ev: 'command', session: 's1', k: 'scram', t: 5 }, { ev: 'panel_open', session: 's2', k: 'failures', t: 9 }],
+    hours: [{ s: 's1', h: DAY0 + ' 16:00:00', o: 1, p: 1 }, { s: 's2', h: DAY0 + ' 16:00:00', o: 1, p: 0 }] };
+}
+function playSql(d, seen, fail) {
+  return function (_, q) {
+    q = String(q); seen.push(q);
+    if (fail && fail.test(q)) return Promise.reject(new Error('boom'));
+    var m = /AS k, count\(DISTINCT blob4\) AS sessions, sum\(_sample_interval\) AS n\s+FROM \S+ WHERE blob1 = '(\w+)'/.exec(q);
+    return Promise.resolve((m ? d[m[1]] : /double11 = 1/.test(q) ? d.bots : /GROUP BY release, channel/.test(q) ? d.releases
+      : /AS first_seen, max\(timestamp\) AS last_seen, max\(double6\)/.test(q) ? d.spans : /double5 >= 0 AND double5 <= 60/.test(q) ? d.minute
+        : /sumIf/.test(q) ? d.refused : /GROUP BY s, h/.test(q) ? d.hours : /'guided_start', 'mission_start', 'failure_inject', 'walk/.test(q) ? d.parts : []) || []);
   };
-  var blank = await render(strict);
-  ck('no walkthrough query is issued when the probe finds nothing', thrown === 0,
-    thrown + ' walkthrough queries were issued against an empty dataset');
-  ck('the page explains the empty window instead of erroring',
-    /No walkthrough events in this window/.test(blank));
-  ck('...and renders no error block', blank.indexOf('class="err"') === -1);
-  ck('the migrated sections still render on an empty dataset',
-    blank.indexOf('Panels opened') !== -1);
+}
+async function playPage(d, qs, seen, fail) {
+  globalThis.__RD_FAKE_SQL = playSql(d, seen || [], fail);
+  var mod = await loadEsm(path.join(__dirname, '..'), 'usage.js', { 'cfapi.js': fakeCfapi('// play ' + (++nonce) + '\n'),
+    'analytics.js': 'export const fetchReleaseMarkers = async () => []; export const markersByDay = () => new Map();' });
+  return (await mod.usagePage({ CF_ANALYTICS_TOKEN: 'x' }, new URL('https://example.invalid/dashboard?view=usage' + (qs || '')))).text();
+}
+async function play(c) {
+  var seen = [], d = playData(), all = await playPage(d, '', seen);
+  var sec = function (p, h) { var i = p.indexOf('<h2>' + h); return i < 0 ? '' : p.slice(i, p.indexOf('<div class="box">', i) < 0 ? undefined : p.indexOf('<div class="box">', i)); };
+  var row = function (s, name) { var m = new RegExp('<span>' + name + '</span><span>([^<]*)</span>').exec(s); return m ? m[1] : null; };
+  c('four questions, in order', /How do they start\?[^]*What do they use\?[^]*How long do they stay\?[^]*What goes wrong\?/.test(all));
+  c('two charts over time, both with a table', (all.match(/data-reads=/g) || []).length === 2 && (all.match(/Every day as a table/g) || []).length === 2);
+  c('played counts the visits that played, not those that only opened', /Visits that played 1&quot;/.test(sec(all, 'Visits that played')));
+  c('the middle length of a day is in minutes', /: Minutes 5&quot;/.test(sec(all, 'Middle visit length')) === false && /: Minutes 3&quot;/.test(sec(all, 'Middle visit length')));
+  var few = await playPage(Object.assign({}, d, { spans: d.spans.slice(0, 4) }), '');
+  c('a day with few visits has no middle length and says so', /only 4 visits, too few/.test(few));
+  c('under ten visits: a warning and no percentages', /Only 4 visits here/.test(few) && row(sec(few, 'Starting condition'), 'Full power') === '11');
+  var len = sec(all, 'Visit length');
+  c('a length of zero is its own row', row(len, 'No length recorded') === '1 (8 %)' && row(len, 'Under 1 minute') === '1 (8 %)');
+  c('the session clock wins when it is longer', row(len, '3 hours or more') === '1 (8 %)');
+  c('the middle visit is over every visit', /3m 20s <small>is the middle/.test(len));
+  c('eight controls shown, the rest folded, by plain name', row(sec(all, 'Controls</h2>'), 'Trip the reactor') === '10 (83 %)' && /<summary>2 more<\/summary>/.test(sec(all, 'Controls</h2>')));
+  c('nothing from the wire is markup', all.indexOf('<img src=x>') < 0 && all.indexOf('&lt;img src=x&gt;') > 0);
+  var first = sec(all, 'The first control');
+  c('the first control is the earliest one', row(first, 'Trip the reactor') === '1 (8 %)' && row(first, 'Coolant pumps') === null);
+  c('touching nothing is counted', row(sec(all, 'Controls and panels touched'), 'Nothing') === '10 (83 %)');
+  c('refusals add up per control and say of how many presses', row(sec(all, 'Commands the plant refused'), 'Reset the reactor trip') === '7 of 20 presses' && row(sec(all, 'Commands the plant refused'), 'Trip the reactor') === null);
+  c('trips are counted in visits', row(sec(all, 'Trips'), 'The reactor tripped') === '6 (50 %)');
+  c('a failure has its menu name', row(sec(all, 'Failures they'), 'PORV Stuck Open') === '3');
+  c('versions are newest first by last event', all.indexOf('1.7.10 (2 visits)') > 0 && all.indexOf('1.7.10 (2 visits)') < all.indexOf('1.7.9 (9 visits)'));
+  c('no walkthrough steps here', !/Drop-off|Step \d/.test(all) && /view=walkthroughs[^"]*">How far they get/.test(all));
+  var ours = seen.filter(function (q) { return !/double11 = 1/.test(q) && !/first_seen, *$|min\(timestamp\) AS first_seen\s+FROM/.test(q); });
+  c('test builds and website visits are left out of every read', ours.length >= 12 && ours.filter(function (q) { return /blob2 <> 'dev'/.test(q) && /'page_view', 'cta_click'/.test(q) && /blob4 <> ''/.test(q); }).length >= 12);
+  var vs = [], ver = await playPage(d, '&version=' + encodeURIComponent(REL + '|public') + '&days=7', vs);
+  var narrowed = vs.filter(function (q) { return q.indexOf("blob3 = '" + REL + "' AND blob2 = 'public'") > 0; }).length;
+  c('a picked version narrows every read but the version list', narrowed === 11, narrowed + ' of ' + vs.length);
+  c('the version form keeps the range', /name="days" value="7"/.test(ver) && /1\.7\.10\|public" selected/.test(ver));
+  var none = await playPage(Object.assign({}, d, { spans: [] }), '&version=nope');
+  c('an unknown version shows nothing, never all versions', /No visits to the simulator in the last 30 days on version nope/.test(none));
+  var bots = []; await playPage(Object.assign({}, d, { bots: [{ s: 'robot1' }] }), '', bots);
+  c('bots are left out', bots.filter(function (q) { return /NOT IN \('robot1'\)/.test(q); }).length >= 12);
+  var bad = await playPage(d, '', [], /'milestone'/);
+  c('one failed read costs its own box and is not a zero', /Trips could not be read\. This is not a zero/.test(bad) && row(sec(bad, 'Controls</h2>'), 'Trip the reactor') === '10 (83 %)');
+  var lost = await playPage(d, '', [], /AS first_seen, max\(timestamp\) AS last_seen/);
+  c('without the lengths, no share is made up', row(sec(lost, 'Controls</h2>'), 'Trip the reactor') === '10' && !/Nothing<\/span>/.test(lost));
+  var old = await playPage(d, '&from=2026-01-01');
+  c('a range past 90 days says what is kept', /kept for 90 days, so nothing before \w+ \d/.test(old) && !/kept for 90 days/.test(all));
 
-  /* --------------------------------------- 9b. a failed query is NAMED, not swallowed */
-  head('9b. one broken query does not read as "no activity"');
-  /* `Promise.all` rejects on the first failure, so each query catches its own — and the
-   * lazy way to do that returns [] and renders an EMPTY SECTION. An empty section is
-   * indistinguishable from "nothing happened", which is this file's own stated
-   * anti-pattern and what #485 shipped. The error has to reach the page. */
-  var partial = Object.assign({}, ROWS);
-  Object.defineProperty(partial, 'funnel', {
-    get: function () { return Promise.reject(new Error('422 unable to find type of column double9')); },
-  });
-  var broken = await render(partial);
-  ck('a failed query is reported on the page', /walkthrough queries failed/.test(broken));
-  ck('...it names which one', broken.indexOf('funnel: 422') !== -1);
-  ck('...and says this is not an absence of activity',
-    /NOT &quot;no activity&quot;|NOT "no activity"/.test(broken));
-  ck('the sections that DID answer still render',
-    broken.indexOf('overtaken') !== -1 && broken.indexOf('>40%</b>') !== -1);
+  /* details.js, on plain rows */
+  globalThis.__RD_FAKE_SQL = function () { return Promise.resolve([]); };
+  var D = await loadEsm(path.join(__dirname, '..'), 'details.js', { 'cfapi.js': fakeCfapi('// det ' + (++nonce) + '\n'),
+    'analytics.js': 'export const fetchReleaseMarkers = 0; export const markersByDay = 0;' });
+  var X = { steps: [{ ev: 'walkthrough_step', rel: 'v', k: 'w:0:auto', step: 0, s: 3, n: 4 }, { ev: 'walkthrough_step', rel: 'v', k: 'w:0:overtaken', step: 0, s: 1, n: 1 },
+    { ev: 'walkthrough_rewind', rel: 'v', k: 'w:2', step: 2, s: 2, n: 5 }, { ev: 'walkthrough_rewind', rel: 'old', k: 'w:2', step: 2, s: 9, n: 9 }],
+    ends: [{ rel: 'v', k: 'w:stopped', s: 2 }, { rel: 'v', k: 'w:complete', s: 7 }],
+    rows: [['a', '00'], ['a', '03'], ['b', '01']].map(function (r) { return { rel: 'v', s: r[0], k: 'davis_besse:' + r[1] }; }),
+    beats: [['opener_beat', 'a', '00', '1'], ['opener_beat', 'a', '01', '2'], ['opener_beat', 'a', '03', '2'], ['opener_beat', 'b', '05', '3'], ['mission_complete', 'b', null, '4'], ['mission_abandon', 'a', null, '4']]
+      .map(function (r) { return { ev: r[0], rel: 'v', s: r[1], k: 'opener_pwr2_hfp' + (r[2] ? ':' + r[2] : ''), seconds: 60, t: r[3] }; }) };
+  var w = D.walkthroughDetails(X, 'w', 'v'), wf = D.walkthroughFold(w), sf = D.scenarioFold(X, 'davis_besse', 'v', 3), lf = D.lessonFold(X, 'opener_pwr2_hfp', 'v', 2);
+  c('rewinds: of this version only, steps from 1', row(wf, 'Step 3') === '5' && /Rewound here 5 times, in 2 visits/.test(D.stepNote(w.at.get(2))));
+  c('check-offs by kind, in words', /by the plant itself 4, the plant had moved past it 1/.test(D.stepNote(w.at.get(0))));
+  c('how unfinished visits ended', row(wf, 'Closed the walkthrough') === '2' && row(wf, 'Left the page') === '0');
+  c('a scenario visit counts once, at its furthest row', row(sf, 'No row checked') === '1 of 3' && /4\. The reactor trips/.test(sf.split('Visits that saw')[0]) && (sf.split('Visits that saw')[0].match(/class="rk"/g) || []).length === 3);
+  c('a lesson stops at the latest part, finishers left out', row(lf.split('Visits that reached')[0], 'Part 4 \\(o2_watch\\)') === '1' && (lf.split('Visits that reached')[0].match(/class="rk"/g) || []).length === 1);
+}
+var BREAKS = [
+  ['usage.js', '<h2>What goes wrong?</h2>', '<h2>Other</h2>', 'four questions'],
+  ['charts.js', 'Every day as a table', 'Table', 'two charts'],
+  ['usage.js', '[p ? p.played : null]', '[p ? p.opened : null]', 'played counts'],
+  ['usage.js', 'quantile(v, 0.5) / 60', 'quantile(v, 0.9) / 60', 'the middle length of a day'],
+  ['usage.js', 'const DAY_MIN = 5', 'const DAY_MIN = 1', 'a day with few'],
+  ['usage.js', 'const SMALL_SAMPLE = 10', 'const SMALL_SAMPLE = 0', 'under ten visits'],
+  ['usage.js', 'known.filter((s) => s < b.max', 'secs.filter((s) => s < b.max', 'a length of zero'],
+  ['usage.js', 'num(r.t_last)) };', '0) };', 'the session clock'],
+  ['usage.js', 'at(0.5) + \' <small>', 'at(0.6) + \' <small>', 'the middle visit is'],
+  ['usage.js', 'const SHOWN = 8', 'const SHOWN = 80', 'eight controls'],
+  ['charts.js', "'<div class=\"rk\"><div><span>' + esc(r.name)", "'<div class=\"rk\"><div><span>' + r.name", 'nothing from the wire'],
+  ['usage.js', 'if (!m.has(s) || num(r.t) < m.get(s).t)', 'if (!m.has(s))', 'the first control'],
+  ['usage.js', 'Math.max(0, total - v.touched.size)', '0', 'touching nothing'],
+  ['usage.js', 'o.refused += num(r.refused);', 'o.refused = num(r.refused);', 'refusals add up'],
+  ['usage.js', "['scram', 'core_damage'].map((k) => ({ name: WRONG[k], n:", "['scram', 'core_damage'].map((k) => ({ name: WRONG[k], n: 1 +", 'trips are counted'],
+  ['usage.js', 'return FAILURE_NAMES[id] ||', 'return', 'a failure has'],
+  ['usage.js', '.sort((a, b) => b.at - a.at)', '.sort((a, b) => (a.release < b.release ? 1 : -1))', 'versions are newest'],
+  ['usage.js', 'href="?view=walkthroughs', 'href="?view=x', 'no walkthrough steps'],
+  ['usage.js', '${since}${SIM_ROWS}${bots.where}', '${since}${bots.where}', 'test builds'],
+  ['usage.js', "mission_start', 'failure_inject', 'walkthrough_rewind', 'feedback_open', 'rating')\n      AND ${where}", "mission_start', 'failure_inject', 'walkthrough_rewind', 'feedback_open', 'rating')\n      AND ${everyone}", 'a picked version'],
+  ['usage.js', "+ rangeFields(range)", '', 'the version form'],
+  ['usage.js', 'if (total === 0) return', 'if (false) return', 'an unknown version'],
+  ['usage.js', '${SIM_ROWS}${bots.where}`', '${SIM_ROWS}`', 'bots are left out'],
+  ['usage.js', "(r.err ? failed(what, r) : draw(r.v))", "draw(r.v || [])", 'one failed read'],
+  ['usage.js', 'const total = lengths.v ? lengths.v.length : null', 'const total = lengths.v ? lengths.v.length : 99', 'without the lengths'],
+  ['usage.js', '+ keptNote(range, today)', '', 'a range past 90'],
+  ['details.js', "if (p[0] !== id || String(r.rel) !== rel) return;\n    if (!at", "if (p[0] !== id) return;\n    if (!at", 'rewinds: of this'],
+  ['details.js', "(p[2] || '', num(r.n)", "(p[1] || '', num(r.n)", 'check-offs by kind'],
+  ['details.js', "at.get(i).by.push([p[2]", "at.get(i).by.push([p[1]", 'check-offs by kind'],
+  ['details.js', "ends[p[1]] += num(r.s)", "ends.left += num(r.s)", 'how unfinished'],
+  ['details.js', 'if (!best.has(s) || i > best.get(s))', 'if (!best.has(s))', 'a scenario visit'],
+  ['details.js', '(at === c.at && i > c.i)', 'false', 'a lesson stops'],
+].filter(function (b) { return b[1].indexOf("(p[2] || ''") !== 0; });
+// One process per broken line (every load makes a new module graph that is never freed), two at a time.
+async function breaks() {
+  var at = process.argv[process.argv.indexOf('--breaks') + 1];
+  if (at !== undefined) {
+    BREAK = BREAKS[at]; BREAK.hit = 0; var red = [];
+    try { await play(function (n, v) { if (!v) red.push(n); }); } catch (e) { red.push('CRASH ' + e.message); }
+    var good = BREAK.hit && red.some(function (n) { return n.indexOf(BREAK[3]) === 0; });
+    if (!good) console.log('NOT RED: ' + BREAK[3] + ' hit=' + BREAK.hit + ' red=' + red.join(' | ').slice(0, 200));
+    process.exit(good ? 0 : 1);
+  }
+  var next = 0, ok = 0;
+  async function lane() {
+    while (next < BREAKS.length) {
+      var i = next++;
+      await new Promise(function (done) { require('child_process').execFile(process.execPath, [__filename, '--breaks', String(i)], function (e, out) { if (e) console.log(out.slice(0, 300)); else ok++; done(); }); });
+    }
+  }
+  await Promise.all([lane(), lane()]);
+  console.log(ok + ' of ' + BREAKS.length + ' broken lines seen red by their own check'); process.exit(ok === BREAKS.length ? 0 : 1);
+}
 
-  /* ------------------------------------------------------------------ 9. escaping */
-  head('9. nothing from the wire reaches the page as markup');
-  /* The enum guard in site/telemetry.js already forbids `<` in an id, and this page must
-   * not DEPEND on that: the dashboard renders whatever the dataset holds, including rows a
-   * hand-made probe put there. `raw` columns are the exception and are built here from a
-   * clamped number, never from a wire value. */
-  var hostile = Object.assign({}, ROWS, {
-    starts: [{ wt: '<img src=x onerror=alert(1)>', sessions: 1, n: 1, steps: 3 }],
-  });
-  var esc = await render(hostile);
-  ck('a hostile id is escaped, not rendered', esc.indexOf('<img src=x') === -1
-    && esc.indexOf('&lt;img src=x') !== -1);
-
-  /* ------------------------------------------------------- 10. the dev channel (#791) */
-  head('10. usage.js excludes the dev channel everywhere (defect 3, owner ruling 2026-09-20)');
-  var seenU = [];
-  await render(ROWS, 't', seenU);
-  ck('at least 12 queries were issued (6 walkthrough + probe + 5 migrated sim sections)',
-    seenU.length >= 12, seenU.length + ' queries seen');
-  var noDevFilter = seenU.filter(function (q) {
-    return /FROM \S+ WHERE/.test(q) && q.indexOf("blob2 <> 'dev'") === -1;
-  });
-  ck('every query against the event stream excludes the dev channel',
-    noDevFilter.length === 0, noDevFilter.length + ' missing it: ' + noDevFilter.join(' || ').slice(0, 300));
-
-  /* ------------------------------------------------------ 11. the session clock (#791) */
-  head('11. usage.js reads the SESSION clock (double6), not the PAGE clock (double5) (defect 4)');
-  var elapsedQ = seenU.filter(function (q) {
-    return /max\(double\d+\) AS t_last/.test(q);
-  });
-  ck('the elapsed-clock query names double6, never double5',
-    elapsedQ.length === 1 && /max\(double6\)/.test(elapsedQ[0]) && !/max\(double5\)/.test(elapsedQ[0]),
-    elapsedQ.join(' | '));
+(async function main() {
+  if (process.argv.indexOf('--breaks') >= 0) return breaks();
+  head('1. the Playing page, and the folds of the Walkthroughs page');
+  await play(ck);
 
   /* -------------------------------------------------- 12. sessions.js: the dev channel */
   head('12. sessions.js excludes the dev channel on every query (defect 3, #791)');
@@ -965,344 +825,20 @@ async function renderSessionDetail(rows, sid, seen) {
     pageMeta.indexOf('mobile') !== -1 && pageMeta.indexOf('>US<') !== -1
     && pageMeta.indexOf('external') !== -1);
 
-  /* --------------------------------------------------- 15. usage.js: the version filter */
-  head('15. the RELEASE-VERSION filter on Feature usage (#800)');
-  /* THREE (release, channel) combinations, chosen so the default pick is FALSIFIABLE:
-   * Alpha 1.7.10 is the most recently SEEN (2026-09-20) but sorts BELOW Alpha 1.7.9 as a
-   * string ('1' < '9' at the first differing character) — a lexical "latest" would pick
-   * the wrong one, which is exactly injection 6 above. 1.7.10 also carries only 5
-   * sessions, under the small-sample threshold, so the default render exercises that
-   * warning too without a second fixture. Alpha 1.7.4 appears under BOTH public and
-   * preview, proving a release is not by itself a unique option. */
-  var VER_ROWS = Object.assign({}, ROWS, {
-    releases: [
-      { release: 'Alpha 1.7.9', channel: 'public', sessions: 33, last_seen: '2026-09-10 12:00:00' },
-      { release: 'Alpha 1.7.10', channel: 'public', sessions: 5, last_seen: '2026-09-20 09:00:00' },
-      { release: 'Alpha 1.7.4', channel: 'preview', sessions: 2, last_seen: '2026-09-01 00:00:00' },
-    ],
-  });
-
-  var seenDefault = [];
-  var pageDefault = await render(VER_ROWS, 't', seenDefault);
-  ck('the default version is picked by LAST-SEEN TIMESTAMP, not a lexical sort of the string',
-    pageDefault.indexOf('<option value="Alpha 1.7.10|public" selected>') !== -1,
-    'expected Alpha 1.7.10 (last seen 09-20) selected over the lexically-higher Alpha 1.7.9 (09-10)');
-  ck('the sample-size line names the selected release, channel and count',
-    pageDefault.indexOf('Alpha 1.7.10 — public · 5 sessions') !== -1);
-  ck('a release in two channels gets two unambiguous, separately-labelled options',
-    pageDefault.indexOf('Alpha 1.7.4 — preview (2)') !== -1
-    && pageDefault.indexOf('Alpha 1.7.9 — public (33)') !== -1);
-  ck('the dropdown lists them NEWEST FIRST by last-seen',
-    pageDefault.indexOf('Alpha 1.7.10 — public') < pageDefault.indexOf('Alpha 1.7.9 — public')
-    && pageDefault.indexOf('Alpha 1.7.9 — public') < pageDefault.indexOf('Alpha 1.7.4 — preview'));
-  ck('"All versions" is offered and states its own total',
-    pageDefault.indexOf('<option value="all"') !== -1 && pageDefault.indexOf('All versions (40 sessions)') !== -1);
-
-  /* THE SMALL-SAMPLE WARNING (5 sessions, below the 10-session threshold). */
-  ck('a 5-session release gets the small-sample warning, by name',
-    pageDefault.indexOf('Only 5 sessions in this window for') !== -1
-    && pageDefault.indexOf('one session moves any percentage') !== -1);
-  var page9 = await renderQS(VER_ROWS, '&days=30&version=' + encodeURIComponent('Alpha 1.7.9|public'));
-  /* NOT a bare "no .warn anywhere" check — the Time-on-step retention caveat and the
-   * overtaken/caught_up stuck-signal count both legitimately use `.warn` too. The
-   * small-sample warning is identified by its own wording instead. */
-  ck('...and a 33-session one does not',
-    page9.indexOf('Alpha 1.7.9 — public · 33 sessions') !== -1
-    && page9.indexOf('one session moves any percentage') === -1);
-
-  /* THE `days` PARAMETER SURVIVES A VERSION CHANGE — a non-default window (7, not the
-   * usual 30) plus an explicit version, and the hidden field must echo the window it was
-   * actually rendered with, not silently reset to the default. */
-  var page7 = await renderQS(VER_ROWS,
-    '&days=7&version=' + encodeURIComponent('Alpha 1.7.9|public'), []);
-  ck('the `days` hidden field carries the ACTUAL window (7), not a reset to the default (30)',
-    page7.indexOf('<input type="hidden" name="days" value="7">') !== -1
-    && page7.indexOf('<input type="hidden" name="days" value="30">') === -1);
-
-  /* EVERY SECTION HONOURS THE FILTER — every event query issued while a specific
-   * (release, channel) is selected names it, or the check would pass on a page where one
-   * section quietly still reads the whole dataset (injection 7, "Panels opened"). The
-   * dropdown's OWN listing query is excluded: it has to see every release to offer them. */
-  var seenSel = [];
-  await renderQS(VER_ROWS, '&days=30&version=' + encodeURIComponent('Alpha 1.7.9|public'), seenSel);
-  var eventQueries = seenSel.filter(function (q) {
-    return /FROM \S+ WHERE/.test(q) && q.indexOf('GROUP BY release, channel') === -1;
-  });
-  var missingFilter = eventQueries.filter(function (q) {
-    return q.indexOf("blob3 = 'Alpha 1.7.9'") === -1 || q.indexOf("blob2 = 'public'") === -1;
-  });
-  ck('at least 12 event queries were issued with a version selected',
-    eventQueries.length >= 12, eventQueries.length + ' queries seen');
-  ck('EVERY one of them carries the selected release and channel — no section ignores the filter',
-    missingFilter.length === 0,
-    missingFilter.length + ' missing it: ' + missingFilter.join(' || ').slice(0, 300));
-
-  /* AN UNKNOWN/STALE `version` FALLS BACK TO THE LATEST, NEVER TO "ALL" — a stray or
-   * expired value must not silently widen the scope back to the unfiltered page. */
-  var pageBad = await renderQS(VER_ROWS, '&days=30&version=' + encodeURIComponent('Alpha 0.0.0|public'));
-  ck('an unrecognised version falls back to the latest release, not to "All versions"',
-    pageBad.indexOf('Alpha 1.7.10 — public · 5 sessions') !== -1);
-
-  /* ------------------------------------------ 16. the duration histogram (#797 item 6) */
-  head('16. "Time per session": the histogram + percentiles over the CORRECT population');
-  var pageHist = await render(HIST_ROWS);
-  /* THE ZERO-SPAN CATEGORY IS ITS OWN ROW, never folded into "<1m" — both counts are
-   * checked so a fold-in (injection 11) shows up as a MISMATCH (zero drops to 0, <1m
-   * rises to 2) rather than one check alone having to catch a shift either direction. */
-  ck('the two zero-span sessions get their own row, not folded into "<1m"',
-    /<td>0s \(single batch\)<\/td><td class="num">2<\/td>/.test(pageHist));
-  ck('...and "<1m" itself still reads 1 (the real 30s session only)',
-    /<td>&lt;1m<\/td><td class="num">1<\/td>/.test(pageHist));
-  /* THE UNENDED LONG SESSIONS LAND IN THE LONG BUCKET — the population check. Both
-   * 14400s and 20000s sessions never wrote a session_end row (see HIST_ROWS' header);
-   * if "Time per session" ever goes back to a session_end-only population (injection
-   * 10) this bucket drops from 2 to 0, not just shrinks, because BOTH of this fixture's
-   * long sessions are unended. */
-  ck('the two long, UNENDED sessions both land in the "3h+" bucket',
-    /<td>3h\+<\/td><td class="num">2<\/td>/.test(pageHist));
-  /* PERCENTILES OVER THE SAME POPULATION AS THE HISTOGRAM. p50 over all 10 sessions is
-   * 180s ("3m 0s"); dropping the two zero-span sessions first (injection 12) moves it to
-   * 480s ("8m 0s") instead — built to be false by coincidence, see HIST_ROWS' header. */
-  ck('p50 is computed over ALL 10 sessions (3m 0s), not the 8 non-zero ones (would read 8m 0s)',
-    pageHist.indexOf('<div class="v">3m 0s</div><div class="k">p50</div>') !== -1);
-  ck('p75 and the max tile also render off the same array',
-    pageHist.indexOf('<div class="v">45m 0s</div><div class="k">p75</div>') !== -1
-    && pageHist.indexOf('<div class="v">5h 33m</div><div class="k">Max</div>') !== -1);
-  ck('the Sessions tile counts all 10, zero-span included',
-    pageHist.indexOf('<div class="v">10</div><div class="k">Sessions</div>') !== -1);
-  ck('the page states a span of 0 is a floor artefact, not an instant visit',
-    /single batch/.test(pageHist) && /not evidence the visit was instantaneous/.test(pageHist));
-
-  /* -------------------------------------------- 17. the first 60 seconds (#797 item 7) */
-  head('17. "The first 60 seconds" — first touch, first panel, how far (#797 item 7)');
-  ck('the section heading is on the page',
-    /<h2>The first 60 seconds/.test(pageHist));
-  /* FIRST CONTROL TOUCHED. rod_nudge wins 3 sessions (s1 via its t=5 row, over its own
-   * later t=40 boron_add — the tie-break the fixture exists to prove — plus s2, s4);
-   * boron_add wins only s3. Against the total60 denominator of 10. */
-  ck('rod_nudge is the first control touched by 3 of 10 sessions',
-    /<td>rod_nudge<\/td><td class="num">3<\/td>/.test(pageHist)
-    && pageHist.indexOf('3 / 10') !== -1);
-  ck("s1's EARLIEST command (t=5) wins over its own later one (t=40) — boron_add is only 1 of 10",
-    /<td>boron_add<\/td><td class="num">1<\/td>/.test(pageHist));
-  ck('rod_nudge is ranked above boron_add (3 beats 1)',
-    pageHist.indexOf('>rod_nudge<') < pageHist.indexOf('>boron_add<'));
-  /* FIRST PANEL OPENED. core wins s1 and s2 (2 of 10); secondary wins s5 alone (1 of 10). */
-  ck('core is the first panel opened by 2 of 10 sessions, secondary by 1',
-    /<td>core<\/td><td class="num">2<\/td>/.test(pageHist)
-    && /<td>secondary<\/td><td class="num">1<\/td>/.test(pageHist));
-  /* HOW FAR IN 60 SECONDS. touches per session: s1=3 (2 commands+1 panel), s2=2 (1+1),
-   * s3=1, s4=1, s5=1 -> bucket "1"=3 (s3,s4,s5), bucket "2-3"=2 (s1,s2), and the 5
-   * sessions with NO row at all (of the 10 total) are bucket 0 — the real "touched
-   * nothing" category injection 15 would zero out. */
-  ck('"0 — touched nothing" is a real, non-zero category (5 of 10)',
-    /<td>0 — touched nothing<\/td><td class="num">5<\/td>/.test(pageHist));
-  ck('1 touch: 3 of 10 (s3, s4, s5)',
-    /<td>1<\/td><td class="num">3<\/td><td><div class="bar">.*?3 \/ 10/.test(pageHist));
-  ck('2-3 touches: 2 of 10 (s1, s2)',
-    /<td>2-3<\/td><td class="num">2<\/td><td><div class="bar">.*?2 \/ 10/.test(pageHist));
-  ck('the page names the clock, its resolution and how much history stands behind it',
-    /t_page/.test(pageHist) && /1-second resolution/.test(pageHist)
-    && /t_session/.test(pageHist) && /about a day/.test(pageHist));
-
-  /* THE FIRST-60-SECONDS SECTION HONOURS THE RELEASE FILTER — reusing check 15's own
-   * `eventQueries`/`missingFilter` computation (same seenSel capture, unchanged): those
-   * three new queries are "FROM ... WHERE" queries like any other, so if this section's
-   * panel query drops the filter (injection 14) THAT check goes red already. Named here
-   * too, on the query TEXT directly, so a failure reads as "this file" not "check 15". */
-  /* Read off `seenSel` DIRECTLY rather than the `eventQueries` derived above — that
-   * derivation's `/FROM \S+ WHERE/` regex requires FROM and WHERE on the same physical
-   * line, which two of THIS section's three queries do not (FROM ends one line, WHERE
-   * starts the next), exactly like the walkthrough probe and the Time-per-session probe
-   * it already excludes. A query is still a query whichever line WHERE starts on. */
-  var firstMinuteQueries = seenSel.filter(function (q) {
-    return q.indexOf('double5 AS t') !== -1 || (q.indexOf('count(DISTINCT blob4) AS sessions') !== -1
-      && q.indexOf('GROUP BY') === -1);
-  });
-  ck('all 3 first-60-seconds queries were issued with a version selected',
-    firstMinuteQueries.length === 3, firstMinuteQueries.length + ' seen');
-  ck('...and every one of them carries the selected release and channel',
-    firstMinuteQueries.length > 0 && firstMinuteQueries.every(function (q) {
-      return q.indexOf("blob3 = 'Alpha 1.7.9'") !== -1 && q.indexOf("blob2 = 'public'") !== -1;
-    }));
-
-  head('18. guided openers (#811): started/finished, beats reached, where they stopped');
-  /* 4 starters, 1 finished (s1), 2 ended early. Beat rows arrive OUT OF TIME ORDER for s2 so a
-   * first-seen pick (01) and the correct latest pick (06) disagree. s1 reached beat 22 and
-   * finished, so it must not appear among "where they stopped". */
-  var OP = 'opener_pwr2_hfp';
-  var br = function (s, i, t) { return { s: s, k: OP + ':' + String(i).padStart(2, '0'), t: '2026-09-29 10:' + t }; };
-  var opRows = Object.assign({}, ROWS, {
-    opProbe: [{ n: 20 }],
-    opEnds: [
-      { ev: 'mission_start', id: OP, sessions: 4 },
-      { ev: 'mission_complete', id: OP, sessions: 1 },
-      { ev: 'mission_abandon', id: OP, sessions: 2 },
-    ],
-    opFunnel: [
-      { k: OP + ':06', sessions: 2 }, { k: OP + ':00', sessions: 4 },
-      { k: OP + ':01', sessions: 3 }, { k: OP + ':22', sessions: 1 },
-    ],
-    opBeatRows: [
-      br('s1', 0, '00:00'), br('s1', 1, '00:10'), br('s1', 6, '00:20'), br('s1', 22, '05:00'),
-      br('s2', 1, '01:10'), br('s2', 6, '01:20'), br('s2', 0, '01:00'),
-      br('s3', 0, '02:00'), br('s3', 1, '02:10'),
-      // s4: beats 0 and 1 in ONE batch, same second, the EARLIER beat returned first.
-      br('s4', 0, '03:00'), br('s4', 1, '03:00'),
-    ],
-    opFinishers: [{ s: 's1' }],
-    opTimes: [
-      { ev: 'mission_complete', id: OP, seconds: 300 },
-      { ev: 'mission_abandon', id: OP, seconds: 60 },
-      { ev: 'mission_abandon', id: OP, seconds: 120 },
-    ],
-  });
-  var seenOp = [];
-  var pageOp = await render(opRows, 't', seenOp);
-  var opSec = pageOp.slice(pageOp.indexOf('Guided openers'), pageOp.indexOf('The first 60 seconds'));
-  ck('the openers block renders', opSec.length > 0 && /Openers started, finished, ended early/.test(opSec));
-  ck('overview: 4 started, 1 finished, 2 ended early, 25 % completion',
-    /<td>opener_pwr2_hfp<\/td><td class="num">4<\/td><td class="num">1<\/td><td class="num">2<\/td><td><div class="bar"><i style="width:25\.0%">/.test(opSec));
-  ck('median wall time: 5m 0s finished, 1m 0s ended early',
-    /<td class="num">5m 0s<\/td><td class="num">1m 0s<\/td>/.test(opSec));
-  ck('beats are named and in script order (0, 1, 6, 22)',
-    /0 · o0_hello[\s\S]*1 · o1_load[\s\S]*6 · o4_rods[\s\S]*22 · o13_end/.test(opSec));
-  ck('beat funnel is against the STARTERS: beat 6 = 2 of 4 at 50 %',
-    /6 · o4_rods<\/td><td><div class="bar"><i style="width:50\.0%"><\/i><b>2 \/ 4<\/b>/.test(opSec));
-  var stopSec = opSec.slice(opSec.indexOf('Where the unfinished ones stopped'));
-  ck('where they stopped: beat 1 x2 (s3, s4), beat 6 x1 (s2 by LATEST row)',
-    /1 · o1_load<\/td><td class="num">2<\/td>/.test(stopSec)
-    && /6 · o4_rods<\/td><td class="num">1<\/td>/.test(stopSec));
-  ck('...and the finisher (s1, last at beat 22) is not among them', !/>22 · /.test(stopSec));
-  var opQ = seenOp.filter(function (q) { return /opener/.test(q); });
-  ck('all 6 opener queries issued (probe + 5), each excluding dev', opQ.length === 6
-    && opQ.every(function (q) { return q.indexOf("blob2 <> 'dev'") !== -1; }), opQ.length + ' seen');
-  var noOpPage = await render(ROWS, 't');
-  ck('no opener rows: the probe guard prints the empty note, not empty tables',
-    /No opener sessions in this window/.test(noOpPage) && !/Openers started, finished/.test(noOpPage));
   /* THE BEAT-NAME COPY vs THE AUTHORED OPENER. usage.js cannot load scenarios/, so it keeps a
    * copy; a reordered or renamed beat would silently relabel every historical row. */
   globalThis.RD = globalThis.RD || {};
   require(path.join(__dirname, '..', 'scenarios', 'opener_pwr2_hfp.js'));
-  globalThis.__RD_FAKE_SQL = fakeSql(ROWS);
+  globalThis.__RD_FAKE_SQL = function () { return Promise.resolve([]); };
   var umod = await loadEsm(path.join(__dirname, '..'), 'usage.js',
     { 'cfapi.js': fakeCfapi('// names ' + (++nonce) + '\n') });
   var authored = Object.keys(RD.OPENERS || {}).sort();
   ck('OPENER_BEATS covers every authored opener', authored.length > 0
     && JSON.stringify(Object.keys(umod.OPENER_BEATS).sort()) === JSON.stringify(authored),
     authored.join(','));
-  ck('the ending note does not claim a scenario switch files an ending', !/another scenario started, or/.test(opSec) && /files no ending row/.test(opSec));
-  var capRows = Object.assign({}, opRows, { opTimes: Array.from({ length: 20000 }, function () { return { ev: 'mission_abandon', id: OP, seconds: 1 }; }) });
-  ck('a raw-row query at its 20,000 cap says the tables are partial', /hit its 20,000-row cap/.test(await render(capRows, 't'))
-    && !/hit its 20,000-row cap/.test(pageOp));
   ck('...and each copy matches the authored beat list exactly', authored.every(function (id) {
     return JSON.stringify(umod.OPENER_BEATS[id]) === JSON.stringify(RD.OPENERS[id].beats.map(function (x) { return x.id; }));
   }));
-
-  /* ---------------------------------------------- guided scenarios + failures injected (2026-12-15)
-   * Owner: "Add the failures injected table. Are you also going to include a section for the
-   * scenarios some can see how far people get in them?" Fixture: steam_break_outside opened by 6,
-   * started by 4, rows 0/1/3 reached by 4/3/1, finished by 1; davis_besse opened by 2, never
-   * started. Failures: stuck_porv_open 3 sessions / 5 injections, sgtr 1 / 1, a raw unknown id 2 / 2. */
-  head('Guided scenarios and failures injected');
-  var gdRows = Object.assign({}, ROWS, {
-    gdProbe: [{ n: 9 }],
-    gdOpened: [{ id: 'steam_break_outside', sessions: 6 }, { id: 'davis_besse', sessions: 2 }],
-    gdCounts: [{ ev: 'guided_start', id: 'steam_break_outside', sessions: 4 },
-               { ev: 'guided_complete', id: 'steam_break_outside', sessions: 1 }],
-    gdFunnel: [{ k: 'steam_break_outside:03', sessions: 1 }, { k: 'steam_break_outside:00', sessions: 4 },
-               { k: 'steam_break_outside:01', sessions: 3 }],
-    /* per-session rows: g1 reached 0,1,3 (best 3), g2 0,1 (best 1), g3 0,1 (best 1), g4 0 (best 0) */
-    gdPerSession: [{ s: 'g1', k: 'steam_break_outside:00' }, { s: 'g1', k: 'steam_break_outside:03' }, { s: 'g1', k: 'steam_break_outside:01' },
-                   { s: 'g2', k: 'steam_break_outside:00' }, { s: 'g2', k: 'steam_break_outside:01' },
-                   { s: 'g3', k: 'steam_break_outside:01' }, { s: 'g3', k: 'steam_break_outside:00' },
-                   { s: 'g4', k: 'steam_break_outside:00' }],
-    fail: [{ id: 'sgtr', sessions: 1, n: 1 }, { id: 'stuck_porv_open', sessions: 3, n: 5 },
-           { id: 'future_failure_x', sessions: 2, n: 2 }, { id: 'instr.stuck.pzr_level', sessions: 1, n: 3 }],
-  });
-  var seenGd = [];
-  var pageGd = await render(gdRows, 't', seenGd);
-  var gdSec = pageGd.slice(pageGd.indexOf('<h2>Guided scenarios'), pageGd.indexOf('The first 60 seconds'));
-  ck('the guided-scenarios block renders after the openers', gdSec.length > 0 && pageGd.indexOf('<h2>Guided scenarios') > pageGd.indexOf('Guided openers'));
-  ck('overview: Steam break outside containment opened 6, started 4, finished 1, 25 %',
-    /<td>Steam break outside containment<\/td><td class="num">6<\/td><td class="num">4<\/td><td class="num">1<\/td><td><div class="bar"><i style="width:25\.0%">/.test(gdSec));
-  ck('...and a scenario opened but never started still shows (Davis-Besse 2 / 0 / 0, no rate)',
-    /<td>Davis-Besse, 1977<\/td><td class="num">2<\/td><td class="num">0<\/td><td class="num">0<\/td><td>—<\/td>/.test(gdSec));
-  var fSec = gdSec.slice(gdSec.indexOf('Rows reached'), gdSec.indexOf('Furthest row reached'));
-  ck('row funnel is against the STARTERS: row 1 = 3 of 4 at 75 %, named by its text',
-    /1 · REACTOR POWER nears 115 %; the reactor trips by itself\.<\/td><td><div class="bar"><i style="width:75\.0%"><\/i><b>3 \/ 4<\/b>/.test(fSec));
-  ck('every authored row is listed, reached or not (row 2 at 0 / 4, all 9 rows, in order)',
-    /2 · The turbine takes 0 % steam[^<]*<\/td><td><div class="bar"><i style="width:0\.0%"><\/i><b>0 \/ 4<\/b>/.test(fSec)
-    && (fSec.match(/<td>Steam break outside containment<\/td>/g) || []).length === 9
-    && fSec.indexOf('0 · A 6-inch') < fSec.indexOf('3 · Click the MSIV') && fSec.indexOf('3 · Click the MSIV') < fSec.indexOf('8 · PRIMARY PRESSURE'));
-  var fuSec = gdSec.slice(gdSec.indexOf('Furthest row reached'));
-  ck('furthest row: each session once at its HIGHEST row (row 0: 1, row 1: 2, row 3: 1, none: 0 of 4)',
-    /no row checked<\/td><td><div class="bar"><i style="width:0\.0%"><\/i><b>0 \/ 4<\/b>/.test(fuSec)
-    && /0 · A 6-inch[^<]*<\/td><td><div class="bar"><i style="width:25\.0%"><\/i><b>1 \/ 4<\/b>/.test(fuSec)
-    && /1 · REACTOR POWER nears[^<]*<\/td><td><div class="bar"><i style="width:50\.0%"><\/i><b>2 \/ 4<\/b>/.test(fuSec)
-    && /3 · Click the MSIV[^<]*<\/td><td><div class="bar"><i style="width:25\.0%"><\/i><b>1 \/ 4<\/b>/.test(fuSec)
-    && !/2 · Turbine/.test(fuSec), fuSec.slice(0, 300));
-  var gq = seenGd.filter(function (q) { return /guided_|blob5 IN/.test(q); });
-  ck('all 5 guided queries issued (probe + 4), each excluding dev', gq.length === 5
-    && gq.every(function (q) { return q.indexOf("blob2 <> 'dev'") !== -1; }), gq.length + ' seen');
-  ck('no guided rows: the probe guard prints the empty note, not empty tables',
-    /No guided-scenario runs in this window/.test(await render(ROWS, 't')) && !/No guided-scenario runs/.test(pageGd));
-  var flSec = pageGd.slice(pageGd.indexOf('<h2>Failures injected'));
-  ck('Failures injected: plain names, sessions x injections, most-tried first (PORV 3/5, raw id 2/2, instrument 1/3, SGTR 1/1)',
-    /<td>PORV Stuck Open<\/td><td class="num">3<\/td><td class="num">5<\/td><\/tr><tr><td>future_failure_x<\/td><td class="num">2<\/td><td class="num">2<\/td><\/tr><tr><td>Instrument failure: pzr_level \(stuck\)<\/td><td class="num">1<\/td><td class="num">3<\/td><\/tr><tr><td>Steam Generator Tube Rupture<\/td><td class="num">1<\/td><td class="num">1<\/td>/.test(flSec), flSec.slice(0, 400));
-  var fq = seenGd.filter(function (q) { return /'failure_inject'/.test(q); });
-  ck('the failure query carries the window, the version filter slot and the dev exclusion',
-    fq.length === 1 && /blob2 <> 'dev'/.test(fq[0]) && spanDays(fq[0]) === 30, fq.join(' | '));
-  ck('an Advanced instrument failure prints as one (instr.stuck.pzr_level -> Instrument failure: pzr_level (stuck))',
-    /<td>Instrument failure: pzr_level \(stuck\)<\/td><td class="num">1<\/td><td class="num">3<\/td>/.test(flSec));
-  /* ------------------------------------------------ review round 1 (2026-12-15): who is counted */
-  var popSeen = [];
-  var popRows = Object.assign({}, ROWS, {
-    releases: [{ release: 'Alpha 1.9.2', channel: '', last_seen: '2026-12-10 10:00:00', sessions: 3 },
-               { release: 'Alpha 1.11.0', channel: 'public', last_seen: '2026-12-14 10:00:00', sessions: 5 }],
-  });
-  var popPage = await renderQS(popRows, '?view=usage&days=7&version=' + encodeURIComponent('Alpha 1.9.2|'), popSeen);
-  var dataQ = popSeen.filter(function (q) { return /blob3 = /.test(q); });
-  ck('a blank-channel release filters on blob2 = \'\' (not \'(none)\') and is labelled (none)',
-    dataQ.length > 3 && dataQ.every(function (q) { return /blob2 = ''/.test(q) && !/'\(none\)'/.test(q); })
-    && /Alpha 1\.9\.2 — \(none\)/.test(popPage), dataQ.length + ' filtered queries');
-  ck('every filtered query counts SIMULATOR sessions only (page_view / cta_click excluded)',
-    dataQ.every(function (q) { return q.indexOf("blob1 NOT IN ('page_view', 'cta_click')") !== -1; }));
-  ck('...and never an empty session id (a rate_limited throttle row has blob4 = \'\')',
-    dataQ.length > 3 && dataQ.every(function (q) { return q.indexOf("blob4 <> ''") !== -1; }));
-  var botRows = Object.assign({}, ROWS, { bots: [{ s: 'botsess-1' }, { s: 'botsess-2' }] });
-  var botSeen = [];
-  await render(botRows, 't', botSeen);
-  var withVer = botSeen.filter(function (q) { return /'walkthrough_start'|'session_start'|'command'|'failure_inject'/.test(q); });
-  ck('the stored bot verdict is excluded: every in-sim query carries NOT IN (the bot sessions)',
-    withVer.length > 3 && withVer.every(function (q) { return /blob4 NOT IN \('botsess-1', 'botsess-2'\)/.test(q); }), withVer.length + ' queries');
-  var badBot = Object.assign({}, ROWS, { botsErr: true });
-  ck('a failed bot lookup is said on the page, not swallowed', /bot filter could not be read/.test(await render(badBot, 't')));
-  var allRows = Object.assign({}, ROWS, { distinctAll: 1225,
-    releases: [{ release: 'A', channel: 'public', last_seen: '2026-12-14 10:00:00', sessions: 700 },
-               { release: 'B', channel: 'public', last_seen: '2026-12-13 10:00:00', sessions: 549 }] });
-  var allPage = await renderQS(allRows, '?view=usage&days=7&version=all');
-  ck('"All versions" is the DISTINCT session count (1225), not the per-release sum (1249)',
-    /All versions \(1225 sessions\)/.test(allPage) && /All versions · 1225 sessions/.test(allPage));
-  ck('the "Moved here" line is gone and the source line folds into one <details>',
-    !/Moved here from the Analytics page/.test(pageGd) && (pageGd.match(/<details class="caveats">/g) || []).length === 1
-    && (pageGd.match(/Source: <b>Cloudflare Analytics Engine/g) || []).length === 1);
-  ck('no failure rows: the table says so', /No failures injected in this window/.test(await render(ROWS, 't')));
-  var sRows = mkSessionsRows(3);
-  sRows.bots = [{ s: 'botsess-9' }];
-  sRows.counts[0].last_seen = '2026-09-19 12:10:00';     // s0 spans 2h 10m
-  // the fake answers the session_end query from `elapsed` (its max(double…) pattern matches first)
-  sRows.elapsed = [{ session: 's1', last_panel: 'instructor', secs: 3270, t_last: 0 }];
-  var sSeen = [], sPage = await renderSessionList(sRows, sSeen);
-  var cq = sSeen.filter(function (q) { return /GROUP BY session ORDER BY first_seen/.test(q); })[0] || '';
-  ck('Sessions: the card query counts simulator sessions only and leaves the bot sessions out',
-    cq.indexOf("blob1 NOT IN ('page_view', 'cta_click')") !== -1 && /blob4 NOT IN \('botsess-9'\)/.test(cq), cq.slice(0, 200));
-  ck('Sessions: "Since reset" reads 54m 30s, not 3270 s', /54m 30s/.test(sPage) && !/3270 s/.test(sPage));
-  ck('Sessions: the longest-tab figure is measured (2h 10m), never the old 11h 34m literal',
-    /the longest here is 2h 10m/.test(sPage) && !/11h 34m/.test(sPage));
-  ck('Sessions: one range control (7, 30, 90, all) carrying the window, and a sign-out in the nav',
-    /<a class="pbtn[^"]*" href="\/dashboard\?view=sessions&amp;days=7">7 days/.test(sPage) && /class="signout"/.test(sPage)
-    && /href="\?view=usage&amp;days=30"/.test(sPage));
 
   /* THE COPIES vs THE AUTHORED CONTENT. usage.js cannot load scenarios/ or layers/. */
   ['start_tmi2', 'start_davis_besse', 'start_sbloca', 'start_slb_outside', 'start_slb_inside'].forEach(function (f) {

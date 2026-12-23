@@ -16,7 +16,8 @@ import { fetchReleaseMarkers } from './analytics.js';
 import { walkthroughName, WALKTHROUGHS, LESSONS } from './names.js';
 import { windowClause } from './returning.js';
 import { GUIDED_STARTS } from './usage.js';
-import { readRange, rangeBar, shortDate, attempt } from './range.js';
+import { readRange, rangeBar, shortDate, attempt, failed, keptNote } from './range.js';
+import { readDetails, walkthroughDetails, stepNote, walkthroughFold, scenarioFold, lessonFold } from './details.js';
 import { WALKTHROUGH_STEPS } from './walkthrough_steps.js';
 import { rankBars, fold, CHART_CSS } from './charts.js';
 
@@ -93,7 +94,8 @@ export async function readRuns(t, where) {
     sql(t, `SELECT blob3 AS rel, blob5 AS id, count(DISTINCT blob4) AS n FROM ${DATASET}
       WHERE blob1 = 'walkthrough_end' AND blob5 LIKE '%:complete' AND ${pub} GROUP BY rel, id LIMIT 5000`),
     sql(t, `SELECT blob3 AS rel, blob8 AS id, double9 AS step, count(DISTINCT blob4) AS n,
-        quantileExactWeighted(0.5)(double1, _sample_interval) AS med FROM ${DATASET}
+        quantileExactWeighted(0.5)(double1, _sample_interval) AS med,
+        quantileExactWeighted(0.9)(double1, _sample_interval) AS p90 FROM ${DATASET}
       WHERE blob1 = 'walkthrough_step' AND ${pub} GROUP BY rel, id, step LIMIT 10000`),
     sql(t, `SELECT blob1 AS ev, blob3 AS rel, blob5 AS id, count(DISTINCT blob4) AS n FROM ${DATASET}
       WHERE blob1 IN ('guided_start', 'guided_complete', 'mission_start', 'mission_complete') AND ${pub} GROUP BY ev, rel, id LIMIT 5000`),
@@ -107,7 +109,7 @@ export async function readRuns(t, where) {
   };
   starts.forEach((r) => { const o = get(String(r.id), String(r.rel)); o.started = num(r.n); o.steps = num(r.steps); });
   ends.forEach((r) => { get(String(r.id).split(':')[0], String(r.rel)).finished = num(r.n); });
-  steps.forEach((r) => { get(String(r.id), String(r.rel)).at.set(num(r.step), { n: num(r.n), med: num(r.med) }); });
+  steps.forEach((r) => { get(String(r.id), String(r.rel)).at.set(num(r.step), { n: num(r.n), med: num(r.med), p90: num(r.p90) }); });
   parts.forEach((r) => {
     const ev = String(r.ev), id = String(r.id || '');
     if (/^mission/.test(ev) && !/^opener_/.test(id)) return;       // the campaign's missions are not a lesson
@@ -160,24 +162,30 @@ function changedBox(c, newest) {
       + 'A step has to take at least ' + MIN_SLOWER + ' times as long and ' + MIN_SLOWER_S + ' seconds more, with ' + MIN_STARTS + ' visits in both versions.</p>') + '</div>';
 }
 
-function oneWalkthrough(id, by, order, rel, slow) {
-  const cur = by.get(rel);
+const TENTH_MIN = 10;              // fewer visits than this at a step: no slowest tenth
+const tenth = (s) => (!s ? '' : '<p class="sub">' + (s.n >= TENTH_MIN ? 'The slowest tenth of ' + s.n + ' visits needed ' + dur(s.p90) + ' or more.'
+  : s.n + (s.n === 1 ? ' visit' : ' visits') + ', too few for a slowest tenth.') + '</p>');
+
+// det: the answer of readDetails, or null when it could not be read (the page says so once).
+function oneWalkthrough(id, by, order, rel, slow, det) {
+  const cur = by.get(rel), more = det && !isPart(id) ? walkthroughDetails(det, id, rel) : null, bare = id.slice(id.indexOf(':') + 1);
   const versions = order.filter((r) => by.has(r) && by.get(r).started);
   const bars = (vs) => rankBars(vs.map((r) => ({ name: short(r),
     n: Math.min(100, (100 * by.get(r).finished) / by.get(r).started), note: share(by.get(r)) })), { max: 100 });
   let body = '<h3>Finished, by version</h3>' + bars(versions.slice(0, 5)) + (versions.length > 5 ? fold((versions.length - 5) + ' older', bars(versions.slice(5))) : '');
-  if (isPart(id)) { /* no steps are recorded for these */ } else if (cur && cur.started) {
+  if (isPart(id)) { if (det && cur && cur.started) body += (id.startsWith(SCENARIO) ? scenarioFold : lessonFold)(det, bare, rel, cur.started); } else if (cur && cur.started) {
     const worst = biggestLoss(cur), r0 = reached(cur);
     const rows = r0.map((n, i) => ({ i, n, lost: (i ? r0[i - 1] : cur.started) - n, med: cur.at.has(i) ? cur.at.get(i).med : null }));
     const list = '<p class="sub">Visits that got past each step, and how many stopped there, of ' + cur.started + ' that started. Time is the middle visit’s.</p>'
       + '<ol class="fun">' + rows.map((r) => '<li' + (worst && worst.i === r.i && cur.started >= MIN_STARTS ? ' class="w"' : '') + '><details><summary><span>' + (r.i + 1) + '</span><i><u style="width:'
         + Math.min(100, (100 * r.n) / cur.started).toFixed(1) + '%"></u></i><span>' + r.n + '</span><span>' + (r.lost > 0 ? '−' + r.lost : '') + '</span><span'
         + (slow.has(r.i) ? ' class="warn">▲ ' : '>') + (r.med == null ? '' : dur(r.med)) + '</span></summary><p class="sub">' + esc(stepText(id, r.i) || 'No wording kept for this step.')
-        + '</p></details></li>').join('') + '</ol>'
+        + '</p>' + tenth(cur.at.get(r.i)) + (more ? stepNote(more.at.get(r.i)) : '') + '</details></li>').join('') + '</ol>'
       + (worst ? '<p class="sub">Biggest loss: step ' + (worst.i + 1) + ', where ' + worst.lost + ' stopped.</p>' : '');
     const head = 'Step by step in ' + short(rel);
     body += cur.started < FEW ? fold(head + ' (' + cur.started + (cur.started === 1 ? ' start)' : ' starts)'), list) : '<h3>' + esc(head) + '</h3>' + list;
   } else body += '<p>Nobody started it in ' + esc(short(rel)) + '.</p>';
+  if (more && cur && cur.started) body += walkthroughFold(more);
   return '<div class="box"><h2>' + esc(nameOf(id)) + '</h2>' + body + '</div>';
 }
 
@@ -203,11 +211,12 @@ export async function walkthroughsPage(env, url) {
   if (!t) return fail('no CF_ANALYTICS_TOKEN secret is set');
   const bots = (await attempt(() => botFilter(t, since)));
   const b = bots.v || { where: '', err: bots.err };
-  const [runsR, relR] = await Promise.all([attempt(() => readRuns(t, since + SIM_ROWS + b.where)), attempt(() => fetchReleaseMarkers(t))]);
+  const [runsR, relR, detR] = await Promise.all([attempt(() => readRuns(t, since + SIM_ROWS + b.where)), attempt(() => fetchReleaseMarkers(t)),
+    attempt(() => readDetails(t, since + SIM_ROWS + b.where))]);
   if (runsR.err || relR.err) return fail(runsR.err || relR.err);
   const runs = runsR.v, order = versionOrder(runs, relR.v);
   const first = new Map(relR.v.map((r) => [String(r.release), String(r.first_seen)]));
-  const bar = rangeBar('walkthroughs', range, today, { v: url.searchParams.get('v') });
+  const bar = rangeBar('walkthroughs', range, today, { v: url.searchParams.get('v') }) + keptNote(range, today);
   if (!order.length) return html(top + bar + '<p>Nobody started a walkthrough in ' + esc(range.label) + '.</p></div></body></html>');
   const asked = 'Alpha ' + (url.searchParams.get('v') || ''), rel = order.indexOf(asked) >= 0 ? asked : order[0];
   const c = compare(runs, order);
@@ -216,11 +225,12 @@ export async function walkthroughsPage(env, url) {
   const live = Object.keys(WALKTHROUGHS).filter((id) => list.indexOf(id) >= 0), gone = list.filter((id) => !isPart(id) && live.indexOf(id) < 0);
   const most = (id) => [...runs.get(id).values()].reduce((a, o) => a + o.started, 0);
   const kind = (k) => list.filter((id) => id.startsWith(k)).sort((a, b) => most(b) - most(a) || (a < b ? -1 : 1));
-  const draw = (ids) => '<div class="wg">' + ids.map((id) => oneWalkthrough(id, runs.get(id), order, rel, slow(id))).join('') + '</div>';
+  const draw = (ids) => '<div class="wg">' + ids.map((id) => oneWalkthrough(id, runs.get(id), order, rel, slow(id), detR.v || null)).join('') + '</div>';
   return html(top + bar + botNote(b, esc) + changedBox(c, order[0])
     + '<p>Steps shown for version: ' + order.map((r) => '<a class="pbtn' + (r === rel ? ' on' : '') + '" href="?view=walkthroughs' + range.qs + '&amp;v='
       + encodeURIComponent(short(r)) + '">' + esc(short(r)) + '</a>').join(' ') + '</p>'
     + '<p class="sub">Tap a step to read it. The wording is from the newest version. Newest version first seen ' + esc(shortDate(etDay(first.get(order[0]) || ''), today) || 'unknown') + '.</p>'
+    + (detR.err ? failed('Rewinds, check-offs, scenario rows and lesson parts', detR) : detR.v.capped ? '<p class="warn">Too many rows to read; the scenario rows and lesson parts are short.</p>' : '')
     + draw(live)
     + [['Scenarios', SCENARIO], ['Lessons', LESSON]].map(([h, k]) => (kind(k).length ? '<h1>' + h + '</h1>' + draw(kind(k)) : '')).join('') + (gone.length ? fold('Walkthroughs that were removed (' + gone.length + ')', draw(gone)) : '')
     + fold('How these are counted', '<p class="sub">These are visits, not people, and only real visitors on public versions. The data store drops a small share of the rows, '
