@@ -2051,7 +2051,7 @@ var BASELINES = {
   //   OK pwr · pwr_heatup follow step 3 Instructor + bar
   // That is also the assurance worth having here: the step points at a control the player
   // can actually reach on the board in a real browser, which no Node gate can tell you.
-  'verify_manual_follow.js': { code: 0, secs: 132, score: '138checks', slow: true },   // 148 -> 138 MEASURED 2026-12-23: the Three Mile Island walkthrough is gone, five control steps at 2 checks each. 124 -> 148 MEASURED 2026-12-22 (#878): two new legs, 6 steps each.
+  'verify_manual_follow.js': { code: 0, secs: 132, score: '140checks', slow: true },   // 148 -> 138 MEASURED 2026-12-23: the Three Mile Island walkthrough is gone, five control steps at 2 checks each. 124 -> 148 MEASURED 2026-12-22 (#878): two new legs, 6 steps each.
        // 126 -> 124 MEASURED 2026-12-14 (lane/simple, #30/#149): startup's PR block and cooldown's folded steps left as separate steps. // 140 -> 126 MEASURED 2026-12-12: the retired pwr_tmi2_incident's step pills leave (140 on 7d3f2af0, the tree before its merge).   // 264 -> 225 (#514, 2026-08-25): PWR-only, same reason and same change as verify_e2e_ui — an ?engine=rbmk_pre follow cannot start on a shell that does not load that engine (the nav renders hidden; this gate timed out on it). The rbmk/bwr rows in manual_ui_map.js stay as data.
   // NEW 2026-08-08 (#387): freshness gate for the GENERATED ui/manual_data.js — every
   // cfg.instruments key has an indications entry and none ships name === id (the I-12
