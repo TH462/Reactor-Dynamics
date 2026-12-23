@@ -4234,13 +4234,16 @@
    * highlight the ECCS card but not the full invintory card it sits on.")*: nothing, unless the current row asks the player to act (`act`).
    * Then the smallest card that holds that row's control, which is the first label in its `hl` (the rest are readings to watch;
    * verify_start_slb holds every action row to that); a control on no card, a valve on its pipe, lights itself. Same cyan halo as a pointed-at
-   * row; pointing at a row replaces it, leaving the rows brings it back (startRowGlow). Re-applied when the board has re-drawn a tile out
+   * row; pointing at a row replaces it, leaving the rows brings it back (startRowGlow). A row that asks for a press only in one case
+   * (`act_if: { p, hl }`) lights that control while the plant is in that case (`p`, a published true-or-false state). Re-applied when the board has re-drawn a tile out
    * from under it. `startListGone` takes it back when the list leaves the tab. */
   function startCurControl() {
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
     var r = all[startUi.cur];
-    return (r && r[3] && r[3].act && r[3].hl && r[3].hl[0]) || null;
+    var o = r && r[3], c = o && o.act_if;
+    if (c) return latest && latest.true_state && latest.true_state[c.p] === true ? c.hl : null;
+    return (o && o.act && o.hl && o.hl[0]) || null;
   }
   function startCurGlow(force) {
     if (startUi.lit >= 0) return;   // a pointed-at row owns the glow until the pointer leaves the rows

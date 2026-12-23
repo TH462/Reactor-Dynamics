@@ -175,6 +175,16 @@ var STARTS = [
       return { on: document.activeElement.getAttribute('data-sl-row') === String(a[1]), lit: flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }) }; }, [S.id, other]);
     await p.evaluate(function () { document.activeElement.blur(); }); await p.waitForTimeout(150); var kback = await lit();
     ck(T + 'keyboard focus on a row lights its items; leaving brings the current step\'s back', kf.on && kf.lit && kback === cur.lit, JSON.stringify(kf) + ',' + kback);
+    /* THE HEATER CUE (critic 2026-12-23): the outside list's last row says "If heater AUTO lights ... press it", and the press had nothing
+     * lit. The app draws a snapshot with every other row done, the heaters shed or not. INJECTION: INJECT=no_act_if drops the row's cue -> red */
+    if (S.id === 'steam_break_outside') {
+      if (INJ === 'no_act_if') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) { delete r[3].act_if; }); }); }, S.id);
+      var ht = await p.evaluate(async function (n) { var s = RD.__dev.service(), was = s.running; s.stop(); var e = RD.PwrBoard.controlCard('Pressurizer Heater — Auto'), out = [];
+        for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 1; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
+          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit'); }
+        if (was) s.start(); return out.join(', '); }, S.n);
+      ck(T + 'the last row lights the HEATER card only while the heaters are shed', ht === 'none, heater card, none', ht); await p.waitForTimeout(400);
+    }
     /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
     ck(T + 'closing the list clears the current step\'s glow', gone === 0, gone);
