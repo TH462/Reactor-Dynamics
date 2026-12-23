@@ -387,7 +387,7 @@
  *           BE MET. While the row is unmet and the condition holds (ACC_STABLE_N gradings, live), the card draws a
  *           caution banner and the instructor says it; NOTHING latches and the step does not move (the opposite of
  *           `overtaken`). `rewind_to` is the 1-based step to go back to; `{rewind}` in the text is replaced with the
- *           press count read off the rewind ring ("Press ⏪ Rewind step twice to go back to the start of step 8."), or the
+ *           press count read off the rewind ring ("Press Rewind step twice to go back to the start of step 8."), or the
  *           exit line when Rewind cannot reach it. The routes harness counts a strand with this notice lit as named.
  *   accs[].hold_s OPTIONAL seconds (`pwr_raise_power` 4-9, 2026-12-14-develop-l) — the row's OWN
  *           reading must meet it continuously that long (`InstructorLayer.applyHold`): a band
