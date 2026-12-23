@@ -31,6 +31,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [Unreleased]
 
 - **Pressurizer (lane/phys, 2026-12-23):** after a steam line break, primary pressure no longer drops 84-134 psi (0.58-0.92 MPa) in one step as the pressurizer fills (now at most 17). Spray heat goes to the coolant loop (#857), the vessel's metal gives up only what the water receives, and cold water leaving the pressurizer cools the loop. The energy check in `run_pwr2_engine` is strict. The vessel's steel now stands in ten slices, each on the water or steam beside it: under water it boils the water and follows saturation in minutes, in steam it lags, and steam condenses on it when it is the colder.
+- **The pressurizer loses heat to the room (#855)** (owner, 2026-12-23: "Build the heat loss from the pressurizer."), 16.7 kW hot, out of its outer steel, plus a
+  bypass spray of 1/840 of full spray (#767). AUTO holds full power within 1 psi (0.007 MPa) for an hour (it crept up 15) with HTR PWR at 11 to 13 %; heaters OFF loses 110 psi
+  (0.76 MPa) an hour (was 2). Both cold starts boot with the heaters in MANUAL at 7.5 % (#865). A save from before loads with its vessel already losing heat.
+- **Retimed on that plant:** cooldown step 11 needs one spell of spray, not two (rows 11e and 11f gone; pressure peaks at 299 psi (2.06 MPa), 116 psi (0.80 MPa) under the cold relief);
+  small break's cut-back cue 2 h 30 to 2 h 34 min; steam break outside, pressure back at 2,200 psi by 32 min (was 28).
 
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
