@@ -879,11 +879,12 @@
 
   /* SETTLED COOLANT IN A HOLLOW THAT IS NOT A PIPE (a pump's casing, the bowl and the tubes of a steam generator): the two colours
    * of a settled pipe, and how opaque each lies over the mixture (aw water, as steam) as the flow dies. settle() draws the pipes
-   * with the same steam colour, so the layers meet in one tone. `body`: a small part drawn in one colour. */
+   * with the same steam colour, so the layers meet in one tone. Both come in over the first few per cent of steam: the water layer hides
+   * the mixture's own dashes, and at one per cent it must not wipe them out at a stroke. `body`: a small part drawn in one colour. */
   function layerRGB(sg, v) { return mix3(sg, WHITE, 0.5 - 0.35 * ss(0.75, 0.97, v)); }
   function settledAt(tempC, v, strat) {
     v = clamp01(v || 0);
-    var e = v > 0 ? ss(0.05, 0.75, clamp01(strat || 0)) : 0, aw = e * (1 - ss(0.96, 1, v)), w = waterRGB(tempC);
+    var e = v > 0 ? ss(0.05, 0.75, clamp01(strat || 0)) : 0, aw = e * ss(0, 0.06, v) * (1 - ss(0.96, 1, v)), w = waterRGB(tempC);
     var b = v > 0 ? mix3(w, steamRGB(STEAM_LEG_C), steamShare(v)) : w;
     return { water: toHex(w), steam: toHex(layerRGB(steamRGB(STEAM_LEG_C), v)), aw: aw, as: e * ss(0, 0.03, v), body: toHex(mix3(b, w, aw)) };
   }
@@ -936,8 +937,9 @@
     var D = el.__dress, d = parseFloat(el.getAttribute('data-d')) || 12;
     if (!D) {
       D = el.__dress = { g: svgEl('g', el.parentNode), rows: [] };
-      el.parentNode.insertBefore(D.g, el.nextSibling); el.setAttribute('visibility', 'hidden'); dressed.add(el);
+      el.parentNode.insertBefore(D.g, el.nextSibling); el.setAttribute('visibility', 'hidden');
     }
+    dressed.add(el);   // every time: writeRows lets go of a line it finds off the board
     var gk = el.getAttribute('points');
     D.side = parseFloat(el.getAttribute('data-dash-side')) || 0;
     var key = [gk, d, D.side, s.phase, Math.round((s.temp || 0) * 2), v.toFixed(3), strat.toFixed(2), moving, strong, !!s.noDash].join('|');
@@ -993,7 +995,7 @@
   }
   function writeRows() {
     dressed.forEach(function (el) {
-      if (!el.isConnected) { if (el.__seen) dressed.delete(el); return; }
+      if (!el.isConnected) { if (el.__seen) dressed.delete(el); el.__seen = true; return; }   // off the board: once may be a line not placed yet, twice is one that was replaced
       el.__seen = true;
       if (el.style.display === 'none') { put(el.__dress.g, 'display', 'none'); return; }
       put(el.__dress.g, 'display', 'inline');
@@ -1159,5 +1161,5 @@
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode === 'paint') flowTick(true); }
   window.StdPipe = { dress: dress, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, flowMode: function () { return flowMode; },
-    _forcePaintLock: function () { flowMode = 'paint'; }, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+    _forcePaintLock: function () { flowMode = 'paint'; }, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();

@@ -189,7 +189,7 @@
      * and water stands in the legs under it, the hot side to the hot leg's steam fraction and the cold side to the cold leg's, meeting at the
      * top. A DRAWING CHOICE: the engine gives no level in the tubes, only the legs' steam. tubeLevel puts the surface where the steam's
      * share of that side's tube length, all four tubes together, is the fraction. */
-    var TUBE_D = tubeRadii.map(function (g) { return 'M' + (cx - g) + ',' + legBot + ' L' + (cx - g) + ',' + bendY + ' A' + g + ' ' + g + ' 0 0 1 ' + (cx + g) + ',' + bendY + ' L' + (cx + g) + ',' + legBot; }).join(' ');
+    var TUBE_DS = tubeRadii.map(function (g) { return 'M' + (cx - g) + ',' + legBot + ' L' + (cx - g) + ',' + bendY + ' A' + g + ' ' + g + ' 0 0 1 ' + (cx + g) + ',' + bendY + ' L' + (cx + g) + ',' + legBot; }), TUBE_D = TUBE_DS.join(' ');
     function tubeLevel(v) {
       var lo = tubeTopY - 5, hi = tubeSheetY, all = 0, n, y;
       if (v >= 1) return hi + 10;
@@ -202,14 +202,14 @@
       return y;
     }
     var tubeClip = env.uid('sgtc'), tubeSteam = [cx - 80, cx].map(function (x) { return h('rect', { x: x, y: tubeTopY - 10, width: 80, height: 0 }); });
-    var stood = [0, 1].map(function (i) { return [h('stop', { offset: '0.5' }), h('stop', { offset: '0.5' })]; });   // water and steam, [hot, cold]: each side its own colour and strength
-    var stoodId = [env.uid('sgsw'), env.uid('sgss')];
+    var stood = [0, 1, 2].map(function (i) { return i ? [h('stop', { offset: '0.5' }), h('stop', { offset: '0.5' })] : [h('stop', { offset: '0' }), h('stop', { offset: '1' }), h('stop', { offset: '0.5' })]; });   // water, steam and the shine on them, [hot, cold]: each side its own colour and strength; the water runs from one to the other round the bend, as the tube's own colour does (its third stop: the top)
+    var stoodId = [env.uid('sgsw'), env.uid('sgss'), env.uid('sgsh')];
     var tubeStood = h('g', { 'data-role': 'sg-tubes-settled', 'data-no-outline': '1', style: { display: 'none' } },
-      stood.map(function (st, i) { return h('linearGradient', { id: stoodId[i], gradientUnits: 'userSpaceOnUse', x1: cx - 80, y1: 0, x2: cx + 80, y2: 0 }, st); }),
+      stood.map(function (st, i) { return h('linearGradient', i ? { id: stoodId[i], gradientUnits: 'userSpaceOnUse', x1: cx - 80, y1: 0, x2: cx + 80, y2: 0 } : { id: stoodId[i], x1: '0', y1: '0', x2: '1', y2: '0' }, i ? st : [st[0], st[2], st[1]]); }),
       h('clipPath', { id: tubeClip }, tubeSteam),
-      h('path', { d: TUBE_D, fill: 'none', stroke: 'url(#' + stoodId[0] + ')', strokeWidth: 8.4 }),
+      TUBE_DS.map(function (d) { return h('path', { d: d, fill: 'none', stroke: 'url(#' + stoodId[0] + ')', strokeWidth: 8.4 }); }),
       h('g', { clipPath: 'url(#' + tubeClip + ')' }, h('path', { d: TUBE_D, fill: 'none', stroke: 'url(#' + stoodId[1] + ')', strokeWidth: 8.4 })),
-      h('path', { d: TUBE_D, fill: 'none', stroke: '#ffffff', strokeWidth: 1.4, opacity: 0.28, transform: 'translate(-2,-1)' }));
+      h('path', { d: TUBE_D, fill: 'none', stroke: 'url(#' + stoodId[2] + ')', strokeWidth: 1.4, transform: 'translate(-2,-1)' }));
     // the tube sheet's flow holes, one per tube leg: a hot group and a cold group, recoloured with the legs
     function holes(side) {
       return h('g', null, tubeRadii.map(function (g) { return h('rect', { x: cx + side * g - 4, y: tubeSheetY + 0.8, width: 8, height: sheetH - 1.6 }); }));
@@ -492,9 +492,11 @@
         hotBowl.paint(thot, hq, sq, showFlow); coldBowl.paint(tcold, cq, sq, showFlow);
         var set = [StdPipe.settledAt(thot, hq, sq), StdPipe.settledAt(tcold, cq, sq)];
         tubeStood.style.display = set[0].as + set[1].as > 0 ? '' : 'none';
+        stood[0][2].setAttribute('stop-color', StdPipe.settledAt((thot + tcold) / 2, 0, 0).water); stood[0][2].setAttribute('stop-opacity', ((set[0].aw + set[1].aw) / 2).toFixed(3));
         set.forEach(function (q, i) {
           stood[0][i].setAttribute('stop-color', q.water); stood[0][i].setAttribute('stop-opacity', q.aw.toFixed(3));
           stood[1][i].setAttribute('stop-color', q.steam); stood[1][i].setAttribute('stop-opacity', q.as.toFixed(3));
+          stood[2][i].setAttribute('stop-color', '#ffffff'); stood[2][i].setAttribute('stop-opacity', (0.28 * Math.max(q.aw, q.as)).toFixed(3));   // no more shine than the layer covers
           if (q.as > 0) tubeSteam[i].setAttribute('height', (tubeLevel(i ? cq : hq) - tubeTopY + 10).toFixed(2));
         });
         last.hq = hq; last.cq = cq; last.sq = sq;
