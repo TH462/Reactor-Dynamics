@@ -323,12 +323,14 @@ function verdict(c, res, r) {
 }
 function main() {
   var part = opt('part'), sd0 = opt('seed'), want = function (k) { return !part || part.indexOf(k) >= 0; }, filtered = !!(only || part || sd0);
-  if (!only && want('A')) unit();
+  if (!only && !opt('route') && want('A')) unit();
   var jobs = [], on = function (id) { return !only || only.split(',').indexOf(id) >= 0; }, sd = sd0 ? { WR_SEED: sd0 } : {};
   if (!only && want('B')) LEGS.forEach(function (l) { (sd0 ? [sd0] : [42, 7]).forEach(function (n) { jobs.push({ k: 'B', leg: l, env: { WR_SEED: String(n) }, name: l + ' seed ' + n }); }); });
   if (want('C')) CASES.forEach(function (c) { if (on(c.id) || (only && on(c.rule))) jobs.push({ k: 'C', leg: c.leg, c: c, env: Object.assign({ IR_CASE: c.id }, sd), name: c.id + (c.id !== c.rule && c.rule ? ' (' + c.rule + ')' : '') }); });
   if (want('D') && (!only || part)) BREAKS.forEach(function (b) { if (!on(b.id)) return; var c = CASES.filter(function (x) { return x.id === b.job; })[0]; jobs.push({ k: 'D', leg: c ? c.leg : b.job, c: c, b: b, env: Object.assign({ IR_BREAK: b.id, IR_CASE: c ? c.id : '' }, sd), name: b.id }); });
-  var q = jobs.slice(), live = 0, max = +(opt('jobs') || 3);
+  var q = jobs.slice(), live = 0, max = +(opt('jobs') || process.env.RD_FORK_JOBS || 3);   // RD_FORK_JOBS: the cap run_all hands every multi-process runner
+  console.log(jobs.length + ' runs, ' + max + ' at a time');
+  if (opt('route')) { console.log('no such route here'); process.exit(1); }   // run_ci_shards asks for the header only
   (function pump() {
     while (live < max && q.length) (function (jb) { live++; job(jb.leg, jb.env, function (res, r) { jb.res = res; jb.r = r; live--; pump(); }); })(q.shift());
     if (live || q.length) return;
