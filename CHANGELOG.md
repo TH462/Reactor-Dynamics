@@ -30,6 +30,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Removed (lane/tmi-walk, 2026-12-22)
+- The Three Mile Island walkthrough and the Incidents group. Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.
+
 ## [Alpha 1.11.3-rc29] — 2026-12-23
 
 - **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
