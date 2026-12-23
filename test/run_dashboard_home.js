@@ -99,6 +99,7 @@ var INJECTIONS = {
   'double13-unguarded': ['returning.js', '!Number(any[0] && any[0].n) ? []', 'false ? []'],
   'wording-unsaid': ['home.js', 'Wording from the newest version.', ''],
   'no-unit': ['home.js', "' <small>' + unit", "' <small>' + ''"],
+  'tenth-is-middle': ['walkthroughs.js', '(a, b) => a - b), 0.9)', '(a, b) => a - b), 0.5)'],
   'xx-raw': ['names.js', "if (code === 'XX') return 'Unknown';", ''],
   't1-raw': ['names.js', "if (code === 'T1') return 'Tor';", ''],
   'today-feedback-lost': ['home.js', 'bundlesInWindow(env, w.from, today)', 'bundlesInWindow(env, w.from, w.to)'],
@@ -477,6 +478,7 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   ck('a small sample is named, not judged', !/Shut down :/.test(worse) && /Too few visits in 2\.0\.10 to judge how many finish: Shut down/.test(worse), worse);
   ck('steps are not compared when their number changed', !/Heat up the plant :/.test(worse), worse);
   var hu = wx.slice(wx.indexOf('Step by step', wx.indexOf('Heat up the plant Finished')));
+  ck('a step opens on its slowest tenth, not its middle', /The slowest tenth of 10 visits needed 14m 3[34]s or more/.test(wx), (wx.match(/The slowest tenth of 10 [^.]*/) || [''])[0]);
   ck('a dip that comes back is not a loss', /^.*?Biggest loss: step 2, where 5 stopped/.test(hu), hu.slice(0, 260));
   ck('...and it says how sure it is', /fewer than 1 page in 10 would show any warning here/.test(worse));
   ck('an older version opens with or without "Alpha" in the address', (await Promise.all(['2.0.9', 'Alpha%202.0.9'].map(function (v) { return get('?view=walkthroughs&v=' + v); }))).every(function (r) { return /Step by step in 2\.0\.9/.test(r.text) && !/Step by step in 2\.0\.10/.test(r.text); }));

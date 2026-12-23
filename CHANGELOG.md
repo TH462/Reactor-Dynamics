@@ -30,6 +30,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Analytics site, Visits one by one rebuilt (owner only)** (owner, 2026-12-23: "Need better charts and organization"). Each visit is a
+  card: when, how long, where from, what they did in words, how it ended; a chart of visits per day above. Sorting and filters now cover the
+  whole range, not the newest 100 visits. The page of one visit is a time line, with every row in a fold. Two notes on Playing were wrong
+  and are corrected: presses are only what people pressed, and the number of visits that pressed SCRAM is counted. Wrong control
+  names now match the board.
+- **Analytics site, Playing rebuilt (owner only)** (owner, 2026-12-23: "Need better charts and organization"). Playing shows visits
+  that played and the middle visit length per day, then bars by question. Its walkthrough, scenario and lesson tables moved to folds on the
+  Walkthroughs page, counted from 1. It opens on all versions, not on the newest. A range older than 90 days says that simulator data is
+  kept for 90 days.
 - **Analytics site, second pass (owner only)** (owner, 2026-12-23: "Need better charts and organization"). The Overview shows visits,
   and new and returning visits, over time, and says when the newest version made a walkthrough, scenario or lesson clearly worse.
   The Walkthroughs page compares every version, for scenarios and lessons too, and folds the steps of a part with fewer than 5 starts.
