@@ -2811,6 +2811,7 @@
       try {
         if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
         renderNow(snap);
+        instrLogLayer();
       } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
     });
   }
@@ -2821,6 +2822,14 @@
    * the raster, not the script, is the bottleneck -- and the held-back time sits idle. MEASURED, same profile, 60x:
    * budget 40 -> 20.9x at 4.03 frames/s, 60 -> 31.6x at 3.78, 80 -> 40.6x at 3.78. So in paint mode PLAY gets WARP's 70.
    * A machine that never latches paint mode keeps 40. */
+  /* THE INSTRUCTOR'S TEXT IS A SCROLLER, AND A SCROLLER IS ITS OWN COMPOSITOR LAYER (530x1031 at 2391x1293), blanked apart from the rest
+   * of the page when a software-drawn page runs short of tile memory (#972; std_pipe's enterPaint has the numbers). While its text
+   * fits there is nothing to scroll, so in paint mode it is not a scroller. */
+  function instrLogLayer() {
+    if (!window.StdPipe || !StdPipe.flowMode || StdPipe.flowMode() !== 'paint') return;
+    var log = $('instrLog');
+    if (log) log.classList.toggle('instr-fits', log.scrollHeight <= log.clientHeight + 1);
+  }
   var PAINT_MODE_STEP_BUDGET_MS = 70;
   function paintModeBudget() {
     if (!service || !service.configurePacing || !service.pacing || !window.StdPipe || !StdPipe.flowMode) return;

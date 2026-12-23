@@ -64,7 +64,7 @@ var PATCH = {
   phone_small:      [C, '  .top .bd-btn { height: 40px; min-width: 40px; padding: 0 8px; font-size: 11px; }', '  .top .bd-btn { height: 30px; min-width: 30px; padding: 0 8px; font-size: 11px; }', ['6b']],
   console_error:    [B, '    drawChart(false);\n  }', "    drawChart(false);\n    if (!window.__injErr) { window.__injErr = 1; console.error('injected'); }\n  }", ['7a']],
   recreate_text:    [B, '    if (!el) return; var f = el.firstChild;', "    if (el) { el.innerHTML = '<span>' + t + '</span>'; return; } var f = null;", ['8a']],
-  flash_stepped:    ['ui/diagram/board/std_pipe.js', ", arcTripFlash: 1 };", ' };', ['8b']]
+  flash_stepped:    ['ui/diagram/board/std_pipe.js', ", '.bd-scram.limit::after'];", '];', ['8b']]
 };
 if (process.argv.indexOf('--injections') >= 0) { Object.keys(PATCH).forEach(function (k) { console.log(k + ' -> ' + PATCH[k][3].join(',')); }); process.exit(0); }
 
@@ -321,7 +321,7 @@ function helpers() {
   var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
   await p.waitForTimeout(2500);
   var m8 = await p.evaluate(function () { return new Promise(function (res) {
-    var added = 0, where = {}, paints0 = 0, n = 0, notRun = 0, off0 = 0, samples = 0;
+    var added = 0, where = {}, paints0 = 0, n = 0, notRun = 0, samples = 0;
     /* RE-CREATED = an ELEMENT carrying text inserted, or a text node replaced by one with the SAME text (a label rebuilt
      * though nothing changed). A text node replaced by a different value is a reading changing, and not counted. */
     var mo = new MutationObserver(function (list) { list.forEach(function (m) {
@@ -332,16 +332,18 @@ function helpers() {
         added++; var k = (m.target.id || m.target.className && String(m.target.className.baseVal != null ? m.target.className.baseVal : m.target.className) || m.target.nodeName).slice(0, 30) + ':' + (a.nodeName || '') + ':' + txt.slice(0, 12); where[k] = (where[k] || 0) + 1; }); }); });
     mo.observe(document.body, { childList: true, subtree: true });
     var t0 = performance.now(), c0 = (RD.PwrArcadeBoard.lastSnapshot().metadata.sim_time);
+    var lastO = null, turns = 0;
     var iv = setInterval(function () {
-      document.getAnimations().forEach(function (a) { if (a.animationName !== 'arcTripFlash') return; samples++; if (a.playState !== 'running') notRun++; if (a.startTime !== 0) off0++; });
+      samples++; document.getAnimations().forEach(function (a) { if (a.animationName === 'arcTripFlash') notRun++; });   // #972: none may be live in paint mode
+      var o = getComputedStyle(document.getElementById('tripBtn'), '::after').opacity; if (lastO !== null && o !== lastO) turns++; lastO = o;
       if (performance.now() - t0 > 5000) { clearInterval(iv); mo.disconnect();
-        res({ added: added, where: where, simAdvanced: RD.PwrArcadeBoard.lastSnapshot().metadata.sim_time - c0, samples: samples, notRunning: notRun, offOrigin: off0, cls: document.getElementById('tripBtn').className }); }
+        res({ added: added, where: where, simAdvanced: RD.PwrArcadeBoard.lastSnapshot().metadata.sim_time - c0, samples: samples, live: notRun, turns: turns, cls: document.getElementById('tripBtn').className }); }
     }, 50); }); });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   ck('8a', 'paint lock + CPU x8, 5 s live with a trip limit standing: no label is re-created per paint (no text-bearing element inserted, no text node replaced by the same text)', m8.added === 0 && m8.simAdvanced > 1,
      m8.added + ' insertions ' + JSON.stringify(m8.where) + ', plant advanced ' + m8.simAdvanced.toFixed(1) + ' s');
-  ck('8b', 'paint lock + CPU x8: the trip flash (arcTripFlash) is running, never stepped, on the one flasher (startTime 0)', m8.samples > 10 && m8.notRunning === 0 && m8.offOrigin === 0,
-     m8.samples + ' samples, ' + m8.notRunning + ' paused, ' + m8.offOrigin + ' off origin; ' + m8.cls);
+  ck('8b', 'paint lock + CPU x8: the trip button blinks by the root class (std_pipe enterPaint), 4 to 12 changes in 5 s, no flash animation live (#972)', m8.samples > 10 && m8.live === 0 && m8.turns >= 4 && m8.turns <= 12,
+     m8.samples + ' samples, ' + m8.live + ' with a live flash, ' + m8.turns + ' changes; ' + m8.cls);
   ck('8c', 'paint lock: the button is lit (the flash being sampled exists)', /\blimit\b/.test(m8.cls), m8.cls);
 
   /* ---- 7b. taste pass copy that states a number or a route (Fable 2026-12-17): the REWIND toast names the real

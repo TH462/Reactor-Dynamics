@@ -587,7 +587,7 @@
    * the machine would bring back the slowness it is testing for. Whether it buys frames on his
    * machine is UNMEASURED — the bundle carries `flow_mode` so his next report says. */
   var PAINT_LOCK_FPS = 12, PAINT_LOCK_HOLD_MS = 3000;
-  var flowMode = 'clock', slowSinceMs = 0;
+  var flowMode = 'clock', slowSinceMs = 0, heldClock = false;
   var animSkip = 0, animEma = 0;
   function flowTick(fromPaint) {
     flowRafPend = false;
@@ -607,9 +607,9 @@
      * while the browser throttles its frames, and the latch is permanent. */
     var visible = (!document.visibilityState || document.visibilityState === 'visible') &&
       (!document.hasFocus || document.hasFocus());
-    if (visible && frameMs < 2000 && animEma > 1000 / PAINT_LOCK_FPS) {
+    if (visible && !heldClock && frameMs < 2000 && animEma > 1000 / PAINT_LOCK_FPS) {
       if (!slowSinceMs) slowSinceMs = now;
-      else if (now - slowSinceMs >= PAINT_LOCK_HOLD_MS) { flowMode = 'paint'; return; }
+      else if (now - slowSinceMs >= PAINT_LOCK_HOLD_MS) { enterPaint(); return; }
     } else slowSinceMs = 0;
     /* 0 skips while we are inside ~2x nominal, then progressively more, capped so the motion
      * never stops outright — a frozen-looking board reads as a crashed sim. */
@@ -1158,8 +1158,45 @@
     return function () { ro.disconnect(); };
   }
 
+  /* PAINT MODE: NOTHING MOVES BETWEEN PAINTS, AND NOTHING IS PROMOTED (owner, 2026-12-23: "Still getting strobing of some
+   * elements like the strip chart, instructor block and vital gauge strip."; the computer's policy blocks hardware
+   * acceleration, so this is its permanent state). MEASURED, software drawing at 2391x1293, a loss of the grid at full power:
+   *   - an unacknowledged critical alarm's flash ran on the compositor. It promoted itself and everything over it (3 layers ->
+   *     7, one of them 1792x986) and made the browser draw the whole window 59 times a second, from 10 without it;
+   *   - each valve stroke's 0.4 s transform transition did the same to every tile drawn after it: 33 layers;
+   *   - short of tile memory the browser then draws without a tile, and a tile is the window's width by a quarter of its height:
+   *     the vital strip, the middle of the board or the strip chart goes black for a frame.
+   * So in this mode there are no transitions, no promotion hints and no flash animations. ONE CLASS on the root blinks every
+   * alarm flash, all in step, 0.45 s on and off, changed on a paint that was coming anyway (on its own only while none comes,
+   * the plant paused). The rules are here, not in a stylesheet, so all three boards get them. A frozen board holds its own
+   * flashes, and reduced motion keeps its standing cues, both as in clock mode. Gate: verify_paint_strobe.js. */
+  var BLINK_MS = 450, BLINK_WAIT_MS = 250, blinkDue = 0;
+  var BLINK_FULL = ['.alarm-tile.unack.crit::after', '#simpleBoard .sbd-trip.lit::after', '.bd-scram.limit::after'];
+  var BLINK_DIM = ['.bd-btn.bd-actuated', '.bd-btn.bd-msg.bd-unack', '.bd-value.bd-val-hfas', '.gauge.alarm .g-value', '.pd-row.subcool .pv.alarm'];
+  function enterPaint() {
+    if (flowMode === 'paint') return;
+    flowMode = 'paint';
+    var R = 'html.rd-paint ', B = 'html.rd-paint.rd-blink ', all = BLINK_FULL.concat(BLINK_DIM), css = document.createElement('style');
+    function each(pre, list) { return list.map(function (x) { return pre + x; }).join(','); }
+    css.textContent =
+      R + '*,' + R + '*::before,' + R + '*::after{transition:none!important;will-change:auto!important}' +
+      each(R, all) + '{animation:none!important}' +
+      R + '.bd-focus-ol.on{animation:none!important;opacity:.9}' + R + '.bd-focus-ol.bd-out{animation:none!important;opacity:0}' +
+      '@media (prefers-reduced-motion: no-preference){' + each(B, BLINK_FULL) + '{opacity:1!important}' +
+      each(B, BLINK_DIM) + '{opacity:.45!important}' + each(B + '.bd-frozen ', BLINK_DIM) + '{opacity:1!important}}';
+    (document.head || document.documentElement).appendChild(css);
+    document.documentElement.classList.add('rd-paint');
+    var some = all.map(function (x) { return x.replace('::after', ''); }).join(',');
+    setInterval(function () {
+      if (!document.querySelector(some)) return;
+      var due = blinkDue = performance.now();
+      setTimeout(function () { if (blinkDue === due) blink(); }, BLINK_WAIT_MS);
+    }, BLINK_MS);
+  }
+  function blink() { blinkDue = 0; document.documentElement.classList.toggle('rd-blink'); }
+
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
-  function paintTick() { if (flowMode === 'paint') flowTick(true); }
+  function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); }
   window.StdPipe = { dress: dress, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, flowMode: function () { return flowMode; },
-    _forcePaintLock: function () { flowMode = 'paint'; }, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+    _forcePaintLock: enterPaint, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();

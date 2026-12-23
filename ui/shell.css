@@ -3496,6 +3496,7 @@ select.num-input { width: auto; }
   flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   display: flex; flex-direction: column; gap: 6px; padding-right: 2px;
 }
+.instr-log.instr-fits { overflow: hidden; }   /* ui/app.js instrLogLayer: nothing to scroll, so no layer of its own */
 /* A frozen message. Quieter than the live one: it is history, and the eye should land on
    the newest bubble. Left rule instead of a full bubble outline — at 350px wide a boxed
    chat bubble spends most of its width on the box. */
