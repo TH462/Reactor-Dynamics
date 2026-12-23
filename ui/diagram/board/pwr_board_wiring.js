@@ -740,6 +740,96 @@
   function eccsOn(s) { return !!IN(s).hpi_active || CS(s).eccs_pumps_running === true; }
   /* #35: automatic SI held off after a reset until the reactor trip is reset (and SI not latched again) */
   function rearmBlocked(s) { return CS(s).si_rearm_blocked === true && CS(s).si_actuated !== true; }
+  /* ---- WHAT COLOUR A LIT BUTTON IS (owner, 2026-12-22: the colour says whether the setting fits the plant now) ----
+   * g green, as it should be · w white, off or isolated and right · y yellow, abnormal but not dangerous · r red, off when it
+   * should not be. No scenario exceptions: ECCS STOP is red in Three Mile Island too. ONE CELL = ONE ENTRY BELOW, edit here.
+   * byMode(hot, cooling, cold): hot = Modes 1-3, cooling = Mode 4, cold = Mode 5. A lit button not listed is green.
+   * buttonWarn (a caution the button already carried) is this same yellow and outranks the table. */
+  function byMode(hot, cooling, cold) { return function (c) { return c.hot ? hot : c.cold ? cold : cooling; }; }
+  var BUTTON_FIT = {
+    imrldz0wqds: function (c) { return c.siCalled ? 'r' : c.cold ? 'w' : 'y'; },                    // ECCS STOP
+    imrldymb837: function (c) { return c.siCalled ? 'g' : 'y'; },                                  // ECCS START
+    imrmssoa137: function (c) { return c.dry ? 'r' : 'w'; },                                     // AUX FEED STOP
+    imrsjy59pnu: byMode('r', 'y', 'w'),                                                            // COOLANT PUMP OFF
+    ims3xfeye1q: byMode('w', 'y', 'r'),                                                            // RHR ISOLATE
+    ims3wg27iif: function (c) { return c.hot && c.aboveRhr ? 'r' : 'g'; },                          // RHR ALIGN
+    imrprbi6ui1: 'y',                                                                              // CHARGING MANUAL
+    imrqn630s3b: function (c) { return c.pzrLow ? 'r' : c.cold ? 'w' : 'y'; },                      // CHARGING OFF
+    imrmtin8wm3: function (c) { return c.cold || c.siCalled || c.siHeld || c.pzrLow || c.ltdnCut ? 'w' : 'y'; },   // LETDOWN SHUT
+    imrsgjuh7l0: 'y',                                                                              // SG FEED MAN
+    imrsgjwq1q0: function (c) { return c.atPower ? 'r' : 'w'; },                                    // SG FEED OFF
+    imro900yzeq: 'y', imro901sddd: byMode('y', 'y', 'w'),                                          // SPRAY MANUAL, OFF
+    imro96ei9hd: 'y', imro96h8lip: byMode('y', 'y', 'w'),                                          // HEATER MANUAL, OFF
+    imrppquqg16: 'y', imrppqxggbj: byMode('y', 'y', 'w'),                                          // STEAM DUMP MAN, CLOSE
+    bdAdvMan: 'y', bdAdvClose: byMode('y', 'y', 'w'),                                              // ATMOS DUMP MAN, CLOSE
+    imro8lddxi: 'w', imro8len0oi: 'w',                                                             // TURBINE TRIP, UNLOAD
+    imrqp6avzkw: 'w',                                                                              // BORON STOP (no dose running)
+    imrpk8169ds: 'w', imrpk8grvcz: 'w', imrpk8kjsjs: 'w'                                           // ROD SPEED: a plain highlight
+  };
+  /* The conditions the table reads: instruments, control_state, alarms and trip blocks only (HR1). nextFit is pure: this
+   * snapshot and the conditions before it, which hold each reading's deadband so a colour cannot flicker at its threshold.
+   * band(name, value, on, off): true past `on`, false past `off`, in between it stays as it was. */
+  var FIT_F = function (f) { return (f - 32) * 5 / 9; };
+  var FIT_HOLD_S = 3;
+  /* The condenser interlock comes and goes near its setpoint: MEASURED after a load cut with 85 °F (29.4 °C) circulating
+   * water, STEAM DUMP AUTO changed colour 93 times in 1500 s. Yellow once it has been out this long without a break. */
+  var FIT_C9_HOLD_S = 20;
+  function nextFit(s, was) {
+    var i = (s && s.instruments) || {}, c = CS(s), P = RD.pwr2 && RD.pwr2.protection, R = RD.pwr2 && RD.pwr2.rhr;
+    var blocks = (s && s.rps_state && s.rps_state.trip_blocks) || {}, E = (P && P.ESFAS) || {}, psi = 145.03774;
+    function band(k, v, on, off) {
+      if (v == null || !isFinite(v)) return !!(was && was[k]);
+      var up = on > off;
+      if (up ? v >= on : v <= on) return true;
+      if (up ? v <= off : v >= off) return false;
+      return was && was[k] != null ? was[k] : (up ? v >= (on + off) / 2 : v <= (on + off) / 2);
+    }
+    var o = {};
+    o.hot = band('hot', i.tavg, FIT_F(350), FIT_F(345));          // Mode 3 at 350 F (176.7 C), 5 F deadband
+    o.cold = !o.hot && band('cold', i.tavg, FIT_F(200), FIT_F(205));   // Mode 5 at 200 F (93.3 C)
+    o.atPower = i.rps_scrammed !== true && band('atPower', i.power_range, 5, 3);   // Mode 1 above 5 %
+    /* safety injection called for: its latch, or a reading past its actuation setpoint with that signal not blocked. The
+     * latch alone is not enough: STOP resets it, so with pressure still low the call would vanish on the press. */
+    o.loPress = band('loPress', i.primary_pressure, (E.si_lo_pzr_press_psia || 1715) / psi, ((E.si_lo_pzr_press_psia || 1715) + 50) / psi);
+    o.loSteam = band('loSteam', i.steam_pressure, (E.si_lo_steam_press_psia || 327.7) / psi, ((E.si_lo_steam_press_psia || 327.7) + 20) / psi);
+    o.siCalled = c.si_actuated === true || alarmIn(s, 'ctmt_press_hi') || (!blocks.si_trip && !o.cold && (o.loPress || o.loSteam));
+    o.siHeld = c.si_rearm_blocked === true;
+    /* aux feed needed and not there: hot, no feedwater of either kind flowing (fw_flow is main + aux), and the level under the
+     * 28 to 38 % band aux feed holds. It must stand FIT_HOLD_S of plant time, or the automatic start would flash it. */
+    o.noFeed = band('noFeed', i.fw_flow, 0.002, 0.004);
+    o.sgLow = band('sgLow', i.sg_level, 28, 31);
+    var now = s && s.metadata ? s.metadata.sim_time : null, need = o.hot && o.noFeed && o.sgLow;
+    o.drySince = !need ? null : !was || now == null ? -1e9 : was.drySince != null ? was.drySince : now;   // no history: it was standing
+    o.dry = need && (now == null || now - o.drySince >= FIT_HOLD_S);
+    var out = c.steam_dump_c9 === false;
+    o.c9Since = !out ? null : !was || now == null ? -1e9 : was.c9Since != null ? was.c9Since : now;   // as drySince
+    o.c9Lost = out && (now == null || now - o.c9Since >= FIT_C9_HOLD_S);
+    /* and the mode term stands FIT_HOLD_S: a load cut arms the dump 1.5 s before its valves open (MEASURED), a flash of yellow */
+    var off = c.steam_dump_off_normal === true && !i.turbine_tripped;
+    o.offSince = !off ? null : !was || now == null ? -1e9 : was.offSince != null ? was.offSince : now;
+    o.dumpOff = off && (now == null || now - o.offSince >= FIT_HOLD_S);
+    var rp = ((R && R.RHR && R.RHR.permissive_open_psig) || 425) + 14.7;
+    o.aboveRhr = band('aboveRhr', i.primary_pressure, (rp + 10) / psi, rp / psi);
+    /* the low alarms, held 4 points past their setpoints (20 below program; 17 %): the alarm alone came, went and came again
+     * inside 4 s on a falling level, and CHARGING OFF went red, yellow, red with it (MEASURED; the reading's noise is 2.4 points) */
+    o.lvlDev = band('lvlDev', i.pzr_level_dev, -20, -16);
+    o.lvlLow = band('lvlLow', i.pzr_level, 17, 21);
+    o.pzrLow = o.lvlDev || o.lvlLow || alarmIn(s, 'pzr_level_low') || alarmIn(s, 'pzr_level_cutoff') || alarmIn(s, 'pzr_level_lolo');
+    o.ltdnCut = c.letdown_isolated === true;
+    return o;
+  }
+  var _fit = { snap: null, t: null, out: null };
+  function fitConditions(s) {
+    if (_fit.snap === s && _fit.out) return _fit.out;
+    var t = s && s.metadata ? s.metadata.sim_time : null;
+    _fit.out = nextFit(s, _fit.t != null && t != null && t >= _fit.t ? _fit.out : null);   // a rewind or a new plant starts afresh
+    _fit.t = t; _fit.snap = s;
+    return _fit.out;
+  }
+  function dumpAutoWrong(s) {
+    var f = fitConditions(s);
+    return f.c9Lost || f.dumpOff;
+  }
   var BUTTONS = {
     // --- HPI / ECCS ---
     // AUTO/ON/OFF is a mutually-exclusive triad: AUTO lights
@@ -828,8 +918,9 @@
      * (they were the same plant); the old CLOSE button is SHUT and the old A+B 7 % button is OPEN,
      * relabelled in DOC_PATCHES. */
     imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); },
-                   active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === false; },
-                   warn: function (s) { return ltdnIsolated(s); } },
+                   /* also when the low-level cut shut it: SHUT is where the valves are, and white says that is right (BUTTON_FIT);
+                    * the card's word says ISOLATED */
+                   active: function (s) { return ltdnIsolated(s) || CS(s).letdown_open === false; } },
     imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === true; } },
     // --- Boron control STOP (row 3, 2026-12-14): the ON button is in DOC_REMOVE — the target box's
     // Enter starts the dose (set_auto_setpoint engage:true). STOP disengages the channel and stops it.
@@ -885,13 +976,13 @@
     imrpnyaxsb3: { press: function () { toggleLatchRod('shutdown_rods', 1); }, warn: function () { return latchActive('shutdown_rods', 1); } },
     imrpnyf37ju: { press: function () { toggleLatchRod('shutdown_rods', -1); }, warn: function () { return latchActive('shutdown_rods', -1); } },
     // --- Steam dump: AUTO / OPEN / CLOSE ---
-    /* AMBER WHEN OFF-NORMAL (OWNER RULING 2026-12-14, row 2): green in the mode the turbine calls for,
-     * amber in the turbine-trip controller, in steam-pressure mode with the turbine on line, or with
-     * C-7 armed (`steam_dump_off_normal`, pwr2_shell). Pressing it returns it to normal. The retired
-     * engine publishes no such field and keeps the green lamp. */
+    /* YELLOW WHEN AUTO IS SET WRONG OR CANNOT WORK. After a trip the turbine-trip controller holds temperature by itself, which
+     * is its job: green (2026-12-22, coordinator's decision put to the owner; it was yellow under OWNER RULING 2026-12-14, row 2).
+     * Yellow: the condenser is lost (C-9), so the dump cannot open; or, turbine on line, steam-pressure mode or a C-7 arm left
+     * standing with the dump shut (`steam_dump_off_normal`, pwr2_shell), which a press of AUTO puts right. */
     imrppqg6mcc: { press: function () { cmd({ action: 'set_steam_dump', mode: 'auto' }); },
-                   active: function (s) { return !!CS(s).steam_dump_auto && CS(s).steam_dump_off_normal !== true; },
-                   warn: function (s) { return CS(s).steam_dump_auto === true && CS(s).steam_dump_off_normal === true; } },
+                   active: function (s) { return !!CS(s).steam_dump_auto && !dumpAutoWrong(s); },
+                   warn: function (s) { return CS(s).steam_dump_auto === true && dumpAutoWrong(s); } },
     /* MAN (was OPEN, the #570 button that could only throw — OWNER, 2026-12-09: "Can we make the
      * steam dump Manual button work?"). Sends the PRESENT valve position as the manual demand, so
      * the transfer is bumpless; the DUMP SETPOINT box then takes the position (numPct). The
@@ -1061,7 +1152,7 @@
   var EXTRA_ITEMS = [
     /* RATE (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other elements down.";
      * "Do we need Rpm?  We could drop it") — the row under LOAD on the TURBINE-GENERATOR card; the buttons, OUTPUT
-     * and GOVERNOR move down one row (RATE_ROW_TOPS) into the room the TURBINE rpm row left (DOC_REMOVE). Same box as LOAD. */
+     * and GOVERNOR move down one row (CARD_LAYOUT) into the room the TURBINE rpm row left (DOC_REMOVE). Same box as LOAD. */
     { id: 'bdLoadRateLbl', kind: 'text', name: '', left: 1465, top: 249, text: 'RATE', fontSize: 14, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdLoadRate', kind: 'number', name: 'Load rate input  ·  sim: set_load_rate mwe_per_min ⇄ cs.load_rate_mwe_min',
       left: 1522, top: 244, label: '', width: 123, value: 5, step: 1, digits: 0, editable: true, color: '#4fe3ff', fontSize: 14, unit: 'MW/min' },
@@ -1202,13 +1293,12 @@
      * into containment raises it, a leak into the steam generator does not — was off the board. One number,
      * beside the relief tank the PORV discharges into, reading the INSTRUMENT `containment_pressure` (HR1) as
      * gauge, the chart's own convention (app.js physPg: psig to 0.1, kPa g in SI).
-     * MOVED (owner 2026-12-15, note 5: "move it to the blank area under SHUTDOWN ROD POSITION. its less crowded
-     * here"): the open space under the NUC INSTR card's SHUTDOWN ROD POSITION box (660-780 x 340-410), between the
-     * vessel's rod housings and the surge line (x 768). Caption spelled out, the steps' own word (note 4). Widest
-     * value "-14.7"/"275.4 psig" (instrument range 0-2 MPa abs), right edge 748 keeps it clear of the surge line. */
-    { id: 'bdCtmtLbl', kind: 'text', name: '', left: 663, top: 417, text: 'CONTAINMENT', fontSize: 10, color: '#9fb3c4', weight: 600, mono: true },
+     * ITS OWN CARD (owner, 2026-12-22: "You could carve out the corner under charging and letdown for containment and put
+     * dREF about where containment is"), in a notch cut from the RHR / ECCS / CHARGING / LETDOWN card (CARD_LAYOUT `notch`). */
+    { id: 'bdCtmtCard', kind: 'box', name: 'Containment card', left: 1263, top: 731, width: 177, height: 54, title: 'CONTAINMENT' },
+    { id: 'bdCtmtLbl', kind: 'text', name: '', left: 1273, top: 759, text: 'PRESSURE', fontSize: 13, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdCtmtPress', kind: 'value', name: 'CONTAINMENT PRESSURE  ·  sim: in.containment_pressure MPa abs → psig',
-      left: 748, top: 433, value: '0.0', unit: 'psig', color: '#5aad7c', fontSize: 12 },
+      left: 1430, top: 758, value: '0.0', unit: 'psig', color: '#5aad7c', fontSize: 15, rAnchor: true },
     /* SG PRESSURE INSIDE THE STEAM GENERATOR, under the temperature (owner, 2026-12-22: "Add a SG presure indication inside
      * the SG under the temp."). A second drawing of SG PRESS on the steam dump card, which stays: the walkthroughs name it.
      * Both sit in the steam dome, between the steam nozzle and the narrow-range 100 tick, above the bubbles. */
@@ -1317,20 +1407,15 @@
     // different things — OTΔT is DNB, OPΔT is linear heat rate — and which one is closing is
     // the diagnosis. Corner idiom and geometry copied from bdRodStatus/bdFeedStatus: rAnchor,
     // so `left` is the RIGHT edge, card right minus 5; `top` is card top plus 13.
-    /* Tavg AGAINST ITS PROGRAM — the ROD CONTROL card's top-right corner (#818). The manual has
-     * always told the player to "note Tavg against T-ref on the rod-control card" (03 §17.2) and
-     * there was no T-ref on the board at all: after a 100 -> 80 MWe cut Tavg sat 10.4 degF above
-     * program with nothing to say so. ONE signed number — the deviation the rod controller acts
-     * on — not two temperatures: Tavg already has its tile, and a second copy of it would be
-     * duplicate authority (Q4). The corner is the one the #306 status word vacated ("The corner
-     * is free", the removal note above); same rAnchor idiom as bdDtMargin: card right 525 - 5,
-     * card top 190 + 10. Reads `instruments.tavg_tref_dev` (indicated Tavg minus the plant's
-     * Tavg program, HR1). */
+    /* Tavg AGAINST ITS PROGRAM (#818), right of the rod drives and above the loop temperatures, caption over value (owner,
+     * 2026-12-22, the ruling at bdCtmtCard; it stood on the ROD CONTROL card, where it fit rather than where it belonged). ONE
+     * signed number, the error a rod controller would act on: Tavg already has its tile (Q4). Reads `instruments.tavg_tref_dev`
+     * (indicated Tavg minus the plant's program, HR1). LEFT-anchored: an alarm's HI/LO tag widens it to the right, into the
+     * open band before the spray line (x 774); the widest, "LO -120.0 °F", is measured in verify_button_paint. */
+    { id: 'bdTrefLbl', kind: 'text', name: '', left: 675, top: 420, text: 'ΔREF', fontSize: 13, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdTrefDev', kind: 'value',
       name: 'Tavg minus Tref — indicated average temperature against its program  ·  sim: in.tavg_tref_dev, °C in',
-      /* top 213, not 200 (2026-12-18, critic round 3): an alarm's HI/LO tag widens the reading leftward, and at the
-       * title-band 200 it ran 10-14 px over the "L" of ROD CONTROL; 213 puts it under the title (verify_readout_alarm §7). */
-      left: 520, top: 213, value: '—', unit: '°F', color: '#9fb3c4', fontSize: 11, rAnchor: true },
+      left: 675, top: 437, value: '—', unit: '°F', color: '#9fb3c4', fontSize: 15 },
     { id: 'bdDtMargin', kind: 'value',
       name: 'Core ΔT margin to the nearer of the OTΔT / OPΔT trip lines  ·  sim: in.otdt_margin / in.opdt_margin, % of rated ΔT',
       // top 234, NOT the 243 copied from bdRodStatus. MEASURED: at 243 the rendered box runs a
@@ -1379,7 +1464,7 @@
      * `bdSealInjectionLabel` is the caption; the value is right-anchored on the card's inner edge. */
     { id: 'bdSealInjectionLabel', kind: 'text',
       name: 'RCP seal injection caption',
-      left: 1252 /* 1255: 1.5 px from its value (layout pass 2026-12-22) */, top: 759, text: 'SEAL INJ', color: '#6b8598', fontSize: 8, weight: 600, mono: true },
+      left: 1252 /* 1255: 1.5 px from its value (layout pass 2026-12-22) */, top: 759, text: 'SEAL INJ', color: '#9fb3c4', fontSize: 8, weight: 600, mono: true },
     { id: 'bdSealInjection', kind: 'value',
       name: 'RCP seal injection, delivered  \u00b7  sim: instruments.seal_injection_flow',
       left: 1335, top: 755, value: '\u2014', unit: 'gpm', color: '#5aad7c', fontSize: 12, rAnchor: true },
@@ -1628,7 +1713,7 @@
     bdCtmtPress: function (s) {
       var p = IN(s).containment_pressure; if (p == null || !isFinite(p)) return null;
       var g = p - 0.101325; if (Math.abs(g) < 0.0005) g = 0;
-      return U() === 'SI' ? { text: (g * 1000).toFixed(0), unit: 'kPa g' } : { text: (g * 145.038).toFixed(1), unit: 'psig' };
+      return U() === 'SI' ? { text: (g * 1000).toFixed(0), unit: 'kPa g' } : { text: (g * 145.038).toFixed(Math.abs(g * 145.038) < 99.95 ? 1 : 0), unit: 'psig' }   /* three figures: the widest fits beside its caption with its HI tag */;
     },
     ims2jf7fv7m: function (s) {   // OPEN reads yellow (#825, owner 2026-11-03), CLOSED keeps the authored green
       var t = String(IN(s).porv_indicator || 'closed').toUpperCase();
@@ -1824,18 +1909,18 @@
     bdLetdownStatus: function (s) { return letdownStatus(s); },                                        // letdown status word (#624 item 24)
     bdTrefDev: function (s) {                                                                          // Tavg - Tref (#818)
       var v = IN(s).tavg_tref_dev;
-      if (v == null || !isFinite(v)) return { text: 'ΔREF —', unit: '' };
+      if (v == null || !isFinite(v)) return { text: '—', unit: '' };
       /* ONE DECIMAL, not the tempd family's whole degrees (#818 review): the amber band starts at
        * 0.8 degC = 1.44 degF, so "+1" could sit either side of it. */
       var fm = fam('tempd'), d = fm ? fmtNum(fm.to(v), 1) : null;
-      if (d == null) return { text: 'ΔREF —', unit: '' };
+      if (d == null) return { text: '—', unit: '' };
       var sgn = (+d > 0) ? '+' : '';
       if (+d === 0) d = '0.0';   /* never '-0.0' — the paired-string trap (#436) */
       /* amber outside the rod controller's own lockup band (the board's Tavg-band constant) */
       var band = (_CTL.TAVG_DEADBAND_C || 0.8);
       /* no Tavg program below Mode 3 (#923): a cold plant 108 degF under the no-load Tref is the lineup */
-      if (coldModes(s)) return { text: 'ΔREF ' + sgn + d, unit: uStr('tempd', 'F'), color: '#9fb3c4' };
-      return { text: 'ΔREF ' + sgn + d, unit: uStr('tempd', 'F'), color: hyst('tref', Math.abs(v), band, band * 0.8) ? BD_WARN : '#9fb3c4' };
+      if (coldModes(s)) return { text: sgn + d, unit: uStr('tempd', 'F'), color: '#9fb3c4' };
+      return { text: sgn + d, unit: uStr('tempd', 'F'), color: hyst('tref', Math.abs(v), band, band * 0.8) ? BD_WARN : '#9fb3c4' };
     },
     bdDtMargin: function (s) { return dtMargin(s); },                                                  // core ΔT margin, OTΔT/OPΔT (#311)
     imrppyp0wfo: function (s) { return accN2Press(s); },   // accumulator N2 cover-gas pressure
@@ -4340,14 +4425,14 @@
     pressurizer: [
       'pressurizer', 'porv', 'imrppb3kuav' /* PORV block */, 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
       'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
-      'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
+      'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdCtmtCard', 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
       'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
       'ims2kt7fu64' /* surge line */, 'ims3yt5oyp8' /* spray take-off */,
       'ims1518jad4' /* PRESSURIZER card: spray, heaters, pressure SP */,
       'ims2immsvn6' /* Plant Pressure */, 'ims2immon9z' /* Pressurizer Level */,
     ],
     rods: [
-      'ims14ylw4az' /* REACTOR/ROD CONTROL card: SCRAM, banks, rod speed, trip blocks */, 'bdTrefDev' /* its Tavg-Tref corner readout (#818) */,
+      'ims14ylw4az' /* REACTOR/ROD CONTROL card: SCRAM, banks, rod speed, trip blocks */, 'bdTrefLbl', 'bdTrefDev' /* Tavg against its program, above the loop temperatures (#818) */,
       'ims2hvqbvee', 'imrpk4pjcpd', 'ims15i4eyhf', 'ims2hnpzc1t' /* control rod position */,
       'ims2hvv0wgo', 'imrpnzfsfcx', 'ims15i60dd8', 'ims2hnyt0jk' /* shutdown rod position */,
     ],
@@ -4375,7 +4460,7 @@
     cvcs: [
       'imrqp87ueqb' /* charging pump */, 'ims3x01kvp4', 'ims2k1rhzh3', 'ims2k3q7ehq' /* charging / letdown tees */,
       'imrmsjta95r' /* CVCS flow readouts */, 'imsgti1p0rm', 'imsgti0gnpf', 'ims3wy5oym4',
-      'imrmslginf9' /* CHARGING card */, 'imrmslvu2c0' /* LETDOWN card */, 'imrmtlyf64y' /* BORON card */, 'ims2jva1ff5', 'bdLetdownStatus', 'bdSealInjection',
+      'imrmslginf9' /* CHARGING card */, 'imrmslvu2c0' /* LETDOWN card */, 'imrmtlyf64y' /* BORON card */, 'ims2jva1ff5', 'bdLetdownStatus', 'imrpq48hn3t' /* the charging demand box, under ECCS since 2026-12-22 */, 'bdSealInjection',
       'ims2immon9z' /* Pressurizer Level */,
     ],
     eccs: [
@@ -4432,7 +4517,7 @@
     // tile. (Highlighting an indication is checklist hover-glow only; campaign beats
     // highlight controls, so run_campaign never names these.)
     'Tavg': 'ims2immk7ks', 'Plant Pressure': 'ims2immsvn6', 'SG Level': 'ims2imn1nny',
-    'ΔREF': 'bdTrefDev',   /* the ROD CONTROL card's Tavg-minus-program readout: raise power grades its band (2026-12-14-develop-l) */
+    'ΔREF': 'bdTrefDev',   /* the Tavg-minus-program readout beside the rod drives: raise power grades its band (2026-12-14-develop-l) */
     /* THE OTHER TWO TILES IN THE SAME STRIP (#670 operator pass 2, S-3). The vital-parameter
      * strip has six tiles and this map named four of them, so a step that says "verify
      * PRESSURIZER LEVEL" or "verify SUBCOOLING MARGIN" had no label to point at — and the
@@ -4959,7 +5044,7 @@
     imrr1hecwq7: 1,    // STEAM tile temperature
     /* THE TURBINE RPM ROW (OWNER, 2026-12-18: "Do we need Rpm?  We could drop it", on the RATE box taking the
      * card's last row — "Where you proposed we put the rate limit is where the turbine rpm is."). Its label and
-     * value leave the TURBINE-GENERATOR card; the rows below LOAD move down into the room (RATE_ROW_TOPS). The
+     * value leave the TURBINE-GENERATOR card; the rows below LOAD move down into the room (CARD_LAYOUT). The
      * speed stays on the strip chart ('rpm') and in the side-panel readouts. */
     imrppgddg4e: 1,    // "Turbine" rpm caption
     imrppee04aj: 1,    // turbine rpm value
@@ -5114,10 +5199,10 @@
       // LETDOWN OPEN / SHUT (row 4, 2026-12-14): the old A+B 7 % button is OPEN and the old CLOSE
       // is SHUT, on the CHARGING card's first two rows (632 / 658, 24 px) so the pair lines up
       // with its neighbour. SHUT keeps CLOSE's amber; the lamp logic is in CONTROLS.
-      imrmtimyxef: { props: { label: 'OPEN', top: 632, height: 24, name: 'Letdown OPEN  ·  sim: set_letdown open:true' } },
-      imrmtin8wm3: { props: { label: 'SHUT', top: 658, height: 24, name: 'Letdown SHUT  ·  sim: set_letdown open:false' } },
+      imrmtimyxef: { props: { label: 'OPEN', name: 'Letdown OPEN  ·  sim: set_letdown open:true' } },
+      imrmtin8wm3: { props: { label: 'SHUT', name: 'Letdown SHUT  ·  sim: set_letdown open:false' } },
       // BORON STOP (row 3): the old OFF button, relabelled, up into the removed ON's slot.
-      imrqp6avzkw: { props: { label: 'STOP', top: 460, name: 'Boron STOP  ·  sim: set_auto_channel boron_conc engaged:false' } },
+      imrqp6avzkw: { props: { label: 'STOP', name: 'Boron STOP  ·  sim: set_auto_channel boron_conc engaged:false' } },
       // BORON target box caption (#825, owner 2026-11-03: "I could not see the 0-2500 ppm at all. This is there so people know the
       // bounds of the values."). MEASURED: it was drawn, unoccluded, but at 12 px x 0.605 board scale = 7 px of #6b8598 slate on near-black
       // (1366x768) -- the same size and tone as the card titles, which read as chrome. Now 14 px, the BORON STATUS caption's #9fb3c4, bold.
@@ -5149,8 +5234,6 @@
       // vacated (#453) — authored 665/695 under AUTO at 635. The card is 175 tall from
       // top 605; with AUTO gone, leaving them where they were would put a 30 px hole under
       // the card title. 30 is the authored button pitch, so the spacing is unchanged.
-      ims3wg27iif: { props: { top: 635 } },
-      ims3xfeye1q: { props: { top: 665 } },
       /* TWO CAPTIONS AT ZERO SPARE ON THE PLATFORM THAT GATES (#713 pass 3, same CI-red as
        * the alarm panel). `verify_board_scroll`'s caption sweep checks each `.bd-text` tile's
        * shrink-to-fit width against its enclosing card's right edge with a 1px tolerance —
@@ -5173,7 +5256,6 @@
        * CI's DejaVu: at the authored 15 px, right edge 1642, STM PRESS overprinted the STEAM DUMP
        * title by 4.3 px (8.6 px in DejaVu). Smaller, and right-anchored 5 px nearer the card
        * edge (1652), it clears in both — the gap is board_check's "status word clears" line. */
-      imrppq5r7kw: { props: { fontSize: 13, left: 1647 } },
       /* OPEN -> MAN (2026-12-09): the #570 dead button is the manual position station now. */
       imrppquqg16: { props: { label: 'MAN', color: '#5aad7c' /* the SG FEED MAN lamp's green */, name: 'steam dump manual button  ·  sim: set_steam_dump mode:manual pct' } },
       /* PORV TAILPIPE TEMPERATURE GETS ITS ENGRAVING (#673). The tile rendered a bare number
@@ -5231,8 +5313,7 @@
        * y 785 (this item's own outer panel), and the stage scale is derived from that box — so
        * growing the card downward shrinks EVERY tile on the board. That is not hypothetical: it
        * is exactly the regression DOC_REMOVE's `imrzmlyafa3` entry above was written to undo. */
-      ims3xtrobbq: { props: { text: 'HX SPLIT', fontSize: 13 } },
-      ims3v42jghn: { props: { top: 753 } },   // under its WATER TEMP label (bdWaterTempLbl, owner 2026-12-22)
+      ims3xtrobbq: { props: { text: 'HX SPLIT' } },
       /* THE ECCS INDICATION CARD'S THREE ROWS MOVE UP SO THE MODE WORD GETS ITS OWN LINE
        * *(#630, owner: "ECCS STANDBY text sits on top of MODE text. Shift the elements in this
        * card up so that the mode indication can sit below MODE.")*.
@@ -5274,12 +5355,7 @@
        * has never shared a glyph. Arithmetic off the rendered rect of the old "FLOW" (42.3 for
        * four characters, padding included) predicted 84.6 and a label flush on the border;
        * that prediction was wrong by 8 px, in the direction that would have shipped. */
-      ims3w19984s: { props: { top: 672, text: 'INJ FLOW' } },   // INJ FLOW label (was 675 / 'FLOW')
-      ims3w1cb6jc: { props: { top: 687, left: 815 } },   // FLOW  value   (was 690); left 805 -> 815, onto DISCG's column (layout pass 2026-12-22)
-      ims3w1hf6n:  { props: { top: 710 } },   // DISCG label   (was 715)
-      ims3w1lj7n6: { props: { top: 725 } },   // DISCG value   (was 730)
-      ims3w5t6q2u: { props: { top: 748 } },   // MODE  label   (was 755)
-      ims3w61jjbi: { props: { top: 763 } },   // MODE  value   (was 755 — the collision)
+      ims3w19984s: { props: { text: 'INJ FLOW' } },   // INJ FLOW label (was 675 / 'FLOW')
       // SG FEED rate box: 1740 → 1750, the other half of the RESTORE widening (#357). With
       // RESTORE at 68 wide it ends at 1738, so the old 1740 left a 2 px gap; 1750 restores a
       // 12 px one, comparable to the 10 px between AUTO/MAN/OFF in the row above. It also
@@ -5331,8 +5407,6 @@
        *
        * STOP and AUTO shift one slot left into the removed START's place (authored 1460 / 1525
        * / 1590, a 65 px pitch), so the card does not carry a hole where a button was. */
-      imrmssoa137: { props: { left: 1460 } },
-      imrmssr9ihq: { props: { left: 1525 } },
       /* THE SG FEED RATE INPUT, CENTRED IN ITS SLOT *(OWNER, 2026-09-14, #755 item 9: "Shift the
        * SG FEED RESTORE button down slightly so it fits nicely. also shift the gpm input down a
        * little.")*.
@@ -5346,7 +5420,6 @@
        * number box is 30 px tall, so there are 5 px of slack. 562 splits it 2/3 and lands this
        * box's centre on 577 — the same centre as RESTORE at its new 565 (see the EXTRA_ITEMS
        * entry, which must move WITH this one; the note there has the pairing). */
-      imro8xhy2me: { props: { top: 562 } },
       imrppvnburd: { props: { text: 'LOAD' } },
       /* "STEAM PRESS" -> "SG PRESS" (2026-12-18): the caption over the SG pressure reading (imrr1gwi93j) now
        * matches the SG PRESS HI annunciator that watches it, so the tile and the reading it cues share a name. */
@@ -5357,7 +5430,6 @@
        * 443 -> 447 (2026-12-18, CI run 50420578517): CI's Linux font stack draws the reading taller, and the box
        * bottom crossed the line by 1.8 screen px at 1600x1000 (375.2 vs 373.4) where the Mac cleared it. Windows
        * fonts resemble CI's more than the Mac's, so the clearance is for the players, not the gate. */
-      ims31tq7mgc: { props: { top: 447 } },
       /* condenser vacuum on the condenser, 310 -> 318 (critic round 3): its HI/LO tag widened it under the STEAM DUMP %
        * readout above-left (imsgunuyvon), 2-5 px into it at all three test viewports. */
       /* 318 -> 300 and 20 px right, 1305 -> 1325 (layout pass 2026-12-22): at 318 the digits sat across the shell's top edge (text 320-338,
@@ -5391,13 +5463,12 @@
       /* top 388, NOT the authored 387: TRIP BLOCKS beside it is patched to 388, and the rod
        * card's own selfTest requires the bottom row to be LEVEL. Taking ROD AUTO's slot
        * means taking the row it was levelled into. */
-      bdOneOverM: { props: { left: 340, top: 388, width: 80, height: 30 } },
       /* ACCUMULATOR N2 PRESSURE UNIT (#818). The authored tile said `psig` over
        * dP(accumulator_pressure_mpa) = 4.585 MPa, which is ABSOLUTE (pwr2 carries absolute
        * pressures throughout) — a 14.7 psi mislabel. `psi` is this board's convention for an
        * absolute pressure on every other tile, and the manual calls the same figure "665 psia
        * (4.58 MPa) cover gas" (04). Unit only; the number is unchanged. */
-      imrppyp0wfo: { props: { left: 605 /* 620, with the card's left edge (layout pass 2026-12-22) */, unit: 'psi',
+      imrppyp0wfo: { props: { unit: 'psi',
         name: 'accumulator panel n2 pressure indication  ·  sim: true_state.accumulator_pressure_mpa →psi (absolute, the board convention)' } },
       /* THE NIS CARD RE-LAID OUT WITHOUT ITS TWO BUTTONS (#598 items 7/9/10; owner, 2026-09-05:
        * "adjust the indications in the NUC INSTR card to get rid of the gap where the 1/m plot
@@ -5429,30 +5500,11 @@
        * Patched here, not in the builder, because pwr_board_data.js is REGENERATED. The rhythm
        * is pinned by the `NIS card rows` selfTest check, which reads these same items. */
       // row 1 — 220..275
-      ims175ay22g: { props: { height: 55 } },
-      ims175yp3k8: { props: { height: 55 } },
-      imrsho1qu6t: { props: { text: 'Δ TEMP AVG', top: 225, left: 546, fontSize: 14 } },   // "d TEMP AVG" lost its Δ (#235)
+      imrsho1qu6t: { props: { text: 'Δ TEMP AVG' } },   // "d TEMP AVG" lost its Δ (#235)
       // fontSize 13 (#713 pass 3): measured `over === 1` under Linux DejaVu Sans, right at
       // the caption-sweep's 1px tolerance — see the note above the CONDENSATE/RCP FLOW pair.
-      imrshos9w20: { props: { top: 225, left: 662, fontSize: 13 } },   // STARTUP RATE
-      imro6qpci2d: { props: { top: 245, left: 615 } },
-      imro6qsncb9: { props: { top: 245, left: 772 } },   // 760 -> 772 (layout pass 2026-12-22): its HI tag crossed the tile's left edge at 1366x768 (tag 654.5, tile 660)
       // row 2 — 280..335
-      ims176nions: { props: { top: 280, height: 55 } },
-      ims176t4e8s: { props: { top: 280, height: 55 } },
-      imrshofh36b: { props: { top: 285, left: 537, fontSize: 13 } },   // SOURCE RANGE, #713 pass 3
-      imrshosegml: { props: { top: 285, left: 667 } },
-      imro6qutiht: { props: { top: 305 } },
-      imro6rctcgm: { props: { top: 305 } },
       // row 3 — 340..410
-      ims2hvqbvee: { props: { top: 340, height: 70 } },
-      ims2hvv0wgo: { props: { top: 340, height: 70 } },
-      ims15i4eyhf: { props: { top: 347, left: 542 } },
-      ims15i60dd8: { props: { top: 347, left: 662, fontSize: 13 } },   // SHUTDOWN ROD, #713 pass 3
-      ims2hnpzc1t: { props: { top: 362 } },
-      ims2hnyt0jk: { props: { top: 362, left: 680 } },
-      imrpk4pjcpd: { props: { top: 377 } },
-      imrpnzfsfcx: { props: { top: 377 } },
       // T-HOT / T-COLD readouts (owner 2026-12-15, note 8: "partially obscured by the reactor vessel. They just
       // need to be moved a few pixles"): right-anchored at 745 the 3-digit value's left edge sat 2 px under the
       // vessel's nozzle flange. +13 px clears it by 5 px under Verdana and keeps 8 px from the surge line (x 768). The range
@@ -5512,14 +5564,9 @@
       // the new bottom matches the neighbour and stays inside the panel. Nothing — item or
       // pipe — occupies 1345-1435 x 755-780. A patch, not a builder edit: pwr_board_data.js is
       // REGENERATED, so the same change made in the builder is lost at the next re-export.
-      imrmslvu2c0: { props: { height: 175 } },
       // CHARGING card: AUTO / MANUAL / OFF and the demand group lifted (632 / 658 / 684, 24 px tall,
       // 2 px apart; demand 635 -> 711) so the SEAL INJ readout has the bottom band at LETDOWN's
       // status baseline (755). Was 635 / 665 / 695 at 25 px, demand at 725.
-      imrmtg3r8ez: { props: { top: 632, height: 24 } },
-      imrprbi6ui1: { props: { top: 658, height: 24 } },
-      imrqn630s3b: { props: { top: 684, height: 24 } },
-      imrpq48hn3t: { props: { top: 711 } },
       // REACTOR/ROD CONTROL card title, shortened. A patch and not a builder edit for the
       // same reason as the SG FEED one above — pwr_board_data.js is REGENERATED.
       //
@@ -5567,24 +5614,13 @@
        * panels start at 275 (5 px under the row) and give up header slack (26 -> 20) and 3 px per button (30 -> 27, tops 297 / 329, so the panel title keeps clear of WITHDRAW).
        * INSERT still ends 356, so the speed row (362), the bottom row (388), the card bottom (425) and their 6/6/7 gaps
        * (the 2026-08-02 equal-spacing ask, pinned by pwr_board_selftest) are untouched. */
-      imrqr8ecji6: { props: { width: 116, top: 232, height: 40, fontSize: 15 } },   // 2026-12-19 CI 50530499141: 38 px / 16 px left the label's text box 0.6 px past the border at 1366x768 on CI's Linux font (Mac: 0.9-2.1 px inside)
+      imrqr8ecji6: { props: { fontSize: 15 } },   // 2026-12-19 CI 50530499141: 38 px / 16 px left the label's text box 0.6 px past the border at 1366x768 on CI's Linux font (Mac: 0.9-2.1 px inside)
       /* the SG PRESS reading nudged DOWN 2 px: its lit box touched the MAN / CLOSE buttons above it by 1.2 px (#964 critic) */
-      imrr1gwi93j: { props: { top: 422 } },
       imsgt8to27x: { props: { height: 40 } },   // the STEAM tile's box, one reading since its temperature left (DOC_REMOVE)
       turbineGenerator: { props: { top: 203 } },   // 205 -> 203: the steam inlet meets the main steam line (y 230), no jog (gauntlet review 2026-12-22)
       steamGenerator: { props: { readingPlate: true } },   // the backing for the two readings inside it
       imsgt98wjjc: { props: { left: 1088, top: 279 } },   // inside the SG, over bdSgPress (owner, 2026-12-22); 4 px further apart than first drawn: CI's Linux font is taller, and the lit PRESS box met this line by 1.8 screen px (run 51177428016)
-      imrpk3wvydp: { props: { top: 275, height: 85 } },
-      imrpny66npx: { props: { top: 275, height: 85 } },
-      imrpk6qzjq8: { props: { top: 297, height: 27 } },
-      imrpk79mwng: { props: { top: 329, height: 27 } },
-      imrpnyaxsb3: { props: { top: 297, height: 27 } },
-      imrpnyf37ju: { props: { top: 329, height: 27 } },
-      imrpk8169ds: { props: { top: 362 } },
-      imrpk8grvcz: { props: { top: 362 } },
-      imrpk8kjsjs: { props: { top: 362 } },
       // (ROD AUTO's `top: 388` rides on its colour entry above — same key, one object.)
-      imrsk4xz2dm: { props: { top: 388 } },
 
       // ---- 2026-08-03, owner's board walk-round: three geometry corrections -----------
       //
@@ -5675,38 +5711,212 @@
        * ACCUMULATORS: the title ended 0.6 px from its "100 %" (title 561-679.6, reading from 680.2). Title 13 -> 12 px like the other
        * cards; card 15 px wider to the LEFT (550 -> 535: the reactor vessel's and the NUC INSTR tiles' left edge, 10 px off the PZR card,
        * the same gap as to ECCS on its right). The pipe port keeps x 700 (off 150 -> 165); the pressure reading follows the edge. */
-      imrppx5n1ay: { props: { left: 535, width: 190, fontSize: 12 }, ports: { ptmrqtduj11d: { off: 165 } } },
+      imrppx5n1ay: { props: { }, ports: { ptmrqtduj11d: { off: 165 } } },
       /* AUX FEED WATER status word, off the title row (it sat 0.3 px from the title's last letter) into the empty third button slot,
        * level with STOP and AUTO. All four words are 7 letters (STANDBY / RUNNING / HOLDING / SECURED). */
-      ims3xw3vue6: { props: { top: 684 } },
-      imrmsu1bl4r: { props: { left: 1195 } },   // AFW DISCG value 1200 -> 1195: "psi" was 2 px off the card edge and 5 px right of FLOW's "GPM"
       ims31ngjkf8: { props: { left: 1034 } },   // STEAM flow 1030 -> 1034: "1000" began 1.7 px inside the box, left of its own STEAM caption
-      ims3xp168iy: { props: { left: 1537 } },   // COND VAC 1525 -> 1537, under its caption's right edge: the LO tag crossed the card edge at 1366x768
       ims5gprvl7n: { props: { left: 930 } },    // HTR PWR 925 -> 930: its "%" onto PZR SPRAY's and PZR TEMP's right edge
-      imsgti1p0rm: { props: { left: 905 } },    // CHARGING 895 -> 905: the HI tag crossed the box's left edge at 1366x768 (tag 834.4, box 835)
       reactorVessel: { props: { top: 374 } },   // 375 - 1: hot-out 536 and cold-in 576 each sat 1 px under their tees (535, 575)
       ims3vqox0fc: { ports: { ptms3x17rrim: { off: 52 } /* under the ECCS pump's shaft */, ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
     }
   };
-  /* THE RATE ROW'S ROOM (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other
-   * elements down."; "Do we need Rpm?  We could drop it"). RATE takes the row under LOAD; the button row and the two
-   * readouts move down one row each into the TURBINE rpm row's room (DOC_REMOVE), so the card keeps its 170 px and
-   * nothing below it moves. LOAD 215 -> 212 (label 220 -> 217), RATE 244 (EXTRA_ITEMS), buttons 255 -> 278, OUTPUT
-   * 285 -> 310, GOVERNOR 310 -> 335; the LOAD and RATE boxes 1522, 123 px wide (was LOAD 1535, 100),
-   * their labels at 1465 with OUTPUT's (was LOAD 1480). Absolute and
-   * idempotent, like DOC_PATCHES. */
-  var RATE_ROW_TOPS = { imro8rmka2y: 212, imrppvnburd: 217, imro8ktzs3u: 278, imro8lddxi: 278, imro8len0oi: 278,
-                        imrppilyy52: 310, imrppeh5hkb: 310, imrppim9gdg: 335, imrppej8ulo: 335 };
-  function shiftRightColumn(doc) {
-    (doc.items || []).forEach(function (it) {
-      var t = RATE_ROW_TOPS[it.id];
-      if (t == null) return;
-      it.top = t;
-      /* LOAD widens with RATE (same left edge and width) so "200 MW/min" fits: at 100 px the unit left room for one digit */
-      if (it.id === 'imro8rmka2y') { it.left = 1522; it.width = 123; }
-      if (it.id === 'imrppvnburd') it.left = 1465;   /* LOAD's label onto OUTPUT's and GOVERNOR's left edge, clear of the wider box */
-    });
-  }
+  /* WHERE EVERYTHING ON A CARD SITS (owner, 2026-12-22, the card mock-ups). ONE table, applied after DOC_PATCHES, and it
+   * WINS: a left / top / width / height / fontSize authored above for an id listed here is history. Absolute and idempotent.
+   * The cards keep their outer rectangles (the diagram's pipes end on them); inside, keys share one column grid, captions
+   * are 13 px, and readings are 15 px, right-aligned with the unit in a fixed slot so digits line up down a card.
+   *   card(x, y, w, h, loop)         loop P primary / S steam and feed / C cooling water: the tint (pwr_board.css .bd-loop-*);
+   *                                  notch [w, h] = its lower right corner cut away (pwr_board.js notchCard)
+   *   cell(x, y, w, h, loop)         a column or square inside a card: a rule, no box of its own
+   *   key(x, y, w, h, fontSize)      a button
+   *   cap(x, y, 'c')                 a caption; 'c' = x is its middle
+   *   read(x, y, anchor, fontSize)   a reading; anchor 'r' right edge, 'l' left edge, 'c' middle
+   *   box(x, y, w)                   a number box; labelAt = where its range line goes, from the box's corner
+   * BORON STATUS is on the BORON card and SEAL INJ on the flows card (owner 2026-12-22, the two approved moves). */
+  function mix(o, x) { for (var k in (x || {})) o[k] = x[k]; return o; }
+  function card(x, y, w, h, loop) { return { left: x, top: y, width: w, height: h, loop: loop, surface: 'card', fontSize: 12 }; }
+  function cell(x, y, w, h, loop) { return { left: x, top: y, width: w, height: h, loop: loop, surface: 'cell', fontSize: 12 }; }
+  function key(x, y, w, h, fs) { return mix({ left: x, top: y, width: w, height: h }, fs ? { fontSize: fs } : null); }
+  function scram(x, y, w, h) { return { left: x, top: y, width: w, height: h }; }
+  function cap(x, y, anchor) { return { left: x, top: y, fontSize: 13, cardCap: true, anchor: anchor || 'l' }; }
+  function read(x, y, anchor, fs, more) { return mix({ left: x, top: y - 2, fontSize: fs, unitSize: fs >= 17 ? 11 : 10, cardRead: true, anchor: anchor }, more); }
+  function box(x, y, w, more) { return mix({ left: x, top: y, width: w, fontSize: 14, unitSize: 11, boxH: 30 }, more); }
+  var CARD_LAYOUT = {
+    // ROD CONTROL
+    ims14ylw4az: card(330, 190, 195, 235, 'P'),
+    imrqr8ecji6: scram(340, 214, 108, 44),
+    bdRodMg: scram(453, 214, 62, 44),
+    imrpk3wvydp: cell(335, 267, 90, 84, 'P'),
+    imrpny66npx: cell(430, 267, 90, 84, 'P'),
+    imrpk6qzjq8: key(340, 289, 80, 28),
+    imrpk79mwng: key(340, 321, 80, 28),
+    imrpnyaxsb3: key(435, 289, 80, 28),
+    imrpnyf37ju: key(435, 321, 80, 28),
+    imrpk8169ds: key(340, 356, 55, 22),
+    imrpk8grvcz: key(400, 356, 55, 22),
+    imrpk8kjsjs: key(460, 356, 55, 22),
+    bdOneOverM: key(340, 385, 85, 33),
+    imrsk4xz2dm: key(430, 385, 85, 33),
+    bdTrefLbl: cap(672, 420),
+    bdTrefDev: read(672, 439, 'l', 14),
+    // BORON
+    imrmtlyf64y: card(330, 430, 195, 115, 'P'),
+    imrqp6avzkw: key(340, 456, 55, 28),
+    imrpq29jo7t: box(405, 455, 110, { labelAt: [110,-18,'r'] }),
+    ims2jv3wydh: cap(340, 495),
+    ims2jva1ff5: read(515, 494, 'r', 15, { unitSlot: 22 }),
+    ims3wxqn8e2: cap(340, 518),
+    ims3wy5oym4: read(515, 518, 'r', 12, { unitSize: 9 }),
+    // PRESSURIZER (PZR)
+    ims1518jad4: card(330, 550, 195, 235, 'P'),
+    imro8ymb0jw: cell(335, 575, 90, 170, 'P'),
+    imro94kec8b: cell(430, 575, 90, 170, 'P'),
+    imro8zestdm: key(340, 600, 80, 25),
+    imro900yzeq: key(340, 630, 80, 25),
+    imro901sddd: key(340, 660, 80, 25),
+    imro929i738: box(340, 706, 80, { labelAt: [80,-16,'r'], labelSize: 12 }),
+    imro969lnex: key(435, 600, 80, 25),
+    imro96ei9hd: key(435, 630, 80, 25),
+    imro96h8lip: key(435, 660, 80, 25),
+    imro96mj15p: box(435, 706, 80, { labelAt: [80,-16,'r'], labelSize: 12 }),
+    ims152h29ju: cap(340, 750),
+    imsgtgacdhu: cap(340, 765),
+    imrsg8b7b9o: box(415, 749, 100),
+    // NUC INSTR
+    ims175lciah: card(530, 190, 255, 225, 'P'),
+    bdDtMargin: read(775, 196, 'r', 12, { unitSize: 9 }),
+    ims175ay22g: cell(535, 220, 120, 55, 'P'),
+    ims175yp3k8: cell(660, 220, 120, 55, 'P'),
+    ims176nions: cell(535, 280, 120, 55, 'P'),
+    ims176t4e8s: cell(660, 280, 120, 55, 'P'),
+    ims2hvqbvee: cell(535, 340, 120, 70, 'P'),
+    ims2hvv0wgo: cell(660, 340, 120, 70, 'P'),
+    imrsho1qu6t: cap(595, 227, 'c'),
+    imro6qpci2d: read(595, 246, 'c', 17, { unitSize: 11 }),
+    imrshos9w20: cap(720, 227, 'c'),
+    imro6qsncb9: read(720, 246, 'c', 17, { unitSize: 11 }),
+    imrshofh36b: cap(595, 287, 'c'),
+    imro6qutiht: read(595, 306, 'c', 17, { unitSize: 11 }),
+    imrshosegml: cap(720, 287, 'c'),
+    imro6rctcgm: read(720, 306, 'c', 17, { unitSize: 11 }),
+    ims15i4eyhf: cap(595, 347, 'c'),
+    ims2hnpzc1t: cap(595, 362, 'c'),
+    imrpk4pjcpd: read(595, 383, 'c', 17, { unitSize: 11 }),
+    ims15i60dd8: cap(720, 347, 'c'),
+    ims2hnyt0jk: cap(720, 362, 'c'),
+    imrpnzfsfcx: read(720, 383, 'c', 17, { unitSize: 11 }),
+    // ACCUMULATORS
+    imrppx5n1ay: card(535, 735, 190, 50, 'P'),
+    imrpq0n2ujv: read(715, 741, 'r', 15, { unitSlot: 8 }),
+    imrppyp0wfo: read(546, 761, 'l', 15),
+    imrppztrng1: read(715, 761, 'r', 12, { unitSize: 9 }),
+    // ECCS
+    ims3vqox0fc: card(735, 655, 90, 130, 'P'),
+    ims3w19984s: cap(745, 678),
+    ims3w1cb6jc: read(815, 693, 'r', 15, { unitSlot: 20, unit: 'gpm' }),
+    ims3w1hf6n: cap(745, 713),
+    ims3w1lj7n6: read(815, 728, 'r', 15, { unitSlot: 20 }),
+    ims3w5t6q2u: cap(745, 748),
+    ims3w61jjbi: read(815, 763, 'r', 12, { unitSize: 9 }),
+    // imrmsjta95r
+    imrmsjta95r: card(835, 680, 205, 105, 'P'),
+    imsgti5l6ib: cap(847, 695),
+    imsgti1p0rm: read(1028, 694, 'r', 15, { unitSlot: 22 }),
+    imsgti5glbn: cap(847, 723),
+    imsgti0gnpf: read(1028, 722, 'r', 15, { unitSlot: 22 }),
+    bdSealInjectionLabel: cap(847, 751),
+    bdSealInjection: read(1028, 750, 'r', 15, { unitSlot: 22 }),
+    /* RHR / ECCS / CHARGING / LETDOWN, L-shaped: the corner under CHARGING and LETDOWN is CONTAINMENT's. The charging demand box
+     * stood in that corner (it shows in MANUAL only), so it takes COOLDOWN RATE's place under ECCS, and COOLDOWN RATE, an RHR
+     * reading, takes RHR's empty third row. */
+    ims3l6k3mb0: mix(card(1055, 600, 385, 185, 'P'), { notch: [186, 63] }),
+    bdCtmtCard: card(1263, 731, 177, 54, 'P'),
+    bdCtmtLbl: cap(1274, 762),
+    bdCtmtPress: read(1437, 762, 'r', 13, { unitSlot: 24 }),
+    ims3xf18pk8: cell(1060, 605, 90, 175, 'P'),
+    ims3wg27iif: key(1065, 632, 80, 25),
+    ims3xfeye1q: key(1065, 662, 80, 25),
+    ims3xtrobbq: cap(1065, 728),
+    ims3xu86zm5: box(1065, 744, 80),
+    imrzpfd4qox: cell(1155, 605, 90, 117, 'P'),
+    imrle1mc0lk: key(1160, 632, 80, 25),
+    imrldymb837: key(1160, 662, 80, 25),
+    imrldz0wqds: key(1160, 692, 80, 25),
+    bdRhrCooldownRate: { left: 1060, top: 689, width: 92, labelSize: 10, fontSize: 12, unitSize: 9, cardRead: true },
+    imrmslginf9: cell(1250, 605, 90, 117, 'P'),
+    imrmtg3r8ez: key(1255, 632, 80, 25),
+    imrprbi6ui1: key(1255, 662, 80, 25),
+    imrqn630s3b: key(1255, 692, 80, 25),
+    imrpq48hn3t: box(1160, 744, 80, { labelAt: [80,-15,'r'], labelSize: 10, fontSize: 13, unitSize: 9 }),
+    imrmslvu2c0: cell(1345, 605, 90, 117, 'P'),
+    imrmtimyxef: key(1350, 632, 80, 25),
+    imrmtin8wm3: key(1350, 662, 80, 25),
+    bdLetdownStatus: read(1430, 695, 'r', 12, { unitSize: 9 }),
+    // TURBINE-GENERATOR
+    imro8k5pzem: card(1455, 190, 195, 170, 'S'),
+    imrppvnburd: cap(1465, 221),
+    imro8rmka2y: box(1517, 214, 123),
+    bdLoadRateLbl: cap(1465, 253),
+    bdLoadRate: box(1517, 246, 123),
+    imro8ktzs3u: key(1465, 284, 55, 25),
+    imro8lddxi: key(1525, 284, 55, 25),
+    imro8len0oi: key(1585, 284, 55, 25, 11),
+    imrppilyy52: cap(1465, 317),
+    imrppeh5hkb: read(1640, 316, 'r', 15, { unitSlot: 26 }),
+    imrppim9gdg: cap(1465, 338),
+    imrppej8ulo: read(1640, 337, 'r', 15, { unitSlot: 26 }),
+    // STEAM DUMP
+    imrop5ouw7h: card(1455, 365, 195, 135, 'S'),
+    imrppq5r7kw: read(1640, 371, 'r', 12, { unitSize: 9 }),
+    imrppqg6mcc: key(1465, 392, 55, 25),
+    imrppquqg16: key(1525, 392, 55, 25),
+    imrppqxggbj: key(1585, 392, 55, 25),
+    ims3wu2kxnl: cap(1465, 425),
+    imrr1gwi93j: read(1640, 421, 'r', 15, { unitSlot: 26 }),
+    ims3wm9sud7: cap(1465, 462),
+    ims3wmlmmg0: cap(1465, 477),
+    ims31tq7mgc: box(1537, 463, 103, { labelAt: [103,-17,'r'], labelSize: 14 }),
+    // SG FEED
+    imrqxsodu5j: card(1455, 505, 195, 140, 'S'),
+    ims89lnqmip: read(1640, 511, 'r', 12, { unitSize: 9 }),
+    imrsgjmrjfg: key(1465, 532, 55, 25),
+    imrsgjuh7l0: key(1525, 532, 55, 25),
+    imrsgjwq1q0: key(1585, 532, 55, 25),
+    bdMfwRestore: key(1465, 565, 66, 26, 11),
+    imro8xhy2me: box(1537, 563, 103),
+    ims3wlt33dv: cap(1465, 601),
+    ims3wm0d0bu: read(1640, 600, 'r', 15, { unitSlot: 26 }),
+    ims3wv8ph9p: cap(1465, 622),
+    imrsgkz4lq0: read(1640, 621, 'r', 15, { unitSlot: 26 }),
+    // AUX FEED WATER
+    imrmssto6d: card(1455, 650, 195, 60, 'S'),
+    imrmssoa137: key(1465, 677, 55, 25),
+    imrmssr9ihq: key(1525, 677, 55, 25, 12),
+    ims3xw3vue6: read(1640, 681, 'r', 12, { unitSize: 9 }),
+    // CONDENSER COOLING
+    ims3v3lpw5v: card(1455, 715, 195, 70, 'C'),
+    ims3xoryten: cap(1465, 737),
+    ims3xp168iy: read(1463, 757, 'l', 15),
+    bdWaterTempLbl: cap(1550, 737),
+    ims3v42jghn: box(1550, 753, 90, { boxH: 28 }),
+    // ATMOS DUMP
+    imsgt1ebv1d: card(1346, 434, 100, 155, 'S'),
+    bdAdvAuto: key(1352, 458, 41, 22),
+    bdAdvClose: key(1396, 458, 44, 22),
+    bdAdvSp: box(1352, 503, 88, { labelAt: [0,-18,'cap'] }),
+    bdAdvMan: key(1352, 543, 36, 22),
+    bdAdvPct: read(1441, 545, 'r', 15, { unitSlot: 8 }),
+    // AFW
+    ims2k81zwi8: card(1120, 485, 80, 105, 'S'),
+    imrmsti6p7h: cap(1130, 511),
+    imrmstovyli: read(1194, 526, 'r', 15, { unitSlot: 18, unit: 'gpm' }),
+    imrmstve93r: cap(1130, 548),
+    imrmsu1bl4r: read(1194, 563, 'r', 15, { unitSlot: 18 }),
+    // on the diagram, not re-laid out: the tint only
+    imsgt7mfbq1: { loop: 'P', surface: 'card' }, imrsjyqoq6t: { loop: 'P', surface: 'card' },
+    imrqrnclhn: { loop: 'S', surface: 'card' }, imsgt8to27x: { loop: 'S', surface: 'card' }
+  };
+  /* the driver's own tiles join the document after docPatches ran, so they take their places here */
+  EXTRA_ITEMS.forEach(function (it) { if (CARD_LAYOUT[it.id]) mix(it, CARD_LAYOUT[it.id]); });
   function applyDocPatches(doc) {
     if (!doc) return;
     if (doc.items) {
@@ -5727,9 +5937,9 @@
     });
     (doc.items || []).forEach(function (it) {
       var patch = DOC_PATCHES.items[it.id];
-      if (!patch) return;
-      if (patch.props) setProps(it, patch.props);
-      if (!patch.ports) return;
+      if (patch && patch.props) setProps(it, patch.props);
+      if (CARD_LAYOUT[it.id]) setProps(it, CARD_LAYOUT[it.id]);
+      if (!patch || !patch.ports) return;
       (it.ports || []).forEach(function (pt) {
         var pp = patch.ports[pt.id];
         if (pp && pp.off != null) pt.off = pp.off;
@@ -6056,7 +6266,8 @@
        * with the volume basis — so it is derived from boundsFor(), like the SI hints. */
       if (item.id === 'imrpq48hn3t' && n) {
         var cb = RD.PwrBoardDriver.boundsFor(item);
-        if (cb) return trimNum(cb[0]) + '-' + trimNum(cb[1]) + ' ' + uStr(n.fam, item.unit);
+        /* CHG: the box stands under the ECCS column, so its range line says whose it is */
+        if (cb) return 'CHG ' + trimNum(cb[0]) + '-' + trimNum(cb[1]) + ' ' + uStr(n.fam, item.unit);
       }
       if (!lab || !n || U() !== 'SI') return lab;
       var b = RD.PwrBoardDriver.boundsFor(item);
@@ -6180,6 +6391,17 @@
     numberWarn: function (item, s) {
       return item.id === 'imro8xhy2me' && feedNoFlow(s) ? BD_WARN : null;
     },
+    /* what a LIT button says about the setting: 'g' as it should be, 'w' off and right, 'y' abnormal, 'r' off when it
+     * should not be; null = not lit. The table is BUTTON_FIT. */
+    buttonFit: function (item, s) {
+      var b = BUTTONS[item.id];
+      if (!b) return null;
+      if (b.warn && b.warn(s)) return 'y';
+      if (!b.active || !b.active(s)) return null;
+      var f = BUTTON_FIT[item.id];
+      return f ? (typeof f === 'string' ? f : f(fitConditions(s))) : 'g';
+    },
+    buttonSelects: function (item) { var b = BUTTONS[item.id]; return !!(b && b.active); },   // a selector position, not a push
     buttonActive: function (item, s) {
       var b = BUTTONS[item.id];
       return b && b.active ? !!b.active(s) : false;
@@ -6357,14 +6579,15 @@
     // Control tiles to append to the board that aren't in the generated board_data.js.
     // No driver-injected items and no doc patching since V2 — see EXTRA_ITEMS above for
     // what used to be here and where each piece is authored now.
+    cardSkin: true,   // the card surfaces and keys of pwr_board.css .bd-cards (the arcade board's driver does not ask for them)
     extraItems: function () { return EXTRA_ITEMS; },
     // Tiles a highlight ring takes in beside its own art (pwr_board.js measureHalos): the PORV ring keeps enclosing
     // its OPEN/CLOSED word now that the word sits left of the valve, over the SAFETY word (owner #684 §B; 2026-12-11).
-    haloWith: function () { return { porv: ['ims2jf7fv7m', 'imsgurhunn9', 'imrsgch20pv'] }; },   // the whole PORV block: word, caption, tailpipe reading (critic M1)
+    haloWith: function () { return { bdCtmtPress: ['bdCtmtLbl'], bdTrefDev: ['bdTrefLbl'],   // each reading with its caption
+                                  porv: ['ims2jf7fv7m', 'imsgurhunn9', 'imrsgch20pv'] }; },   // the whole PORV block: word, caption, tailpipe reading (critic M1)
     // Absolute, idempotent geometry corrections to the generated doc — see DOC_PATCHES.
     docPatches: function (doc) {
       applyDocPatches(doc);
-      shiftRightColumn(doc);
       /* The code safeties' discharge into the relief tank (bdSafetyValve), a pipe the builder export does not carry.
        * Idempotent: a second mount finds it already there. */
       if (doc.pipes && !doc.pipes.some(function (p) { return p.id === 'pmSafetyDisch'; })) {

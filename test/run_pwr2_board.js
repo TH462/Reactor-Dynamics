@@ -1512,17 +1512,19 @@ function runSuite(quietRec) {
   w.tick(1);
   var litIso = oriIds.filter(function (id) { return D.buttonActive({ id: id }, w.snap()); });
   var warnIso = D.buttonWarn({ id: 'imrmtin8wm3' }, w.snap());
+  var fitIso = D.buttonFit({ id: 'imrmtin8wm3' }, w.snap());
   var wordIso = D.valueFor({ id: 'bdLetdownStatus' }, w.snap());
-  q('a standing 17 % letdown isolate DARKENS both letdown lamps — the valves are ' +
+  /* 2026-12-22 (owner, the button colour table): SHUT now LIGHTS, white, while the cut stands. It says where the valves
+   * are and that shut is right at a low level; it was dark with an amber warn. OPEN still goes dark. */
+  q('a standing 17 % letdown isolate darkens OPEN and lights SHUT — the valves are ' +
     'shut whatever the operator last selected (the field had no consumer in ui/ at all)',
-    litNormal.length === 1 && litNormal[0] === 'imrmtimyxef' && litIso.length === 0,
+    litNormal.length === 1 && litNormal[0] === 'imrmtimyxef' && litIso.join() === 'imrmtin8wm3',
     'lit before: ' + (litNormal.join(',') || 'none') + ' -> lit while isolated: ' +
     (litIso.join(',') || 'none'));
-  q('...CLOSED carries the amber "the plant did this" warn instead of the green "you selected ' +
-    'this" active, and the card\'s status word reads ISOLATED',
-    warnIso === true && !!wordIso && wordIso.text === 'ISOLATED' &&
+  q('...SHUT is white (off and right), with no caution on it, and the card\'s status word reads ISOLATED',
+    fitIso === 'w' && warnIso === false && !!wordIso && wordIso.text === 'ISOLATED' &&
     !!wordNormal && wordNormal.text === 'NORMAL',
-    'CLOSED warn ' + warnIso + ', word "' + (wordIso && wordIso.text) + '" (was "' +
+    'SHUT colour ' + fitIso + ', warn ' + warnIso + ', word "' + (wordIso && wordIso.text) + '" (was "' +
     (wordNormal && wordNormal.text) + '")');
   /* AND THE CONTROL IS STILL REACHABLE. Dark lamps must not read as a dead panel: pressing any
    * orifice re-lines letdown, because the engine clears the isolate once the level latch itself
@@ -1601,7 +1603,8 @@ function runSuite(quietRec) {
     /* AMBER AUTO (OWNER RULING 2026-12-14, row 2): `amb` reads the lamp as green (g), amber (a) or dark (-). */
     function amb(sn) { return D.buttonWarn(DAUTO, sn) ? 'a' : (D.buttonActive(DAUTO, sn) ? 'g' : '-'); }
     var w1 = word(sH), l1 = amb(sH); wH.svc.engine.eng.dc.c7Armed = true; wH.tick(2);
-    var w2 = word(wH.snap()), l2 = amb(wH.snap());
+    var w2 = word(wH.snap()); amb(wH.snap()); wH.tick(5);   // the lamp turns after the dump has stood shut and armed 3 s
+    var l2 = amb(wH.snap());
     D.onButton(DAUTO, {}); wH.tick(2);
     q('the steam dump word reads ARMED while the loss-of-load arm stands, AUTO turns amber, and pressing ' +
       'the amber AUTO resets it to TAVG and green (#881; row 2, 2026-12-14)',
@@ -1663,9 +1666,10 @@ function runSuite(quietRec) {
     /* C-9: a manual demand with no condenser vacuum moves nothing, and the word says why */
     wP.cmd({ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }); wP.tick(60);
     /* 2026-12-14 (owner: "Make the dump-interlock change"): C-9 lost reads on the card in AUTO as well */
+    amb(wP.snap()); wP.tick(25);   // the lamp turns after the condenser has been out 20 s
     var sPA = wP.snap(), wPA = D.valueFor(WORD, sPA);
     q('C-9 lost shows in AUTO too: the dump in steam-pressure mode with the circulating water lost reads NO CIRC WTR in amber, not STM PRESS',
-      CS0(sPA).steam_dump_mode === 'pressure' && CS0(sPA).steam_dump_c9 === false &&
+      CS0(sPA).steam_dump_mode === 'pressure' && CS0(sPA).steam_dump_c9 === false && amb(sPA) === 'a' &&
       wPA && wPA.text === 'NO CIRC WTR' && wPA.color === '#d8a657',
       'mode ' + CS0(sPA).steam_dump_mode + ', c9 ' + CS0(sPA).steam_dump_c9 + ', word ' + JSON.stringify(wPA));
     var sPT = JSON.parse(JSON.stringify(sPA)); sPT.control_state.steam_dump_mode = 'tavg'; sPT.control_state.steam_dump_p12 = true;
@@ -1727,8 +1731,8 @@ function runSuite(quietRec) {
     q('AFW reads HOLDING only while the afw_level hold is engaged; disengaged at throttle 0 it reads RUNNING',
       hEng === 'HOLDING' && thrEng <= 0 && hDis === 'RUNNING' && thrDis <= 0 && IN0(wF.snap()).afw_pump_running,
       'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
-    /* THE TURBINE TRIP (row 2): Tavg mode follows the trip by itself (the C-8 trip controller) and AUTO
-     * turns amber; the press selects STM PRESS, normal with the turbine still tripped, and green. Then the
+    /* THE TURBINE TRIP: Tavg mode follows the trip by itself (the C-8 trip controller) and AUTO stays green
+     * (amber until 2026-12-22, row 2); the press selects STM PRESS, still green. Then the
      * startup-14c state: steam-pressure mode with the turbine on line is amber, and the press gives TAVG and
      * green. Own worlds, bound and re-bound (`bindWorld`). INJECTION: `steam_dump_off_normal: false` in
      * pwr2_shell reds it. */
@@ -1741,9 +1745,9 @@ function runSuite(quietRec) {
     wZ.cmd({ action: 'set_steam_dump', mode: 'pressure' }); wZ.tick(2);
     var zB = amb(wZ.snap()), zmB = CS0(wZ.snap()).steam_dump_mode;
     D.onButton(DAUTO, {}); wZ.tick(3);
-    q('a turbine trip turns the Tavg-mode AUTO amber by itself; pressing it gives STM PRESS and green. ' +
+    q('a turbine trip leaves the Tavg-mode AUTO green (2026-12-22: it is doing its job); pressing it gives STM PRESS and green. ' +
       'Steam-pressure mode with the turbine on line is amber, and the press gives TAVG and green (row 2)',
-      tA === 'g' && tB === 'a' && mB === 'tavg' && amb(sT2) === 'g' && CS0(sT2).steam_dump_mode === 'pressure' &&
+      tA === 'g' && tB === 'g' && mB === 'tavg' && amb(sT2) === 'g' && CS0(sT2).steam_dump_mode === 'pressure' &&
       zB === 'a' && zmB === 'pressure' && amb(wZ.snap()) === 'g' && CS0(wZ.snap()).steam_dump_mode === 'tavg',
       'trip: ' + tA + ' -> ' + tB + ' (' + mB + ') -> ' + amb(sT2) + ' (' + CS0(sT2).steam_dump_mode + '); on line: ' +
       zB + ' (' + zmB + ') -> ' + amb(wZ.snap()) + ' (' + CS0(wZ.snap()).steam_dump_mode + ')');
@@ -2984,9 +2988,11 @@ var MUTS = [
     * enough to be seen: with only CLOSED reverted the standing selection is A, so CLOSED stays
     * dark for the right reason by accident and the check passes on a mutated board. Measured —
     * that first attempt came back BLIND. The `warn` goes with them; it did not exist either. */
+   /* re-anchored 2026-12-22: SHUT has no warn of its own any more, it is lit (white) while the cut stands */
    "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); },\n" +
-   "                   active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === false; },\n" +
-   "                   warn: function (s) { return ltdnIsolated(s); } },\n" +
+   "                   /* also when the low-level cut shut it: SHUT is where the valves are, and white says that is right (BUTTON_FIT);\n" +
+   "                    * the card's word says ISOLATED */\n" +
+   "                   active: function (s) { return ltdnIsolated(s) || CS(s).letdown_open === false; } },\n" +
    "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === true; } },",
    "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); }, active: function (s) { return CS(s).letdown_open === false; } },\n" +
    "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return CS(s).letdown_open === true; } },"],
