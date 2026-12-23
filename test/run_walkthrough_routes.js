@@ -96,7 +96,7 @@ var PASS_S = 10;
  * see the grading block in verdicts() */
 var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)
-var BOUND_FLOOR_S = 1800;
+var BOUND_FLOOR_S = +(process.env.WR_BOUND_S || 1800);   // WR_BOUND_S: a measurement knob (run_instructor_rules' waiting player), never the gate
 var CMDWAIT_S = 120;    // a rod row waited on with every graded row met (pass 7 S-1: 3 plant-min dark)
 /* lower power: the alarms a load cut taken at once raised on the chain (layman pass 7; SG PRESS HIGH
  * at step 4, 2026-09-26) */

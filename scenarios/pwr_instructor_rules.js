@@ -1,6 +1,8 @@
 /* pwr_instructor_rules.js — what the Instructor watches for in the six main walkthroughs. Data only; the format is documented in
  * layers/instructor_rules.js. Every rule has a mistake case in test/run_instructor_rules.js: the mistake is made on the full simulator,
  * the rule must speak in time, `press` is followed literally, and the walkthrough must then finish. None may speak on a correct run.
+ * KNOWN LIMIT: two failed gauges at once. The temperature rules use SG PRESS to decide which temperature gauge is wrong; with SG PRESS and AVG COOLANT TEMPERATURE both stuck,
+ * a player who steers by what the message says trips the reactor (critic round 3, 2026-12-23).
  * NOT WIRED to the simulator yet. Numbers are board units (US). The words are a first draft and have not had a voice pass. */
 (function () {
   'use strict';
@@ -8,8 +10,15 @@
   function W(l, i) { return { learning: l, industry: i || l }; }
   var HEATER_AUTO = { say: 'Press AUTO under HEATER.', done: [{ r: 'HEATER_AUTO', op: '>', v: 0 }], press: [{ action: 'set_heater', auto: true }], hl: ['HEATER AUTO'] };
   var HEATER_OFF = { say: 'Press OFF under HEATER.', done: [{ r: 'HEATER_ON', op: '<', v: 1 }], press: [{ action: 'set_heater', power_pct: 0 }], hl: ['HEATER OFF'] };
+  /* a gpm number does nothing while the SG FEED card reads ISOLATED, and typing one takes the feed out of AUTO */
+  var FEED_BY_HAND = [{ r: 'FEED_AUTO', op: '<', v: 1 }, { r: 'FEED_ISOLATED', op: '<', v: 1 }];
   function inserts(n, r, below) { return { say: 'Tap INSERT ' + n + ' times, then wait a plant-minute. Repeat until ' + r[1] + ' reads below ' + below + ' °F.', done: [{ r: r[0], op: '<', v: below }],
     press: [{ action: 'rod_nudge', group_id: 'control', steps: -n, speed: 'normal' }], every_s: 60, hl: ['CONTROL INSERT'] }; }
+  /* what tripped the turbine is still there. LATCH's own message names it; these are the ones the engine can name. No control on the board starts the circulating water
+   * or a failed feed pump again: only Clear on the Inject Failure tab does, and that tab is hidden while a walkthrough runs. */
+  var LATCH_REFUSED = { hold_s: 5, any: [[{ op: 'refused', action: 'latch_turbine', did: 1 }, { r: 'TURBINE_TRIP', op: '>', v: 0 }]], say: W('LATCH was refused.'), why: W('What tripped the turbine is still there.'),
+    next: 'Press LATCH again and read the message under the board. If it names the steam generator level, press RESTORE on the SG FEED card. If it names the main steam isolation valve, open that valve. Then press LATCH. ' +
+      'If it names the condenser or the main feed pumps, nothing on the board brings them back. Press End walkthrough, press Clear beside the failure on the Inject Failure tab, and start the walkthrough again.' };
   /* the text that takes over when the advice was followed and the gauge did not answer */
   function disagree(any, g, other, stop, hold_s) { return { any: any, hold_s: hold_s || 120, say: W(g + ' does not answer.'), why: W('You did what was asked and the reading did not move. The gauge and the plant disagree.'),
     next: stop + ' Compare ' + g + ' with ' + other + ' before you act on it again.' }; }
@@ -84,29 +93,60 @@
       next: [{ say: 'Tap WITHDRAW 3 times, wait a plant-minute, and repeat while STARTUP RATE reads below +0.05. Stop when INTER RANGE reads 1.0e-8 A.', done: [{ r: 'INTER_RANGE', op: '>', v: 1.0e-8 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: 3, speed: 'slow' }], every_s: 60, again: [{ r: 'STARTUP_RATE', op: '<', v: 0.05 }], hl: ['CONTROL WITHDRAW'] }],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: 12, did: 1 }, { r: 'INTER_RANGE', op: 'stuck', pct: 2 }]], 'INTER RANGE', 'STARTUP RATE', 'Stop tapping WITHDRAW.') },
     { id: 'startup.feed_too_late', leg: 'pwr_startup', steps: [12, 13], hold_s: 10, priority: 70, pause: true, quiet_s: null, notes: ['startup-12c', 'startup-13c'],
-      when: [{ r: 'SG_LEVEL', op: '<', v: 30 }, { r: 'SG_LEVEL', op: '>', v: 5 }], clear: [{ r: 'SG_LEVEL', op: '>', v: 34 }], clear_hold_s: 30,
+      when: [{ r: 'SG_LEVEL', op: '<', v: 30 }, { r: 'SG_LEVEL', op: '>', v: 5 }].concat(FEED_BY_HAND), clear: [{ r: 'SG_LEVEL', op: '>', v: 34 }], clear_hold_s: 30,
       say: W('STEAM GENERATOR LEVEL is falling.'), why: W('Auxiliary feed cannot replace the steam the reactor now makes. At 17 % the reactor trips.'),
       next: [{ say: 'Type 100 in the gpm box beside RESTORE on the SG FEED card and press Enter. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until REACTOR POWER reads under 5 %.', done: [{ r: 'POWER', op: '<', v: 4.9 }], press: [{ action: 'set_feed_pump_speed', pct: 10 }, { action: 'rod_nudge', group_id: 'control', steps: -5, speed: 'normal' }], every_s: 60, hl: ['SG FEED', 'CONTROL INSERT'] },
              { say: 'Type 100 in the gpm box beside RESTORE on the SG FEED card and press Enter. Wait for the level to pass 34 %.', done: [], press: [{ action: 'set_feed_pump_speed', pct: 10 }], hl: ['SG FEED'] }],
       doubt: disagree([[{ r: 'FEED_ASKED', op: '>', v: 9, did: 1 }, { r: 'SG_LEVEL', op: 'stuck', v: 1 }]], 'STEAM GENERATOR LEVEL', 'the flow on the SG FEED card', 'Leave the feed as it is.', 600) },
     { id: 'startup.feed_not_enough', leg: 'pwr_startup', steps: [13, 13], row_unmet: [0], hold_s: 5, priority: 50, pause: false, quiet_s: 600, notes: ['startup-13a'],
-      when: [{ r: 'SG_LEVEL', op: '<', v: 59 }, { r: 'SG_LEVEL', op: 'flat', v: 0.6, in_s: 180 }], clear: [{ r: 'SG_LEVEL', op: '>', v: 59.5 }],
+      when: [{ r: 'SG_LEVEL', op: '<', v: 59 }, { r: 'SG_LEVEL', op: 'flat', v: 0.6, in_s: 180 }].concat(FEED_BY_HAND), clear: [{ r: 'SG_LEVEL', op: '>', v: 59.5 }],
       say: W('STEAM GENERATOR LEVEL has stopped rising.'), why: W('The reactor boils water away as fast as the feed brings it in.'),
       next: [{ say: 'Type 100 in the gpm box beside RESTORE on the SG FEED card and press Enter.', done: [], press: [{ action: 'set_feed_pump_speed', pct: 10 }], hl: ['SG FEED'] }] },
     { id: 'startup.power_too_high_for_feed', leg: 'pwr_startup', steps: [12, 13], row_unmet_at: { 13: [0] }, hold_s: 20, priority: 72, pause: true, quiet_s: 600, notes: ['startup-13a'],
-      when: [{ r: 'POWER', op: '>', v: 5.2 }], clear: [{ r: 'POWER', op: '<', v: 4.9 }], clear_hold_s: 30,
+      when: [{ r: 'POWER', op: '>', v: 5.2 }], unless: [{ r: 'FEED_ISOLATED', op: '>', v: 0 }], clear: [{ r: 'POWER', op: '<', v: 4.9 }], clear_hold_s: 30,
       say: W('REACTOR POWER is above 5 % before the feed is ready.'), why: W('More power boils more water, so the steam generator cannot fill.'),
       next: [{ say: 'Type 100 in the gpm box beside RESTORE on the SG FEED card and press Enter. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until REACTOR POWER reads under 5 %.', done: [{ r: 'POWER', op: '<', v: 4.9 }], press: [{ action: 'set_feed_pump_speed', pct: 10 }, { action: 'rod_nudge', group_id: 'control', steps: -5, speed: 'normal' }], every_s: 60, hl: ['SG FEED', 'CONTROL INSERT'] }],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -20, did: 1 }, { r: 'POWER', op: 'stuck', v: 0.3 }]], 'REACTOR POWER', 'INTER RANGE', 'Stop tapping INSERT.') },
     /* the feed is on, and the power runs away before the turbine takes any steam. With the feed in MAN, 17 % power took 15 points of level a plant-minute; with it in AUTO the level held (measured 2026-12-23) */
-    { id: 'startup.power_too_high_early', leg: 'pwr_startup', steps: [13, 15], row_met_at: { 13: [0] }, hold_s: 10, priority: 73, pause: true, quiet_s: 600, notes: ['startup-13a'],
+    { id: 'startup.power_too_high_early', leg: 'pwr_startup', steps: [13, 15], row_met_at: { 13: [0] }, row_unmet_at: { 15: [1] }, hold_s: 10, priority: 73, pause: true, quiet_s: 600, notes: ['startup-13a'],
       when: [{ r: 'POWER', op: '>', v: 9 }], clear: [{ r: 'POWER', op: '<', v: 7 }], clear_hold_s: 30,
       say: W('REACTOR POWER is above 9 % too early.'), why: W('The turbine takes little or no steam yet. The feed may not keep up, and the reactor trips when STEAM GENERATOR LEVEL falls to 17 %.'),
       next: [{ say: 'Tap INSERT 10 times in one go, then wait a plant-minute. Repeat until REACTOR POWER reads under 7 %.', done: [{ r: 'POWER', op: '<', v: 7 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: -10, speed: 'normal' }], every_s: 60, hl: ['CONTROL INSERT'] }],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -20, did: 1 }, { r: 'POWER', op: 'stuck', v: 0.3 }]], 'REACTOR POWER', 'INTER RANGE', 'Stop tapping INSERT.') },
-    { id: 'startup.block_did_not_hold', leg: 'pwr_startup', steps: [16, 16], hold_s: 120, priority: 50, pause: false, quiet_s: 600, notes: ['startup-16b'],
-      when: [{ r: 'POWER', op: '>', v: 8.5 }, { r: 'IR_BLOCKED', op: '<', v: 1 }], clear: [{ r: 'IR_BLOCKED', op: '>', v: 0 }],
-      say: W('IR HIGH FLUX is not blocked.'), why: W('BLOCK does nothing below 8 % power. Power is high enough now.'),
+    { id: 'startup.feed_isolated', leg: 'pwr_startup', steps: [13, 17], hold_s: 60, priority: 82, pause: true, quiet_s: 600, notes: [],
+      when: [{ r: 'FEED_ISOLATED', op: '>', v: 0 }], clear: [{ r: 'FEED_ISOLATED', op: '<', v: 1 }, { r: 'FEED_AUTO', op: '>', v: 0 }], clear_hold_s: 5,
+      say: W('The SG FEED card reads ISOLATED.'), why: W('STEAM GENERATOR LEVEL went too high, so the plant shut main feed off. A number typed in the gpm box does nothing now, and the level will fall.'),
+      next: [{ say: 'Press RESTORE on the SG FEED card, then AUTO. If the card still reads ISOLATED a plant-minute later, repeat.', done: [], press: [{ action: 'isolate_feedwater', active: false }, { action: 'set_feed_coupled', active: true }], every_s: 60, hl: ['SG FEED'] }],
+      doubt: { hold_s: 120, any: [[{ op: 'refused', action: 'isolate_feedwater', did: 1 }, { r: 'FEED_ISOLATED', op: '>', v: 0 }]], say: W('RESTORE was refused.'), why: W('What shut main feed off is still there.'),
+        next: 'Press RESTORE again and read the message under the board. It says what to wait for or what to press first.' } },
+    /* a high steam generator level trips the turbine as well: with main feed back the card's rows stay checked and OUTPUT stays at 0 (measured 2026-12-23, a silent dead end) */
+    { id: 'startup.turbine_tripped', leg: 'pwr_startup', steps: [15, 17], row_met_at: { 15: [0] }, hold_s: 30, priority: 81, pause: true, quiet_s: null, notes: [],
+      when: [{ r: 'TURBINE_TRIP', op: '>', v: 0 }], unless: [{ r: 'FEED_ISOLATED', op: '>', v: 0 }], clear: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }, { r: 'OUTPUT', op: '>', v: 7.5 }],
+      say: W('The turbine has tripped.'), why: W('It takes no steam, so OUTPUT stays at 0.'),
+      next: [{ say: 'Press LATCH on the TURBINE-GENERATOR card once.', done: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }], press: [{ action: 'latch_turbine' }], hl: ['LATCH'] },
+             { say: 'Type 10 in LOAD on the turbine card and press Enter. Wait for OUTPUT to read 8 MW.', done: [], press: [{ action: 'set_load_target', mwe: 10 }], hl: ['LOAD'] }],
+      doubt: LATCH_REFUSED },
+    { id: 'startup.blocks_released', leg: 'pwr_startup', steps: [17, 17], hold_s: 5, priority: 55, pause: true, quiet_s: 600, notes: [],
+      when: [{ r: 'POWER', op: '>', v: 8.5 }, { r: 'PR_BLOCKED', op: '<', v: 1 }], clear: [{ r: 'IR_BLOCKED', op: '>', v: 0 }, { r: 'PR_BLOCKED', op: '>', v: 0 }],
+      say: W('The two startup trips are no longer blocked.'), why: W('Both blocks release by themselves when REACTOR POWER falls below 8 %. Without them the reactor trips at 25 % on the way up.'),
+      next: [{ say: 'Press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row and BLOCK on the PR HIGH (LOW SETPT) row.', done: [], press: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }], hl: ['TRIP BLOCKS'] }] },
+    { id: 'startup.feed_left_in_man', leg: 'pwr_startup', steps: [13, 13], hold_s: 10, priority: 71, pause: true, quiet_s: 600, notes: [],
+      when: [{ r: 'SG_LEVEL', op: '>', v: 72 }, { r: 'FEED_AUTO', op: '<', v: 1 }, { r: 'FEED_ISOLATED', op: '<', v: 1 }], clear: [{ r: 'FEED_AUTO', op: '>', v: 0 }], clear_hold_s: 5,
+      say: W('STEAM GENERATOR LEVEL is above 72 % and main feed is not in AUTO.'), why: W('AUTO holds the level near 65 %. Without it the level keeps rising, and near 90 % the plant shuts main feed off.'),
+      next: [{ say: 'Press AUTO on the SG FEED card.', done: [{ r: 'FEED_AUTO', op: '>', v: 0 }], press: [{ action: 'set_feed_coupled', active: true }], hl: ['SG Feed AUTO'] }] },
+    /* from step 14 on main feed belongs in AUTO. A number typed in the gpm box after step 13 takes it out again: 100 gpm at 6 % power ran the level up to the isolation, and
+     * later down to the low level trip (measured 2026-12-23, seeds 42 and 11) */
+    { id: 'startup.feed_not_in_auto', leg: 'pwr_startup', steps: [14, 17], hold_s: 30, priority: 71, pause: true, quiet_s: 600, notes: [],
+      when: [{ r: 'FEED_AUTO', op: '<', v: 1 }, { r: 'FEED_ISOLATED', op: '<', v: 1 }], clear: [{ r: 'FEED_AUTO', op: '>', v: 0 }], clear_hold_s: 5,
+      say: W('Main feed is not in AUTO.'), why: W('AUTO holds STEAM GENERATOR LEVEL near 65 % while the power changes. A number typed in the gpm box switches AUTO off.'),
+      next: [{ say: 'Press AUTO on the SG FEED card.', done: [{ r: 'FEED_AUTO', op: '>', v: 0 }], press: [{ action: 'set_feed_coupled', active: true }], hl: ['SG Feed AUTO'] }] },
+    { id: 'startup.letdown_isolated', leg: 'pwr_startup', steps: [12, 17], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: [],
+      when: [{ r: 'LETDOWN_SHUT', op: '>', v: 0 }, { r: 'PZR_LEVEL', op: '>', v: 20.5 }], clear: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }],
+      say: W('LETDOWN reads ISOLATED.'), why: W('Letdown takes water out. It shuts by itself when PRESSURIZER LEVEL falls under 17 %. If it stays shut, the level climbs until the reactor trips.'),
+      next: [{ say: 'Press OPEN on the LETDOWN card.', done: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }], press: [{ action: 'set_letdown', open: true }], hl: ['LETDOWN OPEN'] }] },
+    { id: 'startup.block_did_not_hold', leg: 'pwr_startup', steps: [16, 16], hold_s: 30, priority: 50, pause: false, quiet_s: 600, notes: ['startup-16b'],
+      when: [{ r: 'POWER', op: '>', v: 8.5 }, { r: 'IR_BLOCKED', op: '<', v: 1 }, { op: 'refused', action: 'set_trip_block' }], clear: [{ r: 'IR_BLOCKED', op: '>', v: 0 }],
+      say: W('IR HIGH FLUX is not blocked.'), why: W('BLOCK was refused because REACTOR POWER was too low. It is high enough now.'),
       next: [{ say: 'Press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row.', done: [{ r: 'IR_BLOCKED', op: '>', v: 0 }], press: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }], hl: ['TRIP BLOCKS'] }] },
 
     /* ---- Startup Part 3: raise power ---- */
@@ -118,8 +158,7 @@
              /* under 8 % power both blocks release by themselves; without this the reactor trips on IR HIGH FLUX later in the climb (measured 2026-12-23) */
              { say: 'When REACTOR POWER reads 8.5 %, press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row and BLOCK on the PR HIGH (LOW SETPT) row. If a row does not read BLOCKED, wait a plant-minute and repeat.', done: [], press: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }], every_s: 60, again: [{ r: 'POWER', op: '>', v: 8.4 }], hl: ['TRIP BLOCKS'] }],
       /* only a LATCH press that was refused says that the cause is still there; how long the message has stood says nothing (critic round 2, H1) */
-      doubt: { hold_s: 5, any: [[{ op: 'refused', action: 'latch_turbine', did: 1 }, { r: 'TURBINE_TRIP', op: '>', v: 0 }]], say: W('LATCH was refused.'), why: W('What tripped the turbine is still there.'),
-        next: 'Press LATCH again and read the message under the board. It names the cause. Clear the cause, then press LATCH.' } },
+      doubt: LATCH_REFUSED },
     { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [1, 9], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-4a'],
       when: [{ r: 'LOAD_RATE', op: '>', v: 5.01 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }],
       say: W('RATE is above 5 MW/min.'), why: W('A faster rate cools the water quicker than the rods can make up for, and the pressurizer can empty.'),
@@ -171,10 +210,13 @@
       say: W('SG PRESS is above 1035 psi.'), why: W('The water is too hot for this load. The steam generator pressure alarm lights if it gets hotter.'),
       next: [{ say: 'Tap INSERT 5 times, then wait a plant-minute. Repeat until SG PRESS reads below 1015 psi.', done: [{ r: 'SG_PRESS', op: '<', v: 1015 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: -5, speed: 'normal' }], every_s: 60, hl: ['CONTROL INSERT'] }],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -15, did: 1 }, { r: 'SG_PRESS', op: 'stuck', v: 4 }], [{ r: 'SG_PRESS', op: '>', v: 1030 }, { r: 'TAVG', op: '<', v: 551 }]], 'SG PRESS', 'AVG COOLANT TEMPERATURE', 'Stop tapping INSERT.') },
+    /* with the rods all the way out (627) WITHDRAW does nothing, and the reactor trips on safety injection about 5 plant-minutes later. LOAD 5 did not stop the cooling; LOAD 0 kept the
+     * plant safe for 4 plant-hours but shut the reactor down, so the walkthrough was over; a Rewind to step 5 gives the plant back (measured 2026-12-23, BORON set to 1000 in step 5). */
     { id: 'lower.still_cooling', leg: 'pwr_lower_power', steps: [5, 5], row_met: [0, 1], hold_s: 60, priority: 50, pause: false, quiet_s: 600, notes: ['lower-5d'],
       when: [{ r: 'RATE_F_HR', op: '<', v: -48 }, { r: 'TAVG_SG', op: 'rose', v: -1.2, in_s: 120 }], clear: [{ r: 'RATE_F_HR', op: '>', v: -28 }, { r: 'TAVG', op: '>', v: 553 }], clear_hold_s: 300,
       say: W('COOLDOWN RATE is below −30 °F/hr and the load is steady.'), why: W('The last inserts left REACTOR POWER below what 15 MW needs, so the water keeps cooling.'),
-      next: [{ say: 'Tap WITHDRAW 5 times in one go, then wait a plant-minute. Repeat while COOLDOWN RATE reads below +30 °F/hr. Stop when AVG COOLANT TEMPERATURE reads 555 °F.', done: [], press: [{ action: 'rod_nudge', group_id: 'control', steps: 5, speed: 'normal' }], every_s: 60, again: [{ r: 'RATE_F_HR', op: '<', v: 30 }, { r: 'TAVG', op: '<', v: 555 }], hl: ['CONTROL WITHDRAW'] }],
+      next: [{ say: 'Tap WITHDRAW 5 times in one go, then wait a plant-minute. Repeat while COOLDOWN RATE reads below +30 °F/hr. Stop when AVG COOLANT TEMPERATURE reads 555 °F.', done: [{ r: 'ROD_POSITION', op: '>', v: 626 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: 5, speed: 'normal' }], every_s: 60, again: [{ r: 'RATE_F_HR', op: '<', v: 30 }, { r: 'TAVG', op: '<', v: 555 }], hl: ['CONTROL WITHDRAW'] },
+             { say: 'CONTROL ROD POSITION reads 627: the rods are all the way out and cannot help any more. There is too much boron in the water. Go back to the start of step 5, and leave the BORON box as it is.', done: [], press: [{ action: 'rewind_to_step', step: 5 }], hl: [] }],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: 20, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 5 }], [{ r: 'RATE_F_HR', op: '<', v: -28 }, { r: 'TAVG', op: 'rose', v: 1.5, in_s: 240 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Stop tapping WITHDRAW.') },
     tempGauge('lower', 'pwr_lower_power', [1, 5], ['COOLDOWN RATE follows AVG COOLANT TEMPERATURE, so it is wrong too.',
       'Go by the middle of T-HOT and T-COLD on the diagram instead. Use it wherever the step asks for AVG COOLANT TEMPERATURE.']),
