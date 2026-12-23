@@ -2192,12 +2192,14 @@ function laneCount(f) { return Math.min(CI_LANES, Math.max(1, (BASELINES[f] && B
 function predictWall(files) {
   var lanes = [];
   for (var k = 0; k < CI_LANES; k++) lanes.push(0);
-  files.slice().sort(function (a, z) { return hintSecs(z) - hintSecs(a) || (a < z ? -1 : 1); }).forEach(function (f) {
-    var idx = lanes.map(function (v, j) { return j; }).sort(function (a, z) { return lanes[a] - lanes[z] || a - z; })
-                   .slice(0, laneCount(f));
-    var start = Math.max.apply(null, idx.map(function (j) { return lanes[j]; }));
-    idx.forEach(function (j) { lanes[j] = start + hintSecs(f); });
-  });
+  /* plain loops (2026-12-23): refineShards calls this some 100,000 times a plan, and the sorted copies made one --list 2.8 s,
+   * 65 of them in run_ci_shards. Lanes are kept sorted, so the first n are always the n that free up first. */
+  var order = files.map(function (f) { return { f: f, s: hintSecs(f) }; }).sort(function (a, z) { return z.s - a.s || (a.f < z.f ? -1 : 1); });
+  for (var i = 0; i < order.length; i++) {
+    var n = laneCount(order[i].f), end = lanes[n - 1] + order[i].s;
+    for (k = 0; k < n; k++) lanes[k] = end;
+    for (k = n; k < CI_LANES; k++) for (var j = k; j > 0 && lanes[j] < lanes[j - 1]; j--) { var t = lanes[j]; lanes[j] = lanes[j - 1]; lanes[j - 1] = t; }
+  }
   return Math.round(Math.max.apply(null, lanes));
 }
 /* CHILDREN A MULTI-PROCESS RUNNER MAY FORK (2026-12-16, lane/civar), passed as RD_FORK_JOBS. Its share of the
