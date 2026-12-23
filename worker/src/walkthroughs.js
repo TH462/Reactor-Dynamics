@@ -212,7 +212,7 @@ function oneWalkthrough(id, by, order, rel, slow, det) {
   const versions = order.filter((r) => by.has(r) && by.get(r).started);
   const bars = (vs) => rankBars(vs.map((r) => ({ name: short(r),
     n: Math.min(100, (100 * by.get(r).finished) / by.get(r).started), note: share(by.get(r)) })), { max: 100 });
-  let body = '<h3>Finished, by version</h3>' + bars(versions.slice(0, 5)) + (versions.length > 5 ? fold((versions.length - 5) + ' older', bars(versions.slice(5))) : '');
+  let body = '<h3>Finished, by version</h3>' + bars(versions.slice(0, 5)) + '<p class="sub">% of the visits that started it.</p>' + (versions.length > 5 ? fold((versions.length - 5) + ' older', bars(versions.slice(5))) : '');
   if (isPart(id)) { if (det && cur && cur.started) body += (id.startsWith(SCENARIO) ? scenarioFold : lessonFold)(det, bare, rel, cur.started); } else if (cur && cur.started) {
     const worst = biggestLoss(cur), r0 = reached(cur);
     const rows = r0.map((n, i) => ({ i, n, lost: (i ? r0[i - 1] : cur.started) - n, med: cur.at.has(i) ? cur.at.get(i).med : null }));
