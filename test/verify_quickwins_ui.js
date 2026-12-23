@@ -754,7 +754,7 @@ function ck(name, ok, detail) {
     return cm.page.evaluate(function () {
       function rng(id) { var l = document.querySelector('#chartFloats .lane-chrome[data-ser="' + id + '"] .lane-rng'); return l ? l.textContent : null; }
       var names = [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (l) { return l.getAttribute('data-ser'); });
-      var vals = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (l) { return l.textContent; });
+      var vals = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (l) { var n = l.querySelector('.lv-n'); return (n || l).textContent; });
       var csv = RD.__dev.buildCsv().trim().split('\n'), col = csv[0].split(',').map(function (h) { return h === 'boron_sp (ppm)'; }).indexOf(true);
       return { a: rng('boron'), b: rng('boron_sp'), val: vals[names.indexOf('boron_sp')], csv: col < 0 ? null : +csv[csv.length - 1].split(',')[col], box: document.querySelector('.pwr-board-stage [data-item="imrpq29jo7t"] input').value };
     });

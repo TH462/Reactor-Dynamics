@@ -220,7 +220,7 @@ The spray stays on. The metal of the pressurizer is still hot, so it keeps boili
 
 Suggested time warp: 1×.
 
-()11b. Wait for SUBCOOLING MARGIN to fall to 47 °F. To shut the spray on time you need 10× or slower. With Walkthrough sets time warp ticked, the walkthrough sets the speed.
+()11b. Wait for SUBCOOLING MARGIN to fall to 47 °F. To shut the spray on time you need 10× or slower. With Auto warp ticked, the walkthrough sets the speed.
 
 Suggested time warp: 60×. At 600× the margin can fall 10 °F between two looks at the gauge.
 

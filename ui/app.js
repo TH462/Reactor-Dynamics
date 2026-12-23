@@ -3495,10 +3495,28 @@
     return a >= 100 ? Math.floor(a / 50) * 50 : a < 10 ? Math.max(1, Math.round(a)) : Math.round(a / 5) * 5;
   }
   var budgetNote = { step: null, req: 0, since: 0, on: false, shown: 0 };   // the step-budget shortfall sentence's state (V-3, below)
+  /* THE NOTICE HAS ONE FIXED TWO-LINE SLOT (owner: the layout moves only when the player moves it). The narrowest header holds about 86
+   * letters beside the "Auto warp" box; 76 leaves room for a font 15% wider. What does not fit goes to the hover, last part first: the step's
+   * own advice is on its card, and the drop reason is nowhere else that stays. */
+  var WARP_LINE_MAX = 76;
+  function warpLineFit(parts) {
+    var out = '';
+    parts.forEach(function (p) {
+      if (!p) return;
+      var j = out ? out.replace(/\.?$/, '. ') + p : p;
+      if (!out || j.length <= WARP_LINE_MAX) out = j;
+    });
+    return out;
+  }
+  function warpLineShort(t, reason) {
+    if (reason === 'watchdog') return 'Dropped to real time — see the instructor\'s message.';   // the card prints the watch's sentence in full
+    t = t.replace(/ right now( \(.*\))?$/, '');
+    return t.length > WARP_LINE_MAX ? t.replace(/^.* — new alarm: /, 'New alarm: ') : t;
+  }
   function syncWarpInfo(s) {
     var el = $('warpInfo');
     if (!el) return;
-    var text = '', cls = '';
+    var text = '', cls = '', extra = '', full = '';
     /* THE ACTIVE STEP'S OWN FAST-FORWARD ADVICE — computed first now, because it is no longer
      * the only thing this line can say and the drop reason has to be able to sit in front of
      * it (see below). Unchanged in what it says or when it qualifies. */
@@ -3514,7 +3532,7 @@
     // the same `cklActiveStep` truth `syncCklAutoSpeed` gates on, so the two can never disagree
     // about whether one is running. Hidden in free play, missions, and after the last step.
     var wpRow = $('cklWarpPrefRow');
-    if (wpRow) { wpRow.hidden = !actv && !lessonOn(); txt($('cklWarpPrefWho'), lessonOn() ? 'Lesson sets time warp' : 'Walkthrough sets time warp'); }
+    if (wpRow) { wpRow.hidden = !actv && !lessonOn(); wpRow.title = 'The ' + (lessonOn() ? 'lesson' : 'walkthrough') + ' sets the time warp'; }
     /* EVERY DROP STATES ITS OWN REASON, not just the held-at-real-time one (2026-09-15 layman
      * pass, #653). This branch read `warpNote.reason === 'hold'` and fell through for the other
      * reasons — alarm, scram and failure (and, until 2026-09-17, step) — printing the step's
@@ -3577,9 +3595,11 @@
           ? 'WARP keeps dropping to 60× on brief ' + swing + ' swings (' + nDrops + ' times on this step)'
           : 'WARP dropped to 60× on a brief ' + swing + ' swing — it has passed';
       }
-      text = noteText + (warpNote.reason !== 'hold' && advice ? '. ' + advice : '');
+      full = noteText;
+      text = warpLineShort(noteText, warpNote.reason);
+      if (warpNote.reason === 'hold') advice = '';
     } else {
-      text = advice;
+      text = advice; advice = '';
       if (autoSpeedNote) {
         var curRate = (s.metadata && s.metadata.time_acceleration) || 1;
         if (curRate !== autoSpeedNote.rate || autoSpeedNote.step !== cklNoteStepKey(s)) autoSpeedNote = null;
@@ -3626,15 +3646,20 @@
       if (budgetNote.on) {
         var achF = budgetShownRate(achR);
         if (!budgetNote.shown || Math.abs(achF - budgetNote.shown) >= 0.25 * budgetNote.shown) budgetNote.shown = achF;
-        text = (text ? text.replace(/\.?$/, '. ') : '') + 'This computer can only run the plant at about ' + budgetNote.shown + '× here.';
+        extra = 'This computer can only run the plant at about ' + budgetNote.shown + '× here.';
       }
     }
     /* WARP RIDING PLAY'S STEP (#928): below half the coolant inventory 600x and 3600x both run at about 89x, and an
      * amber badge was the only sign. The engine's own step says so; nothing here reads the inventory. */
     if (pcB && pcB.tier === 'warp' && pcB.physics_dt <= 0.02) {
-      text = (text ? text.replace(/\.?$/, '. ') : '') + 'WARP is slow here: the plant needs small steps.';
+      extra = 'WARP is slow here: the plant needs small steps.';
     }
+    /* A drop reason or "Step done" leads; otherwise the slow-plant line does, since the card already prints the wait. */
+    var parts = warpNote || /^Step done/.test(text) ? [text, extra, advice] : [extra, text];
+    full = (warpNote ? [full, extra, advice] : parts).filter(Boolean).map(function (p) { return p.replace(/\.?$/, '.'); }).join(' ');
+    text = warpLineFit(parts);
     if (el.textContent !== text) el.textContent = text;
+    if (el.title !== full) el.title = full;
     el.hidden = !text;
     var want = 'warp-info mono' + (cls ? ' ' + cls : '');
     if (el.className !== want) el.className = want;
@@ -5682,8 +5707,10 @@
     if (a.ck.acc_met || a.ck.awaiting_ack) {
       return 'Wait complete — back at ' + cur + '× (this step fast-forwards at ' + rung.speed + '×).';
     }
-    var lead = span ? span.text + (span.left ? ' left' : '') + ' at 1× — '
-                    : 'How long this takes depends on the plant — ';
+    var lead = forBar   // the bar's slot is two lines beside "Auto warp": the same facts, shorter lead
+      ? (span ? span.text.replace(/^About a /, '~1 ').replace(/^About /, '~').replace(/^Under a /, 'Under 1 ') + (span.left ? ' left' : '') : 'Time depends on the plant') + ' — '
+      : span ? span.text + (span.left ? ' left' : '') + ' at 1× — '
+             : 'How long this takes depends on the plant — ';
     var want = cklStepSpeed(s, a);
     /* NEVER "fast-forwarding at 1×" (layman pass 4): that sentence contradicts itself, and it is
      * what the line printed on an action substep authored at 1× (pwr_heatup 3a) and would have
@@ -5700,7 +5727,7 @@
      * two-surfaces-disagreeing defect this formatter exists to prevent. */
     return lead + (want === rung.speed
       ? 'fast-forwarding at ' + want + '×.'
-      : 'fast-forwarding at ' + want + '× — ' + rung.speed + '× needs a quiet plant.');
+      : (forBar ? 'now ' + want + '×; ' : 'fast-forwarding at ' + want + '× — ') + rung.speed + '× needs a quiet plant.');
   }
   /* IS THE POINTER IN THIS ELEMENT? (#605.) `:hover` cannot answer it here — the element is
    * BRAND NEW, built microseconds ago by an innerHTML rebuild, and the browser does not
@@ -12356,7 +12383,7 @@
       warpEnd = { said: 'Staying at 1× for this step.', until: Date.now() + 2000 };
       render(latest);
     });
-    // "Walkthrough sets time warp" (#807 item 7) — a UI preference only, never routed through
+    // "Auto warp" (the walkthrough sets time warp; #807 item 7) — a UI preference only, never routed through
     // cmd()/handleCommand: it decides whether THIS BROWSER'S walkthrough pacing is allowed to
     // touch the speed bar at all, which is not a plant act and has no SOE/telemetry business
     // (same reasoning as `cklAuto.over` above, one comment block up).
@@ -14930,7 +14957,7 @@
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
         buildCsv: buildCsv, csvNum: csvNum, buildDiagBundle: buildDiagBundle,
-        setSeries: function (id, on) { ui.series[id] = !!on; },   /* #921: the export test switches the log channels on */
+        setSeries: function (id, on, side) { ui.series[id] = !!on; if (side) ui.seriesSide[id] = side; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
         /* #670 redesign — the walkthrough chart preset as the chart holds it, and the synoptic mode the
