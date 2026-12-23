@@ -159,8 +159,9 @@ html[data-channel="dev"] .brand-test {
 .doc { display: grid; grid-template-columns: minmax(0, 1fr); }
 .doc-head { padding: 36px var(--g) 28px; border-bottom: 1px solid var(--border); }
 .doc-head p { margin: 0; color: var(--dim); font-size: 17px; max-width: 640px; }
-/* "On this page": a closed list on a phone, always open at the left on a desktop. The desktop
-   half needs ::details-content; a browser without it shows the same closed list there. */
+/* "On this page": a closed list on a phone, always open at the left on a desktop. Holding it open
+   needs ::details-content, so everything that turns the summary into a plain heading is inside
+   @supports: a browser without it keeps a closed list that opens on a click. */
 .toc { border-bottom: 1px solid var(--border); font: 500 15px/1.4 var(--sans); }
 .toc summary {
   padding: 0 var(--g); line-height: 48px; cursor: pointer; font: 500 12px/48px var(--mono);
@@ -202,11 +203,14 @@ html[data-channel="dev"] .brand-test {
   .has-toc .doc-head { grid-column: 1 / -1; }
   .toc-col { border-right: 1px solid var(--border); padding: 28px 24px 36px var(--g); min-width: 0; }
   .toc { position: sticky; top: 76px; border: 0; font-size: 14px; max-height: calc(100vh - 96px); overflow-y: auto; }
-  .toc summary { padding: 0; line-height: 24px; margin-bottom: 8px; pointer-events: none; list-style: none; }
-  .toc summary::-webkit-details-marker { display: none; }
+  .toc summary { padding: 0; line-height: 24px; margin-bottom: 8px; }
   .toc nav { padding: 0; }
   .toc a { min-height: 0; }
-  .toc::details-content { content-visibility: visible; display: block; block-size: auto; }
+  @supports selector(::details-content) {
+    .toc summary { pointer-events: none; list-style: none; }
+    .toc summary::-webkit-details-marker { display: none; }
+    .toc::details-content { content-visibility: visible; display: block; block-size: auto; }
+  }
   .has-toc .body { padding: 8px var(--g) 56px 44px; }
 }
 

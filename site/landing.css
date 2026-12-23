@@ -28,7 +28,10 @@
 .legend { display: none; flex-wrap: wrap; gap: 6px 26px; margin: 12px 0 0; padding: 0; list-style: none; font: 500 13px var(--sans); }
 .legend b { color: var(--caution); font: 500 12px var(--mono); margin-right: 8px; }
 .figno { padding: 10px var(--g) 12px; font: 500 11px/1.5 var(--mono); color: var(--muted); letter-spacing: .6px; }
+.cap-whole { display: none; }   /* the caption follows the <picture> breakpoint in index.html */
 @media (min-width: 700px) {
+  .cap-whole { display: inline; }
+  .cap-close { display: none; }
   .phone-note { display: none; }
   .shot { margin: var(--g) var(--g) 0; }
   .mk { display: block; }
