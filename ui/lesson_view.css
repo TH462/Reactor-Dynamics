@@ -32,7 +32,7 @@
 @keyframes lsn-nudge { 50% { box-shadow: 0 0 0 4px #fff; } }
 
 .lsn-name { position: absolute; transform: translateX(-50%); padding: 0 4px; border-radius: 3px; background: #0b0e13e6; color: #fff;
-  font: 600 16px/17px var(--sans, system-ui, sans-serif); text-align: center; white-space: pre; }
+  font-family: inherit; font-size: var(--lsn-name, 16px); line-height: 17px; font-weight: 600; text-align: center; white-space: pre; }
 
 /* Every box above the list has a fixed height, so a longer line moves nothing; the list takes what is left and scrolls. */
 .instr-current.lsn-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }

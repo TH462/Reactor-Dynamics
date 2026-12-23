@@ -31,6 +31,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [Unreleased]
 
 - **Lesson 1: the strip chart's gear button stands inside the chart** (#972). Its time buttons were wider than elsewhere, so the gear stood 18 px over the alarm panel at 1366x768.
+- **Lesson 1: the part names on the drawing take the same room in every font** (#972). In a wide font (GitHub's, 18 % wider) "Steam generator" ran onto a valve reading.
+- **Walkthrough routes: a break is proven on the first seed that shows it** (rc32 CI run 51458348844, part J 135 of 138). GitHub's processor takes another path
+  from the same seed, and three breaks aimed at one seed stayed blind there. The runner now tries up to eight, and a red on another seed counts only if the
+  unbroken ride is green on it. MEASURED: a break emptied on purpose fails after all eight; without that control it had passed on seed 99.
 
 ## [Alpha 1.11.3-rc32] — 2026-12-23
 
