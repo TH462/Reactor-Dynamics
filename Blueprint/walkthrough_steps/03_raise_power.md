@@ -87,7 +87,7 @@ Note: At low power, a faster rate cools the water quicker than the rods and the 
 
 Suggested time warp: 10×.
 
-Note: ΔREF is how far AVG COOLANT TEMPERATURE is from its target for the present load. Below zero is too cold. From the startup walkthrough it reads about −8 °F, and the dilution brings it within range in about 5 plant-minutes.
+Note: ΔREF is how far AVG COOLANT TEMPERATURE is from its target for the present load. Below zero is too cold. From the startup walkthrough it reads about −9 °F, and the dilution brings it within range in about 5 plant-minutes.
 
 ()4c. Set LOAD to 15 MW.
 
@@ -101,7 +101,7 @@ Suggested time warp: 10×.
 
 Suggested time warp: 5×.
 
-Note: If you withdrew rods early, this takes 2 to 5 plant-minutes longer.
+Note: If you withdrew rods early, this takes 1 to 2 plant-minutes longer.
 
 ()4f. Bring ΔREF back between −1.5 and +5.0 °F for half a plant-minute. If it is below −1.5, tap WITHDRAW; if above +5.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
 
@@ -183,7 +183,7 @@ Note: If you stop here, press ⏸ (Pause). If you leave the clock running, tap I
 
 Background
 
-CONTROL ROD POSITION already reads about 550 of 627, and the rest of the power increase uses about 50 more steps. Falling boron strengthens the reaction, so the rods can stay lower and keep travel to use later.
+CONTROL ROD POSITION already reads about 545 of 627, and the rest of the power increase uses about 50 more steps. Falling boron strengthens the reaction, so the rods can stay lower and keep travel to use later.
 
 [HIGHLIGHTED: Load Setpoint, Withdraw, Insert (pulsing); ΔREF, Boron Concentration, Control Rod Position, Turbine Load, Tavg, Generator Output, Reactor Power (steady)]
 
@@ -231,7 +231,7 @@ Suggested time warp: 10×.
 
 Suggested time warp: 5×.
 
-Note: Keep AVG COOLANT TEMPERATURE under 590 °F. After the taps, wait at 10× for ΔREF +7.0 °F, up to 40 plant-minutes. Lower the target another 20 ppm only if ΔREF is still short. You may see an alarm: Heatup Rate High. Your WITHDRAW taps are warming the water. This is normal. GOVERNOR shows how far the turbine's steam valves are open. If it reads 100 % and OUTPUT is short of LOAD, the water is too cool to carry the load, and this warm-up brings OUTPUT up.
+Note: Keep AVG COOLANT TEMPERATURE under 590 °F. After the taps, wait at 10× for ΔREF +7.0 °F, up to 40 plant-minutes. Lower the target another 20 ppm only if ΔREF is still short. You may see two alarms: Pressurizer Pressure Low because the LOAD increase cooled the water, and Heatup Rate High as your WITHDRAW taps warm it. This is normal. GOVERNOR shows how far the turbine's steam valves are open. If it reads 100 % and OUTPUT is short of LOAD, the water is too cool to carry the load, and this warm-up brings OUTPUT up.
 
 ()8d. Wait for OUTPUT to reach 95 MW.
 
@@ -262,7 +262,7 @@ At full load the rods stop withdrawing at 103 % power, so you withdraw them at 9
 
 ()9b. Hold ΔREF within ±1.5 for 5 plant-minutes. If below −1.0, tap WITHDRAW; above +1.0, INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute. Above 100.5 % REACTOR POWER, limit WITHDRAW to one tap.
 
-Note: At 103 % REACTOR POWER the rods stop withdrawing, so near full power go one tap at a time. If ΔREF stays below −1.0 °F with CONTROL ROD POSITION at 619 or more, set LOAD to 95 MW, warm to ΔREF +7.0 °F as in step 8, then set LOAD to 100 MW.
+Note: The rods stop withdrawing at 103 % REACTOR POWER. If a tap does nothing, wait a plant-minute and tap again. If ΔREF stays below −1.0 °F with CONTROL ROD POSITION at 619 or more, set LOAD to 95 MW, warm to ΔREF +7.0 °F as in step 8, then set LOAD to 100 MW. You may see an alarm: Pressurizer Pressure Low, because the last LOAD increase cooled the water. This is normal.
 
 Suggested time warp: 5×.
 
@@ -276,6 +276,10 @@ REACTOR POWER reads near 101 % because it counts only fission, the splitting of 
 
 
 ## Notes — agent record, NOT step text
+
+### 2026-12-23 — steps 8 and 9 name Pressurizer Pressure Low (lane/raise4, after lane/phys)
+
+Re-measured on the pressurizer that loses heat: 4b about −9 °F (−8 before), 4e 1 to 2 plant-minutes longer (2 to 5), step 6's rods about 545 (550). 8c and 9b name Pressurizer Pressure Low. Step 9 declares it, so the clock keeps 5×: 65 s of real time, was 274. Numbers: TUNING_LOG 2026-12-23-develop-s.
 
 ### 2026-12-23 — steps 4 to 7: the climb band (lane/raise4)
 

@@ -524,10 +524,10 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   plant-minute**. Measured: a step moves ΔREF **0.4 to 0.75 °F (0.2 to 0.4 °C)** at 50 to 95 % power, a minute or two after the tap, so
   faster tapping overshoots. The taps of a set go together: one tap a plant-minute is too slow. **At full load, above 100.5 % REACTOR
   POWER, tap WITHDRAW once per set:** power reads about 101.5 % there (fission only, before decay heat builds), and a 2-tap set met the
-  **103 %** power-range rod stop and was cut short (Ginna UFSAR ch 7, ML20339A027); one tap at a time peaked at 102.2 % on 15 of 15 seeds.
+  **103 %** power-range rod stop and was cut short (Ginna UFSAR ch 7, ML20339A027); one tap at a time peaked at 101.8 to 102.8 % on 49 rides, none cut short.
 - **Do not fight the dilution during the climb.** The falling boron warms the water by about 3 °F (1.7 °C) a plant-minute, and each load
-  increase uses that heat. Holding ΔREF at zero between load increases means inserting rods against the boron: measured, 80 to 106
-  steps in and 28 to 41 plant-minutes for the first 30 MWe, against no steps in and 11 to 18 plant-minutes when the load follows. The
+  increase uses that heat. Holding ΔREF at zero between load increases means inserting rods against the boron: measured, 71 to 91
+  steps in and 31 to 39 plant-minutes for the first 30 MWe, against no steps in and 12 to 19 plant-minutes when the load follows. The
   warm side is wide for that reason. Real plants also make up the power defect with dilution (WTSM 19, ML11223A342).
 - **At full power, with the boron at its target, hold ΔREF within ±1.5 °F (±0.8 °C) for 5 plant-minutes.**
   On a plant with automatic rod control, that controller keeps the same band: it starts the rods at 1.5 °F (0.8 °C)
@@ -535,24 +535,27 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   are yours.
 - **ΔREF swings while the load moves.** TREF follows the LOAD setting, so each LOAD step drops ΔREF at once (15 MWe is
   about 5 °F (2.8 °C)); measured, it reaches 10 to 20 °F (5.6 to 11.1 °C) low on the 30 MWe stage before the rods catch up, and up to
-  15 °F (8.3 °C) high while the next load increase begins. **If you stop between load increases, press ⏸ (Pause).** With the clock running, tap
-  INSERT whenever ΔREF is above +5.0 °F (+2.8 °C): left alone for 5 minutes the falling boron warms the water about 24 °F (13.3 °C) past program and
+  17 °F (9.4 °C) high while the next load increase begins. **If you stop between load increases, press ⏸ (Pause).** With the clock running, tap
+  INSERT whenever ΔREF is above +5.0 °F (+2.8 °C): left alone for 5 minutes the falling boron warms the water about 25 °F (13.9 °C) past program and
   the atmospheric dump valve opens fully. Measured, 15 minutes alone does not trip the reactor. The band applies after OUTPUT arrives; it is not a limit during the climb.
 - **Below the band before the first LOAD move, leave the rods** while BORON CHEM falls and let the dilution bring the water up:
-  measured from the startup walkthrough, ΔREF reads about −8 °F (−4.4 °C) and reaches the band in about 5 plant-minutes. Withdrawing on
+  measured from the startup walkthrough, ΔREF reads about −9 °F (−5.0 °C) and reaches the band in about 5 plant-minutes. Withdrawing on
   top of the dilution left the water still climbing when LOAD went in, the lag after LOAD never showed, and the stage's warm-up raised
   HEATUP RATE HI on 6 of 10 runs.
 - **A deep sag can isolate letdown, and it stays isolated.** PRESSURIZER LEVEL under **17 %** shuts letdown (LETDOWN reads
   ISOLATED); it stays shut until you press **OPEN**, and OPEN is refused until the level is back above **20 %**: press it as
   soon as the level gets there. Left shut, the
-  water's reheat fills the pressurizer. Measured: a player 5 to 7 plant-minutes late on the rods isolated letdown on
-  4 of 6 runs (lowest level 15 to 18 %); without OPEN each tripped on pressurizer level high at stage 3 to 5, and
+  water's reheat fills the pressurizer. Measured: a player 5 plant-minutes late on the rods kept letdown on 6 of 6 runs (lowest level 19.7 %); 7 plant-minutes late
+  isolated it on 3 of 3 (lowest 16.2 %). Without OPEN each of those tripped on pressurizer level high during the 90 MWe stage, and
   pressing OPEN, every run finished.
 - Avoid SUR alarms; let Tavg and xenon follow.
 - **Coming from a startup, boron leads the climb.** Start the dilution **920 → 855 ppm** before the
-  first load step, and hold at 50 MWe until boron reads **885 ppm** or below. Measured: the bank
-  reaches full power at **597 to 607 of 627**. Coming straight from a startup, climbing without that hold runs
-  the bank to its top stop (627) by 90 MWe and leaves no upward rod authority.
+  first load step. At 50 MWe, go on once boron reads **885 ppm** or below, or ΔREF reads above +5.0 °F (+2.8 °C). Measured: the bank
+  reaches full power at **596 to 601 of 627**, so it can still move both ways.
+- **Pressure runs low through the middle of the climb.** Each load increase cools and shrinks the water faster than the pressurizer
+  heaters can make up. Measured from the startup, the player reading each line: PRIMARY PRESSURE falls to 1876 to 1950 psi (12.93 to 13.44 MPa) in the 75 MWe stage,
+  against the 1800 psi (12.41 MPa) trip, and stays under the Pressurizer Pressure Low alarm for 14 to 25 plant-minutes in all. It can light once more
+  at 95 MWe and at full load. The heaters bring it back.
 - **Do the last pulls at 95 MWe, not at 100.** At full load fission power reads near **101 %** and a pull's
   jump touches the **103 %** rod stop, which cuts it to a step or two. Warm the water to **ΔREF +7.0 °F (+3.9 °C)**
   at 95 MWe (Tavg about 586 °F (307.8 °C)); the last 5 MWe brings it back near the **580 °F (304.4 °C)** program.
