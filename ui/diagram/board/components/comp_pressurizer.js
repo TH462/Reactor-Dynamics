@@ -181,7 +181,7 @@
       x: 40, y: waterTop, width: 120, height: 0, fill: 'url(#' + ids.water + ')' });
     var surfLine = h('line', { 'data-role': 'pzr-surface', x1: 50, y1: 0, x2: 150, y2: 0, stroke: '#ffe2d2', strokeWidth: 2.4 });
 
-    var surgeJoined = false, surgeBore = h('rect', { x: 88, y: 520, width: 24, height: 34, stroke: EDGE, strokeWidth: 1.4 });
+    var surgeBore = h('rect', { x: 88, y: 520, width: 24, height: 34, stroke: EDGE, strokeWidth: 1.4 }), surgeNz = RD.BoardH.nozzle(h, StdPipe, K, surgeBore, 8);
 
     // ---- heater elements ----
     var heatGlow = h('rect', { x: 0, y: 0, width: 0, height: 0, rx: 24,
@@ -341,7 +341,7 @@
       heatGlow,
       h('g', null, heaterRods.map(function (r) { return [r.sheath, r.hot, r.plug]; })),
       // surge nozzle and its screen
-      surgeBore,
+      surgeBore, surgeNz.g,
       h('rect', { x: 84, y: 512, width: 32, height: 10, rx: 2, fill: CUTHI, stroke: EDGE, strokeWidth: 1.2 }),
       heaterBubbles,
       sprayFan, sprayNozGlow, sprayDrops,
@@ -357,7 +357,7 @@
       h('g', null, gEls));
 
     var unwatch = StdPipe.watchScale(svg, function (s) {
-      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false);
+      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; surgeNz.place(s, [[100, 554], [100, 500]]); rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false);
         // Chrome paints SVG text at the scale it was laid out at: lay the band's text out again (see relayText, comp_steam_generator.js)
         [bandLo, bandHi, bandMid].forEach(function (e) { var x = e.getAttribute('x'); if (x) { e.setAttribute('x', +x + 0.01); e.setAttribute('x', x); } }); }
     });
@@ -472,7 +472,7 @@
         waterStops[0].setAttribute('stop-color', waterC.bore);
         waterStops[1].setAttribute('stop-color', waterC.flow);
         steamGrad.setAttribute('color', steamC.bore);
-        if (!surgeJoined) surgeBore.setAttribute('fill', waterC.flow);
+        if (!surgeNz.joined()) surgeBore.setAttribute('fill', waterC.flow);
         last.temp = temp;
       }
 
@@ -578,14 +578,15 @@
       // the spray line's internal runs and the surge nozzle are painted from the pipes on them
       joinPipe: function (id, j) {
         if (id === 'spray-in') { sprayJoin = j; sprayState = null; return true; }
-        return id === 'surge';
+        if (id !== 'surge') return false;
+        surgeNz.joinPipe(j);
       },
       paintLeg: function (id, s) {
-        if (id === 'surge') { surgeJoined = true; surgeBore.setAttribute('fill', s.bore); return; }
+        if (id === 'surge') { surgeNz.paintLeg(s); return; }
         var first = !sprayState; sprayState = s;
         if (first) rebuildSprayPipes(lastS, !!lastSprayOn, lastShowFlow !== false); else paintSpray();
       },
-      legEls: function (id) { var k = id === 'spray-in' && sprayConns.firstChild; return k ? { bore: k.childNodes[1], flow: k.childNodes[2] } : null; },
+      legEls: function (id) { if (id === 'surge') return surgeNz.els(); var k = id === 'spray-in' && sprayConns.firstChild; return k ? { bore: k.childNodes[1], flow: k.childNodes[2] } : null; },
       destroy: function () { if (unwatch) { unwatch(); unwatch = null; } }
     };
   }

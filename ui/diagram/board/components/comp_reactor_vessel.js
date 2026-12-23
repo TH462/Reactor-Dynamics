@@ -657,8 +657,8 @@
       function flowLine(pts) {
         return K.flowLine({ points: pts.map(function (q) { return [q[0] * s, q[1] * s]; }), d: D, fluid: { phase: 'water', temp: st.tcold } });
       }
-      hotNz.place(s, [[422, 214], [388, 214]]);
-      coldNz.place(s, [[422, 295], [409, 295]]);
+      hotNz.place(s, [[422, 214], [362, 214]]);
+      coldNz.place(s, [[422, 295], [392, 295]]);
       // hot leg / cold leg: bare mating flanges at the vessel wall (no protruding stub);
       // the modular pipe in the full diagram connects straight to these.
       connsG.appendChild(K.flange({ x: 422 * s, y: 214 * s, angle: 0, d: D }));

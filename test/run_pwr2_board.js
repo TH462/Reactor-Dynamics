@@ -173,6 +173,7 @@ function fakeKit(extra) {
     pipe: function () { return fakeH('g', null, [fakeH('polyline'), fakeH('polyline'), fakeH('polyline')]); } };
   return Object.assign({ createKit: function () { return kit; }, watchScale: function () { return function () {}; }, phaseTempColor: tag,
     fluidAt: function (ph, t, v) { return ph === 'water' && v > 0 ? tag('mix' + v.toFixed(2), t) : tag(ph, t); },
+    settledAt: function (t, v, k) { return Object.assign(window.StdPipe.settledAt(t, v, k), { body: (v > 0 ? 'mix' + v.toFixed(2) : 'water') + '@' + t }); },   // its layers are real, a part drawn in one colour is tagged
     steamShare: window.StdPipe.steamShare, BUBBLE: window.StdPipe.BUBBLE, dress: no, follow: no, seat: no }, extra || {});
 }
 function buildSG() {
@@ -2680,7 +2681,7 @@ var MUTS = [
    "function settled(frac) { return Math.max(0, Math.min(1, (0.15 - (frac || 0)) / 0.10)); }",
    "function settled(frac) { return 1; }"],
   ['the steam generator is never told the tube voids', WIRING_PATH, WSRC,
-   "hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold };",
+   "hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold, strat: loopFill(s).strat };",
    "hotVoid: 0, coldVoid: 0 };"],
   ['the highlight map loses the Steam Generator label', WIRING_PATH, WSRC,
    "'Pressurizer': 'pressurizer', 'Steam Generator': 'steamGenerator',\n    /* TWO LABELS",

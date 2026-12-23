@@ -192,7 +192,10 @@
    * or wisps running on through it. The water's own dash stays out of it, as it always has. `bore` is the vessel's own rect;
    * place(s, inward) sets the line, in vessel units from the flange inward, for a drawing at scale `s`. */
   function nozzle(h, S, K, bore, d) {
-    var g = h('g', { 'data-role': 'nozzle-flow' }), run = null, join = null, state = null, pts = null;
+    // clipped to the bore, so its line can run past the mouth and leave no square of plain water there
+    var id = RD.BoardH.uid('noz'), box = {}; ['x', 'y', 'width', 'height'].forEach(function (k) { box[k] = bore.getAttribute(k); });
+    var g = h('g', null), run = null, join = null, state = null, pts = null;
+    var hold = h('g', { 'data-role': 'nozzle-flow', clipPath: 'url(#' + id + ')' }, h('clipPath', { id: id }, h('rect', box)), g);
     function seat() { if (join && run) S.seat(run, pts, join, 0); }
     function paint() {
       if (!state || !run) return;
@@ -200,7 +203,7 @@
       S.follow(run, state, true);
     }
     return {
-      g: g,
+      g: hold,
       place: function (s, inward) {
         RD.BoardH.clear(g);
         g.setAttribute('transform', 'scale(' + (1 / s).toFixed(4) + ')');
@@ -217,6 +220,47 @@
     };
   }
 
+  /* A HOLLOW THAT IS NOT A PIPE, SETTLED: steam in the top of it, water in the bottom, the surface level. `pts` is its outline; the
+   * surface stands where the steam's share of the AREA is the steam fraction, found on a 1 px sweep of the outline.
+   * `lip` { x, dir, run, y, d }: a level pipe opens into it at x on the side dir (+1 right), its bore d centred on y. Within `run`
+   * of that mouth the surface bends from the pipe's own to the hollow's, so the layer crosses the mouth without a step. */
+  function hollow(h, S, pts, lip) {
+    var id = RD.BoardH.uid('hol'), xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), N = Math.ceil(x1 - x0), cols = [], all = 0;
+    for (var i = 0; i < N; i++) {
+      var x = x0 + (i + 0.5) * (x1 - x0) / N, cut = [];
+      pts.forEach(function (a, k) { var b = pts[(k + 1) % pts.length]; if ((a[0] <= x) !== (b[0] <= x)) cut.push(a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); });
+      cut.sort(function (a, b) { return a - b; });
+      for (var c = 0; c + 1 < cut.length; c += 2) { cols.push([x, cut[c], cut[c + 1]]); all += cut[c + 1] - cut[c]; }
+    }
+    function smooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+    function surf(x, y, v) {
+      if (!lip) return y;
+      return y + (lip.y - lip.d / 2 + v * lip.d - y) * smooth(1 - (lip.x - x) * lip.dir / lip.run) * (1 - smooth((v - 0.7) / 0.28));
+    }
+    function level(v) {
+      var lo = y0, hi = y1;
+      for (var n = 0; n < 24; n++) { var y = (lo + hi) / 2, got = 0; cols.forEach(function (q) { got += Math.max(0, Math.min(q[2], surf(q[0], y, v)) - q[1]); }); if (got < v * all) lo = y; else hi = y; }
+      return (lo + hi) / 2;
+    }
+    var outline = 'M' + pts.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' L') + ' Z';
+    var water = h('path', { d: outline, 'data-hollow': 'water' }), steam = h('path', { d: '', 'data-hollow': 'steam' }), key = null, lv = null;
+    var g = h('g', { 'data-role': 'settled', 'data-no-outline': '1', style: { display: 'none' } }, h('clipPath', { id: id }, h('path', { d: outline })), h('g', { clipPath: 'url(#' + id + ')' }, water, steam));
+    return { g: g, clip: 'url(#' + id + ')',
+      paint: function (tempC, v, strat) {
+        var s = S.settledAt(tempC, v, strat), k = [s.water, s.steam, v, s.aw.toFixed(3), s.as.toFixed(3)].join('|');
+        if (k === key) return; key = k;
+        g.style.display = s.as > 0 || s.aw > 0 ? '' : 'none';
+        water.setAttribute('fill', s.water); water.setAttribute('opacity', s.aw.toFixed(3));
+        steam.setAttribute('fill', s.steam); steam.setAttribute('opacity', s.as.toFixed(3));
+        if (v === lv || !(s.as > 0)) return; lv = v;
+        var y = level(v), at = [x1 + 1, x0 - 1], i;
+        if (lip) for (i = 0; i <= 12; i++) at.push(lip.x - lip.dir * lip.run * i / 12);
+        at.sort(function (a, b) { return b - a; });
+        steam.setAttribute('d', 'M' + (x0 - 1).toFixed(2) + ',' + (y0 - 1).toFixed(2) + ' H' + (x1 + 1).toFixed(2) + at.map(function (x) { return ' L' + x.toFixed(2) + ',' + surf(x, y, v).toFixed(2); }).join('') + ' Z');
+      } };
+  }
+
   var uidCounter = 0;
   RD.BoardH = {
     h: h,
@@ -224,6 +268,7 @@
     softGlow: softGlow,
     valveFlow: valveFlow,
     nozzle: nozzle,
+    hollow: hollow,
     uid: function (prefix) { return (prefix || 'bd') + (++uidCounter).toString(36); },
     clear: function (el) { while (el.firstChild) el.removeChild(el.firstChild); }
   };

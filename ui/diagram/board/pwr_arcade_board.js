@@ -203,6 +203,8 @@
   // the pipes that run together (std_pipe setFlowSpeed), named as on the full board: the steam and turbine lines' wisps are the stronger ones
   var PIPE_SYS = { p_hot1: 'primary', p_hot2: 'primary', p_surge: 'surge', p_cold1: 'primary', p_cold2: 'primary', p_cold3: 'primary', p_spray: 'spray',
     p_st1: 'steam', p_st2: 'turbine', p_st3: 'turbine', p_ex: 'exhaust', p_du1: 'dump', p_du2: 'dump', p_cd1: 'feed', p_fw: 'feed', p_cw1: 'circ', p_cw2: 'circ' };
+  // how far the loop has settled: the full board's own 15 % and 5 % of flow
+  function loopStill(i) { return fin(i.flow_pct) ? Math.max(0, Math.min(1, (15 - i.flow_pct) / 10)) : 0; }
   var DRIVER = {
     suppressBuiltInControls: function () { return true; },
     compProps: function (item, s) {
@@ -217,7 +219,7 @@
           return { level: i.pzr_level_pct, normLo: 57, normHi: 67, heaterPower: 100 * hk / heaterCap(), heaterElevPct: [5, 15], heaterOn: hk > 0.5,
             spray: (i.spray_valve_pct || 0) > 0.5, temp: tsatP(i.pressure_mpa), sprayTemp: tcold, glow: true, showFlow: true }; }
         case 'steamGenerator': return { power: i.core_heat_pct, level: (i.sg_level_pct || 0) * 0.91, narrowLevel: i.sg_level_pct, boil: Math.min(100, (i.steam_flow_pct || 0) * 0.85),
-          temp: tst, thot: thot, tcold: tcold, showFlow: true, glow: true, hotVoid: loopSteam(s), coldVoid: 0, feedC: FEED_C };
+          temp: tst, thot: thot, tcold: tcold, showFlow: true, glow: true, hotVoid: loopSteam(s), coldVoid: 0, strat: loopStill(i), feedC: FEED_C };
         case 'imrobpq4a70': return { running: i.rcp_running === true, speed: i.rcp_running ? 1 : Math.max(0, flow / 100 - 0.2), temp: tcold, cavitating: false, shake: 0, contents: 'water' };
         case 'imrr45syy4v': return { openFrac: (i.governor_pct || 0) / 100, contents: 'steam', temp: tst, flow: mwe > 0.5, disabled: false, speed: mwe / 100, sys: 'turbine' };
         case 'imrprmm4u5q': return { openFrac: dump / 100, contents: 'steam', temp: tst, flow: dump > 0.5, disabled: false, speed: dump > 0.5 ? 0.3 + dump / 100 : 0, sys: 'dump' };
@@ -247,8 +249,8 @@
       var f = { p_st2: tu, p_st3: tu, p_ex: tu, p_du1: du, p_du2: du, p_fw: i.feed_flow_pct || 0, p_cd1: i.feed_flow_pct || 0, p_st1: st,
         p_spray: i.spray_valve_pct || 0 }[id];
       if (f == null) f = fin(i.flow_pct) ? i.flow_pct : 100;
-      var hot = id === 'p_hot1' || id === 'p_hot2' || id === 'p_surge', fl = fin(i.flow_pct) ? i.flow_pct : 100;
-      return { active: f > 0.5, speed: Math.max(0.05, f / 100), dir: 1, sys: PIPE_SYS[id], v: hot ? loopSteam(s) : 0, strat: hot ? Math.max(0, Math.min(1, (15 - fl) / 10)) : 0 };
+      var hot = id === 'p_hot1' || id === 'p_hot2' || id === 'p_surge';
+      return { active: f > 0.5, speed: Math.max(0.05, f / 100), dir: 1, sys: PIPE_SYS[id], v: hot ? loopSteam(s) : 0, strat: hot ? loopStill(i) : 0 };
     },
     pipeTemp: function (id, s) {
       var i = IN(s);
