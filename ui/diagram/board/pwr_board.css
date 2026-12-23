@@ -827,6 +827,9 @@
    reduced motion, where the dashed rectangle is the one declared moving cue (#740) and stays. */
 .bd-focus-ol.bd-step-ol { opacity: 0.95; }
 .bd-focus-ol.bd-step-ol.bd-step-press { animation: bdStepSil 1.2s ease-in-out infinite; }
+/* the button beside an outlined valve (pwr_board.js stepKeyRing) */
+.pwr-board-stage .bd-tile:is(.bd-key-press, .bd-key-watch)::after { content: ''; position: absolute; inset: -4px; border: 2.5px solid #5af0ff; border-radius: 5px; pointer-events: none; opacity: 0.95; }
+.pwr-board-stage .bd-tile.bd-key-press::after { animation: bdStepSil 1.2s ease-in-out infinite; }
 @keyframes bdStepSil { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
 .pwr-board-stage .bd-halo.bd-halo-sil:is(.ckl-watch-glow, .ckl-check-glow, .ckl-step-done) {
   box-shadow: none; outline-color: transparent; animation: none;
@@ -836,6 +839,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .bd-focus-ol.bd-step-ol.bd-step-press { animation: none; opacity: 0.95; }
+  .pwr-board-stage .bd-tile.bd-key-press::after { animation: none; }
   .bd-focus-ol.on { animation: none; opacity: 0.9; }
   .bd-focus-ol.bd-out { animation: none; opacity: 0; }
   .pwr-board-stage.bd-dimming > .bd-tile, .pwr-board-stage.bd-dimming > svg:first-child > *,

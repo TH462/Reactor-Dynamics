@@ -50,6 +50,7 @@ var PATCH = {
   rod_no_stop:         [B, "heldRod = 0; cmd({ action: 'rod_stop', group_id: heldGid });", 'heldRod = 0;'],
   switch_keeps_profile:[A, ", simplified: engSimp(key) });\n    simpleLineup();", " });\n    simpleLineup();"],
   feed_auto_wrong:     [B, "ba.addEventListener('click', function () { cmd({ action: 'set_feed_coupled', active: true }); });", "ba.addEventListener('click', function () { cmd({ action: 'set_feedwater_flow', pct: 50 }); });"],
+  held_key_repeats:    [B, "t.addEventListener('keydown', function (e) { if (e.repeat", "t.addEventListener('keydown', function (e) { if (0"],
   no_reset_path:       [B, "cmd({ action: isTripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });"],
   failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario || lessonOn() ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario || lessonOn();"],
   tools_tab_kept:      [A, "    if (busy && lastToolsTab === 'failures') lastToolsTab = 'indications';\n", ''],
@@ -304,7 +305,11 @@ function shadowRoot() {
      rf.dropWhy + ' at ' + (rf.dropAt && rf.dropAt.toFixed(1)) + ', now ' + rf.accNow + 'x');
   ck('4d. ...and still no automatic trip', f1.t.scrammed !== true, String(f1.t.scrammed));
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'simple_board_flash.png') });
-  await p.click('#sbTrip'); await ride(2, 1);
+  await p.evaluate(function () { var b = document.getElementById('sbTrip'); window.__held = 0; b.focus(); b.addEventListener('click', function () { window.__held++; }); });
+  for (var hk = 0; hk < 12; hk++) await p.keyboard.down('Enter'); await p.keyboard.up('Enter');
+  var held = await p.evaluate(function () { return window.__held; });
+  ck('4-key. Enter held down on REACTOR TRIP is one press, so it never trips and then resets', held === 1, held + ' presses');
+  await ride(2, 1);
   var ft = await snap(), tcls = await p.evaluate(function () { return document.getElementById('sbTrip').className; });
   ck('4e. a press of the Reactor Trip button trips the reactor', ft.t.scrammed === true && /tripped/.test(tcls), ft.t.scrammed + ' ' + tcls);
   await p.evaluate(function () { window.__cmds = []; });

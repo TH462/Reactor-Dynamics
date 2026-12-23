@@ -590,6 +590,7 @@ physical-quantity vocabulary.
                                       //   (_heater_cut), and the failed_pzr_heaters casualty — and only this one
                                       //   has an indication, so do not read a zero as "shed" without checking it.
     "afw_pump_running": bool,         // AFW PUMP demand (run lights, honest) — distinct from delivered flow afw_active; the TMI-2 pumps-running/valves-shut split
+    "afw_motor_pump_turning": bool, "afw_turbine_pump_turning": bool,   // PWR2: each aux feed pump's own SHAFT (a blackout turns the turbine pump alone); the board draws both
     "afw_blocked": bool,              // AFW block/discharge valve SHUT — pumps can run against it (the TMI-2 tag-out)
     "afw_discharge_pressure_mpa": float,   // AFW discharge head: SG pressure + margin while delivering, pinned at
                                       //   SHUTOFF when demanded into a blocked discharge, 0 when not demanded.

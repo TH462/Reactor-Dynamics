@@ -242,6 +242,26 @@ var STARTS = [
   var after = await p.evaluate(function () { return { lapsed: window.__lapsed, cmds: window.__cmds.join(','), msiv: RD.__dev.service().assembleSnapshot().instruments.msiv_open, tag: !!document.querySelector('.bd-msiv-confirm') }; });
   ck('MSIV: a click where CONFIRM? was, 0.5 s after it expired, closes nothing; it asks again', !!tag && under === 'bdVlvMsiv' && after.lapsed && after.cmds === '' && after.msiv === true && after.tag,
     'under the tag: ' + under + ', expired ' + after.lapsed + ', commands [' + after.cmds + '], MSIV open ' + after.msiv);
+  /* A HELD KEY IS ONE PRESS (critic, 2026-12-23). The browser repeats the click of a focused button while Enter is held: 0.9 s on the MSIV button sent
+   * 17 commands past its two-press guard, and SCRAM sent scram, then reset_rps. The number arrows keep repeating.
+   * INJECTION, by hand 2026-12-23: pwr_board.js's keydown listener on the stage taken out -> the Enter check goes red. */
+  await p.waitForTimeout(3200);
+  var heldKey = async function (sel, key) {
+    await p.evaluate(function (q) { window.__cmds.length = 0; document.querySelector(q).focus(); }, sel);
+    for (var i = 0; i < 20; i++) { await p.keyboard.down(key); await p.waitForTimeout(25); }
+    await p.keyboard.up(key); await p.waitForTimeout(80);
+    return p.evaluate(function () { return window.__cmds.join(','); });
+  };
+  var bt = function (id) { return '[data-item="' + id + '"] button'; }, hk = {};
+  for (var kn of ['Enter', 'Space']) {
+    hk[kn] = [];
+    for (var hid of ['bdVlvMsiv', 'imrqr8ecji6', 'bdRodMg', 'bdVlvAfw', 'imrprbi6ui1']) hk[kn].push(await heldKey(bt(hid), kn));
+    await p.waitForTimeout(3200);   // the three arms lapse
+  }
+  var one = ',,,set_afw_block,set_charging_pump,set_cvcs_auto';   // the MSIV, SCRAM and ROD MG only ask; the two others act once
+  ck('a held Enter, and a held Space, is one press: no MSIV, SCRAM or ROD MG command, one press of the others', hk.Enter.join() === one && hk.Space.join() === one, JSON.stringify(hk));
+  var arrow = (await heldKey('[data-item="imrpq29jo7t"] .bd-num-steps button', 'Enter')).split(',').length;
+  ck('...and a number arrow still repeats while Enter is held', arrow >= 10, arrow + ' commands');
   ck('MSIV guard: no page errors', !errs.length, errs[0]);
   await p.close();
   await b.close();

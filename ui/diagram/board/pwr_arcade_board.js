@@ -617,6 +617,7 @@
     /* back to AUTO (critic round 1 M1, coordinator's call): the plant starts with heaters and spray in AUTO; the first
      * drag takes manual, and this chip, shown only while either is manual, returns both */
     $('pzrAuto').addEventListener('click', function () { cmd({ action: 'set_heater', auto: true }); cmd({ action: 'set_spray', auto: true }); });
+    $('tripBtn').addEventListener('keydown', function (e) { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });   // a held key is one press, or it trips and then resets
     $('tripBtn').addEventListener('click', function () {   // one press (owner, 2026-12-17); tripped, the same button resets
       var tripped = last && IN(last).rps_scrammed === true;
       cmd({ action: tripped ? 'reset_rps' : 'scram' });

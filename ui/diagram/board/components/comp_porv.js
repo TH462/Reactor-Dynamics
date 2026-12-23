@@ -243,14 +243,19 @@
         '@media (prefers-reduced-motion: reduce){.rt-recv .rt-drip,.rt-recv .rt-rim{animation:none!important}.rt-recv .rt-rim{opacity:1}}';
       (document.head || document.documentElement).appendChild(st);
     }
-    var W = 50, H = 35, px = cfg.portOff != null ? cfg.portOff : 17;
-    var wash = h('rect', { x: 2, y: 14, width: W - 4, height: H - 16, rx: 5, fill: '#8a949a', opacity: 0.7, style: { display: 'none' } });
-    var rim = h('rect', { 'class': 'rt-rim', x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 8, fill: 'none', stroke: '#f0a53b', strokeWidth: 2, style: { display: 'none' } });
+    /* A HORIZONTAL TANK ON TWO SADDLES, cut open (owner, 2026-12-23: the plant's equipment should "look like a machine"). It was a
+     * rounded box. Still no level: the inside is dark until something arrives. */
+    var W = 50, H = 35, px = cfg.portOff != null ? cfg.portOff : 17, EDGE = '#0a1218';
+    var SHELL = 'M6,1 H44 C51,3 51,26 44,28 H6 C-1,26 -1,3 6,1 Z', HOLLOW = 'M7,4 H43 C47.5,6 47.5,23 43,25 H7 C2.5,23 2.5,6 7,4 Z';
+    var wash = h('path', { d: HOLLOW, fill: '#8a949a', opacity: 0.7, style: { display: 'none' } });
+    var rim = h('path', { 'class': 'rt-rim', d: SHELL, fill: 'none', stroke: '#f0a53b', strokeWidth: 2, style: { display: 'none' } });
     var d1 = h('circle', { 'class': 'rt-drip', cx: px, cy: 3, r: 2.2, fill: '#cfd8dd', style: { display: 'none' } });
     var d2 = h('circle', { 'class': 'rt-drip rt-drip2', cx: px, cy: 3, r: 1.6, fill: '#cfd8dd', style: { display: 'none' } });
     var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', 'data-relief-tank': '1',
       style: { width: '100%', height: '100%', overflow: 'visible', display: 'block' } },
-      h('rect', { x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 8, fill: '#16202a', stroke: '#9fb3c4', strokeWidth: 1 }),
+      [10, 34].map(function (x) { return h('path', { d: 'M' + x + ',25 h6 l2,8 h-10 Z', fill: '#5d7383', stroke: EDGE, strokeWidth: 0.9 }); }),
+      h('path', { d: SHELL, fill: '#4a5e6c', stroke: '#8ea4b3', strokeWidth: 1 }), h('path', { d: HOLLOW, fill: '#121c24', stroke: EDGE, strokeWidth: 1 }),
+      h('path', { d: 'M9,6.5 H41', stroke: '#3a4a56', strokeWidth: 2, strokeLinecap: 'round' }),
       wash, rim, d1, d2,
       h('circle', { cx: px, cy: 0, r: 0.75, fill: 'none', 'data-port': 'in', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '0' }),
       // the pressurizer code safeties' discharge, only where the board asks for it: through the left wall at safetyPortY
