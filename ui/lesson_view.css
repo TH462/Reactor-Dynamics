@@ -10,6 +10,8 @@
 .scanline.lesson.lsn-tall > .lsn-line { white-space: normal; line-height: 17px; }
 /* the second row comes out of the chart row, so the board keeps its size */
 .app.pwr-synoptic .plant-area > .scanline.lesson.lsn-tall + .bottom-row { flex-basis: calc(var(--bottomrow-h) - 16px); }
+/* the chart's window buttons take other labels at another speed (30m, 1.5h): one width for all of them, so Rewind and CSV stay where they are */
+.scanline.lesson + .bottom-row #graphWindow [data-win] { min-width: 4.4em; }
 /* The key stands right after the line, and again under the same line on the Instructor tab. Go on is white, so it is not taken for Show me. */
 .scanline.lesson > .lsn-key:not([hidden]) { display: block; flex: 0 0 auto; margin-left: 10px; height: 22px; padding: 0 16px; font-size: 13px; line-height: 20px; white-space: nowrap; }
 .lsn-key[data-lsn-key="go"], .lsn-key[data-lsn-key="go"]:hover { background: #fff; border-color: #fff; color: #0b0e13; font-weight: 700; }

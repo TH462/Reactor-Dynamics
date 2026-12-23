@@ -160,11 +160,12 @@
   }
   /* The pane is built once and its texts are changed one by one: a line that counts down must not replace a button under the pointer. */
   function put(sel, html) { var e = document.querySelector('.lsn-pane ' + sel); if (e && e._lsn !== html) { e._lsn = html; e.innerHTML = html; } }
-  /* WHAT THE POINTER IS ON. A part this step names has its description; any other part has its plain name and no more, because the
-   * board's descriptions are written for people who know the plant, and the pointer crosses many of them on its way to Go on. */
-  function parts(st) { return [].concat.apply([], (st.targets || []).map(function (t) { return t.items; }).concat((st.outline || []).map(function (o) { return o.frame; }))); }
+  /* WHAT THE POINTER IS ON. A part the lesson names has the lesson's own name for it, and its plain text while the step names it; any other
+   * part has its name and no more, because the board's descriptions are written for people who know the plant. */
+  function parts(st) { return [].concat.apply([], (st.targets || []).map(function (t) { return t.items; }).concat((L.val(st.outline) || []).map(function (o) { return o.frame; }))); }
   function underHtml(it, st) {
-    if (it.liveItem && parts(st).indexOf(it.liveItem) !== -1) return '<b>' + esc(it.title || '') + '</b> ' + esc(it.brief || '');
+    var p = it.liveItem && (def.plain || {})[it.liveItem];
+    if (p) return '<b>' + esc(p[0]) + '</b>' + (parts(st).indexOf(it.liveItem) !== -1 ? ' ' + esc(nb(p[1])) : '');
     var name = it.liveItem && !it.inherited ? String(it.title || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+[—–-]\s.*$/, '').trim() : '';
     return name && name.length <= 40 ? '<b>' + esc(name) + '</b>' : '';
   }
@@ -176,12 +177,11 @@
     var box = document.querySelector('.lsn-pane .lsn-under'), w = box ? box.clientWidth : 0;
     if (!w || (drawn.underW === w && drawn.underBox === box)) return;
     drawn.underW = w; drawn.underBox = box;
-    var B = H.board(), all = [IDLE], c = document.createElement('div'), high = 36, warn = warnHtml(def.pumpOff);
-    if (B && B.inspect) def.steps.forEach(function (st) { parts(st).forEach(function (id) { var i = B.inspect(id); if (i) all.push(underHtml({ title: i.title, brief: i.brief, liveItem: id }, st)); }); });
+    var c = document.createElement('div'), high = 36, warn = warnHtml(def.pumpOff), plain = def.plain || {};
     c.className = 'lsn-under'; c.style.cssText = 'height:auto;margin:0;position:absolute;visibility:hidden;width:' + w + 'px';
     box.parentNode.appendChild(c);
-    all.forEach(function (t) { c.innerHTML = t; high = Math.max(high, c.offsetHeight); });
-    c.innerHTML = warn + '<b>A name on one row</b>'; high = Math.max(high, c.offsetHeight);
+    /* each text also stands under the pump's warning */
+    [IDLE].concat(Object.keys(plain).map(function (id) { return warn + '<b>' + esc(plain[id][0]) + '</b> ' + esc(nb(plain[id][1])); })).forEach(function (t) { c.innerHTML = t; high = Math.max(high, c.offsetHeight); });
     box.parentNode.removeChild(c); box.style.height = high + 'px';
   }
   function drawPane(v) {

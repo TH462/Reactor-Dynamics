@@ -8,7 +8,8 @@
  * A step: `ask` the line, `targets` the parts that can be clicked ({ id, items: the board items it is, pipes: the pipes that
  * are the same part, frame: the items the outline stands round, when not all }), `outline` readings to watch ({ frame }), `right` the ids that answer it, `yes` / `no` the answers, `anyItem` / `anyPipe` the answer to one named thing beside them, `any` to a click anywhere
  * else, `hint` after 40 s, `scope` what stays lit (null: all of it), `found` the line for the list, `more` / `moreYes` the longer
- * text on the Instructor tab, `names` the names written on the picture ({ t, at: [centre x, top y] in board px }). A value may be
+ * text on the Instructor tab, `names` the names written on the picture ({ t, at: [centre x, top y] in board px }). `follows` ('ask' or 'yes'): that
+ * line is said again when the plant makes it another one. A value may be
  * a function of the readings. An outline has no numbers here: ui/lesson_view.js takes it from the board's own drawing. {power} follows the board while the line stands; {=power} stays as it was when the line appeared. No
  * step ends on a timer except a `wait`.
  *
@@ -38,9 +39,13 @@
     'imsgu6qi776', 'imsguptyg16', 'steamGenerator', 'turbineGenerator', 'condenser'].concat(TOP);
   var RODS = ['ims14ylw4az', 'ims2hvqbvee', 'reactorVessel'].concat(TOP);                  // the ROD CONTROL card, its reading, the reactor
   var FEED = ['imrqxsodu5j', 'imrmssto6d', 'ims3wv8ph9p', 'imrsgkz4lq0', 'ims3xw3vue6', 'ims31q71cmu', 'imrobph7xrq', 'imrpp2g2m8k', 'ims2k81zwi8'];
-  var AVG = { frame: ['ims2immk7ks'] }, DUMP = { frame: ['imrprmm4u5q', 'imsgunuyvon'] };
+  var AVG = { frame: ['ims2immk7ks'] }, DUMP = { frame: ['imrprmm4u5q', 'imsgunuyvon'] }, ADV = { frame: ['imsgu6qi776', 'imsguptyg16'] };
+  /* the valve the answer is about: the one that was clicked, else the first that passes steam. The steam dump stands after the main steam
+   * isolation valve, so with that shut it can read 100 % and pass nothing (MEASURED 2026-12-23): r.dumpOn and r.advOn count steam, not a reading. */
+  function onDump(r) { return r.pointed ? r.pointed === 'dump' : r.dumpOn; }
+  function byHand(r) { return onDump(r) ? r.dumpHand : r.advHand; }
+  function fed(r) { return r.afw > 0.01 || r.feed > 0.01 || r.afwPump && r.afwOpen; }
   /* the steam pipe from the steam generator to the turbine: its fittings and valves, and its lengths */
-  var STEAM_WAY = 'That is the steam pipe, so you are going the right way. Click the machine at its far end.';
   var STEAM_WAY = 'That is the steam pipe, so you are going the right way. Click the machine at its far end.';
   function each(ids, text) { var o = {}; ids.forEach(function (id) { o[id] = text; }); return o; }
 
@@ -73,19 +78,20 @@
         hint: 'Compare the two temperatures beside the pipes. The hotter pipe is the way out.',
         found: 'Loop one: water left the reactor at {thot} °F and came back at {tcold} °F.' },
 
-      { id: 'steam', move: 'point',
+      { id: 'steam', move: 'point', follows: 'yes',
         ask: 'In the steam generator that heat boils the water of loop two. Click where the steam goes first.',
         scope: LOOP2, scopeYes: LOOP2.concat(TURBINE_CARD), names: [N.sg, N.turbine, N.condenser, N.tower],
         targets: [{ id: 'turbine', label: 'Turbine and generator', items: ['turbineGenerator', 'bdTurbRpm'] },
                   { id: 'condenser', label: 'Condenser', items: ['condenser'] },
                   { id: 'tower', label: 'Cooling tower', items: ['coolingTower'] }],
         right: ['turbine'],
-        yes: 'The steam turns the turbine, and that makes electricity. OUTPUT reads {mwe} MW. This is loop two.',
+        yes: function (r) { return r.tripped ? 'Steam turns the turbine, and that makes electricity, but the turbine has just been stopped.'
+          : 'The steam turns the turbine, and that makes electricity. OUTPUT reads {mwe} MW. This is loop two.'; },
         yesShown: 'It is the outlined machine. Steam turns it, and that makes electricity. This is loop two.',
         no: { condenser: 'Steam gets there second. Follow the pipe from the top of the steam generator.',
               tower: 'Steam never reaches the tower. Follow the pipe from the top of the steam generator.' },
         more: 'The hot water of loop one flows inside thin tubes. The water of loop two boils around them.',
-        moreYes: 'OUTPUT is on the TURBINE-GENERATOR card at the right.',
+        moreYes: 'OUTPUT is on the TURBINE-GENERATOR card at the right. MW means megawatts. One megawatt is a million watts.',
         /* the pipe the hint names, with its fittings and valves, as far as the turbine */
         anyItem: each(['imsgu622dld', 'imrpp99kx2y', 'bdVlvMsiv', 'imsgu024ehh', 'imrr45syy4v', 'imsgupfprkp'], STEAM_WAY),
         anyPipe: each(['pmsgu7y5cn4', 'pmsgu7yzs7q', 'pmsgu7mar1c', 'pmsgu156z57', 'pmrr499yfkb'], STEAM_WAY),
@@ -129,36 +135,42 @@
         foundMg: 'You dropped the rods with ROD MG TRIP. CONTROL ROD POSITION went from {rods0} steps to {rods}.',
         foundShown: 'The lesson pressed SCRAM for you. CONTROL ROD POSITION went from {rods0} steps to {rods}.' },
 
-      { id: 'valve', move: 'point',
-        /* the answer is whichever valve reads open: with the steam dump shut by the player it is the atmospheric dump */
-        ready: function (r) { return r.dump > 0 || r.adv > 0; },
-        waiting: 'The three steam valves with numbers all read 0 % now. Wait until one opens, or press Go on.',
-        ask: 'Steam is still leaving through a valve that opened by itself. Click the valve that is open.',
+      { id: 'valve', move: 'point', follows: 'ask',
+        /* the answer is a valve that really passes steam, whichever the player left open */
+        ready: function (r) { return r.dumpOn || r.advOn; },
+        waiting: function (r) { return r.dump > 0 ? 'The main steam valve is shut, so no steam reaches DUMP. Wait until ADV opens, or press Go on.'
+          : 'The three steam valves with numbers all read 0 % now. Wait until one opens, or press Go on.'; },
+        ask: function (r) { return !r.msiv ? 'The main steam valve is shut. Steam still leaves through one other valve. Click that valve.'
+          : byHand(r) ? 'Steam is still leaving through one of these valves. Click the valve that is open.'
+          : 'Steam is still leaving through a valve that opened by itself. Click the valve that is open.'; },
         scope: STEAM, names: [N.adv, N.dump, N.tcv, N.condenser, N.sg],
         targets: [{ id: 'adv', label: 'Atmospheric dump valve, ADV, {adv} %', items: ['imsgu6qi776', 'imsguptyg16'] },
                   { id: 'dump', label: 'Steam dump valve, DUMP, {dump} %', items: ['imrprmm4u5q', 'imsgunuyvon'] },
                   { id: 'tcv', label: 'Turbine valve, {tcv} %', items: ['imrr45syy4v', 'imsgupfprkp'] }],
-        right: function (r) { return r.dump > 0 ? ['dump'] : ['adv']; },
+        right: function (r) { return (r.dumpOn ? ['dump'] : []).concat(r.advOn ? ['adv'] : []); },
         yes: function (r) {
-          return r.dump > 0 ? 'It read {=dump} % when you clicked. The steam dump sends steam past the turbine to the condenser.'
+          return onDump(r) ? 'It read {=dump} % when you clicked. The steam dump sends steam past the turbine to the condenser.'
             : 'It read {=adv} % when you clicked. The atmospheric dump lets the steam out to the air.';
         },
         yesShown: function (r) {
-          return r.dump > 0 ? 'It is the one named DUMP. It reads {=dump} % and sends steam past the turbine to the condenser.'
+          return onDump(r) ? 'It is the one named DUMP. It reads {=dump} % and sends steam past the turbine to the condenser.'
             : 'It is the one named ADV. It reads {=adv} % and lets the steam out to the air.';
         },
         no: { '*': function (r, id) {
-          return r[id] > 0 ? 'That valve is open too, at {' + id + '} %. Look for the valve named DUMP.'
+          return r[id] > 0 ? 'It reads {' + id + '} %, but the main steam valve before it is shut, so no steam passes. Try another.'
             : 'That valve reads {' + id + '} %, so it is shut. Find the valve that reads more than 0 %.';
         } },
         /* the main steam isolation valve, and the button that shuts it */
         anyItem: { imrpp99kx2y: 'That valve has no number beside it. Find the one that reads more than 0 %.',
                    bdVlvMsiv: 'That valve has no number beside it. Find the one that reads more than 0 %.' },
-        more: 'The plant shut off the steam to the turbine, so it opened another valve to carry the heat away.',
-        moreYes: 'The number keeps changing, because the plant adjusts the valve to hold its temperature.',
+        more: function (r) { return !r.msiv ? 'No steam passes the main steam valve while it is shut. Look for an open valve on the pipe before it.'
+          : byHand(r) ? 'The plant shut off the steam to the turbine, so the heat has to leave another way.'
+          : 'The plant shut off the steam to the turbine, so it opened another valve to carry the heat away.'; },
+        moreYes: function (r) { return byHand(r) ? 'You set this valve by hand. To let the plant adjust it again, press AUTO on its card.' : 'The number keeps changing, because the plant adjusts the valve by itself.'; },
         any: 'That is not one of the three outlined valves. Find the one that reads more than 0 %.',
-        hint: 'Each outlined valve has a number beside it. Click the one that reads more than 0 %.',
-        found: function (r) { return r.dump > 0 ? 'The steam dump opened by itself. It read {dump} % open.' : 'The atmospheric dump opened by itself. It read {adv} % open.'; } },
+        hint: function (r) { return !r.msiv ? 'Click the open valve that stands before the main steam valve. It is the one named ADV.'
+          : 'Each outlined valve has a number beside it. Click the one that reads more than 0 %.'; },
+        found: function (r) { return (onDump(r) ? 'The steam dump ' : 'The atmospheric dump ') + (byHand(r) ? 'let the steam out.' : 'opened by itself.') + ' It read {' + (onDump(r) ? 'dump' : 'adv') + '} % open.'; } },
 
       { id: 'minute', move: 'wait', until: 'trip', seconds: 60, scope: RODS, outline: [{ frame: ['imrzl4b7g9m'] }],
         ask: function (r) {
@@ -174,30 +186,31 @@
       { id: 'expect', move: 'choose', scope: LOOP1.concat(STEAM), omit: OVER_VESSEL, outline: [AVG],
         ask: 'In 2 plant-minutes, will the reactor water be warmer, cooler or the same?',
         choices: [{ id: 'warmer', label: 'Warmer' }, { id: 'cooler', label: 'Cooler' }, { id: 'same', label: 'The same' }],
-        more: 'Steam is still carrying heat away. Press what you expect to happen to the water of loop one.',
+        more: function (r) { return (r.leaving ? 'Steam is still carrying heat away. ' : '') + 'Press what you expect to happen to the water of loop one.'; },
         any: 'Press Warmer, Cooler or The same.',
         hint: 'Press the one you expect. The plant shows what happens.' },
 
-      { id: 'hold', move: 'wait', until: 'start', seconds: 120, scope: LOOP1.concat(STEAM), omit: OVER_VESSEL, outline: [AVG, DUMP],
+      { id: 'hold', move: 'wait', until: 'start', seconds: 120, scope: LOOP1.concat(STEAM), omit: OVER_VESSEL, outline: function (r) { return [AVG, r.msiv ? DUMP : ADV]; },
         ask: function (r) {
           return r.fast ? 'The clock runs at 5×. Watch AVG COOLANT TEMPERATURE. {left} of plant time left.'
             : 'Watch AVG COOLANT TEMPERATURE for 2 plant-minutes. {left} of plant time left.';
         },
         /* true all the while, and it moves: the steam is still leaving */
         more: function (r) { return 'You expect {expect}. AVG COOLANT TEMPERATURE read {tavg0} °F at the start.' +
-          (r.dump > 0 ? ' The steam dump is still open, at {dump} %, so steam is taking heat away.' : ''); },
-        moreYes: function (r) { return Math.abs(r.moved) <= 5 ? 'Steam carried heat away all this time, and the water did not cool.' : r.moved < 0 ? 'More heat left than the plant made this time.' : 'Less heat left than the plant made this time.'; },
+          (r.dumpOn ? ' The steam dump is still open, at {dump} %, so steam is taking heat away.'
+            : r.leaving ? ' Steam is leaving through the atmospheric dump, and it takes heat away.' : ''); },
+        moreYes: function (r) { return Math.abs(r.moved) <= 5 ? (r.leaving ? 'Steam carried heat away all this time, and the water did not cool.' : '') : r.moved < 0 ? 'More heat left than the plant made this time.' : 'Less heat left than the plant made this time.'; },
         any: 'There is nothing to click in this wait. Watch AVG COOLANT TEMPERATURE in the top row.',
         yes: function (r) {
           var is = Math.abs(r.moved) <= 5 ? 'same' : r.moved < 0 ? 'cooler' : 'warmer', t = 'AVG COOLANT TEMPERATURE was {tavg0} °F and is {=tavg} °F now';
           return r.choice === is ? 'You expected {expect} and were right. ' + t + '.' : 'You expected {expect}. ' + t + (is === 'same' ? ', about the same.' : '.');
         },
-        found: function (r) { return 'You expected {expect}. ' + (Math.abs(r.moved) <= 5 ? 'AVG COOLANT TEMPERATURE stayed near {tavg} °F for {waited} with steam still leaving.'
+        found: function (r) { return 'You expected {expect}. ' + (Math.abs(r.moved) <= 5 ? 'AVG COOLANT TEMPERATURE stayed near {tavg} °F for {waited}' + (r.leaving ? ' with steam still leaving.' : '.')
           : 'AVG COOLANT TEMPERATURE went from {tavg0} °F to {tavg} °F in {waited}.'); } },
 
       { id: 'source', move: 'point',
         ask: function (r) {
-          return Math.abs(r.moved) <= 5 ? 'Heat is leaving, but the water is not cooling. Something still makes heat. Click where.'
+          return Math.abs(r.moved) <= 5 && r.leaving ? 'Heat is leaving, but the water is not cooling. Something still makes heat. Click where.'
             : 'The reaction has almost stopped, but one part of the plant still makes heat. Click where.';
         },
         scope: LOOP1, omit: OVER_VESSEL, names: [N.reactor, N.sg, N.pump],
@@ -229,20 +242,21 @@
         found: function (r) { return r.decay >= 1 ? 'Decay heat was about {decay} % of full power, {decayMw} MW, {since} after shutdown.'
           : 'Decay heat was less than 1 % of full power {since} after shutdown.'; } },
 
-      { id: 'nocool', move: 'choose', scope: LOOP1.concat(FEED), omit: OVER_VESSEL, outline: [{ frame: ['ims3wv8ph9p', 'imrsgkz4lq0'] }, { frame: ['imrmssto6d'] }],
+      { id: 'nocool', move: 'choose', scope: LOOP1.concat(FEED), omit: OVER_VESSEL, outline: function (r) { return [{ frame: ['ims3wv8ph9p', 'imrsgkz4lq0'] }, { frame: ['imrmssto6d'] }].concat(r.afwOpen ? [] : [{ frame: ['imrpp2g2m8k'] }]); },
         ask: 'Suppose the steam generator got no water. How soon would the fuel be damaged?',
         choices: [{ id: 'minutes', label: 'Minutes' }, { id: 'hours', label: 'Hours' }, { id: 'days', label: 'Days' }],
         /* MEASURED 2026-12-23, seeds 42 and 7: after SCRAM the level stands near 70 %, both feeds read 0, and the aux feed pump runs; it feeds from about 36 %, 15 minutes on */
         more: function (r) {
-          return r.afw > 0.01 ? 'This is not happening now. The aux feed pump is feeding the steam generator.'
+          return r.afw > 0.01 ? 'This is not happening now. The aux (auxiliary) feed pump, a second feed pump, is feeding the steam generator.'
             : r.feed > 0.01 ? 'This is not happening now. FEED FLOW shows water going to the steam generator.'
-            : r.afwPump ? 'This is not happening now. FEED FLOW reads 0 because the steam generator still holds plenty of water. The aux feed pump is running and adds water when the level gets low.'
+            : r.afwPump && r.afwOpen ? 'This is not happening now. FEED FLOW reads 0, but the steam generator still holds plenty of water. The aux (auxiliary) feed pump, a second feed pump, is running and adds water when the level gets low.'
+            : r.afwPump ? 'No water can reach the steam generator now, because the valve after the aux (auxiliary) feed pump is shut. To open it, click the outlined valve on the diagram.'
             : 'No feed pump is running now. To start one, press AUTO on the AUX FEED WATER card.';
         },
         moreYes: 'Nothing would take the heat from loop one. Its water would boil away and leave the fuel dry. On this plant the top of the fuel was out of the water after 78 minutes and damaged after 3 hours and 45 minutes.',
         any: 'Press Minutes, Hours or Days.',
         hint: 'Press the one you expect. The next line has the answer.',
-        yes: function (r) { return r.afw > 0.01 || r.feed > 0.01 || r.afwPump ? 'With no water fed at all, the fuel would be damaged in about 4 hours. That is not happening now.'
+        yes: function (r) { return fed(r) ? 'With no water fed at all, the fuel would be damaged in about 4 hours. That is not happening now.'
           : 'With no water fed at all, the fuel would be damaged about 4 hours after the shutdown.'; },
         found: 'With no water fed to the steam generator, loop one would boil away and the fuel would be damaged in about 4 hours.' },
 
@@ -260,12 +274,45 @@
     refusals: {
       insert: 'INSERT does nothing now, because SCRAM has already put all the rods in. The lesson can go on.',
       withdraw: 'WITHDRAW does nothing now, because the shutdown holds the rods in. The lesson can go on.',
-      latch: 'LATCH does nothing now. The turbine stays stopped while the reactor is shut down.'
+      latch: 'LATCH does nothing now. The turbine stays stopped while the reactor is shut down.',
+      restore: 'RESTORE does nothing now. The plant keeps the main feed water off after this shutdown.'
+    },
+    /* WHAT THE POINTER SAYS of a part the lesson names, [name, text], in place of the board's own words, which are for people who know the plant */
+    plain: {
+      imrr4fnxhlc: ['Upper pipe', 'The temperature of the water in the upper pipe.'],
+      ims2kt7fu64: ['Upper pipe', 'A pipe to the pressurizer joins it here.'],
+      imrr4g29a7c: ['Lower pipe', 'The temperature of the water in the lower pipe.'],
+      ims3x2n4o2p: ['Lower pipe', 'A pipe for emergency water joins it here.'],
+      ims3yt5oyp8: ['Lower pipe', 'Two smaller pipes join it here.'],
+      ims2k1rhzh3: ['Lower pipe', 'A pipe that adds water joins it here.'],
+      ims2k3q7ehq: ['Lower pipe', 'A pipe that takes water out leaves it here.'],
+      turbineGenerator: ['Turbine and generator', 'Steam turns it, and that makes electricity.'],
+      bdTurbRpm: ['Turbine speed', 'How many times the turbine turns in a minute.'],
+      condenser: ['Condenser', 'It cools the used steam back to water.'],
+      coolingTower: ['Cooling tower', 'Water is cooled by air in it.'],
+      imrobph7xrq: ['Feed pump', 'It pumps the water of loop two back to the steam generator.'],
+      imrqr8ecji6: ['SCRAM', 'It drops all the rods into the reactor.'],
+      imsgu6qi776: ['Atmospheric dump', 'A valve that lets steam out to the air.'],
+      imsguptyg16: ['Atmospheric dump', 'How far this valve is open.'],
+      imrprmm4u5q: ['Steam dump', 'A valve that sends steam past the turbine to the condenser.'],
+      imsgunuyvon: ['Steam dump', 'How far this valve is open.'],
+      imrr45syy4v: ['Turbine valve', 'It sets how much steam goes to the turbine.'],
+      imsgupfprkp: ['Turbine valve', 'How much steam goes to the turbine.'],
+      imrpp99kx2y: ['Main steam valve', 'It can shut off the steam pipe.'],
+      imrpp2g2m8k: ['Aux feed valve', 'Water from the aux feed pump passes through it.'],
+      imrzl4b7g9m: ['Reactor power', 'How strong the nuclear reaction is. Full power is 100 %.'],
+      ims2immk7ks: ['Average coolant temperature', 'The average of the two pipes of loop one.'],
+      reactorVessel: ['Reactor', 'The fuel, the rods and the water of loop one are inside.'],
+      imrobpq4a70: ['Coolant pump', 'It moves the water of loop one around.'],
+      steamGenerator: ['Steam generator', 'Loop one heats the water of loop two here.'],
+      ims3wv8ph9p: ['Feed flow', 'How much water the feed pump sends to the steam generator.'],
+      imrsgkz4lq0: ['Feed flow', 'How much water the feed pump sends to the steam generator.'],
+      imrmssto6d: ['Aux feed water', 'The buttons of the second feed pump.']
     },
     /* stands on the Instructor tab for as long as the pump is off */
     pumpOff: 'The coolant pump is off. To start it, press ON beside the pump.',
     /* lit while the lesson speaks of it */
-    lit: { rcp: ['imrobpq4a70', 'imrsjy1m9g', 'imrsjy59pnu'], dump: ['imrop5ouw7h'], load: TURBINE_CARD, rods: ['ims14ylw4az'], refused: ['ims14ylw4az', 'imro8k5pzem'], boron: ['imrmtlyf64y'] },
+    lit: { rcp: ['imrobpq4a70', 'imrsjy1m9g', 'imrsjy59pnu'], dump: ['imrop5ouw7h'], load: TURBINE_CARD, rods: ['ims14ylw4az'], refused: ['ims14ylw4az', 'imro8k5pzem', 'imrqxsodu5j'], reset: ['ims14ylw4az'], out: ['ims14ylw4az'], msiv: ['imrpp99kx2y', 'bdVlvMsiv'], afwv: ['imrpp2g2m8k'], boron: ['imrmtlyf64y'] },
 
     aside: {
       rewound: 'The reactor is running again. The lesson goes on from the step you were on.',
@@ -279,6 +326,11 @@
       boron: 'You changed the boron. It acts slowly, so the lesson can go on as it is.',
       dump: 'You changed the steam dump. To put it back, press AUTO on the STEAM DUMP card.',
       rcp: 'You stopped the coolant pump. To start it again, press ON beside the pump.',
+      msiv: { early: 'You shut the main steam valve, so the plant shuts down soon. To reopen it, click the valve.',
+              late: 'You shut the main steam valve. To open it again, click the same valve.' },
+      afwv: 'You shut the valve after the aux feed pump. To open it again, click the same valve.',
+      reset: 'You reset SCRAM. The rods stay in and the reactor stays shut down. The lesson can go on.',
+      out: 'You moved the rods out a little. To put them back in, hold INSERT on the ROD CONTROL card.',
       other: 'You used another control. That is fine. The lesson can go on as it is.'
     }
   };

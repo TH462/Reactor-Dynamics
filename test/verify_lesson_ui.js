@@ -2,7 +2,7 @@
  * 1366x768 is played with the mouse (and every wrong turn), 1600x1000 with the keyboard alone. The words and the plant's
  * numbers are run_lesson.js's; here the board's own drawn numbers are read against the line.
  *
- *   node test/verify_lesson_ui.js [--only=1366|1600|off|gaps|more|lines|wide|beginner] [--shot=<folder>]
+ *   node test/verify_lesson_ui.js [--only=1366|1600|off|gaps|more|lines|wide|beginner|critic] [--shot=<folder>]
  *   node test/verify_lesson_ui.js --inject=<name>       breaks one thing; exits 0 only when the gate CAUGHT it */
 'use strict';
 const path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright-core');
@@ -39,9 +39,12 @@ const INJECT = {
   panemoves: css('.lsn-now, .lsn-more { height: auto !important; }'),
   oldadv: js(() => { const f = RD.LessonView.frameOf; RD.LessonView.frameOf = ids => ids[0] === 'imsgu6qi776' ? [1102, 268, 77, 62] : f(ids); }),
   cutcap: js(() => { const f = RD.LessonView.frameOf; RD.LessonView.frameOf = ids => ids.includes('imsgunuyvon') ? [1163, 252, 80, 56] : f(ids); }),
-  under36: css('.lsn-under { height: 36px !important; }'),
+  underlow: css('.lsn-under { height: 30px !important; }'),
   squeeze: css('.scanline.lesson { flex-wrap: nowrap !important; } .scanline.lesson > .lsn-choices { flex: 0 0 auto !important; }'),
   melts: js(() => { const f = RD.LessonRunner.prototype.feed; RD.LessonRunner.prototype.feed = function (s, w, e) { f.call(this, s, w, e); if (this.phase === 'yes' && this.step().id === 'valve' && w - this.lineAt > 3000) this.say(this.step().ask); }; }),
+  buttons: css('.scanline.lesson + .bottom-row #graphWindow [data-win] { min-width: 0 !important; }'),
+  shutquiet: js(() => { const S = RD.LESSONS.lesson_shut_down.steps.find(s => s.id === 'nocool'), o = S.outline; S.outline = r => o(r).slice(0, 2); }),
+  boardwords: js(() => { RD.LESSONS.lesson_shut_down.plain = {}; }),
   old: null
 };
 /* the ones a page script cannot reach: one line of the source changed, in a tree of links */
@@ -49,13 +52,15 @@ const APP = 'ui/app.js', VIEW = 'ui/lesson_view.js', PATCH = {
   double: [VIEW, 'if (e.detail > 1 || now - keyAt < GUARD_MS) return;', ''],
   twotasks: [VIEW, "put('.lsn-now', esc(v.line));", "put('.lsn-now', v.phase === 'yes' ? 'Press Go on.' : esc(v.line));"],
   autosave: [APP, "if (lessonOn()) h = '<div class", "if (false) h = '<div class"],
-  leave60: [APP, "if (!newPlant && service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever", "// whoever"],
+  leave60: [APP, "if (service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever", "// whoever"],
   forgets: [APP, 'lessonStop(step); lessonKept = keep;', 'lessonStop(step);'],
   lapse: ['ui/lesson_runner.js', "if (st.id === 'scram' && this.phase === 'ask') {", "if (st.id === 'scram') {", "this.armed = false; this.unarmedAt = 0; this.phase = 'falling';", "this.phase = 'falling';"],
   hides: [APP, 'function lessonDrop() { lessonStop(); lessonKept = null; lessonMark(null); }', 'function lessonDrop() { lessonStop(); }'],
   uncounted: [APP, 'if (runner) TEL.lessonResume(id);', ''],
   reload: [APP, "if (lost) h = ", "if (false) h = "],
-  keeps: [APP, "    lessonKept = null;\n    lessonStop(null, true);", "    lessonStop(null, true);"],
+  keeps: [APP, "    lessonKept = null;\n    lessonStop();   /* another", "    lessonStop();   /* another"],
+  free5: [APP, '    lessonStop();   /* another plant', "    var sp0 = service.timeAcceleration; lessonStop(); service.handleCommand({ action: 'set_speed', value: sp0 });   /* another plant"],
+  alarmwide: [APP, 'alarmCols = 1; alarmShrink = null; layoutAlarms();   // the lesson', '// the lesson'],
   rebuilt: [VIEW, "if (drawn.shape !== shape || !cur.querySelector('.lsn-pane')) {", 'if (true) {'],
   quick: [VIEW, 'keyAt = -1e9; return; }', 'return; }'],
   held: [VIEW, "if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault();", ''],
@@ -109,7 +114,7 @@ const look = () => {
   const pn = q('.lsn-pane');
   return { line: line.textContent, fits: rg.getBoundingClientRect().width <= line.clientWidth + .5, key: key.hidden ? '' : key.textContent, hits, cross,
     out: hits.length && [...document.querySelectorAll('.lsn-hit')].some(h => { const r = h.getBoundingClientRect(); return r.left < board.left || r.right > board.right || r.top < board.top || r.bottom > board.bottom; }),
-    boxes: ['.pwr-board-stage', '#scannerPanel', '.bottom-row', '.strip-chart', '.alarm-panel', '#speed', '#tabbar', '.sim-controls', '#instructorCard'].map(s => s + ' ' + (q(s) ? R(q(s)) : '-')).join('\n'),
+    boxes: ['.pwr-board-stage', '#scannerPanel', '.bottom-row', '.strip-chart', '.alarm-panel', '#chartRewindBtn', '#graphWindow', '[data-act="export-csv"]', '#speed', '#tabbar', '.sim-controls', '#instructorCard'].map(s => s + ' ' + (q(s) ? R(q(s)) : '-')).join('\n'),
     op: { reactor: op('reactorVessel'), turbine: op('turbineGenerator'), pzr: op('pressurizer'), tower: op('coolingTower'), top: Math.min(...['imrzl4b7g9m', 'ims2immk7ks', 'ims2immxl2s', 'ims2immsvn6', 'ims2immon9z', 'ims2imn1nny'].map(op)) },
     thot: parseInt(text('imrr4fnxhlc')), tcold: parseInt(text('imrr4g29a7c')), mwe: parseInt(text('imrppeh5hkb')), dump: parseInt(text('imsgunuyvon')),
     power: parseFloat((/([\d.]+)%\D*$/.exec(text('imrzl4b7g9m')) || [])[1]), tavg: parseInt(text('ims2immk7ks').replace(/\D*/, '')),
@@ -159,10 +164,12 @@ async function play(b, W, H, keys) {
   const num = re => { const m = re.exec(s.line); return m ? +m[1] : NaN; };
 
   const long = await p.evaluate(() => { const V = RD.LessonView, L = V.runner(), e = document.querySelector('.lsn-under'), B = RD.PwrBoard, cut = [], at = L.n; let n = 0, longest = 0;
-    L.def.steps.forEach((st, k) => { L.n = k; document.querySelectorAll('.pwr-board-stage [data-item]').forEach(x => { const id = x.getAttribute('data-item'), i = B.inspect(id); if (!i) return; n++;
-      V.hover({ key: 'item:' + id, title: i.title, brief: i.brief, inherited: i.inherited, liveItem: id }); longest = Math.max(longest, e.textContent.length); if (e.scrollHeight > e.clientHeight + 1) cut.push(i.title + ' ' + e.scrollHeight + '/' + e.clientHeight); }); });
+    const ran = L.r.rcp; [true, false].forEach(rcp => { L.r.rcp = rcp;                 // and once more with the pump off, whose warning stands in the same box
+      L.def.steps.forEach((st, k) => { L.n = k; document.querySelectorAll('.pwr-board-stage [data-item]').forEach(x => { const id = x.getAttribute('data-item'), i = B.inspect(id); if (!i) return; n++;
+        V.hover({ key: 'item:' + id, title: i.title, brief: i.brief, inherited: i.inherited, liveItem: id }); longest = Math.max(longest, e.textContent.length); if (e.scrollHeight > e.clientHeight + 1) cut.push(i.title + ' ' + e.scrollHeight + '/' + e.clientHeight); }); }); });
+    L.r.rcp = ran;
     L.n = at; return { n, cut, longest, list: document.querySelector('.lsn-list').clientHeight }; });
-  ck('the hover box holds the longest text of every step, and the list keeps room under it' + at, long.n > 1500 && long.longest > 60 && !long.cut.length && long.list >= 80, long.n + ' texts, longest ' + long.longest + ', list ' + long.list + '; ' + long.cut.slice(0, 4).join(' | '));
+  ck('the hover box holds the longest text of every step, and the list keeps room under it' + at, long.n > 3000 && long.longest > 60 && !long.cut.length && long.list >= 80, long.n + ' texts, longest ' + long.longest + ', list ' + long.list + '; ' + long.cut.slice(0, 4).join(' | '));
   /* the answer to a step still stands 5 s later */
   const fell = [], stands = async (id) => { if (keys) return; const w = t => t.replace(/[\d.]+/g, '#'), a = await p.evaluate(look); await p.waitForTimeout(5000); const b2 = await p.evaluate(look); stood.push(id); if (w(a.line) !== w(b2.line) || a.key !== b2.key) fell.push(id + ': ' + a.line + ' -> ' + b2.line); }, stood = [];
   /* step 1 */
@@ -462,9 +469,9 @@ async function lines(b) {
 /* WIDE FONTS (GitHub's run of rc30, 2026-12-23, DejaVu Sans on Linux): Verdana is about as wide. Every text of the lesson fits the bar beside its key, and nothing moves
  * from the first step to the last, through the alarms of a real shutdown and a real 5x wait. */
 async function wide(b) {
-  for (const [W, H] of [[1366, 768], [1600, 1000], [390, 844]]) {
-    const p = await beginIn(b, W, H, q => q.addStyleTag({ content: '*:not(.bd-tile):not(.bd-tile *) { font-family: Verdana, "DejaVu Sans" !important; }' })), at = ', wide font, ' + W + 'x' + H;
-    const boxes = () => p.evaluate(() => ['.pwr-board-stage', '#scannerPanel', '.bottom-row', '.strip-chart', '.alarm-panel', '#instructorCard'].map(s => { const e = document.querySelector(s); if (!e) return s; const r = e.getBoundingClientRect(); return s + ' ' + [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(); }).join(' '));
+  for (const [W, H, own] of [[1366, 768], [1366, 768, 1], [1600, 1000], [390, 844]]) {
+    const p = await beginIn(b, W, H, q => own ? 0 : q.addStyleTag({ content: '*:not(.bd-tile):not(.bd-tile *) { font-family: Verdana, "DejaVu Sans" !important; }' })), at = (own ? ', own font, ' : ', wide font, ') + W + 'x' + H;
+    const boxes = () => p.evaluate(() => ['.pwr-board-stage', '#scannerPanel', '.bottom-row', '.strip-chart', '.alarm-panel', '#chartRewindBtn', '[data-act="export-csv"]', '#instructorCard'].map(s => { const e = document.querySelector(s); if (!e) return s; const r = e.getBoundingClientRect(); return s + ' ' + [r.x, r.y + scrollY, r.width, r.height].map(Math.round).join(); }).join(' '));
     const home = await boxes(), moved = [], see = async w => { const x = await boxes(); if (x !== home) moved.push(w + ': ' + x + ' was ' + home); };
     if (W > 390) {
       await jumpTo(p, 'scram'); await p.evaluate(() => { RD.__dev.service().handleCommand({ action: 'scram' }); }); await p.waitForTimeout(3500); await see('scram');
@@ -478,8 +485,10 @@ async function wide(b) {
       for (const st of D.steps) {
         L.enter(L.index(st.id)); await new Promise(r => setTimeout(r, 330)); fits(st.id);
         const asks = [st.any, st.hint, st.lapsed, st.waiting, D.near].concat(Object.values(st.no || {}), Object.values(st.anyItem || {}), Object.values(st.anyPipe || {})), yes = [st.yes, st.yesShown, D.widest].concat(Object.values(D.aside), Object.values(D.refusals));
+        /* texts that depend on the plant: as it stands, the main steam valve shut, a valve set by hand, the pump off */
+        const ways = f => typeof f !== 'function' ? [f] : [{}, { msiv: false, dump: 100, adv: 77, dumpOn: false, advOn: true, afwOpen: false }, { dump: 0, dumpHand: true, dumpOn: true }, { rcp: false, tripped: true }, { skipped: true }].map(o => { try { return f(Object.assign(L.facts(), o), 'dump'); } catch (e) { return null; } });
         const put = (t, go) => { if (typeof t !== 'string') return; if (go) { key.hidden = false; key.textContent = 'Go on'; document.getElementById('lessonChoices').style.display = 'none'; } l.textContent = fill(t); fits(st.id); };
-        asks.forEach(t => put(t)); yes.forEach(t => put(t, true)); document.getElementById('lessonChoices').style.display = ''; key.setAttribute('data-lsn-key', 'x');
+        [].concat(...asks.map(ways)).forEach(t => put(t)); [].concat(...yes.map(ways)).concat(Object.values(D.aside).flatMap(x => x.early ? [x.early, x.late] : [])).forEach(t => put(t, true)); if (st.choices) ways(st.ask).forEach(t => { l.textContent = fill(t); key.hidden = true; document.getElementById('lessonChoices').style.display = ''; }); document.getElementById('lessonChoices').style.display = ''; key.setAttribute('data-lsn-key', 'x');
       }
       return out; });
     await jumpTo(p, 'end', 600); await see('end');
@@ -497,7 +506,7 @@ async function beginner(b) {
   ck('the key stands right under the text and right after the line, and Leave lesson is far from it', lay.under >= 0 && lay.under <= 16 && lay.high >= 32 && lay.wide >= 110 && lay.leave > 250 && lay.bar >= 0 && lay.bar <= 24, JSON.stringify(lay));
   const over = async (x, y) => { await p.mouse.move(...await at(x, y)); await p.waitForTimeout(200); return p.textContent('.lsn-under'); };
   const h1 = await over(1400, 770), h2 = await over(1500, 612), sp = await p.evaluate(() => { const r = document.querySelector('[data-speed="60"]').getBoundingClientRect(); return [r.x + 5, r.y + 5]; }); await p.mouse.move(...sp); await p.waitForTimeout(200); const h3 = await p.textContent('.lsn-under'), h4 = await over(735, 516);
-  ck('hovering across the board and the clock brings names and no descriptions; a part the step names has its own', ![h1, h2, h3].some(t => t.length > 60 || /[()—]/.test(t)) && /Hot-leg temperature/.test(h4), JSON.stringify([h1, h2, h3, h4]));
+  ck('hovering across the board and the clock brings names and no descriptions; a part the step names has its own', ![h1, h2, h3].some(t => t.length > 60 || /[()—]/.test(t)) && /^Upper pipe The temperature of the water/.test(h4), JSON.stringify([h1, h2, h3, h4]));
   let l = await click(955, 533); ck('step 1: the hot pipe clicked beyond its outline is the right pipe', /^It leaves at/.test(l), l);
   await jumpTo(p, 'hot_leg'); l = await click(1040, 575); ck('step 1: the return pipe clicked beyond the pump is the other pipe', /comes out hotter/.test(l), l);
   await jumpTo(p, 'hot_leg'); l = await click(790, 492); ck('step 1: a click just beside the outline is told that it was close', /just beside it/.test(l), l);
@@ -516,6 +525,30 @@ async function beginner(b) {
   ck('no page error in the beginner\'s clicks', !errs.length, errs.join(' | '));
   await p.close();
 }
+/* the critic's findings, 2026-12-23, by the board's own buttons */
+async function critic(b) {
+  const errs = [], p = await b.newPage({ viewport: { width: 1366, height: 768 } }); p.on('pageerror', e => errs.push(e.message)); await p.goto(SHELL); await p.waitForTimeout(1200); if (INJ && INJECT[INJ]) await INJECT[INJ](p);
+  const row = () => p.evaluate(() => [...document.querySelectorAll('.bottom-row > *')].map(e => Math.round(e.getBoundingClientRect().width)).join()), speed = () => p.evaluate(() => RD.__dev.service().timeAcceleration);
+  const start = async () => { if (!await p.isVisible('[data-mmode="lessons"]')) await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]'); await p.click('[data-mlesson]'); await p.waitForTimeout(250); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForSelector('.lsn-hit'); await p.waitForTimeout(300); };
+  const line = () => p.textContent('#lessonLine'), press = async id => { const r = await p.evaluate(i => { const e = document.querySelector('.pwr-board-stage [data-item="' + i + '"]').getBoundingClientRect(); return [e.x + e.width / 2, e.y + e.height / 2]; }, id); await p.mouse.click(...r); await p.waitForTimeout(600); };
+  const before = await row(); await start(); const inside = await row(); await p.click('[data-lsn="leave"]'); await p.waitForTimeout(700); const after = await row();
+  ck('left at step 1, at full power with no alarm: the alarm panel and the chart have their old widths', after === before && inside !== before, 'before ' + before + ', in the lesson ' + inside + ', after ' + after);
+  /* step 11 by hand: the aux feed valve, RESTORE, SCRAM once more */
+  await start(); await p.evaluate(() => RD.__dev.service().handleCommand({ action: 'scram' })); await p.waitForFunction(() => /reactor is shut down/.test(document.getElementById('lessonLine').textContent), null, { timeout: 15000 });
+  await p.waitForFunction(() => { const v = RD.__dev.service(); if (v.timeAcceleration !== 60) v.handleCommand({ action: 'set_speed', value: 60 }); return v.simTime > 200; }, null, { timeout: 20000 }); await p.evaluate(() => RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }));
+  await jumpTo(p, 'nocool', 700); await press('imrpp2g2m8k'); const shut = await line(); await p.click('#lessonKey'); await p.waitForTimeout(400);
+  const st = await p.evaluate(() => ({ more: document.querySelector('.lsn-more').textContent, out: document.querySelectorAll('.lsn-out').length })), ol = await p.evaluate(OUTLINES);
+  ck('the aux feed valve shut by one click at step 11: the line and the text say so, and the valve is outlined', /click the same valve/.test(shut) && /^No water can reach the steam generator now/.test(st.more) && st.out === 3 && !ol.bad.length, JSON.stringify([shut, st, ol.bad]));
+  await press('imrpp2g2m8k'); ck('...one more click opens it, and the text is the old one', /^This is not happening now/.test(await p.textContent('.lsn-more')), await p.textContent('.lsn-more'));
+  await press('bdMfwRestore'); const rs = await line(); ck('RESTORE: plain words in the line, none of the plant\'s own', /^RESTORE does nothing now/.test(rs) && !await p.$('.lsn-why'), rs);
+  await press('imrqr8ecji6'); const re = await line(); ck('SCRAM pressed once more: the line says that it was reset and that the reactor stays shut down', /^You reset SCRAM/.test(re), re);
+  if (arg('shot')) await p.screenshot({ path: path.join(arg('shot'), '32_reset.png') });
+  /* Free play out of a 5x wait */
+  await jumpTo(p, 'hold', 3000); const five = await speed(); await p.click('#mainMenuBtn'); await p.click('[data-mmode="free"]'); await p.waitForTimeout(300); await p.click('#mpContent button'); await p.waitForTimeout(400); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForTimeout(900);
+  ck('Free play started from the Main Menu in a 5x wait runs at 1x', five === 5 && await speed() === 1 && !await p.evaluate(() => RD.LessonView.active()), five + 'x, then ' + await speed() + 'x');
+  ck('no page error in the critic\'s clicks', !errs.length, errs.join(' | '));
+  await p.context().close();
+}
 (async () => {
   const b = await chromium.launch();
   try {
@@ -525,6 +558,7 @@ async function beginner(b) {
     if (!ONLY || ONLY === 'lines') await lines(b);
     if (!ONLY || ONLY === 'wide') await wide(b);
     if (!ONLY || ONLY === 'beginner') await beginner(b);
+    if (!ONLY || ONLY === 'critic') await critic(b);
     if (!ONLY || ONLY === '1366') await play(b, 1366, 768, false);
     if (!ONLY || ONLY === '1600') await play(b, 1600, 1000, true);
   } catch (e) { ck('ran to the end', false, e.message.split('\n')[0]); }
