@@ -182,7 +182,7 @@ async function play(b, W, H, keys, wide) {
   await hit('dump'); await see();
   ck('step 6: the steam dump\'s number is the board\'s' + at, Math.abs(num(/reads (\d+) % open/) - s.dump) <= 6, s.line + ' / board ' + s.dump);
   await go(); await see(3200);
-  ck('step 7: the lesson has put the clock at 5x' + at, await p.evaluate(() => RD.__dev.service().timeAcceleration) === 5, 'not 5x');
+  ck('step 7: the lesson has put the clock at 5x' + at, await p.waitForFunction(() => RD.__dev.service().timeAcceleration === 5, null, { timeout: 10000 }).then(() => true, () => false), 'not 5x in 10 s');   // waited for, not read once: the Pressurizer Pressure Low alarm drops the clock to 1x for 1.3 to 1.6 s about here and the lesson puts it back (run 51411794730 read inside that gap)
   await until('REACTOR POWER reads', 60000); await see();
   ck('step 7: REACTOR POWER in the line is the board\'s' + at, Math.abs(num(/reads ([\d.]+) %/) - s.power) <= .1, s.line + ' / board ' + s.power);
   await go(); await see(400); await hit('governor'); await see(); ck('step 8: the wrong reading is told the right one\'s name' + at, /name is OUTPUT/.test(s.line), s.line);
