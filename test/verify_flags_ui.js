@@ -1319,7 +1319,7 @@ function pinChannel(ch) {
     return ids.every(function (id) { return RD.Flags.on('procedure:' + id) === true; });
   }, mIds);
   ck('public: a 📋 Checklist button appears on the offered procedures and no others (#722)',
-    mIds.length > 0 && mAllOffered && mCards > mIds.length &&
+    mIds.length === 6 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
     (await b.page.$$('#manualContent [data-follow]')).length === 0,
     mIds.length + ' buttons on ' + mCards + ' cards: ' + mIds.join(','));
   ck('public: manual prose is still there',

@@ -549,6 +549,12 @@ function ck(name, ok, detail) {
   // The completion scroll happens ONCE (#605: scroll on an event, never on a repaint). A reader who wheels down to the startup recap and
   // then presses a speed button (which changes the render key) must not be snapped back to the step head.
   var rs = await session({ width: 1366, height: 768 });
+  /* A finished card long enough to scroll: the leg's end text is padded before it is started (the Three Mile Island
+   * walkthrough's long recap did this until 2026-12-22). */
+  await rs.page.evaluate(function () {
+    var p = RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'pwr_startup'; })[0];
+    p.outcome = String(p.outcome) + new Array(40).join(' The plant is critical and climbing under control.');
+  });
   await rs.page.evaluate(function (l) { var b = document.createElement('button'); b.setAttribute('data-ckl-start', l); document.body.appendChild(b); b.click(); }, 'pwr_startup');
   await rs.page.waitForTimeout(800);
   for (var rk = 0; rk < 60; rk++) {
