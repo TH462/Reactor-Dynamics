@@ -57,9 +57,9 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   function mod(f) { var c = JSON.parse(JSON.stringify(base)); f(c.instruments, c.metadata, c.alarms, c.true_state); return c; }
   function alarm(p) { return function (i, m, al) { var a = al.filter(function (x) { return x.priority === p; })[0]; a.state = 'active_unacknowledged'; }; }
   function off(i) { i.turbine_rpm = 0; i.rcs_flow = 0; i.rcp_running = false; }
-  var missing = ['turbine_rpm', 'rcs_flow', 'rcp_running', 'rcp_cavitating', 'porv_indicator', 'safety_relief_active', 'steam_dump_valve', 'adv_valve', 'rps_scrammed']
+  var missing = ['turbine_rpm', 'rcs_flow', 'rcp_running', 'rcp_cavitating', 'porv_indicator', 'safety_relief_active', 'steam_dump_valve', 'adv_valve', 'steam_pressure', 'rps_scrammed']
     .filter(function (k) { return !(k in base.instruments); });
-  ck('every instrument the sounds read exists on the plant', !missing.length, missing.join(' ') || '9 of 9');
+  ck('every instrument the sounds read exists on the plant', !missing.length, missing.join(' ') || '10 of 10');
 
   var browser = await require('playwright').chromium.launch({ headless: true });
   var page = await (await browser.newContext()).newPage();
@@ -85,6 +85,23 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
     await render(name, [{ t: 0, s: base }, { t: 2, s: mod(EV[name]) }], 5);
     var before = await measure({ name: name, minus: 'base', from: 0, to: 1.95 }), after = await measure({ name: name, minus: 'base', from: 2, to: 4 });
     ck(name + ' is heard, and nothing before it', before.peak < 1e-6 && after.rms > 0.004, db(after.rms));
+  }
+  /* The steam dump is past the MSIV: shut, the open valve has nothing to pass. The atmospheric dump is before it and still sounds. */
+  await render('iso0', [{ t: 0, s: mod(function (i) { i.msiv_open = false; }) }], 6);
+  for (var mv of [['steam_dump_valve', false], ['adv_valve', true]]) {
+    var opn = function (i) { i.msiv_open = false; i[mv[0]] = 100; };
+    await render('iso', [{ t: 0, s: mod(opn) }], 6); var iso = await measure({ name: 'iso', minus: 'iso0', from: 2, to: 6 });
+    ck(mv[0] + ' open with the MSIV shut ' + (mv[1] ? 'still sounds' : 'is silent'), mv[1] ? iso.rms > 0.004 : iso.peak < 1e-4, db(iso.rms));
+  }
+  /* AN OPEN STEAM VALVE WITH NO STEAM BEHIND IT IS SILENT, like its drawing (2026-12-23): 1.8 psia (0.012 MPa) is cold shutdown. Heard at -40 dB or
+   * louder before the fix. The pressure is the indicated one; `lost` has steam and then loses it. */
+  var P0 = 1.8 / 145.038;
+  for (var dv of ['adv_valve', 'steam_dump_valve']) {
+    var shut = function (i) { i.steam_pressure = P0; }, op = function (p) { return function (i) { i.steam_pressure = p; i[dv] = 100; }; };
+    await render('cold0', [{ t: 0, s: mod(shut) }], 7); await render('cold', [{ t: 0, s: mod(shut) }, { t: 1, s: mod(op(P0)) }], 7);
+    await render('lost', [{ t: 0, s: mod(op(6)) }, { t: 3, s: mod(op(P0)) }], 7);
+    var cold = await measure({ name: 'cold', minus: 'cold0', from: 1, to: 7 }), had = await measure({ name: 'lost', minus: 'cold0', from: 1, to: 3 }), lost = await measure({ name: 'lost', minus: 'cold0', from: 5, to: 7 });
+    ck(dv + ' open with no steam behind it is silent, and falls silent when the steam goes', cold.peak < 1e-4 && had.rms > 0.004 && lost.peak < 1e-3, db(cold.rms) + ' cold, ' + db(had.rms) + ' with steam, then ' + db(lost.rms));
   }
   await render('click', [{ t: 0, s: base }], 5, { clicks: [2] });
   var c = await measure({ name: 'click', minus: 'base', from: 2, to: 2.03 });

@@ -166,7 +166,7 @@
       pipe('p_hot1', 'ims2kt7fu64/a', 'reactorVessel/hot-out', W, 321, 'large', [], 'rev'),
       pipe('p_hot2', 'steamGenerator/hot-in', 'ims2kt7fu64/b', W, 321, 'large'),
       pipe('p_surge', 'ims2kt7fu64/c', 'pressurizer/surge', W, 330, 'medium'),
-      pipe('p_cold1', 'steamGenerator/cold-out', 'imrobpq4a70/suction', W, 288, 'large', [[1074, 590]]),
+      pipe('p_cold1', 'steamGenerator/cold-out', 'imrobpq4a70/suction', W, 288, 'large', [[1071, 590]]),
       pipe('p_cold2', 'imrobpq4a70/discharge', SPRAY_TEE + '/b', W, 288, 'large'),
       pipe('p_cold3', SPRAY_TEE + '/a', 'reactorVessel/cold-in', W, 288, 'large'),
       pipe('p_spray', 'pressurizer/spray-in', SPRAY_TEE + '/c', W, 288, 'small', [[795, 295], [795, 490], [775, 490]]),
@@ -617,6 +617,7 @@
     /* back to AUTO (critic round 1 M1, coordinator's call): the plant starts with heaters and spray in AUTO; the first
      * drag takes manual, and this chip, shown only while either is manual, returns both */
     $('pzrAuto').addEventListener('click', function () { cmd({ action: 'set_heater', auto: true }); cmd({ action: 'set_spray', auto: true }); });
+    $('tripBtn').addEventListener('keydown', function (e) { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault(); });   // a held key is one press, or it trips and then resets
     $('tripBtn').addEventListener('click', function () {   // one press (owner, 2026-12-17); tripped, the same button resets
       var tripped = last && IN(last).rps_scrammed === true;
       cmd({ action: tripped ? 'reset_rps' : 'scram' });

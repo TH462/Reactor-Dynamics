@@ -179,8 +179,9 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
       var steps = seen.filter(function (f, i) { return f && f !== seen[i - 1]; }), dash = steps.map(function (f) { return parseFloat(f.split('/')[1]); });
       var lastF = seen.lastIndexOf(seen.filter(Boolean).pop()) * 1500 / seen.length, gone = await until(function (y) { return y.tab == null; }, 4000);
       ck(at + 'back to 1×: the clock drops at once and only the drawing eases, shorter each time, for about a second', rates.every(function (q) { return q === 1; }) && steps.length >= 3 && dash.every(function (d, i) { return !i || d < dash[i - 1]; }) && lastF > 600 && lastF < 1300, [steps.length, dash, Math.round(lastF)]);
-      ck(at + 'then the tab says so for three seconds more', /^Back to 1×\. (\d+ h( \d+ min)?|\d+ min) of plant time passed\.$/.test(e0.tab) && !gone.timeout && near(gone.wall - e0.wall, 4000, 500), [e0.tab, Math.round(gone.wall - e0.wall)]);
-      ck(at + 'the plant time it gives is the time the clock ran', (function () { var h = /(\d+) h/.exec(e0.tab), m = /(\d+) min/.exec(e0.tab); return near((h ? +h[1] * 60 : 0) + (m ? +m[1] : 0), (e0.sim - idle.sim) / 60, 2); })(), [e0.tab, Math.round((e0.sim - idle.sim) / 60)]);
+      ck(at + 'then the tab says so for three seconds more', /^Back to 1×\. (\d+ h( \d+ min)?|\d+ min|\d+ s) of plant time passed\.$/.test(e0.tab) && !gone.timeout && near(gone.wall - e0.wall, 4000, 500), [e0.tab, Math.round(gone.wall - e0.wall)]);
+      ck(at + 'the plant time it gives is the time the clock ran', (function () { var h = /(\d+) h/.exec(e0.tab), m = /(\d+) min/.exec(e0.tab), c = /(\d+) s of/.exec(e0.tab);   // seconds: a slow machine gets less than two minutes (rc31 on GitHub: 96 s)
+        return near((h ? +h[1] * 60 : 0) + (m ? +m[1] : 0) + (c ? c[1] / 60 : 0), (e0.sim - idle.sim) / 60, 2); })(), [e0.tab, Math.round((e0.sim - idle.sim) / 60)]);
       /* a pause */
       await press(600); await until(function (y) { return y.frame; }, 2000); await page.click('#playBtn'); await wait(60);
       var pz = await read(); await page.click('#playBtn'); await wait(400); var rz = await read();

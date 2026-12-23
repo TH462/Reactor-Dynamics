@@ -1091,6 +1091,8 @@ head('#965 — a press is evidence only for the sense it chose; the strand notic
     ['ECCS STOP step, AUTO press', { action: 'set_hpi', active: false }, { action: 'set_hpi', auto: true }, false],
     ['ECCS START step, START press', { action: 'set_hpi', active: true }, { action: 'set_hpi', active: true }, true],
     ['AFW motor-pump START step, turbine-pump START press', { action: 'set_afw', active: true, pump: 'mdafw' }, { action: 'set_afw', active: true, pump: 'tdafw' }, false],
+    ['AFW STOP step, AUTO press', { action: 'set_afw', active: false }, { action: 'set_afw', auto: true }, false],
+    ['AFW AUTO step, STOP press', { action: 'set_afw', auto: true }, { action: 'set_afw', active: false }, false],
     ['AFW STOP step, STOP press', { action: 'set_afw', active: false }, { action: 'set_afw', active: false }, true],
     ['steam dump AUTO step, CLOSE press', { action: 'set_steam_dump', mode: 'auto' }, { action: 'set_steam_dump', mode: 'closed' }, false],
     ['steam dump CLOSE step, MANUAL press', { action: 'set_steam_dump', mode: 'closed' }, { action: 'set_steam_dump', mode: 'manual', pct: 0 }, false],

@@ -589,7 +589,7 @@
   --fit-g-bg: #2f6b4a; --fit-g-text: #eaf6ef; --fit-g-edge: #5c9a7a;   /* the quiet green: it is the normal state */
   --fit-y-bg: #ffd166; --fit-y-text: #06100a; --fit-y-edge: #ffe3a1;
   --fit-r-bg: #d93a21; --fit-r-text: #ffffff; --fit-r-edge: #ffe1da;
-  --fit-w-bg: #1b2732; --fit-w-text: #ffffff; --fit-w-edge: #dbe4ea;
+  --fit-w-bg: #1b2732; --fit-w-text: #ffffff; --fit-w-edge: #aebcc7;   /* was #dbe4ea: "slightly darker" (owner, 2026-12-23) */
 }
 .bd-cards .bd-card { border: 1px solid; border-radius: 8px; }
 .bd-cards .bd-card.bd-loop-P { background: #0b1524; border-color: #2b4266; }
@@ -625,6 +625,9 @@
 /* the key: raised (a dark ledge under it). SELECTED = the whole key filled, pressed in (no ledge) and bold, so the lit one
    reads without its colour; white keeps the key's own fill inside a heavy bright frame. */
 .bd-cards .bd-btn { background: var(--key-bg); color: var(--key-text); border: 1px solid var(--key-edge); border-bottom: 3px solid var(--key-under); border-radius: 2px; }
+/* the OPEN / CLOSE button beside a valve: the same key, its word tight, because the room beside a valve is 36 px */
+.bd-cards [data-item^="bdVlv"] .bd-btn { letter-spacing: 0; padding: 0; font-weight: 600; border-bottom-width: 2px; white-space: nowrap; }
+.bd-cards [data-item="bdVlvMsiv"].bd-msiv-confirm { width: 58px !important; margin-left: -16px; }
 .bd-cards .bd-btn.bd-pressed, .bd-cards .bd-btn:active { border-color: #4fe3ff; color: #ffffff; }
 .bd-cards .bd-btn:disabled { color: #8a99a6; border-color: #26333d; }
 .bd-cards .bd-btn.bd-fit-g { background: var(--fit-g-bg); color: var(--fit-g-text); border: 1px solid var(--fit-g-edge); font-weight: 700; }
@@ -826,6 +829,9 @@
    reduced motion, where the dashed rectangle is the one declared moving cue (#740) and stays. */
 .bd-focus-ol.bd-step-ol { opacity: 0.95; }
 .bd-focus-ol.bd-step-ol.bd-step-press { animation: bdStepSil 1.2s ease-in-out infinite; }
+/* the button beside an outlined valve (pwr_board.js stepKeyRing) */
+.pwr-board-stage .bd-tile:is(.bd-key-press, .bd-key-watch)::after { content: ''; position: absolute; inset: -4px; border: 2.5px solid #5af0ff; border-radius: 5px; pointer-events: none; opacity: 0.95; }
+.pwr-board-stage .bd-tile.bd-key-press::after { animation: bdStepSil 1.2s ease-in-out infinite; }
 @keyframes bdStepSil { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
 .pwr-board-stage .bd-halo.bd-halo-sil:is(.ckl-watch-glow, .ckl-check-glow, .ckl-step-done) {
   box-shadow: none; outline-color: transparent; animation: none;
@@ -835,6 +841,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .bd-focus-ol.bd-step-ol.bd-step-press { animation: none; opacity: 0.95; }
+  .pwr-board-stage .bd-tile.bd-key-press::after { animation: none; }
   .bd-focus-ol.on { animation: none; opacity: 0.9; }
   .bd-focus-ol.bd-out { animation: none; opacity: 0; }
   .pwr-board-stage.bd-dimming > .bd-tile, .pwr-board-stage.bd-dimming > svg:first-child > *,

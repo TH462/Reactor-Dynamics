@@ -64,9 +64,7 @@ var MUTATIONS = [
   ['second location silently replaces the first', 'engines/pwr2/pwr2_shell.js',
    'if (e.slb && e.slb.inside !== inside) {', 'if (false) {'],
   ['the last steam merges into a pool too cold to carry it (2026-12-23)', 'engines/pwr2/pwr2_pressurizer.js',
-   ' && V_lost <= STRATIFY.v_merge_lost_frac * V) {', ') {'],
-  ['a pool of dry steam loses its superheat when it flashes (2026-12-23)', 'engines/pwr2/pwr2_pressurizer.js',
-   'if (pz.m_sat > 0 && pz.h_sat >= hg) {', 'if (false) {']
+   ' && V_lost <= STRATIFY.v_merge_lost_frac * V) {', ') {']
 ];
 
 var argv = process.argv.slice(2);

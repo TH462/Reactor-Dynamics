@@ -70,13 +70,14 @@ export async function readReturning(apiToken, from, to, botList) {
 
 const pct = (a, b) => (b > 0 ? Math.round((1000 * a) / b) / 10 : null);
 
-export async function returningSection(apiToken, from, to) {
+export async function returningSection(apiToken, from, to, botList) {
   if (to < RETURNING_SINCE_DAY) {
     return '<p class="muted">Not recorded for this window: the simulator started reporting returning '
       + 'players on ' + RETURNING_SINCE_DAY + ' (Alpha 1.8.1).</p>';
   }
-  const cur = await readReturning(apiToken, from, to);
   const prior = priorRange(from, to);
+  const [cur, prev] = await Promise.all([readReturning(apiToken, from, to, botList),
+    prior.from <= RETURNING_SINCE_DAY ? null : readReturning(apiToken, prior.from, prior.to, botList)]);
   const n = dayRange(from, to).length;
   let cmp;
   if (prior.from <= RETURNING_SINCE_DAY) {
@@ -84,7 +85,6 @@ export async function returningSection(apiToken, from, to) {
       + esc(prior.from) + ' to ' + esc(prior.to) + ') reach back to or before ' + RETURNING_SINCE_DAY
       + ', when this was first recorded.</span>';
   } else {
-    const prev = await readReturning(apiToken, prior.from, prior.to);
     const a = pct(cur.ret, cur.total), b = pct(prev.ret, prev.total);
     cmp = a == null || b == null
       ? '<span class="muted">No comparison: ' + (a == null ? 'this window has no simulator sessions'
@@ -108,11 +108,11 @@ export async function returningSection(apiToken, from, to) {
     ? '<p class="muted">Counted from ' + RETURNING_SINCE_DAY + ' (Alpha 1.8.1), when the simulator started '
       + 'reporting it; sessions earlier in this window are not counted.</p>' : '';
   return tiles + '<p>' + cmp + '</p>' + edge + botNote(cur.bots, esc)
-    + (cur.capped ? '<p class="warn">⚠ Capped at the first ' + CAP + ' sessions.</p>' : '')
-    + (cur.ret ? table(rows, [{ key: 'when', label: 'Returning sessions that…' },
+    + (cur.capped ? '<p class="warn">⚠ Counted from the first ' + CAP + ' visits only.</p>' : '')
+    + (cur.ret ? table(rows, [{ key: 'when', label: 'Returning visits that…' },
       { key: 'n', label: 'Sessions', num: true }, { key: 'bar', label: 'Share of returning', raw: true }])
-      : '<p class="muted">No returning sessions in this window.</p>')
+      : '<p class="muted">No returning visits in this range.</p>')
     + '<p class="muted">One count per simulator session (a browser visit), not per person: the device '
     + 'remembers the date of its last visit locally and sends only "been here before" and the days since. '
-    + 'Dev builds and bot sessions are left out.</p>';
+    + 'Test copies and bots are left out.</p>';
 }

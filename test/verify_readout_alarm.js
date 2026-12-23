@@ -163,6 +163,8 @@ var TOOLKIT = function () {
             /* the reading's OWN caption (same board item) is not a neighbour */
             if (t.closest('[data-item]') === e.closest('[data-item]')) return;
             if (getComputedStyle(t).visibility === 'hidden' || !t.offsetParent) return;
+            /* a machine's wrapper is its whole drawing; the title in it is graded on its own (it is in the list above) */
+            if (!t.classList.contains('bd-box-title') && t.querySelector('svg[data-machine]')) return;
             /* a component's wrapper holds a drawing: its neighbours are the words drawn in it, one rect each, not the whole
              * vessel's box (the SG pressure reading sits INSIDE the steam generator, owner 2026-12-22) */
             var svgTxt = t.querySelectorAll('svg text');
