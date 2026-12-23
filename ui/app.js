@@ -14027,6 +14027,7 @@
     try { res = service.loadState(state); }
     catch (err) { res = { type: 'error', message: String(err && err.message || err) }; }
     if (res && res.type === 'error') return res.message || 'not a valid save';
+    if (RD.PwrBoardDriver && RD.PwrBoardDriver.loopFillReset) RD.PwrBoardDriver.loopFillReset();   // another history: the pipes show it at once, not eased
     bootUntouched = false;
     /* WHAT IS RUNNING NOW IS WHAT THE SAVE SAYS (#816 review): an opener/scenario/follow from
      * BEFORE the load used to survive it in ui.*, leaving autosave off for the session and the

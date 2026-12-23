@@ -53,6 +53,8 @@ function ck(name, cond, note) {
   else { nFail++; console.log(R + '  FAIL' + X + '  ' + name + (note ? D + '  — ' + note + X : '')); }
 }
 
+/* The board fed a loop that has boiled: the snapshot's two leg voids are replaced on the way in, the drawing is the app's own. */
+var BOIL = function (v) { var r = RD.PwrBoard.render; RD.PwrBoard.render = function (s) { if (s && s.true_state) { s.true_state.primary_void_fraction = v; s.true_state.cold_leg_void_fraction = v; } return r.apply(this, arguments); }; };
 function mime(p) {
   if (p.endsWith('.html')) return 'text/html';
   if (p.endsWith('.js')) return 'application/javascript';
@@ -399,6 +401,27 @@ function probeAll() {
   var puff = function () { var e = document.querySelector('.ct-puff'); return e ? getComputedStyle(e).animationName : null; };
   var pufM = await (await load('no-preference')).evaluate(puff), pufR = await (await load('reduce')).evaluate(puff);
   ck('the cooling tower vapor rises with motion allowed and stands still with it reduced', pufM === 'plumerise' && pufR === 'none', pufM + ' / ' + pufR);
+
+  /* THE PIPES (owner's brief, 2026-12-22): the bubbles, slugs, wisps and dashes stand still, and are still drawn, in a loop that is
+   * boiling with its pumps running. Paired legs again: they must move with motion allowed. The tubes' and valves' own dashed lines
+   * (`flowmove`) are read off their animations. */
+  var pipesOf = async function (mode, paint) {
+    var pg = await load(mode); await pg.evaluate(BOIL, 0.4); if (paint) await pg.evaluate(function () { StdPipe._forcePaintLock(); });
+    await pg.evaluate(function () { RD.__dev.service().handleCommand({ action: 'resume' }); }); await pg.waitForTimeout(3000);
+    var read = function () { var o = { rows: [], dash: [], css: [], mix: 0, steam: 0, pipes: 0 };
+      document.querySelectorAll('.pwr-board-stage polyline[data-dash-cyc]').forEach(function (el) {
+        if (el.style.display === 'none' || el.style.animationPlayState === 'paused') return; o.pipes++;
+        if (!el.__dress) { o.dash.push(el.getAttribute('stroke-dashoffset')); return; }
+        if (!el.__dress.n) return; o[/^water/.test(el.__drawn) ? 'mix' : 'steam']++; o.rows.push(el.__dress.rows[0].el.getAttribute('stroke-dashoffset')); });
+      document.getAnimations().forEach(function (a) { if (a.animationName === 'flowmove' && getComputedStyle(a.effect.target).animationPlayState !== 'paused') o.css.push(Math.round(a.currentTime)); }); return o; };
+    var a = await pg.evaluate(read); await pg.waitForTimeout(1500); var b = await pg.evaluate(read), moved = function (k) { return a[k].filter(function (v, i) { return v !== b[k][i]; }).length + '/' + a[k].length; };
+    return { rows: moved('rows'), dash: moved('dash'), css: moved('css'), mix: a.mix, steam: a.steam };
+  };
+  var allMove = function (r) { return ['rows', 'dash', 'css'].every(function (k) { var q = r[k].split('/'); return +q[1] > 3 && +q[0] >= 0.8 * q[1]; }); }, noneMove = function (r) { return ['rows', 'dash', 'css'].every(function (k) { var q = r[k].split('/'); return +q[1] > 3 && +q[0] === 0; }); };
+  var ppM = await pipesOf('no-preference'), ppR = await pipesOf('reduce'), ppP = await pipesOf('reduce', true);
+  ck('pipes: bubbles, wisps and dashes all move in a boiling loop when motion is allowed', allMove(ppM) && ppM.mix > 5 && ppM.steam > 5, JSON.stringify(ppM));
+  ck('  …and under reduced motion every one stands still and is still drawn', noneMove(ppR) && ppR.mix > 5 && ppR.steam > 5, JSON.stringify(ppR));
+  ck('  …in the slow-machine drawing mode too', noneMove(ppP) && ppP.mix > 5 && ppP.steam > 5, JSON.stringify(ppP));
 
   await browser.close();
   srv.close();
