@@ -3,9 +3,10 @@
  * numbers are run_lesson.js's; here the board's own drawn numbers are read against the line.
  *
  *   node test/verify_lesson_ui.js [--only=1366|1600|off] [--shot=<folder>]
+ *   --only=wide: the 1366 route in a font as wide as GitHub's (test/wide_font.js)
  *   node test/verify_lesson_ui.js --inject=<name>       breaks one thing; exits 0 only when the gate CAUGHT it */
 'use strict';
-const path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright-core');
+const path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright-core'), WIDE = require('./wide_font.js');
 const arg = k => (process.argv.find(a => a.startsWith('--' + k + '=')) || '').slice(k.length + 3);
 const INJ = arg('inject'), ONLY = arg('only');
 const css = t => p => p.addStyleTag({ content: t }), js = f => p => p.evaluate(f);
@@ -30,6 +31,9 @@ const APP = 'ui/app.js', VIEW = 'ui/lesson_view.js', PATCH = {
   held: [VIEW, "if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault();", ''],
   stays5: [APP, "if (slow) cmd({ action: 'set_speed', value: 1 });", ''],
   unseen: [APP, "lessonStop();   // from the Manual", '// from the Manual'],
+  alarmwide: [APP, 'alarmCols = 1; alarmShrink = null; layoutAlarms();   // the lesson', '// the lesson'],
+  nofit: [VIEW, '    fitBar();\n', ''],
+  narrow: [APP, 'var least = lessonOn() && !stacked ? cap : 1;', 'var least = 1;'],
   cutoff: ['ui/lesson_runner.js', "this.setAside('refused', this.def.aside.refused); this.reason = why;", "this.setAside('refused', why);"],
   beat0: [APP, 'RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;', '0;'],
   public: ['site/flags.js', "label: 'Lessons',\n      stage: 'preview',", "label: 'Lessons',\n      stage: 'public',"]
@@ -68,7 +72,7 @@ const look = () => {
     return { id, top: at === h, label: h.getAttribute('aria-label') };
   });
   const board = q('.pwr-board-stage').getBoundingClientRect();
-  return { line: line.textContent, fits: rg.getBoundingClientRect().width <= line.clientWidth + .5, key: key.hidden ? '' : key.textContent, hits, cross,
+  return { line: line.textContent, fits: rg.getBoundingClientRect().width <= line.clientWidth + .5 && line.scrollHeight <= line.clientHeight + 1 && line.offsetHeight <= q('#scannerPanel').clientHeight && parseFloat(getComputedStyle(line).fontSize) <= parseFloat(getComputedStyle(line).lineHeight), key: key.hidden ? '' : key.textContent, hits, cross,
     out: hits.length && [...document.querySelectorAll('.lsn-hit')].some(h => { const r = h.getBoundingClientRect(); return r.left < board.left || r.right > board.right || r.top < board.top || r.bottom > board.bottom; }),
     boxes: ['.pwr-board-stage', '#scannerPanel', '.bottom-row', '.strip-chart', '.alarm-panel', '#speed', '#tabbar', '.sim-controls', '#instructorCard'].map(s => s + ' ' + (q(s) ? R(q(s)) : '-')).join('\n'),
     op: { reactor: op('reactorVessel'), turbine: op('turbineGenerator'), pzr: op('pressurizer'), tower: op('coolingTower'), top: Math.min(...['imrzl4b7g9m', 'ims2immk7ks', 'ims2immxl2s', 'ims2immsvn6', 'ims2immon9z', 'ims2imn1nny'].map(op)) },
@@ -79,12 +83,14 @@ const look = () => {
 };
 
 const SHELL = 'file://' + path.join(root(), 'ui', 'shell.html') + '?engine=pwr2&dev=1';
-async function play(b, W, H, keys) {
-  const at = ' at ' + W + 'x' + H, p = await b.newPage({ viewport: { width: W, height: H } }), errs = [];
+async function play(b, W, H, keys, wide) {
+  const at = ' at ' + W + 'x' + H + (wide ? ' in a wide font' : ''), p = await b.newPage({ viewport: { width: W, height: H } }), errs = [];
   p.on('pageerror', e => errs.push(e.message));
+  if (wide) await WIDE.add(p);
   await p.goto(SHELL + (INJ === 'old' ? '&opener=1' : ''));
   await p.waitForTimeout(1200);
   if (INJ && INJECT[INJ]) await INJECT[INJ](p);
+  if (wide) ck('the page is drawn in a wide font' + at, await WIDE.width(p) > 460, await WIDE.width(p));
   const cats = await p.evaluate(() => [...document.querySelectorAll('#mpModes [data-mmode]')].map(e => e.getAttribute('data-mmode')));
   ck('Lessons is the last row of the menu' + at, cats[cats.length - 1] === 'lessons', cats.join());
   await p.click('[data-mmode="lessons"]');
@@ -92,14 +98,15 @@ async function play(b, W, H, keys) {
   ck('the menu offers Lesson 1 and not the old lesson' + at, /Lesson 1: Shut it down/.test(pane) && !/cut the load/.test(pane) && !(await p.$('[data-mopener]')), pane);
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   ck('the Instructor tab does not offer the old lesson' + at, !(await p.$('[data-opener-start]')), 'the offer is up');
-  const before = await p.evaluate(look);
+  const before = await p.evaluate(look), rowWas = await p.evaluate(() => [...document.querySelectorAll('.bottom-row > *')].map(e => Math.round(e.getBoundingClientRect().width)).join());
   await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]'); if (keys) { await p.focus('[data-mlesson]'); await p.keyboard.press('Enter'); } else await p.click('[data-mlesson]');
   if (await p.$('[data-mconfirm-go]')) { if (keys) { await p.focus('[data-mconfirm-go]'); await p.keyboard.press('Enter'); } else await p.click('[data-mconfirm-go]'); }
   await p.waitForSelector('#scannerPanel.lesson'); await p.waitForFunction(() => document.getElementById('lessonLine').textContent);
   await p.waitForTimeout(600);
   const boxOf = (s, k) => (s.boxes.split('\n').find(x => x.startsWith(k)) || '');
   let s = await p.evaluate(look); const home = s.boxes, moved = [], over = [], dead = [], cross = [];
-  ck('the line stands exactly where the Scanner stood' + at, ['.pwr-board-stage', '#scannerPanel', '.bottom-row'].every(k => boxOf(s, k) === boxOf(before, k)), before.boxes + '\n->\n' + s.boxes);
+  if (wide) ck('two rows: the board is where it was and the bar starts where the Scanner did' + at, boxOf(s, '.pwr-board-stage') === boxOf(before, '.pwr-board-stage') && boxOf(s, '#scannerPanel').split(',').slice(0, 3).join() === boxOf(before, '#scannerPanel').split(',').slice(0, 3).join() && /,42$/.test(boxOf(s, '#scannerPanel')), before.boxes + '\n->\n' + s.boxes);
+  else ck('the line stands exactly where the Scanner stood' + at, ['.pwr-board-stage', '#scannerPanel', '.bottom-row'].every(k => boxOf(s, k) === boxOf(before, k)), before.boxes + '\n->\n' + s.boxes);
   const see = async (ms) => { await p.waitForTimeout(ms == null ? 200 : ms); s = await p.evaluate(look);
     if (s.boxes !== home) moved.push(s.step + ': ' + s.boxes.split('\n').filter((x, i) => x !== home.split('\n')[i]).join(' ')); if (!s.fits) over.push(s.line); if (s.out) over.push('a part outside the board on ' + s.step);
     s.hits.filter(h => !h.top || !h.label || /[{}]/.test(h.label)).forEach(h => dead.push(s.step + '/' + h.id)); cross.push(...s.cross.map(c => s.step + ': ' + c)); return s; };
@@ -196,6 +203,11 @@ async function play(b, W, H, keys) {
   ck('the menu ticks the finished lesson' + at, /✓ Lesson 1/.test(await p.textContent('#mpContent')), 'no tick');
   if (!keys) {
     await p.click('[data-mlesson]'); await p.click('[data-mconfirm-go]'); await p.waitForSelector('.lsn-hit');
+    /* left at the first step, at full power with no alarm: the panel and the chart have their old widths. INJECTION alarmwide -> red */
+    const rowNow = () => p.evaluate(() => [...document.querySelectorAll('.bottom-row > *')].map(e => Math.round(e.getBoundingClientRect().width)).join());
+    const inside = await rowNow(); await p.click('[data-lsn="leave"]'); await p.waitForTimeout(700); const gone = await rowNow();
+    ck('leaving gives the alarm panel and the chart their widths back' + at, gone === rowWas, 'before ' + rowWas + ', in the lesson ' + inside + ', after ' + gone);
+    await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]'); await p.click('[data-mlesson]'); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForSelector('.lsn-hit');
     await p.evaluate(() => RD.__dev.switchEngine('pwr2', 'hot_full_power')); await p.waitForTimeout(400);
     ck('a new plant ends the lesson' + at, await p.evaluate(() => !RD.LessonView.active() && !document.querySelector('.lsn-layer')), 'still running');
   }
@@ -264,6 +276,7 @@ async function off(b) {
     if (!ONLY || ONLY === 'off') await off(b);
     if (!ONLY || ONLY === '1366') await play(b, 1366, 768, false);
     if (!ONLY || ONLY === '1600') await play(b, 1600, 1000, true);
+    if (!ONLY || ONLY === 'wide') await play(b, 1366, 768, false, true);   // GitHub's fonts (rc30, run 51362041077)
   } catch (e) { ck('ran to the end', false, e.message.split('\n')[0]); }
   await b.close();
   console.log((n - bad) + '/' + n);
