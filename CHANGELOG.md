@@ -86,6 +86,27 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Retimed on that plant:** cooldown step 11 needs one spell of spray, not two (rows 11e and 11f gone; pressure peaks at 299 psi (2.06 MPa), 116 psi (0.80 MPa) under the cold relief);
   small break's cut-back cue 2 h 30 to 2 h 34 min; steam break outside, pressure back at 2,200 psi by 34 min (was 28);
   pressure control step 6 waits for 2,225 psi, was 2,230 (AUTO settles at 2,234). HEATER MANUAL is green below 350 °F (177 °C) up to 12 %, the cold lineup, and yellow above that.
+- **Lesson 1, second beginner trial and wide fonts.** The SCRAM outline stood 16 board px low at every window size, because its four numbers were
+  written by hand: every outline is now taken from the board's own drawing. A pipe can be clicked along its whole length, a near miss says that it was
+  close, and Show me keeps the part outlined. Go on stands under the text and right after the line; Leave lesson stands apart. Steps 4, 6 to 8, 10 and 11
+  dim the board and outline the reading to watch. The long wait is 2 plant-minutes (24 s at 5×). Step 10 gives decay heat in megawatts and kettles, step 11
+  asks what the player expects and says that it is not happening. A stopped coolant pump keeps its warning until it runs. INSERT, WITHDRAW and LATCH after
+  the shutdown are explained in the line. The hover box gives names, and descriptions only for the parts a step names. With a wide font the bar has two rows
+  for the whole lesson, taken from the chart row, and the alarm panel keeps its two-column width, so nothing moves.
+- **Lesson 1: sentences the plant contradicted.** With the main steam valve shut, DUMP reads 100 % and passes no steam: the lesson now takes the valve that
+  passes steam and says why the other does not. Step 11 no longer says "not happening now" with the aux feed valve shut; it outlines the valve and says how
+  to open it. A valve set by hand, a turbine stopped in step 2, RESTORE and a reset SCRAM each have their own words. The hover texts of the parts it names
+  are plain. "Aux" and MW are explained. Leaving the lesson gives the alarm panel its width back, and a new plant started from a 5× wait runs at 1×.
+  With the main steam valve shut no feed pump runs at step 11: the text now says that the steam generator still holds plenty of water, and speaks of the
+  aux feed valve when that is shut too. New runner `run_lesson_controls` plays 183 rides, each control once before a step. 21 rules compare what a
+  sentence claims with the plant's state, and each rule must be used. The sentences no rule matches are listed in the runner: they were read, not
+  measured. Each ride starts from a saved point, so both lesson runners finish in under 100 s.
+- **Lesson 1, second review.** After a SCRAM the line said "The button went back. Press SCRAM twice" with the reactor shut down, and doing so reset the
+  trip: the lapse check now runs only while SCRAM is asked for. "Go on from step N" is gone once a walkthrough starts, so it cannot cover one. The
+  outlines of the three steam valves stand on the valves again (the atmospheric dump had moved with the relief valves). On a phone the three choices
+  stand under the line. The hover box is as high as its longest text. A lesson left, gone on with and finished files its completion. After a page reload
+  the Main Menu says that the lesson ended and where to find it. New checks: every answer still stands 5 s later, four SCRAM timings, every outline
+  contains its items.
 - **Wide fonts (Linux, and players who set their own).** rc30 passed on the Mac and failed four layout checks on GitHub. A strip chart name that needs
   a third line is drawn smaller, 8.5 px at the least: at 1366x768 6 of 136 names were cut. The version beside the logo drops the word "Alpha"
   where TEST BUILD leaves no room (the hover has all of it). A lesson's bar takes two rows for the whole lesson when its widest line does not fit in
@@ -118,6 +139,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
   the Scanner's place, answered by clicking parts of the diagram: the three loops, a scram, and the heat that remains. The
   full-power opener is offered nowhere; its file still loads, so a save made inside it opens (`?opener=1` is the gates' door).
+  After the first beginner trial (2026-12-23): the parts carry their names, the bar and the Instructor tab show the same line,
+  the lesson says what the rods do and asks what you expect before the 3-minute wait, SCRAM pressed early can be rewound to the
+  step you were on, Continue in the Main Menu goes back to the lesson, and a lesson left can be gone on with on the same plant.
   The `openers` flag is back to preview until one beginner has tried Lesson 1: the public Main Menu has no Lessons row.
 - **Control room sound, a prototype, preview only** (`ui/sound.js`, the `sound` flag). Alarm tones by priority that stop on acknowledge, the reactor trip, turbine and coolant pump hum, pump cavitation, relief valve and steam dump rush, a board button click; all synthesised, no files. On from the player's first click, with an Off switch and volume in Settings (owner, 2026-12-23); a hidden tab is silent. It reads instruments and alarms, never true state. Alarm codes follow NUREG-0700 Rev 3 (ML20162A214) 4.2.6.3; letting the player turn alarms off departs from its -11. New gate `verify_sound`.
 - **The Three Mile Island walkthrough and the Incidents group are removed** (owner, 2026-12-22). Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.

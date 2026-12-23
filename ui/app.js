@@ -7920,7 +7920,7 @@
    * ranking itself survives in InstructorLayer.prototype.rankProcedures. A run started from the
    * Manual's 📋 Walkthrough button or a finished card's "Next:" still lands here. */
   function startChecklist(id) {
-    lessonStop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
+    lessonDrop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
     var running = latest && latest.instructor && latest.instructor.checklist;
     if (running && running.procedure_id === id) {
       cklState.view = 'run';
@@ -8777,10 +8777,14 @@
   function renderContinue() {
     var el = $('mpStart'); if (!el) return;
     var h = '', a = readAutosave();
-    if (a) {
+    /* while a lesson runs, Continue is the lesson: the autosave holds another plant, and the lesson is never saved */
+    if (lessonOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.LessonView.label()) + '</button></div>';
+    else if (a) {
       h += '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mcontinue="1">▶ Continue — ' +
         mesc(autosaveLabel(a)) + ', saved ' + mesc(agoText(a.savedAt)) + '</button></div>';
     }
+    var lost = !lessonOn() && lessonLost && lessonsForEngine(msel.engine).filter(function (l) { return l.id === lessonLost; })[0];
+    if (lost) h = '<div class="m-note" id="mpLessonLost" style="margin-bottom:10px">Lesson ' + lost.number + ' ended when the page was reloaded. To take it again, open Lessons.</div>' + h;
     el.innerHTML = h;
     el.hidden = !h;
   }
@@ -8793,20 +8797,40 @@
         '<div class="wt-name">' + (doneL.indexOf(l.id) !== -1 ? '✓ ' : '') + 'Lesson ' + l.number + ': ' + mesc(l.title) +
         '<span class="wt-modes"> · ' + mesc(l.mins) + '</span></div>' +
         '<div class="wt-desc">' + mesc(l.desc) + '</div></div>' +
-        '<button class="btn" data-mlesson="' + mesc(l.id) + '">▶ Start</button></div>';
+        (kept(l.id) ? '<button class="btn" data-mlesson-go="' + mesc(l.id) + '">▶ Go on from step ' + (lessonKept.runner.n + 1) + '</button>' : '') +
+        '<button class="btn" data-mlesson="' + mesc(l.id) + '">' + (kept(l.id) ? 'Start again' : '▶ Start') + '</button></div>';
     }).join('');
   }
   /* A LESSON ON THE BOARD (ui/lesson_view.js draws it, ui/lesson_runner.js runs it). It starts the free-play plant, so everything
    * that belongs to a new plant happens by switchEngine; `lessonStarting` keeps that same reset from ending the lesson. */
   var lessonStarting = false;
   function lessonOn() { return !!(RD.LessonView && RD.LessonView.active()); }
-  function startLesson(id) {
+  /* The lesson the player left, for as long as the plant is the one they left it on (rebuildPlantUI drops it). In memory only. */
+  var lessonKept = null;
+  /* Another activity takes the Instructor tab: the lesson ends, and there is nothing to go on with, because "Go on" would lay
+   * the lesson over a running walkthrough on a plant that has moved on. */
+  function lessonDrop() { lessonStop(); lessonKept = null; lessonMark(null); }
+  /* A RELOAD ENDS A LESSON, because a lesson is never saved. The mark outlives the page in this tab, so the Main Menu can say so. */
+  var LESSON_KEY = 'rd_lesson_open', lessonLost = null;
+  try { lessonLost = sessionStorage.getItem(LESSON_KEY); sessionStorage.removeItem(LESSON_KEY); } catch (e) { /* no storage: nothing is said */ }
+  function lessonMark(id) {
+    lessonLost = null;
+    try { if (id) sessionStorage.setItem(LESSON_KEY, id); else sessionStorage.removeItem(LESSON_KEY); } catch (e) { /* as above */ }
+  }
+  function kept(id) { return !!lessonKept && lessonKept.id === id; }
+  function startLesson(id, goOn) {
     var def = (RD.LESSONS || {})[id]; if (!def) return;
+    var runner = goOn && kept(id) ? lessonKept.runner : null;
     lessonStop();
     ui.opener = null;
-    lessonStarting = true;
-    try { switchEngine(msel.engine || ui.engineKey, def.initial_state); } finally { lessonStarting = false; }
-    diagReset('scenario', { scenario_id: id });
+    if (!runner) {
+      lessonStarting = true;
+      try { switchEngine(msel.engine || ui.engineKey, def.initial_state); } finally { lessonStarting = false; }
+      diagReset('scenario', { scenario_id: id });
+    }
+    lessonKept = null;
+    lessonMark(id);
+    if (runner) TEL.lessonResume(id);
     resetInstrFlow();
     RD.LessonView.start(def, {
       service: function () { return service; }, board: scopeBoard, cmd: cmd,
@@ -8815,10 +8839,17 @@
         var co = progress().completed_openers || [];
         if (co.indexOf(id) === -1) { co.push(id); saveProgress({ completed_openers: co }); }
         TEL.lessonComplete(id);
+        lessonMark(null);
       },
       again: function () { startLesson(id); },
-      leave: function (step) { lessonStop(step); if (latest) render(latest); }
-    });
+      next: function () { openMissionSelect('accidents'); },
+      leave: function (step) {
+        var L = RD.LessonView.runner(), keep = L.over ? null : { id: id, runner: L };
+        lessonStop(step); lessonKept = keep;
+        if (latest) render(latest);
+      }
+    }, runner);
+    layoutAlarms();
     setFocus('instructor', true);
     inspectClear();
     resumeSim();
@@ -8826,13 +8857,12 @@
     if (latest) render(latest);
   }
   /* Ends the lesson and leaves the plant as it is. Any new plant ends it too. */
-  function lessonStop(step, newPlant) {
+  function lessonStop(step) {
     if (!lessonOn() || lessonStarting) return;
-    var slow = !newPlant && RD.LessonView.raised() && service.timeAcceleration > 1;   // 5x was the lesson's choice, not the player's
     TEL.missionAbandon(RD.LessonView.id(), step == null ? RD.LessonView.stepIndex() : step);
     RD.LessonView.stop();
     alarmCols = 1; alarmShrink = null; layoutAlarms();   // the lesson held the panel wide: it goes back to what its alarms need (critic, 2026-12-23)
-    if (slow) cmd({ action: 'set_speed', value: 1 });
+    if (service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever raised it, and on a new plant too: the lesson was what the wait was for
     lastInstrMsg = null; msgHold.shown = null;
   }
   function mpWalkthroughs() {
@@ -9174,7 +9204,7 @@
   function followProcedure(id) {
     var procs = (RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [];
     if (!procs.filter(function (x) { return x.id === id; })[0]) return;
-    lessonStop();
+    lessonDrop();
     // start_follow resets the plant to the procedure's `from` state and loads it;
     // ui.follow syncs from the resulting snapshot in renderInstructor. Fresh
     // timeline → fresh trend history and gauge smoothing.
@@ -11212,7 +11242,7 @@
     // a refused/unknown command — flashes the same way (#505: an errored press reading
     // as a dead button is exactly what the 2026-08-21 telemetry session was).
     if (r && r.type === 'blocked') {
-      if (r.code === 'INTERLOCK' && r.message) { inspectFlash('⛔ Blocked', r.message); showToast('⛔ ' + r.message, 'error'); }
+      if (r.code === 'INTERLOCK' && r.message) { inspectFlash('⛔ Blocked', r.message); if (!lessonOn()) showToast('⛔ ' + r.message, 'error'); }   // a lesson's own line says it
       /* A HELD CLOCK IS A PLANT REFUSAL, NOT INSTRUCTOR FEEDBACK *(owner playtest, 2026-09-04:
        * "when gated and i click on a warp button, it closes the checklist")*. SPEED_HELD comes
        * back `blocked` and fell into the instructor branch below, whose setFocus('instructor')
@@ -11343,6 +11373,7 @@
     var lastMode = (function () { var v = ssGet(MODE_KEY); return v === null ? null : Number(v); }());
     var lastPanel = null;
     var startedAt = 0, mission = null, ended = false;
+    var left = null;   // a lesson left on this same plant: { id, ms spent in it }, for lessonResume
     /* THE WALKTHROUGH RUN IN FLIGHT (#674): { id, steps, step, at, stepAt, ended }.
      *
      * A PLAIN VARIABLE, NOT A sessionStorage LATCH, and that is the deliberate call.
@@ -11404,7 +11435,7 @@
         // emitted on_grid a second time under one session. A plant reset inside one tab is
         // not a new visitor either: "sessions that reached the grid" has to count each
         // session once, or the number means nothing.
-        mission = null; ended = false;
+        mission = null; left = null; ended = false;
         startedAt = Date.now();
         pendingStart = {
           plant: ui.plant,
@@ -11643,6 +11674,13 @@
         if (ck.complete) this.walkthroughEnd('complete');
       },
 
+      /* A LESSON LEFT AND GONE ON WITH is one run: no second start, and its completion counts from the first start, less the time
+       * away. Its mission_abandon row stays, so a run can carry both; what finished is read off mission_complete. */
+      lessonResume: function (id) {
+        if (mission || !left || left.id !== id) return;
+        mission = { id: id, at: Date.now() - left.ms };
+        left = null;
+      },
       lessonComplete: function (id) {
         if (!mission || mission.id !== id) return;
         ev('mission_complete', { id: id, seconds: since(mission.at) });
@@ -11653,6 +11691,7 @@
       missionAbandon: function (id, beat) {
         if (!mission || mission.id !== id) return;
         ev('mission_abandon', { id: id, seconds: since(mission.at), beat: beat });
+        left = { id: id, ms: Date.now() - mission.at };
         mission = null;
       },
 
@@ -13115,6 +13154,9 @@
        * "did they press the way in" event) with its own `to`; what they then did is already
        * mission_start / walkthrough_start. The leg button IS a [data-wtstart] and falls through
        * to that handler below, so a leg starts exactly one way. */
+      if (e.target.closest('[data-mlesson-back]')) { menuCta('continue'); closeMissionSelect(); return; }
+      var mgo = e.target.closest('[data-mlesson-go]');
+      if (mgo) { menuCta('start_opener'); closeMissionSelect(); startLesson(mgo.getAttribute('data-mlesson-go'), true); return; }
       if (e.target.closest('[data-mcontinue]')) { menuCta('continue'); continueAutosave(); return; }
       /* THE SAME CONFIRM THE INSTRUCTOR-TAB OPENER ASKS (#816 review): a start button that
        * replaces a plant which has RUN arms on the first press and acts on the second. Since the
@@ -13381,7 +13423,7 @@
       // the control. The reactor vessel is pointer-events:none so the rod buttons
       // beneath stay reachable (pwr_board buildStage) — over it the event lands on
       // the bare stage, and geometry answers instead.
-      var id = board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
+      var id = (lessonOn() && RD.LessonView.itemOf(t)) || board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
       var info = id ? board.inspect(id) : null;
       if (info) {
         return { key: 'item:' + (info.id || id), title: info.title, brief: info.brief,
@@ -13463,6 +13505,7 @@
   function inspectRender() {
     var box = $('scanner'); if (!box) return;
     var it = inspectCur;
+    if (lessonOn()) RD.LessonView.hover(it);   // the lesson's line stands in the Scanner's place, so its words go to the Instructor tab
     if (!it) { box.innerHTML = '<span class="idle">Hover or tap anything on the board to see what it does.</span>'; return; }
     var h = it.title ? '<strong>' + mesc(it.title) + '</strong> — ' + mesc(it.brief) : mesc(it.brief);
     // What this control's channel is doing RIGHT NOW, above the authored copy. The
@@ -14361,7 +14404,9 @@
   }
 
   function rebuildPlantUI() {
-    lessonStop(null, true);   /* another plant: the lesson was about the one that is gone */
+    lessonKept = null;
+    lessonStop();   /* another plant: the lesson was about the one that is gone */
+    lessonMark(null);
     heldShown = false;        /* #520 — a rebuilt plant can halt again, and must say so again */
     rebaseAutosave();   /* #816 — no autosave until THIS plant has run */
     bootUntouched = false;
