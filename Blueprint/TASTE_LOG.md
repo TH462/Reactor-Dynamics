@@ -18,6 +18,7 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-23 | Strip chart: channel names at the left edge, live values at the right | "I think the strip chart labels should be to the right of the chart not to the left. You can keep the range to the left but putting the names to the right lets me associate the indication with the name faster." | A name sits beside the number it names. |
 | 2026-12-22 | Mock-ups of the screen round the diagram; the gray time warp dashes; website drafts | "Make the dashes a little thinner. Otherwise go." / "Remove info about the BWR and RBMK." | Quieter motion at the edge; the clock beside Play, no light blue accents and the small Main Menu window are in. The site talks about the plant that exists. |
 | 2026-12-22 | Four sample rewrites for the website pages ("Run a nuclear power plant in your browser. Start it up, change its load, break something, and see why it responds the way it does."; "One person builds this, so there are no dates. This is the order of work.") | "The tone sounds right" | The voice for every site page: short plain sentences, "you", what a visitor can do first, no asides or color. |
 | 2026-12-22 | The screen around the diagram (header, tabs, strip, Main Menu) | "How does the rest of the screen look (not the diagram) i think it could use a pass to spruce it up" | The parts round the board should keep up with it; mock-ups with pictures first. |
