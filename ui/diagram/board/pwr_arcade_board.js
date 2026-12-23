@@ -138,7 +138,7 @@
       return it;
     });
     var tee = JSON.parse(JSON.stringify(byId.ims2kt7fu64));     // the surge tee's art, re-used for the spray take-off
-    tee.id = SPRAY_TEE; tee.left = 760; tee.top = 560; tee.branchSize = 'small'; tee.temp = 288; tee.legA = 'out'; tee.legB = 'in'; tee.legC = 'out';
+    tee.id = SPRAY_TEE; tee.left = 780; tee.top = 560; tee.branchSize = 'small'; tee.temp = 288; tee.legA = 'out'; tee.legB = 'in'; tee.legC = 'out';
     items.push(tee);
     var fs = phone ? 30 : 13, vs = phone ? 34 : 16;
     function text(id, x, y, learn, ind, o) { items.push(Object.assign({ id: id, kind: 'text', left: x, top: y, text: reg === 'ind' ? ind : learn, color: '#7f96a8', fontSize: fs, weight: 600 }, o || {})); }
@@ -150,11 +150,12 @@
       text('t_tg', 1292, 166, 'TURBINE + GENERATOR', 'TURBINE-GENERATOR');
       text('t_cd', 1200, 302, 'CONDENSER', 'CONDENSER');
       text('t_fp', 1270, 516, 'FEED PUMP', 'MAIN FEED PUMP');
-      text('t_hot', 722, 500, 'hot', 'T-hot', { color: '#d47622' });
+      /* the hot reading stands left of the spray pipe (x 795), its name above it; the pipe ran through its digits */
+      text('t_hot', 734, 480, 'hot', 'T-hot', { color: '#d47622' });
       text('t_cold', 722, 596, 'cold', 'T-cold', { color: '#38a84e' });
       text('t_du', 1108, 262, 'STEAM\nDUMP', 'STEAM\nDUMP', { fontSize: 11 });
       text('t_stp', reg === 'ind' ? 1076 : 1096, 196, 'steam', 'SG press', { fontSize: 11 });
-      value('v_hot', 822, 497, '°F', '#c7d6e0'); value('v_cold', 822, 593, '°F', '#c7d6e0');
+      value('v_hot', 786, 497, '°F', '#c7d6e0'); value('v_cold', 822, 593, '°F', '#c7d6e0');
       value('v_dump', 1156, 296, '%'); value('v_stp', 1218, 193, reg === 'ind' ? 'psia' : 'psi', '#c7d6e0');
       value('v_sub', 716, 733, '°F', '#c7d6e0'); text('t_sub', 716, 733, 'to boiling', 'subcooled', { color: '#55636e' });
     } else {
@@ -169,7 +170,7 @@
       pipe('p_cold1', 'steamGenerator/cold-out', 'imrobpq4a70/suction', W, 288, 'large', [[1071, 590]]),
       pipe('p_cold2', 'imrobpq4a70/discharge', SPRAY_TEE + '/b', W, 288, 'large'),
       pipe('p_cold3', SPRAY_TEE + '/a', 'reactorVessel/cold-in', W, 288, 'large'),
-      pipe('p_spray', 'pressurizer/spray-in', SPRAY_TEE + '/c', W, 288, 'small', [[795, 295], [795, 490], [775, 490]]),
+      pipe('p_spray', 'pressurizer/spray-in', SPRAY_TEE + '/c', W, 288, 'small', [[795, 295]]),
       pipe('p_st1', 'steamGenerator/steam-out', 'imsgu024ehh/a', S, 272, 'medium', [[1045, 230]]),
       pipe('p_st2', 'imsgu024ehh/b', 'imrr45syy4v/a', S, 272, 'medium'),
       pipe('p_st3', 'imrr45syy4v/b', 'turbineGenerator/steam-in', S, 220, 'medium'),
