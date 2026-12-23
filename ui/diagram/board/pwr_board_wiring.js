@@ -3359,11 +3359,13 @@
    * that button yellow and it reads CONFIRM? for 3 s; a press on either within that time closes the valve. Opening is one press.
    * Until 2026-12-23 CONFIRM? was a tag of its own over the turbine valve, and a late click landed on what was under it
    * (layman pass 2026-12-15). It is the button's own caption now, so a late press only asks again. verify_start_slb.js gates it. */
-  var msivArm = null, msivEpoch = null;
+  var msivArm = null, msivEpoch = null, msivAt = 0;
   function epochOf(s) { return s && s.metadata ? s.metadata.timeline_epoch : null; }
   /* CONFIRM? stands only while there is a valve to close, on the plant it was asked about (critic 2026-12-23: the plant shut the
    * MSIV between the two presses, the button still read CONFIRM? and the second press sent open_msiv). */
-  function msivArmed(s) { return !!msivArm && epochOf(s) === msivEpoch && !!IN(s).msiv_open; }
+  function simOf(s) { return s && s.metadata ? +s.metadata.sim_time || 0 : 0; }
+  function msivHere(s) { return epochOf(s) === msivEpoch && simOf(s) >= msivAt; }   // same plant, not rewound past the press
+  function msivArmed(s) { return !!msivArm && msivHere(s) && !!IN(s).msiv_open; }
   function disarmMsiv() {
     if (!msivArm) return;
     clearTimeout(msivArm);
@@ -3372,7 +3374,7 @@
   function fireMsivClose() { disarmMsiv(); cmd({ action: 'close_msiv' }); }
   function armMsivClose() {
     disarmMsiv();
-    msivArm = setTimeout(disarmMsiv, 3000); msivEpoch = epochOf(snapNow());
+    msivArm = setTimeout(disarmMsiv, 3000); msivEpoch = epochOf(snapNow()); msivAt = simOf(snapNow());
     paintMsivKey();
   }
   /* at once, not at the next broadcast: a paused plant sends none */
@@ -3430,7 +3432,7 @@
     imrpp2g2m8k: function (open) { cmd({ action: 'set_afw_block', open: open }); },   // AFW block valve (independent of pump START/STOP)
     imrpp99kx2y: function (open) {
       var now = snapNow();
-      if (msivArm && epochOf(now) !== msivEpoch) disarmMsiv();
+      if (msivArm && !msivHere(now)) disarmMsiv();
       if (msivArm && !IN(now).msiv_open) return;            // the second press of a CONFIRM? never opens the valve that has just shut
       if (open) { cmd({ action: 'open_msiv' }); return; }
       if (msivArm) fireMsivClose(); else armMsivClose();   // #924: two presses to close

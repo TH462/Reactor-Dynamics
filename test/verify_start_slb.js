@@ -276,6 +276,12 @@ var STARTS = [
   await p.waitForTimeout(3200);
   await p.evaluate(function () { document.querySelector('[data-item="bdVlvMsiv"] button').click(); }); await p.waitForTimeout(600);
   var reop = await p.evaluate(function () { return window.__cmds.join(','); });
+  /* and a Rewind past the press clears it: the board is drawn from a snapshot 5 s older (critic, 2026-12-23). Red without msivHere's sim_time test */
+  var rew = await p.evaluate(async function () { var s = RD.__dev.service(), b = document.querySelector('[data-item="bdVlvMsiv"] button'), was = s.running; s.stop();
+    var sn = s.assembleSnapshot(); sn.instruments.msiv_open = true; s._broadcast(sn); await new Promise(function (r) { setTimeout(r, 200); }); b.click(); var armed = b.textContent;
+    var old = s.assembleSnapshot(); old.instruments.msiv_open = true; old.metadata.sim_time -= 5; s._broadcast(old); await new Promise(function (r) { setTimeout(r, 400); }); var after = b.textContent;
+    if (was) s.start(); return armed + ' > ' + after; });
+  ck('MSIV: a Rewind past the first press clears CONFIRM?', rew === 'CONFIRM? > CLOSE', rew);
   ck('...and 3 s later one press on OPEN asks the plant to open it', reop === 'open_msiv', reop);
   ck('MSIV guard: no page errors', !errs.length, errs[0]);
   await p.close();
