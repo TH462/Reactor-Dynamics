@@ -1,15 +1,17 @@
 /* lesson_view.css: a lesson's line, its outlines and its list (ui/lesson_view.js). White is the only mark it adds. */
-.lsn-tag, .lsn-line, .lsn-key { display: none; }
+.lsn-tag, .lsn-line, .lsn-key, .lsn-choices { display: none; }
 .scanline.lesson { height: 26px; align-items: center; padding: 0 3px 0 8px; line-height: 1; }
 .scanline.lesson > .scanline-tag, .scanline.lesson > .scanline-body, .scanline.lesson > .scan-exp { display: none; }
 .scanline.lesson > .lsn-tag { display: block; flex: 0 0 auto; font-size: 10px; letter-spacing: .1em; color: var(--text-2); }
 .scanline.lesson > .lsn-line { display: block; flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: #fff; line-height: 20px;
   white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
 .scanline.lesson > .lsn-key:not([hidden]) { display: block; flex: 0 0 auto; height: 20px; padding: 0 9px; font-size: 12px; line-height: 18px; white-space: nowrap; }
+.scanline.lesson > .lsn-choices:not(:empty) { display: flex; flex: 0 0 auto; gap: 5px; }
+.lsn-choice { height: 20px; padding: 0 9px; font-size: 12px; line-height: 18px; white-space: nowrap; }
 .lsn-line.lsn-flash { animation: lsn-blink .5s ease-out 1; }
 @keyframes lsn-blink { from { background: #ffffff55; } }
 .lsn-key.lsn-flash { animation: lsn-flash .7s ease-out 1; }
-@keyframes lsn-flash { from { background: #fff; color: #000; } }
+@keyframes lsn-flash { from { box-shadow: 0 0 0 3px #fff; } }   /* a ring: half way, a white key fading out looks like a key that is off */
 
 .lsn-layer { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
 .lsn-hit, .lsn-out { position: absolute; box-sizing: border-box; margin: 0; padding: 0; background: transparent; border: 2.5px solid #fff; border-radius: 5px; }
@@ -19,17 +21,26 @@
 .lsn-nudge .lsn-hit, .lsn-nudge .lsn-out { animation: lsn-nudge 1.2s ease-in-out 1; }
 @keyframes lsn-nudge { 50% { box-shadow: 0 0 0 4px #fff; } }
 
-.lsn-pane { padding: 2px 2px 10px; }
+.lsn-name { position: absolute; transform: translateX(-50%); padding: 0 4px; border-radius: 3px; background: #0b0e13e6; color: #fff;
+  font: 600 16px/17px var(--sans, system-ui, sans-serif); text-align: center; white-space: pre; }
+
+/* Every box above the list has a fixed height, so a longer line moves nothing; the list takes what is left and scrolls. */
+.instr-current.lsn-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.lsn-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 2px 2px 4px; }
+.lsn-pane > * { flex: 0 0 auto; }
 .lsn-kicker, .lsn-h { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-2); }
-.lsn-title { font-size: 18px; font-weight: 700; color: #fff; margin: 5px 0 4px; }
-.lsn-q { font-size: 14px; color: var(--text); padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
-.lsn-list { list-style: none; margin: 8px 0 16px; padding: 0; }
-.lsn-list li { font-size: 13px; line-height: 1.35; color: var(--text); padding: 3px 10px; margin: 0 0 5px; border-left: 2px solid var(--border); }
-.lsn-list li.lsn-now { color: #fff; border-left-color: #fff; background: #ffffff08; }
-.lsn-end { display: flex; flex-wrap: wrap; gap: 8px; }
+.lsn-title { font-size: 18px; font-weight: 700; color: #fff; margin: 3px 0 2px; }
+.lsn-q { font-size: 14px; color: var(--text); padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.lsn-now { height: 58px; overflow: auto; font-size: 14px; font-weight: 600; line-height: 19px; color: #fff; padding-left: 10px; border-left: 3px solid #fff; }
+.lsn-more { height: 112px; overflow: auto; margin: 8px 0; font-size: 13px; line-height: 18px; color: var(--text); }
+.lsn-end { display: flex; flex-wrap: wrap; gap: 6px; }
 .lsn-end:focus { outline: none; }
-.lsn-why { margin-top: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.35; color: #fff; border: 1px solid var(--border); border-radius: 5px; }
-.lsn-title + .lsn-q { margin-bottom: 10px; padding-bottom: 10px; }
+.lsn-end .btn { padding-left: 8px; padding-right: 8px; }
+.lsn-under { height: 36px; overflow: hidden; margin: 10px 0; font-size: 13px; line-height: 18px; color: var(--text-2); }
+.lsn-under b { color: var(--text); }
+.lsn-pane > .lsn-list { flex: 1 1 60px; min-height: 60px; overflow: auto; list-style: none; margin: 6px 0 0; padding: 0; }
+.lsn-list li { font-size: 13px; line-height: 1.35; color: var(--text); padding: 2px 10px; margin: 0 0 4px; border-left: 2px solid var(--border); }
+.lsn-why { color: #fff; }
 
 @media (max-width: 900px) {
   .scanline.lesson { height: auto; min-height: 26px; padding: 5px 8px; }

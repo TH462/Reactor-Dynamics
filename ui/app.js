@@ -8720,7 +8720,9 @@
   function renderContinue() {
     var el = $('mpStart'); if (!el) return;
     var h = '', a = readAutosave();
-    if (a) {
+    /* while a lesson runs, Continue is the lesson: the autosave holds another plant, and the lesson is never saved */
+    if (lessonOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.LessonView.label()) + '</button></div>';
+    else if (a) {
       h += '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mcontinue="1">▶ Continue — ' +
         mesc(autosaveLabel(a)) + ', saved ' + mesc(agoText(a.savedAt)) + '</button></div>';
     }
@@ -8736,20 +8738,28 @@
         '<div class="wt-name">' + (doneL.indexOf(l.id) !== -1 ? '✓ ' : '') + 'Lesson ' + l.number + ': ' + mesc(l.title) +
         '<span class="wt-modes"> · ' + mesc(l.mins) + '</span></div>' +
         '<div class="wt-desc">' + mesc(l.desc) + '</div></div>' +
-        '<button class="btn" data-mlesson="' + mesc(l.id) + '">▶ Start</button></div>';
+        (kept(l.id) ? '<button class="btn" data-mlesson-go="' + mesc(l.id) + '">▶ Go on from step ' + (lessonKept.runner.n + 1) + '</button>' : '') +
+        '<button class="btn" data-mlesson="' + mesc(l.id) + '">' + (kept(l.id) ? 'Start again' : '▶ Start') + '</button></div>';
     }).join('');
   }
   /* A LESSON ON THE BOARD (ui/lesson_view.js draws it, ui/lesson_runner.js runs it). It starts the free-play plant, so everything
    * that belongs to a new plant happens by switchEngine; `lessonStarting` keeps that same reset from ending the lesson. */
   var lessonStarting = false;
   function lessonOn() { return !!(RD.LessonView && RD.LessonView.active()); }
-  function startLesson(id) {
+  /* The lesson the player left, for as long as the plant is the one they left it on (rebuildPlantUI drops it). In memory only. */
+  var lessonKept = null;
+  function kept(id) { return !!lessonKept && lessonKept.id === id; }
+  function startLesson(id, goOn) {
     var def = (RD.LESSONS || {})[id]; if (!def) return;
+    var runner = goOn && kept(id) ? lessonKept.runner : null;
     lessonStop();
     ui.opener = null;
-    lessonStarting = true;
-    try { switchEngine(msel.engine || ui.engineKey, def.initial_state); } finally { lessonStarting = false; }
-    diagReset('scenario', { scenario_id: id });
+    if (!runner) {
+      lessonStarting = true;
+      try { switchEngine(msel.engine || ui.engineKey, def.initial_state); } finally { lessonStarting = false; }
+      diagReset('scenario', { scenario_id: id });
+    }
+    lessonKept = null;
     resetInstrFlow();
     RD.LessonView.start(def, {
       service: function () { return service; }, board: scopeBoard, cmd: cmd,
@@ -8760,8 +8770,13 @@
         TEL.lessonComplete(id);
       },
       again: function () { startLesson(id); },
-      leave: function (step) { lessonStop(step); if (latest) render(latest); }
-    });
+      next: function () { openMissionSelect('accidents'); },
+      leave: function (step) {
+        var L = RD.LessonView.runner(), keep = L.over ? null : { id: id, runner: L };
+        lessonStop(step); lessonKept = keep;
+        if (latest) render(latest);
+      }
+    }, runner);
     setFocus('instructor', true);
     inspectClear();
     resumeSim();
@@ -8770,10 +8785,9 @@
   /* Ends the lesson and leaves the plant as it is. Any new plant ends it too. */
   function lessonStop(step, newPlant) {
     if (!lessonOn() || lessonStarting) return;
-    var slow = !newPlant && RD.LessonView.raised() && service.timeAcceleration > 1;   // 5x was the lesson's choice, not the player's
     TEL.missionAbandon(RD.LessonView.id(), step == null ? RD.LessonView.stepIndex() : step);
     RD.LessonView.stop();
-    if (slow) cmd({ action: 'set_speed', value: 1 });
+    if (!newPlant && service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever raised it: the lesson was what the wait was for
     lastInstrMsg = null; msgHold.shown = null;
   }
   function mpWalkthroughs() {
@@ -13034,6 +13048,9 @@
        * "did they press the way in" event) with its own `to`; what they then did is already
        * mission_start / walkthrough_start. The leg button IS a [data-wtstart] and falls through
        * to that handler below, so a leg starts exactly one way. */
+      if (e.target.closest('[data-mlesson-back]')) { menuCta('continue'); closeMissionSelect(); return; }
+      var mgo = e.target.closest('[data-mlesson-go]');
+      if (mgo) { menuCta('start_opener'); closeMissionSelect(); startLesson(mgo.getAttribute('data-mlesson-go'), true); return; }
       if (e.target.closest('[data-mcontinue]')) { menuCta('continue'); continueAutosave(); return; }
       /* THE SAME CONFIRM THE INSTRUCTOR-TAB OPENER ASKS (#816 review): a start button that
        * replaces a plant which has RUN arms on the first press and acts on the second. Since the
@@ -13300,7 +13317,7 @@
       // the control. The reactor vessel is pointer-events:none so the rod buttons
       // beneath stay reachable (pwr_board buildStage) — over it the event lands on
       // the bare stage, and geometry answers instead.
-      var id = board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
+      var id = (lessonOn() && RD.LessonView.itemOf(t)) || board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
       var info = id ? board.inspect(id) : null;
       if (info) {
         return { key: 'item:' + (info.id || id), title: info.title, brief: info.brief,
@@ -13382,6 +13399,7 @@
   function inspectRender() {
     var box = $('scanner'); if (!box) return;
     var it = inspectCur;
+    if (lessonOn()) RD.LessonView.hover(it);   // the lesson's line stands in the Scanner's place, so its words go to the Instructor tab
     if (!it) { box.innerHTML = '<span class="idle">Hover or tap anything on the board to see what it does.</span>'; return; }
     var h = it.title ? '<strong>' + mesc(it.title) + '</strong> — ' + mesc(it.brief) : mesc(it.brief);
     // What this control's channel is doing RIGHT NOW, above the authored copy. The
@@ -14232,6 +14250,7 @@
   }
 
   function rebuildPlantUI() {
+    lessonKept = null;
     lessonStop(null, true);   /* another plant: the lesson was about the one that is gone */
     heldShown = false;        /* #520 — a rebuilt plant can halt again, and must say so again */
     rebaseAutosave();   /* #816 — no autosave until THIS plant has run */
