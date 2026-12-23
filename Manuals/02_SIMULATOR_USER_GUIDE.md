@@ -31,7 +31,7 @@ Provide step-by-step instructions to launch the simulator, navigate the human-ma
 |------|--------|
 | 1 | Press **Main Menu** in the tools row (it also opens on every load) |
 | 2 | Click **Free Play** |
-| 3 | Select the starting condition (or pick **Walkthroughs** or **Lessons** for a guided session, or **Scenarios** for an accident) |
+| 3 | Select the starting condition (or pick **Walkthroughs** for a guided session, or **Scenarios** for an accident) |
 | 4 | Starting conditions: **Hot Full Power** (Mode 1), **At Power — power ascension** (Mode 1), **Hot Standby** (Mode 3), or **Cold Shutdown** (Mode 5) |
 | 5 | Press **Play** if paused; set speed **1×** until familiar |
 
@@ -106,7 +106,7 @@ on a card — click the component. `03_CONTROLS_AND_INDICATIONS.md` is the per-c
 |--------|----------|
 | **Sim controls** | Play/Pause, speed 1× / 5× / 10× / 60× and the two WARP rungs 600× / 3600× with the achieved-rate readout beside them, Manual, Help, Contact, and **Board focus (⛶)** — hides this column and enlarges the board |
 | **Manual button** | In the tools row: this manual. **Open in new tab** puts every chapter on one page in its own browser tab, beside the running plant |
-| **Main Menu button** | In the tools row beside Settings: choose a lesson, a walkthrough, a scenario or Free Play, and Reset (§5.0) |
+| **Main Menu button** | In the tools row beside Settings: choose a walkthrough, a scenario or Free Play, and Reset (§5.0) |
 | **Instructor** | Scenario commentary, gates, walkthrough step grading |
 | **Tools** | **Operate · Inject Failure · Graph · Physics · Settings** (§7.0) |
 | **System Scanner** | **The inspection surface — hover anything to name it; click the block to expand it** (§3.4) |
@@ -232,11 +232,9 @@ the plant paused until you close it or start something.
 
 1. **Continue** — shown only when this browser holds an autosave; picks up where you left off.
 2. **Category** — **Free Play**, **Scenarios** (famous accidents to recreate yourself),
-   **Walkthroughs** (long, step-by-step guides through major evolutions) or **Lessons** (short
-   lessons you answer by clicking the plant). Clicking one moves the list to a narrow left
+   or **Walkthroughs** (long, step-by-step guides through major evolutions). Clicking one moves the list to a narrow left
    column and shows that category's choices beside it; click another to switch.
-3. **The choice inside it** — for Lessons, *Lesson 1: Shut it down* (about 5 minutes, §5.2); for
-   Walkthroughs, a part of the **Startup** or **Shutdown** (*Startup Part 1* to *Part 3*, each with
+3. **The choice inside it** — for Walkthroughs, a part of the **Startup** or **Shutdown** (*Startup Part 1* to *Part 3*, each with
    its starting and ending Mode; the next one to do is tagged **NEXT**); for Scenarios, **Three Mile Island** (§5.4); for Free Play, the
    starting condition and **Start Free Play**.
 
@@ -250,7 +248,6 @@ plant** and **Cancel** beside it. Nothing happens until you press one.
 |------|-----|
 | **Free Play** | Operator-driven; inject failures from the **Inject Failure** tab, which appears only in Free Play; the Instructor debriefs you after a trip or failure (§8.2) |
 | **Walkthroughs** | Step-graded Startup and Shutdown parts, run from authored procedures |
-| **Lessons** | Short lessons on the plant itself. One line under the diagram, in the Scanner's place, asks for one thing; you answer by clicking an outlined part or reading, or with a real control. The keyboard works too: Tab and Enter. A wrong click says why. The **Instructor** tab keeps the list of what you have found |
 | **Scenarios** | A famous accident to recreate and recover yourself, with every Free Play control (§5.4) |
 
 
@@ -353,7 +350,7 @@ out and goes away after 10 seconds.
 
 ### 7.2 Inject Failure
 
-**Free Play only.** The tab is hidden during walkthroughs, lessons and missions.
+**Free Play only.** The tab is hidden during walkthroughs and missions.
 
 - Browse injectable failures by category (coolant, power, safety, reactivity, instrument); each
   carries a one-line description.
@@ -516,8 +513,7 @@ before it; **Dismiss** closes the debrief.
 
 A **walkthrough** is a live, self-checking procedure run against the plant. Start one from the
 **Main Menu → Walkthroughs**, which lists the operating cycle as *Startup Part 1–3* and *Shutdown
-Part 1–3*; its **Start** button loads the procedure's own starting condition first. Lessons start
-the same way, from **Main Menu → Lessons**. A running
+Part 1–3*; its **Start** button loads the procedure's own starting condition first. A running
 walkthrough is drawn in the **Instructor** tab **one step at a time**, headed *Step X of N*, with
 the step's details open. Steps check themselves off the instruments while you operate; nothing
 is reset by starting one and no command is ever blocked. Every step waits for **Continue**,
@@ -616,7 +612,7 @@ machine actually achieves is shown beside the speed buttons.
 
 ## 12.0 Training campaign (retired)
 
-The guided “Zero to Operator” campaign was retired on 2026-12-11. Train with the Scenarios, the Walkthroughs and the Lessons in the Main Menu.
+The guided “Zero to Operator” campaign was retired on 2026-12-11. Train with the Scenarios and the Walkthroughs in the Main Menu.
 
 ---
 

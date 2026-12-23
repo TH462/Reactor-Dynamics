@@ -27,6 +27,8 @@
 .lsn-list li { font-size: 13px; line-height: 1.35; color: var(--text); padding: 3px 10px; margin: 0 0 5px; border-left: 2px solid var(--border); }
 .lsn-list li.lsn-now { color: #fff; border-left-color: #fff; background: #ffffff08; }
 .lsn-end { display: flex; flex-wrap: wrap; gap: 8px; }
+.lsn-end:focus { outline: none; }
+.lsn-why { margin-top: 12px; padding: 8px 10px; font-size: 13px; line-height: 1.35; color: #fff; border: 1px solid var(--border); border-radius: 5px; }
 .lsn-title + .lsn-q { margin-bottom: 10px; padding-bottom: 10px; }
 
 @media (max-width: 900px) {

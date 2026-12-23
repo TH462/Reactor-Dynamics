@@ -34,6 +34,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
   the Scanner's place, answered by clicking parts of the diagram: the three loops, a scram, and the heat that remains. The
   full-power opener is offered nowhere; its file still loads, so a save made inside it opens (`?opener=1` is the gates' door).
+  The `openers` flag is back to preview until one beginner has tried Lesson 1: the public Main Menu has no Lessons row.
 
 ## [Alpha 1.11.3-rc28] — 2026-12-22
 

@@ -87,7 +87,7 @@
                   { id: 'control', label: 'Control rod position', rect: [537, 342, 116, 66], items: ['ims2hvqbvee', 'imrpk4pjcpd'] },
                   { id: 'shutdown', label: 'Shutdown rod position', rect: [662, 342, 116, 66], items: ['ims2hvv0wgo', 'imrpnzfsfcx'] }],
         right: ['control'],
-        yes: 'CONTROL ROD POSITION reads {rods} of {rodsFull}. At full power it read {rods0}. The rods are all the way in.',
+        yes: 'CONTROL ROD POSITION reads {rods} of {rodsFull}. Before the shutdown it read {rods0}. They are all the way in.',
         no: { shutdown: 'Those rods dropped too. This lesson follows the other set. Click CONTROL ROD POSITION.',
               '*': 'That reading is not a rod position. Look for the word POSITION.' },
         any: 'That is not a rod position. Look for the word POSITION in the outlined readings.',
@@ -124,7 +124,7 @@
         },
         any: 'There is nothing to click in this wait. Watch REACTOR POWER at the top left.',
         yes: function (r) { return r.power < 1 ? '{Since} after shutdown REACTOR POWER reads {power} %. The reaction has almost stopped.'
-          : '{Since} after shutdown REACTOR POWER reads {power} %. It read {power0} % at full power.'; },
+          : '{Since} after shutdown REACTOR POWER reads {power} %. It read {power0} % before the shutdown.'; },
         found: 'REACTOR POWER read {power} % {since} after shutdown.' },
 
       { id: 'output', move: 'wait', now: 'find the reading for electricity, and watch AVG COOLANT TEMPERATURE.', until: 'start', seconds: 180, scope: null,
@@ -158,7 +158,10 @@
                   { id: 'sg', label: 'Steam generator', rect: [1000, 243, 112, 312], items: ['steamGenerator'] }],
         right: ['reactor'],
         yes: 'Yes, the fuel. It keeps making heat after the reaction stops. The name for it is decay heat.',
-        no: { rcp: 'The pump does add a little heat as it moves the water. Most of it comes from somewhere else.',
+        no: { rcp: function (r) {
+                return r.rcp ? 'The pump does add a little heat as it moves the water. Most of it comes from somewhere else.'
+                  : 'This pump is stopped, so it adds almost no heat. Another part is still making heat.';
+              },
               sg: 'The steam generator is where the heat leaves. Click where the heat is made.' },
         anyItem: { pressurizer: 'Its heaters add a little heat, to the water inside it. Most of it comes from elsewhere.' },
         any: 'The heat does not come from there. Click one of the three outlined parts.',
@@ -189,6 +192,7 @@
     aside: {
       tripped: 'The reactor is shut down already. That is fine. The lesson carries on from here.',
       rewound: 'The reactor is running again. The lesson goes on from SCRAM.',
+      refused: 'That control did not work. The reason is on the Instructor tab.',
       paused: 'The plant is paused. Press Play beside the clock.',
       load: { early: 'You changed LOAD. That is fine. To put it back, type 100 in the LOAD box.',
               late: 'LOAD does nothing now, because the turbine has stopped. The lesson can go on.' },

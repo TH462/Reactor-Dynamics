@@ -6,8 +6,9 @@
 (function (g) {
   'use strict';
   var RD = g.RD = g.RD || {};
-  var L = null, H = null, def = null, layer = null, drawn = {}, tick = 0, lastSnap = null, raisedAt = 0, finished = false, pointer = true;
-  var KEY = { go: 'Go on', show: 'Show me', again: 'Run it again' }, SCRAM_ITEM = 'imrqr8ecji6';
+  var L = null, H = null, def = null, layer = null, drawn = {}, tick = 0, lastSnap = null, raisedAt = 0, finished = false, pointer = true, raised = false, keyAt = -1e9;
+  var GUARD_MS = 500;                             // one press of the key is one answer
+  var KEY = { go: 'Go on', show: 'Show me' }, SCRAM_ITEM = 'imrqr8ecji6';
   function $(id) { return document.getElementById(id); }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   /* a number and its unit stay on one row */
@@ -29,6 +30,7 @@
     /* the plant can drop the clock by itself on an alarm; put it back, but never fight it broadcast by broadcast */
     if (want != null && sv.running && sv.timeAcceleration !== want && (want < sv.timeAcceleration || now - raisedAt > 3000)) {
       if (want > 1) raisedAt = now;
+      raised = want > 1;
       H.cmd({ action: 'set_speed', value: want });
     }
     if (L.over && !finished) { finished = true; H.done(); }
@@ -41,7 +43,7 @@
     var v = L.view(), a = document.activeElement, free = !drawn.placed || !a || a === document.body || ours(a), built = false, st = stage(), line = $('lessonLine'), key = $('lessonKey'), k = v.keys[0] || '';
     var same = line.textContent === v.line;
     if (!same) { line.textContent = v.line; line.title = v.line; }
-    if (drawn.key !== k) { built = true; drawn.key = k; key.hidden = !k; key.textContent = KEY[k] || ''; key.setAttribute('data-lsn-key', k); }
+    if (drawn.key !== k) { built = true; drawn.key = k; keyAt = performance.now(); key.hidden = !k; key.textContent = KEY[k] || ''; key.setAttribute('data-lsn-key', k); }
     if (drawn.flash !== v.flash) {
       drawn.flash = v.flash;
       [line, key].forEach(function (el) { el.classList.remove('lsn-flash'); });
@@ -63,7 +65,7 @@
     /* Focus goes to the first part of a new question, or to the key when that is all there is. It stays put while it still stands
      * on something of the lesson's, and it is never taken from the rest of the page. */
     if (built && free && !pointer && !(drawn.placed && a && a !== document.body && a.offsetParent)) {
-      var next = (layer && layer.querySelector('.lsn-hit')) || (key.hidden ? $('lsnAgain') : key);
+      var next = (layer && layer.querySelector('.lsn-hit')) || (key.hidden ? document.querySelector('.lsn-end') : key);
       if (next) next.focus({ preventScroll: true });
     }
     drawn.placed = true;                          // the menu gives its own button the focus back; the lesson's first part comes after that
@@ -73,27 +75,31 @@
     var html = '<div class="lsn-pane"><div class="lsn-kicker">Lesson ' + def.number + ' · Step ' + v.step + ' of ' + v.steps + '</div>' +
       '<div class="lsn-title">' + esc(def.title) + '</div><div class="lsn-q">' + esc(def.question) + '</div>' +
       '<div class="lsn-h">What you have found</div><ul class="lsn-list">' + v.list.map(function (t) { return '<li>' + esc(nb(t)) + '</li>'; }).join('') +
-      (v.now ? '<li class="lsn-now"><b>Now:</b> ' + esc(v.now) + '</li>' : '') + '</ul><div class="lsn-end">' +
+      (v.now ? '<li class="lsn-now"><b>Now:</b> ' + esc(v.now) + '</li>' : '') + '</ul><div class="lsn-end" tabindex="-1">' +
       (v.over ? '<button type="button" class="btn" id="lsnAgain" data-lsn="again">Run it again</button><button type="button" class="btn" data-lsn="leave">Stay on this plant</button>'
-        : '<button type="button" class="btn" data-lsn="leave">Leave lesson</button>') + '</div></div>';
+        : '<button type="button" class="btn" data-lsn="leave">Leave lesson</button>') + '</div>' +
+      (v.reason ? '<div class="lsn-why"><b>Why that control did not work:</b> ' + esc(v.reason) + '</div>' : '') + '</div>';
     if (drawn.pane === html && cur.querySelector('.lsn-pane')) return;
-    var grew = drawn.n !== v.list.length;
-    drawn.pane = html; drawn.n = v.list.length;
+    var grew = drawn.n !== v.list.length, why = v.reason && drawn.why !== v.reason;
+    drawn.pane = html; drawn.n = v.list.length; drawn.why = v.reason;
     cur.classList.remove('instr-standby'); cur.removeAttribute('data-idle-key');
     cur.innerHTML = html;
-    var end = cur.querySelector('.lsn-end');
-    if (grew && end && end.offsetParent) end.scrollIntoView({ block: 'end' });
+    var end = cur.querySelector(why ? '.lsn-why' : '.lsn-end');
+    if ((grew || why) && end && end.offsetParent) end.scrollIntoView({ block: 'end' });
   }
   function act(fn) { fn(); feed(null); redraw(); }
   function redraw() { draw(); var B = H.board(); if (B && B.setScope) B.setScope(V.scope()); }
 
+  /* A HELD KEY IS ONE PRESS. The key's next label stands in the same place, and one of them presses SCRAM. */
+  function onKeydown(e) { if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault(); }
   function onClick(e) {
     if (!L || !e.target.closest) return;
     var t = e.target, h = t.closest('[data-lsn-hit]'), k = t.closest('#lessonKey'), p = t.closest('[data-lsn]');
     if (h) { act(function () { L.point(h.getAttribute('data-lsn-hit')); }); return; }
     if (k) {
-      var what = k.getAttribute('data-lsn-key');
-      if (what === 'again') { H.again(); return; }
+      var what = k.getAttribute('data-lsn-key'), now = performance.now();
+      if (e.detail > 1 || now - keyAt < GUARD_MS) return;       // the second half of a double click, or a key that has just changed
+      keyAt = now;
       act(function () { if (what === 'show') L.showMe(); else L.goOn(); }); return;
     }
     if (p) { if (p.getAttribute('data-lsn') === 'again') H.again(); else H.leave(L.n); return; }
@@ -109,16 +115,16 @@
     stepIndex: function () { return L ? L.n : 0; },
     start: function (d, host) {
       V.stop();
-      def = d; H = host; L = new RD.LessonRunner(d); drawn = {}; lastSnap = null; raisedAt = 0; finished = false;
+      def = d; H = host; L = new RD.LessonRunner(d); drawn = {}; lastSnap = null; raisedAt = 0; finished = false; raised = false;
       $('lessonTag').textContent = 'LESSON ' + d.number;
       $('scannerPanel').classList.add('lesson');
-      document.addEventListener('click', onClick);
+      document.addEventListener('click', onClick); document.addEventListener('keydown', onKeydown, true);
       /* while the plant is paused nothing is broadcast; the line still has to say so, and the hints still have to come */
       tick = setInterval(function () { if (L && lastSnap) { feed(null); redraw(); } }, 250);
     },
     stop: function () {
       if (!L) return;
-      clearInterval(tick); document.removeEventListener('click', onClick);
+      clearInterval(tick); document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKeydown, true);
       if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
       layer = null; L = null; def = null; lastSnap = null;
       $('scannerPanel').classList.remove('lesson');
@@ -135,8 +141,10 @@
       if (c.action === 'set_load_target' && s && Math.abs(c.mwe - s.control_state.load_target_mwe) < 0.5) return;
       L.command(c);
     },
-    refused: function (msg) { if (L) { L.setAside('refused', String(msg).replace(/[{}]/g, '')); draw(); } },
-    playerSpeed: function () { if (L) L.playerSpeed(); },
+    refused: function (msg) { if (L) { L.refused(String(msg)); draw(); } },
+    accepted: function (c) { if (L) L.accepted(c.action); },
+    playerSpeed: function () { raised = false; if (L) L.playerSpeed(); },
+    raised: function () { return !!L && raised; },   // the clock is up because the lesson put it there
     runner: function () { return L; }             // the gates read the state through this
   };
   RD.LessonView = V;
