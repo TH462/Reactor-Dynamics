@@ -57,7 +57,7 @@ export function walkthroughFold(w) {
   return fold('Rewinds, check-offs and how visits ended', '<h3>Rewinds, by the step they were on</h3>'
     + rankBars(back.map((x) => ({ name: 'Step ' + (x[0] + 1), n: x[1].rewinds })), { none: 'Nobody rewound.' })
     + '<h3>How steps were checked off</h3>' + rankBars([...by.entries()].sort((a, b) => b[1] - a[1]).map((b) => ({ name: byName(b[0]).replace(/^./, (c) => c.toUpperCase()), n: b[1] })), { none: 'No step was checked off.' })
-    + sub('“Already true on arrival” and “the plant had moved past it” are signs of a step that does not fit what people do.')
+    + (!by.has('caught_up') && !by.has('overtaken') ? '' : sub('“Already true on arrival” and “the plant had moved past it” are signs of a step that does not fit what people do.'))
     + '<h3>How the unfinished visits ended</h3>' + rankBars([['Closed the walkthrough', w.ends.stopped], ['Switched to another one', w.ends.switched], ['Left the page', w.ends.left]].map((x) => ({ name: x[0], n: x[1] })))
     + sub('A visit still open, or one that opened it twice, makes these differ from the starts.'));
 }

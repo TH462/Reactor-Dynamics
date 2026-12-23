@@ -1,8 +1,8 @@
 /*
- * run_usage_page.js — the Feature usage view of the ops dashboard (#674).
+ * run_usage_page.js — the Playing and Visits one by one pages of the ops dashboard (#674).
  *
  *   node test/run_usage_page.js
- *   node test/run_usage_page.js --inject     # prove the gate can go red
+ *   node test/run_usage_page.js --breaks     # every broken line, each seen red by its own check
  *
  * WHY THIS RUNNER HAS TO EXIST. `worker/src/usage.js` is where the walkthrough telemetry
  * becomes an ANSWER — a completion rate, a drop-off percentage, a p90 — and every one of
@@ -69,57 +69,6 @@ function injectSrc(rel, src) {
       .split("  if (b.err) return '<p class=\"warn\">The bot filter").join("  if (false) return '<p class=\"warn\">The bot filter")
       // 33. the empty session id of a throttle row counted as a session (critic, 2026-12-15).
       .split(" AND blob4 <> ''\";").join("\";");
-  }
-  if (rel === 'sessions.js') {
-    return src
-      // review round 1: site visits back on the cards; seconds back; the literal back.
-      .split('${since}${SIM_ROWS}${filterWhere}').join('${since}${filterWhere}')
-      .split("ended: end ? dur(num(end.secs)) : '(no end row)',").join("ended: end ? num(end.secs) + ' s' : '(no end row)',")
-      .split("(longest >= 3600 ? ' — the longest here is '").join("(true ? ' — the longest here is 11h 34m' + ''")
-      // dev-channel traffic back in the session_start query (defect 3, #791).
-      .split("blob1 = 'session_start' AND blob2 <> 'dev' AND ${since}")
-      .join("blob1 = 'session_start' AND ${since}")
-      // the elapsed-clock query reads the PAGE clock again (defect 4, #791).
-      .split('return sql(apiToken, `SELECT blob4 AS session, max(double6) AS t_last')
-      .join('return sql(apiToken, `SELECT blob4 AS session, max(double5) AS t_last')
-      // the 100-session truncation note is silenced (defect 5, #791).
-      .split('truncated = counts.length >= 100;')
-      .join('truncated = false;')
-      /* --- sortable/filterable Sessions view (#797.4) ------------------------------- */
-      // 6. `start_asc` stops changing which 100 rows the SQL fetches — the primary
-      //    query's ORDER BY is pinned to DESC regardless of the requested sort.
-      .split("const fetchDir = sort === 'start_asc' ? 'ASC' : 'DESC';")
-      .join("const fetchDir = 'DESC';")
-      // 7. the device filter stops reaching the primary query's WHERE clause.
-      .split("if (device !== 'all') filterClauses.push('blob13 = ' + sqlStr(device));")
-      .join("if (false) filterClauses.push('blob13 = ' + sqlStr(device));")
-      // 8. the referrer-kind filter stops reaching the primary query's WHERE clause.
-      .split("if (refKind !== 'all') filterClauses.push('blob10 = ' + sqlStr(refKind));")
-      .join("if (false) filterClauses.push('blob10 = ' + sqlStr(refKind));")
-      // 9. the day window stops being carried as a hidden field on the filter form, so
-      //    submitting it resets the window to the default (the trap named in the brief).
-      .split('    + \'<input type="hidden" name="days" value="\' + days + \'">\'')
-      .join('    + \'\'')
-      // 10. a sort link stops carrying the active device filter forward.
-      .split("if (device !== 'all') p.set('device', device);")
-      .join("if (false) p.set('device', device);")
-      // 11. duration-descending sort stops re-ordering the fetched rows.
-      .split('if (sort === \'dur_desc\') rows = rows.slice().sort((a, b) => b.span_secs - a.span_secs);')
-      .join('if (sort === \'dur_desc\') { /* no-op */ }')
-      // 12. duration-ascending sort stops re-ordering the fetched rows.
-      .split('else if (sort === \'dur_asc\') rows = rows.slice().sort((a, b) => a.span_secs - b.span_secs);')
-      .join('else if (sort === \'dur_asc\') { /* no-op */ }')
-      // 13. the scrammed filter stops removing non-matching sessions.
-      .split("rows = rows.filter((r) => (scram === 'yes' ? r.scrams > 0 : r.scrams === 0));")
-      .join('rows = rows;')
-      // 14. the truncation note stops distinguishing the oldest-100 fetch from the
-      //     newest-100 one — it always reads as though the fetch were newest-first.
-      .split("? (fetchDir === 'ASC'")
-      .join('? (false')
-      // 15. a card's own device/country/referrer stops being merged in, so every card
-      //     falls back to the '—' placeholder regardless of what `meta` returned.
-      .split('(meta || []).forEach((r) => { if (!metaBy[r.session]) metaBy[r.session] = r; });')
-      .join('(meta || []).forEach(() => {});');
   }
   return src;
 }
@@ -374,140 +323,6 @@ async function renderQS(rows, qs, seen) {
   return res.text();
 }
 
-// ---------------------------------------------------------------- sessions.js (shares
-// this file's ESM-loader/fake-sql idiom rather than inventing a second one; sessions.js
-// has no dedicated runner of its own, and this repo's convention is one test idiom per
-// query-fake shape, not one per source file).
-function dispatchSessions(rows, q) {
-  var asked = String(q);
-  function has() {
-    for (var i = 0; i < arguments.length; i++) if (asked.indexOf(arguments[i]) === -1) return false;
-    return true;
-  }
-  var isDetail = asked.indexOf("blob4 = '") !== -1;
-  if (has('WHERE double11 = 1')) return Promise.resolve(rows.bots || []);
-  /* THE PRIMARY QUERY — sort-aware, playing the role of Analytics Engine itself rather
-   * than a canned fixture, because the sort-actually-reorders check (#797.4) has to prove
-   * the RENDERED order changes, and `start_asc`'s effect is entirely in the SQL `ORDER BY`
-   * (sessions.js has no JS-side re-sort for the two start_* sorts — see its own header
-   * comment). A fixture that ignored ASC/DESC here would let that specific defect through
-   * silently: the page would render fine, just always in DESC order, and nothing above
-   * this fake would ever notice. */
-  if (!isDetail && has('GROUP BY session ORDER BY first_seen')) {
-    var list = (rows.counts || []).slice();
-    var asc = /ORDER BY first_seen ASC/.test(asked);
-    list.sort(function (a, b) {
-      var d = String(a.first_seen) < String(b.first_seen) ? -1
-        : (String(a.first_seen) > String(b.first_seen) ? 1 : 0);
-      return asc ? d : -d;
-    });
-    return Promise.resolve(list);
-  }
-  if (!isDetail && has("'session_start'", 'GROUP BY session, initial_state')) return Promise.resolve(rows.starts || []);
-  // Device/country/referrer FOR DISPLAY — the "for display" query's own GROUP BY, distinct
-  // from the one two lines up so the two cannot collide.
-  if (!isDetail && has("'session_start'", 'GROUP BY session, device')) return Promise.resolve(rows.meta || []);
-  // "Scrammed" — milestone:scram rows, one per session that ever scrammed.
-  if (!isDetail && has("blob1 = 'milestone'", "blob5 = 'scram'")) return Promise.resolve(rows.scrams || []);
-  // The two probes are DISTINCT floors (cfapi.js's COLUMNS_SINCE vs rollup.js's
-  // OWN_COLUMNS_SINCE — sessions.js's own comment on why they are never shared), matched
-  // on their own literal timestamps so a test can make one succeed and the other not —
-  // the generic fallback below would answer both identically otherwise.
-  if (!isDetail && has('SELECT count() AS n', 'timestamp >=', '2026-09-21')) {
-    return Promise.resolve(rows.metaProbe || rows.probe || [{ n: 0 }]);
-  }
-  if (!isDetail && has('SELECT count() AS n', 'timestamp >=')) return Promise.resolve(rows.probe || [{ n: 0 }]);
-  if (!isDetail && has('max(double', 'GROUP BY session')) return Promise.resolve(rows.elapsed || []);
-  if (!isDetail && has("'session_end'")) return Promise.resolve(rows.ends || []);
-  if (isDetail && has('SELECT count() AS n')) return Promise.resolve(rows.detailProbe || [{ n: 0 }]);
-  if (isDetail && has('ORDER BY timestamp ASC')) return Promise.resolve(rows.detailRows || []);
-  return Promise.resolve([]);
-}
-
-function mkSessionsRows(n) {
-  var counts = [];
-  for (var i = 0; i < n; i++) {
-    counts.push({ session: 's' + i, first_seen: '2026-09-19 10:00:00',
-                  last_seen: '2026-09-19 10:05:00', raw: 3, est: 3 });
-  }
-  return {
-    counts: counts,
-    starts: [{ session: 's0', initial_state: 'cold_shutdown', release: 'Alpha 1.7.0', plant: 'pwr2' }],
-    probe: [{ n: 1 }],
-    elapsed: [{ session: 's0', t_last: 42 }],
-    ends: [{ session: 's0', last_panel: 'board', secs: 10 }],
-    meta: [],
-    scrams: [],
-  };
-}
-
-/* Three sessions chosen so RECENCY order and DURATION order DISAGREE — a check that
- * happened to sort the same way regardless of the requested axis would still pass by
- * accident against a fixture where they agreed (#797.4). No `elapsed`/`ends` rows, so
- * each session's duration is purely the write span between first_seen and last_seen. */
-function mkSortRows() {
-  return {
-    counts: [
-      { session: 's_new', first_seen: '2026-09-19 11:00:00', last_seen: '2026-09-19 11:00:20', raw: 2, est: 2 },
-      { session: 's_mid', first_seen: '2026-09-19 10:00:00', last_seen: '2026-09-19 10:08:20', raw: 2, est: 2 },
-      { session: 's_old', first_seen: '2026-09-19 09:00:00', last_seen: '2026-09-19 09:00:50', raw: 2, est: 2 },
-    ],
-    starts: [], probe: [{ n: 0 }], elapsed: [], ends: [], meta: [], scrams: [],
-  };
-}
-
-// Two sessions, one that scrammed once and one that never did — the minimum fixture the
-// scram filter needs to prove it removes the non-matching session rather than the matching one.
-function mkScramRows() {
-  return {
-    counts: [
-      { session: 's_scrammed', first_seen: '2026-09-19 10:00:00', last_seen: '2026-09-19 10:00:05', raw: 1, est: 1 },
-      { session: 's_clean', first_seen: '2026-09-19 09:00:00', last_seen: '2026-09-19 09:00:05', raw: 1, est: 1 },
-    ],
-    starts: [], probe: [{ n: 0 }], elapsed: [], ends: [], meta: [],
-    scrams: [{ session: 's_scrammed', n: 1 }],
-  };
-}
-
-async function renderSessionListQS(rows, qsStr, seen) {
-  globalThis.__RD_FAKE_SQL = function (token, q) {
-    if (seen) seen.push(String(q));
-    try { return dispatchSessions(rows, q); } catch (e) { return Promise.reject(e); }
-  };
-  var ROOT = path.join(__dirname, '..');
-  var mod = await loadEsm(ROOT, 'sessions.js',
-    { 'cfapi.js': fakeCfapi('// sessions render ' + (++nonce) + '\n') });
-  var url = new URL('https://example.invalid/dashboard?token=t&view=sessions' + qsStr);
-  var res = await mod.sessionList({ CF_ANALYTICS_TOKEN: 'x' }, url);
-  return res.text();
-}
-
-async function renderSessionList(rows, seen) {
-  globalThis.__RD_FAKE_SQL = function (token, q) {
-    if (seen) seen.push(String(q));
-    try { return dispatchSessions(rows, q); } catch (e) { return Promise.reject(e); }
-  };
-  var ROOT = path.join(__dirname, '..');
-  var mod = await loadEsm(ROOT, 'sessions.js',
-    { 'cfapi.js': fakeCfapi('// sessions render ' + (++nonce) + '\n') });
-  var url = new URL('https://example.invalid/dashboard?token=t&view=sessions&days=30');
-  var res = await mod.sessionList({ CF_ANALYTICS_TOKEN: 'x' }, url);
-  return res.text();
-}
-
-async function renderSessionDetail(rows, sid, seen) {
-  globalThis.__RD_FAKE_SQL = function (token, q) {
-    if (seen) seen.push(String(q));
-    try { return dispatchSessions(rows, q); } catch (e) { return Promise.reject(e); }
-  };
-  var ROOT = path.join(__dirname, '..');
-  var mod = await loadEsm(ROOT, 'sessions.js',
-    { 'cfapi.js': fakeCfapi('// session detail render ' + (++nonce) + '\n') });
-  var url = new URL('https://example.invalid/dashboard?token=t&view=session&sid=' + sid);
-  var res = await mod.sessionDetail({ CF_ANALYTICS_TOKEN: 'x' }, url, sid);
-  return res.text();
-}
-
 /* ------------------------------------------------------------------ the Playing page and the folds
  * of the Walkthroughs page (rebuilt 2026-12-23). `play(c)` runs every check through c, so that
  * --breaks can run it once per broken line and see the named check go red. */
@@ -560,13 +375,14 @@ async function play(c) {
   c('a length of zero is its own row', row(len, 'No length recorded') === '1 (8 %)' && row(len, 'Under 1 minute') === '1 (8 %)');
   c('the session clock wins when it is longer', row(len, '3 hours or more') === '1 (8 %)');
   c('the middle visit is over every visit', /3m 20s <small>is the middle/.test(len));
-  c('eight controls shown, the rest folded, by plain name', row(sec(all, 'Controls</h2>'), 'Trip the reactor') === '10 (83 %)' && /<summary>2 more<\/summary>/.test(sec(all, 'Controls</h2>')));
+  c('eight controls shown, the rest folded, by plain name', row(sec(all, 'Controls</h2>'), 'Trip the reactor \\(SCRAM\\)') === '10 (83 %)' && /<summary>1 more<\/summary>/.test(sec(all, 'Controls</h2>')) && !/let go/.test(all));
   c('nothing from the wire is markup', all.indexOf('<img src=x>') < 0 && all.indexOf('&lt;img src=x&gt;') > 0);
   var first = sec(all, 'The first control');
-  c('the first control is the earliest one', row(first, 'Trip the reactor') === '1 (8 %)' && row(first, 'Coolant pumps') === null);
+  c('the first control is the earliest one', row(first, 'Trip the reactor \\(SCRAM\\)') === '1 (8 %)' && row(first, 'Coolant pumps') === null);
   c('touching nothing is counted', row(sec(all, 'Controls and panels touched'), 'Nothing') === '10 (83 %)');
-  c('refusals add up per control and say of how many presses', row(sec(all, 'Commands the plant refused'), 'Reset the reactor trip') === '7 of 20 presses' && row(sec(all, 'Commands the plant refused'), 'Trip the reactor') === null);
+  c('refusals add up per control and say of how many presses', row(sec(all, 'Commands the plant refused'), 'Reset the reactor trip') === '7 of 20 presses' && row(sec(all, 'Commands the plant refused'), 'Trip the reactor \\(SCRAM\\)') === null);
   c('trips are counted in visits', row(sec(all, 'Trips'), 'The reactor tripped') === '6 (50 %)');
+  c('how many pressed SCRAM is counted, not guessed', /10 visits pressed SCRAM themselves\./.test(all) && !/on purpose/.test(all));
   c('a failure has its menu name', row(sec(all, 'Failures they'), 'PORV Stuck Open') === '3');
   c('versions are newest first by last event', all.indexOf('1.7.10 (2 visits)') > 0 && all.indexOf('1.7.10 (2 visits)') < all.indexOf('1.7.9 (9 visits)'));
   c('no walkthrough steps here', !/Drop-off|Step \d/.test(all) && /view=walkthroughs[^"]*">How far they get/.test(all));
@@ -581,9 +397,9 @@ async function play(c) {
   var bots = []; await playPage(Object.assign({}, d, { bots: [{ s: 'robot1' }] }), '', bots);
   c('bots are left out', bots.filter(function (q) { return /NOT IN \('robot1'\)/.test(q); }).length >= 12);
   var bad = await playPage(d, '', [], /'milestone'/);
-  c('one failed read costs its own box and is not a zero', /Trips could not be read\. This is not a zero/.test(bad) && row(sec(bad, 'Controls</h2>'), 'Trip the reactor') === '10 (83 %)');
+  c('one failed read costs its own box and is not a zero', /Trips could not be read\. This is not a zero/.test(bad) && row(sec(bad, 'Controls</h2>'), 'Trip the reactor \\(SCRAM\\)') === '10 (83 %)');
   var lost = await playPage(d, '', [], /AS first_seen, max\(timestamp\) AS last_seen/);
-  c('without the lengths, no share is made up', row(sec(lost, 'Controls</h2>'), 'Trip the reactor') === '10' && !/Nothing<\/span>/.test(lost));
+  c('without the lengths, no share is made up', row(sec(lost, 'Controls</h2>'), 'Trip the reactor \\(SCRAM\\)') === '10' && !/Nothing<\/span>/.test(lost));
   var old = await playPage(d, '&from=2026-01-01');
   c('a range past 90 days says what is kept', /kept for 90 days, so nothing before \w+ \d/.test(old) && !/kept for 90 days/.test(all));
 
@@ -601,6 +417,7 @@ async function play(c) {
   c('rewinds: of this version only, steps from 1', row(wf, 'Step 3') === '5' && /Rewound here 5 times, in 2 visits/.test(D.stepNote(w.at.get(2))));
   c('check-offs by kind, in words', /by the plant itself 4, the plant had moved past it 1/.test(D.stepNote(w.at.get(0))));
   c('how unfinished visits ended', row(wf, 'Closed the walkthrough') === '2' && row(wf, 'Left the page') === '0');
+  c('the warning about a step that does not fit shows only with such a step', /signs of a step/.test(wf) && !/signs of a step/.test(D.walkthroughFold({ at: new Map([[0, { by: [['auto', 4]], rewinds: 0, rewound: 0 }]]), ends: w.ends })));
   c('a scenario visit counts once, at its furthest row', row(sf, 'No row checked') === '1 of 3' && /4\. The reactor trips/.test(sf.split('Visits that saw')[0]) && (sf.split('Visits that saw')[0].match(/class="rk"/g) || []).length === 3);
   c('a lesson stops at the latest part, finishers left out', row(lf.split('Visits that reached')[0], 'Part 4 \\(o2_watch\\)') === '1' && (lf.split('Visits that reached')[0].match(/class="rk"/g) || []).length === 1);
 }
@@ -615,11 +432,13 @@ var BREAKS = [
   ['usage.js', 'num(r.t_last)) };', '0) };', 'the session clock'],
   ['usage.js', 'at(0.5) + \' <small>', 'at(0.6) + \' <small>', 'the middle visit is'],
   ['usage.js', 'const SHOWN = 8', 'const SHOWN = 80', 'eight controls'],
+  ['usage.js', "r.id !== 'rod_stop'", 'true', 'eight controls'],
   ['charts.js', "'<div class=\"rk\"><div><span>' + esc(r.name)", "'<div class=\"rk\"><div><span>' + r.name", 'nothing from the wire'],
   ['usage.js', 'if (!m.has(s) || num(r.t) < m.get(s).t)', 'if (!m.has(s))', 'the first control'],
   ['usage.js', 'Math.max(0, total - v.touched.size)', '0', 'touching nothing'],
   ['usage.js', 'o.refused += num(r.refused);', 'o.refused = num(r.refused);', 'refusals add up'],
   ['usage.js', "['scram', 'core_damage'].map((k) => ({ name: WRONG[k], n:", "['scram', 'core_damage'].map((k) => ({ name: WRONG[k], n: 1 +", 'trips are counted'],
+  ['usage.js', "visits(own) + ' pressed SCRAM", "visits(all) + ' pressed SCRAM", 'how many pressed'],
   ['usage.js', 'return FAILURE_NAMES[id] ||', 'return', 'a failure has'],
   ['usage.js', '.sort((a, b) => b.at - a.at)', '.sort((a, b) => (a.release < b.release ? 1 : -1))', 'versions are newest'],
   ['usage.js', 'href="?view=walkthroughs', 'href="?view=x', 'no walkthrough steps'],
@@ -634,16 +453,164 @@ var BREAKS = [
   ['details.js', "if (p[0] !== id || String(r.rel) !== rel) return;\n    if (!at", "if (p[0] !== id) return;\n    if (!at", 'rewinds: of this'],
   ['details.js', "(p[2] || '', num(r.n)", "(p[1] || '', num(r.n)", 'check-offs by kind'],
   ['details.js', "at.get(i).by.push([p[2]", "at.get(i).by.push([p[1]", 'check-offs by kind'],
+  ['details.js', "!by.has('caught_up') && !by.has('overtaken')", 'false', 'the warning about'],
   ['details.js', "ends[p[1]] += num(r.s)", "ends.left += num(r.s)", 'how unfinished'],
   ['details.js', 'if (!best.has(s) || i > best.get(s))', 'if (!best.has(s))', 'a scenario visit'],
   ['details.js', '(at === c.at && i > c.i)', 'false', 'a lesson stops'],
 ].filter(function (b) { return b[1].indexOf("(p[2] || ''") !== 0; });
+/* ------------------------------------------------------------------ Visits one by one (sessions.js,
+ * rebuilt 2026-12-23). `visits(c)` runs every check through c, so that --breaks can run it on a broken page. */
+var VID = function (n) { return 'aaaa' + n + '-bbbb' + n; };
+function visitRow(n, over) {
+  var a = Date.parse(DAY0 + 'T' + (over.at || '16:00:00') + 'Z'), f = function (ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); };
+  return Object.assign({ session: VID(n), release: 'Alpha 1.7.10', device: 'desktop', country: 'US', ref: 'direct', first_seen: f(a), last_seen: f(a + (over.secs || 0) * 1000), t_last: -1, w: 0, g: 0, m: 0, c: 0, trip: 0 }, over);
+}
+function visitData() {
+  var ev = function (n, event, key, o) { return Object.assign({ session: VID(n), event: event, key: key, raw: 1, a: DAY0 + ' 16:00:00', b: DAY0 + ' 16:00:00', t0: 1, t1: 1, steps: -1 }, o); };
+  return { list: [visitRow(1, { at: '20:40:00', secs: 20, w: 1, c: 4 }), visitRow(2, { at: '19:00:00', secs: 500, g: 1, trip: 1, country: '', device: 'mobile' }),
+      visitRow(3, { at: '18:00:00', secs: 50, c: 3, country: 'DE' }), visitRow(4, { at: '17:00:00', secs: 1, t_last: 4000, release: 'Alpha 1.7.9' }),
+      // one visit that comes back as two rows, because its version changed
+      visitRow(5, { at: '16:00:00', secs: 60, m: 1 }), visitRow(5, { at: '16:10:00', secs: 60, c: 2, release: 'Alpha 1.7.11' })],
+    did: [ev(1, 'walkthrough_start', 'pwr_raise_power', { steps: 17 }), ev(1, 'walkthrough_step', 'pwr_raise_power:00:auto'), ev(1, 'walkthrough_step', 'pwr_raise_power:04:auto'), ev(1, 'walkthrough_step', 'pwr_heatup:09:auto'),
+      ev(1, 'command', 'set_rcp', { raw: 3, t1: 5 }), ev(1, 'command', 'set_spray', { raw: 1, t1: 9 }), ev(1, 'command', 'set_speed', { raw: 9, t1: 99 }), ev(1, 'session_end', 'none', { b: DAY0 + ' 16:01:00', t1: 100 }),
+      ev(2, 'guided_start', 'davis_besse', { steps: 12 }), ev(2, 'guided_row', 'davis_besse:06'), ev(2, 'milestone', 'scram'), ev(2, 'milestone', 'core_damage'), ev(2, 'session_end', 'none'), ev(2, 'panel_open', 'failures', { b: DAY0 + ' 16:09:00' }),
+      ev(3, 'command', '<img src=x>', { raw: 3 }), ev(5, 'mission_start', 'opener_pwr2_hfp'), ev(5, 'opener_beat', 'opener_pwr2_hfp:03'), ev(5, 'opener_beat', 'opener_pwr2_hfp:23')],
+    one: [['session_start', 'hot_full_power', 0, 0], ['command', 'set_rcp', 10, 10], ['command', 'set_rcp', 20, 20, 1], ['command', 'rod_start', 30, 30], ['command', 'rod_stop', 31, 31], ['panel_open', 'failures', 40, 40], ['panel_open', 'instructor', 41, 41],
+      ['milestone', 'scram', 50, 50], ['walkthrough_step', 'pwr_raise_power:04:auto', 400, 400], ['guided_row', 'davis_besse:06', 401, 3]].map(function (r) {
+      return { timestamp: DAY0 + ' 20:40:00', event: r[0], key: r[1], secs: 90, t_sess: r[2], t_page: r[3], blocked: r[4] || 0, code: '', steps: -1, release: REL, device: 'desktop', country: 'US', ref: 'external', si: 1 }; }) };
+}
+async function visitPage(d, qs, seen, fail) {
+  globalThis.__RD_FAKE_SQL = function (_, q) {
+    q = String(q); (seen || []).push(q);
+    if (fail && fail.test(q)) return Promise.reject(new Error('HTTP 500'));
+    if (/double11 = 1/.test(q)) return Promise.resolve(d.bots || []);
+    if (/GROUP BY session, release/.test(q)) return Promise.resolve(d.list);
+    if (/GROUP BY session, event/.test(q)) return Promise.resolve(d.did.filter(function (r) { return q.indexOf("'" + r.session + "'") > 0; }));
+    if (/blob4 = '/.test(q)) return Promise.resolve(d.one);
+    return Promise.reject(new Error('unexpected query ' + q.slice(0, 80)));
+  };
+  var mod = await loadEsm(path.join(__dirname, '..'), 'sessions.js', { 'cfapi.js': fakeCfapi('// visits ' + (++nonce) + '\n'),
+    'analytics.js': 'export const fetchReleaseMarkers = async () => []; export const markersByDay = () => new Map();' });
+  var url = new URL('https://example.invalid/dashboard?' + qs), sid = url.searchParams.get('sid');
+  var res = sid ? await mod.sessionDetail({ CF_ANALYTICS_TOKEN: 'x' }, url, sid) : await mod.sessionList({ CF_ANALYTICS_TOKEN: 'x' }, url);
+  return { status: res.status, text: await res.text() };
+}
+async function visits(c) {
+  var d = visitData(), seen = [], all = (await visitPage(d, 'view=sessions', seen)).text;
+  var cards = function (p) { return p.split('<a class="vc"').slice(1); };
+  var order = function (p) { return cards(p).map(function (x) { return /sid=aaaa(\d+)/.exec(x)[1]; }).join(''); };
+  var card = function (p, n) { return cards(p).filter(function (x) { return x.indexOf('sid=' + VID(n)) > 0; })[0] || ''; };
+  var get = async function (qs, s, f) { return (await visitPage(d, 'view=sessions' + qs, s, f)).text; };
+  c('one card per visit, newest first', order(all) === '12345', order(all));
+  var et = new Date(DAY0 + 'T20:40:00Z').toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/[  ]/g, ' ');
+  c('a card says when, in Eastern time', card(all, 1).indexOf('<b>' + et + '</b>') > 0, et);
+  c('a visit in two rows is one visit, from its first to its last', /1[01]m \d+s/.test(card(all, 5)) && /<b>5 visits<\/b>/.test(all) && card(all, 5).indexOf('1.7.10') > 0);
+  c('the visit clock wins when it is longer', card(all, 4).indexOf('1h 7m') > 0);
+  c('the furthest step of its own walkthrough, counted from 1', card(all, 1).indexOf('Walkthrough “Raise power”: got past step 5 of 17') > 0);
+  c('the furthest row of a scenario', card(all, 2).indexOf('Scenario “Davis-Besse, 1977”: reached row 7 of 12') > 0);
+  c('the furthest part of a lesson, side branches left out', card(all, 5).indexOf('Lesson “First lesson”: reached part 4<') > 0);
+  c('speed changes are not in the presses', card(all, 1).indexOf('4 presses, most on: Coolant pumps; Pressurizer spray') > 0);
+  c('how it ended, and the last control', card(all, 1).indexOf('How it ended: Closed or left the page. Last control: Pressurizer spray.') > 0);
+  c('a page end that more events follow is not the end', card(all, 2).indexOf('How it ended: Not recorded') > 0);
+  c('trips and core damage are marked', /Reactor tripped/.test(card(all, 2)) && /Core damaged/.test(card(all, 2)) && !/Reactor tripped/.test(card(all, 1)));
+  c('nothing from the wire is markup in a card', all.indexOf('<img src=x>') < 0 && all.indexOf('&lt;img src=x&gt;') > 0);
+  c('country and device in words', card(all, 2).indexOf('Country unknown · Phone') > 0 && card(all, 3).indexOf('Germany · Computer') > 0);
+  c('three reads: bots, visits, details', seen.length === 3, seen.length + '');
+  c('test builds and website visits are left out of the list', seen.slice(1).every(function (q) { return /blob2 <> 'dev'/.test(q) && /'page_view', 'cta_click'/.test(q) && /blob4 <> ''/.test(q); }));
+  c('the length is off the visit clock, not the page clock', /max\(double6\) AS t_last/.test(seen[1]) && !/double5/.test(seen[1]));
+  var bots = []; d.bots = [{ s: 'robot1' }]; await get('', bots); delete d.bots;
+  c('bots are left out of the list', bots.slice(1).every(function (q) { return /NOT IN \('robot1'\)/.test(q); }));
+  c('longest and shortest first', order(await get('&sort=dur_desc')) === '45231' && order(await get('&sort=dur_asc')) === '13254' && order(await get('&sort=start_asc')) === '54321');
+  var f = await get('&days=7&device=mobile&sort=dur_desc');
+  c('a filter is applied, said, and can be taken off alone', order(f) === '2' && /Showing only: [^]*Longest first ✕[^]*Phone ✕/.test(f) && f.indexOf('href="?view=sessions&amp;days=7&amp;sort=dur_desc" aria-label="Remove: Phone"') > 0);
+  c('the form keeps the range and shows the choice', /name="days" value="7"/.test(f) && /<option value="mobile" selected>/.test(f));
+  c('a card link keeps range and filters', card(f, 2).indexOf('days=7&amp;sort=dur_desc&amp;device=mobile&amp;sid=') > 0);
+  c('trip, country, version and kind filter', order(await get('&scram=yes')) === '2' && order(await get('&scram=no')) === '1345' && order(await get('&country=unknown')) === '2'
+    && order(await get('&country=DE')) === '3' && order(await get('&v=1.7.9')) === '4' && order(await get('&did=free')) === '3' && order(await get('&did=none')) === '4' && order(await get('&did=lesson')) === '5');
+  c('the chart is of the visits shown; a filtered-out day is a zero, a day without data is not', /: Visits 5&quot;/.test(all) && /: Visits 1&quot;/.test(f) && /: Visits no data&quot;/.test(all)
+    && /: Visits 0&quot;/.test((await visitPage(Object.assign({}, d, { list: d.list.concat([visitRow(6, { first_seen: PREV + ' 16:00:00', last_seen: PREV + ' 16:00:00' })]) }), 'view=sessions&device=mobile')).text));
+  var many = []; for (var i = 10; i < 130; i++) many.push(visitRow(i, { secs: i }));
+  var p2 = await visitPage(Object.assign({}, d, { list: many }), 'view=sessions&sort=dur_desc&page=2');
+  c('pages of fifty over the whole range', cards(p2.text).length === 50 && /sid=aaaa79-/.test(cards(p2.text)[0]) && /Page 2 of 3/.test(p2.text) && /Shown here: 51 to 100/.test(p2.text));
+  var bad = await get('', [], /GROUP BY session, event/);
+  c('without the details the cards stay and it is said', order(bad) === '12345' && /What each visit did could not be read\. This is not a zero/.test(bad) && card(bad, 1).indexOf('Started a walkthrough') > 0);
+  var gone = await get('', [], /GROUP BY session, release/);
+  c('a failed list is not an empty one', /The visits could not be read\. This is not a zero/.test(gone) && !/No visits/.test(gone));
+
+  var ds = [], one = (await visitPage(d, 'view=session&sid=' + VID(1) + '&days=7&device=mobile', ds)).text, li = one.split('<li class="').slice(1);
+  c('one read for a visit, without test builds', ds.length === 1 && /blob2 <> 'dev'/.test(ds[0]));
+  c('presses close together are one entry, with what was refused', li.some(function (x) { return x.indexOf('Pressed Coolant pumps (2), Rods: hold to move. 3 presses. The plant refused 1') > 0; }));
+  c('letting go of a rod button is not an entry', one.split('Every row')[0].indexOf('let go') < 0);
+  c('going between tabs is one entry', li.some(function (x) { return x.indexOf('Opened the tabs Inject Failure, Instructor') > 0; }));
+  c('a silence is drawn', /Nothing recorded for 5m 50s/.test(one));
+  c('a reload is drawn', (one.match(/The page was reloaded/g) || []).length === 1);
+  c('a step is counted from 1, with its time', /<time>6:40<\/time><div>Raise power: step 5 checked off after 1m 30s/.test(one));
+  c('a trip stands out', li.some(function (x) { return /^bad"/.test(x) && /The reactor tripped/.test(x); }));
+  c('every row is kept, folded', /<details class="fold"><summary>Every row \(10\)<\/summary>/.test(one) && (one.split('Every row (10)')[1].match(/<td class="mono">/g) || []).length === 20);
+  c('back keeps range and filters', /class="backlink" href="\?days=7&amp;device=mobile&amp;view=sessions"/.test(one));
+  var evil = await visitPage(d, 'view=session&sid=' + encodeURIComponent("x' OR 1=1"), ds);
+  c('an id of another shape never reaches the query', evil.status === 400 && ds.length === 1);
+
+  /* THE NAMES OF THE CONTROLS against the board: every command it can send has a name of its own. */
+  var C = await loadEsm(path.join(__dirname, '..'), 'controls.js', {}), wiring = fs.readFileSync(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board_wiring.js'), 'utf8');
+  var ids = {}; (wiring.match(/action: (?:[^',}]*\? )?'\w+'(?: : '\w+')?/g) || []).forEach(function (x) { x.match(/'\w+'/g).forEach(function (y) { if (y.indexOf('_') > 0 || y === "'scram'") ids[y.slice(1, -1)] = 1; }); });
+  var bare = Object.keys(ids).filter(function (k) { return C.controlName(k) === k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ') && !/^(set_steam_dump|set_letdown)$/.test(k); });
+  c('every command of the board has a plain name (' + Object.keys(ids).length + ')', Object.keys(ids).length > 30 && !bare.length, bare.join(' '));
+  c('RESTORE is still the only use of isolate_feedwater, boron of the auto setpoint', (wiring.match(/action: 'isolate_feedwater'(?!, active: false)/g) || []).length === 0 && /Restore/.test(C.controlName('isolate_feedwater'))
+    && (wiring.match(/action: 'set_auto_setpoint'(?!, channel_id: 'boron_conc')/g) || []).length === 0 && C.controlName('set_auto_setpoint') === 'Boron setpoint');
+}
+var PREV = new Date(Date.now() - 4 * 86400000).toISOString().slice(0, 10);
+var VBREAKS = [
+  ['sessions.js', "start_desc: (a, b) => (a.first_seen < b.first_seen ? 1 : -1)", "start_desc: (a, b) => (a.first_seen < b.first_seen ? -1 : 1)", 'one card per visit'],
+  ['sessions.js', 'const e = et(ts), h', "const e = String(ts), h", 'a card says when'],
+  ['sessions.js', 'if (n.last_seen > v.last_seen) v.last_seen = n.last_seen;', '', 'a visit in two rows'],
+  ['sessions.js', 'Math.max(spanSecs(v.first_seen, v.last_seen), v.t)', 'spanSecs(v.first_seen, v.last_seen)', 'the visit clock wins'],
+  ['sessions.js', "of(ev).filter((r) => r.key.split(':')[0] === id &&", 'of(ev).filter((r) =>', 'the furthest step'],
+  ['sessions.js', "&& !(ev === 'opener_beat' && side(id, num(r.key.split(':')[1])))", '', 'the furthest part'],
+  ['sessions.js', "far('guided_row', r.key)", "of('guided_row').length", 'the furthest row'],
+  ['sessions.js', "const NOT_PLANT = ['set_speed', ", 'const NOT_PLANT = [', 'speed changes'],
+  ['sessions.js', "press = lastOf(presses)", 'press = presses[0]', 'how it ended'],
+  ['sessions.js', '(!any || String(end.b) >= String(any.b))', 'true', 'a page end'],
+  ['sessions.js', "damaged: has('milestone', 'core_damage')", 'damaged: false', 'trips and core damage'],
+  ['sessions.js', "(d.pressed ? sub(esc(d.pressed)) : '')\n      :", "(d.pressed ? sub(d.pressed) : '')\n      :", 'nothing from the wire is markup in a card'],
+  ['sessions.js', "if (!c) return 'Country unknown';", '', 'country and device'],
+  ['sessions.js', "const all = await attempt(() => readVisits(t, where));", 'await attempt(() => readVisits(t, where)); const all = await attempt(() => readVisits(t, where));', 'three reads'],
+  ['sessions.js', '${since}${SIM_ROWS}${bots.where}', '${since}${bots.where}', 'test builds and website'],
+  ['sessions.js', 'max(double6) AS t_last', 'max(double5) AS t_last', 'the length is off'],
+  ['sessions.js', '${SIM_ROWS}${bots.where}`', '${SIM_ROWS}`', 'bots are left out of the list'],
+  ['sessions.js', 'dur_desc: (a, b) => b.secs - a.secs', 'dur_desc: (a, b) => 0', 'longest and shortest'],
+  ['sessions.js', '(!f.device || v.device === f.device)', 'true', 'a filter is applied'],
+  ['sessions.js', 'value="sessions">\' + rangeFields(range)', 'value="sessions">\'', 'the form keeps'],
+  ['sessions.js', '{ ...keep, ...change }', 'change', 'a card link'],
+  ['sessions.js', "(f.scram === 'yes') === (v.trip > 0)", 'v.trip > 0', 'trip, country'],
+  ['sessions.js', "(v.country || 'UNKNOWN') === f.country", 'v.country === f.country', 'trip, country'],
+  ['sessions.js', "return k.length ? k : [v.c ? 'free' : 'none'];", "return k.length ? k : ['free'];", 'trip, country'],
+  ['sessions.js', 'seen.has(day) ? perDay.get(day) || 0 : null', 'perDay.get(day) || 0', 'the chart is of'],
+  ['sessions.js', 'list.forEach((v) => perDay', 'all.v.list.forEach((v) => perDay', 'the chart is of'],
+  ['sessions.js', 'list.slice((at - 1) * PAGE, at * PAGE)', 'list.slice(0, PAGE)', 'pages of fifty'],
+  ['sessions.js', "(det.err ? failed('What each visit did', det) : '')", "''", 'without the details'],
+  ['sessions.js', "if (all.err) return page(bar + failed('The visits', all));", 'if (all.err) all.v = { list: [] };', 'a failed list'],
+  ["sessions.js", "WHERE blob4 = '${sid}' AND blob2 <> 'dev'", "WHERE blob4 = '${sid}'", 'one read for a visit'],
+  ['sessions.js', 'num(r.blocked) === 1) run.no++', 'false) run.no++', 'presses close together'],
+  ['sessions.js', "if (r.key === 'rod_stop') return; ", '', 'letting go'],
+  ['sessions.js', "r.event === 'panel_open' && prev && prev.tabs", 'false', 'going between'],
+  ['sessions.js', 'const GAP_S = 120', 'const GAP_S = 1200', 'a silence'],
+  ['sessions.js', "flush(); out.push({ at: null, cls: 'q', text: 'The page was reloaded' });", '', 'a reload'],
+  ['sessions.js', "p = String(r.key || '').split(':'), n = num(p[1]) + 1", "p = String(r.key || '').split(':'), n = num(p[1])", 'a step is counted'],
+  ['sessions.js', "? 'bad' : '', text", "? '' : '', text", 'a trip stands out'],
+  ['sessions.js', "fold('Every row ('", "String('Every row ('", 'every row is kept'],
+  ['sessions.js', "['days', 'from', 'to', 'sort', 'did', 'device',", "['days', 'from', 'to', 'sort', 'did',", 'back keeps'],
+  ['sessions.js', 'if (!ID.test(sid))', 'if (false)', 'an id of another'],
+  ['controls.js', "latch_turbine: 'Latch the turbine',", '', 'every command'],
+  ['controls.js', "isolate_feedwater: 'Restore main feedwater'", "isolate_feedwater: 'Isolate feedwater'", 'RESTORE is still'],
+];
+BREAKS = BREAKS.concat(VBREAKS);
 // One process per broken line (every load makes a new module graph that is never freed), two at a time.
 async function breaks() {
   var at = process.argv[process.argv.indexOf('--breaks') + 1];
   if (at !== undefined) {
     BREAK = BREAKS[at]; BREAK.hit = 0; var red = [];
-    try { await play(function (n, v) { if (!v) red.push(n); }); } catch (e) { red.push('CRASH ' + e.message); }
+    try { await (BREAK[0] === 'sessions.js' || BREAK[0] === 'controls.js' ? visits : play)(function (n, v) { if (!v) red.push(n); }); } catch (e) { red.push('CRASH ' + e.message); }
     var good = BREAK.hit && red.some(function (n) { return n.indexOf(BREAK[3]) === 0; });
     if (!good) console.log('NOT RED: ' + BREAK[3] + ' hit=' + BREAK.hit + ' red=' + red.join(' | ').slice(0, 200));
     process.exit(good ? 0 : 1);
@@ -664,167 +631,10 @@ async function breaks() {
   head('1. the Playing page, and the folds of the Walkthroughs page');
   await play(ck);
 
-  /* -------------------------------------------------- 12. sessions.js: the dev channel */
-  head('12. sessions.js excludes the dev channel on every query (defect 3, #791)');
-  var seenS = [];
-  await renderSessionList(mkSessionsRows(3), seenS);
-  ck('at least 5 queries were issued (counts, starts, elapsed probe, elapsed, ends)',
-    seenS.length >= 5, seenS.length + ' queries seen: ' + seenS.map(function (q) { return q.slice(0, 40); }).join(' || '));
-  var noDevS = seenS.filter(function (q) { return q.indexOf("blob2 <> 'dev'") === -1; });
-  ck('every one of them excludes the dev channel',
-    noDevS.length === 0, noDevS.length + ' missing it: ' + noDevS.join(' || ').slice(0, 300));
+  head('2. Visits one by one');
+  await visits(ck);
 
-  var seenD = [];
-  await renderSessionDetail({ detailProbe: [{ n: 1 }],
-    detailRows: [{ timestamp: '2026-09-19 10:00:00', event: 'command', key: 'scram' }] },
-    'abc123-defg5678', seenD);
-  ck('sessionDetail()\'s two queries exclude the dev channel too',
-    seenD.length >= 2 && seenD.every(function (q) { return q.indexOf("blob2 <> 'dev'") !== -1; }),
-    seenD.join(' || ').slice(0, 300));
-
-  /* --------------------------------------------------- 13. sessions.js: session clock */
-  head('13. sessions.js reads the SESSION clock (double6), not the PAGE clock (defect 4)');
-  var elapsedS = seenS.filter(function (q) { return /max\(double\d+\) AS t_last/.test(q); });
-  ck('the elapsed-clock query names double6, never double5',
-    elapsedS.length === 1 && /max\(double6\)/.test(elapsedS[0]) && !/max\(double5\)/.test(elapsedS[0]),
-    elapsedS.join(' | '));
-
-  /* --------------------------------------------------- 14. sessions.js: the 100-cap */
-  head('14. sessions.js says when the 100-session cap truncated the list (defect 5, #791)');
-  var full100 = await renderSessionList(mkSessionsRows(100), []);
-  ck('a full page of 100 sessions gets a truncation note',
-    /Showing the most recent 100 sessions/.test(full100));
-  var short3 = await renderSessionList(mkSessionsRows(3), []);
-  ck('...and a short page does not', full100.indexOf('Showing the most recent') !== -1
-    && short3.indexOf('Showing the most recent') === -1);
-
-  /* ---------------------------------------- 14.1 sessions.js: sort by start time (#797.4) */
-  head('14.1 sessions.js: sort by start time actually reorders (#797.4)');
-  /* `mkSortRows` is chosen so recency order and duration order DISAGREE (s_mid started
-   * in the middle but ran longest) — a check that passed either way by accident is worth
-   * nothing here. Asserted on the RENDERED page, not the SQL text (the requirement): the
-   * fake `dispatchSessions` plays Analytics Engine and actually honours `ORDER BY
-   * first_seen ASC/DESC`, so if sessions.js stopped sending the right direction the
-   * fixture's own order would leak through unchanged and this would catch it. */
-  var pageNewestFirst = await renderSessionListQS(mkSortRows(), '&days=30&sort=start_desc');
-  var pageOldestFirst = await renderSessionListQS(mkSortRows(), '&days=30&sort=start_asc');
-  function orderIdx(page, ids) { return ids.map(function (id) { return page.indexOf('sid=' + id); }); }
-  var newestOrder = orderIdx(pageNewestFirst, ['s_new', 's_mid', 's_old']);
-  var oldestOrder = orderIdx(pageOldestFirst, ['s_old', 's_mid', 's_new']);
-  ck('default (Newest first) renders s_new, s_mid, s_old in that order',
-    newestOrder[0] < newestOrder[1] && newestOrder[1] < newestOrder[2], newestOrder.join(','));
-  ck('Oldest first renders s_old, s_mid, s_new in that order — the OPPOSITE order',
-    oldestOrder[0] < oldestOrder[1] && oldestOrder[1] < oldestOrder[2], oldestOrder.join(','));
-  ck('...and it is a real reversal, not the same order read backwards by the test',
-    pageNewestFirst.indexOf('sid=s_new') < pageOldestFirst.indexOf('sid=s_new'));
-
-  /* ------------------------------------------- 14.2 sessions.js: sort by duration (#797.4) */
-  head('14.2 sessions.js: sort by duration actually reorders — "show me the longest" (#797.4)');
-  // s_mid = 500s (08:20 span), s_old = 50s, s_new = 20s — write-span only, no elapsed clock.
-  var pageLongest = await renderSessionListQS(mkSortRows(), '&days=30&sort=dur_desc');
-  var pageShortest = await renderSessionListQS(mkSortRows(), '&days=30&sort=dur_asc');
-  var longestOrder = orderIdx(pageLongest, ['s_mid', 's_old', 's_new']);
-  var shortestOrder = orderIdx(pageShortest, ['s_new', 's_old', 's_mid']);
-  ck('Longest first renders s_mid (500s), s_old (50s), s_new (20s) in that order',
-    longestOrder[0] < longestOrder[1] && longestOrder[1] < longestOrder[2], longestOrder.join(','));
-  ck('Shortest first renders the OPPOSITE order: s_new, s_old, s_mid',
-    shortestOrder[0] < shortestOrder[1] && shortestOrder[1] < shortestOrder[2], shortestOrder.join(','));
-  ck('the longest session shows its actual duration ("8m 20s")', pageLongest.indexOf('8m 20s') !== -1);
-
-  /* --------------------------------- 14.3 sessions.js: every param survives (#797.4) */
-  head('14.3 sessions.js: sort links and the filter form preserve days + the active filter');
-  var page7 = await renderSessionListQS(mkSortRows(), '&days=7&sort=dur_desc&device=mobile');
-  ck('the filter form\'s hidden days field carries the ACTUAL window (7)',
-    page7.indexOf('<input type="hidden" name="days" value="7">') !== -1);
-  ck('a sort link (Newest first) carries days=7 AND the active device filter forward',
-    page7.indexOf('href="?view=sessions&days=7&sort=start_desc&device=mobile"') !== -1);
-  ck('the ACTIVE sort (Longest first) is bolded, not a link',
-    /<b>Longest first<\/b>/.test(page7));
-
-  /* ------------------------------------------- 14.4 sessions.js: a filter reaches the query */
-  head('14.4 sessions.js: device/country/referrer filters reach the primary query (#797.4)');
-  var seenDevice = [];
-  await renderSessionListQS(mkSortRows(), '&days=30&device=mobile', seenDevice);
-  ck('the device filter appears in the primary query as blob13',
-    seenDevice.some(function (q) { return q.indexOf("blob13 = 'mobile'") !== -1; }));
-  ck('...guarded by the 2026-09-20 column floor (OWN_COLUMNS_SINCE)',
-    seenDevice.some(function (q) { return q.indexOf("blob13 = 'mobile'") !== -1
-      && q.indexOf('2026-09-21') !== -1; }));
-  var seenCountry = [];
-  await renderSessionListQS(mkSortRows(), '&days=30&country=US', seenCountry);
-  ck('the country filter appears in the primary query as blob11',
-    seenCountry.some(function (q) { return q.indexOf("blob11 = 'US'") !== -1; }));
-  var seenUnknownCountry = [];
-  await renderSessionListQS(mkSortRows(), '&days=30&country=unknown', seenUnknownCountry);
-  ck('"unknown" country filters on the empty string, not the literal word',
-    seenUnknownCountry.some(function (q) { return q.indexOf("blob11 = ''") !== -1; }));
-  var seenRef = [];
-  await renderSessionListQS(mkSortRows(), '&days=30&ref=external', seenRef);
-  ck('the referrer-kind filter appears in the primary query as blob10',
-    seenRef.some(function (q) { return q.indexOf("blob10 = 'external'") !== -1; }));
-  var seenNone = [];
-  await renderSessionListQS(mkSortRows(), '&days=30', seenNone);
-  ck('with no filter selected, no query names blob13/blob11/blob10 at all',
-    seenNone.every(function (q) { return q.indexOf('blob13 =') === -1 && q.indexOf('blob10 =') === -1
-      && q.indexOf('blob11 =') === -1; }));
-
-  /* --------------------------- 14.5 sessions.js: window survives sort + filter TOGETHER */
-  head('14.5 sessions.js: the day window survives a sort change AND a filter change at once');
-  var seenBoth = [];
-  var pageBoth = await renderSessionListQS(mkSortRows(),
-    '&days=14&sort=dur_asc&country=US&scram=yes', seenBoth);
-  /* 14 whole Eastern days since 2026-12-23: a clause with a start and an end, not a rolling INTERVAL. */
-  var spanDays = function (q) { var m = /timestamp >= toDateTime\('([^']+)'\) AND timestamp < toDateTime\('([^']+)'\)/.exec(q); return m ? Math.round((Date.parse(m[2] + 'Z') - Date.parse(m[1] + 'Z')) / 86400000) : 0; };
-  ck('the primary query carries the 14-day window',
-    seenBoth.some(function (q) { return spanDays(q) === 14; }));
-  ck('the filter form\'s hidden days field reads 14, not the 30-day default',
-    pageBoth.indexOf('<input type="hidden" name="days" value="14">') !== -1);
-  ck('a sort link carries the 14-day window AND the active country + scram filters',
-    pageBoth.indexOf('href="?view=sessions&days=14&sort=dur_desc&country=US&scram=yes"') !== -1);
-
-  /* -------------------------------------------------- 14.6 sessions.js: sort-aware cap note */
-  head('14.6 sessions.js: the truncation note names WHICH 100 sessions it is showing (#797.4)');
-  var capOldest = await renderSessionListQS(mkSessionsRows(100), '&days=30&sort=start_asc');
-  ck('sorted oldest-first, the note says OLDEST, not "most recent"',
-    /Showing the OLDEST 100 sessions/.test(capOldest) && capOldest.indexOf('most recent') === -1);
-  var capDur = await renderSessionListQS(mkSessionsRows(100), '&days=30&sort=dur_desc');
-  ck('sorted by duration, the note says the sort applies WITHIN the fetched 100',
-    /sorted by duration/.test(capDur) && /within that set/.test(capDur));
-  var capFiltered = await renderSessionListQS(mkSessionsRows(100), '&days=30&device=mobile');
-  ck('with a filter active and the cap hit, the note says so',
-    capFiltered.indexOf('matching this filter') !== -1);
-  var capShort = await renderSessionListQS(mkSessionsRows(3), '&days=30&sort=start_asc');
-  ck('under the cap, no truncation note at all regardless of sort',
-    capShort.indexOf('Showing the') === -1);
-
-  /* ------------------------------------------------------- 14.7 sessions.js: scram filter */
-  head('14.7 sessions.js: "scrammed" filters sessions without a second query round (#797.4)');
-  var seenScram = [];
-  var pageAny = await renderSessionListQS(mkScramRows(), '&days=30', seenScram);
-  ck('unfiltered, both sessions render',
-    pageAny.indexOf('sid=s_scrammed') !== -1 && pageAny.indexOf('sid=s_clean') !== -1);
-  var pageYes = await renderSessionListQS(mkScramRows(), '&days=30&scram=yes');
-  ck('scram=yes keeps the scrammed session and drops the clean one',
-    pageYes.indexOf('sid=s_scrammed') !== -1 && pageYes.indexOf('sid=s_clean') === -1);
-  var pageNo = await renderSessionListQS(mkScramRows(), '&days=30&scram=no');
-  ck('scram=no keeps the clean session and drops the scrammed one',
-    pageNo.indexOf('sid=s_clean') !== -1 && pageNo.indexOf('sid=s_scrammed') === -1);
-  ck('the "scrammed" milestone query never issues a query per already-fetched session — one query total',
-    seenScram.filter(function (q) { return q.indexOf("blob5 = 'scram'") !== -1; }).length === 1);
-
-  /* --------------------------------------- 14.8 sessions.js: device/country/referrer shown */
-  head('14.8 sessions.js: a card shows its own device/country/referrer');
-  var METogo = {
-    counts: [{ session: 's_meta', first_seen: '2026-09-19 10:00:00', last_seen: '2026-09-19 10:00:05', raw: 1, est: 1 }],
-    starts: [], probe: [{ n: 0 }], metaProbe: [{ n: 1 }], elapsed: [], ends: [],
-    meta: [{ session: 's_meta', device: 'mobile', country: 'US', ref_kind: 'external' }],
-    scrams: [],
-  };
-  var pageMeta = await renderSessionListQS(METogo, '&days=30');
-  ck('the card shows the device, country and referrer kind for its own session',
-    pageMeta.indexOf('mobile') !== -1 && pageMeta.indexOf('>US<') !== -1
-    && pageMeta.indexOf('external') !== -1);
-
+  head('3. the names copied from the simulator');
   /* THE BEAT-NAME COPY vs THE AUTHORED OPENER. usage.js cannot load scenarios/, so it keeps a
    * copy; a reordered or renamed beat would silently relabel every historical row. */
   globalThis.RD = globalThis.RD || {};

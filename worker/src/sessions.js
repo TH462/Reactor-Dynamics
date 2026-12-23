@@ -1,14 +1,11 @@
 /* Reactor Dynamics — per-session drill-down.
  *
- *   ?view=sessions            every session, sortable/filterable (#797.4)
- *   ?view=session&sid=<id>    one session's ordered trace
+ *   ?view=sessions            every visit, one card each, newest first (#797.4; rebuilt 2026-12-23)
+ *   ?view=session&sid=<id>    one visit: what happened, in order
  *
- * SORT (`sort=start_desc|start_asc|dur_desc|dur_asc`) and FILTER (`device=`, `ref=`,
- * `country=`, `scram=`) on the list view are covered where they are built, just above
- * `sessionList()` — read that block before changing either. Short version: only
- * `start_asc` changes which 100 sessions the SQL fetches; duration sort and the scram
- * filter both operate on whatever that fetch already returned, which is why the
- * truncation note is sort-aware rather than one fixed sentence.
+ * THE LIST READS EVERY VISIT OF THE RANGE IN ONE QUERY (one row per visit), and sorts, filters and
+ * pages here. So "Longest first" is the longest of the range, and a filter is over all of it; the old
+ * page sorted and filtered inside the newest 100. The 50 visits on the page are then read in detail.
  *
  * This is the "what did they press and look at" view. Read the three limits below
  * before quoting anything off it — all three are properties of the data, not bugs,
@@ -34,7 +31,7 @@
  *    smoothing it away; and rows written by a client older than the release that added
  *    `t_session` read -1, shown as "—" rather than as second zero.
  *
- * 3. A SESSION IS A TAB, NOT A SITTING. The id lives in sessionStorage, so a tab left
+ * 3. A VISIT IS A TAB, NOT A SITTING. The id lives in sessionStorage, so a tab left
  *    open spans everything that happens in it — the live data has one session running
  *    from 14:02 to 00:36 the next day. And `session_end` needs the page to go away
  *    cleanly enough for sendBeacon: 2 of the 4 sessions with events have no end row,
@@ -46,15 +43,16 @@
  *    `>= 0` reads a whole release as a plant that never refused anything.
  */
 
-import { esc, html, PAGE_HEAD, nav, table, cards, errBlock, etWithDow, dur, caveats, etDay } from './render.js';
-import { readRange, rangeBar, rangeFields, rangeParams } from './range.js';
+import { esc, html, PAGE_HEAD, nav, et, etWithDow, dur, etDay } from './render.js';
+import { readRange, rangeBar, rangeFields, rangeParams, attempt, failed, shortDate, keptNote } from './range.js';
 import { windowClause } from './returning.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { sql, DATASET, COLUMNS_SINCE, COLUMNS_SINCE_TS } from './cfapi.js';
-// OWN_COLUMNS_SINCE guards the 2026-09-20 device/country/referrer columns (blob10/11/13)
-// the same way COLUMNS_SINCE above guards the 2026-08-10 set — see rollup.js's own
-// comment for why it is a SEPARATE constant (two separate commits, two separate floors).
-import { OWN_COLUMNS_SINCE } from './rollup.js';
+import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
+import { dayRange } from './stats.js';
+import { GUIDED_STARTS, FAILURE_NAMES, OPENER_BEATS } from './usage.js';
+import { controlName, panelName, startName, modeName } from './controls.js';
+import { walkthroughName, LESSONS } from './names.js';
 
 const num = (v) => (v == null || v === '' ? 0 : Number(v));
 
@@ -101,480 +99,394 @@ function detailOf(r) {
   }
 }
 
-/* ---------------------------------------------------------------- sort + filter (#797.4)
- *
- * SORT is two axes, each with two directions: start time (`start_desc`/`start_asc`) and
- * duration (`dur_desc`/`dur_asc` — "show me the longest sessions" is the question this
- * whole view exists to answer, per the issue). Links, not a form: GET with no state to
- * collect, so a plain `<a href>` carrying every current param is enough — no auto-submit,
- * no JS, matching the file's own no-script constraint.
- *
- * ONLY `start_asc` CHANGES WHICH 100 ROWS THE SQL FETCHES (it flips the query's own
- * `ORDER BY first_seen` to ASC, so the fetch is the OLDEST 100 in the window rather than
- * the newest). Duration has no such column to `ORDER BY` — it is `Math.max(write span,
- * client clock)`, computed in JS from two OTHER queries below — so both duration sorts
- * re-order whichever 100 rows the (always newest-first-fetched, unless start_asc) query
- * already returned. That is a real limitation, not an oversight: the "most recent 100"
- * and "the longest 100" are different sets the moment a window holds more than 100
- * sessions, and the truncation note below says so in the sort-appropriate words rather
- * than repeating the fixed sentence that used to be here unconditionally.
- *
- * FILTER is device / country / referrer-kind (blob13/11/10, index.js's 2026-09-20 column
- * set — see the import above) plus "scrammed", the one boolean derivable from the
- * existing session-events stream without a second query round. A GET form, not links: it
- * collects several fields at once. Every hidden field below exists because of the bug
- * named in the brief — a `<button formaction="?...">` inside a GET form has its action's
- * OWN query string discarded by the browser, which submits only the form's fields — so
- * `days` and the active `sort` are carried as hidden inputs, never assumed to survive in
- * the URL the form happens to be sitting on.
- */
-const SORTS = ['start_desc', 'start_asc', 'dur_desc', 'dur_asc'];
-const SORT_LABEL = { start_desc: 'Newest first', start_asc: 'Oldest first',
-  dur_desc: 'Longest first', dur_asc: 'Shortest first' };
-const DEVICE_KINDS = ['mobile', 'tablet', 'desktop', 'unknown'];
-const REF_KINDS = ['direct', 'internal', 'external', 'unknown'];
-
-// Quotes a value for interpolation into an AE SQL string literal — cfapi.js has no
-// parameter binding, so anything built from a URL parameter is escaped here rather than
-// trusted. Same idiom as usage.js's `sqlStr`; device/ref already come off a closed
-// allowlist and country is regex-validated below, so this is defence in depth, not the
-// only guard.
-const sqlStr = (s) => "'" + String(s == null ? '' : s).replace(/'/g, "''") + "'";
-
-export async function sessionList(env, url) {
-  const apiToken = env.CF_ANALYTICS_TOKEN;
-  const today = etDay(Date.now()), range = readRange(url, today);
-  const head = '<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Sessions — Reactor Dynamics</title></head><body>' + nav('sessions', range);
-
-  if (!apiToken) return html(head + '<h1>Sessions</h1><p class="warn">No '
-    + '<span class="mono">CF_ANALYTICS_TOKEN</span> secret is set on this Worker.</p></body></html>');
-  /* NO BOTS (review 2026-12-15, filters.js): the bot sessions ride `since` into every query here. */
-  const bots = await botFilter(apiToken, windowClause(range.from, range.to));
-  const since = windowClause(range.from, range.to) + bots.where;
-
-  const rawSort = url.searchParams.get('sort') || 'start_desc';
-  const sort = SORTS.indexOf(rawSort) !== -1 ? rawSort : 'start_desc';
-  const fetchDir = sort === 'start_asc' ? 'ASC' : 'DESC';
-
-  const rawDevice = url.searchParams.get('device') || 'all';
-  const device = DEVICE_KINDS.indexOf(rawDevice) !== -1 ? rawDevice : 'all';
-  const rawRef = url.searchParams.get('ref') || 'all';
-  const refKind = REF_KINDS.indexOf(rawRef) !== -1 ? rawRef : 'all';
-  // 'UNKNOWN' is a real, distinct answer (blob11 = '') — never the same fact as "no
-  // filter" — so it is validated and carried the same way a real code is, not folded
-  // into 'all'.
-  const rawCountry = String(url.searchParams.get('country') || '').trim().toUpperCase();
-  const country = rawCountry === 'UNKNOWN' ? 'UNKNOWN'
-    : /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : 'all';
-  const rawScram = url.searchParams.get('scram') || 'all';
-  const scram = (rawScram === 'yes' || rawScram === 'no') ? rawScram : 'all';
-
-  /* THE DEVICE/COUNTRY/REFERRER FILTER REACHES THE PRIMARY QUERY (`counts` below) as a
-   * plain WHERE clause. These three ride on EVERY event row (index.js's 2026-09-20
-   * column map), so a session's device/country/referrer-kind does not vary row to row —
-   * filtering the primary per-session query by them is filtering by SESSION.
-   *
-   * GUARDED BY OWN_COLUMNS_SINCE, the same way rollup.js's own use of these columns is:
-   * naming a sparse, per-result-set-typed column in a query that matches nothing is a
-   * 422, not an empty table (cfapi.js's header; rollup.js's OWN_COLUMNS_SINCE comment
-   * measures the same thing for this exact column set). The floor rules out "this window
-   * predates the columns entirely"; it does NOT rule out "this exact combination has zero
-   * sessions in an otherwise-columned window", which the SQL subset here has no subquery
-   * or EXISTS to probe for cheaply. `counts` below therefore carries its own `.catch` for
-   * this one case, rather than letting a legitimate zero-match filter take the whole page
-   * down the way an unrelated query failure already can. */
-  const filterClauses = [];
-  if (device !== 'all') filterClauses.push('blob13 = ' + sqlStr(device));
-  if (refKind !== 'all') filterClauses.push('blob10 = ' + sqlStr(refKind));
-  if (country === 'UNKNOWN') filterClauses.push("blob11 = ''");
-  else if (country !== 'all') filterClauses.push('blob11 = ' + sqlStr(country));
-  const filterActive = filterClauses.length > 0;
-  const filterWhere = filterActive
-    ? (' AND ' + filterClauses.join(' AND ') + ' AND timestamp >= ' + OWN_COLUMNS_SINCE)
-    : '';
-
-  // Every link and every hidden form field is built from THIS, so a sort click or a
-  // filter submit can never silently drop a param it did not itself change — the trap
-  // named in the brief ("a filter that silently resets the window is worse than no
-  // filter").
-  const qs = (overrides) => {
-    const p = new URLSearchParams();
-    p.set('view', 'sessions');
-    rangeParams(range).forEach(([k, v]) => p.set(k, v));
-    p.set('sort', sort);
-    if (device !== 'all') p.set('device', device);
-    if (refKind !== 'all') p.set('ref', refKind);
-    if (country !== 'all') p.set('country', country);
-    if (scram !== 'all') p.set('scram', scram);
-    Object.keys(overrides || {}).forEach((k) => {
-      if (overrides[k] == null) p.delete(k); else p.set(k, String(overrides[k]));
-    });
-    return '?' + p.toString();
-  };
-  const sortLink = (key) => key === sort
-    ? '<b>' + esc(SORT_LABEL[key]) + '</b>'
-    : '<a href="' + qs({ sort: key }) + '">' + esc(SORT_LABEL[key]) + '</a>';
-  const sortBar = '<p class="muted">Sort by: ' + sortLink('start_desc') + ' &middot; '
-    + sortLink('start_asc') + ' &middot; ' + sortLink('dur_desc') + ' &middot; '
-    + sortLink('dur_asc') + '</p>';
-
-  const opt = (value, label, current) => '<option value="' + esc(value) + '"'
-    + (value === current ? ' selected' : '') + '>' + esc(label) + '</option>';
-  const filterForm = '<form method="GET" style="margin:8px 0">'
-    + '<input type="hidden" name="view" value="sessions">'
-    + rangeFields(range)
-    + '<input type="hidden" name="sort" value="' + esc(sort) + '">'
-    + ' Device <select name="device">' + opt('all', 'All', device)
-    + DEVICE_KINDS.map((d) => opt(d, d, device)).join('') + '</select>'
-    + ' Referrer <select name="ref">' + opt('all', 'All', refKind)
-    + REF_KINDS.map((k) => opt(k, k, refKind)).join('') + '</select>'
-    + ' Country <input type="text" name="country" size="8" maxlength="8" '
-    + 'placeholder="US, unknown" value="' + esc(country === 'all' ? '' : country) + '">'
-    + ' Scrammed <select name="scram">' + opt('all', 'Any', scram)
-    + opt('yes', 'Yes', scram) + opt('no', 'No', scram) + '</select>'
-    + ' <button type="submit">Apply filter</button>'
-    + (filterActive ? ' <a href="' + qs({ device: null, ref: null, country: null, scram: null })
-      + '">clear</a>' : '')
-    + '</form>';
-
-  let body, truncated = false, filterErr = '', longest = 0;
-  try {
-    // Six queries rather than one: Analytics Engine SQL has no subqueries, and the
-    // fields wanted here live on different event rows. Merged by session id below.
-    const countsQuery = `SELECT blob4 AS session,
-              min(timestamp) AS first_seen, max(timestamp) AS last_seen,
-              count() AS raw, sum(_sample_interval) AS est
-         FROM ${DATASET} WHERE blob2 <> 'dev' AND ${since}${SIM_ROWS}${filterWhere}
-         GROUP BY session ORDER BY first_seen ${fetchDir} LIMIT 100`;
-
-    const [counts, starts, elapsed, ends, meta, scrams] = await Promise.all([
-      // GROUP BY the session ALONE, and select NOTHING else non-aggregate. Two traps,
-      // both measured 2026-08-10:
-      //   - grouping by release/plant too splits one session across several rows,
-      //     because `plant` rides only on the events that carry it (session_start) and
-      //     is empty on the rest — one session rendered twice, once `pwr`, once blank;
-      //   - the obvious fix, max(blob6), is rejected outright: Analytics Engine answers
-      //     422 "cannot use the String type as argument 1 in max()". There is no
-      //     any()/argMax() here either, so the string columns come from the second
-      //     query instead, where session_start already carries them.
-      // `blob2 <> 'dev'` throughout this file (OWNER RULING, 2026-09-20): these pages
-      // claim to show what players do, and the dev channel is a local checkout, `file://`
-      // or a static server — i.e. an agent's headless run, never a real visitor. It needs
-      // no COLUMNS_SINCE-style probe: blob2/channel is populated on every row.
-      //
-      // `.catch` ONLY when a device/country/referrer filter is active — see the comment
-      // above `filterWhere`. Unfiltered, this query has the exact fixed shape it always
-      // had and any failure is the same "something is actually wrong" the outer catch
-      // already handles; filtered, a legitimate zero-match combination can 422 rather
-      // than return [], and that is a normal filter result, not a page failure.
-      filterActive
-        ? sql(apiToken, countsQuery).catch((e) => { filterErr = e.message; return []; })
-        : sql(apiToken, countsQuery),
-      sql(apiToken, `SELECT blob4 AS session, blob5 AS initial_state,
-              blob3 AS release, blob6 AS plant
-         FROM ${DATASET} WHERE blob1 = 'session_start' AND blob2 <> 'dev' AND ${since}
-         GROUP BY session, initial_state, release, plant`),
-      /* The client's own elapsed clock, needed because the WRITE-TIME span is 0 for any
-       * session whose events all landed in one batch — measured: two real browser
-       * sessions of 6 and 4 events each span 00:00, while the player was demonstrably
-       * present for at least 6 s. So the two numbers are combined below.
-       *
-       * Guarded by its own probe: naming double5 when no row in range carries it is a
-       * 422, not an empty column (see the detail view). Resolves to [] when there are
-       * no post-column rows, and the duration silently falls back to the write span.
-       */
-      (async () => {
-        const p = await sql(apiToken, `SELECT count() AS n FROM ${DATASET}
-            WHERE blob2 <> 'dev' AND ${since} AND timestamp >= ${COLUMNS_SINCE}`);
-        if (!(num(p[0] && p[0].n) > 0)) return [];
-        // double6 is t_session — seconds since the session id was MINTED, which
-        // survives a reload; double5/t_page resets on every reload and is the weaker
-        // floor. sessionDetail() below already reads double6 for the same reason.
-        return sql(apiToken, `SELECT blob4 AS session, max(double6) AS t_last
-           FROM ${DATASET} WHERE blob2 <> 'dev' AND ${since} AND timestamp >= ${COLUMNS_SINCE}
-           GROUP BY session`);
-      })(),
-      sql(apiToken, `SELECT blob4 AS session, blob5 AS last_panel, max(double1) AS secs
-         FROM ${DATASET} WHERE blob1 = 'session_end' AND blob2 <> 'dev' AND ${since}
-         GROUP BY session, last_panel`),
-      /* Device/country/referrer-kind FOR DISPLAY (every card, filtered or not) — same
-       * probe-then-query shape as the elapsed-clock block above, guarded by
-       * OWN_COLUMNS_SINCE rather than COLUMNS_SINCE because it is the OTHER column
-       * generation (rollup.js's comment on why the two floors are never shared). This is
-       * independent of `filterWhere`: it runs unfiltered so a card can show its own
-       * device/country/referrer even when the page as a whole is not filtered by them. */
-      (async () => {
-        const p = await sql(apiToken, `SELECT count() AS n FROM ${DATASET}
-            WHERE blob2 <> 'dev' AND ${since} AND timestamp >= ${OWN_COLUMNS_SINCE}`);
-        if (!(num(p[0] && p[0].n) > 0)) return [];
-        return sql(apiToken, `SELECT blob4 AS session, blob13 AS device,
-                blob11 AS country, blob10 AS ref_kind
-           FROM ${DATASET} WHERE blob1 = 'session_start' AND blob2 <> 'dev' AND ${since}
-             AND timestamp >= ${OWN_COLUMNS_SINCE}
-           GROUP BY session, device, country, ref_kind`);
-      })(),
-      /* "Scrammed" — the one filter offered beyond device/country/referrer, and the only
-       * one derivable from the existing stream without inventing new SQL: `milestone`
-       * events with key 'scram' fire once per SCRAM (ui/app.js), and blob1/blob5 are the
-       * ORIGINAL columns (day-one, never sparse), so this needs no COLUMNS_SINCE-style
-       * guard at all — unlike the two queries above. Same shape as the `ends` query two
-       * queries up, not a new pattern. Membership in this result set (not the count) is
-       * the yes/no signal; a session sampled down to one surviving row still shows up
-       * here once, which is all "did this happen at least once" needs. */
-      sql(apiToken, `SELECT blob4 AS session, count() AS n
-         FROM ${DATASET} WHERE blob1 = 'milestone' AND blob5 = 'scram' AND blob2 <> 'dev' AND ${since}
-         GROUP BY session`),
-    ]);
-
-    const startBy = {}, endBy = {}, lastBy = {}, metaBy = {}, scramBy = {};
-    // A session can carry more than one session_start row (a reload re-fires it under
-    // the same sessionStorage id). First one wins — that is the session's real origin.
-    starts.forEach((r) => { if (!startBy[r.session]) startBy[r.session] = r; });
-    ends.forEach((r) => { endBy[r.session] = r; });
-    (elapsed || []).forEach((r) => { lastBy[r.session] = num(r.t_last); });
-    (meta || []).forEach((r) => { if (!metaBy[r.session]) metaBy[r.session] = r; });
-    (scrams || []).forEach((r) => { scramBy[r.session] = num(r.n); });
-
-    // The `counts` query carries `LIMIT 100` (dashboard.js's pattern, `verbatim`d rather
-    // than imported — this file does not touch that one). A full page means some
-    // sessions in the window were silently cut off unless the reader is told — WHICH
-    // ones depends on the active sort/fetch direction, so the note is built alongside
-    // the sort links below rather than as one fixed sentence.
-    truncated = counts.length >= 100;
-
-    let rows = counts.map((r) => {
-      const end = endBy[r.session];
-      const start = startBy[r.session] || {};
-      const m = metaBy[r.session] || {};
-      const href = '?view=session&sid=' + encodeURIComponent(r.session);
-      // A FLOOR, and the larger of two independent floors. The write span misses
-      // everything inside one batch; the client's last stamp misses everything after
-      // a reload (it restarts at 0). Neither can overstate, so the max of the two is
-      // the best lower bound available — never a claim about how long they PLAYED.
-      const spanSecsVal = Math.max(spanSecs(r.first_seen, r.last_seen), lastBy[r.session] || 0);
-      return {
-        session: r.session,
-        link: '<a href="' + href + '">' + esc(r.session) + '</a>',
-        started: etWithDow(r.first_seen),
-        started_from: start.initial_state || '—',
-        plant: start.plant || '—',
-        release: start.release || '—',
-        device: m.device || '—',
-        country: m.country || '—',
-        ref_kind: m.ref_kind || '—',
-        span_secs: spanSecsVal,
-        span: dur(spanSecsVal),
-        rows_raw: num(r.raw),
-        rows_est: num(r.est),
-        scrams: scramBy[r.session] || 0,
-        // Absent is not zero: no session_end row means the tab never closed cleanly.
-        ended: end ? dur(num(end.secs)) : '(no end row)',
-      };
-    });
-
-    // The one filter that could not reach the primary query (see the comment on the
-    // `scrams` query above — it is a per-session AGGREGATE over rows the WHERE clause
-    // has already narrowed, not a value one row carries, so it cannot become a WHERE
-    // fragment the way device/country/referrer can). Applied to whatever `counts`
-    // already fetched — see the truncation note for what that means when the window
-    // holds more than 100 sessions.
-    if (scram !== 'all') {
-      rows = rows.filter((r) => (scram === 'yes' ? r.scrams > 0 : r.scrams === 0));
-    }
-
-    // DURATION SORT is JS-side re-ordering of whatever `counts` fetched — see the big
-    // comment above `SORTS`. The two `start_*` sorts need no re-sort here: the SQL
-    // `ORDER BY first_seen ${fetchDir}` already put them in the right order, and
-    // filtering by scram above only removes rows, never reorders the survivors.
-    longest = rows.reduce((m, r) => Math.max(m, r.span_secs), 0);   // measured, never a literal (review 2026-12-15)
-    if (sort === 'dur_desc') rows = rows.slice().sort((a, b) => b.span_secs - a.span_secs);
-    else if (sort === 'dur_asc') rows = rows.slice().sort((a, b) => a.span_secs - b.span_secs);
-
-    // `link` is pre-built HTML, so it must bypass table()'s escaping — the session id
-    // inside it is escaped above.
-    //
-    // CARDS, not a nine-column table (owner request, 2026-08-12). Nine columns was the worst
-    // offender for the stretch problem: on a wide monitor the session id sat at the far left
-    // and "Since reset" at the far right with a screen of whitespace between them, and the
-    // page still showed only a handful of sessions. Stacked in a card the same nine facts
-    // occupy ~320 px and a wide screen shows four sessions abreast instead of one.
-    // `link` is pre-built HTML with the session id already escaped, so it goes in as
-    // `titleHtml`; every other field is escaped by cards().
-    body = cards(rows.map((r) => ({
-      titleHtml: r.link + '<span class="muted">' + esc(r.span) + '</span>',
-      meta: [
-        { k: 'First seen', v: r.started, mono: true },
-        { k: 'Started from', v: r.started_from },
-        { k: 'Plant', v: r.plant, mono: true },
-        { k: 'Release', v: r.release, mono: true },
-        { k: 'Device', v: r.device, mono: true },
-        { k: 'Country', v: r.country, mono: true },
-        { k: 'Referrer', v: r.ref_kind, mono: true },
-        { k: 'Scrammed', v: r.scrams > 0 ? ('yes (' + r.scrams + ')') : 'no' },
-        { k: 'Rows', v: r.rows_raw + ' raw / ' + r.rows_est + ' est', mono: true },
-        { k: 'Since reset', v: r.ended },
-      ],
-    })));
-  } catch (e) {
-    body = errBlock(e.message);
-  }
-
-  // THE TRUNCATION NOTE, sort-aware (#797.4) — "the most recent 100" and "the longest
-  // 100" are different sets the moment a window holds more than 100 sessions, so the
-  // note has to say which 100 it is actually looking at, not repeat one fixed sentence
-  // regardless of sort. `fetchDir` is what the SQL actually used; `sort` distinguishes
-  // "duration re-ordered within that fetch" from "start-time order, which the fetch IS".
-  const capNote = truncated
-    ? (fetchDir === 'ASC'
-        ? '<p class="warn">Showing the OLDEST 100 sessions in the window'
-          + (filterActive ? ' matching this filter' : '') + ' — the window holds more '
-          + '(newer ones); switch to <b>Newest first</b> or narrow the day range to see them.</p>'
-        : (sort === 'dur_desc' || sort === 'dur_asc'
-            ? '<p class="warn">Showing the most recent 100 sessions in the window'
-              + (filterActive ? ' matching this filter' : '') + ', sorted by duration '
-              + '<b>within that set</b> — a longer session further back in the window '
-              + 'would not appear here. Narrow the day range to search deeper.</p>'
-            : '<p class="warn">Showing the most recent 100 sessions'
-              + (filterActive ? ' matching this filter' : '') + ' — the window holds '
-              + 'more; narrow the day range to see the rest.</p>'))
-    : '';
-
-  return html(head
-    + '<h1>Sessions <span class="muted">— ' + esc(range.label) + '</span></h1>'
-    + rangeBar('sessions', range, today, { sort: sort === 'start_desc' ? null : sort,
-        device: device === 'all' ? null : device, ref: refKind === 'all' ? null : refKind,
-        country: country === 'all' ? null : country, scram: scram === 'all' ? null : scram })
-    + '<p class="muted">Simulator sessions only: bots and site-page-only visits are left out.</p>'
-    + botNote(bots, esc)
-    + sortBar + filterForm
-    + (filterErr ? '<p class="err">The filtered query failed — most likely no session in '
-      + 'this window matches this combination: <span class="mono">' + esc(filterErr)
-      + '</span></p>' : '')
-    + capNote
-    + caveats('Source: <b>Cloudflare Analytics Engine</b>, sampled; session counts are a floor; 3-month retention. Times are Eastern.',
-      '<p class="muted">A session is a browser TAB, not a sitting: the id lives in '
-    + 'sessionStorage, so a tab left open spans hours' + (longest >= 3600 ? ' — the longest here is '
-      + esc(dur(longest)) + ', and nobody plays that long without a break' : '') + '. <b>Lasted ≥</b> is a FLOOR, the better of two lower '
-    + 'bounds (the span of write times, and the client\'s own clock at its last event); '
-    + 'it is time the tab was <i>open</i>, never time spent playing. <b>Since reset</b> '
-    + 'is the client\'s own figure at <span class="mono">session_end</span> — measured '
-    + 'from the last plant reset rather than from the start of the session, and absent '
-    + 'entirely when a tab did not close cleanly. <b>Rows</b> is what was stored, '
-    + '<b>Est</b> what was sampled away — where they differ, presses are missing. '
-    + 'Times are <b>Eastern</b>.</p>')
-    + body + '</body></html>');
+/* ------------------------------------------------------------------------------ words */
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+const plural = (n, one, many) => n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many || one + 's');
+const sub = (s) => '<p class="sub">' + s + '</p>';
+/* "Dec 18, 3:40 PM", Eastern. */
+export function whenText(ts, today) {
+  const e = et(ts), h = Number(e.slice(11, 13));
+  return shortDate(e.slice(0, 10), today) + ', ' + ((h % 12) || 12) + e.slice(13, 16) + (h < 12 ? ' AM' : ' PM');
+}
+const scenarioName = (id) => (own(GUIDED_STARTS, id) ? GUIDED_STARTS[id].title : id);
+const lessonName = (id) => (own(LESSONS, id) ? LESSONS[id] : id);
+const failureName = (id) => (own(FAILURE_NAMES, id) ? FAILURE_NAMES[id] : id.replace(/_/g, ' '));
+const short = (r) => String(r || '').replace(/^Alpha /, '');
+const DEVICES = { mobile: 'Phone', tablet: 'Tablet', desktop: 'Computer', unknown: 'Unknown device' };
+const CAME = { direct: 'No link recorded', internal: 'From a page of this site', external: 'From another website', unknown: 'Not reported' };
+let regions = null;
+function countryName(c) {
+  if (!c) return 'Country unknown';
+  if (c === 'T1') return 'Tor network';
+  try { regions = regions || new Intl.DisplayNames(['en'], { type: 'region' }); return regions.of(c) || c; } catch (e) { return c; }
 }
 
+/* ------------------------------------------------------------------------------ the list */
+const CAP = 20000, PAGE = 50;
+const SORTS = { start_desc: 'Newest first', start_asc: 'Oldest first', dur_desc: 'Longest first', dur_asc: 'Shortest first' };
+const DID = { walkthrough: 'Started a walkthrough', scenario: 'Started a scenario', lesson: 'Started a lesson', free: 'Free play only', none: 'No press recorded' };
+
+/* What kind of visit it was, from its own counts. A visit can be in more than one of the first three. */
+export function kindsOf(v) {
+  const k = [];
+  if (v.w) k.push('walkthrough');
+  if (v.g) k.push('scenario');
+  if (v.m) k.push('lesson');
+  return k.length ? k : [v.c ? 'free' : 'none'];
+}
+
+/* Every visit of the range once. The strings are in the GROUP BY because this SQL has no any(); a visit
+ * whose version or country changed comes back as two rows and is put together here.
+ *
+ * ITS LENGTH IS A FLOOR, and the larger of two independent floors. The write span misses everything inside
+ * one batch; the client's last stamp (double6, t_session, which survives a reload, unlike double5) misses
+ * what a lost row carried. Neither can overstate how long the tab was open; neither is time spent playing. */
+export async function readVisits(t, where) {
+  const rows = await sql(t, `SELECT blob4 AS session, blob3 AS release, blob13 AS device, blob11 AS country, blob10 AS ref,
+      min(timestamp) AS first_seen, max(timestamp) AS last_seen, max(double6) AS t_last,
+      sum(if(blob1 = 'walkthrough_start', 1, 0)) AS w, sum(if(blob1 = 'guided_start', 1, 0)) AS g, sum(if(blob1 = 'mission_start', 1, 0)) AS m,
+      sum(if(blob1 = 'command', 1, 0)) AS c, sum(if(blob1 = 'milestone' AND blob5 = 'scram', 1, 0)) AS trip
+    FROM ${DATASET} WHERE ${where} AND timestamp >= ${COLUMNS_SINCE} GROUP BY session, release, device, country, ref ORDER BY first_seen DESC LIMIT ${CAP}`);
+  const by = new Map();
+  rows.forEach((r) => {
+    const s = String(r.session), v = by.get(s);
+    const n = { session: s, release: String(r.release || ''), device: String(r.device || 'unknown'), country: String(r.country || ''), ref: String(r.ref || 'unknown'),
+      first_seen: String(r.first_seen), last_seen: String(r.last_seen), t: num(r.t_last), w: num(r.w), g: num(r.g), m: num(r.m), c: num(r.c), trip: num(r.trip) };
+    if (!v) { by.set(s, n); return; }
+    ['w', 'g', 'm', 'c', 'trip'].forEach((k) => { v[k] += n[k]; });
+    v.t = Math.max(v.t, n.t);
+    if (n.last_seen > v.last_seen) v.last_seen = n.last_seen;
+    if (n.first_seen < v.first_seen) ['first_seen', 'release', 'device', 'country', 'ref'].forEach((k) => { v[k] = n[k]; });
+  });
+  const list = [...by.values()];
+  list.forEach((v) => { v.secs = Math.max(spanSecs(v.first_seen, v.last_seen), v.t); v.kinds = kindsOf(v); v.day = etDay(Date.parse(v.first_seen.replace(' ', 'T') + 'Z')); });
+  return { list, capped: rows.length >= CAP };
+}
+
+/* The filters, off the address. The countries and versions offered are those of the range. */
+export function readFilters(url) {
+  const q = (k) => String(url.searchParams.get(k) || '').trim();
+  const pick = (k, set) => (own(set, q(k)) ? q(k) : '');
+  const country = q('country').toUpperCase();
+  return { sort: pick('sort', SORTS) || 'start_desc', did: pick('did', DID), device: pick('device', DEVICES), ref: pick('ref', CAME),
+    country: country === 'UNKNOWN' || /^[A-Z][A-Z0-9]$/.test(country) ? country : '', scram: /^(yes|no)$/.test(q('scram')) ? q('scram') : '',
+    v: /^[\w.-]{1,24}$/.test(q('v')) ? q('v') : '' };
+}
+export function applyFilters(list, f) {
+  const out = list.filter((v) => (!f.did || v.kinds.indexOf(f.did) >= 0) && (!f.device || v.device === f.device) && (!f.ref || v.ref === f.ref)
+    && (!f.country || (v.country || 'UNKNOWN') === f.country) && (!f.scram || (f.scram === 'yes') === (v.trip > 0)) && (!f.v || short(v.release) === f.v));
+  const by = { start_desc: (a, b) => (a.first_seen < b.first_seen ? 1 : -1), start_asc: (a, b) => (a.first_seen < b.first_seen ? -1 : 1),
+    dur_desc: (a, b) => b.secs - a.secs, dur_asc: (a, b) => a.secs - b.secs };
+  return out.sort(by[f.sort]);
+}
+
+/* The details of the visits on the page: one row per visit, event and key. The ids come out of our own
+ * query and are checked for shape again, because this SQL has no parameter binding. */
+const ID = /^[a-z0-9]{1,16}-[a-z0-9]{1,16}$/i;
+async function readDid(t, where, ids) {
+  const ok = ids.filter((s) => ID.test(s));
+  if (!ok.length) return new Map();
+  const rows = await sql(t, `SELECT blob4 AS session, blob1 AS event, blob5 AS key, count() AS raw, min(double6) AS t0, max(double6) AS t1,
+      min(timestamp) AS a, max(timestamp) AS b, max(double10) AS steps
+    FROM ${DATASET} WHERE ${where} AND timestamp >= ${COLUMNS_SINCE} AND blob4 IN (${ok.map((s) => "'" + s + "'").join(', ')})
+    GROUP BY session, event, key LIMIT ${CAP}`);
+  const by = new Map();
+  rows.forEach((r) => { const s = String(r.session); if (!by.has(s)) by.set(s, []); by.get(s).push({ ...r, key: String(r.key || '') }); });
+  return by;
+}
+
+/* What a visit did, in plain words. rows: [{ event, key, raw, a, b, t0, t1, steps }], one per event and key.
+ * -> { did: [text], pressed, end: text, damaged }. A step is "got past" when it, or a later one, was checked
+ * off: a single check-off can be lost to sampling, the furthest one seen is still a floor. */
+export function tell(rows) {
+  const at = (r) => [String(r.a), num(r.t0)], before = (x, y) => (x[0] === y[0] ? x[1] - y[1] : x[0] < y[0] ? -1 : 1);
+  const of = (ev) => rows.filter((r) => r.event === ev), last = (r) => [String(r.b), num(r.t1)];
+  const parts = [];
+  /* A lesson's side branches (help, a wrong answer, an early trip) stand among or after its parts, so they are not how far it got. */
+  const side = (id, i) => /^ox_|_help|_wrong/.test((own(OPENER_BEATS, id) ? OPENER_BEATS[id] : [])[i] || '');
+  const far = (ev, id) => of(ev).filter((r) => r.key.split(':')[0] === id && !(ev === 'opener_beat' && side(id, num(r.key.split(':')[1])))).reduce((m, r) => Math.max(m, num(r.key.split(':')[1]) + 1), 0);
+  const has = (ev, key) => rows.some((r) => r.event === ev && r.key === key);
+  of('walkthrough_start').forEach((r) => {
+    const n = far('walkthrough_step', r.key), all = num(r.steps), whole = has('walkthrough_end', r.key + ':complete');
+    parts.push({ at: at(r), text: 'Walkthrough “' + walkthroughName(r.key) + '”: ' + (whole ? 'finished it' + (all > 0 ? ', all ' + all + ' steps' : '')
+      : n ? 'got past step ' + n + (all > 0 ? ' of ' + all : '') : 'did not get past step 1' + (all > 0 ? ' of ' + all : '')) });
+  });
+  of('guided_start').forEach((r) => {
+    const n = far('guided_row', r.key), all = num(r.steps);
+    parts.push({ at: at(r), text: 'Scenario “' + scenarioName(r.key) + '”: ' + (has('guided_complete', r.key) ? 'finished it' : n ? 'reached row ' + n + (all > 0 ? ' of ' + all : '') : 'no row checked') });
+  });
+  of('mission_start').forEach((r) => {
+    const n = far('opener_beat', r.key);
+    parts.push({ at: at(r), text: 'Lesson “' + lessonName(r.key) + '”: ' + (has('mission_complete', r.key) ? 'finished it' : n ? 'reached part ' + n : 'did not finish it') });
+  });
+  const f = of('failure_inject');
+  if (f.length) parts.push({ at: at(f.slice().sort((x, y) => before(at(x), at(y)))[0]), text: 'Injected ' + f.slice(0, 2).map((r) => failureName(r.key.split(':')[0])).join(' and ') + (f.length > 2 ? ' and ' + plural(f.length - 2, 'more', 'more') : '') });
+  parts.sort((x, y) => before(x.at, y.at));
+  /* The speed bar, the hand-back of a held rod button and the housekeeping of a walkthrough are not "what they pressed". */
+  const presses = of('command').filter((r) => NOT_PLANT.indexOf(r.key) < 0), n = presses.reduce((a, r) => a + num(r.raw), 0);
+  const most = presses.slice().sort((x, y) => num(y.raw) - num(x.raw)).slice(0, 3).map((r) => controlName(r.key));
+  const pressed = n ? plural(n, 'press', 'presses') + ', most on: ' + most.join('; ') : '';
+  const did = parts.map((x) => x.text);
+  if (!did.length) did.push(n ? 'Free play' : of('command').length ? 'Free play, changed nothing on the plant' : 'No press recorded');
+  /* session_end is sent when the page goes away, a reload included, so it is the end only when nothing came after it. */
+  const lastOf = (list) => list.reduce((a, r) => (!a || before(last(a), last(r)) < 0 ? r : a), null);
+  const end = lastOf(of('session_end')), any = lastOf(rows.filter((r) => r.event !== 'session_end')), press = lastOf(presses);
+  const closed = end && (!any || String(end.b) >= String(any.b));
+  const how = closed ? 'Closed or left the page' : 'Not recorded';
+  return { did, pressed, damaged: has('milestone', 'core_damage'), tripped: has('milestone', 'scram'), end: how + (press ? '. Last control: ' + controlName(press.key) : ''), closed: !!closed };
+}
+const NOT_PLANT = ['set_speed', 'rod_stop', 'start_checklist', 'stop_checklist', 'checklist_check', 'instructor_continue', 'instructor_interact', 'begin_start_script',
+  'stop_scenario', 'rewind', 'rewind_to_step', 'acknowledge_alarm', 'acknowledge_all_alarms', 'set_attention_stops', 'inject_failure', 'clear_failure', 'plot_1m_point', 'plot_1m_clear'];
+
+const STYLE = `<style>
+  .vs { max-width:1680px; margin:0 auto; font-size:15px; } .vs h1 { font-size:22px; } .vs h2 { font-size:16px; color:#d7e0e8; text-transform:none; margin:0 0 8px; }
+  .vs .sub { color:#8fa2b3; font-size:13px; } .vs p { margin:6px 0; }
+  .vs .box, .vc { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:12px 14px; min-width:0; overflow-wrap:anywhere; }
+  .vt { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr)); gap:10px; margin:10px 0; align-items:start; }
+  .vl { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr)); gap:10px; margin:10px 0; }
+  a.vc { display:block; color:inherit; text-decoration:none; } a.vc:hover, a.vc:focus-visible { border-color:#3987e5; }
+  .vc .h { display:flex; justify-content:space-between; gap:10px; font-size:16px; } .vc .h b { color:#7cc4e8; } .vc .h span { white-space:nowrap; }
+  .vc p { margin:5px 0 0; } .chip { display:inline-block; border:1px solid #3a4757; border-radius:12px; padding:2px 10px; margin:2px 4px 2px 0; font-size:13px; color:#d7e0e8; }
+  .chip.bad { border-color:#fbb315; color:#fbb315; }
+  .ff { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:end; } .ff label { display:block; font-size:13px; color:#8fa2b3; } .ff select { display:block; margin-top:3px; font-size:16px; max-width:100%; }
+  .tl { list-style:none; margin:10px 0; padding:0; } .tl li { display:grid; grid-template-columns:62px 1fr; gap:14px; }
+  .tl time { text-align:right; color:#8fa2b3; font-variant-numeric:tabular-nums; padding:6px 0; }
+  .tl div { border-left:2px solid #26374a; padding:6px 0 6px 16px; position:relative; min-width:0; overflow-wrap:anywhere; }
+  .tl div::before { content:""; position:absolute; left:-6px; top:12px; width:10px; height:10px; border-radius:50%; background:#3987e5; }
+  .tl .q div { color:#8fa2b3; font-size:13px; } .tl .q div::before { display:none; } .tl .q div { border-left-style:dashed; }
+  .tl .p div::before { background:#111823; border:2px solid #3987e5; width:6px; height:6px; } .tl .bad div::before { background:#fbb315; }
+  .raw { overflow-x:auto; } .kd summary { cursor:pointer; font-size:16px; font-weight:600; } .kd[open] summary { margin-bottom:8px; }
+</style>`;
+const shell = (title, menu, body, status) => html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + CHART_CSS + STYLE
+  + '<title>' + title + ' — Reactor Dynamics</title></head><body>' + menu + '<div class="vs">' + body + '</div>' + CHART_JS + '</body></html>', status);
+
+export async function sessionList(env, url) {
+  const t = env.CF_ANALYTICS_TOKEN, today = etDay(Date.now()), range = readRange(url, today), f = readFilters(url);
+  const page = (body) => shell('Visits one by one', nav('sessions', range), '<h1>Visits one by one</h1>' + body);
+  if (!t) return page('<p class="warn">The visits cannot be read: no <span class="mono">CF_ANALYTICS_TOKEN</span> secret is set.</p>');
+
+  /* `blob2 <> 'dev'` throughout this file (OWNER RULING, 2026-09-20): these pages claim to show what players
+   * do, and the dev channel is a local checkout, i.e. an agent's headless run, never a real visitor. */
+  const since = windowClause(range.from, range.to);
+  const botRead = await attempt(() => botFilter(t, since)), bots = botRead.v || { where: '', err: botRead.err };
+  const where = `blob2 <> 'dev' AND ${since}${SIM_ROWS}${bots.where}`;
+  const all = await attempt(() => readVisits(t, where));
+
+  /* EVERY LINK AND EVERY FORM FIELD IS BUILT FROM THIS, so no click drops a choice it did not change. */
+  const keep = { sort: f.sort === 'start_desc' ? '' : f.sort, did: f.did, device: f.device, ref: f.ref, country: f.country, scram: f.scram, v: f.v };
+  const link = (view, change) => {
+    const p = new URLSearchParams([['view', view]].concat(rangeParams(range)));
+    Object.entries({ ...keep, ...change }).forEach(([k, v]) => { if (v) p.set(k, String(v)); });
+    return esc('?' + p.toString());
+  };
+  const bar = rangeBar('sessions', range, today, keep) + keptNote(range, today) + botNote(bots, esc);
+  if (all.err) return page(bar + failed('The visits', all));
+
+  const list = applyFilters(all.v.list, f), pages = Math.max(1, Math.ceil(list.length / PAGE));
+  const at = Math.min(pages, Math.max(1, Math.floor(num(url.searchParams.get('page'))) || 1)), shown = list.slice((at - 1) * PAGE, at * PAGE);
+  const det = await attempt(() => readDid(t, where, shown.map((v) => v.session)));
+
+  const names = { sort: (v) => SORTS[v], did: (v) => DID[v], device: (v) => DEVICES[v], ref: (v) => CAME[v], country: (v) => countryName(v === 'UNKNOWN' ? '' : v),
+    scram: (v) => (v === 'yes' ? 'The reactor tripped' : 'No reactor trip'), v: (v) => 'Version ' + v };
+  const active = Object.keys(keep).filter((k) => keep[k]);
+  const chips = active.length ? '<p>Showing only: ' + active.map((k) => '<a class="chip" href="' + link('sessions', { [k]: '' }) + '" aria-label="Remove: ' + esc(names[k](keep[k])) + '">' + esc(names[k](keep[k])) + ' ✕</a>').join('')
+    + ' <a href="' + link('sessions', { sort: '', did: '', device: '', ref: '', country: '', scram: '', v: '' }) + '">Clear all</a></p>' : '';
+  const tally = (key) => { const m = new Map(); all.v.list.forEach((v) => { const k = key(v); m.set(k, (m.get(k) || 0) + 1); }); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  const select = (name, label, opts, any) => {
+    const cur = f[name] || '', o = opts.some((x) => x[0] === cur) || !cur ? opts : [[cur, names[name](cur)]].concat(opts);
+    return '<label>' + label + '<select name="' + name + '">' + (any ? '<option value="">' + any + '</option>' : '')
+      + o.map(([v, text]) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select></label>';
+  };
+  const form = '<details class="fold"><summary>Filter and sort</summary><form class="ff" method="get" action="/dashboard"><input type="hidden" name="view" value="sessions">' + rangeFields(range)
+    + select('sort', 'Order', Object.entries(SORTS)) + select('did', 'What they did', Object.entries(DID), 'Anything')
+    + select('country', 'Country', tally((v) => v.country).map(([c, n]) => [c || 'UNKNOWN', countryName(c) + ' (' + n + ')']), 'All')
+    + select('device', 'Device', Object.entries(DEVICES), 'All') + select('ref', 'How they came', Object.entries(CAME), 'Any way')
+    + select('scram', 'Reactor trip', [['yes', 'Yes'], ['no', 'No']], 'Either') + select('v', 'Version', tally((v) => short(v.release)).filter((x) => x[0]).map(([v, n]) => [v, v + ' (' + n + ')']), 'All')
+    + '<button type="submit">Show</button></form></details>';
+
+  const perDay = new Map(), seen = new Set(all.v.list.map((v) => v.day));
+  list.forEach((v) => perDay.set(v.day, (perDay.get(v.day) || 0) + 1));
+  /* A day with no visit at all is a day without data, not a zero; a day whose visits the filter left out is a zero. */
+  const days = dayRange(range.from, range.to).map((day) => ({ day, partial: day === today, v: [seen.has(day) ? perDay.get(day) || 0 : null] }));
+  const kinds = Object.keys(DID).map((k) => ({ name: DID[k], n: list.filter((v) => v.kinds.indexOf(k) >= 0).length }));
+
+  const card = (v) => {
+    const d = det.v ? tell(det.v.get(v.session) || []) : null;
+    const line = d ? d.did.slice(0, 3).map((x) => '<p>' + esc(x) + '</p>').join('') + (d.did.length > 3 ? '<p>and ' + (d.did.length - 3) + ' more</p>' : '') + (d.pressed ? sub(esc(d.pressed)) : '')
+      : '<p>' + esc(v.kinds.map((k) => DID[k]).join(', ')) + '</p>';
+    return '<a class="vc" href="' + link('session', { sid: v.session, page: at > 1 ? at : '' }) + '"><div class="h"><b>' + esc(whenText(v.first_seen, today)) + '</b><span>' + (v.secs ? esc(dur(v.secs)) : 'no length') + '</span></div>'
+      + sub(esc(countryName(v.country) + ' · ' + (DEVICES[v.device] || v.device) + (v.release ? ' · ' + short(v.release) : ''))) + line
+      + (v.trip || (d && d.damaged) ? '<p>' + (v.trip ? '<span class="chip bad">Reactor tripped</span>' : '') + (d && d.damaged ? '<span class="chip bad">Core damaged</span>' : '') + '</p>' : '')
+      + (d ? sub('How it ended: ' + esc(d.end) + '.') : '') + '</a>';
+  };
+  const turn = pages < 2 ? '' : '<p>' + (at > 1 ? '<a class="pbtn" href="' + link('sessions', { page: at > 2 ? at - 1 : '' }) + '">← Before</a> ' : '')
+    + 'Page ' + at + ' of ' + pages + (at < pages ? ' <a class="pbtn" href="' + link('sessions', { page: at + 1 }) + '">Next →</a>' : '') + '</p>';
+  const longest = list.reduce((m, v) => Math.max(m, v.secs), 0);
+
+  return page(bar + chips + form
+    + (all.v.capped ? '<p class="warn">Too many visits to read at once: the oldest are missing. Pick a shorter range.</p>' : '')
+    + (list.length ? '<div class="vt"><div class="box"><h2>Visits per day</h2>' + trend(days, ['Visits'], { dayText: (d) => shortDate(d, today), label: 'Visits per day' }) + '</div>'
+      + '<details class="box kd" open><summary>What they did</summary>' + rankBars(kinds.map((k) => ({ ...k, note: k.n.toLocaleString('en-US') + ' (' + Math.round((100 * k.n) / list.length) + ' %)' })), { max: list.length })
+      + sub('A visit that did two of the first three is in both.') + '</details></div><script>if(innerWidth<=720)document.querySelector(".kd").open=false</script>' : '')
+    + (det.err ? failed('What each visit did', det) : '')
+    + '<p><b>' + (list.length ? plural(list.length, 'visit') : 'No visits') + '</b> in ' + esc(range.label) + (active.some((k) => k !== 'sort') ? ' with these filters' : '')
+    + (pages > 1 ? '. Shown here: ' + ((at - 1) * PAGE + 1) + ' to ' + Math.min(list.length, at * PAGE) : '') + '. Times are <b>Eastern</b>. Tap a visit to see what happened in it.</p>'
+    + '<div class="vl">' + shown.map(card).join('') + '</div>' + turn
+    + fold('How to read these', sub('A visit is one browser tab, not a person and not a sitting: a tab left open spans hours'
+      + (longest >= 3600 ? '. The longest here is ' + esc(dur(longest)) : '') + '. The length is from the first event to the last one, so it is a low count, and it is time the tab was open, not time spent playing. '
+      + '“No length” means that everything arrived at once.')
+      + sub('The data store drops a small share of the rows, so a press or a step can be missing: “no press recorded” is not proof that nothing was pressed. Quick repeats of one control count as one press. '
+      + '“How it ended: not recorded” means that the browser did not report the page closing, which is common on phones.')
+      + sub('Only the simulator is here. Bots, test builds and visits that only saw the website are left out. The rows are kept for three months.')));
+}
+
+/* ------------------------------------------------------------------------------ one visit */
+const GAP_S = 120;      // a silence longer than this is drawn
+const RUN_S = 60;       // presses closer together than this are one entry
+
+/* One event in plain words, or '' for one that is not worth a line. A press is grouped by story(). */
+function sayEvent(r) {
+  const p = String(r.key || '').split(':'), n = num(p[1]) + 1, q = (s) => '“' + s + '”';
+  switch (r.event) {
+    case 'session_start': return 'Started: ' + (own(GUIDED_STARTS, r.key) ? 'scenario ' + q(scenarioName(r.key)) : startName(r.key));
+    case 'session_end': return 'Closed, reloaded or left the page' + (r.key && r.key !== 'none' ? ', last on the ' + panelName(r.key) + ' tab' : '');
+    case 'panel_open': return 'Opened the ' + panelName(r.key) + ' tab';
+    case 'milestone': return r.key === 'scram' ? 'The reactor tripped' : r.key === 'core_damage' ? 'The core was damaged' : r.key === 'on_grid' ? 'Connected the generator to the grid' : r.key;
+    case 'plant_mode': return 'The plant went into ' + modeName(num(r.mode));
+    case 'walkthrough_start': return 'Started the walkthrough ' + q(walkthroughName(r.key));
+    case 'walkthrough_step': return walkthroughName(p[0]) + ': step ' + n + ' checked off' + (num(r.secs) ? ' after ' + dur(num(r.secs)) : '');
+    case 'walkthrough_rewind': return walkthroughName(p[0]) + ': rewound from step ' + n;
+    case 'walkthrough_end': return walkthroughName(p[0]) + ': ' + ({ complete: 'finished', stopped: 'closed before the end', switched: 'left for another one', left: 'still open when they left' }[p[1]] || p[1] || 'ended');
+    case 'guided_start': return 'Started the scenario ' + q(scenarioName(r.key));
+    case 'guided_row': return 'Row ' + n + ' checked: ' + ((own(GUIDED_STARTS, p[0]) && GUIDED_STARTS[p[0]].rows[n - 1]) || scenarioName(p[0]));
+    case 'guided_complete': return 'Finished the scenario ' + q(scenarioName(r.key));
+    case 'mission_start': return 'Started the lesson ' + q(lessonName(r.key));
+    case 'mission_complete': return 'Finished the lesson ' + q(lessonName(r.key));
+    case 'mission_abandon': return 'Ended the lesson ' + q(lessonName(r.key)) + ' early';
+    case 'opener_beat': return 'Lesson: part ' + n;
+    case 'failure_inject': return 'Injected a failure: ' + failureName(p[0]);
+    case 'feedback_open': return 'Opened the feedback form';
+    case 'feedback_send': return p[1] === 'true' ? 'Sent feedback' : 'Tried to send feedback; it did not arrive';
+    case 'feedback_close': return p[0] === 'true' ? '' : 'Closed the feedback form without sending';
+    case 'feedback_nudge': return p[0] === 'shown' ? 'Was asked for feedback' : '';
+    case 'rating': return 'Rated ' + (p[1] === 'walkthrough' ? walkthroughName(p[0]) : p[0]) + ': ' + (p[2] === 'up' ? 'good' : p[2] === 'down' ? 'bad' : p[2] || '');
+    case 'panel_close': return '';
+    default: return String(r.event).replace(/_/g, ' ') + (r.key ? ': ' + r.key : '');
+  }
+}
+
+/* The visit as a list of entries: { at: seconds|null, cls, text }. rows: in time order.
+ * A DROP in t_page is a page reload: the stamp is relative to the page load while the visit's id survives
+ * one. It gets its own entry, rather than letting a clock that appears to run backwards read as noise. */
+export function story(rows) {
+  const out = [];
+  let run = null, prevPage = null, prevAt = null;
+  const flush = () => {
+    if (!run) return;
+    const n = [...run.by.values()].reduce((a, b) => a + b, 0), top = [...run.by.entries()].sort((a, b) => b[1] - a[1]);
+    out.push({ at: run.at, cls: 'p', text: 'Pressed ' + top.slice(0, 4).map(([k, c]) => controlName(k) + (c > 1 ? ' (' + c + ')' : '')).join(', ')
+      + (top.length > 4 ? ' and ' + plural(top.length - 4, 'other control') : '') + (n > 1 && top.length > 1 ? '. ' + plural(n, 'press', 'presses') : '')
+      + (run.no ? '. The plant refused ' + run.no : '') });
+    run = null;
+  };
+  rows.forEach((r) => {
+    const known = hasColumns(r), tp = num(r.t_page);
+    if (known && reported(r.t_page)) {
+      if (prevPage !== null && tp < prevPage) { flush(); out.push({ at: null, cls: 'q', text: 'The page was reloaded' }); }
+      prevPage = tp;
+    }
+    const at = known && reported(r.t_sess) ? num(r.t_sess) : null;
+    if (at !== null) {
+      if (prevAt !== null && at - prevAt >= GAP_S) { flush(); out.push({ at: null, cls: 'q', text: 'Nothing recorded for ' + dur(at - prevAt) }); }
+      prevAt = at;
+    }
+    if (r.event === 'command') {
+      if (r.key === 'rod_stop') return;            // the release of a held rod button, not a press
+      if (run && at !== null && run.last !== null && at - run.last > RUN_S) flush();
+      if (!run) run = { at, by: new Map(), no: 0 };
+      run.last = at;
+      run.by.set(r.key, (run.by.get(r.key) || 0) + 1);
+      if (known && num(r.blocked) === 1) run.no++;
+      return;
+    }
+    const text = sayEvent(r);
+    if (!text) return;
+    flush();
+    const prev = out[out.length - 1];
+    if (r.event === 'panel_open' && prev && prev.tabs) {      // going back and forth between tabs is one entry
+      const n = panelName(r.key);
+      if (prev.tabs.indexOf(n) < 0) prev.tabs.push(n);
+      prev.text = prev.tabs.length > 1 ? 'Opened the tabs ' + prev.tabs.join(', ') : prev.text;
+      return;
+    }
+    out.push({ at, tabs: r.event === 'panel_open' ? [panelName(r.key)] : null, cls: /^(scram|core_damage)$/.test(r.key) && r.event === 'milestone' ? 'bad' : '', text });
+  });
+  flush();
+  return out;
+}
+
+const ROWS = 2000;
 export async function sessionDetail(env, url, sid) {
-  const apiToken = env.CF_ANALYTICS_TOKEN;
-  const head = '<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Session ' + esc(sid) + '</title></head><body>' + nav('sessions', url);
-  const backHref = '?view=sessions';
+  const t = env.CF_ANALYTICS_TOKEN, today = etDay(Date.now());
+  const back = new URLSearchParams([...url.searchParams].filter(([k]) => ['days', 'from', 'to', 'sort', 'did', 'device', 'ref', 'country', 'scram', 'v', 'page'].indexOf(k) >= 0));
+  back.set('view', 'sessions');
+  const page = (body, status) => shell('One visit', nav('sessions', url), '<a class="backlink" href="' + esc('?' + back.toString()) + '">&larr; All visits</a>' + body, status);
+  if (!t) return page('<p class="warn">The visit cannot be read: no <span class="mono">CF_ANALYTICS_TOKEN</span> secret is set.</p>');
 
-  if (!apiToken) return html(head + '<p class="warn">No CF_ANALYTICS_TOKEN secret set.</p></body></html>');
+  // The id is interpolated into SQL, so it must be exactly the shape the client mints (telemetry.js).
+  // Anything else is rejected rather than escaped: there is no parameter binding on this API.
+  if (!ID.test(sid)) return page('<p class="err">bad session id</p>', 400);
 
-  // The id is interpolated into SQL, so it must be exactly the shape the Worker mints:
-  // <base36 ms>-<8 chars> (index.js handleBundle / telemetry.js). Anything else is
-  // rejected rather than escaped — there is no parameter binding on this API.
-  if (!/^[a-z0-9]{1,16}-[a-z0-9]{1,16}$/i.test(sid)) {
-    return html(head + '<p class="err">bad session id</p></body></html>', 400);
-  }
+  /* The batch write time is the OUTER sort (never wrong ACROSS batches) and the client stamps break the tie
+   * WITHIN one, t_session first, because it survives a reload.
+   *
+   * ORDER BY RESOLVES AGAINST THE SELECT PROJECTION, not against the table: `ORDER BY double6` is a 422 on the
+   * very query that selects `double6 AS t_sess`. Measured 2026-08-11. The columns of 2026-08-10 are named without
+   * asking first whether a row carries them: every row still kept is younger than they are. */
+  const read = await attempt(() => sql(t, `SELECT timestamp, blob1 AS event, blob5 AS key, double1 AS secs, double2 AS sim, double3 AS mode,
+      double5 AS t_page, double6 AS t_sess, double7 AS blocked, blob7 AS code, double10 AS steps, blob3 AS release, blob13 AS device,
+      blob11 AS country, blob10 AS ref, _sample_interval AS si
+    FROM ${DATASET} WHERE blob4 = '${sid}' AND blob2 <> 'dev' AND blob1 NOT IN ('page_view', 'cta_click')
+    ORDER BY timestamp ASC, t_sess ASC, t_page ASC LIMIT ${ROWS}`));
+  if (read.err) return page('<h1>One visit</h1>' + failed('This visit', read));
+  const rows = read.v;
+  if (!rows.length) return page('<h1>One visit</h1><p>Nothing is kept for this visit. Rows are deleted after three months.</p>');
 
-  let body;
-  try {
-    /* ANALYTICS ENGINE TYPES COLUMNS PER RESULT SET, and errors rather than nulling.
-     * If no row matching the WHERE clause carries double5..8, naming one is a 422 —
-     * "unable to find type of column: double6" — so a session made entirely of rows
-     * older than the columns cannot even mention them. Measured 2026-08-11.
-     *
-     * So: ask first whether this session has any row from after the columns existed,
-     * and only then select them. A try/catch fallback would work too, but it would
-     * swallow every OTHER 422 as well, and a malformed query would look like an old
-     * session for ever.
-     */
-    const probe = await sql(apiToken, `SELECT count() AS n FROM ${DATASET}
-        WHERE blob4 = '${sid}' AND blob2 <> 'dev' AND timestamp >= ${COLUMNS_SINCE}`);
-    const timed = num(probe[0] && probe[0].n) > 0;
+  const first = rows[0], secs = Math.max(spanSecs(first.timestamp, rows[rows.length - 1].timestamp), ...rows.map((r) => (hasColumns(r) ? num(r.t_sess) : 0)));
+  const by = new Map();
+  rows.forEach((r) => {
+    const k = r.event + '|' + r.key, o = by.get(k), ts = String(r.timestamp), s = num(r.t_sess);
+    if (!o) by.set(k, { event: r.event, key: String(r.key || ''), raw: 1, a: ts, b: ts, t0: s, t1: s, steps: num(r.steps) });
+    else { o.raw++; o.b = ts; o.t1 = Math.max(o.t1, s); o.steps = Math.max(o.steps, num(r.steps)); }
+  });
+  const d = tell([...by.values()]), list = story(rows);
+  const clock = (s) => (s === null ? '' : s >= 3600 ? Math.floor(s / 3600) + ':' + mmss(s % 3600).padStart(5, '0') : mmss(s));
 
-    /* The batch write time stays the OUTER sort — it is never wrong ACROSS batches —
-     * and the client stamps break the tie WITHIN one, which is the whole point of
-     * storing them. t_session first, because it survives a reload; t_page second.
-     *
-     * ORDER BY RESOLVES AGAINST THE SELECT PROJECTION, not against the table. It can
-     * only name something the SELECT list actually outputs — so `ORDER BY double6` is a
-     * 422 ("unable to find type of column") on the very same query whose SELECT reads
-     * `double6 AS t_sess`, because the projection is called t_sess. The same error
-     * appears for `ORDER BY timestamp` the moment timestamp is dropped from the SELECT
-     * list, which is what pinned the rule down. Both measured 2026-08-11 against rows
-     * that demonstrably carry the columns, so this is the resolver and not the
-     * sparse-result-set case above — which produces an identical message from a
-     * completely different cause.
-     */
-    const rows = await sql(apiToken, timed
-      ? `SELECT timestamp, blob1 AS event, blob5 AS key,
-             double1 AS secs, double2 AS sim, double3 AS mode,
-             double5 AS t_page, double6 AS t_sess, double7 AS blocked, blob7 AS code,
-             _sample_interval AS si
-        FROM ${DATASET} WHERE blob4 = '${sid}' AND blob2 <> 'dev'
-        ORDER BY timestamp ASC, t_sess ASC, t_page ASC LIMIT 500`
-      : `SELECT timestamp, blob1 AS event, blob5 AS key,
-             double1 AS secs, double2 AS sim, double3 AS mode, _sample_interval AS si
-        FROM ${DATASET} WHERE blob4 = '${sid}' AND blob2 <> 'dev'
-        ORDER BY timestamp ASC LIMIT 500`);
+  let prevPage = null, load = 1;
+  const trs = rows.map((r) => {
+    const known = hasColumns(r), tp = num(r.t_page);
+    let band = '';
+    if (known && reported(r.t_page)) {
+      if (prevPage !== null && tp < prevPage) { load++; band = '<tr><td class="muted" colspan="5">— page reload · load ' + load + ' —</td></tr>'; }
+      prevPage = tp;
+    }
+    // The session clock; the page clock, starred, for a client older than that release; a dash for neither, because "0:00" would be a claim.
+    const at = !known ? '—' : reported(r.t_sess) ? mmss(num(r.t_sess)) : reported(r.t_page) ? mmss(tp) + '*' : '—';
+    return band + '<tr><td class="mono">' + esc(at) + '</td><td class="mono muted">' + esc(etWithDow(r.timestamp)) + '</td><td class="mono">' + esc(r.event) + '</td><td>' + esc(detailOf(r)) + '</td>'
+      + '<td class="num muted">' + (num(r.si) > 1 ? '×' + num(r.si) : '') + '</td></tr>';
+  }).join('');
 
-    // A DROP in t_page is a page reload: the stamp is relative to page load while the
-    // session id lives in sessionStorage and survives one. Draw it, rather than let a
-    // clock that appears to run backwards read as noise.
-    let prevPage = null, load = 1;
-    const trs = rows.map((r) => {
-      const known = hasColumns(r);
-      const tp = num(r.t_page);
-      let band = '';
-      if (known && reported(r.t_page)) {
-        if (prevPage !== null && tp < prevPage) {
-          load++;
-          band = '<tr><td class="muted" colspan="5">— page reload · load ' + load + ' —</td></tr>';
-        }
-        prevPage = tp;
-      }
-      // Prefer the session-relative stamp; fall back to page-relative, which is what a
-      // client older than that release sends. Rows predating the columns entirely get
-      // an em dash — rendering their 0 as "0:00" would claim the whole session happened
-      // in its first second.
-      const at = !known ? '—'
-        : reported(r.t_sess) ? mmss(num(r.t_sess))
-        : reported(r.t_page) ? mmss(tp) + '*'
-        : '—';
-      return band + '<tr><td class="mono">' + esc(at) + '</td>'
-        + '<td class="mono muted">' + esc(etWithDow(r.timestamp)) + '</td>'
-        + '<td class="mono">' + esc(r.event) + '</td>'
-        + '<td>' + esc(detailOf(r)) + '</td>'
-        + '<td class="num muted">' + (num(r.si) > 1 ? '×' + num(r.si) : '') + '</td></tr>';
-    }).join('');
-
-    const counts = {};
-    rows.forEach((r) => { counts[r.event] = (counts[r.event] || 0) + 1; });
-    const tiles = '<div class="tiles">' + Object.keys(counts).sort().map((k) =>
-      '<div class="tile"><div class="v">' + counts[k] + '</div><div class="k">' + esc(k) + '</div></div>'
-    ).join('') + '</div>';
-
-    body = rows.length
-      ? tiles + '<table><tr><th>At</th><th>Written (ET)</th><th>Event</th><th>Detail</th>'
-        + '<th class="num">Weight</th></tr>' + trs + '</table>'
-      : '<p class="muted">(no rows — the session may have aged out of the 3-month retention)</p>';
-  } catch (e) {
-    body = errBlock(e.message);
-  }
-
-  return html(head
-    + '<a class="backlink" href="' + backHref + '">&larr; all sessions</a>'
-    + '<h1>Session <span class="mono">' + esc(sid) + '</span></h1>'
-    + '<p class="muted"><b>“At” is the press; “Written” is the batch flush.</b> Events are '
-    + 'batched client-side, so a whole batch shares one write time — the client stamp is '
-    + 'what orders them within it. A starred time is page-relative (a client older than '
-    + 'the session-relative stamp), and <b>—</b> means that client sent no time at all. '
-    + '<b>Weight</b> marks a row that stood for more than one event; the rest were '
-    + 'sampled away, so this is a sample of the session, not the whole of it.</p>'
-    + body + '</body></html>');
+  return page('<h1>' + esc(whenText(first.timestamp, today)) + (secs ? ' <span class="muted">for ' + esc(dur(secs)) + '</span>' : '') + '</h1>'
+    + '<p>' + esc([countryName(first.country), DEVICES[first.device] || 'Unknown device', first.release ? 'version ' + short(first.release) : '', (CAME[first.ref] || CAME.unknown).toLowerCase()].filter(Boolean).join(' · ')) + '</p>'
+    + '<div class="vt"><div class="box"><h2>What they did</h2>' + d.did.map((x) => '<p>' + esc(x) + '</p>').join('') + (d.pressed ? sub(esc(d.pressed)) : '')
+    + (d.tripped || d.damaged ? '<p>' + (d.tripped ? '<span class="chip bad">Reactor tripped</span>' : '') + (d.damaged ? '<span class="chip bad">Core damaged</span>' : '') + '</p>' : '')
+    + sub('How it ended: ' + esc(d.end) + '.') + '</div></div>'
+    + (rows.length >= ROWS ? '<p class="warn">Only the first ' + ROWS.toLocaleString('en-US') + ' events are shown; the end of this visit is missing.</p>' : '')
+    + '<div class="box"><h2>What happened</h2>' + sub('Minutes and seconds since the visit began.') + '<ol class="tl">'
+    + list.map((e) => '<li class="' + e.cls + '"><time>' + clock(e.at) + '</time><div>' + esc(e.text) + '</div></li>').join('') + '</ol></div>'
+    + fold('How to read this', sub('This is a sample of the visit, not the whole of it: the data store drops some rows, so a press can be missing. A silence means that nothing was recorded, for example while they read or let the plant run. '
+      + 'The length is time the tab was open. Presses less than a minute apart are one entry.'))
+    + fold('Every row (' + rows.length.toLocaleString('en-US') + ')', sub('“At” is when it happened; “Written” is when the batch was stored, Eastern, so a whole batch shares one time. A starred time counts from the last page load. '
+      + '“Weight” marks a row that stands for more than one event. Visit <span class="mono">' + esc(sid) + '</span>.')
+      + '<div class="raw"><table><tr><th>At</th><th>Written (ET)</th><th>Event</th><th>Detail</th><th class="num">Weight</th></tr>' + trs + '</table></div>'));
 }
