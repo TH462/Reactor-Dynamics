@@ -221,7 +221,7 @@ const FIRST = 6;       // reports shown before the fold; more would push the cha
 const REPORTS_CSS = `<style>
   .fbp { max-width:1500px; margin:0 auto; } .fbg { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start; }
   .fbx { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:12px 14px; min-width:0; overflow-wrap:anywhere; } .fbx h3 { margin:4px 0 8px; }
-  .fbx.slim svg.wide { display:none !important; } .fbx.slim svg.slim { display:block !important; max-width:620px; } .fbx th { overflow-wrap:normal; }
+  .fbx.slim svg.wide { display:none !important; } .fbx.slim svg.slim { display:block !important; max-width:620px; } .fbx th, .fbx td.num { overflow-wrap:normal; } .fbx td.num { white-space:nowrap; }
   .fbx table { display:block; overflow-x:auto; max-width:100%; }
   @media (max-width:1100px) { .fbg { grid-template-columns:1fr; } }
 </style>`;
