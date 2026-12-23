@@ -50,6 +50,16 @@ var CASES = [
   { id: 'trickle_40_rods_full_feed', rule: 'startup.power_too_high_early', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 1 }], after_slip: { when: g('SG_LEVEL', '>', 62), slip: [ROD(40)] }, follow_all: true, within_s: 900, idle_min: 1, good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 9)] },
   { id: 'rods_40_step_14', rule: 'startup.power_too_high_early', leg: 'pwr_startup', at: 14, slip: [ROD(40)], within_s: 60, ref: true, idle_min: 5, good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 9)] },
   { id: 'rods_25_step_15', rule: 'startup.power_too_high_early', leg: 'pwr_startup', at: 15, slip: [ROD(25)], within_s: 60, ref: true, idle_min: 5, good: [g('SG_LEVEL', '>', 34), g('POWER', '<', 9)] },
+  { rule: 'startup.feed_left_in_man', leg: 'pwr_startup', at: 13, row: 0, slip: [{ action: 'set_feed_pump_speed', pct: 10 }], within_s: 60, ref: true, watch: [g('SG_LEVEL', '<', 85)], good: [g('SG_LEVEL', '>', 34), g('SG_LEVEL', '<', 75)] },
+  { rule: 'startup.feed_not_in_auto', leg: 'pwr_startup', at: 14, slip: [{ action: 'set_feed_pump_speed', pct: 10 }], within_s: 60, watch: [g('SG_LEVEL', '<', 85)], good: [g('SG_LEVEL', '>', 34), g('SG_LEVEL', '<', 75)] },
+  { id: 'feed_isolated_step_14', rule: 'startup.feed_isolated', leg: 'pwr_startup', at: 14, slip: [{ action: 'set_feed_pump_speed', pct: 10 }], ignore: ['startup.feed_not_in_auto'], within_s: 90, ref: true, good: [g('SG_LEVEL', '>', 34), g('SG_LEVEL', '<', 75)] },
+  /* critic round 3, H2: nobody presses AUTO, main feed isolates near 90 %, and the player sees the message only when the level is down at 30 %. The routes player then types
+   * its own 13a number, which takes the feed out of AUTO again: that is what tripped the critic's run an hour later. It needs the later messages too. */
+  { rule: 'startup.feed_isolated', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 10 }], deaf_until: g('SG_LEVEL', '<', 30), within_s: 4000, idle_min: 30, bound_s: 14400, follow_on: true, good: [g('SG_LEVEL', '>', 55), g('SG_LEVEL', '<', 75), g('FEED_ISOLATED', '<', 1)] },
+  /* a high level trips the turbine too: LATCH, LOAD, and in step 17 both blocks again */
+  { rule: 'startup.turbine_tripped', leg: 'pwr_startup', at: 15, row: 1, slip: [{ action: 'set_feed_pump_speed', pct: 20 }], ignore: ['startup.feed_not_in_auto'], follow_all: true, within_s: 1200, ref: false, bound_s: 7200, good: [g('OUTPUT', '>', 7.5), g('SG_LEVEL', '<', 75)] },
+  { rule: 'startup.blocks_released', leg: 'pwr_startup', at: 17, slip: [{ action: 'set_feed_pump_speed', pct: 20 }], ignore: ['startup.feed_not_in_auto'], follow_all: true, within_s: 1500, bound_s: 7200, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  { rule: 'startup.letdown_isolated', leg: 'pwr_startup', at: 15, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
   { id: 'feed_late_step_12', rule: 'startup.feed_too_late', leg: 'pwr_startup', at: 12, row: 2, slip: [], within_s: 90, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34)] },
   { rule: 'startup.feed_not_enough', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 3 }], within_s: 600, ref: 'level_flat', idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 50)] },
   { rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 5 }, ROD(12, 'slow')], within_s: 60, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('POWER', '<', 5.2), g('SG_LEVEL', '>', 34)] },
@@ -76,6 +86,7 @@ var CASES = [
   /* a large overshoot shuts letdown by itself, and the level then climbs to the trip (critic round 2, M3) */
   { id: 'still_cooling_40_seed3', seed: 3, rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [ROD(-40)], within_s: 180, ref: true, idle_min: 10, watch: [g('PZR_LEVEL', '<', 60)], good: [g('TAVG', '>', 547), g('LETDOWN_SHUT', '<', 1)] },
   { id: 'still_cooling_60', rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [ROD(-60)], within_s: 180, ref: true, idle_min: 10, watch: [g('PZR_LEVEL', '<', 70)], good: [g('TAVG', '>', 547), g('LETDOWN_SHUT', '<', 1)] },
+  { id: 'rods_all_out', rule: 'lower.still_cooling', leg: 'pwr_lower_power', at: 5, row: 1, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 1000 }], within_s: 900, idle_min: 5, no_finish: 'after a Rewind the routes player does not type LOAD again', good: [g('TAVG', '>', 535), g('ROD_POSITION', '<', 600)] },
   { rule: 'cooldown.cooling_before_boron', leg: 'pwr_cooldown', at: 1, slip: [{ action: 'set_steam_dump_setpoint', mpa: 0.8274 }], within_s: 60, good: [g('DUMP_SETPOINT', '>', 1015), g('TAVG', '>', 535)] },
   { rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_heater', auto: true }], within_s: 120, good: [g('HEATER_ON', '<', 1)] },
   { id: 'after_a_scram', rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'scram' }, { action: 'set_heater', auto: true }], within_s: 120, scram_ok: true, no_finish: 'the routes player ends a leg at a trip', good: [g('HEATER_ON', '<', 1)] },
@@ -124,7 +135,16 @@ var CASES = [
   { id: 'vacuum_lost', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }], within_s: 1800, ref: true, gauge: 60, doubt: true, refused: 1, no_finish: 'the turbine cannot run without vacuum' },
   { id: 'mode4_low_boron', rule: null, leg: 'pwr_heatup', at: 1, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 891 }], before_listening: true, gauge: 15 }
 ];
+if (process.env.IR_EXTRA) CASES = CASES.concat(JSON.parse(process.env.IR_EXTRA));   // measurement cases, never the gate (use with --case)
 CASES.forEach(function (c) { c.id = c.id || c.rule; });
+/* the waiting player: at these presses ('<step>.<row>') this many plant-seconds and not 20 minutes, because the plant is moving and the card allows no long wait there.
+ * Each was tried first with 20 and then 3 plant-minutes (2026-12-23): the messages that came were right, and the plant tripped or lost its tanks. */
+var WAIT_S = 1200, WAIT_SHORT = {
+  pwr_heatup: [[/^8\./, 0, 'the plant is warming and HEATER AUTO is due at 330 degF (case heatup.heater_not_auto)']],
+  pwr_startup: [[/^(10\.done|11\.)/, 60, 'the reactor is critical and power is climbing'], [/^(12\.|13\.[12]$)/, 0, 'auxiliary feed cannot carry the power (case startup.feed_too_late), and at 13.2 AUTO is due (startup.feed_left_in_man)']],
+  pwr_raise_power: [[/^(3\.done|[4-9]\.)/, 60, 'the dilution is running: power climbs by itself, and the card asks for taps a plant-minute apart']],
+  pwr_lower_power: [[/^(1\.done|[2-5]\.)/, 180, 'the boration is running: the water cools by itself, and the card asks for a look once a plant-minute']],
+  pwr_cooldown: [[/^([6-9]\.|10\.|11\.[1-6]$)/, 0, 'the spray is on: PRIMARY PRESSURE falls toward the tanks, later toward boiling (cases dawdle_step_6, cooldown.spray_too_long)']] };
 var LEGS = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'];
 /* D: each breaks one rule (or the evaluator) and names the job that must then fail */
 var BREAKS = [
@@ -151,6 +171,11 @@ var BREAKS = [
   { id: 'no_early_power', job: 'trickle_40_rods_full_feed', why: 'nobody watches the power once the feed is on (L4)', f: function (R) { R('startup.power_too_high_early').when[0].v = 999; } },
   { id: 'no_level_limit', job: 'spray_off_level_100', why: 'spray is asked for with a full pressurizer (L5)', f: function (R) { R('cooldown.spray_off_step_8').when.pop(); } },
   { id: 'limit_too_low', job: 'spray_off_level_70', why: 'the level limit silences advice that still works', f: function (R) { R('cooldown.spray_off_step_8').when.slice(-1)[0].v = 60; } },
+  /* critic round 3 */
+  { id: 'slow_player', job: 'pwr_startup', wait: true, why: 'power 9.6 to 10 % in step 15 is called too high once the turbine has its load (H1)', f: function (R) { delete R('startup.power_too_high_early').row_unmet_at; } },
+  { id: 'no_restore', job: 'startup.feed_isolated', why: 'AUTO without RESTORE (H2)', f: function (R) { R('startup.feed_isolated').next[0].press.shift(); } },
+  { id: 'restore_and_type', job: 'startup.feed_isolated', why: 'RESTORE, then 100 gpm by hand: the level climbs to the isolation again', f: function (R) { R('startup.feed_isolated').next[0].press[1] = { action: 'set_feed_pump_speed', pct: 10 }; R('startup.feed_isolated').clear.pop(); R('startup.feed_left_in_man').when[0].v = 200; } },
+  { id: 'withdraw_at_627', job: 'rods_all_out', why: 'WITHDRAW is asked for with the rods all the way out', f: function (R) { var r = R('lower.still_cooling'); r.next.pop(); r.next[0].done = []; } },
   { id: 'type_11', job: 'hx_100_step_9', why: 'step 9 says 11 where the card says 7 (M2)', f: function (R) { R('cooldown.too_fast').next.shift(); R('cooldown.too_fast').next[0].steps = [9, 13]; } }
 ];
 
@@ -170,6 +195,7 @@ var SAYS = [
   [/Press TRIP BLOCKS, then BLOCK on the (SR|IR) HIGH FLUX row/i, function (m) { return { action: 'set_trip_block', trip_id: m[1].toLowerCase() + '_high', blocked: true }; }],
   [/tap (INSERT|WITHDRAW) (\d+) times/i, function (m) { return ROD((m[1] === 'INSERT' ? -1 : 1) * m[2]); }],
   [/Type (\d+) in the gpm box beside RESTORE on the SG FEED card and press Enter/, function (m) { return { action: 'set_feed_pump_speed', pct: m[1] / 10 }; }],
+  [/Press RESTORE on the SG FEED card/, { action: 'isolate_feedwater', active: false }], [/(?:, then AUTO|Press AUTO on the SG FEED card)/, { action: 'set_feed_coupled', active: true }],
   [/Press LATCH on the TURBINE-GENERATOR card once/, { action: 'latch_turbine' }], [/Type (\d+) in LOAD on the turbine card and press Enter/, function (m) { return { action: 'set_load_target', mwe: +m[1] }; }],
   [/Type (\d+) in RATE on the turbine card and press Enter/, function (m) { return { action: 'set_load_rate', mwe_per_min: +m[1] }; }],
   [/Press OPEN on the LETDOWN card/, { action: 'set_letdown', open: true }], [/When AUTO on the STEAM DUMP card turns yellow, press AUTO/, { action: 'set_steam_dump', mode: 'auto' }],
@@ -194,7 +220,7 @@ function sayVsPress(n) {
 /* ============================ the tap: runs INSIDE run_walkthrough_routes' tick ============================ */
 if (process.env.WR_TAP === __filename && require.main !== module) {
   var CASE = CASES.filter(function (c) { return c.id === process.env.IR_CASE; })[0] || null;
-  var rep = { said: [], spoke_s: null, cleared_min: null, back: 0, doubts: [], good: null, orders: 0, followed: [], stuck: null, tripped: false, before: null, end: null };
+  var rep = { waits: [], skipped: [], waited_min: 0, said: [], spoke_s: null, cleared_min: null, back: 0, doubts: [], good: null, orders: 0, followed: [], stuck: null, tripped: false, before: null, end: null };
   var E, RULES, st, slipped = false, busy = false, lastOut = null, refused = {};
   var boot = function () {
     require(path.join(ROOT, 'layers', 'instructor_rules.js')); require(path.join(ROOT, 'scenarios', 'pwr_instructor_rules.js'));
@@ -209,20 +235,41 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
     var c = svc.instructor && svc.instructor.checklist;
     if (!c || c.complete) return { m: null, step: 0, rows: [] };
     var ctx = { leg: leg, step: c.idx + 1, rows: (c.accsState || []).map(function (x) { return !!(x && x.met); }), t: s.metadata.sim_time, refused: refused };
-    if (CASE && CASE.deaf_until && !rep.heard) { if (!(E.read(s, CASE.deaf_until.r) > CASE.deaf_until.v)) return { m: null, step: ctx.step, rows: ctx.rows }; rep.heard = true; }
+    if (CASE && CASE.deaf_until && !rep.heard) { var dv = E.read(s, CASE.deaf_until.r); if (dv == null || !slipped || !(CASE.deaf_until.op === '<' ? dv < CASE.deaf_until.v : dv > CASE.deaf_until.v)) return { m: null, step: ctx.step, rows: ctx.rows }; rep.heard = true; }
     var o = E.step(RULES, st, s, ctx); st = o.state;
     if (o.message && o.message.doubt && rep.doubts.indexOf(o.message.id) < 0) rep.doubts.push(o.message.id);
     if (o.message && o.message.id !== lastOut && !rep.repaired) rep.said.push({ id: o.message.id, step: ctx.step, t: Math.round(ctx.t) });
     lastOut = o.message && o.message.id;
     return { m: o.message, step: ctx.step, rows: ctx.rows };
   };
+  /* W: nobody touches anything for WAIT_S before each press and each Continue, then the routes player makes it. `due` names the press that is next. */
+  var due = function (svc) { var c = svc.instructor && svc.instructor.checklist; if (!c || c.complete) return null;
+    var a = c.accsState || [], i = 0; while (i < a.length && a[i] && a[i].met) i++; return (c.idx + 1) + '.' + (i < a.length ? i + 1 : 'done'); };
+  var snapOf = function (s) { var o2 = {}; ['TAVG', 'LOOP_AVG', 'PRESSURE', 'SUBCOOLING', 'MARGIN_2', 'PZR_LEVEL', 'SG_LEVEL', 'POWER', 'STARTUP_RATE', 'SOURCE_RANGE', 'INTER_RANGE', 'RATE_F_HR', 'LOAD', 'SG_PRESS', 'SPRAY', 'ROD_POSITION', 'HX_SPLIT', 'BORON_TARGET'].forEach(function (k) { var v = E.read(s, k); if (v != null) o2[k] = +v.toPrecision(4); }); return o2; };
+  var linger = function (s, svc, leg) {
+    var k = due(svc), nul = 0, sp = svc.timeAcceleration; if (!k || rep.waits.indexOf(k) >= 0) return s;
+    var sh = (WAIT_SHORT[leg] || []).filter(function (x) { return x[0].test(k); })[0], lim = sh ? sh[1] : WAIT_S; if (sh) rep.skipped.push(k); if (!lim) { rep.waits.push(k); return s; }
+    rep.waits.push(k); busy = true; svc.handleCommand({ action: 'set_speed', value: /heatup|cooldown|shutdown/.test(leg) || (leg === 'pwr_startup' && parseInt(k, 10) < 10) ? 600 : 60 });
+    var t0 = s.metadata.sim_time, was = rep.said.length;
+    while (s.metadata.sim_time - t0 < lim) {
+      var r = svc.tick(); if (!r) { if (++nul > 20) break; continue; } s = r; look(s, svc, leg);
+      if (s.rps_state && s.rps_state.scrammed && leg !== 'pwr_shutdown' && leg !== 'pwr_cooldown') { rep.tripped = String(s.rps_state.last_trip_reason || true); rep.at = k; process.exit(0); }
+      if (!due(svc)) break;
+    }
+    rep.waited_min += (s.metadata.sim_time - t0) / 60;
+    for (var i = was; i < rep.said.length; i++) rep.said[i].waiting = k;
+    if (process.env.IR_TRACE) (rep.trace = rep.trace || []).push([k, rep.said.slice(was).map(function (x) { return x.id; }).join(' ') || '-', snapOf(s)]);
+    svc.handleCommand({ action: 'set_speed', value: sp }); busy = false; return s;
+  };
   var riding = false, stepSeen = 0;
   module.exports = function (s, svc, leg) {
     if (busy) return s;
     if (!E) boot();
+    if (process.env.IR_TRACE && slipped && s.metadata.sim_time - (rep.tr2 || 0) >= +process.env.IR_TRACE) { rep.tr2 = s.metadata.sim_time; (rep.trace = rep.trace || []).push(['after ' + due(svc) + ' ' + Math.round(rep.tr2 / 60), lastOut, snapOf(s)]); }
     if (CASE && CASE.before_listening && !slipped) { CASE.slip.forEach(function (c) { svc.handleCommand(c); }); }
     var o = look(s, svc, leg);
-    if (!CASE) return s;
+    if (!CASE && process.env.IR_BREAK && rep.said.length) { rep.cut = true; process.exit(0); }   // it spoke: the break is noticed
+    if (!CASE) return process.env.IR_WAIT ? linger(s, svc, leg) : s;
     var hit = function () { return o.step === CASE.at && !(CASE.row != null && !o.rows[CASE.row]) && !(CASE.cond && !(E.read(s, CASE.cond.r) > CASE.cond.v)); };
     /* away: the slip is made, and the player goes on with the walkthrough without noticing until the rule speaks (or presses "Leave it" until a step) */
     if (CASE.away && !slipped && hit()) { slipped = true; riding = true; CASE.slip.forEach(function (c) { svc.handleCommand(c); }); rep.t_slip = s.metadata.sim_time; return s; }
@@ -235,9 +282,10 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       return s;
     } else if (slipped || !hit()) return s;
     var was = slipped; slipped = true; busy = true;
+    var clock = Date.now(), cpu0 = process.uptime();
     var wait2 = (CASE.on_doubt || []).slice(), doubtAt = null;
     var speed = svc.timeAcceleration, t0, refAt = null, followFrom = null, key = null, pressedAt = null, nPressed = 0, second = CASE.after_slip, n = 0, ring = [], quietAt = null;
-    var snap = function () { var o2 = {}; ['TAVG', 'LOOP_AVG', 'PRESSURE', 'SUBCOOLING', 'MARGIN_2', 'PZR_LEVEL', 'SG_LEVEL', 'POWER', 'STARTUP_RATE', 'SOURCE_RANGE', 'INTER_RANGE', 'RATE_F_HR', 'LOAD', 'SG_PRESS', 'SPRAY', 'ROD_POSITION', 'HX_SPLIT', 'BORON_TARGET'].forEach(function (k) { var v = E.read(s, k); if (v != null) o2[k] = +v.toPrecision(4); }); return o2; };
+    var snap = function () { return snapOf(s); };
     var rule = CASE.rule ? ruleOf(CASE.rule) : null, name = CASE.id;
     var send = function (c) { var x = JSON.parse(JSON.stringify(c));
       if (x.to != null) { x.steps = x.to - E.read(s, 'ROD_POSITION'); delete x.to; }
@@ -260,9 +308,10 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       if (CASE.ref === 'level_flat') {   // the plant's own level, the test's yardstick only: moved under 0.8 points in 180 s
         var lv = s.true_state.sg_level_pct; ring.push([t, lv]); while (ring.length > 2 && t - ring[1][0] >= 180) ring.shift();
         if (refAt == null && t - ring[0][0] >= 180 && Math.abs(lv - ring[0][1]) < 0.8) refAt = t;
-      } else if (rule && refAt == null && rule.when.every(function (p) { var v = E.read(s, p.r); return p.op === 'flat' || p.op === 'rose' || p.op === 'fell' || (v != null && (p.op === '<' ? v < p.v : v > p.v)); })) refAt = t;
+      } else if (rule && refAt == null && rule.when.every(function (p) { var v = p.r ? E.read(s, p.r) : null; return p.op === 'refused' || p.op === 'flat' || p.op === 'rose' || p.op === 'fell' || (v != null && (p.op === '<' ? v < p.v : v > p.v)); })) refAt = t;
       if (rule && rep.spoke_s == null) {
         if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - (rep.t_slip || t0)) / 60).toFixed(1); rep.before = snap(); followFrom = t; rep.cleared_min = null; }
+        else if ((!CASE.ref || refAt != null) && t - (CASE.ref ? refAt : t0) > CASE.within_s + 60) { rep.stuck = 'never spoke in ' + (CASE.within_s + 60) + ' s'; break; }
         else if (t - t0 > 6 * 3600) { rep.stuck = 'never spoke in 6 plant-hours'; break; }
         else { if (t - t0 > 1200 && svc.timeAcceleration < 60) svc.handleCommand({ action: 'set_speed', value: 60 }); if (!((CASE.gauge || CASE.follow_all) && o.m)) continue; }
       }
@@ -284,6 +333,8 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
         continue;
       }
       if (quietAt != null) { quietAt = null; key = null; if (o.m.id === CASE.rule) rep.back++; }
+      if (rep.back) { rep.stuck = 'it came back'; break; }   // failed already
+      if (rep.cleared_min == null && t - followFrom > ((CASE.stand_min || 45) + 1) * 60 && !CASE.gauge && !process.env.IR_CONTROL) { rep.stuck = 'message still up after ' + ((CASE.stand_min || 45) + 1) + ' min of following it'; break; }
       if (t - followFrom > 8 * 3600) { rep.stuck = 'message still up after 8 plant-hours of following it'; break; }
       if (o.m.doubt && doubtAt == null) doubtAt = t;
       if (doubtAt != null && wait2.length && t - doubtAt >= wait2[0].wait_s) { wait2.shift().slip.forEach(send); }
@@ -295,15 +346,18 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
     if (rep.cleared_min == null && !rep.stuck && !rep.tripped) rep.stuck = 'ran out of ticks';
     rep.end = rep.end || snap(); if (rep.good !== true) rep.end = snap();
     svc.handleCommand({ action: 'set_speed', value: speed }); busy = false;
+    rep.wall = [+cpu0.toFixed(1), +((Date.now() - clock) / 1000).toFixed(1), +((s.metadata.sim_time - t0) / 60).toFixed(0)];
+    if (!process.env.IR_CONTROL && verdict(CASE, { result: { kind: 'complete' } }, rep).length) { rep.cut = true; process.exit(0); }   // already failed: the rest of the leg cannot change that
     if (CASE.no_finish || rep.tripped || rep.stuck) process.exit(0);   // nothing more to learn from the rest of the leg
     return s;
   };
-  process.on('exit', function () { require('fs').writeSync(1, '\nIRREPORT ' + JSON.stringify(rep) + '\n'); });
+  process.on('exit', function () { rep.total_s = +process.uptime().toFixed(1); require('fs').writeSync(1, '\nIRREPORT ' + JSON.stringify(rep) + '\n'); });
   return;
 }
 
 /* ============================ the parent ============================ */
 var args = process.argv.slice(2), opt = function (n) { var a = args.filter(function (x) { return x.indexOf('--' + n + '=') === 0; })[0]; return a ? a.slice(n.length + 3) : null; };
+var NPARTS = 4, PART = (globalThis.__IR_PART | 0) % NPARTS, ALL = args.indexOf('--all') >= 0;
 var pass = 0, fail = 0, only = opt('case');
 function check(name, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (note ? '  [' + note + ']' : '')); }
 
@@ -329,7 +383,7 @@ function unit() {
   check('pure: the state handed in is not changed', JSON.stringify(st0) === before);
   var threw = null; Object.keys(E.READ).forEach(function (k) { try { E.read(S(), k); } catch (e) { threw = k; } });
   check('no reading touches the true plant state', threw === null, Object.keys(E.READ).length + ' readings');
-  var bad = []; RULES.forEach(function (r) { r.when.concat(r.clear, r.unless || [], [].concat.apply([], (r.doubt || { any: [] }).any), [].concat.apply([], r.next.map(function (n) { return n.again || []; }))).concat([].concat.apply([], r.next.map(function (n) { return n.done; }))).forEach(function (p) { if (p.op !== 'refused' && !E.READ[p.r]) bad.push(r.id + ':' + p.r); }); });
+  var bad = []; RULES.forEach(function (r) { r.when.filter(function (p) { return p.op !== 'refused'; }).concat(r.clear, r.unless || [], [].concat.apply([], (r.doubt || { any: [] }).any), [].concat.apply([], r.next.map(function (n) { return n.again || []; }))).concat([].concat.apply([], r.next.map(function (n) { return n.done; }))).forEach(function (p) { if (p.op !== 'refused' && !E.READ[p.r]) bad.push(r.id + ':' + p.r); }); });
   check('every rule reads only known readings', bad.length === 0, bad.join(' '));
   var trip = { id: 'c', leg: 'L', steps: [1, 1], hold_s: 0, priority: 1, after_trip: true, when: [{ r: 'POWER', op: '>', v: 1 }], clear: [], say: {}, why: {}, next: [{ say: 'x', done: [] }] };
   var st1 = E.step([mk('a', 5, 50), trip], null, S({ power_range: 60, rps_scrammed: 1 }), { leg: 'L', step: 1, t: 0 }).state;
@@ -337,6 +391,9 @@ function unit() {
   check('after a trip only an after_trip rule speaks', o1.message && o1.message.id === 'c' && !o1.state.rules.a);
   var fl = mk('f', 1, 0); fl.when = [{ r: 'POWER', op: '<', v: 50 }, { r: 'POWER', op: 'fell', v: 5 }];
   check('a value the plant started with is not a mistake; the same value typed later is', run([fl], [[0, 40], [30, 40], [60, 40]]) === ',,' && run([fl], [[0, 60], [30, 40], [60, 40]]) === ',,f');
+  var lr = mk('q', 1, 0), lo = null, la = []; lr.hold_s = 0; lr.steps = [2, 2]; lr.when = [{ op: 'refused', action: 'x' }];
+  [[0, 1, 0], [5, 2, 0], [9, 2, 0], [12, 2, 11]].forEach(function (x) { var o = E.step([lr], lo, S({ power_range: 1 }), { leg: 'L', step: x[1], t: x[0], refused: { x: x[2] } }); lo = o.state; la.push(o.message ? 'q' : '-'); });
+  check('a refusal starts a rule only if it came while the rule was listening', la.join('') === '---q', la.join(''));
   var db = mk('d', 9, 50); db.doubt = { any: [[{ r: 'POWER', op: 'stuck', v: 1 }]], say: { learning: 'no' }, why: {}, next: 'stop' };
   var dm = null; run([db, mk('z', 1, 55)], [[0, 60], [10, 60], [35, 60], [160, 60]], function (q) { dm = q; });
   check('an unanswered order gives way: the doubted rule yields to any other', dm.rules.d.doubt === true && run([db, mk('z', 1, 55)], [[0, 60], [10, 60], [35, 60], [160, 60]]) === ',d,d,z');
@@ -383,35 +440,49 @@ function verdict(c, res, r) {
     if (r.good !== true && !r.stuck && !r.tripped) no.push('left alone: ' + r.good);
   }
   if (ref.length > (c.refused || 0)) no.push(ref[0]);
-  if (!c.no_finish && !r.tripped && !r.stuck && res.result.kind !== 'complete') no.push('the walkthrough ended: ' + res.result.kind + ' ' + String(res.result.why || '').slice(0, 90));
+  if (!r.cut && !c.no_finish && !r.tripped && !r.stuck && res.result.kind !== 'complete') no.push('the walkthrough ended: ' + res.result.kind + ' ' + String(res.result.why || '').slice(0, 90));
   return no;
 }
 function main() {
   var part = opt('part'), sd0 = opt('seed'), want = function (k) { return !part || part.indexOf(k) >= 0; }, filtered = !!(only || part || sd0);
-  if (!only && !opt('route') && want('A')) unit();
+  if (!only && !opt('route') && want('A') && (ALL || PART === 0)) unit();
   var jobs = [], on = function (id) { return !only || only.split(',').indexOf(id) >= 0; }, sd = sd0 ? { WR_SEED: sd0 } : {};
   if (!only && want('B')) LEGS.forEach(function (l) { (sd0 ? [sd0] : [42, 7]).forEach(function (n) { jobs.push({ k: 'B', leg: l, env: { WR_SEED: String(n) }, name: l + ' seed ' + n }); }); });
-  if (want('C')) CASES.forEach(function (c) { if (on(c.id) || (only && on(c.rule))) jobs.push({ k: 'C', leg: c.leg, c: c, env: Object.assign({ IR_CASE: c.id }, c.seed ? { WR_SEED: String(c.seed) } : {}, sd), name: c.id + (c.id !== c.rule && c.rule ? ' (' + c.rule + ')' : '') }); });
-  if (want('D') && (!only || part)) BREAKS.forEach(function (b) { if (!on(b.id)) return; var c = CASES.filter(function (x) { return x.id === b.job; })[0]; jobs.push({ k: 'D', leg: c ? c.leg : b.job, c: c, b: b, env: Object.assign({ IR_BREAK: b.id, IR_CASE: c ? c.id : '' }, c && c.seed ? { WR_SEED: String(c.seed) } : {}, sd), name: b.id }); });
+  if (!only && want('W')) LEGS.forEach(function (l) { if (!opt('leg') || opt('leg').indexOf(l) >= 0) jobs.push({ k: 'W', leg: l, env: Object.assign({ IR_WAIT: l, WR_BOUND_S: '36000' }, sd), name: l + ' waiting' }); });
+  if (want('C')) CASES.forEach(function (c) { if (on(c.id) || (only && on(c.rule))) jobs.push({ k: 'C', leg: c.leg, c: c, env: Object.assign({ IR_CASE: c.id }, c.bound_s ? { WR_BOUND_S: String(c.bound_s) } : {}, c.seed ? { WR_SEED: String(c.seed) } : {}, sd), name: c.id + (c.id !== c.rule && c.rule ? ' (' + c.rule + ')' : '') }); });
+  if (want('D') && (!only || part)) BREAKS.forEach(function (b) { if (!on(b.id)) return; var c = CASES.filter(function (x) { return x.id === b.job; })[0]; jobs.push({ k: 'D', leg: c ? c.leg : b.job, c: c, b: b, env: Object.assign({ IR_BREAK: b.id, IR_CASE: c ? c.id : '' }, b.wait ? { IR_WAIT: b.job, WR_BOUND_S: '36000' } : {}, c && c.bound_s ? { WR_BOUND_S: String(c.bound_s) } : {}, c && c.seed ? { WR_SEED: String(c.seed) } : {}, sd), name: b.id }); });
+  /* THE PARTS: a run belongs to the part its place in the whole list gives it. The guard counts every run of the whole list over all parts, on the same selection line. */
+  var mine = function (p) { return function (jb, i) { return process.env.IR_DROPONE && i === 5 ? false : i % NPARTS === p; }; };
+  if (!filtered) {
+    var n = jobs.map(function () { return 0; }), un = {}; for (var pp = 0; pp < NPARTS; pp++) jobs.filter(mine(pp)).forEach(function (jb) { n[jobs.indexOf(jb)]++; });
+    jobs.forEach(function (jb) { un[jb.k + ' ' + jb.name] = 1; });
+    check('every run is in exactly one of the ' + NPARTS + ' parts', n.every(function (x) { return x === 1; }) && Object.keys(un).length === jobs.length, jobs.length + ' runs');
+    var fs = require('fs'), files = ['', '_b', '_c', '_d', '_e', '_f', '_g', '_h'].map(function (x, i) { try { var t = fs.readFileSync(path.join(__dirname, 'run_instructor_rules' + x + '.js'), 'utf8'); return i ? +(/__IR_PART = (\d+);/.exec(t) || [])[1] : 0; } catch (e) { return -1; } });
+    check('every part has its file, and no more', files.filter(function (x) { return x !== -1; }).join() === jobs.slice(0, NPARTS).map(function (x, i) { return i; }).join(), files.join());
+    if (!ALL) jobs = jobs.filter(mine(PART));
+  }
   var q = jobs.slice(), live = 0, max = +(opt('jobs') || process.env.RD_FORK_JOBS || 3);   // RD_FORK_JOBS: the cap run_all hands every multi-process runner
   console.log(jobs.length + ' runs, ' + max + ' at a time');
   if (opt('route')) { console.log('no such route here'); process.exit(1); }   // run_ci_shards asks for the header only
   (function pump() {
     while (live < max && q.length) (function (jb) { live++; job(jb.leg, jb.env, function (res, r) { jb.res = res; jb.r = r; live--; pump(); }); })(q.shift());
     if (live || q.length) return;
-    var hd = { B: 'B. Silent on the correct route', C: 'C. Mistakes: speaks, its advice alone puts the plant right, it stays right, the walkthrough finishes', D: 'D. Broken on purpose: the check must fail' }, last = '';
+    var hd = { B: 'B. Silent on the correct route', W: 'W. Silent for the player who waits ' + WAIT_S / 60 + ' plant-minutes before each press', C: 'C. Mistakes: speaks, its advice alone puts the plant right, it stays right, the walkthrough finishes', D: 'D. Broken on purpose: the check must fail' }, last = '';
     jobs.forEach(function (jb) {
       if (jb.k !== last) { console.log(hd[jb.k]); last = jb.k; }
       var r = jb.r, said = r.said.map(function (x) { return x.id + '@' + x.step; }).join(' ');
-      var no = jb.c ? verdict(jb.c, jb.res, r) : (r.said.length ? ['spoke: ' + said] : []).concat(jb.res.result.kind !== 'complete' ? ['ended ' + jb.res.result.kind] : []);
+      var no = jb.c ? verdict(jb.c, jb.res, r) : (r.said.length ? ['spoke: ' + said] : []).concat(!r.cut && jb.res.result.kind !== 'complete' ? ['ended ' + jb.res.result.kind] : []);
       if (jb.k === 'D') check(jb.b.id + ': ' + jb.b.why, no.length > 0, no[0] || 'NOT NOTICED');
+      else if (jb.k === 'W') { if (r.tripped) no.push('tripped while waiting at ' + r.at + ': ' + r.tripped);
+        check(jb.name, no.length === 0 && r.waits.length > 0, no.length ? no.join('; ') + ' | ' + r.said.map(function (x) { return x.id + '@' + x.step + (x.waiting ? ' while waiting at ' + x.waiting : ''); }).join(', ') : r.waits.length - r.skipped.length + ' waits of 20 plant-min, ' + r.skipped.length + ' presses with a shorter one, ' + Math.round(r.waited_min) + ' plant-min'); }
       else if (process.env.IR_CONTROL) console.log('CONTROL ' + jb.name + ' | cleared ' + r.cleared_min + ' min | tripped ' + r.tripped + ' | ' + (r.stuck || '') + ' | ' + jb.res.result.kind);
       else check(jb.name, no.length === 0, no.length ? no.join('; ') + ' | said ' + said : jb.c ? 'spoke ' + r.spoke_s + ' s, ' + r.from_slip_min + ' min after the slip; cleared in ' + r.cleared_min + ' min, ' + r.orders + ' orders; said ' + said : '');
+      if (process.env.IR_SECS) console.log('        SECS ' + JSON.stringify([jb.k, jb.name, jb.leg, r.total_s, r.wall]));
       if (r.trace) r.trace.forEach(function (x) { console.log('        ' + x[0] + ' ' + x[1] + ' ' + JSON.stringify(x[2]).replace(/"/g, '')); });
       if (process.env.IR_V && jb.c) console.log('        ' + JSON.stringify({ true_end: r.true_end, before: r.before, end: r.end, followed: r.followed, doubts: r.doubts, step_spoke: r.step_spoke, left: r.left }));
     });
-    console.log('\n' + pass + ' passed, ' + fail + ' failed' + (filtered ? ' (FILTERED)' : ''));
-    process.exit(fail || filtered ? 1 : 0);
+    console.log('\n' + pass + ' passed, ' + fail + ' failed' + (filtered || ALL ? ' (FILTERED)' : ''));
+    process.exit(fail || filtered || ALL ? 1 : 0);
   })();
 }
 main();

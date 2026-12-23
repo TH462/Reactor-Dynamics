@@ -38,7 +38,7 @@
  *   { r, op: 'moved', v }     since the message appeared, moved by v or more, in the direction of v's sign;
  *   { r, op: 'stuck', v | pct }   since the message appeared, moved less than v (or pct percent) either way;
  *   { r, op: 'rose', v, in_s }    moved by v or more over the last in_s seconds, in the direction of v's sign (means of thirds, as 'flat');
- *   { op: 'refused', action } the simulator refused this command since the message appeared. The caller fills ctx.refused { action: plant time of the last refusal }. */
+ *   { op: 'refused', action } the simulator refused this command since the message appeared (in `when`: since the rule began to listen). The caller fills ctx.refused { action: plant time of the last refusal }. */
 (function () {
   'use strict';
   var RD = globalThis.RD = globalThis.RD || {};
@@ -69,7 +69,7 @@
     AVG_WORSE: function (s) { var a = I('tavg', 1.8, 32)(s), b = READ.LOOP_AVG(s), c = READ.TAVG_SG(s); return a == null || b == null || c == null ? null : Math.abs(a - c) - Math.abs(b - c); },
     LOOP_DIFF: function (s) { var a = I('tavg', 1.8, 32)(s), b = READ.LOOP_AVG(s); return a == null || b == null ? null : Math.abs(a - b); },
     MARGIN_2: function (s) { var p = I('primary_pressure')(s), a = I('tavg', 1.8, 32)(s); return p == null || a == null || p < 0.1 ? null : boils(p) - a; },
-    FEED_AUTO: C('feed_coupled'), LOAD: C('load_target_mwe'), LOAD_TYPED: C('load_cmd_mwe'), LOAD_RATE: C('load_rate_mwe_min'), DUMP_ARMED: C('steam_dump_c7'),
+    FEED_AUTO: C('feed_coupled'), FEED_ISOLATED: I('mfw_isolated'), LOAD: C('load_target_mwe'), LOAD_TYPED: C('load_cmd_mwe'), LOAD_RATE: C('load_rate_mwe_min'), DUMP_ARMED: C('steam_dump_c7'),
     DUMP_AUTO: C('steam_dump_auto'), DUMP_SETPOINT: C('steam_dump_setpoint', PSI), HX_SPLIT: C('rhr_hx_fraction', 100), PZR_SETPOINT: C('pressure_setpoint', PSI),
     ROD_POSITION: rod('control'), SHUTDOWN_ROD: rod('shutdown'),
     SR_BLOCKED: B('sr_high'), IR_BLOCKED: B('ir_high'), PR_BLOCKED: B('pr_low_setpoint'),
@@ -77,7 +77,7 @@
   };
   function read(s, r) { return READ[r] ? READ[r](s) : null; }
   function holds(s, p, hist, t, q) {
-    if (p.op === 'refused') { var rt = (((hist || {}).refused) || {})[p.action]; return !!q && rt != null && rt >= q.from && rt <= t; }
+    if (p.op === 'refused') { var rt = (((hist || {}).refused) || {})[p.action]; var f0 = q ? q.from : (hist || {}).heard; return f0 != null && rt != null && rt >= f0 && rt <= t; }
     var v = read(s, p.r);
     if (v == null) return false;
     if (p.op === 'fell') { var f = ((hist || {}).first || {})[p.r]; return f != null && f - v >= p.v; }
@@ -93,7 +93,7 @@
     return p.op === '<' ? v < p.v : p.op === '<=' ? v <= p.v : p.op === '>' ? v > p.v : p.op === '>=' ? v >= p.v : false;
   }
   function all(s, ps, hist, t, q) { return (ps || []).every(function (p) { return holds(s, p, hist, t, q); }); }
-  function fresh() { return { t: null, leg: null, rules: {}, hist: {}, first: {} }; }
+  function fresh() { return { t: null, leg: null, rules: {}, hist: {}, first: {}, heard: {} }; }
   function within(st, a) { return !a || (st >= a[0] && st <= a[1]); }
   function fill(v, n) { return JSON.parse(JSON.stringify(v).replace(/"\{step\}"/g, String(n)).replace(/\{step\}/g, String(n))); }
   function listens(r, ctx) {
@@ -118,8 +118,10 @@
       h = h[p.r] = h[p.r] || [];
       if (!h.length || t - h[h.length - 1][0] >= 5) h.push([t, v]);
       while (h.length > 2 && t - h[1][0] > p.in_s) h.shift(); }); });
+    rules.forEach(function (r) { if (!r.when.some(function (p) { return p.op === 'refused'; })) return;
+      if (!listens(r, ctx)) delete st.heard[r.id]; else if (st.heard[r.id] == null) st.heard[r.id] = t; });
     rules.forEach(function (r) {
-      var q = st.rules[r.id] || off(null), hist = Object.assign({ first: st.first, refused: ctx.refused }, st.hist[r.id]);
+      var q = st.rules[r.id] || off(null), hist = Object.assign({ first: st.first, heard: st.heard[r.id], refused: ctx.refused }, st.hist[r.id]);
       if (q.quiet && (q.quiet.till_step != null ? ctx.step >= q.quiet.till_step : q.quiet.step != null ? q.quiet.step !== ctx.step : t >= q.quiet.until)) q.quiet = null;
       if (!listens(r, ctx)) q = off(q.quiet);
       else if (!q.on) {
