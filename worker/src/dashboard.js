@@ -9,8 +9,11 @@
  *   GET  /dashboard?view=usage           walkthroughs + in-sim feature usage (usage.js)
  *   GET  /dashboard?view=sessions        per-session drill-down (sessions.js)
  *   GET  /dashboard?view=session&sid=…   one session's trace
+ *   GET  /dashboard?view=pending         planned work and decisions (pending.js)
+ *   GET  /dashboard?view=pending&report=<id> | &img=<name>
  *   POST /dashboard  action=login|logout           the session itself
- *   POST /dashboard?view=features  id=…&stage=…    the one write the dashboard owns
+ *   POST /dashboard?view=features  id=…&stage=…    a feature-flag write
+ *   POST /dashboard?view=pending   action=note      a note from the owner (pending.js)
  *
  * Not part of the CORS-fronted ingest API in index.js: this is meant to be opened
  * directly in a browser, not called from the site.
@@ -71,6 +74,7 @@ import { analyticsPage } from './analytics.js';
 import { usagePage } from './usage.js';
 import { sessionList, sessionDetail } from './sessions.js';
 import { featuresPage, featuresAction } from './features.js';
+import { pendingPage, pendingNote } from './pending.js';
 
 function safeEqual(a, b) {
   if (a.length !== b.length) return false;
@@ -341,7 +345,12 @@ export async function handleDashboard(env, url, request) {
       return loginPage('Wrong password.', {}, 401);
     }
 
-    /* The only write in the whole dashboard. It needs the SAME session as the reads —
+    if (action === 'note') {
+      if (!await authed(env, request)) return loginPage('Session expired — sign in again. The note was not saved.');
+      return pendingNote(env, url, request, form);
+    }
+
+    /* The feature-flag write. It needs the SAME session as the reads —
      * before #764 it shared the read token, so any leaked URL could mutate the live sim.
      * Answered with a 303 so a refresh cannot resubmit the change. */
     if (!await authed(env, request)) return loginPage('Session expired — sign in again.');
@@ -353,6 +362,7 @@ export async function handleDashboard(env, url, request) {
   if (!session) return loginPage('');
 
   const view = url.searchParams.get('view');
+  if (view === 'pending') return pendingPage(env, url);
   if (view === 'analytics') return analyticsPage(env, url);
   if (view === 'usage') return usagePage(env, url);
   if (view === 'sessions') return sessionList(env, url);
