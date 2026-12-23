@@ -719,6 +719,8 @@
   border-radius: 50%; border: 1px solid #1a1206; transform: translateX(-50%);
 }
 
+/* No word on the full-size tag (owner, 2026-12-23): a blank tag, the size the word gave it. */
+.bd-maint-tag:not(.bd-tag-compact) { width: 40px; height: 13px; }
 /* THE TMI START'S TAG (setTag `tip`): the same prop, but it takes the click that lifts it. */
 .bd-maint-tag.bd-tag-lift { pointer-events: auto; cursor: pointer; }
 /* THE WALKTHROUGH'S TAG (setTag `compact`) — small, reads CAUTION, and hangs BESIDE the valve from

@@ -101,12 +101,12 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return out.join(); });
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
-    /* the current step's own glow stands with no pointer and comes back when the pointer leaves (owner 2026-12-15, note 6) */
+    /* the current step here is an event, so nothing is lit without a pointer (owner 2026-12-23; was the 2026-12-15 standing glow) */
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit();
     await p.hover('[data-sl-row="1"]'); var on = await lit();
     await p.hover('[data-sl-row="10"]'); var swap = await lit();   // the block valve row (9 until list rev 3, #956)
     await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving brings back the current step\'s', on === 3 && swap === 1 && base > 0 && off === base, [on, swap, off, base].join());
+    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving clears it: an event row lights nothing by itself (owner 2026-12-23)', on === 3 && swap === 1 && base === 0 && off === 0, [on, swap, off, base].join());
     /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"): with the RCP ON row checked, the end line becomes the
      * result (RD.startVerdict; the fuel is intact this early, so the saved case), and the list still fits. Drawn from one hand-made
      * snapshot on a paused clock (the service re-grades `done` on every snapshot), then a real one. INJECTION: drop the verdict lines in app.js renderStartList -> red. */

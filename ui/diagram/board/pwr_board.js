@@ -2209,7 +2209,22 @@
       // itemIdFor() and every hit test still resolve to the same item.
       return (id && tiles[id]) ? haloFor(id) : null;
     },
-    // The maintenance-tag prop (TMI-2): show/hide a TAGGED badge over the AFW valve tile.
+    /* The smallest card that holds a control, as a halo to light (#972). Found by where things are, not from a list: a card is a tile
+     * of class bd-card, or bd-cell for a small card standing on a bigger one (ECCS on INVENTORY). A control on no card gives its own halo. */
+    controlCard: function (label) {
+      var isCard = function (e) { return e.classList.contains('bd-card') || e.classList.contains('bd-cell'); };
+      var d = driver(), id = d && d.controlLabelItem ? d.controlLabelItem(label) : null, t = id && tiles[id];
+      if (!t) return null;
+      if (isCard(t)) return haloFor(id);
+      var r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, best = null, area = Infinity;
+      Object.keys(tiles).forEach(function (k) {
+        if (k === id || !isCard(tiles[k])) return;
+        var c = tiles[k].getBoundingClientRect();
+        if (c.left <= x && c.right >= x && c.top <= y && c.bottom >= y && c.width * c.height < area) { best = k; area = c.width * c.height; }
+      });
+      return haloFor(best || id);
+    },
+    // The maintenance-tag prop (TMI-2): show/hide a repair tag over the AFW valve tile.
     /* `opts.compact` — THE WALKTHROUGH'S TAG (owner playtest of pwr_tmi2_meltdown, 2026-11-13, item
      * 3: "Needs a small caution tag hanging over the AFW valve. this is why the crew didnt see the
      * valve was closed."). The scenario prop above covers the valve on purpose; this one is a third
@@ -2223,7 +2238,7 @@
       var tag = host.querySelector('.bd-maint-tag');
       if (!!(tagId && visible)) {
         if (!tag) {
-          tag = h('div', { className: 'bd-maint-tag bd-mono' }, 'TAGGED');
+          tag = h('div', { className: 'bd-maint-tag bd-mono' });
           host.appendChild(tag);
         }
         /* `opts.tip` — the TMI start's tag (owner, 2026-12-11): full size over the valve, and a click
@@ -2233,7 +2248,7 @@
           tag.setAttribute('data-mode', mode);
           tag.classList.toggle('bd-tag-compact', mode === 'compact');
           tag.classList.toggle('bd-tag-lift', mode === 'lift');
-          tag.textContent = mode === 'compact' ? 'CAUTION' : 'TAGGED';
+          tag.textContent = mode === 'compact' ? 'CAUTION' : '';   /* no word on the full-size tag (owner, 2026-12-23: "remove the word \"TAGGED\" from the tag on the AFW valve"): a blank paper tag, its story in the hover */
           tag.title = mode === 'lift' ? opts.tip : '';
         }
         tag.style.display = '';
