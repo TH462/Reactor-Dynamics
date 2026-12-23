@@ -30,6 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Raise Power's long step 4 is two steps** (owner feedback, 2026-12-23): step 4 now ends steady at 15 MWe and step 5 at 30 MWe. Step 4 had 11 lines; the
+  two have 6 and 5. The actions, their order and the grading did not change, and later steps moved up by one, so the walkthrough has ten steps. A game saved in
+  the old numbering loads on the same line of the same work (`proc.split` and `splitSaved` in the instructor layer; 36 of 36 saves written by the
+  old version landed right). Step 4 now names the Pressurizer Pressure Low alarm it can light.
+
 ## [Alpha 1.11.3-rc31] — 2026-12-23
 
 - **The pressurizer spray pipe runs straight down to its own place on the cold leg** (#972, owner, 2026-12-23): it jogged left and met the leg opposite the
