@@ -17,6 +17,7 @@ import { botFilter, botNote } from './filters.js';
 import { etDayStartMs, esc, table, pctBar } from './render.js';
 import { nextDay } from './stats.js';
 import { windowClause } from './returning.js';
+import { fold } from './charts.js';
 
 export const FROM_LABELS = {
   header: 'the feedback button in the header',
@@ -24,7 +25,7 @@ export const FROM_LABELS = {
   level_complete: 'the "Send feedback" button on a finished level',
   nudge: 'the one-time note pointing at the Feedback button',
   rating: '"Tell us more" after a 👍/👎',
-  step_rating: '"Leave feedback" on a walkthrough or scenario step, after a 👎 there until 2026-12-21',
+  step_rating: '"Leave feedback" on a walkthrough or scenario step, after a 👎 there until Dec 21',
 };
 /* The nudge and the rating (owner, 2026-12-15: "Implement your three suggestions") ride the same two
  * reads: feedback_nudge keys its act, rating keys id:kind:v (worker/src/index.js KEY_OF). */
@@ -109,14 +110,18 @@ export async function bundlesInWindow(env, from, to) {
   }
 }
 
-export async function feedbackSection(apiToken, env, from, to) {
+/* `received`: the count of stored reports, when the caller has already listed them. */
+export async function feedbackSection(apiToken, env, from, to, received) {
   const since = windowClause(from, to);
   const bots = await botFilter(apiToken, since);
   const where = `WHERE blob1 IN ${EVENTS} AND blob2 <> 'dev' AND ${since}${bots.where}`;
-  const byKey = await sql(apiToken, `SELECT blob1 AS ev, blob5 AS k, count(DISTINCT blob4) AS n
-      FROM ${DATASET} ${where} GROUP BY ev, k LIMIT 2000`);   /* 2000: the per-step keys (2026-12-16) add up to 2 per step, 79 pwr2 steps today */
-  const byEv = await sql(apiToken, `SELECT blob1 AS ev, count(DISTINCT blob4) AS n
-      FROM ${DATASET} ${where} GROUP BY ev LIMIT 10`);
+  /* 2000: the per-step keys (2026-12-16) add up to 2 per step, 79 pwr2 steps then. */
+  const [byKey, byEv, bundles] = await Promise.all([
+    sql(apiToken, `SELECT blob1 AS ev, blob5 AS k, count(DISTINCT blob4) AS n
+      FROM ${DATASET} ${where} GROUP BY ev, k LIMIT 2000`),
+    sql(apiToken, `SELECT blob1 AS ev, count(DISTINCT blob4) AS n
+      FROM ${DATASET} ${where} GROUP BY ev LIMIT 10`),
+    received || bundlesInWindow(env, from, to)]);
   const evN = (ev) => Number((byEv.find((r) => r.ev === ev) || {}).n || 0);
   const keyN = (ev, test) => byKey.filter((r) => r.ev === ev && test(String(r.k || ''))).reduce((s, r) => s + Number(r.n || 0), 0);
 
@@ -125,7 +130,6 @@ export async function feedbackSection(apiToken, env, from, to) {
   const sent = keyN('feedback_send', (k) => /:true$/.test(k));
   const failed = keyN('feedback_send', (k) => /:false$/.test(k));
   const quit = keyN('feedback_close', (k) => k === 'false');
-  const bundles = await bundlesInWindow(env, from, to);
   const shown = keyN('feedback_nudge', (k) => k === 'shown');
   const clicked = keyN('feedback_nudge', (k) => k === 'clicked');
   const rates = ratingRows(byKey);
@@ -146,13 +150,13 @@ export async function feedbackSection(apiToken, env, from, to) {
     ? '<p class="err">Bug reports received could not be counted: <span class="mono">' + esc(bundles.err) + '</span></p>'
     : '<p>Bug reports received in this window: <b>' + bundles.n + '</b>' 
       + ' <span class="muted">— every report the server stored, from any build, including ones sent before this was tracked.</span></p>';
-  return (opened || tried || quit
+  const form = (opened || tried || quit
     ? table(rows, [{ key: 'step', label: 'Simulator sessions that…', raw: true }, { key: 'n', label: 'Sessions', num: true },
       { key: 'bar', label: 'Of those that opened it', raw: true }])
     : '<p class="muted">No one opened the feedback form in this window — or the window is from before the '
       + 'simulator started recording it (2026-12-15 onward, once that release is live); a zero there is no data.</p>')
-    + bundleLine
-    + '<h3>The one-time note pointing at the Feedback button</h3>'
+    + bundleLine;
+  const nudge = '<h3>The one-time note pointing at the Feedback button</h3>'
     + (shown
       ? table([{ step: '<b>Saw the note</b>', n: shown, bar: pctBar(100, '100%') },
         { step: 'Pressed it (opened the form)', n: clicked, bar: pctBar((100 * clicked) / shown, Math.round((100 * clicked) / shown) + '%') }]
@@ -160,13 +164,13 @@ export async function feedbackSection(apiToken, env, from, to) {
           return { step: '&nbsp;&nbsp;&nbsp;' + esc(NUDGE_GONE[k]), n, bar: pctBar((100 * n) / shown, Math.round((100 * n) / shown) + '%') }; })),
         [{ key: 'step', label: 'Simulator sessions that…', raw: true }, { key: 'n', label: 'Sessions', num: true },
           { key: 'bar', label: 'Of those that saw it', raw: true }])
-      : '<p class="muted">No session was shown the note in this window, or the window is from before it shipped; a zero there is no data.</p>')
-    + '<h3>Was this clear?</h3>'
+      : '<p class="muted">No session was shown the note in this window, or the window is from before it shipped; a zero there is no data.</p>');
+  const clear = '<h3>Was this clear?</h3>'
     + (rates.length
       ? table(rates, [{ key: 'what', label: 'Walkthrough or scenario', raw: true }, { key: 'up', label: '👍', num: true },
         { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
-      : '<p class="muted">No ratings in this window, or the window is from before the 👍/👎 shipped; a zero there is no data.</p>')
-    + '<h3>Was this step clear?</h3>'
+      : '<p class="muted">No ratings in this window, or the window is from before the 👍/👎 shipped; a zero there is no data.</p>');
+  const steps = '<h3>Was this step clear?</h3>'
     + (stepRates.length
       ? table(stepRates, [{ key: 'leg', label: 'Walkthrough', raw: true }, { key: 'step', label: 'Step', num: true },
         { key: 'up', label: '👍', num: true }, { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
@@ -177,7 +181,9 @@ export async function feedbackSection(apiToken, env, from, to) {
       ? table(scenStepRates, [{ key: 'leg', label: 'Scenario', raw: true }, { key: 'step', label: 'Row', num: true },
         { key: 'up', label: '👍', num: true }, { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
         + '<p class="muted">Most 👎 first. Row numbers count down the scenario\'s whole list, as it stood in that release. Retired with the walkthrough steps\' 👍/👎 on 2026-12-21.</p>'
-      : '<p class="muted">No scenario step ratings in this window, or the window is outside the days they ran (2026-12-16 until 2026-12-21); a zero there is no data.</p>')
+      : '<p class="muted">No scenario step ratings in this window, or the window is outside the days they ran (2026-12-16 until 2026-12-21); a zero there is no data.</p>');
+  /* What still comes in stays open; the note's own numbers and the two retired step ratings fold. */
+  return clear + '<h3>The feedback form</h3>' + form + fold('The one-time note about the Feedback button', nudge) + fold('Step ratings, retired Dec 21', steps)
     + (byKey.length >= 2000 ? '<p class="muted">Truncated at 2000 rows: some rows above are missing or short.</p>' : '')
     + botNote(bots, esc)
     + '<p class="muted">Counts sessions, not people; never what anyone wrote. Dev builds and bot sessions are left out.</p>';

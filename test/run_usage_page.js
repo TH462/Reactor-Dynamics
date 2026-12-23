@@ -724,7 +724,8 @@ async function renderSessionDetail(rows, sid, seen) {
   });
   ck('the "In the simulator" heading is gone from analytics.js',
     an.indexOf('In the simulator') === -1);
-  ck('analytics.js links to the usage page instead', an.indexOf('view=usage') !== -1);
+  ck('the Visitors page leads to Playing through the shared menu', an.indexOf("nav('analytics'") !== -1
+    && fs.readFileSync(path.join(ROOT, 'worker', 'src', 'render.js'), 'utf8').indexOf("link('usage', 'Playing')") !== -1);
 
   /* ----------------------------------------------------- 8. the empty-dataset path */
   head('8. no walkthrough rows yet — the probe guard');

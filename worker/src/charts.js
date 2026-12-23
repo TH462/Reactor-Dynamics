@@ -78,7 +78,7 @@ function draw(days, series, W, H, cls, label) {
 }
 
 /* A line chart over days with its key, its reading line and its table.
- * dayText(day) is the day in words; gapText says what a missing value means for series k. */
+ * dayText(day) is the day in words; table replaces the plain table with a fuller one; gapText says what a missing value means for series k. */
 export function trend(days, series, opts) {
   const o = opts || {};
   if (!days.length) return '<p>No days in this range.</p>';
@@ -93,8 +93,8 @@ export function trend(days, series, opts) {
   return '<div class="chart" data-reads="' + esc(JSON.stringify(reads)) + '"><div class="cks">' + key + '</div>'
     + '<p class="read" role="status">' + esc(reads[reads.length - 1]) + '</p>'
     + draw(days, series, 1100, 300, 'wide', o.label) + draw(days, series, 360, 230, 'slim', o.label)
-    + '</div><div class="two"><details class="fold"><summary>Every day as a table</summary><table><tr><th>Day</th>'
-    + series.map((n) => '<th class="num">' + esc(n) + '</th>').join('') + '<th>New version</th></tr>' + rows + '</table></details>' + (o.beside || '') + '</div>';
+    + '</div><div class="two">' + (o.table || '<details class="fold"><summary>Every day as a table</summary><table><tr><th>Day</th>'
+    + series.map((n) => '<th class="num">' + esc(n) + '</th>').join('') + '<th>New version</th></tr>' + rows + '</table></details>') + (o.beside || '') + '</div>';
 }
 
 /* Ranked bars: [{ name, n, note }] in the order given. The number is printed, so no tap is needed. */

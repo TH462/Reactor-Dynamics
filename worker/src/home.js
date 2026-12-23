@@ -30,7 +30,7 @@ import { readReturning, windowClause, RETURNING_SINCE_DAY } from './returning.js
 import { bundlesInWindow } from './feedback.js';
 import { groupBy, referrerBreakdown, dailyTotals, priorRange, prevDay, dayRange } from './stats.js';
 import { GUIDED_STARTS } from './usage.js';
-import { WALKTHROUGHS, LESSONS, walkthroughName } from './names.js';
+import { WALKTHROUGHS, LESSONS, walkthroughName, countryName } from './names.js';
 import { WALKTHROUGH_STEPS } from './walkthrough_steps.js';
 import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { readRange, rangeBar, attempt, failed, back } from './range.js';
@@ -171,13 +171,6 @@ async function readNewest(env, w, today, fetchBundle) {
     }
   }
   return out;
-}
-
-export function countryName(code) {
-  if (code === 'XX') return 'Unknown';       // Cloudflare's own two: no country, and the Tor network
-  if (code === 'T1') return 'Tor';
-  if (!/^[A-Z]{2}$/.test(code)) return code || 'Unknown';
-  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch (e) { return code; }
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -365,7 +358,7 @@ export async function homePage(env, fetchBundle, url) {
   if (missing) problems.push('Website visits are missing for ' + missing + ' of the 7 days, so countries and referrers are short.');
   if (traffic.err) problems.push('Website visits could not be read.');
   const alive = '<p class="alive' + (problems.length ? ' bad' : '') + '">' + (problems.length ? '⚠ ' + problems.join(' ')
-    : '✓ Data is arriving. The last simulator event came ' + ago(nowMs - feed.v.last) + '.') + '</p>';
+    : '✓ Data is arriving. The last simulator event came ' + ago(nowMs - feed.v.last) + '.') + ' <a href="?view=health">Health</a></p>';
 
   const block = (title, r, what, draw) => '<div class="box"><h2>' + title + '</h2>' + (r.err ? failed(what, r) : draw(r.v)) + '</div>';
   /* The Walkthroughs page's own flag, on its own default range; silent when there is nothing to say. */

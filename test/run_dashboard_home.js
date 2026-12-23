@@ -41,6 +41,9 @@ var INJECTIONS = {
   'url-range-dropped': ['render.js', "p ? val('days')", "p ? ''"],
   'forged-range': ['render.js', "/^[\\w-]{1,10}$/.test(p.get(k) || '')", "p.get(k)"],
   'reversed-unsaid': ['range.js', "(r.error ? '<p", "(false ? '<p"],
+  'reports-chart-gone': ['dashboard.js', "Reports per day: ' + inRange", "Reports per day: ' + 0"],
+  'ratings-gone': ['dashboard.js', "failed('Ratings and form use', use) : use.v", "failed('Ratings and form use', use) : ''"],
+  'health-unlinked': ['home.js', '<a href="?view=health">Health</a></p>', '</p>'],
   'no-auth': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view')) return loginPage("],
   'no-auth-reports': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view') !== 'reports') return loginPage("],
   'opened-is-played': ['home.js', "const PLAYED = \"('command',", "const PLAYED = \"('session_start', 'command',"],
@@ -306,7 +309,10 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   var odd = {}; odd[bundleKey(at('2026-12-22'), 'a"><u>&b=4')] = JSON.stringify({ note: 'odd key' });
   ck('a report key is encoded in its link', !/"><u>/.test((await get('', mk({ BUNDLES: withText(bucket(odd), odd) }))).text));
   var list = await get('?view=reports');
-  ck('the reports list moved whole to its own address', /Bug reports — 5 of 5, newest first/.test(list.text) && /<a class="on" href="\?view=reports">Feedback<\/a>/.test(list.text));
+  ck('the reports list moved whole to its own address', /<b>5<\/b> reports in all, newest first/.test(list.text) && /<a class="on" href="\?view=reports">Feedback<\/a>/.test(list.text));
+  ck('the Feedback page counts reports per day in its range and leads with the list', /Reports per day: 5 in this range/.test(list.text) && list.text.indexOf('class="cards"') < list.text.indexOf('id="ratings"') && /class="tc wide"/.test(list.text));
+  ck('...and carries the ratings and the form’s use', /Was this clear\?/.test(list.text) && /The feedback form/.test(list.text));
+  ck('the arrival line leads to Health, which has its own menu entry', /class="alive[^]{0,400}?href="\?view=health">Health<\/a><\/p>/.test(h) && /<a class="" href="\?view=health[^"]*">Health<\/a>/.test(list.text));
 
   console.log('\nFailures are said, never shown as zero');
   SQL_FAIL = /'walkthrough_start', 'guided_start', 'mission_start'/;
