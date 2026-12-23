@@ -205,10 +205,50 @@
       }
       if (!c) continue;
       // the bucket's OWN time, not the mean of its members — see the grid note in drawChart
-      out.push({ t: (bOrigin + bk + 0.5) * spb, v: s / c, lo: lo, hi: hi });
+      out.push({ t: (bOrigin + bk + 0.5) * spb, v: s / c, lo: lo, hi: hi, n: c });
     }
     return { means: out, store: store };
   }
 
-  RD.ChartMath = { niceStep: niceStep, holdRange: holdRange, bucketMeans: bucketMeans, windowStart: windowStart };
+  /* ---- WHAT A COLUMN HIDES (owner, 2026-12-23: "whey do they often have shaded areas around the line?") ----
+   * A column's extremes are worth drawing only where they stand outside the line AND outside the channel's own noise.
+   *   outside the line: past the line's own values in this column and its two neighbours, so a plain ramp hides nothing;
+   *   the noise: `sd(v)`, one standard deviation of a single reading at the value v, KNOWN from the instrument (PWRInstruments.noiseOf),
+   *     never taken from the plotted window: there a swing that repeats counts as noise and hides itself (critic, 2026-12-23: a relief
+   *     valve cycling every 15 to 20 s was drawn at a fifth of its size with nothing shaded);
+   *   `floor`: the least that can be seen in the lane.
+   * SWING: the readings of a steady channel stay inside 5.7 widths (MEASURED, every channel, 30,000 plant steps). */
+  var SWING = 6;
+  function markSwings(means, floor, sd) {
+    var n = means.length, i;
+    for (i = 0; i < n; i++) {
+      var m = means[i], p = i ? means[i - 1].v : null, q = i < n - 1 ? means[i + 1].v : null;
+      if (p == null) p = q == null ? m.v : 2 * m.v - q;   // at either end, the line carried on
+      if (q == null) q = 2 * m.v - p;
+      var d = Math.max(0, m.hi - Math.max(m.v, p, q), Math.min(m.v, p, q) - m.lo) || 0;
+      m.swing = d > 0 && d > (floor || 0) && d > SWING * (sd ? sd(m.v) : 0);
+    }
+  }
+  /* ---- THE INDICATED LINE'S SMOOTHING ---- a centred average over k columns each side that leaves edges alone: a neighbour joins
+   * only while it lies within EDGE noise widths of the column itself, so jitter goes and a trip, a valve, a repeating swing or a
+   * one-column spike keeps its shape. `sd(v, n)` is the noise left in the average of a column's n readings, known from the instrument as above; a
+   * channel with none is not touched. The two end columns are part-filled, which is why n goes with the column. */
+  var EDGE = 7;   // two columns each carry it, so 5 widths of their difference
+  function smooth(means, k, sd) {
+    var n = means.length, out = new Array(n), i, any = false;
+    if (!(k > 0) || !sd) return means;
+    for (i = 0; i < n; i++) {
+      var m = means[i], s = m.v, c = 1, tol = EDGE * sd(m.v, m.n);
+      for (var q = 1; q <= k && tol > 0; q++) {
+        var a = i - q >= 0 ? means[i - q].v : null, b = i + q < n ? means[i + q].v : null;
+        if (a != null && Math.abs(a - m.v) > tol || b != null && Math.abs(b - m.v) > tol) break;   // both or neither: a one-sided average would lean
+        if (a != null) { s += a; c++; } if (b != null) { s += b; c++; }
+      }
+      if (c > 1) any = true;
+      out[i] = { t: m.t, v: s / c, lo: m.lo, hi: m.hi, n: m.n };
+    }
+    return any ? out : means;
+  }
+
+  RD.ChartMath = { markSwings: markSwings, smooth: smooth, EDGE: EDGE, niceStep: niceStep, holdRange: holdRange, bucketMeans: bucketMeans, windowStart: windowStart };
 }(typeof globalThis !== 'undefined' ? globalThis : this));

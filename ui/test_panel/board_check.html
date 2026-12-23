@@ -183,6 +183,17 @@
         ck('geom: the pressurizer has no port, so no flange, without a line on it', !P['pressurizer/relief-out'] &&
           Object.keys(P).filter(function (k) { return /^pressurizer\//.test(k); }).sort().join() === 'pressurizer/pressure-tap,pressurizer/spray-in,pressurizer/surge',
           Object.keys(P).filter(function (k) { return /^pressurizer\//.test(k); }).join());
+        /* THE SPRAY LINE (owner, 2026-12-23: "remove the dogleg from the sprayer pipe and have it go streight down to the cold leg"; it met
+         * the leg opposite the ECCS pipe and read as one pipe under it). Straight down from its one bend, on its own spot, over nothing. */
+        (function () {
+          var sp = (window.RD_PWR_BOARD_DOC.pipes || []).filter(function (p) { return p.id === 'pms3ytzwwqw'; })[0] || {}, wp = sp.waypoints || [], end = P[sp.to], ec = P['ims3yt5oyp8/c'];
+          ck('geom: the spray line drops straight from its one bend to the cold leg', !!end && wp.length === 1 && Math.abs(end.x - wp[0][0]) <= 0.5 && end.dir === 'up', JSON.stringify([wp, end && [end.x, end.y]]));
+          ck('geom: the spray line and the ECCS line meet the cold leg at least 15 px apart', !!end && !!ec && ec.dir === 'down' && Math.abs(end.x - ec.x) >= 15 && !P['ims3yt5oyp8/d'], JSON.stringify([end && end.x, ec && ec.x]));
+          var st = document.querySelector('.pwr-board-stage'), sr = st.getBoundingClientRect(), k = sr.width / st.offsetWidth, x = wp.length ? wp[wp.length - 1][0] : 0, hit = [], seen = 0;
+          st.querySelectorAll('.bd-text, .bd-value, .bd-readout, .bd-btn, .bd-box').forEach(function (e) { var q = e.getBoundingClientRect(); if (!q.width || !q.height) return; seen++;
+            var a = (q.left - sr.left) / k, b = (q.right - sr.left) / k, t = (q.top - sr.top) / k, u = (q.bottom - sr.top) / k; if (a < x + 4 && b > x - 4 && t < 560 && u > 295) hit.push((e.getAttribute('data-item') || e.textContent).slice(0, 20)); });
+          ck('geom: the spray line runs over no name, number, button or card (' + seen + ' looked at)', seen > 100 && !hit.length, hit.join('; '));
+        })();
         plumb('geom: SG feed line level with the feed tee (#237)', 'steamGenerator/fw-in', 'ims31q71cmu/a', 'y');
 
         // a tee is one piece with its pipes (owner, 2026-12-23): on their whole pixels, and no flange where they meet
@@ -191,7 +202,7 @@
         document.querySelectorAll('.pwr-board-stage [data-item]').forEach(function (t) { var ti = (window.RD_PWR_BOARD_DOC.items || []).filter(function (q) { return q.id === t.getAttribute('data-item'); })[0]; if (!ti || !/^(Tee|Cross)$/.test(ti.comp)) return;
           t.querySelectorAll('[data-port]').forEach(function (e) { var q = e.getBoundingClientRect(), x = (q.left + q.width / 2 - stq.left) / stk, y = (q.top + q.height / 2 - stq.top) / stk; teeAt.push([ti.id, x, y]);
             if (Math.abs(x - Math.round(x)) > 0.1 || Math.abs(y - Math.round(y)) > 0.1) teeOff.push(ti.id + ' ' + x.toFixed(2) + ',' + y.toFixed(2)); }); });
-        ck('geom: every tee leg ends on its pipe\'s own pixel (' + teeAt.length + ' legs)', teeAt.length === 28 && !teeOff.length, teeAt.length + ' ' + teeOff.join('; '));
+        ck('geom: every tee leg ends on its pipe\'s own pixel (' + teeAt.length + ' legs)', teeAt.length === 30 && !teeOff.length, teeAt.length + ' ' + teeOff.join('; '));
         // a valve bolted straight to a tee keeps its own flange there; the board draws none for the tee itself
         var own = [].concat.apply([], Object.keys(P).filter(function (k) { return !teeAt.some(function (t) { return t[0] === k.split('/')[0]; }); }).map(function (k) { return [[P[k].x, P[k].y]]; }));
         var teeFl = teeAt.filter(function (t) { var hit = function (q) { return Math.abs(+q[0] - t[1]) < 1.5 && Math.abs(+q[1] - t[2]) < 1.5; }; return flAt.some(function (f) { return hit([f[1], f[2]]); }) && !own.some(hit); });

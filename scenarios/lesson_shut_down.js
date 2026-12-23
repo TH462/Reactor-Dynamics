@@ -29,7 +29,7 @@
   /* the top row of readings is never dimmed */
   var TOP = ['imrzl4b7g9m', 'ims2immk7ks', 'ims2immxl2s', 'ims2immsvn6', 'ims2immon9z', 'ims2imn1nny'];
   var LOOP1 = ['reactorVessel', 'steamGenerator', 'imrobpq4a70', 'imrr4fnxhlc', 'imrr4g29a7c', 'ims2kt7fu64', 'ims2k3q7ehq',
-    'ims2k1rhzh3', 'ims3yt5oyp8', 'ims3x2n4o2p'].concat(TOP);
+    'ims2k1rhzh3', 'ims3yt5oyp8', 'bdSprayTee', 'ims3x2n4o2p'].concat(TOP);
   /* drawn over the rod drives, so the vessel's art would light them */
   var OVER_VESSEL = ['ims2hnpzc1t', 'imrpk4pjcpd', 'ims15i4eyhf', 'ims2hnyt0jk', 'imrpnzfsfcx', 'bdCtmtLbl', 'bdCtmtPress'];
   var LOOP2 = ['steamGenerator', 'imsgu622dld', 'imrpp99kx2y', 'imsgu024ehh', 'imrr45syy4v', 'imsgupfprkp', 'turbineGenerator',
@@ -69,8 +69,8 @@
         ask: 'Fuel in the reactor heats water by a nuclear reaction. Click the pipe where the water leaves.',
         scope: LOOP1, omit: OVER_VESSEL, names: [N.reactor, N.fuel, N.sg, N.pump],
         targets: [{ id: 'hot', label: 'Upper pipe, {thot} °F', items: ['imrr4fnxhlc', 'ims2kt7fu64'], pipes: ['pms2ktktnan', 'pms2ktjq4ma'] },
-                  { id: 'cold', label: 'Lower pipe, {tcold} °F', items: ['imrr4g29a7c', 'ims3x2n4o2p', 'ims3yt5oyp8', 'ims2k1rhzh3', 'ims2k3q7ehq'],
-                    pipes: ['pms3x37ze9p', 'pms3yu3x86i', 'pms3yu50gqp', 'pms2kp1148p', 'pms2kozvu94', 'pms2kovvgnh'], frame: ['imrr4g29a7c', 'ims3x2n4o2p', 'ims3yt5oyp8'] }],
+                  { id: 'cold', label: 'Lower pipe, {tcold} °F', items: ['imrr4g29a7c', 'ims3x2n4o2p', 'ims3yt5oyp8', 'bdSprayTee', 'ims2k1rhzh3', 'ims2k3q7ehq'],
+                    pipes: ['pms3x37ze9p', 'pms3yu3x86i', 'pmColdSpray', 'pms3yu50gqp', 'pms2kp1148p', 'pms2kozvu94', 'pms2kovvgnh'], frame: ['imrr4g29a7c', 'ims3x2n4o2p', 'ims3yt5oyp8', 'bdSprayTee'] }],
         right: ['hot'],
         yes: 'It leaves at {thot} °F, heats the steam generator and comes back at {tcold} °F. This is loop one.',
         yesShown: 'It is the upper pipe. Water leaves at {thot} °F and comes back at {tcold} °F. This is loop one.',

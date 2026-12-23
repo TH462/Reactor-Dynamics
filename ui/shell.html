@@ -80,7 +80,7 @@
       <!-- Bottom row: strip chart + alarm panel -->
       <div class="bottom-row">
         <div class="strip-chart" data-scanner-hint="Strip Chart — multi-parameter trend. Tick a parameter on the Indications tab to plot it; scrub to replay."
-              data-scanner-detail="Several parameters on one time base, so you can see cause and effect rather than one number at a time. Anything the plant indicates can go on it, and so can the true-state quantities on the Physics tab — the checkbox beside each value is what puts it there, which means you can plot a channel against the quantity it is supposed to be measuring. The window is a Settings-tab control; the plot keeps more history than it displays, so widening it reveals trend already recorded. In Teaching mode the traces come from physics; in Realistic they come from the instruments, so a failed sensor lies on the chart exactly as it lies on the board.">
+              data-scanner-detail="Several parameters on one time base, so you can see cause and effect rather than one number at a time. Anything the plant indicates can go on it, and so can the true-state quantities on the Physics tab — the checkbox beside each value is what puts it there, which means you can plot a channel against the quantity it is supposed to be measuring. The window is a Settings-tab control; the plot keeps more history than it displays, so widening it reveals trend already recorded. Each line follows the plant's own indication where there is one, so a failed sensor lies on the chart exactly as it lies on the board; the physics is drawn only where nothing measures it, or where you pick it in the chart settings. Shading beside a line marks a swing too short for the line to show.">
           <!-- THE CHART'S OWN CONTROLS (#439, spec §8). Window and export lived in the
                Settings tab; Settings is now a modal and modals pause, and pausing the
                plant to change how you are watching a transient is backwards — the
@@ -500,8 +500,9 @@
               <div class="g-section-title">Plotted</div>
               <div class="cs-count" id="coCount"></div>
               <p class="cs-note">Pick a side for each channel: <b>Indication</b> is what the
-                gauge reads, <b>Physics</b> is what the plant is actually doing. A channel set
-                to both draws its physics as a dashed line in the same lane.</p>
+                gauge reads, <b>Physics</b> is what the plant is actually doing. The chart starts
+                on the indication where there is one. A channel set to both draws its physics as
+                a dashed line in the same lane.</p>
             </div>
             <div class="cs-right">
               <input type="search" id="coFilter" class="cs-filter" placeholder="Filter channels…" autocomplete="off">

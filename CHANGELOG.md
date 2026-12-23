@@ -32,6 +32,17 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc31] — 2026-12-23
 
+- **The pressurizer spray pipe runs straight down to its own place on the cold leg** (#972, owner, 2026-12-23): it jogged left and met the leg opposite the
+  ECCS pipe, so the two read as one pipe passing under it. The ECCS keeps its joint, now a plain tee, 20 px away. The arcade board's spray pipe is straight too.
+- **The strip chart draws the plant's indications** (#972, owner, 2026-12-23): in Learning mode it drew the physics. Physics now stands only where the plant has
+  no instrument (reactivity, decay heat, coolant inventory), or where you pick it. An indicated line is averaged over 6 plant-seconds (3 before) and at
+  least 60 samples, and keeps the edge of a trip or a valve. At steady full power the power, Tavg
+  and hot leg lines wander over 2 to 8 % of their lanes in the 1, 5 and 30 minute windows (physics 0 to 6 %). The number beside it is the one the board shows.
+  On the arcade board the hot leg reading moved left of the spray pipe, which ran through its digits.
+- **No shaded area round a steady strip chart line** (#972, owner, 2026-12-23): it was sensor noise. Shading now marks only a swing the line hides, such as a
+  pressure spike or a relief lift between two points at 600×. The chart knows each instrument's noise from its own data, so a swing
+  that repeats (a relief valve cycling) is drawn: 8.4 to 15.6 psi (0.06 to 0.11 MPa) of the gauge's 11.0 to 19.6 psi (0.08 to 0.14 MPa).
+- **The steam generator walkthrough's three level steps draw both SG Level lines** (#972): the gauge solid, the true level dashed, as their notes say.
 - **Raise power step 4 takes about 1.5 to 2.5 minutes of real time again** (it was 5 to 7.5). In steps 4 to 7 the card now asks for ΔREF between −1.5 and +5.0 °F (−0.8 and +2.8 °C) for half a plant-minute before the next load increase; it asked for ±1.5 °F (±0.8 °C) held for 2 plant-minutes, which meant inserting rods against the falling boron. Step 9 still holds ±1.5 °F at full power. The whole walkthrough is about 50 plant-minutes, was about 70. The alarm notes of steps 4 to 7 are re-measured. Step 6 no longer makes the player wait on boron once the water is warm, step 7's Heatup Rate High no longer slows the clock, and Continue stays lit for a player who stops to read on steps 4 to 7, and lines 4i, 5c and 6d say to press ⏸ (Pause) or tap INSERT. New checks ride a player who reads for 8 s a row: no step may take more than 180 s of real time, or 300 s for one who taps every 90 s.
 - **Startup Part 2 moves the rods faster** (#972, owner, 2026-12-23): step 5 asks for FAST rods, so the button is held about 33 seconds instead of 49.
   Step 6 asks for MED. Step 7 asks for MED instead of SLOW and stops at rod position 465, held about 6 seconds instead of 18; the clock plays 5× there

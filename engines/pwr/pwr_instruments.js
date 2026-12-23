@@ -657,6 +657,19 @@
   // casualty relief). Frozen so a consumer cannot edit the authority.
   PWRInstruments.DERIVED_FROM = DERIVED_FROM;
 
+  /* HOW WIDE A CHANNEL'S OWN NOISE IS (one standard deviation, in the channel's unit; decades on a log channel), for a display that must
+   * tell noise from a real swing (the strip chart, 2026-12-23). A sourced channel carries it in its spec. A derived channel inherits its
+   * inputs' noise through its own arithmetic: MEASURED per plant step on the standard plant, larger of full power and hot zero power
+   * (subcooling: Tavg's own, which it follows whenever Tavg is the hotter side). `test/verify_chart_bands.js` measures every one again. */
+  var DERIVED_NOISE = { subcooling_margin: 0.17, pzr_level_dev: 0.4, tavg_tref_dev: 0.17, tavg_rate: 0.21, loop_delta_t: 0.72,
+    otdt_setpoint: 0.57, otdt_margin: 0.91, opdt_margin: 0.72 };
+  PWRInstruments.noiseOf = function (id) {
+    var c = RD.PWR_CONFIG && RD.PWR_CONFIG.instruments, sp = c && c[id];
+    if (!sp || Array.isArray(sp)) return { sd: 0, ref: 0, tau: 0, log: false };
+    return { sd: (DERIVED_NOISE[id] || sp.noise || 0) * (RD.PWR_CONFIG.instrument_noise_scale == null ? 1 : RD.PWR_CONFIG.instrument_noise_scale),
+      ref: sp.noise_ref || 0, tau: sp.noise_tau || 0, log: !!sp.log };
+  };
+
   RD.PWRInstruments = PWRInstruments;
 
 })(globalThis.RD || (globalThis.RD = {}));
