@@ -9,8 +9,8 @@
  *     gone, so visits are A FLOOR. A visit is a browser session, not a person.
  *   Dev builds, bots and visits that only saw the website are left out of every query (filters.js).
  *
- * TWO CLOCKS (#791, #797). A visit's length is the longer of its first-to-last write and
- * max(double6), t_session, which survives a reload; double5, t_page, restarts at every reload and is
+ * TWO CLOCKS (#791, #797). A visit's length is from its first simulator event to its last, the longer of the write
+ * times and of double6, t_session, which survives a reload (max minus min: it can have started before the range); double5, t_page, restarts at every reload and is
  * right only for "the first 60 seconds", which is about the page. EVERY visit is in the length, not
  * only those that sent session_end: reading only those gave a middle of 1.9 minutes that was wrong.
  * A length of 0 means that all its events came in one write; it has its own row, never "under a minute".
@@ -28,6 +28,7 @@ import { readPlayDays } from './daily.js';
 import { dayRange } from './stats.js';
 import { fetchReleaseMarkers, markersByDay } from './analytics.js';
 import { controlName, panelName, startName, modeName } from './controls.js';
+import { cameWith, jumps, PART_KEY, CLOCK_COLUMNS, clockSpan } from './states.js';
 
 const PLAYED = "('command', 'walkthrough_start', 'guided_start', 'mission_start', 'failure_inject')";
 const CAP = 20000;
@@ -61,20 +62,20 @@ async function releaseOptions(t, where) {
     .sort((a, b) => b.at - a.at);
 }
 
-/* Every visit once: [{ day, secs }]. */
+/* Every visit once: [{ day, end, secs }]. */
 async function readLengths(t, where) {
-  const rows = await sql(t, `SELECT blob4 AS session, min(timestamp) AS first_seen, max(timestamp) AS last_seen, max(double6) AS t_last
+  const rows = await sql(t, `SELECT blob4 AS session, min(timestamp) AS first_seen, max(timestamp) AS last_seen, ${CLOCK_COLUMNS}
     FROM ${DATASET} WHERE ${where} GROUP BY session LIMIT ${CAP}`);
   return rows.map((r) => {
-    const a = utc(r.first_seen), write = (utc(r.last_seen) - a) / 1000;
-    return { day: etDay(a), secs: Math.max(write > 0 ? write : 0, num(r.t_last)) };
+    const a = utc(r.first_seen), b = utc(r.last_seen);
+    return { day: etDay(a), end: b, secs: Math.max((b - a) / 1000 || 0, clockSpan(r.t_first, r.t_last)) };
   });
 }
 
 /* What each visit did in the first 60 seconds after the page loaded. */
 async function readFirstMinute(t, where) {
   const rows = await sql(t, `SELECT blob1 AS ev, blob4 AS session, blob5 AS k, double5 AS t FROM ${DATASET}
-    WHERE blob1 IN ('command', 'panel_open') AND ${where} AND timestamp >= ${COLUMNS_SINCE}
+    WHERE blob1 IN ('command', 'panel_open') AND blob5 <> 'rod_stop' AND ${where} AND timestamp >= ${COLUMNS_SINCE}
       AND double5 >= 0 AND double5 <= 60 LIMIT ${CAP}`);
   const first = { command: new Map(), panel_open: new Map() }, touched = new Map();
   rows.forEach((r) => {
@@ -85,16 +86,51 @@ async function readFirstMinute(t, where) {
   });
   const tally = (m, name) => {
     const by = new Map();
-    m.forEach((v) => by.set(v.k, (by.get(v.k) || 0) + 1));
-    return [...by.entries()].map(([k, n]) => ({ name: name(k), n })).sort((a, b) => b.n - a.n);
+    m.forEach((v) => by.set(name(v.k), (by.get(name(v.k)) || 0) + 1));
+    return [...by.entries()].map(([k, n]) => ({ name: k, n })).sort((a, b) => b.n - a.n);
   };
-  return { command: tally(first.command, controlName), panel: tally(first.panel_open, panelName), touched, capped: rows.length >= CAP };
+  return { command: tally(first.command, (k) => (RODS.indexOf(k) < 0 ? controlName(k) : ROD_NAME)), panel: tally(first.panel_open, panelName), touched, capped: rows.length >= CAP };
 }
 
 // One key, its visits and its events, most visits first.
 const byKey = (t, where, ev, key, name) => sql(t, `SELECT ${key} AS k, count(DISTINCT blob4) AS sessions, sum(_sample_interval) AS n
     FROM ${DATASET} WHERE blob1 = '${ev}' AND ${where} GROUP BY k LIMIT 500`)
   .then((rows) => rows.map((r) => ({ id: r.k, name: name(r.k), n: num(r.sessions), uses: num(r.n) })).sort((a, b) => b.n - a.n || b.uses - a.uses));
+
+/* The rods are one control with three ids: hold to move, let go, one step. Letting go is not a press, but a visit whose
+ * only rod row is that one did move them. */
+const RODS = ['rod_start', 'rod_nudge', 'rod_stop'], ROD_NAME = 'Control rods';
+const inRods = "blob5 IN ('" + RODS.join("', '") + "')";
+async function readControls(t, where) {
+  const ask = (key, more) => sql(t, `SELECT ${key} AS k, count(DISTINCT blob4) AS sessions, sumIf(_sample_interval, blob5 <> 'rod_stop') AS n
+    FROM ${DATASET} WHERE blob1 = 'command' AND ${where}${more} GROUP BY k LIMIT 500`);
+  const [all, rods] = await Promise.all([ask(`if(${inRods}, 'rods', blob5)`, ''), ask('blob5', " AND blob5 IN ('rod_start', 'rod_nudge')")]);
+  const list = (rows, name) => rows.map((r) => ({ id: r.k, name: name(r.k), n: num(r.sessions), uses: num(r.n) })).sort((a, b) => b.n - a.n || b.uses - a.uses);
+  return { all: list(all, (k) => (k === 'rods' ? ROD_NAME : controlName(k))), rods: list(rods, (k) => (k === 'rod_start' ? 'Button held down' : 'One step at a time')) };
+}
+
+/* Modes, grid, trips and core damage: what the player brought about, apart from what was loaded (states.js).
+ * -> { modes: [{ id, name, n }], grid, gridLoaded, trips, tripsLoaded, pressed, damaged, capped } */
+async function readStates(t, where) {
+  const rows = await sql(t, `SELECT blob4 AS s, blob1 AS event, blob5 AS key, double3 AS mode, double2 AS sim, double6 AS t FROM ${DATASET}
+    WHERE (blob1 IN ('plant_mode', 'milestone', 'walkthrough_start') OR (blob1 = 'command' AND blob5 IN ('scram', 'rewind', 'rewind_to_step', 'start_checklist')))
+      AND ${where} LIMIT ${CAP}`);
+  const by = new Map(), modes = new Map(), got = { on_grid: new Set(), scram: new Set(), core_damage: new Set() }, came = { on_grid: new Set(), scram: new Set(), core_damage: new Set() };
+  const press = new Set();
+  rows.forEach((r) => { const s = String(r.s); if (!by.has(s)) by.set(s, []); by.get(s).push(r); });
+  by.forEach((list, s) => {
+    const near = jumps(list);
+    list.forEach((r) => {
+      if (r.event === 'command' && r.key === 'scram') press.add(s);
+      if (r.event === 'plant_mode' && !cameWith(r, near)) { const m = num(r.mode); if (!modes.has(m)) modes.set(m, new Set()); modes.get(m).add(s); }
+      if (r.event === 'milestone' && got[r.key]) (cameWith(r, near) ? came : got)[r.key].add(s);
+    });
+  });
+  const only = (k) => [...came[k]].filter((s) => !got[k].has(s)).length;
+  return { modes: [...modes.entries()].sort((a, b) => a[0] - b[0]).map(([m, v]) => ({ id: m, name: modeName(m), n: v.size })),
+    grid: got.on_grid.size, gridLoaded: only('on_grid'), trips: got.scram.size, tripsLoaded: only('scram'), damaged: got.core_damage.size,
+    pressed: [...got.scram].filter((s) => press.has(s)).length, capped: rows.length >= CAP };
+}
 
 /* sumIf over double7: 1 refused, 0 accepted, -1 a client too old to say, which is in neither. */
 async function readRefused(t, where) {
@@ -247,9 +283,10 @@ export const FAILURE_NAMES = {
   pzr_level_sensor_low: "Pressurizer Level Sensor Failed Low",
 };
 
-function failureName(id) {
-  const m = /^instr\.([a-z]+)\.(.+)$/.exec(id);
-  if (m) return 'Instrument failure: ' + m[2] + ' (' + m[1] + ')';
+/* The one wording of a failure, for every page. */
+export function failureName(id) {
+  const m = /^instr\.([a-z_]+)\.(.+)$/.exec(id);
+  if (m) return 'Instrument failure: ' + m[2].replace(/_/g, ' ') + ' (' + m[1].replace(/_/g, ' ') + ')';
   return FAILURE_NAMES[id] || id || '(none)';
 }
 
@@ -282,9 +319,9 @@ function lengthBox(list) {
     .concat(LENGTHS.map((b, i) => ({ name: b.label, n: known.filter((s) => s < b.max && (!i || s >= LENGTHS[i - 1].max)).length })));
   return '<p class="n">' + at(0.5) + ' <small>is the middle visit</small></p>'
     + (secs.length >= SMALL_SAMPLE ? '<p>One in four stayed ' + at(0.75) + ' or longer, one in twenty ' + at(0.95) + ' or longer.</p>' : '')
-    + top(rows, secs.length, { shown: rows.length })
+    + top(rows, secs.length, { shown: rows.length }) + (secs.length >= SMALL_SAMPLE ? sub('% of the ' + visits(secs.length) + ' counted here.') : '')
     + sub('This is how long the tab was open, not how long they played. The longest are usually forgotten tabs.')
-    + fold('How the length is measured', sub('From a visit’s first event to its last one, so it is a low count. “No length recorded” means that all its events arrived at once: '
+    + fold('How the length is measured', sub('From the visit’s first event in the simulator to its last one, within the chosen dates, so it is a low count. Time on the website before that is not in it. “No length recorded” means that all its events arrived at once: '
       + 'the visit was short, but how short is not known. The longest was ' + at(1) + '. The visits are two groups, many very short ones and a long tail, so the middle visit describes neither well.'))
     + (list.length >= CAP ? '<p class="warn">Too many visits to read; the newest or oldest may be missing.</p>' : '');
 }
@@ -312,18 +349,19 @@ export async function usagePage(env, url) {
   const mine = picked ? ` AND blob3 = ${sqlStr(picked.release)} AND blob2 = ${sqlStr(picked.channel)}` : '';
   const where = everyone + mine, ask = (fn) => attempt(fn);
 
-  const [releases, lengths, plays, marks, starts, minute, controls, panels, parts, failures, modes, wrong, refused] = await Promise.all([
+  const [releases, lengths, plays, marks, starts, minute, controls, panels, parts, failures, states, refused, firsts, named] = await Promise.all([
     ask(() => releaseOptions(t, everyone)), ask(() => readLengths(t, where)),
     ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where + mine)), ask(() => fetchReleaseMarkers(t)),
     ask(() => byKey(t, where, 'session_start', 'blob5', (k) => (Object.prototype.hasOwnProperty.call(GUIDED_STARTS, k) ? GUIDED_STARTS[k].title + ' (scenario)' : startName(k)))),
     ask(() => readFirstMinute(t, where)),
-    ask(() => byKey(t, where, 'command', 'blob5', controlName).then((v) => v.filter((r) => r.id !== 'rod_stop'))),      // letting go of a held rod button is not a press
+    ask(() => readControls(t, where)),
     ask(() => byKey(t, where, 'panel_open', 'blob5', panelName)),
-    ask(() => sql(t, `SELECT blob1 AS ev, count(DISTINCT blob4) AS n FROM ${DATASET} WHERE blob1 IN ('walkthrough_start', 'guided_start', 'mission_start', 'failure_inject', 'walkthrough_rewind', 'feedback_open', 'rating')
-      AND ${where} GROUP BY ev`)),
+    ask(() => sql(t, `SELECT ${PART_KEY} AS part, count(DISTINCT blob4) AS n FROM ${DATASET} WHERE ${where} GROUP BY part`)),
     ask(() => byKey(t, where, 'failure_inject', 'blob8', (k) => failureName(String(k || '')))),
-    ask(() => byKey(t, where, 'plant_mode', 'double3', (k) => modeName(num(k)))),
-    ask(() => byKey(t, where, 'milestone', 'blob5', String)), ask(() => readRefused(t, where)),
+    ask(() => readStates(t, where)), ask(() => readRefused(t, where)),
+    /* The first row ever kept of each part, whatever the range or the version: before it nobody COULD be counted. */
+    ask(() => sql(t, `SELECT ${PART_KEY} AS part, min(timestamp) AS first_seen FROM ${DATASET} WHERE blob2 <> 'dev'${SIM_ROWS} GROUP BY part`)),
+    ask(() => sql(t, `SELECT min(timestamp) AS first_seen FROM ${DATASET} WHERE blob1 = 'failure_inject' AND blob2 <> 'dev'`)),
   ]);
 
   const total = lengths.v ? lengths.v.length : null, rel = marks.v ? markersByDay(marks.v, dayRange(range.from, range.to)) : null;
@@ -347,58 +385,69 @@ export async function usagePage(env, url) {
   const minuteBox = (v) => {
     const touched = [...v.touched.values()], inRange = (a, b) => touched.filter((n) => n >= a && n <= b).length;
     const rows = [['1', 1, 1], ['2 or 3', 2, 3], ['4 to 7', 4, 7], ['8 or more', 8, Infinity]].map((b) => ({ name: b[0], n: inRange(b[1], b[2]) }));
-    if (total != null) rows.unshift({ name: 'Nothing', n: Math.max(0, total - v.touched.size) });
-    return top(rows, total)
+    if (total != null) rows.unshift({ name: 'Nothing recorded', n: Math.max(0, total - v.touched.size) });
+    return top(rows, total) + ofAll
+      + sub('Pressing Play is not recorded, so “Nothing recorded” also holds the people who only started the plant and watched.')
       + '<h3>The first panel they opened</h3>' + top(v.panel, total, { none: 'Nobody opened a panel in the first minute.' })
       + (v.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : '')
-      + fold('How the first minute is counted', sub('The 60 seconds start when the page loads, and start again after a reload. The shares are of every visit, also those that touched nothing.'));
+      + fold('How the first minute is counted', sub('The 60 seconds start when the page loads, and start again after a reload. Letting go of a held rod button is not a touch of its own.'));
   };
-  const PART = { walkthrough_start: 'Started a walkthrough', guided_start: 'Started a scenario', mission_start: 'Started a lesson', failure_inject: 'Injected a failure',
-    walkthrough_rewind: 'Rewound a walkthrough', feedback_open: 'Opened the feedback form', rating: 'Rated a part' };
-  const partRows = (v) => v.map((r) => ({ name: PART[r.ev] || String(r.ev), n: num(r.n) })).sort((a, b) => b.n - a.n);
-  const WRONG = { scram: 'The reactor tripped', core_damage: 'The core was damaged' };
-  const bad = (v) => ['scram', 'core_damage'].map((k) => ({ name: WRONG[k], n: (v.find((r) => r.id === k) || { n: 0 }).n }));
-  const grid = (v) => { const g = v.find((r) => r.id === 'on_grid'); return sub(visits(g ? g.n : 0) + ' connected the generator to the grid.'); };
+  const PART = { walkthrough: 'Started a walkthrough', scenario: 'Started a scenario', lesson: 'Started a lesson', failure: 'Injected a failure',
+    rewind: 'Rewound a walkthrough', feedback: 'Opened the feedback form', rating: 'Rated a part' };
+  /* A part that is newer than the oldest visit here is a share of the visits that were still open when its first row came. */
+  const partRows = (v) => v.filter((r) => PART[r.part]).map((r) => {
+    const n = num(r.n), f = (firsts.v || []).find((x) => x.part === r.part), at = f ? utc(f.first_seen) : 0;
+    const of = lengths.v ? lengths.v.filter((x) => x.end >= at).length : null;
+    return { name: PART[r.part], n, note: count(n) + (!firsts.v || of == null ? '' : of < total ? (of >= SMALL_SAMPLE ? pct(n, of).replace(')', ' of ' + count(of) + ' since ' + say(etDay(at)) + ')') : ' since ' + say(etDay(at))) : pct(n, of)) };
+  }).sort((a, b) => b.n - a.n);
+  const ofAll = total == null || total < SMALL_SAMPLE ? '' : sub('% of the ' + visits(total) + ' counted here.');
+  const cut0 = (v) => (v.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : '');
+  const bad = (v) => [{ name: 'The reactor tripped', n: v.trips }, { name: 'The core was damaged', n: v.damaged }];
+  const grid = (v) => sub('At least ' + visits(v.grid) + ' connected the generator to the grid.')
+    + fold('Why “at least”', sub('The simulator reports the grid once per visit. In ' + visits(v.gridLoaded) + ' that one report came from a plant that was loaded, reset or rewound with the generator already connected. '
+      + 'They are left out, though some of them may have connected it themselves later.'));
 
   /* MEASURED 2026-12-23: most visits with a trip have no press of SCRAM, so "many are on purpose" was wrong. The page counts it
    * instead of saying it. A press is matched to a visit, not to the trip, hence the wording. */
-  const pressedTrip = (v) => { const all = (v.find((r) => r.id === 'scram') || { n: 0 }).n, own = controls.v && (controls.v.find((r) => r.id === 'scram') || { n: 0 }).n;
-    return !controls.v || !all ? '' : sub(visits(own) + ' pressed SCRAM themselves.' + (own < all ? ' In the others no such press is recorded.' : '')); };
+  const pressedTrip = (v) => (!v.trips ? '' : sub('Of the ' + visits(v.trips) + ' with a trip, ' + count(v.pressed) + ' also pressed SCRAM.' + (v.pressed < v.trips ? ' In the others no such press is recorded.' : '')))
+    + (v.tripsLoaded ? sub(visits(v.tripsLoaded) + ' began with a saved plant that had already tripped. They are not counted. A saved plant opened later in a visit cannot be told apart.') : '');
+  const which = named.v && named.v[0] && utc(named.v[0].first_seen) > utc(range.from + ' 00:00:00') ? ' Which failure it was is recorded since ' + say(etDay(utc(named.v[0].first_seen))) + ', so earlier ones are missing here.' : '';
 
   return page(top0 + few
     + (total == null ? '' : '<p><b>' + visits(total) + '</b> opened the simulator in ' + esc(range.label) + ', ' + esc(label) + '.</p>')
     + '<div class="pg wide2">'
     + box('Visits that played', plays, 'Visits that played', (v) => trend(playDays, ['Visits that played'], { dayText: say, gapText: gap(plays), label: 'Visits that played, per day' })
       + (v.capped ? '<p class="warn">Too many rows to read; this line is short.</p>' : ''))
-    + box('Middle visit length, in minutes', lengths, 'Visit lengths', (v) => trend(lengthDays(range, today, v, rel), ['Minutes'], { dayText: say, label: 'Middle visit length per day, in minutes',
+    + box('Middle visit length, in minutes', lengths, 'Visit lengths', (v) => trend(lengthDays(range, today, v, rel), ['Minutes'], { dayText: say, digits: 1, label: 'Middle visit length per day, in minutes',
       gapText: (d) => (d.few ? 'only ' + visits(d.few) + ', too few' : 'no data') }))
     + '</div>' + (marks.err ? failed('The release dates', marks) : '')
     + sub((range.to === today ? 'Today is unfinished (hollow point). ' : '') + 'A break in a line is a day without data or, for the length, with fewer than ' + DAY_MIN + ' visits.')
 
     + '<h2>How do they start?</h2><div class="pg">'
-    + box('Starting condition', starts, 'Starting conditions', (v) => top(v, total) + uses(v, 'Starting condition', 'Starts')
+    + box('Starting condition', starts, 'Starting conditions', (v) => top(v, total) + ofAll + uses(v, 'Starting condition', 'Starts')
       + sub('The simulator opens at full power, so that row also holds everyone who changed nothing. A visit that loaded two is in both.'))
     + box('Controls and panels touched in the first 60 seconds', minute, 'The first 60 seconds', minuteBox)
-    + box('The first control they pressed', minute, 'The first control', (v) => top(v.command, total, { none: 'Nobody pressed a control in the first minute.' }) + sub('In the first 60 seconds.'))
+    + box('The first control they pressed', minute, 'The first control', (v) => top(v.command, total, { none: 'Nobody pressed a control in the first minute.' }) + ofAll + sub('In the first 60 seconds.'))
 
     + '</div><h2>What do they use?</h2><div class="pg">'
-    + box('Controls', controls, 'Controls', (v) => top(v, total, { none: 'No control was pressed.' }) + uses(v, 'Control', 'Presses')
+    + box('Controls', controls, 'Controls', (v) => top(v.all, total, { none: 'No control was pressed.' }) + ofAll
+      + (v.rods.length ? fold('Control rods: held down or step by step', top(v.rods, total) + sub('A visit that did both is in both.')) : '') + uses(v.all, 'Control', 'Presses')
       + sub('Only what people pressed: what a walkthrough or a scenario does by itself is not in here. The exception is a lesson: it sets the simulation speed itself, and its Show me button can press SCRAM. Quick repeats of one control count as one press.'))
-    + '<div>' + box('Parts and features', parts, 'Parts and features', (v) => top(partRows(v), total, { none: 'None of them was used.' }) + '<p class="sub"><a href="?view=walkthroughs' + range.qs + '">How far they get in each one</a></p>') + '<div style="height:10px"></div>'
-    + box('Panels', panels, 'Panels', (v) => top(v, total, { none: 'No panel was opened.' }) + uses(v, 'Panel', 'Times opened'))
+    + '<div>' + box('Parts and features', parts, 'Parts and features', (v) => top(partRows(v), total, { none: 'None of them was used.' }) + ofAll + sub('A part that is newer than the first of these visits is a share of the visits since then.') + '<p class="sub"><a href="?view=walkthroughs' + range.qs + '">How far they get in each one</a></p>') + '<div style="height:10px"></div>'
+    + box('Panels', panels, 'Panels', (v) => top(v, total, { none: 'No panel was opened.' }) + ofAll + uses(v, 'Panel', 'Times opened'))
     + '</div><div>' + box('Failures they injected', failures, 'Failures', (v) => top(v, 0, { none: 'Nobody injected a failure.' }) + uses(v, 'Failure', 'Times injected')
-      + (v.length ? sub('Only those chosen on the Inject Failure tab.') : '')) + '</div>'
+      + sub('Visits per failure, only those chosen on the Inject Failure tab.' + which)) + '</div>'
 
     + '</div><h2>How long do they stay?</h2><div class="pg wide2">'
     + box('Visit length', lengths, 'Visit lengths', lengthBox)
-    + box('Plant modes they reached', modes, 'Plant modes', (v) => top(v.slice().sort((a, b) => num(a.id) - num(b.id)), total, { none: 'None recorded.' })
-      + sub('A mode counts when the plant changes into it, so the mode a visit starts in is not counted. A reactor trip at power puts the plant in Mode 3.'))
+    + box('Plant modes they reached', states, 'Plant modes', (v) => top(v.modes, total, { none: 'None recorded.' }) + ofAll + cut0(v)
+      + sub('A mode counts when the plant changes into it while it runs. A mode that came with a loaded, reset or rewound plant is left out. A reactor trip at power puts the plant in Mode 3.'))
 
     + '</div><h2>What goes wrong?</h2><div class="pg wide2">'
-    + box('Trips and core damage', wrong, 'Trips', (v) => top(bad(v), total, { max: total || undefined }) + grid(v) + pressedTrip(v))
+    + box('Trips and core damage', states, 'Trips', (v) => top(bad(v), total, { max: total || undefined }) + ofAll + cut0(v) + pressedTrip(v) + grid(v))
     + box('Commands the plant refused', refused, 'Refused commands', (v) => top(v.map((r) => ({ name: r.name, n: r.refused, note: count(r.refused) + ' of ' + count(r.presses) + ' presses' })), 0, { none: 'No command was refused.' })
       + asTable(v.map((r) => ({ name: r.name, refused: r.refused, presses: r.presses, share: Math.round((100 * r.refused) / r.presses) + ' %',
-        why: [...r.why.entries()].map(([k, n]) => k + ' ' + n).join(', ') || 'not recorded' })), [col('name', 'Control', 1), col('refused', 'Refused'), col('presses', 'Presses'), col('share', 'Share'), col('why', 'Reason', 1)])
+        why: [...r.why.entries()].map(([k, n]) => k + ' ' + n).join(', ') || 'not recorded' })), [col('name', 'Control', 1), col('refused', 'Refused'), col('presses', 'Presses'), col('share', 'Refused, % of presses'), col('why', 'Reason', 1)])
       + fold('What is not in here', sub('Play, reset and starting a scenario do not go through this check. Presses from versions too old to report a refusal are left out, not counted as accepted.')))
     + '</div>' + fold('How these are counted', sub('These are visits, not people. The data store drops a small share of the rows, so visits are a low count, while presses are corrected for it. Quick repeats of one control, less than a quarter of a second apart, are one press. '
       + 'Bots, test builds and visits that only saw the website are left out.')) );

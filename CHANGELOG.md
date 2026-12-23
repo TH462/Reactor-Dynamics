@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Analytics site, wrong counts on Playing and Visits one by one corrected (owner only)** (2026-12-23). A plant that was loaded, reset or
+  rewound is no longer counted as a mode reached, a grid connection or a trip; a visit's time line says "Loaded". Parts that exist only since 1.11.0 are a
+  share of the visits since then, and older scenario and failure visits are found by their commands. A visit's length starts at its first
+  event in the simulator. The rods are one control. Every percentage says of what.
 - **Analytics site, Visits one by one rebuilt (owner only)** (owner, 2026-12-23: "Need better charts and organization"). Each visit is a
   card: when, how long, where from, what they did in words, how it ended; a chart of visits per day above. Sorting and filters now cover the
   whole range, not the newest 100 visits. The page of one visit is a time line, with every row in a fold. Two notes on Playing were wrong

@@ -327,21 +327,30 @@ async function renderQS(rows, qs, seen) {
  * of the Walkthroughs page (rebuilt 2026-12-23). `play(c)` runs every check through c, so that
  * --breaks can run it once per broken line and see the named check go red. */
 var BREAK = null;
+var SHORT0 = '';
 var REL = 'Alpha 1.7.10', DAY0 = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
 function span(i, secs, tl) { var a = Date.parse(DAY0 + 'T16:00:00Z'), f = function (ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); };
-  return { session: 's' + i, first_seen: f(a), last_seen: f(a + secs * 1000), t_last: tl || 0 }; }
+  return { session: 's' + i, first_seen: f(a), last_seen: f(a + secs * 1000), t_first: 0, t_last: tl || 0 }; }
 function playData() {
   var spans = [0, 30, 90, 200, 400, 400, 900, 2000, 5000, 100, 100].map(function (s, i) { return span(i, s); });
   spans.push(span(11, 10, 20000));                                     // the session clock is the longer
+  spans[1].t_first = 5000000; spans[1].t_last = 5000030;               // a tab that was open for weeks before the first row here
+  var st = function (s, event, key, sim, t, mode) { return { s: s, event: event, key: key, sim: sim, t: t, mode: mode || 0 }; };
   return { spans: spans,
     releases: [{ release: 'Alpha 1.7.9', channel: 'public', last_seen: '2026-09-02 00:00:00', sessions: 9 }, { release: REL, channel: 'public', last_seen: '2026-09-09 00:00:00', sessions: 2 }],
     session_start: [{ k: 'hot_full_power', sessions: 11, n: 13 }, { k: 'davis_besse', sessions: 1, n: 1 }],
-    command: ['scram', 'set_speed', 'set_rcp', 'rod_start', 'rod_stop', 'set_afw', 'set_hpi', 'latch_turbine', '<img src=x>', 'close_porv'].map(function (k, i) { return { k: k, sessions: 10 - i, n: 100 - i }; }),
-    panel_open: [{ k: 'failures', sessions: 3, n: 4 }], failure_inject: [{ k: 'stuck_porv_open', sessions: 3, n: 5 }],
-    plant_mode: [{ k: 3, sessions: 4, n: 4 }], milestone: [{ k: 'scram', sessions: 6, n: 6 }, { k: 'on_grid', sessions: 5, n: 5 }],
-    parts: [{ ev: 'walkthrough_start', n: 4 }],
+    command: ['scram', 'set_speed', 'set_rcp', 'rods', 'set_steam_dump', 'set_afw', 'set_hpi', 'latch_turbine', '<img src=x>', 'close_porv'].map(function (k, i) { return { k: k, sessions: 10 - i, n: 100 - i }; }),
+    rods: [{ k: 'rod_start', sessions: 6, n: 40 }, { k: 'rod_nudge', sessions: 5, n: 57 }],
+    panel_open: [{ k: 'failures', sessions: 3, n: 4 }], failure_inject: [{ k: 'stuck_porv_open', sessions: 3, n: 5 }, { k: 'instr.drift.pzr_level', sessions: 1, n: 1 }],
+    /* s1 loads a plant (grid and Mode 5 at once), then trips it 3 plant seconds later with SCRAM. s2 reaches Mode 4 and the grid itself, and rewinds
+     * into Mode 1. s3 opens a saved plant that had tripped. s4 trips by itself, at high speed late in the visit. s5: a client without the visit clock. */
+    states: [st('s1', 'milestone', 'on_grid', 0, 30), st('s1', 'plant_mode', '', 0, 30, 5), st('s1', 'command', 'scram', 0, 40), st('s1', 'milestone', 'scram', 3, 40), st('s1', 'plant_mode', '', 3, 40, 3),
+      st('s2', 'plant_mode', '', 900, 100, 4), st('s2', 'milestone', 'on_grid', 2000, 200), st('s2', 'command', 'rewind_to_step', 0, 300), st('s2', 'plant_mode', '', 700, 301, 1),
+      st('s3', 'milestone', 'scram', 80000, 2), st('s4', 'milestone', 'scram', 9000, 60), st('s4', 'plant_mode', '', 9000, 60, 3), st('s5', 'milestone', 'scram', 500, -1)],
+    parts: [{ part: 'walkthrough', n: 4 }, { part: 'feedback', n: 1 }, { part: '', n: 12 }],
+    firsts: [{ part: 'walkthrough', first_seen: '2026-01-01 00:00:00' }, { part: 'feedback', first_seen: DAY0 + ' 16:00:20' }], named: [{ first_seen: DAY0 + ' 16:02:00' }],
     refused: [{ action: 'reset_rps', code: '', presses: 10, refused: 6, sessions: 3 }, { action: 'reset_rps', code: 'hot', presses: 10, refused: 1, sessions: 1 }, { action: 'scram', code: '', presses: 9, refused: 0, sessions: 3 }],
-    minute: [{ ev: 'command', session: 's1', k: 'set_rcp', t: 30 }, { ev: 'command', session: 's1', k: 'scram', t: 5 }, { ev: 'panel_open', session: 's2', k: 'failures', t: 9 }],
+    minute: [{ ev: 'command', session: 's1', k: 'set_rcp', t: 30 }, { ev: 'command', session: 's1', k: 'scram', t: 5 }, { ev: 'panel_open', session: 's2', k: 'failures', t: 9 }, { ev: 'command', session: 's3', k: 'rod_nudge', t: 9 }, { ev: 'command', session: 's4', k: 'rod_start', t: 9 }],
     hours: [{ s: 's1', h: DAY0 + ' 16:00:00', o: 1, p: 1 }, { s: 's2', h: DAY0 + ' 16:00:00', o: 1, p: 0 }] };
 }
 function playSql(d, seen, fail) {
@@ -349,9 +358,10 @@ function playSql(d, seen, fail) {
     q = String(q); seen.push(q);
     if (fail && fail.test(q)) return Promise.reject(new Error('boom'));
     var m = /AS k, count\(DISTINCT blob4\) AS sessions, sum\(_sample_interval\) AS n\s+FROM \S+ WHERE blob1 = '(\w+)'/.exec(q);
-    return Promise.resolve((m ? d[m[1]] : /double11 = 1/.test(q) ? d.bots : /GROUP BY release, channel/.test(q) ? d.releases
-      : /AS first_seen, max\(timestamp\) AS last_seen, max\(double6\)/.test(q) ? d.spans : /double5 >= 0 AND double5 <= 60/.test(q) ? d.minute
-        : /sumIf/.test(q) ? d.refused : /GROUP BY s, h/.test(q) ? d.hours : /'guided_start', 'mission_start', 'failure_inject', 'walk/.test(q) ? d.parts : []) || []);
+    return Promise.resolve((m ? d[m[1]] : /AS part, min\(/.test(q) ? d.firsts : /AS part, count/.test(q) ? d.parts : /SELECT min\(timestamp\)/.test(q) ? d.named
+      : /AS mode, double2 AS sim/.test(q) ? d.states : /sumIf\(_sample_interval, blob5 <> 'rod_stop'\)/.test(q) ? (/if\(blob5 IN/.test(q) ? d.command : d.rods) : /double11 = 1/.test(q) ? d.bots : /GROUP BY release, channel/.test(q) ? d.releases
+      : /AS first_seen, max\(timestamp\) AS last_seen, /.test(q) ? d.spans : /double5 >= 0 AND double5 <= 60/.test(q) ? d.minute
+        : /sumIf/.test(q) ? d.refused : /GROUP BY s, h/.test(q) ? d.hours : []) || []);
   };
 }
 async function playPage(d, qs, seen, fail) {
@@ -361,29 +371,49 @@ async function playPage(d, qs, seen, fail) {
   return (await mod.usagePage({ CF_ANALYTICS_TOKEN: 'x' }, new URL('https://example.invalid/dashboard?view=usage' + (qs || '')))).text();
 }
 async function play(c) {
+  SHORT0 = new Date(DAY0 + 'T16:02:00Z').toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
   var seen = [], d = playData(), all = await playPage(d, '', seen);
   var sec = function (p, h) { var i = p.indexOf('<h2>' + h); return i < 0 ? '' : p.slice(i, p.indexOf('<div class="box">', i) < 0 ? undefined : p.indexOf('<div class="box">', i)); };
   var row = function (s, name) { var m = new RegExp('<span>' + name + '</span><span>([^<]*)</span>').exec(s); return m ? m[1] : null; };
   c('four questions, in order', /How do they start\?[^]*What do they use\?[^]*How long do they stay\?[^]*What goes wrong\?/.test(all));
   c('two charts over time, both with a table', (all.match(/data-reads=/g) || []).length === 2 && (all.match(/Every day as a table/g) || []).length === 2);
   c('played counts the visits that played, not those that only opened', /Visits that played 1&quot;/.test(sec(all, 'Visits that played')));
-  c('the middle length of a day is in minutes', /: Minutes 5&quot;/.test(sec(all, 'Middle visit length')) === false && /: Minutes 3&quot;/.test(sec(all, 'Middle visit length')));
+  c('the middle length of a day is in minutes', /: Minutes 5/.test(sec(all, 'Middle visit length')) === false && /: Minutes 3\.3&quot;/.test(sec(all, 'Middle visit length')));
   var few = await playPage(Object.assign({}, d, { spans: d.spans.slice(0, 4) }), '');
   c('a day with few visits has no middle length and says so', /only 4 visits, too few/.test(few));
   c('under ten visits: a warning and no percentages', /Only 4 visits here/.test(few) && row(sec(few, 'Starting condition'), 'Full power') === '11');
   var len = sec(all, 'Visit length');
   c('a length of zero is its own row', row(len, 'No length recorded') === '1 (8 %)' && row(len, 'Under 1 minute') === '1 (8 %)');
+  c('time before the first simulator event is not in the length', !/138\d+h/.test(len) && row(len, '3 hours or more') === '1 (8 %)' && row(len, 'Under 1 minute') === '1 (8 %)');
   c('the session clock wins when it is longer', row(len, '3 hours or more') === '1 (8 %)');
   c('the middle visit is over every visit', /3m 20s <small>is the middle/.test(len));
-  c('eight controls shown, the rest folded, by plain name', row(sec(all, 'Controls</h2>'), 'Trip the reactor \\(SCRAM\\)') === '10 (83 %)' && /<summary>1 more<\/summary>/.test(sec(all, 'Controls</h2>')) && !/let go/.test(all));
+  c('eight controls shown, the rest folded, by plain name', row(sec(all, 'Controls</h2>'), 'Trip the reactor \\(SCRAM\\)') === '10 (83 %)' && /<summary>2 more<\/summary>/.test(sec(all, 'Controls</h2>')) && !/let go/.test(all));
+  var ctl = sec(all, 'Controls</h2>'), rq = seen.filter(function (q) { return /if\(blob5 IN/.test(q); })[0] || '';
+  c('the rods are one control, how they were moved is folded', row(ctl, 'Control rods') === '7 (58 %)' && !/Rods:/.test(ctl) && /if\(blob5 IN \('rod_start', 'rod_nudge', 'rod_stop'\), 'rods', blob5\)/.test(rq)
+    && row(ctl.split('<summary>Control rods')[1] || '', 'Button held down') === '6 (50 %)' && row(ctl.split('<summary>Control rods')[1] || '', 'One step at a time') === '5 (42 %)');
+  c('letting go of a rod is no touch in the first minute', seen.some(function (q) { return /double5 <= 60/.test(q) && /blob5 <> 'rod_stop'/.test(q); }));
   c('nothing from the wire is markup', all.indexOf('<img src=x>') < 0 && all.indexOf('&lt;img src=x&gt;') > 0);
   var first = sec(all, 'The first control');
-  c('the first control is the earliest one', row(first, 'Trip the reactor \\(SCRAM\\)') === '1 (8 %)' && row(first, 'Coolant pumps') === null);
-  c('touching nothing is counted', row(sec(all, 'Controls and panels touched'), 'Nothing') === '10 (83 %)');
+  c('the first control is the earliest one', row(first, 'Trip the reactor \\(SCRAM\\)') === '1 (8 %)' && row(first, 'Coolant pumps') === null && row(first, 'Control rods') === '2 (17 %)');
+  c('touching nothing is counted', row(sec(all, 'Controls and panels touched'), 'Nothing recorded') === '8 (67 %)');
+  c('it says that pressing Play is not recorded', /Pressing Play is not recorded/.test(sec(all, 'Controls and panels touched')));
   c('refusals add up per control and say of how many presses', row(sec(all, 'Commands the plant refused'), 'Reset the reactor trip') === '7 of 20 presses' && row(sec(all, 'Commands the plant refused'), 'Trip the reactor \\(SCRAM\\)') === null);
-  c('trips are counted in visits', row(sec(all, 'Trips'), 'The reactor tripped') === '6 (50 %)');
-  c('how many pressed SCRAM is counted, not guessed', /10 visits pressed SCRAM themselves\./.test(all) && !/on purpose/.test(all));
+  c('trips are counted in visits', row(sec(all, 'Trips'), 'The reactor tripped') === '3 (25 %)');
+  c('a trip that came with a saved plant is said and not counted', /1 visit began with a saved plant that had already tripped/.test(all));
+  c('a grid that came with the plant is not a connection', /At least 1 visit connected the generator/.test(all) && /In 1 visit that one report came from a plant/.test(all));
+  var md = sec(all, 'Plant modes');
+  c('a loaded mode is not a reached one, a trip after 3 seconds is', row(md, 'Mode 5, Cold Shutdown') === null && row(md, 'Mode 3, Hot Standby') === '2 (17 %)' && row(md, 'Mode 4, Hot Shutdown') === '1 (8 %)');
+  c('a mode that a rewind brought back is not a reached one', row(md, 'Mode 1, At Power') === null);
+  var pt = sec(all, 'Parts and features');
+  c('a newer part is a share of the visits since its first row, with the date', row(pt, 'Opened the feedback form') === '1 (10 % of 10 since ' + SHORT0 + ')' && row(pt, 'Started a walkthrough') === '4 (33 %)', row(pt, 'Opened the feedback form'));
+  var pq = seen.filter(function (q) { return /AS part, count/.test(q); })[0] || '';
+  c('scenarios and failures are counted by their older commands too', /'begin_start_script'\)\), 'scenario'/.test(pq) && /'inject_failure', 'set_instrument_failure'\)\)\), 'failure'/.test(pq));
+  c('the first row of a part is asked without range or version', seen.some(function (q) { return /AS part, min\(/.test(q) && !/timestamp >/.test(q) && !/blob3 =/.test(q); }));
+  c('the failures say since when they are named', /Which failure it was is recorded since /.test(sec(all, 'Failures they')));
+  c('every share says of what', (all.match(/% of the 12 visits counted here/g) || []).length === 9, (all.match(/% of the 12 visits counted here/g) || []).length + '');
+  c('how many pressed SCRAM is counted, not guessed', /Of the 3 visits with a trip, 1 also pressed SCRAM\./.test(all) && !/on purpose/.test(all));
   c('a failure has its menu name', row(sec(all, 'Failures they'), 'PORV Stuck Open') === '3');
+  c('an instrument failure is in words', row(sec(all, 'Failures they'), 'Instrument failure: pzr level \\(drift\\)') === '1');
   c('versions are newest first by last event', all.indexOf('1.7.10 (2 visits)') > 0 && all.indexOf('1.7.10 (2 visits)') < all.indexOf('1.7.9 (9 visits)'));
   c('no walkthrough steps here', !/Drop-off|Step \d/.test(all) && /view=walkthroughs[^"]*">How far they get/.test(all));
   var ours = seen.filter(function (q) { return !/double11 = 1/.test(q) && !/first_seen, *$|min\(timestamp\) AS first_seen\s+FROM/.test(q); });
@@ -396,10 +426,10 @@ async function play(c) {
   c('an unknown version shows nothing, never all versions', /No visits to the simulator in the last 30 days on version nope/.test(none));
   var bots = []; await playPage(Object.assign({}, d, { bots: [{ s: 'robot1' }] }), '', bots);
   c('bots are left out', bots.filter(function (q) { return /NOT IN \('robot1'\)/.test(q); }).length >= 12);
-  var bad = await playPage(d, '', [], /'milestone'/);
+  var bad = await playPage(d, '', [], /AS mode, double2/);
   c('one failed read costs its own box and is not a zero', /Trips could not be read\. This is not a zero/.test(bad) && row(sec(bad, 'Controls</h2>'), 'Trip the reactor \\(SCRAM\\)') === '10 (83 %)');
   var lost = await playPage(d, '', [], /AS first_seen, max\(timestamp\) AS last_seen/);
-  c('without the lengths, no share is made up', row(sec(lost, 'Controls</h2>'), 'Trip the reactor \\(SCRAM\\)') === '10' && !/Nothing<\/span>/.test(lost));
+  c('without the lengths, no share is made up', row(sec(lost, 'Controls</h2>'), 'Trip the reactor \\(SCRAM\\)') === '10' && !/Nothing recorded<\/span>/.test(lost));
   var old = await playPage(d, '&from=2026-01-01');
   c('a range past 90 days says what is kept', /kept for 90 days, so nothing before \w+ \d/.test(old) && !/kept for 90 days/.test(all));
 
@@ -429,25 +459,42 @@ var BREAKS = [
   ['usage.js', 'const DAY_MIN = 5', 'const DAY_MIN = 1', 'a day with few'],
   ['usage.js', 'const SMALL_SAMPLE = 10', 'const SMALL_SAMPLE = 0', 'under ten visits'],
   ['usage.js', 'known.filter((s) => s < b.max', 'secs.filter((s) => s < b.max', 'a length of zero'],
-  ['usage.js', 'num(r.t_last)) };', '0) };', 'the session clock'],
+  ['usage.js', 'clockSpan(r.t_first, r.t_last)) };', '0) };', 'the session clock'],
+  ['states.js', 'num(last) - num(first)', 'num(last)', 'time before the first'],
+  ['charts.js', 'o.digits ? n.toLocale', 'false ? n.toLocale', 'the middle length of a day'],
   ['usage.js', 'at(0.5) + \' <small>', 'at(0.6) + \' <small>', 'the middle visit is'],
   ['usage.js', 'const SHOWN = 8', 'const SHOWN = 80', 'eight controls'],
-  ['usage.js', "r.id !== 'rod_stop'", 'true', 'eight controls'],
+  ['usage.js', "const RODS = ['rod_start', 'rod_nudge', 'rod_stop']", "const RODS = ['rod_start', 'rod_stop']", 'the rods are one'],
+  ['usage.js', "blob5 <> 'rod_stop' AND ${where}", '${where}', 'letting go of a rod is no'],
+  ['usage.js', '(RODS.indexOf(k) < 0 ? controlName(k) : ROD_NAME)', 'controlName(k)', 'the first control'],
+  ['usage.js', 'Pressing Play is not recorded, so', 'So', 'it says that pressing'],
+  ['states.js', 'if (sim <= LOAD_S) return', 'if (false) return', 'a loaded mode'],
+  ['states.js', 'export const LOAD_S = 1;', 'export const LOAD_S = 5;', 'a loaded mode'],
+  ['states.js', "r.key === 'on_grid') {", 'false) {', 'a grid that came'],
+  ['states.js', 't - x.t <= AFTER_S', 'false', 'a mode that a rewind'],
+  ['states.js', "sim > t + AHEAD_S ? 'load' : ''", "false ? 'load' : ''", 'a trip that came with'],
+  ['usage.js', 'filter((x) => x.end >= at)', 'filter((x) => true)', 'a newer part'],
+  ['states.js', "blob5 = 'begin_start_script'", "blob5 = 'x'", 'scenarios and failures are'],
+  ['states.js', "('inject_failure', 'set_instrument_failure')", "('x')", 'scenarios and failures are'],
+  ['usage.js', "blob2 <> 'dev'${SIM_ROWS} GROUP BY part", "${where} GROUP BY part", 'the first row of a part'],
+  ['usage.js', "Inject Failure tab.' + which)", "Inject Failure tab.')", 'the failures say'],
+  ['usage.js', "(v) => top(v, total, { none: 'No panel was opened.' }) + ofAll", "(v) => top(v, total, { none: 'No panel was opened.' })", 'every share'],
+  ['usage.js', "if (m) return 'Instrument", "if (false) return 'Instrument", 'an instrument failure'],
   ['charts.js', "'<div class=\"rk\"><div><span>' + esc(r.name)", "'<div class=\"rk\"><div><span>' + r.name", 'nothing from the wire'],
   ['usage.js', 'if (!m.has(s) || num(r.t) < m.get(s).t)', 'if (!m.has(s))', 'the first control'],
   ['usage.js', 'Math.max(0, total - v.touched.size)', '0', 'touching nothing'],
   ['usage.js', 'o.refused += num(r.refused);', 'o.refused = num(r.refused);', 'refusals add up'],
-  ['usage.js', "['scram', 'core_damage'].map((k) => ({ name: WRONG[k], n:", "['scram', 'core_damage'].map((k) => ({ name: WRONG[k], n: 1 +", 'trips are counted'],
-  ['usage.js', "visits(own) + ' pressed SCRAM", "visits(all) + ' pressed SCRAM", 'how many pressed'],
+  ['usage.js', 'trips: got.scram.size', 'trips: got.scram.size + 1', 'trips are counted'],
+  ['usage.js', '[...got.scram].filter((s) => press.has(s)).length', 'press.size + 1', 'how many pressed'],
   ['usage.js', 'return FAILURE_NAMES[id] ||', 'return', 'a failure has'],
   ['usage.js', '.sort((a, b) => b.at - a.at)', '.sort((a, b) => (a.release < b.release ? 1 : -1))', 'versions are newest'],
   ['usage.js', 'href="?view=walkthroughs', 'href="?view=x', 'no walkthrough steps'],
   ['usage.js', '${since}${SIM_ROWS}${bots.where}', '${since}${bots.where}', 'test builds'],
-  ['usage.js', "mission_start', 'failure_inject', 'walkthrough_rewind', 'feedback_open', 'rating')\n      AND ${where}", "mission_start', 'failure_inject', 'walkthrough_rewind', 'feedback_open', 'rating')\n      AND ${everyone}", 'a picked version'],
+  ['usage.js', 'WHERE ${where} GROUP BY part', 'WHERE ${everyone} GROUP BY part', 'a picked version'],
   ['usage.js', "+ rangeFields(range)", '', 'the version form'],
   ['usage.js', 'if (total === 0) return', 'if (false) return', 'an unknown version'],
   ['usage.js', '${SIM_ROWS}${bots.where}`', '${SIM_ROWS}`', 'bots are left out'],
-  ['usage.js', "(r.err ? failed(what, r) : draw(r.v))", "draw(r.v || [])", 'one failed read'],
+  ['usage.js', "(r.err ? failed(what, r) : draw(r.v))", "draw(r.v || { modes: [], trips: 0, damaged: 0, grid: 0, gridLoaded: 0, capped: false })", 'one failed read'],
   ['usage.js', 'const total = lengths.v ? lengths.v.length : null', 'const total = lengths.v ? lengths.v.length : 99', 'without the lengths'],
   ['usage.js', '+ keptNote(range, today)', '', 'a range past 90'],
   ['details.js', "if (p[0] !== id || String(r.rel) !== rel) return;\n    if (!at", "if (p[0] !== id) return;\n    if (!at", 'rewinds: of this'],
@@ -463,7 +510,7 @@ var BREAKS = [
 var VID = function (n) { return 'aaaa' + n + '-bbbb' + n; };
 function visitRow(n, over) {
   var a = Date.parse(DAY0 + 'T' + (over.at || '16:00:00') + 'Z'), f = function (ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); };
-  return Object.assign({ session: VID(n), release: 'Alpha 1.7.10', device: 'desktop', country: 'US', ref: 'direct', first_seen: f(a), last_seen: f(a + (over.secs || 0) * 1000), t_last: -1, w: 0, g: 0, m: 0, c: 0, trip: 0 }, over);
+  return Object.assign({ session: VID(n), release: 'Alpha 1.7.10', device: 'desktop', country: 'US', ref: 'direct', first_seen: f(a), last_seen: f(a + (over.secs || 0) * 1000), t_first: 0, t_last: -1, w: 0, g: 0, m: 0, c: 0, trip: 0 }, over);
 }
 function visitData() {
   var ev = function (n, event, key, o) { return Object.assign({ session: VID(n), event: event, key: key, raw: 1, a: DAY0 + ' 16:00:00', b: DAY0 + ' 16:00:00', t0: 1, t1: 1, steps: -1 }, o); };
@@ -471,6 +518,13 @@ function visitData() {
       visitRow(3, { at: '18:00:00', secs: 50, c: 3, country: 'DE' }), visitRow(4, { at: '17:00:00', secs: 1, t_last: 4000, release: 'Alpha 1.7.9' }),
       // one visit that comes back as two rows, because its version changed
       visitRow(5, { at: '16:00:00', secs: 60, m: 1 }), visitRow(5, { at: '16:10:00', secs: 60, c: 2, release: 'Alpha 1.7.11' })],
+    // a tab opened long before its first row here; a scenario from before 1.11.0; a walkthrough and a lesson whose start rows were lost
+    odd: [visitRow(6, { at: '15:00:00', secs: 30, t_first: 5000000, t_last: 5000040, g: 1, c: 5 })],
+    oddDid: [ev(6, 'session_start', 'three_mile_island', { t0: 1 }), ev(6, 'command', 'begin_start_script', { t0: 9 }), ev(6, 'command', 'inject_failure', { t0: 12 }),
+      ev(6, 'walkthrough_step', 'pwr_heatup:03:auto', { t0: 20, steps: 16 }), ev(6, 'walkthrough_step', 'pwr_heatup:05:auto', { t0: 25, steps: 16 }), ev(6, 'opener_beat', 'opener_pwr2_hfp:02', { t0: 30 })],
+    loaded: [['session_start', 'hot_full_power', 5000000, 0], ['milestone', 'on_grid', 5000005, 0], ['plant_mode', '', 5000005, 0, 5], ['command', 'scram', 5000010, 4], ['milestone', 'scram', 5000010, 4], ['plant_mode', '', 5000010, 4, 3],
+      ['command', 'rewind', 5000020, 0], ['plant_mode', '', 5000021, 400, 1], ['failure_inject', 'instr.drift.pzr_level:none', 5000030, 0]].map(function (r) {
+      return { timestamp: DAY0 + ' 20:40:00', event: r[0], key: r[1], secs: 0, sim: r[3], mode: r[4] || 0, t_sess: r[2], t_page: r[2], blocked: 0, code: '', steps: -1, release: REL, device: 'desktop', country: 'US', ref: 'external', si: 1 }; }),
     did: [ev(1, 'walkthrough_start', 'pwr_raise_power', { steps: 17 }), ev(1, 'walkthrough_step', 'pwr_raise_power:00:auto'), ev(1, 'walkthrough_step', 'pwr_raise_power:04:auto'), ev(1, 'walkthrough_step', 'pwr_heatup:09:auto'),
       ev(1, 'command', 'set_rcp', { raw: 3, t1: 5 }), ev(1, 'command', 'set_spray', { raw: 1, t1: 9 }), ev(1, 'command', 'set_speed', { raw: 9, t1: 99 }), ev(1, 'session_end', 'none', { b: DAY0 + ' 16:01:00', t1: 100 }),
       ev(2, 'guided_start', 'davis_besse', { steps: 12 }), ev(2, 'guided_row', 'davis_besse:06'), ev(2, 'milestone', 'scram'), ev(2, 'milestone', 'core_damage'), ev(2, 'session_end', 'none'), ev(2, 'panel_open', 'failures', { b: DAY0 + ' 16:09:00' }),
@@ -548,6 +602,17 @@ async function visits(c) {
   c('a trip stands out', li.some(function (x) { return /^bad"/.test(x) && /The reactor tripped/.test(x); }));
   c('every row is kept, folded', /<details class="fold"><summary>Every row \(10\)<\/summary>/.test(one) && (one.split('Every row (10)')[1].match(/<td class="mono">/g) || []).length === 20);
   c('back keeps range and filters', /class="backlink" href="\?days=7&amp;device=mobile&amp;view=sessions"/.test(one));
+  var od = await visitPage(Object.assign({}, d, { list: d.odd, did: d.oddDid }), 'view=sessions', seen = []), oc = card(od.text, 6);
+  c('time before the first row is not in a visit’s length', oc.indexOf('<span>40.0s</span>') > 0 || oc.indexOf('<span>40s</span>') > 0, (/<\/b><span>([^<]*)/.exec(oc) || [])[1]);
+  c('a scenario from before its own event is a scenario, by name', oc.indexOf('Scenario “Three Mile Island”: started it. How far they got was not recorded') > 0 && /'begin_start_script'\)\), 1, 0\)\) AS g/.test(seen[1]));
+  c('a walkthrough and a lesson without a start row are found from their steps', oc.indexOf('Walkthrough “Heat up the plant”: got past step 6 of 16') > 0 && /and 1 more/.test(oc) && /'walkthrough_step'\), 1, 0\)\) AS w/.test(seen[1]) && /'opener_beat'\), 1, 0\)\) AS m/.test(seen[1]));
+  c('a trip that came with a saved plant is not counted in the list', /blob5 = 'scram' AND NOT \(double6 >= 0 AND double6 <= 5 AND double2 > double6 \+ 15\), 1, 0\)\) AS trip/.test(seen[1]));
+  var lo = (await visitPage(Object.assign({}, d, { one: d.loaded }), 'view=session&sid=' + VID(1))).text, tl = lo.split('Every row (')[0];
+  c('a loaded state is said as loaded, not as an act', /<time>0:05<\/time><div>Loaded: the generator on the grid/.test(tl) && /Loaded: Mode 5, Cold Shutdown/.test(tl) && !/Connected the generator/.test(tl));
+  c('a trip right after the load is a trip', /<time>0:10<\/time><div>The reactor tripped/.test(tl) && /The plant went into Mode 3/.test(tl));
+  c('a rewound state is said as rewound', /Rewound to: Mode 1, At Power/.test(tl));
+  c('the clock of a visit starts at its first row', /<time>0:00<\/time><div>Started: Full power/.test(tl) && /for 30(\.0)?s/.test(tl) && lo.split('Every row (')[1].indexOf('<td class="mono">0:30</td>') > 0, (/>for [^<]*/.exec(tl) || [])[0]);
+  c('an instrument failure has the wording of the other page', /Injected a failure: Instrument failure: pzr level \(drift\)/.test(tl));
   var evil = await visitPage(d, 'view=session&sid=' + encodeURIComponent("x' OR 1=1"), ds);
   c('an id of another shape never reaches the query', evil.status === 400 && ds.length === 1);
 
@@ -564,10 +629,10 @@ var VBREAKS = [
   ['sessions.js', "start_desc: (a, b) => (a.first_seen < b.first_seen ? 1 : -1)", "start_desc: (a, b) => (a.first_seen < b.first_seen ? -1 : 1)", 'one card per visit'],
   ['sessions.js', 'const e = et(ts), h', "const e = String(ts), h", 'a card says when'],
   ['sessions.js', 'if (n.last_seen > v.last_seen) v.last_seen = n.last_seen;', '', 'a visit in two rows'],
-  ['sessions.js', 'Math.max(spanSecs(v.first_seen, v.last_seen), v.t)', 'spanSecs(v.first_seen, v.last_seen)', 'the visit clock wins'],
+  ['sessions.js', 'Math.max(spanSecs(v.first_seen, v.last_seen), clockSpan(v.t0, v.t))', 'spanSecs(v.first_seen, v.last_seen)', 'the visit clock wins'],
   ['sessions.js', "of(ev).filter((r) => r.key.split(':')[0] === id &&", 'of(ev).filter((r) =>', 'the furthest step'],
   ['sessions.js', "&& !(ev === 'opener_beat' && side(id, num(r.key.split(':')[1])))", '', 'the furthest part'],
-  ['sessions.js', "far('guided_row', r.key)", "of('guided_row').length", 'the furthest row'],
+  ['sessions.js', "far('guided_row', r.id)", "of('guided_row').length", 'the furthest row'],
   ['sessions.js', "const NOT_PLANT = ['set_speed', ", 'const NOT_PLANT = [', 'speed changes'],
   ['sessions.js', "press = lastOf(presses)", 'press = presses[0]', 'how it ended'],
   ['sessions.js', '(!any || String(end.b) >= String(any.b))', 'true', 'a page end'],
@@ -576,7 +641,7 @@ var VBREAKS = [
   ['sessions.js', "if (!c) return 'Country unknown';", '', 'country and device'],
   ['sessions.js', "const all = await attempt(() => readVisits(t, where));", 'await attempt(() => readVisits(t, where)); const all = await attempt(() => readVisits(t, where));', 'three reads'],
   ['sessions.js', '${since}${SIM_ROWS}${bots.where}', '${since}${bots.where}', 'test builds and website'],
-  ['sessions.js', 'max(double6) AS t_last', 'max(double5) AS t_last', 'the length is off'],
+  ['sessions.js', '${CLOCK_COLUMNS}', 'min(double5) AS t_first, max(double5) AS t_last', 'the length is off'],
   ['sessions.js', '${SIM_ROWS}${bots.where}`', '${SIM_ROWS}`', 'bots are left out of the list'],
   ['sessions.js', 'dur_desc: (a, b) => b.secs - a.secs', 'dur_desc: (a, b) => 0', 'longest and shortest'],
   ['sessions.js', '(!f.device || v.device === f.device)', 'true', 'a filter is applied'],
@@ -604,13 +669,73 @@ var VBREAKS = [
   ['controls.js', "latch_turbine: 'Latch the turbine',", '', 'every command'],
   ['controls.js', "isolate_feedwater: 'Restore main feedwater'", "isolate_feedwater: 'Isolate feedwater'", 'RESTORE is still'],
 ];
-BREAKS = BREAKS.concat(VBREAKS);
-// One process per broken line (every load makes a new module graph that is never freed), two at a time.
+VBREAKS.push(
+  ['states.js', 'num(last) - num(first)', 'num(last)', 'time before the first row'],
+  ['sessions.js', "if (go && !guided.length)", 'if (false)', 'a scenario from before'],
+  ['sessions.js', "each(['walkthrough_start', 'walkthrough_step'])", "each(['walkthrough_start'])", 'a walkthrough and a lesson'],
+  ['sessions.js', '${REAL_TRIP}', "blob1 = 'milestone' AND blob5 = 'scram'", 'a trip that came with a saved'],
+  ['states.js', 'if (sim <= LOAD_S) return', 'if (false) return', 'a loaded state is said'],
+  ['states.js', 'export const LOAD_S = 1;', 'export const LOAD_S = 5;', 'a trip right after'],
+  ['states.js', "indexOf(r.key) >= 0 ? 'rewind'", "indexOf(r.key) >= 0 ? ''", 'a rewound state'],
+  ['sessions.js', 'num(r.t_sess) - zero : null', 'num(r.t_sess) : null', 'the clock of a visit'],
+  ['sessions.js', "return 'Injected a failure: ' + failureName(p[0])", "return 'Injected a failure: ' + p[0]", 'an instrument failure has'],
+);
+/* ------------------------------------------------------------------ the Walkthroughs page, through walkthroughsPage. The fake
+ * HOLDS rows of a test version and of a bot, and gives them to any query that does not leave them out. */
+function walkSql(seen, few) {
+  var n = few ? 9 : 12, V = 'Alpha 1.7.10', T = 'Alpha 1.8.0-rc1', times = []; for (var i = 1; i <= n; i++) times.push(i * 60);
+  return function (_, q) {
+    q = String(q); seen.push(q);
+    if (/double11 = 1/.test(q)) return Promise.resolve([{ s: 'robot1' }]);
+    var pub = /blob2 = 'public'/.test(q), bot = /NOT IN \('robot1'\)/.test(q) ? 0 : 1;
+    var both = function (f) { return Promise.resolve(f(V, bot).concat(pub ? [] : f(T, 0))); };
+    if (/blob1 = 'walkthrough_start'/.test(q)) return both(function (v, b) { return [{ rel: v, id: 'pwr_raise_power', n: n + b, steps: 2 }]; });
+    if (/LIKE '%:complete'/.test(q)) return both(function (v) { return [{ rel: v, id: 'pwr_raise_power:complete', n: 3 }]; });
+    if (/blob1 = 'walkthrough_step'/.test(q)) {
+      var m = /quantileExactWeighted\((0\.\d+)\)\(double1, _sample_interval\) AS p90/.exec(q), at = function (p) { return times[Math.ceil(p * n) - 1]; };
+      return both(function (v, b) { return m ? [{ rel: v, id: 'pwr_raise_power', step: 0, n: n + b, med: at(0.5), p90: at(Number(m[1])) }]
+        : times.map(function (s, k) { return { rel: v, id: 'pwr_raise_power', step: 0, s: 'v' + k, sec: s }; }); });
+    }
+    if (/'walkthrough_step', 'walkthrough_rewind'/.test(q)) return both(function (v, b) { return [{ ev: 'walkthrough_step', rel: v, k: 'pwr_raise_power:00:auto', step: 0, s: n, n: n + b }, { ev: 'walkthrough_rewind', rel: v, k: 'pwr_raise_power:01', step: 1, s: 2, n: 5 + b }]; });
+    if (/blob1 = 'walkthrough_end'/.test(q)) return both(function (v, b) { return [{ rel: v, k: 'pwr_raise_power:stopped', s: 4 + b }]; });
+    if (/'guided_complete'/.test(q)) return both(function (v, b) { return [{ ev: 'guided_start', rel: v, id: 'davis_besse', n: 2 + b }, { ev: 'mission_start', rel: v, id: 'opener_pwr2_hfp', n: 1 + b }]; });
+    if (/blob1 = 'guided_row'/.test(q)) return both(function (v, b) { return [{ rel: v, s: 'a', k: 'davis_besse:02' }].concat(b ? [{ rel: v, s: 'robot1', k: 'davis_besse:02' }] : []); });
+    if (/'opener_beat'/.test(q)) return both(function (v, b) { return [{ ev: 'opener_beat', rel: v, s: 'a', k: 'opener_pwr2_hfp:01', seconds: 0, t: '1' }].concat(b ? [{ ev: 'opener_beat', rel: v, s: 'robot1', k: 'opener_pwr2_hfp:01', seconds: 0, t: '1' }] : []); });
+    return Promise.reject(new Error('unexpected query ' + q.slice(0, 90)));
+  };
+}
+async function walkPage(seen, few) {
+  globalThis.__RD_FAKE_SQL = walkSql(seen, few);
+  var mod = await loadEsm(path.join(__dirname, '..'), 'walkthroughs.js', { 'cfapi.js': fakeCfapi('// walk ' + (++nonce) + '\n'),
+    'analytics.js': "export const fetchReleaseMarkers = async () => [{ release: 'Alpha 1.8.0-rc1', first_seen: '2026-09-09 00:00:00' }, { release: 'Alpha 1.7.10', first_seen: '2026-09-02 00:00:00' }]; export const markersByDay = () => new Map();" });
+  return (await mod.walkthroughsPage({ CF_ANALYTICS_TOKEN: 'x' }, new URL('https://example.invalid/dashboard?view=walkthroughs'))).text();
+}
+async function walk(c) {
+  var seen = [], p = await walkPage(seen), few = await walkPage([], true), all = seen.filter(function (q) { return !/double11 = 1/.test(q); });
+  var row = function (s, name) { var m = new RegExp('<span>' + name + '</span><span>([^<]*)</span>').exec(s); return m ? m[1] : null; };
+  c('walkthroughs: public versions only, in every read', all.length === 8 && all.every(function (q) { return /blob2 = 'public'/.test(q); }) && !/1\.8\.0-rc1/.test(p), all.length + '');
+  c('walkthroughs: bots and website rows are in no read', all.every(function (q) { return /NOT IN \('robot1'\)/.test(q) && /'page_view', 'cta_click'/.test(q); }));
+  c('walkthroughs: the folds hold this version’s numbers', row(p, 'Step 2') === '5' && row(p, 'By the plant itself') === '12' && row(p, 'Closed the walkthrough') === '4' && row(p, 'No row checked') === '1 of 2' && /Row by row \(2 starts\)/.test(p) && /Part by part \(1 start\)/.test(p));
+  c('walkthroughs: the slowest tenth is the 90th percentile', /The slowest tenth of 12 visits needed 11m 0s or more/.test(p), (/The slowest tenth[^<]*/.exec(p) || [])[0]);
+  c('walkthroughs: under ten visits there is no slowest tenth', /9 visits, too few for a slowest tenth/.test(few) && !/The slowest tenth/.test(few));
+  c('walkthroughs: the finish rate says of what', /% of the visits that started it\./.test(p) && row(p, '1\\.7\\.10') === '25 % (3 of 12)');
+}
+var WBREAKS = [
+  ['walkthroughs.js', "const pub = `blob2 = 'public' AND ${where}`", 'const pub = `${where}`', 'walkthroughs: public'],
+  ['details.js', "const pub = `blob2 = 'public' AND ${where}`", 'const pub = `${where}`', 'walkthroughs: public'],
+  ['walkthroughs.js', 'readDetails(t, since + SIM_ROWS + b.where)', 'readDetails(t, since + SIM_ROWS)', 'walkthroughs: bots'],
+  ['details.js', "blob1 = 'guided_row'", "blob1 = 'guided_start'", 'walkthroughs: the folds'],
+  ['walkthroughs.js', 'quantileExactWeighted(0.9)', 'quantileExactWeighted(0.5)', 'walkthroughs: the slowest'],
+  ['walkthroughs.js', 'const TENTH_MIN = 10', 'const TENTH_MIN = 1', 'walkthroughs: under ten'],
+  ['walkthroughs.js', '% of the visits that started it.', '', 'walkthroughs: the finish'],
+];
+BREAKS = BREAKS.concat(VBREAKS, WBREAKS);
+// One process per broken line (every load makes a new module graph that is never freed, about 1.6 GB), one at a time.
 async function breaks() {
   var at = process.argv[process.argv.indexOf('--breaks') + 1];
   if (at !== undefined) {
     BREAK = BREAKS[at]; BREAK.hit = 0; var red = [];
-    try { await (BREAK[0] === 'sessions.js' || BREAK[0] === 'controls.js' ? visits : play)(function (n, v) { if (!v) red.push(n); }); } catch (e) { red.push('CRASH ' + e.message); }
+    try { await (WBREAKS.indexOf(BREAK) >= 0 ? walk : VBREAKS.indexOf(BREAK) >= 0 ? visits : play)(function (n, v) { if (!v) red.push(n); }); } catch (e) { red.push('CRASH ' + e.message); }
     var good = BREAK.hit && red.some(function (n) { return n.indexOf(BREAK[3]) === 0; });
     if (!good) console.log('NOT RED: ' + BREAK[3] + ' hit=' + BREAK.hit + ' red=' + red.join(' | ').slice(0, 200));
     process.exit(good ? 0 : 1);
@@ -622,7 +747,7 @@ async function breaks() {
       await new Promise(function (done) { require('child_process').execFile(process.execPath, [__filename, '--breaks', String(i)], function (e, out) { if (e) console.log(out.slice(0, 300)); else ok++; done(); }); });
     }
   }
-  await Promise.all([lane(), lane()]);
+  await lane();
   console.log(ok + ' of ' + BREAKS.length + ' broken lines seen red by their own check'); process.exit(ok === BREAKS.length ? 0 : 1);
 }
 
@@ -634,7 +759,10 @@ async function breaks() {
   head('2. Visits one by one');
   await visits(ck);
 
-  head('3. the names copied from the simulator');
+  head('3. the Walkthroughs page, by its queries');
+  await walk(ck);
+
+  head('4. the names copied from the simulator');
   /* THE BEAT-NAME COPY vs THE AUTHORED OPENER. usage.js cannot load scenarios/, so it keeps a
    * copy; a reordered or renamed beat would silently relabel every historical row. */
   globalThis.RD = globalThis.RD || {};

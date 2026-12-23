@@ -50,7 +50,8 @@ import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { sql, DATASET, COLUMNS_SINCE, COLUMNS_SINCE_TS } from './cfapi.js';
 import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { dayRange } from './stats.js';
-import { GUIDED_STARTS, FAILURE_NAMES, OPENER_BEATS } from './usage.js';
+import { GUIDED_STARTS, OPENER_BEATS, failureName } from './usage.js';
+import { cameWith, jumps, USED, REAL_TRIP, CLOCK_COLUMNS, clockSpan } from './states.js';
 import { controlName, panelName, startName, modeName } from './controls.js';
 import { walkthroughName, LESSONS } from './names.js';
 
@@ -110,7 +111,6 @@ export function whenText(ts, today) {
 }
 const scenarioName = (id) => (own(GUIDED_STARTS, id) ? GUIDED_STARTS[id].title : id);
 const lessonName = (id) => (own(LESSONS, id) ? LESSONS[id] : id);
-const failureName = (id) => (own(FAILURE_NAMES, id) ? FAILURE_NAMES[id] : id.replace(/_/g, ' '));
 const short = (r) => String(r || '').replace(/^Alpha /, '');
 const DEVICES = { mobile: 'Phone', tablet: 'Tablet', desktop: 'Computer', unknown: 'Unknown device' };
 const CAME = { direct: 'No link recorded', internal: 'From a page of this site', external: 'From another website', unknown: 'Not reported' };
@@ -138,28 +138,28 @@ export function kindsOf(v) {
 /* Every visit of the range once. The strings are in the GROUP BY because this SQL has no any(); a visit
  * whose version or country changed comes back as two rows and is put together here.
  *
- * ITS LENGTH IS A FLOOR, and the larger of two independent floors. The write span misses everything inside
- * one batch; the client's last stamp (double6, t_session, which survives a reload, unlike double5) misses
- * what a lost row carried. Neither can overstate how long the tab was open; neither is time spent playing. */
+ * ITS LENGTH IS A FLOOR, from the first simulator event to the last, and the larger of two independent floors.
+ * The write span misses everything inside one batch; the client's clock (double6, t_session, which survives a
+ * reload, unlike double5) misses what a lost row carried. That clock can have started before the first row here. Neither can overstate how long the tab was open; neither is time spent playing. */
 export async function readVisits(t, where) {
   const rows = await sql(t, `SELECT blob4 AS session, blob3 AS release, blob13 AS device, blob11 AS country, blob10 AS ref,
-      min(timestamp) AS first_seen, max(timestamp) AS last_seen, max(double6) AS t_last,
-      sum(if(blob1 = 'walkthrough_start', 1, 0)) AS w, sum(if(blob1 = 'guided_start', 1, 0)) AS g, sum(if(blob1 = 'mission_start', 1, 0)) AS m,
-      sum(if(blob1 = 'command', 1, 0)) AS c, sum(if(blob1 = 'milestone' AND blob5 = 'scram', 1, 0)) AS trip
+      min(timestamp) AS first_seen, max(timestamp) AS last_seen, ${CLOCK_COLUMNS},
+      sum(if(${USED.walkthrough}, 1, 0)) AS w, sum(if(${USED.scenario}, 1, 0)) AS g, sum(if(${USED.lesson}, 1, 0)) AS m,
+      sum(if(blob1 = 'command', 1, 0)) AS c, sum(if(${REAL_TRIP}, 1, 0)) AS trip
     FROM ${DATASET} WHERE ${where} AND timestamp >= ${COLUMNS_SINCE} GROUP BY session, release, device, country, ref ORDER BY first_seen DESC LIMIT ${CAP}`);
   const by = new Map();
   rows.forEach((r) => {
     const s = String(r.session), v = by.get(s);
     const n = { session: s, release: String(r.release || ''), device: String(r.device || 'unknown'), country: String(r.country || ''), ref: String(r.ref || 'unknown'),
-      first_seen: String(r.first_seen), last_seen: String(r.last_seen), t: num(r.t_last), w: num(r.w), g: num(r.g), m: num(r.m), c: num(r.c), trip: num(r.trip) };
+      first_seen: String(r.first_seen), last_seen: String(r.last_seen), t0: num(r.t_first), t: num(r.t_last), w: num(r.w), g: num(r.g), m: num(r.m), c: num(r.c), trip: num(r.trip) };
     if (!v) { by.set(s, n); return; }
     ['w', 'g', 'm', 'c', 'trip'].forEach((k) => { v[k] += n[k]; });
-    v.t = Math.max(v.t, n.t);
+    v.t = Math.max(v.t, n.t); v.t0 = Math.min(v.t0, n.t0);
     if (n.last_seen > v.last_seen) v.last_seen = n.last_seen;
     if (n.first_seen < v.first_seen) ['first_seen', 'release', 'device', 'country', 'ref'].forEach((k) => { v[k] = n[k]; });
   });
   const list = [...by.values()];
-  list.forEach((v) => { v.secs = Math.max(spanSecs(v.first_seen, v.last_seen), v.t); v.kinds = kindsOf(v); v.day = etDay(Date.parse(v.first_seen.replace(' ', 'T') + 'Z')); });
+  list.forEach((v) => { v.secs = Math.max(spanSecs(v.first_seen, v.last_seen), clockSpan(v.t0, v.t)); v.kinds = kindsOf(v); v.day = etDay(Date.parse(v.first_seen.replace(' ', 'T') + 'Z')); });
   return { list, capped: rows.length >= CAP };
 }
 
@@ -206,21 +206,39 @@ export function tell(rows) {
   const side = (id, i) => /^ox_|_help|_wrong/.test((own(OPENER_BEATS, id) ? OPENER_BEATS[id] : [])[i] || '');
   const far = (ev, id) => of(ev).filter((r) => r.key.split(':')[0] === id && !(ev === 'opener_beat' && side(id, num(r.key.split(':')[1])))).reduce((m, r) => Math.max(m, num(r.key.split(':')[1]) + 1), 0);
   const has = (ev, key) => rows.some((r) => r.event === ev && r.key === key);
-  of('walkthrough_start').forEach((r) => {
-    const n = far('walkthrough_step', r.key), all = num(r.steps), whole = has('walkthrough_end', r.key + ':complete');
-    parts.push({ at: at(r), text: 'Walkthrough “' + walkthroughName(r.key) + '”: ' + (whole ? 'finished it' + (all > 0 ? ', all ' + all + ' steps' : '')
+  /* Each walkthrough, scenario or lesson once, off ANY of its rows: its start row can be lost to sampling. */
+  const each = (evs) => {
+    const by = new Map();
+    rows.filter((r) => evs.indexOf(r.event) >= 0).forEach((r) => {
+      const id = r.key.split(':')[0], o = by.get(id);
+      if (!o) by.set(id, { id, at: at(r), all: num(r.steps) });
+      else { if (before(at(r), o.at) < 0) o.at = at(r); o.all = Math.max(o.all, num(r.steps)); }
+    });
+    return [...by.values()];
+  };
+  each(['walkthrough_start', 'walkthrough_step']).forEach((r) => {
+    const n = far('walkthrough_step', r.id), all = r.all, whole = has('walkthrough_end', r.id + ':complete');
+    parts.push({ at: r.at, text: 'Walkthrough “' + walkthroughName(r.id) + '”: ' + (whole ? 'finished it' + (all > 0 ? ', all ' + all + ' steps' : '')
       : n ? 'got past step ' + n + (all > 0 ? ' of ' + all : '') : 'did not get past step 1' + (all > 0 ? ' of ' + all : '')) });
   });
-  of('guided_start').forEach((r) => {
-    const n = far('guided_row', r.key), all = num(r.steps);
-    parts.push({ at: at(r), text: 'Scenario “' + scenarioName(r.key) + '”: ' + (has('guided_complete', r.key) ? 'finished it' : n ? 'reached row ' + n + (all > 0 ? ' of ' + all : '') : 'no row checked') });
+  const guided = each(['guided_start', 'guided_row']);
+  guided.forEach((r) => {
+    const n = far('guided_row', r.id);
+    parts.push({ at: r.at, text: 'Scenario “' + scenarioName(r.id) + '”: ' + (has('guided_complete', r.id) ? 'finished it' : n ? 'reached row ' + n + (r.all > 0 ? ' of ' + r.all : '') : 'no row checked') });
   });
-  of('mission_start').forEach((r) => {
-    const n = far('opener_beat', r.key);
-    parts.push({ at: at(r), text: 'Lesson “' + lessonName(r.key) + '”: ' + (has('mission_complete', r.key) ? 'finished it' : n ? 'reached part ' + n : 'did not finish it') });
+  /* Before 1.11.0 a scenario sent only the press of its start button; its name is the scenario that was loaded last before that. */
+  const go = of('command').find((r) => r.key === 'begin_start_script');
+  if (go && !guided.length) {
+    const was = of('session_start').filter((r) => own(GUIDED_STARTS, r.key) && before(at(r), last(go)) <= 0).sort((x, y) => before(at(y), at(x)))[0];
+    parts.push({ at: at(go), text: (was ? 'Scenario “' + scenarioName(was.key) + '”' : 'A scenario') + ': started it. How far they got was not recorded' });
+  }
+  each(['mission_start', 'opener_beat']).forEach((r) => {
+    const n = far('opener_beat', r.id);
+    parts.push({ at: r.at, text: 'Lesson “' + lessonName(r.id) + '”: ' + (has('mission_complete', r.id) ? 'finished it' : n ? 'reached part ' + n : 'did not finish it') });
   });
-  const f = of('failure_inject');
+  const f = of('failure_inject'), bare = of('command').find((r) => r.key === 'inject_failure' || r.key === 'set_instrument_failure');
   if (f.length) parts.push({ at: at(f.slice().sort((x, y) => before(at(x), at(y)))[0]), text: 'Injected ' + f.slice(0, 2).map((r) => failureName(r.key.split(':')[0])).join(' and ') + (f.length > 2 ? ' and ' + plural(f.length - 2, 'more', 'more') : '') });
+  else if (bare) parts.push({ at: at(bare), text: 'Injected a failure. Which one was not recorded' });
   parts.sort((x, y) => before(x.at, y.at));
   /* The speed bar, the hand-back of a held rod button and the housekeeping of a walkthrough are not "what they pressed". */
   const presses = of('command').filter((r) => NOT_PLANT.indexOf(r.key) < 0), n = presses.reduce((a, r) => a + num(r.raw), 0);
@@ -327,13 +345,13 @@ export async function sessionList(env, url) {
     + (all.v.capped ? '<p class="warn">Too many visits to read at once: the oldest are missing. Pick a shorter range.</p>' : '')
     + (list.length ? '<div class="vt"><div class="box"><h2>Visits per day</h2>' + trend(days, ['Visits'], { dayText: (d) => shortDate(d, today), label: 'Visits per day' }) + '</div>'
       + '<details class="box kd" open><summary>What they did</summary>' + rankBars(kinds.map((k) => ({ ...k, note: k.n.toLocaleString('en-US') + ' (' + Math.round((100 * k.n) / list.length) + ' %)' })), { max: list.length })
-      + sub('A visit that did two of the first three is in both.') + '</details></div><script>if(innerWidth<=720)document.querySelector(".kd").open=false</script>' : '')
+      + sub('% of the ' + plural(list.length, 'visit') + ' counted here. A visit that did two of the first three is in both.') + '</details></div><script>if(innerWidth<=720)document.querySelector(".kd").open=false</script>' : '')
     + (det.err ? failed('What each visit did', det) : '')
     + '<p><b>' + (list.length ? plural(list.length, 'visit') : 'No visits') + '</b> in ' + esc(range.label) + (active.some((k) => k !== 'sort') ? ' with these filters' : '')
     + (pages > 1 ? '. Shown here: ' + ((at - 1) * PAGE + 1) + ' to ' + Math.min(list.length, at * PAGE) : '') + '. Times are <b>Eastern</b>. Tap a visit to see what happened in it.</p>'
     + '<div class="vl">' + shown.map(card).join('') + '</div>' + turn
     + fold('How to read these', sub('A visit is one browser tab, not a person and not a sitting: a tab left open spans hours'
-      + (longest >= 3600 ? '. The longest here is ' + esc(dur(longest)) : '') + '. The length is from the first event to the last one, so it is a low count, and it is time the tab was open, not time spent playing. '
+      + (longest >= 3600 ? '. The longest here is ' + esc(dur(longest)) : '') + '. The length is from the first event in the simulator to the last one, within the chosen dates, so it is a low count, and it is time the tab was open, not time spent playing. '
       + '“No length” means that everything arrived at once.')
       + sub('The data store drops a small share of the rows, so a press or a step can be missing: “no press recorded” is not proof that nothing was pressed. Quick repeats of one control count as one press. '
       + '“How it ended: not recorded” means that the browser did not report the page closing, which is common on phones.')
@@ -351,8 +369,9 @@ function sayEvent(r) {
     case 'session_start': return 'Started: ' + (own(GUIDED_STARTS, r.key) ? 'scenario ' + q(scenarioName(r.key)) : startName(r.key));
     case 'session_end': return 'Closed, reloaded or left the page' + (r.key && r.key !== 'none' ? ', last on the ' + panelName(r.key) + ' tab' : '');
     case 'panel_open': return 'Opened the ' + panelName(r.key) + ' tab';
-    case 'milestone': return r.key === 'scram' ? 'The reactor tripped' : r.key === 'core_damage' ? 'The core was damaged' : r.key === 'on_grid' ? 'Connected the generator to the grid' : r.key;
-    case 'plant_mode': return 'The plant went into ' + modeName(num(r.mode));
+    case 'milestone': if (r.came) return (r.came === 'rewind' ? 'Rewound to: ' : 'Loaded: ') + ({ scram: 'a plant that had already tripped', core_damage: 'a plant with a damaged core', on_grid: 'the generator on the grid' }[r.key] || r.key);
+      return r.key === 'scram' ? 'The reactor tripped' : r.key === 'core_damage' ? 'The core was damaged' : r.key === 'on_grid' ? 'Connected the generator to the grid' : r.key;
+    case 'plant_mode': return (r.came === 'rewind' ? 'Rewound to: ' : r.came ? 'Loaded: ' : 'The plant went into ') + modeName(num(r.mode));
     case 'walkthrough_start': return 'Started the walkthrough ' + q(walkthroughName(r.key));
     case 'walkthrough_step': return walkthroughName(p[0]) + ': step ' + n + ' checked off' + (num(r.secs) ? ' after ' + dur(num(r.secs)) : '');
     case 'walkthrough_rewind': return walkthroughName(p[0]) + ': rewound from step ' + n;
@@ -375,12 +394,16 @@ function sayEvent(r) {
   }
 }
 
+/* The visit clock can have started before the first row (the tab was on the website, or older rows are gone). Every time shown counts from the first row. */
+const firstClock = (rows) => rows.reduce((m, r) => (hasColumns(r) && reported(r.t_sess) ? Math.min(m, num(r.t_sess)) : m), Infinity);
+
 /* The visit as a list of entries: { at: seconds|null, cls, text }. rows: in time order.
  * A DROP in t_page is a page reload: the stamp is relative to the page load while the visit's id survives
  * one. It gets its own entry, rather than letting a clock that appears to run backwards read as noise. */
 export function story(rows) {
   const out = [];
   let run = null, prevPage = null, prevAt = null;
+  const zero = firstClock(rows);
   const flush = () => {
     if (!run) return;
     const n = [...run.by.values()].reduce((a, b) => a + b, 0), top = [...run.by.entries()].sort((a, b) => b[1] - a[1]);
@@ -395,7 +418,7 @@ export function story(rows) {
       if (prevPage !== null && tp < prevPage) { flush(); out.push({ at: null, cls: 'q', text: 'The page was reloaded' }); }
       prevPage = tp;
     }
-    const at = known && reported(r.t_sess) ? num(r.t_sess) : null;
+    const at = known && reported(r.t_sess) ? num(r.t_sess) - zero : null;
     if (at !== null) {
       if (prevAt !== null && at - prevAt >= GAP_S) { flush(); out.push({ at: null, cls: 'q', text: 'Nothing recorded for ' + dur(at - prevAt) }); }
       prevAt = at;
@@ -419,7 +442,7 @@ export function story(rows) {
       prev.text = prev.tabs.length > 1 ? 'Opened the tabs ' + prev.tabs.join(', ') : prev.text;
       return;
     }
-    out.push({ at, tabs: r.event === 'panel_open' ? [panelName(r.key)] : null, cls: /^(scram|core_damage)$/.test(r.key) && r.event === 'milestone' ? 'bad' : '', text });
+    out.push({ at, tabs: r.event === 'panel_open' ? [panelName(r.key)] : null, cls: /^(scram|core_damage)$/.test(r.key) && r.event === 'milestone' && !r.came ? 'bad' : '', text });
   });
   flush();
   return out;
@@ -452,9 +475,12 @@ export async function sessionDetail(env, url, sid) {
   const rows = read.v;
   if (!rows.length) return page('<h1>One visit</h1><p>Nothing is kept for this visit. Rows are deleted after three months.</p>');
 
-  const first = rows[0], secs = Math.max(spanSecs(first.timestamp, rows[rows.length - 1].timestamp), ...rows.map((r) => (hasColumns(r) ? num(r.t_sess) : 0)));
+  const first = rows[0], zero = firstClock(rows), secs = Math.max(spanSecs(first.timestamp, rows[rows.length - 1].timestamp), ...rows.map((r) => (hasColumns(r) && reported(r.t_sess) ? num(r.t_sess) - zero : 0)));
+  /* What was loaded, not played, is marked once, for the time line and for the words above it. */
+  const state = rows.map((r) => ({ event: r.event, key: String(r.key || ''), sim: r.sim, t: hasColumns(r) ? num(r.t_sess) : -1 })), near = jumps(state);
+  rows.forEach((r, i) => { if (r.event === 'plant_mode' || r.event === 'milestone') r.came = cameWith(state[i], near); });
   const by = new Map();
-  rows.forEach((r) => {
+  rows.filter((r) => !(r.event === 'milestone' && r.came)).forEach((r) => {
     const k = r.event + '|' + r.key, o = by.get(k), ts = String(r.timestamp), s = num(r.t_sess);
     if (!o) by.set(k, { event: r.event, key: String(r.key || ''), raw: 1, a: ts, b: ts, t0: s, t1: s, steps: num(r.steps) });
     else { o.raw++; o.b = ts; o.t1 = Math.max(o.t1, s); o.steps = Math.max(o.steps, num(r.steps)); }
@@ -471,7 +497,7 @@ export async function sessionDetail(env, url, sid) {
       prevPage = tp;
     }
     // The session clock; the page clock, starred, for a client older than that release; a dash for neither, because "0:00" would be a claim.
-    const at = !known ? '—' : reported(r.t_sess) ? mmss(num(r.t_sess)) : reported(r.t_page) ? mmss(tp) + '*' : '—';
+    const at = !known ? '—' : reported(r.t_sess) ? mmss(num(r.t_sess) - zero) : reported(r.t_page) ? mmss(tp) + '*' : '—';
     return band + '<tr><td class="mono">' + esc(at) + '</td><td class="mono muted">' + esc(etWithDow(r.timestamp)) + '</td><td class="mono">' + esc(r.event) + '</td><td>' + esc(detailOf(r)) + '</td>'
       + '<td class="num muted">' + (num(r.si) > 1 ? '×' + num(r.si) : '') + '</td></tr>';
   }).join('');
@@ -482,10 +508,10 @@ export async function sessionDetail(env, url, sid) {
     + (d.tripped || d.damaged ? '<p>' + (d.tripped ? '<span class="chip bad">Reactor tripped</span>' : '') + (d.damaged ? '<span class="chip bad">Core damaged</span>' : '') + '</p>' : '')
     + sub('How it ended: ' + esc(d.end) + '.') + '</div></div>'
     + (rows.length >= ROWS ? '<p class="warn">Only the first ' + ROWS.toLocaleString('en-US') + ' events are shown; the end of this visit is missing.</p>' : '')
-    + '<div class="box"><h2>What happened</h2>' + sub('Minutes and seconds since the visit began.') + '<ol class="tl">'
+    + '<div class="box"><h2>What happened</h2>' + sub('Minutes and seconds since the visit’s first event in the simulator.') + '<ol class="tl">'
     + list.map((e) => '<li class="' + e.cls + '"><time>' + clock(e.at) + '</time><div>' + esc(e.text) + '</div></li>').join('') + '</ol></div>'
     + fold('How to read this', sub('This is a sample of the visit, not the whole of it: the data store drops some rows, so a press can be missing. A silence means that nothing was recorded, for example while they read or let the plant run. '
-      + 'The length is time the tab was open. Presses less than a minute apart are one entry.'))
+      + 'The length is from the first event in the simulator to the last one. “Loaded” marks a state that came with a plant they opened or reset. Presses less than a minute apart are one entry.'))
     + fold('Every row (' + rows.length.toLocaleString('en-US') + ')', sub('“At” is when it happened; “Written” is when the batch was stored, Eastern, so a whole batch shares one time. A starred time counts from the last page load. '
       + '“Weight” marks a row that stands for more than one event. Visit <span class="mono">' + esc(sid) + '</span>.')
       + '<div class="raw"><table><tr><th>At</th><th>Written (ET)</th><th>Event</th><th>Detail</th><th class="num">Weight</th></tr>' + trs + '</table></div>'));
