@@ -8798,6 +8798,7 @@
     var slow = !newPlant && RD.LessonView.raised() && service.timeAcceleration > 1;   // 5x was the lesson's choice, not the player's
     TEL.missionAbandon(RD.LessonView.id(), step == null ? RD.LessonView.stepIndex() : step);
     RD.LessonView.stop();
+    alarmCols = 1; alarmShrink = null; layoutAlarms();   // the lesson held the panel wide: it goes back to what its alarms need (critic, 2026-12-23)
     if (slow) cmd({ action: 'set_speed', value: 1 });
     lastInstrMsg = null; msgHold.shown = null;
   }
