@@ -36,8 +36,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   cooling tower. Four staggered rod drives (control, shutdown, control, shutdown): a drawing only, the plant has ONE control bank. New
   `true_state` fields let the vessel drain below the core and carry a froth layer; nothing in the plant reads them back.
 - **Pumps are volutes with tangential outlets**, flow drawn through both flanges (owner, 2026-12-22).
+- **Pipes, the coolant pump, the steam generator's bowl and its U-tubes show steam and water** (owner, 2026-12-22): wisps in steam, bubbles then
+  pockets in a mixture, steam above a flat water surface at low flow, all three boards. The steam share comes from the same two leg fields as before.
+  Main thread about +12 % while boiling, about even at full power (measured on a loaded machine). Reduced motion holds pipe, tube and valve lines still.
+- **Time warp is easier to see** (owner, 2026-12-22): gray dashes move round the page above 1x; a tab gives the speed reached (the badge's number), the
+  plant time passed and what a walkthrough step waits for; two seconds of warning with Stay at 1x before a walkthrough raises the clock from 1x; back at
+  1x, the time passed and the reason. On a slow computer the dashes stand still along the top edge. `ui/warp_frame.js`, `ui/warp_frame.css`.
 - **Cavitation bubbles** (owner, 2026-12-22). Coolant pump: from 4.9 °F (2.7 °C) of suction margin, 0.05 min before the alarm in a stuck-relief ride;
-  three rings from 20 % cold leg void, none once it is drawn full of steam (55 %). Condensate pump: from 5 % hotwell; its flow falls later.
+  three rings from 20 % cold leg void, none from 90 % cold leg void. Condensate pump: from 5 % hotwell; its flow falls later.
 - **A looping animation with a negative delay stood unanimated for part of its cycle in the slow-computer drawing mode** (`std_pipe.js` `inlSample`).
 - **Board tidying from a layout review**: turbine speed above the generator, the water level visible behind the steam generator readings, dump and
   vacuum readings clear of their valves, level hot leg, feed line and turbine inlet. The word NORM is off the condenser scale; the simplified
