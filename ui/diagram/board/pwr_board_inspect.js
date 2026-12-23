@@ -261,7 +261,7 @@
       'Different from the spray demand in the box above it. While the Reactor Coolant Pump (RCP) runs, the ' +
       'water comes off the cold leg and this reads the demand. With the pump stopped the water comes from ' +
       'the charging pumps instead, about a tenth as much. Three messages take the place of the number when ' +
-      'spray is asked for and cannot flow. NO CHG FLOW: no charging pump is delivering water. MANUAL ONLY: ' +
+      'spray is asked for and cannot flow. NO CHARGING: no charging pump is delivering water. MANUAL ONLY: ' +
       'AUTO works only the cold-leg spray, so press MANUAL. PZR FULL: there is no steam to spray into. Spray ' +
       'stops working when the pressurizer is full of water, because there is no steam left to condense. ' +
       'Once the loop itself boils, cooling the coolant lowers pressure and spray does not.', CI, '4.4'),

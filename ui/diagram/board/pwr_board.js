@@ -1987,6 +1987,14 @@
         if (typeof out === 'object') {
           if (out.unit != null && rec.unitEl.textContent !== out.unit) rec.unitEl.textContent = out.unit;
           if (out.color && rec.el.style.color !== out.color) rec.el.style.color = out.color;
+          /* WORDS in place of the number (#973): they start at `wordsAt` and run right, in a smaller size. A right-anchored
+           * readout grows left, and eleven letters ran across the pressurizer. */
+          if (rec._words !== out.wordsAt) {
+            rec.el.style.left = (out.wordsAt != null ? out.wordsAt : rec.item.left) + 'px';
+            rec.el.style.transform = out.wordsAt != null ? 'none' : '';
+            rec.el.style.fontSize = (out.wordsAt != null ? 13 : rec.item.fontSize) + 'px';
+            rec._words = out.wordsAt;
+          }
         }
         // A reading drawn in an ALARM colour keeps its hue under scope dimming (#811).
         var hueOn = !!rec._acls || !!(out && typeof out === 'object' && out.color && ALARM_HUES[String(out.color).toLowerCase()]);
