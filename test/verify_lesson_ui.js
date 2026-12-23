@@ -61,6 +61,7 @@ const APP = 'ui/app.js', VIEW = 'ui/lesson_view.js', PATCH = {
   held: [VIEW, "if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault();", ''],
   unseen: [APP, "lessonDrop();   // from the Manual", '// from the Manual'],
   cutoff: ['ui/lesson_runner.js', "this.setAside('refused', k && K[k] || this.def.aside.refused);", "this.setAside('refused', why);"],
+  tapped: ['ui/lesson_runner.js', 'late && (c.direction || c.steps) < 0 &&', 'late && c.direction < 0 &&'],
   toast: [APP, "if (!lessonOn()) showToast('⛔ ' + r.message", "showToast('⛔ ' + r.message"],
   narrow: [APP, 'var least = lessonOn() && !stacked ? cap : 1;', 'var least = 1;'],
   beat0: [APP, 'RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;', '0;'],
@@ -305,6 +306,9 @@ async function off(b) {
   ck('...and nothing on the page moved', await boxes() === b0, b0 + ' -> ' + await boxes());
   await p.evaluate(() => { const e = [...document.querySelectorAll('.pwr-board-stage [data-item]')].filter(x => /^LATCH$/i.test(x.textContent.trim()))[0]; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }).then(q => p.mouse.click(...q));
   await p.waitForTimeout(500);
+  const ins = await p.evaluate(() => { const e = [...document.querySelectorAll('.pwr-board-stage [data-item]')].filter(x => /^INSERT$/i.test(x.textContent.trim())).sort((a, b) => a.getBoundingClientRect().x - b.getBoundingClientRect().x)[0].getBoundingClientRect(); return [e.x + e.width / 2, e.y + e.height / 2]; });
+  await p.waitForTimeout(3000); await p.mouse.move(...ins); await p.mouse.down(); await p.waitForTimeout(80); await p.mouse.up(); await p.waitForTimeout(700);
+  ck('INSERT tapped after the shutdown: the line itself says why it does nothing', /^INSERT /.test(await p.textContent('#lessonLine')), await p.textContent('#lessonLine'));
   const gen = await p.evaluate(() => { RD.LessonView.runner().last = null; RD.LessonView.refused('Feed pump cannot start: suction pressure is low. Restore the condensate pump first, then press AUTO on the SG FEED card.'); const l = document.getElementById('lessonLine'), w = document.querySelector('.lsn-why'), g = document.createRange(); g.selectNodeContents(l); const r = w && w.getBoundingClientRect(), v = r && document.elementFromPoint(r.x + r.width / 2, r.bottom - 6);
     return { line: l.textContent, fits: g.getBoundingClientRect().width <= l.clientWidth + .5, why: w ? w.textContent : '', seen: !!v && !!v.closest('.lsn-why') }; });
   ck('any other refusal: a short line that fits, and the whole reason in view in the lesson panel', gen.fits && /reason is in the lesson panel/.test(gen.line) && /SG FEED card/.test(gen.why) && gen.seen, JSON.stringify(gen));
