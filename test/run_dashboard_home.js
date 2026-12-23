@@ -1,0 +1,378 @@
+/*
+ * run_dashboard_home.js — the front page of the ops dashboard (worker/src/home.js; OWNER, 2026-12-22:
+ * "Revamp the entire analytics site with a dashboard") and the names it prints (names.js).
+ *
+ * Drives handleDashboard with a real sign-in, the real SQL text answered by a small reader over
+ * fixture events (a filter applies only if the query asks for it), node:sqlite for the daily store
+ * and a fake bucket. The clock is fixed. No network.
+ *
+ *   node test/run_dashboard_home.js [--inject=<name>] [--list-injections] [--html=<folder>]
+ */
+'use strict';
+var fs = require('fs'), path = require('path');
+var DatabaseSync = require('node:sqlite').DatabaseSync;
+var ROOT = path.join(__dirname, '..');
+var nPass = 0, nFail = 0;
+function ck(name, cond, note) {
+  if (cond) nPass++; else nFail++;
+  console.log((cond ? '  PASS  ' : '  FAIL  ') + name + (!cond && note !== undefined ? '  -- ' + note : ''));
+}
+var INJECT = (/--inject=([\w-]+)/.exec(process.argv.join(' ')) || [])[1] || null;
+var OUT = (/--html=(\S+)/.exec(process.argv.join(' ')) || [])[1] || null;
+var INJECTIONS = {
+  'no-auth': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view')) return loginPage("],
+  'no-auth-reports': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view') !== 'reports') return loginPage("],
+  'opened-is-played': ['home.js', "const PLAYED = \"('command',", "const PLAYED = \"('session_start', 'command',"],
+  'includes-today': ['home.js', 'const to = prevDay(today);', 'const to = today;'],
+  'short-week': ['home.js', 'i < 6', 'i < 5'],
+  'fake-prior': ['home.js', 'const hasPrior = feed.v &&', 'const hasPrior = true || feed.v &&'],
+  'bots-counted': ['home.js', "windowClause(a, b)}${bots.where}", 'windowClause(a, b)}'],
+  'dev-counted': ['home.js', "`blob2 <> 'dev' AND blob4 <> ''", "`blob4 <> ''"],
+  'throttle-counted': ['home.js', "AND blob4 <> '' AND", 'AND'],
+  'quit-though-finished': ['home.js', "if (reason === 'complete') o.done = true;", "o.done = reason === 'complete';"],
+  'quit-first-ending': ['home.js', 'o.step = num(r.step);', 'if (o.first == null) o.first = num(r.step); o.step = o.first;'],
+  'step-from-zero': ['home.js', "', step ' + (q.step + 1)", "', step ' + q.step"],
+  'internal-referrer': ['home.js', "r.kind === 'external'", 'r.host'],
+  'error-as-zero': ['home.js', "return { err: String((e && e.message) || e).slice(0, 200) };", 'return { v: 0 };'],
+  'always-alive': ['home.js', 'nowMs - feed.v.last > QUIET_HOURS * 3600000', 'false'],
+  'gap-unsaid': ['home.js', 'if (missing) problems', 'if (false) problems'],
+  'raw-note': ['home.js', "'</span>' + esc(n.text)", "'</span>' + n.text"],
+  'raw-name': ['home.js', "'<div class=\"fin\"><div><span>' + esc(f.name)", "'<div class=\"fin\"><div><span>' + f.name"],
+  'raw-top': ['home.js', "'<li><span>' + esc(r.key)", "'<li><span>' + (r.key)"],
+  'raw-key': ['home.js', 'encodeURIComponent(n.key)', 'n.key'],
+  'retired-by-id': ['names.js', "if (own(RETIRED, k)) return RETIRED[k] + ' (retired)';", ''],
+  'double9-unguarded': ['home.js', 'const rows = num(any[0] && any[0].n) ?', 'const rows = true ?'],
+  'alive-on-site-pages': ['home.js', "'dev'${SIM_ROWS}${bots.where}`", "'dev'${bots.where}`"],
+  'alive-on-bots': ['home.js', '${SIM_ROWS}${bots.where}`', '${SIM_ROWS}`'],
+  'gap-says-none': ['home.js', "(missing ? 'Not recorded", "(false ? 'Not recorded"],
+  'www-apart': ['home.js', ".replace(/^www\\./, '')", ''],
+  'visits-finished': ['home.js', "'Parts finished', ''", "'Finished', ''"],
+  'footer-all-visits': ['home.js', 'Played and Came back count visits', 'Each number counts visits'],
+  'heartbeat-blanks-all': ['home.js', 'const prev = prior(prev0)', 'if (feed.err) { cur.err = feed.err; delete cur.v; } const prev = prior(prev0)'],
+  'heartbeat-no-prior': ['home.js', 'feed.err ? { err: feed.err } : hasPrior', 'hasPrior'],
+  'no-timeout': ['home.js', "seconds.')), WAIT_MS)", "seconds.')), 60000)"],
+  'edge-finish-lost': ['home.js', 'const any = await sql(', 'const any = !starts.length ? [] : await sql('],
+  'edge-finish-mixed': ['home.js', 'if (!o.began) f.earlier++;', ''],
+  'edge-lesson-mixed': ['home.js', "if (f.kind !== 'Walkthrough')", 'if (false)'],
+  'resume-is-quit': ['home.js', 'o.began = true; o.step = null;', 'o.began = true;'],
+  'batch-order-lost': ['home.js', 'num(a.st) - num(b.st)', '0'],
+  'bot-list-read-again': ['home.js', 'readReturning(t, w.from, w.to, bots)', 'readReturning(t, w.from, w.to)'],
+  'bot-error-hidden': ['home.js', "(live ? botNote(bots, esc) : '')", "''"],
+  'double13-unguarded': ['returning.js', '!Number(any[0] && any[0].n) ? []', 'false ? []'],
+  'wording-unsaid': ['home.js', 'Wording from the newest version.', ''],
+  'no-unit': ['home.js', "' <small>' + unit", "' <small>' + ''"],
+  'xx-raw': ['home.js', "if (code === 'XX') return 'Unknown';", ''],
+  't1-raw': ['home.js', "if (code === 'T1') return 'Tor';", ''],
+  'today-feedback-lost': ['home.js', 'bundlesInWindow(env, w.from, today)', 'bundlesInWindow(env, w.from, w.to)'],
+};
+if (process.argv.indexOf('--list-injections') !== -1) { console.log(Object.keys(INJECTIONS).join('\n')); process.exit(0); }
+
+function loadEsm(entry) {
+  var built = {};
+  function build(rel) {
+    if (built[rel]) return built[rel];
+    var src = fs.readFileSync(path.join(ROOT, 'worker', 'src', rel), 'utf8');
+    var inj = INJECT && INJECTIONS[INJECT];
+    if (inj && inj[0] === rel) {
+      if (src.indexOf(inj[1]) === -1) throw new Error('injection anchor not found: ' + INJECT);
+      src = src.replace(inj[1], function () { return inj[2]; });
+    }
+    src = src.replace(/from\s+'\.\/([\w.]+\.js)'/g, function (_, dep) { return "from '" + build(dep) + "'"; });
+    built[rel] = 'data:text/javascript;base64,' + Buffer.from(src, 'utf8').toString('base64');
+    return built[rel];
+  }
+  return import(build(entry));
+}
+
+/* Wednesday 2026-12-23, 15:00 Eastern. Week: Dec 16 to 22. Week before: Dec 9 to 15. */
+var NOW = Date.parse('2026-12-23T20:00:00Z');
+Date.now = function () { return NOW; };
+var at = function (day, hhmm) { return Date.parse(day + 'T' + (hhmm || '12:00') + ':00-05:00'); };
+var iso = function (ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); };
+
+var EVENTS = [], ASKED = [], SQL_FAIL = null, HANG = null;
+function answer(q) {
+  ASKED.push(q);
+  if (SQL_FAIL && SQL_FAIL.test(q)) return { status: 500, body: 'store <b>down</b>' };
+  var one = /blob1 = '(\w+)'/.exec(q), many = /blob1 IN \(([^)]*)\)/.exec(q);
+  var never = (/blob1 NOT IN \(([^)]*)\)/.exec(q) || ['', ''])[1];
+  var names = one ? [one[1]] : many ? many[1].match(/\w+/g) : null;
+  var not = (/blob4 NOT IN \(([^)]*)\)/.exec(q) || [])[1], bots = not ? not.match(/[\w-]+/g) : [];
+  var lo = 0, hi = Infinity;
+  (q.match(/timestamp (>=|<) toDateTime\('[^']+'\)/g) || []).forEach(function (c) {
+    var t = Date.parse(/'([^']+)'/.exec(c)[1].replace(' ', 'T') + 'Z');
+    if (c.indexOf('>=') > 0) lo = Math.max(lo, t); else hi = Math.min(hi, t);
+  });
+  var rows = EVENTS.filter(function (e) {
+    return (!names || names.indexOf(e.ev) !== -1) && never.indexOf("'" + e.ev + "'") === -1 && e.t >= lo && e.t < hi && bots.indexOf(e.s) === -1
+      && !(/blob2 <> 'dev'/.test(q) && e.dev) && !(/blob4 <> ''/.test(q) && !e.s) && !(/double11 = 1/.test(q) && !e.bot);
+  });
+  var distinct = function (r) { return new Set(r.map(function (e) { return e.s; })).size; };
+  if (/min\(timestamp\)/.test(q)) {
+    var ts = rows.map(function (e) { return e.t; });
+    return [{ a: iso(ts.length ? Math.min.apply(null, ts) : 0), b: iso(ts.length ? Math.max.apply(null, ts) : 0) }];
+  }
+  if (/double11 = 1/.test(q)) return [...new Set(rows.map(function (e) { return e.s; }))].map(function (s) { return { s: s }; });
+  if (/double9/.test(q)) {
+    if (!rows.length) return { status: 422, body: 'unable to find type of column: double9' };
+    return rows.map(function (e) { return { ev: e.ev, s: e.s, k: e.k, step: e.step == null ? -1 : e.step, st: e.st == null ? -1 : e.st, t: iso(e.t) }; });
+  }
+  if (/double13/.test(q)) {
+    if (!rows.length) return { status: 422, body: 'unable to find type of column: double13' };
+    var by = {}; rows.forEach(function (e) { by[e.s] = { s: e.s, r: e.ret ? 1 : 0, d: 1 }; });
+    return Object.keys(by).map(function (k) { return by[k]; });
+  }
+  if (/GROUP BY ev, id/.test(q)) {
+    var g = {}; rows.forEach(function (e) { (g[e.ev + '|' + e.k] = g[e.ev + '|' + e.k] || []).push(e); });
+    return Object.keys(g).map(function (k) { return { ev: g[k][0].ev, id: g[k][0].k, n: String(distinct(g[k])) }; });
+  }
+  return [{ n: String(/count\(DISTINCT/.test(q) ? distinct(rows) : rows.length) }];
+}
+var laterReal = setTimeout, laterFast = function (f, ms) { return laterReal(f, ms >= 1000 && ms <= 10000 ? 20 : ms); };
+globalThis.fetch = async function (u, o) {
+  if (HANG && HANG.test(String(o.body))) return new Promise(function () {});
+  var r = answer(String(o.body));
+  return r.status ? new Response(r.body, { status: r.status }) : new Response(JSON.stringify({ data: r }));
+};
+function d1(schema, fill) {
+  var db = new DatabaseSync(':memory:');
+  schema.forEach(function (s) { db.exec(s); });
+  fill(db);
+  return { prepare: function (q) {
+    var st = db.prepare(q), args = [];
+    var o = { bind: function () { args = [].slice.call(arguments); return o; },
+      all: async function () { return { results: st.all.apply(st, args) }; } };
+    return o;
+  } };
+}
+function bucket(store) {
+  return { get: async function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? { body: new Response(store[k]).body } : null; },
+    list: async function (o) { return { objects: Object.keys(store).filter(function (k) { return k.indexOf(o.prefix) === 0; })
+      .sort().map(function (k) { return { key: k }; }), truncated: false }; } };
+}
+function withText(b, store) { var g = b.get; b.get = async function (k) { var o = await g(k); if (o) o.text = async function () { return store[k]; }; return o; }; return b; }
+var seq = 0;
+function visit(day, o) {
+  var s = o.id || 'v' + (++seq), t = at(day, o.at);
+  var add = function (ev, x) { EVENTS.push(Object.assign({ ev: ev, s: s, t: t += 1000, k: '', dev: o.dev, bot: o.bot }, x || {})); };
+  add('session_start', { ret: o.ret });
+  if (o.played !== false) add('command', { k: 'set_speed' });
+  (o.runs || []).forEach(function (r) {
+    add('walkthrough_start', { k: r[0] });
+    if (r[1]) add('walkthrough_end', { k: r[0] + ':' + r[1], step: r[2] });
+  });
+  (o.also || []).forEach(function (a) { add(a[0], { k: a[1] }); });
+  return s;
+}
+var bundleKey = function (ms, n) { return 'bundles/' + new Date(ms).toISOString().slice(0, 10) + '/' + ms.toString(36) + '-' + n + '.json'; };
+var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '); };
+
+(async function main() {
+  var dash = await loadEsm('dashboard.js');
+  var rollup = await loadEsm('rollup.js');
+  var names = await loadEsm('names.js');
+  var steps = await loadEsm('walkthrough_steps.js');
+  var home = await loadEsm('home.js');
+
+  var DAYS = ['2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-21', '2026-12-22'];
+  var fullStore = function (skip) { return d1(rollup.SCHEMA, function (db) {
+    DAYS.concat('2026-12-15').forEach(function (d) {
+      if (d === skip) return;
+      db.prepare('INSERT INTO rollup_runs VALUES (?,?,1,1,0,?)').run(d, d + 'T05:10:00Z', '');
+      [['US', 'news.ycombinator.com', 'external', 9], ['US', '', 'direct', 11], ['DE', 'www.google.com', 'external', 6], ['GB', 'www.reddit.com', 'external', 4],
+        ['FR', 'duckduckgo.com', 'external', 1], ['US', 'reactordynamics.com', 'internal', 50 * (d === DAYS[0])], ['<i>X', '"><script>x()</script>', 'external', d === DAYS[1] ? 30 : 0]]
+        .forEach(function (r) { db.prepare('INSERT INTO traffic_daily VALUES (?,?,?,?,?,?,?,?,?,0,?,?,1)')
+          .run(d, r[0], r[1], r[2], '/', 'd', 'b', 'o', 'n', r[3] + 1, r[3]); });
+    });
+  }); };
+  var emptyStore = d1(rollup.SCHEMA, function () {});
+  var store = {};
+  store[bundleKey(at('2026-12-23', '09:12'), 'a1')] = JSON.stringify({ note: '<img src=x onerror=alert(1)> The steam dump card is hard to find.' });
+  store[bundleKey(at('2026-12-20'), 'a2')] = JSON.stringify({ note: 'Loved the Three Mile Island one. Could the graph be wider so that the whole hour fits on the page at once without scrolling back and forth?' });
+  store[bundleKey(at('2026-12-18'), 'a3')] = JSON.stringify({ note: '' });
+  store[bundleKey(at('2026-12-17'), 'a&b=4')] = JSON.stringify({ note: 'FOURTH' });
+  store[bundleKey(at('2026-12-10'), 'a5')] = JSON.stringify({ note: 'LASTWEEK' });
+  var mk = function (o) { return Object.assign({ DASHBOARD_PASSWORD: 'pw', DASHBOARD_HMAC_KEY: 'k'.repeat(32),
+    CF_ANALYTICS_TOKEN: 't', STATS: fullStore(), BUNDLES: withText(bucket(store), store) }, o || {}); };
+  var env = mk(), ORIGIN = 'https://w.example', cookie = '';
+  var get = async function (qs, e, c) {
+    var url = new URL(ORIGIN + '/dashboard' + (qs || ''));
+    var r = await dash.handleDashboard(e || env, url, new Request(url, { headers: { Cookie: c === undefined ? cookie : c } }));
+    return { status: r.status, headers: r.headers, text: await r.text() };
+  };
+  var save = function (n, h) { if (OUT) { fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, n + '.html'), h); } };
+
+  console.log('\nSigned out');
+  for (var qs of ['', '?view=reports', '?view=nonsense', '?key=' + encodeURIComponent(Object.keys(store)[0]), '?view=usage', '?view=sessions', '?view=analytics', '?view=features']) {
+    for (var c of ['', 'rd_dash=' + (NOW + 1e7) + '.0123456789abcdef.AAAA']) {
+      ASKED.length = 0;
+      var out = await get(qs, null, c);
+      ck((c ? 'forged cookie' : 'no cookie') + ' gets only the sign-in page: /dashboard' + qs,
+        /name="password"/.test(out.text) && !/<nav>|Played|steam dump|Bug reports/.test(out.text) && ASKED.length === 0);
+    }
+  }
+  var u = new URL(ORIGIN + '/dashboard');
+  cookie = String((await dash.handleDashboard(env, u, new Request(u, { method: 'POST',
+    body: new URLSearchParams({ action: 'login', password: 'pw' }) }))).headers.get('Set-Cookie')).split(';')[0];
+
+  console.log('\nA normal week');
+  var i;
+  for (i = 0; i < 40; i++) visit(DAYS[i % 7], { ret: i % 4 === 0 });                               // 40 played, 10 back
+  for (i = 0; i < 12; i++) visit(DAYS[i % 7], { played: false });                                   // opened only
+  for (i = 0; i < 6; i++) visit(DAYS[i], { runs: [['pwr_heatup', 'left', 3]] });
+  for (i = 0; i < 4; i++) visit(DAYS[i], { runs: [['pwr_heatup', 'complete', 14]] });
+  for (i = 0; i < 2; i++) visit(DAYS[i], { runs: [['pwr_startup', 'stopped', 5]] });
+  visit(DAYS[2], { runs: [['pwr_startup', 'stopped', 1], ['pwr_startup', 'stopped', 5]] });        // quits at its LAST ending
+  for (i = 0; i < 9; i++) visit(DAYS[3], { runs: [['pwr_raise_power', 'complete', 9], ['pwr_raise_power', 'stopped', 0]] });   // finished, then reopened
+  visit(DAYS[3], { runs: [['pwr_raise_power', 'stopped', 2], ['pwr_raise_power', 'complete', 9]] });
+  visit(DAYS[4], { runs: [['pwr_tmi2_incident', 'left', 0]] });                                    // retired
+  visit(DAYS[4], { runs: [['x<b>y', null]] });
+  visit(DAYS[5], { also: [['guided_start', 'three_mile_island'], ['guided_complete', 'three_mile_island']] });
+  visit(DAYS[5], { also: [['guided_start', 'three_mile_island'], ['guided_start', 'davis_besse'], ['mission_start', 'opener_pwr2_hfp'], ['mission_complete', 'opener_pwr2_hfp']] });
+  visit(DAYS[0], { at: '00:00' });                                                                  // the first minute counts
+  for (i = 0; i < 7; i++) visit(DAYS[1], { dev: true });
+  for (i = 0; i < 5; i++) visit(DAYS[1], { bot: true, runs: [['pwr_cooldown', 'left', 1]] });
+  EVENTS.push({ ev: 'command', s: '', t: at(DAYS[1]), k: '' });                                     // no visit id
+  for (i = 0; i < 3; i++) visit('2026-12-23', { at: '13:00' });                                     // today: not in the week
+  for (i = 0; i < 50; i++) visit('2026-12-' + String(9 + (i % 7)).padStart(2, '0'), { ret: i < 14, runs: i < 5 ? [['pwr_heatup', 'complete', 14]] : [] });
+  visit('2026-12-08', { at: '23:59' });                                                             // before both weeks
+  EVENTS.push({ ev: 'page_view', s: 'site', t: NOW - 12 * 60000, k: 'home' }, { ev: 'rate_limited', s: '', t: NOW - 60000, k: '' });
+  visit('2026-12-23', { at: '14:50', bot: true });                                                  // none of the three is a player
+  var PLAY = 40 + 6 + 4 + 2 + 1 + 9 + 1 + 1 + 1 + 1 + 1 + 1;                                       // 68
+  var p = await get(''), h = p.text, x = tag(h);
+  save('normal', h);
+  ck('it is the front page, on its own nav entry', p.status === 200 && /<nav><a class="on" href="\/dashboard">Dashboard<\/a>/.test(h) && /<h1>This week</.test(h));
+  ck('names the seven full days', x.indexOf('Wednesday, Dec 16 to Tuesday, Dec 22, seven full days, Eastern time.') !== -1, x.slice(0, 260));
+  ck('played: ' + PLAY + ', not opened-only, bots, dev, today or a blank id', x.indexOf('Played ' + PLAY + ' visits ▲ up 18 from 50 the week before') !== -1, (/Played .{60}/.exec(x) || [])[0]);
+  ck('says how many opened it, and today apart', x.indexOf('80 visits opened the simulator. 3 played so far today.') !== -1, (/\d+ visits opened.{50}/.exec(x) || [])[0]);
+  ck('came back: 10, down 4 from 14', x.indexOf('Came back 10 visits ▼ down 4 from 14 the week before') !== -1, (/Came back .{60}/.exec(x) || [])[0]);
+  ck('finished: 16 parts, up 11 from 5, and says one visit can finish several', x.indexOf('Parts finished 16 parts ▲ up 11 from 5 the week before Walkthroughs, scenarios and lessons. One visit can finish several.') !== -1, (/Parts finished .{60}/.exec(x) || [])[0]);
+  ck('each part: finished of started', ['Heat up the plant 4 of 10', 'Start up the reactor 0 of 3', 'Raise power 10 of 10', 'Three Mile Island 1 of 2', 'Davis-Besse, 1977 0 of 1', 'First lesson 1 of 1']
+    .every(function (s) { return x.indexOf(s) !== -1; }));
+  ck('a bot’s walkthrough is not a start', /Not started this week:[^.]*Cool down the plant/.test(x));
+  ck('every walkthrough and scenario is named, started or not', Object.values(names.WALKTHROUGHS).every(function (n) { return x.indexOf(n) !== -1; }) && x.indexOf('Small-break LOCA (scenario)') !== -1);
+  ck('a retired walkthrough shows by name', x.indexOf('Three Mile Island, first version (retired) 0 of 1') !== -1 && h.indexOf('pwr_tmi2_incident') === -1);
+  ck('most people quit: heatup step 4 with its words', h.indexOf('<b>Heat up the plant, step 4</b></p><p>“' + steps.WALKTHROUGH_STEPS.pwr_heatup[3]
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;') + '”') !== -1, (/Where most .{120}/.exec(x) || [])[0]);
+  ck('and whose wording it is', x.indexOf('” Wording from the newest version. 6 visits') !== -1);
+  ck('6 stopped there, of 10 unfinished; a finish cancels a quit', x.indexOf('6 visits stopped here, of 10 that left a walkthrough unfinished.') !== -1, (/\d+ visits? stopped here.{50}/.exec(x) || [])[0]);
+  ck('a visit quits at its last ending', x.indexOf('Next: Start up the reactor, step 6 (3)') !== -1, (/Next: .{80}/.exec(x) || [])[0]);
+  ck('top three countries by name', /Top countries United States 190 Germany 42 &lt;i&gt;X 30 /.test(x), (/Top countries.{100}/.exec(x) || [])[0]);
+  ck('top three referrers: outside sites only, and the rest said', /Top referrers news\.ycombinator\.com 63 google\.com 42 &quot;&gt;&lt;script&gt;x\(\)&lt;\/script&gt; 30 77 more came with no referrer/.test(x), (/Top referrers.{140}/.exec(x) || [])[0]);
+  ck('new feedback counts today and links the newest three', x.indexOf('4 reports since') !== -1 && (h.match(/class="fb"/g) || []).length === 3 && x.indexOf('FOURTH') === -1 && x.indexOf('LASTWEEK') === -1, (/\d+ reports? since/.exec(x) || [])[0]);
+  ck('data is arriving, and when', x.indexOf('✓ Data is arriving. The last simulator event came 2 hours ago.') !== -1, (/✓.{70}/.exec(x) || [])[0]);
+  ck('says visits are not people, and why coming back reads low', /Played and Came back count visits, not people/.test(x) && /a visit that finished three parts counts three times/.test(x) && /another browser counts as new/.test(x));
+  ck('no stored string becomes markup', !/<script>x|<img src=x|<b>y|<i>X/.test(h) && h.indexOf('x&lt;b&gt;y') !== -1);
+  ck('nothing prints as undefined or NaN', !/undefined|NaN|\[object/.test(x));
+  ck('every older page is linked', ['?view=usage&amp;days=7', '?view=sessions&amp;days=7', '?view=analytics&amp;days=7', '?view=analytics&amp;days=7#feedback', '?view=reports', '?view=pending', '?view=features'].every(function (l) { return h.indexOf('href="' + l + '"') !== -1; }));
+  ck('not cached, and no referrer', p.headers.get('Cache-Control') === 'no-store' && p.headers.get('Referrer-Policy') === 'no-referrer');
+  var link = (/href="(\?key=[^"]+)"/.exec(h) || [])[1] || '';
+  var one = await get(link);
+  ck('a feedback link opens its report', /steam dump card/.test(one.text) && /href="\?view=reports">&larr; all reports/.test(one.text));
+  var odd = {}; odd[bundleKey(at('2026-12-22'), 'a"><u>&b=4')] = JSON.stringify({ note: 'odd key' });
+  ck('a report key is encoded in its link', !/"><u>/.test((await get('', mk({ BUNDLES: withText(bucket(odd), odd) }))).text));
+  var list = await get('?view=reports');
+  ck('the reports list moved whole to its own address', /Bug reports — 5 of 5, newest first/.test(list.text) && /<a class="on" href="\?view=reports">Feedback<\/a>/.test(list.text));
+
+  console.log('\nFailures are said, never shown as zero');
+  SQL_FAIL = /'walkthrough_start', 'guided_start', 'mission_start'/;
+  x = tag((await get('')).text); h = (await get('')).text;
+  ck('one failed count is named; the rest stand', /Played This number could not be read\. This is not a zero/.test(x) && /Came back 10/.test(x));
+  ck('and its message is escaped', /store &lt;b&gt;down/.test(h));
+  SQL_FAIL = /./;
+  h = (await get('')).text; x = tag(h);
+  save('down', h);
+  ck('the event store down: no number is printed, feedback and countries still are', /⚠ The simulator’s data could not be read/.test(x) && !/class="n"/.test(h) && !/arriving/.test(x) && /United States 190/.test(x) && /4 reports since/.test(x));
+  SQL_FAIL = /min\(timestamp\)/;
+  x = tag((await get('')).text);
+  ck('only the heartbeat fails: the three numbers stand', /⚠ Whether the simulator is still sending data could not be read/.test(x) && x.indexOf('Played ' + PLAY + ' visits') !== -1 && /Came back 10 visits/.test(x) && /Parts finished 16 parts/.test(x), x.slice(150, 420));
+  ck('and the week before is not called missing', (x.match(/The week before could not be read/g) || []).length === 3 && !/No earlier week/.test(x));
+  SQL_FAIL = /double11 = 1/;
+  x = tag((await get('')).text);
+  ck('the bot list fails: said', /The bot filter could not be read/.test(x) && x.indexOf('Played ' + (PLAY + 5) + ' visits') !== -1);
+  SQL_FAIL = null;
+  ASKED.length = 0; await get('');
+  ck('the bot list is read once', ASKED.filter(function (q) { return /double11 = 1/.test(q); }).length === 1);
+  globalThis.setTimeout = laterFast;
+  for (var hang of [/IN \('command'/, /double11 = 1/]) {
+    HANG = hang;
+    var got = await Promise.race([get(''), new Promise(function (k) { laterReal(function () { k(null); }, 1500); })]);
+    x = got ? tag(got.text) : 'STILL BLANK';
+    ck('a query that never answers: ' + hang.source, /took too long: no answer in 8 seconds/.test(x) && /Came back 1\d visits/.test(x) && /United States 190/.test(x), x.slice(0, 200));
+  }
+  HANG = null; globalThis.setTimeout = laterReal;
+  x = tag((await get('', mk({ CF_ANALYTICS_TOKEN: '' }))).text);
+  ck('no read token: said', /no CF_ANALYTICS_TOKEN secret is set/.test(x) && /not a zero/.test(x));
+  x = tag((await get('', mk({ STATS: undefined }))).text);
+  ck('no daily store: said', /⚠ Website visits could not be read/.test(x) && /Countries could not be read/.test(x));
+  x = tag((await get('', mk({ BUNDLES: undefined }))).text);
+  ck('no bucket: said', /Feedback could not be read\. This is not a zero/.test(x));
+  x = tag((await get('', mk({ STATS: fullStore('2026-12-19') }))).text);
+  ck('a day missing from the store: said', /⚠ Website visits are missing for 1 of the 7 days/.test(x));
+  var places = function (rows) { return mk({ STATS: d1(rollup.SCHEMA, function (db) { DAYS.forEach(function (d) {
+    db.prepare('INSERT INTO rollup_runs VALUES (?,?,1,1,0,?)').run(d, d + 'T05:10:00Z', '');
+    rows.forEach(function (r) { db.prepare('INSERT INTO traffic_daily VALUES (?,?,?,?,?,?,?,?,?,0,?,?,1)').run(d, r[0], r[1], r[2], '/', 'd', 'b', 'o', 'n', r[3], r[3]); });
+  }); }) }); };
+  x = tag((await get('', places([['US', 'www.reddit.com', 'external', 3], ['XX', 'reddit.com', 'external', 2], ['T1', 'news.ycombinator.com', 'external', 4], ['', 'old.example', 'external', 1]]))).text);
+  ck('one site with and without www. is one place, summed before the sort', /Top referrers reddit\.com 35 news\.ycombinator\.com 28 old\.example 7 /.test(x), (/Top referrers.{90}/.exec(x) || [])[0]);
+  ck('XX and a blank country are Unknown, T1 is Tor', /Top countries Tor 28 United States 21 Unknown 21 /.test(x), (/Top countries.{70}/.exec(x) || [])[0]);
+  x = tag((await get('', places([]))).text);
+  ck('a recorded week with nobody in it says none', (x.match(/None this week/g) || []).length === 2 && !/Not recorded/.test(x));
+
+
+  console.log('\nQuiet, first and empty weeks');
+  var all = EVENTS;
+  EVENTS = all.filter(function (e) { return e.t < at('2026-12-22', '08:00'); });
+  x = tag((await get('')).text);
+  ck('no event for over a day: a zero may be a fault', /⚠ No simulator event has arrived since .*A zero below may be a fault/.test(x) && !/✓/.test(x));
+  EVENTS = EVENTS.concat({ ev: 'page_view', s: 'site', t: NOW - 60000, k: 'home' }, { ev: 'rate_limited', s: '', t: NOW - 60000, k: '' }, { ev: 'command', s: 'b9', t: NOW - 60000, k: '', bot: true });
+  x = tag((await get('')).text);
+  ck('page views, throttle rows and bots do not keep it green', /⚠ No simulator event has arrived since/.test(x) && !/✓/.test(x));
+  EVENTS = all.filter(function (e) { return e.t >= at('2026-12-16', '00:00'); });
+  h = (await get('')).text; x = tag(h);
+  save('first', h);
+  ck('a first week compares with nothing', (x.match(/No earlier week to compare yet/g) || []).length === 3 && !/the week before/.test(x));
+  EVENTS = all.filter(function (e) { return e.t < at('2026-12-09') - 864e5; }).concat({ ev: 'session_start', s: 'now', t: NOW - 60000, k: '' }, { ev: 'session_start', s: 'old', t: at('2026-11-01'), k: '' });
+  ASKED.length = 0;
+  h = (await get('', mk({ STATS: emptyStore, BUNDLES: bucket({}) }))).text; x = tag(h);
+  save('empty', h);
+  ck('an empty week is plain zeros beside a real earlier zero', /Played 0 visits Same as the week before \(0\)/.test(x) && /Came back 0 visits/.test(x) && /Parts finished 0 parts/.test(x));
+  ck('and says so in words, with no error', /Nobody started a walkthrough, scenario or lesson this week/.test(x) && /Nobody left a walkthrough unfinished/.test(x) && /0 reports since/.test(x) && (x.match(/Not recorded for 7 of the 7 days\./g) || []).length === 2 && !/None this week/.test(x) && !/could not be read/.test(x));
+  EVENTS = [];
+  x = tag((await get('')).text);
+  ck('a store with nothing in it at all', /⚠ No simulator event has ever arrived/.test(x) && !/1970|NaN/.test(x));
+
+  console.log('\nVisits across an edge, resumed or in one batch');
+  var ev = function (name, s, t, k, step, st) { return { ev: name, s: s, t: t, k: k, step: step, st: st }; };
+  var S = 'walkthrough_start', E = 'walkthrough_end', D3 = at(DAYS[2]), old = ev('session_start', 'old', at('2026-11-01'), '');
+  var eve = at('2026-12-15', '23:50'), after = at('2026-12-16', '00:20');
+  EVENTS = [old, ev(S, 'm', eve, 'pwr_heatup'), ev(E, 'm', after, 'pwr_heatup:complete', 14)];
+  x = tag((await get('')).text);
+  ck('a finish whose start was the week before counts and says so', /Parts finished 1 part /.test(x) && x.indexOf('Heat up the plant 1 finished (started the week before)') !== -1 && !/of —/.test(x), (/Finished, by part.{160}/.exec(x) || [])[0]);
+  EVENTS = EVENTS.concat(ev(S, 'n', D3, 'pwr_heatup'), ev(E, 'n', D3 + 9e5, 'pwr_heatup:complete', 14), ev(S, 'o', D3, 'pwr_heatup'),
+    ev('mission_start', 'm', eve, 'opener_pwr2_hfp'), ev('mission_complete', 'm', after, 'opener_pwr2_hfp'));
+  h = (await get('')).text; x = tag(h);
+  save('edge', h);
+  ck('beside this week’s own: 1 of 2, and 1 more', x.indexOf('Heat up the plant 1 of 2, 1 more finished (started the week before)') !== -1, (/Finished, by part.{160}/.exec(x) || [])[0]);
+  ck('the lesson likewise', x.indexOf('First lesson 1 finished (started the week before)') !== -1);
+  EVENTS = [old, ev(S, 'r', D3, 'pwr_heatup'), ev(E, 'r', D3 + 5000, 'pwr_heatup:left', 3), ev(S, 'r', D3 + 9000, 'pwr_heatup')];
+  x = tag((await get('')).text);
+  ck('left, then started again in the same visit: not a quit', /Nobody left a walkthrough unfinished/.test(x), (/Where most .{120}/.exec(x) || [])[0]);
+  EVENTS = [old, ev(S, 'r', D3, 'pwr_heatup', null, 40), ev(E, 'r', D3, 'pwr_heatup:stopped', 6, 90), ev(S, 'r', D3, 'pwr_heatup', null, 10), ev(E, 'r', D3, 'pwr_heatup:stopped', 2, 30)];
+  x = tag((await get('')).text);
+  ck('one batch shares a write time: the visit’s own clock orders it', /Heat up the plant, step 7 /.test(x), (/Where most .{120}/.exec(x) || [])[0]);
+
+  console.log('\nNames');
+  globalThis.RD = {};
+  require(path.join(ROOT, 'ui', 'manual_procedures.js'));
+  var live = RD.MANUAL_PROCEDURES.pwr2;
+  ck('every live walkthrough has a name, and no other is called live', JSON.stringify(live.map(function (p) { return p.id; }).sort()) === JSON.stringify(Object.keys(names.WALKTHROUGHS).sort()));
+  ck('no live walkthrough is called retired', live.every(function (p) { return !/retired/.test(names.walkthroughName(p.id)); }));
+  ck('the step words are current (node tools/gen_guided_starts.js)', live.every(function (p) {
+    return JSON.stringify(p.steps.map(function (s) { return s.text; })) === JSON.stringify(steps.WALKTHROUGH_STEPS[p.id]); }));
+  ck('an unknown id prints as itself', names.walkthroughName('constructor') === 'constructor' && names.walkthroughName('') === '(none)');
+  ck('the week holds across the clock change', JSON.stringify(home.weekEnding('2026-11-03')) === '{"from":"2026-10-27","to":"2026-11-02"}');
+
+  console.log('\n' + nPass + ' passed  ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
+  process.exit(nFail ? 1 : 0);
+})().catch(function (e) { console.error(e); process.exit(1); });

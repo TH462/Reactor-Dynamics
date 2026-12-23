@@ -400,8 +400,8 @@ function pinChannel(ch) {
   ck('dev (pwr2): TEST BUILD shows and the header clock is not drawn under it at 1366/1600/1920 px (#819 S-8)',
     clk.every(function (r) { return r.shown && r.px === 0; }), JSON.stringify(clk));
   var walk2 = await openMission(b.page, 'walkthroughs');
-  ck('dev (pwr2): the TMI-2 incident walkthrough is offered (#670)',
-    (await b.page.$$('[data-wtstart="pwr_tmi2_meltdown"]')).length === 1 && (await b.page.$$('[data-wtstart="pwr_tmi2_incident"]')).length === 0,
+  ck('dev (pwr2): no Three Mile Island walkthrough is offered (removed 2026-12-22; it is a free-play start)',
+    (await b.page.$$('[data-wtstart]')).length === 9 && (await b.page.$$('[data-wtstart^="pwr_tmi2"]')).length === 0,
     (await b.page.$$eval('#mpContent [data-wtstart]', function (n) { return n.map(function (x) { return x.getAttribute('data-wtstart'); }); })).join(',') ||
     walk2.slice(0, 60));
   await b.ctx.close();
@@ -1319,7 +1319,7 @@ function pinChannel(ch) {
     return ids.every(function (id) { return RD.Flags.on('procedure:' + id) === true; });
   }, mIds);
   ck('public: a 📋 Checklist button appears on the offered procedures and no others (#722)',
-    mIds.length > 0 && mAllOffered && mCards > mIds.length &&
+    mIds.length === 6 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
     (await b.page.$$('#manualContent [data-follow]')).length === 0,
     mIds.length + ' buttons on ' + mCards + ' cards: ' + mIds.join(','));
   ck('public: manual prose is still there',
@@ -1417,9 +1417,9 @@ function pinChannel(ch) {
    * walkthroughs (except the TMI2 one) and the hot full power preview.")*: the six cycle legs are
    * public, the incident leg is not. Still an EXACT list and still names the incident leg's flag, so
    * it goes red on the 2026-09-15 heatup-only build (list 'pwr_heatup') and on a TMI-2 leak alike. */
-  ck('public: exactly the six cycle legs are offered and the incident walkthrough is NOT (owner 2026-09-29)',
+  ck('public: exactly the six cycle legs are offered and no preview one (owner 2026-09-29)',
     pubWalkIds.join(',') === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
-    (await b.page.evaluate(function () { return RD.Flags.on('procedure:pwr_tmi2_meltdown') === false; })) === true,
+    (await b.page.evaluate(function () { return RD.Flags.on('procedure:pwr_hold_power') === false; })) === true,
     pubWalkIds.join(','));
   await b.ctx.close();
 
@@ -1534,7 +1534,7 @@ function pinChannel(ch) {
   await closeSettings(b.page);
   await openMission(b.page, 'walkthroughs');
   var vaIds = await b.page.$$eval('#mpContent [data-wtstart]', function (els) { return els.map(function (e) { return e.getAttribute('data-wtstart'); }); });
-  ck('panel: view-as public withholds the preview walkthrough', vaIds.length > 0 && vaIds.indexOf('pwr_tmi2_meltdown') === -1, vaIds.join(','));
+  ck('panel: view-as public withholds the preview walkthrough', vaIds.length > 0 && vaIds.indexOf('pwr_hold_power') === -1, vaIds.join(','));
   await b.page.reload();
   await b.page.waitForSelector('#mainMenuBtn');
   if (await b.page.isVisible('#missionOverlay')) await b.page.click('#missionClose');

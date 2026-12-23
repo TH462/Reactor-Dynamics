@@ -2,15 +2,19 @@
  *
  * Views, all behind one signed session cookie (see AUTH below):
  *
- *   GET  /dashboard                      bug reports, newest first
+ *   GET  /dashboard                      the week at a glance (home.js)
+ *   GET  /dashboard?view=reports         bug reports, newest first
  *   GET  /dashboard?key=<r2 key>         one report
  *   GET  /dashboard?key=<r2 key>&raw=1   the decompressed JSON, as-is
  *   GET  /dashboard?view=analytics       traffic + page performance (analytics.js)
  *   GET  /dashboard?view=usage           walkthroughs + in-sim feature usage (usage.js)
  *   GET  /dashboard?view=sessions        per-session drill-down (sessions.js)
  *   GET  /dashboard?view=session&sid=…   one session's trace
+ *   GET  /dashboard?view=pending         planned work and decisions (pending.js)
+ *   GET  /dashboard?view=pending&report=<id> | &img=<name>
  *   POST /dashboard  action=login|logout           the session itself
- *   POST /dashboard?view=features  id=…&stage=…    the one write the dashboard owns
+ *   POST /dashboard?view=features  id=…&stage=…    a feature-flag write
+ *   POST /dashboard?view=pending   action=note      a note from the owner (pending.js)
  *
  * Not part of the CORS-fronted ingest API in index.js: this is meant to be opened
  * directly in a browser, not called from the site.
@@ -71,6 +75,8 @@ import { analyticsPage } from './analytics.js';
 import { usagePage } from './usage.js';
 import { sessionList, sessionDetail } from './sessions.js';
 import { featuresPage, featuresAction } from './features.js';
+import { homePage } from './home.js';
+import { pendingPage, pendingNote, pendingDraft, NOTE_MAX } from './pending.js';
 
 function safeEqual(a, b) {
   if (a.length !== b.length) return false;
@@ -157,14 +163,21 @@ async function authed(env, request) {
  * index.js routes exactly one dashboard path, and every other POST falls through into the
  * CORS-fronted ingest handler. A `/dashboard/login` route would have to be added there, to
  * the cookie Path, and to the CORS boundary's list of exceptions. */
-function loginPage(msg, extra, status) {
-  const headers = Object.assign({ 'X-Robots-Tag': 'noindex' }, extra || {});
+/* `carry` (Pending page only) goes through the sign-in as hidden fields: where to land, and a
+ * note whose session had run out, so what was typed on a phone is not lost. It is the sender's
+ * own text handed back, escaped; `next` is compared to one word and never used as an address. */
+function loginPage(msg, extra, status, carry) {
+  const c = carry || {};
+  const hidden = (name, v) => (v ? '<input type="hidden" name="' + name + '" value="' + esc(v) + '">' : '');
+  // same-origin when carrying: under no-referrer this form would post `Origin: null` and lose the note.
+  const headers = Object.assign({ 'X-Robots-Tag': 'noindex' }, carry ? { 'Referrer-Policy': 'same-origin' } : {}, extra || {});
   return html('<!doctype html><html><head>' + PAGE_HEAD
     + '<title>Sign in — Reactor Dynamics</title></head><body>'
     + '<h1>Reactor Dynamics — ops</h1>'
     + (msg ? '<p class="warn">' + esc(msg) + '</p>' : '')
     + '<form method="POST" action="/dashboard">'
     + '<input type="hidden" name="action" value="login">'
+    + hidden('next', c.next) + hidden('about', c.about) + hidden('text', c.text)
     + '<p><input type="password" name="password" autocomplete="current-password" '
     + 'autofocus style="padding:8px;font-size:16px;width:260px;max-width:70vw"></p>'
     + '<p><button type="submit" style="padding:8px 18px;font-size:15px">Sign in</button></p>'
@@ -239,7 +252,7 @@ async function reportList(env) {
   }));
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('')
+    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports')
     + '<h1>Bug reports — ' + rows.length + ' of ' + listed.objects.length + ', newest first</h1>'
     + '<p class="muted">Times are Eastern.</p>'
     + cards(rows)
@@ -270,11 +283,11 @@ async function reportDetail(env, key) {
     + '</td><td>' + esc(c.blocked ? 'blocked' : (c.error || '')) + '</td></tr>'
   ).join('');
 
-  const backHref = '/dashboard';
+  const backHref = '?view=reports';
   const rawHref = '?key=' + encodeURIComponent(key) + '&raw=1';
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Report ' + esc(id) + '</title></head><body>' + nav('')
+    + '<title>Report ' + esc(id) + '</title></head><body>' + nav('reports')
     + '<a class="backlink" href="' + backHref + '">&larr; all reports</a>'
     + '<h1>' + esc(etFull(when)) + ' — <span class="mono">' + esc(id) + '</span></h1>'
     + '<p class="muted">Channel: <span class="mono">' + esc(bundle.channel || '—')
@@ -311,6 +324,17 @@ export async function handleDashboard(env, url, request) {
 
     if (action === 'logout') return loginPage('Signed out.', { 'Set-Cookie': clearCookie() });
 
+    /* ONLY OUR OWN PAGE'S TEXT IS CARRIED (critic, 2026-12-22). SameSite=Lax withholds the cookie
+     * from another site's POST, so that POST arrives here looking like an expired session; carried,
+     * its text would come back after sign-in as the owner's own words. */
+    const ours = !!request.headers.get('Origin') && request.headers.get('Origin') === url.origin;
+    const carry = String(form.get('next') || '') === 'pending' || action === 'note'
+      ? {
+        next: 'pending',
+        about: ours ? String(form.get('about') || '').slice(0, 80) : '',
+        text: ours ? String(form.get('text') || '').replace(/\r\n?/g, '\n').slice(0, NOTE_MAX) : '',
+      } : null;
+
     if (action === 'login') {
       /* THE THROTTLE IS CHARGED BY EVERY ATTEMPT, AND BEFORE THE PASSWORD IS LOOKED AT
        * (dashboard review 2026-12-15, HIGH). It used to be charged only by a FAILURE, after
@@ -326,22 +350,32 @@ export async function handleDashboard(env, url, request) {
        * owner's four devices inside one minute — plus one typo; the session cookie lasts, so a
        * sign-in is rare. The IP is the limiter KEY and is never written anywhere — same promise
        * index.js makes for the ingest endpoint, and privacy.html depends on it. */
-      if (!await loginAllowed(env, request)) return loginPage('Too many attempts — wait a minute.', {}, 429);
+      if (!await loginAllowed(env, request)) return loginPage('Too many attempts — wait a minute.', {}, 429, carry);
       if (safeEqual(String(form.get('password') || ''), env.DASHBOARD_PASSWORD)) {
+        if (carry && carry.text) {
+          const back = await pendingDraft(env, carry.about, carry.text, 'You are signed in again. Press Send to save this note.');
+          back.headers.append('Set-Cookie', await mintCookie(env));
+          return back;
+        }
         return new Response(null, {
           status: 303,
           headers: {
-            Location: '/dashboard?view=analytics',
+            Location: '/dashboard' + (carry ? '?view=pending' : ''),
             'Set-Cookie': await mintCookie(env),
             'Cache-Control': 'no-store',
             'Referrer-Policy': 'no-referrer',
           },
         });
       }
-      return loginPage('Wrong password.', {}, 401);
+      return loginPage('Wrong password.', {}, 401, carry);
     }
 
-    /* The only write in the whole dashboard. It needs the SAME session as the reads —
+    if (action === 'note') {
+      if (!await authed(env, request)) return loginPage(carry.text ? 'Session expired. Sign in and your note comes back, ready to send.' : 'Sign in first.', {}, 200, carry);
+      return pendingNote(env, url, request, form);
+    }
+
+    /* The feature-flag write. It needs the SAME session as the reads —
      * before #764 it shared the read token, so any leaked URL could mutate the live sim.
      * Answered with a 303 so a refresh cannot resubmit the change. */
     if (!await authed(env, request)) return loginPage('Session expired — sign in again.');
@@ -350,9 +384,10 @@ export async function handleDashboard(env, url, request) {
   }
 
   const session = await authed(env, request);
-  if (!session) return loginPage('');
+  if (!session) return loginPage('', {}, 200, url.searchParams.get('view') === 'pending' ? { next: 'pending' } : null);
 
   const view = url.searchParams.get('view');
+  if (view === 'pending') return pendingPage(env, url);
   if (view === 'analytics') return analyticsPage(env, url);
   if (view === 'usage') return usagePage(env, url);
   if (view === 'sessions') return sessionList(env, url);
@@ -360,7 +395,7 @@ export async function handleDashboard(env, url, request) {
   if (view === 'session') return sessionDetail(env, url, url.searchParams.get('sid') || '');
 
   const key = url.searchParams.get('key');
-  if (!key) return reportList(env);
+  if (!key) return view === 'reports' ? reportList(env) : homePage(env, fetchBundle);
 
   if (url.searchParams.get('raw') === '1') {
     let fetched;

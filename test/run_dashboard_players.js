@@ -34,6 +34,7 @@ var ARG = process.argv.slice(2).join(' ');
 var INJECT = (/--inject=([\w-]+)/.exec(ARG) || [])[1] || null;
 var INJECTIONS = {
   'no-since-guard': ['returning.js', ' AND timestamp >= ${SINCE_SQL}${bots.where}', '${bots.where}'],
+  'double13-unguarded': ['returning.js', '!Number(any[0] && any[0].n) ? []', 'false ? []'],
   'no-dev-filter': ['returning.js', "WHERE blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0", "WHERE blob1 = 'session_start' AND double13 >= 0"],
   'no-bots': ['returning.js', '${SINCE_SQL}${bots.where}', '${SINCE_SQL}'],
   'week-bucket-off-by-one': ['returning.js', 'test: (d) => d >= 1 && d <= 7', 'test: (d) => d >= 1 && d < 7'],
@@ -129,6 +130,8 @@ function fakeSql(token, q) {
       if (r.bot && s.indexOf("'" + r.s + "'") !== -1 && s.indexOf('blob4 NOT IN') !== -1) return false;
       return true;
     });
+    if (s.indexOf('double13') === -1) return Promise.resolve([{ n: String(out.length) }]);
+    if (!out.length) return Promise.reject(new Error('unable to find type of column: double13'));   // the live store's 422
     return Promise.resolve(out.map(function (r) { return { s: r.s, r: r.r, d: r.d }; }));
   }
   return Promise.reject(new Error('unexpected sql: ' + s.slice(0, 120)));
@@ -171,7 +174,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   ck('bucket shares are of returning players (1 of 6 = 16.7%, 2 of 6 = 33.3%), not of all sessions',
      /came back the same day<\/td><td class="num">1<\/td><td><div class="bar"><i style="width:16.7%"><\/i><b>16.7%<\/b>/.test(h1)
      && /1–7 days<\/td><td class="num">2<\/td><td><div class="bar"><i style="width:33.3%"><\/i><b>33.3%<\/b>/.test(h1));
-  var q1 = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 = 'session_start'") !== -1; })[0] || '';
+  var q1 = SEEN_SQL.filter(function (s) { return s.indexOf('double13') !== -1; })[0] || '';
   ck('the read carries the since-edge, the dev filter, double13 >= 0 and the bot exclusion',
      q1.indexOf("timestamp >= toDateTime('2026-10-01 21:04:53')") !== -1 && q1.indexOf("blob2 <> 'dev'") !== -1
      && q1.indexOf('double13 >= 0') !== -1 && q1.indexOf("blob4 NOT IN ('cbot')") !== -1, q1.slice(0, 160));
@@ -191,7 +194,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   ck('the page says it counts from 2026-10-01 (Alpha 1.8.1)', /Counted from 2026-10-01 \(Alpha 1\.8\.1\)/.test(h2));
   ck('the previous 7 days reach the edge, so no comparison is made (and none is queried)',
      /No earlier period to compare: the 7 day\(s\) before this window \(2026-09-24 to 2026-09-30\)/.test(h2)
-     && SEEN_SQL.filter(function (s) { return s.indexOf("blob1 = 'session_start'") !== -1; }).length === 1);
+     && SEEN_SQL.filter(function (s) { return s.indexOf('double13') !== -1; }).length === 1);
   var h2b = await RT.returningSection('tok', '2026-09-01', '2026-09-07');
   ck('a window wholly before the edge says "not recorded", never 0%',
      /^<p class="muted">Not recorded for this window: the simulator started reporting returning players on 2026-10-01/.test(h2b)

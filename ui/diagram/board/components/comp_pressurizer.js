@@ -79,11 +79,11 @@
     var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', INNER = '#0b141b', STEEL2 = '#5d7383';
     var cx = 100;
     var shellTop = 150, domeRy = 55, shellBot = 480, botRy = 70;
-    var apex = shellTop - domeRy;
-    // The PORV tap, `tapDx` viewBox units off the axis (the board moves it with the PORV riser, owner 2026-12-13); its depth
-    // below the dome's outer skin stays the 13 units it has on the axis (108 - 95), so the pipe still ends inside the head.
-    var tapDx = +cfg.tapDx || 0, tapX = cx + tapDx;
-    var tapY = shellTop - domeRy * Math.sqrt(Math.max(0, 1 - (tapDx / 60) * (tapDx / 60))) + 13;
+    /* THE TWO RELIEF NOZZLES (owner, 2026-12-22: "The way the pressurizer relief valve attaches to the PZR looks disjointed").
+     * `reliefDx`: a pair stands on the dome, this many viewBox units either side of the axis, the relief line's on the left and
+     * the code safeties' on the right, both faces at NOZ_TOP. A board that draws no relief line leaves it out and gets none. */
+    var reliefDx = +cfg.reliefDx || 0, NOZ_TOP = 87.8, NOZ_W = 7.4, NOZ_FOOT = 7, tapX = cx - reliefDx;
+    function domeAt(x, a, b, y0) { var u = (x - cx) / a; return y0 - b * Math.sqrt(Math.max(0, 1 - u * u)); }
     var outer = 'M40,' + shellTop + ' A60 ' + domeRy + ' 0 0 1 160,' + shellTop +
       ' L160,' + shellBot + ' A60 ' + botRy + ' 0 0 1 40,' + shellBot + ' Z';
     var inner = 'M50,' + (shellTop + 1) + ' A50 ' + (domeRy - 10) + ' 0 0 1 150,' + (shellTop + 1) +
@@ -232,6 +232,28 @@
       });
     }
 
+    // ---- relief nozzles: a neck with a flared foot on the dome, its bore cut through the head into the steam space ----
+    var reliefNz = null, reliefG = null, reliefBores = [];
+    if (reliefDx) {
+      reliefG = h('g', { 'data-role': 'relief-nozzles' }, [cx - reliefDx, cx + reliefDx].map(function (x, i) {
+        var skin = function (q) { return domeAt(q, 60, domeRy, shellTop); }, L = x - NOZ_W, Rr = x + NOZ_W, FL = L - NOZ_FOOT, FR = Rr + NOZ_FOOT;
+        var side = function (e, f) { return 'L' + e + ',' + (skin(e) - 5).toFixed(2) + ' Q' + e + ',' + skin(e).toFixed(2) + ' ' + f + ',' + skin(f).toFixed(2); };
+        var left = 'M' + L + ',' + NOZ_TOP + ' ' + side(L, FL), right = 'M' + Rr + ',' + NOZ_TOP + ' ' + side(Rr, FR);
+        var fill = left + ' L' + FL + ',' + (skin(FL) + 2).toFixed(2) + ' L' + x + ',' + (skin(x) + 4).toFixed(2) + ' L' + FR + ',' + (skin(FR) + 2).toFixed(2) + ' L' + FR + ',' + skin(FR).toFixed(2) +
+          ' Q' + Rr + ',' + skin(Rr).toFixed(2) + ' ' + Rr + ',' + (skin(Rr) - 5).toFixed(2) + ' L' + Rr + ',' + NOZ_TOP + ' Z';
+        // the bore opens where each of its walls meets the inside of the head: cut on that slant
+        var fa = domeAt(x - 4, 50, domeRy - 10, shellTop + 1) + 1.5, fb = domeAt(x + 4, 50, domeRy - 10, shellTop + 1) + 1.5, foot = Math.max(fa, fb), cut = env.uid('pzrNoz');
+        var bore = h('rect', { 'data-role': 'relief-bore', x: x - 4, y: NOZ_TOP, width: 8, height: +(foot - NOZ_TOP).toFixed(2), fill: K.FLUIDS.steam.bore });
+        reliefBores.push(bore);
+        if (!i) reliefNz = RD.BoardH.nozzle(h, StdPipe, K, bore, 4);
+        return h('g', { 'data-role': i ? 'safety-nozzle' : 'relief-nozzle' },
+          h('path', { d: fill, fill: CUT }), h('path', { d: left + ' ' + right, fill: 'none', stroke: CUTHI, strokeWidth: 1.8 }),
+          h('clipPath', { id: cut }, h('path', { d: 'M' + (x - 4) + ',' + NOZ_TOP + ' V' + fa.toFixed(2) + ' L' + (x + 4) + ',' + fb.toFixed(2) + ' V' + NOZ_TOP + ' Z' })),
+          h('g', { clipPath: 'url(#' + cut + ')' }, bore, i ? null : reliefNz.g),
+          h('path', { d: 'M' + (x - 4) + ',' + NOZ_TOP + ' V' + fa.toFixed(2) + ' M' + (x + 4) + ',' + NOZ_TOP + ' V' + fb.toFixed(2), fill: 'none', stroke: EDGE, strokeWidth: 1.6 }));
+      }));
+    }
+
     // ---- spray header + nozzle (art is static; drops/fan/glow toggle with spray) ----
     var sprayFan = h('polygon', { points: (spx - 4) + ',' + spyMouth + ' ' + (spx + 4) + ',' + spyMouth + ' ' + (spx + 30) + ',' + (spyMouth + 72) + ' ' + (spx - 30) + ',' + (spyMouth + 72), fill: '#5aa0e6', opacity: 0.1, style: { display: 'none' } });
     var sprayNozGlow = h('circle', { cx: spx, cy: spyMouth - 6, r: 27, fill: gSpray.paint, opacity: 0.3, style: { display: 'none' } });
@@ -316,7 +338,7 @@
     // is visible, so the lowered vessel simply extends into the card area below the tile.
     //
     // translateX(6px) — the vessel's AXIS ALIGNMENT (#231). Measured on the V2 board: the
-    // three centreline ports (relief-out / pressure-tap / surge, all at viewBox x=100)
+    // three centreline ports of the day (the two relief ones have moved to the nozzles since; surge is at viewBox x=100)
     // scanned at world x 1049, while BOTH fittings they join — the surge tee's branch
     // (ims2kt7fu64/c) and the PORV block valve (imrppb3kuav/b) — sit at 1055. The surge
     // line and the PORV tap therefore each ran 6 px out of plumb between two horizontal
@@ -341,7 +363,7 @@
       heatGlow,
       h('g', null, heaterRods.map(function (r) { return [r.sheath, r.hot, r.plug]; })),
       // surge nozzle and its screen
-      surgeBore, surgeNz.g,
+      surgeBore, surgeNz.g, reliefG,
       h('rect', { x: 84, y: 512, width: 32, height: 10, rx: 2, fill: CUTHI, stroke: EDGE, strokeWidth: 1.2 }),
       heaterBubbles,
       sprayFan, sprayNozGlow, sprayDrops,
@@ -351,13 +373,13 @@
       bandG,   // over the bubbles, which ran across its numbers (owner, 2026-12-22)
       // ports
       sprayPort,
-      h('circle', { cx: cx, cy: apex, r: 0.75, fill: 'none', 'data-port': 'relief-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '1' }),
       h('circle', { cx: cx, cy: shellBot + botRy - 4, r: 0.75, fill: 'none', 'data-port': 'surge', 'data-fluid': 'hotWater', 'data-dir': 'down', 'data-size': 'medium', 'data-out': '0' }),
-      h('circle', { cx: tapX, cy: tapY, r: 0.75, fill: 'none', 'data-port': 'pressure-tap', 'data-fluid': 'steam', 'data-dir': 'right', 'data-size': 'small', 'data-out': '0', 'data-no-stub': '1' }),
+      // the relief line bolts to its nozzle's face; the safeties' own flange stands on the other one (no port, no spare flange)
+      reliefDx ? h('circle', { cx: tapX, cy: NOZ_TOP, r: 0.75, fill: 'none', 'data-port': 'pressure-tap', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '0' }) : null,
       h('g', null, gEls));
 
     var unwatch = StdPipe.watchScale(svg, function (s) {
-      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; surgeNz.place(s, [[100, 554], [100, 500]]); rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false);
+      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; surgeNz.place(s, [[100, 554], [100, 500]]); if (reliefNz) reliefNz.place(s, [[tapX, NOZ_TOP], [tapX, 130]]); rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false);
         // Chrome paints SVG text at the scale it was laid out at: lay the band's text out again (see relayText, comp_steam_generator.js)
         [bandLo, bandHi, bandMid].forEach(function (e) { var x = e.getAttribute('x'); if (x) { e.setAttribute('x', +x + 0.01); e.setAttribute('x', x); } }); }
     });
@@ -575,18 +597,21 @@
     return {
       el: svg,
       update: update,
-      // the spray line's internal runs and the surge nozzle are painted from the pipes on them
+      // the spray line's internal runs, the surge nozzle and the relief nozzles are painted from the pipes on them
       joinPipe: function (id, j) {
         if (id === 'spray-in') { sprayJoin = j; sprayState = null; return true; }
+        if (id === 'pressure-tap' && reliefNz) { reliefNz.joinPipe(j); return true; }
         if (id !== 'surge') return false;
         surgeNz.joinPipe(j);
       },
       paintLeg: function (id, s) {
         if (id === 'surge') { surgeNz.paintLeg(s); return; }
+        // the relief line's first pipe; the safeties stand on the same steam (or water), at rest
+        if (id === 'pressure-tap') { if (reliefNz) { reliefNz.paintLeg(s); reliefBores[1].setAttribute('fill', s.bore); } return; }
         var first = !sprayState; sprayState = s;
         if (first) rebuildSprayPipes(lastS, !!lastSprayOn, lastShowFlow !== false); else paintSpray();
       },
-      legEls: function (id) { if (id === 'surge') return surgeNz.els(); var k = id === 'spray-in' && sprayConns.firstChild; return k ? { bore: k.childNodes[1], flow: k.childNodes[2] } : null; },
+      legEls: function (id) { if (id === 'surge') return surgeNz.els(); if (id === 'pressure-tap') return reliefNz ? reliefNz.els() : null; var k = id === 'spray-in' && sprayConns.firstChild; return k ? { bore: k.childNodes[1], flow: k.childNodes[2] } : null; },
       destroy: function () { if (unwatch) { unwatch(); unwatch = null; } }
     };
   }

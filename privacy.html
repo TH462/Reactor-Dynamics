@@ -3,21 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy — Reactor Dynamics</title>
-    <meta name="description" content="What Reactor Dynamics collects (very little) and why.">
+    <title>Privacy: Reactor Dynamics</title>
+    <meta name="description" content="What Reactor Dynamics collects, what it does not, and what a feedback report contains.">
     <link rel="canonical" href="https://reactordynamics.com/privacy.html">
     <meta property="og:site_name" content="Reactor Dynamics">
     <meta property="og:url" content="https://reactordynamics.com/privacy.html">
-    <meta property="og:title" content="Privacy — Reactor Dynamics">
-    <meta property="og:description" content="No accounts, no ads, no cross-site tracking. Plant state and progress stay in your browser.">
+    <meta property="og:title" content="Privacy: Reactor Dynamics">
+    <meta property="og:description" content="What Reactor Dynamics collects, what it does not, and what a feedback report contains.">
     <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
     <meta property="og:image:width" content="1915">
     <meta property="og:image:height" content="1045">
     <meta property="og:image:alt" content="The Reactor Dynamics PWR control-room board">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Privacy — Reactor Dynamics">
-    <meta name="twitter:description" content="No accounts, no ads, no cross-site tracking. Plant state and progress stay in your browser.">
+    <meta name="twitter:title" content="Privacy: Reactor Dynamics">
+    <meta name="twitter:description" content="What Reactor Dynamics collects, what it does not, and what a feedback report contains.">
     <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
     <link rel="stylesheet" href="site/site.css">
@@ -34,172 +34,100 @@
 <body>
 
 <div class="dev-bar" role="status">
-  <strong>TEST BUILD</strong> &mdash; an unstable work in progress, not the released
-  simulator. Things here are half-finished on purpose. The stable version is at
-  <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
 </div>
 
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
-    <span class="brand-alpha" title="This is an early alpha build — a work in progress.">ALPHA</span>
+    <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
+    <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
     <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
-    <span class="brand-ver" id="brandVer" title="The release this build ships as — see the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
-      <a href="about.html">About</a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="manuals/index.html">Manual</a>
       <a href="physics.html">Physics</a>
       <a href="roadmap.html">Roadmap</a>
-      <a href="manuals/index.html">Manual</a>
-      <a href="download.html">Download</a>
-      <a href="changelog.html">Changelog</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+      <a href="about.html">About</a>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page">
-  <h1>Privacy</h1>
-  <p class="lede">Short version: no accounts, no ads, no cross-site tracking.
-  The simulator runs in your browser.</p>
+<main class="doc has-toc">
+  <div class="doc-head">
+    <h1>Privacy</h1>
+    <p>No accounts, no ads, and no tracking across other sites. The simulator runs in your browser.</p>
+  </div>
+  <div class="toc-col">
+    <details class="toc">
+      <summary>On this page</summary>
+      <nav aria-label="On this page">
+        <a href="#what-stays-on-your-machine">What stays on your machine</a>
+        <a href="#page-views">Page views</a>
+        <a href="#usage-data">Usage data</a>
+        <a href="#feedback-you-send">Feedback you send</a>
+        <a href="#the-offline-download">The offline download</a>
+        <a href="#contact">Contact</a>
+      </nav>
+    </details>
+  </div>
+  <div class="body">
+  <h2 id="what-stays-on-your-machine">What stays on your machine</h2>
+  <p>Your saved plants and your progress are kept in your browser. They are not uploaded, with one exception: a feedback report with the recording attached includes the state of the plant at that moment.</p>
 
-  <h2>What stays on your machine</h2>
-  <p>Your saved plant states and training progress live in your browser's local
-  storage and are never uploaded.</p>
+  <h2 id="page-views">Page views</h2>
+  <p><strong>Cloudflare</strong>, who host this site, count page views. The count records the page, the link you came from, your country, and your device type, browser and operating system. It sets <strong>no cookies</strong> and does not follow you to other sites. If your browser blocks it, the site works the same.</p>
+  <p>Cloudflare keeps the detail for a week. Once a day we save that day&rsquo;s <strong>totals</strong> and keep them for <strong>two years</strong>. They are counts, with nothing in them about one person.</p>
 
-  <h2>Page views</h2>
-  <p>An anonymous <strong>page-view count</strong>, processed by
-  <strong>Cloudflare</strong>, who host this site. It records the page address, the
-  referring link, and coarse device info (country, device type, browser, OS).</p>
-  <p>It sets <strong>no cookies</strong>, stores no identifier on your machine, and
-  does not build a profile of you or follow you to other sites. If your browser
-  blocks it, everything works the same and the visit simply is not counted.</p>
-  <p>Cloudflare only keeps this in detail for a week, so once a day we copy out a
-  <strong>daily total</strong> — how many page views came from each country, referring
-  link, page, device, browser and operating system on that date — and keep those totals
-  for <strong>two years</strong>. They are counts and dates only: there is nothing in them
-  that is one person, no address, and no way to follow a visit from one day to the next.
-  We keep them so we can tell whether the site is growing, which is not a question a
-  seven-day window can answer.</p>
+  <h2 id="usage-data">Usage data</h2>
+  <p>The simulator and the pages of this site send anonymous usage data, so we can see which parts are confusing and where people stop. It sends:</p>
 
-  <h2>Usage data</h2>
-  <p>The simulator sends anonymous usage data while you use it, and the pages of this
-  site send a small amount of the same kind.</p>
-  <p>Almost nobody sends feedback, so this is the only way to find out which parts
-  of the plant are confusing — and, on the site, whether people who arrive here ever
-  reach the simulator at all. What it sends is counts, and how long things took:</p>
   <ul>
-    <li data-collects="session_start.plant session_start.initial_state session_start.channel session_start.returning session_start.days_since_last session_end.seconds session_end.sim_seconds">which
-    plant and starting condition you chose, which build you are on, and how long the
-    session ran, and whether you have used the simulator on this device before and how
-    many days ago. That comes from a first-visit and a last-visit date the simulator keeps
-    on your device; the dates themselves are never sent, only yes or no and the number of
-    days</li>
-    <li data-collects="command.action command.blocked command.count">the <em>names</em> of the
-    controls you use — never the values you set them to — whether the plant
-    refused one, and how many presses a run of repeats on a number-box control
-    took</li>
-    <li data-collects="panel_open.panel session_end.last_panel">which panels you open,
-    and which one you were on when you left</li>
-    <li data-collects="plant_mode.mode plant_mode.sim_seconds milestone.name milestone.sim_seconds">how
-    far through a startup you get (the plant mode the engine reports), and
-    whether the plant went on the grid, scrammed, or was damaged</li>
-    <li data-collects="mission_start.id mission_complete.id mission_complete.seconds mission_abandon.id mission_abandon.seconds mission_abandon.beat opener_beat.id opener_beat.beat">which
-    training missions, lessons and guided openers you start, finish, or leave, and how far into one you got</li>
-    <li data-collects="walkthrough_start.id walkthrough_start.steps walkthrough_step.id walkthrough_step.step walkthrough_step.seconds walkthrough_step.by walkthrough_rewind.id walkthrough_rewind.step walkthrough_end.id walkthrough_end.step walkthrough_end.steps walkthrough_end.seconds walkthrough_end.reason">which
-    walkthrough you are following, which step you are on, how long each step took,
-    whether the step checked itself off or you ticked it by hand, when you rewind a
-    step, and where you were if you stopped part way through</li>
-    <li data-collects="guided_start.id guided_start.steps guided_row.id guided_row.step guided_row.sim_seconds guided_complete.id guided_complete.sim_seconds">which
-    guided scenario you start, which of its list's rows you reach and how many plant seconds after
-    the accident, and whether you reached them all</li>
-    <li data-collects="failure_inject.id failure_inject.start failure_inject.mode">which failure you
-    inject from the Inject Failure tab, which scenario or walkthrough was running (if any), and the
-    plant mode at the time</li>
-    <li data-collects="feedback_open.from feedback_send.attached feedback_send.ok feedback_close.sent">that
-    you opened the feedback form and from which button, whether a report you sent included the
-    session recording and was accepted, and whether you closed the form without sending — never
-    what you wrote</li>
-    <li data-collects="feedback_nudge.act rating.id rating.kind rating.v">whether the one-time
-    note pointing at the Feedback button was shown, closed or pressed, and your thumbs-up or
-    thumbs-down answer to "Was this clear?" at the end of a walkthrough or guided scenario, or
-    under a walkthrough or scenario step, with which one it was (and the step's number)</li>
-    <li data-collects="page_view.page cta_click.to cta_click.device cta_click.width">which
-    page of this site you are reading, and — if you press a button that opens the
-    simulator or the download — that you pressed it, whether your device has a touch
-    screen, and roughly how wide your window is (one of four size bands, never the
-    pixel measurement). In the simulator, the same row records that you pressed
-    Continue or one of the Main Menu's Start here buttons</li>
+    <li data-collects="session_start.plant session_start.initial_state session_start.channel session_start.returning session_start.days_since_last session_end.seconds session_end.sim_seconds">the plant and starting condition you chose, which build you are on, how long the session ran, whether this browser has been used here before, and how many days ago. The dates behind that stay in your browser</li>
+    <li data-collects="command.action command.blocked command.count">the <em>names</em> of the controls you use, how many presses a run of repeats took, and whether the plant refused. Never the values you set</li>
+    <li data-collects="panel_open.panel session_end.last_panel">the panels you open, and the last one you were on</li>
+    <li data-collects="plant_mode.mode plant_mode.sim_seconds milestone.name milestone.sim_seconds">the plant modes you reach, and whether the plant went on the grid, tripped or was damaged</li>
+    <li data-collects="mission_start.id mission_complete.id mission_complete.seconds mission_abandon.id mission_abandon.seconds mission_abandon.beat opener_beat.id opener_beat.beat">the lessons and missions you start, finish or leave, and how far you got</li>
+    <li data-collects="walkthrough_start.id walkthrough_start.steps walkthrough_step.id walkthrough_step.step walkthrough_step.seconds walkthrough_step.by walkthrough_rewind.id walkthrough_rewind.step walkthrough_end.id walkthrough_end.step walkthrough_end.steps walkthrough_end.seconds walkthrough_end.reason">the walkthrough you follow, how long each step took, how the step was checked off, when you rewind, and where and how it ended</li>
+    <li data-collects="guided_start.id guided_start.steps guided_row.id guided_row.step guided_row.sim_seconds guided_complete.id guided_complete.sim_seconds">the scenario you start, and which rows of its list you reach and when</li>
+    <li data-collects="failure_inject.id failure_inject.start failure_inject.mode">the failures you inject, what was running, and the plant mode at the time</li>
+    <li data-collects="feedback_open.from feedback_send.attached feedback_send.ok feedback_close.sent">that you opened the feedback form, from which button or link (including the one for each walkthrough step and each row of a scenario&rsquo;s list), whether you sent it, with or without the recording, and whether it arrived. Never what you wrote</li>
+    <li data-collects="feedback_nudge.act rating.id rating.kind rating.v">whether the one-time note about feedback was shown, closed or pressed, and your thumbs-up or thumbs-down at the end of a walkthrough, lesson or scenario, with which one it was</li>
+    <li data-collects="page_view.page cta_click.to cta_click.device cta_click.width">the pages you read here, and whether you press a link to the simulator, the download or GitHub, or certain Main Menu buttons. A press also records whether your device has a touch screen and which of four size bands your window is in</li>
   </ul>
-  <p>Each of those carries the time it happened, measured from when the page opened —
-  enough to put one visit's actions in order and see where the time went, and not
-  tied to a clock or a calendar date.</p>
-  <p>It does <strong>not</strong> send any text you type, any plant recording, or
-  anything about your machine beyond what a web request unavoidably reveals. It
-  carries an identifier that lasts for one visit and is discarded when you close the
-  tab, so <strong>two visits cannot be linked together</strong>. There is no account,
-  no profile, and no advertising of any kind.</p>
-  <p>The exact list of what can be sent is <code>site/telemetry.js</code> in the
-  <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">source code</a>,
-  which is published under the AGPL — you do not have to take this page's word for it.</p>
 
-  <h2>Bug reports you send</h2>
-  <p>The Contact panel in the simulator can send a report with a
-  <strong>recording of that session</strong> attached: plant readings, alarms, and
-  the commands you issued, so what you saw can be replayed. It also carries whatever
-  you type in the message box.</p>
-  <p>This is sent <strong>only when you press send</strong>, and it is separate from
-  the usage-data setting above — turning usage data off does not stop you reporting a
-  bug, and leaving usage data on never sends a recording on its own. You can untick
-  the attachment to send only your message, or download the recording and inspect it
-  before mailing it yourself.</p>
-  <p>Every report also carries which build and which of our three sites sent it — so a
-  report from the test site is not mixed up with one from the released game. Nothing else
-  about the request (your IP, browser, or any other header) is attached.</p>
-  <p>If you write to
-  <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a> instead,
-  you choose what to include. Mail is used only to reply; it is not sold or shared
-  for advertising.</p>
+  <p>Each item carries the time since you opened the page and since your visit began. We also store the site that linked you here, your country, and your device type, browser and operating system, as short labels. Your IP address is used to limit floods of requests and is not stored.</p>
+  <p>A random code groups what happens in one visit. It is dropped when you close the tab, so <strong>two visits cannot be linked together</strong>. This detail is kept for three months, and daily totals for two years.</p>
+  <p>The full list is in <code>site/telemetry.js</code> in the <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">source code</a>.</p>
 
-  <h2>The offline download</h2>
-  <p>The <a href="download.html">single-file download</a> contains none of this. The
-  usage-data code is not merely switched off in it — it is not in the file at all, so
-  an offline copy has nothing to send and nothing to send it with.</p>
+  <h2 id="feedback-you-send">Feedback you send</h2>
+  <p>The Feedback form in the simulator sends your message <strong>only when you press Send</strong>. If you opened it from a walkthrough step, a scenario row or a rating, it adds which one, unless you untick that line.</p>
+  <p>A <strong>recording of the session</strong> is attached unless you untick it. It holds plant readings, alarms, the commands you issued, and the state of the plant. It also holds technical details of your computer, used to trace slow or flickering screens: the browser&rsquo;s identification text, screen and window size, number of processor cores, approximate memory, the name of the graphics chip, and drawing speed.</p>
+  <p>Every report carries the build and which of our three sites sent it. Your IP address is not stored with it.</p>
+  <p>You can write to <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a> instead. We use mail only to reply. We do not sell it or share it for advertising.</p>
 
-  <h2>Contact</h2>
-  <p>Privacy questions:
-  <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</p>
+  <h2 id="the-offline-download">The offline download</h2>
+  <p>The <a href="download.html">single-file download</a> sends no usage data. The code for it is not in the file.</p>
+
+  <h2 id="contact">Contact</h2>
+  <p>Privacy questions: <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</p>
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>Reactor Dynamics is an educational simulation — not engineering
-    software, and no substitute for real operator training.</div>
-    <div style="margin-top: 8px;">Found a bug, or something that does not match
-    plant behavior? <a href="https://github.com/TH462/Reactor-Dynamics/issues"
-    rel="noopener">Open a GitHub issue</a> &mdash; public and tracked, and you can
-    read what is already known before you write. Anything else: <a
-    href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</div>
-    <div class="links">
-      <a href="about.html">About</a>
-      <a href="physics.html">Physics</a>
-      <a href="roadmap.html">Roadmap</a>
-      <a href="manuals/index.html">Manual</a>
-      <a href="changelog.html">Changelog</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="legal.html">Legal</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
-
 
 <script src="site/version.js"></script>
   <script src="site/release.js"></script>

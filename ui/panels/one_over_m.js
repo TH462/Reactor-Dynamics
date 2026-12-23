@@ -465,6 +465,9 @@
         });
       });
     }
+    if (typeof window.addEventListener === 'function') window.addEventListener('resize', place);
+    var side = document.querySelector('.right-col');   // a new width without a window event: the board's fit, a drag bar
+    if (side && typeof ResizeObserver === 'function') new ResizeObserver(place).observe(side);
     win.addEventListener('click', function (e) {
       var b = e.target.closest('[data-oom]');
       if (!b) return;
@@ -482,11 +485,23 @@
     });
   }
 
+  /* BESIDE THE SIDE PANEL, WHEREVER ITS LEFT EDGE IS (critic 2026-12-23). The panel is 360 px wide only by default: the board gives
+   * it more on a short, wide screen (MEASURED left edge of its text 877 px of 1366, 1437 of 1920), and a fixed gutter put this window over the
+   * pause button there. `--oom-right` feeds the clamp in shell.css; no panel at the right (stacked, or hidden) leaves its default.
+   * A window the player dragged has an inline `left` and stays where they put it. */
+  function place() {
+    if (!win || win.hidden || !win.style || win.style.left) return;
+    var col = document.querySelector('.right-col'), c = col && col.getBoundingClientRect ? col.getBoundingClientRect() : null;
+    if (!c || !c.width || c.left < 380) { if (win.style.removeProperty) win.style.removeProperty('--oom-right'); return; }
+    win.style.setProperty('--oom-right', Math.round(window.innerWidth - c.left + 24) + 'px');
+  }
+
   var OneOverM = {
     init: function (opts) { getSnap = opts.getSnap; sendCmd = opts.cmd || null; if (!win) build(); },
     open: function () {
       if (!win) build();
       win.hidden = false;
+      place();
       render();
     },
     close: function () { if (win) win.hidden = true; },
