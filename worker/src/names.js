@@ -14,6 +14,7 @@ export const WALKTHROUGHS = {
   pwr_shutdown: 'Shut down',
   pwr_cooldown: 'Cool down the plant',
 };
+export const LESSONS = { opener_pwr2_hfp: 'First lesson' };
 export const RETIRED = {
   pwr_tmi2_meltdown: 'Three Mile Island walkthrough',
   pwr_tmi2_incident: 'Three Mile Island, first version',

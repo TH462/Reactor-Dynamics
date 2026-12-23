@@ -30,6 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Analytics site, second pass (owner only)** (owner, 2026-12-23: "Need better charts and organization"). The Overview shows visits,
+  and new and returning visits, over time, and says when the newest version made a walkthrough, scenario or lesson clearly worse.
+  The Walkthroughs page compares every version, for scenarios and lessons too, and folds the steps of a part with fewer than 5 starts.
+  One range (7, 30, 90 days, all, or two dates) is picked once and follows the menu to every page; `worker/src/range.js`.
+
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in

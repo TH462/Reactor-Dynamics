@@ -17,7 +17,7 @@ export const COLORS = ['#3987e5', '#d95926', '#a374db'];
 const RELEASE = '#e0c451';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
-const shortDay = (d) => Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10));
+const shortDay = (d) => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(d.slice(5, 7)) - 1] + ' ' + Number(d.slice(8, 10));
 
 export function niceMax(v) {
   if (!(v > 4)) return 4;
@@ -93,8 +93,8 @@ export function trend(days, series, opts) {
   return '<div class="chart" data-reads="' + esc(JSON.stringify(reads)) + '"><div class="cks">' + key + '</div>'
     + '<p class="read" role="status">' + esc(reads[reads.length - 1]) + '</p>'
     + draw(days, series, 1100, 300, 'wide', o.label) + draw(days, series, 360, 230, 'slim', o.label)
-    + '</div><details class="fold"><summary>Every day as a table</summary><table><tr><th>Day</th>'
-    + series.map((n) => '<th class="num">' + esc(n) + '</th>').join('') + '<th>New version</th></tr>' + rows + '</table></details>';
+    + '</div><div class="two"><details class="fold"><summary>Every day as a table</summary><table><tr><th>Day</th>'
+    + series.map((n) => '<th class="num">' + esc(n) + '</th>').join('') + '<th>New version</th></tr>' + rows + '</table></details>' + (o.beside || '') + '</div>';
 }
 
 /* Ranked bars: [{ name, n, note }] in the order given. The number is printed, so no tap is needed. */
@@ -112,7 +112,7 @@ export const CHART_CSS = `<style>
   .cks { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:13px; }
   .ck i { display:inline-block; width:14px; height:3px; margin-right:6px; vertical-align:middle; }
   .ck i.r { width:0; height:12px; border-left:2px dashed ${RELEASE}; }
-  .chart .read { min-height:3em; margin:6px 0 2px; font-variant-numeric:tabular-nums; }
+  .chart .read { min-height:1.5em; margin:6px 0 2px; font-variant-numeric:tabular-nums; }
   svg.tc { display:block; width:100%; height:auto; min-height:0; touch-action:pan-y; }
   svg.tc:focus-visible { outline:2px solid #5fb3d9; }
   svg.tc text { fill:#8fa2b3; font:12px -apple-system,Segoe UI,sans-serif; }
@@ -126,8 +126,9 @@ export const CHART_CSS = `<style>
   .rk div span:last-child { font-variant-numeric:tabular-nums; text-align:right; }
   .rk i { display:block; height:8px; margin-top:3px; border-radius:0 4px 4px 0; background:#1d3350; }
   .rk i u { display:block; height:8px; border-radius:0 4px 4px 0; background:#3987e5; }
-  details.fold { margin:8px 0; } details.fold summary { cursor:pointer; color:#8fa2b3; padding:6px 0; }
-  @media (max-width:720px) { svg.wide { display:none !important; } svg.slim { display:block !important; } }
+  .two { display:flex; flex-wrap:wrap; gap:0 28px; } .two > details[open] { flex-basis:100%; }
+  details.fold { margin:4px 0; } details.fold summary { cursor:pointer; color:#8fa2b3; padding:6px 0; }
+  @media (max-width:720px) { .chart .read { min-height:3em; } svg.wide { display:none !important; } svg.slim { display:block !important; } }
 </style>`;
 
 export const CHART_JS = `<script>(function(){document.querySelectorAll('.chart').forEach(function(c){

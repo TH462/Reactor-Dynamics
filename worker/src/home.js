@@ -30,35 +30,23 @@ import { readReturning, windowClause, RETURNING_SINCE_DAY } from './returning.js
 import { bundlesInWindow } from './feedback.js';
 import { groupBy, referrerBreakdown, dailyTotals, priorRange, prevDay, dayRange } from './stats.js';
 import { GUIDED_STARTS } from './usage.js';
-import { WALKTHROUGHS, walkthroughName } from './names.js';
+import { WALKTHROUGHS, LESSONS, walkthroughName } from './names.js';
 import { WALKTHROUGH_STEPS } from './walkthrough_steps.js';
-import { trend, fold, CHART_CSS, CHART_JS } from './charts.js';
+import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
+import { readRange, rangeBar, attempt, failed, back } from './range.js';
+import { readRuns, worseNow } from './walkthroughs.js';
 import { readPlayDays, readReturnDays, readSiteDays, visitDays, returnDays } from './daily.js';
 import { fetchReleaseMarkers, markersByDay } from './analytics.js';
 import { storeRange } from './stats.js';
 
 const PLAYED = "('command', 'walkthrough_start', 'guided_start', 'mission_start', 'failure_inject')";
-const LESSONS = { opener_pwr2_hfp: 'First lesson' };
 const END_CAP = 20000;
-const WAIT_MS = 8000;
 const QUIET_HOURS = 24;      // no simulator event for this long and a zero below may be a fault
 const NOTES_SHOWN = 3;
 const num = (v) => (v == null || v === '' ? 0 : Number(v) || 0);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const count = (n) => Math.round(n).toLocaleString('en-US');
 const visits = (n) => count(n) + (n === 1 ? ' visit' : ' visits');
-
-async function attempt(fn) {
-  let timer;
-  const late = new Promise((_, no) => {
-    timer = setTimeout(() => no(new Error('It took too long: no answer in ' + WAIT_MS / 1000 + ' seconds.')), WAIT_MS);
-  });
-  try { return { v: await Promise.race([fn(), late]) }; }
-  catch (e) { return { err: String((e && e.message) || e).slice(0, 200) }; }
-  finally { clearTimeout(timer); }
-}
-const failed = (what, r) => '<p class="err">' + esc(what) + ' could not be read. This is not a zero. '
-  + '<span class="mono">' + esc(r.err) + '</span></p>';
 
 export function weekEnding(today) {
   const to = prevDay(today);
@@ -146,7 +134,7 @@ async function readTraffic(db, w) {
   // Summed by the name PRINTED, before the cut to three: two stored keys can be one place.
   const top = (rows) => [...rows.reduce((m, r) => m.set(r.key, (m.get(r.key) || 0) + r.n), new Map())]
     .map(([key, n]) => ({ key, n })).filter((r) => r.n > 0)
-    .sort((a, b) => b.n - a.n || (a.key < b.key ? -1 : 1)).slice(0, 3);
+    .sort((a, b) => b.n - a.n || (a.key < b.key ? -1 : 1)).slice(0, 5);
   return {
     missing: days.filter((d) => d.missing).length,
     total: countries.reduce((a, r) => a + r.visits, 0),
@@ -211,10 +199,10 @@ function ago(ms) {
 /* The change from the week before, in words: an arrow or a colour alone would need a key, and a
  * percentage of a handful of visits is noise. `prev` null = there is no earlier week. */
 function change(cur, prev) {
-  if (prev == null) return 'No earlier week to compare yet';
+  if (prev == null) return 'No earlier week yet';
   const d = cur - prev;
-  if (!d) return 'Same as the week before (' + count(prev) + ')';
-  return '<b>' + (d > 0 ? '▲ up ' : '▼ down ') + count(Math.abs(d)) + '</b> from ' + count(prev) + ' the week before';
+  if (!d) return 'Same as before (' + count(prev) + ')';
+  return '<b>' + (d > 0 ? '▲ up ' : '▼ down ') + count(Math.abs(d)) + '</b> from ' + count(prev);
 }
 
 const STYLE = `<style>
@@ -227,11 +215,10 @@ const STYLE = `<style>
   .alive.bad { border-left-color:#fbb315; }
   .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .box { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:12px 14px; min-width:0; overflow-wrap:anywhere; }
-  .kpis .n { font-size:34px; line-height:1.15; font-weight:600; }
-  .kpis .hero .n { font-size:52px; }
+  .kpis .n { font-size:32px; line-height:1.15; font-weight:600; } .kpis p { margin:2px 0; } .home .kpis h2 { margin:0; }
   .kpis .n small { font-size:16px; font-weight:400; color:#8fa2b3; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; align-items:start; }
-  .rng { margin:0 0 8px; } .rng a.pbtn { padding:7px 12px; font-size:14px; }
+  .home .bad { border-left:3px solid #fbb315; margin-bottom:10px; } .home .bad ul { margin:4px 0; padding:0; list-style:none; } .home .bad li { display:block; } .home .bad p, .home .bad h2 { margin:0; }
   .stack { display:grid; gap:10px; }
   .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .home ol { list-style:none; margin:0; padding:0; }
@@ -246,21 +233,18 @@ const STYLE = `<style>
   .home h3 { font-size:13px; color:#8fa2b3; margin:12px 0 6px; font-weight:600; }
   a.fb { display:block; padding:8px 0; text-decoration:none; color:#d7e0e8; border-top:1px solid #1c2531; }
   a.fb span { display:block; color:#8fa2b3; font-size:13px; }
-  .more a { display:block; padding:9px 0; }
-  .more { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:22px; }
   @media (max-width:720px) {
     .home { font-size:16px; }
-    .kpis { grid-template-columns:1fr 1fr; }
-    .kpis .hero { grid-column:1 / -1; }
+    .home h1 { font-size:19px; } .alive { margin:6px 0; padding:4px 10px; font-size:13px; }
+    .kpis { gap:6px; } .kpis .box { padding:7px 8px; } .home .kpis h2, .kpis p { font-size:13px; } .kpis .n { font-size:25px; } .kpis .n small { font-size:13px; }
     .grid, .pair { grid-template-columns:1fr; }
-    .more { grid-template-columns:1fr 1fr; }
   }
 </style>`;
 
 const big = (n, unit) => '<div class="n">' + count(n) + ' <small>' + unit + (n === 1 ? '' : 's') + '</small></div>';
-const tile = (cls, label, r, prev, note, unit) => '<div class="box' + cls + '"><h2>' + label + '</h2>'
+const tile = (label, r, prev, unit) => '<div class="box"><h2>' + label + '</h2>'
   + (r.err ? failed('This number', r) : big(r.v, unit) + '<p>' + change(r.v, prev) + '</p>')
-  + (note ? '<p class="sub">' + note + '</p>' : '') + '</div>';
+  + '</div>';
 
 function finishBox(r) {
   const shown = r.finish.filter((f) => f.started || f.finished);
@@ -293,47 +277,34 @@ function quitBox(r) {
     + (rest.length ? '<p class="sub">Next: ' + rest.map((q) => at(q) + ' (' + count(q.n) + ')').join('; ') + '.</p>' : '');
 }
 
-const topList = (rows, missing) => (rows.length ? '<ol>' + rows.map((r) => '<li><span>' + esc(r.key)
-  + '</span><span>' + count(r.n) + '</span></li>').join('') + '</ol>'
+const topList = (rows, missing) => (rows.length ? rankBars(rows.map((r) => ({ name: r.key, n: r.n })))
   : '<p>' + (missing ? 'Not recorded for ' + missing + ' of the 7 days.' : 'None this week.') + '</p>');
-
-const MORE = '<div class="more">'
-  + '<div><h2>Players</h2><a href="?view=usage&amp;days=7">What they did in the simulator</a><a href="?view=sessions&amp;days=7">Visits one by one</a></div>'
-  + '<div><h2>Website</h2><a href="?view=analytics&amp;days=7">Visitors, countries, referrers, pages and speed</a></div>'
-  + '<div><h2>Feedback</h2><a href="?view=reports">Every report</a><a href="?view=analytics&amp;days=7#feedback">Use of the feedback form, and ratings</a></div>'
-  + '<div><h2>Your pages</h2><a href="?view=pending">Pending work and decisions</a><a href="?view=features">Feature switches</a></div></div>';
 
 /* THE CHART'S RANGE is its own (7, 30, 90 days or all); the tiles stay on the full week. 'all' starts
  * at the first day either source holds. */
-const RANGES = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['all', 'All']];
-const back = (day, n) => { let d = day; for (let i = 0; i < n; i++) d = prevDay(d); return d; };
-export function rangeOf(raw) { return RANGES.some((r) => r[0] === raw) ? raw : '30'; }
-const rangeBar = (on) => '<div class="rng" role="group" aria-label="Range of the charts">' + RANGES.map((r) => '<a class="pbtn' + (r[0] === on ? ' on" aria-current="true' : '')
-  + '" href="/dashboard?days=' + r[0] + '">' + r[1] + '</a>').join('') + '</div>';
-
-function visitChart(range, from, today, site, play, rel) {
+function visitChart(range, today, site, play, rel) {
   const lost = [[site, 'Website visits'], [play, 'Simulator visits'], [rel, 'New versions']].filter((x) => x[0].err).map((x) => failed(x[1], x[0])).join('');
-  const days = visitDays(from, today, site.v || null, play.v || null, rel.v || null);
+  const days = visitDays(range.from, range.to, today, site.v || null, play.v || null, rel.v || null);
   const gapText = (d, k) => (k === 0 ? (site.err ? 'could not be read' : d.partial ? 'counted tonight' : 'no data')
     : play.err ? 'could not be read' : 'no data');
-  return '<div class="box"><h2>Visits over time</h2>' + rangeBar(range) + lost
-    + trend(days, ['Website visits', 'Opened the simulator', 'Played'], { dayText: plainDay, gapText, label: 'Visits per day' })
-    + '<p class="sub">Today is unfinished (hollow point). A break in a line is a day without data, not a zero.</p>'
+  const how = fold('How these are counted', '<p class="sub">Website visits come from Cloudflare, which some browsers block, so the simulator’s own count can be higher. '
+    + 'Played means the visit pressed a control or started a walkthrough, scenario or lesson. A visit that runs past midnight counts on both days. '
+    + 'Simulator data is kept for three months. Bots and test builds are left out.</p>');
+  return '<div class="box"><h2>Visits over time</h2>' + rangeBar('', range, today) + lost
+    + trend(days, ['Website visits', 'Opened the simulator', 'Played'], { dayText: plainDay, gapText, label: 'Visits per day', beside: how })
+    + '<p class="sub">' + (range.to === today ? 'Today is unfinished (hollow point). ' : '') + 'A break in a line is a day without data, not a zero.</p>'
     + (play.v && play.v.capped ? '<p class="warn">Too many rows to read; the simulator lines are short.</p>' : '')
-    + fold('How these are counted', '<p class="sub">Website visits come from Cloudflare, which some browsers block, so the simulator’s own count can be higher. '
-      + 'Played means the visit pressed a control or started a walkthrough, scenario or lesson. A visit that runs past midnight counts on both days. '
-      + 'Simulator data is kept for three months. Bots and test builds are left out.</p>') + '</div>';
+    + '</div>';
 }
 
-function returnChart(from, today, ret) {
+function returnChart(range, today, ret) {
   return '<div class="box" style="margin-top:10px"><h2>New and returning visits over time</h2>' + (ret.err ? failed('New and returning visits', ret)
-    : trend(returnDays(from, today, ret.v), ['New', 'Returning'], { dayText: plainDay, label: 'New and returning visits per day' })
+    : trend(returnDays(range.from, range.to, today, ret.v), ['New', 'Returning'], { dayText: plainDay, label: 'New and returning visits per day' })
       + '<p class="sub">A returning visitor on another browser counts as new, so Returning is a low count.</p>'
       + (ret.v.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : '')) + '</div>';
 }
 
 export async function homePage(env, fetchBundle, url) {
-  const range = rangeOf(url && url.searchParams.get('days'));
   const nowMs = Date.now(), today = etDay(nowMs);
   const w = weekEnding(today), p = priorRange(w.from, w.to), t = env.CF_ANALYTICS_TOKEN;
   const span = (a, b) => plainDay(a) + ' to ' + plainDay(b);
@@ -341,11 +312,9 @@ export async function homePage(env, fetchBundle, url) {
   const live = !!t, noToken = { err: 'no CF_ANALYTICS_TOKEN secret is set' };
   const ask = (fn) => (live ? attempt(fn) : Promise.resolve(noToken));
   const sinceSql = `timestamp >= toDateTime('${new Date(etDayStartMs(p.from)).toISOString().slice(0, 19).replace('T', ' ')}')`;
-  const store = range === 'all' ? await attempt(() => storeRange(env.STATS)) : {};
-  // 89 days back is the simulator's whole memory; 'all' goes further only if the website's store does.
-  const oldest = back(today, 89);
-  const cFrom = range !== 'all' ? back(today, Number(range) - 1) : store.v && store.v.first < oldest ? store.v.first : oldest;
-  const botFrom = cFrom < p.from ? cFrom : p.from;
+  const store = url && url.searchParams.get('days') === 'all' ? await attempt(() => storeRange(env.STATS)) : {};
+  const range = readRange(url, today, store.v && store.v.first);
+  const botFrom = [range.from, p.from, back(today, 29)].sort()[0];
   const botRead = await ask(() => botFilter(t, botFrom === p.from ? sinceSql
     : `timestamp >= toDateTime('${new Date(etDayStartMs(botFrom)).toISOString().slice(0, 19).replace('T', ' ')}')`));
   const bots = botRead.v || { where: '', err: live ? botRead.err : '' };
@@ -354,7 +323,7 @@ export async function homePage(env, fetchBundle, url) {
       WHERE blob1 IN ${PLAYED} AND ${where(a, b)}`))[0] || {}).n));
 
   // The earlier week is read alongside, then shown only if there was one.
-  const [feed, cur, prev0, now, ret, retPrev0, fin, finPrev0, traffic, reports, newest, cSite, cPlay, cRet, cRel] = await Promise.all([
+  const [feed, cur, prev0, now, ret, retPrev0, fin, finPrev0, traffic, reports, newest, cSite, cPlay, cRet, marks, runs] = await Promise.all([
     // SIMULATOR ROWS ONLY, no bots: website page views keep coming while the simulator sends nothing.
     ask(async () => {
       const r = (await sql(t, `SELECT min(timestamp) AS a, max(timestamp) AS b FROM ${DATASET}
@@ -368,21 +337,21 @@ export async function homePage(env, fetchBundle, url) {
     attempt(() => readTraffic(env.STATS, w)),
     attempt(async () => { const b = await bundlesInWindow(env, w.from, today); if (b.err) throw new Error(b.err); return b.n; }),
     attempt(() => readNewest(env, w, today, fetchBundle)),
-    attempt(() => readSiteDays(env.STATS, cFrom, today)),
-    ask(() => readPlayDays(t, cFrom, today, PLAYED, bots.where)),
-    ask(() => readReturnDays(t, cFrom, today, bots.where)),
-    ask(async () => markersByDay(await fetchReleaseMarkers(t), dayRange(cFrom, today))),
+    attempt(() => readSiteDays(env.STATS, range.from, range.to, today)),
+    ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where)),
+    ask(() => readReturnDays(t, range.from, range.to, bots.where)),
+    ask(() => fetchReleaseMarkers(t)), ask(() => readRuns(t, windowClause(back(today, 29), today) + SIM_ROWS + bots.where)),
   ]);
   // An earlier week exists only if data was already arriving when it opened.
+  const cRel = marks.err ? marks : { v: markersByDay(marks.v, dayRange(range.from, range.to)) };
   const hasPrior = feed.v && feed.v.first != null && feed.v.first <= etDayStartMs(p.from);
   const prior = (r) => (feed.err ? { err: feed.err } : hasPrior ? r : { v: null });
   const prev = prior(prev0), retPrev = prior(retPrev0), finPrev = prior(finPrev0);
 
   // An earlier week that could not be READ is not an earlier week that does not exist.
-  const withPrev = (label, cls, r, pr, note, unit) => (pr.err && !r.err
-    ? '<div class="box' + cls + '"><h2>' + label + '</h2>' + big(r.v, unit) + failed('The week before', pr)
-      + (note ? '<p class="sub">' + note + '</p>' : '') + '</div>'
-    : tile(cls, label, r, pr.v, note, unit));
+  const withPrev = (label, r, pr, unit) => (pr.err && !r.err
+    ? '<div class="box"><h2>' + label + '</h2>' + big(r.v, unit) + failed('The week before', pr) + '</div>'
+    : tile(label, r, pr.v, unit));
   const sum = (r) => (r.err || r.v == null ? r : { v: r.v.finish.reduce((a, f) => a + f.finished, 0) });
   const cameBack = (r) => (r.err || r.v == null ? r : { v: r.v.ret });
 
@@ -399,19 +368,24 @@ export async function homePage(env, fetchBundle, url) {
     : '✓ Data is arriving. The last simulator event came ' + ago(nowMs - feed.v.last) + '.') + '</p>';
 
   const block = (title, r, what, draw) => '<div class="box"><h2>' + title + '</h2>' + (r.err ? failed(what, r) : draw(r.v)) + '</div>';
+  /* The Walkthroughs page's own flag, on its own default range; silent when there is nothing to say. */
+  const w30 = runs.v && marks.v ? worseNow(runs.v, marks.v) : { items: '' };
+  const worse = runs.err || marks.err ? failed('What got worse in the newest version', runs.err ? runs : marks)
+    : !w30.items ? '' : '<div class="box bad"><h2>What got worse in ' + w30.version + '</h2>' + w30.items + '<p><a href="?view=walkthroughs&amp;days=30">Which step, and every version</a></p></div>';
   const opened = ret.v ? ret.v.total : 0;
   const playedNote = (ret.v ? visits(opened) + ' opened the simulator. ' : '') + (now.err ? '' : count(now.v) + ' played so far today.');
 
   return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
-    + '<title>Dashboard — Reactor Dynamics</title></head><body>' + nav('') + '<div class="home">'
-    + '<h1>This week</h1><p class="sub">' + esc(span(w.from, w.to)) + ', seven full days, Eastern time.</p>'
+    + '<title>Dashboard — Reactor Dynamics</title></head><body>' + nav('', range) + '<div class="home">'
+    + '<h1>This week</h1><p class="sub">' + esc(span(w.from, w.to)) + ', against the seven days before.</p>'
     + alive + (live ? botNote(bots, esc) : '')
     + '<div class="kpis">'
-    + withPrev('Played', ' hero', cur, prev, playedNote, 'visit')
-    + withPrev('Came back', '', cameBack(ret), cameBack(retPrev), 'Visits from a browser that had been here before.', 'visit')
-    + withPrev('Parts finished', '', sum(fin), sum(finPrev), 'Walkthroughs, scenarios and lessons. One visit can finish several.', 'part')
-    + '</div>' + '<div style="margin-top:10px">' + visitChart(range, cFrom, today, cSite, cPlay, cRel) + '</div>'
-    + returnChart(cFrom, today, cRet)
+    + withPrev('Played', cur, prev, 'visit')
+    + withPrev('Came back', cameBack(ret), cameBack(retPrev), 'visit')
+    + withPrev('Parts finished', sum(fin), sum(finPrev), 'part')
+    + '</div>' + (playedNote ? '<p class="sub">' + playedNote + '</p>' : '')
+    + worse + visitChart(range, today, cSite, cPlay, cRel)
+    + returnChart(range, today, cRet)
     + '<div class="grid"><div class="stack">'
     + '<div class="pair">'
     + block('Top countries', traffic, 'Countries', (v) => topList(v.countries, v.missing))
@@ -425,8 +399,8 @@ export async function homePage(env, fetchBundle, url) {
     + (newest.err ? (reports.err ? '' : failed('The newest reports', newest)) : newest.v.map((n) => '<a class="fb" href="?key='
       + encodeURIComponent(n.key) + '"><span>' + esc(plainDay(etDay(n.when))) + '</span>' + esc(n.text) + '</a>').join(''))
     + '</div></div><div class="stack">' + block('Finished, by part', fin, 'Finishes', finishBox) + '</div></div>'
-    + fold('What these numbers count', '<p class="sub">Played and Came back count visits, not people: nothing links two visits, so one person on two days counts twice. '
-    + 'Parts finished adds up the list of parts, so a visit that finished three parts counts three times. '
+    + fold('What these numbers count', '<p class="sub">The week is seven full Eastern days. Came back means the browser had been here before. Played and Came back count visits, not people: nothing links two visits, so one person on two days counts twice. '
+    + 'Parts finished adds up walkthroughs, scenarios and lessons, so a visit that finished three parts counts three times. '
     + 'Someone who returns on another browser counts as new. Countries and referrers count visits to the whole website.</p>')
-    + MORE + '</div>' + CHART_JS + '</body></html>');
+    + '</div>' + CHART_JS + '</body></html>');
 }

@@ -459,8 +459,8 @@ function literals(src) {
      ctlOffenders.length ? ctlOffenders.join(' | ') : 'scanned ' + FILES.length + ' files');
 
   var navCode = stripComments(SRC['render.js']);
-  ck('nav() takes no credential — its signature is nav(current) or nav(current, days)',
-     /function nav\(current(, days)?\)/.test(navCode) && !/function nav\(token/.test(navCode)
+  ck('nav() takes no credential — its signature is nav(current) or nav(current, range)',
+     /function nav\(current(, range)?\)/.test(navCode) && !/function nav\(token/.test(navCode)
        && !/function nav\([^)]*token/.test(navCode), '');
 
   var dashCode = stripComments(SRC['dashboard.js']);

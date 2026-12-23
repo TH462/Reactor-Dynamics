@@ -24,7 +24,7 @@ var INJECTIONS = {
   'gap-joined': ['charts.js', 'if (v == null) { open = false; return; }', 'if (v == null) return;'],
   'utc-days': ['daily.js', "const dayOf = (h) => etDay(Date.parse(String(h).replace(' ', 'T') + 'Z'));", 'const dayOf = (h) => String(h).slice(0, 10);'],
   'today-looks-done': ['charts.js', "data-partial=\"1\"", ''],
-  'range-ignored': ['home.js', 'back(today, Number(range) - 1)', 'back(today, 29)'],
+  'range-ignored': ['range.js', 'back(today, days - 1)', 'back(today, 29)'],
   'release-unmarked': ['daily.js', 'rel: rel ? rel.get(day)', 'rel: false ? rel.get(day)'],
   'chart-error-silent': ['home.js', "].filter((x) => x[0].err).map((x) => failed(", "].filter((x) => false).map((x) => failed("],
   'small-sample-judged': ['walkthroughs.js', 'export const MIN_STARTS = 8;', 'export const MIN_STARTS = 1;'],
@@ -32,6 +32,15 @@ var INJECTIONS = {
   'slow-unflagged': ['walkthroughs.js', "found.push({ kind: 'slow'", "[].push({ kind: 'slow'"],
   'moved-steps-compared': ['walkthroughs.js', 'if (was.steps === cur.steps) {', 'if (true) {'],
   'dip-is-loss': ['walkthroughs.js', 'most = Math.max(most, o.at.has(i) ? o.at.get(i).n : 0);', 'most = o.at.has(i) ? o.at.get(i).n : 0;'],
+  'worse-not-on-overview': ['home.js', "!w30.items ? ''", "true ? ''"],
+  'parts-dropped': ['walkthroughs.js', 'parts.forEach((r) => {', '[].forEach((r) => {'],
+  'missions-as-lessons': ['walkthroughs.js', "!/^opener_/.test(id)) return;", "false) return;"],
+  'few-unfolded': ['walkthroughs.js', 'const FEW = 5;', 'const FEW = 0;'],
+  'range-dropped': ['render.js', "'?view=' + view + d", "'?view=' + view"],
+  'dates-ignored': ['range.js', "if (q('from') || q('to')) {", "if (false) {"],
+  'url-range-dropped': ['render.js', "p ? val('days')", "p ? ''"],
+  'forged-range': ['render.js', "/^[\\w-]{1,10}$/.test(p.get(k) || '')", "p.get(k)"],
+  'reversed-unsaid': ['range.js', "(r.error ? '<p", "(false ? '<p"],
   'no-auth': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view')) return loginPage("],
   'no-auth-reports': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view') !== 'reports') return loginPage("],
   'opened-is-played': ['home.js', "const PLAYED = \"('command',", "const PLAYED = \"('session_start', 'command',"],
@@ -45,12 +54,12 @@ var INJECTIONS = {
   'quit-first-ending': ['home.js', 'o.step = num(r.step);', 'if (o.first == null) o.first = num(r.step); o.step = o.first;'],
   'step-from-zero': ['home.js', "', step ' + (q.step + 1)", "', step ' + q.step"],
   'internal-referrer': ['home.js', "r.kind === 'external'", 'r.host'],
-  'error-as-zero': ['home.js', "return { err: String((e && e.message) || e).slice(0, 200) };", 'return { v: 0 };'],
+  'error-as-zero': ['range.js', "return { err: String((e && e.message) || e).slice(0, 200) };", 'return { v: 0 };'],
   'always-alive': ['home.js', 'nowMs - feed.v.last > QUIET_HOURS * 3600000', 'false'],
   'gap-unsaid': ['home.js', 'if (missing) problems', 'if (false) problems'],
   'raw-note': ['home.js', "'</span>' + esc(n.text)", "'</span>' + n.text"],
   'raw-name': ['home.js', "'<div class=\"fin\"><div><span>' + esc(f.name)", "'<div class=\"fin\"><div><span>' + f.name"],
-  'raw-top': ['home.js', "'<li><span>' + esc(r.key)", "'<li><span>' + (r.key)"],
+  'raw-top': ['charts.js', "'<div class=\"rk\"><div><span>' + esc(r.name)", "'<div class=\"rk\"><div><span>' + (r.name)"],
   'raw-key': ['home.js', 'encodeURIComponent(n.key)', 'n.key'],
   'retired-by-id': ['names.js', "if (own(RETIRED, k)) return RETIRED[k] + ' (retired)';", ''],
   'double9-unguarded': ['home.js', 'const rows = num(any[0] && any[0].n) ?', 'const rows = true ?'],
@@ -58,11 +67,11 @@ var INJECTIONS = {
   'alive-on-bots': ['home.js', '${SIM_ROWS}${bots.where}`', '${SIM_ROWS}`'],
   'gap-says-none': ['home.js', "(missing ? 'Not recorded", "(false ? 'Not recorded"],
   'www-apart': ['home.js', ".replace(/^www\\./, '')", ''],
-  'visits-finished': ['home.js', "'Parts finished', ''", "'Finished', ''"],
+  'visits-finished': ['home.js', "'Parts finished', sum(fin)", "'Finished', sum(fin)"],
   'footer-all-visits': ['home.js', 'Played and Came back count visits', 'Each number counts visits'],
   'heartbeat-blanks-all': ['home.js', 'const prev = prior(prev0)', 'if (feed.err) { cur.err = feed.err; delete cur.v; } const prev = prior(prev0)'],
   'heartbeat-no-prior': ['home.js', 'feed.err ? { err: feed.err } : hasPrior', 'hasPrior'],
-  'no-timeout': ['home.js', "seconds.')), WAIT_MS)", "seconds.')), 60000)"],
+  'no-timeout': ['range.js', "seconds.')), WAIT_MS)", "seconds.')), 60000)"],
   'edge-finish-lost': ['home.js', 'const any = await sql(', 'const any = !starts.length ? [] : await sql('],
   'edge-finish-mixed': ['home.js', 'if (!o.began) f.earlier++;', ''],
   'edge-lesson-mixed': ['home.js', "if (f.kind !== 'Walkthrough')", 'if (false)'],
@@ -102,7 +111,7 @@ Date.now = function () { return NOW; };
 var at = function (day, hhmm) { return Date.parse(day + 'T' + (hhmm || '12:00') + ':00-05:00'); };
 var iso = function (ms) { return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); };
 
-var RELEASES = [], WT = { start: [], end: [], step: [] };
+var RELEASES = [], WT = { start: [], end: [], step: [], part: [] };
 var EVENTS = [], ASKED = [], SQL_FAIL = null, HANG = null;
 function answer(q) {
   ASKED.push(q);
@@ -131,6 +140,7 @@ function answer(q) {
     });
     return Object.keys(hr).map(function (k) { return hr[k]; });
   }
+  if (/GROUP BY ev, rel, id/.test(q)) return WT.part;
   if (/GROUP BY rel, id/.test(q)) return WT[/'walkthrough_start'/.test(q) ? 'start' : /'walkthrough_end'/.test(q) ? 'end' : 'step'];
   if (/min\(timestamp\)/.test(q)) {
     var ts = rows.map(function (e) { return e.t; });
@@ -265,12 +275,12 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   var PLAY = 40 + 6 + 4 + 2 + 1 + 9 + 1 + 1 + 1 + 1 + 1 + 1;                                       // 68
   var p = await get(''), h = p.text, x = tag(h);
   save('normal', h);
-  ck('it is the front page, on its own nav entry', p.status === 200 && /<nav><a class="on" href="\/dashboard">Overview<\/a>/.test(h) && /<h1>This week</.test(h));
-  ck('names the seven full days', x.indexOf('Wednesday, Dec 16 to Tuesday, Dec 22, seven full days, Eastern time.') !== -1, x.slice(0, 260));
-  ck('played: ' + PLAY + ', not opened-only, bots, dev, today or a blank id', x.indexOf('Played ' + PLAY + ' visits ▲ up 18 from 50 the week before') !== -1, (/Played .{60}/.exec(x) || [])[0]);
+  ck('it is the front page, on its own nav entry', p.status === 200 && /<nav><a class="on" href="\/dashboard\?days=30">Overview<\/a>/.test(h) && /<h1>This week</.test(h));
+  ck('names the seven full days', x.indexOf('Wednesday, Dec 16 to Tuesday, Dec 22, against the seven days before.') !== -1, x.slice(0, 260));
+  ck('played: ' + PLAY + ', not opened-only, bots, dev, today or a blank id', x.indexOf('Played ' + PLAY + ' visits ▲ up 18 from 50') !== -1, (/Played .{60}/.exec(x) || [])[0]);
   ck('says how many opened it, and today apart', x.indexOf('80 visits opened the simulator. 3 played so far today.') !== -1, (/\d+ visits opened.{50}/.exec(x) || [])[0]);
-  ck('came back: 10, down 4 from 14', x.indexOf('Came back 10 visits ▼ down 4 from 14 the week before') !== -1, (/Came back .{60}/.exec(x) || [])[0]);
-  ck('finished: 16 parts, up 11 from 5, and says one visit can finish several', x.indexOf('Parts finished 16 parts ▲ up 11 from 5 the week before Walkthroughs, scenarios and lessons. One visit can finish several.') !== -1, (/Parts finished .{60}/.exec(x) || [])[0]);
+  ck('came back: 10, down 4 from 14', x.indexOf('Came back 10 visits ▼ down 4 from 14') !== -1, (/Came back .{60}/.exec(x) || [])[0]);
+  ck('finished: 16 parts, up 11 from 5, and says one visit can finish several', x.indexOf('Parts finished 16 parts ▲ up 11 from 5') !== -1 && /adds up walkthroughs, scenarios and lessons/.test(x), (/Parts finished .{60}/.exec(x) || [])[0]);
   ck('each part: finished of started', ['Heat up the plant 4 of 10', 'Start up the reactor 0 of 3', 'Raise power 10 of 10', 'Three Mile Island 1 of 2', 'Davis-Besse, 1977 0 of 1', 'First lesson 1 of 1']
     .every(function (s) { return x.indexOf(s) !== -1; }));
   ck('a bot’s walkthrough is not a start', /Not started this week:[^.]*Cool down the plant/.test(x));
@@ -281,14 +291,14 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   ck('and whose wording it is', x.indexOf('” Wording from the newest version. 6 visits') !== -1);
   ck('6 stopped there, of 10 unfinished; a finish cancels a quit', x.indexOf('6 visits stopped here, of 10 that left a walkthrough unfinished.') !== -1, (/\d+ visits? stopped here.{50}/.exec(x) || [])[0]);
   ck('a visit quits at its last ending', x.indexOf('Next: Start up the reactor, step 6 (3)') !== -1, (/Next: .{80}/.exec(x) || [])[0]);
-  ck('top three countries by name', /Top countries United States 190 Germany 42 &lt;i&gt;X 30 /.test(x), (/Top countries.{100}/.exec(x) || [])[0]);
-  ck('top three referrers: outside sites only, and the rest said', /Top referrers news\.ycombinator\.com 63 google\.com 42 &quot;&gt;&lt;script&gt;x\(\)&lt;\/script&gt; 30 77 more came with no referrer/.test(x), (/Top referrers.{140}/.exec(x) || [])[0]);
+  ck('top countries by name, as bars', /Top countries United States 190 Germany 42 &lt;i&gt;X 30 /.test(x), (/Top countries.{100}/.exec(x) || [])[0]);
+  ck('top five referrers: outside sites only, and the rest said', /Top referrers news\.ycombinator\.com 63 google\.com 42 &quot;&gt;&lt;script&gt;x\(\)&lt;\/script&gt; 30 reddit\.com 28 duckduckgo\.com 7 77 more came with no referrer/.test(x), (/Top referrers.{140}/.exec(x) || [])[0]);
   ck('new feedback counts today and links the newest three', x.indexOf('4 reports since') !== -1 && (h.match(/class="fb"/g) || []).length === 3 && x.indexOf('FOURTH') === -1 && x.indexOf('LASTWEEK') === -1, (/\d+ reports? since/.exec(x) || [])[0]);
   ck('data is arriving, and when', x.indexOf('✓ Data is arriving. The last simulator event came 2 hours ago.') !== -1, (/✓.{70}/.exec(x) || [])[0]);
   ck('says visits are not people, and why coming back reads low', /Played and Came back count visits, not people/.test(x) && /a visit that finished three parts counts three times/.test(x) && /another browser counts as new/.test(x));
   ck('no stored string becomes markup', !/<script>x|<img src=x|<b>y|<i>X/.test(h) && h.indexOf('x&lt;b&gt;y') !== -1);
   ck('nothing prints as undefined or NaN', !/undefined|NaN|\[object/.test(x));
-  ck('every older page is linked', ['?view=usage&amp;days=7', '?view=sessions&amp;days=7', '?view=analytics&amp;days=7', '?view=analytics&amp;days=7#feedback', '?view=reports', '?view=pending', '?view=features'].every(function (l) { return h.indexOf('href="' + l + '"') !== -1; }));
+  ck('the menu links every page and carries the range', ['usage', 'sessions', 'analytics', 'walkthroughs', 'reports', 'pending', 'features'].map(function (v) { return '?view=' + v + '&amp;days=30'; }).every(function (l) { return h.indexOf('href="' + l + '"') !== -1; }));
   ck('not cached, and no referrer', p.headers.get('Cache-Control') === 'no-store' && p.headers.get('Referrer-Policy') === 'no-referrer');
   var link = (/href="(\?key=[^"]+)"/.exec(h) || [])[1] || '';
   var one = await get(link);
@@ -355,12 +365,12 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   EVENTS = all.filter(function (e) { return e.t >= at('2026-12-16', '00:00'); });
   h = (await get('')).text; x = tag(h);
   save('first', h);
-  ck('a first week compares with nothing', (x.match(/No earlier week to compare yet/g) || []).length === 3 && !/the week before/.test(x));
+  ck('a first week compares with nothing', (x.match(/No earlier week yet/g) || []).length === 3 && !/ from \d/.test(x));
   EVENTS = all.filter(function (e) { return e.t < at('2026-12-09') - 864e5; }).concat({ ev: 'session_start', s: 'now', t: NOW - 60000, k: '' }, { ev: 'session_start', s: 'old', t: at('2026-11-01'), k: '' });
   ASKED.length = 0;
   h = (await get('', mk({ STATS: emptyStore, BUNDLES: bucket({}) }))).text; x = tag(h);
   save('empty', h);
-  ck('an empty week is plain zeros beside a real earlier zero', /Played 0 visits Same as the week before \(0\)/.test(x) && /Came back 0 visits/.test(x) && /Parts finished 0 parts/.test(x));
+  ck('an empty week is plain zeros beside a real earlier zero', /Played 0 visits Same as before \(0\)/.test(x) && /Came back 0 visits/.test(x) && /Parts finished 0 parts/.test(x));
   ck('and says so in words, with no error', /Nobody started a walkthrough, scenario or lesson this week/.test(x) && /Nobody left a walkthrough unfinished/.test(x) && /0 reports since/.test(x) && (x.match(/Not recorded for 7 of the 7 days\./g) || []).length === 2 && !/None this week/.test(x) && !/could not be read/.test(x));
   EVENTS = [];
   x = tag((await get('')).text);
@@ -418,7 +428,10 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   put('pwr_raise_power', O, 40, 30, [[40, 20], [32, 180], [30, 30]]); put('pwr_raise_power', N, 40, 9, [[40, 20], [10, 840], [9, 30]]);
   put('pwr_shutdown', O, 4, 4, [[4, 10]]); put('pwr_shutdown', N, 4, 0, [[1, 900]]);
   put('pwr_heatup', O, 30, 20, [[30, 10], [25, 10]]); put('pwr_heatup', N, 30, 20, [[30, 400], [12, 10], [25, 10]]);
-  var wp = (await get('?view=walkthroughs')).text, wx = tag(wp), worse = wx.slice(wx.indexOf('What got worse'), wx.indexOf('What counts as worse'));
+  [['guided_start', 'three_mile_island', 4], ['guided_complete', 'three_mile_island', 1], ['mission_start', 'opener_pwr2_hfp', 2], ['mission_complete', 'opener_pwr2_hfp', 1], ['mission_start', 'campaign_x', 9]]
+    .forEach(function (r) { WT.part.push({ ev: r[0], rel: 'Alpha 2.0.10', id: r[1], n: r[2] }); });
+  WT.start.push({ rel: 'Alpha 2.0.10', id: 'pwr_cooldown', n: 3, steps: 4 }); WT.step.push({ rel: 'Alpha 2.0.10', id: 'pwr_cooldown', step: 0, n: 2, med: 9 });
+  var ov = tag((await get('')).text), wp = (await get('?view=walkthroughs')).text, wx = tag(wp), worse = wx.slice(wx.indexOf('What got worse'), wx.indexOf('What counts as worse'));
   save('walkthroughs', wp);
   ck('the newest version is found by date, not by name', /What got worse in 2\.0\.10/.test(wx));
   ck('a fall in finishing is flagged with both counts', /Raise power : fewer people finish it\. 23 % \(9 of 40\) in 2\.0\.10, 75 % \(30 of 40\) in 2\.0\.9/.test(worse), worse);
@@ -430,6 +443,16 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   ck('a dip that comes back is not a loss', /^.*?Biggest loss: step 2, where 5 stopped/.test(hu), hu.slice(0, 260));
   SQL_FAIL = /walkthrough_step/;
   var wf = (await get('?view=walkthroughs')).text; SQL_FAIL = null;
+  ck('the Overview flags what got worse, in short, and links the page', /What got worse in 2\.0\.10/.test(ov) && /fewer people finish it/.test(ov) && !/The most stopped at/.test(ov));
+  ck('scenarios and lessons: finish rate by version', /Three Mile Island Finished, by version 2\.0\.10 25 % \(1 of 4\)/.test(wx) && /First lesson Finished, by version 2\.0\.10 50 % \(1 of 2\)/.test(wx), wx.slice(-700));
+  ck('a campaign mission is not a lesson', !/campaign_x/.test(wx));
+  ck('fewer than 5 starts folds the step list', /<details class="fold"><summary>Step by step in 2\.0\.10 \(3 starts\)/.test(wp));
+  var cu = (await get('?view=walkthroughs&from=2026-12-01&to=2026-12-05')).text;
+  ck('picked dates ride the menu and the page', /href="\?view=analytics&amp;from=2026-12-01&amp;to=2026-12-05"/.test(cu) && ASKED.some(function (q) { return q.indexOf("timestamp < toDateTime('2026-12-06 05:00:00')") > 0; }));
+  ck('Pending, Features and Feedback pass the range on', (await Promise.all(['pending', 'features', 'reports'].map(function (v) { return get('?view=' + v + '&days=90'); }))).every(function (r) { return /href="\?view=usage&amp;days=90"/.test(r.text); }));
+  var bad = (await get('?days=30&from=2026-12-09&to=2026-12-01')).text;
+  ck('a reversed range is said, and what is shown instead', /ends before it begins\. Showing the last 30 days/.test(bad));
+  ck('a forged range is not copied into the menu', !/evil/.test((await get('?view=pending&days=30%22evil')).text));
   ck('a failed read is said, with no verdict', /could not be read\. This is not a zero/.test(wf) && !/What got worse/.test(wf));
 
   console.log('\nNames');

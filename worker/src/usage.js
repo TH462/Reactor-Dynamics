@@ -78,7 +78,9 @@
  * spans channels (still under the existing `blob2 <> 'dev'` exclusion below).
  */
 
-import { esc, html, PAGE_HEAD, nav, table, dur, section, pctBar, windowBar, caveats } from './render.js';
+import { esc, html, PAGE_HEAD, nav, table, dur, section, pctBar, caveats, etDay } from './render.js';
+import { readRange, rangeBar, rangeFields } from './range.js';
+import { windowClause } from './returning.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { walkthroughName } from './names.js';
 import { sql, DATASET, COLUMNS_SINCE } from './cfapi.js';
@@ -206,11 +208,11 @@ const optKey = (r) => r.release + '|' + r.channel;
 // ---------------------------------------------------------------- the page
 export async function usagePage(env, url) {
   const apiToken = env.CF_ANALYTICS_TOKEN;
-  const days = Math.max(1, Math.min(90, Number(url.searchParams.get('days')) || 30));
-  const since = `timestamp > NOW() - INTERVAL '${days}' DAY`;
+  const today = etDay(Date.now()), range = readRange(url, today);
+  const since = windowClause(range.from, range.to);
 
   const head = '<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Feature usage — Reactor Dynamics</title></head><body>' + nav('usage', days);
+    + '<title>Feature usage — Reactor Dynamics</title></head><body>' + nav('usage', range);
 
   if (!apiToken) {
     return html(head
@@ -272,7 +274,7 @@ export async function usagePage(env, url) {
      * The fix here is the same one render.js landed on for the preset links: never rely
      * on the browser preserving a query string it does not own. A hidden field IS one of
      * the form's own fields, so it survives. */
-    + '<input type="hidden" name="days" value="' + days + '">'
+    + rangeFields(range)
     + '<select name="version">'
     + '<option value="all"' + (verParam === 'all' ? ' selected' : '') + '>All versions ('
     + allSessions + ' sessions)</option>'
@@ -350,10 +352,10 @@ export async function usagePage(env, url) {
     + '</p>';
 
   return html(head
-    + '<h1>Feature usage <span class="muted">— last ' + days + ' days</span></h1>'
-    + windowBar('usage', days, { keep: { version: verParam } })
+    + '<h1>Feature usage <span class="muted">— ' + esc(range.label) + '</span></h1>'
+    + rangeBar('usage', range, today, { version: verParam })
     + '<p class="muted">Simulator sessions only (bots and site-page-only visits excluded). '
-    + 'Traffic and page performance are on <a href="?view=analytics&amp;days=' + days + '">Analytics</a>.</p>'
+    + 'Traffic and page performance are on <a href="?view=analytics' + range.qs + '">Analytics</a>.</p>'
     + botNote(bots, esc)
     + versionForm
     + (releasesErr ? '<p class="err">version list query failed: ' + esc(releasesErr) + '</p>' : '')

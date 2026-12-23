@@ -211,7 +211,7 @@ async function fetchBundle(env, key) {
   return { bundle: JSON.parse(text), origin: (obj.customMetadata && obj.customMetadata.origin) || '' };
 }
 
-async function reportList(env) {
+async function reportList(env, url) {
   if (!env.BUNDLES) return html('no bucket bound', 503);
 
   // Keys sort newest-first as plain strings: the date segment dominates, and within a
@@ -253,7 +253,7 @@ async function reportList(env) {
   }));
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports')
+    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports', url)
     + '<h1>Bug reports — ' + rows.length + ' of ' + listed.objects.length + ', newest first</h1>'
     + '<p class="muted">Times are Eastern.</p>'
     + cards(rows)
@@ -261,7 +261,7 @@ async function reportList(env) {
     + '</body></html>');
 }
 
-async function reportDetail(env, key) {
+async function reportDetail(env, key, url) {
   let fetched;
   try { fetched = await fetchBundle(env, key); }
   catch (e) { return html('failed to read report: ' + esc(e.message), 500); }
@@ -288,7 +288,7 @@ async function reportDetail(env, key) {
   const rawHref = '?key=' + encodeURIComponent(key) + '&raw=1';
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Report ' + esc(id) + '</title></head><body>' + nav('reports')
+    + '<title>Report ' + esc(id) + '</title></head><body>' + nav('reports', url)
     + '<a class="backlink" href="' + backHref + '">&larr; all reports</a>'
     + '<h1>' + esc(etFull(when)) + ' — <span class="mono">' + esc(id) + '</span></h1>'
     + '<p class="muted">Channel: <span class="mono">' + esc(bundle.channel || '—')
@@ -397,7 +397,7 @@ export async function handleDashboard(env, url, request) {
   if (view === 'session') return sessionDetail(env, url, url.searchParams.get('sid') || '');
 
   const key = url.searchParams.get('key');
-  if (!key) return view === 'reports' ? reportList(env) : homePage(env, fetchBundle, url);
+  if (!key) return view === 'reports' ? reportList(env, url) : homePage(env, fetchBundle, url);
 
   if (url.searchParams.get('raw') === '1') {
     let fetched;
@@ -415,5 +415,5 @@ export async function handleDashboard(env, url, request) {
     });
   }
 
-  return reportDetail(env, key);
+  return reportDetail(env, key, url);
 }

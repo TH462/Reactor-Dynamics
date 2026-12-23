@@ -500,8 +500,8 @@ test('storage and queries stay UTC — deliberately', function (ck) {
    * Analytics Engine query in the tree. This check followed the CODE rather than staying
    * pointed at a file that no longer runs one; left where it was it would have gone green
    * over a page with nothing to assert about. */
-  ck('the SQL window is still relative and zone-free',
-    /NOW\(\) - INTERVAL/.test(CODE['worker/src/usage.js']));
+  ck('the SQL window is the shared Eastern-day clause, sent as UTC instants',
+    /windowClause\(range\.from, range\.to\)/.test(CODE['worker/src/usage.js']));
   ck('the GraphQL filter is still sent as UTC ISO',
     /toISOString\(\)/.test(CODE['worker/src/analytics.js']));
 });
