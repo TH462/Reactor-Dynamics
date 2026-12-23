@@ -6,7 +6,8 @@
  *   GET  /dashboard?view=reports         bug reports, newest first
  *   GET  /dashboard?key=<r2 key>         one report
  *   GET  /dashboard?key=<r2 key>&raw=1   the decompressed JSON, as-is
- *   GET  /dashboard?view=analytics       traffic + page performance (analytics.js)
+ *   GET  /dashboard?view=analytics       visitors (analytics.js)
+ *   GET  /dashboard?view=health          is data arriving, days without data, page speed (health.js)
  *   GET  /dashboard?view=usage           walkthroughs + in-sim feature usage (usage.js)
  *   GET  /dashboard?view=sessions        per-session drill-down (sessions.js)
  *   GET  /dashboard?view=session&sid=…   one session's trace
@@ -70,12 +71,18 @@
  * safe to display.
  */
 
-import { esc, html, PAGE_HEAD, nav, cards, etWithDow, etFull } from './render.js';
+import { esc, html, PAGE_HEAD, nav, cards, et, etDay, etFull } from './render.js';
 import { analyticsPage } from './analytics.js';
+import { healthPage } from './health.js';
+import { feedbackSection } from './feedback.js';
+import { trend, fold, CHART_CSS, CHART_JS } from './charts.js';
+import { readRange, rangeBar, attempt, failed, shortDate, back, KEPT_DAYS } from './range.js';
+import { dayRange } from './stats.js';
 import { usagePage } from './usage.js';
 import { sessionList, sessionDetail } from './sessions.js';
 import { featuresPage, featuresAction } from './features.js';
 import { homePage } from './home.js';
+import { walkthroughsPage } from './walkthroughs.js';
 import { pendingPage, pendingNote, pendingDraft, NOTE_MAX } from './pending.js';
 
 function safeEqual(a, b) {
@@ -210,20 +217,50 @@ async function fetchBundle(env, key) {
   return { bundle: JSON.parse(text), origin: (obj.customMetadata && obj.customMetadata.origin) || '' };
 }
 
-async function reportList(env) {
-  if (!env.BUNDLES) return html('no bucket bound', 503);
-
-  // Keys sort newest-first as plain strings: the date segment dominates, and within a
-  // day the base36-millisecond id segment is monotonic too.
-  const listed = await env.BUNDLES.list({ prefix: 'bundles/', limit: 1000 });
-  const keys = listed.objects.map((o) => o.key).sort().reverse();
+const FIRST = 6;       // reports shown before the fold; more would push the charts out of reach on a phone
+const REPORTS_CSS = `<style>
+  .fbp { max-width:1500px; margin:0 auto; } .fbg { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start; }
+  .fbx { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:12px 14px; min-width:0; overflow-wrap:anywhere; } .fbx h3 { margin:4px 0 8px; }
+  .fbx.slim svg.wide { display:none !important; } .fbx.slim svg.slim { display:block !important; max-width:620px; } .fbx th, .fbx td.num { overflow-wrap:normal; } .fbx td.num { white-space:nowrap; }
+  .fbx table { display:block; overflow-x:auto; max-width:100%; }
+  @media (max-width:1100px) { .fbg { grid-template-columns:1fr; } }
+</style>`;
+async function reportList(env, url) {
+  const today = etDay(Date.now()), t = env.CF_ANALYTICS_TOKEN;
+  /* REPORTS EXPIRE AFTER 90 DAYS (the bucket's lifecycle rule, worker/README.md), the same span the simulator's rows are
+   * kept: "All" is that, and an older day is a gap, never a zero. */
+  const r = readRange(url, today), oldest = back(today, KEPT_DAYS - 1);
+  /* THE LIST AND THE RATINGS FAIL APART: the bucket down still shows the ratings. */
+  const listP = attempt(async () => {
+    if (!env.BUNDLES) throw new Error('no bucket bound');
+    // Keys sort newest-first as plain strings: the date segment dominates, and within a
+    // day the base36-millisecond id segment is monotonic too.
+    const out = [];
+    let cursor;
+    do {     // every page: the store lists OLDEST first, so one page of 1000 would hide the newest
+      const l = await env.BUNDLES.list({ prefix: 'bundles/', limit: 1000, cursor });
+      l.objects.forEach((o) => out.push(o.key));
+      cursor = l.truncated ? l.cursor : undefined;
+    } while (cursor);
+    return out.sort().reverse();
+  });
+  const useP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return feedbackSection(t, env, r.from, r.to, null); });
+  const list = await listP, keys = list.v || [];
+  const dayOf = (key) => { const ms = parseInt((String(key).split('/')[2] || '').split('-')[0], 36); return Number.isFinite(ms) ? etDay(ms) : ''; };
+  const daysOf = keys.map(dayOf).filter(Boolean);
+  const perDay = new Map();
+  daysOf.forEach((day) => perDay.set(day, (perDay.get(day) || 0) + 1));
+  const inRange = daysOf.filter((day) => day >= r.from && day <= r.to).length;
   const shown = keys.slice(0, 50);
 
   const rows = await Promise.all(shown.map(async (key) => {
     const { when } = parseKey(key);
     let note = '', plant = '', channel = '';
-    try {
-      const fetched = await fetchBundle(env, key);
+    // Each report has its own time limit: one that never answers costs its own card.
+    const got = await attempt(() => fetchBundle(env, key));
+    if (got.err) note = '(This report could not be read: ' + got.err + ')';
+    else {
+      const fetched = got.v;
       const bundle = fetched && fetched.bundle;
       note = (bundle && bundle.note) || '';
       const manifest = bundle && bundle.bundle && bundle.bundle.manifest;
@@ -232,15 +269,13 @@ async function reportList(env) {
       // back to the server-stamped Origin (a URL, harder to spoof) for older bundles that
       // predate it, or if a caller ever ships a doctored `channel` field.
       channel = (bundle && bundle.channel) || (fetched && fetched.origin) || '';
-    } catch (e) {
-      note = '(failed to read: ' + e.message + ')';
     }
     // The card CLAMPS the note in CSS, so the preview no longer has to be truncated to a
     // single line's worth here — 400 chars is a card's worth of reading, and anything past
     // it is a click away. The old 140 was sized for a table cell.
     const preview = note.length > 400 ? note.slice(0, 400) + '…' : note;
     return {
-      title: etWithDow(when),
+      title: shortDate(etDay(when), today) + ', ' + et(when).slice(11, 16),
       meta: [
         { k: 'Plant', v: plant || '—', mono: true },
         { k: 'Channel', v: channel || '—', mono: true },
@@ -251,16 +286,22 @@ async function reportList(env) {
     };
   }));
 
-  return html('<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports')
-    + '<h1>Bug reports — ' + rows.length + ' of ' + listed.objects.length + ', newest first</h1>'
-    + '<p class="muted">Times are Eastern.</p>'
-    + cards(rows)
-    + (listed.objects.length > rows.length ? '<p class="muted">Showing the most recent ' + rows.length + '.</p>' : '')
-    + '</body></html>');
+  const use = await useP;
+  /* A day within the 90 kept and with no report is a real zero; a day older than that is a gap. */
+  const chart = trend(dayRange(r.from, r.to).map((day) => ({ day, partial: day === today, rel: null, v: [day < oldest ? null : perDay.get(day) || 0] })), ['Reports'],
+    { dayText: (day) => shortDate(day, today), label: 'Reports per day', gapText: () => 'no longer kept', empty: 'Nothing to show for these dates. Reports are kept for ' + KEPT_DAYS + ' days.' });
+  return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + CHART_CSS + REPORTS_CSS
+    + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports', url) + '<div class="fbp">'
+    + '<h1>Feedback</h1>' + (list.err ? failed('The reports', list) : '<p class="muted"><b>' + keys.length + '</b> report' + (keys.length === 1 ? '' : 's') + ' in the last ' + KEPT_DAYS + ' days, newest first. Older ones are deleted. Times are Eastern. <a href="#ratings">Ratings and reports per day</a></p>')
+    + (list.err ? '' : cards(rows.slice(0, FIRST)))
+    + (rows.length > FIRST ? fold('The ' + (rows.length - FIRST) + ' before these' + (keys.length > rows.length ? ' (older ones are not listed)' : ''), cards(rows.slice(FIRST))) : '')
+    + '<h2 id="ratings">Over time</h2>' + rangeBar('reports', r, today)
+    + '<div class="fbg"><section class="fbx slim"><h3>Reports per day' + (list.err ? '</h3>' + failed('Reports per day', list) : ': ' + inRange + ' in this range</h3>' + chart
+      + (r.from < oldest && r.to >= oldest ? '<p class="sub muted">Reports are kept for ' + KEPT_DAYS + ' days, so days before ' + esc(shortDate(oldest, today)) + ' are blank, not zero.</p>' : '')) + '</section>'
+    + '<section class="fbx">' + (use.err ? failed('Ratings and form use', use) : use.v) + '</section></div></div>' + CHART_JS + '</body></html>');
 }
 
-async function reportDetail(env, key) {
+async function reportDetail(env, key, url) {
   let fetched;
   try { fetched = await fetchBundle(env, key); }
   catch (e) { return html('failed to read report: ' + esc(e.message), 500); }
@@ -287,7 +328,7 @@ async function reportDetail(env, key) {
   const rawHref = '?key=' + encodeURIComponent(key) + '&raw=1';
 
   return html('<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Report ' + esc(id) + '</title></head><body>' + nav('reports')
+    + '<title>Report ' + esc(id) + '</title></head><body>' + nav('reports', url)
     + '<a class="backlink" href="' + backHref + '">&larr; all reports</a>'
     + '<h1>' + esc(etFull(when)) + ' — <span class="mono">' + esc(id) + '</span></h1>'
     + '<p class="muted">Channel: <span class="mono">' + esc(bundle.channel || '—')
@@ -389,13 +430,15 @@ export async function handleDashboard(env, url, request) {
   const view = url.searchParams.get('view');
   if (view === 'pending') return pendingPage(env, url);
   if (view === 'analytics') return analyticsPage(env, url);
+  if (view === 'health') return healthPage(env, url);
   if (view === 'usage') return usagePage(env, url);
+  if (view === 'walkthroughs') return walkthroughsPage(env, url);
   if (view === 'sessions') return sessionList(env, url);
   if (view === 'features') return featuresPage(env, url);
   if (view === 'session') return sessionDetail(env, url, url.searchParams.get('sid') || '');
 
   const key = url.searchParams.get('key');
-  if (!key) return view === 'reports' ? reportList(env) : homePage(env, fetchBundle);
+  if (!key) return view === 'reports' ? reportList(env, url) : homePage(env, fetchBundle, url);
 
   if (url.searchParams.get('raw') === '1') {
     let fetched;
@@ -413,5 +456,5 @@ export async function handleDashboard(env, url, request) {
     });
   }
 
-  return reportDetail(env, key);
+  return reportDetail(env, key, url);
 }

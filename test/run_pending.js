@@ -169,7 +169,7 @@ var column = function (page) { return page.slice(page.indexOf('<div class="pd">'
   ck('list: says when notes are read', /read the next time Claude is working, not instantly/.test(list.text));
   ck('list: a note box for general and for the item', /name="about" value="general"/.test(list.text)
     && /name="about" value="item:pick-sound"/.test(list.text) && /\.note-form textarea \{[^}]*font:17px/.test(list.text));
-  ck('nav puts Pending right after the Dashboard and marks it', /<nav><a class="" href="\/dashboard">Dashboard<\/a><a class="on" href="\?view=pending">Pending<\/a>/.test(list.text));
+  ck('the menu holds Pending and marks it, and only it', /<nav>.*<a class="on" href="\?view=pending">Pending<\/a>.*<\/nav>/s.test(list.text) && (list.text.match(/<a class="on"/g) || []).length === 1);
   ck('the page sends its own Origin on the form (not no-referrer)', list.headers.get('Referrer-Policy') === 'same-origin');
   ck('a title from index.json is escaped', list.text.indexOf('<script>') === -1 && /&lt;script&gt;t/.test(list.text));
   var rep = await go('?view=pending&report=sound');
