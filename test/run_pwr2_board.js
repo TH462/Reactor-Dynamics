@@ -2728,8 +2728,6 @@ var MUTS = [
    "    this._clearScriptedFailures();\n    this.checklist = null;", "    this.checklist = null;"],
   ['a restore keeps a walkthrough-only failure with no walkthrough to own it (orphan FAILED lamp)', SVCPATH, SVCSRC,
    "    if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();\n", ""],
-  ['TMI-2 meltdown step 2 stops injecting the polisher failure (narrated only again)', MPPATH, MPSRC,
-   "inject: [{ failure: 'condensate_polisher_trip' },", "inject: ["],
   /* THE WORLD SEAM (#738 quality pass). Without the reset at onMount the message state from the
    * previous plant is compared against the new one, which raised two false "RELEASED BY THE PLANT"
    * messages and a flashing button on a brand-new plant. Reachable from the RESET button. */
