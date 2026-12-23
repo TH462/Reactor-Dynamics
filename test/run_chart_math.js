@@ -134,27 +134,32 @@ function oldTileHold(held, shrinkFor, lo, hi, floorSpan, stMin, stMax, SHRINK_FR
 }());
 
 // ---- what a column hides, and the indicated line's smoothing (owner, 2026-12-23: "whey do they often have shaded areas around the line?") ----
-// INJECTIONS, each seen red 2026-12-23: SWING 5 -> 1 (noise shaded) and -> 500 (the spike not);
-// EDGE 6 -> 1e9 (the step smeared).
+// INJECTIONS, each seen red 2026-12-23: SWING 6 -> 1 (noise shaded) and -> 500 (the spike not); EDGE 7 -> 1e9 (the step smeared, the
+// sawtooth flat). The sawtooth check is red on 9defc69f, which took the noise from the window.
 (function () {
   if (!CM.markSwings || !CM.smooth) { ck('markSwings and smooth exist', false, 'missing'); return; }
   var seed = 7; function g() { var a = 0; for (var i = 0; i < 12; i++) { seed = (seed * 16807) % 2147483647; a += seed / 2147483647; } return a - 6; }
-  function cols(n, f, sd, per) { var o = []; for (var i = 0; i < n; i++) { var s = 0, lo = Infinity, hi = -Infinity; for (var q = 0; q < per; q++) { var v = f(i + (q + 0.5) / per) + sd * g(); s += v; if (v < lo) lo = v; if (v > hi) hi = v; } o.push({ t: i, v: s / per, lo: lo, hi: hi }); } return o; }
+  function cols(n, f, sd, per) { var o = []; for (var i = 0; i < n; i++) { var s = 0, lo = Infinity, hi = -Infinity; for (var q = 0; q < per; q++) { var v = f(i + (q + 0.5) / per) + sd * g(); s += v; if (v < lo) lo = v; if (v > hi) hi = v; } o.push({ t: i, v: s / per, lo: lo, hi: hi, n: per }); } return o; }
   function n(m) { return m.filter(function (x) { return x.swing; }).length; }
   function pp(m) { var v = m.map(function (x) { return x.v; }); return Math.max.apply(null, v) - Math.min.apply(null, v); }
-  var flat = function () { return 100; }, out = [];
-  [1, 4, 9, 50].forEach(function (per) { var m = CM.smooth(cols(344, flat, 0.4, per), 8); CM.markSwings(m, 0.1); out.push(n(m)); });
+  var flat = function () { return 100; }, out = [], SD = function () { return 0.4; }, col = function (v, n) { return 0.4 / Math.sqrt(n || 1); };
+  [1, 4, 9, 50].forEach(function (per) { var m = CM.smooth(cols(344, flat, 0.4, per), 8, col); CM.markSwings(m, 0.1, SD); out.push(n(m)); });
   ck('a steady noisy channel has no shaded column, at 1, 4, 9 and 50 samples a column', out.join() === '0,0,0,0', out.join());
   var ramp = cols(344, function (x) { return x * 0.5; }, 0, 9); CM.markSwings(ramp, 0.01);
   ck('a plain ramp hides nothing', n(ramp) === 0, n(ramp));
-  var sp = cols(344, flat, 0.4, 28); sp[200].hi = 108; sp = CM.smooth(sp, 8); CM.markSwings(sp, 0.1);
+  var sp = cols(344, flat, 0.4, 28); sp[200].hi = 108; sp = CM.smooth(sp, 8, col); CM.markSwings(sp, 0.1, SD);
   ck('one column whose top stands far above the line is shaded, and only that one', n(sp) === 1 && sp[200].swing, n(sp));
   var quiet = cols(344, flat, 0, 4); quiet[100].hi = 100.05; CM.markSwings(quiet, 0.1); var a = n(quiet); quiet[100].hi = 103; CM.markSwings(quiet, 0.1);
   ck('a channel with no noise is shaded only past what the lane can show', a === 0 && n(quiet) === 1, a + ' ' + n(quiet));
-  var raw = cols(344, function (x) { return x < 170 ? 100 : 0; }, 0.4, 4), sm = CM.smooth(raw, 8), un = raw.slice(0, 160), cl = sm.slice(0, 160);
+  var raw = cols(344, function (x) { return x < 170 ? 100 : 0; }, 0.4, 4), sm = CM.smooth(raw, 8, col), un = raw.slice(0, 160), cl = sm.slice(0, 160);
   ck('smoothing cuts the jitter by more than half and keeps a trip a step', pp(cl) < 0.5 * pp(un) && sm[169].v > 98 && sm[170].v < 2, pp(un).toFixed(2) + ' -> ' + pp(cl).toFixed(2) + ', ' + sm[169].v.toFixed(1) + ' / ' + sm[170].v.toFixed(1));
   var st = cols(344, function (x) { return x < 170 ? 0 : 1; }, 0, 4);
-  ck('a status, which stands still between its changes, is not smoothed', CM.smooth(st, 8) === st);
+  ck('a channel with no noise of its own is not smoothed', CM.smooth(st, 8, null) === st);
+  /* a swing that repeats every few columns (a relief valve cycling) is a swing, not noise: drawn or shaded at each length, at 1, 4 and 9 readings a column */
+  var saw = []; [2, 4, 6, 8, 20].forEach(function (T) { [1, 4, 9].forEach(function (per) {
+    var m = CM.smooth(cols(344, function (x) { return 100 + 10 * ((x / T) % 1); }, 0.4, per), 8, col); CM.markSwings(m, 0.1, SD);
+    var top = -Infinity, bot = Infinity; m.slice(20, 320).forEach(function (x) { top = Math.max(top, x.swing ? x.hi : x.v); bot = Math.min(bot, x.swing ? x.lo : x.v); }); saw.push(T + '/' + per + ':' + (top - bot).toFixed(1)); }); });
+  ck('a sawtooth 10 high, 2 to 20 columns long, is drawn or shaded at 7 or more', saw.every(function (x) { return +x.split(':')[1] >= 7; }), saw.join(' '));
 }());
 
 console.log('\n' + pass + ' passed / ' + fail + ' failed');

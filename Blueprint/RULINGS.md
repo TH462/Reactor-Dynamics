@@ -508,10 +508,10 @@ and a quote.
   keeps 4.1 (`Diagnostic/TUNING_LOG.md`, session 2026-12-18-develop-f). Paint mode only; clock mode is unchanged.
 - **The standard PWR's free-play strip chart starts with net reactivity on it, beside Turbine Load, Reactor Power and Tavg.**
   *(OWNER RULING, 2026-12-18: "I want the plant to start in free play showing reactivity on the strip chart as well")*.
+  `PROFILES.pwr.defaultSeries` in `ui/app.js`; walkthrough trend presets are unchanged.
 - **The strip chart draws the plant's own indication where there is one, in both display modes; physics only where nothing measures it, or where the
   player picks it.** *(OWNER RULING, 2026-12-23: "If the plant has indications for it we should default the stirp chart to show them. eg. the indicated
   power not the physics power.")*. Replaces the Learning-mode default of physics (`ui/app.js` `sideOf`).
-  `PROFILES.pwr.defaultSeries` in `ui/app.js`; walkthrough trend presets are unchanged.
 - **Lab efficiency rules adopted: notices answered only when a decision or the owner's wait changes; fresh builder past ~150k tokens; Haiku for mechanical work, Sonnet critics on low-risk lanes; re-checks read only the new diff; `tools/precritic.js` before every critic; a waiting full aggregate holds back new lab steps; sessions start in `~/dev/Reactor_Dynamics`.**
   *(OWNER RULING, 2026-12-18: "Let's impliment the improvements" — given to a ranked list drawn from the Atomic Sandbox's
   2026-11-08 to 2026-12-03 token and time decisions (`~/dev/Project_Gadget/lab/wiki/02 Decisions/`).)* Item 5 (the shared lock)
