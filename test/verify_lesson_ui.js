@@ -105,7 +105,10 @@ async function play(b, W, H, keys, wide) {
   await p.waitForTimeout(600);
   const boxOf = (s, k) => (s.boxes.split('\n').find(x => x.startsWith(k)) || '');
   let s = await p.evaluate(look); const home = s.boxes, moved = [], over = [], dead = [], cross = [];
-  if (wide) ck('two rows: the board is where it was and the bar starts where the Scanner did' + at, boxOf(s, '.pwr-board-stage') === boxOf(before, '.pwr-board-stage') && boxOf(s, '#scannerPanel').split(',').slice(0, 3).join() === boxOf(before, '#scannerPanel').split(',').slice(0, 3).join() && /,42$/.test(boxOf(s, '#scannerPanel')), before.boxes + '\n->\n' + s.boxes);
+  /* the page picks one row or two by its font (fitBar), and GitHub's own font needs two at 1366: the Mac's must give one, the wide font two */
+  const tall = await p.evaluate(() => document.getElementById('scannerPanel').classList.contains('lsn-tall')), mac = process.platform === 'darwin' && !process.env.RD_WIDE_FONT;
+  if (wide ? !tall : tall && mac) ck('the bar has ' + (wide ? 'two rows' : 'one row') + at, false, 'lsn-tall ' + tall);
+  else if (tall) ck('two rows: the board is where it was and the bar starts where the Scanner did' + at, boxOf(s, '.pwr-board-stage') === boxOf(before, '.pwr-board-stage') && boxOf(s, '#scannerPanel').split(',').slice(0, 3).join() === boxOf(before, '#scannerPanel').split(',').slice(0, 3).join() && /,42$/.test(boxOf(s, '#scannerPanel')), before.boxes + '\n->\n' + s.boxes);
   else ck('the line stands exactly where the Scanner stood' + at, ['.pwr-board-stage', '#scannerPanel', '.bottom-row'].every(k => boxOf(s, k) === boxOf(before, k)), before.boxes + '\n->\n' + s.boxes);
   const see = async (ms) => { await p.waitForTimeout(ms == null ? 200 : ms); s = await p.evaluate(look);
     if (s.boxes !== home) moved.push(s.step + ': ' + s.boxes.split('\n').filter((x, i) => x !== home.split('\n')[i]).join(' ')); if (!s.fits) over.push(s.line); if (s.out) over.push('a part outside the board on ' + s.step);
