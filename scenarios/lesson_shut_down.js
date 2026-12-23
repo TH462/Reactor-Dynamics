@@ -87,7 +87,7 @@
                   { id: 'control', label: 'Control rod position', rect: [537, 342, 116, 66], items: ['ims2hvqbvee', 'imrpk4pjcpd'] },
                   { id: 'shutdown', label: 'Shutdown rod position', rect: [662, 342, 116, 66], items: ['ims2hvv0wgo', 'imrpnzfsfcx'] }],
         right: ['control'],
-        yes: 'CONTROL ROD POSITION reads {rods} of {rodsFull}. Before the shutdown it read {rods0}. They are all the way in.',
+        yes: 'CONTROL ROD POSITION reads {rods} of {rodsFull}. Before the shutdown it read {rods0}. The rods are all in.',
         no: { shutdown: 'Those rods dropped too. This lesson follows the other set. Click CONTROL ROD POSITION.',
               '*': 'That reading is not a rod position. Look for the word POSITION.' },
         any: 'That is not a rod position. Look for the word POSITION in the outlined readings.',
