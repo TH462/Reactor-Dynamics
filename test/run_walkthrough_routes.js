@@ -117,7 +117,9 @@ var COOL11_STEER = { after_row: 3, re: /every (\d+) plant-minutes\. If the plant
 /* 11e / 11f: MANUAL while row 5 is unmet, then OFF below the pressure row 5 grades. `n`: this pair's index in the step's `on` list */
 function cool11Trim(n) { return [
   { after_row: 4, after_row_s: 10, if_row_unmet: 5, if_text: /press MANUAL under SPRAY and wait/, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 50 } },
-  { after_fired: n, p: 'pressure_mpa', op: '<', from_row: 5, cmd: { action: 'set_spray', open: false } }]; }
+  /* OFF once the row has checked off, as the card tells it: pressed at the first reading under the threshold, seeds 1 and 3 turned
+   * at 199.1 psia before the row's five readings and stranded (critic, 2026-12-23) */
+  { after_fired: n, after_row: 5, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: false } }]; }
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
