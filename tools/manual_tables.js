@@ -14,6 +14,8 @@
  * expects is not found, which is what a lost marker looks like.
  *
  *     check:NAME         the pipe table directly below (only blank or comment lines between)
+ *     check:NAME a b c   the same, with words for the runner that the player should not read, such as the
+ *                        internal names of the columns of check:initial-conditions
  *     check:failure IDS  the section it sits in covers these casualties (run_manual_commands)
  *     was 03 §7.2, 06 §3.0   directly under a heading: this section replaces those old ones. The
  *                        board's links (RD.manualFind, ui/md_render.js) and run_manual_rev follow it
@@ -52,16 +54,17 @@ function docs() {
       .filter(function (d) { return d.lines.slice(0, 12).indexOf('<!-- manual-record -->') !== -1; }));
   return cache;
 }
-/* The lines of every table under check:NAME, header first: [{ text, file, lineNo, player, table }]. */
+/* The lines of every table under check:NAME, header first: [{ text, file, lineNo, player, table, args }]. */
 function table(name) {
   var out = [], n = 0;
   docs().forEach(function (d) {
     d.lines.forEach(function (l, i) {
-      if (l.trim() !== '<!-- check:' + name + ' -->') return;
+      var w = /^<!-- check:(.*?) *-->\s*$/.exec(l), args = w ? w[1].split(/\s+/) : [];
+      if (args.shift() !== name) return;
       var k = i + 1;
       while (k < d.lines.length && (/^\s*$/.test(d.lines[k]) || MARKER_LINE.test(d.lines[k]))) k++;
       for (; k < d.lines.length && d.lines[k].charAt(0) === '|'; k++)
-        out.push({ text: d.lines[k], file: d.file, lineNo: k + 1, player: d.player, table: n });
+        out.push({ text: d.lines[k], file: d.file, lineNo: k + 1, player: d.player, table: n, args: args });
       n++;
     });
   });

@@ -345,7 +345,27 @@ var alarms = (globalThis.RD.PWR_CONFIG.protection.alarms) || [];
 var byId = {};
 alarms.forEach(function (a) { byId[a.id] = a; });
 
-var arows = tableRows('alarms');
+/* COLUMNS ARE FOUND BY THEIR HEADING, because the player's table names an alarm by the words on its tile
+ * and leaves out the internal id and instrument. `ID` or, without it, `Name`/`Alarm` (which must then be
+ * the tile's own words) says which alarm; `Setpoint` and `Priority` are checked wherever they are; a table
+ * that also has `Instrument` and `Dir` has those checked, and one for every listed alarm must exist
+ * somewhere, if only in a development document. `Comes on at` is read as `Setpoint`. */
+var byName = {};
+alarms.forEach(function (a) { byName[a.label_industry] = a.id; });
+var arows = [], acol = null, atab = -1;
+MT.table('alarms').forEach(function (l) {
+  var cells = l.text.split('|').slice(1, -1).map(function (c) { return c.trim(); });
+  if (l.table !== atab) {
+    atab = l.table; acol = {};
+    cells.forEach(function (c, i) { acol[c.toLowerCase().split(' ')[0].replace(/^alarm$/, 'name').replace(/^direction$/, 'dir').replace(/^comes$/, 'setpoint')] = i; });
+    return;
+  }
+  if (/^\|[\s:-]+\|/.test(l.text)) return;
+  function at(k) { return acol[k] === undefined ? undefined : cells[acol[k]]; }
+  var name = (at('name') || '').replace(/\*\*/g, '').replace(/&lt;/g, '<');
+  arows.push({ id: at('id') || byName[name] || name, player: l.player,
+               instr: at('instrument'), dir: at('dir'), sp: at('setpoint'), pri: at('priority') });
+});
 ck('the annunciator tables parse', arows.length >= 25,
    arows.length + ' rows parsed against ' + alarms.length + ' shipped alarms');
 
@@ -369,22 +389,23 @@ var A_LISTED = ('reactor_trip high_flux high_tavg low_tavg cooldown_rate_high he
   'sg_level_lolo rcp_trip hpi_active sbo turbine_trip load_imbalance msiv_closed sg_press_high ' +
   'cond_vac_low cond_vac_trip rcp_cavitation accum_aligned').split(' ');
 A_LISTED.forEach(function (id) {
-  if (byId[id] && !arows.some(function (r) { return r.cells[0] === id && r.player; })) aGhost.push(id + ' has no row in the player\'s manual');
+  if (byId[id] && !arows.some(function (r) { return r.id === id && r.player; })) aGhost.push(id + ' has no row in the player\'s manual');
+  if (byId[id] && !arows.some(function (r) { return r.id === id && r.instr && r.dir; })) aMeta.push(id + ' has no row with its instrument and direction');
 });
 arows.forEach(function (row) {
-  var id = row.cells[0], a = byId[id];
+  var id = row.id, a = byId[id];
   if (!a) { aGhost.push(id); return; }
-  var instr = row.cells[2], dir = row.cells[3], sp = row.cells[4] || '', pri = (row.cells[5] || '');
-  if (a.instrument !== instr) aMeta.push(id + ': instrument ' + instr + ' vs ' + a.instrument);
+  var instr = row.instr, dir = row.dir, sp = row.sp || '', pri = row.pri || '';
+  if (instr !== undefined && a.instrument !== instr) aMeta.push(id + ': instrument ' + instr + ' vs ' + a.instrument);
   /* STATE alarms are written in the Dir column as human shorthand — `true`, `false`, `open` for
    * the config's `is_true` / `is_false` / `open`. That is the column doing its job (it is read by
    * an operator, not a parser), so the shorthand is accepted rather than the manual bent to match
    * an internal spelling. Analog directions (`high`/`low`) must match exactly. */
   var STATE_DIR = { 'true': 'is_true', 'false': 'is_false', 'open': 'is_open' };
   var wantDir = STATE_DIR[dir] || dir;
-  if (String(a.direction) !== wantDir)
+  if (dir !== undefined && String(a.direction) !== wantDir)
     aMeta.push(id + ': direction ' + dir + ' vs ' + a.direction);
-  if (pri.indexOf(a.priority) === -1) aMeta.push(id + ': priority "' + pri + '" vs ' + a.priority);
+  if (row.pri !== undefined && pri.indexOf(a.priority) === -1) aMeta.push(id + ': priority "' + pri + '" vs ' + a.priority);
   if (a.setpoint === null || a.setpoint === undefined) return;   /* state alarms carry no figure */
   var got = siFigure(sp);
   if (got === null) { aWrong.push(id + ': no figure in "' + sp + '"'); return; }
@@ -440,9 +461,16 @@ catch (e) {
 /* ⚠ TWO tables in this chapter open with '| Parameter |' — §1.0's normal operating point is the
  * first of them, and picking it yielded an EMPTY column list, which made the coverage check
  * vacuous in exactly the direction it exists to assert. Require a backticked IC name. */
-var icLines = MT.table('initial-conditions').map(function (l) { return l.text; });
-var icHeader = icLines[0] || '';
-var icCols = (icHeader.match(/`[a-z0-9_]+`/g) || []).map(function (x) { return x.replace(/`/g, ''); });
+/* Several tables may share the starts between them. A table names its columns by internal name in the
+ * header or, where the player should read the menu's words instead, in the marker:
+ * `<!-- check:initial-conditions hot_full_power low_power -->`. */
+var icTables = [];
+MT.table('initial-conditions').forEach(function (l) {
+  if (!icTables[l.table]) icTables[l.table] = { lines: [], cols: l.args.length ? l.args :
+    (l.text.match(/`[a-z0-9_]+`/g) || []).map(function (x) { return x.replace(/`/g, ''); }) };
+  icTables[l.table].lines.push(l.text);
+});
+var icCols = icTables.reduce(function (all, t) { return all.concat(t.cols); }, []);
 
 console.log('\n' + BOLD + 'THE INITIAL-CONDITION TABLE vs A BOOTED PLANT  (Manuals/09 §11.0)' + RST);
 
@@ -492,14 +520,14 @@ icCols.forEach(function (ic) {
  * that row was silently unchecked while the runner reported cells compared. */
 var icWrong = [], icChecked = 0;
 var icSeen = {};
-icLines.forEach(function (line) {
+icTables.forEach(function (tab) { tab.lines.forEach(function (line) {
   var cells = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
   var label = (cells[0] || '').trim();
   var key = Object.keys(IC_ROWS).filter(function (k) { return label.indexOf(k) === 0; })[0];
   var spec = key ? IC_ROWS[key] : null;
-  if (spec) { label = key; icSeen[key] = true; }
-  if (!spec || cells.length < icCols.length + 1) return;
-  icCols.forEach(function (ic, k) {
+  if (spec) { label = key; icSeen[key] = (icSeen[key] || 0) + 1; }
+  if (!spec || cells.length < tab.cols.length + 1) return;
+  tab.cols.forEach(function (ic, k) {
     var T = booted[ic];
     if (!T) return;
     var mm = (cells[k + 1] || '').match(/(-?\d+(?:\.\d+)?)/);
@@ -510,9 +538,9 @@ icLines.forEach(function (line) {
       icWrong.push(label + ' @ ' + ic + ': manual ' + mm[1] + ', plant ' + want.toFixed(1));
     }
   });
-});
+}); });
 
-var icLost = Object.keys(IC_ROWS).filter(function (k) { return !icSeen[k]; });
+var icLost = Object.keys(IC_ROWS).filter(function (k) { return icSeen[k] !== icTables.length; });
 ck('the table was actually read — rows matched against booted plants',
    icChecked >= 20 && !icLost.length, icChecked + ' cells compared across ' + Object.keys(booted).length + ' booted ICs' +
    (icLost.length ? '; NO ROW for ' + icLost.join(', ') : ''));
