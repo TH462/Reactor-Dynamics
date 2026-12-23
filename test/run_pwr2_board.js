@@ -1067,8 +1067,15 @@ function runSuite(quietRec) {
     o.metadata = Object.assign({}, legBase.metadata, { running: false });   // a stopped clock shows the plant as it is, uneased
     return o;
   }
+  /* the spray line and the ECCS line each have their own tee (owner, 2026-12-23), so a leg moves only with its own system */
+  (function () {
+    function legs(spray, hpi) { var o = Object.assign({}, legBase); o.control_state = Object.assign({}, legBase.control_state, { spray_valve_pct: spray }); o.instruments = Object.assign({}, legBase.instruments, { hpi_flow: hpi });
+      return ['bdSprayTee', 'ims3yt5oyp8'].map(function (id) { var q = D.compProps({ id: id }, o) || {}; return q.legC + (q.legD === undefined ? '' : '+D'); }).join(); }
+    var got = [legs(0, 0), legs(40, 0), legs(0, 0.02), legs(40, 0.02)].join(' ');
+    q('cold leg: the spray tee\'s branch moves with the spray valve, the ECCS tee\'s with injection, neither with the other', got === 'off,off out,off off,in out,in', got);
+  })();
   var HOT_PIPES = ['pms2ktktnan', 'pms2ktjq4ma', 'pms2kupl3b2'];
-  var COLD_PIPES = ['pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p', 'pms3yu50gqp', 'pms3yu3x86i', 'pms3x37ze9p', 'pms3ytzwwqw'];   // ...and the spray line off it
+  var COLD_PIPES = ['pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p', 'pms3yu50gqp', 'pmColdSpray', 'pms3yu3x86i', 'pms3x37ze9p', 'pms3ytzwwqw'];   // ...and the spray line off it
   function phases(ids, sn) { return ids.map(function (i) { return (D.pipeFlow(i, sn) || {}).phase; }); }
   function allOf(arr, v) { return arr.every(function (x) { return x === v; }); }
   function voids(ids, sn) { return ids.map(function (i) { return (D.pipeFlow(i, sn) || {}).v; }); }

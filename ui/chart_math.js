@@ -210,5 +210,50 @@
     return { means: out, store: store };
   }
 
-  RD.ChartMath = { niceStep: niceStep, holdRange: holdRange, bucketMeans: bucketMeans, windowStart: windowStart };
+  /* ---- WHAT A COLUMN HIDES (owner, 2026-12-23: "whey do they often have shaded areas around the line?") ----
+   * A column's extremes are worth drawing only where they stand outside the line AND outside the channel's own noise.
+   *   outside the line: past the line's own values in this column and its two neighbours, so a plain ramp hides nothing;
+   *   the noise: what four columns in five stay under, over the window. It calibrates itself to the channel, the window and the speed.
+   *   `floor`: the least that can be seen in the lane, for a channel with next to no noise.
+   * SWING is measured, not chosen (2026-12-23, all 110 instrument channels at steady full power, 1x, 10x and 600x, windows of 1, 5 and
+   * 30 minutes): the widest column of a steady channel stands 3.7 times its noise out; a turbine trip's pressure spike, a 5 s
+   * relief lift and a 40 s rod insertion seen in a long window stand 6 and more. */
+  var SWING = 5;
+  function quantile(a, q) { if (!a.length) return 0; a.sort(function (x, y) { return x - y; }); return a[Math.min(a.length - 1, Math.floor(a.length * q))]; }
+  function markSwings(means, floor) {
+    var n = means.length, d = new Array(n), some = [], i;
+    for (i = 0; i < n; i++) {
+      var m = means[i], p = i ? means[i - 1].v : null, q = i < n - 1 ? means[i + 1].v : null;
+      if (p == null) p = q == null ? m.v : 2 * m.v - q;   // at either end, the line carried on
+      if (q == null) q = 2 * m.v - p;
+      d[i] = Math.max(0, m.hi - Math.max(m.v, p, q), Math.min(m.v, p, q) - m.lo) || 0;
+      some.push(d[i]);
+    }
+    var noise = quantile(some, 0.8);
+    for (i = 0; i < n; i++) means[i].swing = d[i] > SWING * noise && d[i] > (floor || 0) && d[i] > 0;
+    return noise;
+  }
+  /* ---- THE INDICATED LINE'S SMOOTHING ---- a centred average over k columns each side that leaves edges alone: a neighbour joins
+   * only while it lies within EDGE noise widths of the column itself, so jitter goes and a trip, a valve or a one-column spike keeps
+   * its shape. The noise width is the median step from column to column; a channel that stands still between its changes (a status, a rod
+   * position) has none, and is not touched. */
+  var EDGE = 6;
+  function smooth(means, k) {
+    var n = means.length, st = [], out = new Array(n), i;
+    for (i = 1; i < n; i++) st.push(Math.abs(means[i].v - means[i - 1].v));
+    var tol = EDGE * quantile(st, 0.5);
+    if (!(k > 0) || !(tol > 0)) return means;
+    for (i = 0; i < n; i++) {
+      var m = means[i], s = m.v, c = 1;
+      for (var q = 1; q <= k; q++) {
+        var a = i - q >= 0 ? means[i - q].v : null, b = i + q < n ? means[i + q].v : null;
+        if (a != null && Math.abs(a - m.v) > tol || b != null && Math.abs(b - m.v) > tol) break;   // both or neither: a one-sided average would lean
+        if (a != null) { s += a; c++; } if (b != null) { s += b; c++; }
+      }
+      out[i] = { t: m.t, v: s / c, lo: m.lo, hi: m.hi };
+    }
+    return out;
+  }
+
+  RD.ChartMath = { markSwings: markSwings, smooth: smooth, niceStep: niceStep, holdRange: holdRange, bucketMeans: bucketMeans, windowStart: windowStart };
 }(typeof globalThis !== 'undefined' ? globalThis : this));

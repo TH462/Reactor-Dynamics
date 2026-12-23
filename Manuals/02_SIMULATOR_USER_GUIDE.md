@@ -329,14 +329,14 @@ Press **Main Menu → Scenarios → Steam break outside containment** (State ID 
 
 | Mode | What you see |
 |------|----------------|
-| **Learning** | Full teaching visuals, SUR, deception duals (Indicated vs Actual on the PORV when relevant), contextual xenon/fuel chips. The strip chart traces the **true physics** |
-| **Realistic** | Quiet board — indications and status only, no teaching overlays. The strip chart traces the **instruments**, so a failed sensor lies on the trend exactly as it does on the gauge |
+| **Learning** | Full teaching visuals, SUR, deception duals (Indicated vs Actual on the PORV when relevant), contextual xenon/fuel chips |
+| **Realistic** | Quiet board — indications and status only, no teaching overlays |
 | **Physics Overlay** | Learning only — reactivity (pcm), inventory, void, etc., drawn **on the board**. Not the same thing as the **Physics tab** (§7.5), which is always available and is a panel of its own |
 
 **These are set by the CONTENT, not by you.** There is no display-mode selector: the Settings
 tab holds units, fast-forward dropout and About, and nothing else. A scenario declares the mode
 it needs, and the **TMI-2 module is the reason the mechanism exists** — Parts 1 and 3 run
-**Realistic**, so the board and the trend both keep the deception, and Part 2 switches to
+**Realistic**, so the board keeps the deception, and Part 2 switches to
 **Learning** so the reveal can show you the physics underneath. Free Play always runs Learning.
 
 Automatic protection and the alarms read the **instruments in both modes** (HR1). The mode
@@ -425,13 +425,15 @@ walkthrough, the instructor or an automatic system does is not marked.
 **Boron Target** plots the setting in the BORON card's box. Plot it with **Boron** and both use one
 scale. With BORON OFF it keeps the last number set, and nothing is dosed.
 
-**What the trend traces** depends on the display mode the content set (§6.0). In **Learning**
-it plots the **true physics** — sensor noise is not a lesson, and a clean trace is what makes a
-slow trend readable. In **Realistic** it plots the **instruments**, so a failed or drifting
-sensor shows up on the trend exactly as it does on the gauge, and must be caught by
-cross-checking diverse indications (see PWR-E20/E21/E22 in `07_ABNORMAL_EMERGENCY.md`).
-Alarms and automatic protection read the instruments in **both** modes (HR1) — the mode
-changes what is *drawn*, never what the plant decides.
+**What the trend traces.** Each line is the plant's own indication, or the position of the control,
+so a failed or drifting sensor shows up on the trend exactly as it does on the gauge, and must be
+caught by cross-checking diverse indications (see PWR-E20/E21/E22 in `07_ABNORMAL_EMERGENCY.md`).
+Quantities no instrument measures, such as reactivity, decay heat and coolant inventory, show the
+true physics. To see the physics of a channel that has an indication, open the chart settings and
+tick **Physics** beside it: with both ticked, the physics is the dashed line.
+
+**Shading beside a line** marks a swing too short for the line to show, for example a relief valve
+that lifted and reseated between two points at a fast speed. A steady line has none.
 
 The vertical scale auto-ranges to round numbers and is then **held**: it re-scales only when
 a trace leaves the band, so a line does not change shape once it has been drawn. A trace

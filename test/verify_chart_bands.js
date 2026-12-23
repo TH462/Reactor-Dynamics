@@ -18,6 +18,10 @@
  * INJECTIONS (each run and seen red 2026-12-17, lane/chart): reactivity's `minSpan: 10` removed -> "reactivity fills"
  *   red (9 %); load_sp's ctl reading `load_target_mwe` -> "reads the dial at once" red; drawLanes rebuilding the
  *   layer by innerHTML every paint (the pre-fix form) -> "lane labels survive every paint" red.
+ * 4 THE INDICATION BY DEFAULT (owner, 2026-12-23: "If the plant has indications for it we should default the stirp chart to show them.") AND NO
+ *   SHADING ROUND A STEADY LINE ("whey do they often have shaded areas around the line?"). On the old code (00b6dda9) all four are
+ *   red, the steady and trip checks partly because it lacks the `chartMeans` hook they read. INJECTIONS on the new code (run 2026-12-23):
+ *   SWING 5 -> 1 -> both steady checks red (39 and 57 shaded runs); SWING 5 -> 500 -> the trip check red.
  * Run: node test/verify_chart_bands.js */
 'use strict';
 var path = require('path');
@@ -134,6 +138,28 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   await p.setViewportSize({ width: 1366, height: 768 });
   await p.evaluate(function (ids) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); ids.forEach(function (k) { RD.__dev.setSeries(k, true); }); }, IDS);
   await sec(1);
+  // ---- 4 the indication by default, a calm line, and shading only for a hidden swing (header, 4)
+  await p.evaluate(function () { var d = RD.__dev; d.switchEngine('pwr2', 'hot_full_power'); }); await p.waitForTimeout(600);
+  await p.evaluate(function () { var d = RD.__dev, s = d.service(); s.stop(); s.attentionStops = false; d.chart().series.forEach(function (k) { d.setSeries(k, false); });
+    ['power', 'tavg', 'pressure', 'porv', 'decay', 'load_sp', 'pzr_level', 'steam_p', 'thot'].forEach(function (k) { d.setSeries(k, true); }); });
+  async function run(n, sp) { await p.evaluate(async function (a) { var s = RD.__dev.service(); for (var i = 0; i < a[0]; i++) { s.timeAcceleration = a[1]; s.advanceCycles(1); await new Promise(requestAnimationFrame); } }, [n, sp]); }
+  await run(1100, 10);   /* 1100 plant-s: the first minutes of a start are still settling */
+  var df = await p.evaluate(function () { var s = RD.__dev.service().assembleSnapshot(), csv = RD.__dev.buildCsv().split('\n'), h = csv[0].split(','), l = csv[csv.length - 1].split(',');
+    function c(re) { var i = h.findIndex(function (x) { return re.test(x); }); return i < 0 ? null : +l[i]; }
+    return { pow: c(/^power\b/), ind: s.instruments.power_range, tru: s.true_state.power_pct, prs: c(/^pressure\b/), pind: s.instruments.primary_pressure * 145.0377, dec: c(/^decay\b/), dtru: s.true_state.decay_heat_pct, two: h.filter(function (x) { return /_(ind|phys)/.test(x); }).length }; });
+  ck('with nothing chosen, a channel with an instrument traces the instrument and one without traces the physics', Math.abs(df.pow - df.ind) < 1e-3 && Math.abs(df.pow - df.tru) > 1e-3 && Math.abs(df.prs - df.pind) < 0.02 && Math.abs(df.dec - df.dtru) < 2e-3 && !df.two, JSON.stringify(df));
+  async function shades(w) { return p.evaluate(function (w) { var d = RD.__dev; if (w && d.setWindow) d.setWindow(w); d.drawChart(); var M = d.chartMeans ? d.chartMeans() : {}, B = d.chartBands();
+    function pp(k) { var v = (M[k] || []).map(function (x) { return x.v; }); return v.length ? (Math.max.apply(null, v) - Math.min.apply(null, v)) / (B[k].hi - B[k].lo) : 1; }
+    return { n: document.querySelectorAll('#chartCanvas polygon').length, on: Object.keys(M).filter(function (k) { return M[k].some(function (x) { return x.swing; }); }), noisy: (M.tavg || []).filter(function (x) { return x.hi > x.lo; }).length, power: +pp('power').toFixed(2), tavg: +pp('tavg').toFixed(2), thot: +pp('thot').toFixed(2) }; }, w); }
+  for (var sw of [60, 300]) { var q0 = await shades(sw);
+    ck('steady at full power, ' + sw + ' s window: no shading round any line, and the line stays inside a fifth of its lane', q0.n === 0 && !q0.on.length && q0.noisy > 100 && Math.max(q0.power, q0.tavg, q0.thot) < 0.2, JSON.stringify(q0)); }
+  await run(5, 600); await p.evaluate(function () { RD.__dev.cmd({ action: 'trip_turbine' }); }); await run(6, 600);
+  await p.evaluate(function () { var d = RD.__dev; d.chart().series.forEach(function (k) { d.setSeries(k, false); }); ['pressure', 'porv'].forEach(function (k) { d.setSeries(k, true); }); });   /* both as traces */
+  var q1 = await shades(1800);
+  ck('a turbine trip at 600x: the pressure spike and the relief lift inside a column are shaded', q1.n >= 2 && q1.on.indexOf('pressure') >= 0 && q1.on.indexOf('porv') >= 0, JSON.stringify(q1));
+  await p.evaluate(function (ids) { RD.__dev.switchEngine('pwr2', 'hot_full_power'); }, IDS); await p.waitForTimeout(600);
+  await p.evaluate(function (ids) { var d = RD.__dev; d.service().stop(); d.service().attentionStops = false; d.chart().series.forEach(function (k) { d.setSeries(k, false); }); ids.forEach(function (k) { d.setSeries(k, true); }); }, IDS);
+  await sec(20);
   // ---- 3 no label flicker under paint lock
   await p.evaluate(function () { var s = RD.__dev.service(); s.timeAcceleration = 5; s.start(); window.StdPipe._forcePaintLock(); });
   var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
