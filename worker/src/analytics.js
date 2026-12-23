@@ -653,7 +653,7 @@ export async function analyticsPage(env, url) {
   const returningHtml = await section('Returning players', () => returningSection(apiToken, from, to));
   /* FEEDBACK (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen that
    * screen?") — the form's funnel and the reports received — feedback.js. */
-  const feedbackHtml = await section('Feedback', () => feedbackSection(apiToken, env, from, to));
+  const feedbackHtml = await section('Feedback', async () => '<a id="feedback"></a>' + await feedbackSection(apiToken, env, from, to));
 
   const cmpN = cmpRows.length, todayOut = includesToday ? ', today left out because it is partial' : '';
   const deltaLine = '<p>' + (delta.ok
