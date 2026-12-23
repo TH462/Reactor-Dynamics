@@ -434,8 +434,8 @@
       'Coolant enters cold, is heated by fission and decay in the fuel, and leaves through the hot ' +
       'leg to the steam generator. The art is live: rod banks move with their groups (cyan for control, steel for shutdown). This plant has one control bank: the drawing shows its position as two rods that leave ' +
       'one after the other, the way a real plant\'s several banks overlap. The water ' +
-      'colour tracks leg temperatures, and bubbles appear when the core actually voids. The loop pipes show what is in them: dark dashes ' +
-      'in water, white bubbles that grow and join as the water boils away, thin pale streaks in steam. With little flow the steam lies ' +
+      'colour tracks leg temperatures, and bubbles appear when the core actually voids. The loop pipes show what is in them: thin straight streaks ' +
+      'in water, white bubbles that grow and join as the water boils away, soft curling wisps in steam. With little flow the steam lies ' +
       'along the top of the level pipes. Decay heat ' +
       'continues after a trip — a shut-down reactor still needs a heat sink.', CI, '4.0'),
     imrzl4b7g9m: e('Reactor Power',

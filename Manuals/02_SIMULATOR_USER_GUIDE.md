@@ -95,6 +95,17 @@ visible at once, which is the point of a single-stage board.
 | **TURBINE-GENERATOR** | LOAD (MWe), RATE (MWe/min, how fast LOAD walks), LATCH / TRIP / UNLOAD, OUTPUT (MWe), GOVERNOR (%) |
 | **CONDENSER COOLING** | Condenser vacuum (COND VAC); circulating-water inlet temperature (the WATER TEMP box) |
 
+**What is in a pipe** shows by shape as well as by color:
+
+| Drawn in the pipe | Contents |
+|---|---|
+| Thin straight streaks in the water's own color | Water |
+| White bubbles with a dark edge, growing into long pockets | Water with steam in it; the more white, the more steam |
+| Pale gray with soft wisps that curl | Steam |
+| Dark, with no marks | Empty |
+
+The marks move the way the flow goes, and faster with more flow. With no flow they stand still. `03` §8.2 has the detail for the reactor coolant loop.
+
 Drag the grey bar at the diagram's right or bottom edge to resize it; double-click the bar to reset.
 
 The equipment stands on the mimic as machines, with its readings on it or on a small panel beside it: the

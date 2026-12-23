@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Pipes match the machines** (#972, owner, 2026-12-23): steel walls lit from the upper left, shaded water, real bends in place of sharp corners, weld lines at
+  bends and tees, and tees whose mouths flare into the main pipe.
+- **Moving water has the reactor's look everywhere** (#972): thin streaks in the water's own color replace the dark dashes in the pipes, tees, valves, pump
+  necks, steam generator tubes, condenser tubes and cooling tower. Speed still follows the flow, and with no flow the streaks fade and stand still.
+- **Water, steam and a mixture differ in shape, not only color** (#972): steam is soft wisps that curl; bubbles and steam pockets have a dark edge and, in thin
+  pipes, fill the width.
 - **Each valve you can work on the diagram has an OPEN or CLOSE button beside it** (#972, owner, 2026-12-23): the PORV, its block valve, the accumulator
   isolation valve, the AFW block valve and the MSIV. The word is the action, read from the indication. Closing the MSIV still takes two presses; the button
   itself now reads `CONFIRM?` in yellow, and the separate tag over the turbine valve is gone.
