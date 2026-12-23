@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Control room sound, a prototype, preview only** (`ui/sound.js`, the `sound` flag). Alarm tones by priority that stop on acknowledge, the reactor trip, turbine and coolant pump hum, pump cavitation, relief valve and steam dump rush, a board button click; all synthesised, no files. Off by default: a switch and volume in Settings. It reads instruments and alarms, never true state. Alarm codes follow NUREG-0700 Rev 3 (ML20162A214) 4.2.6.3; letting the player turn alarms off departs from its -11. New gate `verify_sound`.
+
 ## [Alpha 1.11.3-rc28] — 2026-12-22
 
 - **SG temperature and pressure 4 px further apart** (CI run 51177428016): on Linux fonts the lit PRESS box met the temperature line by 1.8 screen px. The pressurizer bubble check photographs its digits at 3x (6 solid pixels at 1366x768 on CI were too few to grade).

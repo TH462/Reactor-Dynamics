@@ -120,6 +120,13 @@
       desc: 'The home-page card (index.html) for the all-manual Simplified PWR (ui/shell.html?engine=pwr_simple).',
       soon: 'The Simplified PWR, an all-manual plant for watching the dynamics, is in review.',
     },
+    /* Control room sound, a prototype (2026-12-23): ui/sound.js, off by default even where the flag is on. */
+    sound: {
+      label: 'Sound',
+      stage: 'preview',
+      desc: 'The Sound switch and volume in Settings: alarm tones, the trip, the turbine, the pumps and steam valves.',
+      soon: 'Control room sound is being tried out and is not yet part of the public simulator.',
+    },
     /* THE ARCADE PLANT (P4 of Blueprint/pwr_arcade_engine_spec.md, 2026-12-17): its own engine, service plant_id
      * 'pwr_arcade'. A flag of its own, not simple_pwr: that card opens the PWR2 Simplified profile, which the
      * spec keeps (§9 item 6), so the two ship or stay dark independently. PREVIEW: dark on the public channel;
