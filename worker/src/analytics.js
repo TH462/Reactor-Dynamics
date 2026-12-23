@@ -18,9 +18,9 @@ import { referrerKind, RETAIN_DAYS } from './rollup.js';
 import { storeRange, dailyTotals, groupBy, referrerBreakdown, dayCountryReferrer, deepLinkLandings,
   deepLinkLandingsByDay, periodDelta, priorRange, dayRange, prevDay } from './stats.js';
 import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
-import { readRange, rangeBar, attempt, failed, back, shortDate } from './range.js';
+import { readRange, rangeBar, wantsAll, attempt, failed, back, shortDate } from './range.js';
 import { readReturnDays, returnDays } from './daily.js';
-import { countryName } from './names.js';
+import { countryName, pageName, spelled } from './names.js';
 
 
 // ---------------------------------------------------------------- RUM helpers
@@ -121,7 +121,7 @@ const count = (n) => Math.round(n).toLocaleString('en-US');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const dayWords = (d) => WEEKDAYS[new Date(d + 'T00:00:00Z').getUTCDay()] + ', ' + MONTHS[Number(d.slice(5, 7)) - 1] + ' ' + Number(d.slice(8, 10));
-const rounded = (r) => (r.coarse ? '±' + (r.si > 1 ? r.si : 10) : '');
+const rounded = (r) => (r.coarse ? '±' + (r.si > 1 ? Math.round(r.si * 10) / 10 : 10) : '');
 
 /* THE PAGE KEEPS UP WITH THE DATE (OWNER, 2026-12-16). A phone can show this page as last drawn, days later, without
  * asking the server; back in view on a later Eastern day, with no end date pinned in the address, it reloads. The
@@ -136,10 +136,10 @@ const STYLE = `<style>
   .vp { max-width:1500px; margin:0 auto; font-size:15px; } .vp h1 { font-size:22px; margin:0; } .vp p { margin:6px 0; }
   .vp h2 { font-size:16px; color:#d7e0e8; text-transform:none; margin:0 0 8px; } .vp h3 { font-size:13px; color:#8fa2b3; margin:12px 0 6px; } .vp .sub { color:#8fa2b3; font-size:13px; }
   .box { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:12px 14px; margin:0 0 10px; min-width:0; overflow-wrap:anywhere; }
-  .box table { display:block; overflow-x:auto; max-width:100%; }
+  .box table { display:block; overflow-x:auto; max-width:100%; } .box th, .box td.num { overflow-wrap:normal; white-space:nowrap; }
   .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .vp .kpis h2, .vp .kpis p { margin:0; }
   .kpis .n { font-size:32px; line-height:1.15; font-weight:600; font-variant-numeric:tabular-nums; }
-  .vg { columns:3; column-gap:10px; } .vg .box { break-inside:avoid; }
+  .vg { columns:3; column-gap:10px; margin-bottom:10px; } .vg .box { break-inside:avoid; }
   @media (max-width:1100px) { .vg { columns:2; } }
   @media (max-width:720px) { .vp { font-size:16px; } .vp h1 { font-size:19px; } .vg { columns:1; } .kpis { gap:6px; } .kpis .box { padding:7px 8px; } .vp .kpis h2, .vp .kpis p { font-size:13px; } .kpis .n { font-size:25px; } }
 </style>`;
@@ -158,14 +158,18 @@ export function merge(closed, live, keyOf) {
   return [...by.values()];
 }
 
+const nameCell = (r) => esc(r.name) + (r.small ? ' <small>' + esc(r.small) + '</small>' : '');
 /* Five bars, then every row with both counts in a fold. `m` is what the bars count. */
 function ranked(rows, m, label, unit) {
   const s = rows.filter((r) => r[m] > 0).sort((a, b) => b[m] - a[m] || (a.name < b.name ? -1 : 1));
   const all = rows.slice().sort((a, b) => b[m] - a[m] || b.pageloads - a.pageloads);
-  return rankBars(s.slice(0, SHOWN).map((r) => ({ name: r.name, n: r[m], note: count(r[m]) + (rounded(r) ? ' (' + rounded(r) + ')' : '') })))
-    + (all.length ? fold(s.length > SHOWN ? 'All ' + all.length + ' ' + unit : 'As a table', table(all.map((r) => ({ name: r.name, pageloads: r.pageloads, visits: r.visits, note: rounded(r) })),
-      [{ key: 'name', label }, ...RUM_COLS, { key: 'note', label: 'Rounded' }])) : '');
+  return rankBars(s.slice(0, SHOWN).map((r) => ({ name: r.name, small: r.small, n: r[m], note: count(r[m]) + (rounded(r) ? ' (' + rounded(r) + ')' : '') })))
+    + (all.length ? fold(s.length > SHOWN ? 'All ' + all.length + ' ' + unit : 'As a table', table(all.map((r) => ({ name: nameCell(r), pageloads: r.pageloads, visits: r.visits, note: rounded(r) })),
+      [{ key: 'name', label, raw: true }, ...RUM_COLS, { key: 'note', label: 'Rounded' }])) : '');
 }
+
+const TOP = (w) => '<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
+    + '<title>Visitors — Reactor Dynamics</title></head><body>' + RELOAD_JS + nav('analytics', w) + '<div class="vp"><h1>Visitors</h1>';
 
 // ---------------------------------------------------------------- the page
 export async function analyticsPage(env, url) {
@@ -177,9 +181,16 @@ export async function analyticsPage(env, url) {
   const srP = store(() => storeRange(db));
   /* "All" is stopped at the retention floor: the nightly delete runs just after midnight, so for a moment the oldest
    * day can sit one past the widest span the store reads. */
-  const early = url.searchParams.get('days') === 'all' ? await srP : {};
+  const picked = !!url.searchParams.get('from'), early = wantsAll(url) || picked ? await srP : {};
   const floor = back(today, RETAIN_DAYS - 1);
   const w = readRange(url, today, early.v && (early.v.first < floor ? floor : early.v.first));
+  /* PICKED DATES THAT REACH PAST THE STORE: a start before its first day moves to that day and says so; a range that ends
+   * before it has nothing to show. The menu keeps the dates as picked. */
+  const store0 = picked && early.v && early.v.first, asked = w.from;
+  if (store0 && w.key === '' && w.to < store0) {
+    return html(TOP(w) + rangeBar('analytics', w, today) + '<div class="box"><p>There is nothing to show for these dates. The site’s own count begins ' + esc(shortDate(store0, today)) + '.</p></div></div></body></html>');
+  }
+  if (store0 && w.key === '' && w.from < store0) w.from = store0;
   const { from, to } = w, includesToday = to === today, closedTo = includesToday ? prevDay(today) : to;
   const closed = (fn, none) => store(async () => (from <= closedTo ? fn() : none));
 
@@ -230,7 +241,7 @@ export async function analyticsPage(env, url) {
     return { day, partial: false, missing: !!c.missing, pageloads: c.pageloads, visits: c.visits, coarse: !!(c.coarse || d.coarse),
       si: Math.max(c.si || 1, d.si || 1), deepLink: c.missing || d.missing ? null : d.deepLink };
   });
-  const siteDays = rows.map((r) => ({ day: r.day, partial: r.partial, rel: (marks.v && marks.v.get(r.day)) || null,
+  const siteDays = rows.map((r) => ({ day: r.day, partial: r.partial, rough: r.missing ? '' : rounded(r), rel: (marks.v && marks.v.get(r.day)) || null,
     v: r.missing ? [null, null] : [r.visits, r.pageloads] }));
   const gone = rows.filter((r) => r.missing && !r.partial).map((r) => shortDate(r.day, today));
 
@@ -240,7 +251,7 @@ export async function analyticsPage(env, url) {
     if (!cmpRows.length) return 'Today only: nothing to compare yet';
     if (before.err) return 'The days before could not be read';
     const d = periodDelta(sum(cmpRows, m), before.v, cmpRows, { storeFirst: sr.v && sr.v.first, metric: m });
-    if (!d.ok) return '<span title="' + esc(d.reason) + '">No earlier period</span>';
+    if (!d.ok) return 'Not compared: ' + esc(d.short);
     return d.direction === 'flat' ? 'Same as the ' + cmpRows.length + ' days before'
       : '<b>' + (d.direction === 'up' ? '▲ up ' : '▼ down ') + Math.abs(d.pct) + '%</b> from the ' + cmpRows.length + ' days before';
   };
@@ -256,8 +267,10 @@ export async function analyticsPage(env, url) {
     : (b.err ? '<p class="warn">Today is missing here: <span class="mono">' + esc(b.err) + '</span></p>' : '') + draw(merge(a.v, b.v, keyOf)));
   const named = (rs, fn) => rs.map((r) => ({ ...r, name: fn(r) }));
   const box = (title, body) => '<div class="box"><h2>' + title + '</h2>' + body + '</div>';
-  const simple = (title, r, m, label, unit, fn) => box(title, halves(title, r, (x) => x.key, (rs) => ranked(named(rs, fn || ((x) => String(x.key || 'Unknown'))), m, label, unit)));
+  const simple = (title, r, m, label, unit, fn) => box(title, halves(title, r, (x) => x.key, (rs) => ranked(fn === pageName ? paged(rs, 'key') : named(rs, (x) => (fn || spelled)(x.key)), m, label, unit)));
   const host = (r) => (r.host || 'No referrer').replace(/^www\./, '');
+
+  const paged = (rs, k) => rs.map((r) => ({ ...r, ...pageName(r[k]) }));
 
   const refBox = box('Referrers', halves('Referrers', refs, (r) => r.host, (rs) => {
     const ext = rs.filter((r) => r.kind !== 'internal'), inside = rs.filter((r) => r.kind === 'internal'), direct = ext.filter((r) => r.kind === 'direct');
@@ -270,8 +283,8 @@ export async function analyticsPage(env, url) {
     const total = sum(rs, 'visits'), d = rs.filter(isDeep), n = sum(d, 'visits');
     return '<p><b>' + count(n) + ' of ' + count(total) + ' visits</b>' + (total ? ' (' + Math.round((1000 * n) / total) / 10 + '%)' : '') + ' opened a page other than the home page with no referrer.</p>'
       + '<p class="sub">Usually a bookmark. This is not a count of returning people.</p>'
-      + (d.length ? fold('Which pages', table(d.sort((a, b) => b.visits - a.visits).map((r) => ({ name: r.path, visits: r.visits, note: rounded(r) })),
-        [{ key: 'name', label: 'Page' }, RUM_COLS[1], { key: 'note', label: 'Rounded' }])
+      + (d.length ? fold('Which pages', table(paged(d.sort((a, b) => b.visits - a.visits), 'path').map((r) => ({ name: nameCell(r), visits: r.visits, note: rounded(r) })),
+        [{ key: 'name', label: 'Page', raw: true }, RUM_COLS[1], { key: 'note', label: 'Rounded' }])
         + '<p class="sub">Someone who comes back through the home page is not in it, and a first visit from a link a friend sent is.</p>') : '');
   }));
   const botBox = box('Bots', halves('Bots', botRows, (r) => r.key, (rs) => table(rs.map((r) => ({ who: Number(r.key) === 1 ? 'Bot' : 'Human', pageloads: r.pageloads, visits: r.visits, note: rounded(r) })),
@@ -294,11 +307,11 @@ export async function analyticsPage(env, url) {
 
   const how = fold('How these are counted', '<p class="sub">A visit is the first page someone lands on. A page view is any page they open. Days are <b>Eastern</b>, midnight to midnight. '
     + 'Finished days come from the site’s own nightly count; today comes live from Cloudflare and is unfinished. Some browsers block the counter, so the real numbers are higher. '
-    + 'A ± sign means Cloudflare had already rounded that count. Bots are left out, except in the Bots box.</p>');
+    + 'A ± sign means Cloudflare had already rounded that count. Bots are left out, except in the Bots box at the end.</p>');
   const warn = (b) => (b ? '<p class="warn">⚠ ' + b + '</p>' : '');
-  return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
-    + '<title>Visitors — Reactor Dynamics</title></head><body>' + RELOAD_JS + nav('analytics', w) + '<div class="vp"><h1>Visitors</h1>'
+  return html(TOP(w)
     + '<p class="sub">' + esc(shortDate(from, today)) + ' to ' + esc(shortDate(to, today)) + (includesToday ? ', today included' : '') + '.</p>' + rangeBar('analytics', w, today)
+    + (asked < from ? '<p class="sub">You picked ' + esc(shortDate(asked, today)) + '. The site’s own count begins ' + esc(shortDate(from, today)) + ', so this page starts there.</p>' : '')
     + warn(siteFail || !gone.length ? '' : 'No data for ' + gone.length + ' of ' + rows.length + ' days, so these totals are short. '
       + (sr.v && from < sr.v.first ? 'The site’s own count begins ' + esc(shortDate(sr.v.first, today)) + '. ' : '') + '<a href="?view=health">Health</a>')
     + warn(hours.err ? 'Today could not be read, so the website numbers end yesterday. <span class="mono">' + esc(hours.err) + '</span>' : '')
@@ -310,15 +323,15 @@ export async function analyticsPage(env, url) {
       + '<p class="sub">' + (includesToday ? 'Today is unfinished (hollow point). ' : '') + 'A break in a line is a day without data, not a zero.</p>'
       + (marks.err ? failed('New versions', marks) : ''))
     + box('New and returning visits over time', (ret.err ? failed('New and returning visits', ret)
-      : trend(retRows, ['New', 'Returning'], { dayText: dayWords, label: 'New and returning simulator visits per day' })
+      : trend(retRows, ['New', 'Returning'], { dayText: dayWords, label: 'New and returning simulator visits per day', empty: 'Nothing was recorded in these dates.' })
         + (ret.v.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : ''))
       + '<p class="sub">Simulator visits. A returning visitor on another browser counts as new, so Returning is a low count.</p>'
       + fold('How long they were away', retText.err ? failed('Returning visits', retText) : retText.v)
       + botNote(bots.v || { err: bots.err }, esc))
-    + '<div class="vg">' + simple('Countries', country, 'visits', 'Country', 'countries', (r) => countryName(r.key)) + refBox
-    + simple('Pages', path, 'pageloads', 'Page', 'pages') + simple('Devices', device, 'visits', 'Device', 'devices')
+    + '<div class="vg">' + simple('Countries', country, 'visits', 'Country', 'countries', countryName) + refBox
+    + simple('Pages', path, 'pageloads', 'Page', 'pages', pageName) + simple('Devices', device, 'visits', 'Device', 'devices')
     + simple('Browsers', browser, 'visits', 'Browser', 'browsers') + simple('Operating systems', os, 'visits', 'System', 'systems') + deepBox
-    + simple('How the page was opened', reach, 'pageloads', 'Way', 'ways') + botBox + '</div>'
-    + box('Every row', crossTable)
+    + '</div>' + box('Every row', crossTable)
+    + fold('Bots, and how the page was opened', '<div class="vg">' + botBox + simple('How the page was opened', reach, 'pageloads', 'Way', 'ways') + '</div>')
     + '</div>' + CHART_JS + '</body></html>');
 }

@@ -36,7 +36,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   One range (7, 30, 90 days, all, or two dates) is picked once and follows the menu to every page; `worker/src/range.js`.
   Visitors opens on 30 days with visits, page views, and new against returning over time, five bars per list and the rest folded,
   in under 3 s (it took 9 to 21 s). A new Health page says whether data is arriving, which days are missing and how fast the pages are.
-  Ratings, form use and reports per day are on Feedback. The old bar and line charts and `windowBar` are deleted.
+  Ratings, form use and reports per day are on Feedback, which still opens when the report store does not answer.
+  "What got worse" compares with all earlier versions together, by exact tests, so that a page with nothing wrong rarely warns.
+  Pages, browsers and systems have plain names; a rounded day is marked on the chart; a refused comparison says why. The old bar and line charts and `windowBar` are deleted.
 
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 

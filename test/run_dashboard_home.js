@@ -28,9 +28,23 @@ var INJECTIONS = {
   'release-unmarked': ['daily.js', 'rel: rel ? rel.get(day)', 'rel: false ? rel.get(day)'],
   'chart-error-silent': ['home.js', "].filter((x) => x[0].err).map((x) => failed(", "].filter((x) => false).map((x) => failed("],
   'small-sample-judged': ['walkthroughs.js', 'export const MIN_STARTS = 8;', 'export const MIN_STARTS = 1;'],
-  'fall-unflagged': ['walkthroughs.js', "found.push({ kind: 'finish' })", 'void 0'],
-  'slow-unflagged': ['walkthroughs.js', "found.push({ kind: 'slow'", "[].push({ kind: 'slow'"],
-  'moved-steps-compared': ['walkthroughs.js', 'if (was.steps === cur.steps) {', 'if (true) {'],
+  'fall-unflagged': ['walkthroughs.js', 'f.hit.concat(t.hit)', 't.hit'],
+  'slow-unflagged': ['walkthroughs.js', 'f.hit.concat(t.hit)', 'f.hit'],
+  'moved-steps-compared': ['walkthroughs.js', 'by.get(r).steps === cur.steps)', 'true)'],
+  'newest-by-date': ['walkthroughs.js', 'return i >= 0 ? (a[i] < b[i] ? 1 : -1) : x < y ? 1 : -1;', 'return x < y ? 1 : -1;'],
+  'alpha-needed': ['walkthroughs.js', "const rel = order.find((r) => short(r) === short(url.searchParams.get('v') || '')) || order[0];", "const rel = order.find((r) => r === 'Alpha ' + url.searchParams.get('v')) || order[0];"],
+  'dates-needed': ['walkthroughs.js', 'if (runsR.err) return fail(runsR.err);', 'if (runsR.err || relR.err) return fail(runsR.err || relR.err);'],
+  'dates-silent': ['walkthroughs.js', "(relR.err ? '<p", "(false ? '<p"],
+  'sure-unsaid': ['walkthroughs.js', 'fewer than 1 page in 10 would show any warning here', ''],
+  'list-sinks-page': ['dashboard.js', 'const listP = attempt(async () => {', 'const listP = (async (f) => ({ v: await f() }))(async () => {'],
+  'list-failure-silent': ['dashboard.js', "(list.err ? failed('The reports', list) : ", "(false ? '' : "],
+  'report-no-limit': ['dashboard.js', 'const got = await attempt(() => fetchBundle(env, key));', 'const got = { v: await fetchBundle(env, key) };'],
+  'expired-is-zero': ['dashboard.js', 'day < oldest ? null : ', ''],
+  'expired-unsaid': ['dashboard.js', "empty: 'Nothing to show for these dates.", "none: 'Nothing to show for these dates."],
+  'long-word-widens': ['render.js', 'pre-wrap; overflow-wrap:anywhere;', 'pre-wrap;'],
+  'card-min-320': ['render.js', 'minmax(min(100%,320px),1fr)', 'minmax(320px,1fr)'],
+  'empty-chart-drawn': ['home.js', "empty: site.err || play.err ? '' : 'Nothing was recorded in these dates.'", "empty: ''"],
+  'days-400-is-30': ['range.js', "if (raw === 'all' || n > KEPT_DAYS) return", "if (raw === 'all') return"],
   'dip-is-loss': ['walkthroughs.js', 'most = Math.max(most, o.at.has(i) ? o.at.get(i).n : 0);', 'most = o.at.has(i) ? o.at.get(i).n : 0;'],
   'worse-not-on-overview': ['home.js', "!w30.items ? ''", "true ? ''"],
   'parts-dropped': ['walkthroughs.js', 'parts.forEach((r) => {', '[].forEach((r) => {'],
@@ -41,7 +55,7 @@ var INJECTIONS = {
   'url-range-dropped': ['render.js', "p ? val('days')", "p ? ''"],
   'forged-range': ['render.js', "/^[\\w-]{1,10}$/.test(p.get(k) || '')", "p.get(k)"],
   'reversed-unsaid': ['range.js', "(r.error ? '<p", "(false ? '<p"],
-  'reports-chart-gone': ['dashboard.js', "Reports per day: ' + inRange", "Reports per day: ' + 0"],
+  'reports-chart-gone': ['dashboard.js', "': ' + inRange + ' in this range", "': ' + 0 + ' in this range"],
   'ratings-gone': ['dashboard.js', "failed('Ratings and form use', use) : use.v", "failed('Ratings and form use', use) : ''"],
   'health-unlinked': ['home.js', '<a href="?view=health">Health</a></p>', '</p>'],
   'no-auth': ['dashboard.js', "if (!session) return loginPage(", "if (!session && url.searchParams.get('view')) return loginPage("],
@@ -85,8 +99,8 @@ var INJECTIONS = {
   'double13-unguarded': ['returning.js', '!Number(any[0] && any[0].n) ? []', 'false ? []'],
   'wording-unsaid': ['home.js', 'Wording from the newest version.', ''],
   'no-unit': ['home.js', "' <small>' + unit", "' <small>' + ''"],
-  'xx-raw': ['home.js', "if (code === 'XX') return 'Unknown';", ''],
-  't1-raw': ['home.js', "if (code === 'T1') return 'Tor';", ''],
+  'xx-raw': ['names.js', "if (code === 'XX') return 'Unknown';", ''],
+  't1-raw': ['names.js', "if (code === 'T1') return 'Tor';", ''],
   'today-feedback-lost': ['home.js', 'bundlesInWindow(env, w.from, today)', 'bundlesInWindow(env, w.from, w.to)'],
 };
 if (process.argv.indexOf('--list-injections') !== -1) { console.log(Object.keys(INJECTIONS).join('\n')); process.exit(0); }
@@ -309,10 +323,24 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   var odd = {}; odd[bundleKey(at('2026-12-22'), 'a"><u>&b=4')] = JSON.stringify({ note: 'odd key' });
   ck('a report key is encoded in its link', !/"><u>/.test((await get('', mk({ BUNDLES: withText(bucket(odd), odd) }))).text));
   var list = await get('?view=reports');
-  ck('the reports list moved whole to its own address', /<b>5<\/b> reports in all, newest first/.test(list.text) && /<a class="on" href="\?view=reports">Feedback<\/a>/.test(list.text));
+  ck('the reports list moved whole to its own address', /<b>5<\/b> reports in the last 90 days, newest first\. Older ones are deleted/.test(list.text) && /<a class="on" href="\?view=reports">Feedback<\/a>/.test(list.text));
   ck('the Feedback page counts reports per day in its range and leads with the list', /Reports per day: 5 in this range/.test(list.text) && list.text.indexOf('class="cards"') < list.text.indexOf('id="ratings"') && /class="tc wide"/.test(list.text));
   ck('...and carries the ratings and the form’s use', /Was this clear\?/.test(list.text) && /The feedback form/.test(list.text));
   ck('the arrival line leads to Health, which has its own menu entry', /class="alive[^]{0,400}?href="\?view=health">Health<\/a><\/p>/.test(h) && /<a class="" href="\?view=health[^"]*">Health<\/a>/.test(list.text));
+
+  var off = mk({ BUNDLES: { list: async function () { throw new Error('bucket <b>down'); }, get: async function () { return null; } } });
+  var lf = await get('?view=reports', off).catch(function (e) { return { text: 'THREW ' + e.message }; });
+  ck('the bucket down: said, and the ratings and the form still show', /The reports could not be read\. This is not a zero/.test(lf.text) && /bucket &lt;b&gt;down/.test(lf.text) && /Was this clear\?/.test(lf.text) && !/0<\/b> reports|: 0 in this range/.test(lf.text), tag(lf.text).slice(0, 300));
+  var stuck = withText(bucket(store), store), g0 = stuck.get, slowKey = Object.keys(store).sort().pop();
+  stuck.get = function (k) { return k === slowKey ? new Promise(function () {}) : g0(k); };
+  globalThis.setTimeout = laterFast;
+  var sl = await Promise.race([get('?view=reports', mk({ BUNDLES: stuck })), new Promise(function (k) { laterReal(function () { k({ text: 'STILL BLANK' }); }, 1500); })]);
+  globalThis.setTimeout = laterReal;
+  ck('one report that never answers costs its own card', /This report could not be read: It took too long/.test(sl.text) && /Loved the Three Mile Island one/.test(sl.text), tag(sl.text).slice(0, 200));
+  var gone = (await get('?view=reports&from=2026-09-20&to=2026-10-01')).text, past = tag((await get('?view=reports&from=2026-08-01&to=2026-08-10')).text);
+  ck('days past the 90 kept are gaps, not zeros', /Reports no longer kept/.test(gone) && /Reports 0/.test(gone) && /class="gap"/.test(gone) && /days before Sep 25 are blank, not zero/.test(gone));
+  ck('a range wholly before them has nothing to show', /Nothing to show for these dates\. Reports are kept for 90 days/.test(past) && !/no longer kept/.test(past));
+  ck('a 400-letter word cannot widen the page', /\.card-note \{[^}]*overflow-wrap:anywhere/.test(list.text) && /minmax\(min\(100%,320px\),1fr\)/.test(list.text));
 
   console.log('\nFailures are said, never shown as zero');
   SQL_FAIL = /'walkthrough_start', 'guided_start', 'mission_start'/;
@@ -420,15 +448,18 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   var line = /<path d="([^"]*)"[^>]*data-series="1"/.exec(c7)[1];
   ck('the line breaks at the gap', (line.match(/M/g) || []).length === 2, line);
   ck('new and returning by day', /New 0, Returning 1/.test(reads(c7, 1)[2]) && /New 2, Returning 0/.test(reads(c7, 1)[5]), reads(c7, 1)[2]);
+  ck('a range before anything was recorded says so instead of drawing an empty chart', (tag((await get('?from=2026-01-01&to=2026-01-20', env7)).text).match(/Nothing was recorded in these dates/g) || []).length === 2);
+  var c400 = (await get('?days=400', env7)).text;
+  ck('days=400 opens as All, not as 30 days', reads(c400, 0).length === 90 && /class="pbtn on" aria-current="true" href="\/dashboard\?days=all"/.test(c400));
   SQL_FAIL = /GROUP BY s, h/;
   var cf = (await get('?days=7', env7)).text; SQL_FAIL = null;
   ck('a failed chart read says so, and the rest of the page stands', /Simulator visits could not be read\. This is not a zero/.test(cf) && /Opened the simulator could not be read/.test(reads(cf, 0)[2]) && /Top countries/.test(cf));
 
   console.log('\nWalkthroughs: what got worse');
-  RELEASES = [['Alpha 2.0.10', '2026-12-20'], ['Alpha 2.0.9', '2026-12-10']].map(function (r) { return { release: r[0], first_seen: r[1] + ' 00:00:00' }; });
+  RELEASES = [['Alpha 2.0.10', '2026-12-10'], ['Alpha 2.0.9', '2026-12-20']].map(function (r) { return { release: r[0], first_seen: r[1] + ' 00:00:00' }; });
   var put = function (id, rel, started, finished, steps) {
     WT.start.push({ rel: rel, id: id, n: started, steps: steps.length }); WT.end.push({ rel: rel, id: id + ':complete', n: finished });
-    steps.forEach(function (s, i) { WT.step.push({ rel: rel, id: id, step: i, n: s[0], med: s[1] }); });
+    steps.forEach(function (s, i) { for (var j = 0; j < s[0]; j++) WT.step.push({ rel: rel, id: id, step: i, s: 'w' + j, sec: s[1] * (1 + (j - Math.floor((s[0] - 1) / 2)) / 100) }); });
   };
   var N = 'Alpha 2.0.10', O = 'Alpha 2.0.9';
   put('pwr_raise_power', O, 40, 30, [[40, 20], [32, 180], [30, 30]]); put('pwr_raise_power', N, 40, 9, [[40, 20], [10, 840], [9, 30]]);
@@ -436,20 +467,29 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   put('pwr_heatup', O, 30, 20, [[30, 10], [25, 10]]); put('pwr_heatup', N, 30, 20, [[30, 400], [12, 10], [25, 10]]);
   [['guided_start', 'three_mile_island', 4], ['guided_complete', 'three_mile_island', 1], ['mission_start', 'opener_pwr2_hfp', 2], ['mission_complete', 'opener_pwr2_hfp', 1], ['mission_start', 'campaign_x', 9]]
     .forEach(function (r) { WT.part.push({ ev: r[0], rel: 'Alpha 2.0.10', id: r[1], n: r[2] }); });
-  WT.start.push({ rel: 'Alpha 2.0.10', id: 'pwr_cooldown', n: 3, steps: 4 }); WT.step.push({ rel: 'Alpha 2.0.10', id: 'pwr_cooldown', step: 0, n: 2, med: 9 });
+  WT.start.push({ rel: 'Alpha 2.0.10', id: 'pwr_cooldown', n: 3, steps: 4 }); ['a', 'b'].forEach(function (v) { WT.step.push({ rel: 'Alpha 2.0.10', id: 'pwr_cooldown', step: 0, s: v, sec: 9 }); });
   var ov = tag((await get('')).text), wp = (await get('?view=walkthroughs')).text, wx = tag(wp), worse = wx.slice(wx.indexOf('What got worse'), wx.indexOf('What counts as worse'));
   save('walkthroughs', wp);
-  ck('the newest version is found by date, not by name', /What got worse in 2\.0\.10/.test(wx));
-  ck('a fall in finishing is flagged with both counts', /Raise power : fewer people finish it\. 23 % \(9 of 40\) in 2\.0\.10, 75 % \(30 of 40\) in 2\.0\.9/.test(worse), worse);
-  ck('it names the step they stopped at and its time then and now', /stopped at step 2 \(30 of the 40 who reached it\)\. Those who got past it needed 14m 0s \(10 visits\), against 3m 0s \(32 visits\)/.test(worse), worse);
-  ck('a much slower step is flagged by itself', /step 2 takes much longer\. The middle visit needed 14m/.test(worse), worse);
-  ck('a small sample is named, not judged', !/Shut down :/.test(worse) && /Fewer than 8 starts in 2\.0\.10, so not judged: Shut down/.test(worse), worse);
+  ck('the newest version is found by number: 2.0.10 after 2.0.9, whichever was seen first', /What got worse in 2\.0\.10/.test(wx));
+  ck('a fall in finishing is flagged with both counts', /Raise power : Fewer people finish it\. 23 % \(9 of 40\) in 2\.0\.10, 75 % \(30 of 40\) in 2\.0\.9/.test(worse), worse);
+  ck('it names the step they stopped at and its time then and now', /stopped at step 2 \(30 of the 40 who reached it\)\. Those who got past it needed 14m 0s \(10 visits\), against 3m 0s \(32 visits\) before/.test(worse), worse);
+  ck('a much slower step is flagged by itself', /Step 2 takes much longer\. The middle visit needed 14m/.test(worse), worse);
+  ck('a small sample is named, not judged', !/Shut down :/.test(worse) && /Too few visits in 2\.0\.10 to judge how many finish: Shut down/.test(worse), worse);
   ck('steps are not compared when their number changed', !/Heat up the plant :/.test(worse), worse);
   var hu = wx.slice(wx.indexOf('Step by step', wx.indexOf('Heat up the plant Finished')));
   ck('a dip that comes back is not a loss', /^.*?Biggest loss: step 2, where 5 stopped/.test(hu), hu.slice(0, 260));
+  ck('...and it says how sure it is', /fewer than 1 page in 10 would show any warning here/.test(worse));
+  ck('an older version opens with or without "Alpha" in the address', (await Promise.all(['2.0.9', 'Alpha%202.0.9'].map(function (v) { return get('?view=walkthroughs&v=' + v); }))).every(function (r) { return /Step by step in 2\.0\.9/.test(r.text) && !/Step by step in 2\.0\.10/.test(r.text); }));
+  var bare = function (l) { l.forEach(function (r) { r.rel = r.rel.replace('Alpha ', ''); }); }, keep = JSON.stringify(WT);
+  [WT.start, WT.end, WT.step, WT.part].forEach(bare);
+  var na = tag((await get('?view=walkthroughs&v=2.0.9')).text); WT = JSON.parse(keep);
+  ck('...and still once the name drops "Alpha"', /What got worse in 2\.0\.10/.test(na) && /Step by step in 2\.0\.9/.test(na));
+  SQL_FAIL = /first_seen/;
+  var wd = tag((await get('?view=walkthroughs')).text), od = tag((await get('')).text); SQL_FAIL = null;
+  ck('the release dates failing costs one line, on both pages', /When 2\.0\.10 came out could not be read/.test(wd) && /Raise power : Fewer people/.test(wd) && /Raise power : Fewer people/.test(od), wd.slice(200, 500));
   SQL_FAIL = /walkthrough_step/;
   var wf = (await get('?view=walkthroughs')).text; SQL_FAIL = null;
-  ck('the Overview flags what got worse, in short, and links the page', /What got worse in 2\.0\.10/.test(ov) && /fewer people finish it/.test(ov) && !/The most stopped at/.test(ov));
+  ck('the Overview flags what got worse, in short, and links the page', /What got worse in 2\.0\.10/.test(ov) && /Fewer people finish it/.test(ov) && !/The most stopped at/.test(ov));
   ck('scenarios and lessons: finish rate by version', /Three Mile Island Finished, by version 2\.0\.10 25 % \(1 of 4\)/.test(wx) && /First lesson Finished, by version 2\.0\.10 50 % \(1 of 2\)/.test(wx), wx.slice(-700));
   ck('a campaign mission is not a lesson', !/campaign_x/.test(wx));
   ck('fewer than 5 starts folds the step list', /<details class="fold"><summary>Step by step in 2\.0\.10 \(3 starts\)/.test(wp));

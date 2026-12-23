@@ -33,7 +33,7 @@ import { GUIDED_STARTS } from './usage.js';
 import { WALKTHROUGHS, LESSONS, walkthroughName, countryName } from './names.js';
 import { WALKTHROUGH_STEPS } from './walkthrough_steps.js';
 import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
-import { readRange, rangeBar, attempt, failed, back } from './range.js';
+import { readRange, rangeBar, wantsAll, attempt, failed, back } from './range.js';
 import { readRuns, worseNow } from './walkthroughs.js';
 import { readPlayDays, readReturnDays, readSiteDays, visitDays, returnDays } from './daily.js';
 import { fetchReleaseMarkers, markersByDay } from './analytics.js';
@@ -284,7 +284,8 @@ function visitChart(range, today, site, play, rel) {
     + 'Played means the visit pressed a control or started a walkthrough, scenario or lesson. A visit that runs past midnight counts on both days. '
     + 'Simulator data is kept for three months. Bots and test builds are left out.</p>');
   return '<div class="box"><h2>Visits over time</h2>' + rangeBar('', range, today) + lost
-    + trend(days, ['Website visits', 'Opened the simulator', 'Played'], { dayText: plainDay, gapText, label: 'Visits per day', beside: how })
+    + trend(days, ['Website visits', 'Opened the simulator', 'Played'], { dayText: plainDay, gapText, label: 'Visits per day', beside: how,
+      empty: site.err || play.err ? '' : 'Nothing was recorded in these dates.' })
     + '<p class="sub">' + (range.to === today ? 'Today is unfinished (hollow point). ' : '') + 'A break in a line is a day without data, not a zero.</p>'
     + (play.v && play.v.capped ? '<p class="warn">Too many rows to read; the simulator lines are short.</p>' : '')
     + '</div>';
@@ -292,7 +293,7 @@ function visitChart(range, today, site, play, rel) {
 
 function returnChart(range, today, ret) {
   return '<div class="box" style="margin-top:10px"><h2>New and returning visits over time</h2>' + (ret.err ? failed('New and returning visits', ret)
-    : trend(returnDays(range.from, range.to, today, ret.v), ['New', 'Returning'], { dayText: plainDay, label: 'New and returning visits per day' })
+    : trend(returnDays(range.from, range.to, today, ret.v), ['New', 'Returning'], { dayText: plainDay, label: 'New and returning visits per day', empty: 'Nothing was recorded in these dates.' })
       + '<p class="sub">A returning visitor on another browser counts as new, so Returning is a low count.</p>'
       + (ret.v.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : '')) + '</div>';
 }
@@ -305,7 +306,7 @@ export async function homePage(env, fetchBundle, url) {
   const live = !!t, noToken = { err: 'no CF_ANALYTICS_TOKEN secret is set' };
   const ask = (fn) => (live ? attempt(fn) : Promise.resolve(noToken));
   const sinceSql = `timestamp >= toDateTime('${new Date(etDayStartMs(p.from)).toISOString().slice(0, 19).replace('T', ' ')}')`;
-  const store = url && url.searchParams.get('days') === 'all' ? await attempt(() => storeRange(env.STATS)) : {};
+  const store = wantsAll(url) ? await attempt(() => storeRange(env.STATS)) : {};
   const range = readRange(url, today, store.v && store.v.first);
   const botFrom = [range.from, p.from, back(today, 29)].sort()[0];
   const botRead = await ask(() => botFilter(t, botFrom === p.from ? sinceSql
@@ -362,8 +363,8 @@ export async function homePage(env, fetchBundle, url) {
 
   const block = (title, r, what, draw) => '<div class="box"><h2>' + title + '</h2>' + (r.err ? failed(what, r) : draw(r.v)) + '</div>';
   /* The Walkthroughs page's own flag, on its own default range; silent when there is nothing to say. */
-  const w30 = runs.v && marks.v ? worseNow(runs.v, marks.v) : { items: '' };
-  const worse = runs.err || marks.err ? failed('What got worse in the newest version', runs.err ? runs : marks)
+  const w30 = runs.v ? worseNow(runs.v) : { items: '' };
+  const worse = runs.err ? failed('What got worse in the newest version', runs)
     : !w30.items ? '' : '<div class="box bad"><h2>What got worse in ' + w30.version + '</h2>' + w30.items + '<p><a href="?view=walkthroughs&amp;days=30">Which step, and every version</a></p></div>';
   const opened = ret.v ? ret.v.total : 0;
   const playedNote = (ret.v ? visits(opened) + ' opened the simulator. ' : '') + (now.err ? '' : count(now.v) + ' played so far today.');

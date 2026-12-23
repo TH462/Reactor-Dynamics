@@ -8,6 +8,9 @@ export const RANGES = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['
 export const KEPT_DAYS = 90;      // how long Analytics Engine keeps the simulator's rows
 export const back = (day, n) => { let d = day; for (let i = 0; i < n; i++) d = prevDay(d); return d; };
 
+/* More days than the simulator keeps are asked for: the oldest recorded day has to be read first. ?days=400 opens as All. */
+export const wantsAll = (url) => { const d = url ? url.searchParams.get('days') : null; return d === 'all' || Number(d) > KEPT_DAYS; };
+
 /* first: the oldest day "All" can reach on this page (the daily store reaches further back than the simulator's rows). */
 export function readRange(url, today, first) {
   const q = (k) => (url ? url.searchParams.get(k) : null);
@@ -22,8 +25,8 @@ export function readRange(url, today, first) {
     return { ...readRange(null, today, first), error };
   }
   const raw = q('days') || '30', n = Math.floor(Number(raw));
-  if (raw === 'all') return { key: 'all', from: all, to: today, label: 'all days kept', qs: '&amp;days=all' };
-  const days = n >= 1 && n <= 90 ? n : 30;
+  if (raw === 'all' || n > KEPT_DAYS) return { key: 'all', from: all, to: today, label: 'all days kept', qs: '&amp;days=all' };
+  const days = n >= 1 ? n : 30;
   return { key: String(days), from: back(today, days - 1), to: today, label: 'the last ' + days + ' days', qs: '&amp;days=' + days };
 }
 

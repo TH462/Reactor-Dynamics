@@ -47,7 +47,9 @@ var INJECTIONS = {
   'tile-says-players': ['returning.js', '<div class="k">Returning sessions</div>', '<div class="k">Returning players</div>'],
   'nav-no-wrap': ['render.js', 'nav { display:flex; flex-wrap:wrap;', 'nav { display:flex; flex-wrap:nowrap;'],
   'fb-close-counts-sent': ['feedback.js', "(k) => k === 'false'", '(k) => true'],
-  'fb-accepted-any': ['feedback.js', '(k) => /:true$/.test(k)', '(k) => true'],
+  'fb-accepted-any': ['feedback.js', "AND blob5 LIKE '%:${ok}' ", ''],
+  'fb-accepted-added-up': ['feedback.js', "sentBy('true'), sentBy('false')]);", "3, sentBy('false')]);"],
+  'fb-rating-by-id': ['feedback.js', "nameOf((o.kind === 'guided' ? 'scenario:' : o.kind === 'walkthrough' ? '' : 'lesson:') + o.id)", 'o.id'],
   'fb-bundle-upper-inclusive': ['feedback.js', 'ms >= lo && ms < hi', 'ms >= lo && ms <= hi'],
   'fb-bundle-no-cursor': ['feedback.js', 'cursor = listed.truncated ? listed.cursor : undefined;', 'cursor = undefined;'],
   'fb-bundle-oldest-1000': ['feedback.js', "prefix: 'bundles/' + day + '/'", "prefix: 'bundles/'"],
@@ -121,6 +123,10 @@ function fakeSql(token, q) {
     var fx = rowsForFb(s);
     return Promise.resolve(s.indexOf('blob5 AS k') !== -1 ? fx.byKey : fx.byEv);
   }
+  if (s.indexOf("blob1 = 'feedback_send'") !== -1) {     // visits, each once, by how the send went
+    var how = /blob5 LIKE '%:(true|false)'/.exec(s), sent = rowsForFb(s).sent || {};
+    return Promise.resolve([{ n: how ? sent[how[1]] || 0 : 3 }]);
+  }
   if (s.indexOf("blob1 = 'session_start'") !== -1) {
     // Honour the filters the query actually carries, so dropping one lets the fixture's bad rows in.
     var out = rowsFor(s).filter(function (r) {
@@ -138,6 +144,7 @@ function fakeSql(token, q) {
 }
 globalThis.__RD_FAKE_SQL = fakeSql;
 var FAKE_CFAPI = 'export const DATASET = "reactor_dynamics_usage";\nexport const sql = globalThis.__RD_FAKE_SQL;\n'
+  + 'export const COLUMNS_SINCE = "0"; export const COLUMNS_SINCE_TS = "0";\n'
   + 'export const gql = () => { throw new Error("no gql"); };\nexport const ACCOUNT = "a"; export const SITE_TAG = "t";\n';
 
 function rets(prefix, days) { return days.map(function (d, i) { return { s: prefix + 'r' + i, r: 1, d: d }; }); }
@@ -229,8 +236,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
       // 3 up 1 down, a guided start 0 up 2 down, and the same id under the other kind kept apart.
       { ev: 'feedback_nudge', k: 'shown', n: 10 }, { ev: 'feedback_nudge', k: 'clicked', n: 2 },
       { ev: 'feedback_nudge', k: 'timeout', n: 5 }, { ev: 'feedback_nudge', k: 'x', n: 1 }, { ev: 'feedback_nudge', k: 'outside', n: 2 },
-      { ev: 'rating', k: 'pwr_startup_1:walkthrough:up', n: 3 }, { ev: 'rating', k: 'pwr_startup_1:walkthrough:down', n: 1 },
-      { ev: 'rating', k: 'steam_break_inside:guided:down', n: 2 }, { ev: 'rating', k: 'pwr_startup_1:guided:up', n: 1 },
+      { ev: 'rating', k: 'pwr_startup:walkthrough:up', n: 3 }, { ev: 'rating', k: 'pwr_startup:walkthrough:down', n: 1 },
+      { ev: 'rating', k: 'steam_break_inside:guided:down', n: 2 }, { ev: 'rating', k: 'pwr_startup:guided:up', n: 1 },
       { ev: 'rating', k: 'opener_pwr2_hfp:lesson:up', n: 1 }, { ev: 'rating', k: 'opener_pwr2_hfp:lesson:down', n: 1 },
       // Per step (2026-12-16): heatup 3 1/4, heatup 12 3/2, startup 10 0/2, startup 2 5/0; 2 opened the form from a step's 👎.
       { ev: 'rating', k: 'pwr_startup.2:step:up', n: 5 }, { ev: 'rating', k: 'pwr_startup.10:step:down', n: 2 },
@@ -240,6 +247,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
       // Scenario rows (2026-12-16): TMI row 4 0/3, outside break row 2 2/1 -- and the SAME id as a walkthrough step kept apart.
       { ev: 'rating', k: 'three_mile_island.4:scenario_step:down', n: 3 }, { ev: 'rating', k: 'steam_break_outside.2:scenario_step:up', n: 2 },
       { ev: 'rating', k: 'steam_break_outside.2:scenario_step:down', n: 1 }, { ev: 'rating', k: 'steam_break_outside.2:step:up', n: 7 }],
+    // One visit was accepted twice, with a recording and without: 3 by key, 2 visits.
+    sent: { true: 2, false: 1 },
     byEv: [{ ev: 'feedback_open', n: 7 }, { ev: 'feedback_send', n: 3 }, { ev: 'feedback_close', n: 7 }],
   };
   /* An R2-shaped fake: ASCENDING keys, prefix, limit, cursor. bundles/<utc day>/<base36 ms>-<n>. 1500 old
@@ -269,8 +278,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      rowOf(f1, 'from the feedback button in the header') === '5' && rowOf(f1, 'from Settings → Send feedback') === '2'
      && rowOf(f1, 'from the &quot;Send feedback&quot; button on a finished level') === '1',
      [rowOf(f1, 'from the feedback button in the header'), rowOf(f1, 'from Settings → Send feedback'), rowOf(f1, 'from the &quot;Send feedback&quot; button on a finished level')].join(' '));
-  ck('pressed Send 3 (43%): accepted 3, failed 1', rowOf(f1, 'Pressed Send') === '3 43%'
-     && rowOf(f1, 'report accepted') === '3 43%' && rowOf(f1, 'send failed') === '1 14%',
+  ck('pressed Send 3 (43%): accepted 2 (a visit that sent twice counts once), failed 1', rowOf(f1, 'Pressed Send') === '3 43%'
+     && rowOf(f1, 'report accepted') === '2 29%' && rowOf(f1, 'send failed') === '1 14%',
      [rowOf(f1, 'Pressed Send'), rowOf(f1, 'report accepted'), rowOf(f1, 'send failed')].join(' | '));
   ck('closed without sending: 4 (57%) — a sent close is not the drop-off', rowOf(f1, 'Closed it without sending') === '4 57%', rowOf(f1, 'Closed it without sending'));
   ck('the nudge: saw it 10 (100%), pressed it 2 (20%); timed out 5, ✕ 1, clicked elsewhere 2',
@@ -280,27 +289,27 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      [rowOf(f1, '<b>Saw the note</b>'), rowOf(f1, 'Pressed it \\(opened the form\\)'), rowOf(f1, 'went away on its own after 10 s'), rowOf(f1, 'closed with ✕'), rowOf(f1, 'dismissed by a click elsewhere')].join(' | '));
   ck('opened from the note: its own row in the by-button list (0 in this fixture, never folded into header)',
      rowOf(f1, 'from the one-time note pointing at the Feedback button') === '0', rowOf(f1, 'from the one-time note pointing at the Feedback button'));
-  var rateRow = function (h, id, kind) { var m = new RegExp('<span class="mono">' + id + '</span> <span class="muted">' + kind + '</span></td><td class="num">(\\d+)</td><td class="num">(\\d+)</td><td class="num">(\\d+%)</td>').exec(h); return m ? m.slice(1).join(' ') : '?'; };
+  var rateRow = function (h, id, kind) { var m = new RegExp('<td>' + id + ' <span class="muted">' + kind + '</span></td><td class="num">(\\d+)</td><td class="num">(\\d+)</td><td class="num">(\\d+%)</td>').exec(h); return m ? m.slice(1).join(' ') : '?'; };
   ck('"Was this clear?": startup leg 1 3/1 75%, the guided start 0/2 0%, the same id as a scenario kept apart (1/0 100%), the opener lesson 1/1 50%',
-     rateRow(f1, 'pwr_startup_1', 'walkthrough') === '3 1 75%' && rateRow(f1, 'steam_break_inside', 'scenario') === '0 2 0%'
-     && rateRow(f1, 'pwr_startup_1', 'scenario') === '1 0 100%' && rateRow(f1, 'opener_pwr2_hfp', 'lesson') === '1 1 50%' && /<th class="num">% 👍<\/th>/.test(f1),
-     [rateRow(f1, 'pwr_startup_1', 'walkthrough'), rateRow(f1, 'steam_break_inside', 'scenario'), rateRow(f1, 'pwr_startup_1', 'scenario')].join(' | '));
+     rateRow(f1, 'Start up the reactor', 'walkthrough') === '3 1 75%' && rateRow(f1, 'Steam break inside containment', 'scenario') === '0 2 0%'
+     && rateRow(f1, 'pwr_startup', 'scenario') === '1 0 100%' && rateRow(f1, 'First lesson', 'lesson') === '1 1 50%' && /<th class="num">% 👍<\/th>/.test(f1),
+     [rateRow(f1, 'Start up the reactor', 'walkthrough'), rateRow(f1, 'Steam break inside containment', 'scenario'), rateRow(f1, 'pwr_startup', 'scenario')].join(' | '));
   ck('bug reports received in the window: 1203 (one filed 22:00 EST on the last day, UTC 12-08) — past 1000 stored, newest included; Eastern midnight in, the next midnight out',
      /Bug reports received in this window: <b>1203<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);
   /* the per-step table (2026-12-16): most 👎 first, ties by total; never folded into the leg table */
   var stepTbl = (/<h3>Was this step clear\?<\/h3><table>([\s\S]*?)<\/table>/.exec(f1) || ['', ''])[1];
-  var stepOrder = []; stepTbl.replace(/<span class="mono">([^<]+)<\/span><\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
+  var stepOrder = []; stepTbl.replace(/<td>([^<]+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
     function (_, leg, st, up, dn, pc) { stepOrder.push(leg + '.' + st + ' ' + up + '/' + dn + ' ' + pc); return _; });
   ck('"Was this step clear?": one row per step, most 👎 first, ties by total (heatup 3 1/4, heatup 12 3/2, startup 10 0/2, a step-kind steam_break_outside.2 7/0, startup 2 5/0)',
-     stepOrder.join(' | ') === 'pwr_heatup.3 1/4 20% | pwr_heatup.12 3/2 60% | pwr_startup.10 0/2 0% | steam_break_outside.2 7/0 100% | pwr_startup.2 5/0 100%'
+     stepOrder.join(' | ') === 'Heat up the plant.3 1/4 20% | Heat up the plant.12 3/2 60% | Start up the reactor.10 0/2 0% | steam_break_outside.2 7/0 100% | Start up the reactor.2 5/0 100%'
      && /<th>Walkthrough<\/th><th class="num">Step<\/th>/.test(stepTbl), stepOrder.join(' | ') || '(no step table)');
   var scenTbl = (/<h3>Was this scenario step clear\?<\/h3><table>([\s\S]*?)<\/table>/.exec(f1) || ['', ''])[1];
-  var scenOrder = []; scenTbl.replace(/<span class="mono">([^<]+)<\/span><\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
+  var scenOrder = []; scenTbl.replace(/<td>([^<]+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
     function (_, id, st, up, dn, pc) { scenOrder.push(id + '.' + st + ' ' + up + '/' + dn + ' ' + pc); return _; });
   ck('"Was this scenario step clear?": its own table, most 👎 first (TMI row 4 0/3, outside break row 2 2/1), the walkthrough-kind row not folded in',
-     scenOrder.join(' | ') === 'three_mile_island.4 0/3 0% | steam_break_outside.2 2/1 67%' && /<th>Scenario<\/th><th class="num">Row<\/th>/.test(scenTbl)
-     && stepOrder.indexOf('steam_break_outside.2 7/0 100%') >= 0 && !/three_mile_island/.test(stepTbl), scenOrder.join(' | ') || '(no scenario table)');
-  ck('step ratings stay out of the per-walkthrough table', !/<span class="mono">pwr_(heatup|startup)\.\d+<\/span> <span class="muted">/.test(f1));
+     scenOrder.join(' | ') === 'Three Mile Island.4 0/3 0% | Steam break outside containment.2 2/1 67%' && /<th>Scenario<\/th><th class="num">Row<\/th>/.test(scenTbl)
+     && stepOrder.indexOf('steam_break_outside.2 7/0 100%') >= 0 && !/Three Mile/.test(stepTbl), scenOrder.join(' | ') || '(no scenario table)');
+  ck('step ratings stay out of the per-walkthrough table', !/<td>pwr_(heatup|startup)\.\d+ <span class="muted">/.test(f1));
   ck('opened from a step\'s "leave feedback" link: its own row in the by-button list (2)', rowOf(f1, 'from &quot;Leave feedback&quot; on a walkthrough or scenario step, after a 👎 there until Dec 21') === '2',
      rowOf(f1, 'from &quot;Leave feedback&quot; on a walkthrough or scenario step, after a 👎 there until Dec 21'));
   var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });

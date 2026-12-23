@@ -608,7 +608,8 @@ export function sessionsInPeriod() {
  * coarse/missing-window rule it enforced ("a rounded or uncaptured day poisons an average
  * built across it") still applies to `periodDelta` below, which refuses for the same reason.
  */
-const refuse = (reason) => ({ ok: false, reason });
+const refuse = (reason, short) => ({ ok: false, reason, short });
+const nDays = (n, what) => n + ' ' + what + (n === 1 ? ' day ' : ' days ');
 
 /* PERIOD OVER PERIOD, or an honest refusal.
  *
@@ -634,35 +635,35 @@ export function periodDelta(curTotal, prevSeries, curSeries, opts) {
   const prev = prevSeries || [];
   const cur = curSeries || [];
 
-  if (!prev.length) return refuse('there is no prior period to compare against');
+  if (!prev.length) return refuse('there is no prior period to compare against', 'there are no days before');
 
   const first = parseDay(o.storeFirst);
   if (first && String(prev[0].day) < first) {
-    return refuse('the prior period begins ' + prev[0].day + ', before the recorded history begins ' + first);
+    return refuse('the prior period begins ' + prev[0].day + ', before the recorded history begins ' + first, 'the days before go back past the first recorded day');
   }
 
   const pMissing = prev.filter((r) => r.missing);
   if (pMissing.length) {
-    return refuse('the prior period has ' + pMissing.length + ' uncaptured day(s) — ' + pMissing[0].day);
+    return refuse('the prior period has ' + pMissing.length + ' uncaptured day(s) — ' + pMissing[0].day, nDays(pMissing.length, 'earlier') + (pMissing.length === 1 ? 'has' : 'have') + ' no data');
   }
   const pCoarse = prev.filter((r) => r.coarse);
   if (pCoarse.length) {
-    return refuse('the prior period has ' + pCoarse.length + ' day(s) rounded to the nearest 10 — ' + pCoarse[0].day);
+    return refuse('the prior period has ' + pCoarse.length + ' day(s) rounded to the nearest 10 — ' + pCoarse[0].day, nDays(pCoarse.length, 'earlier') + (pCoarse.length === 1 ? 'is' : 'are') + ' rounded');
   }
   const cMissing = cur.filter((r) => r.missing);
   if (cMissing.length) {
-    return refuse('the selected period has ' + cMissing.length + ' uncaptured day(s) — ' + cMissing[0].day);
+    return refuse('the selected period has ' + cMissing.length + ' uncaptured day(s) — ' + cMissing[0].day, (cMissing.length === 1 ? '1 day in this range has' : cMissing.length + ' days in this range have') + ' no data');
   }
   const cCoarse = cur.filter((r) => r.coarse);
   if (cCoarse.length) {
-    return refuse('the selected period has ' + cCoarse.length + ' day(s) rounded to the nearest 10 — ' + cCoarse[0].day);
+    return refuse('the selected period has ' + cCoarse.length + ' day(s) rounded to the nearest 10 — ' + cCoarse[0].day, (cCoarse.length === 1 ? '1 day in this range is' : cCoarse.length + ' days in this range are') + ' rounded');
   }
 
   const prevTotal = prev.reduce((s, r) => s + num(r[metric]), 0);
-  if (!(prevTotal > 0)) return refuse('no traffic in the prior period');
+  if (!(prevTotal > 0)) return refuse('no traffic in the prior period', 'there were none in the days before');
 
   const now = Number(curTotal);
-  if (!Number.isFinite(now)) return refuse('the current total is not a number');
+  if (!Number.isFinite(now)) return refuse('the current total is not a number', 'this total is not a number');
 
   const pct = Math.round(((now - prevTotal) / prevTotal) * 1000) / 10;
   return {
