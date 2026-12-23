@@ -82,7 +82,8 @@ function draw(days, series, W, H, cls, label) {
 export function trend(days, series, opts) {
   const o = opts || {};
   if (!days.length) return '<p>No days in this range.</p>';
-  const say = (d, k) => (d.v[k] == null ? (o.gapText ? o.gapText(d, k) : 'no data') : fmt(d.v[k]));
+  const val = (n) => (o.digits ? n.toLocaleString('en-US', { minimumFractionDigits: o.digits, maximumFractionDigits: o.digits }) : fmt(n));
+  const say = (d, k) => (d.v[k] == null ? (o.gapText ? o.gapText(d, k) : 'no data') : val(d.v[k]));
   const reads = days.map((d) => o.dayText(d.day) + (d.partial ? ' (so far today)' : '') + ': '
     + series.map((n, k) => n + ' ' + say(d, k)).join(', ') + (d.rel && d.rel.length ? '. Released ' + d.rel.join(', ') : ''));
   const key = series.map((n, k) => '<span class="ck"><i style="background:' + COLORS[k] + '"></i>' + esc(n) + '</span>').join('')
