@@ -30,11 +30,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-### Removed (lane/tmi-walk, 2026-12-22)
-- The Three Mile Island walkthrough and the Incidents group. Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.
+## [Alpha 1.11.3-rc30] — 2026-12-23
 
-## [Alpha 1.11.3-rc29] — 2026-12-23
-
+- **The Three Mile Island walkthrough and the Incidents group are removed** (owner, 2026-12-22). Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.
+- **Side panel, bottom strip and Main Menu restyled** (owner, 2026-12-22). A notice has one fixed 28 px row beside "Auto warp", so it moves nothing: the walkthrough
+  used to jump 38 px at 1366x768. Long notices keep their full text in the hover. New gate `verify_panel_ui`.
+- **Strip chart names stand on their values at the right** (owner, 2026-12-23), ranges at the left. In a window under about 1100 px a long number grows to the
+  left, up to 16 px, and never off the chart.
+- **Manual: three controls need a second press**, SCRAM, ROD MG and closing the MSIV; chapters 02 and 03 disagreed. The PORV block valve takes one.
+- **`run_release` compares the in-app changelog and legal text with the pages** they are built from: a page redesign broke the packer and no gate noticed.
 - **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
   block valve, the safety valve and the relief tank moved 5 to 9 px to make room.
 - **The atmospheric dump valve is one spring relief valve on top of the steam pipe** (owner, 2026-12-22), in place of a valve and a horn under it.
