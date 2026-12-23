@@ -70,7 +70,7 @@
   P.forget = function (n) { var m = this.marks; this.list = this.list.filter(function (t, k) { return m[k] < n; }); this.marks = m.filter(function (k) { return k < n; }); };
 
   P.enter = function (n) {
-    this.n = n; this.phase = 'ask'; this.wait = null; this.mid = 0; this.hinted = false; this.nudged = 0; this.shown = false; this.holding = false; this.mine = false;
+    this.n = n; this.phase = 'ask'; this.wait = null; this.mid = 0; this.hinted = false; this.nudged = 0; this.shown = false; this.holding = false; this.mine = false; this.armed = false; this.unarmedAt = 0;
     var st = this.step();
     if (st.move === 'wait') {
       var from = st.until === 'trip' && this.tripT != null ? this.tripT : this.r.t, left = from + st.seconds - this.r.t;
@@ -106,7 +106,7 @@
       else {
         var at = this.index('scram'), tour = this.index('tower');
         this.tripT = this.hi = r.t; this.from = this.n; this.skipped = this.n < tour || (this.n === tour && this.phase !== 'yes');
-        this.clearAside(); this.n = at; this.wait = null; this.holding = false; this.phase = 'falling'; this.say(this.step().falling);
+        this.clearAside(); this.n = at; this.wait = null; this.holding = false; this.armed = false; this.unarmedAt = 0; this.phase = 'falling'; this.say(this.step().falling);
         return;
       }
     }
@@ -122,7 +122,8 @@
       this.wait.fast = false;
       if (promised) this.say(st.ask);
     }
-    if (st.id === 'scram') {
+    /* only while SCRAM is still asked for: after the trip the caption goes back too, and that is no lapse */
+    if (st.id === 'scram' && this.phase === 'ask') {
       /* the caption goes back a broadcast before the trip shows, so a press that worked is not called a lapse */
       if (env.armed) { if (this.asideKind === 'rewound') this.clearAside(); this.armed = true; this.unarmedAt = 0; }
       else if (this.armed && !this.unarmedAt) this.unarmedAt = wall;

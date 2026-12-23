@@ -81,6 +81,22 @@
   }
   /* The pane is built once and its texts are changed one by one: a line that counts down must not replace a button under the pointer. */
   function put(sel, html) { var e = document.querySelector('.lsn-pane ' + sel); if (e && e._lsn !== html) { e._lsn = html; e.innerHTML = html; } }
+  /* The box for what the pointer is on is as high as its longest text needs at this width, so no text is cut and none moves the
+   * list. Measured once, and again only when the panel's own width changes. */
+  function fitUnder() {
+    var box = document.querySelector('.lsn-pane .lsn-under'), w = box ? box.clientWidth : 0;
+    if (!w || (drawn.underW === w && drawn.underBox === box)) return;
+    drawn.underW = w; drawn.underBox = box;
+    var B = H.board(), all = [], c = document.createElement('div'), high = 36;
+    if (B && B.inspect) document.querySelectorAll('.pwr-board-stage [data-item]').forEach(function (e) { var i = B.inspect(e.getAttribute('data-item')); if (i) all.push(underHtml(i)); });
+    document.querySelectorAll('[data-scanner-hint]').forEach(function (e) { all.push(esc(e.getAttribute('data-scanner-hint'))); });
+    all.sort(function (a, b) { return b.length - a.length; });
+    c.className = 'lsn-under'; c.style.cssText = 'height:auto;margin:0;position:absolute;visibility:hidden;width:' + w + 'px';
+    box.parentNode.appendChild(c);
+    all.slice(0, 20).forEach(function (t) { c.innerHTML = t; high = Math.max(high, c.offsetHeight); });
+    box.parentNode.removeChild(c); box.style.height = high + 'px';
+  }
+  function underHtml(i) { return '<b>' + esc(i.title || '') + '</b> ' + esc(i.brief || ''); }
   function drawPane(v) {
     var cur = $('instrCurrent'), shape = v.over ? 'over' : 'on';
     if (drawn.shape !== shape || !cur.querySelector('.lsn-pane')) {
@@ -95,7 +111,8 @@
     put('.lsn-kicker', 'Lesson ' + def.number + ' · ' + (v.over ? 'Complete' : 'Step ' + v.step + ' of ' + v.steps));
     put('.lsn-now', esc(v.line));                 // the same text as the bar, never a second task
     put('.lsn-more', v.reason ? '<div class="lsn-why"><b>Why that control did not work:</b> ' + esc(v.reason) + '</div>' : esc(nb(v.more)));
-    put('.lsn-under', under ? '<b>' + esc(under.title || '') + '</b> ' + esc(under.brief || '') : 'Point at any part of the plant to see its name here.');
+    put('.lsn-under', under ? underHtml(under) : 'Point at any part of the plant to see its name here.');
+    fitUnder();
     put('.lsn-list', v.list.map(function (t) { return '<li>' + esc(nb(t)) + '</li>'; }).join(''));
     if (drawn.n !== v.list.length) { drawn.n = v.list.length; var l = cur.querySelector('.lsn-list'); l.scrollTop = l.scrollHeight; }
   }

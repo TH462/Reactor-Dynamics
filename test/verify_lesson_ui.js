@@ -2,7 +2,7 @@
  * 1366x768 is played with the mouse (and every wrong turn), 1600x1000 with the keyboard alone. The words and the plant's
  * numbers are run_lesson.js's; here the board's own drawn numbers are read against the line.
  *
- *   node test/verify_lesson_ui.js [--only=1366|1600|off] [--shot=<folder>]
+ *   node test/verify_lesson_ui.js [--only=1366|1600|off|gaps|more] [--shot=<folder>]
  *   node test/verify_lesson_ui.js --inject=<name>       breaks one thing; exits 0 only when the gate CAUGHT it */
 'use strict';
 const path = require('path'), fs = require('fs'), os = require('os'), { chromium } = require('playwright-core');
@@ -26,6 +26,11 @@ const INJECT = {
   hover: js(() => { RD.LessonView.hover = () => {}; }),
   boxoff: js(() => { RD.LESSONS.lesson_shut_down.steps.find(s => s.id === 'source').targets[0].rect = [533, 456, 162, 273]; }),
   panemoves: css('.lsn-now, .lsn-more { height: auto !important; }'),
+  oldadv: js(() => { RD.LESSONS.lesson_shut_down.steps.find(s => s.id === 'valve').targets[0].rect = [1102, 268, 77, 62]; }),
+  cutcap: js(() => { RD.LESSONS.lesson_shut_down.steps.find(s => s.id === 'valve').targets[1].rect = [1163, 252, 90, 64]; }),
+  under36: css('.lsn-under { height: 36px !important; }'),
+  squeeze: css('.scanline.lesson { flex-wrap: nowrap !important; } .scanline.lesson > .lsn-choices { flex: 0 0 auto !important; }'),
+  melts: js(() => { const f = RD.LessonRunner.prototype.feed; RD.LessonRunner.prototype.feed = function (s, w, e) { f.call(this, s, w, e); if (this.phase === 'yes' && this.step().id === 'valve' && w - this.lineAt > 3000) this.say(this.step().ask); }; }),
   old: null
 };
 /* the ones a page script cannot reach: one line of the source changed, in a tree of links */
@@ -35,11 +40,15 @@ const APP = 'ui/app.js', VIEW = 'ui/lesson_view.js', PATCH = {
   autosave: [APP, "if (lessonOn()) h = '<div class", "if (false) h = '<div class"],
   leave60: [APP, "if (!newPlant && service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever", "// whoever"],
   forgets: [APP, 'lessonStop(step); lessonKept = keep;', 'lessonStop(step);'],
+  lapse: ['ui/lesson_runner.js', "if (st.id === 'scram' && this.phase === 'ask') {", "if (st.id === 'scram') {", "this.armed = false; this.unarmedAt = 0; this.phase = 'falling';", "this.phase = 'falling';"],
+  hides: [APP, 'function lessonDrop() { lessonStop(); lessonKept = null; lessonMark(null); }', 'function lessonDrop() { lessonStop(); }'],
+  uncounted: [APP, 'if (runner) TEL.lessonResume(id);', ''],
+  reload: [APP, "if (lost) h = ", "if (false) h = "],
   keeps: [APP, "    lessonKept = null;\n    lessonStop(null, true);", "    lessonStop(null, true);"],
   rebuilt: [VIEW, "if (drawn.shape !== shape || !cur.querySelector('.lsn-pane')) {", 'if (true) {'],
   quick: [VIEW, 'keyAt = -1e9; return; }', 'return; }'],
   held: [VIEW, "if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault();", ''],
-  unseen: [APP, "lessonStop();   // from the Manual", '// from the Manual'],
+  unseen: [APP, "lessonDrop();   // from the Manual", '// from the Manual'],
   cutoff: ['ui/lesson_runner.js', "this.setAside('refused', this.def.aside.refused); this.reason = why;", "this.setAside('refused', why);"],
   beat0: [APP, 'RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;', '0;'],
   public: ['site/flags.js', "label: 'Lessons',\n      stage: 'preview',", "label: 'Lessons',\n      stage: 'public',"]
@@ -48,13 +57,14 @@ const ROOT = path.join(__dirname, '..');
 function root() {
   const pt = PATCH[INJ]; if (!pt) return ROOT;
   const src = fs.readFileSync(path.join(ROOT, pt[0]), 'utf8');
-  if (src.split(pt[1]).length !== 2) { console.error('injection ' + INJ + ': its line is not in the source exactly once'); process.exit(2); }
+  if (pt.some((x, i) => i % 2 && src.split(x).length !== 2)) { console.error('injection ' + INJ + ': its line is not in the source exactly once'); process.exit(2); }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd_lesson_')), parts = pt[0].split('/'); let from = ROOT, to = dir;
   parts.forEach((x, i) => {
     fs.readdirSync(from).forEach(n => { if (n !== x) fs.symlinkSync(path.join(from, n), path.join(to, n)); });
     from = path.join(from, x); to = path.join(to, x); if (i < parts.length - 1) fs.mkdirSync(to);
   });
-  fs.writeFileSync(to, src.replace(pt[1], pt[2]));
+  let out = src; for (let i = 1; i < pt.length; i += 2) out = out.replace(pt[i], pt[i + 1]);
+  fs.writeFileSync(to, out);
   return dir;
 }
 if (INJ && !(INJ in INJECT) && !(INJ in PATCH)) { console.error('unknown injection ' + INJ); process.exit(2); }
@@ -134,6 +144,31 @@ async function play(b, W, H, keys) {
   const until = (re, ms) => p.waitForFunction(r => new RegExp(r).test(document.getElementById('lessonLine').textContent), re, { timeout: ms || 20000 }).then(() => true, () => false);
   const num = re => { const m = re.exec(s.line); return m ? +m[1] : NaN; };
 
+  /* an outline stands on what it names: at least 80 % of each of its items' drawn metal, and the whole of each reading and its caption, is inside it (measured 2026-12-23:
+   * the relief valve had moved and its outline framed empty board). A pipe runs on past its outline: the cold leg beyond the pump. */
+  const PIPE = ['ims2k1rhzh3'];
+  const stray = await p.evaluate(PIPE => { const st = document.querySelector('.pwr-board-stage').getBoundingClientRect(), k = st.width / 2400, out = []; let n = 0;
+    RD.LESSONS.lesson_shut_down.steps.forEach(s => (s.targets || []).forEach(t => t.items.forEach(id => {
+      if (PIPE.includes(id)) return;
+      const e = document.querySelector('.pwr-board-stage [data-item="' + id + '"]'); n++;
+      if (!e) { out.push(s.id + '/' + t.id + ': ' + id + ' is not on the board'); return; }
+      let l = 1e9, u = 1e9, r = -1e9, b = -1e9; const add = (x0, y0, x1, y1) => { if (x1 - x0 < .5 || y1 - y0 < .5) return; l = Math.min(l, x0); u = Math.min(u, y0); r = Math.max(r, x1); b = Math.max(b, y1); };
+      const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let x; while ((x = w.nextNode())) { if (!x.textContent.trim()) continue; const g = document.createRange(); g.selectNodeContents(x); const q = g.getBoundingClientRect(); add(q.left, q.top + q.height * .2, q.right, q.bottom - q.height * .2); }
+      e.querySelectorAll('svg path, svg rect, svg circle, svg ellipse, svg polygon, svg line').forEach(m => { if (!m.closest('defs, clipPath, mask')) { const q = m.getBoundingClientRect(); add(q.left, q.top, q.right, q.bottom); } });
+      const a = [(l - st.left) / k, (u - st.top) / k, (r - st.left) / k, (b - st.top) / k], R = t.rect;
+      const inX = Math.min(a[2], R[0] + R[2]) - Math.max(a[0], R[0]), inY = Math.min(a[3], R[1] + R[3]) - Math.max(a[1], R[1]), part = Math.max(0, inX) * Math.max(0, inY) / ((a[2] - a[0]) * (a[3] - a[1]));
+      const q = e.getBoundingClientRect(), whole = e.querySelector('svg') || ((q.left - st.left) / k >= R[0] - 2 && (q.right - st.left) / k <= R[0] + R[2] + 2 && (q.top - st.top) / k >= R[1] - 2 && (q.bottom - st.top) / k <= R[1] + R[3] + 2);
+      if (!whole) out.push(s.id + '/' + t.id + ': ' + id + ' is cut by the outline'); else if (!(part >= .8)) out.push(s.id + '/' + t.id + ': ' + id + ' ' + Math.round(part * 100) + ' % at ' + a.map(Math.round));
+    }))); return { n, out }; }, PIPE);
+  ck('every outline contains the items it stands for' + at, stray.n >= 20 && !stray.out.length, stray.n + ' items; ' + stray.out.join(' | '));
+  const long = await p.evaluate(() => { const L = RD.LessonView, e = document.querySelector('.lsn-under'), B = RD.PwrBoard, all = [], cut = [];
+    document.querySelectorAll('.pwr-board-stage [data-item]').forEach(x => { const i = B.inspect(x.getAttribute('data-item')); if (i) all.push(i); });
+    document.querySelectorAll('[data-scanner-hint]').forEach(x => { const h = x.getAttribute('data-scanner-hint'), d = h.indexOf(' — '); all.push({ title: d > -1 ? h.slice(0, d) : '', brief: d > -1 ? h.slice(d + 3) : h }); });
+    all.forEach(i => { L.hover({ key: 'item:x', title: i.title, brief: i.brief }); if (e.scrollHeight > e.clientHeight + 1) cut.push((i.title || i.brief) + ' ' + e.scrollHeight + '/' + e.clientHeight); });
+    return { n: all.length, cut, list: document.querySelector('.lsn-list').clientHeight }; });
+  ck('the hover box holds the longest text on the page, and the list keeps room under it' + at, long.n > 150 && !long.cut.length && long.list >= 90, long.n + ' texts, list ' + long.list + '; ' + long.cut.slice(0, 4).join(' | '));
+  /* the answer to a step still stands 5 s later */
+  const fell = [], stands = async (id) => { if (keys) return; const w = t => t.replace(/[\d.]+/g, '#'), a = await p.evaluate(look); await p.waitForTimeout(5000); const b2 = await p.evaluate(look); stood.push(id); if (w(a.line) !== w(b2.line) || a.key !== b2.key) fell.push(id + ': ' + a.line + ' -> ' + b2.line); }, stood = [];
   /* step 1 */
   await see();
   ck('the focus is ' + (keys ? 'on the first part for a player who started by keyboard' : 'left alone for a mouse player') + at, keys ? s.focus === 'hot' : !/^(hot|cold|lessonKey)$/.test(s.focus), s.focus);
@@ -169,11 +204,12 @@ async function play(b, W, H, keys) {
   await hit('condenser'); await see(); ck('step 2, wrong part: told why' + at, /second/.test(s.line), s.line);
   await hit('turbine'); await see();
   ck('step 2: OUTPUT in the line is the board\'s' + at, Math.abs(num(/OUTPUT reads (\d+)/) - s.mwe) <= 1, s.line + ' / board ' + s.mwe);
-  await go(); await see();
+  await stands('steam'); await go(); await see();
   if (keys) await go(); else await hit('tower');       // the keyboard route presses Show me here
   await see();
   ck('step 3: ' + (keys ? 'Show me answers it' : 'the tower answers it') + at, /In the tower/.test(s.line), s.line);
   ck('...and the whole board is lit' + at, !s.dimming, 'still dim');
+  await stands('tower');
   const live = () => p.evaluate(() => { const L = RD.LessonView.runner(), s = RD.__dev.service().assembleSnapshot(); return { step: L.step().id, scrammed: !!s.rps_state.scrammed, armed: L.armed, list: L.list.length }; });
   /* two presses of the key where the second would land on "Show me", which presses SCRAM */
   const twice = async () => {
@@ -191,16 +227,17 @@ async function play(b, W, H, keys) {
   } else await go();                                    // Show me presses SCRAM
   await until('alarms are expected', 15000); await see();
   ck('step 4: the shutdown is said, with the alarms expected' + at, s.step === 'scram' && s.key === 'Go on', s.step + ' ' + s.line);
-  await go(); await see();
+  await stands('scram'); await go(); await see();
   /* step 5 */
   await hit('adv'); await see(); ck('step 5: a shut valve is told it is shut' + at, /0 %, so it is shut/.test(s.line), s.line);
   await hit('dump'); await see();
   ck('step 5: the steam dump\'s number is the board\'s' + at, Math.abs(num(/read (\d+) % when/) - s.dump) <= 6, s.line + ' / board ' + s.dump);
-  await go(); await see(3200);
+  await stands('valve'); await go(); await see(3200);
   ck('step 6: the lesson has put the clock at 5x' + at, await p.evaluate(() => RD.__dev.service().timeAcceleration) === 5, 'not 5x');
   ck('step 6: the line counts plant time down, and the button under the pointer is not replaced' + at, await p.evaluate(async () => { const b = document.querySelector('[data-lsn="leave"]'), l = document.getElementById('lessonLine').textContent; await new Promise(r => setTimeout(r, 700)); const m = document.getElementById('lessonLine').textContent; return b === document.querySelector('[data-lsn="leave"]') && l !== m && /plant time left/.test(m); }), 'no countdown, or a new button');
   await until('REACTOR POWER read ', 60000); await see();
   ck('step 6: REACTOR POWER in the line is the board\'s' + at, Math.abs(num(/read ([\d.]+) %/) - s.power) <= .1, s.line + ' / board ' + s.power);
+  await stands('minute');
   if (!keys) { await p.waitForTimeout(550); await p.dblclick('#lessonKey'); await p.waitForTimeout(120); } else await go();
   await see(600);
   ck('step 7: three choices on the line, and none pressed for the player' + at, s.step === 'expect' && await p.evaluate(() => document.querySelectorAll('#lessonChoices button').length) === 3, s.step);
@@ -208,7 +245,7 @@ async function play(b, W, H, keys) {
   await press('[data-lsn-choice="cooler"]', 'Cooler'); await see();
   ck('step 8 ends by the plant\'s clock and answers what the player expected' + at, await until('^You expected cooler\\. .* about the same', 90000), (await p.evaluate(look)).line); await see();
   ck('...with the board\'s temperature, back at 1x' + at, Math.abs(num(/is (\d+) °F now/) - s.tavg) <= 1 && await p.evaluate(() => RD.__dev.service().timeAcceleration) === 1, s.line + ' / board ' + s.tavg);
-  await go(); await see();
+  await stands('hold'); await go(); await see();
   /* the outlines against the drawn metal */
   const off = await p.evaluate(() => { const st = document.querySelector('.pwr-board-stage').getBoundingClientRect(), k = st.width / 2400;
     const art = { reactor: ['reactorVessel', 0], sg: ['steamGenerator', 1], rcp: ['imrobpq4a70', 0] }, out = [];
@@ -218,7 +255,9 @@ async function play(b, W, H, keys) {
     return out; });
   ck('step 9: each outline stands even about its part' + at, !off.length, off.join());
   await hit('rcp'); await see(); ck('step 9: the pump gets partial credit' + at, /does add a little heat/.test(s.line), s.line);
-  await hit('reactor'); await see(); await go(); await see(); await go(); await see(); await twice(); await see(700);
+  await hit('reactor'); await see(); await stands('source');
+  if (!keys) ck('each answer still stands 5 s later' + at, stood.length === 7 && !fell.length, stood.join() + ' :: ' + fell.join(' | '));
+  await go(); await see(); await go(); await see(); await twice(); await see(700);
   now = await p.evaluate(() => ({ t: RD.__dev.service().simTime }));
   ck((keys ? 'Enter held down' : 'a double click') + ' at step 11 stops at the end and keeps the plant and the list' + at, s.step === 'end' && s.key === '' && now.t > 200, s.step + ' ' + s.key + ' T+' + now.t);
   ck('the end: the last line, the whole list' + at, s.step === 'end' && s.list.length === 11, s.step + ' ' + s.list.length);
@@ -316,10 +355,60 @@ async function off(b) {
   await p.context().close();
   ck('no page error off the path', !errs.length, errs.join(' | '));
 }
+/* SCRAM by its own button, two presses 0.15, 0.5, 1 and 2 s apart: 5 s after the first line that says so, it still says the reactor is shut down */
+async function gaps(b) {
+  const p = await b.newPage({ viewport: { width: 1366, height: 768 } }); await p.goto(SHELL); await p.waitForTimeout(1200); if (INJ && INJECT[INJ]) await INJECT[INJ](p);
+  const line = () => p.textContent('#lessonLine'), S = '[data-item="imrqr8ecji6"]';
+  for (const gap of [150, 500, 1000, 2000]) {
+    if (!await p.isVisible('[data-mmode="lessons"]')) await p.click('#mainMenuBtn');
+    await p.click('[data-mmode="lessons"]'); await p.click('[data-mlesson]'); await p.waitForTimeout(250); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForSelector('.lsn-hit');
+    for (const h of ['hot', 'turbine', 'tower']) { await p.click('[data-lsn-hit="' + h + '"]'); await p.waitForTimeout(600); await p.click('#lessonKey'); await p.waitForTimeout(150); }
+    await p.click(S); await p.waitForTimeout(gap); await p.click(S);
+    await p.waitForFunction(() => /reactor is shut down/.test(document.getElementById('lessonLine').textContent), null, { timeout: 12000 }).catch(() => {});
+    const first = await line(); await p.waitForTimeout(5000); const then = await line();
+    ck('SCRAM, ' + gap / 1000 + ' s between the presses: 5 s later the line still says the reactor is shut down, and it is', /reactor is shut down/.test(first) && then === first && await p.evaluate(() => !!RD.__dev.service().assembleSnapshot().rps_state.scrammed), first + ' -> ' + then);
+  }
+  await p.close();
+}
+/* the phone, a lesson finished after leaving it, a walkthrough started after leaving it, a reload */
+async function more(b) {
+  const errs = [], open = async (w, h) => { const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => errs.push(e.message)); await p.goto(SHELL); await p.waitForTimeout(1200); if (INJ && INJECT[INJ]) await INJECT[INJ](p); return p; };
+  const pane = async p => { if (!await p.isVisible('[data-mmode="lessons"]')) await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]'); await p.waitForTimeout(150); };
+  const begin = async p => { await pane(p); await p.click('[data-mlesson]'); await p.waitForTimeout(250); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForSelector('.lsn-hit', { state: 'attached' }); };
+  let p = await open(390, 844); await begin(p);
+  await p.evaluate(() => { const L = RD.LessonView.runner(); L.enter(L.index('expect')); }); await p.waitForTimeout(500);
+  const ph = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(), l = r('lessonLine'), c = r('lessonChoices'), bs = [...document.querySelectorAll('.lsn-choice')].map(e => e.getBoundingClientRect()); return { line: l.width, below: c.top >= l.bottom, n: bs.length, inside: bs.every(q => q.left >= 0 && q.right <= innerWidth) }; });
+  ck('390 px: the choices stand under the line, which keeps its width', ph.line >= 240 && ph.below && ph.n === 3 && ph.inside, JSON.stringify(ph));
+  await p.close();
+  /* left, gone on with, finished: the completion is recorded, once */
+  p = await open(1366, 768);
+  await p.evaluate(() => { window.__ev = []; RD.Telemetry.event = (n, o) => { if (/^mission_/.test(n)) window.__ev.push(n + ':' + o.id + (o.beat == null ? '' : ':' + o.beat)); return true; }; });
+  await begin(p); await p.click('[data-lsn-hit="hot"]'); await p.waitForTimeout(600); await p.click('#lessonKey'); await p.waitForTimeout(200); await p.click('[data-lsn="leave"]'); await p.waitForTimeout(200);
+  await pane(p); await p.click('[data-mlesson-go]'); await p.waitForTimeout(500);
+  await p.evaluate(() => { const L = RD.LessonView.runner(); L.enter(L.index('end')); }); await p.waitForTimeout(500);
+  const ev = await p.evaluate(() => window.__ev.join());
+  ck('left, gone on with and finished: the completion is recorded, with one start', ev === 'mission_start:lesson_shut_down,mission_abandon:lesson_shut_down:1,mission_complete:lesson_shut_down', ev);
+  /* left, then a walkthrough from the Manual: nothing may lay the lesson over it */
+  await begin(p); await p.click('[data-lsn="leave"]'); await p.waitForTimeout(200); await pane(p); const offered = !!await p.$('[data-mlesson-go]'); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await p.click('#manualBtn'); await p.click('#manualNav [data-msec="procedures"]'); await p.waitForSelector('#manualContent [data-checklist="pwr_shutdown"]', { state: 'attached' });
+  await p.evaluate(() => document.querySelector('#manualContent [data-checklist="pwr_shutdown"]').click()); await p.waitForTimeout(900); await pane(p);
+  const w = await p.evaluate(() => ({ go: !!document.querySelector('[data-mlesson-go]'), run: (RD.__dev.service().assembleSnapshot().instructor.checklist || {}).procedure_id }));
+  ck('left, then a walkthrough started from the Manual: the lesson is offered from the start only', offered && !w.go && w.run === 'pwr_shutdown', JSON.stringify([offered, w]));
+  await p.keyboard.press('Escape'); await p.close();
+  /* a reload */
+  p = await open(1366, 768); await begin(p); await p.reload(); await p.waitForTimeout(1300);
+  const say = async () => await p.evaluate(() => { const e = document.getElementById('mpLessonLost'); return e && e.offsetHeight && document.elementFromPoint(e.getBoundingClientRect().x + 20, e.getBoundingClientRect().y + 5) === e ? e.textContent : ''; });
+  const a1 = await say(); if (arg('shot')) await p.screenshot({ path: path.join(arg('shot'), '26_after_a_reload.png') });
+  ck('a reload in a lesson: the Main Menu says the lesson ended and where to find it', /^Lesson 1 ended when the page was reloaded\. To take it again, open Lessons\.$/.test(a1), a1 || 'nothing said');
+  await p.reload(); await p.waitForTimeout(1300); ck('...once', await say() === '', await say());
+  await p.close(); ck('no page error on the phone, on going on, or on a reload', !errs.length, errs.join(' | '));
+}
 (async () => {
   const b = await chromium.launch();
   try {
     if (!ONLY || ONLY === 'off') await off(b);
+    if (!ONLY || ONLY === 'gaps') await gaps(b);
+    if (!ONLY || ONLY === 'more') await more(b);
     if (!ONLY || ONLY === '1366') await play(b, 1366, 768, false);
     if (!ONLY || ONLY === '1600') await play(b, 1600, 1000, true);
   } catch (e) { ck('ran to the end', false, e.message.split('\n')[0]); }

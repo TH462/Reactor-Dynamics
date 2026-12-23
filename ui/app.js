@@ -7884,7 +7884,7 @@
    * ranking itself survives in InstructorLayer.prototype.rankProcedures. A run started from the
    * Manual's 📋 Walkthrough button or a finished card's "Next:" still lands here. */
   function startChecklist(id) {
-    lessonStop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
+    lessonDrop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
     var running = latest && latest.instructor && latest.instructor.checklist;
     if (running && running.procedure_id === id) {
       cklState.view = 'run';
@@ -8747,6 +8747,8 @@
       h += '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mcontinue="1">▶ Continue — ' +
         mesc(autosaveLabel(a)) + ', saved ' + mesc(agoText(a.savedAt)) + '</button></div>';
     }
+    var lost = !lessonOn() && lessonLost && lessonsForEngine(msel.engine).filter(function (l) { return l.id === lessonLost; })[0];
+    if (lost) h = '<div class="m-note" id="mpLessonLost" style="margin-bottom:10px">Lesson ' + lost.number + ' ended when the page was reloaded. To take it again, open Lessons.</div>' + h;
     el.innerHTML = h;
     el.hidden = !h;
   }
@@ -8769,6 +8771,16 @@
   function lessonOn() { return !!(RD.LessonView && RD.LessonView.active()); }
   /* The lesson the player left, for as long as the plant is the one they left it on (rebuildPlantUI drops it). In memory only. */
   var lessonKept = null;
+  /* Another activity takes the Instructor tab: the lesson ends, and there is nothing to go on with, because "Go on" would lay
+   * the lesson over a running walkthrough on a plant that has moved on. */
+  function lessonDrop() { lessonStop(); lessonKept = null; lessonMark(null); }
+  /* A RELOAD ENDS A LESSON, because a lesson is never saved. The mark outlives the page in this tab, so the Main Menu can say so. */
+  var LESSON_KEY = 'rd_lesson_open', lessonLost = null;
+  try { lessonLost = sessionStorage.getItem(LESSON_KEY); sessionStorage.removeItem(LESSON_KEY); } catch (e) { /* no storage: nothing is said */ }
+  function lessonMark(id) {
+    lessonLost = null;
+    try { if (id) sessionStorage.setItem(LESSON_KEY, id); else sessionStorage.removeItem(LESSON_KEY); } catch (e) { /* as above */ }
+  }
   function kept(id) { return !!lessonKept && lessonKept.id === id; }
   function startLesson(id, goOn) {
     var def = (RD.LESSONS || {})[id]; if (!def) return;
@@ -8781,6 +8793,8 @@
       diagReset('scenario', { scenario_id: id });
     }
     lessonKept = null;
+    lessonMark(id);
+    if (runner) TEL.lessonResume(id);
     resetInstrFlow();
     RD.LessonView.start(def, {
       service: function () { return service; }, board: scopeBoard, cmd: cmd,
@@ -8789,6 +8803,7 @@
         var co = progress().completed_openers || [];
         if (co.indexOf(id) === -1) { co.push(id); saveProgress({ completed_openers: co }); }
         TEL.lessonComplete(id);
+        lessonMark(null);
       },
       again: function () { startLesson(id); },
       next: function () { openMissionSelect('accidents'); },
@@ -9150,7 +9165,7 @@
   function followProcedure(id) {
     var procs = (RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [];
     if (!procs.filter(function (x) { return x.id === id; })[0]) return;
-    lessonStop();
+    lessonDrop();
     // start_follow resets the plant to the procedure's `from` state and loads it;
     // ui.follow syncs from the resulting snapshot in renderInstructor. Fresh
     // timeline → fresh trend history and gauge smoothing.
@@ -11305,6 +11320,7 @@
     var lastMode = (function () { var v = ssGet(MODE_KEY); return v === null ? null : Number(v); }());
     var lastPanel = null;
     var startedAt = 0, mission = null, ended = false;
+    var left = null;   // a lesson left on this same plant: { id, ms spent in it }, for lessonResume
     /* THE WALKTHROUGH RUN IN FLIGHT (#674): { id, steps, step, at, stepAt, ended }.
      *
      * A PLAIN VARIABLE, NOT A sessionStorage LATCH, and that is the deliberate call.
@@ -11366,7 +11382,7 @@
         // emitted on_grid a second time under one session. A plant reset inside one tab is
         // not a new visitor either: "sessions that reached the grid" has to count each
         // session once, or the number means nothing.
-        mission = null; ended = false;
+        mission = null; left = null; ended = false;
         startedAt = Date.now();
         pendingStart = {
           plant: ui.plant,
@@ -11605,6 +11621,13 @@
         if (ck.complete) this.walkthroughEnd('complete');
       },
 
+      /* A LESSON LEFT AND GONE ON WITH is one run: no second start, and its completion counts from the first start, less the time
+       * away. Its mission_abandon row stays, so a run can carry both; what finished is read off mission_complete. */
+      lessonResume: function (id) {
+        if (mission || !left || left.id !== id) return;
+        mission = { id: id, at: Date.now() - left.ms };
+        left = null;
+      },
       lessonComplete: function (id) {
         if (!mission || mission.id !== id) return;
         ev('mission_complete', { id: id, seconds: since(mission.at) });
@@ -11615,6 +11638,7 @@
       missionAbandon: function (id, beat) {
         if (!mission || mission.id !== id) return;
         ev('mission_abandon', { id: id, seconds: since(mission.at), beat: beat });
+        left = { id: id, ms: Date.now() - mission.at };
         mission = null;
       },
 
@@ -14330,6 +14354,7 @@
   function rebuildPlantUI() {
     lessonKept = null;
     lessonStop(null, true);   /* another plant: the lesson was about the one that is gone */
+    lessonMark(null);
     heldShown = false;        /* #520 — a rebuilt plant can halt again, and must say so again */
     rebaseAutosave();   /* #816 — no autosave until THIS plant has run */
     bootUntouched = false;

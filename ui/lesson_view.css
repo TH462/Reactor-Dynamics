@@ -36,7 +36,7 @@
 .lsn-end { display: flex; flex-wrap: wrap; gap: 6px; }
 .lsn-end:focus { outline: none; }
 .lsn-end .btn { padding-left: 8px; padding-right: 8px; }
-.lsn-under { height: 36px; overflow: hidden; margin: 10px 0; font-size: 13px; line-height: 18px; color: var(--text-2); }
+.lsn-under { height: 36px; overflow: auto; /* lesson_view.js fitUnder gives it the height of the longest text */ margin: 10px 0; font-size: 13px; line-height: 18px; color: var(--text-2); }
 .lsn-under b { color: var(--text); }
 .lsn-pane > .lsn-list { flex: 1 1 60px; min-height: 60px; overflow: auto; list-style: none; margin: 6px 0 0; padding: 0; }
 .lsn-list li { font-size: 13px; line-height: 1.35; color: var(--text); padding: 2px 10px; margin: 0 0 4px; border-left: 2px solid var(--border); }
@@ -45,6 +45,11 @@
 @media (max-width: 900px) {
   .scanline.lesson { height: auto; min-height: 26px; padding: 5px 8px; }
   .scanline.lesson > .lsn-line { white-space: normal; }
+}
+@media (max-width: 600px) {                       /* the choices stand under the line, not beside it */
+  .scanline.lesson { flex-wrap: wrap; row-gap: 5px; }
+  .scanline.lesson > .lsn-line { flex-basis: 0; }
+  .scanline.lesson > .lsn-choices:not(:empty) { flex: 1 0 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .lsn-key.lsn-flash, .lsn-nudge .lsn-hit, .lsn-nudge .lsn-out { animation: none; }
   .lsn-nudge .lsn-hit, .lsn-nudge .lsn-out { border-width: 4px; } }

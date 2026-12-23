@@ -44,6 +44,9 @@ const INJECT = {
   keeplist: () => { P.forget = () => {}; },
   pumpline: () => { stepOf('source').no.rcp = 'The pump does add a little heat as it moves the water.'; },
   promise: () => { P.playerSpeed = function () { this.over5 = true; this.mine = true; if (this.wait) this.wait.fast = false; }; },
+  /* the fault of 2026-12-23: the caption going back at the trip was called a lapse, over the line that says the reactor is shut down */
+  lapse:   () => { const f = P.feed; P.feed = function (s, w, e) { const had = this.armed && this.step().id === 'scram'; f.call(this, s, w, e); if (had && this.phase === 'falling') this.gone = w; if (this.gone && this.phase === 'yes' && w - this.gone >= 500) { this.gone = 0; this.say(this.step().lapsed); } }; },
+  melts:   () => { const f = P.feed; P.feed = function (s, w, e) { f.call(this, s, w, e); if (this.phase === 'yes' && this.step().id === 'source' && w - this.lineAt > 3000) this.say(this.step().ask); }; },
   whystays: () => { P.accepted = () => {}; },
   dumpaside: () => { DEF.aside.dump = 'You changed the steam dump.'; }
 };
@@ -56,8 +59,8 @@ function play(name, on, o) {
   o = o || {};
   const svc = new RD.SimulationService({ seed: o.seed || 42 });
   svc.selectPlant('pwr2', 'hot_full_power'); svc.running = true;
-  const L = new RD.LessonRunner(DEF), R = { name, lines: [], bad: [], lag: [], steps: [], more: {}, at: {}, speeds: [], silent: [], end: false };
-  let wall = 0, last = null, seen = '', due = 0, live = null, raised = -9e9, lastFlash = 0, sc = [];
+  const L = new RD.LessonRunner(DEF), R = { name, lines: [], bad: [], lag: [], steps: [], more: {}, at: {}, speeds: [], silent: [], fell: [], stood: {}, end: false };
+  let wall = 0, last = null, stands = null, seen = '', due = 0, live = null, raised = -9e9, lastFlash = 0, sc = [];
   const cmd = c => { L.command(c); if (live) note(); try { return svc.handleCommand(c); } catch (e) { return null; } };
   const note = () => {
     const v = L.view(); if (v.more.length > 420 || /[{}]|NaN|undefined|null/.test(v.more)) R.bad.push('longer text, ' + v.more.length + ': ' + v.more);
@@ -95,6 +98,14 @@ function play(name, on, o) {
     sc = sc.filter(x => { if (wall < x.w) return true; x.fn(); return false; });
     if (L.step().id === 'valve' && L.asking() && !L.aside && L.r.dump < 1 && L.r.adv < 1) R.bad.push('T+' + L.r.t.toFixed(0) + ' asks for an open valve with both at 0 %');
     if (/\b0 % open/.test(L.view().line)) R.bad.push(L.view().line);
+    /* what the lesson said when a step was done stands, word for word (its readings may follow the board), until the player goes on */
+    { const w = L.view(), words = t => t.replace(/[\d.]+/g, '#'), key = L.n + '|' + w.stepId;
+      if (w.phase !== 'yes') stands = null;
+      else if (!L.aside && !L.paused) {
+        if (!stands || stands.key !== key) stands = { key, line: words(w.line), more: words(w.more), wall };
+        else if (words(w.line) !== stands.line || words(w.more) !== stands.more) { R.fell.push(w.stepId + ' after ' + (wall - stands.wall).toFixed(1) + ' s: ' + w.line + ' / ' + w.more); stands = { key, line: words(w.line), more: words(w.more), wall: stands.wall }; }
+        R.stood[w.stepId] = wall - stands.wall;
+      } }
     const v = L.view(), k = L.n + v.phase + (L.holding ? 'h' : '');
     if (k !== seen) { seen = k; due = wall + (o.pace || 5); if (v.phase === 'ask') { R.steps.push(v.stepId); R.at[v.stepId] = { t: L.r.t, wall }; } else if (v.phase === 'yes') R.at[v.stepId + '!'] = { t: L.r.t, wall }; }
     if (due && wall >= due) { due = 0; if (v.over) R.end = true; else if (on(v.stepId, v.phase, api, v) !== false && (v.phase === 'yes' || L.step().move === 'go' || L.aside)) { api.go(); if (L.view().phase === v.phase && L.n + v.phase === seen) due = wall + 3; } }
@@ -105,6 +116,7 @@ function play(name, on, o) {
   ck(name + ': reaches the end', R.end, 'stopped on ' + L.step().id + ' (' + R.last + ') at ' + wall.toFixed(0) + ' s; T+' + R.t.toFixed(0));
   ck(name + ': every line fits 96 characters and reads the board', !R.bad.length, R.bad.join(' | '));
   ck(name + ': "reads" is what the board reads for as long as the line stands, and there is one task', !R.lag.length, R.lag.slice(0, 3).join(' | '));
+  ck(name + ': the line that answers a step stands until the player goes on', !R.fell.length, R.fell.slice(0, 3).join(' | '));
   ck(name + ': no click is met with silence', !R.silent.length, R.silent.join(' | '));
   return R;
 }
@@ -140,6 +152,18 @@ ck('the end says the lesson is complete and what to try next', /^Lesson complete
 for (const pick of ['same', 'warmer']) {
   const E = play('expects ' + pick, (id, phase, a) => { a.pick = pick; right(id, phase, a); }, { quiet: true, seed: 7 });
   ck('expects ' + pick + ': the answer names it', has(E, pick === 'same' ? /^You expected the same and were right\./ : /^You expected warmer\. .* about the same\.$/), E.lines.filter(x => /^You expected/.test(x.line)).map(x => x.line).join());
+}
+
+ck('right: each of those lines was watched for 5 s', ['hot_leg', 'steam', 'tower', 'scram', 'valve', 'minute', 'hold', 'source'].every(k => A.stood[k] >= 4.8), JSON.stringify(A.stood));
+/* SCRAM by the button: the caption goes back a broadcast before the trip shows. 5 s later the line still says the reactor is shut down. */
+for (const gap of [0.15, 0.5, 1, 2]) {
+  let after = '';
+  const G = play('SCRAM pressed twice, ' + gap + ' s apart', (id, phase, a) => {
+    if (id === 'scram' && phase === 'yes') { after = a.L.view().line; a.R.tripped = a.L.r.scrammed; }
+    if (id === 'scram' && phase === 'ask') { a.armed = true; a.after(gap, () => { a.armed = false; }); a.after(gap + 0.1, a.scram); return; }
+    right(id, phase, a);
+  }, { quiet: true });
+  ck('...5 s later the line still says the reactor is shut down, and it is', /reactor is shut down/.test(after) && G.tripped && !has(G, /button went back/), after);
 }
 
 /* ---- 2 wrong: every wrong part and a miss, on every step */
