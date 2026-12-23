@@ -525,7 +525,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   faster tapping overshoots. The taps of a set go together: one tap a plant-minute is too slow, and on the 30 MWe stage it
   tripped the reactor on SG level low-low about an hour in. The cap of 8 matters after a deep sag: from ΔREF about
   −50 °F (−28 °C) a single burst of every degree tripped the reactor on pressurizer level high on 5 of 5 runs; sets of 8
-  peaked at 85.8 % against the 87 % trip. **At full load, above 101 % REACTOR POWER, tap WITHDRAW once per set:** power reads
+  peaked at 85.8 % against the 87 % trip. **At full load, above 100.5 % REACTOR POWER, tap WITHDRAW once per set:** power reads
   about 101.5 % there (fission only, before decay heat builds), and a 2-tap set met the **103 %** power-range rod stop and
   was cut short (Ginna UFSAR ch 7, ML20339A027); one tap at a time peaked at 102.2 % on 15 of 15 seeds.
   On a plant with automatic rod control, that controller keeps the same band: it starts the rods at 1.5 °F (0.8 °C)
