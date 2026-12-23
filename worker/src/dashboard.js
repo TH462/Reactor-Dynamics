@@ -74,7 +74,7 @@ import { analyticsPage } from './analytics.js';
 import { usagePage } from './usage.js';
 import { sessionList, sessionDetail } from './sessions.js';
 import { featuresPage, featuresAction } from './features.js';
-import { pendingPage, pendingNote } from './pending.js';
+import { pendingPage, pendingNote, pendingDraft, NOTE_MAX } from './pending.js';
 
 function safeEqual(a, b) {
   if (a.length !== b.length) return false;
@@ -161,7 +161,12 @@ async function authed(env, request) {
  * index.js routes exactly one dashboard path, and every other POST falls through into the
  * CORS-fronted ingest handler. A `/dashboard/login` route would have to be added there, to
  * the cookie Path, and to the CORS boundary's list of exceptions. */
-function loginPage(msg, extra, status) {
+/* `carry` (Pending page only) goes through the sign-in as hidden fields: where to land, and a
+ * note whose session had run out, so what was typed on a phone is not lost. It is the sender's
+ * own text handed back, escaped; `next` is compared to one word and never used as an address. */
+function loginPage(msg, extra, status, carry) {
+  const c = carry || {};
+  const hidden = (name, v) => (v ? '<input type="hidden" name="' + name + '" value="' + esc(v) + '">' : '');
   const headers = Object.assign({ 'X-Robots-Tag': 'noindex' }, extra || {});
   return html('<!doctype html><html><head>' + PAGE_HEAD
     + '<title>Sign in — Reactor Dynamics</title></head><body>'
@@ -169,6 +174,7 @@ function loginPage(msg, extra, status) {
     + (msg ? '<p class="warn">' + esc(msg) + '</p>' : '')
     + '<form method="POST" action="/dashboard">'
     + '<input type="hidden" name="action" value="login">'
+    + hidden('next', c.next) + hidden('about', c.about) + hidden('text', c.text)
     + '<p><input type="password" name="password" autocomplete="current-password" '
     + 'autofocus style="padding:8px;font-size:16px;width:260px;max-width:70vw"></p>'
     + '<p><button type="submit" style="padding:8px 18px;font-size:15px">Sign in</button></p>'
@@ -315,6 +321,9 @@ export async function handleDashboard(env, url, request) {
 
     if (action === 'logout') return loginPage('Signed out.', { 'Set-Cookie': clearCookie() });
 
+    const carry = String(form.get('next') || '') === 'pending' || action === 'note'
+      ? { next: 'pending', about: String(form.get('about') || '').slice(0, 80), text: String(form.get('text') || '').slice(0, NOTE_MAX) } : null;
+
     if (action === 'login') {
       /* THE THROTTLE IS CHARGED BY EVERY ATTEMPT, AND BEFORE THE PASSWORD IS LOOKED AT
        * (dashboard review 2026-12-15, HIGH). It used to be charged only by a FAILURE, after
@@ -330,23 +339,28 @@ export async function handleDashboard(env, url, request) {
        * owner's four devices inside one minute — plus one typo; the session cookie lasts, so a
        * sign-in is rare. The IP is the limiter KEY and is never written anywhere — same promise
        * index.js makes for the ingest endpoint, and privacy.html depends on it. */
-      if (!await loginAllowed(env, request)) return loginPage('Too many attempts — wait a minute.', {}, 429);
+      if (!await loginAllowed(env, request)) return loginPage('Too many attempts — wait a minute.', {}, 429, carry);
       if (safeEqual(String(form.get('password') || ''), env.DASHBOARD_PASSWORD)) {
+        if (carry && carry.text) {
+          const back = await pendingDraft(env, carry.about, carry.text, 'You are signed in again. Press Send to save this note.');
+          back.headers.append('Set-Cookie', await mintCookie(env));
+          return back;
+        }
         return new Response(null, {
           status: 303,
           headers: {
-            Location: '/dashboard?view=analytics',
+            Location: '/dashboard?view=' + (carry ? 'pending' : 'analytics'),
             'Set-Cookie': await mintCookie(env),
             'Cache-Control': 'no-store',
             'Referrer-Policy': 'no-referrer',
           },
         });
       }
-      return loginPage('Wrong password.', {}, 401);
+      return loginPage('Wrong password.', {}, 401, carry);
     }
 
     if (action === 'note') {
-      if (!await authed(env, request)) return loginPage('Session expired — sign in again. The note was not saved.');
+      if (!await authed(env, request)) return loginPage('Session expired. Sign in and your note comes back, ready to send.', {}, 200, carry);
       return pendingNote(env, url, request, form);
     }
 
@@ -359,7 +373,7 @@ export async function handleDashboard(env, url, request) {
   }
 
   const session = await authed(env, request);
-  if (!session) return loginPage('');
+  if (!session) return loginPage('', {}, 200, url.searchParams.get('view') === 'pending' ? { next: 'pending' } : null);
 
   const view = url.searchParams.get('view');
   if (view === 'pending') return pendingPage(env, url);

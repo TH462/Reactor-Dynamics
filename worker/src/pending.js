@@ -377,6 +377,14 @@ export async function pendingNote(env, url, request, form) {
   });
 }
 
+// A note typed before the session ran out, back in its box after signing in. Nothing is saved.
+export async function pendingDraft(env, about, text, error) {
+  const opts = { draft: { about, text, error } };
+  const m = /^report:(.*)$/.exec(about);
+  if (!env.BUNDLES) return html('no bucket bound', 503);
+  return m && isId(m[1]) ? reportPage(env, m[1], opts) : listPage(env, opts);
+}
+
 export async function pendingPage(env, url) {
   if (!env.BUNDLES) return html('no bucket bound', 503);
   const img = url.searchParams.get('img');
