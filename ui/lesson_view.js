@@ -41,6 +41,7 @@
   function draw() {
     if (!L || L.line == null) return;
     var v = L.view(), a = document.activeElement, free = !drawn.placed || !a || a === document.body || ours(a), built = false, st = stage(), line = $('lessonLine'), key = $('lessonKey'), k = v.keys[0] || '';
+    fitBar();
     var same = line.textContent === v.line;
     if (!same) { line.textContent = v.line; line.title = v.line; }
     if (drawn.key !== k) { built = true; drawn.key = k; keyAt = performance.now(); key.hidden = !k; key.textContent = KEY[k] || ''; key.setAttribute('data-lsn-key', k); }
@@ -87,6 +88,23 @@
     var end = cur.querySelector(why ? '.lsn-why' : '.lsn-end');
     if ((grew || why) && end && end.offsetParent) end.scrollIntoView({ block: 'end' });
   }
+  /* THE BAR'S ROOM IS SETTLED ONCE, for the whole lesson: one row where the widest line and its key fit in this font at this width,
+   * else two rows from the first step to the last. A line that wrapped only when it had to would move the page under the player. */
+  function fitBar() {
+    var bar = $('scannerPanel'), w = bar.clientWidth;
+    if (!w || drawn.barW === w) return;
+    drawn.barW = w;
+    var c = document.createElement('div'), need = 0;
+    function wide(cls, text) { c.className = cls; c.textContent = text; return c.getBoundingClientRect().width; }
+    c.setAttribute('style', 'position:absolute!important;visibility:hidden!important;display:block!important;white-space:nowrap!important;width:auto!important;margin:0!important');
+    bar.appendChild(c);
+    var tag = wide('lsn-tag', 'LESSON ' + def.number), key = Math.max(wide('btn lsn-key', KEY.go), wide('btn lsn-key', KEY.show));
+    (function all(o) { Object.keys(o).forEach(function (k) {
+      if (typeof o[k] === 'string') need = Math.max(need, wide('lsn-line', o[k].replace(/\{\w+\}/g, '555')));
+      else if (o[k] && typeof o[k] === 'object') all(o[k]); }); })(def.steps.map(function (st) { return [st.ask, st.yes, st.any, st.hint, st.mid, st.lapsed, st.waiting, st.no, st.anyItem]; }).concat(def.aside));
+    bar.removeChild(c);
+    bar.classList.toggle('lsn-tall', tag + need + key + 30 > w);      // 30: the bar's padding and its gaps
+  }
   function act(fn) { fn(); feed(null); redraw(); }
   function redraw() { draw(); var B = H.board(); if (B && B.setScope) B.setScope(V.scope()); }
 
@@ -127,7 +145,7 @@
       clearInterval(tick); document.removeEventListener('click', onClick); document.removeEventListener('keydown', onKeydown, true);
       if (layer && layer.parentNode) layer.parentNode.removeChild(layer);
       layer = null; L = null; def = null; lastSnap = null;
-      $('scannerPanel').classList.remove('lesson');
+      $('scannerPanel').classList.remove('lesson', 'lsn-tall');
       $('lessonLine').textContent = ''; $('lessonKey').hidden = true;
       var B = H.board(); if (B && B.setScope) B.setScope(null);
       var cur = $('instrCurrent'); if (cur && cur.querySelector('.lsn-pane')) cur.innerHTML = '';

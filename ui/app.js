@@ -3294,7 +3294,10 @@
     });
     var cap = Math.max(1, Math.min(ALARM_COLS_MAX, Math.floor(((stacked ? stack.clientWidth : (avail - 8) * ALARM_SHARE) - 10 + ALARM_COL_GAP) /
       (ALARM_COL_W + ALARM_COL_GAP))));
-    if (!tiles.length) { alarmNeed = 1; settleAlarmCols(panel, cap, stacked); return; }
+    /* A LESSON HOLDS THE PANEL AT ITS FULL WIDTH from its first step to its end: an alarm that opened the second column in the middle
+     * of a wait moved the chart and the panel under the player (GitHub's run of rc30: wider fonts wrap more names, so it came sooner). */
+    var least = lessonOn() && !stacked ? cap : 1;
+    if (!tiles.length) { alarmNeed = least; settleAlarmCols(panel, cap, stacked); return; }
     // Heights are taken with every tile in one column of the real width: a name wraps rather than being cut.
     var probe = document.createElement('div');
     probe.className = 'alarm-col alarm-probe';
@@ -3307,7 +3310,7 @@
       if (y && y + hs[i] > H) { cols.push([]); y = 0; }
       cols[cols.length - 1].push(t); y += hs[i] + ALARM_TILE_GAP;
     });
-    alarmNeed = Math.min(cap, cols.length);
+    alarmNeed = Math.max(least, Math.min(cap, cols.length));
     while (cols.length > cap) { var rest = cols.pop(); cols[cols.length - 1] = cols[cols.length - 1].concat(rest); }
     stack.innerHTML = '';
     cols.forEach(function (c) {
@@ -8786,6 +8789,7 @@
     setFocus('instructor', true);
     inspectClear();
     resumeSim();
+    layoutAlarms();                       // to its full width at the press of Start, not at the first alarm
     if (latest) render(latest);
   }
   /* Ends the lesson and leaves the plant as it is. Any new plant ends it too. */
@@ -10444,8 +10448,21 @@
   var laneDom = null;   // { key, host, lanes: [{ chrome, rng, val, phys }], nums: [{ val, phys }], tag }
   function setTxt(el, s) { if (el && el.__t !== s) { el.__t = s; el.textContent = s; } }
   function setPos(el, prop, s) { if (el && el['__' + prop] !== s) { el['__' + prop] = s; el.style[prop] = s; } }
+  /* A NAME THAT NEEDS A THIRD LINE IN THE PLAYER'S FONT IS DRAWN SMALLER, 8.5 px at the least. The column's width is the chart's, so the
+   * numbers and the traces stay where they are. MEASURED 2026-12-23 at 1366x768: 6 of 136 names were cut in Verdana, none now, and none
+   * in the Mac's own font. At 1024x768 the column is 58 px and many names are cut in any font; those keep their size. */
+  function fitLaneNames(host, colW) {
+    if (laneDom.colW === colW) return;
+    laneDom.colW = colW;
+    host.querySelectorAll('.lane-value .lane-name').forEach(function (n) {
+      n.style.fontSize = '';
+      for (var px = parseFloat(getComputedStyle(n).fontSize); px > 8.5 && n.scrollHeight > n.clientHeight + 1;) { px = Math.max(8.5, px - 0.5); n.style.fontSize = px + 'px'; }
+      if (n.scrollHeight > n.clientHeight + 1) n.style.fontSize = '';
+    });
+  }
   function drawLanes(lanes, numRows, zeroPct) {
     var host = $('chartFloats'); if (!host) return;
+    var colW = host.clientWidth;                         // read before this paint writes anything
     numRows = numRows || [];
     if (!lanes.length && !numRows.length) { laneDom = null; setHTML(host, ''); return; }
     /* The run-start line's LABEL. Without it the line is one more unexplained vertical among
@@ -10516,6 +10533,7 @@
       if (d.phys) setTxt(d.phys, R.ser.fmt(R.dval));
     });
     if (laneDom.tag) setPos(laneDom.tag, 'left', zeroPct.toFixed(2) + '%');
+    fitLaneNames(host, colW);
   }
 
   /* ==================================== CHART SETTINGS WINDOW (#454, 2026-08-11) ========
@@ -12954,7 +12972,6 @@
       // Logo version chip — same changelog the Settings button opens.
       if ($('logoVer')) {
         $('logoVer').style.cursor = 'pointer';
-        $('logoVer').title = 'Release version — open the changelog';
         $('logoVer').addEventListener('click', function () { openSiteDoc('changelog'); });
       }
       /* THE LOGO GOES HOME EVEN UNDER A BACKDROP (owner, 2026-12-09: "Clicking on the reactor
@@ -15002,11 +15019,20 @@
     buildStatusBar(); buildViewSwitcher(); buildViews();
   }
 
+  /* The whole version where the row has room for it, else without its first word: beside TEST BUILD a wide font left it 14 px short
+   * (MEASURED 2026-12-23 in Verdana, 1250 to 1400 px windows). The hover always has all of it. */
+  function fitVersion() {
+    var e = $('logoVer'), full = window.RD_RELEASE || ''; if (!e) return;
+    if (e.textContent !== full) e.textContent = full;
+    if (e.scrollWidth > e.clientWidth) e.textContent = full.replace(/^\w+ (?=\d)/, '');
+    e.title = full + (full ? '. ' : '') + 'Open the changelog';
+  }
   // ============================================================ init
   function init() {
     // Release version by the logo (site/release.js). Stays blank if the file is
     // missing rather than printing a placeholder that could go stale unnoticed.
-    if ($('logoVer')) $('logoVer').textContent = window.RD_RELEASE || '';
+    fitVersion();
+    if ($('logoVer') && typeof ResizeObserver !== 'undefined') new ResizeObserver(fitVersion).observe($('logoVer').parentNode);
     ui.series = Object.assign({}, PROFILES.pwr.defaultSeries);
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     service = new RD.SimulationService({ seed: 0x1234 });

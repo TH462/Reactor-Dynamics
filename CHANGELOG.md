@@ -30,7 +30,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc30] — 2026-12-23
+- **Wide fonts (Linux, and players who set their own).** rc30 passed on the Mac and failed four layout checks on GitHub. A strip chart name that needs
+  a third line is drawn smaller, 8.5 px at the least: at 1366x768 6 of 136 names were cut. The version beside the logo drops the word "Alpha"
+  where TEST BUILD leaves no room (the hover has all of it). A lesson's bar takes two rows for the whole lesson when its widest line does not fit in
+  one, and the alarm panel keeps two columns for the whole lesson, so an alarm no longer moves the chart. Three gates now draw the page a second time
+  in Verdana and Menlo (`test/wide_font.js`; `RD_WIDE_FONT=1` does it to any browser gate). `verify_paint_strobe` prints NOT REPRODUCED on a
+  machine too slow for its time warp check, and the score then misses the baseline.
+
+## [Alpha 1.11.3-rc31] — 2026-12-23
 
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
   the Scanner's place, answered by clicking parts of the diagram: the three loops, a scram, and the heat that remains. The
