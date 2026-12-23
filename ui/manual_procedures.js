@@ -3738,8 +3738,8 @@
                   * the dilution started in step 3 warms the water about 3 degF a plant-minute, so the player spent 80 to 106 INSERT taps fighting
                   * it and step 4 took 286 to 446 s of real time at the card's speeds (MEASURED). The heat is what the next LOAD increase needs:
                   * once the water is back, the turbine takes it. Still graded on ΔREF, never a rod count (OWNER RULING row 5, "5. Yes").
-                  * A real plant in manual gets +/-10 degF of Tref in Modes 1 and 2 (McGuire OP/0/A/6100/006 step 2.2, ML020440789); "power defect
-                  * ... is thus overcome with boron dilution" (WTSM 19.4, ML11223A342). +5 is the edge of the temperature tile's green band.
+                  * "The increase in power defect associated with a power escalation, is thus overcome with boron dilution" (WTSM 19, ML11223A342).
+                  * +5 is the edge of the temperature tile's green band.
                   * Step 9 still holds +/-1.5 degF for 5 plant-minutes, once the boron has stopped. */
                  { p: 'tavg_tref_dev_c', op: '~', v: 0.972, tol: 1.833, hold_s: 30, latch: true,
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 15.5, label: 'LOAD was already set past 15 MW' },
@@ -3769,10 +3769,11 @@
                  { p: 'tavg_tref_dev_c', op: '~', v: 0.972, tol: 1.833, hold_s: 30, latch: true,   /* the climb band, see 4f */
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF', 'Reactor Power'],
                    ask: 'Bring ΔREF back between −1.5 and +5.0 °F for half a plant-minute. If it is below −1.5, tap WITHDRAW; if above +5.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',
-                   note: 'This usually takes 2 to 4 plant-minutes. ΔREF may keep rising after that, to about +12 °F, or +17 °F after the startup walkthrough. The next LOAD increase brings it down. Keep AVG COOLANT TEMPERATURE under 590 °F in every stage, because the plant trips on high temperature before it trips on high power. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see two alarms: Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the warmer water raises SG PRESS until the ATMOS DUMP opens, near 1055 psi. This is normal, and they clear by themselves.',   /* critic L1: the cut can land while 4h is live */
+                   note: 'This usually takes 2 to 4 plant-minutes. ΔREF may keep rising after that, and the next LOAD increase brings it down. If you stop here, press Pause. If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. Keep AVG COOLANT TEMPERATURE under 590 °F in every stage, because the plant trips on high temperature before it trips on high power. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see two alarms: Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the warmer water raises SG PRESS until the ATMOS DUMP opens, near 1055 psi. This is normal, and they clear by themselves.',   /* critic L1: the cut can land while 4h is live */
                    wait_speed: 5, label: 'ΔREF between −1.5 and +5.0 °F for half a plant-minute' },
                  { cont: true, p: 'power_pct', op: '>', v: 28, label: 'REACTOR POWER near 30 %' },
-                 { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' }],
+                 { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, latch: true,   /* latched 2026-12-23: a player who pauses on the lit card warms past 576 °F, and Continue went dark */
+                   label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' }],
           /* + `Rod Speed — Normal` (#735, develop's item 5 sweep): the text says "at MED" and this
            * is the leg's FIRST rod move. The player arrives from `pwr_startup`, whose last rod
            * step (13 since the 2026-09-23 reconcile) says "Press SLOW", so the selector IS at SLOW and nothing before this step changes it —
@@ -3810,10 +3811,10 @@
                     * live. MEASURED (seed 42): typical ON at +381 s, 2230 psia / 565.8 °F / 53.5 % power, OFF 2 s later; 15 mistake routes
                     * the same or ON +428-436 s for 2 s; late_pull_7 4 s, cold_late_5 161 s; NOT lit on the main chain (hence "can"). The 2 s is the global alarm_min_on_s
                     * holding a noise touch (deviation -7.4 to -9.5 vs the -10 setpoint), so the note gives no duration. */
-                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If letdown stays shut, the warming water fills the pressurizer and trips the reactor. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from step 4. This is normal, and each one clears by itself.',
+                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If letdown stays shut, the warming water fills the pressurizer and trips the reactor. If you stop here, press Pause. If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from step 4. This is normal, and each one clears by itself.',
                    wait_speed: 5, label: 'ΔREF between −1.5 and +5.0 °F for half a plant-minute' },
                  { cont: true, p: 'power_pct', op: '>', v: 47, label: 'REACTOR POWER near 50 %' },
-                 { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],
+                 { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, latch: true, label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],
           hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF'] },
         { text: 'Wait for the boron to fall, then raise the load to 75 MWe.',
         why: 'CONTROL ROD POSITION already reads about 550 of 627, and the rest of the power increase uses about 50 more steps. Falling boron strengthens the reaction, so the rods can stay lower and keep travel to use later.',
@@ -3831,9 +3832,13 @@
           accs_ordered: true,
           accs: [/* #870 the first boron hold (see stage 4's sibling at 90 MWe for the source). MEASURED, menu route,
                   * no hold: bank 602 at 75 MWe with boron 889 ppm, 612 at 90 MWe with 874, pinned on 627 on the chain. */
-                 { p: 'boron_ppm', op: '<', v: 885.5,   /* "885" as BORON CHEM draws it, [884.5, 885.5) */
+                 { p: 'boron_ppm', op: '<', v: 885.5,
+                   /* 2026-12-23 (critic round 1): 5c can tick while the water still warms. A player who reads for 8 s then sat here at 10× to ΔREF +20 to
+                    * +23 °F, dump 53 to 100 % open (MEASURED, 10 of 15 rides). The heat is what LOAD 75 needs, so ΔREF above +5.0 (the tile's 5.1) lets
+                    * them go on: peak +11 to +12 °F, dump shut. */
+                   overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 2.806, label: 'ΔREF is above +5.0 °F, so the water is warm enough for the next LOAD increase' },   /* "885" as BORON CHEM draws it, [884.5, 885.5) */
                    hl_watch: ['Boron Concentration', 'ΔREF'],
-                   ask: 'Wait for BORON CHEM to read 885 ppm or below. The dilution warms the water. Whenever ΔREF reads above +5.0 °F, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',   /* develop-l: 'Up to about 15 plant-minutes' cut (reviewer M2): on the ΔREF card 6a is met on entry on every route (MEASURED, replay 0 s; raise_no_6a_insert retired) */   /* #944: MEASURED 6a ticks 1.2-15.2 plant-min (typical 11.7) and 0-12 sets (typical 8), routes following the INSERT rule; the old '12 to 16' and '4 to 11' held on no route that did */
+                   ask: 'Wait for BORON CHEM to read 885 ppm or below, or for ΔREF to read above +5.0 °F. The falling boron warms the water, and the next LOAD increase uses that heat.',   /* develop-l: 'Up to about 15 plant-minutes' cut (reviewer M2): on the ΔREF card 6a is met on entry on every route (MEASURED, replay 0 s; raise_no_6a_insert retired) */   /* #944: MEASURED 6a ticks 1.2-15.2 plant-min (typical 11.7) and 0-12 sets (typical 8), routes following the INSERT rule; the old '12 to 16' and '4 to 11' held on no route that did */
                    wait_speed: 10, speed_text: '10× while the boron falls.', label: 'BORON CHEM 885 ppm or below' },
                  { cmd: { action: 'set_load_target', mwe: 75 },
                    hl: ['Load Setpoint'],
@@ -3859,7 +3864,7 @@
           control: 'Control Bank', target: 'OUTPUT 90 MWe; ΔREF between −1.5 and +5.0 °F',
           /* layman 2026-12-22: it dropped the clock unannounced. MEASURED, a literal reader tapping every 60 / 65 / 75 / 90 s: lit in this step
            * on 3 / 4 / 6 / 6 of 6 runs; `tavg_dev_low` in step 6 on 0 / 0 / 6 / 6. */
-          predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high'], expect_alarms: ['pzr_pressure_low'],
+          predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
           cmd: { action: 'set_load_target', mwe: 90 }, hold: 600, wait_hint: false,
           /* replay_then (the fixed stage pull) retired 2026-12-14-develop-l: the replay reads this card's ΔREF rule (procedures_harness cardTrim) */
           accs_ordered: true,

@@ -123,7 +123,7 @@ Note: You may see an alarm here: Pressurizer Pressure Low. The water shrinks as 
 
 Suggested time warp: 5×.
 
-Note: This usually takes 2 to 4 plant-minutes. ΔREF may keep rising after that, to about +12 °F, or +17 °F after the startup walkthrough. The next LOAD increase brings it down. Keep AVG COOLANT TEMPERATURE under 590 °F in every stage, because the plant trips on high temperature before it trips on high power. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see two alarms: Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the warmer water raises SG PRESS until the ATMOS DUMP opens, near 1055 psi. This is normal, and they clear by themselves.
+Note: This usually takes 2 to 4 plant-minutes. ΔREF may keep rising after that, and the next LOAD increase brings it down. If you stop here, press Pause. If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. Keep AVG COOLANT TEMPERATURE under 590 °F in every stage, because the plant trips on high temperature before it trips on high power. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see two alarms: Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the warmer water raises SG PRESS until the ATMOS DUMP opens, near 1055 psi. This is normal, and they clear by themselves.
 
 Background
 
@@ -148,7 +148,7 @@ Suggested time warp: 10× while OUTPUT rises.
 
 Suggested time warp: 5×.
 
-Note: If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If letdown stays shut, the warming water fills the pressurizer and trips the reactor. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from step 4. This is normal, and each one clears by itself.
+Note: If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If letdown stays shut, the warming water fills the pressurizer and trips the reactor. If you stop here, press Pause. If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from step 4. This is normal, and each one clears by itself.
 
 Background
 
@@ -161,7 +161,7 @@ Cold water shrinks, so PRIMARY PRESSURE falls in each stage until the rods warm 
 
 *Lower boron now means the rods do not run out of travel later.*
 
-()6a. Wait for BORON CHEM to read 885 ppm or below. The dilution warms the water. Whenever ΔREF reads above +5.0 °F, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.
+()6a. Wait for BORON CHEM to read 885 ppm or below, or for ΔREF to read above +5.0 °F. The falling boron warms the water, and the next LOAD increase uses that heat.
 
 Suggested time warp: 10× while the boron falls.
 

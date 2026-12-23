@@ -30,7 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-- **Raise power step 4 takes about 1.5 to 2.5 minutes of real time again** (it was 5 to 7.5). In steps 4 to 7 the card now asks for ΔREF between −1.5 and +5.0 °F (−0.8 and +2.8 °C) for half a plant-minute before the next load increase; it asked for ±1.5 °F (±0.8 °C) held for 2 plant-minutes, which meant inserting rods against the falling boron. Step 9 still holds ±1.5 °F at full power. The whole walkthrough is about 50 plant-minutes, was about 70. The alarm notes of steps 4 to 7 are re-measured. New check `real_s`: no step of this walkthrough may take more than 180 s of real time for a typical reader, or 300 s for one who taps every 90 s.
+- **Raise power step 4 takes about 1.5 to 2.5 minutes of real time again** (it was 5 to 7.5). In steps 4 to 7 the card now asks for ΔREF between −1.5 and +5.0 °F (−0.8 and +2.8 °C) for half a plant-minute before the next load increase; it asked for ±1.5 °F (±0.8 °C) held for 2 plant-minutes, which meant inserting rods against the falling boron. Step 9 still holds ±1.5 °F at full power. The whole walkthrough is about 50 plant-minutes, was about 70. The alarm notes of steps 4 to 7 are re-measured. Step 6 no longer makes the player wait on boron once the water is warm, step 7's Heatup Rate High no longer slows the clock, and Continue stays lit for a player who pauses on steps 4 and 5. New checks ride a player who reads for 8 s a row: no step may take more than 180 s of real time, or 300 s for one who taps every 90 s.
 
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
