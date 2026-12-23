@@ -85,35 +85,20 @@
       paint();
     }
 
-    /* Seat a leg's dashes on its pipe's: drawn the same way along, and offset by the arc length to the joint, so a
-     * dash crosses the flange unbroken. Dash pattern at arc s is (s + offset); the writer's static offset is -25t on
-     * a line drawn forward and +25t on one drawn in reverse (std_pipe writeDashes). */
-    function seat(L) {
-      var j = L.join;
-      if (!j || !L.f) return;
-      var P = K.DASH_PERIOD || 25, pts = j.atEnd ? [L.p, L.c] : [L.c, L.p];
-      var off = (j.drawn < 0 ? 1 : -1) * P * j.t + (j.atEnd ? j.len : -L.len);
-      var t = ((j.drawn < 0 ? off : -off) / P) % 1;
-      L.f.setAttribute('points', pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '));
-      L.f.setAttribute('data-dash-t', ((t + 1) % 1).toFixed(6));
-      L.f.setAttribute('data-dash-dir', String(j.drawn));
-      L.f.setAttribute('data-dash-sign', String(j.drawn));
-    }
+    // a leg's marks cross the flange unbroken (std_pipe seat)
+    function seat(L) { if (L.join && L.f) env.StdPipe.seat(L.f, [L.p, L.c], L.join, 0); }
 
     function paintLeg(L, s) {
-      var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys].join('|');
+      var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys, s.phase, s.v, s.strat].join('|');
       if (key === L.key || !L.g) return;
       L.key = key;
       set(L.g.childNodes[1], 'stroke', s.bore);
       if (!L.f) return;
-      set(L.f, 'stroke', s.flow);
-      if (s.speed > 0) K.setFlowSpeed(L.f, s.speed, s.rev, s.sys);
-      L.f.style.animationPlayState = s.moving ? 'running' : 'paused';
-      L.f.style.opacity = s.moving ? 0.92 : s.still;
+      env.StdPipe.follow(L.f, s);
     }
 
     function paint() {
-      var fl = K.phaseTempColor(st.contents, st.temp), mv = moving();
+      var fl = env.StdPipe.fluidAt(st.contents, st.temp, st.v), mv = moving();
       legs.forEach(function (L) {
         set(L.port, 'data-phase', st.contents);
         set(L.port, 'data-temp', st.temp);
@@ -121,7 +106,7 @@
         // a fitting driven to flowing:false must stop the pipes joined to it as well (#236)
         set(L.port, 'data-active', mv && L.st !== 'off' ? '1' : '0');
         if (L.join) { if (L.state) paintLeg(L, L.state); }
-        else paintLeg(L, { bore: fl.bore, flow: fl.flow, moving: mv && L.st !== 'off', speed: st.speed, rev: false, sys: '', still: 0 });
+        else paintLeg(L, { bore: fl.bore, flow: fl.flow, moving: mv && L.st !== 'off', speed: st.speed, rev: false, sys: '', still: 0, phase: st.contents, temp: st.temp, v: st.v });
       });
     }
 
@@ -142,6 +127,7 @@
         if (!props) return;
         if (props.contents != null) st.contents = props.contents;
         if (props.temp != null && isFinite(+props.temp)) st.temp = +props.temp;
+        if (props.v != null) st.v = Math.round(props.v * 100) / 100;   // steam by volume
         if (props.flowing != null) st.rate = props.flowing ? authoredRate : 0;
         if (props.flow != null) st.rate = Math.max(0, Math.min(100, +props.flow));
         if (props.speed > 0) st.speed = Math.max(0.1, Math.min(4, +props.speed));

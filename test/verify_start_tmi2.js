@@ -22,9 +22,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
         return e.children.length === 0 && /^new$/i.test(e.textContent.trim()) && e.getClientRects().length; });
       return { names: [].map.call(m.querySelectorAll('.mp-cat-t'), function (e) { return e.firstChild.textContent; }).join(),
                ch: RD.Flags.channel ? RD.Flags.channel() : '?',
-               badges: b.map(function (e) { var r = e.closest('[data-mmode]'); return (r ? r.getAttribute('data-mmode') : '?') + ' ' + getComputedStyle(e).color; }).join() }; });
+               badges: b.map(function (e) { var r = e.closest('[data-mmode]'); return (r ? r.getAttribute('data-mmode') : '?') + ' ' + getComputedStyle(e).backgroundColor; }).join() }; });
     ck(T + 'the public menu lists Free Play, Scenarios, Walkthroughs, Lessons', menu.names === 'Free Play,Scenarios,Walkthroughs,Lessons' && menu.ch === 'public', JSON.stringify(menu));
-    ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(121, 210, 151)', menu.badges);
+    ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(47, 107, 74)', menu.badges);
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '.png') });
     await p.click('[data-mmode="free"]');
     ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 4 && !/Three Mile/.test(await p.textContent('#mpContent')));

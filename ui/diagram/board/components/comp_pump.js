@@ -1,13 +1,31 @@
-/* comp_pump.js — centrifugal pump (RCP-style casing + impeller), ported from
- * inbox/design_import/Pump.dc.html per ui/diagram/board/PORTING_CONTRACT.md.
+/* comp_pump.js — centrifugal pump, cover off: a volute casing, the fluid it moves, a six-vane impeller.
  *
- * update({ running, speed, temp }) — running + speed (0..1) drive the impeller
- * spin (2.8 s slow -> 0.35 s fast, stopped below 2%); temp (deg C) drives the
- * fluid disc color via StdPipe.phaseTempColor. Suction/discharge angles are
- * fixed from cfg — the design's pointer-drag nozzle rotation (hit lines, grab
- * rings, snap ticks) is stripped. The control box (cfg.showControls) renders an
- * ON/OFF toggle or a speed slider per cfg.control; interactions only emit
- * env.onControl('toggle'|'speed', v) — rendered state comes from update().
+ * THE OUTLET LEAVES ALONG THE EDGE OF THE CASING (owner, 2026-12-22: "adjust them so that the outlet comes
+ * out tangently from the casing of the pump like they do in a real centrifugal pump"). The casing is a spiral
+ * that widens round the wheel in the direction it turns and runs straight out into the discharge flange; the
+ * suction pipe goes in under the wheel to the eye. The wheel turns clockwise with backward-curved vanes, so an
+ * outlet up leaves from the LEFT edge, right from the TOP, down from the RIGHT, left from the BOTTOM. A pump
+ * whose suction pipe comes in on that edge is a mirror image (casing, vanes and spin together), and so is one
+ * with cfg.mirror true.
+ *
+ * Drawn in canvas px round the shaft, which is the centre of the tile: GEOM gives each pipe size its casing.
+ * The suction port is on the shaft's own line, the discharge port `e` px to one side of it, both whole px from
+ * the shaft, so a tile whose centre is on a whole px puts both flanges exactly on their pipes.
+ *
+ * THE NECKS SHOW THE PIPE'S FLUID (owner, 2026-12-22: "Also show the flow inside the flanges of the pump as
+ * well"): the board hands each neck its pipe (joinPipe, once per layout) and that pipe's colour and motion
+ * (paintLeg, when they change), as it does the tees (comp_tee.js), so a dash crosses the flange unbroken.
+ *
+ * STEAM IN THE CASING (owner, 2026-12-22: "Those pictures still show water in the pumps when the line is full of steam."): with
+ * flow, the outlet pipe's own bubbles and slugs run round the volute and out; as the flow dies they settle into steam over water
+ * with a level surface, at the height where the steam's share of the casing is the pipe's (RD.BoardH.hollow).
+ *
+ * update({ running, speed, temp, contents, cavitating, shake, bubbles }) — running + speed (0..1) drive the impeller spin (2.8 s slow -> 0.35 s
+ * fast, stopped below 2%; a stopped wheel is dark steel, a turning one bright, so the two differ in a still
+ * picture); temp (deg C) drives the fluid colour via StdPipe.phaseTempColor. Suction/discharge angles are
+ * fixed from cfg. The control box (cfg.showControls) renders an ON/OFF toggle or a speed slider per
+ * cfg.control; interactions only emit env.onControl('toggle'|'speed', v), and rendered state comes from
+ * update(). Every pump on the boards has its own buttons elsewhere, so the box is not drawn there.
  */
 (function () {
   'use strict';
@@ -15,6 +33,8 @@
   RD.BoardComps = RD.BoardComps || {};
   RD.BoardComps['Pump'] = { build: build };
 
+  var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  var EDGE = '#0a1218', VANE_ON = '#b9c8d1', VANE_OFF = '#4a5e6c', HUB_ON = '#7d92a0', HUB_OFF = '#33444f';
   var MONO = "'IBM Plex Mono',monospace";
 
   function ensureStyles() {
@@ -32,122 +52,154 @@
       '.rcp-cav .rcp-cav-arcs{animation:rcpArcPulse .5s ease-in-out infinite}' +
       // three severities (owner 2026-12-11): one pair of marks and a slow tremble, two pairs, three pairs and a fast one
       '.rcp-cav.lv1 .l2,.rcp-cav.lv1 .l3,.rcp-cav.lv2 .l3{display:none}.rcp-cav.lv1 .rcp-body{animation-duration:.2s}.rcp-cav.lv3 .rcp-body{animation-duration:.07s}' +
-      '@media (prefers-reduced-motion: reduce){.rcp-cav .rcp-body,.rcp-cav .rcp-cav-arcs{animation:none!important}.rcp-cav .rcp-cav-arcs{opacity:1}}';
+      /* CAVITATION BUBBLES (owner, 2026-12-22: "Let's add cavitation bubbles in the pumps."): steam flashes at the eye, is thrown out
+       * between the vanes and collapses where the pressure comes back, at the rim. Three rings of six, a third of a cycle apart. */
+      '@keyframes pumpCav{0%{transform:rotate(14deg) scale(.42);opacity:0}18%{opacity:1}72%{opacity:1}100%{transform:rotate(-14deg) scale(1.02);opacity:0}}' +
+      '.pump-cav{transform-origin:0 0;animation:pumpCav .9s linear infinite}.pump-cav.r2{animation-delay:-.3s}.pump-cav.r3{animation-delay:-.6s}' +
+      '@media (prefers-reduced-motion: reduce){.pump-cav{animation:none!important;transform:rotate(6deg) scale(.62)}.pump-cav.r2{transform:rotate(-2deg) scale(.8)}.pump-cav.r3{transform:rotate(-12deg) scale(.98)}.rcp-cav .rcp-body,.rcp-cav .rcp-cav-arcs{animation:none!important}.rcp-cav .rcp-cav-arcs{opacity:1}}';
     (document.head || document.documentElement).appendChild(s);
   }
 
-  function mix(a, b, t) {
-    t = Math.max(0, Math.min(1, t));
-    return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * t) + ',' + Math.round(a[1] + (b[1] - a[1]) * t) + ',' + Math.round(a[2] + (b[2] - a[2]) * t) + ')';
-  }
-  function toArr(hx) {
-    return [parseInt(hx.slice(1, 3), 16), parseInt(hx.slice(3, 5), 16), parseInt(hx.slice(5, 7), 16)];
-  }
+  /* canvas px per pipe size. d bore; e shaft to the outlet's centre line; tip wheel radius; r0 the casing's
+   * inside radius at the tongue; rm the same at the throat, where the outlet starts; w wall; out / inn shaft to the flange faces */
+  var GEOM = {
+    small:  { d: 4,  e: 12, tip: 10.3, r0: 11.3, rm: 14.5, w: 2.6, out: 20, inn: 22, bolt: 0.95 },
+    medium: { d: 8,  e: 18, tip: 15.8, r0: 17,   rm: 22.5, w: 3.6, out: 30, inn: 30, bolt: 1.5 },
+    large:  { d: 12, e: 15, tip: 17,   r0: 18.2, rm: 22.5, w: 4.2, out: 40, inn: 35, bolt: 1.8 }
+  };
+  var TIP = 33.84;   // the wheel's radius in its own drawing units
+
   function angleToDir(a) {
     a = ((a % 360) + 360) % 360;
     return (a < 45 || a >= 315) ? 'right' : a < 135 ? 'down' : a < 225 ? 'left' : 'up';
   }
 
-  var COOL = [44, 88, 152], HOT = [176, 56, 34];
-  var FLUID_HEAT = { coldLeg: 0.05, coolWater: 0.14, condensate: 0.07, hotLeg: 0.9 };
-
   function build(cfg, env) {
     ensureStyles();
-    var h = env.h;
-    var K = env.StdPipe.createKit(h);
-
-    var cx = 150, cy = 135, R = 50, fluidR = 38;
+    var h = env.h, K = env.StdPipe.createKit(h);
     var fluid = cfg.fluid || 'coldLeg';
     var portSize = (cfg.psize && cfg.psize !== 'auto') ? cfg.psize
       : ((fluid === 'coldLeg' || fluid === 'hotLeg') ? 'large' : 'medium');
+    var G = GEOM[portSize] || GEOM.medium;
     var suctionAngle = cfg.suctionAngle == null ? 180 : cfg.suctionAngle;
     var dischargeAngle = cfg.dischargeAngle == null ? 270 : cfg.dischargeAngle;
-    var suctionShift = cfg.suctionShift || 0;  // lateral offset of the suction nozzle along the casing
+    var outDir = angleToDir(dischargeAngle), inDir = angleToDir(suctionAngle);
+    var EDGE_OF = { up: 'left', right: 'up', down: 'right', left: 'down' };   // the edge a clockwise wheel throws that outlet from
+    var mirror = cfg.mirror != null ? !!cfg.mirror : EDGE_OF[outDir] === inDir;
     var showControls = !!cfg.showControls;
     var ctrlMode = cfg.control || 'slider';
     var pumpName = (cfg.name && String(cfg.name).trim()) ? String(cfg.name).trim() : 'RCP SPEED';
+    var W = cfg.width || 112, H = cfg.height || 86;
 
-    // fluid disc color: global temperature ramp when a temp is supplied, else the
-    // design's fluid-preset fallback (power term fixed at 100% — no power prop here)
-    function fluidColors(tempC, contents) {
-      if (tempC != null && env.StdPipe.phaseTempColor) {
-        // STEAM in the casing takes the steam styling (owner 2026-11-13); the wiring hands it the same fixed point the pipes use
-        var base = toArr(env.StdPipe.phaseTempColor(contents === 'steam' ? 'steam' : 'water', tempC).bore);
-        return { dark: mix(base, [8, 14, 20], 0.12), light: mix(base, [255, 255, 255], 0.22) };
+    // The casing is worked out for a clockwise wheel with its outlet up (so on the left edge), then mirrored and turned.
+    var TURN = { up: [1, 0], right: [0, 1], down: [-1, 0], left: [0, -1] }[outDir];
+    function at(x, y) {
+      if (mirror) x = -x;
+      return [x * TURN[0] - y * TURN[1], x * TURN[1] + y * TURN[0]];
+    }
+    function pathOf(pts) { return 'M' + pts.map(function (p) { var q = at(p[0], p[1]); return q[0].toFixed(2) + ',' + q[1].toFixed(2); }).join(' L'); }
+    var xi = G.e - G.d / 2, xo = G.e + G.d / 2;                     // the outlet's two walls
+    var A0 = 180 + Math.acos(xi / G.r0) * 180 / Math.PI;            // the tongue: where the inner wall meets the casing
+    function rad(a) { return G.r0 + (G.rm - G.r0) * Math.max(0, (a - A0) / (540 - A0)); }   // widens with the rotation, tongue to throat
+    // the outline `w` outside the fluid (w 0: the fluid itself), from the outlet's outer wall round to its inner one
+    function shellPts(w, reach) {
+      var pts = [[-(w ? G.rm + w : xo), -reach]], a;
+      if (!w) pts.push([-xo, -G.out * 0.72]);
+      for (a = 540; a > A0; a -= 5) {
+        var r = rad(a) + w, t = a * Math.PI / 180, x = r * Math.cos(t), y = r * Math.sin(t);
+        if (a < 360 && x < -xi + w && y < 0) break;             // met the outlet's inner wall
+        pts.push([x, y]);
       }
-      var heatBase = FLUID_HEAT[fluid] != null ? FLUID_HEAT[fluid] : 0.05;
-      var heatFrac = Math.min(1, heatBase + 0.12);
-      return { dark: mix(COOL, HOT, heatFrac), light: mix(COOL, HOT, Math.min(1, heatFrac + 0.1)) };
+      pts.push([-xi + w, -Math.sqrt(Math.max(0, Math.pow(G.r0 + w, 2) - Math.pow(xi - w, 2)))]);
+      pts.push([-xi + w, -reach]);
+      return pts;
     }
-    var c0 = fluidColors(null);
-
-    // per-instance def ids (url(#id) resolves document-wide)
-    var gid = env.uid('rcp');
-    var STEEL = gid + 'Steel', FLUIDG = gid + 'Fluid', METAL = gid + 'Metal';
-    var stopLight = h('stop', { key: 0, offset: '0', stopColor: c0.light });
-    var stopDark = h('stop', { key: 1, offset: '1', stopColor: c0.dark });
-    var defs = h('defs', { key: 'defs' }, [
-      h('linearGradient', { key: 'steel', id: STEEL, x1: '0', y1: '0', x2: '0', y2: '1' }, [
-        h('stop', { key: 0, offset: '0', stopColor: '#3a4c58' }), h('stop', { key: 1, offset: '1', stopColor: '#0c141c' })]),
-      h('radialGradient', { key: 'fluid', id: FLUIDG, cx: '0.38', cy: '0.32', r: '0.75' }, [stopLight, stopDark]),
-      h('linearGradient', { key: 'metal', id: METAL, x1: '0', y1: '0', x2: '1', y2: '0' }, [
-        h('stop', { key: 0, offset: '0', stopColor: '#1c232a' }), h('stop', { key: 1, offset: '0.5', stopColor: '#7a8994' }), h('stop', { key: 2, offset: '1', stopColor: '#1c232a' })]),
-      /* the feGaussianBlur that stood here was DEAD — declared, never referenced by any
-       * element in this file, and shipping since the port. Removed with the board's other
-       * blurs in #613 wave 4. */
-    ]);
-
-    // standard flange at a port face, drawn at constant canvas px (scaled about the port)
-    var flD = (K.SIZES && K.SIZES[portSize]) || 12;
-    var sc = 1;
-    function flTransform(fx, fy) {
-      return 'translate(' + fx + ' ' + fy + ') scale(' + (1 / sc).toFixed(4) +
-        ') translate(' + (-fx) + ' ' + (-fy) + ')';
+    function shell(w, reach) {
+      return pathOf(shellPts(w, reach)) + (w ? ' Z' : '');   // the fluid's outline is left open at the flange: no line across the flow
     }
-    var inFlG = h('g', { key: 'rcpInFl', transform: flTransform(cx - R - 14, cy) }, K.flange({ key: 'f', x: cx - R - 14, y: cy, angle: 0, d: flD }));
-    var outFlG = h('g', { key: 'rcpOutFl', transform: flTransform(cx, cy - R - 24) }, K.flange({ key: 'f', x: cx, y: cy - R - 24, angle: 90, d: flD }));
 
-    var portIn, portOut;   // set data-active off the running state so downstream pipes stop when off
-    var inletG = h('g', { key: 'inlet', transform: 'rotate(' + (suctionAngle - 180) + ' ' + cx + ' ' + cy + ') translate(0 ' + (-suctionShift) + ')' }, [
-      h('circle', { key: 'pmIn', ref: function (el) { portIn = el; }, cx: cx - R - 14, cy: cy, r: 0.75, fill: 'none', 'data-port': 'suction', 'data-fluid': fluid, 'data-dir': angleToDir(suctionAngle), 'data-size': portSize, 'data-out': '0', 'data-active': '1' }),
-      h('rect', { key: 'rcpInNoz', x: cx - R - 14, y: cy - 12, width: 22, height: 24, rx: 4, fill: 'url(#' + STEEL + ')', stroke: '#223543', strokeWidth: 1.2 }),
-      inFlG
-    ]);
-
-    var outletG = h('g', { key: 'outlet', transform: 'rotate(' + (dischargeAngle - 270) + ' ' + cx + ' ' + cy + ')' }, [
-      h('rect', { key: 'rcpOutNoz', x: cx - 15, y: cy - R - 24, width: 30, height: 36, rx: 4, fill: 'url(#' + STEEL + ')', stroke: '#223543', strokeWidth: 1.2 }),
-      h('circle', { key: 'pmOut', ref: function (el) { portOut = el; }, cx: cx, cy: cy - R - 24, r: 0.75, fill: 'none', 'data-port': 'discharge', 'data-fluid': fluid, 'data-dir': angleToDir(dischargeAngle), 'data-size': portSize, 'data-out': '1', 'data-active': '1' }),
-      outFlG
-    ]);
-
-    var casing = h('circle', { key: 'rcpCasing', cx: cx, cy: cy, r: R, fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2.4 });
-    var fluidC = h('circle', { key: 'rcpFluid', cx: cx, cy: cy, r: fluidR, fill: 'url(#' + FLUIDG + ')', stroke: '#0c141c', strokeWidth: 1 });
-
-    var vanes = [];
-    for (var i = 0; i < 6; i++) {
-      vanes.push(h('rect', { key: 'vane' + i, x: cx - 3, y: cy - fluidR + 6, width: 6, height: fluidR - 16, rx: 2.5, fill: 'url(#' + METAL + ')', stroke: '#141a20', strokeWidth: 0.6, transform: 'rotate(' + (i * 60) + ' ' + cx + ' ' + cy + ')' }));
+    function fluidColor(tempC, contents) {
+      if (tempC == null) return (K.FLUIDS && K.FLUIDS[fluid] || { bore: '#5aa0e6' }).bore;
+      return env.StdPipe.phaseTempColor(contents === 'steam' ? 'steam' : 'water', tempC).bore;   // the pipes' own colour, steam included (owner 2026-11-13)
     }
-    vanes.push(h('circle', { key: 'hub', cx: cx, cy: cy, r: 12, fill: '#3a4550', stroke: '#141a20', strokeWidth: 1.2 }));
-    var impellerG = h('g', { key: 'impeller', style: { transformBox: 'fill-box', transformOrigin: 'center' } }, vanes);
+    var c0 = fluidColor(null);
 
-    /* The shake is carried by a SHAKING RING (casing outline + inner fluid ring) laid over the still body, not by wrapping the
-     * body itself: the board's focus outline clones component art and DROPS every element with a running CSS animation, so an
-     * animated body group would vanish from the silhouette outline while cavitating. The ring is dropped from the clone and the
-     * still body underneath keeps the outline whole. Visually: a doubled, trembling casing edge. */
+    var gid = env.uid('rcp');   // per-instance def ids (url(#id) resolves document-wide)
+    var PORT = {   // each neck: p the flange face, q its far end, c its inner end, all from the shaft
+      suction: neck('suction', inDir, G.inn, function (r) { var v = DIRV[inDir]; return [v[0] * r, v[1] * r]; }, 0),
+      discharge: neck('discharge', outDir, G.out, function (r) { return at(-G.e, -r); }, 1)
+    };
+    /* A neck runs through its own flange (OVER px past the face), so the fluid shows inside it. It is coloured from the
+     * pump's fluid at the casing to its pipe's at the flange: the charging pump's two pipes are not the same temperature. */
+    function neck(id, dir, reach, on, out) {
+      var OVER = Math.max(3.5, G.d * 0.32) / 2 + 0.6;
+      var N = { id: id, p: on(reach), q: on(reach + OVER), c: on(out ? 1 : 0), over: OVER, len: reach + OVER - (out ? 1 : 0), grad: gid + (out ? 'Out' : 'In') };
+      var g0 = on(out ? 6 : G.r0), g1 = on(reach - 3);
+      N.stop0 = h('stop', { offset: 0, stopColor: c0 });
+      N.stop1 = h('stop', { offset: 1, stopColor: c0 });
+      N.def = h('linearGradient', { id: N.grad, gradientUnits: 'userSpaceOnUse', x1: g0[0], y1: g0[1], x2: g1[0], y2: g1[1] }, [N.stop0, N.stop1]);
+      N.pipe = K.pipe({ x1: N.c[0], y1: N.c[1], x2: N.q[0], y2: N.q[1], d: G.d, fluid: { bore: 'url(#' + N.grad + ')', flow: '#000000' }, dir: out ? 1 : -1,
+        phaseX: (cfg.left || 0) + W / 2, phaseY: (cfg.top || 0) + H / 2 });
+      N.wall = N.pipe.childNodes[0]; N.bore = N.pipe.childNodes[1]; N.flow = N.pipe.childNodes[2];
+      N.flow.setAttribute('data-neck', id);
+      N.flange = K.flange({ x: N.p[0], y: N.p[1], angle: DIRV[dir][0] ? 0 : 90, d: G.d });
+      // data-active follows the running state, so the pipes stop with the pump
+      N.port = h('circle', { cx: N.p[0].toFixed(2), cy: N.p[1].toFixed(2), r: 0.75, fill: 'none', 'data-port': id, 'data-fluid': fluid, 'data-dir': dir,
+        'data-size': portSize, 'data-out': out ? '1' : '0', 'data-active': '1' });
+      N.join = null; N.state = null; N.key = null;
+      return N;
+    }
+
+    var bolts = [];
+    for (var i = 0; i < 8; i++) {
+      var ba = i * 45 + 22.5 + 180;            // round the casing, none on the outlet's root
+      if (ba < 180 + 60) ba += 360;
+      if (ba > 540 - 10) continue;
+      var bt = ba * Math.PI / 180, br = rad(ba) + G.w / 2, bp = at(br * Math.cos(bt), br * Math.sin(bt)), sv = DIRV[inDir];
+      if (br * Math.sin(bt) < 0 && br * Math.cos(bt) < -xi + G.w + G.bolt) continue;   // half under the outlet's inner wall
+      if (bp[0] * sv[0] + bp[1] * sv[1] > 0 && Math.abs(bp[0] * sv[1] - bp[1] * sv[0]) < G.d / 2 + G.bolt + 2) continue;   // under the suction pipe
+      bolts.push(h('circle', { cx: bp[0].toFixed(2), cy: bp[1].toFixed(2), r: G.bolt, fill: '#a7b8c3', stroke: EDGE, strokeWidth: 0.5 }));
+    }
+
+    // Backward-curved vanes: the wheel turns clockwise (rcpSpin), so every tip trails its root. A mirror pump mirrors all of it.
+    var k = G.tip / TIP, vanes = [];
+    for (i = 0; i < 6; i++) {
+      vanes.push(h('path', { key: 'vane' + i, d: 'M0,-12.3 C-11.2,-19 -19,-24.6 -21.3,-26.3 C-14.6,-29.1 -4.5,-26.9 2.2,-13.4 Z', stroke: EDGE, strokeWidth: 1.8, strokeLinejoin: 'round', transform: 'rotate(' + (i * 60) + ')' }));
+    }
+    var vaneG = h('g', { key: 'vanes', fill: VANE_OFF }, vanes);
+    var hub = h('circle', { key: 'hub', cx: 0, cy: 0, r: 11, fill: HUB_OFF, stroke: EDGE, strokeWidth: 1.6 });
+    var nut = h('path', { key: 'nut', d: 'M0,-6 L5.2,-3 L5.2,3 L0,6 L-5.2,3 L-5.2,-3 Z', fill: '#c4d3dc', stroke: EDGE, strokeWidth: 1.1 });
+    /* the bubbles ride in the wheel's own group, so they turn with it; six of each, like the vanes, so the wheel's capped step stays unseen */
+    var cavRings = [[50, 29, 5.2], [46, 30, 4.2], [53, 28.5, 4.8]]   /* angle in the gap (the turn in pumpCav follows its curve), reach, size */.map(function (b, n) {
+      var kids = [];
+      for (var j = 0; j < 6; j++) { var t = (b[0] + j * 60) * Math.PI / 180; kids.push(h('circle', { cx: (b[1] * Math.cos(t)).toFixed(2), cy: (b[1] * Math.sin(t)).toFixed(2), r: b[2] })); }
+      return h('g', { 'class': 'pump-cav r' + (n + 1), 'data-pump-cav': String(n + 1), style: { display: 'none' } }, kids);
+    });
+    var cavG = h('g', { fill: env.StdPipe.BUBBLE || '#e8eaeb', stroke: EDGE, strokeWidth: 0.6 }, cavRings);
+    var impellerG = h('g', { key: 'impeller', style: { transformBox: 'fill-box', transformOrigin: 'center' } }, [vaneG, cavG, hub, nut]);
+    var wheelG = h('g', { 'data-role': 'pump-wheel', transform: 'scale(' + (mirror ? -k : k).toFixed(4) + ' ' + k.toFixed(4) + ')' }, impellerG);
+
+    var casing = h('path', { 'data-role': 'pump-casing', d: shell(G.w, G.out), fill: '#4a5e6c', stroke: '#8ea4b3', strokeWidth: 1, strokeLinejoin: 'round' });
+    var volute = h('path', { 'data-role': 'pump-fluid', d: shell(0, G.out + PORT.discharge.over), fill: 'url(#' + PORT.discharge.grad + ')', stroke: EDGE, strokeWidth: 1, strokeLinejoin: 'round' });
+
+    /* The shake is carried by a SHAKING RING (the casing's outline and the fluid's) laid over the still body, not by wrapping
+     * the body itself: the board's focus outline clones component art and DROPS every element with a running CSS animation, so
+     * an animated body would vanish from the silhouette outline while cavitating. The still body underneath keeps it whole. */
     var bodyG = h('g', { key: 'rcpBody', 'class': 'rcp-body', 'data-rcp-cav-ring': '1', style: { display: 'none' } }, [
-      h('circle', { key: 'rr1', cx: cx, cy: cy, r: R, fill: 'none', stroke: '#f0a53b', strokeWidth: 2.4, opacity: 0.8 }),
-      h('circle', { key: 'rr2', cx: cx, cy: cy, r: fluidR, fill: 'none', stroke: '#f0a53b', strokeWidth: 1.4, opacity: 0.55 })]);
-    // arcs = the cartoon vibration marks (hidden until cavitating)
-    function arc(r, a0, a1, key) {
-      var p = function (a) { var t = a * Math.PI / 180; return (cx + r * Math.cos(t)).toFixed(1) + ',' + (cy + r * Math.sin(t)).toFixed(1); };
-      return h('path', { key: key, 'class': r > 60 ? 'l' + (r - 50) / 10 : undefined, d: 'M' + p(a0) + ' A' + r + ' ' + r + ' 0 0 1 ' + p(a1), fill: 'none', stroke: '#f0a53b', strokeWidth: 3.2, strokeLinecap: 'round' });
+      h('path', { d: shell(G.w, G.out - 5).replace(' Z', ''), fill: 'none', stroke: '#f0a53b', strokeWidth: 1.4, opacity: 0.8 }),
+      h('path', { d: shell(0, G.out - 5), fill: 'none', stroke: '#f0a53b', strokeWidth: 0.8, opacity: 0.55 })]);
+    // arcs = the cartoon vibration marks, on the two sides no pipe leaves from (hidden until cavitating)
+    function arc(n, a, half, key) {
+      var r = rad(a) + G.w + 4.5 + 5 * (n - 1), pts = [], x;
+      for (x = a - half; x <= a + half; x += 4) pts.push(at(r * Math.cos(x * Math.PI / 180), r * Math.sin(x * Math.PI / 180)));
+      return h('path', { key: key, 'class': n > 1 ? 'l' + n : undefined, d: 'M' + pts.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' L'), fill: 'none', stroke: '#f0a53b', strokeWidth: 1.8, strokeLinecap: 'round' });
     }
     var arcsG = h('g', { key: 'rcpCavArcs', 'class': 'rcp-cav-arcs', 'data-rcp-cav-arcs': '1', style: { display: 'none' } }, [
-      arc(60, -28, 28, 'a1'), arc(70, -24, 24, 'a2'), arc(80, -20, 20, 'a3'), arc(60, 118, 158, 'b1'), arc(70, 122, 154, 'b2'), arc(80, 126, 150, 'b3')]);
+      arc(1, 495, 24, 'a1'), arc(2, 495, 20, 'a2'), arc(3, 495, 16, 'a3'), arc(1, 290, 20, 'b1'), arc(2, 290, 16, 'b2'), arc(3, 290, 12, 'b3')]);
 
     // ---- control box (rendered state comes only from update() props) ----
     var tglRect = null, tglText = null, sliderInput = null, valText = null;
-    var ctrl = [];
+    var ctrl = [], cx = 0, cy = 0, R = 50;
     if (showControls) {
       ctrl.push(h('rect', { key: 'boxBg', x: cx - 52, y: cy + R - 4, width: 104, height: 58, rx: 7, fill: '#0e1620', stroke: '#25333e', strokeWidth: 1.4 }));
       ctrl.push(h('text', { key: 'boxLbl', x: cx, y: cy + R + 14, textAnchor: 'middle', fill: '#9fb3c4', fontSize: ctrlMode === 'toggle' ? 16 : 12, fontWeight: 600, fontFamily: MONO, letterSpacing: '0.1em' }, pumpName));
@@ -167,18 +219,43 @@
       }
     }
 
-    // crop the empty left/top margins; a touch more room below when the control panel shows
-    var vb = showControls ? '70 55 160 184' : '70 55 160 154';
-    var svg = h('svg', { viewBox: vb, style: { width: '100%', height: '100%', overflow: 'visible' } },
-      h('g', { key: 'rcpScene' }, [defs, inletG, outletG, casing, fluidC, impellerG, bodyG, arcsG, ctrl]));
-
-    var unwatch = env.StdPipe.watchScale(svg, function (s) {
-      if (Math.abs(s - sc) / s > 0.015) {
-        sc = s;
-        inFlG.setAttribute('transform', flTransform(cx - R - 14, cy));
-        outFlG.setAttribute('transform', flTransform(cx, cy - R - 24));
+    var ctrlG = showControls ? [h('g', { transform: 'translate(0 ' + (G.rm + G.w - 24) + ') scale(.56)' }, ctrl)] : [];
+    var SU = PORT.suction, DI = PORT.discharge;
+    /* the casing's own steam: a line of the outlet pipe's marks round the volute (made when there is steam to show), and the settled
+     * layers. The hollow stops at the tongue, where the outlet has both its walls and its neck takes over. */
+    var TONGUE = Math.sqrt(G.r0 * G.r0 - xi * xi), RING_D = G.r0 - 1.5, ring = null, ringG = h('g', { 'data-role': 'pump-mixture', 'data-no-outline': '1' });
+    var hol = RD.BoardH.hollow(h, env.StdPipe, shellPts(0, TONGUE + 1).map(function (p) { return at(p[0], Math.max(p[1], -TONGUE - 1)); }),
+      DIRV[outDir][0] ? { x: DIRV[outDir][0] * (TONGUE + 1), dir: DIRV[outDir][0], run: 7, y: at(-G.e, 0)[1], d: G.d } : null);
+    function seatRing() { if (ring && DI.join) env.StdPipe.seat(ring, ring.__in, DI.join, G.out); }
+    function paintCasing(s) {
+      hol.paint(s.temp == null ? 20 : s.temp, s.v || 0, s.strat || 0);
+      if (!ring) {
+        if (!(s.v > 0)) return;
+        var pts = [], a;   // from the outlet back round to the tongue: the way seat() wants it
+        for (a = 540; a >= A0 + 20; a -= 10) { var r = rad(a) - RING_D / 2 - 0.4, t = a * Math.PI / 180; pts.push(at(r * Math.cos(t), r * Math.sin(t))); }
+        ring = K.flowLine({ points: pts.slice().reverse(), d: RING_D, fluid: { bore: '#000000', flow: '#000000' } });
+        ring.__in = pts; ringG.appendChild(ring); seatRing();
       }
-    });
+      env.StdPipe.follow(ring, Object.assign({}, s, { strat: 0 }), true);
+    }
+    // the suction pipe inside the casing, over the fluid and under the wheel: its walls, and the eye it opens into
+    var u = DIRV[inDir];
+    var inner = h('path', { 'data-role': 'pump-suction', d: 'M0,0 L' + u[0] * (G.r0 + 2) + ',' + u[1] * (G.r0 + 2), stroke: EDGE, strokeWidth: G.d + 2.2, fill: 'none' });
+    var eye = h('circle', { cx: 0, cy: 0, r: G.d / 2 + 1.6, fill: 'url(#' + SU.grad + ')', stroke: EDGE, strokeWidth: 1.1 });
+    var svg = h('svg', { viewBox: [-W / 2, -H / 2, W, H].join(' '), style: { width: '100%', height: '100%', overflow: 'visible' } },
+      h('g', { key: 'rcpScene' }, [h('defs', null, [SU.def, DI.def]), SU.wall, casing, bolts, SU.flange, DI.flange, volute,
+        DI.flow, ringG, hol.g, inner, eye, SU.bore, SU.flow, wheelG, bodyG, arcsG, ctrlG, SU.port, DI.port]));
+
+    // a neck's marks cross the flange unbroken (std_pipe seat); its own end stands `over` px up the pipe
+    function seat(N) { if (N.join) env.StdPipe.seat(N.flow, [N.q, N.c], N.join, -N.over); }
+    function paintNeck(N, s) {
+      var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys, s.v, s.strat, s.temp].join('|');
+      if (key === N.key) return;
+      N.key = key;
+      N.stop1.setAttribute('stop-color', s.bore);
+      env.StdPipe.follow(N.flow, s);
+      if (N === DI) paintCasing(s);   // the casing holds what the outlet pipe holds
+    }
 
     var lastOn = null;        // rendered ON state (spd > 2), toggle click emits its inverse.
                               // null (not false) so the FIRST update always writes the port
@@ -186,8 +263,8 @@
                               // starts OFF must stop its pipes on render one (#236).
     var lastSpd = null;       // last applied display speed (0..100)
     var lastAnim = null;
-    var lastTemp = void 0, lastContents = null;
-    var lastCav = null;
+    var lastTemp = void 0, lastContents = null, lastV = 0;
+    var lastCav = null, lastBub = null;
 
     function update(props) {
       props = props || {};
@@ -206,10 +283,12 @@
         var on = spd > 2;
         if (on !== lastOn) {
           lastOn = on;
+          vaneG.setAttribute('fill', on ? VANE_ON : VANE_OFF);
+          hub.setAttribute('fill', on ? HUB_ON : HUB_OFF);
           // gate the connected pipes: no pump flow → no downstream flow animation
           var act = on ? '1' : '0';
-          if (portIn) portIn.setAttribute('data-active', act);
-          if (portOut) portOut.setAttribute('data-active', act);
+          SU.port.setAttribute('data-active', act);
+          DI.port.setAttribute('data-active', act);
           if (tglRect) {
             tglRect.setAttribute('fill', on ? '#0c3a26' : '#101a24');
             tglRect.setAttribute('stroke', on ? '#43d17a' : '#26333e');
@@ -233,22 +312,37 @@
         bodyG.style.display = cav ? '' : 'none';
       }
 
+      // how many rings of bubbles, 0 to 3: only in a turning wheel, and only in water (a pump full of steam has nothing left to boil)
+      // no bubbles in a pump full of steam: they end at 90 %, where the pipe's own bubbles end (std_pipe)
+      var bub = spd > 2 && props.contents !== 'steam' && !(props.v >= 0.9) ? Math.max(0, Math.min(3, props.bubbles || 0)) : 0;
+      if (bub !== lastBub) {
+        lastBub = bub;
+        cavRings.forEach(function (g, n) { g.style.display = n < bub ? '' : 'none'; });
+      }
+
       var temp = props.temp != null && Math.abs(props.temp - lastTemp) < 0.5 ? lastTemp : props.temp;   // not on noise
       var contents = props.contents === 'steam' ? 'steam' : 'water';
-      if (temp !== lastTemp || contents !== lastContents) {
-        lastTemp = temp; lastContents = contents;
+      var v = props.v > 0 ? Math.round(props.v * 100) / 100 : 0;   // steam by volume
+      if (temp !== lastTemp || contents !== lastContents || v !== lastV) {
+        lastTemp = temp; lastContents = contents; lastV = v;
         svg.setAttribute('data-contents', contents);
-        var c = fluidColors(temp, contents);
-        stopLight.setAttribute('stop-color', c.light);
-        stopDark.setAttribute('stop-color', c.dark);
+        var c = v && temp != null ? env.StdPipe.fluidAt('water', temp, v).bore : fluidColor(temp, contents);
+        SU.stop0.setAttribute('stop-color', c);
+        DI.stop0.setAttribute('stop-color', c);
+        [SU, DI].forEach(function (N) { if (!N.join) paintNeck(N, bare(temp, contents)); });
       }
     }
-
-    function destroy() {
-      if (unwatch) { unwatch(); unwatch = null; }
+    // no pipe has been joined (a bare mount): the pump's own fluid, standing still
+    function bare(temp, contents) {
+      var f = temp == null ? { bore: c0, flow: c0 } : env.StdPipe.phaseTempColor(contents, temp);
+      return { bore: f.bore, flow: f.flow, moving: false, speed: 0, rev: false, sys: '', still: 0 };
     }
 
     var root = h('div', { style: { width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' } }, svg);
-    return { el: root, update: update, destroy: destroy };
+    return { el: root, update: update,
+      /* joinPipe(id, {t, drawn, len, atEnd, offset}) and paintLeg(id, {bore, flow, moving, speed, rev, sys, still}): see comp_tee.js */
+      legEls: function (id) { var N = PORT[id]; return { bore: N.stop1, flow: N.flow }; },   // the colour at the flange, and the dashes
+      joinPipe: function (id, j) { var N = PORT[id]; if (N) { N.join = j; N.key = null; seat(N); if (N === DI) seatRing(); } },
+      paintLeg: function (id, s) { var N = PORT[id]; if (N) paintNeck(N, s); } };
   }
 })();

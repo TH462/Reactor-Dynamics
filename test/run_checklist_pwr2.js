@@ -278,7 +278,9 @@ if (!only) {
     var drivenA = HERE.filter(function (p) { return REPLAY_TRIP[p.id]; }).map(function (p) { return p.id; }).sort();
     ck(PART === 4 && !ALL ? '2ai.1e the legs part E replays exempt nothing and none of their own authored replays trips (#709, split out of 2ai.1 2026-12-18)'
                            : '2ai.1 the legs the scanner exempts are exactly the legs whose OWN authored replay trips (#709)',
-       (PART === 4 && !ALL ? true : derivedA.length >= 2) && derivedA.join(',') === drivenA.join(','),
+       (PART === 4 && !ALL ? true : derivedA.length >= 1) && derivedA.join(',') === drivenA.join(',') &&
+         /* the trip-row clause has no shipped leg since 2026-12-22 (it was the Three Mile Island walkthrough's): a planted one */
+         RD.InstructorLayer.legScriptsScram({ steps: [{ text: 'Watch.', acc: { p: 'scrammed', op: '>', v: 0 } }] }) === true,
        'scanner: [' + derivedA.join(', ') + ']  replay: [' + drivenA.join(', ') + ']  of ' + HERE.length + ' of ' + POOL.length + ' legs');
   })();
 }
@@ -2403,8 +2405,16 @@ if (!only && RUN_LIVE) {
             st.accs[0].ask == null && st.accs[0].note == null && st.accs[0].wait_speed == null &&
             st.accs[0].speed_text == null) single = st.accs[0];
       }); });
+      /* No shipped leg has such a step since the Three Mile Island walkthrough left (2026-12-22): plant one. */
+      var planted1 = false;
+      if (!single) {
+        single = { p: 'tavg_c', op: '>', v: 1, label: 'a row' };
+        POOL.push({ id: 'zz_single_probe', steps: [{ text: 'Do it.', accs: [single] }] });
+        planted1 = true;
+      }
       var r4 = { single: 0 };
       if (single) { single.ask = 'Press the thing.'; r4 = counts(); delete single.ask; }
+      if (planted1) POOL.pop();
       ck('...RED BY INJECTION: a dropped label, an echo, a 15-word ask and an ask on a one-row step are each caught',
          r1.noLabel === 1 && r2.echo === 1 && r3.long === 1 && r4.single === 1,
          'noLabel ' + r1.noLabel + ', echo ' + r2.echo + ', long ' + r3.long + ', single ' + r4.single);
@@ -4339,7 +4349,7 @@ if (!only && RUN_LIVE) {
        * (DUMP SETPOINT 720 / 270 psi) and 11a (HX SPLIT raised to 9 %), all control-state rows, so
        * instrument-graded and sole unchanged. SUM on a merge. */
       ck('2ae.1b the re-measured pool counts are the pinned ones (#773, re-pinned 2026-09-26 (#807 item 2 merge): 84 / 172 / 100 / 25 -- heatup 16c/16d, startup 9b settle row removed, startup 2d BORON STATUS HOLD added, raise-power 10-12 removed, cooldown 4b/4c/11a added; 807g: 84 / 173 / 101 / 25, cooldown 11b SUBCOOLING MARGIN row)',
-         gradedSteps === 89 && predRows === 260 && rows.length === 141 && soleInst === 10,   /* 77 / 226 / 118 -> 89 / 260 / 141 MEASURED 2026-12-22 (#878): pwr_pressure_control (6 steps, 16 predicate rows, 9 instrument-graded) and pwr_sg_level (6 / 18 / 14), none sole. */   /* 225 -> 226 (#965 strand sweep round 2, 2026-12-19): heatup 14's ACCUMULATORS tile no longer reads ISOLATED (true state, not instrument-graded). */   /* 222 -> 225 (#965 strand sweep, 2026-12-19): heatup 9b and 14 ACCUMULATORS 100 % (true state) and 13's AUTO lit under HEATER (status), none instrument-graded. */   /* 221 -> 222, 117 -> 118 (#965, 2026-12-19): heatup 8e's SUBCOOLING MARGIN row (instrument-graded, a cont row, so sole unchanged). */   /* 219 -> 221 (#959 round 2, 2026-12-18): lower-power 4e and 5f RATE 2 rows (control-state; instrument-graded and sole unchanged). */ /* 217 -> 219 (#959, 2026-12-18): raise-power 4 and lower-power 2 each gained a RATE 5 %/min row (control-state, so instrument-graded and sole unchanged).  216 -> 217, sole 11 -> 10 MEASURED 2026-12-18 (#880): shutdown scram-first -- step 2's LOAD box row is new (control-state); the OUTPUT row moved onto the scram step, so it is no longer its step's only row. */ /* 215 -> 216 MEASURED 2026-12-16 (#952): pwr_heatup 8b OFF lit under HEATER, a control-state row (instrument-graded and sole unchanged). 219 -> 215 MEASURED 2026-12-14 (row 3): the four "Check ON is lit on the BORON card" rows went with the ON button. 217 -> 219 MEASURED 2026-12-14 (critic round 2): heatup AUTO row before P-11, startup 1f AUTO lit. 216 -> 217 MEASURED 2026-12-14 (critic round 1): cooldown 3c restored as a real row, `eccs_auto_off`, control-state. 82 -> 77 steps, 12 -> 11 sole MEASURED 2026-12-14 (#149/#30 folds: heatup -2, cooldown -2, startup -1; rows unchanged, the folds moved them; old heatup 16 REACTOR POWER was a sole instrument row and is one of nine now). 92 -> 82 steps, 234 -> 216 rows, 125 -> 117 instrument-graded, 15 -> 12 sole MEASURED 2026-12-12: the retired pwr_tmi2_incident leg (10 graded steps, 18 rows, 8 instrument-graded, 3 sole). 233 -> 234 233 -> 234 MEASURED 2026-12-12 on the merged tree (LTOP + #881): rampdown 5's steam dump reset row, control-state.  231/124 -> 233/125 MEASURED 2026-12-11 (#854): heatup 8 gained HX SPLIT 0 % and its 330 degF AVG COOLANT TEMPERATURE row (instrument-graded, not sole). */   /* 232/125 -> 231/124 MEASURED 2026-12-11 (owner ruling, the meltdown leg's AFW step 7): the old step 11's PRIMARY PRESSURE row left with the feed card; the new step has one press row. */ /* 231/124 -> 232/125 MEASURED 2026-12-11: rampdown 5d draws its COOLDOWN RATE row twice (the ask's head and its own row). */ /* 230/123 -> 231/124 MEASURED (#879): lower power 5b gained its 547 degF floor. */   /* 93/229/123/16 -> 92/230/123/15 MEASURED (#933): the meltdown leg's two old drain steps left, AFW came back as a two-row step. */ /* 88/212/114 -> 93/229/123 (with #931) MEASURED 2026-12-10 (#932): pwr_hold_power, 5 steps and 17 rows */   /* 209/111 -> 211/113 MEASURED 2026-12-09 (#870 review): startup 18's target row left, raise-power 4 gained four (three instrument). */ /* 207/110 -> 209/111 MEASURED 2026-12-09 (#870): startup 18's target row (since removed) and raise-power 6a's BORON CHEM row (instrument). */ /* RE-PINNED 2026-11-13, MEASURED 88/207/110/16: pwr_tmi2_meltdown gained two recovery steps (12, 13) and the opening's event rows on step 2 -- +2 graded steps, +7 predicate rows, +2 instrument-graded (2 fw_flow_normalized, 12 pressure_mpa). // RE-PINNED 2026-11-12, MEASURED 86/200/108/16: + pwr_tmi2_meltdown (10 graded steps, 17 predicate rows, 6 instrument-graded, none sole). */   /* RE-PINNED 2026-11-04 (critic M-2 on c39b21cc), MEASURED 76/183/102/16: + raise power 9c, the slow-climb trim row, AVG COOLANT TEMPERATURE >= 577 degF (instrument-graded, not sole). */ /* #825 (2026-11-03, critic round 1), MEASURED 76/182/101/16: the four lower-power `load_target_mwe stopped` rows are predicate rows on control_state, not instruments (+4 predicate, +0 instrument-graded); without them 76/178/101/16: lower power's trim step merged into step 2 -- one graded step fewer, and 2b's `power_pct < 95` row deleted (one predicate row, one instrument-graded); the rest moved, not removed. #823 (2026-11-02), MEASURED 77/179/102/16: heatup steps 1+2 folded -- one graded step fewer; rows unchanged (the four checks and the pump row all stay); the pump row is no longer its step's only row (-1 sole) */   /* merge cooldown 4 + lower power 2 (2026-10-15): both rows, 179/102 -- MEASURED, part C 35/0 */   /* relations plan cooldown 4, 2026-10-15: +1 predicate, +1 instrument-graded (SG PRESS moves row), step 4 not sole -- MEASURED, part C 35/0 */   /* relations plan lower power 2, 2026-10-15: +1 predicate, +1 instrument-graded (the power/Tavg `moves` row), not sole -- verify by run */   /* merge of heatup 11 + raise power 4 (2026-10-15): both rows, re-pin expected 78/177/100/17 -- verify by run */   /* relations plan raise power 4, 2026-10-15, MEASURED 78/176/99/18: +1 predicate, +1 instrument-graded (the tavg_tref_dev lag row), not sole */   /* relations plan change 1, 2026-10-14, MEASURED: TMI 9's `moves` row on RCS INVENTORY (true_state, +1 predicate; instrument-graded and sole unchanged) */   /* quality pass 2026-10-14, MEASURED: TMI 10's press row also grades block_valve_open (true_state, +1 predicate), so its tailpipe row is no longer the step's only one (-1 sole) */   /* #670 Fable pass 2026-10-14, MEASURED: TMI 10's PRIMARY PRESSURE row removed (-1 predicate, -1 instrument-graded), which leaves its tailpipe row the step's only one (+1 sole) */   /* #670 REDESIGN 2026-10-14 (TMI-2 twenty steps -> twelve), MEASURED -7/-6/-4/-5 (then +1 row: step 4 carries old 7's scrammed row, true_state-graded) and each accounted: graded steps old 1,4,7,8,16,17 left and 12+13 merged (-7); rows power, turbine, scram, tailpipe, pzr-16, subcooling-17 left (-6); of those the instrument-graded are power, tailpipe, pzr-16, subcooling-17 (-4, turbine_tripped and scrammed grade true_state); sole rows old 1, 8, 12 (no longer sole, now one of three), 16, 17 (-5). WAS: MERGED 2026-09-28 (#809 spray-row cut + automatic ramp): SUM of both, -1 predicate each -- 85/179/103/23, measure on the post-merge run */   /* #809 playtest 2026-09-28: cooldown 10b 'Leave SPRAY at 50 %' row removed by owner report -- -1 predicate, -1 instrument-graded (pzr_spray_flow), 10a RCP FLOW becomes the step's only row: MEASURED 85/180/103/23 */   /* #809 layman pass 13: startup 16a REACTOR POWER >= 9.45, +1 predicate, +1 instrument-graded (power_range), not sole -- MEASURED 85/181/104/22 */   /* merge of #809 heat + start (2026-09-27): start 11c -1 instrument-graded, heat 14b makes one sole row not sole -- SUM 85/180/103/22, measured by the post-merge run */   /* #809 (exp/809heat): heatup 7 one row on the derived A+B lamp (was A + B, both control-state) and 14 split into 14a SET PZR PRESSURE (control-state) + 14b PRIMARY PRESSURE, so rows and instrument-graded unchanged and 14's pressure row is no longer SOLE: 23 -> 22, MEASURED 85/180/104/22 */   /* #808 (2026-09-27-develop-d): +1 step, +3 rows (startup 13a SG level, 13b SG FEED AUTO, 13c aux feed STANDBY), +1 instrument-graded (13a; afw_pump_running is not a MAP channel), sole unchanged -- MEASURED 85/180/104/23 */   /* 2026-09-27-develop-a (OWNER RULING 2026-09-26 "B", startup 9-12 rebuilt + 14c): MEASURED 84/177/103/23 -- 9 {IR, SR block}, 10 {bank, rate}, 11 {IR, rate, boron}, 12 {rate, power, rate}, 14c dump TAVG mode; old 10 {IR, power} and 11 {power SOLE, saw rate} gone; sole 25 -> 23 (old 11 power, old 12 power steady) */   /* develop-k (2026-09-26): -1 predicate row, startup 9's hidden rods-still row folded into 9b's `still_s`, MEASURED 84/172/101/25 */   /* 807g (2026-09-26): +1 predicate row, +1 instrument-graded -- cooldown 11b, MEASURED */   /* MERGED 2026-09-26 exp/807e1 + exp/807e2: 83/162/95/25 base, e2 +3 rows, e1 +1 step +7 rows +5 instrument -- MEASURED 84/172/100/25 */   /* 2026-09-28 automatic ramp: cooldown 4b/4c/4d (DUMP SETPOINT 720, 270, Tavg) -> 4b/4c (DUMP SETPOINT 120, Tavg), -1 predicate row, a control-state row, so instrument-graded and sole unchanged -- MEASURED 85/180/104/22 */ /* #809 layman pass 13: startup 16a REACTOR POWER >= 9.45, +1 predicate, +1 instrument-graded (power_range), not sole -- MEASURED 85/181/104/22 */   /* merge of #809 heat + start (2026-09-27): start 11c -1 instrument-graded, heat 14b makes one sole row not sole -- SUM 85/180/103/22, measured by the post-merge run */   /* #809 (exp/809heat): heatup 7 one row on the derived A+B lamp (was A + B, both control-state) and 14 split into 14a SET PZR PRESSURE (control-state) + 14b PRIMARY PRESSURE, so rows and instrument-graded unchanged and 14's pressure row is no longer SOLE: 23 -> 22, MEASURED 85/180/104/22 */   /* #808 (2026-09-27-develop-d): +1 step, +3 rows (startup 13a SG level, 13b SG FEED AUTO, 13c aux feed STANDBY), +1 instrument-graded (13a; afw_pump_running is not a MAP channel), sole unchanged -- MEASURED 85/180/104/23 */   /* 2026-09-27-develop-a (OWNER RULING 2026-09-26 "B", startup 9-12 rebuilt + 14c): MEASURED 84/177/103/23 -- 9 {IR, SR block}, 10 {bank, rate}, 11 {IR, rate, boron}, 12 {rate, power, rate}, 14c dump TAVG mode; old 10 {IR, power} and 11 {power SOLE, saw rate} gone; sole 25 -> 23 (old 11 power, old 12 power steady) */   /* develop-k (2026-09-26): -1 predicate row, startup 9's hidden rods-still row folded into 9b's `still_s`, MEASURED 84/172/101/25 */   /* 807g (2026-09-26): +1 predicate row, +1 instrument-graded -- cooldown 11b, MEASURED */   /* MERGED 2026-09-26 exp/807e1 + exp/807e2: 83/162/95/25 base, e2 +3 rows, e1 +1 step +7 rows +5 instrument -- MEASURED 84/172/100/25 */
+         gradedSteps === 78 && predRows === 241 && rows.length === 137 && soleInst === 10,   /* 89 / 263 / 144 -> 78 / 241 / 137 on the merge 2026-12-23: the Three Mile Island walkthrough left. 260 / 141 -> 263 / 144 MEASURED 2026-12-22: cooldown 11d, 11e, 11f */   /* 77 / 226 / 118 -> 89 / 260 / 141 MEASURED 2026-12-22 (#878): pwr_pressure_control (6 steps, 16 predicate rows, 9 instrument-graded) and pwr_sg_level (6 / 18 / 14), none sole. */   /* 225 -> 226 (#965 strand sweep round 2, 2026-12-19): heatup 14's ACCUMULATORS tile no longer reads ISOLATED (true state, not instrument-graded). */   /* 222 -> 225 (#965 strand sweep, 2026-12-19): heatup 9b and 14 ACCUMULATORS 100 % (true state) and 13's AUTO lit under HEATER (status), none instrument-graded. */   /* 221 -> 222, 117 -> 118 (#965, 2026-12-19): heatup 8e's SUBCOOLING MARGIN row (instrument-graded, a cont row, so sole unchanged). */   /* 219 -> 221 (#959 round 2, 2026-12-18): lower-power 4e and 5f RATE 2 rows (control-state; instrument-graded and sole unchanged). */ /* 217 -> 219 (#959, 2026-12-18): raise-power 4 and lower-power 2 each gained a RATE 5 %/min row (control-state, so instrument-graded and sole unchanged).  216 -> 217, sole 11 -> 10 MEASURED 2026-12-18 (#880): shutdown scram-first -- step 2's LOAD box row is new (control-state); the OUTPUT row moved onto the scram step, so it is no longer its step's only row. */ /* 215 -> 216 MEASURED 2026-12-16 (#952): pwr_heatup 8b OFF lit under HEATER, a control-state row (instrument-graded and sole unchanged). 219 -> 215 MEASURED 2026-12-14 (row 3): the four "Check ON is lit on the BORON card" rows went with the ON button. 217 -> 219 MEASURED 2026-12-14 (critic round 2): heatup AUTO row before P-11, startup 1f AUTO lit. 216 -> 217 MEASURED 2026-12-14 (critic round 1): cooldown 3c restored as a real row, `eccs_auto_off`, control-state. 82 -> 77 steps, 12 -> 11 sole MEASURED 2026-12-14 (#149/#30 folds: heatup -2, cooldown -2, startup -1; rows unchanged, the folds moved them; old heatup 16 REACTOR POWER was a sole instrument row and is one of nine now). 92 -> 82 steps, 234 -> 216 rows, 125 -> 117 instrument-graded, 15 -> 12 sole MEASURED 2026-12-12: the retired pwr_tmi2_incident leg (10 graded steps, 18 rows, 8 instrument-graded, 3 sole). 233 -> 234 233 -> 234 MEASURED 2026-12-12 on the merged tree (LTOP + #881): rampdown 5's steam dump reset row, control-state.  231/124 -> 233/125 MEASURED 2026-12-11 (#854): heatup 8 gained HX SPLIT 0 % and its 330 degF AVG COOLANT TEMPERATURE row (instrument-graded, not sole). */   /* 232/125 -> 231/124 MEASURED 2026-12-11 (owner ruling, the meltdown leg's AFW step 7): the old step 11's PRIMARY PRESSURE row left with the feed card; the new step has one press row. */ /* 231/124 -> 232/125 MEASURED 2026-12-11: rampdown 5d draws its COOLDOWN RATE row twice (the ask's head and its own row). */ /* 230/123 -> 231/124 MEASURED (#879): lower power 5b gained its 547 degF floor. */   /* 93/229/123/16 -> 92/230/123/15 MEASURED (#933): the meltdown leg's two old drain steps left, AFW came back as a two-row step. */ /* 88/212/114 -> 93/229/123 (with #931) MEASURED 2026-12-10 (#932): pwr_hold_power, 5 steps and 17 rows */   /* 209/111 -> 211/113 MEASURED 2026-12-09 (#870 review): startup 18's target row left, raise-power 4 gained four (three instrument). */ /* 207/110 -> 209/111 MEASURED 2026-12-09 (#870): startup 18's target row (since removed) and raise-power 6a's BORON CHEM row (instrument). */ /* RE-PINNED 2026-11-13, MEASURED 88/207/110/16: pwr_tmi2_meltdown gained two recovery steps (12, 13) and the opening's event rows on step 2 -- +2 graded steps, +7 predicate rows, +2 instrument-graded (2 fw_flow_normalized, 12 pressure_mpa). // RE-PINNED 2026-11-12, MEASURED 86/200/108/16: + pwr_tmi2_meltdown (10 graded steps, 17 predicate rows, 6 instrument-graded, none sole). */   /* RE-PINNED 2026-11-04 (critic M-2 on c39b21cc), MEASURED 76/183/102/16: + raise power 9c, the slow-climb trim row, AVG COOLANT TEMPERATURE >= 577 degF (instrument-graded, not sole). */ /* #825 (2026-11-03, critic round 1), MEASURED 76/182/101/16: the four lower-power `load_target_mwe stopped` rows are predicate rows on control_state, not instruments (+4 predicate, +0 instrument-graded); without them 76/178/101/16: lower power's trim step merged into step 2 -- one graded step fewer, and 2b's `power_pct < 95` row deleted (one predicate row, one instrument-graded); the rest moved, not removed. #823 (2026-11-02), MEASURED 77/179/102/16: heatup steps 1+2 folded -- one graded step fewer; rows unchanged (the four checks and the pump row all stay); the pump row is no longer its step's only row (-1 sole) */   /* merge cooldown 4 + lower power 2 (2026-10-15): both rows, 179/102 -- MEASURED, part C 35/0 */   /* relations plan cooldown 4, 2026-10-15: +1 predicate, +1 instrument-graded (SG PRESS moves row), step 4 not sole -- MEASURED, part C 35/0 */   /* relations plan lower power 2, 2026-10-15: +1 predicate, +1 instrument-graded (the power/Tavg `moves` row), not sole -- verify by run */   /* merge of heatup 11 + raise power 4 (2026-10-15): both rows, re-pin expected 78/177/100/17 -- verify by run */   /* relations plan raise power 4, 2026-10-15, MEASURED 78/176/99/18: +1 predicate, +1 instrument-graded (the tavg_tref_dev lag row), not sole */   /* relations plan change 1, 2026-10-14, MEASURED: TMI 9's `moves` row on RCS INVENTORY (true_state, +1 predicate; instrument-graded and sole unchanged) */   /* quality pass 2026-10-14, MEASURED: TMI 10's press row also grades block_valve_open (true_state, +1 predicate), so its tailpipe row is no longer the step's only one (-1 sole) */   /* #670 Fable pass 2026-10-14, MEASURED: TMI 10's PRIMARY PRESSURE row removed (-1 predicate, -1 instrument-graded), which leaves its tailpipe row the step's only one (+1 sole) */   /* #670 REDESIGN 2026-10-14 (TMI-2 twenty steps -> twelve), MEASURED -7/-6/-4/-5 (then +1 row: step 4 carries old 7's scrammed row, true_state-graded) and each accounted: graded steps old 1,4,7,8,16,17 left and 12+13 merged (-7); rows power, turbine, scram, tailpipe, pzr-16, subcooling-17 left (-6); of those the instrument-graded are power, tailpipe, pzr-16, subcooling-17 (-4, turbine_tripped and scrammed grade true_state); sole rows old 1, 8, 12 (no longer sole, now one of three), 16, 17 (-5). WAS: MERGED 2026-09-28 (#809 spray-row cut + automatic ramp): SUM of both, -1 predicate each -- 85/179/103/23, measure on the post-merge run */   /* #809 playtest 2026-09-28: cooldown 10b 'Leave SPRAY at 50 %' row removed by owner report -- -1 predicate, -1 instrument-graded (pzr_spray_flow), 10a RCP FLOW becomes the step's only row: MEASURED 85/180/103/23 */   /* #809 layman pass 13: startup 16a REACTOR POWER >= 9.45, +1 predicate, +1 instrument-graded (power_range), not sole -- MEASURED 85/181/104/22 */   /* merge of #809 heat + start (2026-09-27): start 11c -1 instrument-graded, heat 14b makes one sole row not sole -- SUM 85/180/103/22, measured by the post-merge run */   /* #809 (exp/809heat): heatup 7 one row on the derived A+B lamp (was A + B, both control-state) and 14 split into 14a SET PZR PRESSURE (control-state) + 14b PRIMARY PRESSURE, so rows and instrument-graded unchanged and 14's pressure row is no longer SOLE: 23 -> 22, MEASURED 85/180/104/22 */   /* #808 (2026-09-27-develop-d): +1 step, +3 rows (startup 13a SG level, 13b SG FEED AUTO, 13c aux feed STANDBY), +1 instrument-graded (13a; afw_pump_running is not a MAP channel), sole unchanged -- MEASURED 85/180/104/23 */   /* 2026-09-27-develop-a (OWNER RULING 2026-09-26 "B", startup 9-12 rebuilt + 14c): MEASURED 84/177/103/23 -- 9 {IR, SR block}, 10 {bank, rate}, 11 {IR, rate, boron}, 12 {rate, power, rate}, 14c dump TAVG mode; old 10 {IR, power} and 11 {power SOLE, saw rate} gone; sole 25 -> 23 (old 11 power, old 12 power steady) */   /* develop-k (2026-09-26): -1 predicate row, startup 9's hidden rods-still row folded into 9b's `still_s`, MEASURED 84/172/101/25 */   /* 807g (2026-09-26): +1 predicate row, +1 instrument-graded -- cooldown 11b, MEASURED */   /* MERGED 2026-09-26 exp/807e1 + exp/807e2: 83/162/95/25 base, e2 +3 rows, e1 +1 step +7 rows +5 instrument -- MEASURED 84/172/100/25 */   /* 2026-09-28 automatic ramp: cooldown 4b/4c/4d (DUMP SETPOINT 720, 270, Tavg) -> 4b/4c (DUMP SETPOINT 120, Tavg), -1 predicate row, a control-state row, so instrument-graded and sole unchanged -- MEASURED 85/180/104/22 */ /* #809 layman pass 13: startup 16a REACTOR POWER >= 9.45, +1 predicate, +1 instrument-graded (power_range), not sole -- MEASURED 85/181/104/22 */   /* merge of #809 heat + start (2026-09-27): start 11c -1 instrument-graded, heat 14b makes one sole row not sole -- SUM 85/180/103/22, measured by the post-merge run */   /* #809 (exp/809heat): heatup 7 one row on the derived A+B lamp (was A + B, both control-state) and 14 split into 14a SET PZR PRESSURE (control-state) + 14b PRIMARY PRESSURE, so rows and instrument-graded unchanged and 14's pressure row is no longer SOLE: 23 -> 22, MEASURED 85/180/104/22 */   /* #808 (2026-09-27-develop-d): +1 step, +3 rows (startup 13a SG level, 13b SG FEED AUTO, 13c aux feed STANDBY), +1 instrument-graded (13a; afw_pump_running is not a MAP channel), sole unchanged -- MEASURED 85/180/104/23 */   /* 2026-09-27-develop-a (OWNER RULING 2026-09-26 "B", startup 9-12 rebuilt + 14c): MEASURED 84/177/103/23 -- 9 {IR, SR block}, 10 {bank, rate}, 11 {IR, rate, boron}, 12 {rate, power, rate}, 14c dump TAVG mode; old 10 {IR, power} and 11 {power SOLE, saw rate} gone; sole 25 -> 23 (old 11 power, old 12 power steady) */   /* develop-k (2026-09-26): -1 predicate row, startup 9's hidden rods-still row folded into 9b's `still_s`, MEASURED 84/172/101/25 */   /* 807g (2026-09-26): +1 predicate row, +1 instrument-graded -- cooldown 11b, MEASURED */   /* MERGED 2026-09-26 exp/807e1 + exp/807e2: 83/162/95/25 base, e2 +3 rows, e1 +1 step +7 rows +5 instrument -- MEASURED 84/172/100/25 */
          gradedSteps + ' graded steps, ' + predRows + ' predicate rows, ' + rows.length +
          ' instrument-graded, ' + soleInst + ' of them the only row of their step');
     })();
@@ -4520,8 +4530,6 @@ if (!only && RUN_LIVE) {
       'pwr_cooldown:1:boron_ppm': 'boron_analyzer',          // > 880 [SOLE]  dead 0.000 vs true 718.9 ppm
       'pwr_cooldown:4:steam_pressure_mpa': 'steam_pressure', // moves down   dead 0.000 MPa, flat: the relation row (relations plan, 2026-10-15) cannot see SG PRESS fall
       'pwr_cooldown:6:spray_flow_pct': 'pzr_spray_flow',     // ~ 50          dead 0.000 %
-      /* pwr_tmi2_meltdown [hot_full_power] -- the same four gauges the sibling leg's rows read, none SOLE */
-      'pwr_tmi2_meltdown:3:porv_tailpipe_temp_c': 'porv_tailpipe_temp',   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg)
       /* the three `saw` rows — no `implied_by` can reach a `saw`, so these have no relief at all */
       'pwr_heatup:10:saw:tavg_c': 'tavg',                    // > 150         same channel as the step's acc
       /* 'pwr_startup:11:saw:startup_rate_dpm' LEFT with old step 11 (2026-09-27-develop-a, OWNER RULING 2026-09-26 "B") */
@@ -4561,7 +4569,6 @@ if (!only && RUN_LIVE) {
        * clicked — see the step's own note for the measurement and for why no `implied_by` could
        * reach it (the board carries no second measurement of pressurizer level). It now grades
        * SUBCOOLING MARGIN — see the three rows below, moved here from `skipped` by #789. */
-      'pwr_tmi2_meltdown:11:porv_tailpipe_temp_c': 1,   /* the meltdown row: #933 (its step-11 pressure row left with the feed card, owner ruling 2026-12-11) */
       'pwr_cooldown:4:saw:tavg_c': 1,   // `saw tavg_c < 250` — a dead tavg reads 30.00 and is "seen"
       /* #789 (2026-09-20) — `subcooling_margin` went from UNBREAKABLE (silent no-op, skipped)
        * to directly failable, so these three `<=` rows now measure like every other channel: a
@@ -4570,10 +4577,10 @@ if (!only && RUN_LIVE) {
        * is really at a healthy +23.4 degC (+42.1 degF) of margin. FALSE-TICKS, not strands —
        * step 19's `> 5.56` is the one direction a pinned-low floor can never clear, so it
        * strands instead (STRAND_EXPECTED above). */
-      'pwr_tmi2_meltdown:2:fw_flow_normalized': 1,   // MEASURED by this gate 2026-11-13: the opening's FEED FLOW falling row, a `<` on a channel that reads 0 dead
       /* cooldown 11b (2026-09-26, #807 review item 4): "watch SUBCOOLING MARGIN fall to 32 degF", a `<`
        * row on the same derived channel -- a dead margin pins at -28 degC and false-ticks it, as the TMI rows */
       'pwr_cooldown:11:subcooling_c': 1,
+      'pwr_cooldown:11:pressure_mpa': 1,   /* 11e (2026-12-22): reads DOWNWARD like 8's */
     };
     /* ⚰ THE FOUR `startup_rate_dpm` ROWS LEFT THIS SET WITH THE ROWS THEMSELVES (#796 item 3,
      * 2026-09-20): the 1/M rungs collapsed to one step per plot point by directive, so there is
@@ -4590,8 +4597,6 @@ if (!only && RUN_LIVE) {
       'pwr_startup:10:startup_rate_dpm': 1,   // 10b, relieved by step 10's `overtaken` (power_range), §2aj
       'pwr_startup:11:ir_amps': 1,            // 11a, step 11's `overtaken`
       'pwr_startup:11:startup_rate_dpm': 1,   // 11b
-      'pwr_tmi2_meltdown:5:pzr_level_pct': 1, 'pwr_tmi2_meltdown:6:pzr_level_pct': 1, 'pwr_tmi2_meltdown:6:subcooling_c': 1,   // steps 4-6 stand down on a closed relief line (#933 critic L4)
-      'pwr_tmi2_meltdown:8:pump_flow_pct': 1,   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg; step 7 until the AFW step, 2026-12-11): relieved by step 10's `overtaken` (block valve position or injection flow)
       /* 'pwr_startup:11:boron_ppm' LEFT with 11c's BORON CHEM row (#809 item 10, 2026-09-27) */
     };
 
@@ -4709,7 +4714,6 @@ if (!only && RUN_LIVE) {
       'pwr_raise_power:9': 'power_pct,mwe_output,tavg_tref_dev_c',   /* #931: the boron wait moved to step 8; develop-l: the temperature row is the ΔREF hold */
       'pwr_cooldown:8': 'pressure_mpa',
       'pwr_cooldown:13': 'tavg_c',              // 13a/13b replace plant_mode (2026-09-25); 13b is the OFF lamp since workbench-f
-      'pwr_tmi2_meltdown:2': 'fw_flow_normalized', 'pwr_tmi2_meltdown:3': 'porv_tailpipe_temp_c', 'pwr_tmi2_meltdown:6': 'pzr_level_pct,subcooling_c', 'pwr_tmi2_meltdown:8': 'pump_flow_pct',   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg)
     };
     var TRUE_STATE_EXPECTED = {
       /* pwr_heatup:1 and :15 left 2026-09-25: their `plant_mode` rows were retired for tile checks */
@@ -4720,8 +4724,6 @@ if (!only && RUN_LIVE) {
       'pwr_heatup:14': 'accumulator_valve_open,accumulator_volume_pct',   // #965 strand sweep: the tank volume and (round 2) the open valve the Hot Standby confirm needs above 1600 psig (no tile prints the volume beyond the ACCUMULATORS word)
       /* pwr_tmi2_meltdown (2026-11-12; step 2 gained the turbine-trip event row 2026-11-13): valve, trip and injection facts, RCS INVENTORY (no instrument on this board), and the
        * cladding itself on step 11 -- there is no gauge inside the cladding, so the leg's last link is graded on truth (HR1: declared) */
-      'pwr_tmi2_meltdown:2': 'turbine_tripped,porv_open', 'pwr_tmi2_meltdown:3': 'scrammed', 'pwr_tmi2_meltdown:4': 'hpi_active',
-      'pwr_tmi2_meltdown:8': 'core_inventory_pct', 'pwr_tmi2_meltdown:10': 'clad_temp_c,fuel_damaged',   // 7 and 9 until the AFW step (2026-12-11)
     };
 
     var live = {}, ts = {}, lineup = {}, nObs = 0, noWhy = [];
@@ -5022,65 +5024,6 @@ if (!only && RUN_LIVE) {
          Object.keys(built).length + ' instrument-type failure(s); `dead` is panel-only');
     })();
 
-    /* --- 2ag.2 the one the WALKTHROUGH injects breaks nothing. THREE claims, because any two
-     * of them are hollow on their own: no row grades the channel (asked of the LAYER, not of a
-     * list); the injection moves nothing else; and THE INJECTION LANDED AT ALL, which is the
-     * control an absence check owes. The control is the awkward one and it is worth reading:
-     * healthy, the lamp reads `open` for about a second after the valve lifts and then goes
-     * dark on its own as the solenoid de-energizes — MEASURED at `hot_full_power` with the
-     * leg's own feed loss, `open` at t+5.0 s and `closed` from t+6.0 s over
-     * a valve that is truly open for the rest of the ride. So the deception is already there
-     * without the casualty, and the ONLY window in which the injection changes the lamp is that
-     * first second. The control injects inside it; the sweep uses the authored moment. */
-    (function () {
-      var graded = rows.filter(function (r) { return r.chan === 'porv_indicator'; });
-      function lampAtLift(inject) {
-        var w = boot('hot_full_power', 10), s = w.snap, i;
-        for (i = 0; i < 10; i++) s = w.svc.tick();
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
-        if (inject) w.svc.handleCommand({ action: 'inject_failure', failure_id: 'porv_indicator_stuck_closed' });
-        var lamp = null;
-        for (i = 0; i < 8; i++) {
-          s = w.svc.tick();
-          if (s.true_state.porv_open && lamp === null) lamp = s.instruments.porv_indicator;
-        }
-        return lamp;
-      }
-      var lampH = lampAtLift(false), lampF = lampAtLift(true);
-      function run(inject) {
-        var w = boot('hot_full_power', 60), s = w.snap, i;
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
-        for (i = 0; i < 20; i++) s = w.svc.tick();
-        if (inject) w.svc.handleCommand({ action: 'inject_failure', failure_id: 'porv_indicator_stuck_closed' });
-        var v = {};
-        for (i = 0; i < 300; i++) s = w.svc.tick();
-        rows.forEach(function (r) { v[r.key] = grader._grade(s, r.en).met; });
-        var ins = {}; Object.keys(s.instruments).forEach(function (k) { ins[k] = s.instruments[k]; });
-        return { v: v, ins: ins, open: s.true_state.porv_open, tail: s.instruments.porv_tailpipe_temp };
-      }
-      var a = run(false), b = run(true);
-      var moved = Object.keys(a.ins).filter(function (k) {
-        var x = a.ins[k], y = b.ins[k];
-        return (typeof x === 'number' && typeof y === 'number') ? Math.abs(x - y) > 1e-9 : x !== y;
-      });
-      var flipped = rows.filter(function (r) { return a.v[r.key] !== b.v[r.key]; })
-                        .map(function (r) { return r.key; });
-      ck('2ag.2 the TMI-2 leg\u2019s OWN porv_indicator_stuck_closed strands and false-ticks nothing (#788)',
-         graded.length === 0 && moved.length === 0 && flipped.length === 0 &&
-         lampH === 'open' && lampF === 'closed' && a.open === true,
-         (graded.length ? graded.length + ' pool row(s) grade it: ' +
-            graded.map(function (r) { return r.key; }).join(', ') + '. ' : 'no pool row grades it; ') +
-         (moved.length ? moved.length + ' channel(s) differ: ' + moved.slice(0, 6).join(', ') + '. '
-                       : 'no channel of ' + Object.keys(a.ins).length + ' differs; ') +
-         (flipped.length ? 'FLIPPED: ' + flipped.join(', ') + '. '
-                         : 'none of ' + rows.length + ' rows flips; ') +
-         'CONTROL: at the lift the lamp reads ' + JSON.stringify(lampH) + ' healthy / ' +
-         JSON.stringify(lampF) + ' injected, valve truly open ' + a.open +
-         ', and the honest tell PORV TAILPIPE reads ' + Number(a.tail).toFixed(2) + ' degC both ways');
-    })();
-
     /* --- the drift sweep. ONE boot per leg; verdicts are HELD at each mark, never the
      * snapshot (see the header's second hollow shape). A row is a STRAND at a mark when the
      * plant's own truth satisfies it and the gauge refuses, and a FALSE-TICK when the gauge
@@ -5164,99 +5107,6 @@ if (!only && RUN_LIVE) {
      * satisfies it and the truth does not. A single verdict per row would have to pick one.
      * Both are counted against PERSIST below rather than against zero — see the note there. */
     var PERSIST = 10;              // broadcasts of gauge/truth disagreement that is not the lag
-    function tmiSweep(fid, delayTicks, ticks) {
-      var w = boot('hot_full_power', 60), s = w.snap, i;
-      for (i = 0; i < 20; i++) s = w.svc.tick();
-      w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
-      w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
-      for (i = 0; i < (delayTicks || 0); i++) s = w.svc.tick();
-      var froze = s.instruments.pzr_level;
-      if (fid) w.svc.handleCommand({ action: 'inject_failure', failure_id: fid });
-      var mine = rows.filter(function (r) { return r.chan === 'pzr_level'; });
-      var acc = {}; mine.forEach(function (r) { acc[r.key] = { s: 0, t: 0 }; });
-      var N = ticks || 300;
-      for (i = 0; i < N; i++) {
-        s = w.svc.tick();
-        mine.forEach(function (r) {
-          var g = grader._grade(s, r.en).met, tm = truthMet(s, r.en);
-          if (!g && tm) acc[r.key].s++;
-          if (g && !tm) acc[r.key].t++;
-        });
-      }
-      /* PERSIST, not `> 0`. A HEALTHY gauge disagrees with the truth for a broadcast or two
-       * either side of a crossing — that is the instrument lag, HR1, and it is the plant working.
-       * MEASURED on the un-injected rig: 3 broadcasts on step 15 and 1 on step 16, against 259
-       * to 290 for the casualty. Anything under PERSIST is the lag straddle, and check 2ag.4's
-       * control asserts the un-injected rig stays there so this threshold cannot quietly become
-       * the thing that hides a real defect. */
-      var strand = [], tick = [], endMet = {};
-      mine.forEach(function (r) {
-        if (acc[r.key].s >= PERSIST) strand.push(r.key);
-        if (acc[r.key].t >= PERSIST) tick.push(r.key);
-        endMet[r.key] = grader._grade(s, r.en).met;
-      });
-      return { strand: strand, tick: tick, froze: froze, endMet: endMet, acc: acc, N: N,
-               gauge: s.instruments.pzr_level, truth: s.true_state.pzr_level_pct, rows: mine };
-    }
-
-    /* --- 2ag.4 pzr_level_sensor_low: frozen at 20.0 % whatever the plant is doing, so this
-     * verdict does not depend on when the player clicked. */
-    (function () {
-      var LOW_STRAND = { 
-                         'pwr_tmi2_meltdown:5:pzr_level_pct': 1, 'pwr_tmi2_meltdown:6:pzr_level_pct': 1 };   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg): both rows read the frozen gauge
-      /* STEP 15 LEFT THIS SET on 2026-09-19 — its `pzr_level_pct < 80` entry is gone, replaced by
-       * SUBCOOLING MARGIN at the bottom of its scale (2ag.8 is the measurement). Steps 12 and 16
-       * stay: both are SOLE rows on the gauge whose reading is the step's whole subject, and the
-       * pool has nothing to relieve them with — see the header's adjudication. */
-      var LOW_TICK = { };
-      var base = tmiSweep(null, 0), low = tmiSweep('pzr_level_sensor_low', 0);
-      var dS = diffSet(low.strand, LOW_STRAND), dT = diffSet(low.tick, LOW_TICK);
-      /* THE CONTROL: on the same rig with nothing injected NO row strands and step 12's
-       * criterion is genuinely reached, so the strand above is the casualty and not the rig
-       * failing to drive the plant into the deception. */
-      var k12 = 'pwr_tmi2_meltdown:6:pzr_level_pct';
-      var worst = Math.max.apply(null, Object.keys(base.acc).map(function (k) {
-        return Math.max(base.acc[k].s, base.acc[k].t); }));
-      var control = base.strand.length === 0 && base.tick.length === 0 &&
-                    base.endMet[k12] === true && worst <= 5;
-      ck('2ag.4 pzr_level_sensor_low strands the TMI-2 deception step (#788; meltdown step 6, was step 7 of the retired incident leg)',
-         dS.ok && dT.ok && control,
-         dS.note + dT.note +
-         (control ? 'control: the un-injected rig reaches meltdown step 6 and its worst gauge/truth ' +
-            'disagreement is ' + worst + ' broadcast(s), the lag. '
-                   : 'CONTROL FAILED: un-injected rig strands [' + base.strand.join(', ') +
-            '], false-ticks [' + base.tick.join(', ') + '], step 6 met ' + base.endMet[k12] +
-            ', worst disagreement ' + worst + ' broadcast(s). ') +
-         'gauge frozen at ' + Number(low.gauge).toFixed(2) + ' % against a true ' +
-         Number(low.truth).toFixed(2) + ' %; step 6 refused on ' + low.acc[k12].s + '/' + low.N +
-         ' broadcasts its own criterion was met');
-    })();
-
-    /* --- 2ag.5 pzr_level_sensor_stuck: the SAME casualty, and WHICH rows it breaks is decided
-     * by the moment of the click. This is the `stuck`-vs-`dead` difference in one measurement.
-     * §2ae pins steps 15 and 16 in TICK_EXPECTED because a DEAD gauge reads 0.0 % and satisfies
-     * `< 80` and `< 50`; a gauge stuck while PEGGED can never satisfy either, for ever.
-     * Asserted on the GAUGE's own verdict rather than on a strand count, because the plant takes
-     * about 95 plant-minutes to bring the true level back under 50 % and a window that long
-     * would be the most expensive check in this file for no extra claim. */
-    (function () {
-      var early = tmiSweep('pzr_level_sensor_stuck', 0);
-      var late = tmiSweep('pzr_level_sensor_stuck', 150);
-      var K12 = 'pwr_tmi2_meltdown:6:pzr_level_pct';   // old step 16 (the reversal) left in the #670 redesign
-      /* STEP 15 IS NO LONGER IN THIS MEASUREMENT (2026-09-19): it authors no pzr_level row, so
-       * `tmiSweep` cannot see it and neither casualty can reach it. 2ag.8 is the check that says
-       * so, and it asserts the OLD entry would still have broken on this same rig — otherwise
-       * "the casualty no longer breaks step 15" would be true of a rig that had stopped driving. */
-      var earlyOk = early.froze < 80 && early.endMet[K12] === false;
-      var lateOk = late.froze >= 99 && late.endMet[K12] === true;
-      ck('2ag.5 ...and a STUCK gauge breaks a DIFFERENT set depending on when it was clicked (#788)',
-         earlyOk && lateOk,
-         'clicked at ' + Number(early.froze).toFixed(2) + ' % -> step 6 ' + early.endMet[K12] +
-         '' +
-         '  |  clicked at ' + Number(late.froze).toFixed(2) + ' % -> step 6 ' + late.endMet[K12] +
-         '' +
-         ' (meltdown step 6)');
-    })();
 
     /* --- 2ag.6 THE FAILURE MODEL'S OWN DEFECT, WAS pinned as a canary (see the header) —
      * FIXED at #791 (2026-09-20). `drift` and `stuck` used to return out of `_applyFailure`
@@ -5320,72 +5170,6 @@ if (!only && RUN_LIVE) {
          JSON.stringify(panel.engine));
     })();
 
-    /* --- 2ag.8 THE RELIEF #788 ACTUALLY SHIPPED: step 15's wait entry is off the breakable
-     * channel (content pass, 2026-09-19).
-     *
-     * The step asks the player to secure the reactor coolant pumps at 1 h 13 min, and the entry
-     * that made them WAIT for it was `pzr_level_pct < 80`. That is the pressurizer level gauge
-     * keeping a clock, on the one leg two of the four named casualties freeze, and it broke in
-     * both directions at once: frozen at 20.0 % it is satisfied from the injection onward (the
-     * player secures at ten minutes, which is what the entry existed to stop); frozen while the
-     * gauge is pegged it can never be satisfied at all and the step is a soft lock. The step now
-     * grades SUBCOOLING MARGIN at the bottom of its scale — the cue that decides this action,
-     * and the DERIVED channel 2ae.3 measures as refusing an instrument failure silently.
-     *
-     * THREE CLAIMS, because the first two are hollow apart. (1) No entry of the step grades a
-     * param the layer maps to `pzr_level` — asked of the MAP, not of a list. (2) THE OLD ENTRY
-     * WOULD STILL BREAK ON THIS RIG: graded alongside, it false-ticks on hundreds of the same
-     * broadcasts, so "the casualty no longer reaches step 15" is a fact about the step and not
-     * about a rig that has stopped driving the plant into the deception. (3) The wait is still a
-     * wait: the new entry is unmet through all 300 broadcasts on BOTH rigs — measured on the
-     * authored replay, the margin reaches its -28.00 degC (-50.4 degF) floor at t = 3420 s
-     * (57.0 min) against the old entry's 3980 s (66.3 min) and the replay's own press at 4400 s.
-     *
-     * INJECTION (2026-09-19): restore `{p:'pzr_level_pct',op:'<',v:80}` as the step's first entry
-     * -> 2ag.8 red, "step 15 grades pzr_level on 1 entry"; and 2ae.4 red with it, "UNPINNED:
-     * pwr_tmi2_incident:15:pzr_level_pct", and 2ag.4 red, same key. Raise the new entry's
-     * threshold to `<= 0` (a margin the plant reaches in three minutes) -> 2ag.8 red, "the wait
-     * entry is met on 300/300 broadcasts". */
-    (function () {
-      var st = null;
-      POOL.forEach(function (p) {
-        if (p.id === 'pwr_tmi2_meltdown') st = (p.steps || [])[7];   // the pumps step (meltdown 8; the retired incident leg's 9)
-      });
-      var accs = (st && st.accs) || [];
-      var onLevel = accs.filter(function (e) { return e && e.p && MAP[e.p] === 'pzr_level'; });
-      var wait = accs.filter(function (e) { return e && e.p === 'pump_flow_pct'; })[0];   // RCP FLOW since #933 (was subcooling_c)
-      var OLD = { p: 'pzr_level_pct', op: '<', v: 80 };
-      function drive(fid) {
-        var w = boot('hot_full_power', 60), s = w.snap, i;
-        for (i = 0; i < 20; i++) s = w.svc.tick();
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
-        if (fid) w.svc.handleCommand({ action: 'inject_failure', failure_id: fid });
-        var old = 0, met = 0, N = 300;
-        for (i = 0; i < N; i++) {
-          s = w.svc.tick();
-          if (grader._grade(s, OLD).met && !grader._predMet(s.true_state.pzr_level_pct, OLD)) old++;
-          if (wait && grader._grade(s, wait).met) met++;
-        }
-        return { old: old, met: met, N: N, gauge: s.instruments.pzr_level,
-                 margin: s.instruments.subcooling_margin };
-      }
-      var base = drive(null), low = drive('pzr_level_sensor_low');
-      ck('2ag.8 TMI-2 step 9’s wait entry is off the channel the casualty freezes, and it is still a wait (#788)',
-         onLevel.length === 0 && !!wait && low.old >= 150 && base.old <= 5   /* 200 -> 150 (#933): the true level itself dips to 38 % now, so the gauge is false on fewer broadcasts (189) */ &&
-         low.met === 0 && base.met === 0,
-         (onLevel.length ? 'step 9 grades pzr_level on ' + onLevel.length + ' entry(ies): ' +
-            onLevel.map(function (e) { return e.p; }).join(', ') + '. '
-                         : 'no entry of step 9 grades pzr_level; ') +
-         (wait ? 'the wait entry is ' + wait.p + ' ' + wait.op + ' ' + wait.v + ', met on ' +
-            low.met + '/' + low.N + ' broadcasts with the casualty in and ' + base.met + '/' +
-            base.N + ' without (it arrives at 76 plant-min); '
-               : 'NO RCP FLOW ENTRY ON STEP 9; ') +
-         'CONTROL: the OLD `pzr_level_pct < 80` entry false-ticks on ' + low.old + '/' + low.N +
-         ' broadcasts with the gauge frozen at ' + Number(low.gauge).toFixed(2) + ' % against ' +
-         base.old + '/' + base.N + ' un-injected');
-    })();
-
     /* --- 2ag.9 THE DRIFT SWEEP'S BLIND SPOT: A DERIVED CHANNEL INHERITS ITS INPUTS' CASUALTIES
      * (#788 content pass, 2026-09-19 — found while adjudicating step 15, not looked for).
      *
@@ -5420,7 +5204,6 @@ if (!only && RUN_LIVE) {
     (function () {
       var SUB_TICK = { 'pwr_pressure_control:2:subcooling_c': 1,   // #878, 41 degF or lower
                        // step 9's row left for RCP FLOW (#933)
-                       'pwr_tmi2_meltdown:6:subcooling_c': 1,   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg)
                        'pwr_cooldown:11:subcooling_c': 1 };   // 11b, `< 17.78` (#807 review item 4, 2026-09-26)
       var SUB_STRAND = { 'pwr_heatup:8:subcooling_c': 1, 'pwr_pressure_control:3:subcooling_c': 1 /* #878, 42 degF or higher */ };   // 8e's margin row `> 11.11` (#965): the drifted margin reads -28 degC, the row cannot be met -- a strand, MEASURED by this gate 2026-12-19
       var mine = rows.filter(function (r) { return r.chan === 'subcooling_margin'; });
@@ -5453,7 +5236,7 @@ if (!only && RUN_LIVE) {
       var dS = diffSet(dr.strand, SUB_STRAND), dT = diffSet(dr.tick, SUB_TICK);
       var control = base.strand.length === 0 && base.tick.length === 0;   // 4 -> 2 rows MEASURED 2026-12-12: the retired incident leg graded two of the four
       ck('2ag.9 a DRIFTING T-avg breaks every SUBCOOLING MARGIN row, which 2ag.3’s channel filter cannot see (#788)',
-         mine.length === 5 && dS.ok && dT.ok && control,   // 3 -> 5 (#878): pressure control 2c and 3b's margin rows   // 2 -> 3 (#965): heatup 8e's margin row   // 5 -> 4 (#933): TMI-2 step 9's margin row left. 4 -> 5 MEASURED 2026-11-12: pwr_tmi2_meltdown 6's SUBCOOLING MARGIN row. // 5 -> 4: TMI-2 old step 17's row left in the #670 redesign (2026-10-14). 4 -> 5: cooldown 11b (#807 review item 4, 2026-09-26)
+         mine.length === 4 && dS.ok && dT.ok && control,   // 5 -> 4: the Three Mile Island walkthrough left   // 3 -> 5 (#878): pressure control 2c and 3b's margin rows   // 2 -> 3 (#965): heatup 8e's margin row   // 5 -> 4 (#933): TMI-2 step 9's margin row left. 4 -> 5 MEASURED 2026-11-12: pwr_tmi2_meltdown 6's SUBCOOLING MARGIN row. // 5 -> 4: TMI-2 old step 17's row left in the #670 redesign (2026-10-14). 4 -> 5: cooldown 11b (#807 review item 4, 2026-09-26)
          dS.note + dT.note + mine.length + ' pool row(s) grade the derived channel, ' +
          dr.tick.length + ' false-tick and ' + dr.strand.length + ' strand under the drift; ' +
          (control ? 'control: the un-injected rig does neither on any of them. '
@@ -5924,6 +5707,41 @@ if (RUN_B) {
        !!mid && mid.k === 'mean' && mid.el === 14 && mid.mean == null && !!mx.prog && mx.prog.el === 30 &&
        Math.abs(mx.prog.mean - 700) < 1e-9 && mx.prog.restarts === 0,
        'at 14 s ' + JSON.stringify(mid) + '; at 31 s ' + JSON.stringify(mx.prog));
+  })();
+}
+/* 2mor — A TICKED RATE ROW LETS GO AT ITS OWN WIDER EDGE (#969). The shipped `pwr_startup` 11b through the live `_gradeAccs`, at a broadcast each
+ * half plant-second: ticked at +0.020 after its rods-still wait, then the reading held past the +/-0.025 tick band.
+ * INJECTION-PROVEN: `release_tol` deleted from the row -> 2mor.1 red; `release_tol` 0.045 -> 9 -> 2mor.2 red; the row's `still_s` deleted -> 2mor.3
+ * red; the widened band used before the tick (`ax.met &&` dropped in _gradeAccs) -> 2mor.4 red. */
+if (RUN_B) {
+  (function () {
+    var st = (RD.MANUAL_PROCEDURES.pwr2 || []).filter(function (p) { return p.id === 'pwr_startup'; })[0].steps[10], j = st.accs.findIndex(function (e) { return e.p === 'startup_rate_dpm'; });
+    function rider() {
+      var inst = new RD.InstructorLayer(), h = {}, t = 0, only = { accs: [st.accs[j]] };
+      return function (secs, v, bank) { var m = false, off = 0;
+        for (var i = 0; i < secs * 2; i++) { t += 0.5;
+          inst._gradeAccs(h, only, { metadata: { sim_time: t }, instruments: { startup_rate: v }, true_state: { startup_rate_dpm: v, control_bank_steps: bank }, control_state: { rod_groups: [{ id: 'control_rods', steps: bank }] } });
+          m = h.accsState[0].met; if (!m) off++; }
+        return { met: m, off: off }; };
+    }
+    var a = rider(), a1 = a(130, 0.020, 493), a2 = a(60, 0.035, 493);
+    ck('2mor.1 startup 11b, ticked at +0.020, stays ticked while the reading sits at +0.035 with the rods still', a1.met && a2.met && a2.off === 0, JSON.stringify([a1, a2]));
+    var a3 = a(10, 0.055, 493);
+    ck('2mor.2 ...and un-ticks when the reactor is truly drifting away (+0.055 for 10 plant-s)', !a3.met, JSON.stringify(a3));
+    var b = rider(), b1 = b(130, 0.020, 493), b2 = b(5, 0.035, 494);
+    ck('2mor.3 ...and when a rod moves, whatever the reading', b1.met && !b2.met, JSON.stringify([b1, b2]));
+    var c = rider(), c1 = c(200, 0.035, 493);
+    /* 2mor.5: ACROSS A SAVE/LOAD (critic round 1 L1). INJECTIONS: code 5 dropped from accsRelief -> red; the served-wait seed dropped in _gradeAccs -> red. */
+    var IL = RD.InstructorLayer, IA = Object.create(IL.prototype), stL = { accs: [st.accs[j]] }, tL = 0;
+    function rideL(h, secs, v, bank) { var off = 0; for (var i = 0; i < secs * 2; i++) { tL += 0.5;
+      IA._gradeAccs(h, stL, { metadata: { sim_time: tL }, instruments: { startup_rate: v }, true_state: { startup_rate_dpm: v, control_bank_steps: bank }, control_state: { rod_groups: [{ id: 'control_rods', steps: bank }] } }); if (!h.accsState[0].met) off++; } return off; }
+    function load(h, rel) { return { accsState: h.accsState.map(function (x, i) { return IL.reliefState(x.met, rel, i); }) }; }
+    var d = {}; rideL(d, 130, 0.020, 493); rideL(d, 10, 0.035, 493);
+    var relD = JSON.parse(JSON.stringify(IL.accsRelief(d.accsState))), dn = load(d, relD), dm = load(d, relD), dold = load(d, null);
+    var offN = rideL(dn, 60, 0.035, 493); rideL(dm, 5, 0.020, 493); rideL(dm, 5, 0.020, 494); rideL(dold, 5, 0.035, 493); var oldOff = !dold.accsState[0].met; rideL(dold, 130, 0.020, 493);
+    ck('2mor.5 a save/load keeps the ticked row under its own release edge, a rod move after the load still un-ticks it, and an older save loads and ticks again',
+       offN === 0 && dn.accsState[0].met && !dm.accsState[0].met && oldOff && dold.accsState[0].met, JSON.stringify({ rel: relD, offN: offN, moved: dm.accsState[0].met, oldOff: oldOff, oldAgain: dold.accsState[0].met }));
+    ck('2mor.4 ...and +0.035 never ticks it in the first place', !c1.met, JSON.stringify(c1));
   })();
 }
 /* 2mp — A HOLD SURVIVES READOUT NOISE, NOT LEAVING THE BAND (2026-12-19-develop-b). `InstructorLayer.applyHold` forgives an
@@ -6648,17 +6466,17 @@ if (RUN_B) {
       if (!e.p) bad.push(p.id + ' ' + (si + 1) + ' accs[' + j + '] (overtaken on a cmd row)');
     }); }); });
     ck('2ar.6 every row-level overtaken is a legal threshold with a label the card can say; raise power 4 carries one on its relation row, after the OUTPUT row, with the chart pair TAVG / TREF',
-       bad.length === 0 && !!row && s4.accs.indexOf(row) === 3 && !row.cont && row.overtaken.op === '>=' && row.op === 'moves' && row.dir === 'down' && !!row.with && row.with.p === 'load_target_mwe' &&
+       bad.length === 0 && !!row && s4.accs.indexOf(row) === 4 && !row.cont && row.overtaken.op === '>=' && row.op === 'moves' && row.dir === 'down' && !!row.with && row.with.p === 'load_target_mwe' &&
        JSON.stringify(s4.pair) === '["tavg","tref"]',
        bad.length ? 'ILLEGAL: ' + bad.join('; ') : 'legal; raise power 4 row at accs[' + (s4 && row ? s4.accs.indexOf(row) : '-') + ']');
     /* --- the REPLAY grades it the same way: raise power 1-4 with the stage-4 pull made 60 steps at once (the
      * routes gate's overpull_60), with and without the row's `overtaken` (the control leg) --- */
     function rep(keepOt) {
       var pr = JSON.parse(JSON.stringify(rp)); pr.steps = pr.steps.slice(0, 4); delete pr.next;
-      pr.steps[3].replay_then = { after_acc: 1, cmd: { action: 'rod_nudge', group_id: 'control', steps: 60, speed: 'normal' } };   /* develop-l: the card's fixed pull is gone; the mistake is planted here */
-      if (!keepOt) delete pr.steps[3].accs[3].overtaken;
+      pr.steps[3].replay_then = { after_acc: 2, cmd: { action: 'rod_nudge', group_id: 'control', steps: 60, speed: 'normal' } };   /* develop-l: the card's fixed pull is gone; the mistake is planted here */
+      if (!keepOt) delete pr.steps[3].accs[4].overtaken;
       var r = RD.ProceduresHarness.runProcedure('pwr2', pr, { seed: 42 });
-      var c = (r.checks || []).filter(function (x) { return /^step 4 accs\[3\] tavg_tref_dev_c/.test(x.d); })[0];
+      var c = (r.checks || []).filter(function (x) { return /^step 4 accs\[4\] tavg_tref_dev_c/.test(x.d); })[0];
       var o = (r.checks || []).filter(function (x) { return /^step 4 ordered accs/.test(x.d); })[0];
       return { row: c ? c.pass : null, obs: c ? String(c.obs) : 'no row check', ord: o ? o.obs : '-' };
     }

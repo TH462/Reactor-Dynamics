@@ -418,7 +418,7 @@
         var up = /until ΔREF reads \+(\d+(?:\.\d+)?) °F/.exec(ask), bl = /below [−-](\d+(?:\.\d+)?)/.exec(ask), ab = /above \+(\d+(?:\.\d+)?)/.exec(ask), lo, hi;
         if (up) { lo = +up[1]; hi = 1e9; } else { if (!bl && !ab) return; lo = bl ? -bl[1] : -1e9; hi = ab ? +ab[1] : 1e9; }
         var cap = /up to (\d+) in one go/.exec(ask), n = Math.min(cap ? +cap[1] : 99, Math.max(1, Math.round(Math.abs(D - (up ? lo : 0)))));   /* #963: the card caps a set */
-        var once = /Above (\d+(?:\.\d+)?) % REACTOR POWER, tap WITHDRAW once/.exec(ask), pr = (s.instruments || {}).power_range; pr = pr && typeof pr === 'object' ? pr.value : pr;
+        var once = /Above (\d+(?:\.\d+)?) % REACTOR POWER, limit WITHDRAW to one tap/.exec(ask), pr = (s.instruments || {}).power_range; pr = pr && typeof pr === 'object' ? pr.value : pr;
         if (once && D < lo && typeof pr === 'number' && Math.round(pr * 10) / 10 > +once[1]) n = 1;   /* #963 round 2: raise 9c, one tap a set above 101 % (the 103 % rod stop) */
         if (D < lo) {
           var lm = /At CONTROL ROD POSITION (\d+) or more, lower the boron target (\d+) ppm instead/.exec(ask),
@@ -433,7 +433,7 @@
           tap(n);
         } else if (D > hi) tap(-n);
       }
-      var thenIssued = false;
+      var thenIssued = false, nextN = 0;
       var sawHits = [], ticks = Math.round((st.hold || 0) / SEC_PER_TICK);
       for (var i = 0; i < ticks; i++) {
         if (st.ramp && (i % RAMP_EVERY === 0)) {
@@ -486,6 +486,8 @@
             if (tc.group_id === 'control' || tc.group_id === 'shutdown') tc.group_id = groupId(svc, tc.group_id);
             issue(tc); thenIssued = true;
           }
+        } else if (st.replay_then && st.replay_then.next && nextN < st.replay_then.next.length && pred(s, st.replay_then.next[nextN].when)) {
+          issue(JSON.parse(JSON.stringify(st.replay_then.next[nextN].cmd))); nextN++;   /* `next` (2026-12-22, cooldown 11e / 11f): further conditional presses, in order */
         }
         if (s.metadata && s.metadata.time_acceleration < ACCEL) {
           if (!slowTicks) firstSlow = 'step ' + curStep + ' @ t=' + s.metadata.sim_time.toFixed(1) +
@@ -533,7 +535,9 @@
           }
           if (c.still_s > 0) {             /* develop-k: the row's own rods-still conjunct */
             var hS = predBags[key.replace('accs', 'still')], lS = hS && hS.last;
-            return { pass: pred(lastSnap, c) && !!(lS && lS.met), obs: pv(lastSnap, c.p) + ', rods still ' + (lS && lS.still != null ? lS.still.toFixed(0) : '?') + ' s' };
+            /* `release_tol` (#969): a band this row has ticked lets go at its wider edge, as in `_gradeAccs` */
+            var rj = key.indexOf('accs') === 0 && ordMet && ordMet[+key.slice(4)] && c.release_tol > c.tol;
+            return { pass: pred(lastSnap, rj ? { p: c.p, op: c.op, v: c.v, tol: c.release_tol } : c) && !!(lS && lS.met), obs: pv(lastSnap, c.p) + ', rods still ' + (lS && lS.still != null ? lS.still.toFixed(0) : '?') + ' s' };
           }
           /* A PLAIN THRESHOLD ROW PASSES IF IT LATCHED, AS LIVE (2026-11-18). Before this the replay read
            * it off the step's LAST snapshot, so a row the player sees tick mid-wait and keep could fail
@@ -618,7 +622,7 @@
          * route the player is forced onto is one the plant actually completes. This is what
          * reddens if a settle predicate is tightened past what its hold delivers. */
         if (st.replay_then) checks.push({ d: 'step ' + curStep + ' replay_then issued inside the hold',
-          pass: thenIssued, obs: thenIssued ? 'issued' : (st.replay_then.when ? JSON.stringify(st.replay_then.when) : 'accs[' + st.replay_then.after_acc + ']') + ' never met' });
+          pass: thenIssued && nextN === (st.replay_then.next || []).length, obs: thenIssued ? 'issued, ' + nextN + ' of ' + (st.replay_then.next || []).length + ' next' : (st.replay_then.when ? JSON.stringify(st.replay_then.when) : 'accs[' + st.replay_then.after_acc + ']') + ' never met' });
         if (st.accs_ordered) {
           for (var oi = 0; oi < st.accs.length; oi++) {
             if (!st.accs[oi] || !st.accs[oi].cmd) continue;

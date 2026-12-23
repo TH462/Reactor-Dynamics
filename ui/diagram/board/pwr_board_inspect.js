@@ -414,7 +414,7 @@
       'One click shuts it; a second click opens it again.', CI, '6.2'),
     imrsi2svtgn: e('Pressurizer Relief Tank',
       'Where the PORV (power-operated relief valve) and the code safety valves discharge. Steam is condensed under water inside it.',
-      'The number inside is the tank pressure above containment, about 3 psig (0.02 MPa) normally. It climbs while a relief valve passes ' +
+      'The number under it is the tank pressure above containment, about 3 psig (0.02 MPa) normally. It climbs while a relief valve passes ' +
       'and holds after the valve shuts. A cooling spray starts by itself when the tank water reaches 200 °F (93.3 °C), ' +
       'the PRT HI TEMP alarm, and stops at 120 °F (48.9 °C); it needs AC power and cannot keep up with a relief valve ' +
       'that keeps lifting. At 100 psig (0.69 MPa) the rupture disc blows, the tank ' +
@@ -432,8 +432,11 @@
     reactorVessel: e('Reactor Vessel',
       'The core, its control rods and the coolant flowing through them.',
       'Coolant enters cold, is heated by fission and decay in the fuel, and leaves through the hot ' +
-      'leg to the steam generator. The art is live: rod banks move with their groups, the water ' +
-      'colour tracks leg temperatures, and bubbles appear when the core actually voids. Decay heat ' +
+      'leg to the steam generator. The art is live: rod banks move with their groups (cyan for control, steel for shutdown). This plant has one control bank: the drawing shows its position as two rods that leave ' +
+      'one after the other, the way a real plant\'s several banks overlap. The water ' +
+      'colour tracks leg temperatures, and bubbles appear when the core actually voids. The loop pipes show what is in them: dark dashes ' +
+      'in water, white bubbles that grow and join as the water boils away, thin pale streaks in steam. With little flow the steam lies ' +
+      'along the top of the level pipes. Decay heat ' +
       'continues after a trip — a shut-down reactor still needs a heat sink.', CI, '4.0'),
     imrzl4b7g9m: e('Reactor Power',
       'Neutron power as a percentage of rated — the power-range instrument.',
@@ -449,7 +452,9 @@
       'The RCP — forced primary flow. One representative pump on this plant.',
       'Running, it circulates coolant through the core and steam generator and provides the driving ' +
       'head for pressurizer spray. Stopped, the plant falls back to natural circulation: flow drops, ' +
-      'ΔT widens, and spray stops working. At power a loss of flow is an immediate trip condition.', CI, '8.1'),
+      'ΔT widens, and spray stops working. At power a loss of flow is an immediate trip condition. ' +
+      'White bubbles in the wheel mean the water at its inlet is close to boiling (cavitation): a few at first, more as it gets worse. A pump full of steam shows none, but it still shakes. The casing shows how much of the coolant in it is steam: ' +
+      'pale pockets among the water while it flows, steam above a flat water surface when it hardly does.', CI, '8.1'),
     imrsjyqoq6t: e('RCP Control',
       'Start and stop the reactor coolant pump.',
       'ON starts the pump and clears an RCP trip failure; OFF secures it. Starting the RCPs is the ' +
@@ -548,8 +553,8 @@
       'Letdown out of service — no flow through the orifices.',
       'The lineup for raising level quickly, and the automatic response to a low pressurizer level ' +
       '(17 %), which isolates letdown to protect inventory. When that cut is standing, OPEN goes ' +
-      'dark — the valves are shut whatever you last selected — SHUT lights amber ' +
-      'to say the plant did it rather than you, and the status word reads ISOLATED. Press OPEN ' +
+      'dark — the valves are shut whatever you last selected — SHUT lights white ' +
+      'because shut is right at a low level, and the status word reads ISOLATED: the plant did it, not you. Press OPEN ' +
       'to line letdown back up once level is above 20 %.', CI, '7.3'),
     imrmtimyxef: e('OPEN (letdown)',
       'Letdown in service — coolant leaves the primary through the orifices.',
@@ -624,7 +629,7 @@
     imrle1mc0lk: e('AUTO (Emergency Core Cooling System (ECCS))',
       'Puts the injection pumps in AUTO: a safety injection signal starts them.',
       'START and STOP take the pumps to MAN, where a signal leaves them as you set them. AUTO is the normal lineup. ' +
-      'It flashes amber while safety injection is actuated. After a reset no signal can start the pumps until the ' +
+      'It flashes orange while safety injection is actuated. After a reset no signal can start the pumps until the ' +
       'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and MODE reads BLOCKED.', CI, '11.0'),
     ims3vqox0fc: e('Emergency Core Cooling System (ECCS) Indications',
       'Injection flow, pump discharge pressure, and which alignment the train is in.',
@@ -742,7 +747,8 @@
     steamGenerator: e('Steam Generator',
       'Where primary heat becomes steam — the plant\'s heat sink and the boundary between the loops.',
       'Primary water flows through the U-tubes; secondary water boils around them. The tube boundary ' +
-      'is what keeps the two sides separate, and a tube rupture is what breaches it. Level, pressure ' +
+      'is what keeps the two sides separate, and a tube rupture is what breaches it. If the primary boils, the tubes and the bowl under ' +
+      'them show it: white bubbles while it flows, steam over standing water when it hardly does. Level, pressure ' +
       'and steam flow are the three numbers that say whether the heat sink is working.', CI, '9.0'),
     imrr1gwi93j: e('SG Pressure',
       'Steam generator pressure — the secondary side\'s working pressure.',
@@ -795,9 +801,9 @@
       'residual heat removal cross-connect with both orifices out. SHUT means no flow and nothing ' +
       'holding it shut but your own lineup. ISOLATED is the one to know: pressurizer level reached ' +
       'the 17 % low-level cut, the plant shut letdown to stop the drain, and it also shed the ' +
-      'pressurizer heaters. While that stands the four lineup lamps are dark — the valves are shut ' +
-      'whatever you last selected — and CLOSE lights amber to say the plant did it. Press any ' +
-      'orifice to line back up once level is above 20 %.', CI, '7.3'),
+      'pressurizer heaters. While that stands OPEN goes dark and SHUT lights white, because shut is ' +
+      'right at a low level. Press ' +
+      'OPEN to line back up once level is above 20 %.', CI, '7.3'),
     // (A `bdRodStatus` entry stood here for the #306 rod status word, removed 2026-08-03 as
     // redundant against the IN-OUT lamps. This file is a THIRD independent copy of the
     // board's meaning — an orphan entry here describes an item nobody can click, which is
@@ -941,15 +947,11 @@
     // ---- indications authored in the 2026-08-05 diagram (#371) --------------
     // the ADV branch hardware, and the two header tees the 2026-08-05 diagram added
     imsgu6qi776: e('Atmospheric Dump Valve',
-      'The throttling valve that lets steam out to atmosphere.',
+      'The relief valve on the main steam pipe. It lets steam out to the air.',
       'It sits on the steam-generator side of the isolation valve, so it keeps working when the ' +
-      'main steam line is isolated and when the condenser is gone. Its opening modulates — the ' +
-      'wedge and the needle show how far — because a cooldown is walked down rather than switched on.', CI, '12.3'),
-    imsgujvh6iw: e('Atmospheric Dump Discharge',
-      'Where the steam actually leaves the plant.',
-      'The silencer stack and its plume. The plume grows with discharge rate, so a cracked relief ' +
-      'and a full-open dump look different. Steam leaving here is heat leaving the plant, and ' +
-      'inventory leaving the steam generator — feed has to make it up.', CI, '12.3'),
+      'main steam line is isolated and when the condenser is gone. It opens part way or all the way: the disc ' +
+      'rises off its seat and the plume grows as it opens. Steam leaving here is heat leaving the plant, and ' +
+      'water leaving the steam generator, which feed has to make up. Work it from the ATMOS DUMP card.', CI, '12.3'),
     imsgu622dld: e('Main Steam Tee (generator side)',
       'Splits generator steam between the isolation valve and the atmospheric dump.',
       'Everything upstream of the isolation valve. Shutting the isolation valve dead-ends the ' +
@@ -1025,9 +1027,9 @@
       'Picks the dump mode when pressed: STM PRESS with the turbine tripped, TAVG with it on line.',
       'STM PRESS holds Steam Generator (SG) pressure at the dump setpoint; in TAVG the dump stays shut ' +
       'unless a load cut of more than 10 % armed it, or the turbine trips. The status line shows which. ' +
-      'Green is normal. It turns AMBER when the dump is not in its normal mode: after a turbine trip (the ' +
-      'trip controller takes over by itself), in STM PRESS once the turbine is on line, or while ARMED. ' +
-      'Press the amber AUTO to return it to normal: STM PRESS with the turbine tripped, TAVG with it on line. ' +
+      'Green means it is doing its job, and that includes holding temperature after a turbine trip. It turns ' +
+      'YELLOW with the turbine on line in STM PRESS, or while ARMED with the dump shut: press it to go back to TAVG. ' +
+      'It is also yellow when the condenser is lost, because the dump cannot open; a press does not fix that. ' +
       'It is also the reset: a load cut of more than 10 % arms the dump, the status reads ARMED, and it ' +
       'stays armed until you press AUTO; wait about 3 minutes after the cut, or the press does nothing. ' +
       'Insert rods first: reset with the coolant still hot and the dump ' +
@@ -1136,6 +1138,10 @@
       'Steam admitted through the governor valve turns the rotor; the generator converts that to ' +
       'megawatts on the grid. Blade motion tracks shaft speed (~1800 rpm when synchronized), so after ' +
       'a trip or planned offline you can watch it coast down rather than freeze.', CI, '12.0'),
+    bdTurbRpm: e('Turbine Speed',
+      'How fast the turbine and generator shaft is turning, in revolutions per minute.',
+      'The generator turns in step with the grid, so this holds 1800 rpm whenever the plant is making power. After a turbine trip ' +
+      'the steam is shut off and you can watch the shaft slow down.', CI, '12.0'),
     imrppeh5hkb: e('Generator Output',
       'Gross electrical output in MWe.',
       'The plant\'s product, and the honest measure of how much heat the secondary side is removing. ' +
@@ -1151,7 +1157,7 @@
       'Turns turbine steam back to water under vacuum. The scale is the hotwell level, 0 to 100 %; below about 5 % the feed pumps lose suction.',
       'The vacuum is what makes the turbine efficient: the lower the backpressure, the more work the ' +
       'steam does. Warmer circulating water means less vacuum and fewer MWe from the same steam. Losing vacuum trips the turbine. The water collects in the hotwell at the bottom, which main feed draws from. ' +
-      'The NORM bracket is the band between the hotwell low and high alarms. Level falls when steam leaves the plant ' +
+      'The bracket on the scale is the normal band, between the hotwell low and high alarms. Level falls when steam leaves the plant ' +
       'instead of coming back: the safeties, the atmospheric dump or a break. Empty, it stops main feed.', CI, '13.0'),
     imrqzuhzre3: e('Condenser Vacuum',
       'Condenser vacuum — turbine backpressure.',
@@ -1179,14 +1185,14 @@
     imrqvzbd9hd: e('Condensate Pump',
       'Takes suction on the condenser hotwell and returns water to the feed train.',
       'The first pump in the secondary loop\'s return path. It has no board control — it runs with the ' +
-      'plant.', CI, '13.0'),
+      'plant. When the hotwell is nearly empty (below about 5 %) it starts to lose suction: bubbles show in the wheel, more as the level drops. Close to empty, its flow falls.', CI, '13.0'),
     imrqrnclhn: e('Condensate Polisher',
       'Cleans condensate before it returns to the steam generator.',
       'Secondary chemistry protects the steam generator tubes from corrosion. There is no polisher ' +
       'model here, so the readout reports the one thing that IS modelled — whether condensate is ' +
       'flowing through it.', CI, '13.0'),
     imrqrouhrdr: e('Polisher Status',
-      'IN SERVICE with condensate flowing through it, STANDBY without. FAILED in the Three Mile Island walkthrough.',
+      'IN SERVICE with condensate flowing through it, STANDBY without. FAILED in the Three Mile Island scenario, once the accident starts.',
       'Deliberately not a resin-condition readout: the plant does not model polisher chemistry, and a ' +
       'hard-coded NORMAL would be an instrument that cannot ever tell you anything.', CI, '13.0'),
 
@@ -1242,7 +1248,8 @@
     imsgt8to27x: 'imsgupfprkp',         // its surround
     imsgurhunn9: 'imrsgch20pv',         // "PORV" caption beside the relief-line temperature
     bdSafetyLbl: 'bdSafetyStatus',      // "SAFETY" caption of the safety status word
-    bdCtmtLbl: 'bdCtmtPress',           // "CTMT" caption of the containment pressure (#100)
+    bdCtmtLbl: 'bdCtmtPress', bdCtmtCard: 'bdCtmtPress',   // the CONTAINMENT card is its one reading (#100)
+    bdTrefLbl: 'bdTrefDev',             // "ΔREF" caption over the reading (#818)
     bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
     bdWaterTempLbl: 'ims3v42jghn',     // "WATER TEMP" caption over the condenser water temperature box
     bdLoadRateLbl: 'bdLoadRate',        // "RATE" caption of the turbine card's RATE box (#959)

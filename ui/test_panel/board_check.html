@@ -173,7 +173,15 @@
         }
         plumb('geom: pressurizer surge line plumb to the hot-leg tee', 'pressurizer/surge', 'ims2kt7fu64/c', 'x');
         plumb('geom: pressurizer PORV tap plumb to the block valve', 'pressurizer/pressure-tap', 'imrppb3kuav/b', 'x');
-        plumb('geom: pressurizer relief nozzle on the vessel axis', 'pressurizer/relief-out', 'pressurizer/surge', 'x');
+        // two relief nozzles, one height; every line meets its flange (owner, 2026-12-22)
+        plumb('geom: the safety valve stands level with the relief nozzle', 'bdSafetyValve/in', 'pressurizer/pressure-tap', 'y');
+        plumb('geom: the safety discharge runs level into the relief tank', 'bdSafetyValve/out', 'imrsi2svtgn/safety', 'y');
+        plumb('geom: the PORV tailpipe drops plumb into the relief tank', 'porv/out', 'imrsi2svtgn/in', 'x');
+        plumb('geom: the atmospheric dump valve stands on the steam tee (x)', 'imsgu6qi776/in', 'imsgu622dld/c', 'x');
+        plumb('geom: the atmospheric dump valve stands on the steam tee (y)', 'imsgu6qi776/in', 'imsgu622dld/c', 'y');
+        ck('geom: the pressurizer has no port, so no flange, without a line on it', !P['pressurizer/relief-out'] &&
+          Object.keys(P).filter(function (k) { return /^pressurizer\//.test(k); }).sort().join() === 'pressurizer/pressure-tap,pressurizer/spray-in,pressurizer/surge',
+          Object.keys(P).filter(function (k) { return /^pressurizer\//.test(k); }).join());
         plumb('geom: SG feed line level with the feed tee (#237)', 'steamGenerator/fw-in', 'ims31q71cmu/a', 'y');
 
         // --- 2026-08-03 owner board walk-round -------------------------------------
@@ -258,16 +266,19 @@
           inst.update({ level: 55, heaterElevPct: [bandBot, bandTop] });
           var yTopB = yVol(bandTop), yBotB = yVol(bandBot), outside = 0, poking = 0;
           Array.prototype.forEach.call(rods, function (r) {
-            var ry = parseFloat(r.getAttribute('y')) + 2.4;
-            if (ry < yTopB - 0.5 || ry > yBotB + 0.5) outside++;
+            // UPRIGHT since the 2026-12-22 redraw: a rod's heated length must RUN the band, end to end (four
+            // horizontal rods used to have to sit inside it), so the share of it left dry is the share of
+            // heater authority the plant has lost. The narrowest place is its foot, down in the dish.
+            var rt = parseFloat(r.getAttribute('y')), ry = rt + parseFloat(r.getAttribute('height'));
+            if (Math.abs(rt - yTopB) > 0.5 || Math.abs(ry - yBotB) > 0.5) outside++;
             var x0 = parseFloat(r.getAttribute('x')), w = parseFloat(r.getAttribute('width'));
             var u = ry > yShellBot ? (ry - yShellBot) / dishB : ry < yShellTop ? (yShellTop - ry) / domeB : 0;
             var half = cavR * Math.sqrt(Math.max(0, 1 - Math.min(1, u) * Math.min(1, u)));
             if (x0 < 100 - half - 0.01 || x0 + w > 100 + half + 0.01) poking++;
           });
-          ck('art: the heater bank is drawn INSIDE the elevation band the plant publishes (' +
+          ck('art: every heater rod runs the elevation band the plant publishes, end to end (' +
              bandBot + '-' + bandTop + ' %, y ' + yTopB.toFixed(1) + '-' + yBotB.toFixed(1) + ')',
-             rods.length === 4 && outside === 0, outside + ' of ' + rods.length + ' rods outside');
+             rods.length === 4 && outside === 0, outside + ' of ' + rods.length + ' rods off the band');
           ck('art: every heater rod stays inside the vessel cavity (the dished wall is curved)',
              poking === 0, poking + ' rod(s) drawn through the shell');
           // 3. THE DEFECT ITSELF, stated as the ordering it violated: the bank must sit BELOW
@@ -285,8 +296,8 @@
           var mRods = mounted ? mounted.querySelectorAll('[data-role="pzr-rod"]') : [];
           var mOut = 0;
           Array.prototype.forEach.call(mRods, function (r) {
-            var ry = parseFloat(r.getAttribute('y')) + 2.4;
-            if (ry < yTopB - 0.5 || ry > yBotB + 0.5) mOut++;
+            var rt = parseFloat(r.getAttribute('y')), rb = rt + parseFloat(r.getAttribute('height'));
+            if (Math.abs(rt - yTopB) > 0.5 || Math.abs(rb - yBotB) > 0.5) mOut++;
           });
           ck('art: the MOUNTED board draws the bank at the band too — the prop really arrives',
              mRods.length === 4 && mOut === 0,
@@ -296,8 +307,8 @@
         // The condensate train's three drops. Only the FIRST was ever crooked (1527 vs
         // 1525) — the other two were already plumb, so this pins all three or a "fix" that
         // straightens one by bending the others goes unnoticed. The condenser is what
-        // moved: `Pump` is in NUDGE_KINDS, so pump flange faces snap to the 5 px doc grid
-        // and can never land on 1527.
+        // moved: until 2026-12-22 `Pump` was in NUDGE_KINDS, so pump flange faces snapped to the
+        // 5 px doc grid and could never land on 1527.
         // Still a plumb drop after the 2026-08-05 re-export: the owner moved the condensate
         // train 210 px left AND the condenser with it, so the pair stayed together and only
         // the same 2 px lean the CONDENSER item patch has always corrected was left over.
@@ -1635,7 +1646,7 @@
         Object.keys(s0.instruments).forEach(function (k) { ins[k] = s0.instruments[k]; }); ins.safety_relief_active = true; ins.safety_lift_count = (ins.safety_lift_count || 0) + 1; sn.instruments = ins;
         Object.keys(s0.metadata || {}).forEach(function (k) { md[k] = s0.metadata[k]; }); md.sim_time = (md.sim_time || 0) + 1; sn.metadata = md;
         RD.PwrBoard.render(sn);
-        var body = q('bdSafetyValve').querySelector('rect[rx="16"]');
+        var body = q('bdSafetyValve').querySelector('[data-relief-body]');
         var word = q('bdSafetyStatus').textContent.trim(), vent = q('bdSafetyValve').querySelector('polygon');
         ck('safety: lifting, the word reads OPEN and the valve opens, lights cyan and vents',
           word === 'OPEN' && body && body.getAttribute('stroke') === '#4fe3ff' && vent && vent.parentNode.style.display !== 'none' &&
@@ -2356,15 +2367,33 @@
          ['full power again', null]].forEach(function (c) {
           shot(c[1]);
           var js = RD.PwrBoard.pipeJoints(), bad = js.filter(function (j) { return j.pipeDraws !== j.legDraws; });
-          ck('tees: every tee leg draws what its pipe draws (' + c[0] + ', ' + js.length + ' joints)', js.length >= 28 && !bad.length,
+          ck('tees: every tee leg draws what its pipe draws (' + c[0] + ', ' + js.length + ' joints)', js.length >= 50 && !bad.length,
             bad.slice(0, 2).map(function (j) { return j.pipe + '/' + j.leg + ' ' + j.pipeDraws + ' vs ' + j.legDraws; }).join('; '));
+        });
+
+        /* 3b. THE LOOP AT EVERY STEAM FRACTION (owner, 2026-12-22). Pipe, tee, nozzle, bowl flange, pump neck and spray line agree at
+         * each per cent, flowing and stalled, and no colour jumps: the outlet flipped to grey at 55 % while its pipe did not. */
+        [true, false].forEach(function (pumps) {
+          var badV = [], jump = 0, was = {}, kinds = {}, spray = 0;
+          for (var pc = 0; pc <= 100; pc += 2) {
+            shot(function (s) { s.metadata.running = false; s.true_state.primary_void_fraction = pc / 100; s.true_state.cold_leg_void_fraction = pc / 100; s.control_state.spray_valve_pct = 50; s.instruments.rcs_flow = pumps ? 100 : 3; }, 1);
+            RD.PwrBoard.pipeJoints().forEach(function (j, i) {
+              if (j.pipeDraws !== j.legDraws) badV.push(pc + ' % ' + j.item + '/' + j.leg + ' ' + j.pipeDraws + ' vs ' + j.legDraws);
+              kinds[j.item + '/' + j.leg] = 1; if (/spray-in/.test(j.leg)) spray++;
+              var c = /#([0-9a-f]{6})/i.exec(j.legDraws); if (!c) return; c = [0, 2, 4].map(function (k) { return parseInt(c[1].substr(k, 2), 16); });
+              if (was[i]) jump = Math.max(jump, Math.abs(c[0] - was[i][0]), Math.abs(c[1] - was[i][1]), Math.abs(c[2] - was[i][2])); was[i] = c;
+            });
+          }
+          var must = ['reactorVessel/hot-out', 'reactorVessel/cold-in', 'steamGenerator/hot-in', 'steamGenerator/cold-out', 'imrobpq4a70/suction', 'imrobpq4a70/discharge', 'pressurizer/spray-in', 'ims2kt7fu64/a'].filter(function (k) { return !kinds[k]; });
+          ck('pipes: every joint shows the same colour and contents from 0 to 100 % steam, ' + (pumps ? 'pumps running' : 'pumps stopped'), !badV.length && !must.length, badV.slice(0, 2).join('; ') + ' missing ' + must.join());
+          ck('pipes: ...and no part of the loop changes colour by more than 25 of 255 for two points of steam', jump > 0 && jump <= 25, String(jump));
         });
 
         // 2. outlet
         var out = tile('reactorVessel').querySelector('[data-role="hot-outlet"]');
         shot(voided);
         var steamBore = window.StdPipe.phaseTempColor('steam', 300).bore;
-        ck('vessel: the outlet is steam when the hot leg is', out.getAttribute('fill') === steamBore, out.getAttribute('fill'));
+        ck('vessel: the outlet is steam when the hot leg is (95 %)', out.getAttribute('fill') === steamBore, out.getAttribute('fill'));
         shot(null);
         ck('vessel: ...and water when it is water', out.getAttribute('fill') !== steamBore, out.getAttribute('fill'));
 
@@ -2409,15 +2438,138 @@
             if (e.getAttribute('display') === 'none' || e.style.display === 'none') return null;
             var q = (e.getAttribute('d').match(/-?[\d.]+,-?[\d.]+/g) || []).map(function (w) { return w.split(',').map(Number); });
             var m = q.length >> 1;   // [left edge up, tip, right edge down]
-            return { foot: (q[0][0] + q[q.length - 1][0]) / 2, tip: q[m][0], mid: q[m >> 1][0], top: Math.min.apply(null, q.map(function (z) { return z[1]; })) };
+            return { foot: (q[0][0] + q[q.length - 1][0]) / 2, tip: q[m][0], mid: (q[m >> 1][0] + q[q.length - 1 - (m >> 1)][0]) / 2, top: Math.min.apply(null, q.map(function (z) { return z[1]; })) };
           });
         }
         var r0 = rods(0), r1 = rods(0.012), r2 = rods(0.10), rm = rods(0.2, true);
-        function drift(a) { return a.reduce(function (x, r) { return x + (r ? Math.abs(r.tip - r.mid - 6.5) : 0); }, 0); }
-        ck('fuel: undamaged rods are the straight ones', r0.length === 5 && r0.every(function (x) { return x === null; }), JSON.stringify(r0));
+        function drift(a) { return a.reduce(function (x, r) { return x + (r ? Math.abs(r.tip - r.mid) : 0); }, 0); }
+        ck('fuel: undamaged rods are the straight ones', r0.length === 15 && r0.every(function (x) { return x === null; }), JSON.stringify(r0));
         ck('fuel: damaged rods bend, and more as the damage grows', r1.every(Boolean) && r2.every(Boolean) && drift(r1) > 3 && drift(r2) > drift(r1) * 1.3, drift(r1) + ' / ' + drift(r2));
         ck('fuel: ...and sink as they go', r2[0].top > r1[0].top + 5 && rm[0].top > r2[0].top, [r1[0].top, r2[0].top, rm[0] && rm[0].top].join('/'));
         rods(0);
+
+        // 15b. the redrawn vessels (2026-12-22): nothing hides a water level, and the core stays readable
+        function hides(id, role) {   // whatever is painted after the water line and crosses it, bar the level marks and the invisible ports
+          var root = tile(id), ln = root.querySelector('[data-role="' + role + '"]'), all = [].slice.call(root.querySelectorAll('svg *')), a = ln.getBoundingClientRect();
+          if (!a.width) return 'no line';
+          return all.slice(all.indexOf(ln) + 1).filter(function (e) {
+            if (!/^(rect|path|circle|line|ellipse|polygon|polyline)$/.test(e.tagName) || e.closest('[data-port],[data-sg-nr-bracket],[data-role="pzr-normal"],[data-role="sg-plate"],defs')) return false;   // the readings' plate is checked below
+            var r = e.getBoundingClientRect();
+            return (r.width || r.height) && r.top < a.top + a.height / 2 && r.bottom > a.top + a.height / 2 && r.left < a.right - 3 && r.right > a.left + 3;
+          }).map(function (e) { return e.tagName + '.' + (e.getAttribute('data-role') || e.getAttribute('d') || ''); }).slice(0, 3).join(' ');
+        }
+        var hid = [];
+        [2, 9, 18, 40, 59, 85, 96].forEach(function (lv) {
+          shot(function (s) { s.instruments.sg_level_wide = lv; s.instruments.pzr_level = lv; s.control_state.spray_valve_pct = 60; s.control_state.heater_power_pct = 100; }, 2);
+          var a = hides('steamGenerator', 'sg-surface'), b = hides('pressurizer', 'pzr-surface');
+          if (a) hid.push('SG ' + lv + ' %: ' + a); if (b) hid.push('PZR ' + lv + ' %: ' + b);
+        });
+        ck('vessels: no hardware, drop or bubble is drawn over the SG or pressurizer water line, 2 to 96 %', !hid.length, hid.join('; '));
+        shot(function (s) { s.true_state.core_uncovered_frac = 0.4; s.true_state.primary_void_fraction = 0.9; }, 2);
+        var rvH = hides('reactorVessel', 'rv-surface');
+        ck('vessel: an uncovering core shows its water line, over the fuel', !rvH, rvH);
+        var rv = tile('reactorVessel'), cg = rv.querySelector('[data-role="rv-cherenkov"]'), pin = rv.querySelector('[data-role="fuel-pin"]');
+        function light() { return +cg.getAttribute('opacity') * +cg.querySelector('ellipse').getAttribute('rx'); }   // it brightens AND widens with power (the painted light is graded in verify_board_playtest)
+        shot(function (s) { s.instruments.power_range = 0; }, 2); var c0 = cg.getAttribute('display');
+        shot(function (s) { s.instruments.power_range = 30; }, 2); var c30 = light();
+        shot(function (s) { s.instruments.power_range = 100; }, 2); var c100 = light();
+        ck('vessel: the Cherenkov light follows power, dark at zero, over the fuel, wider than the vessel at full power and under the water line',
+          c0 === 'none' && c30 > 0 && c100 > c30 * 2 && +cg.querySelector('ellipse').getAttribute('rx') > 150 && !!(cg.compareDocumentPosition(pin) & 2) && !!(cg.compareDocumentPosition(rv.querySelector('[data-role="rv-surface"]')) & 4),
+          [c0, c30, c100, cg.querySelector('ellipse').getAttribute('rx')].join(' '));
+        // ...and each line stands where the water is: read off the page, in the drawing's own units
+        function boxOf(e) { var m = e.ownerSVGElement.getScreenCTM().inverse(), r = e.getBoundingClientRect(), a = new DOMPoint(r.left, r.top).matrixTransform(m), z = new DOMPoint(r.right, r.bottom).matrixTransform(m); return { x0: a.x, x1: z.x, y0: a.y, y1: z.y, y: (a.y + z.y) / 2 }; }
+        var sgT = tile('steamGenerator'), off = [];
+        [5, 30, 59, 77, 87, 95].forEach(function (lv) {
+          shot(function (s) { s.instruments.sg_level_wide = lv; }, 2);
+          var y = boxOf(sgT.querySelector('[data-role="sg-surface"]')).y; if (Math.abs(y - (435 - lv * 3.87)) > 0.6) off.push(lv + ' %: ' + y.toFixed(1));
+        });
+        ck('vessels: the SG water line stands at the wide level, 435 - 3.87 per %', !off.length, off.join('; '));
+        var pb = boxOf(sgT.querySelector('[data-role="sg-plate"]')), lb = boxOf(sgT.querySelector('[data-role="sg-surface"]')), rb = ['imsgt98wjjc', 'bdSgPress'].map(function (id) { var m = sgT.querySelector('svg').getScreenCTM().inverse(), g = document.createRange(); g.selectNodeContents(tile(id)); var r = g.getBoundingClientRect(), a = new DOMPoint(r.left, r.top).matrixTransform(m), z = new DOMPoint(r.right, r.bottom).matrixTransform(m); return { x0: a.x, x1: z.x, y0: a.y, y1: z.y }; });
+        ck('vessels: the plate behind the two SG readings holds both, and the water line shows past it on both sides',
+          rb.every(function (r) { return r.x0 > pb.x0 && r.x1 < pb.x1 && r.y0 > pb.y0 && r.y1 < pb.y1; }) && pb.x0 - lb.x0 > 10 && lb.x1 - pb.x1 > 10, JSON.stringify([pb, lb, rb]));
+        /* RE-FORMED 2026-12-22 (the vessel drains to the bottom and froths): the old fixture held the core at zero void while it was
+         * published uncovered, which no plant can be, and asked the downcomer to stand with the core's line. It takes the engine's
+         * node voids now. The line is the top of the mixture; the water is what the nodes hold, under it. */
+        function rvLine(unc, core, low, dc) {   // [the line, the top of the froth, the foot of the froth, the water outside the barrel]
+          shot(function (s) { var t = s.true_state; t.core_uncovered_frac = unc; t.core_void_fraction = t.primary_void_fraction = core; t.lower_plenum_void_fraction = low; t.downcomer_void_fraction = dc == null ? low : dc; }, 2);
+          var ln = rv.querySelector('[data-role="rv-surface"]'); if (ln.getAttribute('display') === 'none') return null;
+          var fr = rv.querySelector('[data-rv-froth]'), fc = rv.querySelector('[data-role="rv-froth-clip"]'), on = fr.getAttribute('display') !== 'none';
+          return [boxOf(ln).y, on ? +fc.getAttribute('y') : null, on ? +fc.getAttribute('y') + +fc.getAttribute('height') : null, +rv.querySelector('[data-role="rv-downcomer-clip"]').getAttribute('y')];
+        }
+        var pinB = boxOf(pin), rvL = [[0.2, 0.6, 0.5], [0.6, 0.8, 0.7], [0.95, 0.975, 0.95], [0, 0.4, 0.4]].map(function (q) { return rvLine(q[0], q[1], q[2]); });
+        var rvWant = [0.2, 0.6, 0.95].map(function (u) { return pinB.y0 + u * (pinB.y1 - pinB.y0); }).concat(208);
+        ck('vessel: the line and the froth\'s top stand as far down the pins as the plant says is uncovered (20, 60, 95 %), and at the top of the plenum at 40 % void',
+          rvL.every(function (r, i) { return r && Math.abs(r[0] - r[1]) < 0.6 && Math.abs(r[0] - rvWant[i]) < 0.8; }), JSON.stringify([rvL, rvWant]));
+        ck('vessel: the water under the froth falls as the voids rise, out of the core and into the lower head', rvL[3][3] < rvL[0][3] && rvL[0][3] < rvL[1][3] && rvL[1][3] < 472 && rvL[2][3] > 540 && rvL[0][2] - rvL[0][1] > 40, JSON.stringify(rvL));
+        var rvLow = [0.2, 0.5, 0.8].map(function (v) { return rvLine(1, 1, v, 1); }), rvFull = rvLine(0, 0, 0), rvDry = [rvLine(1, 1, 1), rvLine(0.999, 1, 0.995), rvLine(1, 1, 0, 1)];
+        ck('vessel: under a dry core the lower head empties: one line falling with the lower plenum\'s void, no froth',
+          rvLow.every(function (r, i) { return r && r[1] === null && Math.abs(r[0] - r[3]) < 0.6 && r[3] > 472 && (!i || r[3] > rvLow[i - 1][3] + 25); }), JSON.stringify(rvLow));
+        ck('vessel: no water line on a full vessel', rvFull === null, JSON.stringify(rvFull));
+        ck('vessel: no water line on an empty vessel, nor across the debris or the core plate over a full lower head', rvDry[0] === null && rvDry[1] === null && rvDry[2] === null, JSON.stringify(rvDry));
+        var ring = [20, 100].map(function (p) {
+          shot(function (s) { s.instruments.power_range = p; }, 2);
+          return [sgT.querySelector('[data-role="sg-feed-ring"]').getAttribute('fill'), RD.PwrBoard.pipeJoints().filter(function (j) { return j.pipe === 'pms31qjbqhy'; }).map(function (j) { return j.pipeDraws.split(' ')[0]; })[0]];
+        });
+        ck('SG: the feed ring is the feed pipe\'s colour at 20 and 100 % power', ring[0][0] === ring[0][1] && ring[1][0] === ring[1][1] && ring[0][0] !== ring[1][0], JSON.stringify(ring));
+        // the drive caps stop short of the NUC INSTR card, and the outline copy of the SG keeps to its shell
+        var card = tile('ims175lciah').getBoundingClientRect(), capTop = Math.min.apply(null, [].map.call(rv.querySelectorAll('svg > g rect'), function (e) { var r = e.getBoundingClientRect(); return r.width && !e.closest('defs,[clip-path]') ? r.top : 1e9; }));
+        ck('vessel: the rod drives stand clear of the NUC INSTR card above them', capTop >= card.bottom + 0.4, capTop.toFixed(1) + ' vs ' + card.bottom.toFixed(1));
+        RD.PwrBoard.setStepOutlines(null); RD.PwrBoard.setStepOutlines({ watch: ['steamGenerator', 'pressurizer'] });
+        function outside(id, shell, foot) {   // points on the copy's shapes that are neither in the shell, nor by one of its nozzles, nor below `foot` (the pressurizer's skirt and heater plugs)
+          var ol = document.querySelector('[data-focus-item="' + id + '"] svg'), live = tile(id).querySelector('svg'), sh = [].filter.call(live.querySelectorAll('path'), function (e) { return e.getAttribute('d').indexOf(shell) === 0; })[0];
+          var pts = [].map.call(live.querySelectorAll('[data-port]'), function (e) { return [+e.getAttribute('cx'), +e.getAttribute('cy')]; }).concat(
+            [].map.call(live.querySelectorAll('[data-role="relief-bore"]'), function (e) { return [+e.getAttribute('x') + e.getAttribute('width') / 2, +e.getAttribute('y'), 23]; })), inv = ol.getScreenCTM().inverse(), bad = [], n = 0;
+          [].forEach.call(ol.querySelectorAll('rect,path,circle,line,ellipse,polygon,polyline'), function (e) {
+            if (e.closest('defs')) return; var len = e.getTotalLength ? e.getTotalLength() : 0; if (!len) return; var m = e.getScreenCTM(); n++;
+            for (var k = 0; k <= 40; k++) {
+              var q = e.getPointAtLength(len * k / 40).matrixTransform(m).matrixTransform(inv);
+              if (q.y < foot && !sh.isPointInFill(q) && !sh.isPointInStroke(q) && !pts.some(function (p) { return Math.hypot(p[0] - q.x, p[1] - q.y) < (p[2] || 34); })) { bad.push(e.tagName + ' ' + q.x.toFixed(0) + ',' + q.y.toFixed(0)); return; }
+            }
+          });
+          return { n: n, bad: bad };
+        }
+        var oS = outside('steamGenerator', 'M110,112', 1e9), oP = outside('pressurizer', 'M40,', 500);
+        RD.PwrBoard.setStepOutlines(null);
+        ck('outline: nothing in the walkthrough copy of the SG or the pressurizer lies outside its shell, nozzles aside', oS.n > 30 && oP.n > 10 && !oS.bad.length && !oP.bad.length, JSON.stringify([oS, oP]));
+        function flowW(pos) {
+          shot(function (s) { (s.control_state.rod_groups || []).forEach(function (g) { g.position_pct = pos; }); }, 2);
+          return [].map.call(rv.querySelectorAll('[data-role="rv-upflow"]'), function (e) { return +e.getAttribute('stroke-width'); });
+        }
+        var fOut = flowW(100), fIn = flowW(0);
+        ck('vessel: the upflow between the bundles shows past an inserted 10 px absorber', fOut.length === 4 && fIn.every(function (w) { return w >= 12; }) && fOut.every(function (w) { return w < 8; }), fOut + ' / ' + fIn);
+
+        // 15c. the control rods (owner, 2026-12-22): each one piece from its drive to the core, and its travel is the indication
+        function rodsAt(ctl, sd) {
+          shot(function (s) { (s.control_state.rod_groups || []).forEach(function (g) { g.position_pct = g.id === 'control_rods' ? ctl : sd; }); }, 2);
+          var svg = rv.querySelector('svg'), inv = svg.getScreenCTM().inverse(), all = [].slice.call(svg.querySelectorAll('rect,path,line,ellipse'));
+          function g(e) { var b = e.getBBox(), m = inv.multiply(e.getScreenCTM()), a = new DOMPoint(b.x, b.y).matrixTransform(m), z = new DOMPoint(b.x + b.width, b.y + b.height).matrixTransform(m); return { x: (a.x + z.x) / 2, x0: a.x, x1: z.x, y0: a.y, y1: z.y }; }
+          var wins = [].map.call(rv.querySelectorAll('[data-role="rv-rod-window"]'), g), pins = [].map.call(rv.querySelectorAll('[data-role="fuel-pin"]'), g), out = [];
+          [].forEach.call(rv.querySelectorAll('[data-role="rv-rods"]'), function (bank) {
+            var ab = bank.querySelectorAll('[data-role="rv-absorber"]'), last = all.filter(function (e) { return bank.contains(e); }).pop();
+            [].forEach.call(bank.querySelectorAll('[data-role="rv-drive-rod"]'), function (d, i) {
+              var dr = g(d), a = g(ab[i]), win = wins.filter(function (w) { return Math.abs(w.x - dr.x) < 0.2; })[0];
+              var over = all.slice(all.indexOf(last) + 1).filter(function (e) {   // the light and the water line belong over the rods; nothing else does
+                if (e.closest('defs,[data-role="rv-cherenkov"],[data-role="rv-surface"]') || e.getAttribute('display') === 'none') return false;
+                var q = g(e); return q.x0 < dr.x + 2 && q.x1 > dr.x - 2 && q.y1 > dr.y0 && q.y0 < a.y1; });
+              out.push({ bank: bank.getAttribute('data-bank'), top: dr.y0, foot: a.y1,
+                bad: !win ? 'no housing above it' : dr.y0 < win.y0 || dr.y0 > win.y1 - 4 ? 'its top is out of the window' : Math.abs(a.y0 - dr.y1) > 0.6 || Math.abs(a.x - dr.x) > 0.2 ? 'the absorber is off the drive rod'
+                  : pins.some(function (p) { return p.x0 < a.x1 && p.x1 > a.x0; }) ? 'it runs through the fuel' : over.length ? 'cut by ' + over[0].tagName : d.closest('[clip-path]') || ab[i].closest('[clip-path]') ? 'clipped' : '' });
+            });
+          });
+          return out;
+        }
+        var rodP = [[0, 0], [35, 100], [50, 50], [100, 20], [100, 100]], rodG = rodP.map(function (p) { return rodsAt(p[0], p[1]); });
+        var rodBad = []; rodG.forEach(function (r, i) { r.forEach(function (q, k) { if (q.bad) rodBad.push(rodP[i].join('/') + ' rod ' + (k + 1) + ': ' + q.bad); }); });
+        ck('vessel: four rods, each one unbroken piece from its drive housing to its foot in the gap between the bundles, at every position', rodG.every(function (r) { return r.length === 4; }) && !rodBad.length, rodBad.slice(0, 4).join('; '));
+        var pinT = boxOf(pin), rodOff = [];
+        rodG.forEach(function (r, i) { r.forEach(function (q, k) { var w = rodP[i][q.bank === 'control' ? 0 : 1], g = 131 / 231; if (q.bank === 'control') w = Math.max(0, Math.min(100, w * (1 + g) - (k % 2 ? 100 * g : 0))); var want = 454 - 1.78 * w; if (Math.abs(q.foot - want) > 0.6 || Math.abs(q.top - (166 - 1.78 * w)) > 0.6) rodOff.push(q.bank + ' ' + w + ' %: ' + q.top.toFixed(1) + '-' + q.foot.toFixed(1)); }); });
+        ck('vessel: a rod\'s foot is at the foot of the fuel fully in and clear of it fully out, 1.78 per %, and its lit top moves by the same amount; the second control rod leaves when the first is 131 of 231 steps out',
+          !rodOff.length && rodG[0][0].foot > pinT.y1 && rodG[4][0].foot < pinT.y0, rodOff.slice(0, 4).join('; '));
+        var ra = rodsAt(20, 80), rb2 = rodsAt(60, 80), rc = rodsAt(60, 30);
+        function feet(r, b) { return r.filter(function (q) { return q.bank === b; }).map(function (q) { return q.foot.toFixed(1); }).join(); }
+        ck('vessel: the control pair and the shutdown pair move independently, each with its own bank',
+          feet(ra, 'control') !== feet(rb2, 'control') && feet(ra, 'shutdown') === feet(rb2, 'shutdown') && feet(rb2, 'control') === feet(rc, 'control') && feet(rb2, 'shutdown') !== feet(rc, 'shutdown'),
+          [ra, rb2, rc].map(function (r) { return feet(r, 'control') + '|' + feet(r, 'shutdown'); }).join('  '));
 
         // 16. cooling tower
         function plume(steam, cw) {

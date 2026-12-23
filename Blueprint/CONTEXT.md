@@ -727,6 +727,8 @@ physical-quantity vocabulary.
     "spray_demand_pct": number,       // pressurizer spray valve demand; `spray_flow_pct` is what was delivered
     "rcs_flow_dp_pct": number,        // what the elbow-tap flow channel measures, % (√ΔP, density-sensitive); `pump_flow_pct` is mass flow
     "cold_leg_void_fraction": number, "core_superheat_c": number,   // steam in the cold leg; core node above saturation (°C)
+    "lower_plenum_void_fraction": number, "downcomer_void_fraction": number,   // steam share of the vessel below the core and of the
+                                      //   annulus around it, 0..1. Display only: the vessel drawing's water level (2026-12-22)
     "eccs_pumps_running": bool,       // the injection pumps themselves, delivering or not (#934)
     "oxidation_frac": number,         // cladding oxidised, fraction of its thickness (10 CFR 50.46 limit 0.17)
     "nis_sr_inuse_cps": array, "nis_ir_inuse_a": array,   // [low, high] indicating span of the source and intermediate ranges

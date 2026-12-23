@@ -127,7 +127,8 @@ function runSuite(RD, rec, quiet) {
   /* NO FALSE PREREQUISITE. The check runs at once: the banner captures the first read and keeps it. `ticks` are check-offs, s after
    * the start; `leg` is the procedure. An unmet OUTPUT row must publish the gauge's own number, and one that fails the row. */
   function entry(leg, ic, f, o) {
-    var s = mk(ic); cw(s, f); if (o.load) s.handleCommand({ action: 'set_load_target', mwe: o.load, immediate: true }); to(s, 200);
+    var s = mk(ic); cw(s, f); if (o.leak) s.handleCommand({ action: 'inject_failure', failure_id: 'condenser_air_leak', severity: 0.5 });
+    if (o.load) s.handleCommand({ action: 'set_load_target', mwe: o.load, immediate: true }); to(s, 200);
     s.timeAcceleration = 1; s.handleCommand({ action: 'start_checklist', procedure_id: leg });
     var r = { bad: 0, seen: 0, msg: 0, t: null, msgT: null, lie: 0, at: {} }, x, t0 = s.simTime, q = (o.ticks || []).slice(), saved = false;
     while (s.simTime < t0 + (o.ride || 20)) {
@@ -152,16 +153,21 @@ function runSuite(RD, rec, quiet) {
   var r2ok = false, h2 = entry('pwr_hold_power', 'full_power_fresh', 85, { ride: 40, save: function (j) {
     var c = (j.instructor || {}).checklist; r2ok = !!c && !('cw_settle_t' in c); if (c) c.cw_settle_t = 1e6; return j; } });
   ck('a save that carries the old wait field loads, and the prerequisites are read on at once', r2ok && h2.bad === 0 && h2.msg === 0 && h2.seen > 40, h2.seen + ' reads');
-  var h3 = entry('pwr_tmi2_meltdown', 'hot_full_power', 85, { ride: 120, ticks: [10, 18, 26] });
-  ck('Three Mile Island from 85 degF water, check-offs at 10, 18 and 26 s: the first read is before the trip and REACTOR POWER is met',
+  var h3 = entry('pwr_lower_power', 'hot_full_power', 85, { ride: 120, ticks: [10, 18, 26] });
+  ck('lower power from 85 degF water, check-offs at 10, 18 and 26 s: the first read is at once and REACTOR POWER is met',
      h3.t < 0.2 && h3.first[0].met && h3.first[0].obs > 90 && h3.msg === 0, 'first read at ' + h3.t.toFixed(1) + ' s: ' + h3.first[0].obs.toFixed(1) + ' %; last ' + h3.last[0].obs.toFixed(1) + ' %');
   var h4 = entry('pwr_hold_power', 'hot_full_power', 85, { ticks: [10] });
-  ck('hold power with boron under 800 ppm, from 85 degF water, step 1 checked off at 10 s: the message appears at once', h4.first[0].met && !h4.first[1].met && h4.msgT !== null && h4.msgT < 0.2,
+  ck('hold power with boron under 800 ppm, from 85 degF water, step 1 checked off at 10 s: the message appears at once', !!h4.first && h4.first[0].met && !h4.first[1].met && h4.msgT !== null && h4.msgT < 0.2,
      'message at ' + (h4.msgT === null ? 'never' : h4.msgT.toFixed(1) + ' s'));
   var h5 = entry('pwr_hold_power', 'full_power_fresh', 85, { load: 90 });
   ck('LOAD 90 on 85 degF water: OUTPUT is unmet, and the number published is the gauge\'s', !h5.first[0].met && h5.lie === 0 && h5.first[0].obs < 86, 'reads ' + h5.first[0].obs.toFixed(1));
   var h6 = entry('pwr_hold_power', 'full_power_fresh', 35, { load: 97.5, ride: 10 });
   ck('LOAD 97.5 on 35 degF water: a gauge that meets the row is never published as unmet', h6.first[0].met && h6.first[0].obs >= 98.5 && h6.lie === 0, 'reads ' + h6.first[0].obs.toFixed(1) + ', ' + h6.lie + ' contradictions');
+
+  var h7 = entry('pwr_hold_power', 'full_power_fresh', 50, { leak: true, ride: 5 });
+  ck('an air leak running at the start: OUTPUT is unmet, the leak is not worked out of the gauge', !!h7.first && !h7.first[0].met && h7.first[0].obs < 97, h7.first ? 'reads ' + h7.first[0].obs.toFixed(1) : 'never read');
+  ck('the card\'s factor for the water is the engine\'s', Math.abs(RD.InstructorLayer.CW_WORK_LOSS_PER_C - RD.pwr2.condenser.COND.work_loss_per_c) < 1e-5,
+     RD.InstructorLayer.CW_WORK_LOSS_PER_C + ' against ' + RD.pwr2.condenser.COND.work_loss_per_c.toFixed(6));
 
   /* THE PLAYER MOVES THE WATER DURING THE RUN */
   function line(x) { var n = x.instructor.checklist.cw_reset_notice; return n ? n.learning + '|' + n.industry : null; }
@@ -198,6 +204,17 @@ function runSuite(RD, rec, quiet) {
   });
   var lk2 = ride('pwr_hold_power', 'full_power_fresh', 4, 51, 0, true);
   ck('51 degF water and an air leak, hold power step 5 (row 99.5): the water is not blamed for the leak', lk2.said === 0 && lk2.unmet > 0 && lk2.mwe < 97, lk2.mwe.toFixed(1) + ' MWe, said on ' + lk2.said + ' ticks');
+  /* the leak cleared, its air still in the condenser (#969): the condenser's factor holds the leak's loss for many plant-minutes */
+  var lc3 = (function () {
+    var s = mk('full_power_fresh'); s.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_hold_power' }); var x = to(s, 5), k = 0;
+    while (x.instructor.checklist.step_index < 4 && k++ < 40) x = s.handleCommand({ action: 'checklist_check' });
+    s.handleCommand({ action: 'inject_failure', failure_id: 'condenser_air_leak', severity: 0.5 }); to(s, 305);
+    s.handleCommand({ action: 'clear_failure', failure_id: 'condenser_air_leak' }); cw(s, 51); var t0 = s.simTime, n = 0, un = 0, act = 0, hi = 0; to(s, t0 + 60);
+    while (s.simTime < t0 + 600) { x = s.tick(); if (!(x.instruments.mwe_output < 98)) continue; hi = Math.max(hi, s.simTime - t0); un++; n += line(x) ? 1 : 0; act += (x.active_failures || []).length ? 1 : 0; }
+    return { said: n, short: un, act: act, to: hi };
+  })();
+  ck('51 degF water after an air leak is cleared: the water is not blamed for what the leak left', lc3.said === 0 && lc3.short > 100 && lc3.act === 0,
+     'OUTPUT under 98 on ' + lc3.short + ' ticks, to ' + lc3.to.toFixed(0) + ' s after the clear; said on ' + lc3.said);
   var b1 = mk('50_percent'); b1.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_sg_level' }); var xb = to(b1, 5), kb = 0, nb = 0, sb = 0;
   cw(b1, 53); to(b1, 80);
   while (xb.instructor.checklist.step_index < 5 && kb++ < 40) xb = b1.handleCommand({ action: 'checklist_check' });
@@ -237,6 +254,8 @@ var MUTATIONS = [
   ['the water is blamed whenever OUTPUT is off the row (LOAD is not looked at)', I, "return a.op === '~' ? Math.abs(d - a.v) <= (a.tol != null ? a.tol : 1) + CW_NOISE_MWE : d >= a.v - CW_NOISE_MWE;", 'return true;'],
   ['the gauge noise is not allowed for', I, 'var CW_NOISE_MWE = 1;', 'var CW_NOISE_MWE = 0;'],
   ['an air leak is taken for warm water', I, "a.id === 'condenser_air_leak' ||", ''],
+  ['the water is blamed for the condenser\'s whole loss, an air leak\'s included (the card before #969)', I, 'd = v / share;', 'd = v / cs.work_frac;'],
+  ['the card\'s factor for the water drifts from the engine\'s', I, 'var CW_WORK_LOSS_PER_C = 0.003137;', 'var CW_WORK_LOSS_PER_C = 0.0025;'],
   ['a row that is met but waiting out its hold is blamed on the water', I, ' || self._predMet(v, a) ||', ' ||'],
   ['a change during the run is not explained', I, 'this._cwOffText(this.checklist) ||', ''],
   ['warm and cold are swapped in the words', I, "(warm ? 'low' : 'high')", "(warm ? 'high' : 'low')"],

@@ -1,16 +1,18 @@
-/* comp_atmospheric_dump.js — steam relief to ATMOSPHERE, ported from the builder's
- * "Atmospheric Dump.dc.html" (#371). Board mount only: the builder mounts it with
- * show-label={{false}} and clickable={{false}} (the ADV is driven from its board card,
- * not by poking the schematic), so the label and hit target are not ported.
+/* comp_atmospheric_dump.js — the atmospheric dump valve (ADV): a spring-bonnet relief valve standing on the
+ * main steam pipe, venting straight up to the air.
  *
- * This is the discharge END of the ADV path — the valve upstream of it is an ordinary
- * throttling Valve. Everything here is about showing steam LEAVING THE PLANT: a
- * silencer stack, an exit lip, the two atmosphere tick marks, and a plume whose size
- * and speed scale with discharge rate, so one part covers a cracked relief and a
- * full-open dump without a second drawing.
+ * Owner, 2026-12-22: "Can we replace the secondary relief valve with one like the relief valve on the PZR?
+ * This will remove the valve before the relief valve. You could but the valve above the pipe." One drawing
+ * replaces the octagonal throttling valve and the silencer horn that hung under the pipe (#371). It is the
+ * PORV's family (comp_porv.js: cut body, inlet up to the seat, disc on its stem, spring bonnet, cap), at the
+ * PORV's own body size, with a short bonnet because only 36 px stand between the pipe and the gauge row.
  *
- * openFrac/contents/temp arrive via update(); the plume is gated on openFrac so a shut
- * valve draws nothing above the mouth.
+ * update({ openFrac, contents, temp }) — it is a THROTTLING valve, 0 to 1:
+ *   the disc lifts off the seat, the spring closes up and the stem rises through the cap, all in step with
+ *   openFrac; the plume over the vent grows with it. Shut (2 % or less, the board's own flow gate) it vents
+ *   nothing and the outlet is dark. The inlet holds the steam line's colour throughout.
+ * Art only: no click (it is worked from its card), like the two parts it replaces.
+ * viewBox units: 2.5 to a board px. The inlet flange stands on the steam tee's upward branch.
  */
 (function () {
   'use strict';
@@ -19,222 +21,129 @@
   RD.BoardComps['Atmospheric Dump'] = { build: build };
 
   var CYAN = '#4fe3ff';
-  var FLANGE = '#4a5f6e', FLANGE_DK = '#243642';
+  var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', EMPTY = '#0b141b', STEEL = '#7d92a0';
+  var CX = 60, VX = 20, MOUTH = 49, LIFT = 10;   // valve axis, vent axis, vent lip, full lift
 
   function ensureStyles() {
     if (document.getElementById('bd-adv-styles')) return;
     var s = document.createElement('style');
     s.id = 'bd-adv-styles';
-    // A puff leaves the throat, expands and thins as it climbs; the jet is the tight
-    // choked core at the mouth before the plume breaks up.
+    // a puff leaves the vent, widens and thins as it climbs; how far it climbs is set per opening (--adv-dy)
     s.textContent =
-      '@keyframes advPuff{0%{transform:translate(0,0) scale(0.35);opacity:0}' +
-      '14%{opacity:0.85}60%{opacity:0.42}' +
-      '100%{transform:translate(var(--adv-dx,0px),-70px) scale(1.9);opacity:0}}' +
-      '@keyframes advJet{0%{transform:scaleY(0.72);opacity:0.28}' +
-      '50%{transform:scaleY(1);opacity:0.6}100%{transform:scaleY(0.72);opacity:0.28}}';
+      '@keyframes advPuff{0%{transform:translate(0,0) scale(0.45);opacity:0}' +
+      '18%{opacity:0.7}60%{opacity:0.36}' +
+      '100%{transform:translate(var(--adv-dx,0px),var(--adv-dy,-30px)) scale(1.3);opacity:0}}';
     (document.head || document.documentElement).appendChild(s);
   }
 
   function build(cfg, env) {
     ensureStyles();
-    var h = env.h;
-    var K = env.StdPipe.createKit(h);
+    var h = env.h, K = env.StdPipe.createKit(h);
+    var fluidKey = cfg.fluid || 'steam', psize = cfg.psize || 'small', d = (K.SIZES && K.SIZES[psize]) || 4;
+    var st = { openFrac: 0, contents: cfg.contents || 'steam', temp: cfg.temp != null ? cfg.temp : 270 };
+    var gPuff = RD.BoardH.softGlow(env.uid('advPuff'), '#dfe8ee');
 
-    var fluidKey = cfg.fluid != null ? cfg.fluid : 'steam';
-    var psize = cfg.psize || 'medium';
-    var sizeD = (K.SIZES && K.SIZES[psize]) || 8;
-    var silencer = cfg.silencer !== false;
-    var glowOn = cfg.glow !== false;
-    // Inlet on TOP, discharge pointing DOWN: the scene is mirrored about the horizontal
-    // centreline so the plume keyframes (which climb in local space) fall in screen space
-    // with no second set of animations.
-    var pointDown = cfg.pointDown !== false;
-
-    var cx = 60, MOUTH = 82;
-    var bore = sizeD;
-
-    var st = {
-      openFrac: 0,
-      contents: cfg.contents != null ? cfg.contents : 'steam',
-      temp: cfg.temp != null ? cfg.temp : 250,
-      fl: null
-    };
-
-    var gid = env.uid('adv');
-    var STEEL = 'advSteel' + gid, PLUME = 'advPlume' + gid,
-        GLOW = 'advGlow' + gid, SOFT = 'advSoft' + gid;
-    /* filter-free halos (#613 wave 4) — see RD.BoardH.softGlow. */
-    var gMouth = RD.BoardH.softGlow(GLOW, '#ffffff');
-    var gPuff = RD.BoardH.softGlow('advPuff' + gid, '#dfe8ee');
-
-    var defs = h('defs', null, [
-      h('linearGradient', { id: STEEL, x1: '0', y1: '0', x2: '1', y2: '0' }, [
-        h('stop', { offset: '0', stopColor: '#0c141c' }),
-        h('stop', { offset: '0.45', stopColor: '#3a4c58' }),
-        h('stop', { offset: '1', stopColor: '#0c141c' })]),
-      h('linearGradient', { id: PLUME, x1: '0', y1: '1', x2: '0', y2: '0' }, [
-        h('stop', { offset: '0', stopColor: '#e8f2f8', stopOpacity: 0.30 }),
-        h('stop', { offset: '0.55', stopColor: '#cfdce6', stopOpacity: 0.13 }),
-        h('stop', { offset: '1', stopColor: '#cfdce6', stopOpacity: 0 })]),
-      /* #613 wave 4: the mouth halo and the seven puffs are radial-gradient fills now (grown
-       * by 2*stdDeviation), not blurred solids. `SOFT` SURVIVES, for the plume CONE alone —
-       * it is a slanted polygon carrying a linear gradient, and a radial gradient cannot give
-       * it a soft edge without changing its shape. It is the one feGaussianBlur left on the
-       * board, on art that is display:none unless the dump is lifted. */
-      gMouth.def, gPuff.def,
-      h('filter', { id: SOFT, x: '-60%', y: '-60%', width: '220%', height: '220%' },
-        [h('feGaussianBlur', { stdDeviation: '3.2' })])
-    ]);
-
-    // ---- plume, drawn BEFORE the hardware so puffs read as leaving the mouth ----
-    var coneEl = h('polygon', { points: '', fill: 'url(#' + PLUME + ')', filter: 'url(#' + SOFT + ')' });
-    var puffEls = [], NPUFF = 7;
+    /* ---- plume: a standing cloud (its size IS the opening, with motion off too) and puffs climbing through it ---- */
+    var cloud = [[0.1, 0], [0.4, -3], [0.7, -9], [1, -13]].map(function (q) {
+      return { at: q[0], dx: q[1], el: h('ellipse', { 'data-role': 'adv-cloud', cx: VX, cy: MOUTH, rx: 1, ry: 1, fill: gPuff.paint }) };
+    });
+    var puffs = [], NPUFF = 5;
     for (var i = 0; i < NPUFF; i++) {
-      puffEls.push(h('ellipse', {
-        cx: cx + (i % 3 - 1) * 3.5, cy: MOUTH - 6,
-        rx: 8.5 + (i % 3) * 2.5 + 6, ry: 7 + (i % 2) * 2 + 6,
-        fill: gPuff.paint,
-        style: { transformBox: 'fill-box', transformOrigin: '50% 100%', opacity: 0 }
-      }));
+      puffs.push(h('ellipse', { cx: VX + (i % 3 - 1) * 3, cy: MOUTH - 3, rx: 8 + (i % 3) * 1.5, ry: 7 + (i % 2) * 1.5, fill: gPuff.paint,
+        style: { transformBox: 'fill-box', transformOrigin: '50% 50%', opacity: 0 } }));
     }
-    var jetEl = h('polygon', {
-      points: '', fill: '#f2f8fb',
-      style: { animation: 'advJet 0.5s ease-in-out infinite', transformBox: 'fill-box', transformOrigin: '50% 100%' }
-    });
-    var plumeG = h('g', { style: { pointerEvents: 'none' } }, coneEl, jetEl);
-    puffEls.forEach(function (p) { plumeG.appendChild(p); });
+    var plumeG = h('g', { 'data-role': 'adv-plume', style: { display: 'none', pointerEvents: 'none' } }, cloud.map(function (c) { return c.el; }), puffs);
 
-    // ---- hardware ----
-    var hw = [];
-    hw.push(h('rect', { x: cx - 11, y: 118, width: 22, height: 44, fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2 }));
-    var riserBore = h('rect', { x: cx - bore / 2, y: 118, width: bore, height: 44, fill: '#16222c', opacity: 0.9 });
-    hw.push(riserBore);
-    // diffuser cone opening out to the exit
-    hw.push(h('polygon', { points: [cx - 11, 120, cx + 11, 120, cx + 22, 96, cx - 22, 96].join(' '), fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2 }));
-    if (silencer) {
-      hw.push(h('rect', { x: cx - 26, y: MOUTH + 2, width: 52, height: 16, rx: 3, fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2 }));
-      [-18, -10, -2, 6, 14].forEach(function (dx) {
-        hw.push(h('line', { x1: cx + dx, y1: MOUTH + 5, x2: cx + dx, y2: MOUTH + 15, stroke: '#1b2933', strokeWidth: 2, strokeLinecap: 'round' }));
-      });
+    /* ---- body: inlet from below, seat, outlet through the left wall into an elbow that turns up to the air ---- */
+    var body = h('rect', { 'data-relief-body': '1', x: 37, y: 51, width: 46, height: 33, rx: 4, fill: CUT, stroke: CUTHI, strokeWidth: 2.4, style: { transition: 'stroke 0.4s ease' } });
+    var outlet = h('path', { 'data-role': 'adv-outlet', d: 'M37,58 H74 V73 H37 Z', fill: EMPTY, stroke: EDGE, strokeWidth: 1.6 });
+    var inlet = h('rect', { 'data-role': 'adv-inlet', x: CX - 6, y: 73, width: 12, height: 17, fill: EMPTY, stroke: EDGE, strokeWidth: 1.6 });
+    var ventG = h('g', null), ventBore = null;   // the board's own pipe, so it is the PORV tailpipe's size
+    /* ---- disc and stem: down on the seat when shut ---- */
+    var stem = h('rect', { x: CX - 2, y: 11, width: 4, height: 19, fill: '#c4d3dc', stroke: EDGE, strokeWidth: 0.8 });
+    var disc = h('rect', { 'data-role': 'adv-disc', x: CX - 11, y: 67, width: 22, height: 6, rx: 1.5, fill: '#c4d3dc', stroke: EDGE, strokeWidth: 1.4 });
+    var neck = h('rect', { x: CX - 2.5, y: 45, width: 5, height: 24, fill: CUTHI });
+    var plug = h('g', { 'data-role': 'adv-plug' }, stem, neck, disc);   // the stem shows over the cap and under the bonnet; the spring hides the rest
+    /* ---- spring bonnet ---- */
+    var house = h('rect', { x: 47, y: 19, width: 26, height: 26, rx: 2, fill: EMPTY, stroke: CUTHI, strokeWidth: 2.4 });
+    var spring = h('path', { 'data-role': 'adv-spring', d: '', fill: 'none', stroke: '#a7b8c3', strokeWidth: 3.4, strokeLinejoin: 'round', strokeLinecap: 'round' });
+    var base = h('rect', { x: 40, y: 43, width: 40, height: 8, rx: 1.5, fill: STEEL, stroke: EDGE, strokeWidth: 1.4 });
+    var cap = h('rect', { x: 44, y: 14, width: 32, height: 7, rx: 1.5, fill: STEEL, stroke: EDGE, strokeWidth: 1.4 });
+
+    var flangeG = h('g', null), scale = 1;
+    function flanges() {   // pipe and flanges keep the board's own thickness at any scale
+      var k = scale, at = function (x, y) { return [x * k, y * k]; };
+      RD.BoardH.clear(flangeG); RD.BoardH.clear(ventG);
+      var vent = K.pipe({ points: [at(38, 65.5), at(VX, 65.5), at(VX, MOUTH)], d: d, fluid: { bore: EMPTY, flow: EMPTY }, flow: false });
+      ventBore = vent.childNodes[1];
+      ventG.appendChild(h('g', { transform: 'scale(' + (1 / k).toFixed(4) + ')' }, vent, K.flange({ x: VX * k, y: MOUTH * k, angle: 90, d: d })));
+      flangeG.appendChild(h('g', { transform: 'scale(' + (1 / k).toFixed(4) + ')' }, K.flange({ x: 35 * k, y: 65.5 * k, angle: 0, d: d }), K.flange({ x: CX * k, y: 90 * k, angle: 90, d: d })));
+      paint();
     }
-    // exit lip — the ring the steam actually leaves through
-    hw.push(h('rect', { x: cx - 22, y: MOUTH - 6, width: 44, height: 9, rx: 2.5, fill: FLANGE, stroke: FLANGE_DK, strokeWidth: 1.2 }));
-    var mouthEl = h('ellipse', { cx: cx, cy: MOUTH - 6, rx: 15, ry: 3.6, fill: '#0a1017', stroke: '#3d5162', strokeWidth: 1.6, style: { transition: 'stroke 0.4s ease' } });
-    hw.push(mouthEl);
-    var mglowEl = h('ellipse', { cx: cx, cy: MOUTH - 6, rx: 30, ry: 18, fill: gMouth.paint, opacity: 0, style: { pointerEvents: 'none' } });
-    if (glowOn) hw.push(mglowEl);
-    // open/shut pip on the riser
-    var pipEl = h('circle', { cx: cx + 20, cy: 138, r: 3.4, fill: '#2a3a46', stroke: '#121b23', strokeWidth: 1 });
-    hw.push(pipEl);
-    // ATMOSPHERE tick marks — the universal "discharges to air" mark
-    hw.push(h('g', { stroke: '#4a5f6e', strokeWidth: 1.6, strokeLinecap: 'round', opacity: 0.8 }, [
-      h('line', { x1: cx - 34, y1: MOUTH - 16, x2: cx - 27, y2: MOUTH - 22 }),
-      h('line', { x1: cx + 27, y1: MOUTH - 22, x2: cx + 34, y2: MOUTH - 16 })
-    ]));
-
-    var hwG = h('g', null, hw);
-    // Inlet flange is redrawn on scale change so it keeps a constant on-screen size.
-    var flangeG = h('g', null);
-
-    var art = h('g', pointDown ? { transform: 'translate(0,170) scale(1,-1)' } : null, plumeG, hwG, flangeG);
-
-    var portEl = h('circle', {
-      cx: cx, cy: pointDown ? 170 - 164 : 164, r: 0.75, fill: 'none',
-      'data-port': 'in', 'data-fluid': fluidKey, 'data-dir': pointDown ? 'up' : 'down',
-      'data-size': psize, 'data-out': '0', 'data-active': '0', 'data-phase': 'steam', 'data-temp': ''
-    });
-
-    var svg = h('svg', {
-      viewBox: '0 0 120 170',
-      style: { width: '100%', height: '100%', display: 'block', overflow: 'visible' }
-    }, defs, art, portEl);
-
-    var scale = 1;
-    function rebuildFlange() {
-      while (flangeG.firstChild) flangeG.removeChild(flangeG.firstChild);
-      var sc = scale || 1, k = (1 / sc).toFixed(4);
-      var g = h('g', { transform: 'translate(' + cx + ' 162) scale(' + k + ') translate(' + (-cx) + ' -162)' },
-        K.flange({ x: cx, y: 162, angle: 90, d: bore }));
-      flangeG.appendChild(g);
+    function paint() {
+      var open = st.openFrac > 0.02, fl = K.phaseTempColor(st.contents, st.temp);
+      inlet.setAttribute('fill', fl.bore);
+      outlet.setAttribute('fill', open ? fl.bore : EMPTY);
+      if (ventBore) ventBore.setAttribute('stroke', open ? fl.bore : EMPTY);
     }
+    var port = h('circle', { cx: CX, cy: 90, r: 0.75, fill: 'none', 'data-port': 'in', 'data-fluid': fluidKey, 'data-dir': 'down', 'data-size': psize, 'data-out': '0', 'data-active': '0' });
+    var svg = h('svg', { viewBox: '0 0 100 90', style: { width: '100%', height: '100%', display: 'block', overflow: 'visible' } },
+      h('defs', null, gPuff.def), plumeG, ventG, body, inlet, outlet, plug, house, spring, base, cap, flangeG, port);
 
-    var applied = {};
-    function applyState(force) {
-      var f = Math.max(0, Math.min(1, st.openFrac));
-      if (!force && applied.f === f && applied.contents === st.contents && applied.temp === st.temp) return;
-      applied.f = f; applied.contents = st.contents; applied.temp = st.temp;
-
-      var fl = st.contents ? K.phaseTempColor(st.contents, st.temp) : (K.FLUIDS[fluidKey] || K.FLUIDS.steam);
-      st.fl = fl;
-      var open = f > 0.02;
-
-      riserBore.setAttribute('fill', open ? fl.bore : '#16222c');
-      mouthEl.setAttribute('stroke', open ? CYAN : '#3d5162');
-      pipEl.setAttribute('fill', open ? CYAN : '#2a3a46');
-      gMouth.setColor(fl.flow);
-      mglowEl.setAttribute('opacity', String(open ? 0.16 * (0.4 + f) : 0));
-
-      if (open) {
-        plumeG.style.display = '';
-        var spread = 20 + 26 * f;
-        coneEl.setAttribute('points', [cx - 13, MOUTH, cx + 13, MOUTH,
-          cx + spread, MOUTH - 76 * f - 8, cx - spread, MOUTH - 76 * f - 8].join(' '));
-        jetEl.setAttribute('points', [cx - 9, MOUTH + 2, cx + 9, MOUTH + 2,
-          cx + 5, MOUTH - 26 * f - 6, cx - 5, MOUTH - 26 * f - 6].join(' '));
-        // Alternating drift so the plume looks turbulent rather than pulsing in step.
-        //
-        // DURATION-ONLY UPDATES once the animation is running (2026-08-06). This used to
-        // reassign the `animation` SHORTHAND and `animationDelay` on every call, and both
-        // restart the animation from t=0 — while the guard above compares raw floats, so
-        // any movement in valve position or saturation temperature triggered it. During a
-        // secondary transient, which is exactly when the ADV is lifting, the plume was
-        // being restarted every broadcast. Same class as the SG/vessel/pressurizer bubble
-        // fields; the correct idiom already existed at comp_turbine_generator.js:150.
-        //
-        // The delay is set ONCE per opening rather than tracked: it is only a stagger, and
-        // animation-delay restarts the animation just as the shorthand does, so following
-        // `dur` with it would defeat the whole thing.
-        puffEls.forEach(function (p, i) {
-          var dur = (1.35 - 0.5 * f) * (1 + (i % 3) * 0.16);
-          var drift = ((i % 2 ? 1 : -1) * (3 + (i % 4) * 4)) * (0.5 + f);
-          p.style.setProperty('--adv-dx', drift.toFixed(1) + 'px');
-          if (!p.__bdAnim) {
+    var last = {};
+    function apply() {
+      var f = Math.max(0, Math.min(1, +st.openFrac || 0)), open = f > 0.02, up = LIFT * f;
+      if (last.f === f && last.c === st.contents && last.t === st.temp) return;
+      paint();
+      if (last.f !== f) {
+        plug.setAttribute('transform', 'translate(0 ' + (-up).toFixed(2) + ')');
+        // the spring stands between the cap and a plate that rides up on the stem
+        var y0 = 23, y1 = 42 - up, n = 4, q = [];
+        for (var k = 0; k <= n; k++) q.push((k % 2 ? 67 : 53) + ',' + (y0 + (y1 - y0) * k / n).toFixed(2));
+        spring.setAttribute('d', 'M' + q.join(' L'));
+        body.setAttribute('stroke', open ? CYAN : CUTHI);
+        port.setAttribute('data-active', open ? '1' : '0');
+        plumeG.style.display = open ? '' : 'none';
+        if (open) {
+          var tall = 8 + 30 * f, wide = 6 + 16 * f;   // full open it reaches the gauge row and leans clear of the bonnet
+          cloud.forEach(function (c) {
+            c.el.setAttribute('cx', (VX + c.dx * f).toFixed(2));
+            c.el.setAttribute('cy', (MOUTH - tall * c.at).toFixed(2));
+            c.el.setAttribute('rx', (wide * (0.75 + 0.35 * c.at)).toFixed(2));
+            c.el.setAttribute('ry', (4.5 + 5 * f).toFixed(2));
+            c.el.setAttribute('opacity', ((0.6 + 0.35 * f) * (1 - 0.35 * c.at)).toFixed(3));
+          });
+        }
+        puffs.forEach(function (p, i) {
+          // the animation starts once per opening: writing the shorthand or a delay again restarts it (2026-08-06); its pace
+          // moves by rate (std_pipe tickAnimations)
+          if (!open) { p.style.animation = 'none'; p.__bdDur = 0; return; }
+          var dur = (1.5 - 0.5 * f) * (1 + (i % 3) * 0.16);
+          p.style.setProperty('--adv-dx', (((i % 2 ? 1 : -1) * (1 + i % 3) - 10 * f) * (0.4 + 0.8 * f)).toFixed(1) + 'px');
+          p.style.setProperty('--adv-dy', (-(6 + 26 * f)).toFixed(1) + 'px');
+          if (!p.__bdDur) {
             p.__bdDur = dur;
             p.style.animation = 'advPuff ' + dur.toFixed(2) + 's linear infinite';
-            p.style.animationDelay = (i * (dur / NPUFF)).toFixed(2) + 's';
-            p.__bdAnim = true;
+            p.style.animationDelay = (i * dur / NPUFF).toFixed(2) + 's';
           }
-          p.__animRate = p.__bdDur / dur;   // std_pipe tickAnimations: a new duration would jump the puff
+          p.__animRate = p.__bdDur / dur;
         });
-      } else {
-        plumeG.style.display = 'none';
-        // Clearing the shorthand drops the running animation, so the flag has to go with
-        // it — otherwise the next opening would only set a duration on nothing.
-        puffEls.forEach(function (p) { p.style.animation = 'none'; p.__bdAnim = false; });
       }
-
-      portEl.setAttribute('data-phase', st.contents || '');
-      portEl.setAttribute('data-temp', st.contents != null ? String(st.temp) : '');
-      portEl.setAttribute('data-active', open ? '1' : '0');
+      last = { f: f, c: st.contents, t: st.temp };
     }
+    flanges(); apply();
+    var unwatch = env.StdPipe.watchScale(svg, function (s) { if (Math.abs(s - scale) / s > 0.015) { scale = s; flanges(); } });
 
-    rebuildFlange();
-    applyState(true);
-
-    var unwatch = env.StdPipe.watchScale(svg, function (s) {
-      if (!scale || Math.abs(s - scale) / s > 0.015) { scale = s; rebuildFlange(); }
-    });
-
-    function update(props) {
-      if (!props) return;
-      if (props.openFrac != null) st.openFrac = props.openFrac;
-      if (props.contents != null) st.contents = props.contents;
-      if (props.temp != null) st.temp = props.temp;
-      applyState(false);
-    }
-    function destroy() { if (unwatch) { unwatch(); unwatch = null; } }
-
-    return { el: svg, update: update, destroy: destroy };
+    return {
+      el: svg,
+      update: function (p) {
+        if (!p) return;
+        if (p.openFrac != null) st.openFrac = p.openFrac;
+        if (p.contents != null) st.contents = p.contents;
+        if (p.temp != null) st.temp = p.temp;
+        apply();
+      },
+      destroy: function () { if (unwatch) { unwatch(); unwatch = null; } }
+    };
   }
 })();

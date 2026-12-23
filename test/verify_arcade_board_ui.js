@@ -31,10 +31,14 @@ function ck(id, name, ok, note) { results[id] = !!ok; ok ? pass++ : fail++; cons
 var B = 'ui/diagram/board/pwr_arcade_board.js', H = 'ui/arcade.html', C = 'ui/diagram/board/pwr_arcade_board.css';
 /* name: [file, anchor, replacement, the check ids it must redden] */
 var PATCH = {
+  hot_leg_never_empties: [B, "v: hot ? loopSteam(s) : 0", "v: 0", ['9a']],
+  bowl_and_tubes_never_settle: [B, "strat: loopStill(i), feedC", "strat: 0, feedC", ['9c']],
+  hot_leg_not_eased: [B, "first || t < steamSeen.t)", "true)", ['9a']],
   gate_open:        [H, "if (!RD.Flags.on('pwr_arcade') || !RD.pwr_arcade || !RD.pwr_arcade.available()) {", "if (false) {", ['1a']],
   row_ungated:      ['index.html', '<div class="row" data-flag="pwr_arcade">', '<div class="row">', ['1a']],
   row_wrong_link:   ['index.html', '<a href="ui/arcade.html">Open the Arcade PWR</a>', '<a href="test_pwr_arcade.html">Open the Arcade PWR</a>', ['1b']],
   gauge_truth:      [B, "read: function (i) { return i.power_pct; } },", "read: function (i) { return last.true_state.power_pct + 7; } },", ['1c']],
+  feed_ring_grey:   [B, 'strat: loopStill(i), feedC: FEED_C };', 'strat: loopStill(i) };', ['1d']],
   slider_no_send:   [B, 'function commit(v) { held = { v: v, t: Date.now() }; draw(v); sp.send(v); }', 'function commit(v) { held = { v: v, t: Date.now() }; draw(v); }', ['2a', '2b', '2e', '2f']],
   feed_man_dead:    [B, "else cmd({ action: 'set_feedwater_flow', pct: Math.round((last && IN(last).feed_flow_pct) || 100) });", 'else {}', ['2c']],
   feed_auto_dead:   [B, "if (b.getAttribute('data-feed') === 'auto') cmd({ action: 'set_feed_coupled', coupled: true });", "if (b.getAttribute('data-feed') === 'auto') {}", ['2c']],
@@ -127,6 +131,12 @@ function helpers() {
     return { tiles: document.querySelectorAll('#gauges .g-tile').length, plant: s && s.metadata.plant_id, t: s && s.metadata.sim_time, comps: document.querySelectorAll('#boardHost [data-comp], #boardHost .pwr-board-stage > *').length }; });
   ck('1b', 'preview: the landing row links ui/arcade.html; the board loads with six gauges on plant pwr_arcade and the clock running',
      link === 'ui/arcade.html' && pre.tiles === 6 && pre.plant === 'pwr_arcade' && pre.t > 0.5 && pre.comps > 5, 'link ' + link + ', ' + JSON.stringify(pre));
+  var fr = await p.evaluate(function () {
+    var ring = document.querySelector('[data-item="steamGenerator"] [data-role="sg-feed-ring"]').getAttribute('fill'), q = document.querySelector('[data-item="steamGenerator"] [data-port="fw-in"]').getBoundingClientRect();
+    var at = [].filter.call(document.querySelectorAll('.pwr-board-stage > svg polyline'), function (e) { var r = e.getBoundingClientRect(); return !e.hasAttribute('data-dash-cyc') && q.x > r.left - 14 && q.x < r.right + 14 && q.y > r.top - 6 && q.y < r.bottom + 6; }).map(function (e) { return e.getAttribute('stroke'); });
+    return { ring: ring, pipe: at, plate: !!document.querySelector('[data-role="sg-plate"]') }; });
+  ck('1d', 'the steam generator\'s feed ring is the colour of the feed pipe that joins it, and no empty reading plate stands in the dome',
+     fr.pipe.indexOf(fr.ring) >= 0 && !fr.plate, JSON.stringify(fr));
   /* HR1: the power gauge shows the INSTRUMENT. Bias the instrument by +5 % in the engine's own instrument path and
    * the tile must follow; truth stays at 100 %. */
   var hr1 = await p.evaluate(function () { __T.fresh(); __T.adv(2); var s = __T.svc(), E = s.engine.E;
@@ -345,6 +355,31 @@ function helpers() {
   var drop = Math.round(r7 - r7b.t), said = +((/Rewound (\d+) seconds/.exec(r7b.txt) || [])[1]);
   ck('7b', 'REWIND says how far it went (the plant-time drop), and a tap on RELIEF OPEN says that REWIND or TRY AGAIN restores the coolant',
      drop > 0 && said === drop && /REWIND or TRY AGAIN/.test(r7c), 'dropped ' + drop + ' s, toast "' + r7b.txt + '"; tap "' + r7c.slice(0, 60) + '"');
+
+  /* ---- 9. steam in the hot leg (owner's brief, 2026-12-22): one number for the hot pipes, the surge line, the vessel's outlet and
+   * the steam generator's bowl, from how much of the core is covered; eased; the cold leg stays water ---- */
+  await fresh();
+  var st9 = await p.evaluate(function () {
+    var base = RD.PwrArcadeBoard.lastSnapshot() || __T.svc().assembleSnapshot(), t = (base.metadata.sim_time || 0) + 1, out = [];
+    function show(cov) { var s = JSON.parse(JSON.stringify(base)); s.metadata.sim_time = ++t; s.instruments.core_level_pct = cov; RD.PwrBoard.render(s);
+      var js = RD.PwrBoard.pipeJoints(), of = function (id) { return (js.filter(function (j) { return j.pipe === id; })[0] || {}).pipeDraws; };
+      out.push({ cov: cov, n: js.length, bad: js.filter(function (j) { return j.pipeDraws !== j.legDraws; }).length, hot: of('p_hot1'), hot2: of('p_hot2'), surge: of('p_surge'), cold: of('p_cold1') }); }
+    show(100); for (var i = 0; i < 12; i++) show(60); return out; });
+  var v9 = st9.map(function (q) { return +(/water ([\d.]+)/.exec(q.hot) || [])[1]; });
+  ck('9a', 'an uncovered core empties the hot leg: water at first, steam within 12 paints, no step over 20 points, the cold leg water throughout',
+     v9[0] === 0 && v9[12] === 1 && v9.every(function (v, i) { return !i || v - v9[i - 1] <= 0.21 && v >= v9[i - 1]; }) && st9.every(function (q) { return / water 0\.00 /.test(q.cold); }), v9.join(' '));
+  ck('9b', 'every joint shows what its pipe shows, all the way', st9.every(function (q) { return q.n >= 20 && !q.bad; }), st9[0].n + ' joints, bad ' + st9.map(function (q) { return q.bad; }).join(''));
+
+  // 9c: the pump stopped. The hot side of the generator shows steam over water, the cold side and the pump stay water
+  await fresh();
+  var st9c = await p.evaluate(function () {
+    var base = RD.PwrArcadeBoard.lastSnapshot() || __T.svc().assembleSnapshot(), t = (base.metadata.sim_time || 0) + 1, out = [];
+    [100, 2].forEach(function (fl) { for (var i = 0; i < 4; i++) { var s = JSON.parse(JSON.stringify(base)); s.metadata.sim_time = ++t; s.instruments.core_level_pct = i || fl < 50 ? 60 : 100; s.instruments.flow_pct = fl; RD.PwrBoard.render(s); }
+      var on = function (sel) { return [].map.call(document.querySelectorAll(sel), function (g) { return g.style.display === 'none' ? 0 : 1; }).join(''); };
+      var tb = document.querySelector('[data-role="sg-tubes-settled"]'), st = tb.querySelectorAll('linearGradient')[1].children;
+      out.push([on('[data-role="sg-bowl"] [data-role="settled"]'), on('[data-role="sg-tubes-settled"]'), +st[0].getAttribute('stop-opacity') > 0.5 ? 1 : 0, +st[1].getAttribute('stop-opacity') > 0 ? 1 : 0].join(' ')); });
+    return out; });
+  ck('9c', 'with little flow the hot side of the generator bowl and tubes shows a layer of steam, the cold side none; with flow there is no layer', st9c.join(' / ') === '00 0 0 0 / 10 1 1 0', st9c.join(' / '));
 
   /* ---- 7. no console errors anywhere above ---- */
   ck('7a', 'no console errors and no page errors on any page above', errs.length === 0, errs.slice(0, 3).join(' | ') || 'none');

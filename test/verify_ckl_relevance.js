@@ -143,13 +143,6 @@ function readMenu(page) {
      * list is populated, in the operating-cycle order, the same at every plant, incident last. */
     ck('Mode 1 boot: the Main Menu walkthrough list is populated',
        atPower.length >= 5, atPower.length + ' rows');
-    /* ONE INCIDENT LEG SINCE 2026-12-12 (`pwr_tmi2_incident` retired, owner: "That walkthrough is defunct."): the Incidents
-     * group follows the cycle legs and holds `pwr_tmi2_meltdown`, the chain to core damage. */
-    ck('Mode 1 boot: the TMI-2 incident walkthrough is listed, LAST (#670)',
-       atPower.length > 1 && atPower[atPower.length - 1].id === 'pwr_tmi2_meltdown' &&
-       atPower.every(function (r) { return r.id !== 'pwr_tmi2_incident'; }),
-       'position ' + (atPower.map(function (r) { return r.id; }).indexOf('pwr_tmi2_meltdown') + 1) + ' of ' + atPower.length);
-
     /* ---- 2. the player switches to Cold Shutdown (Mode 5) ------------------------------ */
     /* Through the Plant & Mission window, which is the only path a player has to a different
      * initial condition. A fresh load lands on that window, so reloading IS the player's
@@ -180,14 +173,10 @@ function readMenu(page) {
      * because reading it off the same array the renderer sorts by would assert nothing. It is
      * the pool's declaration order, which run_checklist_pwr2 independently gates against the
      * `next` chain — so if this list and that chain ever disagree, one of the two reddens. */
-    /* THE TMI-2 INCIDENT WALKTHROUGH LISTS AFTER ALL SIX (#670 Phase 2). Its category is
-     * `incident`; since #818 the list is the Main Menu's, whose Incidents group follows Startup
-     * and Shutdown, so it cannot land between two cycle legs however the pool is later re-typed. Written into the literal for the reason the paragraph
-     * above gives — reading the expected order off the pool would assert nothing. */
     var CYCLE = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level', 'pwr_lower_power',
-                 'pwr_shutdown', 'pwr_cooldown', 'pwr_tmi2_meltdown'];
+                 'pwr_shutdown', 'pwr_cooldown'];
     var order = mode5.map(function (r) { return r.id; });
-    ck('the list runs the plant operating cycle: Mode 5 -> Mode 3 first, Mode 3 -> Mode 5 last, the incident after all six',
+    ck('the list runs the plant operating cycle: Mode 5 -> Mode 3 first, Mode 3 -> Mode 5 last',
        order.join(',') === CYCLE.join(','), order.join(' -> '));
     ck('and the same order at Mode 1 — it is a STANDARD order, not one recomputed from the plant',
        atPower.map(function (r) { return r.id; }).join(',') === order.join(','),
@@ -431,14 +420,15 @@ function readMenu(page) {
     await startFreePlay(page);
     await page.waitForTimeout(2400);
     var band = await page.evaluate(function () {
+      /* RE-DERIVED 2026-12-22 (the control cards): the tile's corner is the box's corner now and its range line hangs above
+       * it as the tile's own child, so the band outside the frame IS that line. Same fault, same press. INJECTION: the tile's
+       * own pointerdown handler (pwr_board.js buildNumber) returned early -> red, keystrokes lost. */
       var hit = null;
-      [].forEach.call(document.querySelectorAll('.bd-num-frame'), function (f) {
-        if (hit) return;
-        var tile = f.closest('.bd-tile') || f.parentElement;
-        var fb = f.getBoundingClientRect(), tb = tile.getBoundingClientRect();
-        var top = fb.top - tb.top, bot = tb.bottom - fb.bottom;
-        if (top > 6) hit = { x: Math.round(tb.left + tb.width / 2), y: Math.round(tb.top + top / 2), px: Math.round(top) };
-        else if (bot > 6) hit = { x: Math.round(tb.left + tb.width / 2), y: Math.round(fb.bottom + bot / 2), px: Math.round(bot) };
+      [].forEach.call(document.querySelectorAll('.bd-num-hint, .bd-num-cap'), function (h) {
+        var tile = h.closest('.bd-tile'), i = tile && tile.querySelector('input'), r = h.getBoundingClientRect();
+        if (hit || !i || i.disabled || i.readOnly || r.width < 4 || getComputedStyle(h).visibility === 'hidden') return;
+        var x = r.left + r.width / 2, y = r.top + r.height / 2, f = tile.querySelector('.bd-num-frame').getBoundingClientRect();
+        if (y < f.top && h.contains(document.elementFromPoint(x, y))) hit = { x: x, y: y, px: Math.round(f.top - r.top) };
       });
       return hit;
     });
@@ -875,6 +865,78 @@ function readMenu(page) {
          scrolled > 100 && !!g2 && /^3\./.test(g2.head) && g2.txtTop >= -1, 'scrolled ' + Math.round(scrolled) + ', ' + JSON.stringify(g2));
     })();
 
+    /* ---- 7d. THE LIVE ROW COMES UP FOR A PLAYER WHOSE MOUSE RESTS IN THE LOG (#969, layman pass 2026-12-22, raise power 4f at 1600x1000).
+     * Continue is in the log, so the press leaves the pointer there. The plant is frozen, the rows are met one at a time, a broadcast each.
+     * INJECTION-PROVEN: `pointerBusyIn(log)` -> `pointerInside(log)` in cklFollowLive -> the first red; `cklState.reading ||` dropped from
+     * cklFollowLive -> the second red; the pointer test removed (`|| pointerBusyIn(log)`) -> the third red; `floor` -> `gr.bottom` -> the fourth red; `mid` back to
+     * both edges of the view (`top <= log.scrollTop + 4 && ...`) -> the first red, for a reader who had scrolled to the panel's top.
+   * THE READER WHO SCROLLED, THEN HOLDS THE MOUSE STILL (critic round 1 M1): `cklState.reading ||` dropped from cklFollowLive -> the "scrolled down
+   * and rests" check red; `reading` never cleared when the pointer leaves -> the "leaves the panel" check red; `!inView &&` dropped from
+   * cklNoteReader -> the "back into view" check red. */
+    await (async function () {
+      await page.goto(url + '&dev=1', { waitUntil: 'load' });
+      var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1600, height: 1000 });
+      await page.waitForTimeout(1200);
+      await page.click('[data-mmode="walkthroughs"]'); await page.waitForTimeout(400);
+      await page.click('[data-wtstart="pwr_raise_power"]'); await page.waitForTimeout(800);
+      await page.evaluate(function () { RD.__dev.service().attentionStops = false; });
+      await page.waitForSelector('.ckl-step.ckl-active', { timeout: 20000 });
+      var push = function (n, k) { return page.evaluate(function (a) {
+        var svc = RD.__dev.service(); if (svc.pause) svc.pause(); else svc.running = false;
+        var c = svc.instructor.checklist; for (var i = 0; i < a.n - 1; i++) c.done[i] = true; c.idx = a.n - 1; c.catchUp = false;
+        if (a.k != null) c.accsState = c.proc.steps[a.n - 1].accs.map(function (e, i) { return { streak: 0, met: i < a.k, obs: null, graded_by: null, bag: null, implied: false, overtaken: false, otStreak: 0, voided: null }; });
+        svc._broadcast(svc._assembleWithInstructor()); }, { n: n, k: k }); };
+      var where = function () { return page.evaluate(function () {
+        var log = document.querySelector('#cklRun .ckl-log'), a = log.querySelector('.ckl-active'), ack = a.querySelector('.ckl-ack-row').getBoundingClientRect();
+        var live = [].filter.call(a.querySelectorAll('.ckl-crit'), function (r) { return !r.classList.contains('ckl-crit-met') && !r.classList.contains('ckl-crit-wait'); })[0];
+        var g = log.getBoundingClientRect(), r = live && live.getBoundingClientRect(), tl = live && live.nextElementSibling;
+        var end = tl && tl.classList.contains('ckl-crit-tail') ? tl.getBoundingClientRect().bottom : r ? r.bottom : 0;
+        return { st: Math.round(log.scrollTop), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - Math.min(g.bottom, ack.top)), tail: Math.round(end - Math.min(g.bottom, ack.top)), x: g.left + g.width / 2, y: g.top + g.height / 2 };
+      }); };
+      var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[3].accs.findIndex(function (e) { return /Bring ΔREF back/.test(e.ask || ''); }); });
+      var on = function (w) { return w.top >= -1 && w.bot <= 1; };
+      await page.mouse.move(5, 5);
+      await push(4, K - 1); await page.waitForTimeout(500);
+      var w0 = await where();
+      /* the reader first: the wheel turns in the log as the row before it ticks */
+      await page.mouse.move(w0.x, w0.y); await push(4, K); await page.waitForTimeout(700);
+      var w1 = await where();
+      await page.mouse.wheel(0, -40); await page.waitForTimeout(400); var w2 = await where();
+      for (var i = 0; i < 14; i++) { await page.waitForTimeout(500); await push(4, K); }
+      var w3 = await where();
+      /* and the player who only watches: the pointer lies where Continue was, and does not move */
+      await push(4, K - 1); await page.mouse.move(5, 5); await page.waitForTimeout(300);
+      await page.evaluate(function () { document.querySelector('#cklRun .ckl-log').scrollTop = 0; }); await page.waitForTimeout(300);
+      await page.mouse.move(w0.x, w0.y); await push(4, K); await page.waitForTimeout(500); var w4 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K); }
+      var w5 = await where();
+      ck('#969: raise power 4, the mouse left in the log and not moved: the live row "Bring ΔREF back" is brought up within 7 s', !on(w4) && on(w5), 'at the tick ' + JSON.stringify(w4) + '; then ' + JSON.stringify(w5));
+      ck('...but a reader who scrolls after the tick is left where they are', w3.st === w2.st && !on(w3), JSON.stringify([w2, w3]));
+      ck('...and nothing moves under a mouse that has just moved in the log', w1.st === w0.st && !on(w1), JSON.stringify([w0, w1]));
+      ck('...and the row\'s note ends above the pinned Continue row, not under it', w5.tail <= 1 || w5.top <= 5, JSON.stringify(w5));
+      /* scroll to BACKGROUND, rest 8 s, then a row ticks (raise power 4, 1440x900: pulled from 1343 to 537 before the fix) */
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.mouse.move(5, 5); await push(4, K - 2); await page.waitForTimeout(500);
+      var r0 = await where();
+      await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(600);
+      var r1 = await where();
+      await page.waitForTimeout(8000);
+      await push(4, K - 1); await page.waitForTimeout(700); var r2 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K - 1); }
+      var r3 = await where();
+      await page.mouse.move(5, 5); await push(4, K - 1); await page.waitForTimeout(500); var r4 = await where();
+      ck('#969: a reader who scrolled down and rests the mouse 8 s keeps their place when a row ticks, and after', r1.st > 200 && Math.abs(r2.st - r1.st) <= 2 && Math.abs(r3.st - r1.st) <= 2 && !on(r3), JSON.stringify([r1, r2, r3]));
+      ck('...and when the pointer leaves the panel, the live row is brought up', on(r4), JSON.stringify(r4));
+      /* the same reader wheels back to the live row: the panel follows again, on the resting pointer's 5 s rule */
+      await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
+      var b0 = await where(); await page.mouse.wheel(0, b0.top - 20); await page.waitForTimeout(500); var b1 = await where();
+      await push(4, K + 2); await page.waitForTimeout(300); var b2 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K + 2); }
+      var b3 = await where();
+      ck('...and once they scroll the live row back into view themselves, the next one is followed again', !on(b0) && on(b1) && !on(b2) && on(b3), JSON.stringify([b0, b1, b2, b3]));
+      if (vp0) await page.setViewportSize(vp0);
+    })();
+
     /* ---- 8. AN OUT-OF-TURN PRESS SAYS WHY (#759) ---------------------------------------
      * *(OWNER RULING, 2026-09-15: "Fix the text AND say why")*.
      *
@@ -1077,15 +1139,15 @@ function readMenu(page) {
         /* "directly under": the aim is the next element after the step line */
         return { aim: aim ? aim.textContent.trim() : null, next: !!txt && txt.nextElementSibling === aim,
                  aboveRows: rows.length === 2 && before(aim, rows[0]),
-                 italic: aim ? getComputedStyle(aim).fontStyle : null, isNote: !!aim && aim.classList.contains('ckl-crit-note'),
+                 weight: aim ? getComputedStyle(aim).fontWeight : null, isNote: !!aim && aim.classList.contains('ckl-crit-note'),
                  speeds: speeds, speedAfterRows: speeds.length === 1 && before(rows[1], card.querySelector('.ckl-step-speed')),
                  speedBeforeNote: before(card.querySelector('.ckl-step-speed'), note) };
       });
       ck('#aim: the one-line WHY draws directly under the step line and ABOVE the first substep row',
          !!r && r.aim === 'Why this step exists, in one line.' && r.next && r.aboveRows,
          r ? JSON.stringify({ aim: r.aim, next: r.next, aboveRows: r.aboveRows }) : 'the probe leg did not render');
-      ck('...italic, and its own class, not a substep note',
-         !!r && r.italic === 'italic' && !r.isNote, r ? 'font-style ' + r.italic + ', ckl-crit-note ' + r.isNote : 'no card');
+      ck('...lighter than the step line (weight 400), and its own class, not a substep note',
+         !!r && r.weight === '400' && !r.isNote, r ? 'font-weight ' + r.weight + ', ckl-crit-note ' + r.isNote : 'no card');
       ck('...a step-level warp draws ONCE, after the substep rows and before the step Note; the heads draw none',
          !!r && r.speeds.length === 1 && r.speeds[0] === 'Suggested time warp: 1×.' && r.speedAfterRows && r.speedBeforeNote,
          r ? JSON.stringify(r.speeds) + ' after rows ' + r.speedAfterRows + ' before note ' + r.speedBeforeNote : 'no card');

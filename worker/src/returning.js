@@ -44,10 +44,14 @@ export function windowClause(from, to) {
 }
 
 // -> { total, ret, first, buckets: [n,n,n,n], capped, bots }
-export async function readReturning(apiToken, from, to) {
+// `botList`: a botFilter answer that already covers the window, so a page reads it once.
+export async function readReturning(apiToken, from, to, botList) {
   const since = windowClause(from, to);
-  const bots = await botFilter(apiToken, since);
-  const rows = await sql(apiToken, `SELECT blob4 AS s, max(double13) AS r, max(double14) AS d
+  const bots = botList || await botFilter(apiToken, since);
+  // double13 is named only once a row is known to exist: a double no row carries is a 422 (usage.js).
+  const any = await sql(apiToken, `SELECT count() AS n FROM ${DATASET} WHERE blob1 = 'session_start'
+      AND blob2 <> 'dev' AND ${since}${bots.where} AND timestamp >= ${SINCE_SQL}`);
+  const rows = !Number(any[0] && any[0].n) ? [] : await sql(apiToken, `SELECT blob4 AS s, max(double13) AS r, max(double14) AS d
       FROM ${DATASET} WHERE blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0
         AND ${since} AND timestamp >= ${SINCE_SQL}${bots.where}
       GROUP BY s LIMIT ${CAP + 1}`);

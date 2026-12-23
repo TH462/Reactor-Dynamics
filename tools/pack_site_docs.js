@@ -23,10 +23,21 @@ function read(name) {
   return fs.readFileSync(path.join(ROOT, name), 'utf8').replace(/^\uFEFF/, '');
 }
 
+// The page body: the <div class="body"> inside <main class="doc">. The heading block and the
+// "On this page" list beside it belong to the website, not to the in-app window.
 function mainInner(html) {
-  var m = /<main\b[^>]*class="[^"]*\bpage\b[^"]*"[^>]*>([\s\S]*?)<\/main>/i.exec(html);
-  if (!m) throw new Error('no <main class="page"> in source');
-  return m[1].trim();
+  var m = /<main\b[^>]*class="[^"]*\bdoc\b[^"]*"[^>]*>([\s\S]*?)<\/main>/i.exec(html);
+  if (!m) throw new Error('no <main class="doc"> in source');
+  var open = /<div class="body">/.exec(m[1]);
+  if (!open) throw new Error('no <div class="body"> in <main>');
+  var from = open.index + open[0].length, tag = /<div\b|<\/div>/gi, depth = 1, d;
+  var bare = m[1].replace(/<!--[\s\S]*?-->/g, function (c) { return ' '.repeat(c.length); });   // a <div> in a comment is not one
+  tag.lastIndex = from;
+  while ((d = tag.exec(bare)) !== null) {
+    depth += d[0] === '</div>' ? -1 : 1;
+    if (depth === 0) return m[1].slice(from, d.index).trim();
+  }
+  throw new Error('<div class="body"> never closes');
 }
 
 // Drop HTML comments (changelog's ADDING AN ENTRY template is a multi-line one).
@@ -67,7 +78,7 @@ function beforeFirstH2(html) {
 
 // Alpha banner the landing page carries — the offline recipient needs it most.
 var ALPHA_NOTE =
-  '<div class="doc-alpha">\uD83D\uDEA7 Alpha \u2014 desktop or laptop only \u2014 not for phones or tablets yet</div>';
+  '<div class="doc-alpha">\uD83D\uDEA7 Alpha \u2014 best on a desktop or laptop</div>';
 
 var legalMain = stripComments(mainInner(read('legal.html')));
 var changeMain = stripComments(mainInner(read('changelog.html')));
@@ -132,6 +143,12 @@ var out =
   '  G.RD.SITE_DOCS = ' + JSON.stringify(docs, null, 2) + ';\n' +
   '})(typeof globalThis !== "undefined" ? globalThis : this);\n';
 
+// --check writes nothing: exit 1 when ui/site_docs.js is not what this tool would write (run_release).
+if (process.argv.indexOf('--check') >= 0) {
+  var same = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') === out;
+  console.log(same ? 'ui/site_docs.js is current' : 'ui/site_docs.js is STALE: run node tools/pack_site_docs.js');
+  process.exit(same ? 0 : 1);
+}
 fs.writeFileSync(OUT, out);
 console.log('wrote ' + path.relative(ROOT, OUT) +
   '  disclaimer=' + docs.disclaimer.html.length +

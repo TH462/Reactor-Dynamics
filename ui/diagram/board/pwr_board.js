@@ -13,8 +13,8 @@
  * where they were authored:
  *   - components expose [data-port] markers; their world position is the
  *     marker's client-rect center divided by the stage scale
- *   - Pump/Valve tiles get a sub-grid translate ("nudge") so flange faces sit
- *     on the grid lines the pipes follow
+ *   - Valve and fitting tiles get a sub-grid translate ("nudge") so flange faces sit
+ *     on the grid lines the pipes follow (a pump's ports are whole px from its centre and need none; `nudge: false` opts an item out)
  *   - user-attached flanges on boxes come from item.ports (edge + offset)
  *   - each pipe = StdPipe stacked-stroke polyline through
  *     [from, ...waypoints, to]; flow direction from the out-flagged port,
@@ -29,7 +29,7 @@
   // Components whose ports must land ON grid lines, so the pipe runs drawn between
   // them stay straight. The Tee joins the list for the V2 diagram: all three of its
   // flange faces sit at R=10 from centre, i.e. exactly on its tile edges.
-  var NUDGE_KINDS = { 'Pump': 1, 'Valve': 1, 'Valve Horizontal': 1, 'Valve Vertical': 1, 'Tee': 1, 'Cross': 1 };
+  var NUDGE_KINDS = { 'Valve': 1, 'Valve Horizontal': 1, 'Valve Vertical': 1, 'Tee': 1, 'Cross': 1 };
   var MONO = '"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace';
   var SANS = 'ui-sans-serif, "Segoe UI", system-ui, sans-serif';
   var BD_NUM_AUTO_COLOR = '#6b7d8a';   // greyed number = auto-driven (not operator-editable); cyan = editable
@@ -330,11 +330,29 @@
     return el;
   }
 
+  /* An L-shaped card: the lower right corner (w x h) belongs to another card, so the surface is a path, not the tile's box. */
+  function notchCard(it) {
+    var NS = RD.BoardH.svgNS, svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    var W = it.width - 1, H = it.height - 1, x = W - it.notch[0], y = H - it.notch[1], R = 8;
+    svg.setAttribute('class', 'bd-notch'); svg.setAttribute('width', it.width); svg.setAttribute('height', it.height);
+    svg.style.cssText = 'position:absolute;left:-1px;top:-1px;pointer-events:none';
+    function q(cx, cy, ex, ey) { return ' Q' + cx + ' ' + cy + ' ' + ex + ' ' + ey; }
+    p.setAttribute('d', 'M' + R + ' 0H' + (W - R) + q(W, 0, W, R) + 'V' + (y - R) + q(W, y, W - R, y) + 'H' + (x + R) + q(x, y, x, y + R) +
+      'V' + (H - R) + q(x, H, x - R, H) + 'H' + R + q(0, H, 0, H - R) + 'V' + R + q(0, 0, R, 0) + 'Z');
+    p.setAttribute('transform', 'translate(0.5 0.5)');
+    svg.appendChild(p); return svg;
+  }
+
   function buildBox(it) {
     var el = tileBase(it);
-    el.style.background = it.bg || '#0e1620';
-    el.style.border = '1px solid ' + (it.border || '#25333e');
-    el.style.borderRadius = (it.radius == null ? 8 : it.radius) + 'px';
+    var skin = it.surface && driver() && driver().cardSkin;
+    if (skin) el.className += ' bd-' + it.surface + ' bd-loop-' + it.loop + (it.title ? '' : ' bd-untitled');   // painted by pwr_board.css .bd-cards
+    else {
+      el.style.background = it.bg || '#0e1620';
+      el.style.border = '1px solid ' + (it.border || '#25333e');
+      el.style.borderRadius = (it.radius == null ? 8 : it.radius) + 'px';
+    }
+    if (skin && it.notch) { el.className += ' bd-notched'; el.appendChild(notchCard(it)); }
     if (it.pipeTop) el.style.zIndex = '-1';
     if (it.title) {
       var t = h('div', { className: 'bd-box-title' }, it.title);
@@ -346,7 +364,7 @@
 
   function buildText(it) {
     var el = tileBase(it, 'nohgt');
-    el.className += ' bd-text';
+    el.className += ' bd-text' + (it.cardCap ? ' bd-cap' : '') + (it.anchor === 'c' ? ' bd-mid' : '');
     var inner = h('div', null, it.text || '');
     inner.style.color = it.color || '#9fb3c4';
     inner.style.fontFamily = it.mono === false ? SANS : MONO;
@@ -491,7 +509,7 @@
        * would read as two authorities over one trip (DESIGN_CRITERIA Q4). */
       rec.btn.style.background = armed ? '#5a1408' : '#10161d';
       rec.btn.style.border = (armed ? '2px' : '1.5px') + ' solid ' + (fired || armed ? '#ffb400' : '#2f3f4b');
-      rec.btn.style.color = armed ? '#ffd166' : (fired ? '#ffb400' : '#7c93a4');
+      rec.btn.style.color = armed ? '#ffd166' : (fired ? '#ffb400' : '#cbd7e0');
       rec.btn.style.borderRadius = '4px';
       rec.btn.style.boxShadow = 'none';
     } else {
@@ -550,6 +568,17 @@
       /* #825: a box may author its caption brighter/larger (the BORON range, which the owner could not see at 7 px in #6b8598) */
       if (it.labelColor) lab.style.color = it.labelColor;
       if (it.labelWeight) lab.style.fontWeight = it.labelWeight;
+      if (it.labelAt) {   // the range line stands clear of the box, so the tile's corner IS the box's corner
+        var la = it.labelAt;
+        lab.className = la[2] === 'cap' ? 'bd-num-cap' : 'bd-num-hint';
+        /* one property at a time: an authored size, colour or weight stays (the owner could not read "0-2500 ppm" smaller,
+         * 2026-11-03); what the item does not author comes from the class. A cap takes the captions' own size. */
+        lab.style.position = 'absolute'; lab.style.top = la[1] + 'px';
+        if (la[2] === 'r') lab.style.right = '0'; else lab.style.left = la[0] + 'px';
+        lab.style.lineHeight = '1.15'; lab.style.marginBottom = '0';
+        if (!it.labelColor) lab.style.color = '';
+        if (la[2] === 'cap') { lab.style.fontSize = ''; lab.style.lineHeight = ''; }
+      }
       el.appendChild(lab);
       labEl = lab;
     }
@@ -736,11 +765,12 @@
     // the setpoint boxes and not only the readouts.
     if (it.unit) {
       var u = h('span', { className: 'bd-num-unit' }, it.unit);
-      u.style.fontSize = Math.max(8, Math.round((it.fontSize || 10) * 0.9)) + 'px';
+      u.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 10) * 0.9))) + 'px';
       frame.appendChild(u);
       rec.unitEl = u;
     }
     frame.appendChild(stepBox);
+    if (it.boxH) frame.style.height = it.boxH + 'px';
     rec.frameEl = frame;        // the refusal flash goes on the frame — see commit() above
     el.appendChild(frame);
     /* THE WHOLE TILE IS THE TARGET, NOT JUST THE FRAME (#615, owner playtest 2026-09-03: "I'm
@@ -768,13 +798,15 @@
 
   function buildValue(it) {
     var el = tileBase(it, 'nohgt');
-    el.className += ' bd-value';
+    el.className += ' bd-value' + (it.cardRead ? ' bd-read' : '') + (it.anchor === 'c' ? ' bd-mid' : it.anchor === 'l' ? ' bd-lft' : '');
     el.style.width = '';
     el.style.color = it.color || '#4fe3ff';
     el.style.fontSize = (it.fontSize || 22) + 'px';
+    if (it.lineHeight) el.style.lineHeight = String(it.lineHeight);   // a tight row, where the space above and below is short
     var valEl = document.createTextNode(it.value == null ? '' : String(it.value));
     var unitEl = h('span', { className: 'bd-unit' }, it.unit || '');
-    unitEl.style.fontSize = Math.max(8, Math.round((it.fontSize || 22) * 0.68)) + 'px';
+    unitEl.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 22) * 0.68))) + 'px';
+    if (it.unitSlot) { unitEl.style.display = 'inline-block'; unitEl.style.minWidth = it.unitSlot + 'px'; }
     el.appendChild(valEl);
     el.appendChild(document.createTextNode(' '));
     el.appendChild(unitEl);
@@ -805,7 +837,7 @@
   // lands on the number and leaves the caption muted.
   function buildReadout(it) {
     var el = tileBase(it, 'nohgt');
-    el.className += ' bd-readout';
+    el.className += ' bd-readout' + (it.cardRead ? ' bd-read-r' : '');
     var labelEl = h('div', { className: 'bd-ro-label' }, it.label || '');
     // The caption is derived from the reading size, EXCEPT where an item overrides it.
     // `labelSize` exists for #350 item 27: the CVCS flow captions had to reach the 14 px of
@@ -818,7 +850,7 @@
     readEl.style.fontSize = (it.fontSize || 16) + 'px';
     var valEl = document.createTextNode(it.value == null ? '' : String(it.value));
     var unitEl = h('span', { className: 'bd-unit' }, it.unit || '');
-    unitEl.style.fontSize = Math.max(8, Math.round((it.fontSize || 16) * 0.68)) + 'px';
+    unitEl.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 16) * 0.68))) + 'px';
     readEl.appendChild(valEl);
     readEl.appendChild(document.createTextNode(' '));
     readEl.appendChild(unitEl);
@@ -933,7 +965,7 @@
     Object.keys(byItem).forEach(function (itemId) {
       var entries = byItem[itemId];
       var it = itemById(itemId);
-      var nud = (it && NUDGE_KINDS[it.comp]) ? gridNudge(entries, g) : { dx: 0, dy: 0 };
+      var nud = (it && NUDGE_KINDS[it.comp] && it.nudge !== false) ? gridNudge(entries, g) : { dx: 0, dy: 0 };
       nextNudge[itemId] = nud;
       var rec = comps[itemId];
       if (rec && rec.bodyEl) {
@@ -1027,7 +1059,7 @@
         toKey: typeof p.to === 'string' ? p.to : null,
         boreEl: el.childNodes[1] || null,   // stacked strokes: case, bore, flow (StdPipe.pipe)
         flowEl: flowEl,
-        phase: p.phase || null,             // authored; only a pipe that has one is repainted live
+        phase: p.phase || null, temp: p.temp,   // authored; only a pipe that has a phase is repainted live
         joins: []
       };
       if (rec.boreEl) rec.bore = rec.boreEl.getAttribute('stroke');
@@ -1040,20 +1072,24 @@
   }
 
   // A fitting draws each leg from the pipe at that leg (comp_tee.js): tell it which end of the pipe it has.
-  function joinFittings(rec, pts) {
-    if (!rec.flowEl) return;
-    var t = parseFloat(rec.flowEl.getAttribute('data-dash-t')) || 0;
-    var drawn = parseFloat(rec.flowEl.getAttribute('data-dash-dir')) < 0 ? -1 : 1;
+  // pipeEnd(flowEl, pts, end): how the pipe is drawn, for whatever it joins at that end (the simplified board uses it too).
+  function pipeEnd(flowEl, pts, end) {
+    var t = parseFloat(flowEl.getAttribute('data-dash-t')) || 0;
+    var drawn = parseFloat(flowEl.getAttribute('data-dash-dir')) < 0 ? -1 : 1;
     var len = 0, i;
     for (i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     // StdPipe draws a run that starts out leftward or upward from its other end
     var dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
     var back = Math.abs(dy) <= Math.abs(dx) ? dx < 0 : dy < 0;
+    return { t: t, side: parseFloat(flowEl.getAttribute('data-dash-side')) || 0, w: parseFloat(flowEl.getAttribute('data-dash-w')) || 0, drawn: drawn, len: len, atEnd: (end === 1) !== back, offset: parseFloat(flowEl.getAttribute('stroke-dashoffset')) };
+  }
+  function joinFittings(rec, pts) {
+    if (!rec.flowEl) return;
     [rec.fromKey, rec.toKey].forEach(function (key, end) {
       var id = key && key.split('/')[0], inst = id && comps[id] && comps[id].inst;
       if (!inst || !inst.joinPipe) return;
-      inst.joinPipe(key.split('/')[1], { t: t, drawn: drawn, len: len, atEnd: (end === 1) !== back });
-      rec.joins.push({ inst: inst, leg: key.split('/')[1] });
+      if (inst.joinPipe(key.split('/')[1], pipeEnd(rec.flowEl, pts, end)) === false) return;   // a port it draws itself
+      rec.joins.push({ inst: inst, id: id, leg: key.split('/')[1] });
     });
   }
 
@@ -1071,14 +1107,18 @@
   var PIPE_TEMP_STEP_C = 0.5;
   function updatePipes(s) {
     var d = driver();
-    var paint = window.StdPipe && window.StdPipe.phaseTempColor;
+    var S = window.StdPipe;
     pipeFlow.forEach(function (rec) {
       var lf = (d && d.pipeFlow && s && rec.id) ? d.pipeFlow(rec.id, s) : null;
-      if (s && paint && rec.id && rec.phase && d && d.pipeTemp) {
-        var tc = d.pipeTemp(rec.id, s), ph = (lf && lf.phase) || rec.phase;
-        if (tc != null && !isNaN(tc) && (ph !== rec.drawnPhase || !(Math.abs(tc - rec.drawnTemp) < PIPE_TEMP_STEP_C))) {
-          rec.drawnPhase = ph; rec.drawnTemp = tc;
-          var c = paint(ph, tc);
+      if (rec.id && rec.phase) {
+        var tc = s && d && d.pipeTemp ? d.pipeTemp(rec.id, s) : null, ph = (lf && lf.phase) || rec.phase;
+        if (tc == null || isNaN(tc)) tc = rec.temp == null ? 60 : rec.temp;   // no live temperature: as authored
+        // steam by volume, to the whole per cent, and how far it has settled (std_pipe dress)
+        rec.v = ph === 'water' && lf && lf.v > 0 ? Math.round(lf.v * 100) / 100 : 0;
+        rec.strat = rec.v > 0 ? Math.round((lf.strat || 0) * 20) / 20 : 0;
+        if (ph !== rec.drawnPhase || rec.v !== rec.drawnV || !(Math.abs(tc - rec.drawnTemp) < PIPE_TEMP_STEP_C)) {
+          rec.drawnPhase = ph; rec.drawnTemp = tc; rec.drawnV = rec.v;
+          var c = S.fluidAt(ph, tc, rec.v);
           if (c.bore !== rec.bore && rec.boreEl) rec.boreEl.setAttribute('stroke', c.bore);
           if (c.flow !== rec.flow && rec.flowEl) rec.flowEl.setAttribute('stroke', c.flow);
           rec.bore = c.bore; rec.flow = c.flow;
@@ -1095,12 +1135,13 @@
         rec.flowEl.style.animationPlayState = active ? 'running' : 'paused';
         rec.flowEl.style.opacity = active ? 0.92 : 0.25;
       }
-      var key = [rec.bore, rec.flow, active, rec.speed, rec.dir].join('|');
+      var key = [rec.bore, rec.flow, active, rec.speed, rec.dir, rec.drawnPhase, rec.v, rec.strat].join('|');
       if (key !== rec.joinKey) {
         rec.joinKey = key;
+        if (rec.drawnPhase) S.dress(rec.flowEl, { phase: rec.drawnPhase, temp: rec.drawnTemp, v: rec.v, strat: rec.strat, moving: active });
         rec.joins.forEach(function (j) {
           j.inst.paintLeg(j.leg, { bore: rec.bore, flow: rec.flow, moving: active, speed: rec.speed || 0,
-            rev: rec.dir < 0, sys: lf ? lf.sys : '', still: 0.25 });
+            rev: rec.dir < 0, sys: lf ? lf.sys : '', still: 0.25, phase: rec.drawnPhase, temp: rec.drawnTemp, v: rec.v, strat: rec.strat });
         });
       }
     });
@@ -1440,7 +1481,7 @@
       var el = a[i], tag = el.localName, cs = getComputedStyle(el);
       if (tag === 'text' || tag === 'foreignObject' || tag === 'animate' || tag === 'animateTransform' ||
           tag === 'animateMotion' || tag === 'set' || cs.display === 'none' || cs.visibility === 'hidden' ||
-          +cs.opacity === 0 || (cs.animationName && cs.animationName !== 'none')) { drop.push(b[i]); continue; }
+          +cs.opacity === 0 || el.hasAttribute('data-no-outline') || (cs.animationName && cs.animationName !== 'none')) { drop.push(b[i]); continue; }
       if (b[i].hasAttribute('id')) b[i].removeAttribute('id');
       /* NO data-* HOOKS. The board finds its live parts by attribute across the DOM — StdPipe's flow
        * tick writes stroke-dashoffset to every `polyline[data-dash-cyc]` each frame, the port scan
@@ -1458,6 +1499,8 @@
         if (v && v.indexOf('url(') === 0) b[i].setAttribute(pp, '#fff');
         if (b[i].style && b[i].style[pp] && b[i].style[pp].indexOf('url(') === 0) b[i].style[pp] = '#fff';
       });
+      // `data-no-outline` (above) marks a group whose shapes are only inside the object because a clip path cuts them:
+      // unclipped, full-width water made the outline a box round the steam generator and the pressurizer.
       // Same for clip paths, masks and <use>: each is a live reference into the component's own
       // defs, which the component rewrites (a level clip, a moving rect) — and a reference is enough
       // to invalidate the clone's filter every time the original changes.
@@ -1502,7 +1545,7 @@
       if (lit[id]) return;
       var t = tiles[id], it = itemById(id);
       var m = it && it.kind === 'text' ? 14 : 4;
-      var x0 = t.offsetLeft, y0 = t.offsetTop, x1 = x0 + t.offsetWidth, y1 = y0 + t.offsetHeight;
+      var x0 = t.offsetLeft - (t.classList.contains('bd-mid') ? t.offsetWidth / 2 : 0) /* a centred caption's left is its middle */, y0 = t.offsetTop, x1 = x0 + t.offsetWidth, y1 = y0 + t.offsetHeight;
       for (var i = 0; i < boxes.length; i++) {
         var b = boxes[i];
         if (x0 >= b.l - m && y0 >= b.t - m && x1 <= b.r + m && y1 <= b.b + m) { lit[id] = true; break; }
@@ -1700,7 +1743,7 @@
     }
     host.innerHTML = '';
     wrap = h('div', { className: 'pwr-board-wrap' });
-    stage = h('div', { className: 'pwr-board-stage' });
+    stage = h('div', { className: 'pwr-board-stage' + (drv0 && drv0.cardSkin ? ' bd-cards' : '') });
     underSvg = document.createElementNS(RD.BoardH.svgNS, 'svg');
     underSvg.setAttribute('width', CANVAS_W);
     underSvg.setAttribute('height', CANVAS_H);
@@ -1995,6 +2038,14 @@
         var it = itemById(id);
         var on = d.buttonActive ? !!d.buttonActive(it, s) : false;
         btn.classList.toggle('bd-active', on);
+        if (d.buttonFit) {
+          var fit = d.buttonFit(it, s) || '';
+          if (btn._fit !== fit) {
+            ['g', 'w', 'y', 'r'].forEach(function (k) { btn.classList.toggle('bd-fit-' + k, k === fit); });
+            btn._fit = fit;
+          }
+          if (d.buttonSelects && d.buttonSelects(it) && btn._sel !== on) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn._sel = on; }
+        }
         // Warning (yellow) state — independent of the authored active color, for genuine
         // "needs attention" conditions on the green/yellow/red scale.
         var warn = d.buttonWarn ? !!d.buttonWarn(it, s) : false;
@@ -2065,6 +2116,7 @@
   }
 
   RD.PwrBoard = {
+    pipeEnd: pipeEnd,
     mount: mount,
     unmount: unmount,
     render: render,
@@ -2091,15 +2143,17 @@
     // Every place a pipe meets a fitting, with what each side DRAWS (read off the page). For board_check.
     pipeJoints: function () {
       var out = [];
-      function look(bore, f) {
+      function look(bore, f) {   // colour, what is in it, moving or not, how fast
         var state = f.style.animationPlayState;   // the speed and direction of a line that is stopped show nowhere
-        return [bore.getAttribute('stroke'), f.getAttribute('stroke'), state].concat(state === 'paused' ? [] :
+        return [bore, f.getAttribute('stroke'), f.__drawn || '', state].concat(state === 'paused' ? [] :
           [f.getAttribute('data-dash-cyc'), f.getAttribute('data-dash-sign')]).join(' ');
       }
       pipeFlow.forEach(function (rec) {
         rec.joins.forEach(function (j) {
-          var L = j.inst.legEls(j.leg);
-          out.push({ pipe: rec.id, leg: j.leg, pipeDraws: look(rec.boreEl, rec.flowEl), legDraws: look(L.bore, L.flow) });
+          var L = j.inst.legEls(j.leg), b = L && L.bore;
+          if (!b) return;   // shut: it draws nothing of the pipe's
+          out.push({ pipe: rec.id, leg: j.leg, item: j.id, pipeDraws: look(rec.boreEl.getAttribute('stroke'), rec.flowEl),
+            legDraws: look(L.fill ? b.getAttribute('fill') : b.getAttribute('stroke') || b.getAttribute('stop-color'), L.flow) });
         });
       });
       return out;

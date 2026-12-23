@@ -22,10 +22,43 @@ Describe every operator control and major indication on the PWR board, with purp
 | **Instruments only** | You see lagged/noisy/failable readings, not true state (unless diagnostic overlay). |
 | **AUTO vs MAN** | Manual action on an automated control often forces MAN until re-engaged. |
 | **ESF actuations LATCH** | Safety injection and aux feed start themselves and **stay started**. A manual stop is not a MANUAL selection — it is **refused**, out loud, until the actuation's reset permissive is satisfied (§17.4). |
-| **Two-press** | SCRAM, MSIV close, PORV block isolate, etc. require arm then confirm. |
+| **Two-press** | SCRAM, ROD MG and closing the MSIV need a second press within 3 s. No other control asks for one. |
 | **Tap vs. hold (rod drive)** | Control-bank Raise/Lower: a quick click steps one step; hold to drive continuously, release to stop. Shutdown-bank Withdraw/Insert: one click drives the whole way (fast speed) — no hold. |
 
 ---
+
+### 2.1 What the color of a lit button means
+
+The lit button is the setting in force. Its color says whether that setting fits the plant right now,
+judged from the gauges and the safety signals.
+
+| Color | Meaning | Example |
+|---|---|---|
+| **Green** | As it should be | AUTO, ON, OPEN, LATCH |
+| **White** | Off or isolated, and right | RHR **ISOLATE** at power |
+| **Yellow** | Not normal, not dangerous | Any **MANUAL** or **MAN** |
+| **Red** | Off when it should not be | ECCS **STOP** while safety injection is called for |
+| **Orange, flashing** | A safety signal started it and still holds it | ECCS **AUTO** after safety injection |
+
+"Hot" is above **350 °F (176.7 °C)**, "cooling down" is 200 to 350 °F (93.3 to 176.7 °C), "cold" is below
+**200 °F (93.3 °C)**, all on Tavg.
+
+| Lit button | White | Yellow | Red |
+|---|---|---|---|
+| ECCS **STOP** | Cold | Hot or cooling down, no safety injection called for | Safety injection called for |
+| ECCS **START** | — | Started by hand, none called for | — (green when called for) |
+| Aux feed **STOP** | Steam generator level in or above the 28 to 38 % band aux feed holds, or feedwater flowing, or not hot | — | Hot, no feedwater flowing (main or aux), and level below 28 %, all for 3 seconds. White again above 31 % |
+| Steam dump **AUTO** | — (green, also while it holds temperature after a trip) | The condenser has been lost for 20 seconds, so it cannot open; or, turbine on line, it is in steam-pressure mode or was left **ARMED** with the dump shut, for 3 seconds | — |
+| Coolant pump **OFF** | Cold | Cooling down | Hot, even if the coolant is boiling |
+| RHR **ISOLATE** | Hot | Cooling down | Cold |
+| RHR **ALIGN** | — (green) | — | Hot and above 425 psig (2.93 MPa gauge) |
+| Charging **OFF** | Cold | Hot or cooling down | A low pressurizer level alarm is in, until level is 4 points back above it |
+| Letdown **SHUT** | Cold, or after the plant has isolated letdown by itself | Otherwise | — |
+| SG feed **OFF** | Reactor shut down | — | Reactor above 5 % power |
+| Spray and heater **OFF**, steam and atmospheric dump **CLOSE** | Cold | Hot or cooling down | — |
+| Turbine **TRIP** and **UNLOAD**, boron **STOP** | Always | — | — |
+
+The rod speed buttons only show which speed is selected; white there says nothing about the plant.
 
 ## 3.0 Rod Control card
 
@@ -41,7 +74,7 @@ Describe every operator control and major indication on the PWR board, with purp
 | **Quick click** | Steps the bank **one step** |
 | **Hold** | Drives continuously at the selected **Rod Speed**; release to halt |
 | **Indication** | Vertical bar + step count (0 = fully inserted, max **627** steps fully withdrawn — a fine-step drive: one step is **5.81 pcm ≈ 0.89 ¢** in the startup critical band, 4.15 off the bottom and 8.82 at mid-travel). **While the reactor is subcritical, read reactivity from the source range count rate, not from this bar** — bank position becomes the better reactivity indication once the reactor is critical (Ginna UFSAR §7.7.3.1, ML20339A027) |
-| **ΔREF readout** | In the card's corner: **Tavg minus Tref** — indicated average coolant temperature against the temperature the plant is programmed to hold at this load. Tref slides with turbine load from **547.0 °F (286.1 °C)** at no load to **580.1 °F (304.5 °C)** at full load. **+** means hotter than the program (insert), **−** colder (withdraw); it turns amber beyond about **1.4 °F (0.8 °C)**. Reads **0** at full power; after a 100 → 80 MWe load cut with the rods left alone it settles near **+10.4 °F (5.8 °C)** (§14.3). **Tref** and **Tavg − Tref** can also be plotted from the Indications tab |
+| **ΔREF readout** | Beside the rod drives, above the loop temperatures (moved off this card 2026-12-22): **Tavg minus Tref** — indicated average coolant temperature against the temperature the plant is programmed to hold at this load. Tref slides with turbine load from **547.0 °F (286.1 °C)** at no load to **580.1 °F (304.5 °C)** at full load. **+** means hotter than the program (insert), **−** colder (withdraw); it turns amber beyond about **1.4 °F (0.8 °C)**. Reads **0** at full power; after a 100 → 80 MWe load cut with the rods left alone it settles near **+10.4 °F (5.8 °C)** (§14.3). **Tref** and **Tavg − Tref** can also be plotted from the Indications tab |
 | **Operating position** | **96.7 % withdrawn — 606 of 627 steps** — at hot full power, and the plant boots there. Sourced: NUREG-1431 Rev 4 STS Bases B 3.2.3A (ML12100A228), control bank D *"near its normal position (i.e., 210 steps withdrawn)"* at high power, on this plant's bank-overlap step scale. **You have 21 steps of withdrawal left** — worth about **+4.7 °F (+2.6 °C)** of T-avg — and the whole bank below you. See **09** §11.0 |
 
 **Procedure — move rods**
@@ -401,7 +434,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 | **Purpose** | Isolation valve upstream of PORV |
 | **Default** | Open (relief path available) |
 | **Isolate** | Stops all PORV line flow even if PORV stuck open — **key TMI recovery** |
-| **Arming** | Two-press CONFIRM? on Isolate |
+| **Arming** | None: one press shuts or opens it |
 
 **NOTE:** Spring safety valves are a **separate** path; block valve does not isolate safeties.
 
@@ -413,15 +446,15 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   at **2375 psi (16.375 MPa)**. Unlike the PORV these do **not** follow Press SP: they are a fixed
   mechanical rating and they are the last line.  
 - No direct operator open/close command.  
-- **Board indication (2026-12-11):** a small valve marked **SAFETY** on the pressurizer's top
-  right, beside the PORV, and a **SAFETY** word under the PORV word reading **SHUT** or **OPEN**
+- **Board indication (2026-12-11):** a small valve marked **SAFETY** on its own nozzle on the
+  pressurizer's top right, beside the PORV line's nozzle, and a **SAFETY** word under the PORV word reading **SHUT** or **OPEN**
   (amber). While the valves lift the valve shows open and steam flows in its line to the relief
   tank. It holds **OPEN** for 20 s after the last lift, so a valve chattering on a water-solid
   pressurizer reads as lifting rather than blinking. There are no controls on it.  
 
 ### 6.4 Relief tank pressure and its automatic spray (2026-12-12; spray 2026-12-17; automatic 2026-12-18)
 
-- The number drawn **inside the relief tank** on the schematic, in **psig**, measured against the
+- The number drawn **under the relief tank** on the schematic, in **psig**, measured against the
   containment atmosphere. About **3 psig (0.02 MPa)** normally.  
 - It **climbs while the PORV or a safety passes** and holds after it shuts, unless the spray is
   running. A climb that keeps going means a relief valve is still open, whatever its lamp says.  
@@ -442,7 +475,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 
 ### 6.5 Containment pressure (indication only, 2026-12-14)
 
-- The number marked **CTMT** just below the relief tank, in **psig**: the pressure inside the
+- **PRESSURE** on the **CONTAINMENT** card, under the CHARGING and LETDOWN buttons, in **psig**: the pressure inside the
   containment building, from its instrument. About **0 psig** at power (Ginna's normal operation, 14.7 psi absolute).  
 - A leak **inside** the building raises it as the water flashes to steam; a leak into a steam
   generator does not. That is the quickest way to tell a loss-of-coolant accident from a tube rupture.  
@@ -471,8 +504,8 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   **5 gpm (0.32 kg/s)** of seal injection from the same charging pump, whatever the demand box
   says (it is not a commanded flow). It runs while the pump is running, powered and the chemical
   and volume control system is not isolated: the **OFF** button, a lost bus or an isolation each
-  stop it, and **AUTO** or **MANUAL** starts the pump and restores it. The **SEAL INJ** readout at
-  the bottom of the CHARGING card shows the delivered flow.  
+  stop it, and **AUTO** or **MANUAL** starts the pump and restores it. The **SEAL INJ** reading,
+  under CHARGING and LETDOWN on the flows card, shows the delivered flow.  
 
 ### 7.3 Letdown (OPEN / SHUT)
 
@@ -506,7 +539,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   pressurizer level the protective isolate shuts the orifice path *and* the cross-connect
   (annunciated **PZR LTDN ISOL**, **09** §3.0). While it stands, **OPEN goes dark**
   — the lamp reports where the valve *is*, and letdown is shut whatever you last
-  selected — **SHUT** lights amber to say the plant did that rather than you, and the card's
+  selected — **SHUT** lights white, because shut is right at a low level, and the card's
   status word reads **ISOLATED**. There is **no automatic restoration**: past **20 %** the latch
   clears, and letdown stays shut until you press OPEN by hand, which lights the lamp
   again — see **06** PWR-A13a.  
@@ -523,7 +556,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 | Mode | Behavior |
 |------|----------|
 | **AUTO** | Make-up modulates charging toward inventory hold |
-| **MANUAL** | Operator sets charging flow and the letdown orifice lineup. The charging flow box (gpm) is shown **only in MANUAL** (2026-12-14): in AUTO the make-up controller owns the valve and in OFF there is no pump, so there is nothing for a typed number to do |
+| **MANUAL** | Operator sets charging flow and the letdown orifice lineup. The charging flow box (gpm) is shown **only in MANUAL** (2026-12-14), under the ECCS buttons, marked **CHG**: in AUTO the make-up controller owns the valve and in OFF there is no pump, so there is nothing for a typed number to do |
 
 ### 7.5 Borate / Dilute / Hold
 
@@ -598,6 +631,18 @@ before you dose.
 ### 8.2 Inventory / void (Physics Overlay)
 
 - `core_inventory_pct`, `primary_void_fraction` — Learning + overlay.  
+- **The loop pipes show how much of what is in them is steam** (2026-12-22). Dark dashes are water. White
+  bubbles are steam in the water: a few at first, then more and larger, then long pockets, until the pipe
+  is pale grey with thin streaks, which is steam. The hot leg and the cold leg each show their own amount,
+  and the vessel's nozzles, the reactor coolant pump and the spray line show the same as the pipe they join.
+  In the steam generator the hot half of the lower bowl and of the U-tubes shows the hot leg's amount, the
+  cold half the cold leg's. With the pumps running the bubbles ride along mixed in; once
+  flow falls below about 15 % of rated they rise, and below 5 % the steam lies along the top of the level
+  pipes with the water under it. The pump and the bowl then show a flat water surface with steam above it,
+  and the U-tubes show steam in the top of the bends with water standing in the legs. The amount of steam
+  drawn is the pipe's own amount; the water level in the tubes is a drawing choice, because the simulator
+  works out no level there. The 15 % and 5 % are a drawing choice, not a measured flow limit. The steam
+  lines always show thin streaks, and a line with no flow stands still.
 - Infer inventory from PZR level + CVCS + subcooling when overlay off.  
 
 ---
@@ -783,7 +828,7 @@ function and secures the pumps even with the signal still present.
 | Control | Effect |
 |---------|--------|
 | **Start / Stop** | Start or stop the merged high/low pressure injection pumps. Either press puts the pump switch in **MAN** (2026-12-14): a safety injection signal then leaves the pumps as you set them |
-| **AUTO** | **Puts the pump switch in AUTO (2026-12-14), the normal lineup:** a safety injection signal (low primary pressure ~**1715 psi (11.824 MPa)**, or high containment pressure) starts the pumps. The signal itself is never disarmed — it still trips the reactor, isolates feedwater and starts aux feed — the switch decides only whether it also starts these pumps. **AUTO** is lit while armed and **flashes amber while a safety injection is latched**. After a reset the button turns yellow and reads **RESET TRIP** (Learning: **RESET SCRAM**) until the reactor trip is reset (§17.4). |
+| **AUTO** | **Puts the pump switch in AUTO (2026-12-14), the normal lineup:** a safety injection signal (low primary pressure ~**1715 psi (11.824 MPa)**, or high containment pressure) starts the pumps. The signal itself is never disarmed — it still trips the reactor, isolates feedwater and starts aux feed — the switch decides only whether it also starts these pumps. **AUTO** is lit while armed and **flashes orange while a safety injection is latched**. After a reset the button turns yellow and reads **RESET TRIP** (Learning: **RESET SCRAM**) until the reactor trip is reset (§17.4). |
 | **Pump curve** | **Two pump trains with two very different curves, merged into one control.** This plant has **one high-head train**, its own simple design: it shuts off at **1390 psi (9.58 MPa)** — above that it delivers nothing at all — and rises from a trickle there to its full **118 gpm** only once you are below about **515 psi (3.55 MPa)** (power-scaled from the reference plant). All of it reaches the core, a cold-leg break included. The low-head train shuts off much lower, at **215 psi (1.48 MPa)**, and is where the volume is: **237 gpm** near atmospheric (power-scaled). So injection that reads as barely moving the inventory at 1200 psi (8.27 MPa) is not broken — **it is the pressure**, and depressurizing is what turns the flow on |
 | **Indication** | `hpi_flow`, HPI ACTIVE alarm/status. **MODE reads ARMED** when the pumps run, started by safety injection or by your START, and pressure is still above 1390 psi (9.58 MPa), so no water flows yet. **MODE reads MAN** (Learning: **NOT AUTO**), yellow, when a safety injection signal has latched but the switch is in MAN, so the pumps are off and nothing injects; HPI ACTIVE is the signal, not the pumps. From the safety injection reset until the reactor trip is reset, with the pumps stopped, **MODE reads BLOCKED** (Learning: **NO AUTO**), and with the switch in AUTO the **AUTO** button reads **RESET TRIP** (Learning: **RESET SCRAM**): see the securing note below |
 
@@ -895,7 +940,7 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 - Raising load draws more steam → power follows (with feedback).  
 
 **The card, top to bottom:** **LOAD** (MWe), **RATE** (MWe/min), the **LATCH / TRIP / UNLOAD**
-buttons, **OUTPUT** and **GOVERNOR**. (Turbine speed is not on the card: it is on the strip chart
+buttons, **OUTPUT** and **GOVERNOR**. (Turbine speed is not on the card: it is above the generator on the diagram, on the strip chart
 and in the side-panel readouts, §12.4.)
 
 **LOAD SAYS WHERE; RATE SAYS HOW FAST. Both directions walk.**
@@ -953,10 +998,10 @@ and in the side-panel readouts, §12.4.)
 
 | Mode | Use |
 |------|-----|
-| **AUTO** | Puts the dump controller in service. **AUTO is two control modes, and which one you get is the turbine's question.** With the turbine **tripped** — heatup, cooldown, hot standby — AUTO selects **steam-pressure mode**: the dumps modulate to hold the **Dump SP** box beside them, and that is the heat sink for the whole of a heatup or a cooldown. With the turbine **on line** it selects **Tavg mode**, the at-power program, which is also the mode that catches a load rejection or a turbine trip (**12** §8.3). **AUTO is green in the mode the turbine calls for and AMBER when it is not** (owner ruling 2026-12-14): a turbine trip in Tavg mode hands the dumps to the turbine-trip controller by itself and AUTO turns amber; steam-pressure mode with the turbine on line, and an armed loss-of-load dump whose valves have shut, are amber too (while the loss-of-load dump is still open AUTO stays green and the word reads ARMED: a reset then would shut the dumps mid-transient). **Press the amber AUTO to return to normal** — steam-pressure mode while the turbine stays tripped (the source's hot-standby mode), Tavg mode once it is on line — and it turns green. The card's **status word tells you which — STM PRESS or TAVG** — reads **ARMED** in Tavg mode once a load cut of more than 10 % has armed the loss-of-load dump (C-7), and reads **RAMPING** while steam-pressure mode is still walking a lowered Dump SP down with the dump open, back to **STM PRESS** when it arrives — or while something else (full aux feed, say) is cooling the plant faster than the walk and the dump, shut, has nothing to vent. **It reads LO TAVG when the low-low temperature interlock (P-12) has the dumps shut:** below **543 °F (283.9 °C)** on the middle one of the hot leg, cold leg and average gauges, until 2 °F (1.1 °C) above that, so a failed gauge cannot cool the plant away on the dump. **It reads NO VACUUM or NO CIRC WTR in amber when the condenser interlock (C-9) has the dumps shut**, in either AUTO mode as in MAN; C-9 outranks LO TAVG. **AUTO is also the loss-of-load reset.** Once armed, the dumps open whenever Tavg runs more than 5 °F (2.8 °C) above its program, and they stay armed after they shut — rods pulled back out reopen them — until you press AUTO again (it turns amber once the armed dumps have shut). A cut still standing as an arming signal wins over the press, so wait about 3 minutes after the cut. Basis: WTSM §11.2 (ML11223A294), *"remains armed until the loss-of-load signal is manually reset by a control room operator"*; the reset is a position of the dump mode selector there, and AUTO here. Two things bypass it, because each is you asking for a cooldown: a **Dump SP** set below the 545 °F (285.0 °C) steam pressure (**1002 psi (6.91 MPa)**), and **MAN**. Basis: Westinghouse Technical Manual (WTSM) §11.2 (ML11223A294), *"Tavg mode at power, steam pressure mode at hot standby / startup / cooldown."* |
+| **AUTO** | Puts the dump controller in service. **AUTO is two control modes, and which one you get is the turbine's question.** With the turbine **tripped** — heatup, cooldown, hot standby — AUTO selects **steam-pressure mode**: the dumps modulate to hold the **Dump SP** box beside them, and that is the heat sink for the whole of a heatup or a cooldown. With the turbine **on line** it selects **Tavg mode**, the at-power program, which is also the mode that catches a load rejection or a turbine trip (**12** §8.3). **AUTO is green while the dump is doing its job and YELLOW when it is set wrong or cannot work** (§2.1). A turbine trip in Tavg mode hands the dumps to the turbine-trip controller by itself; it holds temperature, so AUTO stays green. Yellow with the turbine on line: steam-pressure mode, or an armed loss-of-load dump whose valves have shut (either must stand 3 seconds; while that dump is still open AUTO stays green and the word reads ARMED: a reset then would shut the dumps mid-transient). **Press the yellow AUTO to return to Tavg mode** and it turns green. Yellow at any time: the condenser has been lost (C-9) for 20 seconds and the dumps cannot open; a press does not clear that. After a trip, pressing AUTO selects steam-pressure mode, the source's hot-standby mode. The card's **status word tells you which — STM PRESS or TAVG** — reads **ARMED** in Tavg mode once a load cut of more than 10 % has armed the loss-of-load dump (C-7), and reads **RAMPING** while steam-pressure mode is still walking a lowered Dump SP down with the dump open, back to **STM PRESS** when it arrives — or while something else (full aux feed, say) is cooling the plant faster than the walk and the dump, shut, has nothing to vent. **It reads LO TAVG when the low-low temperature interlock (P-12) has the dumps shut:** below **543 °F (283.9 °C)** on the middle one of the hot leg, cold leg and average gauges, until 2 °F (1.1 °C) above that, so a failed gauge cannot cool the plant away on the dump. **It reads NO VACUUM or NO CIRC WTR in amber when the condenser interlock (C-9) has the dumps shut**, in either AUTO mode as in MAN; C-9 outranks LO TAVG. **AUTO is also the loss-of-load reset.** Once armed, the dumps open whenever Tavg runs more than 5 °F (2.8 °C) above its program, and they stay armed after they shut — rods pulled back out reopen them — until you press AUTO again (it turns yellow once the armed dumps have shut). A cut still standing as an arming signal wins over the press, so wait about 3 minutes after the cut. Basis: WTSM §11.2 (ML11223A294), *"remains armed until the loss-of-load signal is manually reset by a control room operator"*; the reset is a position of the dump mode selector there, and AUTO here. Two things bypass it, because each is you asking for a cooldown: a **Dump SP** set below the 545 °F (285.0 °C) steam pressure (**1002 psi (6.91 MPa)**), and **MAN**. Basis: Westinghouse Technical Manual (WTSM) §11.2 (ML11223A294), *"Tavg mode at power, steam pressure mode at hot standby / startup / cooldown."* |
 | **CLOSE** | Takes the controller out of service and shuts the dumps; status reads **CLOSED**. This is the cold lineup — **PWR-N01** step 5 verifies it, and step 8b is where AUTO goes in. |
 | **MAN** | **Manual position** (2026-12-09; was a dark OPEN button). Press it and the **Dump SP** box becomes the dump valve position, **0 – 100 %** — its range caption and unit switch to %, and the status word reads **MAN n%**. Pressing MAN starts from the present valve position, so nothing jumps; AUTO or CLOSE returns the manual demand to zero. Nothing paces a manual opening: measured, **20 % at hot standby cooled the plant 547 → 436 °F (286 → 224 °C) in 10 minutes**, far past the 100 °F/hr (55.6 °C/hr) limit — and at 372 s (6.2 minutes, Tavg 475.5 °F (246.4 °C)) the reactor tripped on **low-low SG level**, the generator boiling off faster than aux feed refilled it. On a real plant the low-low Tavg interlock (P-12) holds a manual opening shut too unless the operator bypasses it (WTSM §11.2, ML11223A294). **Here pressing MAN is the bypass**, so P-12 does not limit a manual opening, and **20 % at full power raised reactor power 99.9 → 104.9 %** within a minute while Tavg fell 1.6 °F (0.9 °C) and steam pressure fell 39 psi (0.27 MPa). The condenser interlock (C-9) still applies and has two terms: with no vacuum the valves stay shut and the status word reads **NO VACUUM**; with no circulating-water pump running they stay shut and it reads **NO CIRC WTR** (#874). Basis: WTSM §11.2.2.1 (ML11223A294), *"With the controller in manual, the operator inputs a signal to modulate the steam dump valves open to maintain the desired cooldown rate."* |
-| **ATMOS DUMP (ADV)** | **AUTO** · **CLOSE** · **MAN** (2026-12-09). **CLOSE** holds the valves shut until you press AUTO or MAN; the generator's safety valves are then the only relief. In AUTO and CLOSE the box shows the automatic relief setpoint, **1040 psig (7.17 MPa)**, dark: it is a sourced plant constant. **MAN** makes the same box the valve position, **0 – 100 %** (caption **POS 0-100 %**); AUTO or CLOSE returns the manual demand to zero and the box to the setpoint. The three lamps follow the selection. The automatic relief stays in parallel in MAN, so a manual position can open the valve further but never hold it shut against 1040 psig. In AUTO the valve follows the steam pressure gauge, so a failed gauge fools it; CLOSE overrides it. Basis: Ginna Technical Specification Bases B 3.7.4 (ML20339A221), the ARVs *"can also be remote manually operated"*. |
+| **ATMOS DUMP (ADV)** | **AUTO** · **CLOSE** · **MAN** (2026-12-09). **CLOSE** holds the valves shut until you press AUTO or MAN; the generator's safety valves are then the only relief. In AUTO and CLOSE the box shows the automatic relief setpoint, **1040 psig (7.17 MPa)**, dark: it is a sourced plant constant. **MAN** makes the same box the valve position, **0 – 100 %** (caption **POS 0-100 %**); AUTO or CLOSE returns the manual demand to zero and the box to the setpoint. The three lamps follow the selection. The automatic relief stays in parallel in MAN, so a manual position can open the valve further but never hold it shut against 1040 psig. In AUTO the valve follows the steam pressure gauge, so a failed gauge fools it; CLOSE overrides it. Basis: Ginna Technical Specification Bases B 3.7.4 (ML20339A221), the ARVs *"can also be remote manually operated"*. On the schematic the valve stands on top of the steam pipe, on the generator's side of the MSIV: its disc lifts and its plume grows with the opening, and the **ADV** reading beside it gives the per cent (2026-12-22). |
 | **Dump SP** | No-load steam-dump **pressure setpoint** (MPa, live readout + numeric box; **29 – 1099 psi (0.2 – 7.58 MPa)** — the box refuses anything above the SG safeties' first lift, because the engine itself does **not** clamp it) the AUTO dump holds. **The controller reads it in steam-pressure mode only**, so on a plant in Tavg mode the box is **dark** (2026-12-09; hover it for *"Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)"*) until the turbine trips and AUTO is pressed again. It stays live with the dump CLOSED — a value typed there is the one AUTO holds once it selects steam-pressure mode — and in **MAN** it is the valve position instead (row above). **Lower** it on a cooldown to vent the SG and cool the primary through the steam generators; **raise** it back toward the no-load point on a heatup. **A lowered value is a TARGET** (since 2026-09-28): the box shows what you typed, and in steam-pressure mode the controller walks the pressure it actually holds down to it so that the saturation temperature falls **60 °F/hr (33.3 °C/hr)** — one entry is a whole cooldown, paced under the 100 °F/hr (55.6 °C/hr) limit. A raised value lands at once. Selecting pressure mode under a target **below the 1020 psi (7.03 MPa) no-load point** starts the walk from the steam header, however small the gap; a target at or above it — the normal post-trip AUTO press — lands at once. While the walk runs the card's status word reads **RAMPING**. On a real plant the operator paces this by hand; the automatic pacing is a declared departure (**DESIGN_COMPANION §8.38**). |
 
 **Warm circulating water (#945).** With the circulating-water inlet at about 79.7 °F (26.5 °C) or warmer, a large load cut from full power with the rods in manual heats the condenser past the C-9 (condenser-available interlock) limit: the dumps block, the vacuum recovers, they re-open and block again, about every 30 s (measured full stack, cut to 60 MWe: no crossing at 78 °F (25.6 °C), 4 changes at 78.8 °F (26 °C), 54 changes in 1500 s at 79.7 °F (26.5 °C)). Inserting 80 rod steps ends it: put in 5 minutes after the cut, the last change came 16 s later. The rods are the cure, not the dumps.
@@ -965,7 +1010,7 @@ and in the side-panel readouts, §12.4.)
 
 | Indication | Meaning |
 |------------|---------|
-| Turbine RPM (strip chart and side panel; not on the card since 2026-12-18, when RATE took its row) | ~1800 when synchronized (the grid holds it there at any load, including zero); falls to zero on a coastdown. The overspeed trip is configured but unreachable — no roll model, **12** §12.14 |
+| Turbine RPM (above the generator on the diagram, strip chart and side panel; not on the card since 2026-12-18, when RATE took its row) | ~1800 when synchronized (the grid holds it there at any load, including zero); falls to zero on a coastdown. The overspeed trip is configured but unreachable — no roll model, **12** §12.14 |
 | MWe output | Gross electrical output. Trails the governor valve by a few seconds — half follows it at once, half on a 5 s lag through the reheater (**12** §8.6); a turbine trip reads 0 at once |
 | Governor valve % | Valve position: the share of the wide-open steam flow being passed. About 95 % at full power; **100 % means wide open** — the turbine can take no more steam at this pressure, and MWe below the load demand is the steam pressure limiting it (**12** §8.6) |
 | TURB TRIP / steam demand low | Turbine not accepting load |
@@ -983,7 +1028,7 @@ and in the side-panel readouts, §12.4.)
 | **WATER TEMP** | **Circulating-water inlet temperature — an operator setting**, not just an indication |
 | **Hotwell level** | The water drawn in the bottom of the condenser, read on the scale at its left wall |
 
-**The hotwell level scale** runs 0 to 100 %. The bracket marked **NORM** is the band between the two alarms, HOTWELL LVL LO (43.75 %) and HOTWELL LVL HI (58.33 %); normal is 50 %. The condenser tubes sit above the band. Hover the condenser for the level as a number. Main feed draws from the hotwell, so a falling level means steam is leaving the plant and not coming back. Below about 5 % the feed pumps lose suction. Measured with the main steam isolation valve shut at 50 % power: the low alarm comes in at about 1.5 minutes, level passes 5 % at about 13.6 minutes and the hotwell is empty at about 15.3 minutes. See **06** PWR-A47 and PWR-A48.
+**The hotwell level scale** runs 0 to 100 %. The bracket on it is the normal band, between the two alarms, HOTWELL LVL LO (43.75 %) and HOTWELL LVL HI (58.33 %); normal is 50 %. The condenser tubes sit above the band. Hover the condenser for the level as a number. Main feed draws from the hotwell, so a falling level means steam is leaving the plant and not coming back. Below about 5 % the feed pumps lose suction. Measured with the main steam isolation valve shut at 50 % power: the low alarm comes in at about 1.5 minutes, level passes 5 % at about 13.6 minutes and the hotwell is empty at about 15.3 minutes. See **06** PWR-A47 and PWR-A48.
 
 **Low vacuum** → COND VAC LO (25 inHg (84.7 kPa)) → steam dumps blocked at 22.3 inHg (75.6 kPa) (C-9; back only above 24.9 inHg (84.3 kPa), the 5.0 inHg (16.9 kPa) absolute re-arm) → COND VAC TRIP (22 inHg (74.5 kPa)) → **turbine trip at 20 inHg (67.7 kPa)** of true vacuum. Losing both circulating-water pumps trips the turbine at once. **The steam dumps heat the condenser:** in Mode 3, Hot Standby, with the dumps opened 100 % by hand, the vacuum falls to 28.9 inHg (97.8 kPa) about 40 s later at a 50 °F (10 °C) inlet, and to 27.0 inHg (91.3 kPa) at 85 °F (29.4 °C). The condenser takes about 17 s to follow a change in heat load.
 
@@ -1074,7 +1119,7 @@ removal, or tube fouling.
 plant, and moving the rods yourself is how you learn what they do. A real plant hands the control
 bank to a controller that holds average coolant temperature (Tavg) on a reference (Tref)
 programmed from turbine load, and the operator supervises it. Here the operator IS that
-controller — and the **ΔREF** readout on the rod-control card (§3.1) is the error it would be
+controller — and the **ΔREF** readout beside the rod drives (§3.1) is the error it would be
 acting on.
 
 **What that leaves you holding:**
@@ -1180,7 +1225,7 @@ These topics were once dedicated campaign missions; the manuals cover them here 
 There is no automatic rod control on this plant (§14.3), so this is the drill that replaces the old
 engage-the-controller one.
 
-1. Read **ΔREF** on the rod-control card — Tavg minus Tref. Zero is on program; **+** means the
+1. Read **ΔREF** beside the rod drives — Tavg minus Tref. Zero is on program; **+** means the
    coolant is hotter than the program wants (insert), **−** colder (withdraw).
 2. Tap the bank in the direction that closes the deviation and **stop** — rod worth per step
    changes with bank position, so the same tap does not always move the plant the same amount.

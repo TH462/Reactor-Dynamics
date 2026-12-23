@@ -1465,6 +1465,24 @@ async function testChartSettings(page) {
   log.push('values match the Indications tab: ' + match.map(function (m) {
     return m.label + ' ' + m.csInd + '/' + m.csPhys;
   }).join(', '));
+  /* The tab shows the number the BOARD draws, its display smoothing included (owner, 2026-12-22), not the raw instrument: hand the
+   * driver's drawn reading a value no instrument has, and the row must print it. */
+  var drawn = await page.evaluate(async function (label) {
+    var D = RD.PwrBoardDriver, was = D.dampedInstruments;
+    function val() { var v = null; document.querySelectorAll('#indicationsList .num-line').forEach(function (l) {
+      if (v == null && l.querySelector('.nk').textContent === label) v = l.querySelector('.nv').textContent; }); return v; }
+    var before = val();
+    document.getElementById('playBtn').click();   // the clock is stopped here, and a stopped plant repaints nothing
+    D.dampedInstruments = function (s) { var o = Object.assign({}, was(s)); o.tavg = 100; return o; };
+    await new Promise(function (r) { setTimeout(r, 900); });
+    var during = val(); D.dampedInstruments = was;
+    await new Promise(function (r) { setTimeout(r, 900); });
+    document.getElementById('playBtn').click();
+    return { before: before, during: during, after: val() };
+  }, match[0].label);
+  if (!/^212(\.0)?\b/.test(drawn.during || '') || /^212/.test(drawn.before || '') || /^212/.test(drawn.after || ''))
+    throw new Error('the Indications tab does not show the number the board draws: ' + JSON.stringify(drawn));
+  log.push('the Indications tab follows the drawn number: ' + JSON.stringify(drawn));
 
   // ---- 5. sideOf's truth table -------------------------------------------------------
   // A physics-only quantity has no instrument selector to tick; a demand has no physics one.
@@ -2106,7 +2124,7 @@ async function testMissionMenuShape(page) {
       if (!s) continue;
       var r = s.getBoundingClientRect(), c = getComputedStyle(s);
       out.badges.push({ tab: b.getAttribute('data-mmode'), text: (s.textContent || '').trim(),
-                        color: c.color, w: Math.round(r.width), h: Math.round(r.height) });
+                        color: c.backgroundColor, w: Math.round(r.width), h: Math.round(r.height) });
     }
     return out;
   });
@@ -3809,7 +3827,7 @@ async function testSpeedRungGlowRendered(page) {
   });
   if (paused.running) throw new Error('#796 fixture: #playBtn did not pause — ' + JSON.stringify(paused));
   await page.click('#playBtn');
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3800);   // the walkthrough warns for two seconds before it raises the clock (verify_warp_frame.js)
   var resumed = await page.evaluate(function (sp) {
     var b = document.querySelector('#speed [data-speed="' + sp + '"]');
     return { running: globalThis.RD.__dev.service().running,
@@ -3842,7 +3860,7 @@ async function testSpeedRungGlowRendered(page) {
     return { ok: true };
   });
   if (pressed.err) throw new Error('#796 fixture: ' + pressed.err);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3800);
   var after = await page.evaluate(function (sp) {
     var b = document.querySelector('#speed [data-speed="' + sp + '"]');
     return { accel: globalThis.RD.__dev.service().timeAcceleration,
@@ -3869,7 +3887,7 @@ async function testSpeedRungGlowRendered(page) {
   await page.click('#playBtn');
   await page.waitForTimeout(400);
   await page.click('#playBtn');
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3800);
   var overHeld = await page.evaluate(function () {
     return { running: globalThis.RD.__dev.service().running,
              accel: globalThis.RD.__dev.service().timeAcceleration };
@@ -3942,7 +3960,7 @@ async function testSpeedRungGlowRendered(page) {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     c.idx = idx; c.stepAt = null; c.awaitingAck = false; c.cmdSeen = true;   // action taken (S-1, above)
   }, jumped.idx);
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(3800);
   var beforeStop = await page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   if (beforeStop <= 1) {
     throw new Error('#796 fixture: the step did not go back to fast-forwarding (' + beforeStop +
@@ -4105,7 +4123,7 @@ async function testWalkthroughWarpTogglePref(page) {
 
   var j2 = await jumpToRungStep();
   await setSpeed1();
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var offAccel = await accel();
   if (offAccel !== 1) {
     throw new Error('#807: with the box OFF the walkthrough must make NO automatic change — clock read ' +
@@ -4130,7 +4148,7 @@ async function testWalkthroughWarpTogglePref(page) {
   await page.click('#cklWarpPrefBox');
   var onBox2 = await readRow();
   if (onBox2.checked !== true) throw new Error('#807: the second click did not re-check the box — ' + JSON.stringify(onBox2));
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var backAccel = await accel();
   if (backAccel !== j2.speed) {
     throw new Error('#807: re-checking the box must resume the walkthrough\'s own pacing — read ' +
@@ -4150,7 +4168,7 @@ async function testWalkthroughWarpTogglePref(page) {
   await setSpeed1();
   await page.waitForTimeout(1000);
   await page.click('#cklWarpPrefBox');
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var relatch = await accel();
   if (relatch !== j2.speed) {
     throw new Error('#807 review: OFF, 1x, ON again on the same step must re-apply the step rung, ' + j2.speed +
@@ -4165,7 +4183,7 @@ async function testWalkthroughWarpTogglePref(page) {
   var offAgain = await readRow();
   if (offAgain.checked !== false) throw new Error('#807 review: the click did not uncheck the box — ' + JSON.stringify(offAgain));
   await page.evaluate(function () { globalThis.RD.__dev.service().handleCommand({ action: 'stop_checklist' }); });
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var noDrop = await accel();
   if (noDrop !== j2.speed) {
     throw new Error('#807 review: with the box OFF the end of the walkthrough must not touch the clock — read ' +
@@ -5894,12 +5912,16 @@ async function testWalkthroughPanelChrome(page) {
   await page.waitForTimeout(700);
   var after = await page.evaluate(function () {
     var b = document.getElementById('cklBtns'), p = document.querySelector('#instructorCard .persona');
-    return { personaDisplay: p ? getComputedStyle(p).display : null,
+    /* Restyle, owner 2026-12-22: at rest the heading is hidden under its own tab, and shows when it carries the
+     * unread badge. What this asserts is the walkthrough letting go of it, so the badge is raised for the read. */
+    var bd = document.getElementById('instrBadge'), was = bd.hidden, rest = getComputedStyle(p).display;
+    bd.hidden = false; var lit = getComputedStyle(p).display; bd.hidden = was;
+    return { personaDisplay: lit, atRest: was ? rest : 'none',
              role: (document.getElementById('instrRole') || {}).textContent,
              btnsH: b ? Math.round(b.getBoundingClientRect().height) : null,
              btnsHtml: b ? b.innerHTML.length : null };
   });
-  if (after.personaDisplay === 'none' || !after.role) {
+  if (after.personaDisplay === 'none' || after.atRest !== 'none' || !after.role) {
     throw new Error('#687 item 1: the persona header did not come back when the walkthrough ended — ' +
       JSON.stringify(after));
   }
@@ -5935,7 +5957,13 @@ async function testObservationStepAckButton(page) {
   await page.goto(base, { waitUntil: 'networkidle', timeout: 90000 });
   await dismissMission(page);
   await waitBoardLive(page, 20000);
-  await startWalkthrough(page, 'pwr_tmi2_meltdown');
+  /* No shipped walkthrough has a step with no acceptance predicate since 2026-12-22 (the Three Mile Island walkthrough
+   * held the last), so the first heatup step is stripped to one, before the walkthrough reads the pool. */
+  await page.evaluate(function () {
+    var s0 = globalThis.RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[0];
+    delete s0.acc; delete s0.accs;
+  });
+  await startWalkthrough(page, 'pwr_heatup');
 
   /* Find the step the report is about — NO predicate, so nothing can grade it and the only way
    * off it is the button. Derived from the running pool, never a hand-written index: the legs
@@ -5950,8 +5978,8 @@ async function testObservationStepAckButton(page) {
     return null;
   });
   if (!target) {
-    throw new Error('#656 control: pwr_tmi2_meltdown carries no predicate-free step any more — ' +
-      'repoint this check at a leg that does, or the class is untested');
+    throw new Error('#656 control: the stripped heatup step did not reach the running walkthrough — ' +
+      'the class is untested');
   }
   log.push('target: step ' + (target.i + 1) + ' (no acceptance predicate) — "' + target.text + '"');
 
