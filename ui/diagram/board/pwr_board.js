@@ -1051,13 +1051,14 @@
       // The authored `speed` was dropped here entirely before #231, which is half of why
       // fittings and pipes disagreed. Canvas pipes are already in world coordinates, so
       // they need no phaseX/phaseY — StdPipe anchors their dash grid directly.
+      pts = K.bend(pts, d);
       var el = K.pipe({ points: pts, d: d, fluid: fluidArg, dir: flowDir, speed: p.speed });
       underSvg.appendChild(el);
       var part = { a: endItem(p.from), b: endItem(p.to), els: [el] };
       if (a.junction) { var ja = K.junction({ x: a.x, y: a.y, d: d, fluid: fluidArg }); underSvg.appendChild(ja); part.els.push(ja); }
       if (b.junction) { var jb = K.junction({ x: b.x, y: b.y, d: d, fluid: fluidArg }); underSvg.appendChild(jb); part.els.push(jb); }
       pipeParts.push(part);
-      var flowEl = el.lastChild && el.lastChild.getAttribute && el.lastChild.getAttribute('stroke-dasharray') ? el.lastChild : null;
+      var flowEl = el.childNodes[2] && el.childNodes[2].getAttribute('stroke-dasharray') ? el.childNodes[2] : null;
       var rec = {
         id: p.id || null,
         fromKey: typeof p.from === 'string' ? p.from : null,
@@ -1138,7 +1139,6 @@
       if (active !== rec.active) {
         rec.active = active;
         rec.flowEl.style.animationPlayState = active ? 'running' : 'paused';
-        rec.flowEl.style.opacity = active ? 0.92 : 0.25;
       }
       var key = [rec.bore, rec.flow, active, rec.speed, rec.dir, rec.drawnPhase, rec.v, rec.strat].join('|');
       if (key !== rec.joinKey) {

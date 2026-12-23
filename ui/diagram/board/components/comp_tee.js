@@ -71,46 +71,70 @@
 
     // Geometry is drawn once per scale; everything a transient moves is an attribute on it (no rebuild, so no flash).
     function rebuild() {
-      var sc = scale || 1, geom = [], walls = [], bores = [], blends = [], marks = [], run = legs[legs.length - 1];
+      var sc = scale || 1, geom = [], walls = K.wallStrokes(8, 1.6).map(function () { return []; }), bores = [], wt = function (d) { return Math.max(1.5, d * 0.2); }, blends = [], marks = [], run = legs[legs.length - 1];
       RD.BoardH.clear(geomG);
+      legs.forEach(function (L) { L.p = [(CX + L.v[0] * R) * sc + L.v[0] * LAP, (CY + L.v[1] * R) * sc + L.v[1] * LAP]; });
       legs.forEach(function (L) {
-        var c = [CX * sc, CY * sc], p = [(CX + L.v[0] * R) * sc + L.v[0] * LAP, (CY + L.v[1] * R) * sc + L.v[1] * LAP];
+        var c = [CX * sc, CY * sc], p = L.p;
         L.len = R * sc;
         // world-space dash anchor for a leg no pipe joins: legs are drawn at (viewBox units * sc) from 60,60
         L.g = K.pipe({ x1: c[0], y1: c[1], x2: p[0], y2: p[1], d: L.bore,
           phaseX: (cfg.left || 0) - 60 * sc, phaseY: (cfg.top || 0) - 60 * sc,
           fluid: { bore: '#000000', flow: '#000000' }, flow: true, dir: L.way === 'in' ? -1 : 1, speed: st.speed });
-        L.wall = L.g.childNodes[0]; L.b = L.g.childNodes[1]; L.f = L.g.childNodes[2];
-        L.c = c; L.p = p;
+        L.b = L.g.childNodes[1]; L.f = L.g.childNodes[2];
+        L.c = c;
         L.b.setAttribute('points', c.join(',') + ' ' + (p[0] + L.v[0]) + ',' + (p[1] + L.v[1]));   // a px past its wall: no wall shows through the seam
-        walls.push(L.wall); bores.push(L.b); marks.push(L.f);
+        bores.push(L.b); marks.push(L.f);
+        var rings = K.wallStrokes(L.bore, wt(L.bore)), rr = K.wallStrokes(run.bore, wt(run.bore));
+        if (L.id !== 'b') rings.forEach(function (q, i) { if (q[1] > 0) walls[i].push(h('polyline', { points: (L.id === 'a' ? run.p : c).join(',') + ' ' + p.join(','), fill: 'none', stroke: q[0], strokeWidth: q[1], strokeLinejoin: 'bevel', 'data-role': 'tee-wall' })); });
         if (L.id === 'c' || L.id === 'd') {   // a branch: x along it from the centre, y across it
-          var wo = function (d) { return d / 2 + Math.max(1.5, d * 0.2); }, y0 = wo(run.bore), x0 = wo(L.bore), f = Math.min(3, L.len - y0);
           var at = function (x, y) { return (c[0] + L.v[0] * x - L.v[1] * y).toFixed(2) + ',' + (c[1] + L.v[1] * x + L.v[0] * y).toFixed(2); };
-          [-1, 1].forEach(function (m) {
-            if (f > 0.5) walls.push(h('path', { 'data-role': 'tee-weld', fill: L.wall.getAttribute('stroke'), d: 'M' + at(y0 - 0.5, m * (x0 + f)) + ' L' + at(y0, m * (x0 + f)) + ' Q' + at(y0, m * x0) + ' ' + at(y0 + f, m * x0) + ' L' + at(y0 + f, m * (x0 - 0.5)) + ' L' + at(y0 - 0.5, m * (x0 - 0.5)) + ' Z' }));
-          });
-          var id = env.uid('teeMix'), m0 = run.bore / 2 - 0.5, m1 = m0 + (L.len - m0) * 0.8, e0 = at(m0, 0).split(','), e1 = at(m1, 0).split(',');
+          // the corner between the two pipes, rounded on every line of the wall and on the water: one radius growing inward
+          var yo = rr[0][1] / 2, f = Math.max(0, L.len + LAP - 0.3 - yo);
+          f = Math.min(f, 3.5);
+          var corner = function (y0, x0, col, role) {
+            var g = Math.min(f + yo - y0, L.len + LAP - y0);
+            return h('path', { 'data-role': role, fill: col, d: [-1, 1].map(function (m) { return 'M' + at(y0 - 0.6, m * (x0 + g)) + ' L' + at(y0, m * (x0 + g)) + ' Q' + at(y0, m * x0) + ' ' + at(y0 + g, m * x0) + ' L' + at(y0 + g, m * (x0 - 0.6)) + ' L' + at(y0 - 0.6, m * (x0 - 0.6)) + ' Z'; }).join(' ') });
+          };
+          rings.forEach(function (q, i) { if (q[1] > 0) walls[i].push(corner(rr[i][1] / 2, q[1] / 2, q[0], 'tee-weld')); });
+          L.flare = corner(run.bore / 2, L.bore / 2, '#000000', 'tee-flare');
+          bores.push(L.flare);
+          var id = env.uid('teeMix'), m0 = run.bore / 2 - 0.5, m1 = m0 + (L.len - m0) * 0.8, e0 = at(m0, 0).split(','), e1 = at(m1, 0).split(','), hw = L.bore / 2;
           L.mix = [0.95, 0].map(function (o, i) { return h('stop', { offset: i, stopColor: '#000000', stopOpacity: o }); });
           blends.push(h('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: e0[0], y1: e0[1], x2: e1[0], y2: e1[1] }, L.mix),
-            h('path', { 'data-role': 'tee-mix', fill: 'url(#' + id + ')', d: 'M' + at(m0, -L.bore / 2) + ' L' + at(m1, -L.bore / 2) + ' L' + at(m1, L.bore / 2) + ' L' + at(m0, L.bore / 2) + ' Z' }));
+            h('path', { 'data-role': 'tee-mix', fill: 'url(#' + id + ')', d: 'M' + at(m0, -hw - 5) + ' L' + at(m0 + 0.5, -hw - 5) + ' Q' + at(m0 + 0.5, -hw) + ' ' + at(m1, -hw) + ' L' + at(m1, hw) + ' Q' + at(m0 + 0.5, hw) + ' ' + at(m0 + 0.5, hw + 5) + ' L' + at(m0, hw + 5) + ' Z' }));
         }
       });
       mixCol = null;
-      geom = walls.concat(bores, blends, marks);
+      geom = [].concat.apply([], walls).concat(bores, blends, marks);
+      legs.forEach(function (L) {   // the light runs along the main pipe, and up a branch from its mouth
+        if (L.id === 'b' || (L.id !== 'a' && L.bore < 6)) return;   // a small branch is 5 px of pipe: no room for a sheen
+        var far = L.id === 'a', trim = function (Q) { return [Q.p[0] + Q.v[0], Q.p[1] + Q.v[1]]; }, m = run.bore / 2;
+        geom.push(K.sheen(far ? [trim(L), trim(run)] : [[L.c[0] + L.v[0] * m, L.c[1] + L.v[1] * m], trim(L)], L.bore, wt(L.bore)));
+      });
       geomG.appendChild(h('g', { transform: 'scale(' + (1 / sc).toFixed(4) + ')' }, geom));
+      whole = null;
       legs.forEach(function (L) { seat(L); L.key = null; });
-      paint();
+      paint(); through();
     }
 
     // a leg's marks carry on from its pipe's unbroken (std_pipe seat); its first point stands LAP px up the pipe
-    function seat(L) { if (L.join && L.f) env.StdPipe.seat(L.f, [L.p, L.c], L.join, -LAP); }
+    // the main pipe's two halves in one state are one line of marks (half as many to draw): A's runs on through to B's end
+    var A = legs.filter(function (L) { return L.id === 'a'; })[0], B = legs.filter(function (L) { return L.id === 'b'; })[0], whole = null;
+    function seat(L) { if (L.join && L.f) env.StdPipe.seat(L.f, [L.p, L === A && whole ? B.p : L.c], L.join, -LAP); }
+    function through() {
+      var w = !!(A.join && B.join && A.key && A.key === B.key);
+      if (w === whole || !A.f) return;
+      whole = w; B.f.style.display = w ? 'none' : '';
+      if (A.join) { seat(A); if (A.state) { A.key = null; paintLeg(A, A.state); } }
+    }
 
     function paintLeg(L, s) {
       var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys, s.phase, s.v, s.strat].join('|');
       if (key === L.key || !L.g) return;
       L.key = key;
       set(L.b, 'stroke', s.bore);
+      if (L.flare) set(L.flare, 'fill', s.bore);
       if (L.id === 'a' && s.bore !== mixCol) {   // what each branch's colour runs into
         mixCol = s.bore;
         legs.forEach(function (B) { if (B.mix) B.mix.forEach(function (e) { set(e, 'stop-color', s.bore); }); });
@@ -144,7 +168,7 @@
        * length, and whether the joint is at its far end. paintLeg(id, {bore, flow, moving, speed, rev, sys, still}). */
       joinPipe: function (id, j) { var L = leg(id); if (L) { L.join = j; L.state = null; L.key = null; seat(L); } },
       legEls: function (id) { var L = leg(id); return { bore: L.b, flow: L.f }; },
-      paintLeg: function (id, s) { var L = leg(id); if (L) { L.state = s; paintLeg(L, s); } },
+      paintLeg: function (id, s) { var L = leg(id); if (L) { L.state = s; paintLeg(L, s); through(); } },
       update: function (props) {
         if (!props) return;
         if (props.contents != null) st.contents = props.contents;
