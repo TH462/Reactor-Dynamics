@@ -31,6 +31,7 @@ const APP = 'ui/app.js', VIEW = 'ui/lesson_view.js', PATCH = {
   held: [VIEW, "if (e.repeat && e.key === 'Enter' && ours(e.target)) e.preventDefault();", ''],
   stays5: [APP, "if (slow) cmd({ action: 'set_speed', value: 1 });", ''],
   unseen: [APP, "lessonStop();   // from the Manual", '// from the Manual'],
+  alarmwide: [APP, 'alarmCols = 1; alarmShrink = null; layoutAlarms();   // the lesson', '// the lesson'],
   nofit: [VIEW, '    fitBar();\n', ''],
   narrow: [APP, 'var least = lessonOn() && !stacked ? cap : 1;', 'var least = 1;'],
   cutoff: ['ui/lesson_runner.js', "this.setAside('refused', this.def.aside.refused); this.reason = why;", "this.setAside('refused', why);"],
@@ -97,7 +98,7 @@ async function play(b, W, H, keys, wide) {
   ck('the menu offers Lesson 1 and not the old lesson' + at, /Lesson 1: Shut it down/.test(pane) && !/cut the load/.test(pane) && !(await p.$('[data-mopener]')), pane);
   await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   ck('the Instructor tab does not offer the old lesson' + at, !(await p.$('[data-opener-start]')), 'the offer is up');
-  const before = await p.evaluate(look);
+  const before = await p.evaluate(look), rowWas = await p.evaluate(() => [...document.querySelectorAll('.bottom-row > *')].map(e => Math.round(e.getBoundingClientRect().width)).join());
   await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]'); if (keys) { await p.focus('[data-mlesson]'); await p.keyboard.press('Enter'); } else await p.click('[data-mlesson]');
   if (await p.$('[data-mconfirm-go]')) { if (keys) { await p.focus('[data-mconfirm-go]'); await p.keyboard.press('Enter'); } else await p.click('[data-mconfirm-go]'); }
   await p.waitForSelector('#scannerPanel.lesson'); await p.waitForFunction(() => document.getElementById('lessonLine').textContent);
@@ -202,6 +203,11 @@ async function play(b, W, H, keys, wide) {
   ck('the menu ticks the finished lesson' + at, /✓ Lesson 1/.test(await p.textContent('#mpContent')), 'no tick');
   if (!keys) {
     await p.click('[data-mlesson]'); await p.click('[data-mconfirm-go]'); await p.waitForSelector('.lsn-hit');
+    /* left at the first step, at full power with no alarm: the panel and the chart have their old widths. INJECTION alarmwide -> red */
+    const rowNow = () => p.evaluate(() => [...document.querySelectorAll('.bottom-row > *')].map(e => Math.round(e.getBoundingClientRect().width)).join());
+    const inside = await rowNow(); await p.click('[data-lsn="leave"]'); await p.waitForTimeout(700); const gone = await rowNow();
+    ck('leaving gives the alarm panel and the chart their widths back' + at, gone === rowWas, 'before ' + rowWas + ', in the lesson ' + inside + ', after ' + gone);
+    await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]'); await p.click('[data-mlesson]'); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForSelector('.lsn-hit');
     await p.evaluate(() => RD.__dev.switchEngine('pwr2', 'hot_full_power')); await p.waitForTimeout(400);
     ck('a new plant ends the lesson' + at, await p.evaluate(() => !RD.LessonView.active() && !document.querySelector('.lsn-layer')), 'still running');
   }
