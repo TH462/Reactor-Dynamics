@@ -480,7 +480,7 @@ export function nav(current, days) {
   /* `usage` is the FEATURE USAGE page (#674) and `features` is the feature FLAGS page.
    * Two different things with confusingly close names, and the flags view had the good
    * name first — renaming it would break every bookmark the owner holds. */
-  return '<nav>' + link('', 'Bug reports') + link('analytics', 'Analytics')
+  return '<nav>' + link('pending', 'Pending') + link('', 'Bug reports') + link('analytics', 'Analytics')
     + link('usage', 'Usage') + link('sessions', 'Sessions') + link('features', 'Features')
     + '<form method="post" action="/dashboard"><input type="hidden" name="action" value="logout">'
     + '<button type="submit" class="signout">Sign out</button></form></nav>';
