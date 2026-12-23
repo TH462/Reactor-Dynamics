@@ -355,7 +355,8 @@ alarms.forEach(function (a) { byId[a.id] = a; });
  * that also has `Instrument` and `Dir` has those checked, and one for every listed alarm must exist
  * somewhere, if only in a development document. `Comes on at` is read as `Setpoint`. */
 var byName = {};
-alarms.forEach(function (a) { byName[a.label_industry] = a.id; });
+/* the ALARMS panel prints the long name (label_learning), so the player's table does too; the tile's short name still works */
+alarms.forEach(function (a) { byName[a.label_industry] = a.id; if (a.label_learning) byName[a.label_learning] = a.id; });
 var arows = [], acol = null, atab = -1;
 MT.table('alarms').forEach(function (l) {
   var cells = l.text.split('|').slice(1, -1).map(function (c) { return c.trim(); });
