@@ -411,8 +411,8 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
            color:#d7e0e8; font-weight:600; }
   /* Record cards. auto-fill/minmax means one column on a phone and as many as fit on a
      desktop, with no breakpoint to maintain. */
-  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:12px; }
-  .card { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:14px 16px;
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr)); gap:12px; }
+  .card { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:14px 16px; min-width:0;
           display:flex; flex-direction:column; gap:10px; }
   .card:hover { border-color:#2a3646; }
   .card-h { font-family:ui-monospace,Consolas,monospace; font-size:13px; color:#d7e0e8;
@@ -427,7 +427,7 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
      cut into line five and sliced the glyphs in half horizontally — visible only in a
      screenshot, invisible in the markup. max-height is the fallback for engines without
      line-clamp; where line-clamp works it ends the text on a whole line with an ellipsis. */
-  .card-note { white-space:pre-wrap; color:#c3cedb; font-size:13px; max-height:7.5em;
+  .card-note { white-space:pre-wrap; overflow-wrap:anywhere; color:#c3cedb; font-size:13px; max-height:7.5em;
                overflow:hidden; display:-webkit-box; -webkit-line-clamp:5; -webkit-box-orient:vertical; }
   .card-f { margin-top:auto; font-size:12px; }
   /* PRESET RANGE LINKS. These are anchors rather than submit buttons, and that is the whole

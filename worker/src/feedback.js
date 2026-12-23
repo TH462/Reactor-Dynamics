@@ -18,6 +18,7 @@ import { etDayStartMs, esc, table, pctBar } from './render.js';
 import { nextDay } from './stats.js';
 import { windowClause } from './returning.js';
 import { fold } from './charts.js';
+import { nameOf } from './walkthroughs.js';
 
 export const FROM_LABELS = {
   header: 'the feedback button in the header',
@@ -46,7 +47,7 @@ export function ratingRows(byKey) {
     by.set(id, o);
   }
   return [...by.values()].sort((a, b) => (b.up + b.down) - (a.up + a.down) || a.id.localeCompare(b.id))
-    .map((o) => ({ what: '<span class="mono">' + esc(o.id) + '</span> <span class="muted">' + ({ guided: 'scenario', lesson: 'lesson', mission: 'mission' }[o.kind] || 'walkthrough') + '</span>',
+    .map((o) => ({ what: esc(nameOf((o.kind === 'guided' ? 'scenario:' : o.kind === 'walkthrough' ? '' : 'lesson:') + o.id)) + ' <span class="muted">' + ({ guided: 'scenario', lesson: 'lesson', mission: 'mission' }[o.kind] || 'walkthrough') + '</span>',
       up: o.up, down: o.down, pct: Math.round((100 * o.up) / (o.up + o.down)) + '%' }));
 }
 
@@ -54,7 +55,7 @@ export function ratingRows(byKey) {
  * discreetly below everything"). Key `<leg id>.<step number>:step:<up|down>` (ui/app.js renderChecklist; the
  * number is 1-based, as the card prints it). Sorted by 👎, most first, so the steps that confuse people lead;
  * ties by total, then leg and step in order. The step's words are not on the wire (an open enum carries no
- * spaces), so the row names the leg id and the number: the card itself is the lookup. */
+ * spaces), so the row names the walkthrough and the number: the card itself is the lookup. */
 /* `kind` 'scenario_step' (owner, 2026-12-16: "...we never added them to the scenarios"): a guided scenario's list
  * row, `<start id>.<row number>` (1-based down the whole list), rated from the line at the foot of the list. */
 export function stepRatingRows(byKey, kind = 'step') {
@@ -70,7 +71,7 @@ export function stepRatingRows(byKey, kind = 'step') {
     by.set(id, o);
   }
   return [...by.values()].sort((a, b) => b.down - a.down || (b.up + b.down) - (a.up + a.down) || a.leg.localeCompare(b.leg) || a.step - b.step)
-    .map((o) => ({ leg: '<span class="mono">' + esc(o.leg) + '</span>', step: o.step, up: o.up, down: o.down,
+    .map((o) => ({ leg: esc(nameOf((kind === 'scenario_step' ? 'scenario:' : '') + o.leg)), step: o.step, up: o.up, down: o.down,
       pct: Math.round((100 * o.up) / (o.up + o.down)) + '%' }));
 }
 
@@ -110,25 +111,27 @@ export async function bundlesInWindow(env, from, to) {
   }
 }
 
-/* `received`: the count of stored reports, when the caller has already listed them. */
+/* `received`: null when the caller lists the stored reports itself and prints their count; left out, they are counted here. */
 export async function feedbackSection(apiToken, env, from, to, received) {
   const since = windowClause(from, to);
   const bots = await botFilter(apiToken, since);
   const where = `WHERE blob1 IN ${EVENTS} AND blob2 <> 'dev' AND ${since}${bots.where}`;
   /* 2000: the per-step keys (2026-12-16) add up to 2 per step, 79 pwr2 steps then. */
-  const [byKey, byEv, bundles] = await Promise.all([
+  /* ONE VISIT COUNTS ONCE per answer: added up over the keys, a visit that sent with and without a recording counted twice
+   * and more reports were accepted than sent. */
+  const sentBy = (ok) => sql(apiToken, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET}
+      WHERE blob1 = 'feedback_send' AND blob5 LIKE '%:${ok}' AND blob2 <> 'dev' AND ${since}${bots.where}`).then((r) => Number((r[0] || {}).n || 0));
+  const [byKey, byEv, bundles, sent, failed] = await Promise.all([
     sql(apiToken, `SELECT blob1 AS ev, blob5 AS k, count(DISTINCT blob4) AS n
       FROM ${DATASET} ${where} GROUP BY ev, k LIMIT 2000`),
     sql(apiToken, `SELECT blob1 AS ev, count(DISTINCT blob4) AS n
       FROM ${DATASET} ${where} GROUP BY ev LIMIT 10`),
-    received || bundlesInWindow(env, from, to)]);
+    received === null ? null : bundlesInWindow(env, from, to), sentBy('true'), sentBy('false')]);
   const evN = (ev) => Number((byEv.find((r) => r.ev === ev) || {}).n || 0);
   const keyN = (ev, test) => byKey.filter((r) => r.ev === ev && test(String(r.k || ''))).reduce((s, r) => s + Number(r.n || 0), 0);
 
   const opened = evN('feedback_open');
   const tried = evN('feedback_send');
-  const sent = keyN('feedback_send', (k) => /:true$/.test(k));
-  const failed = keyN('feedback_send', (k) => /:false$/.test(k));
   const quit = keyN('feedback_close', (k) => k === 'false');
   const shown = keyN('feedback_nudge', (k) => k === 'shown');
   const clicked = keyN('feedback_nudge', (k) => k === 'clicked');
@@ -146,7 +149,7 @@ export async function feedbackSection(apiToken, env, from, to, received) {
   rows.push({ step: '&nbsp;&nbsp;&nbsp;send failed', n: failed, bar: pc(failed) });
   rows.push({ step: 'Closed it without sending', n: quit, bar: pc(quit) });
 
-  const bundleLine = bundles.err
+  const bundleLine = !bundles ? '' : bundles.err
     ? '<p class="err">Bug reports received could not be counted: <span class="mono">' + esc(bundles.err) + '</span></p>'
     : '<p>Bug reports received in this window: <b>' + bundles.n + '</b>' 
       + ' <span class="muted">— every report the server stored, from any build, including ones sent before this was tracked.</span></p>';

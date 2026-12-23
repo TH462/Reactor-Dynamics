@@ -76,7 +76,7 @@ import { analyticsPage } from './analytics.js';
 import { healthPage } from './health.js';
 import { feedbackSection } from './feedback.js';
 import { trend, fold, CHART_CSS, CHART_JS } from './charts.js';
-import { readRange, rangeBar, attempt, failed, shortDate } from './range.js';
+import { readRange, rangeBar, attempt, failed, shortDate, back, KEPT_DAYS } from './range.js';
 import { dayRange } from './stats.js';
 import { usagePage } from './usage.js';
 import { sessionList, sessionDetail } from './sessions.js';
@@ -226,33 +226,41 @@ const REPORTS_CSS = `<style>
   @media (max-width:1100px) { .fbg { grid-template-columns:1fr; } }
 </style>`;
 async function reportList(env, url) {
-  if (!env.BUNDLES) return html('no bucket bound', 503);
-
-  // Keys sort newest-first as plain strings: the date segment dominates, and within a
-  // day the base36-millisecond id segment is monotonic too.
-  const keys = [];
-  let cursor;
-  do {     // every page: the store lists OLDEST first, so one page of 1000 would hide the newest
-    const l = await env.BUNDLES.list({ prefix: 'bundles/', limit: 1000, cursor });
-    l.objects.forEach((o) => keys.push(o.key));
-    cursor = l.truncated ? l.cursor : undefined;
-  } while (cursor);
-  keys.sort().reverse();
   const today = etDay(Date.now()), t = env.CF_ANALYTICS_TOKEN;
+  /* REPORTS EXPIRE AFTER 90 DAYS (the bucket's lifecycle rule, worker/README.md), the same span the simulator's rows are
+   * kept: "All" is that, and an older day is a gap, never a zero. */
+  const r = readRange(url, today), oldest = back(today, KEPT_DAYS - 1);
+  /* THE LIST AND THE RATINGS FAIL APART: the bucket down still shows the ratings. */
+  const listP = attempt(async () => {
+    if (!env.BUNDLES) throw new Error('no bucket bound');
+    // Keys sort newest-first as plain strings: the date segment dominates, and within a
+    // day the base36-millisecond id segment is monotonic too.
+    const out = [];
+    let cursor;
+    do {     // every page: the store lists OLDEST first, so one page of 1000 would hide the newest
+      const l = await env.BUNDLES.list({ prefix: 'bundles/', limit: 1000, cursor });
+      l.objects.forEach((o) => out.push(o.key));
+      cursor = l.truncated ? l.cursor : undefined;
+    } while (cursor);
+    return out.sort().reverse();
+  });
+  const useP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return feedbackSection(t, env, r.from, r.to, null); });
+  const list = await listP, keys = list.v || [];
   const dayOf = (key) => { const ms = parseInt((String(key).split('/')[2] || '').split('-')[0], 36); return Number.isFinite(ms) ? etDay(ms) : ''; };
-  const daysOf = keys.map(dayOf).filter(Boolean).sort();
-  const r = readRange(url, today, daysOf[0]);
+  const daysOf = keys.map(dayOf).filter(Boolean);
   const perDay = new Map();
   daysOf.forEach((day) => perDay.set(day, (perDay.get(day) || 0) + 1));
   const inRange = daysOf.filter((day) => day >= r.from && day <= r.to).length;
-  const useP = attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return feedbackSection(t, env, r.from, r.to, { n: inRange, err: '' }); });
   const shown = keys.slice(0, 50);
 
   const rows = await Promise.all(shown.map(async (key) => {
     const { when } = parseKey(key);
     let note = '', plant = '', channel = '';
-    try {
-      const fetched = await fetchBundle(env, key);
+    // Each report has its own time limit: one that never answers costs its own card.
+    const got = await attempt(() => fetchBundle(env, key));
+    if (got.err) note = '(This report could not be read: ' + got.err + ')';
+    else {
+      const fetched = got.v;
       const bundle = fetched && fetched.bundle;
       note = (bundle && bundle.note) || '';
       const manifest = bundle && bundle.bundle && bundle.bundle.manifest;
@@ -261,8 +269,6 @@ async function reportList(env, url) {
       // back to the server-stamped Origin (a URL, harder to spoof) for older bundles that
       // predate it, or if a caller ever ships a doctored `channel` field.
       channel = (bundle && bundle.channel) || (fetched && fetched.origin) || '';
-    } catch (e) {
-      note = '(failed to read: ' + e.message + ')';
     }
     // The card CLAMPS the note in CSS, so the preview no longer has to be truncated to a
     // single line's worth here — 400 chars is a card's worth of reading, and anything past
@@ -281,16 +287,17 @@ async function reportList(env, url) {
   }));
 
   const use = await useP;
-  /* The store keeps every report, so a day with none is a real zero, not a gap. */
-  const chart = trend(dayRange(r.from, r.to).map((day) => ({ day, partial: day === today, rel: null, v: [perDay.get(day) || 0] })), ['Reports'],
-    { dayText: (day) => shortDate(day, today), label: 'Reports per day' });
+  /* A day within the 90 kept and with no report is a real zero; a day older than that is a gap. */
+  const chart = trend(dayRange(r.from, r.to).map((day) => ({ day, partial: day === today, rel: null, v: [day < oldest ? null : perDay.get(day) || 0] })), ['Reports'],
+    { dayText: (day) => shortDate(day, today), label: 'Reports per day', gapText: () => 'no longer kept', empty: 'Nothing to show for these dates. Reports are kept for ' + KEPT_DAYS + ' days.' });
   return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + CHART_CSS + REPORTS_CSS
     + '<title>Feedback — Reactor Dynamics</title></head><body>' + nav('reports', url) + '<div class="fbp">'
-    + '<h1>Feedback</h1><p class="muted"><b>' + keys.length + '</b> report' + (keys.length === 1 ? '' : 's') + ' in all, newest first. Times are Eastern. <a href="#ratings">Ratings and reports per day</a></p>'
-    + cards(rows.slice(0, FIRST))
+    + '<h1>Feedback</h1>' + (list.err ? failed('The reports', list) : '<p class="muted"><b>' + keys.length + '</b> report' + (keys.length === 1 ? '' : 's') + ' in the last ' + KEPT_DAYS + ' days, newest first. Older ones are deleted. Times are Eastern. <a href="#ratings">Ratings and reports per day</a></p>')
+    + (list.err ? '' : cards(rows.slice(0, FIRST)))
     + (rows.length > FIRST ? fold('The ' + (rows.length - FIRST) + ' before these' + (keys.length > rows.length ? ' (older ones are not listed)' : ''), cards(rows.slice(FIRST))) : '')
     + '<h2 id="ratings">Over time</h2>' + rangeBar('reports', r, today)
-    + '<div class="fbg"><section class="fbx slim"><h3>Reports per day: ' + inRange + ' in this range</h3>' + chart + '</section>'
+    + '<div class="fbg"><section class="fbx slim"><h3>Reports per day' + (list.err ? '</h3>' + failed('Reports per day', list) : ': ' + inRange + ' in this range</h3>' + chart
+      + (r.from < oldest && r.to >= oldest ? '<p class="sub muted">Reports are kept for ' + KEPT_DAYS + ' days, so days before ' + esc(shortDate(oldest, today)) + ' are blank, not zero.</p>' : '')) + '</section>'
     + '<section class="fbx">' + (use.err ? failed('Ratings and form use', use) : use.v) + '</section></div></div>' + CHART_JS + '</body></html>');
 }
 

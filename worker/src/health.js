@@ -14,9 +14,11 @@ import { windowClause } from './returning.js';
 import { dailyTotals, dayRange, rollupHealth } from './stats.js';
 import { fold, CHART_CSS } from './charts.js';
 import { attempt, failed, back, shortDate } from './range.js';
+import { pageName } from './names.js';
 
 const num = (v) => (v == null || v === '' ? 0 : Number(v));
 const GAP_DAYS = 30;
+const READ = 500, RANKED = 10, MIN_LOADS = 10;     // the busiest groups read; slowest shown; fewer measurements than this are not ranked
 
 
 /* WEB VITALS — an entire dataset that was never queried (#604), and until this change never
@@ -33,25 +35,29 @@ const GAP_DAYS = 30;
  * is already the unitless score (measured 0.909 on "/ui/shell", which is POOR — matching the
  * render-bound history this section exists to catch) and is never scaled.
  */
-function vitalsGroup(dims, order, limit, from, to, quantileField) {
+function vitalsGroup(dims, order, limit, from, to, quantileField, total) {
   return `{ viewer { accounts(filter: {accountTag: "${ACCOUNT}"}) {
     rumWebVitalsEventsAdaptiveGroups(limit: ${limit},
       filter: {datetime_geq: "${from}", datetime_leq: "${to}", siteTag: "${SITE_TAG}"},
       orderBy: [${order}]) {
       count
       avg { sampleInterval }
-      ${quantileField ? 'quantiles { ' + quantileField + ' }' : ''}
+      sum { ${total} }
+      quantiles { ${quantileField} }
       dimensions { ${dims} }
     } } } }`;
 }
 
-// Same shape, for the Web Vitals dataset: a sample count and a p75, never a raw average —
-// an average is dragged by the tail exactly where a Core Web Vital cares about the tail.
-function vitalsRows(group, map, quantileField, key) {
+/* A sample count and a p75, never a raw average: an average is dragged by the tail exactly where a Core Web Vital cares
+ * about the tail. THE COUNT IS THE METRIC'S OWN TOTAL, not `count`: a load that reported no such value is in `count`
+ * (MEASURED 2026-12-23: a page with 5 loads and no reaction time answered count 5, total 0, p75 -1). `si`: Cloudflare may
+ * answer from its rounded copy, where ONE load reads as 10 (MEASURED the same day, every count a multiple of 10), so a
+ * sample is judged on total / si. */
+function vitalsRows(group, map, quantileField, total, key) {
   return (group[key || 'rumWebVitalsEventsAdaptiveGroups'] || []).map((r) => {
     const q = (r.quantiles || {})[quantileField];
     return Object.assign(map(r.dimensions || {}), {
-      samples: num(r.count),
+      samples: num((r.sum || {})[total]), si: Math.max(1, num((r.avg || {}).sampleInterval)),
       p75: q == null ? null : Number(q),
     });
   });
@@ -249,7 +255,7 @@ const STYLE = `<style>
   .hp h2 { font-size:16px; color:#d7e0e8; text-transform:none; margin:0 0 8px; } .hp .sub { color:#8fa2b3; font-size:13px; }
   .hg { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start; }
   .box { background:#111823; border:1px solid #1c2531; border-radius:8px; padding:12px 14px; min-width:0; overflow-wrap:anywhere; }
-  .box table { display:block; overflow-x:auto; max-width:100%; }
+  .box table { display:block; overflow-x:auto; max-width:100%; } .box th, .box td.num { overflow-wrap:normal; white-space:nowrap; } .box td:first-child { overflow-wrap:normal; }
   .state { margin:0 0 6px; } .state b { font-weight:600; }
   .sp { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 10px; padding:7px 0; border-top:1px solid #1c2531; } .sp:first-of-type { border-top:0; }
   .sp small { flex-basis:100%; color:#8fa2b3; font-size:13px; }
@@ -267,8 +273,9 @@ export async function healthPage(env, url) {
   const ask = (fn) => attempt(async () => { if (!t) throw new Error('no CF_ANALYTICS_TOKEN secret is set'); return fn(); });
   const store = (fn) => attempt(async () => { if (!db) throw new Error('no STATS binding'); return fn(); });
   const vFrom = new Date(windowStartMs(nowMs, RUM_FULL_RES_DAYS)).toISOString(), vTo = new Date(nowMs).toISOString();
-  const byPage = (dims, field, map) => ask(async () => vitalsRows(await gql(t, vitalsGroup(dims, 'count_DESC', 10, vFrom, vTo, field)), map, field)
-    .filter((r) => r.p75 != null));
+  /* READ BY COUNT, SORTED HERE BY THE p75: the 10 busiest are not the 10 slowest. */
+  const byPage = (dims, field, total, map) => ask(async () => vitalsRows(await gql(t, vitalsGroup(dims, 'count_DESC', READ, vFrom, vTo, field, total)), map, field, total)
+    .filter((r) => r.p75 != null && r.p75 >= 0 && r.samples > 0).sort((a, b) => b.p75 - a.p75 || b.samples - a.samples));
   const [bots, pipe, days, throttle, speed, lcp, inp, cls] = await Promise.all([
     ask(() => botFilter(t, windowClause(first, today))),
     store(() => rollupHealth(db)), store(() => dailyTotals(db, first, last)),
@@ -276,11 +283,11 @@ export async function healthPage(env, url) {
         FROM ${DATASET} WHERE blob1 = 'rate_limited' AND timestamp > NOW() - INTERVAL '1' DAY
         GROUP BY route`)),
     ask(() => readSpeed(t, vFrom, vTo)),
-    byPage('largestContentfulPaintPath', 'largestContentfulPaintP75', (d) => ({ page: d.largestContentfulPaintPath || '(none reported)' })),
-    byPage('interactionToNextPaintPath interactionToNextPaintElement', 'interactionToNextPaintP75',
-      (d) => ({ page: d.interactionToNextPaintPath || '(none reported)', element: d.interactionToNextPaintElement || '' })),
-    byPage('cumulativeLayoutShiftPath cumulativeLayoutShiftElement', 'cumulativeLayoutShiftP75',
-      (d) => ({ page: d.cumulativeLayoutShiftPath || '(none reported)', element: d.cumulativeLayoutShiftElement || '' })),
+    byPage('largestContentfulPaintPath', 'largestContentfulPaintP75', 'lcpTotal', (d) => ({ path: d.largestContentfulPaintPath || '' })),
+    byPage('interactionToNextPaintPath interactionToNextPaintElement', 'interactionToNextPaintP75', 'inpTotal',
+      (d) => ({ path: d.interactionToNextPaintPath || '', element: d.interactionToNextPaintElement || 'not reported' })),
+    byPage('cumulativeLayoutShiftPath cumulativeLayoutShiftElement', 'cumulativeLayoutShiftP75', 'clsTotal',
+      (d) => ({ path: d.cumulativeLayoutShiftPath || '', element: d.cumulativeLayoutShiftElement || 'not reported' })),
   ]);
   const bot = bots.v || { where: '', err: bots.err };
   /* SIMULATOR ROWS ONLY, no bots: website page views keep coming while the simulator sends nothing. */
@@ -301,10 +308,18 @@ export async function healthPage(env, url) {
 
   const simDays = new Set((sim.v || []).map((r) => etDay(at(r.h))));
   const site = (days.v || []).map((d) => ({ day: d.day, state: d.missing ? 'gone' : d.coarse ? 'coarse' : 'ok' }));
-  const cols = (l) => [{ key: 'page', label: 'Page' }, ...(l.el ? [{ key: 'element', label: 'Part of the page' }] : []),
+  const cols = (l) => [{ key: 'page', label: 'Page', raw: true }, ...(l.el ? [{ key: 'element', label: 'Part of the page' }] : []),
     { key: 'p75', label: l.unit, num: true }, { key: 'samples', label: 'Measured', num: true }];
-  const detail = (name, r, k, l) => fold(name, r.err ? failed(name, r) : !r.v.length ? '<p>No measurements in 7 days.</p>'
-    : table(r.v.map((x) => ({ ...x, p75: k(x.p75) })), cols(l)));
+  const cell = (x) => { const p = pageName(x.path); return esc(p.name) + (p.small ? ' <small>' + esc(p.small) + '</small>' : ''); };
+  /* Now and then Cloudflare answers a by-page question with no rows while the whole site has hundreds of loads (SEEN
+   * 2026-12-23): that is a missing answer, not a missing measurement. */
+  const detail = (name, r, k, l) => fold(name, r.err ? failed(name, r) : !r.v.length ? '<p>' + (speed.v && speed.v[l.key].n ? 'Cloudflare sent no pages this time. Reload to ask again.' : 'No measurements in 7 days.') + '</p>' : (() => {
+    const draw = (rs) => table(rs.map((x) => ({ ...x, page: cell(x), p75: k(x.p75) })), cols(l));
+    const enough = r.v.filter((x) => x.samples / x.si >= MIN_LOADS), few = r.v.filter((x) => x.samples / x.si < MIN_LOADS), what = l.el ? 'parts' : 'pages';
+    return (enough.length ? '<p class="sub">' + (l.unit === 'ms' ? 'Slowest first. Three out of four were at least this fast.' : 'Worst first. Three out of four were at least this steady.') + '</p>' + draw(enough.slice(0, RANKED))
+      + (enough.length > RANKED ? '<p class="sub">' + (enough.length - RANKED) + ' more ' + what + ' did better than these.</p>' : '') : '<p>Nothing has ' + MIN_LOADS + ' measurements yet.</p>')
+      + (few.length ? fold(few.length + ' with fewer than ' + MIN_LOADS + ' measurements, too few to trust', draw(few.slice(0, 50)) + (few.length > 50 ? '<p class="sub">The first 50 are listed.</p>' : '')) : '');
+  })());
   return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
     + '<title>Health — Reactor Dynamics</title></head><body>' + nav('health', url) + '<div class="hp"><h1>Health</h1><div class="hg">'
     + '<div class="box"><h2>Is data arriving?</h2>' + simLine + pipeLine + throttleLine + botNote(bot, esc) + '</div>'
@@ -316,8 +331,8 @@ export async function healthPage(env, url) {
     + (sim.err ? failed('Simulator visits by day', sim) : dayStrip(dayRange(first, last).map((day) => ({ day, state: simDays.has(day) ? 'ok' : 'gone' })), today, 'Simulator visits'))
     + '<p class="sub">' + shortDate(first, today) + ' to ' + shortDate(last, today) + ', Eastern days. A day without data is not a day without visitors.</p></div>'
     + '<div class="box"><h2>Speed by page</h2>'
-    + detail('Slowest to show the main content', lcp, (v) => Math.round(v / 1000), { unit: 'ms' })
-    + detail('Slowest to react to a click', inp, (v) => Math.round(v / 1000), { unit: 'ms', el: true })
-    + detail('Jumps the most while loading', cls, (v) => Math.round(v * 1000) / 1000, { unit: 'Score', el: true })
+    + detail('Slowest to show the main content', lcp, (v) => Math.round(v / 1000), { key: 'lcp', unit: 'ms' })
+    + detail('Slowest to react to a click', inp, (v) => Math.round(v / 1000), { key: 'inp', unit: 'ms', el: true })
+    + detail('Jumps the most while loading', cls, (v) => Math.round(v * 1000) / 1000, { key: 'cls', unit: 'Score', el: true })
     + '</div></div></div></body></html>');
 }

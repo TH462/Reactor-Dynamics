@@ -425,8 +425,8 @@ test('the arbitrary window: whole Eastern days by construction, and CLAMPED to t
    * `partialDay` concept to say so. The NEW picker cannot produce that case at all — `from`
    * is always a whole Eastern day (`stats.parseDay` accepts nothing else), so the only
    * "partial" day left is TODAY, which has no first-party row yet and is fetched live. */
-  /* WAS a clamp of the start. Days before the store began now stay in the range and read "no data", which
-   * run_dashboard_trend checks on the rendered page; the floor of All is what is left to pin here. */
+  /* The clamp of picked dates to the store's first day is checked on the rendered page by run_dashboard_trend; the floor
+   * of All is what is left to pin here. */
   ck('All is stopped at the retention floor', /early\.v\.first < floor \? floor : early\.v\.first/.test(a));
   ck('today, and only today, is marked partial', /partial: true/.test(a) && /if \(day === today\)/.test(a));
   ck('the by-day rows are titled by shortDate, today marked (so far)', /dateLabel: shortDate\(r\.day, today\) \+ \(r\.partial \? ' \(so far\)' : ''\)/.test(a));
@@ -448,7 +448,7 @@ test('the arbitrary window: whole Eastern days by construction, and CLAMPED to t
    * asserts the ABSENCE of the literal as well as the presence of the measured value.
    * FIVE OTHER SITES on the page still print the '+/-10' literal; they are the same latent
    * defect, deliberately not fixed in that change, and this check does not cover them. */
-  ck('a rounded row reports the interval it MEASURED', /'±' \+ \(r\.si > 1 \? r\.si : 10\)/.test(a));
+  ck('a rounded row reports the interval it MEASURED', /'±' \+ \(r\.si > 1 \? Math\.round\(r\.si \* 10\) \/ 10 : 10\)/.test(a));
   ck('...and that section no longer hard-codes the interval anywhere',
     !/countryReferrerDayNote[\s\S]{0,400}coarse \(±10\)/.test(a));
 });

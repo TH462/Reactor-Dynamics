@@ -338,13 +338,18 @@ var DEEPLINK_LIVE = { rumPageloadEventsAdaptiveGroups: [
     requestPath: '/about', refererHost: 'www.google.com', requestHost: 'reactordynamics.com', bot: 0 } },
 ] };
 var VITALS_LCP = { rumWebVitalsEventsAdaptiveGroups: [
-  { count: 40, avg: { sampleInterval: 1 }, quantiles: { largestContentfulPaintP75: 1500000 },
-    dimensions: { largestContentfulPaintPath: '/' } } ] };
+  // By count, as Cloudflare sends them: the busiest is quick; then a slow one, one with no address, one with no value and one with 3 loads.
+  { count: 60, sum: { lcpTotal: 40 }, quantiles: { largestContentfulPaintP75: 1500000 }, dimensions: { largestContentfulPaintPath: '/' } },
+  { count: 30, sum: { lcpTotal: 25 }, quantiles: { largestContentfulPaintP75: 3900000 }, dimensions: { largestContentfulPaintPath: '/lab/' } },
+  { count: 12, sum: { lcpTotal: 12 }, quantiles: { largestContentfulPaintP75: 700000 }, dimensions: { largestContentfulPaintPath: '' } },
+  { count: 9, sum: { lcpTotal: 0 }, quantiles: { largestContentfulPaintP75: -1 }, dimensions: { largestContentfulPaintPath: '/roadmap' } },
+  { count: 20, avg: { sampleInterval: 10 }, sum: { lcpTotal: 20 }, quantiles: { largestContentfulPaintP75: 8800000 }, dimensions: { largestContentfulPaintPath: '/legal' } },   // rounded: 2 loads
+  { count: 4, sum: { lcpTotal: 3 }, quantiles: { largestContentfulPaintP75: 9900000 }, dimensions: { largestContentfulPaintPath: '/about' } } ] };
 var VITALS_INP = { rumWebVitalsEventsAdaptiveGroups: [
-  { count: 12, avg: { sampleInterval: 1 }, quantiles: { interactionToNextPaintP75: 220000 },
+  { count: 12, sum: { inpTotal: 12 }, quantiles: { interactionToNextPaintP75: 220000 },
     dimensions: { interactionToNextPaintPath: '/ui/shell', interactionToNextPaintElement: 'button.scram' } } ] };
 var VITALS_CLS = { rumWebVitalsEventsAdaptiveGroups: [
-  { count: 8, avg: { sampleInterval: 1 }, quantiles: { cumulativeLayoutShiftP75: 0.02 },
+  { count: 8, sum: { clsTotal: 8 }, quantiles: { cumulativeLayoutShiftP75: 0.02 },
     dimensions: { cumulativeLayoutShiftPath: '/', cumulativeLayoutShiftElement: 'img.hero' } } ] };
 
 // Set true for exactly one render (check 18) to simulate the live referrer fetch failing —
@@ -375,7 +380,7 @@ function limited(batch, s) {
 function dispatchGql(q) {
   var s = String(q).replace(/\s+/g, ' ');
   function has(x) { return s.indexOf(x) !== -1; }
-  if (has('sum { lcpTotal')) return { rumWebVitalsEventsAdaptiveGroups: [{ count: 60, sum: { lcpTotal: SITE_VITALS_N, inpTotal: SITE_VITALS_N, clsTotal: SITE_VITALS_N },
+  if (has('sum { lcpTotal inpTotal')) return { rumWebVitalsEventsAdaptiveGroups: [{ count: 60, sum: { lcpTotal: SITE_VITALS_N, inpTotal: SITE_VITALS_N, clsTotal: SITE_VITALS_N },
     quantiles: { largestContentfulPaintP75: 1500000, interactionToNextPaintP75: 220000, cumulativeLayoutShiftP75: 0.02 } }] };
   if (has('rumWebVitalsEventsAdaptiveGroups')) {
     if (has('largestContentfulPaintP75')) return VITALS_LCP;
@@ -463,12 +468,42 @@ var INJECTIONS = {
   'today-bots-included': ['analytics.js', 'opts || { excludeBots: true }', 'opts || { excludeBots: false }'],
   'breakdown-today-dropped': ['analytics.js', 'draw(merge(a.v, b.v, keyOf))', 'draw(merge(a.v, null, keyOf))'],
   'batch-rounding-taints': ['analytics.js', 'if (r.si > 1) cur.coarse = true;', 'cur.coarse = true;'],
-  'rounded-step-hardcoded': ['analytics.js', '(r.si > 1 ? r.si : 10)', '10'],
+  'rounded-step-hardcoded': ['analytics.js', '(r.si > 1 ? Math.round(r.si * 10) / 10 : 10)', '10'],
   'missing-is-zero': ['analytics.js', 'v: r.missing ? [null, null] :', 'v: false ? [null, null] :'],
   'missing-table-zero': ['analytics.js', "pageloads: r.missing ? '–' : r.pageloads", 'pageloads: r.pageloads'],
   'short-total-unsaid': ['analytics.js', "siteFail || !gone.length ? ''", "true ? ''"],
   'compare-with-today': ['analytics.js', 'rows.filter((r) => !r.partial);', 'rows;'],
   'refusal-hidden': ['analytics.js', 'if (!d.ok) return', 'if (false) return'],
+  'reason-in-a-hover': ['analytics.js', "return 'Not compared: ' + esc(d.short);", "return '<span title=\"Not compared: ' + esc(d.short) + '\">No earlier period</span>';"],
+  'reason-swapped': ['stats.js', "nDays(pCoarse.length, 'earlier')", "nDays(pCoarse.length, 'later')"],
+  'browser-in-devices': ['analytics.js', "dim('device', 'deviceType'", "dim('browser', 'deviceType'"],
+  'device-in-browsers': ['analytics.js', "simple('Browsers', browser,", "simple('Browsers', device,"],
+  'browser-in-systems': ['analytics.js', "simple('Operating systems', os,", "simple('Operating systems', browser,"],
+  'bot-human-swapped': ['analytics.js', "Number(r.key) === 1 ? 'Bot' : 'Human'", "Number(r.key) === 1 ? 'Human' : 'Bot'"],
+  'labels-crowded': ['charts.js', 'Math.floor(pw / 52)', 'Math.floor(pw / 40)'],
+  'last-label-shifted': ['charts.js', "text-anchor=\"middle\" class=\"dl\">'", "text-anchor=\"' + (i === days.length - 1 ? 'end' : 'middle') + '\" class=\"dl\">'"],
+  'days-14-refused': ['range.js', 'const days = n >= 1 ? n : 30;', 'const days = [7, 30, 90].indexOf(n) >= 0 ? n : 30;'],
+  'to-always-sent': ['range.js', 'if(t.value===t.max)t.disabled=true', ''],
+  'to-never-sent': ['range.js', 'if(t.value===t.max)t.disabled=true', 't.disabled=true'],
+  'key-always': ['charts.js', "(days.some((d) => d.rel && d.rel.length) ? '<span", "(true ? '<span"],
+  'lone-point-lost': ['charts.js', 'const alone = !open &&', 'const alone = false &&'],
+  'rounded-unmarked': ['charts.js', 'if (d.rough) s +=', 'if (false) s +='],
+  'rounded-unread': ['charts.js', "(d.rough ? ' (rounded, '", "(false ? ' (rounded, '"],
+  'before-store-drawn': ['analytics.js', "w.key === '' && w.to < store0", 'false'],
+  'start-not-moved': ['analytics.js', "if (store0 && w.key === '' && w.from < store0) w.from = store0;", ''],
+  'start-move-unsaid': ['analytics.js', "(asked < from ? '<p", "(false ? '<p"],
+  'days-400-is-30': ['range.js', "if (raw === 'all' || n > KEPT_DAYS) return", "if (raw === 'all') return"],
+  'days-400-store-unread': ['range.js', "return d === 'all' || Number(d) > KEPT_DAYS;", "return d === 'all';"],
+  'busiest-as-slowest': ['health.js', '.sort((a, b) => b.p75 - a.p75 || b.samples - a.samples)', ''],
+  'ten-read': ['health.js', "'count_DESC', READ,", "'count_DESC', 10,"],
+  'small-sample-ranked': ['health.js', 'MIN_LOADS = 10;', 'MIN_LOADS = 1;'],
+  'empty-answer-as-none': ['health.js', 'speed.v && speed.v[l.key].n ?', 'false ?'],
+  'rounded-as-measured': ['health.js', 'x.samples / x.si >= MIN_LOADS', 'x.samples >= MIN_LOADS'],
+  'no-value-listed': ['health.js', 'r.p75 >= 0 && r.samples > 0', 'true'],
+  'blank-page-unnamed': ['names.js', "if (!p) return { name: 'Page not reported', small: '' };", ''],
+  'pages-by-address': ['names.js', 'return hit ? { name: PAGES[hit], small: p }', 'return false ? {}'],
+  'spelled-raw': ['names.js', 'own(SPELLED, k) ? SPELLED[k]', 'false ? 0'],
+  'bots-unfolded': ['analytics.js', "fold('Bots, and how the page was opened', '", "('Bots, and how the page was opened' + '"],
   'default-7': ['range.js', "q('days') || '30'", "q('days') || '7'"],
   'all-past-floor': ['analytics.js', 'early.v.first < floor ? floor : early.v.first', 'early.v.first'],
   'internal-visits-shown': ['analytics.js', "visits: r.kind === 'internal' ? '–' : r.visits", 'visits: r.visits'],
@@ -544,7 +579,7 @@ async function threwAsync(fn) {
   var ROOT = path.join(__dirname, '..');
   var A = await loadEsm(ROOT, 'analytics.js', { 'cfapi.js': fakeCfapi() });
   var H = await loadEsm(ROOT, 'health.js', { 'cfapi.js': fakeCfapi() });
-  var R = await loadEsm(ROOT, 'render.js', {});
+  var R = await loadEsm(ROOT, 'render.js', {}), C = await loadEsm(ROOT, 'charts.js', {});
   var db = seed();
 
   /* "TODAY" IS PINNED so the fixture above is a known shape rather than a moving target.
@@ -619,6 +654,15 @@ async function threwAsync(fn) {
     var po = await renderPageOn(oldDb, '&days=all');
     ck('All stops at the retention floor instead of failing', /class="kpis"/.test(po) && !/could not be read/.test(text(po)) && /Sep 19, 2024 to Sep 18/.test(text(po)), (/.{60}could not be read.{120}/.exec(text(po)) || [])[0]);
 
+    ck('days=14 still opens 14 days', /Sep 5 to Sep 18, today included/.test(text(await renderPage('&days=14'))));
+    var p400 = await renderPageOn(oldDb, '&days=400');
+    ck('days=400 opens as All, from the first recorded day', /Sep 19, 2024 to Sep 18/.test(text(p400)) && /aria-current="true" href="[^"]*days=all"/.test(p400));
+    var onsub = (/onsubmit="([^"]*)"/.exec(p2) || ['', ''])[1], sent = function (v) { var t = { value: v, max: '2026-09-18', disabled: false }; new Function(onsub).call({ elements: { to: t } }); return !t.disabled; };
+    ck('the Dates form leaves out an end date of today, so a saved link moves on; an earlier one is sent', /name="to" value="2026-09-18" max="2026-09-18"/.test(p2) && sent('2026-09-18') === false && sent('2026-09-10') === true);
+    var pn = await renderPage('&from=2026-01-01&to=2026-02-01'), pq = SEEN.length, ps = await renderPage('&from=2026-08-01&to=2026-09-07');
+    ck('a range wholly before the first recorded day has nothing to show, and says from when', /There is nothing to show for these dates\. The site’s own count begins Aug 25/.test(text(pn)) && !/class="kpis"|class="tc/.test(pn) && pq === 0);
+    ck('a start before it moves to it, and says so', /You picked Aug 1\. The site’s own count begins Aug 25, so this page starts there/.test(text(ps)) && /Aug 25 to Sep 7/.test(text(ps)) && row(dayRows(ps), 'Aug 24') === '');
+
     head('3. a day without data is not a zero');
     var p3 = await renderPage('&from=2026-08-25&to=2026-08-31');
     var d3 = dayRows(p3);
@@ -632,13 +676,27 @@ async function threwAsync(fn) {
     var pm = await renderPageOn(msi, '&from=2026-08-21&to=2026-08-21');
     ck('a measured step of 25 is printed everywhere, 10 nowhere', !/±10/.test(pm) && (pm.match(/±25/g) || []).length >= 9, (pm.match(/±25/g) || []).length + ' times');
 
+    var c3 = boxOf(p3, 'Visits over time'), reads3 = JSON.parse(c3.split('data-reads="')[1].split('"')[0].replace(/&quot;/g, '"'));
+    ck('the rounded day is marked on the chart, in the key and in the reading line', (c3.match(/class="rough"/g) || []).length === 4 && /rounded day/.test(c3) && /Aug 28 \(rounded, ±10\): Visits 10/.test(reads3[3]) && !/rounded/.test(reads3[2]) && !/rounded day/.test(boxOf(p1, 'Visits over time')), reads3[3]);
+
     head('4. the change from the period before');
     ck('closed days only: down 41.7% over 6 days, today left out', /▼ down 41.7% from the 6 days before/.test(text(p2)), (/. (up|down) [\d.]+%[^.]{0,30}/.exec(text(p2)) || [])[0]);
-    ck('a period before the store began is refused, with no percentage', /No earlier period/.test(p3) && !/(up|down) [\d.]+%/.test(text(p3)));
+    ck('a period before the store began is refused, with no percentage', /Not compared: the days before go back past the first recorded day/.test(text(p3)) && !/(up|down) [\d.]+%/.test(text(p3)));
+    var why = async function (d, qs) { return (/Not compared: ([^▲▼]*?) (Page views|Returning)/.exec(text(await renderPageOn(d, qs))) || [])[1]; }, dld = seedDeepLinkByDay(12);
+    var reasons = [await why(db, '&from=2026-08-29&to=2026-08-29'), await why(dld, '&from=2026-09-05&to=2026-09-06'), await why(dld, '&from=2026-09-03&to=2026-09-04')];
+    ck('the reason is printed under the number: a rounded day before, a missing day before, a missing day in the range', reasons.join('|') === '1 earlier day is rounded|1 earlier day has no data|1 day in this range has no data', reasons.join('|'));
     var pt = await renderPage('&from=2026-09-18&to=2026-09-18');
     ck('today alone is not compared', /Today only: nothing to compare yet/.test(pt));
 
     head('5. where they come from');
+    var one = makeDb(), hit5 = function (p, b, n, v) { one._ins('traffic_daily', { day: '2026-09-05', country: 'US', referrer_host: '', referrer_kind: 'direct', path: p, device: 'mobile', browser: b, os: 'MacOSX', nav_type: 'reload', bot: 0, pageloads: n, visits: v, sample_interval: 1 }); };
+    hit5('/ui/shell', 'MobileSafari', 9, 4); hit5('/new-page', 'NewBrowserMobile', 2, 1); ran(one, '2026-09-05', 2, 1);
+    var p5 = await renderPageOn(one, '&from=2026-09-05&to=2026-09-05'), of5 = function (t) { return rowsOf(boxOf(p5, t)).map(function (r) { return r.slice(0, 3).join('|'); }).join(' '); };
+    ck('devices, browsers and systems are each filled from their own column, in ordinary spelling', of5('Devices') === 'Phone|11|5' && of5('Browsers') === 'Safari on an iPhone or iPad|9|4 New Browser Mobile|2|1' && of5('Operating systems') === 'macOS|11|5' && of5('How the page was opened') === 'Reloaded|11|5',
+      [of5('Devices'), of5('Browsers'), of5('Operating systems'), of5('How the page was opened')].join(' / '));
+    ck('a page has a plain name with its address small beside it; an unknown one keeps its address', of5('Pages') === 'Simulator /ui/shell|9|4 /new-page|2|1' && /<span>Simulator <small>\/ui\/shell<\/small><\/span>/.test(p5), of5('Pages'));
+    ck('human and bot traffic are not swapped', rowsOf(boxOf(p3, 'Bots')).map(function (r) { return r.slice(0, 3).join('|'); }).sort().join(' ') === 'Bot|500|400 Human|50|26', rowsOf(boxOf(p3, 'Bots')).join(' '));
+    ck('bots and how the page was opened fold away together, last on the page', /<details class="fold"><summary>Bots, and how the page was opened<\/summary><div class="vg"><div class="box"><h2>Bots<\/h2>[\s\S]*<h2>How the page was opened<\/h2>/.test(p5) && p5.indexOf('<h2>Bots</h2>') > p5.indexOf('<h2>Every row</h2>'));
     ck('an outside referrer keeps its own row and a stored inside one never becomes a referrer', !/preview\.example/.test(boxOf(p1, 'Referrers').split('Moving around inside')[0]) && /preview\.example/.test(boxOf(p1, 'Referrers').split('Moving around inside')[1] || ''));
     var cross = rowsOf(boxOf(p1, 'Every row'));
     ck('an inside row shows no visit count: a visit belongs to the page that started it', cross.some(function (r) { return r.join('|') === 'Sep 3|Canada|preview.example.net|5|–|'; }), cross.filter(function (r) { return r[1] === 'Canada'; }).join());
@@ -670,6 +728,19 @@ async function threwAsync(fn) {
     ck('two versions on one day are one line that names both; one outside the range is not drawn', (prel.match(/class="rel"/g) || []).length === 2 && /Alpha 1\.7\.6, Alpha 1\.7\.7/.test(prel) && !/1\.6\.0/.test(prel));
     ck('only versions real users got are read, by their first event', SEEN_SQL.some(function (q) { return /min\(timestamp\) AS first_seen/.test(q) && /blob2 = 'public'/.test(q); }));
     RELEASE_ROWS = [];
+
+    ck('"new version" stands in the key only when one is in the range', /new version<\/span>/.test(boxOf(prel, 'Visits over time')) && !/new version<\/span>/.test(boxOf(p1, 'Visits over time')));
+    var mkDays = function (n, v) { var o = [], d = Date.UTC(2026, 11, 23) - (n - 1) * 864e5; for (var i = 0; i < n; i++) o.push({ day: new Date(d + i * 864e5).toISOString().slice(0, 10), v: [v ? v(i) : i] }); return o; }, plain = { dayText: function (d) { return d; }, label: 'x' };
+    var tight = [Infinity, 0];
+    for (var nd = 2; nd <= 400; nd++) C.trend(mkDays(nd), ['A'], plain).split('<svg').slice(1).forEach(function (svg) {
+      var w = Number(/viewBox="0 0 (\d+)/.exec(svg)[1]), xs = (svg.match(/<text x="[\d.]+"[^>]*class="dl">/g) || []).map(function (t) { return Number(/x="([\d.]+)"/.exec(t)[1]) - (/anchor="end"/.test(t) ? 18 : 0); });
+      xs.sort(function (a, b) { return a - b; });
+      // The phone drawing is 360 units on about 338 px.
+      for (var i = 1; i < xs.length; i++) { var g = (xs[i] - xs[i - 1]) * (w === 360 ? 338 / 360 : 1); if (g < tight[0]) tight = [g, nd]; }
+    });
+    ck('2 to 400 days: no two date labels closer than 44 px, on the phone or the desktop drawing', tight[0] >= 44 && tight[0] < 60, tight[0].toFixed(1) + ' px at ' + tight[1] + ' days');
+    var lone = C.trend(mkDays(40, function (i) { return i === 19 || i === 21 ? null : 5; }), ['A'], plain);
+    ck('a single day between two gaps keeps its point', (lone.match(/<circle/g) || []).length === 2, (lone.match(/<circle/g) || []).length + ' points in two drawings');
 
     head('8. today’s hours are never cut short');
     HOURLY_WIDE = { rumPageloadEventsAdaptiveGroups: [] };
@@ -812,7 +883,12 @@ async function threwAsync(fn) {
     ck('speed by Google’s limits: 1.5 s good, 220 ms fair, 0.02 good', /1\.5 seconds ✓ good.*220 ms △ fair.*0\.02 ✓ good/.test(text(h1)), (/1\.5 sec.{0,200}/.exec(text(h1)) || [])[0]);
     ck('the limits themselves: at the first good, past it fair, past the second poor', H.verdict('lcp', 2500) === 'good' && H.verdict('lcp', 2501) === 'fair' && H.verdict('lcp', 4001) === 'poor' && H.verdict('inp', 201) === 'fair' && H.verdict('inp', 501) === 'poor' && H.verdict('cls', 0.1) === 'good' && H.verdict('cls', 0.2501) === 'poor' && H.verdict('cls', null) === null);
     ck('the by-page tables are kept, folded', /<details class="fold"><summary>Slowest to react to a click<\/summary>[\s\S]*button\.scram/.test(h1));
+    var slowRows = rowsOf((/<summary>Slowest to show the main content<\/summary>([\s\S]*?)<summary>Slowest to react/.exec(h1) || ['', ''])[1]).map(function (r) { return r.join('|'); });
+    ck('slowest first by the 75th percentile, not busiest first; 3 loads are kept apart, and so are 2 that Cloudflare rounded to 20; a page with no value is not listed', slowRows.join(' ') === 'Lab /lab/|3900|25 Home page /|1500|40 Page not reported|700|12 About /about|9900|3 Legal terms /legal|8800|20', slowRows.join(' '));
+    ck('...from the 500 busiest, with the small samples behind their own fold', SEEN.filter(function (q) { return /rumWebVitals[^(]*\(limit: 500/.test(q); }).length === 3 && /<summary>2 with fewer than 10 measurements, too few to trust/.test(h1));
     ck('speed is read over the last 7 days', SEEN.filter(function (q) { return /WebVitals/.test(q); }).length === 4 && SEEN.every(function (q) { return q.indexOf('2026-09-1') > 0; }));
+    var lcpWas = VITALS_LCP; VITALS_LCP = { rumWebVitalsEventsAdaptiveGroups: [] }; var hE = text(await renderHealth(db)); VITALS_LCP = lcpWas;
+    ck('no rows by page while the site has loads is a missing answer, not "no measurements"', /Slowest to show the main content Cloudflare sent no pages this time/.test(hE));
     SITE_VITALS_N = 0; var h0 = await renderHealth(db); SITE_VITALS_N = 40;
     ck('no measurements is said, never a perfect 0', (text(h0).match(/no measurements in 7 days/g) || []).length === 3);
     SIM_HOURS = [{ h: '2026-09-16 13:00:00', b: '2026-09-16 15:00:00' }]; THROTTLE_FAIL = true;

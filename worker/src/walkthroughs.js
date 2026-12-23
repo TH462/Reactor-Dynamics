@@ -6,8 +6,9 @@
  * PUBLIC VERSIONS ONLY, no bots. The unit is a visit. `walkthrough_step` is sent when a step is
  * checked off, 0-based on the wire and printed from 1; its double1 is the wall time on that step.
  *
- * THE COMPARISON IS NEWEST AGAINST THE LAST VERSION THAT HAS ENOUGH STARTS, per walkthrough.
- * STEPS ARE COMPARED ONLY WHEN BOTH VERSIONS HAVE THE SAME NUMBER OF STEPS: the wire carries a
+ * THE COMPARISON IS NEWEST AGAINST ALL EARLIER VERSIONS IN THE RANGE TOGETHER, per walkthrough, by exact tests that share
+ * one bar across everything the page compares (odds.js), so that a page with nothing wrong rarely shows a warning.
+ * STEPS ARE COMPARED ONLY WITH VERSIONS OF THE SAME NUMBER OF STEPS: the wire carries a
  * position, not an identity, so after a step is added or removed "step 5" is another step. */
 import { esc, html, PAGE_HEAD, nav, dur, etDay } from './render.js';
 import { sql, DATASET } from './cfapi.js';
@@ -19,14 +20,20 @@ import { GUIDED_STARTS } from './usage.js';
 import { readRange, rangeBar, shortDate, attempt } from './range.js';
 import { WALKTHROUGH_STEPS } from './walkthrough_steps.js';
 import { rankBars, fold, CHART_CSS } from './charts.js';
+import { fisherLower, fisherBest, rankUpper, worst } from './odds.js';
 
-export const MIN_STARTS = 8;       // fewer starts than this in either version: no judgement
-export const MIN_DROP = 0.15;      // a finish rate has to fall by this much, and past chance (Z)
+export const MIN_STARTS = 8;       // fewer starts than this, in the newest version or in all earlier ones: no judgement
+/* The chance of a false warning anywhere on a page with nothing wrong: at most 6 % from finishing, which matters
+ * more, and 3.5 % from step times. The exact tests come out lower:
+ * MEASURED by test/run_dashboard_odds.js. */
+export const ALPHA_FINISH = 0.06, ALPHA_STEP = 0.035;
+const MIN_AT_STEP = 3;             // a step time needs this many visits in the newest version, MIN_STARTS in the others
+export const MIN_DROP = 0.15;      // past chance is not enough: a finish rate also has to fall by this much
 export const MIN_SLOWER = 2;       // a step has to take this many times as long, and MIN_SLOWER_S more
 export const MIN_SLOWER_S = 60;
-const Z = 1.64;
 const FEW = 5;                     // fewer starts than this: the step list is folded
 const num = (v) => Number(v) || 0;
+const STEP_CAP = 50000;
 const short = (r) => String(r).replace(/^Alpha /, '');
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const SCENARIO = 'scenario:', LESSON = 'lesson:';      // the map holds all three kinds; a walkthrough's key is its bare id
@@ -38,12 +45,6 @@ export function nameOf(k) {
 const isPart = (k) => k.startsWith(SCENARIO) || k.startsWith(LESSON);
 const stepText = (id, i) => ((own(WALKTHROUGH_STEPS, id) ? WALKTHROUGH_STEPS[id] : [])[i] || '');
 
-
-// How sure a fall from a/n to b/m is: the two-proportion z.
-export function fallZ(a, n, b, m) {
-  const p = (a + b) / (n + m), se = Math.sqrt(p * (1 - p) * (1 / n + 1 / m));
-  return se > 0 ? (a / n - b / m) / se : 0;
-}
 
 /* How many visits got past each step: the most seen at this step or ANY LATER ONE. A row can be lost
  * to sampling, and a step can be passed without its own check-off, so the raw count dips and comes
@@ -61,27 +62,51 @@ export function biggestLoss(o) {
   return worst;
 }
 
-/* runs: Map id -> Map release -> { started, finished, steps, at: Map step -> { n, med } }
- * order: releases, newest first. -> { worse: [...], few: [ids], same: [ids], alone: [ids] } */
+// The value in the middle; of two, the lower one.
+const middle = (list) => { const a = list.slice().sort((x, y) => x - y); return a.length ? a[Math.floor((a.length - 1) / 2)] : 0; };
+
+/* Several versions of one walkthrough added together. */
+function pool(by, rels) {
+  const o = { started: 0, finished: 0, steps: 0, at: new Map(), rels };
+  const all = new Map();
+  rels.forEach((r) => {
+    const x = by.get(r);
+    o.started += x.started; o.finished += x.finished; o.steps = Math.max(o.steps, x.steps);
+    x.at.forEach((s, i) => all.set(i, (all.get(i) || []).concat(s.times)));
+  });
+  all.forEach((times, i) => o.at.set(i, { n: times.length, med: middle(times), times }));
+  return o;
+}
+
+/* runs: Map id -> Map release -> { started, finished, steps, at: Map step -> { n, med, times } }
+ * order: releases, newest first. -> { worse: [{ id, was, wasSteps, cur, found }], few: [ids], same: [ids], alone: [ids] } */
 export function compare(runs, order) {
-  const worse = [], few = [], same = [], alone = [];
+  const few = [], same = [], alone = [], seen = [], finish = [], slow = [];
   const newest = order[0];
   runs.forEach((by, id) => {
     const cur = by.get(newest);
-    if (!cur || cur.started < MIN_STARTS) { if (cur) few.push(id); return; }
-    const old = order.slice(1).find((r) => by.has(r) && by.get(r).started >= MIN_STARTS);
-    if (!old) { alone.push(id); return; }
-    const was = by.get(old), found = [];
-    const a = was.finished / was.started, b = cur.finished / cur.started;
-    if (a - b >= MIN_DROP && fallZ(was.finished, was.started, cur.finished, cur.started) >= Z) found.push({ kind: 'finish' });
-    if (was.steps === cur.steps) {
-      cur.at.forEach((s, i) => {
-        const w = was.at.get(i);
-        if (w && w.n >= MIN_STARTS && s.n >= MIN_STARTS && s.med >= MIN_SLOWER * w.med && s.med - w.med >= MIN_SLOWER_S) found.push({ kind: 'slow', step: i, was: w, now: s });
-      });
-    }
-    if (found.length) worse.push({ id, old, was, cur, found, moved: was.steps !== cur.steps }); else same.push(id);
+    if (!cur) return;
+    if (cur.started < MIN_STARTS) { few.push(id); return; }
+    const old = order.slice(1).filter((r) => by.has(r) && by.get(r).started), was = pool(by, old);
+    if (was.started < MIN_STARTS) { alone.push(id); return; }
+    const alike = old.filter((r) => by.get(r).steps === cur.steps), wasSteps = pool(by, alike);
+    const w = { id, was, wasSteps, cur, found: [], moved: !alike.length };
+    seen.push(w);
+    // The finish rate and the start count are read apart, and sampling can lose a start: never more finishes than starts.
+    const a = Math.min(was.finished, was.started), b = Math.min(cur.finished, cur.started);
+    finish.push({ w, kind: 'finish', p: fisherLower(a, was.started, b, cur.started), best: fisherBest(a, was.started, b, cur.started),
+      big: a / was.started - b / cur.started >= MIN_DROP });
+    cur.at.forEach((s, i) => {
+      const o = wasSteps.at.get(i);
+      if (!o || o.n < MIN_STARTS || s.n < MIN_AT_STEP) return;
+      slow.push({ w, kind: 'slow', step: i, was: o, now: s, ...rankUpper(o.times, s.times), big: s.med >= MIN_SLOWER * o.med && s.med - o.med >= MIN_SLOWER_S });
+    });
   });
+  const f = worst(finish, ALPHA_FINISH), t = worst(slow, ALPHA_STEP);
+  f.hit.concat(t.hit).filter((x) => x.big).forEach((x) => x.w.found.push(x));
+  const blind = new Set(f.blind.map((x) => x.w));
+  const worse = seen.filter((w) => w.found.length);
+  seen.filter((w) => !w.found.length).forEach((w) => (blind.has(w) ? few : same).push(w.id));
   return { worse, few, same, alone };
 }
 
@@ -92,9 +117,9 @@ export async function readRuns(t, where) {
       WHERE blob1 = 'walkthrough_start' AND ${pub} GROUP BY rel, id LIMIT 5000`),
     sql(t, `SELECT blob3 AS rel, blob5 AS id, count(DISTINCT blob4) AS n FROM ${DATASET}
       WHERE blob1 = 'walkthrough_end' AND blob5 LIKE '%:complete' AND ${pub} GROUP BY rel, id LIMIT 5000`),
-    sql(t, `SELECT blob3 AS rel, blob8 AS id, double9 AS step, count(DISTINCT blob4) AS n,
-        quantileExactWeighted(0.5)(double1, _sample_interval) AS med FROM ${DATASET}
-      WHERE blob1 = 'walkthrough_step' AND ${pub} GROUP BY rel, id, step LIMIT 10000`),
+    // One row per visit and step: the rank test needs every time, not only the middle one.
+    sql(t, `SELECT blob3 AS rel, blob8 AS id, double9 AS step, blob4 AS s, max(double1) AS sec FROM ${DATASET}
+      WHERE blob1 = 'walkthrough_step' AND ${pub} GROUP BY rel, id, step, s LIMIT ${STEP_CAP}`),
     sql(t, `SELECT blob1 AS ev, blob3 AS rel, blob5 AS id, count(DISTINCT blob4) AS n FROM ${DATASET}
       WHERE blob1 IN ('guided_start', 'guided_complete', 'mission_start', 'mission_complete') AND ${pub} GROUP BY ev, rel, id LIMIT 5000`),
   ]);
@@ -107,7 +132,13 @@ export async function readRuns(t, where) {
   };
   starts.forEach((r) => { const o = get(String(r.id), String(r.rel)); o.started = num(r.n); o.steps = num(r.steps); });
   ends.forEach((r) => { get(String(r.id).split(':')[0], String(r.rel)).finished = num(r.n); });
-  steps.forEach((r) => { get(String(r.id), String(r.rel)).at.set(num(r.step), { n: num(r.n), med: num(r.med) }); });
+  steps.forEach((r) => {
+    const at = get(String(r.id), String(r.rel)).at, i = num(r.step);
+    if (!at.has(i)) at.set(i, { n: 0, med: 0, times: [] });
+    at.get(i).times.push(num(r.sec));
+  });
+  runs.forEach((by) => by.forEach((o) => o.at.forEach((s) => { s.n = s.times.length; s.med = middle(s.times); })));
+  runs.capped = steps.length >= STEP_CAP;
   parts.forEach((r) => {
     const ev = String(r.ev), id = String(r.id || '');
     if (/^mission/.test(ev) && !/^opener_/.test(id)) return;       // the campaign's missions are not a lesson
@@ -116,13 +147,18 @@ export async function readRuns(t, where) {
   return runs;
 }
 
+// The versions compared with, in words.
+const before = (o) => (o.rels.length === 1 ? esc(short(o.rels[0]))
+  : 'the ' + o.rels.length + ' versions before (' + esc(short(o.rels[o.rels.length - 1])) + ' to ' + esc(short(o.rels[0])) + ')');
+// The same versions a second time.
+const again = (w) => (w.wasSteps.rels.length === w.was.rels.length ? 'before' : 'in ' + before(w.wasSteps));
 // Where the finishers went: a pointer with its counts, not a verdict, so it needs no sample size.
 function where(w) {
   const l = biggestLoss(w.cur);
   if (!l) return '';
-  const now = w.cur.at.get(l.i), was = w.moved ? null : w.was.at.get(l.i);
+  const now = w.cur.at.get(l.i), was = w.wasSteps.at.get(l.i);
   return ' The most stopped at step ' + (l.i + 1) + ' (' + l.lost + ' of the ' + l.of + ' who reached it).'
-    + (now ? ' Those who got past it needed ' + dur(now.med) + ' (' + now.n + ' visits)' + (was ? ', against ' + dur(was.med) + ' (' + was.n + ' visits) in ' + esc(short(w.old)) : '') + '.' : '')
+    + (now ? ' Those who got past it needed ' + dur(now.med) + ' (' + now.n + ' visits)' + (was ? ', against ' + dur(was.med) + ' (' + was.n + ' visits) ' + again(w) : '') + '.' : '')
     + (stepText(w.id, l.i) ? ' <span class="sub">“' + esc(stepText(w.id, l.i)) + '”</span>' : '');
 }
 const share = (o) => (o.started ? Math.round((100 * o.finished) / o.started) + ' % (' + o.finished + ' of ' + o.started + ')' : o.finished + ' finished');
@@ -131,33 +167,38 @@ const names = (ids) => ids.map(nameOf).join(', ');
 const itemsOf = (c, newest, brief) => {
   const v = esc(short(newest));
   const item = (w) => '<li><b>' + esc(nameOf(w.id)) + '</b>: ' + w.found.map((f) => (f.kind === 'finish'
-    ? 'fewer people finish it. ' + share(w.cur) + ' in ' + v + ', ' + share(w.was) + ' in ' + esc(short(w.old)) + '.' + (brief ? '' : where(w))
-    : 'step ' + (f.step + 1) + ' takes much longer. The middle visit needed ' + dur(f.now.med) + ' (' + f.now.n + ' visits), up from ' + dur(f.was.med)
-      + ' (' + f.was.n + ' visits) in ' + esc(short(w.old)) + '.' + (!brief && stepText(w.id, f.step) && !(w.found[0].kind === 'finish' && biggestLoss(w.cur).i === f.step) ? ' <span class="sub">“' + esc(stepText(w.id, f.step)) + '”</span>' : ''))).join(' ')
-    + (w.moved && !brief ? ' <span class="sub">Its number of steps changed between the two versions, so its steps are not compared.</span>' : '') + '</li>';
-  return c.worse.length ? '<ul>' + c.worse.map(item).join('') + '</ul>' : '';
+    ? 'Fewer people finish it. ' + share(w.cur) + ' in ' + v + ', ' + share(w.was) + ' in ' + before(w.was) + '.' + (brief ? '' : where(w))
+    : 'Step ' + (f.step + 1) + ' takes much longer. The middle visit needed ' + dur(f.now.med) + ' (' + f.now.n + ' visits), up from ' + dur(f.was.med)
+      + ' (' + f.was.n + ' visits) ' + (w.found[0].kind === 'finish' ? again(w) : 'in ' + before(w.wasSteps)) + '.' + (!brief && stepText(w.id, f.step) && !(w.found[0].kind === 'finish' && biggestLoss(w.cur).i === f.step) ? ' <span class="sub">“' + esc(stepText(w.id, f.step)) + '”</span>' : ''))).join(' ')
+    + (w.moved && !brief ? ' <span class="sub">No earlier version has the same number of steps, so its steps are not compared.</span>' : '') + '</li>';
+  return c.worse.length ? '<ul>' + c.worse.map(item).join('') + '</ul><p class="sub">How sure this is: if nothing had really changed, fewer than 1 page in 10 would show any warning here.</p>' : '';
 };
-/* Newest first, by the first event each version sent. */
-export function versionOrder(runs, marks) {
-  const seen = new Set(), first = new Map(marks.map((r) => [String(r.release), String(r.first_seen)]));
+/* Newest first, by NUMBER: an old copy still open in a tab, or a late first event, must not become the newest version.
+ * With or without "Alpha " in front; a release candidate comes before its release. */
+const parts = (r) => { const m = /(\d+)\.(\d+)(?:\.(\d+))?(?:-rc(\d+))?/.exec(r); return m ? [m[1], m[2], m[3] || 0, m[4] == null ? Infinity : m[4]].map(Number) : [-1, 0, 0, 0]; };
+export function versionOrder(runs) {
+  const seen = new Set();
   runs.forEach((by) => by.forEach((_, r) => seen.add(r)));
-  return [...seen].sort((x, y) => (String(first.get(x) || '') < String(first.get(y) || '') ? 1 : -1));
+  return [...seen].sort((x, y) => {
+    const a = parts(x), b = parts(y), i = a.findIndex((v, k) => v !== b[k]);
+    return i >= 0 ? (a[i] < b[i] ? 1 : -1) : x < y ? 1 : -1;
+  });
 }
 /* For the Overview: only what got worse, or nothing. */
-export function worseNow(runs, marks) {
-  const order = versionOrder(runs, marks);
+export function worseNow(runs) {
+  const order = versionOrder(runs);
   return order.length ? { version: esc(short(order[0])), items: itemsOf(compare(runs, order), order[0], true) } : { items: '' };
 }
 
 function changedBox(c, newest) {
   const v = esc(short(newest));
   return '<div class="box' + (c.worse.length ? ' bad' : '') + '"><h2>What got worse in ' + v + '</h2>'
-    + (itemsOf(c, newest) || '<p>' + (c.same.length ? '✓ Nothing got clearly worse.' : 'Not enough visits yet to judge this version.') + '</p>')
-    + (c.few.length ? '<p class="sub">Fewer than ' + MIN_STARTS + ' starts in ' + v + ', so not judged: ' + esc(names(c.few)) + '.</p>' : '')
-    + (c.alone.length ? '<p class="sub">No earlier version with enough starts to compare: ' + esc(names(c.alone)) + '.</p>' : '')
-    + fold('What counts as worse', '<p class="sub">Each walkthrough, scenario and lesson is compared with the last version that at least ' + MIN_STARTS + ' visits started. '
-      + 'The share that finishes has to fall by ' + MIN_DROP * 100 + ' points or more, by more than chance explains. '
-      + 'A step has to take at least ' + MIN_SLOWER + ' times as long and ' + MIN_SLOWER_S + ' seconds more, with ' + MIN_STARTS + ' visits in both versions.</p>') + '</div>';
+    + (itemsOf(c, newest) || '<p>' + (c.same.length ? '✓ Nothing got clearly worse. A small change can still be hidden: only a large one stands out from chance.' : 'Not enough visits yet to judge this version.') + '</p>')
+    + (c.few.length ? '<p class="sub">Too few visits in ' + v + ' to judge how many finish: ' + esc(names(c.few)) + '.</p>' : '')
+    + (c.alone.length ? '<p class="sub">Too few visits in earlier versions to compare: ' + esc(names(c.alone)) + '.</p>' : '')
+    + fold('What counts as worse', '<p class="sub">Each walkthrough, scenario and lesson is compared with all earlier versions in the chosen days together, if both sides have at least ' + MIN_STARTS + ' starts. '
+      + 'The share that finishes has to fall by ' + MIN_DROP * 100 + ' points or more. A step has to take at least ' + MIN_SLOWER + ' times as long and ' + MIN_SLOWER_S + ' seconds more, with ' + MIN_AT_STEP + ' visits or more in ' + v + '. '
+      + 'Both also have to be too large for chance, and the more things the page compares, the larger that is. The tests are Fisher’s exact test for finishing and a rank test for step times.</p>') + '</div>';
 }
 
 function oneWalkthrough(id, by, order, rel, slow) {
@@ -188,8 +229,8 @@ const STYLE = `<style>
   .wt .bad { border-left:3px solid #fbb315; } .wt ul { margin:6px 0; padding-left:18px; } .wt ul li { margin:6px 0; }
   .wg { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr)); gap:10px; margin-top:10px; align-items:start; }
   .fun { list-style:none; margin:0; padding:0; }
-  .fun summary { display:grid; grid-template-columns:24px 1fr 34px 34px 74px; gap:8px; align-items:center; padding:5px 0; cursor:pointer; font-variant-numeric:tabular-nums; }
-  .fun summary::-webkit-details-marker { display:none; } .fun summary span { text-align:right; }
+  .fun summary { display:grid; grid-template-columns:24px 1fr 34px 34px 88px; gap:8px; align-items:center; padding:5px 0; cursor:pointer; font-variant-numeric:tabular-nums; }
+  .fun summary::-webkit-details-marker { display:none; } .fun summary span { text-align:right; white-space:nowrap; }
   .fun i { height:12px; background:#1d3350; border-radius:0 4px 4px 0; } .fun u { display:block; height:12px; background:#3987e5; border-radius:0 4px 4px 0; }
   .fun .w summary { background:#2a2114; }
 </style>`;
@@ -204,12 +245,12 @@ export async function walkthroughsPage(env, url) {
   const bots = (await attempt(() => botFilter(t, since)));
   const b = bots.v || { where: '', err: bots.err };
   const [runsR, relR] = await Promise.all([attempt(() => readRuns(t, since + SIM_ROWS + b.where)), attempt(() => fetchReleaseMarkers(t))]);
-  if (runsR.err || relR.err) return fail(runsR.err || relR.err);
-  const runs = runsR.v, order = versionOrder(runs, relR.v);
-  const first = new Map(relR.v.map((r) => [String(r.release), String(r.first_seen)]));
+  if (runsR.err) return fail(runsR.err);
+  const runs = runsR.v, order = versionOrder(runs);
+  const first = new Map((relR.v || []).map((r) => [String(r.release), String(r.first_seen)]));
   const bar = rangeBar('walkthroughs', range, today, { v: url.searchParams.get('v') });
   if (!order.length) return html(top + bar + '<p>Nobody started a walkthrough in ' + esc(range.label) + '.</p></div></body></html>');
-  const asked = 'Alpha ' + (url.searchParams.get('v') || ''), rel = order.indexOf(asked) >= 0 ? asked : order[0];
+  const rel = order.find((r) => short(r) === short(url.searchParams.get('v') || '')) || order[0];
   const c = compare(runs, order);
   const slow = (id) => new Set(rel !== order[0] ? [] : c.worse.filter((w) => w.id === id).flatMap((w) => w.found.filter((f) => f.kind === 'slow').map((f) => f.step)));
   const list = [...runs.keys()].filter((id) => [...runs.get(id).values()].some((o) => o.started));
@@ -220,7 +261,9 @@ export async function walkthroughsPage(env, url) {
   return html(top + bar + botNote(b, esc) + changedBox(c, order[0])
     + '<p>Steps shown for version: ' + order.map((r) => '<a class="pbtn' + (r === rel ? ' on' : '') + '" href="?view=walkthroughs' + range.qs + '&amp;v='
       + encodeURIComponent(short(r)) + '">' + esc(short(r)) + '</a>').join(' ') + '</p>'
-    + '<p class="sub">Tap a step to read it. The wording is from the newest version. Newest version first seen ' + esc(shortDate(etDay(first.get(order[0]) || ''), today) || 'unknown') + '.</p>'
+    + '<p class="sub">Tap a step to read it. The wording is from the newest version.' + (first.has(order[0]) ? ' ' + esc(short(order[0])) + ' was first seen ' + esc(shortDate(etDay(first.get(order[0])), today)) + '.' : '') + '</p>'
+    + (relR.err ? '<p class="warn">When ' + esc(short(order[0])) + ' came out could not be read. <span class="mono">' + esc(relR.err) + '</span></p>' : '')
+    + (runs.capped ? '<p class="warn">Too many rows to read; the step counts and times are short.</p>' : '')
     + draw(live)
     + [['Scenarios', SCENARIO], ['Lessons', LESSON]].map(([h, k]) => (kind(k).length ? '<h1>' + h + '</h1>' + draw(kind(k)) : '')).join('') + (gone.length ? fold('Walkthroughs that were removed (' + gone.length + ')', draw(gone)) : '')
     + fold('How these are counted', '<p class="sub">These are visits, not people, and only real visitors on public versions. The data store drops a small share of the rows, '
