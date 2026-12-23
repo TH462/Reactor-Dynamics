@@ -29,7 +29,7 @@ var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-car
       btn.style.transition = btn.style.animation = 'none'; out.keys = {};
       ['', 'bd-fit-g', 'bd-fit-w', 'bd-fit-y', 'bd-fit-r', 'bd-actuated'].forEach(function (k) {
         btn.className = clean + ' ' + k; var c = getComputedStyle(btn);
-        out.keys[k || 'unselected'] = { ratio: +ratio(c.color, c.backgroundColor).toFixed(2), shape: [c.fontWeight, c.borderTopWidth, c.borderBottomWidth, c.borderBottomColor === c.borderTopColor].join('/') };
+        out.keys[k || 'unselected'] = { ratio: +ratio(c.color, c.backgroundColor).toFixed(2), edge: +ratio(c.borderTopColor, c.backgroundColor).toFixed(1), shape: [c.fontWeight, c.borderTopWidth, c.borderBottomWidth, c.borderBottomColor === c.borderTopColor].join('/') };
       });
       btn.className = own; btn.style.transition = btn.style.animation = '';
       function clashes() {
@@ -65,6 +65,7 @@ var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-car
     });
     Object.keys(r.keys).forEach(function (k) { ck(at + 'text on a ' + k + ' key is 4.5:1 or better', r.keys[k].ratio >= 4.5, r.keys[k].ratio + ':1'); });
     ck(at + 'every selected key is told from an unselected one by weight and edge, colour aside', ['g', 'w', 'y', 'r'].every(function (k) { return r.keys['bd-fit-' + k].shape !== r.keys.unselected.shape; }), r.keys.unselected.shape + ' against ' + r.keys['bd-fit-g'].shape);
+    ck(at + 'the white edge is quieter than it was (11.8:1 on its key) and still plain (5:1 or better)', r.keys['bd-fit-w'].edge >= 5 && r.keys['bd-fit-w'].edge <= 9, r.keys['bd-fit-w'].edge + ':1');
     ck(at + 'the range lines keep their authored size: boron 14 px bold, dump setpoint 14, spray 12', r.hints.imrpq29jo7t === '14px 600 rgb(159, 179, 196)' && /^14px/.test(r.hints.ims31tq7mgc) && /^12px/.test(r.hints.imro929i738), JSON.stringify(r.hints));
     ck(at + 'an alarm box leaves 2.5 px of air round containment pressure and cooldown rate', r.bx.ctmt && r.bx.rate && r.bx.ctmt.air.concat(r.bx.rate.air).every(function (x) { return x >= 2.5; }), r.bx.ctmt && r.bx.rate ? r.bx.ctmt.air.concat(r.bx.rate.air).join(' ') : 'no box');
     ck(at + '...and clears the PRESSURE caption, the card edge and the ECCS keys', r.bx.ctmt && r.bx.ctmt.l > r.lbl.r - 0.5 && r.bx.ctmt.r <= 1440 && r.bx.rate.r < 1155, r.bx.ctmt ? [r.lbl.r, r.bx.ctmt.l, r.bx.ctmt.r, r.bx.rate.r].map(function (x) { return x.toFixed(1); }).join(' ') : '');

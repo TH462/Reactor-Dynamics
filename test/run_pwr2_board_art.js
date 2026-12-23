@@ -255,18 +255,32 @@ function suite(ck) {
     var up = -parseFloat(part(a, 'adv-plug')[0].attrs.transform.split(' ')[1]), ds = part(a, 'adv-disc')[0].attrs, sp = part(a, 'adv-spring')[0].attrs.d.match(/,[\d.]+/g).map(function (q) { return +q.slice(1); });
     var on = shown(part(a, 'adv-plume')[0]), cl = part(a, 'adv-cloud').map(function (n) { return n.attrs; });
     var span = function (lo, hi) { return on ? Math.max.apply(null, cl.map(hi)) - Math.min.apply(null, cl.map(lo)) : 0; };
-    return { gap: +(+part(a, 'adv-inlet')[0].attrs.y - ds.y - ds.height + up).toFixed(2), spring: +(sp[sp.length - 1] - sp[0]).toFixed(1), tall: Math.round(span(function (q) { return +q.cy - q.ry; }, function (q) { return +q.cy; })), wide: Math.round(span(function (q) { return +q.cx - q.rx; }, function (q) { return +q.cx + +q.rx; })),
-      top: Math.min.apply(null, cl.map(function (q) { return q.cy - q.ry; })), right: Math.max.apply(null, cl.map(function (q) { return +q.cx + +q.rx; })),
+    return { gap: +(+part(a, 'adv-inlet')[0].attrs.y - ds.y - ds.height + up).toFixed(2), spring: +(sp[sp.length - 1] - sp[0]).toFixed(1), tall: Math.round(span(function (q) { return +q.cy - q.ry; }, function (q) { return +q.cy + +q.ry; })), wide: Math.round(span(function (q) { return +q.cx - q.rx; }, function (q) { return +q.cx + +q.rx; })),
+      top: Math.min.apply(null, cl.map(function (q) { return q.cy - q.ry; })), foot: Math.max.apply(null, cl.map(function (q) { return +q.cy + +q.ry; })), left: Math.min.apply(null, cl.map(function (q) { return q.cx - q.rx; })), lit: shown(part(a, 'relief-lit')[0]), right: Math.max.apply(null, cl.map(function (q) { return +q.cx + +q.rx; })),
       steam: [part(a, 'adv-inlet')[0], part(a, 'adv-outlet')[0]].map(function (n) { return n.attrs.fill === 'steam@272' ? 1 : 0; }).join(''), port: a.port('in').attrs['data-active'] };
   };
   var A0 = dump(0), A25 = dump(0.25), A100 = dump(1), aAll = JSON.stringify([A0, A25, A100]);
   ck('atmospheric dump: the disc is on its seat shut, a quarter of the way up at 25 %, right up at 100 %, and the spring closes with it',
     A0.gap === 0 && A25.gap === 2.5 && A100.gap === 10 && A0.spring > A25.spring && A25.spring > A100.spring && A100.spring > 6, aAll);
-  ck('atmospheric dump: no plume shut; at 100 % at least twice as tall and wide as at 25 %', A0.tall === 0 && A25.tall > 8 && A100.tall >= 2 * A25.tall && A100.wide >= 1.9 * A25.wide, aAll);
-  ck('atmospheric dump: the plume at 100 % stays under the gauge row and off the bonnet', A100.top >= 0 && A100.right < 45.8, aAll);
+  ck('atmospheric dump: no plume shut; at 100 % at least 1.7 times as tall and long as at 25 %', A0.tall === 0 && A25.tall > 8 && A100.tall >= 1.7 * A25.tall && A100.wide >= 1.7 * A25.wide, aAll);
+  var A3 = dump(0.03), jetAt = function () { return part(a, 'adv-jet')[0].attrs.d.match(/-?[\d.]+/g).map(Number); }, jl = jetAt();
+  ck('atmospheric dump: the plume leaves to the LEFT of the vent, 12 px long or more from the first opening', A3.wide >= 30 && jl[2] < jl[0] - 30 && A100.right < 37 && A100.wide > 2 * A100.tall * 0.9, JSON.stringify([A3, jl]));
+  ck('atmospheric dump: the plume at 100 % stays under the gauge row, over the steam pipe and short of the STEAM tile', A100.top >= 10 && A100.foot <= 105 && 1071 + A100.left * 0.4 >= 957 + 76, aAll);
+  /* ONE SIGN ON EVERY RELIEF VALVE (owner, 2026-12-23): the body lights while it passes, and only then */
+  var litOf = function (cfg, up) { var c = build('PORV', cfg); return up.map(function (u) { c.update(Object.assign({ contents: 'steam', temp: 340, outContents: 'steam', outTemp: 110 }, u)); return shown(c.find(function (n) { return n.attrs['data-role'] === 'relief-lit'; })[0]) ? 1 : 0; }).join(''); }, UPS = [{ open: false }, { open: true, flowing: true }, { open: true, flowing: false }, { open: false }];
+  ck('relief valves: PORV, safety and atmospheric dump all light their bodies while they pass steam; the PORV behind a shut block valve does not', litOf({}, UPS) === '0100' && litOf({ control: false }, UPS) === '0100' && !A0.lit && A25.lit && A100.lit && A3.lit, litOf({}, UPS) + ' ' + litOf({ control: false }, UPS));
   ck('atmospheric dump: the inlet holds the line\'s steam throughout, the outlet only while it lifts', A0.steam === '10' && A25.steam === '11' && A0.port === '0' && A25.port === '1', aAll);
   a.update({ openFrac: 0.3, contents: 'steam', temp: 272 }); var pf = a.find(function (n) { return /^advPuff/.test(n.style.animation || ''); }), pa = pf.map(function (n) { return n.style.animation + n.style.animationDelay; }).join(), pr = pf.map(function (n) { return n.__animRate; });
   a.update({ openFrac: 0.6, contents: 'steam', temp: 272 }); ck('atmospheric dump: a new opening changes the puffs\' pace and does not restart them', pf.length === 5 && pf.map(function (n) { return n.style.animation + n.style.animationDelay; }).join() === pa && pf.every(function (n, i) { return n.__animRate > pr[i]; }), pa);
+
+  /* ---- a tee is one piece of pipe (owner, 2026-12-23): no flange, no wall across the mouth, the branch's colour into the main's ---- */
+  [['Tee', { teeOrient: 'down', psize: 'large', branchSize: 'small' }, 1], ['Tee', { teeOrient: 'left', psize: 'small', branchSize: 'small' }, 1], ['Cross', { psize: 'large', branchSize: 'small' }, 2]].forEach(function (q) {
+    var te0 = build(q[0], Object.assign({ real: true, legA: 'in', legB: 'out', legC: 'in' }, q[1])), kids = [], sw = function (n) { return parseFloat(n.attrs['stroke-width'] || n.attrs.strokeWidth); };
+    te0.legEls('a').bore.parentNode.children.forEach(function (n) { kids.push(n.attrs['data-role'] === 'tee-weld' ? 'w' : n.attrs['data-role'] === 'tee-mix' ? 'x' : n.tag !== 'polyline' ? '' : n.attrs['data-dash-cyc'] ? 'm' : n === te0.legEls(['a', 'b', 'c', 'd'].filter(function (i) { return te0.port(i) && te0.legEls(i).bore === n; })[0] || 'a').bore ? 'b' : 'w'); });
+    te0.joinPipe('a', { t: 0, w: 0, drawn: 1, len: 50, atEnd: true, side: 1, offset: 0 }); te0.paintLeg('a', { bore: '#112233', flow: '#000000', moving: true, speed: 1, rev: false, sys: '', still: 0.25, phase: 'water', temp: 290, v: 0 });
+    var mix = te0.find(function (n) { return n.tag === 'stop'; });
+    ck('tee: ' + q[0] + ' ' + (q[1].teeOrient || '') + ': no flange, every wall under every bore, and the main pipe\'s colour at the mouth', /^w+b+x+m+$/.test(kids.join('')) && !te0.find(function (n) { return n.tag === 'circle' && !n.attrs['data-port']; }).length && mix.length === 2 * q[2] && mix.every(function (n) { return n.attrs['stop-color'] === '#112233'; }), kids.join('') + ' ' + mix.length);
+  });
 
   /* ---- the two relief nozzles on the pressurizer, and the valve on the steam pipe, as the full board places them (owner, 2026-12-22) ---- */
   var doc = JSON.parse(JSON.stringify(window.RD_PWR_BOARD_DOC)); RD.PwrBoardDriver.docPatches(doc);
@@ -483,7 +497,7 @@ var suite0 = suite; suite = function (ck) { suite0(ck); suite.table = suite0.tab
 var STEAMY = { std_pipe: 1, board_h: 1, pump: 1, steam_generator: 1, reactor_vessel: 1, pressurizer: 1 };   // the files those checks read
 
 require(path.join(DIR, '..', '..', '..', '..', 'engines', 'pwr', 'pwr_config.js'));
-var FILES = {}; ['turbine_generator', 'cooling_tower', 'pump', 'valve', 'valve_horizontal', 'valve_vertical', 'porv', 'atmospheric_dump', 'condenser', 'steam_generator', 'reactor_vessel', 'pressurizer'].forEach(function (f) {
+var FILES = {}; ['turbine_generator', 'cooling_tower', 'pump', 'valve', 'valve_horizontal', 'valve_vertical', 'tee', 'cross', 'porv', 'atmospheric_dump', 'condenser', 'steam_generator', 'reactor_vessel', 'pressurizer'].forEach(function (f) {
   FILES[f] = fs.readFileSync(path.join(DIR, 'comp_' + f + '.js'), 'utf8').replace(/\r\n/g, '\n'); (0, eval)(FILES[f]); });
 
 /* where the pumps stand: the full board's document as its driver patches it, and the two smaller boards' own */
@@ -590,10 +604,15 @@ var MUTS = [
   ['the dump disc does not lift', 'atmospheric_dump', "up = LIFT * f", "up = 0"],
   ['the dump disc is open or shut only', 'atmospheric_dump', "up = LIFT * f", "up = f > 0.02 ? LIFT : 0"],
   ['the dump spring stands still', 'atmospheric_dump', "y1 = 42 - up", "y1 = 42"],
-  ['the dump plume has one size', 'atmospheric_dump', "var tall = 8 + 30 * f, wide = 6 + 16 * f;", "var tall = 38, wide = 22;"],
-  ['the dump vents while shut', 'atmospheric_dump', "plumeG.style.display = open ? '' : 'none'", "plumeG.style.display = ''"],
-  ['the dump plume runs into the gauge row', 'atmospheric_dump', "var tall = 8 + 30 * f", "var tall = 8 + 40 * f"],
-  ['the dump plume does not lean', 'atmospheric_dump', "[1, -13]]", "[1, 13]]"],
+  ['the dump plume has one size', 'atmospheric_dump', "var far = 34 + 60 * f, half = 9 + 17 * f,", "var far = 94, half = 26,"],
+  ['the dump plume points right', 'atmospheric_dump', "(VX - far * c.at)", "(VX + far * c.at)"],
+  ['the PORV lights on position, not discharge', 'porv', "litG.style.display = flowing", "litG.style.display = open"],
+  ['the dump valve never lights', 'atmospheric_dump', "plumeG.style.display = litG.style.display = ", "plumeG.style.display = "],
+  ['a tee has its flanges back', 'tee', "geom = walls.concat(bores, blends, marks);", "geom = walls.concat(bores, blends, marks); legs.forEach(function (L) { geom.push(K.flange({ x: L.p[0], y: L.p[1], angle: L.v[0] ? 0 : 90, d: L.bore })); });"],
+  ['a wall crosses the mouth of a tee', 'tee', "geom = walls.concat(bores, blends, marks);", "geom = bores.concat(walls, blends, marks);"],
+  ['the dump vents while shut', 'atmospheric_dump', "plumeG.style.display = litG.style.display = open ? '' : 'none'", "plumeG.style.display = litG.style.display = ''"],
+  ['the dump plume runs into the gauge row', 'atmospheric_dump', "half = 9 + 17 * f", "half = 9 + 60 * f"],
+  ['the dump plume runs over the STEAM tile', 'atmospheric_dump', "far = 34 + 60 * f", "far = 34 + 110 * f"],
   ['the dump puffs restart at every new opening', 'atmospheric_dump', "if (!p.__bdDur) {", "if (true) {"],
   ['the relief nozzle stands off its line', 'pwr_board_wiring', "PZR_RELIEF_DX = 30.5", "PZR_RELIEF_DX = 26"],
   ['the safety valve floats off its nozzle', 'pwr_board_wiring', "left: 849, top: 238, width: 18", "left: 849, top: 234, width: 18"],

@@ -36,8 +36,11 @@ var INJECTS = {
   relay:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'rebuildConns(); relayText(brEls);', to: 'rebuildConns();' },
   advtext: { file: W, from: "caption: 'ADV', left: 1148", to: "caption: 'ADV', left: 1134" },
   sfmark:  { file: W, from: 'SAFETY_MARK_T = 226', to: 'SAFETY_MARK_T = 238' },
-  advplume: { file: '/ui/diagram/board/components/comp_atmospheric_dump.js', from: 'var tall = 8 + 30 * f, wide = 6 + 16 * f;', to: 'f = 1; var tall = 38, wide = 22;' },
-  advwide: { file: '/ui/diagram/board/components/comp_atmospheric_dump.js', from: 'wide = 6 + 16 * f;', to: 'wide = 6 + 200 * f;' },
+  advplume: { file: '/ui/diagram/board/components/comp_atmospheric_dump.js', from: 'var far = 34 + 60 * f, half = 9 + 17 * f,', to: 'f = 1; var far = 94, half = 26,' },
+  rodcard:  { file: W, from: "card(530, 190, 255, 218, 'P')", to: "card(530, 190, 255, 225, 'P')" },
+  vkcover:  { file: W, from: 'left: 1148, top: 407', to: 'left: 1148, top: 396' },
+  vksize:   { file: '/ui/diagram/board/pwr_board.css', from: '{ letter-spacing: 0; padding: 0; font-weight: 600;', to: '{ padding: 0; font-weight: 600;' },
+  advwide: { file: '/ui/diagram/board/components/comp_atmospheric_dump.js', from: 'var far = 34 + 60 * f,', to: 'var far = 34 + 200 * f,' },
   plate:  { file: W, from: 'readingPlate: true', to: 'readingPlate: false' },
   cavpose: { file: '/ui/diagram/board/std_pipe.js', from: ' + 2 * Math.ceil(Math.max(0, -r.delay) / r.dur)', to: '' },
   valve:  { file: W, from: "caption: 'DUMP', left: 1252", to: "caption: 'DUMP', left: 1235" },
@@ -306,9 +309,24 @@ function gradeHotwell(at, h, full) {
       var adv = {};
       for (var av of [0, 25, 100]) { await open3(av); await page.waitForTimeout(500);
         var ab = await page.evaluate(function () { var r = document.querySelector('[data-item="imsgu6qi776"]').getBoundingClientRect(), k = r.width / 100, d = document.querySelector('[data-role="adv-disc"]').getBoundingClientRect();
-          return { disc: r.bottom - d.bottom, clip: { x: r.x - 10 * k, y: r.y, width: 54 * k, height: 44 * k } }; });
+          return { disc: r.bottom - d.bottom, clip: { x: r.x - 90 * k, y: r.y + 20 * k, width: 100 * k, height: 75 * k } };   /* left of the vent, over the steam pipe */ });
         adv[av] = [+ab.disc.toFixed(1), await page.evaluate(async function (b) { var i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 180) n++; return Math.round(1000 * n / (c.width * c.height)); }, (await page.screenshot({ clip: ab.clip })).toString('base64'))]; }
       ck(at + 'the atmospheric dump valve shows its opening at 0, 25 and 100 %: the disc climbs, the plume grows from nothing', adv[25][0] >= adv[0][0] + 0.6 && adv[100][0] >= adv[25][0] + 1.8 && adv[0][1] <= 5 && adv[25][1] >= adv[0][1] + 30 && adv[100][1] >= 2 * adv[25][1], JSON.stringify(adv));
+
+      /* the OPEN / CLOSE button beside each valve (owner, 2026-12-23): the button is blanked and its own place photographed, a px wider all
+       * round. Anything lit there is a pipe, a reading or a card under it. Its word keeps 3 px of room (CI's font is wider). */
+      await open3(0); var vk = [];
+      for (var vkid of ['bdVlvPorv', 'bdVlvBlock', 'bdVlvAccum', 'bdVlvAfw', 'bdVlvMsiv']) {
+        var vq = await page.evaluate(function (id) { var e = document.querySelector('[data-item="' + id + '"]'), b = e.querySelector('button'), r = b.getBoundingClientRect(), k = r.width / b.offsetWidth, room = [];
+          ['OPEN', 'CLOSE'].forEach(function (w) { var was = b.firstChild.nodeValue; b.firstChild.nodeValue = w; var g = document.createRange(); g.selectNodeContents(b); room.push(b.clientWidth - g.getBoundingClientRect().width / k); b.firstChild.nodeValue = was; });
+          e.style.opacity = 0; return { room: Math.min.apply(null, room), tab: b.tabIndex, tip: b.title, clip: { x: r.x - 1, y: r.y - 1, width: r.width + 2, height: r.height + 2 } }; }, vkid);
+        await page.waitForTimeout(80);
+        var vl = await page.evaluate(async function (a) { document.querySelector('[data-item="' + a.id + '"]').style.opacity = ''; var i = new Image(); i.src = 'data:image/png;base64,' + a.b; await i.decode(); var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; var x = c.getContext('2d'); x.drawImage(i, 0, 0); var d = x.getImageData(0, 0, c.width, c.height).data, n = 0; for (var k = 0; k < d.length; k += 4) if (d[k] + d[k + 1] + d[k + 2] > 120) n++; return n; }, { id: vkid, b: (await page.screenshot({ clip: vq.clip })).toString('base64') });
+        vk.push([vkid, vl, +vq.room.toFixed(1), vq.tab === 0 && /^(Open|Close) the /.test(vq.tip)]);
+      }
+      ck(at + 'the five valve buttons cover nothing, keep 3 px beside their word, and have a tab stop and a hover text', vk.every(function (q) { return q[1] === 0 && q[2] >= 3 && q[3]; }), JSON.stringify(vk));
+      var rg = await page.evaluate(function () { return Math.min.apply(null, [].map.call(document.querySelectorAll('[data-item="reactorVessel"] svg rect'), function (e) { return e.getBoundingClientRect().top; }).filter(function (y) { return y > 0; })) - document.querySelector('[data-item="ims175lciah"]').getBoundingClientRect().bottom; });
+      ck(at + 'the rod drives stand clear of the card above them, 3 px or more on the screen', rg >= 3, rg.toFixed(1) + ' px');
 
       /* the glow (owner, 2026-12-22: it must read as a glow, not as blue water): light between the bundles from 30 %, and out past
        * the vessel wall at full power, against zero power; none of it at the closure head or the bottom head */

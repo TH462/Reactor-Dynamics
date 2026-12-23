@@ -111,19 +111,17 @@
     // ---- discharge vent when the valve is lifted (steam vents right at the flange
     // face). Built once, shown/hidden by update(); animations only run while shown. ----
     var vent = [
-      h('polygon', { key: 'plume', points: '53,115 53,133 17,141 17,107', opacity: 0.12 })
+      h('polygon', { key: 'plume', points: '53,115 53,133 17,141 17,107', opacity: 0.3 })
     ];
     for (var i = 0; i < 5; i++) {
       vent.push(h('circle', { key: 'pv' + i, cx: 51, cy: 124, r: 3 + (i % 3), opacity: 0.78,
         style: { animation: 'porvVent ' + (0.9 + (i % 3) * 0.25).toFixed(2) + 's linear infinite', animationDelay: (i * 0.16).toFixed(2) + 's', transformBox: 'fill-box' } }));
     }
-    // `control: false` (the code safeties) draws at 18 px on the board, where the cyan stroke alone does not read: its
-    // plume is drawn 1.8x about the outlet, and a cyan wash lights the body and bonnet while open (critic H1, 2026-12-11).
+    // `control: false` (the code safeties) draws at 18 px on the board, so its plume is drawn 1.8x about the outlet.
+    // Both light their body and bonnet while they PASS (board_h.js reliefLit): the PORV isolated by its block valve does not.
     var small = cfg.control === false;
     var ventG = h('g', { key: 'vent', fill: VENT_STEAM, style: { display: 'none' }, transform: small ? 'translate(53 124) scale(1.8) translate(-53 -124)' : null }, vent);
-    var litG = small ? h('g', { key: 'lit', style: { display: 'none', pointerEvents: 'none' } }, [
-      h('rect', { key: 'lb', x: 58, y: 100, width: 54, height: 48, rx: 16, fill: CYAN, opacity: 0.55 }),
-      h('rect', { key: 'lo', x: 72, y: 40, width: 26, height: 52, rx: 6, fill: CYAN, opacity: 0.4 })]) : null;
+    var litG = RD.BoardH.reliefLit(h, [[58, 100, 54, 48, small ? 16 : 6], [72, 40, 26, 52, 6]]);
 
     // status glow behind body when open
     var glowC = h('circle', { key: 'oglow', cx: cx, cy: 124, r: 52, fill: gGlow.paint, opacity: 0.2, style: { display: 'none' } });
@@ -204,13 +202,13 @@
         appliedOpen = open;
         bodyRect.setAttribute('stroke', open ? CYAN : CUTHI);
         plugG.style.transform = open ? 'translateY(0px)' : 'translateY(12px)';
-        if (litG) litG.style.display = open ? '' : 'none';
       }
       // Plume + status glow + downstream pipe flow track the DISCHARGE — so an
       // isolated stuck-open PORV shows its disc lifted but vents nothing.
       if (flowing !== appliedFlow) {
         appliedFlow = flowing;
         ventG.style.display = flowing ? '' : 'none';
+        litG.style.display = flowing ? '' : 'none';
         chamber.setAttribute('fill', flowing ? outBore : EMPTY);
         glowC.style.display = (glowOn && flowing) ? '' : 'none';
         portIn.setAttribute('data-active', flowing ? '1' : '0');
