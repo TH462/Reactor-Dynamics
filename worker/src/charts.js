@@ -135,7 +135,7 @@ export const CHART_CSS = `<style>
   .rk div span:last-child { white-space:nowrap; font-variant-numeric:tabular-nums; text-align:right; }
   .rk i { display:block; height:8px; margin-top:3px; border-radius:0 4px 4px 0; background:#1d3350; }
   .rk i u { display:block; height:8px; border-radius:0 4px 4px 0; background:#3987e5; }
-  .two { display:flex; flex-wrap:wrap; gap:0 28px; } .two > details[open] { flex-basis:100%; }
+  .two { display:flex; flex-wrap:wrap; gap:0 28px; } .two > details { min-width:0; max-width:100%; } .two > details[open] { flex-basis:100%; }
   details.fold { margin:4px 0; } details.fold summary { cursor:pointer; color:#8fa2b3; padding:6px 0; }
   @media (max-width:720px) { .chart .read { min-height:3em; } svg.wide { display:none !important; } svg.slim { display:block !important; } }
 </style>`;

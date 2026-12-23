@@ -26,7 +26,8 @@ import { fisherLower, fisherBest, rankUpper, worst } from './odds.js';
 export const MIN_STARTS = 8;       // fewer starts than this, in the newest version or in all earlier ones: no judgement
 /* The chance of a false warning anywhere on a page with nothing wrong: at most 6 % from finishing, which matters
  * more, and 3.5 % from step times. The exact tests come out lower:
- * MEASURED by test/run_dashboard_odds.js. */
+ * MEASURED by test/run_dashboard_odds.js. 6 % was 5 % until 2026-12-23, raised after seeing that the live 30-day page
+ * missed Raise power at p = 0.0136: do not move it again to make a case fit. */
 export const ALPHA_FINISH = 0.06, ALPHA_STEP = 0.035;
 const MIN_AT_STEP = 3;             // a step time needs this many visits in the newest version, MIN_STARTS in the others
 export const MIN_DROP = 0.15;      // past chance is not enough: a finish rate also has to fall by this much

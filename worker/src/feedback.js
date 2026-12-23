@@ -154,7 +154,7 @@ export async function feedbackSection(apiToken, env, from, to, received) {
     : '<p>Bug reports received in this window: <b>' + bundles.n + '</b>' 
       + ' <span class="muted">— every report the server stored, from any build, including ones sent before this was tracked.</span></p>';
   const form = (opened || tried || quit
-    ? table(rows, [{ key: 'step', label: 'Simulator sessions that…', raw: true }, { key: 'n', label: 'Sessions', num: true },
+    ? table(rows, [{ key: 'step', label: 'Simulator visits that…', raw: true }, { key: 'n', label: 'Visits', num: true },
       { key: 'bar', label: 'Of those that opened it', raw: true }])
     : '<p class="muted">No one opened the feedback form in this window — or the window is from before the '
       + 'simulator started recording it (2026-12-15 onward, once that release is live); a zero there is no data.</p>')
@@ -165,7 +165,7 @@ export async function feedbackSection(apiToken, env, from, to, received) {
         { step: 'Pressed it (opened the form)', n: clicked, bar: pctBar((100 * clicked) / shown, Math.round((100 * clicked) / shown) + '%') }]
         .concat(Object.keys(NUDGE_GONE).map((k) => { const n = keyN('feedback_nudge', (x) => x === k);
           return { step: '&nbsp;&nbsp;&nbsp;' + esc(NUDGE_GONE[k]), n, bar: pctBar((100 * n) / shown, Math.round((100 * n) / shown) + '%') }; })),
-        [{ key: 'step', label: 'Simulator sessions that…', raw: true }, { key: 'n', label: 'Sessions', num: true },
+        [{ key: 'step', label: 'Simulator visits that…', raw: true }, { key: 'n', label: 'Visits', num: true },
           { key: 'bar', label: 'Of those that saw it', raw: true }])
       : '<p class="muted">No session was shown the note in this window, or the window is from before it shipped; a zero there is no data.</p>');
   const clear = '<h3>Was this clear?</h3>'
@@ -189,5 +189,5 @@ export async function feedbackSection(apiToken, env, from, to, received) {
   return clear + '<h3>The feedback form</h3>' + form + fold('The one-time note about the Feedback button', nudge) + fold('Step ratings, retired Dec 21', steps)
     + (byKey.length >= 2000 ? '<p class="muted">Truncated at 2000 rows: some rows above are missing or short.</p>' : '')
     + botNote(bots, esc)
-    + '<p class="muted">Counts sessions, not people; never what anyone wrote. Dev builds and bot sessions are left out.</p>';
+    + '<p class="muted">Counts visits, not people, and never what anyone wrote. Test copies and bots are left out.</p>';
 }

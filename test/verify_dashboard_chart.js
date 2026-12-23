@@ -8,6 +8,7 @@ var INJ = {
   'no-keys': ["if(d){e.preventDefault();go(at+d);}", ''],
   'runs-past-end': ['Math.min(n-1,i)', 'i'],
   'both-drawings': ['svg.slim { display:none !important; }', ''],
+  'table-too-wide': ['.two > details { min-width:0; max-width:100%; } ', ''],
   'cursor-hidden': ["k.setAttribute('visibility','visible');", ''],
 };
 var pass = 0, fail = 0;
@@ -36,6 +37,13 @@ function ck(name, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  
       ck(v[0] + ': the last day is the end', await read() === last && /so far today/.test(last));
       ck(v[0] + ': a line marks the day being read', await s.locator('.cur').getAttribute('visibility') === 'visible');
     }
+    /* An open day table scrolls inside its box: the page must not go sideways on a phone (review 2026-12-23, 216 px too wide). */
+    var wide = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+    await wide.setContent('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>table{display:block;overflow-x:auto;max-width:100%}th,td{white-space:nowrap;padding:6px 10px}</style><body style="margin:12px">'
+      + C.CHART_CSS + C.trend(days, ['Website visits', 'Page views', 'Opened the simulator', 'Played'], { dayText: function (d) { return 'Wednesday, ' + d; }, beside: C.fold('How these are counted', 'x') }));
+    await wide.evaluate(function () { document.querySelectorAll('details').forEach(function (d) { d.open = true; }); });
+    var over = await wide.evaluate(function () { return { page: document.documentElement.scrollWidth - 390, table: document.querySelector('table').scrollWidth }; });
+    ck('phone: an open day table wider than the screen does not widen the page', over.page <= 0 && over.table > 390, JSON.stringify(over));
   } finally { await b.close(); }
   console.log((fail ? 'FAIL' : 'PASS') + '  ' + pass + ' passed, ' + fail + ' failed, ' + (pass + fail) + ' checks');
   process.exit(fail ? 1 : 0);
