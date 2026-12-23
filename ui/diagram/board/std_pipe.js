@@ -9,15 +9,15 @@
  *
  * RENDERING MODEL — "stacked stroke":
  *   each run is 3 overlaid polylines on one centerline:
- *     casing  strokeWidth = d + 2*wall   (pipe walls)
+ *     casing  strokeWidth = d + 2*wall   (a <g>: steel, and the dark line round the water)
  *     bore    strokeWidth = d            (static fluid fill, color = fluid.bore)
- *     flow    strokeWidth = ~0.42*d      (dashed + animated, color = fluid.flow)
+ *     flow    the line the marks ride on (dress() draws them beside it: streaks, bubbles or wisps)
+ *     sheen   the light on the pipe, over the water and its marks
  *   -> scales with a single `d`; round joins handle elbows; identical everywhere.
  */
 (function () {
-  var WALL = '#3b4f5e';      // pipe wall / casing
-  var FLANGE = '#4a5f6e';    // flange bar face
-  var FLANGE_DK = '#243642'; // flange / wall outline
+  // the machines' own steel (comp_pump, comp_pressurizer, comp_condenser): cut metal, its lit edge, the dark line round it
+  var EDGE = '#0a1218', WALL = '#4a5e6c', WALL_HI = '#8ea4b3', FLANGE = '#5d7383', BOLT = '#a7b8c3';
 
   // Fluid presets — bore = static fill inside the pipe, flow = moving dashed line.
   // Temperature + phase encoded as color, per the plant's convention.
@@ -313,7 +313,7 @@
       var a = r.a, el = r.el;
       if (r.running) { try { a.pause(); } catch (e) { return; } }
       var held = el && el.style && el.style.animationPlayState === 'paused';
-      var adv = (frozen && el && frozen.contains(el)) || held || (still && a.animationName === 'flowmove') ? 0 : stepAdv(el, dt, r.dur, r.loop, paint);
+      var adv = (frozen && el && frozen.contains(el)) || held || (still && a.animationName === 'flowmove') || (still && a.animationName === 'flowstreak') ? 0 : stepAdv(el, dt, r.dur, r.loop, paint);
       if (r.inl) { r.t1 = r.t + adv; fresh.push(r); return; }
       if (adv) { try { a.currentTime = r.t + adv; } catch (e) {} }
     });
@@ -652,7 +652,7 @@
     for (var k in flowCyc) {
       var d = ms / 1000 / flowCyc[k];
       if (flowMode === 'paint' && d > PAINT_STEP_FRAC) d = PAINT_STEP_FRAC;   /* paint mode only: no dash steps more than a quarter period per paint (see PAINT_STEP_FRAC); clock mode and a tab resume keep real time */
-      flowPhase[k] = (flowPhase[k] + d) % 4;   // four dash periods = 100 px: the longest repeat a row of marks uses
+      flowPhase[k] = (flowPhase[k] + d) % 8;   // eight dash periods = 200 px: the longest repeat of a row of marks (100 px) at half speed
     }
   }
   function writeDashes() {
@@ -807,14 +807,14 @@
   //   v      steam by volume, 0 (all water) to 1 (all steam). A line whose phase is 'steam' is 1.
   //   strat  0 = carried along mixed, 1 = settled: steam along the top of a level run, water under it.
   //   noDash leave the water's own dash out: a nozzle or a vessel bowl, which shows only what rides in its water.
-  // Plain water keeps the kit's own dash (undress). EVERY MARK IS A DASHED STROKE on the pipe's own centre line or a line parallel
+  // Plain water is drawn as the reactor's streaks. EVERY MARK IS A DASHED STROKE on the pipe's own centre line or a line parallel
   // to it (a dash of no length with a round cap is a bubble), so marks follow bends, need no filter, and move by the one attribute
   // the dashes already use, on the shared clock. Patterns repeat every 25 or 100 px of WORLD position (data-dash-w: the phase over
   // 100 px, as data-dash-t is over 25), so a bubble crosses a joint whole. Every size, colour and opacity is a continuous function
   // of v and strat: no thresholds, so nothing can flip.
   // ---------------------------------------------------------------------------
   /* WHAT EACH THING LOOKS LIKE IS PICKED HERE AND NOWHERE ELSE. Each entry pushes its rows of marks; swap one to change the look. */
-  var LOOK = { water: darkDash, mixture: bubblesThenSlugs, steam: wisps, settled: settle, pool: scattered };
+  var LOOK = { water: streaks, mixture: bubblesThenSlugs, steam: wisps, settled: settle, pool: scattered };
   /* the main steam header and the turbine's lines are short, 40 to 90 px of pipe: their wisps are drawn stronger. By system, so a
    * pipe, its tees and its valves cannot differ. */
   var STRONG = { steam: 1, msl: 1, turbine: 1 };
@@ -836,33 +836,63 @@
   function row(o, w, p, c, col, a, still) { return { o: o, w: w, p: p, c: c, col: col, a: a, still: still == null ? 1 : still }; }
   function dots(cs, len) { return cs.map(function (c, i) { return [c, len ? len[i] : 0]; }); }
 
-  // the kit's own dash, fading out as the bubbles take over its job of showing the motion
-  function darkDash(out, d, w, a) {
-    if (a > 0.02) out.push(row(0, Math.max(2, d * 0.42), 25, [[5, 10]], mix3(w, DARK, DASH_MIX), 0.92 * a, 0.27));
+  /* moving water: the reactor's streaks (comp_reactor_vessel). Long, thin, low in contrast and pointed at both ends (strokes laid one in
+   * the other, the shorter the wider, square caps), in the water's own colour, lit; off the middle line where the pipe has room. NEVER
+   * ROUND, never outlined, never as wide as the pipe: that is what a bubble or a slug is (owner, 2026-12-23: "One thing to watch is
+   * that the new water flow look doesn't get confused with a steam water mix"). STREAK: [length px, width / bore, strength, how far its
+   * middle stands ahead of the streak's]. They fade out as the bubbles take over. `fwd`: which way the line runs against its drawing. */
+  var STREAK = [[36, 0.07, 0.6], [24, 0.13, 0.75], [12, 0.18, 0.95]], AHEAD = [0, 2, 4], LIT = 0.5;
+  function litOf(hex) { var n = parseInt(hex.slice(1), 16); return toHex(mix3([n >> 16, (n >> 8) & 255, n & 255], WHITE, LIT)); }
+  /* the same streaks on a machine's own water path (generator tubes, condenser tubes, tower rain): one <g> to colour (`stroke`), show
+   * and run (class 'flow-streak'), one mark every `pitch` drawing units, all heads at the repeat's end. */
+  function streakPath(h, d, w, pitch) {
+    if (!document.getElementById('std-pipe-streaks')) {
+      var css = document.createElement('style'); css.id = 'std-pipe-streaks';
+      css.textContent = '@keyframes flowstreak{to{stroke-dashoffset:calc(var(--pitch) * -1px)}}.flow-streak>path{animation:flowstreak 2.2s linear infinite}';
+      document.head.appendChild(css);
+    }
+    return h('g', { fill: 'none', 'data-role': 'streaks', style: '--pitch:' + pitch }, STREAK.map(function (q, i) {
+      var len = q[0] / 50 * pitch, end = (STREAK[0][0] / 2 - AHEAD[i] - q[0] / 2) / 50 * pitch;   // end: how far this one stops short of the longest
+      return h('path', { d: d, strokeWidth: (w * q[1] / STREAK[2][1]).toFixed(2), strokeOpacity: q[2] * 0.8, strokeLinecap: 'butt', strokeLinejoin: 'bevel', strokeDasharray: '0 ' + (pitch - len - end).toFixed(2) + ' ' + len.toFixed(2) + ' ' + end.toFixed(2) });
+    }));
   }
-  // a long pale thread high in the bore and a darker one low in it
+  function streaks(out, d, w, a, fwd, moving) {
+    if (a <= 0.02) return;
+    var c = mix3(w, WHITE, LIT), way = fwd < 0 ? -1 : 1;
+    (d < 6 ? [[0, 20]] : [[-0.17, 14], [0.2, 39]]).forEach(function (lane) {
+      STREAK.forEach(function (q, i) {
+        if (i && (!moving || d < 10 && i === 1 || d < 6)) return;   // standing water: the faint outer line alone, so stopped and moving differ in a still picture too
+        var rw = row(lane[0] * d, d < 6 ? 0.3 * d : Math.max(0.8, d * q[1]), 50, [[lane[1] + way * AHEAD[i], q[0]]], mix3(w, c, moving ? q[2] : 0.45), a, 0.8);
+        rw.cap = 'butt'; out.push(rw);
+      });
+    });
+  }
+  /* steam: a gas. A wide pale haze drifting at half the speed of a thin wisp that curls through it (both lie in a slow wave, so
+   * nothing runs down the middle of the pipe as water's streak does). */
   function wisps(out, d, sg, a, strong) {
     if (a <= 0.02) return;
-    var c = mix3(sg, WHITE, strong ? 0.85 : 0.7), k = mix3(sg, DARK, strong ? 0.55 : 0.42), f = strong ? 1.45 : 1;
-    out.push(row(-0.2 * d, Math.max(1, 0.13 * d * f), 100, [[20, 30], [68, 20]], c, (strong ? 1 : 0.85) * a, 0.3));
-    if (d > 5) out.push(row(0.19 * d, Math.max(1, 0.11 * d * f), 100, [[44, 22], [92, 26]], k, (strong ? 0.75 : 0.5) * a, 0.3));
-    out.forEach(function (rw) { if (rw.p === 100 && !rw.big && rw.c.length === 2) rw.thread = true; });   // they stay when the rest settles
+    var c = mix3(sg, WHITE, strong ? 0.95 : 0.8), f = strong ? 1.25 : 1, S = [];
+    S.push(row(-0.02 * d, 0.7 * d, 100, [[30, 50], [80, 28]], mix3(sg, c, 0.13 * f), a, 0.6), row(-0.02 * d, 0.46 * d, 100, [[30, 28], [80, 14]], mix3(sg, c, 0.3 * f), a, 0.6), row(-0.02 * d, Math.max(1, 0.2 * d), 100, [[26, 46], [76, 30]], mix3(sg, c, 0.65 * f), a, 0.6));
+    S[0].k = S[1].k = 0.5; S[0].wave = S[1].wave = [0.1 * d, 100, 0]; S[2].wave = [0.2 * d, 50, 0]; S[0].cap = S[1].cap = 'butt';
+    S.forEach(function (rw) { rw.thread = true; out.push(rw); });   // they stay when the rest settles
   }
   /* a few small bubbles, then more and larger; past about 35 % the big ones stretch into slugs and take the small ones in, so from
    * there the lit share of the pipe is the steam share; at the end the last of the water rides as drops in the steam */
   function bubblesThenSlugs(out, d, v, w) {
-    var fat = d > 6, gone = 1 - ss(0.76, 0.9, v), share = SLUGS;
-    var g = ss(0.3, 0.55, v), bw = d * (0.2 + 0.54 * ss(0, 0.5, v)), sm = 1 - ss(0.42, 0.6, v);
+    var fat = d > 6, room = fat ? 0 : 0.2 * ss(0, 0.1, v), gone = 1 - ss(0.76, 0.9, v), share = SLUGS;
+    var g = ss(0.3, 0.55, v), bw = d * (0.2 + room + 0.54 * ss(0, 0.5, v)), sm = 1 - ss(0.42, 0.6, v);
     var big = row(fat ? -0.08 * d * (1 - g) : 0, Math.max(1.5, bw), 100, dots([13, 48, 82], share.map(function (q) { return g * Math.max(0, q * 100 * v * 1.02 - bw * 0.8); })), BUBBLE, 0.95 * ss(0, 0.03, v) * gone);
-    big.big = true; out.push(big);
+    big.big = true; rim(out, big, d, w, 1 - ss(0.7, 0.8, v)); out.push(big);
     if (fat) {
-      out.push(row(0.27 * d, d * (0.12 + 0.17 * ss(0.05, 0.4, v)), 100, dots([4, 30, 60, 71, 96]), BUBBLE, 0.95 * ss(0.03, 0.14, v) * sm));
-      out.push(row(-0.3 * d, d * (0.11 + 0.15 * ss(0.1, 0.4, v)), 100, dots([25, 34, 65, 72, 98]), BUBBLE, 0.95 * ss(0.08, 0.2, v) * sm));
+      [row(0.27 * d, d * (0.12 + 0.17 * ss(0.05, 0.4, v)), 100, dots([4, 30, 60, 71, 96]), BUBBLE, 0.95 * ss(0.03, 0.14, v) * sm),
+        row(-0.3 * d, d * (0.11 + 0.15 * ss(0.1, 0.4, v)), 100, dots([25, 34, 65, 72, 98]), BUBBLE, 0.95 * ss(0.08, 0.2, v) * sm)].forEach(function (q) { q.k = 0.5; rim(out, q, d, w); out.push(q); });   // small bubbles lag the big ones
     }
     var da = 0.95 * ss(0.74, 0.86, v) * (1 - ss(0.98, 1, v)), dc = mix3(w, DARK, 0.15), dw = Math.max(1.4, d * (0.3 - 0.17 * ss(0.84, 1, v)));
     out.push(row(fat ? 0.2 * d : 0, dw, 100, dots([28, 41, 62, 97]), dc, da));
     if (fat) out.push(row(-0.22 * d, dw * 0.85, 100, dots([9, 50, 78]), dc, da));
   }
+  // the dark skin round every bubble and slug: a bubble is a thing with an edge, a streak of water and a wisp of steam have none
+  function rim(out, rw, d, w, gone) { var q = row(rw.o, rw.w + Math.max(1.2, Math.min(2, 0.15 * d)), rw.p, rw.c, mix3(w, DARK, 0.72), rw.a * 0.9 * Math.min(1, gone == null ? 1 : gone)); q.k = rw.k; q.rim = true; out.push(q); }
   var SLUGS = [0.32, 0.38, 0.3];   // the three slugs' shares of a repeat
 
   /* a WIDE body of coolant, not a pipe (the steam generator's bowl): loose bubbles of mixed sizes, spread so that no line of them
@@ -895,15 +925,18 @@
     out.push(row(d / 2 - (d - h) / 2, Math.max(0.1, d - h), 100, [[50, 99.98]], w, e * (1 - ss(0.96, 1, v))));   // the water's own colour back under it
     out[0].cap = 'butt';
     list.forEach(function (rw) {
+      if (rw.rim) { if (e < 0.98) { var q = row(rw.o * flip, rw.w, rw.p, rw.c, rw.col, rw.a * (1 - ss(0, 0.5, k))); q.k = rw.k; out.push(q); } return; }
       if (rw.big) {
         var c = rw.c.map(function (q, i) { return [q[0], q[1] + (SLUGS[i] * 100 - 0.01 - q[1]) * e]; });
         if (e > 0.98) c = [[50, 99.98]];
         out.push(row(rw.o * flip * (1 - e) - (d - h) / 2 * e, rw.w + (h - rw.w) * e, 100, c, mix3(rw.col, lay, e), rw.a + (ss(0, 0.03, v) - rw.a) * e));
         if (e > 0.98) out[out.length - 1].cap = 'butt';
       } else out.push(row(rw.o * flip, rw.w, rw.p, rw.c, rw.col, rw.a * (rw.thread ? 1 : 1 - ss(0, 0.6, k) * few), rw.still));
+      if (!rw.big) { var last = out[out.length - 1]; last.k = rw.k; last.wave = rw.wave; last.cap = rw.cap; }
     });
     // the water still moves under it, slowly
-    out.push(row(d / 2 - (d - h) / 2, Math.max(1.3, Math.min(0.36 * d, 0.5 * (d - h))), 25, [[5, 7]], mix3(w, DARK, 0.48), 0.8 * e * few * (1 - ss(0.8, 0.93, v)), 0.3));
+    out.push(row(d / 2 - (d - h) / 2, Math.max(0.8, Math.min(0.12 * d, 0.3 * (d - h))), 50, [[14, 30]], mix3(w, WHITE, LIT), 0.8 * e * few * (1 - ss(0.8, 0.93, v)), 0.3));
+    out[out.length - 1].cap = 'butt';
     return out;
   }
 
@@ -930,10 +963,12 @@
   }
   function dress(el, s) {
     if (!el) return;
+    var hood = el.parentNode && el.parentNode.querySelector ? el.parentNode.querySelector('[data-role="pipe-sheen"]') : null;
+    if (hood) put(hood, 'display', s.phase === 'empty' ? 'none' : 'inline');   // no water, no shine on it
     var empty = s.phase === 'empty', steamy = s.phase === 'steam', v = steamy ? 1 : empty ? 0 : clamp01(s.v || 0), mixed = v > 0 && !steamy;
-    var strat = mixed ? clamp01(s.strat || 0) : 0, strong = !!STRONG[el.getAttribute('data-dash-sys')], moving = s.moving !== false;
+    var strat = mixed ? clamp01(s.strat || 0) : 0, strong = !!STRONG[el.getAttribute('data-dash-sys')], moving = s.moving !== false, fwd = parseFloat(el.getAttribute('data-dash-sign')) < 0 ? -1 : 1;
     el.__drawn = empty ? 'empty' : [steamy ? 'steam' : 'water', v.toFixed(2), strat.toFixed(2), v > 0 && strong ? 'strong' : ''].join(' ');   // what is in it, for pwr_board pipeJoints
-    if (!(v > 0) && !s.noDash) { undress(el); return; }
+    if (empty) { undress(el); return; }
     var D = el.__dress, d = parseFloat(el.getAttribute('data-d')) || 12;
     if (!D) {
       D = el.__dress = { g: svgEl('g', el.parentNode), rows: [] };
@@ -942,25 +977,35 @@
     dressed.add(el);   // every time: writeRows lets go of a line it finds off the board
     var gk = el.getAttribute('points');
     D.side = parseFloat(el.getAttribute('data-dash-side')) || 0;
-    var key = [gk, d, D.side, s.phase, Math.round((s.temp || 0) * 2), v.toFixed(3), strat.toFixed(2), moving, strong, !!s.noDash].join('|');
+    var key = [gk, d, D.side, s.phase, Math.round((s.temp || 0) * 2), v.toFixed(3), strat.toFixed(2), moving, strong, fwd, !!s.noDash].join('|');
     if (key === D.key) return;
     D.key = key;
     if (gk !== D.gk) { D.gk = gk; D.pts = gk.trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); }); }
     var w = waterRGB(s.temp), sg = steamRGB(steamy ? s.temp : STEAM_LEG_C), list = [];
     if (s.pool) { if (mixed) LOOK.pool(list, d, v); }
     else {
-    if (mixed && !s.noDash) LOOK.water(list, d, w, 1 - ss(0.04, 0.45, v));
+    if (!steamy && !empty && !s.noDash) LOOK.water(list, d, w, 1 - ss(0.02, 0.22, v), fwd, moving);
     if (mixed) LOOK.mixture(list, d, v, w);
     LOOK.steam(list, d, sg, steamy ? 1 : ss(0.86, 1, v), strong);
     }
-    var n = 0;
+    var n = 0, still0 = (parseFloat(el.getAttribute('data-dash-dir')) < 0 ? 100 : -100) * (parseFloat(el.getAttribute('data-dash-w')) || 0);
+    // the line laid in a slow wave, fixed to world position like the marks, so a wisp curls along it and crosses a joint whole
+    function wavePts(pts, rw, at, side) {
+      var out = [], s = at, i, q, sd = side || sideOf(pts);
+      function put1(p, nx, ny) { var o = sd * (rw.o + rw.wave[0] * Math.sin((s + still0) / rw.wave[1] * 2 * Math.PI + rw.wave[2])); out.push([p[0] + nx * o, p[1] + ny * o]); }
+      for (i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.max(1, Math.round(l / 5)), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+        for (q = i > 1 ? 1 : 0; q <= m; q++) { put1([a[0] + (b[0] - a[0]) * q / m, a[1] + (b[1] - a[1]) * q / m], nx, ny); if (q < m) s += l / m; }
+      }
+      return out;
+    }
     function draw(rw, pts, at, side) {
       var L = D.rows[n]; if (!L) L = D.rows[n] = { el: svgEl('polyline', D.g) }; n++;
       var c = rw.c.slice().sort(function (p, q) { return p[0] - p[1] / 2 - q[0] + q[1] / 2; }), da = [], i;
       for (i = 0; i < c.length; i++) { var end = c[i][0] + c[i][1] / 2, nx = i < c.length - 1 ? c[i + 1][0] - c[i + 1][1] / 2 : c[0][0] - c[0][1] / 2 + rw.p; da.push(Math.max(0.01, c[i][1]).toFixed(2), Math.max(0.01, nx - end).toFixed(2)); }
-      L.s0 = c[0][0] - c[0][1] / 2 - at; L.a = rw.a * (moving ? 1 : rw.still); L.off = null;
-      put(L.el, 'points', str(sidePts(pts, rw.o, side))); put(L.el, 'stroke', toHex(rw.col)); put(L.el, 'stroke-width', rw.w.toFixed(2));
-      put(L.el, 'stroke-linecap', rw.cap || 'round'); put(L.el, 'stroke-linejoin', 'round'); put(L.el, 'stroke-dasharray', da.join(' ')); put(L.el, 'opacity', L.a.toFixed(3)); put(L.el, 'display', 'inline');
+      L.s0 = c[0][0] - c[0][1] / 2 - at; L.k = rw.k == null ? 1 : rw.k; L.a = rw.a * (moving ? 1 : rw.still); L.off = null;
+      put(L.el, 'points', str(rw.wave ? wavePts(pts, rw, at, side) : sidePts(pts, rw.o, side))); put(L.el, 'stroke', toHex(rw.col)); put(L.el, 'stroke-width', rw.w.toFixed(2));
+      put(L.el, 'stroke-linecap', rw.cap || 'round'); put(L.el, 'stroke-linejoin', 'bevel'); put(L.el, 'stroke-dasharray', da.join(' ')); put(L.el, 'stroke-opacity', L.a > 0.985 ? '1' : L.a.toFixed(3)); put(L.el, 'display', 'inline');
     }
     if (!(strat > 0)) list.forEach(function (rw) { if (rw.a > 0.02) draw(rw, D.pts, 0, D.side); });
     else {
@@ -989,9 +1034,9 @@
       if (!isFinite(sg)) sg = drawn;
       if (sg !== drawn) T = 1 - T;
       var sys = el.getAttribute('data-dash-sys'), cyc = parseFloat(el.getAttribute('data-dash-cyc')) || DASH_CYCLE_S;
-      D.sign = sg; D.base = (sg < 0 ? 100 : -100) * (((sys && flowPhase[sys] != null ? flowPhase[sys] : flowClockMs / 1000 / cyc) / 4 + T) % 1);
+      D.sign = sg; D.base = (sg < 0 ? 100 : -100) * T; D.run = (sg < 0 ? 25 : -25) * ((sys && flowPhase[sys] != null ? flowPhase[sys] : flowClockMs / 1000 / cyc) % 8);
     }
-    for (var i = 0; i < D.n; i++) { var L = D.rows[i], o = (D.base - L.s0).toFixed(2); if (o !== L.off) { L.off = o; L.el.setAttribute('stroke-dashoffset', o); } }
+    for (var i = 0; i < D.n; i++) { var L = D.rows[i]; var o = ((D.base + D.run * L.k - L.s0) % 100).toFixed(2); if (o !== L.off) { L.off = o; L.el.setAttribute('stroke-dashoffset', o); } }
   }
   function writeRows() {
     dressed.forEach(function (el) {
@@ -1029,7 +1074,6 @@
     el.setAttribute('stroke', s.flow);
     if (s.speed > 0) setFlowSpeed(el, s.speed, s.rev, s.sys);
     el.style.animationPlayState = s.moving ? 'running' : 'paused';
-    el.style.opacity = s.moving ? 0.92 : s.still;
     dress(el, noDash ? { phase: s.phase, temp: s.temp, v: s.v, strat: s.strat, moving: s.moving, noDash: true, pool: s.pool } : s);
   }
   /* A STEAM FRACTION THAT JUMPS IS DRAWN OVER A FEW PAINTS (at 3600x one update carries six plant minutes). One step per
@@ -1041,6 +1085,54 @@
       var d = want - cur[key];
       return (cur[key] = now || !isFinite(d) || Math.abs(d) <= 0.02 ? want : cur[key] + Math.max(-0.2, Math.min(0.2, Math.abs(d) < 0.05 ? (d < 0 ? -0.02 : 0.02) : d * 0.4)));
     };
+  }
+
+  /* THE PIPE'S STEEL AND THE LIGHT ON IT (owner, 2026-12-23: "bring them up to the level of the rest of the reworked plant"): cut
+   * steel, then the dark line the machines have round their water; no room for the line on a small pipe (width 0 = not drawn). */
+  function wallStrokes(d, w) { return [[WALL, d + 2 * w], [EDGE, d > 6 ? d + 1 : 0]]; }
+  // offset / d, width / d, colour, opacity, offset / wall: the lit edge of the steel, the shade low in the water, the light high in it
+  var SHEEN = [[-0.5, 0, '#c4d3dc', 0.9, -0.62], [0.33, 0.34, '#060a0e', 0.26], [-0.25, 0.17, '#ffffff', 0.34]];
+  /* A pipe's corners as bends with a proper radius (centre line): the same polyline, each corner replaced by the points of an arc,
+   * so everything that follows the line (marks, settled layers, joints) follows the bend. */
+  function bend(pts, d) {
+    var R = Math.max(8, d * 1.2), out = [pts[0]], weld = [], hw = d * 0.7 + 0.5;
+    function unit(a, b) { var x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l, l]; }
+    for (var i = 1; i < pts.length - 1; i++) {
+      var p = pts[i], u = unit(pts[i - 1], p), v = unit(p, pts[i + 1]), th = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
+      if (th < 0.05) { out.push(p); continue; }
+      var room = Math.min(u[2] * (i === 1 ? 1 : 0.5) - (i === 1 ? 4 : 0), v[2] * (i === pts.length - 2 ? 1 : 0.5) - (i === pts.length - 2 ? 4 : 0));
+      var t = Math.min(R * Math.tan(th / 2), room), r = t / Math.tan(th / 2), s = u[0] * v[1] - u[1] * v[0] < 0 ? -1 : 1, n = Math.max(2, Math.ceil(th / 0.26));
+      var a = [p[0] - u[0] * t, p[1] - u[1] * t], c = [a[0] - u[1] * r * s, a[1] + u[0] * r * s];
+      for (var k = 0; k <= n; k++) { var f = s * th * k / n, x = a[0] - c[0], y = a[1] - c[1]; out.push([c[0] + x * Math.cos(f) - y * Math.sin(f), c[1] + x * Math.sin(f) + y * Math.cos(f)]); }
+      var b = out[out.length - 1];
+      weld.push([[a[0] - u[1] * hw, a[1] + u[0] * hw], [a[0] + u[1] * hw, a[1] - u[0] * hw]], [[b[0] - v[1] * hw, b[1] + v[0] * hw], [b[0] + v[1] * hw, b[1] - v[0] * hw]]);
+    }
+    out.push(pts[pts.length - 1]);
+    if (pts.length < 3) return pts;
+    out.weld = weld;
+    return out;
+  }
+  /* the line moved o px off the centre, minus = the side the light is on (above, or left of a riser). Through a bend that swaps the
+   * sides it crosses over, as a reflection on a bent pipe does. */
+  function lit(pts, o, split) {
+    var n = pts.length, seg = [], i;
+    for (i = 1; i < n; i++) { var x = pts[i][0] - pts[i - 1][0], y = pts[i][1] - pts[i - 1][1], l = Math.hypot(x, y) || 1, nx = -y / l, ny = x / l; seg.push({ n: [nx, ny], l: l, s: nx * 0.45 + ny * 0.9 > 0 ? 1 : -1 }); }
+    // straight runs keep their own side; the short chords of a bend pass from one to the other
+    var long = seg.map(function (q) { return q.l > 5 || n === 2; }), sg = seg.map(function (q, k) {
+      if (long[k]) return q.s;
+      var a = k, b = k; while (a >= 0 && !long[a]) a--; while (b < seg.length && !long[b]) b++;
+      if (a < 0 || b >= seg.length) return a < 0 ? (b < seg.length ? seg[b].s : q.s) : seg[a].s;
+      var m = b - a; return seg[a].s + (seg[b].s - seg[a].s) * (k - a) / m;
+    });
+    var out = [[]];
+    pts.forEach(function (p, k) {
+      var A = seg[Math.max(0, k - 1)], B = seg[Math.min(seg.length - 1, k)], sa = sg[Math.max(0, k - 1)], sb = sg[Math.min(sg.length - 1, k)];
+      if (split && Math.abs(sa) < 1 && Math.abs(sb) < 1) { if (out[out.length - 1].length) out.push([]); return; }
+      if (split && sa !== sb) { sa = sb = Math.abs(sa) === 1 ? sa : sb; if (k && Math.abs(sg[k - 1]) < 1 && out[out.length - 1].length) out.push([]); }
+      var mx = A.n[0] + B.n[0], my = A.n[1] + B.n[1], ml = Math.hypot(mx, my) || 1, e = o * (sa + sb) / 2;
+      out[out.length - 1].push([p[0] + mx / ml * e, p[1] + my / ml * e]);
+    });
+    return out.filter(function (r) { return r.length > 1; });
   }
 
   function createKit(h) {
@@ -1056,15 +1148,28 @@
       var d = o.d || 12;
       var fl = resolveFluid(o.fluid);
       var wall = o.wall == null ? Math.max(1.5, d * 0.2) : o.wall;
-      var pts = pointsOf(o);
+      var P = ptArray(o), pts = str(P);
       var kids = [
-        h('polyline', { key: 'case', points: pts, fill: 'none', stroke: WALL, strokeWidth: d + wall * 2, strokeLinecap: 'butt', strokeLinejoin: 'round' }),
-        h('polyline', { key: 'bore', points: pts, fill: 'none', stroke: fl.bore, strokeWidth: d, strokeLinecap: 'butt', strokeLinejoin: 'round' })
+        h('g', { key: 'case', stroke: WALL, 'data-role': 'pipe-wall' }, wallStrokes(d, wall).filter(function (w) { return w[1] > 0; }).map(function (w) { return line(pts, w[1], w[0]); })),
+        h('polyline', { key: 'bore', points: pts, fill: 'none', stroke: fl.bore, strokeWidth: d, strokeLinecap: 'butt', strokeLinejoin: 'bevel' })
       ];
       if (o.flow !== false && !fl.empty) {
         kids.push(flowLine(o, d, fl));
       }
+      if (o.sheen !== false && !fl.empty) kids.push(sheen(P, d, wall));
       return h('g', { key: o.key }, kids);
+    }
+    function line(pts, w, col, op) { return h('polyline', { points: pts, fill: 'none', stroke: col, strokeWidth: +w.toFixed(2), strokeOpacity: op == null ? undefined : op, strokeLinecap: 'butt', strokeLinejoin: 'bevel' }); }
+    /* light on a round pipe, laid over the water and its marks */
+    function sheen(P, d, wall) {
+      var kids = [];
+      SHEEN.forEach(function (q, i) {
+        if (d < 6 && i === 1) return;   // no room for shade on a small pipe
+        // on the wall (q[4]) the light stops at a bend that takes it to the other side; in the water it crosses over
+        lit(P, q[0] * d + (q[4] || 0) * wall, !!q[4]).forEach(function (run) { kids.push(line(str(run), Math.max(0.7, q[1] * d), q[2], q[3])); });
+      });
+      if (P.weld) kids.push(h('path', { d: P.weld.map(function (w) { return 'M' + str(w).replace(' ', ' L'); }).join(' '), stroke: EDGE, strokeWidth: 0.9, strokeOpacity: 0.75, fill: 'none', 'data-role': 'pipe-weld' }));
+      return h('g', { key: 'sheen', 'data-role': 'pipe-sheen' }, kids);
     }
     // the dashes alone: pipe()'s third stroke, and a component's own line that carries on from a pipe (its nozzle, bore or riser)
     function flowLine(o, d, fl) {
@@ -1075,8 +1180,8 @@
         return h('polyline', {
           key: 'flow', points: ph.pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '),
           fill: 'none', stroke: fl.flow,
-          strokeWidth: Math.max(2, d * 0.42), strokeLinecap: 'round', strokeLinejoin: 'round',
-          strokeDasharray: '10 15', strokeDashoffset: ph.offset, opacity: 0.92,
+          strokeWidth: Math.max(2, d * 0.42), strokeLinecap: 'round', strokeLinejoin: 'bevel',
+          strokeDasharray: '10 15', strokeDashoffset: ph.offset,
           'data-dash-t': ph.t.toFixed(6), 'data-dash-dir': String(ph.dir), 'data-dash-w': ph.w.toFixed(6), 'data-d': String(d), 'data-dash-side': String(sideOf(ph.pts)),
           // The shared clock (flowTick) animates every element carrying data-dash-cyc; a
           // paused line holds via animationPlayState, same flag pwr_board always wrote.
@@ -1096,9 +1201,8 @@
         key: o.key,
         transform: 'translate(' + o.x + ',' + o.y + ') rotate(' + (90 - (o.angle || 0)) + ')'
       }, [
-        h('rect', { key: 'bar', x: -len / 2, y: -t / 2, width: len, height: t, rx: 1.5, fill: FLANGE, stroke: FLANGE_DK, strokeWidth: 1 }),
-        h('circle', { key: 'b1', cx: -bx, cy: 0, r: 1.5, fill: '#93a4b1' }),
-        h('circle', { key: 'b2', cx: bx, cy: 0, r: 1.5, fill: '#93a4b1' })
+        h('rect', { key: 'bar', x: -len / 2, y: -t / 2, width: len, height: t, rx: 1, fill: FLANGE, stroke: EDGE, strokeWidth: 1 }),
+        h('path', { key: 'bolts', d: 'M' + -bx + ',0 h0.01 M' + bx + ',0 h0.01', fill: 'none', stroke: BOLT, strokeWidth: 2.8, strokeLinecap: 'round' })   // both in one stroke
       ]);
     }
 
@@ -1127,13 +1231,13 @@
       var fl = resolveFluid(o.fluid);
       var wall = Math.max(1.5, d * 0.2);
       return h('g', { key: o.key }, [
-        h('circle', { key: 'o', cx: o.x, cy: o.y, r: d / 2 + wall + 1, fill: WALL, stroke: FLANGE_DK, strokeWidth: 1 }),
+        h('circle', { key: 'o', cx: o.x, cy: o.y, r: d / 2 + wall + 1, fill: WALL, stroke: EDGE, strokeWidth: 1 }),
         h('circle', { key: 'i', cx: o.x, cy: o.y, r: d / 2, fill: fl.bore }),
         h('circle', { key: 'c', cx: o.x, cy: o.y, r: Math.max(1.4, d * 0.18), fill: fl.flow, opacity: 0.9 })
       ]);
     }
 
-    return { pipe: pipe, flowLine: flowLine, flange: flange, stub: stub, junction: junction, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+    return { pipe: pipe, flowLine: flowLine, flange: flange, stub: stub, junction: junction, bend: bend, sheen: sheen, wallStrokes: wallStrokes, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
   }
 
   // watchScale(svgEl, onChange): reports the svg's LAYOUT scale (CSS px per viewBox
@@ -1160,6 +1264,6 @@
 
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode === 'paint') flowTick(true); }
-  window.StdPipe = { dress: dress, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, flowMode: function () { return flowMode; },
+  window.StdPipe = { dress: dress, streakPath: streakPath, litOf: litOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, flowMode: function () { return flowMode; },
     _forcePaintLock: function () { flowMode = 'paint'; }, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();

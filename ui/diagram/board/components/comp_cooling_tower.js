@@ -18,8 +18,6 @@
     var s = document.createElement('style');
     s.id = 'bd-coolingtower-styles';
     s.textContent =
-      '@keyframes raindown{to{stroke-dashoffset:-28}}' +   // two dash periods, so the loop has no seam
-      '.rain{animation:raindown 1.6s linear infinite}' +
       /* no motion: the vapor stands still at the size the heat calls for */
       '@media (prefers-reduced-motion: reduce){.ct-puff{animation:none!important;opacity:0.55}}' +
       '@keyframes plumerise{0%{opacity:0;transform:translateY(10px) scale(0.9)}30%{opacity:1}100%{opacity:0;transform:translateY(-18px) scale(1.25)}}';
@@ -57,7 +55,7 @@
 
     // cutaway: spray header, two layers of fill, falling water
     var rainLines = [256, 267, 278, 289].map(function (x, i) {
-      return h('line', { x1: x, y1: 138 + (i % 2) * 5, x2: x, y2: 185, strokeWidth: 2.6, strokeLinecap: 'round', strokeDasharray: '7 7' });
+      return env.StdPipe.streakPath(h, 'M' + x + ',' + (138 + (i % 2) * 5) + ' V185', 2.6, 24);
     });
     // raked columns over the air inlet
     var columns = '';
@@ -122,7 +120,7 @@
       for (var i = 0; i < kids.length; i++) kids[i].setAttribute('fill-opacity', (0.25 + 0.75 * evap).toFixed(2));
 
       var rainOpacity = coolOn ? 0.4 + coolFrac * 0.6 : 0;
-      var rainCls = (showFlow && coolOn) ? 'rain' : '';
+      var rainCls = (showFlow && coolOn) ? 'flow-streak' : '';
       for (var j = 0; j < rainLines.length; j++) {
         rainLines[j].setAttribute('opacity', String(rainOpacity));
         rainLines[j].setAttribute('class', rainCls);

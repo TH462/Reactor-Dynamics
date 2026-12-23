@@ -155,8 +155,7 @@
   }
 
   /* THE FLUID THROUGH AN IN-LINE VALVE: its two necks, each drawn from the pipe bolted to it (std_pipe seat / follow), and the
-   * steam through its bore. Water keeps the valve's own dark streak; steam runs through on the pipe's own wisps, so they cross the
-   * valve unbroken. With no pipe joined (a bare mount) the necks take the valve's own contents. */
+   * marks through its bore: the pipe's own streaks, bubbles or wisps, so they cross the valve unbroken. With no pipe joined (a bare mount) the necks take the valve's own contents. */
   function valveFlow(S, K) {
     var N = { a: {}, b: {} }, run = null, own = null, wet = false;
     function seat() {
@@ -173,9 +172,9 @@
         S.follow(n.flow, n.state || Object.assign({}, own, wet ? null : { phase: 'empty' }));
       });
       if (!run) return;
-      var s = N.a.state || N.b.state || own, on = wet && !!own && own.phase === 'steam';
+      var s = N.a.state || N.b.state || own, on = wet && !!own;
       run.el.style.display = on ? '' : 'none';
-      if (on) S.follow(run.el, Object.assign({}, s, { phase: 'steam', temp: own.temp, moving: true })); else S.dress(run.el, { phase: 'empty' });
+      if (on) S.follow(run.el, Object.assign({}, s, { phase: own.phase, temp: own.temp, moving: true })); else S.dress(run.el, { phase: 'empty' });
     }
     return {
       neck: function (id, group, face, inner) { N[id].bore = group.childNodes[1]; N[id].flow = group.childNodes[2]; N[id].pts = [face, inner]; },

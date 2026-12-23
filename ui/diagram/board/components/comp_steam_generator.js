@@ -96,16 +96,15 @@
       h('stop', { offset: '0', stopColor: 'currentColor', stopOpacity: 0.34 }), h('stop', { offset: '1', stopColor: 'currentColor', stopOpacity: 0.56 }));
     // TWO tube gradients now, both running hot-leg side → cold-leg side (#357). `tube` is the
     // tube BODY and already carries the full-strength fluid colour since #350 item 20 inverted
-    // the convention; `tubeDash` is new and carries the DARKER dash colour for the moving flow
-    // line, which was a flat near-white '#eaf4fb' — the one primary-coolant path on the board
-    // that did not look like a pipe, and what the owner asked to match.
+    // the convention; `tubeDash` carries the colour of the moving streaks: the same water, lit
+    // (std_pipe litOf), as in every pipe.
     // The mid stop was a hardcoded '#7a5a9a' purple — a blend that made sense when the legs
     // rendered red and blue, and stale since #237 put them at orange-red and green. Computed
     // from the mean leg temperature now, which is also what the fluid does along the tube.
     var tubeStops = [h('stop', { offset: '0' }), h('stop', { offset: '0.5' }), h('stop', { offset: '1' })];
-    var tubeDashStops = [h('stop', { offset: '0' }), h('stop', { offset: '0.5' }), h('stop', { offset: '1' })];
+    var tubeDashStops = [h('stop', { offset: '0.35' }), h('stop', { offset: '0.5' }), h('stop', { offset: '0.65' })];   // over all four tubes at once: every leg wholly on its own side
     var BUB = StdPipe.BUBBLE || '#e8eaeb';   // the pipes' own bubble
-    var tubeBubStops = [h('stop', { offset: '0', stopColor: BUB }), h('stop', { offset: '1', stopColor: BUB })];
+    var tubeBubStops = [h('stop', { offset: '0.35', stopColor: BUB }), h('stop', { offset: '0.65', stopColor: BUB })];
     var waterClipRect = h('rect', { x: 124, y: bendY, width: 172, height: waterBot - bendY });
     var defs = h('defs', null,
       h('linearGradient', { id: ids.water, x1: '0', y1: '0', x2: '0', y2: '1' }, waterStops),
@@ -142,7 +141,7 @@
     var surfLine = h('line', { 'data-role': 'sg-surface',
       x1: 122, y1: 0, x2: 298, y2: 0, stroke: '#d6f7ea', strokeWidth: 2.6
     });
-    var flowEls = [];
+    var flowEls = [], streakEls = [];   // the bubbles, and the water's streaks
 
     var glowRect = h('rect', {
       x: 122, y: bundleTopY - 16, width: 176, height: bundleBoxH + 32, rx: 60,
@@ -171,25 +170,22 @@
     }
     var hotBowl = bowl(-1), coldBowl = bowl(1);
     var bubEls = [];
-    var tubeGroups = tubeRadii.map(function (g) {
-      var d = 'M' + (cx - g) + ',' + legBot + ' L' + (cx - g) + ',' + bendY +
-        ' A' + g + ' ' + g + ' 0 0 1 ' + (cx + g) + ',' + bendY + ' L' + (cx + g) + ',' + legBot;
-      var flowPath = h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tubeDash + ')', strokeWidth: 3.2, strokeLinecap: 'round', strokeDasharray: '9 15' });
-      flowEls.push(flowPath);
-      // steam bubbles, one hot-to-cold gradient: each side shows its own steam fraction (flowmove's 24 px repeat)
-      var bub = h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tubeBub + ')', strokeWidth: 0, strokeLinecap: 'round', strokeDasharray: '0.01 13 0.01 10.98', style: { display: 'none' } });
-      flowEls.push(bub); bubEls.push(bub);
-      return h('g', null,
-        h('path', { d: d, fill: 'none', stroke: EDGE, strokeWidth: 10.6 }),
-        h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tube + ')', strokeWidth: 8.4 }),
-        h('path', { d: d, fill: 'none', stroke: '#ffffff', strokeWidth: 1.4, opacity: 0.28, transform: 'translate(-2,-1)' }),
-        flowPath, bub);
-    });
+    // the four tubes: what they share in one colour is one path (edges, shine, streaks, bubbles), so the moving marks are three strokes, not twelve
+    var tubeD = tubeRadii.map(function (g) {
+      return 'M' + (cx - g) + ',' + legBot + ' L' + (cx - g) + ',' + bendY + ' A' + g + ' ' + g + ' 0 0 1 ' + (cx + g) + ',' + bendY + ' L' + (cx + g) + ',' + legBot;
+    }), allD = tubeD.join(' ');
+    var streakG = env.StdPipe.streakPath(h, allD, 3.4, 48); streakG.setAttribute('stroke', 'url(#' + ids.tubeDash + ')');
+    // steam bubbles, one hot-to-cold gradient: each side shows its own steam fraction (flowmove's 24 px repeat)
+    var bub = h('path', { d: allD, fill: 'none', stroke: 'url(#' + ids.tubeBub + ')', strokeWidth: 0, strokeLinecap: 'round', strokeDasharray: '0.01 13 0.01 10.98', style: { display: 'none' } });
+    flowEls.push(bub); bubEls.push(bub); streakEls.push(streakG);
+    var tubeGroups = [h('path', { d: allD, fill: 'none', stroke: EDGE, strokeWidth: 10.6 }),
+      tubeD.map(function (d) { return h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tube + ')', strokeWidth: 8.4 }); }),
+      h('path', { d: allD, fill: 'none', stroke: '#ffffff', strokeWidth: 1.4, strokeOpacity: 0.28, transform: 'translate(-2,-1)' }), streakG, bub];
     /* THE TUBES AS THE FLOW DIES (owner, 2026-12-22: "Does it also show steam in the U-tubes?"): steam collects in the top of the bends
      * and water stands in the legs under it, the hot side to the hot leg's steam fraction and the cold side to the cold leg's, meeting at the
      * top. A DRAWING CHOICE: the engine gives no level in the tubes, only the legs' steam. tubeLevel puts the surface where the steam's
      * share of that side's tube length, all four tubes together, is the fraction. */
-    var TUBE_DS = tubeRadii.map(function (g) { return 'M' + (cx - g) + ',' + legBot + ' L' + (cx - g) + ',' + bendY + ' A' + g + ' ' + g + ' 0 0 1 ' + (cx + g) + ',' + bendY + ' L' + (cx + g) + ',' + legBot; }), TUBE_D = TUBE_DS.join(' ');
+    var TUBE_DS = tubeD, TUBE_D = allD;
     function tubeLevel(v) {
       var lo = tubeTopY - 5, hi = tubeSheetY, all = 0, n, y;
       if (v >= 1) return hi + 10;
@@ -454,7 +450,7 @@
       var boil = clampN(num(props.boil, 55), 0, 100);
       var temp = num(props.temp, 285);
       // primary-side leg temperatures for the U-tubes + channel-head reservoirs
-      var thot = num(props.thot, 320), tcold = num(props.tcold, 290);
+      var half = function (t) { return Math.round(t * 2) / 2; }, thot = half(num(props.thot, 320)), tcold = half(num(props.tcold, 290));   // half a degree, as the pipes: no repaint for instrument noise
       // steam on each side of the bundle: the leg pipes' own fractions (wiring loopFill), to the whole per cent
       var hq = Math.round(clampN(num(props.hotVoid, 0), 0, 1) * 100) / 100, cq = Math.round(clampN(num(props.coldVoid, 0), 0, 1) * 100) / 100;
       var sq = clampN(num(props.strat, 0), 0, 1);   // how far the loop has settled
@@ -488,6 +484,8 @@
         var side = function (q) { return String(Math.min(1, q / 0.06) * (1 - Math.max(0, Math.min(1, (q - 0.78) / 0.12))) * 0.95); };
         var wide = function (q, k) { return (k * (2.2 + 4 * Math.min(1, q / 0.55))).toFixed(1); };
         bubEls.forEach(function (b) { b.style.display = hq + cq > 0 ? '' : 'none'; b.setAttribute('stroke-width', wide((hq + cq) / 2, 1)); });
+        var wet = function (q) { return String(1 - Math.max(0, Math.min(1, (q - 0.02) / 0.2))); };   // water's streaks give way to the bubbles, as in the pipes
+        tubeDashStops[0].setAttribute('stop-opacity', wet(hq)); tubeDashStops[1].setAttribute('stop-opacity', wet((hq + cq) / 2)); tubeDashStops[2].setAttribute('stop-opacity', wet(cq));
         tubeBubStops[0].setAttribute('stop-opacity', side(hq)); tubeBubStops[1].setAttribute('stop-opacity', side(cq));
         hotBowl.paint(thot, hq, sq, showFlow); coldBowl.paint(tcold, cq, sq, showFlow);
         var set = [StdPipe.settledAt(thot, hq, sq), StdPipe.settledAt(tcold, cq, sq)];
@@ -504,9 +502,9 @@
         tubeStops[0].setAttribute('stop-color', hotC);          // body, hot-leg side
         tubeStops[1].setAttribute('stop-color', midFl.bore);    // body, mid-tube
         tubeStops[2].setAttribute('stop-color', coldC);         // body, cold-leg side
-        tubeDashStops[0].setAttribute('stop-color', hotFl.flow);      // dash, hot-leg side
-        tubeDashStops[1].setAttribute('stop-color', midFl.flow);      // dash, mid-tube
-        tubeDashStops[2].setAttribute('stop-color', coldFl.flow);     // dash, cold-leg side
+        tubeDashStops[0].setAttribute('stop-color', StdPipe.litOf(hotFl.bore));      // streak, hot-leg side
+        tubeDashStops[1].setAttribute('stop-color', StdPipe.litOf(midFl.bore));      // streak, mid-tube
+        tubeDashStops[2].setAttribute('stop-color', StdPipe.litOf(coldFl.bore));     // streak, cold-leg side
         hotcRect.setAttribute('fill', hotC);
         coldcRect.setAttribute('fill', coldC);
         if (!hotNz.joined()) hotNoz.setAttribute('fill', hotC);   // else from the pipe on it
@@ -583,6 +581,7 @@
 
       if (showFlow !== last.showFlow) {
         for (var i = 0; i < flowEls.length; i++) flowEls[i].setAttribute('class', showFlow ? 'flow' : '');
+        streakEls.forEach(function (g) { g.setAttribute('class', showFlow ? 'flow-streak' : ''); });
         last.showFlow = showFlow;
       }
     }

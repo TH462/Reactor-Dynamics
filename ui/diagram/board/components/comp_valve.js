@@ -63,7 +63,7 @@
     // Unique per-instance def id: SVG resolves url(#id) to the FIRST matching id in the whole document.
     var GLOW = env.uid('cvGlow');
 
-    var channelEl, gateEl, streakEl, needleEl, sigEl;
+    var channelEl, gateEl, needleEl, sigEl;
     var portEls = {}, legs = RD.BoardH.valveFlow(env.StdPipe, K), runG = h('g', null), runEl = null;   // runG: the steam through the bore
 
     var defs = h('defs', null,
@@ -83,12 +83,7 @@
     channelEl = h('rect', { x: cx - Rc, y: cy - bore / 2, width: 2 * Rc, height: bore, fill: EMPTY });
     sym.push(channelEl);
     sym.push(h('path', { d: 'M' + (cx - Rc) + ',' + (cy - bore / 2) + ' h' + (Rc - 9) + ' M' + (cx + 9) + ',' + (cy - bore / 2) + ' h' + (Rc - 9) + ' M' + (cx - Rc) + ',' + (cy + bore / 2) + ' h' + 2 * Rc, stroke: EDGE, strokeWidth: 1.6 }));
-    // flow streak through the open part of the bore
-    streakEl = h('line', {
-      x1: cx - Rc + 3, x2: cx + Rc - 3, strokeLinecap: 'round', opacity: 0.8, className: 'flow',
-      style: { animationDirection: flowDir < 0 ? 'reverse' : 'normal' }
-    });
-    sym.push(streakEl, runG);
+    sym.push(runG);   // what runs through the bore, under the gate
     gateEl = h('rect', { x: cx - 8, width: 16, rx: 1.5, fill: GATE, stroke: EDGE, strokeWidth: 1.8 });
     sym.push(gateEl);
 
@@ -185,22 +180,6 @@
       var foot = cy + bore / 2 - gap, top = Math.max(GTOP, foot - bore - 1);
       gateEl.setAttribute('y', top.toFixed(2));
       gateEl.setAttribute('height', (foot - top).toFixed(2));
-
-      // The moving streak takes the FLUID'S DASH COLOUR, not a fixed near-white (#357). It was
-      // hardcoded '#f2fbff', so every valve on the board showed a pale streak while the pipe it
-      // sits in showed the fluid — the one place on the plant where a fitting disagreed with its
-      // own line, and the owner's "valves STILL have the light colored dashes" after #350.
-      // `fl.flow` is the DARKER of the pair since #350 item 20 inverted the convention, and it is
-      // exactly what the adjoining pipe's dashes use, so a dash crosses the valve unchanged.
-      if (wet && st.contents !== 'steam') {
-        streakEl.style.display = '';
-        streakEl.setAttribute('stroke', fl.flow);
-        streakEl.setAttribute('stroke-width', String(Math.max(1.6, bore * 0.24 * openFrac + 0.6)));
-        streakEl.setAttribute('y1', (foot + gap / 2).toFixed(2)); streakEl.setAttribute('y2', (foot + gap / 2).toFixed(2));
-        streakEl.setAttribute('opacity', String(0.4 + 0.4 * openFrac));
-      } else {
-        streakEl.style.display = 'none';
-      }
 
       // gauge needle sweep: 180° (closed) → 0° (open)
       var aN = 180 * (1 - openFrac) * D2R;
