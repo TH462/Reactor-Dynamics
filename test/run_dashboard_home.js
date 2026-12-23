@@ -21,6 +21,8 @@ var INJECT = (/--inject=([\w-]+)/.exec(process.argv.join(' ')) || [])[1] || null
 var OUT = (/--html=(\S+)/.exec(process.argv.join(' ')) || [])[1] || null;
 var INJECTIONS = {
   'gap-as-zero': ['daily.js', 'p ? p.opened : null, p ? p.played : null', 'p ? p.opened : 0, p ? p.played : 0'],
+  'empty-not-asked-again': ['cfapi.js', 'nothing(rows) ? ask(token, q) : rows', 'rows'],
+  'contradiction-printed': ['home.js', "if (!rows.length && starts.some(", 'if (false && starts.some('],
   'gap-joined': ['charts.js', 'if (v == null) { open = false; return; }', 'if (v == null) return;'],
   'utc-days': ['daily.js', "const dayOf = (h) => etDay(Date.parse(String(h).replace(' ', 'T') + 'Z'));", 'const dayOf = (h) => String(h).slice(0, 10);'],
   'today-looks-done': ['charts.js', "data-partial=\"1\"", ''],
@@ -180,10 +182,12 @@ function answer(q) {
   }
   return [{ n: String(/count\(DISTINCT/.test(q) ? distinct(rows) : rows.length) }];
 }
+var BLANK = null;       // a 200 with nothing in it for the next `left` matching reads (seen live 2026-12-23)
 var laterReal = setTimeout, laterFast = function (f, ms) { return laterReal(f, ms >= 1000 && ms <= 10000 ? 20 : ms); };
 globalThis.fetch = async function (u, o) {
   if (HANG && HANG.test(String(o.body))) return new Promise(function () {});
   var r = answer(String(o.body));
+  if (BLANK && BLANK.re.test(String(o.body)) && BLANK.left-- > 0) return new Response(JSON.stringify({ data: BLANK.zero ? [{ n: '0' }] : [] }));
   return r.status ? new Response(r.body, { status: r.status }) : new Response(JSON.stringify({ data: r }));
 };
 function d1(schema, fill) {
@@ -298,6 +302,14 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   ck('played: ' + PLAY + ', not opened-only, bots, dev, today or a blank id', x.indexOf('Played ' + PLAY + ' visits ▲ up 18 from 50') !== -1, (/Played .{60}/.exec(x) || [])[0]);
   ck('says how many opened it, and today apart', x.indexOf('80 visits opened the simulator. 3 played so far today.') !== -1, (/\d+ visits opened.{50}/.exec(x) || [])[0]);
   ck('came back: 10, down 4 from 14', x.indexOf('Came back 10 visits ▼ down 4 from 14') !== -1, (/Came back .{60}/.exec(x) || [])[0]);
+  for (var bl of [['the rows', /SELECT blob1 AS ev, blob4 AS s, blob5 AS k/, false], ['the count', /SELECT count\(\) AS n[\s\S]*'walkthrough_start', 'walkthrough_end'/, true]]) {
+    BLANK = { re: bl[1], left: 1, zero: bl[2] };
+    var b1 = tag((await get()).text), used = BLANK.left <= 0;
+    ck('one empty answer for ' + bl[0] + ' is asked again: the total stands', used && b1.indexOf('Parts finished 16 parts ▲ up 11 from 5') !== -1, (/Parts finished .{90}/.exec(b1) || [])[0]);
+    BLANK = { re: bl[1], left: 99, zero: bl[2] };
+    var b2 = tag((await get()).text); BLANK = null;
+    ck('an empty answer for ' + bl[0] + ' that stays is said, not printed as a smaller total', /could not be read\. This is not a zero/.test(b2) && !/Parts finished \d+ part/.test(b2), (/Parts finished .{90}/.exec(b2) || [])[0]);
+  }
   ck('finished: 16 parts, up 11 from 5, and says one visit can finish several', x.indexOf('Parts finished 16 parts ▲ up 11 from 5') !== -1 && /adds up walkthroughs, scenarios and lessons/.test(x), (/Parts finished .{60}/.exec(x) || [])[0]);
   ck('each part: finished of started', ['Heat up the plant 4 of 10', 'Start up the reactor 0 of 3', 'Raise power 10 of 10', 'Three Mile Island 1 of 2', 'Davis-Besse, 1977 0 of 1', 'First lesson 1 of 1']
     .every(function (s) { return x.indexOf(s) !== -1; }));

@@ -75,6 +75,9 @@ async function readFinishes(apiToken, where) {
       double6 AS st, timestamp AS t FROM ${DATASET}
       WHERE blob1 IN ('walkthrough_start', 'walkthrough_end') AND ${where} LIMIT ${END_CAP}`) : [];
 
+  // Two reads of the same week that contradict each other: say it could not be read, never print the smaller total.
+  if (!rows.length && starts.some((r) => r.ev === 'walkthrough_start' && num(r.n))) throw new Error('walkthrough starts were counted, but their rows came back empty');
+
   const by = new Map();
   const get = (kind, id) => {
     const k = kind + '|' + id;
