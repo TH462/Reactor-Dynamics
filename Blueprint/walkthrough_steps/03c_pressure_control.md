@@ -106,7 +106,7 @@ Note: If the spray does not open, press AUTO under SPRAY.
 
 Background
 
-The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi. The tank slowly loses heat to the room, so the pressure then drifts down to 2180 psi over about an hour, and the heaters come on to hold it there.
+The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi. The tank slowly loses heat to the room, so the pressure then drifts down to 2180 psi over about half an hour, as the heaters come on to hold it there.
 
 [HIGHLIGHTED: Pressure SP (pulsing); Pressurizer Spray (PZR), Primary Pressure (steady)]
 

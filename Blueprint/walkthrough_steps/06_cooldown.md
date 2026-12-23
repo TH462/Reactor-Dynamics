@@ -232,17 +232,11 @@ Suggested time warp: 10× while you wait to shut the spray.
 
 Note: Do not wait long. Below 40 °F, water boils at the top of the reactor vessel: PRESSURIZER LEVEL jumps up, then drops when you press OFF.
 
-()11d. Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 300 °F.
+()11d. Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 199 °F.
 
 Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
 
 Note: Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 3. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change.
-
-()11e. Hold COOLDOWN RATE between -50 and -90 °F per hour in the same way, until AVG COOLANT TEMPERATURE reads below 199 °F.
-
-Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
-
-Note: As before, raise HX SPLIT by 3 if COOLDOWN RATE is slower than -50 °F per hour, and lower it by 3 if it is faster than -90 °F per hour. SUBCOOLING MARGIN rises back to the top of its scale, 149 °F, as the water cools.
 
 Suggested time warp: 60×.
 
