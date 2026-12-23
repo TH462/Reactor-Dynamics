@@ -77,11 +77,12 @@
       return ok.length ? null : hit;
     }
     [0, 2].forEach(function (side) {
-      var hit = clear(side), top;
+      var hit = clear(side), h = (drawn[3] - drawn[1]) * .15;
       if (!hit) return;
-      /* a reading beside the top of the part leaves the line no room (the reactor's drives): the outline begins under it, if that costs little */
-      top = Math.max.apply(null, hit.filter(function (b) { return b[3] < drawn[1] + (drawn[3] - drawn[1]) * .15; }).map(function (b) { return b[3]; })) + 2;
-      if (top > drawn[1]) { o[1] = drawn[1] = top; clear(side); }
+      /* a reading beside the top or the foot of the part leaves the line no room (the reactor's drives): the outline stops short of it, if that costs little */
+      var top = Math.max.apply(null, [drawn[1]].concat(hit.filter(function (b) { return b[3] < drawn[1] + h; }).map(function (b) { return b[3] + 2; })));
+      var foot = Math.min.apply(null, [drawn[3]].concat(hit.filter(function (b) { return b[1] > drawn[3] - h; }).map(function (b) { return b[1] - 2; })));
+      o[1] = drawn[1] = top; o[3] = drawn[3] = foot; clear(side);
     });
     clear(1); clear(3);
     return [o[0], o[1], o[2] - o[0], o[3] - o[1]];

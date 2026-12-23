@@ -151,7 +151,7 @@
   P.refused = function (why) {
     if (!this.line) return;
     var c = this.last || {}, K = this.def.refusals || {}, k = !this.r || !this.r.scrammed ? null
-      : /^rod_(nudge|start)$/.test(c.action) ? (c.direction < 0 ? 'insert' : 'withdraw') : c.action === 'latch_turbine' ? 'latch' : null;
+      : /^rod_(nudge|start)$/.test(c.action) ? ((c.direction || c.steps) < 0 ? 'insert' : 'withdraw') : c.action === 'latch_turbine' ? 'latch' : null;
     this.setAside('refused', k && K[k] || this.def.aside.refused); this.reason = k && K[k] ? null : why; this.flash++;
   };
   P.accepted = function (a) {
@@ -236,9 +236,11 @@
       if (c.running !== false) { if (this.asideKind === 'rcp') this.clearAside(); this.said.rcp = 0; return; }
       kind = 'rcp';
     } else if (/^(set_(load_rate|adv|adv_setpoint|afw|afw_block|auto_channel|auto_setpoint|charging_flow|charging_pump|condenser_cw_temp|cvcs_auto|esf_auto|feed_coupled|feed_pump_speed|heater|hpi|letdown|pressure_setpoint|rhr|rhr_hx|spray|steam_dump_setpoint|trip_block)|open_\w+|close_\w+|isolate_\w+|latch_turbine|disconnect_grid|trip_turbine)$/.test(a)) kind = 'other';
+    /* INSERT with the rods down is taken by the plant and does nothing: said at every press. A tap sends steps, a hold sends direction. */
+    if (kind === 'rods' && late && (c.direction || c.steps) < 0 && (this.def.refusals || {}).insert) { this.setAside(kind, this.def.refusals.insert); return; }
     if (!kind || this.said[kind]) return;
     this.said[kind] = 1;
-    text = kind === 'rods' && late && c.direction < 0 && this.def.refusals ? this.def.refusals.insert : K[kind]; if (text.early) text = late ? text.late : text.early;   // INSERT with the rods down is taken by the plant and does nothing
+    text = K[kind]; if (text.early) text = late ? text.late : text.early;
     this.setAside(kind, text);
   };
   P.take = function () { var o = this.out; this.out = []; return o; };
