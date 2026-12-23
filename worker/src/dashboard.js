@@ -395,7 +395,7 @@ export async function handleDashboard(env, url, request) {
   if (view === 'session') return sessionDetail(env, url, url.searchParams.get('sid') || '');
 
   const key = url.searchParams.get('key');
-  if (!key) return view === 'reports' ? reportList(env) : homePage(env, fetchBundle);
+  if (!key) return view === 'reports' ? reportList(env) : homePage(env, fetchBundle, url);
 
   if (url.searchParams.get('raw') === '1') {
     let fetched;

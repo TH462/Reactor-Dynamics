@@ -32,6 +32,10 @@ import { groupBy, referrerBreakdown, dailyTotals, priorRange, prevDay, dayRange 
 import { GUIDED_STARTS } from './usage.js';
 import { WALKTHROUGHS, walkthroughName } from './names.js';
 import { WALKTHROUGH_STEPS } from './walkthrough_steps.js';
+import { trend, fold, CHART_CSS, CHART_JS } from './charts.js';
+import { readPlayDays, readReturnDays, readSiteDays, visitDays, returnDays } from './daily.js';
+import { fetchReleaseMarkers, markersByDay } from './analytics.js';
+import { storeRange } from './stats.js';
 
 const PLAYED = "('command', 'walkthrough_start', 'guided_start', 'mission_start', 'failure_inject')";
 const LESSONS = { opener_pwr2_hfp: 'First lesson' };
@@ -214,7 +218,7 @@ function change(cur, prev) {
 }
 
 const STYLE = `<style>
-  .home { max-width:1080px; margin:0 auto; font-size:15px; }
+  .home { max-width:1500px; margin:0 auto; font-size:15px; }
   .home h1 { font-size:22px; margin:0; }
   .home h2 { font-size:16px; color:#d7e0e8; text-transform:none; margin:0 0 8px; }
   .home p { margin:6px 0; }
@@ -227,6 +231,7 @@ const STYLE = `<style>
   .kpis .hero .n { font-size:52px; }
   .kpis .n small { font-size:16px; font-weight:400; color:#8fa2b3; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; align-items:start; }
+  .rng { margin:0 0 8px; } .rng a.pbtn { padding:7px 12px; font-size:14px; }
   .stack { display:grid; gap:10px; }
   .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .home ol { list-style:none; margin:0; padding:0; }
@@ -298,7 +303,37 @@ const MORE = '<div class="more">'
   + '<div><h2>Feedback</h2><a href="?view=reports">Every report</a><a href="?view=analytics&amp;days=7#feedback">Use of the feedback form, and ratings</a></div>'
   + '<div><h2>Your pages</h2><a href="?view=pending">Pending work and decisions</a><a href="?view=features">Feature switches</a></div></div>';
 
-export async function homePage(env, fetchBundle) {
+/* THE CHART'S RANGE is its own (7, 30, 90 days or all); the tiles stay on the full week. 'all' starts
+ * at the first day either source holds. */
+const RANGES = [['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['all', 'All']];
+const back = (day, n) => { let d = day; for (let i = 0; i < n; i++) d = prevDay(d); return d; };
+export function rangeOf(raw) { return RANGES.some((r) => r[0] === raw) ? raw : '30'; }
+const rangeBar = (on) => '<div class="rng" role="group" aria-label="Range of the charts">' + RANGES.map((r) => '<a class="pbtn' + (r[0] === on ? ' on" aria-current="true' : '')
+  + '" href="/dashboard?days=' + r[0] + '">' + r[1] + '</a>').join('') + '</div>';
+
+function visitChart(range, from, today, site, play, rel) {
+  const lost = [[site, 'Website visits'], [play, 'Simulator visits'], [rel, 'New versions']].filter((x) => x[0].err).map((x) => failed(x[1], x[0])).join('');
+  const days = visitDays(from, today, site.v || null, play.v || null, rel.v || null);
+  const gapText = (d, k) => (k === 0 ? (site.err ? 'could not be read' : d.partial ? 'counted tonight' : 'no data')
+    : play.err ? 'could not be read' : 'no data');
+  return '<div class="box"><h2>Visits over time</h2>' + rangeBar(range) + lost
+    + trend(days, ['Website visits', 'Opened the simulator', 'Played'], { dayText: plainDay, gapText, label: 'Visits per day' })
+    + '<p class="sub">Today is unfinished (hollow point). A break in a line is a day without data, not a zero.</p>'
+    + (play.v && play.v.capped ? '<p class="warn">Too many rows to read; the simulator lines are short.</p>' : '')
+    + fold('How these are counted', '<p class="sub">Website visits come from Cloudflare, which some browsers block, so the simulator’s own count can be higher. '
+      + 'Played means the visit pressed a control or started a walkthrough, scenario or lesson. A visit that runs past midnight counts on both days. '
+      + 'Simulator data is kept for three months. Bots and test builds are left out.</p>') + '</div>';
+}
+
+function returnChart(from, today, ret) {
+  return '<div class="box" style="margin-top:10px"><h2>New and returning visits over time</h2>' + (ret.err ? failed('New and returning visits', ret)
+    : trend(returnDays(from, today, ret.v), ['New', 'Returning'], { dayText: plainDay, label: 'New and returning visits per day' })
+      + '<p class="sub">A returning visitor on another browser counts as new, so Returning is a low count.</p>'
+      + (ret.v.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : '')) + '</div>';
+}
+
+export async function homePage(env, fetchBundle, url) {
+  const range = rangeOf(url && url.searchParams.get('days'));
   const nowMs = Date.now(), today = etDay(nowMs);
   const w = weekEnding(today), p = priorRange(w.from, w.to), t = env.CF_ANALYTICS_TOKEN;
   const span = (a, b) => plainDay(a) + ' to ' + plainDay(b);
@@ -306,14 +341,20 @@ export async function homePage(env, fetchBundle) {
   const live = !!t, noToken = { err: 'no CF_ANALYTICS_TOKEN secret is set' };
   const ask = (fn) => (live ? attempt(fn) : Promise.resolve(noToken));
   const sinceSql = `timestamp >= toDateTime('${new Date(etDayStartMs(p.from)).toISOString().slice(0, 19).replace('T', ' ')}')`;
-  const botRead = await ask(() => botFilter(t, sinceSql));
+  const store = range === 'all' ? await attempt(() => storeRange(env.STATS)) : {};
+  // 89 days back is the simulator's whole memory; 'all' goes further only if the website's store does.
+  const oldest = back(today, 89);
+  const cFrom = range !== 'all' ? back(today, Number(range) - 1) : store.v && store.v.first < oldest ? store.v.first : oldest;
+  const botFrom = cFrom < p.from ? cFrom : p.from;
+  const botRead = await ask(() => botFilter(t, botFrom === p.from ? sinceSql
+    : `timestamp >= toDateTime('${new Date(etDayStartMs(botFrom)).toISOString().slice(0, 19).replace('T', ' ')}')`));
   const bots = botRead.v || { where: '', err: live ? botRead.err : '' };
   const where = (a, b) => `blob2 <> 'dev' AND blob4 <> '' AND ${windowClause(a, b)}${bots.where}`;
   const played = (a, b) => ask(async () => num(((await sql(t, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET}
       WHERE blob1 IN ${PLAYED} AND ${where(a, b)}`))[0] || {}).n));
 
   // The earlier week is read alongside, then shown only if there was one.
-  const [feed, cur, prev0, now, ret, retPrev0, fin, finPrev0, traffic, reports, newest] = await Promise.all([
+  const [feed, cur, prev0, now, ret, retPrev0, fin, finPrev0, traffic, reports, newest, cSite, cPlay, cRet, cRel] = await Promise.all([
     // SIMULATOR ROWS ONLY, no bots: website page views keep coming while the simulator sends nothing.
     ask(async () => {
       const r = (await sql(t, `SELECT min(timestamp) AS a, max(timestamp) AS b FROM ${DATASET}
@@ -327,6 +368,10 @@ export async function homePage(env, fetchBundle) {
     attempt(() => readTraffic(env.STATS, w)),
     attempt(async () => { const b = await bundlesInWindow(env, w.from, today); if (b.err) throw new Error(b.err); return b.n; }),
     attempt(() => readNewest(env, w, today, fetchBundle)),
+    attempt(() => readSiteDays(env.STATS, cFrom, today)),
+    ask(() => readPlayDays(t, cFrom, today, PLAYED, bots.where)),
+    ask(() => readReturnDays(t, cFrom, today, bots.where)),
+    ask(async () => markersByDay(await fetchReleaseMarkers(t), dayRange(cFrom, today))),
   ]);
   // An earlier week exists only if data was already arriving when it opened.
   const hasPrior = feed.v && feed.v.first != null && feed.v.first <= etDayStartMs(p.from);
@@ -339,7 +384,7 @@ export async function homePage(env, fetchBundle) {
       + (note ? '<p class="sub">' + note + '</p>' : '') + '</div>'
     : tile(cls, label, r, pr.v, note, unit));
   const sum = (r) => (r.err || r.v == null ? r : { v: r.v.finish.reduce((a, f) => a + f.finished, 0) });
-  const back = (r) => (r.err || r.v == null ? r : { v: r.v.ret });
+  const cameBack = (r) => (r.err || r.v == null ? r : { v: r.v.ret });
 
   const quiet = feed.v && (feed.v.last == null || nowMs - feed.v.last > QUIET_HOURS * 3600000);
   const missing = traffic.v ? traffic.v.missing : 0;
@@ -357,15 +402,17 @@ export async function homePage(env, fetchBundle) {
   const opened = ret.v ? ret.v.total : 0;
   const playedNote = (ret.v ? visits(opened) + ' opened the simulator. ' : '') + (now.err ? '' : count(now.v) + ' played so far today.');
 
-  return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE
+  return html('<!doctype html><html lang="en"><head><meta charset="utf-8">' + PAGE_HEAD + STYLE + CHART_CSS
     + '<title>Dashboard — Reactor Dynamics</title></head><body>' + nav('') + '<div class="home">'
     + '<h1>This week</h1><p class="sub">' + esc(span(w.from, w.to)) + ', seven full days, Eastern time.</p>'
     + alive + (live ? botNote(bots, esc) : '')
     + '<div class="kpis">'
     + withPrev('Played', ' hero', cur, prev, playedNote, 'visit')
-    + withPrev('Came back', '', back(ret), back(retPrev), 'Visits from a browser that had been here before.', 'visit')
+    + withPrev('Came back', '', cameBack(ret), cameBack(retPrev), 'Visits from a browser that had been here before.', 'visit')
     + withPrev('Parts finished', '', sum(fin), sum(finPrev), 'Walkthroughs, scenarios and lessons. One visit can finish several.', 'part')
-    + '</div><div class="grid"><div class="stack">'
+    + '</div>' + '<div style="margin-top:10px">' + visitChart(range, cFrom, today, cSite, cPlay, cRel) + '</div>'
+    + returnChart(cFrom, today, cRet)
+    + '<div class="grid"><div class="stack">'
     + '<div class="pair">'
     + block('Top countries', traffic, 'Countries', (v) => topList(v.countries, v.missing))
     + block('Top referrers', traffic, 'Referrers', (v) => topList(v.referrers, v.missing)
@@ -381,5 +428,5 @@ export async function homePage(env, fetchBundle) {
     + '<p class="sub">Played and Came back count visits, not people: nothing links two visits, so one person on two days counts twice. '
     + 'Parts finished adds up the list of parts, so a visit that finished three parts counts three times. '
     + 'Someone who returns on another browser counts as new. Countries and referrers count visits to the whole website.</p>'
-    + MORE + '</div></body></html>');
+    + MORE + '</div>' + CHART_JS + '</body></html>');
 }
