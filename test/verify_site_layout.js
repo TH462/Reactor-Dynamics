@@ -158,7 +158,9 @@ function survey(o) {
     if (!known) await xp.route('**/site/site.css*', function (q) {
       q.fulfill({ contentType: 'text/css', body: fs.readFileSync(path.join(OUT, 'site', 'site.css'), 'utf8').replace(/::details-content/g, function () { renamed++; return '::rd-unknown-part'; }) });
     });
-    for (var xf of ['physics.html', 'manuals/06-alarm-response.html']) {
+    var alarmPage = 'manuals/' + require('../tools/manual_tables.js').table('alarms').filter(function (l) { return l.player; })[0]
+      .file.replace(/\.md$/, '').toLowerCase().replace(/_/g, '-') + '.html';   // the page with the alarm table, wherever that is
+    for (var xf of ['physics.html', alarmPage]) {
       await xp.goto(url(xf));
       var first = await xp.isVisible('.toc a'), box = await xp.locator('.toc summary').boundingBox();
       if (!first && box) { await xp.mouse.click(box.x + 20, box.y + box.height / 2); }

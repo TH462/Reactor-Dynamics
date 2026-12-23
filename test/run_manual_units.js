@@ -57,9 +57,8 @@
 var fs = require('fs');
 var path = require('path');
 
-var DIR = path.join(__dirname, '..', 'Manuals');
-// The packed operator set. The dev-only working logs are not operator docs.
-var SKIP_FILE = /^(ISSUES_AND_FINDINGS|CAMPAIGN_MANUAL_DISCREPANCIES|CAMPAIGN_MODE_ALIGNMENT_SPEC)/;
+// The manual, the revision history, and any text that left the player's manual and is still checked.
+var MT = require('../tools/manual_tables.js');
 
 // The manual is not the only operator-facing prose that quotes plant numbers.
 // These two carry authored copy the player reads ON THE BOARD, and they drifted
@@ -123,9 +122,8 @@ var G = '\x1b[32m', R = '\x1b[31m', Y = '\x1b[33m', D = '\x1b[2m', B = '\x1b[1m'
 var checked = 0, bad = [], orphans = [], diffSites = 0, seenDiff = {};
 
 // One list: the packed manual set, then the board-facing source files.
-var TARGETS = fs.readdirSync(DIR).filter(function (f) {
-  return /\.md$/.test(f) && !SKIP_FILE.test(f);
-}).map(function (f) { return { label: f, path: path.join(DIR, f), js: false }; })
+var TARGETS = [{ label: MT.HISTORY, path: path.join(MT.DIR, MT.HISTORY), js: false }]
+  .concat(MT.docs().map(function (d) { return { label: d.file, path: d.path, js: false }; }))
   .concat(SRC_FILES.map(function (p) {
     return { label: path.basename(p), path: p, js: true };
   }));
@@ -350,7 +348,7 @@ var gpmBad = [];
       ['letdown', CV.normalLetdownKgs() / CV.gpmToKgs(1)],
       ['auxiliary feedwater', AW.ratedGpm()]
     ];
-    var sec = fs.readFileSync(path.join(DIR, '12_SIM_PHYSICS.md'), 'utf8');
+    var sec = MT.table('flow-ratings').map(function (l) { return l.text; }).join('\n');
     want.forEach(function (p) {
       /* the row shape is `| Charging, maximum | **30.1 gpm** | …` — match the label then the
        * next bolded gpm figure on the same line, so a table reflow does not silently unguard
@@ -359,10 +357,10 @@ var gpmBad = [];
         '[^|]*\\|\\s*\\*\\*(\\d+(?:\\.\\d+)?) gpm\\*\\*', 'im');
       var m = sec.match(re);
       if (!m) {
-        gpmBad.push('Manuals/12 does not carry a bolded "N gpm" rating row for ' + p[0] +
+        gpmBad.push('the check:flow-ratings table does not carry a bolded "N gpm" rating row for ' + p[0] +
           ' — the shipping plant derives ' + p[1].toFixed(1) + ' gpm and nothing states it');
       } else if (Math.abs(parseFloat(m[1]) - p[1]) > 0.15) {
-        gpmBad.push('Manuals/12 says ' + m[1] + ' gpm ' + p[0] + ', the shipping plant derives ' +
+        gpmBad.push('the check:flow-ratings table says ' + m[1] + ' gpm ' + p[0] + ', the shipping plant derives ' +
           p[1].toFixed(1) + ' — pwr2 recomputes it from the geometry, so re-read it, do not ' +
           'edit the plant to match the manual');
       }

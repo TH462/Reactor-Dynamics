@@ -33,6 +33,7 @@
 var fs = require('fs');
 var path = require('path');
 function load(p) { require(path.join(__dirname, '..', p)); }
+load('ui/md_render.js');   // RD.manualFind
 function read(p) { return fs.readFileSync(path.join(__dirname, '..', p), 'utf8'); }
 
 global.window = global;                       // board scripts attach to window.RD
@@ -364,12 +365,15 @@ test('manual citations resolve', function (ck) {
     var e = I.own(id);
     if (!e.doc) return;
     cited++;
-    var d = docs[e.doc];
+    // Follows a section to its new home, as the app does, but asks for that section: the app's fallback to
+    // the top of a chapter that replaced the whole old one is not a citation that resolves.
+    var to = docs[e.doc] ? RD.manualFind(MD.docs, e.doc, e.sec) : RD.manualMoved(MD.docs, String(e.doc).slice(0, 2), e.sec);
+    var d = to && docs[to.doc];
     if (!d) { badDoc.push(id + ' → ' + e.doc); return; }
     if (!e.sec) return;
     // Headings render as "## 7.3 Letdown Orifices (A / B)" — match the section
     // number as a whole segment so §9.1 cannot pass on §9.10.
-    var re = new RegExp('^#{1,6}\\s+' + e.sec.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s|$)', 'm');
+    var re = new RegExp('^#{1,6}\\s+' + String(to.sec).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\s|$)', 'm');
     if (!re.test(d.md || '')) badSec.push(id + ' → ' + e.doc + ' §' + e.sec);
   });
   ck('entries cite the manual', cited > 100, cited + ' citations');
@@ -397,16 +401,16 @@ test('shell inline tier', function (ck) {
 
   // A cited document that the packed manual does not carry would open the
   // overlay on nothing.
-  var docs = {};
-  ((MD && MD.docs) || []).forEach(function (d) { docs[d.id] = 1; });
+  var packed = (MD && MD.docs) || [];
+  function lands(id) { return !!RD.manualFind(packed, id); }
   var cites = (html.match(/data-scanner-doc="([^"]+)"/g) || []).map(function (m) {
     return m.replace(/.*="/, '').replace(/"$/, '');
   });
-  var bad = cites.filter(function (id) { return !docs[id]; });
+  var bad = cites.filter(function (id) { return !lands(id); });
   ck('shell citations resolve', bad.length === 0, bad.join(', '));
   // app.js links to these before the manual is loaded (#935), when it cannot look them up.
   var asked = (read('ui/app.js').match(/manualDoc\('([^']+)'\)/g) || []).map(function (m) { return m.split("'")[1]; });
-  var gone = asked.filter(function (id) { return !docs[id]; });
+  var gone = asked.filter(function (id) { return !lands(id); });
   ck('chapters app.js links to are in the pack', asked.length > 0 && gone.length === 0, asked.length + ' asked for; missing ' + gone.join(', '));
 });
 

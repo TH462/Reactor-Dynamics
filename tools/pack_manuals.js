@@ -64,6 +64,7 @@ if (require.main === module) {
 var docs = DOCS.map(function (file) {
   var md = fs.readFileSync(path.join(SRC, file), 'utf8').replace(/^﻿/, '');
   if (file === '00_REVISION_HISTORY.md') md = recentRevisions(md);
+  md = md.split('\n').filter(function (l) { return !require('./manual_tables.js').CHECK_LINE.test(l); }).join('\n');   // `was` markers stay: the app follows them
   return {
     id: file.replace(/\.md$/, '').toLowerCase(),
     file: file,

@@ -1310,6 +1310,7 @@ Every on-screen control issues one of these engine commands (the same names appe
 Instructor's procedure steps, the board's automation channels, and diagnostic logs).
 Listed for cross-reference — normal operation never requires typing a command.
 
+<!-- check:commands -->
 | Control (section) | Command | Params |
 |-------------------|---------|--------|
 | Rods — Raise / Lower hold (§3.1) | `rod_start` / `rod_stop` | `{group_id, direction, speed}` / `{group_id}` |

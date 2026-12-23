@@ -13,6 +13,7 @@
 
 ## 1.0 Normal operating point — Mode 1, At Power (Hot Full Power)
 
+<!-- check:normal-values -->
 | Parameter | Nominal | MODE |
 |-----------|---------|------|
 | Reactor power | **100 %** | Mode 1, At Power |
@@ -43,6 +44,7 @@
 
 ## 2.0 Reactor Protection System (RPS) trips → SCRAM
 
+<!-- check:trips -->
 | Instrument / condition | Direction | Setpoint | Notes |
 |------------------------|-----------|----------|-------|
 | Power range (high) | high | **115 %** | Full-power high flux. The accident-analysis setpoint (Ginna TS Bases B 3.4.4; the UFSAR's 118 % is a conservative bound for rod ejection only). The 103 % rod stop (§2.0) sits below it, so the stop acts first |
@@ -64,6 +66,7 @@
 
 ### Permissives / blocks
 
+<!-- check:permissives -->
 | Name | Value | Effect |
 |------|-------|--------|
 | **P-6** | IR ≥ **1e-10 A** | **Permits the manual source-range block** — the SR HIGH FLUX row on the Trip Blocks panel, which blocks the source-range trip and switches the detector off (one control here; a real plant uses two pushbuttons). **Resets below 5E-11 A**: on the way down the block clears itself and the detector re-energizes. Also the bottom of the **INTER RANGE in-use band** on the NIS card. Sourced — Ginna Technical Specification Bases B 3.3.1 (ML20339A221): *"actuated when any NIS intermediate range channel goes approximately one decade (1 E-10 amps) above the minimum channel reading"*. **The 5E-11 A in the same passage is a different point** — the reset, *"on decreasing power, the P-6 interlock automatically energizes the NIS source range detectors and enables the Source Range Neutron Flux reactor trip at 5E-11 amps"* — and the engine used to carry it as P-6 |
@@ -76,6 +79,7 @@
 
 ### Rod withdrawal interlocks — the four rod stops
 
+<!-- check:rod-stops -->
 | Rod stop | Blocks withdrawal when | Notes |
 |---|---|---|
 | **Power range high flux** | power range power > **103 %** | Not blockable. Sits below the 115 % high-setting trip: the stop acts first, the trip is what happens if it does not hold |
@@ -143,6 +147,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 > nominal **2235 psig**, spray starts **2260 psig**, spray full open **2310 psig**, PORV
 > **2335 psig**, safeties **2485 psig**.
 
+<!-- check:esf -->
 | Function | Instrument | Direction | Setpoint | Reset / notes |
 |----------|------------|-----------|----------|---------------|
 | Open PORV | primary_pressure | high | **Press SP + 100 psi (0.69 MPa)** — not a fixed number | Reseat at **SP + 85 psi (0.586 MPa)**, a 15 psi (0.103 MPa) deadband. At the **2235 psi (15.41 MPa)** nominal setpoint that is **2335 psi (16.099 MPa)** open, **2320 psi (15.996 MPa)** shut. It reads the **indicated** channel, so a failed pressure instrument moves it |
@@ -201,6 +206,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 
 ### Panel A — Reactor / primary
 
+<!-- check:alarms -->
 | ID | Name | Instrument | Dir | Setpoint | Priority |
 |----|------|------------|-----|----------|----------|
 | reactor_trip | REACTOR TRIP | rps_scrammed | true | — | critical |
@@ -233,6 +239,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 
 ### Panel B — Secondary / systems
 
+<!-- check:alarms -->
 | ID | Name | Instrument | Dir | Setpoint | Priority |
 |----|------|------------|-----|----------|----------|
 | sg_level_hihi | SG LVL HI HI | sg_level | high | **88 %** | critical |
@@ -286,6 +293,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 
 ## 7.0 Rod drive
 
+<!-- check:rod-drive -->
 | Parameter | Value |
 |-----------|-------|
 | Control bank max steps | **627** fully withdrawn (fine-step drive). Differential worth is **4.15 pcm/step off the bottom, 8.82 peak at mid-travel, 6.49 averaged over the bank**; **in the startup critical band it is 5.81 pcm/step = 0.89 ¢** at the 920 ppm startup's 492 steps (7.76 at the 719 ppm position, 207). ⚠ Do not quote the bank average as the critical-band figure: this plant's cent is **6.50 pcm** (β_eff 650.2) and its bank average is **6.49 pcm/step**, two unrelated quantities that happen to coincide, and neither is the value that applies during the approach to criticality |
@@ -330,6 +338,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 **Critical boron concentration (ppm) by Tavg and control-bank position**, shutdown bank
 withdrawn, no xenon, zero power:
 
+<!-- check:ecc -->
 | Tavg | bank IN (0) | 25 % (157) | 50 % (314) | 75 % (470) | ARO (627) |
 |---|---|---|---|---|---|
 | 122 °F (50.0 °C) | 829 | 890 | 987 | 1096 | 1171 |
@@ -580,6 +589,7 @@ evolutions. At steady state the **indicated** values track these true values thr
 instrument's lag and noise (see `03_CONTROLS_AND_INDICATIONS.md` §16.0) — a mismatch that
 persists is either a transient in progress or a failed instrument.
 
+<!-- check:initial-conditions -->
 | Parameter | `hot_full_power` | `full_power_fresh` | `50_percent` | `low_power` | `hot_zero_power` | `hot_shutdown` | `cold_shutdown` | `three_mile_island` | `davis_besse` | `small_break_loca` | `steam_break_outside` | `steam_break_inside` |
 |---|---|---|---|---|---|---|---|---| --- | --- | --- | --- |
 | Plant MODE | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | Hot Standby (3) | **Hot Shutdown (4)** — *engine only, not on the Free Play menu* | **Cold Shutdown (5)** | At Power (1) | At Power (1) — *Scenarios start; turbine tripped on arrival* | At Power (1) | At Power (1) | At Power (1) |
