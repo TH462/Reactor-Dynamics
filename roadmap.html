@@ -3,21 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Roadmap — Reactor Dynamics</title>
-    <meta name="description" content="What is coming next for Reactor Dynamics: training campaign, scenarios, and BWR and RBMK control rooms.">
+    <title>Roadmap: Reactor Dynamics</title>
+    <meta name="description" content="What is open now in Reactor Dynamics, what is in testing, and what comes later.">
     <link rel="canonical" href="https://reactordynamics.com/roadmap.html">
     <meta property="og:site_name" content="Reactor Dynamics">
     <meta property="og:url" content="https://reactordynamics.com/roadmap.html">
-    <meta property="og:title" content="Roadmap — Reactor Dynamics">
-    <meta property="og:description" content="What is open now, what is in final review, and what comes later — including BWR and RBMK control rooms on physics engines that already exist.">
+    <meta property="og:title" content="Roadmap: Reactor Dynamics">
+    <meta property="og:description" content="What is open now in Reactor Dynamics, what is in testing, and what comes later.">
     <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
     <meta property="og:image:width" content="1915">
     <meta property="og:image:height" content="1045">
     <meta property="og:image:alt" content="The Reactor Dynamics PWR control-room board">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Roadmap — Reactor Dynamics">
-    <meta name="twitter:description" content="What is open now, what is in final review, and what comes later — including BWR and RBMK control rooms on physics engines that already exist.">
+    <meta name="twitter:title" content="Roadmap: Reactor Dynamics">
+    <meta name="twitter:description" content="What is open now in Reactor Dynamics, what is in testing, and what comes later.">
     <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
     <link rel="stylesheet" href="site/site.css">
@@ -34,17 +34,16 @@
 <body>
 
 <div class="dev-bar" role="status">
-  <strong>TEST BUILD</strong> &mdash; an unstable work in progress, not the released
-  simulator. Things here are half-finished on purpose. The stable version is at
-  <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
 </div>
 
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
-    <span class="brand-alpha" title="This is an early alpha build — a work in progress.">ALPHA</span>
+    <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
     <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
-    <span class="brand-ver" id="brandVer" title="The release this build ships as — see the Changelog."></span>
+    <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
     <div class="nav-wrap">
       <button type="button" class="nav-burger" id="navBurger"
               aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
@@ -52,12 +51,12 @@
       </button>
       <nav class="site-nav" id="siteNav">
       <a href="ui/shell.html?engine=pwr2">Simulator</a>
-      <a href="about.html">About</a>
+      <a href="manuals/index.html">Manual</a>
       <a href="physics.html">Physics</a>
       <a class="active" href="roadmap.html">Roadmap</a>
-      <a href="manuals/index.html">Manual</a>
       <a href="download.html">Download</a>
       <a href="changelog.html">Changelog</a>
+      <a href="about.html">About</a>
       <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
       </nav>
     </div>
@@ -66,109 +65,55 @@
 
 <main class="page">
   <h1>Roadmap</h1>
-  <p class="lede">What is open now, what is closest to shipping, and what comes
-  after.</p>
+  <p class="lede">One person builds this, so there are no dates. This is the order of work.</p>
 
-  <!-- TIERED 2026-08-06. The page used to be one undifferentiated "Coming next"
-       list, which gave a returning visitor nothing to track. The three tiers are
-       ordered by NEARNESS and each is anchored to something checkable, not to a
-       feeling: "Nearly there" is exactly the set of areas sitting at
-       stage:'preview' in site/flags.js (built, gated until played end to end,
-       owner decision #241); "In progress" is the open issues with recent activity (#613,
-       #818, #819 as of 2026-10-06); "Later" is open PWR feature issues (#529,
-       #530, #316) and the two engines that pass their own suites today. Move an
-       item between tiers when its evidence moves — re-check flags.js after every
-       flag flip (#748) — and keep the no-dates line: ordering is the promise,
-       timing is not. -->
-  <p><strong>Dates are not promised.</strong> The order below is, as far as
-  anything in a one-person project is: it is the order things are actually being
-  worked in. What ships shows up in the
-  <a href="changelog.html">changelog</a>.</p>
+  <!-- TIERED 2026-08-06, ordered by nearness, each tier anchored to something checkable.
+       "In testing" is what site/flags.js holds at stage:'preview' on the released site
+       (owner decision #241); "Being worked on" is the open issues with recent activity
+       (#613, #818, #819 as of 2026-10-06); "Later" is open PWR feature issues (#529, #530,
+       #316). Move an item between tiers when its evidence moves, re-check flags.js after
+       every flag flip (#748), and keep the no-dates line. -->
+  <p>What ships is in the <a href="changelog.html">changelog</a>.</p>
 
   <h2>Open now</h2>
   <ul>
-    <li>The SLS-100 pressurized water reactor in free play, cold shutdown to
-    full power</li>
-    <li>Six walkthroughs &mdash; startup and shutdown in three parts each, graded
-    live against the plant, step by step</li>
-    <li>A five-minute guided opener at full power, on the Instructor tab</li>
-    <li>Injected plant failures, with a free-play debrief after a trip or
-    failure</li>
-    <li>Containment: pressure, temperature, spray and fan coolers</li>
-    <li>The plant saves itself in your browser; the Main Menu offers
-    Continue</li>
-    <li><a href="manuals/index.html">Operator&rsquo;s manual</a>, in the
-    control room and on this site</li>
-    <li><a href="download.html">Offline single-file download</a></li>
-    <li><a href="physics.html">Physics</a> write-up of the plant model</li>
+    <li>Free play on the SLS-100 pressurized water reactor, cold shutdown to full power</li>
+    <li>Six walkthroughs: startup in three parts and shutdown in three parts</li>
+    <li>Five accident scenarios: Three Mile Island, Davis-Besse 1977, a small pipe break, and a steam pipe break inside and outside containment</li>
+    <li>Failures you inject yourself, including pipe breaks, steam pipe breaks, stuck valves and loss of condenser vacuum</li>
+    <li><a href="manuals/index.html">Operator&rsquo;s manual</a> and <a href="download.html">offline download</a></li>
   </ul>
 
-  <h2>Nearly there &mdash; built, in final review</h2>
-  <p>Written and running, held back until each one is played end to end. The
-  campaign and scenarios were written for the plant&rsquo;s previous physics
-  engine and are being re-checked against the new one.</p>
-
-  <h3>Training campaign</h3>
-  <p>A guided path from first skills toward full operation: missions that watch
-  the board and gate progress through real procedures.</p>
-
-  <h3>Scenarios</h3>
-  <p>Instructor-led situations, one lesson each, from normal evolutions to
-  casualties.</p>
-
-  <h2>In progress &mdash; being worked on now</h2>
+  <h2>In testing</h2>
+  <p>Built and playable on the test site, not yet open here.</p>
   <ul>
-    <li>Performance on long sessions and on computers without graphics
-    acceleration</li>
-    <li>Shorter, clearer walkthrough steps</li>
-    <li>Control-room usability fixes from player reviews</li>
+    <li>Three walkthroughs at full power: holding power as xenon builds, pressure control, and steam generator level</li>
+    <li>Arcade PWR: a simpler, faster plant with its own board</li>
+  </ul>
+
+  <h2>Being worked on</h2>
+  <ul>
+    <li>Speed on long sessions and older computers</li>
+    <li>Clearer walkthroughs</li>
+    <li>Control-room fixes from player reports</li>
   </ul>
 
   <h2>Later</h2>
-
-  <h3>More of the SLS-100</h3>
   <ul>
-    <li>More injectable failures: steam-line break, a single stuck rod, loss of
-    condenser vacuum</li>
     <li>Turbine load following</li>
-    <li>Response checklists for the core casualties</li>
+    <li>A single stuck control rod</li>
+    <li>Response checklists for the main casualties</li>
   </ul>
-
-  <h3>BWR and RBMK control rooms</h3>
-  <p><strong>Both physics engines already exist, and both pass their own test
-  suites</strong> &mdash; a boiling-water plant and a graphite-channel plant,
-  running in the
-  <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">open-source
-  repository</a> today. What is missing is not the physics; it is the control
-  room, the instrumentation and the procedures around each one, which is most of
-  the work a plant actually takes. They are deliberately parked until the PWR is
-  finished, because three half-built plants would teach less than one whole
-  one.</p>
-  <p>The RBMK is worth the wait on its own: a positive void coefficient is a
-  plant-dynamics lesson that reading about it does not deliver the way operating
-  one does.</p>
-
-  <p><a href="about.html">← Back to About</a></p>
 </main>
 
 <footer class="site-footer">
   <div class="inner">
-    <div>Reactor Dynamics is an educational simulation — not engineering
-    software, and no substitute for real operator training.</div>
-    <div style="margin-top: 8px;">Found a bug, or something that does not match
-    plant behavior? <a href="https://github.com/TH462/Reactor-Dynamics/issues"
-    rel="noopener">Open a GitHub issue</a> &mdash; public and tracked, and you can
-    read what is already known before you write. Anything else: <a
-    href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</div>
+    <div>An educational simulation. Not engineering software, and no substitute for operator training.</div>
     <div class="links">
-      <a href="about.html">About</a>
-      <a href="physics.html">Physics</a>
-      <a href="roadmap.html">Roadmap</a>
-      <a href="manuals/index.html">Manual</a>
-      <a href="changelog.html">Changelog</a>
+      <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+      <a href="mailto:reactordynamics@gmail.com">Contact</a>
       <a href="privacy.html">Privacy</a>
       <a href="legal.html">Legal</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
       <span id="ver" class="mono"></span>
     </div>
   </div>
