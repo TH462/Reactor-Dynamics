@@ -924,14 +924,14 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
 /* ===================================================== right col: sim ctrls */
 .sim-controls {
   flex: 0 0 auto; background: var(--bg-right); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 8px 12px 7px; display: grid; gap: 0 10px; position: relative; grid-template-columns: auto minmax(0, 1fr) auto; align-content: start;
+  padding: 6px 12px 5px; display: grid; gap: 0 10px; position: relative; grid-template-columns: auto minmax(0, 1fr) auto; align-content: start;
 }
 .sim-top { display: contents; }
 /* THE CLOCK WRAPS, IT IS NEVER OVERDRAWN (2026-10-02, #819 layman S-8). With TEST BUILD showing
    (dev/preview channels) the brand is 303 px in a 338 px row at a 1600 px window, and `.brand`'s
    min-width:0 let it run 53 px under the clock ("TEST BUILD 0:18"). Wrapping drops the clock to
    its own line, right-aligned, only when the row cannot hold both; verify_flags_ui pins it. */
-.sim-top > .clock { white-space: nowrap; grid-column: 2; grid-row: 4; margin: 8px 0 0; align-self: center; justify-self: start; line-height: 1; }
+.sim-top > .clock { white-space: nowrap; grid-column: 2; grid-row: 4; margin: 6px 0 0; align-self: center; justify-self: start; line-height: 1; }
 .logo { font-weight: 800; letter-spacing: .01em; font-size: 14px; white-space: nowrap;
   color: var(--text); text-decoration: none; cursor: pointer; }
 .logo:hover { color: var(--text); opacity: 0.82; text-decoration: none; }
@@ -970,7 +970,7 @@ html[data-channel="dev"] .logo-test {
 .sim-row:not(.sim-tools) { display: contents; }   /* Play and the speed buttons are cells of the header grid */
 .play {
   width: 46px; height: 40px; border-radius: 4px; border: 1px solid var(--key-bd);
-  background: var(--key-bg); color: var(--running); font-size: 18px; cursor: pointer; flex: 0 0 auto; grid-column: 1; grid-row: 4; margin-top: 8px;
+  background: var(--key-bg); color: var(--running); font-size: 18px; cursor: pointer; flex: 0 0 auto; grid-column: 1; grid-row: 4; margin-top: 6px;
 }
 .play.paused { color: var(--caution); }
 /* First-run cue: pulse the Play button until the sim is started for the first time. */
@@ -986,10 +986,11 @@ html[data-channel="dev"] .logo-test {
 /* ONE ROW, STATUS STRIP BELOW, TOOLS ABOVE (owner, 2026-09-08, #660 — the two-row form of #655
    lasted a day). The six rungs sit edge to edge in one strip; the status line is its own
    full-width row under it; Manual / Help / Feedback / Settings are the row above. */
-.speed { display: inline-flex; gap: 0; border: 1px solid var(--key-bd); border-radius: 4px; overflow: hidden; flex: 1 1 auto; grid-column: 1 / -1; grid-row: 5; margin-top: 7px; }
+.speed { display: inline-flex; gap: 0; border: 1px solid var(--key-bd); border-radius: 4px; overflow: hidden; flex: 1 1 auto; grid-column: 1 / -1; grid-row: 5; margin-top: 6px; }
 .speed button { flex: 1 1 0; background: var(--key-bg); color: var(--text-2); border: none; border-right: 1px solid var(--key-bd);
   padding: 6px 0; font-size: 13px; cursor: pointer; font-weight: 600; }
 .speed button:last-child { border-right: none; }
+.speed button:focus-visible, .seg button:focus-visible { outline-offset: -4px; }   /* inside the key: both strips clip what is outside */
 /* SIX CONTROLS IN A 338 px ROW SINCE #689 ADDED MAIN MENU, and .sim-row wraps — so this is a
    measurement, not a taste. At the shipped padding the six came to 402 px of buttons plus 40 px
    of gaps against 338 px: the row WRAPPED and Main Menu dropped to a second line beside ⛶,
@@ -1005,26 +1006,23 @@ html[data-channel="dev"] .logo-test {
    now asserts the ROW's painted height against its tallest control, which reds for whichever
    control wraps; the original two still red on reverting the padding here (Main Menu itself drops,
    gap -120 px). Both injection-proven. */
-.sim-tools { justify-content: space-between; gap: 0; grid-column: 1 / -1; grid-row: 2; margin: 4px -6px 7px; padding: 0; flex-wrap: nowrap; position: relative; }
-.sim-tools::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; border-bottom: 1px solid var(--border); }   /* outside the box: the row measures as one line of keys */
+.sim-tools { justify-content: space-between; gap: 0; grid-column: 1 / -1; grid-row: 2; margin: 2px -6px 6px; padding: 0; flex-wrap: nowrap; position: relative; }
+.sim-tools::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; border-bottom: 1px solid var(--border); }   /* outside the box: the row measures as one line of keys */
 .sim-tools .btn { padding: 4px 6px; font-size: 12px; background: none; border-color: transparent; box-shadow: none; color: var(--text-2); font-weight: 500; }
 .sim-tools .btn:hover { color: var(--text); background: var(--key-bg); border-color: var(--key-bd); }
 .sim-tools #mainMenuBtn { background: var(--key-bg); border-color: var(--key-bd); color: var(--text); font-weight: 600; padding: 4px 9px; }
-/* the status strip (#686): the active checklist step's own wait + recommended rung, or the
-   one exception that persists across clicks — the accumulator hold ("held at real time").
-   Empty and hidden otherwise; min-height keeps the speed bar from reflowing when it is. */
-.warp-info { min-height: calc(2.6em + 6px);   /* TWO lines reserved (review 2026-10-15): the line now wraps, and growing 20 -> 33 px moved the pacing row 152 -> 165 at 1366x768 */
-  margin: 5px 0 0; padding: 2px 6px; font-size: 11px; line-height: 1.3; border-radius: 4px;
-  color: var(--text-2); background: none; border: 1px solid var(--border);
-  white-space: normal; overflow-wrap: anywhere; grid-column: 1 / -1; grid-row: 6; font-family: inherit; }   /* wraps, never truncates: the step-8 line was cut at an ellipsis (TMI-2 layman pass 4) */
+/* THE NOTICE ROW: the walkthrough's "Auto warp" box (#807 item 7) at the left, the notice (#686) at the right. The height is fixed at two
+   lines, so a notice that comes or goes moves nothing below it (owner; verify_panel_ui.js). The words are cut to fit in app.js
+   (WARP_LINE_MAX) and the whole notice is in the hover. */
+.warp-row { grid-column: 1 / -1; grid-row: 6; display: flex; align-items: center; gap: 10px; height: 28px; margin: 4px 0 0; overflow: hidden; }
+.warp-info { flex: 1 1 0; min-width: 0; max-height: 28px; font-size: 11px; line-height: 14px; color: var(--text-2); font-family: inherit;
+  overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.warp-info[hidden] { display: none; }
 .warp-info.dropped { color: var(--danger, #ef4444); }
-/* "Walkthrough sets time warp" (#807 item 7) — directly under .warp-info, same small-print
-   register as the strip above it. app.js's syncWarpInfo toggles [hidden], which `display: flex` below
-   beats without the rule after it: the box showed in free play and scenarios (owner, 2026-12-11). */
-.ckl-warp-pref[hidden] { display: none !important; }
-.ckl-warp-pref { display: flex; align-items: center; gap: 5px; margin: 4px 0 0; padding: 0;
-  font-size: 12px; line-height: 1.3; color: var(--text-2); cursor: pointer; user-select: none; grid-column: 1 / -1; grid-row: 7; }
-.ckl-warp-pref input { margin: 0; }
+.ckl-warp-pref[hidden] { display: none !important; }   /* the box shows only in a walkthrough (owner, 2026-12-11) */
+.ckl-warp-pref { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; margin: 0; padding: 0 0 0 2px;
+  font-size: 12px; line-height: 1.3; color: var(--text-2); cursor: pointer; user-select: none; white-space: nowrap; }
+.ckl-warp-pref input { margin: 0; accent-color: var(--key-on-bd); }
 /* SELECTED SPEED: GREEN FILL, LIGHT-GREY RING *(OWNER, 2026-09-14, #755 item 14: "The time
    controls are confusing when they are cyan since the highlight is cyan as well. lets make the
    background of the selected time rate green and the boarder a light grey.")*.
@@ -1821,20 +1819,18 @@ select.num-input { width: auto; }
 .sl-act { text-decoration: underline; text-underline-offset: 2px; }   /* what the player does, against what happens */
 .sl-legend { margin: 0 0 2px; color: var(--text-2); }   /* the one line that says what the underline means */
 .sl-end { margin: 6px 0 0; font-weight: 600; }
-.warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); grid-column: 3; grid-row: 4; margin: 8px 0 0; align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); grid-column: 3; grid-row: 4; margin: 6px 0 0; align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 /* #ffRate on the label line: no padding or border-growth, so showing or hiding it never moves the row below */
 .warp-label .ff-rate { padding: 0 4px; font-size: 11px; line-height: 1; font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; margin: 0; }
 /* A 768 px laptop: the step keeps the height, the header gives it up. */
 @media (max-height: 820px) {
-  .sim-controls { padding: 6px 12px 5px; }
   .sim-tools { margin-top: 2px; margin-bottom: 5px; }
   .sim-tools::after { bottom: -5px; }
-  .play { width: 42px; height: 32px; margin-top: 6px; font-size: 15px; }
-  .sim-top > .clock, .warp-label { margin-top: 6px; }
+  .play { width: 42px; height: 32px; font-size: 15px; }
   .clock { font-size: 21px; }
   .speed { margin-top: 5px; }
   .speed button { padding: 4px 0; }
-  .warp-info { margin-top: 4px; }
+  .warp-row { margin-top: 3px; }
 }
 .sl-go { flex: 1 1 auto; }
 .sl-start { width: 100%; font-weight: 600; }
