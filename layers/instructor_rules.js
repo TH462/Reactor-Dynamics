@@ -9,7 +9,8 @@
  * A RULE
  *   id, leg, steps [first, last]      where it listens
  *   row_met / row_unmet               optional, indices of the present step's lines that must be / must not be checked off
- *   row_unmet_at { step: [i...] }     the same, for one step of several
+ *   row_met_at / row_unmet_at { step: [i...] }   the same, for one step of several
+ *   after_trip                        it may speak while the reactor is scrammed. Every other rule is silent then, and forgets what it was saying.
  *   when [pred...]                    ALL must hold for `hold_s` plant-seconds, then it speaks
  *   unless [pred...]                  when ALL hold, the rule is silent
  *                                     `clear: []` means it never clears by itself (only a Rewind undoes it)
@@ -17,12 +18,24 @@
  *   priority                          the highest speaks when two are true; a tie goes to the one that spoke first
  *   pause                             asks the card to pause the present step while the message stands
  *   quiet_s                           how long it stays silent after "Leave it"; null = until the walkthrough reaches another step
+ *   quiet_until_step                  or: silent until this step (a state no later step can cure, so it would only repeat)
  *   say, why  { learning, industry }  what is wrong, and why it matters
- *   next [{ say, done [pred...], press [command...], every_s, hl [label...] }]   the message shows ONE: the first whose `done` is not met.
+ *   next [{ say, done [pred...], press [command...], every_s, wait_s, again [pred...], steps [a, b], seen [a, b], hl [label...] }]
+ *                                     the message shows ONE: the first whose `done` is not met, whose `steps` (if any) hold the present step, and
+ *                                     whose `seen` (if any) holds the step in which the condition was first seen.
+ *                                     every_s: the sentence asks for repeats this far apart, and only while `again` holds; wait_s: it asks for a wait first.
+ *                                     {step} in a sentence, and step: '{step}' in a command: the step in which the condition was first seen.
  *                                     `press` is what the sentence means in commands. The evaluator never sends it; the gate follows it.
+ *   doubt { any [[pred...]...], say, why, next }   when one of these lists holds for 120 s while the message stands, the gauge and the plant disagree (or the
+ *                                     cause is elsewhere): the first advice stops for good, this text takes its place, the step is no longer paused,
+ *                                     and any other rule outranks it.
  *   notes [id...]                     the walkthrough notes it is meant to replace
  * A PRED is { r: reading, op: '<' | '<=' | '>' | '>=', v } or { r, op: 'flat', v, in_s }: moved less than v over the last in_s seconds (the mean
- * of the first third against the mean of the last third, so gauge noise does not hide it). */
+ * of the first third against the mean of the last third, so gauge noise does not hide it);
+ *   { r, op: 'fell', v }      v or more below the first value read in this walkthrough (a plant that STARTED there is not a mistake);
+ *   { r, op: 'moved', v }     since the message appeared, moved by v or more, in the direction of v's sign;
+ *   { r, op: 'stuck', v | pct }   since the message appeared, moved less than v (or pct percent) either way;
+ *   { op: 'stood', v }        the message has stood for v plant-seconds. */
 (function () {
   'use strict';
   var RD = globalThis.RD = globalThis.RD || {};
@@ -40,9 +53,13 @@
     TANKS_EMPTYING: I('accumulators_discharging'), ACC_OPEN: I('accum_valve_open'), TURBINE_TRIP: I('turbine_tripped'), SCRAMMED: I('rps_scrammed'),
     RHR_ALIGN: I('rhr_valve_open'), GOVERNOR: I('governor_valve'),
     HEATER_AUTO: C('heater_auto'), HEATER_ON: function (s) { var a = C('heater_auto')(s), d = C('heater_demand_pct')(s); return a == null ? null : a > 0 || d > 0 ? 1 : 0; },   // OFF is dark
-    SPRAY_AUTO: C('spray_auto'), 
+    SPRAY_AUTO: C('spray_auto'),
     LETDOWN_SHUT: function (s) { var o = C('letdown_open')(s), i = C('letdown_isolated')(s); return o == null ? null : o < 1 || i > 0 ? 1 : 0; },
-   
+    /* second readings, for a rule that must not trust one gauge: T-HOT and T-COLD on the diagram, and how far the water is from boiling by
+     * AVG COOLANT TEMPERATURE and PRIMARY PRESSURE (Antoine's equation for water, 99 to 374 degC) instead of by the SUBCOOLING MARGIN gauge */
+    LOOP_AVG: function (s) { var h = I('thot', 1.8, 32)(s), c = I('tcold', 1.8, 32)(s); return h == null || c == null ? null : (h + c) / 2; },
+    LOOP_DIFF: function (s) { var a = I('tavg', 1.8, 32)(s), b = READ.LOOP_AVG(s); return a == null || b == null ? null : Math.abs(a - b); },
+    MARGIN_2: function (s) { var p = I('primary_pressure')(s), a = I('tavg', 1.8, 32)(s); return p == null || a == null || p < 0.1 ? null : (1810.94 / (8.14019 - Math.log(p * 7500.617) / Math.LN10) - 244.485) * 1.8 + 32 - a; },
     FEED_AUTO: C('feed_coupled'), LOAD: C('load_target_mwe'), LOAD_TYPED: C('load_cmd_mwe'), LOAD_RATE: C('load_rate_mwe_min'), DUMP_ARMED: C('steam_dump_c7'),
     DUMP_AUTO: C('steam_dump_auto'), DUMP_SETPOINT: C('steam_dump_setpoint', PSI), HX_SPLIT: C('rhr_hx_fraction', 100), PZR_SETPOINT: C('pressure_setpoint', PSI),
     ROD_POSITION: rod('control'), SHUTDOWN_ROD: rod('shutdown'),
@@ -50,9 +67,12 @@
     BORON_TARGET: function (s) { var c = (((s.automation || {}).channels) || []).filter(function (x) { return x && x.id === 'boron_conc'; })[0]; return c ? num(c.setpoint) : null; }
   };
   function read(s, r) { return READ[r] ? READ[r](s) : null; }
-  function holds(s, p, hist, t) {
+  function holds(s, p, hist, t, q) {
+    if (p.op === 'stood') return !!q && q.at != null && t - q.at >= p.v;
     var v = read(s, p.r);
     if (v == null) return false;
+    if (p.op === 'fell') { var f = ((hist || {}).first || {})[p.r]; return f != null && f - v >= p.v; }
+    if (p.op === 'moved' || p.op === 'stuck') { var b0 = ((q || {}).base || {})[p.r]; return b0 != null && (p.op === 'stuck' ? Math.abs(v - b0) < (p.pct ? Math.abs(b0) * p.pct / 100 : p.v) : p.v < 0 ? v - b0 <= p.v : v - b0 >= p.v); }
     if (p.op === 'flat') {
       var h = (hist || {})[p.r] || [], a = [0, 0], b = [0, 0];
       if (!h.length || t - h[0][0] < p.in_s) return false;
@@ -61,18 +81,25 @@
     }
     return p.op === '<' ? v < p.v : p.op === '<=' ? v <= p.v : p.op === '>' ? v > p.v : p.op === '>=' ? v >= p.v : false;
   }
-  function all(s, ps, hist, t) { return (ps || []).every(function (p) { return holds(s, p, hist, t); }); }
-  function fresh() { return { t: null, rules: {}, hist: {} }; }
+  function all(s, ps, hist, t, q) { return (ps || []).every(function (p) { return holds(s, p, hist, t, q); }); }
+  function fresh() { return { t: null, leg: null, rules: {}, hist: {}, first: {} }; }
+  function within(st, a) { return !a || (st >= a[0] && st <= a[1]); }
+  function fill(v, n) { return JSON.parse(JSON.stringify(v).replace(/"\{step\}"/g, String(n)).replace(/\{step\}/g, String(n))); }
   function listens(r, ctx) {
-    var rows = ctx.rows || [];
+    var rows = ctx.rows || [], met = r.row_met_at ? r.row_met_at[ctx.step] : r.row_met;
     return r.leg === ctx.leg && ctx.step >= r.steps[0] && ctx.step <= r.steps[1] &&
-      (r.row_met || []).every(function (i) { return !!rows[i]; }) && !((r.row_unmet_at ? r.row_unmet_at[ctx.step] : r.row_unmet) || []).some(function (i) { return !!rows[i]; });
+      (met || []).every(function (i) { return !!rows[i]; }) && !((r.row_unmet_at ? r.row_unmet_at[ctx.step] : r.row_unmet) || []).some(function (i) { return !!rows[i]; });
   }
   /* ctx: { leg, step (1-based), rows [checked off?], t (plant seconds) } */
   function step(rules, prev, s, ctx) {
     var t = ctx.t, st = prev ? JSON.parse(JSON.stringify(prev)) : fresh(), best = null;
-    if (st.t != null && t < st.t) st = fresh();   // a Rewind or a load: forget everything that came after
-    st.t = t;
+    if (st.leg !== ctx.leg) st = fresh();
+    if (st.t != null && t < st.t) { var keep = st.first; st = fresh(); st.first = keep; }   // a Rewind: forget everything that came after, but not where this walkthrough began
+    st.t = t; st.leg = ctx.leg;
+    var tripped = read(s, 'SCRAMMED') > 0;
+    if (tripped) rules.forEach(function (r) { if (!r.after_trip) { delete st.rules[r.id]; delete st.hist[r.id]; } });   // after a trip the walkthrough's own card speaks
+    rules = rules.filter(function (r) { return r.leg === ctx.leg && (!tripped || r.after_trip); });
+    rules.forEach(function (r) { r.when.forEach(function (p) { if (p.op !== 'fell' || st.first[p.r] != null) return; var v = read(s, p.r); if (v != null) st.first[p.r] = v; }); });
     rules.forEach(function (r) { r.when.forEach(function (p) {   // the trail a 'flat' test reads: it starts when the rule starts to listen
       if (p.op !== 'flat') return;
       var h = st.hist[r.id] = st.hist[r.id] || {}, v = read(s, p.r);
@@ -81,32 +108,43 @@
       if (!h.length || t - h[h.length - 1][0] >= 5) h.push([t, v]);
       while (h.length > 2 && t - h[1][0] > p.in_s) h.shift(); }); });
     rules.forEach(function (r) {
-      var q = st.rules[r.id] || { since: null, on: false, at: null, ok: null, quiet: null };
-      if (q.quiet && (q.quiet.step != null ? q.quiet.step !== ctx.step : t >= q.quiet.until)) q.quiet = null;
-      if (!listens(r, ctx)) q = { since: null, on: false, at: null, ok: null, quiet: q.quiet };
+      var q = st.rules[r.id] || off(null), hist = Object.assign({ first: st.first }, st.hist[r.id]);
+      if (q.quiet && (q.quiet.till_step != null ? ctx.step >= q.quiet.till_step : q.quiet.step != null ? q.quiet.step !== ctx.step : t >= q.quiet.until)) q.quiet = null;
+      if (!listens(r, ctx)) q = off(q.quiet);
       else if (!q.on) {
-        var bad = all(s, r.when, st.hist[r.id], t) && !(r.unless && all(s, r.unless, null, t));
+        var bad = all(s, r.when, hist, t) && !(r.unless && all(s, r.unless, null, t));
+        if (bad && q.since == null) q.step0 = ctx.step;
         q.since = bad ? (q.since == null ? t : q.since) : null;
-        if (bad && t - q.since >= r.hold_s) { q.on = true; q.at = t; q.ok = null; }
+        if (bad && t - q.since >= r.hold_s) { q.on = true; q.at = t; q.ok = null; q.base = {};
+          ((r.doubt || {}).any || []).forEach(function (ps) { ps.forEach(function (p) { var b = p.r ? read(s, p.r) : null; if (b != null) q.base[p.r] = b; }); }); }
       } else {
         var good = r.clear.length > 0 && all(s, r.clear, null, t);
         q.ok = good ? (q.ok == null ? t : q.ok) : null;
-        if (good && t - q.ok >= (r.clear_hold_s || 0)) q = { since: null, on: false, at: null, ok: null, quiet: null };
+        if (good && t - q.ok >= (r.clear_hold_s || 0)) q = off(null);
+        else if (r.doubt && !q.doubt) {   // for two plant-minutes on end: a reading on its way through its first value is not a dead gauge
+          if (!r.doubt.any.some(function (ps) { return all(s, ps, null, t, q); })) q.dsince = null; else if (q.dsince == null) q.dsince = t; else if (t - q.dsince >= 120) q.doubt = true;
+        }
       }
       st.rules[r.id] = q;
-      if (q.on && !q.quiet && (!best || r.priority > best.r.priority || (r.priority === best.r.priority && q.at < best.q.at))) best = { r: r, q: q };
+      var pr = q.doubt ? r.priority - 1000 : r.priority;
+      if (q.on && !q.quiet && (!best || pr > best.pr || (pr === best.pr && q.at < best.q.at))) best = { r: r, q: q, pr: pr };
     });
     if (!best) return { state: st, message: null };
-    var n = 0, nx = best.r.next;
+    var n = 0, nx = best.r.next, d = best.q.doubt ? best.r.doubt : null, m = { id: best.r.id, since: best.q.at, pause: !!best.r.pause && !d, doubt: !!d };
+    if (d) { m.say = d.say; m.why = d.why; m.next = d.next; m.next_index = null; m.press = []; m.every_s = null; m.hl = []; return { state: st, message: m }; }
+    function skip(x) { return !within(ctx.step, x.steps) || !within(best.q.step0, x.seen) || (x.done.length > 0 && all(s, x.done, null, t)); }
     n = Math.min(best.q.n || 0, nx.length - 1);   // it moves forward only: an earlier sentence never comes back while the message stands
-    while (n < nx.length - 1 && nx[n].done.length && all(s, nx[n].done, null, t)) n++;
+    while (n < nx.length - 1 && skip(nx[n])) n++;
     best.q.n = n;
-    return { state: st, message: { id: best.r.id, since: best.q.at, pause: !!best.r.pause, say: best.r.say, why: best.r.why, next: nx[n].say, next_index: n, hl: (nx[n].hl || []).slice() } };
+    m.say = best.r.say; m.why = best.r.why; m.next = fill(nx[n].say, best.q.step0); m.next_index = n; m.hl = (nx[n].hl || []).slice();
+    m.press = fill(nx[n].press || [], best.q.step0); m.every_s = nx[n].every_s || null; m.wait_s = nx[n].wait_s || 0; m.again = !nx[n].again || all(s, nx[n].again, null, t);   // `press`, `every_s`, `again`: for the gate, never sent by the simulator
+    return { state: st, message: m };
   }
+  function off(quiet) { return { since: null, on: false, at: null, ok: null, quiet: quiet, step0: null }; }
   /* the "Leave it" button */
   function leave(rules, prev, id, ctx) {
     var st = JSON.parse(JSON.stringify(prev)), r = rules.filter(function (x) { return x.id === id; })[0];
-    if (r && st.rules[id]) st.rules[id].quiet = r.quiet_s == null ? { step: ctx.step } : { until: ctx.t + r.quiet_s };
+    if (r && st.rules[id]) st.rules[id].quiet = r.quiet_until_step ? (ctx.step < r.quiet_until_step ? { till_step: r.quiet_until_step } : { step: ctx.step }) : r.quiet_s == null ? { step: ctx.step } : { until: ctx.t + r.quiet_s };
     return st;
   }
   RD.InstructorRules = { READ: READ, read: read, step: step, leave: leave, fresh: fresh };
