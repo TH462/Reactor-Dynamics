@@ -31,7 +31,7 @@
     return { t: s.metadata.sim_time, thot: F(i.thot), tcold: F(i.tcold), tavg: F(i.tavg), mwe: Math.round(i.mwe_output) || 0,
              power: Math.max(0, i.power_range), rods: rg.steps, rodsFull: rg.max_steps, dump: Math.round(i.steam_dump_valve) || 0,
              adv: Math.round(i.adv_valve) || 0, tcv: Math.round(i.steam_flow * 100) || 0,
-             feed: (i.fw_flow || 0) + (i.afw_flow || 0), afw: i.afw_flow || 0, afwPump: !!i.afw_pump_running, afwOpen: i.afw_block_open !== false,
+             feed: (i.fw_flow || 0) + (i.afw_flow || 0), afw: i.afw_flow || 0, afwPump: !!i.afw_pump_running, afwOpen: i.afw_block_open !== false, sg: i.sg_level,
              msiv: i.msiv_open !== false, safety: !!i.sg_safety_open, tripped: !!i.turbine_tripped, dumpHand: /^manual/.test((s.control_state || {}).steam_dump_mode || ''), advHand: (s.control_state || {}).adv_mode === 'manual',
              rcp: !!i.rcp_running, mg: !!i.rod_mg_tripped, scrammed: !!(s.rps_state && s.rps_state.scrammed),
              byHand: /^manual/.test((s.rps_state && s.rps_state.last_trip_reason) || ''), decay: Math.round(s.true_state.decay_heat_pct),

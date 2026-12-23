@@ -45,6 +45,8 @@
   function onDump(r) { return r.pointed ? r.pointed === 'dump' : r.dumpOn; }
   function byHand(r) { return onDump(r) ? r.dumpHand : r.advHand; }
   function fed(r) { return r.afw > 0.01 || r.feed > 0.01 || r.afwPump && r.afwOpen; }
+  /* no water goes in and the aux feed valve is shut: the text of step 11 speaks of that valve, so it is outlined beside the question */
+  function shutOff(r) { return !(r.afw > 0.01 || r.feed > 0.01 || r.afwOpen); }
   /* the steam pipe from the steam generator to the turbine: its fittings and valves, and its lengths */
   var STEAM_WAY = 'That is the steam pipe, so you are going the right way. Click the machine at its far end.';
   function each(ids, text) { var o = {}; ids.forEach(function (id) { o[id] = text; }); return o; }
@@ -242,16 +244,19 @@
         found: function (r) { return r.decay >= 1 ? 'Decay heat was about {decay} % of full power, {decayMw} MW, {since} after shutdown.'
           : 'Decay heat was less than 1 % of full power {since} after shutdown.'; } },
 
-      { id: 'nocool', move: 'choose', scope: LOOP1.concat(FEED), omit: OVER_VESSEL, outline: function (r) { return [{ frame: ['ims3wv8ph9p', 'imrsgkz4lq0'] }, { frame: ['imrmssto6d'] }].concat(r.afwOpen ? [] : [{ frame: ['imrpp2g2m8k'] }]); },
+      { id: 'nocool', move: 'choose', scope: LOOP1.concat(FEED), omit: OVER_VESSEL, outline: function (r) { return [{ frame: ['ims3wv8ph9p', 'imrsgkz4lq0'] }, { frame: ['imrmssto6d'] }].concat(shutOff(r) ? [{ frame: ['imrpp2g2m8k'], yes: false }] : []); },
         ask: 'Suppose the steam generator got no water. How soon would the fuel be damaged?',
         choices: [{ id: 'minutes', label: 'Minutes' }, { id: 'hours', label: 'Hours' }, { id: 'days', label: 'Days' }],
-        /* MEASURED 2026-12-23, seeds 42 and 7: after SCRAM the level stands near 70 %, both feeds read 0, and the aux feed pump runs; it feeds from about 36 %, 15 minutes on */
+        /* MEASURED 2026-12-23, seeds 42 and 7: after SCRAM the level stands near 70 %, both feeds read 0, and the aux feed pump runs; it feeds from about 36 %, 15 minutes on.
+         * With the main steam valve shut (seed 42) the level stands near 80 % and no feed pump runs; main feed starts again by itself 449 to 473 s after the shutdown. */
         more: function (r) {
+          var full = r.sg > 45;
           return r.afw > 0.01 ? 'This is not happening now. The aux (auxiliary) feed pump, a second feed pump, is feeding the steam generator.'
             : r.feed > 0.01 ? 'This is not happening now. FEED FLOW shows water going to the steam generator.'
-            : r.afwPump && r.afwOpen ? 'This is not happening now. FEED FLOW reads 0, but the steam generator still holds plenty of water. The aux (auxiliary) feed pump, a second feed pump, is running and adds water when the level gets low.'
+            : r.afwPump && r.afwOpen ? 'This is not happening now. FEED FLOW reads 0, but ' + (full ? 'the steam generator still holds plenty of water. The' : 'the') + ' aux (auxiliary) feed pump, a second feed pump, is running and adds water when the level gets low.'
             : r.afwPump ? 'No water can reach the steam generator now, because the valve after the aux (auxiliary) feed pump is shut. To open it, click the outlined valve on the diagram.'
-            : 'No feed pump is running now. To start one, press AUTO on the AUX FEED WATER card.';
+            : 'No feed pump is running now' + (full ? ', but the steam generator still holds plenty of water.' : '.') + ' To start one, press AUTO on the AUX FEED WATER card.' +
+              (r.afwOpen ? '' : ' The valve after that pump is shut too. To open it, click the outlined valve.');
         },
         moreYes: 'Nothing would take the heat from loop one. Its water would boil away and leave the fuel dry. On this plant the top of the fuel was out of the water after 78 minutes and damaged after 3 hours and 45 minutes.',
         any: 'Press Minutes, Hours or Days.',
@@ -330,7 +335,7 @@
               late: 'You shut the main steam valve. To open it again, click the same valve.' },
       afwv: 'You shut the valve after the aux feed pump. To open it again, click the same valve.',
       reset: 'You reset SCRAM. The rods stay in and the reactor stays shut down. The lesson can go on.',
-      out: 'You moved the rods out a little. To put them back in, hold INSERT on the ROD CONTROL card.',
+      out: 'You moved the rods out. To put them back in, hold INSERT on the ROD CONTROL card.',
       other: 'You used another control. That is fine. The lesson can go on as it is.'
     }
   };
