@@ -154,11 +154,76 @@
     };
   }
 
+  /* THE FLUID THROUGH AN IN-LINE VALVE: its two necks, each drawn from the pipe bolted to it (std_pipe seat / follow), and the
+   * steam through its bore. Water keeps the valve's own dark streak; steam runs through on the pipe's own wisps, so they cross the
+   * valve unbroken. With no pipe joined (a bare mount) the necks take the valve's own contents. */
+  function valveFlow(S, K) {
+    var N = { a: {}, b: {} }, run = null, own = null, wet = false;
+    function seat() {
+      ['a', 'b'].forEach(function (id) { var n = N[id]; if (n.join && n.flow) S.seat(n.flow, n.pts, n.join, 0); });
+      var id = N.a.join ? 'a' : 'b', n = N[id];
+      if (run && n.join && n.pts) S.seat(run.el, id === 'a' ? run.pts : run.pts.slice().reverse(), n.join, Math.hypot(n.pts[1][0] - n.pts[0][0], n.pts[1][1] - n.pts[0][1]));
+    }
+    function paint() {
+      ['a', 'b'].forEach(function (id) {
+        var n = N[id], s = n.state || own;
+        if (!n.flow || !s) return;
+        n.bore.setAttribute('stroke', s.bore);
+        n.flow.style.display = n.state || wet ? '' : 'none';
+        S.follow(n.flow, n.state || Object.assign({}, own, wet ? null : { phase: 'empty' }));
+      });
+      if (!run) return;
+      var s = N.a.state || N.b.state || own, on = wet && !!own && own.phase === 'steam';
+      run.el.style.display = on ? '' : 'none';
+      if (on) S.follow(run.el, Object.assign({}, s, { phase: 'steam', temp: own.temp, moving: true })); else S.dress(run.el, { phase: 'empty' });
+    }
+    return {
+      neck: function (id, group, face, inner) { N[id].bore = group.childNodes[1]; N[id].flow = group.childNodes[2]; N[id].pts = [face, inner]; },
+      bore: function (el, from, to, d) { run = { el: el, pts: [from, to] }; el.setAttribute('data-d', String(d)); el.setAttribute('points', from.join() + ' ' + to.join()); },
+      seat: function () { seat(); paint(); },
+      update: function (state, isWet) { own = state; wet = isWet; paint(); },
+      joinPipe: function (id, j) { N[id].join = j; N[id].state = null; seat(); },
+      paintLeg: function (id, s) { N[id].state = s; paint(); },
+      legEls: function (id) { return N[id]; }
+    };
+  }
+
+  /* A VESSEL'S NOZZLE, ITS BORE PAINTED FROM THE PIPE BOLTED TO IT: the same colour at every steam fraction, and the same bubbles
+   * or wisps running on through it. The water's own dash stays out of it, as it always has. `bore` is the vessel's own rect;
+   * place(s, inward) sets the line, in vessel units from the flange inward, for a drawing at scale `s`. */
+  function nozzle(h, S, K, bore, d) {
+    var g = h('g', { 'data-role': 'nozzle-flow' }), run = null, join = null, state = null, pts = null;
+    function seat() { if (join && run) S.seat(run, pts, join, 0); }
+    function paint() {
+      if (!state || !run) return;
+      bore.setAttribute('fill', state.bore);
+      S.follow(run, state, true);
+    }
+    return {
+      g: g,
+      place: function (s, inward) {
+        RD.BoardH.clear(g);
+        g.setAttribute('transform', 'scale(' + (1 / s).toFixed(4) + ')');
+        pts = inward.map(function (q) { return [q[0] * s, q[1] * s]; });
+        run = K.flowLine({ x1: pts[0][0], y1: pts[0][1], x2: pts[1][0], y2: pts[1][1], d: d, fluid: { bore: '#000000', flow: '#000000' } });
+        g.appendChild(run);
+        S.dress(run, { phase: 'water', temp: 20, v: 0, moving: false, noDash: true });
+        seat(); paint();
+      },
+      joined: function () { return !!state; },
+      joinPipe: function (j) { join = j; state = null; seat(); },
+      paintLeg: function (s) { state = s; paint(); },
+      els: function () { return { bore: bore, flow: run, fill: true }; }
+    };
+  }
+
   var uidCounter = 0;
   RD.BoardH = {
     h: h,
     svgNS: SVG_NS,
     softGlow: softGlow,
+    valveFlow: valveFlow,
+    nozzle: nozzle,
     uid: function (prefix) { return (prefix || 'bd') + (++uidCounter).toString(36); },
     clear: function (el) { while (el.firstChild) el.removeChild(el.firstChild); }
   };

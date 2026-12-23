@@ -39,6 +39,8 @@ var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\
 var CAP = 0.25, EPS = 0.01, COST_RATIO = 3.5;   // 2026-12-19: unchanged; the windows now extend until each side has 15 paints (CI 3.62x on a 4-paint off side). // critic M-B 2026-12-18: 1.5 on a p95 of ~33 paints measured 1.23-1.48x, flaky; the first freeze was 5x.
 // 2.5 -> 3.5 (2026-12-18): CI run 50420578517 (software compositor, CPU x6) measured 2.72x — p95 49.7 vs 18.3 ms, but the
 // 'off' side had 7 paints, so its p95 is its max. Mac 1.23-1.48x. The check exists to catch the 5x freeze; 3.5 still does.
+/* The board fed a loop that has boiled: the snapshot's two leg voids are replaced on the way in, the drawing is the app's own. */
+var BOIL = function (v) { var r = RD.PwrBoard.render; RD.PwrBoard.render = function (s) { if (s && s.true_state) { s.true_state.primary_void_fraction = v; s.true_state.cold_leg_void_fraction = v; } return r.apply(this, arguments); }; };
 var pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 (async function () {
@@ -47,13 +49,14 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   p.on('pageerror', function (e) { errs.push(e.message); });
   await p.goto(URL); await p.waitForSelector('#mainMenuBtn'); await p.waitForTimeout(1500);
   if (!(await p.evaluate(function () { return document.getElementById('missionOverlay').hidden; }))) await p.keyboard.press('Escape');
+  await p.evaluate(BOIL, 0.4);
   await p.evaluate(function () { window.StdPipe._forcePaintLock(); var s = RD.__dev.service(); s.timeAcceleration = 10; RD.__dev.cmd({ action: 'set_load_target', mwe: 70 }); });
   var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await p.waitForTimeout(3000);
   var r = await p.evaluate(function (CAP) { return new Promise(function (res) {
     var FLASH = { alarmCritFlash: 1, 'gauge-alarm-flash': 1, bdActuatedFlash: 1, bdMsgFlash: 1, sbdTripFlash: 1, arcTripFlash: 1 };
     var prevA = new Map(), prevD = new Map(), lastT = 0, iv = [], o = {
-      rot: { n: 0, mx: 0, bound: 0, ex: '' }, loop: { n: 0, mx: 0, bound: 0, ex: '' }, dash: { n: 0, mx: 0, bound: 0, ex: '' }, once: { n: 0, capped: 0 } };
+      rot: { n: 0, mx: 0, bound: 0, ex: '' }, loop: { n: 0, mx: 0, bound: 0, ex: '' }, dash: { n: 0, mx: 0, bound: 0, ex: '' }, mark: { n: 0, mx: 0, bound: 0, ex: '', mix: 0, steam: 0 }, once: { n: 0, capped: 0 } };
     function rec(k, frac, raw, ex) { var e = o[k]; e.n++; if (frac > e.mx) { e.mx = frac; e.ex = ex; } if (raw > CAP + 0.01) e.bound++; }
     var orig = StdPipe.paintTick;
     StdPipe.paintTick = function () {
@@ -84,13 +87,17 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       });
       document.querySelectorAll('polyline[data-dash-sys]').forEach(function (el) {
         if (el.style.display === 'none' || el.style.animationPlayState === 'paused') return;
-        var off = parseFloat(el.getAttribute('stroke-dashoffset')) || 0, q = prevD.get(el), sign = parseFloat(el.getAttribute('data-dash-sign')) || 1;
+        /* a line carrying steam draws its own rows of marks (std_pipe dress); the hidden dash under them stands still. All rows move
+         * together, so the first is measured, in dash periods of 25 px like the dashes (one repeat in four of a 100 px row). */
+        var D = el.__dress, isMark = !!(D && D.rows[0]);
+        var off = parseFloat((isMark ? D.rows[0].el : el).getAttribute('stroke-dashoffset')) || 0, q = prevD.get(el), sign = parseFloat(el.getAttribute('data-dash-sign')) || 1;
         var cyc = parseFloat(el.getAttribute('data-dash-cyc')) || 1.04;
-        prevD.set(el, { off: off, sign: sign });
-        if (q === undefined || !dt) return;
+        prevD.set(el, { off: off, sign: sign, key: isMark ? D.key : '' });
+        if (q === undefined || !dt || q.key !== (isMark ? D.key : '')) return;   // redrawn with other contents: not a step
         if (q.sign !== sign) { o.reversals = (o.reversals || 0) + 1; return; }   // a flow reversal re-phases the line once (setFlowSpeed); not a per-paint step
         var p0 = q.off, d = ((((sign > 0 ? p0 - off : off - p0) / 25) % 1) + 1) % 1;
-        rec('dash', d, dt / 1000 / cyc, el.getAttribute('data-dash-sys') + ' cyc ' + cyc);
+        if (isMark) o.mark[/^water/.test(el.__drawn) ? 'mix' : 'steam']++;
+        rec(isMark ? 'mark' : 'dash', d, dt / 1000 / cyc, el.getAttribute('data-dash-sys') + ' cyc ' + cyc);
       });
     };
     /* 12 s, extended to 40 s until 20 paints are in: a runner sharing the machine paints at ~1/s (MEASURED in an 11-way run_all). */
@@ -103,6 +110,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('rotors (impellers, turbine blades) step at most 0.25 of their visual repeat per paint, and the cap binds', r.rot.n >= 10 && r.rot.bound > 0 && r.rot.mx <= CAP + EPS, JSON.stringify(r.rot));
   ck('looping decoration (bubbles, plumes, sprays, vents) steps at most 0.25 of a cycle per paint, the cap binds, one-shot animations are never capped', r.loop.n >= 10 && r.loop.bound > 0 && r.loop.mx <= CAP + EPS && r.once.capped === 0, JSON.stringify(r.loop) + ', one-shot ' + JSON.stringify(r.once));
   ck('flow dashes step at most 0.25 of a dash period per paint, and the cap binds', r.dash.n >= 10 && r.dash.bound > 0 && r.dash.mx <= CAP + EPS, JSON.stringify(r.dash) + ', reversals ' + (r.reversals || 0));
+  ck('bubbles and wisps step at most 0.25 of a dash period per paint too, in a boiling loop and in the steam lines, and the cap binds', r.mark.mix >= 10 && r.mark.steam >= 10 && r.mark.bound > 0 && r.mark.mx > 0.02 && r.mark.mx <= CAP + EPS, JSON.stringify(r.mark));
   // ---- BLANK READOUTS (owner 2026-12-18: "the readout disappears for a fraction of a second and reappears"). A live CSS
   // animation of transform/opacity -- paused and seeked included -- promotes its element and everything above it to compositor
   // layers; short of GPU tile memory the compositor then draws frames with tiles missing, readouts blank. MEASURED before the

@@ -135,7 +135,26 @@
     // Inlet flange is redrawn on scale change so it keeps a constant on-screen size.
     var flangeG = h('g', null);
 
-    var art = h('g', pointDown ? { transform: 'translate(0,170) scale(1,-1)' } : null, plumeG, hwG, flangeG);
+    /* the steam up the riser, on the wisps of the pipe under it */
+    var runG = h('g', null), run = null, join = null, pipeState = null;
+    function rebuildRun() {
+      var sc = scale || 1;
+      RD.BoardH.clear(runG);
+      runG.setAttribute('transform', 'scale(' + (1 / sc).toFixed(4) + ')');
+      run = K.flowLine({ x1: cx * sc, y1: 164 * sc, x2: cx * sc, y2: 119 * sc, d: Math.min(bore, 14 * sc), fluid: { bore: '#000000', flow: '#000000' } });
+      runG.appendChild(run);
+      if (join) env.StdPipe.seat(run, [[cx * sc, 164 * sc], [cx * sc, 119 * sc]], join, 0, pointDown);
+      paintRun();
+    }
+    function paintRun() {
+      var open = st.openFrac > 0.02, s = pipeState;
+      if (!run) return;
+      riserBore.setAttribute('fill', open ? (s ? s.bore : (st.fl || {}).bore) || EMPTY : EMPTY);
+      run.style.display = open && s ? '' : 'none';
+      if (open && s) env.StdPipe.follow(run, s); else env.StdPipe.dress(run, { phase: 'empty' });
+    }
+
+    var art = h('g', pointDown ? { transform: 'translate(0,170) scale(1,-1)' } : null, plumeG, hwG, runG, flangeG);
 
     var portEl = h('circle', {
       cx: cx, cy: pointDown ? 170 - 164 : 164, r: 0.75, fill: 'none',
@@ -167,7 +186,7 @@
       st.fl = fl;
       var open = f > 0.02;
 
-      riserBore.setAttribute('fill', open ? fl.bore : EMPTY);
+      st.fl = fl; paintRun();
       mouthEl.setAttribute('stroke', open ? CYAN : '#3d5162');
       pipEl.setAttribute('fill', open ? CYAN : '#2a3a46');
       gMouth.setColor(fl.flow);
@@ -217,11 +236,11 @@
       portEl.setAttribute('data-active', open ? '1' : '0');
     }
 
-    rebuildFlange();
+    rebuildFlange(); rebuildRun();
     applyState(true);
 
     var unwatch = env.StdPipe.watchScale(svg, function (s) {
-      if (!scale || Math.abs(s - scale) / s > 0.015) { scale = s; rebuildFlange(); }
+      if (!scale || Math.abs(s - scale) / s > 0.015) { scale = s; rebuildFlange(); rebuildRun(); }
     });
 
     function update(props) {
@@ -233,6 +252,9 @@
     }
     function destroy() { if (unwatch) { unwatch(); unwatch = null; } }
 
-    return { el: svg, update: update, destroy: destroy };
+    return { el: svg, update: update, destroy: destroy,
+      joinPipe: function (id, j) { join = j; pipeState = null; rebuildRun(); },
+      paintLeg: function (id, s) { pipeState = s; paintRun(); },
+      legEls: function () { return st.openFrac > 0.02 ? { bore: riserBore, flow: run, fill: true } : null; } };
   }
 })();

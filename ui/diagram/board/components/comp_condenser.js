@@ -152,6 +152,25 @@
         K.flange({ key: 'cdFl', x: 455 * s, y: shellBot * s, angle: 90, d: 8 })
       ]));
     }
+    /* the turbine's exhaust, through the neck and into the shell: the colour and the wisps of the pipe above it */
+    var inG = h('g', { key: 'inlet' }), inRun = null, inJoin = null, inState = null;
+    C.push(inG);
+    function placeInlet(s) {
+      var P = [[506 * s, shellTop * s], [506 * s, 208 * s]];
+      RD.BoardH.clear(inG);
+      inG.setAttribute('transform', 'scale(' + (1 / s).toFixed(4) + ')');
+      inRun = K.flowLine({ x1: P[0][0], y1: P[0][1], x2: P[1][0], y2: P[1][1], d: 8, fluid: { bore: '#000000', flow: '#000000' } });
+      inRun.style.display = 'none';
+      inG.appendChild(inRun);
+      if (inJoin) env.StdPipe.seat(inRun, P, inJoin, 0);
+      paintInlet();
+    }
+    function paintInlet() {
+      if (!inState || !inRun) return;
+      inRun.style.display = '';
+      neckEl.setAttribute('fill', inState.bore);
+      env.StdPipe.follow(inRun, inState);
+    }
     // port markers (picked up by the board's standard outward stubs)
     C.push(h('circle', { key: 'pmSteam', cx: 506, cy: shellTop, r: 0.75, fill: 'none', 'data-port': 'steam-in', 'data-fluid': 'wetSteam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '0' }));
     C.push(h('circle', { key: 'pmSteam2', cx: 254, cy: shellTop, r: 0.75, fill: 'none', 'data-port': 'steam-in-2', 'data-fluid': 'wetSteam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '0' }));
@@ -203,7 +222,7 @@
     var curS = 0.84;
     renderConns(curS);
     function applyScale(s) {
-      renderConns(s);
+      renderConns(s); placeInlet(s);
       if (panelG) {
         var kU = 0.85 / s;
         panelG.setAttribute('transform', 'translate(' + (380 * (1 - kU)).toFixed(2) + ',' + (640 * (1 - kU)).toFixed(2) + ') scale(' + kU.toFixed(4) + ')');
@@ -244,7 +263,7 @@
         waterStops[1].setAttribute('stop-color', waterC.flow);
         steamStops[0].setAttribute('stop-color', steamC.bore);
         steamStops[1].setAttribute('stop-color', steamC.flow);
-        neckEl.setAttribute('fill', steamC.bore);
+        if (!inState) neckEl.setAttribute('fill', steamC.bore);
         drainEl.setAttribute('fill', waterC.flow);
       }
       if (level !== last.level) {
@@ -294,6 +313,9 @@
 
     function destroy() { if (unwatch) { unwatch(); unwatch = null; } }
 
-    return { el: root, update: update, destroy: destroy };
+    return { el: root, update: update, destroy: destroy,
+      joinPipe: function (id, j) { if (id !== 'steam-in') return false; inJoin = j; inState = null; placeInlet(curS); },
+      paintLeg: function (id, s) { if (id === 'steam-in') { inState = s; paintInlet(); } },
+      legEls: function () { return { bore: neckEl, flow: inRun, fill: true }; } };
   }
 })();

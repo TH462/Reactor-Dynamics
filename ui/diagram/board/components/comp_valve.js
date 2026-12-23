@@ -64,7 +64,7 @@
     var GLOW = env.uid('cvGlow');
 
     var channelEl, gateEl, streakEl, needleEl, sigEl;
-    var portEls = {}, neckRefs = [];
+    var portEls = {}, legs = RD.BoardH.valveFlow(env.StdPipe, K), runG = h('g', null), runEl = null;   // runG: the steam through the bore
 
     var defs = h('defs', null,
       h('filter', { id: GLOW, x: '-60%', y: '-60%', width: '220%', height: '220%' }, [h('feGaussianBlur', { stdDeviation: '6' })]));
@@ -88,7 +88,7 @@
       x1: cx - Rc + 3, x2: cx + Rc - 3, strokeLinecap: 'round', opacity: 0.8, className: 'flow',
       style: { animationDirection: flowDir < 0 ? 'reverse' : 'normal' }
     });
-    sym.push(streakEl);
+    sym.push(streakEl, runG);
     gateEl = h('rect', { x: cx - 8, width: 16, rx: 1.5, fill: GATE, stroke: EDGE, strokeWidth: 1.8 });
     sym.push(gateEl);
 
@@ -143,38 +143,36 @@
     function rebuildConns() {
       var sc = scale || 1, kP = 1 / sc;
       connG.setAttribute('transform', 'scale(' + kP.toFixed(4) + ')');
-      while (connG.firstChild) connG.removeChild(connG.firstChild);
-      neckRefs.length = 0;
+      runG.setAttribute('transform', 'scale(' + kP.toFixed(4) + ')');
+      RD.BoardH.clear(connG); RD.BoardH.clear(runG);
       [-1, 1].forEach(function (sg) {
         var ex = (cx + along[0] * sg * (Rc - 1)) * sc, ey = (cy + along[1] * sg * (Rc - 1)) * sc;
         var px = (cx + along[0] * sg * R) * sc, py = (cy + along[1] * sg * R) * sc;
         var pg = K.pipe({ x1: ex, y1: ey, x2: px, y2: py, d: sizeD, fluid: { bore: '#000000', flow: '#ffffff' }, flow: true, dir: sg * flowDir > 0 ? 1 : -1 });
-        neckRefs.push({ bore: pg.childNodes[1], flow: pg.childNodes[2] });
+        legs.neck(sg < 0 ? 'a' : 'b', pg, [px, py], [ex, ey]);
         connG.appendChild(pg);
         connG.appendChild(K.flange({ x: px, y: py, angle: orient === 'vertical' ? 90 : 0, d: sizeD }));
       });
-      colorizeConns();
+      runEl = K.flowLine({ x1: 0, y1: 0, x2: 1, y2: 0, d: sizeD, fluid: { bore: '#000000', flow: '#000000' }, dir: flowDir });
+      runG.appendChild(runEl);
+      placeRun();
     }
-
-    function colorizeConns() {
-      var fl = st.fl;
-      if (!fl) return;
-      neckRefs.forEach(function (r) {
-        r.bore.setAttribute('stroke', fl.bore);
-        r.flow.setAttribute('stroke', fl.flow);
-        r.flow.style.display = st.wet ? '' : 'none';
-        if (st.speed > 0) K.setFlowSpeed(r.flow, st.speed, false, st.sys);   // runs with the pipe bolted to it
-        if (st.contents && env.StdPipe.lookOn && env.StdPipe.lookOn()) env.StdPipe.dress(r.flow, { phase: st.contents, temp: st.temp, moving: true });
-      });
+    /* through the opening under the gate, along the body's own axis (the symbol is turned for a vertical run; the ends of its
+     * bore are the necks' inner ends either way) */
+    function placeRun() {
+      var sc = scale || 1, gap = st.gap || 0, y = (cy + bore / 2 - gap / 2) * sc;
+      if (!runEl) return;
+      legs.bore(runEl, [(cx - Rc + 1) * sc, y], [(cx + Rc - 1) * sc, y], +Math.max(1, Math.min(sizeD, gap * sc)).toFixed(1));
+      legs.seat();
     }
 
     var applied = {};
     function applyState(force) {
       var openFrac = Math.max(0, Math.min(1, st.openFrac));
-      if (!force && applied.openFrac === openFrac && applied.contents === st.contents && applied.temp === st.temp && applied.flow === st.flow) return;
-      applied.openFrac = openFrac; applied.contents = st.contents; applied.temp = st.temp; applied.flow = st.flow;
+      if (!force && applied.openFrac === openFrac && applied.contents === st.contents && applied.temp === st.temp && applied.flow === st.flow && applied.speed === st.speed) return;
+      applied.openFrac = openFrac; applied.contents = st.contents; applied.temp = st.temp; applied.flow = st.flow; applied.speed = st.speed;
 
-      var fl = st.contents ? ((env.StdPipe.lookOn && env.StdPipe.lookOn()) ? env.StdPipe.fluidAt(st.contents, st.temp, 0) : K.phaseTempColor(st.contents, st.temp)) : (K.FLUIDS[fluidKey] || K.FLUIDS.coolWater);
+      var fl = st.contents ? K.phaseTempColor(st.contents, st.temp) : (K.FLUIDS[fluidKey] || K.FLUIDS.coolWater);
       var isEmpty = !!fl.empty;
       var open = openFrac > 0.02; // source: flow > 2 (%)
       var wet = open && !isEmpty && st.flow;   // flowing (streak + downstream pipe); st.flow gates a "open but not flowing" valve
@@ -194,7 +192,7 @@
       // own line, and the owner's "valves STILL have the light colored dashes" after #350.
       // `fl.flow` is the DARKER of the pair since #350 item 20 inverted the convention, and it is
       // exactly what the adjoining pipe's dashes use, so a dash crosses the valve unchanged.
-      if (wet) {
+      if (wet && st.contents !== 'steam') {
         streakEl.style.display = '';
         streakEl.setAttribute('stroke', fl.flow);
         streakEl.setAttribute('stroke-width', String(Math.max(1.6, bore * 0.24 * openFrac + 0.6)));
@@ -222,7 +220,9 @@
         portEls[id].setAttribute('data-active', active);
       });
 
-      colorizeConns();
+      st.gap = gap;
+      placeRun();
+      legs.update({ bore: fl.bore, flow: fl.flow, phase: st.contents || 'water', temp: st.temp, speed: st.speed, sys: st.sys, rev: false, moving: true, still: 0 }, wet);
     }
 
     rebuildConns();
@@ -239,7 +239,6 @@
       if (props.temp != null && !(Math.abs(props.temp - st.temp) < 0.5)) st.temp = props.temp;   // not on noise
       if (props.speed > 0 && props.speed !== st.speed) {
         st.speed = props.speed; st.sys = props.sys;
-        neckRefs.forEach(function (r) { K.setFlowSpeed(r.flow, st.speed, false, st.sys); });
       }
       if (props.flow != null) st.flow = !!props.flow;
       applyState(false);
@@ -249,6 +248,6 @@
       if (unwatch) { unwatch(); unwatch = null; }
     }
 
-    return { el: svg, update: update, destroy: destroy };
+    return { el: svg, update: update, destroy: destroy, joinPipe: legs.joinPipe, paintLeg: legs.paintLeg, legEls: legs.legEls };
   }
 })();

@@ -168,7 +168,7 @@
       for (var j = 0; j < 6; j++) { var t = (b[0] + j * 60) * Math.PI / 180; kids.push(h('circle', { cx: (b[1] * Math.cos(t)).toFixed(2), cy: (b[1] * Math.sin(t)).toFixed(2), r: b[2] })); }
       return h('g', { 'class': 'pump-cav r' + (n + 1), 'data-pump-cav': String(n + 1), style: { display: 'none' } }, kids);
     });
-    var cavG = h('g', { fill: '#eefaff', stroke: EDGE, strokeWidth: 0.9 }, cavRings);
+    var cavG = h('g', { fill: env.StdPipe.BUBBLE || '#e8eaeb', stroke: EDGE, strokeWidth: 0.6 }, cavRings);
     var impellerG = h('g', { key: 'impeller', style: { transformBox: 'fill-box', transformOrigin: 'center' } }, [vaneG, cavG, hub, nut]);
     var wheelG = h('g', { 'data-role': 'pump-wheel', transform: 'scale(' + (mirror ? -k : k).toFixed(4) + ' ' + k.toFixed(4) + ')' }, impellerG);
 
@@ -222,35 +222,14 @@
       h('g', { key: 'rcpScene' }, [h('defs', null, [SU.def, DI.def]), SU.wall, casing, bolts, SU.flange, DI.flange, volute,
         inner, eye, SU.bore, SU.flow, DI.flow, wheelG, bodyG, arcsG, ctrlG, SU.port, DI.port]));
 
-    /* Seat a neck's dashes on its pipe's (comp_tee.js seat): drawn the same way along, and offset by the arc length to the
-     * neck's end, which stands `over` px up the pipe. `offset` is where the pipe's dashes stand now, for a line that is held still. */
-    function seat(N) {
-      var j = N.join;
-      if (!j) return;
-      var P = K.DASH_PERIOD || 25, pts = j.atEnd ? [N.q, N.c] : [N.c, N.q];
-      var shift = j.atEnd ? j.len - N.over : N.over - N.len, off = (j.drawn < 0 ? 1 : -1) * P * j.t + shift;
-      var t = ((j.drawn < 0 ? off : -off) / P) % 1;
-      N.flow.setAttribute('points', pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '));
-      N.flow.setAttribute('data-dash-t', ((t + 1) % 1).toFixed(6));
-      if (j.w != null) {   // the same seat over 100 px (comp_tee.js seat)
-        var o4 = (j.drawn < 0 ? 1 : -1) * 100 * j.w + shift;
-        N.flow.setAttribute('data-dash-side', String(j.side || 0));
-        N.flow.setAttribute('data-dash-w', ((((j.drawn < 0 ? o4 : -o4) / 100) % 1 + 1) % 1).toFixed(6));
-      }
-      N.flow.setAttribute('data-dash-dir', String(j.drawn));
-      N.flow.setAttribute('data-dash-sign', String(j.drawn));
-      if (isFinite(j.offset)) N.flow.setAttribute('stroke-dashoffset', (j.offset + shift).toFixed(2));
-    }
+    // a neck's marks cross the flange unbroken (std_pipe seat); its own end stands `over` px up the pipe
+    function seat(N) { if (N.join) env.StdPipe.seat(N.flow, [N.q, N.c], N.join, -N.over); }
     function paintNeck(N, s) {
       var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys, s.v, s.strat].join('|');
       if (key === N.key) return;
       N.key = key;
       N.stop1.setAttribute('stop-color', s.bore);
-      N.flow.setAttribute('stroke', s.flow);
-      if (s.speed > 0) K.setFlowSpeed(N.flow, s.speed, s.rev, s.sys);
-      N.flow.style.animationPlayState = s.moving ? 'running' : 'paused';
-      N.flow.style.opacity = s.moving ? 0.92 : s.still;
-      if (s.phase && env.StdPipe.lookOn && env.StdPipe.lookOn()) env.StdPipe.dress(N.flow, s);
+      env.StdPipe.follow(N.flow, s);
     }
 
     var lastOn = null;        // rendered ON state (spd > 2), toggle click emits its inverse.
@@ -309,7 +288,8 @@
       }
 
       // how many rings of bubbles, 0 to 3: only in a turning wheel, and only in water (a pump full of steam has nothing left to boil)
-      var bub = spd > 2 && props.contents !== 'steam' ? Math.max(0, Math.min(3, props.bubbles || 0)) : 0;
+      // no bubbles in a pump full of steam: they end at 90 %, where the pipe's own bubbles end (std_pipe)
+      var bub = spd > 2 && props.contents !== 'steam' && !(props.v >= 0.9) ? Math.max(0, Math.min(3, props.bubbles || 0)) : 0;
       if (bub !== lastBub) {
         lastBub = bub;
         cavRings.forEach(function (g, n) { g.style.display = n < bub ? '' : 'none'; });
@@ -317,11 +297,11 @@
 
       var temp = props.temp != null && Math.abs(props.temp - lastTemp) < 0.5 ? lastTemp : props.temp;   // not on noise
       var contents = props.contents === 'steam' ? 'steam' : 'water';
-      var v = (env.StdPipe.lookOn && env.StdPipe.lookOn()) && props.v > 0 ? Math.round(props.v * 100) / 100 : 0;   // steam by volume (the pipe look)
+      var v = props.v > 0 ? Math.round(props.v * 100) / 100 : 0;   // steam by volume
       if (temp !== lastTemp || contents !== lastContents || v !== lastV) {
         lastTemp = temp; lastContents = contents; lastV = v;
         svg.setAttribute('data-contents', contents);
-        var c = v ? env.StdPipe.fluidAt('water', temp, v).bore : fluidColor(temp, contents);
+        var c = v && temp != null ? env.StdPipe.fluidAt('water', temp, v).bore : fluidColor(temp, contents);
         SU.stop0.setAttribute('stop-color', c);
         DI.stop0.setAttribute('stop-color', c);
         [SU, DI].forEach(function (N) { if (!N.join) paintNeck(N, bare(temp, contents)); });
