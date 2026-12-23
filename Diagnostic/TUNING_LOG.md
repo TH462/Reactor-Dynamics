@@ -29,13 +29,23 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-23-develop-t (lane/raise4: raise power step 4 split in two; UNFINISHED, routes parts b, c, g, j red)
+## Session log — 2026-12-23-develop-t (lane/raise4: raise power step 4 split in two)
 
 - **Step 4 (11 lines) is step 4, 15 MWe (6 lines), and step 5, 30 MWe (5).** Reading player, real seconds, seeds 42 7 5 123 14: from the menu 529–536 before, 552–563 after; after the startup 549–574 before, 563–581 after. Seed 42: old step 4 125 / 152 s,
   now 62 + 76 / 89 + 76. The extra is one more card to read and Continue, then a longer warm-up in step 9.
 - **The routes harness gave the old step 4 two free plant-minutes.** Its replay-only `hold: 2900` put the lit Continue at 600× (`run_walkthrough_routes.js`, the `hold >= 1800` fallback in the speed choice), 2.00 plant-min against 0.07 on every other step. The split
   removed that. MEASURED on the OLD card with the ride taken out: `cold_late_5` trips on pressurizer level high 4 of 4 (it completed 8 of 8 with the ride); on the new card 8 of 8. So the reds that follow are the test's clock, not the split. Do not restore the ride to go green.
 - **Both replays issued a step's `cmd` at entry even when it is a later row of an ordered step:** LOAD 15 went in at ΔREF −5.4 °F (−3.0 °C) and stood 4b down. They now wait for the row (`rowTurn`, and `staged` in procedures_harness).
+
+- **The reds, one at a time.** (1) `typical` pulls: 1 tap asked, 0 moved at 102 % in step 10, 1 of 8 seeds. The card already answers it ("If a tap does nothing, wait a plant-minute and tap
+  again"), so the check passes a LONE dead tap on a step that says so; `raise_pull_at_100` stays red. (2) `cold_late_6`: **a defect in the card.** Step 6 checks itself off 26.3 plant-minutes after LOAD 50
+  with letdown still shut (Pressurizer Level High lit at 24.6), and step 7 never mentioned letdown: a trip on pressurizer level high 7.3 plant-minutes later, 8 of 8 seeds. The old card
+  finished a 25-minute absence on 8 of 8 and tripped at 30. Step 7a now has the LETDOWN line and 6b says to pause before stepping away: 34 minutes finishes on 8 of 8. Touching nothing at all after
+  LOAD 50 still trips (30 plant-minutes with 30 steps in; 84 with the rods where step 5 left them, on steam generator level low). (3) Lower power step 2 lit
+  Pressurizer Level High on 6 of 8 climb seeds and Coolant Temperature Above Program on 1 of 8, and step 4 Pressurizer Pressure Low on 1 chained ride, all unnamed: now named "You may see".
+- **Injections re-aimed, none deleted:** `raise_no_warm_9` must_complete -> end_band (it finishes 4.8 to 7.7 °F (2.7 to 4.3 °C) cold), `raise_pace_old` seed 7 (4 of 8 seeds strand at step 10),
+  `raise_set_uncapped` seed 42 against a per-step bound of 140 s (was 180; step 9 keeps 180), `raise_8_alarm_drops` seed 14, `raise_4_pressure_unnamed` swaps the name. New: `raise_pause_4_unlatched`, `raise_7_no_letdown_cue`.
+- **Card height at 1366x768:** step 4 993 -> 840 px, step 5 724 -> 623 px, in a 459 px panel. Both still scroll. Words only; actions, order and grades unchanged.
 
 ## Session log — 2026-12-23-develop-s (lane/raise4: raise power on the pressurizer that loses heat)
 
