@@ -528,15 +528,16 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 - **Do not fight the dilution during the climb.** The falling boron warms the water by about 3 °F (1.7 °C) a plant-minute, and each load
   increase uses that heat. Holding ΔREF at zero between load increases means inserting rods against the boron: measured, 80 to 106
   steps in and 28 to 41 plant-minutes for the first 30 MWe, against no steps in and 11 to 18 plant-minutes when the load follows. The
-  warm side is wide for that reason. One real plant's limit for a critical reactor is ±10 °F (±5.6 °C) from program (McGuire
-  OP/0/A/6100/006 step 2.2, ML020440789), and real plants make up the power defect with dilution (WTSM 19, ML11223A342).
+  warm side is wide for that reason. Real plants also make up the power defect with dilution (WTSM 19, ML11223A342).
 - **At full power, with the boron at its target, hold ΔREF within ±1.5 °F (±0.8 °C) for 5 plant-minutes.**
   On a plant with automatic rod control, that controller keeps the same band: it starts the rods at 1.5 °F (0.8 °C)
   off program and stops them at 1.0 °F (0.6 °C) (WTSM 8.1, ML11223A252). This plant has none (**03** §14.3): the taps
   are yours.
 - **ΔREF swings while the load moves.** TREF follows the LOAD setting, so each LOAD step drops ΔREF at once (15 MWe is
   about 5 °F (2.8 °C)); measured, it reaches 10 to 20 °F (5.6 to 11.1 °C) low on the 30 MWe stage before the rods catch up, and up to
-  15 °F (8.3 °C) high while the next load increase begins. The band applies after OUTPUT arrives; it is not a limit during the climb.
+  15 °F (8.3 °C) high while the next load increase begins. **If you stop between load increases, press Pause.** With the clock running, tap
+  INSERT whenever ΔREF is above +5.0 °F (+2.8 °C): left alone for 5 minutes the falling boron warms the water about 24 °F (13.3 °C) past program and
+  the atmospheric dump valve opens fully. Measured, 15 minutes alone does not trip the reactor. The band applies after OUTPUT arrives; it is not a limit during the climb.
 - **Below the band before the first LOAD move, leave the rods** while BORON CHEM falls and let the dilution bring the water up:
   measured from the startup walkthrough, ΔREF reads about −8 °F (−4.4 °C) and reaches the band in about 5 plant-minutes. Withdrawing on
   top of the dilution left the water still climbing when LOAD went in, the lag after LOAD never showed, and the stage's warm-up raised

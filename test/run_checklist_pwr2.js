@@ -3711,6 +3711,9 @@ if (!only && RUN_LIVE) {
             return f && !f.latch && ((f.p === e.p && f.op === e.op && (e.op === '~' || +f.v >= +e.v)) ||
               (e.op === 'stopped' && e.p === 'control_bank_steps' && +f.still_s >= +e.v));
           });
+          /* ...or, for a `cont` AVG COOLANT TEMPERATURE row, an EARLIER ΔREF band row held in the same step (2026-12-23-develop-r, raise power 4 and 5): that hold
+           * has already graded the same water, and an unlatched row put Continue out on a player who paused. Only `cont`, only that pair. */
+          if (e.cont && e.p === 'tavg_c' && st.accs.slice(0, i).some(function (f) { return f && f.p === 'tavg_tref_dev_c' && f.op === '~' && +f.hold_s > 0; })) later = true;
           if (!st.accs_ordered || !hold || !later) bad.push(p.id + ':' + (k + 1) + ':' + i);
         });
       });
