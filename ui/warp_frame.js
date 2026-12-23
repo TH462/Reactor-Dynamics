@@ -9,9 +9,9 @@
 (function (g) {
   'use strict';
   var RD = g.RD = g.RD || {};
-  /* speed -> [thickness, dash, period (px), seconds a period]: the owner-approved values */
-  var LEVELS = { 5: [3, 14, 36, 1.8], 10: [3, 18, 42, 1.3], 60: [4, 36, 64, 1.0], 600: [6, 72, 112, 0.86], 3600: [7, 130, 180, 0.69] };
-  var REST = [3, 8, 36, 3];          // the last thing drawn on the way out, slower and shorter than 5x
+  /* speed -> [thickness, dash, period (px), seconds a period]: the owner-approved values; a third thinner at the owner's request (2026-12-22) */
+  var LEVELS = { 5: [2, 14, 36, 1.8], 10: [2, 18, 42, 1.3], 60: [3, 36, 64, 1.0], 600: [4, 72, 112, 0.86], 3600: [5, 130, 180, 0.69] };
+  var REST = [2, 8, 36, 3];          // the last thing drawn on the way out, slower and shorter than 5x
   var STEPS = [5, 10, 60, 600, 3600], EASE_MS = 1000, FADE_MS = 250;
   var el = null, now = 0, easing = false, timers = [];
   function host() {

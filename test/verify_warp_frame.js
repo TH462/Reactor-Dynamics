@@ -66,7 +66,7 @@ function serve() {
   });
 }
 /* the approved demo's table: speed -> thickness / dash / period / seconds a period */
-var WANT = { 5: '3px/14px/36px/1.8s', 10: '3px/18px/42px/1.3s', 60: '4px/36px/64px/1s', 600: '6px/72px/112px/0.86s', 3600: '7px/130px/180px/0.69s' };
+var WANT = { 5: '2px/14px/36px/1.8s', 10: '2px/18px/42px/1.3s', 60: '3px/36px/64px/1s', 600: '4px/72px/112px/0.86s', 3600: '5px/130px/180px/0.69s' };
 var KIT = function () {
   function g(i) { return document.getElementById(i); }
   window.__w = {
