@@ -141,6 +141,8 @@ and a quote.
   DASHED amber for caution and SOLID red for alarm, so line style alone separates them; the six
   vital tiles get the same box and tag on their amber/red bands. All steady: the alarm tile keeps
   the only flash (2026-12-17).
+- **The Three Mile Island walkthrough is removed; the Three Mile Island scenario is kept.**
+  *(OWNER RULING, 2026-12-22: "there are two old versions of three mile island in the walkthroughs that should be removed. I think we should just keep the scenario version unless you disagree.")*
 
 ## The plant is the ground truth; evidence; testing order
 

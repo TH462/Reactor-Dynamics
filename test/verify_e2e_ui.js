@@ -5953,7 +5953,13 @@ async function testObservationStepAckButton(page) {
   await page.goto(base, { waitUntil: 'networkidle', timeout: 90000 });
   await dismissMission(page);
   await waitBoardLive(page, 20000);
-  await startWalkthrough(page, 'pwr_tmi2_meltdown');
+  /* No shipped walkthrough has a step with no acceptance predicate since 2026-12-22 (the Three Mile Island walkthrough
+   * held the last), so the first heatup step is stripped to one, before the walkthrough reads the pool. */
+  await page.evaluate(function () {
+    var s0 = globalThis.RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[0];
+    delete s0.acc; delete s0.accs;
+  });
+  await startWalkthrough(page, 'pwr_heatup');
 
   /* Find the step the report is about — NO predicate, so nothing can grade it and the only way
    * off it is the button. Derived from the running pool, never a hand-written index: the legs
@@ -5968,8 +5974,8 @@ async function testObservationStepAckButton(page) {
     return null;
   });
   if (!target) {
-    throw new Error('#656 control: pwr_tmi2_meltdown carries no predicate-free step any more — ' +
-      'repoint this check at a leg that does, or the class is untested');
+    throw new Error('#656 control: the stripped heatup step did not reach the running walkthrough — ' +
+      'the class is untested');
   }
   log.push('target: step ' + (target.i + 1) + ' (no acceptance predicate) — "' + target.text + '"');
 
