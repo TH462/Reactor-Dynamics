@@ -35,7 +35,7 @@ var INJECTS = {
   sticky: { file: '/ui/warp_frame.js', from: 'if (rate <= 1) { if (now && !easing) ease(); return; }', to: 'if (rate <= 1) return;' },
   cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 60px; line-height: 60px;\n  background: #8393a0' },
   relay:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'rebuildConns(); relayText(brEls);', to: 'rebuildConns();' },
-  advtext: { file: W, from: "stood in the MSIV's outline */, left: 1148", to: "stood in the MSIV's outline */, left: 1134" },
+  advtext: { file: W, from: "stood in the MSIV's outline */, left: 1172", to: "stood in the MSIV's outline */, left: 1158" },
   sfmark:  { file: W, from: 'SAFETY_MARK_T = 226', to: 'SAFETY_MARK_T = 238' },
   advplume: { file: '/ui/diagram/board/components/comp_atmospheric_dump.js', from: 'var far = 34 + 60 * f, half = 9 + 17 * f,', to: 'f = 1; var far = 94, half = 26,' },
   rodcard:  { file: W, from: "card(530, 190, 255, 218, 'P')", to: "card(530, 190, 255, 225, 'P')" },
