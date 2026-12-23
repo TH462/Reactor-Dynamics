@@ -4,7 +4,7 @@
  *  3 STEP       the top of BACKGROUND on step 1 of four walkthroughs is no lower than before the restyle.
  *  4 SPEED BAR  the speed buttons do not move when the actual-rate readout appears, widens or goes.
  *  5 NOTICE     the panel under the header does not move when a notice comes or goes, and each notice fits its two lines.
- * Prove a check: node test/verify_panel_ui.js --inject=contrast|cut|step|speed|notice|long|focus  (must FAIL).
+ * Prove a check: node test/verify_panel_ui.js --inject=contrast|cut|step|speed|notice|long|focus|order  (must FAIL).
  * --wide draws the page in a font about 15% wider (a stand-in for CI's Linux fonts); the same checks must pass. */
 'use strict';
 const path = require('path'), { chromium } = require('playwright-core');
@@ -16,6 +16,7 @@ const CSS = {
   notice: '.warp-row { height: auto !important; }',
   long: '.warp-info { font-size: 14px !important; }',
   focus: '.speed button:focus-visible, .seg button:focus-visible { outline-offset: 1px !important; }',
+  order: '.sim-controls .brand { grid-row: 1 !important; } .sim-controls > .clock { grid-row: 4 !important; }',
   speed: '.warp-label { grid-row: 5 !important; } .speed { grid-column: 1 / 3 !important; }'
 };
 const WIDE = process.argv.includes('--wide') ? 'body, body * { font-family: Verdana, "DejaVu Sans" !important; }' : '';
@@ -96,6 +97,11 @@ const contrast = () => {
       await p.goto('file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1');
       if (INJ || WIDE) await p.addStyleTag({ content: CSS[INJ] || WIDE });
       await p.waitForTimeout(1500);
+      /* THE CLOCK ON TOP, THE LOGO UNDER THE SPEED BUTTONS *(OWNER, 2026-12-23: "Swap the location of the sim time and the REACTOR DYNAMICS
+       * logo. I think this would put the clock in a more visible location.")*; Play stays on the clock's line. INJECT=order */
+      const od = await p.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), c = r('#clock'), pl = r('#playBtn'), sp = r('#speed'), lg = r('.sim-controls .brand'), tl = r('.sim-tools');
+        return { v: [c, sp, lg, tl].map(q => Math.round(q.top)), beside: pl.top < c.bottom && pl.bottom > c.top, over: [c, pl, sp, lg, tl].some((a, i, all) => all.some((b, j) => j > i && a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5)) }; });
+      ck('the clock is first in the side panel with Play beside it, then the speed buttons, then the logo and the tools, none over another' + at, od.v[0] < od.v[1] && od.v[1] < od.v[2] && od.v[2] < od.v[3] && od.beside && !od.over, JSON.stringify(od));
       const con = async (w) => { const r = await p.evaluate(contrast); ck('contrast, ' + w + at, r.seen > 15 && !r.out.length, r.seen + ' texts; ' + r.out.slice(0, 5).join(' | ')); };
       await con('Main Menu');
       await p.evaluate(() => document.querySelector('[data-mmode="walkthroughs"]').click()); await con('walkthrough list');
