@@ -239,7 +239,7 @@ When you lower the pressure on purpose, two protections would act. Block them fi
 | **PZR PRESS LO-LO** | Trip the reactor at 1775 psi (12.24 MPa) | Pressure is below 1973 psi (13.6 MPa) and power is below 8 % |
 | **SI REACTOR TRIP** | Start emergency injection at 1715 psi (11.824 MPa) | Pressure is below 1973 psi (13.6 MPa) |
 
-Both come back by themselves when pressure rises above 1973 psi. While they are blocked, a real leak will not start injection on low pressure. Watch the pressure yourself.
+Both come back by themselves when pressure rises above 1973 psi. While **SI REACTOR TRIP** is blocked, neither a leak nor a broken steam line starts injection on low pressure. Only high containment pressure still does. Watch the pressure yourself.
 
 ### 2.3.4 The 1/M plot
 
@@ -250,7 +250,7 @@ Both come back by themselves when pressure rises above 1973 psi. While they are 
 
 The pressurizer sets the pressure of the reactor coolant. High pressure is what keeps the water liquid at 610 °F (321.1 °C). If the pressure falls far enough, the water boils and the fuel can lose its cooling.
 
-It is a tall tank, part water and part steam, joined to the hot leg. Heaters at the bottom boil water and raise the pressure. A spray of cooler water at the top condenses steam and lowers it.
+It is a tall tank, part water and part steam, joined to the hot leg (the pipe that carries hot water away from the reactor). Heaters at the bottom boil water and raise the pressure. A spray of cooler water at the top condenses steam and lowers it.
 
 ### 2.4.1 What you can do
 <!-- was 03 §5.2, 03 §5.3, 03 §6.1, 03 §6.2 -->
@@ -279,7 +279,7 @@ The first four are on the **PRESSURIZER (PZR)** card. The valves are at the top 
 | **PORV** | CLOSED | What the relief valve was told to do, which may not be what it did |
 | **SAFETY** | SHUT | Whether the safety valves are lifting. They have no control |
 | Temperature beside the relief valve | 122 °F (50 °C) | It rises when steam is passing the valve |
-| Pressure under the relief tank | 3 psig (0.02 MPa) | It rises while a relief valve is passing |
+| Pressure under the relief tank | 3 psig (0.02 MPa), measured from the pressure of the air | It rises while a relief valve is passing |
 
 ### 2.4.3 What happens at each pressure
 
@@ -483,7 +483,7 @@ The **ECCS** card (emergency core cooling system) runs the pumps that push borat
 In **AUTO**, any one of these starts the pumps:
 
 - Primary pressure below 1715 psi (11.824 MPa).
-- Steam pressure below about 328 psi (2.26 MPa).
+- Steam pressure below about 328 psi (2.26 MPa), unless **SI REACTOR TRIP** is blocked.
 - Containment pressure above 3.5 psig (0.024 MPa).
 
 The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and **MODE** then reads **NOT AUTO**.

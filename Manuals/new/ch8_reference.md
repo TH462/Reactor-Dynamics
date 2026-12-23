@@ -85,7 +85,7 @@ SI is short for safety injection, the signal that starts emergency injection. HP
 | Full spray flow | **7.6 lbm/s (3.45 kg/s)** | None when the pressurizer is full of water |
 | Letdown isolation | Pressurizer level at **17 %** | Letdown shuts and the heaters switch off. Heaters can run again above 20 %. Open letdown yourself |
 | HPI start (Safety Injection) | Primary pressure at **1715 psi (11.824 MPa)** | The pumps start if **ECCS** is in **AUTO** |
-| HPI start (SI on low steam pressure) | Steam pressure at **328 psi (2.26 MPa)** | The same |
+| HPI start (SI on low steam pressure) | Steam pressure at **328 psi (2.26 MPa)** | The same. **SI REACTOR TRIP** blocks this start too |
 | **SI backup (containment)** | Containment at **18.1 psi (0.125 MPa)**, 3.5 psig on the card | The same. Cannot be blocked |
 | Feedwater isolation (on SI) | Primary pressure at **1715 psi (11.824 MPa)** | Any SI signal that stands for 32 seconds shuts main feedwater |
 | **Fan coolers, safety realign** | Any SI signal, such as containment at 18.1 psi (0.125 MPa) | The containment fans change to accident cooling |
@@ -102,7 +102,7 @@ SI is short for safety injection, the signal that starts emergency injection. HP
 | Turbine trip (circulating water) | Both cooling-water pumps stopped, 0 running | The turbine trips at once |
 | Turbine trip (overspeed) | **1980 RPM** | Never reached here. This turbine does not turn faster than 1800 RPM |
 | Steam dump condenser interlock (C-9) | Condenser pressure at **7.6 inHg (25.7 kPa)**, about 22.3 inHg (75.5 kPa) of vacuum | The steam dump is held shut. It is released at about 24.9 inHg (84.3 kPa) of vacuum |
-| Steam dump (pressure mode) | **1020 psi (7.03 MPa)** | With the turbine tripped, the dump holds steam pressure here |
+| Steam dump (pressure mode) | **1020 psi (7.03 MPa)** | With the turbine tripped and **AUTO** pressed again, the dump holds steam pressure here |
 | Steam dump (trip-open mode) | Fully open **33.1 °F (18.4 °C)** above 547 °F (286.1 °C) | On a turbine trip it opens by coolant temperature |
 | **Atmospheric dump (ADV)** | **1055 psi (7.27 MPa)** | Lets steam out to the air, capacity 5 % of rated steam flow |
 | Open SG safety | **1099 psi (7.58 MPa)** | The first safety valve opens. It shuts at 1063 psi (7.33 MPa) |
@@ -145,7 +145,8 @@ These four are the choices for free play. The scenarios in chapter 7 have their 
 | Cooling | steam generator | steam generator | steam dump | shutdown cooling (RHR) |
 
 - At **At Power — power ascension**, xenon builds from the start. Expect to correct for it over the next two days.
-- **Cold Shutdown** has the pressurizer heaters in **MANUAL** at 9 % and the spray in **MANUAL** and shut. **SET PZR PRESSURE** does nothing until you press **AUTO** on **HEATER**. The accumulator valve is shut and both low-pressure blocks are in place.
+- The **SUBCOOLING MARGIN** tile stops at 149 °F (82.8 °C), so it reads 149 at **Cold Shutdown**.
+- **Cold Shutdown** has the pressurizer heaters in **MANUAL** at 9 % and the spray **OFF**. **SET PZR PRESSURE** does nothing until you press **AUTO** on **HEATER**. The accumulator valve is shut and both low-pressure blocks are in place.
 
 ## 8.5 Boron table
 

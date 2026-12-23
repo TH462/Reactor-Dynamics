@@ -197,7 +197,7 @@ Every control on the board issues one of these. Section numbers are the new manu
 | Accumulator discharge isolation (§2.7.2) | `open_accumulator_valve` / `close_accumulator_valve` | — |
 | Generator **LATCH** (§3.4) | `latch_turbine` | — |
 | Generator **TRIP** (§3.4) | `trip_turbine` | — |
-| Generator **OFF** — planned offline (§3.4) | `disconnect_grid` | — |
+| Generator **UNLOAD** — planned offline (§3.4) | `disconnect_grid` | — |
 | Turbine load (§3.4) | `set_load_target` | `{mwe}` |
 | Load walk rate — the **RATE** box (§3.4) | `set_load_rate` | `{mwe_per_min}` — whole MWe/min, clamped to 1 – 200 |
 | Circulating-water inlet temperature (§3.5) | `set_condenser_cw_temp` | the **WATER TEMP** box on the CONDENSER COOLING card, 35 – 85 °F |
@@ -209,7 +209,7 @@ Every control on the board issues one of these. Section numbers are the new manu
 | RHR cooldown rate / HX split (§2.7.3) | `set_rhr_hx` | `{fraction | pct}` |
 | SR detector on/off (§2.3) | *(no separate lever — the detector's high voltage goes with the SR HIGH FLUX block on TRIP BLOCKS, §2.3.2)* | — |
 | Startup trip blocks (§2.3.2) | `set_trip_block` | `{trip_id, blocked}` |
-| MSIV open / close (§3.1) | `open_msiv` / `close_msiv` | — |
+| MSIV open / close (§3.3.3) | `open_msiv` / `close_msiv` | — |
 | Automation AUTO/MAN (§2.1) | `set_auto_channel` / `set_auto_setpoint` | `{channel_id, engaged}` / `{channel_id, value, engage}` (the BORON box sends `engage: true`) |
 
 ## 6. Procedure codes the player's manual does not list
