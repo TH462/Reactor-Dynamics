@@ -37,7 +37,7 @@ var PATCH = {
   no_speed_drop:       [S, "    if (wtRose && this._simplified === true && !this._snapScrammed(snap)) return 'trip_limit';", "    if (false) return 'trip_limit';"],
   drop_after_trip:     [S, "if (wtRose && this._simplified === true && !this._snapScrammed(snap))", "if (wtRose && this._simplified === true)"],
   load_full_board:     [A, ": (pid === 'pwr2' && service._simplified === true) ? 'pwr_simple' : pid;", ": pid;"],
-  opener_offered:      [A, "if (!flagOn('openers') || !service || engSimp()) return null;", "if (!flagOn('openers') || !service) return null;"],
+  opener_offered:      [A, "if (!openerDoor() || !flagOn('openers') || !service || engSimp()) return null;", "if (!flagOn('openers') || !service) return null;"],
   walkthroughs_bar:    [A, "if (!flagOn('checklists') || engSimp()) return '';", "if (!flagOn('checklists')) return '';"],
   idle_full_text:      [A, "(engSimp() ? IDLE_INSTR_SIMPLE_HTML : IDLE_INSTR_HTML)", "IDLE_INSTR_HTML"],
   no_shed_word:        [B, "warn: function (s) { return CS(s).heaters_shed === true ? 'SHED' : null; },", ""],
@@ -51,7 +51,7 @@ var PATCH = {
   switch_keeps_profile:[A, ", simplified: engSimp(key) });\n    simpleLineup();", " });\n    simpleLineup();"],
   feed_auto_wrong:     [B, "ba.addEventListener('click', function () { cmd({ action: 'set_feed_coupled', active: true }); });", "ba.addEventListener('click', function () { cmd({ action: 'set_feedwater_flow', pct: 50 }); });"],
   no_reset_path:       [B, "cmd({ action: isTripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });"],
-  failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario;"],
+  failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario || lessonOn() ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario || lessonOn();"],
   tools_tab_kept:      [A, "    if (busy && lastToolsTab === 'failures') lastToolsTab = 'indications';\n", ''],
   /* #950 arcade, Try again (coordinator proposal 2026-12-16) */
   retry_ignored:       [B, "mark = null; cmd({ action: 'try_again' });", "mark = null;"],
@@ -114,9 +114,7 @@ function shadowRoot() {
   await p.goto(idx + '?channel=preview');
   await Promise.all([p.waitForNavigation(), p.click('[data-flag="simple_pwr"] a')]);
   await p.waitForSelector('#mainMenuBtn');
-  await p.evaluate(function () {   // ?dev=1 is not on the card's link: install the hook the shell's own way
-    if (!RD.__dev) throw new Error('no RD.__dev');
-  }).catch(async function () { await p.goto(p.url() + '&dev=1'); await p.waitForSelector('#mainMenuBtn'); });
+  await p.goto(p.url() + '&dev=1&opener=1'); await p.waitForSelector('#mainMenuBtn');   // neither is on the card's link: the test hook, and the old lesson's door (6a2)
   await p.waitForTimeout(800);
   if (await p.isVisible('#missionOverlay')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
   await p.evaluate(function () {

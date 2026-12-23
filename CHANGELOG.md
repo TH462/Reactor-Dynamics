@@ -34,8 +34,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
-- **The manual and the About pages load when first opened, not with the board** (#935). The public page starts at 2,478 KB instead of 3,397 KB (87 files instead of 89). A short
-  loading line shows meanwhile; a failed load says so and offers Retry. The offline copy still carries both files. New gate `verify_late_load`.
+- **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
+  the Scanner's place, answered by clicking parts of the diagram: the three loops, a scram, and the heat that remains. The
+  full-power opener is offered nowhere; its file still loads, so a save made inside it opens (`?opener=1` is the gates' door).
+  The `openers` flag is back to preview until one beginner has tried Lesson 1: the public Main Menu has no Lessons row.
 - **Control room sound, a prototype, preview only** (`ui/sound.js`, the `sound` flag). Alarm tones by priority that stop on acknowledge, the reactor trip, turbine and coolant pump hum, pump cavitation, relief valve and steam dump rush, a board button click; all synthesised, no files. On from the player's first click, with an Off switch and volume in Settings (owner, 2026-12-23); a hidden tab is silent. It reads instruments and alarms, never true state. Alarm codes follow NUREG-0700 Rev 3 (ML20162A214) 4.2.6.3; letting the player turn alarms off departs from its -11. New gate `verify_sound`.
 - **The Three Mile Island walkthrough and the Incidents group are removed** (owner, 2026-12-22). Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.
 - **Side panel, bottom strip and Main Menu restyled** (owner, 2026-12-22). A notice has one fixed 28 px row beside "Auto warp", so it moves nothing: the walkthrough
@@ -44,8 +46,17 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   left, up to 16 px, and never off the chart.
 - **Manual: three controls need a second press**, SCRAM, ROD MG and closing the MSIV; chapters 02 and 03 disagreed. The PORV block valve takes one.
 - **`run_release` compares the in-app changelog and legal text with the pages** they are built from: a page redesign broke the packer and no gate noticed.
+- **The manual and the About pages load when first opened, not with the board (#935).** The public page starts at 2,478 KB instead of 3,397 (compressed 773 KB instead of 1,091). "Loading the manual…" shows
+  meanwhile, and a Retry button if it fails or takes over 20 s. The offline copy still holds everything. Gate `verify_late_load`.
 - **Primary pressure no longer drops in one jump after a steam line break.** The pressurizer's last steam vanished in one 0.02 s step as injection filled it: 84 psi (0.58 MPa) on a 14 % break, 134 psi
   (0.92 MPa) on a 50 % one. It condenses at a finite rate now: 6 to 17 psi (0.04 to 0.12 MPa).
+- **Two beginner playthroughs, re-measured (lane/findings).** Raise power 4: the clock now speeds up for the dilution wait (`wait_first`; it sat at 1×),
+  4f says 9 to 20 plant-minutes and up to 30 (MEASURED 8.3–29.2) and why ΔREF stays high, 4i 9 to 19. 9c says to tap again when a tap does nothing. Steps 6 and 7 name the alarms they raise. Startup
+  12a waits one plant-minute a tap (was "about 70 plant-seconds" over a 60 s counter), 16a runs at 5×. Shutdown Part 1 step 3's
+  SG PRESS row holds for 10 plant-seconds before it ticks (it ticked, then un-ticked 3.4 s later).
+- **A speed pressed during "Speeding up to…" ends with the step.** The 1× latch survived the press and matched the met step's key, so 600× ran on.
+- **A finished walkthrough shows its closing message above the last step**; the 1/M window opens clear of the side panel; a reading's ring stands clear
+  of its caption; the time warp tab never shows more than the speed set.
 - **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
   block valve, the safety valve and the relief tank moved 5 to 9 px to make room.
 - **The atmospheric dump valve is one spring relief valve on top of the steam pipe** (owner, 2026-12-22), in place of a valve and a horn under it.

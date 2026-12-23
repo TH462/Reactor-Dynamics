@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-23-develop-b (lane/phys: the pressurizer's steel in slices by height)
+## Session log — 2026-12-23-develop-c (lane/phys: the pressurizer's steel in slices by height)
 
 - **What cools the steel is the water under it.** One temperature for the whole shell, inert beside the saturated pool, left all of it ~230 degF (128 degC) over saturation when the cooldown shut its spray. Ten slices now (`stepShell`): boiling on wetted steel (Jens-Lottes), natural convection (McAdams), film condensation (Nusselt), conduction up the shell. No source gives a pressurizer's own wall coefficients: UNVERIFIED, textbook forms; the general forms are in RELAP5/MOD3 (NUREG/CR-5535 Vol. 4, ML20092E790, section 4.2: Churchill-Chu, Nusselt). Conduction through half the steel sets the wetted rate, so only the steam film matters, and x0.5 / x2 on it moves Davis-Besse's 95 % crossing by about a minute.
 - **Evidence it is right that no gate holds:** Davis-Besse 1977, level came on scale at 31 min and reached the low interlock by 43 (BWT-1589 p. 4). The old plant took 2 h to lose 5 points; now it loses 6 in 5 min after the block valve and 13 in 40. Still too slow, no longer by ten times.
@@ -42,6 +42,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **The steam line break's one-step drop was the pressurizer's last steam.** 14 % break from full power: 475.8 to 391.6 psia (3.28 to 2.70 MPa) in 0.02 s at 994 s; up to 134 psi (0.92 MPa) at 50 %. Two causes: the last 0.5 kg merged into water too cold to carry it, and steam merged with no water under it lost its superheat. Worst now 17 psi and it halves with the step. **Trap: the old jump was the same at 0.005 and 0.05 s**, so a step sweep reads it as physics; what named it was that it landed on the 0.5 kg floor every time.
 - **#857 and two more leaks of the same kind.** Spray duty (68.7 MJ in 60 s at full spray), the vessel's metal (12.5 MJ in a 1 h cooldown), and outsurge water colder than the hot leg (51 to 135 MJ MADE on loss-of-coolant rides). Seven rides now close to 0.03 MJ. **Trap: a ledger in enthalpy needed a 250 MJ band and could not see any of them; in internal energy, with the metal, 2 MJ is generous.**
 - **#855 and #865 are built on the held lane/pzr.** Trial-merged and re-measured: hot plants hold within 3 psi (0.02 MPa) of setpoint for 1 h (12-15 psi high without it). Full power, heaters failed: -50 psi (0.34 MPa) in 1 h, not the -137 its first commit states: a later commit takes the loss from the ~1 kg bottom layer, so 40.5 of 59.9 MJ came back through the surge line.
+## Session log — 2026-12-23-develop-a (lane/findings: the two beginner playthroughs, re-measured)
+
+- **Raise power 4f is slow because the dilution runs against the rule.** One tap a degree a plant-minute meets a boron drift worth 3 to 4 steps a plant-minute, so
+  ΔREF can sit at +2 to +5 °F until the dilution ends. MEASURED, a literal reader, seeds 42/7/1/123, taps every 60/65/75/90 s, 64 runs: 8.6–29.2 plant-min. If the
+  first pass through zero holds 120 s it is 9–17; if not, about 27–29. Five other rules (cap 4, half gain, wait while it returns, +2 or +3 INSERT) were no better.
+- **Trap: `cklAuto.over` without clearing `cklAuto.key`.** A step that opens at 1× latches a 1× key; a player's press during the two-second warning left that latch
+  standing, the met step asked for the same key and nothing dropped the clock. `verify_warp_frame` holds it (injection `askpress`).
+- **Trap: a wait row ahead of the step's own `cmd` idles at 1× unless the step says `wait_first`** (raise 4b, startup 16a). The card still prints the faster rung.
+- **A pacing change moves the sampling phase, so seed-dependent injections go blind.** `raise_4_sgph_unnamed` 4242 → 23, `raise_5_caution_unnamed` 42 → 5,
+  `lower_3_ppl_unnamed` 7 → 13. MEASURED on the typical route: Steam Generator Pressure High lights on 2 of 35 seeds
+  (23, 26; the critic's own seeds add 4, 15, 16), Pressurizer Level Below Program on 1 of 10 (5; the critic adds 4, 24).
+- **A run from the menu plant is not the player's run.** Raise power 4f took 19.3–20.3 plant-min on 6 of 7 `chain:chain` seeds (critic), 9–17 from the menu plant.
 
 ## Session log — 2026-12-22-develop-i (lane/cool11: Shutdown Part 3 step 11 on a plant with decay heat)
 
