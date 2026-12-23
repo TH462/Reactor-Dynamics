@@ -34,7 +34,19 @@
  * of frames with missing tiles, max 12 (fixed: 5/43, max 4; animations live: 49/58, max 67; develop 6c8bf143, CPU x6: 38/48). INJECTION (run and seen red 2026-12-18): std_pipe's inlSeek calls removed -> 6/11
  * (97 layers, 51 animation-promoted, 49/58 frames missing tiles, max 67; the rotor/loop step checks read the inline seek
  * state and go red with it).
- * Run: node test/verify_paint_strobe.js */
+ * WHOLE BANDS GOING BLACK (owner 2026-12-23, #972: "Still getting strobing of some elements like the strip chart, instructor
+ * block and vital gauge strip."; hardware acceleration is blocked by that computer's policy). Two phases at their window,
+ * 2391x1293, a loss of the grid at full power, then valves stroked:
+ *   (a) Chrome composing in software, no graphics process: how often the whole window is drawn, and how many layers. MEASURED
+ *       at rc30: 59 draws a second, up to 33 layers, because of one flashing alarm tile; now about 11 and 2.
+ *   (b) 64 MB of tile memory: real frames, decoded; a frame in which the vital strip, the strip chart or the Instructor has
+ *       lost more than half its lit pixels is a blank. One missing tile is the window's width by a quarter of its height, so the
+ *       older missing-tile check, which allows 12, passed while the strip chart vanished. NOT CURED COMPLETELY, said plainly:
+ *       every paint redraws the page, and on a loaded machine (load 39) the strip chart still blanked in 2 of 31 frames (rc30:
+ *       3 of 35, plus the Instructor once), 0 of 55 on a quieter one. So (b) only catches the gross case, more than 15 % of
+ *       frames (32 MB at rc30: 17 of 49), and (a) is the check that tells the two builds apart. (a) had no blank frame in either.
+ * INJECTION: std_pipe.js, app.js and shell.css back at rc30 -> both (a) checks red (60.1 a second, 34 layers), 2026-12-23.
+ * Run: node test/verify_paint_strobe.js   (--areas: only these two phases) */
 'use strict';
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&init=hot_full_power&run=1';
@@ -43,9 +55,65 @@ var CAP = 0.25, EPS = 0.01, COST_RATIO = 3.5;   // 2026-12-19: unchanged; the wi
 // 'off' side had 7 paints, so its p95 is its max. Mac 1.23-1.48x. The check exists to catch the 5x freeze; 3.5 still does.
 /* The board fed a loop that has boiled: the snapshot's two leg voids are replaced on the way in, the drawing is the app's own. */
 var BOIL = function (v) { var r = RD.PwrBoard.render; RD.PwrBoard.render = function (s) { if (s && s.true_state) { s.true_state.primary_void_fraction = v; s.true_state.cold_leg_void_fraction = v; } return r.apply(this, arguments); }; };
+var zlib = require('zlib'), ONLY_AREAS = process.argv.indexOf('--areas') >= 0;
+function png(buf) {   // 8-bit RGB(A), not interlaced: what the screencast sends
+  var p = 8, w, h, ct, id = [];
+  while (p < buf.length) { var n = buf.readUInt32BE(p), t = buf.toString('latin1', p + 4, p + 8); if (t === 'IHDR') { w = buf.readUInt32BE(p + 8); h = buf.readUInt32BE(p + 12); ct = buf[p + 17]; } else if (t === 'IDAT') id.push(buf.subarray(p + 8, p + 8 + n)); p += 12 + n; }
+  var bpp = ct === 6 ? 4 : 3, raw = zlib.inflateSync(Buffer.concat(id)), st = w * bpp, out = Buffer.alloc(st * h);
+  for (var y = 0; y < h; y++) for (var f = raw[y * (st + 1)], o = y * (st + 1) + 1, x = 0; x < st; x++) {
+    var a = x >= bpp ? out[y * st + x - bpp] : 0, b = y ? out[(y - 1) * st + x] : 0, c = x >= bpp && y ? out[(y - 1) * st + x - bpp] : 0, q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c);
+    out[y * st + x] = raw[o + x] + (f === 0 ? 0 : f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : pa <= pb && pa <= pc ? a : pb <= pc ? b : c); }
+  return { w: w, h: h, bpp: bpp, d: out };
+}
+async function areas() {
+  var U = URL, W = 2391, H = 1293;
+  async function open(args) {
+    var b = await require('playwright').chromium.launch({ headless: true, args: args }), p = await b.newPage({ viewport: { width: W, height: H } });
+    await p.goto(U); await p.waitForSelector('#mainMenuBtn'); await p.waitForTimeout(1500);
+    if (!(await p.evaluate(function () { return document.getElementById('missionOverlay').hidden; }))) await p.keyboard.press('Escape');
+    await p.evaluate(function () { window.StdPipe._forcePaintLock(); }); await p.waitForTimeout(3000);
+    await p.evaluate(function () { RD.__dev.cmd({ action: 'disconnect_grid' }); }); await p.waitForTimeout(9000);
+    return { b: b, p: p, c: await p.context().newCDPSession(p) };
+  }
+  function stroke(p) { return p.evaluate(function () { var on = true; window.__stroke = setInterval(function () { RD.__dev.cmd({ action: on ? 'close_msiv' : 'open_msiv' }); on = !on; }, 1500); }); }
+  // (a) composed in software
+  var s = await open(['--disable-gpu', '--disable-gpu-compositing', '--enable-unsafe-swiftshader']), most = 0, fs = require('fs'), tp = path.join(require('os').tmpdir(), 'rd_areas_' + process.pid + '.json');
+  var tiles = await s.p.evaluate(function () { return document.querySelectorAll('.alarm-tile.unack.crit').length; });
+  await stroke(s.p);
+  s.c.on('LayerTree.layerTreeDidChange', function (e) { if (e.layers) most = Math.max(most, e.layers.filter(function (l) { return l.drawsContent; }).length); });
+  await s.c.send('LayerTree.enable'); await s.p.waitForTimeout(5000); await s.c.send('LayerTree.disable');
+  await s.b.startTracing(s.p, { path: tp, categories: ['cc', 'benchmark'] }); await s.p.waitForTimeout(8000); await s.b.stopTracing();
+  var drawn = JSON.parse(fs.readFileSync(tp, 'utf8')).traceEvents.filter(function (e) { return e.name === 'LayerTreeHostImpl::CalculateRenderPasses'; }).length / 8;
+  try { fs.unlinkSync(tp); } catch (e) {}
+  await s.b.close();
+  ck('composed in software at 2391x1293, a critical alarm flashing and valves stroking: at most 20 draws of the window a second (59 at rc30)', tiles > 0 && drawn > 1 && drawn <= 20, drawn.toFixed(1) + ' a second, ' + tiles + ' critical tiles unacknowledged');
+  ck('the same: at most 5 compositor layers at any moment (33 at rc30)', most > 0 && most <= 5, 'most ' + most);
+  // (b) 64 MB of tile memory
+  var g = await open(['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--force-gpu-mem-available-mb=64']), fr = [];
+  var rects = await g.p.evaluate(function () {
+    function box(list) { var o = { x: 1e9, y: 1e9, r: 0, b: 0 }; list.forEach(function (e) { var q = e.getBoundingClientRect(); if (!q.width) return; o.x = Math.min(o.x, q.left); o.y = Math.min(o.y, q.top); o.r = Math.max(o.r, q.right); o.b = Math.max(o.b, q.bottom); }); return o; }
+    var ids = ['REACTOR POWER', 'AVG COOLANT', 'SUBCOOLING', 'PRIMARY PRESSURE', 'PRESSURIZER LEVEL', 'STEAM GENERATOR LEVEL'];
+    var vit = [].filter.call(document.querySelectorAll('.pwr-board-stage > .bd-tile'), function (e) { return e.getBoundingClientRect().top < 60 && ids.some(function (t) { return e.textContent.toUpperCase().indexOf(t) >= 0; }); });
+    return { 'vital strip': box(vit), 'strip chart': box([document.getElementById('chartCanvas')]), Instructor: box([document.getElementById('instructorCard')]), n: vit.length };
+  });
+  var nVit = rects.n; delete rects.n;
+  await stroke(g.p);
+  g.c.on('Page.screencastFrame', function (e) { fr.push(Buffer.from(e.data, 'base64')); g.c.send('Page.screencastFrameAck', { sessionId: e.sessionId }).catch(function () {}); });
+  await g.c.send('Page.startScreencast', { format: 'png' });
+  await g.p.waitForTimeout(2500); fr.length = 0;   // the recorder's own surfaces are made in the first frames
+  for (var w = 0; w < 5 && fr.length < 30; w++) await g.p.waitForTimeout(12000);
+  await g.c.send('Page.stopScreencast'); await g.b.close();
+  var lit = {}; fr.forEach(function (f) { var m = png(f); Object.keys(rects).forEach(function (k) { var r = rects[k], n = 0; for (var y = r.y | 0; y < Math.min(m.h, r.b); y += 2) for (var x = r.x | 0; x < Math.min(m.w, r.r); x += 2) { var i = (y * m.w + x) * m.bpp; if (m.d[i] + m.d[i + 1] + m.d[i + 2] > 110) n++; } (lit[k] = lit[k] || []).push(n); }); });
+  Object.keys(rects).forEach(function (k) {
+    var v = lit[k] || [], md = v.slice().sort(function (a, b) { return a - b; })[v.length >> 1] || 0, blank = v.filter(function (n) { return n < md / 2; }).length;
+    ck('64 MB of tile memory at 2391x1293: the ' + k + ' is drawn blank in at most 15 % of frames', fr.length >= 30 && md > 200 && blank <= 0.15 * fr.length && (k !== 'vital strip' || nVit === 6), blank + ' of ' + fr.length + ' frames blank, ' + md + ' lit samples');
+  });
+}
 var pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 (async function () {
+  await areas();
+  if (ONLY_AREAS) { console.log('\n' + pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0); }
   var b = await require('playwright').chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader'] });
   var p = await b.newPage({ viewport: { width: 2236, height: 1289 } }), errs = [];
   p.on('pageerror', function (e) { errs.push(e.message); });

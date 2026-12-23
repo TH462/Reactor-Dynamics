@@ -18,6 +18,11 @@
  * flasher means one rate: every alarm flash's period must be equal (the gauge flash was 0.6 s beside 0.9 s tiles).
  * INJECTIONS (run and seen red 2026-12-17): sbdTripFlash removed from ALARM_FLASH -> "Simplified: trip flash running" and
  * "on the one flasher" red; gauge-alarm-flash back to .6s -> "one rate" red.
+ * SINCE 2026-12-23 (#972) THE CHECKS ABOVE GRADE CLOCK MODE (StdPipe._holdClock): a compositor-run flash made a software-drawn
+ * window draw 59 times a second and blank whole bands (verify_paint_strobe has it), so in paint mode there is no flash
+ * animation at all and one class on the root blinks every flash in step. Graded here: no flash animation live, the tile and
+ * the trip button really blink, each phase 0.25 to 1 s. INJECTIONS: the setInterval in enterPaint removed -> both "blinks"
+ * checks red; `animation:none` dropped from its rules -> both red.
  * Run: node test/verify_alarm_flash.js */
 'use strict';
 var path = require('path');
@@ -37,7 +42,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
   await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false;
     var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 30) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
-  await p.evaluate(function () { window.StdPipe._forcePaintLock(); });
+  await p.evaluate(function () { window.StdPipe._holdClock(); });
   var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
   await p.waitForTimeout(2000);
   var r = await p.evaluate(function () { return new Promise(function (res) {
@@ -59,6 +64,19 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('every alarm flash sits on the one flasher (startTime 0), re-parented tiles included', r.notOnOrigin === 0, r.notOnOrigin + ' samples off the origin');
   ck('the phase against the document clock is constant (one value per flash kind)', r.phases <= 2, r.phases + ' distinct phases');
   ck('the tile stays clear; the tint is the compositor-run opacity overlay', r.tileBg === 0 && r.noOverlay === 0, 'bg ' + r.tileBg + ', no overlay ' + r.noOverlay);
+  /* what is DRAWN in paint mode: the opacity of the flashing part, read every frame for 6 s */
+  function blinks(sel, pseudo) { return new Promise(function (res) {
+    window.StdPipe._forcePaintLock();
+    var t0 = performance.now(), last = null, at = 0, ph = [], live = 0;
+    setTimeout(function () { (function f() { var now = performance.now(), e = document.querySelector(sel);
+      live = Math.max(live, document.getAnimations().filter(function (a) { return /Flash|gauge-alarm-flash/.test(a.animationName || '') && a.animationName !== 'bdRefusedFlash'; }).length);
+      var o = e ? getComputedStyle(e, pseudo).opacity : null;
+      if (last !== null && o !== last) { if (at) ph.push(Math.round(now - at)); at = now; } last = o;
+      if (now - t0 > 7000) res({ live: live, n: ph.length, min: Math.min.apply(null, ph), max: Math.max.apply(null, ph), phases: ph.join(',') }); else requestAnimationFrame(f); })(); }, 1000); }); }
+  function blinkOk(x) { return x.live === 0 && x.n >= 5 && x.min >= 200 && x.max <= 1100; }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 2 });
+  var pb = await p.evaluate('(' + blinks + ')(".alarm-tile.unack.crit", "::after")');
+  ck('paint mode: the critical tile blinks by the root class, no flash animation live, each phase 0.2 to 1.1 s', blinkOk(pb), JSON.stringify(pb));
   ck('no page errors', !errs.length, errs[0]);
   // ---- one rate: every alarm flash's declared period, read from the stylesheets themselves (a file:// page cannot read
   // its own cssRules). Every `animation: <name> <dur>` use of an alarm flash keyframe must carry the same duration.
@@ -78,7 +96,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   for (var c = 0; c < 3; c++) { var cl = q.getByRole('button', { name: 'Close' }); if (await cl.count() && await cl.first().isVisible()) { await cl.first().click(); await q.waitForTimeout(300); } }
   await q.evaluate(function () { var d = RD.__dev, s = d.service(); s.stop(); s.attentionStops = false; d.cmd({ action: 'set_feedwater_flow', pct: 0 });
     while (s.simTime < 240) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
-  await q.evaluate(function () { window.StdPipe._forcePaintLock(); });
+  await q.evaluate(function () { window.StdPipe._holdClock(); });
   var cdp2 = await q.context().newCDPSession(q); await cdp2.send('Emulation.setCPUThrottlingRate', { rate: 8 });
   await q.waitForTimeout(2000);
   var t = await q.evaluate(function () { return new Promise(function (res) {
@@ -94,6 +112,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('Simplified: the trip button is lit and flashing (feed cut, a trip limit crossed)', /\blit\b/.test(t.trip || '') && tf.samples > 0, (t.trip || 'no button') + '; ' + JSON.stringify(t.k));
   ck('Simplified: the trip flash is running, never stepped from the paint', tf.samples > 0 && tf.notRunning === 0, tf.notRunning + ' of ' + tf.samples + ' samples paused');
   ck('Simplified: every alarm flash on the page sits on the one flasher (startTime 0)', Object.keys(t.k).every(function (x) { return t.k[x].offOrigin === 0; }) && tf.samples > 0, JSON.stringify(t.k));
+  await cdp2.send('Emulation.setCPUThrottlingRate', { rate: 2 });
+  var qb = await q.evaluate('(' + blinks + ')("#simpleBoard .sbd-trip.lit", "::after")');
+  ck('Simplified, paint mode: the trip button blinks by the root class, no flash animation live, each phase 0.2 to 1.1 s', blinkOk(qb), JSON.stringify(qb));
+  await cdp2.send('Emulation.setCPUThrottlingRate', { rate: 8 });
   /* NO WAGON WHEEL (strobe probe 2026-12-17, the owner's "all of the indications ... flash sometimes" with no alarm): a
    * stepped rotor may advance at most 0.4 of what the eye sees repeat per paint (std_pipe STEP_MAX_FRAC; impeller 6 vanes).
    * MEASURED before the cap, paint lock + CPU x8: rcpSpin 1.7 visual periods per paint, tgScrollBlade 0.67. */
