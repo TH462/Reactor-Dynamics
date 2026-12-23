@@ -98,6 +98,26 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   });
   ck('each lane name stands on its own value at the right, the range at the left', nm.L.length >= 3 && nm.L.every(function (x) { return x.right && x.above && x.rng; }), JSON.stringify(nm.L));
   ck('at 1366 x 768 the longest names are whole and no lane touches the next', nm.L.every(function (x) { return x.whole; }) && nm.clear, JSON.stringify(nm.L.map(function (x) { return x.t + (x.whole ? '' : ' CUT') + ' ' + Math.round(x.top) + '-' + Math.round(x.bot); })));
+  /* ---- 2c narrow windows and two readings (critic, 2026-12-23): the longest numbers end inside the chart at 1024 and 390, and a channel
+   * showing the instrument AND physics fits its lane at 1366. INJECTIONS: `width: 13.6%` back on .lane-value -> 1024 and 390 red;
+   * the .paired rules off -> the lane row red. */
+  async function lanes(ids, w, h, side) {
+    await p.setViewportSize({ width: w, height: h });
+    await p.evaluate(function (a) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); a[0].forEach(function (k) { RD.__dev.setSeries(k, true, a[1]); }); }, [ids, side]);
+    await sec(2); await p.waitForTimeout(400);
+    return p.evaluate(function () { var cv = document.getElementById('chartCanvas').getBoundingClientRect();
+      var L = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (v) { var n = v.querySelector('.lv-n').getBoundingClientRect(), b = v.getBoundingClientRect();
+        return { t: v.querySelector('.lv-n').textContent, over: Math.round(n.right - cv.right), top: b.top, bot: b.bottom }; });
+      return { L: L, pitch: cv.height / L.length, tall: Math.max.apply(null, L.map(function (x) { return x.bot - x.top; })), two: document.querySelectorAll('#chartFloats .lane-value .lane-value-phys').length, gap: Math.min.apply(null, L.slice(1).map(function (x, i) { return +(x.top - L[i].bot).toFixed(1); })) }; });
+  }
+  for (var W of [[1024, 768, ['sr_cps', 'pressure', 'mwe', 'tavg']], [390, 844, ['sr_cps', 'pressure']]]) {   /* a phone draws two lanes */
+    var nr = await lanes(W[2], W[0], W[1]);
+    ck('at ' + W[0] + ' x ' + W[1] + ' the longest numbers end inside the chart', nr.L.length === W[2].length && nr.L.some(function (x) { return /cps/.test(x.t); }) && nr.L.every(function (x) { return x.over <= 0; }), JSON.stringify(nr.L.map(function (x) { return x.t + ' ' + x.over; })));
+  }
+  var pr = await lanes(['core_exit', 'tavg', 'pressure', 'power'], 1366, 768, 'both');
+  ck('at 1366 x 768 a label with two readings and a two-line name fits its lane (four lanes)', pr.L.length === 4 && pr.two === 4 && pr.gap >= 0 && pr.tall <= pr.pitch, 'tallest ' + pr.tall.toFixed(1) + ' px in ' + pr.pitch.toFixed(1) + ', smallest gap ' + pr.gap + ' px, ' + pr.two + ' with two readings');
+  await p.evaluate(function () { ['core_exit', 'tavg', 'pressure', 'power'].forEach(function (k) { RD.__dev.setSeries(k, false, 'ind'); }); });
+  await p.setViewportSize({ width: 1366, height: 768 });
   await p.evaluate(function (ids) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); ids.forEach(function (k) { RD.__dev.setSeries(k, true); }); }, IDS);
   await sec(1);
   // ---- 3 no label flicker under paint lock

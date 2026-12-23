@@ -233,8 +233,9 @@
           </div>
 
         </div>
-        <div class="warp-info mono" id="warpInfo" aria-live="polite"></div>
-        <!-- "Walkthrough sets time warp" (#807 item 7, OWNER: "Add a setting that shows up under
+        <!-- One fixed row: the "Auto warp" box at the left, the notice at the right. It keeps its height when both are empty. -->
+        <div class="warp-row">
+        <!-- "Auto warp", until 2026-12-23 "Walkthrough sets time warp" (#807 item 7, OWNER: "Add a setting that shows up under
              the time warp bar that toggles the walkthrough automatically setting time warp. this
              setting only shows up when playing a walkthrough otherwise its not visible."). Hidden
              by default; app.js syncWarpInfo shows it iff a walkthrough step is active. Default ON
@@ -243,8 +244,11 @@
              is untouched, and so is the accumulator-arming speed_hold refusal (a plant fact, not
              a pacing courtesy — see the ruling in ui/app.js beside cklAutoWarpOn). -->
         <label class="ckl-warp-pref" id="cklWarpPrefRow" hidden
-            data-scanner-hint="Walkthrough sets time warp — On (default) lets the running walkthrough raise and drop this bar for you, exactly as it always has. Off leaves the bar to you for the rest of the walkthrough; the step card's own Suggested time warp line still tells you the rung it is written for.">
-          <input type="checkbox" id="cklWarpPrefBox" checked> <span id="cklWarpPrefWho">Walkthrough sets time warp</span></label>
+            title="The walkthrough sets the time warp"
+            data-scanner-hint="Auto warp: the walkthrough sets the time warp. On (default) lets the running walkthrough raise and drop this bar for you, exactly as it always has. Off leaves the bar to you for the rest of the walkthrough; the step card's own Suggested time warp line still tells you the rung it is written for.">
+          <input type="checkbox" id="cklWarpPrefBox" checked> Auto warp</label>
+        <div class="warp-info mono" id="warpInfo" aria-live="polite"></div>
+        </div>
         <!-- THE .sim-status BAR THAT STOOD HERE IS GONE (#689, owner 2026-09-09: "Change the
              SELECT PLANT, MISSION & RESET menu to this button and get rid of the old button.").
              It was a full-width button reading "SELECT PLANT, MISSION & RESET" plus a live
