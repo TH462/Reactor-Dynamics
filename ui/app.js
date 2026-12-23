@@ -8414,8 +8414,11 @@
      * ▶ and all six [data-speed] buttons for 6 s (MEASURED 1600x1000: tip 1243,93 338x34 over
      * y 98-128); a layman read the running 1x clock as stopped, pressed ▶, and paused the plant.
      * The ▲ keeps the button's column; the bubble clears the transport controls. */
-    var bottom = bb.bottom, sel = '#playBtn,[data-speed]', ctl = document.querySelectorAll(sel);
-    for (var i = 0; i < ctl.length; i++) { var cb = ctl[i].getBoundingClientRect(); if (cb.width && cb.bottom > bottom) bottom = cb.bottom; }
+    var bottom = bb.bottom, sel = '#playBtn,[data-speed]', ctl = document.querySelectorAll(sel), keys = 0;
+    for (var i = 0; i < ctl.length; i++) { var cb = ctl[i].getBoundingClientRect(); if (cb.width && cb.bottom > keys) keys = cb.bottom; }
+    /* THE KEYS ARE ABOVE THE TOOLS (owner, 2026-12-23): the bubble stands on the logo's line, just above the button it names. */
+    if (keys + tb.height + 8 < bb.top) bottom = bb.top - tb.height - 6;
+    else if (keys > bottom) bottom = keys;
     if (par) tip.style.top = Math.round(bottom - par.getBoundingClientRect().top + 2) + 'px';
   }
   function closeMissionSelect() {

@@ -21,8 +21,10 @@ var INJECTS = {
   layout:   { file: C, from: '@keyframes wfX { to { transform: translateX(var(--wf-p)); } }', to: '@keyframes wfX { to { margin-left: var(--wf-p); } }' },
   twonums:  { file: A, from: "? 'Running at ' + _badgeRate.toLocaleString()", to: "? 'Running at ' + budgetShownRate(_badgeRate)" },
   slow:     { file: F, from: "el.classList.toggle('wf-still'", to: "el.classList.toggle('wf-none'" },
-  alledges: { file: C, from: '.warp-frame.wf-still .wf-r, .warp-frame.wf-still .wf-b, .warp-frame.wf-still .wf-l { display: none; }', to: '' },
-  behind:   { file: C, from: '.warp-frame.wf-still { z-index: -1;', to: '.warp-frame.wf-still { z-index: -1; opacity: 0;' },
+  toponly:  { file: C, from: '.warp-frame.wf-still i { animation: none;', to: '.warp-frame.wf-still .wf-r, .warp-frame.wf-still .wf-b, .warp-frame.wf-still .wf-l { display: none; } .warp-frame.wf-still i { animation: none;' },
+  behind:   { file: C, from: '.warp-frame.wf-still { z-index: auto;', to: '.warp-frame.wf-still { z-index: -1;' },
+  screen:   { file: C, from: '.warp-frame { position: absolute; inset: -5px;', to: '.warp-frame { position: fixed; inset: 0;' },
+  over:     { file: C, from: 'position: absolute; inset: -5px;', to: 'position: absolute; inset: 0;' },
   still:    { file: C, from: '.warp-frame, .warp-frame i { animation: none; }', to: '' },
   clicks:   { file: C, from: 'pointer-events: none; overflow', to: 'overflow' },
   paused:   { file: A, from: 'RD.WarpFrame.set(0); warpTab(null); return;', to: '' },
@@ -78,6 +80,7 @@ var KIT = function () {
       var s = RD.__dev.service(), f = g('warpFrame'), t = g('warpTab'), r = t.getBoundingClientRect(), v = g('viewArea').getBoundingClientRect(), i = f.querySelector('.wf-t');
       return { rate: s.timeAcceleration, run: s.running, sim: s.simTime, wall: performance.now(),
         frame: f.hidden ? null : ['w', 'd', 'p', 's'].map(function (k) { return i.style.getPropertyValue('--wf-' + k); }).join('/'),
+        gap: f.hidden ? null : (function () { var q = f.getBoundingClientRect(); return [v.left - q.left, v.top - q.top, q.right - v.right, q.bottom - v.bottom].map(function (n) { return +n.toFixed(1); }).join(); })(),
         px: f.hidden ? 0 : i.getBoundingClientRect().height, tab: t.hidden ? null : g('warpTabText').textContent, btn: !t.hidden && !g('warpStay').hidden,
         say: g('warpSay').textContent, info: g('warpInfo').textContent, bottom: r.bottom, inside: t.hidden || (r.left >= v.left - 0.5 && r.right <= v.right + 0.5) };
     },
@@ -90,17 +93,30 @@ var KIT = function () {
     },
     meet: function (i) { RD.__dev.service().instructor.checklist.accsState[i].met = true; },
     hits: function () {
-      var f = g('warpFrame'), w = f.hidden ? 0 : f.querySelector('.wf-t').getBoundingClientRect().height, t = g('warpTab').getBoundingClientRect(), out = [];
-      [].forEach.call(document.querySelectorAll('[data-item], .sbd-tile, #viewArea button, .app button, .app input, .alarm-tile, #clock, #ffRate, #instructorCard'), function (e) {
+      var f = g('warpFrame'), t = g('warpTab').getBoundingClientRect(), out = [], W = f.getBoundingClientRect(), vw = g('viewArea').getBoundingClientRect(), w = f.hidden ? 0 : f.querySelector('.wf-t').getBoundingClientRect().height;
+      var bars = f.hidden ? [] : [[W.left, W.top, W.right, W.top + w], [W.right - w, W.top, W.right, W.bottom], [W.left, W.bottom - w, W.right, W.bottom], [W.left, W.top, W.left + w, W.bottom]];
+      [].forEach.call(document.querySelectorAll('[data-item], .sbd-tile, #scannerPanel, .strip-chart, .alarm-panel, .sim-controls, #viewArea button, .app button, .app input, .alarm-tile, #clock, #ffRate, #instructorCard'), function (e) {
         var q = e.getBoundingClientRect(), n = e.getAttribute('data-item') || e.id || e.className; if (!q.width || !q.height || e.closest('#warpTab') || q.top >= innerHeight || q.left >= innerWidth) return;
         if (q.left < t.right && q.right > t.left && q.top < t.bottom && q.bottom > t.top) hitIn(e, q, 'tab/' + n);
-        if (q.left < w - 0.5 || q.top < w - 0.5 || q.right > innerWidth - w + 0.5) hitIn(e, q, 'edge/' + n);
+        var c = e.closest('#viewArea') ? { left: Math.max(q.left, vw.left), top: Math.max(q.top, vw.top), right: Math.min(q.right, vw.right), bottom: Math.min(q.bottom, vw.bottom) } : q;   /* the board clips what runs off it */
+        if (bars.some(function (b) { return c.left < b[2] - 0.5 && c.right > b[0] + 0.5 && c.top < b[3] - 0.5 && c.bottom > b[1] + 0.5; })) hitIn(e, q, 'edge/' + n);
       });
       function hitIn(e, q, n) { var o = e.closest('#viewArea'); if (o) { var v = o.getBoundingClientRect(); if (q.top < v.top || q.left < v.left || q.right > v.right) return; } out.push(n); }   /* the board clips what runs off it */
       return out;
     }
   };
 };
+/* the share of each side of the frame painted in the dash gray, off a screenshot: top, right, bottom, left */
+async function sides(page) {
+  var shot = (await page.screenshot()).toString('base64');
+  return page.evaluate(async function (b64) {
+    var f = document.getElementById('warpFrame'), q = f.getBoundingClientRect(), im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+    var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    function gray(l, t, w, h) { var d = x.getImageData(Math.round(l), Math.round(t), Math.round(w), Math.round(h)).data, n = 0; for (var i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x83) < 9 && Math.abs(d[i + 1] - 0x93) < 9 && Math.abs(d[i + 2] - 0xa0) < 9) n++; return Math.round(400 * n / d.length); }
+    var t = f.querySelector('.wf-t');
+    return { d: t.style.getPropertyValue('--wf-d'), live: f.getAnimations({ subtree: true }).length, layer: getComputedStyle(t).willChange, gray: [gray(q.left, q.top, q.width, 1), gray(q.right - 1, q.top, 1, q.height), gray(q.left, q.bottom - 1, q.width, 1), gray(q.left, q.top, 1, q.height)] };
+  }, shot);
+}
 function near(a, b, tol) { return Math.abs(a - b) <= tol; }
 (async function () {
   var server = await serve(), root = 'http://127.0.0.1:' + server.address().port + '/ui/', base = root + 'shell.html?engine=pwr2&dev=1';
@@ -127,17 +143,25 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
   var ASK = 'Speeding up to 600× until PRIMARY PRESSURE is above 2400 psi';
   try {
     /* ================ the frame */
-    for (var vp of [[1600, 1000], [1366, 768]]) {
+    for (var vp of [[1600, 1000], [1366, 768], [2391, 1293]]) {
       var at = vp.join('x') + ': ', ctx = await open({ viewport: { width: vp[0], height: vp[1] } }), got = {}, hits = [], idle = await read();
       ck(at + 'at 1× there is no frame and no tab', idle.rate === 1 && idle.run && !idle.frame && idle.tab == null, [idle.frame, idle.tab]);
       for (var v of [5, 10, 60, 600, 3600]) {
         await press(v); var r = await until(function (x) { return x.rate === v && x.frame === WANT[v]; }, 2500); await wait(150);
         got[v] = [r.rate, r.frame, r.px, (await read()).tab]; hits = hits.concat(await page.evaluate(function () { return window.__w.hits(); }));
-        if (v === 3600) hits = hits.concat(await page.evaluate(function () { return [[2, 300], [innerWidth - 2, 300], [300, 1], [300, innerHeight - 2]].filter(function (p) { var e = document.elementFromPoint(p[0], p[1]); return e && e.closest('.warp-frame, .warp-tab'); }).map(function (p) { return 'click ' + p; }); }));
+        if (v === 3600) hits = hits.concat(await page.evaluate(function () { var q = document.getElementById('warpFrame').getBoundingClientRect(); return [[q.left + 2, 300], [q.right - 2, 300], [300, q.top + 2], [300, q.bottom - 2]].filter(function (p) { var e = document.elementFromPoint(p[0], p[1]); return e && e.closest('.warp-frame, .warp-tab'); }).map(function (p) { return 'click ' + p; }); }));
       }
       ck(at + 'each speed draws the approved thickness, dash, period and pace', [5, 10, 60, 600, 3600].every(function (v) { return got[v][0] === v && got[v][1] === WANT[v] && got[v][2] === parseFloat(WANT[v]); }), got);
       ck(at + 'the tab gives the speed and the plant time passed at every speed', [5, 10, 60, 600, 3600].every(function (v) { return new RegExp('^(' + v + '×|Running at [\\d,]+× \\(' + v + '× asked\\)) · [\\dh min]+s? of plant time passed$').test(got[v][3]); }), [got[5][3], got[3600][3]]);
       ck(at + 'frame and tab cover no reading, control or alarm and take no clicks', hits.length === 0, hits.slice(0, 5));
+      var sd = await sides(page), r3 = await read();
+      ck(at + 'the frame lies 5 px outside the diagram, and all four sides are drawn (owner, 2026-12-23: "only visible on the top")', r3.gap === '5,5,5,5' && sd.gray.every(function (g) { return near(g, 72, 14); }), [r3.gap, sd.gray]);
+      if (vp[0] === 1366) {   /* the bottom strip dragged larger, by its own bar */
+        var bar = await page.evaluate(function () { var q = document.querySelector('.bd-split-h').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }), v0 = await page.evaluate(function () { return document.getElementById('viewArea').offsetHeight; });
+        await page.mouse.move(bar[0], bar[1]); await page.mouse.down(); await page.mouse.move(bar[0], bar[1] - 90, { steps: 6 }); await page.mouse.up(); await wait(500);
+        var v1 = await page.evaluate(function () { return document.getElementById('viewArea').offsetHeight; }), dr = await sides(page), r4 = await read(), hh = await page.evaluate(function () { return window.__w.hits(); });
+        ck(at + 'the bottom strip dragged larger by its bar: the frame follows the diagram, four sides, covering nothing', v1 < v0 - 50 && r4.gap === '5,5,5,5' && dr.gray.every(function (g) { return near(g, 72, 16); }) && !hh.length, [v0, v1, r4.gap, dr.gray, hh.slice(0, 4)]);
+      }
       if (vp[0] === 1600) {
         var mv = await page.evaluate(function () {
           var f = document.getElementById('warpFrame'), o = {}, st = [].slice.call(f.children); st.forEach(function (i) { i.style.setProperty('--wf-s', '1000s'); });   /* slow enough that two readings never straddle the loop */
@@ -305,19 +329,13 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     ctx = await open({ reducedMotion: 'reduce' }); var red = [];
     for (v of [5, 60, 3600]) { await press(v); await until(function (q) { return q.frame === WANT[v]; }, 2000); red.push(await page.evaluate(function () { var f = document.getElementById('warpFrame'); return [f.querySelector('.wf-t').style.getPropertyValue('--wf-d'), f.getAnimations({ subtree: true }).length]; })); }
     ck('reduced motion: the dashes stand still and still lengthen', red.map(String).join(' ') === '14px,0 36px,0 130px,0', red); await ctx.close();
-    /* a slow machine: std_pipe.js's paint mode. Still, painted with the page (no layer of its own), along the top only (verify_paint_strobe's tile budget): the pixels, not the style */
-    ctx = await open(); await page.evaluate(function () { StdPipe._forcePaintLock(); }); var slow = [];
+    /* a slow machine: std_pipe.js's paint mode. Still, painted with the page (no layer of its own), on all four sides: the pixels, not the style */
+    ctx = await open({ viewport: { width: 2391, height: 1293 } }); await page.evaluate(function () { StdPipe._forcePaintLock(); }); var slow = [];
     for (v of [60, 3600]) {
       await press(v); await until(function (q) { return q.frame === WANT[v]; }, 4000); await wait(600);
-      var shot = (await page.screenshot()).toString('base64');
-      slow.push(await page.evaluate(async function (b64) {
-        var f = document.getElementById('warpFrame'), im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
-        var c = document.createElement('canvas'), W = c.width = im.width, H = c.height = im.height, x = c.getContext('2d'); x.drawImage(im, 0, 0);
-        function gray(l, t, w, h) { var d = x.getImageData(l, t, w, h).data, n = 0; for (var i = 0; i < d.length; i += 4) if (d[i] === 0x83 && d[i + 1] === 0x93 && d[i + 2] === 0xa0) n++; return Math.round(100 * n / (w * h)); }
-        return { d: f.querySelector('.wf-t').style.getPropertyValue('--wf-d'), live: f.getAnimations({ subtree: true }).length, layer: getComputedStyle(f.querySelector('.wf-t')).willChange, gray: [gray(0, 1, W, 1), gray(W - 2, 0, 1, H), gray(0, H - 2, W, 1), gray(1, 0, 1, H)] };
-      }, shot));
+      slow.push(await sides(page));
     }
-    ck('a slow machine: the dashes stand still, lengthen, take no layer of their own, and show along the top edge only', slow.map(function (o) { return o.d; }).join() === '36px,130px' && slow.every(function (o, i) { return o.live === 0 && o.layer === 'auto' && Math.abs(o.gray[0] - [56, 72][i]) <= 12 && o.gray.slice(1).every(function (g) { return g <= 3; }); }), slow); await ctx.close();
+    ck('a slow machine: the dashes stand still, lengthen, take no layer of their own, and show on all four sides, at the owner\'s 2391x1293', slow.map(function (o) { return o.d; }).join() === '36px,130px' && slow.every(function (o, i) { return o.live === 0 && o.layer === 'auto' && o.gray.every(function (g) { return Math.abs(g - [56, 72][i]) <= 14; }); }), slow); await ctx.close();
     ctx = await open({}, base.replace('engine=pwr2', 'engine=pwr_simple') + '&channel=preview'); await page.waitForSelector('#simpleBoard .sbd-tile'); await press(600);
     var si = await until(function (q) { return q.frame === WANT[600]; }, 2500), sh = await page.evaluate(function () { return window.__w.hits(); });
     ck('Simplified board: frame and tab, covering no tile', !si.timeout && /600×/.test(si.tab) && sh.length === 0, [si.tab, sh.slice(0, 4)]); await ctx.close();
@@ -328,6 +346,8 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
       function go(w, ms) { document.querySelector('#warp [data-w="' + w + '"]').click(); return new Promise(function (r) { setTimeout(function () { r(f()); }, ms); }); }
       return go(1, 200).then(function (a) { return go(60, 400).then(function (b) { return go(0, 200).then(function (c) { return go(10, 400).then(function (d) { return go(1, 1500).then(function (e) { return [a, b, c, d, e]; }); }); }); }); });
     });
+    var arG = await page.evaluate(function () { document.querySelector('#warp [data-w="60"]').click(); return new Promise(function (res) { setTimeout(function () { var q = document.getElementById('warpFrame').getBoundingClientRect(), d = document.getElementById('dg').getBoundingClientRect(); res([d.left - q.left, d.top - q.top, q.right - d.right, q.bottom - d.bottom].map(Math.round).join()); }, 400); }); }), arS = await sides(page);
+    ck('arcade board: the frame is round its diagram too, four sides', arG === '5,5,5,5' && arS.gray.every(function (g) { return g > 35; }), [arG, arS.gray]);
     ck('arcade board: the same frame at 10× and 60×, none at 1× or paused', ar.join('|') === ['', WANT[60], '', WANT[10], ''].join('|'), ar); await page.close();
 
     /* ...and one a little ahead of it says the speed set, never "6× (5× asked)" (layman 2026-12-22) */
