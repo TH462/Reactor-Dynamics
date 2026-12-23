@@ -877,15 +877,16 @@ function ck(name, ok, detail) {
     await nq.c.close();
   }
   // the 1/M PLOT window opens clear of the pause button and the step text, and stays clear when the window or the panel changes width
-  // (critic 2026-12-23: a fixed gutter covered both at 1366 and 1920). Broken once: the `place()` call out -> both sizes red.
+  // (critic 2026-12-23: a fixed gutter covered both at 1366 and 1920). Broken: the `place()` call out, or both the resize listener and the ResizeObserver out -> both sizes red (a drag of the bar sends both).
   for (var ow of [[1366, 768, 1536, 864], [1920, 1080, 1366, 768]]) {
     var oq = await qwOpen(ow[0], ow[1], 'pwr_startup'), oread = function () { return oq.p.evaluate(function () {
       var w = document.getElementById('oomWin').getBoundingClientRect(), b = document.getElementById('playBtn').getBoundingClientRect(), t = document.querySelector('.ckl-step').getBoundingClientRect();
       return { win: [w.left, w.right].map(Math.round), pause: Math.round(b.left), step: Math.round(t.left), ok: w.width > 300 && b.width > 0 && w.left >= 0 && w.right <= b.left && w.right <= t.left }; }); };
     await oq.p.evaluate(function () { RD.OneOverM.open(); }); await oq.p.waitForTimeout(300); var o1 = await oread();
     await oq.p.setViewportSize({ width: ow[2], height: ow[3] }); await oq.p.waitForTimeout(700); var o2 = await oread();
-    await oq.p.evaluate(function () { document.querySelector('.app.pwr-synoptic').style.setProperty('--simcol-w', '600px'); }); await oq.p.waitForTimeout(100); var o3 = await oread();
-    ck('QW12 ' + ow[0] + 'x' + ow[1] + ': the 1/M PLOT window is clear of the pause button and the step text, then at ' + ow[2] + ' px, then beside a wider panel', o1.ok && o2.ok && o3.ok, JSON.stringify([o1, o2, o3]));
+    var obar = await oq.p.evaluate(function () { var e = [].filter.call(document.querySelectorAll('[class*="split"]'), function (x) { var r = x.getBoundingClientRect(); return r.height > r.width && r.width > 0; })[0], r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await oq.p.mouse.move(obar[0], obar[1]); await oq.p.mouse.down(); await oq.p.mouse.move(obar[0] - 120, obar[1], { steps: 6 }); await oq.p.mouse.up(); await oq.p.waitForTimeout(300); var o3 = await oread();
+    ck('QW12 ' + ow[0] + 'x' + ow[1] + ': the 1/M PLOT window is clear of the pause button and the step text, then at ' + ow[2] + ' px, then beside a panel dragged wider', o1.ok && o2.ok && o3.ok && o2.pause - o3.pause > 60, JSON.stringify([o1, o2, o3]));
     await oq.c.close();
   }
   var qs = await browser.newContext({ viewport: { width: 1024, height: 768 } }), qsp = await qs.newPage();
