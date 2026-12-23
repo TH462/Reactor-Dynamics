@@ -147,7 +147,7 @@ Close to critical each rod step has a bigger effect, so the line gets steeper an
 
 ()7a. Press MED, then hold CONTROL WITHDRAW until CONTROL ROD POSITION reads 465. Wait for SOURCE RANGE to read 3.0e3 or more.
 
-Note: The count keeps rising for about a plant-minute after the rods stop. If it then stays under 3.0e3, tap WITHDRAW once and wait again.
+Note: At MED the rods move faster than the count can follow, so stop on the rod position. The count keeps rising for one to two plant-minutes after that. If it then stays under 3.0e3, tap WITHDRAW once and wait again.
 
 ()7b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the prediction again.
 
@@ -166,7 +166,7 @@ While STARTUP RATE is still falling, the count is still rising. A point plotted 
 
 ()8a. Press SLOW, then hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e3 or more.
 
-Note: Expect it near CONTROL ROD POSITION 485. Keep the clock at 5× while you hold the button. At a faster speed the rods go too far before the count shows it. If SOURCE RANGE passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once STARTUP RATE rises back to 0.00 or more.
+Note: Check that SLOW is lit first: at MED the reactor trips here. Expect 7.0e3 near CONTROL ROD POSITION 485. Keep the clock at 5× while you hold the button. At a faster speed the rods go too far before the count shows it. If SOURCE RANGE passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once STARTUP RATE rises back to 0.00 or more.
 
 ()8b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and note the predicted critical rod position.
 
