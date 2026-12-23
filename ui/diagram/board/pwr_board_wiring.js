@@ -740,6 +740,72 @@
   function eccsOn(s) { return !!IN(s).hpi_active || CS(s).eccs_pumps_running === true; }
   /* #35: automatic SI held off after a reset until the reactor trip is reset (and SI not latched again) */
   function rearmBlocked(s) { return CS(s).si_rearm_blocked === true && CS(s).si_actuated !== true; }
+  /* ---- WHAT COLOUR A LIT BUTTON IS (owner, 2026-12-22: the colour says whether the setting fits the plant now) ----
+   * g green, as it should be · w white, off or isolated and right · y yellow, abnormal but not dangerous · r red, off when it
+   * should not be. No scenario exceptions: ECCS STOP is red in Three Mile Island too. ONE CELL = ONE ENTRY BELOW, edit here.
+   * byMode(hot, cooling, cold): hot = Modes 1-3, cooling = Mode 4, cold = Mode 5. A lit button not listed is green.
+   * buttonWarn (a caution the button already carried) is this same yellow and outranks the table. */
+  function byMode(hot, cooling, cold) { return function (c) { return c.hot ? hot : c.cold ? cold : cooling; }; }
+  var BUTTON_FIT = {
+    imrldz0wqds: function (c) { return c.siCalled ? 'r' : c.cold ? 'w' : 'y'; },                    // ECCS STOP
+    imrldymb837: function (c) { return c.siCalled ? 'g' : 'y'; },                                  // ECCS START
+    imrmssoa137: function (c) { return c.afwCalled || (c.hot && c.sgLoLo) ? 'r' : 'w'; },           // AUX FEED STOP
+    imrsjy59pnu: byMode('r', 'y', 'w'),                                                            // COOLANT PUMP OFF
+    ims3xfeye1q: byMode('w', 'y', 'r'),                                                            // RHR ISOLATE
+    ims3wg27iif: function (c) { return c.hot && c.aboveRhr ? 'r' : 'g'; },                          // RHR ALIGN
+    imrprbi6ui1: 'y',                                                                              // CHARGING MANUAL
+    imrqn630s3b: function (c) { return c.pzrLow ? 'r' : c.cold ? 'w' : 'y'; },                      // CHARGING OFF
+    imrmtin8wm3: function (c) { return c.cold || c.siCalled || c.siHeld || c.pzrLow || c.ltdnCut ? 'w' : 'y'; },   // LETDOWN SHUT
+    imrsgjuh7l0: 'y',                                                                              // SG FEED MAN
+    imrsgjwq1q0: function (c) { return c.atPower ? 'r' : 'w'; },                                    // SG FEED OFF
+    imro900yzeq: 'y', imro901sddd: byMode('y', 'y', 'w'),                                          // SPRAY MANUAL, OFF
+    imro96ei9hd: 'y', imro96h8lip: byMode('y', 'y', 'w'),                                          // HEATER MANUAL, OFF
+    imrppquqg16: 'y', imrppqxggbj: byMode('y', 'y', 'w'),                                          // STEAM DUMP MAN, CLOSE
+    bdAdvMan: 'y', bdAdvClose: byMode('y', 'y', 'w'),                                              // ATMOS DUMP MAN, CLOSE
+    imro8lddxi: 'w', imro8len0oi: 'w',                                                             // TURBINE TRIP, UNLOAD
+    imrqp6avzkw: 'w',                                                                              // BORON STOP (no dose running)
+    imrpk8169ds: 'w', imrpk8grvcz: 'w', imrpk8kjsjs: 'w'                                           // ROD SPEED: a plain highlight
+  };
+  /* The conditions the table reads: instruments, control_state, alarms and trip blocks only (HR1). nextFit is pure: this
+   * snapshot and the conditions before it, which hold each reading's deadband so a colour cannot flicker at its threshold.
+   * band(name, value, on, off): true past `on`, false past `off`, in between it stays as it was. */
+  var FIT_F = function (f) { return (f - 32) * 5 / 9; };
+  function nextFit(s, was) {
+    var i = (s && s.instruments) || {}, c = CS(s), P = RD.pwr2 && RD.pwr2.protection, R = RD.pwr2 && RD.pwr2.rhr;
+    var blocks = (s && s.rps_state && s.rps_state.trip_blocks) || {}, E = (P && P.ESFAS) || {}, psi = 145.03774;
+    function band(k, v, on, off) {
+      if (v == null || !isFinite(v)) return !!(was && was[k]);
+      var up = on > off;
+      if (up ? v >= on : v <= on) return true;
+      if (up ? v <= off : v >= off) return false;
+      return was && was[k] != null ? was[k] : (up ? v >= (on + off) / 2 : v <= (on + off) / 2);
+    }
+    var o = {};
+    o.hot = band('hot', i.tavg, FIT_F(350), FIT_F(345));          // Mode 3 at 350 F (176.7 C), 5 F deadband
+    o.cold = !o.hot && band('cold', i.tavg, FIT_F(200), FIT_F(205));   // Mode 5 at 200 F (93.3 C)
+    o.atPower = i.rps_scrammed !== true && band('atPower', i.power_range, 5, 4);   // Mode 1 above 5 %
+    /* safety injection called for: its latch, or a reading past its actuation setpoint with that signal not blocked. The
+     * latch alone is not enough: STOP resets it, so with pressure still low the call would vanish on the press. */
+    o.loPress = band('loPress', i.primary_pressure, (E.si_lo_pzr_press_psia || 1715) / psi, ((E.si_lo_pzr_press_psia || 1715) + 50) / psi);
+    o.loSteam = band('loSteam', i.steam_pressure, (E.si_lo_steam_press_psia || 327.7) / psi, ((E.si_lo_steam_press_psia || 327.7) + 20) / psi);
+    o.siCalled = c.si_actuated === true || alarmIn(s, 'ctmt_press_hi') || (!blocks.si_trip && !o.cold && (o.loPress || o.loSteam));
+    o.siHeld = c.si_rearm_blocked === true;
+    o.sgLoLo = alarmIn(s, 'sg_level_lolo') || band('sgLoLo', i.sg_level, 17, 20);
+    o.afwCalled = c.afas_actuated === true;
+    var rp = ((R && R.RHR && R.RHR.permissive_open_psig) || 425) + 14.7;
+    o.aboveRhr = band('aboveRhr', i.primary_pressure, (rp + 10) / psi, rp / psi);
+    o.pzrLow = alarmIn(s, 'pzr_level_low') || alarmIn(s, 'pzr_level_cutoff') || alarmIn(s, 'pzr_level_lolo');
+    o.ltdnCut = c.letdown_isolated === true;
+    return o;
+  }
+  var _fit = { snap: null, t: null, out: null };
+  function fitConditions(s) {
+    if (_fit.snap === s && _fit.out) return _fit.out;
+    var t = s && s.metadata ? s.metadata.sim_time : null;
+    _fit.out = nextFit(s, _fit.t != null && t != null && t >= _fit.t ? _fit.out : null);   // a rewind or a new plant starts afresh
+    _fit.t = t; _fit.snap = s;
+    return _fit.out;
+  }
   var BUTTONS = {
     // --- HPI / ECCS ---
     // AUTO/ON/OFF is a mutually-exclusive triad: AUTO lights
@@ -828,8 +894,9 @@
      * (they were the same plant); the old CLOSE button is SHUT and the old A+B 7 % button is OPEN,
      * relabelled in DOC_PATCHES. */
     imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); },
-                   active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === false; },
-                   warn: function (s) { return ltdnIsolated(s); } },
+                   /* also when the low-level cut shut it: SHUT is where the valves are, and white says that is right (BUTTON_FIT);
+                    * the card's word says ISOLATED */
+                   active: function (s) { return ltdnIsolated(s) || CS(s).letdown_open === false; } },
     imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === true; } },
     // --- Boron control STOP (row 3, 2026-12-14): the ON button is in DOC_REMOVE — the target box's
     // Enter starts the dose (set_auto_setpoint engage:true). STOP disengages the channel and stops it.
@@ -1061,7 +1128,7 @@
   var EXTRA_ITEMS = [
     /* RATE (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other elements down.";
      * "Do we need Rpm?  We could drop it") — the row under LOAD on the TURBINE-GENERATOR card; the buttons, OUTPUT
-     * and GOVERNOR move down one row (RATE_ROW_TOPS) into the room the TURBINE rpm row left (DOC_REMOVE). Same box as LOAD. */
+     * and GOVERNOR move down one row (CARD_LAYOUT) into the room the TURBINE rpm row left (DOC_REMOVE). Same box as LOAD. */
     { id: 'bdLoadRateLbl', kind: 'text', name: '', left: 1465, top: 249, text: 'RATE', fontSize: 14, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdLoadRate', kind: 'number', name: 'Load rate input  ·  sim: set_load_rate mwe_per_min ⇄ cs.load_rate_mwe_min',
       left: 1522, top: 244, label: '', width: 123, value: 5, step: 1, digits: 0, editable: true, color: '#4fe3ff', fontSize: 14, unit: 'MW/min' },
@@ -4975,7 +5042,7 @@
     imrr1hecwq7: 1,    // STEAM tile temperature
     /* THE TURBINE RPM ROW (OWNER, 2026-12-18: "Do we need Rpm?  We could drop it", on the RATE box taking the
      * card's last row — "Where you proposed we put the rate limit is where the turbine rpm is."). Its label and
-     * value leave the TURBINE-GENERATOR card; the rows below LOAD move down into the room (RATE_ROW_TOPS). The
+     * value leave the TURBINE-GENERATOR card; the rows below LOAD move down into the room (CARD_LAYOUT). The
      * speed stays on the strip chart ('rpm') and in the side-panel readouts. */
     imrppgddg4e: 1,    // "Turbine" rpm caption
     imrppee04aj: 1,    // turbine rpm value
@@ -5704,25 +5771,196 @@
       ims3vqox0fc: { ports: { ptms3x17rrim: { off: 52 } /* under the ECCS pump's shaft */, ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
     }
   };
-  /* THE RATE ROW'S ROOM (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other
-   * elements down."; "Do we need Rpm?  We could drop it"). RATE takes the row under LOAD; the button row and the two
-   * readouts move down one row each into the TURBINE rpm row's room (DOC_REMOVE), so the card keeps its 170 px and
-   * nothing below it moves. LOAD 215 -> 212 (label 220 -> 217), RATE 244 (EXTRA_ITEMS), buttons 255 -> 278, OUTPUT
-   * 285 -> 310, GOVERNOR 310 -> 335; the LOAD and RATE boxes 1522, 123 px wide (was LOAD 1535, 100),
-   * their labels at 1465 with OUTPUT's (was LOAD 1480). Absolute and
-   * idempotent, like DOC_PATCHES. */
-  var RATE_ROW_TOPS = { imro8rmka2y: 212, imrppvnburd: 217, imro8ktzs3u: 278, imro8lddxi: 278, imro8len0oi: 278,
-                        imrppilyy52: 310, imrppeh5hkb: 310, imrppim9gdg: 335, imrppej8ulo: 335 };
-  function shiftRightColumn(doc) {
-    (doc.items || []).forEach(function (it) {
-      var t = RATE_ROW_TOPS[it.id];
-      if (t == null) return;
-      it.top = t;
-      /* LOAD widens with RATE (same left edge and width) so "200 MW/min" fits: at 100 px the unit left room for one digit */
-      if (it.id === 'imro8rmka2y') { it.left = 1522; it.width = 123; }
-      if (it.id === 'imrppvnburd') it.left = 1465;   /* LOAD's label onto OUTPUT's and GOVERNOR's left edge, clear of the wider box */
-    });
-  }
+  /* WHERE EVERYTHING ON A CARD SITS (owner, 2026-12-22, the card mock-ups). ONE table, applied after DOC_PATCHES, and it
+   * WINS: a left / top / width / height / fontSize authored above for an id listed here is history. Absolute and idempotent.
+   * The cards keep their outer rectangles (the diagram's pipes end on them); inside, keys share one column grid, captions
+   * are 13 px, and readings are 15 px, right-aligned with the unit in a fixed slot so digits line up down a card.
+   *   card(x, y, w, h, loop)         loop P primary / S steam and feed / C cooling water: the tint (pwr_board.css .bd-loop-*)
+   *   cell(x, y, w, h, loop)         a column or square inside a card: a rule, no box of its own
+   *   key(x, y, w, h, fontSize)      a button
+   *   cap(x, y, 'c')                 a caption; 'c' = x is its middle
+   *   read(x, y, anchor, fontSize)   a reading; anchor 'r' right edge, 'l' left edge, 'c' middle
+   *   box(x, y, w)                   a number box; labelAt = where its range line goes, from the box's corner
+   * BORON STATUS is on the BORON card and SEAL INJ on the flows card (owner 2026-12-22, the two approved moves). */
+  function mix(o, x) { for (var k in (x || {})) o[k] = x[k]; return o; }
+  function card(x, y, w, h, loop) { return { left: x, top: y, width: w, height: h, loop: loop, surface: 'card', fontSize: 12 }; }
+  function cell(x, y, w, h, loop) { return { left: x, top: y, width: w, height: h, loop: loop, surface: 'cell', fontSize: 12 }; }
+  function key(x, y, w, h, fs) { return mix({ left: x, top: y, width: w, height: h }, fs ? { fontSize: fs } : null); }
+  function scram(x, y, w, h) { return { left: x, top: y, width: w, height: h }; }
+  function cap(x, y, anchor) { return { left: x, top: y, fontSize: 13, cardCap: true, anchor: anchor || 'l' }; }
+  function read(x, y, anchor, fs, more) { return mix({ left: x, top: y - 2, fontSize: fs, unitSize: fs >= 17 ? 11 : 10, cardRead: true, anchor: anchor }, more); }
+  function box(x, y, w, more) { return mix({ left: x, top: y, width: w, fontSize: 14, unitSize: 11, boxH: 30 }, more); }
+  var CARD_LAYOUT = {
+    // ROD CONTROL
+    ims14ylw4az: card(330, 190, 195, 235, 'P'),
+    bdTrefDev: read(515, 214, 'r', 11, { unitSize: 9 }),
+    imrqr8ecji6: scram(340, 232, 108, 40),
+    bdRodMg: scram(453, 232, 62, 40),
+    imrpk3wvydp: cell(335, 276, 90, 84, 'P'),
+    imrpny66npx: cell(430, 276, 90, 84, 'P'),
+    imrpk6qzjq8: key(340, 298, 80, 27),
+    imrpk79mwng: key(340, 329, 80, 27),
+    imrpnyaxsb3: key(435, 298, 80, 27),
+    imrpnyf37ju: key(435, 329, 80, 27),
+    imrpk8169ds: key(340, 362, 55, 20),
+    imrpk8grvcz: key(400, 362, 55, 20),
+    imrpk8kjsjs: key(460, 362, 55, 20),
+    bdOneOverM: key(340, 388, 85, 30),
+    imrsk4xz2dm: key(430, 388, 85, 30),
+    // BORON
+    imrmtlyf64y: card(330, 430, 195, 115, 'P'),
+    imrqp6avzkw: key(340, 456, 55, 28),
+    imrpq29jo7t: box(405, 455, 110, { labelAt: [110,-15,'r'] }),
+    ims2jv3wydh: cap(340, 495),
+    ims2jva1ff5: read(515, 494, 'r', 15, { unitSlot: 22 }),
+    ims3wxqn8e2: cap(340, 518),
+    ims3wy5oym4: read(515, 518, 'r', 12, { unitSize: 9 }),
+    // PRESSURIZER (PZR)
+    ims1518jad4: card(330, 550, 195, 235, 'P'),
+    imro8ymb0jw: cell(335, 575, 90, 170, 'P'),
+    imro94kec8b: cell(430, 575, 90, 170, 'P'),
+    imro8zestdm: key(340, 600, 80, 25),
+    imro900yzeq: key(340, 630, 80, 25),
+    imro901sddd: key(340, 660, 80, 25),
+    imro929i738: box(340, 706, 80, { labelAt: [80,-15,'r'] }),
+    imro969lnex: key(435, 600, 80, 25),
+    imro96ei9hd: key(435, 630, 80, 25),
+    imro96h8lip: key(435, 660, 80, 25),
+    imro96mj15p: box(435, 706, 80, { labelAt: [80,-15,'r'] }),
+    ims152h29ju: cap(340, 750),
+    imsgtgacdhu: cap(340, 765),
+    imrsg8b7b9o: box(415, 749, 100),
+    // NUC INSTR
+    ims175lciah: card(530, 190, 255, 225, 'P'),
+    bdDtMargin: read(775, 196, 'r', 12, { unitSize: 9 }),
+    ims175ay22g: cell(535, 220, 120, 55, 'P'),
+    ims175yp3k8: cell(660, 220, 120, 55, 'P'),
+    ims176nions: cell(535, 280, 120, 55, 'P'),
+    ims176t4e8s: cell(660, 280, 120, 55, 'P'),
+    ims2hvqbvee: cell(535, 340, 120, 70, 'P'),
+    ims2hvv0wgo: cell(660, 340, 120, 70, 'P'),
+    imrsho1qu6t: cap(595, 227, 'c'),
+    imro6qpci2d: read(595, 246, 'c', 17, { unitSize: 11 }),
+    imrshos9w20: cap(720, 227, 'c'),
+    imro6qsncb9: read(720, 246, 'c', 17, { unitSize: 11 }),
+    imrshofh36b: cap(595, 287, 'c'),
+    imro6qutiht: read(595, 306, 'c', 17, { unitSize: 11 }),
+    imrshosegml: cap(720, 287, 'c'),
+    imro6rctcgm: read(720, 306, 'c', 17, { unitSize: 11 }),
+    ims15i4eyhf: cap(595, 347, 'c'),
+    ims2hnpzc1t: cap(595, 362, 'c'),
+    imrpk4pjcpd: read(595, 383, 'c', 17, { unitSize: 11 }),
+    ims15i60dd8: cap(720, 347, 'c'),
+    ims2hnyt0jk: cap(720, 362, 'c'),
+    imrpnzfsfcx: read(720, 383, 'c', 17, { unitSize: 11 }),
+    // ACCUMULATORS
+    imrppx5n1ay: card(535, 735, 190, 50, 'P'),
+    imrpq0n2ujv: read(715, 741, 'r', 15, { unitSlot: 8 }),
+    imrppyp0wfo: read(546, 761, 'l', 15),
+    imrppztrng1: read(715, 761, 'r', 12, { unitSize: 9 }),
+    // ECCS
+    ims3vqox0fc: card(735, 655, 90, 130, 'P'),
+    ims3w19984s: cap(745, 678),
+    ims3w1cb6jc: read(815, 693, 'r', 15, { unitSlot: 20, unit: 'gpm' }),
+    ims3w1hf6n: cap(745, 713),
+    ims3w1lj7n6: read(815, 728, 'r', 15, { unitSlot: 20 }),
+    ims3w5t6q2u: cap(745, 748),
+    ims3w61jjbi: read(815, 763, 'r', 12, { unitSize: 9 }),
+    // imrmsjta95r
+    imrmsjta95r: card(835, 680, 205, 105, 'P'),
+    imsgti5l6ib: cap(847, 695),
+    imsgti1p0rm: read(1028, 694, 'r', 15, { unitSlot: 22 }),
+    imsgti5glbn: cap(847, 723),
+    imsgti0gnpf: read(1028, 722, 'r', 15, { unitSlot: 22 }),
+    bdSealInjectionLabel: cap(847, 751),
+    bdSealInjection: read(1028, 750, 'r', 15, { unitSlot: 22 }),
+    // ims3l6k3mb0
+    ims3l6k3mb0: card(1055, 600, 385, 185, 'P'),
+    ims3xf18pk8: cell(1060, 605, 90, 175, 'P'),
+    ims3wg27iif: key(1065, 632, 80, 25),
+    ims3xfeye1q: key(1065, 662, 80, 25),
+    ims3xtrobbq: cap(1065, 726),
+    ims3xu86zm5: box(1065, 744, 80),
+    imrzpfd4qox: cell(1155, 605, 90, 117, 'P'),
+    imrle1mc0lk: key(1160, 632, 80, 25),
+    imrldymb837: key(1160, 662, 80, 25),
+    imrldz0wqds: key(1160, 692, 80, 25),
+    bdRhrCooldownRate: { left: 1158, top: 731, width: 84, labelSize: 10, fontSize: 15, unitSize: 10, cardRead: true },
+    imrmslginf9: cell(1250, 605, 90, 175, 'P'),
+    imrmtg3r8ez: key(1255, 632, 80, 25),
+    imrprbi6ui1: key(1255, 662, 80, 25),
+    imrqn630s3b: key(1255, 692, 80, 25),
+    imrpq48hn3t: box(1255, 744, 80, { labelAt: [80,-15,'r'] }),
+    imrmslvu2c0: cell(1345, 605, 90, 175, 'P'),
+    imrmtimyxef: key(1350, 632, 80, 25),
+    imrmtin8wm3: key(1350, 662, 80, 25),
+    bdLetdownStatus: read(1430, 695, 'r', 12, { unitSize: 9 }),
+    // TURBINE-GENERATOR
+    imro8k5pzem: card(1455, 190, 195, 170, 'S'),
+    imrppvnburd: cap(1465, 221),
+    imro8rmka2y: box(1517, 214, 123),
+    bdLoadRateLbl: cap(1465, 253),
+    bdLoadRate: box(1517, 246, 123),
+    imro8ktzs3u: key(1465, 284, 55, 25),
+    imro8lddxi: key(1525, 284, 55, 25),
+    imro8len0oi: key(1585, 284, 55, 25, 11),
+    imrppilyy52: cap(1465, 317),
+    imrppeh5hkb: read(1640, 316, 'r', 15, { unitSlot: 26 }),
+    imrppim9gdg: cap(1465, 338),
+    imrppej8ulo: read(1640, 337, 'r', 15, { unitSlot: 26 }),
+    // STEAM DUMP
+    imrop5ouw7h: card(1455, 365, 195, 135, 'S'),
+    imrppq5r7kw: read(1640, 371, 'r', 12, { unitSize: 9 }),
+    imrppqg6mcc: key(1465, 392, 55, 25),
+    imrppquqg16: key(1525, 392, 55, 25),
+    imrppqxggbj: key(1585, 392, 55, 25),
+    ims3wu2kxnl: cap(1465, 425),
+    imrr1gwi93j: read(1640, 421, 'r', 15, { unitSlot: 26 }),
+    ims3wm9sud7: cap(1465, 459),
+    ims3wmlmmg0: cap(1465, 474),
+    ims31tq7mgc: box(1537, 459, 103, { labelAt: [103,-12,'r'] }),
+    // SG FEED
+    imrqxsodu5j: card(1455, 505, 195, 140, 'S'),
+    ims89lnqmip: read(1640, 511, 'r', 12, { unitSize: 9 }),
+    imrsgjmrjfg: key(1465, 532, 55, 25),
+    imrsgjuh7l0: key(1525, 532, 55, 25),
+    imrsgjwq1q0: key(1585, 532, 55, 25),
+    bdMfwRestore: key(1465, 565, 66, 26, 11),
+    imro8xhy2me: box(1537, 563, 103),
+    ims3wlt33dv: cap(1465, 601),
+    ims3wm0d0bu: read(1640, 600, 'r', 15, { unitSlot: 26 }),
+    ims3wv8ph9p: cap(1465, 622),
+    imrsgkz4lq0: read(1640, 621, 'r', 15, { unitSlot: 26 }),
+    // AUX FEED WATER
+    imrmssto6d: card(1455, 650, 195, 60, 'S'),
+    imrmssoa137: key(1465, 677, 55, 25),
+    imrmssr9ihq: key(1525, 677, 55, 25, 12),
+    ims3xw3vue6: read(1640, 681, 'r', 12, { unitSize: 9 }),
+    // CONDENSER COOLING
+    ims3v3lpw5v: card(1455, 715, 195, 70, 'C'),
+    ims3xoryten: cap(1465, 737),
+    ims3xp168iy: read(1463, 757, 'l', 15),
+    bdWaterTempLbl: cap(1550, 737),
+    ims3v42jghn: box(1550, 753, 90, { boxH: 28 }),
+    // ATMOS DUMP
+    imsgt1ebv1d: card(1346, 434, 100, 155, 'S'),
+    bdAdvAuto: key(1352, 458, 41, 22),
+    bdAdvClose: key(1396, 458, 44, 22),
+    bdAdvSp: box(1352, 503, 88, { labelAt: [0,-18,'cap'] }),
+    bdAdvMan: key(1352, 543, 36, 22),
+    bdAdvPct: read(1441, 545, 'r', 15, { unitSlot: 8 }),
+    // AFW
+    ims2k81zwi8: card(1120, 485, 80, 105, 'S'),
+    imrmsti6p7h: cap(1130, 511),
+    imrmstovyli: read(1194, 526, 'r', 15, { unitSlot: 18, unit: 'gpm' }),
+    imrmstve93r: cap(1130, 548),
+    imrmsu1bl4r: read(1194, 563, 'r', 15, { unitSlot: 18 }),
+    // on the diagram, not re-laid out: the tint only
+    imsgt7mfbq1: { loop: 'P', surface: 'card' }, imrsjyqoq6t: { loop: 'P', surface: 'card' },
+    imrqrnclhn: { loop: 'S', surface: 'card' }, imsgt8to27x: { loop: 'S', surface: 'card' }
+  };
+  /* the driver's own tiles join the document after docPatches ran, so they take their places here */
+  EXTRA_ITEMS.forEach(function (it) { if (CARD_LAYOUT[it.id]) mix(it, CARD_LAYOUT[it.id]); });
   function applyDocPatches(doc) {
     if (!doc) return;
     if (doc.items) {
@@ -5743,9 +5981,9 @@
     });
     (doc.items || []).forEach(function (it) {
       var patch = DOC_PATCHES.items[it.id];
-      if (!patch) return;
-      if (patch.props) setProps(it, patch.props);
-      if (!patch.ports) return;
+      if (patch && patch.props) setProps(it, patch.props);
+      if (CARD_LAYOUT[it.id]) setProps(it, CARD_LAYOUT[it.id]);
+      if (!patch || !patch.ports) return;
       (it.ports || []).forEach(function (pt) {
         var pp = patch.ports[pt.id];
         if (pp && pp.off != null) pt.off = pp.off;
@@ -6193,6 +6431,17 @@
     numberWarn: function (item, s) {
       return item.id === 'imro8xhy2me' && feedNoFlow(s) ? BD_WARN : null;
     },
+    /* what a LIT button says about the setting: 'g' as it should be, 'w' off and right, 'y' abnormal, 'r' off when it
+     * should not be; null = not lit. The table is BUTTON_FIT. */
+    buttonFit: function (item, s) {
+      var b = BUTTONS[item.id];
+      if (!b) return null;
+      if (b.warn && b.warn(s)) return 'y';
+      if (!b.active || !b.active(s)) return null;
+      var f = BUTTON_FIT[item.id];
+      return f ? (typeof f === 'string' ? f : f(fitConditions(s))) : 'g';
+    },
+    buttonSelects: function (item) { var b = BUTTONS[item.id]; return !!(b && b.active); },   // a selector position, not a push
     buttonActive: function (item, s) {
       var b = BUTTONS[item.id];
       return b && b.active ? !!b.active(s) : false;
@@ -6370,6 +6619,7 @@
     // Control tiles to append to the board that aren't in the generated board_data.js.
     // No driver-injected items and no doc patching since V2 — see EXTRA_ITEMS above for
     // what used to be here and where each piece is authored now.
+    cardSkin: true,   // the card surfaces and keys of pwr_board.css .bd-cards (the arcade board's driver does not ask for them)
     extraItems: function () { return EXTRA_ITEMS; },
     // Tiles a highlight ring takes in beside its own art (pwr_board.js measureHalos): the PORV ring keeps enclosing
     // its OPEN/CLOSED word now that the word sits left of the valve, over the SAFETY word (owner #684 §B; 2026-12-11).
@@ -6377,7 +6627,6 @@
     // Absolute, idempotent geometry corrections to the generated doc — see DOC_PATCHES.
     docPatches: function (doc) {
       applyDocPatches(doc);
-      shiftRightColumn(doc);
       /* The code safeties' discharge into the relief tank (bdSafetyValve), a pipe the builder export does not carry.
        * Idempotent: a second mount finds it already there. */
       if (doc.pipes && !doc.pipes.some(function (p) { return p.id === 'pmSafetyDisch'; })) {
