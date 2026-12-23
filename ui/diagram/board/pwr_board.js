@@ -1027,7 +1027,7 @@
         toKey: typeof p.to === 'string' ? p.to : null,
         boreEl: el.childNodes[1] || null,   // stacked strokes: case, bore, flow (StdPipe.pipe)
         flowEl: flowEl,
-        phase: p.phase || null,             // authored; only a pipe that has one is repainted live
+        phase: p.phase || null, temp: p.temp,   // authored; only a pipe that has a phase is repainted live
         joins: []
       };
       if (rec.boreEl) rec.bore = rec.boreEl.getAttribute('stroke');
@@ -1049,15 +1049,15 @@
     // StdPipe draws a run that starts out leftward or upward from its other end
     var dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
     var back = Math.abs(dy) <= Math.abs(dx) ? dx < 0 : dy < 0;
-    return { t: t, drawn: drawn, len: len, atEnd: (end === 1) !== back, offset: parseFloat(flowEl.getAttribute('stroke-dashoffset')) };
+    return { t: t, side: parseFloat(flowEl.getAttribute('data-dash-side')) || 0, w: parseFloat(flowEl.getAttribute('data-dash-w')) || 0, drawn: drawn, len: len, atEnd: (end === 1) !== back, offset: parseFloat(flowEl.getAttribute('stroke-dashoffset')) };
   }
   function joinFittings(rec, pts) {
     if (!rec.flowEl) return;
     [rec.fromKey, rec.toKey].forEach(function (key, end) {
       var id = key && key.split('/')[0], inst = id && comps[id] && comps[id].inst;
       if (!inst || !inst.joinPipe) return;
-      inst.joinPipe(key.split('/')[1], pipeEnd(rec.flowEl, pts, end));
-      rec.joins.push({ inst: inst, leg: key.split('/')[1] });
+      if (inst.joinPipe(key.split('/')[1], pipeEnd(rec.flowEl, pts, end)) === false) return;   // a port it draws itself
+      rec.joins.push({ inst: inst, id: id, leg: key.split('/')[1] });
     });
   }
 
@@ -1075,14 +1075,18 @@
   var PIPE_TEMP_STEP_C = 0.5;
   function updatePipes(s) {
     var d = driver();
-    var paint = window.StdPipe && window.StdPipe.phaseTempColor;
+    var S = window.StdPipe;
     pipeFlow.forEach(function (rec) {
       var lf = (d && d.pipeFlow && s && rec.id) ? d.pipeFlow(rec.id, s) : null;
-      if (s && paint && rec.id && rec.phase && d && d.pipeTemp) {
-        var tc = d.pipeTemp(rec.id, s), ph = (lf && lf.phase) || rec.phase;
-        if (tc != null && !isNaN(tc) && (ph !== rec.drawnPhase || !(Math.abs(tc - rec.drawnTemp) < PIPE_TEMP_STEP_C))) {
-          rec.drawnPhase = ph; rec.drawnTemp = tc;
-          var c = paint(ph, tc);
+      if (rec.id && rec.phase) {
+        var tc = s && d && d.pipeTemp ? d.pipeTemp(rec.id, s) : null, ph = (lf && lf.phase) || rec.phase;
+        if (tc == null || isNaN(tc)) tc = rec.temp == null ? 60 : rec.temp;   // no live temperature: as authored
+        // steam by volume, to the whole per cent, and how far it has settled (std_pipe dress)
+        rec.v = ph === 'water' && lf && lf.v > 0 ? Math.round(lf.v * 100) / 100 : 0;
+        rec.strat = rec.v > 0 ? Math.round((lf.strat || 0) * 20) / 20 : 0;
+        if (ph !== rec.drawnPhase || rec.v !== rec.drawnV || !(Math.abs(tc - rec.drawnTemp) < PIPE_TEMP_STEP_C)) {
+          rec.drawnPhase = ph; rec.drawnTemp = tc; rec.drawnV = rec.v;
+          var c = S.fluidAt(ph, tc, rec.v);
           if (c.bore !== rec.bore && rec.boreEl) rec.boreEl.setAttribute('stroke', c.bore);
           if (c.flow !== rec.flow && rec.flowEl) rec.flowEl.setAttribute('stroke', c.flow);
           rec.bore = c.bore; rec.flow = c.flow;
@@ -1099,12 +1103,13 @@
         rec.flowEl.style.animationPlayState = active ? 'running' : 'paused';
         rec.flowEl.style.opacity = active ? 0.92 : 0.25;
       }
-      var key = [rec.bore, rec.flow, active, rec.speed, rec.dir].join('|');
+      var key = [rec.bore, rec.flow, active, rec.speed, rec.dir, rec.drawnPhase, rec.v, rec.strat].join('|');
       if (key !== rec.joinKey) {
         rec.joinKey = key;
+        if (rec.drawnPhase) S.dress(rec.flowEl, { phase: rec.drawnPhase, temp: rec.drawnTemp, v: rec.v, strat: rec.strat, moving: active });
         rec.joins.forEach(function (j) {
           j.inst.paintLeg(j.leg, { bore: rec.bore, flow: rec.flow, moving: active, speed: rec.speed || 0,
-            rev: rec.dir < 0, sys: lf ? lf.sys : '', still: 0.25 });
+            rev: rec.dir < 0, sys: lf ? lf.sys : '', still: 0.25, phase: rec.drawnPhase, temp: rec.drawnTemp, v: rec.v, strat: rec.strat });
         });
       }
     });
@@ -2098,15 +2103,17 @@
     // Every place a pipe meets a fitting, with what each side DRAWS (read off the page). For board_check.
     pipeJoints: function () {
       var out = [];
-      function look(bore, f) {
+      function look(bore, f) {   // colour, what is in it, moving or not, how fast
         var state = f.style.animationPlayState;   // the speed and direction of a line that is stopped show nowhere
-        return [bore.getAttribute('stroke') || bore.getAttribute('stop-color'), f.getAttribute('stroke'), state].concat(state === 'paused' ? [] :
+        return [bore, f.getAttribute('stroke'), f.__drawn || '', state].concat(state === 'paused' ? [] :
           [f.getAttribute('data-dash-cyc'), f.getAttribute('data-dash-sign')]).join(' ');
       }
       pipeFlow.forEach(function (rec) {
         rec.joins.forEach(function (j) {
-          var L = j.inst.legEls(j.leg);
-          out.push({ pipe: rec.id, leg: j.leg, pipeDraws: look(rec.boreEl, rec.flowEl), legDraws: look(L.bore, L.flow) });
+          var L = j.inst.legEls(j.leg), b = L && L.bore;
+          if (!b) return;   // shut: it draws nothing of the pipe's
+          out.push({ pipe: rec.id, leg: j.leg, item: j.id, pipeDraws: look(rec.boreEl.getAttribute('stroke'), rec.flowEl),
+            legDraws: look(L.fill ? b.getAttribute('fill') : b.getAttribute('stroke') || b.getAttribute('stop-color'), L.flow) });
         });
       });
       return out;

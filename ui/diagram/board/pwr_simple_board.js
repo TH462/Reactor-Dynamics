@@ -442,33 +442,45 @@
     if (key === 'feed') return (i.fw_flow || 0) > 0.01;
     return true;
   }
+  /* Each pipe is laid once; after that only its colour, its contents and whether it moves change, so nothing is redrawn in mid-flow.
+   * What the loop holds is the full board's own answer (its driver's loopFill), because this board's vessel, pump and steam
+   * generator are fed by that driver too. */
   function drawPipes(s) {
-    if (!kit) kit = window.StdPipe.createKit(RD.BoardH.h);
+    var S = window.StdPipe, drv = RD.PwrBoardDriver, fill = drv && drv.loopFill ? drv.loopFill(s) : { hot: 0, cold: 0, strat: 0 };
+    if (!kit) kit = S.createKit(RD.BoardH.h);
     D().pipes.forEach(function (p, ix) {
-      var flowing = pipeFlowing(p[7], s), tc = Math.round(pipeTempC(p[8], s) / 5) * 5;
-      var sig = flowing + '|' + tc;
-      if (pipesDrawn[ix] && pipesDrawn[ix].sig === sig) return;
-      var a = portXY(p[0], p[1]), b = portXY(p[2], p[3]);
-      if (!a || !b) return;
-      var r = p[6], pts;
-      if (r.via === 'x') pts = [a, [r.x, a[1]], [r.x, b[1]], b];
-      else if (r.via === 'drop') pts = [a, [a[0], b[1]]];
-      else if (r.via === 'down' || r.via === 'up') pts = [a, [a[0], b[1]], b];
-      else if (r.via === 'loop') pts = [a, [a[0], b[1] + r.dy], [b[0], b[1] + r.dy], b];
-      else pts = [a, b];
-      var g = kit.pipe({ points: pts, d: p[4], fluid: { phase: p[5], temp: tc }, flow: flowing, dir: 1, speed: 1 });
-      // a pump draws its necks from the pipes at them (comp_pump.js): their colour, their dashes, and whether those move
-      var f = window.StdPipe.phaseTempColor(p[5], tc), fl = g.childNodes[2], live = fl || kit.pipe({ points: pts, d: p[4] }).childNodes[2];
-      [[p[0], p[1]], [p[2], p[3]]].forEach(function (e, end) {
-        var inst = C[e[0]] && C[e[0]].inst;
-        if (!inst || !inst.joinPipe) return;
-        inst.joinPipe(e[1], RD.PwrBoard.pipeEnd(live, pts, end));
-        inst.paintLeg(e[1], { bore: f.bore, flow: f.flow, moving: !!fl, speed: 1, rev: false, sys: '', still: 0 });
-      });
-      if (pipesDrawn[ix]) { try { under.removeChild(pipesDrawn[ix].g); } catch (e) {} }
-      under.appendChild(g);
-      pipesDrawn[ix] = { g: g, sig: sig };
+      var P = pipesDrawn[ix] || (pipesDrawn[ix] = layPipe(p));
+      if (!P.g) { delete pipesDrawn[ix]; return; }
+      var tc = Math.round(pipeTempC(p[8], s) / 5) * 5, v = p[8] === 'thot' ? fill.hot : p[8] === 'tcold' ? fill.cold : 0;
+      v = Math.round(v * 100) / 100;
+      var c = S.fluidAt(p[5], tc, v), st = { bore: c.bore, flow: c.flow, moving: pipeFlowing(p[7], s), speed: 1, rev: false, sys: p[8] === 'steam' ? 'steam' : '',
+        still: 0, phase: p[5], temp: tc, v: v, strat: v > 0 ? Math.round(fill.strat * 20) / 20 : 0 };
+      var sig = [c.bore, st.moving, v, st.strat].join('|');
+      if (P.sig === sig) return;
+      P.sig = sig;
+      P.g.childNodes[1].setAttribute('stroke', c.bore);
+      S.follow(P.g.childNodes[2], st);
+      P.joins.forEach(function (j) { j[0].paintLeg(j[1], st); });
     });
+  }
+  function layPipe(p) {
+    var a = portXY(p[0], p[1]), b = portXY(p[2], p[3]);
+    if (!a || !b) return {};
+    var r = p[6], pts, joins = [];
+    if (r.via === 'x') pts = [a, [r.x, a[1]], [r.x, b[1]], b];
+    else if (r.via === 'drop') pts = [a, [a[0], b[1]]];
+    else if (r.via === 'down' || r.via === 'up') pts = [a, [a[0], b[1]], b];
+    else if (r.via === 'loop') pts = [a, [a[0], b[1] + r.dy], [b[0], b[1] + r.dy], b];
+    else pts = [a, b];
+    var g = kit.pipe({ points: pts, d: p[4], fluid: { phase: p[5], temp: 20 }, dir: 1, speed: 1 });
+    under.appendChild(g);
+    // a component draws its necks and nozzles from the pipes at them: their colour, their marks, and whether those move
+    [[p[0], p[1]], [p[2], p[3]]].forEach(function (e, end) {
+      var inst = C[e[0]] && C[e[0]].inst;
+      if (!inst || !inst.joinPipe || (end && r.via === 'drop')) return;   // a drop ends on another pipe, not at the port it is aimed at
+      if (inst.joinPipe(e[1], RD.PwrBoard.pipeEnd(g.childNodes[2], pts, end)) !== false) joins.push([inst, e[1]]);
+    });
+    return { g: g, joins: joins };
   }
 
   function panel(p) {

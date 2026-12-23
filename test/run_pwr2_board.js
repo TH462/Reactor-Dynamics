@@ -72,6 +72,8 @@ require(path.join(__dirname, '..', 'layers', 'instructor_layer.js'));
 require(path.join(__dirname, '..', 'layers', 'simulation_service.js'));
 require(path.join(__dirname, '..', 'ui', 'manual_procedures.js'));   /* the TMI-2 polisher step */
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board_data.js'));
+require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'board_h.js'));
+require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'std_pipe.js'));   /* the real colours and the real easer */
 var WIRING_PATH = path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board_wiring.js');
 require(WIRING_PATH);
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_steam_generator.js'));
@@ -163,21 +165,24 @@ function fakeH(tag, attrs) {
   return n;
 }
 function fakeWalk(n, fn) { fn(n); n.children.forEach(function (c) { fakeWalk(c, fn); }); }
+/* the pipe kit as a component sees it, colours tagged: `mix0.90@320` is 90 % steam in 320 C water. The marks themselves are graded
+ * on the real kit, in run_pwr2_board_art. */
+function fakeKit(extra) {
+  var tag = function (ph, t) { return { bore: ph + '@' + t, flow: ph + '~' + t }; }, no = function () {};
+  var kit = { flange: function () { return fakeNode('g'); }, flowLine: function () { return fakeH('polyline'); }, setFlowSpeed: no, SIZES: { large: 12, medium: 8 }, DASH_CYCLE_S: 1,
+    pipe: function () { return fakeH('g', null, [fakeH('polyline'), fakeH('polyline'), fakeH('polyline')]); } };
+  return Object.assign({ createKit: function () { return kit; }, watchScale: function () { return function () {}; }, phaseTempColor: tag,
+    fluidAt: function (ph, t, v) { return ph === 'water' && v > 0 ? tag('mix' + v.toFixed(2), t) : tag(ph, t); },
+    settledAt: function (t, v, k) { return Object.assign(window.StdPipe.settledAt(t, v, k), { body: (v > 0 ? 'mix' + v.toFixed(2) : 'water') + '@' + t }); },   // its layers are real, a part drawn in one colour is tagged
+    steamShare: window.StdPipe.steamShare, BUBBLE: window.StdPipe.BUBBLE, dress: no, follow: no, seat: no }, extra || {});
+}
 function buildSG() {
   var comp = RD.BoardComps && RD.BoardComps['Steam Generator'];
   if (!comp) return null;
   RD.BoardH = RD.BoardH || {};
   RD.BoardH.softGlow = function () { return { def: fakeNode('g'), paint: 'glow', setColor: function () {} }; };
   var uidN = 0;
-  var kit = { flange: function () { return fakeNode('g'); } };
-  var env = {
-    h: fakeH, uid: function (b) { return b + '_' + (++uidN); },
-    StdPipe: {
-      createKit: function () { return kit; },
-      watchScale: function () { return function () {}; },
-      phaseTempColor: function (ph, t) { return { bore: ph + '@' + t, flow: ph + '~' + t }; }
-    }
-  };
+  var env = { h: fakeH, uid: function (b) { return b + '_' + (++uidN); }, StdPipe: fakeKit() };
   var inst = comp.build({}, env);
   var all = [];
   fakeWalk(inst.el, function (n) { all.push(n); });
@@ -198,11 +203,7 @@ function buildVessel() {
   RD.BoardH = RD.BoardH || {};
   RD.BoardH.softGlow = function () { return { def: fakeNode('g'), paint: 'glow', setColor: function () {} }; };
   var uidN = 0;
-  var kit = { flange: function () { return fakeNode('g'); }, setFlowSpeed: function () {}, SIZES: { large: 12, medium: 8 }, DASH_CYCLE_S: 1,
-              dashPhase: function (pts) { return { pts: pts, dir: 1, offset: 0, delay: 0, t: 0 }; } };
-  var env = { h: fakeH, uid: function (b) { return b + '_' + (++uidN); }, onControl: function () {},
-    StdPipe: { createKit: function () { return kit; }, watchScale: function () { return function () {}; },
-               phaseTempColor: function (ph, t) { return { bore: ph + '@' + t, flow: ph + '~' + t }; } } };
+  var env = { h: fakeH, uid: function (b) { return b + '_' + (++uidN); }, onControl: function () {}, StdPipe: fakeKit() };
   var inst = comp.build({}, env);
   var all = []; fakeWalk(inst.el, function (n) { all.push(n); });
   function byAttr(k) { return all.filter(function (n) { return n.attrs && n.attrs[k]; })[0]; }
@@ -217,9 +218,7 @@ function buildPump() {
   if (!comp) return null;
   var uidN = 0;
   var env = { h: fakeH, uid: function (b) { return b + '_' + (++uidN); }, onControl: function () {},
-    StdPipe: { createKit: function () { return { flange: function () { return fakeNode('g'); }, SIZES: { large: 12, medium: 8 },
-               pipe: function () { return fakeH('g', null, [fakeH('polyline'), fakeH('polyline'), fakeH('polyline')]); } }; },
-               watchScale: function () { return function () {}; }, phaseTempColor: function (ph, t) { return { bore: '#102030' }; } } };
+    StdPipe: fakeKit({ phaseTempColor: function () { return { bore: '#102030' }; }, fluidAt: function (p, t, v) { return { bore: v ? '#203040' : '#102030' }; } }) };
   var inst = comp.build({}, env);
   var all = []; fakeWalk(inst.el, function (n) { all.push(n); });
   return { inst: inst, svg: all.filter(function (n) { return n.tag === 'svg'; })[0],
@@ -1025,15 +1024,17 @@ function runSuite(quietRec) {
    * scan cannot tell you the rule is REACHED. `ims2kt7fu64` is the hot leg at the surge-line
    * branch and takes its contents from the hot-leg void; the plant end is asserted separately
    * below, because a rule keyed on a field nothing publishes is a rule that never fires. */
+  /* (2026-12-22: the run no longer switches phase, it carries its steam fraction; the old form of this check read `contents` 'water'
+   * against 'steam' at the same two points.) */
   function hotLegContents(v) {
     return D.compProps({ id: 'ims2kt7fu64' },
       { true_state: { primary_void_fraction: v }, instruments: {}, control_state: {},
-        loop_flow: {} }).contents;
+        loop_flow: {} }).v;
   }
   var cWet = hotLegContents(0.0), cVoid = hotLegContents(0.95);
-  q('a water-solid loop draws WATER and a voided one draws STEAM — the run says what is in it',
-    cWet === 'water' && cVoid === 'steam',
-    'void 0.00 -> "' + cWet + '", void 0.95 -> "' + cVoid + '"');
+  q('a water-solid loop draws no steam and a voided one draws what is in it',
+    cWet === 0 && cVoid === 0.95,
+    'void 0.00 -> ' + cWet + ', void 0.95 -> ' + cVoid);
   /* THE DISCRIMINATOR is the plant end: once the loop saturates, TEMPERATURE cannot separate the
    * legs (both sit at T_sat by definition), so the board needs a per-leg void — and the cold leg
    * published none. A rule keyed on a field nothing emits never fires. */
@@ -1049,10 +1050,13 @@ function runSuite(quietRec) {
    * Item 13: no RCS pipe or U-tube showed steam; only the fittings did. Item 14: with the leg
    * voided the hot-leg NODE temperature swings 494 -> 826 degF and back every 3-8 plant minutes
    * (MEASURED, full stack), and a pipe painted on the temperature ramp flickered cold/red with it.
-   * A pipe rendered as steam takes the steam styling's own colour, so the swing cannot reach it.
-   * Asserts the EFFECT through the driver's own entry points (pipeFlow phase, pipeTemp colour
-   * input, compProps) — not a scan of the source. Hysteresis: 0.55 on, 0.45 off. */
-  if (!rec) head('RCS PIPES AND U-TUBES SHOW STEAM  [phase from the leg void, hysteresis, no ramp, owner 13/14]');
+   * Steam has one tone of its own, so the swing cannot reach it.
+   *
+   * THE SWITCH IS GONE (owner, 2026-12-22): the 0.55-on / 0.45-off latch drew a run as all water or all steam. A run now carries
+   * its steam fraction, with no memory, and only its first few paints after a jump are eased. The checks that asserted the latch
+   * (0.5 after steam is steam, after water is water) are replaced by "0.5 is 0.5 whatever came before"; run against the old
+   * wiring every one of the new ones is red. */
+  if (!rec) head('RCS PIPES AND U-TUBES SHOW THEIR STEAM  [fraction from the leg void, no switch, no ramp, owner 13/14 and 2026-12-22]');
   var legBase = w.snap();
   function legSnap(hv, cv, thot, tcold) {
     var ts = {}; Object.keys(legBase.true_state).forEach(function (k) { ts[k] = legBase.true_state[k]; });
@@ -1062,47 +1066,40 @@ function runSuite(quietRec) {
     if (tcold != null) ins.tcold = tcold;
     var o = {}; Object.keys(legBase).forEach(function (k) { o[k] = legBase[k]; });
     o.true_state = ts; o.instruments = ins;
+    o.metadata = Object.assign({}, legBase.metadata, { running: false });   // a stopped clock shows the plant as it is, uneased
     return o;
   }
   var HOT_PIPES = ['pms2ktktnan', 'pms2ktjq4ma', 'pms2kupl3b2'];
-  var COLD_PIPES = ['pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p', 'pms3yu50gqp', 'pms3yu3x86i', 'pms3x37ze9p'];
+  var COLD_PIPES = ['pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p', 'pms3yu50gqp', 'pms3yu3x86i', 'pms3x37ze9p', 'pms3ytzwwqw'];   // ...and the spray line off it
   function phases(ids, sn) { return ids.map(function (i) { return (D.pipeFlow(i, sn) || {}).phase; }); }
   function allOf(arr, v) { return arr.every(function (x) { return x === v; }); }
-  var hDry = phases(HOT_PIPES, legSnap(0.2, 0.2)), hWet = phases(HOT_PIPES, legSnap(0.9, 0.2));
-  q('hot-leg and surge pipe runs read WATER at void 0.2 and STEAM at 0.9',
-    allOf(hDry, 'water') && allOf(hWet, 'steam'), 'void 0.2 -> ' + hDry.join('/') + ', 0.9 -> ' + hWet.join('/'));
-  var cDry = phases(COLD_PIPES, legSnap(0.2, 0.2)), cWet = phases(COLD_PIPES, legSnap(0.2, 0.9));
-  q('cold-leg pipe runs read WATER at void 0.2 and STEAM at 0.9 (the cold-leg void, not the hot-leg one)',
-    allOf(cDry, 'water') && allOf(cWet, 'steam') && allOf(phases(HOT_PIPES, legSnap(0.2, 0.9)), 'water'),
-    'cold 0.2 -> ' + cDry.join('/') + ', 0.9 -> ' + cWet.join('/'));
-  /* HYSTERESIS: the same 0.5 reads steam after steam and water after water */
-  phases(HOT_PIPES, legSnap(0.2, 0.2));
-  var h1 = phases(HOT_PIPES, legSnap(0.5, 0.2));      /* after water */
-  phases(HOT_PIPES, legSnap(0.9, 0.2));
-  var h2 = phases(HOT_PIPES, legSnap(0.5, 0.2));      /* after steam */
-  var h3 = phases(HOT_PIPES, legSnap(0.44, 0.2));     /* below the off edge */
-  phases(COLD_PIPES, legSnap(0.2, 0.2));
-  var k1 = phases(COLD_PIPES, legSnap(0.2, 0.5));
-  phases(COLD_PIPES, legSnap(0.2, 0.9));
-  var k2 = phases(COLD_PIPES, legSnap(0.2, 0.5));
-  q('hysteresis: void 0.5 after water stays WATER, after steam stays STEAM, 0.44 drops back (hot and cold leg)',
-    allOf(h1, 'water') && allOf(h2, 'steam') && allOf(h3, 'water') && allOf(k1, 'water') && allOf(k2, 'steam'),
-    'hot 0.5: after-water ' + h1[0] + ', after-steam ' + h2[0] + ', 0.44 ' + h3[0] +
-    '; cold 0.5: after-water ' + k1[0] + ', after-steam ' + k2[0]);
-  /* NO RAMP: a steam pipe's colour input must not move with the leg temperature (item 14) */
-  var tA = D.pipeTemp('pms2ktjq4ma', legSnap(1.0, 1.0, 257, 150)), tB = D.pipeTemp('pms2ktjq4ma', legSnap(1.0, 1.0, 441, 150));
-  var cA = D.pipeTemp('pms2kovvgnh', legSnap(1.0, 1.0, 300, 120)), cB = D.pipeTemp('pms2kovvgnh', legSnap(1.0, 1.0, 300, 260));
-  var wA = D.pipeTemp('pms2ktjq4ma', legSnap(0.0, 0.0, 257, 150)), wB = D.pipeTemp('pms2ktjq4ma', legSnap(0.0, 0.0, 441, 150));
-  q('a STEAM pipe takes the steam colour, not the ramp: hot-leg node 257 vs 441 C paints the same; water still tracks it',
-    tA === tB && cA === cB && wA !== wB && wA === 257 && wB === 441,
-    'steam hot ' + tA + '/' + tB + ', steam cold ' + cA + '/' + cB + ', water hot ' + wA + '/' + wB);
+  function voids(ids, sn) { return ids.map(function (i) { return (D.pipeFlow(i, sn) || {}).v; }); }
+  var wrong = [], pc;
+  for (pc = 0; pc <= 100; pc++) {
+    var pcS = legSnap(pc / 100, 1 - pc / 100);
+    if (!allOf(voids(HOT_PIPES, pcS), pc / 100) || !allOf(voids(COLD_PIPES, pcS), 1 - pc / 100)) wrong.push(pc);
+  }
+  q('every hot-leg and surge run carries the hot leg\'s steam, every cold-leg run and the spray line the cold leg\'s, at each per cent from 0 to 100',
+    !wrong.length, wrong.length + ' of 101 wrong');
+  var aft = [0, 1].map(function (first) { voids(HOT_PIPES, legSnap(first, first)); return voids(HOT_PIPES.concat(COLD_PIPES), legSnap(0.5, 0.5)).join(); });
+  q('no memory: half steam is half steam after a full pipe and after an empty one, on both legs', aft[0] === aft[1] && /^(0\.5,?)+$/.test(aft[0]), aft.join(' / '));
+  q('a run that carries a steam fraction reports no phase of its own to switch on', allOf(phases(HOT_PIPES.concat(COLD_PIPES), legSnap(0.9, 0.9)), null), '');
+  /* NO RAMP: at full steam the colour must not move with the leg temperature (item 14), through the real colours */
+  var paintAt = function (hv, t) { var sn = legSnap(hv, hv, t, t); return window.StdPipe.fluidAt('water', D.pipeTemp('pms2ktjq4ma', sn), D.pipeFlow('pms2ktjq4ma', sn).v).bore; };
+  q('a pipe full of STEAM takes the steam colour, not the ramp: hot-leg node 257 vs 441 C paints the same; water still tracks it',
+    paintAt(1, 257) === paintAt(1, 441) && paintAt(0, 257) !== paintAt(0, 441) && paintAt(1, 257) !== paintAt(0, 257),
+    'steam ' + paintAt(1, 257) + '/' + paintAt(1, 441) + ', water ' + paintAt(0, 257) + '/' + paintAt(0, 441));
+  /* settling follows the flow (15 % and 5 %: a drawing choice, wiring settled) */
+  var stratAt = function (fl) { var sn = legSnap(0.4, 0.4); sn.instruments.rcs_flow = fl * 100; return +D.pipeFlow('pms2ktjq4ma', sn).strat.toFixed(3); };
+  var strs = [1, 0.15, 0.1, 0.05, 0].map(stratAt).join();
+  q('steam and water ride mixed at 15 % flow and above, half settled at 10 %, settled at 5 % and below', strs === '0,0,0.5,1,1', strs);
 
   /* the SG U-tubes: hot-side / cold-side void props, and the drawing */
   var sgP = D.compProps({ id: 'steamGenerator' }, legSnap(0.9, 0.1));
   q('the steam generator is told the hot-side and cold-side void (true_state fields, no new field)',
     sgP.hotVoid === 0.9 && sgP.coldVoid === 0.1, 'hotVoid ' + sgP.hotVoid + ', coldVoid ' + sgP.coldVoid);
   var sg = buildSG();
-  q('the steam generator component builds in the fake DOM (the harness itself)', !!sg && !!sg.waterRect && sg.tubeStopNodes.length === 4,
+  q('the steam generator component builds in the fake DOM (the harness itself)', !!sg && !!sg.waterRect && sg.tubeStopNodes.length === 3,
     sg ? 'water rect ' + !!sg.waterRect + ', tube stops ' + sg.tubeStopNodes.length : 'component missing');
   if (sg) {
     var base = { power: 0, level: 59, narrowLevel: 62, boil: 0, temp: 285, showFlow: false };
@@ -1113,17 +1110,13 @@ function runSuite(quietRec) {
     var stCold = sgUp({ thot: 320, tcold: 290, hotVoid: 0.1, coldVoid: 0.9 });
     var stBoth = sgUp({ thot: 320, tcold: 290, hotVoid: 0.9, coldVoid: 0.9 });
     var stMid = sgUp({ thot: 320, tcold: 290, hotVoid: 0.5, coldVoid: 0.5 });
-    q('U-tubes: both sides water keeps the hot -> mean -> cold gradient (no steam colour anywhere)',
-      stWater.every(function (c) { return /^water@/.test(c); }) && stWater[1] === stWater[2] && stWater[0] !== stWater[3],
+    q('U-tubes: a hot -> mean -> cold gradient, at the same steam all along when both sides hold the same',
+      stWater.join() === 'mix0.10@320,mix0.10@305,mix0.10@290',
       stWater.join(' | '));
-    q('U-tubes: hot side steam draws the HOT half in steam, cold half stays water',
-      /^steam@/.test(stHot[0]) && /^steam@/.test(stHot[1]) && /^water@/.test(stHot[2]) && /^water@/.test(stHot[3]), stHot.join(' | '));
-    q('U-tubes: cold side steam draws the COLD half in steam, hot half stays water',
-      /^water@/.test(stCold[0]) && /^water@/.test(stCold[1]) && /^steam@/.test(stCold[2]) && /^steam@/.test(stCold[3]), stCold.join(' | '));
-    q('U-tubes: both sides steam, and a steam half ignores the leg temperature (320 vs 600 C same colour)',
-      stBoth.every(function (c) { return /^steam@/.test(c); }) && stHot[0] === stHot2[0], stBoth.join(' | ') + '; hot half ' + stHot[0] + ' vs ' + stHot2[0]);
-    q('U-tubes: hysteresis, void 0.5 after steam stays steam on the tube',
-      stMid.every(function (c) { return /^steam@/.test(c); }), stMid.join(' | '));
+    q('U-tubes: each side shows its own leg\'s steam, and the top of the bend the mean of the two',
+      stHot.join() === 'mix0.90@320,mix0.50@305,mix0.10@290' && stCold.join() === 'mix0.10@320,mix0.50@305,mix0.90@290', stHot.join(' | ') + ' ; ' + stCold.join(' | '));
+    q('U-tubes: no memory, half steam after full steam is half steam', stBoth[0] === 'mix0.90@320' && stMid.join() === 'mix0.50@320,mix0.50@305,mix0.50@290', stMid.join(' | '));
+    q('the hot leg\'s temperature still reaches the tube until it is all steam', stHot2[0] === 'mix0.90@600', stHot2[0]);
     /* SG level: no water at all at wide <= 0.5 % */
     sg.inst.update({ level: 0.4, narrowLevel: 0, boil: 0 });
     var dryHidden = sg.waterRect.style.display === 'none';
@@ -1147,24 +1140,30 @@ function runSuite(quietRec) {
       'NR ' + !!txt.NR + ', "0" at y ' + y0 + ' (wide 30 = ' + wideY(30).toFixed(1) + '), "100" at y ' + y100 + ' (wide 75 = ' + wideY(75).toFixed(1) + ')');
   }
 
-  /* ---- THE LATCH IS HISTORY, NOT STATE OF THE PLANT (critic L-5): a rewind or load must not carry the old phase ------------- */
-  function timedSnap(t, hv, cv) { var sn = legSnap(hv, cv); var md = {}; Object.keys(sn.metadata || {}).forEach(function (k) { md[k] = sn.metadata[k]; }); md.sim_time = t; sn.metadata = md; return sn; }
-  phases(HOT_PIPES, timedSnap(100, 0.9, 0.9));
-  var rwHot = phases(HOT_PIPES, timedSnap(40, 0.5, 0.5)), rwCold = phases(COLD_PIPES, timedSnap(40, 0.5, 0.5));
-  phases(HOT_PIPES, timedSnap(41, 0.9, 0.9));
-  var fwHot = phases(HOT_PIPES, timedSnap(42, 0.5, 0.5));
-  q('rewind: steam at void 0.9 (t=100), then t=40 at void 0.5 reads WATER on both legs; a normal forward step at 0.5 after steam still reads STEAM',
-    allOf(rwHot, 'water') && allOf(rwCold, 'water') && allOf(fwHot, 'steam'),
-    'after rewind hot ' + rwHot[0] + ' cold ' + rwCold[0] + ', forward 0.5 after steam ' + fwHot[0]);
-  var sgR = buildSG();
-  if (sgR) {
-    var sgRu = function (t, v) { sgR.inst.update({ level: 59, narrowLevel: 62, boil: 0, temp: 285, thot: 320, tcold: 290, hotVoid: v, coldVoid: v, simTime: t });
-      return sgR.tubeStopNodes.map(function (st) { return st.attrs['stop-color']; }); };
-    sgRu(100, 0.9); var sgBack = sgRu(40, 0.5); sgRu(41, 0.9); var sgFwd = sgRu(42, 0.5);
-    q('SG tubes: the same rewind drops the steam latch (t=40 at 0.5 is water), a forward step at 0.5 after steam stays steam',
-      sgBack.every(function (c) { return /^water@/.test(c); }) && sgFwd.every(function (c) { return /^steam@/.test(c); }),
-      sgBack.join('|') + ' / ' + sgFwd.join('|'));
-  }
+  /* ---- A JUMP IS DRAWN OVER A FEW PAINTS (owner's brief, 2026-12-22): at 3600x one update carries six plant minutes. Everything on the
+   * loop reads the one eased number. It is history, not state of the plant (critic L-5): a rewind, a load, a stopped clock or
+   * another plant shows the truth at once. ------------- */
+  function timedSnap(t, hv, cv, run) { var sn = legSnap(hv, cv); sn.metadata = Object.assign({}, sn.metadata, { sim_time: t, running: run !== false }); return sn; }
+  function r3(v) { return typeof v === 'number' ? +v.toFixed(3) : null; }   // a missing number is a red check, not a crash of the run
+  function hotV(sn) { return r3(D.pipeFlow('pms2ktjq4ma', sn).v); }
+  var from0 = function (t) { hotV(timedSnap(t, 0, 0, false)); };
+  from0(100);
+  var seq = [], j; for (j = 1; j <= 12; j++) seq.push(hotV(timedSnap(100 + j, 0.8, 0.8)));
+  var jumpMax = seq.reduce(function (m, v, i) { return Math.max(m, v - (i ? seq[i - 1] : 0)); }, 0), arrive = seq.indexOf(0.8) + 1;
+  q('a jump of 80 points is drawn over a few paints: no step over 20 points, never back, there within 10', jumpMax <= 0.2001 && arrive >= 3 && arrive <= 10 &&
+    seq.every(function (v, i) { return !i || v >= seq[i - 1]; }), seq.join(' '));
+  from0(200); var small = hotV(timedSnap(201, 0.02, 0.02));
+  q('an ordinary change (2 points) is drawn as it comes', small === 0.02, String(small));
+  from0(300); var mid1 = timedSnap(301, 0.8, 0.6), md2 = [hotV(mid1), D.compProps({ id: 'ims2kt7fu64' }, mid1).v, D.compProps({ id: 'reactorVessel' }, mid1).hotVoid, D.compProps({ id: 'steamGenerator' }, mid1).hotVoid, D.loopFill(mid1).hot].map(r3);
+  var cm = [D.pipeFlow('pms2kovvgnh', mid1).v, D.pipeFlow('pms3ytzwwqw', mid1).v, D.compProps({ id: 'imrobpq4a70' }, mid1).v, D.compProps({ id: 'steamGenerator' }, mid1).coldVoid].map(r3);
+  q('part way through a jump the pipe, the tee, the vessel, the steam generator and the pump all show the same steam',
+    allOf(md2, md2[0]) && md2[0] > 0 && md2[0] < 0.8 && allOf(cm, cm[0]) && cm[0] > 0 && cm[0] < 0.6, md2.join() + ' / ' + cm.join());
+  var snaps = { rewind: function () { return hotV(timedSnap(40, 0.8, 0.8)); }, 'stopped clock': function () { return hotV(timedSnap(501, 0.8, 0.8, false)); },
+    'a day\'s jump': function () { return hotV(timedSnap(500 + 86401, 0.8, 0.8)); }, load: function () { D.loopFillReset(); return hotV(timedSnap(501, 0.8, 0.8)); },
+    'another plant': function () { bindWorld(w); return hotV(timedSnap(501, 0.8, 0.8)); } };
+  var snapGot = Object.keys(snaps).map(function (k) { from0(500); return k + ' ' + snaps[k](); });
+  q('a rewind, a stopped clock, a load, a jump past a day and another plant show the new steam at once', snapGot.every(function (g) { return / 0\.8$/.test(g); }), snapGot.join(', '));
+  D.loopFillReset();
   /* the highlight vocabulary: the two labels the checklists use reach their components */
   q('highlight labels "Pressurizer" and "Steam Generator" resolve through the control-label map',
     D.controlLabelItem('Pressurizer') === 'pressurizer' && D.controlLabelItem('Steam Generator') === 'steamGenerator',
@@ -1218,25 +1217,19 @@ function runSuite(quietRec) {
 
 
   /* ---- THE RCP SHOWS WHAT IT PUMPS; THE VESSEL SHOWS WHAT FILLS IT; THE LEAK SHOWS (owner 2026-11-13) ------------------------
-   * Pump contents come off the cold-leg pipes' own latch, so casing and run cannot disagree. The vessel is fed froth (pumps turning
-   * over a mostly-void core) and steamHead (the hot-leg latch). The relief line and the quench tank pass only when the valve is
+   * The pump holds the cold-leg pipes' own steam fraction, so casing and run cannot disagree. The vessel is fed froth (pumps turning
+   * over a mostly-void core) and hotVoid (the hot leg's). The relief line and the quench tank pass only when the valve is
    * INDICATED open (the commanded-position lamp, `porv_indicator`) AND the block valve is open -- the true disc is not
    * consulted (owner 2026-12-12, #943: "943 yes"; it was the reverse, owner 2026-11-13, and the board then drew the TMI-2
    * leak the lamp denies). The tailpipe temperature is the honest tell. */
   if (!rec) head('PUMP CONTENTS, VESSEL FROTH/STEAM, RELIEF FLOW  [owner 2026-11-13]');
-  var pumpPhase = function (cv) { return D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100, cv)).contents; };
-  var coldPipe = function (cv) { return D.pipeFlow('pms2kovvgnh', legSnap(0.1, cv)).phase; };
+  var pumpPhase = function (cv) { return D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100, cv)).v; };
+  var coldPipe = function (cv) { return D.pipeFlow('pms2kovvgnh', legSnap(0.1, cv)).v; };
   var pa = pumpPhase(0.2), pb = pumpPhase(0.9), pc = pumpPhase(0.5);
   var ca = coldPipe(0.2), cb = coldPipe(0.9), cc = coldPipe(0.5);
-  var pd = pumpPhase(0.2), pe = pumpPhase(0.5);
-  q('RCP contents: water at cold-leg void 0.2, steam at 0.9, steam at 0.5 after steam, water at 0.5 after water',
-    pa === 'water' && pb === 'steam' && pc === 'steam' && pe === 'water', pa + '/' + pb + '/' + pc + '/' + pd + '/' + pe);
+  q('the coolant pump holds the cold leg\'s own steam: 0.2, 0.9, 0.5, with no memory of the last', pa === 0.2 && pb === 0.9 && pc === 0.5, pa + '/' + pb + '/' + pc);
   q('...and the pump agrees with the cold-leg pipe at each of those voids',
     pa === ca && pb === cb && pc === cc, 'pump ' + [pa, pb, pc] + ' pipe ' + [ca, cb, cc]);
-  var stPump = D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100, 0.9));
-  var wtPump = D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100, 0.0));
-  q('a steaming pump takes the steam colour point, not the cold-leg temperature',
-    stPump.temp === 300 && wtPump.temp !== 300, 'steam temp ' + stPump.temp + ', water temp ' + wtPump.temp);
   var pmc = buildPump();
   if (pmc) {
     pmc.inst.update({ running: true, speed: 1, temp: 300, contents: 'steam' });
@@ -1322,9 +1315,10 @@ function runSuite(quietRec) {
     var gIn = gv('core') + gv('upper_plenum'), keep = 1 - 0.6 * gv('lower_plenum') / (0.4 * (gIn + gv('downcomer')));
     var gWant = PLATE - (PLATE - FUEL_TOP) * 0.4 * gIn * keep / gv('core'), aVol = vessel({ lp: 0.6, core: 0.6, unc: 0 });
     q('the drawing stacks the water in the engine\'s own node volumes', Math.abs(aVol.inner - gWant) < 0.4 && Math.abs(aVol.dc - gWant) < 0.4, aVol.inner + ' / ' + aVol.dc + ' against ' + gWant.toFixed(2));
-    var sH = function (hot, on) { return D.compProps({ id: 'reactorVessel' }, vSnap(on, 0.8, 0, hot)).steamHead; };
-    q('the plenum is told of a steam head when the hot leg is steam, pumps on or off, and not when it is water',
-      sH(1, true) === true && sH(1, false) === true && sH(0, true) === false, '');
+    var sH = function (hot, on) { return D.compProps({ id: 'reactorVessel' }, vSnap(on, 0.8, 0, hot)).hotVoid; };
+    q('the plenum is told the hot leg\'s own steam, pumps on or off', sH(1, true) === 1 && sH(0.4, false) === 0.4 && sH(0, true) === 0, '');
+    var thr = rvA.all.filter(function (n) { return n.attrs && n.attrs['data-role'] === 'hot-outlet'; })[0], thF = [0, 0.3, 0.56, 1].map(function (v) { rvA.inst.update({ thot: 320, hotVoid: v }); return thr.attrs.fill; }).join();
+    q('the outlet nozzle is painted at that same steam, 0 to 100 %, with no switch', thF === 'water@320,mix0.30@320,mix0.56@320,mix1.00@320', thF);
     var glowEl = rvA.all.filter(function (n) { return n.attrs && n.attrs['class'] === 'rv-core-pulse'; })[0];
     vessel({ lp: 0.7, core: 0.9, unc: 0.6, ts: { clad_temp_c: 1300, fuel_damaged: true, oxidation_frac: 0.1 } });
     q('the damage glow still applies over the froth, and is drawn AFTER it (never under the steam/froth overlay)',
@@ -2585,23 +2579,23 @@ var MUTS = [
    "hotwellLevel: IN(s).hotwell_level,", "hotwellLevel: 55,"],
   ['the relief tank readout reads true_state, not the instrument (HR1)', WIRING_PATH, WSRC,
    "bdPrtPress: function (s) { var g = IN(s).prt_pressure;", "bdPrtPress: function (s) { var g = s.true_state.prt_pressure_mpa;"],
-  ['a rewind leaves the leg steam latch standing (old phase after a Rewind)', WIRING_PATH, WSRC,
-   "if (_legT != null && (t < _legT || t - _legT > LEG_JUMP_S)) {", "if (false) {"],
-  ['a rewind leaves the SG tube steam latch standing', SGPATH, SGSRC,
-   "if (lastSimT != null && (st < lastSimT || st - lastSimT > 86400)) {", "if (false) {"],
+  ['a rewind eases the old steam out instead of showing the truth', WIRING_PATH, WSRC,
+   "t < was || t - was > LEG_JUMP_S;", "t - was > LEG_JUMP_S;"],
+  ['a load keeps easing from the plant before it', WIRING_PATH, WSRC,
+   "function loopFillReset() { _fill = { snap: null, t: null, out: null, ease: null }; }", "function loopFillReset() {}"],
   /* pump contents / vessel froth / relief flow (2026-11-13) */
-  ['the pump ignores the cold-leg latch (contents always water)', WIRING_PATH, WSRC,
-   "    pr.contents = coldLegPhase(s);", "    pr.contents = 'water';"],
-  ['the pump reads the HOT-leg latch (disagrees with the cold-leg pipe)', WIRING_PATH, WSRC,
-   "    pr.contents = coldLegPhase(s);", "    pr.contents = hotLegPhase(s);"],
-  ['a steaming pump stays on the temperature ramp', WIRING_PATH, WSRC,
-   "    if (pr.contents === 'steam') pr.temp = STEAM_PIPE_C;", ""],
+  ['the pump is always full of water', WIRING_PATH, WSRC,
+   "    pr.v = loopFill(s).cold;", "    pr.v = 0;"],
+  ['the pump holds the hot leg\'s steam (disagrees with the cold-leg pipe)', WIRING_PATH, WSRC,
+   "    pr.v = loopFill(s).cold;", "    pr.v = loopFill(s).hot;"],
+  ['a stopped clock is eased', WIRING_PATH, WSRC,
+   "var now = md.running !== true || ", "var now = "],
   ['the vessel is never told what its lower plenum holds', WIRING_PATH, WSRC,
    "lpVoid: t.lower_plenum_void_fraction != null ? t.lower_plenum_void_fraction : null,", "lpVoid: null,"],
   ['the vessel is told the downcomer holds what the core holds', WIRING_PATH, WSRC,
    "dcVoid: t.downcomer_void_fraction,", "dcVoid: voidFrac,"],
-  ['the vessel is never told about the steam head', WIRING_PATH, WSRC,
-   "steamHead: hotLegPhase(s) === 'steam'", "steamHead: false"],
+  ['the vessel is never told what the hot leg holds', WIRING_PATH, WSRC,
+   "        hotVoid: loopFill(s).hot,\n", "        hotVoid: 0,\n"],
   ['the vessel art never draws the froth layer', RVPATH, RVSRC,
    "show(R.froth, frothBot - topY > 0);", "show(R.froth, false);"],
   ['the water stops at the foot of the fuel (the bottom of the vessel cannot drain)', RVPATH, RVSRC,
@@ -2649,7 +2643,7 @@ var MUTS = [
   ['the plant stops publishing safety_lift_count', SHPATH, SHSRC,
    "    ex.safety_lift_count = e.pz.safetyLifts || 0;", ""],
   ['the safety line never takes the tailpipe phase (grey steam while a solid pressurizer lifts it)', WIRING_PATH, WSRC,
-   "    pmSafetyDisch: function (s) { return safetyLifting(s) && pzrSolid(s) ? 'water' : 'steam'; },", "    pmSafetyDisch: function (s) { return 'steam'; },"],
+   "    pmSafetyDisch: function (s) { return safetyLifting(s) && pzrSolid(s) ? 'water' : 'steam'; }", "    pmSafetyDisch: function (s) { return 'steam'; }"],
   ['the relief tank ignores the safeties', WIRING_PATH, WSRC,
    "receiving: reliefFlowing(s) || safetyLifting(s),", "receiving: reliefFlowing(s),"],
   ['the safety discharge line never flows', WIRING_PATH, WSRC,
@@ -2674,36 +2668,33 @@ var MUTS = [
 
   /* ============ OWNER PLAYTEST 11/13/14 (2026-11-13): the RCS shows steam, steam is not on the ramp,
    * the SG draws no water when empty. One mutation per claim. ============ */
-  ['the hot-leg pipes lose their live phase (an RCS pipe never shows steam)', WIRING_PATH, WSRC,
-   "    pms2ktktnan: hotLegPhase, pms2ktjq4ma: hotLegPhase, pms2kupl3b2: hotLegPhase,",
-   "    pms2ktktnan: null, pms2ktjq4ma: null, pms2kupl3b2: null,"],
+  ['the hot-leg pipes lose their steam (an RCS pipe never shows any)', WIRING_PATH, WSRC,
+   "    pms2ktktnan: 'hot', pms2ktjq4ma: 'hot', pms2kupl3b2: 'hot',",
+   ""],
   ['the cold-leg pipes read the HOT-leg void (a cold-leg void never paints)', WIRING_PATH, WSRC,
-   "    pms2kovvgnh: coldLegPhase, pms2kozvu94: coldLegPhase, pms2kp1148p: coldLegPhase,",
-   "    pms2kovvgnh: hotLegPhase, pms2kozvu94: hotLegPhase, pms2kp1148p: hotLegPhase,"],
-  ['the leg phase loses its hysteresis (a pipe at 0.5 strobes with the history)', WIRING_PATH, WSRC,
-   "    return _legSteam[leg] ? 'steam' : 'water';\n  }\n  // A leg rendered",
-   "    return v > 0.5 ? 'steam' : 'water';\n  }\n  // A leg rendered"],
-  ['a steam pipe goes back onto the temperature ramp (the hot leg flickers cold/red again)', WIRING_PATH, WSRC,
-   "return phaseFn(s) === 'steam' ? STEAM_PIPE_C : tempFn(s);",
-   "return tempFn(s);"],
+   "    pms2kovvgnh: 'cold', pms2kozvu94: 'cold', pms2kp1148p: 'cold',",
+   "    pms2kovvgnh: 'hot', pms2kozvu94: 'hot', pms2kp1148p: 'hot',"],
+  ['the old switch: a leg is all water or all steam', WIRING_PATH, WSRC,
+   "return typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; }",
+   "return v > 0.5 ? 1 : 0; }"],
+  ['steam settles at any flow', WIRING_PATH, WSRC,
+   "function settled(frac) { return Math.max(0, Math.min(1, (0.15 - (frac || 0)) / 0.10)); }",
+   "function settled(frac) { return 1; }"],
   ['the steam generator is never told the tube voids', WIRING_PATH, WSRC,
-   "        hotVoid: (s && s.true_state || {}).primary_void_fraction,\n        coldVoid: (s && s.true_state || {}).cold_leg_void_fraction };",
-   "        hotVoid: 0, coldVoid: 0 };"],
+   "hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold, strat: loopFill(s).strat };",
+   "hotVoid: 0, coldVoid: 0 };"],
   ['the highlight map loses the Steam Generator label', WIRING_PATH, WSRC,
    "'Pressurizer': 'pressurizer', 'Steam Generator': 'steamGenerator',\n    /* TWO LABELS",
    "'Pressurizer': 'pressurizer',\n    /* TWO LABELS"],
-  ['the U-tube hot half ignores steam (the hot half stays on the ramp)', SGPATH, SGSRC,
-   "var hotFl = hotSteam ? StdPipe.phaseTempColor('steam', STEAM_TUBE_C) : StdPipe.phaseTempColor('water', thot);",
-   "var hotFl = StdPipe.phaseTempColor('water', thot);"],
-  ['the U-tube cold half ignores steam (the cold half stays on the ramp)', SGPATH, SGSRC,
-   "var coldFl = coldSteam ? StdPipe.phaseTempColor('steam', STEAM_TUBE_C) : StdPipe.phaseTempColor('water', tcold);",
-   "var coldFl = StdPipe.phaseTempColor('water', tcold);"],
-  ['a steam U-tube half takes the leg temperature instead of the steam colour point', SGPATH, SGSRC,
-   "StdPipe.phaseTempColor('steam', STEAM_TUBE_C) : StdPipe.phaseTempColor('water', thot)",
-   "StdPipe.phaseTempColor('steam', thot) : StdPipe.phaseTempColor('water', thot)"],
-  ['the U-tube steam latch loses its hysteresis (0.5 after steam reads water)', SGPATH, SGSRC,
-   "if (hv > 0.55) hotSteam = true; else if (hv < 0.45) hotSteam = false;",
-   "hotSteam = hv > 0.5;"],
+  ['the U-tube hot side ignores its steam', SGPATH, SGSRC,
+   "var hotFl = StdPipe.fluidAt('water', thot, hq),", "var hotFl = StdPipe.fluidAt('water', thot, 0),"],
+  ['the U-tube cold side ignores its steam', SGPATH, SGSRC,
+   "coldFl = StdPipe.fluidAt('water', tcold, cq)", "coldFl = StdPipe.fluidAt('water', tcold, 0)"],
+  ['the reactor outlet flips to grey at 55 %, as it did', RVPATH, RVSRC,
+   "env.StdPipe.fluidAt('water', st.thot, st.hotVoid).bore",
+   "env.StdPipe.fluidAt(st.hotVoid > 0.55 ? 'steam' : 'water', st.thot, 0).bore"],
+  ['the top of the U-tubes takes the hot side\'s steam', SGPATH, SGSRC,
+   "(thot + tcold) / 2, (hq + cq) / 2)", "(thot + tcold) / 2, hq)"],
   ['the SG keeps drawing its water at wide 0 (the residual strip)', SGPATH, SGSRC,
    "var dry = level <= DRY_WIDE;",
    "var dry = false;"],
@@ -2898,9 +2889,8 @@ var MUTS = [
   /* #516 item 7: the primary runs go back to declaring liquid water unconditionally, so a
    * voided loop draws as coolant — the shipped defect. Not a severed publication but a swapped
    * READ, the #516-item-1 shape: the void can be published perfectly and the pipe ignore it. */
-  ['the primary pipes declare WATER again (a voided loop draws as coolant)', WIRING_PATH, WSRC,
-   "    return _legSteam[leg] ? 'steam' : 'water';\n  }\n  // A leg rendered",
-   "    return 'water';\n  }\n  // A leg rendered"],
+  ['a jump is drawn in one paint (a flash at high time warp)', WIRING_PATH, WSRC,
+   "_fill.ease = window.StdPipe && window.StdPipe.easer ? window.StdPipe.easer() : ", "_fill.ease = "],
   /* #561: the plant stops handing its own delta-T equation to the reused instrument layer, so
    * the gauge falls back on the retired plant's fitted DNB surface — the shipped defect */
   ['the plant stops publishing its delta-T setpoint form (the gauge reverts to the DNB surface)',

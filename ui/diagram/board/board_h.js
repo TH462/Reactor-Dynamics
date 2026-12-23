@@ -154,11 +154,121 @@
     };
   }
 
+  /* THE FLUID THROUGH AN IN-LINE VALVE: its two necks, each drawn from the pipe bolted to it (std_pipe seat / follow), and the
+   * steam through its bore. Water keeps the valve's own dark streak; steam runs through on the pipe's own wisps, so they cross the
+   * valve unbroken. With no pipe joined (a bare mount) the necks take the valve's own contents. */
+  function valveFlow(S, K) {
+    var N = { a: {}, b: {} }, run = null, own = null, wet = false;
+    function seat() {
+      ['a', 'b'].forEach(function (id) { var n = N[id]; if (n.join && n.flow) S.seat(n.flow, n.pts, n.join, 0); });
+      var id = N.a.join ? 'a' : 'b', n = N[id];
+      if (run && n.join && n.pts) S.seat(run.el, id === 'a' ? run.pts : run.pts.slice().reverse(), n.join, Math.hypot(n.pts[1][0] - n.pts[0][0], n.pts[1][1] - n.pts[0][1]));
+    }
+    function paint() {
+      ['a', 'b'].forEach(function (id) {
+        var n = N[id], s = n.state || own;
+        if (!n.flow || !s) return;
+        n.bore.setAttribute('stroke', s.bore);
+        n.flow.style.display = n.state || wet ? '' : 'none';
+        S.follow(n.flow, n.state || Object.assign({}, own, wet ? null : { phase: 'empty' }));
+      });
+      if (!run) return;
+      var s = N.a.state || N.b.state || own, on = wet && !!own && own.phase === 'steam';
+      run.el.style.display = on ? '' : 'none';
+      if (on) S.follow(run.el, Object.assign({}, s, { phase: 'steam', temp: own.temp, moving: true })); else S.dress(run.el, { phase: 'empty' });
+    }
+    return {
+      neck: function (id, group, face, inner) { N[id].bore = group.childNodes[1]; N[id].flow = group.childNodes[2]; N[id].pts = [face, inner]; },
+      bore: function (el, from, to, d) { run = { el: el, pts: [from, to] }; el.setAttribute('data-d', String(d)); el.setAttribute('points', from.join() + ' ' + to.join()); },
+      seat: function () { seat(); paint(); },
+      update: function (state, isWet) { own = state; wet = isWet; paint(); },
+      joinPipe: function (id, j) { N[id].join = j; N[id].state = null; seat(); },
+      paintLeg: function (id, s) { N[id].state = s; paint(); },
+      legEls: function (id) { return N[id]; }
+    };
+  }
+
+  /* A VESSEL'S NOZZLE, ITS BORE PAINTED FROM THE PIPE BOLTED TO IT: the same colour at every steam fraction, and the same bubbles
+   * or wisps running on through it. The water's own dash stays out of it, as it always has. `bore` is the vessel's own rect;
+   * place(s, inward) sets the line, in vessel units from the flange inward, for a drawing at scale `s`. */
+  function nozzle(h, S, K, bore, d) {
+    // clipped to the bore, so its line can run past the mouth and leave no square of plain water there
+    var id = RD.BoardH.uid('noz'), box = {}; ['x', 'y', 'width', 'height'].forEach(function (k) { box[k] = bore.getAttribute(k); });
+    var g = h('g', null), run = null, join = null, state = null, pts = null;
+    var hold = h('g', { 'data-role': 'nozzle-flow', clipPath: 'url(#' + id + ')' }, h('clipPath', { id: id }, h('rect', box)), g);
+    function seat() { if (join && run) S.seat(run, pts, join, 0); }
+    function paint() {
+      if (!state || !run) return;
+      bore.setAttribute('fill', state.bore);
+      S.follow(run, state, true);
+    }
+    return {
+      g: hold,
+      place: function (s, inward) {
+        RD.BoardH.clear(g);
+        g.setAttribute('transform', 'scale(' + (1 / s).toFixed(4) + ')');
+        pts = inward.map(function (q) { return [q[0] * s, q[1] * s]; });
+        run = K.flowLine({ x1: pts[0][0], y1: pts[0][1], x2: pts[1][0], y2: pts[1][1], d: d, fluid: { bore: '#000000', flow: '#000000' } });
+        g.appendChild(run);
+        S.dress(run, { phase: 'water', temp: 20, v: 0, moving: false, noDash: true });
+        seat(); paint();
+      },
+      joined: function () { return !!state; },
+      joinPipe: function (j) { join = j; state = null; seat(); },
+      paintLeg: function (s) { state = s; paint(); },
+      els: function () { return { bore: bore, flow: run, fill: true }; }
+    };
+  }
+
+  /* A HOLLOW THAT IS NOT A PIPE, SETTLED: steam in the top of it, water in the bottom, the surface level. `pts` is its outline; the
+   * surface stands where the steam's share of the AREA is the steam fraction, found on a 1 px sweep of the outline.
+   * `lip` { x, dir, run, y, d }: a level pipe opens into it at x on the side dir (+1 right), its bore d centred on y. Within `run`
+   * of that mouth the surface bends from the pipe's own to the hollow's, so the layer crosses the mouth without a step. */
+  function hollow(h, S, pts, lip) {
+    var id = RD.BoardH.uid('hol'), xs = pts.map(function (p) { return p[0]; }), ys = pts.map(function (p) { return p[1]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys), N = Math.ceil(x1 - x0), cols = [], all = 0;
+    for (var i = 0; i < N; i++) {
+      var x = x0 + (i + 0.5) * (x1 - x0) / N, cut = [];
+      pts.forEach(function (a, k) { var b = pts[(k + 1) % pts.length]; if ((a[0] <= x) !== (b[0] <= x)) cut.push(a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); });
+      cut.sort(function (a, b) { return a - b; });
+      for (var c = 0; c + 1 < cut.length; c += 2) { cols.push([x, cut[c], cut[c + 1]]); all += cut[c + 1] - cut[c]; }
+    }
+    function smooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+    function surf(x, y, v) {
+      if (!lip) return y;
+      return y + (lip.y - lip.d / 2 + v * lip.d - y) * smooth(1 - (lip.x - x) * lip.dir / lip.run) * (1 - smooth((v - 0.7) / 0.28));
+    }
+    function level(v) {
+      var lo = y0, hi = y1;
+      for (var n = 0; n < 24; n++) { var y = (lo + hi) / 2, got = 0; cols.forEach(function (q) { got += Math.max(0, Math.min(q[2], surf(q[0], y, v)) - q[1]); }); if (got < v * all) lo = y; else hi = y; }
+      return (lo + hi) / 2;
+    }
+    var outline = 'M' + pts.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' L') + ' Z';
+    var water = h('path', { d: outline, 'data-hollow': 'water' }), steam = h('path', { d: '', 'data-hollow': 'steam' }), key = null, lv = null;
+    var g = h('g', { 'data-role': 'settled', 'data-no-outline': '1', style: { display: 'none' } }, h('clipPath', { id: id }, h('path', { d: outline })), h('g', { clipPath: 'url(#' + id + ')' }, water, steam));
+    return { g: g, clip: 'url(#' + id + ')',
+      paint: function (tempC, v, strat) {
+        var s = S.settledAt(tempC, v, strat), k = [s.water, s.steam, v, s.aw.toFixed(3), s.as.toFixed(3)].join('|');
+        if (k === key) return; key = k;
+        g.style.display = s.as > 0 || s.aw > 0 ? '' : 'none';
+        water.setAttribute('fill', s.water); water.setAttribute('opacity', s.aw.toFixed(3));
+        steam.setAttribute('fill', s.steam); steam.setAttribute('opacity', s.as.toFixed(3));
+        if (v === lv || !(s.as > 0)) return; lv = v;
+        var y = level(v), at = [x1 + 1, x0 - 1], i;
+        if (lip) for (i = 0; i <= 12; i++) at.push(lip.x - lip.dir * lip.run * i / 12);
+        at.sort(function (a, b) { return b - a; });
+        steam.setAttribute('d', 'M' + (x0 - 1).toFixed(2) + ',' + (y0 - 1).toFixed(2) + ' H' + (x1 + 1).toFixed(2) + at.map(function (x) { return ' L' + x.toFixed(2) + ',' + surf(x, y, v).toFixed(2); }).join('') + ' Z');
+      } };
+  }
+
   var uidCounter = 0;
   RD.BoardH = {
     h: h,
     svgNS: SVG_NS,
     softGlow: softGlow,
+    valveFlow: valveFlow,
+    nozzle: nozzle,
+    hollow: hollow,
     uid: function (prefix) { return (prefix || 'bd') + (++uidCounter).toString(36); },
     clear: function (el) { while (el.firstChild) el.removeChild(el.firstChild); }
   };
