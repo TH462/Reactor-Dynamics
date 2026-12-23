@@ -42,38 +42,46 @@
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
     <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
       <a href="physics.html">Physics</a>
       <a href="roadmap.html">Roadmap</a>
-      <a href="download.html">Download</a>
-      <a href="changelog.html">Changelog</a>
       <a href="about.html">About</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page">
-  <h1>Legal</h1>
-  <p class="lede">Terms of use, a safety disclaimer, and how Reactor Dynamics is
+<main class="doc has-toc">
+  <div class="doc-head">
+    <h1>Legal</h1>
+    <p>Terms of use, a safety disclaimer, and how Reactor Dynamics is
   licensed. Plain-language summaries up front; the operative terms follow.</p>
-
+  </div>
+  <div class="toc-col">
+    <details class="toc">
+      <summary>On this page</summary>
+      <nav aria-label="On this page">
+        <a href="#educational-use-safety-disclaimer">1. Educational use &amp; safety disclaimer</a>
+        <a href="#no-warranty">2. No warranty</a>
+        <a href="#limitation-of-liability">3. Limitation of liability</a>
+        <a href="#no-affiliation">4. No affiliation</a>
+        <a href="#licensing">5. Licensing</a>
+        <a href="#suggested-attribution">6. Suggested attribution</a>
+        <a href="#privacy">7. Privacy</a>
+        <a href="#contact">8. Contact</a>
+      </nav>
+    </details>
+  </div>
+  <div class="body">
   <div class="notice"><strong>Reactor Dynamics is an educational simulation —
   not engineering software.</strong> It must never be used to operate, design,
   train for, or make any decision about a real nuclear facility. It is no
   substitute for licensed operator training.</div>
 
-  <h2>1. Educational use &amp; safety disclaimer</h2>
+  <h2 id="educational-use-safety-disclaimer">1. Educational use &amp; safety disclaimer</h2>
   <p>Reactor Dynamics is a teaching tool with <strong>high-fidelity,
   operator-relevant plant physics</strong> — coupled systems modeled so that
   startups, maneuvers, trips, and failures behave in ways you can reason about
@@ -85,21 +93,21 @@
   or safety analysis of any real nuclear plant or other industrial system, nor
   as a substitute for accredited operator training or professional advice.</p>
 
-  <h2>2. No warranty</h2>
+  <h2 id="no-warranty">2. No warranty</h2>
   <p>Reactor Dynamics is provided <strong>&ldquo;as is,&rdquo; without warranty
   of any kind</strong>, express or implied, including but not limited to the
   warranties of merchantability, fitness for a particular purpose, accuracy,
   and non-infringement. The simulator may contain errors in physics,
   procedures, or behavior, and may be unavailable or change at any time.</p>
 
-  <h2>3. Limitation of liability</h2>
+  <h2 id="limitation-of-liability">3. Limitation of liability</h2>
   <p>To the fullest extent permitted by law, the author shall not be liable for
   any direct, indirect, incidental, special, consequential, or exemplary
   damages arising out of or relating to your use of, or inability to use,
   Reactor Dynamics — even if advised of the possibility of such damages. Your
   use of the simulator is entirely at your own risk.</p>
 
-  <h2>4. No affiliation</h2>
+  <h2 id="no-affiliation">4. No affiliation</h2>
   <p>Reactor Dynamics is an independent project. It is not affiliated with,
   endorsed by, or sponsored by any nuclear utility, reactor vendor, regulatory
   body, or the operators of any real facility. References to <strong>Three Mile
@@ -108,7 +116,7 @@
   purposes only. All trademarks and plant names are the property of their
   respective owners.</p>
 
-  <h2>5. Licensing</h2>
+  <h2 id="licensing">5. Licensing</h2>
   <p>Reactor Dynamics is free / open-source software, and its written material
   is openly licensed. Two licenses apply:</p>
   <ul>
@@ -133,36 +141,37 @@
   <a href="https://github.com/TH462/Reactor-Dynamics">github.com/TH462/Reactor-Dynamics</a>,
   which is the offer of source required by AGPL-3.0 section 13.</p>
 
-  <h2>6. Suggested attribution</h2>
+  <h2 id="suggested-attribution">6. Suggested attribution</h2>
   <p>If you reuse the manuals or other CC BY content, please credit:</p>
-  <p style="color: var(--text-2);">&ldquo;From <em>Reactor Dynamics</em> by
+  <p>&ldquo;From <em>Reactor Dynamics</em> by
   Timothy Holt (reactordynamics.com), used under CC BY 4.0.&rdquo;</p>
 
-  <h2>7. Privacy</h2>
+  <h2 id="privacy">7. Privacy</h2>
   <p>What the site collects (very little) is described on the
   <a href="privacy.html">Privacy</a> page.</p>
 
-  <h2>8. Contact</h2>
+  <h2 id="contact">8. Contact</h2>
   <p>Questions about these terms or licensing? Email
   <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</p>
 
-  <p style="color: var(--text-2); margin-top: 2rem;">© 2026 Timothy Holt.
+  <p>© 2026 Timothy Holt.
   Code under AGPL-3.0; manuals &amp; content under CC BY 4.0.</p>
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>An educational simulation. Not engineering software, and no substitute for operator training.</div>
-    <div class="links">
-      <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
-      <a href="mailto:reactordynamics@gmail.com">Contact</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="legal.html">Legal</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
-
 
 <script src="site/version.js"></script>
   <script src="site/release.js"></script>

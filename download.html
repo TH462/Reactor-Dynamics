@@ -42,38 +42,31 @@
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
     <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
+    <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
+    <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
       <a href="physics.html">Physics</a>
       <a href="roadmap.html">Roadmap</a>
-      <a class="active" href="download.html">Download</a>
-      <a href="changelog.html">Changelog</a>
       <a href="about.html">About</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page">
-  <h1>Download</h1>
-  <p class="lede">Run the simulator offline, from one file.</p>
-
+<main class="doc">
+  <div class="doc-head">
+    <h1>Download</h1>
+    <p>Run the simulator offline, from one file.</p>
+  </div>
+  <div class="body">
   <!-- The href is the STABLE path site/make_download.js writes, so this page never needs
        editing per release. The SAVED filename is stamped by site/nav.js from
        download/manifest.js (#275, #414) — a file called "latest.zip" on someone's desktop
        says nothing about what it is or how old it is, and off the released channel the
        name carries the commit so a test build cannot be mistaken for the release. The
        bare `download` here is the no-JS fallback. -->
-  <p><a class="btn-download" id="dlZip" href="download/latest.zip" download>Download Reactor Dynamics
+  <p><a class="btn" id="dlZip" href="download/latest.zip" download>Download Reactor Dynamics
   <span class="mono">(.zip)</span></a></p>
   <!-- Version · date · size. Filled from download/manifest.js, which site/make_download.js
        writes at deploy beside the zip it just built — the size cannot be known any earlier,
@@ -92,24 +85,25 @@
   <h2>If it does not open</h2>
   <ul>
     <li><strong>Unzip it first.</strong> It may not work from inside the zip.</li>
-    <li><strong>Use a current desktop browser.</strong> Phones and tablets are not supported.</li>
+    <li><strong>Use a current desktop browser.</strong> The simulator is best on a desktop or laptop.</li>
     <li><strong>Saved games stay in that browser.</strong> They are separate from games saved on this site.</li>
   </ul>
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>An educational simulation. Not engineering software, and no substitute for operator training.</div>
-    <div class="links">
-      <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
-      <a href="mailto:reactordynamics@gmail.com">Contact</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="legal.html">Legal</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
-
 
 <script src="site/version.js"></script>
   <script src="site/release.js"></script>  <!-- Alpha X.Y.Z — names the saved zip (#275) -->
