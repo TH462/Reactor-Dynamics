@@ -470,7 +470,9 @@
     // all new loops together: one style pass per sample point
     function pass(list, out) {
       for (var k = 0; k <= POSE_N; k++) {
-        list.forEach(function (r) { try { r.a.currentTime = r.delay + r.dur * Math.min(k / POSE_N, 1 - 1e-6); } catch (e) {} });
+        /* whole cycles on (an even number, for an alternating loop), so the time is never negative: a negative delay sampled at a
+         * negative time gives no pose at all, and the art stood unanimated for that share of its cycle (pump bubbles, 2026-12-22) */
+        list.forEach(function (r) { try { r.a.currentTime = r.delay + r.dur * (Math.min(k / POSE_N, 1 - 1e-6) + 2 * Math.ceil(Math.max(0, -r.delay) / r.dur)); } catch (e) {} });
         list.forEach(function (r) {
           var cs = getComputedStyle(r.el), props = inlMetaOf(r.a).props;
           r[out].push(props.map(function (p) { return inlNums(cs.getPropertyValue(p)); }));

@@ -165,7 +165,7 @@
       h('pattern', { id: gid + 'Foam', patternUnits: 'userSpaceOnUse', width: 26, height: 22 },
         h('rect', { width: 26, height: 22, fill: '#9ccbc2' }),
         [[5, 5, 4.2], [15, 4, 3.2], [22.2, 8.6, 3.4], [11.5, 12.2, 4.4], [3.6, 15.4, 2.8], [19.5, 17, 4], [9.8, 19.6, 1.9], [24, 1.8, 1.5]].map(function (c) {
-          return h('circle', { cx: c[0], cy: c[1], r: c[2], fill: '#c6e8e0', stroke: '#e9faf6', strokeWidth: 0.9 }); })),
+          return h('circle', { cx: c[0], cy: c[1], r: c[2], fill: '#abd4cb' }); })),
       h('clipPath', { id: gid + 'FrothClip' }, R.frothClipRect = h('rect', { 'data-role': 'rv-froth-clip', x: coreL, y: coreTop, width: coreW, height: 0 })),
       h('clipPath', { id: ids.poolClip }, R.poolClipRect = h('rect', { 'data-role': 'rv-pool-clip', x: coreL, y: poolTop, width: coreW, height: poolH })),
       gMelt.def,
@@ -282,7 +282,7 @@
     svgKids.push(R.plateHoles = h('g', null, fuelXs.concat(ctrlXs).map(function (x) { return h('rect', { x: x - 4, y: plateY + 1.5, width: 8, height: plateH - 3 }); })));
     // hot-leg throat: carries the hot-side coolant color out to the flange face; then the nozzles' cut walls
     svgKids.push(R.hotThroat = h('rect', { 'data-role': 'hot-outlet', x: 377, y: legGapTop, width: 46, height: legGapBot - legGapTop }));
-    svgKids.push(h('path', { fill: CUT, stroke: CUTHI, strokeWidth: 1.2,
+    svgKids.push(h('path', { fill: CUT, stroke: EDGE, strokeWidth: 1.2,
       d: 'M409,190 L423,200 V203 H382 V199 H409 Z M409,239 L423,229 V226 H382 V230 H409 Z M409,271 L423,281 V284 H408 Z M409,319 L423,309 V306 H408 Z' }));
     /* CORE DAMAGE, behind the rods: the overheat halo, then (in front, below) the debris bed and the pool */
     svgKids.push(R.meltGlow = h('rect', { 'class': 'rv-core-pulse', x: coreL - 30, y: coreTop - 30, width: coreW + 60, height: coreH + 70, rx: 30,

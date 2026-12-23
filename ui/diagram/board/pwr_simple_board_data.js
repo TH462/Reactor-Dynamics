@@ -37,7 +37,7 @@
       // its outlet leaves along the casing's top edge on the cold leg's line (y 506); the suction runs to the shaft, 15 lower
       ['imrobpq4a70',      746, 495, 1.00, { suctionAngle: 0, dischargeAngle: 180, mirror: true, showControls: false, width: 80, height: 52 }],
       ['imrr45syy4v',     1160,  16, 1.00, { showControls: false }],
-      ['turbineGenerator', 1240,   8, 1.30, null],
+      ['turbineGenerator', 1258,  14, 1.08, null],   // 1.30 ran under the TURBINE card (owner, 2026-12-22: "Shrink to fit")
       // The condenser carries the hotwell level scale (#950), the full board's own component and props.
       // This plant's relief water is put back at once, so its level hardly moves (50 to 49 % with the MSIV shut).
       ['condenser',        1187, 200, 1.10, null],
