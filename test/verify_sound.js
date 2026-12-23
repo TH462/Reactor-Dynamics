@@ -86,6 +86,13 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
     var before = await measure({ name: name, minus: 'base', from: 0, to: 1.95 }), after = await measure({ name: name, minus: 'base', from: 2, to: 4 });
     ck(name + ' is heard, and nothing before it', before.peak < 1e-6 && after.rms > 0.004, db(after.rms));
   }
+  /* The steam dump is past the MSIV: shut, the open valve has nothing to pass. The atmospheric dump is before it and still sounds. */
+  await render('iso0', [{ t: 0, s: mod(function (i) { i.msiv_open = false; }) }], 6);
+  for (var mv of [['steam_dump_valve', false], ['adv_valve', true]]) {
+    var opn = function (i) { i.msiv_open = false; i[mv[0]] = 100; };
+    await render('iso', [{ t: 0, s: mod(opn) }], 6); var iso = await measure({ name: 'iso', minus: 'iso0', from: 2, to: 6 });
+    ck(mv[0] + ' open with the MSIV shut ' + (mv[1] ? 'still sounds' : 'is silent'), mv[1] ? iso.rms > 0.004 : iso.peak < 1e-4, db(iso.rms));
+  }
   /* AN OPEN STEAM VALVE WITH NO STEAM BEHIND IT IS SILENT, like its drawing (2026-12-23): 1.8 psia (0.012 MPa) is cold shutdown. Heard at -40 dB or
    * louder before the fix. The pressure is the indicated one; `lost` has steam and then loses it. */
   var P0 = 1.8 / 145.038;
