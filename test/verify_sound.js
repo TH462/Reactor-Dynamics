@@ -3,8 +3,9 @@
  * The snapshots come from the REAL plant (full stack, seed 4242), so a renamed instrument reddens this file; the
  * cases the short ride does not reach are the same snapshot with one instrument changed. A sound is proved by
  * SUBTRACTION: the same render with and without the event, and the difference has to be there after the event and
- * be zero before it. Part 2 drives ui/shell.html: off is the default, off means no audio context, and nothing
- * starts before the player's first click.
+ * be zero before it. Part 2 drives ui/shell.html and listens to its real output: on by default, nothing before the
+ * player's first real click, a stored Off stays off, a hidden tab is silent, and 60x, Rewind, Load and Reset leave nothing
+ * sounding. Headless pages never hide, so `document.hidden` is overridden and the event sent by hand.
  * Not checked: whether any of it is pleasant. That is the owner's ear.
  * Run: node test/verify_sound.js */
 'use strict';
@@ -110,8 +111,25 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   var gaps = lg.slice(1).map(function (e, i) { return e.t - lg[i].t; });
   ck('an unanswered critical alarm repeats, then slows to a reminder', gaps[0] < 5 && gaps[gaps.length - 1] >= 19, lg.length + ' bursts in 2 min');
 
-  // ---------------------------------------------------------------- fast forward, pause, reset
   function speed(x, f) { return mod(function (i, m, a) { if (f) f(i, m, a); m.time_acceleration = x; }); }
+  function two(p1, p2) { return function (i, m, al) { alarm(p1)(i, m, al); alarm(p2)(i, m, al); }; }
+  for (var x of [1, 60]) for (var low of ['warning', 'caution']) {
+    lg = (await render('drop', [{ t: 0, s: speed(x) }, { t: 1, s: speed(x, two('critical', low)) }, { t: 6, s: speed(x, alarm(low)) }], 20)).log.filter(function (e) { return e.hz === codes.A[low].hz; });
+    ck('critical answered, the unheard ' + low + ' sounds at once at ' + x + 'x', lg.length >= 1 && lg[0].t < 6.6, lg.map(function (e) { return e.t.toFixed(1); }).join(' '));
+  }
+  lg = (await render('again', [{ t: 0, s: quiet }, { t: 1, s: mod(alarm('warning')) }, { t: 4, s: mod(two('critical', 'warning')) }, { t: 7, s: mod(alarm('warning')) }], 20)).log.filter(function (e) { return e.hz === codes.A.warning.hz; });
+  ck('a warning already heard does not sound again when the critical is answered', lg.length === 1, lg.map(function (e) { return e.t.toFixed(1); }).join(' '));
+  // 40 s of the real plant at full power, its instrument noise included
+  var hold = new RD.SimulationService({ seed: 4242 }), calm = []; hold.selectPlant('pwr2', 'hot_full_power'); hold.running = true;
+  for (var h0 = null; ;) { hold.tick(); var hs = hold.assembleSnapshot(); if (h0 === null) h0 = hs.metadata.sim_time; if (hs.metadata.sim_time - h0 > 40) break; calm.push({ t: hs.metadata.sim_time - h0, s: slim(hs) }); }
+  var ev = await page.evaluate(function (o) {
+    var f = AudioParam.prototype.setTargetAtTime, n = 0; AudioParam.prototype.setTargetAtTime = function () { n++; return f.apply(this, arguments); };
+    var y = new RD.Sound.Synth(new OfflineAudioContext(1, 22050 * 40, 22050)); o.forEach(function (e) { y.update(e.s, e.t); });
+    AudioParam.prototype.setTargetAtTime = f; return n;
+  }, calm);
+  ck('steady running queues almost nothing', calm.length > 350 && ev < calm.length / 4, ev + ' events in ' + calm.length + ' broadcasts');
+
+  // ---------------------------------------------------------------- fast forward, pause, reset
   await render('ten', [{ t: 0, s: speed(10) }], 8); await render('sixty', [{ t: 0, s: base }, { t: 2, s: speed(60) }], 8);
   await render('pause', [{ t: 0, s: base }, { t: 2, s: mod(function (i, m) { m.running = false; }) }], 8);
   var ten = await measure({ name: 'ten', from: 6, to: 8 }), sixty = await measure({ name: 'sixty', from: 6, to: 8 }), paused = await measure({ name: 'pause', from: 6, to: 8 });
@@ -137,38 +155,100 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
 
   // ---------------------------------------------------------------- the page
   async function shell(channelFlag, stored) {
-    var x = await browser.newContext({ viewport: { width: 1600, height: 1000 } }), p = await x.newPage();
+    var x = await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true }), p = await x.newPage();
     await p.addInitScript(function (st) {
-      window._ctx = 0; var AC = window.AudioContext;
-      window.AudioContext = function () { window._ctx++; return new AC(); };
+      window._ctx = 0; window._hide = false; var AC = window.AudioContext, conn = AudioNode.prototype.connect;
+      window.AudioContext = function () { window._ctx++; return window._ac = new AC(); };
+      Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: function () { return window._hide; } });
+      window._tab = function (h) { window._hide = h; document.dispatchEvent(new Event('visibilitychange')); };
+      // the last thing before the loudspeaker: what the player really hears
+      AudioNode.prototype.connect = function (d) {
+        if (!(d instanceof AudioDestinationNode) || d.context instanceof OfflineAudioContext) return conn.apply(this, arguments);
+        var an = d.context.createAnalyser(); an.fftSize = 32768; window._an = an; conn.call(this, an); return conn.call(an, d);
+      };
+      window._level = function () { var b = new Float32Array(32768); window._an.getFloatTimeDomainData(b); return b.reduce(function (m, v) { return Math.max(m, Math.abs(v)); }, 0); };
       if (st && !localStorage.getItem('rd_sound')) localStorage.setItem('rd_sound', st);
     }, stored);
     await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1' + channelFlag);
     await p.waitForSelector('#mainMenuBtn'); await p.waitForTimeout(800);
-    if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
-    p.x = x; p.n = function () { return p.evaluate(function () { return { made: window._ctx, st: RD.Sound.state() }; }); };
+    p.x = x; p.n = function () { return p.evaluate(function () { return { made: window._ctx, st: RD.Sound.state(), level: window._an && window._ac.state === 'running' ? window._level() : 0 }; }); };
+    p.dev = function (c) { return p.evaluate(function (c) { return RD.__dev.cmd(c); }, c); };
     return p;
   }
-  var p = await shell('', null);
-  await p.click('#settingsBtn'); var a = await p.n();
-  ck('off by default, with the row in Settings and no audio context after clicks', a.made === 0 && a.st.on === false && await p.isVisible('#soundRow'));
-  await p.click('[data-sound="on"]'); await p.waitForTimeout(300); a = await p.n();
-  ck('the switch starts it and plays one tone', a.made === 1 && a.st.context === 'running' && a.st.log.length === 1, JSON.stringify(a.st.log.length));
-  await p.click('#settingsClose'); await p.waitForTimeout(500);
+  function since(a, b) { var t = a.st.log.length ? a.st.log[a.st.log.length - 1].t : -1; return b.st.log.filter(function (e) { return e.t > t; }); }
+  function words(l) { return l.map(function (e) { return (e.hz || e.what) + '@' + e.t.toFixed(1); }).join(' ') || 'none'; }
+
+  var p = await shell('', null), a = await p.n();
+  ck('on by default, and nothing before the first click', a.st.on === true && a.made === 0, 'volume ' + a.st.vol);
+  await p.evaluate(function () { document.body.click(); }); a = await p.n();
+  ck('a scripted click does not start audio', a.made === 0);
+  if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); else await p.mouse.click(5, 5);
+  await p.waitForTimeout(2500); a = await p.n();
+  ck('the first real click does, at a moderate volume', a.made === 1 && a.st.context === 'running' && a.st.vol === 0.5 && a.level > 0.002, 'level ' + db(a.level));
   var calls = await p.evaluate(function () { var n = 0, f = RD.Sound.update; RD.Sound.update = function (s) { n++; return f(s); }; return new Promise(function (ok) { setTimeout(function () { ok(n); }, 2000); }); });
   ck('the board feeds it every broadcast', calls >= 5, calls + ' in 2 s');
+  await p.evaluate(function () { return window._ac.suspend(); });
+  await p.mouse.click(5, 5); await p.waitForTimeout(200); a = await p.n();
+  ck('audio the browser stopped comes back on a click', a.made === 1 && a.st.context === 'running');
   var clicked = await p.evaluate(function () { var n = RD.Sound.state().log.length; document.querySelector('.pwr-board-stage button').dispatchEvent(new MouseEvent('click', { bubbles: true })); return RD.Sound.state().log.slice(n); });
   ck('a board button press clicks', clicked.some(function (e) { return e.what === 'click'; }));
-  await p.click('#settingsBtn'); await p.click('[data-sound="off"]'); a = await p.n();
-  ck('off closes the audio context', a.st.context === null && a.st.on === false); await p.x.close();
 
-  p = await shell('', '{"on":true,"vol":0.5}');
-  // shell() may have closed the opening menu with a click, so the claim is taken on a fresh load
-  await p.reload(); await p.waitForTimeout(1500); var early = await p.n();
-  await p.mouse.click(5, 5); await p.waitForTimeout(200); a = await p.n();
-  ck('left on from last time: silent until the first click', early.made === 0 && a.made === 1 && a.st.vol === 0.5, early.made + ' then ' + a.made); await p.x.close();
+  // a save of the quiet plant, for the Load below; Settings holds the plant while it is open
+  await p.click('#settingsBtn'); ck('the Sound row is in Settings', await p.isVisible('#soundRow'));
+  var dl = (await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click('#settingsOverlay [data-act="save"]')]))[0];
+  var saved = fs.readFileSync(await dl.path());
+  await p.click('#settingsClose'); await p.waitForTimeout(500);
+
+  /* Quiet again: the plant runs, nothing but its steady sounds comes out, no alarm or trip starts, for 4.5 s (a critical
+   * alarm repeats every 4). The level must also be ABOVE zero: a dead sound is stuck too. */
+  async function calmed(name) {
+    await p.waitForTimeout(2500);
+    var a0 = await p.n(); await p.waitForTimeout(4500); var a1 = await p.n(), run = await p.evaluate(function () { return !document.getElementById('playBtn').classList.contains('paused'); });
+    var nw = since(a0, a1);
+    ck(name + ' leaves nothing stuck', run && !nw.length && a0.st.context === 'running' && a0.level > 0.002 && a0.level < 0.05 && a1.level > 0.002 && a1.level < 0.05, 'new ' + words(nw) + ', level ' + db(a0.level) + ' then ' + db(a1.level) + (run ? '' : ', PLANT HELD'));
+  }
+  async function play() { await p.evaluate(function () { var b = document.getElementById('playBtn'); if (b.classList.contains('paused')) b.click(); }); }
+  async function tripIt() {   // and prove it is sounding, or a calm afterwards proves nothing
+    var b0 = await p.n(); await p.dev({ action: 'scram' }); await p.waitForTimeout(1700);
+    var l = since(b0, await p.n()); return l.some(function (e) { return e.what === 'trip'; }) && l.some(function (e) { return e.hz === codes.A.critical.hz; });
+  }
+
+  // hidden tab, in the middle of the trip sound's alarm
+  var t1 = await tripIt(); await p.evaluate(function () { window._tab(true); }); await p.waitForTimeout(300);
+  var hid0 = await p.n(); await p.waitForTimeout(6000); var hid1 = await p.n();
+  ck('a hidden tab is silent and starts nothing', t1 && hid1.st.context === 'suspended' && !since(hid0, hid1).length && hid1.level === 0, hid1.st.context + ', new ' + words(since(hid0, hid1)));
+  await p.evaluate(function () { window._tab(false); }); await p.waitForTimeout(1000); var back = await p.n();
+  ck('coming back is quiet: running again, no trip and no burst replayed', back.st.context === 'running' && !since(hid0, back).length && back.level < 0.05, 'new ' + words(since(hid0, back)) + ', level ' + db(back.level));
+
+  await p.click('#mainMenuBtn'); await p.click('[data-mreset]'); await p.click('[data-mreset]'); await p.waitForTimeout(500);
+  if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await play();
+  await calmed('Main Menu, Reset the plant');
+
+  // a trip that happens while the tab is hidden
+  await p.evaluate(function () { window._tab(true); }); await p.waitForTimeout(200); var h2 = await p.n(); await p.dev({ action: 'scram' }); await p.waitForTimeout(1500);
+  await p.evaluate(function () { window._tab(false); }); await p.waitForTimeout(1500); var l2 = since(h2, await p.n());
+  ck('a trip while hidden is not replayed; its unanswered alarm sounds once', !l2.some(function (e) { return e.what === 'trip'; }) && l2.length === 1, words(l2));
+  await p.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: saved }); await p.waitForTimeout(500); await play();
+  await calmed('Load');
+
+  var t3 = await tripIt();
+  await p.dev({ action: 'rewind', steps: 2, exact: true }); await p.waitForTimeout(300); await play();
+  ck('the trip before the rewind was heard', t3); await calmed('Rewind');
+
+  await p.click('#speed [data-speed="60"]'); await p.waitForTimeout(2500); a = await p.n();
+  ck('60x: the steady sounds are gone', a.level < 1e-3, db(a.level));
+  await p.click('#speed [data-speed="1"]'); await calmed('60x and back');
+
+  await p.click('#settingsBtn'); await p.click('[data-sound="off"]'); a = await p.n();
+  ck('Off in Settings closes the audio', a.st.context === null && a.st.on === false);
+  await p.reload(); await p.waitForTimeout(1500); await p.mouse.click(5, 5); await p.waitForTimeout(200); a = await p.n();
+  ck('a stored Off stays off', a.made === 0 && a.st.on === false);
+  if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
+  await p.click('#settingsBtn'); await p.click('[data-sound="on"]'); await p.waitForTimeout(300); a = await p.n();
+  ck('On starts it and plays one tone', a.made === 1 && a.st.context === 'running' && a.st.log.length === 1); await p.x.close();
 
   p = await shell('&flags=-sound', '{"on":true,"vol":0.5}');
+  if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
   await p.click('#settingsBtn'); a = await p.n();
   ck('flag off: no row and no sound, whatever was stored', a.made === 0 && !(await p.isVisible('#soundRow')));
   await browser.close();

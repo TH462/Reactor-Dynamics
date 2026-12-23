@@ -1,6 +1,7 @@
 /* sound.js — RD.Sound: control room sound, synthesised with Web Audio (prototype behind the `sound` flag).
  *
- * No files, no network, no library. OFF by default. While it is off there is no AudioContext at all.
+ * No files, no network, no library. ON by default where the flag is on, off in Settings (owner, 2026-12-23). There
+ * is no AudioContext before the player's first click, nor while the switch is off. A hidden tab is silent.
  *
  * WHAT IT MAY LISTEN TO: `instruments`, `alarms` and `metadata`, never `true_state` (Hard Rule 1). A valve
  * whose position light reads shut makes no noise, and every source below is drawn on the board. It sends no
@@ -36,7 +37,7 @@
     this.ctx = ctx;
     this.master = ctx.createGain(); this.master.gain.value = 1; this.master.connect(dest || ctx.destination);
     this.bed = ctx.createGain(); this.bed.gain.value = 0; this.bed.connect(this.master);
-    this.prev = null; this.seen = {}; this.top = null; this.burst = null;
+    this.prev = null; this.heard = {}; this.top = null; this.burst = null; this.tripping = null;
     this.fresh = false; this.nextAt = 0; this.since = 0; this.holdTo = 0; this.burstEnd = -1; this.warp = false; this.idle = true;
     this.log = [];          // what was started and when, the last 100: the runner reads it
     var self = this, noise = this._noise(4, 1), crackle = this._noise(2.7, 0.012);
@@ -77,16 +78,18 @@
   function to(g, v, t, tau) { if (g._to === v) return; g._to = v; g.setTargetAtTime(v, t, tau); }
 
   function machine(v, baseHz, frac, level, t) {
-    if (frac > 0 && !v.hz) v.freq.setValueAtTime(baseHz * frac, t);   // silent until now: start on pitch, no sweep
-    if (frac > 0) v.freq.setTargetAtTime(baseHz * frac, t, 0.3);
-    to(v.gain, frac > 0 ? level * Math.min(1, frac) : 0, t, 0.4);
-    v.hz = baseHz * frac;
+    var hz = baseHz * frac;
+    // Instrument noise is under 1 %, and a real coastdown glides through 1 % steps (17 cents) unheard.
+    if (v.hz && hz > 0 && Math.abs(hz - v.hz) < 0.01 * baseHz) return;
+    if (hz > 0) { if (v.hz) to(v.freq, hz, t, 0.3); else { v.freq.setValueAtTime(hz, t); v.freq._to = hz; } }   // from silence: on pitch, no sweep
+    to(v.gain, hz > 0 ? level * Math.min(1, frac) : 0, t, 0.4);
+    v.hz = hz;
   }
   function rushTo(v, open, level, t) {
     if (!(open > 0)) { v.openAt = null; v.level = 0; to(v.gain, 0, t, 0.15); return; }
     if (v.openAt === null) v.openAt = t;
     var held = Math.max(0, t - v.openAt - 4);
-    v.level = level * Math.sqrt(Math.min(1, open)) * (RUSH_SETTLED + (1 - RUSH_SETTLED) * Math.exp(-held / 6));
+    v.level = Math.round(500 * level * Math.sqrt(Math.min(1, open)) * (RUSH_SETTLED + (1 - RUSH_SETTLED) * Math.exp(-held / 6))) / 500;
     to(v.gain, v.level, t, 0.12);
   }
 
@@ -107,6 +110,7 @@
 
     // The trip is an edge on the scram indication. A reset or a rewind is not an edge.
     var same = p && p.epoch === m.timeline_epoch && num(m.sim_time) >= p.t;
+    if (p && !same) { this.cut(t); this.heard = {}; }      // another moment or another plant: nothing carries over
     if (same && !p.scram && i.rps_scrammed === true) { this._trip(t); this.holdTo = t + TRIP_S; }
     this.prev = { epoch: m.timeline_epoch, t: num(m.sim_time), scram: i.rps_scrammed === true };
 
@@ -117,12 +121,13 @@
       standing[a.id] = c.rank;
       if (!top || c.rank > ALARM[top].rank) top = a.priority;
     });
-    // Only the most important standing alarm sounds; a new one below it stays quiet.
-    var news = top && Object.keys(standing).some(function (id) { return standing[id] === ALARM[top].rank && self.seen[id] !== standing[id]; });
-    if (news) this.fresh = true;
-    if (!top) { this.silence(t); this.fresh = false; }
-    else if (top !== this.top) { this.since = t; this.nextAt = news ? t : t + ALARM[top].remind; }
-    this.seen = standing; this.top = top;
+    // Only the most important standing alarm sounds. One held back under it is still unheard, so it sounds
+    // as soon as the more important one is answered.
+    for (var id in this.heard) if (standing[id] !== this.heard[id]) delete this.heard[id];
+    this.fresh = !!top && Object.keys(standing).some(function (k) { return standing[k] === ALARM[top].rank && !self.heard[k]; });
+    if (!top || (this.top && ALARM[top].rank < ALARM[this.top].rank)) this.silence(t);
+    if (top && top !== this.top) { this.since = t; this.nextAt = t + ALARM[top].remind; }
+    this.standing = standing; this.top = top;
     this.tick(t);
   };
 
@@ -132,6 +137,7 @@
     if (!this.fresh && (this.warp || this.idle || t < this.nextAt)) return;
     var c = ALARM[this.top];
     this.fresh = false;
+    for (var id in this.standing) if (this.standing[id] === c.rank) this.heard[id] = c.rank;
     this._burst(c, t);
     this.nextAt = t + (t - this.since < FAST_S ? c.repeat : c.remind);
   };
@@ -164,6 +170,16 @@
     this.burst = null;
   };
 
+  /* Stop every one-shot now and forget the trip edge: a rewind, a load, a hidden tab. */
+  Synth.prototype.cut = function (t) {
+    this.silence(t);
+    if (this.tripping && t < this.tripping.end) {
+      this.tripping.gain.cancelScheduledValues(t); this.tripping.gain.setTargetAtTime(0, t, 0.01);
+      this.tripping.osc.stop(t + 0.08);
+    }
+    this.tripping = null; this.holdTo = 0; this.prev = null;
+  };
+
   Synth.prototype._trip = function (t) {
     var x = this.ctx, o = x.createOscillator(), f = x.createBiquadFilter(), g = x.createGain();
     o.type = 'triangle'; o.frequency.setValueAtTime(660, t); o.frequency.exponentialRampToValueAtTime(165, t + 0.9);
@@ -171,6 +187,7 @@
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(LEVEL.trip, t + 0.02);
     g.gain.setValueAtTime(LEVEL.trip, t + 0.5); g.gain.linearRampToValueAtTime(0, t + 1);
     o.connect(f); f.connect(g); g.connect(this.master); o.start(t); o.stop(t + 1);
+    this.tripping = { gain: g.gain, osc: o, end: t + 1 };
     this._note({ t: t, what: 'trip' });
   };
 
@@ -184,23 +201,33 @@
   Synth.prototype.volume = function (v, t) { this.master.gain.setTargetAtTime(Math.max(0, Math.min(1, v)), t, 0.03); };
 
   // ------------------------------------------------------------------ the page
-  var KEY = 'rd_sound', pref = { on: false, vol: 0.7 }, ctx = null, synth = null, last = 0, timer = null;
+  var KEY = 'rd_sound', pref = { on: true, vol: 0.5 }, ctx = null, synth = null, last = 0, timer = null;
   function flag() { return !RD.Flags || RD.Flags.on('sound'); }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(pref)); } catch (e) { /* private mode */ } }
   function el(id) { return document.getElementById(id); }
 
+  // A suspended context's clock stands still, so anything queued on it would all sound at once later.
+  function live() { return !!synth && ctx.state === 'running' && !document.hidden; }
   function start() {
     var AC = window.AudioContext || window.webkitAudioContext;
-    if (ctx || !AC) return;
-    ctx = new AC(); synth = new Synth(ctx);
+    if (!AC || document.hidden) return;
+    if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
+    ctx = new AC(); synth = new Synth(ctx); last = 0;
     synth.master.gain.value = pref.vol;
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') ctx.resume();
     timer = setInterval(function () {
+      if (!live()) return;
       var t = ctx.currentTime;
-      // no snapshot for a while is a stopped plant; a hidden page is quiet too
-      if (t - last > 1.2 || document.hidden) { synth.idle = true; to(synth.bed.gain, 0, t, 0.2); }
+      if (t - last > 1.2) { synth.idle = true; to(synth.bed.gain, 0, t, 0.2); }   // no snapshot for a while is a stopped plant
       synth.tick(t);
     }, 100);
+  }
+  /* Hidden: cut what is sounding, then stop the audio clock. Back: the steady sounds fade in again. */
+  function visibility() {
+    if (!ctx) return;
+    if (!document.hidden) { ctx.resume(); return; }
+    var c = ctx; synth.cut(c.currentTime); to(synth.bed.gain, 0, c.currentTime, 0.01);
+    setTimeout(function () { if (document.hidden && c.state === 'running') c.suspend(); }, 100);
   }
   function stop() {
     if (!ctx) return;
@@ -217,16 +244,18 @@
   function sample() { if (synth) { synth.silence(ctx.currentTime); synth._burst(ALARM.warning, ctx.currentTime + 0.02); } }
 
   function boot() {
-    try { var o = JSON.parse(localStorage.getItem(KEY) || '{}'); pref.on = o.on === true; if (typeof o.vol === 'number') pref.vol = Math.max(0, Math.min(1, o.vol)); } catch (e) { /* private mode */ }
+    try { var o = JSON.parse(localStorage.getItem(KEY) || '{}'); pref.on = o.on !== false; if (typeof o.vol === 'number') pref.vol = Math.max(0, Math.min(1, o.vol)); } catch (e) { /* private mode */ }
     show();
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-sound]');
       if (b) { pref.on = b.getAttribute('data-sound') === 'on'; save(); }
-      if (pref.on && flag()) start(); else stop();        // first click of the visit, or a flag turned off
+      if (!pref.on || !flag()) stop();
+      else if (e.isTrusted) start();        // only a real click may start audio, or restart it after the browser stopped it
       if (b && pref.on) sample();
       if (b || e.target.closest && e.target.closest('#settingsBtn')) show();
-      if (synth && e.target.closest && e.target.closest('.pwr-board-stage button')) synth.click(ctx.currentTime);
+      if (live() && e.target.closest && e.target.closest('.pwr-board-stage button')) synth.click(ctx.currentTime);
     }, true);
+    document.addEventListener('visibilitychange', visibility);
     if (el('soundVol')) el('soundVol').addEventListener('input', function () {
       pref.vol = +this.value / 100; save();
       if (synth) { synth.volume(pref.vol, ctx.currentTime); if (ctx.currentTime > synth.burstEnd + 0.2) sample(); }
@@ -238,6 +267,7 @@
     /* app.js calls this once per broadcast. The PWR only: the other plants are on hold. */
     update: function (s) {
       if (!synth || !s || !s.metadata || !/^pwr/.test(s.metadata.plant_id || '')) return;
+      if (!live()) { synth.prev = null; return; }      // what happened meanwhile is not news on return
       last = ctx.currentTime; synth.update(s, last);
     },
     state: function () { return { on: pref.on, vol: pref.vol, context: ctx ? ctx.state : null, log: synth ? synth.log.slice(-50) : [] }; },
