@@ -1616,6 +1616,7 @@
   // Does the packed manual for the active plant carry this document? Only the PWR
   // manual set is written, so the citation link has to be conditional.
   function manualDoc(id) {
+    if (!RD.MANUAL_MD) return ui.plant === 'pwr';   // not loaded yet (#935): run_inspect proves the ids asked for here are in the pack
     var mm = (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant];
     return !!(mm && (mm.docs || []).some(function (d) { return d.id === id; }));
   }
@@ -12860,14 +12861,19 @@
     // About docs (#259) — Settings → Disclaimer / License / Changelog. Content is
     // packed into RD.SITE_DOCS so the portable single-file build has them offline.
     (function initSiteDocs() {
+      var SITE_DOC_TITLES = { disclaimer: 'Disclaimer', license: 'License', changelog: 'Changelog' };   // shown while the file loads
       function openSiteDoc(id) {
-        var docs = (RD && RD.SITE_DOCS) || {};
-        var d = docs[id];
-        if (!d) return;
-        $('docTitle').textContent = d.title || id;
-        $('docBody').innerHTML = d.html || '';
-        $('docBody').scrollTop = 0;
+        if (RD.SITE_DOCS && !RD.SITE_DOCS[id]) return;
+        drawSiteDoc(id, false);
         openModal('docOverlay');
+      }
+      function drawSiteDoc(id, failed) {
+        var d = (RD.SITE_DOCS || {})[id], name = SITE_DOC_TITLES[id] || id;
+        $('docTitle').textContent = (d && d.title) || name;
+        $('docBody').scrollTop = 0;
+        if (d) { $('docBody').innerHTML = d.html || ''; return; }
+        lateNote($('docBody'), 'the ' + name.toLowerCase(), failed, function () { drawSiteDoc(id, false); });
+        if (!failed) lateLoad('SITE_DOCS', function (ok) { drawSiteDoc(id, !ok); });   // answered in the order asked, so the last page asked for is the one left on screen
       }
       function closeSiteDoc() { closeModal('docOverlay'); }
       var settingsPane = $('settingsOverlay');    // Settings is a modal now (#439)
@@ -13439,6 +13445,10 @@
     if (docId) ui.manualSection = docId;
     openManual();
     if (!sec) return;
+    if (!RD.MANUAL_MD) { manualGoSec = sec; return; }   // renderManualMd goes there when the file is in
+    scrollManualTo(sec);
+  }
+  function scrollManualTo(sec) {
     var content = $('manualContent'); if (!content) return;
     // ANCHOR FIRST (#443): md_render now emits `id="s7-3"` from the section number, which
     // is the stable part — the number is what the manual's own cross-references, the
@@ -13869,8 +13879,39 @@
    * time it opened the manual on ?engine=pwr2. The two call sites had disagreed since the
    * pwr2 card landed; the one with the fallback was right. */
   function mdManual() { return (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant]; }
-  function openManual() { if (!mdManual() && !manualProfile()) { showToast('Manual data not loaded.', 'error'); return; } $('manualOverlay').hidden = false; renderManual(); }
-  function closeManual() { $('manualOverlay').hidden = true; }
+  function openManual() {
+    if (RD.MANUAL_MD && !mdManual() && !manualProfile()) { showToast('Manual data not loaded.', 'error'); return; }
+    manualGoSec = null; manualFailed = false;   // opening it again tries again
+    $('manualOverlay').hidden = false; renderManual();
+  }
+  function closeManual() { $('manualOverlay').hidden = true; manualGoSec = null; }
+
+  /* LATE FILES (#935): the packed manual and the About pages are 0.9 MB most players never open, so shell.html only
+   * names them (link rel="late-script") and the first reader loads the file. A script tag and not a fetch, because
+   * fetch does not work from file://. In the offline build both are inline, so RD[name] is there from the start and
+   * nothing below runs. One tag per file however many ask; a failed tag is removed, so the next ask tries again. */
+  var lateWait = {};   // RD name -> who is waiting for the tag now on its way
+  function lateLoad(name, done) {
+    if (RD[name]) { done(true); return; }
+    if (lateWait[name]) { lateWait[name].push(done); return; }
+    var link = document.querySelector('link[data-late="' + name + '"]');
+    if (!link) { done(false); return; }
+    lateWait[name] = [done];
+    var s = document.createElement('script');
+    s.onload = s.onerror = function () {   // a sign-in page sent in place of the file still fires onload: ask for the data itself
+      var w = lateWait[name]; delete lateWait[name]; s.remove();
+      w.forEach(function (f) { f(!!RD[name]); });
+    };
+    s.src = link.getAttribute('href');     // carries the build stamp on the site
+    document.body.appendChild(s);
+  }
+  function lateNote(box, what, failed, retry) {
+    box.innerHTML = failed
+      ? '<p role="alert">Could not load ' + what + '. Check your internet connection, then press Retry.</p><button class="btn" type="button" data-late-retry>Retry</button>'
+      : '<p role="status">Loading ' + what + '…</p>';
+    if (failed) box.querySelector('[data-late-retry]').addEventListener('click', retry);
+  }
+  var manualFailed = false, manualLoading = false, manualGoSec = null;   // manualGoSec: the section a link asked for before the file was in
 
   /* THE MANUAL IN ITS OWN TAB *(OWNER, 2026-12-11: "Add an option to the manual to open it in a new tab.")*.
    * Every chapter on one page, so the browser's Find searches the whole set, opened at the chapter on
@@ -13914,9 +13955,16 @@
     // render the real operator documents; the generated RD.MANUAL reference is
     // the fallback for plants that don't have one yet (RBMK / BWR).
     if (mdManual()) { renderManualMd(mdManual()); return; }
-    if (document.readyState !== 'complete') {   // manual_md.js loads async
-      $('manualContent').innerHTML = '<p>Loading the manual…</p>';
-      window.addEventListener('load', function () { if (!$('manualOverlay').hidden) renderManual(); }, { once: true });
+    if (!RD.MANUAL_MD) {
+      $('manualTab').hidden = true; $('manualNav').innerHTML = '';
+      lateNote($('manualContent'), 'the manual', manualFailed, function () { manualFailed = false; renderManual(); });
+      if (!manualFailed && !manualLoading) {
+        manualLoading = true;
+        lateLoad('MANUAL_MD', function (ok) {
+          manualLoading = false; manualFailed = !ok;
+          if (!$('manualOverlay').hidden) renderManual();
+        });
+      }
       return;
     }
     $('manualTab').hidden = true;   // the generated reference has no chapters to open
@@ -13960,6 +14008,7 @@
     }
     $('manualContent').innerHTML = h;
     $('manualContent').scrollTop = 0;
+    if (manualGoSec) { var go = manualGoSec; manualGoSec = null; scrollManualTo(go); }
   }
 
   // shared procedure step + card renderers (single integrated voice, rich steps)
