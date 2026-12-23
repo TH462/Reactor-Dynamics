@@ -29,6 +29,34 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-r (lane/raise4: raise power step 4 in real time)
+
+- **Why few finished.** Usage: 74 % finished this walkthrough on 1.8.0 to 1.10.2 (84 of 114) and 3 of 17 on 1.11.x; the step-4 median went from 144–205 s to 850 s (4 readings, 1.11.2). Given to this lane, not re-queried.
+  2026-12-14-develop-l graded each stage on ΔREF held ±1.5 °F for 120 plant-s while step 3's dilution warms the water about 3 °F (1.7 °C) a plant-minute.
+  MEASURED on the old card: step 4 cost 286–291 s of real time from the menu and 446 s after the startup (seed 42: 50 steps out, 106 in, 41 plant-min).
+- **The cure keeps the grade on ΔREF** (owner, "5. Yes"): −1.5 to +5.0 °F for 30 plant-s, then load. MEASURED at the card's speeds, presses and reading not counted,
+  seeds 42/7/1/123: step 4 90–95 s menu and 118–127 s chain at a set a minute, 102–109 and 126–138 s at 90 s a set, no INSERT tap in step 4. Leg 407–502 s, was 758–1033 s.
+- **Rejected, MEASURED.** Holding 60 or 120 s in the new band misses the window and fights again (up to 291 and 324 s). A symmetric ±5 °F band ticks on entry on the chained plant while it is
+  still cooling (ΔREF to −28 °F, letdown cut off). No hold at all: 84–148 s, but a passing reading ticks it. A cap of 5 or 6 taps: no faster (102–136 s).
+- **The price.** The water runs warmer into the next increase: ΔREF peaks +10 to +13 °F from the menu and +14 to +17 °F after the startup, atmospheric dump valve up to 77 % open.
+- **Source.** WTSM 19 (ML11223A342), power defect "is thus overcome with boron dilution". A McGuire line cited in the first version (ML020440789, ±10 °F of Tref) is dropped: the words are there, but in a reactivity-calculation procedure ("to reduce uncertainties in calculations"), not as an operating limit.
+- **Trap: no gate read real time.** Plant-minutes stayed in bounds while the player waited. The routes harness now meters `wall_s` per step, and `real_s` grades it here only.
+  INJECTION `raise_fight_dilution` (the old card) reds it at 291 s.
+- **Injections moved.** `raise_4_sgph_unnamed` rides the startup chain, seed 5. `raise_one_move_4` and `raise_no_row_overtaken_4` name the end they reach now; the second was the tracked red.
+  `raise_5_caution_unnamed` retired: 50 runs never light its alarm in step 5. `raise_set_uncapped` rides the reading player on the startup's plant (step 4: 154 s capped, 214 s not).
+- **Critic round 1: the instant player hid three defects.** Its player reads 8 s a row, reacts in 3 s and keeps attention stops on; the routes now have the same one (`reader`, `reader_slow`, `pause_4`, `pause_5`).
+  (1) 6a waited for boron while 5c's heat was still arriving: ΔREF +20 to +23 °F, dump 53 to 100 %. 6a now also passes once ΔREF is above +5.0: peak +11 °F, dump shut, step 6 88 -> 48 s (menu, seed 42).
+  (2) Step 7 did not declare `heatup_rate_high`, so the clock dropped to 1x: 187 s, now 36 to 41 s.
+  (3) Continue went dark on a player who paused past 576 °F. After the startup that ends in an SG LO-LO trip (routes harness, seed 42). The rows latch now, and 4i and 5c say to press Pause, or to tap INSERT.
+  MEASURED, 5 real minutes on a lit Continue in steps 4 to 7, startup plant: ignored +24.4 °F, dump 100 %, no trip; the INSERT line followed +13.5 °F, dump 19 %. 15 minutes ignored on step 4: +29 °F, no trip.
+  Rejected: first boron target 900 or 890 with 855 in step 6 (the bank reaches 619 to 627, OT ΔT margin 0.04 at worst); a boron hold row at the end of steps 4 and 5 (+14.7 °F, two more typed entries).
+  Re-aimed after the warmer step 6: `raise_no_warm_8` (slow reader), `raise_dawdle_no_dose` (trigger 627), `lower_3_ppl_unnamed` -> `lower_2_ppl_unnamed` (the alarm lights in step 2 on 6 of 6 seeds).
+- **Critic round 2: steps 6 and 7 had the same dark Continue.** MEASURED (routes harness, reading player, seeds 42/7/1/123). Step 6 after the startup, unlatched: dark after 146–168 s, 4 of 4, and the
+  leg strands; from the menu, dark after 448–502 s (2 of 2 seeds). Step 7: lit through 5 minutes on 8 of 8, dark after 881 s and 1015 s from the menu (seeds 42 and 7). Both rows latch now. Latched, 5 minutes on step 6 after the startup ends at 591–592 °F (311 °C)
+  and 15 minutes at 595 °F (313 °C), no trip, leg complete; 6d says to press ⏸ or tap INSERT. Step 7 stays under 587 °F (308 °C) through 20 minutes, so it has no such line. Routes `pause_6` (startup plant) and `pause_7` (menu, 20 minutes), one injection each.
+- **Other legs, typical route, warnings that would drop the clock because no step declares them** (listed, not fixed): lower power 2 `pzr_pressure_low`;
+  cooldown 2 `porv_open` and `pzr_pressure_low`, 4 `low_tavg` and `rhr_not_aligned`, 5 `porv_open`. Shutdown 1's reactor and turbine trips are the step itself.
+
 ## Session log — 2026-12-23-develop-e (lane/startup-rods, #972: startup 5 at FAST, 7 at MED)
 
 - **At MED the count lags the rods, so "hold to the count" fails on step 7 at any clock.** The tile first reads 3.0e3 at bank 471-475; 465 settles there. Six seeds (42, 7,

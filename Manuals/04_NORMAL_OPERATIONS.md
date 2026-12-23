@@ -519,27 +519,29 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 
 ### Precautions
 - Turbine **leads** up; rods **follow**: raise Turbine Load, then tap the rods to bring **ΔREF** beside the rod drives (Tavg minus its
-  program) back within **±1.5 °F (±0.8 °C)** and hold it there for **2 plant-minutes** (**01** §6.0). Below −1.0 °F (−0.6 °C) tap
-  WITHDRAW, above +1.0 °F (+0.6 °C) tap INSERT: one tap per degree off, **up to 8 in one go, then wait a plant-minute**.
-  Measured: a step moves ΔREF **0.4 to 0.75 °F (0.2 to 0.4 °C)** at 50 to 95 % power, a minute or two after the tap, so
-  faster tapping overshoots. The taps of a set go together: one tap a plant-minute is too slow, and on the 30 MWe stage it
-  tripped the reactor on SG level low-low about an hour in. The cap of 8 matters after a deep sag: from ΔREF about
-  −50 °F (−28 °C) a single burst of every degree tripped the reactor on pressurizer level high on 5 of 5 runs; sets of 8
-  peaked at 85.8 % against the 87 % trip. **At full load, above 100.5 % REACTOR POWER, tap WITHDRAW once per set:** power reads
-  about 101.5 % there (fission only, before decay heat builds), and a 2-tap set met the **103 %** power-range rod stop and
-  was cut short (Ginna UFSAR ch 7, ML20339A027); one tap at a time peaked at 102.2 % on 15 of 15 seeds.
+  program) back between **−1.5 and +5.0 °F (−0.8 and +2.8 °C)** for half a plant-minute (**01** §6.0), then make the next load increase.
+  Below −1.5 °F (−0.8 °C) tap WITHDRAW, above +5.0 °F (+2.8 °C) tap INSERT: one tap per degree off, **up to 8 in one go, then wait a
+  plant-minute**. Measured: a step moves ΔREF **0.4 to 0.75 °F (0.2 to 0.4 °C)** at 50 to 95 % power, a minute or two after the tap, so
+  faster tapping overshoots. The taps of a set go together: one tap a plant-minute is too slow. **At full load, above 100.5 % REACTOR
+  POWER, tap WITHDRAW once per set:** power reads about 101.5 % there (fission only, before decay heat builds), and a 2-tap set met the
+  **103 %** power-range rod stop and was cut short (Ginna UFSAR ch 7, ML20339A027); one tap at a time peaked at 102.2 % on 15 of 15 seeds.
+- **Do not fight the dilution during the climb.** The falling boron warms the water by about 3 °F (1.7 °C) a plant-minute, and each load
+  increase uses that heat. Holding ΔREF at zero between load increases means inserting rods against the boron: measured, 80 to 106
+  steps in and 28 to 41 plant-minutes for the first 30 MWe, against no steps in and 11 to 18 plant-minutes when the load follows. The
+  warm side is wide for that reason. Real plants also make up the power defect with dilution (WTSM 19, ML11223A342).
+- **At full power, with the boron at its target, hold ΔREF within ±1.5 °F (±0.8 °C) for 5 plant-minutes.**
   On a plant with automatic rod control, that controller keeps the same band: it starts the rods at 1.5 °F (0.8 °C)
   off program and stops them at 1.0 °F (0.6 °C) (WTSM 8.1, ML11223A252). This plant has none (**03** §14.3): the taps
   are yours.
 - **ΔREF swings while the load moves.** TREF follows the LOAD setting, so each LOAD step drops ΔREF at once (15 MWe is
-  about 5 °F (2.8 °C)); measured, it reaches 10 to 15 °F (5.6 to 8.3 °C) low on a stage before the rods catch up. The band
-  is a hold after OUTPUT arrives, not a limit during the climb.
-- **Expect more INSERT than WITHDRAW early.** The boron dilution started before the first stage warms the water too: measured
-  on the typical route, the 30 MWe stage takes about 56 steps out and 82 in. So below the band before the first LOAD move,
-  leave the rods while BORON CHEM falls and let the dilution bring the water up: measured from the startup walkthrough,
-  ΔREF reads about −8 °F (−4.4 °C) and reaches the band in about 5 plant-minutes. Withdrawing on top of the dilution left
-  the water still climbing when LOAD went in, the lag after LOAD never showed, and the stage's warm-up raised HEATUP RATE HI
-  on 6 of 10 runs.
+  about 5 °F (2.8 °C)); measured, it reaches 10 to 20 °F (5.6 to 11.1 °C) low on the 30 MWe stage before the rods catch up, and up to
+  15 °F (8.3 °C) high while the next load increase begins. **If you stop between load increases, press ⏸ (Pause).** With the clock running, tap
+  INSERT whenever ΔREF is above +5.0 °F (+2.8 °C): left alone for 5 minutes the falling boron warms the water about 24 °F (13.3 °C) past program and
+  the atmospheric dump valve opens fully. Measured, 15 minutes alone does not trip the reactor. The band applies after OUTPUT arrives; it is not a limit during the climb.
+- **Below the band before the first LOAD move, leave the rods** while BORON CHEM falls and let the dilution bring the water up:
+  measured from the startup walkthrough, ΔREF reads about −8 °F (−4.4 °C) and reaches the band in about 5 plant-minutes. Withdrawing on
+  top of the dilution left the water still climbing when LOAD went in, the lag after LOAD never showed, and the stage's warm-up raised
+  HEATUP RATE HI on 6 of 10 runs.
 - **A deep sag can isolate letdown, and it stays isolated.** PRESSURIZER LEVEL under **17 %** shuts letdown (LETDOWN reads
   ISOLATED); it stays shut until you press **OPEN**, and OPEN is refused until the level is back above **20 %**: press it as
   soon as the level gets there. Left shut, the
@@ -554,7 +556,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 - **Do the last pulls at 95 MWe, not at 100.** At full load fission power reads near **101 %** and a pull's
   jump touches the **103 %** rod stop, which cuts it to a step or two. Warm the water to **ΔREF +7.0 °F (+3.9 °C)**
   at 95 MWe (Tavg about 586 °F (307.8 °C)); the last 5 MWe brings it back near the **580 °F (304.4 °C)** program.
-- **Take 30 MWe in two moves, 15 then 30**, and hold ΔREF within ±1.5 °F (±0.8 °C) for 2 plant-minutes between them. Hands off, one
+- **Take 30 MWe in two moves, 15 then 30**, and bring ΔREF back to −1.5 °F (−0.8 °C) or warmer between them. Hands off, one
   20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
 - **LOAD walks at the turbine card's RATE, 5 MWe/min unless you change it** (**03** §12.2,
   **09** §10.0). What you dial lands on the board at once; at 5 MWe/min the machine takes a minute
@@ -571,7 +573,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 | Step | Action | Control | Acceptance |
 |------|--------|---------|------------|
 | 1 | Check RATE reads 5 MWe/min or less; raise Turbine Load to new MWe — the target walks up at RATE | Turbine Load, Rate | Higher MWe settled after the walk |
-| 2 | Tap WITHDRAW or INSERT to bring ΔREF back within ±1.5 °F (±0.8 °C): one tap per degree off, up to 8 in one go, then wait a plant-minute | Rods | ΔREF held within ±1.5 °F (±0.8 °C) for 2 plant-minutes |
+| 2 | Tap WITHDRAW or INSERT to bring ΔREF back into its band: one tap per degree off, up to 8 in one go, then wait a plant-minute | Rods | While boron is falling, ΔREF between −1.5 and +5.0 °F (−0.8 and +2.8 °C); once it has stopped, within ±1.5 °F (±0.8 °C) |
 | 3 | Verify SG level and PZR P/level | SG / PZR | Normal bands |
 | 4 | Trim rods or dilute if xenon requires | Rods / Dilute | Power holds |
 
