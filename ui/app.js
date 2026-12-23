@@ -1618,7 +1618,7 @@
   function manualDoc(id) {
     if (!RD.MANUAL_MD) return ui.plant === 'pwr';   // not loaded yet (#935): run_inspect proves the ids asked for here are in the pack
     var mm = (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant];
-    return !!(mm && (mm.docs || []).some(function (d) { return d.id === id; }));
+    return !!(mm && RD.manualFind(mm.docs || [], id));
   }
   function alarmSpecs() {
     var c = RD[String(ui.plant).toUpperCase() + '_CONTROL'];
@@ -13504,6 +13504,8 @@
   // so the section number is the anchor — matched on a whole number segment so
   // §9.1 cannot land on §9.10.
   function openManualAt(docId, sec) {
+    var to = docId && mdManual() && RD.manualFind(mdManual().docs, docId, sec);   // the section may have moved
+    if (to) { docId = to.doc; sec = to.sec; }
     if (docId) ui.manualSection = docId;
     openManual();
     if (!sec) return;
@@ -14058,6 +14060,8 @@
     var live = [{ id: 'procedures', label: 'Procedures (live)' }, { id: 'accidents', label: 'Accident Walkthroughs (live)' }];
     var validSec = live.some(function (s) { return s.id === ui.manualSection; }) ||
       mm.docs.some(function (d) { return d.id === ui.manualSection; });
+    var moved = (manualGoSec || !validSec) && RD.manualFind(mm.docs, ui.manualSection, manualGoSec);   // asked for before the file was in
+    if (moved) { ui.manualSection = moved.doc; manualGoSec = manualGoSec && moved.sec; validSec = true; }
     if (!validSec) ui.manualSection = mm.docs[0].id;
     $('manualNav').innerHTML = mm.docs.map(function (d) {
       return '<button data-msec="' + mesc(d.id) + '" class="' + (ui.manualSection === d.id ? 'on' : '') + '">' + mesc(d.label) + '</button>';

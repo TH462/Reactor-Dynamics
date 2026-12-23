@@ -90,7 +90,11 @@ var NOT_CHAPTERS = /^(00_REVISION_HISTORY|ISSUES_AND_FINDINGS|CAMPAIGN_MANUAL_DI
 var files = fs.readdirSync(DIR).filter(function (f) {
   return /\.md$/.test(f) && !NOT_CHAPTERS.test(f);
 }).sort();
-ck('the numbered set was found', files.length >= 12, files.length + ' documents');
+/* The set is what the player's manual packs, read from the pack's own list: a fixed count would redden on a
+ * manual with fewer chapters. */
+var PACKED = require('../tools/pack_manuals.js').DOCS.filter(function (f) { return f !== '00_REVISION_HISTORY.md'; });
+var absent = PACKED.filter(function (f) { return files.indexOf(f) === -1; });
+ck('the numbered set was found', PACKED.length > 1 && !absent.length, files.length + ' documents' + (absent.length ? '; MISSING ' + absent.join(', ') : ''));
 
 var badStamp = [];
 files.forEach(function (f) {
@@ -203,8 +207,13 @@ rows.forEach(function (r) {
 ck('the reference parser finds chapter-qualified section refs', refs.length > 0,
   refs.length + ' unique across ' + rows.length + ' rows');
 
+// A section that moved is named by a `<!-- was 12 §5.5 -->` marker in its new home, in any chapter or
+// development document (tools/manual_tables.js). The marker is asked first.
+require(path.join(__dirname, '..', 'ui', 'md_render.js'));
+var MANUAL_SET = require('../tools/manual_tables.js').docs().map(function (d) { return { id: d.file, md: d.text }; });
 var chapText = {};
 var missing = refs.filter(function (r) {
+  if (globalThis.RD.manualMoved(MANUAL_SET, r.ch, r.sec)) return false;
   var f = chapterFile(r.ch);
   if (!f) return true;
   if (!(r.ch in chapText)) chapText[r.ch] = fs.readFileSync(f, 'utf8');

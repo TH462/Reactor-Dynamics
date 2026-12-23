@@ -43,8 +43,8 @@
  * Run: node test/run_manual_setpoints.js
  */
 'use strict';
-var fs = require('fs');
 var path = require('path');
+var MT = require('../tools/manual_tables.js');
 var SRC = path.join(__dirname, '..', 'engines', 'pwr2');
 /* The ANNUNCIATOR half needs the control layer's alarm table, which PWR2 keeps from the pwr
  * object by design — see the note above that section. */
@@ -233,20 +233,13 @@ var ROWS = [
   { m: /^Main feedwater isolation \(P-14\)/, want: P.SGLL.hi_hi_frac * 100,        unit: '%',   tol: 0.5 }
 ];
 
-var MD_PATH = path.join(__dirname, '..', 'Manuals', '09_SETPOINTS_LIMITS.md');
-var md = fs.readFileSync(MD_PATH, 'utf8').replace(/\r\n/g, '\n');
-
-/* Parse the two tables between the reactor-trip heading and the section after the permissives.
+/* The tables are found by their `<!-- check:NAME -->` markers, in any chapter (tools/manual_tables.js).
  * Header/rule rows are dropped by requiring a NUMBER or the NOT MODELLED marker somewhere in the
  * row — a header has neither. */
-function tableRows(startRe, endRe, dirCol) {
-  var lines = md.split('\n'), out = [], on = false;
+function tableRows(marker, dirCol) {
+  var lines = MT.table(marker), out = [];
   for (var i = 0; i < lines.length; i++) {
-    if (!on && startRe.test(lines[i])) { on = true; continue; }
-    if (on && endRe.test(lines[i])) break;
-    if (!on) continue;
-    var L = lines[i];
-    if (L.charAt(0) !== '|') continue;
+    var L = lines[i].text;
     if (/^\|[\s:-]+\|/.test(L)) continue;                       /* the --- rule row */
     var cells = L.split('|').slice(1, -1).map(function (c) { return c.trim(); });
     if (cells.length < 2) continue;
@@ -256,15 +249,14 @@ function tableRows(startRe, endRe, dirCol) {
      * digit-only filter dropped, leaving their instrument and priority unchecked. */
     if (!/\d/.test(L) && !/NOT MODELLED/i.test(L) &&
         !/^\|\s*[a-z][a-z0-9_]*\s*\|/.test(L)) continue;
-    out.push({ label: cells[0], cells: cells, raw: L,
+    out.push({ label: cells[0], cells: cells, raw: L, file: lines[i].file, player: lines[i].player,
                dir: (cells[dirCol === undefined ? 1 : dirCol] || '').toLowerCase() });
   }
   return out;
 }
-var rows = tableRows(/^\|\s*Instrument \/ condition/, /^### Permissives/)
-   .concat(tableRows(/^\|\s*Name\s*\|\s*Value/, /^##\s/))
+var rows = tableRows('trips').concat(tableRows('permissives')).concat(tableRows('rod-stops'))
    /* §3.0 — Function | Instrument | Direction | Setpoint | Notes: the direction is cell 2. */
-   .concat(tableRows(/^\|\s*Function\s*\|\s*Instrument/, /^### HPI pump curve/, 2));
+   .concat(tableRows('esf', 2));
 
 console.log('\n' + BOLD + 'THE SETPOINT CHAPTER vs THE SHIPPED PLANT  (Manuals/09 vs pwr2_protection)' + RST);
 
@@ -282,7 +274,7 @@ function claimedNumber(row) {
   return null;
 }
 
-var unclaimed = [], wrong = [], unmarked = [], marked = [];
+var unclaimed = [], wrong = [], unmarked = [], marked = [], used = [];
 rows.forEach(function (row) {
   var hits = ROWS.filter(function (r) {
     if (!r.m.test(row.label)) return false;
@@ -290,6 +282,9 @@ rows.forEach(function (row) {
   });
   if (hits.length !== 1) { unclaimed.push(row.label + (hits.length > 1 ? '  (AMBIGUOUS)' : '')); return; }
   var spec = hits[0];
+  used.push(spec);
+  /* A row the plant acts on must be where the player can read it, not in a development document. */
+  if (!spec.absent && !row.player) { unclaimed.push(row.label + '  (in ' + row.file + ', which the player does not see)'); return; }
   var isMarked = /NOT MODELLED/i.test(row.raw);
   if (spec.absent) {
     if (!isMarked) unmarked.push(row.label + '  — ' + spec.what + ' does not exist on this plant');
@@ -313,6 +308,8 @@ rows.forEach(function (row) {
 
 /* COVERAGE FIRST — see the header. An unmapped row is the failure this design is exposed to, so
  * it is asserted before the values are. */
+/* ...AND THE REVERSE: an entry with no row is a row (or a whole table) lost in a move. */
+ROWS.forEach(function (r) { if (used.indexOf(r) === -1) unclaimed.push('NO ROW for ' + r.m + (r.dir ? ' ' + r.dir : '')); });
 ck('every parsed row is CLAIMED by exactly one entry — an unmapped row would go unchecked',
    unclaimed.length === 0,
    unclaimed.length ? unclaimed.join(' | ') : rows.length + ' rows, all claimed');
@@ -348,7 +345,7 @@ var alarms = (globalThis.RD.PWR_CONFIG.protection.alarms) || [];
 var byId = {};
 alarms.forEach(function (a) { byId[a.id] = a; });
 
-var arows = tableRows(/^##\s+4\.0 Alarm setpoints/, /^##\s+5\./);
+var arows = tableRows('alarms');
 ck('the annunciator tables parse', arows.length >= 25,
    arows.length + ' rows parsed against ' + alarms.length + ' shipped alarms');
 
@@ -362,6 +359,18 @@ function siFigure(cell) {
   return m ? parseFloat(m[1].replace('−', '-')) : null;
 }
 var aGhost = [], aWrong = [], aMeta = [];
+/* The annunciators the manual listed when its tables became movable. One that the plant still has and
+ * no table lists was lost in a move. An alarm added to the plant later is not forced in here. */
+var A_LISTED = ('reactor_trip high_flux high_tavg low_tavg cooldown_rate_high heatup_rate_high ' +
+  'pzr_pressure_high pzr_pressure_low pzr_pressure_lolo porv_open ltop_porv_lift sur_high ' +
+  'sr_high_flux hi_flux_shutdown subcooling_low subcooling_lost pzr_level_high pzr_level_low ' +
+  'pzr_level_dev_high tavg_dev_low tavg_dev_high pzr_level_cutoff pzr_level_lolo rod_limit ' +
+  'rod_max_travel otdt_approach opdt_approach sg_level_hihi sg_level_high sg_level_low ' +
+  'sg_level_lolo rcp_trip hpi_active sbo turbine_trip load_imbalance msiv_closed sg_press_high ' +
+  'cond_vac_low cond_vac_trip rcp_cavitation accum_aligned').split(' ');
+A_LISTED.forEach(function (id) {
+  if (byId[id] && !arows.some(function (r) { return r.cells[0] === id && r.player; })) aGhost.push(id + ' has no row in the player\'s manual');
+});
 arows.forEach(function (row) {
   var id = row.cells[0], a = byId[id];
   if (!a) { aGhost.push(id); return; }
@@ -431,9 +440,8 @@ catch (e) {
 /* ⚠ TWO tables in this chapter open with '| Parameter |' — §1.0's normal operating point is the
  * first of them, and picking it yielded an EMPTY column list, which made the coverage check
  * vacuous in exactly the direction it exists to assert. Require a backticked IC name. */
-var icHeader = md.split('\n').filter(function (l) {
-  return /^\| Parameter \|/.test(l) && /`[a-z0-9_]+`/.test(l);
-})[0] || '';
+var icLines = MT.table('initial-conditions').map(function (l) { return l.text; });
+var icHeader = icLines[0] || '';
 var icCols = (icHeader.match(/`[a-z0-9_]+`/g) || []).map(function (x) { return x.replace(/`/g, ''); });
 
 console.log('\n' + BOLD + 'THE INITIAL-CONDITION TABLE vs A BOOTED PLANT  (Manuals/09 §11.0)' + RST);
@@ -483,17 +491,13 @@ icCols.forEach(function (ic) {
  * `Primary pressure psi (MPa)` becomes `Primary pressure psi`, which matched nothing at all, so
  * that row was silently unchecked while the runner reported cells compared. */
 var icWrong = [], icChecked = 0;
-var icLines = md.split('\n');
-var icStart = icLines.indexOf(icHeader);
-var icEnd = icLines.findIndex(function (l, i) { return i > icStart && /^##\s/.test(l); });
-if (icEnd === -1) icEnd = icLines.length;
-icLines.slice(icStart, icEnd).forEach(function (line) {
-  if (line.charAt(0) !== '|') return;
+var icSeen = {};
+icLines.forEach(function (line) {
   var cells = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
   var label = (cells[0] || '').trim();
   var key = Object.keys(IC_ROWS).filter(function (k) { return label.indexOf(k) === 0; })[0];
   var spec = key ? IC_ROWS[key] : null;
-  if (spec) label = key;
+  if (spec) { label = key; icSeen[key] = true; }
   if (!spec || cells.length < icCols.length + 1) return;
   icCols.forEach(function (ic, k) {
     var T = booted[ic];
@@ -508,8 +512,10 @@ icLines.slice(icStart, icEnd).forEach(function (line) {
   });
 });
 
+var icLost = Object.keys(IC_ROWS).filter(function (k) { return !icSeen[k]; });
 ck('the table was actually read — rows matched against booted plants',
-   icChecked >= 20, icChecked + ' cells compared across ' + Object.keys(booted).length + ' booted ICs');
+   icChecked >= 20 && !icLost.length, icChecked + ' cells compared across ' + Object.keys(booted).length + ' booted ICs' +
+   (icLost.length ? '; NO ROW for ' + icLost.join(', ') : ''));
 ck('every figure matches what that initial condition actually settles at',
    icWrong.length === 0,
    icWrong.length ? icWrong.join('  |  ') : 'all ' + icChecked + ' cells agree with the booted plant');
@@ -527,12 +533,9 @@ ck('every figure matches what that initial condition actually settles at',
  * checked against, so none is `narrative` — an unclaimed row FAILS rather than going unchecked.
  * Two rows carry more than one figure per cell (the loop split, the control-bank percent/steps)
  * and are matched by label before the generic single-number lookup runs. */
-var s1Lines = md.split('\n');
-var s1Start = s1Lines.findIndex(function (l) { return /^## 1\.0 Normal operating point/.test(l); });
-var s1End = s1Lines.findIndex(function (l, i) { return i > s1Start && /^#{2,3}\s/.test(l); });
 var s1Rows = [];
-s1Lines.slice(s1Start, s1End === -1 ? s1Lines.length : s1End).forEach(function (line) {
-  if (line.charAt(0) !== '|') return;
+MT.table('normal-values').forEach(function (l) {
+  var line = l.text;
   if (/^\|[\s:-]+\|/.test(line)) return;                        /* the --- rule row */
   var cells = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
   if (cells.length < 2 || cells[0] === 'Parameter') return;      /* the header row */
@@ -603,6 +606,9 @@ s1Rows.forEach(function (row) {
     s1Wrong.push(row.label + ': manual ' + n3[0] + ', plant ' + want.toFixed(1));
 });
 
+['Thot / Tcold', 'Control bank position'].concat(S1_ROWS.map(function (r) { return r.p; })).forEach(function (p) {
+  if (!s1Rows.some(function (r) { return r.label.indexOf(p) === 0; })) s1Unclaimed.push('NO ROW for ' + p);
+});
 ck('every §1.0 row is claimed by a field or a named plant constant — an unmapped row would go ' +
    'unchecked',
    s1Unclaimed.length === 0,
@@ -636,7 +642,7 @@ ck('the rated steam flow used for the reconciliation was actually computed, not 
    RATED_STEAM_KGS > 100 && RATED_STEAM_KGS < 300,
    RATED_STEAM_KGS.toFixed(2) + ' kg/s');
 
-var advRow = md.split('\n').filter(function (l) {
+var advRow = MT.table('esf').map(function (l) { return l.text; }).filter(function (l) {
   return /^\|\s*\*\*Atmospheric dump \(ADV\)\*\*/.test(l);
 })[0] || '';
 var advM = advRow.match(/capacity\s*(?:~|≈)?\s*(\d+(?:\.\d+)?)\s*%\s*of rated steam flow/i);
