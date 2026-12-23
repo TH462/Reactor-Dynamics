@@ -1434,7 +1434,11 @@
         /* `flowFrac` 0 — there is no forced flow in a pressurizer, so Layer 2's film lands on
          * its FREE-convection floor and this introduces no new coefficient. The void the film
          * sees is the steam share OF THE PARTICIPATING AREA. */
-        Q_wall_kW = RD.core.stepWall(pz.wall, T_wallFluid, 0, fStm / fAct, dt) * fAct;
+        var Q_full = RD.core.stepWall(pz.wall, T_wallFluid, 0, fStm / fAct, dt);
+        Q_wall_kW = Q_full * fAct;
+        /* the inert share of the shell gives nothing up. `stepWall` charged the metal for the whole
+         * area while the fluid received `fAct` of it: MEASURED, 12.5 MJ gone in a 1 h cooldown. */
+        pz.wall.T[0] += (Q_full - Q_wall_kW) * dt / pz.wall.C;
         var dHw = Q_wall_kW * dt;
         var dHwS = fAct > 0 ? dHw * (fStm / fAct) : 0, dHwB = dHw - dHwS;
         if (pz.m_stm > 0) pz.h_stm += dHwS / pz.m_stm; else dHwB += dHwS;

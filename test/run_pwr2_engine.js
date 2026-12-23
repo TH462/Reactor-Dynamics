@@ -597,6 +597,12 @@ function runSuite(RD, rec, quiet, only) {
   ckT('...and auxiliary spray, counted once',
       axA.spray > 60000 && Math.abs(axA.resid) < 1000,
       'ledger ' + MJ(axA.resid) + ' against ' + MJ(axA.spray));
+  /* the shell's metal: only the part of it that touches steam or the bottom water exchanges heat, and
+   * it must be charged for that part alone. MEASURED on the auxiliary spray ride, metal cooling with
+   * the falling pressure: 0.03 kJ off now, 80 to 100 kJ when the whole area was charged. */
+  ckT('...and the shell gives up exactly what the water and steam receive: both spray ledgers close to 10 kJ',
+      Math.abs(axA.resid) < 10 && Math.abs(spA.resid) < 10,
+      'main ' + spA.resid.toFixed(2) + ' kJ, auxiliary ' + axA.resid.toFixed(2) + ' kJ');
   var engQ2 = EN.createEngine({});
   var tsQ0 = run(engQ2, 30);
   var cdQ0 = engQ2.cv.chargingDemand, chQ0 = tsQ0.charging_flow_actual;
