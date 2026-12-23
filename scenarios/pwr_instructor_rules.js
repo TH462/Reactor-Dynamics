@@ -10,14 +10,18 @@
   var HEATER_OFF = { say: 'Press OFF under HEATER.', done: [{ r: 'HEATER_ON', op: '<', v: 1 }], press: [{ action: 'set_heater', power_pct: 0 }], hl: ['HEATER OFF'] };
   function inserts(n, r, below) { return { say: 'Tap INSERT ' + n + ' times, then wait a plant-minute. Repeat until ' + r[1] + ' reads below ' + below + ' °F.', done: [{ r: r[0], op: '<', v: below }],
     press: [{ action: 'rod_nudge', group_id: 'control', steps: -n, speed: 'normal' }], every_s: 60, hl: ['CONTROL INSERT'] }; }
-  function stood(v) { return { op: 'stood', v: v }; }
   /* the text that takes over when the advice was followed and the gauge did not answer */
-  function disagree(any, g, other, stop) { return { any: any, say: W(g + ' does not answer.'), why: W('You did what was asked and the reading did not move. The gauge and the plant disagree.'),
+  function disagree(any, g, other, stop, hold_s) { return { any: any, hold_s: hold_s || 120, say: W(g + ' does not answer.'), why: W('You did what was asked and the reading did not move. The gauge and the plant disagree.'),
     next: stop + ' Compare ' + g + ' with ' + other + ' before you act on it again.' }; }
-  function tempGauge(id, leg, steps) { return { id: id, leg: leg, steps: steps, hold_s: 60, priority: 77, pause: false, quiet_s: 1800, notes: [],
-    when: [{ r: 'LOOP_DIFF', op: '>', v: 7 }], clear: [{ r: 'LOOP_DIFF', op: '<', v: 4 }], clear_hold_s: 60,
-    say: W('AVG COOLANT TEMPERATURE does not agree with T-HOT and T-COLD.'), why: W('It should read halfway between them. One of the gauges is wrong, and \u0394REF follows AVG COOLANT TEMPERATURE.'),
-    next: [{ say: 'Do not move the rods by AVG COOLANT TEMPERATURE or \u0394REF. Go by the middle of T-HOT and T-COLD on the diagram.', done: [] }] }; }
+  /* three temperature gauges and SG PRESS: when AVG COOLANT TEMPERATURE is not halfway between T-HOT and T-COLD, SG PRESS says which side is wrong */
+  function tempGauge(leg, id, steps, target) { return { id: leg + '.average_gauge_wrong', leg: id, steps: steps, hold_s: 60, priority: 77, pause: false, quiet_s: 1800, notes: [],
+    when: [{ r: 'LOOP_DIFF', op: '>', v: 7 }, { r: 'AVG_WORSE', op: '>', v: 2 }], clear: [{ r: 'LOOP_DIFF', op: '<', v: 4 }], clear_hold_s: 60,
+    say: W('The AVG COOLANT TEMPERATURE gauge reads wrong.'), why: W('It should read halfway between T-HOT and T-COLD, and SG PRESS agrees with those two. ' + target[0]),
+    next: [{ say: target[1], done: [] }] }; }
+  function loopGauge(leg, id, steps) { return { id: leg + '.loop_gauge_wrong', leg: id, steps: steps, hold_s: 60, priority: 20, pause: false, quiet_s: 1800, notes: [],
+    when: [{ r: 'LOOP_DIFF', op: '>', v: 7 }, { r: 'AVG_WORSE', op: '<', v: -2 }], clear: [{ r: 'LOOP_DIFF', op: '<', v: 4 }], clear_hold_s: 60,
+    say: W('The T-HOT gauge or the T-COLD gauge reads wrong.'), why: W('AVG COOLANT TEMPERATURE should read halfway between them. It does not, but it agrees with SG PRESS.'),
+    next: [{ say: 'Go by AVG COOLANT TEMPERATURE, as the step says. Do not use T-HOT or T-COLD.', done: [] }] }; }
   RD.INSTRUCTOR_RULES = [
     /* ---- Startup Part 1: Mode 5 to Mode 3 ---- */
     { id: 'heatup.scram_latched', leg: 'pwr_heatup', steps: [2, 14], hold_s: 5, priority: 80, pause: true, after_trip: true, quiet_s: null, notes: ['heatup-2a'],
@@ -45,7 +49,7 @@
              { say: 'Type 100 under SPRAY, press Enter, then press MANUAL. Wait for PRIMARY PRESSURE to read below 1600 psi.', done: [{ r: 'PRESSURE', op: '<', v: 1600 }], press: [{ action: 'set_spray', open: true, pct: 100 }], hl: ['SPRAY MANUAL'] },
              { say: 'Open the accumulator valve now.', done: [{ r: 'ACC_OPEN', op: '>', v: 0 }], press: [{ action: 'open_accumulator_valve' }], hl: ['ACCUMULATOR VALVE'] },
              { say: 'Press AUTO under HEATER and AUTO under SPRAY.', done: [{ r: 'HEATER_AUTO', op: '>', v: 0 }, { r: 'SPRAY_AUTO', op: '>', v: 0 }], press: [{ action: 'set_heater', auto: true }, { action: 'set_spray', auto: true }], hl: ['HEATER AUTO', 'SPRAY AUTO'] }],
-      doubt: disagree([[stood(900), { r: 'SPRAY', op: '>', v: 50 }, { r: 'PRESSURE', op: 'stuck', v: 30 }]], 'PRIMARY PRESSURE', 'SUBCOOLING MARGIN', 'Press AUTO under SPRAY.') },
+      doubt: disagree([[{ r: 'SPRAY', op: '>', v: 50, did: 1 }, { r: 'PRESSURE', op: 'stuck', v: 30 }]], 'PRIMARY PRESSURE', 'SUBCOOLING MARGIN', 'Press AUTO under SPRAY.', 600) },
     { id: 'heatup.tanks_shut_again', leg: 'pwr_heatup', steps: [11, 14], hold_s: 20, priority: 65, pause: true, quiet_until_step: 14, notes: ['heatup-14j'],
       when: [{ r: 'ACC_OPEN', op: '<', v: 1 }, { r: 'PRESSURE', op: '>', v: 1100 }], clear: [{ r: 'ACC_OPEN', op: '>', v: 0 }],
       say: W('ACCUMULATORS reads ISOLATED. The valve was shut again after step 9.'), why: W('The tanks must be connected in Hot Standby, and above 1615 psi the valve has no power to open.'),
@@ -78,13 +82,13 @@
       when: [{ r: 'INTER_RANGE', op: '<', v: 0.99e-8 }, { r: 'STARTUP_RATE', op: '<', v: 0.02 }], clear: [{ r: 'INTER_RANGE', op: '>', v: 1.0e-8 }],
       say: W('INTER RANGE has stopped short of 1.0e-8 A.'), why: W('STARTUP RATE is back near zero, so the reading will not climb any further by itself.'),
       next: [{ say: 'Tap WITHDRAW 3 times, wait a plant-minute, and repeat while STARTUP RATE reads below +0.05. Stop when INTER RANGE reads 1.0e-8 A.', done: [{ r: 'INTER_RANGE', op: '>', v: 1.0e-8 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: 3, speed: 'slow' }], every_s: 60, again: [{ r: 'STARTUP_RATE', op: '<', v: 0.05 }], hl: ['CONTROL WITHDRAW'] }],
-      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: 12 }, { r: 'INTER_RANGE', op: 'stuck', pct: 2 }]], 'INTER RANGE', 'STARTUP RATE', 'Stop tapping WITHDRAW.') },
+      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: 12, did: 1 }, { r: 'INTER_RANGE', op: 'stuck', pct: 2 }]], 'INTER RANGE', 'STARTUP RATE', 'Stop tapping WITHDRAW.') },
     { id: 'startup.feed_too_late', leg: 'pwr_startup', steps: [12, 13], hold_s: 10, priority: 70, pause: true, quiet_s: null, notes: ['startup-12c', 'startup-13c'],
       when: [{ r: 'SG_LEVEL', op: '<', v: 30 }, { r: 'SG_LEVEL', op: '>', v: 5 }], clear: [{ r: 'SG_LEVEL', op: '>', v: 34 }], clear_hold_s: 30,
       say: W('STEAM GENERATOR LEVEL is falling.'), why: W('Auxiliary feed cannot replace the steam the reactor now makes. At 17 % the reactor trips.'),
       next: [{ say: 'Type 100 in the gpm box beside RESTORE on the SG FEED card and press Enter. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until REACTOR POWER reads under 5 %.', done: [{ r: 'POWER', op: '<', v: 4.9 }], press: [{ action: 'set_feed_pump_speed', pct: 10 }, { action: 'rod_nudge', group_id: 'control', steps: -5, speed: 'normal' }], every_s: 60, hl: ['SG FEED', 'CONTROL INSERT'] },
              { say: 'Type 100 in the gpm box beside RESTORE on the SG FEED card and press Enter. Wait for the level to pass 34 %.', done: [], press: [{ action: 'set_feed_pump_speed', pct: 10 }], hl: ['SG FEED'] }],
-      doubt: disagree([[stood(1500), { r: 'SG_LEVEL', op: 'stuck', v: 1 }]], 'STEAM GENERATOR LEVEL', 'the flow on the SG FEED card', 'Leave the feed as it is.') },
+      doubt: disagree([[{ r: 'FEED_ASKED', op: '>', v: 9, did: 1 }, { r: 'SG_LEVEL', op: 'stuck', v: 1 }]], 'STEAM GENERATOR LEVEL', 'the flow on the SG FEED card', 'Leave the feed as it is.', 600) },
     { id: 'startup.feed_not_enough', leg: 'pwr_startup', steps: [13, 13], row_unmet: [0], hold_s: 5, priority: 50, pause: false, quiet_s: 600, notes: ['startup-13a'],
       when: [{ r: 'SG_LEVEL', op: '<', v: 59 }, { r: 'SG_LEVEL', op: 'flat', v: 0.6, in_s: 180 }], clear: [{ r: 'SG_LEVEL', op: '>', v: 59.5 }],
       say: W('STEAM GENERATOR LEVEL has stopped rising.'), why: W('The reactor boils water away as fast as the feed brings it in.'),
@@ -93,7 +97,7 @@
       when: [{ r: 'POWER', op: '>', v: 5.2 }], clear: [{ r: 'POWER', op: '<', v: 4.9 }], clear_hold_s: 30,
       say: W('REACTOR POWER is above 5 % before the feed is ready.'), why: W('More power boils more water, so the steam generator cannot fill.'),
       next: [{ say: 'Type 100 in the gpm box beside RESTORE on the SG FEED card and press Enter. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until REACTOR POWER reads under 5 %.', done: [{ r: 'POWER', op: '<', v: 4.9 }], press: [{ action: 'set_feed_pump_speed', pct: 10 }, { action: 'rod_nudge', group_id: 'control', steps: -5, speed: 'normal' }], every_s: 60, hl: ['SG FEED', 'CONTROL INSERT'] }],
-      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -20 }, { r: 'POWER', op: 'stuck', v: 0.3 }]], 'REACTOR POWER', 'INTER RANGE', 'Stop tapping INSERT.') },
+      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -20, did: 1 }, { r: 'POWER', op: 'stuck', v: 0.3 }]], 'REACTOR POWER', 'INTER RANGE', 'Stop tapping INSERT.') },
     { id: 'startup.block_did_not_hold', leg: 'pwr_startup', steps: [16, 16], hold_s: 120, priority: 50, pause: false, quiet_s: 600, notes: ['startup-16b'],
       when: [{ r: 'POWER', op: '>', v: 8.5 }, { r: 'IR_BLOCKED', op: '<', v: 1 }], clear: [{ r: 'IR_BLOCKED', op: '>', v: 0 }],
       say: W('IR HIGH FLUX is not blocked.'), why: W('BLOCK does nothing below 8 % power. Power is high enough now.'),
@@ -107,8 +111,9 @@
              { say: 'Type 10 in LOAD on the turbine card and press Enter. Wait for OUTPUT to read 8 MW.', done: [{ r: 'OUTPUT', op: '>', v: 7.5 }], press: [{ action: 'set_load_target', mwe: 10 }], hl: ['LOAD'] },
              /* under 8 % power both blocks release by themselves; without this the reactor trips on IR HIGH FLUX later in the climb (measured 2026-12-23) */
              { say: 'When REACTOR POWER reads 8.5 %, press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row and BLOCK on the PR HIGH (LOW SETPT) row. If a row does not read BLOCKED, wait a plant-minute and repeat.', done: [], press: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }], every_s: 60, again: [{ r: 'POWER', op: '>', v: 8.4 }], hl: ['TRIP BLOCKS'] }],
-      doubt: { any: [[stood(90), { r: 'TURBINE_TRIP', op: '>', v: 0 }]], say: W('The turbine is still tripped.'), why: W('LATCH does nothing while the cause of the trip is still there.'),
-        next: 'Read the cause on the TURBINE-GENERATOR card and clear it. LATCH works after that.' } },
+      /* only a LATCH press that was refused says that the cause is still there; how long the message has stood says nothing (critic round 2, H1) */
+      doubt: { hold_s: 5, any: [[{ op: 'refused', action: 'latch_turbine', did: 1 }, { r: 'TURBINE_TRIP', op: '>', v: 0 }]], say: W('LATCH was refused.'), why: W('What tripped the turbine is still there.'),
+        next: 'Press LATCH again and read the message under the board. It names the cause. Clear the cause, then press LATCH.' } },
     { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [1, 9], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-4a'],
       when: [{ r: 'LOAD_RATE', op: '>', v: 5.01 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }],
       say: W('RATE is above 5 MW/min.'), why: W('A faster rate cools the water quicker than the rods can make up for, and the pressurizer can empty.'),
@@ -121,8 +126,10 @@
       when: [{ r: 'TAVG', op: '>', v: 588.5 }, { r: 'LOOP_AVG', op: '>', v: 583 }], clear: [{ r: 'TAVG', op: '<', v: 585 }], clear_hold_s: 30,
       say: W('AVG COOLANT TEMPERATURE is almost 590 °F.'), why: W('The plant trips on high temperature before it trips on high power.'),
       next: [inserts(8, ['TAVG', 'AVG COOLANT TEMPERATURE'], 585)],
-      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -24 }, { r: 'TAVG', op: 'stuck', v: 1.5 }]], 'AVG COOLANT TEMPERATURE', 'T-HOT and T-COLD', 'Stop tapping INSERT.') },
-    tempGauge('raise.temperature_disagrees', 'pwr_raise_power', [1, 9]),
+      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -24, did: 1 }, { r: 'TAVG', op: 'stuck', v: 1.5 }]], 'AVG COOLANT TEMPERATURE', 'T-HOT and T-COLD', 'Stop tapping INSERT.') },
+    tempGauge('raise', 'pwr_raise_power', [1, 9], ['\u0394REF follows AVG COOLANT TEMPERATURE, so it is wrong too.',
+      'Go by the middle of T-HOT and T-COLD on the diagram instead. It should read 547 °F, plus 1 °F for every 3 MW of LOAD. At 50 MW that is 564 °F.']),
+    loopGauge('raise', 'pwr_raise_power', [1, 9]),
 
     /* ---- Shutdown Part 1: lower power ---- */
     { id: 'lower.rate_too_fast', leg: 'pwr_lower_power', steps: [1, 5], hold_s: 5, priority: 80, pause: false, quiet_s: null, notes: ['lower-2a', 'lower-2g'],
@@ -139,8 +146,8 @@
       say: W('The STEAM DUMP card reads ARMED.'), why: W('If the water gets hot now, the dump opens and holds REACTOR POWER up.'),
       next: [{ say: 'Wait for the STEAM DUMP valve to read 0 %.', done: [{ r: 'DUMP', op: '<', v: 0.5 }] },
              { say: 'When AUTO on the STEAM DUMP card turns yellow, press AUTO. If the card still reads ARMED a plant-minute later, repeat.', done: [{ r: 'DUMP_ARMED', op: '<', v: 1 }], press: [{ action: 'set_steam_dump', mode: 'auto' }], every_s: 60, hl: ['STEAM DUMP AUTO'] }],
-      doubt: { any: [[stood(2400)]], say: W('The STEAM DUMP card still reads ARMED.'), why: W('AUTO resets it only while AUTO is yellow and the valve reads 0 %.'),
-        next: 'Check that the STEAM DUMP valve reads 0 %. If it does not, the water is still too hot: bring AVG COOLANT TEMPERATURE down first.' } },
+      doubt: { hold_s: 900, any: [[{ r: 'DUMP', op: '>', v: 0.5 }]], say: W('The STEAM DUMP card still reads ARMED.'), why: W('AUTO resets it only while AUTO is yellow and the valve reads 0 %.'),
+        next: 'The valve is still open because the water is too hot. Bring AVG COOLANT TEMPERATURE down first.' } },
     { id: 'lower.load_too_low', leg: 'pwr_lower_power', steps: [2, 2], hold_s: 5, priority: 70, pause: true, quiet_s: null, notes: ['lower-2b'],
       when: [{ r: 'LOAD_TYPED', op: '<', v: 73 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 73 }],
       say: W('LOAD is set below 75 MW.'), why: W('This step stops at 75 MW. A bigger drop in one go heats the water more than the rods can follow.'),
@@ -153,13 +160,15 @@
       when: [{ r: 'SG_PRESS', op: '>', v: 1035 }, { r: 'TAVG', op: '>', v: 551 }], clear: [{ r: 'SG_PRESS', op: '<', v: 1015 }], clear_hold_s: 30,
       say: W('SG PRESS is above 1035 psi.'), why: W('The water is too hot for this load. The steam generator pressure alarm lights if it gets hotter.'),
       next: [{ say: 'Tap INSERT 5 times, then wait a plant-minute. Repeat until SG PRESS reads below 1015 psi.', done: [{ r: 'SG_PRESS', op: '<', v: 1015 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: -5, speed: 'normal' }], every_s: 60, hl: ['CONTROL INSERT'] }],
-      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -15 }, { r: 'SG_PRESS', op: 'stuck', v: 4 }], [{ r: 'SG_PRESS', op: '>', v: 1030 }, { r: 'TAVG', op: '<', v: 551 }]], 'SG PRESS', 'AVG COOLANT TEMPERATURE', 'Stop tapping INSERT.') },
-    { id: 'lower.still_cooling', leg: 'pwr_lower_power', steps: [5, 5], row_met: [0, 1], hold_s: 120, priority: 50, pause: false, quiet_s: 600, notes: ['lower-5d'],
-      when: [{ r: 'RATE_F_HR', op: '<', v: -48 }], clear: [{ r: 'RATE_F_HR', op: '>', v: -28 }, { r: 'TAVG', op: '>', v: 553 }], clear_hold_s: 300,
+      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -15, did: 1 }, { r: 'SG_PRESS', op: 'stuck', v: 4 }], [{ r: 'SG_PRESS', op: '>', v: 1030 }, { r: 'TAVG', op: '<', v: 551 }]], 'SG PRESS', 'AVG COOLANT TEMPERATURE', 'Stop tapping INSERT.') },
+    { id: 'lower.still_cooling', leg: 'pwr_lower_power', steps: [5, 5], row_met: [0, 1], hold_s: 60, priority: 50, pause: false, quiet_s: 600, notes: ['lower-5d'],
+      when: [{ r: 'RATE_F_HR', op: '<', v: -48 }, { r: 'TAVG_SG', op: 'rose', v: -1.2, in_s: 120 }], clear: [{ r: 'RATE_F_HR', op: '>', v: -28 }, { r: 'TAVG', op: '>', v: 553 }], clear_hold_s: 300,
       say: W('COOLDOWN RATE is below −30 °F/hr and the load is steady.'), why: W('The last inserts left REACTOR POWER below what 15 MW needs, so the water keeps cooling.'),
       next: [{ say: 'Tap WITHDRAW 5 times in one go, then wait a plant-minute. Repeat while COOLDOWN RATE reads below +30 °F/hr. Stop when AVG COOLANT TEMPERATURE reads 555 °F.', done: [], press: [{ action: 'rod_nudge', group_id: 'control', steps: 5, speed: 'normal' }], every_s: 60, again: [{ r: 'RATE_F_HR', op: '<', v: 30 }, { r: 'TAVG', op: '<', v: 555 }], hl: ['CONTROL WITHDRAW'] }],
-      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: 20 }, { r: 'RATE_F_HR', op: 'stuck', v: 5 }], [{ r: 'RATE_F_HR', op: '<', v: -28 }, { r: 'TAVG', op: 'moved', v: 6 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Stop tapping WITHDRAW.') },
-    tempGauge('lower.temperature_disagrees', 'pwr_lower_power', [1, 5]),
+      doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: 20, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 5 }], [{ r: 'RATE_F_HR', op: '<', v: -28 }, { r: 'TAVG', op: 'rose', v: 1.5, in_s: 240 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Stop tapping WITHDRAW.') },
+    tempGauge('lower', 'pwr_lower_power', [1, 5], ['COOLDOWN RATE follows AVG COOLANT TEMPERATURE, so it is wrong too.',
+      'Go by the middle of T-HOT and T-COLD on the diagram instead. Use it wherever the step asks for AVG COOLANT TEMPERATURE.']),
+    loopGauge('lower', 'pwr_lower_power', [1, 5]),
 
     /* ---- Shutdown Part 3: cool down to Mode 5 ---- */
     { id: 'cooldown.cooling_before_boron', leg: 'pwr_cooldown', steps: [1, 1], after_trip: true, hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['cooldown-1'],
@@ -195,18 +204,18 @@
       say: W('SUBCOOLING MARGIN is below 40 °F and the spray is still on.'), why: W('Water starts to boil at the top of the reactor vessel, and PRESSURIZER LEVEL jumps.'),
       next: [{ say: 'Press OFF under SPRAY.', done: [{ r: 'SPRAY', op: '<', v: 1 }], press: [{ action: 'set_spray', open: false }], hl: ['SPRAY OFF'] },
              { say: 'Leave SPRAY off until SUBCOOLING MARGIN reads above 42 °F.', done: [] }],
-      doubt: disagree([[stood(1800), { r: 'SPRAY', op: '<', v: 1 }, { r: 'SUBCOOLING', op: 'stuck', v: 1 }]], 'SUBCOOLING MARGIN', 'PRIMARY PRESSURE and AVG COOLANT TEMPERATURE', 'Leave SPRAY off.') },
+      doubt: disagree([[{ r: 'SPRAY', op: '<', v: 1, did: 1 }, { r: 'SUBCOOLING', op: 'stuck', v: 1 }]], 'SUBCOOLING MARGIN', 'PRIMARY PRESSURE and AVG COOLANT TEMPERATURE', 'Leave SPRAY off.', 1200) },
     { id: 'cooldown.too_fast', leg: 'pwr_cooldown', steps: [9, 13], after_trip: true, hold_s: 60, priority: 60, pause: false, quiet_s: 600, notes: ['cooldown-11', 'cooldown-11d'],
       when: [{ r: 'RATE_F_HR', op: '<', v: -98 }, { r: 'RHR_ALIGN', op: '>', v: 0 }], clear: [{ r: 'RATE_F_HR', op: '>', v: -92 }], clear_hold_s: 60,
       say: W('The plant is cooling faster than 98 °F per hour.'), why: W('The limit is 100 °F per hour. Faster cooling strains the thick steel of the reactor vessel.'),
       next: [{ steps: [9, 10], say: 'Type 7 into HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 9.5 }], press: [{ action: 'set_rhr_hx', pct: 7 }], hl: ['HX SPLIT'] },
              { steps: [11, 13], say: 'Type 11 into HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 16.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['HX SPLIT'] },
              { say: 'Wait 10 plant-minutes. If COOLDOWN RATE still reads faster than −92 °F per hour, lower HX SPLIT by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '>', v: -92 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -92 }], hl: ['HX SPLIT'] }],
-      doubt: disagree([[stood(2400), { r: 'HX_SPLIT', op: 'moved', v: -3 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.') },
+      doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: -3, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.', 1200) },
     { id: 'cooldown.too_slow', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, row_met: [2], hold_s: 900, priority: 30, pause: false, quiet_s: 1200, notes: ['cooldown-11d'],
       when: [{ r: 'RATE_F_HR', op: '>', v: -40 }, { r: 'TAVG', op: '>', v: 200 }], clear: [{ r: 'RATE_F_HR', op: '<', v: -48 }],
       say: W('The plant is cooling slower than 40 °F per hour.'), why: W('RHR is not taking much more heat than the reactor still makes.'),
       next: [{ say: 'Raise HX SPLIT by 5. Wait 10 plant-minutes, and repeat until COOLDOWN RATE reads faster than −50 °F per hour.', done: [{ r: 'RATE_F_HR', op: '<', v: -48 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 5 } }], every_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -48 }], hl: ['HX SPLIT'] }],
-      doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 15 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.') }
+      doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 15, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.', 600) }
   ];
 })();

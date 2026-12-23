@@ -26,16 +26,19 @@
  *                                     every_s: the sentence asks for repeats this far apart, and only while `again` holds; wait_s: it asks for a wait first.
  *                                     {step} in a sentence, and step: '{step}' in a command: the step in which the condition was first seen.
  *                                     `press` is what the sentence means in commands. The evaluator never sends it; the gate follows it.
- *   doubt { any [[pred...]...], say, why, next }   when one of these lists holds for 120 s while the message stands, the gauge and the plant disagree (or the
- *                                     cause is elsewhere): the first advice stops for good, this text takes its place, the step is no longer paused,
- *                                     and any other rule outranks it.
+ *   doubt { any [[pred...]...], hold_s, say, why, next }   when one of these lists holds for `hold_s` (120) while the message stands, the advice was followed and
+ *                                     did not work: the first advice stops, this text takes its place, the step is no longer paused, and any other rule
+ *                                     outranks it. Time alone is no reason: every list names what the PLAYER did (`did: 1`) or what the board shows now.
+ *                                     The doubt goes when no list holds any longer; a `did` test counts for raising it only, since the doubt itself may
+ *                                     ask the player to undo what they did.
  *   notes [id...]                     the walkthrough notes it is meant to replace
  * A PRED is { r: reading, op: '<' | '<=' | '>' | '>=', v } or { r, op: 'flat', v, in_s }: moved less than v over the last in_s seconds (the mean
  * of the first third against the mean of the last third, so gauge noise does not hide it);
  *   { r, op: 'fell', v }      v or more below the first value read in this walkthrough (a plant that STARTED there is not a mistake);
  *   { r, op: 'moved', v }     since the message appeared, moved by v or more, in the direction of v's sign;
  *   { r, op: 'stuck', v | pct }   since the message appeared, moved less than v (or pct percent) either way;
- *   { op: 'stood', v }        the message has stood for v plant-seconds. */
+ *   { r, op: 'rose', v, in_s }    moved by v or more over the last in_s seconds, in the direction of v's sign (means of thirds, as 'flat');
+ *   { op: 'refused', action } the simulator refused this command since the message appeared. The caller fills ctx.refused { action: plant time of the last refusal }. */
 (function () {
   'use strict';
   var RD = globalThis.RD = globalThis.RD || {};
@@ -45,6 +48,7 @@
   function B(id) { return function (s) { return num(((s.rps_state || {}).trip_blocks || {})[id]); }; }
   function rod(id) { return function (s) { var g = ((s.control_state || {}).rod_groups || []).filter(function (x) { return x && x['function'] === id; })[0]; return g ? num(g.steps) : null; }; }
   var PSI = 145.0377;
+  function boils(mpa) { return (1810.94 / (8.14019 - Math.log(mpa * 7500.617) / Math.LN10) - 244.485) * 1.8 + 32; }   // degF, Antoine's equation for water, 99 to 374 degC
   var READ = {
     TAVG: I('tavg', 1.8, 32), DREF: I('tavg_tref_dev', 1.8), PRESSURE: I('primary_pressure', PSI), SUBCOOLING: I('subcooling_margin', 1.8),
     PZR_LEVEL: I('pzr_level'), SG_LEVEL: I('sg_level'), SG_PRESS: I('steam_pressure', PSI), POWER: I('power_range'), OUTPUT: I('mwe_output'),
@@ -53,13 +57,18 @@
     TANKS_EMPTYING: I('accumulators_discharging'), ACC_OPEN: I('accum_valve_open'), TURBINE_TRIP: I('turbine_tripped'), SCRAMMED: I('rps_scrammed'),
     RHR_ALIGN: I('rhr_valve_open'), GOVERNOR: I('governor_valve'),
     HEATER_AUTO: C('heater_auto'), HEATER_ON: function (s) { var a = C('heater_auto')(s), d = C('heater_demand_pct')(s); return a == null ? null : a > 0 || d > 0 ? 1 : 0; },   // OFF is dark
-    SPRAY_AUTO: C('spray_auto'),
+    SPRAY_AUTO: C('spray_auto'), FEED_ASKED: C('feed_asked_pct'),
     LETDOWN_SHUT: function (s) { var o = C('letdown_open')(s), i = C('letdown_isolated')(s); return o == null ? null : o < 1 || i > 0 ? 1 : 0; },
     /* second readings, for a rule that must not trust one gauge: T-HOT and T-COLD on the diagram, and how far the water is from boiling by
-     * AVG COOLANT TEMPERATURE and PRIMARY PRESSURE (Antoine's equation for water, 99 to 374 degC) instead of by the SUBCOOLING MARGIN gauge */
+     * AVG COOLANT TEMPERATURE and PRIMARY PRESSURE instead of by the SUBCOOLING MARGIN gauge */
     LOOP_AVG: function (s) { var h = I('thot', 1.8, 32)(s), c = I('tcold', 1.8, 32)(s); return h == null || c == null ? null : (h + c) / 2; },
+    /* AVG COOLANT TEMPERATURE as SG PRESS and REACTOR POWER give it: the boiling point at SG PRESS plus what it takes to push the heat across. The two
+     * numbers are a fit to this plant: raise and lower power, seeds 42 and 7, 1428 readings, worst error -3.7 / +3.3 degF (2026-12-23). */
+    TAVG_SG: function (s) { var p = I('steam_pressure')(s), w = I('power_range')(s); return p == null || w == null || p < 0.1 ? null : boils(p) + 2.58 + 0.562 * w; },
+    /* above 0: AVG COOLANT TEMPERATURE is further from that than the middle of T-HOT and T-COLD is, so it is the one that is wrong */
+    AVG_WORSE: function (s) { var a = I('tavg', 1.8, 32)(s), b = READ.LOOP_AVG(s), c = READ.TAVG_SG(s); return a == null || b == null || c == null ? null : Math.abs(a - c) - Math.abs(b - c); },
     LOOP_DIFF: function (s) { var a = I('tavg', 1.8, 32)(s), b = READ.LOOP_AVG(s); return a == null || b == null ? null : Math.abs(a - b); },
-    MARGIN_2: function (s) { var p = I('primary_pressure')(s), a = I('tavg', 1.8, 32)(s); return p == null || a == null || p < 0.1 ? null : (1810.94 / (8.14019 - Math.log(p * 7500.617) / Math.LN10) - 244.485) * 1.8 + 32 - a; },
+    MARGIN_2: function (s) { var p = I('primary_pressure')(s), a = I('tavg', 1.8, 32)(s); return p == null || a == null || p < 0.1 ? null : boils(p) - a; },
     FEED_AUTO: C('feed_coupled'), LOAD: C('load_target_mwe'), LOAD_TYPED: C('load_cmd_mwe'), LOAD_RATE: C('load_rate_mwe_min'), DUMP_ARMED: C('steam_dump_c7'),
     DUMP_AUTO: C('steam_dump_auto'), DUMP_SETPOINT: C('steam_dump_setpoint', PSI), HX_SPLIT: C('rhr_hx_fraction', 100), PZR_SETPOINT: C('pressure_setpoint', PSI),
     ROD_POSITION: rod('control'), SHUTDOWN_ROD: rod('shutdown'),
@@ -68,16 +77,18 @@
   };
   function read(s, r) { return READ[r] ? READ[r](s) : null; }
   function holds(s, p, hist, t, q) {
-    if (p.op === 'stood') return !!q && q.at != null && t - q.at >= p.v;
+    if (p.op === 'refused') { var rt = (((hist || {}).refused) || {})[p.action]; return !!q && rt != null && rt >= q.from && rt <= t; }
     var v = read(s, p.r);
     if (v == null) return false;
     if (p.op === 'fell') { var f = ((hist || {}).first || {})[p.r]; return f != null && f - v >= p.v; }
     if (p.op === 'moved' || p.op === 'stuck') { var b0 = ((q || {}).base || {})[p.r]; return b0 != null && (p.op === 'stuck' ? Math.abs(v - b0) < (p.pct ? Math.abs(b0) * p.pct / 100 : p.v) : p.v < 0 ? v - b0 <= p.v : v - b0 >= p.v); }
-    if (p.op === 'flat') {
+    if (p.op === 'flat' || p.op === 'rose') {
       var h = (hist || {})[p.r] || [], a = [0, 0], b = [0, 0];
       if (!h.length || t - h[0][0] < p.in_s) return false;
       h.forEach(function (q) { if (t - q[0] >= p.in_s * 2 / 3) { a[0] += q[1]; a[1]++; } else if (t - q[0] <= p.in_s / 3) { b[0] += q[1]; b[1]++; } });
-      return a[1] > 0 && b[1] > 0 && Math.abs(b[0] / b[1] - a[0] / a[1]) < p.v;
+      if (!a[1] || !b[1]) return false;
+      var d = b[0] / b[1] - a[0] / a[1];
+      return p.op === 'flat' ? Math.abs(d) < p.v : p.v < 0 ? d <= p.v : d >= p.v;
     }
     return p.op === '<' ? v < p.v : p.op === '<=' ? v <= p.v : p.op === '>' ? v > p.v : p.op === '>=' ? v >= p.v : false;
   }
@@ -90,7 +101,7 @@
     return r.leg === ctx.leg && ctx.step >= r.steps[0] && ctx.step <= r.steps[1] &&
       (met || []).every(function (i) { return !!rows[i]; }) && !((r.row_unmet_at ? r.row_unmet_at[ctx.step] : r.row_unmet) || []).some(function (i) { return !!rows[i]; });
   }
-  /* ctx: { leg, step (1-based), rows [checked off?], t (plant seconds) } */
+  /* ctx: { leg, step (1-based), rows [checked off?], t (plant seconds), refused { action: time } } */
   function step(rules, prev, s, ctx) {
     var t = ctx.t, st = prev ? JSON.parse(JSON.stringify(prev)) : fresh(), best = null;
     if (st.leg !== ctx.leg) st = fresh();
@@ -100,29 +111,32 @@
     if (tripped) rules.forEach(function (r) { if (!r.after_trip) { delete st.rules[r.id]; delete st.hist[r.id]; } });   // after a trip the walkthrough's own card speaks
     rules = rules.filter(function (r) { return r.leg === ctx.leg && (!tripped || r.after_trip); });
     rules.forEach(function (r) { r.when.forEach(function (p) { if (p.op !== 'fell' || st.first[p.r] != null) return; var v = read(s, p.r); if (v != null) st.first[p.r] = v; }); });
-    rules.forEach(function (r) { r.when.forEach(function (p) {   // the trail a 'flat' test reads: it starts when the rule starts to listen
-      if (p.op !== 'flat') return;
+    rules.forEach(function (r) { r.when.concat.apply(r.when, (r.doubt || { any: [] }).any).forEach(function (p) {   // the trail a 'flat' or 'rose' test reads: it starts when the rule starts to listen
+      if (p.op !== 'flat' && p.op !== 'rose') return;
       var h = st.hist[r.id] = st.hist[r.id] || {}, v = read(s, p.r);
       if (!listens(r, ctx) || v == null) { delete st.hist[r.id]; return; }
       h = h[p.r] = h[p.r] || [];
       if (!h.length || t - h[h.length - 1][0] >= 5) h.push([t, v]);
       while (h.length > 2 && t - h[1][0] > p.in_s) h.shift(); }); });
     rules.forEach(function (r) {
-      var q = st.rules[r.id] || off(null), hist = Object.assign({ first: st.first }, st.hist[r.id]);
+      var q = st.rules[r.id] || off(null), hist = Object.assign({ first: st.first, refused: ctx.refused }, st.hist[r.id]);
       if (q.quiet && (q.quiet.till_step != null ? ctx.step >= q.quiet.till_step : q.quiet.step != null ? q.quiet.step !== ctx.step : t >= q.quiet.until)) q.quiet = null;
       if (!listens(r, ctx)) q = off(q.quiet);
       else if (!q.on) {
         var bad = all(s, r.when, hist, t) && !(r.unless && all(s, r.unless, null, t));
         if (bad && q.since == null) q.step0 = ctx.step;
         q.since = bad ? (q.since == null ? t : q.since) : null;
-        if (bad && t - q.since >= r.hold_s) { q.on = true; q.at = t; q.ok = null; q.base = {};
+        if (bad && t - q.since >= r.hold_s) { q.on = true; q.at = q.from = t; q.ok = null; q.base = {};
           ((r.doubt || {}).any || []).forEach(function (ps) { ps.forEach(function (p) { var b = p.r ? read(s, p.r) : null; if (b != null) q.base[p.r] = b; }); }); }
       } else {
         var good = r.clear.length > 0 && all(s, r.clear, null, t);
         q.ok = good ? (q.ok == null ? t : q.ok) : null;
         if (good && t - q.ok >= (r.clear_hold_s || 0)) q = off(null);
-        else if (r.doubt && !q.doubt) {   // for two plant-minutes on end: a reading on its way through its first value is not a dead gauge
-          if (!r.doubt.any.some(function (ps) { return all(s, ps, null, t, q); })) q.dsince = null; else if (q.dsince == null) q.dsince = t; else if (t - q.dsince >= 120) q.doubt = true;
+        else if (r.doubt) {   // for a while on end: a reading on its way through its first value is not a dead gauge
+          var need = r.doubt.hold_s == null ? 120 : r.doubt.hold_s;
+          if (r.doubt.any.some(function (ps) { return all(s, q.doubt ? ps.filter(function (p) { return !p.did; }) : ps, hist, t, q); }) === !!q.doubt) q.dsince = null;
+          else if (q.dsince == null) q.dsince = t;
+          else if (t - q.dsince >= (q.doubt ? Math.min(30, need) : need)) { q.doubt = !q.doubt; q.dsince = null; q.from = t; }
         }
       }
       st.rules[r.id] = q;
