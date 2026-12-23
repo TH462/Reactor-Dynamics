@@ -51,6 +51,9 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
   MEASURED, 5 real minutes on a lit Continue in steps 4 to 7, startup plant: ignored +24.4 °F, dump 100 %, no trip; the INSERT line followed +13.5 °F, dump 19 %. 15 minutes ignored on step 4: +29 °F, no trip.
   Rejected: first boron target 900 or 890 with 855 in step 6 (the bank reaches 619 to 627, OT ΔT margin 0.04 at worst); a boron hold row at the end of steps 4 and 5 (+14.7 °F, two more typed entries).
   Re-aimed after the warmer step 6: `raise_no_warm_8` (slow reader), `raise_dawdle_no_dose` (trigger 627), `lower_3_ppl_unnamed` -> `lower_2_ppl_unnamed` (the alarm lights in step 2 on 6 of 6 seeds).
+- **Critic round 2: steps 6 and 7 had the same dark Continue.** MEASURED (routes harness, reading player, seeds 42/7/1/123). Step 6 after the startup, unlatched: dark after 146–168 s, 4 of 4, and the
+  leg strands; from the menu, dark after 448–502 s (2 of 2 seeds). Step 7: lit through 5 minutes on 8 of 8, dark after 881 s and 1015 s from the menu (seeds 42 and 7). Both rows latch now. Latched, 5 minutes on step 6 after the startup ends at 591–592 °F (311 °C)
+  and 15 minutes at 595 °F (313 °C), no trip, leg complete; 6d says to press ⏸ or tap INSERT. Step 7 stays under 587 °F (308 °C) through 20 minutes, so it has no such line. Routes `pause_6` (startup plant) and `pause_7` (menu, 20 minutes), one injection each.
 - **Other legs, typical route, warnings that would drop the clock because no step declares them** (listed, not fixed): lower power 2 `pzr_pressure_low`;
   cooldown 2 `porv_open` and `pzr_pressure_low`, 4 `low_tavg` and `rhr_not_aligned`, 5 `porv_open`. Shutdown 1's reactor and turbine trips are the step itself.
 

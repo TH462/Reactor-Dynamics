@@ -535,7 +535,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   are yours.
 - **ΔREF swings while the load moves.** TREF follows the LOAD setting, so each LOAD step drops ΔREF at once (15 MWe is
   about 5 °F (2.8 °C)); measured, it reaches 10 to 20 °F (5.6 to 11.1 °C) low on the 30 MWe stage before the rods catch up, and up to
-  15 °F (8.3 °C) high while the next load increase begins. **If you stop between load increases, press Pause.** With the clock running, tap
+  15 °F (8.3 °C) high while the next load increase begins. **If you stop between load increases, press ⏸ (Pause).** With the clock running, tap
   INSERT whenever ΔREF is above +5.0 °F (+2.8 °C): left alone for 5 minutes the falling boron warms the water about 24 °F (13.3 °C) past program and
   the atmospheric dump valve opens fully. Measured, 15 minutes alone does not trip the reactor. The band applies after OUTPUT arrives; it is not a limit during the climb.
 - **Below the band before the first LOAD move, leave the rods** while BORON CHEM falls and let the dilution bring the water up:
