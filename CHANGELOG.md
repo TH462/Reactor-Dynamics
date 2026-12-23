@@ -37,10 +37,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   asks what the player expects and says that it is not happening. A stopped coolant pump keeps its warning until it runs. INSERT, WITHDRAW and LATCH after
   the shutdown are explained in the line. The hover box gives names, and descriptions only for the parts a step names. With a wide font the bar has two rows
   for the whole lesson, taken from the chart row, and the alarm panel keeps its two-column width, so nothing moves.
-- **Lesson 1 says only what the plant is doing.** With the main steam valve shut, DUMP reads 100 % and passes no steam: the lesson now takes the valve that
+- **Lesson 1: sentences the plant contradicted.** With the main steam valve shut, DUMP reads 100 % and passes no steam: the lesson now takes the valve that
   passes steam and says why the other does not. Step 11 no longer says "not happening now" with the aux feed valve shut; it outlines the valve and says how
   to open it. A valve set by hand, a turbine stopped in step 2, RESTORE and a reset SCRAM each have their own words. The hover texts of the parts it names
   are plain. "Aux" and MW are explained. Leaving the lesson gives the alarm panel its width back, and a new plant started from a 5× wait runs at 1×.
+  With the main steam valve shut no feed pump runs at step 11: the text now says that the steam generator still holds plenty of water, and speaks of the
+  aux feed valve when that is shut too. New runner `run_lesson_controls` plays 183 rides, each control once before a step. 21 rules compare what a
+  sentence claims with the plant's state, and each rule must be used. The sentences no rule matches are listed in the runner: they were read, not
+  measured. Each ride starts from a saved point, so both lesson runners finish in under 100 s.
 - **Lesson 1, second review.** After a SCRAM the line said "The button went back. Press SCRAM twice" with the reactor shut down, and doing so reset the
   trip: the lapse check now runs only while SCRAM is asked for. "Go on from step N" is gone once a walkthrough starts, so it cannot cover one. The
   outlines of the three steam valves stand on the valves again (the atmospheric dump had moved with the relief valves). On a phone the three choices
