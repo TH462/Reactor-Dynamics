@@ -29,6 +29,22 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-r (lane/raise4: raise power step 4 in real time)
+
+- **Why few finished.** Usage: 74 % finished this walkthrough on 1.8.0 to 1.10.2 (84 of 114) and 3 of 17 on 1.11.x; the step-4 median went from 144–205 s to 850 s (4 readings, 1.11.2). Given to this lane, not re-queried.
+  2026-12-14-develop-l graded each stage on ΔREF held ±1.5 °F for 120 plant-s while step 3's dilution warms the water about 3 °F (1.7 °C) a plant-minute.
+  MEASURED on the old card: step 4 cost 286–291 s of real time from the menu and 446 s after the startup (seed 42: 50 steps out, 106 in, 41 plant-min).
+- **The cure keeps the grade on ΔREF** (owner, "5. Yes"): −1.5 to +5.0 °F for 30 plant-s, then load. MEASURED at the card's speeds, presses and reading not counted,
+  seeds 42/7/1/123: step 4 90–95 s menu and 118–127 s chain at a set a minute, 102–109 and 126–138 s at 90 s a set, no INSERT tap in step 4. Leg 407–502 s, was 758–1033 s.
+- **Rejected, MEASURED.** Holding 60 or 120 s in the new band misses the window and fights again (up to 291 and 324 s). A symmetric ±5 °F band ticks on entry on the chained plant while it is
+  still cooling (ΔREF to −28 °F, letdown cut off). No hold at all: 84–148 s, but a passing reading ticks it. A cap of 5 or 6 taps: no faster (102–136 s).
+- **The price.** The water runs warmer into the next increase: ΔREF peaks +10 to +13 °F from the menu and +14 to +17 °F after the startup, atmospheric dump valve up to 77 % open.
+- **Source.** McGuire OP/0/A/6100/006 step 2.2 (ML020440789), ±10 °F of Tref in Modes 1 and 2; WTSM 19 (ML11223A342), power defect "is thus overcome with boron dilution".
+- **Trap: no gate read real time.** Plant-minutes stayed in bounds while the player waited. The routes harness now meters `wall_s` per step, and `real_s` grades it here only.
+  INJECTION `raise_fight_dilution` (the old card) reds it at 291 s.
+- **Injections moved.** `raise_4_sgph_unnamed` rides the startup chain, seed 5. `raise_one_move_4` and `raise_no_row_overtaken_4` name the end they reach now; the second was the tracked red.
+  `raise_set_uncapped` and `raise_5_caution_unnamed` retired: 6 paired runs and 50 runs show the defect they planted no longer changes anything.
+
 ## Session log — 2026-12-23-develop-a (lane/findings: the two beginner playthroughs, re-measured)
 
 - **Raise power 4f is slow because the dilution runs against the rule.** One tap a degree a plant-minute meets a boron drift worth 3 to 4 steps a plant-minute, so

@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Raise power step 4 takes about 1.5 to 2.5 minutes of real time again** (it was 5 to 7.5). In steps 4 to 7 the card now asks for ΔREF between −1.5 and +5.0 °F (−0.8 and +2.8 °C) for half a plant-minute before the next load increase; it asked for ±1.5 °F (±0.8 °C) held for 2 plant-minutes, which meant inserting rods against the falling boron. Step 9 still holds ±1.5 °F at full power. The whole walkthrough is about 50 plant-minutes, was about 70. The alarm notes of steps 4 to 7 are re-measured. New check `real_s`: no step of this walkthrough may take more than 180 s of real time for a typical reader, or 300 s for one who taps every 90 s.
+
 ## [Alpha 1.11.3-rc30] — 2026-12-23
 
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
