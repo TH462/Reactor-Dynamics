@@ -464,7 +464,7 @@ test('every view routes its instants through the Eastern helpers', function (ck)
    * carry one are named here; each must be wrapped where it is rendered. */
   var s = CODE['worker/src/sessions.js'];
   ck('sessions: the written time is converted', /etWithDow\(r\.timestamp\)/.test(s));
-  ck('sessions: first_seen is converted', /etWithDow\(r\.first_seen\)/.test(s));
+  ck('sessions: first_seen is converted', /whenText\(v\.first_seen, today\)/.test(s) && /function whenText\(ts, today\) \{\s*const e = et\(ts\)/.test(s));
   var d = CODE['worker/src/dashboard.js'];
   ck('reports: the list is converted', /shortDate\(etDay\(when\), today\) \+ ', ' \+ et\(when\)/.test(d));
   ck('reports: the detail heading is converted', /etFull\(when\)/.test(d));

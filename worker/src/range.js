@@ -57,6 +57,12 @@ export function shortDate(day, today) {
   return MONTHS[Number(day.slice(5, 7)) - 1] + ' ' + Number(day.slice(8, 10)) + (far ? ', ' + day.slice(0, 4) : '');
 }
 
+/* For the pages that read only the simulator's rows: a range that reaches past what is kept says so. */
+export const keptNote = (r, today) => {
+  const first = back(today, KEPT_DAYS - 1);
+  return r.from >= first ? '' : '<p class="warn">Simulator data is kept for ' + KEPT_DAYS + ' days, so nothing before ' + shortDate(first, today) + ' is shown.</p>';
+};
+
 /* EVERY READ IN PARALLEL, EACH WITH ITS OWN LIMIT: one slow answer costs its own box, never the page. */
 const WAIT_MS = 8000;
 export async function attempt(fn) {
