@@ -646,7 +646,7 @@ async function renderSessionDetail(rows, sid, seen) {
 
   /* ---------------------------------------------------------- 2. started / ended / rate */
   head('2. started, finished, abandoned — and the completion rate');
-  ck('the walkthrough is listed with its step count', />pwr_heatup</.test(page) && />17</.test(page));
+  ck('the walkthrough is listed with its step count', />Heat up the plant</.test(page) && />17</.test(page));
   /* 2 completed of 5 started. The three abandon reasons are DIFFERENT FACTS and are
    * counted apart: closing it, switching away, and the tab going. */
   ck('the completion rate is 2 of 5 = 40%', page.indexOf('>40%</b>') !== -1,
@@ -683,7 +683,7 @@ async function renderSessionDetail(rows, sid, seen) {
    * passed all three checks above. `NaN` is asserted page-wide because it is what every
    * arithmetic mistake here degrades to, and it renders as a plausible-looking cell. */
   ck('the time row names its own walkthrough and step',
-    /<td>pwr_heatup<\/td><td class="num">2<\/td><td class="num">30s<\/td>/.test(page));
+    /<td>Heat up the plant<\/td><td class="num">2<\/td><td class="num">30s<\/td>/.test(page));
   ck('no cell anywhere on the page renders NaN', page.indexOf('NaN') === -1);
   ck('the internal group separator never reaches the page', page.indexOf('pwr_heatup|') === -1);
   /* THE RETENTION CAVEAT IS PART OF THE ANSWER. These durations are numeric columns and

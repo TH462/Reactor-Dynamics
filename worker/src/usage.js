@@ -80,6 +80,7 @@
 
 import { esc, html, PAGE_HEAD, nav, table, dur, section, pctBar, windowBar, caveats } from './render.js';
 import { SIM_ROWS, botFilter, botNote } from './filters.js';
+import { walkthroughName } from './names.js';
 import { sql, DATASET, COLUMNS_SINCE } from './cfapi.js';
 
 const num = (v) => (v == null || v === '' ? 0 : Number(v));
@@ -374,6 +375,7 @@ export async function usagePage(env, url) {
       + 'for sampling. Durations are <b>wall time</b>, not plant time — a step can burn a '
       + 'minute of someone’s life and an hour of the clock at 600×.</p>')
     + '<h2>Walkthroughs <span class="muted">— how far people get, and where they stall</span></h2>'
+    + '<p class="muted">Steps count from 0 here: step 0 is the step the simulator and the Dashboard call step 1.</p>'
     + (haveWt > 0 ? wt.join('') : noData)
     + '<h2>Guided openers <span class="muted">— the five-minute instructor chat</span></h2>'
     + (haveOp > 0 ? op.join('') : noOp)
@@ -388,13 +390,6 @@ export async function usagePage(env, url) {
 }
 
 // ============================================================ the walkthrough sections
-/* A retired walkthrough's rows stay in the data for months; they are shown by name, not by id. */
-export const RETIRED_WALKTHROUGHS = {
-  pwr_tmi2_incident: 'Three Mile Island, first version (retired)',
-  pwr_tmi2_meltdown: 'Three Mile Island walkthrough (retired)',
-};
-const wtName = (id) => RETIRED_WALKTHROUGHS[id] || id;
-
 async function walkthroughSections(apiToken, since, versionWhere) {
   versionWhere = versionWhere || '';
   /* Four queries, run once and shared. Each section below is a rendering of these rather
@@ -469,7 +464,7 @@ async function walkthroughSections(apiToken, since, versionWhere) {
     const b = bucket(id);
     const rate = s.sessions ? Math.round((b.complete / s.sessions) * 100) : null;
     return {
-      wt: wtName(id) || '(none)',
+      wt: walkthroughName(id),
       steps: s.steps > 0 ? s.steps : '—',
       started: s.sessions,
       complete: b.complete,
@@ -497,7 +492,7 @@ async function walkthroughSections(apiToken, since, versionWhere) {
        * normalising on step 0 would hide it by definition. */
       const pct = started ? (r.sessions / started) * 100 : 0;
       funnelRows.push({
-        wt: wtName(id), step: r.step,
+        wt: walkthroughName(id), step: r.step,
         bar: started ? pctBar(pct, r.sessions + ' / ' + started) : pctBar(0, String(r.sessions)),
         checkoffs: r.n,
       });
@@ -522,7 +517,7 @@ async function walkthroughSections(apiToken, since, versionWhere) {
     const v = dwellBy.get(k).sort((a, b) => a - b);
     const med = quantile(v, 0.5), p90 = quantile(v, 0.9);
     return {
-      wt: wtName(id), step: Number(step),
+      wt: walkthroughName(id), step: Number(step),
       median: dur(med), p90: dur(p90),
       /* THE RATIO IS THE SIGNAL, not either figure on its own. A step whose p90 towers
        * over its median is a step MOST people walk straight through and SOME cannot
@@ -537,7 +532,7 @@ async function walkthroughSections(apiToken, since, versionWhere) {
   // ---- 4. how steps checked off -------------------------------------------
   const mixRows = mix.map((r) => {
     const k = keyParts(r.k);
-    return { wt: wtName(k.id), step: Number(k.b), by: k.c || '—', n: num(r.n),
+    return { wt: walkthroughName(k.id), step: Number(k.b), by: k.c || '—', n: num(r.n),
              _s: k.id + ':' + k.b + ':' + k.c };
   }).sort((a, b) => (a._s < b._s ? -1 : 1));
   const stuck = mixRows.filter((r) => r.by === 'overtaken' || r.by === 'caught_up')
@@ -545,7 +540,7 @@ async function walkthroughSections(apiToken, since, versionWhere) {
 
   // ---- 5. rewinds ----------------------------------------------------------
   const rewindRows = rewinds.map((r) => ({
-    wt: wtName(String(r.wt || '')), step: num(r.step),
+    wt: walkthroughName(r.wt), step: num(r.step),
     sessions: num(r.sessions), rewinds: num(r.n),
     _s: String(r.wt || '') + ':' + String(num(r.step)).padStart(3, '0'),
   })).sort((a, b) => b.rewinds - a.rewinds);
