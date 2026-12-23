@@ -91,7 +91,7 @@
      * 2026-09-28). PUBLIC since Alpha 1.8.0 (OWNER, 2026-09-29: "Do a full release and unlock the
      * walkthroughs (except the TMI2 one) and the hot full power preview."). PREVIEW again 2026-12-23 (coordinator default, reversible): Lesson 1 is new and no beginner has
      * tried it. Going public also means putting Lessons back into the texts a public reader sees: Manual Ch 02 §2.0, §3.3, §5.1, §5.2,
-     * §7.0, §8.3 and §12.0, the Main Menu tooltip and quick tour, about.html, changelog.html. */
+     * §7.0, §8.3 and §12.0, the manual's Read Me First table, the Main Menu tooltip and quick tour, about.html, README.md, changelog.html. */
     openers: {
       label: 'Lessons',
       stage: 'preview',

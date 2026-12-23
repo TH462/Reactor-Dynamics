@@ -95,7 +95,7 @@
   function onClick(e) {
     if (!L || !e.target.closest) return;
     var t = e.target, h = t.closest('[data-lsn-hit]'), k = t.closest('#lessonKey'), p = t.closest('[data-lsn]');
-    if (h) { act(function () { L.point(h.getAttribute('data-lsn-hit')); }); return; }
+    if (h) { act(function () { L.point(h.getAttribute('data-lsn-hit')); }); keyAt = -1e9; return; }   // a press on the diagram is no half of a double click on the key: a quick "Go on" after it counts
     if (k) {
       var what = k.getAttribute('data-lsn-key'), now = performance.now();
       if (e.detail > 1 || now - keyAt < GUARD_MS) return;       // the second half of a double click, or a key that has just changed
