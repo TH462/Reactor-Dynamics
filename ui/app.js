@@ -624,9 +624,8 @@
         { id: 'subcool', label: 'Subcooling Margin', instr: 'subcooling_margin', raw: function (s) { return s.instruments.subcooling_margin; }, dim: 'tempdiff', min: -28, max: 83, caution_lo: 11, danger_lo: 0, dp: 0 },
       ],
       // `get` reads the INSTRUMENT (lag + noise + injectable sensor failures); `tru`
-      // reads the same quantity from true_state. The chart picks between them per
-      // chartSource() — physics in Learning, instruments in Realistic, so the
-      // PWR-E20/E21/E22 sensor-failure drills still bite where the manual says they do.
+      // reads the same quantity from true_state. The chart traces the instrument unless the player
+      // picks the physics (sideOf), so the PWR-E20/E21/E22 sensor-failure drills show in both modes.
       //
       // THREE KINDS OF SERIES, and the accessors are what distinguish them — there is no
       // "kind" flag, because the accessor set already says everything:
@@ -720,7 +719,7 @@
         // Loop ΔT. INSTRUMENTED (both legs are), so it keeps a `get` — and #315 is
         // exactly why it is worth plotting: the indicated split put the cold leg above
         // the hot leg in 48.3 % of post-trip samples before that fix.
-        { id: 'loop_dt',  grp: 'Primary coolant', label: 'Loop ΔT',  c: '#9a6ab0', get: function (i) { return i.thot - i.tcold; }, tru: function (t) { return t.thot_c - t.tcold_c; }, range: [0, 45], fmt: function (v) { return conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); }, hint: 'the temperature the coolant picks up crossing the core, hot leg minus cold leg.', detail: 'For a fixed flow this is directly proportional to core power, which is why it is the input to the Overtemperature and Overpower Delta-T trips. It runs about 59 degrees Fahrenheit (33 Celsius) at full power and near zero on a shut-down plant with the pumps running. Lose flow and it OPENS even though power has not changed, which is the whole reason those trips watch it.' },
+        { id: 'loop_dt',  grp: 'Primary coolant', label: 'Loop ΔT',  c: '#9a6ab0', noise: 0.24 /* the two legs' together */, get: function (i) { return i.thot - i.tcold; }, tru: function (t) { return t.thot_c - t.tcold_c; }, range: [0, 45], fmt: function (v) { return conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); }, hint: 'the temperature the coolant picks up crossing the core, hot leg minus cold leg.', detail: 'For a fixed flow this is directly proportional to core power, which is why it is the input to the Overtemperature and Overpower Delta-T trips. It runs about 59 degrees Fahrenheit (33 Celsius) at full power and near zero on a shut-down plant with the pumps running. Lose flow and it OPENS even though power has not changed, which is the whole reason those trips watch it.' },
         { id: 'pressure', instr: 'primary_pressure', grp: 'Primary coolant', label: 'Pressure', c: '#507048', get: function (i) { return i.primary_pressure; }, tru: function (t) { return t.pressure_mpa; }, range: [10, 17], dHi: 16.2, fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); } },
         { id: 'subcool',  instr: 'subcooling_margin', grp: 'Primary coolant', label: 'Subcool',  c: '#707060', get: function (i) { return i.subcooling_margin; }, tru: function (t) { return t.subcooling_c; }, range: [-10, 60], dLo: 0, fmt: function (v) { return conv(v, 'tempdiff').toFixed(0) + unit('tempdiff'); } },
         { id: 'pzr_level',instr: 'pzr_level', grp: 'Primary coolant', label: 'PZR Level',c: '#507878', get: function (i) { return i.pzr_level; }, tru: function (t) { return t.pzr_level_pct; }, range: [0, 100], dLo: 12, fmt: function (v) { return v.toFixed(0) + '%'; } },
@@ -749,7 +748,7 @@
         // (the 100 °F/hr technical-specification class limit, and #310's ramped cooldown).
         // #375: the channel has an INSTRUMENT now (derived from indicated tavg, damped) —
         // `get` reads it; `tru` keeps the true-state trace for the divergence view.
-        { id: 'tavg_rate',instr: 'tavg_rate', grp: 'Primary coolant', label: 'Heatup Rate', c: '#c8a050', get: function (i) { return i.tavg_rate; }, tru: function (t) { return t.tavg_rate_c_per_hr; }, range: [-60, 60], dHi: 55.6, dLo: -55.6, fmt: function (v) { return conv(v, 'tempdiff').toFixed(0) + unit('tempdiff') + '/hr'; } },
+        { id: 'tavg_rate', wander: 3.3,instr: 'tavg_rate', grp: 'Primary coolant', label: 'Heatup Rate', c: '#c8a050', get: function (i) { return i.tavg_rate; }, tru: function (t) { return t.tavg_rate_c_per_hr; }, range: [-60, 60], dHi: 55.6, dLo: -55.6, fmt: function (v) { return conv(v, 'tempdiff').toFixed(0) + unit('tempdiff') + '/hr'; } },
 
         // ---------------------------------------------------------------- loop pressure
         // There is ONE pressure instrument and it reads the hot-leg/pressurizer datum, so
@@ -849,7 +848,7 @@
         { id: 'cst',      instr: 'cst_level', grp: 'Steam & feed', label: 'CST Level', c: '#7a9a6a', get: function (i) { return i.cst_level; }, tru: function (t) { return t.cst_level_pct; }, range: [0, 100], dLo: 40.58, fmt: function (v) { return v.toFixed(0) + '%'; } },   // condensate storage tank; dLo = the TS minimum (CST LVL LO)
         { id: 'hotwell',  instr: 'hotwell_level', grp: 'Steam & feed', label: 'Hotwell Level', c: '#5a8a9a', get: function (i) { return i.hotwell_level; }, tru: function (t) { return t.hotwell_level_pct; }, range: [0, 100], dLo: 5, fmt: function (v) { return v.toFixed(0) + '%'; } },   // #950: % of span, normal 50; dLo = the feed pumps' suction knee
         { id: 'steam_flow',instr: 'steam_flow', grp: 'Steam & feed', label: 'Steam Flow',c: '#8a9a5a', get: function (i) { return i.steam_flow * 100; }, tru: function (t) { return t.steam_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
-        { id: 'fw_flow',  instr: 'fw_flow', grp: 'Steam & feed', label: 'Feed Flow',c: '#4a8a86', get: function (i) { return i.fw_flow * 100; }, tru: function (t) { return t.fw_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'fw_flow', wander: 1.2,  instr: 'fw_flow', grp: 'Steam & feed', label: 'Feed Flow',c: '#4a8a86', get: function (i) { return i.fw_flow * 100; }, tru: function (t) { return t.fw_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
         // AFW Flow. The axis is [0, 120] like its two siblings above, NOT the old [0, 40]
         // (#557): 40 was sized for the retired engine's ceiling, where AFW normalizes on rated
         // FEED and full AFW is `afw_flow_frac` 0.15 = 15 % of the axis. PWR2 normalizes on AFW's
@@ -875,7 +874,7 @@
         // when `steam_flow` reads zero on an offline turbine (#206).
         { id: 'sg_wide',  instr: 'sg_level_wide', grp: 'Steam & feed', label: 'SG Level (wide range)', c: '#9080a8', get: function (i) { return i.sg_level_wide; }, tru: function (t) { return t.sg_level_wide_pct; }, range: [0, 100], dLo: 20, fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'sg_draw',  instr: 'sg_steam_flow', grp: 'Steam & feed', label: 'Total SG Steam Draw', c: '#a0b070', get: function (i) { return i.sg_steam_flow * 100; }, tru: function (t) { return t.steam_out_total * 100; }, range: [0, 200], fmt: function (v) { return v.toFixed(0) + '%'; } },
-        { id: 'cond_flow',instr: 'condensate_flow', grp: 'Steam & feed', label: 'Condensate Flow', c: '#68a898', get: function (i) { return i.condensate_flow * 100; }, tru: function (t) { return t.condensate_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'cond_flow', wander: 1,instr: 'condensate_flow', grp: 'Steam & feed', label: 'Condensate Flow', c: '#68a898', get: function (i) { return i.condensate_flow * 100; }, tru: function (t) { return t.condensate_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
         stat({ id: 'msiv',      grp: 'Steam & feed', label: 'MSIV Open', c: '#8090a8', ins: 'msiv_open', tru: 'msiv_open', on: 'OPEN', off: 'SHUT', alarm: 'off', hint: 'whether the main steam isolation valve is open.', detail: 'The boundary between the steam generator and everything downstream of it. Shutting it isolates a steam line break outside containment and stops the generator being blown down through it — at the cost of the turbine, the dump valves and the condenser all at once, leaving the atmospheric dump and the code safeties as the only heat removal path.' }),
         stat({ id: 'mfw_iso',   grp: 'Steam & feed', label: 'Main Feed Isolated', c: '#ac7070', ins: 'mfw_isolated', on: 'ISOLATED', off: 'no', alarm: 'on', hint: 'whether main feedwater has been isolated from the steam generator.', detail: 'Main feed is isolated automatically on a safety injection and on high steam generator level. It is the right action — cold feed into a depressurizing generator makes things worse — but it means the only water going in is auxiliary feedwater, at a small fraction of the flow, so level will fall for a while and that is expected.' }),
         stat({ id: 'cond_pump', grp: 'Steam & feed', label: 'Condensate Pump', c: '#588880', ins: 'condensate_pump_running', tru: 'condensate_pump_running', on: 'RUN', off: 'stopped', hint: 'whether the condensate pump is running.', detail: 'Condensate is the first stage of the feed path: it takes water out of the condenser hotwell and sends it toward the feed pumps. This simulator has no separate condensate pump: the reading is RUN while the condenser is available. Losing the condenser does not stop main feedwater at once; the feed lasts until the hotwell is empty.' }),
@@ -931,10 +930,10 @@
         // beside pressure, dump beside steam flow.
         { id: 'rod_steps', setting: true,grp: 'Controls', label: 'Control Rod Steps', c: '#5ac0a0', ctl: function (c) { var g = rodGrp(c, 'control_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'control_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the control bank is, in steps withdrawn.', detail: 'The operator\'s fast reactivity control, and the only one that acts in seconds. Withdrawing adds reactivity and raises power; inserting does the reverse. Plot it against average coolant temperature and the whole rod-control loop becomes visible — the bank chasing the temperature program rather than power directly.' },
         { id: 'sd_steps', setting: true, grp: 'Controls', label: 'Shutdown Rod Steps', c: '#438f7d', ctl: function (c) { var g = rodGrp(c, 'shutdown_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'shutdown_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the shutdown bank is, in steps withdrawn.', detail: 'The shutdown bank is parked fully out during power operation and exists to be dropped. Its worth is the margin that makes a trip effective, which is why it is withdrawn first during a startup and why an insertion limit on the control bank is enforced separately.' },
-        { id: 'heater',   grp: 'Controls', label: 'PZR Heater', c: '#d09040', ctl: function (c) { return c.heater_power_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how hard the pressurizer heaters are being driven, as a percentage.', detail: 'Heaters are the slow way UP in pressure: they boil water in the pressurizer steam space over minutes, where spray drops pressure in seconds. They also need alternating-current power, so pressure control is asymmetric in a blackout — and a safety injection or a loss of offsite power SHEDS them off the bus until you put them back — you can still spray, but you cannot heat.' },
+        { id: 'heater', wander: 3.5,   grp: 'Controls', label: 'PZR Heater', c: '#d09040', ctl: function (c) { return c.heater_power_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how hard the pressurizer heaters are being driven, as a percentage.', detail: 'Heaters are the slow way UP in pressure: they boil water in the pressurizer steam space over minutes, where spray drops pressure in seconds. They also need alternating-current power, so pressure control is asymmetric in a blackout — and a safety injection or a loss of offsite power SHEDS them off the bus until you put them back — you can still spray, but you cannot heat.' },
         { id: 'spray',    grp: 'Controls', label: 'PZR Spray', c: '#50a8d0', ctl: function (c) { return c.spray_valve_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how far the pressurizer spray valve has been commanded open.', detail: 'Spray is the fast way DOWN in pressure: cold leg water sprayed into the steam space condenses steam and drops pressure in seconds. It is drawn from the reactor coolant pump discharge, so on a real unit it needs a running pump and a loss of offsite power takes it away — there, you depressurize with the relief valve instead. This simulator keeps the spray working without the pumps, standing in for the auxiliary spray line it has no separate control for; that stand-in is deliberately the weaker half of the trade, giving about half the condensing duty real auxiliary spray would.' },
         { id: 'dump',     grp: 'Controls', label: 'Steam Dump', c: '#a0b850', ctl: function (c) { return c.steam_dump_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how far the steam dump valves have been commanded open.', detail: 'The turbine bypass: steam routed straight to the condenser instead of the turbine. It is what lets the plant survive a load rejection without tripping, and it only works while the condenser is available. Plot it against steam pressure to see the pressure control loop working.' },
-        { id: 'feed_pump',grp: 'Controls', label: 'Feed Pump Speed', c: '#40988a', ctl: function (c) { return c.feed_pump_speed_pct; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'the commanded feed pump speed, as a percentage.', detail: 'The demand behind main feedwater flow. The three-element controller sets it from level, steam flow and feed flow together, which is what lets it anticipate a load change instead of chasing level after the fact. Commanded speed and delivered flow part company whenever the suction side cannot supply it.' },
+        { id: 'feed_pump', wander: 1.3,grp: 'Controls', label: 'Feed Pump Speed', c: '#40988a', ctl: function (c) { return c.feed_pump_speed_pct; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'the commanded feed pump speed, as a percentage.', detail: 'The demand behind main feedwater flow. The three-element controller sets it from level, steam flow and feed flow together, which is what lets it anticipate a load change instead of chasing level after the fact. Commanded speed and delivered flow part company whenever the suction side cannot supply it.' },
         // Charging and letdown are INSTRUMENTED (both have flow indications on the CVCS
         // card), so they keep a `get` — they sit here because the operator sets them.
         // gpm = frac/s × 450,000 (the declared 7,500 gal RCS, #408 — same constant as
@@ -9622,6 +9621,24 @@
   }
   // The least a lane's scale may span, in the series' own unit (the reasons stand at the fit in drawChart).
   function laneFloor(ser) { var r = serRange(ser); return ser.minSpan || (Math.abs(r[1] - r[0]) || 1) * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1); }
+  /* `wander` on a series: how far a controller that follows noisy instruments (heaters, feedwater), or a rate worked out from one (the
+   * heatup rate), carries it at steady full power inside one column, in the series' own unit. MEASURED 2026-12-23 at 1x, 10x and 600x in
+   * the 1, 5 and 30 minute windows, about a quarter added. It is neither shaded nor drawn as jitter; anything larger is. */
+  /* A series' own sensor noise in the units it is plotted in: one standard deviation of a reading at the value v, or null for none. From the
+   * instrument's spec (PWRInstruments.noiseOf), carried through the series' own `get` for the unit. Control positions, what the player
+   * set and status lamps have none. A `noisy` failure is not counted, so it is shaded: that gauge IS swinging. */
+  var noiseCache = {};
+  function seriesNoise(ser) {
+    if (noiseCache[ser.id] !== undefined && noiseCache[ser.id].ser === ser) return noiseCache[ser.id].fn;
+    var fn = null, n = !ser.setting && ser.get && ser.instr && RD.PWRInstruments ? RD.PWRInstruments.noiseOf(ser.instr) : { sd: ser.noise || 0 };
+    if (n.sd > 0) {
+      var probe = function (x) { var o = {}; o[ser.instr] = x; return +ser.get(o); };
+      var k = ser.noise ? 1 : n.log ? Math.abs(probe(10) - probe(1)) : Math.abs(probe(1) - probe(0)), sd = n.sd * k, ref = (n.ref || 0) * k;
+      if (sd > 0 && isFinite(sd)) { fn = function (v) { return ref > 0 ? sd * Math.min(1, Math.abs(v) / ref) : sd; }; fn.tau = n.tau || 0; }
+    }
+    noiseCache[ser.id] = { ser: ser, fn: fn };
+    return fn;
+  }
   // The SOLID trace's side, and the DASHED twin's — 'both' is one lane with two traces, so
   // every drawing site asks these two rather than branching on the string three times.
   function sideSolid(side) { return side === 'phys' ? 'phys' : 'ind'; }
@@ -9933,8 +9950,12 @@
       var means = r.means;
       // centred average, zero net lag: a drifting or stuck sensor survives it untouched, only the per-sample jitter goes. The
       // shading's extremes are not smoothed. What the player set carries no noise (#938: 700 ppm set read 647 for 3 s).
-      if (!ser.setting && side !== 'phys') means = RD.ChartMath.smooth(means, kInd);
-      RD.ChartMath.markSwings(means, 0.03 * laneFloor(ser));   // which columns hide a swing the line does not show: only those are shaded
+      var sd = side === 'phys' ? null : seriesNoise(ser), wd = side === 'phys' ? 0 : ser.wander || 0;
+      if (sd || wd) means = RD.ChartMath.smooth(means, kInd, function (v, n) {
+        var nEff = Math.max(1, sd && sd.tau ? Math.min(n, secPerBucket / (2 * sd.tau)) : n);   // independent readings in the column
+        return Math.max(sd ? sd(v) / Math.sqrt(nEff) : 0, wd / 2 / RD.ChartMath.EDGE);
+      });
+      RD.ChartMath.markSwings(means, Math.max(0.03 * laneFloor(ser), wd), sd);   // which columns hide a swing the line does not show: only those are shaded
       return means;
     }
     var chartBucketUsed = {};
@@ -15073,7 +15094,7 @@
         /* verify_chart_bands: each traced series' held band and the data extent it was fitted to, as drawChart left them */
         chartBands: function () { var o = {}; Object.keys(chartRange).forEach(function (k) { var h = chartRange[k], e = chartLastExt[k];
           o[k] = { lo: h.lo, hi: h.hi, small: h.small, vmin: e ? e[0] : null, vmax: e ? e[1] : null }; }); return o; },
-        chartMeans: function () { return chartLastMeans; }, setWindow: function (w) { ui.window = w; ui.windowAuto = false; chartRange = {}; },
+        chartMeans: function () { return chartLastMeans; }, seriesNoise: function () { return prof().series.filter(function (s) { return s.get; }).map(function (s) { return { id: s.id, get: s.get, sd: seriesNoise(s), wander: s.wander || 0 }; }); }, setWindow: function (w) { ui.window = w; ui.windowAuto = false; chartRange = {}; },
         drawChart: function () { drawChart(); },
       };
     }

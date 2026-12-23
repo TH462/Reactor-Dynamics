@@ -36,11 +36,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   ECCS pipe, so the two read as one pipe passing under it. The ECCS keeps its joint, now a plain tee, 20 px away. The arcade board's spray pipe is straight too.
 - **The strip chart draws the plant's indications** (#972, owner, 2026-12-23): in Learning mode it drew the physics. Physics now stands only where the plant has
   no instrument (reactivity, decay heat, coolant inventory), or where you pick it. An indicated line is averaged over 6 plant-seconds (3 before) and at
-  least 60 samples, and keeps the edge of a trip or a valve. At steady full power it wanders over 2 to 7 % of its lane in the
-  5 and 30 minute windows (physics 1 to 5 %); in the 1 minute window Tavg reaches 14 %. The number beside it is the one the board shows.
+  least 60 samples, and keeps the edge of a trip or a valve. At steady full power the power, Tavg
+  and hot leg lines wander over 2 to 8 % of their lanes in the 1, 5 and 30 minute windows (physics 0 to 6 %). The number beside it is the one the board shows.
   On the arcade board the hot leg reading moved left of the spray pipe, which ran through its digits.
 - **No shaded area round a steady strip chart line** (#972, owner, 2026-12-23): it was sensor noise. Shading now marks only a swing the line hides, such as a
-  pressure spike or a relief lift between two points at 600×.
+  pressure spike or a relief lift between two points at 600×. The chart knows each instrument's noise from its own data, so a swing
+  that repeats (a relief valve cycling) is drawn: 8.4 to 15.6 psi (0.06 to 0.11 MPa) of the gauge's 11.0 to 19.6 psi (0.08 to 0.14 MPa).
 - **The steam generator walkthrough's three level steps draw both SG Level lines** (#972): the gauge solid, the true level dashed, as their notes say.
 
 - **Pipes match the machines** (#972, owner, 2026-12-23): steel walls lit from the upper left, shaded water, real bends in place of sharp corners, weld lines at

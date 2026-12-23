@@ -422,6 +422,10 @@ its bottom edge. Point at a tick (or tap it on a phone) for the control, what yo
 time. Presses in a row on one control are one tick, drawn as long as they lasted. What the
 walkthrough, the instructor or an automatic system does is not marked.
 
+**CSV** saves the trends as a table, one column per trace. A column headed with the channel's name alone holds what
+its trace showed: the instrument where there is one, the physics where there is none or where you picked it. A channel
+that shows both has two columns, ending in `_ind` and `_phys`.
+
 **Boron Target** plots the setting in the BORON card's box. Plot it with **Boron** and both use one
 scale. With BORON OFF it keeps the last number set, and nothing is dosed.
 
