@@ -218,7 +218,6 @@ This is a small plant designed for learning. It behaves like a real pressurized 
 - **The main steam valve does not close for every broken steam line.** A real plant also closes it on high steam flow with falling temperature. Here a break of 30 % at full power left it open, and steam pressure fell to 39 psi (0.27 MPa) in 10 minutes. Press **CLOSE** on the valve yourself (section 3.3.3).
 - **There are no radiation monitors.** A real crew uses them to recognize a broken steam generator tube. Here the signs are a steam generator level that rises while the pressurizer empties.
 - **Hydrogen never burns.** It can pass the limit at which it burns in the containment building, and the alarm comes on, but nothing ignites. At Three Mile Island it did burn.
-<!-- TODO-973: spray with the coolant pump stopped. -->
 
 **What is left out.** Nothing here works out radiation doses or releases. The plant does not age: the fuel does not wear out. Refueling is not included.
 

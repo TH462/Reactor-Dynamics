@@ -332,9 +332,14 @@ Shutdown cooling, the **RHR** card, now takes the heat.
 1. Set **HX SPLIT** to 7 % first. It may read 100 %, which cools the plant several times faster than the limit (section 2.7.3).
 2. Press **ALIGN**.
 
-<!-- TODO-973: the steps from here to the end of the pressure drop. They are the coolant pump **OFF**, auxiliary feedwater **STOP**, and when to shut the spray. -->
+3. Press **OFF** beside the reactor coolant pump.
+4. Press **STOP** on the **AUX FEED WATER** card. RHR removes the heat now.
+5. Leave the spray in **MANUAL** at 50 %. Its water now comes from the charging pumps.
+6. When pressure is below 330 psi (2.275 MPa), press **OFF** under **SPRAY**. It took 10 to 26 minutes.
 
-Then hold **COOLDOWN RATE** between −50 and −90 °F/hr (−27.8 and −50 °C/hr) with **HX SPLIT**. Read it every 10 minutes and change the split by 3 points at a time. As the water cools, the same setting removes less heat, so you raise it as you go.
+**Do not leave the spray on.** It goes on lowering the pressure for hours, and the coolant pump needs about 335 psi (2.31 MPa) to start again. After **OFF**, pressure rises to 370 to 380 psi (2.55 to 2.62 MPa). That is normal and stays under the 440 psi limit.
+
+Meanwhile hold **COOLDOWN RATE** between −50 and −90 °F/hr (−27.8 and −50 °C/hr) with **HX SPLIT**. Read it every 10 minutes and change the split by 3 points at a time. As the water cools, the same setting removes less heat, so you raise it as you go.
 
 The split you need depends on how much heat the fuel still makes. A plant that has been shut down for a long time needs about 11 % at first. After a recent run at full power it needs more.
 
