@@ -215,7 +215,7 @@ html[data-channel="dev"] .brand-test {
 }
 
 /* About and Physics: short parts, heading at the left and content at the right, as on the home page. */
-/* physics.html: the feature list beside the explained dynamics; one screen on a desktop */
+/* physics.html: the explained dynamics, then the feature list; one screen on a desktop */
 .body.phys { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 24px; }
 .phys h2 { border: 0; margin: 0 0 14px; padding: 0; }
 .phys h3 { margin: 0 0 6px; color: var(--dim); font: 500 13px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
@@ -227,7 +227,7 @@ html[data-channel="dev"] .brand-test {
 .dyn dt { color: var(--text); font-weight: 500; }
 .dyn dd { margin: 2px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
 @media (min-width: 640px) { .feats, .dyn { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1100px) { .body.phys { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; } }
+@media (min-width: 1100px) { .body.phys { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 56px; } }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); padding: 24px 0 20px; }
 .part + .part { border-top: 1px solid var(--border); }
 .body .part h2 { border: 0; margin: 0 0 10px; padding: 0; }
