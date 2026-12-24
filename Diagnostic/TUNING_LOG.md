@@ -29,6 +29,51 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-x (lane/instructor: review of the rules on the page)
+
+- **A gate that asks the evaluator by itself cannot see what the layer hides.** Every `after_trip` rule was silent on the page and green in the gate.
+  `run_instructor_rules_*` now drives the shipped layer (`set_instructor_rules`, `_watchNotice`), and every mistake case runs on seeds 42 and 123 (eight parts).
+- **The trip blocks release while the turbine's message is already gone.** Raise Power step 2, turbine tripped, LATCH, LOAD 10, blocks unmentioned: IR HIGH FLUX
+  tripped the reactor on both seeds. A rule of its own (`raise.blocks_released`, steps 1 to 10) replaces the last sentence of the turbine's message.
+- **A second trip under a standing message was a dead end** (Startup Part 2 step 17, seeds 123 and 7): main feed isolated again and tripped the turbine again
+  while the message already said LOAD; OUTPUT stayed at 0 for 19 plant-minutes. LATCH now comes back, and a rule's `unless` takes a standing message down.
+- **The watchdog is not simply muted "while a rule speaks".** With that, obeying `cooldown.spray_too_long` (spray off) brought the watchdog's "spray back on".
+  Only checks for a loss nothing cures (`kind: 'rewind'`) are heard in a rule's steps.
+- **What a low pressure costs the next heatup** (seed 42, pump started, RHR as found): from 361 psi (2.49 MPa) the least SUBCOOLING MARGIN on the way to
+  330 °F (166 °C) is 70 °F (39 °C), from 199 psi (1.37 MPa) 38 °F (21 °C), from 130 psi (0.90 MPa) 15 °F (8 °C). The pump starts at any pressure here;
+  the 335 psi (2.31 MPa) of WTSM 19 is a real-plant number the simulator does not enforce.
+
+## Session log — 2026-12-23-develop-w (lane/instructor: the rules after the Raise Power split and #973)
+
+All on the full simulator, seed 42 unless said.
+
+- **A flow reading is not a player's setting.** With the coolant pump stopped, charging spray can read 0 with MANUAL lit, so `cooldown.spray_shut_early`
+  and `cooldown.heaters_against_spray` read `spray_demand_pct`. Spray OFF at the start of cooldown 11, nothing else done: 394 to 414 psi (2.72 to 2.85 MPa)
+  for over two plant-hours, never 330 psi (2.28 MPa).
+- **The late mistake moved.** `cooldown.spray_too_long` waits for 40 °F (22 °C) of margin; in step 11 PRIMARY PRESSURE is the limit instead. Spray left on
+  after 11b: 269 psi at 10 plant-minutes, 158 at 40, 62 at 100 (1.85, 1.09, 0.43 MPa). `cooldown.spray_left_on` speaks under 315 psi and the plant settles at
+  342 psi (2.36 MPa), above the 335 the next pump start needs.
+- **A message can hold up its own cure.** In step 9, spray off 30 plant-minutes late, the margin stayed at 20 °F (11 °C) for over 90 plant-minutes: the old
+  message waited for 42 °F and kept the step paused that connects RHR. It now goes when the spray is off.
+- **Water too hot came back.** With the boron still falling, INSERT until 585 °F (307 °C) was followed by a climb to 588.9 °F (309.4 °C) in 13 plant-minutes and
+  the same message. `raise.water_too_hot` now asks for 580 °F (304 °C) and stays quiet.
+- **Three gauge cases measured the plant, not the gauge.** At the OUTPUT line of step 6 the water climbs from 552 to 588 °F (289 to 309 °C) with nobody at the
+  rods, so the hot-water rule spoke, rightly. The scripted player now keeps steering by the gauge the message names; the "no other message" check stands.
+- **Accumulator valve above 1615 psi (11.13 MPa).** It opens there; only shutting is locked. Two heatup rules had sent the player through heaters off and full
+  spray, or back to step 9.
+
+## Session log — 2026-12-23-develop-v (lane/instructor: the Instructor's rules on the page)
+
+- **Heaters too early, measured.** One hand setting held from heatup step 1 to 330 °F (166 °C), seeds 42 and 7: 8.9 % (the plant's own start) peaks at 364 psi
+  (2.51 MPa), 12 % at 408 psi (2.81 MPa), 12.5 % at 416 psi (2.87 MPa), relief valve shut. 13 % opens it after 192 plant-minutes, 15 % after 141, 20 % after 78, 40 % after 26. The rule's
+  limit was a judged 15 %; it is 12.5 %. Cases `heaters_13_by_hand` (speaks) and `heaters_12_by_hand` (silent).
+- **`tcold_drift` red at 122 s was the clock's start, not the rule.** `ref: true` starts at the first noisy sample over 7 °F (3.9 °C). On a 0.018 °F/s (0.010 °C/s) drift
+  that comes up to a plant-minute before the error is there, and each dip rightly restarts the 60 s hold. Four drifts, four seeds: 97 to 137 s from the first
+  touch, 79 to 103 s from the error itself. `ref: 'drift'` starts at the error; the limit stays 120 s, and a rule with a 120 s hold still fails it (162 s).
+- **The rules' harness asked the evaluator on every tick; the simulator asks once per plant-second.** The accumulator flow flickers on and off as it starts (about
+  1190 spells in 5 plant-minutes), so an unbroken 3 s took 291 to 299 s in the harness (red, limit 240) and 15 to 103 s at the simulator's cadence, four seeds. The tanks lose 0.3 % or less by then.
+- **A list of note sentences by number hides the wrong one after a rewording.** `RD.INSTRUCTOR_NOTES` now names how each sentence begins.
+
 ## Session log — 2026-12-23-develop-u (lane/break: the primary break chokes, #946)
 
 - **HEM against Moody, 40 % and 70 % breaks, pumps stopped at 60 s, seed 42, peak cladding** (what ships: HEM at 1.0, 1053 °F (567 °C) and under 2200 °F (1204 °C)):
