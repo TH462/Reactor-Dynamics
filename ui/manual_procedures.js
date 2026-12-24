@@ -1768,7 +1768,7 @@
                  { p: 'eccs_auto_on', op: '>', v: 0,
                    tick: 'AUTO lit on the ECCS card',
                    label: 'AUTO lit on the ECCS card' }],
-          note: 'The Turbine Trip / Low Steam Demand alarm is normal here: the TURBINE-GENERATOR card shows no OUTPUT, because the turbine is not running yet.',   /* OWNER RULING 2026-09-25 "A" (#653 layman pass 5 S-2) */
+          note: 'The turbine is not running and the TURBINE-GENERATOR card shows no OUTPUT, so the Turbine Trip / Low Steam Demand alarm is lit. This is normal.',   /* OWNER RULING 2026-09-25 "A" (#653 layman pass 5 S-2) */
           hl_watch: ['Startup Rate', 'Tavg', 'Primary Pressure', 'Reactor Coolant Pumps (RCP)', 'Boron Concentration', 'HPI/LPI'] },
         /* THE NUMBER CAME OUT *(OWNER RULING, 2026-09-14/15: selected "Drop the number entirely")*.
          * This `why` said "boron is already near 719 ppm", which is true of ONE of the two routes
