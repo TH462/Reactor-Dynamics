@@ -355,73 +355,60 @@ function runSuite(RD, rec, quiet) {
       shkIn.shipped <= 1 && shkIn.sMax > 0.2 && shkIn.sMax < 0.45,
       'peak demand ' + (shkIn.sMax * 100).toFixed(1) + ' % at +40 psi (ladder says 30 %), ' +
       shkIn.shipped.toFixed(1) + ' cycles/min -- a lag that CLOSED the valve reds here');
-  /* ⚠ THIS CHECK WAS TURNED AROUND (#537, 2026-08-28) — it used to assert "stopped loop, no
-   * spray", which was NEVER what the plant did: the gate read loop flow against an untagged
-   * 100 kg/s literal, and this fixture handed it exactly 0, so it passed under any gate at
-   * all and could not tell the shipped flow proxy from the pump predicate it claimed to be
-   * testing. Measured on the shipped build: a station blackout with spray demanded delivered
-   * full flow and 639.7 psi (4.41 MPa) of free depressurization, because coastdown and
-   * natural circulation sit ABOVE the literal.
-   * The behaviour is now a DECLARED DEPARTURE, ruled and documented in the SPRAY block: with
-   * no auxiliary-spray control on the board, the one spray lever keeps working with the pumps
-   * stopped, standing in for it at roughly half the authority real aux spray would give. So
-   * the claim here is the DEPARTURE, stated out loud — and the flag that would restore the
-   * physics is pinned beside it, so flipping it cannot go unnoticed. */
-  ckT('spray still delivers with the loop STOPPED -- the declared aux-spray stand-in (#537)',
-      PZ.stepPressurizer(PZ.createPressurizer({}), stub(at(60), 0, true), DT, {}).spray_frac > 0 &&
-      PZ.SPRAY.needs_rcp === true && PZ.SPRAY.rcp_gate_enforced === false,
-      'physics says needs_rcp (Ginna TS Bases: "normal pressurizer spray is unavailable" on a ' +
-      'loss of offsite power); the sim declares the gate unenforced because the board has no ' +
-      'aux-spray control -- flip rcp_gate_enforced when it gets one');
-  ckT('...and the gate, when enforced, reads the BREAKER and not the flow -- natural ' +
-      'circulation is not a pump',
+  /* SPRAY WITH THE COOLANT PUMP STOPPED (#973; it replaces the #537 stand-in, which this block used
+   * to pin). `sp` is one step on a fresh vessel: err psi, loop kg/s, pump speed share, drivers. */
+  var CHG = { charging_kgs: 0.42, charging_h: W.h_l(260, 15.41) };
+  function sp(err, speed, d, mdot) {
+    var st = stub(at(err), mdot === undefined ? 200 : mdot, speed < 1);
+    st.omega = speed * RD.sources.PUMP.w_rated;
+    var p = PZ.createPressurizer({}), r = PZ.stepPressurizer(p, st, DT, d || {});
+    r._H = p.m_stm * p.h_stm + p.m_sat * p.h_sat + p.m_sub * p.h_sub;
+    r._M = p.m_stm + p.m_sat + p.m_sub;
+    return r;
+  }
+  function chg(o) { return Object.assign({}, CHG, o); }
+  var sStop = sp(0, 0, chg({ spray_manual: 1 })), sHalf = sp(0, 0, chg({ spray_manual: 0.5 }));
+  ckT('pump stopped, spray in hand: the water is the charging stream, the control\'s share of it (#973)',
+      sStop.spray_source === 'charging' && sStop.spray_kgs === 0 && Math.abs(sStop.aux_spray_kgs - 0.42) < 1e-12 &&
+      Math.abs(sHalf.aux_spray_kgs - 0.21) < 1e-12 && sStop.spray_no_flow === '',
+      'full ' + sStop.aux_spray_kgs + ', half ' + sHalf.aux_spray_kgs + ' kg/s; loop water ' + sStop.spray_kgs);
+  var sNone = sp(0, 0, { spray_manual: 1 }), sDry = sp(0, 0, chg({ spray_manual: 1, charging_kgs: 0 }));
+  ckT('no charging flow: no spray, the demand stands, and the reason is published',
+      sNone.spray_frac === 0 && sDry.spray_frac === 0 && sDry.spray_demand_frac === 1 && sDry.spray_no_flow === 'charging',
+      'delivered ' + sDry.spray_frac + ', demand ' + sDry.spray_demand_frac + ', reason ' + sDry.spray_no_flow);
+  ckT('natural circulation is not a pump: 200 and 1630 kg/s with the rotor at rest carry no loop spray (#537)',
+      sp(0, 0, { spray_manual: 1 }, 1630).spray_kgs === 0 && sNone.spray_kgs === 0 &&
+      sp(0, 1, { spray_manual: 1 }, 200).spray_kgs === PZ.SPRAY.max_kgs, 'rotor at speed at the same flow: full');
+  var sAuto = sp(60, 0, CHG), sAutoOn = sp(60, 1, CHG);
+  ckT('AUTO moves the loop spray valves only: pump stopped it delivers nothing and says so (WTSM 10.2)',
+      sAuto.spray_frac === 0 && sAuto.spray_demand_frac > 0.02 && sAuto.spray_no_flow === 'auto' &&
+      sAutoOn.spray_frac > 0 && sAutoOn.spray_source === 'loop',
+      'stopped ' + sAuto.spray_frac + ' of ' + sAuto.spray_demand_frac.toFixed(3) + ' asked; running ' + sAutoOn.spray_frac.toFixed(3));
+  ckT('the change-over has no step: 100 slices of pump speed move the delivery evenly, end to end',
       (function () {
-        var saved = PZ.SPRAY.rcp_gate_enforced;
-        PZ.SPRAY.rcp_gate_enforced = true;
-        /* 200 kg/s is inside this plant's own natural-circulation band (up to 244.5 kg/s):
-         * the retired flow proxy sprayed here at full authority, the breaker does not */
-        var stopped = PZ.stepPressurizer(PZ.createPressurizer({}), stub(at(60), 200, true), DT, {});
-        var running = PZ.stepPressurizer(PZ.createPressurizer({}), stub(at(60), 200, false), DT, {});
-        PZ.SPRAY.rcp_gate_enforced = saved;
-        return stopped.spray_frac === 0 && running.spray_frac > 0;
-      })(),
-      'breaker open at 441 lb/s (200 kg/s) of natural circulation -> no spray; breaker closed ' +
-      'at the same flow -> spray. The retired 100 kg/s literal could not tell these apart');
-  /* AUXILIARY SPRAY (stage 2c): the CVCS path that works EXACTLY when main spray cannot --
-   * "auxiliary spray to the vapor space ... during cool down if the reactor coolant pumps are
-   * not operating" (WTSM 3.2). Operator-commanded, never automatic. */
-  var rAux = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41, 0, true), DT,
-                                { aux_spray: 1.0, spray_manual: 0 });
-  ckT('AUX spray condenses with the RCPs STOPPED -- the capability #472 measured missing',
-      rAux.aux_spray_frac === 1 && rAux.aux_spray_duty_kW > 1000,
-      rAux.aux_spray_duty_kW.toFixed(0) + ' kW of VCT-cold condensing duty on ' +
-      rAux.aux_spray_kgs.toFixed(2) + ' kg/s -- roughly TWICE main spray\'s duty on 53 % of ' +
-      'its flow, which is why the #537 stand-in uses the main path and not this one');
-  /* THE DUPLICATED CONSTANT, PINNED (the protection-cadence / MDOT_RATED pattern): aux capacity
-   * is the CVCS charging maximum written down twice; the gate owns the consistency claim. */
-  var auxTie = CV.CVCS.charging_max_gpm() * 6.30902e-5 *
-               W.rho_l(PZ.SPRAY.aux_water_c, 15.41);
-  ck('aux capacity IS the CVCS charging maximum at charging-water density',
-     PZ.SPRAY.aux_max_kgs, auxTie, 0.06, 'kg/s');
-  ckT('...and a SOLID vessel zeroes aux spray too -- no steam space, nothing to condense',
+        var last = sp(0, 1, chg({ spray_manual: 1 })), big = 0, k, r;
+        if (last.aux_spray_kgs !== 0 || last.spray_kgs !== PZ.SPRAY.max_kgs) return false;
+        for (k = 99; k >= 0; k--) {
+          r = sp(0, k / 100, chg({ spray_manual: 1 }));
+          big = Math.max(big, Math.abs(r.spray_frac - last.spray_frac)); last = r;
+        }
+        return big < 0.0101 && last.spray_kgs === 0 && Math.abs(last.aux_spray_kgs - 0.42) < 1e-12;
+      })(), 'largest change per 1 % of speed under 1.01 % of full spray');
+  /* the vessel gets the water ITSELF, mass and heat (the loop's half is run_pwr2_engine's ledger) */
+  var sShut = sp(0, 0, chg({ spray_manual: 0 }));
+  ck('charging water lands in the vessel: its mass', (sStop._M - sShut._M) / DT, 0.42, 1e-6, 'kg/s');
+  ck('...and its heat, no more and no less', (sStop._H - sShut._H) / DT, 0.42 * CHG.charging_h, 0.5, 'kW');
+  ckT('a SOLID vessel takes no spray from either source, and says so',
       (function () {
-        var pzS2 = PZ.createPressurizer({ level_frac: 0.999999 });
-        driveSolid(pzS2, 340);
-        PZ.stepPressurizer(pzS2, stub(15.41, 0), DT, {});   /* flags update on first step */
-        return PZ.stepPressurizer(pzS2, stub(15.41, 0), DT, { aux_spray: 1.0 }).aux_spray_frac === 0;
+        var p = PZ.createPressurizer({ level_frac: 0.999999 }); driveSolid(p, 340);
+        PZ.stepPressurizer(p, stub(15.41, 0, true), DT, {});
+        var r = PZ.stepPressurizer(p, stub(15.41, 0, true), DT, chg({ spray_manual: 1 }));
+        return r.spray_frac === 0 && r.aux_spray_kgs === 0 && r.spray_no_flow === 'solid';
       })(), '');
   ckT('SI SHEDS THE HEATERS (NUREG-0737 II.E.3.1 (7), the #447 requirement)',
       once(-40, { si_active: true }).heater_kW === 0 &&
       once(-40, { si_active: true }).heaters_shed === true,
       'a -40 psi error would otherwise demand every bank');
-  /* THE VITAL BUS KILLS AUX SPRAY (#510 H-4): the charging pumps drive it, and they die on
-   * the same wire pwr2_cvcs pulls — before the gate a blackout plant delivered 29 gpm from
-   * a pump reporting zero flow, 541 psi of depressurization. */
-  var rAuxB = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41, 0), DT,
-                                 { aux_spray: 1.0, ac_available: false });
-  ckT('a BLACKOUT kills aux spray — the pump that drives it is a vital load (#510 H-4)',
-      rAuxB.aux_spray_frac === 0 && rAuxB.aux_spray_kgs === 0,
-      'commanded 1.0 on a dead bus: delivered ' + rAuxB.aux_spray_kgs.toFixed(2) + ' kg/s');
   /* EACH ACTUATING SIGNAL HAS ITS OWN EDGE (#510 H-6): a LOOP arriving AFTER an SI (the
    * operator re-loaded the heaters between) must shed AGAIN — the old OR'd single edge found
    * the OR already high and never fired, and 157.8 kW rode the diesels through the
@@ -451,16 +438,9 @@ function runSuite(RD, rec, quiet) {
       rSS.spray_frac === 1 && rSS.spray_stuck === true && rSS.spray_kgs > 0,
       rSS.spray_kgs.toFixed(2) + ' kg/s with the operator demanding 0 — the demand moves, ' +
       'the valve does not');
-  ckT('...and the stick obeys the ENFORCED gate: breaker open, no spray (#537)',
-      (function () {
-        var saved = PZ.SPRAY.rcp_gate_enforced;
-        PZ.SPRAY.rcp_gate_enforced = true;
-        var r = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41, 0, true), DT,
-                                   { spray_stick: true });
-        PZ.SPRAY.rcp_gate_enforced = saved;
-        return r.spray_frac === 0;
-      })(), 'a latched-open valve with no head passes nothing -- the failure is the VALVE, ' +
-            'not the demand (#200), so it must still bow to the physics gate when that is on');
+  ckT('...a spray valve stuck open is a LOOP valve: stop the pump and its flow stops, charging untouched',
+      (function () { var r = sp(0, 0, chg({ spray_stick: true, spray_manual: 0 })); return r.spray_frac === 0 && r.aux_spray_kgs === 0; })(),
+      'WTSM 4.1: the auxiliary line joins downstream of the normal spray valves');
   ckT('safeties open at 2500 psia and reseat 5 % lower, not at the lift point',
       (function () {
         var p = PZ.createPressurizer({});
@@ -1622,11 +1602,22 @@ var MUTATIONS = [
    * path that looks like it needs nothing done to it. */
   ['a restored save comes back with no shell metal (the path that needs no other migration)',
    'restoreShell(pz, P);\n    if (pz.m_stm !== undefined) return pz;', 'if (pz.m_stm !== undefined) return pz;'],
-  ['the spray gate reads FLOW again instead of the breaker (#537 -- natural circulation sprays)',
-   'if (SPRAY.needs_rcp && SPRAY.rcp_gate_enforced && sys.pumpTripped === true) sprayFrac = 0;',
-   'if (SPRAY.needs_rcp && SPRAY.rcp_gate_enforced && !(sys.mdot_loop > 100)) sprayFrac = 0;'],
-  ['the DECLARED departure is silently reversed (#537 -- the stand-in disappears)',
-   '    rcp_gate_enforced: false,', '    rcp_gate_enforced: true,'],
+  ['the spray reads loop FLOW again instead of the pump (#537: natural circulation sprays)',
+   'var loopShare = loopSprayShare(sys);', 'var loopShare = sys.mdot_loop > 100 ? 1 : 0;'],
+  ['loop spray keeps full flow with the pump stopped (the retired stand-in, #973)',
+   'sprayFrac *= loopShare;', ''],
+  ['the change-over steps at the breaker instead of following the rotor (#973)',
+   'if (sys.omega === undefined) return', 'if (true) return'],
+  ['AUTO opens the charging-pump spray (#973)',
+   'var m_aux = drivers.spray_manual === undefined ? 0 : askFrac', 'var m_aux = askFrac'],
+  ['the charging spray ignores how much the pump delivers (#973: spray from a stopped pump)',
+   'drivers.charging_kgs > 0 && isFinite(drivers.charging_h) ? drivers.charging_kgs : 0', '0.42'],
+  ['a stuck loop spray valve draws charging water (#973)',
+   'askFrac * (1 - loopShare) * chgKgs', '(pz.sprayStuck ? 1 : askFrac) * (1 - loopShare) * chgKgs'],
+  ['the charging water condenses steam and never enters the vessel (#973: its mass vanishes)',
+   'addPool(pz, m_aux * dt + dmA, (m_aux * dt * drivers.charging_h + dmA * pz.h_stm) / (m_aux * dt + dmA));',
+   'addPool(pz, dmA, pz.h_stm);'],
+  ['the reason for no spray is blank (#973)', "      spray_no_flow: noFlow,", "      spray_no_flow: '',"],
   ['the heater FAILURE seat is severed (a failed bank keeps heating) -- #507 wave 6',
    /* RE-ANCHORED at #573: the variable split into energized/delivered, so this anchor moved
     * with it. The mutation is the same one — the failure seat severed. */
@@ -1770,16 +1761,7 @@ var MUTATIONS = [
    * 1.8 % of setpoint motion again and the charging controller chases it. */
   ['the level program reads Tavg RAW again (channel noise becomes setpoint motion)',
    'var program_pct = 100 * (drivers.tavg_c !== undefined ? levelProgram(pz.tavgProg_c)',
-   'var program_pct = 100 * (drivers.tavg_c !== undefined ? levelProgram(drivers.tavg_c)'],
-  ['the aux-spray command is dead',
-   'var auxFrac = (drivers.aux_spray === undefined || drivers.ac_available === false)\n                  ? 0 : clip(drivers.aux_spray, 0, 1);',
-   'var auxFrac = 0;'],
-  ['aux spray gated on the RCPs (its reason to exist, inverted)',
-   'var auxFrac = (drivers.aux_spray === undefined || drivers.ac_available === false)\n                  ? 0 : clip(drivers.aux_spray, 0, 1);',
-   'var auxFrac = !(sys.mdot_loop > 100) ? 0 : ((drivers.aux_spray === undefined || drivers.ac_available === false) ? 0 : clip(drivers.aux_spray, 0, 1));'],
-  ['the aux-spray vital-bus gate is severed (#510 H-4 re-armed: 29 gpm through a blackout)',
-   'var auxFrac = (drivers.aux_spray === undefined || drivers.ac_available === false)\n                  ? 0 : clip(drivers.aux_spray, 0, 1);',
-   'var auxFrac = drivers.aux_spray === undefined ? 0 : clip(drivers.aux_spray, 0, 1);']
+   'var program_pct = 100 * (drivers.tavg_c !== undefined ? levelProgram(drivers.tavg_c)']
 ];
 
 /* ---- THE NULL MUTATION (#657) -------------------------------------------------------------

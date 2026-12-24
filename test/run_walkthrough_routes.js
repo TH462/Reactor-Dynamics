@@ -112,7 +112,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 3, re: /every (\d+) plant-minutes\. If the plant cools slower than -(\d+) °F per hour[^.]*, raise HX SPLIT by (\d+)\. If it cools faster than -(\d+) °F per hour, lower HX SPLIT by (\d+)/, order: [1, 2, 3, 4, 0] };
+var COOL11_STEER = { after_row: 1, re: /every (\d+) plant-minutes\. If the plant cools slower than -(\d+) °F per hour[^.]*, raise HX SPLIT by (\d+)\. If it cools faster than -(\d+) °F per hour, lower HX SPLIT by (\d+)/, order: [1, 2, 3, 4, 0] };
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -840,6 +840,9 @@ var ROUTES = {
      * MEASURED: typical 182-196 psia; the spray shut at step 11's entry and never reopened, 453.7 psia --
      * the leg still COMPLETES (the "step 15 strands" in the step's own record did not reproduce here) */
     end_psia_max: 400,
+    /* #973 (2026-12-23): and not under the pressure the next coolant-pump start needs, "at least 320 psig" (WTSM 19, ML11223A342, p. 19-3) =
+     * 335 psia. Typical route only (a late spray-off is a named mistake). MEASURED 374 / 371 / 375, seeds 42 / 7 / 1. */
+    end_psia_min: 335,
     /* step 4's relation row (relations plan, 2026-10-15) must tick on its own grading: it is a `cont` with no relief,
      * so this pins that the card's own route reaches it (MEASURED own tick 17.6 plant-min in, SG PRESS 881 psia) */
     own_row: { step: 4, row: 4 },
@@ -864,9 +867,9 @@ var ROUTES = {
               * degF (11.1 degC, the alarm), SPRAY OFF. */
              /* pass 6: the spray trigger's threshold is READ FROM THE CARD (`from_text`), and every
               * trigger is polled at 4 s of wall x the speed the card has set (`poll_wall_s`) */
-             /* 2026-12-22 (chained layman S-1): the split is STEERED by COOLDOWN RATE from 11d on (`COOL11_STEER`, the card's own sentence). */
+             /* 2026-12-22 (chained layman S-1): the split is STEERED by COOLDOWN RATE from 11b on (`COOL11_STEER`, the card's own sentence). */
              'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, steer: COOL11_STEER, on: [
-               { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } }] },
+               { ins: true, p: 'primary_pressure', op: '<', from_text: /PRIMARY PRESSURE to (?:fall|read) below (\d+) psi, with the spray still on/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } }] },
              /* step 6 (2026-09-25 bring-down): the spray is no longer a row `cmd` (a press-latched
               * `~` row flashed off while the flow ramped), so the player's two presses are named:
               * HEATER OFF, then SPRAY MANUAL at 50 %, one per tick. */
@@ -881,12 +884,11 @@ var ROUTES = {
       { id: 'hpi_before_blocks', kind: 'wrong order', at: 'cmd:set_trip_block', set: { policy: 'seq', order: [2, 0, 1] } },
       { id: 'double_rhr', kind: 'double press', at: 'cmd:set_rhr', set: { repeat: 2 } },
       { id: 'rewind_mid_dump_sp', kind: 'rewind mid-step', at: 'cmd:set_steam_dump_setpoint', set: { rewind_after: 1800 } },
-      /* 2026-12-10: the player who presses OFF at 30 °F, not the card's 45. The vessel head has boiled by then: level jumps, then
-       * drops, and SUBCOOLING LOW may come in (`no_forbid`). It must still finish, under the RHR limit. */
+      /* #973: the player who presses OFF 130 psi late, at 200 psi, not the card's 330. Ends lower (243 psia), harmless. */
       { id: 'spray_off_late', kind: 'press late', at: 'cmd:set_rhr_hx:2', must_complete: true, no_forbid: true, set: {
         policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
           { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
-          { ins: true, p: 'subcooling_margin', op: '<', v: 16.667, cmd: { action: 'set_spray', open: false } }] } },
+          { ins: true, p: 'primary_pressure', op: '<', v: 1.379, if_row_met: 2, cmd: { action: 'set_spray', open: false } }] } },
       /* #807 review item 4 (2026-09-26): spray OFF pressed at step 11's ENTRY (what the old card's
        * pulsing OFF invited), then 11b's own note two plant-minutes later -- "If OFF is already lit
        * under SPRAY, press MANUAL under SPRAY with its box at 50 %" -- then the typical 30 degF shut.
@@ -894,7 +896,7 @@ var ROUTES = {
       { id: 'spray_off_at_entry', kind: 'press early', at: 'cmd:set_rhr_hx:2', set: {
         base_spec: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr_hx', pct: 11 }] },
         on: [{ ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
-             { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } },
+             { ins: true, p: 'primary_pressure', op: '<', from_text: /PRIMARY PRESSURE to (?:fall|read) below (\d+) psi, with the spray still on/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } },
              { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /If OFF is already lit under SPRAY/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
       /* #965 strand sweep, item 1a: step 7's isolation 8 WALL-seconds late, at 60x, riding the player's speed holds. Before the
        * falling-pressure hold the clock stayed at 60x through the window: 480 plant-s late, tanks 95.96 %, 13c never met.
@@ -932,13 +934,19 @@ var ROUTES = {
       /* the false-positive guard on other seeds (WATCHDOG_SPEC §9): the typical player on seeds 7 and 123 raises no watch */
       { id: 'typical_seed7', kind: 'seed', at: '#1', seed: 7, must_complete: true, no_watch: true, set: {} },
       { id: 'typical_seed123', kind: 'seed', at: '#1', seed: 123, must_complete: true, no_watch: true, set: {} },
+      /* #973 critic round 1: two plant-minutes on every lit Continue, three on step 10's. Charging stands at 0 when the pump stops, so a row that graded the FLOW ticked with
+       * the spray still on, and step 6's watch said the spray was off. Injections cooldown11_flow_graded, cooldown10_watch_flow. */
+      { id: 'pause_2min', kind: 'pauses', at: '#10', must_complete: true, no_watch: true, ack_s: 180, ack_all: 120, end_low: true, set: {},
+        /* he presses OFF only while the row still asks for it */
+        override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, steer: COOL11_STEER, on: [
+          { ins: true, p: 'primary_pressure', op: '<', from_text: /PRIMARY PRESSURE to (?:fall|read) below (\d+) psi, with the spray still on/, psi: true, if_row_met: 2, if_row_unmet: 3, cmd: { action: 'set_spray', open: false } }] } } },
       { id: 'spray_off_at_rhr', kind: 'press early', at: 'cmd:set_rhr', must_complete: true, no_forbid: true,
         set: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr', active: true }, { action: 'set_rhr_hx', pct: 7 }] },
         override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
           { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
-          { ins: true, p: 'subcooling_margin', op: '<', from_text: /SUBCOOLING MARGIN[^.]*?below (\d+) °F/, cmd: { action: 'set_spray', open: false } },
-          { if_notice: true, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 10 } },
-          { after_fired: 2, ins: true, p: 'primary_pressure', op: '<', v: 2.5476, cmd: { action: 'set_spray', open: false } }] } } },
+          { ins: true, p: 'primary_pressure', op: '<', from_text: /PRIMARY PRESSURE to (?:fall|read) below (\d+) psi, with the spray still on/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } },
+          { if_notice: true, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 50 } },
+          { after_fired: 2, ins: true, p: 'primary_pressure', op: '<', v: 2.2718, cmd: { action: 'set_spray', open: false } }] } } },
     ],
   },
 };
@@ -1384,16 +1392,30 @@ var MUTATIONS = [
    * it strands at 340 degF, 528 psia (MEASURED). */
   { id: 'cooldown11_fixed_split', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'complete',
     why: 'cooldown 11 at a fixed HX SPLIT 11 % with no steering by COOLDOWN RATE, on the plant that ran at full power',
-    mutate: function (P) { var a = P.steps[10].accs; if (!COOL11_STEER.re.test(a[3].note)) throw new Error('cooldown11_fixed_split: step 11 moved');
-      a[3].ask = 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.'; a[3].note = ''; } },
+    mutate: function (P) { var a = P.steps[10].accs; if (!COOL11_STEER.re.test(a[1].note)) throw new Error('cooldown11_fixed_split: step 11 moved');
+      a[3].ask = 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.'; a[1].note = a[3].note = ''; } },
   { id: 'cooldown11_raise_by_10', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'rate',
     why: 'cooldown 11 raising HX SPLIT by 10: Cooldown Rate High lights on the plant that ran at full power',   /* MEASURED seed 42: -111 degF/hr, the alarm for 411 s; by 8 -93 and by 5 -87, no alarm (by 5 lit it while a second spray slowed the reading) */
-    mutate: function (P) { var a = P.steps[10].accs, n0 = a[3].note; a[3].note = n0.replace('raise HX SPLIT by 3', 'raise HX SPLIT by 10');
-      if (a[3].note === n0) throw new Error('cooldown11_raise_by_10: step 11 moved'); } },
+    mutate: function (P) { var a = P.steps[10].accs, n0 = a[1].note; a[1].note = n0.replace('raise HX SPLIT by 3', 'raise HX SPLIT by 10');
+      if (a[1].note === n0) throw new Error('cooldown11_raise_by_10: step 11 moved'); } },
   /* RETIRED 2026-12-23: `cooldown11_no_second_spray`. The defect it restored (the cold overpressure relief lifting at 415-419 psia, 8 to 15
    * times) is gone from the plant: the pressurizer's steel cools with the water beside it and loses heat (#855). Without the second spray pressure peaks at 299 psia, seeds 42 / 1 / 3.
    * `forbid_raise` above still names the relief on step 11. */
-  { id: 'cooldown11_old_watch', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
+  /* #973 (2026-12-23): 'forbid' -> 'end_low'. On charging water the margin never falls to the old card's 20 °F inside step 11, so its cue never comes, the
+   * spray runs on, and the leg ends at 21 psia. 'forbid' has its own injection now, `cooldown11_spray_off_early`. */
+  { id: 'cooldown11_spray_off_early', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
+    why: 'cooldown 11 telling the player to shut the spray below 430 psi, as the step opens: the hot vessel lifts the cold overpressure relief',
+    mutate: function (P) { var a = P.steps[10].accs[1]; if (a.p !== 'pressure_mpa') throw new Error('cooldown11_spray_off_early: step 11 moved');
+      a.v = 2.96; a.ask = a.ask.replace('below 330 psi', 'below 430 psi'); } },
+  { id: 'cooldown11_flow_graded', leg: 'pwr_cooldown', route: 'pause_2min', expect: 'end_low',
+    why: 'cooldown 11 and 12 graded on the spray FLOW: the row ticks with OFF never pressed, and the spray takes the plant far below 335 psi',
+    mutate: function (P) { [P.steps[10], P.steps[11]].forEach(function (st) { var a = st.accs.filter(function (e) { return e.p === 'spray_demand_pct'; });
+      if (a.length !== 1) throw new Error('cooldown11_flow_graded: the row moved'); a[0].p = 'spray_flow_pct'; }); } },
+  { id: 'cooldown10_watch_flow', leg: 'pwr_cooldown', route: 'pause_2min', expect: 'no_watch',
+    why: "step 6's watch graded on the spray FLOW: it says the spray is off while the switch stands in MANUAL at 50 %",
+    mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.watch || []).forEach(function (w) { if (w.id === 'cooldown.spray_until_rhr') { n++; w.p = 'spray_flow_pct'; } }); });
+      if (n !== 1) throw new Error('cooldown10_watch_flow: ' + n); } },
+  { id: 'cooldown11_old_watch', leg: 'pwr_cooldown', route: 'typical', expect: 'end_low',
     why: 'cooldown 11 as pass 6 met it: one row at 600x, the spray-off a note ("if it falls below 20 degF, press OFF under SPRAY now")',
     mutate: function (P) {
       var st = P.steps[10];
@@ -1407,8 +1429,7 @@ var MUTATIONS = [
    * WR_PEAKS scmin): 0.15-0.68 degC of bite, which seed 42 on Linux lost once #851 moved the noise phase. The old card ran 11c at 60x
    * with no window (one read every 240 plant-s); that is what this injection now plays. Typical route, same seeds: 24.29-24.48 degC. */
   /* RETIRED 2026-12-23 (#855): `cooldown11_spray_30`, the card above. The vessel's steel gives back less heat, so on this plant the margin bottoms
-   * at 12.58 degC (22.6 degF), over the 20 degF alarm: the card no longer does the harm. `cooldown11_old_watch` keeps the same `forbid`
-   * verdict proven on step 11 (Low Subcooling Margin at 78 psia). */
+   * at 12.58 degC (22.6 degF), over the 20 degF alarm: the card no longer does the harm. `cooldown11_spray_off_early` proves `forbid` now (#973). */
   /* #807 review item 4 (2026-09-26): cooldown 11 back to its one-row spray form (ungated, met by a press
    * at entry, no way-back line) on the route that presses OFF at entry */
   /* 2026-12-10: 'end_press' -> 'invariant'. The old card let the early press stand, and the leg ENDED at 463 psia; with the cooled vessel
@@ -2357,7 +2378,7 @@ function runJob(legId, routeId, mutId, ctx) {
       break;
     }
     /* --- Continue -------------------------------------------------------------------- */
-    if (c.awaiting_ack && (t() - S.ack0 >= (MIS0 && MIS0.ack_s && cur === resolveKey(proc, MIS0.at) ? +(process.env.WR_PAUSE_S || MIS0.ack_s) : ACK_S) || (c.paused && ++S.pauseN > 20))) {
+    if (c.awaiting_ack && (t() - S.ack0 >= (MIS0 && MIS0.ack_s && (MIS0.ack_all || cur === resolveKey(proc, MIS0.at)) ? +(process.env.WR_PAUSE_S || (cur === resolveKey(proc, MIS0.at) ? MIS0.ack_s : MIS0.ack_all)) : ACK_S) || (c.paused && ++S.pauseN > 20))) {
       if (st.pause_on_met) { out[k].pom = true; out[k].lit_adv_s = t() - S.ack0; }   // plant-s the clock ran while Continue was lit (S-1)
       if (S.spec.rewind_on_lit && !rewound) {   // the player presses Rewind on the lit card instead of Continue
         rewound = true; S.ack0 = null;
@@ -3190,6 +3211,8 @@ function runJob(legId, routeId, mutId, ctx) {
           if (t() - S.memo['ar' + i] < (w.after_row_s || 0)) return;
         }
         if (w.if_row_unmet != null && c2.accs && c2.accs[w.if_row_unmet - 1] && c2.accs[w.if_row_unmet - 1].met) return;
+        /* `if_row_met` (#973): the press belongs to the row after this one (1-based) -- the player waits for its tick */
+        if (w.if_row_met != null && !(c2.accs && c2.accs[w.if_row_met - 1] && c2.accs[w.if_row_met - 1].met)) return;
         /* `if_notice` (#965 sweep): the player acts on the card's STRAND NOTICE -- the trigger exists only while one is lit */
         if (w.if_notice && !c2.strand_notice) return;
         /* `if_watch` (WATCHDOG_SPEC): the player acts on the watchdog's message -- the trigger exists only while that watch's notice is up broken */
@@ -3199,7 +3222,7 @@ function runJob(legId, routeId, mutId, ctx) {
         if (w.if_text && !w.if_text.test([st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '))) return;
         if (w.from_text && S.memo['v' + i] === undefined) {
           var wtx = [st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '), wm = w.from_text.exec(wtx);
-          S.memo['v' + i] = wm ? (+wm[1]) * 5 / 9 : null; out[cur]['trig' + i + '_F'] = wm ? +wm[1] : null;
+          S.memo['v' + i] = wm ? (w.psi ? (+wm[1]) / 145.0377 : (+wm[1]) * 5 / 9) : null; out[cur]['trig' + i + (w.psi ? '_psi' : '_F')] = wm ? +wm[1] : null;   /* `psi` (#973): the card's threshold is a pressure */
         }
         if (w.from_text) { if (S.memo['v' + i] == null) return; w = Object.assign({}, w, { v: S.memo['v' + i] }); }
         if (w.from_row != null) w = Object.assign({}, w, { v: st2.accs[w.from_row - 1].v });   /* `from_row` (#878): the threshold is that row's own (1-based), so the route follows the card */
@@ -3800,6 +3823,11 @@ function verdicts(r) {
     var aFl = ROUTES[r.leg] && ROUTES[r.leg].after_floor_F, aFlNote = aFl != null && AF.tlo < aFl - 0.5 ? ' (under the card\'s ' + aFl + ' °F floor)' : '';
     v.after = { ok: afb.length === 0, name: 'the plant stays put after the last tick: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH, in ' + AF.s / 60 + ' plant-min untouched',
       note: (afb.length ? afb.join('; ') + ' | ' : '') + 'Tavg ' + f(AF.tlo) + ' to ' + f(AF.thi) + ' °F' + (aFl != null ? aFlNote : '') + ', rate tile ' + f(AF.ratelo, 0) + ' °F/hr, pressure ' + f(AF.prlo, 0) + ' psia, power from ' + f(AF.plo) + ' %' };
+  }
+  var epn = (r.typical || (misP && misP.end_low)) && ROUTES[r.leg] && ROUTES[r.leg].end_psia_min;
+  if (epn && res && res.end && res.kind === 'complete') {
+    v.end_low = { ok: res.end.pressure_psia >= epn, name: 'the leg ends with enough PRIMARY PRESSURE for the next coolant-pump start (' + epn + ' psia, 320 psig)',
+      detail: res.end.pressure_psia.toFixed(1) + ' psia at the end' };
   }
   var epm = ROUTES[r.leg] && ROUTES[r.leg].end_psia_max;
   if (epm && res.kind === 'complete' && res.end)

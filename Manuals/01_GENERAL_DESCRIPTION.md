@@ -66,7 +66,7 @@ FISSION HEAT (core)
 
 | System | Function |
 |--------|----------|
-| **RCP** | Forced circulation; spray effectiveness depends on RCP flow |
+| **RCP** | Forced circulation; drives the pressurizer spray. With it stopped, spray comes from the charging pumps and is weaker (**03** §5.3) |
 | **Pressurizer** | Pressure control (heaters / spray / PORV / spring safeties) |
 | **CVCS** | Charging, letdown, boron adjust, inventory make-up |
 | **HPI/LPI** | Merged emergency injection (high-head trickle, high volume at low pressure) |
