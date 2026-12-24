@@ -295,7 +295,8 @@ var STARTS = [
   var race = await p.evaluate(async function () {
     var say = function () { var e = document.querySelector('[data-item="bdVlvMsiv"]'); return e.querySelector('button').textContent + (e.classList.contains('bd-msiv-confirm') ? '+tag' : ''); }, o = { armed: say() };
     RD.__dev.service().handleCommand({ action: 'close_msiv' }); window.__cmds.length = 0;
-    for (var i = 0; i < 20 && RD.PwrBoard.lastSnapshot().instruments.msiv_open; i++) await new Promise(function (r) { setTimeout(r, 40); });
+    for (var i = 0; i < 60 && RD.PwrBoard.lastSnapshot().instruments.msiv_open; i++)   /* 0.8 -> 2.4 s: on a loaded Mac the shut valve had not reached the board (full run, 2026-12-23); CONFIRM? stands 3 s */
+      await new Promise(function (r) { setTimeout(r, 40); });
     document.querySelector('[data-item="bdVlvMsiv"] button').click(); await new Promise(function (r) { setTimeout(r, 500); });
     o.after = say(); o.cmds = window.__cmds.join(','); o.open = RD.__dev.service().assembleSnapshot().instruments.msiv_open; return o; });
   ck('MSIV: shut by the plant while CONFIRM? stands, the second press does not open it, and the button says OPEN', race.armed === 'CONFIRM?+tag' && race.cmds === '' && race.open === false && race.after === 'OPEN', JSON.stringify(race));
