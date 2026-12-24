@@ -161,11 +161,12 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc32</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc33</span>
       <time class="log-date mono" datetime="2026-12-23">23 December 2026</time>
     </summary>
     <ul>
       <li><span class="log-tag added">Added</span><strong>Walkthrough watchdog.</strong> If something an earlier step set up comes undone, the clock drops to 1× once and the instructor panel says which step, what is wrong and the fix; the control pulses. Where only going back helps, ⏪ Back to step N. Six checks across heat-up, cooldown and lower power.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The operator’s manual is rewritten.</strong> Eight chapters in plain language: the board, how the plant works, running it, and what to do when something fails.</li>
       <li><span class="log-tag changed">Changed</span><strong>The major components are redrawn.</strong> Reactor vessel, steam generator, pressurizer, turbine, condenser, pumps and valves.</li>
       <li><span class="log-tag changed">Changed</span><strong>The reactor vessel shows its water going.</strong> The level can fall below the core to the bottom of the vessel, and boiling water shows a froth layer.</li>
       <li><span class="log-tag changed">Changed</span><strong>Four control rod drives stand on the vessel</strong>, two control and two shutdown, and each pair moves with its bank.</li>
@@ -174,6 +175,7 @@
       <li><span class="log-tag changed">Changed</span><strong>Pipes show what is in them.</strong> Streaks in steam, bubbles that grow into pockets as water boils, and steam lying on top of the water when the flow is low. The coolant pump and the steam generator's bowl and U-tubes show it too.</li>
       <li><span class="log-tag added">Added</span><strong>OPEN and CLOSE buttons beside the valves on the diagram.</strong> The relief valve, its block valve, the accumulator valve, the auxiliary feedwater block valve and the main steam valve each have one.</li>
       <li><span class="log-tag changed">Changed</span><strong>The pressurizer loses heat to the room.</strong> With the heaters off, pressure falls about 110 psi (0.76 MPa) an hour at full power; it was 2.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Pressurizer spray with the coolant pump stopped comes from the charging pumps.</strong> It is about a tenth as strong, and more charging makes it stronger. AUTO does not use it.</li>
       <li><span class="log-tag changed">Changed</span><strong>AUX FEED WATER has a working AUTO.</strong> AUTO starts the pumps when feedwater is lost. STOP turns those starts off.</li>
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island follows the 1979 order to the end.</strong> The crew’s emergency cooling stops and starts, the block valve, the hydrogen and the coolant pump start each have a step. The plant then stays stable.</li>
       <li><span class="log-tag changed">Changed</span><strong>Scenarios light the board only when you must act.</strong> Point at any step to see its parts.</li>
@@ -193,7 +195,7 @@
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> Sets how fast LOAD walks, up and down: 1–200 MW/min, default 5.</li>
       <li><span class="log-tag added">Added</span><strong>Alarming numbers are boxed.</strong> While a limit alarm is in, the readings it watches turn amber (dashed box) or red (solid box) with a HI or LO tag.</li>
       <li><span class="log-tag changed">Changed</span><strong>All ten walkthroughs are reworded in plain language.</strong> Plant terms are explained, and expected alarms say they are normal.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Raise power is shorter.</strong> About 9½ minutes at reading pace. Steps 8 and 9 name the low pressure alarm the last load increases can light.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Raise Power has ten shorter steps</strong>, and says what to do if letdown shuts.</li>
       <li><span class="log-tag changed">Changed</span><strong>Startup moves the rods faster.</strong> Step 5 asks for FAST and step 7 for MED.</li>
       <li><span class="log-tag changed">Changed</span><strong>Load cuts walk.</strong> At 5 MW/min a cut no longer opens the steam dump; UNLOAD and TRIP still take the load off at once.</li>
       <li><span class="log-tag changed">Changed</span><strong>Turbine rpm reads above the generator</strong> instead of on the turbine card.</li>
@@ -204,7 +206,7 @@
       <li><span class="log-tag changed">Changed</span><strong>SG temperature and pressure read inside the steam generator.</strong> The SG TEMP box beside it is gone, and the STEAM tile shows steam flow only. SG PRESS stays on the steam dump card.</li>
       <li><span class="log-tag changed">Changed</span><strong>STEAM PRESS is now SG PRESS</strong> on the steam dump card, the chart and the walkthroughs, matching the SG PRESS HI alarm.</li>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough and scenario steps ask for feedback in words.</strong> The 👍/👎 under each step is now "If you had issues with this step, leave feedback." The link opens the feedback form for that step.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Accumulators Still Lined Up alarms below 1600 psig</strong> (was 1000 psig), the Ginna value; manual chapters 04, 05, 06, 09 and 12 follow.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Accumulators Still Lined Up alarms below 1600 psig</strong> (was 1000 psig), the Ginna value.</li>
       <li><span class="log-tag changed">Changed</span><strong>The residual heat removal (RHR) heat exchanger is about a quarter smaller</strong>, sized to its sourced design point. In the cooldown walkthrough you now set HX SPLIT by watching COOLDOWN RATE; old saves get the new exchanger.</li>
       <li><span class="log-tag changed">Changed</span><strong>Warm cooling water costs output.</strong> At full power 85 °F (29.4 °C) water makes 94 MW, not 100; the reactor does not move. Walkthroughs start at 50 °F (10 °C).</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A notice in the side panel no longer pushes the walkthrough down.</strong></li>
@@ -261,7 +263,7 @@
       <li><span class="log-tag fixed">Fixed</span><strong>CORE UNCOVERED no longer reads 0 with the core voided while a pump runs.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Stopping or resetting a scenario returns the clock to 1× when the scenario set the speed.</strong> A speed you chose stays.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Clear all failures clears every failure, and casualties the plant raises itself appear on the Failures tab.</strong></li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Cooldown: the spray cut-off step runs at 10× and says how late is fine (45 down to 40 °F, never before 45 °F).</strong></li>
+      <li><span class="log-tag changed">Changed</span><strong>Cooldown shuts the spray below 330 psi (2.28 MPa)</strong>, not on SUBCOOLING MARGIN.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The speed line names a walkthrough's mid-step drop to a slower speed.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Main Menu's Continue no longer offers an earlier step of a walkthrough just finished.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Heat-up step 8 names Shutdown Cooling Not In Service when pressure reaches 598 psi before the plant passes 350 °F.</strong></li>
