@@ -2453,7 +2453,7 @@ function runJob(legId, routeId, mutId, ctx) {
     /* --- invariant: trip / bound ------------------------------------------------------- */
     var scr = !!((s.rps_state && s.rps_state.scrammed) || (s.true_state && s.true_state.scrammed));
     if (scr && !scramSent && !scriptsTrip && !scrAtEntry) {
-      result = { kind: c.trip_notice ? 'trip_named' : 'trip_unnamed', step: k + 1, why: 'reactor trip, cause ' + tripCause() }; break;
+      result = { kind: c.trip_notice || proc.trip_ok === true ? 'trip_named' : 'trip_unnamed', step: k + 1, why: 'reactor trip, cause ' + tripCause() }; break;
     }
     if (el > S.bound && !c.awaiting_ack) {
       /* #965: a strand the card NAMES (`strand_notice`: the row's own `strand` says the plant cannot meet it and which

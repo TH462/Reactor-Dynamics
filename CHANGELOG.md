@@ -62,7 +62,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Raise Power says in advance how far ΔREF falls and that it comes back**, has a line for water that is too hot (above 588 °F, 309 °C), asks for LATCH if the turbine trips, and can end
   the boron wait of step 9 early when ΔREF already reads +7.0 °F. Lower Power 1 does its sum itself, Lower Power 5 has a line for water left too warm, and Pressure Control 3 has one for pressure
   that went too low. Cooldown 11 no longer asks for SPRAY again after the player switched it off. The walkthroughs are called by the names on their buttons ("Startup Part 3").
-- **After a reactor trip that ends a walkthrough, Continue goes dark** and the message stands once, in the red box. The planned stop at the accumulator valve no longer reads as an emergency, a hold that
+- **After a reactor trip that ends a walkthrough, Continue goes dark** and the message stands once, in the red box. Cooldown, and Heatup before the shutdown rods are out, need no reactor that
+  can run: they go on after a SCRAM, with no box (`trip_ok`). The planned stop at the accumulator valve no longer reads as an emergency, a hold that
   starts over says "counting again", a finished walkthrough opens at its first line, and the Main Menu names every starting condition in words. Heatup 10's subcooling peak is about 140 °F (78 °C), not 149
   (MEASURED 139.6 to 140.0 on three seeds).
 - **Walkthrough wording, second pass**: every rule is a full sentence ("If the water is above 584 °F, tap INSERT 3 times."), the words over the rules say what to do

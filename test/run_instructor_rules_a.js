@@ -480,7 +480,8 @@ function shipped() {
   var s = svc(true, 'pwr_heatup', 'cold_shutdown'); to(s, 2); s.handleCommand({ action: 'scram' }); var c = run(s, 20);
   check('SCRAM in heatup step 2: the message shows, and the notice that the walkthrough cannot carry on does not', said(c) === 'heatup.scram_latched' && c.watch_notice.pause && !c.trip_notice, said(c) + ', trip notice ' + c.trip_notice);
   s.handleCommand({ action: 'instructor_leave', id: 'heatup.scram_latched' }); c = run(s, 5);
-  check('... after "Leave it" the trip notice stands again', !said(c) && c.trip_notice, said(c) + ', trip notice ' + c.trip_notice);
+  var c2x = !said(c) && !c.trip_notice; s = svc(true, 'pwr_heatup', 'cold_shutdown'); to(s, 3); s.handleCommand({ action: 'scram' }); run(s, 20); s.handleCommand({ action: 'instructor_leave', id: 'heatup.scram_latched' }); c = run(s, 5);
+  check('... after "Leave it" the trip notice stands from step 3 on; step 2 asks for the reset itself and has none', c2x && !said(c) && c.trip_notice, c2x + ', ' + said(c) + ', trip notice ' + c.trip_notice);
   s = svc(true, 'pwr_heatup', 'cold_shutdown'); to(s, 8); s.handleCommand({ action: 'set_heater', auto: true }); c = run(s, 30); var a = said(c); s.handleCommand({ action: 'scram' }); c = run(s, 1.5);
   check('a rule not written for a trip gives way to the trip notice', a === 'heatup.heaters_early' && said(c) !== a, a + ', then ' + said(c));
   /* the tanks emptied with the rules off; the save is opened with them on */

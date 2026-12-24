@@ -6035,7 +6035,7 @@ if (!only && RUN_B) {
       svc.handleCommand({ action: 'scram' });
       var s = tickN(svc, 60);
       var c = s.instructor.checklist;
-      var want = !SCRIPTS[p.id];
+      var want = !SCRIPTS[p.id] && !p.trip_ok;   // `trip_ok`: Cooldown, and Heatup before its rods are out, go on after a trip (2026-12-24)
       var saidIt = isTripMsg(s);
       if (!!c.trip_notice !== want) bad.push(p.id + ': banner ' + !!c.trip_notice + ', wanted ' + want);
       if (saidIt !== want) bad.push(p.id + ': comment ' + saidIt + ', wanted ' + want);
@@ -6044,8 +6044,8 @@ if (!only && RUN_B) {
     ck('2ai.3 a trip lights the banner AND the comment on all 5 covered legs, and on NEITHER exempt leg (#709)',
        bad.length === 0,
        bad.length ? bad.join('; ')
-                  : 'covered: ' + POOL.filter(function (p) { return !SCRIPTS[p.id]; }).map(function (p) { return p.id; }).join(', ') +
-                    '  |  exempt and silent: ' + POOL.filter(function (p) { return SCRIPTS[p.id]; }).map(function (p) { return p.id; }).join(', '));
+                  : 'covered: ' + POOL.filter(function (p) { return !SCRIPTS[p.id] && !p.trip_ok; }).map(function (p) { return p.id; }).join(', ') +
+                    '  |  exempt and silent: ' + POOL.filter(function (p) { return SCRIPTS[p.id] || p.trip_ok; }).map(function (p) { return p.id; }).join(', '));
   })();
 
   /* 2ai.4 — IT INFORMS; IT DOES NOT RESCUE. The player is being TOLD, not carried: the step
@@ -6096,6 +6096,7 @@ if (!only && RUN_B) {
   (function () {
     var svc = mkSvcT('cold_shutdown');
     svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' });
+    svc.instructor.checklist.proc = Object.assign({}, svc.instructor.checklist.proc, { trip_ok: 0 });   // the notice itself is under test; step 1 of the shipped heatup goes on after a trip
     var s0 = tickN(svc, 40);
     var healthy = !s0.instructor.checklist.trip_notice && !isTripMsg(s0);
     svc.handleCommand({ action: 'scram' });
@@ -6121,6 +6122,7 @@ if (!only && RUN_B) {
   (function () {
     var svc = mkSvcT('cold_shutdown');
     svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' });
+    svc.instructor.checklist.proc = Object.assign({}, svc.instructor.checklist.proc, { trip_ok: 0 });   // the notice itself is under test; step 1 of the shipped heatup goes on after a trip
     tickN(svc, 40);
     svc.handleCommand({ action: 'scram' });
     var s1 = tickN(svc, 60);
