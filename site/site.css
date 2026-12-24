@@ -223,6 +223,8 @@ html[data-channel="dev"] .brand-test {
 .methods th, .methods td { padding: 8px 0; border-top: 1px solid var(--rule-2); text-align: left; vertical-align: top; color: var(--text-2); font-weight: 400; }
 .methods th { width: 34%; padding-right: 16px; color: var(--text); font-weight: 500; }
 .methods tr:first-child > * { border-top: 0; padding-top: 0; }
+.methods .grp th { width: auto; padding: 26px 0 8px; border-top: 0; color: var(--text); font: 500 14px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.methods .grp:first-child th { padding-top: 0; }
 .compare td { padding-right: 16px; }
 .compare tr:first-child > * { color: var(--muted); }
 .compare td:last-child, .compare th:last-child { padding-right: 0; }

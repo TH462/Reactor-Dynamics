@@ -106,19 +106,33 @@
   </section>
 
   <!-- Constants: engines/pwr2/pwr2_kinetics.js (beta 0.006502, mean delay 13.04 s; boron 10 pcm/ppm; I-135 6.57 h, Xe-135 9.21 h; four decay
-       heat groups) and Manuals/12_SIM_PHYSICS.md 4.3 (Doppler -1.08 pcm/F at full power: 100 F = 108 pcm = 11 ppm), 4.5, 5.1, 5.2, 5.5. -->
+       heat groups; the other systems: the headers of engines/pwr2/pwr2_*.js) and Manuals/12_SIM_PHYSICS.md 4.3 (Doppler -1.08 pcm/F at full power: 100 F = 108 pcm = 11 ppm), 4.5, 5.1, 5.2, 5.5. -->
   <section class="part">
     <h2 id="inside-the-model">Inside the model</h2>
     <div>
       <table class="methods">
+        <tr class="grp"><th scope="colgroup" colspan="2">Reactor</th></tr>
         <tr><th scope="row">Delayed neutrons</th><td>Point kinetics with six groups of delayed neutrons. About 0.65&nbsp;% of the neutrons come late, 13&nbsp;seconds on average. Without them power would change too fast to control.</td></tr>
         <tr><th scope="row">Doppler effect</th><td>Hotter fuel absorbs more neutrons, so a rise in power slows itself. At full power, fuel that is 100&nbsp;&deg;F (56&nbsp;&deg;C) hotter does the work of 11&nbsp;ppm of boron.</td></tr>
         <tr><th scope="row">Water temperature</th><td>Water slows neutrons so that they can split atoms. Warm water is thinner and does this less well. Boron in the water weakens the effect.</td></tr>
         <tr><th scope="row">Xenon and iodine</th><td>Iodine from split atoms decays into xenon (half-life 6.6&nbsp;hours), and xenon decays in turn (9.2&nbsp;hours) or absorbs a neutron.</td></tr>
         <tr><th scope="row">Decay heat</th><td>The heat left after a shutdown, in four groups fitted to the ANS&nbsp;5.1 standard of 1971.</td></tr>
-        <tr><th scope="row">Water and steam</th><td>Nine sections of coolant loop, each with its own temperature, that can boil. Properties are fitted to the IAPWS-95 standard. Pump, friction and density set the flow.</td></tr>
-        <tr><th scope="row">Pipe breaks</th><td>Water leaves no faster than choked flow allows, the limit in a real break.</td></tr>
         <tr><th scope="row">Core damage</th><td>Above about 2012&nbsp;&deg;F (1100&nbsp;&deg;C) the metal around the fuel reacts with steam and gives off heat and hydrogen.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Coolant</th></tr>
+        <tr><th scope="row">Water and steam</th><td>Nine sections of coolant loop, each with its own temperature, that can boil. Properties are fitted to the IAPWS-95 standard. Pump, friction and density set the flow.</td></tr>
+        <tr><th scope="row">Pressurizer</th><td>A region of steam above water. Heaters boil the water, spray condenses the steam, and the pressure is what results.</td></tr>
+        <tr><th scope="row">Boron</th><td>Tracked by weight as water is added and drawn off.</td></tr>
+        <tr><th scope="row">Pipe breaks</th><td>Water leaves at choked flow, the limit that applies in a real break.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Steam side</th></tr>
+        <tr><th scope="row">Steam generator</th><td>One body of water and steam, gaining feedwater and losing steam. At full power it holds enough water for about 78&nbsp;seconds without feedwater.</td></tr>
+        <tr><th scope="row">Feedwater</th><td>The automatic control compares level, steam flow and feed flow, as real plants do.</td></tr>
+        <tr><th scope="row">Turbine</th><td>The simplest part. Output is the heat in the steam that the valves let through, times a fixed efficiency of one third.</td></tr>
+        <tr><th scope="row">Condenser</th><td>Its vacuum depends on the cooling water. Warm water gives less vacuum and fewer megawatts.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Safety and controls</th></tr>
+        <tr><th scope="row">Emergency cooling</th><td>The pumps deliver less against higher pressure. The accumulators, tanks under gas pressure, empty by themselves when pressure falls.</td></tr>
+        <tr><th scope="row">Containment</th><td>One volume of air and steam, with spray, fan coolers and walls that soak up heat.</td></tr>
+        <tr><th scope="row">Automatic trips</th><td>Most settings and delays come from published documents for the Ginna plant in New York.</td></tr>
+        <tr><th scope="row">Gauges</th><td>Each lags a little and carries noise. The trips and automatic controls read the same gauges as you.</td></tr>
       </table>
     </div>
   </section>
