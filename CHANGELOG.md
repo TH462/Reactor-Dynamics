@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.3-rc35] — 2026-12-24
+
 - **The small-break list's last row checks off in every game** (2026-12-24): it waited for subcooling and pressurizer level to come back
   together, and on 3 of 16 seeds and on CI (run 51518140595) they never did. It now goes by subcooling above 20 °F (11 °C) alone, which
   comes at 98:49 to 99:43 on all 16 seeds. ECCS STOP there still uncovers the core, 1 h 23 min later.
@@ -49,9 +51,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   408 psi (2.81 MPa). `RD.INSTRUCTOR_NOTES` names a sentence by how it begins, so a reworded sentence shows again and `run_instructor_rules_a` reddens.
 - **Instructor rules, third review round** (not wired to the simulator; no page loads them). Two rules spoke to a player who was only slow: power 9.6 to 10 % in step 15 of Startup Part 2 once OUTPUT reads 8 MW, and IR HIGH FLUX in step 16 before BLOCK was pressed. New rules in Startup Part 2: main feed isolated (RESTORE, then AUTO), main feed left out of AUTO, turbine tripped, trip blocks released, letdown shut. The gpm advice is silent while main feed is isolated or in AUTO. In Shutdown Part 1 WITHDRAW is no longer asked for with the rods all the way out: Rewind to step 5. "LATCH was refused" says what to press for each cause. `run_instructor_rules` runs in six parts, with a new check on all six walkthroughs: a player who waits 20 plant-minutes before each press.
 - **Instructor rules, second review round** (not wired to the simulator; no page loads them). "LATCH was refused" shows only after a refused LATCH and goes when the turbine latches; no doubt comes from elapsed time any more. When AVG COOLANT TEMPERATURE does not agree with T-HOT and T-COLD, SG PRESS decides which side is wrong. New rules: letdown shut in Shutdown Part 1, power above 9 % too early in Startup Part 2. SPRAY 50 is not asked for from PRESSURIZER LEVEL 80 % up. `run_instructor_rules` 107 to 148.
-
-## [Alpha 1.11.3-rc34] — 2026-12-23
-
 - **A break in the cold leg passes what a real one can (#946).** The hole now chokes: hot water and steam
   leave no faster than critical flow allows (homogeneous equilibrium model, checked against the NRC's Moody
   readings), where before it passed up to about four times that. With the loop stopped, the hole takes water
