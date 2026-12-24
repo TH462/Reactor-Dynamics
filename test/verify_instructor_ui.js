@@ -147,7 +147,10 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   var bn = function () { return ev(function () { return !!document.querySelector('.ckl-trip'); }); }, b1 = await bn();
   ck('SCRAM pressed in heatup step 2: the message shows, the step is paused, and nothing says that the walkthrough is over', /SCRAM still reads SCRAMMED/.test(v2.msg || '') && v2.hold && !b1, [v2, b1]);
   await pg.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await ride(3); v2 = await see();
-  ck('Leave it: the trip notice is back', !/still reads/.test(v2.msg || '') && await bn(), v2);
+  var two = !/still reads/.test(v2.msg || '') && !(await bn()) && /Press it once to reset it/.test(v2.card || '');   // step 2 asks for the reset itself (`trip_ok`, 2026-12-24)
+  await begin('pwr_heatup', 3); await ev(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await ride(10);
+  await pg.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await ride(3); v2 = await see();
+  ck('Leave it: step 2 asks for the reset and goes on, from step 3 the trip notice is back', two && !/still reads/.test(v2.msg || '') && await bn(), [two, v2]);
 
   await begin('pwr_heatup', 3);
   await pg.click('[data-item="imrppxt2aqd"]', { timeout: 5000 }); await ride(15); v2 = await see(); await pic('8_tanks');
