@@ -3803,6 +3803,7 @@ select.num-input { width: auto; }
 .ckl-do .ckl-do-done { color: var(--muted); }
 .ckl-do .ckl-do-done::before { content: "✓"; }
 .ckl-alarm { font-size: 13px; line-height: 1.35; color: var(--text-2); margin: 4px 0 6px; }
+.ckl-short-go { font-weight: 700; color: var(--text); }
 .ckl-short .ckl-tick { font-size: 12.5px; font-weight: 400; border-bottom: 0; padding: 1px 0 1px 18px; text-indent: -18px; }
 .ckl-short .ckl-tick .ckl-crit-when { text-indent: 0; }
 .ckl-more-say { font-size: 13px; line-height: 1.35; color: var(--text); margin: 2px 0; }

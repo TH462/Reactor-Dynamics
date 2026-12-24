@@ -1192,6 +1192,9 @@ var MUTATIONS = [
      * any operating-leg step), so a bare deletion can leave the step ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
     mutate: function (P) { var n = 0; var st = P.steps[1], was = st.alarm; st.alarm = was.replace('low pressurizer pressure', 'high heatup rate'); if (st.alarm !== was) n++;   /* the face's alarm line since 2026-12-24 (short form) */
       if (n !== 1) throw new Error('lower_2_ppl_unnamed: sentence not found'); } },
+  { id: 'lower_2_no_alarm_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
+    why: 'lower power 2 without its alarm line: a short step is graded for alarms whether or not it names any',
+    mutate: function (P) { if (!P.steps[1].alarm) throw new Error('lower_2_no_alarm_line: no line to delete'); delete P.steps[1].alarm; } },
   { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'invariant',
     why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman; 550 since #870)',
     /* #808: on the aux-feed Mode 3 lineup a plant stranded at 7 % TRIPS on SG lo-lo at ~28 plant-min
@@ -2125,7 +2128,7 @@ function runJob(legId, routeId, mutId, ctx) {
        * ("can light", "may come in ... or not at all") is that note's own. */
       var expN = [st.note || ''].concat((st.accs || []).map(function (e) { return e.note || ''; }))
         .filter(function (n) { return /(^|[^n])expected|\b(?:expect|see) (?:an|two|three|four) alarms?\b/i.test(n.replace(/unexpected/gi, ''));   /* #969: the template is now "Expect an alarm ...: Name. This is normal." or "You may see an alarm" (the hedge) */ });
-      if (expN.length) {
+      if (expN.length || st.do) {   /* a SHORT step is always graded: its claim is the alarm line on its face, and no line claims no alarm */
         var lcA = expN.join(' ').toLowerCase();
         /* labels match with any trailing " (...)" qualifier stripped too (2026-12-21, critic L1): "Heatup Rate High (...)" and the other
          * bracketed labels are named in prose without the bracket. BLIND SPOT (critic L3): a caution lit and cleared BETWEEN broadcasts
@@ -2140,7 +2143,8 @@ function runJob(legId, routeId, mutId, ctx) {
         var reqN = expN.filter(function (n) { return !/\b(can|may|might)\b|or not at all/i.test(n); }).join(' ').toLowerCase();
         var nmR = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); return lb.length > 3 && reqN.indexOf(lb) >= 0; })
           .map(function (a) { return a.id; });
-        if (nmA.length) { out[k].named = nmA; out[k].named_req = nmR; out[k].standing = Object.keys(S.alarm0);
+        if (st.do) { out[k].named = nmA; out[k].named_req = []; out[k].named_hedged = true; out[k].standing = Object.keys(S.alarm0); }   /* "are normal here" does not say they must come */
+        else if (nmA.length) { out[k].named = nmA; out[k].named_req = nmR; out[k].standing = Object.keys(S.alarm0);
           /* warning/critical already lit at entry: a note that claims the standing set ("lit since", "still lit") must name them
            * all (critic round 1, MEDIUM 1). An arrival note ("... come in: expected") claims only what arrives. */
           if (expN.some(function (n) { return /lit since|still lit/i.test(n); })) out[k].standing_wc = (s.alarms || []).filter(function (a) { return S.alarm0[a.id] && (a.priority === 'warning' || a.priority === 'critical'); }).map(function (a) { return a.id; });
@@ -3447,6 +3451,9 @@ function faceSpec(st, spec) {
   need(/Once a plant-minute, if AVG COOLANT TEMPERATURE/);
   var o = Object.assign({}, spec, { to: ld, step: spec.from - ld, ins_above: +ins[1], pull: +ins[2], dwell: 60 });
   if (rt) o.rate = +(rt[1] || rt[2]); else delete o.rate;
+  /* the face and the measured route must agree: a tap count typed wrong on the card would otherwise only be played, and can pass */
+  var said = [['LOAD', ld, spec.to], ['INSERT at', +ins[1], spec.ins_above], ['INSERT taps', +ins[2], spec.pull], ['WITHDRAW taps', spec.last ? +need(/tap WITHDRAW (\d+) times/)[1] : 0, spec.last ? spec.last.wd_rate : 0]];
+  said.forEach(function (q) { if (q[1] !== q[2]) throw new Error('the face of "' + st.text + '" says ' + q[0] + ' ' + q[1] + ', the measured route uses ' + q[2]); });
   if (spec.last) { var wd = need(/tap WITHDRAW (\d+) times/); o.last = Object.assign({}, spec.last, { pull: +ins[2], wd_rate: +wd[1] }); }
   return o;
 }
@@ -3643,7 +3650,7 @@ function verdicts(r) {
      * control_kernel alarmHeldClass, now 0 raised) and shutdown 1 reactor_trip + turbine_trip (+30 s, the scram; Ginna UFSAR ch10 ML20339A040, turbine
      * solenoid trip "1. Reactor trip (from trip breakers)": named in the note). INJECTION shutdown_1_trip_unnamed. */
     if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) { var wcBad = [], wcN = 0;
-      (r.steps || []).forEach(function (st) { if (st.named) return; wcN++;
+      (r.steps || []).forEach(function (st) { if (st.named && st.named.length) return; wcN++;   /* a short step's `named` is empty when its face names no alarm */
         (st.raised_wc || []).forEach(function (id) { wcBad.push('step ' + st.n + ' raises ' + id + ' at +' + (st.wc_at || {})[id] + ' s, no "expected" note names it'); }); });
       v.named_wc = { ok: wcBad.length === 0, name: 'on an operating leg, a step with no "expected" note raises no warning or critical',
         note: wcBad.length ? wcBad.join('; ') : wcN + ' no-note steps graded, none raised' }; }

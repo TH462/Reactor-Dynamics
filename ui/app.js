@@ -6400,10 +6400,12 @@
   function cklShortDo(st, ck, over) {
     var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 ? [] : RD.CklShort.now(st, row, ck.do_met);
     return '<ol class="ckl-do">' + st.do.map(function (d, k) {
-      var on = now.indexOf(k) >= 0, past = !on && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
+      var on = now.indexOf(k) >= 0; if (d.fix && !on && (over || !RD.CklShort.off(st, k, ck.do_met))) return '';
+      var past = !on && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
       return '<li class="' + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(d.t) + '</li>';
     }).join('') + '</ol>' + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '') +
-      (RD.CklShort.warp(st) ? '<div class="ckl-alarm ckl-short-warp">' + mesc(RD.CklShort.warp(st)) + '</div>' : '');
+      /* once Continue lights, this line says so: the same line, so nothing on the card moves */
+      (!RD.CklShort.warp(st) ? '' : ck.awaiting_ack && !over ? '<div class="ckl-alarm ckl-short-go">Press Continue.</div>' : '<div class="ckl-alarm ckl-short-warp">' + mesc(RD.CklShort.warp(st)) + '</div>');
   }
   function cklShortTicks(st, ck, over) {
     var avs = over ? st.accs.map(function () { return { met: true }; }) : (ck.accs || []);
@@ -6782,7 +6784,7 @@
       if (kindCls) h += cklStepIsAction(st)
         ? '<div class="ckl-kind ckl-kind-action"><i aria-hidden="true"></i>Your action</div>'
         : '<div class="ckl-kind ckl-kind-event"><i aria-hidden="true"></i>Watch</div>';
-      if (short && !lastShown) h += RD.CklShort.line(pr, ck);
+      if (short && !lastShown) h += RD.CklShort.line(pr, ck, !!$('cklRun').closest('.ckl-phone-open'));
       h += '<div class="ckl-txt">' + (short ? '' : (i + 1) + '. ') + mesc(st.text) +
         (st.crew ? ' <span class="ckl-crew">what the crew did, not a recommendation</span>' : '') + '</div>';
       /* `idea` — WHAT TO UNDERSTAND, GIVEN MORE WEIGHT THAN WHAT TO DO NEXT *(OWNER RULING, 2026-11-13:
@@ -7326,10 +7328,12 @@
     var prevLog = cklScroller();
     var prevTop = prevLog ? prevLog.scrollTop : 0;
     if (prevLog && !firstBuild && cklState.ownTop != null) cklNoteReader(prevLog);   /* a scroll whose event has not arrived yet: the rebuild would claim its position as ours */
+    /* the keyboard's place: More or the one line, whichever has the focus, on EVERY rebuild (the plant's own redraws too) */
+    var kb = document.activeElement, kbSel = !kb || !cur.contains(kb) ? '' : kb.hasAttribute('data-ckl-whyfold') ? '[data-ckl-whyfold]' : kb.hasAttribute('data-ckl-line') ? '[data-ckl-line]' : '';
     cur.innerHTML = h;
     /* `why_fold`: the rebuild replaced the disclosure the keyboard was on; put focus back on the new one
      * (here, not in the click handler: the card is rebuilt on the paint after it) */
-    if (cklWhyFocus) { cklWhyFocus = false; var wfB = cur.querySelector('[data-ckl-whyfold]'); if (wfB) wfB.focus(); }
+    if (cklWhyFocus || kbSel) { var wfB = cur.querySelector(cklWhyFocus ? '[data-ckl-whyfold]' : kbSel); cklWhyFocus = false; if (wfB) wfB.focus({ preventScroll: true }); }
     cklPairPanel(s, ck, pr);
     // Persistent highlight for the up-next step (#244 item 5) — applied on every key
     // change so it survives step advances and hover churn; cleared when the run ends.
@@ -12914,7 +12918,7 @@
       }
       if (e.target.closest('[data-ckl-stop]')) { releaseHold('walkthrough'); cmd({ action: 'stop_checklist' }); return; }
       var ln = e.target.closest('[data-ckl-line]');   // the one line of a small screen opens and closes the full step
-      if (ln) { var ph = ln.closest('.ckl-phone'); if (ph) ph.classList.toggle('ckl-phone-open'); return; }
+      if (ln) { var ph = ln.closest('.ckl-phone'); if (ph) ln.setAttribute('aria-expanded', String(ph.classList.toggle('ckl-phone-open'))); return; }
       var wf = e.target.closest('[data-ckl-whyfold]');
       if (wf) {   // `why_fold`: a real <button>, so Enter and Space arrive here as this click
         var wfCk = latest && latest.instructor && latest.instructor.checklist;

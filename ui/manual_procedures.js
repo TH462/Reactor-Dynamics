@@ -4558,9 +4558,10 @@
          * against a 571.8 degF programme). It reaches no protection setpoint and does not scram.
          * Out of band, not dangerous — the dangerous part was the check-off. */
         { text: 'Lower the load to 75 MW. The reactor follows the turbine.',
-          do: [{ t: 'Type 75 in LOAD and press Enter.', rows: [0, 1], until: { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 } },
+          do: [{ t: 'Type 5 in RATE and press Enter.', rows: [0, 1, 6], fix: true, until: { p: 'load_rate_mwe_min', op: '<', v: 5.01 } },
+               { t: 'Type 75 in LOAD and press Enter.', rows: [0, 1], until: { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 } },
                { t: 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times (CONTROL column).', rows: [0, 1, 2, 3] },
-               { t: 'Keep going until OUTPUT is steady near 75 MW and the temperature is below 577 °F.', rows: [2, 3, 4, 5, 6] }],
+               { t: 'Keep going until OUTPUT is steady near 75 MW and the temperature is below 577 °F.', rows: [2, 3, 4, 5] }],
           alarm: 'Alarms for high pressurizer level, low pressurizer pressure or high coolant temperature are normal here.',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'The steam dump card reads ARMED. More says why.' }],
         why: 'When the turbine draws less steam, less heat leaves the reactor water. The water warms, and warmer water lowers reactor power by itself. If you insert rods first, the reactor makes less heat than the turbine is still taking, and the plant cools too far.',
@@ -4777,7 +4778,7 @@
                { t: 'Keep going until OUTPUT is steady near 30 MW and the temperature is below 562 °F.', rows: [1, 2, 3] }],
           alarm: 'An alarm for low pressurizer pressure is normal here.',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'The steam dump card reads ARMED. Step 5 resets it.' },
-                    { p: 'sg_pressure_mpa', op: '>', v: 7.136, say: 'SG PRESS is high. More says why.' }],
+                    { p: 'steam_pressure_mpa', op: '>', v: 7.136, say: 'SG PRESS is high. More says why.' }],
         why: 'The band is where AVG COOLANT TEMPERATURE belongs at the present load. It is about 5 °F either side of a target that falls from 580 °F at full load toward 547 °F at no load. Inside the band the tile\'s number reads green. If the plant stays hot at low load, the extra heat goes to the condenser through the steam dump. PRESSURIZER LEVEL falls too, from about 60 % at full load to about 30 % by the end of step 5, because the water shrinks as it cools and the target level falls with it.',
           aim: 'The band where AVG COOLANT TEMPERATURE reads green gets lower as the load falls, so the rods keep going in.',
           control: 'Turbine Load', target: 'OUTPUT 30 MW; AVG COOLANT TEMPERATURE below 562 °F',
@@ -4828,11 +4829,12 @@
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
         { text: 'Lower the load to 15 MW. Steady the temperature.',
           do: [{ t: 'Leave RATE at 2. Type 15 in LOAD and press Enter.', rows: [0, 7], until: { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 } },
-               { t: 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times (CONTROL column).', rows: [0, 1, 2] },
-               { t: 'After that, once a plant-minute: if the temperature reads below 547 °F, or COOLDOWN RATE (RHR column) below −30 °F/hr, tap WITHDRAW 5 times.', rows: [3, 4, 5] },
-               { t: 'If the steam dump card reads ARMED, wait until AUTO turns yellow, then press it.', rows: [6] }],
+               { t: 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times.', rows: [0, 1, 2] },
+               { t: 'Keep going until OUTPUT is steady near 15 MW and the temperature is below 557 °F.', rows: [1, 2] },
+               { t: 'Then, once a plant-minute, if the temperature reads below 547 °F or COOLDOWN RATE (RHR column) below −30 °F/hr, tap WITHDRAW 5 times.', rows: [3, 4, 5] },
+               { t: 'The steam dump card reads ARMED. When AUTO turns yellow, press it.', rows: [6], fix: true, until: { p: 'steam_dump_c7', op: '<', v: 0.5 } }],
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'The steam dump card reads ARMED. More says why.' },
-                    { p: 'sg_pressure_mpa', op: '>', v: 7.136, say: 'SG PRESS is high. More says why.' }],
+                    { p: 'steam_pressure_mpa', op: '>', v: 7.136, say: 'SG PRESS is high. More says why.' }],
         why: 'A scram, a fast shutdown, from full power changes the metal\'s temperature suddenly and stresses it. At about 11 to 16 % power the change is gentle, and the steam generator still has steam to send to the condenser afterwards.',
           aim: '15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.',
           control: 'Turbine Load', target: 'OUTPUT 15 MW; REACTOR POWER about 11 to 16 %',
@@ -6215,6 +6217,7 @@
    *   do           [{ t, rows }] the numbered actions, one each; `rows`: the check-off rows it is for (rows may share actions, an action is
    *                live while the first unmet row is one of its own, so two can be live at once)
    *                `until` { p, op, v }: the board already shows it done. Display only, it grades nothing
+   *                `fix: true` (with `until`): drawn only while the board does not show it done, so it is not in the word count
    *   alarm        optional: the alarms that are normal in this step
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *   accs[].tick  the check-off row in a few words (a reading, never an action). A short step's rows carry no `ask`.
@@ -6233,13 +6236,15 @@
     live: function (st, row) { return st.do.map(function (d, i) { return d.rows.indexOf(row) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; }); },
     /* ...less the ones already done (`do_met`, the layer's reading of each action's `until`): what the card marks and the one line names */
     now: function (st, row, doMet) {
-      var l = S.live(st, row), left = l.filter(function (i) { return !(doMet && doMet[i]); }), first = left.filter(function (i) { return st.do[i].until; });
+      var l = S.live(st, row), left = l.filter(function (i) { return st.do[i].fix ? S.off(st, i, doMet) : !(doMet && doMet[i]); }), first = left.filter(function (i) { return st.do[i].until; });
       return first.length ? [first[0]] : left.length ? left : l;   // an entry the board can show done comes before what is repeated after it
     },
-    /* what the player reads to do for a row: the live actions, in order */
-    ask: function (st, row) { return S.live(st, row).map(function (i) { return st.do[i].t; }).join(' '); },
-    /* the words counted against the limit: goal, actions, alarm line */
-    face: function (st) { return [st.text].concat(st.do.map(function (d) { return d.t; }), st.alarm || [], S.warp(st) || []).join(' '); },
+    /* is a `fix` action needed right now */
+    off: function (st, i, doMet) { return !!(st.do[i].fix && doMet && !doMet[i]); },
+    /* what the player reads to do for a row: the live actions, in order; a `fix` only for the kept limit it is there for */
+    ask: function (st, row) { return S.live(st, row).filter(function (i) { return !st.do[i].fix || st.accs[row].keep; }).map(function (i) { return st.do[i].t; }).join(' '); },
+    /* the words counted against the limit: goal, actions, alarm line; `all`: the `fix` actions too */
+    face: function (st, all) { return [st.text].concat(st.do.filter(function (d) { return all || !d.fix; }).map(function (d) { return d.t; }), st.alarm || [], S.warp(st) || []).join(' '); },
     warp: function (st) { return +st.wait_speed > 1 ? 'Time warp: ' + st.wait_speed + '×.' : ''; },
     words: function (t) { return t.split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length; },
     /* THE TICKS TO DRAW, at most four: [{ row, met, wait }]. What is left comes first, then the latest rows met. A `keep` row is drawn only while
@@ -6258,14 +6263,14 @@
         .slice(0, max || 4).sort(function (p, q) { return p.k - q.k; }).map(function (o) { return o.x; });
     },
     /* ONE LINE FOR A SMALL SCREEN, any step, short or not: where the player is and the action to do now. `n` from 0; `ck` the snapshot's
-     * instructor.checklist. A button: its press opens the full step (HANDOFF: put the class `ckl-phone` on the element round #cklRun). */
-    line: function (pr, ck) {
+     * instructor.checklist; `open`: the full step is showing. When only a kept limit holds Continue, the line says that limit. A button: its press opens the full step (HANDOFF: put the class `ckl-phone` on the element round #cklRun). */
+    line: function (pr, ck, open) {
       var n = ck.step_index, st = pr.steps[n]; if (!st) return '';
       var row = S.nextRow(st, ck.accs), done = !!ck.awaiting_ack, t;
       if (done) t = 'Step done. Press Continue.';
-      else if (S.is(st)) t = ((st.do[S.now(st, row, ck.do_met)[0]] || {}).t) || st.text;
+      else if (S.is(st)) t = row >= 0 && st.accs[row].keep ? 'Still needed: ' + st.accs[row].tick + '.' : ((st.do[S.now(st, row, ck.do_met)[0]] || {}).t) || st.text;
       else t = (row >= 0 && st.accs[row] && st.accs[row].ask) || st.text;
-      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1"><b>' + (n + 1) + '/' + pr.steps.length + '</b><span class="ckl-line-act">' + esc(t) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
+      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>' + (n + 1) + '/' + pr.steps.length + '</b><span class="ckl-line-act">' + esc(t) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
     }
   };
 
