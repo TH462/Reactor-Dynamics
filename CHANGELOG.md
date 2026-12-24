@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Lesson 1's outline round the cooling tower follows the tower** (2026-12-23): it took in the drifting vapour, whose top wanders over 17 px, so its height was the moment it was drawn (CI run 51489043629).
+- **Raise Power's cap of 8 taps in one go is graded as the cap** (`set_cap`): the old proof waited for a step to run long, which no seed of 8 did on GitHub's processor. Without the cap the player taps up to 17.
 - **BORON STATUS has a line of its own** (2026-12-23): beside its label, "DILUTING 749→" ran up to 28 px into it at every window size. `verify_quickwins_ui` QW17.
 
 ## [Alpha 1.11.3-rc33] — 2026-12-23
