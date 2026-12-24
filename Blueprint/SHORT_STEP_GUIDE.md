@@ -43,6 +43,8 @@ A step is short when it has `do`.
 | `do[].until: { p, op, v }` | the reading that shows a one-time action is done | the mark moves on |
 | `do[].fix: true` | with `until`: puts a broken limit right. Say what is wrong, then the press: "RATE reads above 5. Type 5 in RATE and press Enter." | only while needed, never once Continue is lit |
 | `do[].when: { p, op, v }`, or a list of them (all must be true) | makes the entry a **rule**: "do this if" (below). With `fix`: drawn only while true | under the numbered list, no number, lit while true |
+| `do[].until.latch: true` | once reached while the action's own row is open, the action is done for the rest of the step (Startup 10: the rate falls back when the rods stop). For the rods: `down: 16`, so many steps lower, or `pred_1m: true`, the 1/M prediction when there is one | the mark moves on and stays |
+| `do[].after_s`, `do[].still_s` | a rule says nothing before that many plant-seconds of the step, or before the rods have been still that long. `rules` must say so in words | the rule stays unlit |
 | `do[].line` | a rule's words on the closed phone line | phone only |
 | `do[].pace: true` | one line for all rules of the step: how many taps, how long to wait. A rule with `pace: false` has its own | last of the rules, lit with them |
 | `rules` | the few words over the rules, "While you wait" if left out | over the rules |
@@ -69,8 +71,8 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
 ```
 do: [{ t: 'Type 30 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
      { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [1, 2, 3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 },
-       line: 'ΔREF is low. Tap WITHDRAW once per degree below 0, at most 8. Then wait a plant-minute.' },
-     { t: 'Tap once per degree from 0, at most 8. Then wait a plant-minute.', rows: [1, 2, 3, 4], pace: true }],
+       line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+     { t: 'Tap once for each degree away from 0, at most 8. Then wait a plant-minute.', rows: [1, 2, 3, 4], pace: true }],
 rules: 'While power rises',
 ```
 
@@ -79,26 +81,28 @@ rules: 'While power rises',
 - **`line` stands alone**: the reading, the button, how many, how long to wait, in two lines at 360 px. The player may never open the step.
 - `rows` says when the rule may speak. The INSERT rule of Raise Power 5 lists the rows after OUTPUT, because the load itself brings ΔREF down.
 - `v` is the edge between two readings of the gauge: −1.5 °F on a tile with one decimal is −1.55 °F, −0.861 °C. The check compares it with the words.
+- A rule may light the moment the step opens. Add `load_cmd_mwe` when the load has to be typed first (Lower Power 2), and `after_s` when the gauge lags (Cooldown 11: COOLDOWN
+  RATE needs 10 plant-minutes. MEASURED without it: HX SPLIT raised after 1 plant-minute, then the rate went past −90 °F/hr). A press the row cannot do without is a `fix`, which comes before a rule (SPRAY in Cooldown 11).
 - Conditions read gauges and controls, never the true state. The layer steadies a gauge (`_shortWhen`): it must be true for 3 plant-seconds, and go back
   by a margin (0.5 °F) for 3 more. MEASURED, conditions changing in one plant-minute, worst of six rides: 3 (5 where the rods reach the top), against 69 read bare. What the player sets acts at once.
   A gauge that is not in `WHEN_BAND` is read bare: add it there first.
 - Lighting a rule changes colours only, so nothing moves. Never put a rule's words in a line that comes and goes.
-- `test/run_ckl_phone_line.js` plays Raise Power and Hold Power by the closed line alone. Give a walkthrough with new rules its ride there.
+- `test/run_ckl_phone_line.js` plays Raise Power and Hold Power by the closed line alone, `_b` plays Startup, Lower Power, Shutdown and Cooldown. Give a walkthrough with new rules its ride there.
 
 ## Steps
 
 1. Read your walkthrough's steps, and its entries in `ROUTES` and `MUTATIONS` in `test/run_walkthrough_routes.js`.
 2. For each step write `text`, then `do`, then a `tick` on every row, then delete every `ask` and `ask_1m`.
    - The key goes with the typing: "Type 75 in LOAD and press Enter." is one action. "Press Enter." alone fails the check.
-   - A repeated action ("If ..., tap INSERT 3 times a plant-minute.") has no `until`, and needs a next action that says when to stop.
+   - A repeated action ("If ..., tap INSERT 3 times.") is a rule, with a numbered action beside it that says when to stop.
    - The mark stays on an action with `until` until the board shows it done. An action without `until` shares the mark with the others of its row.
    - An `until` that is already true when the step starts draws the action as done before the player has done anything. Check it at the step's own start.
    - `rows` of a `fix` lists every row during which it must come first, and the kept row itself.
    - **Never use `until` on a noisy reading** (ΔREF, COOLDOWN RATE, STARTUP RATE, a level): the action flickers on and off. Use `when`, which is
      steadied. Use `until` on what the player sets: RATE, LOAD, a mode, a valve position. One exception: `until` on a level or a flow is safe when that action is the
      only one for its row, because then there is no other action for the mark to jump to.
-   - Keep an order in the words the route reads: "Press SLOW, then hold WITHDRAW until ...", "above +5.0, tap INSERT" with "once per
-     degree from 0, at most 8". `READS` and `FACE` in the route runner list them.
+   - Keep an order in the words the route reads: "Press SLOW, then hold WITHDRAW until ...", "above +5.0, tap INSERT" with "once for each
+     degree away from 0, at most 8". `READS` and `FACE` in the route runner list them.
    - "Type 15 in LOAD" needs an `until` at 15 (`load_cmd_mwe` for LOAD, `load_rate_mwe_min` for RATE, `feed_asked_pct` for SG FEED): the check compares the two.
    - A pace used by two rules is one `pace` entry with the rows of both. The route joins the actions of a row, so it still reads the pace.
    - A substep letter ("If 10a is already ticked ...") means nothing in this form: ticks have no letters. The mark already moves on by itself.

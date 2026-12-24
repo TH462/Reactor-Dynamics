@@ -39,7 +39,7 @@ module.exports = function (h) {
     ['ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi.', 'step 8 ended below 413 psi, under this limit', 'Press ALIGN'],
     ['It may read 100 %, so you turn it down before you connect RHR.', 'why 7 comes first', 'Type 7 in HX SPLIT']],
   11: [
-    ['If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.', 'the face asks for it earlier, at −90', 'past −90 °F/hr: set HX SPLIT 3 lower'],
+    ['If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.', 'the face asks for it earlier, at −90', 'below −90 °F/hr, set HX SPLIT 3 lower'],
     ['The limit is 100 °F in any one hour.', 'the goal line has the limit', 'under 100 °F/hr'],
     ['That is normal, and it stays under the 440 psi RHR limit.', 'what the player sees after OFF', 'press OFF under SPRAY']],
   12: [
@@ -56,6 +56,6 @@ module.exports = function (h) {
     { name: 'the wrong HX SPLIT in step 9', check: 'numbers', step: 9, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('Type 7 ', 'Type 9 '); } },
     { name: 'the 330 psi row moved', check: 'numbers', step: 11, run: function (x) { x.s.accs[1].v = 2.96; } },
     { name: 'the 199 °F row moved by a degree', check: 'numbers', step: 11, run: function (x) { x.s.accs[3].v += 0.6; } },
-    { name: 'the steering without its lower-it half', check: 'hidden', step: 11, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/past −90/.test(d.t); }); } }]
+    { name: 'the steering without its lower-it half', check: 'hidden', step: 11, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/below −90/.test(d.t); }); } }]
   };
 };

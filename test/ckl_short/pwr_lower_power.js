@@ -1,14 +1,14 @@
 /* What the lower power walkthrough adds to run_ckl_short.js and run_style.js; keys are step numbers. Fields: Blueprint/SHORT_STEP_GUIDE.md. */
 module.exports = function (h) { return {
   /* steps over the word limit, and what they may hold: five actions, one press or one condition each, with nine numbers and limits the player must keep to */
-  over: { 4: 79, 5: 85 },   /* 4: the goal says why this cut is slower */
+  over: { 2: 73, 4: 81, 5: 85 },   /* 2: the words over the rule and its pace */   /* 4: the goal says why this cut is slower */
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
   known: {
   2: [
-    ['INSERT is in the CONTROL column.', 'where a button is; the face says it too', '(CONTROL column)'],
-    ['The inserts keep AVG COOLANT TEMPERATURE under about 593 °F.', 'what the inserts do, not a limit to act on', '577 °F or more, tap INSERT 3 times a plant-minute'],
+    ['INSERT is in the CONTROL column.', 'where a button is; the step lights it', 'tap INSERT'],
+    ['The inserts keep AVG COOLANT TEMPERATURE under about 593 °F.', 'what the inserts do, not a limit to act on', '577 °F or more, tap INSERT 3 times'],
     ['You may see three alarms as OUTPUT nears 75 MW: Pressurizer Level Above Program, Pressurizer Level High and Coolant Temperature Above Program.', 'the names of the alarms on the alarm line', ['high pressurizer level', 'high coolant temperature']],
-    ['If you insert faster, PRIMARY PRESSURE falls toward 1775 psi, where low pressure trips the reactor.', 'why the pace matters; the face sets the pace', 'INSERT 3 times a plant-minute'],
+    ['If you insert faster, PRIMARY PRESSURE falls toward 1775 psi, where low pressure trips the reactor.', 'why the pace matters; the face sets the pace', ['INSERT 3 times', 'Then wait a plant-minute']],
     ['Press Continue when the last check ticks: the boron keeps cooling the water.', 'Continue lights and the card says Press Continue', ''],
     ['If the load falls faster than 5 MW/min, the plant takes it for a lost load and makes the steam dump ready to open (Industry: C-7, the loss-of-load arming signal).', 'the reason for the RATE limit, which is a check and an action while RATE is above it', 'Type 5 in RATE']],
   3: [

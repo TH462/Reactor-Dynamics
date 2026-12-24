@@ -31,7 +31,7 @@ module.exports = function () { return {
   11: [
     ['Insert the rods back to the critical position, and power stays level.', 'the aim', 'hold INSERT'],
     ['If INTER RANGE settles lower, tap WITHDRAW until it rises past 1.0e-8 A.', 'the face says it', 'If it settles lower, tap WITHDRAW.'],
-    ['Read STARTUP RATE two plant-minutes after the rods stop.', 'the face says it', 'Every two plant-minutes'],
+    ['Read STARTUP RATE two plant-minutes after the rods stop.', 'the face says it', 'When the rods have been still 2 plant-minutes, read STARTUP RATE'],
     ['Expect INTER RANGE to settle near 1.0e-8 to 2.0e-8 A, or higher if you start inserting late or stop early.', 'what the player sees', '']],
   12: [
     ['Expect about 7 taps, over 8 to 10 plant-minutes.', 'how long it takes', ''],

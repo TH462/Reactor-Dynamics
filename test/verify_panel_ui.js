@@ -1,7 +1,7 @@
 /* verify_panel_ui.js — the panel around the diagram (owner, 2026-12-22 restyle). Browser layer.
  *  1 CONTRAST   panel, strip and menu text at 4.5:1 or better on its own ground.
  *  2 CUT-OFF    no channel name or value on Indications is clipped, at 1600x1000 and 1366x768.
- *  3 STEP       the top of BACKGROUND on step 1 of four walkthroughs is no lower than before the restyle.
+ *  3 STEP       above More on step 1 of four walkthroughs there is no more empty space than measured.
  *  4 SPEED BAR  the speed buttons do not move when the actual-rate readout appears, widens or goes.
  *  5 NOTICE     the panel under the header does not move when a notice comes or goes, and each notice fits its two lines.
  * Prove a check: node test/verify_panel_ui.js --inject=contrast|cut|step|speed|notice|long|focus|order  (must FAIL).
@@ -21,12 +21,12 @@ const CSS = {
 };
 const WIDE = process.argv.includes('--wide') ? 'body, body * { font-family: Verdana, "DejaVu Sans" !important; }' : '';
 if (INJ && !CSS[INJ]) { console.error('unknown injection ' + INJ); process.exit(2); }
-/* What stands above BACKGROUND on step 1 of legs 1 to 4, in pixels that are NOT lines of text: borders, padding, gaps, keys. The page before
- * the restyle (73e432aa, macOS) put BACKGROUND at [751, 684, 600, 723] and [574, 504, 503, 578]; TEXT0 is the text above it, measured the
- * same way by `above()` on macOS. The text is measured again in every run, so a wider font or a reworded step moves both sides. */
-const WHY_TOP = { 1600: [751, 684, 600, 723], 1366: [574, 504, 503, 578] };
-/* legs 1 and 2 less 15 on 2026-12-23: the Main Menu bubble, which hangs over the head and pushes nothing, is no longer counted (measured on the page before) */
-const TEXT0 = { 1600: [521, 429, 354, 519], 1366: [392, 322, 310, 375] };
+/* What stands above More on step 1, in pixels that are NOT lines of text: borders, padding, gaps, keys. The text is measured again in every run, so a wider font or a reworded
+ * step moves both sides. RE-MEASURED 2026-12-24 for the short form, by walkthrough and no longer by place in the menu (the two Warm-Ups now come first, so places 1 to 4 were other walkthroughs than
+ * the old numbers were taken on). Of the pixels, 131 to 134 are the page above the step, 14 to 16 the step's head, 10 stand between two numbered actions (3 inside each edge of the
+ * marked action's box, 4 between boxes: they keep one action apart from the next), 9 to 13 stand over "Checks", 1 to 2 between ticks, 8 to 9 over More. The old form had one
+ * paragraph there, so a step now costs about 10 px for each action after the first: heatup 1 has five. Limits are the measured numbers plus 4. */
+const GAP = { 1600: { pwr_pressure_control: 213, pwr_sg_level: 211, pwr_heatup: 235, pwr_startup: 230 }, 1366: { pwr_pressure_control: 204, pwr_sg_level: 203, pwr_heatup: 225, pwr_startup: 221 } };
 const above = () => {
   document.querySelector('.ckl-log').scrollTop = 0;
   const w = document.querySelector('.ckl-active .ckl-why'); if (!w) return null;
@@ -128,13 +128,13 @@ const contrast = () => {
       await p.click('[data-tab="failures"]'); await p.waitForTimeout(300); await con('Inject Failure');
       await p.reload(); if (INJ || WIDE) await p.addStyleTag({ content: CSS[INJ] || WIDE });   // the old heights were read on a fresh page, no speed notice up
       await p.waitForTimeout(1500);
-      for (let i = 0; i < 4; i++) {
+      for (const [i, id] of Object.keys(GAP[W]).entries()) {
         if (i) await p.click('#mainMenuBtn'); await p.waitForTimeout(250);
         await p.evaluate(() => document.querySelector('[data-mmode="walkthroughs"]').click()); await p.waitForTimeout(150);
-        await p.evaluate(k => document.querySelectorAll('[data-wtstart]')[k].click(), i); await p.waitForTimeout(300);
+        await p.evaluate(k => document.querySelector('[data-wtstart="' + k + '"]').click(), id); await p.waitForTimeout(300);
         await p.evaluate(() => { const g = document.querySelector('[data-mconfirm-go]'); if (g) g.click(); }); await p.waitForTimeout(2200);
-        const a = await p.evaluate(above), lim = WHY_TOP[W][i] - TEXT0[W][i];
-        ck('walkthrough ' + (i + 1) + ' step 1: BACKGROUND starts no lower than before' + at, a && a.y - a.text <= lim, a && (a.y - a.text) + ' px besides text, limit ' + lim + ' (top ' + a.y + ', text ' + a.text + ')');
+        const a = await p.evaluate(above), lim = GAP[W][id];
+        ck(id + ' step 1: no more empty space above More than measured' + at, a && a.y - a.text <= lim, a && (a.y - a.text) + ' px besides text, limit ' + lim + ' (top ' + a.y + ', text ' + a.text + ')');
         if (process.argv.includes('--print')) console.log('  ' + W + ' leg ' + (i + 1) + ' top ' + a.y + ' text ' + a.text);
         if (!i) await con('walkthrough step');
         if (i === 3) await notices(p, 'walkthrough' + at);
