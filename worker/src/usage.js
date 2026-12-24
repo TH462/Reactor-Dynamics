@@ -239,9 +239,15 @@ export const GUIDED_STARTS = {
     "The fuel is damaged.",
     "Close the PORV block valve:",
     "Press START on the ECCS card.",
-    "When RCS Inventory (graph) hits 75 %, press ECCS STOP.",
-    "Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit, once level is over 20 %.",
-    "Press ON on the RCP FLOW card.",
+    "PRESSURIZER LEVEL full, over 1,300 psi: press STOP.",
+    "SUBCOOLING MARGIN falls to 0: press START.",
+    "Open the PORV block valve.",
+    "Margin over 50 °F, block valve open: press ON (RCP).",
+    "CTMT H2 HI lit, or RCP on: close the block valve.",
+    "Press AUTO under HEATER.",
+    "Margin over 50 °F, level over 5 %: press STOP.",
+    "Press ON (RCP FLOW).",
+    "LETDOWN shut, level over 25 %: press OPEN.",
   ] },
 };
 

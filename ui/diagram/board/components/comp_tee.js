@@ -33,10 +33,13 @@
 
   var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   var CX = 70, CY = 70, R = 10, LAP = 0.75;
+  /* A BOX NARROWER THAN IT IS TALL IS A TEE WITH A SHORTER RUN (owner, 2026-12-23, the spray pipe): the branch keeps its length and its
+   * weld, and two tees fit 20 px apart on one pipe. */
 
   // legs: [{ id, v:[x,y], size:'small|medium|large', def:'in|out|off' }], branches first so the run paints over the joint
   function buildFitting(cfg, env, legs) {
     var h = env.h, K = env.StdPipe.createKit(h);
+    var bw = +cfg.width || 1, bh = +cfg.height || 1, RX = R * Math.min(1, bw / bh), RY = R * Math.min(1, bh / bw);
     function sense(v) { return v === 'in' || v === 'out' || v === 'off'; }
     function prop(id) { return 'leg' + id.toUpperCase(); }
     var st = {
@@ -54,11 +57,12 @@
        * layout; an 'off' leg used to report "not an outlet", so a steam dump or atmospheric dump that was
        * shut at that moment drew its steam flowing BACKWARDS into the header for the rest of the session. */
       L.way = L.st !== 'off' ? L.st : L.def;
-      L.port = h('circle', { cx: CX + L.v[0] * R, cy: CY + L.v[1] * R, r: 0.75, fill: 'none',
+      L.r = L.v[0] ? RX : RY;
+      L.port = h('circle', { cx: CX + L.v[0] * L.r, cy: CY + L.v[1] * L.r, r: 0.75, fill: 'none',
         'data-port': L.id, 'data-dir': L.dir, 'data-size': L.size, 'data-out': '0', 'data-active': '0' });
     });
     var geomG = h('g', null);
-    var svg = h('svg', { viewBox: '60 60 20 20',
+    var svg = h('svg', { viewBox: [CX - RX, CY - RY, 2 * RX, 2 * RY].join(' '),
       style: { position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' } },
       geomG, legs.slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; }).map(function (L) { return L.port; }));
 
@@ -73,13 +77,13 @@
     function rebuild() {
       var sc = scale || 1, geom = [], walls = K.wallStrokes(8, 1.6).map(function () { return []; }), bores = [], wt = function (d) { return Math.max(1.5, d * 0.2); }, blends = [], marks = [], run = legs[legs.length - 1];
       RD.BoardH.clear(geomG);
-      legs.forEach(function (L) { L.p = [(CX + L.v[0] * R) * sc + L.v[0] * LAP, (CY + L.v[1] * R) * sc + L.v[1] * LAP]; });
+      legs.forEach(function (L) { L.p = [(CX + L.v[0] * L.r) * sc + L.v[0] * LAP, (CY + L.v[1] * L.r) * sc + L.v[1] * LAP]; });
       legs.forEach(function (L) {
         var c = [CX * sc, CY * sc], p = L.p;
-        L.len = R * sc;
-        // world-space dash anchor for a leg no pipe joins: legs are drawn at (viewBox units * sc) from 60,60
+        L.len = L.r * sc;
+        // world-space dash anchor for a leg no pipe joins: legs are drawn at (viewBox units * sc) from the box's corner
         L.g = K.pipe({ x1: c[0], y1: c[1], x2: p[0], y2: p[1], d: L.bore,
-          phaseX: (cfg.left || 0) - 60 * sc, phaseY: (cfg.top || 0) - 60 * sc,
+          phaseX: (cfg.left || 0) - (CX - RX) * sc, phaseY: (cfg.top || 0) - (CY - RY) * sc,
           fluid: { bore: '#000000', flow: '#000000' }, flow: true, dir: L.way === 'in' ? -1 : 1, speed: st.speed });
         L.b = L.g.childNodes[1]; L.f = L.g.childNodes[2];
         L.c = c;

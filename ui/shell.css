@@ -931,17 +931,18 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
   padding: 6px 12px 5px; display: grid; gap: 0 10px; position: relative; grid-template-columns: auto minmax(0, 1fr) auto; align-content: start;
 }
 .sim-top { display: contents; }
-/* THE CLOCK WRAPS, IT IS NEVER OVERDRAWN (2026-10-02, #819 layman S-8). With TEST BUILD showing
-   (dev/preview channels) the brand is 303 px in a 338 px row at a 1600 px window, and `.brand`'s
-   min-width:0 let it run 53 px under the clock ("TEST BUILD 0:18"). Wrapping drops the clock to
-   its own line, right-aligned, only when the row cannot hold both; verify_flags_ui pins it. */
-.sim-top > .clock { white-space: nowrap; grid-column: 2; grid-row: 4; margin: 6px 0 0; align-self: center; justify-self: start; line-height: 1; }
+/* THE CLOCK FIRST (owner, 2026-12-23: "Swap the location of the sim time and the REACTOR DYNAMICS logo. I think this would put the
+   clock in a more visible location."). Rows: 1 Play, clock, Time Warp label; 2 the speed keys; 3 the notice; 4 the logo; 5 the tools.
+   The clock and the logo (303 px wide with TEST BUILD, in a 338 px row) are never on one line; verify_flags_ui pins it. */
+.sim-controls > .clock { white-space: nowrap; grid-column: 2; grid-row: 1; align-self: center; justify-self: start; line-height: 1; }
 .logo { font-weight: 800; letter-spacing: .01em; font-size: 14px; white-space: nowrap;
   color: var(--text); text-decoration: none; cursor: pointer; }
 .logo:hover { color: var(--text); opacity: 0.82; text-decoration: none; }
 .logo .a { color: var(--normal); }
-.brand { display: flex; align-items: center; gap: 7px; min-width: 0; grid-column: 1 / -1; grid-row: 1; }
-.logo-ver { font-size: 10px; font-weight: 400; color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; }
+/* the gaps, the badge and the 4 px on the right leave the version its room in a wide font (Linux, 14 px over at 1250 and 1400; 2026-12-23) */
+.brand { display: flex; align-items: center; gap: 4px; min-width: 0; margin-right: -4px; grid-column: 1 / -1; grid-row: 4; position: relative; padding-top: 3px; }
+.brand::before { content: ""; position: absolute; left: -6px; right: -6px; top: 0; border-top: 1px solid var(--border); }
+.logo-ver { font-size: 9.5px; font-weight: 400; color: var(--muted); white-space: nowrap; min-width: 0; overflow: hidden; }
 /* TEST-BUILD marker — shown only off the released channel, keyed off the
    html[data-channel] attribute shell.html sets from window.RD_CHANNEL. Hidden by
    DEFAULT and opted into per channel, so a missing or misspelled attribute leaves
@@ -952,8 +953,8 @@ html[data-channel="preview"] .logo-test,
 html[data-channel="dev"] .logo-test {
   display: inline-block;
   background: none; color: var(--caution);
-  border-radius: 3px; padding: 1px 5px;
-  font-size: 8.5px; font-weight: 700; letter-spacing: .8px; white-space: nowrap; margin-left: auto; flex: 0 0 auto; border: 1px solid color-mix(in srgb, var(--caution) 60%, transparent);
+  border-radius: 3px; padding: 1px 4px;
+  font-size: 8.5px; font-weight: 700; letter-spacing: .4px; white-space: nowrap; margin-left: auto; flex: 0 0 auto; border: 1px solid color-mix(in srgb, var(--caution) 60%, transparent);
 }
 .clock { font-size: 25px; font-weight: 600; }
 /* THE RUNNING CLOCK DOES NOT FADE (#687 item 1, OWNER 2026-09-09: "Other UI elements like the
@@ -974,7 +975,7 @@ html[data-channel="dev"] .logo-test {
 .sim-row:not(.sim-tools) { display: contents; }   /* Play and the speed buttons are cells of the header grid */
 .play {
   width: 46px; height: 40px; border-radius: 4px; border: 1px solid var(--key-bd);
-  background: var(--key-bg); color: var(--running); font-size: 18px; cursor: pointer; flex: 0 0 auto; grid-column: 1; grid-row: 4; margin-top: 6px;
+  background: var(--key-bg); color: var(--running); font-size: 18px; cursor: pointer; flex: 0 0 auto; grid-column: 1; grid-row: 1;
 }
 .play.paused { color: var(--caution); }
 /* First-run cue: pulse the Play button until the sim is started for the first time. */
@@ -990,7 +991,7 @@ html[data-channel="dev"] .logo-test {
 /* ONE ROW, STATUS STRIP BELOW, TOOLS ABOVE (owner, 2026-09-08, #660 — the two-row form of #655
    lasted a day). The six rungs sit edge to edge in one strip; the status line is its own
    full-width row under it; Manual / Help / Feedback / Settings are the row above. */
-.speed { display: inline-flex; gap: 0; border: 1px solid var(--key-bd); border-radius: 4px; overflow: hidden; flex: 1 1 auto; grid-column: 1 / -1; grid-row: 5; margin-top: 6px; }
+.speed { display: inline-flex; gap: 0; border: 1px solid var(--key-bd); border-radius: 4px; overflow: hidden; flex: 1 1 auto; grid-column: 1 / -1; grid-row: 2; margin-top: 6px; }
 .speed button { flex: 1 1 0; background: var(--key-bg); color: var(--text-2); border: none; border-right: 1px solid var(--key-bd);
   padding: 6px 0; font-size: 13px; cursor: pointer; font-weight: 600; }
 .speed button:last-child { border-right: none; }
@@ -1010,15 +1011,14 @@ html[data-channel="dev"] .logo-test {
    now asserts the ROW's painted height against its tallest control, which reds for whichever
    control wraps; the original two still red on reverting the padding here (Main Menu itself drops,
    gap -120 px). Both injection-proven. */
-.sim-tools { justify-content: space-between; gap: 0; grid-column: 1 / -1; grid-row: 2; margin: 2px -6px 6px; padding: 0; flex-wrap: nowrap; position: relative; }
-.sim-tools::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; border-bottom: 1px solid var(--border); }   /* outside the box: the row measures as one line of keys */
+.sim-tools { justify-content: space-between; gap: 0; grid-column: 1 / -1; grid-row: 5; margin: 0 -6px 0; padding: 0; flex-wrap: nowrap; position: relative; }
 .sim-tools .btn { padding: 4px 6px; font-size: 12px; background: none; border-color: transparent; box-shadow: none; color: var(--text-2); font-weight: 500; }
 .sim-tools .btn:hover { color: var(--text); background: var(--key-bg); border-color: var(--key-bd); }
 .sim-tools #mainMenuBtn { background: var(--key-bg); border-color: var(--key-bd); color: var(--text); font-weight: 600; padding: 4px 9px; }
 /* THE NOTICE ROW: the walkthrough's "Auto warp" box (#807 item 7) at the left, the notice (#686) at the right. The height is fixed at two
    lines, so a notice that comes or goes moves nothing below it (owner; verify_panel_ui.js). The words are cut to fit in app.js
    (WARP_LINE_MAX) and the whole notice is in the hover. */
-.warp-row { grid-column: 1 / -1; grid-row: 6; display: flex; align-items: center; gap: 10px; height: 28px; margin: 4px 0 0; overflow: hidden; }
+.warp-row { grid-column: 1 / -1; grid-row: 3; display: flex; align-items: center; gap: 10px; height: 28px; margin: 4px 0 0; overflow: hidden; }
 .warp-info { flex: 1 1 0; min-width: 0; max-height: 28px; font-size: 11px; line-height: 14px; color: var(--text-2); font-family: inherit;
   overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .warp-info[hidden] { display: none; }
@@ -1350,6 +1350,7 @@ html[data-channel="dev"] .logo-test {
 .fb-nudge::before {
   content: ''; position: absolute; left: calc(var(--fbn-arrow, 50%) - 7px); border: 7px solid transparent;
 }
+.fb-nudge.fbn-above::before { bottom: -7px; border-bottom: 0; border-top-color: var(--normal); }
 .fb-nudge.fbn-below::before { top: -7px; border-top: 0; border-bottom-color: var(--normal); }
 .fb-field label.fb-about[hidden] { display: none; }
 .fb-field label.fb-about { display: flex; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); }
@@ -1831,18 +1832,26 @@ select.num-input { width: auto; }
 .sl-act { text-decoration: underline; text-underline-offset: 2px; }   /* what the player does, against what happens */
 .sl-legend { margin: 0 0 2px; color: var(--text-2); }   /* the one line that says what the underline means */
 .sl-end { margin: 6px 0 0; font-weight: 600; }
-.warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); grid-column: 3; grid-row: 4; margin: 6px 0 0; align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); grid-column: 3; grid-row: 1; align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 /* #ffRate on the label line: no padding or border-growth, so showing or hiding it never moves the row below */
 .warp-label .ff-rate { padding: 0 4px; font-size: 11px; line-height: 1; font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; margin: 0; }
 /* A 768 px laptop: the step keeps the height, the header gives it up. */
 @media (max-height: 820px) {
-  .sim-tools { margin-top: 2px; margin-bottom: 5px; }
-  .sim-tools::after { bottom: -5px; }
+  .brand { margin-top: 2px; padding-top: 4px; }
   .play { width: 42px; height: 32px; font-size: 15px; }
   .clock { font-size: 21px; }
   .speed { margin-top: 5px; }
   .speed button { padding: 4px 0; }
   .warp-row { margin-top: 3px; }
+}
+/* Stacked (phone, narrow upright window): the panel is under the diagram and keeps the logo and the tools above the clock. */
+@media (max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 13/10) {
+  .brand { grid-row: 1; margin-top: 0; padding-top: 0; }
+  .brand::before { display: none; }
+  .sim-tools { grid-row: 2; margin-top: 2px; padding-bottom: 5px; border-bottom: 1px solid var(--border); }
+  .sim-controls > .clock, .sim-controls .play, .sim-controls .warp-label { grid-row: 4; margin-top: 6px; }
+  .sim-controls .speed { grid-row: 5; }
+  .sim-controls .warp-row { grid-row: 6; }
 }
 .sl-go { flex: 1 1 auto; }
 .sl-start { width: 100%; font-weight: 600; }
@@ -2017,7 +2026,7 @@ select.num-input { width: auto; }
   border: none; border-left: 2px solid transparent; border-radius: 4px; cursor: pointer; text-align: left; letter-spacing: .03em; }
 .view-btn:hover { color: var(--view-btn-hover); }
 .view-btn.active { color: var(--view-btn-active-color); border-left-color: var(--view-btn-active-line); background: #0c1118; }
-.view-stack { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
+.view-stack { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--gap); }
 
 /* the view-area STRETCHES to fill; the active view fills it (no scroll for diagrams) */
 .view-area { flex: 1 1 auto; min-height: 0; background: var(--bg-strip); border: 1px solid var(--border);

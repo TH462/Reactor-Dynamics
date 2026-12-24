@@ -132,14 +132,17 @@ var TOOLKIT = function () {
     },
     frame: function () {
       var f = document.getElementById('warpFrame'), t = document.getElementById('warpTab'), s = window.__p.svc(), hit = [];
-      var r = t.getBoundingClientRect(), cs = getComputedStyle(f), on = cs.display !== 'none', strip = f.querySelector('.wf-t'), bw = strip.getBoundingClientRect().height;
+      var r = t.getBoundingClientRect(), cs = getComputedStyle(f), on = cs.display !== 'none', strip = f.querySelector('.wf-t'), bw = strip.getBoundingClientRect().height,
+        fr = f.getBoundingClientRect(),   /* a strip is drawn longer than the frame and clipped by it */
+        strips = [].map.call(f.querySelectorAll('i'), function (i) { var c = i.getBoundingClientRect(); return { left: Math.max(c.left, fr.left), right: Math.min(c.right, fr.right), top: Math.max(c.top, fr.top), bottom: Math.min(c.bottom, fr.bottom) }; }), br = document.getElementById('viewArea').getBoundingClientRect();
       if (on) [].forEach.call(document.querySelectorAll('[data-item], button, input, .alarm-tile, #clock, #ffRate'), function (e) {
         var q = e.getBoundingClientRect(); if (!q.width || !q.height || e.closest('#warpTab')) return;
         if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) hit.push('tab/' + (e.getAttribute('data-item') || e.id || e.className));
-        if (q.left < bw - 0.5 || q.top < bw - 0.5 || q.right > innerWidth - bw + 0.5 || q.bottom > innerHeight - bw + 0.5) hit.push('edge/' + (e.getAttribute('data-item') || e.id || e.className));
+        /* the frame goes round the plant diagram (owner, 2026-12-23), not the window: a hit is a part under one of its four strips */
+        if (strips.some(function (b) { return q.left < b.right - 0.5 && q.right > b.left + 0.5 && q.top < b.bottom - 0.5 && q.bottom > b.top + 0.5; })) hit.push('edge/' + (e.getAttribute('data-item') || e.id || e.className));
       });
       return { on: on, text: document.getElementById('warpTabText').textContent, rate: s.timeAcceleration, running: s.running, hit: hit, anim: cs.animationName + '/' + getComputedStyle(strip).animationName,
-        pe: cs.pointerEvents, w: bw, wide: f.getBoundingClientRect().width === innerWidth };
+        pe: cs.pointerEvents, w: bw, wide: strips.length === 4 && fr.left <= br.left && fr.right >= br.right && fr.top <= br.top && fr.bottom >= br.bottom && fr.right < innerWidth - 100 };
     }
   };
 };
@@ -521,7 +524,7 @@ var MACHINE_TEXT = function (W) {
       }
       var f60 = await press(60), f600 = await press(600), f3600 = await press(3600);
       /* the look and the walkthrough's warning are verify_warp_frame.js's; here: the frame follows the clock (OWNER, 2026-12-22: at every speed above 1x) */
-      ck(at + 'a frame round the page at 60x, thicker at 600x and 3600x, and a tab that names the speed',
+      ck(at + 'a frame round the diagram at 60x, thicker at 600x and 3600x, and a tab that names the speed',
         f60.on && f60.rate === 60 && f60.w === 3 && f600.on && f600.rate === 600 && f600.w === 4 && f3600.on && f3600.w === 5 && f600.wide && /^(60×|Running at [\d,]+× \(60× asked\))/.test(f60.text) && /600×/.test(f600.text) && /3600×/.test(f3600.text), JSON.stringify([f60.w, f60.text, f600.text, f3600.text]));
       ck(at + 'it covers no reading, control or alarm, takes no clicks and, under reduced motion, does not move', f600.hit.length === 0 && f600.pe === 'none' && f600.anim === 'none/none', JSON.stringify([f600.hit.slice(0, 4), f600.pe, f600.anim]));
       await page.click('#playBtn'); await page.waitForTimeout(300);

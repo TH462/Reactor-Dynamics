@@ -30,8 +30,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc31] — 2026-12-23
-
 - **The Instructor's rules speak in the walkthroughs, preview only** (flag `instructor_rules`, off for the public). A message in the Instructor tab says
   what is off, why, and the one next thing to do, and lights that control. It can pause the step; "Leave it" lets it go on. The state rides saves and
   Rewind. While on, the rules take over from the walkthrough watchdog and hide the note sentences they replace.
@@ -39,6 +37,62 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   408 psi (2.81 MPa). `RD.INSTRUCTOR_NOTES` names a sentence by how it begins, so a reworded sentence shows again and `run_instructor_rules_a` reddens.
 - **Instructor rules, third review round** (not wired to the simulator; no page loads them). Two rules spoke to a player who was only slow: power 9.6 to 10 % in step 15 of Startup Part 2 once OUTPUT reads 8 MW, and IR HIGH FLUX in step 16 before BLOCK was pressed. New rules in Startup Part 2: main feed isolated (RESTORE, then AUTO), main feed left out of AUTO, turbine tripped, trip blocks released, letdown shut. The gpm advice is silent while main feed is isolated or in AUTO. In Shutdown Part 1 WITHDRAW is no longer asked for with the rods all the way out: Rewind to step 5. "LATCH was refused" says what to press for each cause. `run_instructor_rules` runs in six parts, with a new check on all six walkthroughs: a player who waits 20 plant-minutes before each press.
 - **Instructor rules, second review round** (not wired to the simulator; no page loads them). "LATCH was refused" shows only after a refused LATCH and goes when the turbine latches; no doubt comes from elapsed time any more. When AVG COOLANT TEMPERATURE does not agree with T-HOT and T-COLD, SG PRESS decides which side is wrong. New rules: letdown shut in Shutdown Part 1, power above 9 % too early in Startup Part 2. SPRAY 50 is not asked for from PRESSURIZER LEVEL 80 % up. `run_instructor_rules` 107 to 148.
+- **Pressurizer spray with the coolant pump stopped comes from the charging pumps** (#973, owner 2026-12-23). Same control.
+  Hot Standby, pump off, 100 % for 600 s: 1892 psi (13.04 MPa), was 1270 (8.76); no spray 2203 (15.19). No charging flow or no
+  power, no spray. AUTO does not use it (WTSM 4.1, 10.2). PZR SPRAY shows the reason when nothing can flow. Its water leaves
+  the cold-leg stream, so mass and energy are counted once. The separate `set_aux_spray` command is gone. Saves: `_pzAuxKgs` is
+  new and reads 0 when absent; a save in mid-spray with the pump off carries on from the charging pumps.
+- **Shutdown Part 3 step 11 shuts the spray on pressure** (#973): below 330 psi (2.275 MPa), about 10 plant-minutes after the pump stops, 26 after a run at full power;
+  it waited for 47 °F of subcooling margin, which the weaker spray no longer reaches while the plant is hot. HX SPLIT is steered from the start of the step. Mode 5 at
+  376 psi (2.59 MPa), was 208. Board: the three spray messages start under the PZR SPRAY label, and NO CHG FLOW reads NO CHARGING.
+- **Raise Power's long step 4 is two steps** (owner feedback, 2026-12-23): step 4 now ends steady at 15 MWe and step 5 at 30 MWe. Step 4 had 11 lines; the
+  two have 6 and 5. The actions, their order and the grading did not change, and later steps moved up by one, so the walkthrough has ten steps. A game saved in
+  the old numbering loads on the same line of the same work (`proc.split` and `splitSaved` in the instructor layer; 36 of 36 saves written by the
+  old version landed right). Step 4 now names the Pressurizer Pressure Low alarm it can light.
+- **Raise Power 7 says what to do about a shut letdown** (2026-12-23): a player who came back about 30 plant-minutes after setting LOAD 50 tripped on pressurizer level high in step 7 without a word
+  about it. Step 6 now says to pause before stepping away, and step 7 to reopen letdown. Lower Power 2 and 4 name three more alarms they can light. Steps 4 and 5 of Raise Power are shorter.
+- **Heatup, Cooldown: four card statements put right** (2026-12-23): the pressurizer level peaks near 43 %, not 34; the accumulator valve still opens above 1615 psi but cannot be shut; HX SPLIT is set before ALIGN, since it may stand at 100 % (61 °F in 5 minutes, MEASURED).
+- **Lesson 1: the strip chart's gear button stands inside the chart** (#972). Its time buttons were wider than elsewhere, so the gear stood 18 px over the alarm panel at 1366x768.
+- **Lesson 1: the part names on the drawing take the same room in every font** (#972). In a wide font (GitHub's, 18 % wider) "Steam generator" ran onto a valve reading.
+- **Walkthrough routes: a break is proven on the first seed that shows it** (rc32 CI run 51458348844, part J 135 of 138). GitHub's processor takes another path
+  from the same seed, and three breaks aimed at one seed stayed blind there. The runner now tries up to eight, and a red on another seed counts only if the
+  unbroken ride is green on it. MEASURED: a break emptied on purpose fails after all eight; without that control it had passed on seed 99.
+
+## [Alpha 1.11.3-rc32] — 2026-12-23
+
+- **Three Mile Island re-timed on the plant whose pressurizer loses heat and drains** (#972, 2026-12-23). MEASURED seeds 42, 7 and 4660: the core uncovers at
+  1 h 27 min (was 1 h 29), the fuel is damaged at 2 h 9 min (2 h 11), the block valve shuts at about 10 h (11) and the last STOP and RCP ON come at about 11 h (12).
+  Then ten hours with nothing pressed: 2,225-2,233 psi, over 100 °F of margin. The HEATER AUTO step no longer un-checks for about 50 seconds when PRESSURIZER LEVEL dips under 17 % and the
+  heaters cut out and come back by themselves. Manual chapter 08 carries the new numbers.
+- **Three Mile Island follows the 1979 order to the end** (owner, 2026-12-23). After ECCS START at 3 h 20 min: STOP when the pressurizer
+  reads full, START again when the loop is still boiling, open the block valve at 7 h 30 min, close it when the containment hydrogen alarm lights
+  (with cold water over trapped gas: RCP ON first), HEATER AUTO, STOP on SUBCOOLING MARGIN and PRESSURIZER LEVEL together, RCP ON, and LETDOWN open again if the pump start shut it. The plant then stays stable for ten hours
+  with nothing pressed (it lost its margin after three, and asked for START again without end). A block valve shut too soon un-checks and asks to be
+  opened again; a melted core ends the list with a result line. The STOP at 75 % inventory and the letdown row are gone. A core saved by 1 h 40 min
+  goes straight to the last three steps. A step cued on a reading lights its card only once the reading is there. Older saves renumber (list rev 5).
+- **The accumulator valve starts open in Three Mile Island** (owner, 2026-12-23): the operators' interviews say it was shut during the
+  accident, not before. The tanks never discharge on the list's route.
+- **The time warp frame goes round the plant diagram, on all four sides** (owner, 2026-12-23: "only visible on the top"). On a computer
+  that draws without a graphics card the still frame was drawn along the top edge only, to save drawing. All four sides cost nothing
+  measurable there: 9.8 redraws a second with and without the frame at 2391x1293 (software drawing, 60x). `verify_warp_frame` 55 to 69 checks.
+- **The clock stands at the top of the side panel** (owner, 2026-12-23), with Play beside it and the speed buttons under it; the logo (with room for its version in a wide font) and
+  the tool row are below. The phone layout is unchanged. `verify_panel_ui` 34 to 36 checks.
+- **The pressurizer spray pipe runs straight down to its own place on the cold leg** (#972, owner, 2026-12-23): it jogged left and met the leg opposite the
+  ECCS pipe, so the two read as one pipe passing under it. The ECCS keeps its joint, now a plain tee, 20 px away. The arcade board's spray pipe is straight too.
+- **The strip chart draws the plant's indications** (#972, owner, 2026-12-23): in Learning mode it drew the physics. Physics now stands only where the plant has
+  no instrument (reactivity, decay heat, coolant inventory), or where you pick it. An indicated line is averaged over 6 plant-seconds (3 before) and at
+  least 60 samples, and keeps the edge of a trip or a valve. At steady full power the power, Tavg
+  and hot leg lines wander over 2 to 8 % of their lanes in the 1, 5 and 30 minute windows (physics 0 to 6 %). The number beside it is the one the board shows.
+  On the arcade board the hot leg reading moved left of the spray pipe, which ran through its digits.
+- **No shaded area round a steady strip chart line** (#972, owner, 2026-12-23): it was sensor noise. Shading now marks only a swing the line hides, such as a
+  pressure spike or a relief lift between two points at 600×. The chart knows each instrument's noise from its own data, so a swing
+  that repeats (a relief valve cycling) is drawn: 8.4 to 15.6 psi (0.06 to 0.11 MPa) of the gauge's 11.0 to 19.6 psi (0.08 to 0.14 MPa).
+- **The steam generator walkthrough's three level steps draw both SG Level lines** (#972): the gauge solid, the true level dashed, as their notes say.
+- **Raise power step 4 takes about 1.5 to 2.5 minutes of real time again** (it was 5 to 7.5). In steps 4 to 7 the card now asks for ΔREF between −1.5 and +5.0 °F (−0.8 and +2.8 °C) for half a plant-minute before the next load increase; it asked for ±1.5 °F (±0.8 °C) held for 2 plant-minutes, which meant inserting rods against the falling boron. Step 9 still holds ±1.5 °F at full power. The whole walkthrough is about 50 plant-minutes, was about 70. The alarm notes of steps 4 to 7 are re-measured. Step 6 no longer makes the player wait on boron once the water is warm, step 7's Heatup Rate High no longer slows the clock, and Continue stays lit for a player who stops to read on steps 4 to 7, and lines 4i, 5c and 6d say to press ⏸ (Pause) or tap INSERT. New checks ride a player who reads for 8 s a row: no step may take more than 180 s of real time, or 300 s for one who taps every 90 s.
+- **Raise power steps 8 and 9 name Pressurizer Pressure Low.** On the pressurizer that loses heat it can light as the last load increases cool the water. Step 9 did not declare it, so the clock dropped to 1× and the step took 274 s of real time; it takes about 65 s. Three figures in the step text and the measured figures in the manual's Ch 04 §PWR-N07 are taken again.
+- **Startup Part 2 moves the rods faster** (#972, owner, 2026-12-23): step 5 asks for FAST rods, so the button is held about 33 seconds instead of 49.
+  Step 6 asks for MED. Step 7 asks for MED instead of SLOW and stops at rod position 465, held about 6 seconds instead of 18; the clock plays 5× there
+  while the rods move. Steps 5 to 8 take about 137 seconds instead of 160.
 - **Pipes match the machines** (#972, owner, 2026-12-23): steel walls lit from the upper left, shaded water, real bends in place of sharp corners, weld lines at
   bends and tees, and tees whose mouths flare into the main pipe.
 - **Moving water has the reactor's look everywhere** (#972): thin streaks in the water's own color replace the dark dashes in the pipes, tees, valves, pump
@@ -93,6 +147,28 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Retimed on that plant:** cooldown step 11 needs one spell of spray, not two (rows 11e and 11f gone; pressure peaks at 299 psi (2.06 MPa), 116 psi (0.80 MPa) under the cold relief);
   small break's cut-back cue 2 h 30 to 2 h 34 min; steam break outside, pressure back at 2,200 psi by 34 min (was 28);
   pressure control step 6 waits for 2,225 psi, was 2,230 (AUTO settles at 2,234). HEATER MANUAL is green below 350 °F (177 °C) up to 12 %, the cold lineup, and yellow above that.
+- **Lesson 1, second beginner trial and wide fonts.** The SCRAM outline stood 16 board px low at every window size, because its four numbers were
+  written by hand: every outline is now taken from the board's own drawing. A pipe can be clicked along its whole length, a near miss says that it was
+  close, and Show me keeps the part outlined. Go on stands under the text and right after the line; Leave lesson stands apart. Steps 4, 6 to 8, 10 and 11
+  dim the board and outline the reading to watch. The long wait is 2 plant-minutes (24 s at 5×). Step 10 gives decay heat in megawatts and kettles, step 11
+  asks what the player expects and says that it is not happening. A stopped coolant pump keeps its warning until it runs. INSERT, WITHDRAW and LATCH after
+  the shutdown are explained in the line. The hover box gives names, and descriptions only for the parts a step names. With a wide font the bar has two rows
+  for the whole lesson, taken from the chart row, and the alarm panel keeps its two-column width, so nothing moves.
+- **Lesson 1: sentences the plant contradicted.** With the main steam valve shut, DUMP reads 100 % and passes no steam: the lesson now takes the valve that
+  passes steam and says why the other does not. Step 11 no longer says "not happening now" with the aux feed valve shut; it outlines the valve and says how
+  to open it. A valve set by hand, a turbine stopped in step 2, RESTORE and a reset SCRAM each have their own words. The hover texts of the parts it names
+  are plain. "Aux" and MW are explained. Leaving the lesson gives the alarm panel its width back, and a new plant started from a 5× wait runs at 1×.
+  With the main steam valve shut no feed pump runs at step 11: the text now says that the steam generator still holds plenty of water, and speaks of the
+  aux feed valve when that is shut too. New runner `run_lesson_controls` plays 183 rides, each control once before a step. 21 rules compare what a
+  sentence claims with the plant's state, and each rule must be used. The sentences no rule matches are listed in the runner: they were read, not
+  measured. Each ride starts from a saved point, so both lesson runners finish in under 100 s.
+- **Lesson 1, second review.** After a SCRAM the line said "The button went back. Press SCRAM twice" with the reactor shut down, and doing so reset the
+  trip: the lapse check now runs only while SCRAM is asked for. "Go on from step N" is gone once a walkthrough starts, so it cannot cover one. The
+  outlines of the three steam valves stand on the valves again (the atmospheric dump had moved with the relief valves). On a phone the three choices
+  stand under the line. The hover box is as high as its longest text. A lesson left, gone on with and finished files its completion. After a page reload
+  the Main Menu says that the lesson ended and where to find it. New checks: every answer still stands 5 s later, four SCRAM timings, every outline
+  contains its items.
+- **TRIP BLOCKS ring (owner playtest 2026-12-23):** in Startup step 16 the ring moves to the PR HIGH row when the IR HIGH row is blocked. The rows are graded on `<trip>_blocked` and carry no command, so the panel kept the step's one command. Raise Power step 1 had the same gap. `verify_board_cues` checks every line of the pool that asks for a block.
 - **Wide fonts (Linux, and players who set their own).** rc30 passed on the Mac and failed four layout checks on GitHub. A strip chart name that needs
   a third line is drawn smaller, 8.5 px at the least: at 1366x768 6 of 136 names were cut. The version beside the logo drops the word "Alpha"
   where TEST BUILD leaves no room (the hover has all of it). A lesson's bar takes two rows for the whole lesson when its widest line does not fit in
@@ -125,6 +201,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
   the Scanner's place, answered by clicking parts of the diagram: the three loops, a scram, and the heat that remains. The
   full-power opener is offered nowhere; its file still loads, so a save made inside it opens (`?opener=1` is the gates' door).
+  After the first beginner trial (2026-12-23): the parts carry their names, the bar and the Instructor tab show the same line,
+  the lesson says what the rods do and asks what you expect before the 3-minute wait, SCRAM pressed early can be rewound to the
+  step you were on, Continue in the Main Menu goes back to the lesson, and a lesson left can be gone on with on the same plant.
   The `openers` flag is back to preview until one beginner has tried Lesson 1: the public Main Menu has no Lessons row.
 - **Control room sound, a prototype, preview only** (`ui/sound.js`, the `sound` flag). Alarm tones by priority that stop on acknowledge, the reactor trip, turbine and coolant pump hum, pump cavitation, relief valve and steam dump rush, a board button click; all synthesised, no files. On from the player's first click, with an Off switch and volume in Settings (owner, 2026-12-23); a hidden tab is silent. It reads instruments and alarms, never true state. Alarm codes follow NUREG-0700 Rev 3 (ML20162A214) 4.2.6.3; letting the player turn alarms off departs from its -11. New gate `verify_sound`.
 - **The Three Mile Island walkthrough and the Incidents group are removed** (owner, 2026-12-22). Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.

@@ -1060,7 +1060,7 @@
       pipeParts.push(part);
       var flowEl = el.childNodes[2] && el.childNodes[2].getAttribute('stroke-dasharray') ? el.childNodes[2] : null;
       var rec = {
-        id: p.id || null,
+        id: p.id || null, pts: pts, d: d,
         fromKey: typeof p.from === 'string' ? p.from : null,
         toKey: typeof p.to === 'string' ? p.to : null,
         boreEl: el.childNodes[1] || null,   // stacked strokes: case, bore, flow (StdPipe.pipe)
@@ -1987,6 +1987,14 @@
         if (typeof out === 'object') {
           if (out.unit != null && rec.unitEl.textContent !== out.unit) rec.unitEl.textContent = out.unit;
           if (out.color && rec.el.style.color !== out.color) rec.el.style.color = out.color;
+          /* WORDS in place of the number (#973): they start at `wordsAt` and run right, in a smaller size. A right-anchored
+           * readout grows left, and eleven letters ran across the pressurizer. */
+          if (rec._words !== out.wordsAt) {
+            rec.el.style.left = (out.wordsAt != null ? out.wordsAt : rec.item.left) + 'px';
+            rec.el.style.transform = out.wordsAt != null ? 'none' : '';
+            rec.el.style.fontSize = (out.wordsAt != null ? 13 : rec.item.fontSize) + 'px';
+            rec._words = out.wordsAt;
+          }
         }
         // A reading drawn in an ALARM colour keeps its hue under scope dimming (#811).
         var hueOn = !!rec._acls || !!(out && typeof out === 'object' && out.color && ALARM_HUES[String(out.color).toLowerCase()]);
@@ -2324,6 +2332,21 @@
         var key = z * 1e4 + i;                           // paint order: z first, then authoring order
         if (key > bestKey) { bestKey = key; best = it.id; }
       }
+      return best;
+    },
+    // The id of the drawn pipe within `slack` board px of a point (client coordinates), the nearest one, or null.
+    pipeIdAt: function (clientX, clientY, slack) {
+      var ss = stage && stageScale(), best = null, near = Infinity;
+      if (!ss) return null;
+      var x = (clientX - ss.rect.left) / ss.scale, y = (clientY - ss.rect.top) / ss.scale;
+      pipeFlow.forEach(function (p) {
+        for (var i = 1; i < p.pts.length; i++) {
+          var a = p.pts[i - 1], dx = p.pts[i][0] - a[0], dy = p.pts[i][1] - a[1], l2 = dx * dx + dy * dy;
+          var u = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0;
+          var far = Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy) - p.d / 2;
+          if (far <= (slack || 0) && far < near) { near = far; best = p.id; }
+        }
+      });
       return best;
     },
     // The tile element for an item id — the thing the inspection glow goes on.

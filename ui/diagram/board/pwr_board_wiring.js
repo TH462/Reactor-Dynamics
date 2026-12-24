@@ -935,8 +935,9 @@
     imrqp6avzkw: { press: function () { cmd({ action: 'set_auto_channel', channel_id: 'boron_conc', engaged: false }); }, active: function (s) { var c = chan(s, 'boron_conc'); return !(c && c.engaged); } },
     // --- Pressurizer spray: AUTO / MANUAL / OFF ---
     imro8zestdm: { press: function () { cmd({ action: 'set_spray', auto: true }); }, active: function (s) { return CS(s).spray_auto; } },
-    imro900yzeq: { press: function (s) { cmd({ action: 'set_spray', pct: CS(s).spray_valve_pct || 50 }); }, active: function (s) { return !CS(s).spray_auto && (CS(s).spray_valve_pct || 0) > 0; } },
-    imro901sddd: { press: function () { cmd({ action: 'set_spray', pct: 0 }); }, active: function (s) { return !CS(s).spray_auto && (CS(s).spray_valve_pct || 0) === 0; } },
+    imro900yzeq: { press: function (s) { /* the DEMAND, not the delivery: with the coolant pump stopped they differ, and re-sending the delivery walks the setting down (#538, #973) */
+                   cmd({ action: 'set_spray', pct: sprayDemandPct(s) || 50 }); }, active: function (s) { return !CS(s).spray_auto && (sprayDemandPct(s) || 0) > 0; } },
+    imro901sddd: { press: function () { cmd({ action: 'set_spray', pct: 0 }); }, active: function (s) { return !CS(s).spray_auto && (sprayDemandPct(s) || 0) === 0; } },
     // --- Pressurizer heater: AUTO / MANUAL / OFF ---
     imro969lnex: { press: function () { cmd({ action: 'set_heater', auto: true }); }, active: function (s) { return CS(s).heater_auto; } },
     imro96ei9hd: { press: function (s) { cmd({ action: 'set_heater', power_pct: CS(s).heater_power_pct || 50 }); }, active: function (s) { return !CS(s).heater_auto && (CS(s).heater_power_pct || 0) > 0; } },
@@ -1159,6 +1160,10 @@
    * necks to show, and the discharge still runs level into the tank's left wall. */
   var SAFETY_MARK_L = 849, SAFETY_MARK_T = 226, SAFETY_TANK_PORT_Y = 9, PRT_LEFT = 893, PRT_TOP = 260, PZR_RELIEF_DX = 30.5;
   var EXTRA_ITEMS = [
+    /* The pressurizer spray line's own place on the cold leg (owner, 2026-12-23; see pms3ytzwwqw in DOC_PATCHES). 16 px of run: it and the
+     * ECCS tee stand 20 px apart. */
+    { id: 'bdSprayTee', kind: 'component', name: 'PZR SPRAY from cold leg of primary loop', left: 787, top: 560, comp: 'Tee', width: 16, height: 30, showControls: true, ports: [],
+      psize: 'large', fluid: 'coolWater', contents: 'water', temp: 84, flowDir: 'forward', flow: 100, teeOrient: 'up', branchSize: 'small', route: 'a-b', legA: 'out', legB: 'in', legC: 'out' },
     /* RATE (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other elements down.";
      * "Do we need Rpm?  We could drop it") — the row under LOAD on the TURBINE-GENERATOR card; the buttons, OUTPUT
      * and GOVERNOR move down one row (CARD_LAYOUT) into the room the TURBINE rpm row left (DOC_REMOVE). Same box as LOAD. */
@@ -1366,9 +1371,8 @@
      * is unchanged). The START button goes with it, in DOC_REMOVE below. */
     // AUXILIARY SPRAY: the bdAuxSpray tile lived here for one day (#563 item 2, 2026-08-30)
     // and was REMOVED BY OWNER DIRECTION (in-sim report, 2026-08-31: "remove aux spray box").
-    // The engine door (`set_aux_spray`, pwr2_shell) STAYS — a command-surface capability for
-    // scenarios and the instructor, same split as `set_afw_flow` above. The tile's physics
-    // measurements and the sourced rationale are preserved in git at the #563 commit.
+    // Since #973 the ONE spray control draws on the charging pumps when the coolant pump is stopped,
+    // so the separate engine command is gone too.
     { id: 'bdAdvPct', kind: 'value', name: 'ADV position  ·  sim: instruments.adv_valve, % open',
       // rAnchor — `left` is the RIGHT edge for a value tile. Measured the hard way:
       // left-anchored at 1579 it rendered 12 px OUTSIDE the card's left border.
@@ -1604,8 +1608,7 @@
                    get: function (s) { return numPct({ id: 'bdAdvSp' }, s) ? (CS(s).adv_manual_pct || 0) : (CS(s).adv_setpoint || 0); } },
     // AUX FEED THROTTLE (#562). `pct` is the field control_kernel declares for this action,
     /* the AUX FEED THROTTLE setter went with its tile (#591 item 2) — see EXTRA_ITEMS */
-    /* the PZR AUX SPRAY setter went with its tile (owner direction 2026-08-31) — the
-     * `set_aux_spray` engine door stays, see the EXTRA_ITEMS note. */
+    /* no auxiliary spray setter: one control, see the EXTRA_ITEMS note (#973) */
     /* RHR heat-exchanger flow split, % — the cooldown-RATE knob, captioned HX SPLIT on the
      * board since #700 with the COOLDOWN RATE readout (`bdRhrCooldownRate`, EXTRA_ITEMS)
      * beside it, so the consequence of what is typed here is visible on the same panel.
@@ -1767,8 +1770,10 @@
       /* THE DEMAND, not the delivery (#564 item 1) — reading the delivered flow here made
        * `asked && v < 20` an identity that can never be true, so the one state this readout
        * exists for rendered as "nothing to see", in green. */
-      var asked = (sprayDemandPct(s) || 0) > 2;
-      return { text: v.toFixed(0), color: (asked && v < 20) ? BD_WARN : BD_OK };
+      var asked = (sprayDemandPct(s) || 0) > 2, why = SPRAY_WHY[CS(s).spray_no_flow];
+      /* asked for and nothing can flow: the reason in place of the 0 (#973). From the charging pumps a small number is right. */
+      if (why) return { text: why, unit: '', color: BD_WARN, wordsAt: 880 };   // 880: the left edge of the PZR SPRAY label
+      return { text: v.toFixed(0), color: (asked && v < 20 && CS(s).spray_source !== 'charging') ? BD_WARN : BD_OK };
     },
     // SUR, DPM (#271). NOT a log channel and it has no trip. The `sur_high` ALARM at 1.0 is
     // amber on every plant. RED is the rod-withdrawal INTERLOCK — a command block rather than a
@@ -2506,15 +2511,10 @@
     ims3x2n4o2p: function (s) {                       // cold-leg header; branch C = accumulators
       return coldLeg(s, { legC: IN(s).accumulators_discharging ? 'in' : 'off' });
     },
-    // 4-way cross on the cold leg: run a↔b, branch C up to the pressurizer spray line,
-    // branch D in from the ECCS pump discharge. Spray only flows when the valve is cracked;
-    // ECCS only when the pump is actually injecting.
-    ims3yt5oyp8: function (s) {
-      return coldLeg(s, {
-        legC: (CS(s).spray_valve_pct || 0) > 2 ? 'out' : 'off',
-        legD: (IN(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off'
-      });
-    },
+    // The ECCS pump discharge into the cold leg (a cross with the spray line until 2026-12-23): moving only while the pump injects.
+    ims3yt5oyp8: function (s) { return coldLeg(s, { legC: (IN(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off' }); },
+    // The pressurizer spray line's own tee on the cold leg: moving only while the spray valve is cracked.
+    bdSprayTee: function (s) { return coldLeg(s, { legC: (CS(s).spray_valve_pct || 0) > 2 && CS(s).spray_source !== 'charging' ? 'out' : 'off' }); },
     // Hot leg, at the point the pressurizer surge line branches off it. The surge line is
     // always open — it is how the pressurizer stays connected to the RCS.
     ims2kt7fu64: function (s) {
@@ -3161,6 +3161,7 @@
   /* THE OPERATOR'S SPRAY DEMAND (#564 item 1), with the retired engine's fallback. That engine
    * publishes `spray_valve_pct` AS the demand — its board box and this readout were both correct
    * against it — so absent a published demand the old behaviour is byte-identical. */
+  var SPRAY_WHY = { charging: 'NO CHARGING', auto: 'MANUAL ONLY', solid: 'PZR FULL' };
   function sprayDemandPct(s) {
     var d = CS(s).spray_demand_pct;
     return (d != null && isFinite(d)) ? d : CS(s).spray_valve_pct;
@@ -3461,16 +3462,17 @@
     pms2ktktnan: function (s) { return IN(s).thot; },                     // RV hot-out → surge tee
     pms2ktjq4ma: function (s) { return IN(s).thot; },                     // surge tee → SG hot-in
     pms2kupl3b2: function (s) { return IN(s).thot; },                     // pressurizer surge (ties to the hot leg)
-    // --- RCS cold leg (SG cold-out → tee → RCP → tee → cross → tee → RV cold-in)
+    // --- RCS cold leg (SG cold-out → tee → RCP → tee → spray tee → ECCS tee → tee → RV cold-in)
     pms2kovvgnh: function (s) { return IN(s).tcold; },                    // SG cold-out → tee
     pms2kozvu94: function (s) { return IN(s).tcold; },                    // tee → RCP discharge
     pms2kp1148p: function (s) { return IN(s).tcold; },                    // RCP suction → tee
-    pms3yu50gqp: function (s) { return IN(s).tcold; },                    // tee → cold-leg cross
-    pms3yu3x86i: function (s) { return IN(s).tcold; },                    // cold-leg cross → tee
+    pms3yu50gqp: function (s) { return IN(s).tcold; },                    // tee → spray tee
+    pmColdSpray: function (s) { return IN(s).tcold; },                    // spray tee → ECCS tee
+    pms3yu3x86i: function (s) { return IN(s).tcold; },                    // ECCS tee → tee
     pms3x37ze9p: function (s) { return IN(s).tcold; },                    // tee → RV cold-in
-    // Pressurizer spray is taken off the COLD leg (at the cross), which is why spraying
+    // Pressurizer spray is taken off the COLD leg (at its own tee), which is why spraying
     // condenses steam in the pressurizer: it is the coldest water in the primary.
-    pms3ytzwwqw: function (s) { return IN(s).tcold; },                    // cold-leg cross → pressurizer spray
+    pms3ytzwwqw: function (s) { return IN(s).tcold; },                    // spray tee → pressurizer spray
     // --- main steam (saturated at SG pressure)
     pmrr499yfkb: function (s) { return satTempC(IN(s).steam_pressure); }, // main steam → turbine (TCV out)
     pmrr0u9nib3: function (s) { return satTempC(IN(s).steam_pressure); }, // steam dump → condenser bypass
@@ -3797,7 +3799,7 @@
     // RCS loop — hot leg, cold leg, and the spray tap off the cold leg
     pms2ktktnan: 'primary', pms2ktjq4ma: 'primary',
     pms2kovvgnh: 'primary', pms2kozvu94: 'primary', pms2kp1148p: 'primary',
-    pms3yu50gqp: 'primary', pms3yu3x86i: 'primary', pms3x37ze9p: 'primary',
+    pms3yu50gqp: 'primary', pmColdSpray: 'primary', pms3yu3x86i: 'primary', pms3x37ze9p: 'primary',
     pms3ytzwwqw: 'spray',
     pms2kupl3b2: 'surge',
     // main steam — SG outlet and the header carry the total; the TCV and dump branches
@@ -3848,7 +3850,7 @@
    * off the cold leg, so it carries what the cold leg holds. */
   var PIPE_LEG = {
     pms2ktktnan: 'hot', pms2ktjq4ma: 'hot', pms2kupl3b2: 'hot',
-    pms2kovvgnh: 'cold', pms2kozvu94: 'cold', pms2kp1148p: 'cold', pms3yu50gqp: 'cold', pms3yu3x86i: 'cold', pms3x37ze9p: 'cold',
+    pms2kovvgnh: 'cold', pms2kozvu94: 'cold', pms2kp1148p: 'cold', pms3yu50gqp: 'cold', pmColdSpray: 'cold', pms3yu3x86i: 'cold', pms3x37ze9p: 'cold',
     pms3ytzwwqw: 'cold'
   };
   // Live direction overrides (+1 as drawn, −1 reversed).
@@ -4461,7 +4463,7 @@
     primary: [
       'reactorVessel', 'steamGenerator', 'imrobpq4a70' /* RCP */, 'imrsjyqoq6t' /* RCP control */,
       'imsgteavgid' /* RCP flow */, 'imrr4fnxhlc' /* T-hot */, 'imrr4g29a7c' /* T-cold */,
-      'ims2kt7fu64' /* surge-line tee (hot leg) */, 'ims2k3q7ehq', 'ims2k1rhzh3', 'ims3yt5oyp8', 'ims3x2n4o2p' /* cold-leg tees */,
+      'ims2kt7fu64' /* surge-line tee (hot leg) */, 'ims2k3q7ehq', 'ims2k1rhzh3', 'bdSprayTee', 'ims3yt5oyp8', 'ims3x2n4o2p' /* cold-leg tees */,
       'imrzl4b7g9m' /* Reactor Power */, 'ims2immk7ks' /* Tavg */, 'ims2immxl2s' /* Subcooling */, 'ims2immsvn6' /* Plant Pressure */,
     ],
     pressurizer: [
@@ -4469,7 +4471,7 @@
       'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
       'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdCtmtCard', 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
       'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
-      'ims2kt7fu64' /* surge line */, 'ims3yt5oyp8' /* spray take-off */,
+      'ims2kt7fu64' /* surge line */, 'bdSprayTee' /* spray take-off */,
       'ims1518jad4' /* PRESSURIZER card: spray, heaters, pressure SP */,
       'ims2immsvn6' /* Plant Pressure */, 'ims2immon9z' /* Pressurizer Level */,
     ],
@@ -4838,6 +4840,15 @@
    *
    * HR5 is untouched: this reads state and adds a class. It issues no command and grades
    * nothing — the trip-block ACCEPTANCE is #724 item 13 and belongs to another lane. */
+  /* A row asks for a block by its own command, or by what it is graded on: `ir_high_blocked > 0` is "IR HIGH FLUX reads
+   * BLOCKED". The two rows of startup 16 carry no command (#731), so the step's one command kept the ring on the first
+   * row through the second press (OWNER playtest 2026-12-23: "the second trip block didnt highlight like it should"). */
+  function tripAsk(a) {
+    if (!a) return null;
+    if (a.cmd && a.cmd.action === 'set_trip_block' && a.cmd.trip_id) return a.cmd;
+    var m = /^(\w+)_blocked$/.exec(a.p || '');
+    return m && TB_IDS.indexOf(m[1]) >= 0 && a.op === '>' && a.v === 0 ? { trip_id: m[1], blocked: true } : null;
+  }
   function stepTripWants(s) {
     var want = {};
     var cs = s && s.instructor && s.instructor.checklist;
@@ -4864,15 +4875,13 @@
      * wait dark. The step-level `cmd` is the fallback for steps with none on their rows. */
     var accs = (st && st.accs) || [], verdicts = cs.accs || [];
     for (var k = 0; k < accs.length; k++) {
-      var ac = accs[k] && accs[k].cmd;
-      if (!ac || ac.action !== 'set_trip_block' || !ac.trip_id) continue;
+      var ac = tripAsk(accs[k]);
+      if (!ac) continue;
       want[ac.trip_id] = ac.blocked !== false;
       if (!(verdicts[k] && verdicts[k].met)) return want;
     }
     var c = st && st.cmd;
-    if (c && c.action === 'set_trip_block' && c.trip_id && !accs.some(function (a) {
-      return a && a.cmd && a.cmd.action === 'set_trip_block';
-    })) want[c.trip_id] = c.blocked !== false;
+    if (c && c.action === 'set_trip_block' && c.trip_id && !accs.some(tripAsk)) want[c.trip_id] = c.blocked !== false;
     return want;
   }
 
@@ -5234,6 +5243,14 @@
       pms3tdwi5n9: { props: { to: 'imrsi2svtgn/in' } },
       pms3tcop5ni: { waypoints: [[830, 220]] },   // the riser, over its nozzle (see SAFETY_MARK_L)
       pms2kp1148p: { props: { from: 'imrobpq4a70/discharge', flowDir: null } },
+      /* THE SPRAY LINE HAS ITS OWN PLACE ON THE COLD LEG (owner, 2026-12-23: "remove the dogleg from the sprayer pipe and have it go
+       * streight down to the cold leg  and attach there"; it came out opposite the ECCS pipe and read as one pipe under the leg).
+       * Straight down at x 795 to bdSprayTee; the ECCS keeps its joint at x 775, a plain tee. The piece of cold leg between the two
+       * is pmColdSpray (docPatches, below). */
+      pms3ytzwwqw: { props: { to: 'bdSprayTee/c', name: 'PRESSURIZER SPRAY-IN → COLD LEG SPRAY TEE' }, waypoints: [[795, 295]] },
+      pms3yu50gqp: { props: { to: 'bdSprayTee/b', name: 'CHARGING TO COLD LEG A → COLD LEG SPRAY TEE' } },
+      pms3ytv6lm2: { props: { to: 'ims3yt5oyp8/c', name: 'ECCS PUMP DISCHARGE → ECCS TO COLD LEG C' } },
+      pms3yu3x86i: { props: { name: 'ECCS TO COLD LEG A → ACCUMULATORS TO COLD SIDE B' } },
       // the surge line is drawn from the pressurizer down, and surgeDir's +1 is an insurge: without this the marks ran
       // down while the level rose (critic, 2026-12-23: level 62.5 to 66.6 %)
       pms2kupl3b2: { props: { flowDir: 'fwd' } },
@@ -5251,6 +5268,7 @@
       pms31qm4iqh: { waypoints: [[1190, 457], [1190, 395]] }   // the feed pump's outlet, off its top edge (y 465 -> 457)
     },
     items: {
+      ims3yt5oyp8: { props: { comp: 'Tee', name: 'ECCS to cold leg of primary loop', teeOrient: 'down', route: 'a-b', left: 767, width: 16, legC: 'in', legD: null } },   // see pms3ytzwwqw, above
       // LETDOWN OPEN / SHUT (row 4, 2026-12-14): the old A+B 7 % button is OPEN and the old CLOSE
       // is SHUT, on the CHARGING card's first two rows (632 / 658, 24 px) so the pair lines up
       // with its neighbour. SHUT keeps CLOSE's amber; the lamp logic is in CONTROLS.
@@ -6668,6 +6686,11 @@
       applyDocPatches(doc);
       /* The code safeties' discharge into the relief tank (bdSafetyValve), a pipe the builder export does not carry.
        * Idempotent: a second mount finds it already there. */
+      // The piece of cold leg between the spray line's tee (bdSprayTee, EXTRA_ITEMS) and the ECCS tee (see pms3ytzwwqw in DOC_PATCHES), same rule.
+      if (doc.pipes && !doc.pipes.some(function (p) { return p.id === 'pmColdSpray'; })) {
+        var leg = doc.pipes.map(function (p) { return p.id; }).indexOf('pms3yu50gqp');
+        if (leg >= 0) doc.pipes.splice(leg + 1, 0, Object.assign({}, doc.pipes[leg], { id: 'pmColdSpray', from: 'bdSprayTee/a', to: 'ims3yt5oyp8/b', waypoints: [], name: 'COLD LEG SPRAY TEE → ECCS TO COLD LEG B' }));
+      }
       if (doc.pipes && !doc.pipes.some(function (p) { return p.id === 'pmSafetyDisch'; })) {
         // Out of the valve and level into the tank's left wall (owner 2026-12-13: "have the relief valve outlet pipe horizontal
         // so it goes into the tank from the left"). The tank's 8 px move right makes the run ~25 px, not the 13 the old wall gave.

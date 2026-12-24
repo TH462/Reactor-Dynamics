@@ -1821,10 +1821,12 @@ function pinChannel(ch) {
     armed.armed && !armed.on, JSON.stringify(armed));
   await p5.click('#mpContent [data-mlesson]');
   await p5.waitForFunction(function () { return RD.LessonView.active(); });
+  /* Continue DURING a lesson is the lesson itself since 2026-12-23 (verify_lesson_ui.js): this row used to load the autosave over it */
+  await p5.click('[data-lsn="leave"]');
   await p5.click('#mainMenuBtn');
   await p5.click('#mpStart [data-mcontinue]');
   await runFor(p5, 1);
-  ck('#816: Continue out of a running lesson -> autosave works afterwards',
+  ck('#816: a lesson left, then Continue -> autosave works afterwards',
     (await p5.evaluate(function () { return RD.__dev.autosave(); })) === true);
   await s5.ctx.close();
 
