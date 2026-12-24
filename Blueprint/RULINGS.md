@@ -126,6 +126,10 @@ and a quote.
 - **Purge the instruments-vs-truth premise.** *(OWNER DIRECTIVE, 2026-08-03: "THR STATED PREMIS IS
   NOT INSTRUMENT VS TRUTH THE PREMIS IS TO TEACH PLANT DYNAMICS!!! We must purge the idea of the
   instruments vs truth premise from all documents.")*
+- **The misleading gauge is not the point, and is not showcased.** *(OWNER, 2026-12-24, on a website
+  section about a full level gauge while water is lost: "The gauge that misleads is an old artifact
+  from Claude at the beginning of this project that won't go away. It was made out to be the point of
+  the sim but obviously it's not suppoed to be.")* The facts stay inside the scenarios that have them.
 
 - **A live input box must do something.** *(OWNER DIRECTIVE, 2026-12-09: "Can we make the steam
   dump Manual button work? Also, if the user has an input box available they expect it to work.")*

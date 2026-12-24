@@ -45,7 +45,7 @@ at will.
 - **The couplings between components are the lesson** — power follows load, Tavg is what the
   rod controller trades against, level is not inventory, the SG is the only heat sink. The
   player should leave able to say *what moved and why*. See `DESIGN_CRITERIA.md` §6.
-- **Being misled by an instrument must not be softened** — no hint, no subtle warning, no
+- **A failed instrument must not be softened** — no hint, no subtle warning, no
   visual tell that distinguishes a stuck indicator from a normal one. This is a **modelling
   requirement (HR1), not the product's premise**: instrument deception is a Tier C payoff of
   the dynamics curriculum, not a headline objective *(OWNER, 2026-08-02: "I don't want to
