@@ -49,6 +49,8 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **Recorded, not chased: long rides create energy.** 65 %, pump stopped at 60 s, seed 42, ledger of the loop, vessel and pressurizer against everything in and out: -26 MJ at 60 min, +445 at 100, +5,726 at 180 (17 % of what the loop held at the start). Mass closes to 0.2 kg. It comes on the ring-solve steps between 90 and 130 min [INHERITED], after the peak (37 min), with the drain at zero.
 - **What the 70 % boundary stands on** (seed 42, pump stopped at 60 s, 50 min): charging off, 65 % damaged at 40.0 min, 70 % at 33.4, 40 % not (1111 °F); a blackout from the break to 10 min, 70 % damaged at 22.9 min, 60 % not (1767 °F); Moody x0.75 at 65 %, 2028 °F.
 - **run_pwr2_coredamage_stack leg C rides the wire** (70 %, pump off at 60 s, seed 4660): 1823 °F, no damage. `separation: 0` in the engine latches damage at 1,215 s, `DRAIN.v_coef = 0` at 1,877 s. The 20 % list cannot see either: the same inventory and pressure with the wire cut.
+- **Four more fixtures timed on the old flow, found by the wide run, one at a time:** the steam's share of containment at 60 s (0.48 of the air's, was 1.09); the kernel's isolation ride (30 psig at 307 s, not 79; the valve shuts within 1 psi of it, spray 28.56 s after the valve);
+  service invariance (an attention stop had put its 60x leg at 1x, and the two grids never met: 0 shared instants, now 52 with the stop off over 400 s, difference 0); the refill mutation. That last is the fix working: the gravity drain carries in the water the mutant strands, so it saves 1,100 °F at a 1,718 °F peak; with the drain off it loses it as before.
 
 ## Session log — 2026-12-23-develop-s (lane/raise4: raise power on the pressurizer that loses heat)
 
