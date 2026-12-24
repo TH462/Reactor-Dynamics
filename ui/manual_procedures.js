@@ -4225,7 +4225,7 @@
                { t: 'Above 584 °F: tap INSERT 3 times.', rows: [2], when: { p: 'tavg_c', op: '>', v: 306.945 }, line: 'The water is above 584 °F. Tap INSERT 3 times, then wait a plant-minute.' },
                { t: 'Below 575 °F: tap WITHDRAW 2 times.', rows: [2], when: { p: 'tavg_c', op: '<', v: 301.389 }, line: 'The water is below 575 °F. Tap WITHDRAW 2 times, then wait a plant-minute.' },
                { t: 'Then wait a plant-minute.', rows: [2], pace: true },
-               { t: 'Lower the number in the BORON box by 10 ppm. If it is 855, type 845 and press Enter.', rows: [3] }],
+               { t: 'Lower the BORON number by 10 ppm. If it reads 855, type 845 and press Enter.', rows: [3] }],
           rules: 'Only if needed',
         why: 'REACTOR POWER counts only fission. Part of the core\'s heat is decay heat, which comes from what earlier fissions left behind. Just after you reach full power, that part is still building up, so fission runs near 101 % to make up the difference. It falls to 100 % over the next plant-day.\n\nThe turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts, as long as the water stays warm enough. Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to fall.',
           aim: 'Xenon, a gas the reaction makes, is about to cool the plant. Boron takes half a plant-hour to have an effect, so start now.',
