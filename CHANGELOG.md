@@ -32,6 +32,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc36] — 2026-12-24
 
+- **Walkthrough checks are true now, not once** (play-test, 2026-12-24). A check on a switch, a block, a valve, a typed number or a level goes off again, and Continue with it (`RD.CKL_NOW`). The automatic time warp waits for the number that was asked for. The Instructor speaks when a trip block is let go in Shutdown Part 3 or LOAD is set far over 10 MW in Startup Part 2. Startup rate above +1.0: 8 taps, not 1. `run_ckl_now`.
 - **Phone diagram: thin lines tie readings to their parts** (owner, 2026-12-24). Spray, heaters and the relief pipe (was "Tailpipe") stand beside their own part; the pressurizer temperature is new; Governor and Vacuum moved to where their line is short. "Injection" is "Safety injection", "Pump" is "Flow". `verify_phone_ui` checks both ends of all 15 lines.
 - **Help and design text:** the misleading gauge is no longer offered as a theme (owner, 2026-12-24).
 - **Short walkthrough steps**: the suggested time warp follows the row the player is on, the 1/M plot's predicted rod stop can stand in an action,
