@@ -157,3 +157,5 @@ plain statements about this plant; monospace kept for data, version, figure capt
 block only; row numbers dropped; section heading made specific; copy dashes removed.
 
 - **2026-12-23, sound demo (alarm tones, trip, turbine and pump hum, relief valve, steam dump):** "The sound sounds good. We should add an option in the settings to turn off sound."
+- **2026-12-23, main plant rearranged for a phone held upright (mock-up pictures):** "This layout looks good but we could probably refine it in a few iterations and fit more indications around the diagram." On walkthroughs: "Maybe we condense the text for the walkthroughs, I doubt most people read all the text anyway and the walkthroughs can get verbose."
+- **2026-12-24, a Lower Power step cut from 379 words to about 60 (goal line, three numbered actions, More):** "I like the shorter version of the walkthrough steps you showed me. We should do as you suggest for both desktop and phone versions if you haven't already."
