@@ -116,7 +116,8 @@ function loca(s, i) { if (i === 10) s.handleCommand({ action: 'inject_failure', 
 var r2 = peakIndicated(stack('hot_full_power'), 'pzr_level', 2000, loca);
 ck('B2 — an inventory loss reaches the ' + sp('pzr_level_lolo') + ' % pressurizer lo-lo alarm',
   'trough ' + r2.trough.toFixed(2) + ' %', r2.trough < sp('pzr_level_lolo'), '< ' + sp('pzr_level_lolo') + ' %');
-var r3 = peakIndicated(stack('hot_full_power'), 'containment_pressure', 2000, loca);
+/* 400 s, was 200 (#946, 2026-12-23): the choked break takes containment past the hi-hi at 307 s, not 72. */
+var r3 = peakIndicated(stack('hot_full_power'), 'containment_pressure', 4000, loca);
 ck('B3 — …and the containment hi-hi alarm', 'peak ' + r3.peak.toFixed(3) + ' MPa',
   r3.peak > sp('ctmt_press_hihi'), '> ' + sp('ctmt_press_hihi') + ' MPa');
 

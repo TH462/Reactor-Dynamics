@@ -127,16 +127,18 @@ A few failures wait. The menu says **Armed** until the thing they spoil is neede
 
 **What happened.** A hole opens in the cold leg, and coolant pours into the containment. The menu starts at 40 %. The largest hole, 100 %, is 3.1 in² (20 cm²).
 
-**What you see.** Pressurizer Pressure Low at 2 seconds, a trip at 9, injection at 14, and boiling at 15 seconds. The pressurizer reads 0 % in half a minute. Containment pressure rises. A 5 % hole does the same more slowly: the trip comes at 1 min 13 s and boiling at 1 min 56 s.
+**What you see.** Pressurizer Pressure Low at 3 seconds, a trip at 12, injection at 18, and boiling at 22 seconds. The pressurizer reads 0 % in half a minute. Containment pressure rises. A 5 % hole does the same more slowly. The trip comes at 1 min 51 s, and the coolant does not boil: pressure settles near 1220 psi (8.41 MPa), and the pressurizer stays empty for over an hour.
 
 **What to do.**
 
 1. Check **SCRAM** and that **ECCS** is running. Nothing on the board can close this hole.
-2. Do not press **ECCS STOP**. With injection stopped at 2 minutes, the fuel was damaged at 32 minutes.
-3. Leave the coolant pump running. At this size, stopping it at 1 minute led to fuel damage at 21 minutes.
-4. Let the accumulators empty into the plant.
+2. Do not press **ECCS STOP**. With injection stopped at 2 minutes, the core began to uncover at 15 minutes, and the coolant was still boiling after 4 hours.
+3. Leave the coolant pump running. While it runs, the core stays covered at every size on the slider. Stopped at 1 minute, it uncovered the core at 7 minutes, and with a hole above about 70 % it damaged the fuel.
+4. Let the accumulators empty into the plant. They start at about 23 minutes and are empty by 30.
 
-**How you know it worked.** Subcooling returns. It was 35 °F (19.4 °C) after an hour, with the pressurizer filling again and the fuel undamaged.
+**How you know it worked.** Subcooling returns. It passed 10 °F (5.6 °C) after an hour and a half and was 46 °F (25.6 °C) after two hours, with the fuel undamaged.
+
+The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follow, which stops the coolant pump. At that size the core stays covered either way.
 
 ### 6.3.4 Steam Generator Tube Rupture
 <!-- check:failure sgtr -->

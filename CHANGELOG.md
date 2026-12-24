@@ -30,6 +30,26 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **A break in the cold leg passes what a real one can (#946).** The hole now chokes: hot water and steam
+  leave no faster than critical flow allows (homogeneous equilibrium model, checked against the NRC's Moody
+  readings), where before it passed up to about four times that. With the loop stopped, the hole takes water
+  while the pipe's level stands above it and steam once it is below, and water in the cold leg drains into
+  the vessel. Measured, pump stopped at 60 s with every injection train working: the 40 % break peaks at 1053 °F (567 °C)
+  where it melted fuel at 3362 °F (1850 °C) before; every size to 70 % stays under the 2200 °F
+  (1204 °C) limit. Breaks of 85 % and 100 % still damage fuel. The 70 % is with the charging pump running and
+  power on: with charging off the 65 % break damages fuel at 40 min, and a blackout over the first 10 min
+  damages it at 70 % at 23 min. The tube rupture is unchanged: it passes up to 1.20 times the critical flow for
+  under a minute, then about 1.02 times.
+- **The reactor coolant pump seal leak chokes too (#946).** Its area grew from 0.12 to 0.163 cm² so the leak at full
+  power is the same 1.82 kg/s at 100 %, and at power nothing moves: containment, pressurizer level and the safety injection
+  at 7 h 5 min all repeat. It leaks less once the water nears
+  boiling, and up to a third more when the plant is cold (400 psi (2.76 MPa), 200 °F (93 °C): 1.17 kg/s, was 0.86). With a station blackout, 100 % leak, 3 h: 64 % of
+  the coolant is left where 31 % was, and the core stays covered where it uncovered at 2 h 11 min. A saved leak
+  loads as the same leak at full power.
+- **The guided small-break accident runs a 20 % break (0.62 in², 4.0 cm²), not 5 % (#946).** Same steps in the same order, now in
+  1 h 40 min and not 2 h 34 min: stop the reactor coolant pumps at 1 min, start the cooldown at 5 min, accumulators at 33 min, then
+  the low-pressure pumps hold the plant near 100 psi (0.69 MPa). The pump step says what it does. Old saves of the list load and run
+  on with their 5 % hole; the 600 psi row's tick is dropped.
 - **Lesson 1's outline round the cooling tower follows the tower** (2026-12-23): it took in the drifting vapour, whose top wanders over 17 px, so its height was the moment it was drawn (CI run 51489043629).
 - **Raise Power's cap of 8 taps in one go is graded as the cap** (`set_cap`): the old proof waited for a step to run long, which no seed of 8 did on GitHub's processor. Without the cap the player taps up to 17.
 - **BORON STATUS has a line of its own** (2026-12-23): beside its label, "DILUTING 749→" ran up to 28 px into it at every window size. `verify_quickwins_ui` QW17.

@@ -365,9 +365,9 @@ A primary-coolant leak from the cold leg. Severity is the break size: 0 – 100 
 
 ### Symptoms
 - Reactor trip within seconds — from full power, on overtemperature ΔT at about 6 s  
-- Rapid depressurization — at full size, 2235 psi (15.41 MPa) to about 760 psi (5.24 MPa) in 2 minutes  
+- Rapid depressurization — at full size, 2235 psi (15.41 MPa) to about 1015 psi (7.00 MPa) in 2 minutes, then slower while the water boils  
 - Inventory collapse; voids; pressurizer level off the bottom of the scale  
-- HPI, then the accumulators as pressure falls — at full size they are empty by about 8 minutes  
+- HPI, then the accumulators as pressure falls — at full size they start at about 7½ minutes and are empty by about 15  
 
 ### Immediate actions
 
@@ -383,7 +383,7 @@ A primary-coolant leak from the cold leg. Severity is the break size: 0 – 100 
 ### Acceptance
 Core cooling maximized; damage avoided if injection timely. Large breaks are severe — success = covered core / no melt when systems work.
 
-**Guided:** **Main Menu → Scenarios → Small-break LOCA** runs this failure at 5 %, 0.155 in² (1.0 cm²), from full power, with a list that walks the RCP trip rule, the cooldown on the steam dumps to the accumulators, and the plateau near 600 psi (4.14 MPa) that two SI pumps hold until subcooling and pressurizer level return for a few minutes at 2 h 28 min (**02 §5.6**).
+**Guided:** **Main Menu → Scenarios → Small-break LOCA** runs this failure at 20 %, 0.62 in² (4.0 cm²), from full power, with a list that walks the RCP trip rule, the cooldown on the steam dumps to the accumulators, and the last hour near 100 psi (0.69 MPa), where the low-pressure injection pumps hold the plant until subcooling and pressurizer level return for a few minutes at 1 h 40 min (**02 §5.6**).
 
 ---
 
@@ -835,29 +835,28 @@ the **3.5 psig safety-injection backup** actuates — and **every safety injecti
 
 | Slider | Containment | Safety injection and reactor trip |
 |---|---|---|
-| 5 % | levels off at **15.95 psi (0.110 MPa) absolute, 128.3 °F (53.5 °C)** within about 1 hour | **never** — held over 12 hours |
-| 20 % | levels off at **16.33 psi (0.113 MPa) absolute, 132.8 °F (56.0 °C)**, 1.8 psi under the setpoint | **never** — held over 12 hours |
-| 40 % (default) | levels off at **17.03 psi (0.117 MPa) absolute, 140.3 °F (60.2 °C)**, 1.1 psi under the setpoint | **never** — held over 12 hours |
-| 100 % | climbs past what four fans and the walls remove | at **31.6 minutes** after the leak starts (14.6 minutes with the walls taking no heat; measured 2026-12-15, seed 4660) |
+| 5 % | levels off at **14.94 psi (0.103 MPa) absolute, 128.1 °F (53.4 °C)** | **never** — held over 12 hours |
+| 20 % | levels off at **15.29 psi (0.105 MPa) absolute, 132.4 °F (55.8 °C)**, 2.9 psi under the setpoint | **never** — held over 12 hours |
+| 40 % (default) | levels off at **15.93 psi (0.110 MPa) absolute, 139.6 °F (59.8 °C)**, 2.3 psi under the setpoint | **never** — held over 12 hours |
+| 100 % | climbs slowly past what four fans and the walls remove | at about **7 hours** after the leak starts (measured 2026-12-23) |
 
-Only a leak near the top of the slider outruns the fans (the threshold lies between 40 % and 100 %, not measured); make-up never runs out.
+Only a leak near the top of the slider outruns the fans (the threshold lies between 40 % and 100 %, not measured). Up to the default, make-up holds the level where it was. At 100 % the level falls to about
+18 % in the first half hour, letdown shuts by itself, and the level then climbs back.
 It is the everyday leak the chemical and volume control system exists to make up — and the one that
 teaches you to read the board rather than react to it.
 
-It is also **not ΔP-modulated**. An SGTR stops when you depressurize to steam-generator pressure;
-this one does not care what the primary is at. You do not terminate it from the control room.
+An SGTR stops when you depressurize to steam-generator pressure. This one gets smaller as reactor
+pressure falls, but it does not stop. You do not terminate it from the control room.
 
 ### Symptoms
-- **CHG FLOW HI (A30)** — the cue, and usually the only alarm you get
-- Charging flow steady and high; letdown unchanged
-- Pressurizer level a per cent or two below program, and *stable* there — not falling
-- Containment pressure up a psi or two and levelling off (small leak), or rising steadily (the default
-  and above) — the clock on this procedure
+- **Charging flow** steady and high, with letdown unchanged — the cue: about 17 gpm (65 L/min) at the default against 6.5 gpm (25 L/min) before
+- **No alarm at the default setting.** CHG FLOW HI (A30) needs 36 gpm (136 L/min), more than the charging pump can deliver
+- Pressurizer level back on program after a dip of a few per cent
+- Containment pressure up a psi or so and levelling off (up to the default), or rising for hours (near the top of the slider)
 - No subcooling loss; no trip **until** containment reaches the safety-injection backup
-- At low severity, no alarm at all — only an elevated charging trend
 
 ### What the board will NOT tell you
-**PZR LVL LO does not come in.** It is 20 points below the programmed level and a held leak parks within a point or two of program, around 52–54 % absolute.
+**PZR LVL LO does not come in.** It is 20 points below the programmed level and a held leak parks on program, around 61 % absolute at full power. (At 100 % it does come in, at about 10 minutes.)
 If you are waiting for a level alarm to tell you there is a leak, you will wait for the whole
 shift. Likewise **PZR LVL DEV LO (A31) stays clear** — the deviation only opens when make-up
 *stops* holding, so its silence here is information, not the absence of a problem.
@@ -870,7 +869,7 @@ shift. Likewise **PZR LVL DEV LO (A31) stays clear** — the deviation only open
 | 2 | Rule out the impostors — letdown isolated or throttled, or a deliberate level-setpoint change, produce the same alarm |
 | 3 | Locate it: containment sump level and humidity, pressurizer relief tank pressure/temperature (a weeping PORV or safety), steam generator activity (a tube leak is **E06** territory) |
 | 4 | Trend the charging demand at steady load. Flat = a stable leak you can plan around; rising = it is growing |
-| 5 | If containment is still rising, shut down on your own terms **before it reaches 3.5 psig** — at the default leak that is under an hour, and SI will trip the reactor if you do not. If it has levelled off below the setpoint, the fan coolers are carrying the leak and you have time to plan |
+| 5 | If containment is still rising, shut down on your own terms **before it reaches 3.5 psig** — SI will trip the reactor if you do not. At the default leak it never gets there. If it has levelled off below the setpoint, the fan coolers are carrying the leak and you have time to plan |
 
 ### If it grows past make-up
 **PZR LVL DEV LO (A31)** comes in, charging saturates, and level starts a genuine descent. That
@@ -883,7 +882,7 @@ deliberately, before containment pressure forces it through a safety injection a
 
 *Known model limits, declared:* the walls and internal steel take heat (Ginna UFSAR ch6 Table 6.2-19,
 **12** §12.4d), on the Uchida coefficient, which understates what they take while a break is violent;
-they doubled the 100 % row's time to safety injection (14.6 to 31.6 minutes, measured 2026-12-15). The fan coolers'
+they delay the 100 % row's safety injection. The fan coolers'
 heat-transfer coefficient is fitted (Ginna UFSAR ch6 gives one unit's accident duty, **12** §12.4d), and
 this plant runs all **four** units at power, as the UFSAR states; the per-unit coefficient is 84 % of the
 UFSAR's printed minimum duty and was not raised. Nothing models the normal heat load from hot piping that the fans also carry on a
