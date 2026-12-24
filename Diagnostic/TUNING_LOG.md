@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-23-develop-w (lane/instructor: review of the rules on the page)
+## Session log — 2026-12-23-develop-x (lane/instructor: review of the rules on the page)
 
 - **A gate that asks the evaluator by itself cannot see what the layer hides.** Every `after_trip` rule was silent on the page and green in the gate.
   `run_instructor_rules_*` now drives the shipped layer (`set_instructor_rules`, `_watchNotice`), and every mistake case runs on seeds 42 and 123 (eight parts).
@@ -43,7 +43,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
   330 °F (166 °C) is 70 °F (39 °C), from 199 psi (1.37 MPa) 38 °F (21 °C), from 130 psi (0.90 MPa) 15 °F (8 °C). The pump starts at any pressure here;
   the 335 psi (2.31 MPa) of WTSM 19 is a real-plant number the simulator does not enforce.
 
-## Session log — 2026-12-23-develop-v (lane/instructor: the rules after the Raise Power split and #973)
+## Session log — 2026-12-23-develop-w (lane/instructor: the rules after the Raise Power split and #973)
 
 All on the full simulator, seed 42 unless said.
 
@@ -62,7 +62,7 @@ All on the full simulator, seed 42 unless said.
 - **Accumulator valve above 1615 psi (11.13 MPa).** It opens there; only shutting is locked. Two heatup rules had sent the player through heaters off and full
   spray, or back to step 9.
 
-## Session log — 2026-12-23-develop-u (lane/instructor: the Instructor's rules on the page)
+## Session log — 2026-12-23-develop-v (lane/instructor: the Instructor's rules on the page)
 
 - **Heaters too early, measured.** One hand setting held from heatup step 1 to 330 °F (166 °C), seeds 42 and 7: 8.9 % (the plant's own start) peaks at 364 psi
   (2.51 MPa), 12 % at 408 psi (2.81 MPa), 12.5 % at 416 psi (2.87 MPa), relief valve shut. 13 % opens it after 192 plant-minutes, 15 % after 141, 20 % after 78, 40 % after 26. The rule's
