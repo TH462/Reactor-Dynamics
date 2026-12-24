@@ -244,60 +244,28 @@
      * (ML20339A101) Model 1: "actuated when ... exceeded the initial value by 25 psi ...
      * full-open ... by 75 psi. A linear increase ... between these points."
      * Spray needs a running RCP: the driving head is the loop dP the pump makes (WTSM 3.2,
-     * and #472's measured lesson). Auxiliary spray from CVCS is stage 2. */
+     * and #472's measured lesson). */
     max_kgs: 3.45,
-    /* PHYSICALLY TRUE, AND DELIBERATELY NOT ENFORCED — a DECLARED DEPARTURE (#537).
-     *
-     * The physics is not in doubt, and the source is explicit. Ginna TS Bases Rev 101
-     * (ML20339A221), PORV Applicable Safety Analyses: "A loss of offsite power is assumed to
-     * accompany the event, and thus, NORMAL PRESSURIZER SPRAY IS UNAVAILABLE to reduce RCS
-     * pressure. The PORVs are assumed to be used for RCS depressurization." A real unit
-     * answers that with AUXILIARY spray — WTSM 3.2: "auxiliary spray to the vapor space of
-     * the pressurizer during cool down if the reactor coolant pumps are not operating."
-     *
-     * THIS PLANT HAS THE AUX PATH IN THE ENGINE BUT NO CONTROL FOR IT ON THE BOARD, and the
-     * owner has ruled against adding one *(OWNER RULING, 2026-08-28: "Leave the spray working
-     * during a blackout to cover the lack of an aux spray. Declare the deviation."; and
-     * earlier the same day: "Only have one set of spray controls... I don't want to add any
-     * more controls to the UI.")*. So the ONE spray lever keeps working with the pumps
-     * stopped, standing in for the auxiliary spray the player cannot reach.
-     *
-     * The stand-in is CONSERVATIVE, which is why it is tolerable: main spray delivers
-     * 73.9 gpm (3.45 kg/s) of ~550 degF (288 degC) cold-leg water for about 4.34e6 BTU/hr
-     * (1,273 kW) of condensing duty, while real auxiliary spray is 26.3 gpm (1.65 kg/s) of
-     * ~131 degF (55 degC) charging water for about 8.74e6 BTU/hr (2,562 kW) — roughly HALF
-     * the authority the modelled aux path would give, because cold charging water condenses
-     * far harder per pound. Routing the lever to the aux path instead was costed and
-     * rejected: it would have made a blacked-out plant depressurize FASTER than a healthy
-     * one, and its 2,562 kW is energy the CVCS charging stream is already booked for at the
-     * cold leg (pwr2_cvcs), i.e. a double count.
-     *
-     * WHAT WAS ACTUALLY WRONG, and is fixed: the gate read `!(sys.mdot_loop > 100)` — an
-     * untagged flow threshold nobody derived, which is not the pump and not this departure
-     * either. It let spray die at an arbitrary 6.1 % of rated flow while the whole
-     * natural-circulation band (up to 244.5 kg/s here) sprayed at full ladder authority. The
-     * departure is now DECLARED and total rather than accidental and partial.
-     *
-     * `needs_rcp` states the PHYSICS and stays true; `rcp_gate_enforced` states what the sim
-     * does about it. Give the board an auxiliary-spray control and this flips to true. */
-    needs_rcp: true,
-    rcp_gate_enforced: false,
-    /* AUXILIARY SPRAY (stage 2c, 2026-08-19) — WTSM 3.2: "A flow path from the CVCS to the
-     * pressurizer spray line is also provided. This connection provides auxiliary spray to the
-     * vapor space of the pressurizer during cool down if the reactor coolant pumps are not
-     * operating." An OPERATOR command (drivers.aux_spray), never automatic — it is a cooldown
-     * procedure action — and it deliberately does NOT need the RCPs: charging pumps drive it,
-     * which is its whole reason to exist (#472 measured the old engine lacking exactly this:
-     * RCPs secured, spray demanded 12 %, delivered 0).
-     * aux_max_kgs is the CVCS charging maximum (26.3 gpm volume-scaled, at charging-water
-     * density) — THE SAME PHYSICAL NUMBER pwr2_cvcs derives, written down twice, which is the
-     * protection-cadence failure mode; the GATE ties the two together so they cannot drift
-     * apart silently (#679, 2026-09-10: the CVCS volume-scale fix moved this constant, and the
-     * gate is what caught it — was 1.83). aux_water_c is VCT-temperature charging water
-     * [derived ~55 degC]: the per-kg condensing duty is h_f(P) − h_l(55, P), several times the
-     * loop-water spray's, on a quarter of the flow. */
-    aux_max_kgs: 1.65,
-    aux_water_c: 55,
+    /* WITH THE COOLANT PUMP STOPPED THE WATER COMES FROM THE CHARGING PUMPS (#973) *(OWNER RULING,
+     * 2026-12-23: "Go with your suggestion.")*. ONE control, two water sources. It replaces the
+     * 2026-08-28 stand-in, which gave full loop spray through a blackout.
+     *   [sourced] WTSM 4.1 (ML11223A214), Pressurizer Auxiliary Spray: "The charging header can
+     *   supply spray to the pressurizer when the reactor coolant pumps are not running. [...] The
+     *   auxiliary spray line is routed from the outlet of the regenerative heat exchanger to the
+     *   pressurizer spray line downstream of the normal pressurizer spray valves. Auxiliary spray
+     *   flow is remotely controlled with an air-operated valve (CV-8145)."
+     * HOW MUCH: the control's percentage OF WHAT THE CHARGING PUMP IS DELIVERING (drivers.charging_kgs,
+     *   no seal injection). Diverted, never added: the engine takes the same water off the cold leg.
+     * HOW COLD: the charging stream's own enthalpy past the regenerative heat exchanger
+     *   (drivers.charging_h). Warm with letdown in service, about 140 degF with it isolated. The vessel's
+     *   design allows few cold shots: WTSM 3.2 (ML11223A213) lists "Auxiliary spray >320 degF
+     *   differential", 400 cycles. No alarm or limit is modelled.
+     * AUTO DOES NOT USE IT. The controller moves the loop spray valves only: WTSM 10.2 (ML11223A287),
+     *   "place them in the automatic mode of control and allow the master pressure controller to
+     *   modulate their positions"; CV-8145 is a separate, remotely operated valve. A spray valve
+     *   stuck open (spray_stick) is a loop valve too: stopping the pump ends its flow.
+     * WHO HAS THE HEAD: loopSprayShare. DECLARED: the change-over a crew makes by hand happens by
+     *   itself as the pump slows, share for share, so there is no step. */
     /* CONTINUOUS BYPASS SPRAY (#767). WTSM 3.2 (ML11223A213, p. 3.2-9): "In parallel with each
      * spray valve is a manual throttle valve which permits a small continuous flow to bypass the
      * spray valves. This small flow (one gpm) is provided to reduce the thermal stresses and/or
@@ -1354,22 +1322,18 @@
      * engine's spray_stuck comment names). Still needs RCP head and steam to condense. */
     pz.sprayStuck = !!drivers.spray_stick;
     if (pz.sprayStuck) sprayFrac = 1;
-    /* THE PUMP, NOT THE FLOW — and the gate is DECLARED OFF (#537, see the SPRAY block). The
-     * predicate that matters is the BREAKER (`sys.pumpTripped`), never loop flow: natural
-     * circulation and the RHR floor both carry flow with no pump making head, which is the
-     * same trap pwr2_shell's `rcp_running` comment records. While `rcp_gate_enforced` is
-     * false the lever stands in for the auxiliary spray this board has no control for. */
-    if (SPRAY.needs_rcp && SPRAY.rcp_gate_enforced && sys.pumpTripped === true) sprayFrac = 0;
-    if (pz.waterSolid) sprayFrac = 0;                               /* no steam to condense */
-    /* Auxiliary spray: operator-commanded, RCP-independent (see the SPRAY block) — but NOT
-     * power-independent (#510 H-4): the CHARGING PUMPS drive it, and they are vital loads
-     * dead in a blackout (pwr2_cvcs kills them on the same wire). Before this gate a plant
-     * with ac_available false delivered 29 gpm of aux spray from a pump reporting zero flow
-     * — 541 psi of depressurization through a blackout, measured. Absent means powered, the
-     * house convention. */
-    var auxFrac = (drivers.aux_spray === undefined || drivers.ac_available === false)
-                  ? 0 : clip(drivers.aux_spray, 0, 1);
-    if (pz.waterSolid) auxFrac = 0;
+    var askFrac = drivers.spray_manual !== undefined ? clip(drivers.spray_manual, 0, 1) : sprayAuto;
+    /* THE PUMP'S HEAD, NOT THE FLOW (#537, #973): natural circulation and the RHR pumps both move
+     * the loop with no head across the spray line. */
+    var loopShare = loopSprayShare(sys);
+    sprayFrac *= loopShare;
+    /* what the charging pump can send instead, on the operator's demand only (see SPRAY) */
+    var chgKgs = drivers.charging_kgs > 0 && isFinite(drivers.charging_h) ? drivers.charging_kgs : 0;
+    var m_aux = drivers.spray_manual === undefined ? 0 : askFrac * (1 - loopShare) * chgKgs;
+    if (pz.waterSolid) { sprayFrac = 0; m_aux = 0; }                /* no steam to condense */
+    /* WHY NOTHING ARRIVES, for the board: '' whenever it is not asked for or something flows */
+    var noFlow = askFrac <= 0.02 || sprayFrac > 0.005 || m_aux > 0 ? ''
+               : pz.waterSolid ? 'solid' : drivers.spray_manual === undefined ? 'auto' : 'charging';
 
     /* ---- 3. RELIEF: controller PORV at +100 psi, mechanical safeties at 2500 psia. Both act
      * on their own (HR5: plant hardware) and are REPORTED for the caller to wire as a sink.
@@ -1558,11 +1522,16 @@
       if (h_cb !== undefined && h_cb < hf) Q_byp_kW = m_byp * (hf - h_cb);
       Q_spray_kW += Q_byp_kW;
     }
-    var m_aux = auxFrac * SPRAY.aux_max_kgs, Q_aux_kW = 0;
-    if (m_aux > 0) {
-      Q_aux_kW = m_aux * (hf - W.h_l(SPRAY.aux_water_c, P));   /* VCT-cold water */
-      Q_spray_kW += Q_aux_kW;
-    }
+    /* CHARGING WATER JOINS THE POOL (#973): mass and all, at the steam's cost of heating it to h_f.
+     * The mirror of the relief debit: the engine books the same mass at the hot leg's own enthalpy
+     * next step and takes it off the charging stream, so it is counted once. */
+    var Q_aux_kW = 0;
+    if (m_aux > 0 && pz.m_stm > 0) {
+      Q_aux_kW = Math.max(0, m_aux * (hf - drivers.charging_h));
+      var dmA = Math.min(Q_aux_kW * dt / Math.max(pz.h_stm - hf, 1), pz.m_stm);
+      addPool(pz, m_aux * dt + dmA, (m_aux * dt * drivers.charging_h + dmA * pz.h_stm) / (m_aux * dt + dmA));
+      pz.m_stm -= dmA;
+    } else m_aux = 0;
     /* THE DUTY IS A TRANSFER TO THE LOOP, NOT A SINK (#857). The spray is cold-leg water; the steam
      * heats it to h_f, and it leaves by the surge line, so the loop gains what the steam lost,
      * m_spray (h_f - h_cold). Its mass never left the loop's ledger here (declared), so only the heat
@@ -1640,7 +1609,9 @@
       heater_frac: heatFrac,
       backup_on: pz.backupOn,
       heaters_shed: pz.heatersShed,
-      spray_frac: sprayFrac,
+      spray_frac: sprayFrac + m_aux / SPRAY.max_kgs,   /* DELIVERED, both sources, of full loop spray */
+      spray_source: m_aux > sprayFrac * SPRAY.max_kgs ? 'charging' : sprayFrac > 0 ? 'loop' : '',
+      spray_no_flow: noFlow,
       /* THE DEMAND, SEPARATE FROM THE DELIVERY (#564 item 1). What the operator (or, in AUTO,
        * the controller) is ASKING FOR, before the physical gates below it — the stuck-valve
        * override, water-solid, and the RCP head gate when it is enforced. The module has always
@@ -1653,12 +1624,11 @@
                          ? clip(drivers.spray_manual, 0, 1) : sprayAuto,
       spray_stuck: pz.sprayStuck === true,
       spray_kgs: m_spray,
-      spray_duty_kW: Q_spray_kW,          /* main + bypass + auxiliary condensing duty */
+      spray_duty_kW: Q_spray_kW,          /* loop water's condensing duty, bypass included */
       bypass_spray_kgs: m_byp,            /* #767: past the valve, not through it */
       bypass_spray_duty_kW: Q_byp_kW,
       ambient_loss_kW: made.loss,         /* #855: out through the insulation, leaves the plant */
       spray_heat_to_loop_kW: spray_to_loop_kW,   /* #857: what was debited, for the hot leg */
-      aux_spray_frac: auxFrac,
       aux_spray_kgs: m_aux,
       aux_spray_duty_kW: Q_aux_kW,
       porv_open: pz.porvOpen || ((pz.porvStuck || pz.porvManual) && pz.blockOpen),
@@ -1695,6 +1665,13 @@
     };
   }
 
+  /* loopSprayShare(sys) -> 0..1, the share of rated spray flow the coolant pump can drive (#973).
+   * Head goes as speed squared and flow as the root of head, so this is the rotor's speed over
+   * rated: exactly 1 at rated, exactly 0 at rest. Absent a rotor (a layer fixture), the breaker. */
+  function loopSprayShare(sys) {
+    if (sys.omega === undefined) return sys.pumpTripped === true ? 0 : 1;
+    return clip(sys.omega / RD.sources.PUMP.w_rated, 0, 1);
+  }
   function nodeH(sys, id) {
     for (var i = 0; i < sys.nodes.length; i++) {
       if (sys.nodes[i].id === id) return sys.nodes[i].h;
@@ -1734,7 +1711,7 @@
     seatMass: seatMass,
     criticalFlux: criticalFlux,
     reliefAreas: reliefAreas,
-    stepPressurizer: stepPressurizer,
+    stepPressurizer: stepPressurizer, loopSprayShare: loopSprayShare, nodeH: nodeH,
     levelProgram: levelProgram,
     _satSplit: satSplit
   };

@@ -540,7 +540,7 @@ both banks are on the bottom.
 | 1 | Attempt spray close / AUTO (may fail) |
 | 2 | Energize heaters max — if injection has actuated they are **shed** (PZR HTRS SHED) and will not answer until reloaded |
 | 3 | If pressure approaches trip/HPI, SCRAM as required |
-| 4 | Stop RCP only if procedure/drill requires (spray needs flow — stopping RCP reduces spray effectiveness but loses forced flow) — prefer pressure recovery without at-power RCP stop |
+| 4 | Stop RCP only if procedure/drill requires (stopping the RCP ends the flow through a stuck spray valve, but loses forced flow) — prefer pressure recovery without at-power RCP stop |
 | 5 | HPI if pressure LO-LO path |
 
 ### Acceptance

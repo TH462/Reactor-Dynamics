@@ -769,30 +769,6 @@
       var v = p !== undefined ? p / 100 : (c.auto ? null : c.value);
       EN.command(e, 'pzr_spray_manual', v === undefined ? null : v);
     },
-    /* AUXILIARY SPRAY (#563 item 2, wired 2026-08-30). Built at stage 2c, gated
-     * (run_pwr2_pressurizer), mutation-tested — and in NONE of MAPPED, REHOMED or REFUSED,
-     * which this file's own header says cannot happen. Not a declared gap; simply no door.
-     *
-     * It is the cooldown path for a plant with its reactor coolant pumps secured, and since
-     * #507 wave 10 that is the SHIPPED cold end (Mode 4, Hot Shutdown). The normal spray draws
-     * its motive head from the loop, so with the pumps down and the coastdown past, the only
-     * other way down in pressure is to lift the PORV into containment — the action the real
-     * system carries auxiliary spray to avoid (WTSM 3.2, quoted in pwr2_pressurizer.js:263).
-     *
-     * MEASURED authority — hot zero power, every pump tripped, heaters manual 0, 600 s:
-     *   with aux spray 100 %:  2235.6 -> 1366.6 psia (15.41 -> 9.42 MPa)
-     *   with it shut:          2235.6 -> 2204.2 psia (15.41 -> 15.20 MPa)  (the heat lost to the room, #855)
-     * 838 psi (5.78 MPa) of depressurization authority (re-measured 2026-12-23).
-     *
-     * NO AUTO BRANCH, deliberately: the module is explicit that this is an operator command and
-     * never automatic. The payload otherwise follows set_spray's exactly — `open` key included
-     * — because the two controls sit beside each other and a procedure will send either. */
-    set_aux_spray: function (e, c) {
-      var p = c.power_pct !== undefined ? c.power_pct : c.pct;
-      if (p === undefined && c.open !== undefined) p = c.open ? 100 : 0;
-      var v = p !== undefined ? p / 100 : (c.value !== undefined ? c.value : 0);
-      EN.command(e, 'aux_spray', Math.max(0, Math.min(1, v)));
-    },
     open_block_valve:  function (e, c) { EN.command(e, 'block_valve', true); },
     close_block_valve: function (e, c) { EN.command(e, 'block_valve', false); },
     stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', stickFrac(c)); },
@@ -2492,16 +2468,13 @@
        * directions: with a standing 60 % demand the pressurizer going SOLID drove the box to
        * 0.0 while the demand stood; and with the operator demanding 0, `stuck_open_spray` drove
        * the box to 100.0 — the board attributing a failed valve to the player. This is the
-       * demand BEFORE the physical gates, exactly like `aux_spray_pct` below, and it excludes
+       * demand BEFORE the physical gates, and it excludes
        * the stuck-valve override on purpose (#200). */
       spray_demand_pct: ts.spray_demand_pct,
-      /* AUXILIARY SPRAY DEMAND, for the board's own box (#563 item 2). The OPERATOR'S
-       * STANDING DEMAND, not delivered flow: this is what the editable tile reads back, and a
-       * box that reads delivery would fight the player's typing every step the two disagree —
-       * which on this valve is most of them, since the module gates delivery on ac_available.
-       * Undefined driver means the lever has never been touched, which is 0, not "missing". */
-      aux_spray_pct: e.pzDrivers.aux_spray === undefined ? 0
-                     : 100 * Math.max(0, Math.min(1, e.pzDrivers.aux_spray)),
+      /* WHERE THE SPRAY WATER COMES FROM, and why none arrives (#973): 'loop' | 'charging' | '';
+       * 'solid' | 'auto' | 'charging' | ''. Plain names the board turns into words. */
+      spray_source: (e._pzr && e._pzr.spray_source) || '',
+      spray_no_flow: (e._pzr && e._pzr.spray_no_flow) || '',
       /* THE HEATER BANK'S ELEVATION, so the board draws it where the model loses authority
        * (#473/#573). The plant publishes; the board reads — the #557 shape. There is
        * deliberately no second copy of these two numbers anywhere: `comp_pressurizer.js` draws
@@ -2967,7 +2940,7 @@
         _rbOn: e._rbOn,
         /* the outsurge-heat and SI-boron one-step carriers (#510 batches 1+3) — old saves
          * land on 0, healthy */
-        _pzSurgeHeat: e._pzSurgeHeat, _pzSprayHeat: e._pzSprayHeat, _eccsKgs: e._eccsKgs,
+        _pzSurgeHeat: e._pzSurgeHeat, _pzSprayHeat: e._pzSprayHeat, _pzAuxKgs: e._pzAuxKgs, _eccsKgs: e._eccsKgs,
         /* the stepped letdown flow the board reads back (#624 item 14) — an old save lands on
          * the constructor's 0 and the first step overwrites it, so a restored plant shows a
          * zero letdown for the length of one broadcast at worst */
