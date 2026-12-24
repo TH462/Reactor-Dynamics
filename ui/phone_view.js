@@ -281,6 +281,8 @@
     });
   }
 
+  /* Select now and once more after the tap: Safari's engine puts the caret back when the tap ends, and "700" went in as 700613 (2026-12-24). */
+  function all(i) { i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0); }
   function setButton(box) {
     var b = btn('pv-key pv-set', 'Set', function () { var i = box(); if (i && document.activeElement === i) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); });
     b.addEventListener('mousedown', function (e) { e.preventDefault(); });   // the box keeps the focus until Set is pressed
@@ -290,7 +292,7 @@
    * beside the box being typed in. Nothing is built on a wider screen or without a touch screen. */
   var OLD = '(max-width: 700px) and (pointer: coarse)', setBox = null;
   function hideSet() { setBox = null; if (setKey && setKey.parentNode) setKey.parentNode.removeChild(setKey); }
-  function pick(e) { e.target.select(); }
+  function pick(e) { all(e.target); }
   function showSet(e) {
     var i = e.target, f = i.closest && i.closest('.pwr-board-stage .bd-num-frame'), wrap = f && f.closest('.pwr-board-wrap');
     if (on || !f || i.tagName !== 'INPUT' || !window.matchMedia(OLD).matches) return;
@@ -308,7 +310,7 @@
     t.style.gridColumn = '1 / -1';
     var fresh = false, set = setButton(function () { return i; }); set.disabled = true;
     i.addEventListener('focus', function () { fresh = true; set.disabled = false; i.select(); });
-    i.addEventListener('click', function () { if (fresh) i.select(); fresh = false; });
+    i.addEventListener('click', function () { if (fresh) all(i); fresh = false; });
     i.addEventListener('blur', function () { set.disabled = true; });
     f.appendChild(set);
   }
