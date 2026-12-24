@@ -164,7 +164,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 |-------|---------|
 | **Setpoint** | ≥ **2300 psi (15.86 MPa)** |
 | **Means** | Primary pressure high — toward PORV. |
-| **Actions** | 1) Verify spray AUTO/manual available (RCP running). 2) Reduce heat input (rods in / power). 3) Check load rejection / loss of steam demand. 4) Expect PORV auto-open near **2335 psi (16.10 MPa)**. |
+| **Actions** | 1) Verify spray: AUTO with the RCP running; with it stopped, MANUAL, from the charging pumps (**03** §5.3). 2) Reduce heat input (rods in / power). 3) Check load rejection / loss of steam demand. 4) Expect PORV auto-open near **2335 psi (16.10 MPa)**. |
 
 ---
 

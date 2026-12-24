@@ -1078,10 +1078,10 @@ function ck(name, ok, detail) {
     var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent; });
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
-  var qorow = qot.rows.filter(function (t) { return /\u0394REF, beside the rod drives, has fallen 2 \u00B0F/.test(t); })[0] || '';
+  var qorow = qot.rows.filter(function (t) { return /\u0394REF has fallen 2 \u00B0F/.test(t); })[0] || '';
   ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods moved before the load..."), never a plain tick',
      qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it/.test(qorow) &&
-     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF, beside the rod drives, has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
+     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
   await QO.ctx.close();
 
   await browser.close();

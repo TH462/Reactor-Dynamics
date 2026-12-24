@@ -34,14 +34,33 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   `Manuals/ch1`-`ch8` and a contents page. The former chapters are in `Blueprint/manual_record/`; the checked
   development tables are in `Blueprint/PLANT_DATA.md`; 12 stays in `Manuals/` and left the pack. Board **Manual §**
   links, old web addresses (redirects) and the runners follow.
+- **Pressurizer spray with the coolant pump stopped comes from the charging pumps** (#973, owner 2026-12-23). Same control.
+  Hot Standby, pump off, 100 % for 600 s: 1892 psi (13.04 MPa), was 1270 (8.76); no spray 2203 (15.19). No charging flow or no
+  power, no spray. AUTO does not use it (WTSM 4.1, 10.2). PZR SPRAY shows the reason when nothing can flow. Its water leaves
+  the cold-leg stream, so mass and energy are counted once. The separate `set_aux_spray` command is gone. Saves: `_pzAuxKgs` is
+  new and reads 0 when absent; a save in mid-spray with the pump off carries on from the charging pumps.
+- **Shutdown Part 3 step 11 shuts the spray on pressure** (#973): below 330 psi (2.275 MPa), about 10 plant-minutes after the pump stops, 26 after a run at full power;
+  it waited for 47 °F of subcooling margin, which the weaker spray no longer reaches while the plant is hot. HX SPLIT is steered from the start of the step. Mode 5 at
+  376 psi (2.59 MPa), was 208. Board: the three spray messages start under the PZR SPRAY label, and NO CHG FLOW reads NO CHARGING.
+- **Raise Power's long step 4 is two steps** (owner feedback, 2026-12-23): step 4 now ends steady at 15 MWe and step 5 at 30 MWe. Step 4 had 11 lines; the
+  two have 6 and 5. The actions, their order and the grading did not change, and later steps moved up by one, so the walkthrough has ten steps. A game saved in
+  the old numbering loads on the same line of the same work (`proc.split` and `splitSaved` in the instructor layer; 36 of 36 saves written by the
+  old version landed right). Step 4 now names the Pressurizer Pressure Low alarm it can light.
+- **Raise Power 7 says what to do about a shut letdown** (2026-12-23): a player who came back about 30 plant-minutes after setting LOAD 50 tripped on pressurizer level high in step 7 without a word
+  about it. Step 6 now says to pause before stepping away, and step 7 to reopen letdown. Lower Power 2 and 4 name three more alarms they can light. Steps 4 and 5 of Raise Power are shorter.
+- **Heatup, Cooldown: four card statements put right** (2026-12-23): the pressurizer level peaks near 43 %, not 34; the accumulator valve still opens above 1615 psi but cannot be shut; HX SPLIT is set before ALIGN, since it may stand at 100 % (61 °F in 5 minutes, MEASURED).
+- **Lesson 1: the strip chart's gear button stands inside the chart** (#972). Its time buttons were wider than elsewhere, so the gear stood 18 px over the alarm panel at 1366x768.
+- **Lesson 1: the part names on the drawing take the same room in every font** (#972). In a wide font (GitHub's, 18 % wider) "Steam generator" ran onto a valve reading.
+- **Walkthrough routes: a break is proven on the first seed that shows it** (rc32 CI run 51458348844, part J 135 of 138). GitHub's processor takes another path
+  from the same seed, and three breaks aimed at one seed stayed blind there. The runner now tries up to eight, and a red on another seed counts only if the
+  unbroken ride is green on it. MEASURED: a break emptied on purpose fails after all eight; without that control it had passed on seed 99.
+
+## [Alpha 1.11.3-rc32] — 2026-12-23
 
 - **Three Mile Island re-timed on the plant whose pressurizer loses heat and drains** (#972, 2026-12-23). MEASURED seeds 42, 7 and 4660: the core uncovers at
   1 h 27 min (was 1 h 29), the fuel is damaged at 2 h 9 min (2 h 11), the block valve shuts at about 10 h (11) and the last STOP and RCP ON come at about 11 h (12).
   Then ten hours with nothing pressed: 2,225-2,233 psi, over 100 °F of margin. The HEATER AUTO step no longer un-checks for about 50 seconds when PRESSURIZER LEVEL dips under 17 % and the
   heaters cut out and come back by themselves. Manual chapter 08 carries the new numbers.
-
-## [Alpha 1.11.3-rc32] — 2026-12-23
-
 - **Three Mile Island follows the 1979 order to the end** (owner, 2026-12-23). After ECCS START at 3 h 20 min: STOP when the pressurizer
   reads full, START again when the loop is still boiling, open the block valve at 7 h 30 min, close it when the containment hydrogen alarm lights
   (with cold water over trapped gas: RCP ON first), HEATER AUTO, STOP on SUBCOOLING MARGIN and PRESSURIZER LEVEL together, RCP ON, and LETDOWN open again if the pump start shut it. The plant then stays stable for ten hours

@@ -928,10 +928,13 @@ function readMenu(page) {
       ck('#969: a reader who scrolled down and rests the mouse 8 s keeps their place when a row ticks, and after', r1.st > 200 && Math.abs(r2.st - r1.st) <= 2 && Math.abs(r3.st - r1.st) <= 2 && !on(r3), JSON.stringify([r1, r2, r3]));
       ck('...and when the pointer leaves the panel, the live row is brought up', on(r4), JSON.stringify(r4));
       /* the same reader wheels back to the live row: the panel follows again, on the resting pointer's 5 s rule */
+      /* from row a, on the smaller window: step 4 is short enough since 2026-12-23 that its last two rows fit one view */
+      await page.mouse.move(5, 5); await page.setViewportSize({ width: 1366, height: 768 }); await push(4, 0); await page.waitForTimeout(500);
+      r0 = await where();
       await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
       var b0 = await where(); await page.mouse.wheel(0, b0.top - 20); await page.waitForTimeout(500); var b1 = await where();
-      await push(4, K + 2); await page.waitForTimeout(300); var b2 = await where();
-      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K + 2); }
+      await push(4, K); await page.waitForTimeout(300); var b2 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K); }
       var b3 = await where();
       ck('...and once they scroll the live row back into view themselves, the next one is followed again', !on(b0) && on(b1) && !on(b2) && on(b3), JSON.stringify([b0, b1, b2, b3]));
       if (vp0) await page.setViewportSize(vp0);

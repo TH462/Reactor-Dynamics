@@ -39,7 +39,7 @@ and keep the instructions, rulings, etc. within it.")*
 |---|---|---|---|
 | `01_mode5_to_mode3.md` | `pwr_heatup` | 17 | **AUTHORED — the authority for this leg** |
 | `02_mode3_to_mode1.md` | `pwr_startup` | 18 | **LIVE — the authority for this leg** (corrected 2026-10-02: each file says so at its head) |
-| `03_raise_power.md` | `pwr_raise_power` | 9 | **LIVE — the authority for this leg** (corrected 2026-10-02: each file says so at its head) |
+| `03_raise_power.md` | `pwr_raise_power` | 10 | **LIVE — the authority for this leg** (corrected 2026-10-02: each file says so at its head) |
 | `04_lower_power.md` | `pwr_lower_power` | 6 | **LIVE — the authority for this leg** (corrected 2026-10-02: each file says so at its head) |
 | `05_shutdown.md` | `pwr_shutdown` | 3 | **LIVE — the authority for this leg** (corrected 2026-10-02: each file says so at its head) |
 | `06_cooldown.md` | `pwr_cooldown` | 16 | **LIVE — the authority for this leg** (corrected 2026-10-02: each file says so at its head) |

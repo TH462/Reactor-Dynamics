@@ -740,6 +740,14 @@ function runSuite(quietRec) {
     'demand 0 %, delivery 100 % -> box ' + svStuck.box + ', readout ' +
     (svStuck.read && svStuck.read.color));
 
+  /* WHY NOTHING FLOWS (#973): the reason stands in place of the 0; with water flowing from the charging pumps a small number is right, not amber. */
+  [['charging', 'NO CHARGING'], ['auto', 'MANUAL ONLY'], ['solid', 'PZR FULL'], [null, '12']].forEach(function (w) {
+    var r = D.valueFor({ id: 'imsgt6qmdgx' }, { true_state: {}, instruments: { pzr_spray_flow: w[0] ? 0 : 12 }, rod_groups: [],
+      control_state: { spray_demand_pct: 100, spray_valve_pct: w[0] ? 0 : 12, spray_no_flow: w[0], spray_source: 'charging' } });
+    q('PZR SPRAY reads ' + w[1] + (w[0] ? ' when the plant names that cause' : ' in green on charging water'),
+      !!r && r.text === w[1] && (w[0] ? r.color === svGap.read.color : r.color === svStuck.read.color), JSON.stringify(r));
+  });
+
   /* ---- 2b4. THE TRIP BLOCKS PANEL (#564 item 2, closed out by #600/#601) --------------------
    * The history, because it is the whole reason these checks are shaped the way they are.
    * FIVE rows were drawn against a plant publishing THREE blocks. `lo_flow`, `rcp_breaker` and

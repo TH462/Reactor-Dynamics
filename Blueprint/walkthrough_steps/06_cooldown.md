@@ -184,15 +184,15 @@ ALIGN on the RHR card does not work above 440 psi, so leave the spray running. I
 
 *From here until the plant is cold, RHR carries the heat out.*
 
-()9a. Press ALIGN on the RHR card.
+()9a. Type 7 into HX SPLIT on the RHR card and press Enter.
 
-()9b. Type 7 into HX SPLIT and press Enter.
+()9b. Press ALIGN on the RHR card.
 
 Suggested time warp: 1×.
 
 Background
 
-ALIGN opens RHR's inlet valve, which the plant allows only below 440 psi. HX SPLIT is the share of the flow that goes through the heat exchanger, so it now sets how fast the plant cools. 7 % is a gentle start.
+ALIGN opens RHR's inlet valve, which the plant allows only below 440 psi. HX SPLIT is the share of the flow that goes through the heat exchanger, so it now sets how fast the plant cools. It may read 100 %, so you turn it down before you connect RHR. 7 % is a gentle start.
 
 [HIGHLIGHTED: RHR — Align, RHR — HX Split (pulsing); Residual Heat Removal (RHR), Primary Pressure (steady)]
 
