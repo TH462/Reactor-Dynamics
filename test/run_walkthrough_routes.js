@@ -583,15 +583,15 @@ var ROUTES = {
       { id: 'spray_slow_30', kind: 'slow', at: '#2', must_complete: true, forbid: ['pzr_pressure_low'], set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', from_row: 2, then_s: 34, cmd: { action: 'set_spray', pct: 0 } }] } },   /* 30 -> 34: the row ticks 5 psi, 4 s, before the tile reads 2200 */
-      /* two plant-minutes slow: the warning lights, the next step still brings the plant back */
-      { id: 'spray_late_120', kind: 'slow', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+      /* two plant-minutes slow: the warning the text behind More names lights, the next step still brings the plant back */
+      { id: 'spray_late_120', kind: 'slow', at: '#2', must_complete: true, lights: ['pzr_pressure_low'], set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.172, then_s: 120, cmd: { action: 'set_spray', pct: 0 } }] } },
-      /* OFF at 2215 psi, then MANUAL again as 2b's note says */
+      /* OFF at 2215 psi, then MANUAL again as action 2 says */
       { id: 'spray_short', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.272, cmd: { action: 'set_spray', pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /If you pressed OFF too early and pressure stays above 2205 psi, press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /If it then stays above 2205 psi, press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.172, after_s: 90, cmd: { action: 'set_spray', pct: 0 } }] } },
       /* OFF once, at 2204 psi, and no second press: inside the row's 5 psi of margin (2026-12-23; the seed 42 strand). Injection press_grade_2200_2 */
       { id: 'spray_off_2204', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
@@ -1059,6 +1059,8 @@ function LEVEL_STEADY_6(P) {
   var a = P.steps[5].accs; a[1] = Object.assign({}, a[1], { p: 'sg_level_pct', op: 'steady', v: 0.02, window: 120 });
   delete a[1].hold_s; delete a[1].tol; a.length = 3; delete P.steps[5].replay_then;
 }
+/* take a sentence off the action of a short step that says it */
+function CUT_DO(st, words) { var d = st.do.filter(function (x) { return x.t.indexOf(words) >= 0; })[0]; if (!d) throw new Error('no action says "' + words + '"'); d.t = d.t.replace(words, ''); }
 var MUTATIONS = [
   /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
   { id: 'hold_row_always_overtaken_3', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
@@ -1145,11 +1147,14 @@ var MUTATIONS = [
     why: "step 5b without 'Level not climbing? Press AUTO again'",
     mutate: function (P) { delete P.steps[4].accs[1].note; P.steps.length = 5; } },
   { id: 'press_no_note_3', leg: 'pwr_pressure_control', route: 'heaters_off_3', expect: 'must_complete',
-    why: "step 3b without its way back to MANUAL",
-    mutate: function (P) { delete P.steps[2].accs[1].note; P.steps.length = 3; } },
+    why: "step 3 without its way back to MANUAL",
+    mutate: function (P) { CUT_DO(P.steps[2], ' If pressure is not rising, press MANUAL under HEATER again.'); P.steps.length = 3; } },
   { id: 'press_no_note_6', leg: 'pwr_pressure_control', route: 'heaters_off_6', expect: 'must_complete',
-    why: "step 6b without 'Pressure not climbing?'",
-    mutate: function (P) { delete P.steps[5].accs[1].note; } },
+    why: "step 6 without 'If pressure is not rising, press AUTO under HEATER'",
+    mutate: function (P) { CUT_DO(P.steps[5], ' If pressure is not rising, press AUTO under HEATER.'); } },
+  { id: 'press_quick_off_2', leg: 'pwr_pressure_control', route: 'spray_late_120', expect: 'lights',
+    why: 'step 2 ended at the spray press, before pressure falls: the low-pressure warning never comes, and the text behind More names an alarm nobody sees',
+    mutate: function (P) { P.steps[1].accs.length = 1; P.steps.length = 2; } },
   { id: 'level_wait_40', leg: 'pwr_sg_level', route: 'auto_late_90', expect: 'forbid',
     why: 'step 4 graded at 40 % instead of 60: a player 90 plant-s late with AUTO lights the low-level warning',
     mutate: function (P) { P.steps[3].accs[2].v = 40.5; P.steps.length = 5; } },
@@ -3809,6 +3814,9 @@ function verdicts(r) {
         note: !oT ? 'never ticked' : (oR ? 'RELIEVED at ' : 'own tick at ') + oT[0] + ' plant-min (reading ' + oT[1] + ')' }; }
     if (MD && MD.stays_lit) { var fD = (r.flags || []).filter(function (x) { return x.kind === 'flash'; });
       v.stays_lit = { ok: r.result.kind === 'complete' && fD.length === 0, name: '[' + r.kind + ']: Continue stays lit through a ' + f(MD.ack_s / 60, 0) + '-minute pause, and the leg completes', note: fD.map(function (x) { return 'step ' + x.step + ' dark after ' + f(x.lit_s) + ' s'; }).join('; ') || 'stayed lit' }; }
+    /* `lights`: an alarm the text names for this mistake must light on it, so the sentence is not about nothing */
+    if (MD && MD.lights) { var upR = [].concat.apply([], (r.steps || []).map(function (st) { return (st.raised || []).map(function (a) { return a.split('@')[0]; }); })), dkR = MD.lights.filter(function (id) { return upR.indexOf(id) < 0; });
+      v.lights = { ok: !dkR.length, name: '[' + r.kind + ']: lights ' + MD.lights.join(', ') + ', as the text says', note: dkR.length ? 'never lit: ' + dkR.join(', ') : 'lit' }; }
     if (MD && MD.forbid) { var fbR = []; (r.steps || []).forEach(function (st) { (st.raised || []).forEach(function (a) { if (MD.forbid.indexOf(a.split('@')[0]) >= 0) fbR.push('step ' + st.n + ' ' + a); }); });
       v.forbid = { ok: !fbR.length, name: '[' + r.kind + ']: never lights ' + MD.forbid.join(', '), note: fbR.join('; ') || 'none lit' }; }
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',

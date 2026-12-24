@@ -39,7 +39,9 @@ function numbers(L) { var b = []; L.forEach(function (x) {
   /* INSERT starts no higher than one degree-band under the row's own limit: a player who follows the action reaches the row */
   var ins = /reads (\d+) °F or more, tap INSERT/.exec(f), lim = x.s.accs.filter(function (e) { return e.p === 'tavg_c' && e.op === '<'; })[0];
   if (lim && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
-  x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); if (m && (!d.until || Math.floor(d.until.v) !== +m[1])) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
+  x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); /* `name` in the walkthrough's file gives the board's number for a reading kept in other units (psi, gpm); such a row at its own target ("~") serves as well as an `until` */
+    var own = ex(x.p.id).name, says = function (q) { return !!q && (Math.floor(q.v) === +m[1] || !!(own[q.p] && own[q.p][1](q.v) === +m[1])); };
+    if (m && !says(d.until) && !d.rows.some(function (r) { var e = x.s.accs[r]; return e && e.op === '~' && own[e.p] && says(e); })) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
 var ORDER = /(^|[,:] )(then )?(type|tap|press|set|leave|open|close|insert|withdraw|check|wait|keep|raise|lower|do not)\b/i, WHAT = /\d|\b[A-Z]{2,}\b/,
   BOUND = /\b(trips?|never|avoid|must|stop|turn|reduce|hold|do not|faster than|more than|less than|no more|at most|at least|under|above|below|over|exceed|limit)\b/i;
 function hidden(L) { var b = []; L.forEach(function (x) { var f = S.face(x.s, true), known = ex(x.p.id).known[x.i + 1] || [], used = {};
