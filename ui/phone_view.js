@@ -26,15 +26,15 @@
       r('Last sample', ['ims2jva1ff5'], 1), r('Now', ['ims3wy5oym4'], 1), r('Target', ['imrpq29jo7t', 'imrqp6avzkw'])] },
     pressurizer: { title: 'Pressurizer', rows: [
       r('Water temperature', ['ims5gq44zgr'], 1), r('Pressure setting', ['imrsg8b7b9o']),
-      r('Heaters', ['ims5gprvl7n'], 1), r('', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip', 'imro96mj15p'], 3),
-      r('Spray', ['imsgt6qmdgx'], 1), r('', ['imro8zestdm', 'imro900yzeq', 'imro901sddd', 'imro929i738'], 3)] },
+      r('Heaters', ['ims5gprvl7n'], 1), r('', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']), r('Heater power by hand', ['imro96mj15p']),
+      r('Spray', ['imsgt6qmdgx'], 1), r('', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']), r('Spray by hand', ['imro929i738'])] },
     relief: { title: 'Relief valves', rows: [
       r('Relief valve (PORV)', ['ims2jf7fv7m'], 1), r('', ['bdVlvPorv'], 1), r('Block valve', ['bdVlvBlock'], 1), r('Safety valves', ['bdSafetyStatus'], 1),
       r('Pipe after the valves', ['imrsgch20pv'], 1), r('Relief tank', ['bdPrtPress'], 1)] },
     pumps: { title: 'Coolant pumps', rows: [
       r('Flow', ['imsgteavgid'], 1), r('', ['imrsjy1m9g', 'imrsjy59pnu']), r('Seal injection', ['bdSealInjection'], 1)] },
     charging: { title: 'Charging and letdown', rows: [
-      r('Charging', ['imsgti1p0rm'], 1), r('', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 'imrpq48hn3t'], 3),
+      r('Charging', ['imsgti1p0rm'], 1), r('', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b']), r('Charging flow', ['imrpq48hn3t']),
       r('Letdown', ['imsgti0gnpf', 'bdLetdownStatus']), r('', ['imrmtimyxef', 'imrmtin8wm3'])] },
     injection: { title: 'Emergency injection', rows: [
       r('Mode', ['ims3w61jjbi'], 1), r('Flow', ['ims3w1cb6jc'], 1), r('Pump pressure', ['ims3w1lj7n6'], 1), r('', ['imrldymb837', 'imrldz0wqds', 'imrle1mc0lk']),
@@ -66,19 +66,21 @@
   var GAUGES = [['g_power', 'imrzl4b7g9m', 'Power'], ['g_tavg', 'ims2immk7ks', 'Coolant temp'], ['g_sub', 'ims2immxl2s', 'Subcooling'],
     ['g_press', 'ims2immsvn6', 'Pressure'], ['g_pzr', 'ims2immon9z', 'Pressurizer'], ['g_sg', 'ims2imn1nny', 'Steam gen']];
 
+  var SHORT = { 'Coolant temp': 'Coolant<span> temp</span>', 'Subcooling': 'Subcool<span>ing</span>' };   // the span goes on a short screen
+
   /* Readings on the diagram: value id, name, board x, y, how it hangs there ('s' = name over value, 'c' = centred). */
   var READS = [
     ['imrpk4pjcpd', 'Rods', 545, 379], ['imrr4fnxhlc', 'Hot', 706, 449, 's'], ['imrr4g29a7c', 'Cold', 726, 602], ['imsgteavgid', 'Pump', 958, 611],
     ['imsgt98wjjc', '', 1043, 283, 'c'], ['imrr1gwi93j', '', 1043, 315, 'c'],
     ['imrsgch20pv', 'Tailpipe', 888, 299, 's'], ['imsgt6qmdgx', 'Spray', 888, 358, 's'], ['ims5gprvl7n', 'Heaters', 888, 417, 's'],
-    ['imrppeh5hkb', 'Output', 982, -138], ['bdTurbRpm', '', 982, -108], ['imrppej8ulo', 'Governor', 982, -78],
-    ['ims3xp168iy', 'Vacuum', 982, 4], ['ims3v42jghn', 'Water', 982, 34, '', 'number'],
+    ['imrppeh5hkb', 'Output', 973, -138], ['bdTurbRpm', '', 973, -108], ['imrppej8ulo', 'Governor', 973, -78],
+    ['ims3xp168iy', 'Vacuum', 973, 4], ['ims3v42jghn', 'Water', 973, 34, '', 'number'],
     ['imsgunuyvon', 'Dump', 613, -62, 's'], ['ims3wm0d0bu', 'Steam', 612, 94, 's'], ['imrsgkz4lq0', 'Feed', 916, 113]];
 
   /* Status cards: sheet, name, reading, board x, board y, width in board units. */
   var CARDS = [
     ['containment', 'Containment', 'bdCtmtPress', 497, 190, 150], ['cooldown', 'Cooldown', rhrWord, 652, 190, 136],
-    ['boron', 'Boron', 'ims2jva1ff5', 497, 281, 150], ['nuclear', 'Startup', 'imro6qsncb9', 652, 281, 136],
+    ['boron', 'Boron', 'ims2jva1ff5', 497, 281, 150], ['nuclear', 'Startup', surWord, 652, 281, 136],
     ['injection', 'Injection', injWord, 706, 660, 150], ['charging', 'Charging', 'imsgti1p0rm', 861, 660, 150], ['aux', 'Aux feed', 'imrmstovyli', 1016, 660, 150]];
 
   /* Where a finger opens what: sheet, name, x, y, w, h in board units (a zone is grown to 44 px if the screen is small). */
@@ -200,7 +202,7 @@
     el.gauges = mk('div', 'pv-gauges');
     GAUGES.forEach(function (g) {
       var b = btn('pv-g', null, function () { toggleSheet(g[0]); }, g[2]);
-      var nm = mk('i', '', g[2]); if (g[2] === 'Coolant temp') nm.innerHTML = 'Coolant<span> temp</span>'; b.appendChild(nm);
+      var nm = mk('i', '', g[2]); if (SHORT[g[2]]) nm.innerHTML = SHORT[g[2]]; b.appendChild(nm);
       var v = mk('b'); v.appendChild(document.createTextNode('')); b.appendChild(v);
       var u = mk('u'); u.appendChild(document.createTextNode('')); b.appendChild(u);
       g.v = v; g.u = u; g.src = tile(g[1]).querySelector('.bd-ip-val'); g.unit = g.src.nextElementSibling;
@@ -287,7 +289,7 @@
     var wrap = document.querySelector('.pwr-board-wrap'), y = 0;
     if (from) {
       wrap.style.transform = '';
-      var f = from.getBoundingClientRect(), t = el.sheet.getBoundingClientRect().top, a = wrap.getBoundingClientRect().top;
+      var f = from.getBoundingClientRect(), t = el.sheet.offsetTop, a = wrap.getBoundingClientRect().top;
       y = Math.max(0, Math.min(f.bottom + 6 - t, f.top - a - 2));
     }
     wrap.style.transform = y > 0 ? 'translateY(' + (-y).toFixed(0) + 'px)' : '';
@@ -323,6 +325,7 @@
     put(node.firstChild, word(o)); var c = (o && o.color) || '';
     if (rec.c !== c) { node.style.color = c; rec.c = c; }
   }
+  function surWord(s) { var o = reading('imro6qsncb9', s); return o && { text: o.text, color: o.color }; }   // decades a minute; the sheet has the unit
   function rhrWord(s) { return { text: drv().buttonActive({ id: 'ims3wg27iif' }, s) ? 'In use' : 'Isolated' }; }
   function injWord(s) {
     var f = reading('ims3w1cb6jc', s), m = reading('ims3w61jjbi', s);
