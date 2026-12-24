@@ -123,7 +123,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 1,   /* from the start of the wait for 330 psi. MEASURED 2026-12-24: steering only after the spray is off lights Steam Generator Level Low on the plant that ran at full power */ re: /If COOLDOWN RATE reads 0 to −(\d+) °F\/hr, raise the HX SPLIT number by (\d+)\. If COOLDOWN RATE reads below −(\d+) °F\/hr, lower the HX SPLIT number by (\d+)\. Then wait (\d+) plant-minutes/, order: [0, 1, 2, 3, 4] };
+var COOL11_STEER = { after_row: 1,   /* from the start of the wait for 330 psi. MEASURED 2026-12-24: steering only after the spray is off lights Steam Generator Level Low on the plant that ran at full power */ re: /If COOLDOWN RATE reads above −(\d+) °F\/hr, or above 0, raise the HX SPLIT number by (\d+)\. If COOLDOWN RATE reads below −(\d+) °F\/hr, lower the HX SPLIT number by (\d+)\. Then wait (\d+) plant-minutes/, order: [0, 1, 2, 3, 4] };
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -1262,7 +1262,7 @@ var MUTATIONS = [
    * trips the reactor (MEASURED 3 of 3 at 10x). The typical route reads its speed off the card, so this goes red on 'complete'. */
   { id: 'startup8_med_hold', route: 'typical', expect: 'complete',
     why: 'step 8 asking for the hold at MED (the rc5 text named no speed; a card with none now stops the run: FACE, hold_count)',
-    mutate: function (P) { var d = doOf(P, 7, 'Press SLOW, then hold'); d.t = d.t.replace('Press SLOW', 'Press MED'); } },
+    mutate: function (P) { var d = doOf(P, 7, 'Press SLOW, because'); d.t = d.t.replace('Press SLOW', 'Press MED'); } },
   /* 2026-12-23 (#972): step 7 at MED held to the COUNT at 10x, the card before S-10: let go 2 wall-s late it settles near 20,000 counts a
    * second, past step 8's whole range. And step 6 naming no speed: the player keeps step 5's FAST. */
   { id: 'startup7_med_to_count', route: 'late_let_go_7', expect: 'starts_short',
@@ -1552,7 +1552,7 @@ var MUTATIONS = [
      * Tavg 578.9 degF); before #966 it tripped on OTdT at 193.6 plant-min with ΔREF +53 degF, a load the one-sample runback nibbles had
      * cut. Slowed to 3 taps per 10 plant-minutes it still trips on OTdT (193.8 plant-min, ΔREF +55 degF) on the held rod stop. */
     why: 'raise-power 10 with the INSERT line slowed to 3 taps per 10 plant-minutes: a doubled dose trips on overtemperature delta-T',
-    mutate: function (P) { reword(P.steps[9], /^Tap once for each degree away from 0, at most 8\. Then wait a plant-minute/, 'tap 3 times every 10 plant-minutes'); } },   /* develop-l: the ΔREF card's pace, slowed; #963: the set wording */
+    mutate: function (P) { reword(P.steps[9], /^Tap once for each degree from 0, at most 8\./, 'tap 3 times every 10 plant-minutes'); } },   /* develop-l: the ΔREF card's pace, slowed; #963: the set wording */
   { id: 'raise_10_no_dose', leg: 'pwr_raise_power', route: 'past_619', expect: 'must_complete',   /* MEASURED 2026-12-24: the bank sits at 627, ΔREF falls to −51 °F, no way on */
     why: 'raise-power 10 without its boron dose: a player who lands cold with the rods at 619 goes back to 95 MWe and has nothing left to warm the water with',
     mutate: function (P) { reword(P.steps[9], /^The rods are at 619, near the top\. Lower/, null); } },
@@ -3096,7 +3096,7 @@ function runJob(legId, routeId, mutId, ctx) {
         if (!le2 || le2.cmd || !/ΔREF/.test(ask2) || !/tap (?:WITHDRAW|INSERT)/i.test(ask2) || /Leave the rods/.test(ask2)) return;   /* case-sensitive ON PURPOSE (#962): raise 4e's "Leave the rods alone" is a hands-off row; 4b's lowercase "leave the rods while BORON CHEM falls" still carries an INSERT rule the player works */
         var D2 = drefTile(); if (D2 == null) return;
         /* the card's own thresholds: "tap WITHDRAW when it reads below −A, INSERT above +A" (or only the WITHDRAW half while OUTPUT climbs) */
-        var up2 = /until ΔREF reads \+(\d+(?:\.\d+)?) °F/.exec(ask2), bl2 = /below [−-](\d+(?:\.\d+)?)/.exec(ask2), ab2 = /above \+(\d+(?:\.\d+)?)/.exec(ask2), lo2, hi2;
+        var up2 = /until ΔREF reads \+(\d+(?:\.\d+)?) °F/.exec(ask2), bl2 = /below [−-](\d+(?:\.\d+)?)(?![\d.]*\. Wait)/.exec(ask2), ab2 = /above \+(\d+(?:\.\d+)?)/.exec(ask2), lo2, hi2;
         if (up2) { lo2 = +up2[1]; hi2 = 1e9; }
         else { if (!bl2 && !ab2) return; lo2 = bl2 ? -bl2[1] - (spec.dwide || 0) : -1e9; hi2 = ab2 ? +ab2[1] + (spec.dwide || 0) : 1e9; }
         /* the card's pace: one tap for each degree ΔREF is off its target (0 in a band, the number in "until ΔREF reads"), a set per
@@ -3545,7 +3545,7 @@ function faceSpec(st, spec) {
   }
   var f = S.face(st), need = function (re) { var m = re.exec(f); if (!m) throw new Error('the face of "' + st.text + '" does not say ' + re); return m; };
   var ld = +need(/Type (\d+) in LOAD/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:Type (\d+) in RATE|Leave RATE at (\d+))/.exec(f);
-  need(/If AVG COOLANT TEMPERATURE reads \d{3} °F or more, tap INSERT \d+ times/); need(/Then wait a plant-minute\./);
+  need(/If AVG COOLANT TEMPERATURE reads \d{3} °F or more, tap INSERT \d+ times/); need(/[Ww]ait a plant-minute/);
   var o = Object.assign({}, spec, { to: ld, step: spec.from - ld, ins_above: +ins[1], pull: +ins[2], dwell: 60 });
   if (rt) o.rate = +(rt[1] || rt[2]); else delete o.rate;
   /* the face and the measured route must agree: a tap count typed wrong on the card would otherwise only be played, and can pass */

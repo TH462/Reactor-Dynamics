@@ -6,7 +6,7 @@ module.exports = function (h) { return {
   known: {
   1: [['It falls to 100 % over the next plant-day.', 'what the reading does by itself', ''],
       ['Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to fall.', 'why the temperature matters; the face keeps it at 575 °F or more', '575 to 584 °F']],
-  2: [['Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to drop.', 'why the temperature matters', 'below 572 °F'],
+  2: [['Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to drop.', 'why the temperature matters; the water warms in this step, and step 3 has the WITHDRAW rule', ''],
       ['HOLD means the dilution is finished.', 'what the word on the board means', 'BORON STATUS to read HOLD']],
   3: [['The rods stop by themselves above 103 % REACTOR POWER.', 'the plant does it', 'tap WITHDRAW 3 times'],
       ['If that happens, wait a plant-minute.', 'the next look at the temperature is minutes away', 'Withdraw by the rule below']],

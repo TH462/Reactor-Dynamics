@@ -401,6 +401,10 @@ svc5.handleCommand({ action: 'stop_checklist' });
   var t1 = trip(svc), c = ckl(t1);
   ck('9b.1 trip on step 1: notice up, Rewind not ready, no step named (the unnamed wording is the fallback)',
      c.trip_notice === true && c.rewind_ready === false && c.rewind_to_step === null, 'notice ' + c.trip_notice + ' ready ' + c.rewind_ready + ' to ' + c.rewind_to_step);
+  /* every check ticked before the trip (Steam Generator Level 4, newcomer 2026-12-24): the notice says the walkthrough cannot carry on, so Continue is not offered; it was before the trip */
+  (function () { var P = RD.InstructorLayer.prototype, g = P._gradeChecklist, n = P._tripNotice, v = mkService(), x, y; run(v, 3); v.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+    P._gradeChecklist = function (s) { g.call(this, s); this.checklist.awaitingAck = true; }; x = ckl(trip(v)); P._tripNotice = function () { return false; }; y = ckl(run(v, 1)).awaiting_ack; P._gradeChecklist = g; P._tripNotice = n; x = x.awaiting_ack;
+    ck('9b.0 after a trip that ends the walkthrough Continue is not offered (and is, with the rule taken out)', !x && y === true, x + ' / ' + y); })();
   var m1 = t1.instructor.message || '';
   ck('9b.1b the null case offers no Rewind (its button is disabled): the comment names only the way out',
      /start it again from the beginning/.test(m1) && !/Rewind/.test(m1), m1.slice(-100));
