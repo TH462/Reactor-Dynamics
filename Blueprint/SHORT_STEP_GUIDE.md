@@ -26,7 +26,10 @@ If a check or the form itself must change, say so in your report. Do not change 
   open step. `run_ckl_short` fails on an action that needs three lines at 360 px: about 80 characters, fewer with many capitals. "press Enter" counts as
   "press Enter or Set". Too long: shorten it, or make two actions of it.
 - **"Press Continue" is said once**, beside the button. Do not write it in an action.
-- A number and its unit stay on one line. The card does that; write a plain space.
+- **The same press, the same words:** "Type N in BOX and press Enter." (never "into"); "Wait for READING to read N."; "Check READING reads N.". A place
+  goes in brackets. A recovery is an action of its own, or a `fix` when the layer can read that it is needed (`spray_auto`, `heater_auto`). The phone's closed
+  line shows only the first of the marked actions, so put the one the player starts with first.
+- A number and its unit stay on one line, and "plant-minute" and "1.0e-8" keep whole. The card does that; write a plain space.
 - More's text scrolls into view when it opens. "scroll for more" shows whenever the button row covers something.
 
 ## The fields
@@ -69,7 +72,7 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
      only one for its row, because then there is no other action for the mark to jump to.
    - Keep an order in the words the route reads: "Press SLOW, then hold WITHDRAW until ...", "above +5.0 °F, tap INSERT: one tap per
      degree off, up to 8 in one go". `READS` and `FACE` in the route runner list them.
-   - "Type 15 in LOAD" needs an `until` at 15 (`load_cmd_mwe` for LOAD, `load_rate_mwe_min` for RATE): the check compares the two.
+   - "Type 15 in LOAD" needs an `until` at 15 (`load_cmd_mwe` for LOAD, `load_rate_mwe_min` for RATE, `feed_asked_pct` for SG FEED): the check compares the two.
    - A pace used by two rows is its own action, listed for both, instead of being written twice: `{ t: 'Tap INSERT or WITHDRAW one tap per degree
      off, up to 8 in one go, then wait a plant-minute.', rows: [1, 5] }`. The route joins the actions of a row, so it still reads the pace.
      Written twice, Raise Power 4 has 104 words.

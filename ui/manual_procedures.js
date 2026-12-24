@@ -1438,7 +1438,8 @@
          * and RHR out is satisfied by a plant with no letdown path at all. */
         { text: 'Confirm water still leaves through letdown now that RHR has closed.',
           do: [{ t: 'Check ISOLATE is lit on the RHR card.', rows: [0] },
-               { t: 'Check LETDOWN reads above 0 gpm. If it reads ISOLATED, press OPEN on the LETDOWN card.', rows: [1] }],   /* layman #952 S-6 (2026-12-17): was "only through the orifices", a word no board label carries */
+               { t: 'Check LETDOWN reads above 0 gpm.', rows: [1] },
+               { t: 'LETDOWN reads ISOLATED. Press OPEN on the LETDOWN card.', rows: [1], fix: true, until: { p: 'letdown_open_lit', op: '>', v: 0.5 } }],   /* layman #952 S-6 (2026-12-17): was "only through the orifices", a word no board label carries */
         why: 'The RHR inlet valve closed by itself when PRIMARY PRESSURE passed 600 psi, as it is designed to. Letdown (the LETDOWN card) is now the only way out, about 11 gpm here. A reading of zero would mean water is going in and none is coming out.',
           aim: 'The charging pump keeps adding water. Without letdown, the pressurizer would fill completely with water.',
           wait_speed: 1, speed_text: true,
@@ -4396,7 +4397,7 @@
           hl: ['Pressurizer Heater — Auto', 'Pressurizer Spray — Auto'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)'] },
         { text: 'Lower the setpoint, the pressure AUTO aims for, and watch AUTO spray.',
           do: [{ t: 'Type 2180 in SET PZR PRESSURE and press Enter.', rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 15.03, tol: 0.03 } },
-               { t: 'Wait for the SPRAY column to open by itself and PRIMARY PRESSURE to read 2215 psi or lower.', rows: [1] },
+               { t: 'Wait for PRIMARY PRESSURE to read 2215 psi or lower. The spray opens by itself.', rows: [1] },
                { t: 'AUTO is not lit under SPRAY. Press AUTO under SPRAY.', rows: [1], fix: true, until: { p: 'spray_auto', op: '>', v: 0 } }],
         why: 'The spray shuts again before pressure reaches the setpoint. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi. The tank slowly loses heat to the room, so the pressure then drifts down to 2180 psi over about half an hour, as the heaters come on to hold it there.',
           aim: 'You choose the pressure. AUTO chooses between the heaters and the spray.',

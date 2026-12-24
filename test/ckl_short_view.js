@@ -35,5 +35,5 @@ var K = { AT: 74, TA: 74, AV: 74, VA: 74, AW: 37, WA: 37, LT: 74, LV: 74, RT: 18
 function width(t) { return t.split('').reduce(function (a, c, i) { return a + (W[c] || 1000) - (K[t.slice(i, i + 2)] || 0); }, 0) * 14 / 1000; }
 function lines(t, room) { var n = 1, x = 0; t.split(/(?<=[ ]|[A-Za-z][-\/](?=[A-Za-z]))/).forEach(function (w) { var a = width(w.replace(/ $/, '')); if (x && x + a > room) { n++; x = 0; } x += width(w); }); return n; }
 function drawn(t) { return S().nb(S().lineText(t).replace(/press Enter\b/g, 'press Enter or Set')); }
-function phoneLines(t) { return lines(drawn(t), 308); }
+function phoneLines(t) { return lines(drawn(t), 305); }   /* 3 px kept back: at 308, two actions that take three lines in all four read as two (MEASURED 2026-12-24) */
 module.exports = { phoneLines: phoneLines, drawn: drawn, ask: ask, apply: apply, extras: extras, files: files, F: F };

@@ -11,6 +11,7 @@ module.exports = function (h) { var psi = function (v) { return v * 145.0377; };
   6: [['Leave the plant the way you found it.', 'why the step is there', 'Put the setpoint back']]
   },
   breaks: [
+    { name: 'a wait three phone lines long', check: 'twoLines', step: 5, run: function (x) { x.s.do[1].t = 'Wait for the SPRAY column to open by itself and PRIMARY PRESSURE to read 2215 psi or lower.'; } },
     { name: 'another number to type', check: 'numbers', step: 5, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('2180', '2200'); } },
     { name: 'a tick at another pressure', check: 'numbers', step: 2, run: function (x) { x.s.accs[1].tick = x.s.accs[1].tick.replace('2205', '2200'); } },
     { name: 'a moved margin row', check: 'numbers', step: 2, run: function (x) { x.s.accs[3].v += 1; } },
