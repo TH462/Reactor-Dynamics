@@ -1,7 +1,7 @@
 /* What the hold full power walkthrough adds to run_ckl_short.js and run_style.js; keys are step numbers. Fields: Blueprint/SHORT_STEP_GUIDE.md. */
 module.exports = function (h) { return {
   /* over the word limit: the boron, then the rods in, then the rods out, in one step (4); the same with five things to read at the end (5) */
-  over: { 4: 76, 5: 75 },
+  over: { 4: 78, 5: 74 },
   known: {
   1: [['It falls to 100 % over the next plant-day.', 'what the reading does by itself', ''],
       ['Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to fall.', 'why the temperature matters; the face keeps it at 575 °F or more', '575 to 584 °F']],
