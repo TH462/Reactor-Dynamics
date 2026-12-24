@@ -1658,7 +1658,7 @@
           !!hit && getComputedStyle(hit).cursor !== 'pointer' && !q('bdSafetyValve').querySelector('.porv-hoverring') && !hit.onclick,
           hit ? getComputedStyle(hit).cursor : 'no hit circle');
         // THE PORV RING SLICES NO TEXT (critic M1): every reading near it is wholly inside the ring or wholly outside.
-        // INJECTION: haloWith back to the word alone -> the SAFETY caption and the tailpipe reading are cut -> red.
+        // INJECTION: haloWith back to the word alone -> the SAFETY caption is cut -> red. The tailpipe reading stands right of the ring since 2026-12-24.
         (function () {
           var ring = RD.PwrBoard.revealControl('Relief Valve (PORV)'), rr = ring && ring.getBoundingClientRect(), cut = [];
           ['imsgurhunn9', 'ims2jf7fv7m', 'bdSafetyLbl', 'bdSafetyStatus', 'bdSafetyMark', 'imrsgch20pv'].forEach(function (id) {

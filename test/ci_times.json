@@ -211,6 +211,7 @@
   "verify_arcade_board_ui.js": 25.6,
   "verify_board_check.js": 12.8,
   "verify_board_cues.js": 29.7,
+  "verify_board_leaders.js": 20,
   "verify_board_playtest.js": 80.8,
   "verify_board_scroll.js": 25.3,
   "verify_button_paint.js": 7.5,

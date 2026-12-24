@@ -368,7 +368,7 @@
       heaterBubbles,
       sprayFan, sprayNozGlow, sprayDrops,
       sprayConns,
-      h('path', { d: 'M93,118 L107,118 L107,132 L112,142 L88,142 L93,132 Z', fill: CUTHI, stroke: EDGE, strokeWidth: 1.4 }),   // spray nozzle
+      h('path', { 'data-role': 'pzr-nozzle', d: 'M93,118 L107,118 L107,132 L112,142 L88,142 L93,132 Z', fill: CUTHI, stroke: EDGE, strokeWidth: 1.4 }),   // spray nozzle
       h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, surfLine),   // over every rod, drop and bubble: nothing hides the level
       bandG,   // over the bubbles, which ran across its numbers (owner, 2026-12-22)
       // ports
