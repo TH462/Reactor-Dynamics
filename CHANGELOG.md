@@ -30,7 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc36] — 2026-12-24
+## [Alpha 1.12.0-rc1] — 2026-12-24
 
 - **Phone diagram: thin lines tie readings to their parts** (owner, 2026-12-24). Spray, heaters and the relief pipe (was "Tailpipe") stand beside their own part; the pressurizer temperature is new; Governor and Vacuum moved to where their line is short. "Injection" is "Safety injection", "Pump" is "Flow". `verify_phone_ui` checks both ends of all 15 lines.
 - **Help and design text:** the misleading gauge is no longer offered as a theme (owner, 2026-12-24).
