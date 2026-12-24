@@ -8,7 +8,7 @@ var cp = require('child_process'), fs = require('fs'), path = require('path'), R
 if (!base) { console.log('usage: node tools/ckl_short_cmp.js <base commit> [procedure id ...]'); process.exit(2); }
 function load(src) { var g = { RD: {} }; new Function('globalThis', src)(g); return g.RD; }
 var A = load(cp.execFileSync('git', ['-C', ROOT, 'show', base + ':ui/manual_procedures.js'], { maxBuffer: 1e9 }).toString()), B = load(fs.readFileSync(path.join(ROOT, 'ui', 'manual_procedures.js'), 'utf8'));
-var STEP = ['text', 'do', 'alarm', 'more_if', 'note', 'why', 'aim', 'speed_text'], ROW = ['tick', 'keep', 'ask', 'ask_1m', 'note', 'speed_text'], S = B.CklShort, bad = 0, lost = 0;
+var STEP = ['text', 'do', 'rules', 'alarm', 'more_if', 'note', 'why', 'aim', 'speed_text'], ROW = ['tick', 'keep', 'ask', 'ask_1m', 'note', 'speed_text'], S = B.CklShort, bad = 0, lost = 0;
 /* only the step's and the row's own display fields: the same names inside `strand`, `overtaken` or `watch` are compared */
 function graded(p) { var q = JSON.parse(JSON.stringify(p)); q.steps.forEach(function (s) { STEP.forEach(function (k) { delete s[k]; }); (s.accs || []).forEach(function (e) { ROW.forEach(function (k) { delete e[k]; }); }); }); return q; }
 function diff(a, b, at, out) { if (JSON.stringify(a) === JSON.stringify(b)) return; if (!a || !b || typeof a !== 'object' || typeof b !== 'object') { out.push(at + ': ' + JSON.stringify(a) + ' -> ' + JSON.stringify(b)); return; } Object.keys(Object.assign({}, a, b)).forEach(function (k) { diff(a[k], b[k], at + '.' + k, out); });

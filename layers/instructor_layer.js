@@ -2436,6 +2436,36 @@
     if (!st || !st.do || !st[list] || !snapshot) return null;
     return st[list].map(function (d) { var p = key ? d[key] : d; return !!(p && self._grade(snapshot, p).met); });
   };
+  /* WHICH RULES OF A SHORT STEP APPLY NOW (an action's `when`, RD.CklShort; 2026-12-24): one true or false an action. Display only, it grades nothing. It reads
+   * what the player reads (`readParam`: the gauges and the controls, Hard Rule 1).
+   * STEADIED. The gauges carry noise (MEASURED, sigma: ΔREF and AVG COOLANT TEMPERATURE 0.31 °F, REACTOR POWER 0.2 %, PRESSURIZER LEVEL 0.3 %). Read bare, the ΔREF
+   * rules of Raise Power changed up to 29 times in a plant-minute and those of Hold Power up to 10. A rule comes on when its readings have been true for WHEN_HOLD_S
+   * plant-seconds, and goes when one has been back by its margin (WHEN_BAND, 0.5 °F) for as long: at most 2 on the same rides. What the player sets (LOAD, the
+   * boron, the rods) has no margin and no wait: the rule comes and goes at the press. Nothing is saved: a new step, a Rewind or a loaded game starts from the plain reading. */
+  var WHEN_BAND = { tavg_tref_dev_c: 0.28, tavg_c: 0.28, power_pct: 0.4, pzr_level_pct: 0.6, mwe_output: 0.5, tavg_rate_ind_c_per_hr: 3, startup_rate_dpm: 0.02, pressure_mpa: 0.03 }, WHEN_HOLD_S = 3;
+  InstructorLayer.WHEN_HOLD_S = WHEN_HOLD_S;
+  InstructorLayer.prototype._shortWhen = function () {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
+    if (!st || !st.do || !snapshot || !st.do.some(function (d) { return d.when; })) { this._whenSt = null; return null; }
+    var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, w = this._whenSt, key = c.procedure_id + '#' + c.idx;
+    if (!w || w.key !== key || w.c !== c || t < w.t) w = this._whenSt = { key: key, c: c, on: [], since: [], set: [] };
+    w.t = t;
+    return st.do.map(function (d, i) {
+      if (!d.when) return false;
+      var was = !!w.on[i], set = true, all = true;   // `set`: what the player sets; `all`: with the gauges
+      [].concat(d.when).forEach(function (q) {
+        var v = readParam(snapshot, q.p).value, b = WHEN_BAND[q.p];
+        if (was && b) q = Object.assign({}, q, q.op === '~' ? { tol: (q.tol != null ? q.tol : 1) + b } : { v: q.v + (/</.test(q.op) ? b : -b) });
+        if (self._predMet(v, q)) return; all = false; if (!b) set = false;
+      });
+      var pressed = set !== w.set[i]; w.set[i] = set;   // also true on the first look
+      if (pressed) { w.on[i] = all; w.since[i] = null; }
+      else if (all === was) w.since[i] = null;
+      else if (w.since[i] == null) w.since[i] = t;
+      else if (t - w.since[i] >= WHEN_HOLD_S) { w.on[i] = all; w.since[i] = null; }
+      return w.on[i];
+    });
+  };
   InstructorLayer.prototype._grade = function (snapshot, pred) {
     var r = readParam(snapshot, pred.p);
     // `value` rides along for consumers that display the reading (#395's
@@ -4153,7 +4183,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._shortReads('do', 'until'), more_on: this._shortReads('more_if', null), row_now: this._shortReads('accs', null),
+        do_met: this._shortReads('do', 'until'), when_on: this._shortWhen(), more_on: this._shortReads('more_if', null), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
