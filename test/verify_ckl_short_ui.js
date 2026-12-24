@@ -15,6 +15,8 @@ var BREAKS = {
   no_set: 'var mm = window.matchMedia.bind(window); window.matchMedia = function (q) { return /coarse/.test(q) ? { matches: false, addListener: function () {}, addEventListener: function () {} } : mm(q); };',
   line_limit: 'RD.CklShort.lineAct = function (st, row) { return row >= 0 && st.accs[row].keep ? "Still needed: " + st.accs[row].tick + "." : st.do[0].t; };',
   /* the rules (`when`): never lit; lit by a heavier weight, which moves the lines under it; the action that puts a thing right counted with the others */
+  /* the done mark on a number the board never showed */
+  done_on_press: 'RD.InstructorLayer.prototype._doEver = function () { return null; };',
   rules_dead: 'RD.InstructorLayer.prototype._shortWhen = function () { return null; };',
   rule_heavy: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-rules .ckl-rule-now{font-weight:700;font-size:15px;letter-spacing:.4px}</style>");',
   fix_counted: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do .ckl-do-fix{counter-increment:do}.ckl-do .ckl-do-fix::before{content:counter(do) \\".\\"}</style>");',
@@ -55,6 +57,11 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var look = function () { return p.evaluate(function () { var q = function (s) { return [].map.call(document.querySelectorAll(s), function (e) { return e.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); }); };
       return { now: q('.ckl-do-now'), lit: q('.ckl-rule-now'), all: q('.ckl-do li').length, more: !!document.querySelector('.ckl-why-body'), say: q('.ckl-more-say').join(), warp: q('.ckl-short-warp').join(), ins: !!(RD.Flags && RD.Flags.on('instructor_rules')), key: q('.ckl-crit').length }; }); };
     var v = await look(); ck('step 2 draws two numbered actions, only the first marked, and four ticks or fewer', v.all === 2 && v.now.length === 1 && v.key <= 4 && /Type 75/.test(v.now[0]));
+    /* LOAD 7 typed for 75, its own check ticked by the press (fixture: the action has that row only): it is not done, the board has not shown 75 */
+    var mark = function () { return p.evaluate(function () { var e = [].filter.call(document.querySelectorAll('.ckl-do li'), function (x) { return /Type.75/.test(x.textContent); })[0]; return e ? e.className : 'gone'; }); };
+    var lone = function (on) { return p.evaluate(function (on) { var c = RD.__dev.service().instructor.checklist, a = c.proc.steps[1].do.filter(function (d) { return /Type 75/.test(d.t); })[0]; if (on) { window.__rows = a.rows; a.rows = [0]; } else a.rows = window.__rows; if (c.accsState && c.accsState[0]) c.accsState[0].met = on; }, on); };
+    await cmd({ action: 'set_load_target', mwe: 7 }); await lone(true); await run(1); await p.waitForTimeout(400); var m7 = await mark(); await cmd({ action: 'set_load_target', mwe: 75 }); await run(1); await p.waitForTimeout(400); var m75 = await mark();
+    ck('LOAD 7 typed for 75: "Type 75" carries no done mark; 75 typed, it does', !/ckl-do-done/.test(m7) && /ckl-do-done/.test(m75), [m7, m75]); await cmd({ action: 'set_load_target', mwe: 100 }); await lone(false); await run(1);
     ck('More is shut on arrival', !v.more);
     ck('the time warp line is the speed of the row the player is on (none at 1×, by fixture)', v.warp === '');
     await p.focus('[data-ckl-whyfold]'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
@@ -95,7 +102,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     /* THE RULES: Raise Power 5 with ΔREF low, in range and high. The gauge is set by hand; the layer, the card and the line are the shipped ones */
     await p.evaluate(function () { document.head.insertAdjacentHTML('beforeend', '<style>#ph #cklRun{display:block!important}</style>'); });   // the restart above was not by the page's own button, so the page has the panel put away
     await p.evaluate(function () { var v = RD.__dev.service(); v.handleCommand({ action: 'set_load_target', mwe: 30 }); v.instructor.checklist.idx = 4; v.instructor.checklist.accsState = null; v.instructor.checklist.awaitingAck = false; });
-    await p.evaluate(function () { var I = RD.__dev.service().instructor, w = I._shortWhen; I._shortWhen = function () { var s = this._lastSnapshot, k = s.instruments.tavg_tref_dev; if (window.__D != null) s.instruments.tavg_tref_dev = window.__D / 1.8; var o = w.call(this); s.instruments.tavg_tref_dev = k; return o; }; });
+    await p.evaluate(function () { var I = RD.__dev.service().instructor, w = I._shortWhen; I._shortWhen = function () { var s = this._lastSnapshot, k = s.instruments.tavg_tref_dev; var cs = s.control_state, lt = cs.load_target_mwe; if (window.__D != null) { s.instruments.tavg_tref_dev = window.__D / 1.8; cs.load_target_mwe = cs.load_cmd_mwe; /* as if RATE had walked the load there */ } var o = w.call(this); s.instruments.tavg_tref_dev = k; cs.load_target_mwe = lt; return o; }; });
     var rule = async function (D, k) { await p.evaluate(function (D) { window.__D = D; }, D); await run(8); await p.evaluate(function (k) { RD.__dev.service().instructor.checklist.accsState && RD.__dev.service().instructor.checklist.accsState.forEach(function (a, i) { a.met = i < k; }); }, k); await run(0.2); await p.waitForTimeout(450);
       return p.evaluate(function () { var q = function (s) { return [].map.call(document.querySelectorAll(s), function (e) { return e.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); }); }, top = document.querySelector('#ph .ckl-short').getBoundingClientRect().top;
         return { lit: q('#ph .ckl-rule-now'), now: q('#ph .ckl-do-now'), line: q('#ph .ckl-line-act')[0], head: q('#ph .ckl-rules-h').join(), at: [].map.call(document.querySelectorAll('#ph .ckl-do li, #ph .ckl-rule, #ph .ckl-alarm, #ph .ckl-chk-h'), function (e) { var r = e.getBoundingClientRect(); return Math.round(r.top - top) + '/' + Math.round(r.height); }).join(' ') }; }); };

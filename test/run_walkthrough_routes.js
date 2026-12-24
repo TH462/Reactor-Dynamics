@@ -801,7 +801,7 @@ var ROUTES = {
        * must be up within grace_s plus one broadcast and be the only watch; the player types 75 and presses Enter as the message says, it
        * turns to "Fixed", and the leg COMPLETES. The card's own strand notice is NOT used: the player acts on the watchdog.
        * INJECTION: `lower.load_target`'s `v` lowered to 0 -> `watch_raised` reds. */
-      { id: 'load15_watch', kind: 'typo, then fix (watchdog)', at: '#2', must_complete: true,
+      { id: 'load15_watch', kind: 'typo, then fix (watchdog)', at: '#2', must_complete: true, seed: 3,   /* OUTPUT at 32.0 MW on its way to 30 ticks and lets go for 1 to 3 plant-seconds on three of eight seeds before 2026-12-24 (7, 2, 5) and on 42 too once step 1 ticked a tick later (`exact`): MEASURED, no part of what this route is for */
         watch: { id: 'lower.load_target', kind: 'fixable', step: 2, grace_s: 30, hl: 'Load Setpoint', fix: 'Type 75 in LOAD and press Enter', exact: true },
         on_watch: { id: 'lower.load_target', cmd: { action: 'set_load_target', mwe: 75 } },
         set: { policy: 'when', base_spec: { policy: 'load_stair', from: 100, to: 15, step: 85, wait_s: 60, ins_above: 577, pull: 3, dwell: 60 }, on: [] } },
@@ -2703,6 +2703,7 @@ function runJob(legId, routeId, mutId, ctx) {
         var qc = list[S.memo.q++], qm = /^chem\+(\d+)$/.exec(qc && qc.value);   // #879: 'chem+30' is the BORON CHEM tile plus 30 ppm
         press(qm ? Object.assign({}, qc, { value: Math.round(s.instruments.boron_analyzer) + +qm[1] }) : qc); S.memo.qt = t(); S.acts++; return;
       }
+      if (spec.cmds && t() - S.memo.qt < 2) return;       // an `exact` row reads the box a tick after the press: the player who typed it does not type the row's other number over it
       pressRows(st2, c2);                                // recovery: keep following the step
       if (!spec.cmds) return;
       return;

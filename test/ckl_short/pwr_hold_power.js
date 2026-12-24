@@ -17,5 +17,5 @@ module.exports = function (h) { return {
     { name: 'the 580 °F limit moved', check: 'numbers', step: 3, run: function (x) { x.s.accs[2].v += 1; } },
     { name: 'the replay types another boron target than the face', check: 'numbers', step: 4, run: function (x) { x.s.cmd.value = 835; } },
     { name: 'a wrong tap count', check: 'taps', step: 3, run: function (x) { x.s.do[1].t = x.s.do[1].t.replace('3 times', '30 times'); } },
-    { name: 'the second dose left behind More', check: 'taps', step: 5, run: function (x) { var d = x.s.do.pop(); x.s.accs[2].note = d.t; } }]
+    { name: 'the second dose left behind More', check: 'taps', step: 5, run: function (x) { var d = x.s.do.filter(function (q) { return /below 572/.test(q.t); })[0]; x.s.do.splice(x.s.do.indexOf(d), 1); x.s.accs[2].note = d.t; } }]
 }; };

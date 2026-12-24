@@ -81,7 +81,7 @@ function routeSpec(x) { var R = ROUTES[x.p.id], r = null; Object.keys((R && R.st
 function taps(L) { var b = []; L.forEach(function (x) { var sp = routeSpec(x) || { policy: 'default' }; try { faceSpec.spec(x.s, sp); } catch (e) { b.push(x.k + ' ' + e.message); } }); return b; }
 /* 8: a field the short form does not draw is text the player loses. Every field a short step may carry is listed: drawn, or not text for the card. */
 var STEP_OK = 'text do rules alarm more_if aim note why wait_speed speed_text accs control target cmd hold hl hl_watch press_expected accs_ordered watch trend window pair overtaken moving_speed replay_then wait_est_s wait_first ramp past predicts_alarms expect_alarms saw'.split(' ');
-var ROW_OK = 'p op v tol tick keep note wait_speed speed_text label cont hidden hl hl_when hl_watch cmd strand dir window with mean_s latch reach_1m below_1m show_1m still_s release_tol hold_s press_expected overtaken act_first'.split(' ');
+var ROW_OK = 'p op v tol tick keep note wait_speed speed_text label cont hidden hl hl_when hl_watch cmd strand dir window with mean_s latch reach_1m below_1m show_1m still_s release_tol hold_s press_expected overtaken act_first exact'.split(' ');
 function lost(L) { var b = []; L.forEach(function (x) {
   Object.keys(x.s).forEach(function (k) { if (STEP_OK.indexOf(k) < 0 && !(k === 'wait_hint' && x.s[k] === false)) b.push(x.k + ' carries `' + k + '`, which a short step does not draw'); });
   if (x.s.moving_speed && typeof x.s.speed_text !== 'string') b.push(x.k + ' changes speed while the rods move and has no `speed_text` that says so');
@@ -120,7 +120,7 @@ function ruleWords(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(func
   if (d.line && !d.when) b.push(x.k + ' has a phone line and no `when`: ' + d.t);
   if (!d.when) return; var qs = [].concat(d.when), hit = 0;
   qs.forEach(function (q) { var r = plant(x.p)._grade(plant(x.p)._lastSnapshot, q).graded_by; if (r === 'true_state') b.push(x.k + ' `when` reads the true state, not a gauge: ' + q.p);
-    if (!SAID[q.p]) return; [d.t, d.line].filter(Boolean).forEach(function (t) { var m = SAID[q.p].exec(t), w = INSIDE[q.p] && INSIDE[q.p].exec(t); if (m && !m[1]) m = [m[0], m[3], m[4]]; if (w && !m) m = [w[0], w[2], w[1]]; if (!m) return; hit++;
+    if (!SAID[q.p]) return; [d.t, d.line].filter(Boolean).forEach(function (t) { if (d.fix) t = t.replace(/ until [^.]*(?:\.\d[^.]*)?/, ''); /* where a fix stops is not where it lights */ var m = SAID[q.p].exec(t), w = INSIDE[q.p] && INSIDE[q.p].exec(t); if (m && !m[1]) m = [m[0], m[3], m[4]]; if (w && !m) m = [w[0], w[2], w[1]]; if (!m) return; hit++;
       var inside = /or more|0 to/.test(m[1]), up = inside || /above/i.test(m[1]), n = +m[2].replace('−', '-').replace('+', ''), step = { tavg_tref_dev_c: 0.1 / 1.8, power_pct: 0.1, pzr_level_pct: 1, startup_rate_dpm: 0.01 }[q.p] || 5 / 9;
       if (up !== /^>/.test(q.op)) { if (!(q.op === '<=' && up)) b.push(x.k + ' says ' + m[1] + ', reads ' + q.op + ': ' + t); return; }
       if (inside ? SHOWN[q.p](q.v + step * 0.1) !== n || SHOWN[q.p](q.v - step * 0.1) === n : SHOWN[q.p](q.v - (up ? 1 : -1) * step * 0.55) !== n || SHOWN[q.p](q.v + (up ? 1 : -1) * step * 0.55) === n) b.push(x.k + ' says ' + m[1] + ' ' + n + ', the layer turns at ' + q.v + ': ' + t); }); });
@@ -163,8 +163,8 @@ var SEEN = [];
  ['the first of the actions marked together does the job of the row', first, function (x) { var d = at(x, 'pwr_startup', 8).s.do; d.unshift(d.splice(1, 1)[0]); }],
  ['..."close the window" ahead of the rods is noticed', first, function (x) { var d = at(x, 'pwr_startup', 12).s.do; d.unshift(d.filter(function (q) { return /^Close/.test(q.t); })[0]); }],
  ['...a More line that says what was true only when it appeared', lost, function (x) { LP(x, 4).s.more_if[1].say = 'SG PRESS is high. More says why.'; }],
- ['a rule says the number the layer reads, off a gauge or a control, and its phone line says how many taps and how long to wait', ruleWords, function (x) { at(x, 'pwr_raise_power', 5).s.do[1].when.v = -1.111; }],
- ['...a rule on the true state is noticed', ruleWords, function (x) { at(x, 'pwr_raise_power', 5).s.do[1].when.p = 'boron_mixed_ppm'; }],
+ ['a rule says the number the layer reads, off a gauge or a control, and its phone line says how many taps and how long to wait', ruleWords, function (x) { act(at(x, 'pwr_raise_power', 5), 'tap WITHDRAW').when[0].v = -1.111; }],
+ ['...a rule on the true state is noticed', ruleWords, function (x) { act(at(x, 'pwr_raise_power', 5), 'tap WITHDRAW').when[0].p = 'boron_mixed_ppm'; }],
  ['...a phone line without the wait is noticed', ruleWords, function (x) { var d = at(x, 'pwr_raise_power', 6).s.do[2]; d.line = d.line.replace(/ Wait a.*/, ''); }],
  ['...a phone line without the count is noticed', ruleWords, function (x) { var d = at(x, 'pwr_raise_power', 6).s.do[2]; d.line = d.line.replace(' once for each degree ΔREF is above 0, at most 8', ''); }],
  ['...a phone line with the other button is noticed', ruleWords, function (x) { var d = at(x, 'pwr_hold_power', 2).s.do[1]; d.line = d.line.replace('INSERT', 'WITHDRAW'); }],
@@ -214,12 +214,15 @@ var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying
   var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0], il0 = plant(pr), base = JSON.stringify(il0._lastSnapshot), seed = 7;
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } function gauss() { return Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd()); }
   function layer(idx) { var il = Object.create(RD.InstructorLayer.prototype); il.checklist = { proc: pr, procedure_id: pr.id, idx: idx, complete: false }; return il; }
-  function put(il, t, D, more) { var s = JSON.parse(base); s.metadata.sim_time = t; s.instruments.tavg_tref_dev = D / 1.8; Object.keys(more || {}).forEach(function (k) { if (k === 'load') s.control_state.load_cmd_mwe = more[k]; else if (k === 'bank') s.control_state.rod_groups.forEach(function (g) { if (g.id === 'control_rods') g.steps = more[k]; }); else s.instruments[k] = more[k]; }); il._lastSnapshot = s; return il._shortWhen(); }
+  function put(il, t, D, more) { var s = JSON.parse(base); s.metadata.sim_time = t; s.instruments.tavg_tref_dev = D / 1.8; if (il.checklist.idx === 4) more = Object.assign({ load: 30 }, more); Object.keys(more || {}).forEach(function (k) { if (k === 'load') s.control_state.load_cmd_mwe = s.control_state.load_target_mwe = more[k]; else if (k === 'walked') s.control_state.load_target_mwe = more[k]; else if (k === 'bank') s.control_state.rod_groups.forEach(function (g) { if (g.id === 'control_rods') g.steps = more[k]; }); else s.instruments[k] = more[k]; }); il._lastSnapshot = s; return il._shortWhen(); }
   function line(st, row, on, dm) { return S.lineAct(st, row, { when_on: on, do_met: dm || st.do.map(function (d) { return !!d.until; }), accs: [] }); }
   function count(f, secs, dt) { var il = layer(4), was = null, n = 0; for (var t = 0; t < secs; t += dt) { var on = put(il, t, f(t)).join(); if (was !== null && on !== was) n++; was = on; } return n; }
   var st = pr.steps[4], il = layer(4), a = put(il, 10, -5), b2, keepB = RD.InstructorLayer.prototype._shortWhen;
   ck('ΔREF at −5.0: the WITHDRAW rule and the pace are marked, and the closed line is that rule in full', S.now(st, 1, [true], a).join() === '1,3' && line(st, 1, a) === st.do[1].line, line(st, 1, a));
-  a = put(layer(4), 10, 6.2); ck('ΔREF at +6.2 with OUTPUT there: INSERT, not WITHDRAW; before OUTPUT is there, neither', S.now(st, 2, [true], a).join() === '2,3' && line(st, 2, a) === st.do[2].line && !S.now(st, 1, [true], a).length, line(st, 2, a));
+  a = put(layer(4), 10, 6.2); ck('ΔREF at +6.2 and the load is where it goes: INSERT, not WITHDRAW, whichever check is open', S.now(st, 2, [true], a).join() === '2,3' && line(st, 2, a) === st.do[2].line && line(st, 1, a) === st.do[2].line, line(st, 2, a));
+  a = put(layer(4), 10, 6.2, { walked: 22 }); ck('...while the load is still on its way up, neither: the climb itself cools the water', !S.now(st, 1, [true], a).length, line(st, 1, a));
+  /* a wrong number in LOAD: the line sends the player back to the box, before any rule, though the row for the press is ticked */
+  a = put(layer(4), 10, -5, { load: 20 }); b2 = st.do.map(function (d) { return !d.until; }); ck('LOAD 20 typed for 30: the line asks for 30, not for the rods, with OUTPUT and with ΔREF open', line(st, 1, a, b2) === st.do[0].t && line(st, 2, a, b2) === st.do[0].t, line(st, 1, a, b2));
   a = put(layer(4), 10, 1); ck('ΔREF in range: no rule is marked, and the line says what is waited for', !S.now(st, 1, [true], a).length && line(st, 1, a) === 'Wait for this check: OUTPUT 30 MW.' && line(st, 0, a, [false]) === st.do[0].t, line(st, 1, a));
   [[0.1, 600], [1, 3600], [3, 3600], [6, 7200]].forEach(function (q) { var w = 0; [-0.5, -0.25, 0, 0.25, 0.5].forEach(function (o) { w = Math.max(w, count(function () { return -1.5 + o + 0.31 * gauss(); }, q[1], q[0]) / (q[1] / 60)); });
     ck('a gauge that sits on the edge with its own noise, read every ' + q[0] + ' plant-seconds: at most one change a plant-minute', w <= 1, w.toFixed(2) + ' a plant-minute'); });
