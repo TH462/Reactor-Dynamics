@@ -1494,7 +1494,7 @@ html[data-channel="dev"] .logo-test {
 .ins-msg { border-left: 3px solid var(--caution, #d8a03a); padding: 2px 0 2px 10px; }
 .ins-msg p { margin: 0 0 6px; }
 .ins-msg .ins-lead, .ins-msg .ins-do { font-weight: 700; }
-.ins-msg .ins-paused { color: var(--text-2); }
+.ins-msg .ins-do p + p { margin-top: -2px; }
 .ins-msg .ins-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .ins-msg.ins-ok { border-left-color: var(--ok, #4caf6a); }
 .ckl-ack-note.ins-hold { color: var(--caution, #d8a03a); }

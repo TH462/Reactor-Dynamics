@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Instructor rules, review of the page version** (preview only). New rule in Raise Power: the two startup trips are no longer blocked. Without it a player
+  who latched a tripped turbine as told could trip the reactor on IR HIGH FLUX. After a SCRAM the messages written for a trip now show. A save with half-empty
+  accumulator tanks, made with the Instructor off, is reported again. One action per line; messages that name T-HOT and T-COLD say where they are on the diagram;
+  a turbine that trips a second time brings LATCH back; the page says once that a step is paused; the reason given for shutting the spray no longer claims that the coolant pump needs 335 psi here.
 - **Instructor rules follow the ten-step Raise Power and the charging-pump spray** (preview only). Cooldown: "spray shut early" now goes by what the
   player set and by 330 psi (2.28 MPa); new `cooldown.spray_left_on` speaks below 315 psi (2.17 MPa) in steps 11 to 13. Heatup: an accumulator valve
   forgotten above 1615 psi (11.13 MPa) is simply opened, with no detour and no Rewind. Raise Power: INSERT until 580 °F (304 °C), not 585 °F (307 °C). When a message slows the clock, the player is told once: no
