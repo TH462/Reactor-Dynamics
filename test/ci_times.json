@@ -7,7 +7,14 @@
   "refreshed": "2026-12-24",
   "shards": 15,
   "unfinished": [],
-  "dropped": []
+  "dropped": [
+   {
+    "runner": "run_start_tmi2_b.js",
+    "was": 2403,
+    "refreshed": "2026-12-24",
+    "reason": "2403 s on one slow machine in run 51518140595; 1.17 x run_start_tmi2 here"
+   }
+  ]
  },
  "secs": {
   "run_arcade_engine.js": 182.7,
@@ -83,7 +90,7 @@
   "run_pwr2_core.js": 6.4,
   "run_pwr2_coredamage.js": 12.9,
   "run_pwr2_coredamage_stack.js": 360.4,
-  "run_pwr2_ctmt_esf.js": 1897.9,
+  "run_pwr2_ctmt_esf.js": 1303.1,
   "run_pwr2_ctmt_hsink.js": 610,
   "run_pwr2_cvcs.js": 106.5,
   "run_pwr2_damage.js": 0.6,
@@ -157,7 +164,6 @@
   "run_start_sbloca.js": 516.6,
   "run_start_slb.js": 539.6,
   "run_start_tmi2.js": 1407.7,
-  "run_start_tmi2_b.js": 2403,
   "run_style.js": 0,
   "run_tavg_dev.js": 706.1,
   "run_tavg_dev_b.js": 529.7,
@@ -169,7 +175,7 @@
   "run_walkthrough_routes_b.js": 678.7,
   "run_walkthrough_routes_c.js": 1111.2,
   "run_walkthrough_routes_d.js": 447.1,
-  "run_walkthrough_routes_e.js": 1999.6,
+  "run_walkthrough_routes_e.js": 1371.1,
   "run_walkthrough_routes_f.js": 1868.8,
   "run_walkthrough_routes_g.js": 1110.4,
   "run_walkthrough_routes_h.js": 903.2,
