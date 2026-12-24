@@ -3812,9 +3812,10 @@ function verdicts(r) {
   if (dhs.length) v.dref_hold = { ok: dhs.every(function (x) { return (x.h.run || 0) <= GR + 1e-9; }), name: 'every ΔREF hold row ticks with the ROD CONTROL tile inside the band it prints for the whole hold, bar readout-noise spells of the hold\'s grace (2 plant-s) or less',
     note: dhs.map(function (x) { return x.n + String.fromCharCode(96 + x.h.row) + ' worst ' + x.h.worst.toFixed(1) + '/' + x.h.band + ' longest out ' + (x.h.run || 0).toFixed(1) + ' s'; }).join(', ') };
   var wpx = (r.steps || []).filter(function (st) { return st.wait_top != null && st.wait_hi > st.wait_top; });
-  if ((r.steps || []).some(function (st) { return st.wait_top != null; }))
+  /* on Raise Power always, wait or no wait: whether a ride meets one is the seed's business, and the count moved with it (CI run 51518140595: 141 for 140; 138 to 141 over 8 seeds) */
+  if (r.leg === 'pwr_raise_power' || (r.steps || []).some(function (st) { return st.wait_top != null; }))
     v.wait_peak = { ok: wpx.length === 0, name: 'a boron wait keeps AVG COOLANT TEMPERATURE at or under its stage\'s band top',
-      note: (r.steps || []).filter(function (st) { return st.wait_top != null; }).map(function (st) { return 'step ' + st.n + ' peaked ' + st.wait_hi + ' against ' + st.wait_top + ' °F, ' + (st.wait_sets || 0) + ' sets'; }).join('; ') };
+      note: (r.steps || []).filter(function (st) { return st.wait_top != null; }).map(function (st) { return 'step ' + st.n + ' peaked ' + st.wait_hi + ' against ' + st.wait_top + ' °F, ' + (st.wait_sets || 0) + ' sets'; }).join('; ') || 'no boron wait in this ride' };
   var AF = r.after, afm = misP && misP.no_after;
   if (AF && !afm) {
     var AFA = ['cooldown_rate_high', 'pzr_pressure_low', 'sg_press_high'], afb = AF.on.concat(AF.raised).filter(function (x) { return AFA.indexOf(x.split('@')[0]) >= 0; });
