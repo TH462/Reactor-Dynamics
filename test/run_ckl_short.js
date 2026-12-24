@@ -15,7 +15,7 @@ var V = require('./ckl_short_view.js'), X = {}; function ex(id) { return X[id] |
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
 function pool() { var o = []; RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (s, i) { if (S.is(s)) o.push({ k: p.id + '-' + (i + 1), p: p, i: i, s: JSON.parse(JSON.stringify(s)), prev: p.steps[i - 1] }); }); }); return o; }
 var F = V.F;
-var under = function (c) { return F(c) + 1; };   // the lowest whole degree the tile can show with the row not met
+var under = function (c) { return Math.ceil(c * 9 / 5 + 32 + 0.49); };   // the lowest whole degree the tile can show with the row not met
 /* what each reading is called on the board, and how the tile prints the graded number */
 var NAME = { mwe_output: ['OUTPUT', Number], tavg_c: ['AVG COOLANT TEMPERATURE', F], power_pct: ['REACTOR POWER', Number], load_rate_mwe_min: ['RATE', Math.floor], tavg_rate_ind_c_per_hr: ['COOLDOWN RATE', function (c) { return Math.round(c * 9 / 5); }] };
 function words(L) { var b = L.filter(function (x) { return S.words(S.face(x.s)) > (ex(x.p.id).over[x.i + 1] || LIMIT); }).map(function (x) { return x.k + ' has ' + S.words(S.face(x.s)); });
@@ -26,19 +26,21 @@ function rows(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(functio
   if (e.tick && (S.words(e.tick) > 9 || /^(Type|Tap|Press|Check|Wait|Insert|Set)\b/.test(e.tick))) b.push(x.k + ' row ' + k + ' is long or an order: ' + e.tick); }); }); return b; }
 function numbers(L) { var b = []; L.forEach(function (x) {
   var f = S.face(x.s), all = S.face(x.s, true) + ' ' + x.s.accs.map(function (e) { return e.tick; }).join(' '), has = function (t, why) { if (all.indexOf(t) < 0) b.push(x.k + ' does not say "' + t + '" (' + why + ')'); };
+  var cut = x.s.accs.some(function (e) { return e.p === 'mwe_output' && e.op === '~'; }) && !x.s.accs.some(function (e) { return e.p === 'tavg_tref_dev_c'; });   /* a load cut: the INSERT rule on the face is what brings the temperature row in. Steered on ΔREF, or held at one load, it is not */
   x.s.accs.forEach(function (e, k) {
     if (e.op === 'stopped' && e.p !== 'load_target_mwe') return; if (e.op === 'stopped') return has('LOAD left alone for ' + e.v / 60 + ' plant-minutes', 'row ' + k);
+    if (e.op === '~' && e.p === 'tavg_tref_dev_c') { var d1 = function (c) { return (c < 0 ? '−' : '+') + (Math.round(Math.abs(c) * 18 - 0.5) / 10).toFixed(1); }, dl = d1(e.v - e.tol), dh = d1(e.v + e.tol), same = dl.slice(1) === dh.slice(1); if (e.tick.indexOf(same ? '±' + dh.slice(1) : dl + ' to ' + dh) < 0) b.push(x.k + ' row ' + k + ' ΔREF ' + dl + ' to ' + dh + ': ' + e.tick); }
     var n = NAME[e.p] || ex(x.p.id).name[e.p]; if (!n || e.op === 'moves') return;
-    if (e.op === '<') { var v = e.p === 'tavg_c' ? under(e.v) : n[1](e.v); if (!new RegExp(n[0] + ' (below )?' + v + '\\b').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + v + ', the tick says: ' + e.tick);
+    if (e.op === '<') { var v = e.p === 'tavg_c' ? under(e.v) : n[1](e.v); if (!new RegExp(n[0] + ' (below )?' + v + '\\b').test(e.tick) && !(e.p === 'tavg_c' && e.tick.indexOf(n[0] + ' ' + (v - 1) + ' °F or below') >= 0)) b.push(x.k + ' row ' + k + ' grades ' + v + ', the tick says: ' + e.tick);
       var m = /the temperature is below (\d+)/.exec(f); if (e.p === 'tavg_c' && m && +m[1] !== v) b.push(x.k + ' the face says below ' + m[1] + ', graded ' + v); }
     if (e.op === '~' && e.p === 'mwe_output') { if (!new RegExp('OUTPUT (still )?near ' + e.v + ' MW').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + e.v + ': ' + e.tick); has('Type ' + e.v + ' in LOAD', 'row ' + k); }
-    if (e.op === '~' && e.p === 'tavg_c') { var lo = String(F(e.v - e.tol)); if (e.tick.indexOf(lo) < 0 || f.indexOf('below ' + lo) < 0) b.push(x.k + ' row ' + k + ' floor ' + lo); }
+    if (e.op === '~' && e.p === 'tavg_c') { var lo = String(Math.ceil((e.v - e.tol) * 9 / 5 + 32 - 0.49)), hi = String(Math.floor((e.v + e.tol) * 9 / 5 + 32 + 0.49));   /* the whole degrees the tile shows inside the band */ if (e.tick.indexOf(lo) < 0 || (cut && f.indexOf('below ' + lo) < 0)) b.push(x.k + ' row ' + k + ' floor ' + lo); if (!cut && e.tick.indexOf(hi) < 0) b.push(x.k + ' row ' + k + ' top ' + hi); }
     if (e.p === 'tavg_rate_ind_c_per_hr') { var w = String(Math.round(e.tol * 9 / 5)); if (e.tick.indexOf('−' + w + ' and +' + w) < 0 || f.indexOf('below −' + w) < 0) b.push(x.k + ' row ' + k + ' band ' + w); } });
   if (x.s.cmd && x.s.cmd.value) has('type ' + x.s.cmd.value + ' ', 'the replay\'s own press');
   if (x.s.cmd && x.s.cmd.mwe_per_min) has('RATE ', 'rate'), /RATE and|in RATE|RATE at/.test(f) && f.indexOf(x.s.cmd.mwe_per_min + ' in RATE') < 0 && f.indexOf('RATE at ' + x.s.cmd.mwe_per_min) < 0 && b.push(x.k + ' RATE');
   /* INSERT starts no higher than one degree-band under the row's own limit: a player who follows the action reaches the row */
   var ins = /reads (\d+) °F or more, tap INSERT/.exec(f), lim = x.s.accs.filter(function (e) { return e.p === 'tavg_c' && e.op === '<'; })[0];
-  if (lim && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
+  if (cut && lim && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
   x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); if (m && (!d.until || Math.floor(d.until.v) !== +m[1])) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
 var ORDER = /(^|[,:] )(then )?(type|tap|press|set|leave|open|close|insert|withdraw|check|wait|keep|raise|lower|do not)\b/i, WHAT = /\d|\b[A-Z]{2,}\b/,
   BOUND = /\b(trips?|never|avoid|must|stop|turn|reduce|hold|do not|faster than|more than|less than|no more|at most|at least|under|above|below|over|exceed|limit)\b/i;
@@ -133,7 +135,7 @@ var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying
  ['the first four rows, whatever holds Continue', function (s, a, w) { return S.ticks(s, a, w, 99).slice(0, 4); }], ['no cap', function (s, a, w) { return S.ticks(s, a, w, 99); }]].forEach(function (q) {
   var r = dark(pool(), q[1]); ck('   red when broken: ' + q[0], r.length > 0, r[0]); });
 /* the pure functions on a step that is not short: nothing changes */
-var old = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0];
+var old = JSON.parse(JSON.stringify(RD.MANUAL_PROCEDURES.pwr2[0])); old.steps.forEach(function (s) { delete s.do; s.accs.forEach(function (e) { e.ask = 'Press ON.'; }); });   /* a copy in the old form: every walkthrough is being converted */
 ck('an old step is not short, and its one line shows its own ask', !S.is(old.steps[1]) && S.line(old, { step_index: 1, accs: [] }).indexOf('ckl-line') > 0);
 var lp = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0];
 ck('the one line moves from LOAD to INSERT once the board shows 75 typed', /Type 75/.test(S.line(lp, { step_index: 1, accs: [], do_met: [true, false, false, false] })) && /tap INSERT/.test(S.line(lp, { step_index: 1, accs: [], do_met: [true, true, false, false] })));

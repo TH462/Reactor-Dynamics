@@ -7100,7 +7100,7 @@
         /* `wait_hint: false` SUPPRESSES the generated line (#653 S9, layman playtest 2026-09-07):
          * the startup's criticality steps carry 240-900 s dwells, so the hint offered 60x, and
          * at 60x the reactor went 0 -> 12 % between two glances. A step may author the hint away. */
-        if (holdS >= 180 && st.wait_hint !== false && !lastShown && !ck.act_hold) {   /* the held line below says why the clock stopped */   /* a finished step has nothing left to wait for (#825) */
+        if (holdS >= 180 && st.wait_hint !== false && !lastShown && !ck.act_hold && !(st.do && RD.CklShort.warp(st, 0))) {   /* a short step's own "Time warp:" line says it */   /* the held line below says why the clock stopped */   /* a finished step has nothing left to wait for (#825) */
           /* `hold` IS THE REPLAY'S DWELL, NOT A MEASUREMENT OF THE PLAYER'S STEP (#670 operator
            * pass 2, S-1). It is how long `procedures_harness` sits on the step so the plant has
            * settled before the next command, and it has been printed to the player as "About N
