@@ -258,6 +258,28 @@
     return { streak: 0, met: !!m, obs: null, graded_by: null, implied: !!m && r === 1,
              overtaken: !!m && r === 2, otArmed: r === 3 || (!!m && r === 2), otClear: r === 4, otStreak: 0, bandHeld: !!m && r === 5 };
   }   /* the row-level `overtaken` debounce, read by test/procedures_harness.js */
+  /* A SAVE MADE BEFORE A STEP WAS SPLIT (2026-12-23, raise power 4 into 4 and 5). `proc.split` = { steps: the old step count, at: the split step's
+   * index, rows: how many of its rows stayed in the first half }. Later steps move up one. On the split step the saved ticks decide: first half
+   * complete lands on the second half with its own ticks, anything else on the first half. New saves carry `steps`; an older checklist save is told by
+   * its `done` list, an older follow save has neither and predates the split. Returns the saved record, or a migrated copy. */
+  function splitSaved(cs, proc) {
+    var sp = proc && proc.split;
+    if (!cs || !sp) return cs;
+    if ((cs.steps || (Array.isArray(cs.done) && cs.done.length) || sp.steps) !== sp.steps) return cs;
+    var o = Object.assign({}, cs), m = cs.accs_met;
+    ['done', 'done_by'].forEach(function (k) { if (Array.isArray(cs[k])) { o[k] = cs[k].slice(); o[k].splice(sp.at + 1, 0, cs[k][sp.at]); } });
+    o.steps = proc.steps.length;
+    if (cs.idx > sp.at) o.idx = cs.idx + 1;
+    else if (cs.idx === sp.at) {
+      var first = !!m && m.slice(0, sp.rows).every(Boolean), lo = first ? sp.rows : 0, hi = first ? undefined : sp.rows;
+      o.accs_met = m ? m.slice(lo, hi) : null;
+      o.accs_relief = cs.accs_relief ? cs.accs_relief.slice(lo, hi) : null;
+      o.cmdSeen = false; o.sawSeen = false; o.acc_streak = 0;   // the step's own command and streak belonged to the undivided step
+      if (first) { o.idx = sp.at + 1; if (Array.isArray(o.done)) { o.done[sp.at] = true; o.done_by[sp.at] = 'auto'; } }
+    }
+    return o;
+  }
+  InstructorLayer.splitSaved = splitSaved;
   InstructorLayer.accsRelief = accsRelief; InstructorLayer.reliefState = reliefState;
   InstructorLayer.gradeBagged = function (bag, snapshot, pred) {
     if (pred && pred.op === 'stopped') return InstructorLayer.gradeStopped(bag, snapshot, pred);
@@ -4153,7 +4175,7 @@
       follow: this.follow ? {
         procedure_id: this.follow.procedure_id,
         profile_key: this.follow.profile_key,
-        idx: this.follow.idx,
+        idx: this.follow.idx, steps: this.follow.proc.steps.length,
         cmdSeen: this.follow.cmdSeen, sawSeen: this.follow.sawSeen,
         // acc_streak is the count of consecutive evaluations the step's `acc`
         // predicate has held; the step advances at ACC_STABLE_N. Restoring it as
@@ -4170,7 +4192,7 @@
       checklist: this.checklist ? {
         procedure_id: this.checklist.procedure_id,
         profile_key: this.checklist.profile_key,
-        idx: this.checklist.idx,
+        idx: this.checklist.idx, steps: this.checklist.proc.steps.length,   // the shape `idx` counts in (`splitSaved`)
         done: this.checklist.done.slice(),
         done_by: this.checklist.doneBy.slice(),
         cmdSeen: this.checklist.cmdSeen, sawSeen: this.checklist.sawSeen,
@@ -4224,6 +4246,7 @@
       var cproc = null;
       if (cpool) for (var ci = 0; ci < cpool.length; ci++) if (cpool[ci].id === cs.procedure_id) cproc = cpool[ci];
       if (cproc) {
+        cs = splitSaved(cs, cproc);
         // acc_streak absent = a save written before #142; 0 is exactly what that
         // save used to restore as, so old saves keep their old behaviour.
         var cStreak = cs.acc_streak || 0;
@@ -4326,6 +4349,7 @@
         return;
       }
       this.mode = 'follow';
+      fs = splitSaved(fs, proc);
       var fStreak = fs.acc_streak || 0;   // absent on pre-#142 saves — see checklist above
       this.follow = {
         proc: proc, procedure_id: fs.procedure_id, profile_key: fs.profile_key,

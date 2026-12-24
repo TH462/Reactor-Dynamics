@@ -30,6 +30,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Raise Power's long step 4 is two steps** (owner feedback, 2026-12-23): step 4 now ends steady at 15 MWe and step 5 at 30 MWe. Step 4 had 11 lines; the
+  two have 6 and 5. The actions, their order and the grading did not change, and later steps moved up by one, so the walkthrough has ten steps. A game saved in
+  the old numbering loads on the same line of the same work (`proc.split` and `splitSaved` in the instructor layer; 36 of 36 saves written by the
+  old version landed right). Step 4 now names the Pressurizer Pressure Low alarm it can light.
+- **Raise Power 7 says what to do about a shut letdown** (2026-12-23): a player who came back about 30 plant-minutes after setting LOAD 50 tripped on pressurizer level high in step 7 without a word
+  about it. Step 6 now says to pause before stepping away, and step 7 to reopen letdown. Lower Power 2 and 4 name three more alarms they can light. Steps 4 and 5 of Raise Power are shorter.
+- **Heatup, Cooldown: four card statements put right** (2026-12-23): the pressurizer level peaks near 43 %, not 34; the accumulator valve still opens above 1615 psi but cannot be shut; HX SPLIT is set before ALIGN, since it may stand at 100 % (61 °F in 5 minutes, MEASURED).
 - **Lesson 1: the strip chart's gear button stands inside the chart** (#972). Its time buttons were wider than elsewhere, so the gear stood 18 px over the alarm panel at 1366x768.
 - **Lesson 1: the part names on the drawing take the same room in every font** (#972). In a wide font (GitHub's, 18 % wider) "Steam generator" ran onto a valve reading.
 - **Walkthrough routes: a break is proven on the first seed that shows it** (rc32 CI run 51458348844, part J 135 of 138). GitHub's processor takes another path

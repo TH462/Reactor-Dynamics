@@ -559,7 +559,8 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 - **Do the last pulls at 95 MWe, not at 100.** At full load fission power reads near **101 %** and a pull's
   jump touches the **103 %** rod stop, which cuts it to a step or two. Warm the water to **ΔREF +7.0 °F (+3.9 °C)**
   at 95 MWe (Tavg about 586 °F (307.8 °C)); the last 5 MWe brings it back near the **580 °F (304.4 °C)** program.
-- **Take 30 MWe in two moves, 15 then 30**, and bring ΔREF back to −1.5 °F (−0.8 °C) or warmer between them. Hands off, one
+- **Take 30 MWe in two moves, 15 then 30**, and bring ΔREF back to −1.5 °F (−0.8 °C) or warmer between them. Each move is
+  its own step in the walkthrough: step 4 ends at 15 MWe, step 5 at 30 MWe. Hands off, one
   20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
 - **LOAD walks at the turbine card's RATE, 5 MWe/min unless you change it** (**03** §12.2,
   **09** §10.0). What you dial lands on the board at once; at 5 MWe/min the machine takes a minute
