@@ -1559,6 +1559,9 @@ var MUTATIONS = [
   { id: 'raise_no_insert_9g', leg: 'pwr_raise_power', route: 'past_619', expect: 'must_complete',
     why: 'raise-power 9g without its INSERT line: rods above 619 strand',
     mutate: function (P) { reword(P.steps[8], /above 619\. At 100 MW, tap INSERT until/, null); } },
+  { id: 'raise_tap_falling_4', leg: 'pwr_raise_power', route: 'typical', expect: 'turned',
+    why: 'the player who taps WITHDRAW in raise 4 while ΔREF still falls',
+    override: { 'cmd:set_load_target:1': { policy: 'to_band', tref: 557, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, bound_s: 3600, no_turn: true } } },
   /* RE-POINTED 2026-12-13 (#873 critic round 2 M2) from dawdle_10 to short_warm. History: raise_output_latch_9 (9b's OUTPUT row made one-sided `>= 99.5`, so it latched on entry
    * and the drop to 95 MW finished the leg there) needs a route that ENTERS step 9 at 99.5 MW or more and then takes the cool recovery.
    * With the governor valves limited none of the earlier routes did: OUTPUT reaches 99.5 MW only at Tavg 573.5 degF or above (wide open at
@@ -3052,6 +3055,9 @@ function runJob(legId, routeId, mutId, ctx) {
       if (!(spec.ltdn_late && (S.memo.ldT == null || t() - S.memo.ldT < spec.late_s)) && S.memo.ltdn != null && (s.control_state || {}).letdown_isolated === true && pv('pzr_level_pct') > S.memo.ltdn + 0.5 && t() - (S.memo.ltdnT || -1e9) >= 30) {
         S.memo.ltdnT = t(); S.acts++; out[cur].letdown_reopened = (out[cur].letdown_reopened || 0) + 1; send({ action: 'set_letdown', open: true }); return; }
       if (drefCard(st2)) {
+        /* "below −1.5 and no longer falling" (raise 4, 2026-12-24): the player watches the readout and lets it turn: 0.5 °F above its lowest, or no new low for a plant-minute; afresh after each LOAD */
+        var Dt = drefTile(), tk = cur + ':' + pv('load_target_mwe'), T2 = S.memo.turn; if (Dt != null && (!T2 || T2.k !== tk)) T2 = S.memo.turn = { k: tk, m: Dt, v: Dt, t: t(), at: t() };
+        if (T2 && Dt != null) { T2.m += (Dt - T2.m) * (1 - Math.exp(-(t() - T2.at) / 10)); T2.at = t(); if (T2.m < T2.v - 0.1) { T2.v = T2.m; T2.t = t(); } if (T2.m >= T2.v + 0.5 || t() - T2.t >= 60) T2.up = true; }   // read over ten plant-seconds: the tile flickers by 0.3 °F
         /* `pre`: the mistake made once at the step's start (rods before LOAD, #870), then the card's own trim recovers it */
         if (spec.pre && !S.memo.preDone) { S.memo.preDone = true; spec.pre.forEach(function (c) { if (c.action === 'rod_nudge') nudge(c.steps, c.speed); else send(c); }); S.acts++; return; }
         if (spec.short_to && !S.memo.shortDone && pv('tavg_c') * 9 / 5 + 32 >= spec.short_to) { S.memo.shortDone = true; S.acts++; send({ action: 'set_load_target', mwe: 100 }); return; }
@@ -3105,6 +3111,8 @@ function runJob(legId, routeId, mutId, ctx) {
         var fx2 = /tap (\d+) times/.exec(ask2), ev2 = /every (\d+) plant-minutes/.exec(ask2);
         if (ev2 && t() - (S.memo.lastPull || -1e9) < 60 * ev2[1]) return;
         var n2 = spec.dtaps || (fx2 ? +fx2[1] : 0) || paceTaps(ask2, D2 - (up2 ? lo2 : 0), spec); out[cur].dset_max = Math.max(out[cur].dset_max || 0, n2);
+        if (D2 < lo2 && !up2 && !spec.no_turn && /no longer falling/.test(ask2) && T2 && !T2.up) { out[cur].turn_waits = (out[cur].turn_waits || 0) + 1; return; }
+        if (D2 < lo2 && !up2 && /no longer falling/.test(ask2) && T2 && !T2.up) out[cur].fell_taps = (out[cur].fell_taps || 0) + n2;
         if (D2 < lo2) { n2 = onceCap(ask2, n2, spec); cardPull(n2); out[cur].dtaps_out = (out[cur].dtaps_out || 0) + n2; }
         else if (D2 > hi2) { nudge(-n2, 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + n2; }
         return;
@@ -4175,6 +4183,9 @@ function verdicts(r) {
   /* #873 critic round 2 M1: on a route that ARRIVES WARM the GOVERNOR-pinned relief must never be what ticks raise 8d
    * (OUTPUT 95) or 8f (OUTPUT 100). Without `live` the relief arms on a pinned spell earlier in the step and latches on a
    * plant since warmed (review H3: past_619 latched 8d at 94.45 MWe beside a 585.8 degF warm-up). */
+  /* the typical player follows the card: raise 4 says WITHDRAW only once ΔREF no longer falls (2026-12-24) */
+  if (r.leg === 'pwr_raise_power' && r.route === 'typical') { var s4 = (r.steps || []).filter(function (st) { return st.n === 4; })[0];
+    v.turned = { ok: !!s4 && s4.turn_waits > 0 && !s4.fell_taps, name: 'step 4: the player taps WITHDRAW only once ΔREF has turned, as the card says', note: !s4 ? 'step never reached' : (s4.fell_taps || 0) + ' taps while it fell, ' + (s4.withdrawn || 0) + ' in all' }; }
   var OWW = ROUTES[r.leg] && ROUTES[r.leg].own_warm;
   if (OWW && OWW.routes.indexOf(r.route) >= 0) {
     var sw = (r.steps || []).filter(function (st) { return st.n === OWW.step; })[0], bad = [];
@@ -4194,6 +4205,7 @@ function stepTable(r, head) {
       (st.dur_min != null ? f(st.dur_min) + ' min, done_by ' + st.by + ' @ ' + f(st.t_done_min) + ' | ' + rd(st.at_done) : 'NOT DONE | ' + rd(st.at_end)) +
       (st.pred != null ? ' | pred ' + st.pred + ' goal ' + st.goal : '') + (st.reads ? ' | reads ' + JSON.stringify(st.reads) : '') +
       (st.a_tick ? ' | 1/M row ticked ' + JSON.stringify(st.a_tick) + ' (reach bank ' + st.reach_bank + ', pred ' + st.reach_pred + ')' : '') + (st.unlock ? ' | unlock lag ' + JSON.stringify(st.unlock) + ' s' : '') + (st.relocks ? ' | RE-LOCKS ' + st.relocks : '') + (st.hidden_lock_s ? ' | hidden-locked ' + st.hidden_lock_s + ' s' : '') + (st.b_still_s != null ? ' | rate row ticked ' + st.b_still_s + ' s after the last rod motion' : '') + (st.ticks ? ' | ticks ' + JSON.stringify(st.ticks) : '') +
+      (st.turn_waits ? ' | let ΔREF turn' : '') + (st.fell_taps ? ' | tapped while it fell ' + st.fell_taps : '') +
       (st.otdt_min != null ? ' | OTdT margin min ' + st.otdt_min.toFixed(3) : '') + (st.trim_from_F != null ? ' | trim ' + f(st.trim_from_F) + '->' + (st.trim_to_F != null ? f(st.trim_to_F) : '?') + ' degF' : '') + (st.taps ? ' | taps ' + st.taps : '') + (st.inserted ? ' | inserted' : '') + (st.withdrawn ? ' | withdrew ' + st.withdrawn : '') + (st.inserted_n ? ' | inserted ' + st.inserted_n : '') + (st.dmax != null ? ' | PEAKS dREF ' + st.dmin + '..' + st.dmax + ' F, Tavg max ' + f(st.tpk) + ' F, PZR ' + f(st.lvmin) + '-' + f(st.lvmax) + ' %, ADV ' + f(st.advmax) + ' %' : '') + (st.dset_max ? ' | set max ' + st.dset_max : '') + (st.letdown_reopened ? ' | letdown reopened x' + st.letdown_reopened : '') + (st.bhi != null ? ' | bank high ' + st.bhi : '') + (st.tlo != null ? ' | Tavg ' + f(st.tlo) + '-' + f(st.thi) + ' °F, power low ' + f(st.plo) + ' %' : '') + (st.entries ? ' | entries ' + st.entries + ', peak rate ' + st.peak_cool_F_hr + ' degF/hr' : '') +
       (st.prlo != null ? ' | P low ' + f(st.prlo, 0) + ' psia, subcool low ' + f(st.sclo) + ' degF' : '') + (st.ratelo != null && st.ratelo < -20 ? ' | rate tile ' + f(st.ratelo, 0) + ' (true ' + f(st.truelo, 0) + ') degF/hr' : '') + (st.raised ? ' | RAISED ' + st.raised.join(', ') : '') + (st.cleared ? ' | CLEARED ' + st.cleared.join(', ') : '') + (st.fired ? ' | fired ' + st.fired.join(', ') : '') + (st.errs ? ' | REFUSED ' + st.errs.length + 'x ' + st.errs[0] : '') + X);
   });

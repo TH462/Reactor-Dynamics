@@ -274,6 +274,7 @@
       var first = !!m && m.slice(0, sp.rows).every(Boolean), lo = first ? sp.rows : 0, hi = first ? undefined : sp.rows;
       o.accs_met = m ? m.slice(lo, hi) : null;
       o.accs_relief = cs.accs_relief ? cs.accs_relief.slice(lo, hi) : null;
+      o.accs_open = cs.accs_open ? cs.accs_open.slice(lo, hi) : null;
       o.cmdSeen = false; o.sawSeen = false; o.acc_streak = 0;   // the step's own command and streak belonged to the undivided step
       if (first) { o.idx = sp.at + 1; if (Array.isArray(o.done)) { o.done[sp.at] = true; o.done_by[sp.at] = 'auto'; } }
     }
@@ -2517,7 +2518,7 @@
     if (T && T.i === best && T.done > 0) return;
     var d = st.do[best], w = this._whenSt, m = w && w.mean && w.mean.tavg_tref_dev_c, D = d.deg == null ? 0 : (typeof m === 'number' ? m : readParam(snapshot, 'tavg_tref_dev_c').value) * 1.8;
     var x = d.deg == null ? d.n : d.deg - D, n = d.deg == null ? Math.abs(x) : Math.max(1, Math.min(SET_MOST, Math.round(Math.abs(x))));
-    if (T && T.i === best && T.dir === (x < 0 ? -1 : 1) && Math.abs(Math.min(SET_MOST, Math.abs(x)) - T.n) < 0.8) return;   // steady on a noisy gauge
+    if (T && T.i === best && T.dir === (x < 0 ? -1 : 1) && T.n - Math.min(SET_MOST, Math.abs(x)) < 0.8 && Math.min(SET_MOST, Math.abs(x)) - T.n < 1.8) return;   // steady on a noisy gauge; while ΔREF falls the number goes up two at a time, not one every few seconds
     W.tap = { i: best, n: n, dir: x < 0 ? -1 : 1, done: 0 };
   };
   /* a tap on the CONTROL rods, when the command comes down (also while paused) */
@@ -2534,7 +2535,7 @@
   InstructorLayer.prototype._doWait = function () {
     var c = this.checklist, W = c && !c.complete && c.waitOn; if (!W || W.idx !== c.idx || W.i == null || !W.on) return null;
     var st = c.proc.steps[c.idx], e = InstructorLayer.waitOf(st, W.i), step = e.wait_s / 12;   // twelve numbers a wait: the card is drawn again only when one changes
-    return { i: W.i, k: st.do.indexOf(e), el: Math.min(e.wait_s, Math.floor((W.t - W.m) / step) * step), need: e.wait_s };
+    return { i: W.i, k: st.do.indexOf(e), el: Math.min(e.wait_s, Math.floor((W.t - W.m) / step) * step), need: e.wait_s, more: W.t - W.m >= e.wait_s };   // `more`: the count is over and ΔREF is still on its way back by itself (`_waitTick`)
   };
   /* A NUMBER THE CARD WORKS OUT (`num`, RD.CklShort): once a step, so that it does not change while the player types it. In fives: Lower Power 1's check takes 10 ppm either way. Not saved: a loaded game works it out again */
   InstructorLayer.prototype._doNum = function () {
@@ -2597,9 +2598,11 @@
   InstructorLayer.prototype._turned = function (w, d, t) {
     var q = [].concat(d.when).filter(function (x) { return x.p in WHEN_MEAN; })[0], v = q && w.mean[q.p], W = this.checklist.waitOn, L = w.low;
     if (!L && W && W.idx === this.checklist.idx && W.low && t >= W.low.t && t - W.low.t < TURN_S) L = w.low = Object.assign({}, W.low);   // a loaded game goes on where it was
+    /* a new LOAD starts ΔREF falling afresh: a low from before it says nothing (MEASURED, 150 s cold before LOAD was typed: WITHDRAW lit at −5.3 °F with ΔREF still falling to −9.1) */
+    var ld = readParam(this._lastSnapshot, 'load_cmd_mwe').value; if (L && L.ld != null && L.ld !== ld) L = w.low = null;
     if (typeof v !== 'number') return true;
     if (v > q.v + WHEN_BAND[q.p]) { w.low = null; if (W) W.low = null; return true; }
-    if (!L) { if (v < q.v) w.low = { v: v, t: t, up: false }; if (W) W.low = w.low; return false; }
+    if (!L) { if (v < q.v) w.low = { v: v, t: t, up: false, ld: ld }; if (W) W.low = w.low; return false; }
     if (v < L.v - 0.06) { L.v = v; L.t = t; }
     if (v >= L.v + TURN_C || t - L.t >= TURN_S) L.up = true;
     if (L.up) L.t = t; if (W) W.low = L;
@@ -3218,7 +3221,8 @@
       }
       /* "LOWERED BY" (`drop: { p, by }`): the number must stand that far below what it read when the step opened. A press of the box alone ticked Hold Power 1 when the boron was RAISED */
       if (en && en.drop && !ax.met) {
-        var dv = readParam(snapshot, en.drop.p).value; if (typeof dv === 'number') { if (ax.open == null) ax.open = dv;
+        var dv = readParam(snapshot, en.drop.p).value; if (typeof dv === 'number') { if (ax.open == null) ax.open = dv;   // saved (`accs_open`)
+         
           ax.streak = dv <= ax.open - en.drop.by + 0.5 ? ax.streak + 1 : 0; if (ax.streak >= ACC_STABLE_N && !blocked) ax.met = true; }
       }
       /* A ROW-LEVEL `overtaken` (#670 relations plan, raise power 4, 2026-10-15) — `{p, op, v, or?,
@@ -4510,6 +4514,7 @@
         accs_met: this.checklist.accsState
           ? this.checklist.accsState.map(function (a) { return !!a.met; }) : null,
         accs_relief: accsRelief(this.checklist.accsState),
+        accs_open: this.checklist.accsState ? this.checklist.accsState.map(function (a) { return a.open == null ? null : a.open; }) : null,   // `drop`: what the number read when the step opened; absent in an older save: the reading at the load
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
         wait_on: this.checklist.waitOn && this.checklist.waitOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.waitOn)) : null,   // the wait after the taps; absent in an older save: none
         more_on: this._moreShown(),   // a short step's `more_if` lines already shown; absent in an older save: none
@@ -4577,7 +4582,7 @@
            * overtaken:false). A save without the field (older) restores both as false — the old
            * behaviour, a missing note, never a wrong latch. */
           accsState: cs.accs_met ? cs.accs_met.map(function (m, i) {
-            return reliefState(m, cs.accs_relief, i);
+            var a = reliefState(m, cs.accs_relief, i); if (cs.accs_open && cs.accs_open[i] != null) a.open = cs.accs_open[i]; return a;
           }) : null,
           // Precondition VERDICTS are DERIVED state — never saved; the first step() tick
           // after a restore regrades them against the live plant.
