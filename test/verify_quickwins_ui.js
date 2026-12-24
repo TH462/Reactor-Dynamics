@@ -996,6 +996,7 @@ function ck(name, ok, detail) {
   });
   await QG.page.evaluate(function (id) {
     RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0].steps[1].pair = ['tavg', 'tavg_tref_dev'];
+    delete RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0].steps[1].do;   // the pair line belongs to the old form of a step: a short step (`do`, 2026-12-24) has none
   }, qgOther);
   await qwStart(QG.page, qgOther);
   await qwJump(QG.page, 1);

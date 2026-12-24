@@ -267,9 +267,9 @@ var ROUTES = {
              '#5': { policy: 'seq', cmds: [{ action: 'set_steam_dump', mode: 'closed' }] },
              // 12a then 12b as the card orders them: the box to 1020 psi (a no-op on the preset, 7.03 MPa), then AUTO
              '#12': { policy: 'seq', cmds: [{ action: 'set_steam_dump_setpoint', mpa: 7.03 }, { action: 'set_steam_dump', mode: 'auto' }] },
-             /* 11b's own recovery (#965 round 2): "If it reads ISOLATED, press OPEN on the LETDOWN card." Inert on a route whose
+             /* 11b's own recovery (#965 round 2): "LETDOWN reads ISOLATED. Press OPEN on the LETDOWN card." Inert on a route whose
               * letdown never isolated (OPEN lit on arrival); the heater_auto_boil_* routes need it (the 17 % cut fired in step 8) */
-             '#11': { policy: 'when', on: [{ p: 'letdown_open_lit', op: '<', v: 1, after_s: 5, if_text: /reads ISOLATED, press OPEN/, cmd: { action: 'set_letdown', open: true } }] } },
+             '#11': { policy: 'when', on: [{ p: 'letdown_open_lit', op: '<', v: 1, after_s: 5, if_text: /LETDOWN reads ISOLATED\. Press OPEN/, cmd: { action: 'set_letdown', open: true } }] } },
     // the heatup AGAIN, from the cooldown's end (layman pass 5): SG FEED is still in AUTO and the
     // orifices still open, as cooldown step 16 leaves them, so 4 and 6 are met (5 and 7 before #823) on arrival
     round_entry_met: ['#4', '#6'],

@@ -2383,11 +2383,14 @@ if (!only && RUN_LIVE) {
     if (!probe) {
       POOL.forEach(function (lpp) { (lpp.steps || []).forEach(function (st) {
         var vis = (st.accs || []).filter(function (e) { return !e.hidden; });
-        if (!planted && vis.length >= 2 && vis.every(function (e) {
+        if (!planted && !st.do && !st.aim && vis.length >= 2 && vis.every(function (e) {
               return e.ask == null && e.note == null && e.wait_speed == null && e.speed_text == null && e.label; }))
           planted = vis[0];
       }); });
-      if (planted) { planted.ask = 'Press the button.'; probe = planted; }
+      /* The short form (`do`, 2026-12-24) carries no asks at all: when no old-form step fits, the probe stands on a step of its own. */
+      if (!planted) { planted = { p: 'tavg_c', op: '>', v: 1, label: 'a first row' };
+        POOL.push({ id: 'zz_legacy_probe', steps: [{ text: 'Do both.', accs: [planted, { p: 'tavg_c', op: '>', v: 2, label: 'a second row' }] }] }); }
+      planted.ask = 'Press the button.'; probe = planted;
     }
     if (probe) {
       /* THE INJECTION DRIVES THE SHIPPED SWEEP (#741 quality pass). An earlier version defined a
@@ -2434,6 +2437,10 @@ if (!only && RUN_LIVE) {
         if (!fmtSt && st.accs && st.accs.filter(function (e) { return !e.hidden; }).length === 1 &&
             st.accs[0].ask != null && st.accs[0].note != null) fmtSt = st;
       }); });
+      if (!fmtSt) {   /* the same for the owner's format */
+        fmtSt = { text: 'Open the valve.', aim: 'Why.', accs: [{ p: 'tavg_c', op: '>', v: 1, label: 'valve open', ask: 'Press OPEN on the card.', note: 'A note.' }] };
+        POOL.push({ id: 'zz_format_probe', steps: [fmtSt] });
+      }
       var r5 = { long: -1, single: -1 }, r6 = { single: -1 }, r7 = { long: -1 };
       if (fmtSt) {
         var fAsk = fmtSt.accs[0].ask;
@@ -2450,6 +2457,7 @@ if (!only && RUN_LIVE) {
          !!probe.label && probe.ask === savedAsk && !clean.noLabel && !clean.echo && !clean.long && !clean.single,
          'label restored, ask restored, sweep ' + JSON.stringify(clean));
       if (planted) delete planted.ask;
+      for (var zi = POOL.length - 1; zi >= 0; zi--) if (/^zz_/.test(POOL[zi].id)) POOL.splice(zi, 1);
     } else {
       ck('...RED BY INJECTION: an ask exists to mutate', false, 'no accs[].ask authored anywhere');
     }
