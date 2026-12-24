@@ -4493,8 +4493,7 @@
          * version of the walkthrough steps you showed me. We should do as you suggest for both desktop and phone versions". The rows, their order
          * and every threshold are the old ones; the rows carry no `ask`, because the numbered actions are the only place an action is written. */
         { text: 'Start adding boron before you lower the load.',
-          do: [{ t: 'Read BORON CHEM on the BORON card. If it reads below 650 ppm, type 680 in the box on that card. Otherwise, type the reading plus 30.', rows: [0] },
-               { t: 'Press Enter.', rows: [0] }],
+          do: [{ t: 'Type 680 in the BORON box, or BORON CHEM plus 30 if that is more, and press Enter.', rows: [0] }],   /* the larger of the two IS the label's rule: 680 below 650 ppm, the reading plus 30 at 650 or more */
         why: 'Lowering power is the reverse of raising it. As the fuel and the water cool, the reaction gets stronger, so something has to hold it back. Boron does part of that, and the rods do the rest.',
           aim: 'Lowering power strengthens the reaction. Boron holds it back but takes time to act, so it starts first.',
           control: 'Boron control', target: 'BORON target 680 ppm, or BORON CHEM plus 30 ppm at 650 or more',
@@ -4560,7 +4559,7 @@
         { text: 'Lower the load to 75 MW. The reactor follows the turbine.',
           do: [{ t: 'Type 5 in RATE and press Enter.', rows: [0, 1, 6], fix: true, until: { p: 'load_rate_mwe_min', op: '<', v: 5.01 } },
                { t: 'Type 75 in LOAD and press Enter.', rows: [0, 1], until: { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 } },
-               { t: 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times (CONTROL column).', rows: [0, 1, 2, 3] },
+               { t: 'If AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times a plant-minute (CONTROL column).', rows: [0, 1, 2, 3] },
                { t: 'Keep going until OUTPUT is steady near 75 MW and the temperature is below 577 °F.', rows: [2, 3, 4, 5] }],
           alarm: 'Alarms for high pressurizer level, low pressurizer pressure or high coolant temperature are normal here.',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'The steam dump card reads ARMED. More says why.' }],
@@ -4688,7 +4687,7 @@
            * cold plant. */
         { text: 'Lower the load to 50 MW. Insert rods to cool the water.',
           do: [{ t: 'Type 50 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
-               { t: 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times (CONTROL column).', rows: [0, 1, 2] },
+               { t: 'If AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times a plant-minute (CONTROL column).', rows: [0, 1, 2] },
                { t: 'Keep going until OUTPUT is steady near 50 MW and the temperature is below 569 °F.', rows: [1, 2, 3] }],
           alarm: 'An alarm for low pressurizer pressure is normal here.',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'The steam dump card reads ARMED. Step 5 resets it.' }],
@@ -4774,7 +4773,7 @@
         { text: 'Lower the load to 30 MW at 2 MW/min.',
           do: [{ t: 'Type 2 in RATE and press Enter.', rows: [0, 4], until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },
                { t: 'Type 30 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
-               { t: 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times (CONTROL column).', rows: [0, 1, 2] },
+               { t: 'If AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times a plant-minute (CONTROL column).', rows: [0, 1, 2] },
                { t: 'Keep going until OUTPUT is steady near 30 MW and the temperature is below 562 °F.', rows: [1, 2, 3] }],
           alarm: 'An alarm for low pressurizer pressure is normal here.',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'The steam dump card reads ARMED. Step 5 resets it.' },
@@ -4829,9 +4828,10 @@
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
         { text: 'Lower the load to 15 MW. Steady the temperature.',
           do: [{ t: 'Leave RATE at 2. Type 15 in LOAD and press Enter.', rows: [0, 7], until: { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 } },
-               { t: 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times.', rows: [0, 1, 2] },
+               { t: 'If AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times a plant-minute.', rows: [0, 1, 2] },
                { t: 'Keep going until OUTPUT is steady near 15 MW and the temperature is below 557 °F.', rows: [1, 2] },
-               { t: 'Then, once a plant-minute, if the temperature reads below 547 °F or COOLDOWN RATE (RHR column) below −30 °F/hr, tap WITHDRAW 5 times.', rows: [3, 4, 5] },
+               { t: 'Then, if COOLDOWN RATE (RHR column) is below −30 °F/hr, tap WITHDRAW 5 times a plant-minute.', rows: [3, 5] },
+               { t: 'If the temperature then reads below 547 °F, tap WITHDRAW 5 times a plant-minute.', rows: [4] },
                { t: 'The steam dump card reads ARMED. When AUTO turns yellow, press it.', rows: [6], fix: true, until: { p: 'steam_dump_c7', op: '<', v: 0.5 } }],
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'The steam dump card reads ARMED. More says why.' },
                     { p: 'steam_pressure_mpa', op: '>', v: 7.136, say: 'SG PRESS is high. More says why.' }],
@@ -6219,7 +6219,7 @@
    *                `until` { p, op, v }: the board already shows it done. Display only, it grades nothing
    *                `fix: true` (with `until`): drawn only while the board does not show it done and Continue is dark, so it is not in the word count
    *                `t_1m`: said instead of `t` while the 1/M plot shows a prediction for one of the action's rows ({pred}; {stop} is `reach_1m` short of it)
-   *   accs[].wait_speed / .speed_text, `wait_speed` / `speed_text`: the "Time warp:" line, for the row the player is on (its own first, then the step's)
+   *   accs[].wait_speed / .speed_text, `wait_speed` / `speed_text`: the "Suggested time warp:" words beside "Checks", for the row the player is on (its own first, then the step's)
    *   alarm        optional: the alarms that are normal in this step
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *   accs[].tick  the check-off row in a few words (a reading, never an action). A short step's rows carry no `ask`.
@@ -6254,16 +6254,19 @@
     ask: function (st, row) { return S.live(st, row).filter(function (i) { return !st.do[i].fix || st.accs[row].keep; }).map(function (i) { return st.do[i].t; }).join(' '); },
     /* the words counted against the limit: goal, actions, alarm line; `all`: the `fix` actions too */
     face: function (st, all) { return [st.text].concat(st.do.filter(function (d) { return all || !d.fix; }).map(function (d) { return d.t; }), st.alarm || [], S.warps(st).sort(function (a, b) { return S.words(b) - S.words(a); })[0] || []).join(' '); },
-    /* THE TIME WARP LINE for a row: what the row's own speed line says, else its speed, else the step's. '' when the whole step runs at 1×,
-     * so a step that has the line keeps it on every row and the card does not jump. A `cont` row has its first row's speed, as the clock does. */
+    /* THE SUGGESTED TIME WARP for a row: what the row's own speed line says, else its speed, else the step's. '' at 1×: the card then says it only while
+     * the clock runs faster (cklShortHead, ui/app.js). A `cont` row has its first row's speed, as the clock does. */
+    ONE: 'Suggested time warp: 1×.',
     warp: function (st, row) {
-      var A = st.accs || [], sp = function (x) { return typeof x.speed_text === 'string' ? x.speed_text : +x.wait_speed > 0 ? x.wait_speed + '×.' : ''; };
-      if (![st].concat(A).some(function (x) { return +x.wait_speed > 1 || typeof x.speed_text === 'string'; })) return '';
+      var A = st.accs || [], sp = function (x) { return typeof x.speed_text === 'string' ? x.speed_text : +x.wait_speed > 0 ? x.wait_speed + '×.' : ''; }, t;
       if (!(row >= 0)) row = 0;
       while (row > 0 && A[row] && A[row].cont) row--;
-      return 'Time warp: ' + ((A[row] && sp(A[row])) || sp(st) || '1×.');
+      t = (A[row] && sp(A[row])) || sp(st);
+      return t && !/^1×\.?$/.test(t) ? 'Suggested time warp: ' + t : '';
     },
     warps: function (st) { var o = []; (st.accs || []).forEach(function (e, i) { var w = S.warp(st, i); if (w && o.indexOf(w) < 0) o.push(w); }); return o; },
+    /* drawn text only: a number stays on the line of its unit ("60 %", "577 °F", "3 times") */
+    nb: function (t) { return String(t == null ? '' : t).replace(/(\d) (?=(?:°F|°C|%|MWe|MWt|MW|psi|psia|psig|MPa|ppm|gpm|DPM|A|steps?|times|points?|plant-(?:minute|second|hour)s?|seconds?|minutes?|hours?)(?![A-Za-z]))/g, '$1\u00a0'); },
     words: function (t) { return t.split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length; },
     /* THE TICKS TO DRAW, at most four: [{ row, met, wait }]. What is left comes first, then the latest rows met. A `keep` row is drawn only while
      * the board (`now`, the layer's reading of every row) does not meet it. The row that holds Continue back is always among them. */
@@ -6280,8 +6283,11 @@
       return out.map(function (x, k) { return { x: x, k: k }; }).sort(function (p, q) { return rank(p.x) - rank(q.x) || (p.x.met ? q.k - p.k : p.k - q.k); })
         .slice(0, max || 4).sort(function (p, q) { return p.k - q.k; }).map(function (o) { return o.x; });
     },
-    /* ONE LINE FOR A SMALL SCREEN, any step, short or not: where the player is and the action to do now. `n` from 0; `ck` the snapshot's
-     * instructor.checklist; `open`: the full step is showing. When only a kept limit holds Continue, the line says that limit. A button: its press opens the full step (HANDOFF: put the class `ckl-phone` on the element round #cklRun). */
+    /* ONE LINE FOR A SMALL SCREEN, any step, short or not: "Step 2 of 5" and under it the action to do now, two lines at most. `ck` the snapshot's
+     * instructor.checklist; `open`: the full step is showing. When only a kept limit holds Continue, the line says that limit. A button: its press opens the
+     * full step (put the class `ckl-phone` on the element round #cklRun). An action must fit the two lines at 360 px: run_ckl_short reckons it,
+     * verify_ckl_short_ui measures it. The words in brackets, which say where a control is, are left to the open step. */
+    lineText: function (t) { return t.replace(/ \([^)]*\)/g, ''); },
     lineAct: function (st, row, ck) {
       var i = S.now(st, row, ck.do_met)[0], keep = row >= 0 && st.accs[row].keep;
       if (keep && !(i >= 0 && S.off(st, i, ck.do_met))) return 'Still needed: ' + st.accs[row].tick + '.';   // no action of its own to put the limit right
@@ -6293,7 +6299,7 @@
       if (done) t = 'Step done. Press Continue.';
       else if (S.is(st)) t = S.lineAct(st, row, ck);
       else t = (row >= 0 && st.accs[row] && st.accs[row].ask) || st.text;
-      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>' + (n + 1) + '/' + pr.steps.length + '</b><span class="ckl-line-act">' + esc(t) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
+      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>Step ' + (n + 1) + ' of ' + pr.steps.length + '</b><span class="ckl-line-act">' + esc(S.lineText(t)) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
     }
   };
 
