@@ -1,5 +1,7 @@
 # 3. The board: steam, turbine and simulator controls
 
+**Revision:** 36  
+
 This chapter covers the right side of the plant diagram and the simulator's own controls. Water boils in the steam generator. The steam turns the turbine, the turbine turns the generator, and the condenser turns the steam back into water.
 
 ## 3.1 Steam generator and feedwater
@@ -166,7 +168,7 @@ When the turbine cannot take the steam, the heat has to go somewhere else. There
 | **LO TAVG** | Held shut because the coolant is below 543 °F (283.9 °C) |
 | **NO VACUUM** or **NO CIRC WTR** | Held shut because the condenser cannot take the steam |
 
-**After a fast load cut.** The dump stays **ARMED** until you press **AUTO** again. While it is open the reactor makes more power than the turbine uses. In one case the load was cut to 50 MW at 20 MW a minute with the rods left alone. The reactor stayed at 81 %.
+**After a fast load cut.** The dump stays **ARMED** until you press **AUTO** again. While it is open the reactor makes more power than the turbine uses. In one case the load was cut to 50 MWe at 20 MWe a minute with the rods left alone. The reactor stayed at 81 %.
 
 Insert rods first, until the coolant is back near its normal temperature. Wait about 3 minutes after the load stops moving, then press **AUTO**. In the same case, **AUTO** with the coolant still hot shut the dump at once, and the relief valve on the pressurizer opened 11 seconds later.
 
@@ -205,7 +207,7 @@ After closing it at half power, trip the reactor yourself. The steam is going to
 ## 3.4 Turbine and generator
 <!-- was 03 §12.0 -->
 
-Steam turns the turbine and the turbine turns the generator. The generator is tied to the electrical grid, so at power it always turns at 1800 rpm. It makes up to 100 MW of electricity.
+Steam turns the turbine and the turbine turns the generator. The generator is tied to the electrical grid, so at power it always turns at 1800 rpm. It makes up to 100 MWe of electricity.
 
 The load you set decides how much steam is taken, and the reactor follows. Taking more steam cools the coolant, and cooler coolant raises reactor power. You then use rods or boron to bring the temperature back.
 
@@ -225,7 +227,7 @@ The load you set decides how much steam is taken, and the reactor follows. Takin
 
 | Reading | Normal at full power | What it tells you |
 |---|---|---|
-| **OUTPUT** | 100 MW | What the generator is really making |
+| **OUTPUT** | 100 MWe | What the generator is really making |
 | **GOVERNOR** | 95 % | How far the turbine's steam valve is open. At 100 % the turbine can take no more |
 | Speed, above the generator on the drawing | 1800 rpm | Falls after a trip |
 
@@ -235,23 +237,23 @@ The plant can lower **LOAD** by itself when the core gets too close to a tempera
 
 ### 3.4.3 How LOAD and RATE work
 
-The load walks from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MW a minute. At that rate, going from 100 to 75 MW takes 5 minutes, and from 0 to 100 MW takes 20.
+The load walks from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
 
 Two things do not walk. **TRIP** and **UNLOAD** take all the load off at once.
 
-**Going down.** At 5 MW a minute the steam dump stays out of the way. At 6 it arms and opens.
+**Going down.** At 5 MWe a minute the steam dump stays out of the way. At 6 it arms and opens.
 
 | From full power, rods left alone | What happened |
 |---|---|
-| 100 to 75 MW at 5 a minute | Reactor power followed to 74 %. The coolant warmed from 580 to 591 °F (304 to 311 °C) |
-| 100 to 75 MW at 6 a minute | The dump opened. Reactor power went back up to 92 % |
-| 100 to 0 MW at 5 a minute | The coolant ran hot all the way, and the reactor tripped after 22 minutes |
+| 100 to 75 MWe at 5 a minute | Reactor power followed to 74 %. The coolant warmed from 580 to 591 °F (304 to 311 °C) |
+| 100 to 75 MWe at 6 a minute | The dump opened. Reactor power went back up to 92 % |
+| 100 to 0 MWe at 5 a minute | The coolant ran hot all the way, and the reactor tripped after 22 minutes |
 
 Insert rods from the start of the change. **ΔREF**, beside the rod drives, shows how far the coolant is from its normal temperature. Keep it near zero.
 
 **Going up.** The danger is at low power. More steam cools the coolant, the coolant shrinks, and the pressurizer level falls.
 
-| From 10 to 30 MW, rods left alone | What happened |
+| From 10 to 30 MWe, rods left alone | What happened |
 |---|---|
 | At 5 a minute | Pressurizer level fell through 17 % after 2 min 10 s and reached about 9 % |
 | At 200 a minute | It fell through 17 % after 34 seconds and reached 4 % |
@@ -294,11 +296,11 @@ You control one thing, on the **CONDENSER COOLING** card: **WATER TEMP**, the te
 
 | Water temperature | Vacuum at full power | Output with **LOAD** at 100 |
 |---|---|---|
-| 35 °F (1.7 °C) | 28.4 inHg (inches of mercury; 96.3 kPa) | 102.6 MW |
-| 50 °F (10 °C) | 27.5 inHg (93.2 kPa) | 100.0 MW |
-| 60 °F (15.6 °C) | 26.7 inHg (90.3 kPa) | 98.3 MW |
-| 77 °F (25 °C) | 24.7 inHg (83.6 kPa) | 95.3 MW |
-| 85 °F (29.4 °C) | 23.4 inHg (79.3 kPa) | 93.9 MW |
+| 35 °F (1.7 °C) | 28.4 inHg (inches of mercury; 96.3 kPa) | 102.6 MWe |
+| 50 °F (10 °C) | 27.5 inHg (93.2 kPa) | 100.0 MWe |
+| 60 °F (15.6 °C) | 26.7 inHg (90.3 kPa) | 98.3 MWe |
+| 77 °F (25 °C) | 24.7 inHg (83.6 kPa) | 95.3 MWe |
+| 85 °F (29.4 °C) | 23.4 inHg (79.3 kPa) | 93.9 MWe |
 
 The reactor does not notice. It makes the same heat and the same steam in every row.
 

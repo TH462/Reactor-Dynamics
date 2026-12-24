@@ -1,5 +1,7 @@
 # 5. Running the plant
 
+**Revision:** 36  
+
 This chapter takes the plant from cold to full power and back. It gives the reason for each stage, the limits, and what goes wrong. Chapters 2 and 3 describe the controls.
 
 The walkthroughs in the **Main Menu** cover the same ground, one press at a time. Use a walkthrough the first time and this chapter when you do it alone.
@@ -125,7 +127,7 @@ The limit for heating is 100 °F (55.6 °C) an hour. The pump alone cannot reach
 
 ## 5.3 Hot to critical, and onto the grid
 
-Start from **Hot Standby (Mode 3)**. The goal is a reactor at about 9 % power and a generator making 10 MW.
+Start from **Hot Standby (Mode 3)**. The goal is a reactor at about 9 % power and a generator making 10 MWe.
 
 If you have just shut down, the trip is still latched. Press **SCRAM** once to reset it. Press **FAST**, then click **WITHDRAW** under **SHUTDOWN** once, and wait for 627. If **SG FEED** reads **ISOLATED**, press **RESTORE**.
 
@@ -197,8 +199,8 @@ If you press **AUTO** on **SG FEED** at 35 %, the control pumps in cold water to
 
 | Mistake | What happened |
 |---|---|
-| Both startup trips left unblocked, then **LOAD** raised to 40 MW | The reactor tripped at 25 % power, 4 minutes later |
-| Only **IR HIGH FLUX** blocked, then **LOAD** raised to 50 MW | It tripped at 35 % power, 6 minutes later |
+| Both startup trips left unblocked, then **LOAD** raised to 40 MWe | The reactor tripped at 25 % power, 4 minutes later |
+| Only **IR HIGH FLUX** blocked, then **LOAD** raised to 50 MWe | It tripped at 35 % power, 6 minutes later |
 | Main feed off at 10 % power, auxiliary feed in **AUTO** | The steam generator emptied to 17 % and the reactor tripped after 7½ minutes |
 
 If critical comes far from where the prediction said, insert the bank and find the reason. The usual ones are boron that is not where you think, and xenon after a recent trip (section 4.2.2). Xenon is a gas made in the fuel that absorbs neutrons.
@@ -221,39 +223,39 @@ This climb took 47 minutes:
 
 | **LOAD** | **BORON CHEM** | **CONTROL ROD POSITION** | Target temperature |
 |---|---|---|---|
-| 10 MW | 917 ppm | 507 | 550 °F (287.8 °C) |
-| 30 MW | 907 ppm | 543 | 557 °F (291.7 °C) |
-| 50 MW | 891 ppm | 552 | 564 °F (295.6 °C) |
-| 75 MW | 875 ppm | 580 | 572 °F (300 °C) |
-| 90 MW | 864 ppm | 588 | 577 °F (302.8 °C) |
-| 100 MW | 857 ppm | 598 | 580 °F (304.4 °C) |
+| 10 MWe | 917 ppm | 507 | 550 °F (287.8 °C) |
+| 30 MWe | 907 ppm | 543 | 557 °F (291.7 °C) |
+| 50 MWe | 891 ppm | 552 | 564 °F (295.6 °C) |
+| 75 MWe | 875 ppm | 580 | 572 °F (300 °C) |
+| 90 MWe | 864 ppm | 588 | 577 °F (302.8 °C) |
+| 100 MWe | 857 ppm | 598 | 580 °F (304.4 °C) |
 
-Be most careful from 10 to 30 MW. Go to 15 MW first. The water shrinks as it cools, and **PRESSURIZER LEVEL** can fall below 17 %. The plant then shuts letdown and switches the heaters off (section 3.4.3).
+Be most careful from 10 to 30 MWe. Go to 15 MWe first. The water shrinks as it cools, and **PRESSURIZER LEVEL** can fall below 17 %. The plant then shuts letdown and switches the heaters off (section 3.4.3).
 
-At 95 MW, warm the water until **ΔREF** reads about +7 °F (+3.9 °C) before the last 5 MW. Above 103 % power the rods will not withdraw, so do it early.
+At 95 MWe, warm the water until **ΔREF** reads about +7 °F (+3.9 °C) before the last 5 MWe. Above 103 % power the rods will not withdraw, so do it early.
 
 **Pressurizer Pressure Low** may come on during a stage. It goes out as the water warms.
 
 ### 5.4.2 Holding full power
 
-After a climb, xenon builds up and cools the plant. With nothing done, the coolant fell from 580 to 570 °F (304.4 to 298.9 °C) in the first hour. The turbine valve was fully open after 40 minutes. After 4 hours the plant made only 77 MW.
+After a climb, xenon builds up and cools the plant. With nothing done, the coolant fell from 580 to 570 °F (304.4 to 298.9 °C) in the first hour. The turbine valve was fully open after 40 minutes. After 4 hours the plant made only 77 MWe.
 
 Dilute the boron by 10 ppm at a time. After 20 ppm at once with the rods left alone, the core came close to its overtemperature trip. Insert rods as the water warms, then withdraw them again as xenon cools it. The build-up slows over the next day.
 
 ### 5.4.3 Lowering power
 
 1. Raise the boron target. From a long run at full power, type 680. Otherwise type a number 30 above **BORON CHEM**.
-2. Lower **LOAD** one stage: 75, 50, 30, then 15 MW. Below 50 MW set **RATE** to 2.
+2. Lower **LOAD** one stage: 75, 50, 30, then 15 MWe. Below 50 MWe set **RATE** to 2.
 3. Once a minute, tap **INSERT** 3 to 5 times if the coolant is still above its band. The number on the **AVG COOLANT TEMPERATURE** tile is green inside the band.
 4. Hold the load for 2 minutes after each stage, until the temperature is back.
 
 | **LOAD** | **BORON CHEM** | **CONTROL ROD POSITION** | Coolant |
 |---|---|---|---|
-| 100 MW | 613 ppm | 606 | 580 °F (304.4 °C) |
-| 75 MW | 633 ppm | 579 | 575 °F (301.7 °C) |
-| 50 MW | 653 ppm | 544 | 565 °F (296.1 °C) |
-| 30 MW | 680 ppm | 539 | 550 °F (287.8 °C) |
-| 15 MW | 680 ppm | 527 | 552 °F (288.9 °C) |
+| 100 MWe | 613 ppm | 606 | 580 °F (304.4 °C) |
+| 75 MWe | 633 ppm | 579 | 575 °F (301.7 °C) |
+| 50 MWe | 653 ppm | 544 | 565 °F (296.1 °C) |
+| 30 MWe | 680 ppm | 539 | 550 °F (287.8 °C) |
+| 15 MWe | 680 ppm | 527 | 552 °F (288.9 °C) |
 
 A **RATE** above 5 arms the steam dump, which then holds reactor power up (section 3.4.3).
 
@@ -262,13 +264,13 @@ A **RATE** above 5 arms the steam dump, which then holds reactor power up (secti
 | Mistake | What happened |
 |---|---|
 | **LOAD** typed straight from 10 to 100, with the rods tapped as above | The pressurizer fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
-| The same, but **OPEN** pressed on **LETDOWN** at 6 minutes | The plant reached 100 MW after 30 minutes, with the rods fully out on the way |
-| The first one again, with the boron left at 917 ppm | The rods were fully out at 17 minutes and output stopped at 75 MW |
+| The same, but **OPEN** pressed on **LETDOWN** at 6 minutes | The plant reached 100 MWe after 30 minutes, with the rods fully out on the way |
+| The first one again, with the boron left at 917 ppm | The rods were fully out at 17 minutes and output stopped at 75 MWe |
 | **LOAD** typed straight from 100 to 15, rods left alone | The coolant reached 597 °F (313.9 °C). The reactor stayed near 57 % and sent the steam to the dumps. It tripped on low steam generator level at 23 minutes |
 
 ## 5.5 Shut down and cool down
 
-First lower the power to 15 MW (section 5.4.3). A trip from full power also shuts the plant down, but it changes the temperature of the metal much faster.
+First lower the power to 15 MWe (section 5.4.3). A trip from full power also shuts the plant down, but it changes the temperature of the metal much faster.
 
 ### 5.5.1 Shut down to Hot Standby
 
@@ -330,7 +332,7 @@ Shutdown cooling, the **RHR** card, now takes the heat.
 1. Set **HX SPLIT** to 7 % first. It may read 100 %, which cools the plant several times faster than the limit (section 2.7.3).
 2. Press **ALIGN**.
 
-TODO-973: the steps from here to the end of the pressure drop. They are the coolant pump **OFF**, auxiliary feedwater **STOP**, and when to shut the spray.
+<!-- TODO-973: the steps from here to the end of the pressure drop. They are the coolant pump **OFF**, auxiliary feedwater **STOP**, and when to shut the spray. -->
 
 Then hold **COOLDOWN RATE** between −50 and −90 °F/hr (−27.8 and −50 °C/hr) with **HX SPLIT**. Read it every 10 minutes and change the split by 3 points at a time. As the water cools, the same setting removes less heat, so you raise it as you go.
 

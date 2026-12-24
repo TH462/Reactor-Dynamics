@@ -85,7 +85,7 @@ section.forEach(function (line) {
   });
 });
 
-console.log('\n' + BOLD + 'THE OPERATOR MANUAL vs THE SHIPPED COMMAND SURFACE  (Manuals/03 §18)' + RST);
+console.log('\n' + BOLD + 'THE MANUAL vs THE SHIPPED COMMAND SURFACE  (check:commands)' + RST);
 
 /* The commands the table listed when it became movable: one the plant still has and no row names was
  * lost in a move. Not the reverse direction declined below: a NEW action still needs no row. */
@@ -103,7 +103,7 @@ var lost = LISTED.filter(function (a) { return !actions[a] && (KERNEL_OWNED[a] |
  ['the source-range detector row', /^\|\s*SR detector/]].forEach(function (r) {
   if (!section.some(function (l) { return r[1].test(l); })) lost.push(r[0]);
 });
-ck('the command table parses — §18 exists and carries rows',
+ck('the command table parses — check:commands exists and carries rows',
    Object.keys(actions).length > 20 && !lost.length,
    (lost.length ? 'NO ROW for ' + lost.join(', ') + '; ' : '') + Object.keys(actions).length + ' actions found (a parse that silently found none would pass ' +
    'every check below)');

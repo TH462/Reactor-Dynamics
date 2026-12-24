@@ -263,7 +263,7 @@ var rows = tableRows('trips').concat(tableRows('permissives')).concat(tableRows(
    /* §3.0 — Function | Instrument | Direction | Setpoint | Notes: the direction is cell 2. */
    .concat(tableRows('esf', 2));
 
-console.log('\n' + BOLD + 'THE SETPOINT CHAPTER vs THE SHIPPED PLANT  (Manuals/09 vs pwr2_protection)' + RST);
+console.log('\n' + BOLD + 'THE SETPOINT CHAPTER vs THE SHIPPED PLANT  (check:trips and check:alarms vs pwr2_protection)' + RST);
 
 ck('the setpoint tables parse — the trip and permissive rows are found',
    rows.length >= 15,
@@ -499,7 +499,7 @@ var icHidden = icMenu.filter(function (ic) {
 });
 var icCols = icTables.reduce(function (all, t) { return all.concat(t.cols); }, []);
 
-console.log('\n' + BOLD + 'THE INITIAL-CONDITION TABLE vs A BOOTED PLANT  (Manuals/09 §11.0)' + RST);
+console.log('\n' + BOLD + 'THE INITIAL-CONDITION TABLE vs A BOOTED PLANT  (check:initial-conditions)' + RST);
 
 ck('the engine\'s own initial-condition list was read (not retyped)',
    shippedICs.length >= 3, shippedICs.join(', ') || 'REFUSAL MESSAGE DID NOT PARSE');
@@ -609,7 +609,7 @@ MT.table('normal-values').forEach(function (l) {
   s1Rows.push({ label: cells[0], cell: cells[1] || '' });
 });
 
-console.log('\n' + BOLD + 'THE NORMAL OPERATING POINT vs THE SAME BOOTED PLANT  (Manuals/09 §1.0)' + RST);
+console.log('\n' + BOLD + 'THE NORMAL OPERATING POINT vs THE SAME BOOTED PLANT  (check:normal-values)' + RST);
 
 var hfp = booted['hot_full_power'];
 var PZR_SP_PSI = RD.pwr2.pressurizer.CONTROL.setpoint_default_mpa * PSI;   /* the pressure ANCHOR
@@ -699,7 +699,7 @@ ck('every §1.0 figure matches the same booted hot_full_power plant',
  * A cheap boot suffices: `rated_steam` is frozen on both axes at construction (see the comment
  * beside it in `pwr2_engine.js`), so no ticking is needed — unlike the §1.0/§11.0 checks above,
  * which need a SETTLED plant to answer a different question. */
-console.log('\n' + BOLD + 'THE ADV CAPACITY FIGURE vs THE SHIPPED VALVE  (Manuals/09 §3.0)' + RST);
+console.log('\n' + BOLD + 'THE ADV CAPACITY FIGURE vs THE SHIPPED VALVE  (check:esf)' + RST);
 
 var advEng = new RD.pwr2.shell.PWR2Engine({ initial_state: 'hot_full_power' });
 var RATED_STEAM_KGS = advEng.eng.rated_steam;

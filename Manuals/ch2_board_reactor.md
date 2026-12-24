@@ -1,5 +1,7 @@
 # 2. The board: reactor side
 
+**Revision:** 36  
+
 This chapter covers the left half of the board: the rods, the instruments that count neutrons, the pressurizer, the water and boron controls, the coolant pump and the emergency systems. Chapter 3 covers the steam side.
 
 ## 2.1 How the board works
@@ -114,7 +116,7 @@ When the generator is on the grid, the reactor follows the turbine. If the turbi
 |---|---|
 | At full power, 10 steps in | The coolant settled 2.6 °F (1.4 °C) cooler. Power stayed at 100 % |
 | At full power, all the way out (21 steps) | The coolant settled 4.7 °F (2.6 °C) hotter. Power stayed at 100 % |
-| Load cut from 100 to 80 MW, rods left alone | Power fell to 79 %. The coolant became 16 °F (8.9 °C) hotter than its target |
+| Load cut from 100 to 80 MWe, rods left alone | Power fell to 79 %. The coolant became 16 °F (8.9 °C) hotter than its target |
 | Then 60 steps in | The coolant cooled by 15 °F (8.3 °C), to within 3 °F (1.7 °C) of its target |
 
 To hold the temperature on target:
@@ -361,7 +363,7 @@ If you open the valve yourself, it is larger. The reactor tripped after 38 secon
 
 Pressure falls with the heaters at full power, and **PZR SPRAY** stays at 100 % after you press **OFF**.
 
-The heaters cannot keep up and nothing on the board stops the spray (TODO-973). The reactor trips in about 3½ minutes. Trip it yourself with **SCRAM** when you are sure, then leave emergency injection running.
+The heaters cannot keep up and nothing on the board stops the spray.<!-- TODO-973 --> The reactor trips in about 3½ minutes. Trip it yourself with **SCRAM** when you are sure, then leave emergency injection running.
 
 ### 2.4.8 On a cold plant
 
@@ -370,7 +372,8 @@ The heaters cannot keep up and nothing on the board stops the spray (TODO-973). 
 
 ### 2.4.9 How this differs from a real plant
 
-- TODO-973: spray with the reactor coolant pump stopped.
+<!-- TODO-973: spray with the reactor coolant pump stopped. -->
+
 - The board does not show whether the relief valve is really open. The crew at Three Mile Island did not have that either.
 
 ## 2.5 Coolant volume and boron
@@ -469,7 +472,7 @@ If the coolant starts to boil, steam enters the pump and it shakes. The alarm is
 
 The moving streaks in the pipes show the flow. White bubbles in them are steam. With the pump off the streaks creep, and in an empty pipe there are none.
 
-TODO-973: spray with the pump stopped.
+<!-- TODO-973: spray with the pump stopped. -->
 
 ## 2.7 Emergency injection, accumulators, shutdown cooling
 
@@ -540,7 +543,7 @@ Below about 350 °F (176.7 °C) the steam generator is a poor way to remove heat
 
 As the water cools, the same setting removes less heat. Raise it a little at a time.
 
-TODO-973: the order of the cooldown steps from the pump stop on.
+<!-- TODO-973: the order of the cooldown steps from the pump stop on. -->
 
 ## 2.8 Containment readings
 

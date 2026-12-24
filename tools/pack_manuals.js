@@ -17,43 +17,26 @@ var fs = require('fs'), path = require('path');
 var ROOT = path.join(__dirname, '..');
 var SRC = path.join(ROOT, 'Manuals');
 
-// Reader order: orientation first, numbered set, revision history last.
+// Reader order: the contents page, then the eight chapters. 12_SIM_PHYSICS.md is a development
+// document and 00_REVISION_HISTORY.md stays in the repo; neither is in the player's manual.
 var DOCS = [
   'README.md',
-  '01_GENERAL_DESCRIPTION.md',
-  '02_SIMULATOR_USER_GUIDE.md',
-  '03_CONTROLS_AND_INDICATIONS.md',
-  '04_NORMAL_OPERATIONS.md',
-  '05_MODE_TRANSITIONS.md',
-  '06_ALARM_RESPONSE.md',
-  '07_ABNORMAL_EMERGENCY.md',
-  '08_ACCIDENT_TMI.md',
-  '09_SETPOINTS_LIMITS.md',
-  '10_GLOSSARY.md',
-  '12_SIM_PHYSICS.md',
-  '00_REVISION_HISTORY.md',
+  'ch1_first_ten_minutes.md',
+  'ch2_board_reactor.md',
+  'ch3_board_steam.md',
+  'ch4_how_it_works.md',
+  'ch5_running.md',
+  'ch6_when_things_go_wrong.md',
+  'ch7_three_mile_island.md',
+  'ch8_reference.md',
 ];
 
 function labelFor(file, md) {
-  if (file === 'README.md') return 'Read Me First';
+  if (file === 'README.md') return 'Contents';
   var m = /^#\s+(.+)$/m.exec(md);
   var t = m ? m[1].trim() : file.replace(/\.md$/, '');
   // "01 — Plant General Description" → "01 · Plant General Description"
   return t.replace(/\s+[—–-]\s+/, ' · ');
-}
-
-/* The in-app copy carries the newest KEEP_ROWS revisions. MEASURED 2026-12-22: the whole table was 300 KB, 8 % of everything
- * ui/shell.html loads, and pushed it past its cap (run_site_build G2). The repo's file keeps every row. */
-var KEEP_ROWS = 3;
-function recentRevisions(md) {
-  var n = 0, cut = 0;
-  var out = md.split('\n').filter(function (l) {
-    if (!/^\| \d+ \| \d{4}-/.test(l)) return true;
-    if (++n <= KEEP_ROWS) return true;
-    cut++; return false;
-  }).join('\n');
-  if (!cut) throw new Error('pack_manuals: no older revision rows found to leave out; has the table changed shape?');
-  return out.replace(/^(\| Rev \| Date \|)/m, 'The ' + KEEP_ROWS + ' newest revisions. The full history is on GitHub, in `Manuals/00_REVISION_HISTORY.md`.\n\n$1');
 }
 
 /* site/build_manuals.js reads this list to publish the same chapters as static pages (SEO), so
@@ -63,7 +46,6 @@ module.exports = { DOCS: DOCS, labelFor: labelFor };
 if (require.main === module) {
 var docs = DOCS.map(function (file) {
   var md = fs.readFileSync(path.join(SRC, file), 'utf8').replace(/^﻿/, '');
-  if (file === '00_REVISION_HISTORY.md') md = recentRevisions(md);
   md = md.split('\n').filter(function (l) { return !require('./manual_tables.js').CHECK_LINE.test(l); }).join('\n');   // `was` markers stay: the app follows them
   return {
     id: file.replace(/\.md$/, '').toLowerCase(),

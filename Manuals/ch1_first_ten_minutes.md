@@ -1,5 +1,7 @@
 # 1. The first ten minutes
 
+**Revision:** 36  
+
 This chapter has three short exercises: look at a running plant, change its load, and shut the reactor down. Nothing you do here is permanent.
 
 ## 1.1 Open and look around
@@ -10,7 +12,7 @@ The **Main Menu** opens with the page.
 2. Leave **Hot Full Power (Mode 1)** selected.
 3. Press **Start Free Play — PWR**. The plant starts running at once.
 
-You are at full power, making 100 MW of electricity. The drawing shows how:
+You are at full power, making 100 MWe of electricity. The drawing shows how:
 
 - The reactor, at the left, heats water. A pump sends that water round a closed loop.
 - The loop passes through the steam generator, the tall vessel in the middle. There it boils a second, separate supply of water.
@@ -41,12 +43,12 @@ Ask the turbine for less electricity and see what the reactor does.
 
 | | At the start | After 2 minutes | After 5 minutes |
 |---|---|---|---|
-| **OUTPUT** | 100 MW | 90 MW | 80 MW |
+| **OUTPUT** | 100 MWe | 90 MWe | 80 MWe |
 | **REACTOR POWER** | 100 % | 91 % | 79 % |
 | **AVG COOLANT TEMPERATURE** | 580 °F (304.4 °C) | 584 °F (306.7 °C) | 590 °F (310.0 °C) |
 | **PRESSURIZER LEVEL** | 62 % | 65 % | 70 % |
 
-The load moves 5 MW a minute, the number in the **RATE** box.
+The load moves 5 MWe a minute, the number in the **RATE** box.
 
 You changed only the turbine. The reactor followed by itself, and nobody moved the control rods, which absorb neutrons to slow the reactor:
 
@@ -81,7 +83,7 @@ The clock drops back to 1×. Watch the first minute at that speed:
 
 Several alarms come on. All of them are normal after a trip. The water cooled quickly, so it shrank, and that lowered both the level and the pressure.
 
-**The chain reaction has stopped, but the heat has not.** The used fuel keeps making heat for days. Ten minutes after the trip it still makes about 7 MW. The steam dump carries that heat to the condenser by itself. Most of this manual is about keeping that heat moving.
+**The chain reaction has stopped, but the heat has not.** The used fuel keeps making heat for days. Ten minutes after the trip it still makes about 7 MWt. The steam dump carries that heat to the condenser by itself. Most of this manual is about keeping that heat moving.
 
 To run the plant again, press **Retry from just before** on the **Instructor** tab. The plant goes back to shortly before you pressed **SCRAM**. For a fresh start, press **Reset the plant** in the **Main Menu**.
 
