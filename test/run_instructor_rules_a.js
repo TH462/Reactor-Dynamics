@@ -1,4 +1,4 @@
-/* run_instructor_rules_a.js — part A of eight (_b to _h); --all runs the unsplit whole, forced non-zero. The Instructor's rules (scenarios/pwr_instructor_rules.js) on the full simulator.
+/* run_instructor_rules_a.js — part A of sixteen (_b to _p); --all runs the unsplit whole, forced non-zero. The Instructor's rules (scenarios/pwr_instructor_rules.js) on the full simulator.
  *
  *   A  the evaluator alone: hold time, clear margin, priority, "Leave it", a Rewind, a blank gauge, instruments only
  *   B  SILENCE: the six main walkthroughs, typical player of run_walkthrough_routes, every rule listening. Any message is a failure:
@@ -390,7 +390,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
 
 /* ============================ the parent ============================ */
 var args = process.argv.slice(2), opt = function (n) { var a = args.filter(function (x) { return x.indexOf('--' + n + '=') === 0; })[0]; return a ? a.slice(n.length + 3) : null; };
-var SEEDS = [42, 123], NPARTS = 8, PART = (globalThis.__IR_PART | 0) % NPARTS, ALL = args.indexOf('--all') >= 0;
+var SEEDS = [42, 123], NPARTS = 16, PART = (globalThis.__IR_PART | 0) % NPARTS, ALL = args.indexOf('--all') >= 0;
 var pass = 0, fail = 0, only = opt('case');
 function check(name, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (note ? '  [' + note + ']' : '')); }
 
@@ -540,7 +540,7 @@ function main() {
     var n = jobs.map(function () { return 0; }), un = {}; for (var pp = 0; pp < NPARTS; pp++) jobs.filter(mine(pp)).forEach(function (jb) { n[jobs.indexOf(jb)]++; });
     jobs.forEach(function (jb) { un[jb.k + ' ' + jb.name] = 1; });
     check('every run is in exactly one of the ' + NPARTS + ' parts', n.every(function (x) { return x === 1; }) && Object.keys(un).length === jobs.length, jobs.length + ' runs');
-    var fs = require('fs'), files = ['_a', '_b', '_c', '_d', '_e', '_f', '_g', '_h', '_i'].map(function (x, i) { try { var t = fs.readFileSync(path.join(__dirname, 'run_instructor_rules' + x + '.js'), 'utf8'); return i ? +(/__IR_PART = (\d+);/.exec(t) || [])[1] : 0; } catch (e) { return -1; } });
+    var fs = require('fs'), files = 'abcdefghijklmnopq'.split('').map(function (x) { return '_' + x; }).map(function (x, i) { try { var t = fs.readFileSync(path.join(__dirname, 'run_instructor_rules' + x + '.js'), 'utf8'); return i ? +(/__IR_PART = (\d+);/.exec(t) || [])[1] : 0; } catch (e) { return -1; } });
     check('every part has its file, and no more', files.filter(function (x) { return x !== -1; }).join() === jobs.slice(0, NPARTS).map(function (x, i) { return i; }).join(), files.join());
     if (!ALL) jobs = jobs.filter(mine(PART));
   }
