@@ -151,7 +151,7 @@ At its highest it held the reactor back by a further 2,100 pcm. A pcm is a unit 
 
 If pressure falls far enough, **SUBCOOLING MARGIN** reaches 0 and the coolant boils. Steam in the loop pushes water up into the pressurizer. The level rises while the plant loses water.
 
-This run began with the relief valve stuck open at full power. Emergency injection started after 3 minutes, and **STOP** was pressed on the **ECCS** card after 5½ minutes.
+**Do this.** At full power, start **PORV Stuck Open** on the **Inject Failure** tab. On the drawing, press **OPEN** beside the relief valve (PORV), then **CLOSE** a few seconds later. The valve does not close. Emergency injection starts after about 3 minutes. At 5½ minutes, press **STOP** on the **ECCS** card.
 
 | Time | **SUBCOOLING MARGIN** | **PRESSURIZER LEVEL** | Water really in the loop |
 |---|---|---|---|
@@ -161,6 +161,8 @@ This run began with the relief valve stuck open at full power. Emergency injecti
 | 1 hour | 0 | 100 % | 72 % |
 
 With injection left running, the water never fell below 98 %, and the margin returned to 23 °F (12.8 °C) by 17 minutes.
+
+Do not leave the valve on **OPEN**. It then opens much further, and the plant loses water about four times as fast: 16 % was left after 1 hour. The margin was 0 within 2 minutes, and it stayed at 0 with injection running.
 
 The rule: **when the margin is 0, do not believe the pressurizer level.** Leave emergency injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
 

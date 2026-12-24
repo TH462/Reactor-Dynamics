@@ -224,11 +224,11 @@ This climb took 47 minutes:
 | **LOAD** | **BORON CHEM** | **CONTROL ROD POSITION** | Target temperature |
 |---|---|---|---|
 | 10 MWe | 917 ppm | 507 | 550 °F (287.8 °C) |
-| 30 MWe | 907 ppm | 543 | 557 °F (291.7 °C) |
-| 50 MWe | 891 ppm | 552 | 564 °F (295.6 °C) |
-| 75 MWe | 875 ppm | 580 | 572 °F (300 °C) |
-| 90 MWe | 864 ppm | 588 | 577 °F (302.8 °C) |
-| 100 MWe | 857 ppm | 598 | 580 °F (304.4 °C) |
+| 30 MWe | 907 ppm | 542 | 557 °F (291.7 °C) |
+| 50 MWe | 896 ppm | 568 | 564 °F (295.6 °C) |
+| 75 MWe | 874 ppm | 573 | 572 °F (300 °C) |
+| 90 MWe | 869 ppm | 602 | 577 °F (302.8 °C) |
+| 100 MWe | 857 ppm | 599 | 580 °F (304.4 °C) |
 
 Be most careful from 10 to 30 MWe. Go to 15 MWe first. The water shrinks as it cools, and **PRESSURIZER LEVEL** can fall below 17 %. The plant then shuts letdown and switches the heaters off (section 3.4.3).
 
@@ -349,7 +349,7 @@ From 341 °F to 199 °F (171.7 to 92.8 °C) took 2 hours. Below 200 °F (93.3 °
 
 - **RHR** stays on **ALIGN**, with **HX SPLIT** above 0 %. The fuel still makes heat, and nothing else removes it.
 - The **ACCUMULATORS** card reads **ISOLATED** and 100 %.
-- **SPRAY** and **HEATER** are **OFF**. Pressure is about 210 psi (1.45 MPa) and hardly moves.
+- **SPRAY** and **HEATER** are **OFF**. Pressure is about 375 psi (2.586 MPa) and falls slowly.
 - If the trip has not been reset, press **SCRAM** once.
 - If the shutdown bank is out, press **FAST**, then click **INSERT** under **SHUTDOWN** once.
 - Press **CLOSE** on the **STEAM DUMP** card and set **DUMP SETPOINT** back to 1020 psi. If you leave 120, the dump will cool the plant during the next heatup.
