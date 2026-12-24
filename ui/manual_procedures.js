@@ -5318,7 +5318,7 @@
          * for 120 s with AUTO never pressed, met and Continue lit on the first broadcast after the
          * press (the turbine is tripped, so AUTO selects pressure mode). */
         { text: 'Send the decay heat to the steam dump: Mode 3, Hot Standby.',
-          do: [{ t: 'Press AUTO on the STEAM DUMP card, even if it is already green. Its status reads STM PRESS.', rows: [0] },
+          do: [{ t: 'Press AUTO on the STEAM DUMP card, even if it is already green.', rows: [0] },
                { t: 'Wait for REACTOR POWER to read below 1 %.', rows: [1] },
                { t: 'Check SG PRESS holds at 1015 to 1025 psi for 10 plant-seconds.', rows: [2] },
                { t: 'Check the DUMP valve on the diagram reads above 0 %.', rows: [3] }],
@@ -6476,8 +6476,8 @@
       return t && !/^1×\.?$/.test(t) ? 'Suggested time warp: ' + t : '';
     },
     warps: function (st) { var o = []; (st.accs || []).forEach(function (e, i) { var w = S.warp(st, i); if (w && o.indexOf(w) < 0) o.push(w); }); return o; },
-    /* drawn text only: a number stays on the line of its unit ("60 %", "577 °F", "3 times"), and "plant-minute" does not part at its hyphen */
-    nb: function (t) { return String(t == null ? '' : t).replace(/\bplant-(?=(?:minute|second|hour)s?\b)/g, 'plant\u2011').replace(/(\d) (?=(?:°F|°C|%|MWe|MWt|MW|psi|psia|psig|MPa|ppm|gpm|DPM|A|steps?|times|points?|plant[-\u2011](?:minute|second|hour)s?|seconds?|minutes?|hours?)(?![A-Za-z]))/g, '$1\u00a0'); },
+    /* drawn text only: a number stays on the line of its unit ("60 %", "577 °F", "3 times"), and "plant-minute" and "1.0e-8" do not part at the hyphen */
+    nb: function (t) { return String(t == null ? '' : t).replace(/\bplant-(?=(?:minute|second|hour)s?\b)/g, 'plant\u2011').replace(/(\de)-(?=\d)/g, '$1\u2011').replace(/(\d) (?=(?:°F|°C|%|MWe|MWt|MW|psi|psia|psig|MPa|ppm|gpm|DPM|A|steps?|times|points?|plant[-\u2011](?:minute|second|hour)s?|seconds?|minutes?|hours?)(?![A-Za-z]))/g, '$1\u00a0'); },
     words: function (t) { return t.split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length; },
     /* THE TICKS TO DRAW, at most four: [{ row, met, wait }]. What is left comes first, then the latest rows met. A `keep` row is drawn only while
      * the board (`now`, the layer's reading of every row) does not meet it. The row that holds Continue back is always among them. */
