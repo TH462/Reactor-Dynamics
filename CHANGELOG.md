@@ -35,7 +35,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   view. A tap on a number box selects the old number, and a Set key beside it sends the new one. The line under the clock says PAUSED, how
   much plant time a fast clock has passed, and why the clock slowed. Two labels show only while the accumulators inject or the atmospheric
   dump is open. Alarms, Chart, Instructor, Speed and Menu open as panels. Walkthroughs, scenarios, scripted starts and lessons keep the
-  older phone layout, opened at the Instructor's text. (`ui/phone_view.js`, `verify_phone_ui.js`)
+  older phone layout; all but the lessons open at the Instructor's text, and a scenario's list opens at its first line. In that older layout
+  a Set key stands beside the number box you are typing in. A tap on a top gauge opens its trend. A message such as "State saved" stands over
+  the steam pipe at the top left; one longer than three lines covers the steam dump reading while it shows. (`ui/phone_view.js`, `verify_phone_ui.js`)
 
 ## [Alpha 1.11.3-rc34] — 2026-12-23
 

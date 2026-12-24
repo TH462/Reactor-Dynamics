@@ -65,6 +65,7 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .pv-row.pv-inline { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
 .pv-row.pv-inline .pv-cells { display: flex; gap: 14px; }
 .pv-sheet .pv-tile { position: static !important; width: auto !important; height: auto !important; transform: none !important; min-width: 0; }
+.pv-sheet .pv-tile.pv-trend { position: relative !important; left: 0 !important; top: 0 !important; height: 132px !important; }   /* a gauge's own card fills its tile, so the tile needs a height */
 .pv-sheet .bd-value { font: 600 16px/22px var(--pv-font) !important; white-space: nowrap; }
 .pv-sheet .bd-value .bd-unit, .pv-sheet .bd-readout .bd-unit { font: 500 12px var(--pv-font) !important; margin-left: 2px; }
 .pv-sheet .bd-btn { width: 100%; height: 46px; font: 600 14px var(--pv-font) !important; letter-spacing: 0 !important; white-space: nowrap; border-radius: 8px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -83,7 +84,7 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 
 .pv-sheet .pv-set { flex: none; height: 100%; min-width: 56px; padding: 0 10px; margin-left: 6px; border-color: #4aa3ff; color: #cfe6ff; } .pv-sheet .pv-set:disabled { opacity: .45; }
 /* the chart's names beside the traces: a wider column (app.js CHART_PLOT_FRAC), whole words only */
-.app.pv .lane-value { min-width: 20.6%; } .app.pv .lane-value .lane-name { font-size: 11.5px; letter-spacing: -.03em; overflow-wrap: normal; } .app.pv .chart-xaxis { padding-right: 21%; } .app.pv .chart-xaxis span:nth-child(2), .app.pv .chart-xaxis span:nth-child(4), .app.pv .chart-xaxis span:nth-child(5) { visibility: hidden; }   /* long windows write hours: every label there ran into the next */
+.app.pv .lane-value { min-width: 82px; } .app.pv .lane-value .lane-name { font-size: 11.5px; letter-spacing: -.03em; overflow-wrap: normal; } .app.pv .chart-xaxis { padding-right: 24%; } .app.pv .chart-xaxis span:nth-child(2), .app.pv .chart-xaxis span:nth-child(4), .app.pv .chart-xaxis span:nth-child(5) { visibility: hidden; }   /* long windows write hours: every label there ran into the next */
 
 /* the shell's own panels, over the diagram and under the gauges */
 .app.pv { --pv-panel-top: calc(158px + env(safe-area-inset-top)); --pv-panel-bottom: calc(59px + env(safe-area-inset-bottom)); }
@@ -107,11 +108,16 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .app.pv.pv-p-alarms .btn, .app.pv.pv-p-chart .btn, .app.pv.pv-p-chart .seg button { min-height: 44px; min-width: 40px; }
 .app.pv.pv-p-alarms .alarm-tile { min-height: 44px; font-size: 14px; }
 
+/* a message stands over the steam pipe at the top left, the one place with no reading, card or key */
+.app.pv .app-toast { top: 1px !important; bottom: auto !important; left: 3px; transform: none; max-width: calc(69vw - 5px); padding: 2px 7px; line-height: 12.5px; }
+.pv-set-old { position: absolute; z-index: 30; width: 56px; padding: 0; border-color: #4aa3ff; color: #cfe6ff; }
+
 @media (max-height: 720px) {   /* a short screen: a gauge is one line, so the diagram keeps its size */
   .app.pv { --pv-panel-top: calc(124px + env(safe-area-inset-top)); }
+  .pv-gauges { grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr) minmax(0, 1fr); }   /* four digits stand in the first column */
   .pv-g { height: 31px; padding: 0 4px; display: flex; align-items: baseline; line-height: 29px; }
-  .pv-g i { flex: 1; letter-spacing: -.055em; line-height: 29px; } .pv-g b { font-size: 15.5px; line-height: 29px; } .pv-g u { font-size: 12px; margin-left: 2px; }
-  .pv-g i span { display: none; } .pv-gauges { gap: 3px; padding: 0 5px 3px; }
+  .pv-g i { flex: 1; letter-spacing: -.055em; line-height: 29px; } .pv-g b { font-size: 15.5px; line-height: 29px; letter-spacing: -.02em; margin-left: 4px; } .pv-g u { font-size: 12px; margin-left: 1px; }
+  .pv-g i span { display: none; } .pv-gauges { gap: 3px 2px; padding: 0 4px 3px; }
 }
 @media (prefers-reduced-motion: reduce) { .pv-sheet { transition: none; } }
 /* the clock's own line says all of this on this layout: plant time passed, why the clock slowed, PAUSED (app.js phoneClock) */

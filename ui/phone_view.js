@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {};
-  var BOUNDS = { x: 497, y: -152, w: 673, h: 902 };   // the diagram's own area, board units
+  var BOUNDS = { x: 483, y: -152, w: 697, h: 902 };   // the diagram's own area with the same margin (14) left and right, board units
   var DX = -480, DY = -335;                           // the turbine side moves up and left over the reactor side
 
   /* ------------------------------------------------------------------ the sheets: where every control lives */
@@ -100,7 +100,7 @@
    * flows, blue while their system delivers. */
   var LINES = [['ims3w1cb6jc', 720, 581, 661], ['imsgti1p0rm', 912, 581, 661], ['imrmstovyli', 1132, 395, 661]];
 
-  var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null;
+  var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null, left0 = false, setKey = null;
   function $(id) { return document.getElementById(id); }
   function app() { return document.querySelector('.app'); }
   function drv() { return RD.PwrBoardDriver; }
@@ -182,8 +182,8 @@
     READS.concat(CARDS, GAUGES).forEach(function (q) { q.c = null; }); LINES.forEach(function (l) { l.run = null; }); TAGS.forEach(function (t) { t.on = null; });
   }
   function prepare(c, main) {
-    teardown();
-    on = main && wanted(); prepared = true; ctx = c; if (on) builtW = window.innerWidth;
+    var was = on; teardown(); hideSet();
+    on = main && wanted(); left0 = !on && (left0 || was); prepared = true; ctx = c; if (on) builtW = window.innerWidth;
     document.documentElement.classList.toggle('pv-on', on);
     app().classList.toggle('pv', on);
     viewport(on);
@@ -272,7 +272,7 @@
       all[k].rows.forEach(function (w) {
         var row = mk('div', 'pv-row'); if (w.label) row.appendChild(mk('div', 'pv-lab', w.label));
         var cells = mk('div', 'pv-cells'); cells.style.gridTemplateColumns = 'repeat(' + w.cols + ', minmax(0, 1fr))';
-        w.ids.forEach(function (i) { var t = tile(i); if (t) { t.classList.add('pv-tile'); cells.appendChild(t); numberBox(t); } });
+        w.ids.forEach(function (i) { var t = tile(i); if (t) { t.classList.add('pv-tile'); if (k.indexOf('g_') === 0) t.classList.add('pv-trend'); cells.appendChild(t); numberBox(t); } });
         var onlyReads = w.ids.every(function (i) { var t = cells.querySelector('[data-item="' + i + '"]'); return !t || t.classList.contains('bd-value'); });
         if (w.label && onlyReads) row.classList.add('pv-inline');
         row.appendChild(cells); g.appendChild(row);
@@ -281,13 +281,32 @@
     });
   }
 
+  function setButton(box) {
+    var b = btn('pv-key pv-set', 'Set', function () { var i = box(); if (i && document.activeElement === i) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); });
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });   // the box keeps the focus until Set is pressed
+    return b;
+  }
+  /* The older small board, which walkthroughs still use on a phone: its boxes are too small for a key inside, so one Set key stands
+   * beside the box being typed in. Nothing is built on a wider screen or without a touch screen. */
+  var OLD = '(max-width: 700px) and (pointer: coarse)', setBox = null;
+  function hideSet() { setBox = null; if (setKey && setKey.parentNode) setKey.parentNode.removeChild(setKey); }
+  function pick(e) { e.target.select(); }
+  function showSet(e) {
+    var i = e.target, f = i.closest && i.closest('.pwr-board-stage .bd-num-frame'), wrap = f && f.closest('.pwr-board-wrap');
+    if (on || !f || i.tagName !== 'INPUT' || !window.matchMedia(OLD).matches) return;
+    if (!setKey) { setKey = setButton(function () { return setBox; }); setKey.classList.add('pv-set-old'); }
+    setBox = i; wrap.appendChild(setKey); i.select(); i.addEventListener('click', pick, { once: true });   // typing replaces the old number, as in the sheets
+    var r = f.getBoundingClientRect(), w = wrap.getBoundingClientRect(), x = r.right - w.left + 6, y = r.top - w.top + r.height / 2 - 22;
+    if (x + 60 > w.width) x = r.left - w.left - 62;
+    setKey.style.left = Math.max(0, x).toFixed(0) + 'px'; setKey.style.top = Math.max(0, Math.min(w.height - 44, y)).toFixed(0) + 'px';
+  }
+
   /* A number box on a phone: a tap selects the old number, so typing replaces it, and a Set key stands beside it, because a
    * phone's number pad may have no Enter. Set presses the board's own Enter; a box left any other way behaves as on the desktop. */
   function numberBox(t) {
     var f = t.querySelector('.bd-num-frame'), i = f && f.querySelector('input'); if (!i) return;
     t.style.gridColumn = '1 / -1';
-    var fresh = false, set = btn('pv-key pv-set', 'Set', function () { if (document.activeElement === i) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); });
-    set.disabled = true; set.addEventListener('mousedown', function (e) { e.preventDefault(); });   // the box keeps the focus until Set is pressed
+    var fresh = false, set = setButton(function () { return i; }); set.disabled = true;
     i.addEventListener('focus', function () { fresh = true; set.disabled = false; i.select(); });
     i.addEventListener('click', function () { if (fresh) i.select(); fresh = false; });
     i.addEventListener('blur', function () { set.disabled = true; });
@@ -385,11 +404,11 @@
   }
   function tick(s) {
     if (!hook || !s) return;
-    if (prepared && wanted() !== on) {
-      var was = on; hook.rebuild();
-      if (was && !on && hook.guided()) hook.showGuide();   // the player just started it: the older layout opens at its text
-      return;
-    }
+    var moved = prepared && wanted() !== on; if (moved) hook.rebuild();
+    /* The player just started something guided: the older layout opens at its text. Asked here, not where the layout changes, because a
+     * start that changes the plant rebuilds the board by itself (prepare) before this is reached. */
+    if (left0) { left0 = false; if (hook.guided()) hook.showGuide(); }
+    if (moved) return;
     if (!on || !el.over) return;
     READS.forEach(function (q) { show(q.v, q, reading(q[0], s, q[5])); });
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
@@ -410,9 +429,10 @@
     if (el.alarms._act !== !!act) { el.alarms.classList.toggle('pv-act', !!act); el.alarms._act = !!act; }
   }
 
-  function check() { if (hook && prepared && wanted() !== on) hook.rebuild(); }
+  function check() { if (hook && prepared && wanted() !== on) { hook.rebuild(); left0 = false; } }   // the phone was turned: nothing was started
   function init(h) {
     hook = h;
+    document.addEventListener('focusin', showSet); document.addEventListener('focusout', function (e) { if (e.target === setBox) hideSet(); });
     window.addEventListener('resize', check); window.addEventListener('orientationchange', check);
     /* a rod button held while the page goes away never gets its finger-up */
     window.addEventListener('pagehide', function () { if (on) release(); }); document.addEventListener('touchcancel', function () { if (on) release(); });

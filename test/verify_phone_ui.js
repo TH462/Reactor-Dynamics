@@ -12,6 +12,12 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   number: ['controls', PC, '.pv-sheet .bd-num-steps button { width: 44px !important;', '.pv-sheet .bd-num-steps button { width: 12px !important;'],
   type: ['typing', PV, 'if (fresh) i.select();', 'if (fresh) i.setSelectionRange(9, 9);'],
   set: ['typing', PV, "if (document.activeElement === i) i.dispatchEvent(", "if (document.activeElement === i) i.blur(); else i.dispatchEvent("],
+  oldset: ['typing', PV, "document.addEventListener('focusin', showSet);", ''],
+  message: ['typing', PC, '.app.pv .app-toast { top: 1px !important; bottom: auto !important;', '.app.pv .app-toast {'],
+  opens: ['sheets', PC, 'left: 0 !important; top: 0 !important; height: 132px !important;', ''],
+  trend: ['sheets', PC, 'position: relative !important; left: 0 !important; top: 0 !important;', 'position: relative !important;', 'opens'],
+  margins: ['states', PV, 'x: 483, y: -152, w: 697', 'x: 497, y: -152, w: 673'],
+  gap: ['states', PC, 'letter-spacing: -.02em; margin-left: 4px; }', '}'],
   keyboard: ['typing', PV, 'return on && window.innerWidth === builtW;', "var a = document.activeElement; return on && !!a && a.tagName === 'INPUT';"],
   sheet: ['sheets', PV, "el.sheet.classList.add('on');", ''],
   shift: ['sheets', PV, "wrap.style.transform = y > 0 ?", "wrap.style.transform = y > 1e9 ?"],
@@ -22,7 +28,8 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   alarms: ['running', PV, "classList.toggle('pv-new', !!fresh)", "classList.toggle('pv-new', false)"],
   strobe: ['running', PV, 'if (node.nodeValue !== t) node.nodeValue = t;', 'if (node.nodeValue !== t) { node.parentNode.appendChild(document.createElement("s")).remove(); node.nodeValue = t; }'],
   chart: ['running', PC, '.app.pv.pv-p-chart .bottom-row { display: flex;', '.app.pv.pv-p-chart .bottomrow { display: flex;'],
-  names: ['running', PC, '.app.pv .lane-value { min-width: 20.6%; }', '', 'names'],
+  names: ['names', PC, '.app.pv .lane-value { min-width: 82px; }', ''],
+  column: ['names', AP, 'active() ? 0.74 : 0.86;', 'active() ? 0.86 : 0.86;', 'names'],
   speed: ['running', PV, "put(el.speed.firstChild, c.rate + '×')", "if (c.rate > 1) put(el.speed.firstChild, c.rate + '×')"],
   words: ['running', AP, 'RD.PhoneView.active() ? IDLE_INSTR_PHONE_HTML : IDLE_INSTR_HTML', 'RD.PhoneView.active() ? IDLE_INSTR_HTML : IDLE_INSTR_HTML'],
   paused: ['paused', PC, 'html.pv-on .warp-tab, html.pv-on .paused-veil {', 'html.pv-on .warp-tab {'],
@@ -37,6 +44,9 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   tags: ['tags', PV, "return !!(s.instruments || {}).accumulators_discharging;", 'return false;'],
   guided: ['guided', PV, '|| hook.guided()', ''],
   simple: ['others', AP, "return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard;", "return ui.plant === 'pwr';"],
+  text: ['guided', PV, 'left0 = !on && (left0 || was);', 'left0 = false;'],
+  top: ['guided', AP, "$('instrLog').scrollTop = 0; },", '; },', 'text'],
+  wideset: ['others', PV, "var OLD = '(max-width: 700px) and (pointer: coarse)'", "var OLD = '(pointer: coarse)'", 'desktop'],
   desktop: ['others', PV, "if (!window.matchMedia('(max-width: 700px)').matches) return false;", '']
 };
 ['walkthrough', 'scenario', 'opener', 'start'].forEach(function (k) {   // each kind alone must bring the older layout
@@ -147,6 +157,17 @@ function same() {   // the phone's figures against the board's own tiles and dri
   }
   function lift(p) { return p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
 
+  function save(p) { return p.evaluate(function () { [].filter.call(document.querySelectorAll('#settingsOverlay button'), function (x) { return x.textContent.trim() === 'Save'; })[0].click(); }); }
+  function covered(p) { return p.evaluate(function () {   // what the message on the screen stands on
+    var t = document.getElementById('appToast'); if (!t || !t.classList.contains('show')) return ['no message']; var r = t.getBoundingClientRect();
+    return [].filter.call(document.querySelectorAll('.pv-card,.pv-read,.pv-g,.pv-time,.pv-top button,.pv-bar button'), function (c) { var q = c.getBoundingClientRect(); return q.width && Math.min(q.right, r.right) > Math.max(q.left, r.left) && Math.min(q.bottom, r.bottom) > Math.max(q.top, r.top); }).map(function (c) { return c.textContent; });
+  }); }
+  async function menu(p, mode, sel) {   // the player's way in
+    await p.locator('.pv-top [aria-label=Menu]').tap(); await p.W(300); await p.locator('#mainMenuBtn').tap(); await p.W(500);
+    await p.locator('#missionOverlay [data-mmode="' + mode + '"]').first().tap(); await p.W(400); await p.locator('#missionOverlay ' + sel).first().tap(); await p.W(1300);
+    if (await p.locator('#missionOverlay [data-mconfirm-go]').count()) { await p.locator('#missionOverlay [data-mconfirm-go]').first().tap(); await p.W(1300); }
+  }
+
   var PARTS = {
     controls: async function () {
       var p = await open(360, 640, true), h = await p.evaluate(function () { return RD.PhoneView.homes(); }), lost = Object.keys(h).filter(function (k) { return !h[k]; });
@@ -176,22 +197,38 @@ function same() {   // the phone's figures against the board's own tiles and dri
       var b1 = await p.locator(bor + ' input').inputValue(); await p.locator(bor + ' input').tap(); await p.keyboard.type('92'); await p.evaluate(function () { document.activeElement.blur(); }); await p.W(900); var b2 = await p.locator(bor + ' input').inputValue();
       ok('set', b1 === '700' && b2 === '700', 'boron: Set sends 700 (' + b1 + '); 92 left without Set is dropped (' + b2 + ')');
       await sheet(p, 'pressurizer'); await p.locator(box + ' input').tap(); await p.setViewportSize({ width: 393, height: 330 }); await p.W(500); await p.evaluate(function () { document.activeElement.blur(); }); await p.W(700);
-      var k = await p.evaluate(function () { return [RD.PhoneView.active(), RD.PhoneView.open()]; }); ok('keyboard', k[0] && k[1] === 'pressurizer', 'a page made shorter by the keyboard keeps its layout and its sheet (' + k + ')'); await p.context().close();
+      var k = await p.evaluate(function () { return [RD.PhoneView.active(), RD.PhoneView.open()]; }); ok('keyboard', k[0] && k[1] === 'pressurizer', 'a page made shorter by the keyboard keeps its layout and its sheet (' + k + ')');
+      await p.setViewportSize({ width: 393, height: 760 }); await sheet(p); await p.W(400); await save(p); await p.W(400); var cv = await covered(p);
+      await p.setViewportSize({ width: 360, height: 640 }); await p.W(500); await save(p); await p.W(400); cv = cv.concat(await covered(p));
+      ok('message', !cv.length, '"State saved" covers no reading, card or key at 393x760 and 360x640: ' + (cv.join('; ') || 'none')); await p.setViewportSize({ width: 393, height: 760 }); await p.W(500);
+      await menu(p, 'walkthroughs', '[data-wtstart="pwr_lower_power"]'); var i = p.locator(bor + ' input'); await i.scrollIntoViewIfNeeded(); await i.tap(); await p.keyboard.type('700'); await p.W(100);
+      var st = await p.evaluate(function (q) { var s = document.querySelector('.pwr-board-wrap .pv-set'), f = document.querySelector(q + ' .bd-num-frame').getBoundingClientRect(); if (!s) return null; var r = s.getBoundingClientRect(); return { size: Math.min(r.width, r.height), away: Math.max(r.left - f.right, f.left - r.right), dy: Math.abs((r.top + r.bottom - f.top - f.bottom) / 2) }; }, bor), o1 = '', o2 = '', left = -1;
+      if (st) { await p.locator('.pwr-board-wrap .pv-set').tap(); await p.W(900); o1 = await i.inputValue(); left = await p.locator('.pwr-board-wrap .pv-set').count(); await i.tap(); await p.keyboard.type('92'); await p.evaluate(function () { document.activeElement.blur(); }); await p.W(900); o2 = await i.inputValue(); }
+      ok('oldset', !!st && st.size >= 44 && st.away >= 0 && st.away < 12 && st.dy < 25 && o1 === '700' && o2 === '700' && left === 0, 'the older small board: a Set key stands beside the box being typed in (' + JSON.stringify(st) + '), sends 700 (' + o1 + ') and goes; 92 left without it is dropped (' + o2 + ')'); await p.context().close();
     },
     sheets: async function () {
-      var S = [[360, 640], [393, 760]], cut = [], gap = [], vis = true;
+      var S = [[360, 640], [393, 760]], cut = [], gap = [], vis = true, shut = [], n = 0, ALL = '.pv-zone,.pv-card,.pv-g';
       for (var i = 0; i < S.length; i++) {
-        var p = await open(S[i][0], S[i][1], true), Z = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.pv-zone'), function (z, i) { return i; }); });
+        var p = await open(S[i][0], S[i][1], true), Z = await p.evaluate(function (q) { return [].map.call(document.querySelectorAll(q), function (z, i) { return i; }); }, ALL);
         for (var j = 0; j < Z.length; j++) {
-          await p.evaluate(function (j) { document.querySelectorAll('.pv-zone')[j].click(); }, Z[j]); await p.W(230);
-          var v = await p.evaluate(function (j) { var s = document.querySelector('.pv-sheet'), e = document.querySelectorAll('.pv-zone')[j], z = e.getBoundingClientRect(), g = document.querySelector('.pv-gauges').getBoundingClientRect(); return { n: e.getAttribute('aria-label'), vis: getComputedStyle(s).visibility === 'visible', b: z.bottom - s.getBoundingClientRect().top, t: g.bottom - z.top }; }, Z[j]);
+          await p.evaluate(function (a) { document.querySelectorAll(a[1])[a[0]].click(); }, [Z[j], ALL]); await p.W(230); n++;
+          var v = await p.evaluate(function (a) {
+            var s = document.querySelector('.pv-sheet'), e = document.querySelectorAll(a[1])[a[0]], z = e.getBoundingClientRect(), g = document.querySelector('.pv-gauges').getBoundingClientRect(), sr = s.getBoundingClientRect(), gauge = e.classList.contains('pv-g');
+            var c = document.querySelector('.pv-shead .pv-key').getBoundingClientRect(), bad = [], G = document.querySelector('.pv-group:not([hidden])'), seen = [].filter.call(G ? G.querySelectorAll('.pv-tile, .pv-tile *') : [], function (x) { var r = x.getBoundingClientRect(); return r.width > 1 && r.height > 1; });
+            if (!seen.length) bad.push('nothing in it'); if (seen.some(function (x) { return x.getBoundingClientRect().top < c.bottom - 2; })) bad.push('a tile over the head');
+            if (gauge) { var val = G.querySelector('.bd-ip-val').getBoundingClientRect(), tr = Math.max.apply(null, [].map.call(G.querySelectorAll('svg'), function (x) { return x.getBoundingClientRect().height; })), low = Math.max.apply(null, seen.map(function (x) { return x.getBoundingClientRect().bottom; }));
+              if (val.left < 0 || val.right > innerWidth || val.width < 5) bad.push('its figure is off the screen'); if (tr < 40) bad.push('trend ' + Math.round(tr) + ' px high'); if (low > sr.bottom + .5) bad.push('cut off below'); }
+            return { n: e.getAttribute('aria-label') || e.textContent, gauge: gauge, vis: getComputedStyle(s).visibility === 'visible', b: gauge ? -1 : z.bottom - sr.top, t: gauge ? 0 : g.bottom - z.top, bad: bad, x: c.left + c.width / 2, y: c.top + c.height / 2 }; }, [Z[j], ALL]);
+          if (process.env.PHONE_SHOTS && v.gauge) await p.screenshot({ path: process.env.PHONE_SHOTS + '/gauge_' + v.n.replace(/ /g, '_') + '_' + S[i].join('x') + '.png' });
+          await p.touchscreen.tap(v.x, v.y); await p.W(200); if (await p.evaluate(function () { return RD.PhoneView.open(); })) v.bad.push('Close does not close it');
+          if (v.bad.length) shut.push(S[i][0] + ' ' + v.n + ': ' + v.bad.join(', '));
           if (!v.vis) vis = false; if (v.b > 0) gap.push(S[i][0] + ' ' + v.n + ' ' + v.b.toFixed(0)); if (v.b > 0 || v.t > 3) cut.push(S[i][0] + ' ' + v.n + ' ' + v.b.toFixed(0) + '/' + v.t.toFixed(0));
           await sheet(p); await p.W(200);
         }
         var still = await p.evaluate(function () { return document.querySelector('.pwr-board-wrap').style.transform; }); if (still) cut.push('not put back'); await p.context().close();
       }
-      ok('sheet', vis, 'a tap on each machine opens its sheet'); ok('shift', !gap.length, 'no machine under its sheet: ' + (gap.join('; ') || 'none'));
-      ok('inview', !cut.length, 'every tapped machine whole between the gauges and the sheet: ' + (cut.join('; ') || 'all'));
+      ok('sheet', vis, 'each machine, card and gauge opens its sheet'); ok('opens', n === 44 && !shut.length, n + ' sheets opened (machines, cards, gauges; two sizes), each with its tiles under the head and shut by a tap on Close: ' + (shut.slice(0, 5).join('; ') || 'all')); ok('shift', !gap.length, 'no machine under its sheet: ' + (gap.join('; ') || 'none'));
+      ok('inview', !cut.length, 'every tapped machine and card whole between the gauges and the sheet: ' + (cut.join('; ') || 'all'));
     },
     rods: async function () {
       var p = await open(360, 640, true), ins = '[data-item="imrpk79mwng"] button'; await zone(p, 'Control rods'); await p.W(400);
@@ -210,14 +247,34 @@ function same() {   // the phone's figures against the board's own tiles and dri
       for (var i = 0; i < 12; i++) { if (i === 4) await cmd(p, { action: 'scram' }); await p.W(150); var c = await p.evaluate(function () { var a = document.querySelector('.pv-speed').textContent, n = document.querySelector('.pv-note').textContent, s = RD.PwrBoard.lastSnapshot().metadata.time_acceleration, t = document.getElementById('appToast'); return { a: a, n: n, s: s, toast: !!t && t.classList.contains('show'), tab: !!document.getElementById('warpTab').offsetParent }; });
         if (c.a !== c.s + '×' || (c.a !== '1×') !== /^\d.*passed$|^At |of plant time$/.test(c.n) || c.toast || c.tab) bad.push(JSON.stringify(c)); if (c.a === '60×') fastSeen++; }
       ok('speed', !bad.length && fastSeen > 2 && c.a === '1×' && /^Now 1×: /.test(c.n), 'the speed key, the line under the clock and the plant agree through a trip at 60× (now "' + c.a + '", "' + c.n + '"): ' + (bad[0] || 'all'));
-      await key(p, 'Chart'); await p.W(700); var ch = await p.evaluate(function () { var r = document.querySelector('.strip-chart .chart-plot').getBoundingClientRect(); return { r: [r.width, r.height], cut: [].filter.call(document.querySelectorAll('.lane-value .lane-name'), function (n) {
-        var t = n.firstChild, w = 0, rg = document.createRange(), bad = false; t.nodeValue.split(/(\s+)/).forEach(function (x) { if (x.trim()) { rg.setStart(t, w); rg.setEnd(t, w + x.length); if (rg.getClientRects().length > 1) bad = true; } w += x.length; }); var q = n.getBoundingClientRect(); return bad || n.scrollWidth > n.clientWidth + 1 || q.right > innerWidth; }).map(function (n) { return n.textContent; }), n: document.querySelectorAll('.lane-value .lane-name').length }; });
-      ok('chart', ch.r[0] > 280 && ch.r[1] > 150, 'the chart opens at ' + ch.r.map(Math.round).join('x')); ok('names', ch.n >= 3 && !ch.cut.length, ch.n + ' chart names in whole words: ' + (ch.cut.join(', ') || 'all')); await key(p, 'Chart').catch(function () {}); await p.evaluate(function () { if (RD.PhoneView.panel()) document.querySelector('.pv-phead .pv-key').click(); });
+      await key(p, 'Chart'); await p.W(700); var ch = await p.evaluate(function () { var r = document.querySelector('.strip-chart .chart-plot').getBoundingClientRect(); return { r: [r.width, r.height] }; });
+      ok('chart', ch.r[0] > 280 && ch.r[1] > 150, 'the chart opens at ' + ch.r.map(Math.round).join('x')); await key(p, 'Chart').catch(function () {}); await p.evaluate(function () { if (RD.PhoneView.panel()) document.querySelector('.pv-phead .pv-key').click(); });
       await fresh(p); await p.W(900);
       await p.locator('.pv-bar .bd-scram').tap(); await p.W(600); var tr = function () { return p.evaluate(function () { return !!RD.PwrBoard.lastSnapshot().instruments.rps_scrammed; }); }, f1 = await tr(); await p.locator('.pv-bar .bd-scram').tap(); await p.W(2500); var f2 = await tr();
       ok('scram', !f1 && f2, 'SCRAM: first press arms (' + f1 + '), second trips (' + f2 + ')');
       var al = await p.evaluate(function () { var b = [].filter.call(document.querySelectorAll('.pv-bar .pv-key'), function (x) { return /^Alarms/.test(x.textContent); })[0], s = RD.PwrBoard.lastSnapshot(); return { red: b.classList.contains('pv-new'), t: b.textContent, n: s.alarms.filter(function (a) { return a.state !== 'clear'; }).length }; });
       ok('alarms', al.red && al.n > 0 && al.t === 'Alarms ' + al.n, 'the alarm key counts and turns red (' + al.t + ')'); await p.context().close();
+    },
+    names: async function () {
+      var bad = [], n = 0, all = 0, S = [[360, 640], [393, 760]];
+      for (var i = 0; i < S.length; i++) {
+        var p = await open(S[i][0], S[i][1], true); await key(p, 'Chart'); await p.W(500);
+        var r = await p.evaluate(async function () {   // every channel in turn, four at a time
+          var ids = RD.__dev.seriesNoise().map(function (s) { return s.id; }), cur = RD.__dev.chart().series, bad = [], n = 0;
+          for (var i = 0; i < ids.length; i += 4) {
+            cur.forEach(function (x) { RD.__dev.setSeries(x, false); }); cur = ids.slice(i, i + 4); cur.forEach(function (x) { RD.__dev.setSeries(x, true); }); RD.__dev.drawChart(); await new Promise(function (d) { setTimeout(d, 30); });
+            var pl = document.querySelector('.strip-chart .chart-plot').getBoundingClientRect(), ends = Math.max.apply(null, [0].concat([].map.call(document.querySelectorAll('.strip-chart .chart-line'), function (l) { return l.getBoundingClientRect().right; })));
+            [].forEach.call(document.querySelectorAll('.lane-value'), function (v) {
+              var m = v.querySelector('.lane-name'), t = m.firstChild, w = 0, rg = document.createRange(), q = v.getBoundingClientRect(), why = ''; n++;
+              t.nodeValue.split(/(\s+)/).forEach(function (x) { if (x.trim()) { rg.setStart(t, w); rg.setEnd(t, w + x.length); if (rg.getClientRects().length > 1) why = 'broken'; } w += x.length; });
+              if (m.scrollWidth > m.clientWidth + 1 || m.scrollHeight > m.clientHeight + 1 || q.right > innerWidth) why = 'clipped'; if (q.left < pl.left + pl.width * .74 - 1 || q.left < ends - 6) why = 'over the traces';
+              if (why) bad.push(m.textContent + ' ' + why);
+            });
+          } return { bad: bad, n: n, all: ids.length };
+        });
+        n += r.n; all += r.all; bad = bad.concat(r.bad.map(function (x) { return S[i][0] + ' ' + x; })); await p.context().close();
+      }
+      ok('names', n === all && n >= 190 && !bad.length, n + ' chart names (every channel, two sizes) in whole words beside the traces: ' + (bad.slice(0, 6).join(', ') || 'all'));
     },
     paused: async function () {
       var p = await open(393, 760, true);
@@ -235,7 +292,7 @@ function same() {   // the phone's figures against the board's own tiles and dri
       var all = c.bad.concat(L[0].bad, L[1].bad); ok('rewind', !run && c.press !== b.press && !all.length, 'figures and clock are the board\'s after Rewind while paused (' + b.press + ' to ' + c.press + ' psi), after a loaded save (' + L[0].press + ') and on a new plant (' + L[1].press + '): ' + (all.slice(0, 3).join('; ') || 'all')); await p.context().close();
     },
     states: async function () {
-      var SZ = brk ? [[360, 640]] : [[393, 760], [393, 660], [360, 640], [430, 830]], m = [], d = [], g = [], n = 0;
+      var SZ = brk ? [[360, 640]] : [[393, 760], [393, 660], [360, 640], [430, 830]], m = [], d = [], g = [], n = 0, edge = [], gaps = [];
       var ST = [['normal'], ['trip', { action: 'scram' }], ['leak', { action: 'inject_failure', failure_id: 'large_loca', severity: 0.1 }], ['stuck_relief', { action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }], ['cold']];
       for (var i = 0; i < SZ.length; i++) {
         var p = await open(SZ[i][0], SZ[i][1], true), z = SZ[i].join('x') + ' ';
@@ -245,8 +302,15 @@ function same() {   // the phone's figures against the board's own tiles and dri
           if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/state_' + ST[j][0] + '_' + SZ[i].join('x') + '.png' });
           var tag = function (x) { return z + ST[j][0] + ' ' + x; }; m = m.concat((await p.evaluate(measure)).map(tag)); d = d.concat((await p.evaluate(drawing)).map(tag)); g = g.concat((await p.evaluate(joined)).map(tag)); n++;
         }
-        await p.context().close();
+        var e = await p.evaluate(function () {   // the cards' margins; the widest figures in the six gauges
+          var C = [].map.call(document.querySelectorAll('.pv-card'), function (c) { return c.getBoundingClientRect(); }), l = Math.min.apply(null, C.map(function (r) { return r.left; })), r = innerWidth - Math.max.apply(null, C.map(function (r) { return r.right; })), W = ['100.0', '620', '200', '2235', '100', '100'], g = [];
+          [].forEach.call(document.querySelectorAll('.pv-g'), function (b, i) { [W[i], '—'].forEach(function (t) { var v = b.querySelector('b'), q = document.createRange(), k = v.firstChild.nodeValue; v.firstChild.nodeValue = t; q.selectNodeContents(b.querySelector('i')); var a = q.getBoundingClientRect(), x = v.getBoundingClientRect(), beside = x.top < a.bottom - 6, u = b.lastChild.getBoundingClientRect(), box = b.getBoundingClientRect();
+            if ((beside && x.left - a.right < 4) || box.right - u.right < 3 || b.scrollWidth > b.clientWidth) g.push(b.textContent + ' ' + (x.left - a.right).toFixed(1) + ' px, end ' + (box.right - u.right).toFixed(1)); v.firstChild.nodeValue = k; }); });
+          return { l: l, r: r, g: g };
+        });
+        if (Math.abs(e.l - e.r) > 1.5 || e.l < 6) edge.push(z + e.l.toFixed(1) + '/' + e.r.toFixed(1)); gaps = gaps.concat(e.g.map(function (x) { return z + x; })); await p.context().close();
       }
+      ok('margins', !edge.length, 'the cards stand as far from the left edge as from the right, 6 px or more: ' + (edge.join('; ') || 'all sizes')); ok('gap', !gaps.length, 'each gauge keeps 4 px between its name and its widest figure: ' + (gaps.join('; ') || 'all six'));
       ok('overlap', !m.length, 'no label on a label, clipped, small or off screen, ' + n + ' pictures: ' + (m.slice(0, 6).join('; ') || 'none')); ok('drawing', !d.length, 'no label on the drawing\'s text, scales, pipes or vessel wall: ' + (d.slice(0, 6).join('; ') || 'none'));
       ok('joined', !g.length, 'the three supply pipes reach the loop and their cards: ' + (g.slice(0, 4).join('; ') || 'all'));
     },
@@ -261,31 +325,30 @@ function same() {   // the phone's figures against the board's own tiles and dri
       ok('tags', !s0.t[0] && !s0.t[1] && s1.a && s1.t[0] && s2.v && s2.t[1] && !bad.length, 'the two labels show only while the accumulators inject (' + s1.t[0] + ') and the atmospheric dump is open (' + s2.t[1] + '), on nothing else: ' + (bad.join('; ') || 'clear')); await p.context().close();
     },
     guided: async function () {
-      var p = await open(393, 760, true), out = [], K = [['walkthrough', 'walkthroughs', '[data-wtstart="pwr_lower_power"]'], ['scenario', 'accidents', '[data-mscenario="three_mile_island"]'], ['lesson', 'lessons', '[data-mlesson]'], ['start'], ['opener']];
+      var p = await open(393, 760, true, 'pwr2&opener=1'), out = [], txt = [], K = [['walkthrough', 'walkthroughs', '[data-wtstart="pwr_lower_power"]'], ['scenario', 'accidents', '[data-mscenario="three_mile_island"]'], ['lesson', 'lessons', '[data-mlesson]'], ['start'], ['opener']];
       for (var i = 0; i < K.length; i++) {
         if (!(await on(p))) out.push('no phone layout before ' + K[i][0]);
         if (K[i][1]) {
-          await p.locator('.pv-top [aria-label=Menu]').tap(); await p.W(300); await p.locator('#mainMenuBtn').tap(); await p.W(500);
-          await p.locator('#missionOverlay [data-mmode="' + K[i][1] + '"]').first().tap(); await p.W(400); await p.locator('#missionOverlay ' + K[i][2]).first().tap(); await p.W(1300);
-          if (await p.locator('#missionOverlay [data-mconfirm-go]').count()) { await p.locator('#missionOverlay [data-mconfirm-go]').first().tap(); await p.W(1300); }
+          await menu(p, K[i][1], K[i][2]);
         } else if (K[i][0] === 'start') { await fresh(p, 'three_mile_island'); await p.W(1300); }
-        else { await p.evaluate(function () { var x = document.createElement('button'); x.setAttribute('data-opener-start', 'opener_pwr2_hfp'); document.getElementById('instrLog').appendChild(x); x.click(); x.remove(); }); await p.W(1500); }
-        var s = await p.evaluate(function () { var s = RD.__dev.service().assembleSnapshot(), i = s.instructor || {}, m = s.metadata.start_script; return { ph: RD.PhoneView.active() || !!document.querySelector('.app.pv'), run: !!(i.checklist || i.scenario_id || i.chat || m || (RD.LessonView && RD.LessonView.active())), up: RD.PwrBoard.isMounted(), see: (function () { var r = document.getElementById('instructorCard').getBoundingClientRect(); return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0); })() }; });
-        if (!s.run) out.push(K[i][0] + ' did not start'); if (s.ph || !s.up) out.push(K[i][0] + ' keeps the phone layout'); if (K[i][0] === 'walkthrough' && !(s.see > 200)) out.push('its text is off the screen'); if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/started_' + K[i][0] + '_393x760.png' });
+        else { await key(p, 'Instructor'); await p.W(400); await p.locator('[data-opener-start]').first().tap(); await p.W(500); if (await p.locator('[data-opener-confirm]').count()) await p.locator('[data-opener-confirm]').first().tap(); await p.W(1500); }
+        var s = await p.evaluate(function () { var s = RD.__dev.service().assembleSnapshot(), i = s.instructor || {}, m = s.metadata.start_script; return { ph: RD.PhoneView.active() || !!document.querySelector('.app.pv'), run: !!(i.checklist || i.scenario_id || i.chat || m || (RD.LessonView && RD.LessonView.active())), up: RD.PwrBoard.isMounted(), see: (function () { var r = document.getElementById('instructorCard').getBoundingClientRect(); return Math.min(r.bottom, innerHeight) - Math.max(r.top, 0); })(), log: document.getElementById('instrLog').scrollTop }; });
+        if (!s.run) out.push(K[i][0] + ' did not start'); if (s.ph || !s.up) out.push(K[i][0] + ' keeps the phone layout'); if (K[i][0] !== 'lesson' && !(s.see > 200)) txt.push(K[i][0] + ' shows ' + Math.round(s.see) + ' px'); if (/scenario|start/.test(K[i][0]) && s.log > 0) txt.push(K[i][0] + ' opens ' + Math.round(s.log) + ' px down its list'); if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/started_' + K[i][0] + '_393x760.png' });
         await p.evaluate(function () { var s = RD.__dev.service(); s.handleCommand({ action: 'stop_scenario' }); s.handleCommand({ action: 'stop_checklist' }); RD.__dev.switchEngine('pwr2', 'hot_full_power'); }); await p.W(1100); if (!(await on(p))) out.push('no phone layout after ' + K[i][0]);
       }
-      ok('guided', !out.length, 'a walkthrough, scenario, lesson, scripted start and opener each bring the older layout, and ending each brings this one back: ' + (out.join('; ') || 'all five')); await p.context().close();
+      ok('guided', !out.length, 'a walkthrough, scenario, lesson, scripted start and opener each bring the older layout, and ending each brings this one back: ' + (out.join('; ') || 'all five')); ok('text', !txt.length, 'the Instructor\'s text is on the screen, from its first line, when a walkthrough, scenario, scripted start or opener begins: ' + (txt.join('; ') || 'all four')); await p.context().close();
     },
     others: async function () {
       var p = await open(393, 760, true, 'pwr_simple'), n = await p.evaluate(function () { return new Promise(function (d) { var n = 0, o = new MutationObserver(function (l) { l.forEach(function (m) { n += m.addedNodes.length; }); }); o.observe(document.getElementById('viewArea'), { childList: true }); setTimeout(function () { o.disconnect(); d(n); }, 3000); }); });
       ok('simple', n === 0 && !(await p.evaluate(function () { return RD.PhoneView.active(); })), 'the Simplified PWR keeps its own board, not rebuilt in 3 s (' + n + ')'); await p.context().close();
       var off = [], W = [[1440, 900], [844, 390], [820, 1180]];   // a desktop, a phone on its side, an upright tablet
-      for (var i = 0; i < W.length; i++) { p = await open(W[i][0], W[i][1], i > 0); if (await p.evaluate(function () { return RD.PhoneView.active() || !!document.querySelector('.app.pv'); })) off.push(W[i].join('x')); await p.context().close(); }
+      for (var i = 0; i < W.length; i++) { p = await open(W[i][0], W[i][1], i > 0); if (await p.evaluate(function () { return RD.PhoneView.active() || !!document.querySelector('.app.pv'); })) off.push(W[i].join('x')); await p.evaluate(function () { document.querySelector('[data-item="imrpq29jo7t"] input').focus(); }); if (await p.locator('.pv-set').count()) off.push(W[i].join('x') + ' has a Set key'); await p.context().close(); }
       ok('desktop', !off.length, 'desktop, sideways phone and tablet keep their layout: ' + (off.join(' ') || 'all three'));
     }
   };
   var only = (/--part=(\w+)/.exec(arg) || [])[1] || (brk && BREAKS[brk][0]), L = Object.keys(PARTS).filter(function (k) { return !only || k === only; });
-  for (var q = 0; q < L.length; q++) { try { await PARTS[L[q]](); } catch (e) { ok('run', false, L[q] + ' ' + e.message.split('\n')[0]); } }
+  async function queue() { while (L.length) { var k = L.shift(); try { await PARTS[k](); } catch (e) { ok('run', false, k + ' ' + e.message.split('\n')[0]); } } }
+  await Promise.all([queue(), queue()]);   // two parts at a time, each in its own window: 3.5 minutes became 2
   ok('errors', !errs.length, 'page errors: ' + (errs[0] || 'none'));
   await browser.close(); srv.close(); console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
