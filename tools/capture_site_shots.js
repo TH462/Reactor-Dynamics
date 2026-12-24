@@ -238,7 +238,7 @@ function said(what, html, re) {
 
   if (want('natural')) {   // the phone layout, cropped as the home page's loop picture is
     const [min] = said('physics.html, FIG. 3', PHYS, /COOLANT LOOP (\d+) MINUTES AFTER THE PUMP STOPPED/);
-    const [flow] = said('physics.html, flow', PHYS, /flow has leveled out near (\d+) % of normal/), [hot, cold] = said('physics.html, legs', PHYS, /leaves the reactor at (\d+) °F[^<]*?returns at (\d+) °F/);
+    const [flow] = said('physics.html, flow', PHYS, /flow has leveled out near (\d+) % of normal/), [hot, cold] = said('physics.html, legs', PHYS, /leaves the reactor at about (\d+) °F[^<]*?returns at about (\d+) °F/);
     const p = await sim('&dev=1', true);
     await cmd(p, { action: 'scram' }); await cmd(p, { action: 'set_rcp', running: false }); const t0 = (await read(p)).min;
     await ride(p, t0 + min, '10×'); await speed(p, '1×'); await p.waitForTimeout(500);
