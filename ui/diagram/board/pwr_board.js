@@ -2159,6 +2159,7 @@
     unmount: unmount,
     render: render,
     isMounted: function () { return !!stage; },
+    releaseHeld: endMomentary,   // the phone rebuilds the board under a finger (ui/phone_view.js)
     // The shell pushes play/pause here — see setRunning's header for why render() cannot.
     setRunning: setRunning,
     // Programmatic momentary rod drive (keyboard ↑/↓) — delegates to the plant driver's
