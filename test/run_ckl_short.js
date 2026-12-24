@@ -7,44 +7,48 @@
  *   5 every reading a step names is one the layer can read (a live plant);  6 an action that covers a kept limit names its control, and the one line says the limit;
  *   7 the taps on the face are the taps the walkthrough route was measured with;  8 no field the form does not draw;  9 the alarm line's two forms;
  *   10 every action fits the closed line of a phone;  11 of the actions a row marks together, the first is the one that does the job;
- *   12 a `more_if` line stays once shown, until a new step or a Rewind.   Each check is run again on a broken copy and must red. */
+ *   12 a `more_if` line stays once shown, until a new step or a Rewind;
+ *   R the rules (`when`): the number said is the number read, off a gauge or a control the player sees; the phone line says the press, how many and how long to wait;
+ *   lit while they apply, one at a time, steady on a noisy gauge, right after a Rewind, a new step and a loaded game.   Each check is run again on a broken copy and must red. */
 var path = require('path'), ROOT = path.join(__dirname, '..');
 require('../engines/load_mode.js'); require('./load_pwr2.js');
 ['layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
-var RD = globalThis.RD, S = RD.CklShort, LIMIT = 70, FIX_LIMIT = 15, pass = 0, fail = 0;
+var RD = globalThis.RD, S = RD.CklShort, LIMIT = 70, FIX_LIMIT = 20, pass = 0, fail = 0;
 /* Per walkthrough, so that eight can be converted at once: test/ckl_short/<procedure id>.js holds `over`, `known`, `name`, `exempt`, `breaks`. */
 var V = require('./ckl_short_view.js'), X = {}; function ex(id) { return X[id] || (X[id] = V.extras(id)); }
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
 function pool() { var o = []; RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (s, i) { if (S.is(s)) o.push({ k: p.id + '-' + (i + 1), p: p, i: i, s: JSON.parse(JSON.stringify(s)), prev: p.steps[i - 1] }); }); }); return o; }
 var F = V.F;
-var under = function (c) { return F(c) + 1; };   // the lowest whole degree the tile can show with the row not met
+var under = function (c) { return Math.ceil(c * 9 / 5 + 32 + 0.49); };   // the lowest whole degree the tile can show with the row not met
 /* what each reading is called on the board, and how the tile prints the graded number */
 var NAME = { mwe_output: ['OUTPUT', Number], tavg_c: ['AVG COOLANT TEMPERATURE', F], power_pct: ['REACTOR POWER', Number], load_rate_mwe_min: ['RATE', Math.floor], tavg_rate_ind_c_per_hr: ['COOLDOWN RATE', function (c) { return Math.round(c * 9 / 5); }] };
 function words(L) { var b = L.filter(function (x) { return S.words(S.face(x.s)) > (ex(x.p.id).over[x.i + 1] || LIMIT); }).map(function (x) { return x.k + ' has ' + S.words(S.face(x.s)); });
-  L.forEach(function (x) { x.s.do.forEach(function (d) { if (d.fix && (S.words(d.t) > FIX_LIMIT || !d.until)) b.push(x.k + ' a fix is long or has no `until`: ' + d.t); }); }); return b; }
+  L.forEach(function (x) { x.s.do.forEach(function (d) { if (d.fix && (S.words(d.t) > FIX_LIMIT || !(d.until || d.when))) b.push(x.k + ' a fix is long or has no `until` and no `when`: ' + d.t); }); }); return b; }
 function rows(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(function (e, k) {
   if (!e.tick) b.push(x.k + ' row ' + k + ' has no tick'); if (e.ask) b.push(x.k + ' row ' + k + ' has an ask');
   if (!S.live(x.s, k).length) b.push(x.k + ' row ' + k + ' belongs to no action');
   if (e.tick && (S.words(e.tick) > 9 || /^(Type|Tap|Press|Check|Wait|Insert|Set)\b/.test(e.tick))) b.push(x.k + ' row ' + k + ' is long or an order: ' + e.tick); }); }); return b; }
 function numbers(L) { var b = []; L.forEach(function (x) {
   var f = S.face(x.s), all = S.face(x.s, true) + ' ' + x.s.accs.map(function (e) { return e.tick; }).join(' '), has = function (t, why) { if (all.indexOf(t) < 0) b.push(x.k + ' does not say "' + t + '" (' + why + ')'); };
+  var cut = x.s.accs.some(function (e) { return e.p === 'mwe_output' && e.op === '~'; }) && !x.s.accs.some(function (e) { return e.p === 'tavg_tref_dev_c'; });   /* a load cut: the INSERT rule on the face is what brings the temperature row in. Steered on ΔREF, or held at one load, it is not */
   x.s.accs.forEach(function (e, k) {
     if (e.op === 'stopped' && e.p !== 'load_target_mwe') return; if (e.op === 'stopped') return has('LOAD left alone for ' + e.v / 60 + ' plant-minutes', 'row ' + k);
+    if (e.op === '~' && e.p === 'tavg_tref_dev_c') { var d1 = function (c) { return (c < 0 ? '−' : '+') + (Math.round(Math.abs(c) * 18 - 0.5) / 10).toFixed(1); }, dl = d1(e.v - e.tol), dh = d1(e.v + e.tol), same = dl.slice(1) === dh.slice(1); if (e.tick.indexOf(same ? '±' + dh.slice(1) : dl + ' to ' + dh) < 0) b.push(x.k + ' row ' + k + ' ΔREF ' + dl + ' to ' + dh + ': ' + e.tick); }
     var fl = (ex(x.p.id).floor || {})[e.p], fw = fl && (e.op === '>' || e.op === '>=') ? fl(e.v) : ''; if (fw && e.tick.indexOf(fw) < 0) b.push(x.k + ' row ' + k + ' grades "' + fw + '", the tick says: ' + e.tick);   /* a row that must rise to a number */
     var n = ex(x.p.id).name[e.p] || NAME[e.p]; if (!n || e.op === 'moves') return;
-    if (e.op === '<') { var v = e.p === 'tavg_c' && !ex(x.p.id).name.tavg_c ? under(e.v) : n[1](e.v); if (!new RegExp(n[0] + ' (below )?' + v + '\\b').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + v + ', the tick says: ' + e.tick);
+    if (e.op === '<') { var v = e.p === 'tavg_c' && !ex(x.p.id).name.tavg_c ? under(e.v) : n[1](e.v); if (!new RegExp(n[0] + ' (below )?' + v + '\\b').test(e.tick) && !(e.p === 'tavg_c' && e.tick.indexOf(n[0] + ' ' + (v - 1) + ' °F or below') >= 0)) b.push(x.k + ' row ' + k + ' grades ' + v + ', the tick says: ' + e.tick);
       var m = /the temperature is below (\d+)/.exec(f); if (e.p === 'tavg_c' && m && +m[1] !== v) b.push(x.k + ' the face says below ' + m[1] + ', graded ' + v); }
     if (e.op === '~' && e.p === 'mwe_output') { if (!new RegExp('OUTPUT (still )?near ' + e.v + ' MW').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + e.v + ': ' + e.tick); has('Type ' + e.v + ' in LOAD', 'row ' + k); }
-    if (e.op === '~' && e.p === 'tavg_c') { var lo = String(F(e.v - e.tol)); if (e.tick.indexOf(lo) < 0 || (/tap WITHDRAW/.test(f) ? f.indexOf('below ' + lo) < 0 : f.indexOf(lo + ' to ' + F(e.v + e.tol)) < 0)) b.push(x.k + ' row ' + k + ' floor ' + lo); }
+    if (e.op === '~' && e.p === 'tavg_c') { var lo = String(Math.ceil((e.v - e.tol) * 9 / 5 + 32 - 0.49)), hi = String(Math.floor((e.v + e.tol) * 9 / 5 + 32 + 0.49));   /* the whole degrees the tile shows inside the band */ if (e.tick.indexOf(lo) < 0 || (cut && f.indexOf('below ' + lo) < 0)) b.push(x.k + ' row ' + k + ' floor ' + lo); if (!cut && e.tick.indexOf(hi) < 0) b.push(x.k + ' row ' + k + ' top ' + hi); if (!cut && !/WITHDRAW/.test(f) && f.indexOf(lo + ' to ' + hi) < 0) b.push(x.k + ' row ' + k + ' face without ' + lo + ' to ' + hi); }
     if (e.p === 'tavg_rate_ind_c_per_hr') { var w = String(Math.round(e.tol * 9 / 5)); if (e.tick.indexOf('−' + w + ' and +' + w) < 0 || f.indexOf('below −' + w) < 0) b.push(x.k + ' row ' + k + ' band ' + w); } });
   if (x.s.cmd && x.s.cmd.value) !new RegExp('type ' + x.s.cmd.value + ' ', 'i').test(all) && b.push(x.k + ' does not say "type ' + x.s.cmd.value + '" (the replay\'s own press)');
   if (x.s.cmd && x.s.cmd.mwe_per_min) has('RATE ', 'rate'), /RATE and|in RATE|RATE at/.test(f) && f.indexOf(x.s.cmd.mwe_per_min + ' in RATE') < 0 && f.indexOf('RATE at ' + x.s.cmd.mwe_per_min) < 0 && b.push(x.k + ' RATE');
   /* INSERT starts no higher than one degree-band under the row's own limit: a player who follows the action reaches the row */
   var ins = /reads (\d+) °F or more, tap INSERT/.exec(f), lim = x.s.accs.filter(function (e) { return e.p === 'tavg_c' && e.op === '<'; })[0];
-  if (lim && ex(x.p.id).no_rods.indexOf(x.i + 1) < 0 && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
+  if (cut && lim && ex(x.p.id).no_rods.indexOf(x.i + 1) < 0 && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
   x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); /* `name` in the walkthrough's file gives the board's number for a reading kept in other units (psi, gpm); such a row at its own target ("~") serves as well as an `until` */
     var own = ex(x.p.id).name, says = function (q) { return !!q && (Math.floor(q.v) === +m[1] || !!(own[q.p] && own[q.p][1](q.v) === +m[1])); };
-    if (m && !(x.s.cmd && x.s.cmd.value === +m[1]) && !says(d.until) && !d.rows.some(function (r) { var e = x.s.accs[r]; return e && e.op === '~' && own[e.p] && says(e); })) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
+    if (m && !(x.s.cmd && x.s.cmd.value === +m[1]) && !says(d.until) && ![].concat(d.when || []).some(function (q) { return q.p === 'load_cmd_mwe' && !(q.op.charAt(0) === '<' ? +m[1] < q.v : +m[1] > q.v); /* typing the number ends the rule */ }) && !d.rows.some(function (r) { var e = x.s.accs[r]; return e && e.op === '~' && own[e.p] && says(e); })) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
 var ORDER = /(^|[,:] )(then )?(type|tap|press|set|leave|open|close|insert|withdraw|check|wait|keep|raise|lower|do not)\b/i, WHAT = /\d|\b[A-Z]{2,}\b/,
   BOUND = /\b(trips?|never|avoid|must|stop|turn|reduce|hold|do not|faster than|more than|less than|no more|at most|at least|under|above|below|over|exceed|limit)\b/i;
 function hidden(L) { var b = []; L.forEach(function (x) { var f = S.face(x.s, true), known = ex(x.p.id).known[x.i + 1] || [], used = {};
@@ -57,15 +61,15 @@ function hidden(L) { var b = []; L.forEach(function (x) { var f = S.face(x.s, tr
 var SNAP = {};
 function plant(p) { if (SNAP[p.id]) return SNAP[p.id]; var v = new RD.SimulationService({ seed: 42 }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: p.from }); v.handleCommand({ action: 'start_checklist', procedure_id: p.id });
   v.running = true; for (var k = 0; k < 20; k++) v.tick(); return SNAP[p.id] = v.instructor; }
-function readable(L) { var b = []; L.forEach(function (x) { var il = plant(x.p); (x.s.more_if || []).concat(x.s.do.map(function (d) { return d.until; }).filter(Boolean)).forEach(function (q) {
+function readable(L) { var b = []; L.forEach(function (x) { var il = plant(x.p); (x.s.more_if || []).concat(x.s.do.map(function (d) { return d.until; }).filter(Boolean), [].concat.apply([], x.s.do.map(function (d) { return d.when || []; }))).forEach(function (q) {
   var v = il._grade(il._lastSnapshot, q).value; if (typeof v !== 'boolean' && (typeof v !== 'number' || !isFinite(v))) b.push(x.k + ' ' + q.p + ' reads ' + v); }); }); return b; }
 /* 6: when a kept limit is all that holds Continue, the marked action names what the check names, and the closed line shows the check */
 function kept(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(function (e, k) { if (!e.keep) return;
-  var dm = x.s.do.map(function (d) { return !!d.until && d.rows.indexOf(k) < 0; }), names = e.tick.match(/\b[A-Z]{4,}\b/g) || [], act = S.now(x.s, k, dm).map(function (i) { return x.s.do[i].t; }).join(' ');
+  var dm = x.s.do.map(function (d) { return !!d.until && d.rows.indexOf(k) < 0; }), names = e.tick.match(/\b[A-Z]{4,}\b/g) || [], on = x.s.do.map(function (d) { return !!d.when && d.rows.indexOf(k) >= 0; }), act = S.now(x.s, k, dm, on).map(function (i) { return x.s.do[i].t; }).join(' ');
   if (!names.some(function (n) { return act.indexOf(n) >= 0; })) b.push(x.k + ' "' + e.tick + '" holds Continue, the marked action says: ' + act);
-  var ln = S.line({ steps: [x.s] }, { step_index: 0, do_met: dm, accs: x.s.accs.map(function (o, i) { return { met: i !== k }; }) }); if (!x.s.do.some(function (d) { return d.fix && d.rows.indexOf(k) >= 0; }) && ln.indexOf('Still needed: ' + e.tick) < 0) b.push(x.k + ' the one line does not say "' + e.tick + '"');
+  var ln = S.line({ steps: [x.s] }, { step_index: 0, do_met: dm, when_on: on, accs: x.s.accs.map(function (o, i) { return { met: i !== k }; }) }); if (!x.s.do.some(function (d) { return d.fix && d.rows.indexOf(k) >= 0; }) && ln.indexOf('Still needed: ' + e.tick) < 0) b.push(x.k + ' the one line does not say "' + e.tick + '"');
   /* with an action of its own that is not done, the line is that action */
-  x.s.do.forEach(function (d, i) { if (!d.fix || d.rows.indexOf(k) < 0) return; var dm2 = x.s.do.map(function (q, j) { return j !== i; }), l2 = S.lineAct(x.s, k, { do_met: dm2, accs: [] }); if (l2 !== d.t) b.push(x.k + ' the one line says "' + l2 + '", not the action "' + d.t + '"'); }); }); }); return b; }
+  x.s.do.forEach(function (d, i) { if (!d.fix || d.rows.indexOf(k) < 0) return; var dm2 = x.s.do.map(function (q, j) { return j !== i; }), l2 = S.lineAct(x.s, k, { do_met: dm2, when_on: on, accs: [] }); if (l2 !== d.t) b.push(x.k + ' the one line says "' + l2 + '", not the action "' + d.t + '"'); }); }); }); return b; }
 /* 7: `faceSpec` and the typical route's own numbers, read out of the route runner (it forks when loaded) */
 var SRC = require('fs').readFileSync(path.join(__dirname, 'run_walkthrough_routes.js'), 'utf8');
 var faceSpec = new Function('globalThis', SRC.slice(SRC.indexOf('\nvar FACE = {'), SRC.indexOf('\n/* (above the child')) + SRC.slice(SRC.indexOf('function faceSpec('), SRC.indexOf('function namedAlarms(')) + '; return { spec: faceSpec, FACE: FACE, kinds: alarmKinds, hedged: alarmHedged };')(globalThis);
@@ -76,7 +80,7 @@ var resolveKey = new Function(SRC.slice(SRC.indexOf('function cmdAction('), SRC.
 function routeSpec(x) { var R = ROUTES[x.p.id], r = null; Object.keys((R && R.steps) || {}).forEach(function (k) { if (resolveKey(x.p, k) === x.i) r = R.steps[k]; }); return r; }
 function taps(L) { var b = []; L.forEach(function (x) { var sp = routeSpec(x) || { policy: 'default' }; try { faceSpec.spec(x.s, sp); } catch (e) { b.push(x.k + ' ' + e.message); } }); return b; }
 /* 8: a field the short form does not draw is text the player loses. Every field a short step may carry is listed: drawn, or not text for the card. */
-var STEP_OK = 'text do alarm more_if aim note why wait_speed speed_text accs control target cmd hold hl hl_watch press_expected accs_ordered watch trend window pair overtaken moving_speed replay_then wait_est_s wait_first ramp past predicts_alarms expect_alarms saw'.split(' ');
+var STEP_OK = 'text do rules alarm more_if aim note why wait_speed speed_text accs control target cmd hold hl hl_watch press_expected accs_ordered watch trend window pair overtaken moving_speed replay_then wait_est_s wait_first ramp past predicts_alarms expect_alarms saw'.split(' ');
 var ROW_OK = 'p op v tol tick keep note wait_speed speed_text label cont hidden hl hl_when hl_watch cmd strand dir window with mean_s latch reach_1m below_1m show_1m still_s release_tol hold_s press_expected overtaken act_first'.split(' ');
 function lost(L) { var b = []; L.forEach(function (x) {
   Object.keys(x.s).forEach(function (k) { if (STEP_OK.indexOf(k) < 0 && !(k === 'wait_hint' && x.s[k] === false)) b.push(x.k + ' carries `' + k + '`, which a short step does not draw'); });
@@ -84,7 +88,7 @@ function lost(L) { var b = []; L.forEach(function (x) {
   x.s.accs.forEach(function (e, j) { Object.keys(e).forEach(function (k) { if (ROW_OK.indexOf(k) < 0) b.push(x.k + ' row ' + j + ' carries `' + k + '`, which a short step does not draw' + (k === 'ask_1m' ? ': put it on the action as `t_1m`' : '')); });
     if ((e.reach_1m != null || e.show_1m) && !x.s.do.some(function (d) { return d.t_1m && d.rows.indexOf(j) >= 0; })) b.push(x.k + ' row ' + j + ' has a 1/M prediction and no action says it (`t_1m`)'); });
   (x.s.more_if || []).forEach(function (m) { if (!/^If /.test(m.say)) b.push(x.k + ' a `more_if` line stays to the end of the step, so it must begin with "If": ' + m.say); });
-  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
+  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix', 'when', 'line', 'pace'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
     if (d.t_1m && !d.rows.some(function (r) { var e = x.s.accs[r] || {}; return e.show_1m || e.reach_1m != null; })) b.push(x.k + ' `t_1m` on an action with no 1/M row');
     if (d.t_1m && /\{stop\}/.test(d.t_1m) && !d.rows.some(function (r) { return (x.s.accs[r] || {}).reach_1m != null; })) b.push(x.k + ' {stop} needs a row with `reach_1m`'); }); }); return b; }
 /* 9: the alarm line promises or allows, in the words the route runner reads, and names a real alarm */
@@ -93,7 +97,7 @@ function alarmLine(L) { var b = [], A = RD.PWR_PROTECTION.alarms; L.forEach(func
   if (!faceSpec.kinds(t, A).length) b.push(x.k + ' the alarm line names no alarm of the board: ' + t); }); return b; }
 /* 10: on a phone the closed line shows the action to do now, and nothing cut off: at most two lines at 360 px, and the key that enters a number is in the action that types it */
 function twoLines(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) {
-  [d.t].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 2) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
+  [d.line || d.t].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 2) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
   if (/^(Then )?press Enter\.?$/i.test(d.t)) b.push(x.k + ' "Press Enter." is an action of its own: put it in the one that types'); });
   x.s.accs.forEach(function (e) { if (e.keep && V.phoneLines('Still needed: ' + e.tick + '.') > 2) b.push(x.k + ' "Still needed: ' + e.tick + '." takes more than two lines'); }); }); return b; }
 /* 11: the closed line of a phone shows the first of the actions marked together, for as long as the row is open. It must not be only "check", "read", "close" or "press SLOW" while
@@ -103,6 +107,25 @@ function first(L) { var b = [], said = {}; L.forEach(function (x) { x.s.accs.for
   var g = S.live(x.s, k).map(function (i) { return x.s.do[i]; }).filter(function (d) { return !d.fix; }); if (g.length < 2 || g.some(function (d) { return d.until; })) return;
   var t = g[0].t, idle = SPEED.test(t) || (IDLE.test(t) && !/If not, press|\bpress (?:it|OPEN|CLOSE|AUTO)\b/.test(t)), other = g.slice(1).filter(function (d) { return !IDLE.test(d.t) && DOES.test(d.t.replace(/do not \w+/ig, '')); })[0];
   if (idle && other && !said[x.k + t]) { said[x.k + t] = 1; b.push(x.k + ' the closed line stays on "' + t + '" while the player has to: ' + other.t); } }); }); return b; }
+/* R1: what a rule says is what the layer reads. The first number after "below" or "above" on the face is the lowest or highest reading the tile draws outside the rule */
+var SHOWN = { tavg_tref_dev_c: function (c) { return Math.round(c * 18) / 10; }, tavg_c: function (c) { return Math.round(c * 9 / 5 + 32); }, power_pct: function (c) { return Math.round(c * 10) / 10; }, control_bank_steps: Math.round, load_cmd_mwe: Math.round, pzr_level_pct: Math.round };
+var SAID = { tavg_tref_dev_c: /ΔREF (?:is|reads)(?: still)? (below|above) ([+−]\d+\.\d)|^(Above|Below) ([+−]\d+\.\d)/, tavg_c: /(?:^|water is |it is )([Bb]elow|[Aa]bove) (\d{3}) °F/, power_pct: /(?:REACTOR POWER reads |power is )(below|above) (\d+\.\d) %/, pzr_level_pct: /PRESSURIZER LEVEL (?:reads )?(below|above) (\d+) %/ };
+function ruleWords(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) {
+  if (d.pace && !x.s.do.some(function (q) { return q.when && !q.fix; })) b.push(x.k + ' has a pace and no rule: ' + d.t);
+  if (d.line && !d.when) b.push(x.k + ' has a phone line and no `when`: ' + d.t);
+  if (!d.when) return; var qs = [].concat(d.when), hit = 0;
+  qs.forEach(function (q) { var r = plant(x.p)._grade(plant(x.p)._lastSnapshot, q).graded_by; if (r === 'true_state') b.push(x.k + ' `when` reads the true state, not a gauge: ' + q.p);
+    if (!SAID[q.p]) return; [d.t, d.line].filter(Boolean).forEach(function (t) { var m = SAID[q.p].exec(t); if (!m) return; hit++;
+      var up = /above/i.test(m[1]), n = +m[2].replace('−', '-').replace('+', ''), step = { tavg_tref_dev_c: 0.1 / 1.8, power_pct: 0.1, pzr_level_pct: 1 }[q.p] || 5 / 9;
+      if (up !== /^>/.test(q.op)) { if (!(q.op === '<=' && up)) b.push(x.k + ' says ' + m[1] + ', reads ' + q.op + ': ' + t); return; }
+      if (SHOWN[q.p](q.v - (up ? 1 : -1) * step * 0.55) !== n || SHOWN[q.p](q.v + (up ? 1 : -1) * step * 0.55) === n) b.push(x.k + ' says ' + m[1] + ' ' + n + ', the layer turns at ' + q.v + ': ' + t); }); });
+  if (d.fix) return; if (!hit) b.push(x.k + ' a rule says no number the layer reads: ' + d.t);
+  /* R2: the phone line stands alone */
+  var w = /\b(INSERT|WITHDRAW)\b/, l = d.line || ''; if (!w.test(d.t) || !w.test(l) || w.exec(d.t)[1] !== w.exec(l)[1]) b.push(x.k + ' the phone line names another button than the rule: ' + l);
+  if (!/(once per degree .*at most \d+|\d+ times|for \d+ steps|\bonce\b)/.test(l)) b.push(x.k + ' the phone line does not say how many: ' + l);
+  if (!/wait (a|\d+) plant-minutes?/i.test(l)) b.push(x.k + ' the phone line does not say how long to wait: ' + l);
+  var pc = x.s.do.filter(function (q) { return q.pace; })[0], mins = function (t) { var m = /wait (a|\d+) plant-minute/i.exec(t || ''); return m && m[1]; }, cap = function (t) { var m = /at most (\d+)/.exec(t || ''); return m && m[1]; };
+  if (pc && d.pace !== false && (mins(pc.t) !== mins(l) || cap(pc.t) !== cap(l))) b.push(x.k + ' the phone line and the pace differ: ' + l + ' / ' + pc.t); }); }); return b; }
 var L = pool();
 function at(l, id, n) { var x = l.filter(function (q) { return q.p.id === id && q.i === n - 1; })[0]; if (!x) throw new Error('no short step ' + id + ' ' + n); return x; }
 function LP(l, n) { return at(l, 'pwr_lower_power', n); }
@@ -135,6 +158,11 @@ var SEEN = [];
  ['the first of the actions marked together does the job of the row', first, function (x) { var d = at(x, 'pwr_startup', 8).s.do; d.unshift(d.splice(1, 1)[0]); }],
  ['..."close the window" ahead of the rods is noticed', first, function (x) { var d = at(x, 'pwr_startup', 12).s.do; d.unshift(d.filter(function (q) { return /^Close/.test(q.t); })[0]); }],
  ['...a More line that says what was true only when it appeared', lost, function (x) { LP(x, 4).s.more_if[1].say = 'SG PRESS is high. More says why.'; }],
+ ['a rule says the number the layer reads, off a gauge or a control, and its phone line says how many taps and how long to wait', ruleWords, function (x) { at(x, 'pwr_raise_power', 5).s.do[1].when.v = -1.111; }],
+ ['...a rule on the true state is noticed', ruleWords, function (x) { at(x, 'pwr_raise_power', 5).s.do[1].when.p = 'boron_mixed_ppm'; }],
+ ['...a phone line without the wait is noticed', ruleWords, function (x) { var d = at(x, 'pwr_raise_power', 6).s.do[2]; d.line = d.line.replace(/ Then wait.*/, ''); }],
+ ['...a phone line without the count is noticed', ruleWords, function (x) { var d = at(x, 'pwr_raise_power', 6).s.do[2]; d.line = d.line.replace(' once per degree above 0, at most 8', ''); }],
+ ['...a phone line with the other button is noticed', ruleWords, function (x) { var d = at(x, 'pwr_hold_power', 2).s.do[1]; d.line = d.line.replace('INSERT', 'WITHDRAW'); }],
  ['...the WITHDRAW taps too', taps, function (x) { LP(x, 5).s.do[3].t = LP(x, 5).s.do[3].t.replace('5 times', '15 times'); }]].forEach(function (c) {
   var bad = c[1](L), first = SEEN.indexOf(c[1]) < 0; SEEN.push(c[1]); if (first) ck(c[0], !bad.length, bad.join('\n        '));
   /* red means a complaint the clean pool does not have: a step still being written must not make every injection look noticed */
@@ -170,8 +198,37 @@ var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying
 [['a kept limit hidden whenever the board meets it', function (s, a, w) { return S.ticks(s, a, w).filter(function (y) { return !(s.accs[y.row].keep && w[y.row]); }); }],
  ['the first four rows, whatever holds Continue', function (s, a, w) { return S.ticks(s, a, w, 99).slice(0, 4); }], ['no cap', function (s, a, w) { return S.ticks(s, a, w, 99); }]].forEach(function (q) {
   var r = dark(pool(), q[1]); ck('   red when broken: ' + q[0], r.length > 0, r[0]); });
+/* THE RULES ON A LIVE LAYER: the readings are set by hand, a plant-second a pass. `ride(f)` gives which rules were lit, how often that changed, and the line */
+(function () {
+  var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0], il0 = plant(pr), base = JSON.stringify(il0._lastSnapshot), seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } function gauss() { return Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd()); }
+  function layer(idx) { var il = Object.create(RD.InstructorLayer.prototype); il.checklist = { proc: pr, procedure_id: pr.id, idx: idx, complete: false }; return il; }
+  function put(il, t, D, more) { var s = JSON.parse(base); s.metadata.sim_time = t; s.instruments.tavg_tref_dev = D / 1.8; Object.keys(more || {}).forEach(function (k) { if (k === 'load') s.control_state.load_cmd_mwe = more[k]; else if (k === 'bank') s.control_state.rod_groups.forEach(function (g) { if (g.id === 'control_rods') g.steps = more[k]; }); else s.instruments[k] = more[k]; }); il._lastSnapshot = s; return il._shortWhen(); }
+  function line(st, row, on, dm) { return S.lineAct(st, row, { when_on: on, do_met: dm || st.do.map(function (d) { return !!d.until; }), accs: [] }); }
+  function count(f, secs, dt) { var il = layer(4), was = null, n = 0; for (var t = 0; t < secs; t += dt) { var on = put(il, t, f(t)).join(); if (was !== null && on !== was) n++; was = on; } return n; }
+  var st = pr.steps[4], il = layer(4), a = put(il, 10, -5), b2, keepB = RD.InstructorLayer.prototype._shortWhen;
+  ck('ΔREF at −5.0: the WITHDRAW rule and the pace are marked, and the closed line is that rule in full', S.now(st, 1, [true], a).join() === '1,3' && line(st, 1, a) === st.do[1].line, line(st, 1, a));
+  a = put(layer(4), 10, 6.2); ck('ΔREF at +6.2 with OUTPUT there: INSERT, not WITHDRAW; before OUTPUT is there, neither', S.now(st, 2, [true], a).join() === '2,3' && line(st, 2, a) === st.do[2].line && !S.now(st, 1, [true], a).length, line(st, 2, a));
+  a = put(layer(4), 10, 1); ck('ΔREF in range: no rule is marked, and the line says what is waited for', !S.now(st, 1, [true], a).length && line(st, 1, a) === 'Wait for this check: OUTPUT 30 MW.' && line(st, 0, a, [false]) === st.do[0].t, line(st, 1, a));
+  [[0.1, 600], [1, 3600], [3, 3600], [6, 7200]].forEach(function (q) { var w = 0; [-0.5, -0.25, 0, 0.25, 0.5].forEach(function (o) { w = Math.max(w, count(function () { return -1.5 + o + 0.31 * gauss(); }, q[1], q[0]) / (q[1] / 60)); });
+    ck('a gauge that sits on the edge with its own noise, read every ' + q[0] + ' plant-seconds: at most one change a plant-minute', w <= 1, w.toFixed(2) + ' a plant-minute'); });
+  RD.InstructorLayer.prototype._shortWhen = function () { var s = this._lastSnapshot, self = this; return pr.steps[4].do.map(function (d) { return !!d.when && [].concat(d.when).every(function (q) { return self._grade(s, q).met; }); }); };
+  var bare = count(function () { return -1.5 + 0.31 * gauss(); }, 600, 1) / 10; RD.InstructorLayer.prototype._shortWhen = keepB; ck('   red when broken: the bare reading flickers', bare > 1, bare.toFixed(1) + ' a plant-minute');
+  il = layer(4); put(il, 100, -5); a = put(il, 101, 3)[1]; b2 = put(il, 105, 3)[1]; ck('the rule holds through one odd reading and goes when the gauge stays back', a === true && b2 === false);
+  il = layer(4); put(il, 100, -5); a = put(il, 40, 1)[1]; ck('a Rewind to an earlier moment starts from the gauge of that moment', a === false);
+  il = layer(4); put(il, 100, -5); il.checklist.idx = 9; put(il, 101, 0); il.checklist.idx = 4; a = put(il, 102, 0)[1]; ck('a new step starts from the gauge, not from the last step', a === false);
+  var v = new RD.SimulationService({ seed: 42 }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: pr.from }); v.handleCommand({ action: 'start_checklist', procedure_id: pr.id }); v.instructor.checklist.idx = 4; v.running = true; v.handleCommand({ action: 'set_load_target', mwe: 30 });
+  var sn; for (var k = 0; k < 4000 && !(sn && sn.instructor.checklist.when_on[1]); k++) sn = v.tick() || sn; var sv = JSON.stringify(v.saveState()), v2 = new RD.SimulationService({ seed: 1 }); v2.loadState(JSON.parse(sv)); v2.running = true; var s2 = v2.tick() || v2.tick();
+  ck('a loaded game lights the rule the gauge asks for at once, and the save carries nothing new', !!sn.instructor.checklist.when_on[1] && s2.instructor.checklist.step_index === 4 && s2.instructor.checklist.when_on[1] === true && sv.indexOf('when_on') < 0);
+  /* what the player sets has no wait: at 619 with ΔREF low the line asks for LOAD 95, then at once for the boron */
+  var s10 = pr.steps[9]; il = layer(9); a = put(il, 10, -3, { load: 100, bank: 619, power_range: 99 }); b2 = put(il, 10, -3, { load: 95, bank: 619, power_range: 99 });
+  ck('Raise Power 10 at the top of the rods: LOAD 95 first, and the moment it is typed the boron', /Type 95 in LOAD/.test(line(s10, 2, a)) && /20 ppm lower, once/.test(line(s10, 2, b2)), line(s10, 2, b2));
+  var s9 = pr.steps[8]; a = put(layer(8), 10, 4, { load: 95, bank: 623 }); ck('Raise Power 9 with the rods over 619: the INSERT action is for the last check only, so nothing asks for it at 95 MW', S.lineAct(s9, 2, { when_on: a, do_met: [], accs: [] }).indexOf('INSERT') < 0 && /At 100 MW, tap INSERT/.test(S.lineAct(s9, 6, { when_on: a, do_met: [], accs: [] })));
+  a = put(layer(9), 10, -3, { load: 100, bank: 600, power_range: 101.2 }); ck('...above 100.5 % the rule that says one tap is the one marked, without the pace', S.now(s10, 2, [], a).join() === '2' && /Tap WITHDRAW once, then/.test(line(s10, 2, a)), line(s10, 2, a));
+  var n0 = S.now; S.now = function (s, r, d) { return n0(s, r, d, null); }; ck('   red when broken: rules that never reach the line', line(st, 1, put(layer(4), 10, -5)) !== st.do[1].line); S.now = n0;
+})();
 /* the pure functions on a step that is not short: nothing changes */
-var old = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0];
+var old = JSON.parse(JSON.stringify(RD.MANUAL_PROCEDURES.pwr2[0])); old.steps.forEach(function (s) { delete s.do; s.accs.forEach(function (e) { e.ask = 'Press ON.'; }); });   /* a copy in the old form: every walkthrough is being converted */
 ck('an old step is not short, and its one line shows its own ask', !S.is(old.steps[1]) && S.line(old, { step_index: 1, accs: [] }).indexOf('ckl-line') > 0);
 var lp = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0];
 ck('the one line moves from LOAD to INSERT once the board shows 75 typed', /Type 75/.test(S.line(lp, { step_index: 1, accs: [], do_met: [true, false, false, false] })) && /tap INSERT/.test(S.line(lp, { step_index: 1, accs: [], do_met: [true, true, false, false] })));

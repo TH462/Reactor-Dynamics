@@ -41,6 +41,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   head the list as "Warm-Up", and the first is a new player's NEXT; a player who has finished any part of the cycle keeps NEXT there. Each
   finished warm-up offers the next one at its own starting condition (`next_fresh`). Both are still preview only (`site/flags.js`).
 - **Tests:** the Instructor rule parts are sixteen, the board driver has a part D, GitHub's work is nineteen groups. No check lost.
+- **Raise Power and Hold Power: what to do only if a gauge is off stands apart from the numbered actions.** "If ΔREF is below −1.5, tap WITHDRAW" is
+  no longer number 2 of a list. Such rules stand under the list, and the one that applies lights up. On a phone the closed line then says the button,
+  the number of taps and the wait; before, it never showed the INSERT rule. A noisy gauge does not make it flicker (at most 5 changes in a
+  plant-minute, 69 if the gauge is read bare), and no line moves. The text of both walkthroughs is new: ΔREF and xenon are explained in a goal line, and the order to tap
+  INSERT at 619 (Raise Power 9) shows only at 100 MW, so a player who obeys it at 95 MW no longer gets stuck. Grading is unchanged.
+  (`when`, `line`, `pace`, `rules` in `RD.CklShort`; `run_ckl_phone_line` plays both walkthroughs by the closed phone line alone)
 
 ## [Alpha 1.11.3-rc35] — 2026-12-24
 

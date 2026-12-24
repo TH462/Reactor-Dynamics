@@ -1074,7 +1074,7 @@ function pinChannel(ch) {
   /* ---- A FINISHED STEP THE PLAYER SPED UP SAYS SO (layman 2026-12-20 b, S-3): the walkthrough handed the clock back to 1×
    * as cooldown step 11 ticked, the player's 600× press landed 1.5 s later, and #warpInfo stayed blank for 78 plant-minutes
    * beside a lit Continue. Fixture: one row, latched met the runtime's way (`accsState[0].met`), so the step awaits
-   * Continue; then the player's own 60× button. INJECTION (2026-12-20): the `Step done — the clock is still running` branch
+   * Continue; then the player's own 60× button. INJECTION (2026-12-20): the `Step done. The clock is still running` branch
    * in syncWarpInfo removed -> the clock still reads 60× and the line reads '' and this check goes red. */
   b = await build('dev', WT2 + '&run=1&dev=1');
   await b.page.evaluate(function () {
@@ -1101,8 +1101,8 @@ function pinChannel(ch) {
   var dpB = await paceUntil(/still running/, 4000);
   var dpAck = await b.page.evaluate(function () { var c = globalThis.RD.__dev.service().instructor.checklist; return !!(c && !c.complete && c.idx === 0 && c.awaitingAck); });
   await b.ctx.close();
-  ck('dev (pwr2): a met step the player runs above 1× says so ("Step done — the clock is still running at 60×. Press Continue.")',
-    dpA.accel === 1 && dpAck && dpB.accel === 60 && dpB.info === 'Step done \u2014 the clock is still running at 60\u00d7. Press Continue.',
+  ck('dev (pwr2): a met step the player runs above 1× says so ("Step done. The clock is still running at 60×. Press Continue.")',
+    dpA.accel === 1 && dpAck && dpB.accel === 60 && dpB.info === 'Step done. The clock is still running at 60\u00d7. Press Continue.',
     'met: ' + dpA.accel + '× "' + dpA.info + '" | after the 60× press: ' + dpB.accel + '× "' + dpB.info + '" (awaiting Continue ' + dpAck + ')');
 
   /* ---- AND ON REAL CONTENT, MID-RUN: THE CLOCK RE-ACTS WHEN THE ACTIVE SUBSTEP CHANGES (2026-09-23,

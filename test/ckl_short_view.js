@@ -19,8 +19,9 @@ function apply(proc, shown) {
       Object.defineProperty(e, 'ask', { enumerable: false, configurable: true, get: function () { return S().ask(st, k); },
         set: function () { throw new Error(proc.id + ' step ' + (i + 1) + ' is short: an injection must change `do`, not `ask`'); } });
       if (e.note) { Object.defineProperty(e, 'more_note', { enumerable: false, configurable: true, value: e.note }); delete e.note; }
+      /* a `fix` action is on the card while the board needs it, so the player reads it on its rows too (Raise Power's LETDOWN rule, 2026-12-24) */
       /* a policy that reads a rule out of the `note` finds it on the face, or in a line drawn beside More at that moment (`shown(step, line)`, the run's own snapshot) */
-      Object.defineProperty(e, 'note', { enumerable: true, configurable: true, get: function () { return [S().ask(st, k)].concat((st.more_if || []).filter(function (m, j) { return shown && shown(i, j); }).map(function (m) { return m.say; })).join(' '); } });
+      Object.defineProperty(e, 'note', { enumerable: true, configurable: true, get: function () { return [S().ask(st, k)].concat(st.do.filter(function (d) { return d.fix && !e.keep && d.rows.indexOf(k) >= 0; }).map(function (d) { return d.t; }), (st.more_if || []).filter(function (m, j) { return shown && shown(i, j); }).map(function (m) { return m.say; })).join(' '); } });
     });
     if (st.note) { Object.defineProperty(st, 'more_note', { enumerable: false, configurable: true, value: st.note }); delete st.note; }
   });
