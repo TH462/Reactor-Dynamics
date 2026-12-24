@@ -237,6 +237,8 @@
     setTimeout(function () { c.close(); }, 150);
   }
   function show() {
+    var btn = el('soundBtn'), say = pref.on ? 'Mute sound' : 'Turn sound on';
+    if (btn) { btn.hidden = !flag(); btn.classList.toggle('muted', !pref.on); btn.setAttribute('aria-pressed', String(!pref.on)); btn.title = say; btn.setAttribute('aria-label', say); }
     var row = el('soundRow'); if (!row) return;
     row.hidden = !flag();
     [].forEach.call(row.querySelectorAll('[data-sound]'), function (b) { b.classList.toggle('on', (b.getAttribute('data-sound') === 'on') === pref.on); });
@@ -249,12 +251,13 @@
     try { var o = JSON.parse(localStorage.getItem(KEY) || '{}'); pref.on = o.on !== false; if (typeof o.vol === 'number') pref.vol = Math.max(0, Math.min(1, o.vol)); } catch (e) { /* private mode */ }
     show();
     document.addEventListener('click', function (e) {
-      var b = e.target.closest && e.target.closest('[data-sound]');
+      var b = e.target.closest && e.target.closest('[data-sound]'), m = e.target.closest && e.target.closest('#soundBtn');   // the speaker icon: no sample tone, the plant is running
       if (b) { pref.on = b.getAttribute('data-sound') === 'on'; save(); }
+      if (m) { pref.on = !pref.on; save(); }
       if (!pref.on || !flag()) stop();
       else if (e.isTrusted) start();        // only a real click may start audio, or restart it after the browser stopped it
       if (b && pref.on) sample();
-      if (b || e.target.closest && e.target.closest('#settingsBtn')) show();
+      if (b || m || e.target.closest && e.target.closest('#settingsBtn')) show();
       if (live() && e.target.closest && e.target.closest('.pwr-board-stage button')) synth.click(ctx.currentTime);
     }, true);
     document.addEventListener('keydown', function (e) { if (e.isTrusted && !e.repeat && pref.on && flag()) start(); }, true);   // a player who never clicks

@@ -61,7 +61,7 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
     .filter(function (k) { return !(k in base.instruments); });
   ck('every instrument the sounds read exists on the plant', !missing.length, missing.join(' ') || '10 of 10');
 
-  var browser = await require('playwright').chromium.launch({ headless: true });
+  var browser = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
   var page = await (await browser.newContext()).newPage();
   await page.goto('about:blank'); await page.addScriptTag({ path: path.join(ROOT, 'ui', 'sound.js') });
   async function render(name, at, dur, extra) { return page.evaluate(renderIn, Object.assign({ name: name, at: at, dur: dur }, extra || {})); }
@@ -266,12 +266,20 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   ck('a stored Off stays off', a.made === 0 && a.st.on === false);
   if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
   await p.click('#settingsBtn'); await p.click('[data-sound="on"]'); await p.waitForTimeout(300); a = await p.n();
-  ck('On starts it and plays one tone', a.made === 1 && a.st.context === 'running' && a.st.log.length === 1); await p.x.close();
+  ck('On starts it and plays one tone', a.made === 1 && a.st.context === 'running' && a.st.log.length === 1);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);   // out of Settings: the speaker icon (owner, 2026-12-24)
+  await p.click('#soundBtn'); a = await p.n(); var ic = await p.getAttribute('#soundBtn', 'aria-label');
+  ck('the speaker icon mutes with one press, and says how to undo it', a.st.context === null && a.st.on === false && ic === 'Turn sound on', ic);
+  ck('...Settings agrees', await p.evaluate(function () { return document.querySelector('[data-sound="off"]').classList.contains('on') && document.getElementById('soundVol').disabled; }));
+  ck('...and the row holds it', await p.evaluate(function () { var t = document.querySelector('.sim-tools'); return t.scrollWidth <= t.clientWidth; }));
+  await p.click('#soundBtn'); await p.waitForTimeout(300); a = await p.n();
+  ck('a second press brings the sound back, without a test tone', a.st.context === 'running' && a.st.on === true && a.st.log.length === 0, a.st.log.length);
+  await p.x.close();
 
   p = await shell('&flags=-sound', '{"on":true,"vol":0.5}');
   if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
   await p.click('#settingsBtn'); a = await p.n();
-  ck('flag off: no row and no sound, whatever was stored', a.made === 0 && !(await p.isVisible('#soundRow')));
+  ck('flag off: no row, no icon and no sound, whatever was stored', a.made === 0 && !(await p.isVisible('#soundRow')) && !(await p.isVisible('#soundBtn')));
   await browser.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);
