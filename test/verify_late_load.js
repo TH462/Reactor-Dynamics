@@ -154,7 +154,7 @@ const aboutOk = a => a[0][0] === 'Disclaimer' && a[1][0] === 'License' && a[2][0
       const off = name === 'offline copy', refused = [];
       s = await open(url, async p => { if (off) { await p.context().setOffline(true); await p.route(u => String(u).indexOf(ONE) < 0 && !/^(data|blob):/.test(String(u)), r => { refused.push(r.request().url()); r.abort(); }); } }); p = s.p;
       const before = s.late().length;   // the Simplified board's parts cite no section, so there the link is made by hand
-      if (/simple/.test(url)) { at = ['03_controls_and_indications', '11.2']; await p.evaluate(a => { const e = document.createElement('button'); e.setAttribute('data-scan-doc', a[0]); e.setAttribute('data-scan-sec', a[1]);
+      if (/simple/.test(url)) { at = ['ch2_board_reactor', '2.7.3']; await p.evaluate(a => { const e = document.createElement('button'); e.setAttribute('data-scan-doc', a[0]); e.setAttribute('data-scan-sec', a[1]);
         document.getElementById('scannerPanel').appendChild(e); e.click(); }, at); } else { at = await cite(p); await p.click('.scan-manual'); }
       await drawn(p); r = await landed(p, at[1]);
       await p.click('#manualClose').catch(() => {});

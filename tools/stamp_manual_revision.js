@@ -32,6 +32,7 @@ var crypto = require('crypto');
 
 var DIR = path.join(__dirname, '..', 'Manuals');
 var HIST = '00_REVISION_HISTORY.md';
+var MARKER_LINE = require('./manual_tables.js').MARKER_LINE;
 var CHECK = process.argv.indexOf('--check') >= 0;
 
 // Chapters + README carry the stamp. The history file itself holds the authority, and the
@@ -58,11 +59,11 @@ function readHistory() {
 
 // Digest of a chapter's CONTENT, with the stamp line itself normalised out — otherwise
 // stamping would change the digest that stamping just sealed. Line endings normalised so
-// a CRLF checkout does not read as an edit.
+// a CRLF checkout does not read as an edit. A check marker (tools/manual_tables.js) is no edit either.
 function digest(text) {
   var body = text.replace(/\r\n/g, '\n')
     .split('\n')
-    .filter(function (l) { return !/^\*\*(Revision|Date):\*\*/.test(l); })
+    .filter(function (l) { return !/^\*\*(Revision|Date):\*\*/.test(l) && !MARKER_LINE.test(l); })
     .join('\n')
     .replace(/[ \t]+$/gm, '');
   return crypto.createHash('sha256').update(body, 'utf8').digest('hex').slice(0, 16);

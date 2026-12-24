@@ -294,11 +294,14 @@ var STARTS = [
   await p.evaluate(function () { window.__cmds.length = 0; document.querySelector('[data-item="bdVlvMsiv"] button').click(); });
   var race = await p.evaluate(async function () {
     var say = function () { var e = document.querySelector('[data-item="bdVlvMsiv"]'); return e.querySelector('button').textContent + (e.classList.contains('bd-msiv-confirm') ? '+tag' : ''); }, o = { armed: say() };
-    RD.__dev.service().handleCommand({ action: 'close_msiv' }); window.__cmds.length = 0;
-    for (var i = 0; i < 60 && RD.PwrBoard.lastSnapshot().instruments.msiv_open; i++)   /* 0.8 -> 2.4 s: on a loaded Mac the shut valve had not reached the board (full run, 2026-12-23); CONFIRM? stands 3 s */
-      await new Promise(function (r) { setTimeout(r, 40); });
+    /* the board is SHOWN the shut valve, the plant's clock stopped: waiting for the plant to shut it outlasted CONFIRM?'s 3 s on a slow machine (CI run 51475434116) */
+    var v = RD.__dev.service(), was = v.running; v.stop(); var sn = Object.assign({}, v.assembleSnapshot()); sn.instruments = Object.assign({}, sn.instruments, { msiv_open: false }); v._broadcast(sn); window.__cmds.length = 0;   // a copy: the board keeps its own reading of an object it has drawn
+    for (var i = 0; i < 60 && RD.PwrBoard.lastSnapshot().instruments.msiv_open; i++) await new Promise(function (r) { setTimeout(r, 40); });
     document.querySelector('[data-item="bdVlvMsiv"] button').click(); await new Promise(function (r) { setTimeout(r, 500); });
-    o.after = say(); o.cmds = window.__cmds.join(','); o.open = RD.__dev.service().assembleSnapshot().instruments.msiv_open; return o; });
+    o.after = say(); o.cmds = window.__cmds.join(','); o.open = RD.PwrBoard.lastSnapshot().instruments.msiv_open;
+    v.handleCommand({ action: 'close_msiv' }); if (was) v.start();   // now the plant's own valve, for the OPEN press below
+    for (i = 0; i < 500 && (v.assembleSnapshot().instruments.msiv_open || RD.PwrBoard.lastSnapshot().instruments.msiv_open); i++) await new Promise(function (r) { setTimeout(r, 40); });
+    window.__cmds.length = 0; return o; });
   ck('MSIV: shut by the plant while CONFIRM? stands, the second press does not open it, and the button says OPEN', race.armed === 'CONFIRM?+tag' && race.cmds === '' && race.open === false && race.after === 'OPEN', JSON.stringify(race));
   await p.waitForTimeout(3200);
   await p.evaluate(function () { document.querySelector('[data-item="bdVlvMsiv"] button').click(); }); await p.waitForTimeout(600);

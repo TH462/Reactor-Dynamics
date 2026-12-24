@@ -378,9 +378,9 @@ test('the deploy stamp can only produce a known channel', function (ck) {
 });
 
 test('the manual offers Lessons only when the public menu does (2026-12-23)', function (ck) {
-  var fs = require('fs'), dir = require('path').join(__dirname, '..', 'Manuals'), said = [];
-  fs.readdirSync(dir).filter(function (f) { return /\.md$/.test(f) && !/^00_/.test(f); }).forEach(function (f) {
-    fs.readFileSync(dir + '/' + f, 'utf8').split('\n').forEach(function (l, i) { if (/\bLessons\b/.test(l)) said.push(f + ':' + (i + 1)); });
+  var said = [];
+  require('../tools/manual_tables.js').docs().filter(function (d) { return d.player; }).forEach(function (d) {
+    d.lines.forEach(function (l, i) { if (/\bLessons\b/.test(l)) said.push(d.file + ':' + (i + 1)); });
   });
   var pub = F.entry('openers').stage === 'public';
   ck(pub ? 'Lessons is public and the manual names it' : 'Lessons is not public and no manual page names it', pub === said.length > 0, said.join(', ') || 'no page');

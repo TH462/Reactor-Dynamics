@@ -97,7 +97,10 @@ function loadAll(svcSrc) {
 function walk(RD, speed, target, casualty) {
   var svc = new RD.SimulationService({ seed: 0x1234 });
   svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
+  /* #946 (2026-12-23): no attention stop in a casualty. It dropped the 10x and 60x legs to 1x at their second broadcast, so
+   * "60x" was 1x on a grid that started later; on the choked break the two then never shared an instant and SI-7 compared nothing. */
   if (casualty) {
+    svc.attentionStops = false;
     casualty.forEach(function (id) {
       svc.handleCommand({ action: 'inject_failure', failure_id: id, severity: 1 });
     });
@@ -213,6 +216,9 @@ var LOCA = ['large_loca', 'station_blackout'];
 /* the compared window, in sim seconds. NAMED because SI-5 asserts against it — "both legs
  * actually ran the window" is only unnudgeable if the bar IS the window. */
 var T_WIN = 200;
+/* the casualty's: 400 s since #946. The choked break empties the plant more slowly: 15.35 -> 7.17 MPa at 200 s, a halving with no
+ * margin; 1.55 MPa (225 psia) at 400 s. Half-excursion 23.6 s, last shared instants 362 and 399 s. */
+var T_LOCA = 400;
 
 /* ---- THE SUITE ------------------------------------------------------------------------- */
 function runSuite(RD, rec, quiet) {
@@ -301,8 +307,8 @@ function runSuite(RD, rec, quiet) {
    * and a quiet plant turned out to be too insensitive to catch a cadence mutation at all
    * (the injection self-test below is what showed that, not a guess). */
   head('TRANSIENT  [large break + station blackout — the regime the claim exists for]');
-  var t1 = walk(RD, 1, T_WIN, LOCA), t10 = walk(RD, 10, T_WIN, LOCA),
-      t60 = walk(RD, 60, T_WIN, LOCA);
+  var t1 = walk(RD, 1, T_LOCA, LOCA), t10 = walk(RD, 10, T_LOCA, LOCA),
+      t60 = walk(RD, 60, T_LOCA, LOCA);
   var tc = compare(t1, t10), tc6 = compare(t10, t60);
   /* ⚠⚠ SI-5 USED TO BE A SAMPLE-COUNT FLOOR, `tc.n >= 20 && tc6.n >= 20`, AND THAT NUMBER WAS A
    * CLIFF. It was moved 30 -> 20 on 2026-09-04 (#625) when the legs landed at 28/22; on
@@ -374,7 +380,7 @@ function runSuite(RD, rec, quiet) {
    * guard on the right quantity; it was a guard on the wrong one. */
   var half = halfExcursionTime(t1), e1 = ends(t1);
   var ls = lastShared(t1, t10), ls6 = lastShared(t10, t60);
-  var ran = Math.min(t1.simTime, t10.simTime, t60.simTime) >= T_WIN;
+  var ran = Math.min(t1.simTime, t10.simTime, t60.simTime) >= T_LOCA;
   var isCasualty = !!e1 && e1.P1 < e1.P0 * 0.5;
   var deep = half !== null && ls !== null && ls6 !== null && ls > half && ls6 > half;
   var sens = compare(t1, planted(t10, 1e-6)).worst >= 1e-9 &&

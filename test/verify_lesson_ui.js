@@ -226,7 +226,14 @@ async function play(b, W, H, keys) {
   /* two presses of the key where the second would land on "Show me", which presses SCRAM */
   const twice = async () => {
     await p.waitForTimeout(550);
-    if (!keys) { await p.dblclick('#lessonKey'); await p.waitForTimeout(120); await p.click('#lessonKey', { timeout: 300 }).catch(() => {}); return; }
+    /* the third click is sent by the page itself, 120 ms after the double click: from here it came more than the half second later on GitHub's machine
+     * (CI run 51475434116), which is a new press. Later than 450 ms after the first press it is not sent, and that is said. */
+    if (!keys) {
+      await p.evaluate(() => { const k = document.getElementById('lessonKey'); let t = null; window.__third = 'not sent';
+        k.addEventListener('click', () => { if (t == null) t = performance.now(); }, true);
+        k.addEventListener('dblclick', () => setTimeout(() => { const d = performance.now() - t; if (d < 450) k.click(); window.__third = (d < 450 ? 'sent at ' : 'too late, ') + Math.round(d) + ' ms'; }, 120), { once: true }); });
+      await p.dblclick('#lessonKey'); await p.waitForTimeout(400); console.log('    third click: ' + await p.evaluate(() => window.__third)); return;
+    }
     await p.focus('#lessonKey'); for (let i = 0; i < 30; i++) { await p.keyboard.down('Enter'); await p.waitForTimeout(40); } await p.keyboard.up('Enter');
   };
   await twice(); await see(900); let now = await live();
@@ -440,11 +447,13 @@ const OUTLINES = () => {
   if (els.length !== want.length) bad.push(v.stepId + ': ' + els.length + ' outlines for ' + want.length + ' parts');
   const B = b => [(b.left - st.left) / k, (b.top - st.top) / k, (b.right - st.left) / k, (b.bottom - st.top) / k], words = [];
   { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t; while ((t = w.nextNode())) { if (!t.textContent.trim() || t.parentElement.closest('.lsn-layer')) continue; const w0 = t.parentElement.closest('.bd-value, .bd-text') || t, g = document.createRange(); g.selectNodeContents(w0); const b = B(g.getBoundingClientRect()), h = b[3] - b[1]; if (b[2] > b[0]) words.push([w0.textContent.trim(), b[0], b[1] + h * .22, b[2], b[3] - h * .22, t.parentElement]); } }
+  /* moving vapour is not the thing (2026-12-23, CI: the tower's outline 13 px too large, by when it was drawn) */
+  const moving = (m, t) => { for (let q = m; q && q !== t; q = q.parentElement) if (q.__rdInl || getComputedStyle(q).animationName !== 'none') return true; return false; };
   els.forEach((e, i) => { const O = B(e.getBoundingClientRect()), U = [1e9, 1e9, -1e9, -1e9];
     if (!e.offsetWidth) { bad.push(v.stepId + ': outline ' + i + ' is not drawn'); return; }
     (want[i] || []).forEach(id => { n++; const t = el.querySelector('[data-item="' + id + '"]'); if (!t) { bad.push(id + ' is not on the board'); return; }
       const X = [1e9, 1e9, -1e9, -1e9], add = b => { if (b[2] - b[0] < .6 || b[3] - b[1] < .6) return; X[0] = Math.min(X[0], b[0]); X[1] = Math.min(X[1], b[1]); X[2] = Math.max(X[2], b[2]); X[3] = Math.max(X[3], b[3]); };
-      const own = words.filter(w => t.contains(w[5])), art = [...t.querySelectorAll('svg path, svg rect, svg circle, svg ellipse, svg polygon, svg line')].filter(m => !m.closest('defs, clipPath, mask'));
+      const own = words.filter(w => t.contains(w[5])), art = [...t.querySelectorAll('svg path, svg rect, svg circle, svg ellipse, svg polygon, svg line')].filter(m => !m.closest('defs, clipPath, mask') && !moving(m, t));
       const card = !art.length && (t.querySelector('button') || parseFloat(getComputedStyle(t).borderTopWidth) > 0 || !own.length);
       if (card) add(B(t.getBoundingClientRect())); else { art.forEach(m => add(B(m.getBoundingClientRect()))); own.forEach(w => add(w.slice(1, 5))); }
       const x = Math.max(0, Math.min(X[2], O[2]) - Math.max(X[0], O[0])), y = Math.max(0, Math.min(X[3], O[3]) - Math.max(X[1], O[1])), part = x * y / ((X[2] - X[0]) * (X[3] - X[1]));

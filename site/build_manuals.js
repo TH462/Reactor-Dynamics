@@ -21,11 +21,10 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const { DOCS: PACKED } = require(path.join(ROOT, 'tools', 'pack_manuals.js'));
-/* In the app, NOT on the web. 00 is a dev-facing log (issue numbers, ruling quotes) with no
- * search value. 11 documents the training campaign, which is flag-gated (site/flags.js,
- * stage 'preview'): an unreleased feature gets no public page, same rule as changelog.html.
- * Re-add 11 when `campaign` goes public. Links to these go to GitHub, like any unpacked file. */
-const WEB_WITHHELD = ['00_REVISION_HISTORY.md'];
+/* NEVER a web page: links to these go to GitHub, like any unpacked file. 00 is a development log and
+ * 12 a development document; neither is in DOCS today, and test/run_site_build.js asserts no page
+ * appears for them. A chapter about a flag-gated feature belongs here too (as in changelog.html). */
+const WEB_WITHHELD = ['00_REVISION_HISTORY.md', '12_SIM_PHYSICS.md'];
 const DOCS = PACKED.filter((f) => WEB_WITHHELD.indexOf(f) === -1);
 require(path.join(ROOT, 'ui', 'md_render.js'));
 const mdToHtml = globalThis.RD.mdToHtml;
@@ -53,11 +52,7 @@ function titleOf(md, file) {
 
 /* First real prose paragraph, <=160 chars. Skips headings, tables, lists, rules and the
  * "**Document:** ..." metadata block every chapter opens with. */
-const DESC_OVERRIDE = {   // chapters whose first paragraph is a callout/fragment, not a summary
-  'Manuals/08_ACCIDENT_TMI.md': 'The Three Mile Island Unit 2 accident as it can be lived on this simulated plant: what the crew saw, what they believed, and what they did.',
-  'Manuals/09_SETPOINTS_LIMITS.md': 'Normal operating values, protection setpoints and operating limits for the Reactor Dynamics PWR simulator, in US units with SI.',
-  'Manuals/00_REVISION_HISTORY.md': 'What changed in each revision of the Reactor Dynamics PWR operator manual set, newest first.',
-};
+const DESC_OVERRIDE = {};   // a chapter whose first paragraph is not a summary of it
 function describe(md, file) {
   if (DESC_OVERRIDE['Manuals/' + file]) return DESC_OVERRIDE['Manuals/' + file];
   const paras = md.replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n?/g, '\n').split(/\n\s*\n/);

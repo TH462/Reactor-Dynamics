@@ -374,6 +374,58 @@
     return (dP + dPman) / 1e6;                      // MPa
   }
 
+  /* ---- COLD LEG WATER DRAINS INTO THE DOWNCOMER (#946, 2026-12-23) ----
+   * The ring carries one flow: with the loop stalled nothing took the water lying in the cold leg
+   * down to a downcomer full of steam, though it stands above it. Injected water waited at the break
+   * and left through it. The steam rises and the water falls, volume for volume; that exchange moves
+   * no net mass, so it enters as equal and opposite HEATS on the two nodes, and the mass follows
+   * through the ring's own junctions (including #929's implicit ring solve, which reads heats).
+   *
+   *     Q = A * alpha * (rho_g rho_f / rho_m) * V_gj * (h_g - h_l),   V_gj = 1.41 [g sigma (rho_f - rho_g) / rho_f^2]^(1/4)
+   *
+   * [sourced] V_gj: Saha and Zuber (1974), and Sun et al. (1981) "for saturated region", both in Cai,
+   * Mudawar et al., Int. J. Heat Mass Transfer 171 (2021) 121060, Table 3. The taper above void 0.65,
+   * (1 - alpha)/0.335, is GE-Ramp (1970), same table. sigma: IAPWS R1-76(2014), 235.8 mN/m
+   * tau^1.256 (1 - 0.625 tau). rho_g rho_f/rho_m turns the drift into the enthalpy moved by an
+   * equal-volume exchange (a two-phase node's dh = h_fg rho_g rho_f/rho_m^2 dalpha).
+   * DECLARED: a relation fitted in upright tubes, used on the downcomer annulus (its volume over its
+   * height); the steam share is read in the downcomer and the taper's water share in the cold leg,
+   * which supplies it; rho_m is the denser of the two, so neither node gives up more than an equal
+   * volume; the nozzle's own countercurrent limit is not modelled. The distribution parameter is 1:
+   * the net flow is the ring's. Zero, to the bit, while the downcomer holds no steam. */
+  var DRAIN = { kind: '[sourced]', v_coef: 1.41, taper_void: 0.65, taper_span: 0.335,
+                A_m2: null };                       /* resolved once from Layer 1, below */
+  function surfaceTension(T_c) {                    /* N/m, IAPWS R1-76(2014) */
+    var tau = 1 - (T_c + 273.15) / 647.096;
+    return tau > 0 ? 0.2358 * Math.pow(tau, 1.256) * (1 - 0.625 * tau) : 0;
+  }
+  function drainArea() {
+    if (DRAIN.A_m2 === null) {
+      var V = 0;
+      GEO.NODES.forEach(function (n) { if (n.id === 'downcomer') V = n.V; });
+      DRAIN.A_m2 = V / (GEO.LOOP.core.L + 0.34);    /* the annulus height Layer 1 cuts the barrel to */
+    }
+    return DRAIN.A_m2;
+  }
+  /* drainDuty(sys) -> kW carried UP, from the downcomer to the cold leg. */
+  function drainDuty(sys) {
+    var dc = null, cl = null, P = sys.P;
+    for (var i = 0; i < sys.nodes.length; i++) {
+      if (sys.nodes[i].id === 'downcomer') dc = sys.nodes[i];
+      else if (sys.nodes[i].id === 'cold_leg') cl = sys.nodes[i];
+    }
+    if (!dc || !cl) return 0;
+    var hf = W.h_f(P);
+    if (!(dc.h > hf)) return 0;
+    var hg = W.h_g(P), wet = 1 - W.voidFraction(cl.h, P);
+    if (!(wet > 0)) return 0;
+    var T = W.T_sat(P), rf = W.rho_l_sat(T), rg = W.rho_v_sat(P);
+    var v = DRAIN.v_coef * Math.pow(9.80665 * surfaceTension(T) * (rf - rg) / (rf * rf), 0.25);
+    var jg = v * W.voidFraction(dc.h, P) * Math.min(1, wet / DRAIN.taper_span);
+    var rm = Math.max(RHO(dc.h, P), RHO(cl.h, P));
+    return jg * drainArea() * rg * rf / rm * (Math.max(hg, dc.h) - Math.min(hf, cl.h));
+  }
+
   /* stepPlant(sys, dt, drivers)
    *   drivers.corePower kW into the core node
    *   drivers.sgDuty    kW removed at the SG primary (positive = removed)
@@ -494,6 +546,11 @@
      * −6.7 degF/hr Tavg drift that H-2's inventory fix alone could not close. */
     if (drivers.sgDuty) heats.sg_primary = (heats.sg_primary || 0) - drivers.sgDuty;
     heats.rcp = (heats.rcp || 0) + pumpKW;
+    var drainKW = drainDuty(sys);                                  /* #946 */
+    if (drainKW > 0) {
+      heats.downcomer = (heats.downcomer || 0) - drainKW;
+      heats.cold_leg = (heats.cold_leg || 0) + drainKW;
+    }
 
     /* ---- THE DECLARED HEAT EXCHANGES (#588) ---------------------------------------------------
      * Layer 2's maximum-principle limiter bounds a relaxation at the temperature it is relaxing
@@ -537,6 +594,7 @@
     r.frictionDrop = dPf;
     r.buoyancy = dPb;
     r.pumpWork_kW = pumpKW;
+    r.drain_kW = drainKW;
     return r;
   }
 
@@ -559,7 +617,7 @@
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.sources = {
     PUMP: PUMP, REF: REF, DESIGN: DESIGN,
-    ROTOR_FRICTION: ROTOR_FRICTION, SIPHON: SIPHON, VESSEL: VESSEL,
+    ROTOR_FRICTION: ROTOR_FRICTION, SIPHON: SIPHON, VESSEL: VESSEL, DRAIN: DRAIN, drainDuty: drainDuty,
     createPlant: createPlant, stepPlant: stepPlant,
     loopInertia: loopInertia, pumpHead: pumpHead, buoyancy: buoyancy,
     densityRatio: densityRatio, rhoRated: rhoRated, pumpPower_kW: pumpPower_kW,

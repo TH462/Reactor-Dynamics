@@ -43,8 +43,8 @@
  * Run: node test/run_manual_setpoints.js
  */
 'use strict';
-var fs = require('fs');
 var path = require('path');
+var MT = require('../tools/manual_tables.js');
 var SRC = path.join(__dirname, '..', 'engines', 'pwr2');
 /* The ANNUNCIATOR half needs the control layer's alarm table, which PWR2 keeps from the pwr
  * object by design — see the note above that section. */
@@ -124,8 +124,13 @@ var ROWS = [
    * against", which was true only while the plant had no intermediate-range trip — and that is
    * precisely how the row came to carry 1.67e-3 A, the ROD STOP's setpoint, for the trip. The
    * constant exists now, so the row is checked like every other. */
-  { m: /^\*\*Overtemperature/,              narrative: true },
-  { m: /^\*\*Overpower/,                    narrative: true },
+  /* The trip and the rod stop share a label, so each entry names its table: with one shared entry, either
+   * row could be dropped unseen. The trip's setpoint is calculated, so it has no figure to check. */
+  { m: /^\*\*Overtemperature/, t: 'trips',    narrative: true },
+  { m: /^\*\*Overpower/,       t: 'trips',    narrative: true },
+  { m: /^\*\*Overtemperature/, t: 'rod-stops', want: P.DT_APPROACH.assert_frac * 100, unit: '%', tol: 0.05 },
+  { m: /^\*\*Overpower/,       t: 'rod-stops', want: P.DT_APPROACH.assert_frac * 100, unit: '%', tol: 0.05 },
+  { m: /^\*\*Insertion/,       t: 'rod-stops', narrative: true },
   /* NO LONGER NARRATIVE (#642). Both were listed as having "no single plant constant to check
    * against", and for both that was a statement about the ENGINE'S FILE LAYOUT, not about the
    * plant: P-6 was a local `var P6_A` inside `pwr2_true_state` and P-9 a local inside
@@ -233,20 +238,13 @@ var ROWS = [
   { m: /^Main feedwater isolation \(P-14\)/, want: P.SGLL.hi_hi_frac * 100,        unit: '%',   tol: 0.5 }
 ];
 
-var MD_PATH = path.join(__dirname, '..', 'Manuals', '09_SETPOINTS_LIMITS.md');
-var md = fs.readFileSync(MD_PATH, 'utf8').replace(/\r\n/g, '\n');
-
-/* Parse the two tables between the reactor-trip heading and the section after the permissives.
+/* The tables are found by their `<!-- check:NAME -->` markers, in any chapter (tools/manual_tables.js).
  * Header/rule rows are dropped by requiring a NUMBER or the NOT MODELLED marker somewhere in the
  * row — a header has neither. */
-function tableRows(startRe, endRe, dirCol) {
-  var lines = md.split('\n'), out = [], on = false;
+function tableRows(marker, dirCol) {
+  var lines = MT.table(marker), out = [];
   for (var i = 0; i < lines.length; i++) {
-    if (!on && startRe.test(lines[i])) { on = true; continue; }
-    if (on && endRe.test(lines[i])) break;
-    if (!on) continue;
-    var L = lines[i];
-    if (L.charAt(0) !== '|') continue;
+    var L = lines[i].text;
     if (/^\|[\s:-]+\|/.test(L)) continue;                       /* the --- rule row */
     var cells = L.split('|').slice(1, -1).map(function (c) { return c.trim(); });
     if (cells.length < 2) continue;
@@ -255,18 +253,17 @@ function tableRows(startRe, endRe, dirCol) {
      * (`reactor_trip`, `porv_open`) have an em dash where a setpoint would be — nine rows that a
      * digit-only filter dropped, leaving their instrument and priority unchecked. */
     if (!/\d/.test(L) && !/NOT MODELLED/i.test(L) &&
-        !/^\|\s*[a-z][a-z0-9_]*\s*\|/.test(L)) continue;
-    out.push({ label: cells[0], cells: cells, raw: L,
+        !/^\|\s*[a-z][a-z0-9_]*\s*\|/.test(L) && !/^\|\s*\*\*Insertion/.test(L)) continue;
+    out.push({ label: cells[0], cells: cells, raw: L, file: lines[i].file, player: lines[i].player, t: marker,
                dir: (cells[dirCol === undefined ? 1 : dirCol] || '').toLowerCase() });
   }
   return out;
 }
-var rows = tableRows(/^\|\s*Instrument \/ condition/, /^### Permissives/)
-   .concat(tableRows(/^\|\s*Name\s*\|\s*Value/, /^##\s/))
+var rows = tableRows('trips').concat(tableRows('permissives')).concat(tableRows('rod-stops'))
    /* §3.0 — Function | Instrument | Direction | Setpoint | Notes: the direction is cell 2. */
-   .concat(tableRows(/^\|\s*Function\s*\|\s*Instrument/, /^### HPI pump curve/, 2));
+   .concat(tableRows('esf', 2));
 
-console.log('\n' + BOLD + 'THE SETPOINT CHAPTER vs THE SHIPPED PLANT  (Manuals/09 vs pwr2_protection)' + RST);
+console.log('\n' + BOLD + 'THE SETPOINT CHAPTER vs THE SHIPPED PLANT  (check:trips and check:alarms vs pwr2_protection)' + RST);
 
 ck('the setpoint tables parse — the trip and permissive rows are found',
    rows.length >= 15,
@@ -282,14 +279,17 @@ function claimedNumber(row) {
   return null;
 }
 
-var unclaimed = [], wrong = [], unmarked = [], marked = [];
+var unclaimed = [], wrong = [], unmarked = [], marked = [], used = [];
 rows.forEach(function (row) {
   var hits = ROWS.filter(function (r) {
-    if (!r.m.test(row.label)) return false;
+    if (!r.m.test(row.label) || (r.t && r.t !== row.t)) return false;
     return r.dir === undefined || row.dir === r.dir;
   });
   if (hits.length !== 1) { unclaimed.push(row.label + (hits.length > 1 ? '  (AMBIGUOUS)' : '')); return; }
   var spec = hits[0];
+  used.push(spec);
+  /* A row the plant acts on must be where the player can read it, not in a development document. */
+  if (!spec.absent && !row.player) { unclaimed.push(row.label + '  (in ' + row.file + ', which the player does not see)'); return; }
   var isMarked = /NOT MODELLED/i.test(row.raw);
   if (spec.absent) {
     if (!isMarked) unmarked.push(row.label + '  — ' + spec.what + ' does not exist on this plant');
@@ -313,6 +313,8 @@ rows.forEach(function (row) {
 
 /* COVERAGE FIRST — see the header. An unmapped row is the failure this design is exposed to, so
  * it is asserted before the values are. */
+/* ...AND THE REVERSE: an entry with no row is a row (or a whole table) lost in a move. */
+ROWS.forEach(function (r) { if (used.indexOf(r) === -1) unclaimed.push('NO ROW for ' + r.m + (r.dir ? ' ' + r.dir : '') + (r.t ? ' in ' + r.t : '')); });
 ck('every parsed row is CLAIMED by exactly one entry — an unmapped row would go unchecked',
    unclaimed.length === 0,
    unclaimed.length ? unclaimed.join(' | ') : rows.length + ' rows, all claimed');
@@ -337,18 +339,38 @@ ck('...and nothing the plant DOES have is marked that way — the marker is not 
  * A second, much wider surface in the same chapter: 37 rows carrying id, instrument, direction,
  * setpoint and priority — a 1:1 map onto the alarm objects, which is unusually checkable prose.
  *
- * ⚠ THESE ALARMS ARE THE RETIRED PLANT'S TABLE, ON PURPOSE, and that is why they are checked
- * against `RD.PWR_CONFIG.protection.alarms` rather than against pwr2. `pwr2_shell.getProtection-
- * Config` keeps the pwr object's SHAPE — "alarms, permissives, labels ride along; annunciators
- * only READ instruments" — and empties only the ACTING parts. So the shipped annunciator setpoints
- * genuinely come from that table, and checking them against pwr2 would be the mirror of the
- * #579 trap: a gate pointed at the wrong plant, failing correct prose. Measured while writing
- * this: the `PZR PRESS LO LO` alarm really is 1800 psi even though the low-pressure TRIP is 1775. */
-var alarms = (globalThis.RD.PWR_CONFIG.protection.alarms) || [];
+ * GRADED AGAINST THE SHIPPED PLANT'S OWN CONFIG, `getProtectionConfig().alarms`, which is what the board and
+ * the annunciator run on. It read the shared `PWR_CONFIG.protection.alarms` until 2026-12-23, and the shell
+ * overrides that table: ROD LIMIT LO comes in at 10 steps, the shared table says 40. The `PZR PRESS LO LO`
+ * alarm really is 1800 psi even though the low-pressure TRIP is 1775. */
+require(path.join(SRC, 'pwr2_engine.js'));
+require(path.join(SRC, 'pwr2_shell.js'));
+var alarms = new RD.pwr2.shell.PWR2Engine({}).getProtectionConfig().alarms || [];
 var byId = {};
 alarms.forEach(function (a) { byId[a.id] = a; });
 
-var arows = tableRows(/^##\s+4\.0 Alarm setpoints/, /^##\s+5\./);
+/* COLUMNS ARE FOUND BY THEIR HEADING, because the player's table names an alarm by the words on its tile
+ * and leaves out the internal id and instrument. `ID` or, without it, `Name`/`Alarm` (which must then be
+ * the tile's own words) says which alarm; `Setpoint` and `Priority` are checked wherever they are; a table
+ * that also has `Instrument` and `Dir` has those checked, and one for every listed alarm must exist
+ * somewhere, if only in a development document. `Comes on at` is read as `Setpoint`. */
+var byName = {};
+/* the ALARMS panel prints the long name (label_learning), so the player's table does too; the tile's short name still works */
+alarms.forEach(function (a) { byName[a.label_industry] = a.id; if (a.label_learning) byName[a.label_learning] = a.id; });
+var arows = [], acol = null, atab = -1;
+MT.table('alarms').forEach(function (l) {
+  var cells = l.text.split('|').slice(1, -1).map(function (c) { return c.trim(); });
+  if (l.table !== atab) {
+    atab = l.table; acol = {};
+    cells.forEach(function (c, i) { acol[c.toLowerCase().split(' ')[0].replace(/^alarm$/, 'name').replace(/^direction$/, 'dir').replace(/^comes$/, 'setpoint')] = i; });
+    return;
+  }
+  if (/^\|[\s:-]+\|/.test(l.text)) return;
+  function at(k) { return acol[k] === undefined ? undefined : cells[acol[k]]; }
+  var name = (at('name') || '').replace(/\*\*/g, '').replace(/&lt;/g, '<');
+  arows.push({ id: at('id') || byName[name] || name, player: l.player,
+               instr: at('instrument'), dir: at('dir'), sp: at('setpoint'), pri: at('priority') });
+});
 ck('the annunciator tables parse', arows.length >= 25,
    arows.length + ' rows parsed against ' + alarms.length + ' shipped alarms');
 
@@ -362,20 +384,48 @@ function siFigure(cell) {
   return m ? parseFloat(m[1].replace('−', '-')) : null;
 }
 var aGhost = [], aWrong = [], aMeta = [];
+/* EVERY SHIPPED ALARM NEEDS A ROW IN THE PLAYER'S TABLE, and one row somewhere with its instrument and
+ * direction. While the old chapter 06 is still packed two things are allowed, and both end by themselves the
+ * day it leaves the pack:
+ *   - an alarm outside the 42 the old tables listed may have its own card in 06 instead of a row;
+ *   - ROD LIMIT LO is in neither (Blueprint/MANUAL_REWRITE.md §7). It must really be missing: once
+ *     something documents it, the entry below has to go. */
+var OLD06 = MT.docs().filter(function (d) { return d.player && d.file === '06_ALARM_RESPONSE.md'; })[0];
+var A_LISTED = ('reactor_trip high_flux high_tavg low_tavg cooldown_rate_high heatup_rate_high ' +
+  'pzr_pressure_high pzr_pressure_low pzr_pressure_lolo porv_open ltop_porv_lift sur_high ' +
+  'sr_high_flux hi_flux_shutdown subcooling_low subcooling_lost pzr_level_high pzr_level_low ' +
+  'pzr_level_dev_high tavg_dev_low tavg_dev_high pzr_level_cutoff pzr_level_lolo rod_limit ' +
+  'rod_max_travel otdt_approach opdt_approach sg_level_hihi sg_level_high sg_level_low ' +
+  'sg_level_lolo rcp_trip hpi_active sbo turbine_trip load_imbalance msiv_closed sg_press_high ' +
+  'cond_vac_low cond_vac_trip rcp_cavitation accum_aligned').split(' ');
+var A_MISSING = OLD06 ? ['rod_limit_approach'] : [];
+var cards = OLD06 ? (OLD06.text.match(/^## PWR-A\d+[a-z]? .*$/gm) || []) : [], byCard = 0;
+alarms.forEach(function (a) {
+  var id = a.id, inTable = arows.some(function (r) { return r.id === id && r.player; });
+  if (OLD06 && !inTable && A_LISTED.indexOf(id) === -1) {
+    var card = cards.some(function (h) { return h.indexOf('(' + a.label_industry + ')') !== -1; });
+    if (card) byCard++;
+    if (card === (A_MISSING.indexOf(id) !== -1)) aGhost.push(id + (card ? ' is documented now: take it out of A_MISSING' : ' has neither a row nor a card in the player\'s manual'));
+    return;
+  }
+  if (!inTable) aGhost.push(id + ' has no row in the player\'s manual');
+  else if (A_MISSING.indexOf(id) !== -1) aGhost.push(id + ' has a row now: take it out of A_MISSING');
+  if (!arows.some(function (r) { return r.id === id && r.instr && r.dir; })) aMeta.push(id + ' has no row with its instrument and direction');
+});
 arows.forEach(function (row) {
-  var id = row.cells[0], a = byId[id];
+  var id = row.id, a = byId[id];
   if (!a) { aGhost.push(id); return; }
-  var instr = row.cells[2], dir = row.cells[3], sp = row.cells[4] || '', pri = (row.cells[5] || '');
-  if (a.instrument !== instr) aMeta.push(id + ': instrument ' + instr + ' vs ' + a.instrument);
+  var instr = row.instr, dir = row.dir, sp = row.sp || '', pri = row.pri || '';
+  if (instr !== undefined && a.instrument !== instr) aMeta.push(id + ': instrument ' + instr + ' vs ' + a.instrument);
   /* STATE alarms are written in the Dir column as human shorthand — `true`, `false`, `open` for
    * the config's `is_true` / `is_false` / `open`. That is the column doing its job (it is read by
    * an operator, not a parser), so the shorthand is accepted rather than the manual bent to match
    * an internal spelling. Analog directions (`high`/`low`) must match exactly. */
   var STATE_DIR = { 'true': 'is_true', 'false': 'is_false', 'open': 'is_open' };
   var wantDir = STATE_DIR[dir] || dir;
-  if (String(a.direction) !== wantDir)
+  if (dir !== undefined && String(a.direction) !== wantDir)
     aMeta.push(id + ': direction ' + dir + ' vs ' + a.direction);
-  if (pri.indexOf(a.priority) === -1) aMeta.push(id + ': priority "' + pri + '" vs ' + a.priority);
+  if (row.pri !== undefined && pri.indexOf(a.priority) === -1) aMeta.push(id + ': priority "' + pri + '" vs ' + a.priority);
   if (a.setpoint === null || a.setpoint === undefined) return;   /* state alarms carry no figure */
   var got = siFigure(sp);
   if (got === null) { aWrong.push(id + ': no figure in "' + sp + '"'); return; }
@@ -390,9 +440,10 @@ arows.forEach(function (row) {
     aWrong.push(id + ': manual ' + got + ' vs shipped ' + a.setpoint);
 });
 
-ck('every documented annunciator EXISTS in the shipped alarm table',
+ck('every documented annunciator EXISTS in the shipped alarm table, and every shipped one is documented',
    aGhost.length === 0,
-   aGhost.length ? aGhost.join(' | ') : arows.length + ' rows, every id real');
+   aGhost.length ? aGhost.join(' | ') : arows.length + ' rows, every id real; ' + (alarms.length - byCard - A_MISSING.length) +
+     ' of ' + alarms.length + ' shipped alarms have a row' + (OLD06 ? ', ' + byCard + ' only a card in chapter 06, KNOWN MISSING: ' + A_MISSING.join(', ') : ''));
 ck('...and its SETPOINT matches what the plant will actually alarm at',
    aWrong.length === 0,
    aWrong.length ? aWrong.join('  |  ') : 'every documented setpoint agrees');
@@ -416,8 +467,6 @@ ck('...and so do its instrument, direction and priority — a row can be right a
  * be exactly the ones the engine has. A column for an IC that does not exist is the defect this
  * found; a missing column for one that does is the same defect mirrored. The engine's list is
  * READ FROM THE ENGINE — pwr2_engine puts it in its own refusal message — never retyped here. */
-require(path.join(SRC, 'pwr2_engine.js'));
-require(path.join(SRC, 'pwr2_shell.js'));
 require(path.join(__dirname, '..', 'layers', 'instructor_layer.js'));
 require(path.join(__dirname, '..', 'layers', 'simulation_service.js'));
 
@@ -431,12 +480,26 @@ catch (e) {
 /* ⚠ TWO tables in this chapter open with '| Parameter |' — §1.0's normal operating point is the
  * first of them, and picking it yielded an EMPTY column list, which made the coverage check
  * vacuous in exactly the direction it exists to assert. Require a backticked IC name. */
-var icHeader = md.split('\n').filter(function (l) {
-  return /^\| Parameter \|/.test(l) && /`[a-z0-9_]+`/.test(l);
-})[0] || '';
-var icCols = (icHeader.match(/`[a-z0-9_]+`/g) || []).map(function (x) { return x.replace(/`/g, ''); });
+/* Several tables may share the starts between them. A table names its columns by internal name in the
+ * header or, where the player should read the menu's words instead, in the marker:
+ * `<!-- check:initial-conditions hot_full_power low_power -->`. */
+var icTables = [];
+MT.table('initial-conditions').forEach(function (l) {
+  if (!icTables[l.table]) icTables[l.table] = { lines: [], player: l.player, cols: l.args.length ? l.args :
+    (l.text.match(/`[a-z0-9_]+`/g) || []).map(function (x) { return x.replace(/`/g, ''); }) };
+  icTables[l.table].lines.push(l.text);
+});
+/* The starts a player can pick, read from the menu itself (ENGINES.pwr2.initStates in ui/app.js). */
+var icMenu = ((/^    pwr2: [\s\S]*?initStates: \[([\s\S]*?\])\],/m.exec(
+  require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8')) || [])[1] || '')
+  .replace(/\/\*[\s\S]*?\*\//g, '').match(/\['[a-z0-9_]+'/g) || [];
+icMenu = icMenu.map(function (x) { return x.slice(2, -1); });
+var icHidden = icMenu.filter(function (ic) {
+  return !icTables.some(function (t) { return t.player && t.cols.indexOf(ic) !== -1; });
+});
+var icCols = icTables.reduce(function (all, t) { return all.concat(t.cols); }, []);
 
-console.log('\n' + BOLD + 'THE INITIAL-CONDITION TABLE vs A BOOTED PLANT  (Manuals/09 §11.0)' + RST);
+console.log('\n' + BOLD + 'THE INITIAL-CONDITION TABLE vs A BOOTED PLANT  (check:initial-conditions)' + RST);
 
 ck('the engine\'s own initial-condition list was read (not retyped)',
    shippedICs.length >= 3, shippedICs.join(', ') || 'REFUSAL MESSAGE DID NOT PARSE');
@@ -444,7 +507,9 @@ ck('the table\'s columns are EXACTLY the initial conditions the plant has — a 
    'refuses tells the player to load a state that does not exist',
    icCols.length === shippedICs.length &&
    icCols.every(function (c) { return shippedICs.indexOf(c) !== -1; }) &&
-   shippedICs.every(function (c) { return icCols.indexOf(c) !== -1; }),
+   shippedICs.every(function (c) { return icCols.indexOf(c) !== -1; }) &&
+   icMenu.length >= 3 && !icHidden.length,
+   (icHidden.length || icMenu.length < 3 ? 'ON THE MENU BUT NOT IN THE PLAYER\'S MANUAL: ' + (icHidden.join(', ') || 'menu not read') + '  ·  ' : '') +
    'table [' + icCols.join(', ') + ']  ·  plant [' + shippedICs.join(', ') + ']');
 
 /* label -> the true_state field it quotes, its tolerance, and the conversion into the manual's
@@ -482,20 +547,24 @@ icCols.forEach(function (ic) {
  * a bank-position row. And the unit suffix cannot be stripped by cutting at the first bracket:
  * `Primary pressure psi (MPa)` becomes `Primary pressure psi`, which matched nothing at all, so
  * that row was silently unchecked while the runner reported cells compared. */
+/* Every row the table had when it became movable. Each must still be in one of the tables; only the rows
+ * in IC_ROWS are compared with the plant and needed in every table. */
+var IC_LISTED = ['Plant MODE', 'Reactor power', 'Generator output', 'Control bank', 'Tavg', 'T-hot / T-cold',
+  'Primary pressure', 'Subcooling margin', 'PZR level', 'SG level', 'SG / steam pressure', 'Steam / feed flow',
+  'Fuel average temp', 'Decay heat', 'Xenon', 'Boron', 'Net reactivity', 'Source range', 'Intermediate range',
+  'SR detector', 'Condenser vacuum', 'Turbine ', 'Turbine speed', 'Main feed pumps', 'Feed control mode',
+  'Pressurizer heaters', 'Pressurizer spray', 'MSIV', 'RHR', 'ECCS mode'], icLabels = [];
 var icWrong = [], icChecked = 0;
-var icLines = md.split('\n');
-var icStart = icLines.indexOf(icHeader);
-var icEnd = icLines.findIndex(function (l, i) { return i > icStart && /^##\s/.test(l); });
-if (icEnd === -1) icEnd = icLines.length;
-icLines.slice(icStart, icEnd).forEach(function (line) {
-  if (line.charAt(0) !== '|') return;
+var icSeen = {};
+icTables.forEach(function (tab) { tab.lines.forEach(function (line) {
   var cells = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
   var label = (cells[0] || '').trim();
+  icLabels.push(label + ' ');
   var key = Object.keys(IC_ROWS).filter(function (k) { return label.indexOf(k) === 0; })[0];
   var spec = key ? IC_ROWS[key] : null;
-  if (spec) label = key;
-  if (!spec || cells.length < icCols.length + 1) return;
-  icCols.forEach(function (ic, k) {
+  if (spec) { label = key; icSeen[key] = (icSeen[key] || 0) + 1; }
+  if (!spec || cells.length < tab.cols.length + 1) return;
+  tab.cols.forEach(function (ic, k) {
     var T = booted[ic];
     if (!T) return;
     var mm = (cells[k + 1] || '').match(/(-?\d+(?:\.\d+)?)/);
@@ -506,10 +575,14 @@ icLines.slice(icStart, icEnd).forEach(function (line) {
       icWrong.push(label + ' @ ' + ic + ': manual ' + mm[1] + ', plant ' + want.toFixed(1));
     }
   });
-});
+}); });
 
+var icLost = Object.keys(IC_ROWS).filter(function (k) { return icSeen[k] !== icTables.length; })
+  .concat(IC_LISTED.filter(function (k) {
+    return !icLabels.some(function (l) { return k === 'Turbine ' ? l === k : l.indexOf(k) === 0; }); }));
 ck('the table was actually read — rows matched against booted plants',
-   icChecked >= 20, icChecked + ' cells compared across ' + Object.keys(booted).length + ' booted ICs');
+   icChecked >= 20 && !icLost.length, icChecked + ' cells compared across ' + Object.keys(booted).length + ' booted ICs' +
+   (icLost.length ? '; NO ROW for ' + icLost.join(', ') : ''));
 ck('every figure matches what that initial condition actually settles at',
    icWrong.length === 0,
    icWrong.length ? icWrong.join('  |  ') : 'all ' + icChecked + ' cells agree with the booted plant');
@@ -527,19 +600,16 @@ ck('every figure matches what that initial condition actually settles at',
  * checked against, so none is `narrative` — an unclaimed row FAILS rather than going unchecked.
  * Two rows carry more than one figure per cell (the loop split, the control-bank percent/steps)
  * and are matched by label before the generic single-number lookup runs. */
-var s1Lines = md.split('\n');
-var s1Start = s1Lines.findIndex(function (l) { return /^## 1\.0 Normal operating point/.test(l); });
-var s1End = s1Lines.findIndex(function (l, i) { return i > s1Start && /^#{2,3}\s/.test(l); });
 var s1Rows = [];
-s1Lines.slice(s1Start, s1End === -1 ? s1Lines.length : s1End).forEach(function (line) {
-  if (line.charAt(0) !== '|') return;
-  if (/^\|[\s:-]+\|/.test(line)) return;                        /* the --- rule row */
+MT.table('normal-values').forEach(function (l) {
+  var line = l.text;
+  if (/^\|[\s:-]+\|/.test(line) || !l.player) return;          /* the --- rule row; a table the player cannot open */
   var cells = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
   if (cells.length < 2 || cells[0] === 'Parameter') return;      /* the header row */
   s1Rows.push({ label: cells[0], cell: cells[1] || '' });
 });
 
-console.log('\n' + BOLD + 'THE NORMAL OPERATING POINT vs THE SAME BOOTED PLANT  (Manuals/09 §1.0)' + RST);
+console.log('\n' + BOLD + 'THE NORMAL OPERATING POINT vs THE SAME BOOTED PLANT  (check:normal-values)' + RST);
 
 var hfp = booted['hot_full_power'];
 var PZR_SP_PSI = RD.pwr2.pressurizer.CONTROL.setpoint_default_mpa * PSI;   /* the pressure ANCHOR
@@ -603,6 +673,9 @@ s1Rows.forEach(function (row) {
     s1Wrong.push(row.label + ': manual ' + n3[0] + ', plant ' + want.toFixed(1));
 });
 
+['Thot / Tcold', 'Control bank position'].concat(S1_ROWS.map(function (r) { return r.p; })).forEach(function (p) {
+  if (!s1Rows.some(function (r) { return r.label.indexOf(p) === 0; })) s1Unclaimed.push('NO ROW for ' + p);
+});
 ck('every §1.0 row is claimed by a field or a named plant constant — an unmapped row would go ' +
    'unchecked',
    s1Unclaimed.length === 0,
@@ -626,7 +699,7 @@ ck('every §1.0 figure matches the same booted hot_full_power plant',
  * A cheap boot suffices: `rated_steam` is frozen on both axes at construction (see the comment
  * beside it in `pwr2_engine.js`), so no ticking is needed — unlike the §1.0/§11.0 checks above,
  * which need a SETTLED plant to answer a different question. */
-console.log('\n' + BOLD + 'THE ADV CAPACITY FIGURE vs THE SHIPPED VALVE  (Manuals/09 §3.0)' + RST);
+console.log('\n' + BOLD + 'THE ADV CAPACITY FIGURE vs THE SHIPPED VALVE  (check:esf)' + RST);
 
 var advEng = new RD.pwr2.shell.PWR2Engine({ initial_state: 'hot_full_power' });
 var RATED_STEAM_KGS = advEng.eng.rated_steam;
@@ -636,7 +709,7 @@ ck('the rated steam flow used for the reconciliation was actually computed, not 
    RATED_STEAM_KGS > 100 && RATED_STEAM_KGS < 300,
    RATED_STEAM_KGS.toFixed(2) + ' kg/s');
 
-var advRow = md.split('\n').filter(function (l) {
+var advRow = MT.table('esf').map(function (l) { return l.text; }).filter(function (l) {
   return /^\|\s*\*\*Atmospheric dump \(ADV\)\*\*/.test(l);
 })[0] || '';
 var advM = advRow.match(/capacity\s*(?:~|≈)?\s*(\d+(?:\.\d+)?)\s*%\s*of rated steam flow/i);

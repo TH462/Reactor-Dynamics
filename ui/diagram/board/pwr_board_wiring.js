@@ -5843,10 +5843,11 @@
     imrmtlyf64y: card(330, 430, 195, 115, 'P'),
     imrqp6avzkw: key(340, 456, 55, 28),
     imrpq29jo7t: box(405, 455, 110, { labelAt: [110,-18,'r'] }),
-    ims2jv3wydh: cap(340, 495),
-    ims2jva1ff5: read(515, 494, 'r', 15, { unitSlot: 22 }),
-    ims3wxqn8e2: cap(340, 518),
-    ims3wy5oym4: read(515, 518, 'r', 12, { unitSize: 9 }),
+    /* the status word has a line of its own (2026-12-23): beside its caption "DILUTING 749→" ran 15 to 28 px into BORON STATUS */
+    ims2jv3wydh: cap(340, 490),
+    ims2jva1ff5: read(515, 489, 'r', 15, { unitSlot: 22 }),
+    ims3wxqn8e2: cap(340, 508),
+    ims3wy5oym4: read(515, 524, 'r', 12, { unitSize: 9 }),
     // PRESSURIZER (PZR)
     ims1518jad4: card(330, 550, 195, 235, 'P'),
     imro8ymb0jw: cell(335, 575, 90, 170, 'P'),
