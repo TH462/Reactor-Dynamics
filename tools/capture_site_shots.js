@@ -11,9 +11,6 @@
  *   board   board_*.webp                           index.html FIG. 4
  *   turbine turbine.webp                           about.html
  *   strip   strip.webp, strip_m.webp               index.html FIG. 3
- *   load    load.webp, load_m.webp                 physics.html
- *   xenon   xenon.webp, xenon_m.webp               physics.html (12 plant-hours: a few minutes)
- *   natural natural.webp                           physics.html
  *
  * THE PAGES SAY WHAT THE PICTURES MUST SHOW. The script reads the captions ("AT 70 % POWER, AFTER A
  * LOAD CUT FROM 100 MWe", "STEP 1 OF 14"), drives the plant to them, compares them with the board's
@@ -35,7 +32,7 @@ const LOAD_INPUT = '[data-item="imro8rmka2y"] input';   // Turbine-Generator car
 
 /* The captions. Each one is found by its shape; a page that says something else stops the script. */
 const page = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/&nbsp;/g, ' ').replace(/&deg;/g, '°');
-const HOME = page('index.html'), ABOUT = page('about.html'), PHYS = page('physics.html');
+const HOME = page('index.html'), ABOUT = page('about.html');
 function said(what, html, re) {
   const all = [...html.matchAll(new RegExp(re.source, 'g'))].map((m) => m.slice(1).map(Number).join('/'));
   if (new Set(all).size !== 1) throw new Error(what + ': the page must state it once and alike, it says ' + (all.join(' and ') || 'nothing'));
@@ -209,42 +206,6 @@ function said(what, html, re) {
     if (!near(T.hi - T.lo, fall, 1) || !near(P.hi, psi, 2.5) || !near(W.hi - W.lo, climb, 1.5)) throw new Error('the home page says ' + fall + ' °F, ' + psi + ' psi, ' + climb + ' points; see the line above');
     await windowOf(p, span + 'm'); await keep(p, 'strip'); await chart(p, 'strip', { w: 960, h: 470, hm: 440, span, unit: 'min', marks: AT });
     await p.context().close();
-  }
-
-  if (want('load')) {   // the cut is made at the left edge of the chart
-    const [from, to] = said('physics.html, load', PHYS, /CUT FROM (\d+) TO (\d+) MWe/), [span] = said('physics.html, load', PHYS, /MWe[^<]*?(\d+) MIN/);
-    const [t0, t6] = said('physics.html, water', PHYS, /warms from (\d+) °F[^<]*? to about (\d+) °F/);
-    const p = await sim('&dev=1'); await traces(p, ['mwe', 'power', 'tavg']);
-    let r = await read(p); if (!near(r.mwe, from, 1)) throw new Error('the chart says a cut from ' + from + ' MWe; the plant starts at ' + r.mwe);
-    await ride(p, 1, '10×'); const cut = await read(p);
-    await p.fill(LOAD_INPUT, String(to)); await p.press(LOAD_INPUT, 'Enter');
-    const T = {}; await ride(p, cut.min + 6.2, '10×', (r) => extremes('tavg_f')(T, r)); r = await read(p); console.log('load, 6 min  ', JSON.stringify(r)); const six = r.tavg_f;
-    await ride(p, cut.min + span, '10×', (r) => extremes('tavg_f')(T, r)); await speed(p, '1×'); await p.waitForTimeout(300);
-    r = await read(p); console.log('load, after  ', JSON.stringify(r), 'Tavg ' + f1(T)); steady(r, to);
-    if (!near(cut.tavg_f, t0, 1) || !near(six, t6, 1)) throw new Error('the page says ' + [t0, t6] + ' °F; the plant read ' + [cut.tavg_f, six]);
-    await windowOf(p, span + 'm'); await keep(p, 'load'); await chart(p, 'load', { w: 720, h: 330, hm: 360, span, unit: 'min' }); await p.context().close();
-  }
-
-  if (want('xenon')) {
-    const [span] = said('physics.html, xenon', PHYS, /XENON[^<]*? (\d+) HOURS/);
-    const p = await sim('&dev=1'); await traces(p, ['xenon', 'decay']);
-    await cmd(p, { action: 'scram' }); await p.waitForTimeout(3000);
-    let top = 0, at = 0; await ride(p, 20, '60×'); await ride(p, span * 60 - 25, '3600×', (r) => { if (r.xenon > top) { top = r.xenon; at = r.min; } }); await ride(p, span * 60, '60×');
-    await windowOf(p, span + 'h');   // before anything changes the speed: the widths on offer follow it
-    await p.waitForTimeout(300); const r = await read(p);
-    console.log('xenon        ', JSON.stringify(r), 'peak ' + top.toFixed(0) + ' % at ' + (at / 60).toFixed(1) + ' h');
-    await keep(p, 'xenon'); await chart(p, 'xenon', { w: 720, h: 330, hm: 360, span, unit: 'h' }); await p.context().close();
-  }
-
-  if (want('natural')) {   // the phone layout, cropped as the home page's loop picture is
-    const [min] = said('physics.html, FIG. 3', PHYS, /COOLANT LOOP (\d+) MINUTES AFTER THE PUMP STOPPED/);
-    const [flow] = said('physics.html, flow', PHYS, /flow has leveled out near (\d+) % of normal/), [hot, cold] = said('physics.html, legs', PHYS, /leaves the reactor at about (\d+) °F[^<]*?returns at about (\d+) °F/);
-    const p = await sim('&dev=1', true);
-    await cmd(p, { action: 'scram' }); await cmd(p, { action: 'set_rcp', running: false }); const t0 = (await read(p)).min;
-    await ride(p, t0 + min, '10×'); await speed(p, '1×'); await p.waitForTimeout(500);
-    const r = await read(p); console.log('natural      ', JSON.stringify(r)); await keep(p, 'natural');
-    if (!near(r.flow, flow, 0.5) || !near(r.hot_f, hot, 1.5) || !near(r.cold_f, cold, 1.5)) throw new Error('the page says ' + flow + ' %, ' + hot + ' °F and ' + cold + ' °F; the plant reads ' + JSON.stringify(r));
-    await wide(await clip(p, 0, 410.5, 393, 725, 2.7), 'natural.webp', 1400, 0.86); await p.context().close();
   }
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
