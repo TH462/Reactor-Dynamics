@@ -31,8 +31,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [Unreleased]
 
 **Website: the reactor is the main picture, About and Physics rewritten (owner, 2026-12-24).**
-- Home: the reactor and its coolant loop at 100 % power (a phone gets a close view of the vessel); the whole board moved to "In the simulator"; the phone note says to hold the phone upright.
-- About: 369 words to 246. Physics: four things to see on the plant with measured numbers and pictures, what is left out, and one table of methods.
+- Home: the reactor and its coolant loop at 100 % power (a phone gets the vessel alone, 200 px wide on a 393 px screen); the button stands above the picture on a phone; the whole board moved to "In the simulator"; the phone note says to hold the phone upright.
+- Home, FIG. 3 recorded again with today's plant: load 50 to 75 MWe drops Tavg 20 °F (11 °C), and unloading to 40 MWe peaks at 2268 psi (15.64 MPa).
+- About rewritten. Physics: four things to see on the plant with measured numbers and pictures, what is left out, and a table of methods. Its charts count time from the event, and xenon reads "% of normal".
 - `tools/capture_site_shots.js` takes the pictures by name (`--only`) and drives the plant to what each caption says.
 
 - **The two short walkthroughs come first** (owner, 2026-12-24: "Offer the two short ones first"). Pressure Control and Steam Generator Level

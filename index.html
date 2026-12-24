@@ -95,23 +95,23 @@
          `.hero .sub`. -->
     <p class="sub" data-flag="walkthroughs"
        data-flag-off="Real reactor physics, a whole plant you take from cold shutdown to full power and back right in your browser.">Real reactor physics, with guided walkthroughs that take you from cold shutdown to full power and back right in your browser.</p>
+    <a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Enter the control room</a>
+    <div class="alt" data-flag="walkthroughs"><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start with a walkthrough &rarr;</a></div>
   </div>
 
-  <!-- THE HERO IS THE REACTOR (owner, 2026-12-24). A phone gets a close view of the vessel from the
-       desktop board; wider screens get the coolant loop from the phone layout, where the reactor is
-       drawn larger and no card covers it. The pictures are made by tools/capture_site_shots.js, which
-       refuses to write one whose readings do not match the captions here. -->
+  <!-- THE HERO IS THE REACTOR (owner, 2026-12-24). Wider screens get the reactor and its loop as the
+       phone layout draws them. A phone gets the same reactor, larger, with the cards and readings
+       beside it left out. tools/capture_site_shots.js makes both and refuses to write one whose
+       readings do not match the captions here. -->
   <figure class="board">
     <picture>
-      <source media="(max-width: 699px)" srcset="site/shots/reactor.webp" width="1180" height="1579">
-      <img src="site/shots/loop_1400.webp" srcset="site/shots/loop_860.webp 860w, site/shots/loop_1400.webp 1400w, site/shots/loop_2120.webp 2120w" sizes="(min-width: 1200px) calc(100vw - 456px), 100vw" width="1400" height="767" fetchpriority="high" alt="The reactor at 100 % power: a glowing core under four control rods, with an orange pipe carrying hot water to the steam generator and a green pipe bringing it back.">
+      <source media="(max-width: 699px)" srcset="site/shots/reactor.webp" width="1180" height="1278">
+      <img src="site/shots/loop_1400.webp" srcset="site/shots/loop_860.webp 860w, site/shots/loop_1400.webp 1400w, site/shots/loop_2120.webp 2120w" sizes="(min-width: 1200px) calc(100vw - 456px), 100vw" width="1400" height="1119" fetchpriority="high" alt="The reactor at 100 % power: a glowing core under four control rods, with an orange pipe carrying hot water past the pressurizer to the steam generator and a green pipe bringing it back.">
     </picture>
-    <figcaption class="figno"><span class="cap-whole">FIG. 1. THE REACTOR AND ITS COOLANT LOOP AT 100 % POWER, IN THE PHONE LAYOUT</span><span class="cap-close">FIG. 1. THE REACTOR AT 100 % POWER, ON THE SLS-100 BOARD</span></figcaption>
+    <figcaption class="figno"><span class="cap-whole">FIG. 1. THE REACTOR AND ITS COOLANT LOOP AT 100 % POWER</span><span class="cap-close">FIG. 1. THE REACTOR AT 100 % POWER</span></figcaption>
   </figure>
 
   <div class="act">
-    <a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Enter the control room</a>
-    <div class="alt" data-flag="walkthroughs"><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start with a walkthrough &rarr;</a></div>
     <!-- DEV-ONLY-START - build_site.js deletes this block from every published page.
          The PWR2 physics-rebuild preview (#479): test_pwr2.html is in NOT_PUBLISHED, so a
          published link to it would be dead. The CSS gate (html[data-channel="dev"]) still
@@ -153,9 +153,10 @@
 
 <section class="sec">
   <div><h2>Raise turbine load 25 MWe and reactor power climbs 25 points before you touch a rod.</h2>
-  <p>Recorded in the simulator from 50 % power: load 50&rarr;75 MWe, rods out 20 steps, load 75&rarr;40 MWe, rods in 20 steps. Average coolant temperature (Tavg) falls 24 &deg;F on the way up; pressure spikes to 2302 psi on the way down. Recorded before load changes became gradual.</p></div>
-  <div class="chart"><picture><source media="(max-width:699px)" srcset="site/strip_load_rods_m.png" width="1200" height="1366"><img loading="lazy" src="site/strip_load_rods.png" width="1820" height="886" alt="Strip chart: reactor power, average coolant temperature, pressure and electrical output through two load changes and two rod moves."></picture>
-    <div class="ev" aria-hidden="true"><span style="left:4.2%"><b>1</b><i>Load 50&rarr;75 MWe</i></span><span style="left:22.8%"><b>2</b><i>Rods out 20 steps</i></span><span style="left:42.9%"><b>3</b><i>Load 75&rarr;40 MWe</i></span><span style="left:64.3%"><b>4</b><i>Rods in 20 steps</i></span></div>
+  <p>Recorded in the simulator from 50 % power: load 50&rarr;75 MWe, rods out 20 steps, load 75&rarr;40 MWe, rods in 20 steps. Average coolant temperature (Tavg) falls 20&nbsp;&deg;F (11&nbsp;&deg;C) on the way up. Pressure reaches 2268&nbsp;psi (15.64&nbsp;MPa) on the way down.</p></div>
+  <!-- The event positions are the ones tools/capture_site_shots.js --only=strip prints. -->
+  <div class="chart"><picture><source media="(max-width:699px)" srcset="site/shots/strip_m.webp" width="760" height="846"><img loading="lazy" src="site/shots/strip.webp" width="1920" height="906" alt="Strip chart: reactor power, average coolant temperature, pressure and electrical output through two load changes and two rod moves."></picture>
+    <div class="ev" aria-hidden="true"><span style="left:3.8%"><b>1</b><i>Load 50&rarr;75 MWe</i></span><span style="left:26.2%"><b>2</b><i>Rods out 20 steps</i></span><span style="left:40.2%"><b>3</b><i>Load 75&rarr;40 MWe</i></span><span style="left:71%"><b>4</b><i>Rods in 20 steps</i></span></div>
     <ol class="evlist"><li>Load 50&rarr;75 MWe</li><li>Rods out 20 steps</li><li>Load 75&rarr;40 MWe</li><li>Rods in 20 steps</li></ol>
     <p class="figcap">FIG. 3. STRIP CHART, 30 MIN FROM 50 % POWER</p>
   </div>
@@ -176,7 +177,7 @@
   <div class="rows">
     <div class="row"><h3>Operate the plant</h3><p>Rods, boron, pressurizer, feed, steam, turbine.</p><a href="ui/shell.html?engine=pwr2">Free play</a></div>
     <div class="row"><h3>Three Mile Island <small>new</small></h3><p>Play the 1979 accident minute by minute. A relief valve sticks open while its lamp reads closed. Do what the operators did, or save the core. Four more accidents are in the same menu.</p><a href="ui/shell.html?engine=pwr2&amp;mmode=accidents">Play the scenario</a></div>
-    <div class="row"><h3>Casualties</h3><p>Inject a pipe break, a stuck valve, a pump trip, a tube leak or a loss of feedwater, and work the recovery.</p><a href="manuals/ch6-when-things-go-wrong.html">Casualty procedures</a></div>
+    <div class="row"><h3>Casualties</h3><p>Inject a pipe break, a stuck valve, a pump trip, a tube leak or a loss of feedwater, then follow the procedure for it.</p><a href="manuals/ch6-when-things-go-wrong.html">Casualty procedures</a></div>
   </div>
   </div>
 </section>
