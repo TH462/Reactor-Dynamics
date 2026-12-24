@@ -63,7 +63,8 @@
      * MEASURED 2026-12-23, one hand setting held from step 1 to 330 degF, seeds 42 and 7: up to 12.5 % the relief valve stayed shut (12 % peaked at 408 psi); 13 % opened it
      * after 3 plant-hours, 15 % after 141 plant-minutes, 20 % after 78, 40 % after 26. */
     HEATER_HIGH: function (s) { var a = C('heater_auto')(s), d = C('heater_demand_pct')(s); return a == null ? null : a > 0 || d > 12.5 ? 1 : 0; },
-    SPRAY_AUTO: C('spray_auto'), FEED_ASKED: C('feed_asked_pct'),
+    /* what the player set under SPRAY, in %: the number in MANUAL, 0 when OFF is lit. With the coolant pump stopped nothing may flow for minutes with MANUAL lit (#973) */
+    SPRAY_SET: C('spray_demand_pct'), SPRAY_AUTO: C('spray_auto'), FEED_ASKED: C('feed_asked_pct'),
     LETDOWN_SHUT: function (s) { var o = C('letdown_open')(s), i = C('letdown_isolated')(s); return o == null ? null : o < 1 || i > 0 ? 1 : 0; },
     /* second readings, for a rule that must not trust one gauge: T-HOT and T-COLD on the diagram, and how far the water is from boiling by
      * AVG COOLANT TEMPERATURE and PRIMARY PRESSURE instead of by the SUBCOOLING MARGIN gauge */

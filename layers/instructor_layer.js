@@ -3284,7 +3284,7 @@
       R.msg = { id: m.id, since: m.since, idx: c.idx, pause: m.pause, doubt: m.doubt, say: m.say, why: m.why, next: m.next, hl: m.hl, back: back ? +back.step : null };
       R.fixed = null;
       /* the clock comes down once per message, as for a watchdog break: a speed the player picks afterwards stands */
-      if (m.pause && R.dropped[m.id] !== m.since) { R.dropped[m.id] = m.since; this._watchDrop = { id: m.id, detail: m.say[this.register] || m.say.learning }; }
+      if (m.pause && R.dropped[m.id] !== m.since) { R.dropped[m.id] = m.since; this._watchDrop = { id: m.id, rule: true, detail: m.say[this.register] || m.say.learning }; }
     } else {
       R.msg = null;
       /* "back in order" only when the condition itself cleared: not after a trip, a Leave it, or a step the rule does not listen in */

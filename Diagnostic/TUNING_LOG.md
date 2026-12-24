@@ -29,7 +29,26 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-23-develop-e (lane/instructor: the Instructor's rules on the page)
+## Session log — 2026-12-23-develop-v (lane/instructor: the rules after the Raise Power split and #973)
+
+All on the full simulator, seed 42 unless said.
+
+- **A flow reading is not a player's setting.** With the coolant pump stopped, charging spray can read 0 with MANUAL lit, so `cooldown.spray_shut_early`
+  and `cooldown.heaters_against_spray` read `spray_demand_pct`. Spray OFF at the start of cooldown 11, nothing else done: 394 to 414 psi (2.72 to 2.85 MPa)
+  for over two plant-hours, never 330 psi (2.28 MPa).
+- **The late mistake moved.** `cooldown.spray_too_long` waits for 40 °F (22 °C) of margin; in step 11 PRIMARY PRESSURE is the limit instead. Spray left on
+  after 11b: 269 psi at 10 plant-minutes, 158 at 40, 62 at 100 (1.85, 1.09, 0.43 MPa). `cooldown.spray_left_on` speaks under 315 psi and the plant settles at
+  342 psi (2.36 MPa), above the 335 the next pump start needs.
+- **A message can hold up its own cure.** In step 9, spray off 30 plant-minutes late, the margin stayed at 20 °F (11 °C) for over 90 plant-minutes: the old
+  message waited for 42 °F and kept the step paused that connects RHR. It now goes when the spray is off.
+- **Water too hot came back.** With the boron still falling, INSERT until 585 °F (307 °C) was followed by a climb to 588.9 °F (309.4 °C) in 13 plant-minutes and
+  the same message. `raise.water_too_hot` now asks for 580 °F (304 °C) and stays quiet.
+- **Three gauge cases measured the plant, not the gauge.** At the OUTPUT line of step 6 the water climbs from 552 to 588 °F (289 to 309 °C) with nobody at the
+  rods, so the hot-water rule spoke, rightly. The scripted player now keeps steering by the gauge the message names; the "no other message" check stands.
+- **Accumulator valve above 1615 psi (11.13 MPa).** It opens there; only shutting is locked. Two heatup rules had sent the player through heaters off and full
+  spray, or back to step 9.
+
+## Session log — 2026-12-23-develop-u (lane/instructor: the Instructor's rules on the page)
 
 - **Heaters too early, measured.** One hand setting held from heatup step 1 to 330 °F (166 °C), seeds 42 and 7: 8.9 % (the plant's own start) peaks at 364 psi
   (2.51 MPa), 12 % at 408 psi (2.81 MPa), 12.5 % at 416 psi (2.87 MPa), relief valve shut. 13 % opens it after 192 plant-minutes, 15 % after 141, 20 % after 78, 40 % after 26. The rule's

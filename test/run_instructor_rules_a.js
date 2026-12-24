@@ -78,9 +78,9 @@ var CASES = [
   { id: 'latch_after_10_min', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }], act_after_s: 600, within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
   { id: 'vacuum_back', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }], on_doubt: [{ wait_s: 60, slip: [{ action: 'clear_failure', failure_id: 'loss_of_condenser_vacuum' }] }, { wait_s: 1500, slip: [{ action: 'latch_turbine' }] }], within_s: 1800, ref: true, doubt: true, refused: 1, stand_min: 90, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
   { rule: 'raise.rate_too_fast', leg: 'pwr_raise_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60, good: [g('LOAD_RATE', '<', 5.01)] },
-  { rule: 'raise.letdown_isolated', leg: 'pwr_raise_power', at: 5, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
-  { rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 8, slip: [ROD(25)], within_s: 60, ref: true, good: [g('TAVG', '<', 588.5)] },
-  { id: 'too_hot_step_6', rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 6, row: 2, slip: [ROD(60)], within_s: 60, ref: true, good: [g('TAVG', '<', 588.5)] },
+  { rule: 'raise.letdown_isolated', leg: 'pwr_raise_power', at: 6, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
+  { rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 9, slip: [ROD(25)], within_s: 60, ref: true, good: [g('TAVG', '<', 588.5)] },
+  { id: 'too_hot_step_7', rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 7, row: 2, slip: [ROD(60)], within_s: 60, ref: true, good: [g('TAVG', '<', 588.5)] },
   { rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60, good: [g('LOAD_RATE', '<', 5.01)] },
   { id: 'rate_30_at_step_4', rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 45 }], within_s: 60, idle_min: 5, only: true, good: [g('LOAD_RATE', '<', 2.01)] },
   { rule: 'lower.rate_too_fast_low_load', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }], within_s: 60, idle_min: 5, good: [g('LOAD_RATE', '<', 2.01)] },
@@ -104,34 +104,35 @@ var CASES = [
   { id: 'emptied_in_step_6', rule: 'cooldown.tanks_emptying', leg: 'pwr_cooldown', at: 6, slip: [{ action: 'set_heater', power_pct: 0 }, SPRAY(50)], ignore: ['cooldown.close_the_tanks'], within_s: 60, ref: true, full: true },
   { id: 'overspray_step_8', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_letdown', open: false }, SPRAY(100)], within_s: 60, ref: true, good: [g('PZR_LEVEL', '<', 60), g('SUBCOOLING', '>', 40)] },
   { rule: 'cooldown.spray_off_step_8', leg: 'pwr_cooldown', at: 8, slip: [SPRAY(0)], within_s: 90, ref: true, good: [g('PRESSURE', '<', 430)] },
+  { id: 'spray_off_step_9', rule: 'cooldown.spray_off_step_8', leg: 'pwr_cooldown', at: 9, slip: [SPRAY(0)], within_s: 180, ref: true, good: [g('PRESSURE', '<', 430)] },
   /* deaf_until: the rules hear nothing until the level is there. At 70 % SPRAY 50 still works; from 80 % it must not be asked for (critic round 2, L5) */
   { id: 'spray_off_level_70', rule: 'cooldown.spray_off_step_8', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_letdown', open: false }, SPRAY(0)], deaf_until: g('PZR_LEVEL', '>', 70), within_s: 6000, idle_to: g('PZR_LEVEL', '>', 1), watch: [g('PZR_LEVEL', '<', 85)], good: [g('SPRAY', '>', 5)] },
   { id: 'spray_off_level_100', rule: null, leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_letdown', open: false }, SPRAY(0)], deaf_until: g('PZR_LEVEL', '>', 82), gauge: 180, no_finish: 'the pressurizer is full' },
-  { rule: 'cooldown.spray_shut_early', leg: 'pwr_cooldown', at: 11, row: 0, slip: [SPRAY(0)], within_s: 60, ref: true, good: [g('SUBCOOLING', '<', 60)] },
-  { rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 11, row: 1, slip: [], within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
-  { id: 'spray_too_long_no_hx', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 11, slip: [], within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
-  { id: 'spray_too_long_step_9', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 9, slip: [], within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
+  { rule: 'cooldown.spray_shut_early', leg: 'pwr_cooldown', at: 11, row: 0, slip: [SPRAY(0)], within_s: 60, ref: true, good: [g('PRESSURE', '<', 400), g('PRESSURE', '>', 335)] },
+  { id: 'heater_on_step_11', rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 11, row: 0, slip: [{ action: 'set_heater', auto: true }], within_s: 120, good: [g('HEATER_ON', '<', 1)] },
+  { rule: 'cooldown.spray_left_on', leg: 'pwr_cooldown', at: 11, row: 1, slip: [], within_s: 60, ref: true, good: [g('PRESSURE', '>', 335), g('PRESSURE', '<', 440)] },
+  { rule: 'cooldown.spray_too_long', follow_on: true, leg: 'pwr_cooldown', at: 9, slip: [], within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
   { rule: 'cooldown.too_fast', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 40 }], within_s: 120, ref: true, good: [g('RATE_F_HR', '>', -100)] },
   { id: 'hx_100_step_9', follow_on: true, rule: 'cooldown.too_fast', leg: 'pwr_cooldown', at: 9, slip: [{ action: 'set_rhr', active: true }], within_s: 120, ref: true, good: [g('RATE_F_HR', '>', -100), g('HX_SPLIT', '<', 9)] },
-  { rule: 'cooldown.too_slow', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 2 }], within_s: 1200, ref: true, good: [g('RATE_F_HR', '>', -100), g('RATE_F_HR', '<', -35)] },
+  { rule: 'cooldown.too_slow', leg: 'pwr_cooldown', at: 11, row: 0, slip: [{ action: 'set_rhr_hx', pct: 2 }], within_s: 1200, ref: true, good: [g('RATE_F_HR', '>', -100), g('RATE_F_HR', '<', -35)] },
   /* the same for every other doubt: the player does nothing for a long time, then follows the advice */
   { id: 'late_tanks', rule: 'heatup.tanks_locked_out', leg: 'pwr_heatup', at: 10, slip: [{ action: 'close_accumulator_valve' }], act_after_s: 1500, within_s: 60, ref: true, good: [g('ACC_OPEN', '>', 0), g('PRESSURE', '>', 1500)], full: true },
   { id: 'late_feed', rule: 'startup.feed_too_late', leg: 'pwr_startup', at: 13, slip: [], act_after_s: 420, within_s: 90, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 34)] },
   { id: 'late_dump', rule: 'lower.dump_armed', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 50 }], after_slip: { wait_s: 60, slip: [{ action: 'set_load_rate', mwe_per_min: 5 }] }, ignore: ['lower.rate_too_fast'], act_after_s: 2700, stand_min: 60, within_s: 120, ref: true, good: [g('DUMP_ARMED', '<', 1), g('DUMP', '<', 1)] },
   { id: 'late_sg_press', rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 5, slip: [{ action: 'set_load_target', mwe: 15 }, ROD(20)], act_after_s: 600, within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
-  { id: 'late_spray_off', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 11, slip: [], act_after_s: 1800, stand_min: 90, within_s: 60, ref: true, good: [g('SUBCOOLING', '>', 40)] },
+  { id: 'late_spray_off', follow_on: true, rule: 'cooldown.spray_too_long', leg: 'pwr_cooldown', at: 9, slip: [], act_after_s: 1800, stand_min: 90, within_s: 60, ref: true, good: [g('SPRAY_SET', '<', 1), g('PRESSURE', '>', 140)] },
   { id: 'late_too_fast', rule: 'cooldown.too_fast', leg: 'pwr_cooldown', at: 11, row: 2, slip: [{ action: 'set_rhr_hx', pct: 40 }], act_after_s: 2700, stand_min: 90, within_s: 120, ref: true, good: [g('RATE_F_HR', '>', -100)] },
   /* a failed gauge. `undo` repairs it at the end, and the walkthrough must then finish */
-  { rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'stuck', 310)], within_s: 120, gauge: 25, only: true, undo: 'tavg' },
-  { id: 'tavg_stuck_full_power', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 9, slip: [FAIL('tavg', 'stuck', 309.6)], within_s: 120, gauge: 60, only: true, undo: 'tavg' },
-  { id: 'tavg_dead', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
+  { rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 6, row: 1, slip: [FAIL('tavg', 'stuck', 310)], within_s: 120, gauge: 25, only: true, steer: 5, undo: 'tavg' },
+  { id: 'tavg_stuck_full_power', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 10, slip: [FAIL('tavg', 'stuck', 309.6)], within_s: 120, gauge: 60, only: true, undo: 'tavg' },
+  { id: 'tavg_dead', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 6, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
   { rule: 'lower.average_gauge_wrong', leg: 'pwr_lower_power', at: 3, row: 0, slip: [FAIL('tavg', 'dead')], within_s: 120, gauge: 30, only: true, undo: 'tavg' },
-  { id: 'thot_stuck_low', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('thot', 'stuck', 285)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
-  { id: 'tcold_stuck_high', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tcold', 'stuck', 295)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
-  { id: 'thot_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('thot', 'drift', -0.02)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'thot' },
-  { id: 'tcold_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tcold', 'drift', 0.02)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tcold' },
-  { id: 'tavg_drift_up', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', 0.01)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tavg' },
-  { id: 'tavg_drift_down', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 5, row: 1, slip: [FAIL('tavg', 'drift', -0.01)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tavg' },
+  { id: 'thot_stuck_low', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 6, row: 1, slip: [FAIL('thot', 'stuck', 285)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
+  { id: 'tcold_stuck_high', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 6, row: 1, slip: [FAIL('tcold', 'stuck', 295)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
+  { id: 'thot_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 6, row: 1, slip: [FAIL('thot', 'drift', -0.02)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'thot' },
+  { id: 'tcold_drift', rule: 'raise.loop_gauge_wrong', leg: 'pwr_raise_power', at: 6, row: 1, slip: [FAIL('tcold', 'drift', 0.02)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tcold' },
+  { id: 'tavg_drift_up', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 6, row: 1, slip: [FAIL('tavg', 'drift', 0.01)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, steer_before: true, undo: 'tavg' },
+  { id: 'tavg_drift_down', rule: 'raise.average_gauge_wrong', leg: 'pwr_raise_power', at: 6, row: 1, slip: [FAIL('tavg', 'drift', -0.01)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'tavg' },
   { id: 'low_tcold_stuck_high', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 4, row: 0, slip: [FAIL('tcold', 'stuck', 295)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'tcold' },
   { id: 'low_thot_stuck_low', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 4, row: 0, slip: [FAIL('thot', 'stuck', 275)], within_s: 120, ref: true, gauge: 30, only: true, steer: 5, undo: 'thot' },
   { id: 'low_thot_drift', rule: 'lower.loop_gauge_wrong', leg: 'pwr_lower_power', at: 5, row: 1, slip: [FAIL('thot', 'drift', -0.02)], within_s: 120, ref: 'drift', gauge: 30, only: true, steer: 5, undo: 'thot' },
@@ -150,9 +151,9 @@ CASES.forEach(function (c) { c.id = c.id || c.rule; });
 var WAIT_S = 1200, WAIT_SHORT = {
   pwr_heatup: [[/^8\./, 0, 'the plant is warming and HEATER AUTO is due at 330 degF (case heatup.heater_not_auto)']],
   pwr_startup: [[/^(10\.done|11\.)/, 60, 'the reactor is critical and power is climbing'], [/^(12\.|13\.[12]$)/, 0, 'auxiliary feed cannot carry the power (case startup.feed_too_late), and at 13.2 AUTO is due (startup.feed_left_in_man)']],
-  pwr_raise_power: [[/^(3\.done|[4-9]\.)/, 60, 'the dilution is running: power climbs by itself, and the card asks for taps a plant-minute apart']],
+  pwr_raise_power: [[/^(3\.done|([4-9]|10)\.)/, 60, 'the dilution is running: power climbs by itself, and the card asks for taps a plant-minute apart']],
   pwr_lower_power: [[/^(1\.done|[2-5]\.)/, 180, 'the boration is running: the water cools by itself, and the card asks for a look once a plant-minute']],
-  pwr_cooldown: [[/^([6-9]\.|10\.|11\.[1-6]$)/, 0, 'the spray is on: PRIMARY PRESSURE falls toward the tanks, later toward boiling (cases dawdle_step_6, cooldown.spray_too_long)']] };
+  pwr_cooldown: [[/^([6-9]\.|10\.|11\.[1-3]$)/, 0, 'the spray is on: PRIMARY PRESSURE falls toward the tanks, toward boiling, and in step 11 below what the next pump start needs (cases dawdle_step_6, cooldown.spray_too_long, cooldown.spray_left_on)']] };
 var LEGS = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'];
 /* D: each breaks one rule (or the evaluator) and names the job that must then fail */
 var BREAKS = [
@@ -160,6 +161,14 @@ var BREAKS = [
   { id: 'nags_level', job: 'pwr_startup', why: 'the steam generator limit set at the level a correct run has', f: function (R) { R('startup.feed_too_late').when[0].v = 37; } },
   { id: 'late', job: 'cooldown.spray_shut_early', why: 'the rule waits 30 plant-minutes', f: function (R) { R('cooldown.spray_shut_early').hold_s = 1800; } },
   { id: 'wrong_advice', job: 'heatup.boiling', why: 'the advice says OFF where it must say AUTO', f: function (R) { R('heatup.boiling').next[0].press = [{ action: 'set_heater', power_pct: 0 }]; } },
+  { id: 'flow_graded', job: 'pwr_cooldown', why: 'the spray rule reads what flows: right after the pump stops nothing flows with MANUAL lit (#973)', f: function (R) { R('cooldown.spray_shut_early').when[0].r = 'SPRAY'; } },
+  { id: 'heaters_by_flow', job: 'heater_on_step_11', why: 'the heater rule reads what flows, about 4 % on charging water (#973)', f: function (R) { R('cooldown.heaters_against_spray').when[1].r = 'SPRAY'; } },
+  { id: 'waits_for_margin', job: 'late_spray_off', why: 'the message waits for a margin that only RHR brings back, and pauses the step that connects RHR', f: function (R) { R('cooldown.spray_too_long').clear.push(g('SUBCOOLING', '>', 42)); } },
+  { id: 'slow_wrong_way', job: 'cooldown.too_slow', why: 'HX SPLIT is set to 2 and not to 11', f: function (R) { var r = R('cooldown.too_slow'); r.next[0].press[0].pct = 2; r.next.length = 1; } },
+  { id: 'valve_not_opened', job: 'heatup.tanks_locked_out', why: 'the valve is not opened', f: function (R) { R('heatup.tanks_locked_out').next[0].press = []; } },
+  { id: 'valve_not_opened_again', job: 'heatup.tanks_shut_again', why: 'the same, later', f: function (R) { R('heatup.tanks_shut_again').next[0].press = []; } },
+  { id: 'left_on_deaf', job: 'cooldown.spray_left_on', why: 'nobody says that the spray is still on', f: function (R) { R('cooldown.spray_left_on').when[1].v = 100; } },
+  { id: 'old_steps', job: 'tavg_stuck_full_power', why: 'the gauge rule stops at step 9, where Raise Power ended before its step 4 was split', f: function (R) { R('raise.average_gauge_wrong').steps = [1, 9]; } },
   { id: 'no_rewind', job: 'cooldown.tanks_emptying', why: 'the advice only closes the valve', f: function (R) { R('cooldown.tanks_emptying').next[1].press = [{ action: 'close_accumulator_valve' }]; } },
   { id: 'rewind_wrong_step', job: 'tanks_open_at_3', why: 'back to step 8 for a valve opened in step 3', f: function (R) { R('heatup.tanks_emptying').next[0].press[0].step = 8; } },
   { id: 'dead_gauge', job: 'raise.letdown_isolated', why: 'the rule reads a gauge that does not exist', f: function (R) { R('raise.letdown_isolated').when[0].r = 'NO_SUCH'; } },
@@ -320,6 +329,11 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
         var lv = s.true_state.sg_level_pct; ring.push([t, lv]); while (ring.length > 2 && t - ring[1][0] >= 180) ring.shift();
         if (refAt == null && t - ring[0][0] >= 180 && Math.abs(lv - ring[0][1]) < 0.8) refAt = t;
       } else if (rule && refAt == null && rule.when.every(function (p) { var v = p.r ? E.read(s, p.r) : null; return p.op === 'refused' || p.op === 'flat' || p.op === 'rose' || p.op === 'fell' || (v != null && (p.op === '<' ? v < p.v : v > p.v)); })) refAt = t;
+      /* steer: the player keeps AVG COOLANT TEMPERATURE at the program (547 degF + LOAD / 3) with the gauge the MESSAGE names, one tap a degree, 8 at most, each plant-minute.
+       * It goes on by the last gauge named while no message stands, as the step's own lines ask (2026-12-23: with ten steps, row 1 of step 6 finds the water on its way from 552 to
+       * 588 degF, and a player who stopped there met raise.water_too_hot, rightly). steer_before: it starts at the slip, by AVG COOLANT TEMPERATURE, as the card says. */
+      if (CASE.steer && (o.m || rep.by || CASE.steer_before) && t - (rep.steered || followFrom || t0) >= 60) { rep.steered = t; var by = o.m && /^Go by (AVG COOLANT|the middle of T-HOT)/.exec(o.m.next); if (by) rep.by = by[1]; else if (!rep.by && CASE.steer_before) rep.by = 'AVG COOLANT';
+        if (!rep.by) rep.followed.push('no gauge named: ' + o.m.next.slice(0, 60)); else { var off = 547 + E.read(s, 'LOAD') / 3 - E.read(s, rep.by === 'AVG COOLANT' ? 'TAVG' : 'LOOP_AVG'); if (Math.abs(off) > 1) send(ROD(Math.max(-8, Math.min(8, Math.round(off))))); } }
       if (rule && rep.spoke_s == null) {
         if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - (rep.t_slip || t0)) / 60).toFixed(1); rep.before = snap(); followFrom = t; rep.cleared_min = null; }
         else if ((!CASE.ref || refAt != null) && t - (CASE.ref ? refAt : t0) > CASE.within_s + 60) { rep.stuck = 'never spoke in ' + (CASE.within_s + 60) + ' s'; break; }
@@ -329,9 +343,6 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       if (followFrom == null) followFrom = t;
       if (t < followFrom) followFrom = t;
       if (CASE.gauge && t - t0 >= CASE.gauge * 60) { rep.cleared_min = 'gauge'; rep.end = snap(); rep.repaired = true; if (CASE.undo) { svc.handleCommand({ action: 'clear_instrument_failure', instrument_id: CASE.undo }); } break; }
-      /* steer: the player keeps AVG COOLANT TEMPERATURE at the program (547 degF + LOAD / 3) with the gauge the MESSAGE names, one tap a degree, 8 at most, each plant-minute */
-      if (CASE.steer && o.m && t - (rep.steered || followFrom) >= 60) { rep.steered = t; var by = /^Go by (AVG COOLANT|the middle of T-HOT)/.exec(o.m.next);
-        if (!by) rep.followed.push('no gauge named: ' + o.m.next.slice(0, 60)); else { var off = 547 + E.read(s, 'LOAD') / 3 - E.read(s, by[1] === 'AVG COOLANT' ? 'TAVG' : 'LOOP_AVG'); if (Math.abs(off) > 1) send(ROD(Math.max(-8, Math.min(8, Math.round(off))))); } }
       if (CASE.steer) rep.true_end = +(s.true_state.tavg_c * 1.8 + 32 - 547 - s.control_state.load_target_mwe / 3).toFixed(1);
       if (!o.m || (o.m.id !== CASE.rule && !o.m.press.length)) {   // nobody touches anything
         if (rep.cleared_min == null) rep.cleared_min = +((t - followFrom) / 60).toFixed(1);
