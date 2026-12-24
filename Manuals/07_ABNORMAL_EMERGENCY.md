@@ -365,9 +365,9 @@ A primary-coolant leak from the cold leg. Severity is the break size: 0 – 100 
 
 ### Symptoms
 - Reactor trip within seconds — from full power, on overtemperature ΔT at about 6 s  
-- Rapid depressurization — at full size, 2235 psi (15.41 MPa) to about 760 psi (5.24 MPa) in 2 minutes  
+- Rapid depressurization — at full size, 2235 psi (15.41 MPa) to about 1015 psi (7.00 MPa) in 2 minutes, then slower while the water boils  
 - Inventory collapse; voids; pressurizer level off the bottom of the scale  
-- HPI, then the accumulators as pressure falls — at full size they are empty by about 8 minutes  
+- HPI, then the accumulators as pressure falls — at full size they start at about 7½ minutes and are empty by about 15  
 
 ### Immediate actions
 

@@ -30,6 +30,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **A break in the cold leg passes what a real one can (#946).** The hole now chokes: hot water and steam
+  leave no faster than critical flow allows (homogeneous equilibrium model, checked against the NRC's Moody
+  readings), where before it passed up to about four times that. With the loop stopped, the hole takes water
+  while the pipe's level stands above it and steam once it is below, and water in the cold leg drains into
+  the vessel. Measured, pump stopped at 60 s with every injection train working: the 40 % break peaks at 1053 °F (567 °C)
+  where it melted fuel at 3362 °F (1850 °C) before; every size to 70 % stays under the 2200 °F
+  (1204 °C) limit. Breaks of 85 % and 100 % still damage fuel. The tube rupture and the pump seal leak are
+  unchanged. No save change.
+
 - **Three Mile Island re-timed on the plant whose pressurizer loses heat and drains** (#972, 2026-12-23). MEASURED seeds 42, 7 and 4660: the core uncovers at
   1 h 27 min (was 1 h 29), the fuel is damaged at 2 h 9 min (2 h 11), the block valve shuts at about 10 h (11) and the last STOP and RCP ON come at about 11 h (12).
   Then ten hours with nothing pressed: 2,225-2,233 psi, over 100 °F of margin. The HEATER AUTO step no longer un-checks for about 50 seconds when PRESSURIZER LEVEL dips under 17 % and the
