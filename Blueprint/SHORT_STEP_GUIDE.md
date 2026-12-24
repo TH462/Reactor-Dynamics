@@ -2,7 +2,7 @@
 
 **Status: technique, not authority.** The ruling is in `RULINGS.md` (owner, 2026-12-24): the short form replaces the long one, on
 the desktop and on the phone. Lower Power (`pwr_lower_power`) is the worked example. The code is `RD.CklShort`, end of
-`ui/manual_procedures.js`; the card is `cklShortDo`, `cklShortTicks` and `cklShortMore` in `ui/app.js`.
+`ui/manual_procedures.js`; the card is `cklShortDo`, `cklShortHead`, `cklShortTicks` and `cklShortMore` in `ui/app.js`.
 
 ## Which files you may touch
 
@@ -16,6 +16,18 @@ One helper per walkthrough, each in its own folder. Touch only:
 | `test/run_all.js` | only the count of a route part you added an injection to |
 
 If a check or the form itself must change, say so in your report. Do not change it in your folder: seven others use it.
+
+## What the card looks like
+
+- **Goal, numbered actions, alarm line, "Checks", More, the buttons.** The ticks stand under the word "Checks", so they do not read as a second list of
+  things to do. The suggested time warp is on the same line, at the right.
+- **One action is marked.** Entries that share a row and have no `until` are marked together, because the board cannot tell them apart.
+- **On a phone the closed step is "Step 2 of 5" and under it the marked action, two lines at most.** Words in brackets, "(CONTROL column)", are left to the
+  open step. `run_ckl_short` fails on an action that needs three lines at 360 px: about 80 characters, fewer with many capitals. "press Enter" counts as
+  "press Enter or Set". Too long: shorten it, or make two actions of it.
+- **"Press Continue" is said once**, beside the button. Do not write it in an action.
+- A number and its unit stay on one line. The card does that; write a plain space.
+- More's text scrolls into view when it opens. "scroll for more" shows whenever the button row covers something.
 
 ## The fields
 
@@ -33,7 +45,7 @@ A step is short when it has `do`.
 | `accs[].keep: true` | a limit that only has to stay true | only while it is broken |
 | `more_if: [{ p, op, v, say }]` | a line by More while the board reads that | only while the Instructor's rules are off |
 | `aim`, `note`, `why`, rows' `note` | background | behind More, unchanged |
-| `wait_speed`, `speed_text`, rows' own | the time warp line (below) | under the alarm line |
+| `wait_speed`, `speed_text`, rows' own | the suggested time warp (below) | beside "Checks" |
 
 **Not drawn:** `target`, `control`, `label`, `pair`. A row's `ask` and `ask_1m` must be deleted. `run_ckl_short` fails on any
 field it does not know, so nothing disappears silently.
@@ -47,11 +59,14 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
 
 1. Read your walkthrough's steps, and its entries in `ROUTES` and `MUTATIONS` in `test/run_walkthrough_routes.js`.
 2. For each step write `text`, then `do`, then a `tick` on every row, then delete every `ask` and `ask_1m`.
-   - A repeated action ("Once a plant-minute, if ...") has no `until`, and needs a next action that says when to stop.
+   - The key goes with the typing: "Type 75 in LOAD and press Enter." is one action. "Press Enter." alone fails the check.
+   - A repeated action ("If ..., tap INSERT 3 times a plant-minute.") has no `until`, and needs a next action that says when to stop.
    - The mark stays on an action with `until` until the board shows it done. An action without `until` shares the mark with the others of its row.
+   - An `until` that is already true when the step starts draws the action as done before the player has done anything. Check it at the step's own start.
    - `rows` of a `fix` lists every row during which it must come first, and the kept row itself.
    - **Never use `fix`, or `until`, on a noisy reading** (ΔREF, COOLDOWN RATE, STARTUP RATE, a level): the action flickers on and off.
-     Use it on what the player sets: RATE, LOAD, a mode, a valve position.
+     Use it on what the player sets: RATE, LOAD, a mode, a valve position. One exception: `until` on a level or a flow is safe when that action is the
+     only one for its row, because then there is no other action for the mark to jump to.
    - Keep an order in the words the route reads: "Press SLOW, then hold WITHDRAW until ...", "above +5.0 °F, tap INSERT: one tap per
      degree off, up to 8 in one go". `READS` and `FACE` in the route runner list them.
    - "Type 15 in LOAD" needs an `until` at 15 (`load_cmd_mwe` for LOAD, `load_rate_mwe_min` for RATE): the check compares the two.
@@ -69,8 +84,9 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
    The notes behind More promise one in heatup 8 and 10, startup 1, shutdown 1, cooldown 2, 4 and 5: use the first form there.
    One gated route must light each named kind, and an injection that deletes the line must go red **on that route**. An alarm that lights
    only on the chained plant needs `chain: '...'` on the injection (example: `lower_2_no_alarm_line`).
-4. **Time warp.** The line follows the row the player is on: the row's `speed_text`, else its `wait_speed`, else the step's `speed_text`,
-   else the step's `wait_speed`. A step that is at 1× throughout has no line. The longest one counts against the word limit, so shorten a
+4. **Time warp.** The card says "Suggested time warp: 10×." It follows the row the player is on: the row's `speed_text`, else its `wait_speed`, else the
+   step's `speed_text`, else the step's `wait_speed`. At 1× it says nothing, unless the clock runs faster than that: then "Suggested time warp: 1×."
+   Nothing below it moves when it changes. The longest one counts against the word limit, so shorten a
    long `speed_text`. A step with `moving_speed` must have a `speed_text` that says so ("5× while the rods move, then 10×.").
    Do not change a `wait_speed`: it runs the clock.
 5. Do not touch `p`, `op`, `v`, `tol`, `hold`, `cmd`, `label`, or the order of the rows.
@@ -89,7 +105,7 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
 - `name: { p: ['NAME ON THE BOARD', function (v) { return shown; }] }`: a reading `NAME` in `run_ckl_short.js` lacks. `h.F` is °C to °F.
 - `exempt: [goal lines that print "MW" as the turbine card does]`, for `run_style`.
 - `breaks: [{ name, check, step, run: function (x) { change x.s } }]`: your own injections. `check` is one of words, rows, numbers,
-  hidden, readable, kept, taps, lost, alarmLine. They share one line of output, so the count in `run_all.js` does not move.
+  hidden, readable, kept, taps, lost, alarmLine, twoLines. They share one line of output, so the count in `run_all.js` does not move.
 
 ## Route policies
 

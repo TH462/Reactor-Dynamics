@@ -313,6 +313,6 @@
     'pwr_lower_power-2': ["A faster RATE makes the steam dump"],
     'pwr_lower_power-4': ["At 5 MW/min the coolant gets hot"],
     'pwr_lower_power-5': ["If it gets hotter than that, the", "If COOLDOWN RATE reads below −30 °F/hr", "The water keeps cooling until you withdraw"],
-    'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,", "If OFF is already lit under SPRAY,"]
+    'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,"]
   };
 })();

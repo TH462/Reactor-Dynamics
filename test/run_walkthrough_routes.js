@@ -123,7 +123,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 1, re: /every (\d+) plant-minutes\. If the plant cools slower than -(\d+) °F per hour[^.]*, raise HX SPLIT by (\d+)\. If it cools faster than -(\d+) °F per hour, lower HX SPLIT by (\d+)/, order: [1, 2, 3, 4, 0] };
+var COOL11_STEER = { after_row: 1, re: /Every (\d+) plant-minutes, read COOLDOWN RATE\. Slower than −(\d+) °F\/hr: raise HX SPLIT by (\d+)\. Faster than −(\d+) °F\/hr: lower it by (\d+)/, order: [1, 2, 3, 4, 0] };
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -166,7 +166,7 @@ var ROUTES = {
       '#12': { policy: 'tap_until', dwell: 60, stated_max_min: 35 },   // 12b note: "About 25 plant-minutes"
       /* #13 (#808) the feed transfer runs the DEFAULT policy: the step's own entry press (50 gpm in SG
        * FEED RATE), then each row's press as it goes live — AUTO once level reads 60 %, then aux feed STOP */
-      '#13': { policy: 'feed_fill' },
+      '#13': { policy: 'feed_fill', taps: 5 },   // the 5 of the "above 5 %" line, which the policy reads
       '#14': { policy: 'pulses', k: 2, rate_le: 99, until_p: 5.05, peak: true, dwell: 60, stated_max_min: 5 },   // "tap WITHDRAW twice, then wait one plant-minute ... repeat until above 5 %" (layman pass 14 S-1: the +0.10 cue never fired for a player who waited out each pull; about 4 pulls, 3 to 5 plant-min; MEASURED 2026-10-15 rc6: 3.9-4.1, seeds 42/7/1, typical + chain, so 4 sat on the platform-math edge)
       '#15': { policy: 'seq', cmds: [{ action: 'latch_turbine' }, { action: 'set_load_target', mwe: 10 }] },   // 15a, 15b; 15c's AUTO pressed when its row is live
       /* #30 (2026-12-14): old steps 16 and 17 are ONE step, rows 16a-16c — IR, then PR, each its own press */
@@ -584,15 +584,15 @@ var ROUTES = {
       { id: 'spray_slow_30', kind: 'slow', at: '#2', must_complete: true, forbid: ['pzr_pressure_low'], set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', from_row: 2, then_s: 34, cmd: { action: 'set_spray', pct: 0 } }] } },   /* 30 -> 34: the row ticks 5 psi, 4 s, before the tile reads 2200 */
-      /* two plant-minutes slow: the warning lights, the next step still brings the plant back */
-      { id: 'spray_late_120', kind: 'slow', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
+      /* two plant-minutes slow: the warning the text behind More names lights, the next step still brings the plant back */
+      { id: 'spray_late_120', kind: 'slow', at: '#2', must_complete: true, lights: ['pzr_pressure_low'], set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.172, then_s: 120, cmd: { action: 'set_spray', pct: 0 } }] } },
-      /* OFF at 2215 psi, then MANUAL again as 2b's note says */
+      /* OFF at 2215 psi, then MANUAL again as action 2 says */
       { id: 'spray_short', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.272, cmd: { action: 'set_spray', pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /If you pressed OFF too early and pressure stays above 2205 psi, press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 90, if_text: /If it then stays above 2205 psi, press MANUAL again/, cmd: { action: 'set_spray', pct: 50 } },
         { ins: true, p: 'primary_pressure', op: '<', v: 15.172, after_s: 90, cmd: { action: 'set_spray', pct: 0 } }] } },
       /* OFF once, at 2204 psi, and no second press: inside the row's 5 psi of margin (2026-12-23; the seed 42 strand). Injection press_grade_2200_2 */
       { id: 'spray_off_2204', kind: 'short', at: '#2', must_complete: true, set: { policy: 'when', base: 'observe', on: [
@@ -638,6 +638,10 @@ var ROUTES = {
       { id: 'feed_late_500', kind: 'slow', at: '#3', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'sg_level_pct', op: '>', v: 0, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
         { p: 'sg_level_pct', op: '>', v: 64.5, then_s: 120, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
+      /* 550 left in until the high-level alarm lights at 75 %, then only what the card's face says: 500, and on to step 4 */
+      { id: 'feed_high_75', kind: 'slow', at: '#3', must_complete: true, lights: ['sg_level_high'], set: { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 75.5, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
       /* the load goes up and AUTO comes 90 plant-s after the level reads 60 */
       { id: 'auto_late_90', kind: 'slow', at: '#5', must_complete: true, forbid: ['sg_level_low'], set: { delay_s: 90 } },
       /* LOAD pressed late at step 6, then 60 s to notice Continue: the flat wait before the press must not count toward settled */
@@ -1056,6 +1060,8 @@ function OLD_BORON_STARTUP(P) {
 }
 var OLD_BORON_TOPS = { '#5': { policy: 'pull_count', top: 80, tap_wait_s: 30 }, '#6': { policy: 'pull_count', top: 155, tap_wait_s: 30 }, '#7': { policy: 'pull_count', top: 192 } };
 /* #878 critic round 1: step 6 as first shipped, a level row that reads steady */
+/* an action of a short step, found by its words */
+function doOf(P, i, words) { var d = P.steps[i].do.filter(function (q) { return q.t.indexOf(words) >= 0; })[0]; if (!d) throw new Error('step ' + (i + 1) + ' has no action "' + words + '"'); return d; }
 function LEVEL_STEADY_6(P) {
   var a = P.steps[5].accs; a[1] = Object.assign({}, a[1], { p: 'sg_level_pct', op: 'steady', v: 0.02, window: 120 });
   delete a[1].hold_s; delete a[1].tol; a.length = 3; delete P.steps[5].replay_then;
@@ -1066,6 +1072,8 @@ function reword(st, re, to, n) { var k = 0; st.do = st.do.filter(function (d) { 
   if (k !== (n == null ? 1 : n)) throw new Error('injection: ' + re + ' found ' + k + ' times on "' + st.text + '"'); }
 function dropRows(st, gone) { var keep = st.accs.map(function (e, i) { return gone(e) ? -1 : i; }).filter(function (i) { return i >= 0; });
   st.accs = keep.map(function (i) { return st.accs[i]; }); st.do = st.do.map(function (d) { return Object.assign({}, d, { rows: d.rows.map(function (r) { return keep.indexOf(r); }).filter(function (r) { return r >= 0; }) }); }).filter(function (d) { return d.rows.length; }); }
+/* take a sentence off the action of a short step that says it */
+function CUT_DO(st, words) { var d = st.do.filter(function (x) { return x.t.indexOf(words) >= 0; })[0]; if (!d) throw new Error('no action says "' + words + '"'); d.t = d.t.replace(words, ''); }
 var MUTATIONS = [
   /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
   { id: 'hold_row_always_overtaken_3', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
@@ -1144,19 +1152,25 @@ var MUTATIONS = [
     mutate: function (P) { var e = P.steps[5].accs[0]; e.op = '<'; e.v = 51.5; delete e.tol; } },
   { id: 'level_no_note_2', leg: 'pwr_sg_level', route: 'auto_early_2', expect: 'must_complete',
     why: "step 2b without 'Level not falling? Type 450 again'",
-    mutate: function (P) { delete P.steps[1].accs[1].note; P.steps.length = 2; } },
+    mutate: function (P) { CUT_DO(P.steps[1], ' If the level is not falling, type 450 again.'); P.steps.length = 2; } },
   { id: 'level_no_note_3', leg: 'pwr_sg_level', route: 'feed_500_early_3', expect: 'must_complete',
     why: "step 3b without 'Level not climbing? Type 550 again'",
-    mutate: function (P) { delete P.steps[2].accs[1].note; P.steps.length = 3; } },
+    mutate: function (P) { CUT_DO(P.steps[2], ' If the level is not rising, type 550 again.'); P.steps.length = 3; } },
   { id: 'level_no_note_5', leg: 'pwr_sg_level', route: 'man_again_5', expect: 'must_complete',
     why: "step 5b without 'Level not climbing? Press AUTO again'",
-    mutate: function (P) { delete P.steps[4].accs[1].note; P.steps.length = 5; } },
+    mutate: function (P) { CUT_DO(P.steps[4], ' If the level is not rising, press AUTO again.'); P.steps.length = 5; } },
   { id: 'press_no_note_3', leg: 'pwr_pressure_control', route: 'heaters_off_3', expect: 'must_complete',
-    why: "step 3b without its way back to MANUAL",
-    mutate: function (P) { delete P.steps[2].accs[1].note; P.steps.length = 3; } },
+    why: "step 3 without its way back to MANUAL",
+    mutate: function (P) { CUT_DO(P.steps[2], ' If pressure is not rising, press MANUAL under HEATER again.'); P.steps.length = 3; } },
   { id: 'press_no_note_6', leg: 'pwr_pressure_control', route: 'heaters_off_6', expect: 'must_complete',
-    why: "step 6b without 'Pressure not climbing?'",
-    mutate: function (P) { delete P.steps[5].accs[1].note; } },
+    why: "step 6 without 'If pressure is not rising, press AUTO under HEATER'",
+    mutate: function (P) { CUT_DO(P.steps[5], ' If pressure is not rising, press AUTO under HEATER.'); } },
+  { id: 'press_quick_off_2', leg: 'pwr_pressure_control', route: 'spray_late_120', expect: 'lights',
+    why: 'step 2 ended at the spray press, before pressure falls: the low-pressure warning never comes, and the text behind More names an alarm nobody sees',
+    mutate: function (P) { P.steps[1].accs.length = 1; P.steps.length = 2; } },
+  { id: 'level_stop_60_3', leg: 'pwr_sg_level', route: 'feed_high_75', expect: 'lights',
+    why: 'step 3 over at the 550 gpm press: the level never reaches 75 %, and the text behind More names an alarm that never comes',
+    mutate: function (P) { P.steps[2].accs.length = 1; P.steps.length = 3; } },
   { id: 'level_wait_40', leg: 'pwr_sg_level', route: 'auto_late_90', expect: 'forbid',
     why: 'step 4 graded at 40 % instead of 60: a player 90 plant-s late with AUTO lights the low-level warning',
     mutate: function (P) { P.steps[3].accs[2].v = 40.5; P.steps.length = 5; } },
@@ -1164,11 +1178,11 @@ var MUTATIONS = [
     why: '#952: 8b graded on any pressure instead of the OFF lamp: it ticks on entry with the heaters ON and the wait runs heated',
     mutate: function (P) { var e = P.steps[7].accs[1]; e.p = 'pressure_mpa'; e.op = '>'; e.v = 0; } },
   { id: 'heatup_8e_stale_alarms', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: 'layman #952 S-1: 8e\'s note put back to the pre-2026-12-17 text (Shutdown Cooling Not In Service and Pressurizer Level Above Program), two alarms the player\'s route no longer raises in step 8',
-    mutate: function (P) { P.steps[7].accs.filter(function (e) { return /Expect four alarms/.test(e.note || ''); })[0].note = 'Expected alarms: Shutdown Cooling Not In Service and Pressurizer Level Above Program. At 665 psi the clock drops to 1×.'; } },
+    why: 'layman #952 S-1: step 8\'s alarm line put back to the two alarms of the pre-2026-12-17 text (Shutdown Cooling Not In Service and Pressurizer Level Above Program), two alarms the player\'s route no longer raises in step 8',
+    mutate: function (P) { if (!/low coolant temperature/.test(P.steps[7].alarm)) throw new Error('heatup_8e_stale_alarms: no alarm line'); P.steps[7].alarm = 'Expect alarms for shutdown cooling not in service and high pressurizer level.'; } },   /* the face's alarm line since 2026-12-24 (short form) */
   { id: 'heatup_10_standing_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: 'critic round 1 MEDIUM 1: step 10\'s "lit since step 8" note without Low Coolant Temperature, which is lit at entry',
-    mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/lit since/.test(e.note || '')) e.note = e.note.replace('Low Coolant Temperature (it clears near 533 °F), ', ''); }); } },
+    why: 'critic round 1 MEDIUM 1: step 10\'s alarm line without low coolant temperature, which is lit at entry',
+    mutate: function (P) { var a = P.steps[9].alarm; P.steps[9].alarm = a.replace('low coolant temperature, ', ''); if (P.steps[9].alarm === a) throw new Error('heatup_10_standing_unnamed: not on the line'); } },
   /* RE-AIMED 2026-12-21-develop-e (#860). Was heatup_10_caution_unnamed (step 10 without its Pressurizer Level Above Program note); on the
    * slower heat-up that caution no longer lights on the typical route (the note is now hedged for chain round 2, where it does), and the injection went blind. The invariant
    * it guards is the caution half of `named_alarms` (a newly-lit caution on an operating leg's typical route is named), so it moves to the
@@ -1176,8 +1190,13 @@ var MUTATIONS = [
    * rule was built from. Validated on both plants: that caution lit in step 9 before #860 too (manual_procedures LAYMAN 2026-12-21 S-1). */
   { id: 'heatup_9_caution_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: '2026-12-21 cautions sweep: step 9 without its Accumulators Still Lined Up note -- the caution lights at 690 psia unnamed (the layman case the rule was built from)',
-    mutate: function (P) { var n = 0; P.steps[8].accs.forEach(function (e) { if (/Accumulators Still Lined Up/.test(e.note || '')) { delete e.note; n++; } });
-      if (n !== 1) throw new Error('heatup_9_caution_unnamed: note not found'); } },
+    mutate: function (P) { if (!P.steps[8].alarm) throw new Error('heatup_9_caution_unnamed: no alarm line'); delete P.steps[8].alarm; } },
+  { id: 'heatup_8_no_alarm_line', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
+    why: 'step 8 without its alarm line: the four alarms of 350 degF light unnamed',
+    mutate: function (P) { if (!P.steps[7].alarm) throw new Error('heatup_8_no_alarm_line: no line to delete'); delete P.steps[7].alarm; } },
+  { id: 'heatup_10_level_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
+    why: 'step 10\'s alarm line without high pressurizer level, which lights near 397 degF',
+    mutate: function (P) { var a = P.steps[9].alarm; P.steps[9].alarm = a.replace(', high pressurizer level', ''); if (P.steps[9].alarm === a) throw new Error('heatup_10_level_unnamed: not on the line'); } },
   /* critic round 1 L2: raise power 5's caution note removed. The caution lights on seeds 42/123/1 (2 s) and on late_pull_7 / cold_late_6; the
    * typical route is graded on its default seed, so the injection is a typical-route one and reds only where the seed lights it (measured below). */
   /* seed 5 since 2026-12-23 (lane/findings): 4a at 1x and the step's own rung after it moved the noise phase. MEASURED pzr_level_dev_low in step 5 at +404 s on
@@ -1235,16 +1254,20 @@ var MUTATIONS = [
    * count lags the rods about 5 steps, the core passes critical (207.1-207.7) before the tile reads 7.0e3, and SR HIGH FLUX
    * trips the reactor (MEASURED 3 of 3 at 10x). The typical route reads its speed off the card, so this goes red on 'complete'. */
   { id: 'startup8_med_hold', route: 'typical', expect: 'complete',
-    why: 'step 8a asking for the hold without SLOW (the rc5 text: the count-led hold at MED released at 209-211)',
-    mutate: function (P) { P.steps[7].accs[0].ask = P.steps[7].accs[0].ask.replace('Press SLOW, then hold', 'Hold'); } },
+    why: 'step 8 asking for the hold at MED (the rc5 text named no speed; a card with none now stops the run: FACE, hold_count)',
+    mutate: function (P) { var d = doOf(P, 7, 'Press SLOW and check'); d.t = d.t.replace('Press SLOW', 'Press MED'); } },
   /* 2026-12-23 (#972): step 7 at MED held to the COUNT at 10x, the card before S-10: let go 2 wall-s late it settles near 20,000 counts a
    * second, past step 8's whole range. And step 6 naming no speed: the player keeps step 5's FAST. */
   { id: 'startup7_med_to_count', route: 'late_let_go_7', expect: 'starts_short',
     why: 'step 7 held at MED to the count with no 5x rung (bank 488-489 of a critical 492)',
-    mutate: function (P) { var a = P.steps[6]; delete a.moving_speed; a.accs[0].ask = 'Press MED, then hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.'; } },
+    mutate: function (P) { var a = P.steps[6]; delete a.moving_speed; doOf(P, 6, 'until CONTROL ROD POSITION').t = 'Press MED, then hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.'; } },
+  /* a promised alarm that does not light, and the one standing at entry left unnamed. (The line deleted: run_ckl_short, `known` 1 in test/ckl_short/pwr_startup.js.) */
+  { id: 'startup_1_wrong_alarm', route: 'typical', expect: 'named_alarms',
+    why: 'step 1 promising low pressurizer pressure instead of the turbine trip that is lit',
+    mutate: function (P) { P.steps[0].alarm = 'Expect an alarm for low pressurizer pressure.'; P.steps.length = 1; } },
   { id: 'startup6_no_speed', route: 'typical', expect: 'rod_speed',
-    why: 'step 6 asks for the hold and names no rod speed (step 5 left it on FAST)',
-    mutate: function (P) { P.steps[5].accs[0].ask = P.steps[5].accs[0].ask.replace('Press MED, then hold', 'Hold'); } },
+    why: 'step 6 asks for FAST while the board lights MED (a card that names no speed stops the run: FACE, hold_count)',
+    mutate: function (P) { var d = doOf(P, 5, 'Press MED, then hold'); d.t = d.t.replace('Press MED', 'Press FAST'); } },
   /* #824: the three fixes, each re-opened. 12a without its row-level `overtaken`: the stop-short player strands with
    * REACTOR POWER at 1.0 % and trips on SG LO-LO. */
   { id: 'startup12_no_overtaken', route: 'stop_short_12', expect: 'must_complete',
@@ -1263,7 +1286,7 @@ var MUTATIONS = [
     mutate: function (P) { P.steps[7].accs[1].hl_when = { p: 'startup_rate_dpm', op: '~', v: 0.5, tol: 0.5 }; } },
   { id: 'startup8_text_floor', route: 'overshoot_8_recover_text', expect: 'settled_plot',
     why: "8a's recovery reading 'climbs back to -0.50' instead of 0.00: the text reader plots on the falling count the moment the insert stops",
-    mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace('rises back to 0.00', 'rises back to -0.50'); } },
+    mutate: function (P) { var m = P.steps[7].more_if[0]; m.say = m.say.replace('rises back to 0.00', 'rises back to -0.50'); } },
   /* RETIRED 2026-12-14 (#884): startup8_deep_insert (8a's recovery inserting to 466 instead of 485, expect plot_band) -- a SEED-42
    * proof of `plot_band`'s low edge (MEASURED 484 against a floor of 488 before; seed 7 read 490 even then). With the level PI's
    * integral 15 -> 60 s the seed-42 plant reads 490 at 466, and no insert depth reaches the floor any more: MEASURED, text reader,
@@ -1274,13 +1297,13 @@ var MUTATIONS = [
    * the floor is proven SYNTHETICALLY instead: plotBandOk's self-test (487 out, 488 in, 495 in, 496 out), part A. */
   { id: 'startup8_no_recovery', route: 'overshoot_8_recover', expect: 'must_complete',
     why: '8a note without its recovery sentence (the pre-#824 card: 10 past trips on SR HIGH FLUX)',
-    mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace(/ If SOURCE RANGE passes[^]*$/, ''); } },
+    mutate: function (P) { delete P.steps[7].more_if; P.steps[7].accs[0].note = ''; } },
   /* #768 (coordinator ruling 2026-11-18): 13a's note without its high-power sentence (the card before it): the overpulled
    * arrival (8.7 % and climbing) types 100 on the 1.5 % rule and settles at ~11 %, level held at 33 %: a SILENT strand
    * (MEASURED, 1/T Doppler plant, 60 plant-min; on the linear term it was an SG LO-LO trip, which the invariant accepts). */
   { id: 'startup13_no_power_branch', route: 'overpull_10', expect: 'must_complete',
     why: "13a's note without 'If REACTOR POWER reads above 5 %, type 100, then tap INSERT ...': the overpulled arrival strands at 11 %, or (#870, the 920 ppm startup) trips on SG LO-LO -- either way the leg never completes",
-    mutate: function (P) { var e = P.steps[12].accs[0]; e.note = e.note.replace(/If REACTOR POWER reads above[^.]*\. /, ''); } },
+    mutate: function (P) { delete P.steps[12].more_if; P.steps[12].accs[0].note = ''; } },
   { id: 'step17_1005', route: 'late_second_block', expect: 'invariant',
     why: 'step 17 (18 before the 2026-12-14 fold, 17 before #808) floor back to 10.05 % (unfinishable at LOAD 10 MWe, owner ruling 2026-09-23)',
     mutate: function (P) { P.steps[16].accs[0].v = 10.05; } },
@@ -1415,12 +1438,12 @@ var MUTATIONS = [
    * it strands at 340 degF, 528 psia (MEASURED). */
   { id: 'cooldown11_fixed_split', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'complete',
     why: 'cooldown 11 at a fixed HX SPLIT 11 % with no steering by COOLDOWN RATE, on the plant that ran at full power',
-    mutate: function (P) { var a = P.steps[10].accs; if (!COOL11_STEER.re.test(a[1].note)) throw new Error('cooldown11_fixed_split: step 11 moved');
-      a[3].ask = 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.'; a[1].note = a[3].note = ''; } },
+    mutate: function (P) { var st = P.steps[10], n = st.do.length; st.do = st.do.filter(function (d) { return !COOL11_STEER.re.test(d.t); });
+      if (st.do.length !== n - 1) throw new Error('cooldown11_fixed_split: step 11 moved'); } },
   { id: 'cooldown11_raise_by_10', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'rate',
     why: 'cooldown 11 raising HX SPLIT by 10: Cooldown Rate High lights on the plant that ran at full power',   /* MEASURED seed 42: -111 degF/hr, the alarm for 411 s; by 8 -93 and by 5 -87, no alarm (by 5 lit it while a second spray slowed the reading) */
-    mutate: function (P) { var a = P.steps[10].accs, n0 = a[1].note; a[1].note = n0.replace('raise HX SPLIT by 3', 'raise HX SPLIT by 10');
-      if (a[1].note === n0) throw new Error('cooldown11_raise_by_10: step 11 moved'); } },
+    mutate: function (P) { var d = P.steps[10].do.filter(function (q) { return /raise HX SPLIT by 3/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_raise_by_10: step 11 moved');
+      d[0].t = d[0].t.replace('raise HX SPLIT by 3', 'raise HX SPLIT by 10'); } },
   /* RETIRED 2026-12-23: `cooldown11_no_second_spray`. The defect it restored (the cold overpressure relief lifting at 415-419 psia, 8 to 15
    * times) is gone from the plant: the pressurizer's steel cools with the water beside it and loses heat (#855). Without the second spray pressure peaks at 299 psia, seeds 42 / 1 / 3.
    * `forbid_raise` above still names the relief on step 11. */
@@ -1429,7 +1452,8 @@ var MUTATIONS = [
   { id: 'cooldown11_spray_off_early', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
     why: 'cooldown 11 telling the player to shut the spray below 430 psi, as the step opens: the hot vessel lifts the cold overpressure relief',
     mutate: function (P) { var a = P.steps[10].accs[1]; if (a.p !== 'pressure_mpa') throw new Error('cooldown11_spray_off_early: step 11 moved');
-      a.v = 2.96; a.ask = a.ask.replace('below 330 psi', 'below 430 psi'); } },
+      a.v = 2.96; var d = P.steps[10].do.filter(function (q) { return /fall below 330 psi/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_spray_off_early: the action moved');
+      d[0].t = d[0].t.replace('below 330 psi', 'below 430 psi'); } },
   { id: 'cooldown11_flow_graded', leg: 'pwr_cooldown', route: 'pause_2min', expect: 'end_low',
     why: 'cooldown 11 and 12 graded on the spray FLOW: the row ticks with OFF never pressed, and the spray takes the plant far below 335 psi',
     mutate: function (P) { [P.steps[10], P.steps[11]].forEach(function (st) { var a = st.accs.filter(function (e) { return e.p === 'spray_demand_pct'; });
@@ -1441,7 +1465,7 @@ var MUTATIONS = [
   { id: 'cooldown11_old_watch', leg: 'pwr_cooldown', route: 'typical', expect: 'end_low',
     why: 'cooldown 11 as pass 6 met it: one row at 600x, the spray-off a note ("if it falls below 20 degF, press OFF under SPRAY now")',
     mutate: function (P) {
-      var st = P.steps[10];
+      var st = P.steps[10]; delete st.do;   /* the old card, in the old form */
       st.note = 'Keep COOLDOWN RATE under 100 degF per hour: if the Cooldown Rate High alarm comes in, lower HX SPLIT. The spray is still running and keeps taking SUBCOOLING MARGIN down: if it falls below 20 °F, press OFF under SPRAY now.';
       st.accs = [{ p: 'tavg_c', op: '<', v: 92.5, ask: 'Raise HX SPLIT to 9 % and wait for AVG COOLANT TEMPERATURE to read below 199 °F.', label: 'AVG COOLANT TEMPERATURE below 199 °F' }];
     } },
@@ -1463,7 +1487,7 @@ var MUTATIONS = [
   { id: 'spray_row_old_11', leg: 'pwr_cooldown', route: 'spray_off_at_entry', expect: 'end_press',
     why: 'cooldown 11 as it shipped before the review: 11b "when it reads below 30 degF, press OFF", graded on the spray alone',
     mutate: function (P) {
-      var st = P.steps[10]; delete st.accs_ordered;
+      var st = P.steps[10]; delete st.accs_ordered; delete st.do;   /* the old card, in the old form */
       st.accs = [st.accs[0], { p: 'spray_flow_pct', op: '<', v: 1, ask: 'Watch SUBCOOLING MARGIN, and when it reads below 30 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
         note: 'The spray is still running and keeps taking SUBCOOLING MARGIN down; the Low Subcooling Margin alarm comes in at 20 °F. Shut it much earlier and pressure climbs back over the RHR limit.', wait_speed: 60, label: 'OFF lit under SPRAY' }, st.accs[3]];
     } },
@@ -1559,8 +1583,24 @@ var MUTATIONS = [
    * Turbine Trip light at the press (+30 s, MEASURED seed 42) and only `named_wc` sees them. */
   { id: 'shutdown_1_trip_unnamed', leg: 'pwr_shutdown', route: 'typical', expect: 'named_wc',
     why: 'shutdown step 1 with no "expected" note -- the scram raises Reactor Trip and Turbine Trip unnamed',
-    mutate: function (P) { var n = 0; P.steps[0].accs.forEach(function (e) { if (/Reactor Trip and Turbine Trip/.test(e.note || '')) { delete e.note; n++; } });
-      if (n !== 1) throw new Error('shutdown_1_trip_unnamed: note not found'); delete P.steps[0].predicts_alarms; } },
+    mutate: function (P) { if (!P.steps[0].alarm) throw new Error('shutdown_1_trip_unnamed: no line to delete'); delete P.steps[0].alarm; delete P.steps[0].predicts_alarms; } },
+  /* 2026-12-24, the short form: each promised or named alarm line deleted, seen by the alarm grading of the route that lights it */
+  { id: 'cooldown_1_no_alarm_line', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'named_alarms',
+    why: 'cooldown 1 without its alarm line: the condenser hotwell alarm light unnamed',
+    mutate: function (P) { if (!P.steps[0].alarm) throw new Error('cooldown_1_no_alarm_line: no line to delete'); delete P.steps[0].alarm; delete P.steps[0].predicts_alarms; } },
+  { id: 'cooldown_2_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
+    why: 'cooldown 2 without its alarm line: the relief valve and low pressure alarms light unnamed',
+    mutate: function (P) { if (!P.steps[1].alarm) throw new Error('cooldown_2_no_alarm_line: no line to delete'); delete P.steps[1].alarm; delete P.steps[1].predicts_alarms; } },
+  { id: 'cooldown_4_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
+    why: 'cooldown 4 without its alarm line: the coolant temperature, hotwell and shutdown cooling alarms light unnamed',
+    mutate: function (P) { if (!P.steps[3].alarm) throw new Error('cooldown_4_no_alarm_line: no line to delete'); delete P.steps[3].alarm; delete P.steps[3].predicts_alarms; } },
+  { id: 'cooldown_5_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
+    why: 'cooldown 5 without its alarm line: the relief valve alarm light unnamed',
+    mutate: function (P) { if (!P.steps[4].alarm) throw new Error('cooldown_5_no_alarm_line: no line to delete'); delete P.steps[4].alarm; delete P.steps[4].predicts_alarms; } },
+  { id: 'cooldown_6_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
+    why: 'cooldown 6 without its alarm line: the accumulator alarm light unnamed',
+    mutate: function (P) { if (!P.steps[5].alarm) throw new Error('cooldown_6_no_alarm_line: no line to delete'); delete P.steps[5].alarm; delete P.steps[5].predicts_alarms; } },
+  /* shutdown 3's line (Cooldown Rate High) has no injection here: no route lights it, MEASURED 2026-12-24 on typical, dump_auto_late and chain down, 8 seeds each. The words are held by test/ckl_short/pwr_shutdown.js. */
   { id: 'shutdown_old_order', leg: 'pwr_shutdown', route: 'typical', expect: 'no_lift',
     why: 'pwr_shutdown as it was before #880 (LOAD 0, then the scram a minute\'s read later): an SG safety valve lifts',
     mutate: function (P) { var a = P.steps[0], b = P.steps[1]; P.steps[0] = b; P.steps[1] = a; } },
@@ -2167,7 +2207,9 @@ function runJob(legId, routeId, mutId, ctx) {
           .map(function (a) { return a.id; });
         if (st.do) { var hd = alarmHedged(st.alarm); out[k].named = nmA; out[k].named_req = []; out[k].named_hedged = hd; out[k].standing = Object.keys(S.alarm0);
           /* "Expect an alarm for ...": each KIND it names must light (one alarm of the kind is enough). "... are normal here" and "may" do not promise */
-          out[k].named_kinds = hd ? [] : alarmKinds(st.alarm, ((RD.PWR_PROTECTION || {}).alarms || [])); }
+          out[k].named_kinds = hd ? [] : alarmKinds(st.alarm, ((RD.PWR_PROTECTION || {}).alarms || []));
+          /* a note behind More that says the alarms are "lit since" an earlier step: the line must name all that stand at entry, as in the old form */
+          if (!hd && (st.accs || []).some(function (e) { return /lit since|still lit/i.test(e.more_note || ''); })) out[k].standing_wc = (s.alarms || []).filter(function (a) { return S.alarm0[a.id] && (a.priority === 'warning' || a.priority === 'critical'); }).map(function (a) { return a.id; }); }
         else if (nmA.length) { out[k].named = nmA; out[k].named_req = nmR; out[k].standing = Object.keys(S.alarm0);
           /* warning/critical already lit at entry: a note that claims the standing set ("lit since", "still lit") must name them
            * all (critic round 1, MEDIUM 1). An arrival note ("... come in: expected") claims only what arrives. */
@@ -3490,7 +3532,7 @@ function faceSpec(st, spec) {
   }
   var f = S.face(st), need = function (re) { var m = re.exec(f); if (!m) throw new Error('the face of "' + st.text + '" does not say ' + re); return m; };
   var ld = +need(/Type (\d+) in LOAD/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:Type (\d+) in RATE|Leave RATE at (\d+))/.exec(f);
-  need(/Once a plant-minute, if AVG COOLANT TEMPERATURE/);
+  need(/If AVG COOLANT TEMPERATURE reads \d{3} °F or more, tap INSERT \d+ times a plant-minute/);
   var o = Object.assign({}, spec, { to: ld, step: spec.from - ld, ins_above: +ins[1], pull: +ins[2], dwell: 60 });
   if (rt) o.rate = +(rt[1] || rt[2]); else delete o.rate;
   /* the face and the measured route must agree: a tap count typed wrong on the card would otherwise only be played, and can pass */
@@ -3504,6 +3546,8 @@ function specTexts(o, d) { if (!o || typeof o !== 'object' || o instanceof RegEx
 function specRes(o, d) { if (o instanceof RegExp) return [o]; if (!o || typeof o !== 'object' || d > 4) return []; return [].concat.apply([], Object.keys(o).map(function (k) { return specRes(o[k], (d || 0) + 1); })); }
 /* the alarm line of a short step names a kind ("low pressurizer pressure"); is this alarm of a kind it names */
 function alarmKind(label) {
+  if (/ \/ /.test(label)) return label.toLowerCase();   // two names in one ("Turbine Trip / Low Steam Demand"): said whole
+  if (/ Very Low$/i.test(label)) return 'very low ' + label.replace(/ Very Low$/i, '').toLowerCase();   // "very low pressurizer pressure", which a line about "low pressurizer pressure" does not name
   var dir = /\b(High|Above Program)\b/i.test(label) ? 'high ' : /\bLow\b/i.test(label) ? 'low ' : '';
   return (dir + label.replace(/\b(High|Low|Above Program)\b/gi, '').replace(/\s+/g, ' ').trim()).toLowerCase();   // no direction word: the label's own words
 }
@@ -3824,6 +3868,9 @@ function verdicts(r) {
         note: !oT ? 'never ticked' : (oR ? 'RELIEVED at ' : 'own tick at ') + oT[0] + ' plant-min (reading ' + oT[1] + ')' }; }
     if (MD && MD.stays_lit) { var fD = (r.flags || []).filter(function (x) { return x.kind === 'flash'; });
       v.stays_lit = { ok: r.result.kind === 'complete' && fD.length === 0, name: '[' + r.kind + ']: Continue stays lit through a ' + f(MD.ack_s / 60, 0) + '-minute pause, and the leg completes', note: fD.map(function (x) { return 'step ' + x.step + ' dark after ' + f(x.lit_s) + ' s'; }).join('; ') || 'stayed lit' }; }
+    /* `lights`: an alarm the text names for this mistake must light on it, so the sentence is not about nothing */
+    if (MD && MD.lights) { var upR = [].concat.apply([], (r.steps || []).map(function (st) { return (st.raised || []).map(function (a) { return a.split('@')[0]; }); })), dkR = MD.lights.filter(function (id) { return upR.indexOf(id) < 0; });
+      v.lights = { ok: !dkR.length, name: '[' + r.kind + ']: lights ' + MD.lights.join(', ') + ', as the text says', note: dkR.length ? 'never lit: ' + dkR.join(', ') : 'lit' }; }
     if (MD && MD.forbid) { var fbR = []; (r.steps || []).forEach(function (st) { (st.raised || []).forEach(function (a) { if (MD.forbid.indexOf(a.split('@')[0]) >= 0) fbR.push('step ' + st.n + ' ' + a); }); });
       v.forbid = { ok: !fbR.length, name: '[' + r.kind + ']: never lights ' + MD.forbid.join(', '), note: fbR.join('; ') || 'none lit' }; }
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',

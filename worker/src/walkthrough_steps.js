@@ -8,17 +8,17 @@ export const WALKTHROUGH_STEPS = {
   "Confirm the steam dump is closed.",
   "Open letdown now, before rising pressure closes the path through residual heat removal (RHR).",
   "Turn on pressurizer spray before the heaters start raising pressure.",
-  "Let the pumps heat the plant to 330 °F, then use the heaters to raise PRIMARY PRESSURE to 665 psi.",
+  "Let the pumps heat the plant to 330 °F, then raise PRIMARY PRESSURE to 665 psi.",
   "Open the accumulator valve while PRIMARY PRESSURE is between 665 and 1615 psi.",
   "Let the pumps heat the plant to 542 °F.",
   "Confirm water still leaves through letdown now that RHR has closed.",
   "Set the steam dump to hold the steam generator's pressure, SG PRESS.",
   "Raise PRIMARY PRESSURE to normal operating pressure.",
-  "Confirm Hot Standby: the plant is hot, at pressure, and the reactor is shut down."
+  "Confirm Hot Standby: hot, at pressure, reactor shut down."
  ],
  "pwr_startup": [
   "Verify the plant is in Hot Standby (Mode 3).",
-  "Set boron to 920 ppm, the concentration this startup needs.",
+  "Set boron to 920 ppm for this startup.",
   "Get the steam generator (SG) ready before the reactor goes critical.",
   "Plot the first 1/M point before any rod moves.",
   "Plot the second 1/M point after the first rod withdrawal.",
@@ -26,13 +26,13 @@ export const WALKTHROUGH_STEPS = {
   "Plot the fourth 1/M point after a shorter rod withdrawal.",
   "Plot the last 1/M point. Step 10 uses its prediction.",
   "Block the source range trip once the plant gives permission (P-6).",
-  "Make the reactor critical and set STARTUP RATE between +0.3 and +1.0.",
-  "Hold power steady near 1.0e-8 A and write down the critical rod position.",
-  "Raise power to about 1 %, where the reactor starts to warm the water.",
+  "Make the reactor critical, with STARTUP RATE between +0.3 and +1.0.",
+  "Hold power steady near 1.0e-8 A and find the critical rod position.",
+  "Raise power to about 1 %, where the water starts to warm.",
   "Start main feed, then put auxiliary feed on standby.",
   "Raise power past 5 %, into Mode 1, At Power.",
   "Start the turbine and let reactor power rise to match it.",
-  "Block the two startup trips, IR HIGH FLUX and PR HIGH (LOW SETPT).",
+  "Block the two startup trips.",
   "Confirm the plant is in Mode 1, At Power."
  ],
  "pwr_raise_power": [
@@ -72,10 +72,10 @@ export const WALKTHROUGH_STEPS = {
  ],
  "pwr_lower_power": [
   "Start adding boron before you lower the load.",
-  "Lower the turbine's load and let the reactor follow it down.",
-  "Lower the load to 50 MW, then insert rods to lower AVG COOLANT TEMPERATURE.",
-  "Lower the load to 30 MW, then insert rods to lower AVG COOLANT TEMPERATURE.",
-  "Lower the load to 15 MW, then insert rods to lower AVG COOLANT TEMPERATURE."
+  "Lower the load to 75 MW. The reactor follows the turbine.",
+  "Lower the load to 50 MW. Insert rods to cool the water.",
+  "Lower the load to 30 MW at 2 MW/min.",
+  "Lower the load to 15 MW. Steady the temperature."
  ],
  "pwr_shutdown": [
   "Shut the reactor down.",
@@ -86,14 +86,14 @@ export const WALKTHROUGH_STEPS = {
   "Add the boron a cold reactor needs before any cooling starts.",
   "Lower the pressure so the low-pressure protection can be blocked.",
   "Block the protection that would mistake the cooldown for a leak.",
-  "Cool the plant with the steam dump until residual heat removal (RHR) can take over.",
+  "Cool the plant with the steam dump until residual heat removal (RHR) can start.",
   "Lower the pressure setpoint as far as it goes.",
   "Turn off the heaters and lower the pressure with the spray.",
   "Close the accumulator valve while PRIMARY PRESSURE is between 1615 and 665 psi.",
   "Keep the spray on until pressure is under the RHR limit.",
   "Connect RHR to the reactor water so it can cool the plant.",
   "Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.",
-  "Cool the plant with RHR into Mode 5, staying under 100 °F per hour.",
+  "Cool to Mode 5 with RHR, under 100 °F/hr.",
   "Check the spray is shut now that the plant is cold.",
   "Confirm the plant is in Mode 5, Cold Shutdown.",
   "Get the plant ready for the next heatup."
