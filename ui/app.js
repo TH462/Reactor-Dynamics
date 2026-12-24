@@ -15248,7 +15248,7 @@
         guided: phoneGuided,   // these keep the older layout for now
         isPwr: function () { return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard; },   // the Simplified PWR has its own board
         clock: phoneClock,
-        showGuide: function () { selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' }); },
+        showGuide: function () { if (lessonOn()) return; selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' }); },
         rebuild: function () { buildPlantDisplay(); if (latest) render(latest); },
         latest: function () { return latest; },
         selectTab: selectTab,
