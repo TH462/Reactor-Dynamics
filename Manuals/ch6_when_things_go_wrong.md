@@ -160,7 +160,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** A little coolant leaks along the pump shaft into the containment. The menu offers 40 % of what charging can replace.
 
-**What you see.** No alarm. Pressurizer level dips 3 % and returns. Charging climbs from 6 to about 18 gpm (0.36 to 1.16 kg/s) and stays there. Containment pressure reaches 1.1 psig (0.008 MPa) in 2 hours. At 100 %, the level falls 10 % below program at 3½ minutes, and letdown shuts at 24½ minutes. Charging then wins and the level returns.
+**What you see.** No alarm. Pressurizer level dips 3 % and returns. Charging climbs from 6 to about 18 gpm (0.36 to 1.16 kg/s) and stays there. Containment pressure reaches 1.1 psig (0.008 MPa) in 2 hours. At 100 %, the level falls 10 % below program at 3½ minutes, and letdown shuts at 25 minutes. Charging then wins and the level returns.
 
 **What to do.** Compare charging with letdown. If charging stays much higher, water is going somewhere. If it stays below its maximum, the plant can hold this for hours. Reduce the load and shut down in your own time.
 

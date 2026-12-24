@@ -60,11 +60,11 @@ At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a t
 
 The list gives the steps in the order of 1979. These are the reasons, with what this plant shows.
 
-**Open the auxiliary feedwater (AFW) valve, 8 min.** Click the yellow tag to lift it, then click the valve. The steam generator is where the core's heat goes. If you never open the valve, the fuel is damaged at 1 h 30 min, 39 minutes sooner.
+**Open the auxiliary feedwater (AFW) valve, 8 min.** Click the yellow tag to lift it, then click the valve. The steam generator is where the core's heat goes. If you never open the valve, the fuel is damaged at 1 h 30 min, 40 minutes sooner.
 
 **Press STOP on ECCS, 8 min.** This is the mistake. Before you press it, read three tiles together: **PRESSURIZER LEVEL** is 43 % and rising, **PRIMARY PRESSURE** is 1166 psi (8.04 MPa) and falling, **SUBCOOLING MARGIN** is 14 °F (7.8 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
 
-**Press OFF on the RCP FLOW card, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 14 minutes after you stop it. The fuel is damaged at 2 h 9 min.
+**Press OFF on the RCP FLOW card, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
 
 **Close the block valve, 2 h 18 min.** The word beside the valve says **CLOSED**. The temperature beside it says 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
 
@@ -95,7 +95,7 @@ Start again and change one thing.
 ### 7.2.3 The other scenarios
 
 - **Davis-Besse, 1977.** A relief valve stuck open at a plant in Ohio, eighteen months earlier, and the crew also stopped the injection. The reactor was at 9.5 % power, so it had little leftover heat. Follow the list and the core never uncovers.
-- **Small-break LOCA.** LOCA means loss of coolant accident. A pipe breaks, with a hole of 0.62 in² (4.0 cm²). You stop the coolant pump when the rule says so, and cool the plant through the steam generator to bring the pressure down. After an hour, injection holds the plant near 100 psi (0.69 MPa).
+- **Small-break LOCA.** LOCA means loss of coolant accident. A pipe breaks, with a hole of 0.62 in² (4.0 cm²). You stop the coolant pump when the rule says so, and cool the plant through the steam generator to bring the pressure down. After an hour and a half, injection holds the plant near 120 psi (0.83 MPa).
 - **Steam break outside containment.** The reactor trips within 30 seconds. **STEAM FLOW** stays high after the turbine has stopped, and containment pressure does not move. Close the main steam valve and the leak stops.
 - **Steam break inside containment.** The break is on the other side of that valve, so closing it does not help. Keep feeding the steam generator, and wait for spray and fans to bring the containment pressure down.
 
