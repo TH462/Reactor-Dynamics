@@ -6217,7 +6217,9 @@
    *   do           [{ t, rows }] the numbered actions, one each; `rows`: the check-off rows it is for (rows may share actions, an action is
    *                live while the first unmet row is one of its own, so two can be live at once)
    *                `until` { p, op, v }: the board already shows it done. Display only, it grades nothing
-   *                `fix: true` (with `until`): drawn only while the board does not show it done, so it is not in the word count
+   *                `fix: true` (with `until`): drawn only while the board does not show it done and Continue is dark, so it is not in the word count
+   *                `t_1m`: said instead of `t` while the 1/M plot shows a prediction for one of the action's rows ({pred}; {stop} is `reach_1m` short of it)
+   *   accs[].wait_speed / .speed_text, `wait_speed` / `speed_text`: the "Time warp:" line, for the row the player is on (its own first, then the step's)
    *   alarm        optional: the alarms that are normal in this step
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *   accs[].tick  the check-off row in a few words (a reading, never an action). A short step's rows carry no `ask`.
@@ -6237,15 +6239,31 @@
     /* ...less the ones already done (`do_met`, the layer's reading of each action's `until`): what the card marks and the one line names */
     now: function (st, row, doMet) {
       var l = S.live(st, row), left = l.filter(function (i) { return st.do[i].fix ? S.off(st, i, doMet) : !(doMet && doMet[i]); }), first = left.filter(function (i) { return st.do[i].until; });
-      return first.length ? [first[0]] : left.length ? left : l;   // an entry the board can show done comes before what is repeated after it
+      return first.length ? [first[0]] : left.length ? left : l.filter(function (i) { return !st.do[i].fix; });   // an entry the board can show done comes before what is repeated after it
     },
     /* is a `fix` action needed right now */
     off: function (st, i, doMet) { return !!(st.do[i].fix && doMet && !doMet[i]); },
+    /* the words of action i now: `t_1m` while a row of its own has a 1/M prediction (`pred_1m`, the layer's), else `t` */
+    say: function (st, i, avs) {
+      var d = st.do[i], k = !d.t_1m ? [] : d.rows.filter(function (r) { var e = st.accs[r] || {}; return (e.reach_1m != null || e.show_1m) && avs && avs[r] && typeof avs[r].pred_1m === 'number'; });
+      if (!k.length) return d.t;
+      var pr = avs[k[0]].pred_1m, m = st.accs[k[0]].reach_1m;
+      return d.t_1m.split('{pred}').join(String(pr)).split('{stop}').join(String(pr - Math.floor(m || 0)));
+    },
     /* what the player reads to do for a row: the live actions, in order; a `fix` only for the kept limit it is there for */
     ask: function (st, row) { return S.live(st, row).filter(function (i) { return !st.do[i].fix || st.accs[row].keep; }).map(function (i) { return st.do[i].t; }).join(' '); },
     /* the words counted against the limit: goal, actions, alarm line; `all`: the `fix` actions too */
-    face: function (st, all) { return [st.text].concat(st.do.filter(function (d) { return all || !d.fix; }).map(function (d) { return d.t; }), st.alarm || [], S.warp(st) || []).join(' '); },
-    warp: function (st) { return +st.wait_speed > 1 ? 'Time warp: ' + st.wait_speed + '×.' : ''; },
+    face: function (st, all) { return [st.text].concat(st.do.filter(function (d) { return all || !d.fix; }).map(function (d) { return d.t; }), st.alarm || [], S.warps(st).sort(function (a, b) { return S.words(b) - S.words(a); })[0] || []).join(' '); },
+    /* THE TIME WARP LINE for a row: what the row's own speed line says, else its speed, else the step's. '' when the whole step runs at 1×,
+     * so a step that has the line keeps it on every row and the card does not jump. A `cont` row has its first row's speed, as the clock does. */
+    warp: function (st, row) {
+      var A = st.accs || [], sp = function (x) { return typeof x.speed_text === 'string' ? x.speed_text : +x.wait_speed > 0 ? x.wait_speed + '×.' : ''; };
+      if (![st].concat(A).some(function (x) { return +x.wait_speed > 1 || typeof x.speed_text === 'string'; })) return '';
+      if (!(row >= 0)) row = 0;
+      while (row > 0 && A[row] && A[row].cont) row--;
+      return 'Time warp: ' + ((A[row] && sp(A[row])) || sp(st) || '1×.');
+    },
+    warps: function (st) { var o = []; (st.accs || []).forEach(function (e, i) { var w = S.warp(st, i); if (w && o.indexOf(w) < 0) o.push(w); }); return o; },
     words: function (t) { return t.split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length; },
     /* THE TICKS TO DRAW, at most four: [{ row, met, wait }]. What is left comes first, then the latest rows met. A `keep` row is drawn only while
      * the board (`now`, the layer's reading of every row) does not meet it. The row that holds Continue back is always among them. */
@@ -6264,11 +6282,16 @@
     },
     /* ONE LINE FOR A SMALL SCREEN, any step, short or not: where the player is and the action to do now. `n` from 0; `ck` the snapshot's
      * instructor.checklist; `open`: the full step is showing. When only a kept limit holds Continue, the line says that limit. A button: its press opens the full step (HANDOFF: put the class `ckl-phone` on the element round #cklRun). */
+    lineAct: function (st, row, ck) {
+      var i = S.now(st, row, ck.do_met)[0], keep = row >= 0 && st.accs[row].keep;
+      if (keep && !(i >= 0 && S.off(st, i, ck.do_met))) return 'Still needed: ' + st.accs[row].tick + '.';   // no action of its own to put the limit right
+      return (i >= 0 && S.say(st, i, ck.accs)) || st.text;
+    },
     line: function (pr, ck, open) {
       var n = ck.step_index, st = pr.steps[n]; if (!st) return '';
       var row = S.nextRow(st, ck.accs), done = !!ck.awaiting_ack, t;
       if (done) t = 'Step done. Press Continue.';
-      else if (S.is(st)) t = row >= 0 && st.accs[row].keep ? 'Still needed: ' + st.accs[row].tick + '.' : ((st.do[S.now(st, row, ck.do_met)[0]] || {}).t) || st.text;
+      else if (S.is(st)) t = S.lineAct(st, row, ck);
       else t = (row >= 0 && st.accs[row] && st.accs[row].ask) || st.text;
       return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>' + (n + 1) + '/' + pr.steps.length + '</b><span class="ckl-line-act">' + esc(t) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
     }

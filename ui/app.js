@@ -6365,6 +6365,13 @@
     }
     return en ? en.ask : '';
   }
+  /* The two lines a 1/M row can need: no prediction to grade against, and rods already past the mark. Both card forms draw them. */
+  function cklMarkLine(en, av) {
+    return (av.no_1m ? '<div class="ckl-crit-when">The 1/M plot shows no prediction, so this ticks once the rods have been still a plant-minute.</div>' : '') +
+      (!av.met && en.below_1m != null && av.pred_1m != null && typeof av.obs === 'number' && av.obs > av.pred_1m - en.below_1m
+        ? '<div class="ckl-crit-when">Past the mark: the 1/M plot predicts step ' + av.pred_1m + ', so this ticks with CONTROL ROD POSITION at ' +
+          (av.pred_1m - en.below_1m) + ' or below. It reads ' + av.obs + '.</div>' : '');
+  }
   function cklProgLine(en, av) {
     var p = av && av.prog;
     if (!p || av.met || !(p.need > 0)) return '';
@@ -6411,15 +6418,20 @@
   }
   /* THE SHORT FORM OF A STEP (`do`; the fields are explained at RD.CklShort, ui/manual_procedures.js). The live numbers are the actions the
    * player is on; the ticks are the graded rows in a few words. */
+  /* A phone's number pad has no Enter key; its Set key stands in (ui/phone_view.js). Drawn text only, both card forms; the stored text is unchanged. */
+  function cklTouchWords(h) {
+    return window.matchMedia && window.matchMedia('(max-width: 700px) and (pointer: coarse)').matches ? h.replace(/press Enter\b(?! or Set)/g, 'press Enter or Set') : h;
+  }
   function cklShortDo(st, ck, over) {
     var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 ? [] : RD.CklShort.now(st, row, ck.do_met);
     return '<ol class="ckl-do">' + st.do.map(function (d, k) {
-      var on = now.indexOf(k) >= 0; if (d.fix && !on && (over || !RD.CklShort.off(st, k, ck.do_met))) return '';
+      var on = now.indexOf(k) >= 0; if (d.fix && (row < 0 || ck.awaiting_ack || !RD.CklShort.off(st, k, ck.do_met))) return '';   // never beside "Press Continue."
+      if (on && ck.awaiting_ack) on = false;
       var past = !on && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
-      return '<li class="' + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(d.t) + '</li>';
+      return '<li class="' + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(RD.CklShort.say(st, k, over ? null : ck.accs)) + '</li>';
     }).join('') + '</ol>' + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '') +
       /* once Continue lights, this line says so: the same line, so nothing on the card moves */
-      (!RD.CklShort.warp(st) ? '' : ck.awaiting_ack && !over ? '<div class="ckl-alarm ckl-short-go">Press Continue.</div>' : '<div class="ckl-alarm ckl-short-warp">' + mesc(RD.CklShort.warp(st)) + '</div>');
+      (!RD.CklShort.warp(st, row) ? '' : ck.awaiting_ack && !over ? '<div class="ckl-alarm ckl-short-go">Press Continue.</div>' : '<div class="ckl-alarm ckl-short-warp">' + mesc(RD.CklShort.warp(st, row)) + '</div>');
   }
   function cklShortTicks(st, ck, over) {
     var avs = over ? st.accs.map(function () { return { met: true }; }) : (ck.accs || []);
@@ -6428,7 +6440,7 @@
       return '<div class="ckl-crit ckl-tick' + (x.met ? ' ckl-crit-met' : '') + (x.wait ? ' ckl-crit-wait' : '') + '">' + (x.met ? (av.overtaken ? '↳ ' : '✓ ') : x.wait ? '· ' : '○ ') + mesc(en.tick || en.label) +
         (av.overtaken ? '<div class="ckl-crit-when">' + mesc(cklOvertakenSay(en)) + '</div>' : '') +
         (av.voided ? '<div class="ckl-crit-when">Not verified — you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.</div>' : '') +
-        (x.wait || x.met ? '' : p && p.k === 'hold' && p.counting === false ? '<div class="ckl-crit-when ckl-prog">Must hold for ' + Math.round(p.need) + ' plant-seconds</div>' : cklProgLine(en, av)) + '</div>';
+        (x.wait || x.met ? '' : p && p.k === 'hold' && p.counting === false ? '<div class="ckl-crit-when ckl-prog">Must hold for ' + Math.round(p.need) + ' plant-seconds</div>' : cklProgLine(en, av) + cklMarkLine(en, av)) + '</div>';
     }).join('');
   }
   function cklShortMore(pr, st, i, ck) {
@@ -6976,20 +6988,7 @@
                * being still alone — rather than stranding a player who never plotted. `no_1m` is
                * the runtime's verdict, never re-derived here. */
               (!ordWait ? cklProgLine(en, av) : '') +
-              (av.no_1m ? '<div class="ckl-crit-when">The 1/M plot shows no prediction, so this ticks ' +
-                 'once the rods have been still a plant-minute.</div>' : '') +
-              /* ...AND ONE PAST THE MARK SAYS WHERE THE MARK IS (quality pass, 2026-09-24). Measured in
-               * headless Edge, seed 42, prediction 211: a stop at 209 or 211 never ticks, and the
-               * card said only "It ticks after the rods have been still for a plant-minute" -- true
-               * of 208, silent on why 209 waits for ever (9b is blocked behind it, so the leg sits
-               * until power overtakes the step). Drawn only once CONTROL ROD POSITION is already
-               * past prediction-minus-N, so the player still reads the prediction and does the
-               * subtraction on the way out; `pred_1m` and `obs` are the runtime's, not re-derived. */
-              (!av.met && !ordWait && en.below_1m != null && av.pred_1m != null && typeof av.obs === 'number' &&
-               av.obs > av.pred_1m - en.below_1m
-                ? '<div class="ckl-crit-when">Past the mark: the 1/M plot predicts step ' + av.pred_1m +
-                  ', so this ticks with CONTROL ROD POSITION at ' + (av.pred_1m - en.below_1m) +
-                  ' or below. It reads ' + av.obs + '.</div>' : '') +
+              cklMarkLine(en, ordWait ? { no_1m: av.no_1m } : av) +   /* `no_1m`, `pred_1m` and `obs` are the runtime's, never re-derived. PAST THE MARK (2026-09-24): prediction 211, a stop at 209 never ticks, and the card was silent on why */
               '</div>';
           }
           if (pendTail) { h += pendTail; pendTail = ''; }
@@ -7226,7 +7225,8 @@
        * the story block is the OTHER always-drawn supplementary field on this card, and two
        * supplementary blocks that look like two different kinds of thing is the confusion this
        * is fixing. */
-      /* ALWAYS OPEN, NEVER A FOLD *(OWNER RULING, 2026-10-02, #819: asked "(a) keep the fold /
+      /* SUPERSEDED for a step in the short form (OWNER RULING, 2026-12-24, Blueprint/RULINGS.md); for the others:
+       * ALWAYS OPEN, NEVER A FOLD *(OWNER RULING, 2026-10-02, #819: asked "(a) keep the fold /
        * (b) revert to Background always open", replied "B"; and 2026-10-01: "we dont need to hide
        * the background. we just need to clean up the steps and subtext to be more streamlined and
        * concise.")*. #818 package C made this a <details> closed on arrival; the answer to unread
@@ -7344,7 +7344,7 @@
     if (prevLog && !firstBuild && cklState.ownTop != null) cklNoteReader(prevLog);   /* a scroll whose event has not arrived yet: the rebuild would claim its position as ours */
     /* the keyboard's place: More or the one line, whichever has the focus, on EVERY rebuild (the plant's own redraws too) */
     var kb = document.activeElement, kbSel = !kb || !cur.contains(kb) ? '' : kb.hasAttribute('data-ckl-whyfold') ? '[data-ckl-whyfold]' : kb.hasAttribute('data-ckl-line') ? '[data-ckl-line]' : '';
-    cur.innerHTML = h;
+    cur.innerHTML = cklTouchWords(h);
     /* `why_fold`: the rebuild replaced the disclosure the keyboard was on; put focus back on the new one
      * (here, not in the click handler: the card is rebuilt on the paint after it) */
     if (cklWhyFocus || kbSel) { var wfB = cur.querySelector(cklWhyFocus ? '[data-ckl-whyfold]' : kbSel); cklWhyFocus = false; if (wfB) wfB.focus({ preventScroll: true }); }

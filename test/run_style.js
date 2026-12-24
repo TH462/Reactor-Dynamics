@@ -82,6 +82,13 @@ var BARE_MW = /\d\s*MW(?![et])\b/;
 
 // ---------------------------------------------------------------- the corpora
 
+/* every string a SHORT step (`do`, RD.CklShort) draws that an old step does not have; its goal-line exempt phrases live per walkthrough in test/ckl_short/ */
+function shortText(st) {
+  return [['alarm', st.alarm]].concat([].concat.apply([], (st.do || []).map(function (d, k) { return [['do' + k, d.t], ['do' + k + '.t_1m', d.t_1m]]; })),
+    (st.more_if || []).map(function (m, k) { return ['more_if' + k, m.say]; })).filter(function (q) { return typeof q[1] === 'string'; });
+}
+var SHORT_EXEMPT = [].concat.apply([], require('./ckl_short_view.js').files().map(function (id) { return require('./ckl_short_view.js').extras(id).exempt; }));
+
 function loadChecklist() {
   require('../ui/manual_procedures.js');
   var pool = (globalThis.RD.MANUAL_PROCEDURES || {}).pwr2 || {};
@@ -155,8 +162,9 @@ function stepFields(s, fields) {
      * not an imperative. */
     if (f === 'accs') {
       (s.step.accs || []).forEach(function (a) {
-        ['ask', 'ask_1m', 'label', 'say', 'note', 'speed_text'].forEach(function (k) { if (typeof a[k] === 'string') out.push(a[k]); });
+        ['ask', 'ask_1m', 'label', 'say', 'note', 'speed_text', 'tick'].forEach(function (k) { if (typeof a[k] === 'string') out.push(a[k]); });
       });
+      shortText(s.step).forEach(function (q) { out.push(q[1]); });
       return;
     }
     if (typeof s.step[f] === 'string') out.push(s.step[f]);
@@ -235,8 +243,6 @@ var CHECKS = [
      * its LOAD/OUTPUT targets moved MWe -> MW to match the OUTPUT tile and LOAD box, which print
      * "MW" (a beginner read the two as different units). Turbine card only; nothing thermal. */
     exempt: ['OUTPUT near 10 MW',
-      'Lower the load to 75 MW. The reactor follows the turbine.', 'Lower the load to 50 MW. Insert rods to cool the water.',   /* the short form's goal lines (2026-12-24), same ruling */
-      'Lower the load to 30 MW at 2 MW/min.', 'Lower the load to 15 MW. Steady the temperature.',
       '15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.',
       'OUTPUT 75 MW', 'OUTPUT 50 MW; AVG COOLANT TEMPERATURE below 569 °F',
       'OUTPUT 30 MW; AVG COOLANT TEMPERATURE below 562 °F', 'OUTPUT 15 MW; REACTOR POWER about 11 to 16 %'],
@@ -247,7 +253,7 @@ var CHECKS = [
          * any field whose first 90 chars merely CONTAINED it -- "OUTPUT near 10 MW, 30 MW
          * thermal" -- drop its other bare MW too. A hit ends `in: <field text sliced to 90>`, so
          * an exact tail match on a phrase under 90 chars is an exact match on the field. */
-        .filter(function (h) { return !self.exempt.some(function (e) { var tail = 'in: ' + e; return e.length < 90 && h.slice(-tail.length) === tail; }); });
+        .filter(function (h) { return !self.exempt.concat(SHORT_EXEMPT).some(function (e) { var tail = 'in: ' + e; return e.length < 90 && h.slice(-tail.length) === tail; }); });
       d.manual.forEach(function (f) {
         f.lines.forEach(function (l, i) {
           if (BARE_MW.test(l)) hits.push(f.file + ':' + (i + 1) + ' — ' + l.trim().slice(0, 90));
@@ -389,11 +395,13 @@ var CHECKS = [
         (s.step.accs || []).forEach(function (a, j) {
           chk(s.proc + ' step ' + s.n + '.accs' + j, a.label);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.ask', a.ask);
+          chk(s.proc + ' step ' + s.n + '.accs' + j + '.tick', a.tick);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.say', a.say);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.ask_1m', a.ask_1m);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.note', a.note);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.speed_text', a.speed_text);
         });
+        shortText(s.step).forEach(function (q) { chk(s.proc + ' step ' + s.n + '.' + q[0], q[1]); });   /* the short form's own fields (2026-12-24) */
         /* THE WATCHDOG'S WORDS (WATCHDOG_SPEC §9): `say` (both registers) and `fix` are drawn verbatim in the instructor's comment, bound by the same
          * no-SI ruling. INJECTION (2026-12-20): '2235 psi (15.41 MPa)' in heatup.heater_auto's say.learning -> red. */
         (s.step.watch || []).forEach(function (w) {
@@ -414,6 +422,11 @@ var CHECKS = [
     inject: [function (d) {
       d.steps[0].step.accs = [{ label: 'Load target set to 50 MWe',
                                 ask: 'Set LOAD to 50 MWe at 11.14 MPa.' }];
+    }, function (d) { d.steps[0].step.do = [{ t: 'Hold PRIMARY PRESSURE at 11.14 MPa.', rows: [0] }]; },
+       function (d) { d.steps[0].step.do = [{ t: 'x', t_1m: 'Hold 11.14 MPa.', rows: [0] }]; },
+       function (d) { d.steps[0].step.alarm = 'Expect an alarm for pressure below 11.14 MPa.'; },
+       function (d) { d.steps[0].step.more_if = [{ say: 'SG PRESS is over 7.03 MPa.' }]; },
+       function (d) { d.steps[0].step.accs = [{ label: 'x', tick: 'PRIMARY PRESSURE at 11.14 MPa' }];
     }, function (d) { d.steps[0].step.aim = 'Steam pressure holds at 7.03 MPa here.'; },
        function (d) { d.steps[0].step.ahead = 'Steam pressure falls to 7.03 MPa next.'; }],
   },

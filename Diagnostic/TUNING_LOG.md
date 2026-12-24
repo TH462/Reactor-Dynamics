@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-24-develop-a (lane/short: the short step form made ready for the other eight walkthroughs)
+
+- **An alarm promised on a short step had stopped being required**: the route runner marked every short step as hedged. The line now has two
+  forms, "Expect an alarm for ..." (one alarm of each named kind must light) and "... are normal here" (nothing required).
+- **Checks that read `ask` were blind on a short step**, which has none. `test/ckl_short_view.js` gives them the face; an injection that writes
+  `ask` on a short step stops the run. A route policy that finds its sentence only behind More stops by name (`FACE`, `READS`).
+- **A field the form does not draw was lost silently** (speeds per row in 28 steps, written speed lines in 11, `ask_1m` in 2). The form draws them;
+  `run_ckl_short` lists the fields it knows and fails on any other.
+- Exceptions live per walkthrough in `test/ckl_short/`, so eight conversions do not meet in one file. `tools/ckl_short_cmp.js` compares the
+  grading with a base commit and lists text that is gone.
+
 ## Session log — 2026-12-23-develop-x (lane/instructor: review of the rules on the page)
 
 - **A gate that asks the evaluator by itself cannot see what the layer hides.** Every `after_trip` rule was silent on the page and green in the gate.

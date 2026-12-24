@@ -396,7 +396,8 @@ function readMenu(page) {
        whyLbl.hasWhy ? ('borders ' + JSON.stringify(whyLbl.borders) + ', margin-top ' + whyLbl.marginTop + 'px')
                      : 'no .ckl-why on the active step');
 
-    /* ALWAYS OPEN, NEVER A FOLD *(OWNER RULING, 2026-10-02, #819: "B" = "revert to Background always
+    /* SUPERSEDED for a step in the short form (OWNER RULING, 2026-12-24, Blueprint/RULINGS.md); for the others:
+       * ALWAYS OPEN, NEVER A FOLD *(OWNER RULING, 2026-10-02, #819: "B" = "revert to Background always
      * open", reversing #818 package C's closed-on-arrival <details>)*. The box must be drawn at more
      * than one line tall with no <details> around or inside it. Inverted from #818's fold check. */
     ck('...and it is OPEN on arrival — drawn in full, not a fold (#819, owner ruling 2026-10-02)',

@@ -533,3 +533,8 @@ and a quote.
   *(OWNER RULING, 2026-12-23: "Go with your suggestion.")* Replaces the 2026-08-28 ruling "Leave the spray working during a
   blackout to cover the lack of an aux spray. Declare the deviation." and #594's "Keep it, close the issue" (2026-09-21).
   "Only have one set of spray controls" (2026-08-28) stands.
+- **Walkthrough steps take the short form, on the desktop and on the phone: a goal line, numbered actions, the alarm line, a tick
+  list, and the rest behind More.**
+  *(OWNER RULING, 2026-12-24: "I like the shorter version of the walkthrough steps you showed me. We should do as you suggest for
+  both desktop and phone versions if you haven't already.")* Replaces the 2026-10-02 ruling on #819, "B" (keep the Background block
+  always open), for a step in the short form. That ruling stands for a step not yet converted. How to: `Blueprint/SHORT_STEP_GUIDE.md`.

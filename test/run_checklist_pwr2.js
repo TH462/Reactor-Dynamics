@@ -875,7 +875,7 @@ if (!only && RUN_LIVE) {
        * both the climb and the cover-gas acceptance, so it is the one to read. `>= 0` is asserted
        * below rather than left to `spIdx === -1` quietly matching nothing. */
       /* 2026-09-24 (wt-heatup): the press is now substep 9a's `ask`, the step `text` its goal. */
-      if (/press AUTO under HEATER/i.test(st.text + ' ' + (st.accs || []).map(function (e) { return e.ask || ''; }).join(' '))) spIdx = k;
+      if (/press AUTO under HEATER/i.test(st.text + ' ' + (st.accs || []).map(function (e) { return require('./ckl_short_view.js').ask(st, e); }).join(' '))) spIdx = k;
     });
     var s = null, issued = {}, issuedAt = {}, holdTick = null, stepAtHold = null, ticksToAcc = null;
     var pAtHold = 0, pAtAcc = 0, chatter = 0, refused = 0, accepted = 0;
@@ -1175,7 +1175,7 @@ if (!only && RUN_LIVE) {
       if (firstRod < 0 && ((st.cmd && st.cmd.action === 'rod_nudge') ||
           (st.replay_then && st.replay_then.cmd && st.replay_then.cmd.action === 'rod_nudge') ||
           /* ...and on the ΔREF card's words since 2026-12-14-develop-l (the replay reads them, procedures_harness cardTrim) */
-          (st.accs || []).some(function (e) { return e && /tap WITHDRAW/.test(e.ask || ''); }))) firstRod = k;
+          (st.accs || []).some(function (e) { return e && /tap WITHDRAW/.test(require('./ckl_short_view.js').ask(st, e)); }))) firstRod = k;
     });
     ck('the ascension leg carries a step that re-latches the turbine, ahead of its first rod pull (#664)',
        idx >= 0 && firstRod >= 0 && idx < firstRod,
@@ -3018,7 +3018,7 @@ if (!only && RUN_LIVE) {
         /* the INSTRUCTION is the head's `ask` since the owner's per-substep format (2026-09-23) —
          * the step `text` became the goal line and names no count — so the shorthand is looked
          * for where the player is told to act: `ask` when authored, else `text` (the old form). */
-        [['instruction', en.ask != null ? en.ask : st.text], ['target', st.target]].forEach(function (f) {
+        [['instruction', require('./ckl_short_view.js').ask(st, en) || st.text], ['target', st.target]].forEach(function (f) {
           if (String(f[1] || '').indexOf(name) === -1) strBad.push('step ' + (idx + 1) + ' ' + f[0] + ' does not print ' + name);
         });
         if (String(en.label || '').indexOf(name) === -1) strBad.push('step ' + (idx + 1) + ' label does not print ' + name);
@@ -3041,7 +3041,7 @@ if (!only && RUN_LIVE) {
         (pr.steps || []).forEach(function (st, i) {
           (st.accs || []).forEach(function (e, j) {
             if (e.p !== 'mwe_output') return;
-            var m = /(\d+) MW or more/.exec(String(e.ask || '') + ' ' + String(e.label || ''));
+            var m = /(\d+) MW or more/.exec(require('./ckl_short_view.js').ask(st, e) + ' ' + String(e.label || ''));
             if (!m) return;
             var N = +m[1], id = pr.id + ' ' + (i + 1) + String.fromCharCode(97 + j);
             seen.push(id + ' >= ' + e.v);

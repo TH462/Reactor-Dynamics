@@ -1033,7 +1033,7 @@ head('pair series are on the walkthrough chart they draw');
     (RD.MANUAL_PROCEDURES[k] || []).forEach(function (p) {
       (p.steps || []).forEach(function (st, i) {
         (st.accs || []).forEach(function (e, q) {
-          if (!e || !/leave the rods/i.test(e.ask || '') || /WITHDRAW/.test(e.ask || '')) return;
+          var eAsk = require('./ckl_short_view.js').ask(st, e); if (!e || !/leave the rods/i.test(eAsk) || /WITHDRAW/.test(eAsk)) return;
           seen++;
           if ((e.hl || []).indexOf('Withdraw') >= 0) bad.push(p.id + ' ' + (i + 1) + String.fromCharCode(97 + q));
         });
