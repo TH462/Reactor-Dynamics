@@ -3577,8 +3577,8 @@
          * and 12 moved from `obs` `acc` to a one-row `accs`. */
         { text: 'Check that the plant is ready to raise power.',
           do: [{ t: 'Check REACTOR POWER reads about 10 %.', rows: [0] },
-               { t: 'Check SG FEED AUTO is lit.', rows: [1] },
-               { t: 'Check IR HIGH FLUX and PR HIGH (LOW SETPT) both read BLOCKED on TRIP BLOCKS.', rows: [2, 3] }],
+               { t: 'Check AUTO is lit on the SG FEED card.', rows: [1] },
+               { t: 'Press TRIP BLOCKS. Check the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED.', rows: [2, 3] }],
         why: 'Both startup trips must be blocked. A trip is an automatic shutdown. If these two are active, the reactor trips at 25 %, or at 35 %.',
           aim: 'The plant is as the startup left it: reactor running, turbine making electricity, startup trips blocked.',
           /* THE OPENING CONFIRM NO LONGER GRADES ON THE TURBINE (#664, 2026-09-08). It used to
@@ -3654,9 +3654,9 @@
          * when there is. */
         { text: 'Make sure the turbine is running and taking steam.',
           do: [{ t: 'Check LATCH is lit (TURBINE-GENERATOR card).', rows: [0] },
-               { t: 'If the card reads TRIP, press LATCH.', rows: [0], fix: true, until: { p: 'turbine_tripped', op: '<', v: 1 } },
+               { t: 'The card reads TRIP. Press LATCH.', rows: [0], fix: true, until: { p: 'turbine_tripped', op: '<', v: 1 } },
                { t: 'Check OUTPUT reads 8 MW or more.', rows: [1] },
-               { t: 'If OUTPUT stays at 0 MW, type 10 in LOAD and press Enter.', rows: [1], fix: true, until: { p: 'load_cmd_mwe', op: '>=', v: 10 } }],
+               { t: 'LOAD reads below 10. Type 10 in LOAD and press Enter.', rows: [1], fix: true, until: { p: 'load_cmd_mwe', op: '>=', v: 10 } }],
         why: 'A tripped turbine takes no steam, so the heat goes to the steam dumps instead.',
           /* THE A/B RIDE CAME OUT OF THE PLAYER TEXT (#653, both fresh-context reviews: development
            * evidence in player-facing prose). It is recorded here instead, because it is the reason
@@ -3676,8 +3676,8 @@
                    tick: 'OUTPUT 8 MW or more',
                    label: 'OUTPUT 8 MW or more' }],
           hl: ['Turbine — Latch', 'Load Setpoint'], hl_watch: ['Turbine Load', 'Generator Output'] },
-        { text: 'Start lowering the boron. It provides most of the power increase.',
-          do: [{ t: 'In the 0-2500 ppm box on the BORON card, type 855 and press Enter.', rows: [0] }],
+        { text: 'Start lowering the boron. It does most of the work of raising power; the rods do the rest.',
+          do: [{ t: 'Type 855 in the BORON box (marked 0-2500 ppm) and press Enter.', rows: [0] }],
         why: 'As the fuel and water heat up, they weaken the reaction, and something has to make up for it. The rods alone would run out of travel before full power. Real plants lower the boron to do most of the work and use the rods for small adjustments. The dilution slows down as it nears the target.',
           /* ⚠ "ABOUT 3 ppm A MINUTE" WAS A CONSTANT WHERE THE PLANT HAS A CURVE (#752 fix 2).
            * MEASURED on this leg's own `low_power` IC, seed 42, full stack: the plant boots at
@@ -3788,14 +3788,17 @@
          * bit (`run_walkthrough_routes` flagged the un-tick on every route). Ordered, it latches
          * only after LOAD, OUTPUT and REACTOR POWER: met at entry on no stage, and every row is met
          * at the same second as unordered (MEASURED, both seeds). Bands unchanged. */
-        { text: 'Raise the load to 15 MW.',
-          do: [{ t: 'Type 5 in RATE and press Enter.', rows: [0, 1, 2, 3], fix: true, until: { p: 'load_rate_mwe_min', op: '<', v: 5.01 } },
-               { t: 'First wait until ΔREF (beside the rod drives) rises to within ±1.5 °F. If above +1.0, tap INSERT.', rows: [1] },
+        { text: 'Raise the load to 15 MW. ΔREF shows how far the water is from its target temperature.',
+          do: [{ t: 'RATE reads above 5. Type 5 in RATE and press Enter.', rows: [0, 1, 2, 3], fix: true, until: { p: 'load_rate_mwe_min', op: '<', v: 5.01 } },
+               { t: 'ΔREF is above +1.5. Tap INSERT once per degree above 0, at most 8. Wait a plant-minute.', rows: [1], fix: true, when: { p: 'tavg_tref_dev_c', op: '>', v: 0.861 } },
+               { t: 'Wait for ΔREF (beside the rod drives) to rise above −1.5 °F.', rows: [1] },
                { t: 'Type 15 in LOAD and press Enter.', rows: [2], until: { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 } },
                { t: 'Leave the rods alone until ΔREF has fallen 2 °F.', rows: [3, 4] },
-               { t: 'After that, if ΔREF is below −1.5, tap WITHDRAW; if above +5.0, tap INSERT.', rows: [5] },
-               { t: 'Each time: one tap per degree off zero, up to 8 in one go, then wait a plant-minute.', rows: [1, 5] },
-               { t: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.', rows: [5], fix: true, until: { p: 'letdown_open_lit', op: '>', v: 0.5 } }],
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [5], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, line: 'ΔREF is low. Tap WITHDRAW once per degree below 0, at most 8. Then wait a plant-minute.' },
+               { t: 'If ΔREF is above +5.0, tap INSERT.', rows: [5], when: { p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, line: 'ΔREF is high. Tap INSERT once per degree above 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Tap once per degree from 0, at most 8. Then wait a plant-minute.', rows: [5], pace: true },
+               { t: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [3, 4, 5], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
+          rules: 'After that',
           alarm: 'An alarm for low pressurizer pressure is normal here.',
           more_if: [{ p: 'ir_high_blocked', op: '<', v: 0.5, say: 'IR HIGH FLUX is not blocked. Block it again once REACTOR POWER reads 9 % or more: press TRIP BLOCKS, then BLOCK on its row.' },
                     { p: 'pr_low_setpoint_blocked', op: '<', v: 0.5, say: 'PR HIGH (LOW SETPT) is not blocked. Block it again once REACTOR POWER reads 9 % or more: press TRIP BLOCKS, then BLOCK on its row.' }],
@@ -3895,12 +3898,13 @@
            * the selector on another speed. Steps 5, 6, 7, 8 and 10 continue at the speed this step selects. */
           hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'ΔREF', 'Boron Concentration'] },   /* + Boron Concentration (#962 critic round 1): 4b's "while BORON CHEM falls" */
         /* THE SECOND MOVE, its own step since 2026-12-23 (see `split`). Same rows, order and grades as old 4g to 4i. */
-        { text: 'Raise the load to 30 MW.',
+        { text: 'Raise the load to 30 MW. The water cools and shrinks, so pressure dips.',
           do: [{ t: 'Type 30 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5 °F, tap WITHDRAW.', rows: [1, 2, 3, 4] },
-               { t: 'At 30 MW, if ΔREF is above +5.0 °F, tap INSERT.', rows: [2, 3, 4] },
-               { t: 'Each time: one tap per degree off zero, up to 8 in one go, then wait a plant-minute.', rows: [1, 2, 3, 4] },
-               { t: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.', rows: [2, 3, 4], fix: true, until: { p: 'letdown_open_lit', op: '>', v: 0.5 } }],
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [1, 2, 3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, line: 'ΔREF is low. Tap WITHDRAW once per degree below 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Once OUTPUT reads 30, if ΔREF is above +5.0, tap INSERT.', rows: [2, 3, 4], when: { p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, line: 'ΔREF is high. Tap INSERT once per degree above 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Tap once per degree from 0, at most 8. Then wait a plant-minute.', rows: [1, 2, 3, 4], pace: true },
+               { t: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
+          rules: 'While power rises',
           alarm: 'Alarms for low pressurizer pressure, high heatup rate or high steam generator pressure are normal here.',
         why: 'Cooler water shrinks, so PRIMARY PRESSURE and PRESSURIZER LEVEL fall until the water warms again. One move from 10 to 30 MWe with the rods left alone would take the level under 17 %, where letdown shuts off.',
           aim: 'Two smaller load increases cool the water less than one large one.',
@@ -3937,13 +3941,13 @@
                  { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, latch: true,   /* latched 2026-12-23: a player who pauses on the lit card warms past 576 °F, and Continue went dark */
                    tick: 'AVG COOLANT TEMPERATURE between 550 and 576 °F', label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' }],
           hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF'] },
-        { text: 'Raise the load to 50 MW.',
+        { text: 'Raise the load to 50 MW. ΔREF falls each time, because the target rises with the load.',
           do: [{ t: 'Type 50 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5 °F, tap WITHDRAW.', rows: [1, 2, 3, 4] },
-               { t: 'At 50 MW, if ΔREF is above +5.0 °F, tap INSERT.', rows: [2, 3, 4] },
-               { t: 'Each time: one tap per degree off zero, up to 8 in one go, then wait a plant-minute.', rows: [1, 2, 3, 4] },
-               { t: 'If you step away, press ⏸ (Pause) first.', rows: [4] },
-               { t: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.', rows: [2, 3, 4], fix: true, until: { p: 'letdown_open_lit', op: '>', v: 0.5 } }],
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [1, 2, 3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, line: 'ΔREF is low. Tap WITHDRAW once per degree below 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Once OUTPUT reads 50, if ΔREF is above +5.0, tap INSERT.', rows: [2, 3, 4], when: { p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, line: 'ΔREF is high. Tap INSERT once per degree above 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Tap once per degree from 0, at most 8. Then wait a plant-minute.', rows: [1, 2, 3, 4], pace: true },
+               { t: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
+          rules: 'While power rises',
           alarm: 'Alarms for low pressurizer pressure, high heatup rate or high steam generator pressure are normal here.',
         why: 'Cold water shrinks, so PRIMARY PRESSURE falls in each stage until the rods warm the water again. Xenon starts building up now. It is a gas the reaction makes, and it absorbs neutrons. Boron makes up for it over hours, and rods over minutes.',
           predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high', 'sg_press_high'], control: 'Control Bank', target: 'OUTPUT 50 MWe; ΔREF between −1.5 and +5.0 °F',
@@ -3976,18 +3980,19 @@
                     * live. MEASURED (seed 42): typical ON at +381 s, 2230 psia / 565.8 °F / 53.5 % power, OFF 2 s later; 15 mistake routes
                     * the same or ON +428-436 s for 2 s; late_pull_7 4 s, cold_late_5 161 s; NOT lit on the main chain (hence "can"). The 2 s is the global alarm_min_on_s
                     * holding a noise touch (deviation -7.4 to -9.5 vs the -10 setpoint), so the note gives no duration. */
-                   note: 'If letdown stays shut, the warming water fills the pressurizer and trips the reactor. If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from the last LOAD increase. This is normal, and each one clears by itself.',
+                   note: 'If letdown stays shut, the warming water fills the pressurizer and trips the reactor. If you step away, press ⏸ (Pause) first. If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from the last LOAD increase. This is normal, and each one clears by itself.',
                    wait_speed: 5, label: 'ΔREF between −1.5 and +5.0 °F for half a plant-minute' },
                  { cont: true, p: 'power_pct', op: '>', v: 47, tick: 'REACTOR POWER near 50 %', label: 'REACTOR POWER near 50 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, latch: true, tick: 'AVG COOLANT TEMPERATURE between 550 and 583 °F', label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],
           hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF'] },
-        { text: 'Raise the load to 75 MW.',
-          do: [{ t: 'Wait for BORON CHEM 885 ppm or below, or ΔREF above +5.0 °F.', rows: [0] },
+        { text: 'Raise the load to 75 MW after the boron falls.',
+          do: [{ t: 'Wait for BORON CHEM to read 885 ppm or below, or ΔREF above +5.0 °F.', rows: [0] },
                { t: 'Type 75 in LOAD and press Enter.', rows: [1], until: { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5 °F, tap WITHDRAW.', rows: [2, 3, 4, 5] },
-               { t: 'At 75 MW, if ΔREF is above +5.0 °F, tap INSERT.', rows: [3, 4, 5] },
-               { t: 'Each time: one tap per degree off zero, up to 8 in one go, then wait a plant-minute.', rows: [2, 3, 4, 5] },
-               { t: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.', rows: [0, 3, 4, 5], fix: true, until: { p: 'letdown_open_lit', op: '>', v: 0.5 } }],
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [2, 3, 4, 5], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, line: 'ΔREF is low. Tap WITHDRAW once per degree below 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Once OUTPUT reads 75, if ΔREF is above +5.0, tap INSERT.', rows: [3, 4, 5], when: { p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, line: 'ΔREF is high. Tap INSERT once per degree above 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Tap once per degree from 0, at most 8. Then wait a plant-minute.', rows: [2, 3, 4, 5], pace: true },
+               { t: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [0, 2, 3, 4, 5], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
+          rules: 'While power rises',
           alarm: 'Alarms for low pressurizer pressure, high heatup rate, coolant temperature below program or pressurizer level below program are normal here.',
         why: 'CONTROL ROD POSITION already reads about 545 of 627, and the rest of the power increase uses about 50 more steps. Falling boron strengthens the reaction, so the rods can stay lower and keep travel to use later.',
           predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high', 'tavg_dev_low', 'pzr_level_dev_low'], aim: 'Lower boron now means the rods do not run out of travel later.',
@@ -4033,12 +4038,13 @@
                  { cont: true, p: 'tavg_c', op: '~', v: 300, tol: 7.5, latch: true,   /* latched 2026-12-23 (critic round 2), as steps 4 and 5: Continue went dark after 146 to 168 s of reading, 4 of 4 seeds after the startup */
                    tick: 'AVG COOLANT TEMPERATURE between 559 and 585 °F', label: 'AVG COOLANT TEMPERATURE still between 558 and 585 °F' }],
           hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['ΔREF', 'Boron Concentration', 'Control Rod Position', 'Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power'] },
-        { text: 'Raise the load to 90 MW.',
+        { text: 'Raise the load to 90 MW. Above 103 % power the rods cannot be withdrawn.',
           do: [{ t: 'Type 90 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5 °F, tap WITHDRAW.', rows: [1, 2, 3] },
-               { t: 'At 90 MW, if ΔREF is above +5.0 °F, tap INSERT.', rows: [2, 3] },
-               { t: 'Each time: one tap per degree off zero, up to 8 in one go, then wait a plant-minute.', rows: [1, 2, 3] },
-               { t: 'If LOAD drops by itself, hold INSERT until ΔREF is in range, then type 90 again.', rows: [2, 3] }],
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [1, 2, 3], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, line: 'ΔREF is low. Tap WITHDRAW once per degree below 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Once OUTPUT reads 90, if ΔREF is above +5.0, tap INSERT.', rows: [2, 3], when: { p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, line: 'ΔREF is high. Tap INSERT once per degree above 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Tap once per degree from 0, at most 8. Then wait a plant-minute.', rows: [1, 2, 3], pace: true },
+               { t: 'LOAD dropped by itself. Hold INSERT until ΔREF is below +5.0 °F, then type 90 in LOAD.', rows: [1, 2, 3], fix: true, when: { p: 'load_cmd_mwe', op: '<', v: 89.5 } }],
+          rules: 'While power rises',
           alarm: 'Alarms for low pressurizer pressure or high heatup rate are normal here.',
         why: 'Above 103 % power the plant stops the rods from withdrawing. At 115 % it trips the reactor. A LOAD of 100 MWe puts REACTOR POWER near 101 %, so you do the withdrawing before that.',
           aim: 'The rods stop withdrawing at 103 % REACTOR POWER, so do most of the withdrawing here, below that.',
@@ -4073,15 +4079,15 @@
          * alone"). The old card pulled at 100 MWe, where fission reads about 101.5 % and a pull's prompt jump touches the 103 % stop: MEASURED,
          * 3, 5 and 10 step pulls all moved 2-3 steps. At 95 MWe every 5-step pull completes (peak 100.2 %), and the last 5 MWe takes about
          * 5 degF back: 586 in, 581 to 583 out ten plant-minutes later. Numbers and the 90 MWe alternative: TUNING_LOG, #931. */
-        { text: 'Raise the load to 100 MW.',
+        { text: 'Raise the load to 100 MW. Warm the water at 95 MW first.',
           do: [{ t: 'Type 95 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 95, tol: 0.5 } },
-               { t: 'Wait for BORON CHEM 860 ppm or below.', rows: [1] },
-               { t: 'Warm the water: tap WITHDRAW until ΔREF reads +7.0 °F.', rows: [2] },
-               { t: 'Each time: one tap per degree short, up to 8 in one go, then wait a plant-minute.', rows: [2] },
-               { t: 'Rods at 619: lower the boron target 20 ppm once. Wait up to 40 plant-minutes.', rows: [2], fix: true, until: { p: 'control_bank_steps', op: '<', v: 618.5 } },
-               { t: 'At 95 MW, type 100 in LOAD and press Enter.', rows: [3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
-               { t: 'Wait for OUTPUT 100 MW.', rows: [5] },
-               { t: 'At 100 MW with CONTROL ROD POSITION above 619, tap INSERT until it reads 619.', rows: [6], fix: true, until: { p: 'control_bank_steps', op: '<', v: 620 } }],
+               { t: 'Wait for BORON CHEM to read 860 ppm or below.', rows: [1] },
+               { t: 'Tap WITHDRAW once per degree ΔREF is below +7.0, at most 8. Then wait a plant-minute.', rows: [2] },
+               { t: 'Repeat until ΔREF reads +7.0 °F.', rows: [2] },
+               { t: 'The rods are at 619. Type a BORON number 20 ppm lower, once. Wait up to 40 plant-minutes.', rows: [2], fix: true, when: { p: 'control_bank_steps', op: '>=', v: 618.5 } },
+               { t: 'Once ΔREF has reached +7.0 °F, type 100 in LOAD and press Enter.', rows: [3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
+               { t: 'Wait for OUTPUT to read 100 MW.', rows: [5] },
+               { t: 'The rods are above 619. At 100 MW, tap INSERT until CONTROL ROD POSITION reads 619.', rows: [6], fix: true, until: { p: 'control_bank_steps', op: '<', v: 620 } }],
           alarm: 'An alarm for low pressurizer pressure is normal here.',
         why: 'At full load the rods stop withdrawing at 103 % power, so you withdraw them at 95 MWe instead. The last 5 MWe cools the water about 5 °F, to near 580 °F, the target temperature at full power.',
           aim: 'If the water is warm enough first, you do not need to withdraw rods at full load.',
@@ -4145,14 +4151,17 @@
           hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Boron Concentration', 'Control Rod Position', 'ΔREF'] },
         /* #931: was 'Confirm full power, with the boron dilution done.', with a pull to 577 degF at 100 MWe that the 103 % rod stop cut
          * (9c). The boron wait moved to step 8. The leg now ends on the settled temperature. */
-        { text: 'Hold full power, with ΔREF within ±1.5 °F.',
+        { text: 'Hold full power for 5 plant-minutes. Keep ΔREF near zero.',
           do: [{ t: 'Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.', rows: [0, 1] },
-               { t: 'For 5 plant-minutes: if ΔREF is below −1.0 °F, tap WITHDRAW; if above +1.0, tap INSERT.', rows: [2] },
-               { t: 'Each time: one tap per degree off zero, up to 8 in one go, then wait a plant-minute.', rows: [2] },
-               { t: 'Above 100.5 % REACTOR POWER, limit WITHDRAW to one tap.', rows: [2] },
-               { t: 'Rods at 619 or more and ΔREF still below −1.0 °F: type 95 in LOAD.', rows: [2], fix: true, until: { p: 'control_bank_steps', op: '<', v: 618.5 } },
-               { t: 'Then lower the boron target 20 ppm once. Wait up to 40 plant-minutes.', rows: [2], fix: true, until: { p: 'control_bank_steps', op: '<', v: 618.5 } },   /* MEASURED 2026-12-24, route past_619: without the dose the bank sits at 627 and ΔREF falls to −51 °F */
-               { t: 'LOAD below 100: tap WITHDRAW until ΔREF reads +7.0 °F. Type 100 in LOAD.', rows: [1, 2], fix: true, until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } }],
+               { t: 'If ΔREF is below −1.0, tap WITHDRAW.', rows: [2], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.583 }, { p: 'power_pct', op: '<=', v: 100.55 }], line: 'ΔREF is low. Tap WITHDRAW once per degree below 0, at most 8. Then wait a plant-minute.' },
+               { t: 'If REACTOR POWER reads above 100.5 %, tap WITHDRAW only once.', rows: [2], pace: false, when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.583 }, { p: 'power_pct', op: '>', v: 100.55 }], line: 'ΔREF is low, but power is above 100.5 %. Tap WITHDRAW once, then wait a plant-minute.' },
+               { t: 'If ΔREF is above +1.0, tap INSERT.', rows: [2], when: { p: 'tavg_tref_dev_c', op: '>', v: 0.583 }, line: 'ΔREF is high. Tap INSERT once per degree above 0, at most 8. Then wait a plant-minute.' },
+               { t: 'Tap once per degree from 0, at most 8. Then wait a plant-minute.', rows: [2], pace: true },
+               { t: 'The rods are at 619 and ΔREF is below −1.0 °F. Type 95 in LOAD and press Enter.', rows: [1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -0.583 }, { p: 'load_cmd_mwe', op: '>=', v: 97.5 }] },
+               { t: 'The rods are at 619. Type a BORON number 20 ppm lower, once. Wait up to 40 plant-minutes.', rows: [1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'load_cmd_mwe', op: '<', v: 97.5 }, { p: 'tavg_tref_dev_c', op: '<', v: 3.861 }] },
+               { t: 'ΔREF is low. Tap WITHDRAW once per degree below +7.0, at most 8. Then wait a plant-minute.', rows: [1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '<', v: 618.5 }, { p: 'load_cmd_mwe', op: '<', v: 97.5 }, { p: 'tavg_tref_dev_c', op: '<', v: 3.861 }] },
+               { t: 'ΔREF has reached +7.0 °F. Type 100 in LOAD and press Enter.', rows: [1, 2], fix: true, when: [{ p: 'load_cmd_mwe', op: '<', v: 97.5 }, { p: 'tavg_tref_dev_c', op: '>=', v: 3.861 }] }],   /* the BORON line MEASURED 2026-12-24, route past_619: without it the rods sit at 627 and ΔREF falls to −51 °F */
+          rules: 'During the 5 plant-minutes',
         why: 'REACTOR POWER reads near 101 % because it counts only fission, the splitting of atoms. What is left after fission also gives off heat, called decay heat. That has not built up yet, so fission makes up the difference.',
           aim: 'You are finished when ΔREF stays in its range at full load.',
           control: 'Control Bank', target: 'OUTPUT 100 MWe; ΔREF within ±1.5 °F, held 5 plant-minutes',
@@ -4210,11 +4219,14 @@
        * just do it in a few dilutions and just follow it with the rods?")*. MEASURED numbers: Blueprint/walkthrough_steps/03b_hold_power.md.
        * Replay: a `rod_nudge` ramp re-sends every 10th tick, so its points are a PULL RATE, not a position. */
       steps: [
-        { text: 'Check the plant at full power, then lower the boron.',
+        { text: 'Xenon, a gas that absorbs neutrons, is building up. Lower the boron to stay ahead of it.',
           do: [{ t: 'Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.', rows: [0, 1] },
                { t: 'Check AVG COOLANT TEMPERATURE reads 575 to 584 °F.', rows: [2] },
-               { t: 'Once a plant-minute: if hotter, tap INSERT 3 times; if colder, WITHDRAW 2 times.', rows: [2] },
-               { t: 'Lower the boron target by 10 ppm. If it reads 855, type 845 and press Enter.', rows: [3] }],
+               { t: 'Above 584 °F: tap INSERT 3 times.', rows: [2], when: { p: 'tavg_c', op: '>', v: 306.945 }, line: 'The water is above 584 °F. Tap INSERT 3 times, then wait a plant-minute.' },
+               { t: 'Below 575 °F: tap WITHDRAW 2 times.', rows: [2], when: { p: 'tavg_c', op: '<', v: 301.389 }, line: 'The water is below 575 °F. Tap WITHDRAW 2 times, then wait a plant-minute.' },
+               { t: 'Then wait a plant-minute.', rows: [2], pace: true },
+               { t: 'Lower the number in the BORON box by 10 ppm. If it reads 855, type 845 and press Enter.', rows: [3] }],
+          rules: 'Only if needed',
         why: 'REACTOR POWER counts only fission. Part of the core\'s heat is decay heat, which comes from what earlier fissions left behind. Just after you reach full power, that part is still building up, so fission runs near 101 % to make up the difference. It falls to 100 % over the next plant-day.\n\nThe turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts, as long as the water stays warm enough. Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to fall.',
           aim: 'Xenon, a gas the reaction makes, is about to cool the plant. Boron takes half a plant-hour to have an effect, so start now.',
           control: 'Boron control', target: 'BORON target lowered 10 ppm',
@@ -4239,9 +4251,11 @@
                    label: 'BORON target lowered 10 ppm' }],
           hl: ['Boron Target', 'Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Reactor Power', 'Generator Output', 'Tavg', 'Boron Status', 'Boron Concentration'] },
         { text: 'Insert the rods as AVG COOLANT TEMPERATURE rises.',
-          do: [{ t: 'Water above 584 °F: hold INSERT at MED until CONTROL ROD POSITION falls 10 steps.', rows: [0, 1, 2] },
-               { t: 'Repeat every 5 plant-minutes until BORON STATUS reads HOLD.', rows: [0, 1, 2] },
-               { t: 'Water below 572 °F with the rods near the top: lower the boron target another 10 ppm.', rows: [1] }],
+          do: [{ t: 'Wait for BORON STATUS to read HOLD.', rows: [0, 1, 2] },
+               { t: 'Above 584 °F: hold INSERT at MED until CONTROL ROD POSITION falls 10 steps.', rows: [0, 1, 2], when: { p: 'tavg_c', op: '>', v: 306.945 }, line: 'The water is above 584 °F. Hold INSERT at MED for 10 steps, then wait 5 plant-minutes.' },
+               { t: 'Then wait 5 plant-minutes.', rows: [0, 1, 2], pace: true },
+               { t: 'The water is below 572 °F, the rods near the top. Type a BORON number 10 ppm lower.', rows: [1], fix: true, when: [{ p: 'tavg_c', op: '<', v: 299.722 }, { p: 'control_bank_steps', op: '>=', v: 610 }, { p: 'boron_status_hold', op: '>', v: 0 }] }],
+          rules: 'While you wait',
         why: 'Xenon absorbs neutrons. The turbine keeps taking 100 MWe, so as xenon builds up, the water cools. Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to drop. You could withdraw rods to warm the water, but they have only about 25 steps left.\n\nLess boron also warms the water. So dilute more than you need now, and insert the rods to cancel the extra. Every step you insert now is a step you can withdraw later.',
           aim: 'The dilution takes about 25 plant-minutes to have its full effect.',
           control: 'Control Bank', target: 'BORON STATUS reads HOLD, AVG COOLANT TEMPERATURE 588 °F or below',
@@ -4262,10 +4276,12 @@
                  { cont: true, p: 'tavg_c', op: '<', v: 309.167,   /* 588.5 degF. Hot side only: a cold plant is warmed by step 4's dilution, so it never strands here */
                    tick: 'AVG COOLANT TEMPERATURE 588 °F or below', label: 'AVG COOLANT TEMPERATURE 588 °F or below' }],
           hl: ['Insert', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status'] },
-        { text: 'Withdraw the rods as xenon cools the water.',
-          do: [{ t: 'If AVG COOLANT TEMPERATURE is below 577 °F, tap WITHDRAW 3 times at MED.', rows: [0, 1] },
-               { t: 'Repeat until CONTROL ROD POSITION reads 600 or more.', rows: [0, 1] },
-               { t: 'At 600 or more, leave the rods until the water reads 580 °F or below.', rows: [2] }],
+        { text: 'Withdraw the rods as xenon cools the water and AVG COOLANT TEMPERATURE falls.',
+          do: [{ t: 'Wait for the water to cool below 577 °F. Withdraw the rods in stages to 600 or more.', rows: [0, 1] },
+               { t: 'Each time it is below 577 °F: tap WITHDRAW 3 times at MED.', rows: [0, 1], when: [{ p: 'tavg_c', op: '<', v: 302.5 }, { p: 'control_bank_steps', op: '<', v: 616.5 }], line: 'The water is below 577 °F. Tap WITHDRAW 3 times at MED, then wait 5 plant-minutes.' },
+               { t: 'Then wait 5 plant-minutes.', rows: [0, 1], pace: true },
+               { t: 'Leave the rods until the temperature reads 580 °F or below.', rows: [2] }],
+          rules: 'While you wait',
         why: 'The dilution let you insert the rods. Now you withdraw them to make up for the xenon. If you do nothing, the water cools about 17 °F an hour, and each 3-step withdrawal makes up for about 6 plant-minutes of that. When the rods are back near the top, it is time to dilute again.',
           aim: 'Rods change the temperature in about a plant-minute, but they can only move so far.',
           control: 'Control Bank', target: 'CONTROL ROD POSITION 600 or more',
@@ -4287,11 +4303,15 @@
                  { cont: true, p: 'tavg_c', op: '<', v: 304.722,   /* 580.5 degF: room above for the next dilution. One-sided: a cold plant needs that dilution */
                    tick: 'AVG COOLANT TEMPERATURE 580 °F or below', label: 'AVG COOLANT TEMPERATURE 580 °F or below' }],
           hl: ['Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Reactor Power'] },
-        { text: 'Lower the boron again. Insert the rods, then withdraw them.',
-          do: [{ t: 'Lower the boron target by 20 ppm. If it reads 845, type 825 and press Enter.', rows: [0] },
-               { t: 'Water above 584 °F: insert 10 steps, as before, until BORON STATUS reads HOLD.', rows: [1] },
-               { t: 'Below 577 °F: tap WITHDRAW 3 times, as before, until the rods read 600 or more.', rows: [2, 3] },
-               { t: 'Then leave the rods until the water reads 580 °F or below.', rows: [3] }],
+        { text: 'Lower the boron again. Control the temperature with the rods.',
+          do: [{ t: 'Lower the BORON number by 20 ppm. If it reads 845, type 825 and press Enter.', rows: [0] },
+               { t: 'Wait for BORON STATUS to read HOLD.', rows: [1] },
+               { t: 'Wait for the water to cool. Withdraw in stages to 600 or more.', rows: [2] },
+               { t: 'Leave the rods until the temperature reads 580 °F or below.', rows: [3] },
+               { t: 'Above 584 °F: hold INSERT at MED for 10 steps.', rows: [1, 2], when: { p: 'tavg_c', op: '>', v: 306.945 }, line: 'The water is above 584 °F. Hold INSERT at MED for 10 steps, then wait 5 plant-minutes.' },
+               { t: 'Below 577 °F: tap WITHDRAW 3 times.', rows: [1, 2], when: [{ p: 'tavg_c', op: '<', v: 302.5 }, { p: 'control_bank_steps', op: '<', v: 616.5 }], line: 'The water is below 577 °F. Tap WITHDRAW 3 times at MED, then wait 5 plant-minutes.' },
+               { t: 'Then wait 5 plant-minutes.', rows: [1, 2], pace: true }],
+          rules: 'As before',
         why: 'Most xenon is not made directly. Fission makes iodine, and the iodine turns into xenon over the following hours. So the xenon keeps building long after power stops changing.',
           aim: 'Each dilution lets you insert the rods, so you can withdraw them later to hold the temperature.',
           control: 'Boron control', target: 'CONTROL ROD POSITION 600 or more',
@@ -4314,11 +4334,15 @@
                  { cont: true, p: 'tavg_c', op: '<', v: 304.722, tick: 'AVG COOLANT TEMPERATURE 580 °F or below', label: 'AVG COOLANT TEMPERATURE 580 °F or below' }],
           hl: ['Boron Target', 'Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status'] },
         { text: 'Do it once more, by yourself.',
-          do: [{ t: 'Lower the boron target by 20 ppm. If it reads 825, type 805 and press Enter.', rows: [0] },
-               { t: 'Water above 584 °F: insert 10 steps. Below 577 °F: tap WITHDRAW 3 times.', rows: [1, 2, 3] },
-               { t: 'Stop when BORON STATUS reads HOLD, the rods 600 or more and the water 572 to 584 °F.', rows: [1, 2, 3] },
-               { t: 'If the water reads below 572 °F, lower the boron target another 10 ppm.', rows: [3], fix: true, until: { p: 'control_bank_steps', op: '<', v: 610 } },
-               { t: 'Check OUTPUT reads 100 MW and REACTOR POWER near 100 %.', rows: [4, 5] }],
+          do: [{ t: 'Lower the BORON number by 20 ppm. If it reads 825, type 805 and press Enter.', rows: [0] },
+               { t: 'Wait for BORON STATUS to read HOLD and CONTROL ROD POSITION 600 or more.', rows: [1, 2] },
+               { t: 'Then AVG COOLANT TEMPERATURE must read 572 to 584 °F.', rows: [3] },
+               { t: 'Check OUTPUT reads 100 MW and REACTOR POWER near 100 %.', rows: [4, 5] },
+               { t: 'Above 584 °F: hold INSERT at MED for 10 steps.', rows: [1, 2, 3], when: { p: 'tavg_c', op: '>', v: 306.945 }, line: 'The water is above 584 °F. Hold INSERT at MED for 10 steps, then wait 5 plant-minutes.' },
+               { t: 'Below 577 °F: tap WITHDRAW 3 times.', rows: [1, 2, 3], when: [{ p: 'tavg_c', op: '<', v: 302.5 }, { p: 'control_bank_steps', op: '<', v: 616.5 }], line: 'The water is below 577 °F. Tap WITHDRAW 3 times at MED, then wait 5 plant-minutes.' },
+               { t: 'Then wait 5 plant-minutes.', rows: [1, 2, 3], pace: true },
+               { t: 'The water is below 572 °F, the rods near the top. Type a BORON number 10 ppm lower.', rows: [1, 2, 3], fix: true, when: [{ p: 'tavg_c', op: '<', v: 299.722 }, { p: 'control_bank_steps', op: '>=', v: 610 }, { p: 'boron_status_hold', op: '>', v: 0 }] }],
+          rules: 'As before',
         why: 'Xenon stops building up when it is used up as fast as it is made. One plant-day after you reach full power, it is nine tenths of the way there. Until then the job stays the same: boron for changes over hours, rods for changes over minutes.',
           aim: 'You dilute, insert the rods and withdraw them, and the plant is back where it started.',
           control: 'Boron control', target: 'CONTROL ROD POSITION 600 or more',
@@ -6481,8 +6505,14 @@
    *                live while the first unmet row is one of its own, so two can be live at once)
    *                `until` { p, op, v }: the board already shows it done. Display only, it grades nothing
    *                `fix: true` (with `until`): drawn only while the board does not show it done and Continue is dark, so it is not in the word count
+   *                `when` { p, op, v } or a list of them, all true: A RULE, not a thing to do in order. It is drawn apart from the numbers under the words of `rules`,
+   *                lit while the readings the player sees say so (steadied, so a noisy gauge does not make it flicker: `when_on`, layers/instructor_layer.js)
+   *                `line`: a rule on the closed phone line, where it stands alone: the reading, the press, how many, how long to wait
+   *                `pace: true`: one line under the rules, for all of them (how many taps, how long to wait), lit with them; a rule with `pace: false` has its own
+   *                `when` on a `fix`: drawn only while those readings are true
    *                `t_1m`: said instead of `t` while the 1/M plot shows a prediction for one of the action's rows ({pred}; {stop} is `reach_1m` short of it)
    *   accs[].wait_speed / .speed_text, `wait_speed` / `speed_text`: the "Suggested time warp:" words beside "Checks", for the row the player is on (its own first, then the step's)
+   *   rules        the words over the rules ("While the power rises"); 'While you wait' when it is left out
    *   alarm        optional: the alarms that are normal in this step
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *   accs[].tick  the check-off row in a few words (a reading, never an action). A short step's rows carry no `ask`.
@@ -6499,13 +6529,17 @@
     },
     /* the numbers (from 0) of the actions the player is on for a row */
     live: function (st, row) { return st.do.map(function (d, i) { return d.rows.indexOf(row) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; }); },
-    /* ...less the ones already done (`do_met`, the layer's reading of each action's `until`): what the card marks and the one line names */
-    now: function (st, row, doMet) {
-      var l = S.live(st, row), left = l.filter(function (i) { return st.do[i].fix ? S.off(st, i, doMet) : !(doMet && doMet[i]); }), first = left.filter(function (i) { return st.do[i].until; });
-      return first.length ? [first[0]] : left.length ? left : l.filter(function (i) { return !st.do[i].fix; });   // an entry the board can show done comes before what is repeated after it
+    isRule: function (d) { return !!((d.when && !d.fix) || d.pace); },
+    /* ...less the ones already done (`do_met`, the layer's reading of each action's `until`): what the card marks and the one line names. A rule whose readings
+     * are true (`when_on`) comes before the numbered actions, with the pace that goes with it; a rule that does not apply now is never named. */
+    now: function (st, row, doMet, on) {
+      var l = S.live(st, row), num = l.filter(function (i) { return !S.isRule(st.do[i]); }), left = num.filter(function (i) { return st.do[i].fix ? S.off(st, i, doMet, on) : !(doMet && doMet[i]); }), first = left.filter(function (i) { return st.do[i].until || st.do[i].fix; });
+      var r = first.length && st.do[first[0]].fix ? [] : l.filter(function (i) { return st.do[i].when && !st.do[i].fix && on && on[i]; }).slice(0, 1);
+      if (r.length) return st.do[r[0]].pace === false ? r : r.concat(l.filter(function (i) { return st.do[i].pace; }));
+      return first.length ? [first[0]] : left.length ? left : num.filter(function (i) { return !st.do[i].fix; });   // an entry the board can show done comes before what is repeated after it
     },
-    /* is a `fix` action needed right now */
-    off: function (st, i, doMet) { return !!(st.do[i].fix && doMet && !doMet[i]); },
+    /* is a `fix` action needed right now: its `until` is not reached, and its `when` is true */
+    off: function (st, i, doMet, on) { var d = st.do[i]; return !!(d.fix && (!d.until || (doMet && !doMet[i])) && (!d.when || (on && on[i]))); },
     /* the words of action i now: `t_1m` while a row of its own has a 1/M prediction (`pred_1m`, the layer's), else `t` */
     say: function (st, i, avs) {
       var d = st.do[i], k = !d.t_1m ? [] : d.rows.filter(function (r) { var e = st.accs[r] || {}; return (e.reach_1m != null || e.show_1m) && avs && avs[r] && typeof avs[r].pred_1m === 'number'; });
@@ -6514,9 +6548,11 @@
       return d.t_1m.split('{pred}').join(String(pr)).split('{stop}').join(String(pr - Math.floor(m || 0)));
     },
     /* what the player reads to do for a row: the live actions, in order; a `fix` only for the kept limit it is there for */
-    ask: function (st, row) { return S.live(st, row).filter(function (i) { return !st.do[i].fix || st.accs[row].keep; }).map(function (i) { return st.do[i].t; }).join(' '); },
-    /* the words counted against the limit: goal, actions, alarm line; `all`: the `fix` actions too */
-    face: function (st, all) { return [st.text].concat(st.do.filter(function (d) { return all || !d.fix; }).map(function (d) { return d.t; }), st.alarm || [], S.warps(st).sort(function (a, b) { return S.words(b) - S.words(a); })[0] || []).join(' '); },
+    ask: function (st, row) { return S.live(st, row).filter(function (i) { return !st.do[i].fix || st.do[i].when || st.accs[row].keep; }).map(function (i) { return st.do[i].t; }).join(' '); },
+    /* the words over the rules, '' when the step has none */
+    ruleHead: function (st) { return st.do.some(S.isRule) ? st.rules || 'While you wait' : ''; },
+    /* the words counted against the limit: goal, actions, rules, alarm line; `all`: the `fix` actions and the rules' phone lines too */
+    face: function (st, all) { return [st.text, S.ruleHead(st)].concat(st.do.filter(function (d) { return all || !d.fix; }).map(function (d) { return d.t; }), st.alarm || [], S.warps(st).sort(function (a, b) { return S.words(b) - S.words(a); })[0] || [], all ? st.do.map(function (d) { return d.line || ''; }) : []).filter(Boolean).join(' '); },
     /* THE SUGGESTED TIME WARP for a row: what the row's own speed line says, else its speed, else the step's. '' at 1×: the card then says it only while
      * the clock runs faster (cklShortHead, ui/app.js). A `cont` row has its first row's speed, as the clock does. */
     ONE: 'Suggested time warp: 1×.',
@@ -6552,8 +6588,12 @@
      * verify_ckl_short_ui measures it. The words in brackets, which say where a control is, are left to the open step. */
     lineText: function (t) { return t.replace(/ \([^)]*\)/g, ''); },
     lineAct: function (st, row, ck) {
-      var i = S.now(st, row, ck.do_met)[0], keep = row >= 0 && st.accs[row].keep;
-      if (keep && !(i >= 0 && S.off(st, i, ck.do_met))) return 'Still needed: ' + st.accs[row].tick + '.';   // no action of its own to put the limit right
+      /* a limit the board keeps, before its check has ticked (the first seconds of a step), is nothing to ask for: the line goes on to the next row */
+      if (row >= 0 && st.accs[row].keep && ck.row_now && ck.row_now[row]) for (var j = row + 1; j < st.accs.length; j++) if (!((ck.accs && ck.accs[j]) || {}).met && !st.accs[j].keep) { row = j; break; }
+      var i = S.now(st, row, ck.do_met, ck.when_on)[0], keep = row >= 0 && st.accs[row].keep;
+      if (i >= 0 && st.do[i].when && st.do[i].line) return st.do[i].line;
+      if (!(i >= 0) && row >= 0 && !keep) return 'Wait for this check: ' + st.accs[row].tick + '.';   // only rules are left for this row, and none applies now
+      if (keep && !(i >= 0 && S.off(st, i, ck.do_met, ck.when_on))) return 'Still needed: ' + st.accs[row].tick + '.';   // no action of its own to put the limit right
       return (i >= 0 && S.say(st, i, ck.accs)) || st.text;
     },
     line: function (pr, ck, open) {
