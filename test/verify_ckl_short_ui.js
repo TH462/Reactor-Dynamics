@@ -11,6 +11,7 @@ var BREAKS = {
   rate_silent: 'RD.CklShort.off = function () { return false; };',
   line_mute: 'var l0 = RD.CklShort.line; RD.CklShort.line = function (a, b, c) { return l0(a, b, c).replace(/ aria-expanded="[a-z]+"/, ""); }; var s0 = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (k === "aria-expanded" && this.hasAttribute("data-ckl-line")) return; return s0.call(this, k, v); };',
   warp_step: 'RD.CklShort.warp = function (st) { return +st.wait_speed > 1 ? "Suggested time warp: " + st.wait_speed + "×." : ""; };',   /* the step's speed on every row, as before the second round */
+  wait_line: 'RD.CklShort.warps = function () { return []; };',   /* the generated line no longer sees that the step has its own */
   no_set: 'var mm = window.matchMedia.bind(window); window.matchMedia = function (q) { return /coarse/.test(q) ? { matches: false, addListener: function () {}, addEventListener: function () {} } : mm(q); };',
   line_limit: 'RD.CklShort.lineAct = function (st, row) { return row >= 0 && st.accs[row].keep ? "Still needed: " + st.accs[row].tick + "." : st.do[0].t; };',
   line_wide: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do li{min-width:420px}</style>");' };
@@ -82,6 +83,11 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     await cmd({ action: 'set_load_rate', mwe_per_min: 20 }); await run(5); await p.waitForTimeout(500); z = await see();
     ck('RATE put back to 20 with the step done: "Press Continue." and "Type 5 in RATE" are never both on the card', !(/press Continue/.test(z.go || '') && /Type 5 in RATE/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
     if (br) console.log('        after RATE 20: ready ' + z.ready + ', ' + z.go);
+    /* the generated "How long this takes depends on the plant" line is for a step with no suggested time warp of its own; Raise Power 10 once drew both */
+    await cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); await cmd({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 9; }); await run(3);
+    await p.waitForFunction(function () { return /Hold full power/.test((document.querySelector('#cklRun .ckl-active') || {}).textContent || ''); });
+    var two = await p.evaluate(function () { var e = document.querySelector('#cklRun .ckl-active'); return { t: e.textContent, w: e.querySelectorAll('.ckl-short-warp').length }; });
+    ck('a step that suggests a time warp has no generated line beside it', two.w === 1 && !/How long this takes|speed control/.test(two.t));
     await p.close();
     /* a touch screen at phone width: its number pad has no Enter key */
     p = await b.newPage({ viewport: { width: 393, height: 800 }, hasTouch: true, isMobile: true }); await p.goto(URL); await p.waitForSelector('#cklRun', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, BREAKS[br]);

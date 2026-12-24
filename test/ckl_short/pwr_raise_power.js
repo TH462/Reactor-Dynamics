@@ -3,16 +3,16 @@ module.exports = function (h) {
   var PAUSE = 'Continue is lit by then, and a player who stops says so to the clock; step 6 has the action', ROD_STOP = 'why the withdrawing is done early; the plant stops the rods by itself';
   var act = function (x, w) { var d = x.s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error('no action "' + w + '"'); return d; };
   return {
-  /* steps over the word limit. All carry the ΔREF rule with its pace (23 words), which the replay reads and the player needs in every stage */
+  /* steps over the word limit. All carry the ΔREF rule with its pace, which the replay reads and the player needs in every stage */
   over: { 4: 86,   /* six actions: the temperature first, then the load, then hands off, then both rod buttons */
     6: 77,         /* + the pause before stepping away */
     7: 87,         /* + the boron wait, and four alarms that are normal (19 words) */
     8: 82,         /* + what to do when the plant lowers LOAD by itself */
-    9: 73 },      /* two load increases with the warming between them */
+    9: 76 },       /* two load increases with the warming between them */
   known: {
   1: [['If these two are active, the reactor trips at 25 %, or at 35 %.', 'why the check is there', 'both read BLOCKED']],
   2: [['LATCH does not work while the cause of the trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'press LATCH']],
-  4: [['If it is below −1.5, leave the rods alone: the falling boron warms the water in about 5 plant-minutes.', 'the action says to wait, and to tap INSERT only', ['Wait for ΔREF', 'above +1.0, tap INSERT']],
+  4: [['If it is below −1.5, leave the rods alone: the falling boron warms the water in about 5 plant-minutes.', 'the action says to wait, and to tap INSERT only', ['wait until ΔREF', 'above +1.0, tap INSERT']],
       ['If you stop here, press ⏸ (Pause), or keep tapping INSERT whenever ΔREF reads above +5.0 °F.', PAUSE, 'above +5.0, tap INSERT']],
   5: [['One move from 10 to 30 MWe with the rods left alone would take the level under 17 %, where letdown shuts off.', 'why the load goes up in two steps', 'Type 30 in LOAD'],
       ['If you stop here, press ⏸ (Pause), or keep tapping INSERT whenever ΔREF reads above +5.0 °F.', PAUSE, 'above +5.0 °F, tap INSERT'],
@@ -38,7 +38,7 @@ module.exports = function (h) {
     { name: 'ΔREF band on the tick is not the graded one', check: 'numbers', step: 5, run: function (x) { x.s.accs[2].v += 1; } },
     { name: 'the top of the temperature band moved', check: 'numbers', step: 7, run: function (x) { x.s.accs[5].tol += 1; } },
     { name: 'the LETDOWN rule left behind More', check: 'taps', step: 4, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/LETDOWN/.test(d.t); }); x.s.accs[5].note += ' If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.'; } },
-    { name: 'the set of 8 left behind More', check: 'taps', step: 8, run: function (x) { var d = act(x, 'tap WITHDRAW'); d.t = 'If ΔREF is below −1.5 °F, tap WITHDRAW.'; x.s.accs[2].note += ' One set is up to 8 in one go.'; } },
+    { name: 'the set of 8 left behind More', check: 'taps', step: 8, run: function (x) { var d = act(x, 'Each time:'); x.s.do.splice(x.s.do.indexOf(d), 1); x.s.accs[2].note += ' One set is up to 8 in one go.'; } },
     { name: 'the boron dose left behind More', check: 'taps', step: 9, run: function (x) { var d = act(x, 'Rods at 619'), t = d.t; x.s.do.splice(x.s.do.indexOf(d), 1); x.s.accs[2].note += ' ' + t; } },
     { name: 'the way back from a cold landing left behind More', check: 'taps', step: 10, run: function (x) { var d = act(x, 'type 95 in LOAD'), t = d.t; x.s.do.splice(x.s.do.indexOf(d), 1); x.s.accs[2].note += ' ' + t; } },
     { name: 'the rod limit has no action', check: 'kept', step: 9, run: function (x) { x.s.do.pop(); act(x, 'Wait for OUTPUT').rows.push(6); } }]
