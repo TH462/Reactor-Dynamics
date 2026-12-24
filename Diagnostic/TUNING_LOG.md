@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-24-develop-c (lane/s5: the wait after a set of taps)
+
+- **A rule that stays lit through its own waiting time is an order to go on tapping.** The card said "then wait a plant-minute", the light said "tap". Raise Power on seed 42, a player who taps whenever it is lit: 123 taps, rods 614,
+  592 °F (311 °C) in step 9; one who keeps to the words: 93. With the count, four kinds of player on seeds 42, 1, 2 and 3: 91 to 97 taps, rods 598 to 600, 586 °F (308 °C) at most.
+- "The set is done" is the bank having moved the number asked, or nothing pressed for three REAL seconds: in plant-seconds a player at 10× was cut short after two taps of eight.
+- The rule must be judged afresh when the count ends: the margin that keeps it lit (0.5 °F) held "below −1.5" at −0.9. The margin is 0.2 °F now, on a mean over 10 plant-seconds; a noisy gauge still changes it at most once a plant-minute.
+- An `until` action was drawn whatever row was open, so "OFF is lit under SPRAY" came back after the player had done what the next line asks (Cooldown 11). A `fix` is drawn only on its own rows now.
+- Fewer rod moves changed a fixture: 80 plant-minutes away before Raise Power's last Continue no longer reach 619; 110 do.
+
 ## Session log — 2026-12-24-develop-b (lane/s5: a number typed wrong once)
 
 - **An action tied only to the row its press ticks disappears with that row.** "Type 30 in LOAD" belonged to row 0 alone; LOAD 20 ticks row 0, the card then waits for an OUTPUT that cannot come, and the reactor

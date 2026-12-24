@@ -46,6 +46,9 @@ A step is short when it has `do`.
 | `do[].until.latch: true` | once reached while the action's own row is open, the action is done for the rest of the step (Startup 10: the rate falls back when the rods stop). For the rods: `down: 16`, so many steps lower, or `pred_1m: true`, the 1/M prediction when there is one | the mark moves on and stays |
 | `do[].after_s`, `do[].still_s` | a rule says nothing before that many plant-seconds of the step, or before the rods have been still that long. `rules` must say so in words | the rule stays unlit |
 | `do[].line` | the words on the closed phone line, for a rule, or for an action that points at something only the open card shows ("the rule below") | phone only |
+| `do[].wait_s` | plant-seconds to wait after a set, on the entry whose words the count replaces (the pace, or a `fix`) | "Wait a plant-minute: 40 of 60 plant-seconds." while the layer counts (`do_wait`) |
+| `do[].n`, `do[].deg` | on a rule or `fix` that moves the rods or HX SPLIT (`hx: true`): the number it asks for, minus for INSERT or lower; or the ΔREF it counts from. The count starts when that many are done, or three real seconds after the last one. `run_ckl_short` compares them with the words | not drawn |
+| `do[].t_num`, `do[].num` | said instead of `t` when the layer has the number: `{ p, from, plus, else }`, the reading when the step opened plus `plus`, or `else` below `from` (Lower Power 1) | in the action |
 | `do[].pace: true` | one line for all rules of the step: how many taps, how long to wait. A rule with `pace: false` has its own | last of the rules, lit with them |
 | `rules` | the few words over the rules, "While you wait" if left out | over the rules |
 | `do[].t_1m` | said instead of `t` while the 1/M plot has a prediction. `{pred}` is the prediction, `{stop}` is `reach_1m` steps short of it | in place of `t` |
@@ -73,7 +76,7 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
 do: [{ t: 'Type 30 in LOAD and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
      { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [1, 2, 3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 },
        line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
-     { t: 'Tap once for each degree away from 0 (−3.2: 3 taps), at most 8. Then wait a plant-minute.', rows: [1, 2, 3, 4], pace: true }],
+     { t: 'Tap once for each degree away from 0 (−3.2: 3 taps), at most 8. If neither is true, leave the rods alone.', rows: [1, 2, 3, 4], wait_s: 60, pace: true }],
 rules: 'If neither is true, leave the rods alone:',
 ```
 
