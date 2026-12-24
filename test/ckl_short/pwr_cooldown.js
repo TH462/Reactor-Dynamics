@@ -3,7 +3,7 @@ module.exports = function (h) {
   var psi = function (v) { return Math.ceil(v * 145.0377 - 0.05); };
   return {
   /* six actions with seven numbers and limits: the pressure to wait for, the pressure to stop at, and the cooldown rate band */
-  over: { 11: 90 },
+  over: { 11: 92 },
   /* the rods are in: nothing on these steps is cooled with INSERT */
   no_rods: [4, 11, 13],
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
@@ -39,7 +39,7 @@ module.exports = function (h) {
     ['ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi.', 'step 8 ended below 413 psi, under this limit', 'Press ALIGN'],
     ['It may read 100 %, so you turn it down before you connect RHR.', 'why 7 comes first', 'Type 7 in HX SPLIT']],
   11: [
-    ['If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.', 'the face asks for it earlier, at −90', 'below −90 °F/hr, set HX SPLIT 3 lower'],
+    ['If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.', 'the face asks for it earlier, at −90', 'below −90 °F/hr, lower the HX SPLIT number by 3'],
     ['The limit is 100 °F in any one hour.', 'the goal line has the limit', 'under 100 °F/hr'],
     ['That is normal, and it stays under the 440 psi RHR limit.', 'what the player sees after OFF', 'press OFF under SPRAY']],
   12: [

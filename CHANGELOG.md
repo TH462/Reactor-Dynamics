@@ -50,6 +50,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   Startup 10's closed line no longer asks for WITHDRAW again after the player lets go, and Startup 11 keeps saying INSERT until the rods are down. Cooldown 11 says to
   read COOLDOWN RATE from 10 plant-minutes into the step.
   (`when`, `line`, `pace`, `rules`, `until.latch`, `after_s`, `still_s` in `RD.CklShort`; `run_ckl_phone_line` and `_b` play six walkthroughs by the closed phone line alone)
+- **A number typed wrong once no longer ends a walkthrough.** With 12, 20, 40 or 60 typed in LOAD for 15, 30, 50 or 75, Raise Power waited for an OUTPUT that
+  never came and tripped 37 to 98 plant-minutes later; 98 for 100 never finished, and Lower Power tripped with BORON 920 for 680. The card now asks for the
+  right number again in all nine walkthroughs, and shows no done mark for a number the board never read. Three checks wait for their own number
+  (BORON 855, BORON 680 or BORON CHEM plus 30, HX SPLIT 0); before, any number ticked them. A player who left Raise Power 10, Hold Power 5 or Lower Power 4
+  running for 80 plant-minutes gets the way back and finishes. (`do_ever`, `exact`, `boron_gap_ppm`, `load_walk_mwe`; `run_ckl_phone_line_c`)
+- **Walkthrough wording, second pass**: every rule is a full sentence ("If the water is above 584 °F, tap INSERT 3 times."), the words over the rules say what to do
+  when none applies, each goal line in Raise Power gives one reason, and the boron is always "lower the BORON number by".
 
 ## [Alpha 1.11.3-rc35] — 2026-12-24
 

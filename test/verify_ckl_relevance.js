@@ -874,12 +874,14 @@ function readMenu(page) {
     /* ---- 7d. THE LIVE ROW COMES UP FOR A PLAYER WHOSE MOUSE RESTS IN THE LOG (#969, layman pass 2026-12-22, raise power 4f at 1600x1000).
      * Continue is in the log, so the press leaves the pointer there. The plant is frozen, the rows are met one at a time, a broadcast each.
      * 1280x620 SINCE 2026-12-24 (the short form): step 4 fits whole at 1366x768 and above, so nothing there has to scroll; at 620 its rows start under Continue.
-     * INJECTION-PROVEN: `pointerBusyIn(log)` -> `pointerInside(log)` in cklFollowLive -> the first red; `cklState.reading ||` dropped from
-     * cklFollowLive -> the second red; the pointer test removed (`|| pointerBusyIn(log)`) -> the third red; `floor` -> `gr.bottom` -> the fourth red; `mid` back to
-     * both edges of the view (`top <= log.scrollTop + 4 && ...`) -> the first red, for a reader who had scrolled to the panel's top.
-   * THE READER WHO SCROLLED, THEN HOLDS THE MOUSE STILL (critic round 1 M1): `cklState.reading ||` dropped from cklFollowLive -> the "scrolled down
-   * and rests" check red; `reading` never cleared when the pointer leaves -> the "with More shut ... leaves the panel" check red; the cklInMore line dropped -> the "with More open" check red; `!inView &&` dropped from
-   * cklNoteReader -> the "back into view" check red. */
+     * INJECTIONS, MEASURED AGAIN 2026-12-24, one edit in cklFollowLive or cklNoteReader each, and the check that goes red:
+     *   `pointerBusyIn(log)` -> `pointerInside(log)`            the first, and "scroll back"
+     *   `cklState.reading ||` dropped                           a reader who scrolls after the tick is left where they are
+     *   the pointer test removed (`|| pointerBusyIn(log)`)      nothing moves under a mouse in use
+     *   `floor` -> `gr.bottom`                                  the "More shut" checks
+     *   `reading` never cleared when the pointer leaves         "with More shut", when the pointer leaves the panel
+     *   the cklInMore line dropped                              "with More open"
+     *   `!inView &&` dropped from cklNoteReader                 "back into view" */
     await (async function () {
       await page.goto(url + '&dev=1', { waitUntil: 'load' });
       var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1280, height: 620 });

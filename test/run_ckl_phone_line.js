@@ -59,12 +59,12 @@ function play(svc, id, opt) {
     if ((m = /[Tt]ype a BORON number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in the BORON box|BORON(?: number)?) by (\d+) ppm/.exec(line))) {
       if (done[line] != null && !((m2 = /[Ww]ait (?:up to )?(\d+)/.exec(line)) ? t - done[line] > 60 * +m2[1] : done[line] < since)) return; done[line] = t; out.dose++;
       return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(s.control_state && s.true_state ? svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value : 0) - +m[1] }); }
-    if (/Tap (?:WITHDRAW|INSERT)|tap (?:WITHDRAW|INSERT)|Hold INSERT/.test(line)) {
+    if (/Tap (?:WITHDRAW|INSERT)|tap (?:WITHDRAW|INSERT)|[Hh]old INSERT/.test(line)) {
       var dir = /WITHDRAW/.test(line) ? 1 : -1;
       if ((m = /Hold INSERT until ΔREF reads below \+(\d+\.\d) °F/.exec(line))) return D < +m[1] ? 0 : tap(-1);
       if ((m = /tap INSERT until CONTROL ROD POSITION (?:reads|is) (\d+)/.exec(line))) return rods().steps > +m[1] ? tap(-1) : 0;
       if (t - rodT < wait) return;   // "then wait a plant-minute"
-      if ((m = /Hold INSERT at MED for (\d+) steps/.exec(line))) return tap(-m[1]);
+      if ((m = /hold INSERT for (\d+) steps/.exec(line))) return tap(-m[1]);
       if ((m = /[Tt]ap (?:WITHDRAW|INSERT) (\d+) times/.exec(line))) return tap(dir * m[1]);
       if ((m = /[Tt]ap (?:WITHDRAW|INSERT) once for each degree (?:ΔREF is )?(?:below|above) (\+?\d+(?:\.\d)?), at most (\d+)/.exec(line))) { n = Math.min(+m[2], Math.round(Math.abs(D - m[1]))); out.most = Math.max(out.most, n); return n ? tap(dir * n) : 0; }
       if (/[Tt]ap (?:WITHDRAW|INSERT) once[,.]/.test(line)) return tap(dir);
@@ -82,7 +82,7 @@ function play(svc, id, opt) {
     var m, sr = iv('source_range'), rate = iv('startup_rate'), RS = { SLOW: 'slow', MED: 'normal', FAST: 'fast' }, key = step + line, stood = done[key] == null || t - done[key] >= 60;
     var hold = function (dir, sp) { svc.handleCommand({ action: 'rod_nudge', group_id: rods().id, steps: dir, speed: sp }); rodT = t; out.held = (out.held || 0) + 1; return true; };
     if ((m = /^STARTUP RATE is (above|below) .*Tap (INSERT|WITHDRAW) once, then wait (a|\d+) plant-minutes?\.$/.exec(line))) { if (t - rodT < 60 * (m[3] === 'a' ? 1 : +m[3])) return true; tap(m[2] === 'INSERT' ? -1 : 1); return true; }
-    if ((m = /Set HX SPLIT (\d+) (higher|lower), then wait (\d+) plant-minutes\.$/.exec(line))) { if (done.hx != null && t - done.hx < 60 * m[3]) return true; done.hx = t; var hx = Math.round(svc.instructor._grade(s, { p: 'rhr_hx_fraction', op: '>', v: 0 }).value * 100) + (m[2] === 'higher' ? +m[1] : -m[1]);
+    if ((m = /(Raise|Lower) HX SPLIT by (\d+), then wait (\d+) plant-minutes\.$/.exec(line))) { if (done.hx != null && t - done.hx < 60 * m[3]) return true; done.hx = t; var hx = Math.round(svc.instructor._grade(s, { p: 'rhr_hx_fraction', op: '>', v: 0 }).value * 100) + (m[1] === 'Raise' ? +m[2] : -m[2]);
       (out.hx = out.hx || []).push(Math.round((t - stepT) / 60) + 'min:' + hx); send({ action: 'set_rhr_hx', pct: Math.max(0, Math.min(100, hx)) }); return true; }
     if (/^Wait for INTER RANGE/.test(line)) return true;   // its second half, a tap if the reading settles lower, is not needed on this ride
     if ((m = /Press (SLOW|MED|FAST), then hold CONTROL WITHDRAW until SOURCE RANGE reads (\d\.\de\d)/.exec(line))) { if (sr < +m[2]) hold(1, RS[m[1]]); return true; }
@@ -90,7 +90,7 @@ function play(svc, id, opt) {
     if (/^Hold WITHDRAW at SLOW until STARTUP RATE reads \+0\.5, then let go\.$/.test(line)) { if (rate < 0.495) { hold(1, 'slow'); out.again = Math.max(out.again || 0, done.rel ? 1 : 0); } else done.rel = 1; return true; }
     if (/^A plant-minute later, if STARTUP RATE reads below \+0\.3, tap WITHDRAW once\.$/.test(line)) { if (t - rodT >= 60 && rate < 0.295) tap(1); return true; }
     if (/tap WITHDRAW once a plant-minute until STARTUP RATE holds \+0\.15/.test(line)) { if (t - rodT >= 68 && rate < 0.145) tap(1); return true; }
-    if (/^At REACTOR POWER 1\.5 % or more, type 100\.$/.test(line)) { if (iv('power_range') >= 1.5 && stood) { done[key] = t; send({ action: 'set_feed_pump_speed', pct: 10 }); } return true; }   // the SG FEED box, named by the line before
+    if (/^When REACTOR POWER reads 1\.5 % or more, type 100 in SG FEED and press Enter\.$/.test(line)) { if (iv('power_range') >= 1.5 && stood) { done[key] = t; send({ action: 'set_feed_pump_speed', pct: 10 }); } return true; }   // the SG FEED box, named by the line before
     if (/then tap WITHDRAW twice/.test(line)) { if (t - rodT >= 60) tap(2); return true; }
     if ((m = /Wait for STARTUP RATE to read (?:0\.00 to )?\+0\.03(?: or less)?, then press 1\/M PLOT/.exec(line)) || /^Press 1\/M PLOT/.test(line)) { if (m && (rate > 0.035 || (/0\.00 to/.test(line) && rate < -0.005))) return true; if (!stood) return true; var pt = RD.OneOverMCore.sample(s); if (pt && pt.ok) { done[key] = t; send({ action: 'plot_1m_point', x: pt.x, counts: pt.counts, t: t }); } return true; }
     if (/^Type 680 in the BORON box, or BORON CHEM plus 30 if that is more/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.max(680, Math.round(iv('boron_analyzer')) + 30) }); } return true; }
