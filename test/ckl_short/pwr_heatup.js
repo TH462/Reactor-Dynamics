@@ -2,10 +2,10 @@
 module.exports = function (h) {
   var psi = function (v) { return v * 145.0377; }, act = function (s, w) { return s.do.filter(function (d) { return d.t.indexOf(w) >= 0; })[0]; };
   return {
-  /* 8: five separate actions in a fixed order, and the four alarms of 350 °F; 14: eleven readings to check */
-  over: { 8: 89, 14: 73 },
+  /* 8: five separate actions in a fixed order, and the four alarms of 350 °F; 14: seven separate checks of eleven readings */
+  over: { 8: 84, 14: 75 },
   no_rods: [1, 14],
-  name: { mwe_output: ['OUTPUT', Math.floor], pressure_mpa: ['PRIMARY PRESSURE', function (v) { return Math.ceil(psi(v)); }], pressure_setpoint: ['SET PZR PRESSURE', function (v) { return Math.round(psi(v)); }] },
+  name: { mwe_output: ['OUTPUT', Math.floor], pressure_mpa: ['PRIMARY PRESSURE', function (v) { return Math.ceil(psi(v)); }], rhr_hx_fraction: ['HX SPLIT', function (v) { return Math.floor(v * 100); }], steam_dump_setpoint: ['DUMP SETPOINT', function (v) { return Math.round(psi(v)); }], pressure_setpoint: ['SET PZR PRESSURE', function (v) { return Math.round(psi(v)); }] },
   /* rows that must rise to a number: the words the tick must hold for the number graded */
   floor: {
     pump_flow_pct: function (v) { return 'RCP FLOW above ' + v + ' %'; },
@@ -43,11 +43,11 @@ module.exports = function (h) {
   13: [
     ['Above 1972 psi, emergency injection turns back on by itself, and it starts if SG PRESS falls to 328 psi.', 'why this waited until now', 'ECCS (emergency core cooling)'],
     ['SG PRESS now reads near 1020 psi, far above that, so it is safe to raise pressure.', 'why this waited until now', ''],
-    ['Just above 1972 psi, TRIP BLOCKS on the ROD CONTROL card turns amber and flashes until you press it to open the panel.', 'the face says to leave it', 'TRIP BLOCKS flashes on the way: leave it']],
+    ['Just above 1972 psi, TRIP BLOCKS on the ROD CONTROL card turns amber and flashes until you press it to open the panel.', 'the face says to leave it', 'If TRIP BLOCKS flashes on the way, leave it alone']],
   14: [
-    ['If SOURCE RANGE rises or REACTOR POWER is above 0 %, stop and find what moved: the control bank or BORON.', 'the face checks all four readings, and the check that fails stays open', ['SOURCE RANGE is steady', 'CONTROL ROD POSITION reads 0', 'BORON STATUS HOLD', 'REACTOR POWER 0.0 %']],
-    ['The signs of a shut-down reactor are a steady SOURCE RANGE count, STARTUP RATE at zero, the control bank in, and boron on HOLD.', 'the same four checks', 'STARTUP RATE reads −0.02 to +0.02 DPM'],
-    ['REACTOR POWER above 0 % would mean the reactor did some of the heating.', 'what a failed check means', 'REACTOR POWER 0.0 %']]
+    ['If SOURCE RANGE rises or REACTOR POWER is above 0 %, stop and find what moved: the control bank or BORON.', 'the face checks all four readings, and the check that fails stays open', ['SOURCE RANGE is steady', 'CONTROL ROD POSITION reads 0', 'BORON STATUS reads HOLD', 'REACTOR POWER reads 0.0 %']],
+    ['The signs of a shut-down reactor are a steady SOURCE RANGE count, STARTUP RATE at zero, the control bank in, and boron on HOLD.', 'the same four checks', 'STARTUP RATE reads −0.02 to +0.02'],
+    ['REACTOR POWER above 0 % would mean the reactor did some of the heating.', 'what a failed check means', 'REACTOR POWER reads 0.0 %']]
   },
   breaks: [
     { name: 'the 330 °F wait graded elsewhere', check: 'numbers', step: 8, run: function (x) { x.s.accs[2].v += 5; } },
@@ -58,7 +58,7 @@ module.exports = function (h) {
     { name: 'another setpoint to type', check: 'numbers', step: 13, run: function (x) { act(x.s, 'SET PZR').t = act(x.s, 'SET PZR').t.replace('2235', '2225'); } },
     { name: '544 °F typed wrong in the tick', check: 'numbers', step: 14, run: function (x) { x.s.accs[0].tick = x.s.accs[0].tick.replace('544', '534'); } },
     { name: 'the 330 °F wait taken off the face', check: 'hidden', step: 8, run: function (x) { act(x.s, 'Leave HEATER off').t = 'Wait for the pumps.'; } },
-    { name: 'the TRIP BLOCKS words taken off the face', check: 'hidden', step: 13, run: function (x) { act(x.s, 'TRIP BLOCKS').t = 'Wait for PRIMARY PRESSURE to read above 2200 psi.'; } },
+    { name: 'the TRIP BLOCKS words taken off the face', check: 'hidden', step: 13, run: function (x) { x.s.do = x.s.do.filter(function (d) { return d !== act(x.s, 'TRIP BLOCKS'); }); } },
     { name: 'the alarm line of step 8 without turbine trip', check: 'hidden', step: 8, run: function (x) { x.s.alarm = x.s.alarm.replace(' and turbine trip / low steam demand', ''); } },
     { name: 'an `until` the layer cannot read', check: 'readable', step: 2, run: function (x) { act(x.s, 'SCRAMMED').until.p = 'scram_latched'; } }]
   }; };

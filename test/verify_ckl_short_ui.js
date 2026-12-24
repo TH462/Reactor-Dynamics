@@ -47,7 +47,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     await p.click('#manualBtn'); await p.click('#manualNav [data-msec="procedures"]'); await p.waitForSelector('#manualContent [data-checklist="pwr_lower_power"]', { state: 'attached' });
     await p.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === 'pwr_lower_power'; })[0].steps[1].accs[0].wait_speed = 1; document.querySelector('#manualContent [data-checklist="pwr_lower_power"]').click(); }); await p.waitForSelector('.ckl-short');
     await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 1; }); await run(3); await p.waitForTimeout(400);
-    var look = function () { return p.evaluate(function () { var q = function (s) { return [].map.call(document.querySelectorAll(s), function (e) { return e.textContent.replace(/\u00a0/g, ' '); }); };
+    var look = function () { return p.evaluate(function () { var q = function (s) { return [].map.call(document.querySelectorAll(s), function (e) { return e.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); }); };
       return { now: q('.ckl-do-now'), all: q('.ckl-do li').length, more: !!document.querySelector('.ckl-why-body'), say: q('.ckl-more-say').join(), warp: q('.ckl-short-warp').join(), ins: !!(RD.Flags && RD.Flags.on('instructor_rules')), key: q('.ckl-crit').length }; }); };
     var v = await look(); ck('step 2 draws three numbered actions, only the first marked, and four ticks or fewer', v.all === 3 && v.now.length === 1 && v.key <= 4 && /Type 75/.test(v.now[0]));
     ck('More is shut on arrival', !v.more);
@@ -126,7 +126,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     ck('the step done: "Press Continue" is said once on the desktop card', !lit.cont.off && says(lit.text, /press continue/gi) === 1, lit.text);
     await go(p, 2); await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: 75 }); }); await run2(p, 3); await p.waitForTimeout(400); c = await card(p); var dark = c;
     ck('a finished action reads at 4.5 to 1 or better on the desktop card', c.done >= 4.5, c.done);
-    ck('no number is parted from its unit', /577\u00a0°F/.test(c.ends) && /75\u00a0MW/.test(c.ends) && /2\u00a0plant-minutes/.test(c.ends) && !/\d (?:°F|%|MW|psi|times|plant-)/.test(c.ends), c.ends);
+    ck('no number is parted from its unit', /577\u00a0°F/.test(c.ends) && /75\u00a0MW/.test(c.ends) && /2\u00a0plant\u2011minutes/.test(c.ends) && !/plant-(?:minute|second|hour)/.test(c.ends) && !/\d (?:°F|%|MW|psi|times|plant-)/.test(c.ends), c.ends);
     var at = c.up; await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(400); c = await card(p); ck('desktop: More opens with its text in view, the page unmoved', c.more && c.more.top >= 0 && c.more.seen >= Math.min(c.more.h, 200) - 2 && c.up === at, c.more);
     await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 0; }); await run2(p, 40); await p.waitForTimeout(500); c = await card(p); ck('...and only once: the reader scrolls back up, the plant redraws the card, it stays', c.top < 2 && !!c.more, c.top);
     await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(200);

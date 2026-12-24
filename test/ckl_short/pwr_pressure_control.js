@@ -6,7 +6,7 @@ module.exports = function (h) { var psi = function (v) { return v * 145.0377; };
   1: [['Turn AUTO off first, so every change after this is one you made.', 'why the step comes first; OFF is what turns AUTO off', ['Press OFF under HEATER', 'Press OFF under SPRAY']]],
   2: [['Press OFF at once.', 'for a player already past 2200 psi; the action holds below it too, and the leg finishes (route spray_late_120)', '2200 psi or lower, press OFF under SPRAY']],
   3: [['You press the same button under HEATER, and pressure moves the other way.', 'what the step shows', 'Press MANUAL under HEATER']],
-  5: [['On this plant, pressure settles 20 to 25 psi above it, near 2205 psi.', 'what the player sees after the step', 'fall to 2215 psi or lower'],
+  5: [['On this plant, pressure settles 20 to 25 psi above it, near 2205 psi.', 'what the player sees after the step', 'PRIMARY PRESSURE to read 2215 psi or lower'],
     ['The tank slowly loses heat to the room, so the pressure then drifts down to 2180 psi over about half an hour, as the heaters come on to hold it there.', 'what happens later', '']],
   6: [['Leave the plant the way you found it.', 'why the step is there', 'Put the setpoint back']]
   },
