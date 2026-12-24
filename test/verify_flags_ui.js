@@ -312,7 +312,7 @@ function pinChannel(ch) {
       var out = { n: 0, bad: null };
       var cards = document.querySelectorAll('.ckl-step .ckl-body');
       for (var i = 0; i < cards.length; i++) {
-        var f = cards[i].firstElementChild;
+        var f = cards[i].firstElementChild; if (f && f.classList.contains('ckl-line') && !f.offsetWidth) f = f.nextElementSibling;   // a phone's one line, not drawn here
         out.n++;
         if (!f || !f.classList.contains('ckl-txt')) {
           out.bad = 'step ' + (i + 1) + ' leads with ' + (f ? (f.className || f.tagName) : 'nothing');

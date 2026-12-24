@@ -28,6 +28,7 @@ function numbers(L) { var b = []; L.forEach(function (x) {
   var f = S.face(x.s), all = S.face(x.s, true) + ' ' + x.s.accs.map(function (e) { return e.tick; }).join(' '), has = function (t, why) { if (all.indexOf(t) < 0) b.push(x.k + ' does not say "' + t + '" (' + why + ')'); };
   x.s.accs.forEach(function (e, k) {
     if (e.op === 'stopped' && e.p !== 'load_target_mwe') return; if (e.op === 'stopped') return has('LOAD left alone for ' + e.v / 60 + ' plant-minutes', 'row ' + k);
+    var fl = (ex(x.p.id).floor || {})[e.p], fw = fl && (e.op === '>' || e.op === '>=') ? fl(e.v) : ''; if (fw && e.tick.indexOf(fw) < 0) b.push(x.k + ' row ' + k + ' grades "' + fw + '", the tick says: ' + e.tick);   /* a row that must rise to a number */
     var n = ex(x.p.id).name[e.p] || NAME[e.p]; if (!n || e.op === 'moves') return;
     if (e.op === '<') { var v = e.p === 'tavg_c' && !ex(x.p.id).name.tavg_c ? under(e.v) : n[1](e.v); if (!new RegExp(n[0] + ' (below )?' + v + '\\b').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + v + ', the tick says: ' + e.tick);
       var m = /the temperature is below (\d+)/.exec(f); if (e.p === 'tavg_c' && m && +m[1] !== v) b.push(x.k + ' the face says below ' + m[1] + ', graded ' + v); }
@@ -55,7 +56,7 @@ var SNAP = {};
 function plant(p) { if (SNAP[p.id]) return SNAP[p.id]; var v = new RD.SimulationService({ seed: 42 }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: p.from }); v.handleCommand({ action: 'start_checklist', procedure_id: p.id });
   v.running = true; for (var k = 0; k < 20; k++) v.tick(); return SNAP[p.id] = v.instructor; }
 function readable(L) { var b = []; L.forEach(function (x) { var il = plant(x.p); (x.s.more_if || []).concat(x.s.do.map(function (d) { return d.until; }).filter(Boolean)).forEach(function (q) {
-  var v = il._grade(il._lastSnapshot, q).value; if (typeof v !== 'number' || !isFinite(v)) b.push(x.k + ' ' + q.p + ' reads ' + v); }); }); return b; }
+  var v = il._grade(il._lastSnapshot, q).value; if (typeof v !== 'boolean' && (typeof v !== 'number' || !isFinite(v))) b.push(x.k + ' ' + q.p + ' reads ' + v); }); }); return b; }
 /* 6: when a kept limit is all that holds Continue, the marked action names what the check names, and the closed line shows the check */
 function kept(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(function (e, k) { if (!e.keep) return;
   var dm = x.s.do.map(function (d) { return !!d.until && d.rows.indexOf(k) < 0; }), names = e.tick.match(/\b[A-Z]{4,}\b/g) || [], act = S.now(x.s, k, dm).map(function (i) { return x.s.do[i].t; }).join(' ');

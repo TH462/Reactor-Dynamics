@@ -4137,10 +4137,10 @@ async function testWalkthroughWarpTogglePref(page) {
   // `wait_speed`/`speed_text` by the checklist renderer) is untouched by this toggle — it is
   // prose describing the step, not a command, and has nothing to do with `cklAutoWarpOn`.
   var advice = await page.evaluate(function () {
-    var el = document.querySelector('.ckl-step .ckl-step-speed');
+    var el = document.querySelector('.ckl-step .ckl-step-speed, .ckl-step .ckl-short-warp');   // the second: a step in the short form
     return el ? el.textContent : '';
   });
-  if (!/Suggested time warp/.test(advice)) {
+  if (!/Suggested time warp|^Time warp: \d/.test(advice)) {
     throw new Error('#807: the step\'s own "Suggested time warp" text must still print with the box OFF — read "' + advice + '"');
   }
   log.push('OFF: card still reads "' + advice.trim() + '"');
@@ -5804,7 +5804,7 @@ async function testWalkthroughPanelChrome(page) {
       stopInBtns: !!document.querySelector('#cklBtns [data-ckl-stop]'),
       stopInCard: !!document.querySelector('#cklRun [data-ckl-stop]'),
       why: box('.ckl-active .ckl-why'),
-      whyLbl: box('.ckl-active .ckl-why-lbl'),
+      whyLbl: box('.ckl-active .ckl-why-lbl') || box('.ckl-active .ckl-why-tog'),   // the second: More, on a step in the short form
       ackRow: box('.ckl-active .ckl-ack-row'),
       stepTxt: box('.ckl-active .ckl-txt'),
       /* the element that actually SCROLLS the row (not always #cklLog — see cklScroller in ui/app.js):
