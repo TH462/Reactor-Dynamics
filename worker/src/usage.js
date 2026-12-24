@@ -200,7 +200,7 @@ export const GUIDED_STARTS = {
     "Steam dump card: press AUTO, type 135 in DUMP SETPOINT.",
     "Plant pressure follows steam pressure down.",
     "The accumulators inject.",
-    "Plant pressure holds near 600 psi; steam pressure keeps falling.",
+    "Plant pressure settles near 100 psi; steam pressure keeps falling.",
     "Subcooling and level return briefly.",
   ] },
   steam_break_inside: { title: "Steam break inside containment", rows: [

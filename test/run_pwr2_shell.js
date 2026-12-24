@@ -2893,14 +2893,16 @@ function runSuite(SH, rec, quiet, only) {
   ck('...and a save from before the ring solve keeps its half-empty flag, drops the owed cooling, and runs (#929)',
      y929.halfEmpty === true && y929.flowCeiling === undefined && y929.nodes.every(function (n) { return n.owed_kJ === undefined; }) &&
      !y929.ringPaid && isFinite(m929.step(DT).pressure_mpa) && y929.ringPaid === false, 'a full plant: the flag is off again one step on, ' + y929.halfEmpty);
-  /* ...and a save taken while the ring solve is at work goes on to the same ride, bit for bit: a severity 0.7 break,
+  /* ...and a save taken while the ring solve is at work goes on to the same ride, bit for bit: a severity 1.0 break,
    * blacked out 2 s later, saved on the first step that solved the ring once the plant is past half empty. The next
-   * step may be a plain one, and only `ringPaid` tells it that the flows it reads have been paid for. */
+   * step may be a plain one, and only `ringPaid` tells it that the flows it reads have been paid for.
+   * #946 (2026-12-23): severity 0.7 for 300 s before. The choked break empties the plant slower: at 0.7 the solve first runs
+   * at 488 s and on 32 steps of 20 min; at 1.0 it first runs at 338 s and on 412. */
   var f929 = new SH.PWR2Engine({ initial_state: 'hot_full_power' }), n929 = 0, worst929 = 0, plain929 = 0;
-  f929.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.7 });
+  f929.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
   for (i = 0; i < 100; i++) f929.step(DT);
   f929.applyCommand({ action: 'inject_failure', failure_id: 'station_blackout', severity: 1 });
-  for (i = 0; i < 15000 && n929 < 3; i++) {
+  for (i = 0; i < 30000 && n929 < 3; i++) {
     f929.step(DT);
     if (!f929.eng.sys.ringPaid || !f929.eng.sys.halfEmpty || i < 3000 * (n929 + 1)) continue;
     n929++;
@@ -3094,7 +3096,7 @@ function runSuite(SH, rec, quiet, only) {
      !abThrew && abCf.indexOf('afw_failure') === -1,
      abThrew ? 'THREW: ' + abThrew : '[' + abCf.join(',') + ']');
 
-  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 120 s into a large break, past both
+  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 400 s into a large break, past both
    * sourced response times (28.5 s spray, 44 s fans): the loaded plant must be running both on
    * its first step, and stay bit-exact. Then the half SI masks: with SI reset, nothing
    * re-raises the one-shot fan realign, so a save that drops it loses the fans for good. */
@@ -3103,8 +3105,9 @@ function runSuite(SH, rec, quiet, only) {
   /* #872: 120 s, was 90. Main feed now chases the trip's indicated shrink, the generators take
    * more heat, and containment reaches the hi-hi spray signal later (spray demand from ~62 s,
    * MEASURED) — at 90 s spray was 0.5 s short of its 28.5 s response, which the check read as
-   * the save dropping it. Past both response times again. */
-  run(cfA, 120);
+   * the save dropping it. Past both response times again. #946: 400 s, was 120. The choked break builds the building slower
+   * (high-high at 357 s here, spray 28.5 s on, MEASURED). */
+  run(cfA, 400);
   var cfB = new SH.PWR2Engine({}); cfB.loadState(cfA.saveState());
   var cfDiff = null, cfOff = 0;
   for (var cfi = 0; cfi < 250; cfi++) {
