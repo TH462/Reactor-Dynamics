@@ -1,4 +1,4 @@
-/* run_instructor_rules_a.js — part A of six (_b to _f); --all runs the unsplit whole, forced non-zero. The Instructor's rules (scenarios/pwr_instructor_rules.js) on the full simulator.
+/* run_instructor_rules_a.js — part A of eight (_b to _h); --all runs the unsplit whole, forced non-zero. The Instructor's rules (scenarios/pwr_instructor_rules.js) on the full simulator.
  *
  *   A  the evaluator alone: hold time, clear margin, priority, "Leave it", a Rewind, a blank gauge, instruments only
  *   B  SILENCE: the six main walkthroughs, typical player of run_walkthrough_routes, every rule listening. Any message is a failure:
@@ -17,10 +17,13 @@
  *      act_after_s: the player reads the message this long before doing anything. on_doubt: what happens once the doubt shows. watch: must hold on every tick.
  *      steer: the player keeps the temperature on its program with the gauge the message names; the water's true temperature is the yardstick.
  *      follow_on: while the routes player finishes, it also does what a later message says (the routes player cannot read one).
+ *      Every case runs on seeds 42 and 123 (one that names its own seed: on that one).
+ *   S  the simulator itself: a SCRAM during a walkthrough, a save made with the rules off, the watchdog beside the rules.
  *   E  the sentence and the command say the same thing: every order in `next` is parsed and compared with `press`.
  *   D  the checks above bite: a broken rule or evaluator must turn them red.
  *
- * The evaluator is asked once per plant-second, as the simulator asks it. Until 2026-12-23 it was asked on every tick: the tank flow flickers on and off as it starts, so an unbroken
+ * In B, W, C and D the SHIPPED LAYER asks and answers (`set_instructor_rules`, `_watchNotice`): a message the page would not show does not count. Until 2026-12-23 this file asked the
+ * evaluator by itself, and nobody saw that a tripped reactor hid every `after_trip` message. The evaluator is asked once per plant-second. Before that it was asked on every tick: the tank flow flickers on and off as it starts, so an unbroken
  * 3 s of it took 291 to 299 s there and takes 15 to 103 s at the shipped cadence. A `blocked` or `refused` answer counts as a refusal, as in the simulator.
  * Layer: full stack (service + engine + control + instructor), no browser. B, C and D run run_walkthrough_routes.js --job with
  * WR_TAP pointing at this file. NOT COVERED: the screen, the wording, and any mistake not listed in CASES.
@@ -46,7 +49,7 @@ var CASES = [
   { id: 'shut_again_at_14', rule: 'heatup.tanks_shut_again', leg: 'pwr_heatup', at: 10, slip: [{ action: 'close_accumulator_valve' }], ignore: ['heatup.tanks_locked_out'], away: true, leave_until: 14, within_s: 60, ref: true, good: [g('ACC_OPEN', '>', 0)], full: true },
   { rule: 'heatup.tanks_emptying', leg: 'pwr_heatup', at: 8, slip: [{ action: 'open_accumulator_valve' }], within_s: 60, good: [g('ACC_OPEN', '<', 1)], full: true },
   { id: 'tanks_open_at_3', rule: 'heatup.tanks_emptying', leg: 'pwr_heatup', at: 3, slip: [{ action: 'open_accumulator_valve' }], within_s: 60, good: [g('ACC_OPEN', '<', 1)], full: true },
-  { id: 'tanks_heater_off_10', rule: 'heatup.tanks_emptying', leg: 'pwr_heatup', at: 10, slip: [{ action: 'set_heater', power_pct: 0 }], ignore: ['heatup.heater_not_auto'], within_s: 240, ref: true, good: [g('PRESSURE', '>', 700), g('HEATER_AUTO', '>', 0)], full: true },
+  { id: 'tanks_heater_off_10', rule: 'heatup.tanks_emptying', leg: 'pwr_heatup', at: 10, slip: [{ action: 'set_heater', power_pct: 0 }], ignore: ['heatup.heater_not_auto'], wd_ok: true, within_s: 240, ref: true, good: [g('PRESSURE', '>', 700), g('HEATER_AUTO', '>', 0)], full: true },
   { rule: 'heatup.control_rods_out', leg: 'pwr_heatup', at: 14, slip: [ROD(60)], within_s: 60, good: [g('ROD_POSITION', '<', 0.5)] },
   { rule: 'heatup.boron_low', leg: 'pwr_heatup', at: 4, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 600 }], within_s: 60, good: [g('BORON_CHEM', '>', 925)] },
   { rule: 'startup.count_too_high', leg: 'pwr_startup', at: 8, slip: [ROD(27, 'slow')], within_s: 60, ref: true, good: [g('SOURCE_RANGE', '<', 2.0e4)] },
@@ -72,11 +75,12 @@ var CASES = [
   { rule: 'startup.feed_not_enough', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 3 }], within_s: 600, ref: 'level_flat', idle_to: g('SG_LEVEL', '>', 60), good: [g('SG_LEVEL', '>', 50)] },
   { rule: 'startup.power_too_high_for_feed', leg: 'pwr_startup', at: 13, slip: [{ action: 'set_feed_pump_speed', pct: 5 }, ROD(12, 'slow')], within_s: 60, ref: true, idle_to: g('SG_LEVEL', '>', 60), good: [g('POWER', '<', 5.2), g('SG_LEVEL', '>', 34)] },
   { rule: 'startup.block_did_not_hold', leg: 'pwr_startup', at: 16, slip: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }], within_s: 180, ref: true, good: [g('IR_BLOCKED', '>', 0)] },
-  { rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }, { action: 'set_load_target', mwe: 0 }], within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  { rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }, { action: 'set_load_target', mwe: 0 }], follow_all: true, within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
   /* the player reads the message for minutes before acting: time alone must not raise a doubt (critic round 2, H1) */
-  { id: 'latch_after_5_min', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }, { action: 'set_load_target', mwe: 0 }], act_after_s: 300, within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
-  { id: 'latch_after_10_min', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }], act_after_s: 600, within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
-  { id: 'vacuum_back', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }], on_doubt: [{ wait_s: 60, slip: [{ action: 'clear_failure', failure_id: 'loss_of_condenser_vacuum' }] }, { wait_s: 1500, slip: [{ action: 'latch_turbine' }] }], within_s: 1800, ref: true, doubt: true, refused: 1, stand_min: 90, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  { id: 'latch_after_5_min', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }, { action: 'set_load_target', mwe: 0 }], act_after_s: 300, follow_all: true, within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  { id: 'latch_after_10_min', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }], act_after_s: 600, follow_all: true, within_s: 60, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  { id: 'vacuum_back', rule: 'raise.turbine_tripped', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }], on_doubt: [{ wait_s: 60, slip: [{ action: 'set_load_target', mwe: 0 }, { action: 'clear_failure', failure_id: 'loss_of_condenser_vacuum' }] }, { wait_s: 1500, slip: [{ action: 'latch_turbine' }] }], within_s: 1800, ref: true, doubt: true, refused: 1, stand_min: 90, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
+  { rule: 'raise.blocks_released', leg: 'pwr_raise_power', at: 2, slip: [{ action: 'trip_turbine' }, { action: 'set_load_target', mwe: 0 }, ROD(-12)], follow_all: true, within_s: 3600, idle_min: 5, good: [g('OUTPUT', '>', 7.5), g('IR_BLOCKED', '>', 0), g('PR_BLOCKED', '>', 0)] },
   { rule: 'raise.rate_too_fast', leg: 'pwr_raise_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60, good: [g('LOAD_RATE', '<', 5.01)] },
   { rule: 'raise.letdown_isolated', leg: 'pwr_raise_power', at: 6, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
   { rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 9, slip: [ROD(25)], within_s: 60, ref: true, good: [g('TAVG', '<', 588.5)] },
@@ -153,7 +157,7 @@ var WAIT_S = 1200, WAIT_SHORT = {
   pwr_startup: [[/^(10\.done|11\.)/, 60, 'the reactor is critical and power is climbing'], [/^(12\.|13\.[12]$)/, 0, 'auxiliary feed cannot carry the power (case startup.feed_too_late), and at 13.2 AUTO is due (startup.feed_left_in_man)']],
   pwr_raise_power: [[/^(3\.done|([4-9]|10)\.)/, 60, 'the dilution is running: power climbs by itself, and the card asks for taps a plant-minute apart']],
   pwr_lower_power: [[/^(1\.done|[2-5]\.)/, 180, 'the boration is running: the water cools by itself, and the card asks for a look once a plant-minute']],
-  pwr_cooldown: [[/^([6-9]\.|10\.|11\.[1-3]$)/, 0, 'the spray is on: PRIMARY PRESSURE falls toward the tanks, toward boiling, and in step 11 below what the next pump start needs (cases dawdle_step_6, cooldown.spray_too_long, cooldown.spray_left_on)']] };
+  pwr_cooldown: [[/^([6-9]\.|10\.|11\.[1-3]$)/, 0, 'the spray is on: PRIMARY PRESSURE falls toward the tanks, toward boiling, and in step 11 further than the step asks (cases dawdle_step_6, cooldown.spray_too_long, cooldown.spray_left_on)']] };
 var LEGS = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'];
 /* D: each breaks one rule (or the evaluator) and names the job that must then fail */
 var BREAKS = [
@@ -190,6 +194,7 @@ var BREAKS = [
   { id: 'limit_too_low', job: 'spray_off_level_70', why: 'the level limit silences advice that still works', f: function (R) { R('cooldown.spray_off_step_8').when.slice(-1)[0].v = 60; } },
   /* critic round 3 */
   { id: 'slow_player', job: 'pwr_startup', wait: true, why: 'power 9.6 to 10 % in step 15 is called too high once the turbine has its load (H1)', f: function (R) { delete R('startup.power_too_high_early').row_unmet_at; } },
+  { id: 'blocks_unsaid', job: 'raise.turbine_tripped', seed: 123, why: 'nobody says that the two blocks have released: the reactor trips on the way up', f: function (R) { R('raise.blocks_released').steps = [99, 99]; } },
   { id: 'no_restore', job: 'startup.feed_isolated', why: 'AUTO without RESTORE (H2)', f: function (R) { R('startup.feed_isolated').next[0].press.shift(); } },
   { id: 'restore_and_type', job: 'startup.feed_isolated', why: 'RESTORE, then 100 gpm by hand: the level climbs to the isolation again', f: function (R) { R('startup.feed_isolated').next[0].press[1] = { action: 'set_feed_pump_speed', pct: 10 }; R('startup.feed_isolated').clear.pop(); R('startup.feed_left_in_man').when[0].v = 200; } },
   { id: 'withdraw_at_627', job: 'rods_all_out', why: 'WITHDRAW is asked for with the rods all the way out', f: function (R) { var r = R('lower.still_cooling'); r.next.pop(); r.next[0].done = []; } },
@@ -208,7 +213,7 @@ var SAYS = [
   [/Hold INSERT under CONTROL until CONTROL ROD POSITION reads 0/, ROD(-627)],
   [/Press MED and hold INSERT until CONTROL ROD POSITION reads (\d+)/, function (m) { return { action: 'rod_nudge', group_id: 'control', to: +m[1], speed: 'normal' }; }],
   [/Type (\d+) in the BORON box and press Enter/, function (m) { return { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }; }],
-  [/and BLOCK on the PR HIGH \(LOW SETPT\) row/, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }],
+  [/Press BLOCK on the PR HIGH \(LOW SETPT\) row/, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }],
   [/Press TRIP BLOCKS, then BLOCK on the (SR|IR) HIGH FLUX row/i, function (m) { return { action: 'set_trip_block', trip_id: m[1].toLowerCase() + '_high', blocked: true }; }],
   [/tap (INSERT|WITHDRAW) (\d+) times/i, function (m) { return ROD((m[1] === 'INSERT' ? -1 : 1) * m[2]); }],
   [/Type (\d+) in the gpm box beside RESTORE on the SG FEED card and press Enter/, function (m) { return { action: 'set_feed_pump_speed', pct: m[1] / 10 }; }],
@@ -238,23 +243,25 @@ function sayVsPress(n) {
 if (process.env.WR_TAP === __filename && require.main !== module) {
   var CASE = CASES.filter(function (c) { return c.id === process.env.IR_CASE; })[0] || null;
   var rep = { waits: [], skipped: [], waited_min: 0, said: [], spoke_s: null, cleared_min: null, back: 0, doubts: [], good: null, orders: 0, followed: [], stuck: null, tripped: false, before: null, end: null };
-  var E, RULES, st, slipped = false, busy = false, lastOut = null, refused = {}, seen = null;
+  var E, RULES, lastMsg = null, slipped = false, busy = false, lastOut = null;
   var boot = function () {
     require(path.join(ROOT, 'layers', 'instructor_rules.js')); require(path.join(ROOT, 'scenarios', 'pwr_instructor_rules.js'));
     E = globalThis.RD.InstructorRules; RULES = globalThis.RD.INSTRUCTOR_RULES;
     var R = function (id) { return RULES.filter(function (r) { return r.id === id; })[0]; };
     var b = BREAKS.filter(function (x) { return x.id === process.env.IR_BREAK; })[0]; if (b) b.f(R);
     if (CASE && CASE.ignore) RULES = RULES.filter(function (r) { return CASE.ignore.indexOf(r.id) < 0; });
-    st = E.fresh();
+    globalThis.RD.INSTRUCTOR_RULES = RULES;   // what the layer runs
+    var f = E.step; E.step = function () { var o = f.apply(this, arguments); lastMsg = o.message; return o; };   // `press` and `every_s` of the message the layer got: it does not publish them
   };
   var ruleOf = function (id) { return RULES.filter(function (r) { return r.id === id; })[0]; };
   var look = function (s, svc, leg) {
     var c = svc.instructor && svc.instructor.checklist;
     if (!c || c.complete) return { m: null, step: 0, rows: [] };
-    var ctx = { leg: leg, step: c.idx + 1, rows: (c.accsState || []).map(function (x) { return !!(x && x.met); }), t: s.metadata.sim_time, refused: refused };
+    var ctx = { leg: leg, step: c.idx + 1, rows: (c.accsState || []).map(function (x) { return !!(x && x.met); }), t: s.metadata.sim_time };
     if (CASE && CASE.deaf_until && !rep.heard) { var dv = E.read(s, CASE.deaf_until.r); if (dv == null || !slipped || !(CASE.deaf_until.op === '<' ? dv < CASE.deaf_until.v : dv > CASE.deaf_until.v)) return { m: null, step: ctx.step, rows: ctx.rows }; rep.heard = true; }
-    if (seen && ctx.t >= seen.t && ctx.t - seen.t < 1 - 1e-6) return { m: seen.m, step: ctx.step, rows: ctx.rows };   // once per plant-second, as layers/instructor_layer.js asks (RULE_EVERY_S)
-    var o = E.step(RULES, st, s, ctx); st = o.state; seen = { t: ctx.t, m: o.message };
+    if (!svc.instructor.rulesOn) { svc.handleCommand({ action: 'set_instructor_rules', on: true }); return { m: null, step: ctx.step, rows: ctx.rows }; }   // they are first asked on the next tick
+    var wn = svc.instructor._watchNotice(), up = wn && wn.rule && wn.state === 'broken' && lastMsg && lastMsg.id === wn.id, o = { message: up ? lastMsg : null };
+    if (wn && !wn.rule && wn.state === 'broken' && (rep.wd = rep.wd || []).indexOf(wn.id) < 0) rep.wd.push(wn.id);
     if (o.message && o.message.doubt && rep.doubts.indexOf(o.message.id) < 0) rep.doubts.push(o.message.id);
     if (o.message && o.message.id !== lastOut && !rep.repaired) rep.said.push({ id: o.message.id, step: ctx.step, t: Math.round(ctx.t) });
     lastOut = o.message && o.message.id;
@@ -292,7 +299,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
     /* away: the slip is made, and the player goes on with the walkthrough without noticing until the rule speaks (or presses "Leave it" until a step) */
     if (CASE.away && !slipped && hit()) { slipped = true; riding = true; CASE.slip.forEach(function (c) { svc.handleCommand(c); }); rep.t_slip = s.metadata.sim_time; return s; }
     if (riding) {
-      if (CASE.leave_until && o.m && o.step < CASE.leave_until) { st = E.leave(RULES, st, o.m.id, { leg: leg, step: o.step, t: s.metadata.sim_time }); seen = null; rep.left = (rep.left || 0) + 1; return s; }
+      if (CASE.leave_until && o.m && o.step < CASE.leave_until) { svc.handleCommand({ action: 'instructor_leave', id: o.m.id }); rep.left = (rep.left || 0) + 1; return s; }
       if (!(o.m && o.m.id === CASE.rule)) return s;
       riding = false; rep.step_spoke = o.step;
     } else if (slipped && CASE.follow_on && o.m) {   // the routes player finishes the leg, and still does what the Instructor says
@@ -309,12 +316,13 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       if (x.to != null) { x.steps = x.to - E.read(s, 'ROD_POSITION'); delete x.to; }
       if (x.pct && x.pct.from) x.pct = Math.max(0, Math.min(100, Math.round(E.read(s, x.pct.from)) + x.pct.add));
       var no = null; try { var a = svc.handleCommand(x); if (a && /^(refused|blocked|error)$/.test(a.type)) no = a.message || a.code || a.type; } catch (e) { no = e.message || e; }
-      if (no) { refused[x.action] = s.metadata.sim_time; rep.refused = (rep.refused || 0) + 1; }
+      if (no) rep.refused = (rep.refused || 0) + 1;
       if (no) rep.followed.push('REFUSED ' + x.action + ': ' + String(no).slice(0, 80)); };
     var full = function () { var a = s.true_state.accumulator_volume_pct; return a == null || a >= 99.5; };   // the test's yardstick only
-    svc.handleCommand({ action: 'set_speed', value: 10 });
+    var pace = 10; svc.handleCommand({ action: 'set_speed', value: pace });
     t0 = s.metadata.sim_time; if (!was) CASE.slip.forEach(send); rep.followed = []; var tr = -1e9;   // a refused slip is part of the mistake
     while (n++ < 90000) {
+      if (svc.timeAcceleration < pace) svc.handleCommand({ action: 'set_speed', value: pace });   // a pausing message brings the clock to 1x: the test turns it up again
       var r = svc.tick(); if (r) s = r; else { if (!svc.running) svc.running = true; continue; }
       var t = s.metadata.sim_time;
       if (t < t0) t0 = t;   // a Rewind
@@ -338,7 +346,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
         if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - (rep.t_slip || t0)) / 60).toFixed(1); rep.before = snap(); followFrom = t; rep.cleared_min = null; }
         else if ((!CASE.ref || refAt != null) && t - (CASE.ref ? refAt : t0) > CASE.within_s + 60) { rep.stuck = 'never spoke in ' + (CASE.within_s + 60) + ' s'; break; }
         else if (t - t0 > 6 * 3600) { rep.stuck = 'never spoke in 6 plant-hours'; break; }
-        else { if (t - t0 > 1200 && svc.timeAcceleration < 60) svc.handleCommand({ action: 'set_speed', value: 60 }); if (!((CASE.gauge || CASE.follow_all) && o.m)) continue; }
+        else { if (t - t0 > 1200) pace = 60; if (!((CASE.gauge || CASE.follow_all) && o.m)) continue; }
       }
       if (followFrom == null) followFrom = t;
       if (t < followFrom) followFrom = t;
@@ -379,7 +387,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
 
 /* ============================ the parent ============================ */
 var args = process.argv.slice(2), opt = function (n) { var a = args.filter(function (x) { return x.indexOf('--' + n + '=') === 0; })[0]; return a ? a.slice(n.length + 3) : null; };
-var NPARTS = 6, PART = (globalThis.__IR_PART | 0) % NPARTS, ALL = args.indexOf('--all') >= 0;
+var SEEDS = [42, 123], NPARTS = 8, PART = (globalThis.__IR_PART | 0) % NPARTS, ALL = args.indexOf('--all') >= 0;
 var pass = 0, fail = 0, only = opt('case');
 function check(name, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (note ? '  [' + note + ']' : '')); }
 
@@ -411,6 +419,13 @@ function unit() {
   var st1 = E.step([mk('a', 5, 50), trip], null, S({ power_range: 60, rps_scrammed: 1 }), { leg: 'L', step: 1, t: 0 }).state;
   var o1 = E.step([mk('a', 5, 50), trip], st1, S({ power_range: 60, rps_scrammed: 1 }), { leg: 'L', step: 1, t: 60 });
   check('after a trip only an after_trip rule speaks', o1.message && o1.message.id === 'c' && !o1.state.rules.a);
+  var nx = function (r, seq) { var st = null, out = []; seq.forEach(function (q) { var o = E.step([r], st, S({ power_range: 60, turbine_tripped: q[1], mfw_isolated: q[2] || 0 }), { leg: 'L', step: 1, t: q[0] }); st = o.state; out.push(o.message ? o.message.next : '-'); }); return out.join(','); };
+  var rd = mk('r', 1, 50); rd.next = [{ say: 'latch', redo: true, done: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }] }, { say: 'load', done: [] }];
+  check('a turbine that trips again while the message says LOAD brings LATCH back', nx(rd, [[0, 1], [10, 1], [11, 0], [12, 1], [13, 0]]) === '-,latch,load,latch,load', nx(rd, [[0, 1], [10, 1], [11, 0], [12, 1], [13, 0]]));
+  rd.unless = [{ r: 'FEED_ISOLATED', op: '>', v: 0 }];
+  check('`unless` takes a standing message down, and it starts anew afterwards', nx(rd, [[0, 1], [10, 1], [11, 1, 1], [12, 1], [21, 1], [22, 1]]) === '-,latch,-,-,-,latch', nx(rd, [[0, 1], [10, 1], [11, 1, 1], [12, 1], [21, 1], [22, 1]]));
+  var tw = RULES.filter(function (r) { return r.next.some(function (n) { return /LATCH/.test(n.say) && !n.redo; }); });
+  check('every LATCH order can come back', tw.length === 0);
   var fl = mk('f', 1, 0); fl.when = [{ r: 'POWER', op: '<', v: 50 }, { r: 'POWER', op: 'fell', v: 5 }];
   check('a value the plant started with is not a mistake; the same value typed later is', run([fl], [[0, 40], [30, 40], [60, 40]]) === ',,' && run([fl], [[0, 60], [30, 40], [60, 40]]) === ',,f');
   var lr = mk('q', 1, 0), lo = null, la = []; lr.hold_s = 0; lr.steps = [2, 2]; lr.when = [{ op: 'refused', action: 'x' }];
@@ -439,8 +454,43 @@ function unit() {
   Object.keys(globalThis.RD.INSTRUCTOR_NOTES).forEach(function (k) { var m = /^(.*)-(\d+)$/.exec(k), s = pool[m[1]].steps[m[2] - 1], said = [s.note].concat((s.accs || []).map(function (a) { return a.note; })).filter(Boolean).join(' ').split(/(?<=[.!?])\s+/);
     globalThis.RD.INSTRUCTOR_NOTES[k].forEach(function (g0) { if (!said.some(function (x) { return x.indexOf(g0) === 0; })) lost.push(k + ' "' + g0 + '"'); }); });
   check('every card sentence the rules replace is still on its card', lost.length === 0, lost.join(' | '));
+  var long = [], nameless = [];
+  RULES.forEach(function (r) { r.next.map(function (n) { return n.say; }).concat(r.doubt ? [r.doubt.next] : []).forEach(function (x) { x.split('\n').forEach(function (l) {
+    if ((l.match(/[^.]+(?:\.(?!\s|$)[^.]*)*/g) || []).filter(function (y) { return ORDER.test(y); }).length > 1 && !/^If it names/.test(l)) long.push(r.id + ' "' + l.slice(0, 50) + '"'); }); });
+    [[r.why.learning].concat(r.next.map(function (n) { return n.say; })).join(' ')].concat(r.doubt ? [r.doubt.next] : []).forEach(function (x) { if (/T-HOT|T-COLD/.test(x) && !/to the right of the reactor on the diagram/.test(x)) nameless.push(r.id); }); });
+  check('one action per line', long.length === 0, long.join(' | '));
+  check('a message that names T-HOT or T-COLD says where they are: the board draws them without a name', nameless.length === 0, nameless.join(' '));
+  shipped();
   var un = RULES.filter(function (r) { return !CASES.some(function (c) { return c.rule === r.id; }); }).map(function (r) { return r.id; });
   check('every rule has a mistake case', un.length === 0, un.join(' ') || RULES.length + ' rules');
+}
+/* S: on the simulator itself, no routes player */
+function shipped() {
+  console.log('S. The simulator itself');
+  var src = require('fs').readFileSync(path.join(__dirname, 'run_walkthrough_routes.js'), 'utf8'), i = src.indexOf('function boot() {'), j = src.indexOf('return globalThis.RD;', i);
+  new Function('require', 'path', 'ROOT', 'globalThis', src.slice(i + 17, j))(require, path, ROOT, globalThis);
+  var RD = globalThis.RD, svc = function (on, leg, ic) { var s = new RD.SimulationService({ seed: 5 }); s.handleCommand({ action: 'set_instructor_rules', on: on });
+    if (leg) { s.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: ic }); s.handleCommand({ action: 'start_checklist', procedure_id: leg }); } return s; };
+  var run = function (s, n) { var t = s.simTime, r = null, k = 0; while (s.simTime - t < n && k++ < 2e5) { s.running = true; r = s.tick() || r; } return r.instructor.checklist; };
+  var to = function (s, step) { run(s, 3); while (s.instructor.checklist.idx + 1 < step) { s.handleCommand({ action: 'checklist_check' }); run(s, 1); } };
+  var said = function (c) { return c.watch_notice && c.watch_notice.id; };
+  var s = svc(true, 'pwr_heatup', 'cold_shutdown'); to(s, 2); s.handleCommand({ action: 'scram' }); var c = run(s, 20);
+  check('SCRAM in heatup step 2: the message shows, and the notice that the walkthrough cannot carry on does not', said(c) === 'heatup.scram_latched' && c.watch_notice.pause && !c.trip_notice, said(c) + ', trip notice ' + c.trip_notice);
+  s.handleCommand({ action: 'instructor_leave', id: 'heatup.scram_latched' }); c = run(s, 5);
+  check('... after "Leave it" the trip notice stands again', !said(c) && c.trip_notice, said(c) + ', trip notice ' + c.trip_notice);
+  s = svc(true, 'pwr_heatup', 'cold_shutdown'); to(s, 8); s.handleCommand({ action: 'set_heater', auto: true }); c = run(s, 30); var a = said(c); s.handleCommand({ action: 'scram' }); c = run(s, 1.5);
+  check('a rule not written for a trip gives way to the trip notice', a === 'heatup.heaters_early' && said(c) !== a, a + ', then ' + said(c));
+  /* the tanks emptied with the rules off; the save is opened with them on */
+  s = svc(false, 'pwr_heatup', 'cold_shutdown'); to(s, 9); s.handleCommand({ action: 'open_accumulator_valve' }); run(s, 400); s.handleCommand({ action: 'close_accumulator_valve' }); run(s, 30);
+  var sv = JSON.parse(JSON.stringify(s.saveState())), z = svc(true); z.loadState(sv); c = run(z, 60);
+  var pct = Math.round(z.assembleSnapshot().true_state.accumulator_volume_pct);
+  check('a save with half-empty tanks, made with the rules off: the watchdog still says so', said(c) === 'heatup.accum_floor' && pct < 99, 'tanks ' + pct + ' %, ' + said(c));
+  /* the same for a row's own notice, two steps further on */
+  to(z, 14); c = run(z, 60);
+  check('the notice on a row nothing can meet stands while no rule speaks', !!c.strand_notice && !z.instructor.checklist.rules.msg, 'step ' + (c.step_index + 1) + ', row ' + JSON.stringify(c.strand_notice) + ', rule ' + (z.instructor.checklist.rules.msg || {}).id);
+  /* the player did what the rule asked: spray off. The watchdog's own check wants the spray on */
+  s = svc(true, 'pwr_cooldown', 'hot_shutdown'); to(s, 9); var w = RD.InstructorLayer.watchList(s.instructor.checklist.proc).filter(function (x) { return x.w.id === 'cooldown.spray_until_rhr'; })[0].w;
+  check('a repairable check stays silent in the steps of the rule that took it over', s.instructor._ruleCovers(s.instructor.checklist, w));
 }
 function job(leg, env, done) {
   var e = Object.assign({}, process.env, { WR_TAP: __filename }, env), buf = '';
@@ -457,6 +507,7 @@ function verdict(c, res, r) {
   if (c.rule && r.spoke_s == null) no.push(r.stuck || 'never spoke'); else if (c.rule && r.spoke_s > c.within_s) no.push('spoke after ' + r.spoke_s + ' s, limit ' + c.within_s);
   if ((!c.rule || c.only) && others.length) no.push('spoke: ' + others.map(function (x) { return x.id + '@' + x.step; }).join(' '));
   if (r.stuck && r.spoke_s != null) no.push(r.stuck);
+  if ((r.wd || []).length && !c.wd_ok) no.push('the watchdog spoke as well: ' + r.wd.join(' '));
   if (r.watch) no.push('on the way: ' + r.watch);
   if (c.steer && !(Math.abs(r.true_end) < c.steer)) no.push('steered as told, the water really ended ' + r.true_end + ' degF from the program, limit ' + c.steer);
   if (c.gauge) { if (c.doubt && r.doubts.indexOf(c.rule) < 0) no.push('never said that the gauge does not answer'); }
@@ -476,15 +527,16 @@ function main() {
   var jobs = [], on = function (id) { return !only || only.split(',').indexOf(id) >= 0; }, sd = sd0 ? { WR_SEED: sd0 } : {};
   if (!only && want('B')) LEGS.forEach(function (l) { (sd0 ? [sd0] : [42, 7]).forEach(function (n) { jobs.push({ k: 'B', leg: l, env: { WR_SEED: String(n) }, name: l + ' seed ' + n }); }); });
   if (!only && want('W')) LEGS.forEach(function (l) { if (!opt('leg') || opt('leg').indexOf(l) >= 0) jobs.push({ k: 'W', leg: l, env: Object.assign({ IR_WAIT: l, WR_BOUND_S: '36000' }, sd), name: l + ' waiting' }); });
-  if (want('C')) CASES.forEach(function (c) { if (on(c.id) || (only && on(c.rule))) jobs.push({ k: 'C', leg: c.leg, c: c, env: Object.assign({ IR_CASE: c.id }, c.bound_s ? { WR_BOUND_S: String(c.bound_s) } : {}, c.seed ? { WR_SEED: String(c.seed) } : {}, sd), name: c.id + (c.id !== c.rule && c.rule ? ' (' + c.rule + ')' : '') }); });
-  if (want('D') && (!only || part)) BREAKS.forEach(function (b) { if (!on(b.id)) return; var c = CASES.filter(function (x) { return x.id === b.job; })[0]; jobs.push({ k: 'D', leg: c ? c.leg : b.job, c: c, b: b, env: Object.assign({ IR_BREAK: b.id, IR_CASE: c ? c.id : '' }, b.wait ? { IR_WAIT: b.job, WR_BOUND_S: '36000' } : {}, c && c.bound_s ? { WR_BOUND_S: String(c.bound_s) } : {}, c && c.seed ? { WR_SEED: String(c.seed) } : {}, sd), name: b.id }); });
+  if (want('C')) CASES.forEach(function (c) { if (!on(c.id) && !(only && on(c.rule))) return;
+    (sd0 ? [sd0] : c.seed ? [c.seed] : SEEDS).forEach(function (n) { jobs.push({ k: 'C', leg: c.leg, c: c, env: Object.assign({ IR_CASE: c.id, WR_SEED: String(n) }, c.bound_s ? { WR_BOUND_S: String(c.bound_s) } : {}), name: c.id + (c.id !== c.rule && c.rule ? ' (' + c.rule + ')' : '') + ' seed ' + n }); }); });
+  if (want('D') && (!only || part)) BREAKS.forEach(function (b) { if (!on(b.id)) return; var c = CASES.filter(function (x) { return x.id === b.job; })[0]; jobs.push({ k: 'D', leg: c ? c.leg : b.job, c: c, b: b, env: Object.assign({ IR_BREAK: b.id, IR_CASE: c ? c.id : '' }, b.wait ? { IR_WAIT: b.job, WR_BOUND_S: '36000' } : {}, c && c.bound_s ? { WR_BOUND_S: String(c.bound_s) } : {}, c && c.seed || b.seed ? { WR_SEED: String(b.seed || c.seed) } : {}, sd), name: b.id }); });
   /* THE PARTS: a run belongs to the part its place in the whole list gives it. The guard counts every run of the whole list over all parts, on the same selection line. */
   var mine = function (p) { return function (jb, i) { return process.env.IR_DROPONE && i === 5 ? false : i % NPARTS === p; }; };
   if (!filtered) {
     var n = jobs.map(function () { return 0; }), un = {}; for (var pp = 0; pp < NPARTS; pp++) jobs.filter(mine(pp)).forEach(function (jb) { n[jobs.indexOf(jb)]++; });
     jobs.forEach(function (jb) { un[jb.k + ' ' + jb.name] = 1; });
     check('every run is in exactly one of the ' + NPARTS + ' parts', n.every(function (x) { return x === 1; }) && Object.keys(un).length === jobs.length, jobs.length + ' runs');
-    var fs = require('fs'), files = ['_a', '_b', '_c', '_d', '_e', '_f', '_g', '_h'].map(function (x, i) { try { var t = fs.readFileSync(path.join(__dirname, 'run_instructor_rules' + x + '.js'), 'utf8'); return i ? +(/__IR_PART = (\d+);/.exec(t) || [])[1] : 0; } catch (e) { return -1; } });
+    var fs = require('fs'), files = ['_a', '_b', '_c', '_d', '_e', '_f', '_g', '_h', '_i'].map(function (x, i) { try { var t = fs.readFileSync(path.join(__dirname, 'run_instructor_rules' + x + '.js'), 'utf8'); return i ? +(/__IR_PART = (\d+);/.exec(t) || [])[1] : 0; } catch (e) { return -1; } });
     check('every part has its file, and no more', files.filter(function (x) { return x !== -1; }).join() === jobs.slice(0, NPARTS).map(function (x, i) { return i; }).join(), files.join());
     if (!ALL) jobs = jobs.filter(mine(PART));
   }
@@ -498,7 +550,7 @@ function main() {
     jobs.forEach(function (jb) {
       if (jb.k !== last) { console.log(hd[jb.k]); last = jb.k; }
       var r = jb.r, said = r.said.map(function (x) { return x.id + '@' + x.step; }).join(' ');
-      var no = jb.c ? verdict(jb.c, jb.res, r) : (r.said.length ? ['spoke: ' + said] : []).concat(!r.cut && jb.res.result.kind !== 'complete' ? ['ended ' + jb.res.result.kind] : []);
+      var no = jb.c ? verdict(jb.c, jb.res, r) : (r.said.length ? ['spoke: ' + said] : []).concat(r.wd ? ['the watchdog spoke: ' + r.wd.join(' ')] : []).concat(!r.cut && jb.res.result.kind !== 'complete' ? ['ended ' + jb.res.result.kind] : []);
       if (jb.k === 'D') check(jb.b.id + ': ' + jb.b.why, no.length > 0, no[0] || 'NOT NOTICED');
       else if (jb.k === 'W') { if (r.tripped) no.push('tripped while waiting at ' + r.at + ': ' + r.tripped);
         check(jb.name, no.length === 0 && r.waits.length > 0, no.length ? no.join('; ') + ' | ' + r.said.map(function (x) { return x.id + '@' + x.step + (x.waiting ? ' while waiting at ' + x.waiting : ''); }).join(', ') : r.waits.length - r.skipped.length + ' waits of 20 plant-min, ' + r.skipped.length + ' presses with a shorter one, ' + Math.round(r.waited_min) + ' plant-min'); }

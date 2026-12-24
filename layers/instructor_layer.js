@@ -3222,7 +3222,7 @@
         else if (row && c.idx === idx && row.met && !row.overtaken && !row.implied) s.armed = true;
         if (!s.armed) continue;
       }
-      if (this._ruleCovers(c, w.id)) { s.since = null; s.broken = false; s.rec = null; s.fixed_at = null; continue; }   // one mistake, one voice
+      if (this._ruleCovers(c, w)) { s.since = null; s.broken = false; s.rec = null; s.fixed_at = null; continue; }   // one mistake, one voice
       if (tripped) { s.since = null; s.rec = null; continue; }
       if (s.since != null && simTime < s.since) s.since = null;   // the clock went backwards (a Rewind): forget the count
       if (s.rec != null && simTime < s.rec) s.rec = null;
@@ -3281,20 +3281,21 @@
     R.state = out.state;
     if (m) {
       var back = (m.press || []).filter(function (p) { return p.action === 'rewind_to_step'; })[0];
-      R.msg = { id: m.id, since: m.since, idx: c.idx, pause: m.pause, doubt: m.doubt, say: m.say, why: m.why, next: m.next, hl: m.hl, back: back ? +back.step : null };
+      var ru = rules.filter(function (r) { return r.id === m.id; })[0] || {};
+      R.msg = { id: m.id, after_trip: !!ru.after_trip, owns_trip: !!ru.owns_trip, since: m.since, idx: c.idx, pause: m.pause, doubt: m.doubt, say: m.say, why: m.why, next: m.next, hl: m.hl, back: back ? +back.step : null };
       R.fixed = null;
       /* the clock comes down once per message, as for a watchdog break: a speed the player picks afterwards stands */
       if (m.pause && R.dropped[m.id] !== m.since) { R.dropped[m.id] = m.since; this._watchDrop = { id: m.id, rule: true, detail: m.say[this.register] || m.say.learning }; }
     } else {
       R.msg = null;
       /* "back in order" only when the condition itself cleared: not after a trip, a Leave it, or a step the rule does not listen in */
-      if (was && q && !q.on && !q.quiet && was.idx === c.idx) R.fixed = { id: was.id, t: simTime };
+      if (was && q && !q.on && !q.quiet && was.idx === c.idx) R.fixed = { id: was.id, t: simTime, after_trip: was.after_trip };
       if (R.fixed && (simTime < R.fixed.t || simTime - R.fixed.t >= WATCH_FIXED_SHOW_S)) R.fixed = null;
     }
   };
   InstructorLayer.prototype._rulePaused = function () {
     var c = this.checklist;
-    return !!(this.rulesOn && c && !c.complete && !c.scramSeen && c.rules && c.rules.msg && c.rules.msg.pause);
+    return !!(this.rulesOn && c && !c.complete && c.rules && c.rules.msg && c.rules.msg.pause && (!c.scramSeen || c.rules.msg.after_trip));
   };
   InstructorLayer.prototype._ruleLeave = function (id) {
     var c = this.checklist, rules = this._legRules(c), R = c && c.rules;
@@ -3307,14 +3308,22 @@
     var c = this.checklist;
     if (this._legRules(c) && !c.complete) (c.rules || (c.rules = { state: null, refused: {}, dropped: {}, msg: null, fixed: null })).refused[action] = simTime;
   };
-  /* does a rule speak for this watchdog check now? In the rule's own steps, and for as long as it stands or was told "Leave it" */
-  InstructorLayer.prototype._ruleCovers = function (c, watchId) {
+  /* Does a rule speak for this watchdog check now? While it stands, is about to, or was told "Leave it".
+   * A `fixable` check also in the rule's own steps: the rule sees the same plant and may be silent on purpose. (MEASURED 2026-12-23: after cooldown.spray_too_long was obeyed the
+   * check cooldown.spray_until_rhr asked for the spray again.) Not a `rewind` check: what was lost earlier, for instance in a save made with the rules off, no rule sees, and
+   * until 2026-12-23 nobody then said that the tanks were at 69 %. */
+  function ruleBusy(st, r) { var q = st && st.rules[r.id]; return !!(q && (q.on || q.quiet || q.since != null)); }
+  InstructorLayer.prototype._ruleCovers = function (c, w) {
     var rules = this._legRules(c), st = c.rules && c.rules.state;
     return !!rules && rules.some(function (r) {
-      if (!r.watch || r.watch.indexOf(watchId) < 0) return false;
-      var q = st && st.rules[r.id];
-      return (c.idx + 1 >= r.steps[0] && c.idx + 1 <= r.steps[1]) || !!(q && (q.on || q.quiet));
+      if (!r.watch || r.watch.indexOf(w.id) < 0) return false;
+      return ruleBusy(st, r) || (w.kind !== 'rewind' && c.idx + 1 >= r.steps[0] && c.idx + 1 <= r.steps[1]);
     });
+  };
+  /* the same for a row's strand notice: any rule of this walkthrough that speaks, is about to, or was left */
+  InstructorLayer.prototype._rulesBusy = function (c) {
+    var rules = this._legRules(c), st = c.rules && c.rules.state;
+    return !!rules && rules.some(function (r) { return ruleBusy(st, r); });
   };
   InstructorLayer.prototype._ruleNotice = function (c) {
     var R = this._legRules(c) && c.rules, m = R && R.msg, k = c.idx + 1;
@@ -3331,9 +3340,8 @@
         p.lead = m.say[reg] || m.say.learning; p.body = m.why[reg] || m.why.learning; p.action = 'Do this: ' + m.next;
         if (m.back && n.rewind_ok) p.button = '\u23ea Back to step ' + m.back;
         else if (m.back) p.restart = 'That step is no longer saved. Press \u2190 All walkthroughs and start this one again.';
-        if (m.pause) p.paused = 'Step ' + k + ' is paused until then. The plant keeps running.';
       }
-      p.text = [p.lead, p.body, p.action, p.button, p.restart, p.paused].filter(Boolean).join(' ');
+      p.text = [p.lead, p.body, p.action, p.button, p.restart].filter(Boolean).join(' ').replace(/\n/g, ' ');
       n.text[reg] = p;
     });
     n.key = n.text.learning.text;
@@ -3391,9 +3399,11 @@
    * Withheld entirely while the trip notice owns the panel. */
   InstructorLayer.prototype._watchNotice = function () {
     var c = this.checklist;
-    if (!c || c.complete || c.scramSeen || !c.watch) return null;
-    var rn = this._ruleNotice(c);
+    if (!c || c.complete) return null;
+    /* after a trip only a rule written for it (`after_trip`) speaks; the watchdog leaves the panel to the trip notice */
+    var R = c.rules, on = R && (R.msg || R.fixed), rn = !c.scramSeen || (on && on.after_trip) ? this._ruleNotice(c) : null;
     if (rn) return rn;
+    if (c.scramSeen || !c.watch) return null;
     var list = InstructorLayer.watchList(c.proc), broken = [], fixed = null;
     for (var i = 0; i < list.length; i++) {
       var s = c.watch[list[i].w.id];
@@ -3441,7 +3451,7 @@
     for (var i = 0; st.accs && i < st.accs.length; i++) {
       if (st.accs[i] && st.accs[i].strand && state[i] && state[i].strandOn && !state[i].met) { row = i; break; }
     }
-    if (this._legRules(c)) { row = -1; this._strandCarry = null; }   // the Instructor's rules speak for every strand: one mistake, one voice
+    if (this._rulesBusy(c)) { row = -1; this._strandCarry = null; }   // one mistake, one voice
     c.strandRow = row;
     if (row >= 0) {
       this._strandLit = st.accs[row].strand; this._strandCarry = null;
@@ -4115,7 +4125,7 @@
          * see `_stepChecklist`. `ui/app.js` draws the panel banner off this and joins it to
          * the card's render key; the instructor's comment is the other half. It changes NO
          * grading: `acc_met`, the per-row verdicts and the step index are untouched. */
-        trip_notice: !!this.checklist.scramSeen,
+        trip_notice: !!this.checklist.scramSeen && !(this._legRules(this.checklist) && this.checklist.rules && this.checklist.rules.msg && this.checklist.rules.msg.owns_trip),
         /* #968 — the cooling-water line in both registers, or null: the player's own change if the step waits on it, else
          * the start that put the water back */
         cw_reset_notice: this.checklist.complete ? null

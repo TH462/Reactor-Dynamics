@@ -23,6 +23,7 @@ var BREAKS = {
   boron_deaf: 'RD.INSTRUCTOR_RULES.forEach(function (r) { if (r.id === "heatup.boron_low") r.when[0].v = 1; });',
   rate_deaf: 'RD.INSTRUCTOR_RULES.forEach(function (r) { if (r.id === "raise.rate_too_fast") r.when[0].v = 99; });',
   load_deaf: 'RD.INSTRUCTOR_RULES.forEach(function (r) { if (r.id === "lower.load_too_low") r.when[0].v = 1; });',
+  trip_hides: 'RD.InstructorLayer.prototype._watchNotice = (function (f) { return function () { return this.checklist && this.checklist.scramSeen ? null : f.call(this); }; })(RD.InstructorLayer.prototype._watchNotice);',
   leave_deaf: 'RD.InstructorLayer.prototype._ruleLeave = function () {};',
   no_ok: 'RD.InstructorLayer.prototype._ruleNotice = (function (f) { return function (c) { var n = f.call(this, c); return n && n.state === "fixed" ? null : n; }; })(RD.InstructorLayer.prototype._ruleNotice);',
   flag_deaf: 'RD.InstructorLayer.prototype.setRules = function () {}; RD.InstructorLayer.prototype.rulesOn = true;',
@@ -64,6 +65,8 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck(T + 'the message says what, why and the one thing to do', /too early/.test(v.msg || '') && /Press OFF under HEATER/.test(v.msg || ''), v);
     ck(T + 'one control is lit, and it is HEATER OFF', v.lit.length === 1 && v.lit[0] === OFF, v.lit);
     ck(T + 'the card says it is paused and Continue is dark', v.card && /paused/i.test(v.hold || '') && !v.cont, v);
+    var pz = await p.evaluate(function () { return (document.body.innerText.match(/step[^.]{0,12}(?:is )?paused/gi) || []); });
+    ck(T + 'the page says once that the step is paused, and that the plant keeps running', pz.length === 1 && /plant keeps running/.test(v.hold || ''), [pz, v.hold]);
     await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'checklist_check' }); }); await run(1);
     ck(T + 'a paused step cannot be checked off', (await look()).idx === 0);
     await p.evaluate(function () { window.__sv = JSON.parse(JSON.stringify(RD.__dev.service().saveState())); });
@@ -90,9 +93,10 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     var q = function (x) { return document.querySelector(x); }, vis = function (e) { return !!(e && e.offsetWidth); }, m = q('#instrCurrent .ins-msg'), s = RD.__dev.service(), k = s.instructor.checklist, c = q('.wt-continue'), a = q('.ckl-step.ckl-active');
     return { msg: vis(m) ? m.innerText : null, hold: !!q('.ins-hold'), step: k && k.idx + 1, speed: s.timeAcceleration, back: vis(q('[data-wd-back]')) ? q('[data-wd-back]').innerText : null, cont: !!(c && !c.disabled),
       lit: Array.from(document.querySelectorAll('.ckl-step-glow')).map(function (e) { var i = e.closest('[data-item]') || e.querySelector('[data-item]'); return i && i.getAttribute('data-item'); }), card: a && a.innerText }; }); };
-  var begin = async function (leg, step, off) {
+  var begin = async function (leg, step, off, noFlags) {
     if (ctx) await ctx.close();
     ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); pg = await ctx.newPage(); pg.on('pageerror', function (e) { errs2.push(String(e)); });
+    if (noFlags) await pg.route('**/site/flags.js*', function (r) { r.abort(); });
     await pg.goto(URL); await pg.waitForSelector('#mainMenuBtn');
     if (off) { await ev(function () { RD.Flags.setOverride('instructor_rules', false); }); await pg.reload(); await pg.waitForSelector('#mainMenuBtn'); }   // the switch in Settings, kept by the browser
     if (BREAK) await ev(function (x) { (0, eval)(x); }, BREAKS[BREAK]);
@@ -130,6 +134,20 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   ck('LOAD 50 typed in step 2: the message, the pause, one light on LOAD', v2.step === 2 && /LOAD is set below 75/.test(v2.msg || '') && v2.hold && v2.lit.join() === LOAD, v2);
   await type(LOAD, 75); await ride(3); v2 = await see();
   ck('LOAD 75 typed: back in order, the pause is over', /Back in order/.test(v2.msg || '') && !v2.hold, v2);
+
+  /* a message with three actions: a line each */
+  await begin('pwr_raise_power', 2);
+  await ev(function () { ['ir_high', 'pr_low_setpoint'].forEach(function (x) { RD.__dev.service().handleCommand({ action: 'set_trip_block', trip_id: x, blocked: false }); }); }); await ride(10); v2 = await see(); await pic('7b_blocks');
+  var ln = await ev(function () { return Array.from(document.querySelectorAll('#instrCurrent .ins-do p')).map(function (e) { return [Math.round(e.getBoundingClientRect().top), e.innerText.slice(0, 30)]; }); });
+  ck('both blocks released in Raise Power step 2: the message, one action on each of three lines', /no longer blocked/.test(v2.msg || '') && ln.length === 3 && ln[0][0] < ln[1][0] && ln[1][0] < ln[2][0], [v2.msg, ln]);
+
+  /* a SCRAM where the card's own notice says that the walkthrough cannot carry on */
+  await begin('pwr_heatup', 2);
+  await ev(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await ride(10); v2 = await see(); await pic('7c_scram');
+  var bn = function () { return ev(function () { return !!document.querySelector('.ckl-trip'); }); }, b1 = await bn();
+  ck('SCRAM pressed in heatup step 2: the message shows, the step is paused, and nothing says that the walkthrough is over', /SCRAM still reads SCRAMMED/.test(v2.msg || '') && v2.hold && !b1, [v2, b1]);
+  await pg.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await ride(3); v2 = await see();
+  ck('Leave it: the trip notice is back', !/still reads/.test(v2.msg || '') && await bn(), v2);
 
   await begin('pwr_heatup', 3);
   await pg.click('[data-item="imrppxt2aqd"]', { timeout: 5000 }); await ride(15); v2 = await see(); await pic('8_tanks');
@@ -188,6 +206,9 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     var offT = (await see()).card || ''; if (nt[1] === 6) await pic('11_note_off');
     ck('the note of ' + nt[0] + ' step ' + nt[1] + ': gone with the Instructor on, there with it off, the rest stays', on.indexOf(nt[2]) < 0 && offT.indexOf(nt[2]) >= 0 && on.indexOf(nt[3]) >= 0 && offT.indexOf(nt[3]) >= 0, [on.slice(-500), offT.slice(-500)]);
   }
+  /* site/flags.js did not load: the rules are off, so the card keeps its sentences */
+  await begin('pwr_raise_power', 1, false, true); await to(6, true); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
+  ck('site/flags.js missing: the rules are off and the sentences they replace are on the card', !rl[0] && !rl[1] && (nf.card || '').indexOf('If letdown stays shut, the warming') >= 0, [rl, (nf.card || '').slice(0, 200)]);
   ck('no page error on any of these pages', !errs2.length, errs2);
   await ctx.close();
   await b.close(); console.log('verify_instructor_ui: ' + pass + '/' + (pass + fail)); process.exit(fail || BREAK ? 1 : 0);

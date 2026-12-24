@@ -12,8 +12,9 @@
  *   row_met / row_unmet               optional, indices of the present step's lines that must be / must not be checked off
  *   row_met_at / row_unmet_at { step: [i...] }   the same, for one step of several
  *   after_trip                        it may speak while the reactor is scrammed. Every other rule is silent then, and forgets what it was saying.
+ *   owns_trip                         the trip itself is the mistake, and the message cures it: the walkthrough's trip notice stands back while it speaks
  *   when [pred...]                    ALL must hold for `hold_s` plant-seconds, then it speaks
- *   unless [pred...]                  when ALL hold, the rule is silent
+ *   unless [pred...]                  when ALL hold, the rule is silent, and forgets a message that stood
  *                                     `clear: []` means it never clears by itself (only a Rewind undoes it)
  *   clear [pred...], clear_hold_s     ALL must hold before the message goes away: set with a margin beyond `when`
  *   priority                          the highest speaks when two are true; a tie goes to the one that spoke first
@@ -26,6 +27,7 @@
  *                                     whose `seen` (if any) holds the step in which the condition was first seen.
  *                                     every_s: the sentence asks for repeats this far apart, and only while `again` holds; wait_s: it asks for a wait first.
  *                                     {step} in a sentence, and step: '{step}' in a command: the step in which the condition was first seen.
+ *                                     redo: true: a sentence for a switch or a lamp; when its `done` stops holding it comes back (a turbine that trips again). Not for a noisy gauge.
  *                                     `press` is what the sentence means in commands. The evaluator never sends it; the gate follows it.
  *   doubt { any [[pred...]...], hold_s, say, why, next }   when one of these lists holds for `hold_s` (120) while the message stands, the advice was followed and
  *                                     did not work: the first advice stops, this text takes its place, the step is no longer paused, and any other rule
@@ -80,6 +82,7 @@
     DUMP_AUTO: C('steam_dump_auto'), DUMP_SETPOINT: C('steam_dump_setpoint', PSI), HX_SPLIT: C('rhr_hx_fraction', 100), PZR_SETPOINT: C('pressure_setpoint', PSI),
     ROD_POSITION: rod('control'), SHUTDOWN_ROD: rod('shutdown'),
     SR_BLOCKED: B('sr_high'), IR_BLOCKED: B('ir_high'), PR_BLOCKED: B('pr_low_setpoint'),
+    BOTH_BLOCKED: function (s) { var a = B('ir_high')(s), b = B('pr_low_setpoint')(s); return a == null || b == null ? null : Math.min(a, b); },
     BORON_TARGET: function (s) { var c = (((s.automation || {}).channels) || []).filter(function (x) { return x && x.id === 'boron_conc'; })[0]; return c ? num(c.setpoint) : null; }
   };
   function read(s, r) { return READ[r] ? READ[r](s) : null; }
@@ -131,7 +134,7 @@
     rules.forEach(function (r) {
       var q = st.rules[r.id] || off(null), hist = Object.assign({ first: st.first, heard: st.heard[r.id], refused: ctx.refused }, st.hist[r.id]);
       if (q.quiet && (q.quiet.till_step != null ? ctx.step >= q.quiet.till_step : q.quiet.step != null ? q.quiet.step !== ctx.step : t >= q.quiet.until)) q.quiet = null;
-      if (!listens(r, ctx)) q = off(q.quiet);
+      if (!listens(r, ctx) || (q.on && r.unless && all(s, r.unless, null, t))) q = off(q.quiet);   // `unless` takes a standing message down too: LATCH was asked for while main feed had isolated again
       else if (!q.on) {
         var bad = all(s, r.when, hist, t) && !(r.unless && all(s, r.unless, null, t));
         if (bad && q.since == null) q.step0 = ctx.step;
@@ -158,6 +161,7 @@
     if (d) { m.say = d.say; m.why = d.why; m.next = d.next; m.next_index = null; m.press = []; m.every_s = null; m.hl = []; return { state: st, message: m }; }
     function skip(x) { return !within(ctx.step, x.steps) || !within(best.q.step0, x.seen) || (x.done.length > 0 && all(s, x.done, null, t)); }
     n = Math.min(best.q.n || 0, nx.length - 1);   // it moves forward only: an earlier sentence never comes back while the message stands
+    for (var b = 0; b < n; b++) if (nx[b].redo && !skip(nx[b])) n = b;   // ...except one marked `redo`: what it asked for was undone
     while (n < nx.length - 1 && skip(nx[n])) n++;
     best.q.n = n;
     m.say = best.r.say; m.why = best.r.why; m.next = fill(nx[n].say, best.q.step0); m.next_index = n; m.hl = (nx[n].hl || []).slice();

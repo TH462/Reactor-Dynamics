@@ -4482,12 +4482,15 @@
     return h;
   }
   /* THE INSTRUCTOR'S RULE MESSAGE (preview flag `instructor_rules`): what is wrong, why, the one next thing, then the buttons. */
+  function insDo(x) {   // one action per line
+    return '<div class="ins-do">' + x.split('\n').map(function (l) { return '<p>' + mesc(l) + '</p>'; }).join('') + '</div>';
+  }
   function insRuleHtml(wn, p, lead) {
     if (wn.state === 'fixed') return '<div class="ins-msg ins-ok">' + mesc(lead) + '</div>';
     var acts = (p.button ? '<button type="button" class="btn wd-back" data-wd-back="' + (+wn.step) + '">' + mesc(p.button) + '</button>' : '') +
       '<button type="button" class="btn ins-leave" data-ins-leave="' + mesc(wn.id) + '" title="Take this message away' + (wn.pause ? ' and go on with the step' : '') + '">Leave it</button>';
-    return '<div class="ins-msg" role="status"><p class="ins-lead">' + mesc(lead) + '</p><p>' + mesc(p.body) + '</p><p class="ins-do">' + mesc(p.action.replace(/^Do this: /, '')) + '</p>' +
-      (p.restart ? '<p>' + mesc(p.restart) + '</p>' : '') + (p.paused ? '<p class="ins-paused">' + mesc(p.paused) + '</p>' : '') + '<div class="ins-acts">' + acts + '</div></div>';
+    return '<div class="ins-msg" role="status"><p class="ins-lead">' + mesc(lead) + '</p><p>' + mesc(p.body) + '</p>' + insDo(p.action.replace(/^Do this: /, '')) +
+      (p.restart ? '<p>' + mesc(p.restart) + '</p>' : '') + '<div class="ins-acts">' + acts + '</div></div>';
   }
   /* "Back in order" stands for 20 plant-seconds in the layer, a third of a second at 60x: the page keeps it up for 8 real seconds. */
   var insOk = { html: '', at: 0, step: -1 };
@@ -4499,11 +4502,13 @@
   }
   /* the note sentences the rules replace are not drawn while the flag is on (RD.INSTRUCTOR_NOTES: how each one begins). No lookbehind: older iPhones cannot parse it. */
   function insNote(pr, i, text) {
-    var gone = text && flagOn('instructor_rules') && (RD.INSTRUCTOR_NOTES || {})[pr.id + '-' + (i + 1)];
+    var gone = text && insOn() && (RD.INSTRUCTOR_NOTES || {})[pr.id + '-' + (i + 1)];
     return !gone ? text : (text.match(/[^.!?]*(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g) || []).filter(function (x) {
       return !gone.some(function (g) { return x.indexOf(g) === 0; }); }).join('').trim();
   }
-  function insSync() { if (service) service.handleCommand({ action: 'set_instructor_rules', on: !!(RD.Flags && RD.Flags.on('instructor_rules')) }); }
+  /* one test for the rules and for the sentences they replace: with site/flags.js missing `flagOn` says yes, the rules stayed off, and the sentences were hidden all the same */
+  function insOn() { return !!(RD.Flags && RD.Flags.on('instructor_rules')); }
+  function insSync() { if (service) service.handleCommand({ action: 'set_instructor_rules', on: insOn() }); }
   function renderInstructorInner(s) {
     // Rewind is live whenever a checkpoint exists (beats / follow steps / sandbox).
     var noCp = !(service && service.checkpoints && service.checkpoints.length);
@@ -7116,7 +7121,7 @@
           (ck.complete ? '' :   /* the finished leg's last step keeps Rewind (go back a step) but has nothing to continue to (#825) */
             '<button class="btn ckl-ack wt-continue' + (ck.awaiting_ack ? ' ready' : '') + '" data-ckl-check="' + i + '"' +
               (ck.awaiting_ack ? '' : ' disabled') + '>Continue ▶</button>') +
-          (ck.watch_notice && ck.watch_notice.pause && !ck.complete ? '<span class="ckl-ack-note ins-hold">Step paused until you do what the Instructor says.</span>' : '') +
+          (ck.watch_notice && ck.watch_notice.pause && !ck.complete ? '<span class="ckl-ack-note ins-hold">Step paused until you do what the Instructor says. The plant keeps running.</span>' : '') +
           (ck.awaiting_ack ? '<span class="ckl-ack-note">Step done — press Continue.</span>' : '') +
           /* the "more above" cue (#818): drawn always, shown by CSS only while #cklLog has text
            * hidden behind this pinned row (`.ckl-more`, set by cklMoreCue) */

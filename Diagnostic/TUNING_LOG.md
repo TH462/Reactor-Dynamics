@@ -29,6 +29,20 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-develop-w (lane/instructor: review of the rules on the page)
+
+- **A gate that asks the evaluator by itself cannot see what the layer hides.** Every `after_trip` rule was silent on the page and green in the gate.
+  `run_instructor_rules_*` now drives the shipped layer (`set_instructor_rules`, `_watchNotice`), and every mistake case runs on seeds 42 and 123 (eight parts).
+- **The trip blocks release while the turbine's message is already gone.** Raise Power step 2, turbine tripped, LATCH, LOAD 10, blocks unmentioned: IR HIGH FLUX
+  tripped the reactor on both seeds. A rule of its own (`raise.blocks_released`, steps 1 to 10) replaces the last sentence of the turbine's message.
+- **A second trip under a standing message was a dead end** (Startup Part 2 step 17, seeds 123 and 7): main feed isolated again and tripped the turbine again
+  while the message already said LOAD; OUTPUT stayed at 0 for 19 plant-minutes. LATCH now comes back, and a rule's `unless` takes a standing message down.
+- **The watchdog is not simply muted "while a rule speaks".** With that, obeying `cooldown.spray_too_long` (spray off) brought the watchdog's "spray back on".
+  Only checks for a loss nothing cures (`kind: 'rewind'`) are heard in a rule's steps.
+- **What a low pressure costs the next heatup** (seed 42, pump started, RHR as found): from 361 psi (2.49 MPa) the least SUBCOOLING MARGIN on the way to
+  330 °F (166 °C) is 70 °F (39 °C), from 199 psi (1.37 MPa) 38 °F (21 °C), from 130 psi (0.90 MPa) 15 °F (8 °C). The pump starts at any pressure here;
+  the 335 psi (2.31 MPa) of WTSM 19 is a real-plant number the simulator does not enforce.
+
 ## Session log — 2026-12-23-develop-v (lane/instructor: the rules after the Raise Power split and #973)
 
 All on the full simulator, seed 42 unless said.
