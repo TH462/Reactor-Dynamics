@@ -3810,8 +3810,10 @@ select.num-input { width: auto; }
 /* a small screen: `ckl-phone` on the element round the step shows one line; `ckl-phone-open` (its press) shows the step */
 .ckl-phone .ckl-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; text-align: left; font: inherit; font-size: 14px; line-height: 1.25;
   color: var(--text); background: rgba(106, 169, 224, .13); border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; }
-.ckl-line span { flex: 1; min-width: 0; }
+.ckl-line span { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ckl-phone:not(.ckl-phone-open) .ckl-line-goal, .ckl-phone-open .ckl-line-act, .ckl-phone-open .ckl-short .ckl-txt { display: none; }
 .ckl-line > i { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; }
+.ckl-phone-open .ckl-line-goal { font-weight: 700; }
 .ckl-phone-open .ckl-line > i { border-top: 0; border-bottom: 7px solid currentColor; }
 .ckl-phone:not(.ckl-phone-open) .ckl-short .ckl-body > :not(.ckl-line):not(.ckl-ack-row) { display: none; }
 .ckl-phone:not(.ckl-phone-open) .ckl-short:not(.ckl-ready) .ckl-ack-row { display: none; }

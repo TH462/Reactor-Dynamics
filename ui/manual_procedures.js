@@ -4665,14 +4665,14 @@
                    tick: 'REACTOR POWER below 80 %',
                    wait_speed: 10,
                    label: 'REACTOR POWER below 80 %' },
-                 { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 5, tick: 'OUTPUT still near 75 MW',
+                 { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 5, keep: true, tick: 'OUTPUT still near 75 MW',
                    label: 'OUTPUT still near 75 MW' },
                  /* THE RATE USED (#959, OWNER RULING 2026-12-18: "Walkthroughs grade the rate you use"). LAST in the ordered list (after every
                   * pinned row, so no index moves), so it cannot tick on entry; it re-grades, so a RATE left above 5 MWe/min holds the step until it comes back down. */
                  { p: 'load_rate_mwe_min', op: '<', v: 5.01, latch: false,
                    hl: ['Load Rate'],
-                   tick: 'RATE 5 MW/min or less',
-                   note: 'Press Continue soon after the last check: the boron keeps cooling the water. If the load falls faster than 5 MW/min, the plant takes it for a lost load and makes the steam dump ready to open (Industry: C-7, the loss-of-load arming signal). The dump then opens and holds REACTOR POWER up while the coolant runs hot.',
+                   keep: true, tick: 'RATE 5 MW/min or less',
+                   note: 'Press Continue when the last check ticks: the boron keeps cooling the water. If the load falls faster than 5 MW/min, the plant takes it for a lost load and makes the steam dump ready to open (Industry: C-7, the loss-of-load arming signal). The dump then opens and holds REACTOR POWER up while the coolant runs hot.',
                    label: 'RATE 5 MW/min or less' }],
           /* WATCHDOG_SPEC §8: LOAD >= 73 (the 2b strand's own threshold; 2b's OUTPUT row is 75 +/- 2, so 74 would flag a step that completes). */
           watch: [{ id: 'lower.load_target', from: 0, until: 2, p: 'load_target_mwe', op: '>=', v: 73, grace_s: 30,
@@ -4770,7 +4770,7 @@
                    wait_speed: 10,
                    label: 'REACTOR POWER below 70 %' }],
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
-        { text: 'Lower the load to 30 MW, more slowly.',
+        { text: 'Lower the load to 30 MW at 2 MW/min.',
           do: [{ t: 'Type 2 in RATE and press Enter.', rows: [0, 4], until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },
                { t: 'Type 30 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
                { t: 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times (CONTROL column).', rows: [0, 1, 2] },
@@ -4823,7 +4823,7 @@
                  /* #959 (2026-12-18): RATE 2 for the last two drops, graded last (no pinned index moves); re-grades, so a RATE left faster holds the step */
                  { p: 'load_rate_mwe_min', op: '<', v: 2.01, latch: false,
                    hl: ['Load Rate'],
-                   tick: 'RATE 2 MW/min or less',
+                   keep: true, tick: 'RATE 2 MW/min or less',
                    label: 'RATE 2 MW/min or less' }],
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
         { text: 'Lower the load to 15 MW. Steady the temperature.',
@@ -4964,13 +4964,13 @@
                   * meets the row on arrival — since #959 that is the procedure route: at RATE 5 MWe/min the walk stays under C-7. */
                  { cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_c7', op: '<', v: 0.5,   /* the board's AUTO press */
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   tick: 'Steam dump card not ARMED',
+                   keep: true, tick: 'Steam dump card not ARMED',
                    note: 'If the load is cut faster than 5 MW/min, the steam dump becomes ready to open (ARMED) and stays that way until AUTO resets it. When AUTO turns green and the status reads TAVG, it is back to normal. If you leave it ARMED and the coolant gets hot later, the dump opens and REACTOR POWER rises. Industry: this resets C-7, the loss-of-load arming signal, at the steam dump mode selector.',
                    wait_speed: 10,
                    label: 'Steam dump status TAVG, not ARMED' },
                  { p: 'load_rate_mwe_min', op: '<', v: 2.01, latch: false,
                    hl: ['Load Rate'],
-                   tick: 'RATE 2 MW/min or less',
+                   keep: true, tick: 'RATE 2 MW/min or less',
                    note: 'RATE stays at 2 until you change it. At 2, OUTPUT changes 2.5 times slower than at the usual 5.',
                    label: 'RATE 2 MW/min or less' },
                 ],
@@ -6216,9 +6216,10 @@
    *                live while the first unmet row is one of its own, so two can be live at once)
    *                `until` { p, op, v }: the board already shows it done. Display only, it grades nothing
    *   alarm        optional: the alarms that are normal in this step
+   *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *   accs[].tick  the check-off row in a few words (a reading, never an action). A short step's rows carry no `ask`.
    *   more_if      [{ p, op, v, say }] a line by the More button while the board reads that; not drawn while the Instructor's rules are on
-   * Behind More: `aim`, the rows' `note`s, `note`, the suggested time warp and `why`. An action, a number or a limit the player must keep to
+   * Behind More: `aim`, the rows' `note`s, `note` and `why`. An action, a number or a limit the player must keep to
    * is never only there (test/run_ckl_short.js). Everything here is pure: the card (ui/app.js), the phone view and the tests call the same code. */
   function esc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   var S = RD.CklShort = {
@@ -6232,14 +6233,30 @@
     live: function (st, row) { return st.do.map(function (d, i) { return d.rows.indexOf(row) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; }); },
     /* ...less the ones already done (`do_met`, the layer's reading of each action's `until`): what the card marks and the one line names */
     now: function (st, row, doMet) {
-      var l = S.live(st, row), left = l.filter(function (i) { return !(doMet && doMet[i]); });
-      return left.length ? left : l;
+      var l = S.live(st, row), left = l.filter(function (i) { return !(doMet && doMet[i]); }), first = left.filter(function (i) { return st.do[i].until; });
+      return first.length ? [first[0]] : left.length ? left : l;   // an entry the board can show done comes before what is repeated after it
     },
     /* what the player reads to do for a row: the live actions, in order */
     ask: function (st, row) { return S.live(st, row).map(function (i) { return st.do[i].t; }).join(' '); },
     /* the words counted against the limit: goal, actions, alarm line */
-    face: function (st) { return [st.text].concat(st.do.map(function (d) { return d.t; }), st.alarm || []).join(' '); },
+    face: function (st) { return [st.text].concat(st.do.map(function (d) { return d.t; }), st.alarm || [], S.warp(st) || []).join(' '); },
+    warp: function (st) { return +st.wait_speed > 1 ? 'Time warp: ' + st.wait_speed + '×.' : ''; },
     words: function (t) { return t.split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length; },
+    /* THE TICKS TO DRAW, at most four: [{ row, met, wait }]. What is left comes first, then the latest rows met. A `keep` row is drawn only while
+     * the board (`now`, the layer's reading of every row) does not meet it. The row that holds Continue back is always among them. */
+    ticks: function (st, avs, now, max) {
+      var a = st.accs, by = {}, out = [], next = S.nextRow(st, avs), met = function (i) { return !!((avs && avs[i]) || {}).met; };
+      a.forEach(function (e, i) {
+        if (e.hidden) return;
+        var t = e.tick || e.label, wait = !!st.accs_ordered && next >= 0 && i > next && !met(i), g = by[t];
+        if (e.keep && (met(i) || (i !== next && ((now && now[i]) || a.some(function (o, j) { return j < i && !o.keep && o.p === e.p && !met(j); }))))) return;   // ...or while an open row above already asks for that reading
+        if (!g) out.push(by[t] = { row: i, met: met(i), wait: wait, holds: i === next });
+        else if (!met(i) && !wait) { g.row = i; g.met = g.wait = false; g.holds = g.holds || i === next; }   // two rows that read the same are one line
+      });
+      var rank = function (x) { return x.holds ? 0 : !x.met && a[x.row].keep ? 1 : !x.met ? 2 : 3; };
+      return out.map(function (x, k) { return { x: x, k: k }; }).sort(function (p, q) { return rank(p.x) - rank(q.x) || (p.x.met ? q.k - p.k : p.k - q.k); })
+        .slice(0, max || 4).sort(function (p, q) { return p.k - q.k; }).map(function (o) { return o.x; });
+    },
     /* ONE LINE FOR A SMALL SCREEN, any step, short or not: where the player is and the action to do now. `n` from 0; `ck` the snapshot's
      * instructor.checklist. A button: its press opens the full step (HANDOFF: put the class `ckl-phone` on the element round #cklRun). */
     line: function (pr, ck) {
@@ -6248,7 +6265,7 @@
       if (done) t = 'Step done. Press Continue.';
       else if (S.is(st)) t = ((st.do[S.now(st, row, ck.do_met)[0]] || {}).t) || st.text;
       else t = (row >= 0 && st.accs[row] && st.accs[row].ask) || st.text;
-      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1"><b>' + (n + 1) + '/' + pr.steps.length + '</b><span>' + esc(t) + '</span><i aria-hidden="true"></i></button>';
+      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1"><b>' + (n + 1) + '/' + pr.steps.length + '</b><span class="ckl-line-act">' + esc(t) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
     }
   };
 

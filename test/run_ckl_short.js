@@ -8,7 +8,7 @@ var RD = globalThis.RD, S = RD.CklShort, LIMIT = 70, pass = 0, fail = 0;
 /* steps over the limit, each with the reason it cannot be shorter */
 var OVER = { 'pwr_lower_power-5': 80 };   // four actions with nine numbers and limits the player must keep to
 /* orders behind More that the player does not need: the start of the sentence, and why */
-var KNOWN = ['Press Continue soon after',                       // Continue lights and says so itself
+var KNOWN = ['Press Continue when the last',                    // Continue lights and says so itself
   'If AVG COOLANT TEMPERATURE reads below 559 °F, leave',       // the face inserts only at 569 °F or more
   'If AVG COOLANT TEMPERATURE reads below 552 °F, leave'];      // the face inserts only at 562 °F or more
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
@@ -54,6 +54,19 @@ ck('there are short steps to read', L.length >= 5, L.map(function (x) { return x
  ['no order and no limit is only behind More', hidden, function (x) { x[1].s.accs[0].note += ' Tap INSERT 9 times if CONTROL ROD POSITION reads above 600.'; }],
  ['...an action moved off the face is noticed', hidden, function (x) { x[4].s.why += ' If the card reads ARMED, press AUTO.'; x[4].s.do.pop(); }]].forEach(function (c) {
   var bad = c[1](L); ck(c[0], !bad.length, bad.join(' | ')); var m = pool(); c[2](m); var red = c[1](m); ck('   red when broken', red.length > 0, red[0]); });
+/* CONTINUE IS NEVER DARK WITHOUT A ROW THAT SAYS WHY: every combination of rows met and rows the board reads right now (4 to the power of the rows) */
+function dark(L, ticks) { var b = [], n = 0; L.forEach(function (x) { var N = x.s.accs.length;
+  for (var m = 0; m < 1 << N; m++) for (var w = 0; w < 1 << N; w++) { n++;
+    var avs = x.s.accs.map(function (e, i) { return { met: !!(m >> i & 1) }; }), now = x.s.accs.map(function (e, i) { return !!(w >> i & 1); }), t = ticks(x.s, avs, now), k = S.nextRow(x.s, avs);
+    if (t.length > 4) b.push(x.k + ' draws ' + t.length); if (k < 0) { if (t.some(function (y) { return !y.met; })) b.push(x.k + ' all met, one drawn open'); continue; }
+    if (!t.some(function (y) { return !y.met && !y.wait && (x.s.accs[y.row].tick === x.s.accs[k].tick); })) b.push(x.k + ' met ' + m.toString(2) + ' now ' + w.toString(2) + ': row ' + k + ' holds Continue, not drawn');
+    x.s.accs.forEach(function (e, i) { if (e.keep && t.some(function (y) { return y.row === i; }) && (avs[i].met || (now[i] && i !== k))) b.push(x.k + ' draws the kept limit ' + i + ' while it is met'); });
+    if (b.length > 3) return; } }); dark.n = n; return b; }
+var t0 = S.ticks(L[1].s, [], []).map(function (y) { return L[1].s.accs[y.row].tick; }); ck('step 2 opens with four rows that name OUTPUT once', t0.length === 4 && t0.filter(function (t) { return /OUTPUT/.test(t); }).length === 1, t0.join(' | '));
+var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying why, and at most four rows are drawn', !dk.length, dk[0] || dark.n + ' combinations');
+[['a kept limit hidden whenever the board meets it', function (s, a, w) { return S.ticks(s, a, w).filter(function (y) { return !(s.accs[y.row].keep && w[y.row]); }); }],
+ ['the first four rows, whatever holds Continue', function (s, a, w) { return S.ticks(s, a, w, 99).slice(0, 4); }], ['no cap', function (s, a, w) { return S.ticks(s, a, w, 99); }]].forEach(function (q) {
+  var r = dark(pool(), q[1]); ck('   red when broken: ' + q[0], r.length > 0, r[0]); });
 /* the pure functions on a step that is not short: nothing changes */
 var old = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0];
 ck('an old step is not short, and its one line shows its own ask', !S.is(old.steps[1]) && S.line(old, { step_index: 1, accs: [] }).indexOf('ckl-line') > 0);
