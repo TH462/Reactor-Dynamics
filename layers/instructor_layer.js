@@ -3282,7 +3282,7 @@
     if (m) {
       var back = (m.press || []).filter(function (p) { return p.action === 'rewind_to_step'; })[0];
       var ru = rules.filter(function (r) { return r.id === m.id; })[0] || {};
-      R.msg = { id: m.id, after_trip: !!ru.after_trip, owns_trip: !!ru.owns_trip, since: m.since, idx: c.idx, pause: m.pause, doubt: m.doubt, say: m.say, why: m.why, next: m.next, hl: m.hl, back: back ? +back.step : null };
+      R.msg = { id: m.id, after_trip: !!ru.after_trip, owns_trip: !!ru.owns_trip && !m.doubt, since: m.since, idx: c.idx, pause: m.pause, doubt: m.doubt, say: m.say, why: m.why, next: m.next, hl: m.hl, back: back ? +back.step : null };
       R.fixed = null;
       /* the clock comes down once per message, as for a watchdog break: a speed the player picks afterwards stands */
       if (m.pause && R.dropped[m.id] !== m.since) { R.dropped[m.id] = m.since; this._watchDrop = { id: m.id, rule: true, detail: m.say[this.register] || m.say.learning }; }

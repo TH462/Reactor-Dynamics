@@ -39,6 +39,8 @@ var FAIL = function (id, mode, value) { return { action: 'set_instrument_failure
 function g(r, op, v) { return { r: r, op: op, v: v }; }
 var CASES = [
   { rule: 'heatup.scram_latched', leg: 'pwr_heatup', at: 2, slip: [{ action: 'scram' }], within_s: 60, good: [g('SHUTDOWN_ROD', '>', 614), g('SCRAMMED', '<', 1)] },
+  /* critic round 2: low pressure trips the reactor in step 14 and the signal stands, so the reset is refused */
+  { id: 'reset_refused', rule: 'heatup.scram_latched', leg: 'pwr_heatup', at: 14, slip: [{ action: 'set_heater', power_pct: 0 }, { action: 'set_spray', open: true, pct: 100 }], ignore: ['heatup.boiling', 'heatup.heater_not_auto'], scram_ok: true, within_s: 3600, gauge: 30, doubt: true, refused: 1, trip_notice: true, no_finish: 'the reactor stays tripped' },
   { rule: 'heatup.heaters_early', leg: 'pwr_heatup', at: 8, slip: [{ action: 'set_heater', auto: true }], within_s: 60, good: [g('PRESSURE', '<', 425)] },
   { id: 'heaters_13_by_hand', rule: 'heatup.heaters_early', leg: 'pwr_heatup', at: 1, slip: [{ action: 'set_heater', power_pct: 13 }], within_s: 60, good: [g('PRESSURE', '<', 425)] },   // the lowest whole number that opens the relief valve
   { id: 'heaters_12_by_hand', rule: null, leg: 'pwr_heatup', at: 1, slip: [{ action: 'set_heater', power_pct: 12 }], gauge: 15 },
@@ -366,6 +368,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       if (rep.back) { rep.stuck = 'it came back'; break; }   // failed already
       if (rep.cleared_min == null && t - followFrom > ((CASE.stand_min || 45) + 1) * 60 && !CASE.gauge && !process.env.IR_CONTROL) { rep.stuck = 'message still up after ' + ((CASE.stand_min || 45) + 1) + ' min of following it'; break; }
       if (t - followFrom > 8 * 3600) { rep.stuck = 'message still up after 8 plant-hours of following it'; break; }
+      if (CASE.trip_notice && o.m.id === CASE.rule && !!s.instructor.checklist.trip_notice !== !!o.m.doubt) rep.notice = o.m.doubt ? 'the trip notice, which offers Rewind, is hidden while the reset is refused' : 'the trip notice stands beside the message';
       if (o.m.doubt && doubtAt == null) doubtAt = t;
       if (doubtAt != null && wait2.length && t - doubtAt >= wait2[0].wait_s) { wait2.shift().slip.forEach(send); }
       if (process.env.IR_CONTROL || o.m.doubt || (CASE.act_after_s && t - followFrom < CASE.act_after_s)) { key = null; continue; }
@@ -509,6 +512,7 @@ function verdict(c, res, r) {
   if (r.stuck && r.spoke_s != null) no.push(r.stuck);
   if ((r.wd || []).length && !c.wd_ok) no.push('the watchdog spoke as well: ' + r.wd.join(' '));
   if (r.watch) no.push('on the way: ' + r.watch);
+  if (r.notice) no.push(r.notice);
   if (c.steer && !(Math.abs(r.true_end) < c.steer)) no.push('steered as told, the water really ended ' + r.true_end + ' degF from the program, limit ' + c.steer);
   if (c.gauge) { if (c.doubt && r.doubts.indexOf(c.rule) < 0) no.push('never said that the gauge does not answer'); }
   else {
