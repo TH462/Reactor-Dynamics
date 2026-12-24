@@ -5540,6 +5540,7 @@
    * held, and the runtime cannot tell the two apart. */
   function cklActionPending(a) {
     if (!(a && a.st && a.st.cmd && a.ck)) return false;
+    if (RD.CklShort.typing(a.st, a.ck)) return true;   // a wrong number is not the action (92 for 920 ppm ran the clock at 600×, 2026-12-24)
     var head = cklActiveAccsHead(a.st, a.ck);
     if (head >= 0 && a.st.accs[head].act_first) return a.ck.cmd_head !== head;
     return !a.st.wait_first && a.ck.cmd_seen === false;

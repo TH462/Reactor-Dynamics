@@ -6556,6 +6556,37 @@
    * authored against PWR2 and measured on it. */
   RD.MANUAL_PROCEDURES = { pwr2: PWR2, rbmk_pre: RBMK, rbmk_post: RBMK, bwr: BWR };
 
+  /* WHICH CHECKS MUST BE TRUE NOW (2026-12-24, play-test of rc36). A check on something the player sets, or on a level that has to stand, goes off again when it is no longer true, and
+   * Continue with it. A check on something that happened stays. Every one-sided reading of the nine walkthroughs is in this table, so that a new one is a decision:
+   *   true          what the player sets, or an exact reading: judged as it reads
+   *   a number      a gauge with noise: ticked at the row's own number, let go at this one, at least five sigma away
+   *   a sentence    it stays, and why
+   * Key: step, then the reading, with the sign of the comparison where a step has two. Bands ("~") hold by themselves; `moves` and presses without a reading stay. */
+  var START = 'a start condition; the step itself changes it', PEAK = 'the step goes on to undo it', EVENT = 'it happened; the later checks hold what matters';
+  RD.CKL_NOW = {
+    pwr_heatup: { 1: { tavg_c: START, pressure_mpa: START, rcp_running: START, control_bank_steps: START, shutdown_bank_steps: START, pump_flow_pct: 85 }, 2: { 'shutdown_bank_steps>': EVENT, 'shutdown_bank_steps>=': true },
+      3: { turbine_tripped: true, mwe_output: 1 }, 4: { afw_pump_running: true }, 5: { steam_dump_off_mode: true, steam_dump_valve_pct: 2 }, 6: { letdown_open_lit: true }, 7: { spray_auto: true },
+      8: { rhr_hx_fraction: true, heater_off_lit: PEAK, tavg_c: EVENT, heater_auto: true, pressure_mpa: 4.516, subcooling_c: 10 }, 9: { accumulator_valve_open: true, accumulator_volume_pct: true }, 10: { tavg_c: 281.6 },
+      11: { rhr_active: true, letdown_flow_actual: true }, 12: { steam_dump_auto: true }, 13: { eccs_auto_on: true, heater_auto: true, pressure_mpa: 15.1 }, 14: { adv_valve_pct: 2, power_pct: 2, accumulator_valve_open: true, accumulator_volume_pct: true } },
+    pwr_startup: { 1: { pump_flow_pct: 85, shutdown_bank_steps: true, eccs_auto_on: true }, 3: { afw_auto_on: true, steam_dump_auto: true }, 5: { sr_counts_cps: EVENT }, 6: { sr_counts_cps: EVENT }, 7: { sr_counts_cps: EVENT }, 8: { sr_counts_cps: EVENT },
+      9: { ir_amps: EVENT, sr_high_blocked: true }, 11: { ir_amps: PEAK }, 12: { 'startup_rate_dpm>=': PEAK, power_pct: 0.5, 'startup_rate_dpm<': EVENT }, 13: { sg_level_pct: EVENT, feed_coupled: true, afw_pump_running: PEAK, afw_auto_on: true },
+      14: { power_pct: 4 }, 15: { steam_dump_tavg_mode: true }, 16: { power_pct: EVENT, ir_high_blocked: true, pr_low_setpoint_blocked: true }, 17: { power_pct: 8 } },
+    pwr_raise_power: { 1: { feed_coupled: true, ir_high_blocked: true, pr_low_setpoint_blocked: true }, 2: { turbine_tripped: true, mwe_output: 6.5 }, 4: { load_rate_mwe_min: true, mwe_output: 13.5 }, 5: { load_target_mwe: true, mwe_output: 28.5, power_pct: 26 },
+      6: { mwe_output: 48.5, power_pct: 45 }, 7: { boron_ppm: EVENT, mwe_output: 73.5, power_pct: 68 }, 8: { mwe_output: 88.5 }, 9: { boron_ppm: EVENT, tavg_tref_dev_c: EVENT, 'mwe_output>=': 'the load goes on to 100 MW, whose own check holds', load_target_mwe: true, control_bank_steps: true }, 10: { power_pct: 94 } },
+    pwr_hold_power: { 1: { power_pct: 95, mwe_output: 98.5, boron_target_ppm: true }, 2: { boron_status_hold: true, tavg_c: 310.1 }, 3: { control_bank_steps: true, tavg_c: 305.7 }, 4: { boron_target_ppm: true, boron_status_hold: true, control_bank_steps: true, tavg_c: 305.7 },
+      5: { boron_target_ppm: true, boron_status_hold: true, control_bank_steps: true, mwe_output: 98.5, power_pct: 95 } },
+    pwr_lower_power: { 1: { boron_target_descent_err_ppm: true }, 2: { tavg_c: 303.4, power_pct: 82, load_rate_mwe_min: true }, 3: { tavg_c: 299, power_pct: 72 }, 4: { tavg_c: 295.1, power_pct: 47, load_rate_mwe_min: true }, 5: { tavg_c: 292.3, steam_dump_c7: true, load_rate_mwe_min: true } },
+    pwr_shutdown: { 1: { scrammed: true, control_bank_steps: true, shutdown_bank_steps: true, power_pct: 6, mwe_output: 5.5 }, 2: { load_target_mwe: true }, 3: { steam_dump_press_mode: true, power_pct: 2, steam_dump_valve_pct: 'the valve moves by itself; the pressure check holds' } },
+    pwr_cooldown: { 1: { boron_ppm: 877.5 }, 2: { pressure_mpa: 13.64 }, 3: { lo_press_blocked: true, si_trip_blocked: true, eccs_auto_off: true }, 4: { steam_dump_press_mode: true, tavg_c: 175.8 }, 5: { pressure_mpa: 12.25 }, 6: { heater_auto: true, pressure_mpa: 11.18 },
+      7: { accumulator_valve_open: true }, 8: { pressure_mpa: 2.88 }, 9: { rhr_valve_open: true }, 10: { pump_flow_pct: 60, afw_auto_off: true }, 11: { pressure_mpa: 'the spray has done its work; the pressure may rise a little when it goes off', spray_demand_pct: true, tavg_c: 93.6 },
+      12: { spray_demand_pct: true }, 13: { tavg_c: 93.6, rcp_running: true, accumulator_volume_pct: true, rhr_valve_open: true, rhr_hx_fraction: true }, 14: { scrammed: true, shutdown_bank_steps: true, steam_dump_off_mode: true } },
+    pwr_pressure_control: { 1: { heater_off_lit: true, spray_auto: true }, 2: { 'spray_flow_pct>': PEAK, pressure_mpa: PEAK, 'spray_flow_pct<': true, subcooling_c: EVENT }, 3: { heater_off_lit: true, pressure_mpa: EVENT, subcooling_c: EVENT }, 4: { heater_auto: true, spray_auto: true }, 5: { pressure_mpa: EVENT }, 6: { pressure_mpa: EVENT } },
+    pwr_sg_level: { 1: { feed_coupled: true }, 2: { fw_flow_normalized: 0.48, sg_level_pct: EVENT }, 3: { 'fw_flow_normalized>': PEAK, sg_level_pct: EVENT }, 4: { mwe_output: 57.5, sg_level_pct: EVENT }, 5: { feed_coupled: true, sg_level_pct: EVENT } },
+  };
+  /* the row's own word: its entry, or undefined when it needs none */
+  RD.CKL_NOW.of = function (id, i, e) { var t = (RD.CKL_NOW[id] || {})[i + 1] || {}, p = e.drop ? e.drop.p : e.p; if (!p || !(e.drop || /^[<>]=?$/.test(e.op))) return null; return t[p + e.op] !== undefined ? t[p + e.op] : t[p]; };
+  PWR2.forEach(function (p) { if (RD.CKL_NOW[p.id]) p.steps.forEach(function (s, i) { (s.accs || []).forEach(function (e) { var w = RD.CKL_NOW.of(p.id, i, e); if (w === true || typeof w === 'number') { e.now = true; if (w !== true) e.release = w; } }); }); });
+
   /* THE SHORT FORM OF A STEP (OWNER, 2026-12-24). A step is short when it carries `do`:
    *   text         the goal, one line
    *   do           [{ t, rows }] the numbered actions, one each; `rows`: the check-off rows it is for (rows may share actions, an action is
@@ -6593,6 +6624,9 @@
       return -1;
     },
     /* the numbers (from 0) of the actions the player is on for a row */
+    /* a number the marked row still waits for: not typed yet, or typed wrong. The automatic time warp waits for it (cklActionPending, ui/app.js) */
+    typing: function (st, ck) { var r = S.is(st) && ck ? S.nextRow(st, ck.accs) : -1;
+      return r >= 0 && st.do.some(function (d, i) { return d.rows.indexOf(r) >= 0 && /\btype (\d|BORON|\{)/i.test(d.t) && (d.when ? !!(d.fix && ck.when_on && ck.when_on[i]) : !!(d.until && ck.do_met && !ck.do_met[i])); }); },
     live: function (st, row) { return st.do.map(function (d, i) { return d.rows.indexOf(row) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; }); },
     isRule: function (d) { return !!((d.when && !d.fix) || d.pace); },
     /* ...less the ones already done (`do_met`, the layer's reading of each action's `until`): what the card marks and the one line names. A rule whose readings
