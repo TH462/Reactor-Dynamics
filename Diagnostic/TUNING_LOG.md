@@ -29,6 +29,20 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-23-break-a (lane/break: the primary break chokes, #946)
+
+- **HEM against Moody, 40 % and 70 % breaks, pumps stopped at 60 s, seed 42, peak cladding** (what ships: HEM at 1.0, 1053 °F (567 °C) and under 2200 °F (1204 °C)):
+  HEM x0.6 873 / 1071 °F, x0.8 980 / 1195; Moody x0.6 1012 / 1463, x0.75 1092 / 2272 (damaged 37 min), x1.0 1283 / 3319 (damaged 24 min). So the model matters at 70 % and not at 40.
+- **By size, HEM, pumps stopped at 60 s:** 5 % 669 °F, 10 % 655, 20 % 678, 30 % 957, 40 % 1053 (567 °C). The 40 % break melted fuel at 3362 °F (1850 °C) before.
+- **Thirteen red checks outside the scenario were fixtures timed on the old flow, none a defect of the break.** Containment crosses 30 psig (0.31 MPa absolute) at 307 s, not 72; the 40 cm² blowdown ends
+  on the same 11.3 kg, at 720 s and not 300; the 425 psig permissive comes at 577 s for 20 cm², 146 s for 60 (the RHR fixture's size now).
+- **The trap: a slower break leaves the regime a guard was built in, and the guard goes quiet.** The nine #928/#929 rides ended at 13 to 30 % of rated water, and with the ring solve taken out none froze. New ones, from 95 rides:
+  two freeze without it (450 and 781 s), the rest misplace up to 16 kg and 290 MJ a step. With hydrogen alone unsolved nothing freezes any more in 34 rides; it misplaces up to 7.8 kg, and that is what the check now grades.
+  `solve-refill` had to change its question: the fault now empties the vessel (0.7 % against 9.9) and lets it refill by the end.
+- Two mutations of run_pwr2_engine_b read ANCHOR MISS because #946 added a driver on the line they patch: a 73/73 score hid it. Read the mutation line, not the score.
+- **The guided list at 20 %** (seeds 42 / 7 / 123): rule 0:43 / 0:40 / 0:43, accumulators 33:16 / 33:22 / 33:22, 140 psig 67:37 / 67:43 / 67:37, cue 100:16 / 101:19 / 100:28. The cooldown moved from 10 to 5 min: at 10 the dumps
+  touched the 2 % the row grades anywhere from 10:46 to 12:46. Pumps left on: level never back in 3 h, but the water bottoms at 68 % against 54 %. The trip does not simply "help".
+
 ## Session log — 2026-12-23-develop-s (lane/raise4: raise power on the pressurizer that loses heat)
 
 - **Step 9's Pressurizer Pressure Low is the plant, not a fault of the rework.** The last 5 MWe cools the water 585 -> 580 °F (307 -> 304 °C) with pressure still recovering from step 6. MEASURED, same harness and seeds, tree 2f10c87b (before lane/phys) against this one, reading player after the startup:

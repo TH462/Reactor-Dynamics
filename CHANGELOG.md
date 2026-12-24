@@ -38,6 +38,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   where it melted fuel at 3362 °F (1850 °C) before; every size to 70 % stays under the 2200 °F
   (1204 °C) limit. Breaks of 85 % and 100 % still damage fuel. The tube rupture and the pump seal leak are
   unchanged. No save change.
+- **The guided small-break accident runs a 20 % break (0.62 in², 4.0 cm²), not 5 % (#946).** Same steps in the same order, now in
+  1 h 40 min and not 2 h 34 min: stop the reactor coolant pumps at 1 min, start the cooldown at 5 min, accumulators at 33 min, then
+  the low-pressure pumps hold the plant near 100 psi (0.69 MPa). The pump step says what it does. Old saves of the list load and run
+  on with their 5 % hole; the 600 psi row's tick is dropped.
 
 - **Three Mile Island re-timed on the plant whose pressurizer loses heat and drains** (#972, 2026-12-23). MEASURED seeds 42, 7 and 4660: the core uncovers at
   1 h 27 min (was 1 h 29), the fuel is damaged at 2 h 9 min (2 h 11), the block valve shuts at about 10 h (11) and the last STOP and RCP ON come at about 11 h (12).
