@@ -224,7 +224,7 @@ var SAYS = [
   [/Type (\d+) in RATE on the turbine card and press Enter/, function (m) { return { action: 'set_load_rate', mwe_per_min: +m[1] }; }],
   [/Press OPEN on the LETDOWN card/, { action: 'set_letdown', open: true }], [/When AUTO on the STEAM DUMP card turns yellow, press AUTO/, { action: 'set_steam_dump', mode: 'auto' }],
   [/Type 1020 in DUMP SETPOINT and press Enter/, { action: 'set_steam_dump_setpoint', mpa: 7.0327 }],
-  [/Type (\d+) into HX SPLIT and press Enter/, function (m) { return { action: 'set_rhr_hx', pct: +m[1] }; }],
+  [/Type (\d+) in HX SPLIT and press Enter/, function (m) { return { action: 'set_rhr_hx', pct: +m[1] }; }],
   [/(raise|lower) HX SPLIT by (\d+)/i, function (m) { return { action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: (/raise/i.test(m[1]) ? 1 : -1) * m[2] } }; }]
 ];
 var ORDER = /\b([Pp]ress|[Tt]ype|[Tt]ap|[Cc]lick|[Gg]o back|[Oo]pen the|[Cc]lose the|[Rr]aise HX|[Ll]ower HX|[Hh]old (?:INSERT|WITHDRAW))\b/;

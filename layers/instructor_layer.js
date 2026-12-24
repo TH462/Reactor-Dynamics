@@ -2157,7 +2157,7 @@
     if (!tb) return undefined;
     return tb[id] ? 1 : 0;
   }
-  var CTL_PARAMS = { feed_coupled: 1, load_cmd_mwe: 1,   /* what the player typed in LOAD, before RATE walks it (a short step's `until`) */ steam_dump_setpoint: 1,
+  var CTL_PARAMS = { feed_coupled: 1, load_cmd_mwe: 1,   /* what the player typed in LOAD, before RATE walks it (a short step's `until`) */ feed_asked_pct: 1,   /* the same for the SG FEED box */ steam_dump_setpoint: 1,
                      letdown_open: 1,
                      heater_auto: 1, spray_auto: 1, spray_demand_pct: 1,   /* what the player set, not what flows (#973) */
                      /* the operator's SELECTION, not the valve (#629) — a dump controller in

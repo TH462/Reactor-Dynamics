@@ -14,7 +14,7 @@ export const WALKTHROUGH_STEPS = {
   "Confirm water still leaves through letdown now that RHR has closed.",
   "Set the steam dump to hold the steam generator's pressure, SG PRESS.",
   "Raise PRIMARY PRESSURE to normal operating pressure.",
-  "Confirm Hot Standby: hot, at pressure, reactor shut down."
+  "Confirm the plant is in Hot Standby (Mode 3)."
  ],
  "pwr_startup": [
   "Verify the plant is in Hot Standby (Mode 3).",

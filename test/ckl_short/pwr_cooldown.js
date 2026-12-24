@@ -18,10 +18,10 @@ module.exports = function (h) {
     ['Blocking SI REACTOR TRIP keeps the injection signal off, and blocking PZR PRESS LO-LO keeps the reactor from tripping.', 'what the two presses do', ['PZR PRESS LO-LO row', 'SI REACTOR TRIP row']],
     ['STOP takes the injection pumps out of AUTO, as a second safeguard.', 'what the press does', 'Press STOP on the ECCS card']],
   4: [
-    ['At 120 psi steam boils at about 341 °F, where RHR can take over.', 'why 120', 'Type 120 into DUMP SETPOINT'],
+    ['At 120 psi steam boils at about 341 °F, where RHR can take over.', 'why 120', 'Type 120 in DUMP SETPOINT'],
     ['The controller holds about 60 °F per hour, under the 100 °F per hour limit.', 'the controller keeps the limit, not the player', '']],
   5: [
-    ['Below 1700 psi the heaters have no target to hold.', 'why the setpoint stops there', 'Type 1700 into SET PZR PRESSURE'],
+    ['Below 1700 psi the heaters have no target to hold.', 'why the setpoint stops there', 'Type 1700 in SET PZR PRESSURE'],
     ['The valve opens when pressure is 100 psi above the setpoint, and you just lowered the setpoint by 200 psi.', 'the alarm on the alarm line', 'pressure relief valve open']],
   6: [
     ['Lower pressure also shrinks SUBCOOLING MARGIN, how far the reactor water is below boiling.', 'what the player sees later', ''],
@@ -37,7 +37,7 @@ module.exports = function (h) {
     ['SUBCOOLING MARGIN stays above 100 °F in this step.', 'what the player sees', '']],
   9: [
     ['ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi.', 'step 8 ended below 413 psi, under this limit', 'Press ALIGN'],
-    ['It may read 100 %, so you turn it down before you connect RHR.', 'why 7 comes first', 'Type 7 into HX SPLIT']],
+    ['It may read 100 %, so you turn it down before you connect RHR.', 'why 7 comes first', 'Type 7 in HX SPLIT']],
   11: [
     ['If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.', 'the face asks for it earlier, at −90', 'Faster than −90 °F/hr: lower it by 3'],
     ['The limit is 100 °F in any one hour.', 'the goal line has the limit', 'under 100 °F/hr'],
@@ -56,6 +56,6 @@ module.exports = function (h) {
     { name: 'the wrong HX SPLIT in step 9', check: 'numbers', step: 9, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('Type 7 ', 'Type 9 '); } },
     { name: 'the 330 psi row moved', check: 'numbers', step: 11, run: function (x) { x.s.accs[1].v = 2.96; } },
     { name: 'the 199 °F row moved by a degree', check: 'numbers', step: 11, run: function (x) { x.s.accs[3].v += 0.6; } },
-    { name: 'the steering without its lower-it half', check: 'hidden', step: 11, run: function (x) { x.s.do[3].t = x.s.do[3].t.replace(/ Faster.*$/, ''); } }]
+    { name: 'the steering without its lower-it half', check: 'hidden', step: 11, run: function (x) { x.s.do[4].t = x.s.do[4].t.replace(/ Faster.*$/, ''); } }]
   };
 };
