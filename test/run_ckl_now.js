@@ -1,0 +1,60 @@
+/* run_ckl_now.js -- A TICK MEANS IT IS TRUE NOW, AND A WRONG NUMBER IS NOT THE ACTION (play-test of rc36, 2026-12-24). Fast: rows are graded on made-up readings, plus a few plant-minutes of the real plant.
+ *   1 every one-sided reading of the nine walkthroughs is in RD.CKL_NOW: true, a number to let go at (on the far side of the row's own), or the reason why it stays;
+ *   2 each of them goes off again, or stays, as the table says; noise between the two numbers changes nothing;  3 a tick in an older save stands while it is true and goes when it is not;
+ *   4 Shutdown Part 3 step 3 on the plant: BLOCK pressed again puts Continue out;  5 the automatic time warp waits for every number that is typed (all nine);
+ *   6 Plot point pressed three times at one rod position leaves the prediction;  7 HX SPLIT 100 % is not "11 to 14 %".   Each check is run again on a broken copy and must red. */
+var Q = require('./run_ckl_phone_line.js'), RD = globalThis.RD, S = RD.CklShort, IL = RD.InstructorLayer, N = RD.CKL_NOW, pass = 0, fail = 0;
+function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
+function P(id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0]; }
+var IDS = Object.keys(N).filter(function (k) { return k !== 'of'; });
+function each(f) { IDS.forEach(function (id) { P(id).steps.forEach(function (st, i) { (st.accs || []).forEach(function (e, k) { f(id, i, st, e, k); }); }); }); }
+function red(n, change, back, test) { change(); var b; try { b = test(); } finally { back(); } ck('   red when broken: ' + n, b.length > 0, b[0]); }
+
+function table() { var b = []; each(function (id, i, st, e, k) { var w = N.of(id, i, e); if (w === null) return; var at = id + ' ' + (i + 1) + ' row ' + k + ' ' + (e.p || e.drop.p);
+  if (w === undefined) b.push(at + ' is not in RD.CKL_NOW'); else if (typeof w === 'number' && !(/>/.test(e.op) ? w < e.v : w > e.v)) b.push(at + ' lets go at ' + w + ', on the wrong side of ' + e.v); }); return b; }
+ck('every one-sided reading of the nine walkthroughs says whether it must stay true', IDS.length === 9 && !table().length, table().join(' | '));
+var was = N.pwr_cooldown[1]; red('a reading that nobody decided about', function () { N.pwr_cooldown[1] = {}; }, function () { N.pwr_cooldown[1] = was; }, table);
+
+/* one row alone, on made-up readings */
+function rider(e, met0) { var L = Object.create(IL.prototype), h = { accsState: met0 ? [{ streak: 0, met: true, obs: null, graded_by: null, bag: null }] : null, idx: 0 }, val = null, t = 0;
+  L._grade = function (sn, p) { return { met: this._predMet ? this._predMet(val, p) : false, value: val, graded_by: 'x' }; }; L._predVoided = function () { return null; };
+  var row = Object.assign({}, e); ['cmd', 'overtaken', 'strand', 'mean_s', 'still_s', 'hold_s', 'reach_1m'].forEach(function (k) { delete row[k]; });
+  return function (v, n) { val = v; for (var i = 0; i < n; i++) L._gradeAccs(h, { accs: [row] }, { metadata: { sim_time: t += 0.05 } }); return h.accsState[0].met; }; }
+function undo() { var b = []; each(function (id, i, st, e, k) { if (!e.p || e.drop) return; var w = N.of(id, i, e); if (w === null || w === undefined) return; var at = id + ' ' + (i + 1) + ' row ' + k + ' ' + e.p, up = /</.test(e.op) ? -1 : 1, far = Math.max(1, Math.abs(e.v)) * 0.5;
+  var r = rider(e), good = e.v + up * far, bad = e.v - up * far; if (typeof w === 'number') bad = w - up * far;
+  if (!r(good, 6)) return b.push(at + ' never ticks');
+  if (typeof w === 'number' && !r((w + e.v) / 2, 12)) b.push(at + ' goes off between its own number and the one it lets go at');
+  var on = r(bad, 6); if (typeof w === 'string' ? !on : on) b.push(at + (on ? ' keeps its tick' : ' loses its tick')); }); return b; }
+var u = undo(); ck('a check on what the player sets, or on a level, goes off with it; the others stay', !u.length, u.slice(0, 4).join(' | '));
+var e3 = P('pwr_cooldown').steps[2].accs[0]; red('BLOCKED stays ticked when it is pressed off', function () { e3.now = false; }, function () { e3.now = true; }, undo);
+function old() { var b = [], r = rider(e3, true); if (!r(1, 1)) b.push('a tick from an older save goes out while it is true'); if (r(0, 6)) b.push('a tick from an older save stands though it is not true'); return b; }
+ck('a tick in an older save: stands while it is true, goes when it is not', !old().length, old().join(' | '));
+red('an older save keeps every tick', function () { e3.now = false; }, function () { e3.now = true; }, old);
+
+/* the plant: from the start, pressure lowered by hand, step 3 */
+function blocks() { var v = Q.boot('hot_zero_power'), s, b = [], run = function (n) { for (var i = 0; i < n; i++) s = v.tick() || s; }, C = function (c) { v.handleCommand(c); };
+  C({ action: 'start_checklist', procedure_id: 'pwr_cooldown' }); v.running = true; C({ action: 'set_speed', value: 10 }); C({ action: 'set_pressure_setpoint', mpa: 13.1 });
+  run(3); v.instructor.checklist.idx = 2; v.instructor.checklist.accsState = null; for (var i = 0; i < 400 && s.instruments.primary_pressure > 13.45; i++) run(1);
+  ['lo_press', 'si_trip'].forEach(function (t) { C({ action: 'set_trip_block', trip_id: t, blocked: true }); }); C({ action: 'set_hpi', active: false }); run(8); if (!s.instructor.checklist.awaiting_ack) b.push('Continue never lights');
+  C({ action: 'set_trip_block', trip_id: 'lo_press', blocked: false }); run(8); if (s.instructor.checklist.awaiting_ack) b.push('Continue stays lit with PZR PRESS LO-LO let go'); return b; }
+ck('Shutdown Part 3 step 3: a second press on BLOCK puts Continue out', !blocks().length, blocks().join(' | '));
+red('the tick stands', function () { e3.now = false; }, function () { e3.now = true; }, blocks);
+
+/* 5: in each step with a number to type, for each row that asks for it: the number not there, a rung above 1x to come */
+function warp() { var b = [], n = 0; IDS.forEach(function (id) { P(id).steps.forEach(function (st, i) { st.do.forEach(function (d, j) { if (!/\btype \d/i.test(d.t) || !(d.until || (d.fix && d.when))) return;
+  d.rows.forEach(function (r) { var ck2 = { accs: st.accs.map(function (e, k) { return { met: k < r }; }), do_met: st.do.map(function (q, k) { return k !== j; }), when_on: st.do.map(function (q, k) { return !!d.when && k === j; }) }; n++;
+    if (!S.typing(st, ck2)) b.push(id + ' ' + (i + 1) + ' runs fast with the wrong number: ' + d.t); if (d.until && !d.when) { ck2.do_met[j] = true; if (S.typing(st, ck2)) b.push(id + ' ' + (i + 1) + ' holds 1x with the right number: ' + d.t); } }); }); }); }); if (n < 60) b.push('only ' + n + ' cases'); return b; }
+ck('the time warp waits until the number on the board is the number asked for', !warp().length, warp().slice(0, 4).join(' | '));
+var ty = S.typing; red('any number starts it', function () { S.typing = function () { return false; }; }, function () { S.typing = ty; }, warp);
+/* every typed number has a reading to compare with, or its own row grades it exactly at 1x */
+var loose = []; IDS.forEach(function (id) { P(id).steps.forEach(function (st, i) { st.do.forEach(function (d) { if (/^Type \d/.test(d.t) && !d.until && !d.when && d.rows.some(function (r) { return (+st.accs[r].wait_speed || +st.wait_speed || 1) > 1; })) loose.push(id + ' ' + (i + 1) + ': ' + d.t); }); }); });
+ck('no number is typed in a fast step without a reading to compare it with', !loose.length, loose.join(' | '));
+var app = require('fs').readFileSync(require('path').join(__dirname, '../ui/app.js'), 'utf8'); ck('the clock asks (cklActionPending, ui/app.js)', /function cklActionPending\(a\) \{[^}]*RD\.CklShort\.typing\(a\.st, a\.ck\)\) return true/.test(app));
+
+function plot() { var C = RD.OneOverMCore, x = [0, 383, 436, 470, 484, 484, 484], y = [1, 0.6855, 0.3537, 0.1465, 0.0581, 0.0583, 0.0579], v = C.predictSteps(x.map(function (q, i) { return { x: q / 627, y: y[i] }; }), 627); return v > 484 && v < 510 ? [] : ['prediction ' + v]; }
+ck('Plot point pressed three times at one position: the prediction stays', !plot().length, plot().join());
+var hx = P('pwr_cooldown').steps[10].accs[0]; function split() { var b = []; if (rider(hx)(1, 8)) b.push('100 % ticks ' + hx.tick); if (!rider(hx)(0.11, 8)) b.push('11 % does not tick'); var r = rider(hx); r(0.11, 8); if (!r(0.23, 8)) b.push('23 % loses the tick'); if (r(1, 8)) b.push('100 % later keeps the tick'); return b; }
+ck('HX SPLIT: 11 ticks, 23 later is fine, 100 is not', !split().length, split().join(' | '));
+red('no upper limit', function () { hx.op = '>='; hx.v = 0.105; }, function () { hx.op = '~'; hx.v = 0.125; }, split);
+var L17 = P('pwr_startup').steps[16].accs; ck('Startup Part 2 step 17 asks for LOAD 10, and OUTPUT inside a band', L17.some(function (e) { return e.p === 'load_cmd_mwe' && e.op === '~' && e.v === 10; }) && L17.some(function (e) { return e.p === 'mwe_output' && e.op === '~'; }));
+console.log('\n  run_ckl_now: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
