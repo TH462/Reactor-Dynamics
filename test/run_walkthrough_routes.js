@@ -1464,7 +1464,7 @@ var MUTATIONS = [
   { id: 'cooldown11_flow_graded', leg: 'pwr_cooldown', route: 'pause_2min', expect: 'end_low',
     why: 'cooldown 11 and 12 graded on the spray FLOW: the row ticks with OFF never pressed, and the spray takes the plant far below 335 psi',
     mutate: function (P) { [P.steps[10], P.steps[11]].forEach(function (st) { var a = st.accs.filter(function (e) { return e.p === 'spray_demand_pct'; });
-      if (a.length !== 1) throw new Error('cooldown11_flow_graded: the row moved'); a[0].p = 'spray_flow_pct'; }); } },
+      if (a.length !== 1) throw new Error('cooldown11_flow_graded: the row moved'); a[0].p = 'spray_flow_pct'; a[0].now = false; }); } },   /* the old form in full: it also kept its tick */
   { id: 'cooldown10_watch_flow', leg: 'pwr_cooldown', route: 'pause_2min', expect: 'no_watch',
     why: "step 6's watch graded on the spray FLOW: it says the spray is off while the switch stands in MANUAL at 50 %",
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.watch || []).forEach(function (w) { if (w.id === 'cooldown.spray_until_rhr') { n++; w.p = 'spray_flow_pct'; } }); });

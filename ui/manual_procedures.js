@@ -5529,7 +5529,7 @@
          * 1× then 5×). Record: the step file's Notes, "Bring-down record — 2026-09-25". */
         { text: 'Add the boron a cold reactor needs before any cooling starts.',
           do: [{ t: 'Type 938 in the BORON box (marked 0-2500 ppm) and press Enter.', rows: [0, 1], until: { p: 'boron_target_ppm', op: '~', v: 938, tol: 0.5 } },
-               { t: 'Do not start cooling until BORON CHEM reads 880 ppm or more.', rows: [1] }],
+               { t: 'Wait for BORON CHEM to read 880 ppm or more before you start to cool.', rows: [1] }],
           alarm: 'An alarm for high condenser hotwell level is normal here.',
         why: 'Cold water strengthens the chain reaction. A reactor that is safely shut down while hot needs more boron to stay shut down when cold: 938 ppm at 122 °F. The boron goes in before the water cools.',
           aim: 'Cold water makes the chain reaction easier, so the boron goes in first.',
@@ -6106,7 +6106,7 @@
          * -85 at +42 min, never over 100, 199 degF at +120 min. Split and physics unchanged. */
         { text: 'Cool to Mode 5 with RHR, under 100 °F/hr.',
           do: [{ t: 'Type 11 in HX SPLIT and press Enter.', rows: [0, 1], until: { p: 'rhr_hx_fraction', op: '~', v: 0.11, tol: 0.005, latch: true } },
-               { t: 'HX SPLIT reads above 30 %. Type 11 in it and press Enter.', rows: [1, 2, 3], fix: true, when: [{ p: 'rhr_hx_fraction', op: '>', v: 0.305 }, { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }] },
+               { t: 'HX SPLIT reads above 30 %. Type 11 in it and press Enter.', rows: [0, 1, 2, 3], fix: true, when: [{ p: 'rhr_hx_fraction', op: '>', v: 0.305 }, { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }] },
                { t: 'OFF is lit under SPRAY. Type 50 in the SPRAY box, press Enter, then press MANUAL.', rows: [1], fix: true, until: { p: 'spray_demand_pct', op: '>', v: 1 } },
                { t: 'Leave the spray on until PRIMARY PRESSURE reads below 330 psi.', rows: [1] },
                { t: 'When PRIMARY PRESSURE reads 330 to 315 psi, press OFF under SPRAY.', rows: [2] },
@@ -6180,8 +6180,8 @@
            * check-off. Graded at the floor of the box's whole-% render of 8 (0.075); at entry it reads 7 (step 9). */
           accs_ordered: true,   // #807 review item 4: the spray press (11c) is not live before the margin (11b)
           /* #864: 8 -> 11 %, graded at the floor of "11" (0.105). */
-          /* an upper limit too (2026-12-24, HX SPLIT 110). MEASURED, mean rate over the first plant-minute here: 11 % 139 °F/hr, 14 % 169, 20 % 230, 30 % 331, 100 % 1033. Later the water is colder and 3 % more at a time is right, hence `latch` */
-          accs: [{ p: 'rhr_hx_fraction', op: '~', v: 0.11, tol: 0.005, latch: true,
+          /* an upper limit too (2026-12-24, HX SPLIT 110). MEASURED, mean rate over the first plant-minute here: 11 % 139 °F/hr, 14 % 169, 20 % 230, 30 % 331, 100 % 1033. Later the water is colder and 3 % more at a time is right, hence the wider let-go (50 %; MEASURED, most needed on the way down from full power: over 30 %) */
+          accs: [{ p: 'rhr_hx_fraction', op: '~', v: 0.11, tol: 0.005, release_tol: 0.39,
                    hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)'],
                    tick: 'HX SPLIT 11 %',
                    wait_speed: 1, label: 'HX SPLIT raised to 11 %' },
