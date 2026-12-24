@@ -45,7 +45,7 @@
  * for best estimate calculations" matches two-phase flow, 1.0 matches subcooled water). HEM at 1.0
  * is one model for both: MEASURED here equal to Moody at 1.0 in subcooled water and in steam, and
  * 1/1.47 = 0.68 of it for saturated water at 1000 psia, falling to 0.43 at 1 MPa. The rides that
- * compare the two are in Diagnostic/TUNING_LOG.md, 2026-12-23.
+ * compare the two are in Diagnostic/TUNING_LOG.md, 2026-12-23-develop-t.
  *
  * SUBCOOLED WATER chokes where it reaches its own saturation pressure, at sqrt(2 rho (P0 - P_sat)),
  * and the two-phase walk continues from that same point, so subcooled, saturated, two-phase and
@@ -54,10 +54,13 @@
  * above the throat pressure the walk stops at the receiver, and the flux falls to zero with dP.
  * DECLARED: no non-equilibrium flashing delay, which passes more through a short nozzle.
  *
- * TWO BREAKS KEEP THE ORIFICE LAW sqrt(2 rho dP) UNCHANGED (`ORIFICE_NODES`): the ruptured steam
- * generator tube, whose flow a long tube's friction sets and no source here sizes, and the reactor
- * coolant pump seal leak, whose area was fitted to its flow through that law. DECLARED: it
- * overstates both where they would choke.
+ * ONE BREAK KEEPS THE ORIFICE LAW sqrt(2 rho dP) UNCHANGED (`ORIFICE_NODES`): the ruptured steam
+ * generator tube, whose flow a long tube's friction sets and no source here sizes. DECLARED: it
+ * overstates the tube where it would choke: MEASURED full stack, full rupture, seed 42, against the critical
+ * flow at the same conditions, 1.20 times at most (37 s in), over 1.1 for 34 s in all, about 1.02 after the
+ * first five minutes; 2.7 % more mass over the hour.
+ * The reactor coolant pump seal leak chokes like the pipe; its area is fitted to its flow at full
+ * power through this law (pwr2_shell SEAL_FULL_M2).
  *
  * WHAT THE HOLE DRAWS (#946). The cold leg is one mixed node. With the loop flowing the hole takes
  * the mixture. With it stalled the water lies in the bottom of the pipe, so the hole takes water while
@@ -94,8 +97,8 @@
     src: '10 CFR 50 App. K I.C.1.b; back-pressure from Ginna UFSAR ch6 (ML20339A065) §6.2.2.1.2.2'
   };
 
-  /* The nodes whose breaks keep the unchoked orifice law -- see the header. */
-  var ORIFICE_NODES = { sg_primary: true, rcp: true };
+  /* The node whose break keeps the unchoked orifice law -- see the header. */
+  var ORIFICE_NODES = { sg_primary: true };
   /* [declared] the hole's height as a share of the pipe, and the level band over which it goes
    * from all water to all steam (the hole's own height against the pipe's, and the waves). */
   var PORT = { kind: '[declared]', node: 'cold_leg', height: 0.5, band: 0.2 };

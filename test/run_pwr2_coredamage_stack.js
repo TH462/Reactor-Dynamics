@@ -220,7 +220,9 @@ function s1(x) { return x === null || x === undefined ? 'never' : x.toFixed(1) +
  * broadcast interval to the transient cadence during a casualty, so a ticks-times-0.1 clock
  * drifts against the plant — #802's own harness used one and its filed milestones read ~7 %
  * early against the engine's own clock. */
-function ride(failures) {
+function ride(failures, o) {
+  o = o || {};
+  var horizon = o.horizon || HORIZON, rcpAt = o.rcp_off_at, uncovered = 0;
   var obs = { duty: 0, wet: 1, decay: 0, cladNow: 0, cladPeak: -Infinity, zirc: 0, damaged: false };
   var realSG = SG.stepSG, realRX = RX.stepReactor, realDG = DG.stepDamage;
   SG.stepSG = function () {
@@ -256,11 +258,12 @@ function ride(failures) {
    * 0.02 s steps and lands on 9.999999999999998 as readily as on 10. */
   while (svc.simTime < INJECT_AT - 1e-9) svc.tick();
   failures.forEach(function (f) {
-    svc.handleCommand({ action: 'inject_failure', failure_id: f, severity: 1 });
+    svc.handleCommand({ action: 'inject_failure', failure_id: f, severity: o.severity || 1 });
   });
   var t_inj = svc.simTime;
 
-  while (svc.simTime < HORIZON) {
+  while (svc.simTime < horizon) {
+    if (rcpAt && svc.simTime >= rcpAt) { rcpAt = null; svc.handleCommand({ action: 'set_rcp', running: false }); }
     svc.tick();
     var t = svc.simTime;
     var ratio = obs.decay > 0 ? obs.duty / obs.decay : Infinity;
@@ -279,7 +282,8 @@ function ride(failures) {
     /* the post-transient window: the reactor trip's own dip is not a heat-sink failure, and
      * leg B's "the sink holds" claim must not be able to pass on it or fail on it. */
     if (t >= 1200 && ratio < minRatioLate) minRatioLate = ratio;
-    if (t > HORIZON / 2 && obs.cladNow > cladLatePeak) cladLatePeak = obs.cladNow;
+    if (svc.engine._ts && svc.engine._ts.core_uncovered_frac > uncovered) uncovered = svc.engine._ts.core_uncovered_frac;
+    if (t > horizon / 2 && obs.cladNow > cladLatePeak) cladLatePeak = obs.cladNow;
     ratioEnd = ratio; wetEnd = obs.wet; cladEnd = obs.cladNow;
     mfEnd = svc.engine.eng.sg.mass / SG.SG.mass_nominal;
     held = svc.engine.eng.sys.beyond_model === true;
@@ -288,7 +292,7 @@ function ride(failures) {
   return { M: M, t_inj: t_inj, lastRatioAbove1: lastRatioAbove1, minRatioLate: minRatioLate,
            minWet: minWet, maxZirc: maxZirc, maxZircAt: maxZircAt, cladPeak: obs.cladPeak,
            cladLatePeak: cladLatePeak, ratioEnd: ratioEnd, wetEnd: wetEnd, mfEnd: mfEnd,
-           cladEnd: cladEnd, damaged: obs.damaged, held: held, invEnd: invNow };
+           cladEnd: cladEnd, uncovered: uncovered, damaged: obs.damaged, held: held, invEnd: invNow };
 }
 
 /* ================= LEG A — the unmitigated break ======================================== */
@@ -368,6 +372,27 @@ ck('CONTRAST 4 — ONE FAILURE IS THE WHOLE DIFFERENCE. Same initial condition, 
    'what turns a plant that rides the break out into one that reaches core damage',
    A.damaged === true && B.damaged === false && A.M.empty !== undefined && B.M.empty !== undefined,
    'leg A latched at ' + s1(A.M.latch) + '; leg B did not in ' + (HORIZON / 60).toFixed(0) + ' minutes');
+
+/* ================= LEG C — the engine's own wiring of the choked break (#946) =============
+ * 70 % of the catalog's cold leg break, every injection train working, the coolant pump stopped at
+ * 60 s: the ride on which HOW THE HOLE DRAWS and HOW THE LEG DRAINS decide the core. The library
+ * gates check each law; only this ride checks that pwr2_engine hands the break the settled pipe
+ * (`separation`) and that the stalled leg's water reaches the vessel (`DRAIN`). The 20 % list
+ * cannot: there the wire is live and changes nothing.
+ * INJECTIONS, each a real edit of the shipped file, MEASURED 2026-12-23 on this ride:
+ *   `separation: 0` at the stepBreak call in pwr2_engine.js -> LEG C 2 red: 3362 degF, latch at 1,215 s
+ *   `DRAIN.v_coef = 0` in pwr2_sources.js                  -> LEG C 2 red: 3362 degF, latch at 1,877 s
+ * against 1822.7 degF and no latch as shipped.
+ * NOT A BOUND ON REAL PLANTS, and its conditions are declared in DESIGN_COMPANION 8.63. */
+head('LEG C  large_loca at 70 %, coolant pump stopped at 60 s, injection working, 3000 s [#946]');
+var C = ride(['large_loca'], { severity: 0.7, rcp_off_at: 60, horizon: 3000 });
+ck('LEG C 1 — THE CORE IS REALLY TESTED: the rods uncover ' +
+   'and the cladding heats past 1000 degF — so the next line is not a quiet plant',
+   C.uncovered > 0.1 && C.cladPeak > (1000 - 32) * 5 / 9,
+   'deepest uncovery ' + (100 * C.uncovered).toFixed(0) + ' % of the rods, peak ' + F(C.cladPeak) + ' degF');
+ck('LEG C 2 — INJECTION SAVES IT: `fuel_damaged` never latches, and the ride ends cooler than its peak',
+   C.damaged === false && C.M.latch === undefined && C.cladEnd < C.cladPeak - 100,
+   'peak ' + F(C.cladPeak) + ' degF against ' + DG.LIM.pct_limit_f + ', ending at ' + F(C.cladEnd) + ' degF; latch ' + s1(C.M.latch));
 
 /* ================= verdict ============================================================== */
 console.log('\n' + '='.repeat(70));

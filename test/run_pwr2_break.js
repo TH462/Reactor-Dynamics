@@ -150,10 +150,15 @@ function runSuite(B, rec, quiet) {
         return B.stepBreak(tb, sys0, 0.02, { backpressure_mpa: 20 }).mdot_kgs === 0 &&
                B.stepBreak(tb, sys0, 0.02, { backpressure_mpa: 7 }).mdot_kgs < 0.8 * B.stepBreak(tb, sys0, 0.02, {}).mdot_kgs;
       })(), '');
-  ckT('the ruptured tube and the pump seal keep the orifice law exactly', ['sg_primary', 'rcp'].every(function (id) {
-        var o = B.stepBreak(B.createBreak({ area_m2: 0.001, node: id, open: true }), sys0, 0.02, { separation: 1 });
+  ckT('the ruptured tube keeps the orifice law exactly', (function () {
+        var o = B.stepBreak(B.createBreak({ area_m2: 0.001, node: 'sg_primary', open: true }), sys0, 0.02, { separation: 1 });
         return o.flux_kg_m2s === Math.sqrt(2 * o.rho_mix * o.dP_mpa * 1e6) && o.source.h === sys0.nodes[0].h;
-      }), '');
+      })(), '');
+  ckT('the pump seal leak chokes like the pipe, on what its own node holds', (function () {
+        var o = B.stepBreak(B.createBreak({ area_m2: 0.001, node: 'rcp', open: true }), sys0, 0.02, { separation: 1 });
+        return Math.abs(o.flux_kg_m2s / B.chokedFlux(sys0.nodes[0].h, sys0.P, B.BREAK.backpressure_mpa, false) - 1) < 1e-9 &&
+               o.flux_kg_m2s < 0.95 * Math.sqrt(2 * o.rho_mix * o.dP_mpa * 1e6) && o.source.h === sys0.nodes[0].h;
+      })(), '');
 
   /* ---- WHAT THE HOLE DRAWS (#946) ---------------------------------------------------------- */
   head('WHAT THE HOLE DRAWS  [the mixture while it flows, the level once it has settled]');
@@ -251,7 +256,8 @@ var MUTATIONS = [
   ['the slip ratio is the square root (Fauske) and not the cube root', 'S = Math.cbrt(vg / vf)', 'S = Math.sqrt(vg / vf)'],
   ['a subcooled inlet skips its liquid leg', '    if (h0 < s.hf) {', '    if (false) {'],
   ['the receiver is ignored in the walk', 'var end = Math.max(Pb, CHOKE_SPAN * P)', 'var end = Math.max(0, CHOKE_SPAN * P)'],
-  ['the tube and the seal choke too', 'var ORIFICE_NODES = { sg_primary: true, rcp: true };', 'var ORIFICE_NODES = {};'],
+  ['the tube chokes too', 'var ORIFICE_NODES = { sg_primary: true };', 'var ORIFICE_NODES = {};'],
+  ['the pump seal leak goes back to the orifice law', 'var ORIFICE_NODES = { sg_primary: true };', 'var ORIFICE_NODES = { sg_primary: true, rcp: true };'],
   ['the hole takes the average mixture from a settled leg (#946)',
    'hOut = portEnthalpy(node, sys.P, drivers.separation);', 'hOut = node.h;'],
   ['the level is ignored: a settled leg always gives water', 'w = w < 0 ? 0 : (w > 1 ? 1 : w);', 'w = 0;'],

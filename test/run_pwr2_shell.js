@@ -1801,9 +1801,18 @@ function runSuite(SH, rec, quiet, only) {
     eW.applyCommand({ action: 'inject_failure', failure_id: 'rcp_seal_leak', severity: 1.0 });
     ck('the seal-leak slider is HONORED — linear in area, sev 1.0 at the edge of charging ' +
        '(measured 0.45 / 1.21 / 1.81 kg/s at sev 0.25 / 0.67 / 1.0 vs 1.85 max charging)',
-       Math.abs(a25 - 0.25 * 1.2e-5) < 1e-12 &&
-       Math.abs(eW.eng.brk.area_m2 - 1.2e-5) < 1e-12,
+       Math.abs(a25 - 0.25 * 1.6338e-5) < 1e-12 &&
+       Math.abs(eW.eng.brk.area_m2 - 1.6338e-5) < 1e-12,
        'wave 3 rendered the slider and discarded it');
+    /* #946: the leak chokes now, on an area refitted to the same flow at power. A save from before
+     * carries the old area; it must come back as the same leak, and a new save must not grow. */
+    eW.step(DT);
+    var qNew = eW.eng.brk.discharged_kg / DT, svN = JSON.parse(JSON.stringify(eW.saveState())), svOld = JSON.parse(JSON.stringify(svN));
+    svOld.state.brk.area_m2 = 1.2e-5; delete svOld.state.brk.choked;
+    var eN = new SH.PWR2Engine({}), eOs = new SH.PWR2Engine({}); eN.loadState(svN); eOs.loadState(svOld);
+    ck('a full seal leak still passes 1.82 kg/s at power, and a save from before it choked loads as the same leak (#946)',
+       Math.abs(qNew - 1.817) < 0.01 && Math.abs(eOs.eng.brk.area_m2 - 1.6338e-5) < 1e-12 && Math.abs(eN.eng.brk.area_m2 - 1.6338e-5) < 1e-12,
+       qNew.toFixed(3) + ' kg/s; old save ' + eOs.eng.brk.area_m2.toExponential(4) + ', new save ' + eN.eng.brk.area_m2.toExponential(4) + ' m2');
   })();
   }
 
@@ -4030,8 +4039,12 @@ var MUTATIONS = [
    "        e.ec.avail = Math.max(0, 1 - (c.severity !== undefined ? c.severity : 0.5));",
    { grp: 'D' }],
   ['the seal-leak slider is discarded again (#507 wave 6 latent fix 2 reverted)',
-   "        EN.command(e, 'break_open', { area_m2: Math.max(1e-6, sevS * 1.2e-5), node: 'rcp' });",
+   "        EN.command(e, 'break_open', { area_m2: Math.max(1e-6 * SEAL_REFIT, sevS * SEAL_FULL_M2), node: 'rcp' });",
    "        EN.command(e, 'break_open', { area_m2: 8e-6, node: 'rcp' });", { grp: 'G' }],
+  ['the seal leak chokes on its old area, a quarter less leak at power (#946)',
+   'SEAL_FULL_M2 = 1.2e-5 * SEAL_REFIT;', 'SEAL_FULL_M2 = 1.2e-5;', { grp: 'G' }],
+  ['an old save brings the seal leak back at the old area (#946)',
+   'e.brk.area_m2 *= SEAL_REFIT; e.brk.choked = true;', '', { grp: 'G' }],
   ['the block mapping is severed (the board button reaches a wire that goes nowhere) -- #507 wave 7',
    "        EN.command(e, 'low_flux_block', c.blocked !== false);",
    '', { grp: 'H' }],
