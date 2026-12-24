@@ -27,7 +27,7 @@ function rows(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(functio
 function numbers(L) { var b = []; L.forEach(function (x) {
   var f = S.face(x.s), all = S.face(x.s, true) + ' ' + x.s.accs.map(function (e) { return e.tick; }).join(' '), has = function (t, why) { if (all.indexOf(t) < 0) b.push(x.k + ' does not say "' + t + '" (' + why + ')'); };
   x.s.accs.forEach(function (e, k) {
-    if (e.op === 'stopped') return has('LOAD left alone for ' + e.v / 60 + ' plant-minutes', 'row ' + k);
+    if (e.op === 'stopped' && e.p !== 'load_target_mwe') return; if (e.op === 'stopped') return has('LOAD left alone for ' + e.v / 60 + ' plant-minutes', 'row ' + k);
     var n = NAME[e.p] || ex(x.p.id).name[e.p]; if (!n || e.op === 'moves') return;
     if (e.op === '<') { var v = e.p === 'tavg_c' ? under(e.v) : n[1](e.v); if (!new RegExp(n[0] + ' (below )?' + v + '\\b').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + v + ', the tick says: ' + e.tick);
       var m = /the temperature is below (\d+)/.exec(f); if (e.p === 'tavg_c' && m && +m[1] !== v) b.push(x.k + ' the face says below ' + m[1] + ', graded ' + v); }
@@ -39,7 +39,7 @@ function numbers(L) { var b = []; L.forEach(function (x) {
   /* INSERT starts no higher than one degree-band under the row's own limit: a player who follows the action reaches the row */
   var ins = /reads (\d+) °F or more, tap INSERT/.exec(f), lim = x.s.accs.filter(function (e) { return e.p === 'tavg_c' && e.op === '<'; })[0];
   if (lim && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
-  x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); if (m && (!d.until || Math.floor(d.until.v) !== +m[1])) b.push(x.k + ' until: ' + d.t); }); }); return b; }
+  x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); if (m && (!d.until || Math.floor(d.until.v) !== +m[1])) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
 var ORDER = /(^|[,:] )(then )?(type|tap|press|set|leave|open|close|insert|withdraw|check|wait|keep|raise|lower|do not)\b/i, WHAT = /\d|\b[A-Z]{2,}\b/,
   BOUND = /\b(trips?|never|avoid|must|stop|turn|reduce|hold|do not|faster than|more than|less than|no more|at most|at least|under|above|below|over|exceed|limit)\b/i;
 function hidden(L) { var b = []; L.forEach(function (x) { var f = S.face(x.s, true), known = ex(x.p.id).known[x.i + 1] || [], used = {};
@@ -63,7 +63,7 @@ function kept(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(functio
   x.s.do.forEach(function (d, i) { if (!d.fix || d.rows.indexOf(k) < 0) return; var dm2 = x.s.do.map(function (q, j) { return j !== i; }), l2 = S.lineAct(x.s, k, { do_met: dm2, accs: [] }); if (l2 !== d.t) b.push(x.k + ' the one line says "' + l2 + '", not the action "' + d.t + '"'); }); }); }); return b; }
 /* 7: `faceSpec` and the typical route's own numbers, read out of the route runner (it forks when loaded) */
 var SRC = require('fs').readFileSync(path.join(__dirname, 'run_walkthrough_routes.js'), 'utf8');
-var faceSpec = new Function('globalThis', SRC.slice(SRC.indexOf('function faceSpec('), SRC.indexOf('function namedAlarms(')) + '; return { spec: faceSpec, FACE: FACE, kinds: alarmKinds, hedged: alarmHedged };')(globalThis);
+var faceSpec = new Function('globalThis', SRC.slice(SRC.indexOf('\nvar FACE = {'), SRC.indexOf('\n/* (above the child')) + SRC.slice(SRC.indexOf('function faceSpec('), SRC.indexOf('function namedAlarms(')) + '; return { spec: faceSpec, FACE: FACE, kinds: alarmKinds, hedged: alarmHedged };')(globalThis);
 /* the route tables themselves; names defined elsewhere in that file are stand-ins (functions and lists this file never calls) */
 var ROUTES = (function () { var a = SRC.indexOf('\nvar ROUTES = {'), stub = new Proxy(function () {}, { apply: function () { return stub; }, get: function (t, k) { return k === Symbol.iterator ? function () { return [][Symbol.iterator](); } : typeof k === 'symbol' ? undefined : stub; } }), env = new Proxy({}, { has: function (t, k) { return typeof k === 'string' && k !== 'ROUTES' && !(k in globalThis); }, get: function (t, k) { return typeof k === 'symbol' ? undefined : stub; } });
   return new Function('env', 'with (env) { ' + SRC.slice(a, SRC.indexOf('\n};', a) + 3) + ' return ROUTES; }')(env); })();
@@ -92,6 +92,7 @@ function act(x, words) { var d = x.s.do.filter(function (q) { return q.t.indexOf
 ck('there are short steps to read', L.length >= 5, L.map(function (x) { return x.k + ': ' + S.words(S.face(x.s)); }).join(', '));
 var SHOULD = ['If you insert more than 40 steps in a row, low pressure trips the reactor.', 'You must hold SG PRESS under 1035 psi.', 'Never tap INSERT more than 5 times in one minute.', 'Then turn RATE down to 1.',
   'Avoid AVG COOLANT TEMPERATURE below 540 °F.', 'To finish, reduce RATE to 1 MW/min.', 'Stop INSERT when PRIMARY PRESSURE reads 1900 psi.', 'If AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times and hold LOAD at 75.'];
+var SEEN = [];
 [['the face of every short step is within ' + LIMIT + ' words (or its listed allowance)', words, function (x) { LP(x, 2).s.do[1].t += ' and then read the whole of this extra sentence as well, please'; }],
  ['every row has a short tick, an action, and no hidden ask', rows, function (x) { LP(x, 3).s.accs[1].ask = 'Leave LOAD alone.'; }],
  ['...a row no action covers is noticed', rows, function (x) { LP(x, 2).s.do[0].rows.pop(); }],
@@ -112,7 +113,9 @@ var SHOULD = ['If you insert more than 40 steps in a row, low pressure trips the
  ['the alarm line promises or allows, and names an alarm of the board', alarmLine, function (x) { LP(x, 2).s.alarm = 'Expect an alarm for high tea.'; }],
  ['...the kind behind More loses its reason when the face drops it', hidden, function (x) { LP(x, 2).s.alarm = LP(x, 2).s.alarm.replace(' or high coolant temperature', ''); }],
  ['...the WITHDRAW taps too', taps, function (x) { LP(x, 5).s.do[3].t = LP(x, 5).s.do[3].t.replace('5 times', '15 times'); }]].forEach(function (c) {
-  var bad = c[1](L); ck(c[0], !bad.length, bad.join(' | ')); var m = pool(), red = []; try { c[2](m); red = c[1](m); } catch (e) { red = []; console.log('        the injection stopped: ' + e.message); } ck('   red when broken', red.length > 0, red[0]); });
+  var bad = c[1](L), first = SEEN.indexOf(c[1]) < 0; SEEN.push(c[1]); if (first) ck(c[0], !bad.length, bad.join('\n        '));
+  /* red means a complaint the clean pool does not have: a step still being written must not make every injection look noticed */
+  var m = pool(), red = []; try { c[2](m); red = c[1](m).filter(function (q) { return bad.indexOf(q) < 0; }); } catch (e) { red = []; console.log('        the injection stopped: ' + e.message); } ck('   red when broken: ' + c[0].replace(/^\.\.\./, ''), red.length > 0, red[0]); });
 var missed = SHOULD.filter(function (t) { var m = pool(); LP(m, 2).s.accs[0].note += ' ' + t; return !hidden(m).some(function (q) { return q.indexOf(t) >= 0; }); }); ck('eight limits written behind More are each reported', !missed.length, missed.join(' | '));
 /* the SG PRESS line shows when the board reads high and not when it reads normal */
 (function () { var st = LP(L, 4).s, il = plant(LP(L, 4).p), sn = JSON.parse(JSON.stringify(il._lastSnapshot)), q = st.more_if.filter(function (m) { return /SG PRESS/.test(m.say); })[0], a = il._grade(sn, q).met; sn.instruments.steam_pressure = 7.3; ck('"SG PRESS is high" shows at 1059 psi (7.30 MPa) and not at the start', !a && il._grade(sn, q).met === true); })();
@@ -163,6 +166,6 @@ ck('the one line says whether it is open', /aria-expanded="false"/.test(S.line(l
 })();
 /* each walkthrough's own injections: { name, check, step, run(step) } in its file; one line here, so the count does not move */
 (function () { var C = { words: words, rows: rows, numbers: numbers, hidden: hidden, readable: readable, kept: kept, taps: taps, lost: lost, alarmLine: alarmLine }, bad = [], n = 0;
-  V.files().forEach(function (id) { if (!RD.MANUAL_PROCEDURES.pwr2.some(function (p) { return p.id === id; })) bad.push('test/ckl_short/' + id + '.js names no walkthrough'); ex(id).breaks.forEach(function (q) { n++; var m = pool(); try { q.run(at(m, id, q.step)); if (!C[q.check](m).length) bad.push(id + ' ' + q.name + ' is not noticed'); } catch (e) { bad.push(id + ' ' + q.name + ': ' + e.message); } }); });
+  V.files().forEach(function (id) { if (!RD.MANUAL_PROCEDURES.pwr2.some(function (p) { return p.id === id; })) bad.push('test/ckl_short/' + id + '.js names no walkthrough'); ex(id).breaks.forEach(function (q) { n++; var m = pool(), was = C[q.check](L); try { q.run(at(m, id, q.step)); if (!C[q.check](m).some(function (y) { return was.indexOf(y) < 0; })) bad.push(id + ' ' + q.name + ' is not noticed'); } catch (e) { bad.push(id + ' ' + q.name + ': ' + e.message); } }); });
   ck('each walkthrough\'s own injections go red', !bad.length, bad.join(' | ') || n + ' of them'); })();
 console.log('\n  run_ckl_short: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
