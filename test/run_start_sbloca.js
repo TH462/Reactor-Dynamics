@@ -52,9 +52,8 @@ if (INJ === 'no_after_boil') delete ROWS[R_CD][3].done.after;
 if (INJ === 'sev2') DEF.events[0].commands[0].severity = 0.02;
 if (INJ === 'sev40') DEF.events[0].commands[0].severity = 0.40;
 if (INJ === 'sev5') DEF.events[0].commands[0].severity = 0.05;   // the size the list had to 2026-12-23
-if (INJ === 'no_sep') RD.pwr2.fuel.separation = function () { return 0; };   // the break never learns that the loop has settled
+if (INJ === 'no_otdt') RD.pwr2.protection.OTDT.k1 = 9;   // overtemperature delta-T out of reach: another function trips the reactor
 if (INJ === 'fast_walk') RD.pwr2.dumpctl.RAMP.cooldown_f_per_hr = 240;   // lane/sbfix: the pressure-mode walk at 4x its 60 degF/h, so the dumps do cool 13-25 min
-if (INJ === 'porv') DEF.events[0].commands = [{ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }, { action: 'open_porv_manual' }];   // a leak into the relief tank, not the building
 
 function ck(name, ok, note, inj) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '') + (inj ? '   [red: INJECT=' + inj + ']' : '')); }
 function boot(seed, ic) { var s = new RD.SimulationService({ seed: seed || 42 }); s.selectPlant('pwr2', ic || IC, null); s.attentionStops = false; return s; }
@@ -176,7 +175,7 @@ SEEDS.forEach(function (seed) {
   /* The row names both causes, so a change in either reddens it (HR9). Ginna UFSAR ch15 §15.6.4.1.3.4 trips on low pressurizer
    * pressure; the overtemperature delta-T lead is a declared departure (DESIGN_COMPANION 8.55). */
   ck('seed ' + seed + ': as the row says, the trip is OVERTEMPERATURE DELTA-T and SI comes on LOW PRESSURIZER PRESSURE', r.siCause === 'si_lo_pzr_press' && r.tripCause === 'ot_delta_t',
-     'trip ' + r.tripCause + ' at ' + (r.tripP || 0).toFixed(0) + ' psig, SI ' + String(r.siCause), 'porv');
+     'trip ' + r.tripCause + ' at ' + (r.tripP || 0).toFixed(0) + ' psig, SI ' + String(r.siCause), 'no_otdt');
   /* MEASURED 0:40-0:43. */
   ck('seed ' + seed + ': the RCP rule (ECCS running, plant minus SG pressure under 210 psi) is met between 0:34 and 1:00', r.crit !== null && r.crit >= 34 && r.crit <= 60, mmss(r.crit), 'sev5');
   /* The RCP row quotes Ginna E-0 step 14, "SI pumps - AT LEAST TWO RUNNING": when the rule is met, two high-head pumps run (#140). */
@@ -203,7 +202,7 @@ SEEDS.forEach(function (seed) {
   ck('seed ' + seed + ': by the end of the ride every row is checked', Object.keys(r.chk).length === ROWS.length, Object.keys(r.chk).join(), 'no_cd');
   /* The cut-back row: "briefly". MEASURED: first at 1:40:16-1:41:19, last at 1:44-1:46, both numbers together for 24-105 s in all. */
   ck('seed ' + seed + ': the cut-back cue (subcooling > 18 degF, level > 10 %) first comes at 1 h 36-46 min and is gone for good inside 15 min',
-     r.cue !== null && r.cue >= 5760 && r.cue <= 6360 && r.cueLost - r.cue < 900, 'cue ' + mmss(r.cue) + ', last ' + mmss(r.cueLost) + ', ' + r.dwell + ' s in all', 'no_sep');
+     r.cue !== null && r.cue >= 5760 && r.cue <= 6360 && r.cueLost - r.cue < 900, 'cue ' + mmss(r.cue) + ', last ' + mmss(r.cueLost) + ', ' + r.dwell + ' s in all', 'no_lhsi');
   if (seed === 42) {
     /* The dumps are walking to the typed 135 and are shut (the break cools faster): the card reads a pressure-mode word. The mean is the claim and
      * the peak a loose band (lane/sbfix, 2026-12-21: a hunting valve's peak is a bifurcation). MEASURED last over 0.5 % at 15:33. */
@@ -229,7 +228,7 @@ ck('hands off: the RCP and steam-dump rows never check; the core stays covered',
 if (sec('4')) {
 var rc = ride(42, { end: 10800, rcp: INJ === 'rcpon_off', cd: 'ramp' });
 ck('the RCP row: the core stays covered with the pumps on or off, and pressurizer level comes back only with them off', rc.unc === 0 && !rc.dmg && rc.L10 === null && typ[42].unc === 0 && typ[42].L10 !== null && typ[42].L10 < 6000,
-   'level over 10 % at ' + mmss(typ[42].L10) + ' off, ' + mmss(rc.L10) + ' on; uncovered ' + typ[42].unc + ' and ' + rc.unc, 'rcpon_off; no_sep');
+   'level over 10 % at ' + mmss(typ[42].L10) + ' off, ' + mmss(rc.L10) + ' on; uncovered ' + typ[42].unc + ' and ' + rc.unc, 'rcpon_off');
 ck('RCPs left on (02 section 5.6): the water bottoms at least 8 points higher than on the route', rc.invMin - typ[42].invMin > 8, rc.invMin.toFixed(1) + ' % vs ' + typ[42].invMin.toFixed(1) + ' %', 'rcpon_off');
 }
 
