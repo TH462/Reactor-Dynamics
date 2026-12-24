@@ -2806,6 +2806,7 @@
       try {
         if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
         renderNow(snap);
+        if (RD.PhoneView) RD.PhoneView.tick(snap);   // after the paint: it copies what the paint wrote
         if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
         instrLogLayer();
       } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
@@ -3769,13 +3770,13 @@
       /* Severity by kind: a WARP refusal is a caution (#625); everything else is the plant
        * interrupting you. The 'info' case was the checklist-step drop and went with it
        * (OWNER RULING, 2026-09-17: "Release with the step snap."). */
-      showToast(speedSnapText(snap),
+      if (!(RD.PhoneView && RD.PhoneView.active())) showToast(speedSnapText(snap),   // the upright phone says it under its clock (phoneClock)
         snap.reason === 'warp_locked' ? 'warn' : 'error');
       /* …and, ONLY for the held-at-real-time reason (#686 ruling 3), it stays written under the
        * speed buttons until the player next acts — the other reasons rely on the toast +
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
-      warpNote = { text: speedSnapText(snap), reason: snap.reason, detail: snap.detail || '', step: pend.step };
+      warpNote = { text: speedSnapText(snap), reason: snap.reason, detail: snap.detail || '', step: pend.step, at: Date.now() };
       warpWhy = warpNote.text;   // the tab's "Back to 1×" names the same reason (syncWarpFrame)
       if (isRateSnap(snap)) {   // counted for #warpInfo's recurrence wording (syncWarpInfo)
         /* a new step, or the clock went BACK on the same one (a Rewind, a restarted leg): count afresh */
@@ -4006,6 +4007,18 @@
     '<button type="button" class="btn linkish" data-open-tour="1">Quick tour</button> · ' +
     'advanced failures under <b>Inject Failure</b>.</p>' +
     '</div>';
+  /* The upright phone's: no F11, nothing to hover, no line under the board. */
+  var IDLE_INSTR_PHONE_HTML =
+    '<div class="instr-idle">' +
+    '<p class="instr-idle-lead">Free play: you operate the plant. After a trip or a failure this panel explains what happened.</p>' +
+    '<ol class="instr-idle-list">' +
+    '<li><b>Tap a machine</b> or a card on the diagram to open its controls and readings. Tap it again to close them.</li>' +
+    '<li><b>Numbers</b>: tap the box, type the new number and press <b>Set</b>.</li>' +
+    '<li><b>Speed</b> is the key beside the menu. The line under the clock tells you when the plant slows the clock down.</li>' +
+    '<li><b>Menu</b> (☰) has the Manual, Help, and the Main Menu with walkthroughs, starting conditions and reset.</li>' +
+    '</ol>' +
+    '<p class="instr-idle-more">More help: <button type="button" class="btn linkish" data-open-help="1">Help</button></p>' +
+    '</div>';
   /* The Simplified PWR's idle panel (#950 critic H2): no walkthroughs or courses exist for it, so
    * the lines that point at them go. */
   var IDLE_INSTR_SIMPLE_HTML =
@@ -4098,7 +4111,7 @@
     // A confirm left standing over a plant that is now FRESH (a new load) or has no opener (another
     // IC) is stale: its "Your current plant will be lost" is false. Drop it; the offer comes back.
     if (openerConfirm && (!o || (service.isFreshPlant && service.isFreshPlant()))) openerConfirm = null;
-    return (o ? o.id : '-') + '|' + (openerConfirm || '') + '|' + flagOn('checklists') + '|' + !!startDef(latest);
+    return (o ? o.id : '-') + '|' + (openerConfirm || '') + '|' + flagOn('checklists') + '|' + !!startDef(latest) + (RD.PhoneView && RD.PhoneView.active() ? '|phone' : '');
   }
   function showIdleInstructor() {
     setInstrRole('Instructor');
@@ -4106,7 +4119,7 @@
     if (!cur) return;
     cur.classList.add('instr-standby');
     cur.setAttribute('data-idle-key', idleKey());
-    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + (engSimp() ? IDLE_INSTR_SIMPLE_HTML : IDLE_INSTR_HTML));
+    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + (engSimp() ? IDLE_INSTR_SIMPLE_HTML : RD.PhoneView && RD.PhoneView.active() ? IDLE_INSTR_PHONE_HTML : IDLE_INSTR_HTML));
   }
   /* WRAPPED, NOT APPENDED TO. renderInstructor dispatches to renderFollow / renderChat /
    * renderChecklist / renderLevelComplete and RETURNS from each — five early returns — so
@@ -15069,8 +15082,28 @@
    * plain mount. */
   function mountBoard(host, ctx) {
     if (RD.PhoneView) RD.PhoneView.prepare(ctx, activePwrBoard() === RD.PwrBoard);
+    CHART_PLOT_FRAC = RD.PhoneView && RD.PhoneView.active() ? 0.79 : 0.86;   // a phone's chart needs a wider name column
     activePwrBoard().mount(host, ctx);
     if (RD.PhoneView) RD.PhoneView.mounted();
+  }
+  /* Anything the Instructor is running, read off the snapshot as well: a walkthrough and a scripted start set nothing in `ui`. */
+  function phoneGuided() {
+    var ins = (latest && latest.instructor) || {};
+    return !!(ui.scenario || ui.follow || lessonOn() || ins.free_play === false || ins.checklist || ins.scenario_id ||
+      (startDef(latest) && !startHidden(latest)));
+  }
+  /* The phone's speed key and the line under its clock, from the service's own clock. */
+  var PHONE_NOTE = { scram: 'Now 1×: reactor trip', trip_limit: 'Now 1×: trip limit', failure: 'Now 1×: equipment failure', alarm: 'Now 1×: new alarm',
+    transient: 'Now 60×: plant changing fast', warp_locked: '60× is the limit now', hold: 'Held at 1× for now' };
+  function phoneClock() {
+    var run = !!service.running, rate = service.timeAcceleration || 1, t = '';
+    if (!run) return { rate: 1, text: 'PAUSED', cls: ' pv-held' };   // Play always starts at 1×
+    if (warpNote && PHONE_NOTE[warpNote.reason] && (warpNote.reason === 'hold' || Date.now() - warpNote.at < 10000)) return { rate: rate, text: PHONE_NOTE[warpNote.reason], cls: ' pv-warn' };
+    if (rate > 1 && warpRun) {
+      t = warpPlantTime(Math.max(0, service.simTime - warpRun.t0)) + ' of plant time';
+      t = _shownReq === rate && _badgeRate < rate ? 'At ' + _badgeRate + '× · ' + t.replace(' of plant time', ' passed') : t.length < 22 ? t + ' passed' : t;
+    } else if (warpEnd && !warpEnd.said) t = warpPlantTime(warpEnd.sec) + ' of plant time passed';
+    return { rate: rate, text: t, cls: '' };
   }
 
   function buildPlantDisplay() {
@@ -15212,14 +15245,14 @@
     service.subscribe(render);
     if (RD.PhoneView) {
       RD.PhoneView.init({
-        guided: function () { return !!(ui.scenario || ui.follow || lessonOn()); },   // these keep the older layout for now
-        isPwr: function () { return ui.plant === 'pwr'; },
+        guided: phoneGuided,   // these keep the older layout for now
+        isPwr: function () { return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard; },   // the Simplified PWR has its own board
+        clock: phoneClock,
         rebuild: function () { buildPlantDisplay(); if (latest) render(latest); },
         latest: function () { return latest; },
         selectTab: selectTab,
         drawChart: function () { drawChart(); }
       });
-      service.subscribe(RD.PhoneView.tick);
     }
     service.subscribe(diagTick);
     // renderAutomate and inspectLiveTick are called from renderNow instead, so every DOM

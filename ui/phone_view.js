@@ -5,7 +5,8 @@
  * tiles into sheets. Every press, colour, disabled state, confirm press and rod hold is therefore the board's own code.
  * A desktop control that no sheet names lands in the sheet "More" (homes()), and verify_phone_ui.js fails on it.
  *
- * Free play only: a walkthrough, a scenario or a lesson keeps the older stacked layout until it gets a phone design. */
+ * Free play only: a walkthrough, a scenario, a scripted start or a lesson keeps the older stacked layout until it gets a phone design.
+ * tick() runs at the end of the paint (app.js), never as its own subscriber: it reads what the paint wrote (#432). */
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {};
@@ -23,7 +24,7 @@
       r('Startup rate', ['imro6qsncb9'], 1), r('Source range', ['imro6qutiht'], 1), r('Intermediate range', ['imro6rctcgm'], 1),
       r('Margin to the power trip', ['bdDtMargin'], 1), r('', ['imrsk4xz2dm', 'bdOneOverM'])] },
     boron: { title: 'Boron', rows: [
-      r('Last sample', ['ims2jva1ff5'], 1), r('Now', ['ims3wy5oym4'], 1), r('Target', ['imrpq29jo7t', 'imrqp6avzkw'])] },
+      r('Last sample', ['ims2jva1ff5'], 1), r('Now', ['ims3wy5oym4'], 1), r('Target', ['imrpq29jo7t', 'imrqp6avzkw'], 1)] },
     pressurizer: { title: 'Pressurizer', rows: [
       r('Water temperature', ['ims5gq44zgr'], 1), r('Pressure setting', ['imrsg8b7b9o']),
       r('Heaters', ['ims5gprvl7n'], 1), r('', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']), r('Heater power by hand', ['imro96mj15p']),
@@ -68,14 +69,20 @@
 
   var SHORT = { 'Coolant temp': 'Coolant<span> temp</span>', 'Subcooling': 'Subcool<span>ing</span>' };   // the span goes on a short screen
 
-  /* Readings on the diagram: value id, name, board x, y, how it hangs there ('s' = name over value, 'c' = centred). */
+  /* Readings on the diagram: value id, name, board x, y, how it hangs there ('s' = name over value, 'c' = centred). The steam
+   * pressure stands with the steam line's flow: inside the vessel, four digits ran over the level scale and the walls. */
   var READS = [
-    ['imrpk4pjcpd', 'Rods', 545, 379], ['imrr4fnxhlc', 'Hot', 706, 449, 's'], ['imrr4g29a7c', 'Cold', 726, 602], ['imsgteavgid', 'Pump', 958, 611],
-    ['imsgt98wjjc', '', 1043, 283, 'c'], ['imrr1gwi93j', '', 1043, 315, 'c'],
+    ['imrpk4pjcpd', 'Rods', 500, 379], ['bdTrefDev', 'ΔREF', 690, 379, 's'], ['imrr4fnxhlc', 'Hot', 706, 449, 's'], ['imrr4g29a7c', 'Cold', 732, 602], ['imsgteavgid', 'Pump', 958, 611],
+    ['imsgt98wjjc', '', 1043, 284, 'c'],
     ['imrsgch20pv', 'Tailpipe', 888, 299, 's'], ['imsgt6qmdgx', 'Spray', 888, 358, 's'], ['ims5gprvl7n', 'Heaters', 888, 417, 's'],
     ['imrppeh5hkb', 'Output', 973, -138], ['bdTurbRpm', '', 973, -108], ['imrppej8ulo', 'Governor', 973, -78],
     ['ims3xp168iy', 'Vacuum', 973, 4], ['ims3v42jghn', 'Water', 973, 34, '', 'number'],
-    ['imsgunuyvon', 'Dump', 613, -62, 's'], ['ims3wm0d0bu', 'Steam', 612, 94, 's'], ['imrsgkz4lq0', 'Feed', 916, 113]];
+    ['imsgunuyvon', 'Dump', 613, -62, 's'], ['ims3wm0d0bu', 'Steam', 612, 70, 's'], ['imrr1gwi93j', '', 612, 70, '', '', 29], ['imrsgkz4lq0', 'Feed', 916, 113]];
+
+  /* Labels that show only while their system runs, each in a place nothing else uses: name lines, board x, y, when, value. */
+  var TAGS = [
+    [['Accumulators'], 732, 634, function (s) { return !!(s.instruments || {}).accumulators_discharging; }],
+    [['Steam', 'to air'], 503, 40, function (s) { return (s.instruments || {}).adv_valve >= 0.5; }, 'bdAdvPct']];
 
   /* Status cards: sheet, name, reading, board x, board y, width in board units. */
   var CARDS = [
@@ -89,10 +96,11 @@
     ['pumps', 'Coolant pumps', 860, 552, 170, 90], ['sg', 'Steam generator and feed', 985, 190, 122, 350], ['sg', 'Feed pump', 795, 95, 330, 72],
     ['turbine', 'Turbine and generator', 795, -150, 370, 92], ['steam', 'Steam valves', 612, -150, 178, 160], ['condenser', 'Condenser and cooling', 718, 12, 447, 82]];
 
-  /* Lines that show only while their system delivers: reading, x, y from, y to. */
-  var LINES = [['ims3w1cb6jc', 716, 591, 660], ['imsgti1p0rm', 878, 591, 660], ['imrmstovyli', 1132, 408, 660]];
+  /* The pipes from the three supply cards to the loop: reading, x, y at the pipe they join, y at the card. Gray while nothing
+   * flows, blue while their system delivers. */
+  var LINES = [['ims3w1cb6jc', 720, 581, 661], ['imsgti1p0rm', 912, 581, 661], ['imrmstovyli', 1132, 395, 661]];
 
-  var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {};
+  var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null;
   function $(id) { return document.getElementById(id); }
   function app() { return document.querySelector('.app'); }
   function drv() { return RD.PwrBoardDriver; }
@@ -104,9 +112,8 @@
     if (!hook || !hook.isPwr() || hook.guided() || !window.matchMedia) return false;
     if (!window.matchMedia('(max-width: 700px)').matches) return false;
     if (window.matchMedia('(orientation: portrait)').matches) return true;
-    /* An on-screen keyboard can leave less height than width; that is not a turned phone. */
-    var a = document.activeElement;
-    return on && !!a && a.tagName === 'INPUT';
+    /* An on-screen keyboard can leave less height than width. Turning the phone changes the width; a keyboard does not. */
+    return on && window.innerWidth === builtW;
   }
 
   /* ------------------------------------------------------------------ the document */
@@ -164,15 +171,19 @@
 
   /* ------------------------------------------------------------------ building, once per mount */
   function btn(cls, text, fn, label) { var b = mk('button', cls, text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; }
+  function release() { if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); }   // a held rod button lets go
   function teardown() {
+    if (on) release();
     if (obs) { obs.disconnect(); obs = null; }
     if (ro) { ro.disconnect(); ro = null; }
     Object.keys(el).forEach(function (k) { if (el[k] && el[k].parentNode && el[k].nodeType === 1) el[k].parentNode.removeChild(el[k]); });
-    el = {}; sheets = {}; open = null; setPanel(null);
+    el = {}; sheets = {}; open = null; from0 = null; setPanel(null);
+    /* what was last drawn belongs to the elements that just went: kept, a red pressure came back green after a rotation */
+    READS.concat(CARDS, GAUGES).forEach(function (q) { q.c = null; }); LINES.forEach(function (l) { l.run = null; }); TAGS.forEach(function (t) { t.on = null; });
   }
   function prepare(c, main) {
     teardown();
-    on = main && wanted(); prepared = true; ctx = c;
+    on = main && wanted(); prepared = true; ctx = c; if (on) builtW = window.innerWidth;
     document.documentElement.classList.toggle('pv-on', on);
     app().classList.toggle('pv', on);
     viewport(on);
@@ -198,7 +209,8 @@
     el.clock = mk('b', 'pv-clock'); el.clock.appendChild(document.createTextNode(''));
     el.speed = btn('pv-key pv-speed', '1×', function () { togglePanel('speed'); }, 'Speed');
     el.menu = btn('pv-key', '☰', function () { togglePanel('menu'); }, 'Menu');
-    [el.play, el.clock, el.speed, el.menu].forEach(function (x) { el.top.appendChild(x); });
+    var time = mk('div', 'pv-time'); time.appendChild(el.clock); el.note = mk('span', 'pv-note'); el.note.appendChild(document.createTextNode('')); time.appendChild(el.note);
+    [el.play, time, el.speed, el.menu].forEach(function (x) { el.top.appendChild(x); });
     el.gauges = mk('div', 'pv-gauges');
     GAUGES.forEach(function (g) {
       var b = btn('pv-g', null, function () { toggleSheet(g[0]); }, g[2]);
@@ -225,6 +237,11 @@
       if (q[1]) q.el.appendChild(mk('i', '', q[1]));
       q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.el.appendChild(q.v);
       el.over.appendChild(q.el);
+    });
+    TAGS.forEach(function (t) {
+      t.el = mk('div', 'pv-tag'); t[0].forEach(function (n) { t.el.appendChild(mk('i', '', n)); });
+      if (t[4]) { t.v = mk('b'); t.v.appendChild(document.createTextNode('')); t.el.appendChild(t.v); }
+      el.over.appendChild(t.el);
     });
     ZONES.forEach(function (z) { z.el = btn('pv-zone', null, function () { toggleSheet(z[0], z.el); }, z[1]); el.over.appendChild(z.el); });
     CARDS.forEach(function (c) {
@@ -253,7 +270,7 @@
       all[k].rows.forEach(function (w) {
         var row = mk('div', 'pv-row'); if (w.label) row.appendChild(mk('div', 'pv-lab', w.label));
         var cells = mk('div', 'pv-cells'); cells.style.gridTemplateColumns = 'repeat(' + w.cols + ', minmax(0, 1fr))';
-        w.ids.forEach(function (i) { var t = tile(i); if (t) { t.classList.add('pv-tile'); cells.appendChild(t); } });
+        w.ids.forEach(function (i) { var t = tile(i); if (t) { t.classList.add('pv-tile'); cells.appendChild(t); numberBox(t); } });
         var onlyReads = w.ids.every(function (i) { var t = cells.querySelector('[data-item="' + i + '"]'); return !t || t.classList.contains('bd-value'); });
         if (w.label && onlyReads) row.classList.add('pv-inline');
         row.appendChild(cells); g.appendChild(row);
@@ -262,19 +279,34 @@
     });
   }
 
+  /* A number box on a phone: a tap selects the old number, so typing replaces it, and a Set key stands beside it, because a
+   * phone's number pad may have no Enter. Set presses the board's own Enter; a box left any other way behaves as on the desktop. */
+  function numberBox(t) {
+    var f = t.querySelector('.bd-num-frame'), i = f && f.querySelector('input'); if (!i) return;
+    t.style.gridColumn = '1 / -1';
+    var fresh = false, set = btn('pv-key pv-set', 'Set', function () { if (document.activeElement === i) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); });
+    set.disabled = true; set.addEventListener('mousedown', function (e) { e.preventDefault(); });   // the box keeps the focus until Set is pressed
+    i.addEventListener('focus', function () { fresh = true; set.disabled = false; i.select(); });
+    i.addEventListener('click', function () { if (fresh) i.select(); fresh = false; });
+    i.addEventListener('blur', function () { set.disabled = true; });
+    f.appendChild(set);
+  }
+
   /* ------------------------------------------------------------------ placing, on a size change only */
   function place() {
     var wrap = document.querySelector('.pwr-board-wrap'); if (!on || !wrap) return;
     var w = wrap.clientWidth, h = wrap.clientHeight, k = Math.min(w / BOUNDS.w, h / BOUNDS.h);
     var ox = (w - BOUNDS.w * k) / 2 - BOUNDS.x * k, oy = (h - BOUNDS.h * k) / 2 - BOUNDS.y * k;
     function at(e, x, y) { e.style.left = (ox + x * k).toFixed(1) + 'px'; e.style.top = (oy + y * k).toFixed(1) + 'px'; }
-    READS.forEach(function (q) { at(q.el, q[2], q[3]); });
+    READS.forEach(function (q) { at(q.el, q[2], q[3] + (q[6] || 0) / k); });   // q[6]: px below, a second line under the reading above
     CARDS.forEach(function (c) { at(c.el, c[3], c[4]); c.el.style.width = (c[5] * k).toFixed(1) + 'px'; });
-    LINES.forEach(function (l) { at(l.el, l[1], l[2]); l.el.style.height = ((l[3] - l[2]) * k).toFixed(1) + 'px'; });
+    LINES.forEach(function (l) { at(l.el, l[1], l[2]); l.el.style.height = ((l[3] - l[2]) * k).toFixed(1) + 'px'; l.el.style.width = (12 * k).toFixed(1) + 'px'; });
+    TAGS.forEach(function (t) { at(t.el, t[1], t[2]); });
     ZONES.forEach(function (z) {
       var zw = Math.max(44, z[4] * k), zh = Math.max(44, z[5] * k);
       at(z.el, z[2] - (zw / k - z[4]) / 2, z[3] - (zh / k - z[5]) / 2); z.el.style.width = zw.toFixed(1) + 'px'; z.el.style.height = zh.toFixed(1) + 'px';
     });
+    if (open) reveal();
   }
 
   /* ------------------------------------------------------------------ sheets and panels */
@@ -285,17 +317,23 @@
     Object.keys(sheets).forEach(function (n) { sheets[n].el.hidden = n !== k; });
     el.stitle.textContent = s.title; open = k; el.sheet.classList.add('on');
     el.sheet.querySelector('.pv-sbody').scrollTop = 0;
-    /* Move the diagram up once, just far enough that the machine you tapped is not under the sheet. */
+    from0 = from || null; reveal();
+  }
+  /* The machine you tapped stays in view: the sheet is no taller than the room the machine leaves, and the diagram moves up once,
+   * just far enough that the machine is not under the sheet. */
+  function reveal() {
     var wrap = document.querySelector('.pwr-board-wrap'), y = 0;
-    if (from) {
+    el.sheet.style.maxHeight = '';
+    if (from0) {
       wrap.style.transform = '';
-      var f = from.getBoundingClientRect(), t = el.sheet.offsetTop, a = wrap.getBoundingClientRect().top;
-      y = Math.max(0, Math.min(f.bottom + 6 - t, f.top - a - 2));
+      var f = from0.getBoundingClientRect(), a = wrap.getBoundingClientRect().top;
+      el.sheet.style.maxHeight = 'min(56dvh, ' + Math.max(200, el.bar.getBoundingClientRect().top - a - f.height - 8).toFixed(0) + 'px)';
+      y = Math.max(0, Math.min(f.bottom + 5 - el.sheet.offsetTop, f.top - a - 2));
     }
     wrap.style.transform = y > 0 ? 'translateY(' + (-y).toFixed(0) + 'px)' : '';
   }
   function closeSheet() {
-    if (!open) return; open = null; el.sheet.classList.remove('on');
+    if (!open) return; open = null; from0 = null; el.sheet.classList.remove('on');
     var wrap = document.querySelector('.pwr-board-wrap'); if (wrap) wrap.style.transform = '';
   }
   var PANELS = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
@@ -311,6 +349,13 @@
   function playState() {
     var run = !$('playBtn').classList.contains('paused'); if (run === lastRunning || !el.play) return;
     lastRunning = run; el.play.textContent = run ? '❚❚' : '▶'; el.play.classList.toggle('pv-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
+    clock();
+  }
+  /* The line under the clock, always there so nothing moves: paused, why the clock slowed, or the plant time a fast clock has passed.
+   * It and the speed key are written together from one answer (hook.clock), so they cannot disagree. */
+  function clock() {
+    var c = hook.clock(); put(el.clock.firstChild, $('clock').textContent); put(el.speed.firstChild, c.rate + '×'); put(el.note.firstChild, c.text);
+    if (el.note.className !== 'pv-note' + c.cls) el.note.className = 'pv-note' + c.cls;
   }
 
   /* ------------------------------------------------------------------ every snapshot: text and colour, only when they change */
@@ -327,9 +372,10 @@
   }
   function surWord(s) { var o = reading('imro6qsncb9', s); return o && { text: o.text, color: o.color }; }   // decades a minute; the sheet has the unit
   function rhrWord(s) { return { text: drv().buttonActive({ id: 'ims3wg27iif' }, s) ? 'In use' : 'Isolated' }; }
+  function plain(o) { return o && /^[A-Z ]+$/.test(o.text) ? { text: o.text.charAt(0) + o.text.slice(1).toLowerCase(), color: o.color } : o; }   // STANDBY -> Standby, as the other cards write it
   function injWord(s) {
     var f = reading('ims3w1cb6jc', s), m = reading('ims3w61jjbi', s);
-    return f && parseFloat(f.text) > 0 ? { text: f.text, unit: f.unit, color: m && m.color } : m;
+    return f && parseFloat(f.text) > 0 ? { text: f.text, unit: f.unit, color: m && m.color } : plain(m);
   }
   function tick(s) {
     if (!hook || !s) return;
@@ -342,8 +388,11 @@
       put(g.v.firstChild, g.src.textContent); put(g.u.firstChild, g.unit ? g.unit.textContent : '');
       var c = g.src.style.color; if (g.c !== c) { g.v.style.color = c; g.c = c; }
     });
-    put(el.clock.firstChild, $('clock').textContent);
-    var acc = '' + ((s.metadata || {}).time_acceleration || 1) + '×'; if (el.speed.firstChild.nodeValue !== acc) el.speed.firstChild.nodeValue = acc;
+    TAGS.forEach(function (t) {
+      var run = t[3](s); if (t.on !== run) { t.el.classList.toggle('on', run); t.on = run; }
+      if (run && t.v) put(t.v.firstChild, word(reading(t[4], s)));
+    });
+    clock();
     var act = 0, fresh = 0; (s.alarms || []).forEach(function (a) { if (a.state !== 'clear') act++; if (a.state === 'active_unacknowledged') fresh++; });
     put(el.alarms.firstChild, 'Alarms ' + act);
     if (el.alarms._new !== !!fresh) { el.alarms.classList.toggle('pv-new', !!fresh); el.alarms._new = !!fresh; }
@@ -354,6 +403,9 @@
   function init(h) {
     hook = h;
     window.addEventListener('resize', check); window.addEventListener('orientationchange', check);
+    /* a rod button held while the page goes away never gets its finger-up */
+    window.addEventListener('pagehide', function () { if (on) release(); }); document.addEventListener('touchcancel', function () { if (on) release(); });
+    document.addEventListener('visibilitychange', function () { if (on && document.hidden) release(); });
     if (prepared && wanted() !== on) hook.rebuild();
   }
 

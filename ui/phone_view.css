@@ -10,7 +10,10 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
   font: 600 14px var(--pv-font); color: #dbe6ee; background: #16202a; border: 1px solid #2b3946; border-radius: 9px; min-width: 44px; height: 44px; padding: 0 12px;
 }
 .pv-top { order: 0; flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 8px; }
-.pv-clock { flex: 1; font: 600 17px ui-monospace, Menlo, monospace; color: #5aad7c; }
+.pv-time { flex: 1; min-width: 0; height: 40px; white-space: nowrap; }
+.pv-clock { display: block; font: 600 17px/22px ui-monospace, Menlo, monospace; color: #5aad7c; }
+.pv-note { display: block; font: 500 12px/17px var(--pv-font); color: #b7c6d1; overflow: hidden; }
+.pv-note.pv-warn { color: #ffd166; } .pv-note.pv-held { color: #ffd166; font-weight: 700; letter-spacing: .06em; }
 .pv-key.pv-paused { border-color: #ffd166; color: #ffd166; }
 .pv-gauges { order: 1; flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0 8px 3px; }
 .pv-g { background: #0f1820; border: 1px solid #22303c; border-radius: 8px; padding: 3px 8px 4px; text-align: left; white-space: nowrap; overflow: hidden; height: 48px; }
@@ -36,8 +39,11 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .pv-zone:active { background: rgba(120, 200, 255, .10); }
 .pv-card { height: 44px; background: #0f1820; border: 1px solid #2b3946; border-radius: 8px; text-align: left; padding: 0 0 0 4px; white-space: nowrap; overflow: hidden; }
 .pv-card i { display: block; font-weight: 600; color: #dbe6ee; letter-spacing: -.045em; } .pv-card b { display: block; font: 600 14px/16px var(--pv-font); letter-spacing: -.02em; color: #6fd59a; font-variant-numeric: tabular-nums; }
-.pv-line { width: 5px; margin-left: -2.5px; background: #3f8ff0; border: solid #7d93a5; border-width: 0 1px; visibility: hidden; pointer-events: none; }
-.pv-line.on { visibility: visible; }
+.pv-line { transform: translateX(-50%); box-sizing: border-box; border: 1px solid #56687a; border-top: 0; background: linear-gradient(90deg, #202c36, #33424e 45%, #1c2730); }
+.pv-line.on { background: linear-gradient(90deg, #1c4f9c, #4a94f0 45%, #1a478c); }
+.pv-line::before { content: ''; position: absolute; left: -3px; right: -3px; top: 0; height: 3px; border-radius: 1px; background: #8fa0ad; }   /* the flange where it joins */
+.pv-tag { visibility: hidden; pointer-events: none; white-space: nowrap; font: 600 14px/16px var(--pv-font); } .pv-tag.on { visibility: visible; }
+.pv-tag i { display: block; font: 600 12px/13px var(--pv-font); color: #7cc0ff; } .pv-tag b { color: #7cc0ff; }
 
 .pv-bar { order: 5; flex: none; position: relative; z-index: 60; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 5px 8px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid #1c2832; background: #05090d; }
 .pv-bar .pv-key, .pv-bar .bd-tile { height: 48px; padding: 0; font-size: 13.5px; }
@@ -73,6 +79,10 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .pv-group > .pv-row > .pv-cells > .bd-tile > div { max-width: 100%; }
 .pv-g[aria-label] { color: #6fd59a; }
 
+.pv-sheet .pv-set { flex: none; height: 100%; min-width: 56px; padding: 0 10px; margin-left: 6px; border-color: #4aa3ff; color: #cfe6ff; } .pv-sheet .pv-set:disabled { opacity: .45; }
+/* the chart's names beside the traces: a wider column (app.js CHART_PLOT_FRAC), whole words only */
+.app.pv .lane-value { min-width: 20.6%; } .app.pv .lane-value .lane-name { font-size: 11.5px; letter-spacing: -.03em; overflow-wrap: normal; } .app.pv .chart-xaxis { padding-right: 21%; } .app.pv .chart-xaxis span:nth-child(2), .app.pv .chart-xaxis span:nth-child(4), .app.pv .chart-xaxis span:nth-child(5) { visibility: hidden; }   /* long windows write hours: every label there ran into the next */
+
 /* the shell's own panels, over the diagram and under the gauges */
 .app.pv { --pv-panel-top: calc(158px + env(safe-area-inset-top)); --pv-panel-bottom: calc(59px + env(safe-area-inset-bottom)); }
 .pv-phead { display: none; top: var(--pv-panel-top); height: 52px; padding: 0 12px; border-top: 1px solid #35506a; }
@@ -98,9 +108,10 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 @media (max-height: 720px) {   /* a short screen: a gauge is one line, so the diagram keeps its size */
   .app.pv { --pv-panel-top: calc(124px + env(safe-area-inset-top)); }
   .pv-g { height: 31px; padding: 0 4px; display: flex; align-items: baseline; line-height: 29px; }
-  .pv-g i { flex: 1; letter-spacing: -.04em; line-height: 29px; } .pv-g b { font-size: 15.5px; line-height: 29px; } .pv-g u { font-size: 12px; margin-left: 2px; }
+  .pv-g i { flex: 1; letter-spacing: -.055em; line-height: 29px; } .pv-g b { font-size: 15.5px; line-height: 29px; } .pv-g u { font-size: 12px; margin-left: 2px; }
   .pv-g i span { display: none; } .pv-gauges { gap: 3px; padding: 0 5px 3px; }
 }
 @media (prefers-reduced-motion: reduce) { .pv-sheet { transition: none; } }
-html.pv-on .warp-tab { top: calc(158px + env(safe-area-inset-top)); }   /* clear of the clock and the speed key */
-@media (max-height: 720px) { html.pv-on .warp-tab { top: calc(124px + env(safe-area-inset-top)); } }
+/* the clock's own line says all of this on this layout: plant time passed, why the clock slowed, PAUSED (app.js phoneClock) */
+html.pv-on .warp-tab, html.pv-on .paused-veil { display: none !important; }
+.pv-only { display: none; } html.pv-on .pv-only { display: inline; } html.pv-on .pv-not, html.pv-on #helpTourBtn { display: none; }
