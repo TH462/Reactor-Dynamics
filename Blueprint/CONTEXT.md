@@ -285,7 +285,7 @@ right; HR12 says an unmeasured assertion is not evidence of anything at all.
   classifying the claim as one that needed verifying, because the rule used to say *dynamics*
   and these felt like recall. They are not recall. **Drive the command and read the state**, or
   read the wiring — `ui/diagram/board/pwr_board_wiring.js` is the authority on what a control
-  does, and `Manuals/03` is the authority on how it is documented.
+  does, and chapters 2 and 3 of the manual say how it is documented.
 - **Guarded, partially:** `run_manual_controls.js` fails if any manual says a *named board
   control* is inoperable while the wiring gives it a press handler. That catches the "read-only"
   class only — a wrong claim about what a control **does** is still on you.
@@ -686,7 +686,7 @@ physical-quantity vocabulary.
     "containment_sump_pct": float,    // integrated liquid on the containment floor, % of the sump reference.
                                       //   INDICATION ONLY: no recirculation (no RWST inventory exists to swap
                                       //   from — declared, Manuals/12 §13.0). The leak-diagnosis indication
-                                      //   Manuals/06 §PWR-A12 and 07 already told the operator to check.
+                                      //   manual chapters 06 §PWR-A12 and 07 already told the operator to check.
     "ctmt_spray_demand": bool,        // containment spray DEMANDED (#386 stage 2 — the 30 psig hi-hi actuation
                                       //   or a command; AUTO-ONLY build, no board control yet). Demand persists
                                       //   through a blackout (#200/#329 split).

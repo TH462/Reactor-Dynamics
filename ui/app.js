@@ -1892,9 +1892,9 @@
       // authored twice — range, lag and the alarms this instrument drives are
       // already recorded there, per instrument, for every plant.
       el.setAttribute('data-scanner-detail', gaugeDetail(g));
-      if (manualDoc('03_controls_and_indications', '16.0')) {
-        el.setAttribute('data-scanner-doc', '03_controls_and_indications');
-        el.setAttribute('data-scanner-sec', '16.0');       // indication catalog
+      if (manualDoc('ch4_how_it_works', '4.3')) {
+        el.setAttribute('data-scanner-doc', 'ch4_how_it_works');
+        el.setAttribute('data-scanner-sec', '4.3');        // what a gauge shows
       }
       el.innerHTML =
         '<div class="g-label"><span>' + g.label + '</span><span class="g-trend trend-flat" data-trend></span></div>' +
@@ -3417,8 +3417,8 @@
       // Inspection (#96): the tile carries both tiers. The summary is the tile's
       // own facts; the detail says what condition brought it in, from the plant's
       // protection table, and cites the alarm-response manual.
-      var docAttr = manualDoc('06_alarm_response', '3.0')
-        ? ' data-scanner-doc="06_alarm_response" data-scanner-sec="3.0"' : '';
+      var docAttr = manualDoc('ch6_when_things_go_wrong', '6.2')
+        ? ' data-scanner-doc="ch6_when_things_go_wrong" data-scanner-sec="6.2"' : '';
       return '<div class="alarm-tile ' + sev + unack + '" data-ack="' + a.id +
         '" data-scanner-hint="' + esc(label) + ' — ' + prioTxt + ' alarm (' + cat + '), annunciated ' + stamp + ' sim time' +
           (predA[a.id] ? ', named in step ' + predA[a.id] + ' of the walkthrough, which says why it lights' : '') +

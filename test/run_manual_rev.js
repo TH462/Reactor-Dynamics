@@ -180,7 +180,7 @@ if (r.status !== 0) {
 // every time a revision row is added — i.e. on ordinary manual work — and BASELINES drift is
 // meant to mean something. That is exactly why run_manual_units is not baselined at all;
 // this gate stays structurally counted so it can be.
-var CHAPTERS = fs.readdirSync(DIR).filter(function (f) { return /^\d\d_.+\.md$/.test(f); });
+var CHAPTERS = fs.readdirSync(DIR).filter(function (f) { return /^(\d\d|ch\d)_.+\.md$/.test(f); });
 function chapterFile(nn) {
   var hit = CHAPTERS.filter(function (f) { return f.indexOf(nn + '_') === 0; });
   if (hit.length === 1) return path.join(DIR, hit[0]);
@@ -197,8 +197,11 @@ function sectionPresent(text, sec) {
 
 var refs = [], seenRef = {};
 rows.forEach(function (r) {
-  var re = /\b(\d{2})[*_`]*\s+§(\d+(?:\.\d+)*[a-z]?)/g, m;
+  var re = /\b(\d{2}|ch\d)[*_`]*\s+§(\d+(?:\.\d+)*[a-z]?)/g, m;
   while ((m = re.exec(r.desc + ' ' + r.author))) {
+    // "chN §x" names a chapter of the eight-chapter manual from Rev 36 on; older rows use the same
+    // spelling to cite chapters of a plant's safety analysis report.
+    if (m[1].charAt(0) === 'c' && r.rev < 36) continue;
     var key = m[1] + ' §' + m[2];
     if (!seenRef[key]) { seenRef[key] = true; refs.push({ rev: r.rev, ch: m[1], sec: m[2], key: key }); }
   }

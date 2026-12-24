@@ -1,5 +1,7 @@
 # 8. Reference
 
+**Revision:** 36  
+
 Tables to look things up in. Every pressure is absolute, as on the board. A real plant's gauges mostly read about 14.7 psi (0.101 MPa) lower and say psig. US units come first, with metric in parentheses.
 
 ## 8.1 Normal readings at full power
@@ -8,7 +10,7 @@ Tables to look things up in. Every pressure is absolute, as on the board. A real
 | Parameter | At full power |
 |---|---|
 | Reactor power | **100 %** |
-| Electrical output | **100 MW** |
+| Electrical output | **100 MWe** |
 | Primary pressure | **2235 psi (15.41 MPa)** |
 | Tavg (average coolant temperature) | **580.3 °F (304.6 °C)** |
 | Thot / Tcold (hot and cold pipes) | **609.7 / 550.8 °F** (320.9 / 288.2 °C) (difference 58.9 °F / 32.7 °C) |
@@ -130,7 +132,7 @@ These four are the choices for free play. The scenarios in chapter 7 have their 
 |---|---|---|---|---|
 | Plant MODE | 1 | 1 | 3 | 5 |
 | Reactor power (%) | 100 | 9.6 | 0 | 0 |
-| Generator output (MW) | 100 | 10 | 0 | 0 |
+| Generator output (MWe) | 100 | 10 | 0 | 0 |
 | Tavg °F (°C) | 580.3 (304.6) | 550.0 (287.8) | 547.2 (286.2) | 122.0 (50.0) |
 | Primary pressure psi (MPa) | 2236 (15.42) | 2229 (15.37) | 2234 (15.40) | 365 (2.52) |
 | Subcooling margin °F (°C) | 42 (23.4) | 98 (54.6) | 104 (58.0) | 314 (174.4) |
@@ -190,7 +192,7 @@ If there is xenon in the core, critical comes with the rods further out than the
 | Pressure on a cold plant | 425 psi (2.93 MPa) below 322 °F (161.1 °C) | The relief valve opens |
 | Shutdown cooling | Open below 440 psi (3.03 MPa). Shuts itself at 600 psi (4.14 MPa) | The pipes are built for low pressure |
 | Accumulator valve in a cooldown | Shut below 1615 psi (11.135 MPa), before 665 psi (4.585 MPa) | An alarm reminds you. Below 665 psi the tank empties into the loop |
-| **RATE**, how fast the load moves | 1 to 200 MW a minute, normally 5 | A cut faster than 5 arms the steam dump |
+| **RATE**, how fast the load moves | 1 to 200 MWe a minute, normally 5 | A cut faster than 5 arms the steam dump |
 | Fuel cladding, the metal tube around the fuel | 2200 °F (1204.4 °C), or 17 % of it oxidized | The fuel is damaged |
 | Fuel | 5120 °F (2826.7 °C) | The fuel melts |
 
@@ -296,7 +298,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **Mode** | One of the stages between cold and full power. Section 5.1 lists them |
 | **MSIV** | Main steam isolation valve, called the main steam valve here. Shuts off the steam line |
 | **MSLI** | Main steam line isolation. The signal that shuts the main steam valve |
-| **MW** | Megawatt. The reactor makes 300 MW of heat, the generator 100 MW of electricity |
+| **MW** | Megawatt. The reactor makes 300 MWt of heat, the generator 100 MWe of electricity |
 | **Narrow range** | The part of a tank a level gauge covers. 0 % on the gauge is not an empty tank |
 | **Natural circulation** | Coolant moving by itself after the pump stops, because hot water rises |
 | **OPΔT, OTΔT** | Overpower and overtemperature trips. They use the difference between the hot and cold pipes |

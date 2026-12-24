@@ -37,7 +37,7 @@ function F(c) { return c * 9 / 5 + 32; }
 // boron the plant does not have. Manuals/09 §7.5 is the operator's ECC reference —
 // if it drifts, an operator dilutes to a number the plant does not agree with,
 // which is the whole of the #260 event. So parse it and compare every cell.
-console.log('\n' + BOLD + 'Manuals/09 §7.5 — the published ECC curve vs the plant' + RST);
+console.log('\n' + BOLD + 'check:ecc — the published ECC curve vs the plant' + RST);
 /* Both tables are found by marker, in any chapter: check:ecc and check:rod-drive (tools/manual_tables.js). */
 var MT = require('../tools/manual_tables.js'), eccLines = MT.table('ecc');
 /* ⚠ (#618, 2026-09-03)
@@ -250,7 +250,7 @@ console.log('\n' + BOLD + 'the derivation behind pwr_startup\'s creep onto criti
     ['control worth', new RegExp('^\\| Control worth[^|]*\\| \\*\\*' + Math.round(K2.RODS.worth_control * 1e5) + ' pcm', 'm')],
     ['shutdown worth', new RegExp('^\\| Shutdown worth[^|]*\\| \\*\\*' + Math.round(K2.RODS.worth_shutdown * 1e5) + ' pcm', 'm')]
   ].filter(function (r) { return !r[1].test(drive); }).map(function (r) { return r[0]; });
-  ck('Manuals/09 quotes the critical-band worth the plant actually has',
+  ck('the manual tables quote the critical-band worth the plant actually has',
      quoted !== null && Math.abs(quoted - dw) <= 0.1 && !gone.length,
      (gone.length ? 'ROWS LOST OR WRONG: ' + gone.join(', ') + '; ' : '') + 'the manual says ' + quoted + ' pcm/step, plant is ' + dw.toFixed(2));
   // The creep must land PAST critical but not far past: all the excess it leaves has to come

@@ -1,4 +1,6 @@
-# 6 When things go wrong
+# 6. When things go wrong
+
+**Revision:** 36  
 
 This chapter is for the moment an alarm sounds or a reading starts to move and you do not know why. It lists every alarm and every failure in the menu. The times are for a plant at full power that nobody touched.
 
@@ -202,7 +204,7 @@ A few failures wait. The menu says **Armed** until the thing they spoil is neede
 
 **What you see.** **PZR SPRAY** at 100 % whatever you press. Pressurizer Pressure Low at 37 seconds, and a trip at 3 min 15 s. Injection follows a minute later.
 
-**What to do.** Press **SCRAM** when you are sure. The heaters cannot keep up. Leave injection running, and check that the steam dump is carrying the heat. TODO-973
+**What to do.** Press **SCRAM** when you are sure. The heaters cannot keep up. Leave injection running, and check that the steam dump is carrying the heat.<!-- TODO-973 -->
 
 **How you know it worked.** The coolant does not boil. Ten minutes after the start, subcooling was still 33 °F (18.3 °C), falling slowly. Clear the failure to get normal pressure control back.
 

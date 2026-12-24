@@ -1,12 +1,14 @@
 # 4. How it works
 
+**Revision:** 36  
+
 This chapter explains why the readings move the way they do. Each part of section 4.1 gives you one thing to do and tells you what then moves. Start each one from **Hot Full Power** unless it says otherwise, and leave everything else alone.
 
 ## 4.1 The energy path and nine things to see
 
 The fuel makes heat by splitting atoms. The coolant, which is water at high pressure, carries that heat to the steam generator. There it boils a second, separate body of water. The steam turns the turbine, and the turbine turns the generator. The condenser turns the used steam back into water, and the feed pumps send it round again.
 
-At full power the reactor makes 300 MW of heat and the generator makes 100 MW of electricity. Most of the rest leaves through the condenser.
+At full power the reactor makes 300 MWt of heat and the generator makes 100 MWe of electricity. Most of the rest leaves through the condenser.
 
 If one step takes less heat than the step before it delivers, something gets hotter. If it takes more, something gets colder. Most of what you see on the board follows from that.
 
@@ -18,7 +20,7 @@ The nine parts below can be done in any order. Each needs a fresh start: press *
 
 | Reading | Before | After 5 minutes |
 |---|---|---|
-| **OUTPUT** | 100 MW | 80 MW |
+| **OUTPUT** | 100 MWe | 80 MWe |
 | **REACTOR POWER** | 100 % | 79 % |
 | **AVG COOLANT TEMPERATURE** | 580 °F (304.4 °C) | 590 °F (310 °C) |
 
@@ -127,11 +129,11 @@ Heat still made in the core after a **SCRAM** from a long run at full power:
 
 | Time | Share of full power | Heat |
 |---|---|---|
-| 1 minute | 4.4 % | 13 MW |
-| 10 minutes | 2.5 % | 7.4 MW |
-| 1 hour | 1.4 % | 4.3 MW |
-| 6 hours | 0.94 % | 2.8 MW |
-| 1 day | 0.67 % | 2.0 MW |
+| 1 minute | 4.4 % | 13 MWt |
+| 10 minutes | 2.5 % | 7.4 MWt |
+| 1 hour | 1.4 % | 4.3 MWt |
+| 6 hours | 0.94 % | 2.8 MWt |
+| 1 day | 0.67 % | 2.0 MWt |
 
 A reactor that has just started has little of this heat. One that has run for weeks has all of it. This is why cooling has to go on for days, and why losing it matters even after a trip.
 
@@ -216,7 +218,7 @@ This is a small plant designed for learning. It behaves like a real pressurized 
 - **The main steam valve does not close for every broken steam line.** A real plant also closes it on high steam flow with falling temperature. Here a break of 30 % at full power left it open, and steam pressure fell to 39 psi (0.27 MPa) in 10 minutes. Press **CLOSE** on the valve yourself (section 3.3.3).
 - **There are no radiation monitors.** A real crew uses them to recognize a broken steam generator tube. Here the signs are a steam generator level that rises while the pressurizer empties.
 - **Hydrogen never burns.** It can pass the limit at which it burns in the containment building, and the alarm comes on, but nothing ignites. At Three Mile Island it did burn.
-- **Spray with the coolant pump stopped.** TODO-973
+<!-- TODO-973: spray with the coolant pump stopped. -->
 
 **What is left out.** Nothing here works out radiation doses or releases. The plant does not age: the fuel does not wear out. Refueling is not included.
 

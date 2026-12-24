@@ -88,13 +88,11 @@ var SKIP_ORPHANS = /^00_REVISION_HISTORY/;
 // will flag it. That is the intended outcome: go and look, then split the entry.
 var DIFF_ONLY = {
   41: 'subcooling margin at full power',
-  11: 'LO SUBCOOL green boundary',
   11.1: 'LO SUBCOOL setpoint',
   33: 'leg ΔT at rated',
   8: 'DNB margin / cavitation onset / steam-dump band',
   0.8: 'rod AUTO deadband',
   389: 'fuel temperature above coolant',
-  0.5: '°C per ppm boron worth',
   // NOT 50. It was listed here for the RHR cooldown RATE (50 °C/h → 90 °F/h) and
   // the gate immediately caught the conflict: 50 °C is also an absolute
   // temperature in this plant — the Mode 5 RCS (~122 °F) and the RHR sink. The
@@ -230,7 +228,7 @@ if (orphans.length) {
     console.log(Y + '  ✗' + X + ' ' + o.file + ':' + o.line + '  ' + B + o.text + X);
     console.log(D + '      ' + o.ctx + X);
   });
-  console.log(D + '\n  Quote US first with SI in parentheses — see Manuals/README.md "Units".' + X + '\n');
+  console.log(D + '\n  Quote US first with SI in parentheses — see CLAUDE.md "US customary first".' + X + '\n');
 }
 
 // Every DIFF_ONLY quantity must actually be present — an entry that matches
