@@ -53,7 +53,7 @@ var MUTATIONS = {
   flagless: function () { edit('index.html', function (s) { return s.replace('window.RD && RD.Flags && sec', 'sec'); }); },   // FLAGS
   focus: css('\n:focus-visible{outline:none}'),                    // FOCUS
   h1: function () { edit('about.html', function (s) { return s.replace('</main>', '<h1>x</h1></main>'); }); },
-  alt: function () { edit('physics.html', function (s) { return s.replace(/ alt="[^"]*"/, ' alt=""'); }); },
+  alt: function () { edit('index.html', function (s) { return s.replace(/ alt="[^"]*"/, ' alt=""'); }); },
   missing: function () { fs.rmSync(path.join(OUT, 'site', 'shots', 'board_860.webp')); },   // srcset only
   weight: function () { fs.appendFileSync(path.join(OUT, 'site', 'shots', 'step.webp'), Buffer.alloc(1300000)); },
   wip: function () { edit('index.html', function (s) { return s.replace('id="wip" hidden', 'id="wip"'); }); },   // NOJS

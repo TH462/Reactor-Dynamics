@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Physics: Reactor Dynamics</title>
-    <meta name="description" content="Four experiments to try on the simulated plant, what each one shows about a real reactor, and how its numbers compare with published ones.">
+    <meta name="description" content="What the simulator models, from six-group delayed neutrons to condenser vacuum, and the plant dynamics you can learn from it.">
     <link rel="canonical" href="https://reactordynamics.com/physics.html">
     <meta property="og:site_name" content="Reactor Dynamics">
     <meta property="og:url" content="https://reactordynamics.com/physics.html">
     <meta property="og:title" content="Physics: Reactor Dynamics">
-    <meta property="og:description" content="Four experiments to try on the simulated plant, what each one shows about a real reactor, and how its numbers compare with published ones.">
+    <meta property="og:description" content="What the simulator models, from six-group delayed neutrons to condenser vacuum, and the plant dynamics you can learn from it.">
     <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
     <meta property="og:image:width" content="1915">
     <meta property="og:image:height" content="1045">
@@ -17,7 +17,7 @@
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Physics: Reactor Dynamics">
-    <meta name="twitter:description" content="Four experiments to try on the simulated plant, what each one shows about a real reactor, and how its numbers compare with published ones.">
+    <meta name="twitter:description" content="What the simulator models, from six-group delayed neutrons to condenser vacuum, and the plant dynamics you can learn from it.">
     <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
     <link rel="stylesheet" href="site/site.css">
@@ -57,116 +57,31 @@
 <main class="doc parts">
   <div class="doc-head">
     <h1>Physics behind the simulator</h1>
-    <p>The simulator solves these equations 50 times for every second of plant time. A scenario can break a pipe, but what follows is calculated.</p>
+    <p>Run a pressurized water reactor from cold shutdown to full power. Inject failures, or play through the 1979 <a href="ui/shell.html?engine=pwr2&amp;mmode=accidents">Three Mile Island accident</a>. The plant&rsquo;s response is calculated as you go.</p>
   </div>
-  <!-- Pictures: tools/capture_site_shots.js, which plays each case and compares it with the text and the caption.
-       Numbers: the same tool, and test/measure_stack.js, full stack, 2026-12-24, from hot_full_power.
-       The table: "tenth" is 1 / 0.322 decades a minute, 12 minutes after a trip. The last row is 0.777 % heat over 4.09 % flow, 30 minutes
-       after set_rcp off, from 50_percent with LOAD at 35 for two hours (0.23 at 10 minutes, 0.17 at 105). Sources, with pages:
-       DOE-HDBK-1019/2-93 NP-04 p. 32 and NP-03 p. 38; NRC memorandum, Olshinski to Israel, 7 Dec 1978 (ML20062F600), Table 2. -->
-  <div class="body">
-
-  <!-- Constants: engines/pwr2/pwr2_kinetics.js (beta 0.006502, mean delay 13.04 s; four decay
-       heat groups; the other systems: the headers of engines/pwr2/pwr2_*.js) and Manuals/12_SIM_PHYSICS.md 4.3, 4.5, 5.1, 5.2, 5.5. -->
-  <section class="part">
-    <h2 id="inside-the-model">How it is calculated</h2>
-    <div>
-      <table class="methods">
-        <tr class="grp"><th scope="colgroup" colspan="2">Solution</th></tr>
-        <tr><th scope="row">Time step</th><td>Fixed steps of 0.02&nbsp;seconds of plant time. At 600&times; and 3600&times; the same equations run in steps of 0.5&nbsp;seconds.</td></tr>
-        <tr><th scope="row">Numerical method</th><td>Neutron kinetics and fuel temperature are solved exactly over each step. Loop pressure is found by iteration. The rest steps forward in time.</td></tr>
-        <tr><th scope="row">Water and steam properties</th><td>Temperature, enthalpy and density come from fits to IAPWS-95, for liquid, steam and mixtures of the two.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Reactor</th></tr>
-        <tr><th scope="row">Neutron kinetics</th><td>Point kinetics with six delayed-neutron groups and a fixed neutron source: seven coupled equations, solved as a matrix exponential. &beta; is 0.0065 and the prompt generation time is 20&nbsp;microseconds.</td></tr>
-        <tr><th scope="row">Reactivity</th><td>The sum of core excess, rods, boron, Doppler, moderator density, steam voids and xenon, recalculated every step.</td></tr>
-        <tr><th scope="row">Doppler</th><td>A logarithmic function of average fuel temperature, fixed by its values at hot zero power and full power.</td></tr>
-        <tr><th scope="row">Moderator</th><td>Calculated from the density of the water in the core, with a factor for boron concentration.</td></tr>
-        <tr><th scope="row">Rod worth</th><td>An S-shaped curve of position for each of two groups. Total worths are measured values for a Westinghouse four-loop plant.</td></tr>
-        <tr><th scope="row">Fuel and cladding</th><td>Heat balances on one average fuel rod, with a separate hot node for cladding that is uncovered.</td></tr>
-        <tr><th scope="row">Xenon</th><td>Two equations, for iodine-135 and xenon-135, with production, decay and burnout.</td></tr>
-        <tr><th scope="row">Decay heat</th><td>Four groups that build up and decay, fitted within 5&nbsp;% to ANS&nbsp;5.1-1971 plus actinides from 1&nbsp;second to 28&nbsp;hours.</td></tr>
-        <tr><th scope="row">Cladding oxidation</th><td>The Baker-Just rate equation. The heat goes to the uncovered cladding, and the hydrogen is tracked into the coolant and containment.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Reactor coolant system</th></tr>
-        <tr><th scope="row">Coolant loop</th><td>Mass and energy balances on nine volumes in a ring, plus the vessel heads. All share one pressure, solved so that the water and steam fill the space they have.</td></tr>
-        <tr><th scope="row">Flow</th><td>One momentum equation for the loop: pump head, friction and buoyancy. Pump speed comes from the torque on the rotor and its inertia.</td></tr>
-        <tr><th scope="row">Pressurizer</th><td>Three regions: steam, saturated water, and cooler water from the loop. Heaters, spray, surge flow and heat loss enter their mass and energy balances.</td></tr>
-        <tr><th scope="row">Boron</th><td>A mass balance over charging, letdown, injection and leaks, with mixing delays for the charging line and the volume control tank.</td></tr>
-        <tr><th scope="row">Pipe breaks</th><td>Choked flow by the homogeneous equilibrium model, from the pressure and enthalpy at the break.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Secondary side</th></tr>
-        <tr><th scope="row">Steam generator</th><td>One mass and energy balance on the secondary water. Heat transfer is a conductance times a temperature difference, reduced as the tubes uncover.</td></tr>
-        <tr><th scope="row">Level</th><td>Calculated from the water mass. Shrink and swell are a filter on steam flow, added to the narrow-range reading and fitted to published transient plots.</td></tr>
-        <tr><th scope="row">Feedwater</th><td>Two pumps and a regulating valve, driven by a three-element controller on level, steam flow and feed flow.</td></tr>
-        <tr><th scope="row">Turbine</th><td>The simplest part of the model: steam flow times its heat above feedwater times one third, corrected for condenser temperature.</td></tr>
-        <tr><th scope="row">Condenser</th><td>A heat balance on the circulating water gives the condensing temperature. Its saturation pressure, plus any air, gives the vacuum.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Safety systems and instruments</th></tr>
-        <tr><th scope="row">Emergency core cooling</th><td>Injection flow is read from pump curves at the current pressure. The accumulator is a tank of water under expanding nitrogen.</td></tr>
-        <tr><th scope="row">Containment</th><td>One mass and energy balance on air and steam. Heat loss to the structure uses the Uchida condensation data. Spray and fan coolers are included.</td></tr>
-        <tr><th scope="row">Reactor protection</th><td>Instrument readings are compared with setpoints, with time delays and permissives. The &Delta;T setpoints are recalculated as conditions change. Most values come from the safety analysis report for the Ginna plant in New York.</td></tr>
-        <tr><th scope="row">Instruments</th><td>A first-order lag plus random noise on each channel. Protection and automatic control read these values, not the calculated ones.</td></tr>
-      </table>
+  <!-- Features: each one is in engines/pwr2/ and described in Manuals/12_SIM_PHYSICS.md. -->
+  <div class="body phys">
+  <section>
+    <h2 id="modeled">What is modeled</h2>
+    <div class="feats">
+      <div><h3>Reactor</h3><ul><li>Six-group delayed neutrons</li><li>Doppler and moderator feedback</li><li>Control rod and boron worth</li><li>Xenon-135 and iodine-135</li><li>Decay heat</li><li>Zirconium-steam reaction</li></ul></div>
+      <div><h3>Coolant system</h3><ul><li>Boiling anywhere in the loop</li><li>Natural circulation</li><li>Non-equilibrium pressurizer</li><li>Charging and letdown</li><li>Choked break flow</li></ul></div>
+      <div><h3>Steam side</h3><ul><li>Shrink and swell</li><li>Three-element feed control</li><li>Steam dumps</li><li>Turbine load follow</li><li>Condenser vacuum</li></ul></div>
+      <div><h3>Safety systems</h3><ul><li>Safety injection and accumulator</li><li>Auxiliary feedwater</li><li>Residual heat removal</li><li>Containment cooling</li><li>OT&Delta;T and OP&Delta;T trips</li><li>Instrument lag and noise</li></ul></div>
     </div>
   </section>
-
-  <section class="part">
-    <h2 id="how-close">How close it is</h2>
-    <div>
-      <p>None of these three results was set to match the published one.</p>
-      <table class="methods compare">
-        <tr><th scope="col">After a trip</th><th scope="col">This plant</th><th scope="col">Published</th></tr>
-        <tr><th scope="row">Neutrons fall to a tenth</th><td>every 3.1 minutes</td><td>every 3 minutes (<a href="https://www.osti.gov/biblio/10144945" rel="noopener">DOE handbook</a>)</td></tr>
-        <tr><th scope="row">Xenon peaks</th><td>at 8&frac12; hours</td><td>at 10 to 11 hours (<a href="https://www.osti.gov/biblio/10144945" rel="noopener">DOE handbook</a>)</td></tr>
-        <tr><th scope="row">Heat per 1&nbsp;% of flow, pump off, from 35&nbsp;% power</th><td>0.19&nbsp;% of full heat</td><td>0.20 and 0.22&nbsp;% at two plants (<a href="https://www.nrc.gov/docs/ML2006/ML20062F600.pdf" rel="noopener">NRC memo, 1978</a>)</td></tr>
-      </table>
-      <p>Our xenon peaks early because the model was fitted to the height of the peak in a Westinghouse training document, not to its time.</p>
-    </div>
-  </section>
-
-  <section class="part">
-    <h2 id="what-is-left-out">What it leaves out</h2>
-    <div>
-      <p>Point kinetics has no flux shape, so there is no axial offset, no spatial xenon oscillation and no single stuck rod. The fuel is one average rod, and departure from nucleate boiling (DNB) is not calculated. Fuel burnup and samarium are not tracked. Each protection signal has one channel, so there is no two-of-four logic. Safety injection never empties its tank, so there is no switch to sump recirculation. Hydrogen does not burn, and radiation doses are not calculated.</p>
-      <p>The <a href="https://github.com/TH462/Reactor-Dynamics/blob/main/Manuals/12_SIM_PHYSICS.md" rel="noopener">physics document</a> has the equations, and the <a href="manuals/index.html">manual</a> lists more differences.</p>
-    </div>
-  </section>
-
-  <section class="part">
-    <h2 id="power-follows-the-load">Power follows the turbine</h2>
-    <div>
-      <p>At <a href="ui/shell.html?engine=pwr2&amp;init=hot_full_power">full power</a>, type 70 in the <strong>LOAD</strong> box and leave the control rods alone. The turbine takes less heat, so the cooling water warms from 580&nbsp;&deg;F (304&nbsp;&deg;C) to about 594&nbsp;&deg;F (312&nbsp;&deg;C) in six minutes. Warmer water slows the chain reaction, and reactor power falls to 70&nbsp;% too. Real reactors of this type are designed to do that.</p>
-      <figure class="fig">
-        <picture><source media="(max-width: 699px)" srcset="site/shots/load_m.webp" width="760" height="686"><img src="site/shots/load.webp" width="1440" height="626" alt="Strip chart: electrical output and reactor power fall together from 100 to 70 while the average coolant temperature rises."></picture>
-        <figcaption>FIG. 1. OUTPUT CUT FROM 100 TO 70 MWe, 30 MIN</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section class="part">
-    <h2 id="heat-after-a-trip">The fuel keeps making heat after a trip</h2>
-    <div>
-      <p>At <a href="ui/shell.html?engine=pwr2&amp;init=hot_full_power">full power</a>, press <strong>SCRAM</strong> twice. This is a trip, an emergency shutdown: the control rods drop in and the chain reaction all but stops. A minute later the fuel still makes 4.4&nbsp;% of full heat, about 13&nbsp;megawatts. A day later it makes 2. The split atoms are radioactive and keep giving off heat, so a reactor needs cooling long after it shuts down.</p>
-    </div>
-  </section>
-
-  <section class="part">
-    <h2 id="xenon">Xenon rises for hours after a trip</h2>
-    <div>
-      <p>Trip the reactor from <a href="ui/shell.html?engine=pwr2&amp;init=hot_full_power">full power</a> and run the clock at 3600&times;. Xenon is a gas that forms in the fuel and absorbs neutrons, which burn most of it away while the reactor runs. After the trip it builds up for 8&frac12; hours, to 1.9 times the usual amount, and is back to normal after about 27. To restart sooner, operators have to pull the rods further out.</p>
-      <figure class="fig">
-        <picture><source media="(max-width: 699px)" srcset="site/shots/xenon_m.webp" width="760" height="686"><img loading="lazy" src="site/shots/xenon.webp" width="1440" height="626" alt="Strip chart: xenon rises for eight and a half hours after the trip and then starts to fall, while decay heat drops quickly and levels off."></picture>
-        <figcaption>FIG. 2. XENON AND DECAY HEAT, 12 HOURS</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section class="part">
-    <h2 id="natural-circulation">Water flows with the pump off</h2>
-    <div>
-      <p>Trip the reactor from <a href="ui/shell.html?engine=pwr2&amp;init=hot_full_power">full power</a> and switch off the coolant pump. After ten minutes the flow has leveled out near 6&nbsp;% of normal, a figure for this plant only. Water leaves the reactor at about 563&nbsp;&deg;F (295&nbsp;&deg;C) and returns at about 536&nbsp;&deg;F (280&nbsp;&deg;C). Hot water is lighter, so it rises to the steam generator, cools and sinks back. Real plants rely on this when their pumps stop.</p>
-      <figure class="fig">
-        <img loading="lazy" src="site/shots/natural.webp" width="1400" height="1119" alt="The reactor, the coolant loop and the steam generator with the pump off: the water leaving the reactor is hotter than the water coming back.">
-        <figcaption>FIG. 3. COOLANT LOOP 10 MINUTES AFTER THE PUMP STOPPED</figcaption>
-      </figure>
-    </div>
+  <section>
+    <h2 id="dynamics">Plant dynamics you can learn</h2>
+    <dl class="dyn">
+      <div><dt>Power follows the turbine</dt><dd>When the turbine takes more steam, the coolant cools. Cooler water slows neutrons better, so reactor power rises to match.</dd></div>
+      <div><dt>Doppler feedback</dt><dd>When power rises, the fuel heats up and absorbs more neutrons. This limits the rise within seconds.</dd></div>
+      <div><dt>Delayed neutrons</dt><dd>A small share of the neutrons appear seconds after fission. They make power change slowly enough to control.</dd></div>
+      <div><dt>Xenon</dt><dd>It absorbs neutrons, and it builds up for hours after a trip or a drop in power. The operator makes up for it with boron and rods.</dd></div>
+      <div><dt>Decay heat</dt><dd>The fuel keeps making heat after the reactor shuts down, so the core always needs cooling.</dd></div>
+      <div><dt>Pressure and boiling</dt><dd>The pressurizer keeps the coolant from boiling. If pressure falls far enough, the coolant boils and the core can lose its water.</dd></div>
+      <div><dt>Natural circulation</dt><dd>With the coolant pump off, hot water rises to the steam generator, cools and sinks back to the reactor.</dd></div>
+      <div><dt>Shrink and swell</dt><dd>When steam flow rises, bubbles expand and the steam generator level goes up first. Then it falls as the water boils away.</dd></div>
+    </dl>
   </section>
   </div>
 </main>

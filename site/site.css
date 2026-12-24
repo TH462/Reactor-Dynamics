@@ -215,16 +215,23 @@ html[data-channel="dev"] .brand-test {
 }
 
 /* About and Physics: short parts, heading at the left and content at the right, as on the home page. */
+/* physics.html: the feature list beside the explained dynamics; one screen on a desktop */
+.body.phys { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 24px; }
+.phys h2 { border: 0; margin: 0 0 14px; padding: 0; }
+.phys h3 { margin: 0 0 6px; color: var(--dim); font: 500 13px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.feats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 24px; }
+.feats ul { margin: 0; padding: 0; list-style: none; font-size: 15px; line-height: 1.7; }
+.body .feats li { margin: 0; padding: 0; border: 0; color: var(--text-2); }
+.body .feats li::before { content: none; }
+.dyn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 32px; margin: 0; }
+.dyn dt { color: var(--text); font-weight: 500; }
+.dyn dd { margin: 2px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.5; }
+@media (min-width: 640px) { .feats, .dyn { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .body.phys { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; } }
 .part { display: grid; grid-template-columns: minmax(0, 1fr); padding: 24px 0 20px; }
 .part + .part { border-top: 1px solid var(--border); }
 .body .part h2 { border: 0; margin: 0 0 10px; padding: 0; }
 .part .fig { margin: 16px 0 12px; max-width: 680px; }
-.methods { width: 100%; max-width: 760px; margin: 0 0 16px; border-collapse: collapse; font-size: 15px; }
-.methods th, .methods td { padding: 8px 0; border-top: 1px solid var(--rule-2); text-align: left; vertical-align: top; color: var(--text-2); font-weight: 400; }
-.methods th { width: 34%; padding-right: 16px; color: var(--text); font-weight: 500; }
-.methods tr:first-child > * { border-top: 0; padding-top: 0; }
-.methods .grp th { width: auto; padding: 26px 0 8px; border-top: 0; color: var(--text); font: 500 14px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
-.methods .grp:first-child th { padding-top: 0; }
 .compare td { padding-right: 16px; }
 .compare tr:first-child > * { color: var(--muted); }
 .compare td:last-child, .compare th:last-child { padding-right: 0; }
