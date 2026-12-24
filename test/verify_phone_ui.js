@@ -44,6 +44,12 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   pipes: ['states', PV, "'Feed', 916, 113", "'Feed', 916, 132", 'drawing'],
   joined: ['states', PV, "['imsgti1p0rm', 912, 581, 661]", "['imsgti1p0rm', 912, 591, 661]"],
   tags: ['tags', PV, "return !!(s.instruments || {}).accumulators_discharging;", 'return false;'],
+  windows: ['windows', PC, 'html.pv-on .manual-body { flex-direction: column; }', ''],
+  thumb: ['windows', PC, 'html.pv-on .mission-modal .seg button { min-height: 44px;', 'html.pv-on .mission-modal .seg button { min-height: 24px;', 'windows'],
+  zoom: ['windows', PC, 'html.pv-on .fb-note { font-size: 16px; }', '', 'windows'],
+  tickbox: ['windows', PC, '.fb-attach:not([hidden]) {', '.fb-attach {', 'windows'],
+  wide: ['windows', PC, 'html.pv-on .manual-head .btn, html.pv-on .mission-head .btn { white-space: nowrap; }', 'html.pv-on .mission-modal .btn { white-space: nowrap; }', 'windows'],
+  chapter: ['windows', AP, 'nav.scrollLeft = cur.offsetLeft', 'nav.scrollLeft = 0 * cur.offsetLeft', 'windows'],
   guided: ['guided', PV, '|| hook.guided()', ''],
   simple: ['others', AP, "return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard;", "return ui.plant === 'pwr';"],
   text: ['guided', PV, 'left0 = !on && (left0 || was);', 'left0 = false;'],
@@ -262,6 +268,29 @@ function same() {   // the phone's figures against the board's own tiles and dri
       ok('scram', !f1 && f2, 'SCRAM: first press arms (' + f1 + '), second trips (' + f2 + ')');
       var al = await p.evaluate(function () { var b = [].filter.call(document.querySelectorAll('.pv-bar .pv-key'), function (x) { return /^Alarms/.test(x.textContent); })[0], s = RD.PwrBoard.lastSnapshot(); return { red: b.classList.contains('pv-new'), t: b.textContent, n: s.alarms.filter(function (a) { return a.state !== 'clear'; }).length }; });
       ok('alarms', al.red && al.n > 0 && al.t === 'Alarms ' + al.n, 'the alarm key counts and turns red (' + al.t + ')'); await p.context().close();
+    },
+    windows: async function () {   // Main Menu, Feedback, Settings, Help, Manual (owner, 2026-12-24): the whole screen, thumb-size keys, no zoom on typing
+      var bad = [], n = 0, S = [[360, 640], [393, 760]], W = { mainMenuBtn: 'missionOverlay', fbHeaderBtn: 'feedbackOverlay', settingsBtn: 'settingsOverlay', helpBtn: 'helpOverlay', manualBtn: 'manualOverlay' };
+      for (var i = 0; i < S.length; i++) for (var b in W) {
+        var p = await open(S[i][0], S[i][1], true); await p.evaluate(function (b) { document.getElementById(b).click(); }, b); await p.W(500);
+        if (b === 'fbHeaderBtn') await p.evaluate(function () { document.getElementById('fbSendBlock').hidden = false; });   // no endpoint here, so the form is hidden
+        if (b === 'manualBtn') { await p.locator('#manualNav [data-msec]').nth(4).tap(); await p.W(300); }
+        var r = await p.evaluate(function (id) {
+          var o = document.getElementById(id), m = o.firstElementChild.getBoundingClientRect(), bad = [], n = 0;
+          if (m.width < innerWidth - 1 || m.height < innerHeight - 1) bad.push('window ' + Math.round(m.width) + 'x' + Math.round(m.height));
+          [].forEach.call(o.querySelectorAll('button, textarea'), function (e) {
+            var q = e.getBoundingClientRect(); if (!e.checkVisibility() || !q.width) return; n++;
+            if (q.height < 43.5) bad.push((e.textContent.trim() || e.id).slice(0, 18) + ' ' + Math.round(q.height) + ' high');
+            if (!e.closest('.manual-nav') && (q.left < -1 || q.right > innerWidth + 1)) bad.push((e.textContent.trim() || e.id).slice(0, 18) + ' off the side');
+            if (e.tagName === 'TEXTAREA' && parseFloat(getComputedStyle(e).fontSize) < 16) bad.push('typing zooms the page');
+          });
+          var ab = o.querySelector('#fbAbout[hidden]'); if (ab && ab.checkVisibility()) bad.push('an empty tick box');
+          var c = o.querySelector('.manual-content'), on = o.querySelector('.manual-nav .on');
+          if (c) { if (c.clientWidth < innerWidth - 2) bad.push('page ' + c.clientWidth + ' wide'); var q = on.getBoundingClientRect(); if (q.left < 0 || q.right > innerWidth) bad.push('the open chapter is out of sight'); }
+          return { bad: bad, n: n };
+        }, W[b]); n += r.n; bad = bad.concat(r.bad.map(function (x) { return W[b] + ' ' + S[i][0] + ': ' + x; })); await p.context().close();
+      }
+      ok('windows', n > 60 && !bad.length, 'five windows at two sizes fill the screen, ' + n + ' keys at least 44 px high, no zoom on typing, the open chapter in sight: ' + (bad.slice(0, 5).join('; ') || 'all'));
     },
     names: async function () {
       var bad = [], n = 0, all = 0, S = [[360, 640], [393, 760]];

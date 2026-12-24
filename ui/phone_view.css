@@ -123,3 +123,22 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 /* the clock's own line says all of this on this layout: plant time passed, why the clock slowed, PAUSED (app.js phoneClock) */
 html.pv-on .warp-tab, html.pv-on .paused-veil { display: none !important; }
 .pv-only { display: none; } html.pv-on .pv-only { display: inline; } html.pv-on .pv-not, html.pv-on #helpTourBtn { display: none; }
+/* The windows (Main Menu, Manual, Help, Feedback, Settings) on a phone held upright: the whole screen, keys for a thumb, and
+   16 px in a text box, because Safari zooms the page for anything smaller (owner, 2026-12-24: "Does the feedback and other
+   menus look good on the phone?"). */
+html.pv-on .mission-overlay, html.pv-on .manual-overlay { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+html.pv-on .mission-overlay > .mission-modal:not(.halt-modal), html.pv-on .manual-modal { width: 100% !important; max-width: none; height: 100% !important; max-height: none !important; border: 0; border-radius: 0; }
+html.pv-on .mission-modal .btn, html.pv-on .manual-modal .btn { min-height: 44px; min-width: 44px; font-size: 15px; } html.pv-on .manual-head .btn, html.pv-on .mission-head .btn { white-space: nowrap; }
+html.pv-on .mission-head, html.pv-on .manual-head { padding: 6px 8px 6px 16px; } html.pv-on .mission-title, html.pv-on .manual-title { font-size: 18px; }
+html.pv-on .mission-modal .seg button { min-height: 44px; min-width: 52px; font-size: 15px; } html.pv-on .set-row .k { font-size: 15.5px; }
+html.pv-on #soundVol { height: 44px; min-width: 0; accent-color: #46a35e; }
+html.pv-on .help-body p, html.pv-on .fb-lead, html.pv-on .manual-content { font-size: 15.5px; line-height: 1.5; }
+html.pv-on .fb-hint { font-size: 14px; } html.pv-on .fb-mail { font-size: 16px; padding: 10px 0; }
+html.pv-on .fb-note { font-size: 16px; } html.pv-on .fb-attach { font-size: 15px; min-height: 44px; } html.pv-on .fb-attach input { width: 22px; height: 22px; }
+html.pv-on .fb-send-btn { width: 100%; margin-top: 12px; } html.pv-on .fb-send label { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text); } html.pv-on .fb-send .fb-attach:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+/* the manual: the chapters are a row to swipe above the page, not a column beside it */
+html.pv-on #manualTab { display: none; } html.pv-on .manual-body { flex-direction: column; }
+html.pv-on .manual-nav { flex: none; flex-direction: row; gap: 6px; padding: 6px 10px; overflow: auto hidden; border-right: 0; border-bottom: 1px solid var(--border); }
+html.pv-on .manual-nav button { flex: none; min-height: 44px; padding: 0 12px; font-size: 14.5px; white-space: nowrap; } html.pv-on .mnav-sep { display: none; }
+html.pv-on .manual-nav button.on { box-shadow: inset 0 -2px 0 var(--running); }
+html.pv-on .manual-content { min-height: 0; padding: 16px; overflow-wrap: break-word; } html.pv-on .manual-content table { font-size: 14px; }

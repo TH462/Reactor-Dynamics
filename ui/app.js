@@ -14232,6 +14232,8 @@
     }).join('') + '<div class="mnav-sep">Instructor</div>' + live.map(function (s) {
       return '<button data-msec="' + s.id + '" class="' + (ui.manualSection === s.id ? 'on' : '') + '">' + s.label + '</button>';
     }).join('');
+    var nav = $('manualNav'), cur = nav.querySelector('.on');   // the phone's chapters are a row: keep the open one in sight
+    if (cur && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - nav.offsetLeft - 12;
     var h;
     if (ui.manualSection === 'procedures') h = mProcedures();
     else if (ui.manualSection === 'accidents') h = mAccidents();

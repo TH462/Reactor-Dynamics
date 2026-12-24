@@ -647,7 +647,9 @@
           <div class="help-body">
             <div class="help-sec">
               <h4>Learn on a real plant model</h4>
-              <p>The left side is the plant — operate rods, pumps, valves, feed, and the turbine
+              <p class="pv-only">The diagram is the plant. The six gauges above it are the ones to watch.
+              Alarms, Chart and Instructor are along the bottom, and ☰ holds the rest.</p>
+              <p class="pv-not">The left side is the plant — operate rods, pumps, valves, feed, and the turbine
               there. The right column is the simulator: time, the session bar, the reference
               tabs and the Instructor. The System Scanner is the line under the board. Same
               high-fidelity physics whether you are learning the basics or practicing failures.</p>
@@ -656,9 +658,9 @@
               <h4>Where to start</h4>
               <p><b>Play</b> starts the clock — the ▶ button flashes whenever the plant is stopped. <span class="pv-not"><b>F11</b> goes fullscreen, which suits the board.</span><br>
               <span class="pv-only"><b>Tap a machine</b> or a card on the diagram to open its controls and readings.<br></span>
-              <b>Instructor</b> (right column) — free-play coaching and, later, guided voices.<br>
+              <b>Instructor</b> <span class="pv-not">(right column)</span> — free-play coaching and, later, guided voices.<br>
               <b>Manual</b> — full operator reference and written procedures.<br>
-              <b>Main Menu</b> (in the tools row, beside Settings) — starting condition, Walkthroughs (interactive procedures that check themselves off the instruments) and reset.<br>
+              <b>Main Menu</b> (<span class="pv-not">in the tools row, beside Settings</span><span class="pv-only">under ☰</span>) — starting condition, Walkthroughs (interactive procedures that check themselves off the instruments) and reset.<br>
               <span class="pv-not"><b>System Scanner</b> (the line under the board) — hover anything for what it is and how to use it.</span></p>
             </div>
             <div class="help-sec">
@@ -685,7 +687,7 @@
             </div>
             <div class="help-sec">
               <h4>Rewind &amp; speed</h4>
-              <p><b>Rewind</b> (by the strip chart) restores an earlier plant state so you can try
+              <p><b>Rewind</b> (<span class="pv-not">by the strip chart</span><span class="pv-only">in Chart</span>) restores an earlier plant state so you can try
               again. <b>Speed</b> has two tiers: 1×–60× run the full physics; <b>600× and 3600×
               are WARP</b> — the same physics at a coarser step, for xenon, decay heat and long
               heatups. WARP drops to 60× by itself when the plant moves fast, and the readout
@@ -693,7 +695,7 @@
               cannot keep up). Optional fast-forward dropout still drops you to 1× when
               something needs attention.</p>
             </div>
-            <div class="help-sec">
+            <div class="help-sec pv-not">
               <h4>Keyboard</h4>
               <p class="mono help-keys">Space — play / pause · 1–6 — speed · A — ack all alarms ·
               M — manual · ? — this guide · Esc — close / cancel</p>
