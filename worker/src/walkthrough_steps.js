@@ -5,34 +5,34 @@ export const WALKTHROUGH_STEPS = {
   "Withdraw the shutdown bank all the way out.",
   "Confirm the turbine is tripped (shut off from steam).",
   "Set auxiliary feed to AUTO so it holds the steam generator's water level.",
-  "Confirm the steam dump is closed.",
-  "Open letdown now, before rising pressure closes the path through residual heat removal (RHR).",
+  "Confirm the steam dump is closed, so the heat stays in the plant.",
+  "Open letdown, the way water leaves the plant, before rising pressure closes the other way out.",
   "Turn on pressurizer spray before the heaters start raising pressure.",
-  "Let the pumps heat the plant to 330 °F, then raise PRIMARY PRESSURE to 665 psi.",
-  "Open the accumulator valve while PRIMARY PRESSURE is between 665 and 1615 psi.",
+  "Let the pumps heat the plant to 330 °F, then raise pressure to 665 psi.",
+  "Open the valve to the accumulators, the emergency water tanks, between 665 and 1615 psi.",
   "Let the pumps heat the plant to 542 °F.",
   "Confirm water still leaves through letdown now that RHR has closed.",
-  "Set the steam dump to hold the steam generator's pressure, SG PRESS.",
+  "Set the steam dump to hold steam pressure (SG PRESS) at 1020 psi.",
   "Raise PRIMARY PRESSURE to normal operating pressure.",
-  "Confirm the plant is in Hot Standby (Mode 3)."
+  "Confirm the plant is in Mode 3, Hot Standby."
  ],
  "pwr_startup": [
-  "Verify the plant is in Hot Standby (Mode 3).",
-  "Set boron to 920 ppm for this startup.",
+  "Confirm the plant is in Mode 3, Hot Standby.",
+  "Set boron to 920 ppm. It decides how far out the rods are when the reactor goes critical.",
   "Get the steam generator (SG) ready before the reactor goes critical.",
-  "Plot the first 1/M point before any rod moves.",
+  "Plot the first 1/M point. The plot predicts the rod position where the reactor goes critical.",
   "Plot the second 1/M point after the first rod withdrawal.",
   "Plot the third 1/M point.",
   "Plot the fourth 1/M point after a shorter rod withdrawal.",
   "Plot the last 1/M point. Step 10 uses its prediction.",
   "Block the source range trip once the plant gives permission (P-6).",
-  "Make the reactor critical, with STARTUP RATE between +0.3 and +1.0.",
-  "Hold power steady near 1.0e-8 A and find the critical rod position.",
+  "Make the reactor critical: the chain reaction keeps itself going. Hold STARTUP RATE at +0.3 to +1.0.",
+  "Hold power near 1.0e-8 A. Find the critical rod position.",
   "Raise power to about 1 %, where the water starts to warm.",
   "Start main feed, then put auxiliary feed on standby.",
   "Raise power past 5 %, into Mode 1, At Power.",
   "Start the turbine and let reactor power rise to match it.",
-  "Block the two startup trips.",
+  "Block the two startup trips, which would shut the reactor down at 25 % and 35 %.",
   "Confirm the plant is in Mode 1, At Power."
  ],
  "pwr_raise_power": [
@@ -57,9 +57,9 @@ export const WALKTHROUGH_STEPS = {
  "pwr_pressure_control": [
   "Switch both pressure controls off and see that pressure holds.",
   "Lower the pressure to 2200 psi with spray.",
-  "Raise the pressure again with the heaters.",
+  "Raise the pressure again with the heaters. They are much slower than the spray.",
   "Switch both controls to AUTO.",
-  "Lower the setpoint, the pressure AUTO aims for, and watch AUTO spray.",
+  "Lower the setpoint, the pressure AUTO aims for, and watch AUTO open the spray.",
   "Put the setpoint back and watch AUTO use the heaters."
  ],
  "pwr_sg_level": [
@@ -74,13 +74,13 @@ export const WALKTHROUGH_STEPS = {
   "Start adding boron before you lower the load.",
   "Lower the load to 75 MW. The reactor follows the turbine.",
   "Lower the load to 50 MW. Insert rods to cool the water.",
-  "Lower the load to 30 MW at 2 MW/min.",
+  "Lower the load to 30 MW at 2 MW/min. At low load the reactor is slower to follow.",
   "Lower the load to 15 MW. Steady the temperature."
  ],
  "pwr_shutdown": [
   "Shut the reactor down.",
-  "Set the turbine's LOAD to 0.",
-  "Send the decay heat to the steam dump: Mode 3, Hot Standby."
+  "Set LOAD to 0, so the turbine does not take up load at once at the next startup.",
+  "The fuel still makes heat. Send it to the steam dump: Mode 3, Hot Standby."
  ],
  "pwr_cooldown": [
   "Add the boron a cold reactor needs before any cooling starts.",
@@ -89,7 +89,7 @@ export const WALKTHROUGH_STEPS = {
   "Cool the plant with the steam dump until residual heat removal (RHR) can start.",
   "Lower the pressure setpoint as far as it goes.",
   "Turn off the heaters and lower the pressure with the spray.",
-  "Close the accumulator valve while PRIMARY PRESSURE is between 1615 and 665 psi.",
+  "Close the accumulator valve. Below 665 psi the tanks would empty into the plant.",
   "Keep the spray on until pressure is under the RHR limit.",
   "Connect RHR to the reactor water so it can cool the plant.",
   "Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.",

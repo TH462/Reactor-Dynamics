@@ -843,6 +843,7 @@
     if (this.mode === 'scenario') this._stepScenario(snapshot, simTime);
     else if (this.mode === 'follow') this._stepFollow(snapshot, simTime);
     if (this.checklist && !graded) this._stepChecklist(snapshot);
+    this._moreTick();
     this._coachStep(snapshot, simTime);
     if (!this._heldPass) this._continueRequested = false;    // a Continue click satisfies at most one pass
     this._heldPass = false;                                   // ...that ran the flow (reading hold, #811)
@@ -2431,6 +2432,15 @@
     return out;
   };
 
+  /* A `more_if` LINE STAYS once the board has read what it waits for, to the end of the step: SOURCE RANGE swings by several hundred counts, so near its
+   * number the line of startup 8 went on and off about 30 times in 13 seconds. Kept in `checklist.moreOn` { idx, on }: a new step starts it empty, a save
+   * carries it, and a Rewind restores the checkpoint's own. Written on the tick, never when a snapshot is only read. */
+  InstructorLayer.prototype._moreTick = function () {
+    var c = this.checklist, now = this._shortReads('more_if', null); if (!c || !now) return;
+    var was = c.moreOn && c.moreOn.idx === c.idx ? c.moreOn.on : [];
+    c.moreOn = { idx: c.idx, on: now.map(function (m, i) { return m || !!was[i]; }) };
+  };
+  InstructorLayer.prototype._moreShown = function () { var c = this.checklist; return c && !c.complete && c.moreOn && c.moreOn.idx === c.idx ? c.moreOn.on.slice() : null; };
   InstructorLayer.prototype._shortReads = function (list, key) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], self = this, snapshot = this._lastSnapshot;
     if (!st || !st.do || !st[list] || !snapshot) return null;
@@ -4153,7 +4163,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._shortReads('do', 'until'), more_on: this._shortReads('more_if', null), row_now: this._shortReads('accs', null),
+        do_met: this._shortReads('do', 'until'), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
@@ -4325,6 +4335,7 @@
         accs_met: this.checklist.accsState
           ? this.checklist.accsState.map(function (a) { return !!a.met; }) : null,
         accs_relief: accsRelief(this.checklist.accsState),
+        more_on: this._moreShown(),   // a short step's `more_if` lines already shown; absent in an older save: none
         /* #670 — the per-step-entry fired-set RIDES IN THE CHECKPOINT. A `scope:'full'` rewind
          * is a loadState of a saved checkpoint, so this is what makes "Rewind un-does the
          * injection and the step fires it again" true rather than an assumption. */
@@ -4405,6 +4416,7 @@
           // #670 — restored, not re-derived: a save written before this field is an empty set,
           // which is exactly what it used to behave as.
           fired: (cs.fired || []).slice(), injected: (cs.injected || []).slice(),
+          moreOn: cs.more_on ? { idx: cs.idx, on: cs.more_on.slice() } : null,
           // absent on an older save: null, i.e. the delay and the ask start again from the load
           enterT: (cs.enter_t == null ? null : cs.enter_t), injectIn: 0,
           actAsk: cs.act_ask ? { key: cs.act_ask.key, t0: cs.act_ask.t0, row: cs.act_ask.row } : null, actHold: false,

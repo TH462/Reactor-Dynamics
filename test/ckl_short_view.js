@@ -2,6 +2,7 @@
  * The typical player reads the face of the card: `ask(st, e)` is the row's own `ask`, or for a short step the actions listed for that row.
  * `apply(proc)` gives every row of a short step that text as `ask` and hides its `note` (it is behind More; `more_note` keeps it for the checks of what the text claims), so a route policy written for the old
  * form reads the new one unchanged. The run's own copy only. An injection that writes `ask` on a short step stops the run: it must change `do`.
+ * `shown(step, line)`: is that `more_if` line drawn now; without it none is.
  * `extras(id)`: what one walkthrough adds to run_ckl_short and run_style, test/ckl_short/<procedure id>.js (see Blueprint/SHORT_STEP_GUIDE.md). */
 var fs = require('fs'), path = require('path'), DIR = path.join(__dirname, 'ckl_short');
 function S() { return globalThis.RD.CklShort; }
@@ -9,7 +10,7 @@ function ask(st, e) {
   if (!e || !S() || !S().is(st)) return (e && e.ask) || '';
   return S().ask(st, st.accs.indexOf(e));
 }
-function apply(proc) {
+function apply(proc, shown) {
   (proc.steps || []).forEach(function (st, i) {
     if (!S().is(st)) return;
     (st.accs || []).forEach(function (e, k) {
@@ -18,7 +19,8 @@ function apply(proc) {
       Object.defineProperty(e, 'ask', { enumerable: false, configurable: true, get: function () { return S().ask(st, k); },
         set: function () { throw new Error(proc.id + ' step ' + (i + 1) + ' is short: an injection must change `do`, not `ask`'); } });
       if (e.note) { Object.defineProperty(e, 'more_note', { enumerable: false, configurable: true, value: e.note }); delete e.note; }
-      e.note = [S().ask(st, k)].concat((st.more_if || []).map(function (m) { return m.say; })).join(' ');   // a policy that reads a rule out of the `note` finds it on the face, or in a line drawn beside More
+      /* a policy that reads a rule out of the `note` finds it on the face, or in a line drawn beside More at that moment (`shown(step, line)`, the run's own snapshot) */
+      Object.defineProperty(e, 'note', { enumerable: true, configurable: true, get: function () { return [S().ask(st, k)].concat((st.more_if || []).filter(function (m, j) { return shown && shown(i, j); }).map(function (m) { return m.say; })).join(' '); } });
     });
     if (st.note) { Object.defineProperty(st, 'more_note', { enumerable: false, configurable: true, value: st.note }); delete st.note; }
   });
