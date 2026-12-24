@@ -28,6 +28,8 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .app.pv > .right-col { display: contents; }
 .app.pv > .right-col > .sim-controls, .app.pv > .right-col > .panel, .app.pv .bottom-row { display: none; }
 
+/* the level scales' numbers: Chromium painted them up to 10 px low at some sizes (393x660), where the board is scaled after its first layout */
+.app.pv .pwr-board-stage text { text-rendering: geometricPrecision; }
 .pv-over { position: absolute; inset: 0; z-index: 5; }
 .pv-over > * { position: absolute; }
 .pv-read { white-space: nowrap; pointer-events: none; font: 600 14px/16px var(--pv-font); font-variant-numeric: tabular-nums; }
