@@ -47,14 +47,24 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   plant-minute, 69 if the gauge is read bare), and no line moves. The text of both walkthroughs is new: ΔREF and xenon are explained in a goal line, and the order to tap
   INSERT at 619 (Raise Power 9) shows only at 100 MW, so a player who obeys it at 95 MW no longer gets stuck. Grading is unchanged.
   "Once per degree" is now "once for each degree away from 0". Lower Power says how many times to tap INSERT at each temperature, and to wait a plant-minute.
-  Startup 10's closed line no longer asks for WITHDRAW again after the player lets go, and Startup 11 keeps saying INSERT until the rods are down. Cooldown 11 says to
-  read COOLDOWN RATE from 10 plant-minutes into the step.
+  Startup 10's closed line no longer asks for WITHDRAW again after the player lets go, and Startup 11 keeps saying INSERT until the rods are down. Cooldown 11 asks for
+  COOLDOWN RATE only after 10 plant-minutes, when it has settled, and covers a rate above 0.
   (`when`, `line`, `pace`, `rules`, `until.latch`, `after_s`, `still_s` in `RD.CklShort`; `run_ckl_phone_line` and `_b` play six walkthroughs by the closed phone line alone)
 - **A number typed wrong once no longer ends a walkthrough.** With 12, 20, 40 or 60 typed in LOAD for 15, 30, 50 or 75, Raise Power waited for an OUTPUT that
   never came and tripped 37 to 98 plant-minutes later; 98 for 100 never finished, and Lower Power tripped with BORON 920 for 680. The card now asks for the
   right number again in all nine walkthroughs, and shows no done mark for a number the board never read. Three checks wait for their own number
   (BORON 855, BORON 680 or BORON CHEM plus 30, HX SPLIT 0); before, any number ticked them. A player who left Raise Power 10, Hold Power 5 or Lower Power 4
   running for 80 plant-minutes gets the way back and finishes. (`do_ever`, `exact`, `boron_gap_ppm`, `load_walk_mwe`; `run_ckl_phone_line_c`)
+- **After the taps, the card counts the wait.** A newcomer who tapped whenever the rule was lit needed 123 taps in Raise Power, ran the rods to 614 and took the water to
+  592 °F (311 °C) in step 9. The lit rule now becomes "Wait a plant-minute: 40 of 60 plant-seconds." after a set, on the card and on the closed phone line, and is judged
+  afresh when the count ends (10 plant-minutes for HX SPLIT, 5 in Hold Power). The same player now needs 91 to 97 taps and stays at 586 °F (308 °C) or below
+  (`do_wait`, `wait_s`, `n`, `deg`). A set of taps is never cut short, and a new step, a Rewind or a load is safe.
+- **Raise Power says in advance how far ΔREF falls and that it comes back**, has a line for water that is too hot (above 588 °F, 309 °C), asks for LATCH if the turbine trips, and can end
+  the boron wait of step 9 early when ΔREF already reads +7.0 °F. Lower Power 1 does its sum itself, Lower Power 5 has a line for water left too warm, and Pressure Control 3 has one for pressure
+  that went too low. Cooldown 11 no longer asks for SPRAY again after the player switched it off. The walkthroughs are called by the names on their buttons ("Startup Part 3").
+- **After a reactor trip that ends a walkthrough, Continue goes dark** and the message stands once, in the red box. The planned stop at the accumulator valve no longer reads as an emergency, a hold that
+  starts over says "counting again", a finished walkthrough opens at its first line, and the Main Menu names every starting condition in words. Heatup 10's subcooling peak is about 140 °F (78 °C), not 149
+  (MEASURED 139.6 to 140.0 on three seeds).
 - **Walkthrough wording, second pass**: every rule is a full sentence ("If the water is above 584 °F, tap INSERT 3 times."), the words over the rules say what to do
   when none applies, each goal line in Raise Power gives one reason, and the boron is always "lower the BORON number by".
 
