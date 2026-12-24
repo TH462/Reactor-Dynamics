@@ -162,7 +162,7 @@ something you did *not* choose to look at.
 |---------|--------|
 | **Play / Pause** | Start or freeze simulated time (diagram freezes when paused) |
 | **Time Warp** | The speed buttons. Two tiers. **PLAY: 1×, 5×, 10×, 60×** — the full physics at its 0.02 s step, identical at every rung. **WARP: 600×, 3600×** — the same physics at a coarser 0.5 s step, for the long quiet evolutions: xenon, decay heat, boron, a heatup or cooldown |
-| **Time warp frame** | While the clock is running faster than 1×, gray dashes move clockwise round the edge of the page. The faster the speed, the longer, thicker and quicker the dashes. A tab over the board gives the speed and the plant time that has passed since the clock left 1×. If the plant cannot be run as fast as you asked, the tab gives the speed it is running at, the same number as the one above the speed buttons. The frame follows the clock, not the button: WARP dropped or refused shows 60×, and a pause takes the frame away. Back at 1×, the tab says how much plant time passed, and the reason if an alarm or a trip slowed the clock. With reduced motion set on your computer, the dashes stand still. On a computer that is slow to draw the board, they stand still along the top edge only |
+| **Time warp frame** | While the clock is running faster than 1×, gray dashes move clockwise round the plant diagram. The faster the speed, the longer, thicker and quicker the dashes. A tab over the board gives the speed and the plant time that has passed since the clock left 1×. If the plant cannot be run as fast as you asked, the tab gives the speed it is running at, the same number as the one above the speed buttons. The frame follows the clock, not the button: WARP dropped or refused shows 60×, and a pause takes the frame away. Back at 1×, the tab says how much plant time passed, and the reason if an alarm or a trip slowed the clock. With reduced motion set on your computer, the dashes stand still. On a computer that is slow to draw the board, they stand still |
 | **Before a walkthrough speeds up** | When a walkthrough is about to raise the speed from 1× by itself, the tab says so for two seconds first, for example "Speeding up to 600× until PRIMARY PRESSURE is above 2200 psi". The plant keeps running at 1× during those two seconds. Press **Stay at 1×** to keep 1× for that step; the next step may speed up again. While it runs fast, the tab also gives what the step is waiting for and the reading now. To stop a walkthrough changing the speed at all, untick **Auto warp** under the speed buttons |
 | **Auto warp** | A box under the speed buttons, shown only during a walkthrough. Ticked (the default), the walkthrough sets the time warp for you. Unticked, the speed is yours. Beside it, up to two lines say why the speed changed; point at them for the whole message |
 | **Achieved rate** | The badge under the words **Time Warp**, above the speed buttons, reads **actual N×** — the plant-time actually passing per second of wall clock. Green: keeping up with the request. Amber: behind it — the physics cannot keep up with the request, which at 3600× is the ordinary state of most machines. Red: the page itself is stalling |
@@ -285,7 +285,7 @@ The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, o
 
 Press **Main Menu → Scenarios → Three Mile Island → Start**. State ID `three_mile_island`. The strip chart starts on pressure, subcooling, pressurizer level and coolant inventory. The plant runs at **97 %** power and **97 MWe**. The pressurizer relief valve (PORV) will stick open the next time it opens, its lamp will read CLOSED, and the AFW block valve is shut. The PORV and its lamp read active on the Inject Failure tab.
 
-Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. The clock at the top counts down (T-), and five plant-seconds later the condensate polisher trips, main feedwater is lost and the clock starts again from T+0. Below the button is a short list of the accident and of what the operators did to recover, with times; the steps you take are underlined, and the line above the list says so: *Underlined steps are yours. The rest happens by itself.* The time column has one form per kind of row: a bare time (`8 min`) is a moment, *from* a state that starts then (`from 14 min`), *by* a trend that has arrived by then (`by 27 min`), two times a spread (`25–30 min`), *~* a step cued on a reading rather than the clock (`~1 h 50 min`), and *if* a step most players never reach. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. With nothing pointed at, the board lights only when the next step is yours: the card that holds the control to press. An underlined step still open a minute (or a tenth of its time, if longer) past its listed time turns amber with a **!**, and clears when it checks off; the times are typical, steps cued on a reading ("When PRESSURIZER LEVEL is below 95 %", marked *~*) and *if* steps never turn amber, and nor do the rows that report what the plant did. A step that follows the plant, such as a valve left shut, un-checks if you undo it, unless a later step of the list undid it (STOP after START). Nothing is graded. The same holds in every Scenarios list. On Three Mile Island the line under the list gives the result once you press RCP ON, the last step: whether the fuel was damaged. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
+Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. The clock at the top counts down (T-), and five plant-seconds later the condensate polisher trips, main feedwater is lost and the clock starts again from T+0. Below the button is a short list of the accident and of what the operators did to recover, with times; the steps you take are underlined, and the line above the list says so: *Underlined steps are yours. The rest happens by itself.* The time column has one form per kind of row: a bare time (`8 min`) is a moment, *from* a state that starts then (`from 14 min`), *by* a trend that has arrived by then (`by 27 min`), two times a spread (`25–30 min`), *~* a step cued on a reading rather than the clock (`~1 h 50 min`), and *if* a step most players never reach. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. With nothing pointed at, the board lights only when the next step is yours: the card that holds the control to press, and for a step cued on a reading only once the reading is there. An underlined step still open a minute (or a tenth of its time, if longer) past its listed time turns amber with a **!**, and clears when it checks off; the times are typical, steps cued on a reading ("When PRESSURIZER LEVEL is below 95 %", marked *~*) and *if* steps never turn amber, and nor do the rows that report what the plant did. A step that follows the plant, such as a valve left shut, un-checks if you undo it, unless a later step of the list undid it (STOP after START). Nothing is graded. The same holds in every Scenarios list. On Three Mile Island the line under the list gives the result once you press RCP ON, the last step: whether the fuel was damaged. If the core melts, the line says so at once and the list asks for nothing after ECCS START, because no later step can settle that plant. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
 
 ### 5.5 The Davis-Besse scenario
 
@@ -329,14 +329,14 @@ Press **Main Menu → Scenarios → Steam break outside containment** (State ID 
 
 | Mode | What you see |
 |------|----------------|
-| **Learning** | Full teaching visuals, SUR, deception duals (Indicated vs Actual on the PORV when relevant), contextual xenon/fuel chips. The strip chart traces the **true physics** |
-| **Realistic** | Quiet board — indications and status only, no teaching overlays. The strip chart traces the **instruments**, so a failed sensor lies on the trend exactly as it does on the gauge |
+| **Learning** | Full teaching visuals, SUR, deception duals (Indicated vs Actual on the PORV when relevant), contextual xenon/fuel chips |
+| **Realistic** | Quiet board — indications and status only, no teaching overlays |
 | **Physics Overlay** | Learning only — reactivity (pcm), inventory, void, etc., drawn **on the board**. Not the same thing as the **Physics tab** (§7.5), which is always available and is a panel of its own |
 
 **These are set by the CONTENT, not by you.** There is no display-mode selector: the Settings
 tab holds units, fast-forward dropout and About, and nothing else. A scenario declares the mode
 it needs, and the **TMI-2 module is the reason the mechanism exists** — Parts 1 and 3 run
-**Realistic**, so the board and the trend both keep the deception, and Part 2 switches to
+**Realistic**, so the board keeps the deception, and Part 2 switches to
 **Learning** so the reveal can show you the physics underneath. Free Play always runs Learning.
 
 Automatic protection and the alarms read the **instruments in both modes** (HR1). The mode
@@ -422,16 +422,22 @@ its bottom edge. Point at a tick (or tap it on a phone) for the control, what yo
 time. Presses in a row on one control are one tick, drawn as long as they lasted. What the
 walkthrough, the instructor or an automatic system does is not marked.
 
+**CSV** saves the trends as a table, one column per trace. A column headed with the channel's name alone holds what
+its trace showed: the instrument where there is one, the physics where there is none or where you picked it. A channel
+that shows both has two columns, ending in `_ind` and `_phys`.
+
 **Boron Target** plots the setting in the BORON card's box. Plot it with **Boron** and both use one
 scale. With BORON OFF it keeps the last number set, and nothing is dosed.
 
-**What the trend traces** depends on the display mode the content set (§6.0). In **Learning**
-it plots the **true physics** — sensor noise is not a lesson, and a clean trace is what makes a
-slow trend readable. In **Realistic** it plots the **instruments**, so a failed or drifting
-sensor shows up on the trend exactly as it does on the gauge, and must be caught by
-cross-checking diverse indications (see PWR-E20/E21/E22 in `07_ABNORMAL_EMERGENCY.md`).
-Alarms and automatic protection read the instruments in **both** modes (HR1) — the mode
-changes what is *drawn*, never what the plant decides.
+**What the trend traces.** Each line is the plant's own indication, or the position of the control,
+so a failed or drifting sensor shows up on the trend exactly as it does on the gauge, and must be
+caught by cross-checking diverse indications (see PWR-E20/E21/E22 in `07_ABNORMAL_EMERGENCY.md`).
+Quantities no instrument measures, such as reactivity, decay heat and coolant inventory, show the
+true physics. To see the physics of a channel that has an indication, open the chart settings and
+tick **Physics** beside it: with both ticked, the physics is the dashed line.
+
+**Shading beside a line** marks a swing too short for the line to show, for example a relief valve
+that lifted and reseated between two points at a fast speed. A steady line has none.
 
 The vertical scale auto-ranges to round numbers and is then **held**: it re-scales only when
 a trace leaves the band, so a line does not change shape once it has been drawn. A trace

@@ -258,12 +258,11 @@
       'nothing like enough for power operation.', CI, '4.1'),
     imsgt6qmdgx: e('Pressurizer Spray Flow',
       'Spray water actually reaching the pressurizer, as a percentage of maximum spray flow.',
-      'Different from the spray valve demand in the box above it. Spray is taken off the cold leg ' +
-      'downstream of a Reactor Coolant Pump (RCP), so on a real plant the pumps are what push it and ' +
-      'stopping them takes the spray away. THIS SIMULATOR KEEPS IT WORKING with the pumps stopped, ' +
-      'standing in for the auxiliary spray line it has no separate control for (a declared departure, ' +
-      'Manuals 03 §7.2) — which is why the cooldown can still bring pressure down after the pumps are ' +
-      'secured, and why the walkthrough tells you to leave it running until the plant is cold. Spray ' +
+      'Different from the spray demand in the box above it. While the Reactor Coolant Pump (RCP) runs, the ' +
+      'water comes off the cold leg and this reads the demand. With the pump stopped the water comes from ' +
+      'the charging pumps instead, about a tenth as much. Three messages take the place of the number when ' +
+      'spray is asked for and cannot flow. NO CHARGING: no charging pump is delivering water. MANUAL ONLY: ' +
+      'AUTO works only the cold-leg spray, so press MANUAL. PZR FULL: there is no steam to spray into. Spray ' +
       'stops working when the pressurizer is full of water, because there is no steam left to condense. ' +
       'Once the loop itself boils, cooling the coolant lowers pressure and spray does not.', CI, '4.4'),
     bdOneOverM: e('1/M PLOT',
@@ -317,13 +316,13 @@
       CI, '5.1a'),
 
     imro8ymb0jw: e('Pressurizer Spray',
-      'Cold-leg water sprayed into the steam space — the way you LOWER primary pressure.',
+      'Cooler water sprayed into the steam space — the way you LOWER primary pressure.',
       'AUTO sprays when pressure is above the setpoint band; MANUAL opens the valve to the percentage ' +
-      'you set; OFF shuts it. On a real plant the driving head comes from a Reactor Coolant Pump (RCP), ' +
-      'so stopping the pumps takes the spray away. THIS SIMULATOR KEEPS IT WORKING with the pumps ' +
-      'stopped, standing in for the auxiliary spray line it has no separate control for (a declared ' +
-      'departure, Manuals 03 §7.2) — so after the pumps are secured on a cooldown this box is still ' +
-      'your pressure control, and the only one: the heaters are off and the SET PZR PRESSURE box stops ' +
+      'you set; OFF shuts it. The Reactor Coolant Pump (RCP) drives this water. With the pump stopped, ' +
+      'MANUAL sprays water from the charging pumps instead: the percentage is the share of the CHARGING ' +
+      'flow, so it is weaker, and more charging makes it stronger. AUTO does not do this, as on a real ' +
+      'plant. With no charging flow there is no spray. After the pump stops on a cooldown this box is ' +
+      'your pressure control: the heaters are off and the SET PZR PRESSURE box stops ' +
       'reaching at 1700 psi. A spray valve stuck open depressurizes continuously.', CI, '5.3'),
     imro8zestdm: e('AUTO (spray)',
       'Spray follows the pressure controller — opens above the setpoint band.',
@@ -340,10 +339,8 @@
       'pressure is falling with no obvious leak.', CI, '5.3'),
     imro929i738: e('Spray valve %',
       'Spray valve position demand, 0–100 %. Typing here takes spray to MANUAL.',
-      'On a real plant spray flow is proportional to this only while the Reactor Coolant Pumps (RCPs) ' +
-      'are running, and with no forced flow the valve opens and nothing happens — a genuine trap. THIS ' +
-      'SIMULATOR DOES NOT ENFORCE THAT GATE: the spray keeps working with the pumps stopped, standing ' +
-      'in for the auxiliary spray line (a declared departure, Manuals 03 §7.2).', CI, '5.3'),
+      'With the Reactor Coolant Pump (RCP) running, spray flow follows this number. With the pump stopped, ' +
+      'it is the share of the CHARGING flow sent to the spray instead of the cold leg.', CI, '5.3'),
 
     pressurizer: e('Pressurizer',
       'The steam bubble that sets primary pressure. Water below, steam above, heaters and spray inside.',
@@ -494,11 +491,14 @@
       'Where the accumulators discharge into the cold leg.',
       'Dry unless the accumulators are actually injecting — which happens on its own when cold-leg ' +
       'pressure falls below the check-valve setpoint. Nothing on the board commands it.', CI, '11.1'),
-    ims3yt5oyp8: e('Cold Leg Cross — spray and Emergency Core Cooling System (ECCS)',
-      'The cold-leg junction that feeds pressurizer spray and takes ECCS injection.',
-      'Two independent branches on one fitting: spray flows out to the pressurizer only when the ' +
-      'spray valve is cracked, and ECCS flows in only when the pump is actually injecting. Each ' +
-      'branch animates on its own system, so the board cannot imply injection that is not happening.', CI, '5.3'),
+    ims3yt5oyp8: e('Cold Leg — Emergency Core Cooling System (ECCS) connection',
+      'Where the ECCS pump injects into the cold leg.',
+      'The branch moves only while the pump is actually injecting. Standing water in it means the ' +
+      'pump is off, or the loop pressure is above what the pump can push against.', CI, '11.1'),
+    bdSprayTee: e('Cold Leg — pressurizer spray connection',
+      'Where the pressurizer spray line leaves the cold leg.',
+      'Spray water is the coldest water in the loop, which is why it condenses steam in the ' +
+      'pressurizer and lowers the pressure. The branch moves only while the spray valve is open.', CI, '5.3'),
 
     // ------------------------------------------------------------------- CVCS
     ims3l6k3mb0: e('Chemical and Volume Control System (CVCS) and Safety Injection Panel',
@@ -691,7 +691,8 @@
       'Motor-operated valve in series with the accumulator check valves. Normally open.',
       'Shut it before deliberately depressurizing below the check-valve setpoint on a normal cooldown, ' +
       'or the tanks will dump into a plant that does not need them. A shut valve blocks discharge at ' +
-      'any pressure.', CI, '11.1'),
+      'any pressure. The Three Mile Island scenario starts with it open. In 1979 the crew shut it during ' +
+      'the first hour or so of the accident; the reports do not settle the exact time.', CI, '11.1'),
 
     ims3xf18pk8: e('RHR',
       'Residual heat removal — the shutdown cooling path. An alignment, not a separate pump.',

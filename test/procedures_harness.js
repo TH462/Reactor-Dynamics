@@ -217,7 +217,8 @@
        * 8: LOAD 95 then 100), the player presses the rows in order, so the step's own (final) command is not issued at entry. */
       var r0 = (st.accs || []).filter(function (e) { return e && e.cmd; })[0];
       var staged = !!(st.accs_ordered && r0 && st.cmd && typeof r0.cmd === 'object' && r0.cmd.action === st.cmd.action &&
-                      JSON.stringify(r0.cmd) !== JSON.stringify(st.cmd));
+                      /* the same command on a LATER row waits its turn too (2026-12-23 split: raise power 4's LOAD 15 is row 3, 7's LOAD 75 row 2) */
+                      (JSON.stringify(r0.cmd) !== JSON.stringify(st.cmd) || st.accs.indexOf(r0) > 0));
       if (st.cmd && !st.ramp && !staged) {
         var cmd = {};
         for (var k in st.cmd) cmd[k] = st.cmd[k];

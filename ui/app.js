@@ -49,10 +49,8 @@
     windowAuto: true,       // QW3: until the player clicks a rung, the shown window fits the data (chartWindowEff)
     series: {},             // per-plant; defaults set on plant load — "is it plotted at all"
     /* WHICH SIDE(S) each plotted channel traces (#454): id -> 'ind' | 'phys' | 'both'.
-     * ABSENT MEANS "follow the global Learning/Realistic rule", which is why this starts
-     * empty and is never pre-filled — a pre-filled map would freeze every channel against
-     * the diagMode that happened to be set when the plant loaded, and the Settings switch
-     * would then appear to do nothing. See sideOf().
+     * ABSENT MEANS the default: the instrument or the control position where there is one,
+     * physics where there is not. See sideOf().
      *
      * Deliberately NOT persisted, unlike the panel state: it would save the SIDES of channel
      * selections that are themselves forgotten on reload. Reset wherever `series` is. */
@@ -167,6 +165,7 @@
   var CHART_RECORD_SEC = 1800;   // recomputed from the speed; the chart DISPLAYS only ui.window
   var CHART_ROW_BUDGET = 9000;   // rows retained, regardless of how much sim time they span
   var CHART_SAMPLE_SEC = 0.2;    // …at most one row per 0.2 s of SIM time — see the record path
+  var chartLastMeans = {};       // ...and its columns, so a gate can read the line and the shading (dev hook only)
   var chartLastExt = {};         // last drawChart's per-series data extent (dev hook only)
   var chartBucketStore = {};     // 'serId|side' -> RD.ChartMath.bucketMeans store; self-validating, see there
   var CHART_SHRINK_FRAMES = 40;  // frames a trace must sit well inside its band before the axis zooms in (~4 s)
@@ -625,18 +624,16 @@
         { id: 'subcool', label: 'Subcooling Margin', instr: 'subcooling_margin', raw: function (s) { return s.instruments.subcooling_margin; }, dim: 'tempdiff', min: -28, max: 83, caution_lo: 11, danger_lo: 0, dp: 0 },
       ],
       // `get` reads the INSTRUMENT (lag + noise + injectable sensor failures); `tru`
-      // reads the same quantity from true_state. The chart picks between them per
-      // chartSource() — physics in Learning, instruments in Realistic, so the
-      // PWR-E20/E21/E22 sensor-failure drills still bite where the manual says they do.
+      // reads the same quantity from true_state. The chart traces the instrument unless the player
+      // picks the physics (sideOf), so the PWR-E20/E21/E22 sensor-failure drills show in both modes.
       //
       // THREE KINDS OF SERIES, and the accessors are what distinguish them — there is no
       // "kind" flag, because the accessor set already says everything:
-      //   get + tru   an instrumented quantity. Realistic traces the channel, Learning
-      //               traces the physics, and a failed transmitter separates them.
+      //   get + tru   an instrumented quantity. The chart traces the channel, and the
+      //               physics where the player asks for it; a failed transmitter separates them.
       //   tru only    a quantity with NO instrument on this plant (decay heat, xenon,
-      //               voiding, the loop pressure split, core damage). `seriesVal` falls
-      //               back to truth in BOTH modes for these, because there is nothing
-      //               else to show — the alternative was a blank trace in Realistic.
+      //               voiding, the loop pressure split, core damage). The chart traces the
+      //               physics, because there is nothing else to show.
       //   ctl only    a COMMANDED position (rod steps, heater, spray, dump, setpoints).
       //               Not an instrument and not physics: it is what the operator asked
       //               for, identical in both modes *(OWNER, 2026-08-03: "add rod steps
@@ -722,7 +719,7 @@
         // Loop ΔT. INSTRUMENTED (both legs are), so it keeps a `get` — and #315 is
         // exactly why it is worth plotting: the indicated split put the cold leg above
         // the hot leg in 48.3 % of post-trip samples before that fix.
-        { id: 'loop_dt',  grp: 'Primary coolant', label: 'Loop ΔT',  c: '#9a6ab0', get: function (i) { return i.thot - i.tcold; }, tru: function (t) { return t.thot_c - t.tcold_c; }, range: [0, 45], fmt: function (v) { return conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); }, hint: 'the temperature the coolant picks up crossing the core, hot leg minus cold leg.', detail: 'For a fixed flow this is directly proportional to core power, which is why it is the input to the Overtemperature and Overpower Delta-T trips. It runs about 59 degrees Fahrenheit (33 Celsius) at full power and near zero on a shut-down plant with the pumps running. Lose flow and it OPENS even though power has not changed, which is the whole reason those trips watch it.' },
+        { id: 'loop_dt',  grp: 'Primary coolant', label: 'Loop ΔT',  c: '#9a6ab0', noise: 0.24 /* the two legs' together */, get: function (i) { return i.thot - i.tcold; }, tru: function (t) { return t.thot_c - t.tcold_c; }, range: [0, 45], fmt: function (v) { return conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); }, hint: 'the temperature the coolant picks up crossing the core, hot leg minus cold leg.', detail: 'For a fixed flow this is directly proportional to core power, which is why it is the input to the Overtemperature and Overpower Delta-T trips. It runs about 59 degrees Fahrenheit (33 Celsius) at full power and near zero on a shut-down plant with the pumps running. Lose flow and it OPENS even though power has not changed, which is the whole reason those trips watch it.' },
         { id: 'pressure', instr: 'primary_pressure', grp: 'Primary coolant', label: 'Pressure', c: '#507048', get: function (i) { return i.primary_pressure; }, tru: function (t) { return t.pressure_mpa; }, range: [10, 17], dHi: 16.2, fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); } },
         { id: 'subcool',  instr: 'subcooling_margin', grp: 'Primary coolant', label: 'Subcool',  c: '#707060', get: function (i) { return i.subcooling_margin; }, tru: function (t) { return t.subcooling_c; }, range: [-10, 60], dLo: 0, fmt: function (v) { return conv(v, 'tempdiff').toFixed(0) + unit('tempdiff'); } },
         { id: 'pzr_level',instr: 'pzr_level', grp: 'Primary coolant', label: 'PZR Level',c: '#507878', get: function (i) { return i.pzr_level; }, tru: function (t) { return t.pzr_level_pct; }, range: [0, 100], dLo: 12, fmt: function (v) { return v.toFixed(0) + '%'; } },
@@ -751,7 +748,7 @@
         // (the 100 °F/hr technical-specification class limit, and #310's ramped cooldown).
         // #375: the channel has an INSTRUMENT now (derived from indicated tavg, damped) —
         // `get` reads it; `tru` keeps the true-state trace for the divergence view.
-        { id: 'tavg_rate',instr: 'tavg_rate', grp: 'Primary coolant', label: 'Heatup Rate', c: '#c8a050', get: function (i) { return i.tavg_rate; }, tru: function (t) { return t.tavg_rate_c_per_hr; }, range: [-60, 60], dHi: 55.6, dLo: -55.6, fmt: function (v) { return conv(v, 'tempdiff').toFixed(0) + unit('tempdiff') + '/hr'; } },
+        { id: 'tavg_rate', wander: 3.3,instr: 'tavg_rate', grp: 'Primary coolant', label: 'Heatup Rate', c: '#c8a050', get: function (i) { return i.tavg_rate; }, tru: function (t) { return t.tavg_rate_c_per_hr; }, range: [-60, 60], dHi: 55.6, dLo: -55.6, fmt: function (v) { return conv(v, 'tempdiff').toFixed(0) + unit('tempdiff') + '/hr'; } },
 
         // ---------------------------------------------------------------- loop pressure
         // There is ONE pressure instrument and it reads the hot-leg/pressurizer datum, so
@@ -795,15 +792,13 @@
         // THE Three Mile Island CHANNEL, and the reason it carries both sides. `get` reads
         // `porv_indicator`, which reports the DEMAND signal sent to the valve; `tru` reads the
         // valve. On an intact plant they are the same trace. With the valve stuck they are not,
-        // and because the chart picks its side by mode (physics in Teaching, instruments in
-        // Realistic), plotting this in Realistic shows the operator exactly the lie TMI-2's
-        // control room was shown for two hours and twenty minutes.
+        // and because the chart traces the instrument unless the player asks for physics, this lane
+        // shows the operator exactly the lie TMI-2's control room was shown for two hours and twenty minutes.
         // AUTHORED hint, overriding the manual's own first sentence (`measures` opens with
-        // "Relief-valve indicator.", i.e. the LIGHT). The hint describes what the LANE DRAWS: in
-        // Learning mode (`chartTruth`, the only mode built) that is `tru`, the valve's true
-        // position, not the light (review 2026-10-15: the old hint called the lane the light).
+        // "Relief-valve indicator."). The hint says what the LANE DRAWS: the light, until the
+        // player sets the channel to physics (owner, 2026-12-23).
         { id: 'porv',     instr: 'porv_indicator', grp: 'Pressure boundary', label: 'PORV Open', c: '#e08050',
-          hint: 'the relief valve itself, open or shut. The relief-valve light on the board shows the commanded position, so a stuck-open valve reads OPEN here beside a CLOSED light.',
+          hint: 'the relief-valve light, open or shut. It shows the position the valve was told to take, so a valve stuck open still reads shut here. Its physics value in the chart settings shows the valve itself.',
           get: function (i) { return i.porv_indicator === 'open' ? 1 : 0; }, tru: function (t) { return t.porv_open ? 1 : 0; }, range: [0, 1], dHi: 1, fmt: function (v) { return v > 0.5 ? 'OPEN' : 'shut'; } },
         // #854 LTOP: the armed state and the controller's own lift, both instrument channels
         // (pwr2_true_state.js put(); the alarm tiles read them). Charted so a cold lift can be
@@ -853,7 +848,7 @@
         { id: 'cst',      instr: 'cst_level', grp: 'Steam & feed', label: 'CST Level', c: '#7a9a6a', get: function (i) { return i.cst_level; }, tru: function (t) { return t.cst_level_pct; }, range: [0, 100], dLo: 40.58, fmt: function (v) { return v.toFixed(0) + '%'; } },   // condensate storage tank; dLo = the TS minimum (CST LVL LO)
         { id: 'hotwell',  instr: 'hotwell_level', grp: 'Steam & feed', label: 'Hotwell Level', c: '#5a8a9a', get: function (i) { return i.hotwell_level; }, tru: function (t) { return t.hotwell_level_pct; }, range: [0, 100], dLo: 5, fmt: function (v) { return v.toFixed(0) + '%'; } },   // #950: % of span, normal 50; dLo = the feed pumps' suction knee
         { id: 'steam_flow',instr: 'steam_flow', grp: 'Steam & feed', label: 'Steam Flow',c: '#8a9a5a', get: function (i) { return i.steam_flow * 100; }, tru: function (t) { return t.steam_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
-        { id: 'fw_flow',  instr: 'fw_flow', grp: 'Steam & feed', label: 'Feed Flow',c: '#4a8a86', get: function (i) { return i.fw_flow * 100; }, tru: function (t) { return t.fw_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'fw_flow', wander: 1.2,  instr: 'fw_flow', grp: 'Steam & feed', label: 'Feed Flow',c: '#4a8a86', get: function (i) { return i.fw_flow * 100; }, tru: function (t) { return t.fw_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
         // AFW Flow. The axis is [0, 120] like its two siblings above, NOT the old [0, 40]
         // (#557): 40 was sized for the retired engine's ceiling, where AFW normalizes on rated
         // FEED and full AFW is `afw_flow_frac` 0.15 = 15 % of the axis. PWR2 normalizes on AFW's
@@ -879,7 +874,7 @@
         // when `steam_flow` reads zero on an offline turbine (#206).
         { id: 'sg_wide',  instr: 'sg_level_wide', grp: 'Steam & feed', label: 'SG Level (wide range)', c: '#9080a8', get: function (i) { return i.sg_level_wide; }, tru: function (t) { return t.sg_level_wide_pct; }, range: [0, 100], dLo: 20, fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'sg_draw',  instr: 'sg_steam_flow', grp: 'Steam & feed', label: 'Total SG Steam Draw', c: '#a0b070', get: function (i) { return i.sg_steam_flow * 100; }, tru: function (t) { return t.steam_out_total * 100; }, range: [0, 200], fmt: function (v) { return v.toFixed(0) + '%'; } },
-        { id: 'cond_flow',instr: 'condensate_flow', grp: 'Steam & feed', label: 'Condensate Flow', c: '#68a898', get: function (i) { return i.condensate_flow * 100; }, tru: function (t) { return t.condensate_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'cond_flow', wander: 1,instr: 'condensate_flow', grp: 'Steam & feed', label: 'Condensate Flow', c: '#68a898', get: function (i) { return i.condensate_flow * 100; }, tru: function (t) { return t.condensate_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
         stat({ id: 'msiv',      grp: 'Steam & feed', label: 'MSIV Open', c: '#8090a8', ins: 'msiv_open', tru: 'msiv_open', on: 'OPEN', off: 'SHUT', alarm: 'off', hint: 'whether the main steam isolation valve is open.', detail: 'The boundary between the steam generator and everything downstream of it. Shutting it isolates a steam line break outside containment and stops the generator being blown down through it — at the cost of the turbine, the dump valves and the condenser all at once, leaving the atmospheric dump and the code safeties as the only heat removal path.' }),
         stat({ id: 'mfw_iso',   grp: 'Steam & feed', label: 'Main Feed Isolated', c: '#ac7070', ins: 'mfw_isolated', on: 'ISOLATED', off: 'no', alarm: 'on', hint: 'whether main feedwater has been isolated from the steam generator.', detail: 'Main feed is isolated automatically on a safety injection and on high steam generator level. It is the right action — cold feed into a depressurizing generator makes things worse — but it means the only water going in is auxiliary feedwater, at a small fraction of the flow, so level will fall for a while and that is expected.' }),
         stat({ id: 'cond_pump', grp: 'Steam & feed', label: 'Condensate Pump', c: '#588880', ins: 'condensate_pump_running', tru: 'condensate_pump_running', on: 'RUN', off: 'stopped', hint: 'whether the condensate pump is running.', detail: 'Condensate is the first stage of the feed path: it takes water out of the condenser hotwell and sends it toward the feed pumps. This simulator has no separate condensate pump: the reading is RUN while the condenser is available. Losing the condenser does not stop main feedwater at once; the feed lasts until the hotwell is empty.' }),
@@ -935,10 +930,10 @@
         // beside pressure, dump beside steam flow.
         { id: 'rod_steps', setting: true,grp: 'Controls', label: 'Control Rod Steps', c: '#5ac0a0', ctl: function (c) { var g = rodGrp(c, 'control_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'control_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the control bank is, in steps withdrawn.', detail: 'The operator\'s fast reactivity control, and the only one that acts in seconds. Withdrawing adds reactivity and raises power; inserting does the reverse. Plot it against average coolant temperature and the whole rod-control loop becomes visible — the bank chasing the temperature program rather than power directly.' },
         { id: 'sd_steps', setting: true, grp: 'Controls', label: 'Shutdown Rod Steps', c: '#438f7d', ctl: function (c) { var g = rodGrp(c, 'shutdown_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'shutdown_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the shutdown bank is, in steps withdrawn.', detail: 'The shutdown bank is parked fully out during power operation and exists to be dropped. Its worth is the margin that makes a trip effective, which is why it is withdrawn first during a startup and why an insertion limit on the control bank is enforced separately.' },
-        { id: 'heater',   grp: 'Controls', label: 'PZR Heater', c: '#d09040', ctl: function (c) { return c.heater_power_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how hard the pressurizer heaters are being driven, as a percentage.', detail: 'Heaters are the slow way UP in pressure: they boil water in the pressurizer steam space over minutes, where spray drops pressure in seconds. They also need alternating-current power, so pressure control is asymmetric in a blackout — and a safety injection or a loss of offsite power SHEDS them off the bus until you put them back — you can still spray, but you cannot heat.' },
+        { id: 'heater', wander: 3.5,   grp: 'Controls', label: 'PZR Heater', c: '#d09040', ctl: function (c) { return c.heater_power_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how hard the pressurizer heaters are being driven, as a percentage.', detail: 'Heaters are the slow way UP in pressure: they boil water in the pressurizer steam space over minutes, where spray drops pressure in seconds. They also need alternating-current power, so pressure control is asymmetric in a blackout — and a safety injection or a loss of offsite power SHEDS them off the bus until you put them back — you can still spray, but you cannot heat.' },
         { id: 'spray',    grp: 'Controls', label: 'PZR Spray', c: '#50a8d0', ctl: function (c) { return c.spray_valve_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how far the pressurizer spray valve has been commanded open.', detail: 'Spray is the fast way DOWN in pressure: cold leg water sprayed into the steam space condenses steam and drops pressure in seconds. It is drawn from the reactor coolant pump discharge, so on a real unit it needs a running pump and a loss of offsite power takes it away — there, you depressurize with the relief valve instead. This simulator keeps the spray working without the pumps, standing in for the auxiliary spray line it has no separate control for; that stand-in is deliberately the weaker half of the trade, giving about half the condensing duty real auxiliary spray would.' },
         { id: 'dump',     grp: 'Controls', label: 'Steam Dump', c: '#a0b850', ctl: function (c) { return c.steam_dump_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how far the steam dump valves have been commanded open.', detail: 'The turbine bypass: steam routed straight to the condenser instead of the turbine. It is what lets the plant survive a load rejection without tripping, and it only works while the condenser is available. Plot it against steam pressure to see the pressure control loop working.' },
-        { id: 'feed_pump',grp: 'Controls', label: 'Feed Pump Speed', c: '#40988a', ctl: function (c) { return c.feed_pump_speed_pct; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'the commanded feed pump speed, as a percentage.', detail: 'The demand behind main feedwater flow. The three-element controller sets it from level, steam flow and feed flow together, which is what lets it anticipate a load change instead of chasing level after the fact. Commanded speed and delivered flow part company whenever the suction side cannot supply it.' },
+        { id: 'feed_pump', wander: 1.3,grp: 'Controls', label: 'Feed Pump Speed', c: '#40988a', ctl: function (c) { return c.feed_pump_speed_pct; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'the commanded feed pump speed, as a percentage.', detail: 'The demand behind main feedwater flow. The three-element controller sets it from level, steam flow and feed flow together, which is what lets it anticipate a load change instead of chasing level after the fact. Commanded speed and delivered flow part company whenever the suction side cannot supply it.' },
         // Charging and letdown are INSTRUMENTED (both have flow indications on the CVCS
         // card), so they keep a `get` — they sit here because the operator sets them.
         // gpm = frac/s × 450,000 (the declared 7,500 gal RCS, #408 — same constant as
@@ -4186,9 +4181,19 @@
      * current row is where it has got to. It is cyan with a cyan bar in the gutter (the shape cue); a current row that
      * is also overdue keeps the bar and takes the overdue amber and "!", because late is the louder fact. */
     var curN = -1;
-    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { curN = k; break; }
+    /* AN EVENT THE PLAYER HAS GONE PAST IS NOT WAITED FOR (#972, 2026-12-23): on the saved-core route "The fuel is damaged" never
+     * checks, stood as the current row, and no later step lit its card. An unchecked event with a checked step of the player's below it
+     * is skipped; the player's own unchecked step is skipped only where its `only` condition says it does not apply (Three Mile Island's
+     * steps after the damage, on a core the player saved). */
+    var pastE = function (k) { var o = flat[k][3]; if (o && o.only && ![].concat(o.only).every(function (c) { return RD.startCondMet(c, s.true_state, s.instruments); })) return true;
+      return !(flat[k][3] && flat[k][3].act) && flat.some(function (r, j) { return j > k && r[3] && r[3].act && done.indexOf(j) >= 0; }); };
+    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0 && !pastE(k)) { curN = k; break; }
+    var moved = false;
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
+      /* A SIDE STEP (`quiet`, #972): drawn only while it is the current step. Most runs never need it, and the list has no room for it. */
+      var hide = !!(flat[n][3] && flat[n][3].quiet) && n !== curN;
+      if (hide !== tr.hidden) { tr.hidden = hide; moved = true; }
       var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
       tr.classList.toggle('sl-done', isDone);
       if ((n === curN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === curN);
@@ -4197,10 +4202,11 @@
         if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
       }
     });
+    if (moved) fitStartList(cur.querySelector('.start-list'), true);
     /* EVERY ROW CHECKED: "Was this clear?" under the list, once per run (the guided_complete
      * condition, rows counted on the list). It stays once drawn, though a `live` row un-checks. */
     var ss = s.metadata.start_script, runK = slId + '|' + ss.armed_at, nRows = cur.querySelectorAll('[data-sl-row]').length;
-    if (ss.armed_at != null && nRows && done.length >= nRows && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]')) {
+    if (ss.armed_at != null && nRows && curN < 0 && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]')) {
       var old = cur.querySelector('.start-list .fb-rate'); if (old) old.remove();
       cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
       fitStartList(cur.querySelector('.start-list'), true);
@@ -4249,7 +4255,10 @@
   function startCurControl() {
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
-    var r = all[startUi.cur];
+    var r = all[startUi.cur], sst = (latest && latest.metadata && latest.metadata.start_script) || {};
+    /* a step cued on a reading lights its card only once the reading is there (`cue`, conditions shaped like `done`; #972): STOP lit from
+     * the moment START was pressed invites an early stop */
+    if (r && r[3] && r[3].cue && ![].concat(r[3].cue).every(function (c) { return RD.startCondMet(c, latest.true_state, latest.instruments, null, sst.fired ? latest.metadata.sim_time - sst.starts_at : null); })) return null;
     var o = r && r[3], c = o && o.act_if;
     if (c) return latest && latest.true_state && latest.true_state[c.p] === true ? c.hl : null;
     return (o && o.act && o.hl && o.hl[0]) || null;
@@ -4857,12 +4866,13 @@
    * authors `pair: true` draws PRESSURIZER LEVEL (the board's gauge) beside RCS INVENTORY (the
    * plant's true coolant mass) with the direction each is moving, so the deciding card shows the
    * two disagreeing. HARD RULE 1, instruments vs truth: RCS INVENTORY has no instrument on this
-   * board, so it is the explicit diagnostic overlay and is drawn only where the strip chart draws
-   * truth (`chartTruth()`, Learning mode). In Realistic mode the row keeps the gauge alone and
+   * board, so it is the explicit diagnostic overlay and is drawn only in Learning mode
+   * (`truthShown()`). In Realistic mode the row keeps the gauge alone and
    * says where the other number lives: the strip chart, which traces RCS INVENTORY (a series with
    * no instrument) as truth in both modes — so the card must not call it Learning-only while the
    * chart below it draws it (quality pass 2026-10-14). Direction is read over the last 30 plant-seconds; while a
    * pause holds the clock, the last direction stands. */
+  function truthShown() { return ui.diagMode !== 'realistic'; }
   var cklPairHist = { gk: null, rows: [], dir: {} };
   function cklPairRow(s, gk, spec, st) {
     if (Array.isArray(spec)) return cklPairSeries(s, gk, spec, st);   // `pair: [seriesA, seriesB]` (2026-10-14) -- `pair: true` below is untouched
@@ -4896,7 +4906,7 @@
       return cklPairHist.dir[key] || '';
     }
     var dl = dir('l', lvl), di = dir('i', inv);
-    var showInv = chartTruth() && inv != null;
+    var showInv = truthShown() && inv != null;
     return 'PRESSURIZER LEVEL ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
       (showInv ? 'RCS INVENTORY ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
         // the strip chart traces a no-instrument series as truth in BOTH modes (sideOf), and this
@@ -4906,19 +4916,16 @@
   /* THE GENERAL PAIR (2026-10-14, OWNER RULING: a walkthrough leg grades ONE plant relationship, chart-led).
    * `pair: [idA, idB]` names two strip-chart series; the row reads `LABEL A nn unit direction  |  LABEL B ...`
    * off the SAME series definitions the chart draws: their label, their fmt (US units first, as the board
-   * shows) and their side -- the instrument where one exists, truth where the chart traces truth
+   * shows) and their side -- the instrument where one exists, truth where there is none
    * (sideOf), so Hard Rule 1 is the chart's own and not re-decided here. Direction is the change over a
    * trailing window (60 plant-seconds, or the graded row's own `window`) against 0.25 % of the series' own range (instrument noise sits below that on
    * the PWR2 channels); under 5 s of history the last direction stands. History is keyed to the step
    * (`gk`) and dropped on a step change or when the clock goes back (Rewind). An id that is not a
    * series on this plant, or has no reading yet, draws no row at all rather than half of one. */
-  /* THE GRADED SIDE WINS (heatup step 11 review, 2026-10-15, browser-measured): in Learning mode sideOf() traces
-   * TRUTH, so the row read the TRUE margin (297 degF "falling" at step entry) beside a SUBCOOLING MARGIN tile pegged
-   * at 149 degF -- and the step's `moves` row grades that pegged instrument. A series whose instrument channel a
-   * `moves` row on this step grades (its `p` or `with.p`) is read off that instrument, so the card's two numbers are
-   * the ones the row ticks on. Rows graded on true state (TMI-2 step 9's RCS INVENTORY, `pair: true` above) and
-   * every other series keep sideOf; the chart's own Learning-mode truth is not touched. Pure, so the browser gate
-   * calls it directly. */
+  /* THE GRADED SIDE WINS (heatup step 11 review, 2026-10-15): a series whose instrument channel a `moves` row on this step
+   * grades (its `p` or `with.p`) is read off that instrument even where the player has set the channel to physics, so the
+   * card's two numbers are the ones the row ticks on (MEASURED then: a true margin of 297 degF beside a tile pegged at 149).
+   * Every other series keeps sideOf. Pure, so the browser gate calls it directly. */
   function cklGradedIns(s, st) {
     var IL = RD.InstructorLayer, out = {};
     if (!st || !s || !IL || !IL.gradedInstrument) return out;
@@ -5529,7 +5536,7 @@
     if (!rung) return 1;
     if (a.ck.acc_met || a.ck.awaiting_ack) return 1;      // the wait is over — hand it back
     if (rung.speed > 1 && cklActionPending(a)) return 1;  // the action first, then the wait (S-1)
-    /* `moving_speed` (startup 8 only) — the rung while the control bank is moving NOW, not merely
+    /* `moving_speed` (startup 7 and 8, hold power 2-5) — the rung while the control bank is moving NOW, not merely
      * once it has moved *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*.
      * `moving` is the rod group's own live flag; the instant it drops, the step's rung returns. */
     if (+a.st.moving_speed > 0 && rung.speed > +a.st.moving_speed && cklRodsMoving(s)) return +a.st.moving_speed;
@@ -7950,7 +7957,7 @@
    * ranking itself survives in InstructorLayer.prototype.rankProcedures. A run started from the
    * Manual's 📋 Walkthrough button or a finished card's "Next:" still lands here. */
   function startChecklist(id) {
-    lessonStop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
+    lessonDrop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
     var running = latest && latest.instructor && latest.instructor.checklist;
     if (running && running.procedure_id === id) {
       cklState.view = 'run';
@@ -8081,8 +8088,9 @@
     cklChart.key = key;
     if (tr) {
       var next = {};
-      tr.forEach(function (id) { if (seriesById(id)) next[id] = true; });
-      ui.series = next; ui.seriesSide = {};
+      var sides = {};
+      tr.forEach(function (e) { var q = e.split(':'); if (seriesById(q[0])) { next[q[0]] = true; if (q[1]) sides[q[0]] = q[1]; } });   // 'sg_level:both': the gauge, and the physics dashed
+      ui.series = next; ui.seriesSide = sides;
     }
     if (win) {
       cklChart.pin = win; ui.window = win; ui.windowAuto = false;
@@ -8464,8 +8472,11 @@
      * ▶ and all six [data-speed] buttons for 6 s (MEASURED 1600x1000: tip 1243,93 338x34 over
      * y 98-128); a layman read the running 1x clock as stopped, pressed ▶, and paused the plant.
      * The ▲ keeps the button's column; the bubble clears the transport controls. */
-    var bottom = bb.bottom, sel = '#playBtn,[data-speed]', ctl = document.querySelectorAll(sel);
-    for (var i = 0; i < ctl.length; i++) { var cb = ctl[i].getBoundingClientRect(); if (cb.width && cb.bottom > bottom) bottom = cb.bottom; }
+    var bottom = bb.bottom, sel = '#playBtn,[data-speed]', ctl = document.querySelectorAll(sel), keys = 0;
+    for (var i = 0; i < ctl.length; i++) { var cb = ctl[i].getBoundingClientRect(); if (cb.width && cb.bottom > keys) keys = cb.bottom; }
+    /* THE KEYS ARE ABOVE THE TOOLS (owner, 2026-12-23): the bubble stands on the logo's line, just above the button it names. */
+    if (keys + tb.height + 8 < bb.top) bottom = bb.top - tb.height - 6;
+    else if (keys > bottom) bottom = keys;
     if (par) tip.style.top = Math.round(bottom - par.getBoundingClientRect().top + 2) + 'px';
   }
   function closeMissionSelect() {
@@ -8807,10 +8818,14 @@
   function renderContinue() {
     var el = $('mpStart'); if (!el) return;
     var h = '', a = readAutosave();
-    if (a) {
+    /* while a lesson runs, Continue is the lesson: the autosave holds another plant, and the lesson is never saved */
+    if (lessonOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.LessonView.label()) + '</button></div>';
+    else if (a) {
       h += '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mcontinue="1">▶ Continue — ' +
         mesc(autosaveLabel(a)) + ', saved ' + mesc(agoText(a.savedAt)) + '</button></div>';
     }
+    var lost = !lessonOn() && lessonLost && lessonsForEngine(msel.engine).filter(function (l) { return l.id === lessonLost; })[0];
+    if (lost) h = '<div class="m-note" id="mpLessonLost" style="margin-bottom:10px">Lesson ' + lost.number + ' ended when the page was reloaded. To take it again, open Lessons.</div>' + h;
     el.innerHTML = h;
     el.hidden = !h;
   }
@@ -8823,20 +8838,40 @@
         '<div class="wt-name">' + (doneL.indexOf(l.id) !== -1 ? '✓ ' : '') + 'Lesson ' + l.number + ': ' + mesc(l.title) +
         '<span class="wt-modes"> · ' + mesc(l.mins) + '</span></div>' +
         '<div class="wt-desc">' + mesc(l.desc) + '</div></div>' +
-        '<button class="btn" data-mlesson="' + mesc(l.id) + '">▶ Start</button></div>';
+        (kept(l.id) ? '<button class="btn" data-mlesson-go="' + mesc(l.id) + '">▶ Go on from step ' + (lessonKept.runner.n + 1) + '</button>' : '') +
+        '<button class="btn" data-mlesson="' + mesc(l.id) + '">' + (kept(l.id) ? 'Start again' : '▶ Start') + '</button></div>';
     }).join('');
   }
   /* A LESSON ON THE BOARD (ui/lesson_view.js draws it, ui/lesson_runner.js runs it). It starts the free-play plant, so everything
    * that belongs to a new plant happens by switchEngine; `lessonStarting` keeps that same reset from ending the lesson. */
   var lessonStarting = false;
   function lessonOn() { return !!(RD.LessonView && RD.LessonView.active()); }
-  function startLesson(id) {
+  /* The lesson the player left, for as long as the plant is the one they left it on (rebuildPlantUI drops it). In memory only. */
+  var lessonKept = null;
+  /* Another activity takes the Instructor tab: the lesson ends, and there is nothing to go on with, because "Go on" would lay
+   * the lesson over a running walkthrough on a plant that has moved on. */
+  function lessonDrop() { lessonStop(); lessonKept = null; lessonMark(null); }
+  /* A RELOAD ENDS A LESSON, because a lesson is never saved. The mark outlives the page in this tab, so the Main Menu can say so. */
+  var LESSON_KEY = 'rd_lesson_open', lessonLost = null;
+  try { lessonLost = sessionStorage.getItem(LESSON_KEY); sessionStorage.removeItem(LESSON_KEY); } catch (e) { /* no storage: nothing is said */ }
+  function lessonMark(id) {
+    lessonLost = null;
+    try { if (id) sessionStorage.setItem(LESSON_KEY, id); else sessionStorage.removeItem(LESSON_KEY); } catch (e) { /* as above */ }
+  }
+  function kept(id) { return !!lessonKept && lessonKept.id === id; }
+  function startLesson(id, goOn) {
     var def = (RD.LESSONS || {})[id]; if (!def) return;
+    var runner = goOn && kept(id) ? lessonKept.runner : null;
     lessonStop();
     ui.opener = null;
-    lessonStarting = true;
-    try { switchEngine(msel.engine || ui.engineKey, def.initial_state); } finally { lessonStarting = false; }
-    diagReset('scenario', { scenario_id: id });
+    if (!runner) {
+      lessonStarting = true;
+      try { switchEngine(msel.engine || ui.engineKey, def.initial_state); } finally { lessonStarting = false; }
+      diagReset('scenario', { scenario_id: id });
+    }
+    lessonKept = null;
+    lessonMark(id);
+    if (runner) TEL.lessonResume(id);
     resetInstrFlow();
     RD.LessonView.start(def, {
       service: function () { return service; }, board: scopeBoard, cmd: cmd,
@@ -8845,10 +8880,17 @@
         var co = progress().completed_openers || [];
         if (co.indexOf(id) === -1) { co.push(id); saveProgress({ completed_openers: co }); }
         TEL.lessonComplete(id);
+        lessonMark(null);
       },
       again: function () { startLesson(id); },
-      leave: function (step) { lessonStop(step); if (latest) render(latest); }
-    });
+      next: function () { openMissionSelect('accidents'); },
+      leave: function (step) {
+        var L = RD.LessonView.runner(), keep = L.over ? null : { id: id, runner: L };
+        lessonStop(step); lessonKept = keep;
+        if (latest) render(latest);
+      }
+    }, runner);
+    layoutAlarms();
     setFocus('instructor', true);
     inspectClear();
     resumeSim();
@@ -8856,13 +8898,12 @@
     if (latest) render(latest);
   }
   /* Ends the lesson and leaves the plant as it is. Any new plant ends it too. */
-  function lessonStop(step, newPlant) {
+  function lessonStop(step) {
     if (!lessonOn() || lessonStarting) return;
-    var slow = !newPlant && RD.LessonView.raised() && service.timeAcceleration > 1;   // 5x was the lesson's choice, not the player's
     TEL.missionAbandon(RD.LessonView.id(), step == null ? RD.LessonView.stepIndex() : step);
     RD.LessonView.stop();
     alarmCols = 1; alarmShrink = null; layoutAlarms();   // the lesson held the panel wide: it goes back to what its alarms need (critic, 2026-12-23)
-    if (slow) cmd({ action: 'set_speed', value: 1 });
+    if (service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever raised it, and on a new plant too: the lesson was what the wait was for
     lastInstrMsg = null; msgHold.shown = null;
   }
   function mpWalkthroughs() {
@@ -9206,7 +9247,7 @@
   function followProcedure(id) {
     var procs = (RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [];
     if (!procs.filter(function (x) { return x.id === id; })[0]) return;
-    lessonStop();
+    lessonDrop();
     // start_follow resets the plant to the procedure's `from` state and loads it;
     // ui.follow syncs from the resulting snapshot in renderInstructor. Fresh
     // timeline → fresh trend history and gauge smoothing.
@@ -9630,40 +9671,18 @@
   }
 
   // ============================================================ strip chart
-  // WHAT THE CHART TRACES. Learning plots the PHYSICS (true_state) — instrument noise
-  // is not a lesson, it just makes a trend unreadable. Realistic plots the INSTRUMENTS,
-  // so a drifting Tavg or a stuck PZR level channel (PWR-E20/E21/E22) still shows up
-  // as an honest disagreement between the chart and the other indications. This is a
-  // display choice only: alarms and protection read instruments in both modes (HR1).
-  // A series with no `tru` (RBMK/BWR) always traces its instrument.
-  function chartTruth() { return ui.diagMode !== 'realistic'; }
-  // Truth is used in Learning mode, AND whenever the series has no `get` at all — a
-  // quantity with no instrument on this plant (decay heat, voiding, the loop pressure
-  // split, core damage) has nothing else to trace, and the alternative is a blank line in
-  // Realistic. That is not a softening of HR1: it is the same explicit diagnostic overlay
-  // the Physics tab is, and it is visible as such because those series carry no channel.
-  // Since #454 that rule is the DEFAULT rather than the whole story — see sideOf below.
-  /* WHICH SIDE(S) A CHANNEL TRACES — PER SERIES SINCE #454 *(OWNER DIRECTIVE, 2026-08-11:
-   * "You should be able to choose the indication or the physics value for each. Put a radial
-   * next to each value to let the user choose so they could even choose both the indication
-   * and physics if they want.")*.
+  /* WHAT THE CHART TRACES *(OWNER RULING, 2026-12-23: "If the plant has indications for it we should default the stirp chart to
+   * show them. eg. the indicated power not the physics power.")*. A series with an instrument (`get`) or a control position (`ctl`)
+   * traces that, in Learning and in Realistic. Physics (`tru`) is traced only where the plant has nothing else to show (decay
+   * heat, voiding, reactivity, the loop pressure split), or where the player, or a walkthrough step's `trend`, asks for it.
+   * Until this ruling Learning traced the physics; what was wrong with an indicated line there was its noise, and the line's
+   * smoothing and the shading rule in drawChart now take care of that.
    *
-   * TWO MAPS, NOT ONE, and the split is load-bearing. `ui.series[id]` still means exactly
-   * what it meant before — "is this channel plotted at all". `ui.seriesSide[id]` is the NEW
-   * question and only ever refines an already-plotted channel.
-   *
-   * SINCE #477 THE CHART-SETTINGS WINDOW IS THE ONLY WRITER of either. The Indications tab
-   * used to write `ui.series` through a tick on the row; that tick now curates the Monitoring
-   * list, and the row shows the plotted state as a passive dot instead (syncIndCells).
-   *
-   * THE FALLBACK IS THE OLD GLOBAL RULE, VERBATIM. A series nobody has overridden traces
-   * whatever `chartTruth()` says, so an untouched plant charts identically to before and the
-   * Settings Learning/Realistic switch keeps moving every series it used to move. Writing the
-   * default as `(chartTruth() || !ser.get)` rather than as "whichever side exists" is
-   * deliberate: they differ for a `ctl` series that also carries `tru`, and taking the
-   * convenient form would have silently changed such a channel in Realistic mode. There is no
-   * such series on any plant today — which is exactly why it had to be checked rather than
-   * assumed, since the first one added would have inherited the bug. */
+   * WHICH SIDE(S), PER SERIES (#454, OWNER DIRECTIVE, 2026-08-11: "You should be able to choose the indication or the physics
+   * value for each. Put a radial next to each value to let the user choose so they could even choose both the indication and
+   * physics if they want."). Two maps: `ui.series[id]` is "is this channel plotted at all", `ui.seriesSide[id]` only refines a
+   * plotted one, and an absent entry means the default above. The chart settings window is the only place a player writes
+   * either (#477); the Indications tab shows the plotted state as a passive dot (syncIndCells). */
   function sideAvail(ser) {
     return { ind: !!(ser.get || ser.ctl), phys: !!ser.tru };
   }
@@ -9677,7 +9696,27 @@
     if (want === 'both' && av.ind && av.phys) return 'both';
     if (want === 'ind' && av.ind) return 'ind';
     if (want === 'phys' && av.phys) return 'phys';
-    return (!!ser.tru && (chartTruth() || !ser.get)) ? 'phys' : 'ind';
+    return av.ind ? 'ind' : 'phys';
+  }
+  // The least a lane's scale may span, in the series' own unit (the reasons stand at the fit in drawChart).
+  function laneFloor(ser) { var r = serRange(ser); return ser.minSpan || (Math.abs(r[1] - r[0]) || 1) * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1); }
+  /* `wander` on a series: how far a controller that follows noisy instruments (heaters, feedwater), or a rate worked out from one (the
+   * heatup rate), carries it at steady full power inside one column, in the series' own unit. MEASURED 2026-12-23 at 1x, 10x and 600x in
+   * the 1, 5 and 30 minute windows, about a quarter added. It is neither shaded nor drawn as jitter; anything larger is. */
+  /* A series' own sensor noise in the units it is plotted in: one standard deviation of a reading at the value v, or null for none. From the
+   * instrument's spec (PWRInstruments.noiseOf), carried through the series' own `get` for the unit. Control positions, what the player
+   * set and status lamps have none. A `noisy` failure is not counted, so it is shaded: that gauge IS swinging. */
+  var noiseCache = {};
+  function seriesNoise(ser) {
+    if (noiseCache[ser.id] !== undefined && noiseCache[ser.id].ser === ser) return noiseCache[ser.id].fn;
+    var fn = null, n = !ser.setting && ser.get && ser.instr && RD.PWRInstruments ? RD.PWRInstruments.noiseOf(ser.instr) : { sd: ser.noise || 0 };
+    if (n.sd > 0) {
+      var probe = function (x) { var o = {}; o[ser.instr] = x; return +ser.get(o); };
+      var k = ser.noise ? 1 : n.log ? Math.abs(probe(10) - probe(1)) : Math.abs(probe(1) - probe(0)), sd = n.sd * k, ref = (n.ref || 0) * k;
+      if (sd > 0 && isFinite(sd)) { fn = function (v) { return ref > 0 ? sd * Math.min(1, Math.abs(v) / ref) : sd; }; fn.tau = n.tau || 0; }
+    }
+    noiseCache[ser.id] = { ser: ser, fn: fn };
+    return fn;
   }
   // The SOLID trace's side, and the DASHED twin's — 'both' is one lane with two traces, so
   // every drawing site asks these two rather than branching on the string three times.
@@ -9961,22 +10000,18 @@
     var startI = RD.ChartMath.windowStart(chartBuf, t0);
     var NB = Math.max(2, Math.round(PW));   // one bucket per plot pixel
     var ranges = {}, extents = {}, seriesMeans = {}, seriesDash = {};
-    // Realistic traces the raw instrument, so it still carries sensor noise. Bucket
-    // averaging alone thins out at short windows (fewer samples per bucket), so smooth
-    // over a FIXED TIME width instead — the trace reads the same at 1 min and 30 min.
-    // Truth needs none of this: the physics has no noise to remove.
+    // An indicated line carries sensor noise. Bucket averaging alone thins out at short windows
+    // (fewer samples per bucket), so it is smoothed over a FIXED TIME width as well — the trace
+    // reads the same at 1 min and 30 min. Physics needs none of this: it has no noise to remove.
     var secPerBucket = span / NB;
     var bOrigin = Math.floor(t0 / secPerBucket);   // absolute grid index of the left edge
-    var SMOOTH_SEC = 3;
-    /* SMOOTHING IS PER SIDE, NOT PER CHART (#454). It used to key on `chartTruth()`, which
-     * was right while every trace on the chart came from the same side; a 'both' lane draws
-     * an instrument and the physics TOGETHER, and running the 3-second centred average over
-     * the true side would smooth a signal that has no noise in it — inventing a difference
-     * between the two traces at exactly the moment the player put them side by side to
-     * compare them. The comment above ("Truth needs none of this") was already the rule; it
-     * simply had nowhere per-trace to live. */
-    var kInd = Math.min(12, Math.floor(SMOOTH_SEC / Math.max(1e-6, secPerBucket) / 2));
-    function smoothFor(side) { return side === 'phys' ? 0 : kInd; }
+    var SMOOTH_SEC = 6;
+    /* SMOOTHING IS PER SIDE, NOT PER CHART (#454): a 'both' lane draws an instrument and the physics
+     * together, and averaging the physics would invent a difference between the two traces. */
+    /* ...and over at least SMOOTH_ROWS samples: at 600x a sample stands for 1.5 plant-seconds, a column of a 30-minute window
+     * holds three or four, and averaging those alone left the line jumping (MEASURED, see RD.ChartMath.smooth). */
+    var SMOOTH_ROWS = 60, rowsPer = (chartBuf.length - startI) / Math.max(1, Math.min(NB, chartBuf.length - startI));
+    var kInd = Math.min(20, Math.max(Math.floor(SMOOTH_SEC / Math.max(1e-6, secPerBucket) / 2), Math.ceil((SMOOTH_ROWS / rowsPer - 1) / 2)));
     /* ONE SIDE'S BUCKETED MEANS. Extracted from the loop below so a lane can ask for two of
      * them; the arithmetic is unchanged, including that the BAND is never smoothed. */
     /* The per-bucket sums are KEPT between paints (RD.ChartMath.bucketMeans, lane/chartperf):
@@ -9992,22 +10027,14 @@
         function (row, val) { return seriesExt(ser, row, val, side); });
       chartBucketStore[key] = r.store;
       var means = r.means;
-      // centred moving average — zero net lag, unlike an EWMA (a drifting or stuck
-      // sensor survives it untouched; only the per-sample jitter goes)
-      // What the player set carries no sensor noise, and averaging it smears the step just made
-      // away from its own mark (#938: 700 ppm set read 647 for 3 s).
-      var kSmooth = ser.setting ? 0 : smoothFor(side);
-      if (kSmooth > 0 && means.length > 2 * kSmooth) {
-        var sm = new Array(means.length);
-        for (var m = 0; m < means.length; m++) {
-          var a = Math.max(0, m - kSmooth), z = Math.min(means.length - 1, m + kSmooth), acc = 0;
-          for (var q = a; q <= z; q++) acc += means[q].v;
-          // the BAND is not smoothed — it is an envelope, and averaging it would shrink
-          // the very excursions it exists to show
-          sm[m] = { t: means[m].t, v: acc / (z - a + 1), lo: means[m].lo, hi: means[m].hi };
-        }
-        means = sm;
-      }
+      // centred average, zero net lag: a drifting or stuck sensor survives it untouched, only the per-sample jitter goes. The
+      // shading's extremes are not smoothed. What the player set carries no noise (#938: 700 ppm set read 647 for 3 s).
+      var sd = side === 'phys' ? null : seriesNoise(ser), wd = side === 'phys' ? 0 : ser.wander || 0;
+      if (sd || wd) means = RD.ChartMath.smooth(means, kInd, function (v, n) {
+        var nEff = Math.max(1, sd && sd.tau ? Math.min(n, secPerBucket / (2 * sd.tau)) : n);   // independent readings in the column
+        return Math.max(sd ? sd(v) / Math.sqrt(nEff) : 0, wd / 2 / RD.ChartMath.EDGE);
+      });
+      RD.ChartMath.markSwings(means, Math.max(0.03 * laneFloor(ser), wd), sd);   // which columns hide a swing the line does not show: only those are shaded
       return means;
     }
     var chartBucketUsed = {};
@@ -10017,7 +10044,7 @@
       var dashSide = sideDashed(side);
       var dashMeans = dashSide ? bucketSide(ser, dashSide) : null;
       var vmin = Infinity, vmax = -Infinity;
-      // the BAND sets the range, not the line — otherwise a transient the band exists to
+      // a SHADED swing sets the range too — otherwise a transient the shading exists to
       // reveal would be drawn outside the axis and clipped away
       /* ONE SCALE FOR BOTH TRACES *(OWNER RULING, 2026-08-11, selecting "One lane, dashed
        * twin" from the options presented)*. The fit spans the UNION of the two sides, which
@@ -10025,8 +10052,8 @@
        * a true 551 °F on the same pixel and draw the disagreement as agreement. */
       function grow(list) {
         list.forEach(function (p) {
-          var a2 = (p.lo != null && isFinite(p.lo)) ? p.lo : p.v;
-          var b2 = (p.hi != null && isFinite(p.hi)) ? p.hi : p.v;
+          var a2 = p.swing && isFinite(p.lo) ? Math.min(p.lo, p.v) : p.v;
+          var b2 = p.swing && isFinite(p.hi) ? Math.max(p.hi, p.v) : p.v;
           if (a2 < vmin) vmin = a2; if (b2 > vmax) vmax = b2;
         });
       }
@@ -10062,7 +10089,7 @@
       // y axis bands are too wide to see the subtle changes for things like dropping load from 100 to 80%"). MEASURED on
       // a 100 -> 80 MWe cut, 300 s window: the tenth gave reactivity a 200 pcm band for an 18.7 pcm excursion (9 %) and
       // Tavg 18 °F (10 °C) for 3.6 °F (2.0 °C) (20 %). The floor still keeps a flat noisy channel from filling its lane.
-      var minSpan = ser.minSpan || full * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1);
+      var minSpan = laneFloor(ser);
       var h = chartRange[ser.id];
       if (!isFinite(vmin) || !isFinite(vmax)) {
         ranges[ser.id] = h ? [h.lo, h.hi] : [sr[0], sr[1]];
@@ -10092,7 +10119,7 @@
       ranges[ser.id] = [h.lo, h.hi];
     });
     active.forEach(function (ser) { if (!ranges[ser.id]) ranges[ser.id] = ranges[ser.scaleOf]; });
-    chartLastExt = extents;   // the data's extent per series this draw — RD.__dev.chartBands (verify_chart_bands)
+    chartLastMeans = seriesMeans; chartLastExt = extents;   // the data's extent per series this draw — RD.__dev.chartBands (verify_chart_bands)
     // NO LEGEND BLOCK (#440, spec §8). It carried a swatch, a name and the fitted range
     // for every trace — exactly the three things that now sit INSIDE each lane, where they
     // name the trace they belong to instead of asking the eye to match a colour. Removing
@@ -10149,26 +10176,27 @@
       if (si > 0) html += '<line x1="0" y1="' + (bnd.top - LANE_GAP).toFixed(1) + '" x2="' + W +
         '" y2="' + (bnd.top - LANE_GAP).toFixed(1) + '" stroke="#1e2831" stroke-width="0.6" vector-effect="non-scaling-stroke"/>';
       var mmB = seriesMeans[ser.id];
-      // MIN/MAX BAND, drawn UNDER the line. Each bucket knows the extremes the plant
-      // reached over the sim time it covers, so a transient shorter than the sample
-      // interval still shows — at 3600x a bucket spans several seconds of plant and the
-      // line alone would step straight over a relief lift inside it. Emitted only where
-      // the band is wider than the stroke: at 1x it collapses onto the line.
-      var wide = false, up = [], dn = [];
+      /* THE SHADING, UNDER THE LINE, ONLY WHERE THE LINE HIDES SOMETHING (owner, 2026-12-23: "whey do they often have shaded areas
+       * around the line?"). Each column knows the extremes the plant reached over the time it covers. That used to be shaded in
+       * every column, and at steady power it was sensor noise. Now a column is shaded only where its extremes stand well outside
+       * the line and outside the channel's own noise (RD.ChartMath.markSwings): a relief lift or a rod drop between two samples at
+       * 600x. One polygon per run of such columns, closing onto the line at each side. */
+      var shade = '';
       for (var bi = 0; bi < mmB.length; bi++) {
-        var m2 = mmB[bi];
-        if (m2.lo == null || !isFinite(m2.lo) || m2.hi == null || !isFinite(m2.hi)) continue;
-        var xb = ((m2.t - t0) / span * PW).toFixed(1);
-        var yh = yOf(m2.hi), yl = yOf(m2.lo);
-        if (yl - yh > 1.0) wide = true;
-        up.push(xb + ',' + yh.toFixed(1));
-        dn.push(xb + ',' + yl.toFixed(1));
+        if (!mmB[bi].swing) continue;
+        var b1 = bi; while (b1 + 1 < mmB.length && mmB[b1 + 1].swing) b1++;
+        var up = [], dn = [], far = 0;
+        for (var bj = Math.max(0, bi - 1); bj <= Math.min(mmB.length - 1, b1 + 1); bj++) {
+          var m2 = mmB[bj], xb = ((m2.t - t0) / span * PW).toFixed(1), yv = yOf(m2.v);
+          var yh = m2.swing ? Math.min(yv, yOf(m2.hi)) : yv, yl = m2.swing ? Math.max(yv, yOf(m2.lo)) : yv;
+          far = Math.max(far, yv - yh, yl - yv);
+          up.push(xb + ',' + yh.toFixed(1)); dn.push(xb + ',' + yl.toFixed(1));
+        }
+        if (far > 1.5) shade += '<polygon points="' + up.concat(dn.reverse()).join(' ') + '" fill="' + ser.c + '" fill-opacity="0.35" stroke="none"/>';
+        bi = b1;
       }
       var hot = seriesAlarmed(ser);
-      if (wide && up.length > 1) {
-        html += '<polygon points="' + up.concat(dn.reverse()).join(' ') + '" fill="' + ser.c +
-          '" fill-opacity="0.22" stroke="none"/>';
-      }
+      html += shade;
       var ly = bnd.bot;
       var pts = mmB.map(function (m) {
         var x = (m.t - t0) / span * PW;
@@ -10193,9 +10221,7 @@
        * stroke makes the dashes read against the solid line where they coincide, and the two
        * still read as one quantity rather than as two unrelated channels.
        *
-       * Drawn AFTER the solid line so the dashes sit on top. Only the solid trace gets the
-       * min/max band: two overlapping 0.22-opacity polygons in one hue is mud, and the
-       * physics side has no noise envelope worth the second draw. */
+       * Drawn AFTER the solid line so the dashes sit on top. Only the solid trace is shaded. */
       var dashB = seriesDash[ser.id];
       if (dashB && dashB.length > 1) {
         html += '<polyline class="trace-phys" points="' + dashB.map(function (m) {
@@ -10209,6 +10235,8 @@
       // under the cursor, and inventing a value between two samples would be a reading the
       // plant never produced.
       var val = mmB.length ? mmB[mmB.length - 1].v : seriesVal(ser, chartBuf[chartBuf.length - 1], sideSolid(sideOf(ser)));
+      // the live number is the one the board draws for this instrument (as the numeric rows below), so the two agree and hold as still
+      if (val != null && ser.get && sideSolid(sideOf(ser)) !== 'phys' && latest && latest.instruments) { var bv = ser.get(drawnInstruments(latest)); if (bv != null && isFinite(bv)) val = bv; }
       var dval = dashB && dashB.length ? dashB[dashB.length - 1].v : null;
       var atCursor = false;
       if (chartCursor.frac != null && mmB.length) {
@@ -11244,7 +11272,7 @@
     // a refused/unknown command — flashes the same way (#505: an errored press reading
     // as a dead button is exactly what the 2026-08-21 telemetry session was).
     if (r && r.type === 'blocked') {
-      if (r.code === 'INTERLOCK' && r.message) { inspectFlash('⛔ Blocked', r.message); showToast('⛔ ' + r.message, 'error'); }
+      if (r.code === 'INTERLOCK' && r.message) { inspectFlash('⛔ Blocked', r.message); if (!lessonOn()) showToast('⛔ ' + r.message, 'error'); }   // a lesson's own line says it
       /* A HELD CLOCK IS A PLANT REFUSAL, NOT INSTRUCTOR FEEDBACK *(owner playtest, 2026-09-04:
        * "when gated and i click on a warp button, it closes the checklist")*. SPEED_HELD comes
        * back `blocked` and fell into the instructor branch below, whose setFocus('instructor')
@@ -11375,6 +11403,7 @@
     var lastMode = (function () { var v = ssGet(MODE_KEY); return v === null ? null : Number(v); }());
     var lastPanel = null;
     var startedAt = 0, mission = null, ended = false;
+    var left = null;   // a lesson left on this same plant: { id, ms spent in it }, for lessonResume
     /* THE WALKTHROUGH RUN IN FLIGHT (#674): { id, steps, step, at, stepAt, ended }.
      *
      * A PLAIN VARIABLE, NOT A sessionStorage LATCH, and that is the deliberate call.
@@ -11436,7 +11465,7 @@
         // emitted on_grid a second time under one session. A plant reset inside one tab is
         // not a new visitor either: "sessions that reached the grid" has to count each
         // session once, or the number means nothing.
-        mission = null; ended = false;
+        mission = null; left = null; ended = false;
         startedAt = Date.now();
         pendingStart = {
           plant: ui.plant,
@@ -11675,6 +11704,13 @@
         if (ck.complete) this.walkthroughEnd('complete');
       },
 
+      /* A LESSON LEFT AND GONE ON WITH is one run: no second start, and its completion counts from the first start, less the time
+       * away. Its mission_abandon row stays, so a run can carry both; what finished is read off mission_complete. */
+      lessonResume: function (id) {
+        if (mission || !left || left.id !== id) return;
+        mission = { id: id, at: Date.now() - left.ms };
+        left = null;
+      },
       lessonComplete: function (id) {
         if (!mission || mission.id !== id) return;
         ev('mission_complete', { id: id, seconds: since(mission.at) });
@@ -11685,6 +11721,7 @@
       missionAbandon: function (id, beat) {
         if (!mission || mission.id !== id) return;
         ev('mission_abandon', { id: id, seconds: since(mission.at), beat: beat });
+        left = { id: id, ms: Date.now() - mission.at };
         mission = null;
       },
 
@@ -11877,8 +11914,11 @@
     /* BELOW THE BUTTON, over the clock only, right of Play and above the speed buttons: a press meant for a
      * control must never land on the note (it did at 1440x900). Above it there is no room since the tools row
      * moved to the top of the header (owner, 2026-12-22). */
-    el.classList.add('fbn-below');
-    el.style.top = (r.bottom + 7 - op.top) + 'px';
+    /* Since the clock moved to the top of the panel (owner, 2026-12-23) the tools stand under the logo with the tab buttons below them, so
+     * there the note goes ABOVE the button, over the logo's line; stacked (phone), the clock is still under the tools. */
+    var over = $('playBtn').getBoundingClientRect().bottom < r.top;
+    el.classList.add(over ? 'fbn-above' : 'fbn-below');
+    el.style.top = (over ? r.top - 7 - el.offsetHeight - op.top : r.bottom + 7 - op.top) + 'px';
     el.style.setProperty('--fbn-arrow', (r.left + r.width / 2 - left) + 'px');
     $('fbNudgeGo').addEventListener('click', nudgeOpen);
     $('fbNudgeX').addEventListener('click', function () { nudgeHide('x'); });
@@ -13149,6 +13189,9 @@
        * "did they press the way in" event) with its own `to`; what they then did is already
        * mission_start / walkthrough_start. The leg button IS a [data-wtstart] and falls through
        * to that handler below, so a leg starts exactly one way. */
+      if (e.target.closest('[data-mlesson-back]')) { menuCta('continue'); closeMissionSelect(); return; }
+      var mgo = e.target.closest('[data-mlesson-go]');
+      if (mgo) { menuCta('start_opener'); closeMissionSelect(); startLesson(mgo.getAttribute('data-mlesson-go'), true); return; }
       if (e.target.closest('[data-mcontinue]')) { menuCta('continue'); continueAutosave(); return; }
       /* THE SAME CONFIRM THE INSTRUCTOR-TAB OPENER ASKS (#816 review): a start button that
        * replaces a plant which has RUN arms on the first press and acts on the second. Since the
@@ -13415,7 +13458,7 @@
       // the control. The reactor vessel is pointer-events:none so the rod buttons
       // beneath stay reachable (pwr_board buildStage) — over it the event lands on
       // the bare stage, and geometry answers instead.
-      var id = board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
+      var id = (lessonOn() && RD.LessonView.itemOf(t)) || board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
       var info = id ? board.inspect(id) : null;
       if (info) {
         return { key: 'item:' + (info.id || id), title: info.title, brief: info.brief,
@@ -13497,6 +13540,7 @@
   function inspectRender() {
     var box = $('scanner'); if (!box) return;
     var it = inspectCur;
+    if (lessonOn()) RD.LessonView.hover(it);   // the lesson's line stands in the Scanner's place, so its words go to the Instructor tab
     if (!it) { box.innerHTML = '<span class="idle">Hover or tap anything on the board to see what it does.</span>'; return; }
     var h = it.title ? '<strong>' + mesc(it.title) + '</strong> — ' + mesc(it.brief) : mesc(it.brief);
     // What this control's channel is doing RIGHT NOW, above the authored copy. The
@@ -14395,7 +14439,9 @@
   }
 
   function rebuildPlantUI() {
-    lessonStop(null, true);   /* another plant: the lesson was about the one that is gone */
+    lessonKept = null;
+    lessonStop();   /* another plant: the lesson was about the one that is gone */
+    lessonMark(null);
     heldShown = false;        /* #520 — a rebuilt plant can halt again, and must say so again */
     rebaseAutosave();   /* #816 — no autosave until THIS plant has run */
     bootUntouched = false;
@@ -15148,6 +15194,7 @@
         /* verify_chart_bands: each traced series' held band and the data extent it was fitted to, as drawChart left them */
         chartBands: function () { var o = {}; Object.keys(chartRange).forEach(function (k) { var h = chartRange[k], e = chartLastExt[k];
           o[k] = { lo: h.lo, hi: h.hi, small: h.small, vmin: e ? e[0] : null, vmax: e ? e[1] : null }; }); return o; },
+        chartMeans: function () { return chartLastMeans; }, seriesNoise: function () { return prof().series.filter(function (s) { return s.get; }).map(function (s) { return { id: s.id, get: s.get, sd: seriesNoise(s), wander: s.wander || 0 }; }); }, setWindow: function (w) { ui.window = w; ui.windowAuto = false; chartRange = {}; },
         drawChart: function () { drawChart(); },
       };
     }

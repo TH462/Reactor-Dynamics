@@ -3,8 +3,8 @@
  * horizontal run, C (up) and D (down) on the vertical. psize/size sizes the run, branchSize the
  * vertical; a cross is symmetric, so unlike the Tee it has no orientation prop.
  *
- * The V2 board uses exactly one, on the cold-leg header: the pressurizer spray line up (leg C) and
- * the ECCS pump discharge in (leg D).
+ * No board uses one since 2026-12-23: the only one stood on the cold leg, with the pressurizer spray line up (leg C) opposite
+ * the ECCS pump discharge (leg D), and read as one pipe passing under the leg. The spray line has its own tee now.
  */
 (function () {
   'use strict';

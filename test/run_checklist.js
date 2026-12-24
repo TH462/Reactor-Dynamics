@@ -1210,7 +1210,7 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
    *   ckl_watch_dropeach  the break flag is forgotten each tick, so every tick re-breaks -> 'drops the clock ONCE per break'
    *   ckl_watch_hardstep  `watchParts` always says step 2    -> 'the step number is computed ...'
    *   ckl_watch_clause    `watchParts` always claims a speed-up   -> 'voice: the "Fixed" line ...' and 'a fixable recovery'
-   *   ckl_watch_stepref   the spray watch names step 12 for 11 -> 'every "step N" written in a watch's say ...'
+   *   ckl_watch_stepref   the spray watch names step 12 for 9 -> 'every "step N" written in a watch's say ...'
    *   ckl_watch_norecover a recovered watch never clears     -> 'a fixable recovery'
    *   ckl_watch_grading   the watch grades the step (a broken watch un-ticks the step)    -> 'grades nothing'
    *   ckl_rewind_off1     `checklistRewindTo` lands one step late                         -> 'rewind_to_step lands on step N'
@@ -1224,7 +1224,7 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
   if (INJ === 'ckl_watch_dropeach') P._watchTick = function (c, sn, t) { Object.keys(c.watch || {}).forEach(function (k) { c.watch[k].broken = false; }); return orig.tick.call(this, c, sn, t); };
   if (INJ === 'ckl_watch_hardstep') IL.watchParts = function (w, st) { return orig.parts(w, Object.assign({}, st, { step: 2 })); };
   if (INJ === 'ckl_watch_clause') IL.watchParts = function (w, st) { return orig.parts(w, Object.assign({}, st, { speed_up: true })); };
-  if (INJ === 'ckl_watch_stepref') RD.MANUAL_PROCEDURES.pwr2.forEach(function (pr) { pr.steps.forEach(function (st) { (st.watch || []).forEach(function (w) { if (w.id === 'cooldown.spray_until_rhr') w.say.learning = w.say.learning.replace('step 11', 'step 12'); }); }); });
+  if (INJ === 'ckl_watch_stepref') RD.MANUAL_PROCEDURES.pwr2.forEach(function (pr) { pr.steps.forEach(function (st) { (st.watch || []).forEach(function (w) { if (w.id === 'cooldown.spray_until_rhr') w.say.learning = w.say.learning.replace('step 9', 'step 12'); }); }); });
   if (INJ === 'ckl_watch_norecover') P._watchTick = function (c, sn, t) { var r = orig.tick.call(this, c, sn, t); Object.keys(c.watch || {}).forEach(function (k) { if (c.watch[k].armed && c.watch[k].seq) { c.watch[k].broken = true; c.watch[k].fixed_at = null; } }); return r; };
   if (INJ === 'ckl_watch_grading') P._watchTick = function (c, sn, t) { var r = orig.tick.call(this, c, sn, t); if (Object.keys(c.watch || {}).some(function (k) { return c.watch[k].broken; })) { c.done[c.idx - 1] = false; c.idx = Math.max(0, c.idx - 1); } return r; };
   if (INJ === 'ckl_rewind_off1') SS.checklistRewindTo = function (n) { return orig.rt.call(this, n + 1); };

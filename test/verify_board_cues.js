@@ -916,6 +916,27 @@ var TOOLKIT = [
 
   await page.evaluate(function () { window.__c.clearCues(); });
 
+  /* THE RING IN THE TRIP BLOCKS PANEL FOLLOWS THE LINE THE PLAYER IS ON, on every step of the pool whose lines ask for a
+   * block (owner playtest 2026-12-23, startup 16). For each such line: the ones before it met, it is the only row pulsing. */
+  var rings = await page.evaluate(function () {
+    var c = window.__c, bad = [], n = 0, seen = [];
+    if (!document.querySelector('.bd-pop button[data-trip]')) c.click('imrsk4xz2dm');
+    RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (st, si) {
+      (st.accs || []).forEach(function (a, k) {
+        var m = /^(\w+)_blocked$/.exec(a.p || ''); if (!m) return;
+        n++; seen.push(p.id + ' ' + (si + 1) + ' ' + m[1]);
+        var s = c.snap(), ids = Object.keys(s.rps_state.trip_block_status), done = st.accs.slice(0, k).map(function (x) { return (/^(\w+)_blocked$/.exec(x.p || '') || [])[1]; });
+        ids.forEach(function (id) { var r = s.rps_state.trip_block_status[id]; r.blocked = done.indexOf(id) >= 0; r.permissive = true; r.can_block = !r.blocked; r.can_clear = true; });
+        s.instructor = s.instructor || {}; s.instructor.checklist = { profile_key: 'pwr2', procedure_id: p.id, step_index: si, complete: false, accs: st.accs.map(function (x, i) { return { met: i < k }; }) };
+        RD.PwrBoard.render(s);
+        var lit = [].slice.call(document.querySelectorAll('.bd-pop button[data-trip]')).filter(function (b) { return b.parentNode.matches('.ckl-step-glow:not(.ckl-step-done)'); }).map(function (b) { return b.getAttribute('data-trip'); });
+        if (lit.join() !== m[1]) bad.push(seen[n - 1] + ' lights ' + (lit.join('+') || 'nothing'));
+      });
+    }); });
+    return { n: n, bad: bad, seen: seen };
+  });
+  ck('TRIP BLOCKS: the pulse is on the row of the line the player is on, at every line that asks for a block', rings.n >= 7 && !rings.bad.length, rings.n + ' lines; ' + (rings.bad.join(' | ') || rings.seen.join(', ')));
+
   ck('the page raised no script error while all of that was driven',
     pageErrs.length === 0, pageErrs.length ? pageErrs.slice(0, 3).join(' | ') : 'clean');
 

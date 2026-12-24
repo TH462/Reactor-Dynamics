@@ -69,7 +69,9 @@ var PAGES = fs.readdirSync(OUT).filter(function (f) { return /\.html$/.test(f); 
 var TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', woff2: 'font/woff2', webp: 'image/webp', png: 'image/png' };
 var server = require('http').createServer(function (q, res) {
   var f = path.join(OUT, path.posix.normalize(decodeURIComponent(q.url.split('?')[0])));
-  if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
+  /* a folder without a page of its own does not hide the page beside it: a local build's download/ (zips) made download.html a 404 here, 2026-12-23 */
+  if (fs.existsSync(f) && fs.statSync(f).isDirectory() && !(fs.existsSync(f + '.html') && !fs.existsSync(path.join(f, 'index.html')))) f = path.join(f, 'index.html');
+  else if (fs.existsSync(f + '.html')) f += '.html';
   if (!fs.existsSync(f) && fs.existsSync(f + '.html')) f += '.html';
   if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);

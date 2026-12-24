@@ -1012,12 +1012,14 @@ function ck(name, ok, detail) {
   ck('QW16 pair: true is unchanged byte for byte (PRESSURIZER LEVEL | RCS INVENTORY), with or without the spec argument',
      qgd.t1 === 'PRESSURIZER LEVEL 50 %  |  RCS INVENTORY 80 %' && qgd.t2 === qgd.t1, JSON.stringify([qgd.t1, qgd.t2]));
   /* THE GRADED SIDE (heatup step 11 review): the pair row reads the SUBCOOLING MARGIN INSTRUMENT the step's `moves` row grades (149 F pegged),
-   * not the true 297 F; CONTROL: the same snapshot without the step prints the truth. */
+   * not the true 297 F, even with the channel set to physics; CONTROL: the same snapshot without the step prints the truth. */
   var qgh = await QG.page.evaluate(function () {
     var st = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[9];
     var sn = { metadata: { sim_time: 5, plant_id: 'pwr2' }, instruments: { tavg: 98.9, subcooling_margin: 83 },
                true_state: { tavg_c: 98.9, subcooling_c: 165 }, control_state: {} };
-    return { pair: st.pair, row: RD.CklPairRow(sn, 'g-h11', st.pair, st), ctl: RD.CklPairRow(sn, 'g-h11c', st.pair) };
+    var on = RD.__dev.chart().series.indexOf('subcool') >= 0; RD.__dev.setSeries('subcool', on, 'phys');   // the player's own pick (the default is the instrument since 2026-12-23)
+    var out = { pair: st.pair, row: RD.CklPairRow(sn, 'g-h11', st.pair, st), ctl: RD.CklPairRow(sn, 'g-h11c', st.pair) };
+    RD.__dev.setSeries('subcool', on, 'ind'); return out;
   });
   ck('QW16 heatup step 10: the pair row reads the SUBCOOLING MARGIN instrument its moves row grades (149 \u00B0F pegged), not the true 297 \u00B0F',
      /^AVG COOLANT TEMPERATURE 210\u00B0F {2}\| {2}SUBCOOLING MARGIN 149\u00B0F$/.test(qgh.row || '') && /SUBCOOLING MARGIN 297\u00B0F/.test(qgh.ctl || ''), JSON.stringify(qgh));
@@ -1076,10 +1078,10 @@ function ck(name, ok, detail) {
     var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent; });
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
-  var qorow = qot.rows.filter(function (t) { return /\u0394REF, beside the rod drives, has fallen 2 \u00B0F/.test(t); })[0] || '';
+  var qorow = qot.rows.filter(function (t) { return /\u0394REF has fallen 2 \u00B0F/.test(t); })[0] || '';
   ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods moved before the load..."), never a plain tick',
      qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it/.test(qorow) &&
-     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF, beside the rod drives, has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
+     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
   await QO.ctx.close();
 
   await browser.close();

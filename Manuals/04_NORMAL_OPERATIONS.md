@@ -333,17 +333,17 @@ Take the reactor from **Mode 3, Hot Standby** to **Mode 2, Startup** (critical, 
 ### Typical 1/M burst sizes — **the 920 ppm reference startup**, bank starting fully inserted
 
 **The count rate is the cue; the step column is what the burst lands on.** Withdraw, **stop**, let
-the counts settle to the value in the third column, then plot. The first burst is long because the
+the counts settle to the value in the Settle to column, then plot. The first burst is long because the
 bank starts far from critical; the rest shorten. At a different boron the whole ladder moves —
 re-scale it to your own ECC rather than reading it as the plant's burst pattern.
 
-| Burst | Steps (Norm) | Settle to | Lands near | Role |
-|-------|--------------|-----------|-----------|------|
-| 1 | 383 | > 7.0e2 (700 counts per second) | 383 | First prediction, about 518: high |
-| 2 | 53 | > 1.4e3 (1,400 counts per second) | 436 | About 506: still high |
-| 3 | 34 | > 3.0e3 (3,000 counts per second) | 470 | About 488 |
-| 4 | 14 | > 7.0e3 (7,000 counts per second) | 484 | **The last plotted point**, ρ = **−48 pcm**; it predicts **492**, and criticality is at **492** |
-| Creep | Slow | SUR positive, rods stopped | past 492 | Criticality is confirmed on the instruments. Below the point of adding heat nothing takes the excess back out for you: stop short of the prediction and read the startup rate |
+| Burst | Rod speed | Steps | Settle to | Lands near | Role |
+|-------|-----------|-------|-----------|-----------|------|
+| 1 | Fast | 383 | > 7.0e2 (700 counts per second) | 383 | First prediction, about 518: high |
+| 2 | Normal | 53 | > 1.4e3 (1,400 counts per second) | 436 | About 506: still high |
+| 3 | Normal | 34 | > 3.0e3 (3,000 counts per second) | 470 | About 488 |
+| 4 | Slow | 14 | > 7.0e3 (7,000 counts per second) | 484 | **The last plotted point**, ρ = **−48 pcm**; it predicts **492**, and criticality is at **492** |
+| Creep | Slow | single | SUR positive, rods stopped | past 492 | Criticality is confirmed on the instruments. Below the point of adding heat nothing takes the excess back out for you: stop short of the prediction and read the startup rate |
 
 > **There used to be a fifth burst, and it went critical.** Plotting a 1/M point on a core that is
 > already critical is the one thing a 1/CR approach exists to avoid, so it was removed.
@@ -519,42 +519,48 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 
 ### Precautions
 - Turbine **leads** up; rods **follow**: raise Turbine Load, then tap the rods to bring **ΔREF** beside the rod drives (Tavg minus its
-  program) back within **±1.5 °F (±0.8 °C)** and hold it there for **2 plant-minutes** (**01** §6.0). Below −1.0 °F (−0.6 °C) tap
-  WITHDRAW, above +1.0 °F (+0.6 °C) tap INSERT: one tap per degree off, **up to 8 in one go, then wait a plant-minute**.
-  Measured: a step moves ΔREF **0.4 to 0.75 °F (0.2 to 0.4 °C)** at 50 to 95 % power, a minute or two after the tap, so
-  faster tapping overshoots. The taps of a set go together: one tap a plant-minute is too slow, and on the 30 MWe stage it
-  tripped the reactor on SG level low-low about an hour in. The cap of 8 matters after a deep sag: from ΔREF about
-  −50 °F (−28 °C) a single burst of every degree tripped the reactor on pressurizer level high on 5 of 5 runs; sets of 8
-  peaked at 85.8 % against the 87 % trip. **At full load, above 100.5 % REACTOR POWER, tap WITHDRAW once per set:** power reads
-  about 101.5 % there (fission only, before decay heat builds), and a 2-tap set met the **103 %** power-range rod stop and
-  was cut short (Ginna UFSAR ch 7, ML20339A027); one tap at a time peaked at 102.2 % on 15 of 15 seeds.
+  program) back between **−1.5 and +5.0 °F (−0.8 and +2.8 °C)** for half a plant-minute (**01** §6.0), then make the next load increase.
+  Below −1.5 °F (−0.8 °C) tap WITHDRAW, above +5.0 °F (+2.8 °C) tap INSERT: one tap per degree off, **up to 8 in one go, then wait a
+  plant-minute**. Measured: a step moves ΔREF **0.4 to 0.75 °F (0.2 to 0.4 °C)** at 50 to 95 % power, a minute or two after the tap, so
+  faster tapping overshoots. The taps of a set go together: one tap a plant-minute is too slow. **At full load, above 100.5 % REACTOR
+  POWER, tap WITHDRAW once per set:** power reads about 101.5 % there (fission only, before decay heat builds), and a 2-tap set met the
+  **103 %** power-range rod stop and was cut short (Ginna UFSAR ch 7, ML20339A027); one tap at a time peaked at 101.8 to 102.8 % on 49 rides, none cut short.
+- **Do not fight the dilution during the climb.** The falling boron warms the water by about 3 °F (1.7 °C) a plant-minute, and each load
+  increase uses that heat. Holding ΔREF at zero between load increases means inserting rods against the boron: measured, 71 to 91
+  steps in and 31 to 39 plant-minutes for the first 30 MWe, against no steps in and 12 to 19 plant-minutes when the load follows. The
+  warm side is wide for that reason. Real plants also make up the power defect with dilution (WTSM 19, ML11223A342).
+- **At full power, with the boron at its target, hold ΔREF within ±1.5 °F (±0.8 °C) for 5 plant-minutes.**
   On a plant with automatic rod control, that controller keeps the same band: it starts the rods at 1.5 °F (0.8 °C)
   off program and stops them at 1.0 °F (0.6 °C) (WTSM 8.1, ML11223A252). This plant has none (**03** §14.3): the taps
   are yours.
 - **ΔREF swings while the load moves.** TREF follows the LOAD setting, so each LOAD step drops ΔREF at once (15 MWe is
-  about 5 °F (2.8 °C)); measured, it reaches 10 to 15 °F (5.6 to 8.3 °C) low on a stage before the rods catch up. The band
-  is a hold after OUTPUT arrives, not a limit during the climb.
-- **Expect more INSERT than WITHDRAW early.** The boron dilution started before the first stage warms the water too: measured
-  on the typical route, the 30 MWe stage takes about 56 steps out and 82 in. So below the band before the first LOAD move,
-  leave the rods while BORON CHEM falls and let the dilution bring the water up: measured from the startup walkthrough,
-  ΔREF reads about −8 °F (−4.4 °C) and reaches the band in about 5 plant-minutes. Withdrawing on top of the dilution left
-  the water still climbing when LOAD went in, the lag after LOAD never showed, and the stage's warm-up raised HEATUP RATE HI
-  on 6 of 10 runs.
+  about 5 °F (2.8 °C)); measured, it reaches 10 to 20 °F (5.6 to 11.1 °C) low on the 30 MWe stage before the rods catch up, and up to
+  17 °F (9.4 °C) high while the next load increase begins. **If you stop between load increases, press ⏸ (Pause).** With the clock running, tap
+  INSERT whenever ΔREF is above +5.0 °F (+2.8 °C): left alone for 5 minutes the falling boron warms the water about 25 °F (13.9 °C) past program and
+  the atmospheric dump valve opens fully. Measured, 15 minutes alone does not trip the reactor. The band applies after OUTPUT arrives; it is not a limit during the climb.
+- **Below the band before the first LOAD move, leave the rods** while BORON CHEM falls and let the dilution bring the water up:
+  measured from the startup walkthrough, ΔREF reads about −9 °F (−5.0 °C) and reaches the band in about 5 plant-minutes. Withdrawing on
+  top of the dilution left the water still climbing when LOAD went in, the lag after LOAD never showed, and the stage's warm-up raised
+  HEATUP RATE HI on 6 of 10 runs.
 - **A deep sag can isolate letdown, and it stays isolated.** PRESSURIZER LEVEL under **17 %** shuts letdown (LETDOWN reads
   ISOLATED); it stays shut until you press **OPEN**, and OPEN is refused until the level is back above **20 %**: press it as
   soon as the level gets there. Left shut, the
-  water's reheat fills the pressurizer. Measured: a player 5 to 7 plant-minutes late on the rods isolated letdown on
-  4 of 6 runs (lowest level 15 to 18 %); without OPEN each tripped on pressurizer level high at stage 3 to 5, and
+  water's reheat fills the pressurizer. Measured: a player 5 plant-minutes late on the rods kept letdown on 6 of 6 runs (lowest level 19.7 %); 7 plant-minutes late
+  isolated it on 3 of 3 (lowest 16.2 %). Without OPEN each of those tripped on pressurizer level high during the 90 MWe stage, and
   pressing OPEN, every run finished.
 - Avoid SUR alarms; let Tavg and xenon follow.
 - **Coming from a startup, boron leads the climb.** Start the dilution **920 → 855 ppm** before the
-  first load step, and hold at 50 MWe until boron reads **885 ppm** or below. Measured: the bank
-  reaches full power at **597 to 607 of 627**. Coming straight from a startup, climbing without that hold runs
-  the bank to its top stop (627) by 90 MWe and leaves no upward rod authority.
+  first load step. At 50 MWe, go on once boron reads **885 ppm** or below, or ΔREF reads above +5.0 °F (+2.8 °C). Measured: the bank
+  reaches full power at **596 to 601 of 627**, so it can still move both ways.
+- **Pressure runs low through the middle of the climb.** Each load increase cools and shrinks the water faster than the pressurizer
+  heaters can make up. Measured from the startup, the player reading each line: PRIMARY PRESSURE falls to 1876 to 1950 psi (12.93 to 13.44 MPa) in the 75 MWe stage,
+  against the 1800 psi (12.41 MPa) trip, and stays under the Pressurizer Pressure Low alarm for 14 to 25 plant-minutes in all. It can light once more
+  at 95 MWe and at full load. The heaters bring it back.
 - **Do the last pulls at 95 MWe, not at 100.** At full load fission power reads near **101 %** and a pull's
   jump touches the **103 %** rod stop, which cuts it to a step or two. Warm the water to **ΔREF +7.0 °F (+3.9 °C)**
   at 95 MWe (Tavg about 586 °F (307.8 °C)); the last 5 MWe brings it back near the **580 °F (304.4 °C)** program.
-- **Take 30 MWe in two moves, 15 then 30**, and hold ΔREF within ±1.5 °F (±0.8 °C) for 2 plant-minutes between them. Hands off, one
+- **Take 30 MWe in two moves, 15 then 30**, and bring ΔREF back to −1.5 °F (−0.8 °C) or warmer between them. Each move is
+  its own step in the walkthrough: step 4 ends at 15 MWe, step 5 at 30 MWe. Hands off, one
   20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
 - **LOAD walks at the turbine card's RATE, 5 MWe/min unless you change it** (**03** §12.2,
   **09** §10.0). What you dial lands on the board at once; at 5 MWe/min the machine takes a minute
@@ -571,7 +577,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 | Step | Action | Control | Acceptance |
 |------|--------|---------|------------|
 | 1 | Check RATE reads 5 MWe/min or less; raise Turbine Load to new MWe — the target walks up at RATE | Turbine Load, Rate | Higher MWe settled after the walk |
-| 2 | Tap WITHDRAW or INSERT to bring ΔREF back within ±1.5 °F (±0.8 °C): one tap per degree off, up to 8 in one go, then wait a plant-minute | Rods | ΔREF held within ±1.5 °F (±0.8 °C) for 2 plant-minutes |
+| 2 | Tap WITHDRAW or INSERT to bring ΔREF back into its band: one tap per degree off, up to 8 in one go, then wait a plant-minute | Rods | While boron is falling, ΔREF between −1.5 and +5.0 °F (−0.8 and +2.8 °C); once it has stopped, within ±1.5 °F (±0.8 °C) |
 | 3 | Verify SG level and PZR P/level | SG / PZR | Normal bands |
 | 4 | Trim rods or dilute if xenon requires | Rods / Dilute | Power holds |
 
@@ -867,9 +873,9 @@ After **PWR-N14** or any hot, subcritical plant.
 | 3 | Mode 4 | Keep the pressure walk-down *behind* the temperature — spray as needed, subcooling positive throughout | Pressure SP / Spray | P falling controlled; subcooling > 0 |
 | 4 | Mode 4 | **Close accumulator discharge.** The window is narrow and it is bounded at BOTH ends: power is removed from the valve operator above **1600 psig** (≈1615 psi / 11.133 MPa — TS Bases B 3.5.1, and the engine refuses the click by name), and the tanks discharge once pressure falls through their **665 psi (4.585 MPa)** cover gas. Measured on the shipped route: the lock clears at **4.39 plant-h** and cover gas **8.0 plant-minutes** later — so **the whole window is about 8 plant-minutes wide** (measured 2026-12-21, typical route, seed 42). Accumulators Still Lined Up (**06** PWR-A32) lights at 1613 psi (11.12 MPa) as pressure falls through 1600 psig with the valve open, and the walkthrough shuts the valve about 9 plant-seconds later, near 1600 psi (11.03 MPa). 1600 psig is also the Ginna LCO 3.5.1 point: *"In MODE 3, with RCS pressure ≤ 1600 psig, and in MODES 4, 5, and 6, the accumulator motor operated isolation valves are closed"* (Ginna TS Bases B 3.5.1, ML20339A221); the 1000 psi that stood here was NUREG-1431's bracketed template value. With SI blocked, the board holds the clock at 1× once pressure has fallen about 10 psi (0.07 MPa) into the window with the valve still open, and refuses a faster speed until it is shut; with SI armed (a leak) it does not, because the tanks are meant to inject then. Shut late, the tanks discharge (measured: 82.9 % left at 10 plant-minutes late) and nothing on the board refills them: the walkthrough's confirm step names a Rewind | Accumulator valve | Valve shut; SIT fill holds at 100 % |
 | 5 | Mode 4 | Below the **440 psi (3.03 MPa)** RHR block-open interlock: **set the HX split to ~7 % FIRST**, then place **RHR On**. The split arrives at 100 % from the at-power lineup and 100 % is far too much on a hot plant: measured **−641 °F/hr (−356 °C/hr)** over the first two minutes from 250 °F (121.1 °C), and hotter water loses heat faster still. **The live walkthrough does it the other way round — ALIGN, then trim to 7 % — and gets away with it because both commands land in the same instant and the plant is at 342 °F (172.2 °C) by then: measured, COOLDOWN RATE reads no worse than −11 °F/hr (−6 °C/hr) before the next step.** A human cannot press two buttons in the same instant, so **split-first is still the instruction here**; the walkthrough's order is not a licence to align at 100 % and go looking for the HX card | RHR HX / RHR | RHR active; rate still on programme |
-| 6 | 4 → 5 | **Secure RCPs** once RHR carries heat — but **LEAVE THE PRESSURIZER SPRAY RUNNING.** With the heaters off and the Pressure SP dial already on its 1700 psi floor, spray is the only pressure control left, and the pressurizer shell is still hot metal: measured, shutting it at 274.7 °F (134.8 °C) gave back **181 kW** into a 425 °F (218.3 °C) fluid and drove pressure **+33 psi/min** until the 585 psig RHR autoclosure shut the suction valve at 610 psig, which the 425 psig open permissive then refused to re-open. From here the **HX split is the rate control** — raise it **7 → 11 %**, then **steer it by COOLDOWN RATE**: every 10 plant-minutes, raise the split 3 points if the plant cools slower than **−50 °F/hr (−28 °C/hr)** and lower it 3 points past **−90 °F/hr (−50 °C/hr)**. **No one split fits every plant, because RHR carries decay heat before it cools anything.** Measured (2026-12-22): a plant shut down from full power 4 plant-hours earlier still makes **2.9 MWt**; at 340 °F (171.1 °C) 11 % removes **2.3 MWt**, so the plant does not cool at all, and it needs **11 → 44 %** over the leg, because the same split removes less as the water cools. The hot-standby preset makes **0.03 MWt**, and 11 % suits it. After the spray comes off, pressure climbs again, because the pressurizer's metal is still hot: from 224 psi to a peak of **299 psi (2.06 MPa)** near 257 °F (125 °C) on the plant that ran at full power, 116 psi (0.80 MPa) below the cold overpressure relief. No second spell of spray is needed. Measured on the cooldown walkthrough's own start (2026-12-21): a fixed 11 % cools **85.8 °F (47.7 °C)** in its worst hour and averages **−67 °F/hr (−37 °C/hr)**; 25 % cools **144 °F (80 °C)** in its worst hour, over the 100 °F/hr limit, and boils the loop as pressure falls away | RCP Stop / RHR HX | Flow to RHR path; spray still on; rate inside 100 °F/hr |
+| 6 | 4 → 5 | **Secure RCPs** once RHR carries heat — but **LEAVE THE PRESSURIZER SPRAY RUNNING.** With the heaters off and the Pressure SP dial already on its 1700 psi floor, spray is the only pressure control left, and the pressurizer's metal is still hot: measured, spray shut as the RCP stops lets pressure climb from 394 psi (2.72 MPa) to the cold overpressure relief at about 425 psi (2.93 MPa). With the RCP stopped the spray water comes from the **charging pumps** (**03** §5.3), so pressure falls more slowly. From here the **HX split is the rate control** — raise it **7 → 11 %**, then **steer it by COOLDOWN RATE**: every 10 plant-minutes, raise the split 3 points if the plant cools slower than **−50 °F/hr (−28 °C/hr)** and lower it 3 points past **−90 °F/hr (−50 °C/hr)**. **No one split fits every plant, because RHR carries decay heat before it cools anything.** Measured (2026-12-22): a plant shut down from full power 4 plant-hours earlier still makes **2.9 MWt**; at 340 °F (171.1 °C) 11 % removes **2.3 MWt**, so the plant does not cool at all, and it needs **11 → 44 %** over the leg, because the same split removes less as the water cools. The hot-standby preset makes **0.03 MWt**, and 11 % suits it. Steer **from the start of this step**, while the spray is still on: left at 11 % until the spray was off, the plant that ran at full power boiled its steam generator down to 31 % and Steam Generator Level Low came in (measured 2026-12-23). Measured on the cooldown walkthrough's own start (2026-12-21): a fixed 11 % cools **85.8 °F (47.7 °C)** in its worst hour and averages **−67 °F/hr (−37 °C/hr)**; 25 % cools **144 °F (80 °C)** in its worst hour, over the 100 °F/hr limit, and boils the loop as pressure falls away | RCP Stop / RHR HX | Flow to RHR path; spray still on; rate inside 100 °F/hr |
 | 6a | Mode 4 | **Press STOP on AUX FEED WATER.** RHR now carries the heat, and in Mode 4 the plant no longer needs aux feed ready to start: *"In MODE 4, AFW actuation is not required to be OPERABLE"* (Ginna TS Bases B 3.3.2, ADAMS ML20339A221). **PWR-N01** step 4 puts it back in AUTO | AUX FEED WATER | STOP lit, white; card reads SECURED |
-| 6b | 4 → 5 | **Then** shut the spray when subcooling margin reads below **45 °F (25 °C)**, on this route at about 305 °F (151.7 °C). Left running to about 40 °F (22.2 °C), the vessel head boils, near 120 psi (0.83 MPa): pressurizer level jumps 25 → 54 %, then drops to 18 % when the spray stops, and Low Subcooling Margin comes in (measured 2026-12-10, spray shut at 30 °F (16.7 °C)). Shut while the plant is still hot, it sends pressure past the RHR autoclosure (step 6) | Spray | SPRAY OFF; pressure climbs, about 2 psi per plant-minute at first and 1 psi once cold, to about 365 psi (2.52 MPa) at Mode 5 |
+| 6b | 4 → 5 | **Then** shut the spray when PRIMARY PRESSURE reads below **330 psi (2.275 MPa)**: about 10 plant-minutes after the RCP stops on the hot-standby preset, about 26 on a plant that ran at full power (measured 2026-12-23). The vessel's warm metal then pushes pressure back up to a peak of **379 psi (2.61 MPa)** or **372 psi (2.565 MPa)**, under the 425 psig (440 psi / 3.03 MPa) RHR limit and above the pressure the next heatup needs: *"the pressure in the RCS must be at least 320 psig to support running the reactor coolant pumps"* (WTSM 19, ADAMS ML11223A342), 335 psi (2.31 MPa). Left on, the spray takes the plant to 21 psi (0.145 MPa) and pressurizer level falls below the 17 % heater cutoff | Spray | SPRAY OFF; pressure about 330 to 380 psi (2.275 to 2.620 MPa) |
 | 7 | Mode 5 | Arrive cold (≤ ~199.4 °F (93 °C)), depressurized, RHR in service, accumulators isolated | (observe) | Mode 5 |
 
 > **Step 2 is one entry because a step on the setpoint itself is a burst** — the primary follows
@@ -911,9 +917,9 @@ are still the 2026-09-18 replay, which waits out the boration hold: on the typic
 | Heaters off, spray to MANUAL 50 % | ~4.38 plant-h | The Pressure SP box is already on its **1700 psi (11.72 MPa)** floor; spray is the only pressure control left |
 | Isolate accumulators — window **8.0 plant-minutes** wide | **~4.39 – 4.53 plant-h** | Opens when the **1600 psig** valve-power lock clears (1615 psi / 11.133 MPa) at 4.39, shuts before the **665 psi (4.585 MPa)** cover gas at 4.53; Tavg 341.6 °F (172.0 °C), SIT inventory still 100 % |
 | RHR permissive reached, **440 psi (3.03 MPa)** | **~4.59 plant-h** | Tavg **341.9 °F (172.2 °C)** — close to the commercial ~350 °F / ~350 psig practice in the NOTE above |
-| RHR aligned at 7 % HX split, RCPs secured | **~4.61 plant-h** | RHR carries the heat from here; the split then goes 7 → 11 → 16 %, steered by COOLDOWN RATE |
-| Cold end, **Mode 5** (199.4 °F (93 °C)) | **~6.81 plant-h** | **208 psi (1.43 MPa)**, because the spray is shut on the way down (step 6b); boron **937.6 ppm**, ρ = **−1667 pcm**, accumulators **100 % full and isolated**, RHR on, RCPs off, shutdown bank out at 627/627 and the control bank in at 0. Split 16 % |
-| Walkthrough ends | **~6.99 plant-h** | 190.4 °F (88.0 °C), 209 psi (1.44 MPa); the `cold_shutdown` preset stands at 363 psi (2.50 MPa) with its heaters in MANUAL at 8.9 %. The 2026-09-18 replay ended at 14 psi (0.10 MPa) because it left the spray running |
+| RHR aligned at 7 % HX split, RCPs secured | **~4.61 plant-h** | RHR carries the heat from here; the split then goes 7 → 11 → 14 %, steered by COOLDOWN RATE |
+| Cold end, **Mode 5** (199.4 °F (93 °C)) | **~6.65 plant-h** | **376 psi (2.59 MPa)**, because the spray is shut on the way down (step 6b); boron **937.6 ppm**, ρ = **−1667 pcm**, accumulators **100 % full and isolated**, RHR on, RCPs off, shutdown bank out at 627/627 and the control bank in at 0. Split 14 % |
+| Walkthrough ends | **~6.80 plant-h** | 190.3 °F (87.9 °C), 374 psi (2.58 MPa); the `cold_shutdown` preset stands at 363 psi (2.50 MPa) with its heaters in MANUAL at 8.9 % |
 
 Measured rate, over 60-second windows binned by quarter plant-hour:
 **−67 to −87 °F/hr (−37 to −48 °C/hr)** through the secondary-led legs,
