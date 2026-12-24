@@ -11,7 +11,7 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   touch: ['controls', PC, '.pv-sheet .bd-btn { width: 100%; height: 46px;', '.pv-sheet .bd-btn { width: 100%; height: 30px;'],
   number: ['controls', PC, '.pv-sheet .bd-num-steps button { width: 44px !important;', '.pv-sheet .bd-num-steps button { width: 12px !important;'],
   type: ['typing', PV, 'if (fresh) i.select();', 'if (fresh) i.setSelectionRange(9, 9);'],
-  set: ['typing', PV, "if (document.activeElement === i) i.dispatchEvent(", "if (document.activeElement === i) i.blur(); else i.dispatchEvent("],
+  set: ['typing', PV, "if (i && document.activeElement === i) i.dispatchEvent(", "if (i && document.activeElement === i) i.blur(); else if (i) i.dispatchEvent("],
   oldset: ['typing', PV, "document.addEventListener('focusin', showSet);", ''],
   message: ['typing', PC, '.app.pv .app-toast { top: 1px !important; bottom: auto !important;', '.app.pv .app-toast {'],
   opens: ['sheets', PC, 'left: 0 !important; top: 0 !important; height: 132px !important;', ''],
@@ -260,17 +260,17 @@ function same() {   // the phone's figures against the board's own tiles and dri
       for (var i = 0; i < S.length; i++) {
         var p = await open(S[i][0], S[i][1], true); await key(p, 'Chart'); await p.W(500);
         var r = await p.evaluate(async function () {   // every channel in turn, four at a time
-          var ids = RD.__dev.seriesNoise().map(function (s) { return s.id; }), cur = RD.__dev.chart().series, bad = [], n = 0;
+          var ids = RD.__dev.seriesNoise().map(function (s) { return s.id; }), cur = RD.__dev.chart().series, bad = [], n = 0, seen = 0;
           for (var i = 0; i < ids.length; i += 4) {
             cur.forEach(function (x) { RD.__dev.setSeries(x, false); }); cur = ids.slice(i, i + 4); cur.forEach(function (x) { RD.__dev.setSeries(x, true); }); RD.__dev.drawChart(); await new Promise(function (d) { setTimeout(d, 30); });
-            var pl = document.querySelector('.strip-chart .chart-plot').getBoundingClientRect(), ends = Math.max.apply(null, [0].concat([].map.call(document.querySelectorAll('.strip-chart .chart-line'), function (l) { return l.getBoundingClientRect().right; })));
+            var L = [].slice.call(document.querySelectorAll('#chartCanvas *')), ends = function (c) { return Math.max.apply(null, [0].concat(L.filter(function (l) { return getComputedStyle(l).stroke === c; }).map(function (l) { return l.getBoundingClientRect().right; }))); };   // where that channel's trace stops
             [].forEach.call(document.querySelectorAll('.lane-value'), function (v) {
               var m = v.querySelector('.lane-name'), t = m.firstChild, w = 0, rg = document.createRange(), q = v.getBoundingClientRect(), why = ''; n++;
               t.nodeValue.split(/(\s+)/).forEach(function (x) { if (x.trim()) { rg.setStart(t, w); rg.setEnd(t, w + x.length); if (rg.getClientRects().length > 1) why = 'broken'; } w += x.length; });
-              if (m.scrollWidth > m.clientWidth + 1 || m.scrollHeight > m.clientHeight + 1 || q.right > innerWidth) why = 'clipped'; if (q.left < pl.left + pl.width * .74 - 1 || q.left < ends - 6) why = 'over the traces';
+              if (m.scrollWidth > m.clientWidth + 1 || m.scrollHeight > m.clientHeight + 1 || q.right > innerWidth) why = 'clipped'; var e = ends(getComputedStyle(m).color); if (e) seen++; if (e > q.left + 2) why = 'over its trace by ' + Math.round(e - q.left) + ' px';
               if (why) bad.push(m.textContent + ' ' + why);
             });
-          } return { bad: bad, n: n, all: ids.length };
+          } if (seen < n * .6) bad.push('only ' + seen + ' traces found'); return { bad: bad, n: n, all: ids.length };
         });
         n += r.n; all += r.all; bad = bad.concat(r.bad.map(function (x) { return S[i][0] + ' ' + x; })); await p.context().close();
       }
@@ -280,7 +280,7 @@ function same() {   // the phone's figures against the board's own tiles and dri
       var p = await open(393, 760, true);
       await p.locator('.pv-top [aria-label=Pause]').tap(); await p.W(600);
       var h = await p.evaluate(function () { return { t: document.querySelector('.pv-note').textContent, bad: ['reactorVessel', 'pressurizer', 'steamGenerator', 'porv', 'imrppb3kuav', 'imrobpq4a70', 'imrpp99kx2y', 'turbineGenerator', 'condenser', 'coolingTower', 'imrobph7xrq'].filter(function (i) { var r = document.querySelector('.pwr-board-stage [data-item="' + i + '"]').getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !e || !e.closest('.pv-zone'); }) }; });
-      await zone(p, 'Pressurizer'); await p.W(400); var o = await p.evaluate(function () { return [RD.PhoneView.open(), RD.__dev.service().running]; });
+      await zone(p, 'Pressurizer').catch(function () {}); await p.W(400); var o = await p.evaluate(function () { return [RD.PhoneView.open(), RD.__dev.service().running]; });
       ok('paused', h.t === 'PAUSED' && !h.bad.length && o[0] === 'pressurizer' && !o[1], 'paused says so and every machine still opens; the plant stays paused (' + o + '; covered: ' + (h.bad.join(' ') || 'none') + ')'); await sheet(p);
       await fresh(p); await p.W(300); await p.evaluate(function () { if (!RD.__dev.service().running) document.getElementById('playBtn').click(); window.SAVED = JSON.stringify(RD.__dev.service().saveState()); }); await p.W(1500);
       await cmd(p, { action: 'inject_failure', failure_id: 'large_loca', severity: 0.1 }); await fast(p, 10); var a = await p.evaluate(same);

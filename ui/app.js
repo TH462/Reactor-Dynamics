@@ -15249,7 +15249,7 @@
         isPwr: function () { return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard; },   // the Simplified PWR has its own board
         clock: phoneClock,
         showGuide: function () { if (lessonOn()) return; selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' });
-          if (startDef(latest) && !startHidden(latest)) $('instrLog').scrollTop = 0; },   // a list of steps is read from its top; selectTab goes to the newest line
+          if (!startHidden(latest) && startDef(latest)) $('instrLog').scrollTop = 0; },   // a list of steps is read from its top; selectTab goes to the newest line
         rebuild: function () { buildPlantDisplay(); if (latest) render(latest); },
         latest: function () { return latest; },
         selectTab: selectTab,
