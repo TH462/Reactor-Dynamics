@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.3-rc36] — 2026-12-24
+
 - **Phone diagram: thin lines tie readings to their parts** (owner, 2026-12-24). Spray, heaters and the relief pipe (was "Tailpipe") stand beside their own part; the pressurizer temperature is new; Governor and Vacuum moved to where their line is short. "Injection" is "Safety injection", "Pump" is "Flow". `verify_phone_ui` checks both ends of all 15 lines.
 - **Help and design text:** the misleading gauge is no longer offered as a theme (owner, 2026-12-24).
 - **Short walkthrough steps**: the suggested time warp follows the row the player is on, the 1/M plot's predicted rod stop can stand in an action,
@@ -87,9 +89,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   (MEASURED 139.6 to 140.0 on three seeds).
 - **Walkthrough wording, second pass**: every rule is a full sentence ("If the water is above 584 °F, tap INSERT 3 times."), the words over the rules say what to do
   when none applies, each goal line in Raise Power gives one reason, and the boron is always "lower the BORON number by".
-
-## [Alpha 1.11.3-rc35] — 2026-12-24
-
 - **The PWR on a phone held upright** (free play): the plant diagram is rearranged for the screen, with six gauges on top, status cards
   and readings beside the machines, and every desktop control in a sheet that opens when you tap its machine, with the machine still in
   view. A tap on a number box selects the old number, and a Set key beside it sends the new one. The line under the clock says PAUSED, how
