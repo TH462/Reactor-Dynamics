@@ -6402,17 +6402,18 @@
     return '<ol class="ckl-do">' + st.do.map(function (d, k) {
       var on = now.indexOf(k) >= 0, past = !on && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
       return '<li class="' + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(d.t) + '</li>';
-    }).join('') + '</ol>' + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '');
+    }).join('') + '</ol>' + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '') +
+      (RD.CklShort.warp(st) ? '<div class="ckl-alarm ckl-short-warp">' + mesc(RD.CklShort.warp(st)) + '</div>' : '');
   }
-  function cklShortTick(st, ck, k, over, block) {
-    var a = st.accs, en = a[k], avs = ck.accs || [], av = over ? { met: true } : (avs[k] || {}), txt = en.tick || en.label;
-    for (var i = 0; i < k; i++) if (!a[i].hidden && a[i].tick === txt) return '';   // two rows that read the same are one line
-    var met = !!av.met, wait = !over && st.accs_ordered && block >= 0 && k > block, live = av, liveEn = en;
-    if (!over) for (i = k + 1; i < a.length; i++) if (a[i].tick === txt && !(avs[i] || {}).met && (!st.accs_ordered || i === block)) { met = wait = false; live = avs[i] || {}; liveEn = a[i]; }
-    return '<div class="ckl-crit ckl-tick' + (met ? ' ckl-crit-met' : '') + (wait ? ' ckl-crit-wait' : '') + '">' + (met ? (av.overtaken ? '↳ ' : '✓ ') : wait ? '· ' : '○ ') + mesc(txt) +
-      (av.overtaken ? '<div class="ckl-crit-when">' + mesc(cklOvertakenSay(en)) + '</div>' : '') +
-      (av.voided ? '<div class="ckl-crit-when">Not verified — you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.</div>' : '') +
-      (!wait && !met ? cklProgLine(liveEn, live) : '') + '</div>';
+  function cklShortTicks(st, ck, over) {
+    var avs = over ? st.accs.map(function () { return { met: true }; }) : (ck.accs || []);
+    return RD.CklShort.ticks(st, avs, ck.row_now).map(function (x) {
+      var en = st.accs[x.row], av = avs[x.row] || {}, p = av.prog;
+      return '<div class="ckl-crit ckl-tick' + (x.met ? ' ckl-crit-met' : '') + (x.wait ? ' ckl-crit-wait' : '') + '">' + (x.met ? (av.overtaken ? '↳ ' : '✓ ') : x.wait ? '· ' : '○ ') + mesc(en.tick || en.label) +
+        (av.overtaken ? '<div class="ckl-crit-when">' + mesc(cklOvertakenSay(en)) + '</div>' : '') +
+        (av.voided ? '<div class="ckl-crit-when">Not verified — you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.</div>' : '') +
+        (x.wait || x.met ? '' : p && p.k === 'hold' && p.counting === false ? '<div class="ckl-crit-when ckl-prog">Must hold for ' + Math.round(p.need) + ' plant-seconds</div>' : cklProgLine(en, av)) + '</div>';
+    }).join('');
   }
   function cklShortMore(pr, st, i, ck) {
     var open = cklWhyOpenKey === pr.id + '#' + i, say = insOn() ? [] : (st.more_if || []).filter(function (m, k) { return ck.more_on && ck.more_on[k]; });
@@ -6421,8 +6422,7 @@
       say.map(function (m) { return '<div class="ckl-more-say">' + mesc(m.say) + '</div>'; }).join('');
     if (open) {
       var ps = [st.aim].concat((st.accs || []).map(function (e) { return insNote(pr, i, e.note); }), insNote(pr, i, cklRouteField(st, ck, 'note')), st.why).filter(Boolean);
-      h += '<div class="ckl-why-body">' + ps.map(function (t) { return '<p>' + mesc(t) + '</p>'; }).join('') +
-        (+st.wait_speed > 0 ? '<p>Suggested time warp: ' + cklSnapRung(+st.wait_speed).speed + '×.</p>' : '') + '</div>';
+      h += '<div class="ckl-why-body">' + ps.map(function (t) { return '<p>' + mesc(t) + '</p>'; }).join('') + '</div>';
     }
     return h + '</div>';
   }
@@ -6507,7 +6507,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck),
-      (ck.do_met || []).join(), (ck.more_on || []).join(), insOn() ? 'ins' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -6878,9 +6878,9 @@
             /* `hidden: true` — a cmd-kind entry the replay needs (it is how the harness presses
              * the button) whose twin predicate entry already draws the lamp; drawing both put
              * "spray" on the card twice (#660 item 6). Still graded; just not printed. */
-            if (en.hidden) continue;
+            if (en.hidden && !(short && !ai)) continue;
             if (pendTail && !en.cont) { h += pendTail; pendTail = ''; }
-            if (short) { h += cklShortTick(st, ck, ai, lastShown, ordBlock); continue; }
+            if (short) { if (!ai) h += cklShortTicks(st, ck, lastShown); continue; }
             var enTxt = en.label ? en.label : (en.p ? fmtPredicate(en) + modeLiveNote(en, s) : mesc(en.cmd || ''));
             var tag = '';
             if (!en.cont) { tag = visN > 1 ? ((i + 1) + String.fromCharCode(97 + visSeen)) : ''; visSeen++; }
@@ -7227,7 +7227,7 @@
         det += '<div class="ckl-why"><span class="ckl-why-lbl">Background</span>' +
           mesc(st.why) + '</div>';
       }
-      if (active && Array.isArray(st.pair)) h += '<div class="ckl-pair" data-ckl-pair="1" hidden></div>';   // filled in place by cklPairPanel
+      if (active && !short && Array.isArray(st.pair)) h += '<div class="ckl-pair" data-ckl-pair="1" hidden></div>';   // filled in place by cklPairPanel
       if (det) {
         /* THE ACTIVE STEP'S DETAILS ARE ALWAYS OPEN *(OWNER, 2026-09-08, #660: "The current step
          * should have the why section automatically open.")*. The "other steps keep the toggle"

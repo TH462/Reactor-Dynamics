@@ -2407,7 +2407,7 @@ if (!only && RUN_LIVE) {
         /* a LEGACY single-row step with no ask of its own — the owner's format legitimately puts
          * asks on one-row steps now, and an injection that deleted one of HIS would be the
          * cleanup defect this check's successor exists to catch (it did, 2026-09-23) */
-        if (!single && st.accs && st.accs.filter(function (e) { return !e.hidden; }).length === 1 &&
+        if (!single && !st.do && st.accs && st.accs.filter(function (e) { return !e.hidden; }).length === 1 &&
             st.accs[0].ask == null && st.accs[0].note == null && st.accs[0].wait_speed == null &&
             st.accs[0].speed_text == null) single = st.accs[0];
       }); });
