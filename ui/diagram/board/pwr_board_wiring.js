@@ -1772,7 +1772,7 @@
        * exists for rendered as "nothing to see", in green. */
       var asked = (sprayDemandPct(s) || 0) > 2, why = SPRAY_WHY[CS(s).spray_no_flow];
       /* asked for and nothing can flow: the reason in place of the 0 (#973). From the charging pumps a small number is right. */
-      if (why) return { text: why, unit: '', color: BD_WARN, wordsAt: 880 };   // 880: the left edge of the PZR SPRAY label
+      if (why) return { text: why, unit: '', color: BD_WARN, wordsAt: 884 };   // 884: the left edge of the PZR SPRAY label
       return { text: v.toFixed(0), color: (asked && v < 20 && CS(s).spray_source !== 'charging') ? BD_WARN : BD_OK };
     },
     // SUR, DPM (#271). NOT a log channel and it has no trip. The `sur_high` ALARM at 1.0 is
@@ -4470,7 +4470,7 @@
       'pressurizer', 'porv', 'bdVlvPorv', 'imrppb3kuav' /* PORV block */, 'bdVlvBlock', 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
       'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
       'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdCtmtCard', 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
-      'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
+      'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr', 'ims5gpdv96m', 'imsgt6tl11c', 'ims5gp0aicx' /* spray flow, PZR temp, heater power: readings and captions */,
       'ims2kt7fu64' /* surge line */, 'bdSprayTee' /* spray take-off */,
       'ims1518jad4' /* PRESSURIZER card: spray, heaters, pressure SP */,
       'ims2immsvn6' /* Plant Pressure */, 'ims2immon9z' /* Pressurizer Level */,
@@ -5086,6 +5086,7 @@
   // the 1/M plot are both written against. Two readouts for one fact is DESIGN_CRITERIA Q4.
   // PERIOD takes the vacated slot (see EXTRA_ITEMS) rather than leaving a hole.
   var DOC_REMOVE = {
+    imsgt7mfbq1: 1,    // the box round the pressurizer's three readings: each stands beside its own part now (owner, 2026-12-24; DOC_PATCHES)
     /* THE ATMOSPHERIC DUMP'S HORN AND THE TWO PIPES UNDER THE STEAM LINE (owner, 2026-12-22: "replace the secondary relief valve
      * with one like the relief valve on the PZR ... put the valve above the pipe"). `imsgu6qi776` is the whole valve now,
      * standing on the tee (DOC_PATCHES). */
@@ -5331,24 +5332,17 @@
        * edge (1652), it clears in both — the gap is board_check's "status word clears" line. */
       /* OPEN -> MAN (2026-12-09): the #570 dead button is the manual position station now. */
       imrppquqg16: { props: { label: 'MAN', color: '#5aad7c' /* the SG FEED MAN lamp's green */, name: 'steam dump manual button  ·  sim: set_steam_dump mode:manual pct' } },
-      /* PORV TAILPIPE TEMPERATURE GETS ITS ENGRAVING (#673). The tile rendered a bare number
-       * and unit under the PORV status light with nothing saying which pipe it was, and a TMI-2
-       * walkthrough step grades on the player reading it — the tailpipe temperature is the only
-       * honest tell that a PORV the board says is SHUT is in fact passing.
-       *
-       * ⚠ IT IS A `label` PROP ON THE VALUE, NOT A SEPARATE TEXT ITEM, AND THAT IS THE FIX.
-       * The first attempt (`24f98dc8`) added a standalone `kind: 'text'` caption to EXTRA_ITEMS
-       * and shipped RED: `board_check`'s "every board item inspects to something" counts the
-       * item, and a bare caption inspects to nothing. It was the ONLY `kind: 'text'` entry in
-       * EXTRA_ITEMS — the board's own idiom is a `label` on the item it names (COOLDOWN RATE and
-       * the TURBINE buttons both do exactly this), which needs no geometry and adds no item.
-       * MEASURED: 282 checks PASS at `24f98dc8~1`, 1 failing of 282 at `24f98dc8`.
-       *
-       * It went unnoticed for three commits because `node_modules` was empty, so all four
-       * browser gates were dead — which is the standing trap in CLAUDE.md ("a gate that is not
-       * a run_*.js is invisible to run_all") arriving by a different road: the runner exists and
-       * could not load. */
-      imrsgch20pv: { props: { label: 'TAILPIPE', labelSize: 10, left: 955, top: 236 } },   // left (rAnchor, right edge) 945 -> 951: the digits sat on the tailpipe (owner 2026-12-13); -> 955: they still did in wider fonts (Menlo, DejaVu)
+      /* THE PORV TAILPIPE TEMPERATURE HAS ITS NAME ON SCREEN (#673; owner, 2026-12-24). From #673 until then the name was a `label`
+       * prop, which buildValue does not read (only a `readout` draws `label`), so the board showed a bare 122 °F. `caption` draws it.
+       * Right of the relief valve's art and off the tank, tied to the tailpipe by its line (LEADERS). */
+      imrsgch20pv: { props: { caption: 'TAILPIPE', captionSide: 't', captionSize: 11, captionColor: '#9fb3c4', anchor: 'l', left: 951, top: 236 } },
+      /* THE PRESSURIZER'S THREE READINGS, EACH BESIDE ITS PART (owner, 2026-12-24: "it's not clear what they are referring to in the
+       * diagram to a new player"): spray by the nozzle, temperature by the water, heater power by the rods, each with its line
+       * (LEADERS). They stood in one box at the vessel's lower half (`imsgt7mfbq1`, DOC_REMOVE). Left-aligned under their captions,
+       * so a longer number grows away from the line. */
+      imsgt6tl11c: { props: { fontSize: 14, left: 882, top: 321 } }, imsgt6qmdgx: { props: { anchor: 'l', left: 884, top: 337 } },
+      ims5gp0aicx: { props: { fontSize: 14, left: 882, top: 391 } }, ims5gq44zgr: { props: { anchor: 'l', left: 884, top: 407 } },
+      ims5gpdv96m: { props: { fontSize: 14, left: 882, top: 456 } }, ims5gprvl7n: { props: { anchor: 'l', left: 884, top: 472 } },
       /* THE TWO % TAGS BY THE CONDENSER GET CAPTIONS (#811 layman pass 2, OWNER RULING 2026-09-28:
        * "All as recommended"). `imsgunuyvon` reads the condenser steam dump, `imsguptyg16` the
        * atmospheric dump (ADV); the ADV's 0 % sat against the dump valve's left edge, so the valve
@@ -5793,7 +5787,6 @@
       /* AUX FEED WATER status word, off the title row (it sat 0.3 px from the title's last letter) into the empty third button slot,
        * level with STOP and AUTO. All four words are 7 letters (STANDBY / RUNNING / HOLDING / SECURED). */
       ims31ngjkf8: { props: { left: 1026 } },   // STEAM flow, 4 px right of its place in the tile: "1000" began 1.7 px inside the box, left of its own STEAM caption
-      ims5gprvl7n: { props: { left: 930 } },    // HTR PWR 925 -> 930: its "%" onto PZR SPRAY's and PZR TEMP's right edge
       reactorVessel: { props: { top: 374 } },   // 375 - 1: hot-out 536 and cold-in 576 each sat 1 px under their tees (535, 575)
       ims2k81zwi8: { props: machine('AFW Pumps', 'AFW'), ports: { ptmrqtdx1sos: { off: 48 } } },
       ims3vqox0fc: { props: machine('Refueling Water Tank', 'ECCS TANK'), ports: { ptms3x17rrim: { off: 52 } /* under the ECCS pump's shaft */, ptms3x1d13ra: { off: 8 } } }   // 10 -> 8: the 36 px run to the charging tee (y 663) fell 2 px
@@ -5995,12 +5988,30 @@
     imrmstve93r: small(1099, 572, 11),
     imrmsu1bl4r: read(1199, 572, 'r', 13, { unitSlot: 19 }),
     // on the diagram, not re-laid out: the tint only
-    imsgt7mfbq1: { loop: 'P', surface: 'card' }, imrsjyqoq6t: { loop: 'P', surface: 'card' },
+    imrsjyqoq6t: { loop: 'P', surface: 'card' },
     imrqrnclhn: plant(1206, 510, 138, 87, 'S'),
     // three lines under the vessels; side by side the two words ran together and reached the ATMOS DUMP card
     imrqrnzbm6h: mix(small(1275, 564, 11), { anchor: 'c' }), imrqro8k68f: mix(small(1275, 575, 11), { anchor: 'c' }), imrqrouhrdr: read(1278, 587, 'c', 11),
     imsgt8to27x: { loop: 'S', surface: 'card' }
   };
+  /* THIN LINES FROM A READING TO ITS PART (owner, 2026-12-24: "it would be beneficial to add leaders like you just did for the spray
+   * and water to most other indications"). [reading, the item or pipe the line ends on, its data-role there ('' = anywhere), points]:
+   * canvas px, the last point on the part. pwr_board.js draws them once; verify_board_leaders.js holds every row to the drawing.
+   * WITHOUT A LINE, on purpose: a reading inside its part or on its part's card (vessel, tanks, polisher, AFW, RCP); the DUMP and ADV
+   * tags, named, with no room for a line at 100 %; turbine speed, which stands on the generator; the PORV and SAFETY words (the OPEN button is
+   * between); ΔREF, which is calculated. */
+  var LEADERS = [
+    ['imsgt6qmdgx', 'pressurizer', 'pzr-nozzle', [[881, 331], [859, 331], [848, 300]]],
+    ['ims5gq44zgr', 'pressurizer', 'pzr-water', [[881, 401], [859, 401]]],
+    ['ims5gprvl7n', 'pressurizer', 'pzr-rod', [[881, 466], [863, 466]]],
+    ['imrsgch20pv', 'pms3tdwi5n9', '', [[949, 244], [902, 244]]],            // the tailpipe
+    ['bdPrtPress', 'imrsi2svtgn', '', [[925, 301], [925, 281]]],             // the relief tank
+    ['imrr4fnxhlc', 'pms2ktktnan', '', [[760, 516], [770, 516], [770, 534]]],   // hot leg
+    ['imrr4g29a7c', 'ims3yt5oyp8', '', [[760, 556], [770, 556], [770, 573]]],   // cold leg (its ECCS tee)
+    ['ims31ngjkf8', 'pmsgu7y5cn4', '', [[1035, 230], [1048, 230]]],   // steam line; low on the tile, under the atmospheric dump's plume
+    ['imsgupfprkp', 'pmrr499yfkb', '', [[1278, 213], [1278, 228]]],          // steam into the turbine
+    ['imrqzuhzre3', 'condenser', '', [[1306, 321], [1306, 337]]]
+  ];
   /* the driver's own tiles join the document after docPatches ran, so they take their places here */
   EXTRA_ITEMS.forEach(function (it) { if (CARD_LAYOUT[it.id]) mix(it, CARD_LAYOUT[it.id]); });
   function applyDocPatches(doc) {
@@ -6680,8 +6691,13 @@
      * feet of STARTUP RATE and SHUTDOWN ROD POSITION) */
     haloTrim: function () { return { imro6qsncb9: 4, imro6qutiht: 4, imro6rctcgm: 4, imrpk4pjcpd: 4, imrpnzfsfcx: 4 }; },
     haloWith: function () { return { bdCtmtPress: ['bdCtmtLbl'], bdTrefDev: ['bdTrefLbl'],   // each reading with its caption
-                                  porv: ['ims2jf7fv7m', 'imsgurhunn9', 'imrsgch20pv', 'bdVlvPorv'],
-                                  imrppb3kuav: ['bdVlvBlock'], imrppxt2aqd: ['bdVlvAccum'], imrpp2g2m8k: ['bdVlvAfw'], imrpp99kx2y: ['bdVlvMsiv'] }; },   // the whole PORV block: word, caption, tailpipe reading (critic M1)
+                                  imsgt6qmdgx: ['imsgt6tl11c'], ims5gq44zgr: ['ims5gp0aicx'], ims5gprvl7n: ['ims5gpdv96m'],
+                                  porv: ['ims2jf7fv7m', 'imsgurhunn9', 'bdVlvPorv'],
+                                  imrppb3kuav: ['bdVlvBlock'], imrppxt2aqd: ['bdVlvAccum'], imrpp2g2m8k: ['bdVlvAfw'], imrpp99kx2y: ['bdVlvMsiv'] }; },   // the PORV block: word, caption, button (critic M1)
+    /* Lit with an item under a spotlight, but outside its ring: the tailpipe reading stands right of the valve since 2026-12-24, and a
+     * ring round both ran through the STEAM tile. */
+    litWith: function () { return { porv: ['imrsgch20pv'] }; },
+    leaders: function () { return LEADERS; },
     // Absolute, idempotent geometry corrections to the generated doc — see DOC_PATCHES.
     docPatches: function (doc) {
       applyDocPatches(doc);
