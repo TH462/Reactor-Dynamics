@@ -123,7 +123,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 3,   /* the card's order since 2026-12-24: the spray off at 330 psi first (row 3), then the steering */ re: /Every (\d+) plant-minutes: COOLDOWN RATE 0 to −(\d+) °F\/hr, set HX SPLIT (\d+) higher\. COOLDOWN RATE past −(\d+) °F\/hr: set HX SPLIT (\d+) lower/, order: [1, 2, 3, 4, 0] };
+var COOL11_STEER = { after_row: 1,   /* from the start of the wait for 330 psi. MEASURED 2026-12-24: steering only after the spray is off lights Steam Generator Level Low on the plant that ran at full power */ re: /Every (\d+) plant-minutes: COOLDOWN RATE 0 to −(\d+) °F\/hr, set HX SPLIT (\d+) higher\. COOLDOWN RATE past −(\d+) °F\/hr: set HX SPLIT (\d+) lower/, order: [1, 2, 3, 4, 0] };
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -1450,7 +1450,7 @@ var MUTATIONS = [
   { id: 'cooldown11_spray_off_early', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
     why: 'cooldown 11 telling the player to shut the spray below 430 psi, as the step opens: the hot vessel lifts the cold overpressure relief',
     mutate: function (P) { var a = P.steps[10].accs[1]; if (a.p !== 'pressure_mpa') throw new Error('cooldown11_spray_off_early: step 11 moved');
-      a.v = 2.96; var d = P.steps[10].do.filter(function (q) { return /read below 330 psi/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_spray_off_early: the action moved');
+      a.v = 2.96; var d = P.steps[10].do.filter(function (q) { return /reads? below 330 psi/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_spray_off_early: the action moved');
       d[0].t = d[0].t.replace('below 330 psi', 'below 430 psi'); } },
   { id: 'cooldown11_flow_graded', leg: 'pwr_cooldown', route: 'pause_2min', expect: 'end_low',
     why: 'cooldown 11 and 12 graded on the spray FLOW: the row ticks with OFF never pressed, and the spray takes the plant far below 335 psi',

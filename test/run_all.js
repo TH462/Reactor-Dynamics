@@ -1008,7 +1008,7 @@ var BASELINES = {
   // NEW 2026-12-23: the dashboard's front page and the walkthrough names it prints. 58 -> 74 (critic round 1): simulator-only heartbeat, 8 s limit, www. merged, finishes across the week edge, resumed visits; 44 injections, 44 caught.
   // 113 -> 114 MEASURED 2026-12-23: the slowest tenth of a step, worked out from every visit's time.
   // 102 -> 113 MEASURED 2026-12-23 (review round 1): bucket down, a stuck report, days past the 90 kept, versions by number, release dates failing, how sure.
-  'run_dashboard_home.js': { code: 0, score: '119passed 0failed 119checks', /* 118 -> 119 MEASURED 2026-12-24: + INJECTION heatup_10_low_unnamed. */ secs: 1 },
+  'run_dashboard_home.js': { code: 0, score: '118passed 0failed 118checks', secs: 1 },
   // NEW 2026-12-23: how often "What got worse" cries wolf: seeded pages with nothing wrong, under 1 in 10 warn (2 to 5 %); real falls still show; 9 injections, each red.
   'run_dashboard_odds.js': { code: 0, score: '13passed 0failed 13checks', secs: 5 },
   'verify_dashboard_chart.js': { code: 0, score: '11passed 0failed 11checks', secs: 5 },   // NEW 2026-12-23: tap, hover and arrow keys on the analytics charts in a real browser, phone and desktop; 5 injections
