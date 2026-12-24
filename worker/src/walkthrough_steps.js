@@ -2,7 +2,7 @@
 export const WALKTHROUGH_STEPS = {
  "pwr_heatup": [
   "Start the reactor coolant pumps.",
-  "Withdraw the shutdown bank all the way out.",
+  "Withdraw the shutdown bank all the way out. The boron in the water keeps the reactor shut down.",
   "Confirm the turbine is tripped (shut off from steam).",
   "Set auxiliary feed to AUTO so it holds the steam generator's water level.",
   "Confirm the steam dump is closed, so the heat stays in the plant.",
@@ -40,11 +40,11 @@ export const WALKTHROUGH_STEPS = {
   "Make sure the turbine is running and taking steam.",
   "Start lowering the boron. It does most of the work of raising power; the rods do the rest.",
   "Raise the load to 15 MW. ΔREF shows how far the water is above (+) or below (−) target.",
-  "Raise the load to 30 MW. ΔREF falls each time: its target rises and the water cools.",
-  "Raise the load to 50 MW. The water cools and shrinks, so pressure dips.",
-  "Raise the load to 75 MW once the boron is lower. The rods then have room to move later.",
-  "Raise the load to 90 MW. Set ΔREF here: above 103 % power the rods cannot be withdrawn.",
-  "Raise the load to 100 MW. Warm the water at 95 MW first: the last 5 MW cools it again.",
+  "Raise the load to 30 MW. ΔREF falls to about −20 °F and is back within 8 plant-minutes.",
+  "Raise the load to 50 MW. ΔREF falls further, to about −25 °F, then comes back.",
+  "Lower the boron first, then raise the load to 75 MW. ΔREF falls less this time.",
+  "Raise the load to 90 MW. ΔREF falls to about −20 °F, then comes back.",
+  "Raise the load to 100 MW. First warm the water to ΔREF +7.0 °F: the last 5 MW cools it.",
   "Stay at full power for 5 plant-minutes. Keep ΔREF near zero."
  ],
  "pwr_hold_power": [

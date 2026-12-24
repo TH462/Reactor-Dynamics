@@ -3449,7 +3449,7 @@
     // can stamp that reason and a string for it would be a dangling mechanism.
     // #619 item 13 — the plant is holding the clock down (the accumulator arming window).
     // The service also REFUSES set_speed while it stands, so this is not merely advisory.
-    hold: 'Held at real time — the plant needs you here',
+    hold: 'Held at real time for the accumulator valve. This is planned.',
     // WATCHDOG_SPEC §5: a walkthrough watch broke; the service names its first sentence (the watch's own `say`).
     watchdog: 'Dropped to real time — ',
   };
@@ -3772,7 +3772,7 @@
        * (OWNER RULING, 2026-09-17: "Release with the step snap."). */
       /* an Instructor's rule prints its own message in the tab, or its one small notice when the tab is hidden; the upright phone says it under its clock (phoneClock) */
       if (!snap.rule && !(RD.PhoneView && RD.PhoneView.active())) showToast(speedSnapText(snap),
-        snap.reason === 'warp_locked' ? 'warn' : 'error');
+        snap.reason === 'warp_locked' ? 'warn' : snap.reason === 'hold' ? 'info' : 'error');   // a hold is planned (newcomer, 2026-12-24: red words at the end of heatup 8 read as an emergency)
       /* …and, ONLY for the held-at-real-time reason (#686 ruling 3), it stays written under the
        * speed buttons until the player next acts — the other reasons rely on the toast +
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
@@ -4591,6 +4591,7 @@
         if (curW.querySelector('.coach')) coachUi.html = null;
         curW.classList.remove('instr-standby');
         var wmsg = s.instructor.message || '';
+        if (ckb.trip_notice && s.instructor.message && RD.InstructorLayer && RD.InstructorLayer.isScramNotice(wmsg)) wmsg = '';   // the card's red box says it, with the same way back: once is enough
         /* THE WATCHDOG'S MESSAGE (WATCHDOG_SPEC §4) lives HERE, the instructor's comment, never a modal. The layer withholds it
          * while the trip notice owns the panel (`watch_notice` is null then), so the trip comment above is what draws. */
         var wnH = ckb.watch_notice && !ckb.complete ? cklWatchHtml(ckb.watch_notice, ui.register) : '';
@@ -6300,7 +6301,7 @@
    * routes out are the card's own buttons, "Rewind step" and "← All walkthroughs". No units,
    * so the no-SI-in-walkthroughs ruling (2026-09-06) has nothing to bite on. */
   var CKL_TRIP_NOTICE = {
-    learning: 'The reactor has tripped. This walkthrough cannot carry on from here — the step you are on will not check off. ',
+    learning: 'The reactor has tripped. This walkthrough cannot carry on from here, so Continue stays dark. ',
     industry: 'REACTOR TRIP — this procedure is not valid post-trip and the active step will not advance. ',
   };
   /* NAMING THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4). "Back to before the trip" was true and
@@ -6419,7 +6420,7 @@
        * applyHold); until then the line says what it is waiting for. */
       t = p.counting === false
         ? 'The ' + need + '-plant-second count starts ' + (restarted ? 'again ' : '') + 'when the reading for this line is in range'
-        : 'In range… ' + el + ' of ' + need + ' plant-seconds' + (restarted ? ' — started again when it went out of range' : '');
+        : 'In range… ' + el + ' of ' + need + ' plant-seconds' + (restarted ? ' — counting again' : '');
     } else if (p.k === 'mean') {
       var pd = PRED_DISPLAY[en.p];
       t = (p.mean == null) ? 'Averaging… ' + el + ' of ' + need + ' plant-seconds'
@@ -6452,18 +6453,22 @@
     return window.matchMedia && window.matchMedia('(max-width: 700px) and (pointer: coarse)').matches ? h.replace(/press Enter\b(?! or Set)/g, 'press Enter or Set') : h;
   }
   function cklShortDo(st, ck, over) {
-    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack ? [] : RD.CklShort.now(st, row, ck.do_met, ck.when_on), head = RD.CklShort.ruleHead(st);
+    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack ? [] : RD.CklShort.now(st, row, ck.do_met, ck.when_on, ck.do_wait), head = RD.CklShort.ruleHead(st);
+    /* `wait_s`: the count takes the place of the entry's own words, in the room of the longer of the two, so no line comes or goes (as the suggested time warps do) */
+    var K = RD.CklShort, w = !over && !ck.awaiting_ack && K.waits(st, row, ck.do_wait) ? ck.do_wait : null, cnt = function (d, k, t) {
+      if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k;
+      return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el) : t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(on ? t : c)) + '"></i></span>'; };
     /* the rules: drawn apart, no numbers; the one that applies is lit by its colours alone, so no line changes its length and nothing moves */
     var rules = head ? '<div class="ckl-rules"><div class="ckl-rules-h">' + mesc(head) + '</div><ul>' + st.do.map(function (d, k) {
       if (!RD.CklShort.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
-      return '<li class="ckl-rule' + (on ? ' ckl-rule-now' : row < 0 || d.rows[d.rows.length - 1] < row ? ' ckl-rule-past' : '') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(d.t) + '</li>';
+      return '<li class="ckl-rule' + (on ? ' ckl-rule-now' : row < 0 || d.rows[d.rows.length - 1] < row ? ' ckl-rule-past' : '') + '"' + (on ? ' aria-current="step"' : '') + '>' + cnt(d, k, d.t) + '</li>';
     }).join('') + '</ul></div>' : '';
     return '<ol class="ckl-do">' + st.do.map(function (d, k) {
       if (RD.CklShort.isRule(d)) return '';
-      var on = now.indexOf(k) >= 0; if (d.fix && (row < 0 || ck.awaiting_ack || (d.when && d.rows.indexOf(row) < 0) || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
+      var on = now.indexOf(k) >= 0; if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
       var unseen = d.until && ck.do_met && !ck.do_met[k] && ck.do_ever && !ck.do_ever[k];   // the board has not shown it done in this step: another number was typed
       var past = !on && !unseen && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
-      return '<li class="' + (d.fix ? 'ckl-do-fix ' : '') + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(RD.CklShort.say(st, k, over ? null : ck.accs)) + '</li>';
+      return '<li class="' + (d.fix ? 'ckl-do-fix ' : '') + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + cnt(d, k, RD.CklShort.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)) + '</li>';
     }).join('') + '</ol>' + rules + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '');
   }
   /* The row over the ticks: "Checks", so that they are not read as a second list of things to do, and the suggested time warp. The warp is said while it is
@@ -6577,7 +6582,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck),
-      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el : '', (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -7532,7 +7537,7 @@
           }
         }
       }
-      if (!pointerInside(log)) {
+      if (!pointerInside(log) || (ck.complete && !cklState.completeScrolled)) {   // the finish is shown from its top also when the last Continue was pressed inside the card (More open, newcomer 2026-12-24)
         if (ck.complete) {
           /* ONCE, ON THE COMPLETION EVENT, NEVER ON A REPAINT (#605; critic round 3): the render key still moves after completion (speed bar, rewind_ready,
            * plant mode), and a rebuild that re-scrolled snapped a reader back from the banner to the step head. `completeScrolled` latches until the run un-completes. */
@@ -8729,6 +8734,8 @@
      * plant to hot_full_power" under "Hot Full Power (Mode 1)"). Same lookup as the walkthrough
      * list's `ics`; the id is only the fallback for a preset with no label. */
     var rsEng = ENGINES[ui.engineKey] || {}, rsName = ui.initState;
+    /* ...a walkthrough can start from a condition no menu lists (50_percent, full_power_fresh): START_NAMES has a player's name for each */
+    if (START_NAMES[rsName]) rsName = START_NAMES[rsName];
     allStarts(rsEng).forEach(function (r) { if (r[0] === ui.initState) rsName = r[1]; });
     setHTML($('mpSession'),
       '<div class="m-note">Reset returns the plant to ' + mesc(rsName) +
@@ -8736,6 +8743,7 @@
       '<button class="btn mp-reset" data-mreset="arm">↺ Reset the plant</button>');
   }
   // Every starting condition the engine can be loaded at from the menu: Free Play's, then Scenarios'.
+  var START_NAMES = { '50_percent': '50 % Power (Mode 1)', full_power_fresh: 'Full Power, reached today (Mode 1)', hot_shutdown: 'Hot Shutdown (Mode 4)' };
   function allStarts(e) {
     return (e.initStates || (PROFILES[e.plant] || {}).initStates || []).concat(e.scenarioStarts || []);
   }
@@ -8870,7 +8878,7 @@
      * over 2026-10-01's "Put the lesson first." Each line fits one row at the menu's own width. */
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
-    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'Long, step-by-step guides through major evolutions, such as a full startup.' });
+    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: warmUps(msel.engine).length ? 'Step-by-step guides. New here? Start with the two short warm-ups.' : 'Step-by-step guides, such as a full startup from cold.' });
     if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short lessons you answer by clicking the plant itself.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
@@ -15323,7 +15331,7 @@
       // a hand-copy in the test file, is the point — a copy goes stale the day this map gets
       // a new cause and the test does not.
       RD.__dev = {
-        service: function () { return service; },
+        service: function () { return service; }, cklShortDo: cklShortDo,
         holds: function () { return Object.keys(pauseWhy); },
         nudge: function () { return nudge; },   // verify_feedback_ui: the feedback nudge's clock (runS) without a 120 s wait   // the named clock holds standing now (verify_ckl_focus: a beat is cancelled, not waited out)
         tripCauseLabel: tripCauseLabel,

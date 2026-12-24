@@ -16,7 +16,7 @@ module.exports = function () { return {
   7: [
     ['At MED the rods move faster than the count can follow, so stop on the rod position.', 'why the face stops on the position', 'until CONTROL ROD POSITION reads 465']],
   8: [
-    ['Check that SLOW is lit first: at MED the reactor trips here.', 'the face says it', ['Press SLOW, then hold', 'Check SLOW is lit. At MED the reactor trips here.']],
+    ['Check that SLOW is lit first: at MED the reactor trips here.', 'the face says it', 'Press SLOW, because MED trips the reactor here'],
     ['Keep the clock at 5× while you hold the button.', 'the clock does it by itself; the time warp line says it', '5× while the rods move'],
     ['If SOURCE RANGE passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once STARTUP RATE rises back to 0.00 or more.', 'the line drawn beside More above 2.0e4 says it; the face plots at 0.00 to +0.03 only', 'STARTUP RATE to read 0.00 to +0.03']],
   9: [

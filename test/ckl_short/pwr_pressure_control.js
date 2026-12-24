@@ -15,5 +15,5 @@ module.exports = function (h) { var psi = function (v) { return v * 145.0377; };
     { name: 'another number to type', check: 'numbers', step: 5, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('2180', '2200'); } },
     { name: 'a tick at another pressure', check: 'numbers', step: 2, run: function (x) { x.s.accs[1].tick = x.s.accs[1].tick.replace('2205', '2200'); } },
     { name: 'a moved margin row', check: 'numbers', step: 2, run: function (x) { x.s.accs[3].v += 1; } },
-    { name: 'OFF only at exactly 2200 psi', check: 'hidden', step: 2, run: function (x) { x.s.do[1].t = x.s.do[1].t.replace(' or lower', ''); } }]
+    { name: 'OFF only at exactly 2200 psi', check: 'hidden', step: 2, run: function (x) { x.s.do[1].t = x.s.do[1].t.replace(' or lower', ''); x.s.do[1].line = ''; } }]
 }; };
