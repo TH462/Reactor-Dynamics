@@ -2312,6 +2312,15 @@
     /* #870: how far the target box is from the number `pwr_lower_power` 1b asks for, ppm. The card names two and the route
      * decides: BORON CHEM reads 612 on the full-power preset (wants 680, #879) and about 861 from the climb or 755 and up from the hold (wants
      * 30 ppm above BORON CHEM, give or take 10: the reading climbs while the player types). They meet at 650, so the target is always a boration. One row, so a wrong number on either route reads nonzero (review L-3). */
+    /* how far the typed boron number is from BORON CHEM, ppm, either way: a dose is 10 or 20 ppm, so a large gap is a number typed wrong (raise power 9 and 10, hold power) */
+    boron_gap_ppm: function (s) {
+      var c = boronChan(s), b = s.instruments && s.instruments.boron_analyzer;
+      return c && c.setpoint != null && isFinite(c.setpoint) && b != null && isFinite(b) ? Math.abs(+c.setpoint - b) : undefined;
+    },
+    /* how much of the typed LOAD is still to come, MWe: 0 once RATE has walked it there, whatever number was typed ("Once OUTPUT stops changing", raise power 5 to 8) */
+    load_walk_mwe: function (s) {
+      var c = s.control_state || {}; return typeof c.load_cmd_mwe === 'number' && typeof c.load_target_mwe === 'number' ? Math.abs(c.load_cmd_mwe - c.load_target_mwe) : undefined;
+    },
     boron_target_descent_err_ppm: function (s) {
       var c = boronChan(s);
       var b = s.instruments && s.instruments.boron_analyzer;   // the channel's own `pv` is withheld (pvDisplay: false)
@@ -2445,12 +2454,13 @@
    * about +0.45 once the rods stop (MEASURED), and read bare the closed phone line asked for the hold again. It counts only while the action's own row is the one
    * the player is on. Kept in `checklist.didOn` { idx, on } as `moreOn` is: a new step starts it empty, a save carries it, a Rewind restores it. */
   InstructorLayer.prototype._didTick = function () {
-    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx]; if (!st || !st.do || !st.do.some(function (d) { return d.until && d.until.latch; })) return;
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx]; if (!st || !st.do || !st.do.some(function (d) { return d.until; })) return;
     var now = this._shortReads('do', 'until'); if (!now) return;
     var old = c.didOn && c.didOn.idx === c.idx ? c.didOn : {}, was = old.on || [], from = old.from || [], a = c.accsState || [], row = 0; while (row < (st.accs || []).length && a[row] && a[row].met) row++;
     /* `down`: so many steps below where the rods stood when the row opened, or the 1/M prediction once the plot has one (`pred_1m`) */
     var bank = readParam(this._lastSnapshot, 'control_bank_steps').value, pred = this._oneOverMPredSteps(this._lastSnapshot);
-    c.didOn = { idx: c.idx, from: st.do.map(function (d, i) { return from[i] != null ? from[i] : d.until && d.until.down && d.rows.indexOf(row) >= 0 ? bank : null; }), on: null };
+    /* `ever`: the board has shown this action done at some time in this step. The card draws no done mark without it (a wrong number typed in LOAD, 2026-12-24) */
+    var ever = old.ever || []; c.didOn = { idx: c.idx, ever: now.map(function (m, i) { return m || !!ever[i]; }), from: st.do.map(function (d, i) { return from[i] != null ? from[i] : d.until && d.until.down && d.rows.indexOf(row) >= 0 ? bank : null; }), on: null };
     c.didOn.on = st.do.map(function (d, i) { var u = d.until, f = c.didOn.from[i];
       return !!(u && u.latch && (was[i] || (d.rows.indexOf(row) >= 0 && (u.down ? bank <= (u.pred_1m && typeof pred === 'number' ? pred : f - u.down) + 0.5 : now[i])))); });
   };
@@ -2458,6 +2468,7 @@
     var c = this.checklist, st = c && c.proc && c.proc.steps[c.idx], now = this._shortReads('do', 'until'), k = c && c.didOn && c.didOn.idx === c.idx ? c.didOn.on : [];
     return now && now.map(function (m, i) { return st.do[i].until && st.do[i].until.latch ? !!k[i] : m; });
   };
+  InstructorLayer.prototype._doEver = function () { var c = this.checklist; return c && !c.complete && c.didOn && c.didOn.idx === c.idx && c.didOn.ever ? c.didOn.ever.slice() : null; };
   InstructorLayer.prototype._moreShown = function () { var c = this.checklist; return c && !c.complete && c.moreOn && c.moreOn.idx === c.idx ? c.moreOn.on.slice() : null; };
   InstructorLayer.prototype._shortReads = function (list, key) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], self = this, snapshot = this._lastSnapshot;
@@ -2470,7 +2481,7 @@
    * conditions of Raise Power changed up to 69 times in a plant-minute and those of Hold Power up to 10. A rule comes on when its readings have been true for WHEN_HOLD_S
    * plant-seconds, and goes when one has been back by its margin (WHEN_BAND, 0.5 °F) for as long: at most 3 on the same rides, 5 where the rods reach the top. What the player sets (LOAD, the
    * boron, the rods) has no margin and no wait: the rule comes and goes at the press. Nothing is saved: a new step, a Rewind or a loaded game starts from the plain reading. */
-  var WHEN_BAND = { tavg_tref_dev_c: 0.28, tavg_c: 0.28, power_pct: 0.4, pzr_level_pct: 0.6, mwe_output: 0.5, tavg_rate_ind_c_per_hr: 3, startup_rate_dpm: 0.02, pressure_mpa: 0.03 }, WHEN_HOLD_S = 3;
+  var WHEN_BAND = { tavg_tref_dev_c: 0.28, tavg_c: 0.28, power_pct: 0.4, pzr_level_pct: 0.6, mwe_output: 0.5, boron_gap_ppm: 4, tavg_rate_ind_c_per_hr: 3, startup_rate_dpm: 0.02, pressure_mpa: 0.03 }, WHEN_HOLD_S = 3;
   InstructorLayer.WHEN_HOLD_S = WHEN_HOLD_S;
   InstructorLayer.prototype._shortWhen = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
@@ -3568,7 +3579,9 @@
       var en = st.accs[i];
       var matches = en && en.cmd && !state[i].met &&
         this._cmdEvidence(typeof en.cmd === 'string' ? { action: en.cmd } : en.cmd, command);
-      if (!blocked && matches) state[i].met = true;
+      /* `exact`: a row whose number is one the card names whole (boron 855). The press alone is not the evidence, the row's own reading is, a tick later: another
+       * number would tick it, and boron typed 920 for 680 ended Lower Power in a trip 64 plant-minutes on (MEASURED 2026-12-24). The right number ticks as before. */
+      if (!blocked && matches && !(en.exact && en.p)) state[i].met = true;
       /* AN OUT-OF-TURN PRESS MUST SAY SO (#759, OWNER RULING 2026-09-15: "Fix the text AND say
        * why"). Measured on the shipped pool before this: with rung 5a unmet (source range at
        * 501 counts per second against a 700 target) pressing Plot point added real points —
@@ -4213,7 +4226,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), when_on: this._shortWhen(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the

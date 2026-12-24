@@ -1712,7 +1712,7 @@ if (!only && RUN_LIVE) {
        !(r && r.type === 'error'), r && r.message);
     // step 1 (boron) is unrelated to the defect and gates on a real command — issue it, same
     // as any operator would, so the driver actually reaches the vulnerable steps 2-5.
-    svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 });
+    svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 });   // the card's number: another one no longer ticks the row (`exact`, 2026-12-24)
     var s = null, maxStepSeen = 0;
     for (var k = 0; k < 400; k++) {
       s = svc.tick();

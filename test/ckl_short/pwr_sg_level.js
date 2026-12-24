@@ -1,6 +1,6 @@
 /* What the steam generator level walkthrough adds to run_ckl_short.js and run_style.js; keys are step numbers. Fields: Blueprint/SHORT_STEP_GUIDE.md. */
 module.exports = function (h) { return {
-  name: { fw_flow_normalized: ['FEED FLOW', function (v) { return Math.round(v * 1000); }], sg_level_pct: ['STEAM GENERATOR LEVEL', Math.floor] },
+  name: { fw_flow_normalized: ['FEED FLOW', function (v) { return Math.round(v * 1000); }], feed_asked_pct: ['SG FEED', function (v) { return Math.round(v * 10); }], sg_level_pct: ['STEAM GENERATOR LEVEL', Math.floor] },
   known: {
   2: [['A low level trips the reactor (an automatic shutdown) at 17 %, because the steam generator is what carries the core heat away.', 'the step ends at 60 %, far above it', 'read 60 % or lower']],
   3: [['Match the flows first, then check whether the level is where you want it.', 'the lesson; the action matches the flows', 'Type 500 in the SG FEED box'],
