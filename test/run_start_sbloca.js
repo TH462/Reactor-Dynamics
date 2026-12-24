@@ -139,9 +139,9 @@ function ride(seed, o) {
     if (chk[R_BOIL] != null && chk[R_ACC] == null) r.gapEarly = Math.max(r.gapEarly, Math.abs(P - Ps));
     /* the hold, 1 h 15 min to 2 h 45 min: primary pressure, and how low steam goes */
     if (t >= 4500 && t <= 9900) { r.flowSum = (r.flowSum || 0) + ts.pump_flow_pct; r.flowN = (r.flowN || 0) + 1; r.flow = r.flowSum / r.flowN; r.holdP = [Math.min(r.holdP[0], P), Math.max(r.holdP[1], P)]; r.holdSub = Math.max(r.holdSub, sub); r.holdPs = Math.min(r.holdPs, Ps); }
-    /* the cut-back cue (subcooling above 18 degF and pressurizer level above 10 %, after the accumulators) and its loss */
-    if (r.cue === null && chk[R_ACC] != null && sub > 18 && ts.pzr_level_pct > 10) r.cue = t;
-    if (r.cue !== null && sub > 18 && ts.pzr_level_pct > 10) { r.dwell++; r.cueLost = t; }   // seconds with both, and the last of them
+    /* the cut-back cue (subcooling above 20 degF, after the accumulators) and its loss */
+    if (r.cue === null && chk[R_ACC] != null && sub > 20) r.cue = t;
+    if (r.cue !== null && sub > 20) { r.dwell++; r.cueLost = t; }
     if (t >= 1080 && t <= 1800) { r.dumpMax = Math.max(r.dumpMax || 0, ts.steam_dump_valve_pct || 0); (r.dumpTr = r.dumpTr || []).push(ts.steam_dump_valve_pct || 0); }   // 18-30 min, every second
     if (t === 900) { r.ramping = z.control_state.steam_dump_ramping === true; r.word900 = dumpWord(z); r.dump900 = z.instruments.steam_dump_valve; }
     if (t === 7200) r.inv7200 = ts.core_inventory_pct;
@@ -200,9 +200,9 @@ SEEDS.forEach(function (seed) {
   ck('seed ' + seed + ': Tavg under 75 degF/h to 15 min; core exit falls over 200 degF/h inside 30-45 min with the dumps shut', r.rateEarly > 45 && r.rateEarly < 75 && r.rateCet > 200,
      r.rateEarly.toFixed(0) + ' then ' + r.rateCet.toFixed(0) + ' degF/h on core exit', 'sev5');
   ck('seed ' + seed + ': by the end of the ride every row is checked', Object.keys(r.chk).length === ROWS.length, Object.keys(r.chk).join(), 'no_cd');
-  /* The cut-back row: "briefly". MEASURED: first at 1:40:16-1:41:19, last at 1:44-1:46, both numbers together for 24-105 s in all. */
-  ck('seed ' + seed + ': the cut-back cue (subcooling > 18 degF, level > 10 %) first comes at 1 h 36-46 min and is gone for good inside 15 min',
-     r.cue !== null && r.cue >= 5760 && r.cue <= 6360 && r.cueLost - r.cue < 900, 'cue ' + mmss(r.cue) + ', last ' + mmss(r.cueLost) + ', ' + r.dwell + ' s in all', 'no_lhsi');
+  /* The cut-back row: "a few minutes". */
+  ck('seed ' + seed + ': the cut-back cue (subcooling > 20 degF) first comes at 1 h 36-46 min, lasts 2 min or more and is gone for good inside 15 min',
+     r.cue !== null && r.cue >= 5760 && r.cue <= 6360 && r.dwell >= 120 && r.cueLost - r.cue < 900, 'cue ' + mmss(r.cue) + ', last ' + mmss(r.cueLost) + ', ' + r.dwell + ' s in all', 'no_lhsi');
   if (seed === 42) {
     /* The dumps are walking to the typed 135 and are shut (the break cools faster): the card reads a pressure-mode word. The mean is the claim and
      * the peak a loose band (lane/sbfix, 2026-12-21: a hunting valve's peak is a bifurcation). MEASURED last over 0.5 % at 15:33. */

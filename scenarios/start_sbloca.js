@@ -96,11 +96,13 @@
           ['1 h 8 min', 'Plant pressure settles near 100 psi; steam pressure keeps falling.', 'Low-pressure injection pumps start below 200 psi and hold it there.',
             { done: { id: 'hold', p: 'pressure_mpa', max: 1.066, after: 'acc' }, hl: ['Plant Pressure', 'SG Pressure', 'ECCS'] }],
           // Ginna UFSAR ch15 §15.6.3.3.3.1 (tube rupture): SI is terminated with subcooling above 18 degF and pressurizer level above 10 %
-          // (and pressure steady or rising, AFW available); ES-1.2's own numbers UNVERIFIED. MEASURED 100:16-100:52, gone within 6 min.
+          // (and pressure steady or rising, AFW available); ES-1.2's own numbers UNVERIFIED. Until 2026-12-23 the row
+          // waited for both together: level hardly comes back, and on 3 of 16 seeds (21, 202, 303) and on CI they never met, so the row never
+          // checked. Subcooling alone passes 20 degF near 1 h 40 min on all 16 (98:49-99:43), for 216 to 321 s in all.
           // The board's ECCS STOP stops both pumps (owner 2026-12-09), so this is a row to watch, not a step: pressed here the core
           // uncovers about 1 h 40 min later (run_start_sbloca section 7).
-          ['1 h 40 min', 'Subcooling and level return briefly.', 'Leave safety injection on: ECCS STOP here uncovers the core later.',
-            { done: { id: 'back', p: 'subcooling_c', min: 10, after: 'acc', and: { p: 'pzr_level_pct', min: 10 } }, hl: ['Subcooling Margin', 'Pressurizer Level', 'ECCS'] }]] }],
+          ['1 h 40 min', 'Subcooling passes 20 °F for a few minutes.', 'Leave safety injection on: ECCS STOP here uncovers the core later.',
+            { done: { id: 'back', p: 'subcooling_c', min: 11.12, after: 'acc' }, hl: ['Subcooling Margin', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
       end: 'Follow these steps and the fuel stays covered with water the whole way.'   // what the RCP trip does is on its row and in Manuals 02 section 5.6, not here (owner 2026-12-15, note 5)
     }

@@ -201,7 +201,7 @@ export const GUIDED_STARTS = {
     "Plant pressure follows steam pressure down.",
     "The accumulators inject.",
     "Plant pressure settles near 100 psi; steam pressure keeps falling.",
-    "Subcooling and level return briefly.",
+    "Subcooling passes 20 °F for a few minutes.",
   ] },
   steam_break_inside: { title: "Steam break inside containment", rows: [
     "A 6-inch steam pipe breaks inside containment.",

@@ -30,6 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **The small-break list's last row checks off in every game** (2026-12-24): it waited for subcooling and pressurizer level to come back
+  together, and on 3 of 16 seeds and on CI (run 51518140595) they never did. It now goes by subcooling above 20 °F (11 °C) alone, which
+  comes at 98:49 to 99:43 on all 16 seeds. ECCS STOP there still uncovers the core, 1 h 23 min later.
+- **The Raise Power boron-wait check shows on every ride**, so the count no longer moves with the seed (138 to 141 over 8 seeds).
+
 ## [Alpha 1.11.3-rc34] — 2026-12-23
 
 - **A break in the cold leg passes what a real one can (#946).** The hole now chokes: hot water and steam
