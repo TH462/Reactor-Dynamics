@@ -72,12 +72,24 @@
   /* Readings on the diagram: value id, name, board x, y, how it hangs there ('s' = name over value, 'c' = centred). The steam
    * pressure stands with the steam line's flow: inside the vessel, four digits ran over the level scale and the walls. */
   var READS = [
-    ['imrpk4pjcpd', 'Rods', 500, 379], ['bdTrefDev', 'ΔREF', 690, 379, 's', 'whole'], ['imrr4fnxhlc', 'Hot', 706, 449, 's'], ['imrr4g29a7c', 'Cold', 732, 602], ['imsgteavgid', 'Pump', 958, 611],
+    ['imrpk4pjcpd', 'Rods', 500, 379], ['bdTrefDev', 'ΔREF', 690, 379, 's', 'whole'], ['imrr4fnxhlc', 'Hot', 706, 449, 's'], ['imrr4g29a7c', 'Cold', 732, 602], ['imsgteavgid', 'Flow', 958, 611],
     ['imsgt98wjjc', '', 1043, 284, 'c'],
-    ['imrsgch20pv', 'Tailpipe', 888, 299, 's'], ['imsgt6qmdgx', 'Spray', 888, 358, 's'], ['ims5gprvl7n', 'Heaters', 888, 417, 's'],
-    ['imrppeh5hkb', 'Output', 973, -138], ['bdTurbRpm', '', 973, -108], ['imrppej8ulo', 'Governor', 973, -78],
-    ['ims3xp168iy', 'Vacuum', 973, 4], ['ims3v42jghn', 'Water', 973, 34, '', 'number'],
+    ['imrsgch20pv', 'Relief', 954, 186, 's'], ['imsgt6qmdgx', 'Spray', 890, 300, 's'], ['ims5gq44zgr', 'Temp', 890, 378, 's'], ['ims5gprvl7n', 'Heaters', 890, 452, 's'],
+    ['imrppeh5hkb', 'Output', 973, -138], ['bdTurbRpm', '', 973, -108], ['imrppej8ulo', 'Governor', 749, -63, 's'],
+    ['ims3xp168iy', 'Vacuum', 973, -38], ['ims3v42jghn', 'Water', 973, 34, '', 'number'],
     ['imsgunuyvon', 'Dump', 613, -62, 's'], ['ims3wm0d0bu', 'Steam', 612, 70, 's'], ['imrr1gwi93j', '', 612, 70, '', '', 29], ['imrsgkz4lq0', 'Feed', 916, 113]];
+
+  /* Thin lines from a reading to the part it belongs to (owner, 2026-12-24: "it's not clear what they are referring to in the
+   * diagram to a new player", then "add leaders ... to most other indications"): value id, the drawing it ends on ('' = a pipe),
+   * board points, the last one on the part. ΔREF is calculated and has no part; the steam temperature stands inside its vessel. */
+  var LEADS = [
+    ['imrsgch20pv', '', [952, 248], [903, 248]], ['imsgt6qmdgx', 'pressurizer', [887, 307], [850, 307], [847, 301]],
+    ['ims5gq44zgr', 'pressurizer', [887, 386], [863, 386]], ['ims5gprvl7n', 'pressurizer', [887, 460], [863, 460]],
+    ['imrpk4pjcpd', 'reactorVessel', [591, 409], [591, 417]], ['imrr4fnxhlc', '', [718, 503], [718, 529]], ['imrr4g29a7c', '', [742, 602], [742, 578]],
+    ['imsgteavgid', 'imrobpq4a70', [969, 612], [969, 599]], ['imrppeh5hkb', 'turbineGenerator', [970, -126], [952, -126], [952, -112]],
+    ['imrppej8ulo', 'imrr45syy4v', [756, -64], [756, -93]], ['ims3xp168iy', 'condenser', [970, -22], [868, -22], [868, 2]],
+    ['ims3v42jghn', 'coolingTower', [970, 46], [958, 46], [958, 68]], ['imsgunuyvon', 'imrprmm4u5q', [680, -53], [693, -53]],
+    ['ims3wm0d0bu', '', [610, 80], [598, 80]], ['imrsgkz4lq0', '', [913, 125], [906, 125], [906, 147]]];
 
   /* Labels that show only while their system runs, each in a place nothing else uses: name lines, board x, y, when, value. */
   var TAGS = [
@@ -88,7 +100,7 @@
   var CARDS = [
     ['containment', 'Containment', 'bdCtmtPress', 497, 190, 150], ['cooldown', 'Cooldown', rhrWord, 652, 190, 136],
     ['boron', 'Boron', 'ims2jva1ff5', 497, 281, 150], ['nuclear', 'Startup', surWord, 652, 281, 136],
-    ['injection', 'Injection', injWord, 706, 660, 150], ['charging', 'Charging', 'imsgti1p0rm', 861, 660, 150], ['aux', 'Aux feed', 'imrmstovyli', 1016, 660, 150]];
+    ['injection', 'Safety injection', injWord, 706, 660, 180], ['charging', 'Charging', 'imsgti1p0rm', 891, 660, 135], ['aux', 'Aux feed', 'imrmstovyli', 1031, 660, 135]];
 
   /* Where a finger opens what: sheet, name, x, y, w, h in board units (a zone is grown to 44 px if the screen is small). */
   var ZONES = [
@@ -232,8 +244,10 @@
     /* over the diagram */
     el.over = mk('div', 'pv-over');
     LINES.forEach(function (l) { l.el = mk('div', 'pv-line'); el.over.appendChild(l.el); });
+    var NS = 'http://www.w3.org/2000/svg'; el.leads = document.createElementNS(NS, 'svg'); el.leads.setAttribute('class', 'pv-leads'); el.leads.setAttribute('aria-hidden', 'true');
+    LEADS.forEach(function (p) { var l = document.createElementNS(NS, 'polyline'); l.setAttribute('data-of', p[0]); l.setAttribute('data-part', p[1]); el.leads.appendChild(l); el.leads.appendChild(document.createElementNS(NS, 'circle')); }); el.over.appendChild(el.leads);
     READS.forEach(function (q) {
-      q.el = mk('div', 'pv-read' + (q[4] ? ' pv-' + q[4] : ''));
+      q.el = mk('div', 'pv-read' + (q[4] ? ' pv-' + q[4] : '')); q.el.setAttribute('data-of', q[0]);
       if (q[1]) q.el.appendChild(mk('i', '', q[1]));
       q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.el.appendChild(q.v);
       el.over.appendChild(q.el);
@@ -325,6 +339,11 @@
     CARDS.forEach(function (c) { at(c.el, c[3], c[4]); c.el.style.width = (c[5] * k).toFixed(1) + 'px'; });
     LINES.forEach(function (l) { at(l.el, l[1], l[2]); l.el.style.height = ((l[3] - l[2]) * k).toFixed(1) + 'px'; l.el.style.width = (12 * k).toFixed(1) + 'px'; });
     TAGS.forEach(function (t) { at(t.el, t[1], t[2]); });
+    at(el.leads, 0, 0);
+    LEADS.forEach(function (p, i) {
+      var q = p.slice(2).map(function (c) { return [(c[0] * k).toFixed(1), (c[1] * k).toFixed(1)]; }), e = q[q.length - 1], n = el.leads.childNodes;
+      n[2 * i].setAttribute('points', q.join(' ')); n[2 * i + 1].setAttribute('cx', e[0]); n[2 * i + 1].setAttribute('cy', e[1]); n[2 * i + 1].setAttribute('r', 2);
+    });
     ZONES.forEach(function (z) {
       var zw = Math.max(44, z[4] * k), zh = Math.max(44, z[5] * k);
       at(z.el, z[2] - (zw / k - z[4]) / 2, z[3] - (zh / k - z[5]) / 2); z.el.style.width = zw.toFixed(1) + 'px'; z.el.style.height = zh.toFixed(1) + 'px';

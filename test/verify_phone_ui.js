@@ -134,9 +134,20 @@ function same() {   // the phone's figures against the board's own tiles and dri
   if (document.querySelector('.pv-clock').textContent !== document.getElementById('clock').textContent) out.push('clock ' + document.querySelector('.pv-clock').textContent + ' for ' + document.getElementById('clock').textContent);
   /* every figure on the diagram whose tile the board has marked as past its alarm takes the mark's colour */
   var CUE = { caution: 'rgb(255, 209, 102)', alarm: 'rgb(255, 106, 77)' }, marks = 0;
-  [['Tailpipe', 'imrsgch20pv'], ['Hot', 'imrr4fnxhlc'], ['Cold', 'imrr4g29a7c'], ['Pump', 'imsgteavgid'], ['Vacuum', 'ims3xp168iy'], ['Containment', 'bdCtmtPress'], ['Startup', 'imro6qsncb9'], ['Aux feed', 'imrmstovyli'], ['Boron', 'ims2jva1ff5'], ['Feed', 'imrsgkz4lq0'], ['Heaters', 'ims5gprvl7n']].forEach(function (q) {
+  [['Relief', 'imrsgch20pv'], ['Hot', 'imrr4fnxhlc'], ['Cold', 'imrr4g29a7c'], ['Flow', 'imsgteavgid'], ['Vacuum', 'ims3xp168iy'], ['Containment', 'bdCtmtPress'], ['Startup', 'imro6qsncb9'], ['Aux feed', 'imrmstovyli'], ['Boron', 'ims2jva1ff5'], ['Feed', 'imrsgkz4lq0'], ['Heaters', 'ims5gprvl7n']].forEach(function (q) {
     var t = document.querySelector('.pv-sheet [data-item="' + q[1] + '"]'), m = t && /ro-alarm-(caution|alarm)/.exec(t.className), e = [].filter.call(document.querySelectorAll('.pv-read,.pv-card'), function (x) { var i = x.querySelector('i'); return i && i.textContent === q[0]; })[0];
     if (!t || !e) out.push(q[0] + ' not found'); else if (m) { marks++; if (getComputedStyle(e.querySelector('b')).color !== CUE[m[1]]) out.push(q[0] + ' is not ' + m[1]); }
+  });
+  /* a line starts at its own reading and ends on the part, over no other reading or card (owner, 2026-12-24) */
+  var B = function (e) { return e.getBoundingClientRect(); }, box = [].slice.call(document.querySelectorAll('.pv-read,.pv-card')), L = document.querySelectorAll('.pv-leads polyline'), C = document.querySelectorAll('.pv-leads circle');
+  if (L.length < 15) out.push(L.length + ' lines');
+  [].forEach.call(L, function (l, i) {
+    var R = document.querySelector('.pv-read[data-of="' + l.getAttribute('data-of') + '"]'), a = B(l), d = B(C[i]), x = d.left + d.width / 2, y = d.top + d.height / 2, n = R ? R.textContent : l.getAttribute('data-of');
+    if (!R) { out.push('no reading for ' + n); return; } var r = B(R), near = Math.max(r.left - a.right, a.left - r.right, r.top - a.bottom, a.top - r.bottom);
+    if (near > 9) out.push(n + ' line starts ' + near.toFixed(0) + ' px off');
+    box.forEach(function (o) { var q = B(o); if (o !== R && q.width && x > q.left && x < q.right && y > q.top && y < q.bottom) out.push(n + ' line ends on ' + o.textContent); });
+    var part = l.getAttribute('data-part'), e = part && document.querySelector('.pwr-board-stage [data-item="' + part + '"] svg'); if (!part) return; if (!e) { out.push(n + ' has no drawing ' + part); return; }
+    var t = B(e), f = (y - t.top) / t.height; if (x < t.left || x > t.right || y < t.top - 3 || y > t.bottom + 3 || (/Spray/.test(n) && f > 0.25) || (/Heaters/.test(n) && f < 0.6)) out.push(n + ' line ends off its part, ' + f.toFixed(2));
   });
   return { marks: marks, bad: out, colours: Object.keys(cols).length, press: document.querySelectorAll('.pv-g b')[3].textContent };
 }
