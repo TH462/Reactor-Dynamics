@@ -34,7 +34,7 @@
   var SANS = 'ui-sans-serif, "Segoe UI", system-ui, sans-serif';
   var BD_NUM_AUTO_COLOR = '#6b7d8a';   // greyed number = auto-driven (not operator-editable); cyan = editable
 
-  var host = null, wrap = null, stage = null, underSvg = null, pausedEl = null;
+  var host = null, wrap = null, stage = null, underSvg = null, leadSvg = null, pausedEl = null;
   var pipeParts = [];   // [{ a, b, els }] — each drawn pipe/flange and the item ids it joins (#811 scope dimming)
   var doc = null, ctx = null;
   var comps = {};        // itemId -> { item, inst, bodyEl }
@@ -313,6 +313,33 @@
     stage.style.transform = 'translate(' + ox.toFixed(2) + 'px,' + oy.toFixed(2) + 'px) scale(' + s.toFixed(5) + ')';
     stage.style.setProperty('--bd-s', s.toFixed(4));   // the stage scale, for hit zones sized in SCREEN px (.bd-num-steps)
     focusRescale();
+    tuneLeaders(s);
+  }
+
+  /* THE LINES FROM A READING TO ITS PART (driver `leaders`): static, over the drawings and under the buttons, built once at mount.
+   * Nothing in render() touches them. 1 px and a 2 px dot ON SCREEN, so a change of scale rewrites their sizes (tuneLeaders, from
+   * layout()) and nothing else does. */
+  function buildLeaders(rows) {
+    var NS = RD.BoardH.svgNS;
+    leadSvg = document.createElementNS(NS, 'svg');
+    leadSvg.setAttribute('class', 'bd-leads'); leadSvg.setAttribute('aria-hidden', 'true');
+    leadSvg.setAttribute('width', CANVAS_W); leadSvg.setAttribute('height', CANVAS_H);
+    rows.forEach(function (r) {
+      if (!tiles[r[0]]) return;
+      var g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'polyline'), c = document.createElementNS(NS, 'circle'), e = r[3][r[3].length - 1];
+      g.setAttribute('data-of', r[0]); g.setAttribute('data-on', r[1]); if (r[2]) g.setAttribute('data-on-role', r[2]);
+      l.setAttribute('points', r[3].map(function (p) { return p.join(','); }).join(' '));
+      c.setAttribute('cx', e[0]); c.setAttribute('cy', e[1]);
+      g.appendChild(l); g.appendChild(c); leadSvg.appendChild(g);
+    });
+    stage.appendChild(leadSvg);
+  }
+  function tuneLeaders(s) {
+    if (!leadSvg || !(s > 0)) return;
+    var w = (1 / s).toFixed(3), r = (2 / s).toFixed(3);
+    if (leadSvg.getAttribute('stroke-width') === w) return;
+    leadSvg.setAttribute('stroke-width', w);
+    [].forEach.call(leadSvg.querySelectorAll('circle'), function (c) { c.setAttribute('r', r); });
   }
 
   function stageScale() {
@@ -817,11 +844,11 @@
      * with the number, so the tag's position and footprint on the schematic barely move. Set by
      * DOC_PATCHES `props`, so a builder re-export cannot drop it. Explicit colour: the driver
      * colours `el`, and the caption must not take the reading's alarm colour. */
-    if (it.caption) {
+    if (it.caption && !(it.captionSide === 't' && ctx && ctx.doc)) {   // the phone names this reading in its own row (ui/phone_view.js)
       var capEl = h('div', { className: 'bd-val-caption' }, it.caption);
-      capEl.style.cssText = 'color:#6b8598;font-size:' + (it.captionSize || 10) + 'px;font-weight:600;' +
-        'letter-spacing:0.1em;line-height:1;' + (it.captionSide ? 'display:inline-block;margin-left:3px' : 'text-align:right;margin-top:1px');   // beside it, where the art below needs the room
-      el.appendChild(capEl);
+      capEl.style.cssText = 'color:' + (it.captionColor || '#6b8598') + ';font-size:' + (it.captionSize || 10) + 'px;font-weight:600;' +
+        'letter-spacing:0.1em;line-height:1;' + (it.captionSide === 't' ? 'margin-bottom:1px' : it.captionSide ? 'display:inline-block;margin-left:3px' : 'text-align:right;margin-top:1px');   // beside it, where the art below needs the room; 't' = above it
+      if (it.captionSide === 't') el.insertBefore(capEl, el.firstChild); else el.appendChild(capEl);
     }
     valueEls[it.id] = { el: el, valEl: valEl, unitEl: unitEl, item: it };
     return el;
@@ -1053,6 +1080,7 @@
       // they need no phaseX/phaseY — StdPipe anchors their dash grid directly.
       pts = K.bend(pts, d);
       var el = K.pipe({ points: pts, d: d, fluid: fluidArg, dir: flowDir, speed: p.speed });
+      if (p.id) el.setAttribute('data-pipe', p.id);
       underSvg.appendChild(el);
       var part = { a: endItem(p.from), b: endItem(p.to), els: [el] };
       if (a.junction) { var ja = K.junction({ x: a.x, y: a.y, d: d, fluid: fluidArg }); underSvg.appendChild(ja); part.els.push(ja); }
@@ -1540,11 +1568,11 @@
   // Everything a lit item's art box CONTAINS is lit with it (a card's buttons and readouts, the
   // label engraved beside a vessel), so a lit panel never shows dim buttons on a bright card.
   function focusExpand(ids) {
-    var lit = {}, boxes = [], d = driver(), hw = (d && d.haloWith && d.haloWith()) || {};
+    var lit = {}, boxes = [], d = driver(), hw = (d && d.haloWith && d.haloWith()) || {}, lw = (d && d.litWith && d.litWith()) || {};
     ids.forEach(function (id) {
       if (!tiles[id]) return;
       lit[id] = true;
-      (hw[id] || []).forEach(function (m) { if (tiles[m]) lit[m] = true; });   // a valve's button and words stay lit with it
+      (hw[id] || []).concat(lw[id] || []).forEach(function (m) { if (tiles[m]) lit[m] = true; });   // a valve's button and words stay lit with it
       var b = focusArtBox(id);
       if (b) boxes.push(b);
     });
@@ -1592,6 +1620,7 @@
       var lit = !on || (p.a != null && p.b != null ? (litSet[p.a] && litSet[p.b]) : litSet[p.a || p.b]);
       p.els.forEach(function (el) { el.classList.toggle('bd-dim', !lit); });
     });
+    if (leadSvg) [].forEach.call(leadSvg.childNodes, function (g) { g.classList.toggle('bd-dim', on && !litSet[g.getAttribute('data-of')]); });   // a line dims with its reading
   }
 
   /* SCOPE. spec: null (the whole board) | { names: [regions or focus names], lit: [extra names] }.
@@ -1815,6 +1844,8 @@
       stage.appendChild(el);
     });
 
+    if (!ctx.doc && drv0 && drv0.leaders) buildLeaders(drv0.leaders());   // the phone draws its own (ui/phone_view.js)
+
     /* THE "SIMULATION PAUSED" VEIL WAS REMOVED 2026-08-11 *(OWNER DIRECTIVE: "Remove the
      * sim paused popup at the start. Sim should start running not paused. The plant
      * selection menu has replaced its function.")*.
@@ -1908,7 +1939,7 @@
       if (inst && inst.destroy) { try { inst.destroy(); } catch (e) {} }
     });
     if (host) host.innerHTML = '';
-    host = null; wrap = null; stage = null; underSvg = null; pausedEl = null;
+    host = null; wrap = null; stage = null; underSvg = null; leadSvg = null; pausedEl = null;
     comps = {}; tiles = {}; valueEls = {}; buttonEls = {}; numberEls = {}; scramEls = {};
     ports = {}; nudge = {}; pipeFlow = []; lastSnap = null;
     haloBox = {}; haloEls = {}; halosMeasured = false;

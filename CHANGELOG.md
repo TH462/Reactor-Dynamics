@@ -39,6 +39,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   is 16 px, because Safari zooms the page for a smaller one.
 - **The feedback window leads with the box you write in and Send; the email address comes last** (owner, 2026-12-24: "It doesn't look like
   they can send feedback from the sim it directs them to the email."). The result of sending now shows beside the Send button.
+- **Readings on the plant diagram are tied to their parts** (owner, 2026-12-24: "it's not clear what they are referring to in the diagram to a
+  new player"). PZR SPRAY stands by the spray nozzle, PZR TEMP by the water and HTR PWR by the heater rods, and their box is gone. The
+  relief pipe's temperature shows its name, TAILPIPE, which the board never drew. Ten readings have a thin line to their part: those four,
+  relief tank pressure, hot leg, cold leg, steam flow, turbine steam flow and condenser vacuum. `verify_board_leaders.js` holds each line
+  to its reading and its part at four window sizes. The phone keeps its own layout.
 - **Tests:** the Instructor rule parts are sixteen, the board driver has a part D, GitHub's work is nineteen groups. No check lost.
 
 ## [Alpha 1.11.3-rc35] — 2026-12-24
