@@ -64,11 +64,11 @@ function readable(L) { var b = []; L.forEach(function (x) { var il = plant(x.p);
   var v = il._grade(il._lastSnapshot, q).value; if (typeof v !== 'boolean' && (typeof v !== 'number' || !isFinite(v))) b.push(x.k + ' ' + q.p + ' reads ' + v); }); }); return b; }
 /* 6: when a kept limit is all that holds Continue, the marked action names what the check names, and the closed line shows the check */
 function kept(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(function (e, k) { if (!e.keep) return;
-  var dm = x.s.do.map(function (d) { return !!d.until && d.rows.indexOf(k) < 0; }), names = e.tick.match(/\b[A-Z]{4,}\b/g) || [], act = S.now(x.s, k, dm).map(function (i) { return x.s.do[i].t; }).join(' ');
+  var dm = x.s.do.map(function (d) { return !!d.until && d.rows.indexOf(k) < 0; }), names = e.tick.match(/\b[A-Z]{4,}\b/g) || [], on = x.s.do.map(function (d) { return !!d.when && d.rows.indexOf(k) >= 0; }), act = S.now(x.s, k, dm, on).map(function (i) { return x.s.do[i].t; }).join(' ');
   if (!names.some(function (n) { return act.indexOf(n) >= 0; })) b.push(x.k + ' "' + e.tick + '" holds Continue, the marked action says: ' + act);
-  var ln = S.line({ steps: [x.s] }, { step_index: 0, do_met: dm, accs: x.s.accs.map(function (o, i) { return { met: i !== k }; }) }); if (!x.s.do.some(function (d) { return d.fix && d.rows.indexOf(k) >= 0; }) && ln.indexOf('Still needed: ' + e.tick) < 0) b.push(x.k + ' the one line does not say "' + e.tick + '"');
+  var ln = S.line({ steps: [x.s] }, { step_index: 0, do_met: dm, when_on: on, accs: x.s.accs.map(function (o, i) { return { met: i !== k }; }) }); if (!x.s.do.some(function (d) { return d.fix && d.rows.indexOf(k) >= 0; }) && ln.indexOf('Still needed: ' + e.tick) < 0) b.push(x.k + ' the one line does not say "' + e.tick + '"');
   /* with an action of its own that is not done, the line is that action */
-  x.s.do.forEach(function (d, i) { if (!d.fix || d.rows.indexOf(k) < 0) return; var dm2 = x.s.do.map(function (q, j) { return j !== i; }), l2 = S.lineAct(x.s, k, { do_met: dm2, accs: [] }); if (l2 !== d.t) b.push(x.k + ' the one line says "' + l2 + '", not the action "' + d.t + '"'); }); }); }); return b; }
+  x.s.do.forEach(function (d, i) { if (!d.fix || d.rows.indexOf(k) < 0) return; var dm2 = x.s.do.map(function (q, j) { return j !== i; }), l2 = S.lineAct(x.s, k, { do_met: dm2, when_on: on, accs: [] }); if (l2 !== d.t) b.push(x.k + ' the one line says "' + l2 + '", not the action "' + d.t + '"'); }); }); }); return b; }
 /* 7: `faceSpec` and the typical route's own numbers, read out of the route runner (it forks when loaded) */
 var SRC = require('fs').readFileSync(path.join(__dirname, 'run_walkthrough_routes.js'), 'utf8');
 var faceSpec = new Function('globalThis', SRC.slice(SRC.indexOf('\nvar FACE = {'), SRC.indexOf('\n/* (above the child')) + SRC.slice(SRC.indexOf('function faceSpec('), SRC.indexOf('function namedAlarms(')) + '; return { spec: faceSpec, FACE: FACE, kinds: alarmKinds, hedged: alarmHedged };')(globalThis);
@@ -196,6 +196,7 @@ var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying
   /* what the player sets has no wait: at 619 with ΔREF low the line asks for LOAD 95, then at once for the boron */
   var s10 = pr.steps[9]; il = layer(9); a = put(il, 10, -3, { load: 100, bank: 619, power_range: 99 }); b2 = put(il, 10, -3, { load: 95, bank: 619, power_range: 99 });
   ck('Raise Power 10 at the top of the rods: LOAD 95 first, and the moment it is typed the boron', /Type 95 in LOAD/.test(line(s10, 2, a)) && /20 ppm lower, once/.test(line(s10, 2, b2)), line(s10, 2, b2));
+  var s9 = pr.steps[8]; a = put(layer(8), 10, 4, { load: 95, bank: 623 }); ck('Raise Power 9 with the rods over 619: the INSERT action is for the last check only, so nothing asks for it at 95 MW', S.lineAct(s9, 2, { when_on: a, do_met: [], accs: [] }).indexOf('INSERT') < 0 && /At 100 MW, tap INSERT/.test(S.lineAct(s9, 6, { when_on: a, do_met: [], accs: [] })));
   a = put(layer(9), 10, -3, { load: 100, bank: 600, power_range: 101.2 }); ck('...above 100.5 % the rule that says one tap is the one marked, without the pace', S.now(s10, 2, [], a).join() === '2' && /Tap WITHDRAW once, then/.test(line(s10, 2, a)), line(s10, 2, a));
   var n0 = S.now; S.now = function (s, r, d) { return n0(s, r, d, null); }; ck('   red when broken: rules that never reach the line', line(st, 1, put(layer(4), 10, -5)) !== st.do[1].line); S.now = n0;
 })();

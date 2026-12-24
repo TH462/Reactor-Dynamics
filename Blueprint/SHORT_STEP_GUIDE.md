@@ -19,7 +19,7 @@ If a check or the form itself must change, say so in your report. Do not change 
 
 ## What the card looks like
 
-- **Goal, numbered actions, alarm line, "Checks", More, the buttons.** The ticks stand under the word "Checks", so they do not read as a second list of
+- **Goal, numbered actions, rules (if any), alarm line, "Checks", More, the buttons.** The ticks stand under the word "Checks", so they do not read as a second list of
   things to do. The suggested time warp is on the same line, at the right.
 - **One action is marked.** Entries that share a row and have no `until` are marked together, because the board cannot tell them apart.
 - **On a phone the closed step is "Step 2 of 5" and under it the marked action, two lines at most.** Words in brackets, "(CONTROL column)", are left to the
@@ -39,6 +39,10 @@ A step is short when it has `do`.
 | `do: [{ t, rows }]` | one action per entry. `rows`: every check-off row the action is for, counted from 0 | numbered list; the one for now is marked |
 | `do[].until: { p, op, v }` | the reading that shows a one-time action is done | the mark moves on |
 | `do[].fix: true` | with `until`: puts a broken limit right (RATE too high) | only while needed, never once Continue is lit |
+| `do[].when: { p, op, v }`, or a list of them (all must be true) | makes the entry a **rule**: "do this if" (below). With `fix`: drawn only while true | under the numbered list, no number, lit while true |
+| `do[].line` | a rule's words on the closed phone line | phone only |
+| `do[].pace: true` | one line for all rules of the step: how many taps, how long to wait. A rule with `pace: false` has its own | last of the rules, lit with them |
+| `rules` | the few words over the rules, "While you wait" if left out | over the rules |
 | `do[].t_1m` | said instead of `t` while the 1/M plot has a prediction. `{pred}` is the prediction, `{stop}` is `reach_1m` steps short of it | in place of `t` |
 | `alarm` | the alarm line (below) | under the actions |
 | `accs[].tick` | the row as a reading, at most 9 words, never an order | the tick list, at most four |
@@ -55,6 +59,29 @@ stacks those two traces. The readings are on the board, except the target temper
 as the difference. What is lost is the word "rising" or "falling" beside the numbers. If a step tells the player to act on a direction,
 say it in the action ("until SUBCOOLING MARGIN stops falling").
 
+## Rules: what the player does only if a gauge reads something
+
+"If ΔREF is below −1.5, tap WITHDRAW." is not the next step in a list, so it has no number. Example, Raise Power 5:
+
+```
+do: [{ t: 'Type 30 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
+     { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [1, 2, 3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 },
+       line: 'ΔREF is low. Tap WITHDRAW once per degree below 0, at most 8. Then wait a plant-minute.' },
+     { t: 'Tap once per degree from 0, at most 8. Then wait a plant-minute.', rows: [1, 2, 3, 4], pace: true }],
+rules: 'While power rises',
+```
+
+- A rule that holds is lit, with the pace, and is the closed phone line. When none holds, the numbered action is marked; with no numbered action
+  left for the row, the line says "Wait for this check: ...". A needed `fix` comes before a rule. If two rules hold, the first in the list wins.
+- **`line` stands alone**: the reading, the button, how many, how long to wait, in two lines at 360 px. The player may never open the step.
+- `rows` says when the rule may speak. The INSERT rule of Raise Power 5 lists the rows after OUTPUT, because the load itself brings ΔREF down.
+- `v` is the edge between two readings of the gauge: −1.5 °F on a tile with one decimal is −1.55 °F, −0.861 °C. The check compares it with the words.
+- Conditions read gauges and controls, never the true state. The layer steadies a gauge (`_shortWhen`): it must be true for 3 plant-seconds, and go back
+  by a margin (0.5 °F) for 3 more. MEASURED, conditions changing in one plant-minute, worst of six rides: 3 (5 where the rods reach the top), against 69 read bare. What the player sets acts at once.
+  A gauge that is not in `WHEN_BAND` is read bare: add it there first.
+- Lighting a rule changes colours only, so nothing moves. Never put a rule's words in a line that comes and goes.
+- `test/run_ckl_phone_line.js` plays Raise Power and Hold Power by the closed line alone. Give a walkthrough with new rules its ride there.
+
 ## Steps
 
 1. Read your walkthrough's steps, and its entries in `ROUTES` and `MUTATIONS` in `test/run_walkthrough_routes.js`.
@@ -64,18 +91,16 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
    - The mark stays on an action with `until` until the board shows it done. An action without `until` shares the mark with the others of its row.
    - An `until` that is already true when the step starts draws the action as done before the player has done anything. Check it at the step's own start.
    - `rows` of a `fix` lists every row during which it must come first, and the kept row itself.
-   - **Never use `fix`, or `until`, on a noisy reading** (ΔREF, COOLDOWN RATE, STARTUP RATE, a level): the action flickers on and off.
-     Use it on what the player sets: RATE, LOAD, a mode, a valve position. One exception: `until` on a level or a flow is safe when that action is the
+   - **Never use `until` on a noisy reading** (ΔREF, COOLDOWN RATE, STARTUP RATE, a level): the action flickers on and off. Use `when`, which is
+     steadied. Use `until` on what the player sets: RATE, LOAD, a mode, a valve position. One exception: `until` on a level or a flow is safe when that action is the
      only one for its row, because then there is no other action for the mark to jump to.
-   - Keep an order in the words the route reads: "Press SLOW, then hold WITHDRAW until ...", "above +5.0 °F, tap INSERT: one tap per
-     degree off, up to 8 in one go". `READS` and `FACE` in the route runner list them.
+   - Keep an order in the words the route reads: "Press SLOW, then hold WITHDRAW until ...", "above +5.0, tap INSERT" with "once per
+     degree from 0, at most 8". `READS` and `FACE` in the route runner list them.
    - "Type 15 in LOAD" needs an `until` at 15 (`load_cmd_mwe` for LOAD, `load_rate_mwe_min` for RATE): the check compares the two.
-   - A pace used by two rows is its own action, listed for both, instead of being written twice: `{ t: 'Tap INSERT or WITHDRAW one tap per degree
-     off, up to 8 in one go, then wait a plant-minute.', rows: [1, 5] }`. The route joins the actions of a row, so it still reads the pace.
-     Written twice, Raise Power 4 has 104 words.
+   - A pace used by two rules is one `pace` entry with the rows of both. The route joins the actions of a row, so it still reads the pace.
    - A substep letter ("If 10a is already ticked ...") means nothing in this form: ticks have no letters. The mark already moves on by itself.
    - An order in a note that has nothing to do with the goal ("If LETDOWN reads ISOLATED, press OPEN ...") is an action with `fix`
-     (it shows only while the board needs it), or a `more_if` line. A `more_if` line is not drawn while the Instructor's rules are on, so use it
+     (it shows only while the board needs it; with `when` it also waits for its row to be the one the player is on), or a `more_if` line. A `more_if` line is not drawn while the Instructor's rules are on, so use it
      only for what the Instructor also says. It is not a `known` sentence: the player would miss it.
 3. **Alarm line.** Name kinds: "low pressurizer pressure" (low or high, then the board label's own words); a label with no direction is
    named whole ("letdown isolated"). Two forms, no others:
@@ -122,7 +147,7 @@ a card without it stops the run and names the policy.
 - A new policy: an entry in `FACE` and a fixture in `run_ckl_short.js`.
 
 Example, for Raise Power's LETDOWN rule (the layer's name for the reading is `letdown_open_lit`, not `letdown_isolated`):
-`{ t: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.', rows: [5], fix: true, until: { p: 'letdown_open_lit', op: '>', v: 0.5 } }`
+`{ t: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [5], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }`
 
 ## What to run
 
@@ -139,7 +164,7 @@ Example, for Raise Power's LETDOWN rule (the layer's name for the reading is `le
 | `pwr_shutdown` | `_e`, `_c` | `run_checklist_pwr2`, `_b` |
 | `pwr_cooldown` | `_e`, `_d`, `_c` | `run_checklist_pwr2`, `_b`, `_d` |
 
-Always: `run_ckl_short.js`, `verify_ckl_short_ui.js`, `run_checklist.js`, `run_style.js`, `run_manual_controls.js`, `run_manual_units.js`,
+Always: `run_ckl_short.js`, `run_ckl_phone_line.js`, `verify_ckl_short_ui.js`, `run_checklist.js`, `run_style.js`, `run_manual_controls.js`, `run_manual_units.js`,
 `run_procedures_stack.js`. The other checklist parts and the eight `run_instructor_rules_*` parts are split by topic, not by walkthrough:
 the person who merges runs them all once.
 
