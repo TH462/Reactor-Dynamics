@@ -33,7 +33,9 @@ module.exports = function (h) {
        ['If a tap does nothing, wait a plant-minute and tap again.', 'the pace on the face is a set of taps a plant-minute', 'Then wait a plant-minute']]
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
-  exempt: ['Raise the load to 15 MW.', 'Raise the load to 30 MW.', 'Raise the load to 50 MW.', 'Raise the load to 75 MW.', 'Raise the load to 90 MW.', 'Raise the load to 100 MW.'],
+  exempt: ['Raise the load to 15 MW. ΔREF shows how far the water is from its target temperature.', 'Raise the load to 30 MW. The water cools and shrinks, so pressure dips.',
+    'Raise the load to 50 MW. ΔREF falls each time, because the target rises with the load.', 'Raise the load to 75 MW after the boron falls.',
+    'Raise the load to 90 MW. Above 103 % power the rods cannot be withdrawn.', 'Raise the load to 100 MW. Warm the water at 95 MW first.'],
   breaks: [
     { name: 'ΔREF band on the tick is not the graded one', check: 'numbers', step: 5, run: function (x) { x.s.accs[2].v += 1; } },
     { name: 'the top of the temperature band moved', check: 'numbers', step: 7, run: function (x) { x.s.accs[5].tol += 1; } },

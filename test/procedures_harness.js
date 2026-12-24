@@ -404,14 +404,14 @@
         /* every row met: the player keeps holding the step's last band until Continue, rather than leaving the rods for the rest of
          * the replay's dwell (reviewer L2, develop-l: step 4 drifted to ΔREF +6.2 degF after its rows were met) */
         if (j < 0) for (var q2 = st.accs.length - 1; q2 >= 0; q2--) { var e2 = st.accs[q2];
-          if (e2 && e2.p === 'tavg_tref_dev_c' && e2.op === '~' && /tap (?:WITHDRAW|INSERT)/.test(require('./ckl_short_view.js').ask(st, e2))) { j = q2; break; } }
+          if (e2 && e2.p === 'tavg_tref_dev_c' && e2.op === '~' && /[Tt]ap (?:WITHDRAW|INSERT)/.test(require('./ckl_short_view.js').ask(st, e2))) { j = q2; break; } }
         if (j < 0) return;
         var en = st.accs[j], ask = require('./ckl_short_view.js').ask(st, en), now = s.metadata ? s.metadata.sim_time : 0;
         var gid = groupId(svc, 'control'), g = ((s.control_state || {}).rod_groups || []).filter(function (x) { return x.id === gid; })[0];
         if (!g || g.moving) return;
         function tap(n) { issue({ action: 'rod_nudge', group_id: gid, steps: n, speed: 'normal' }); trim.lastT = now; }
         if (en.p === 'control_bank_steps' && /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/.test(ask)) { if (g.steps >= en.v) tap(-1); return; }
-        if (!/ΔREF/.test(ask) || !/tap (?:WITHDRAW|INSERT)/.test(ask) || /Leave the rods/.test(ask)) return;   /* case-sensitive ON PURPOSE (#962): raise 4d's "Leave the rods alone" is a hands-off row; 4a's lowercase "leave the rods while BORON CHEM falls" still carries an INSERT rule the player works */
+        if (!/ΔREF/.test(ask) || !/[Tt]ap (?:WITHDRAW|INSERT)/.test(ask) || /Leave the rods/.test(ask)) return;   /* case-sensitive ON PURPOSE (#962): raise 4d's "Leave the rods alone" is a hands-off row; 4a's lowercase "leave the rods while BORON CHEM falls" still carries an INSERT rule the player works */
         if (now - trim.lastT < 60) return;
         var x = (s.instruments || {}).tavg_tref_dev; x = x && typeof x === 'object' ? x.value : x;
         if (typeof x !== 'number' || !isFinite(x)) return;
