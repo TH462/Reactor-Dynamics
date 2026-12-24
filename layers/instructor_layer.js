@@ -2157,7 +2157,7 @@
     if (!tb) return undefined;
     return tb[id] ? 1 : 0;
   }
-  var CTL_PARAMS = { feed_coupled: 1, steam_dump_setpoint: 1,
+  var CTL_PARAMS = { feed_coupled: 1, load_cmd_mwe: 1,   /* what the player typed in LOAD, before RATE walks it (a short step's `until`) */ steam_dump_setpoint: 1,
                      letdown_open: 1,
                      heater_auto: 1, spray_auto: 1, spray_demand_pct: 1,   /* what the player set, not what flows (#973) */
                      /* the operator's SELECTION, not the valve (#629) — a dump controller in
@@ -2431,6 +2431,11 @@
     return out;
   };
 
+  InstructorLayer.prototype._shortReads = function (list, key) {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], self = this, snapshot = this._lastSnapshot;
+    if (!st || !st.do || !st[list] || !snapshot) return null;
+    return st[list].map(function (d) { var p = key ? d[key] : d; return !!(p && self._grade(snapshot, p).met); });
+  };
   InstructorLayer.prototype._grade = function (snapshot, pred) {
     var r = readParam(snapshot, pred.p);
     // `value` rides along for consumers that display the reading (#395's
@@ -4147,6 +4152,8 @@
         // no guard is authored, so every leg but the one this fixed is unaffected.
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
+        /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
+        do_met: this._shortReads('do', 'until'), more_on: this._shortReads('more_if', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the

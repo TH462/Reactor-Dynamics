@@ -6395,6 +6395,37 @@
     var w = String(t || '').replace(/\s+/g, ' ').trim().split(' ');
     return w.slice(0, 8).join(' ') + (w.length > 8 ? '…' : '');
   }
+  /* THE SHORT FORM OF A STEP (`do`; the fields are explained at RD.CklShort, ui/manual_procedures.js). The live numbers are the actions the
+   * player is on; the ticks are the graded rows in a few words. */
+  function cklShortDo(st, ck, over) {
+    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 ? [] : RD.CklShort.now(st, row, ck.do_met);
+    return '<ol class="ckl-do">' + st.do.map(function (d, k) {
+      var on = now.indexOf(k) >= 0, past = !on && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
+      return '<li class="' + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(d.t) + '</li>';
+    }).join('') + '</ol>' + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '');
+  }
+  function cklShortTick(st, ck, k, over, block) {
+    var a = st.accs, en = a[k], avs = ck.accs || [], av = over ? { met: true } : (avs[k] || {}), txt = en.tick || en.label;
+    for (var i = 0; i < k; i++) if (!a[i].hidden && a[i].tick === txt) return '';   // two rows that read the same are one line
+    var met = !!av.met, wait = !over && st.accs_ordered && block >= 0 && k > block, live = av, liveEn = en;
+    if (!over) for (i = k + 1; i < a.length; i++) if (a[i].tick === txt && !(avs[i] || {}).met && (!st.accs_ordered || i === block)) { met = wait = false; live = avs[i] || {}; liveEn = a[i]; }
+    return '<div class="ckl-crit ckl-tick' + (met ? ' ckl-crit-met' : '') + (wait ? ' ckl-crit-wait' : '') + '">' + (met ? (av.overtaken ? '↳ ' : '✓ ') : wait ? '· ' : '○ ') + mesc(txt) +
+      (av.overtaken ? '<div class="ckl-crit-when">' + mesc(cklOvertakenSay(en)) + '</div>' : '') +
+      (av.voided ? '<div class="ckl-crit-when">Not verified — you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.</div>' : '') +
+      (!wait && !met ? cklProgLine(liveEn, live) : '') + '</div>';
+  }
+  function cklShortMore(pr, st, i, ck) {
+    var open = cklWhyOpenKey === pr.id + '#' + i, say = insOn() ? [] : (st.more_if || []).filter(function (m, k) { return ck.more_on && ck.more_on[k]; });
+    var h = '<div class="ckl-why ckl-why-fold ckl-more-box' + (open ? ' ckl-why-open' : '') + '"><button type="button" class="ckl-why-tog" data-ckl-whyfold="' + i +
+      '" aria-expanded="' + (open ? 'true' : 'false') + '"><i aria-hidden="true"></i>More</button>' +
+      say.map(function (m) { return '<div class="ckl-more-say">' + mesc(m.say) + '</div>'; }).join('');
+    if (open) {
+      var ps = [st.aim].concat((st.accs || []).map(function (e) { return insNote(pr, i, e.note); }), insNote(pr, i, cklRouteField(st, ck, 'note')), st.why).filter(Boolean);
+      h += '<div class="ckl-why-body">' + ps.map(function (t) { return '<p>' + mesc(t) + '</p>'; }).join('') +
+        (+st.wait_speed > 0 ? '<p>Suggested time warp: ' + cklSnapRung(+st.wait_speed).speed + '×.</p>' : '') + '</div>';
+    }
+    return h + '</div>';
+  }
   function renderChecklist(s, ck) {
     cklSnap = s;
     if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
@@ -6476,6 +6507,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck),
+      (ck.do_met || []).join(), (ck.more_on || []).join(), insOn() ? 'ins' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -6704,7 +6736,8 @@
        * player actions need a better visual differentiator"): the chip's words, its mark (a hollow ring
        * against a solid arrowhead) and the card's left rule (dashed against solid). Colour is the fourth. */
       var kindCls = pr.step_kinds ? (cklStepIsAction(st) ? ' ckl-k-action' : ' ckl-k-event') : '';
-      h += '<div class="ckl-step ' + cls + hoverable + kindCls + (lastShown ? ' ckl-last-kept' : '') + '" data-ckl-step="' + i + '"><div class="ckl-ico">' + (done ? '✓' : active ? '▸' : '○') + '</div><div class="ckl-body">';
+      var short = RD.CklShort.is(st);   // the short form (owner, 2026-12-24): goal, numbered actions, ticks, and the rest behind More
+      h += '<div class="ckl-step ' + cls + hoverable + kindCls + (short ? ' ckl-short' : '') + (ck.awaiting_ack ? ' ckl-ready' : '') + (lastShown ? ' ckl-last-kept' : '') + '" data-ckl-step="' + i + '"><div class="ckl-ico">' + (done ? '✓' : active ? '▸' : '○') + '</div><div class="ckl-body">';
       /* THE NUMBERED INSTRUCTION IS THE HEAD OF THE STACK, ON EVERY STEP *(OWNER, 2026-09-04,
        * #628: "move the numbered step to always be the first part of the stack. then the rest of
        * the step that appears when its active goes below it.")*.
@@ -6749,7 +6782,8 @@
       if (kindCls) h += cklStepIsAction(st)
         ? '<div class="ckl-kind ckl-kind-action"><i aria-hidden="true"></i>Your action</div>'
         : '<div class="ckl-kind ckl-kind-event"><i aria-hidden="true"></i>Watch</div>';
-      h += '<div class="ckl-txt">' + (i + 1) + '. ' + mesc(st.text) +
+      if (short && !lastShown) h += RD.CklShort.line(pr, ck);
+      h += '<div class="ckl-txt">' + (short ? '' : (i + 1) + '. ') + mesc(st.text) +
         (st.crew ? ' <span class="ckl-crew">what the crew did, not a recommendation</span>' : '') + '</div>';
       /* `idea` — WHAT TO UNDERSTAND, GIVEN MORE WEIGHT THAN WHAT TO DO NEXT *(OWNER RULING, 2026-11-13:
        * "I agree with adjusting the steps and giving more weight to the important parts to help people
@@ -6770,7 +6804,8 @@
        * whole step, and it sits ABOVE every substep row. Drawn on every step that authors it,
        * active or not, because it belongs to the step line it explains. `verify_ckl_relevance`
        * §10 reads it off the rendered card. */
-      if (st.aim) h += '<div class="ckl-aim">' + mesc(st.aim) + '</div>';
+      if (short) h += cklShortDo(st, ck, lastShown);
+      else if (st.aim) h += '<div class="ckl-aim">' + mesc(st.aim) + '</div>';
       if (done && ck.done_by && ck.done_by[i] === 'manual') h += '<div class="ckl-sub">checked by hand</div>';
       /* a step the plant moved past (#641) says so on the card, with the authored reason, so a
        * tick the player never earned is not read as one they did */
@@ -6845,6 +6880,7 @@
              * "spray" on the card twice (#660 item 6). Still graded; just not printed. */
             if (en.hidden) continue;
             if (pendTail && !en.cont) { h += pendTail; pendTail = ''; }
+            if (short) { h += cklShortTick(st, ck, ai, lastShown, ordBlock); continue; }
             var enTxt = en.label ? en.label : (en.p ? fmtPredicate(en) + modeLiveNote(en, s) : mesc(en.cmd || ''));
             var tag = '';
             if (!en.cont) { tag = visN > 1 ? ((i + 1) + String.fromCharCode(97 + visSeen)) : ''; visSeen++; }
@@ -6948,7 +6984,7 @@
            * in to this line — a string verbatim, or `true` for the snapped rung as "N×.". Opt-in,
            * so a leg that never authored the field draws exactly what it did. Drawn once, after
            * every substep row and before the step's Note, which is where the format puts it. */
-          if (st.speed_text) {
+          if (st.speed_text && !short) {
             var stSpeed = typeof st.speed_text === 'string' ? mesc(st.speed_text)
               : (+st.wait_speed > 0 ? cklSnapRung(+st.wait_speed).speed + '×.' : '');
             if (stSpeed) h += '<div class="ckl-crit-speed ckl-step-speed">Suggested time warp: ' + stSpeed + '</div>';
@@ -6975,7 +7011,8 @@
               for (var bi = 0; bi < oot.blocked_by; bi++) if (!st.accs[bi].hidden && !st.accs[bi].cont) bSeen++;
               bTag = (i + 1) + String.fromCharCode(97 + bSeen);
             }
-            var bTxt = bEn.ask || (bEn.label ? bEn.label
+            if (short) bTag = '';
+            var bTxt = (short && bEn.tick) || bEn.ask || (bEn.label ? bEn.label
               : (bEn.p ? fmtPredicate(bEn) + modeLiveNote(bEn, s) : String(bEn.cmd || '')));
             h += '<div class="ckl-oot">Not yet — ' +
               (bTag ? mesc(bTag) + ' comes first: ' : 'this comes first: ') + mesc(bTxt) + '</div>';
@@ -7132,7 +7169,7 @@
       }
       var det = '';
       var stNoteR = insNote(pr, i, cklRouteField(st, ck, 'note')), stHintR = cklRouteField(st, ck, 'wait_hint');   // route-true (#670)
-      if (stNoteR) det += '<div class="ckl-sub muted ckl-step-note">' + mesc(stNoteR) + '</div>';
+      if (stNoteR && !short) det += '<div class="ckl-sub muted ckl-step-note">' + mesc(stNoteR) + '</div>';
       if (stHintR && !waitLineShown) {
         det += '<div class="ckl-sub ckl-wait">⏩ ' + mesc(stHintR === true
           ? 'This takes a while in plant time — use time acceleration (the speed control, top bar).'
@@ -7178,7 +7215,8 @@
        * the background. we just need to clean up the steps and subtext to be more streamlined and
        * concise.")*. #818 package C made this a <details> closed on arrival; the answer to unread
        * subtext is SHORTER subtext (#819), not hidden subtext. Do not re-fold it. */
-      if (st.why && cklWhyFolded(pr, st)) {
+      if (short) det = cklShortMore(pr, st, i, ck);
+      else if (st.why && cklWhyFolded(pr, st)) {
         /* `why_fold` (opt-in, see the field block): the ruling above stands for every step that does not author it */
         var whyOpen = cklWhyOpenKey === pr.id + '#' + i;
         det += '<div class="ckl-why ckl-why-fold' + (whyOpen ? ' ckl-why-open' : '') + '">' +
@@ -7211,7 +7249,7 @@
       if (active && ck.act_hold && !ck.complete) {
         var ahRow = (st.accs && ck.act_hold_row >= 0) ? st.accs[ck.act_hold_row] : null;
         h += '<div class="ckl-held" role="status"><i aria-hidden="true"></i><span>The clock is stopped until you ' +
-          (ahRow && ahRow.ask ? 'do this: ' + mesc(ahRow.ask) : 'make this step\'s press.') + '</span></div>';
+          (ahRow && short ? 'do this: ' + mesc(RD.CklShort.ask(st, ck.act_hold_row)) : ahRow && ahRow.ask ? 'do this: ' + mesc(ahRow.ask) : 'make this step\'s press.') + '</span></div>';
       }
       h += ackRow;
       /* "IF YOU HAD ANY ISSUES WITH THIS STEP, LEAVE FEEDBACK." (owner, 2026-12-21; per-step thumbs 2026-12-16 before it)
@@ -12875,6 +12913,8 @@
         return;
       }
       if (e.target.closest('[data-ckl-stop]')) { releaseHold('walkthrough'); cmd({ action: 'stop_checklist' }); return; }
+      var ln = e.target.closest('[data-ckl-line]');   // the one line of a small screen opens and closes the full step
+      if (ln) { var ph = ln.closest('.ckl-phone'); if (ph) ph.classList.toggle('ckl-phone-open'); return; }
       var wf = e.target.closest('[data-ckl-whyfold]');
       if (wf) {   // `why_fold`: a real <button>, so Enter and Space arrive here as this click
         var wfCk = latest && latest.instructor && latest.instructor.checklist;
