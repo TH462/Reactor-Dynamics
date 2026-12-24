@@ -4087,7 +4087,7 @@
                { t: 'The rods are at 619. Type a BORON number 20 ppm lower, once. Wait up to 40 plant-minutes.', rows: [2], fix: true, when: { p: 'control_bank_steps', op: '>=', v: 618.5 } },
                { t: 'Once ΔREF has reached +7.0 °F, type 100 in LOAD and press Enter.', rows: [3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
                { t: 'Wait for OUTPUT to read 100 MW.', rows: [5] },
-               { t: 'The rods are above 619. At 100 MW, tap INSERT until CONTROL ROD POSITION reads 619.', rows: [6], fix: true, until: { p: 'control_bank_steps', op: '<', v: 620 } }],
+               { t: 'The rods are above 619. At 100 MW, tap INSERT until CONTROL ROD POSITION reads 619.', rows: [6], fix: true, when: { p: 'control_bank_steps', op: '>=', v: 619.5 } }],
           alarm: 'An alarm for low pressurizer pressure is normal here.',
         why: 'At full load the rods stop withdrawing at 103 % power, so you withdraw them at 95 MWe instead. The last 5 MWe cools the water about 5 °F, to near 580 °F, the target temperature at full power.',
           aim: 'If the water is warm enough first, you do not need to withdraw rods at full load.',

@@ -2438,9 +2438,9 @@
   };
   /* WHICH RULES OF A SHORT STEP APPLY NOW (an action's `when`, RD.CklShort; 2026-12-24): one true or false an action. Display only, it grades nothing. It reads
    * what the player reads (`readParam`: the gauges and the controls, Hard Rule 1).
-   * STEADIED. The gauges carry noise (MEASURED, sigma: ΔREF and AVG COOLANT TEMPERATURE 0.31 °F, REACTOR POWER 0.2 %, PRESSURIZER LEVEL 0.3 %). Read bare, the ΔREF
-   * rules of Raise Power changed up to 29 times in a plant-minute and those of Hold Power up to 10. A rule comes on when its readings have been true for WHEN_HOLD_S
-   * plant-seconds, and goes when one has been back by its margin (WHEN_BAND, 0.5 °F) for as long: at most 2 on the same rides. What the player sets (LOAD, the
+   * STEADIED. The gauges carry noise (MEASURED, sigma: ΔREF and AVG COOLANT TEMPERATURE 0.31 °F, REACTOR POWER 0.2 %, PRESSURIZER LEVEL 0.3 %). Read bare, the
+   * conditions of Raise Power changed up to 69 times in a plant-minute and those of Hold Power up to 10. A rule comes on when its readings have been true for WHEN_HOLD_S
+   * plant-seconds, and goes when one has been back by its margin (WHEN_BAND, 0.5 °F) for as long: at most 3 on the same rides, 5 where the rods reach the top. What the player sets (LOAD, the
    * boron, the rods) has no margin and no wait: the rule comes and goes at the press. Nothing is saved: a new step, a Rewind or a loaded game starts from the plain reading. */
   var WHEN_BAND = { tavg_tref_dev_c: 0.28, tavg_c: 0.28, power_pct: 0.4, pzr_level_pct: 0.6, mwe_output: 0.5, tavg_rate_ind_c_per_hr: 3, startup_rate_dpm: 0.02, pressure_mpa: 0.03 }, WHEN_HOLD_S = 3;
   InstructorLayer.WHEN_HOLD_S = WHEN_HOLD_S;

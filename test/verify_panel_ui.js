@@ -59,7 +59,7 @@ async function notices(p, where) {
   }
   /* the longest lines a walkthrough step prints there (cklWaitAdvice), drawn as they are */
   for (const t of ['~88 plant-minutes left — real time until you make this change, then 3600×.', 'Time depends on the plant — real time until you make this change, then 3600×.',
-    'WARP keeps dropping to 60× on brief coolant-loop swings (12 times on this step)', 'Step done — the clock is still running at 3600×. Press Continue.']) {
+    'WARP keeps dropping to 60× on brief coolant-loop swings (12 times on this step)', 'Step done. The clock is still running at 3600×. Press Continue.']) {
     const r = await p.evaluate(t => { const e = document.getElementById('warpInfo'); e.hidden = false; e.textContent = t; return { top: document.getElementById('toolsCard').getBoundingClientRect().top, over: e.scrollHeight - e.clientHeight }; }, t);
     tops.push(r.top); if (r.over > 0) out.push('"' + t + '" over ' + r.over);
   }

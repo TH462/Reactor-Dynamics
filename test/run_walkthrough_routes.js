@@ -2274,7 +2274,7 @@ function runJob(legId, routeId, mutId, ctx) {
       }
       /* THE LEG'S FIRST STEP ASKS FOR SOMETHING (#823). The hollow check above exempts a step with no
        * command (the provisional default) and any step a table declares `entry_met`, and a confirm-only
-       * FIRST step passes both: heatup step 1 lit 'Step done — press Continue' within 3 s of the start,
+       * FIRST step passes both: heatup step 1 lit 'Step done. Press Continue' within 3 s of the start,
        * and 27 % of public starters quit on that screen. This one ignores both exemptions and binds
        * step 1 only; a leg opts out by naming a reason in `first_step_confirm`. */
       if (k === 0 && el <= ENTRY_S && S.acts === 0 && typicalKind && !table.first_step_confirm && !S.firstLit) {
