@@ -1535,7 +1535,7 @@ var MUTATIONS = [
   { id: 'raise_pace_old', leg: 'pwr_raise_power', route: 'literal_pace', expect: 'must_complete', seed: 7,
     why: 'raise power 4-9 with the pre-#963 set rule, "a plant-minute apart" and no "in one go": one tap a plant-minute never catches up, and the ride strands at step 10',
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.do || []).forEach(function (d) { var o = d.t;
-      d.t = o.replace(/, at most \d+\. (?:Then w|W)ait a plant-minute\./, ', a plant-minute apart.'); if (d.t !== o) n += d.rows.filter(function (r) { return st.accs[r].p === 'tavg_tref_dev_c' || st.accs[r].p === 'mwe_output'; }).length; }); });
+      d.t = o.replace(/, at most \d+\.(?: (?:Then w|W)ait a plant-minute\.)?$/, ', a plant-minute apart.'); if (d.t !== o) n += d.rows.filter(function (r) { return st.accs[r].p === 'tavg_tref_dev_c' || st.accs[r].p === 'mwe_output'; }).length; }); });
       if (n < 11) throw new Error('raise_pace_old: the set rule moved (' + n + ' rows)'); } },
   /* The cap's work, re-aimed 2026-12-23-develop-r. On cold_late_6 it no longer decides anything (6 paired runs: same end with and without). On the reading
    * player after the startup it does: MEASURED seed 42, step 4 takes 154 s capped at 8 and 214 s uncapped, with the pressurizer heaters shed. */
@@ -3356,10 +3356,11 @@ function runJob(legId, routeId, mutId, ctx) {
     /* HOLD FULL POWER's rules (#932), read off the leg's own text so the text is its own injection: the step's boron target,
      * step 1's taps, then INSERT / WITHDRAW. `value` a wrong target, `wd` a wrong pull, `norods` a player who leaves them alone. */
     if (P === 'hold') {
+      /* the open step's own text, never another step's: read over the whole leg, a step that lost its rule still found it in the next (2026-12-24) */
       var hAsk = function (x) { return (x.accs || []).map(function (e) { return e.ask || ''; }).join(' '); };
-      var hAll = proc.steps.map(hAsk).join(' '), hM1 = /reads (\d{3}) to (\d{3}) °F/.exec(hAsk(st2)), hTile = Math.round((s.instruments || {}).tavg * 9 / 5 + 32);
+      var hAll = hAsk(st2), hM1 = /reads (\d{3}) to (\d{3}) °F/.exec(hAsk(st2)), hTile = Math.round((s.instruments || {}).tavg * 9 / 5 + 32);
       var hIn = /above (\d{3}) °F, press MED, then hold INSERT for (\d+) steps/.exec(hAll);
-      var hOut = /below (\d{3}) °F, tap WITHDRAW (\d+) times/.exec(proc.steps.slice(1).map(hAsk).join(' '));
+      var hOut = /below (\d{3}) °F, tap WITHDRAW (\d+) times/.exec(hAll);
       var hTgt = (st2.accs || []).filter(function (e) { return e.cmd && e.cmd.channel_id === 'boron_conc'; })[0];
       out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, hTile); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, hTile);
       if (hTgt && !S.memo.go) { S.memo.go = true; S.acts++;
