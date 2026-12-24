@@ -14,7 +14,14 @@
     "ignored": true
    }
   ],
-  "dropped": []
+  "dropped": [
+   {
+    "runner": "run_pwr2_board_b.js",
+    "was": 2373.9,
+    "refreshed": "2026-12-24",
+    "reason": "split_with_d"
+   }
+  ]
  },
  "secs": {
   "run_arcade_engine.js": 101.4,
@@ -96,7 +103,6 @@
   "run_pwr2_bases.js": 0.2,
   "run_pwr2_board.js": 721.2,
   "run_pwr2_board_art.js": 593.4,
-  "run_pwr2_board_b.js": 2373.9,
   "run_pwr2_board_c.js": 583.3,
   "run_pwr2_break.js": 18,
   "run_pwr2_button_colors.js": 447,
@@ -120,7 +126,7 @@
   "run_pwr2_endurance_stack_d.js": 854.5,
   "run_pwr2_endurance_stack_e.js": 949.7,
   "run_pwr2_endurance_stack_f.js": 1028.2,
-  "run_pwr2_engine.js": 1794.4,
+  "run_pwr2_engine.js": 1066,
   "run_pwr2_engine_b.js": 820.4,
   "run_pwr2_engine_c.js": 174.8,
   "run_pwr2_engine_d.js": 202.4,
@@ -179,7 +185,7 @@
   "run_start_row_time.js": 0,
   "run_start_sbloca.js": 710.6,
   "run_start_slb.js": 436.3,
-  "run_start_tmi2.js": 1971.8,
+  "run_start_tmi2.js": 1314.3,
   "run_start_tmi2_b.js": 1649.5,
   "run_style.js": 0.1,
   "run_tavg_dev.js": 444.3,
