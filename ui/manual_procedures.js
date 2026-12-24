@@ -5590,7 +5590,7 @@
                    note: 'At 50 % spray, pressure falls about 3 psi a second, so this takes under a minute. The clock drops to 1× just below 1615 psi and stays there until step 7. Expect an alarm there: Accumulators Still Lined Up. This is normal, and it goes out when you close the accumulator valve in step 7. SUBCOOLING MARGIN stays at 149 °F, the top of its scale, until PRIMARY PRESSURE falls to about 600 psi. From there you can watch it fall.',
                    wait_speed: 5, label: 'PRIMARY PRESSURE below 1615 psi' }],
           /* WATCHDOG_SPEC §8: from 6b (SPRAY at 50 %) until step 10. No RHR exemption: the strand is spray shut at step 9 with RHR aligned (401 psia). */
-          watch: [{ id: 'cooldown.spray_until_rhr', from: 1, until: 10, p: 'spray_flow_pct', op: '>', v: 1, grace_s: 30,
+          watch: [{ id: 'cooldown.spray_until_rhr', from: 1, until: 10, p: 'spray_demand_pct', op: '>', v: 1, grace_s: 30,
                     kind: 'fixable', fix: 'Type 50 in the box under SPRAY, press Enter, then press MANUAL under SPRAY', hl: ['Pressurizer Spray — Manual'],
                     say: { learning: 'The spray is off, so PRIMARY PRESSURE stops falling. Left off, it stays above 440 psi, and you cannot press ALIGN on the RHR card in step 9.',
                            industry: 'PZR spray secured early; RCS pressure no longer falling. RHR suction (step 9) cannot be opened above 440 psi.' } }],
@@ -5814,7 +5814,9 @@
                      text: 'AVG COOLANT TEMPERATURE is below 199 °F but PRIMARY PRESSURE has not come down to 330 psi, because the spray was shut early. Type 50 in the box under SPRAY, press Enter, then press MANUAL. Starting over from step 9, with the spray left on until step 11 asks, is slower: {rewind}',
                      industry: 'RCS COLD, PRESSURE ABOVE 330 PSI: PZR spray secured early. Spray at 50 % MANUAL to below 330 psi, then secure spray. Alternative: {rewind}' },
                    wait_speed: 60, speed_text: '60×. 10 plant-minutes take 10 seconds.', label: 'PRIMARY PRESSURE below 330 psi' },
-                 { p: 'spray_flow_pct', op: '<', v: 1,
+                 /* THE SWITCH, NOT THE FLOW (#973 critic round 1): with the pump stopped and charging at 0 the flow reads 0 at 50 % MANUAL, and this row
+                  * ticked with OFF never pressed; the leg then ended at 41 psi. Same for step 12 and for step 6's watch. */
+                 { p: 'spray_demand_pct', op: '<', v: 1,
                    hl: ['Pressurizer Spray — Off'], hl_watch: ['Primary Pressure'],
                    ask: 'Press OFF under SPRAY on the PRESSURIZER (PZR) card.',
                    note: 'PRIMARY PRESSURE then rises to about 380 psi, because the metal of the pressurizer is still hot. That is normal, and it stays under the 440 psi RHR limit.',
@@ -5833,7 +5835,7 @@
           control: 'Pressurizer Spray (PZR)', target: 'OFF lit under SPRAY',
           cmd: { action: 'set_spray', open: false }, hold: 60,
           wait_speed: 1, speed_text: true,
-          accs: [{ p: 'spray_flow_pct', op: '<', v: 1,
+          accs: [{ p: 'spray_demand_pct', op: '<', v: 1,
                    ask: 'Check OFF is lit under SPRAY on the PRESSURIZER (PZR) card. If it is not, press it.',
                    label: 'OFF lit under SPRAY' }],
           hl: ['Pressurizer Spray — Off'], hl_watch: ['Pressurizer Spray (PZR)'] },
@@ -5884,7 +5886,7 @@
            * interlock only; the open valve auto-closes at 600 psia, never approached.
            * RE-MEASURED 2026-12-23 (#973, spray off at 330 psi): arriving 376 / 373 / 377 psia on this leg's own start, seeds 42 / 7 / 1, and 352
            * after the shutdown walkthrough, seed 42. The figures above are older. */
-          note: 'PRIMARY PRESSURE reads about 330 to 380 psi and changes by less than 1 psi a plant-minute. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION reads 0 if you came here from the shutdown walkthrough and 627 if you started from this one. Either is fine, because Mode 5 depends on coolant temperature and boron, not rod position.',
+          note: 'PRIMARY PRESSURE usually reads 330 to 380 psi, lower if you took your time in step 11. It changes by less than 1 psi a plant-minute. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION reads 0 if you came here from the shutdown walkthrough and 627 if you started from this one. Either is fine, because Mode 5 depends on coolant temperature and boron, not rod position.',
           accs: [{ p: 'tavg_c', op: '<', v: 92.5,
                    ask: 'Check AVG COOLANT TEMPERATURE reads below 199 °F.',
                    label: 'AVG COOLANT TEMPERATURE below 199 °F' },

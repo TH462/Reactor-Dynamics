@@ -2129,7 +2129,7 @@
   }
   var CTL_PARAMS = { feed_coupled: 1, steam_dump_setpoint: 1,
                      letdown_open: 1,
-                     heater_auto: 1, spray_auto: 1,
+                     heater_auto: 1, spray_auto: 1, spray_demand_pct: 1,   /* what the player set, not what flows (#973) */
                      /* the operator's SELECTION, not the valve (#629) — a dump controller in
                       * service at its setpoint carries 0 % on a plant already on programme,
                       * so the valve position cannot tell AUTO from CLOSED */
