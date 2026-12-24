@@ -870,14 +870,14 @@ if (!only && RUN_LIVE) {
     var proc = POOL.filter(function (p) { return p.id === 'pwr_heatup'; })[0];
     var accIdx = -1, spIdx = -1;
     proc.steps.forEach(function (st, k) {
-      if (/Open the accumulator valve/i.test(st.text)) accIdx = k;
+      if (st.control === 'Accumulator valve') accIdx = k;   // by its control, not its wording (2026-12-24: a reworded goal left accIdx at -1 and the ride never ran)
       /* the step that STARTS the climb, and its FIRST check-off is the operator's ACTION. It was
        * `Raise SET PZR PRESSURE to 1700` until #755 item 11 floored the Mode 5 seed at the board
        * span's own bottom (2026-09-15) and retired the dial step — the HEATER press now carries
        * both the climb and the cover-gas acceptance, so it is the one to read. `>= 0` is asserted
        * below rather than left to `spIdx === -1` quietly matching nothing. */
       /* 2026-09-24 (wt-heatup): the press is now substep 9a's `ask`, the step `text` its goal. */
-      if (/press AUTO under HEATER/i.test(st.text + ' ' + (st.accs || []).map(function (e) { return e.ask || ''; }).join(' '))) spIdx = k;
+      if (/press AUTO under HEATER/i.test(st.text + ' ' + (st.accs || []).map(function (e) { return require('./ckl_short_view.js').ask(st, e); }).join(' '))) spIdx = k;
     });
     var s = null, issued = {}, issuedAt = {}, holdTick = null, stepAtHold = null, ticksToAcc = null;
     var pAtHold = 0, pAtAcc = 0, chatter = 0, refused = 0, accepted = 0;
@@ -1177,7 +1177,7 @@ if (!only && RUN_LIVE) {
       if (firstRod < 0 && ((st.cmd && st.cmd.action === 'rod_nudge') ||
           (st.replay_then && st.replay_then.cmd && st.replay_then.cmd.action === 'rod_nudge') ||
           /* ...and on the ΔREF card's words since 2026-12-14-develop-l (the replay reads them, procedures_harness cardTrim) */
-          (st.accs || []).some(function (e) { return e && /tap WITHDRAW/.test(e.ask || ''); }))) firstRod = k;
+          (st.accs || []).some(function (e) { return e && /tap WITHDRAW/.test(require('./ckl_short_view.js').ask(st, e)); }))) firstRod = k;
     });
     ck('the ascension leg carries a step that re-latches the turbine, ahead of its first rod pull (#664)',
        idx >= 0 && firstRod >= 0 && idx < firstRod,
@@ -1712,7 +1712,7 @@ if (!only && RUN_LIVE) {
        !(r && r.type === 'error'), r && r.message);
     // step 1 (boron) is unrelated to the defect and gates on a real command — issue it, same
     // as any operator would, so the driver actually reaches the vulnerable steps 2-5.
-    svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 });
+    svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 });   // the card's number: another one no longer ticks the row (`exact`, 2026-12-24)
     var s = null, maxStepSeen = 0;
     for (var k = 0; k < 400; k++) {
       s = svc.tick();
@@ -2385,11 +2385,14 @@ if (!only && RUN_LIVE) {
     if (!probe) {
       POOL.forEach(function (lpp) { (lpp.steps || []).forEach(function (st) {
         var vis = (st.accs || []).filter(function (e) { return !e.hidden; });
-        if (!planted && vis.length >= 2 && vis.every(function (e) {
+        if (!planted && !st.do && !st.aim && vis.length >= 2 && vis.every(function (e) {
               return e.ask == null && e.note == null && e.wait_speed == null && e.speed_text == null && e.label; }))
           planted = vis[0];
       }); });
-      if (planted) { planted.ask = 'Press the button.'; probe = planted; }
+      /* The short form (`do`, 2026-12-24) carries no asks at all: when no old-form step fits, the probe stands on a step of its own. */
+      if (!planted) { planted = { p: 'tavg_c', op: '>', v: 1, label: 'a first row' };
+        POOL.push({ id: 'zz_legacy_probe', steps: [{ text: 'Do both.', accs: [planted, { p: 'tavg_c', op: '>', v: 2, label: 'a second row' }] }] }); }
+      planted.ask = 'Press the button.'; probe = planted;
     }
     if (probe) {
       /* THE INJECTION DRIVES THE SHIPPED SWEEP (#741 quality pass). An earlier version defined a
@@ -2409,7 +2412,7 @@ if (!only && RUN_LIVE) {
         /* a LEGACY single-row step with no ask of its own — the owner's format legitimately puts
          * asks on one-row steps now, and an injection that deleted one of HIS would be the
          * cleanup defect this check's successor exists to catch (it did, 2026-09-23) */
-        if (!single && st.accs && st.accs.filter(function (e) { return !e.hidden; }).length === 1 &&
+        if (!single && !st.do && st.accs && st.accs.filter(function (e) { return !e.hidden; }).length === 1 &&
             st.accs[0].ask == null && st.accs[0].note == null && st.accs[0].wait_speed == null &&
             st.accs[0].speed_text == null) single = st.accs[0];
       }); });
@@ -2436,6 +2439,10 @@ if (!only && RUN_LIVE) {
         if (!fmtSt && st.accs && st.accs.filter(function (e) { return !e.hidden; }).length === 1 &&
             st.accs[0].ask != null && st.accs[0].note != null) fmtSt = st;
       }); });
+      if (!fmtSt) {   /* the same for the owner's format */
+        fmtSt = { text: 'Open the valve.', aim: 'Why.', accs: [{ p: 'tavg_c', op: '>', v: 1, label: 'valve open', ask: 'Press OPEN on the card.', note: 'A note.' }] };
+        POOL.push({ id: 'zz_format_probe', steps: [fmtSt] });
+      }
       var r5 = { long: -1, single: -1 }, r6 = { single: -1 }, r7 = { long: -1 };
       if (fmtSt) {
         var fAsk = fmtSt.accs[0].ask;
@@ -2452,6 +2459,7 @@ if (!only && RUN_LIVE) {
          !!probe.label && probe.ask === savedAsk && !clean.noLabel && !clean.echo && !clean.long && !clean.single,
          'label restored, ask restored, sweep ' + JSON.stringify(clean));
       if (planted) delete planted.ask;
+      for (var zi = POOL.length - 1; zi >= 0; zi--) if (/^zz_/.test(POOL[zi].id)) POOL.splice(zi, 1);
     } else {
       ck('...RED BY INJECTION: an ask exists to mutate', false, 'no accs[].ask authored anywhere');
     }
@@ -3020,7 +3028,7 @@ if (!only && RUN_LIVE) {
         /* the INSTRUCTION is the head's `ask` since the owner's per-substep format (2026-09-23) —
          * the step `text` became the goal line and names no count — so the shorthand is looked
          * for where the player is told to act: `ask` when authored, else `text` (the old form). */
-        [['instruction', en.ask != null ? en.ask : st.text], ['target', st.target]].forEach(function (f) {
+        [['instruction', require('./ckl_short_view.js').ask(st, en) || st.text], ['target', st.target]].forEach(function (f) {
           if (String(f[1] || '').indexOf(name) === -1) strBad.push('step ' + (idx + 1) + ' ' + f[0] + ' does not print ' + name);
         });
         if (String(en.label || '').indexOf(name) === -1) strBad.push('step ' + (idx + 1) + ' label does not print ' + name);
@@ -3043,7 +3051,7 @@ if (!only && RUN_LIVE) {
         (pr.steps || []).forEach(function (st, i) {
           (st.accs || []).forEach(function (e, j) {
             if (e.p !== 'mwe_output') return;
-            var m = /(\d+) MW or more/.exec(String(e.ask || '') + ' ' + String(e.label || ''));
+            var m = /(\d+) MW or more/.exec(require('./ckl_short_view.js').ask(st, e) + ' ' + String(e.label || ''));
             if (!m) return;
             var N = +m[1], id = pr.id + ' ' + (i + 1) + String.fromCharCode(97 + j);
             seen.push(id + ' >= ' + e.v);
@@ -6027,7 +6035,7 @@ if (!only && RUN_B) {
       svc.handleCommand({ action: 'scram' });
       var s = tickN(svc, 60);
       var c = s.instructor.checklist;
-      var want = !SCRIPTS[p.id];
+      var want = !SCRIPTS[p.id] && !p.trip_ok;   // `trip_ok`: Cooldown, and Heatup before its rods are out, go on after a trip (2026-12-24)
       var saidIt = isTripMsg(s);
       if (!!c.trip_notice !== want) bad.push(p.id + ': banner ' + !!c.trip_notice + ', wanted ' + want);
       if (saidIt !== want) bad.push(p.id + ': comment ' + saidIt + ', wanted ' + want);
@@ -6036,8 +6044,8 @@ if (!only && RUN_B) {
     ck('2ai.3 a trip lights the banner AND the comment on all 5 covered legs, and on NEITHER exempt leg (#709)',
        bad.length === 0,
        bad.length ? bad.join('; ')
-                  : 'covered: ' + POOL.filter(function (p) { return !SCRIPTS[p.id]; }).map(function (p) { return p.id; }).join(', ') +
-                    '  |  exempt and silent: ' + POOL.filter(function (p) { return SCRIPTS[p.id]; }).map(function (p) { return p.id; }).join(', '));
+                  : 'covered: ' + POOL.filter(function (p) { return !SCRIPTS[p.id] && !p.trip_ok; }).map(function (p) { return p.id; }).join(', ') +
+                    '  |  exempt and silent: ' + POOL.filter(function (p) { return SCRIPTS[p.id] || p.trip_ok; }).map(function (p) { return p.id; }).join(', '));
   })();
 
   /* 2ai.4 — IT INFORMS; IT DOES NOT RESCUE. The player is being TOLD, not carried: the step
@@ -6088,6 +6096,7 @@ if (!only && RUN_B) {
   (function () {
     var svc = mkSvcT('cold_shutdown');
     svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' });
+    svc.instructor.checklist.proc = Object.assign({}, svc.instructor.checklist.proc, { trip_ok: 0 });   // the notice itself is under test; step 1 of the shipped heatup goes on after a trip
     var s0 = tickN(svc, 40);
     var healthy = !s0.instructor.checklist.trip_notice && !isTripMsg(s0);
     svc.handleCommand({ action: 'scram' });
@@ -6113,6 +6122,7 @@ if (!only && RUN_B) {
   (function () {
     var svc = mkSvcT('cold_shutdown');
     svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' });
+    svc.instructor.checklist.proc = Object.assign({}, svc.instructor.checklist.proc, { trip_ok: 0 });   // the notice itself is under test; step 1 of the shipped heatup goes on after a trip
     tickN(svc, 40);
     svc.handleCommand({ action: 'scram' });
     var s1 = tickN(svc, 60);

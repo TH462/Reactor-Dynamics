@@ -1,0 +1,19 @@
+/* What the pressure control walkthrough adds to run_ckl_short.js; keys are step numbers. Fields: Blueprint/SHORT_STEP_GUIDE.md. */
+module.exports = function (h) { var psi = function (v) { return v * 145.0377; }; return {
+  name: { pressure_mpa: ['PRIMARY PRESSURE', function (v) { return Math.floor(psi(v)); }], pressure_setpoint: ['SET PZR PRESSURE', function (v) { return Math.round(psi(v)); }],
+    subcooling_c: ['SUBCOOLING MARGIN', function (v) { return Math.floor(v * 9 / 5); }] },
+  known: {
+  1: [['Turn AUTO off first, so every change after this is one you made.', 'why the step comes first; OFF is what turns AUTO off', ['Press OFF under HEATER', 'Press OFF under SPRAY']]],
+  2: [['Press OFF at once.', 'for a player already past 2200 psi; the action holds below it too, and the leg finishes (route spray_late_120)', '2200 psi or lower, press OFF under SPRAY']],
+  3: [['You press the same button under HEATER, and pressure moves the other way.', 'what the step shows', 'Press MANUAL under HEATER']],
+  5: [['On this plant, pressure settles 20 to 25 psi above it, near 2205 psi.', 'what the player sees after the step', 'PRIMARY PRESSURE to read 2215 psi or lower'],
+    ['The tank slowly loses heat to the room, so the pressure then drifts down to 2180 psi over about half an hour, as the heaters come on to hold it there.', 'what happens later', '']],
+  6: [['Leave the plant the way you found it.', 'why the step is there', 'Put the setpoint back']]
+  },
+  breaks: [
+    { name: 'a wait three phone lines long', check: 'twoLines', step: 5, run: function (x) { x.s.do[1].t = 'Wait for the SPRAY column to open by itself and PRIMARY PRESSURE to read 2215 psi or lower.'; } },
+    { name: 'another number to type', check: 'numbers', step: 5, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('2180', '2200'); } },
+    { name: 'a tick at another pressure', check: 'numbers', step: 2, run: function (x) { x.s.accs[1].tick = x.s.accs[1].tick.replace('2205', '2200'); } },
+    { name: 'a moved margin row', check: 'numbers', step: 2, run: function (x) { x.s.accs[3].v += 1; } },
+    { name: 'OFF only at exactly 2200 psi', check: 'hidden', step: 2, run: function (x) { x.s.do[1].t = x.s.do[1].t.replace(' or lower', ''); x.s.do[1].line = ''; } }]
+}; };

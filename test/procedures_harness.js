@@ -391,11 +391,11 @@
       }
       /* THE ΔREF CARD, READ AS THE PLAYER READS IT (2026-12-14-develop-l, owner realism row 5: "the walkthrough gives you a
        * target number to hold, and you move the rods to hold it"). REPLAY-ONLY, no field: while the live row of an ordered step
-       * prints the ΔREF rule ("below −A tap WITHDRAW, above +A tap INSERT: one tap per degree off, up to N in one go, then wait a plant-minute", or
+       * prints the ΔREF rule ("below −A tap WITHDRAW, above +A tap INSERT: once per degree from 0, at most N, then wait a plant-minute", or
        * "tap WITHDRAW until ΔREF reads +W °F"), the replay taps the rods by that rule on the ROD CONTROL tile's own reading
        * (`instruments.tavg_tref_dev`, degF to one decimal, `bdTrefDev`) -- the routes harness's typical player, so the replay
        * is a player the card describes and not a fixed recipe the card no longer prints. Also read off the card: "At CONTROL
-       * ROD POSITION N or more, lower the boron target B ppm instead" (waiting the "up to M plant-minutes" its note gives
+       * ROD POSITION N or more, lower the boron target B ppm instead" (now "The rods are at N, near the top. Lower the BORON number by B ppm, once"; waiting the "up to M plant-minutes" its note gives
        * before another dose) and "above N, tap INSERT until it does". */
       var trim = { lastT: -1e9, lowT: null };
       function cardTrim(s) {
@@ -404,25 +404,27 @@
         /* every row met: the player keeps holding the step's last band until Continue, rather than leaving the rods for the rest of
          * the replay's dwell (reviewer L2, develop-l: step 4 drifted to ΔREF +6.2 degF after its rows were met) */
         if (j < 0) for (var q2 = st.accs.length - 1; q2 >= 0; q2--) { var e2 = st.accs[q2];
-          if (e2 && e2.p === 'tavg_tref_dev_c' && e2.op === '~' && /tap (?:WITHDRAW|INSERT)/.test(e2.ask || '')) { j = q2; break; } }
+          if (e2 && e2.p === 'tavg_tref_dev_c' && e2.op === '~' && /[Tt]ap (?:WITHDRAW|INSERT)/.test(require('./ckl_short_view.js').ask(st, e2))) { j = q2; break; } }
         if (j < 0) return;
-        var en = st.accs[j], ask = (en && en.ask) || '', now = s.metadata ? s.metadata.sim_time : 0;
+        var en = st.accs[j], ask = require('./ckl_short_view.js').ask(st, en), now = s.metadata ? s.metadata.sim_time : 0;
         var gid = groupId(svc, 'control'), g = ((s.control_state || {}).rod_groups || []).filter(function (x) { return x.id === gid; })[0];
         if (!g || g.moving) return;
         function tap(n) { issue({ action: 'rod_nudge', group_id: gid, steps: n, speed: 'normal' }); trim.lastT = now; }
-        if (en.p === 'control_bank_steps' && /above \d+, tap INSERT until it does/.test(ask)) { if (g.steps >= en.v) tap(-1); return; }
-        if (!/ΔREF/.test(ask) || !/tap (?:WITHDRAW|INSERT)/.test(ask) || /Leave the rods/.test(ask)) return;   /* case-sensitive ON PURPOSE (#962): raise 4d's "Leave the rods alone" is a hands-off row; 4a's lowercase "leave the rods while BORON CHEM falls" still carries an INSERT rule the player works */
+        if (en.p === 'control_bank_steps' && /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/.test(ask)) { if (g.steps >= en.v) tap(-1); return; }
+        if (!/ΔREF/.test(ask) || !/[Tt]ap (?:WITHDRAW|INSERT)/.test(ask) || /Leave the rods/.test(ask)) return;   /* case-sensitive ON PURPOSE (#962): raise 4d's "Leave the rods alone" is a hands-off row; 4a's lowercase "leave the rods while BORON CHEM falls" still carries an INSERT rule the player works */
         if (now - trim.lastT < 60) return;
         var x = (s.instruments || {}).tavg_tref_dev; x = x && typeof x === 'object' ? x.value : x;
         if (typeof x !== 'number' || !isFinite(x)) return;
         var D = Math.round(x * 18) / 10;
         var up = /until ΔREF reads \+(\d+(?:\.\d+)?) °F/.exec(ask), bl = /below [−-](\d+(?:\.\d+)?)/.exec(ask), ab = /above \+(\d+(?:\.\d+)?)/.exec(ask), lo, hi;
         if (up) { lo = +up[1]; hi = 1e9; } else { if (!bl && !ab) return; lo = bl ? -bl[1] : -1e9; hi = ab ? +ab[1] : 1e9; }
-        var cap = /up to (\d+) in one go/.exec(ask), n = Math.min(cap ? +cap[1] : 99, Math.max(1, Math.round(Math.abs(D - (up ? lo : 0)))));   /* #963: the card caps a set */
-        var once = /Above (\d+(?:\.\d+)?) % REACTOR POWER, limit WITHDRAW to one tap/.exec(ask), pr = (s.instruments || {}).power_range; pr = pr && typeof pr === 'object' ? pr.value : pr;
+        var cap = /(?:up to (\d+) in one go|at most (\d+))/.exec(ask), n = Math.min(cap ? +(cap[1] || cap[2]) : 99, Math.max(1, Math.round(Math.abs(D - (up ? lo : 0)))));   /* #963: the card caps a set */
+        var once = /REACTOR POWER above (\d+(?:\.\d+)?) %, tap WITHDRAW once only/.exec(ask), pr = (s.instruments || {}).power_range; pr = pr && typeof pr === 'object' ? pr.value : pr;
         if (once && D < lo && typeof pr === 'number' && Math.round(pr * 10) / 10 > +once[1]) n = 1;   /* #963 round 2: raise 9c, one tap a set above 101 % (the 103 % rod stop) */
         if (D < lo) {
-          var lm = /At CONTROL ROD POSITION (\d+) or more, lower the boron target (\d+) ppm instead/.exec(ask),
+          /* a short step's dose is a `fix` action, drawn once the rods read 619: not in `ask` */
+          var fx = (st.do || []).filter(function (d) { return d.fix && d.rows.indexOf(j) >= 0; }).map(function (d) { return d.t; }).join(' ');
+          var lm = /The rods are at (\d+), near the top\. Lower the BORON number by (\d+) ppm, once/.exec(ask + ' ' + fx),
               lw = /up to (\d+) plant-minutes/.exec((en && en.note) || '');
           if (lm) {
             if (trim.lowT !== null && now - trim.lowT < 60 * (lw ? +lw[1] : 40)) return;

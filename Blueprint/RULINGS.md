@@ -537,3 +537,13 @@ and a quote.
   *(OWNER RULING, 2026-12-23: "Go with your suggestion.")* Replaces the 2026-08-28 ruling "Leave the spray working during a
   blackout to cover the lack of an aux spray. Declare the deviation." and #594's "Keep it, close the issue" (2026-09-21).
   "Only have one set of spray controls" (2026-08-28) stands.
+- **Every release candidate runs the gauntlet.** *(OWNER RULING, 2026-12-24: "We should probably have fable put each RC through a gauntlet")*.
+  What the gauntlet is (`.claude/agents/gauntlet.md`) and that a HIGH blocks the push are ours, not the owner's words. A push that changes
+  only tests or tooling has nothing to play and skips it.
+- **Opus 5.6 writes, Fable reviews the writing.** *(OWNER RULING, 2026-12-24: "I think opus 5.6 is probably our strongest writer.", then "We could
+  have fable review.")*
+- **Walkthrough steps take the short form, on the desktop and on the phone: a goal line, numbered actions, the alarm line, a tick
+  list, and the rest behind More.**
+  *(OWNER RULING, 2026-12-24: "I like the shorter version of the walkthrough steps you showed me. We should do as you suggest for
+  both desktop and phone versions if you haven't already.")* Replaces the 2026-10-02 ruling on #819, "B" (keep the Background block
+  always open), for a step in the short form. That ruling stands for a step not yet converted. How to: `Blueprint/SHORT_STEP_GUIDE.md`.

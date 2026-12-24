@@ -51,7 +51,7 @@ html, body { height: 100%; margin: 0; }
 /* THE PANEL'S OWN COLORS (owner, 2026-12-22). Everything outside the plant diagram: one key style, green for
    what is selected, white and gray for the rest, amber and red for trouble only. No light blue. Scoped, because
    the board's sheets read --muted and --normal too and the diagram keeps its colors. */
-.right-col, .bottom-row, .coach-toast {
+.right-col, .bottom-row, .coach-toast, .ckl-phone {
   --muted: #8a94a0;      /* 5.9:1 on the panel; :root's #69757F is 3.9:1 */
   --normal: #c8d0d8; --accent: #c8d0d8;   /* neutral: links, focus rings, attention outlines */
   --key-bg: #1a2129; --key-bd: #343e4a; --key-hi: #4a5663;
@@ -3798,3 +3798,49 @@ select.num-input { width: auto; }
 .ckl-complete .m-note { white-space: pre-line; }   /* a multi-line outcome recap (TMI-2, #670 redesign); single-line notes are unchanged */
 .ckl-complete .m-note-list { text-align: left; }   /* a numbered recap is a list: centred, every line starts somewhere else (quality pass 2026-10-14) */
 
+
+/* THE SHORT FORM OF A WALKTHROUGH STEP (owner, 2026-12-24): goal, numbered actions, ticks, More. */
+.ckl-short .ckl-ico, .ckl-line { display: none; }
+.ckl-do { margin: 6px 0 4px; padding: 0; list-style: none; counter-reset: d; }
+.ckl-do li { counter-increment: d; position: relative; padding: 5px 6px 5px 28px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
+.ckl-do li::before { content: counter(d) "."; position: absolute; left: 7px; font-weight: 700; }
+.ckl-do .ckl-do-now { border-left-color: #6aa9e0; background: rgba(106, 169, 224, .13); font-weight: 600; }
+.ckl-do .ckl-do-done { color: var(--text-2); }
+.ckl-do .ckl-do-done::before { content: "✓"; }
+.ckl-do .ckl-do-fix { counter-increment: none; }   /* a thing to put right has no number of its own: the numbers beside it must not change when it comes and goes */
+.ckl-do .ckl-do-fix::before { content: "!"; left: 11px; }
+/* the rules of the step, apart from the numbers. The one that applies now is lit by colour alone: the same weight and size, so no line breaks elsewhere */
+.ckl-rules { margin: 2px 0 6px; padding: 5px 0 3px; border-top: 1px solid var(--rule); }
+.ckl-rules-h { padding: 0 6px 2px 7px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--text-2); }
+.ckl-rules ul { margin: 0; padding: 0; list-style: none; }
+.ckl-rule { padding: 3px 6px 3px 28px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
+.ckl-rules .ckl-rule-now { border-left-color: #6aa9e0; background: rgba(106, 169, 224, .22); }
+.ckl-rules .ckl-rule-past { color: var(--text-2); }
+.ckl-alarm { font-size: 13px; line-height: 1.35; color: var(--text-2); margin: 4px 0 6px; }
+.ckl-chk-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; align-items: baseline; margin: 2px 0 1px; font-size: 12px; line-height: 1.4; color: var(--text-2); }
+.ckl-last-kept.ckl-short { opacity: 1; }   /* read again after the finish: the ticks say it is done, and dimming made the grey text too faint */
+.ckl-chk-h > b { font-weight: 600; }
+/* every wording the step can show lies in one cell: the row is as tall as the longest, and only the one that applies is seen */
+.ckl-count { display: grid; } .ckl-count > * { grid-area: 1 / 1; font-style: normal; } .ckl-count > i { visibility: hidden; } .ckl-count > i::before { content: attr(data-w); }   /* the count of a wait, in the room of the words it stands for */
+.ckl-warps { display: grid; } .ckl-warps > * { grid-area: 1 / 1; font-style: normal; text-align: right; } .ckl-warps > i { visibility: hidden; } .ckl-warps > i::before { content: attr(data-w); }
+.ckl-short .ckl-tick { font-size: 12.5px; font-weight: 400; border-bottom: 0; padding: 1px 0 1px 18px; text-indent: -18px; }
+.ckl-short .ckl-tick .ckl-crit-when { text-indent: 0; }
+.ckl-more-say { font-size: 13px; line-height: 1.35; color: var(--text); margin: 2px 0; }
+.ckl-more-box .ckl-why-body p { margin: 0 0 7px; }
+/* a small screen: `ckl-phone` on the element round the step shows one line; `ckl-phone-open` (its press) shows the step */
+.ckl-phone .ckl-line { display: grid; grid-template-columns: 1fr 10px; align-items: center; gap: 1px 8px; width: 100%; min-height: 48px; padding: 5px 8px; text-align: left;
+  font: 14px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Liberation Sans", Arial, sans-serif; letter-spacing: 0; color: var(--text); background: rgba(106, 169, 224, .13); border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; }
+.ckl-line > b { grid-column: 1; font-size: 11px; font-weight: 600; color: var(--text-2); }
+.ckl-line span { grid-column: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ckl-phone:not(.ckl-phone-open) .ckl-line-goal, .ckl-phone-open .ckl-line-act, .ckl-phone-open .ckl-short .ckl-txt { display: none; }
+.ckl-line > i { grid-area: 1 / 2 / span 2; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; }
+.ckl-phone-open .ckl-line-goal { font-weight: 700; }
+.ckl-phone-open .ckl-line > i { border-top: 0; border-bottom: 7px solid currentColor; }
+.ckl-phone:not(.ckl-phone-open) .ckl-short .ckl-body > :not(.ckl-line):not(.ckl-ack-row) { display: none; }
+.ckl-phone:not(.ckl-phone-open) .ckl-short:not(.ckl-ready) .ckl-ack-row { display: none; }
+.ckl-phone:not(.ckl-phone-open) .ckl-back, .ckl-phone:not(.ckl-phone-open) .ckl-head { display: none; }
+/* closed, the line has the whole width; open, the line says the step number, so the head does not, and the title keeps to one line */
+.ckl-phone:not(.ckl-phone-open) .ckl-short { border: 0; padding: 0; background: none; }
+.ckl-phone:not(.ckl-phone-open) .ckl-short .ckl-ack-note:not(.ins-hold), .ckl-phone .ckl-stepno { display: none; }
+.ckl-phone .ckl-head b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ckl-phone-open .ckl-short { padding: 4px 7px 5px; }
