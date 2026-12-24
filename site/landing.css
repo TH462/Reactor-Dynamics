@@ -5,14 +5,15 @@
   display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "intro" "board" "act";
   border-bottom: 1px solid var(--border);
 }
-.intro { grid-area: intro; padding: 28px var(--g) 20px; }
+.intro { grid-area: intro; padding: 28px var(--g) 12px; }
 .act { grid-area: act; padding: 22px var(--g) 32px; }
-.board { grid-area: board; margin: 0; background: var(--bg-deep); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
+.board { grid-area: board; margin: 0; background: #0A0D13; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
 .tag { font: 500 12px var(--mono); color: var(--dim); letter-spacing: 1.5px; text-transform: uppercase; }
 .tag b { color: var(--caution); font-weight: 500; }
 .hero h1 { font-size: clamp(42px, 12vw, 58px); line-height: .98; margin: 16px 0; }
 .hero h1 br { display: none; }
 .sub { color: var(--dim); font-size: 17px; margin: 0; max-width: 420px; }
+.intro .btn { margin-top: 18px; }
 .alt { margin-top: 6px; font: 500 15px/44px var(--sans); }
 .alt a, .legs-go a { display: inline-block; }
 .phone-note { margin: 10px 0 0; padding: 10px 12px 0; border: 1px solid #5A4520; background: #1C160B; color: #E8D3A4; font-size: 14.5px; line-height: 1.45; }
@@ -21,7 +22,13 @@
 .tile { font: 500 10.5px/1.25 var(--mono); letter-spacing: 1px; text-transform: uppercase; padding: 7px 10px; border: 1px solid var(--border); background: var(--bg-panel); color: var(--muted); text-align: center; }
 .tile.lit { color: var(--caution); border-color: #5A4520; background: #1C160B; }
 
-/* the board: whole on a desktop, a close view on a phone (<picture>), where the markers would point at nothing */
+/* the hero picture: the coolant loop on a desktop, the reactor alone on a phone (<picture>). A wide screen draws it whole in the window;
+   the room left at the sides has the picture's own ground colour (#0A0D13). */
+.board img { width: 100%; }
+@media (min-width: 700px) { .board img { max-height: max(480px, calc(100vh - 100px)); object-fit: contain; } }
+
+/* the whole board, further down. A phone draws it too small for the markers. */
+.whole { margin: 0 0 28px; border: 1px solid var(--border); background: var(--bg-deep); }
 .shot { position: relative; }
 .shot img { width: 100%; }
 .mk { display: none; position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 1px solid var(--caution); border-radius: 50%; background: var(--bg); color: var(--caution); font: 500 12px/20px var(--mono); text-align: center; }
@@ -33,22 +40,18 @@
   .cap-whole { display: inline; }
   .cap-close { display: none; }
   .phone-note { display: none; }
-  .shot { margin: var(--g) var(--g) 0; }
   .mk { display: block; }
-  .legend { display: flex; margin: 14px var(--g) 0; }
+  .legend { display: flex; margin: 12px 12px 0; }
 }
 @media (min-width: 1200px) {
   .hero { grid-template-columns: 400px minmax(0, 1fr); grid-template-areas: "intro board" "act board"; grid-template-rows: auto 1fr; }
   .intro { padding: 40px 32px 0 48px; }
   .hero h1 { font-size: 54px; margin: 14px 0; }
   .hero h1 br { display: inline; }
-  .act { padding: 24px 32px 28px 48px; display: flex; flex-direction: column; align-items: flex-start; }
+  .act { padding: 16px 32px 28px 48px; display: flex; flex-direction: column; align-items: flex-start; }
   .ann { margin-top: auto; }
-  .alt { margin-bottom: 16px; }
-  .board { border: 0; border-left: 1px solid var(--border); padding: 40px 0 4px; }
-  .shot { margin: 0 28px; }
-  .legend { margin: 12px 28px 0; }
-  .figno { padding: 6px 28px 10px; }
+  .board { border: 0; border-left: 1px solid var(--border); display: flex; flex-direction: column; justify-content: flex-start; }
+  .figno { padding: 10px 28px 12px; }
 }
 
 /* sections share one grid: heading at the left, content at the right */
@@ -80,7 +83,7 @@
 .ev b { display: none; color: var(--caution); font-weight: 500; }
 .evlist { display: none; margin: 0; padding: 0 16px 10px 34px; font: 500 11px/1.8 var(--mono); color: var(--dim); text-transform: uppercase; letter-spacing: .5px; }
 .sec .figcap { margin: 0; font-size: 11px; color: var(--muted); }
-@media (max-width: 859px) { .ev i { display: none; } .ev b { display: inline; } .evlist { display: block; } }
+@media (max-width: 1339px) { .ev i { display: none; } .ev b { display: inline; } .evlist { display: block; } }
 
 /* index rows */
 .rows { border-top: 1px solid var(--border); }
@@ -89,6 +92,7 @@
 .row h3 small { font: 500 11px var(--mono); color: var(--caution); letter-spacing: 1px; margin-left: 8px; text-transform: none; }
 .row p { margin: 0; }
 .row a { font: 500 14px/44px var(--sans); justify-self: start; }
+.row span a { display: inline-block; }   /* two links in one cell */
 @media (min-width: 1000px) {
   .row { grid-template-columns: 250px minmax(0, 1fr) 150px; align-items: baseline; padding: 18px 0; }
   .row a { line-height: 1.55; justify-self: end; text-align: right; }

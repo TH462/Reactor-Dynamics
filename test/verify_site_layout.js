@@ -13,7 +13,7 @@
  *   TESTSITE  the same fit with the test-site banner, pill and preview rows showing
  *   TOC       at 1366 px a contents link shows, or shows after a click where ::details-content is unknown
  *   FLAGS     the released home page never lists a preview row, even when site/flags.js does not load
- *   FIGURE    the board caption is the one for the picture that width gets
+ *   FIGURE    the hero caption is the one for the picture that width gets
  *   FILES     nothing the page asks for is missing (srcset is invisible to the build's link walk)
  * and on the home page: under 1.5 MB with every lazy picture loaded, readable without
  * JavaScript, a visible focus ring, and an "email this link" that carries the address.
@@ -124,8 +124,8 @@ function survey(o) {
       ck('WIDTH', at + ' does not scroll sideways', s.sw <= s.W && !s.past.length, 'page ' + s.sw + ' px wide; ' + s.past.slice(0, 3).join(', '));
       ck('FILES', at + ' loads everything it asks for', !missing.length, missing.join(', '));
       if (f === 'index.html') {
-        var fig = await page.evaluate(function () { return { close: /board_close/.test(document.querySelector('.shot img').currentSrc), cap: document.querySelector('.figno').innerText }; });
-        ck('FIGURE', 'the board caption matches its picture at ' + w, fig.close === (w < 700) && fig.close === /PRESSURIZER AND STEAM GENERATOR/.test(fig.cap), JSON.stringify(fig));
+        var fig = await page.evaluate(function () { return { close: /reactor\.webp/.test(document.querySelector('.board img').currentSrc), cap: document.querySelector('.figno').innerText }; });
+        ck('FIGURE', 'the hero caption matches its picture at ' + w, fig.close === (w < 700) && fig.close === /THE REACTOR AT/.test(fig.cap) && !fig.close === /COOLANT LOOP/.test(fig.cap), JSON.stringify(fig));
       }
       if (w === 390) {
         ck('TAP', f + ' links are 44 px', !s.tap.length, s.tap.slice(0, 5).join(', '));
@@ -162,7 +162,7 @@ function survey(o) {
     });
     var alarmPage = 'manuals/' + require('../tools/manual_tables.js').table('alarms').filter(function (l) { return l.player; })[0]
       .file.replace(/\.md$/, '').toLowerCase().replace(/_/g, '-') + '.html';   // the page with the alarm table, wherever that is
-    for (var xf of ['physics.html', alarmPage]) {
+    for (var xf of ['privacy.html', alarmPage]) {
       await xp.goto(url(xf));
       var first = await xp.isVisible('.toc a'), box = await xp.locator('.toc summary').boundingBox();
       if (!first && box) { await xp.mouse.click(box.x + 20, box.y + box.height / 2); }
@@ -206,9 +206,9 @@ function survey(o) {
   }
   var nj = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } }), np = await nj.newPage();
   await np.goto(url('index.html'));
-  ck('NOJS', 'the menu and the button show without JavaScript', await np.isVisible('.site-nav a[href*="manuals"]') && await np.isVisible('.btn.play') && await np.isVisible('.act .btn'));
+  ck('NOJS', 'the menu and the button show without JavaScript', await np.isVisible('.site-nav a[href*="manuals"]') && await np.isVisible('.btn.play') && await np.isVisible('.intro .btn'));
   ck('NOJS', 'Works in progress stays hidden without JavaScript', !(await np.isVisible('#wip')));
-  await np.goto(url('physics.html')); await np.click('.toc summary');
+  await np.goto(url('privacy.html')); await np.click('.toc summary');
   ck('NOJS', 'the section list opens without JavaScript', await np.isVisible('.toc a'));
   await browser.close();
   server.close();

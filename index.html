@@ -20,7 +20,7 @@
     <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
     <meta property="og:image:width" content="1915">
     <meta property="og:image:height" content="1045">
-    <meta property="og:image:alt" content="The Reactor Dynamics PWR control-room board">
+    <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Reactor Dynamics: nuclear power plant simulator in your browser">
@@ -35,7 +35,7 @@
       "url": "https://reactordynamics.com/",
       "description": "Free browser-based nuclear power plant simulator. Operate a pressurized water reactor from cold shutdown to full power, with procedures, operator manuals and failure scenarios.",
       "applicationCategory": "EducationalApplication",
-      "operatingSystem": "Any (desktop web browser)",
+      "operatingSystem": "Any (web browser)",
       "isAccessibleForFree": true,
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "image": "https://reactordynamics.com/site/hero.png",
@@ -95,26 +95,23 @@
          `.hero .sub`. -->
     <p class="sub" data-flag="walkthroughs"
        data-flag-off="Real reactor physics, a whole plant you take from cold shutdown to full power and back right in your browser.">Real reactor physics, with guided walkthroughs that take you from cold shutdown to full power and back right in your browser.</p>
+    <a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Enter the control room</a>
+    <div class="alt" data-flag="walkthroughs"><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start with a walkthrough &rarr;</a></div>
   </div>
 
-  <!-- The pictures are made by tools/capture_site_shots.js, which refuses to write one whose
-       readings do not match the captions here. Marker positions are % of the whole board and
-       must cover no reading. -->
+  <!-- THE HERO IS THE REACTOR (owner, 2026-12-24). Wider screens get the reactor and its loop as the
+       phone layout draws them. A phone gets the same reactor, larger, with the cards and readings
+       beside it left out. tools/capture_site_shots.js makes both and refuses to write one whose
+       readings do not match the captions here. -->
   <figure class="board">
-    <div class="shot">
-      <picture>
-        <source media="(max-width: 699px)" srcset="site/shots/board_close.webp" width="1000" height="800">
-        <img src="site/shots/board_1400.webp" srcset="site/shots/board_860.webp 860w, site/shots/board_1400.webp 1400w, site/shots/board_2120.webp 2120w" sizes="(min-width: 1200px) calc(100vw - 456px), calc(100vw - 64px)" width="1400" height="780" fetchpriority="high" alt="The Reactor Dynamics control-room board at 70 % power, with the pressurizer, the steam generator and their readings.">
-      </picture>
-      <span class="mk" style="left:23%;top:77%">1</span><span class="mk" style="left:39.4%;top:48%">2</span><span class="mk" style="left:54.1%;top:54%">3</span><span class="mk" style="left:76.5%;top:25%">4</span>
-    </div>
-    <ol class="legend"><li><b>1</b>Core and rods</li><li><b>2</b>Pressurizer</li><li><b>3</b>Steam generator</li><li><b>4</b>Turbine</li></ol>
-    <figcaption class="figno"><span class="cap-whole">FIG. 1. THE SLS-100 BOARD AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</span><span class="cap-close">FIG. 1. PRESSURIZER AND STEAM GENERATOR ON THE SLS-100 BOARD, AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</span></figcaption>
+    <picture>
+      <source media="(max-width: 699px)" srcset="site/shots/reactor.webp" width="1180" height="1278">
+      <img src="site/shots/loop_1400.webp" srcset="site/shots/loop_860.webp 860w, site/shots/loop_1400.webp 1400w, site/shots/loop_2120.webp 2120w" sizes="(min-width: 1200px) calc(100vw - 456px), 100vw" width="1400" height="1119" fetchpriority="high" alt="The reactor at 100 % power: a glowing core under four control rods, with an orange pipe carrying hot water past the pressurizer to the steam generator and a green pipe bringing it back.">
+    </picture>
+    <figcaption class="figno"><span class="cap-whole">FIG. 1. THE REACTOR AND ITS COOLANT LOOP AT 100 % POWER</span><span class="cap-close">FIG. 1. THE REACTOR AT 100 % POWER</span></figcaption>
   </figure>
 
   <div class="act">
-    <a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Enter the control room</a>
-    <div class="alt" data-flag="walkthroughs"><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start with a walkthrough &rarr;</a></div>
     <!-- DEV-ONLY-START - build_site.js deletes this block from every published page.
          The PWR2 physics-rebuild preview (#479): test_pwr2.html is in NOT_PUBLISHED, so a
          published link to it would be dead. The CSS gate (html[data-channel="dev"]) still
@@ -123,9 +120,9 @@
     (true values, no instruments)</a>
     <!-- DEV-ONLY-END -->
     <!-- Phone widths only (landing.css). The link opens the reader's own mail program with the address filled in. -->
-    <p class="phone-note">The simulator is best on a desktop or laptop. It opens on a phone, but the controls are small. <a href="mailto:?subject=Reactor%20Dynamics&amp;body=https%3A%2F%2Freactordynamics.com%2F">Email this link to yourself</a></p>
+    <p class="phone-note">On a phone, hold it upright. A desktop or laptop shows the whole board at once. <a href="mailto:?subject=Reactor%20Dynamics&amp;body=https%3A%2F%2Freactordynamics.com%2F">Email this link to yourself</a></p>
     <div class="ann">
-      <div class="tile lit">Alpha<br>build</div><div class="tile lit">Best on<br>desktop</div><div class="tile">No<br>install</div>
+      <div class="tile lit">Alpha<br>build</div><div class="tile">Phone or<br>desktop</div><div class="tile">No<br>install</div>
       <div class="tile">Free<br>&amp; open</div><div class="tile">Works<br>offline</div><div class="tile" data-flag="walkthroughs">Guided<br>walkthroughs</div>
     </div>
   </div>
@@ -156,9 +153,10 @@
 
 <section class="sec">
   <div><h2>Raise turbine load 25 MWe and reactor power climbs 25 points before you touch a rod.</h2>
-  <p>Recorded in the simulator from 50 % power: load 50&rarr;75 MWe, rods out 20 steps, load 75&rarr;40 MWe, rods in 20 steps. Average coolant temperature (Tavg) falls 24 &deg;F on the way up; pressure spikes to 2302 psi on the way down. Recorded before load changes became gradual.</p></div>
-  <div class="chart"><picture><source media="(max-width:699px)" srcset="site/strip_load_rods_m.png" width="1200" height="1366"><img loading="lazy" src="site/strip_load_rods.png" width="1820" height="886" alt="Strip chart: reactor power, average coolant temperature, pressure and electrical output through two load changes and two rod moves."></picture>
-    <div class="ev" aria-hidden="true"><span style="left:4.2%"><b>1</b><i>Load 50&rarr;75 MWe</i></span><span style="left:22.8%"><b>2</b><i>Rods out 20 steps</i></span><span style="left:42.9%"><b>3</b><i>Load 75&rarr;40 MWe</i></span><span style="left:64.3%"><b>4</b><i>Rods in 20 steps</i></span></div>
+  <p>Recorded in the simulator from 50 % power: load 50&rarr;75 MWe, rods out 20 steps, load 75&rarr;40 MWe, rods in 20 steps. Average coolant temperature (Tavg) falls 20&nbsp;&deg;F (11&nbsp;&deg;C) on the way up. Pressure reaches 2268&nbsp;psi (15.64&nbsp;MPa) on the way down.</p></div>
+  <!-- The event positions are the ones tools/capture_site_shots.js --only=strip prints. -->
+  <div class="chart"><picture><source media="(max-width:699px)" srcset="site/shots/strip_m.webp" width="760" height="846"><img loading="lazy" src="site/shots/strip.webp" width="1920" height="906" alt="Strip chart: reactor power, average coolant temperature, pressure and electrical output through two load changes and two rod moves."></picture>
+    <div class="ev" aria-hidden="true"><span style="left:3.8%"><b>1</b><i>Load 50&rarr;75 MWe</i></span><span style="left:26.2%"><b>2</b><i>Rods out 20 steps</i></span><span style="left:40.2%"><b>3</b><i>Load 75&rarr;40 MWe</i></span><span style="left:71%"><b>4</b><i>Rods in 20 steps</i></span></div>
     <ol class="evlist"><li>Load 50&rarr;75 MWe</li><li>Rods out 20 steps</li><li>Load 75&rarr;40 MWe</li><li>Rods in 20 steps</li></ol>
     <p class="figcap">FIG. 3. STRIP CHART, 30 MIN FROM 50 % POWER</p>
   </div>
@@ -166,10 +164,21 @@
 
 <section class="sec">
   <div><h2>In the simulator</h2></div>
+  <div>
+  <!-- Marker positions are % of the whole board and must cover no reading. -->
+  <figure class="whole">
+    <div class="shot">
+      <img loading="lazy" src="site/shots/board_1400.webp" srcset="site/shots/board_860.webp 860w, site/shots/board_1400.webp 1400w, site/shots/board_2120.webp 2120w" sizes="(min-width: 1000px) calc(100vw - 436px), calc(100vw - 32px)" width="1400" height="780" alt="The whole control-room board at 70 % power: reactor, pressurizer, steam generator, turbine, condenser and their controls.">
+      <span class="mk" style="left:23%;top:77%">1</span><span class="mk" style="left:39.4%;top:48%">2</span><span class="mk" style="left:54.1%;top:54%">3</span><span class="mk" style="left:76.5%;top:25%">4</span>
+    </div>
+    <ol class="legend"><li><b>1</b>Core and rods</li><li><b>2</b>Pressurizer</li><li><b>3</b>Steam generator</li><li><b>4</b>Turbine</li></ol>
+    <figcaption class="figcap">FIG. 4. THE WHOLE SLS-100 BOARD AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</figcaption>
+  </figure>
   <div class="rows">
     <div class="row"><h3>Operate the plant</h3><p>Rods, boron, pressurizer, feed, steam, turbine.</p><a href="ui/shell.html?engine=pwr2">Free play</a></div>
     <div class="row"><h3>Three Mile Island <small>new</small></h3><p>Play the 1979 accident minute by minute. A relief valve sticks open while its lamp reads closed. Do what the operators did, or save the core. Four more accidents are in the same menu.</p><a href="ui/shell.html?engine=pwr2&amp;mmode=accidents">Play the scenario</a></div>
-    <div class="row"><h3>Casualties</h3><p>Inject a pipe break, a stuck valve, a pump trip, a tube leak or a loss of feedwater, and work the recovery.</p><a href="manuals/ch6-when-things-go-wrong.html">Casualty procedures</a></div>
+    <div class="row"><h3>Casualties</h3><p>Inject a pipe break, a stuck valve, a pump trip, a tube leak or a loss of feedwater, then follow the procedure for it.</p><a href="manuals/ch6-when-things-go-wrong.html">Casualty procedures</a></div>
+  </div>
   </div>
 </section>
 
@@ -177,7 +186,7 @@
   <div><h2>Read more</h2></div>
   <div class="rows">
     <div class="row"><h3>Operator&rsquo;s manual</h3><p>Eight chapters: a first ten minutes, the board, how the plant works, running it, alarms and failures, Three Mile Island and reference tables.</p><a href="manuals/index.html">Open the manual</a></div>
-    <div class="row"><h3>Physics</h3><p>What the model includes and what it leaves out.</p><a href="physics.html">Physics page</a></div>
+    <div class="row"><h3>Physics</h3><p>Four experiments to try, and how the numbers compare with published ones.</p><a href="physics.html">Physics page</a></div>
     <div class="row"><h3>Roadmap</h3><p>One person builds this, so there are no dates. This is the order of work.</p><a href="roadmap.html">Roadmap</a></div>
     <div class="row" data-flag="lab"><h3>Atomic Sandbox <small>v0.1.0</small></h3><p>An early experiment: watch neutrons in a block of fuel. A very early work in progress: expect rough edges and changes.</p><a href="lab/">Open the lab</a></div>
   </div>
@@ -189,7 +198,7 @@
 <section class="sec" id="wip" hidden>
   <div><h2>Works in progress</h2></div>
   <div class="rows">
-    <div class="row" data-flag="simple_pwr"><h3>Simplified PWR <small>preview</small></h3><p>Being rebuilt as an arcade plant on its own faster engine. Today: the same physics with no automatic trip and no safety injection; feed and pressurizer start in manual. Use rods, boron, load and feed to see how power, temperature and reactivity respond. Starts at power or at low power.</p><a href="ui/shell.html?engine=pwr_simple">Open the Simplified PWR</a> &middot; <a href="ui/shell.html?engine=pwr_simple&amp;init=low_power">at low power</a></div>
+    <div class="row" data-flag="simple_pwr"><h3>Simplified PWR <small>preview</small></h3><p>Being rebuilt as an arcade plant on its own faster engine. Today: the same physics with no automatic trip and no safety injection; feed and pressurizer start in manual. Use rods, boron, load and feed to see how power, temperature and reactivity respond. Starts at power or at low power.</p><span><a href="ui/shell.html?engine=pwr_simple">Open the Simplified PWR</a> &middot; <a href="ui/shell.html?engine=pwr_simple&amp;init=low_power">at low power</a></span></div>
     <div class="row" data-flag="pwr_arcade"><h3>Arcade PWR <small>preview</small></h3><p>The Simplified PWR on its own faster engine, with a new board built for phones as well as desktops. Nothing trips for you: the trip button flashes when a real plant would have tripped. Move the rods, the turbine load, the feedwater and the pressurizer, and watch heat travel from the reactor to the cooling tower.</p><a href="ui/arcade.html">Open the Arcade PWR</a></div>
   </div>
 </section>
