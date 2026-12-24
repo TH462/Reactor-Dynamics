@@ -54,73 +54,79 @@
   </div>
 </header>
 
-<main class="doc has-toc">
+<main class="doc parts">
   <div class="doc-head">
     <h1>Physics behind the simulator</h1>
-    <p>What the model includes and what it leaves out.</p>
+    <p>Four things you can see happen on the plant, and why. The numbers were measured in the simulator.</p>
   </div>
-  <div class="toc-col">
-    <details class="toc">
-      <summary>On this page</summary>
-      <nav aria-label="On this page">
-        <a href="#the-plant-sls-100">The plant: SLS-100</a>
-        <a href="#core-power-and-reactivity">Core power and reactivity</a>
-        <a href="#heat-pressure-and-water-inventory">Heat, pressure and water inventory</a>
-        <a href="#steam-plant-and-generator">Steam plant and generator</a>
-        <a href="#containment">Containment</a>
-        <a href="#instruments-and-protection">Instruments and protection</a>
-        <a href="#what-is-left-out">What is left out</a>
-      </nav>
-    </details>
-  </div>
+  <!-- Pictures: tools/capture_site_shots.js, which plays each case and compares it with the caption.
+       Numbers in the text: test/measure_stack.js, full stack, 2026-12-24, from hot_full_power. -->
   <div class="body">
-  <h2 id="the-plant-sls-100">The plant: SLS-100</h2>
-  <p>The <strong>SLS-100</strong> (Single Loop Simulated) is a compact pressurized water reactor (PWR) of about 100&nbsp;MWe. It has one reactor coolant loop: core, coolant pump, U-tube steam generator and pressurizer. Around it are the steam and feedwater plant, charging and letdown, emergency core cooling with an accumulator, residual heat removal, containment, and reactor protection. One model covers cold shutdown at 122&nbsp;&deg;F (50&nbsp;&deg;C) through full power.</p>
-  <figure class="fig">
-    <img src="site/shots/board_1400.webp" srcset="site/shots/board_860.webp 860w, site/shots/board_1400.webp 1400w, site/shots/board_2120.webp 2120w" sizes="(min-width: 960px) 860px, 100vw" width="1400" height="780" fetchpriority="high" alt="The SLS-100 board: reactor, pressurizer, steam generator, turbine, condenser and their controls.">
-    <figcaption>FIG. 1. THE WHOLE PLANT ON ONE BOARD, AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</figcaption>
-  </figure>
+  <section class="part">
+    <h2 id="power-follows-the-load">Power follows the turbine</h2>
+    <div>
+      <p>Cut the load from 100 to 70&nbsp;MWe and leave the control rods alone. The turbine takes less heat, so the cooling water warms from 580&nbsp;&deg;F (304&nbsp;&deg;C) to about 593&nbsp;&deg;F (312&nbsp;&deg;C). Warmer water slows the chain reaction. The cut takes six minutes, and by then reactor power is down to 70&nbsp;% as well.</p>
+      <figure class="fig">
+        <picture><source media="(max-width: 699px)" srcset="site/shots/load_m.webp" width="760" height="686"><img src="site/shots/load.webp" width="1440" height="626" alt="Strip chart: electrical output and reactor power fall together from 100 to 70 while the average coolant temperature rises."></picture>
+        <figcaption>FIG. 1. LOAD CUT FROM 100 TO 70 MWe, 30 MIN</figcaption>
+      </figure>
+    </div>
+  </section>
 
-  <h2 id="core-power-and-reactivity">Core power and reactivity</h2>
-  <ul>
-    <li><strong>Point kinetics</strong> with six delayed-neutron groups. The core has one average power and no shape.</li>
-    <li><strong>Reactivity</strong> from control rods, fuel temperature (Doppler), coolant density, steam voids, boron and xenon.</li>
-    <li><strong>Iodine and xenon</strong> for the whole core, including burnout.</li>
-    <li><strong>Decay heat</strong> in four groups that follow the power history.</li>
-  </ul>
+  <section class="part">
+    <h2 id="heat-after-a-trip">The fuel stays hot after a trip</h2>
+    <div>
+      <p>A trip drops all the rods, and the chain reaction all but stops. A minute later the fuel still makes 4.4&nbsp;% of full heat, about 13&nbsp;MW. After a day it makes 2&nbsp;MW. The pieces of split atoms go on decaying, and something has to carry their heat away.</p>
+    </div>
+  </section>
 
-  <h2 id="heat-pressure-and-water-inventory">Heat, pressure and water inventory</h2>
-  <ul>
-    <li><strong>Coolant loop:</strong> nine nodes around the loop and one for the vessel heads, with mass and energy balances. Loop flow is calculated from momentum.</li>
-    <li><strong>Pressurizer:</strong> steam over layered water, with heaters, spray, a relief valve and safety valves. It can fill completely or empty.</li>
-    <li><strong>Water properties</strong> are fitted to IAPWS-95 steam table data, and the source records the measured error of the fits.</li>
-    <li><strong>Inventory</strong> changes with charging, letdown, emergency cooling, leaks and relief. The loop can boil, and the coolant pump can cavitate.</li>
-    <li><strong>Breaks:</strong> cold leg, steam generator tube, coolant pump seal, and the main steam pipe inside or outside containment.</li>
-    <li><strong>Core damage:</strong> cladding oxidation and the hydrogen it makes.</li>
-  </ul>
+  <section class="part">
+    <h2 id="xenon">Xenon builds up for hours</h2>
+    <div>
+      <p>Xenon is a gas that forms in the fuel and absorbs neutrons. After a trip it keeps forming, and nothing destroys it. It peaks after about 8&frac12; hours at 1.9 times the normal amount and is back to normal after 27. To restart before then you need the rods further out, or less boron in the water.</p>
+      <figure class="fig">
+        <picture><source media="(max-width: 699px)" srcset="site/shots/xenon_m.webp" width="760" height="686"><img loading="lazy" src="site/shots/xenon.webp" width="1440" height="626" alt="Strip chart: xenon rises for eight and a half hours after the trip and then starts to fall, while decay heat drops quickly and levels off."></picture>
+        <figcaption>FIG. 2. XENON AND DECAY HEAT IN THE FIRST 12 HOURS AFTER A TRIP</figcaption>
+      </figure>
+    </div>
+  </section>
 
-  <h2 id="steam-plant-and-generator">Steam plant and generator</h2>
-  <ul>
-    <li><strong>Steam generator:</strong> a mass and energy balance. Level moves with feedwater, auxiliary feedwater and steam flow. A generator that dries out stops removing heat.</li>
-    <li><strong>Turbine load</strong> is a steam demand on the reactor. It moves at a rate you set, 5&nbsp;MWe a minute by default, and electrical output lags the steam by a few seconds.</li>
-    <li><strong>Condenser:</strong> vacuum is calculated. Losing it trips the turbine and blocks the steam dump.</li>
-  </ul>
-  <h2 id="containment">Containment</h2>
-  <p>One volume with spray, fan coolers, and concrete and steel that absorb heat.</p>
+  <section class="part">
+    <h2 id="level">A full gauge can mislead</h2>
+    <div class="beside">
+      <p>Make the pressurizer&rsquo;s relief valve stick open, and stop the emergency pumps after 5&frac12; minutes. Pressure falls until the water in the loop boils, and the steam pushes water up into the pressurizer. At 20 minutes its level reads 100&nbsp;%, and the loop has lost a third of its water.</p>
+      <figure class="fig">
+        <img loading="lazy" src="site/shots/relief.webp" width="720" height="1348" alt="The pressurizer drawn full to the top, with the relief valve above it open.">
+        <figcaption>FIG. 3. THE PRESSURIZER READS 100 %. THE LOOP HOLDS 66 % OF ITS WATER, 20 MIN AFTER THE VALVE OPENED</figcaption>
+      </figure>
+    </div>
+  </section>
 
-  <h2 id="instruments-and-protection">Instruments and protection</h2>
-  <p>The board shows instrument readings, which lag, carry noise and can fail. Trips, interlocks and automatic controls use instrument readings too, so a failed transmitter can mislead them as well.</p>
+  <section class="part">
+    <h2 id="what-is-left-out">What it leaves out</h2>
+    <div>
+      <p>The core has one average power, so no part of it runs hotter than another. There is one coolant loop. A single rod cannot stick, because each bank moves as one. Hydrogen from a damaged core never burns, and radiation doses are not calculated.</p>
+    </div>
+  </section>
 
-  <h2 id="what-is-left-out">What is left out</h2>
-  <ul>
-    <li>No power shape across the core, and no xenon oscillation.</li>
-    <li>One loop. No multi-loop or fuel-channel flow detail.</li>
-    <li>No hydrogen burn in containment, and no hydrogen recombiners.</li>
-    <li>No single stuck rod. Each rod bank moves as one.</li>
-    <li>It is not a model of a real station, and not a licensing or safety analysis tool.</li>
-  </ul>
-
-  <p>For the main differences from a real plant, see chapter 4 of the <a href="manuals/index.html">manual</a>. For coefficients, see the <a href="https://github.com/TH462/Reactor-Dynamics/blob/main/Manuals/12_SIM_PHYSICS.md" rel="noopener">simulation physics document</a> on GitHub.</p>
+  <section class="part">
+    <h2 id="methods">Methods</h2>
+    <div>
+      <table class="methods">
+        <tr><th scope="row">Chain reaction</th><td>Point kinetics, six delayed-neutron groups</td></tr>
+        <tr><th scope="row">Reactivity</th><td>Rods, fuel temperature (Doppler), water density, steam voids, boron, xenon</td></tr>
+        <tr><th scope="row">Fission products</th><td>Four decay heat groups; iodine and xenon with burnout</td></tr>
+        <tr><th scope="row">Coolant loop</th><td>Nine nodes and the vessel heads; calculated flow; it can boil</td></tr>
+        <tr><th scope="row">Water and steam</th><td>Curves fitted to IAPWS-95 data</td></tr>
+        <tr><th scope="row">Steam generator</th><td>Mass and energy balance; it can boil dry</td></tr>
+        <tr><th scope="row">Breaks</th><td>Cold leg, steam generator tube, pump seal, steam pipe</td></tr>
+        <tr><th scope="row">Core damage</th><td>Cladding oxidation and hydrogen</td></tr>
+        <tr><th scope="row">Containment</th><td>One volume with spray, fan coolers and heat-absorbing walls</td></tr>
+        <tr><th scope="row">Instruments</th><td>Lag, noise and failures, which the automatic controls see too</td></tr>
+      </table>
+      <p>The <a href="https://github.com/TH462/Reactor-Dynamics/blob/main/Manuals/12_SIM_PHYSICS.md" rel="noopener">simulation physics document</a> has the equations. Chapter 4 of the <a href="manuals/index.html">manual</a> lists the main differences from a real plant.</p>
+    </div>
+  </section>
   </div>
 </main>
 
