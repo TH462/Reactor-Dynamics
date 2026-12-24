@@ -178,9 +178,11 @@ function runSuite(C, rec, quiet) {
   ck('every kg the break discharged arrived', b60.cr.mass_in_kg, b60.br.discharged_kg, 1e-6, 'kg');
   ckT('the water inventory is vapour PLUS sump, with nothing lost between them',
       Math.abs(b60.cr.m_water - (b60.cr.m_vapour_kg + b60.cr.m_sump_kg)) < 1e-6, '');
+  /* The bar only says the steam is a real share, so the sum is a test. #946, 2026-12-23: 0.3 of the air's, was 0.5: the choked break
+   * puts out less in 60 s, steam at 0.48 of the air (1.09 before). */
   ckT('pressure is air PLUS steam (Dalton), not one of them',
       Math.abs(b60.cr.containment_pressure_mpa - (b60.cr.P_air_mpa + b60.cr.P_steam_mpa)) < 1e-12 &&
-      b60.cr.P_steam_mpa > b60.cr.P_air_mpa * 0.5,
+      b60.cr.P_steam_mpa > b60.cr.P_air_mpa * 0.3,
       'air ' + b60.cr.P_air_mpa.toFixed(4) + ' + steam ' + b60.cr.P_steam_mpa.toFixed(4) + ' MPa');
   ckT('the air mass is CONSERVED — containment does not leak in this model',
       Math.abs(b60.cr.m_air - r0.m_air) < 1e-9, 'declared: no leakage path is modelled');

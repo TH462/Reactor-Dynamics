@@ -95,7 +95,7 @@ Start again and change one thing.
 ### 7.2.3 The other scenarios
 
 - **Davis-Besse, 1977.** A relief valve stuck open at a plant in Ohio, eighteen months earlier, and the crew also stopped the injection. The reactor was at 9.5 % power, so it had little leftover heat. Follow the list and the core never uncovers.
-- **Small-break LOCA.** LOCA means loss of coolant accident. A small pipe breaks, and the pressure stays too high for much injection water to enter. You cool the plant through the steam generator to bring the pressure down.
+- **Small-break LOCA.** LOCA means loss of coolant accident. A pipe breaks, with a hole of 0.62 in² (4.0 cm²). You stop the coolant pump when the rule says so, and cool the plant through the steam generator to bring the pressure down. After an hour, injection holds the plant near 100 psi (0.69 MPa).
 - **Steam break outside containment.** The reactor trips within 30 seconds. **STEAM FLOW** stays high after the turbine has stopped, and containment pressure does not move. Close the main steam valve and the leak stops.
 - **Steam break inside containment.** The break is on the other side of that valve, so closing it does not help. Keep feeding the steam generator, and wait for spray and fans to bring the containment pressure down.
 

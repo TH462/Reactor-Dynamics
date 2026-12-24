@@ -1242,6 +1242,12 @@
    * 300/1775 = 0.473 ft2 (0.0440 m2). The 300/1775 is the pwr2_afw / pwr2_condenser POWER_SCALE.
    * [derived; critic HIGH-1 on lane/slb, 2026-12-14 — the first cut used one generator's area] */
   var SLB_FULL_M2 = 2 * 1.4 * 0.09290304 * (300 / 1775);
+  /* The pump seal leak at severity 1.0. [derived] the area that passes 1.817 kg/s (28.8 gpm of cold
+   * water) at full power through the CHOKED law. Until 2026-12-23 (#946) the leak followed the
+   * square root of the pressure difference with 1.2e-5 m2; MEASURED on the hot_full_power plant
+   * (2236 psia, 550.8 degF at the pump) that law passes SEAL_REFIT times the critical flux, so the
+   * area grew by it and the leak at operating pressure did not move. */
+  var SEAL_REFIT = 1.3615, SEAL_FULL_M2 = 1.2e-5 * SEAL_REFIT;
 
   var REHOMED = {
     /* severity was a fitted leak scalar; PWR2's break takes an AREA and a LOCATION. The scale
@@ -1409,17 +1415,17 @@
         EN.command(e, 'steam_break', { area_m2: Math.max(1e-5, sevB * SLB_FULL_M2), inside: inside });
       }
       else if (c.failure_id === 'rcp_seal_leak') {
-        /* [derived] scale, MEASURED: 8e-6 m2 leaks ~1.2 kg/s at operating pressure against
-         * the sourced-scaled 1.85 kg/s max charging — holdable with margin, the row's
+        /* [derived] scale, MEASURED: two thirds of SEAL_FULL_M2 leaks ~1.2 kg/s at operating pressure
+         * against the sourced-scaled 1.85 kg/s max charging — holdable with margin, the row's
          * teaching point. ⚠ #894, re-measured 2026-12-18 with the four fan coolers: 40 % holds
          * containment (15.86 psia at 3 h, no SI); 100 % trips SI at 7-8 h and its pressurizer
          * level falls to 19.5 % at 30 min, past what charging holds — the numbers are in
          * pwr_control.js's catalog row. Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
-         * control that did nothing); linear in area, sev 2/3 reproduces the wave-3 area
-         * exactly, and sev 1.0 (1.2e-5 m2) sits at the edge of what charging can carry. */
+         * control that did nothing); linear in area, and sev 1.0 sits at the edge of what charging can carry. */
         refuseSecondBreak(e, 'rcp_seal_leak');
         var sevS = c.severity !== undefined ? c.severity : 2 / 3;
-        EN.command(e, 'break_open', { area_m2: Math.max(1e-6, sevS * 1.2e-5), node: 'rcp' });
+        EN.command(e, 'break_open', { area_m2: Math.max(1e-6 * SEAL_REFIT, sevS * SEAL_FULL_M2), node: 'rcp' });
+        e.brk.choked = true;   /* marks the refitted area, so loadState can tell an older save's */
       }
       /* ---- the wave-6 rows (#507): each an engine lever, each with its own probe ---- */
       else if (c.failure_id === 'afw_failure') {
@@ -3034,6 +3040,9 @@
     ['sys', 'rx', 'sg', 'tb', 'rl', 'cd', 'dc', 'cv', 'ec', 'aw', 'fw', 'dm', 'pt', 'pz', 'ctm', 'rh']
       .forEach(function (k) { e[k] = st[k]; });
     e.brk = st.brk || null;
+    /* #946 MIGRATION (2026-12-23): a pump seal leak saved before it choked carries the area fitted to
+     * the old law; the same leak at operating pressure needs the refitted one. */
+    if (e.brk && e.brk.node === 'rcp' && !e.brk.choked) { e.brk.area_m2 *= SEAL_REFIT; e.brk.choked = true; }
     /* #515 MIGRATION (2026-08-25): a pre-two-region save carries m_pzr/h_bar/V_liq and no
      * region states — reconstruct the vessel the HEM enthalpy implied (pwr2_pressurizer
      * migrateState), BEFORE the seat is re-linked to it */
@@ -3152,7 +3161,7 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.shell = {
-    PWR2Engine: PWR2Engine, LOAD_RATE: LOAD_RATE, loadRateMweMin: loadRateMweMin,
+    PWR2Engine: PWR2Engine, SEAL_FULL_M2: SEAL_FULL_M2, LOAD_RATE: LOAD_RATE, loadRateMweMin: loadRateMweMin,
     MAPPED: MAPPED, REHOMED: REHOMED, REFUSED: REFUSED
   };
 })(globalThis);

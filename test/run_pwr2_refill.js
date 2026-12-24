@@ -74,6 +74,7 @@ function ride(P, press_f, dt, noAcc) {
 var LADDER = [700, 900, 1100, 1300, 1500, 1700, 1900];   // 1,700 added 2026-12-23: 1,500 to 1,900 was a wide bracket
 if (process.argv[2] === '--mutant-ride') {
   var MP = boot(true);
+  MP.sources.DRAIN.v_coef = 0;   /* see the check */
   console.log('MUTANT ' + JSON.stringify([1100].map(function (f) { return ride(MP, f, 0.02, true).saved; })));
   process.exit(0);
 }
@@ -127,7 +128,15 @@ if (process.argv.indexOf('--no-mutations') === -1) {
    * flow carries past a dry length, and the mutant's restart circulates -- mutant, isolated: 700 saved (1,342), 900 saved (1,619), 1,100
    * LOST (2,200); before #947 900 was lost (2,200). The clean run, isolated, saves 1,100 at 1,925 (the check above), so 1,100 is the rung
    * where the term is still the whole difference. */
-  ckT('INJECTION: without the boundary term in the junction walk, accumulators isolated, 1,100 degF (saved above) is LOST', !!ms && ms.join() === 'false', out.trim());
+  /* WITH THE COLD LEG'S DRAIN OFF, BOTH RIDES, 2026-12-23 (#946), ADJUDICATED (HR10), MEASURED: a stalled cold leg now drains to the
+   * vessel by gravity, and that carries in the very water the mutant strands: with the drain the mutant saves 900 to 1,300 (1,100 at
+   * 1,718), so on this plant the term no longer decides the core. It is still what puts the injection into the junction flows
+   * (run_pwr2_loop, ring closure). Drain off, isolated: clean 900 / 1,100 / 1,200 saved (1,516, 1,740, 1,905), mutant 900 saved,
+   * 1,100 and 1,200 lost, the same at 0.01 s. */
+  var D = P.sources.DRAIN, v0 = D.v_coef; D.v_coef = 0;
+  var twin = ride(P, 1100, 0.02, true); D.v_coef = v0;
+  ckT('INJECTION: with the cold leg not draining and the accumulators isolated, 1,100 degF is saved, and LOST without the boundary term in the junction walk',
+      twin.saved && !!ms && ms.join() === 'false', 'clean ' + (twin.saved ? 'saved, peak ' + twin.peak.toFixed(0) : 'LOST') + '; ' + out.trim());
 }
 console.log('  run_pwr2_refill: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
 process.exit(fail ? 1 : 0);

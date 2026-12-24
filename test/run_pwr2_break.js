@@ -1,11 +1,7 @@
 /* run_pwr2_break.js — Layer 5 gate: primary break discharge. (#479)
  *
- * THE HARDEST THING TO GATE HERE IS AN ERROR THE FILE ADMITS TO. This model is not Moody, which is
- * what 10 CFR 50 App. K mandates, and it overstates subcooled discharge by roughly 2x. A gate that
- * pinned the flux to the model's own output would be certifying the error; a gate that pinned it to
- * the literature would fail on purpose. So the flux checks bound it in the direction the file
- * DECLARES — above the real value, below anything absurd — and the caveat is checked as a
- * first-class property rather than left in prose.
+ * THE FLUX IS CRITICAL FLOW (#946). It is held against numbers this repo did not write: the two Moody
+ * readings in the NRC's own training module (ML12142A162 pp. 17 and 29), and ideal-gas choked flow.
  *
  * WHAT IS ACTUALLY WORTH ASSERTING is the structure, because every structural error here is one a
  * plausible number would hide:
@@ -113,18 +109,75 @@ function runSuite(B, rec, quiet) {
                   { backpressure_mpa: 20 }).mdot_kgs === 0,
       'flow does not run backwards up the hole');
 
-  /* ---- THE FLUX IS BOUNDED IN THE DIRECTION THE FILE DECLARES ----------------------------- */
-  head('THE FLUX  [the file admits ~2x; the gate bounds it, it does not certify it]');
-  ckT('subcooled flux is ABOVE the real critical value, as the file declares',
-      one.flux_kg_m2s > 90000,
-      one.flux_kg_m2s.toFixed(0) + ' kg/m2s against a literature 60,000-80,000 — this gate ' +
-      'asserts the DECLARED overstatement rather than pretending it is not there');
-  ckT('...and below anything absurd', one.flux_kg_m2s < 200000,
-      'a model an order of magnitude out would be a different defect, not a declared one');
-  ckT('the file reports what a flashing-limited model WOULD have used',
-      one.dP_flash_limited_mpa > 0 && one.dP_flash_limited_mpa < one.dP_mpa,
-      one.dP_flash_limited_mpa.toFixed(2) + ' vs ' + one.dP_mpa.toFixed(2) + ' MPa — the abandoned ' +
-      'approach stays visible instead of being deleted');
+  /* ---- THE FLUX --------------------------------------------------------------------------- */
+  head('THE FLUX  [critical flow, against the NRC module and between its own regimes]');
+  var KG = 4.88243, P1000 = 1000 / 145.0377, pb = 0.1013;     /* lbm/s-ft2 -> kg/m2s; 1000 psia; one atmosphere */
+  var ms = B.chokedFlux(W.h_g(P1000), P1000, pb, true) / KG, mw = B.chokedFlux(W.h_f(P1000), P1000, pb, true) / KG;
+  ck('Moody, saturated steam at 1000 psia: the module reads 2000 lbm/s-ft2', ms, 2000, 120, 'lbm/s-ft2');
+  ck('Moody, saturated water at 1000 psia: the module reads 7500 lbm/s-ft2', mw, 7500, 450, 'lbm/s-ft2');
+  var hs = B.chokedFlux(W.h_g(P1000), P1000, pb, false), hw = B.chokedFlux(W.h_f(P1000), P1000, pb, false);
+  ckT('the equilibrium model never passes more than Moody, and meets it at both single-phase ends', (function () {
+        for (var x = -0.4; x < 1.01; x += 0.05) {
+          var h = W.h_f(P1000) + x * W.h_fg(P1000);
+          if (B.chokedFlux(h, P1000, pb, false) > B.chokedFlux(h, P1000, pb, true) * 1.0001) return false;
+        }
+        var hc = W.h_f(P1000) - 300;
+        return hw < 0.8 * mw * KG && hs > 0.94 * ms * KG &&
+               Math.abs(B.chokedFlux(hc, P1000, pb, false) / B.chokedFlux(hc, P1000, pb, true) - 1) < 0.001;
+      })(), 'water ' + hw.toFixed(0) + ', steam ' + hs.toFixed(0) + ' kg/m2s');
+  ckT('what ships is the equilibrium model, with the area coefficient at 1.0',
+      B.BREAK.slip === false && B.BREAK.cd_default === 1.0 &&
+      Math.abs(one.flux_kg_m2s / B.chokedFlux(sys0.nodes[0].h, sys0.P, B.BREAK.backpressure_mpa, false) - 1) < 1e-9,
+      one.flux_kg_m2s.toFixed(0) + ' kg/m2s at ' + (sys0.P * 145.0377).toFixed(0) + ' psia');
+  ckT('subcooled, saturated, two-phase and steam inlets join without a jump', (function () {
+        return [12, 6.9, 1].every(function (P) {
+          var was = null;
+          for (var h = W.h_f(P) - 200; h < W.h_g(P) + 100; h += 0.05) {
+            var g = B.chokedFlux(h, P, pb, false);
+            if (!(g > 0) || (was !== null && Math.abs(g / was - 1) > 0.01)) return false;
+            was = g;
+          }
+          return true;
+        });
+      })(), 'under 1 % per 0.05 kJ/kg at 12, 6.9 and 1 MPa');
+  ckT('it CHOKES: the receiver does not matter below half the upstream pressure, and stops the flow above it', (function () {
+        var h = W.h_f(P1000) + 50, g0 = B.chokedFlux(h, P1000, 0.1, false), g3 = B.chokedFlux(h, P1000, 3.4, false);
+        return Math.abs(g3 / g0 - 1) < 0.005 && B.chokedFlux(h, P1000, P1000 * 0.999, false) < 0.2 * g0 &&
+               B.chokedFlux(h, P1000, P1000, false) === 0;
+      })(), '');
+  ckT('the tube discharges against its generator: none uphill, less the higher that pressure', (function () {
+        var tb = B.createBreak({ area_m2: 0.001, node: 'sg_primary', open: true });
+        return B.stepBreak(tb, sys0, 0.02, { backpressure_mpa: 20 }).mdot_kgs === 0 &&
+               B.stepBreak(tb, sys0, 0.02, { backpressure_mpa: 7 }).mdot_kgs < 0.8 * B.stepBreak(tb, sys0, 0.02, {}).mdot_kgs;
+      })(), '');
+  ckT('the ruptured tube keeps the orifice law exactly', (function () {
+        var o = B.stepBreak(B.createBreak({ area_m2: 0.001, node: 'sg_primary', open: true }), sys0, 0.02, { separation: 1 });
+        return o.flux_kg_m2s === Math.sqrt(2 * o.rho_mix * o.dP_mpa * 1e6) && o.source.h === sys0.nodes[0].h;
+      })(), '');
+  ckT('the pump seal leak chokes like the pipe, on what its own node holds', (function () {
+        var o = B.stepBreak(B.createBreak({ area_m2: 0.001, node: 'rcp', open: true }), sys0, 0.02, { separation: 1 });
+        return Math.abs(o.flux_kg_m2s / B.chokedFlux(sys0.nodes[0].h, sys0.P, B.BREAK.backpressure_mpa, false) - 1) < 1e-9 &&
+               o.flux_kg_m2s < 0.95 * Math.sqrt(2 * o.rho_mix * o.dP_mpa * 1e6) && o.source.h === sys0.nodes[0].h;
+      })(), '');
+
+  /* ---- WHAT THE HOLE DRAWS (#946) ---------------------------------------------------------- */
+  head('WHAT THE HOLE DRAWS  [the mixture while it flows, the level once it has settled]');
+  var Pp = 4.0, hfP = W.h_f(Pp), hgP = W.h_g(Pp);
+  function atVoid(a) { var lo = hfP, hi = hgP; for (var q = 0; q < 60; q++) { var m = 0.5 * (lo + hi); if (W.voidFraction(m, Pp) < a) lo = m; else hi = m; } return 0.5 * (lo + hi); }
+  function port(a, sep, id) { return B.portEnthalpy({ id: id || 'cold_leg', h: atVoid(a) }, Pp, sep); }
+  ckT('a settled leg gives water while the level stands above the hole, steam once it is below',
+      Math.abs(port(0.2, 1) - hfP) < 3 && Math.abs(port(0.8, 1) - hgP) < 3,
+      port(0.2, 1).toFixed(0) + ' and ' + port(0.8, 1).toFixed(0) + ' kJ/kg of ' + hfP.toFixed(0) + '..' + hgP.toFixed(0));
+  ckT('a flowing leg gives the mixture, and the two blend evenly with the separation',
+      port(0.2, 0) === atVoid(0.2) && Math.abs(port(0.2, 0.5) - 0.5 * (port(0.2, 0) + port(0.2, 1))) < 1e-9, '');
+  ckT('a leg of water or of steam, and every other pipe, gives what it holds',
+      B.portEnthalpy({ id: 'cold_leg', h: hfP - 100 }, Pp, 1) === hfP - 100 &&
+      B.portEnthalpy({ id: 'cold_leg', h: hgP + 50 }, Pp, 1) === hgP + 50 && port(0.8, 1, 'hot_leg') === atVoid(0.8), '');
+  ckT('stepBreak sends out what the hole draws, at that fluid\'s own flux', (function () {
+        var y = plant({ P: Pp, h: atVoid(0.8) }), br = B.createBreak({ area_m2: 0.001, open: true });
+        var st = B.stepBreak(br, y, 0.02, { separation: 1 }), fl = B.stepBreak(br, y, 0.02, {});
+        return Math.abs(st.source.h - hgP) < 3 && Math.abs(fl.source.h - y.nodes[0].h) < 1e-9 && st.mdot_kgs < 0.7 * fl.mdot_kgs;
+      })(), '');
 
   /* ---- THE BLOWDOWN ----------------------------------------------------------------------- */
   head('THE BLOWDOWN  [structure, because a plausible number hides every structural error]');
@@ -195,16 +248,27 @@ runSuite(B, rec, false);
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
 
 var MUTATIONS = [
-  ['THE FLASHING CAP RETURNS — the discharge stops at saturation (the abandoned version)',
-   '      var dP_eff = dP;',
-   '      var dP_eff = Math.max(0, sys.P - W.P_sat(W.T_from_h(node.h, sys.P)));'],
+  ['the break stops choking: the orifice law again (#946)',
+   '        G = chokedFlux(hOut, sys.P, back, BREAK.slip);', '        G = Math.sqrt(2 * rho * dP * 1e6);'],
+  ['the two-phase walk is dropped, so the discharge stops at saturation (the abandoned version)',
+   'if (G > best) best = G; else if (G < 0.95 * best) break;', 'if (false) best = G;'],
+  ['Moody ships instead of the equilibrium model', '    slip: false,', '    slip: true,'],
+  ['the slip ratio is the square root (Fauske) and not the cube root', 'S = Math.cbrt(vg / vf)', 'S = Math.sqrt(vg / vf)'],
+  ['a subcooled inlet skips its liquid leg', '    if (h0 < s.hf) {', '    if (false) {'],
+  ['the receiver is ignored in the walk', 'var end = Math.max(Pb, CHOKE_SPAN * P)', 'var end = Math.max(0, CHOKE_SPAN * P)'],
+  ['the tube chokes too', 'var ORIFICE_NODES = { sg_primary: true };', 'var ORIFICE_NODES = {};'],
+  ['the pump seal leak goes back to the orifice law', 'var ORIFICE_NODES = { sg_primary: true };', 'var ORIFICE_NODES = { sg_primary: true, rcp: true };'],
+  ['the hole takes the average mixture from a settled leg (#946)',
+   'hOut = portEnthalpy(node, sys.P, drivers.separation);', 'hOut = node.h;'],
+  ['the level is ignored: a settled leg always gives water', 'w = w < 0 ? 0 : (w > 1 ? 1 : w);', 'w = 0;'],
+  ['a flowing leg is drawn as if it had settled', '(sep > 1 ? 1 : sep) * (s.hf', '1 * (s.hf'],
   ['the discharge coefficient stops scaling the flow',
    '      mdot = br.cd * br.area_m2 * G;', '      mdot = br.area_m2 * G;'],
   ['the area stops scaling the flow', '      mdot = br.cd * br.area_m2 * G;',
    '      mdot = br.cd * 0.001 * G;'],
   ['density is frozen at liquid instead of following the mixture',
    /* anchor re-pointed #514: the discharge density goes through RHO (the vtable idiom) now */
-   '      rho = RHO(node.h, sys.P);', '      rho = 716;'],
+   '        rho = RHO(hOut, sys.P);', '        rho = 716;'],
   ['back-pressure is ignored, so the break always sees the full system pressure',
    '    var dP = sys.P - back;', '    var dP = sys.P;'],
   ['a shut break still discharges',
@@ -221,10 +285,10 @@ var MUTATIONS = [
    '    var open = br.open && br.area_m2 > 0 && dP > 0;',
    '    var open = br.open && br.area_m2 > 0;'],
   ['the source carries POSITIVE mdot, so a break ADDS mass to the plant',
-   '      source: { node: br.node, mdot: -mdot, h: node.h },',
-   '      source: { node: br.node, mdot: mdot, h: node.h },'],
+   '      source: { node: br.node, mdot: -mdot, h: hOut },',
+   '      source: { node: br.node, mdot: mdot, h: hOut },'],
   ['the discharge leaves at a fixed enthalpy instead of the node condition',
-   '      source: { node: br.node, mdot: -mdot, h: node.h },',
+   '      source: { node: br.node, mdot: -mdot, h: hOut },',
    '      source: { node: br.node, mdot: -mdot, h: 1362 },'],
   /* #585 re-anchored: the booking moved out of stepBreak into book() — the plant's acceptance
    * commits the ledger, so a step the core holds books nothing. */
