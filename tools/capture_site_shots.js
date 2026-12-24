@@ -237,11 +237,12 @@ function said(what, html, re) {
   }
 
   if (want('relief')) {
-    const [lvl, inv] = said('physics.html, relief', PHYS, /READS (\d+) % WITH (\d+) % OF THE WATER/), [min] = said('physics.html, relief', PHYS, /At (\d+) minutes its gauge reads/);
+    const [lvl, inv] = said('physics.html, relief', PHYS, /READS (\d+) % WITH (\d+) % OF THE WATER/), [min] = said('physics.html, relief', PHYS, /After (\d+) minutes its gauge still reads/);
     const p = await sim('&dev=1', true);   // the phone layout leaves the pressurizer clear of cards
     await cmd(p, { action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }); await cmd(p, { action: 'open_porv_manual' });
+    await p.waitForTimeout(2500); await cmd(p, { action: 'close_porv' });   // the hand-operated valve is a second one: left open it adds its own flow (manual 4.2.3)
     await ride(p, 5.5, '5×'); await cmd(p, { action: 'set_hpi', active: false });
-    await ride(p, min, '10×'); await speed(p, '1×'); await p.waitForTimeout(500);
+    await ride(p, min, '60×'); await speed(p, '1×'); await p.waitForTimeout(500);
     const r = await read(p); console.log('relief       ', JSON.stringify(r)); await keep(p, 'relief');
     if (!near(r.pzr, lvl, 1.5) || !near(r.inventory, inv, 1.5)) throw new Error('the caption says ' + lvl + ' % and ' + inv + ' %; the plant reads ' + JSON.stringify(r));
     await wide(await clip(p, 172.6, 411, 281.5, 613, 3.4), 'relief.webp', 720, 0.86); await p.context().close();
