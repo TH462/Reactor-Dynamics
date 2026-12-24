@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.3-rc33] — 2026-12-23
+
 - **The operator's manual is rewritten in eight chapters** (owner, 2026-12-23). The in-app and web manual is now
   `Manuals/ch1`-`ch8` and a contents page. The former chapters are in `Blueprint/manual_record/`; the checked
   development tables are in `Blueprint/PLANT_DATA.md`; 12 stays in `Manuals/` and left the pack. Board **Manual §**
@@ -54,9 +56,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Walkthrough routes: a break is proven on the first seed that shows it** (rc32 CI run 51458348844, part J 135 of 138). GitHub's processor takes another path
   from the same seed, and three breaks aimed at one seed stayed blind there. The runner now tries up to eight, and a red on another seed counts only if the
   unbroken ride is green on it. MEASURED: a break emptied on purpose fails after all eight; without that control it had passed on seed 99.
-
-## [Alpha 1.11.3-rc32] — 2026-12-23
-
 - **Three Mile Island re-timed on the plant whose pressurizer loses heat and drains** (#972, 2026-12-23). MEASURED seeds 42, 7 and 4660: the core uncovers at
   1 h 27 min (was 1 h 29), the fuel is damaged at 2 h 9 min (2 h 11), the block valve shuts at about 10 h (11) and the last STOP and RCP ON come at about 11 h (12).
   Then ten hours with nothing pressed: 2,225-2,233 psi, over 100 °F of margin. The HEATER AUTO step no longer un-checks for about 50 seconds when PRESSURIZER LEVEL dips under 17 % and the
