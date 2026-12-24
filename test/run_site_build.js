@@ -96,9 +96,10 @@ check('BUILD', 'site/build_site.js', 'reports ' + (bustM ? bustM[1] : '<no>') +
 
 // ---- the retired engine's scenario content stays out (owner, 2026-12-11: "Delete the retired
 // PWR engine"). Those files are kept as authored content but target a plant that is gone.
+// pwr_instructor_rules.js (2026-12-23) is the live PWR's, not a retired scenario.
 var shellOut = path.join(OUT, 'ui', 'shell.html');
 var retiredTags = fs.existsSync(shellOut)
-  ? (fs.readFileSync(shellOut, 'utf8').match(/src="[^"]*scenarios\/pwr_[^"]*"/g) || []) : ['no shell.html in the build'];
+  ? (fs.readFileSync(shellOut, 'utf8').match(/src="[^"]*scenarios\/pwr_(?!instructor_rules\.js)[^"]*"/g) || []) : ['no shell.html in the build'];
 check('RETIRED', 'ui/shell.html', 'no scenarios/pwr_* script tag (' + retiredTags.length + ')',
   retiredTags.length === 0 ? 'the public build loads no retired-engine scenario' : null);
 
@@ -459,7 +460,8 @@ check('STRIP', 'public: runtime source readers', readers.length ? readers.join('
 // the measured values. Requests re-measured 2026-12-16 at 86 (the Simplified PWR board added 3 files,
 // #950 Phase 1b); cap re-set to ceil(86 * 1.1) = 95. Bytes re-measured 2026-12-22 at 3520 KB: the two #878 walkthroughs crossed
 // the old 3500. Cap 3600, tighter than 10 % on purpose: the next crossing should be looked at. The manual is 30 % of it (#935).
-var G2_BYTES = 3600 * 1024, G2_REQUESTS = 95;
+// Requests 2026-12-24: 96, looked at: the phone view (a script and a stylesheet) and the Instructor's two scripts. Cap 100.
+var G2_BYTES = 3600 * 1024, G2_REQUESTS = 100;
 var pubHtml = pub.html, refs = [], rm_, reRef = /(?:src|href)="([^"?#]+\.(?:js|css))[^"]*"/g;
 // The late files (#935) are named by the page and not loaded by it, so they are counted apart. That is only honest while
 // a browser really ignores the tag: verify_late_load compares these numbers with the requests the page makes.

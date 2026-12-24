@@ -42,7 +42,7 @@ function ck(name, ok, detail) {
     var page = await ctx.newPage();
     page.on('pageerror', function (e) { console.log('pageerror: ' + e.message); });
     await page.goto(BASE + (qs || ''));
-    await page.waitForSelector('#mainMenuBtn');
+    await page.waitForSelector('#mainMenuBtn', { state: 'attached' });
     if (await page.isVisible('#missionOverlay')) await page.click('#missionClose');
     await page.waitForTimeout(1200);
     return { ctx: ctx, page: page };
@@ -198,6 +198,22 @@ function ck(name, ok, detail) {
     await ar.ctx.close();
   }
   var ph = await alarmRig({ width: 390, height: 844 });
+  /* Free play held upright is the phone board (ui/phone_view.js): the same 14 alarms in its Alarms panel. */
+  await ph.set(14);
+  await ph.page.evaluate(function () { [].filter.call(document.querySelectorAll('.pv-bar .pv-key'), function (k) { return /^Alarms/.test(k.textContent); })[0].click(); });
+  await ph.page.waitForTimeout(500);
+  var pa = await ph.page.evaluate(function () {
+    var ts = [].slice.call(document.querySelectorAll('#alarmStack .alarm-tile')), wide = 0;
+    var hid = ts.filter(function (t) {
+      t.scrollIntoView({ block: 'nearest' }); var b = t.getBoundingClientRect(), h = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      if (b.left < -0.5 || b.right > innerWidth + 0.5) wide++; return !h || !t.contains(h);
+    }).map(function (t) { return t.getAttribute('data-ack'); });
+    return { on: RD.PhoneView.active(), tiles: ts.length, wide: wide, hidden: hid };
+  });
+  ck('QW1c phone board 390x844: 14 alarms in the Alarms panel, each inside the screen and reachable', pa.on && pa.tiles === 14 && pa.wide === 0 && pa.hidden.length === 0, JSON.stringify(pa));
+  /* A walkthrough keeps the older small layout, which the checks below are about. */
+  await ph.page.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); });
+  await ph.page.waitForFunction(function () { return !RD.PhoneView.active(); }, null, { timeout: 15000 }); await ph.page.waitForTimeout(800);
   ck('the RESTORE lamp lit in one run does not light in the next, after a reset', await ph.page.evaluate(function () {
     var lit = function (t, on) { return RD.PwrBoardDriver.buttonActuated({ id: 'bdMfwRestore' }, { metadata: { sim_time: t }, control_state: { fwi_actuated: on } }); };
     return lit(61, true) && lit(80, false) && !lit(1, false) && !lit(61, false) && !lit(75, false);
@@ -490,7 +506,7 @@ function ck(name, ok, detail) {
   var cp = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
   var cpg = await cp.newPage();
   await cpg.goto(BASE.replace('init=hot_full_power', 'init=cold_shutdown'));
-  await cpg.waitForSelector('#mainMenuBtn');
+  await cpg.waitForSelector('#mainMenuBtn', { state: 'attached' });
   if (await cpg.isVisible('#missionOverlay')) await cpg.click('#missionClose');
   await cpg.waitForTimeout(1500);
   await cpg.evaluate(function () { RD.__dev.service().advanceCycles(600); });
@@ -859,7 +875,7 @@ function ck(name, ok, detail) {
   var qwOpen = async function (w, h, proc) {
     var c = await browser.newContext({ viewport: { width: w, height: h } }), p = await c.newPage();
     await p.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&dev=1&channel=public');
-    await p.waitForSelector('#mainMenuBtn');
+    await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
     await p.click('[data-mmode="walkthroughs"]');
     var menu = await p.evaluate(function () { return [].map.call(document.querySelectorAll('[data-wtrow]'), function (r) { return r.textContent; }); });
@@ -905,7 +921,7 @@ function ck(name, ok, detail) {
   // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.
   var qm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await qm.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
-  await qm.waitForSelector('#mainMenuBtn');
+  await qm.waitForSelector('#mainMenuBtn', { state: 'attached' });
   if (await qm.isVisible('#missionOverlay')) await qm.keyboard.press('Escape');
   var lp = await qm.context().newPage();
   await lp.route('**/manual_md.js*', function (r) { setTimeout(function () { r.continue(); }, 5000); });

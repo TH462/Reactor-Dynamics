@@ -10609,7 +10609,7 @@
                  (L.dval == null ? '' : ' paired') + '" data-ser="' + esc(s.id) + '" style="--cf:' + s.c + '">' +
                  // THE NAME SITS ON ITS VALUE (owner, 2026-12-23: "putting the names to the right lets me associate the
                  // indication with the name faster"). The range stays at the left edge.
-                 '<span class="lane-name" style="color:' + s.c + '">' + mesc(laneName(s)) + '</span><span class="lv-n"></span>' +
+                 '<span class="lane-name" style="color:' + s.c + '">' + mesc(laneName(s)).replace(/-/g, '&#8209;') + '</span><span class="lv-n"></span>' +
                  (L.dval == null ? '' : '<span class="lane-value-phys"></span>') +
                '</div>';
       }).join('');

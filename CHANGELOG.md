@@ -40,6 +40,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   older phone layout; all but the lessons open at the Instructor's text, and a scenario's list opens at its first line. In that older layout
   a Set key stands beside the number box you are typing in. A tap on a top gauge opens its trend. With no panel open, a message such as "State saved" stands over
   the steam pipe at the top left; one longer than three lines covers the steam dump reading while it shows. (`ui/phone_view.js`, `verify_phone_ui.js`)
+  Its labels name their fonts: with a device's own default (DejaVu on Linux) they ran together, and `wide_font.js` could not see it because
+  `system-ui` came first. `verify_quickwins_ui` checks 14 alarms in the phone's Alarms panel.
 - **The small-break list's last row checks off in every game** (2026-12-24): it waited for subcooling and pressurizer level to come back
   together, and on 3 of 16 seeds and on CI (run 51518140595) they never did. It now goes by subcooling above 20 °F (11 °C) alone, which
   comes at 98:49 to 99:43 on all 16 seeds. ECCS STOP there still uncovers the core, 1 h 23 min later.
