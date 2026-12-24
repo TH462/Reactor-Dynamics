@@ -1319,7 +1319,7 @@ function pinChannel(ch) {
     return ids.every(function (id) { return RD.Flags.on('procedure:' + id) === true; });
   }, mIds);
   ck('public: a 📋 Checklist button appears on the offered procedures and no others (#722)',
-    mIds.length === 6 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
+    mIds.length === 8 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
     (await b.page.$$('#manualContent [data-follow]')).length === 0,
     mIds.length + ' buttons on ' + mCards + ' cards: ' + mIds.join(','));
   ck('public: manual prose is still there',
@@ -1417,8 +1417,8 @@ function pinChannel(ch) {
    * walkthroughs (except the TMI2 one) and the hot full power preview.")*: the six cycle legs are
    * public, the incident leg is not. Still an EXACT list and still names the incident leg's flag, so
    * it goes red on the 2026-09-15 heatup-only build (list 'pwr_heatup') and on a TMI-2 leak alike. */
-  ck('public: exactly the six cycle legs are offered and no preview one (owner 2026-09-29)',
-    pubWalkIds.join(',') === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
+  ck('public: exactly the two warm-ups and the six cycle legs are offered and no preview one (owner 2026-09-29, 2026-12-24)',
+    pubWalkIds.join(',') === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     (await b.page.evaluate(function () { return RD.Flags.on('procedure:pwr_hold_power') === false; })) === true,
     pubWalkIds.join(','));
   await b.ctx.close();
@@ -1692,15 +1692,15 @@ function pinChannel(ch) {
 
   var s1 = await menuPage('public');
   var v1 = await sh(s1.page);
-  ck('#816 public, first visit: three categories, no Lessons (preview since 2026-12-23); the Walkthroughs pane marks Startup Part 1 NEXT',
-    v1.cats.join() === 'free,accidents,walkthroughs' && v1.next === 'pwr_heatup' && !v1.opener && !v1.lesson, JSON.stringify(v1));
+  ck('#816 public, first visit: three categories, no Lessons (preview since 2026-12-23); the Walkthroughs pane marks the first warm-up NEXT (owner, 2026-12-24)',
+    v1.cats.join() === 'free,accidents,walkthroughs' && v1.next === 'pwr_pressure_control' && !v1.opener && !v1.lesson, JSON.stringify(v1));
   var sL = await menuPage('preview'), vL = await sh(sL.page);
   ck('#816 preview: Lessons is the fourth category and offers Lesson 1',
     vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /About 5 minutes/.test(vL.lesson), JSON.stringify(vL));
-  ck('#816 public: the six parts are named Startup/Shutdown Part 1-3, in cycle order',
-    v1.legs.join() === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
+  ck('#816 public: the two warm-ups, then the six parts named Startup/Shutdown Part 1-3, in cycle order',
+    v1.legs.join() === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     v1.names.map(function (n) { return n.replace(/NEXT$/, '').trim(); }).join('|') ===
-      'Startup Part 1|Startup Part 2|Startup Part 3|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
+      'Pressure Control|Steam Generator Level|Startup Part 1|Startup Part 2|Startup Part 3|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
   ck('#816 public: no Continue on a device with no autosave', v1.cont === '', v1.cont);
   // A CATEGORY CLICK FILES cta_click (to = menu_<category>), through the real menu handler.
   var tel = await sL.page.evaluate(function () {
@@ -1732,7 +1732,7 @@ function pinChannel(ch) {
   var w2 = await menuPage('preview', prog({ completed_procedures: ['pwr_heatup'] })), x3 = await sh(w2.page);
   ck('warm-ups: a returning player with a part of the cycle done keeps NEXT on the cycle', x3.next === 'pwr_startup' && x3.legs[0] === warm[0], JSON.stringify([x3.legs, x3.next]));
   await w2.ctx.close();
-  var w3 = await menuPage('preview', prog({ completed_procedures: warm })), x4 = await sh(w3.page), w4 = await menuPage('public'), n4 = await wNote(w4.page);
+  var w3 = await menuPage('preview', prog({ completed_procedures: warm })), x4 = await sh(w3.page), w4 = await menuPage('public', null, '&flags=-procedure:pwr_pressure_control,-procedure:pwr_sg_level'), n4 = await wNote(w4.page);
   ck('warm-ups: both done, NEXT is Startup Part 1; where they are not offered nothing names them', x4.next === 'pwr_heatup' && !/warm-up/i.test(n4), JSON.stringify([x4.next, n4.slice(0, 80)]));
   await w3.ctx.close(); await w4.ctx.close();
 
@@ -1742,7 +1742,7 @@ function pinChannel(ch) {
   var v2 = await sh(s2.page);
   ck('#816 public: a gated middle part is not listed, Part 3 keeps its number and is NEXT',
     v2.legs.indexOf('pwr_startup') === -1 && v2.legsOn && v2.next === 'pwr_raise_power' &&
-    v2.names[0] === '✓ Startup Part 1' && /^Startup Part 3/.test(v2.names[1]) &&
+    v2.names[2] === '✓ Startup Part 1' && /^Startup Part 3/.test(v2.names[3]) &&
     !v2.names.some(function (n) { return /Startup Part 2/.test(n); }), JSON.stringify(v2));
   await s2.ctx.close();
 
