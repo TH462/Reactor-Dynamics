@@ -3,11 +3,11 @@ module.exports = function (h) {
   var PAUSE = 'Continue is lit by then, and a player who stops says so to the clock; the pause is behind More', ROD_STOP = 'why the withdrawing is done early; the plant stops the rods by itself';
   var act = function (x, w) { var d = x.s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error('no action "' + w + '"'); return d; };
   return {
-  /* steps over the word limit. All but 9 carry the two ΔREF rules with their pace, which the replay reads and the player needs in every stage */
-  over: { 4: 90,   /* the ΔREF goal, the temperature first, then the load, then hands off, then both rod buttons and how to tap */
-    5: 77, 6: 80,  /* the reason in the goal line, both rod buttons and how to tap; three alarms that are normal */
-    7: 92,         /* + the boron wait and a fourth alarm */
-    8: 73, 9: 86 },/* 9: two load increases with the warming between them */
+  /* the words over the rules say what to do while none is lit (2026-12-24). Steps over the word limit. All but 9 carry the two ΔREF rules with their pace, which the replay reads and the player needs in every stage */
+  over: { 4: 101,   /* the ΔREF goal, the temperature first, then the load, then hands off, then both rod buttons and how to tap */
+    5: 88, 6: 85,  /* the reason in the goal line, both rod buttons and how to tap; three alarms that are normal */
+    7: 109,        /* + the boron wait and a fourth alarm */
+    8: 84, 9: 94, 10: 81 },/* 9: two load increases with the warming between them */
   known: {
   1: [['If these two are active, the reactor trips at 25 %, or at 35 %.', 'why the check is there', 'rows read BLOCKED']],
   2: [['LATCH does not work while the cause of the trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'Press LATCH']],
@@ -27,15 +27,15 @@ module.exports = function (h) {
       ['At 115 % it trips the reactor.', 'the rods stop 12 % before it', 'tap WITHDRAW']],
   9: [['At full load the rods stop withdrawing at 103 % power, so you withdraw them at 95 MWe instead.', ROD_STOP, 'Type 95 in LOAD'],
       ['Keep AVG COOLANT TEMPERATURE under 590 °F.', 'the face stops at ΔREF +7.0 °F, 585 °F at 95 MW', 'until ΔREF reads +7.0 °F'],
-      ['If the rods reach 619, lower the boron instead of tapping WITHDRAW, and wait at 10×.', 'the action appears when the rods read 619', 'The rods are at 619. Type a BORON number 20 ppm lower, once. Wait up to 40 plant-minutes.'],
-      ['Lower the target another 20 ppm only if ΔREF is still short after the wait.', 'the action says once, and how long to wait', 'once. Wait up to 40 plant-minutes']],
-  10: [['The rods stop withdrawing at 103 % REACTOR POWER.', 'why there is a one-tap limit', 'If REACTOR POWER reads above 100.5 %, tap WITHDRAW only once'],
+      ['If the rods reach 619, lower the boron instead of tapping WITHDRAW, and wait at 10×.', 'the action appears when the rods read 619', ['Lower the BORON number by 20 ppm, once.', 'Then wait up to 40 plant-minutes']],
+      ['Lower the target another 20 ppm only if ΔREF is still short after the wait.', 'the action says once, and how long to wait', ['20 ppm, once', 'Then wait up to 40 plant-minutes']]],
+  10: [['The rods stop withdrawing at 103 % REACTOR POWER.', 'why there is a one-tap limit', 'REACTOR POWER above 100.5 %, tap WITHDRAW once only'],
        ['If a tap does nothing, wait a plant-minute and tap again.', 'the pace on the face is a set of taps a plant-minute', 'Then wait a plant-minute']]
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
-  exempt: ['Raise the load to 15 MW. ΔREF shows how far the water is from its target temperature.', 'Raise the load to 30 MW. The water cools and shrinks, so pressure dips.',
-    'Raise the load to 50 MW. ΔREF falls each time, because the target rises with the load.', 'Raise the load to 75 MW after the boron falls.',
-    'Raise the load to 90 MW. Above 103 % power the rods cannot be withdrawn.', 'Raise the load to 100 MW. Warm the water at 95 MW first.'],
+  exempt: ['Raise the load to 15 MW. ΔREF shows how far the water is above (+) or below (−) target.', 'Raise the load to 30 MW. ΔREF falls each time: its target rises and the water cools.',
+    'Raise the load to 50 MW. The water cools and shrinks, so pressure dips.', 'Raise the load to 75 MW once the boron is lower. The rods then have room to move later.',
+    'Raise the load to 90 MW. Set ΔREF here: above 103 % power the rods cannot be withdrawn.', 'Raise the load to 100 MW. Warm the water at 95 MW first: the last 5 MW cools it again.'],
   breaks: [
     { name: 'ΔREF band on the tick is not the graded one', check: 'numbers', step: 5, run: function (x) { x.s.accs[2].v += 1; } },
     { name: 'the top of the temperature band moved', check: 'numbers', step: 7, run: function (x) { x.s.accs[5].tol += 1; } },

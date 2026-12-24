@@ -3,7 +3,7 @@ var DO = function (x, words) { var d = x.s.do.filter(function (q) { return q.t.i
 module.exports = function () { return {
   /* seven separate actions: four presses on two cards, two numbers for the feed and the recovery when the level stops */
   /* 16: the goal says why the two trips are blocked */
-  over: { 13: 75, 16: 80 },
+  over: { 10: 75, 11: 78, 13: 89, 16: 80 },   /* 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */
   name: { feed_asked_pct: ['SG FEED box', function (v) { return Math.round(v * 10); }] },
   known: {
   1: [
@@ -41,7 +41,7 @@ module.exports = function () { return {
   13: [
     ['If REACTOR POWER reads above 5 %, type 100.', 'the line drawn beside More above 5 % says it', ''],
     ['Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %.', 'the same line', ''],
-    ['If STEAM GENERATOR LEVEL stops rising for 3 plant-minutes, type 100.', 'the face says it', 'If it stops rising for 3 plant-minutes, type 100.']],
+    ['If STEAM GENERATOR LEVEL stops rising for 3 plant-minutes, type 100.', 'the face says it', 'If the level stops rising for 3 plant-minutes, type 100 in SG FEED']],
   14: [
     ['Expect about 4 withdrawals over 3 to 5 plant-minutes.', 'how long it takes', '']],
   16: [

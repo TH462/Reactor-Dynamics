@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-24-develop-b (lane/s5: a number typed wrong once)
+
+- **An action tied only to the row its press ticks disappears with that row.** "Type 30 in LOAD" belonged to row 0 alone; LOAD 20 ticks row 0, the card then waits for an OUTPUT that cannot come, and the reactor
+  trips (seed 42, plant-minutes to the trip: 12 for 15, 37; 20 for 30, 39; 40 for 50, 54; 60 for 75, 98). An action that types a number goes on every later row of its step; `run_ckl_phone_line_c` plays the slips.
+- A press latches a command row whatever number it carries, so BORON 920 for 680 ticked Lower Power 1 and tripped at 64. `exact` makes the row read its own number.
+- `load15_watch` (Lower Power) rides on seed 3: OUTPUT at 32.0 MW, the edge of its 30 MW check, ticks and lets go for 1 to 3 plant-seconds on seeds 2, 5 and 7 before this change too. Not fixed, the grading was out of scope.
+- A phone-line player who taps again every 20 plant-seconds while the line stands finishes all four walkthroughs with rod rules (Raise Power 229 taps for 106, one more alarm, SG PRESS HIGH).
+
 ## Session log — 2026-12-24-develop-a (lane/short: the short step form made ready for the other eight walkthroughs)
 
 - **An alarm promised on a short step had stopped being required**: the route runner marked every short step as hedged. The line now has two

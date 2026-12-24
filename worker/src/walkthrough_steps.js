@@ -36,15 +36,15 @@ export const WALKTHROUGH_STEPS = {
   "Confirm the plant is in Mode 1, At Power."
  ],
  "pwr_raise_power": [
-  "Check that the plant is ready to raise power.",
+  "Check the plant is ready. From here the turbine sets the power and the rods set the water temperature.",
   "Make sure the turbine is running and taking steam.",
   "Start lowering the boron. It does most of the work of raising power; the rods do the rest.",
-  "Raise the load to 15 MW. ΔREF shows how far the water is from its target temperature.",
-  "Raise the load to 30 MW. The water cools and shrinks, so pressure dips.",
-  "Raise the load to 50 MW. ΔREF falls each time, because the target rises with the load.",
-  "Raise the load to 75 MW after the boron falls.",
-  "Raise the load to 90 MW. Above 103 % power the rods cannot be withdrawn.",
-  "Raise the load to 100 MW. Warm the water at 95 MW first.",
+  "Raise the load to 15 MW. ΔREF shows how far the water is above (+) or below (−) target.",
+  "Raise the load to 30 MW. ΔREF falls each time: its target rises and the water cools.",
+  "Raise the load to 50 MW. The water cools and shrinks, so pressure dips.",
+  "Raise the load to 75 MW once the boron is lower. The rods then have room to move later.",
+  "Raise the load to 90 MW. Set ΔREF here: above 103 % power the rods cannot be withdrawn.",
+  "Raise the load to 100 MW. Warm the water at 95 MW first: the last 5 MW cools it again.",
   "Stay at full power for 5 plant-minutes. Keep ΔREF near zero."
  ],
  "pwr_hold_power": [
@@ -79,8 +79,8 @@ export const WALKTHROUGH_STEPS = {
  ],
  "pwr_shutdown": [
   "Shut the reactor down.",
-  "Set LOAD to 0, so the turbine does not take up load at once at the next startup.",
-  "The fuel still makes heat. Send it to the steam dump: Mode 3, Hot Standby."
+  "Set LOAD to 0, so the turbine takes no load the moment it next starts.",
+  "The fuel still makes heat. Send it to the steam dump. That is Mode 3, Hot Standby."
  ],
  "pwr_cooldown": [
   "Add the boron a cold reactor needs before any cooling starts.",

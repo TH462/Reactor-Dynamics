@@ -45,12 +45,13 @@ A step is short when it has `do`.
 | `do[].when: { p, op, v }`, or a list of them (all must be true) | makes the entry a **rule**: "do this if" (below). With `fix`: drawn only while true | under the numbered list, no number, lit while true |
 | `do[].until.latch: true` | once reached while the action's own row is open, the action is done for the rest of the step (Startup 10: the rate falls back when the rods stop). For the rods: `down: 16`, so many steps lower, or `pred_1m: true`, the 1/M prediction when there is one | the mark moves on and stays |
 | `do[].after_s`, `do[].still_s` | a rule says nothing before that many plant-seconds of the step, or before the rods have been still that long. `rules` must say so in words | the rule stays unlit |
-| `do[].line` | a rule's words on the closed phone line | phone only |
+| `do[].line` | the words on the closed phone line, for a rule, or for an action that points at something only the open card shows ("the rule below") | phone only |
 | `do[].pace: true` | one line for all rules of the step: how many taps, how long to wait. A rule with `pace: false` has its own | last of the rules, lit with them |
 | `rules` | the few words over the rules, "While you wait" if left out | over the rules |
 | `do[].t_1m` | said instead of `t` while the 1/M plot has a prediction. `{pred}` is the prediction, `{stop}` is `reach_1m` steps short of it | in place of `t` |
 | `alarm` | the alarm line (below) | under the actions |
 | `accs[].tick` | the row as a reading, at most 9 words, never an order | the tick list, at most four |
+| `accs[].exact: true` | with `cmd` and `p`: the press alone does not tick the row, its own reading does, a moment later. For a row whose number the card names whole (BORON 680) | nothing |
 | `accs[].keep: true` | a limit that only has to stay true | only while it is broken |
 | `more_if: [{ p, op, v, say }]` | a line by More, from the first time the board reads that to the end of the step; begin it with "If" | only while the Instructor's rules are off |
 | `aim`, `note`, `why`, rows' `note` | background | behind More, unchanged |
@@ -69,17 +70,22 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
 "If ΔREF is below −1.5, tap WITHDRAW." is not the next step in a list, so it has no number. Example, Raise Power 5:
 
 ```
-do: [{ t: 'Type 30 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
+do: [{ t: 'Type 30 in LOAD and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
      { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [1, 2, 3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 },
        line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
-     { t: 'Tap once for each degree away from 0, at most 8. Then wait a plant-minute.', rows: [1, 2, 3, 4], pace: true }],
-rules: 'While power rises',
+     { t: 'Tap once for each degree away from 0 (−3.2: 3 taps), at most 8. Then wait a plant-minute.', rows: [1, 2, 3, 4], pace: true }],
+rules: 'If neither is true, leave the rods alone:',
 ```
 
 - A rule that holds is lit, with the pace, and is the closed phone line. When none holds, the numbered action is marked; with no numbered action
   left for the row, the line says "Wait for this check: ...". A needed `fix` comes before a rule. If two rules hold, the first in the list wins.
 - **`line` stands alone**: the reading, the button, how many, how long to wait, in two lines at 360 px. The player may never open the step.
-- `rows` says when the rule may speak. The INSERT rule of Raise Power 5 lists the rows after OUTPUT, because the load itself brings ΔREF down.
+- `rows` says when the rule may speak. The INSERT rule of Raise Power 5 also waits until the load stands where it was typed
+  (`load_walk_mwe`), because the climb itself brings ΔREF down.
+- **A number can be typed wrong.** The action that types it lists every later row of its step, with an `until` on the exact number, so the card asks again until the board reads it. An action whose `until`
+  the board has not shown in this step never gets the done mark (`do_ever`). MEASURED before: LOAD 20 for 30 ticked row 0 and tripped the reactor 39 plant-minutes on. Give the slip a ride in `run_ckl_phone_line_c`.
+- **The way back goes on every row that can be open when it is needed**, also the first ones of a holding step (Raise Power 10: power drifts out of row 0 while the player is away).
+- The words over the rules say what to do when none is lit: "Below 577 °F, leave the rods alone. Otherwise:". One form for all rules: "If the water is above 584 °F, tap INSERT 3 times."
 - `v` is the edge between two readings of the gauge: −1.5 °F on a tile with one decimal is −1.55 °F, −0.861 °C. The check compares it with the words.
 - A rule may light the moment the step opens. Add `load_cmd_mwe` when the load has to be typed first (Lower Power 2), and `after_s` when the gauge lags (Cooldown 11: COOLDOWN
   RATE needs 10 plant-minutes. MEASURED without it: HX SPLIT raised after 1 plant-minute, then the rate went past −90 °F/hr). A press the row cannot do without is a `fix`, which comes before a rule (SPRAY in Cooldown 11).
