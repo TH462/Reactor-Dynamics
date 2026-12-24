@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **BORON STATUS has a line of its own** (2026-12-23): beside its label, "DILUTING 749→" ran up to 28 px into it at every window size. `verify_quickwins_ui` QW17.
+
 ## [Alpha 1.11.3-rc33] — 2026-12-23
 
 - **The operator's manual is rewritten in eight chapters** (owner, 2026-12-23). The in-app and web manual is now
