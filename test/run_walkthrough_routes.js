@@ -161,7 +161,7 @@ var ROUTES = {
        * press), 10 holds WITHDRAW at SLOW to +0.5 then trims a plant-minute apart into +0.3..+1.0, 11 waits for
        * INTER RANGE 1.0e-8 A and puts 12 steps back, trimming on two-minute reads, 12 taps a plant-minute
        * apart to +0.15 then leaves the rods alone to the point of adding heat. */
-      '#10': { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, stated_max_min: 6 },   // note: "about 2 plant-minutes of rod motion" + the minute's read
+      '#10': { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, taps: 8, stated_max_min: 6 },   // note: "about 2 plant-minutes of rod motion" + the minute's read
       '#11': { policy: 'level', to_pred: true, back: 16, read_s: 120, dead: 0.02 },   // 2026-11-06-develop-a: to the card's 1/M number; `back` is the no-prediction fallback
       '#12': { policy: 'tap_until', dwell: 60, stated_max_min: 35 },   // 12b note: "About 25 plant-minutes"
       /* #13 (#808) the feed transfer runs the DEFAULT policy: the step's own entry press (50 gpm in SG
@@ -188,7 +188,7 @@ var ROUTES = {
       /* 2026-09-27-develop-a: the SR block skipped -- the player goes straight to step 10's pulls with step 9
        * up. The card's warning: "trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving"
        * (`sr_trip_max_min` is that number's gate). */
-      { id: 'no_sr_block', kind: 'skip', at: '#9', set: { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, sr_trip_max_min: true } },
+      { id: 'no_sr_block', kind: 'skip', at: '#9', set: { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, taps: 8, sr_trip_max_min: true } },
       { id: 'overpull_10', kind: 'overshoot', at: '#10', must_complete: true, set: { hold_to: 1.5 } },     // released past 1.0: the card's "if higher, tap INSERT once" (MEASURED: too slow at ~1.3 DPM; step 10 and 11 are overtaken at 0.5 %)
       { id: 'overpull_notrim', kind: 'overshoot', at: '#10', set: { hold_to: 1.3, max_rate: 99 } },   /* 1.5 -> 1.3 (2026-12-23): at 1.5 REACTOR POWER reached the 0.5 % relief within seconds of
                                                                                                            * 10b's still minute, and overpull_band_10 went blind when the prediction moved from 491 to 493 */   // ...and the INSERT never tapped: nothing may tick step 10 on its band
@@ -2907,7 +2907,7 @@ function runJob(legId, routeId, mutId, ctx) {
         var r = pv('startup_rate_dpm'), tap = spec.tap || 1;
         out[cur].reads = (out[cur].reads || []).concat([[bank(), +r.toFixed(3)]]);
         if (r < spec.min_rate) { S.memo.goal += tap; nudge(tap, 'slow'); S.acts++; }
-        else if (r > spec.max_rate) { S.memo.goal -= 1; nudge(-1, 'slow'); S.acts++; }
+        else if (r > spec.max_rate) { S.memo.goal -= spec.taps || 1; nudge(-(spec.taps || 1), 'slow'); S.acts++; }
         S.memo.lm = t();
       }
       return;

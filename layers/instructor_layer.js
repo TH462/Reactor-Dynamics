@@ -408,6 +408,8 @@
     /* Least squares over the TRAILING window -> { a, b, x0 } for y = a + b·x. */
     function fit(points) {
       if (!points || points.length < 2) return null;
+      /* Plot point pressed again at one rod position is one place on the line, not two: three presses at one position left the fit no line at all, and step 10 no prediction (2026-12-24) */
+      points = points.filter(function (p, i) { return !points.slice(i + 1).some(function (q) { return Math.abs(q.x - p.x) < 1e-9; }); }); if (points.length < 2) return null;
       var pts = points.slice(Math.max(0, points.length - FIT_WINDOW));
       var n = pts.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
       pts.forEach(function (p) { sx += p.x; sy += p.y; sxx += p.x * p.x; sxy += p.x * p.y; });
