@@ -131,15 +131,14 @@ degrades. None of this is gamified into button-pushing. The plant behaves like a
 user understands why something happened, it is because they understand the underlying process, not
 because a tooltip told them.
 
-**Being misled by an instrument feels genuinely unsettling — and must not be softened.** In the TMI
-scenario the PORV indicator shows closed; the alarm that would fire on an open PORV stays silent,
+**A failed channel must not be softened.** This is a rule for the few scenarios that have one, not
+a theme. In the TMI scenario the PORV indicator shows closed; the alarm that would fire on an open PORV stays silent,
 because it reads the indicator. The pressure is falling, which fits a reseated valve — a coherent
 story the instruments are telling. A user may not notice anything wrong for a minute or two. When
 they do — when the subcooling margin falls in a way that does not fit the story — there is a real
 moment of cognitive dissonance. The simulator must not add a hint, a subtle warning, or make the
 stuck indicator visually distinguishable from a normal one. The point is that it *wasn't*
-distinguishable. Build something that can genuinely mislead an attentive user, and trust that the
-experience of being misled, then understanding why, teaches more than any explanation.
+distinguishable.
 
 **But read what actually resolves that moment, because it is not distrust — it is the dynamics.**
 The user notices *"the subcooling margin falls in a way that does not fit the story"*, and **the
@@ -149,6 +148,10 @@ don't want to focus on instruments lying. It will come up in failure scenarios b
 it should be a major focus.")*. Taught before the couplings it yields generalised distrust of gauges
 instead of diagnosis by cross-check. This section is a requirement on **fidelity** — do not soften a
 failed channel — not a statement about what the simulator is for. See `DESIGN_CRITERIA.md` §6.3.
+No website page, headline, menu line, help text or lesson aim offers a misleading gauge as an
+example or a theme *(OWNER, 2026-12-24: "The gauge that misleads is an old artifact from Claude at
+the beginning of this project that won't go away. It was made out to be the point of the sim but
+obviously it's not suppoed to be.")*.
 
 **The comparison scenarios are the emotional center of the product.** When Chernobyl runs on the
 pre-1986 reactor, the user presses the emergency shutdown — and the power *goes up*. It briefly,

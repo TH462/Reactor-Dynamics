@@ -367,7 +367,7 @@
                across two panels. -->
           <div class="tabpane" data-pane="indications"
             data-scanner-hint="Indications — every reading the plant produces, grouped by system, with the true state beside it and a checkbox to copy it into a monitor list at the top."
-            data-scanner-detail="The left value is the INSTRUMENT: it lags, it carries noise, and it can be failed from the Inject Failure tab. The right value is the true state behind that channel — no lag, no noise, unaffected by a failed sensor. When they disagree the row is flagged, which is how a stuck valve announces itself instead of waiting to be spotted. Ticking a row copies it into the Monitoring block above every group, so the seven or eight readings you are watching stay together instead of being hunted down the list; the copy carries both values and the same flag, and the row-type chips never hide it. What goes on the strip chart is chosen separately, in the chart's own settings window. The true column is a debug view: it can be switched off, and it is off by default inside a mission or a campaign, because instrument deception only teaches while you are genuinely fooled.">
+            data-scanner-detail="The left value is the INSTRUMENT: it lags, it carries noise, and it can be failed from the Inject Failure tab. The right value is the true state behind that channel — no lag, no noise, unaffected by a failed sensor. When they disagree the row is flagged, which is how a stuck valve announces itself instead of waiting to be spotted. Ticking a row copies it into the Monitoring block above every group, so the seven or eight readings you are watching stay together instead of being hunted down the list; the copy carries both values and the same flag, and the row-type chips never hide it. What goes on the strip chart is chosen separately, in the chart's own settings window. The true column is a debug view: it can be switched off, and it is off by default inside a mission or a campaign, where you run the plant from its gauges.">
             <div class="phys-note">Every channel the plant publishes — <b>indicated</b> on the
               left, <b>true state</b> on the right. A flagged row is an instrument that
               disagrees with the plant. Tick a box to copy that row into the
@@ -681,9 +681,8 @@
             <div class="help-sec">
               <h4>Instruments lag, and can fail</h4>
               <p>You operate through instruments, and protection reads those same instruments —
-              with lag, noise, and, in failure scenarios, a channel that has stopped reporting
-              honestly. That is how real plants are run. Cross-check a doubtful reading against
-              the couplings above; they keep holding when one gauge stops.</p>
+              with a little lag and noise. In some failure scenarios a gauge fails too. If one
+              looks wrong, compare it with the readings that should move with it.</p>
             </div>
             <div class="help-sec">
               <h4>Rewind &amp; speed</h4>
