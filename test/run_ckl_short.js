@@ -1,0 +1,62 @@
+/* run_ckl_short.js — the short form of a walkthrough step (`do`, RD.CklShort; owner, 2026-12-24). Static: reads the pool, no plant.
+ *   1 the face (goal, actions, alarm line) is within the word limit;  2 every graded row belongs to an action and has a tick, and carries no `ask`;
+ *   3 the numbers on the face and in the ticks are the numbers the grading uses;  4 no order and no limit is only behind More.
+ * How 4 is tested: every sentence behind More that starts with an order (Type, Tap, Press, Set, Leave ...) or holds one after "if ..." must name a
+ * control and a number the face also holds; the exceptions are listed in KNOWN with the reason. Each check is run again on a broken copy and must red. */
+require('../ui/manual_procedures.js');
+var RD = globalThis.RD, S = RD.CklShort, LIMIT = 70, pass = 0, fail = 0;
+/* steps over the limit, each with the reason it cannot be shorter */
+var OVER = { 'pwr_lower_power-5': 80 };   // four actions with nine numbers and limits the player must keep to
+/* orders behind More that the player does not need: the start of the sentence, and why */
+var KNOWN = ['Press Continue soon after',                       // Continue lights and says so itself
+  'If AVG COOLANT TEMPERATURE reads below 559 °F, leave',       // the face inserts only at 569 °F or more
+  'If AVG COOLANT TEMPERATURE reads below 552 °F, leave'];      // the face inserts only at 562 °F or more
+function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
+function pool() { var o = []; RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (s, i) { if (S.is(s)) o.push({ k: p.id + '-' + (i + 1), s: JSON.parse(JSON.stringify(s)), prev: p.steps[i - 1] }); }); }); return o; }
+var F = function (c) { return Math.round(c * 9 / 5 + 32); };
+var under = function (c) { return F(c) + 1; };   // the lowest whole degree the tile can show with the row not met
+/* what each reading is called on the board, and how the tile prints the graded number */
+var NAME = { mwe_output: ['OUTPUT', Number], tavg_c: ['AVG COOLANT TEMPERATURE', F], power_pct: ['REACTOR POWER', Number], load_rate_mwe_min: ['RATE', Math.floor], tavg_rate_ind_c_per_hr: ['COOLDOWN RATE', function (c) { return Math.round(c * 9 / 5); }] };
+function words(L) { return L.filter(function (x) { return S.words(S.face(x.s)) > (OVER[x.k] || LIMIT); }).map(function (x) { return x.k + ' has ' + S.words(S.face(x.s)); }); }
+function rows(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(function (e, k) {
+  if (!e.tick) b.push(x.k + ' row ' + k + ' has no tick'); if (e.ask) b.push(x.k + ' row ' + k + ' has an ask');
+  if (!S.live(x.s, k).length) b.push(x.k + ' row ' + k + ' belongs to no action');
+  if (e.tick && (S.words(e.tick) > 9 || /^(Type|Tap|Press|Check|Wait|Insert|Set)\b/.test(e.tick))) b.push(x.k + ' row ' + k + ' is long or an order: ' + e.tick); }); }); return b; }
+function numbers(L) { var b = []; L.forEach(function (x) {
+  var f = S.face(x.s), all = f + ' ' + x.s.accs.map(function (e) { return e.tick; }).join(' '), has = function (t, why) { if (all.indexOf(t) < 0) b.push(x.k + ' does not say "' + t + '" (' + why + ')'); };
+  x.s.accs.forEach(function (e, k) {
+    if (e.op === 'stopped') return has('LOAD left alone for ' + e.v / 60 + ' plant-minutes', 'row ' + k);
+    var n = NAME[e.p]; if (!n || e.op === 'moves') return;
+    if (e.op === '<') { var v = e.p === 'tavg_c' ? under(e.v) : n[1](e.v); if (!new RegExp(n[0] + ' (below )?' + v + '\\b').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + v + ', the tick says: ' + e.tick);
+      var m = /the temperature is below (\d+)/.exec(f); if (e.p === 'tavg_c' && m && +m[1] !== v) b.push(x.k + ' the face says below ' + m[1] + ', graded ' + v); }
+    if (e.op === '~' && e.p === 'mwe_output') { if (!new RegExp('OUTPUT (still )?near ' + e.v + ' MW').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + e.v + ': ' + e.tick); has('Type ' + e.v + ' in LOAD', 'row ' + k); }
+    if (e.op === '~' && e.p === 'tavg_c') { var lo = String(F(e.v - e.tol)); if (e.tick.indexOf(lo) < 0 || f.indexOf('below ' + lo) < 0) b.push(x.k + ' row ' + k + ' floor ' + lo); }
+    if (e.p === 'tavg_rate_ind_c_per_hr') { var w = String(Math.round(e.tol * 9 / 5)); if (e.tick.indexOf('−' + w + ' and +' + w) < 0 || f.indexOf('below −' + w) < 0) b.push(x.k + ' row ' + k + ' band ' + w); } });
+  if (x.s.cmd && x.s.cmd.value) has('type ' + x.s.cmd.value + ' ', 'the replay\'s own press');
+  if (x.s.cmd && x.s.cmd.mwe_per_min) has('RATE ', 'rate'), /RATE and|in RATE|RATE at/.test(f) && f.indexOf(x.s.cmd.mwe_per_min + ' in RATE') < 0 && f.indexOf('RATE at ' + x.s.cmd.mwe_per_min) < 0 && b.push(x.k + ' RATE');
+  /* INSERT starts no higher than one degree-band under the row's own limit: a player who follows the action reaches the row */
+  var ins = /reads (\d+) °F or more, tap INSERT/.exec(f), lim = x.s.accs.filter(function (e) { return e.p === 'tavg_c' && e.op === '<'; })[0];
+  if (lim && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
+  x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); if (m && (!d.until || Math.floor(d.until.v) !== +m[1])) b.push(x.k + ' until: ' + d.t); }); }); return b; }
+function hidden(L) { var b = [], n = 0; L.forEach(function (x) { var f = S.face(x.s) + ' ' + x.s.accs.map(function (e) { return e.tick; }).join(' ');
+  [x.s.aim, x.s.note, x.s.why].concat(x.s.accs.map(function (e) { return e.note; })).filter(Boolean).join(' ').split(/(?<=[.!?])\s+/).forEach(function (t) { n++;
+    if (!/(^|[,:] )(then )?(type|tap|press|set|leave|open|close|insert|withdraw|check|wait|keep|raise|lower|do not)\b/i.test(t) || KNOWN.some(function (q) { return t.indexOf(q) === 0; })) return;
+    var ctl = (t.match(/\b[A-Z]{4,}\b/g) || []), num = t.match(/\d+(\.\d+)?/g) || [];
+    if (!ctl.length || ctl.concat(num).some(function (w) { return f.indexOf(w) < 0; })) b.push(x.k + ' only behind More: ' + t); }); }); return b; }
+var L = pool();
+ck('there are short steps to read', L.length >= 5, L.map(function (x) { return x.k + ': ' + S.words(S.face(x.s)); }).join(', '));
+[['the face of every short step is within ' + LIMIT + ' words (or its listed allowance)', words, function (x) { x[1].s.do[0].t += ' and then read the whole of this extra sentence as well, please'; }],
+ ['every row has a short tick, an action, and no hidden ask', rows, function (x) { x[2].s.accs[1].ask = 'Leave LOAD alone.'; }],
+ ['...a row no action covers is noticed', rows, function (x) { x[1].s.do[2].rows.pop(); }],
+ ['the numbers the player reads are the numbers the grading uses', numbers, function (x) { x[1].s.do[2].t = x[1].s.do[2].t.replace('577', '587'); }],
+ ['...a moved threshold is noticed', numbers, function (x) { x[2].s.accs[2].v += 1; }],
+ ['...a moved LOAD is noticed', numbers, function (x) { x[3].s.do[1].t = x[3].s.do[1].t.replace('30', '35'); }],
+ ['no order and no limit is only behind More', hidden, function (x) { x[1].s.accs[0].note += ' Tap INSERT 9 times if CONTROL ROD POSITION reads above 600.'; }],
+ ['...an action moved off the face is noticed', hidden, function (x) { x[4].s.why += ' If the card reads ARMED, press AUTO.'; x[4].s.do.pop(); }]].forEach(function (c) {
+  var bad = c[1](L); ck(c[0], !bad.length, bad.join(' | ')); var m = pool(); c[2](m); var red = c[1](m); ck('   red when broken', red.length > 0, red[0]); });
+/* the pure functions on a step that is not short: nothing changes */
+var old = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0];
+ck('an old step is not short, and its one line shows its own ask', !S.is(old.steps[1]) && S.line(old, { step_index: 1, accs: [] }).indexOf('ckl-line') > 0);
+var lp = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0];
+ck('the one line moves from LOAD to INSERT once the board shows 75 typed', /Type 75/.test(S.line(lp, { step_index: 1, accs: [], do_met: [false, false, false] })) && /tap INSERT/.test(S.line(lp, { step_index: 1, accs: [], do_met: [true, false, false] })));
+console.log('\n  run_ckl_short: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

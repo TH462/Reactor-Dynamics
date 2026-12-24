@@ -1190,7 +1190,7 @@ var MUTATIONS = [
     why: 'lower power 2 naming another alarm in place of Pressurizer Pressure Low -- the alarm lights unnamed in step 2 on the climb chain',
     /* the sentence is SWAPPED, not deleted: `named_alarms` grades a raised warning only on a step with an "expected" note (a caution on
      * any operating-leg step), so a bare deletion can leave the step ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
-    mutate: function (P) { var n = 0; P.steps[1].accs.forEach(function (e) { if (/Pressurizer Pressure Low/.test(e.note || '')) { e.note = e.note.replace(/ You may see an alarm: Pressurizer Pressure Low[^]*$/, ' You may see an alarm: Heatup Rate High. This is normal.'); n++; } });
+    mutate: function (P) { var n = 0; var st = P.steps[1], was = st.alarm; st.alarm = was.replace('low pressurizer pressure', 'high heatup rate'); if (st.alarm !== was) n++;   /* the face's alarm line since 2026-12-24 (short form) */
       if (n !== 1) throw new Error('lower_2_ppl_unnamed: sentence not found'); } },
   { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'invariant',
     why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman; 550 since #870)',
@@ -1799,7 +1799,7 @@ function runJob(legId, routeId, mutId, ctx) {
   var table = ROUTES[legId];
   var LCARRY = [], LCUT = { t: null, v: null };   /* #825: latch-through watches carried past Continue; the last LOAD cut */
   var byIdx = {};
-  Object.keys(table.steps || {}).forEach(function (k) { var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = table.steps[k]; });
+  Object.keys(table.steps || {}).forEach(function (k) { var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = faceSpec(proc.steps[i], table.steps[k]); });
   if (ctx && ctx.chain && table.chain_steps) Object.keys(table.chain_steps).forEach(function (k) {   // the literal player on the CHAINED plant
     var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = table.chain_steps[k];
   });
@@ -2132,7 +2132,7 @@ function runJob(legId, routeId, mutId, ctx) {
          * (6 plant-s at 60x, 60 plant-s at 600x) is invisible to this gate and to the player. */
         /* the REGISTRY's Learning label, not the live `tile_label`: in Modes 4/5 the cold-plant alarms carry their status
          * reclassification at step entry, and the note is written for the board the player reaches */
-        var nmA = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); return lb.length > 3 && lcA.indexOf(lb) >= 0; })
+        var nmA = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); return lb.length > 3 && (st.do ? faceAlarm(st.alarm, lb) : lcA.indexOf(lb) >= 0); })
           .map(function (a) { return a.id; });
         /* PER-NOTE HEDGE (CI rc12 run 50628960128, chain heatup#2 step 8): a hedged note ("can light") names an alarm the step
          * MAY raise -- it satisfies the second half (raised and named) but is not required lit. `named_req` holds only names from
@@ -3437,6 +3437,24 @@ function paceTaps(ask, off, spec) {
   return Math.min(spec.dcap || +process.env.WR_DCAP || (cm ? +cm[1] : 99), Math.max(1, Math.round(Math.abs(off) * (spec.dgain || +process.env.WR_DGAIN || 1))));
 }
 /* `named_alarms`: see the comment at its typical-route call. A function since 2026-12-23 (lane/raise4), so raise power's reading player is graded on it too. */
+/* A SHORT STEP (`do`, RD.CklShort): the typical player's numbers come off the FACE of the card -- LOAD, RATE, the temperature to insert at and the
+ * taps -- never off the route table and never off text behind More. A face without them throws, so the route cannot pass on a card that lost one. */
+function faceSpec(st, spec) {
+  var S = globalThis.RD.CklShort;
+  if (!S.is(st) || spec.policy !== 'load_stair') return spec;
+  var f = S.face(st), need = function (re) { var m = re.exec(f); if (!m) throw new Error('the face of "' + st.text + '" does not say ' + re); return m; };
+  var ld = +need(/Type (\d+) in LOAD/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:Type (\d+) in RATE|Leave RATE at (\d+))/.exec(f);
+  need(/Once a plant-minute, if AVG COOLANT TEMPERATURE/);
+  var o = Object.assign({}, spec, { to: ld, step: spec.from - ld, ins_above: +ins[1], pull: +ins[2], dwell: 60 });
+  if (rt) o.rate = +(rt[1] || rt[2]); else delete o.rate;
+  if (spec.last) { var wd = need(/tap WITHDRAW (\d+) times/); o.last = Object.assign({}, spec.last, { pull: +ins[2], wd_rate: +wd[1] }); }
+  return o;
+}
+/* the alarm line of a short step names a kind ("low pressurizer pressure"); is this alarm of a kind it names */
+function faceAlarm(line, label) {
+  var dir = /\b(High|Above Program)\b/i.test(label) ? 'high ' : /\bLow\b/i.test(label) ? 'low ' : '';
+  return !!dir && String(line || '').toLowerCase().indexOf(dir + label.replace(/\b(High|Low|Above Program)\b/gi, '').trim().toLowerCase()) >= 0;
+}
 function namedAlarms(r) {
   var nmS = (r.steps || []).filter(function (st) { return st.named; }), nmBad = [], nmCaut = 0;
   nmS.forEach(function (st) {

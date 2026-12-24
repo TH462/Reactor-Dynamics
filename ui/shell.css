@@ -3793,3 +3793,26 @@ select.num-input { width: auto; }
 .ckl-complete .m-note { white-space: pre-line; }   /* a multi-line outcome recap (TMI-2, #670 redesign); single-line notes are unchanged */
 .ckl-complete .m-note-list { text-align: left; }   /* a numbered recap is a list: centred, every line starts somewhere else (quality pass 2026-10-14) */
 
+
+/* THE SHORT FORM OF A WALKTHROUGH STEP (owner, 2026-12-24): goal, numbered actions, ticks, More. */
+.ckl-short .ckl-ico, .ckl-line { display: none; }
+.ckl-do { margin: 6px 0 4px; padding: 0; list-style: none; counter-reset: d; }
+.ckl-do li { counter-increment: d; position: relative; padding: 5px 6px 5px 28px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
+.ckl-do li::before { content: counter(d) "."; position: absolute; left: 7px; font-weight: 700; }
+.ckl-do .ckl-do-now { border-left-color: #6aa9e0; background: rgba(106, 169, 224, .13); font-weight: 600; }
+.ckl-do .ckl-do-done { color: var(--muted); }
+.ckl-do .ckl-do-done::before { content: "✓"; }
+.ckl-alarm { font-size: 13px; line-height: 1.35; color: var(--text-2); margin: 4px 0 6px; }
+.ckl-short .ckl-tick { font-size: 12.5px; font-weight: 400; border-bottom: 0; padding: 1px 0 1px 18px; text-indent: -18px; }
+.ckl-short .ckl-tick .ckl-crit-when { text-indent: 0; }
+.ckl-more-say { font-size: 13px; line-height: 1.35; color: var(--text); margin: 2px 0; }
+.ckl-more-box .ckl-why-body p { margin: 0 0 7px; }
+/* a small screen: `ckl-phone` on the element round the step shows one line; `ckl-phone-open` (its press) shows the step */
+.ckl-phone .ckl-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 10px; text-align: left; font: inherit; font-size: 14px; line-height: 1.25;
+  color: var(--text); background: rgba(106, 169, 224, .13); border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; }
+.ckl-line span { flex: 1; min-width: 0; }
+.ckl-line > i { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; }
+.ckl-phone-open .ckl-line > i { border-top: 0; border-bottom: 7px solid currentColor; }
+.ckl-phone:not(.ckl-phone-open) .ckl-short .ckl-body > :not(.ckl-line):not(.ckl-ack-row) { display: none; }
+.ckl-phone:not(.ckl-phone-open) .ckl-short:not(.ckl-ready) .ckl-ack-row { display: none; }
+.ckl-phone:not(.ckl-phone-open) .ckl-back, .ckl-phone:not(.ckl-phone-open) .ckl-head { display: none; }
