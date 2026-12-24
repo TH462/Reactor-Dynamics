@@ -1084,21 +1084,24 @@ function ck(name, ok, detail) {
   await QO.page.evaluate(function () {
     var st = RD.__dev.service().instructor.checklist.proc.steps[3];
     var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; })];
-    st.accs_ordered = false; e.v = 99; e.overtaken.v = -99;
+    e.v = 99; e.overtaken.v = -99;
   });
   await qwJump(QO.page, 3);
+  /* the rows before it ticked, as they are when a player reaches it: a short step draws four ticks at most, the open ones first (2026-12-24) */
+  await QO.page.evaluate(function () { var c = RD.__dev.service().instructor.checklist, st = c.proc.steps[3], ix = st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; });
+    c.accsState = st.accs.map(function (e, i) { return { streak: 0, met: i < ix, obs: null, graded_by: null, bag: null, implied: false, overtaken: false, otStreak: 0, voided: null }; }); });
   await QO.page.waitForTimeout(1500);
   var qot = await QO.page.evaluate(function () {
     var c = RD.__dev.service().instructor.checklist;
     var ix = c.proc.steps[3].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; });
     var acc = (RD.__dev.service()._assembleWithInstructor().instructor.checklist.accs || [])[ix] || {};
-    var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent; });
+    var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); });   // the card keeps a number and its unit together
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
   var qorow = qot.rows.filter(function (t) { return /\u0394REF fell 2 \u00B0F after LOAD rose/.test(t); })[0] || '';
   ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods moved before the load..."), never a plain tick',
      qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it/.test(qorow) &&
-     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF fell 2 \u00B0F after LOAD rose/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
+     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF fell 2 \u00B0F after LOAD rose/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow, rows: qot.rows }));
   await QO.ctx.close();
 
   /* QW17: BORON STATUS and its longest words share no pixel and stay on the card (2026-12-23: "DILUTING 749→" ran 15 to 28 px into the caption, in rc32). */

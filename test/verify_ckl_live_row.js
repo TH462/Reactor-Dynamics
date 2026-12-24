@@ -45,7 +45,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       var g = log.getBoundingClientRect(), s = a.getBoundingClientRect();
       if (!live) return { idx: -1, stepTop: Math.round(s.top - g.top) };
       var r = live.getBoundingClientRect();
-      return { idx: idx, says: live.textContent.replace(/\u00a0/g, ' '), tick: RD.__dev.service().instructor.checklist.proc.steps[RD.__dev.service().instructor.checklist.idx].accs.map(function (e) { return e.tick || e.label; }), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - g.bottom), stepTop: Math.round(s.top - g.top), tall: a.offsetHeight > log.clientHeight };
+      return { idx: idx, says: live.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'), tick: RD.__dev.service().instructor.checklist.proc.steps[RD.__dev.service().instructor.checklist.idx].accs.map(function (e) { return e.tick || e.label; }), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - g.bottom), stepTop: Math.round(s.top - g.top), tall: a.offsetHeight > log.clientHeight };
     }); };
     await p.mouse.move(5, 5);   /* the launcher click leaves the pointer over the log, which (rightly) freezes its scrolling */
     await push(4, 0); await p.waitForTimeout(500);

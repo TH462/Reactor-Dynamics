@@ -844,6 +844,7 @@
     else if (this.mode === 'follow') this._stepFollow(snapshot, simTime);
     if (this.checklist && !graded) this._stepChecklist(snapshot);
     this._moreTick();
+    this._didTick();
     this._coachStep(snapshot, simTime);
     if (!this._heldPass) this._continueRequested = false;    // a Continue click satisfies at most one pass
     this._heldPass = false;                                   // ...that ran the flow (reading hold, #811)
@@ -2440,6 +2441,23 @@
     var was = c.moreOn && c.moreOn.idx === c.idx ? c.moreOn.on : [];
     c.moreOn = { idx: c.idx, on: now.map(function (m, i) { return m || !!was[i]; }) };
   };
+  /* AN ACTION THAT IS DONE ONCE AND FOR ALL (`until.latch`, 2026-12-24): startup 10 "Hold WITHDRAW until STARTUP RATE reads +0.5, then let go" -- the rate falls back to
+   * about +0.45 once the rods stop (MEASURED), and read bare the closed phone line asked for the hold again. It counts only while the action's own row is the one
+   * the player is on. Kept in `checklist.didOn` { idx, on } as `moreOn` is: a new step starts it empty, a save carries it, a Rewind restores it. */
+  InstructorLayer.prototype._didTick = function () {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx]; if (!st || !st.do || !st.do.some(function (d) { return d.until && d.until.latch; })) return;
+    var now = this._shortReads('do', 'until'); if (!now) return;
+    var old = c.didOn && c.didOn.idx === c.idx ? c.didOn : {}, was = old.on || [], from = old.from || [], a = c.accsState || [], row = 0; while (row < (st.accs || []).length && a[row] && a[row].met) row++;
+    /* `down`: so many steps below where the rods stood when the row opened, or the 1/M prediction once the plot has one (`pred_1m`) */
+    var bank = readParam(this._lastSnapshot, 'control_bank_steps').value, pred = this._oneOverMPredSteps(this._lastSnapshot);
+    c.didOn = { idx: c.idx, from: st.do.map(function (d, i) { return from[i] != null ? from[i] : d.until && d.until.down && d.rows.indexOf(row) >= 0 ? bank : null; }), on: null };
+    c.didOn.on = st.do.map(function (d, i) { var u = d.until, f = c.didOn.from[i];
+      return !!(u && u.latch && (was[i] || (d.rows.indexOf(row) >= 0 && (u.down ? bank <= (u.pred_1m && typeof pred === 'number' ? pred : f - u.down) + 0.5 : now[i])))); });
+  };
+  InstructorLayer.prototype._doMet = function () {
+    var c = this.checklist, st = c && c.proc && c.proc.steps[c.idx], now = this._shortReads('do', 'until'), k = c && c.didOn && c.didOn.idx === c.idx ? c.didOn.on : [];
+    return now && now.map(function (m, i) { return st.do[i].until && st.do[i].until.latch ? !!k[i] : m; });
+  };
   InstructorLayer.prototype._moreShown = function () { var c = this.checklist; return c && !c.complete && c.moreOn && c.moreOn.idx === c.idx ? c.moreOn.on.slice() : null; };
   InstructorLayer.prototype._shortReads = function (list, key) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], self = this, snapshot = this._lastSnapshot;
@@ -2459,9 +2477,11 @@
     if (!st || !st.do || !snapshot || !st.do.some(function (d) { return d.when; })) { this._whenSt = null; return null; }
     var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, w = this._whenSt, key = c.procedure_id + '#' + c.idx;
     if (!w || w.key !== key || w.c !== c || t < w.t) w = this._whenSt = { key: key, c: c, on: [], since: [], set: [] };
-    w.t = t;
+    w.t = t; var bank = readParam(snapshot, 'control_bank_steps').value; if (w.bankT == null || bank !== w.bank) { w.bank = bank; w.bankT = t; }
     return st.do.map(function (d, i) {
       if (!d.when) return false;
+      if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
+      if (d.after_s && (c.enterT == null || t - c.enterT < d.after_s)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_s`: a gauge that lags says nothing about this step before then (COOLDOWN RATE, 10 plant-minutes)
       var was = !!w.on[i], set = true, all = true;   // `set`: what the player sets; `all`: with the gauges
       [].concat(d.when).forEach(function (q) {
         var v = readParam(snapshot, q.p).value, b = WHEN_BAND[q.p];
@@ -4193,7 +4213,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._shortReads('do', 'until'), when_on: this._shortWhen(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), when_on: this._shortWhen(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
@@ -4365,6 +4385,7 @@
         accs_met: this.checklist.accsState
           ? this.checklist.accsState.map(function (a) { return !!a.met; }) : null,
         accs_relief: accsRelief(this.checklist.accsState),
+        did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
         more_on: this._moreShown(),   // a short step's `more_if` lines already shown; absent in an older save: none
         /* #670 — the per-step-entry fired-set RIDES IN THE CHECKPOINT. A `scope:'full'` rewind
          * is a loadState of a saved checkpoint, so this is what makes "Rewind un-does the
@@ -4446,6 +4467,7 @@
           // #670 — restored, not re-derived: a save written before this field is an empty set,
           // which is exactly what it used to behave as.
           fired: (cs.fired || []).slice(), injected: (cs.injected || []).slice(),
+          didOn: cs.did_on ? JSON.parse(JSON.stringify(cs.did_on)) : null,
           moreOn: cs.more_on ? { idx: cs.idx, on: cs.more_on.slice() } : null,
           // absent on an older save: null, i.e. the delay and the ask start again from the load
           enterT: (cs.enter_t == null ? null : cs.enter_t), injectIn: 0,

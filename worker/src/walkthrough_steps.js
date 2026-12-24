@@ -45,7 +45,7 @@ export const WALKTHROUGH_STEPS = {
   "Raise the load to 75 MW after the boron falls.",
   "Raise the load to 90 MW. Above 103 % power the rods cannot be withdrawn.",
   "Raise the load to 100 MW. Warm the water at 95 MW first.",
-  "Hold full power for 5 plant-minutes. Keep ΔREF near zero."
+  "Stay at full power for 5 plant-minutes. Keep ΔREF near zero."
  ],
  "pwr_hold_power": [
   "Xenon, a gas that absorbs neutrons, is building up. Lower the boron to stay ahead of it.",

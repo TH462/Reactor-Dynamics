@@ -878,7 +878,7 @@ function readMenu(page) {
      * cklFollowLive -> the second red; the pointer test removed (`|| pointerBusyIn(log)`) -> the third red; `floor` -> `gr.bottom` -> the fourth red; `mid` back to
      * both edges of the view (`top <= log.scrollTop + 4 && ...`) -> the first red, for a reader who had scrolled to the panel's top.
    * THE READER WHO SCROLLED, THEN HOLDS THE MOUSE STILL (critic round 1 M1): `cklState.reading ||` dropped from cklFollowLive -> the "scrolled down
-   * and rests" check red; `reading` never cleared when the pointer leaves -> the "leaves the panel" check red; `!inView &&` dropped from
+   * and rests" check red; `reading` never cleared when the pointer leaves -> the "with More shut ... leaves the panel" check red; the cklInMore line dropped -> the "with More open" check red; `!inView &&` dropped from
    * cklNoteReader -> the "back into view" check red. */
     await (async function () {
       await page.goto(url + '&dev=1', { waitUntil: 'load' });
@@ -935,8 +935,19 @@ function readMenu(page) {
       var r3 = await where();
       await page.mouse.move(5, 5); await push(4, K - 1); await page.waitForTimeout(500); var r4 = await where();
       ck('#969: a reader who scrolled down and rests the mouse 8 s keeps their place when a row ticks, and after', r1.st > 200 && Math.abs(r2.st - r1.st) <= 2 && Math.abs(r3.st - r1.st) <= 2 && !on(r3), JSON.stringify([r1, r2, r3]));
-      ck('...and when the pointer leaves the panel, the live row is brought up', on(r4), JSON.stringify(r4));
+      /* More is open and its text is what they were reading: the panel moves only when they do (OWNER, 2026-12-22, "layout moves only when the player moves it"; short form 2026-12-24) */
+      ck('...and with More open and its text in view the panel stays there when the pointer leaves', Math.abs(r4.st - r3.st) <= 2, JSON.stringify([r3, r4]));
+      await page.evaluate(function () { document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]').click(); }); await page.waitForTimeout(500); await push(4, K - 1); await page.waitForTimeout(500);
+      var r5 = await where(); ck('...and when they close More, the live row is in view', on(r5), JSON.stringify(r5));
+      /* the same reader with More shut, on the small window: scrolled past the live row, pointer at rest, a row ticks, the pointer leaves */
+      await page.setViewportSize({ width: 1280, height: 620 }); await page.mouse.move(5, 5); await push(4, 0); await page.waitForTimeout(500);
+      r0 = await where(); await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
+      await push(4, K - 1); await page.waitForTimeout(500); var r6 = await where(); await page.mouse.wheel(0, -3000); await page.waitForTimeout(400); await push(4, K); await page.waitForTimeout(500); var r7 = await where();
+      await page.mouse.move(5, 5); await push(4, K); await page.waitForTimeout(500); var r8 = await where();
+      ck('...and with More shut, when the pointer leaves the panel, the live row is brought up', !on(r7) && on(r8), JSON.stringify([r6, r7, r8]));
       /* the same reader wheels back to the live row: the panel follows again, on the resting pointer's 5 s rule */
+      /* More open again: with it shut this card no longer scrolls far enough to lose the row */
+      await page.evaluate(function () { document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]').click(); }); await page.waitForTimeout(400);
       /* from row a, on the small window, wheeled to just above Continue: the short rows are one line each, so from any higher the last one shows too */
       await page.mouse.move(5, 5); await page.setViewportSize({ width: 1280, height: 620 }); await push(4, 0); await page.waitForTimeout(500);
       r0 = await where();

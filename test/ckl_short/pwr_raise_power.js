@@ -4,10 +4,10 @@ module.exports = function (h) {
   var act = function (x, w) { var d = x.s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error('no action "' + w + '"'); return d; };
   return {
   /* steps over the word limit. All but 9 carry the two ΔREF rules with their pace, which the replay reads and the player needs in every stage */
-  over: { 4: 88,   /* the ΔREF goal, the temperature first, then the load, then hands off, then both rod buttons and how to tap */
-    5: 75, 6: 78,  /* the reason in the goal line, both rod buttons and how to tap; three alarms that are normal */
-    7: 90,         /* + the boron wait and a fourth alarm */
-    8: 71, 9: 85 },/* 9: two load increases with the warming between them */
+  over: { 4: 90,   /* the ΔREF goal, the temperature first, then the load, then hands off, then both rod buttons and how to tap */
+    5: 77, 6: 80,  /* the reason in the goal line, both rod buttons and how to tap; three alarms that are normal */
+    7: 92,         /* + the boron wait and a fourth alarm */
+    8: 73, 9: 86 },/* 9: two load increases with the warming between them */
   known: {
   1: [['If these two are active, the reactor trips at 25 %, or at 35 %.', 'why the check is there', 'rows read BLOCKED']],
   2: [['LATCH does not work while the cause of the trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'Press LATCH']],
