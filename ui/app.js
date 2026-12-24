@@ -5352,7 +5352,7 @@
   }
   /* `why_fold` — is this step's Background folded, and has the player opened it. The open state is
    * keyed by leg + step, so it is closed again on every step entered (and after a Rewind). */
-  var cklWhyOpenKey = null, cklWhyFocus = false;
+  var cklWhyOpenKey = null, cklWhyFocus = false, cklMoreOpened = false;
   function cklWhyFolded(pr, st) {
     if (!st || !st.why) return false;
     if (st.why_fold != null) return !!st.why_fold;
@@ -5889,7 +5889,7 @@
     cklState.liveKey = liveKey;
     if (quiet || !liveEl || ck.complete || cklState.userScrolled) { cklState.livePend = false; return; }
     if (cklState.reading && !pointerInside(log)) cklState.reading = false;
-    if (!cklState.livePend || cklState.reading || pointerBusyIn(log)) return;
+    if (!cklState.livePend || cklState.reading || pointerBusyIn(log) || cklInMore(log)) return;
     cklState.livePend = false;
     var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect();
     var lb = (tl && tl.classList.contains('ckl-crit-tail')) ? tl.getBoundingClientRect().bottom : lr.bottom;
@@ -6341,7 +6341,31 @@
      * row (the last thing in the log while the leg runs) is left out of the measure */
     var rr = log.querySelector('.ckl-active:not(.ckl-last-kept) .fb-step');
     var more = log.scrollHeight - log.scrollTop - log.clientHeight > 4 + (rr ? rr.offsetHeight + 6 : 0);
+    /* a short step: text is hidden when the pinned row covers what stands before it. Read off the two, so it holds whichever box round the card scrolls. */
+    var box = $('cklLog'), sh = box && box.querySelector('.ckl-active.ckl-short:not(.ckl-last-kept) .ckl-ack-row'), pv = sh && sh.previousElementSibling;
+    if (sh) { log = box; more = !!pv && pv.getBoundingClientRect().bottom > sh.getBoundingClientRect().top + 2; }
     if (log.classList.contains('ckl-more') !== more) log.classList.toggle('ckl-more', more);
+  }
+
+  /* ...and again whenever the card or the box round it changes size without a redraw: a phone's line opened, the phone turned, a panel resized. */
+  var cklCueRO = null;
+  function cklCueWatch() {
+    var box = $('cklLog'); if (!box) return;
+    box.addEventListener('scroll', function () { cklMoreCue(box); }, { passive: true });
+    if (!window.ResizeObserver) return;
+    if (cklCueRO) cklCueRO.disconnect(); else cklCueRO = new ResizeObserver(function () { cklMoreCue($('cklLog')); });
+    cklCueRO.observe(box); [].forEach.call(box.querySelectorAll('.ckl-step'), function (e) { cklCueRO.observe(e); });
+  }
+  /* MORE WAS OPENED: bring its text into view, once, in the card's own box and never the page (the box is #cklLog or #instrLog). */
+  function cklShowMore(log) {
+    var m = log.querySelector('.ckl-more-box.ckl-why-open'); if (!m || (log.id !== 'cklLog' && log.id !== 'instrLog')) return;
+    var b = m.getBoundingClientRect(), d = Math.min(b.top - log.getBoundingClientRect().top - 4, b.bottom - cklLiveFloor(log) + 6);
+    if (d > 0) log.scrollTop += Math.ceil(d);
+  }
+  /* is the reader in More's text: the live row does not pull them out of it */
+  function cklInMore(log) {
+    var m = log.querySelector('.ckl-more-box .ckl-why-body'); if (!m) return false;
+    var b = m.getBoundingClientRect(); return b.top < cklLiveFloor(log) - 20 && b.bottom > log.getBoundingClientRect().top + 20;
   }
 
   /* THE HOLD-PROGRESS LINE (#818). A row that needs PLANT TIME as well as a reading — the rods
@@ -6420,6 +6444,7 @@
    * player is on; the ticks are the graded rows in a few words. */
   /* A phone's number pad has no Enter key; its Set key stands in (ui/phone_view.js). Drawn text only, both card forms; the stored text is unchanged. */
   function cklTouchWords(h) {
+    if (h.indexOf('ckl-short') >= 0) h = h.replace(/>[^<]+/g, RD.CklShort.nb);   // a short step's card: no line break between a number and its unit
     return window.matchMedia && window.matchMedia('(max-width: 700px) and (pointer: coarse)').matches ? h.replace(/press Enter\b(?! or Set)/g, 'press Enter or Set') : h;
   }
   function cklShortDo(st, ck, over) {
@@ -6429,13 +6454,20 @@
       if (on && ck.awaiting_ack) on = false;
       var past = !on && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
       return '<li class="' + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(RD.CklShort.say(st, k, over ? null : ck.accs)) + '</li>';
-    }).join('') + '</ol>' + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '') +
-      /* once Continue lights, this line says so: the same line, so nothing on the card moves */
-      (!RD.CklShort.warp(st, row) ? '' : ck.awaiting_ack && !over ? '<div class="ckl-alarm ckl-short-go">Press Continue.</div>' : '<div class="ckl-alarm ckl-short-warp">' + mesc(RD.CklShort.warp(st, row)) + '</div>');
+    }).join('') + '</ol>' + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '');
   }
+  /* The row over the ticks: "Checks", so that they are not read as a second list of things to do, and the suggested time warp. The warp is said while it is
+   * above 1×, or while the clock runs faster than a 1× row; every wording the step can show keeps its place, so nothing below moves when it changes. */
+  function cklShortHead(st, ck, over) {
+    if (over) return '<div class="ckl-chk-h"><b>Checks</b></div>';
+    var K = RD.CklShort, now = ck.awaiting_ack ? '' : K.warp(st, K.nextRow(st, ck.accs)) || (cklFast() ? K.ONE : '');
+    return '<div class="ckl-chk-h"><b>Checks</b><span class="ckl-warps">' + K.warps(st).concat(K.ONE).map(function (w) {
+      return w === now ? '<span class="ckl-short-warp">' + mesc(w) + '</span>' : '<i aria-hidden="true" data-w="' + mesc(K.nb(w)) + '"></i>'; }).join('') + '</span></div>';
+  }
+  function cklFast() { return !!(cklSnap && cklSnap.metadata && cklSnap.metadata.time_acceleration > 1); }
   function cklShortTicks(st, ck, over) {
     var avs = over ? st.accs.map(function () { return { met: true }; }) : (ck.accs || []);
-    return RD.CklShort.ticks(st, avs, ck.row_now).map(function (x) {
+    return cklShortHead(st, ck, over) + RD.CklShort.ticks(st, avs, ck.row_now).map(function (x) {
       var en = st.accs[x.row], av = avs[x.row] || {}, p = av.prog;
       return '<div class="ckl-crit ckl-tick' + (x.met ? ' ckl-crit-met' : '') + (x.wait ? ' ckl-crit-wait' : '') + '">' + (x.met ? (av.overtaken ? '↳ ' : '✓ ') : x.wait ? '· ' : '○ ') + mesc(en.tick || en.label) +
         (av.overtaken ? '<div class="ckl-crit-when">' + mesc(cklOvertakenSay(en)) + '</div>' : '') +
@@ -6535,7 +6567,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck),
-      (ck.do_met || []).join(), (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -7048,7 +7080,7 @@
           h += '<div class="ckl-crit"><div class="ckl-crit-when">Not verified — you injected ' +
             mesc(ck.saw_voided) + ', and what this step had to see comes off that gauge.</div></div>';
         }
-        var isObs = st.control && /^\(observe/i.test(st.control);
+        var isObs = !RD.CklShort.is(st) && st.control && /^\(observe/i.test(st.control);
         if (isObs) {
           if (st.target) h += '<div class="ckl-sub ckl-use">Watch for: ' + mesc(st.target) + '</div>';
         }
@@ -7100,7 +7132,7 @@
         /* `wait_hint: false` SUPPRESSES the generated line (#653 S9, layman playtest 2026-09-07):
          * the startup's criticality steps carry 240-900 s dwells, so the hint offered 60x, and
          * at 60x the reactor went 0 -> 12 % between two glances. A step may author the hint away. */
-        if (holdS >= 180 && st.wait_hint !== false && !lastShown && !ck.act_hold && !(st.do && RD.CklShort.warp(st, 0))) {   /* a short step's own "Time warp:" line says it */   /* the held line below says why the clock stopped */   /* a finished step has nothing left to wait for (#825) */
+        if (holdS >= 180 && st.wait_hint !== false && !lastShown && !ck.act_hold && !(st.do && RD.CklShort.warps(st).length)) {   /* a short step's own "Time warp:" line says it */   /* the held line below says why the clock stopped */   /* a finished step has nothing left to wait for (#825) */
           /* `hold` IS THE REPLAY'S DWELL, NOT A MEASUREMENT OF THE PLAYER'S STEP (#670 operator
            * pass 2, S-1). It is how long `procedures_harness` sits on the step so the plant has
            * settled before the next command, and it has been printed to the player as "About N
@@ -7523,6 +7555,8 @@
       }
       /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1): `cklFollowLive`. Never on the advance itself (the step opens at its top). */
       cklFollowLive(log, ck, advanced || firstBuild);
+      if (cklMoreOpened) { cklMoreOpened = false; cklShowMore(log); }
+      cklMoreCue(log); cklCueWatch();
       cklState.readyStep = (!!ck.awaiting_ack && !ck.complete) ? ck.step_index : null;
       /* The scroll event is asynchronous, so the guard has to outlive this frame. */
       cklState.ownTop = log.scrollTop;               /* ...and the late event for our own write is known by its position */
@@ -12938,6 +12972,7 @@
         var wfCk = latest && latest.instructor && latest.instructor.checklist;
         var wfKey = wfCk ? wfCk.procedure_id + '#' + wf.getAttribute('data-ckl-whyfold') : null;
         cklWhyOpenKey = (cklWhyOpenKey === wfKey) ? null : wfKey;
+        cklMoreOpened = cklWhyOpenKey !== null;   // ...and scrolls to the text, once (cklShowMore)
         cklWhyFocus = true;   // renderChecklist puts focus back on the rebuilt line
         if (latest) render(latest);
         return;

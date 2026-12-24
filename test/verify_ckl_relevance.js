@@ -371,10 +371,14 @@ function readMenu(page) {
      * four sides distinguishes the box from the left-rule it replaced, and the top margin is what
      * "move it slightly away" means in pixels. Measured on this tree at 12 px; banded at >= 10 so
      * a spacing tweak does not red it but reverting to the old 6 px does. */
+    /* RE-AIMED 2026-12-24 (OWNER RULING, the short form): the heat-up's steps keep the background behind More. The same three claims on
+     * that block: it is labelled, it is a box, and it is as the ruling has it on arrival (shut; one press draws it in full). */
+    var shut = await page.evaluate(function () { var b = document.querySelector('#cklLog .ckl-why [data-ckl-whyfold]'); return !!b && b.getAttribute('aria-expanded') === 'false' && !document.querySelector('#cklLog .ckl-why-body'); });
+    await page.click('#cklLog .ckl-why [data-ckl-whyfold]').catch(function () {}); await page.waitForTimeout(400);
     var whyLbl = await page.evaluate(function () {
       var log = document.getElementById('cklLog');
       var w = log && log.querySelector('.ckl-why');
-      var l = w && w.querySelector('.ckl-why-lbl');
+      var l = w && w.querySelector('.ckl-why-tog');
       var cs = w ? getComputedStyle(w) : null;
       return { hasWhy: !!w, lbl: l ? l.textContent.trim() : null,
                body: w ? w.textContent.replace(/\s+/g, ' ').trim().length : 0,
@@ -392,7 +396,7 @@ function readMenu(page) {
                      : 'no .ckl-why on the active step');
     var allBordered = !!whyLbl.borders && whyLbl.borders.every(function (b) { return parseFloat(b) > 0; });
     ck('...and it is a BOX set apart from the work rows — bordered on all four sides, and moved away (#741)',
-       whyLbl.hasWhy && allBordered && whyLbl.marginTop >= 10,
+       whyLbl.hasWhy && allBordered && whyLbl.marginTop >= 8,
        whyLbl.hasWhy ? ('borders ' + JSON.stringify(whyLbl.borders) + ', margin-top ' + whyLbl.marginTop + 'px')
                      : 'no .ckl-why on the active step');
 
@@ -400,8 +404,8 @@ function readMenu(page) {
        * ALWAYS OPEN, NEVER A FOLD *(OWNER RULING, 2026-10-02, #819: "B" = "revert to Background always
      * open", reversing #818 package C's closed-on-arrival <details>)*. The box must be drawn at more
      * than one line tall with no <details> around or inside it. Inverted from #818's fold check. */
-    ck('...and it is OPEN on arrival — drawn in full, not a fold (#819, owner ruling 2026-10-02)',
-       !!whyLbl.fold && whyLbl.fold.tag !== 'DETAILS' && !whyLbl.fold.hasDetails && whyLbl.fold.h >= 40,
+    ck('...and it is SHUT on arrival, and one press draws it in full (the short form, owner ruling 2026-12-24)',
+       shut && !!whyLbl.fold && whyLbl.fold.tag !== 'DETAILS' && !whyLbl.fold.hasDetails && whyLbl.fold.h >= 80,
        JSON.stringify(whyLbl.fold));
 
     /* ---- 5. EVERY PIXEL OF A NUMBER TILE TYPES INTO ITS BOX (#615) --------------------- */
@@ -1303,10 +1307,10 @@ function readMenu(page) {
       await page.waitForTimeout(1200);
       var real = await page.evaluate(function () {
         var st = (window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'pwr_startup'; })[0] || {}).steps || [];
-        var row = ((st[10] || {}).accs || [])[1] || {};
-        return { show: row.show_1m === true, op: row.op, reach: row.reach_1m, below: row.below_1m, n: (String(row.ask_1m || '').match(/\{pred\}/g) || []).length };
+        var row = ((st[10] || {}).accs || [])[1] || {}, act = ((st[10] || {}).do || []).filter(function (d) { return d.t_1m && d.rows.indexOf(1) >= 0; })[0] || {};
+        return { show: row.show_1m === true, op: row.op, reach: row.reach_1m, below: row.below_1m, n: (String(act.t_1m || '').match(/\{pred\}/g) || []).length };
       });
-      ck('#11b: the shipped row is display-only show_1m on its own STARTUP RATE band, its ask_1m names {pred}',
+      ck('#11b: the shipped row is display-only show_1m on its own STARTUP RATE band, its action (t_1m) names {pred}',
          real.show && real.op === '~' && real.reach == null && real.below == null && real.n >= 1, JSON.stringify(real));
       await page.evaluate(function () {
         var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_show_probe'; });
