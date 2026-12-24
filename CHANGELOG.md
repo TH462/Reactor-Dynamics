@@ -30,6 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **The two short walkthroughs come first** (owner, 2026-12-24: "Offer the two short ones first"). Pressure Control and Steam Generator Level
+  head the list as "Warm-Up", and the first is a new player's NEXT; a player who has finished any part of the cycle keeps NEXT there. Each
+  finished warm-up offers the next one at its own starting condition (`next_fresh`). Both are still preview only (`site/flags.js`).
+- **Tests:** the Instructor rule parts are sixteen, the board driver has a part D, GitHub's work is nineteen groups. No check lost.
+
 ## [Alpha 1.11.3-rc35] — 2026-12-24
 
 - **The PWR on a phone held upright** (free play): the plant diagram is rearranged for the screen, with six gauges on top, status cards

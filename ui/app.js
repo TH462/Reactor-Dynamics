@@ -7282,7 +7282,7 @@
      * launcher could live in two places since #443. */
     var btnsEl = $('cklBtns');
     if (btnsEl) {
-      var bh = (nextPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(nextPr.id) + '">Next: ' +
+      var bh = (nextPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(nextPr.id) + '"' + (pr.next_fresh ? ' data-ckl-fresh="1"' : '') + '>Next: ' +
                          mesc(legName(ui.engineKey, nextPr)) + ' ▸</button>' : '') +
         (altPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(altPr.id) + '">' + (nextPr ? 'Or: ' : 'Next: ') +
                          mesc(legName(ui.engineKey, altPr)) + ' ▸</button>' : '') +
@@ -8806,9 +8806,9 @@
                        desc: 'Raise power in stages to full power. The turbine leads and the rods follow.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
                        desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
-    pwr_pressure_control: { group: 'Full Power', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
+    pwr_pressure_control: { group: 'Warm-Up', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
                        desc: 'Lower pressure with spray, raise it with the heaters, then let AUTO do both.' },
-    pwr_sg_level:    { group: 'Full Power', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
+    pwr_sg_level:    { group: 'Warm-Up', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
                        desc: 'Hold the steam generator level by hand at half load, see it move the wrong way first when the load changes, then let AUTO do it.' },
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
@@ -8831,9 +8831,15 @@
   }
   // The first unfinished offered leg, in chain order — the Walkthroughs pane's "Next" (it was
   // the Start-here card's). legChain() already drops every gated leg, so a gated leg is never Next.
+  /* THE WARM-UPS *(OWNER, 2026-12-24: "Offer the two short ones first")*: the two short walkthroughs head the list and are a new player's NEXT. */
+  var WT_WARM = ['pwr_pressure_control', 'pwr_sg_level'];
+  function warmUps(key) { return key === 'pwr2' ? procsFor(key).filter(function (x) { return WT_WARM.indexOf(x.id) !== -1 && flagOn('procedure:' + x.id); }) : []; }
   function menuNextLegId(key) {
     var doneP = progress().completed_procedures || [];
-    var nx = legChain(key || msel.engine).filter(function (x) { return doneP.indexOf(x.id) === -1; })[0];
+    var chain = legChain(key || msel.engine);
+    /* the two warm-ups come first (WT_WARM), but only for a player who has finished no part of the cycle: a returning player is not sent back */
+    if (!chain.some(function (x) { return doneP.indexOf(x.id) !== -1; })) chain = warmUps(key || msel.engine).concat(chain);
+    var nx = chain.filter(function (x) { return doneP.indexOf(x.id) === -1; })[0];
     return nx ? nx.id : null;
   }
   function renderContinue() {
@@ -8951,10 +8957,11 @@
      * leg no group names (another plant's pool, or a leg added later and not placed yet) falls into
      * a trailing group, so nothing can drop off the list. */
     var GROUPS = msel.engine === 'pwr2' ? [
+      { title: 'Warm-Up', note: 'Two short ones, one control at a time.', ids: WT_WARM },
       { title: 'Startup', note: 'Cold Shutdown to full power.',
         ids: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'] },
-      { title: 'At Power', note: 'Hold the plant steady, by hand and in AUTO.',
-        ids: ['pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level'] },
+      { title: 'At Power', note: 'Hold the plant steady at full power.',
+        ids: ['pwr_hold_power'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }
     ] : [];
@@ -8971,7 +8978,7 @@
         (sub ? '<div class="wt-modes">' + mesc(sub) + '</div>' : '') + '</div>' +
         '<button class="btn" data-wtstart="' + mesc(x.id) + '"' + (isNext ? ' data-mcta="start_leg"' : '') + '>▶ Start</button></div>';
     }
-    var h = '<div class="m-note">' + (GROUPS.length
+    var h = '<div class="m-note">' + (warmUps(msel.engine).length ? 'New here? Start with the two warm-ups. ' : '') + (GROUPS.length
       ? 'A startup takes the plant from Cold Shutdown to full power; a shutdown brings it back. '
       : 'Work down the list. ') +
       'Take the parts in order: most offer the next when they finish. Each part loads its own ' +
@@ -12828,6 +12835,8 @@
     document.body.addEventListener('click', function (e) {
       var st = e.target.closest('[data-ckl-start]');
       if (st) {
+        var fresh = st.hasAttribute('data-ckl-fresh') && procsFor(ui.engineKey).filter(function (x) { return x.id === st.getAttribute('data-ckl-start'); })[0];
+        if (fresh && fresh.from) switchEngine(ui.engineKey, fresh.from);   /* `next_fresh`: not the plant the last one left */
         startChecklist(st.getAttribute('data-ckl-start'));
         return;
       }
