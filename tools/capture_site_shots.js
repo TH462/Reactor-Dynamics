@@ -13,7 +13,7 @@
  *   strip   strip.webp, strip_m.webp               index.html FIG. 3
  *   load    load.webp, load_m.webp                 physics.html
  *   xenon   xenon.webp, xenon_m.webp               physics.html (12 plant-hours: a few minutes)
- *   relief  relief.webp                            physics.html
+ *   natural natural.webp                           physics.html
  *
  * THE PAGES SAY WHAT THE PICTURES MUST SHOW. The script reads the captions ("AT 70 % POWER, AFTER A
  * LOAD CUT FROM 100 MWe", "STEP 1 OF 14"), drives the plant to them, compares them with the board's
@@ -77,7 +77,7 @@ function said(what, html, re) {
   const speed = (p, t) => p.evaluate((t) => { [...document.querySelectorAll('.sim-controls button')].find((x) => x.textContent.trim() === t).click(); }, t);
   const cmd = (p, c) => p.evaluate((c) => { RD.__dev.cmd(c); }, c);
   const read = (p) => p.evaluate(() => { const s = RD.__dev.service().assembleSnapshot(), i = s.instruments, t = s.true_state;
-    return { min: t.sim_time_s / 60, power: i.power_range, mwe: i.mwe_output, tavg_f: i.tavg * 1.8 + 32, psi: i.primary_pressure * 145.0377, pzr: i.pzr_level, inventory: t.core_inventory_pct, xenon: t.xenon_pct_eq, scrammed: t.scrammed }; });
+    return { min: t.sim_time_s / 60, power: i.power_range, mwe: i.mwe_output, tavg_f: i.tavg * 1.8 + 32, psi: i.primary_pressure * 145.0377, flow: i.rcs_flow, hot_f: i.thot * 1.8 + 32, cold_f: i.tcold * 1.8 + 32, xenon: t.xenon_pct_eq, scrammed: t.scrammed }; });
   async function until(p, what, ok, s) {
     let r; for (let i = 0; i < s * 2; i++) { r = await read(p); if (ok(r)) return r; await p.waitForTimeout(500); }
     throw new Error(what + ' did not happen in ' + s + ' s: ' + JSON.stringify(r));
@@ -213,7 +213,7 @@ function said(what, html, re) {
 
   if (want('load')) {   // the cut is made at the left edge of the chart
     const [from, to] = said('physics.html, load', PHYS, /CUT FROM (\d+) TO (\d+) MWe/), [span] = said('physics.html, load', PHYS, /MWe[^<]*?(\d+) MIN/);
-    const [t0, t6, t30] = said('physics.html, water', PHYS, /warms from (\d+) °F[^<]*? to about (\d+) °F[^<]*?falls back to about (\d+) °F/);
+    const [t0, t6] = said('physics.html, water', PHYS, /warms from (\d+) °F[^<]*? to about (\d+) °F/);
     const p = await sim('&dev=1'); await traces(p, ['mwe', 'power', 'tavg']);
     let r = await read(p); if (!near(r.mwe, from, 1)) throw new Error('the chart says a cut from ' + from + ' MWe; the plant starts at ' + r.mwe);
     await ride(p, 1, '10×'); const cut = await read(p);
@@ -221,7 +221,7 @@ function said(what, html, re) {
     const T = {}; await ride(p, cut.min + 6.2, '10×', (r) => extremes('tavg_f')(T, r)); r = await read(p); console.log('load, 6 min  ', JSON.stringify(r)); const six = r.tavg_f;
     await ride(p, cut.min + span, '10×', (r) => extremes('tavg_f')(T, r)); await speed(p, '1×'); await p.waitForTimeout(300);
     r = await read(p); console.log('load, after  ', JSON.stringify(r), 'Tavg ' + f1(T)); steady(r, to);
-    if (!near(cut.tavg_f, t0, 1) || !near(six, t6, 1) || !near(r.tavg_f, t30, 1)) throw new Error('the page says ' + [t0, t6, t30] + ' °F; the plant read ' + [cut.tavg_f, six, r.tavg_f]);
+    if (!near(cut.tavg_f, t0, 1) || !near(six, t6, 1)) throw new Error('the page says ' + [t0, t6] + ' °F; the plant read ' + [cut.tavg_f, six]);
     await windowOf(p, span + 'm'); await keep(p, 'load'); await chart(p, 'load', { w: 720, h: 330, hm: 360, span, unit: 'min' }); await p.context().close();
   }
 
@@ -236,16 +236,15 @@ function said(what, html, re) {
     await keep(p, 'xenon'); await chart(p, 'xenon', { w: 720, h: 330, hm: 360, span, unit: 'h' }); await p.context().close();
   }
 
-  if (want('relief')) {
-    const [lvl, inv] = said('physics.html, relief', PHYS, /READS (\d+) % WITH (\d+) % OF THE WATER/), [min] = said('physics.html, relief', PHYS, /After (\d+) minutes its gauge still reads/);
-    const p = await sim('&dev=1', true);   // the phone layout leaves the pressurizer clear of cards
-    await cmd(p, { action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }); await cmd(p, { action: 'open_porv_manual' });
-    await p.waitForTimeout(2500); await cmd(p, { action: 'close_porv' });   // the hand-operated valve is a second one: left open it adds its own flow (manual 4.2.3)
-    await ride(p, 5.5, '5×'); await cmd(p, { action: 'set_hpi', active: false });
-    await ride(p, min, '60×'); await speed(p, '1×'); await p.waitForTimeout(500);
-    const r = await read(p); console.log('relief       ', JSON.stringify(r)); await keep(p, 'relief');
-    if (!near(r.pzr, lvl, 1.5) || !near(r.inventory, inv, 1.5)) throw new Error('the caption says ' + lvl + ' % and ' + inv + ' %; the plant reads ' + JSON.stringify(r));
-    await wide(await clip(p, 172.6, 411, 281.5, 613, 3.4), 'relief.webp', 720, 0.86); await p.context().close();
+  if (want('natural')) {   // the phone layout, cropped as the home page's loop picture is
+    const [min] = said('physics.html, FIG. 3', PHYS, /COOLANT LOOP (\d+) MINUTES AFTER THE PUMP STOPPED/);
+    const [flow] = said('physics.html, flow', PHYS, /flow has leveled out near (\d+) % of normal/), [hot, cold] = said('physics.html, legs', PHYS, /leaves the reactor at (\d+) °F[^<]*?returns at (\d+) °F/);
+    const p = await sim('&dev=1', true);
+    await cmd(p, { action: 'scram' }); await cmd(p, { action: 'set_rcp', running: false }); const t0 = (await read(p)).min;
+    await ride(p, t0 + min, '10×'); await speed(p, '1×'); await p.waitForTimeout(500);
+    const r = await read(p); console.log('natural      ', JSON.stringify(r)); await keep(p, 'natural');
+    if (!near(r.flow, flow, 0.5) || !near(r.hot_f, hot, 1.5) || !near(r.cold_f, cold, 1.5)) throw new Error('the page says ' + flow + ' %, ' + hot + ' °F and ' + cold + ' °F; the plant reads ' + JSON.stringify(r));
+    await wide(await clip(p, 0, 410.5, 393, 725, 2.7), 'natural.webp', 1400, 0.86); await p.context().close();
   }
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
