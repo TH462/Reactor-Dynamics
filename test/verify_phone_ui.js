@@ -151,7 +151,11 @@ function same() {   // the phone's figures against the board's own tiles and dri
   function key(p, t) { return p.locator('.pv-bar .pv-key', { hasText: t }).tap(); }
   function zone(p, t) { return p.locator('.pv-zone[aria-label="' + t + '"]').tap(); }
   function sheet(p, k) { return p.evaluate(function (k) { if (k) RD.PhoneView.openSheet(k); else RD.PhoneView.closeSheet(); }, k); }
-  async function fast(p, n) { for (var j = 0; j < n; j++) { await p.evaluate(function () { document.querySelector('[data-speed="60"]').click(); }); await p.W(400); } }
+  /* n turns of 0.4 s at 60x, and on a slow machine as many more as the plant needs for 20 plant-seconds a turn (CI run 51548500233: the leak had not got far enough) */
+  async function fast(p, n) {
+    var T = function () { return p.evaluate(function () { return RD.PwrBoard.lastSnapshot().metadata.sim_time; }); }, t0 = await T();
+    for (var j = 0; j < n || (j < n * 15 && await T() - t0 < n * 20); j++) { await p.evaluate(function () { document.querySelector('[data-speed="60"]').click(); }); await p.W(400); }
+  }
   function on(p) { return p.evaluate(function () { return RD.PhoneView.active() && !!document.querySelector('.pv-top'); }); }
   async function touch(p, sel) {
     var b = await p.evaluate(function (q) { var r = document.querySelector(q).getBoundingClientRect(); return [r.left + 20, r.top + 20]; }, sel);
@@ -321,10 +325,10 @@ function same() {   // the phone's figures against the board's own tiles and dri
     tags: async function () {
       var p = await open(360, 640, true), st = function () { return p.evaluate(function () { var s = RD.PwrBoard.lastSnapshot().instruments; return { a: !!s.accumulators_discharging, v: s.adv_valve >= .5, t: [].map.call(document.querySelectorAll('.pv-tag'), function (e) { return getComputedStyle(e).visibility === 'visible'; }) }; }); };
       var s0 = await st(), bad = []; await cmd(p, { action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); var s1 = s0;
-      for (var i = 0; i < 60 && !s1.a; i++) { await cmd(p, { action: 'set_speed', value: 60 }); await p.W(300); s1 = await st(); }
+      for (var i = 0; i < 500 && !(s1.a && s1.t[0]); i++) { await cmd(p, { action: 'set_speed', value: 60 }); await p.W(300); s1 = await st(); }
       if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/tag_accumulators_360x640.png' }); bad = (await p.evaluate(measure)).concat(await p.evaluate(drawing));
       await fresh(p); await p.W(600); await sheet(p, 'steam'); await p.locator('[data-item="bdAdvMan"] button').tap(); await p.W(300); var o = await p.evaluate(function () { var i = document.querySelector('[data-item="bdAdvSp"] input'); return i && !i.disabled; });
-      if (o) { await p.locator('[data-item="bdAdvSp"] input').tap(); await p.W(150); await p.keyboard.type('40'); await p.locator('[data-item="bdAdvSp"] .pv-set').tap(); } await p.W(4000); await sheet(p); await p.W(400); var s2 = await st();
+      if (o) { await p.locator('[data-item="bdAdvSp"] input').tap(); await p.W(150); await p.keyboard.type('40'); await p.locator('[data-item="bdAdvSp"] .pv-set').tap(); } await p.W(4000); await sheet(p); await p.W(400); var s2 = await st(); for (i = 0; i < 100 && !(s2.v && s2.t[1]); i++) { await p.W(300); s2 = await st(); }
       if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/tag_air_360x640.png' }); bad = bad.concat(await p.evaluate(measure), await p.evaluate(drawing));
       ok('tags', !s0.t[0] && !s0.t[1] && s1.a && s1.t[0] && s2.v && s2.t[1] && !bad.length, 'the two labels show only while the accumulators inject (' + s1.t[0] + ') and the atmospheric dump is open (' + s2.t[1] + '), on nothing else: ' + (bad.join('; ') || 'clear')); await p.context().close();
     },
