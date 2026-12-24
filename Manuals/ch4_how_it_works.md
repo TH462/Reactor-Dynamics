@@ -147,7 +147,7 @@ After a trip nothing destroys xenon, so it climbs much further than after a smal
 
 At its highest it held the reactor back by a further 2,100 pcm. A pcm is a unit for how far the chain reaction is from balance. That is about half of what the whole control bank can do. If you restart in this period, expect to pull the rods much further or to dilute the boron. As the xenon fades, the reactor moves back toward starting. Watch for that.
 
-### 4.2.3 Boiling and a false level
+### 4.2.3 When the loop boils
 
 If pressure falls far enough, **SUBCOOLING MARGIN** reaches 0 and the coolant boils. Steam in the loop pushes water up into the pressurizer. The level rises while the plant loses water.
 
@@ -164,9 +164,9 @@ With injection left running, the water never fell below 98 %, and the margin ret
 
 Do not leave the valve on **OPEN**. It then opens much further, and the plant loses water about four times as fast: 16 % was left after 1 hour. The margin was 0 within 2 minutes, and it stayed at 0 with injection running.
 
-The rule: **when the margin is 0, do not believe the pressurizer level.** Leave emergency injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
+The rule: **when the margin is 0, the pressurizer level does not tell you how much water is in the loop.** Leave emergency injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
 
-## 4.3 What a gauge shows and what is true
+## 4.3 How the gauges work
 <!-- was 03 §16.0 -->
 
 The board shows what the gauges say. A gauge differs from the plant in four ways.

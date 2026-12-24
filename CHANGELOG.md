@@ -47,7 +47,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The two short walkthroughs come first** (owner, 2026-12-24: "Offer the two short ones first"). Pressure Control and Steam Generator Level
   head the list as "Warm-Up", and the first is a new player's NEXT; a player who has finished any part of the cycle keeps NEXT there. Each
-  finished warm-up offers the next one at its own starting condition (`next_fresh`). Both are still preview only (`site/flags.js`).
+  finished warm-up offers the next one at its own starting condition (`next_fresh`). Both are public now (`site/flags.js`).
 - **A speaker icon beside Main Menu mutes and unmutes the sound** (owner, 2026-12-24); the volume stays in Settings. It follows the `sound` flag, still preview.
 - **On a phone held upright, the Main Menu, Manual, Help, Feedback and Settings windows fill the screen** (owner, 2026-12-24): keys are at least
   44 px high, the manual's chapters are a row above the page instead of a column beside it, and Help describes the phone's layout. A text box
