@@ -422,7 +422,9 @@
         var once = /Above (\d+(?:\.\d+)?) % REACTOR POWER, limit WITHDRAW to one tap/.exec(ask), pr = (s.instruments || {}).power_range; pr = pr && typeof pr === 'object' ? pr.value : pr;
         if (once && D < lo && typeof pr === 'number' && Math.round(pr * 10) / 10 > +once[1]) n = 1;   /* #963 round 2: raise 9c, one tap a set above 101 % (the 103 % rod stop) */
         if (D < lo) {
-          var lm = /At CONTROL ROD POSITION (\d+) or more, lower the boron target (\d+) ppm instead/.exec(ask),
+          /* a short step's dose is a `fix` action, drawn once the rods read 619: not in `ask` */
+          var fx = (st.do || []).filter(function (d) { return d.fix && d.rows.indexOf(j) >= 0; }).map(function (d) { return d.t; }).join(' ');
+          var lm = /(?:At CONTROL ROD POSITION|Rods at) (\d+)(?: or more,|:) lower the boron target (\d+) ppm (?:instead|once)/.exec(ask + ' ' + fx),
               lw = /up to (\d+) plant-minutes/.exec((en && en.note) || '');
           if (lm) {
             if (trim.lowT !== null && now - trim.lowT < 60 * (lw ? +lw[1] : 40)) return;

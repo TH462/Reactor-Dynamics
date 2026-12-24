@@ -868,6 +868,7 @@ function readMenu(page) {
 
     /* ---- 7d. THE LIVE ROW COMES UP FOR A PLAYER WHOSE MOUSE RESTS IN THE LOG (#969, layman pass 2026-12-22, raise power 4f at 1600x1000).
      * Continue is in the log, so the press leaves the pointer there. The plant is frozen, the rows are met one at a time, a broadcast each.
+     * 1280x620 SINCE 2026-12-24 (the short form): step 4 fits whole at 1366x768 and above, so nothing there has to scroll; at 620 its rows start under Continue.
      * INJECTION-PROVEN: `pointerBusyIn(log)` -> `pointerInside(log)` in cklFollowLive -> the first red; `cklState.reading ||` dropped from
      * cklFollowLive -> the second red; the pointer test removed (`|| pointerBusyIn(log)`) -> the third red; `floor` -> `gr.bottom` -> the fourth red; `mid` back to
      * both edges of the view (`top <= log.scrollTop + 4 && ...`) -> the first red, for a reader who had scrolled to the panel's top.
@@ -876,7 +877,7 @@ function readMenu(page) {
    * cklNoteReader -> the "back into view" check red. */
     await (async function () {
       await page.goto(url + '&dev=1', { waitUntil: 'load' });
-      var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1600, height: 1000 });
+      var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1280, height: 620 });
       await page.waitForTimeout(1200);
       await page.click('[data-mmode="walkthroughs"]'); await page.waitForTimeout(400);
       await page.click('[data-wtstart="pwr_raise_power"]'); await page.waitForTimeout(800);
@@ -894,7 +895,7 @@ function readMenu(page) {
         var end = tl && tl.classList.contains('ckl-crit-tail') ? tl.getBoundingClientRect().bottom : r ? r.bottom : 0;
         return { st: Math.round(log.scrollTop), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - Math.min(g.bottom, ack.top)), tail: Math.round(end - Math.min(g.bottom, ack.top)), x: g.left + g.width / 2, y: g.top + g.height / 2 };
       }); };
-      var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[3].accs.findIndex(function (e) { return /Bring ΔREF back/.test(e.ask || ''); }); });
+      var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[3].accs.findIndex(function (e) { return e.p === 'tavg_tref_dev_c' && e.hold_s; }); });
       var on = function (w) { return w.top >= -1 && w.bot <= 1; };
       await page.mouse.move(5, 5);
       await push(4, K - 1); await page.waitForTimeout(500);
@@ -918,6 +919,8 @@ function readMenu(page) {
       /* scroll to BACKGROUND, rest 8 s, then a row ticks (raise power 4, 1440x900: pulled from 1343 to 537 before the fix) */
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.mouse.move(5, 5); await push(4, K - 2); await page.waitForTimeout(500);
+      /* the background is behind More: open it, there is nothing to scroll to otherwise */
+      await page.evaluate(function () { var b = document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await page.waitForTimeout(400);
       var r0 = await where();
       await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(600);
       var r1 = await where();
@@ -929,11 +932,11 @@ function readMenu(page) {
       ck('#969: a reader who scrolled down and rests the mouse 8 s keeps their place when a row ticks, and after', r1.st > 200 && Math.abs(r2.st - r1.st) <= 2 && Math.abs(r3.st - r1.st) <= 2 && !on(r3), JSON.stringify([r1, r2, r3]));
       ck('...and when the pointer leaves the panel, the live row is brought up', on(r4), JSON.stringify(r4));
       /* the same reader wheels back to the live row: the panel follows again, on the resting pointer's 5 s rule */
-      /* from row a, on the smaller window: step 4 is short enough since 2026-12-23 that its last two rows fit one view */
-      await page.mouse.move(5, 5); await page.setViewportSize({ width: 1366, height: 768 }); await push(4, 0); await page.waitForTimeout(500);
+      /* from row a, on the small window, wheeled to just above Continue: the short rows are one line each, so from any higher the last one shows too */
+      await page.mouse.move(5, 5); await page.setViewportSize({ width: 1280, height: 620 }); await push(4, 0); await page.waitForTimeout(500);
       r0 = await where();
       await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
-      var b0 = await where(); await page.mouse.wheel(0, b0.top - 20); await page.waitForTimeout(500); var b1 = await where();
+      var b0 = await where(); await page.mouse.wheel(0, b0.bot + 4); await page.waitForTimeout(500); var b1 = await where();
       await push(4, K); await page.waitForTimeout(300); var b2 = await where();
       for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K); }
       var b3 = await where();
