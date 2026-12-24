@@ -420,12 +420,12 @@ head('THE WEDGES  [each ride extends past where the old gate stopped]');
   EN.step(eng, DT);
   EN.command(eng, 'rhr_hx', 1.0);
   EN.command(eng, 'station_blackout', true);
-  EN.command(eng, 'aux_spray', 1.0);
+  EN.command(eng, 'pzr_spray_manual', 1.0);
   var ts = ride(eng, 60);
   ck('blackout-kills-aux-spray',
-     'a full blackout kills AUX SPRAY (charging-pump driven — its own header\'s law)',
-     (eng._pzr.aux_spray_kgs || 0) === 0,
-     'aux_spray ' + (eng._pzr.aux_spray_kgs || 0).toFixed(2) + ' kg/s with ac_available ' +
+     'a full blackout with the coolant pump stopped leaves no spray at all (#973)',
+     eng._pzr.spray_frac === 0,
+     'delivered ' + eng._pzr.spray_frac + ' with ac_available ' +
      ts.ac_available);
   var kJ0 = eng.rh.removed_kJ;
   ride(eng, 10);

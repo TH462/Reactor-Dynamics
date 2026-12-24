@@ -43,6 +43,7 @@ const INJECT = {
   underlow: css('.lsn-under { height: 30px !important; }'),
   squeeze: css('.scanline.lesson { flex-wrap: nowrap !important; } .scanline.lesson > .lsn-choices { flex: 0 0 auto !important; }'),
   melts: js(() => { const f = RD.LessonRunner.prototype.feed; RD.LessonRunner.prototype.feed = function (s, w, e) { f.call(this, s, w, e); if (this.phase === 'yes' && this.step().id === 'valve' && w - this.lineAt > 3000) this.say(this.step().ask); }; }),
+  gear: css('.scanline.lesson + .bottom-row #graphWindow [data-win] { min-width: 4.4em !important; }'),
   buttons: css('.scanline.lesson + .bottom-row #graphWindow [data-win] { min-width: 0 !important; }'),
   shutquiet: js(() => { const S = RD.LESSONS.lesson_shut_down.steps.find(s => s.id === 'nocool'), o = S.outline; S.outline = r => o(r).slice(0, 2); }),
   boardwords: js(() => { RD.LESSONS.lesson_shut_down.plain = {}; }),
@@ -145,6 +146,8 @@ async function play(b, W, H, keys) {
   await p.waitForSelector('#scannerPanel.lesson'); await p.waitForFunction(() => document.getElementById('lessonLine').textContent);
   await p.waitForTimeout(600);
   const boxOf = (s, k) => (s.boxes.split('\n').find(x => x.startsWith(k)) || '');
+  const gear = await p.evaluate(() => { const g = document.getElementById('chartOptsBtn').getBoundingClientRect(), c = document.querySelector('.strip-chart').getBoundingClientRect(); return Math.round(c.right - g.right); });
+  ck('the chart\'s gear button stands inside the chart' + at, gear >= 0, gear + ' px');
   let s = await p.evaluate(look); const home = s.boxes, moved = [], over = [], dead = [], cross = [], named = [], two = [], pane0 = s.pane, unnamed = [], cut = [];
   /* the page picks one row or two by its font (fitBar), and GitHub's own font needs two at 1366: the Mac's must give one, the wide font two */
   const tall = await p.evaluate(() => document.getElementById('scannerPanel').classList.contains('lsn-tall')), forced = !!process.env.RD_WIDE_FONT, mac = process.platform === 'darwin' && !forced;
@@ -223,7 +226,14 @@ async function play(b, W, H, keys) {
   /* two presses of the key where the second would land on "Show me", which presses SCRAM */
   const twice = async () => {
     await p.waitForTimeout(550);
-    if (!keys) { await p.dblclick('#lessonKey'); await p.waitForTimeout(120); await p.click('#lessonKey', { timeout: 300 }).catch(() => {}); return; }
+    /* the third click is sent by the page itself, 120 ms after the double click: from here it came more than the half second later on GitHub's machine
+     * (CI run 51475434116), which is a new press. Later than 450 ms after the first press it is not sent, and that is said. */
+    if (!keys) {
+      await p.evaluate(() => { const k = document.getElementById('lessonKey'); let t = null; window.__third = 'not sent';
+        k.addEventListener('click', () => { if (t == null) t = performance.now(); }, true);
+        k.addEventListener('dblclick', () => setTimeout(() => { const d = performance.now() - t; if (d < 450) k.click(); window.__third = (d < 450 ? 'sent at ' : 'too late, ') + Math.round(d) + ' ms'; }, 120), { once: true }); });
+      await p.dblclick('#lessonKey'); await p.waitForTimeout(400); console.log('    third click: ' + await p.evaluate(() => window.__third)); return;
+    }
     await p.focus('#lessonKey'); for (let i = 0; i < 30; i++) { await p.keyboard.down('Enter'); await p.waitForTimeout(40); } await p.keyboard.up('Enter');
   };
   await twice(); await see(900); let now = await live();

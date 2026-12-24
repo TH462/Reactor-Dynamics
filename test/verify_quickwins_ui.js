@@ -914,15 +914,15 @@ function ck(name, ok, detail) {
   var early = (await lp.textContent('#manualContent')).slice(0, 40); await lp.waitForTimeout(6000);
   ck('QW14 the manual says it is loading until its script arrives, then fills', /Loading the manual/.test(early) && (await lp.textContent('#manualContent')).length > 500, early);
   await lp.close();
-  await qm.click('#manualBtn'); await qm.click('[data-msec="04_normal_operations"]');
+  await qm.click('#manualBtn'); await qm.click('[data-msec="ch5_running"]');
   var got = await Promise.all([qm.waitForEvent('popup', { timeout: 10000 }).catch(function () { return null; }), qm.click('#manualTab')]), tab = got[0], mtab = null;
   if (tab) { await tab.waitForSelector('main section'); await tab.waitForTimeout(400);
-    mtab = await tab.evaluate(function () { var s = document.getElementById('doc-04_normal_operations').getBoundingClientRect(), bad = [];
+    mtab = await tab.evaluate(function () { var s = document.getElementById('doc-ch5_running').getBoundingClientRect(), bad = [];
       document.querySelectorAll('a[href^="#"]').forEach(function (a) { if (!document.getElementById(a.getAttribute('href').slice(1))) bad.push(a.getAttribute('href')); });
       return { n: document.querySelectorAll('main section').length, nav: document.querySelectorAll('nav a').length, top: Math.round(s.top), bad: bad.length, side: document.documentElement.scrollWidth - innerWidth, title: document.title }; });
     await shot(tab, 'qw14_manual_tab'); await tab.reload().catch(function () {}); await tab.waitForTimeout(400); mtab.again = await tab.evaluate(function () { return document.querySelectorAll('main section').length; }); }
   ck('QW14 the manual opens in a new tab at the chapter being read, whole, with no dead links, and survives a refresh',
-     !!mtab && mtab.n === 13 && mtab.nav === 13 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 13   /* 14 -> 13 MEASURED 2026-12-12: stale since 510905aa removed chapter 11 from the pack (13 docs at f197d701) */, JSON.stringify(mtab));
+     !!mtab && mtab.n === 9 && mtab.nav === 9 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 9   /* 13 -> 9 2026-12-23: the eight-chapter manual and its contents page. */ /* 14 -> 13 MEASURED 2026-12-12: stale since 510905aa removed chapter 11 from the pack (13 docs at f197d701) */, JSON.stringify(mtab));
   await qm.context().close();
   // ---- QW15: THE DRAG BARS (owner, 2026-12-11): drawn without a pointer near, in the gaps at the diagram's right and
   // bottom, over no board tile and no Scanner; each still drags, and the diagram grows.
@@ -1078,10 +1078,10 @@ function ck(name, ok, detail) {
     var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent; });
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
-  var qorow = qot.rows.filter(function (t) { return /\u0394REF, beside the rod drives, has fallen 2 \u00B0F/.test(t); })[0] || '';
+  var qorow = qot.rows.filter(function (t) { return /\u0394REF has fallen 2 \u00B0F/.test(t); })[0] || '';
   ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods moved before the load..."), never a plain tick',
      qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it/.test(qorow) &&
-     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF, beside the rod drives, has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
+     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
   await QO.ctx.close();
 
   await browser.close();

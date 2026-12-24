@@ -47,8 +47,8 @@ function ck(name, pass, detail) {
 // line. Index-table rows alone do not define one — a row can name a procedure
 // that was never written, which is exactly the dangling case check 3 catches.
 var defined = {};
-fs.readdirSync(path.join(ROOT, 'Manuals')).filter(function (f) { return /\.md$/.test(f); }).forEach(function (f) {
-  var src = fs.readFileSync(path.join(ROOT, 'Manuals', f), 'utf8');
+require('../tools/manual_tables.js').docs().forEach(function (d) {
+  var f = d.file, src = d.text;
   (src.match(/^###\s+(PWR-[NTE]\d+[a-z]?)/gm) || []).forEach(function (m) {
     defined[m.replace(/^###\s+/, '')] = f;
   });
