@@ -93,7 +93,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     opts = opts || {};
     var p = await ctx.newPage();
     p.on('pageerror', function (e) { errs.push(e.message); });
-    await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    await p.goto(URL); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     if (!process.env.NOFONT) await p.addStyleTag({ content: FONT });   // NOFONT=1: the system font, for screenshots
     await p.evaluate(function () {
       window.__ev = [];
@@ -146,7 +146,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   var lived = (Date.now() - t0) / 1000;
   ck('it goes away on its own at ~10 s and files {timeout}', !(await shown(p)) && lived > 9 && lived < 11.5 && (await acts(p)) === 'shown,timeout',
     lived.toFixed(1) + ' s, ' + await acts(p));
-  await p.reload(); await p.waitForSelector('#mainMenuBtn');
+  await p.reload(); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
   await p.evaluate(function () { window.__ev = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, pr) { window.__ev.push({ n: n, p: RD.Telemetry._clean(n, pr) || {} }); return o.apply(this, arguments); }; });
   await closeMenu(p); await p.click('#tabbar button[data-tab="instructor"]'); await p.click('#tabbar button[data-tab="failures"]');
   await p.evaluate(function () { RD.__dev.nudge().runS = 200; });
@@ -155,10 +155,16 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   await ctx.close();
 
   /* ---- 2. fresh browsers: each way out ---- */
+  /* Free play held upright is the phone board, which has no tab row; a walkthrough keeps the older small layout these checks are about. */
+  async function oldPhone(q) {
+    if (!await q.evaluate(function () { return RD.PhoneView.active(); })) return;
+    await q.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); });
+    await q.waitForFunction(function () { return !RD.PhoneView.active(); }, null, { timeout: 15000 }); await q.waitForTimeout(500);
+  }
   async function fresh(w, h) {
     var c = await ctxFor(w || 1440, h || 900), q = await open(c);
-    await closeMenu(q);
-    await q.click('#tabbar button[data-tab="failures"]');
+    await closeMenu(q); await oldPhone(q);
+    await q.click('#tabbar button[data-tab="' + ((w || 1440) < 700 ? 'indications' : 'failures') + '"]');
     await q.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
     return { c: c, p: q };
   }
@@ -223,7 +229,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   for (var vp of [[1440, 900], [1366, 768]]) {
     var cg = await ctxFor(vp[0], vp[1]), pg = await cg.newPage();
     pg.on('pageerror', function (e) { errs.push(e.message); });
-    await pg.goto(URL); await pg.waitForSelector('#mainMenuBtn');
+    await pg.goto(URL); await pg.waitForSelector('#mainMenuBtn', { state: 'attached' });
     await closeMenu(pg); await pg.click('#tabbar button[data-tab="failures"]');
     await pg.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
     var cl = await pg.evaluate(function () {
@@ -238,7 +244,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     await cg.close();
   }
   var cgp = await ctxFor(390, 844), pgp = await cgp.newPage();
-  await pgp.goto(URL); await pgp.waitForSelector('#mainMenuBtn'); await closeMenu(pgp); await pgp.click('#tabbar button[data-tab="failures"]');
+  await pgp.goto(URL); await pgp.waitForSelector('#mainMenuBtn', { state: 'attached' }); await closeMenu(pgp); await oldPhone(pgp); await pgp.click('#tabbar button[data-tab="indications"]');
   await pgp.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
   if (SHOTS) await pgp.screenshot({ path: path.join(SHOTS, 'nudge_390.png') });
   if (SHOTS && await shown(pgp)) { await pgp.click('#fbNudgeGo'); await pgp.waitForTimeout(300); await pgp.screenshot({ path: path.join(SHOTS, 'form_390.png') }); }
@@ -248,7 +254,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   var OURL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&init=hot_full_power&dev=1&opener=1';
   var co = await ctxFor(1440, 900), po = await co.newPage();
   po.on('pageerror', function (e) { errs.push(e.message); });
-  await po.goto(OURL); await po.waitForSelector('#mainMenuBtn');
+  await po.goto(OURL); await po.waitForSelector('#mainMenuBtn', { state: 'attached' });
   await po.addStyleTag({ content: FONT });
   await po.evaluate(function () { window.__ev = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, pr) { window.__ev.push({ n: n, p: RD.Telemetry._clean(n, pr) || {} }); return o.apply(this, arguments); }; });
   if (await po.isVisible('#missionOverlay')) await po.click('#missionClose');

@@ -1,7 +1,7 @@
 /* The PWR board on a phone held upright (ui/phone_view.js). Every rule hangs off .pv / .pv-on, which only that file sets. */
 html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; background: #05090d; }
 .app.pv {
-  --pv-font: -apple-system, system-ui, "Segoe UI", sans-serif;
+  --pv-font: -apple-system, BlinkMacSystemFont, Roboto, "Segoe UI", Arial, sans-serif;   /* by name, no system-ui: a wide default (DejaVu on Linux) runs the labels together */
   position: fixed; inset: 0; display: flex; flex-direction: column; gap: 0; min-height: 0; height: 100vh; height: 100dvh; width: 100%; padding: 0;
   padding-top: env(safe-area-inset-top); background: #05090d; font-family: var(--pv-font); overflow: hidden;
 }
@@ -32,8 +32,8 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .app.pv .pwr-board-stage text { text-rendering: geometricPrecision; }
 .pv-over { position: absolute; inset: 0; z-index: 5; }
 .pv-over > * { position: absolute; }
-.pv-read { white-space: nowrap; pointer-events: none; font: 600 14px/16px var(--pv-font); font-variant-numeric: tabular-nums; }
-.pv-read i, .pv-card i { font: 500 12px/15px var(--pv-font); color: #9db0be; }
+.pv-read { white-space: nowrap; pointer-events: none; font: 600 14px/15px var(--pv-font); font-variant-numeric: tabular-nums; }
+.pv-read i, .pv-card i { font: 500 12px/15px var(--pv-font); color: #9db0be; } .pv-read i { line-height: 12px; }
 .pv-read i { margin-right: 4px; } .pv-read b { font: inherit; color: #6fd59a; }
 .pv-read.pv-s i { display: block; margin: 0; line-height: 13px; }
 .pv-read.pv-c { transform: translateX(-50%); text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; }
@@ -84,7 +84,7 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 
 .pv-sheet .pv-set { flex: none; height: 100%; min-width: 56px; padding: 0 10px; margin-left: 6px; border-color: #4aa3ff; color: #cfe6ff; } .pv-sheet .pv-set:disabled { opacity: .45; }
 /* the chart's names beside the traces: a wider column (app.js CHART_PLOT_FRAC), whole words only */
-.app.pv .lane-value { min-width: 82px; } .app.pv .lane-value .lane-name { font-size: 11.5px; letter-spacing: -.03em; overflow-wrap: normal; } .app.pv .chart-xaxis { padding-right: 24%; } .app.pv .chart-xaxis span:nth-child(2), .app.pv .chart-xaxis span:nth-child(4), .app.pv .chart-xaxis span:nth-child(5) { visibility: hidden; }   /* long windows write hours: every label there ran into the next */
+.app.pv .lane-value { min-width: 82px; } .app.pv .lane-name { font-family: var(--pv-font) !important; } .app.pv .lane-value .lane-name { font-size: 11.5px; letter-spacing: -.03em; overflow-wrap: normal; } .app.pv .chart-xaxis { padding-right: 24%; } .app.pv .chart-xaxis span:nth-child(2), .app.pv .chart-xaxis span:nth-child(4), .app.pv .chart-xaxis span:nth-child(5) { visibility: hidden; }   /* long windows write hours: every label there ran into the next */
 
 /* the shell's own panels, over the diagram and under the gauges */
 .app.pv { --pv-panel-top: calc(158px + env(safe-area-inset-top)); --pv-panel-bottom: calc(59px + env(safe-area-inset-bottom)); }
