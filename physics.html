@@ -112,27 +112,28 @@
     <div>
       <table class="methods">
         <tr class="grp"><th scope="colgroup" colspan="2">Reactor</th></tr>
-        <tr><th scope="row">Delayed neutrons</th><td>Point kinetics with six groups of delayed neutrons. About 0.65&nbsp;% of the neutrons come late, 13&nbsp;seconds on average. Without them power would change too fast to control.</td></tr>
-        <tr><th scope="row">Doppler effect</th><td>Hotter fuel absorbs more neutrons, so a rise in power slows itself.</td></tr>
-        <tr><th scope="row">Water temperature</th><td>Water slows neutrons so that they can split atoms. Warm water is thinner and does this less well. Boron in the water weakens the effect.</td></tr>
-        <tr><th scope="row">Xenon and iodine</th><td>Split atoms leave iodine, which turns into xenon over several hours. Xenon goes away by its own decay or by absorbing a neutron.</td></tr>
-        <tr><th scope="row">Decay heat</th><td>The heat left after a shutdown, in four groups fitted to the ANS&nbsp;5.1 standard.</td></tr>
-        <tr><th scope="row">Core damage</th><td>Above about 2012&nbsp;&deg;F (1100&nbsp;&deg;C) the metal around the fuel reacts with steam and gives off heat and hydrogen.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Coolant</th></tr>
-        <tr><th scope="row">Water and steam</th><td>Nine sections of coolant loop, each with its own temperature, that can boil. Properties are fitted to the IAPWS-95 standard. Pump, friction and density set the flow.</td></tr>
-        <tr><th scope="row">Pressurizer</th><td>A region of steam above water. Heaters boil the water, spray condenses the steam, and the pressure is what results.</td></tr>
-        <tr><th scope="row">Boron</th><td>Tracked by weight as water is added and drawn off.</td></tr>
-        <tr><th scope="row">Pipe breaks</th><td>Water leaves at choked flow, the limit that applies in a real break.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Steam side</th></tr>
-        <tr><th scope="row">Steam generator</th><td>One body of water and steam, gaining feedwater and losing steam. At full power it holds enough water for about 78&nbsp;seconds without feedwater.</td></tr>
-        <tr><th scope="row">Feedwater</th><td>The automatic control compares level, steam flow and feed flow, as real plants do.</td></tr>
-        <tr><th scope="row">Turbine</th><td>The simplest part. Output is the heat in the steam that the valves let through, times a fixed efficiency of one third.</td></tr>
-        <tr><th scope="row">Condenser</th><td>Its vacuum depends on the cooling water. Warm water gives less vacuum and fewer megawatts.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Safety and controls</th></tr>
-        <tr><th scope="row">Emergency cooling</th><td>The pumps deliver less against higher pressure. The accumulators, tanks under gas pressure, empty by themselves when pressure falls.</td></tr>
-        <tr><th scope="row">Containment</th><td>One volume of air and steam, with spray, fan coolers and walls that soak up heat.</td></tr>
-        <tr><th scope="row">Automatic trips</th><td>Most settings and delays come from published documents for the Ginna plant in New York.</td></tr>
-        <tr><th scope="row">Gauges</th><td>Each lags a little and carries noise. The trips and automatic controls read the same gauges as you.</td></tr>
+        <tr><th scope="row">Neutron kinetics</th><td>Point kinetics with six delayed-neutron groups. The delayed fraction &beta; is 0.0065 and the prompt generation time is 20&nbsp;microseconds. A source term gives subcritical multiplication, so a 1/M plot works during the approach to criticality.</td></tr>
+        <tr><th scope="row">Doppler feedback</th><td>Resonance absorption in the fuel rises with fuel temperature, so a power increase adds negative reactivity within seconds, before the coolant warms. The coefficient weakens as the fuel heats, from about &minus;1.8&nbsp;pcm/&deg;F at hot zero power to &minus;1.1 at full power.</td></tr>
+        <tr><th scope="row">Moderator temperature</th><td>Reactivity follows water density. The moderator temperature coefficient grows more negative as the plant heats up and less negative as boron concentration rises.</td></tr>
+        <tr><th scope="row">Xenon-135</th><td>Iodine-135 decays to xenon, which is removed by decay and by neutron absorption (burnout). It builds up after a trip or a power reduction, and it burns out faster after a power increase.</td></tr>
+        <tr><th scope="row">Decay heat</th><td>Four exponential groups fitted to the ANS&nbsp;5.1 fission-product curve, plus actinides. They build up with operating history, so a newly started core has little decay heat.</td></tr>
+        <tr><th scope="row">Cladding oxidation</th><td>The zirconium-steam reaction follows the Baker-Just rate equation. It releases heat and hydrogen, and it speeds up as the cladding gets hotter.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Reactor coolant system</th></tr>
+        <tr><th scope="row">Coolant loop</th><td>Mass and energy balances on nine volumes around one loop, plus the vessel heads, with water properties fitted to IAPWS-95. Any volume can boil. Subcooling and voiding come from the calculation.</td></tr>
+        <tr><th scope="row">Flow</th><td>Pump head against loop friction, with rotor inertia for the coastdown. With the pump off, the density difference between the hot and cold sides drives natural circulation.</td></tr>
+        <tr><th scope="row">Pressurizer</th><td>Separate steam and liquid regions. Heaters, spray, surge flow and heat loss to containment set the pressure through an energy balance.</td></tr>
+        <tr><th scope="row">Boron</th><td>A mass balance through charging and letdown. Water added through the volume control tank takes several minutes to reach the core.</td></tr>
+        <tr><th scope="row">Loss of coolant</th><td>Break flow is choked, using the homogeneous equilibrium model for two-phase flow. The core uncovers when boiling and lost inventory leave too little water in it.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Secondary side</th></tr>
+        <tr><th scope="row">Steam generator</th><td>Mass and energy balances on the secondary water. Steam pressure is the saturation pressure of that water. Heat transfer falls as the tubes uncover.</td></tr>
+        <tr><th scope="row">Level and feedwater</th><td>Narrow-range level shrinks and swells with steam flow. Three-element control uses level, steam flow and feed flow.</td></tr>
+        <tr><th scope="row">Condenser</th><td>Vacuum follows the circulating-water temperature and the heat load. Losing vacuum blocks the steam dump to the condenser.</td></tr>
+        <tr><th scope="row">Turbine</th><td>The simplest part of the model. Output is the heat in the admitted steam times a fixed efficiency of one third. There are no turbine stages or feedwater heaters.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Safety systems and instruments</th></tr>
+        <tr><th scope="row">Emergency core cooling</th><td>High-head and low-head pumps follow head-flow curves, so injection depends on reactor coolant pressure. The accumulators discharge by their own gas pressure as the system depressurizes.</td></tr>
+        <tr><th scope="row">Containment</th><td>One volume of air and steam, with spray, fan coolers and heat absorbed by the structure.</td></tr>
+        <tr><th scope="row">Reactor protection</th><td>Trips include overtemperature and overpower &Delta;T, with permissives and time delays. Most setpoints come from the safety analysis report for the Ginna plant in New York.</td></tr>
+        <tr><th scope="row">Instruments</th><td>Each channel has sensor lag and noise. Protection and automatic control act on those readings, as they do in a plant.</td></tr>
       </table>
     </div>
   </section>
@@ -154,7 +155,7 @@
   <section class="part">
     <h2 id="what-is-left-out">What it leaves out</h2>
     <div>
-      <p>No part of the core runs hotter than another. A single rod cannot stick. Hydrogen never burns. Radiation doses are not calculated.</p>
+      <p>Point kinetics has no flux shape, so there is no axial offset, no spatial xenon oscillation and no single stuck rod. The fuel is one average rod, and departure from nucleate boiling (DNB) is not calculated. Hydrogen does not burn. Radiation doses are not calculated.</p>
       <p>The <a href="https://github.com/TH462/Reactor-Dynamics/blob/main/Manuals/12_SIM_PHYSICS.md" rel="noopener">physics document</a> has the equations, and the <a href="manuals/index.html">manual</a> lists more differences.</p>
     </div>
   </section>
