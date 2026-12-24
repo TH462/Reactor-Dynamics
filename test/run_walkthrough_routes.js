@@ -102,7 +102,8 @@ var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: 
 /* every sentence a policy or a watcher reads out of a row */
 var READS = [/\bPress (SLOW|MED|FAST)\b/, /until CONTROL ROD POSITION reads (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
   /At CONTROL ROD POSITION (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+, tap INSERT until it does/, /withdraw at MED in (\d+)-step pulls/, /up to (\d+) in one go/, /boron target by (\d+) ppm/,
-  /% REACTOR POWER, limit WITHDRAW to one tap/, /one tap per degree/];
+  /% REACTOR POWER, limit WITHDRAW to one tap/, /one tap per degree/,
+  /If LETDOWN reads ISOLATED, press OPEN (?:once|as soon as)/, /passes \d\.\de\d[^.]*?press (?:SLOW|MED|FAST)/, /Below \d{3} °F: set LOAD to \d+ MW/, /lower the boron target another \d+ ppm/, /If REACTOR POWER reads above \d+(?:\.\d)? %, type 100/, /If ΔREF stays below [−-]\d+(?:\.\d+)? °F/];
 /* (above the child's entry: it rides before the lower half of this file is run) */
 var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)   WR_PAUSE_S: the same knob for a pausing mistake's `ack_s`.
@@ -2114,7 +2115,7 @@ function runJob(legId, routeId, mutId, ctx) {
         /* the card's OWN stop, read from its text: a step whose note says "Stop at N degF" and lets the boron still arriving finish
          * the settle (raise 8, "near 580", critic M-1 2026-11-04) completes there. From the TEXT, not the graded row: the injection
          * raise_old_settle_band widens the row to 563-592, and a floor taken from the row went hollow with it (MEASURED: "all inside"). */
-        var sStop = /Stop at (\d{3}) °F/.exec([st.note || ''].concat((st.accs || []).map(function (e) { return (e && e.note) || ''; })).join(' '));
+        var sStop = /Stop at (\d{3}) °F/.exec([st.more_note || st.note || ''].concat((st.accs || []).map(function (e) { return (e && (e.more_note || e.note)) || ''; })).join(' '));
         if (sStop) out[k].settle_floor = +sStop[1];
         /* 2026-12-10 (#866): the step's HOLD row, off its own label ("still between 570 and 583 degF"): once the row above has
          * ticked, that is the band Continue stays lit in, so a press inside it is the card obeyed. Off the label, never off
@@ -2125,10 +2126,10 @@ function runJob(legId, routeId, mutId, ctx) {
       }
       /* 2026-09-26 (lower-power 4-6 walked, owner ruling "Walk them too"): a note that says the tile
        * stays "under about N °F" is a peak claim, graded on the player route (`peak_check`) */
-      var ntx = [st.note || ''].concat((st.accs || []).map(function (e) { return e.note || ''; })).join(' '), pk = /under about (\d{3}) °F/.exec(ntx);
+      var ntx = [st.more_note || st.note || ''].concat((st.accs || []).map(function (e) { return e.more_note || e.note || ''; })).join(' '), pk = /under about (\d{3}) °F/.exec(ntx);
       if (table.peak_check && pk) out[k].peak_max = +pk[1];
       Object.keys(table.forbid_raise || {}).forEach(function (fk) { if (resolveKey(proc, fk) === k) out[k].forbid = table.forbid_raise[fk]; });
-      out[k].tap_again = (st.accs || []).some(function (e) { return /If a tap does nothing, wait a plant-minute and tap again\./.test(e.note || ''); });   /* `pulls` */
+      out[k].tap_again = (st.accs || []).some(function (e) { return /If a tap does nothing, wait a plant-minute and tap again\./.test(e.more_note || e.note || ''); });   /* `pulls` */
       if (st.expect_alarms) out[k].expect = st.expect_alarms.slice();   /* #825: the rate verdict counts an alarm unless its step declares it */
       S.alarm0 = activeAlarms();
       /* THE ALARMS A NOTE NAMES AS EXPECTED (2026-12-17, layman #952 S-1): heatup 8e's note named two alarms that
@@ -2818,7 +2819,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (P === 'approach') {
       if (S.memo.move0 == null && moving()) { S.memo.move0 = t(); out[cur].move0_min = +((t() - T0) / 60).toFixed(2); }
       if (spec.sr_trip_max_min != null && out[cur].sr_trip_max_min == null) {   /* the step 9 note's own number, 1.5x */
-        var n9 = ((st2.accs || []).map(function (e) { return e.note || ''; }).join(' ').match(/about (\d+(?:\.\d+)?) plant-minutes? after the rods start moving/) || [])[1];
+        var n9 = ((st2.accs || []).map(function (e) { return e.more_note || e.note || ''; }).join(' ').match(/about (\d+(?:\.\d+)?) plant-minutes? after the rods start moving/) || [])[1];
         out[cur].sr_trip_max_min = n9 != null ? 1.5 * +n9 : 0;
       }
       /* `hold_to` (2026-09-27-develop-a, 10b): after the mark, WITHDRAW held at SLOW -- one step after another
@@ -3460,8 +3461,8 @@ function faceSpec(st, spec) {
   var S = globalThis.RD.CklShort, pol = spec.policy || 'default';
   if (!S.is(st)) return spec;
   if (!Object.prototype.hasOwnProperty.call(FACE, pol)) throw new Error('route policy "' + pol + '" has no branch in FACE (faceSpec): the short step "' + st.text + '" cannot be checked against its route');
-  var all = S.face(st, true) + ' ' + st.do.map(function (d) { return d.t_1m || ''; }).join(' '), tick = (st.accs || []).map(function (e) { return e.tick || ''; }).join(' '),
-    more = [st.aim, st.note, st.more_note, st.why].concat((st.accs || []).map(function (e) { return e.note || e.more_note; })).filter(Boolean).join(' ');
+  var all = S.face(st, true) + ' ' + st.do.map(function (d) { return d.t_1m || ''; }).concat((st.more_if || []).map(function (m) { return m.say; })).join(' '), tick = (st.accs || []).map(function (e) { return e.tick || ''; }).join(' '),
+    more = [st.aim, st.more_note || st.note, st.why].concat((st.accs || []).map(function (e) { return e.more_note || e.note; })).filter(Boolean).join(' ');
   var no = function (why) { throw new Error('route policy "' + pol + '": the face of "' + st.text + '" ' + why); };
   if (FACE[pol] && !FACE[pol].test(all)) no('does not say ' + FACE[pol] + ', which this policy plays');
   /* a sentence the route reads that is only behind More */
