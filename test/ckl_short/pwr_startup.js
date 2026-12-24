@@ -5,7 +5,7 @@ module.exports = function () { return {
   over: { 13: 79 },
   known: {
   1: [
-    ['The Turbine Trip / Low Steam Demand alarm is normal here: the TURBINE-GENERATOR card shows no OUTPUT, because the turbine is not running yet.', 'why the alarm on the alarm line is normal', 'turbine trip / low steam demand']],
+    ['The turbine is not running and the TURBINE-GENERATOR card shows no OUTPUT, so the Turbine Trip / Low Steam Demand alarm is lit.', 'why the alarm on the alarm line is normal', 'turbine trip / low steam demand']],
   5: [
     ['Keep the button held down.', 'the face says hold', 'hold CONTROL WITHDRAW until'],
     ['The CONTROL rods stop when you let go, unlike the SHUTDOWN rods.', 'how the button works', 'hold CONTROL WITHDRAW until']],
