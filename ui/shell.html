@@ -240,6 +240,9 @@
                this one was asked for. -->
           <button class="btn text-btn" id="mainMenuBtn" title="Main Menu — Walkthroughs, Scenarios, Free Play, Continue and Reset" data-scanner-hint="Main Menu — click to change what you are running or restart the plant from a clean initial condition."
               data-scanner-detail="One window covers the choices: free play (with a starting plant condition), a guided walkthrough, or a scenario (a famous accident to recreate). Starting any of them restarts the simulation from a fresh initial condition, and Reset is in the same window.">Main Menu</button>
+          <!-- Mute, one press (owner, 2026-12-24); the volume stays in Settings. Hidden while the `sound` flag is off (ui/sound.js). -->
+          <button class="btn sound-btn" id="soundBtn" type="button" hidden aria-pressed="false" aria-label="Mute sound" title="Mute sound" data-scanner-hint="Sound — press to mute, press again to bring it back. The volume is in Settings.">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.8v4.4h2.9L10 15.6V4.4L5.9 7.8z" fill="currentColor"/><path class="snd-on" d="M12.8 7.4a3.7 3.7 0 0 1 0 5.2M15 5.2a6.8 6.8 0 0 1 0 9.6"/><path class="snd-off" d="M13 7.8l4.4 4.4M17.4 7.8L13 12.2"/></svg></button>
           <button class="btn demo-btn" id="demoBtn" title="Board focus — hide the side panel and enlarge the plant diagram" data-scanner-hint="Board focus — hides the simulator panel on the right and moves the time controls atop the alarms/graph column, giving the plant diagram more room. Click again to bring the panel back.">⛶</button>
         </div>
         <!-- Points at the button that reopens the Plant &amp; Mission window, for a few

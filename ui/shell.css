@@ -1013,8 +1013,9 @@ html[data-channel="dev"] .logo-test {
    gap -120 px). Both injection-proven. */
 .sim-tools { justify-content: space-between; gap: 0; grid-column: 1 / -1; grid-row: 5; margin: 0 -6px 0; padding: 0; flex-wrap: nowrap; position: relative; }
 .sim-tools .btn { padding: 4px 6px; font-size: 12px; background: none; border-color: transparent; box-shadow: none; color: var(--text-2); font-weight: 500; }
+.sim-tools .text-btn, .sim-tools #manualBtn { padding: 4px 5px; } .sim-tools .sound-btn, .sim-tools .demo-btn { padding: 4px; min-width: 24px; justify-content: center; }   /* the speaker's room (2026-12-24) */
 .sim-tools .btn:hover { color: var(--text); background: var(--key-bg); border-color: var(--key-bd); }
-.sim-tools #mainMenuBtn { background: var(--key-bg); border-color: var(--key-bd); color: var(--text); font-weight: 600; padding: 4px 9px; }
+.sim-tools #mainMenuBtn { background: var(--key-bg); border-color: var(--key-bd); color: var(--text); font-weight: 600; padding: 4px 8px; }
 /* THE NOTICE ROW: the walkthrough's "Auto warp" box (#807 item 7) at the left, the notice (#686) at the right. The height is fixed at two
    lines, so a notice that comes or goes moves nothing below it (owner; verify_panel_ui.js). The words are cut to fit in app.js
    (WARP_LINE_MAX) and the whole notice is in the hover. */
@@ -1114,6 +1115,10 @@ html[data-channel="dev"] .logo-test {
   .speed.speed-snapped { animation: none; box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.5); border-color: var(--caution); }
 }
 .text-btn { flex: 0 0 auto; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.sound-btn { flex: 0 0 auto; display: inline-flex; align-items: center; padding: 4px 8px; }
+.sound-btn[hidden], .sound-btn:not(.muted) .snd-off, .sound-btn.muted .snd-on { display: none; }
+.app.pv .sound-btn { gap: 8px; } .app.pv .sound-btn::after { content: attr(aria-label); }   /* the phone's menu has room for the words */
+.sound-btn.muted { color: var(--text-dim, #8b98a5); }
 .demo-btn { flex: 0 0 auto; min-width: 28px; padding: 4px 8px; }
 
 /* THE .sim-status BAR IS GONE (#689, owner 2026-09-09: "Add a Main Menu button to the right of
