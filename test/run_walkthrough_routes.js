@@ -1157,11 +1157,11 @@ var MUTATIONS = [
     why: '#952: 8b graded on any pressure instead of the OFF lamp: it ticks on entry with the heaters ON and the wait runs heated',
     mutate: function (P) { var e = P.steps[7].accs[1]; e.p = 'pressure_mpa'; e.op = '>'; e.v = 0; } },
   { id: 'heatup_8e_stale_alarms', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: 'layman #952 S-1: 8e\'s note put back to the pre-2026-12-17 text (Shutdown Cooling Not In Service and Pressurizer Level Above Program), two alarms the player\'s route no longer raises in step 8',
-    mutate: function (P) { P.steps[7].accs.filter(function (e) { return /Expect four alarms/.test(e.note || ''); })[0].note = 'Expected alarms: Shutdown Cooling Not In Service and Pressurizer Level Above Program. At 665 psi the clock drops to 1×.'; } },
+    why: 'layman #952 S-1: step 8\'s alarm line put back to the two alarms of the pre-2026-12-17 text (Shutdown Cooling Not In Service and Pressurizer Level Above Program), two alarms the player\'s route no longer raises in step 8',
+    mutate: function (P) { if (!/low coolant temperature/.test(P.steps[7].alarm)) throw new Error('heatup_8e_stale_alarms: no alarm line'); P.steps[7].alarm = 'Expect alarms for shutdown cooling not in service and high pressurizer level.'; } },   /* the face's alarm line since 2026-12-24 (short form) */
   { id: 'heatup_10_standing_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: 'critic round 1 MEDIUM 1: step 10\'s "lit since step 8" note without Low Coolant Temperature, which is lit at entry',
-    mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/lit since/.test(e.note || '')) e.note = e.note.replace('Low Coolant Temperature (it clears near 533 °F), ', ''); }); } },
+    why: 'critic round 1 MEDIUM 1: step 10\'s alarm line without low coolant temperature, which is lit at entry',
+    mutate: function (P) { var a = P.steps[9].alarm; P.steps[9].alarm = a.replace('low coolant temperature, ', ''); if (P.steps[9].alarm === a) throw new Error('heatup_10_standing_unnamed: not on the line'); } },
   /* RE-AIMED 2026-12-21-develop-e (#860). Was heatup_10_caution_unnamed (step 10 without its Pressurizer Level Above Program note); on the
    * slower heat-up that caution no longer lights on the typical route (the note is now hedged for chain round 2, where it does), and the injection went blind. The invariant
    * it guards is the caution half of `named_alarms` (a newly-lit caution on an operating leg's typical route is named), so it moves to the
@@ -1169,8 +1169,13 @@ var MUTATIONS = [
    * rule was built from. Validated on both plants: that caution lit in step 9 before #860 too (manual_procedures LAYMAN 2026-12-21 S-1). */
   { id: 'heatup_9_caution_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: '2026-12-21 cautions sweep: step 9 without its Accumulators Still Lined Up note -- the caution lights at 690 psia unnamed (the layman case the rule was built from)',
-    mutate: function (P) { var n = 0; P.steps[8].accs.forEach(function (e) { if (/Accumulators Still Lined Up/.test(e.note || '')) { delete e.note; n++; } });
-      if (n !== 1) throw new Error('heatup_9_caution_unnamed: note not found'); } },
+    mutate: function (P) { if (!P.steps[8].alarm) throw new Error('heatup_9_caution_unnamed: no alarm line'); delete P.steps[8].alarm; } },
+  { id: 'heatup_8_no_alarm_line', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
+    why: 'step 8 without its alarm line: the four alarms of 350 degF light unnamed',
+    mutate: function (P) { if (!P.steps[7].alarm) throw new Error('heatup_8_no_alarm_line: no line to delete'); delete P.steps[7].alarm; } },
+  { id: 'heatup_10_level_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
+    why: 'step 10\'s alarm line without high pressurizer level, which lights near 397 degF',
+    mutate: function (P) { var a = P.steps[9].alarm; P.steps[9].alarm = a.replace(', high pressurizer level', ''); if (P.steps[9].alarm === a) throw new Error('heatup_10_level_unnamed: not on the line'); } },
   /* critic round 1 L2: raise power 5's caution note removed. The caution lights on seeds 42/123/1 (2 s) and on late_pull_7 / cold_late_6; the
    * typical route is graded on its default seed, so the injection is a typical-route one and reds only where the seed lights it (measured below). */
   /* seed 5 since 2026-12-23 (lane/findings): 4a at 1x and the step's own rung after it moved the noise phase. MEASURED pzr_level_dev_low in step 5 at +404 s on
@@ -2157,7 +2162,9 @@ function runJob(legId, routeId, mutId, ctx) {
           .map(function (a) { return a.id; });
         if (st.do) { var hd = alarmHedged(st.alarm); out[k].named = nmA; out[k].named_req = []; out[k].named_hedged = hd; out[k].standing = Object.keys(S.alarm0);
           /* "Expect an alarm for ...": each KIND it names must light (one alarm of the kind is enough). "... are normal here" and "may" do not promise */
-          out[k].named_kinds = hd ? [] : alarmKinds(st.alarm, ((RD.PWR_PROTECTION || {}).alarms || [])); }
+          out[k].named_kinds = hd ? [] : alarmKinds(st.alarm, ((RD.PWR_PROTECTION || {}).alarms || []));
+          /* a note behind More that says the alarms are "lit since" an earlier step: the line must name all that stand at entry, as in the old form */
+          if (!hd && (st.accs || []).some(function (e) { return /lit since|still lit/i.test(e.more_note || ''); })) out[k].standing_wc = (s.alarms || []).filter(function (a) { return S.alarm0[a.id] && (a.priority === 'warning' || a.priority === 'critical'); }).map(function (a) { return a.id; }); }
         else if (nmA.length) { out[k].named = nmA; out[k].named_req = nmR; out[k].standing = Object.keys(S.alarm0);
           /* warning/critical already lit at entry: a note that claims the standing set ("lit since", "still lit") must name them
            * all (critic round 1, MEDIUM 1). An arrival note ("... come in: expected") claims only what arrives. */
@@ -3489,6 +3496,8 @@ function specTexts(o, d) { if (!o || typeof o !== 'object' || o instanceof RegEx
 function specRes(o, d) { if (o instanceof RegExp) return [o]; if (!o || typeof o !== 'object' || d > 4) return []; return [].concat.apply([], Object.keys(o).map(function (k) { return specRes(o[k], (d || 0) + 1); })); }
 /* the alarm line of a short step names a kind ("low pressurizer pressure"); is this alarm of a kind it names */
 function alarmKind(label) {
+  label = label.split(' / ')[0].replace(/^(.*) Very Low$/i, 'Very Low $1');   // "Turbine Trip / Low Steam Demand" is "turbine trip"; "Pressurizer Pressure Very Low" is "very low pressurizer pressure", which a line about "low pressurizer pressure" does not name
+  if (/^Very Low /i.test(label)) return label.toLowerCase();
   var dir = /\b(High|Above Program)\b/i.test(label) ? 'high ' : /\bLow\b/i.test(label) ? 'low ' : '';
   return (dir + label.replace(/\b(High|Low|Above Program)\b/gi, '').replace(/\s+/g, ' ').trim()).toLowerCase();   // no direction word: the label's own words
 }

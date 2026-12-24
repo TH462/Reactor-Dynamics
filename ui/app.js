@@ -7050,7 +7050,7 @@
         }
         var isObs = st.control && /^\(observe/i.test(st.control);
         if (isObs) {
-          if (st.target) h += '<div class="ckl-sub ckl-use">Watch for: ' + mesc(st.target) + '</div>';
+          if (st.target && !short) h += '<div class="ckl-sub ckl-use">Watch for: ' + mesc(st.target) + '</div>';
         }
         /* THE "Use <control>: <target>" RUNG IS NOT DRAWN *(OWNER RULING, 2026-09-14/15, on
          * options put as "delete `control` from the steps / hide it in the renderer / leave it":
