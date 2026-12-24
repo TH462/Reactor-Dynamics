@@ -10530,10 +10530,10 @@
    * in the Mac's own font. At 1024x768 the column is 58 px and many names are cut in any font; those keep their size. */
   function fitLaneNames(host, colW) {
     if (laneDom.colW === colW) return;
-    laneDom.colW = colW;
+    laneDom.colW = colW; var phone = !!RD.PhoneView && RD.PhoneView.active();   // only there a word never breaks, so it can be too wide
     host.querySelectorAll('.lane-value .lane-name').forEach(function (n) {
       n.style.fontSize = '';
-      for (var px = parseFloat(getComputedStyle(n).fontSize); px > 8.5 && n.scrollHeight > n.clientHeight + 1;) { px = Math.max(8.5, px - 0.5); n.style.fontSize = px + 'px'; }
+      for (var px = parseFloat(getComputedStyle(n).fontSize); px > 8.5 && (n.scrollHeight > n.clientHeight + 1 || phone && n.scrollWidth > n.clientWidth + 1);) { px = Math.max(8.5, px - 0.5); n.style.fontSize = px + 'px'; }
       if (n.scrollHeight > n.clientHeight + 1) n.style.fontSize = '';
     });
   }
@@ -15082,7 +15082,7 @@
    * plain mount. */
   function mountBoard(host, ctx) {
     if (RD.PhoneView) RD.PhoneView.prepare(ctx, activePwrBoard() === RD.PwrBoard);
-    CHART_PLOT_FRAC = RD.PhoneView && RD.PhoneView.active() ? 0.79 : 0.86;   // a phone's chart needs a wider name column
+    CHART_PLOT_FRAC = RD.PhoneView && RD.PhoneView.active() ? 0.74 : 0.86;   // a phone's chart needs a wider name column
     activePwrBoard().mount(host, ctx);
     if (RD.PhoneView) RD.PhoneView.mounted();
   }
@@ -15248,7 +15248,8 @@
         guided: phoneGuided,   // these keep the older layout for now
         isPwr: function () { return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard; },   // the Simplified PWR has its own board
         clock: phoneClock,
-        showGuide: function () { if (lessonOn()) return; selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' }); },
+        showGuide: function () { if (lessonOn()) return; selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' });
+          if (startDef(latest) && !startHidden(latest)) $('instrLog').scrollTop = 0; },   // a list of steps is read from its top; selectTab goes to the newest line
         rebuild: function () { buildPlantDisplay(); if (latest) render(latest); },
         latest: function () { return latest; },
         selectTab: selectTab,
