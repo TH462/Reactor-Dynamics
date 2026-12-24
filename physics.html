@@ -105,6 +105,24 @@
     </div>
   </section>
 
+  <!-- Constants: engines/pwr2/pwr2_kinetics.js (beta 0.006502, mean delay 13.04 s; boron 10 pcm/ppm; I-135 6.57 h, Xe-135 9.21 h; four decay
+       heat groups) and Manuals/12_SIM_PHYSICS.md 4.3 (Doppler -1.08 pcm/F at full power: 100 F = 108 pcm = 11 ppm), 4.5, 5.1, 5.2, 5.5. -->
+  <section class="part">
+    <h2 id="inside-the-model">Inside the model</h2>
+    <div>
+      <table class="methods">
+        <tr><th scope="row">Delayed neutrons</th><td>Point kinetics with six groups of delayed neutrons. About 0.65&nbsp;% of the neutrons come late, 13&nbsp;seconds on average. Without them power would change too fast to control.</td></tr>
+        <tr><th scope="row">Doppler effect</th><td>Hotter fuel absorbs more neutrons, so a rise in power slows itself. At full power, fuel that is 100&nbsp;&deg;F (56&nbsp;&deg;C) hotter does the work of 11&nbsp;ppm of boron.</td></tr>
+        <tr><th scope="row">Water temperature</th><td>Water slows neutrons so that they can split atoms. Warm water is thinner and does this less well. Boron in the water weakens the effect.</td></tr>
+        <tr><th scope="row">Xenon and iodine</th><td>Iodine from split atoms decays into xenon (half-life 6.6&nbsp;hours), and xenon decays in turn (9.2&nbsp;hours) or absorbs a neutron.</td></tr>
+        <tr><th scope="row">Decay heat</th><td>The heat left after a shutdown, in four groups fitted to the ANS&nbsp;5.1 standard of 1971.</td></tr>
+        <tr><th scope="row">Water and steam</th><td>Nine sections of coolant loop, each with its own temperature, that can boil. Properties are fitted to the IAPWS-95 standard. Pump, friction and density set the flow.</td></tr>
+        <tr><th scope="row">Pipe breaks</th><td>Water leaves no faster than choked flow allows, the limit in a real break.</td></tr>
+        <tr><th scope="row">Core damage</th><td>Above about 2012&nbsp;&deg;F (1100&nbsp;&deg;C) the metal around the fuel reacts with steam and gives off heat and hydrogen.</td></tr>
+      </table>
+    </div>
+  </section>
+
   <section class="part">
     <h2 id="how-close">How close it is</h2>
     <div>
