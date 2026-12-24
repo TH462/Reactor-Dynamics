@@ -799,10 +799,8 @@
        *   the heatup, with the RCPs started only after the bubble is drawn at 320 psig. The
        *   heatup checklist now has that step (`pwr_heatup`, "Place pressurizer pressure control
        *   in service").
-       * AND THE SPRAY IS A CONTROL THAT CANNOT PROTOTYPICALLY ACT HERE: `SPRAY.needs_rcp` is
-       * true and the pumps are secured at Mode 5. `rcp_gate_enforced: false` is a DECLARED
-       * deviation that lets the one lever stand in for auxiliary spray (pwr2_pressurizer ~256),
-       * so leaving it in AUTO armed a valve with no head behind it. */
+       * AND THE SPRAY IS SHUT, NOT IN AUTO: the coolant pumps are stopped at Mode 5, and AUTO moves only the cold-leg spray valves,
+       * which have no head behind them then (#973, pwr2_pressurizer SPRAY). */
       pzDrivers: ic.cold ? { heaters_manual: PZ.idleHeaterFrac(icP), spray_manual: 0 } : {},
       /* HZP: the dumps boot in STEAM PRESSURE mode at the sourced 1005 psig no-load — the
        * prototypical no-load lineup, and what physically holds the plant there (in tavg
@@ -828,7 +826,7 @@
       slb: null, _slbKgs: 0,
       /* one-step-lag carriers. _ctP starts UNDEFINED on purpose: pwr2_break falls to its
        * sourced 0 psig initial default until containment has stepped once (#543; owner 2026-12-15, was 1.0). */
-      _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _pzSprayHeat: 0, _eccsKgs: 0, cwi: null, _cwiKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
+      _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _pzSprayHeat: 0, _pzAuxKgs: 0, _eccsKgs: 0, cwi: null, _cwiKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
       _letdownKgs: 0,
       _ctP: undefined,
       _pzr: null, _dcr: null, _lastTrip: false,
@@ -1231,7 +1229,6 @@
         eng.pz.shedLatch = false;
         break;
       case 'pzr_spray_manual':   eng.pzDrivers.spray_manual = value === null ? undefined : +value; break;
-      case 'aux_spray':      eng.pzDrivers.aux_spray = +value; break;
       case 'porv_stick':     /* ARMS the latch. A NUMBER is the stuck fraction of the disc's travel
                               * (#408, ruled 2026-08-06; wired 2026-11-13): 0..1, 0 = not armed.
                               * `true` stays a full stick. */
@@ -2330,6 +2327,14 @@
     }
 
     var srcs = (cvr.sources || []).slice();
+    /* THE SPRAY'S SHARE OF THE CHARGING WATER (#973), counted once. The pressurizer took
+     * `_pzAuxKgs` of it into its own regions last step (the relief lag, mirrored): it leaves the
+     * cold-leg stream here, and joins the plant's total mass at the hot leg's own enthalpy, which
+     * moves mass and no heat, because the vessel already holds the heat. */
+    if (eng._pzAuxKgs > 0 && srcs.length) {
+      srcs[0] = { node: srcs[0].node, mdot: srcs[0].mdot - eng._pzAuxKgs, h: srcs[0].h };
+      srcs.push({ node: 'hot_leg', mdot: eng._pzAuxKgs, h: PZ.nodeH(sys, 'hot_leg'), tag: 'aux_spray' });
+    }
     if (ecr.sources) srcs = srcs.concat(ecr.sources);
     if (cwS.kgs > 0) srcs.push({ node: 'cold_leg', mdot: cwS.kgs, h: cwS.h, tag: 'cold_water_injection' });
     if (br) srcs.push(br.source);
@@ -2445,12 +2450,16 @@
        * offsite_ok arms the module's shed LATCH on a plain LOOP. */
       ac_available: acAvail,
       offsite_ok: offsiteOk,
+      /* the charging stream, which feeds the spray when the coolant pump cannot (#973) */
+      charging_kgs: sys.beyond_model === true ? 0 : cvr.charging_kgs,
+      charging_h: cvr.sources[0].h,
       vessel_air_c: eng.ctm ? eng.ctm.T_c : undefined      /* what the insulation loses heat to (#855) */
     }, eng.pzDrivers));
     eng._pzRelief = pzr.relief_kgs;
     eng._pzReliefH = pzr.relief_h;
     eng._pzSurgeHeat = pzr.surge_heat_kW || 0;
     eng._pzSprayHeat = pzr.spray_heat_to_loop_kW || 0;
+    eng._pzAuxKgs = pzr.aux_spray_kgs || 0;
     /* the level controller drives charging unless the operator took it */
     /* #950: the simplified plant's PRIMARY AUTO-FILL OFF holds the level controller off whatever
      * else asks for AUTO (always true on the full PWR) */

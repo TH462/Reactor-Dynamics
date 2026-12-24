@@ -560,10 +560,10 @@ physical-quantity vocabulary.
                                       //   controller AND any operator demand, the way porv_stuck beats
                                       //   porv_demand. Note spray_auto can read TRUE while this is true:
                                       //   the controller really is in auto, the valve just isn't listening.
-    "spray_flow_pct": float,          // DELIVERED pressurizer spray, % of the spray line's maximum flow —
-                                      //   the valve demand (control_state.spray_valve_pct) AFTER the RCP-flow
-                                      //   and Psat(Thot) authority terms. Reads 0 with the pumps stopped and
-                                      //   the valve wide open. Feeds instruments.pzr_spray_flow (#350 item 1).
+    "spray_flow_pct": float,          // DELIVERED pressurizer spray, % of the spray line's maximum flow, from the
+                                      //   cold leg (coolant pump turning) or the charging pumps (stopped, MANUAL
+                                      //   only, #973). control_state.spray_source says which, and
+                                      //   control_state.spray_no_flow why none flows. Feeds instruments.pzr_spray_flow.
     "ltop_armed": bool,               // PWR2 (#854): low-temperature overpressure protection armed — the PORVs lift at
                                       //   410 psig (2.928 MPa). Automatic (owner 2026-12-11, "854 = A."); the same bit is
                                       //   published as instruments.ltop_armed (the logic's output from instrumented inputs)

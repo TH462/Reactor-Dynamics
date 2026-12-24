@@ -935,8 +935,9 @@
     imrqp6avzkw: { press: function () { cmd({ action: 'set_auto_channel', channel_id: 'boron_conc', engaged: false }); }, active: function (s) { var c = chan(s, 'boron_conc'); return !(c && c.engaged); } },
     // --- Pressurizer spray: AUTO / MANUAL / OFF ---
     imro8zestdm: { press: function () { cmd({ action: 'set_spray', auto: true }); }, active: function (s) { return CS(s).spray_auto; } },
-    imro900yzeq: { press: function (s) { cmd({ action: 'set_spray', pct: CS(s).spray_valve_pct || 50 }); }, active: function (s) { return !CS(s).spray_auto && (CS(s).spray_valve_pct || 0) > 0; } },
-    imro901sddd: { press: function () { cmd({ action: 'set_spray', pct: 0 }); }, active: function (s) { return !CS(s).spray_auto && (CS(s).spray_valve_pct || 0) === 0; } },
+    imro900yzeq: { press: function (s) { /* the DEMAND, not the delivery: with the coolant pump stopped they differ, and re-sending the delivery walks the setting down (#538, #973) */
+                   cmd({ action: 'set_spray', pct: sprayDemandPct(s) || 50 }); }, active: function (s) { return !CS(s).spray_auto && (sprayDemandPct(s) || 0) > 0; } },
+    imro901sddd: { press: function () { cmd({ action: 'set_spray', pct: 0 }); }, active: function (s) { return !CS(s).spray_auto && (sprayDemandPct(s) || 0) === 0; } },
     // --- Pressurizer heater: AUTO / MANUAL / OFF ---
     imro969lnex: { press: function () { cmd({ action: 'set_heater', auto: true }); }, active: function (s) { return CS(s).heater_auto; } },
     imro96ei9hd: { press: function (s) { cmd({ action: 'set_heater', power_pct: CS(s).heater_power_pct || 50 }); }, active: function (s) { return !CS(s).heater_auto && (CS(s).heater_power_pct || 0) > 0; } },
@@ -1370,9 +1371,8 @@
      * is unchanged). The START button goes with it, in DOC_REMOVE below. */
     // AUXILIARY SPRAY: the bdAuxSpray tile lived here for one day (#563 item 2, 2026-08-30)
     // and was REMOVED BY OWNER DIRECTION (in-sim report, 2026-08-31: "remove aux spray box").
-    // The engine door (`set_aux_spray`, pwr2_shell) STAYS — a command-surface capability for
-    // scenarios and the instructor, same split as `set_afw_flow` above. The tile's physics
-    // measurements and the sourced rationale are preserved in git at the #563 commit.
+    // Since #973 the ONE spray control draws on the charging pumps when the coolant pump is stopped,
+    // so the separate engine command is gone too.
     { id: 'bdAdvPct', kind: 'value', name: 'ADV position  ·  sim: instruments.adv_valve, % open',
       // rAnchor — `left` is the RIGHT edge for a value tile. Measured the hard way:
       // left-anchored at 1579 it rendered 12 px OUTSIDE the card's left border.
@@ -1608,8 +1608,7 @@
                    get: function (s) { return numPct({ id: 'bdAdvSp' }, s) ? (CS(s).adv_manual_pct || 0) : (CS(s).adv_setpoint || 0); } },
     // AUX FEED THROTTLE (#562). `pct` is the field control_kernel declares for this action,
     /* the AUX FEED THROTTLE setter went with its tile (#591 item 2) — see EXTRA_ITEMS */
-    /* the PZR AUX SPRAY setter went with its tile (owner direction 2026-08-31) — the
-     * `set_aux_spray` engine door stays, see the EXTRA_ITEMS note. */
+    /* no auxiliary spray setter: one control, see the EXTRA_ITEMS note (#973) */
     /* RHR heat-exchanger flow split, % — the cooldown-RATE knob, captioned HX SPLIT on the
      * board since #700 with the COOLDOWN RATE readout (`bdRhrCooldownRate`, EXTRA_ITEMS)
      * beside it, so the consequence of what is typed here is visible on the same panel.
@@ -1771,8 +1770,10 @@
       /* THE DEMAND, not the delivery (#564 item 1) — reading the delivered flow here made
        * `asked && v < 20` an identity that can never be true, so the one state this readout
        * exists for rendered as "nothing to see", in green. */
-      var asked = (sprayDemandPct(s) || 0) > 2;
-      return { text: v.toFixed(0), color: (asked && v < 20) ? BD_WARN : BD_OK };
+      var asked = (sprayDemandPct(s) || 0) > 2, why = SPRAY_WHY[CS(s).spray_no_flow];
+      /* asked for and nothing can flow: the reason in place of the 0 (#973). From the charging pumps a small number is right. */
+      if (why) return { text: why, unit: '', color: BD_WARN, wordsAt: 880 };   // 880: the left edge of the PZR SPRAY label
+      return { text: v.toFixed(0), color: (asked && v < 20 && CS(s).spray_source !== 'charging') ? BD_WARN : BD_OK };
     },
     // SUR, DPM (#271). NOT a log channel and it has no trip. The `sur_high` ALARM at 1.0 is
     // amber on every plant. RED is the rod-withdrawal INTERLOCK — a command block rather than a
@@ -2513,7 +2514,7 @@
     // The ECCS pump discharge into the cold leg (a cross with the spray line until 2026-12-23): moving only while the pump injects.
     ims3yt5oyp8: function (s) { return coldLeg(s, { legC: (IN(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off' }); },
     // The pressurizer spray line's own tee on the cold leg: moving only while the spray valve is cracked.
-    bdSprayTee: function (s) { return coldLeg(s, { legC: (CS(s).spray_valve_pct || 0) > 2 ? 'out' : 'off' }); },
+    bdSprayTee: function (s) { return coldLeg(s, { legC: (CS(s).spray_valve_pct || 0) > 2 && CS(s).spray_source !== 'charging' ? 'out' : 'off' }); },
     // Hot leg, at the point the pressurizer surge line branches off it. The surge line is
     // always open — it is how the pressurizer stays connected to the RCS.
     ims2kt7fu64: function (s) {
@@ -3160,6 +3161,7 @@
   /* THE OPERATOR'S SPRAY DEMAND (#564 item 1), with the retired engine's fallback. That engine
    * publishes `spray_valve_pct` AS the demand — its board box and this readout were both correct
    * against it — so absent a published demand the old behaviour is byte-identical. */
+  var SPRAY_WHY = { charging: 'NO CHARGING', auto: 'MANUAL ONLY', solid: 'PZR FULL' };
   function sprayDemandPct(s) {
     var d = CS(s).spray_demand_pct;
     return (d != null && isFinite(d)) ? d : CS(s).spray_valve_pct;

@@ -201,7 +201,8 @@ function runSuite(RD, rec, quiet) {
     while (s.simTime < t0 + 30) { x = s.tick(); n += line(x) ? 1 : 0; un += x.instructor.checklist.accs.some(function (a) { return !a.met; }) ? 1 : 0; }
     return { said: n, unmet: un, idx: x.instructor.checklist.step_index, mwe: x.instruments.mwe_output };
   }
-  [['51 degF water, raise power step 4 (rows 14.5 and 29.5), LOAD 10', 'pwr_raise_power', 'low_power', 3, 51, 10],
+  [['51 degF water, raise power step 4 (row 14.5), LOAD 10', 'pwr_raise_power', 'low_power', 3, 51, 10],
+   ['51 degF water, raise power step 5 (row 29.5), LOAD 10', 'pwr_raise_power', 'low_power', 4, 51, 10],
    ['35 degF water, lower power step 3 (OUTPUT 50, 2 either way), LOAD 100', 'pwr_lower_power', 'hot_full_power', 2, 35, 0]].forEach(function (c) {
     var r = ride(c[1], c[2], c[3], c[4], c[5]);
     ck(c[0] + ': the water is not blamed', r.said === 0 && r.unmet > 0 && r.idx === c[3], r.mwe.toFixed(1) + ' MWe, said on ' + r.said + ' ticks');
