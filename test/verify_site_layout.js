@@ -206,7 +206,7 @@ function survey(o) {
   }
   var nj = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } }), np = await nj.newPage();
   await np.goto(url('index.html'));
-  ck('NOJS', 'the menu and the button show without JavaScript', await np.isVisible('.site-nav a[href*="manuals"]') && await np.isVisible('.btn.play') && await np.isVisible('.act .btn'));
+  ck('NOJS', 'the menu and the button show without JavaScript', await np.isVisible('.site-nav a[href*="manuals"]') && await np.isVisible('.btn.play') && await np.isVisible('.intro .btn'));
   ck('NOJS', 'Works in progress stays hidden without JavaScript', !(await np.isVisible('#wip')));
   await np.goto(url('privacy.html')); await np.click('.toc summary');
   ck('NOJS', 'the section list opens without JavaScript', await np.isVisible('.toc a'));

@@ -13,7 +13,7 @@
     <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
     <meta property="og:image:width" content="1915">
     <meta property="og:image:height" content="1045">
-    <meta property="og:image:alt" content="The Reactor Dynamics PWR control-room board">
+    <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Physics: Reactor Dynamics">
@@ -57,33 +57,33 @@
 <main class="doc parts">
   <div class="doc-head">
     <h1>Physics behind the simulator</h1>
-    <p>Four things you can see happen on the plant, and why. The numbers were measured in the simulator.</p>
+    <p>Four things you can see happen on the plant, with numbers measured in the simulator.</p>
   </div>
   <!-- Pictures: tools/capture_site_shots.js, which plays each case and compares it with the caption.
-       Numbers in the text: test/measure_stack.js, full stack, 2026-12-24, from hot_full_power. -->
+       Numbers in the text: the same tool, and test/measure_stack.js, full stack, 2026-12-24, from hot_full_power. -->
   <div class="body">
   <section class="part">
     <h2 id="power-follows-the-load">Power follows the turbine</h2>
     <div>
-      <p>Cut the load from 100 to 70&nbsp;MWe and leave the control rods alone. The turbine takes less heat, so the cooling water warms from 580&nbsp;&deg;F (304&nbsp;&deg;C) to about 593&nbsp;&deg;F (312&nbsp;&deg;C). Warmer water slows the chain reaction. The cut takes six minutes, and by then reactor power is down to 70&nbsp;% as well.</p>
+      <p>Lower the turbine&rsquo;s output from 100 to 70 megawatts and leave the control rods alone. The turbine takes less heat, so the water that cools the reactor warms from 580&nbsp;&deg;F (304&nbsp;&deg;C) to about 593&nbsp;&deg;F (312&nbsp;&deg;C) in six minutes. Warmer water slows the chain reaction, and by then reactor power is down to 70&nbsp;% as well. Over the next 24 minutes the water falls back to about 590&nbsp;&deg;F (310&nbsp;&deg;C).</p>
       <figure class="fig">
         <picture><source media="(max-width: 699px)" srcset="site/shots/load_m.webp" width="760" height="686"><img src="site/shots/load.webp" width="1440" height="626" alt="Strip chart: electrical output and reactor power fall together from 100 to 70 while the average coolant temperature rises."></picture>
-        <figcaption>FIG. 1. LOAD CUT FROM 100 TO 70 MWe, 30 MIN</figcaption>
+        <figcaption>FIG. 1. TURBINE OUTPUT CUT FROM 100 TO 70 MWe, 30 MIN</figcaption>
       </figure>
     </div>
   </section>
 
   <section class="part">
-    <h2 id="heat-after-a-trip">The fuel stays hot after a trip</h2>
+    <h2 id="heat-after-a-trip">The fuel keeps making heat after a trip</h2>
     <div>
-      <p>A trip drops all the rods, and the chain reaction all but stops. A minute later the fuel still makes 4.4&nbsp;% of full heat, about 13&nbsp;MW. After a day it makes 2&nbsp;MW. The pieces of split atoms go on decaying, and something has to carry their heat away.</p>
+      <p>A trip is an emergency shutdown. The control rods drop in and the chain reaction all but stops. A minute later the fuel still makes 4.4&nbsp;% of full heat, about 13&nbsp;MW. A day later it makes 2&nbsp;MW. The split atoms left in the fuel are radioactive and keep giving off heat, so the cooling has to keep running.</p>
     </div>
   </section>
 
   <section class="part">
-    <h2 id="xenon">Xenon builds up for hours</h2>
+    <h2 id="xenon">Xenon rises for hours after a trip</h2>
     <div>
-      <p>Xenon is a gas that forms in the fuel and absorbs neutrons. After a trip it keeps forming, and nothing destroys it. It peaks after about 8&frac12; hours at 1.9 times the normal amount and is back to normal after 27. To restart before then you need the rods further out, or less boron in the water.</p>
+      <p>Xenon is a gas that forms in the fuel and absorbs neutrons. While the reactor runs, neutrons burn most of it away as it forms. After a trip those neutrons are gone. Xenon keeps forming for hours and now leaves only by its own slow decay. It peaks after about 8&frac12; hours at 1.9 times the normal amount and is back to normal after about 27. To restart before then, pull the rods further out or take boron out of the water.</p>
       <figure class="fig">
         <picture><source media="(max-width: 699px)" srcset="site/shots/xenon_m.webp" width="760" height="686"><img loading="lazy" src="site/shots/xenon.webp" width="1440" height="626" alt="Strip chart: xenon rises for eight and a half hours after the trip and then starts to fall, while decay heat drops quickly and levels off."></picture>
         <figcaption>FIG. 2. XENON AND DECAY HEAT IN THE FIRST 12 HOURS AFTER A TRIP</figcaption>
@@ -92,12 +92,12 @@
   </section>
 
   <section class="part">
-    <h2 id="level">A full gauge can mislead</h2>
+    <h2 id="level">The level gauge can read full while water is lost</h2>
     <div class="beside">
-      <p>Make the pressurizer&rsquo;s relief valve stick open, and stop the emergency pumps after 5&frac12; minutes. Pressure falls until the water in the loop boils, and the steam pushes water up into the pressurizer. At 20 minutes its level reads 100&nbsp;%, and the loop has lost a third of its water.</p>
+      <p>The pressurizer is a tank joined to the coolant loop. Stick its relief valve open and stop the emergency pumps after 5&frac12; minutes. Pressure falls until water in the loop boils, and the steam pushes water up into the pressurizer. At 20 minutes its gauge reads 100&nbsp;%, and the loop has lost a third of its water.</p>
       <figure class="fig">
         <img loading="lazy" src="site/shots/relief.webp" width="720" height="1348" alt="The pressurizer drawn full to the top, with the relief valve above it open.">
-        <figcaption>FIG. 3. THE PRESSURIZER READS 100 %. THE LOOP HOLDS 66 % OF ITS WATER, 20 MIN AFTER THE VALVE OPENED</figcaption>
+        <figcaption>FIG. 3. THE PRESSURIZER READS 100 % WITH 66 % OF THE WATER LEFT</figcaption>
       </figure>
     </div>
   </section>
@@ -105,7 +105,7 @@
   <section class="part">
     <h2 id="what-is-left-out">What it leaves out</h2>
     <div>
-      <p>The core has one average power, so no part of it runs hotter than another. There is one coolant loop. A single rod cannot stick, because each bank moves as one. Hydrogen from a damaged core never burns, and radiation doses are not calculated.</p>
+      <p>The core has one average power, so no part runs hotter than another. There is one coolant loop. Each bank of rods moves as one, so a single rod cannot stick. Hydrogen from a damaged core never burns. Radiation doses are not calculated.</p>
     </div>
   </section>
 
@@ -114,14 +114,10 @@
     <div>
       <table class="methods">
         <tr><th scope="row">Chain reaction</th><td>Point kinetics, six delayed-neutron groups</td></tr>
-        <tr><th scope="row">Reactivity</th><td>Rods, fuel temperature (Doppler), water density, steam voids, boron, xenon</td></tr>
-        <tr><th scope="row">Fission products</th><td>Four decay heat groups; iodine and xenon with burnout</td></tr>
+        <tr><th scope="row">Reactivity</th><td>Rods, fuel temperature, water density, steam voids, boron, xenon</td></tr>
         <tr><th scope="row">Coolant loop</th><td>Nine nodes and the vessel heads; calculated flow; it can boil</td></tr>
         <tr><th scope="row">Water and steam</th><td>Curves fitted to IAPWS-95 data</td></tr>
-        <tr><th scope="row">Steam generator</th><td>Mass and energy balance; it can boil dry</td></tr>
         <tr><th scope="row">Breaks</th><td>Cold leg, steam generator tube, pump seal, steam pipe</td></tr>
-        <tr><th scope="row">Core damage</th><td>Cladding oxidation and hydrogen</td></tr>
-        <tr><th scope="row">Containment</th><td>One volume with spray, fan coolers and heat-absorbing walls</td></tr>
         <tr><th scope="row">Instruments</th><td>Lag, noise and failures, which the automatic controls see too</td></tr>
       </table>
       <p>The <a href="https://github.com/TH462/Reactor-Dynamics/blob/main/Manuals/12_SIM_PHYSICS.md" rel="noopener">simulation physics document</a> has the equations. Chapter 4 of the <a href="manuals/index.html">manual</a> lists the main differences from a real plant.</p>
