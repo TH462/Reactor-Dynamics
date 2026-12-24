@@ -1526,7 +1526,7 @@
           hl_watch: ['Steam Dump', 'Steam Dump Status', 'SG Pressure', 'Dump Setpoint'] },
         { text: 'Raise PRIMARY PRESSURE to normal operating pressure.',
           do: [{ t: 'Check AUTO is lit on the ECCS (emergency core cooling) card. If not, press AUTO.', rows: [0] },
-               { t: 'Set SET PZR PRESSURE to 2235 psi.', rows: [1, 3], until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
+               { t: 'Type 2235 into SET PZR PRESSURE and press Enter.', rows: [1, 3], until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
                { t: 'Check AUTO is lit under HEATER. If not, press AUTO.', rows: [2, 3], until: { p: 'heater_auto', op: '>', v: 0 } },
                { t: 'Wait for PRIMARY PRESSURE to read above 2200 psi. TRIP BLOCKS flashes on the way: leave it.', rows: [3] }],
         why: 'Above 1972 psi, emergency injection turns back on by itself, and it starts if SG PRESS falls to 328 psi. SG PRESS now reads near 1020 psi, far above that, so it is safe to raise pressure. This is why you waited until the plant was hot.',
@@ -1626,7 +1626,7 @@
          * old step 15's, the one row that needs a window filled (SOURCE RANGE steady, 30 s, x2). */
         { text: 'Confirm Hot Standby: hot, at pressure, reactor shut down.',
           do: [{ t: 'Check AVG COOLANT TEMPERATURE reads 544 to 549 °F and PRIMARY PRESSURE 2200 to 2270 psi.', rows: [0, 1] },
-               { t: 'Set SET PZR PRESSURE to 2235 psi.', rows: [1], fix: true, until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
+               { t: 'Type 2235 into SET PZR PRESSURE and press Enter.', rows: [1], fix: true, until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
                { t: 'Check ATMOS DUMP reads 0 % and SG PRESS near 1020 psi.', rows: [2, 3] },
                { t: 'Check SOURCE RANGE is steady and STARTUP RATE reads −0.02 to +0.02 DPM.', rows: [4, 5] },
                { t: 'Check CONTROL ROD POSITION reads 0, BORON STATUS HOLD and REACTOR POWER 0.0 %.', rows: [6, 7, 8] },
