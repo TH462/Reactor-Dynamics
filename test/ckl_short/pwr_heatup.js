@@ -5,7 +5,7 @@ module.exports = function (h) {
   /* 8: five separate actions in a fixed order, and the four alarms of 350 °F; 14: eleven readings to check */
   over: { 8: 89, 14: 73 },
   no_rods: [1, 14],
-  name: { mwe_output: ['OUTPUT', Math.floor], pressure_mpa: ['PRIMARY PRESSURE', function (v) { return Math.ceil(psi(v)); }] },
+  name: { mwe_output: ['OUTPUT', Math.floor], pressure_mpa: ['PRIMARY PRESSURE', function (v) { return Math.ceil(psi(v)); }], pressure_setpoint: ['SET PZR PRESSURE', function (v) { return Math.round(psi(v)); }] },
   /* rows that must rise to a number: the words the tick must hold for the number graded */
   floor: {
     pump_flow_pct: function (v) { return 'RCP FLOW above ' + v + ' %'; },
@@ -55,6 +55,7 @@ module.exports = function (h) {
     { name: '542 °F typed wrong in the tick', check: 'numbers', step: 10, run: function (x) { x.s.accs[1].tick = x.s.accs[1].tick.replace('542', '552'); } },
     { name: '2200 psi graded elsewhere', check: 'numbers', step: 13, run: function (x) { x.s.accs[3].v -= 0.5; } },
     { name: '725 psi graded elsewhere', check: 'numbers', step: 1, run: function (x) { x.s.accs[1].v = 5.5; } },
+    { name: 'another setpoint to type', check: 'numbers', step: 13, run: function (x) { act(x.s, 'SET PZR').t = act(x.s, 'SET PZR').t.replace('2235', '2225'); } },
     { name: '544 °F typed wrong in the tick', check: 'numbers', step: 14, run: function (x) { x.s.accs[0].tick = x.s.accs[0].tick.replace('544', '534'); } },
     { name: 'the 330 °F wait taken off the face', check: 'hidden', step: 8, run: function (x) { act(x.s, 'Leave HEATER off').t = 'Wait for the pumps.'; } },
     { name: 'the TRIP BLOCKS words taken off the face', check: 'hidden', step: 13, run: function (x) { act(x.s, 'TRIP BLOCKS').t = 'Wait for PRIMARY PRESSURE to read above 2200 psi.'; } },
