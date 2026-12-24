@@ -36,6 +36,9 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - "The set is done" is the bank having moved the number asked, or nothing pressed for three REAL seconds: in plant-seconds a player at 10× was cut short after two taps of eight.
 - The rule must be judged afresh when the count ends: the margin that keeps it lit (0.5 °F) held "below −1.5" at −0.9. The margin is 0.2 °F now, on a mean over 10 plant-seconds; a noisy gauge still changes it at most once a plant-minute.
 - An `until` action was drawn whatever row was open, so "OFF is lit under SPRAY" came back after the player had done what the next line asks (Cooldown 11). A `fix` is drawn only on its own rows now.
+- A trip does not end every walkthrough. SCRAM in Cooldown 1 was played to the end of step 14 (401 plant-minutes); so was Heatup 1, whose step 2 asks for the reset. Startup 1 stays on step 1 for good (shutdown rods in), and Heatup 4 or 12 finishes with
+  the shutdown rods in, which is not what it promises: those keep the notice. A break test that stops at "Continue is dark" does not ask whether it should be.
+- How far ΔREF falls depends on the hand: Raise Power 6, −11 to −20 °F for quick players (critic, 13), −25.0, −25.3 and −25.7 for one who takes 8 s to react and 2.5 s a tap (seeds 42, 2, 1). The card gives the range.
 - Fewer rod moves changed a fixture: 80 plant-minutes away before Raise Power's last Continue no longer reach 619; 110 do.
 
 ## Session log — 2026-12-24-develop-b (lane/s5: a number typed wrong once)

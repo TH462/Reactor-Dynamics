@@ -1423,7 +1423,10 @@
     if (this._rulePaused()) this.checklist.awaitingAck = false;   // the Instructor has paused the step: Continue stays dark
     if (this._tripNotice()) this.checklist.awaitingAck = false;   // one truth: the notice says the walkthrough cannot carry on, so Continue does not invite on (Steam Generator Level 4: every check ticked before the trip)
   };
-  InstructorLayer.prototype._tripNotice = function () { var c = this.checklist; return !!(c && c.scramSeen) && !(this._legRules(c) && c.rules && c.rules.msg && c.rules.msg.owns_trip); };
+  /* `trip_ok` on a walkthrough: it does not need a reactor that can run, so a trip ends nothing. true: anywhere (Cooldown, MEASURED 2026-12-24: SCRAM in step 1, all 14 steps finished);
+   * a number: up to that step (Heatup 2, before the shutdown rods are out; its step 2 asks for the reset itself) */
+  function tripOk(c) { var k = c.proc && c.proc.trip_ok; return k === true || c.idx < +k; }
+  InstructorLayer.prototype._tripNotice = function () { var c = this.checklist; return !!(c && c.scramSeen) && !tripOk(c) && !(this._legRules(c) && c.rules && c.rules.msg && c.rules.msg.owns_trip); };
   InstructorLayer.prototype._gradeChecklist = function (snapshot) {
     var simTime = (snapshot && snapshot.metadata && snapshot.metadata.sim_time) || 0;
     var c = this.checklist;
@@ -1655,11 +1658,11 @@
                      (snapshot.true_state && snapshot.true_state.scrammed));
     if (!tripped) c.scramArmed = true;
     c.scramSeen = tripped && !!c.scramArmed && !c.scramExempt;
-    if (c.scramSeen && !c.scramMsg && (!this.pendingMessage || c.precondMsg)) {
+    if (c.scramSeen && !tripOk(c) && !c.scramMsg && (!this.pendingMessage || c.precondMsg)) {
       c.scramMsg = true;
       c.precondMsg = false;
       this.pendingMessage = scramNoticeMsg(this._rewindReady && this._rewindToIdx >= 0 ? this._rewindToIdx + 1 : 0);
-    } else if (!c.scramSeen && c.scramMsg) {
+    } else if ((!c.scramSeen || tripOk(c)) && c.scramMsg) {
       /* `scramMsg` is the flag saying the standing comment is OURS to clear — the same
        * ownership idiom `precondMsg` uses, and for the same reason: an unconditional clear
        * here would null out somebody else's comment. */
@@ -2481,17 +2484,20 @@
     var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, W = c.waitOn, now = [readParam(snapshot, 'control_bank_steps').value, readParam(snapshot, 'rhr_hx_fraction').value * 100];
     if (!W || W.idx !== c.idx || t < W.t) { c.waitOn = { idx: c.idx, t: t, v: now, i: null }; return; }
     var was = W.v, d = W.i != null ? st.do[W.i] : null, ch; W.v = now; W.t = t;
-    if (!d) {
+    /* a move against the running order can be the answer to another one that is lit (Raise Power 9: INSERT for water that is too hot, while the WITHDRAW wait runs): that one is counted from here on */
+    var back = !!d && (now[d.hx ? 1 : 0] - was[d.hx ? 1 : 0]) * W.dir < -0.01, had = W.i;
+    if (!d || back) { d = null;
       var on = (this._whenSt && this._whenSt.on) || [], a = c.accsState || [], row = 0; while (row < (st.accs || []).length && a[row] && a[row].met) row++;
-      for (var i = 0; i < st.do.length && !d; i++) { var q = st.do[i]; if ((q.n == null && q.deg == null) || q.rows.indexOf(row) < 0 || (q.when ? !on[i] : c.didOn && c.didOn.on && c.didOn.on[i])) continue;
+      for (var i = 0; i < st.do.length && !d; i++) { var q = st.do[i]; if (i === had || (q.n == null && q.deg == null) || q.rows.indexOf(row) < 0 || (q.when ? !on[i] : c.didOn && c.didOn.on && c.didOn.on[i])) continue;
         var D = q.deg == null ? null : readParam(snapshot, 'tavg_tref_dev_c').value * 1.8, ask = q.deg == null ? q.n : Math.round(q.deg - D); if (!ask) ask = q.deg === 0 && D > 0 ? -1 : 1;
         ch = q.hx ? 1 : 0; if ((now[ch] - was[ch]) * ask > 0.01) { d = q; W.i = i; W.from = was[ch]; W.dir = ask > 0 ? 1 : -1; W.ask = q.hx ? 0 : Math.min(q.deg == null ? 99 : SET_MOST, Math.abs(ask)); W.m = t; W.on = false; } }
+      if (!d && back) d = st.do[had];
       if (!d) return;
     }
     ch = d.hx ? 1 : 0; if (Math.abs(now[ch] - was[ch]) > 0.01) { W.m = t; W.on = false; }
     var accel = (snapshot.metadata && snapshot.metadata.time_acceleration) || 1;
     if ((now[ch] - W.from) * W.dir >= W.ask - 0.5 || t - W.m >= WAIT_IDLE_S * accel) W.on = true;
-    if (t - W.m >= InstructorLayer.waitOf(st, W.i).wait_s) { W.i = null; W.on = false; this._whenSt = null; }   // judged afresh: no margin left over from before the taps
+    if (t - W.m >= InstructorLayer.waitOf(st, W.i).wait_s) { W.i = null; W.on = false; var w = this._whenSt; if (w) { w.on = []; w.since = []; w.set = []; } }   // judged afresh: no margin left over from before the taps; how long the rods have been still (`still_s`) goes on
   };
   /* the entry that counts for order i: itself, else the pace, else an action with `wait_s` that shares a row */
   InstructorLayer.waitOf = function (st, i) { var d = st.do[i], o = d.wait_s ? [d] : st.do.filter(function (q) { return q.wait_s && q.n == null && q.deg == null && q.rows.some(function (r) { return d.rows.indexOf(r) >= 0; }); }); return o[0] || { wait_s: 60 }; };

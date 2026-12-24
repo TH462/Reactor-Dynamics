@@ -48,6 +48,7 @@ A step is short when it has `do`.
 | `do[].line` | the words on the closed phone line, for a rule, or for an action that points at something only the open card shows ("the rule below") | phone only |
 | `do[].wait_s` | plant-seconds to wait after a set, on the entry whose words the count replaces (the pace, or a `fix`) | "Wait a plant-minute: 40 of 60 plant-seconds." while the layer counts (`do_wait`) |
 | `do[].n`, `do[].deg` | on a rule or `fix` that moves the rods or HX SPLIT (`hx: true`): the number it asks for, minus for INSERT or lower; or the ΔREF it counts from. The count starts when that many are done, or three real seconds after the last one. `run_ckl_short` compares them with the words | not drawn |
+| `trip_ok` (on the walkthrough) | true: a reactor trip ends nothing here (Cooldown). A number: up to that step (Heatup 2). Play it to the end after a SCRAM before you set it | no red box, Continue as usual |
 | `do[].t_num`, `do[].num` | said instead of `t` when the layer has the number: `{ p, from, plus, else }`, the reading when the step opened plus `plus`, or `else` below `from` (Lower Power 1) | in the action |
 | `do[].pace: true` | one line for all rules of the step: how many taps, how long to wait. A rule with `pace: false` has its own | last of the rules, lit with them |
 | `rules` | the few words over the rules, "While you wait" if left out | over the rules |

@@ -24,6 +24,10 @@ var v = Q.boot('hot_full_power'), l = ride(v, 'pwr_lower_power'); ck('Lower Powe
 var d = ride(v, 'pwr_shutdown', { scrammed: true }); ck('...then Shutdown on the same plant', good(d), tell(d));
 var c = ride(v, 'pwr_cooldown', { scrammed: true }); ck('...then Cooldown on the same plant: the HX SPLIT is raised, no sooner than 10 plant-minutes into step 11', good(c) && c.hx && c.hx.length >= 4 && parseInt(c.hx[0], 10) >= 10, tell(c));
 var e = ride(Q.boot('hot_zero_power'), 'pwr_cooldown'); ck('Cooldown from its own start', good(e), tell(e));
+/* SCRAM in Cooldown 1: the reactor is shut down already, so the walkthrough goes on, to its END (critic, 2026-12-24) */
+var cv = Q.boot('hot_zero_power'), hit = 0, box = 0, scram = function (v, o) { hit = box = 0; var st0 = Object.assign({ react_s: 3, max_min: 900, scrammed: true, watch: function (s, out, step, t) { if (!hit && t > 3) { hit = 1; v.handleCommand({ action: 'scram' }); } if (s.instructor.checklist.trip_notice) box = 1; } }, o || {}); return Q.play(v, 'pwr_cooldown', st0); }, sc = scram(cv);
+ck('SCRAM in Cooldown 1: no box that it cannot carry on, and it is finished', hit && !box && sc.end === 'complete' && sc.steps.length === 13, Q.say(sc) + '; box ' + box + (sc.unknown.length ? '; not understood: ' + sc.unknown.join(' | ') : ''));
+P('pwr_cooldown').trip_ok = false; sc = scram(Q.boot('hot_zero_power'), { max_min: 20 }); P('pwr_cooldown').trip_ok = true; ck('   red when broken: Cooldown stops at a trip', box && sc.steps.length === 0, Q.say(sc));
 /* broken forms, each on the shortest ride that shows it */
 function broken(name, id, ic, step, breakIt, o, bad) { var st = P(id).steps[step - 1], keep = JSON.stringify(st.do); breakIt(st); var r = ride(Q.boot(ic), id, o); st.do = JSON.parse(keep); ck('   red when broken: ' + name, bad ? bad(r) : !good(r), tell(r)); }
 var keep = S.now; S.now = function (st, row, dm) { return keep(st, row, dm, null); };
