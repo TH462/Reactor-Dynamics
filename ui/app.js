@@ -15065,6 +15065,14 @@
     if (bottom.parentNode !== plant) plant.appendChild(bottom);
   }
 
+  /* The phone held upright gets the same board parts in its own arrangement (ui/phone_view.js); everywhere else this is a
+   * plain mount. */
+  function mountBoard(host, ctx) {
+    if (RD.PhoneView) RD.PhoneView.prepare(ctx, activePwrBoard() === RD.PwrBoard);
+    activePwrBoard().mount(host, ctx);
+    if (RD.PhoneView) RD.PhoneView.mounted();
+  }
+
   function buildPlantDisplay() {
     var syn = ui.plant === 'pwr';
     document.querySelector('.app').classList.toggle('pwr-synoptic', syn);
@@ -15077,7 +15085,7 @@
       $('statusBar').innerHTML = ''; $('viewTabs').innerHTML = ''; $('pdCtlRow').innerHTML = '';
       var otherBoard = activePwrBoard() === RD.PwrBoard ? RD.PwrSimpleBoard : RD.PwrBoard;   // one board at a time (#950)
       if (otherBoard && otherBoard.isMounted()) otherBoard.unmount();
-      activePwrBoard().mount($('viewArea'), {
+      mountBoard($('viewArea'), {
         tripLabel: tripCauseLabel,   // the Simplified PWR's trip button names the would-trip functions
         cmd: cmd, conv: conv, unit: unit,
         dispP: dispP, dispT: dispT, dispTd: dispTd, dispV: dispV,
@@ -15202,6 +15210,17 @@
      * +39 % and not the +75 % the ratio implies (the timer reschedules AFTER the tick). */
     if (service.configurePacing) service.configurePacing({ stepBudgetMs: 40, warpStepBudgetMs: 70, warp: true });
     service.subscribe(render);
+    if (RD.PhoneView) {
+      RD.PhoneView.init({
+        guided: function () { return !!(ui.scenario || ui.follow || lessonOn()); },   // these keep the older layout for now
+        isPwr: function () { return ui.plant === 'pwr'; },
+        rebuild: function () { buildPlantDisplay(); if (latest) render(latest); },
+        latest: function () { return latest; },
+        selectTab: selectTab,
+        drawChart: function () { drawChart(); }
+      });
+      service.subscribe(RD.PhoneView.tick);
+    }
     service.subscribe(diagTick);
     // renderAutomate and inspectLiveTick are called from renderNow instead, so every DOM
     // write for one broadcast happens inside the same rAF frame. Subscribing them here put

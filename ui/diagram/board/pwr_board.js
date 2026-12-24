@@ -278,7 +278,7 @@
     var plant = wrap.closest('.plant-area');
     var stacked = typeof window.matchMedia === 'function' &&
       window.matchMedia('(max-width: 860px)').matches;
-    var b = contentBounds();
+    var b = (ctx && ctx.bounds) || contentBounds();
     var r = wrap.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) return;
     if (plant && stacked) {
@@ -1746,7 +1746,7 @@
     unmount();
     host = hostEl;
     ctx = context || {};
-    doc = window.RD_PWR_BOARD_DOC;
+    doc = ctx.doc || window.RD_PWR_BOARD_DOC;   // ctx.doc: the phone's own arrangement of the same parts (ui/phone_view.js), already patched
     if (!doc) return;
     // Driver-injected control tiles (kept in driver code so they survive board_data.js
     // regeneration). Appended once, deduped by id — mutating the shared doc is safe because
@@ -1754,8 +1754,8 @@
     var drv0 = driver();
     // Absolute geometry corrections to the generated doc, applied before anything is built.
     // See the driver's DOC_PATCHES for why these live in code rather than in board_data.
-    if (drv0 && drv0.docPatches) drv0.docPatches(doc);
-    if (drv0 && drv0.extraItems) {
+    if (!ctx.doc && drv0 && drv0.docPatches) drv0.docPatches(doc);
+    if (!ctx.doc && drv0 && drv0.extraItems) {
       var extra = drv0.extraItems() || [];
       for (var ei = 0; ei < extra.length; ei++) {
         if (!itemById(extra[ei].id)) doc.items.push(extra[ei]);
@@ -1768,10 +1768,10 @@
      * press undoes or confirms the last ran away: MEASURED 2026-12-23, 0.5 s on the MSIV button closed and opened it 11 times past
      * its two-press guard, and on SCRAM sent scram, then reset_rps. Every button on the board and its trip-block panel; only the
      * number arrows repeat (the rod keys time their own hold). verify_start_slb.js gates it. */
-    stage.addEventListener('keydown', function (e) {
+    (ctx.keyHosts || []).concat(stage).forEach(function (k) { k.addEventListener('keydown', function (e) {
       if (!e.repeat || (e.key !== 'Enter' && e.key !== ' ') || !e.target.closest) return;
       if (e.target.closest('button') && !e.target.closest('.bd-num-steps')) e.preventDefault();
-    });
+    }); });
     underSvg = document.createElementNS(RD.BoardH.svgNS, 'svg');
     underSvg.setAttribute('width', CANVAS_W);
     underSvg.setAttribute('height', CANVAS_H);

@@ -1,0 +1,102 @@
+/* The PWR board on a phone held upright (ui/phone_view.js). Every rule hangs off .pv / .pv-on, which only that file sets. */
+html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; background: #05090d; }
+.app.pv {
+  --pv-font: -apple-system, system-ui, "Segoe UI", sans-serif;
+  position: fixed; inset: 0; display: flex; flex-direction: column; gap: 0; min-height: 0; height: 100vh; height: 100dvh; width: 100%; padding: 0;
+  padding-top: env(safe-area-inset-top); background: #05090d; font-family: var(--pv-font); overflow: hidden;
+}
+.app.pv button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.pv-key {
+  font: 600 14px var(--pv-font); color: #dbe6ee; background: #16202a; border: 1px solid #2b3946; border-radius: 9px; min-width: 44px; height: 44px; padding: 0 12px;
+}
+.pv-top { order: 0; flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 8px; }
+.pv-clock { flex: 1; font: 600 17px ui-monospace, Menlo, monospace; color: #5aad7c; }
+.pv-key.pv-paused { border-color: #ffd166; color: #ffd166; }
+.pv-gauges { order: 1; flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0 8px 3px; }
+.pv-g { background: #0f1820; border: 1px solid #22303c; border-radius: 8px; padding: 3px 8px 4px; text-align: left; white-space: nowrap; overflow: hidden; height: 48px; }
+.pv-g i { font: 500 12px/15px var(--pv-font); color: #8fa3b2; display: block; }
+.pv-g b { font: 650 20px/23px var(--pv-font); font-variant-numeric: tabular-nums; }
+.pv-g u { font: 500 12px var(--pv-font); color: #8fa3b2; text-decoration: none; margin-left: 3px; }
+
+.app.pwr-synoptic.pv > .plant-area { order: 2; flex: 1 1 0; min-height: 0; width: 100%; padding: 0; margin: 0; display: block; overflow: hidden; position: relative; border: 0; }
+.app.pv .main-area, .app.pv .view-stack, .app.pv .view-area { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; min-height: 0; height: auto; width: auto; overflow: hidden; background: #05090d; }
+.app.pv .gauge-strip, .app.pv .status-bar, .app.pv .view-switcher, .app.pv .pd-controlbar, .app.pv .scanline { display: none !important; }
+.app.pwr-synoptic.pv .pwr-board-wrap { position: absolute; inset: 0; width: auto; height: auto; border: 0; }
+.app.pv > .right-col { display: contents; }
+.app.pv > .right-col > .sim-controls, .app.pv > .right-col > .panel, .app.pv .bottom-row { display: none; }
+
+.pv-over { position: absolute; inset: 0; z-index: 5; }
+.pv-over > * { position: absolute; }
+.pv-read { white-space: nowrap; pointer-events: none; font: 600 14px/16px var(--pv-font); font-variant-numeric: tabular-nums; }
+.pv-read i, .pv-card i { font: 500 12px/15px var(--pv-font); color: #9db0be; }
+.pv-read i { margin-right: 4px; } .pv-read b { font: inherit; color: #6fd59a; }
+.pv-read.pv-s i { display: block; margin: 0; line-height: 13px; }
+.pv-read.pv-c { transform: translateX(-50%); text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; }
+.pv-zone { background: none; border: 0; padding: 0; border-radius: 10px; }
+.pv-zone:active { background: rgba(120, 200, 255, .10); }
+.pv-card { height: 44px; background: #0f1820; border: 1px solid #2b3946; border-radius: 8px; text-align: left; padding: 0 0 0 4px; white-space: nowrap; overflow: hidden; }
+.pv-card i { display: block; font-weight: 600; color: #dbe6ee; letter-spacing: -.045em; } .pv-card b { display: block; font: 600 14px/16px var(--pv-font); letter-spacing: -.02em; color: #6fd59a; font-variant-numeric: tabular-nums; }
+.pv-line { width: 5px; margin-left: -2.5px; background: #3f8ff0; border: solid #7d93a5; border-width: 0 1px; visibility: hidden; pointer-events: none; }
+.pv-line.on { visibility: visible; }
+
+.pv-bar { order: 5; flex: none; position: relative; z-index: 60; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 5px 8px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid #1c2832; background: #05090d; }
+.pv-bar .pv-key, .pv-bar .bd-tile { height: 48px; padding: 0; font-size: 13.5px; }
+.pv-bar .bd-tile { position: static !important; width: auto !important; transform: none !important; }
+.pv-bar .bd-scram { width: 100%; height: 48px; }
+.pv-key.pv-act { border-color: #d8a657; color: #ffd166; }
+.pv-key.pv-new { background: #5a1414; border-color: #ff6a4d; color: #ffffff; }
+
+.pv-sheet, .pv-phead { position: fixed; left: 0; right: 0; z-index: 50; background: #0d151c; }
+.pv-sheet { bottom: calc(59px + env(safe-area-inset-bottom)); max-height: 56dvh; display: flex; flex-direction: column; border-top: 1px solid #35506a; border-radius: 16px 16px 0 0; padding: 6px 12px 8px; box-shadow: 0 -14px 30px rgba(0, 0, 0, .65); visibility: hidden; transform: translateY(20px); opacity: 0; transition: transform .16s, opacity .16s; }
+.pv-sheet.on { visibility: visible; transform: none; opacity: 1; }
+.pv-shead, .pv-phead { display: flex; align-items: center; justify-content: space-between; font: 650 17px var(--pv-font); color: #dbe6ee; }
+.pv-sbody { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding-top: 4px; }
+.pv-row { margin-bottom: 7px; } .pv-lab { font: 500 13px/18px var(--pv-font); color: #9db0be; }
+.pv-cells { display: grid; gap: 7px; align-items: end; }
+.pv-row.pv-inline { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3px; }
+.pv-row.pv-inline .pv-cells { display: flex; gap: 14px; }
+.pv-sheet .pv-tile { position: static !important; width: auto !important; height: auto !important; transform: none !important; min-width: 0; }
+.pv-sheet .bd-value { font: 600 16px/22px var(--pv-font) !important; white-space: nowrap; }
+.pv-sheet .bd-value .bd-unit, .pv-sheet .bd-readout .bd-unit { font: 500 12px var(--pv-font) !important; margin-left: 2px; }
+.pv-sheet .bd-btn { width: 100%; height: 46px; font: 600 14px var(--pv-font) !important; letter-spacing: 0 !important; white-space: nowrap; border-radius: 8px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pv-sheet .bd-scram { width: 100%; height: 46px; }
+.pv-sheet .bd-num-frame { height: 46px !important; width: 100% !important; display: flex; align-items: center; }
+.pv-sheet .bd-num-frame input { font: 600 16px var(--pv-font) !important; height: 100%; min-width: 0; flex: 1 1 0; }
+.pv-sheet .bd-num-steps { flex-direction: row-reverse; height: 100%; }
+.pv-sheet .bd-num-steps button { width: 44px !important; height: 100% !important; font-size: 16px !important; }
+.pv-sheet .bd-num-steps button::before { content: none; }
+.pv-sheet .bd-num-hint, .pv-sheet .bd-num-cap { position: static !important; font: 500 12px/16px var(--pv-font) !important; }
+.pv-sheet .bd-num-frame .bd-num-unit { font-size: 12px !important; }
+.pv-sheet .bd-pop { position: static !important; max-width: none; margin-top: 6px; overflow-y: auto; font-size: 14px !important; }
+.pv-sheet .bd-pop button { min-height: 44px; min-width: 84px; font-size: 13px !important; } .pv-sheet .bd-pop * { font-size: 13px !important; }
+.pv-group > .pv-row > .pv-cells > .bd-tile > div { max-width: 100%; }
+.pv-g[aria-label] { color: #6fd59a; }
+
+/* the shell's own panels, over the diagram and under the gauges */
+.app.pv { --pv-panel-top: calc(158px + env(safe-area-inset-top)); --pv-panel-bottom: calc(59px + env(safe-area-inset-bottom)); }
+.pv-phead { display: none; top: var(--pv-panel-top); height: 52px; padding: 0 12px; border-top: 1px solid #35506a; }
+.app.pv.pv-p .pv-phead { display: flex; }
+.app.pv.pv-p-instructor > .right-col > .panel.tools, .app.pv.pv-p-menu > .right-col > .sim-controls, .app.pv.pv-p-speed > .right-col > .sim-controls,
+.app.pv.pv-p-alarms .bottom-row, .app.pv.pv-p-chart .bottom-row {
+  position: fixed; left: 0; right: 0; top: calc(var(--pv-panel-top) + 52px); bottom: var(--pv-panel-bottom); z-index: 50; width: auto; height: auto; max-width: none; max-height: none; margin: 0;
+  background: #0d151c; border: 0; border-radius: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px;
+}
+.app.pv.pv-p-instructor > .right-col > .panel.tools { display: flex; }
+.app.pv.pv-p-menu > .right-col > .sim-controls, .app.pv.pv-p-speed > .right-col > .sim-controls { display: block; }
+.app.pv.pv-p-menu .sim-controls > :not(.sim-tools), .app.pv.pv-p-speed .sim-controls > .sim-tools, .app.pv.pv-p-speed .sim-controls > .sim-top, .app.pv.pv-p-speed .sim-controls > .clock, .app.pv.pv-p-speed .play, .app.pv #demoBtn { display: none; }
+.app.pv.pv-p-menu .sim-tools { display: grid; gap: 8px; } .app.pv.pv-p-menu .sim-tools .btn { height: 48px; width: 100%; font-size: 15px; }
+.app.pv.pv-p-speed .sim-row, .app.pv.pv-p-speed .warp-row { display: flex; margin-bottom: 8px; } .app.pv.pv-p-speed .speed { flex: 1; display: flex; }
+.app.pv.pv-p-speed .sim-controls button { min-height: 48px; font-size: 15px; flex: 1; }
+.app.pv.pv-p-alarms .bottom-row, .app.pv.pv-p-chart .bottom-row { display: flex; flex-direction: column; }
+.app.pv.pv-p-alarms .strip-chart, .app.pv.pv-p-chart .alarm-panel { display: none !important; }
+.app.pwr-synoptic.pv.pv-p-alarms .plant-area > .bottom-row > .alarm-panel, .app.pv.pv-p-chart .strip-chart { flex: 1 1 0 !important; min-height: 0; width: 100%; max-width: none; }
+.app.pv.pv-p-alarms .btn, .app.pv.pv-p-chart .btn, .app.pv.pv-p-chart .seg button { min-height: 44px; min-width: 40px; }
+.app.pv.pv-p-alarms .alarm-tile { min-height: 44px; font-size: 14px; }
+
+@media (max-height: 720px) {   /* a short screen: a gauge is one line, so the diagram keeps its size */
+  .app.pv { --pv-panel-top: calc(124px + env(safe-area-inset-top)); }
+  .pv-g { height: 31px; padding: 0 4px; display: flex; align-items: baseline; line-height: 29px; }
+  .pv-g i { flex: 1; letter-spacing: -.02em; line-height: 29px; } .pv-g b { font-size: 15.5px; line-height: 29px; } .pv-g u { font-size: 12px; margin-left: 2px; }
+  .pv-g i span { display: none; } .pv-gauges { gap: 3px; padding: 0 5px 3px; }
+}
+@media (prefers-reduced-motion: reduce) { .pv-sheet { transition: none; } }

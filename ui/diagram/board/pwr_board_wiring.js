@@ -4338,7 +4338,7 @@
   function toggleTripBlocks(btn) {
     if (pop) { closePop(true); return; }   // the player closed it — acknowledge (#738)
     tripArm = {};
-    var stage = refs && refs.stage;
+    var stage = (ctxRef && ctxRef.popHost) || (refs && refs.stage);   // popHost: the phone's sheet
     if (!stage) return;
     pop = document.createElement('div');
     pop.className = 'bd-pop bd-mono';
