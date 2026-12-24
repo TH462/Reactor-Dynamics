@@ -363,16 +363,32 @@ If you open the valve yourself, it is larger. The reactor tripped after 38 secon
 
 Pressure falls with the heaters at full power, and **PZR SPRAY** stays at 100 % after you press **OFF**.
 
-The heaters cannot keep up and nothing on the board stops the spray.<!-- TODO-973 --> The reactor trips in about 3½ minutes. Trip it yourself with **SCRAM** when you are sure, then leave emergency injection running.
+The heaters cannot keep up. The reactor trips in about 3½ minutes. Trip it yourself with **SCRAM** when you are sure, and leave emergency injection running.
 
-### 2.4.8 On a cold plant
+The coolant pump drives this spray. After the trip, press **OFF** beside the pump and the spray stops within about 2 minutes. Pressure then held near 1650 psi (11.38 MPa). With the pump left on, it was down to 1253 psi (8.64 MPa) after 20 minutes. Without the pump the coolant circulates slowly by itself, so keep the steam generator fed.
+
+### 2.4.8 Spray with the coolant pump stopped
+
+The coolant pump normally pushes the spray water. With the pump stopped, the charging pumps can do it, but only when **SPRAY** is in **MANUAL**.
+
+- It is weaker. At normal charging, 100 % in the box gives about 12 % on **PZR SPRAY**. More **CHARGING** makes it stronger.
+- **AUTO** does nothing.
+- Without charging flow there is no spray.
+
+When spray is asked for and cannot flow, **PZR SPRAY** gives the reason:
+
+| It reads | Why |
+|---|---|
+| **NO CHARGING** | The pump is stopped and no charging water is flowing |
+| **MANUAL ONLY** | The pump is stopped and the spray is in **AUTO** |
+| **PZR FULL** | The pressurizer has no steam left to condense |
+
+### 2.4.9 On a cold plant
 
 - The cold starting conditions begin with the spray **OFF** and the heaters in **MANUAL** at 8.9 %, enough to replace the heat the tank loses. **SET PZR PRESSURE** does nothing until you put the heaters in **AUTO**.
 - Below 322 °F (161.1 °C) the relief valve opens at 425 psi (2.93 MPa) whatever you set, and closes at 410 psi (2.83 MPa). Cold steel is brittle, so the limit is lower. Keep pressure under 425 psi until the coolant is warmer than that.
 
-### 2.4.9 How this differs from a real plant
-
-<!-- TODO-973: spray with the reactor coolant pump stopped. -->
+### 2.4.10 How this differs from a real plant
 
 - The board does not show whether the relief valve is really open. The crew at Three Mile Island did not have that either.
 
@@ -472,8 +488,6 @@ If the coolant starts to boil, steam enters the pump and it shakes. The alarm is
 
 The moving streaks in the pipes show the flow. White bubbles in them are steam. With the pump off the streaks creep, and in an empty pipe there are none.
 
-<!-- TODO-973: spray with the pump stopped. -->
-
 ## 2.7 Emergency injection, accumulators, shutdown cooling
 
 These three systems put water into the reactor or carry heat away when the normal ones cannot. At full power they stand ready and do nothing.
@@ -543,7 +557,7 @@ Below about 350 °F (176.7 °C) the steam generator is a poor way to remove heat
 
 As the water cools, the same setting removes less heat. Raise it a little at a time.
 
-<!-- TODO-973: the order of the cooldown steps from the pump stop on. -->
+Section 5.5.6 gives the order of the steps on a cooldown.
 
 ## 2.8 Containment readings
 
