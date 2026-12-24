@@ -24,26 +24,23 @@ function rows(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(functio
   if (!e.tick) b.push(x.k + ' row ' + k + ' has no tick'); if (e.ask) b.push(x.k + ' row ' + k + ' has an ask');
   if (!S.live(x.s, k).length) b.push(x.k + ' row ' + k + ' belongs to no action');
   if (e.tick && (S.words(e.tick) > 9 || /^(Type|Tap|Press|Check|Wait|Insert|Set)\b/.test(e.tick))) b.push(x.k + ' row ' + k + ' is long or an order: ' + e.tick); }); }); return b; }
-/* the rules about INSERT and WITHDRAW limits are for a step that changes the load */
-function LOADS(x) { return !!x.s.cmd && x.s.cmd.action === 'set_load_target'; }
 function numbers(L) { var b = []; L.forEach(function (x) {
   var f = S.face(x.s), all = S.face(x.s, true) + ' ' + x.s.accs.map(function (e) { return e.tick; }).join(' '), has = function (t, why) { if (all.indexOf(t) < 0) b.push(x.k + ' does not say "' + t + '" (' + why + ')'); };
   x.s.accs.forEach(function (e, k) {
     if (e.op === 'stopped' && e.p !== 'load_target_mwe') return; if (e.op === 'stopped') return has('LOAD left alone for ' + e.v / 60 + ' plant-minutes', 'row ' + k);
-    var n = ex(x.p.id).name[e.p] || NAME[e.p], fl = ex(x.p.id).floor[e.p];
-    if (fl && (e.op === '>' || e.op === '>=')) { var fw = fl(e.v); if (e.tick.indexOf(fw) < 0) b.push(x.k + ' row ' + k + ' grades "' + fw + '", the tick says: ' + e.tick); }   /* a row that must rise to a number */
-    if (!n || e.op === 'moves') return;
-    if (e.op === '<') { var v = e.p === 'tavg_c' ? under(e.v) : n[1](e.v); if (!new RegExp(n[0] + ' (below )?' + v + '\\b').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + v + ', the tick says: ' + e.tick);
+    var fl = (ex(x.p.id).floor || {})[e.p], fw = fl && (e.op === '>' || e.op === '>=') ? fl(e.v) : ''; if (fw && e.tick.indexOf(fw) < 0) b.push(x.k + ' row ' + k + ' grades "' + fw + '", the tick says: ' + e.tick);   /* a row that must rise to a number */
+    var n = ex(x.p.id).name[e.p] || NAME[e.p]; if (!n || e.op === 'moves') return;
+    if (e.op === '<') { var v = e.p === 'tavg_c' && !ex(x.p.id).name.tavg_c ? under(e.v) : n[1](e.v); if (!new RegExp(n[0] + ' (below )?' + v + '\\b').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + v + ', the tick says: ' + e.tick);
       var m = /the temperature is below (\d+)/.exec(f); if (e.p === 'tavg_c' && m && +m[1] !== v) b.push(x.k + ' the face says below ' + m[1] + ', graded ' + v); }
     if (e.op === '~' && e.p === 'mwe_output') { if (!new RegExp('OUTPUT (still )?near ' + e.v + ' MW').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + e.v + ': ' + e.tick); has('Type ' + e.v + ' in LOAD', 'row ' + k); }
-    if (e.op === '~' && e.p === 'tavg_c') { var lo = String(F(e.v - e.tol)); if (e.tick.indexOf(lo) < 0 || (LOADS(x) && f.indexOf('below ' + lo) < 0)) b.push(x.k + ' row ' + k + ' floor ' + lo); }
+    if (e.op === '~' && e.p === 'tavg_c') { var lo = String(F(e.v - e.tol)); if (e.tick.indexOf(lo) < 0 || (ex(x.p.id).no_rods.indexOf(x.i + 1) < 0 && f.indexOf('below ' + lo) < 0)) b.push(x.k + ' row ' + k + ' floor ' + lo); }
     if (e.p === 'tavg_rate_ind_c_per_hr') { var w = String(Math.round(e.tol * 9 / 5)); if (e.tick.indexOf('−' + w + ' and +' + w) < 0 || f.indexOf('below −' + w) < 0) b.push(x.k + ' row ' + k + ' band ' + w); } });
   if (x.s.cmd && x.s.cmd.value) has('type ' + x.s.cmd.value + ' ', 'the replay\'s own press');
   if (x.s.cmd && x.s.cmd.mwe_per_min) has('RATE ', 'rate'), /RATE and|in RATE|RATE at/.test(f) && f.indexOf(x.s.cmd.mwe_per_min + ' in RATE') < 0 && f.indexOf('RATE at ' + x.s.cmd.mwe_per_min) < 0 && b.push(x.k + ' RATE');
   /* INSERT starts no higher than one degree-band under the row's own limit: a player who follows the action reaches the row */
   var ins = /reads (\d+) °F or more, tap INSERT/.exec(f), lim = x.s.accs.filter(function (e) { return e.p === 'tavg_c' && e.op === '<'; })[0];
-  if (LOADS(x) && lim && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
-  x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); if (m && (!d.until || Math.floor(d.until.v) !== +m[1])) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
+  if (lim && ex(x.p.id).no_rods.indexOf(x.i + 1) < 0 && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
+  x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); if (m && (!d.until || (ex(x.p.id).name[d.until.p] || [0, Math.floor])[1](d.until.v) !== +m[1])) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
 var ORDER = /(^|[,:] )(then )?(type|tap|press|set|leave|open|close|insert|withdraw|check|wait|keep|raise|lower|do not)\b/i, WHAT = /\d|\b[A-Z]{2,}\b/,
   BOUND = /\b(trips?|never|avoid|must|stop|turn|reduce|hold|do not|faster than|more than|less than|no more|at most|at least|under|above|below|over|exceed|limit)\b/i;
 function hidden(L) { var b = []; L.forEach(function (x) { var f = S.face(x.s, true), known = ex(x.p.id).known[x.i + 1] || [], used = {};

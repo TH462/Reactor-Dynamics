@@ -25,6 +25,6 @@ function apply(proc) {
   return proc;
 }
 var F = function (c) { return Math.round(c * 9 / 5 + 32); };
-function extras(id) { var f = path.join(DIR, id + '.js'); return Object.assign({ over: {}, known: {}, name: {}, floor: {}, exempt: [], breaks: [] }, fs.existsSync(f) ? require(f)({ F: F }) : {}); }
+function extras(id) { var f = path.join(DIR, id + '.js'); return Object.assign({ over: {}, known: {}, name: {}, no_rods: [], exempt: [], breaks: [] }, fs.existsSync(f) ? require(f)({ F: F }) : {}); }
 function files() { return fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(function (f) { return /\.js$/.test(f); }).map(function (f) { return f.slice(0, -3); }) : []; }
 module.exports = { ask: ask, apply: apply, extras: extras, files: files, F: F };

@@ -7048,9 +7048,9 @@
           h += '<div class="ckl-crit"><div class="ckl-crit-when">Not verified — you injected ' +
             mesc(ck.saw_voided) + ', and what this step had to see comes off that gauge.</div></div>';
         }
-        var isObs = st.control && /^\(observe/i.test(st.control);
+        var isObs = !RD.CklShort.is(st) && st.control && /^\(observe/i.test(st.control);
         if (isObs) {
-          if (st.target && !short) h += '<div class="ckl-sub ckl-use">Watch for: ' + mesc(st.target) + '</div>';
+          if (st.target) h += '<div class="ckl-sub ckl-use">Watch for: ' + mesc(st.target) + '</div>';
         }
         /* THE "Use <control>: <target>" RUNG IS NOT DRAWN *(OWNER RULING, 2026-09-14/15, on
          * options put as "delete `control` from the steps / hide it in the renderer / leave it":

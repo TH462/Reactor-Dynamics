@@ -1050,7 +1050,7 @@
                { t: 'Leave HEATER off until AVG COOLANT TEMPERATURE reads 330 °F.', rows: [2] },
                { t: 'Press AUTO under HEATER.', rows: [3, 4, 5], until: { p: 'heater_auto', op: '>', v: 0 } },
                { t: 'Wait for PRIMARY PRESSURE to reach 665 psi. Leave the accumulator valve shut.', rows: [4, 5] }],
-          alarm: 'Expect alarms for low coolant temperature, very low pressurizer pressure and turbine trip.',
+          alarm: 'Expect alarms for low coolant temperature, very low pressurizer pressure and turbine trip / low steam demand.',
         why: 'The steel reactor vessel is brittle when cold, so pressure stays low until it is warm. Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel. Above that temperature the heaters can raise pressure. SET PZR PRESSURE reads 1700 psi, its lowest setting, so they run at full power until pressure is near it. You pause at 665 psi only to open the accumulator valve in step 9. HEATER stays in AUTO, and pressure keeps rising to about 1700 psi, where it holds until step 13. It holds there because emergency injection turns back on by itself above 1972 psi. Low steam pressure can then start injection with nothing wrong, so you wait until the steam side is hot.',
           predicts_alarms: ['rhr_not_aligned'], aim: 'In step 9 you open the accumulator valve between 665 and 1615 psi, so raise pressure into that range once the plant is warm.',
           control: 'Pressurizer Heaters (PZR)', target: 'HX SPLIT 0 %; OFF lit under HEATER; AVG COOLANT TEMPERATURE 330 °F, then AUTO lit under HEATER; PRIMARY PRESSURE rising to 665 psi',
@@ -1277,7 +1277,7 @@
         { text: 'Let the pumps heat the plant to 542 °F.',
           do: [{ t: 'Watch SUBCOOLING MARGIN, how far the water is below boiling. It rises to 149 °F, stays there, then falls.', rows: [0] },
                { t: 'Wait until AVG COOLANT TEMPERATURE reads 542 °F. Do not move the rods or change BORON.', rows: [1] }],
-          alarm: 'Expect alarms for low coolant temperature, very low pressurizer pressure, high pressurizer level and turbine trip.',
+          alarm: 'Expect alarms for low coolant temperature, very low pressurizer pressure, high pressurizer level and turbine trip / low steam demand.',
         why: 'The pumps do all the heating, so AVG COOLANT TEMPERATURE rises while REACTOR POWER stays at zero. Water expands as it warms, so PRESSURIZER LEVEL rises to about 43 % near 445 °F. Then level control lets the extra water out, and the level is back to about 25 % by 542 °F, the right level for a plant this cool. SG PRESS, the steam generator\'s pressure, rises toward 1020 psi. In step 12 you set the steam dump to hold it there.',
           predicts_alarms: ['pzr_pressure_lolo', 'pzr_pressure_low', 'turbine_trip', 'pzr_level_dev_high'], aim: 'The pumps warm the plant to operating temperature (Hot Standby) without using the reactor.',
           /* 600x, NOT 3600x (OWNER RULING, 2026-10-14: "Change as you recommend", relations plan: heatup 11 capped at
