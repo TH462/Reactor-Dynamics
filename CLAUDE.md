@@ -310,7 +310,7 @@ A change is finished when the gates it touches are green at or above `BASELINES`
 - **Sonnet by default; Opus where judgement is the work** (owner, 2026-09-18): an open diagnosis
   or per-probe adjudication. **Opus drafts prose** the player or owner reads (owner, 2026-09-24);
   transcribing ruled wording stays Sonnet. **Fable judges taste** — design critique, headlines,
-  copy voice (owner, 2026-10-13).
+  copy voice (owner, 2026-10-13) — and reviews player-facing text Opus wrote (owner, 2026-12-24).
 - "Gate X forces Y" is a claim — grep for a ruling on Y first (owner, 2026-09-25). Kill processes
   by PID, never by filter. One doc-budget pass per block added here: cut what it costs.
 - Engine change → the `run_pwr2_*` suites it touches. Control layer → `run_autoctl.js` and
@@ -330,6 +330,9 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   is left. Report every finding and what was done; one declined, with the reason.
   **Low-risk work — docs, tests, tooling, non-physics data — gets a Sonnet critic** (owner,
   2026-12-17; spawn `critic.md` with `model: sonnet`); plant, board and player-facing text keep Opus.
+- **Every RC that changes the simulator runs the gauntlet before its push** (owner, 2026-12-24):
+  the `gauntlet` subagent (Fable, read-only, `.claude/agents/gauntlet.md`) plays the committed
+  candidate and tries to break it, beside the aggregate. A HIGH blocks the push; the rest is fixed or filed.
 - Release → skill `release-to-main`: version bump + `changelog.html` entry + `CHANGELOG.md` roll in
   one change, `run_release` green, a PR to protected `main` (`--merge`, never squash), and **a
   `Production` deployment must exist for the released SHA** (owner, 2026-08-04;

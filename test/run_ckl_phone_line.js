@@ -1,0 +1,159 @@
+/* run_ckl_phone_line.js -- A PLAYER WHO READS ONLY THE CLOSED PHONE LINE (RD.CklShort.line; 2026-12-24) goes all the way through Raise Power and Hold Power.
+ * The player knows the words of that one line and the gauges and buttons it names, nothing else: no card, no ticks, no route table. A line this player cannot act
+ * on or wait on stops the ride. So a rule the line does not show (the INSERT rule, before `when`), a pace it leaves out, or a line that never changes, fails here.
+ * Full stack, no browser. The walkthroughs are played one after the other on the same plant, and Raise Power from its own start with a player who is slow.
+ *   node test/run_ckl_phone_line.js            the gate (three rides, then two broken forms that must fail)
+ *   node test/run_ckl_phone_line.js --log      every line as it changes, with the plant-minute and the readings
+ * --seed=N, --chain-only: measurement knobs. The same player on Startup, Lower Power, Shutdown and Cooldown: run_ckl_phone_line_b.js. */
+var path = require('path'), ROOT = path.join(__dirname, '..'), LOG = process.argv.indexOf('--log') >= 0;
+var SEED = +((process.argv.filter(function (a) { return /^--seed=/.test(a); })[0] || '').slice(7) || 42);
+require('../engines/load_mode.js'); require('./load_pwr2.js');
+['layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
+var RD = globalThis.RD, S = RD.CklShort, pass = 0, fail = 0;
+function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
+function lineOf(pr, ck2) { var h = S.line(pr, ck2), m = /class="ckl-line-act">([^<]*)</.exec(h); return m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : ''; }
+
+/* opt: { react_s: seconds of the player's own time before a new line is acted on, max_min }
+ * idle: [step, plant-minutes]: at the first "Press Continue" of that step the player walks away for that long and the clock runs on
+ * typo: { step, box, was, put, look_s }, or a list of them: the first time the player types `was` in that box in that step the board gets `put`, and the player looks at the line again
+ *   `look_s` plant-seconds later, as somebody does who thinks it is typed. resume: the walkthrough is already running (a loaded game). */
+var BOXES = { set_load_target: ['LOAD', 'mwe', 1, 0, 100], set_load_rate: ['RATE', 'mwe_per_min', 1, 1, 200], set_auto_setpoint: ['BORON', 'value', 1, 0, 2500], set_rhr_hx: ['HX SPLIT', 'pct', 1, 0, 100], set_spray: ['SPRAY', 'pct', 1, 0, 100],
+  set_feed_pump_speed: ['SG FEED', 'pct', 0.1, 0, 1200], set_steam_dump_setpoint: ['DUMP SETPOINT', 'mpa', 1 / 145.038, 30, 1099], set_pressure_setpoint: ['SET PZR PRESSURE', 'mpa', 1 / 145.038, 1715, 2515] };   // the last two: what the box takes; it moves a number outside to the nearest end (NUM_BOUNDS_BASE, pwr_board_wiring.js)
+/* tap_s: a set takes the player this many real seconds a tap, and they stop when the line no longer orders taps. glance: they do what is lit, again and again, and do not count the wait themselves */
+function play(svc, id, opt) {
+  var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0], s, line = '', since = 0, rodT = -1e9, done = {}, out = { id: id, steps: [], changes: [], taps: 0, presses: 0, most: 0, unknown: [], dose: 0 };
+  if (!opt.resume) svc.handleCommand({ action: 'start_checklist', procedure_id: id }); svc.running = true; svc.tick(); s = svc.tick();
+  var t0 = s.metadata.sim_time, stepT = t0, step = -1, speed = 0;
+  var iv = function (k) { var x = s.instruments[k]; return x && typeof x === 'object' ? x.value : x; };
+  var rods = function () { return ((s.control_state || {}).rod_groups || []).filter(function (g) { return g.id === 'control_rods' || g.id === 'control'; })[0]; };
+  var ty = [].concat(opt.typo || []), busy = -1;
+  var send = function (c) {
+    var b = BOXES[c.action], y = b && c[b[1]] != null && ty.filter(function (q) { return b[0] === q.box && step + 1 === q.step && (q.was == null || Math.abs(c[b[1]] / b[2] - q.was) < 0.6); })[0];
+    if (y) { ty.splice(ty.indexOf(y), 1); c = Object.assign({}, c); c[b[1]] = Math.max(b[3], Math.min(b[4], y.put)) * b[2]; out.typo_t = s.metadata.sim_time; busy = out.typo_t + y.look_s; done = {}; out.typos = (out.typos || 0) + 1; }
+    try { svc.handleCommand(c); } catch (e) { if (!/BLOCKED|REFUSED/i.test(e.message)) throw e; out.refused = (out.refused || 0) + 1; }   // the board says no; the player goes on reading
+    out.presses++; };
+  var queue = null, tap1 = function (n) { send({ action: 'rod_nudge', group_id: rods().id, steps: n, speed: 'normal' }); out.taps += Math.abs(n); rodT = s.metadata.sim_time; };
+  var tap = function (n) { if (!opt.tap_s) return tap1(n); queue = { d: n > 0 ? 1 : -1, left: Math.abs(n), next: 0 }; };
+  while (true) {
+    var c = s.instructor && s.instructor.checklist, t = s.metadata.sim_time;
+    if (!c || c.complete || c.step_index >= (opt.to_step || 1e9)) { out.end = 'complete'; break; }
+    if (!opt.scrammed && (iv('rps_scrammed') || (s.true_state || {}).scrammed || (s.rps_state || {}).scrammed)) { out.end = 'tripped'; break; }
+    if ((t - t0) / 60 > opt.max_min) { out.end = 'not finished after ' + opt.max_min + ' plant-minutes, step ' + (c.step_index + 1) + ': ' + line; break; }
+    if (c.step_index !== step) { if (step >= 0) out.steps.push([step + 1, +((t - stepT) / 60).toFixed(1)]); step = c.step_index; stepT = t; done = {}; }
+    var st = pr.steps[step], now = lineOf(pr, c), w = S.warp(st, S.nextRow(st, c.accs)), m;
+    var sp = (m = /(\d+)×(?:, or (\d+)× while the rods move)?/.exec(w)) ? (rods().moving && m[2] ? +m[2] : +m[1]) : 1;
+    if (sp !== speed) { speed = sp; svc.handleCommand({ action: 'set_speed', value: sp }); }
+    var bare = now.replace(/: \d+ of \d+ plant-seconds/, ': counting');   // the count of a wait is one line, not twelve
+    if (now !== line && bare === line.replace(/: \d+ of \d+ plant-seconds/, ': counting')) line = now; else if (now !== line) { if (LOG) console.log('  ' + ((t - t0) / 60).toFixed(1).padStart(6) + '  step ' + (step + 1) + '  ΔREF ' + (iv('tavg_tref_dev') * 1.8).toFixed(1) + '  ' + (iv('tavg') * 1.8 + 32).toFixed(0) + ' °F  rods ' + rods().steps + '  | ' + now); line = now; since = t; out.changes.push([t, step + 1]); }
+    if (opt.watch) opt.watch(s, out, step, t - t0);
+    if (queue) { if (!/[Tt]ap |[Hh]old INSERT/.test(now)) queue = null; else if (t >= queue.next) { tap1(queue.d); queue.next = t + opt.tap_s * speed; if (!--queue.left) queue = null; } }
+    else if (t - since >= Math.min(60, opt.react_s * speed) && !rods().moving && t >= busy) act(t);
+    s = svc.tick() || s;
+  }
+  out.min = +((s.metadata.sim_time - t0) / 60).toFixed(1); out.bank = rods().steps; out.dref = +(iv('tavg_tref_dev') * 1.8).toFixed(1);
+  out.worst = out.changes.reduce(function (a, x) { return Math.max(a, out.changes.filter(function (y) { return y[1] === x[1] && y[0] >= x[0] && y[0] < x[0] + 60; }).length); }, 0);
+  return out;
+  function act(t) {
+    if (more(t)) return;
+    var D = Math.round(iv('tavg_tref_dev') * 18) / 10, m, n, m2;
+    if (/^Step done\. Press Continue\.$/.test(line)) { if (opt.idle && opt.idle[0] === step + 1 && !out.idled) { out.idled = 1; busy = t + 60 * opt.idle[1]; return; } return send({ action: 'checklist_check', index: step }); }
+    var wait = (m = /[Ww]ait (a|\d+) plant-minutes?/.exec(line)) ? 60 * (m[1] === 'a' ? 1 : +m[1]) : 60; if (opt.glance) wait = opt.glance * speed;
+    if (/^BORON is over 50 ppm off/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
+    /* once each time the line comes up */
+    if ((m = /[Tt]ype a BORON number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in the BORON box|BORON(?: number)?) by (\d+) ppm/.exec(line))) {
+      if (done[line] != null && !((m2 = /[Ww]ait (?:up to )?(\d+)/.exec(line)) ? t - done[line] > 60 * +m2[1] : done[line] < since)) return; done[line] = t; out.dose++;
+      return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(s.control_state && s.true_state ? svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value : 0) - +m[1] }); }
+    if (/Tap (?:WITHDRAW|INSERT)|tap (?:WITHDRAW|INSERT)|[Hh]old INSERT/.test(line)) {
+      var dir = /WITHDRAW/.test(line) ? 1 : -1;
+      if ((m = /Hold INSERT until ΔREF reads below \+(\d+\.\d) °F/.exec(line))) return D < +m[1] ? 0 : tap(-1);
+      if ((m = /tap INSERT until CONTROL ROD POSITION (?:reads|is) (\d+)/.exec(line))) return rods().steps > +m[1] ? tap(-1) : 0;
+      if (t - rodT < wait) return;   // "then wait a plant-minute"
+      if ((m = /hold INSERT for (\d+) steps/.exec(line))) return tap(-m[1]);
+      if ((m = /[Tt]ap (?:WITHDRAW|INSERT) (\d+) times/.exec(line))) return tap(dir * m[1]);
+      if ((m = /[Tt]ap (?:WITHDRAW|INSERT) once for each degree (?:ΔREF is )?(?:below|above) (\+?\d+(?:\.\d)?), at most (\d+)/.exec(line))) { n = Math.min(+m[2], Math.round(Math.abs(D - m[1]))); out.most = Math.max(out.most, n); return n ? tap(dir * n) : 0; }
+      if (/[Tt]ap (?:WITHDRAW|INSERT) once[,.]/.test(line)) return tap(dir);
+      return out.unknown.push(line);
+    }
+    if ((m = /[Tt]ype (\d+) in (LOAD|RATE|the BORON box)/.exec(line))) { if (done[line] && t - done[line] < 30) return; done[line] = t;
+      return send(m[2] === 'LOAD' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'RATE' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
+    if (/LETDOWN reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
+    if (/Press LATCH\./.test(line)) return send({ action: 'latch_turbine' });
+    if (/^(Check|Wait|Leave|Then AVG|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
+    if (out.unknown.indexOf(line) < 0) out.unknown.push(line);
+  }
+  /* the words of the steps outside Raise Power and Hold Power; true when it read the line. A press is made once a line, and again after a plant-minute if the line still stands */
+  function more(t) {
+    var m, sr = iv('source_range'), rate = iv('startup_rate'), RS = { SLOW: 'slow', MED: 'normal', FAST: 'fast' }, key = step + line, stood = done[key] == null || t - done[key] >= 60;
+    var hold = function (dir, sp) { svc.handleCommand({ action: 'rod_nudge', group_id: rods().id, steps: dir, speed: sp }); rodT = t; out.held = (out.held || 0) + 1; return true; };
+    if ((m = /^STARTUP RATE is (above|below) .*Tap (INSERT|WITHDRAW) once, then wait (a|\d+) plant-minutes?\.$/.exec(line))) { if (t - rodT < 60 * (m[3] === 'a' ? 1 : +m[3])) return true; tap(m[2] === 'INSERT' ? -1 : 1); return true; }
+    if ((m = /(Raise|Lower) HX SPLIT by (\d+), then wait (\d+) plant-minutes\.$/.exec(line))) { if (done.hx != null && t - done.hx < 60 * m[3]) return true; done.hx = t; var hx = Math.round(svc.instructor._grade(s, { p: 'rhr_hx_fraction', op: '>', v: 0 }).value * 100) + (m[1] === 'Raise' ? +m[2] : -m[2]);
+      (out.hx = out.hx || []).push(Math.round((t - stepT) / 60) + 'min:' + hx); send({ action: 'set_rhr_hx', pct: Math.max(0, Math.min(100, hx)) }); return true; }
+    if (/^Wait for INTER RANGE/.test(line)) return true;   // its second half, a tap if the reading settles lower, is not needed on this ride
+    if ((m = /Press (SLOW|MED|FAST), then hold CONTROL WITHDRAW until SOURCE RANGE reads (\d\.\de\d)/.exec(line))) { if (sr < +m[2]) hold(1, RS[m[1]]); return true; }
+    if ((m = /Press (SLOW|MED|FAST), then hold (?:CONTROL )?(WITHDRAW|INSERT) (?:until CONTROL ROD POSITION reads|to step) (\d+)/.exec(line))) { var d = m[2] === 'INSERT' ? -1 : 1; if ((+m[3] - Math.round(rods().steps)) * d > 0) hold(d, RS[m[1]]); return true; }
+    if (/^Hold WITHDRAW at SLOW until STARTUP RATE reads \+0\.5, then let go\.$/.test(line)) { if (rate < 0.495) { hold(1, 'slow'); out.again = Math.max(out.again || 0, done.rel ? 1 : 0); } else done.rel = 1; return true; }
+    if (/^A plant-minute later, if STARTUP RATE reads below \+0\.3, tap WITHDRAW once\.$/.test(line)) { if (t - rodT >= 60 && rate < 0.295) tap(1); return true; }
+    if (/tap WITHDRAW once a plant-minute until STARTUP RATE holds \+0\.15/.test(line)) { if (t - rodT >= 68 && rate < 0.145) tap(1); return true; }
+    if (/^When REACTOR POWER reads 1\.5 % or more, type 100 in SG FEED and press Enter\.$/.test(line)) { if (iv('power_range') >= 1.5 && stood) { done[key] = t; send({ action: 'set_feed_pump_speed', pct: 10 }); } return true; }   // the SG FEED box, named by the line before
+    if (/then tap WITHDRAW twice/.test(line)) { if (t - rodT >= 60) tap(2); return true; }
+    if ((m = /Wait for STARTUP RATE to read (?:0\.00 to )?\+0\.03(?: or less)?, then press 1\/M PLOT/.exec(line)) || /^Press 1\/M PLOT/.test(line)) { if (m && (rate > 0.035 || (/0\.00 to/.test(line) && rate < -0.005))) return true; if (!stood) return true; var pt = RD.OneOverMCore.sample(s); if (pt && pt.ok) { done[key] = t; send({ action: 'plot_1m_point', x: pt.x, counts: pt.counts, t: t }); } return true; }
+    if (/^Type 680 in the BORON box, or BORON CHEM plus 30 if that is more/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.max(680, Math.round(iv('boron_analyzer')) + 30) }); } return true; }
+    if (/press FAST, then INSERT under SHUTDOWN once/.test(line)) { if (stood) { done[key] = t; send({ action: 'rod_nudge', group_id: 'shutdown_rods', steps: -627, speed: 'fast' }); } return true; }
+    if (/^When PRIMARY PRESSURE reads 2200 psi or lower, press OFF under SPRAY\.$/.test(line)) { if (iv('primary_pressure') * PSI < 2200.5) send({ action: 'set_spray', open: false }); return true; }
+    if (/^When AUTO on the STEAM DUMP card turns yellow, press it\.$/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_steam_dump', mode: 'auto' }); } return true; }
+    for (var i = 0; i < BOX.length; i++) if ((m = BOX[i][0].exec(line))) { if (stood) { done[key] = t; BOX[i][1](+(m[1] || m[2])).forEach(send); } return true; }
+    if (/^Check .*If not, press/.test(line) && t - since < 20) return true;   // lit on most plants: the check ticks first
+    if (/^(?:Press|If|At PRIMARY|Check|Wait|When|The STEAM DUMP|AUTO is not|OPEN is not|SCRAM reads)/.test(line)) for (i = 0; i < BUTTON.length; i++) if ((m = BUTTON[i][0].exec(line))) { if (/^Check|^Wait/.test(line) && !/If not, press/.test(line)) return false; if (stood) { done[key] = t; send(typeof BUTTON[i][1] === 'function' ? BUTTON[i][1](m) : BUTTON[i][1]); } return true; }
+    return false;
+  }
+}
+/* THE WORDS OF THE OTHER WALKTHROUGHS (run_ckl_phone_line_b.js): a button by its name, a number by its box, the rods by the gauge the line names */
+var PSI = 145.038, BUTTON = [[/BLOCK on the (SR|IR) HIGH FLUX row/, function (m) { return { action: 'set_trip_block', trip_id: m[1].toLowerCase() + '_high', blocked: true }; }], [/BLOCK on the PR HIGH row/, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }],
+  [/BLOCK on the PZR PRESS LO-LO row/, { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }], [/BLOCK on the SI REACTOR TRIP row/, { action: 'set_trip_block', trip_id: 'si_trip', blocked: true }],
+  [/STOP on the ECCS card/, { action: 'set_hpi', active: false }], [/STOP on the AUX FEED WATER card/, { action: 'set_afw', active: false }], [/AUTO on the AUX FEED WATER card/, { action: 'set_afw', auto: true }], [/AUTO on the SG FEED card/, { action: 'set_feed_coupled', active: true }],
+  [/(?:STEAM DUMP card.*press its AUTO|AUTO on the STEAM DUMP card|STEAM DUMP card reads ARMED.*press it)/, { action: 'set_steam_dump', mode: 'auto' }], [/CLOSE on the STEAM DUMP card/, { action: 'set_steam_dump', mode: 'closed' }],
+  [/OFF (?:is lit )?under HEATER/, { action: 'set_heater', power_pct: 0 }], [/OFF under SPRAY|not lit under SPRAY, press it/, { action: 'set_spray', open: false }], [/accumulator valve to close it/, { action: 'close_accumulator_valve' }], [/ALIGN on the RHR card/, { action: 'set_rhr', active: true }],
+  [/OFF beside the reactor coolant pump/, { action: 'set_rcp', running: false }], [/SCRAMMED \/ PRESS TO RESET, press it once/, { action: 'reset_rps' }], [/Press SCRAM twice/, { action: 'scram' }], [/LATCH on the TURBINE-GENERATOR card/, { action: 'latch_turbine' }],
+  [/ON beside the reactor coolant pump/, { action: 'set_rcp', running: true }], [/press WITHDRAW under SHUTDOWN once/, { action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }], [/SCRAM reads SCRAMMED\. Press it once/, { action: 'reset_rps' }], [/OPEN (?:on|is not lit on) the LETDOWN card/, { action: 'set_letdown', open: true }],
+  [/AUTO (?:is not lit )?under SPRAY/, { action: 'set_spray', auto: true }], [/AUTO (?:is not lit )?under HEATER|AUTO is lit under HEATER/, { action: 'set_heater', auto: true }], [/MANUAL under SPRAY/, { action: 'set_spray', open: true, pct: 50 }], [/MANUAL under HEATER/, { action: 'set_heater', power_pct: 50 }],
+  [/accumulator valve to open it/, { action: 'open_accumulator_valve' }], [/MAN on the SG FEED card/, function () { return { action: 'set_feed_pump_speed', pct: 50 }; }], [/AUTO is lit on the ECCS/, { action: 'set_hpi', auto: true }]];
+var BOX = [[/Type (\d+) in SET PZR PRESSURE/, function (n) { return [{ action: 'set_pressure_setpoint', mpa: n / PSI }]; }], [/Type (\d+) in DUMP SETPOINT/, function (n) { return [{ action: 'set_steam_dump_setpoint', mpa: n / PSI }]; }],
+  [/Type (\d+) (?:in the SPRAY box|there), ?(?:and )?press Enter, then (?:press )?MANUAL|Type (\d+) in the SPRAY box and press Enter, then press MANUAL/, function (n) { return [{ action: 'set_spray', open: true, pct: n }]; }], [/Type (\d+) in HX SPLIT/, function (n) { return [{ action: 'set_rhr_hx', pct: n }]; }],
+  [/HX SPLIT does not read 0 %\. Type (0) in HX SPLIT/, function (n) { return [{ action: 'set_rhr_hx', pct: n }]; }], [/DUMP SETPOINT does not read 1020 psi\. Type (\d+) in it/, function (n) { return [{ action: 'set_steam_dump_setpoint', mpa: n / PSI }]; }],
+  [/SET PZR PRESSURE does not read 2235 psi\. Type (\d+) in it/, function (n) { return [{ action: 'set_pressure_setpoint', mpa: n / PSI }]; }],
+  [/Type (\d+) in the SG FEED box/, function (n) { return [{ action: 'set_feed_pump_speed', pct: n / 10 }]; }]];
+function boot(ic) { var v = new RD.SimulationService({ seed: SEED }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: ic }); return v; }
+function say(r) { return r.end + ' in ' + r.min + ' plant-minutes, ' + r.taps + ' taps (' + r.most + ' at most in one go), rods ' + r.bank + ', ΔREF ' + r.dref + ', ' + r.changes.length + ' lines, at most ' + r.worst + ' in a plant-minute; steps ' + r.steps.map(function (x) { return x.join(':'); }).join(' '); }
+function good(r) { return r.end === 'complete' && !r.unknown.length && r.most <= 8; }
+module.exports = { play: play, boot: boot, say: say };
+if (require.main !== module) return;
+
+var v = boot('low_power'), a = play(v, 'pwr_raise_power', { react_s: 3, max_min: 120 });
+ck('Raise Power by the closed phone line alone: finished, every line understood, no set over 8', good(a), say(a) + (a.unknown.length ? '\n        not understood: ' + a.unknown.join(' | ') : ''));
+var h = play(v, 'pwr_hold_power', { react_s: 3, max_min: 420 });
+ck('...then Hold Power on the same plant', good(h), say(h) + (h.unknown.length ? '\n        not understood: ' + h.unknown.join(' | ') : ''));
+if (process.argv.indexOf('--chain-only') < 0) {
+  var b = play(boot('low_power'), 'pwr_raise_power', { react_s: 20, max_min: 180 });
+  ck('Raise Power, a player who takes 20 seconds over each new line', good(b), say(b) + (b.unknown.length ? '\n        not understood: ' + b.unknown.join(' | ') : ''));
+  /* the player who walks away: 110 plant-minutes before Continue on step 9, where it holds on seeds 1, 2, 7 and 42 (80 until 2026-12-24: with the wait after each set the rods then stop at 615, and no boron is needed). Xenon cools the water, the rods reach 619, and the line gives the whole way back: LOAD 95, boron, LOAD 100 */
+  var gone = function () { return play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 240, idle: [9, 110], watch: function (s2, o) { o.top = Math.max(o.top || 0, ((s2.control_state || {}).rod_groups || []).filter(function (g) { return g.id === 'control_rods' || g.id === 'control'; })[0].steps); } }); }, g = gone();
+  ck('Raise Power, 110 plant-minutes away before step 10: the rods reach 619, the boron line comes, and it is finished', good(g) && g.top >= 619 && g.dose >= 1, say(g) + '; highest rods ' + g.top + ', boron doses ' + g.dose + (g.unknown.length ? '; not understood: ' + g.unknown.join(' | ') : ''));
+  var d10 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[9].do, r10 = d10.map(function (d) { return d.rows; }); d10.forEach(function (d) { if (d.when || d.pace) d.rows = [2]; });
+  g = gone(); d10.forEach(function (d, i) { d.rows = r10[i]; }); ck('   red when broken: the way back belongs to the last check only, so REACTOR POWER and OUTPUT never send for it', !good(g), say(g));
+  /* THE WAIT IS COUNTED (newcomer, 2026-12-24): a player who taps whenever the line says tap, and never reads "wait". Before: 123 taps, rods 614, 592 °F in step 9 */
+  var glance = function () { var hot = 0, r = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, glance: 3, tap_s: 0.7, max_min: 120, watch: function (s2) { var q = s2.instruments.tavg; hot = Math.max(hot, (q && typeof q === 'object' ? q.value : q) * 1.8 + 32); } }); r.hot = hot; return r; }, gl = glance();
+  ck('a player who taps whenever the line says so stays under 110 taps, 605 steps and 588 °F', good(gl) && gl.taps < 110 && gl.bank < 605 && gl.hot < 588, say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
+  var kw = RD.InstructorLayer.prototype._waitTick; RD.InstructorLayer.prototype._waitTick = function () {}; gl = glance(); RD.InstructorLayer.prototype._waitTick = kw; ck('   red when broken: the wait is not counted', !(gl.taps < 110 && gl.bank < 605 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
+  /* the turbine trips while the load is on its way to 50: the line says LATCH */
+  var trip = function () { var v2 = boot('low_power'), d = 0; return play(v2, 'pwr_raise_power', { react_s: 3, max_min: 70, watch: function (s2, o, st) { if (st === 5 && !d && s2.control_state.load_target_mwe > 40) { d = 1; v2.engine.eng.tb.tripped = true; } if (d && !v2.engine.eng.tb.tripped) o.latched = 1; } }); }, tr = trip();
+  ck('the turbine trips in Raise Power 6: LATCH is asked for and the walkthrough is finished', good(tr) && tr.latched === 1, say(tr));
+  var d6 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[5].do, fl = d6.shift(); tr = trip(); d6.unshift(fl); ck('   red when broken: nothing asks for LATCH', !(good(tr) && tr.latched), say(tr));
+  /* 200 plant-minutes away with the boron still going in, before Lower Power 5 */
+  var l5 = play(boot('hot_full_power'), 'pwr_lower_power', { react_s: 3, max_min: 500, idle: [4, 200] }); ck('Lower Power, 200 plant-minutes away before step 5: finished', good(l5), say(l5));
+  ck('the line changes at most 6 times in any plant-minute of one step', Math.max(a.worst, h.worst, b.worst, gl.worst) <= 6, [a.worst, h.worst, b.worst, gl.worst].join(', '));
+  var keep = S.now; S.now = function (st, row, dm) { return keep(st, row, dm, null); };
+  var x = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 60 }); S.now = keep; ck('   red when broken: the rules never reach the line', !good(x), say(x));
+  var k2 = S.lineAct; S.lineAct = function (st, row, c) { return k2(st, row, c).replace(/, at most 8\. (?:Then w|W)ait a plant-minute\./, '.'); };
+  x = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 60 }); S.lineAct = k2; ck('   red when broken: the line does not say how many or how long to wait', !good(x), say(x) + (x.unknown.length ? '; not understood: ' + x.unknown[0] : ''));
+}
+console.log('\n  run_ckl_phone_line: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -964,7 +964,7 @@ function ck(name, ok, detail) {
   // step's LOAD press; the clock stood at 1x, because auto speed holds 1x until the step's command is seen.
   var qg = await qwOpen(1440, 900, 'pwr_raise_power');
   var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
-    c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for BORON CHEM to read 885/.test(st.accs[0].ask)) k = i; }); c.idx = k; return k; });
+    c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for BORON CHEM (?:to read )?885/.test(st.accs[0].ask || (st.do && st.do.map(function (d) { return d.t; }).join(' ')))) k = i; }); c.idx = k; return k; });
   await qg.p.waitForTimeout(2500);
   var bs = await qg.p.evaluate(function () { return RD.__dev.service().timeAcceleration; });
   ck('QW13 raise power: the dilution wait before the LOAD press runs at 10x', bw >= 0 && bs === 10, 'step ' + (bw + 1) + ', ' + bs + 'x');
@@ -996,6 +996,7 @@ function ck(name, ok, detail) {
   });
   await QG.page.evaluate(function (id) {
     RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0].steps[1].pair = ['tavg', 'tavg_tref_dev'];
+    delete RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0].steps[1].do;   // the pair line belongs to the old form of a step: a short step (`do`, 2026-12-24) has none
   }, qgOther);
   await qwStart(QG.page, qgOther);
   await qwJump(QG.page, 1);
@@ -1083,21 +1084,24 @@ function ck(name, ok, detail) {
   await QO.page.evaluate(function () {
     var st = RD.__dev.service().instructor.checklist.proc.steps[3];
     var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; })];
-    st.accs_ordered = false; e.v = 99; e.overtaken.v = -99;
+    e.v = 99; e.overtaken.v = -99;
   });
   await qwJump(QO.page, 3);
+  /* the rows before it ticked, as they are when a player reaches it: a short step draws four ticks at most, the open ones first (2026-12-24) */
+  await QO.page.evaluate(function () { var c = RD.__dev.service().instructor.checklist, st = c.proc.steps[3], ix = st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; });
+    c.accsState = st.accs.map(function (e, i) { return { streak: 0, met: i < ix, obs: null, graded_by: null, bag: null, implied: false, overtaken: false, otStreak: 0, voided: null }; }); });
   await QO.page.waitForTimeout(1500);
   var qot = await QO.page.evaluate(function () {
     var c = RD.__dev.service().instructor.checklist;
     var ix = c.proc.steps[3].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; });
     var acc = (RD.__dev.service()._assembleWithInstructor().instructor.checklist.accs || [])[ix] || {};
-    var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent; });
+    var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); });   // the card keeps a number and its unit together
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
-  var qorow = qot.rows.filter(function (t) { return /\u0394REF has fallen 2 \u00B0F/.test(t); })[0] || '';
+  var qorow = qot.rows.filter(function (t) { return /\u0394REF fell 2 \u00B0F after LOAD rose/.test(t); })[0] || '';
   ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods moved before the load..."), never a plain tick',
      qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it/.test(qorow) &&
-     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
+     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF fell 2 \u00B0F after LOAD rose/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow, rows: qot.rows }));
   await QO.ctx.close();
 
   /* QW17: BORON STATUS and its longest words share no pixel and stay on the card (2026-12-23: "DILUTING 749→" ran 15 to 28 px into the caption, in rc32). */

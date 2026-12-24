@@ -283,14 +283,14 @@
     { id: 'cooldown.too_fast', leg: 'pwr_cooldown', steps: [9, 13], after_trip: true, hold_s: 60, priority: 60, pause: false, quiet_s: 600, notes: ['cooldown-11', 'cooldown-11b'],
       when: [{ r: 'RATE_F_HR', op: '<', v: -98 }, { r: 'RHR_ALIGN', op: '>', v: 0 }], clear: [{ r: 'RATE_F_HR', op: '>', v: -92 }], clear_hold_s: 60,
       say: W('The plant is cooling faster than 98 °F per hour.'), why: W('The limit is 100 °F per hour. Faster cooling strains the thick steel of the reactor vessel.'),
-      next: [{ steps: [9, 10], say: 'Type 7 into HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 9.5 }], press: [{ action: 'set_rhr_hx', pct: 7 }], hl: ['RHR — HX Split'] },
-             { steps: [11, 13], say: 'Type 11 into HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 16.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
+      next: [{ steps: [9, 10], say: 'Type 7 in HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 9.5 }], press: [{ action: 'set_rhr_hx', pct: 7 }], hl: ['RHR — HX Split'] },
+             { steps: [11, 13], say: 'Type 11 in HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 16.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
              { say: 'Wait 10 plant-minutes. If COOLDOWN RATE still reads faster than −92 °F per hour, lower HX SPLIT by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '>', v: -92 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -92 }], hl: ['RHR — HX Split'] }],
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: -3, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.', 1200) },
     { id: 'cooldown.too_slow', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, row_met: [0], hold_s: 900, priority: 30, pause: false, quiet_s: 1200, notes: ['cooldown-11b'],
       when: [{ r: 'RATE_F_HR', op: '>', v: -40 }, { r: 'TAVG', op: '>', v: 200 }], clear: [{ r: 'RATE_F_HR', op: '<', v: -48 }],
       say: W('The plant is cooling slower than 40 °F per hour.'), why: W('RHR is not taking much more heat than the reactor still makes.'),
-      next: [{ say: 'Type 11 into HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '>', v: 10.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
+      next: [{ say: 'Type 11 in HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '>', v: 10.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
              { say: 'Wait 10 plant-minutes. If COOLDOWN RATE still reads slower than −48 °F per hour, raise HX SPLIT by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -48 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -48 }], hl: ['RHR — HX Split'] }],
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 9, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.', 600) }
   ];
@@ -307,13 +307,12 @@
     'pwr_startup-13': ["If REACTOR POWER reads above 5 %,", "Then tap INSERT 5 times in one", "This takes about 30 taps.", "If STEAM GENERATOR LEVEL stops rising for"],
     'pwr_startup-16': ["If BLOCK is dark or the block"],
     'pwr_raise_power-2': ["LATCH does not work while the cause", "The card names the cause."],
-    'pwr_raise_power-4': ["If IR HIGH FLUX or PR HIGH", "At low power, a faster rate can", "If LETDOWN reads ISOLATED, press OPEN as"],
-    'pwr_raise_power-5': ["If LETDOWN reads ISOLATED, press OPEN as"],
-    'pwr_raise_power-6': ["If LETDOWN reads ISOLATED, press OPEN as", "If letdown stays shut, the warming water"],
-    'pwr_raise_power-7': ["If LETDOWN reads ISOLATED, press OPEN as", "If it stays shut, the warming water"],
+    'pwr_raise_power-4': ["At low power, a faster rate can"],
+    'pwr_raise_power-6': ["If letdown stays shut, the warming water"],
+    'pwr_raise_power-7': ["If letdown stays shut, the warming water"],
     'pwr_lower_power-2': ["A faster RATE makes the steam dump"],
     'pwr_lower_power-4': ["At 5 MW/min the coolant gets hot"],
     'pwr_lower_power-5': ["If it gets hotter than that, the", "If COOLDOWN RATE reads below −30 °F/hr", "The water keeps cooling until you withdraw"],
-    'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,", "If OFF is already lit under SPRAY,"]
+    'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,"]
   };
 })();

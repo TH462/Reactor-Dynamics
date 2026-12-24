@@ -29,6 +29,37 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-24-develop-c (lane/s5: the wait after a set of taps)
+
+- **A rule that stays lit through its own waiting time is an order to go on tapping.** The card said "then wait a plant-minute", the light said "tap". Raise Power on seed 42, a player who taps whenever it is lit: 123 taps, rods 614,
+  592 °F (311 °C) in step 9; one who keeps to the words: 93. With the count, four kinds of player on seeds 42, 1, 2 and 3: 91 to 97 taps, rods 598 to 600, 586 °F (308 °C) at most.
+- "The set is done" is the bank having moved the number asked, or nothing pressed for three REAL seconds: in plant-seconds a player at 10× was cut short after two taps of eight.
+- The rule must be judged afresh when the count ends: the margin that keeps it lit (0.5 °F) held "below −1.5" at −0.9. The margin is 0.2 °F now, on a mean over 10 plant-seconds; a noisy gauge still changes it at most once a plant-minute.
+- An `until` action was drawn whatever row was open, so "OFF is lit under SPRAY" came back after the player had done what the next line asks (Cooldown 11). A `fix` is drawn only on its own rows now.
+- A trip does not end every walkthrough. SCRAM in Cooldown 1 was played to the end of step 14 (401 plant-minutes); so was Heatup 1, whose step 2 asks for the reset. Startup 1 stays on step 1 for good (shutdown rods in), and Heatup 4 or 12 finishes with
+  the shutdown rods in, which is not what it promises: those keep the notice. A break test that stops at "Continue is dark" does not ask whether it should be.
+- How far ΔREF falls depends on the hand: Raise Power 6, −11 to −20 °F for quick players (critic, 13), −25.0, −25.3 and −25.7 for one who takes 8 s to react and 2.5 s a tap (seeds 42, 2, 1). The card gives the range.
+- Fewer rod moves changed a fixture: 80 plant-minutes away before Raise Power's last Continue no longer reach 619; 110 do.
+
+## Session log — 2026-12-24-develop-b (lane/s5: a number typed wrong once)
+
+- **An action tied only to the row its press ticks disappears with that row.** "Type 30 in LOAD" belonged to row 0 alone; LOAD 20 ticks row 0, the card then waits for an OUTPUT that cannot come, and the reactor
+  trips (seed 42, plant-minutes to the trip: 12 for 15, 37; 20 for 30, 39; 40 for 50, 54; 60 for 75, 98). An action that types a number goes on every later row of its step; `run_ckl_phone_line_c` plays the slips.
+- A press latches a command row whatever number it carries, so BORON 920 for 680 ticked Lower Power 1 and tripped at 64. `exact` makes the row read its own number.
+- `load15_watch` (Lower Power) rides on seed 3: OUTPUT at 32.0 MW, the edge of its 30 MW check, ticks and lets go for 1 to 3 plant-seconds on seeds 2, 5 and 7 before this change too. Not fixed, the grading was out of scope.
+- A phone-line player who taps again every 20 plant-seconds while the line stands finishes all four walkthroughs with rod rules (Raise Power 229 taps for 106, one more alarm, SG PRESS HIGH).
+
+## Session log — 2026-12-24-develop-a (lane/short: the short step form made ready for the other eight walkthroughs)
+
+- **An alarm promised on a short step had stopped being required**: the route runner marked every short step as hedged. The line now has two
+  forms, "Expect an alarm for ..." (one alarm of each named kind must light) and "... are normal here" (nothing required).
+- **Checks that read `ask` were blind on a short step**, which has none. `test/ckl_short_view.js` gives them the face; an injection that writes
+  `ask` on a short step stops the run. A route policy that finds its sentence only behind More stops by name (`FACE`, `READS`).
+- **A field the form does not draw was lost silently** (speeds per row in 28 steps, written speed lines in 11, `ask_1m` in 2). The form draws them;
+  `run_ckl_short` lists the fields it knows and fails on any other.
+- Exceptions live per walkthrough in `test/ckl_short/`, so eight conversions do not meet in one file. `tools/ckl_short_cmp.js` compares the
+  grading with a base commit and lists text that is gone.
+
 ## Session log — 2026-12-23-develop-x (lane/instructor: review of the rules on the page)
 
 - **A gate that asks the evaluator by itself cannot see what the layer hides.** Every `after_trip` rule was silent on the page and green in the gate.

@@ -147,7 +147,10 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   var bn = function () { return ev(function () { return !!document.querySelector('.ckl-trip'); }); }, b1 = await bn();
   ck('SCRAM pressed in heatup step 2: the message shows, the step is paused, and nothing says that the walkthrough is over', /SCRAM still reads SCRAMMED/.test(v2.msg || '') && v2.hold && !b1, [v2, b1]);
   await pg.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await ride(3); v2 = await see();
-  ck('Leave it: the trip notice is back', !/still reads/.test(v2.msg || '') && await bn(), v2);
+  var two = !/still reads/.test(v2.msg || '') && !(await bn()) && /Press it once to reset it/.test(v2.card || '');   // step 2 asks for the reset itself (`trip_ok`, 2026-12-24)
+  await begin('pwr_heatup', 3); await ev(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await ride(10);
+  await pg.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await ride(3); v2 = await see();
+  ck('Leave it: step 2 asks for the reset and goes on, from step 3 the trip notice is back', two && !/still reads/.test(v2.msg || '') && await bn(), [two, v2]);
 
   await begin('pwr_heatup', 3);
   await pg.click('[data-item="imrppxt2aqd"]', { timeout: 5000 }); await ride(15); v2 = await see(); await pic('8_tanks');
@@ -198,16 +201,18 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   ck('six steps done right: not one message', v2.step === 7 && !said.length, [v2.step, said]);
 
   /* the note sentences the rules replace. [walkthrough, step, a sentence that goes, a sentence of the same card that stays] */
+  /* a short step (`do`) keeps its notes behind More: open it before reading the card */
+  var more = async function () { await ev(function () { var b = document.querySelector('.ckl-do') && document.querySelector('[data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await new Promise(function (r) { setTimeout(r, 600); }); };
   for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_raise_power', 6, 'If letdown stays shut, the warming', 'If you step away, press'], ['pwr_heatup', 14, 'If SOURCE RANGE rises or REACTOR', 'Steady means the count'], ['pwr_raise_power', 2, 'LATCH does not work while', 'LATCH'],
     ['pwr_cooldown', 11, 'If the Cooldown Rate High alarm', 'COOLDOWN RATE reads negative while']]) {
-    await begin(nt[0], nt[1]); var on = (await see()).card || '';
+    await begin(nt[0], nt[1]); await more(); var on = (await see()).card || '';
     if (nt[1] === 6) await pic('10_note_on');
-    await begin(nt[0], nt[1], true);
+    await begin(nt[0], nt[1], true); await more();
     var offT = (await see()).card || ''; if (nt[1] === 6) await pic('11_note_off');
     ck('the note of ' + nt[0] + ' step ' + nt[1] + ': gone with the Instructor on, there with it off, the rest stays', on.indexOf(nt[2]) < 0 && offT.indexOf(nt[2]) >= 0 && on.indexOf(nt[3]) >= 0 && offT.indexOf(nt[3]) >= 0, [on.slice(-500), offT.slice(-500)]);
   }
   /* site/flags.js did not load: the rules are off, so the card keeps its sentences */
-  await begin('pwr_raise_power', 1, false, true); await to(6, true); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
+  await begin('pwr_raise_power', 1, false, true); await to(6, true); await more(); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
   ck('site/flags.js missing: the rules are off and the sentences they replace are on the card', !rl[0] && !rl[1] && (nf.card || '').indexOf('If letdown stays shut, the warming') >= 0, [rl, (nf.card || '').slice(0, 200)]);
   ck('no page error on any of these pages', !errs2.length, errs2);
   await ctx.close();

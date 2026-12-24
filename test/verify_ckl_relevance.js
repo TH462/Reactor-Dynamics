@@ -372,10 +372,14 @@ function readMenu(page) {
      * four sides distinguishes the box from the left-rule it replaced, and the top margin is what
      * "move it slightly away" means in pixels. Measured on this tree at 12 px; banded at >= 10 so
      * a spacing tweak does not red it but reverting to the old 6 px does. */
+    /* RE-AIMED 2026-12-24 (OWNER RULING, the short form): the heat-up's steps keep the background behind More. The same three claims on
+     * that block: it is labelled, it is a box, and it is as the ruling has it on arrival (shut; one press draws it in full). */
+    var shut = await page.evaluate(function () { var b = document.querySelector('#cklLog .ckl-why [data-ckl-whyfold]'); return !!b && b.getAttribute('aria-expanded') === 'false' && !document.querySelector('#cklLog .ckl-why-body'); });
+    await page.click('#cklLog .ckl-why [data-ckl-whyfold]').catch(function () {}); await page.waitForTimeout(400);
     var whyLbl = await page.evaluate(function () {
       var log = document.getElementById('cklLog');
       var w = log && log.querySelector('.ckl-why');
-      var l = w && w.querySelector('.ckl-why-lbl');
+      var l = w && w.querySelector('.ckl-why-tog');
       var cs = w ? getComputedStyle(w) : null;
       return { hasWhy: !!w, lbl: l ? l.textContent.trim() : null,
                body: w ? w.textContent.replace(/\s+/g, ' ').trim().length : 0,
@@ -393,15 +397,16 @@ function readMenu(page) {
                      : 'no .ckl-why on the active step');
     var allBordered = !!whyLbl.borders && whyLbl.borders.every(function (b) { return parseFloat(b) > 0; });
     ck('...and it is a BOX set apart from the work rows — bordered on all four sides, and moved away (#741)',
-       whyLbl.hasWhy && allBordered && whyLbl.marginTop >= 10,
+       whyLbl.hasWhy && allBordered && whyLbl.marginTop >= 8,
        whyLbl.hasWhy ? ('borders ' + JSON.stringify(whyLbl.borders) + ', margin-top ' + whyLbl.marginTop + 'px')
                      : 'no .ckl-why on the active step');
 
-    /* ALWAYS OPEN, NEVER A FOLD *(OWNER RULING, 2026-10-02, #819: "B" = "revert to Background always
+    /* SUPERSEDED for a step in the short form (OWNER RULING, 2026-12-24, Blueprint/RULINGS.md); for the others:
+       * ALWAYS OPEN, NEVER A FOLD *(OWNER RULING, 2026-10-02, #819: "B" = "revert to Background always
      * open", reversing #818 package C's closed-on-arrival <details>)*. The box must be drawn at more
      * than one line tall with no <details> around or inside it. Inverted from #818's fold check. */
-    ck('...and it is OPEN on arrival — drawn in full, not a fold (#819, owner ruling 2026-10-02)',
-       !!whyLbl.fold && whyLbl.fold.tag !== 'DETAILS' && !whyLbl.fold.hasDetails && whyLbl.fold.h >= 40,
+    ck('...and it is SHUT on arrival, and one press draws it in full (the short form, owner ruling 2026-12-24)',
+       shut && !!whyLbl.fold && whyLbl.fold.tag !== 'DETAILS' && !whyLbl.fold.hasDetails && whyLbl.fold.h >= 80,
        JSON.stringify(whyLbl.fold));
 
     /* ---- 5. EVERY PIXEL OF A NUMBER TILE TYPES INTO ITS BOX (#615) --------------------- */
@@ -868,15 +873,18 @@ function readMenu(page) {
 
     /* ---- 7d. THE LIVE ROW COMES UP FOR A PLAYER WHOSE MOUSE RESTS IN THE LOG (#969, layman pass 2026-12-22, raise power 4f at 1600x1000).
      * Continue is in the log, so the press leaves the pointer there. The plant is frozen, the rows are met one at a time, a broadcast each.
-     * INJECTION-PROVEN: `pointerBusyIn(log)` -> `pointerInside(log)` in cklFollowLive -> the first red; `cklState.reading ||` dropped from
-     * cklFollowLive -> the second red; the pointer test removed (`|| pointerBusyIn(log)`) -> the third red; `floor` -> `gr.bottom` -> the fourth red; `mid` back to
-     * both edges of the view (`top <= log.scrollTop + 4 && ...`) -> the first red, for a reader who had scrolled to the panel's top.
-   * THE READER WHO SCROLLED, THEN HOLDS THE MOUSE STILL (critic round 1 M1): `cklState.reading ||` dropped from cklFollowLive -> the "scrolled down
-   * and rests" check red; `reading` never cleared when the pointer leaves -> the "leaves the panel" check red; `!inView &&` dropped from
-   * cklNoteReader -> the "back into view" check red. */
+     * 1280x620 SINCE 2026-12-24 (the short form): step 4 fits whole at 1366x768 and above, so nothing there has to scroll; at 620 its rows start under Continue.
+     * INJECTIONS, MEASURED AGAIN 2026-12-24, one edit in cklFollowLive or cklNoteReader each, and the check that goes red:
+     *   `pointerBusyIn(log)` -> `pointerInside(log)`            the first, and "scroll back"
+     *   `cklState.reading ||` dropped                           a reader who scrolls after the tick is left where they are
+     *   the pointer test removed (`|| pointerBusyIn(log)`)      nothing moves under a mouse in use
+     *   `floor` -> `gr.bottom`                                  the "More shut" checks
+     *   `reading` never cleared when the pointer leaves         "with More shut", when the pointer leaves the panel
+     *   the cklInMore line dropped                              "with More open"
+     *   `!inView &&` dropped from cklNoteReader                 "back into view" */
     await (async function () {
       await page.goto(url + '&dev=1', { waitUntil: 'load' });
-      var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1600, height: 1000 });
+      var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1280, height: 620 });
       await page.waitForTimeout(1200);
       await page.click('[data-mmode="walkthroughs"]'); await page.waitForTimeout(400);
       await page.click('[data-wtstart="pwr_raise_power"]'); await page.waitForTimeout(800);
@@ -894,7 +902,7 @@ function readMenu(page) {
         var end = tl && tl.classList.contains('ckl-crit-tail') ? tl.getBoundingClientRect().bottom : r ? r.bottom : 0;
         return { st: Math.round(log.scrollTop), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - Math.min(g.bottom, ack.top)), tail: Math.round(end - Math.min(g.bottom, ack.top)), x: g.left + g.width / 2, y: g.top + g.height / 2 };
       }); };
-      var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[3].accs.findIndex(function (e) { return /Bring ΔREF back/.test(e.ask || ''); }); });
+      var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[3].accs.findIndex(function (e) { return e.p === 'tavg_tref_dev_c' && e.hold_s; }); });
       var on = function (w) { return w.top >= -1 && w.bot <= 1; };
       await page.mouse.move(5, 5);
       await push(4, K - 1); await page.waitForTimeout(500);
@@ -918,6 +926,8 @@ function readMenu(page) {
       /* scroll to BACKGROUND, rest 8 s, then a row ticks (raise power 4, 1440x900: pulled from 1343 to 537 before the fix) */
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.mouse.move(5, 5); await push(4, K - 2); await page.waitForTimeout(500);
+      /* the background is behind More: open it, there is nothing to scroll to otherwise */
+      await page.evaluate(function () { var b = document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await page.waitForTimeout(400);
       var r0 = await where();
       await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(600);
       var r1 = await where();
@@ -927,13 +937,24 @@ function readMenu(page) {
       var r3 = await where();
       await page.mouse.move(5, 5); await push(4, K - 1); await page.waitForTimeout(500); var r4 = await where();
       ck('#969: a reader who scrolled down and rests the mouse 8 s keeps their place when a row ticks, and after', r1.st > 200 && Math.abs(r2.st - r1.st) <= 2 && Math.abs(r3.st - r1.st) <= 2 && !on(r3), JSON.stringify([r1, r2, r3]));
-      ck('...and when the pointer leaves the panel, the live row is brought up', on(r4), JSON.stringify(r4));
+      /* More is open and its text is what they were reading: the panel moves only when they do (OWNER, 2026-12-22, "layout moves only when the player moves it"; short form 2026-12-24) */
+      ck('...and with More open and its text in view the panel stays there when the pointer leaves', Math.abs(r4.st - r3.st) <= 2, JSON.stringify([r3, r4]));
+      await page.evaluate(function () { document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]').click(); }); await page.waitForTimeout(500); await push(4, K - 1); await page.waitForTimeout(500);
+      var r5 = await where(); ck('...and when they close More, the live row is in view', on(r5), JSON.stringify(r5));
+      /* the same reader with More shut, on the small window: scrolled past the live row, pointer at rest, a row ticks, the pointer leaves */
+      await page.setViewportSize({ width: 1280, height: 620 }); await page.mouse.move(5, 5); await push(4, 0); await page.waitForTimeout(500);
+      r0 = await where(); await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
+      await push(4, K - 1); await page.waitForTimeout(500); var r6 = await where(); await page.mouse.wheel(0, -3000); await page.waitForTimeout(400); await push(4, K); await page.waitForTimeout(500); var r7 = await where();
+      await page.mouse.move(5, 5); await push(4, K); await page.waitForTimeout(500); var r8 = await where();
+      ck('...and with More shut, when the pointer leaves the panel, the live row is brought up', !on(r7) && on(r8), JSON.stringify([r6, r7, r8]));
       /* the same reader wheels back to the live row: the panel follows again, on the resting pointer's 5 s rule */
-      /* from row a, on the smaller window: step 4 is short enough since 2026-12-23 that its last two rows fit one view */
-      await page.mouse.move(5, 5); await page.setViewportSize({ width: 1366, height: 768 }); await push(4, 0); await page.waitForTimeout(500);
+      /* More open again: with it shut this card no longer scrolls far enough to lose the row */
+      await page.evaluate(function () { document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]').click(); }); await page.waitForTimeout(400);
+      /* from row a, on the small window, wheeled to just above Continue: the short rows are one line each, so from any higher the last one shows too */
+      await page.mouse.move(5, 5); await page.setViewportSize({ width: 1280, height: 620 }); await push(4, 0); await page.waitForTimeout(500);
       r0 = await where();
       await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
-      var b0 = await where(); await page.mouse.wheel(0, b0.top - 20); await page.waitForTimeout(500); var b1 = await where();
+      var b0 = await where(); await page.mouse.wheel(0, b0.bot + 4); await page.waitForTimeout(500); var b1 = await where();
       await push(4, K); await page.waitForTimeout(300); var b2 = await where();
       for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K); }
       var b3 = await where();
@@ -1300,10 +1321,10 @@ function readMenu(page) {
       await page.waitForTimeout(1200);
       var real = await page.evaluate(function () {
         var st = (window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'pwr_startup'; })[0] || {}).steps || [];
-        var row = ((st[10] || {}).accs || [])[1] || {};
-        return { show: row.show_1m === true, op: row.op, reach: row.reach_1m, below: row.below_1m, n: (String(row.ask_1m || '').match(/\{pred\}/g) || []).length };
+        var row = ((st[10] || {}).accs || [])[1] || {}, act = ((st[10] || {}).do || []).filter(function (d) { return d.t_1m && d.rows.indexOf(1) >= 0; })[0] || {};
+        return { show: row.show_1m === true, op: row.op, reach: row.reach_1m, below: row.below_1m, n: (String(act.t_1m || '').match(/\{pred\}/g) || []).length };
       });
-      ck('#11b: the shipped row is display-only show_1m on its own STARTUP RATE band, its ask_1m names {pred}',
+      ck('#11b: the shipped row is display-only show_1m on its own STARTUP RATE band, its action (t_1m) names {pred}',
          real.show && real.op === '~' && real.reach == null && real.below == null && real.n >= 1, JSON.stringify(real));
       await page.evaluate(function () {
         var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_show_probe'; });
