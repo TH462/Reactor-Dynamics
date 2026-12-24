@@ -6456,8 +6456,8 @@
     var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack ? [] : RD.CklShort.now(st, row, ck.do_met, ck.when_on, ck.do_wait), head = RD.CklShort.ruleHead(st);
     /* `wait_s`: the count takes the place of the entry's own words, in the room of the longer of the two, so no line comes or goes (as the suggested time warps do) */
     var K = RD.CklShort, w = !over && !ck.awaiting_ack && K.waits(st, row, ck.do_wait) ? ck.do_wait : null, cnt = function (d, k, t) {
-      if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k;
-      return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el) : t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(on ? t : c)) + '"></i></span>'; };
+      if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k, tp = !on && now.indexOf(k) >= 0 && K.tapNow(st, now, ck.do_tap), spare = on || (tp && t.length > c.length) ? t : c;
+      return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el) : tp || t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(spare)) + '"></i></span>'; };
     /* the rules: drawn apart, no numbers; the one that applies is lit by its colours alone, so no line changes its length and nothing moves */
     var rules = head ? '<div class="ckl-rules"><div class="ckl-rules-h">' + mesc(head) + '</div><ul>' + st.do.map(function (d, k) {
       if (!RD.CklShort.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
@@ -6582,7 +6582,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck),
-      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el : '', (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el : '', ck.do_tap ? 't' + [ck.do_tap.i, ck.do_tap.n, ck.do_tap.dir, ck.do_tap.done].join(':') : '', (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',

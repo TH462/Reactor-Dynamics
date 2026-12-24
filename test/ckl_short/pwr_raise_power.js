@@ -4,9 +4,9 @@ module.exports = function (h) {
   var act = function (x, w) { var d = x.s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error('no action "' + w + '"'); return d; };
   return {
   /* the words over the rules say what to do while none is lit (2026-12-24). Steps over the word limit. All but 9 carry the two ΔREF rules with their pace, which the replay reads and the player needs in every stage */
-  over: { 4: 87,   /* the ΔREF goal, the temperature first, then the load, then hands off, then both rod buttons and how to tap */
-    5: 84, 6: 81,  /* the reason in the goal line, both rod buttons and how to tap; three alarms that are normal */
-    7: 100,       /* + the boron wait and a fourth alarm */
+  over: { 4: 93,   /* the ΔREF goal, the temperature first, then the load, then hands off, then both rod buttons and how to tap */
+    5: 89, 6: 88,  /* the reason in the goal line, both rod buttons and how to tap; three alarms that are normal */
+    7: 105,       /* + the boron wait and a fourth alarm */
     8: 82, 9: 93, 10: 72 },/* 9: two load increases with the warming between them */
   known: {
   1: [['If these two are active, the reactor trips at 25 %, or at 35 %.', 'why the check is there', 'rows read BLOCKED']],
@@ -16,8 +16,7 @@ module.exports = function (h) {
   5: [['One move from 10 to 30 MWe with the rods left alone would take the level under 17 %, where letdown shuts off.', 'why the load goes up in two steps', 'Type 30 in LOAD'],
       ['If you stop here, press ⏸ (Pause), or keep tapping INSERT whenever ΔREF reads above +5.0 °F.', PAUSE, 'above +5.0 with OUTPUT steady, tap INSERT'],
       ['In every stage, keep AVG COOLANT TEMPERATURE under 590 °F, because high temperature trips the reactor.', 'ΔREF at +5.0 °F or less keeps it at 585 °F or below in every stage', 'above +5.0 with OUTPUT steady, tap INSERT']],
-  6: [['If you step away, press ⏸ (Pause) first.', 'advice for a player who leaves; nothing in the step waits on it', ''],
-      ['If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F.', 'the face has the INSERT rule', 'above +5.0 with OUTPUT steady, tap INSERT']],
+  6: [['If you stay, tap INSERT whenever ΔREF reads above +5.0 °F.', 'the face has the INSERT rule', 'above +5.0 with OUTPUT steady, tap INSERT']],
   7: [['Lower boron now means the rods do not run out of travel later.', 'why the step waits', 'Wait for BORON CHEM'],
       ['You may see four alarms here: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Coolant Temperature Below Program when ΔREF falls to −20 °F, then Heatup Rate High and Pressurizer Level Below Program as the water warms back up.', 'the names of the alarms on the alarm line', ['low pressurizer pressure', 'high heatup rate', 'coolant temperature below program', 'pressurizer level below program']],
       ['If you stop here, press ⏸ (Pause).', PAUSE, ''],

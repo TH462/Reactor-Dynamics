@@ -3812,12 +3812,12 @@
                { t: 'LOAD reads above 15. Type 10 in LOAD and press Enter.', rows: [0, 1], fix: true, when: { p: 'load_cmd_mwe', op: '>', v: 15.5 } },
                { t: 'ΔREF is below −1.5. Wait for it to rise: the falling boron warms the water.', rows: [1], fix: true, when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 } },
                { t: 'Type 15 in LOAD and press Enter.', rows: [2, 3, 4, 5], until: { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 } },
-               { t: 'Leave the rods alone while ΔREF falls, to about −13 °F.', rows: [3, 4] },
-               { t: 'If ΔREF is below −1.5, tap WITHDRAW (CONTROL column).', deg: 0, rows: [5], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'Leave the rods alone until ΔREF stops falling, near −15 °F.', rows: [3, 4, 5], until: { turn: true, latch: true } },
+               { t: 'If ΔREF is below −1.5 and no longer falling, tap WITHDRAW (CONTROL column).', deg: 0, turn: true, rows: [5], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
                { t: 'If ΔREF is above +5.0, tap INSERT.', deg: 0, rows: [5], when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
                { t: 'Tap once for each degree from 0 (−3.2: 3 taps), at most 8. If neither is true, leave the rods alone.', wait_s: 60, rows: [5], pace: true },
                { t: 'LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.', line: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [3, 4, 5], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
-          rules: 'Then:',
+          rules: 'Once ΔREF stops falling:',
           alarm: 'An alarm for low pressurizer pressure is normal here.',
           more_if: [{ p: 'ir_high_blocked', op: '<', v: 0.5, say: 'If IR HIGH FLUX is not blocked, block it again once REACTOR POWER reads 9 % or more: press TRIP BLOCKS, then BLOCK on its row.' },
                     { p: 'pr_low_setpoint_blocked', op: '<', v: 0.5, say: 'If PR HIGH (LOW SETPT) is not blocked, block it again once REACTOR POWER reads 9 % or more: press TRIP BLOCKS, then BLOCK on its row.' }],
@@ -3871,7 +3871,7 @@
                    /* #962 critic round 1: INSERT only, and only above +1.0 degF (0.556 degC) -- a pulsing WITHDRAW beside "leave the rods" invited the pull the fix removed */
                    hl: ['Insert'], hl_when: { p: 'tavg_tref_dev_c', op: '>', v: 0.556 }, hl_watch: ['ΔREF', 'Boron Concentration'],
                    tick: 'ΔREF within ±1.5 °F',
-                   note: 'ΔREF is how far AVG COOLANT TEMPERATURE is from its target. After the startup it reads about −9 °F. If it is below −1.5 before you raise the load, wait: the falling boron warms the water in about 5 plant-minutes.',   /* #965 sweep: "Automatic rod control keeps the same band" cut -- this plant has none (Manuals 03 §14.3; the ROD AUTO button was removed 2026-09-01, #598) */
+                   note: 'ΔREF is how far AVG COOLANT TEMPERATURE is from its target. If it is below −1.5 before you raise the load, wait: the falling boron warms the water in about 5 plant-minutes.',   /* #965 sweep: "Automatic rod control keeps the same band" cut -- this plant has none (Manuals 03 §14.3; the ROD AUTO button was removed 2026-09-01, #598) */
                    wait_speed: 10, label: 'ΔREF within ±1.5 °F' },   /* 5 -> 10 (2026-12-23): a wait, 66 -> 33 s of real time after the startup walkthrough */
                  { cmd: { action: 'set_load_target', mwe: 15 },
                    hl: ['Load Setpoint'],
@@ -3920,11 +3920,11 @@
         { text: 'Raise the load to 30 MW. ΔREF falls to −11 to −22 °F and is back within 9 plant-minutes.',
           do: [{ t: 'The TURBINE-GENERATOR card reads TRIP. Press LATCH.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
                { t: 'Type 30 in LOAD and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', deg: 0, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5 and no longer falling, tap WITHDRAW.', deg: 0, turn: true, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
                { t: 'If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.', deg: 0, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, { p: 'load_walk_mwe', op: '<', v: 0.5 }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
                { t: 'Tap once for each degree from 0, at most 8. If neither is true, leave the rods alone.', wait_s: 60, rows: [1, 2, 3, 4], pace: true },
                { t: 'LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.', line: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
-          rules: 'Meanwhile:',
+          rules: 'Once LOAD reads 30:',   /* not before: the load increase is what cools warm water. MEASURED 2026-12-24 with INSERT lit before LOAD 75: 47 steps in, ΔREF −40 °F, 242 taps */
           alarm: 'Alarms for low pressurizer pressure, high heatup rate or high steam generator pressure are normal here.',
         why: 'Cooler water shrinks, so PRIMARY PRESSURE and PRESSURIZER LEVEL fall until the water warms again. One move from 10 to 30 MWe with the rods left alone would take the level under 17 %, where letdown shuts off.',
           aim: 'Two smaller load increases cool the water less than one large one.',
@@ -3964,11 +3964,11 @@
         { text: 'Raise the load to 50 MW. ΔREF falls again, to between −11 and −26 °F, then comes back.',
           do: [{ t: 'The TURBINE-GENERATOR card reads TRIP. Press LATCH.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
                { t: 'Type 50 in LOAD and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', deg: 0, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5 and no longer falling, tap WITHDRAW.', deg: 0, turn: true, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
                { t: 'If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.', deg: 0, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, { p: 'load_walk_mwe', op: '<', v: 0.5 }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
                { t: 'Tap once for each degree from 0, at most 8. If neither is true, leave the rods alone.', wait_s: 60, rows: [1, 2, 3, 4], pace: true },
                { t: 'LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.', line: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
-          rules: 'Meanwhile:',
+          rules: 'Once LOAD reads 50:',
           alarm: 'Alarms for low pressurizer pressure, high heatup rate or high steam generator pressure are normal here.',
         why: 'Cold water shrinks, so PRIMARY PRESSURE falls in each stage until the rods warm the water again. Xenon starts building up now. It is a gas the reaction makes, and it absorbs neutrons. Boron makes up for it over hours, and rods over minutes.',
           predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high', 'sg_press_high'], control: 'Control Bank', target: 'OUTPUT 50 MWe; ΔREF between −1.5 and +5.0 °F',
@@ -4001,7 +4001,7 @@
                     * live. MEASURED (seed 42): typical ON at +381 s, 2230 psia / 565.8 °F / 53.5 % power, OFF 2 s later; 15 mistake routes
                     * the same or ON +428-436 s for 2 s; late_pull_7 4 s, cold_late_5 161 s; NOT lit on the main chain (hence "can"). The 2 s is the global alarm_min_on_s
                     * holding a noise touch (deviation -7.4 to -9.5 vs the -10 setpoint), so the note gives no duration. */
-                   note: 'If letdown stays shut, the warming water fills the pressurizer and trips the reactor. If you step away, press ⏸ (Pause) first. If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from the last LOAD increase. This is normal, and each one clears by itself.',
+                   note: 'If letdown stays shut, the warming water fills the pressurizer and trips the reactor. If you stay, tap INSERT whenever ΔREF reads above +5.0 °F. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from the last LOAD increase. This is normal, and each one clears by itself.',
                    wait_speed: 5, label: 'ΔREF between −1.5 and +5.0 °F for half a plant-minute' },
                  { cont: true, p: 'power_pct', op: '>', v: 47, tick: 'REACTOR POWER near 50 %', label: 'REACTOR POWER near 50 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, latch: true, tick: 'AVG COOLANT TEMPERATURE between 550 and 583 °F', label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],
@@ -4010,11 +4010,11 @@
           do: [{ t: 'The TURBINE-GENERATOR card reads TRIP. Press LATCH.', rows: [2, 3, 4, 5], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
                { t: 'Wait for BORON CHEM to read 885 ppm or below, or ΔREF above +5.0 °F.', rows: [0] },
                { t: 'Type 75 in LOAD and press Enter.', rows: [1, 2, 3, 4, 5], until: { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', deg: 0, rows: [2, 3, 4, 5], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5 and no longer falling, tap WITHDRAW.', deg: 0, turn: true, rows: [2, 3, 4, 5], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
                { t: 'If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.', deg: 0, rows: [2, 3, 4, 5], when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, { p: 'load_walk_mwe', op: '<', v: 0.5 }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
                { t: 'Tap once for each degree from 0, at most 8. If neither is true, leave the rods alone.', wait_s: 60, rows: [2, 3, 4, 5], pace: true },
                { t: 'LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.', line: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [0, 2, 3, 4, 5], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
-          rules: 'Meanwhile:',
+          rules: 'Once LOAD reads 75:',
           alarm: 'Alarms for low pressurizer pressure, high heatup rate, coolant temperature below program or pressurizer level below program are normal here.',
         why: 'CONTROL ROD POSITION already reads about 545 of 627, and the rest of the power increase uses about 50 more steps. Falling boron strengthens the reaction, so the rods can stay lower and keep travel to use later.',
           predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high', 'tavg_dev_low', 'pzr_level_dev_low'], aim: 'Lower boron now means the rods do not run out of travel later.',
@@ -4064,10 +4064,10 @@
           do: [{ t: 'The TURBINE-GENERATOR card reads TRIP. Press LATCH.', rows: [1, 2, 3], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
                { t: 'LOAD reads below 90 and the water is too hot. Hold INSERT until ΔREF reads below +5.0 °F.', rows: [1, 2, 3], fix: true, when: [{ p: 'load_cmd_mwe', op: '<', v: 89.5 }, { p: 'tavg_tref_dev_c', op: '>', v: 2.805 }] },   /* the turbine runback, or a wrong number typed; the next action then asks for LOAD 90 */
                { t: 'Type 90 in LOAD and press Enter.', rows: [0, 1, 2, 3], until: { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', deg: 0, rows: [1, 2, 3], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5 and no longer falling, tap WITHDRAW.', deg: 0, turn: true, rows: [1, 2, 3], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
                { t: 'If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.', deg: 0, rows: [1, 2, 3], when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, { p: 'load_walk_mwe', op: '<', v: 0.5 }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
                { t: 'Tap once for each degree from 0, at most 8. If neither is true, leave the rods alone.', wait_s: 60, rows: [1, 2, 3], pace: true }],
-          rules: 'Meanwhile:',
+          rules: 'Once LOAD reads 90:',
           alarm: 'Alarms for low pressurizer pressure or high heatup rate are normal here.',
         why: 'Above 103 % power the plant stops the rods from withdrawing. At 115 % it trips the reactor. A LOAD of 100 MWe puts REACTOR POWER near 101 %, so you do the withdrawing before that.',
           aim: 'The rods stop withdrawing at 103 % REACTOR POWER, so do most of the withdrawing here, below that.',
@@ -4106,8 +4106,7 @@
           do: [{ t: 'The water is above 588 °F, too hot. Tap INSERT 3 times.', n: -3, wait_s: 60, rows: [1, 2, 3, 4, 5], fix: true, when: { p: 'tavg_c', op: '>', v: 309.167 }, line: 'The water is above 588 °F, too hot. Tap INSERT 3 times, then wait a plant-minute.' },
                { t: 'Type 95 in LOAD and press Enter.', rows: [0, 1, 2], until: { p: 'load_cmd_mwe', op: '~', v: 95, tol: 0.5 } },
                { t: 'Wait for BORON CHEM to read 860 ppm or below, or ΔREF +7.0 °F or more.', rows: [1] },
-               { t: 'Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8.', deg: 7, wait_s: 60, rows: [2], line: 'Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8. Wait a plant-minute.' },
-               { t: 'Repeat until ΔREF reads +7.0 °F, hotter than before.', rows: [2] },
+               { t: 'Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8. Repeat until it reads +7.0.', deg: 7, wait_s: 60, rows: [2], line: 'Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8. Wait a plant-minute.' },
                { t: 'The BORON number is over 50 ppm from BORON CHEM. Type BORON CHEM minus 20 and press Enter.', rows: [2], fix: true, when: { p: 'boron_gap_ppm', op: '>', v: 50.5 }, line: 'BORON is over 50 ppm off. Type BORON CHEM minus 20 and press Enter.' },
                { t: 'The rods are at 619, near the top. Lower the BORON number by 20 ppm, once.', rows: [2], fix: true, when: { p: 'control_bank_steps', op: '>=', v: 618.5 }, line: 'Rods at 619: lower BORON by 20 ppm once, then wait up to 40 plant-minutes.' },
                { t: 'Then wait up to 40 plant-minutes for ΔREF to rise.', rows: [2], fix: true, when: { p: 'control_bank_steps', op: '>=', v: 618.5 } },
@@ -4179,13 +4178,13 @@
          * (9c). The boron wait moved to step 8. The leg now ends on the settled temperature. */
         { text: 'Stay at full power for 5 plant-minutes. Keep ΔREF near zero.',
           do: [{ t: 'Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.', rows: [0, 1] },
-               { t: 'If ΔREF is below −1.0, tap WITHDRAW.', deg: 0, rows: [0, 1, 2], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.583 }, { p: 'power_pct', op: '<=', v: 100.55 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
-               { t: 'If ΔREF is below −1.0 and REACTOR POWER above 100.5 %, tap WITHDRAW once only.', n: 1, wait_s: 60, rows: [0, 1, 2], pace: false, when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.583 }, { p: 'power_pct', op: '>', v: 100.55 }], line: 'ΔREF is low, but power is above 100.5 %. Tap WITHDRAW once, then wait a plant-minute.' },
-               { t: 'If ΔREF is above +1.0, tap INSERT.', deg: 0, rows: [0, 1, 2], when: { p: 'tavg_tref_dev_c', op: '>', v: 0.583 }, line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW.', deg: 0, rows: [0, 1, 2], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'power_pct', op: '<=', v: 100.55 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5 and REACTOR POWER above 100.5 %, tap WITHDRAW once only.', n: 1, wait_s: 60, rows: [0, 1, 2], pace: false, when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'power_pct', op: '>', v: 100.55 }], line: 'ΔREF is low, but power is above 100.5 %. Tap WITHDRAW once, then wait a plant-minute.' },
+               { t: 'If ΔREF is above +1.5, tap INSERT.', deg: 0, rows: [0, 1, 2], when: { p: 'tavg_tref_dev_c', op: '>', v: 0.861 }, line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
                { t: 'Tap once for each degree from 0, at most 8. If none is true, leave the rods alone.', wait_s: 60, rows: [0, 1, 2], pace: true },
                { t: 'The BORON number is over 50 ppm from BORON CHEM. Type BORON CHEM minus 20 and press Enter.', rows: [0, 1, 2], fix: true, when: { p: 'boron_gap_ppm', op: '>', v: 50.5 }, line: 'BORON is over 50 ppm off. Type BORON CHEM minus 20 and press Enter.' },
                { t: 'LOAD reads below 100. Type 100 in LOAD and press Enter.', rows: [0, 1, 2], fix: true, when: [{ p: 'load_cmd_mwe', op: '>=', v: 97.5 }, { p: 'load_cmd_mwe', op: '<', v: 99.5 }] },
-               { t: 'The rods are at 619 and ΔREF is below −1.0 °F. Type 95 in LOAD and press Enter.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -0.583 }, { p: 'load_cmd_mwe', op: '>=', v: 97.5 }] },
+               { t: 'The rods are at 619 and ΔREF is below −1.5 °F. Type 95 in LOAD and press Enter.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '>=', v: 97.5 }] },
                { t: 'The rods are at 619, near the top. Lower the BORON number by 20 ppm, once.', rows: [0, 1, 2], fix: true, line: 'Rods at 619: lower BORON by 20 ppm once, then wait up to 40 plant-minutes.', when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'load_cmd_mwe', op: '<', v: 97.5 }, { p: 'tavg_tref_dev_c', op: '<', v: 3.861 }] },
                { t: 'Then wait up to 40 plant-minutes for ΔREF to rise.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'load_cmd_mwe', op: '<', v: 97.5 }, { p: 'tavg_tref_dev_c', op: '<', v: 3.861 }] },
                { t: 'LOAD reads 95. Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8.', line: 'Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8. Wait a plant-minute.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '<', v: 618.5 }, { p: 'load_cmd_mwe', op: '<', v: 97.5 }, { p: 'tavg_tref_dev_c', op: '<', v: 3.861 }] },
@@ -4274,7 +4273,7 @@
                    hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg'],
                    tick: 'AVG COOLANT TEMPERATURE 575 to 584 °F',
                    label: 'AVG COOLANT TEMPERATURE 575 to 584 °F' },
-                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 845 },   /* graded on the press, not the number: a late climb (#931) arrives with the target already lower */
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 845 }, drop: { p: 'boron_target_ppm', by: 10 },   /* graded on the press, not the number: a late climb (#931) arrives with the target already lower */
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
                    tick: 'BORON number lowered 10 ppm',
                    label: 'BORON target lowered 10 ppm' }],
@@ -4350,7 +4349,7 @@
           ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, -0.12, -0.12, 0, 0.05, 0.1, 0.1, 0.1, 0.1] }],
           wait_speed: 60, moving_speed: 5, speed_text: '60×, or 5× while the rods move.',
           accs_ordered: true,
-          accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 825 },
+          accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 825 }, drop: { p: 'boron_target_ppm', by: 20 },
                    hl: ['Boron Target'], hl_watch: ['Boron Status'],
                    tick: 'BORON number lowered 20 ppm',
                    label: 'BORON target lowered 20 ppm' },
@@ -4382,7 +4381,7 @@
           ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, -0.12, -0.12, 0, 0.05, 0.1, 0.1, 0.1, 0.1] }],
           wait_speed: 60, moving_speed: 5, speed_text: '60×, or 5× while the rods move.',
           accs_ordered: true,
-          accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 },
+          accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 }, drop: { p: 'boron_target_ppm', by: 20 },
                    hl: ['Boron Target'], hl_watch: ['Boron Status'],
                    tick: 'BORON number lowered 20 ppm',
                    label: 'BORON target lowered 20 ppm' },
@@ -4478,7 +4477,7 @@
         { text: 'Raise the pressure again with the heaters. They are much slower than the spray.',
           do: [{ t: 'Pressure is too low. Type 100 under HEATER, press Enter, then MANUAL.', rows: [0, 1], fix: true, until: { p: 'heater_power_pct', op: '~', v: 100, tol: 0.5 }, when: { p: 'pressure_mpa', op: '<', v: 14.755 } },
                { t: 'Press MANUAL under HEATER. The box reads 50 %.', rows: [0, 1], until: { p: 'heater_off_lit', op: '<', v: 1 } },
-               { t: 'Wait for PRIMARY PRESSURE to read 2235 psi. From 2200 psi this takes about 4 plant-minutes.', line: 'Wait for PRIMARY PRESSURE to read 2235 psi.', rows: [1, 2] },
+               { t: 'Wait for PRIMARY PRESSURE to read 2235 psi. This takes a few plant-minutes.', line: 'Wait for PRIMARY PRESSURE to read 2235 psi.', rows: [1, 2] },
                { t: 'If pressure is not rising, press MANUAL under HEATER again.', rows: [1] }],
         why: 'The heaters have to boil water to make steam, and that is slow. At 50 % the spray lowered pressure about 70 psi a plant-minute. At 50 % the heaters raise it only about 10. So pressure drops quickly and comes back slowly.',
           aim: 'You press the same button under HEATER, and pressure moves the other way.',
@@ -4595,8 +4594,7 @@
           hl: ['SG Feed MAN', 'SG Feed Rate'], hl_watch: ['Feed Pumps', 'Feed Flow', 'Steam Flow'] },
         { text: 'Feed less and let the level fall.',
           do: [{ t: 'Type 450 in the SG FEED box and press Enter.', rows: [0, 1], until: { p: 'feed_asked_pct', op: '~', v: 45, tol: 0.5 } },
-               { t: 'Wait for STEAM GENERATOR LEVEL to read 60 % or lower (about 2 plant-minutes).', rows: [1] },
-               { t: 'If the level is not falling, type 450 again.', rows: [1] }],
+               { t: 'Wait for STEAM GENERATOR LEVEL to read 60 % or lower (about 2 plant-minutes).', rows: [1] }],
         why: 'You are 50 gpm short, so the level falls about 4 points a plant-minute. A low level trips the reactor (an automatic shutdown) at 17 %, because the steam generator is what carries the core heat away.',
           aim: 'A small difference between the flows adds up.',
           control: 'Feed Pumps', target: 'STEAM GENERATOR LEVEL 60 % or lower',
@@ -4615,7 +4613,6 @@
         { text: 'Feed more to raise the level, then stop it at 65 %.',
           do: [{ t: 'Type 550 in the SG FEED box and press Enter.', rows: [0, 1], until: { p: 'feed_asked_pct', op: '~', v: 55, tol: 0.5 } },
                { t: 'Wait for STEAM GENERATOR LEVEL to read 65 % (about 2 plant-minutes). It dips a point or two first.', line: 'Wait for STEAM GENERATOR LEVEL to read 65 %. It dips a little first.', rows: [1] },
-               { t: 'If the level is not rising, type 550 again.', rows: [1] },
                { t: 'Type 500 in the SG FEED box and press Enter. The level then stops rising.', rows: [2] }],
         why: 'Extra feed raises the level. Setting the feed back to 500 is what stops the rise. Match the flows first, then check whether the level is where you want it.',
           aim: 'More feed raises the level. Matched feed holds it still.',
@@ -4638,13 +4635,13 @@
                    tick: 'FEED FLOW near 500 gpm',
                    label: 'FEED FLOW near 500 gpm' }],
           hl: ['SG Feed Rate'], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'] },
-        { text: 'Raise the load and watch the level gauge go the wrong way first.',
+        { text: 'Raise the load and watch the level rise first, then fall.',
           do: [{ t: 'Type 30 in RATE (TURBINE-GENERATOR card) and press Enter.', rows: [0], until: { p: 'load_rate_mwe_min', op: '~', v: 30, tol: 0.5 } },
                { t: 'Type 60 in LOAD and press Enter.', rows: [1, 2], until: { p: 'load_cmd_mwe', op: '~', v: 60, tol: 0.5 } },
                { t: 'Leave SG FEED alone. STEAM GENERATOR LEVEL first rises a point or two.', rows: [1] },
                { t: 'Wait for STEAM GENERATOR LEVEL to read 60 % or lower, then go on at once.', rows: [2] }],
-        why: 'The turbine draws more steam, which lowers the pressure in the steam generator. More steam bubbles form in the boiling water and take up room, so the level gauge rises even though there is less water inside. Operators call this swell. Within a plant-minute the missing water shows and the level drops fast. If you cut the feed while the gauge rises, the drop is worse.',
-          aim: 'At first the gauge shows the extra bubbles, not the amount of water.',
+        why: 'The turbine draws more steam, which lowers the pressure in the steam generator. More steam bubbles form in the boiling water and take up room, so the level rises even though there is less water inside. Operators call this swell. Within a plant-minute the missing water shows and the level drops fast. If you cut the feed while the level rises, the drop is worse.',
+          aim: 'At first the level rises because steam bubbles swell the water.',
           control: 'Turbine Load', target: 'OUTPUT 60 MWe, STEAM GENERATOR LEVEL 60 % or lower',
           trend: ['sg_level:both', 'fw_flow', 'steam_flow'], window: 600,
           cmd: { action: 'set_load_rate', mwe_per_min: 30 }, hold: 150, wait_hint: false,
@@ -4659,7 +4656,7 @@
                   * (MEASURED). Step 5's feed row stands down for any load but 60 */
                  { p: 'mwe_output', op: '>', v: 58.5,
                    hl: ['Load Setpoint'], hl_watch: ['Turbine Load', 'SG Level', 'Steam Flow'],
-                   note: 'On the chart, the dashed SG Level line is the true water level. It falls while the gauge rises.',
+                   note: 'The dashed line on the chart is the amount of water.',
                    tick: 'OUTPUT near 60 MW',
                    label: 'OUTPUT 60 MW' },
                  { p: 'sg_level_pct', op: '<', v: 60.5,
@@ -4673,8 +4670,8 @@
         { text: 'Switch the feed pumps back to AUTO.',
           do: [{ t: 'Press AUTO on the SG FEED card.', rows: [0] },
                { t: 'Wait for STEAM GENERATOR LEVEL to settle near 65 % (about 3 plant-minutes). It may reach 69 % first.', rows: [1, 2, 3] },
-               { t: 'If the level is not rising, press AUTO again.', rows: [1, 2, 3] }],
-        why: 'AUTO watches three things: level, steam flow and feed flow. It matches feed to steam at once, then adds a little more to bring the level back. It depends mostly on the two flows, so a false rise in the level does not mislead it.',
+               { t: 'AUTO is not lit on the SG FEED card. Press AUTO.', rows: [1, 2, 3], fix: true, when: { p: 'feed_coupled', op: '<', v: 0.5 } }],
+        why: 'AUTO watches three things: level, steam flow and feed flow. It matches feed to steam at once, then adds a little more to bring the level back. It depends mostly on the two flows, so the swell does not make it cut the feed.',
           aim: 'AUTO does the same job you did, but sooner.',
           control: 'Feed Pumps', target: 'AUTO lit on the SG FEED card, STEAM GENERATOR LEVEL 63 % or higher',
           trend: ['sg_level:both', 'fw_flow', 'steam_flow'], window: 900,
@@ -4706,11 +4703,10 @@
           hl: ['SG Feed AUTO'], hl_watch: ['Feed Pumps', 'SG Level', 'Feed Flow', 'Steam Flow'] },
         { text: 'Lower the load and let AUTO control the feed.',
           do: [{ t: 'Type 50 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
-               { t: 'Wait for STEAM GENERATOR LEVEL to settle near 65 % (about 4 plant-minutes).', rows: [1, 2] },
-               { t: 'Wait for FEED FLOW to hold near 500 gpm.', rows: [1, 2] },
-               { t: 'If the level stays away from 65 %, press AUTO on the SG FEED card.', rows: [1, 2] },
+               { t: 'Wait for STEAM GENERATOR LEVEL near 65 % and FEED FLOW near 500 gpm (about 4 plant-minutes).', rows: [1, 2] },
+               { t: 'AUTO is not lit on the SG FEED card. Press AUTO.', rows: [1, 2], fix: true, when: { p: 'feed_coupled', op: '<', v: 0.5 } },
                { t: 'Type 5 in RATE and press Enter, as it was at the start.', rows: [3], until: { p: 'load_rate_mwe_min', op: '~', v: 5, tol: 0.5 } }],
-        why: 'This is the same effect in reverse. The turbine draws less steam, so pressure in the steam generator rises. The bubbles collapse and the gauge falls, even though the water is still there. Operators call this shrink. AUTO lowers the feed to match, and the level comes back.',
+        why: 'This is the same effect in reverse. The turbine draws less steam, so pressure in the steam generator rises. The bubbles collapse and the level falls, even though the water is still there. Operators call this shrink. AUTO lowers the feed to match, and the level comes back.',
           aim: 'This is the same kind of load change, but this time AUTO controls the feed.',
           control: 'Turbine Load', target: 'OUTPUT 50 MWe, FEED FLOW near 500 gpm, STEAM GENERATOR LEVEL near 65 %',
           trend: ['sg_level:both', 'fw_flow', 'steam_flow'], window: 900,
@@ -4720,7 +4716,7 @@
           accs: [/* a band, for the row after it: at 45 or 47 MW the feed never settles near 500. Held 10 s: a load on its way to 45 crosses the band in 7 */
                  { p: 'mwe_output', op: '~', v: 50, tol: 1.5, hold_s: 10,
                    hl: ['Load Setpoint'], hl_watch: ['Turbine Load', 'SG Level', 'Feed Flow'], wait_speed: 1,
-                   note: 'On the chart, the dashed line is the true level. It rises while the gauge falls.',
+                   note: 'The dashed line on the chart is the amount of water. It rises while the level reading falls.',
                    tick: 'OUTPUT near 50 MW',
                    label: 'OUTPUT 50 MW' },
                  /* FEED FLOW, not the level: feed stands at 600 until the load comes down, so the flat minutes before a late LOAD press cannot
@@ -4728,7 +4724,7 @@
                   * 45 s, half the hold. */
                  { p: 'fw_flow_normalized', op: '~', v: 0.5, tol: 0.02, hold_s: 90,
                    hl: [], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'], wait_speed: 5,
-                   note: 'The count runs while FEED FLOW reads 480 to 520 gpm. The level falls about 3 points first, then rises.',
+                   note: 'This step waits until FEED FLOW has stayed near 500 gpm for one and a half plant-minutes. The level falls about 3 points first, then rises.',
                    tick: 'FEED FLOW near 500 gpm',
                    label: 'FEED FLOW holding near 500 gpm' },
                  { cont: true, p: 'sg_level_pct', op: '~', v: 65, tol: 3.5, tick: 'STEAM GENERATOR LEVEL near 65 %', label: 'STEAM GENERATOR LEVEL near 65 %' },
@@ -4739,7 +4735,7 @@
           hl: ['Load Setpoint', 'Load Rate'], hl_watch: ['Turbine Load', 'SG Level', 'Feed Flow', 'Steam Flow'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'The plant is at half load again, with SG FEED in AUTO and STEAM GENERATOR LEVEL near 65 %. The level holds when feed equals steam. After a load change the gauge moves the wrong way first.',
+      outcome: 'The plant is at half load again, with SG FEED in AUTO and STEAM GENERATOR LEVEL near 65 %. The level holds when feed equals steam. After a load change the level moves the other way first.',
     },
     {
       id: 'pwr_lower_power', category: 'power', manual_ref: 'PWR-N08', next: 'pwr_shutdown',
@@ -6578,6 +6574,8 @@
    *                `when` on a `fix`: drawn only while those readings are true
    *                `t_1m`: said instead of `t` while the 1/M plot shows a prediction for one of the action's rows ({pred}; {stop} is `reach_1m` short of it)
    *   accs[].wait_speed / .speed_text, `wait_speed` / `speed_text`: the "Suggested time warp:" words beside "Checks", for the row the player is on (its own first, then the step's)
+   *                `turn: true`: a rule on ΔREF that says nothing while ΔREF still falls (the layer's `_turned`); `until: { turn: true, latch: true }`: done when it has turned
+   *   accs[].drop  { p, by }: the row is met when p stands `by` below what it read when the step opened; the press alone is not enough
    *   rules        the words over the rules ("While the power rises"); 'While you wait' when it is left out
    *   alarm        optional: the alarms that are normal in this step
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
@@ -6609,6 +6607,9 @@
     },
     waits: function (st, row, w) { return !!(w && row >= 0 && st.do[w.k] && st.do[w.k].rows.indexOf(row) >= 0); },
     waitText: function (need, el) { return 'Wait ' + (need === 60 ? 'a plant-minute' : need / 60 + ' plant-minutes') + ': ' + el + ' of ' + need + ' plant-seconds.'; },
+    /* the set of taps the player is on (`tap`, the layer's `do_tap`), '' when the order lit now has none, or gives its reason first and no tap has come yet */
+    tapNow: function (st, now, tap) { return tap && now.indexOf(tap.i) >= 0 && (st.do[tap.i].deg != null || tap.done > 0) ? S.tapText(tap) : ''; },
+    tapText: function (tap) { var b = 'Tap ' + (tap.dir > 0 ? 'WITHDRAW' : 'INSERT'); return tap.n === 1 ? b + ' once.' : b + ' ' + tap.n + ' times: ' + tap.done + ' of ' + tap.n + '.'; },
     /* is a `fix` action needed right now: its `until` is not reached, and its `when` is true */
     off: function (st, i, doMet, on) { var d = st.do[i]; return !!(d.fix && (!d.until || (doMet && !doMet[i])) && (!d.when || (on && on[i]))); },
     /* the words of action i now: `t_1m` while a row of its own has a 1/M prediction (`pred_1m`, the layer's), else `t` */
@@ -6664,6 +6665,7 @@
       if (row >= 0 && st.accs[row].keep && ck.row_now && ck.row_now[row]) for (var j = row + 1; j < st.accs.length; j++) if (!((ck.accs && ck.accs[j]) || {}).met && !st.accs[j].keep) { row = j; break; }
       var i = S.now(st, row, ck.do_met, ck.when_on, ck.do_wait)[0], keep = row >= 0 && st.accs[row].keep;
       if (S.waits(st, row, ck.do_wait) && i === ck.do_wait.k) return S.waitText(ck.do_wait.need, ck.do_wait.el);
+      var tp = S.tapNow(st, S.now(st, row, ck.do_met, ck.when_on, ck.do_wait), ck.do_tap); if (tp) return tp;
       if (i >= 0 && st.do[i].line && !(keep && !st.do[i].fix && !S.isRule(st.do[i]))) return st.do[i].line;
       if (!(i >= 0) && row >= 0 && !keep) return 'Wait for this check: ' + st.accs[row].tick + '.';   // only rules are left for this row, and none applies now
       if (keep && !(i >= 0 && S.off(st, i, ck.do_met, ck.when_on))) return 'Still needed: ' + st.accs[row].tick + '.';   // no action of its own to put the limit right
