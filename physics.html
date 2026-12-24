@@ -57,7 +57,7 @@
 <main class="doc parts">
   <div class="doc-head">
     <h1>Physics behind the simulator</h1>
-    <p>The plant is calculated from physical laws as you run it. A scenario can break a pipe, but what follows is calculated, so you can learn by trying things. Here are four experiments.</p>
+    <p>The simulator solves these equations 50 times for every second of plant time. A scenario can break a pipe, but what follows is calculated.</p>
   </div>
   <!-- Pictures: tools/capture_site_shots.js, which plays each case and compares it with the text and the caption.
        Numbers: the same tool, and test/measure_stack.js, full stack, 2026-12-24, from hot_full_power.
@@ -65,6 +65,70 @@
        after set_rcp off, from 50_percent with LOAD at 35 for two hours (0.23 at 10 minutes, 0.17 at 105). Sources, with pages:
        DOE-HDBK-1019/2-93 NP-04 p. 32 and NP-03 p. 38; NRC memorandum, Olshinski to Israel, 7 Dec 1978 (ML20062F600), Table 2. -->
   <div class="body">
+
+  <!-- Constants: engines/pwr2/pwr2_kinetics.js (beta 0.006502, mean delay 13.04 s; four decay
+       heat groups; the other systems: the headers of engines/pwr2/pwr2_*.js) and Manuals/12_SIM_PHYSICS.md 4.3, 4.5, 5.1, 5.2, 5.5. -->
+  <section class="part">
+    <h2 id="inside-the-model">How it is calculated</h2>
+    <div>
+      <table class="methods">
+        <tr class="grp"><th scope="colgroup" colspan="2">Solution</th></tr>
+        <tr><th scope="row">Time step</th><td>Fixed steps of 0.02&nbsp;seconds of plant time. At 600&times; and 3600&times; the same equations run in steps of 0.5&nbsp;seconds.</td></tr>
+        <tr><th scope="row">Numerical method</th><td>Neutron kinetics and fuel temperature are solved exactly over each step. Loop pressure is found by iteration. The rest steps forward in time.</td></tr>
+        <tr><th scope="row">Water and steam properties</th><td>Temperature, enthalpy and density come from fits to IAPWS-95, for liquid, steam and mixtures of the two.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Reactor</th></tr>
+        <tr><th scope="row">Neutron kinetics</th><td>Point kinetics with six delayed-neutron groups and a fixed neutron source: seven coupled equations, solved as a matrix exponential. &beta; is 0.0065 and the prompt generation time is 20&nbsp;microseconds.</td></tr>
+        <tr><th scope="row">Reactivity</th><td>The sum of core excess, rods, boron, Doppler, moderator density, steam voids and xenon, recalculated every step.</td></tr>
+        <tr><th scope="row">Doppler</th><td>A logarithmic function of average fuel temperature, fixed by its values at hot zero power and full power.</td></tr>
+        <tr><th scope="row">Moderator</th><td>Calculated from the density of the water in the core, with a factor for boron concentration.</td></tr>
+        <tr><th scope="row">Rod worth</th><td>An S-shaped curve of position for each of two groups. Total worths are measured values for a Westinghouse four-loop plant.</td></tr>
+        <tr><th scope="row">Fuel and cladding</th><td>Heat balances on one average fuel rod, with a separate hot node for cladding that is uncovered.</td></tr>
+        <tr><th scope="row">Xenon</th><td>Two equations, for iodine-135 and xenon-135, with production, decay and burnout.</td></tr>
+        <tr><th scope="row">Decay heat</th><td>Four groups that build up and decay, fitted within 5&nbsp;% to ANS&nbsp;5.1-1971 plus actinides from 1&nbsp;second to 28&nbsp;hours.</td></tr>
+        <tr><th scope="row">Cladding oxidation</th><td>The Baker-Just rate equation. The heat goes to the uncovered cladding, and the hydrogen is tracked into the coolant and containment.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Reactor coolant system</th></tr>
+        <tr><th scope="row">Coolant loop</th><td>Mass and energy balances on nine volumes in a ring, plus the vessel heads. All share one pressure, solved so that the water and steam fill the space they have.</td></tr>
+        <tr><th scope="row">Flow</th><td>One momentum equation for the loop: pump head, friction and buoyancy. Pump speed comes from the torque on the rotor and its inertia.</td></tr>
+        <tr><th scope="row">Pressurizer</th><td>Three regions: steam, saturated water, and cooler water from the loop. Heaters, spray, surge flow and heat loss enter their mass and energy balances.</td></tr>
+        <tr><th scope="row">Boron</th><td>A mass balance over charging, letdown, injection and leaks, with mixing delays for the charging line and the volume control tank.</td></tr>
+        <tr><th scope="row">Pipe breaks</th><td>Choked flow by the homogeneous equilibrium model, from the pressure and enthalpy at the break.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Secondary side</th></tr>
+        <tr><th scope="row">Steam generator</th><td>One mass and energy balance on the secondary water. Heat transfer is a conductance times a temperature difference, reduced as the tubes uncover.</td></tr>
+        <tr><th scope="row">Level</th><td>Calculated from the water mass. Shrink and swell are a filter on steam flow, added to the narrow-range reading and fitted to published transient plots.</td></tr>
+        <tr><th scope="row">Feedwater</th><td>Two pumps and a regulating valve, driven by a three-element controller on level, steam flow and feed flow.</td></tr>
+        <tr><th scope="row">Turbine</th><td>The simplest part of the model: steam flow times its heat above feedwater times one third, corrected for condenser temperature.</td></tr>
+        <tr><th scope="row">Condenser</th><td>A heat balance on the circulating water gives the condensing temperature. Its saturation pressure, plus any air, gives the vacuum.</td></tr>
+        <tr class="grp"><th scope="colgroup" colspan="2">Safety systems and instruments</th></tr>
+        <tr><th scope="row">Emergency core cooling</th><td>Injection flow is read from pump curves at the current pressure. The accumulator is a tank of water under expanding nitrogen.</td></tr>
+        <tr><th scope="row">Containment</th><td>One mass and energy balance on air and steam. Heat loss to the structure uses the Uchida condensation data. Spray and fan coolers are included.</td></tr>
+        <tr><th scope="row">Reactor protection</th><td>Instrument readings are compared with setpoints, with time delays and permissives. The &Delta;T setpoints are recalculated as conditions change. Most values come from the safety analysis report for the Ginna plant in New York.</td></tr>
+        <tr><th scope="row">Instruments</th><td>A first-order lag plus random noise on each channel. Protection and automatic control read these values, not the calculated ones.</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="how-close">How close it is</h2>
+    <div>
+      <p>None of these three results was set to match the published one.</p>
+      <table class="methods compare">
+        <tr><th scope="col">After a trip</th><th scope="col">This plant</th><th scope="col">Published</th></tr>
+        <tr><th scope="row">Neutrons fall to a tenth</th><td>every 3.1 minutes</td><td>every 3 minutes (<a href="https://www.osti.gov/biblio/10144945" rel="noopener">DOE handbook</a>)</td></tr>
+        <tr><th scope="row">Xenon peaks</th><td>at 8&frac12; hours</td><td>at 10 to 11 hours (<a href="https://www.osti.gov/biblio/10144945" rel="noopener">DOE handbook</a>)</td></tr>
+        <tr><th scope="row">Heat per 1&nbsp;% of flow, pump off, from 35&nbsp;% power</th><td>0.19&nbsp;% of full heat</td><td>0.20 and 0.22&nbsp;% at two plants (<a href="https://www.nrc.gov/docs/ML2006/ML20062F600.pdf" rel="noopener">NRC memo, 1978</a>)</td></tr>
+      </table>
+      <p>Our xenon peaks early because the model was fitted to the height of the peak in a Westinghouse training document, not to its time.</p>
+    </div>
+  </section>
+
+  <section class="part">
+    <h2 id="what-is-left-out">What it leaves out</h2>
+    <div>
+      <p>Point kinetics has no flux shape, so there is no axial offset, no spatial xenon oscillation and no single stuck rod. The fuel is one average rod, and departure from nucleate boiling (DNB) is not calculated. Fuel burnup and samarium are not tracked. Each protection signal has one channel, so there is no two-of-four logic. Safety injection never empties its tank, so there is no switch to sump recirculation. Hydrogen does not burn, and radiation doses are not calculated.</p>
+      <p>The <a href="https://github.com/TH462/Reactor-Dynamics/blob/main/Manuals/12_SIM_PHYSICS.md" rel="noopener">physics document</a> has the equations, and the <a href="manuals/index.html">manual</a> lists more differences.</p>
+    </div>
+  </section>
+
   <section class="part">
     <h2 id="power-follows-the-load">Power follows the turbine</h2>
     <div>
@@ -102,61 +166,6 @@
         <img loading="lazy" src="site/shots/natural.webp" width="1400" height="1119" alt="The reactor, the coolant loop and the steam generator with the pump off: the water leaving the reactor is hotter than the water coming back.">
         <figcaption>FIG. 3. COOLANT LOOP 10 MINUTES AFTER THE PUMP STOPPED</figcaption>
       </figure>
-    </div>
-  </section>
-
-  <!-- Constants: engines/pwr2/pwr2_kinetics.js (beta 0.006502, mean delay 13.04 s; four decay
-       heat groups; the other systems: the headers of engines/pwr2/pwr2_*.js) and Manuals/12_SIM_PHYSICS.md 4.3, 4.5, 5.1, 5.2, 5.5. -->
-  <section class="part">
-    <h2 id="inside-the-model">Inside the model</h2>
-    <div>
-      <table class="methods">
-        <tr class="grp"><th scope="colgroup" colspan="2">Reactor</th></tr>
-        <tr><th scope="row">Neutron kinetics</th><td>Point kinetics with six delayed-neutron groups. The delayed fraction &beta; is 0.0065 and the prompt generation time is 20&nbsp;microseconds. A source term gives subcritical multiplication, so a 1/M plot works during the approach to criticality.</td></tr>
-        <tr><th scope="row">Doppler feedback</th><td>Resonance absorption in the fuel rises with fuel temperature, so a power increase adds negative reactivity within seconds, before the coolant warms. The coefficient weakens as the fuel heats, from about &minus;1.8&nbsp;pcm/&deg;F at hot zero power to &minus;1.1 at full power.</td></tr>
-        <tr><th scope="row">Moderator temperature</th><td>Reactivity follows water density, so the moderator temperature coefficient is more negative hot than cold. Boron makes it less negative, and above about 990&nbsp;ppm at operating temperature it is positive.</td></tr>
-        <tr><th scope="row">Xenon-135</th><td>Iodine-135 decays to xenon, which is removed by decay and by neutron absorption (burnout). It builds up after a trip or a power reduction, and it burns out faster after a power increase.</td></tr>
-        <tr><th scope="row">Decay heat</th><td>Four exponential groups fitted to the ANS&nbsp;5.1-1971 fission-product curve, plus actinides. They build up with operating history, so a newly started core has little decay heat.</td></tr>
-        <tr><th scope="row">Cladding oxidation</th><td>The zirconium-steam reaction follows the Baker-Just rate equation. Its heat goes into the uncovered cladding, and its hydrogen collects in the coolant system and containment.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Reactor coolant system</th></tr>
-        <tr><th scope="row">Coolant loop</th><td>Mass and energy balances on nine volumes around one loop, plus the vessel heads, with water properties fitted to IAPWS-95. Any volume can boil. The whole system shares one pressure.</td></tr>
-        <tr><th scope="row">Flow</th><td>Pump head against loop friction, with rotor inertia for the coastdown. With the pump off, the density difference between the hot and cold sides drives natural circulation.</td></tr>
-        <tr><th scope="row">Pressurizer</th><td>A non-equilibrium model: steam above saturated and subcooled water, so an insurge compresses the steam. Heaters, spray, surge flow and heat loss to containment enter one energy balance.</td></tr>
-        <tr><th scope="row">Boron</th><td>A mass balance through charging and letdown. Water added through the volume control tank takes several minutes to reach the core.</td></tr>
-        <tr><th scope="row">Loss of coolant</th><td>Break flow is choked, using the homogeneous equilibrium model for two-phase flow. Core uncovery follows the steam fraction in the core, so a running pump keeps the fuel wet at an inventory that would uncover it with the pump stopped.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Secondary side</th></tr>
-        <tr><th scope="row">Steam generator</th><td>Mass and energy balances on the secondary water. Steam pressure is the saturation pressure of that water. Heat transfer falls as the tubes uncover.</td></tr>
-        <tr><th scope="row">Level and feedwater</th><td>Narrow-range level shrinks and swells with steam flow. Three-element control uses level, steam flow and feed flow.</td></tr>
-        <tr><th scope="row">Condenser</th><td>Vacuum follows the circulating-water temperature and the heat load. Poor vacuum lowers electrical output, and losing it blocks the steam dump to the condenser.</td></tr>
-        <tr><th scope="row">Turbine</th><td>The simplest part of the model. Output is the heat in the admitted steam times an efficiency of one third at design vacuum. There are no turbine stages or feedwater heaters.</td></tr>
-        <tr class="grp"><th scope="colgroup" colspan="2">Safety systems and instruments</th></tr>
-        <tr><th scope="row">Emergency core cooling</th><td>High-head and low-head pumps follow head-flow curves, so injection depends on reactor coolant pressure. The accumulator discharges on its nitrogen pressure as the system depressurizes.</td></tr>
-        <tr><th scope="row">Containment</th><td>One volume of air and steam, with spray, fan coolers and heat absorbed by the structure.</td></tr>
-        <tr><th scope="row">Reactor protection</th><td>Trips include overtemperature and overpower &Delta;T, with permissives and time delays. Most setpoints come from the safety analysis report for the Ginna plant in New York.</td></tr>
-        <tr><th scope="row">Instruments</th><td>Each channel has sensor lag and noise. Protection and automatic control act on those readings.</td></tr>
-      </table>
-    </div>
-  </section>
-
-  <section class="part">
-    <h2 id="how-close">How close it is</h2>
-    <div>
-      <p>None of these three results was set to match the published one.</p>
-      <table class="methods compare">
-        <tr><th scope="col">After a trip</th><th scope="col">This plant</th><th scope="col">Published</th></tr>
-        <tr><th scope="row">Neutrons fall to a tenth</th><td>every 3.1 minutes</td><td>every 3 minutes (<a href="https://www.osti.gov/biblio/10144945" rel="noopener">DOE handbook</a>)</td></tr>
-        <tr><th scope="row">Xenon peaks</th><td>at 8&frac12; hours</td><td>at 10 to 11 hours (<a href="https://www.osti.gov/biblio/10144945" rel="noopener">DOE handbook</a>)</td></tr>
-        <tr><th scope="row">Heat per 1&nbsp;% of flow, pump off, from 35&nbsp;% power</th><td>0.19&nbsp;% of full heat</td><td>0.20 and 0.22&nbsp;% at two plants (<a href="https://www.nrc.gov/docs/ML2006/ML20062F600.pdf" rel="noopener">NRC memo, 1978</a>)</td></tr>
-      </table>
-      <p>Our xenon peaks early because the model was fitted to the height of the peak in a Westinghouse training document, not to its time.</p>
-    </div>
-  </section>
-
-  <section class="part">
-    <h2 id="what-is-left-out">What it leaves out</h2>
-    <div>
-      <p>Point kinetics has no flux shape, so there is no axial offset, no spatial xenon oscillation and no single stuck rod. The fuel is one average rod, and departure from nucleate boiling (DNB) is not calculated. Fuel burnup and samarium are not tracked. Each protection signal has one channel, so there is no two-of-four logic. Safety injection never empties its tank, so there is no switch to sump recirculation. Hydrogen does not burn, and radiation doses are not calculated.</p>
-      <p>The <a href="https://github.com/TH462/Reactor-Dynamics/blob/main/Manuals/12_SIM_PHYSICS.md" rel="noopener">physics document</a> has the equations, and the <a href="manuals/index.html">manual</a> lists more differences.</p>
     </div>
   </section>
   </div>
