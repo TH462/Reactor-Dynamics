@@ -262,8 +262,17 @@
    * index, rows: how many of its rows stayed in the first half }. Later steps move up one. On the split step the saved ticks decide: first half
    * complete lands on the second half with its own ticks, anything else on the first half. New saves carry `steps`; an older checklist save is told by
    * its `done` list, an older follow save has neither and predates the split. Returns the saved record, or a migrated copy. */
+  /* `proc.remap` = { old step count: [the new index of each old step] } (2026-12-24, raise power 10 -> 5): the saved step opens afresh, its rows graded again. */
   function splitSaved(cs, proc) {
-    var sp = proc && proc.split;
+    var sp = proc && proc.split, rm = cs && proc && proc.remap && proc.remap[cs.steps || (Array.isArray(cs.done) && cs.done.length)];
+    if (rm) {
+      var q = Object.assign({}, cs), to = rm[Math.min(cs.idx, rm.length - 1)];
+      q.idx = to; q.steps = proc.steps.length; q.cmdSeen = false; q.sawSeen = false; q.acc_streak = 0;
+      if (Array.isArray(cs.done)) q.done = proc.steps.map(function (_, i) { return i < to; });
+      if (Array.isArray(cs.done_by)) q.done_by = proc.steps.map(function (_, i) { return i < to ? cs.done_by[rm.lastIndexOf(i)] || 'auto' : null; });
+      ['accs_met', 'accs_relief', 'accs_open'].forEach(function (k) { q[k] = null; });
+      return q;
+    }
     if (!cs || !sp) return cs;
     if ((cs.steps || (Array.isArray(cs.done) && cs.done.length) || sp.steps) !== sp.steps) return cs;
     var o = Object.assign({}, cs), m = cs.accs_met;
