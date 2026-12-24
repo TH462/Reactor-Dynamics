@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-23-break-a (lane/break: the primary break chokes, #946)
+## Session log — 2026-12-23-develop-t (lane/break: the primary break chokes, #946)
 
 - **HEM against Moody, 40 % and 70 % breaks, pumps stopped at 60 s, seed 42, peak cladding** (what ships: HEM at 1.0, 1053 °F (567 °C) and under 2200 °F (1204 °C)):
   HEM x0.6 873 / 1071 °F, x0.8 980 / 1195; Moody x0.6 1012 / 1463, x0.75 1092 / 2272 (damaged 37 min), x1.0 1283 / 3319 (damaged 24 min). So the model matters at 70 % and not at 40.
