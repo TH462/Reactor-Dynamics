@@ -125,7 +125,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
   async function open(opts, url) {
     var ctx = await browser.newContext(Object.assign({ viewport: { width: 1600, height: 1000 } }, opts || {}));
     page = await ctx.newPage(); page.on('pageerror', function (e) { errs.push(e.message); });
-    await page.goto(url || base); await page.waitForSelector('#mainMenuBtn'); await page.waitForTimeout(700);
+    await page.goto(url || base); await page.waitForSelector('#mainMenuBtn', { state: 'attached' }); await page.waitForTimeout(700);   // on an upright phone the button is in the Menu panel
     if (await page.isVisible('#missionOverlay')) await page.click('#missionClose');
     await page.evaluate(KIT); return ctx;
   }
@@ -322,9 +322,10 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     var nar = [];
     for (vp of [[1000, 700], [760, 900], [390, 844]]) {
       ctx = await open({ viewport: { width: vp[0], height: vp[1] } }); await play([step([P2400])]);
-      var n0 = await until(function (q) { return q.btn; }, 2500), h2 = await page.evaluate(function () { return window.__w.hits(); });
+      var n0 = await until(function (q) { return q.btn; }, 2500); await page.evaluate(function () { document.body.scrollTop = 0; });   // a phone opens a walkthrough scrolled to its text; this is about the board
+      var h2 = await page.evaluate(function () { return window.__w.hits(); });
       await until(function (q) { return q.rate === 600; }, 4000); await wait(400); var n1 = await read();
-      nar.push([vp[0], n0.tab, n0.inside && n0.btn, n1.tab, n1.inside, n1.bottom, h2.length]); await ctx.close();
+      nar.push([vp[0], n0.tab, n0.inside && n0.btn, n1.tab, n1.inside, n1.bottom, h2.length, h2.join(), await page.evaluate(function () { return scrollY; })]); await ctx.close();
     }
     ck('narrow windows: the tab stays inside the board, 16 px high, keeps its button and drops words to fit', nar.every(function (n) { return /^Speeding up to 600×/.test(n[1]) && n[2] && /600×/.test(n[3]) && n[4] && n[5] === 16 && !n[6]; }), nar);
     ctx = await open({ reducedMotion: 'reduce' }); var red = [];
