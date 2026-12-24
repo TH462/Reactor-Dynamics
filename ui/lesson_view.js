@@ -40,12 +40,17 @@
   }
   /* WHERE A PART IS DRAWN, in board px [left, top, right, bottom]: a control or a card is its whole box, a piece of art its drawn metal,
    * a reading its digits. The board is the only source, so an outline cannot drift from the thing it names. */
+  /* the cooling tower's vapour wanders over 17 px, and an outline drawn round it was as tall as the moment it was drawn (2026-12-23): a part is its still art */
+  function drifts(m, e) {
+    for (var q = m; q && q !== e; q = q.parentElement) if (q.__rdInl || getComputedStyle(q).animationName !== 'none') return true;
+    return false;
+  }
   function inkOf(e, st, k) {
     var o = [1e9, 1e9, -1e9, -1e9], q = e.getBoundingClientRect(), cs = getComputedStyle(e), n = 0;
     function add(b, dy) { if (b.width < .5 || b.height < .5) return; n++; o[0] = Math.min(o[0], b.left); o[1] = Math.min(o[1], b.top + b.height * dy); o[2] = Math.max(o[2], b.right); o[3] = Math.max(o[3], b.bottom - b.height * dy); }
     var art = e.querySelector('svg'), box = !art && (e.querySelector('button') || parseFloat(cs.borderTopWidth) > 0 || !/^(rgba\(0, 0, 0, 0\)|transparent)$/.test(cs.backgroundColor));
     if (!box) {
-      if (art) e.querySelectorAll('svg path, svg rect, svg circle, svg ellipse, svg polygon, svg line').forEach(function (m) { if (!m.closest('defs, clipPath, mask')) add(m.getBoundingClientRect(), 0); });
+      if (art) e.querySelectorAll('svg path, svg rect, svg circle, svg ellipse, svg polygon, svg line').forEach(function (m) { if (!m.closest('defs, clipPath, mask') && !drifts(m, e)) add(m.getBoundingClientRect(), 0); });
       texts(e).forEach(function (b) { add(b, .2); });
     }
     if (box || !n) { o = [1e9, 1e9, -1e9, -1e9]; add(q, 0); }

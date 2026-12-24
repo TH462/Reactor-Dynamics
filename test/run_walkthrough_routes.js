@@ -1488,8 +1488,8 @@ var MUTATIONS = [
    * other 14: 137 to 149). Capped, the same four take 151 to 152 s. */
   /* seed 14 -> 42, 2026-12-23-develop-t, on the split: uncapped, step 5 takes 146 s on seed 42 (76 capped); the other 7 of 8 seeds stay under. The bound for every step
    * but 9 is 140 s now (see `real_s`). */
-  { id: 'raise_set_uncapped', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'real_s',
-    why: 'raise-power 4-9 with "up to 8" cut from the set rule: one big set overshoots, and step 5 runs past 140 s',
+  { id: 'raise_set_uncapped', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'set_cap',   /* real_s -> set_cap, 2026-12-23: see set_cap */
+    why: 'raise-power 4-9 with "up to 8" cut from the set rule: the player taps more than 8 times in one go',
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (/, up to 8 in one go/.test(e.ask || '')) { e.ask = e.ask.replace(', up to 8 in one go', ' in one go'); n++; } }); });
       if (n < 10) throw new Error('raise_set_uncapped: the set rule moved (' + n + ' rows)'); } },
   { id: 'raise_insert_slow_10', leg: 'pwr_raise_power', route: 'double_dose', expect: 'must_complete',
@@ -1982,6 +1982,7 @@ function runJob(legId, routeId, mutId, ctx) {
    * of a pull (#907), and a refused one moves nothing; either way the bank comes to rest short. */
   var pullW = null;
   function nudge(n, sp) { if (!n) return;
+    if (out[cur]) out[cur].set_max = Math.max(out[cur].set_max || 0, Math.abs(n));   /* the biggest set of taps in one go (`set_cap`) */
     if (n > 0 && !moving()) pullW = { from: bank(), n: n, at: t(), p: pv('power_pct'), step: cur }; else pullW = null;
     send({ action: 'rod_nudge', group_id: 'control', steps: n, speed: sp || 'normal' }); }
   function watchPull() {
@@ -3993,6 +3994,11 @@ function verdicts(r) {
     rsB = (r.steps || []).filter(function (st) { return !(st.wall_s <= (st.n === 9 ? RS9 : RSM)); });
     v.real_s = { ok: (r.steps || []).length > 0 && rsB.length === 0, name: 'no step takes more than ' + RSM + ' s of real time at the speeds the card gives' + (RS9 !== RSM ? ' (step 9: ' + RS9 + ')' : ''),
       note: (r.steps || []).map(function (st) { return st.n + ':' + f(st.wall_s, 0); }).join(' ') }; }
+  /* THE CAP ITSELF (2026-12-23, CI run on fafa37fb: `raise_set_uncapped` never ran a step past its time on GitHub's processor, 8 seeds). What a big set costs in time
+   * depends on the ride; that the card never asks for more than 8 does not. */
+  if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var SC = (r.steps || []).filter(function (st) { return st.n >= 4 && st.n <= 9 && st.set_max; });
+    v.set_cap = { ok: SC.length > 0 && SC.every(function (st) { return st.set_max <= 8; }), name: 'steps 4 to 9 never have the reading player tap more than 8 times in one go',
+      note: SC.map(function (st) { return st.n + ':' + st.set_max; }).join(' ') || 'no set was tapped' }; }
   /* #931 (owner, 2026-12-10): no pull on the player's route is cut by the rod stop, and the climb ends in the AVG COOLANT TEMPERATURE
    * tile's green band (program +/- 5.04 degF, pwr_board_wiring tavgBand); the typical route within 4 of the program. */
   if (r.leg === 'pwr_raise_power' && res.kind === 'complete') {
