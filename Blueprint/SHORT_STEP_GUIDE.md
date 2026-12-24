@@ -59,8 +59,9 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
      off, up to 8 in one go, then wait a plant-minute.', rows: [1, 5] }`. The route joins the actions of a row, so it still reads the pace.
      Written twice, Raise Power 4 has 104 words.
    - A substep letter ("If 10a is already ticked ...") means nothing in this form: ticks have no letters. The mark already moves on by itself.
-   - An order in a note that has nothing to do with the goal ("If LETDOWN reads ISOLATED, press OPEN ...") is a `more_if` line, or an action with
-     `fix` when the player sets that thing. It is not a `known` sentence: the player would miss it.
+   - An order in a note that has nothing to do with the goal ("If LETDOWN reads ISOLATED, press OPEN ...") is an action with `fix`
+     (it shows only while the board needs it), or a `more_if` line. A `more_if` line is not drawn while the Instructor's rules are on, so use it
+     only for what the Instructor also says. It is not a `known` sentence: the player would miss it.
 3. **Alarm line.** Name kinds: "low pressurizer pressure" (low or high, then the board label's own words); a label with no direction is
    named whole ("letdown isolated"). Two forms, no others:
    - "Expect an alarm for ...": the step always raises it. The typical route fails if no alarm of that kind lights.
@@ -75,7 +76,8 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
 5. Do not touch `p`, `op`, `v`, `tol`, `hold`, `cmd`, `label`, or the order of the rows.
 6. `node tools/ckl_short_cmp.js <base commit> <procedure id>`: grading must read "the same". Then read every "lost?" sentence: put it on the
    face, leave it behind More, or decide the player does not need it and list it in your report.
-7. `node test/run_ckl_short.js`. It reports each sentence behind More that has an order or a limit. Put it on the face, or list it in `known`.
+7. `node test/run_ckl_short.js`. It reports each sentence behind More that has an order or a limit. Put it on the face and delete it
+   from the note, or list it in `known`. Expect three or four `known` sentences a step (`why` is full of limit words).
 8. If an injection of your walkthrough changes `ask`, change it to change `do`: find the action by its words, never by its place. The run
    stops with "must change `do`, not `ask`" until you do. An injection that stops is not a red check: read its output once.
 
@@ -95,9 +97,16 @@ The route runner reads a short step's actions as the rows' `ask`, and nothing be
 a card without it stops the run and names the policy.
 - Read off the face: `load_stair`, `to_band`, `hold`, `hold_count`, `approach`, `level`, `tap_until`, `pulses`, `pull_plot`, `pull_count`,
   `hold_until`, and the `from_text` of a `when`.
+- A rule a policy used to read out of a `note` (Raise Power's LETDOWN line, its "type 100" and "set LOAD to ..." recoveries) must be an action or a
+  `more_if` line. Left behind More it stops the run.
+- What the background text claims ("under about 593 °F", "Stop at ...") is still measured. If you delete such a sentence, its check goes too,
+  and the part's count in `run_all.js` drops: say which one in your report.
 - Play their own numbers: `default`, `observe`, `seq`, `when`, `final`, `block_when`, `feed_fill`. If such a step says "tap INSERT 8 times",
   put `taps: 8` in its route entry, after checking that the route plays 8.
 - A new policy: an entry in `FACE` and a fixture in `run_ckl_short.js`.
+
+Example, for Raise Power's LETDOWN rule (the layer's name for the reading is `letdown_open_lit`, not `letdown_isolated`):
+`{ t: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.', rows: [5], fix: true, until: { p: 'letdown_open_lit', op: '>', v: 0.5 } }`
 
 ## What to run
 
@@ -126,3 +135,4 @@ the person who merges runs them all once.
 - The stored text says "press Enter". On a phone the card draws "press Enter or Set". Do not write "or Set".
 - Any browser you start needs `--mute-audio` and must be headless.
 - On the phone, the closed line shows the marked action, the `fix` action of a broken limit, or "Still needed: ..." when the limit has none.
+- Look for `FAIL` lines, not only for the last line, and compare each part's count with `run_all.js`: a count that drops is a check that stopped running.
