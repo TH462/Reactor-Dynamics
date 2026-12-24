@@ -1150,7 +1150,7 @@
       /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
       if (this.timeAcceleration > 1) {
         this.timeAcceleration = 1.0; this._authoredSpeed = false; this._applyTier();
-        if (!stop) snap.metadata.speed_snap = { reason: 'watchdog', detail: wd.detail, watch: wd.id };
+        if (!stop) snap.metadata.speed_snap = { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
       }
     }
     this._warpDrop = null;
@@ -1702,6 +1702,9 @@
         }
         return this._setSpeed(command.value, false);   // #625: tiers + refusal
       case 'set_attention_stops': this.attentionStops = !!command.value; return null;
+      case 'set_instructor_rules':   // the preview flag `instructor_rules`, sent by the page
+        if (this.instructor.setRules) this.instructor.setRules(command.on);
+        return null;
       case 'save_state': return this.saveState();
       /* TRY AGAIN (#950 arcade — coordinator proposal 2026-12-16 on the owner's "make it easier for
        * player to operate and see effects"). The board's ZERO lays the mark; Try again restores it, or
@@ -1893,7 +1896,11 @@
             this.layer.getActiveFailures().some(function (f) { return f.id === command.failure_id; });
           if (!already) this._pushCheckpoint();
         }
-        return this.instructor.handleCommand(command);
+        /* the Instructor's rules may ask whether a press was refused (`refused`): the answer is this very reply, or the engine's throw */
+        var ret = null, no = true;
+        try { ret = this.instructor.handleCommand(command); no = !!ret && /^(refused|blocked|error)$/.test(ret.type); }
+        finally { if (no && this.instructor.noteRefusal) this.instructor.noteRefusal(command.action, this.simTime); }
+        return ret;
     }
   };
 
