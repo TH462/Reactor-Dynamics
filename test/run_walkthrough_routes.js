@@ -94,6 +94,16 @@ var ENTRY_S = 5;        // hollow window: plant-seconds after step entry with no
 var PASS_S = 10;
 /* the operating legs whose newly-lit cautions `named_alarms` grades (2026-12-21);
  * see the grading block in verdicts() */
+/* What each policy needs the player to read (null: it reads nothing off the card, its numbers are checked by run_ckl_short's `numbers`).
+ * A new policy needs its entry here and a fixture in run_ckl_short.js. */
+var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /FEED|AFW/, hold: /ΔREF|tap (?:INSERT|WITHDRAW)|[Ll]eave/,
+  hold_count: /Press (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW until (?:SOURCE RANGE|CONTROL ROD POSITION) reads/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
+  to_band: /tap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
+/* every sentence a policy or a watcher reads out of a row */
+var READS = [/\bPress (SLOW|MED|FAST)\b/, /until CONTROL ROD POSITION reads (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
+  /At CONTROL ROD POSITION (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+, tap INSERT until it does/, /withdraw at MED in (\d+)-step pulls/, /up to (\d+) in one go/, /boron target by (\d+) ppm/,
+  /% REACTOR POWER, limit WITHDRAW to one tap/, /one tap per degree/];
+/* (above the child's entry: it rides before the lower half of this file is run) */
 var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)   WR_PAUSE_S: the same knob for a pausing mistake's `ack_s`.
 var BOUND_FLOOR_S = +(process.env.WR_BOUND_S || 1800);   // WR_BOUND_S: a measurement knob (run_instructor_rules' waiting player), never the gate
@@ -3473,15 +3483,6 @@ function faceSpec(st, spec) {
   if (spec.last) { var wd = need(/tap WITHDRAW (\d+) times/); o.last = Object.assign({}, spec.last, { pull: +ins[2], wd_rate: +wd[1] }); }
   return o;
 }
-/* What each policy needs the player to read (null: it reads nothing off the card, its numbers are checked by run_ckl_short's `numbers`).
- * A new policy needs its entry here and a fixture in run_ckl_short.js. */
-var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /FEED|AFW/, hold: /ΔREF|tap (?:INSERT|WITHDRAW)|[Ll]eave/,
-  hold_count: /Press (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW until (?:SOURCE RANGE|CONTROL ROD POSITION) reads/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
-  to_band: /tap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
-/* every sentence a policy or a watcher reads out of a row */
-var READS = [/\bPress (SLOW|MED|FAST)\b/, /until CONTROL ROD POSITION reads (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
-  /At CONTROL ROD POSITION (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+, tap INSERT until it does/, /withdraw at MED in (\d+)-step pulls/, /up to (\d+) in one go/, /boron target by (\d+) ppm/,
-  /% REACTOR POWER, limit WITHDRAW to one tap/, /one tap per degree/];
 /* the regexes a route step carries itself (`from_text`, `if_text`, `re`), at any depth */
 function specTexts(o, d) { if (!o || typeof o !== 'object' || o instanceof RegExp || d > 4) return []; return (o.from_text ? [o] : []).concat([].concat.apply([], Object.keys(o).map(function (k) { return specTexts(o[k], (d || 0) + 1); }))); }
 function specRes(o, d) { if (o instanceof RegExp) return [o]; if (!o || typeof o !== 'object' || d > 4) return []; return [].concat.apply([], Object.keys(o).map(function (k) { return specRes(o[k], (d || 0) + 1); })); }

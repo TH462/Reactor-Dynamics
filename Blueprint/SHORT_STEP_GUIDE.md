@@ -54,6 +54,13 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
      Use it on what the player sets: RATE, LOAD, a mode, a valve position.
    - Keep an order in the words the route reads: "Press SLOW, then hold WITHDRAW until ...", "above +5.0 °F, tap INSERT: one tap per
      degree off, up to 8 in one go". `READS` and `FACE` in the route runner list them.
+   - "Type 15 in LOAD" needs an `until` at 15 (`load_cmd_mwe` for LOAD, `load_rate_mwe_min` for RATE): the check compares the two.
+   - A pace used by two rows is its own action, listed for both, instead of being written twice: `{ t: 'Tap INSERT or WITHDRAW one tap per degree
+     off, up to 8 in one go, then wait a plant-minute.', rows: [1, 5] }`. The route joins the actions of a row, so it still reads the pace.
+     Written twice, Raise Power 4 has 104 words.
+   - A substep letter ("If 10a is already ticked ...") means nothing in this form: ticks have no letters. The mark already moves on by itself.
+   - An order in a note that has nothing to do with the goal ("If LETDOWN reads ISOLATED, press OPEN ...") is a `more_if` line, or an action with
+     `fix` when the player sets that thing. It is not a `known` sentence: the player would miss it.
 3. **Alarm line.** Name kinds: "low pressurizer pressure" (low or high, then the board label's own words); a label with no direction is
    named whole ("letdown isolated"). Two forms, no others:
    - "Expect an alarm for ...": the step always raises it. The typical route fails if no alarm of that kind lights.
