@@ -31,8 +31,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [Unreleased]
 
 - **The PWR on a phone held upright** (free play): the plant diagram is rearranged for the screen, with six gauges on top, status cards
-  and readings beside the machines, and every desktop control in a sheet that opens when you tap its machine. Alarms, Chart, Instructor,
-  Speed and Menu open as panels. Walkthroughs, scenarios and lessons keep the older phone layout. (`ui/phone_view.js`, `verify_phone_ui.js`)
+  and readings beside the machines, and every desktop control in a sheet that opens when you tap its machine, with the machine still in
+  view. A tap on a number box selects the old number, and a Set key beside it sends the new one. The line under the clock says PAUSED, how
+  much plant time a fast clock has passed, and why the clock slowed. Two labels show only while the accumulators inject or the atmospheric
+  dump is open. Alarms, Chart, Instructor, Speed and Menu open as panels. Walkthroughs, scenarios, scripted starts and lessons keep the
+  older phone layout, opened at the Instructor's text. (`ui/phone_view.js`, `verify_phone_ui.js`)
 
 ## [Alpha 1.11.3-rc34] — 2026-12-23
 
