@@ -30,7 +30,7 @@ module.exports = function (h) {
   8: [
     ['Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel.', 'why the heaters wait', 'Leave HEATER off until AVG COOLANT TEMPERATURE reads 330 °F'],
     ['SET PZR PRESSURE reads 1700 psi, its lowest setting, so they run at full power until pressure is near it.', 'what the heaters do by themselves', 'Press AUTO under HEATER'],
-    ['It holds there because emergency injection turns back on by itself above 1972 psi.', 'a later step', 'PRIMARY PRESSURE to 665 psi'],
+    ['It holds there because emergency injection turns back on by itself above 1972 psi.', 'a later step', 'PRIMARY PRESSURE to read 665 psi'],
     ['Expect four alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['low coolant temperature', 'very low pressurizer pressure', 'turbine trip / low steam demand']]],
   9: [
     ['Above 1615 psi you can still open it, but you cannot close it again.', 'the goal gives the range', 'between 665 and 1615 psi'],

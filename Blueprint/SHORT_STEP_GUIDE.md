@@ -28,7 +28,7 @@ If a check or the form itself must change, say so in your report. Do not change 
 - **"Press Continue" is said once**, beside the button. Do not write it in an action.
 - **The same press, the same words:** "Type N in BOX and press Enter." (never "into"); "Wait for READING to read N."; "Check READING reads N.". A place
   goes in brackets. A recovery is an action of its own, or a `fix` when the layer can read that it is needed (`spray_auto`, `heater_auto`). The phone's closed
-  line shows only the first of the marked actions, so put the one the player starts with first.
+  line shows only the first of the marked actions, so put the one that does the job first, not "Check ...", "Close ..." or "Press SLOW" alone (`run_ckl_short` fails on it).
 - A number and its unit stay on one line, and "plant-minute" and "1.0e-8" keep whole. The card does that; write a plain space.
 - More's text scrolls into view when it opens. "scroll for more" shows whenever the button row covers something.
 
@@ -41,12 +41,12 @@ A step is short when it has `do`.
 | `text` | the goal, one line | top line |
 | `do: [{ t, rows }]` | one action per entry. `rows`: every check-off row the action is for, counted from 0 | numbered list; the one for now is marked |
 | `do[].until: { p, op, v }` | the reading that shows a one-time action is done | the mark moves on |
-| `do[].fix: true` | with `until`: puts a broken limit right (RATE too high) | only while needed, never once Continue is lit |
+| `do[].fix: true` | with `until`: puts a broken limit right. Say what is wrong, then the press: "RATE reads above 5. Type 5 in RATE and press Enter." | only while needed, never once Continue is lit |
 | `do[].t_1m` | said instead of `t` while the 1/M plot has a prediction. `{pred}` is the prediction, `{stop}` is `reach_1m` steps short of it | in place of `t` |
 | `alarm` | the alarm line (below) | under the actions |
 | `accs[].tick` | the row as a reading, at most 9 words, never an order | the tick list, at most four |
 | `accs[].keep: true` | a limit that only has to stay true | only while it is broken |
-| `more_if: [{ p, op, v, say }]` | a line by More while the board reads that | only while the Instructor's rules are off |
+| `more_if: [{ p, op, v, say }]` | a line by More, from the first time the board reads that to the end of the step; begin it with "If" | only while the Instructor's rules are off |
 | `aim`, `note`, `why`, rows' `note` | background | behind More, unchanged |
 | `wait_speed`, `speed_text`, rows' own | the suggested time warp (below) | beside "Checks" |
 
@@ -108,7 +108,7 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
 - `name: { p: ['NAME ON THE BOARD', function (v) { return shown; }] }`: a reading `NAME` in `run_ckl_short.js` lacks. `h.F` is °C to °F.
 - `exempt: [goal lines that print "MW" as the turbine card does]`, for `run_style`.
 - `breaks: [{ name, check, step, run: function (x) { change x.s } }]`: your own injections. `check` is one of words, rows, numbers,
-  hidden, readable, kept, taps, lost, alarmLine, twoLines. They share one line of output, so the count in `run_all.js` does not move.
+  hidden, readable, kept, taps, lost, alarmLine, twoLines, first. They share one line of output, so the count in `run_all.js` does not move.
 
 ## Route policies
 

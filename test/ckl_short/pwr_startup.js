@@ -2,7 +2,8 @@
 var DO = function (x, words) { var d = x.s.do.filter(function (q) { return q.t.indexOf(words) >= 0; })[0]; if (!d) throw new Error('no action "' + words + '"'); return d; };
 module.exports = function () { return {
   /* seven separate actions: four presses on two cards, two numbers for the feed and the recovery when the level stops */
-  over: { 13: 75 },
+  /* 16: the goal says why the two trips are blocked */
+  over: { 13: 75, 16: 80 },
   name: { feed_asked_pct: ['SG FEED box', function (v) { return Math.round(v * 10); }] },
   known: {
   1: [
@@ -15,7 +16,7 @@ module.exports = function () { return {
   7: [
     ['At MED the rods move faster than the count can follow, so stop on the rod position.', 'why the face stops on the position', 'until CONTROL ROD POSITION reads 465']],
   8: [
-    ['Check that SLOW is lit first: at MED the reactor trips here.', 'the face says it', 'Press SLOW and check it is lit. At MED the reactor trips here.'],
+    ['Check that SLOW is lit first: at MED the reactor trips here.', 'the face says it', ['Press SLOW, then hold', 'Check SLOW is lit. At MED the reactor trips here.']],
     ['Keep the clock at 5× while you hold the button.', 'the clock does it by itself; the time warp line says it', '5× while the rods move'],
     ['If SOURCE RANGE passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once STARTUP RATE rises back to 0.00 or more.', 'the line drawn beside More above 2.0e4 says it; the face plots at 0.00 to +0.03 only', 'STARTUP RATE to read 0.00 to +0.03']],
   9: [
@@ -30,12 +31,12 @@ module.exports = function () { return {
   11: [
     ['Insert the rods back to the critical position, and power stays level.', 'the aim', 'hold INSERT'],
     ['If INTER RANGE settles lower, tap WITHDRAW until it rises past 1.0e-8 A.', 'the face says it', 'If it settles lower, tap WITHDRAW.'],
-    ['Read STARTUP RATE two plant-minutes after the rods stop.', 'the face says it', 'Two plant-minutes later'],
+    ['Read STARTUP RATE two plant-minutes after the rods stop.', 'the face says it', 'Every two plant-minutes'],
     ['Expect INTER RANGE to settle near 1.0e-8 to 2.0e-8 A, or higher if you start inserting late or stop early.', 'what the player sees', '']],
   12: [
     ['Expect about 7 taps, over 8 to 10 plant-minutes.', 'how long it takes', ''],
-    ['Do not tap while you wait.', 'the face reads the rate a plant-minute after each tap', 'a plant-minute after each tap'],
-    ['Press Continue within 5 plant-minutes.', 'the face says it', 'press Continue within 5 plant-minutes'],
+    ['Do not tap while you wait.', 'the face sets the pace', 'once a plant-minute'],
+    ['Press Continue within 5 plant-minutes.', 'the face says it', 'Go on within 5 plant-minutes'],
     ['Power is still rising, and auxiliary feed cannot hold STEAM GENERATOR LEVEL for long.', 'the reason for the 5 plant-minutes', 'within 5 plant-minutes']],
   13: [
     ['If REACTOR POWER reads above 5 %, type 100.', 'the line drawn beside More above 5 % says it', ''],

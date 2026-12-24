@@ -29,8 +29,8 @@ module.exports = function (h) {
     ['The clock drops to 1× just below 1615 psi and stays there until step 7.', 'the clock does this by itself', '']],
   7: [
     ['The valve symbol is just above the ACCUMULATORS tile, left of ECCS INJ FLOW.', 'where the valve is; the face says it too', 'just above the ACCUMULATORS tile'],
-    ['Above 1615 psi their valve has no power.', 'why the range starts there', 'between 1615 and 665 psi'],
-    ['Below 665 psi the nitrogen pushes the water into the plant.', 'why the range ends there', 'before PRIMARY PRESSURE reads 665 psi']],
+    ['Above 1615 psi their valve has no power.', 'step 6 ended below 1615 psi, so the valve has power', ''],
+    ['Below 665 psi the nitrogen pushes the water into the plant.', 'why the range ends there', ['before 665 psi', 'Below 665 psi']]],
   8: [
     ['You cannot connect RHR above 440 psi.', 'why the wait; the face waits for less', 'below 413 psi'],
     ['ALIGN on the RHR card does not work above 440 psi, so leave the spray running.', 'why the spray stays on; the face says it', 'Leave the spray on'],
@@ -39,9 +39,9 @@ module.exports = function (h) {
     ['ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi.', 'step 8 ended below 413 psi, under this limit', 'Press ALIGN'],
     ['It may read 100 %, so you turn it down before you connect RHR.', 'why 7 comes first', 'Type 7 in HX SPLIT']],
   11: [
-    ['If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.', 'the face asks for it earlier, at −90', 'Faster than −90 °F/hr: lower it by 3'],
+    ['If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.', 'the face asks for it earlier, at −90', 'past −90 °F/hr: set HX SPLIT 3 lower'],
     ['The limit is 100 °F in any one hour.', 'the goal line has the limit', 'under 100 °F/hr'],
-    ['That is normal, and it stays under the 440 psi RHR limit.', 'what the player sees after OFF', 'Press OFF under SPRAY']],
+    ['That is normal, and it stays under the 440 psi RHR limit.', 'what the player sees after OFF', 'press OFF under SPRAY']],
   12: [
     ['The heaters are off and the spray is shut, so PRIMARY PRESSURE changes slowly, by less than 1 psi a plant-minute.', 'what the player sees', '']],
   13: [
@@ -56,6 +56,6 @@ module.exports = function (h) {
     { name: 'the wrong HX SPLIT in step 9', check: 'numbers', step: 9, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('Type 7 ', 'Type 9 '); } },
     { name: 'the 330 psi row moved', check: 'numbers', step: 11, run: function (x) { x.s.accs[1].v = 2.96; } },
     { name: 'the 199 °F row moved by a degree', check: 'numbers', step: 11, run: function (x) { x.s.accs[3].v += 0.6; } },
-    { name: 'the steering without its lower-it half', check: 'hidden', step: 11, run: function (x) { x.s.do[4].t = x.s.do[4].t.replace(/ Faster.*$/, ''); } }]
+    { name: 'the steering without its lower-it half', check: 'hidden', step: 11, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/past −90/.test(d.t); }); } }]
   };
 };

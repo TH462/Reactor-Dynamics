@@ -6,7 +6,8 @@
  * player does not need are listed whole in `known`, by step, in test/ckl_short/<procedure id>.js, each with the reason and the words the face must hold for the reason to be true.
  *   5 every reading a step names is one the layer can read (a live plant);  6 an action that covers a kept limit names its control, and the one line says the limit;
  *   7 the taps on the face are the taps the walkthrough route was measured with;  8 no field the form does not draw;  9 the alarm line's two forms;
- *   10 every action fits the closed line of a phone.   Each check is run again on a broken copy and must red. */
+ *   10 every action fits the closed line of a phone;  11 of the actions a row marks together, the first is the one that does the job;
+ *   12 a `more_if` line stays once shown, until a new step or a Rewind.   Each check is run again on a broken copy and must red. */
 var path = require('path'), ROOT = path.join(__dirname, '..');
 require('../engines/load_mode.js'); require('./load_pwr2.js');
 ['layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
@@ -82,6 +83,7 @@ function lost(L) { var b = []; L.forEach(function (x) {
   if (x.s.moving_speed && typeof x.s.speed_text !== 'string') b.push(x.k + ' changes speed while the rods move and has no `speed_text` that says so');
   x.s.accs.forEach(function (e, j) { Object.keys(e).forEach(function (k) { if (ROW_OK.indexOf(k) < 0) b.push(x.k + ' row ' + j + ' carries `' + k + '`, which a short step does not draw' + (k === 'ask_1m' ? ': put it on the action as `t_1m`' : '')); });
     if ((e.reach_1m != null || e.show_1m) && !x.s.do.some(function (d) { return d.t_1m && d.rows.indexOf(j) >= 0; })) b.push(x.k + ' row ' + j + ' has a 1/M prediction and no action says it (`t_1m`)'); });
+  (x.s.more_if || []).forEach(function (m) { if (!/^If /.test(m.say)) b.push(x.k + ' a `more_if` line stays to the end of the step, so it must begin with "If": ' + m.say); });
   x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
     if (d.t_1m && !d.rows.some(function (r) { var e = x.s.accs[r] || {}; return e.show_1m || e.reach_1m != null; })) b.push(x.k + ' `t_1m` on an action with no 1/M row');
     if (d.t_1m && /\{stop\}/.test(d.t_1m) && !d.rows.some(function (r) { return (x.s.accs[r] || {}).reach_1m != null; })) b.push(x.k + ' {stop} needs a row with `reach_1m`'); }); }); return b; }
@@ -94,6 +96,13 @@ function twoLines(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(funct
   [d.t].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 2) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
   if (/^(Then )?press Enter\.?$/i.test(d.t)) b.push(x.k + ' "Press Enter." is an action of its own: put it in the one that types'); });
   x.s.accs.forEach(function (e) { if (e.keep && V.phoneLines('Still needed: ' + e.tick + '.') > 2) b.push(x.k + ' "Still needed: ' + e.tick + '." takes more than two lines'); }); }); return b; }
+/* 11: the closed line of a phone shows the first of the actions marked together, for as long as the row is open. It must not be only "check", "read", "close" or "press SLOW" while
+ * the press the row waits for stands second. "Check AUTO is lit. If not, press it." does the job: it has the press. A `fix` is not in the group. */
+var IDLE = /^(?:(?:Every|Once|Each) [^,:]*[,:] )?(?:check|close|read|watch|look|compare|leave)\b/i, SPEED = /^Press (?:SLOW|MED|FAST)(?:\.|$| and check)/, DOES = /\b(?:type|tap|press|hold|insert|withdraw|raise|lower|set)\b/i;
+function first(L) { var b = [], said = {}; L.forEach(function (x) { x.s.accs.forEach(function (e, k) {
+  var g = S.live(x.s, k).map(function (i) { return x.s.do[i]; }).filter(function (d) { return !d.fix; }); if (g.length < 2 || g.some(function (d) { return d.until; })) return;
+  var t = g[0].t, idle = SPEED.test(t) || (IDLE.test(t) && !/If not, press|\bpress (?:it|OPEN|CLOSE|AUTO)\b/.test(t)), other = g.slice(1).filter(function (d) { return !IDLE.test(d.t) && DOES.test(d.t.replace(/do not \w+/ig, '')); })[0];
+  if (idle && other && !said[x.k + t]) { said[x.k + t] = 1; b.push(x.k + ' the closed line stays on "' + t + '" while the player has to: ' + other.t); } }); }); return b; }
 var L = pool();
 function at(l, id, n) { var x = l.filter(function (q) { return q.p.id === id && q.i === n - 1; })[0]; if (!x) throw new Error('no short step ' + id + ' ' + n); return x; }
 function LP(l, n) { return at(l, 'pwr_lower_power', n); }
@@ -123,6 +132,9 @@ var SEEN = [];
  ['...the kind behind More loses its reason when the face drops it', hidden, function (x) { LP(x, 2).s.alarm = LP(x, 2).s.alarm.replace(' or high coolant temperature', ''); }],
  ['every action fits the two lines of a phone 360 px wide, and no action is only "Press Enter."', twoLines, function (x) { LP(x, 2).s.do[2].t = 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.'; }],
  ['..."Press Enter." on its own is noticed', twoLines, function (x) { LP(x, 1).s.do.push({ t: 'Press Enter.', rows: [0] }); }],
+ ['the first of the actions marked together does the job of the row', first, function (x) { var d = at(x, 'pwr_startup', 8).s.do; d.unshift(d.splice(1, 1)[0]); }],
+ ['..."close the window" ahead of the rods is noticed', first, function (x) { var d = at(x, 'pwr_startup', 12).s.do; d.unshift(d.filter(function (q) { return /^Close/.test(q.t); })[0]); }],
+ ['...a More line that says what was true only when it appeared', lost, function (x) { LP(x, 4).s.more_if[1].say = 'SG PRESS is high. More says why.'; }],
  ['...the WITHDRAW taps too', taps, function (x) { LP(x, 5).s.do[3].t = LP(x, 5).s.do[3].t.replace('5 times', '15 times'); }]].forEach(function (c) {
   var bad = c[1](L), first = SEEN.indexOf(c[1]) < 0; SEEN.push(c[1]); if (first) ck(c[0], !bad.length, bad.join('\n        '));
   /* red means a complaint the clean pool does not have: a step still being written must not make every injection look noticed */
@@ -130,6 +142,21 @@ var SEEN = [];
 var missed = SHOULD.filter(function (t) { var m = pool(); LP(m, 2).s.accs[0].note += ' ' + t; return !hidden(m).some(function (q) { return q.indexOf(t) >= 0; }); }); ck('eight limits written behind More are each reported', !missed.length, missed.join(' | '));
 /* the SG PRESS line shows when the board reads high and not when it reads normal */
 (function () { var st = LP(L, 4).s, il = plant(LP(L, 4).p), sn = JSON.parse(JSON.stringify(il._lastSnapshot)), q = st.more_if.filter(function (m) { return /SG PRESS/.test(m.say); })[0], a = il._grade(sn, q).met; sn.instruments.steam_pressure = 7.3; ck('"SG PRESS is high" shows at 1059 psi (7.30 MPa) and not at the start', !a && il._grade(sn, q).met === true); })();
+/* 12: on a live plant at startup 8, SOURCE RANGE put at 2.1e4 for a moment and back at 1.0e4 */
+(function () {
+  var run = function (br) {
+    var v = new RD.SimulationService({ seed: 42 }), o = {}; v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_zero_power' }); v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_startup' }); v.running = true;
+    var il = v.instructor, go = function (n) { for (var k = 0; k < n; k++) v.tick(); }, on = function () { return !!(il.getSnapshotBlock().checklist.more_on || [])[0]; }, sr = function (x) { v.handleCommand({ action: 'set_instrument_failure', instrument_id: 'source_range', mode: x ? 'stuck' : 'none', value: x }); go(3); };
+    if (br) br(il); go(5); il.checklist.idx = 7; il.checklist.accsState = null; go(3); v._pushCheckpoint(); o.before = on(); sr(21000); o.shown = on(); sr(10000); o.kept = on();
+    var sv = JSON.parse(JSON.stringify(il.saveState())); il.loadState(sv); o.loaded = on(); delete sv.checklist.more_on; il.loadState(sv); o.old = on(); sr(21000); sr(10000);
+    v._rewind(1, 'full', true); go(2); o.rewound = on(); sr(21000); sr(10000); il._checklistCheckOff ? il._checklistCheckOff('manual') : (o.no = 1); go(2); o.next = on(); return o; };
+  var good = function (o) { return !o.before && o.shown && o.kept && o.loaded && !o.old && !o.rewound && !o.next && !o.no; }, a = run();
+  ck('a `more_if` line, once shown, stays when the gauge falls back and through a save; an old save, a Rewind and a new step start without it', good(a), JSON.stringify(a));
+  [['the line follows the gauge', function (il) { il._moreShown = function () { return this._shortReads('more_if', null); }; }], ['nothing takes it down', function (il) { var up = false, f = il._moreShown; il._moreShown = function () { var r = f.call(this); up = up || !!(r && r[0]); return [up]; }; }]].forEach(function (q) {
+    var o = run(q[1]); ck('   red when broken: ' + q[0], !good(o), JSON.stringify(o)); }); })();
+/* ...and a route's player reads the line only while it is drawn */
+(function () { var p = JSON.parse(JSON.stringify(LP(L, 4).p)), up = false; V.apply(p, function (i, j) { return up && i === 3 && j === 1; }); var r = p.steps[3].accs[0], a = r.note; up = true; var b = r.note, says = function (t) { return /If SG PRESS/.test(t); };
+  ck('a route reads a More line only while it is drawn', !says(a) && says(b) && !/STEAM DUMP card/.test(b), a + ' | ' + b); })();
 /* CONTINUE IS NEVER DARK WITHOUT A ROW THAT SAYS WHY: every combination of rows met and rows the board reads right now (4 to the power of the rows) */
 function dark(L, ticks) { var b = [], n = 0; L.forEach(function (x) { var N = x.s.accs.length;
   for (var m = 0; m < 1 << N; m++) for (var w = 0; w < 1 << N; w++) { n++;
@@ -177,7 +204,7 @@ ck('the one line says whether it is open', /aria-expanded="false"/.test(S.line(l
   ck('...an unknown policy, a number only behind More and a missing `from_text` too', /"glide" has no branch/.test(f1('Wait.', { policy: 'glide' })) && /only the text behind More/.test(f1('If ΔREF is above +5.0 °F, tap INSERT.', { policy: 'to_band' }, 'One go: up to 8 in one go.')) && /where the route takes its number/.test(f1('Wait.', { policy: 'when', when: [{ from_text: /below (\d+) °F/ }] })));
 })();
 /* each walkthrough's own injections: { name, check, step, run(step) } in its file; one line here, so the count does not move */
-(function () { var C = { words: words, rows: rows, numbers: numbers, hidden: hidden, readable: readable, kept: kept, taps: taps, lost: lost, alarmLine: alarmLine, twoLines: twoLines }, bad = [], n = 0;
+(function () { var C = { words: words, rows: rows, numbers: numbers, hidden: hidden, readable: readable, kept: kept, taps: taps, lost: lost, alarmLine: alarmLine, twoLines: twoLines, first: first }, bad = [], n = 0;
   V.files().forEach(function (id) { if (!RD.MANUAL_PROCEDURES.pwr2.some(function (p) { return p.id === id; })) bad.push('test/ckl_short/' + id + '.js names no walkthrough'); ex(id).breaks.forEach(function (q) { n++; var m = pool(), was = C[q.check](L); try { q.run(at(m, id, q.step)); if (!C[q.check](m).some(function (y) { return was.indexOf(y) < 0; })) bad.push(id + ' ' + q.name + ' is not noticed'); } catch (e) { bad.push(id + ' ' + q.name + ': ' + e.message); } }); });
   ck('each walkthrough\'s own injections go red', !bad.length, bad.join(' | ') || n + ' of them'); })();
 console.log('\n  run_ckl_short: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

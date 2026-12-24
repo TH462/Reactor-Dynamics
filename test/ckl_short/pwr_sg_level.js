@@ -5,7 +5,7 @@ module.exports = function (h) { return {
   2: [['A low level trips the reactor (an automatic shutdown) at 17 %, because the steam generator is what carries the core heat away.', 'the step ends at 60 %, far above it', 'read 60 % or lower']],
   3: [['Match the flows first, then check whether the level is where you want it.', 'the lesson; the action matches the flows', 'Type 500 in the SG FEED box'],
     ['Type 450 until the level is back near 65 %, then 500.', 'the leg finishes without it: 500 typed at the alarm, then straight on (route feed_high_75)', 'Type 500 in the SG FEED box']],
-  4: [['Left alone, the reactor trips about 6 plant-minutes after the load change.', 'the reason to go straight on', 'go straight on']],
+  4: [['Left alone, the reactor trips about 6 plant-minutes after the load change.', 'the reason to go on at once', 'go on at once']],
   5: [['FEED FLOW jumps above 600 gpm at first, then falls back as the level recovers.', 'what the player sees', 'Press AUTO on the SG FEED card']]
   },
   breaks: [

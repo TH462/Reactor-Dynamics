@@ -123,7 +123,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 1, re: /Every (\d+) plant-minutes, read COOLDOWN RATE\. Slower than −(\d+) °F\/hr: raise HX SPLIT by (\d+)\. Faster than −(\d+) °F\/hr: lower it by (\d+)/, order: [1, 2, 3, 4, 0] };
+var COOL11_STEER = { after_row: 3,   /* the card's order since 2026-12-24: the spray off at 330 psi first (row 3), then the steering */ re: /Every (\d+) plant-minutes: COOLDOWN RATE 0 to −(\d+) °F\/hr, set HX SPLIT (\d+) higher\. COOLDOWN RATE past −(\d+) °F\/hr: set HX SPLIT (\d+) lower/, order: [1, 2, 3, 4, 0] };
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -267,9 +267,9 @@ var ROUTES = {
              '#5': { policy: 'seq', cmds: [{ action: 'set_steam_dump', mode: 'closed' }] },
              // 12a then 12b as the card orders them: the box to 1020 psi (a no-op on the preset, 7.03 MPa), then AUTO
              '#12': { policy: 'seq', cmds: [{ action: 'set_steam_dump_setpoint', mpa: 7.03 }, { action: 'set_steam_dump', mode: 'auto' }] },
-             /* 11b's own recovery (#965 round 2): "LETDOWN reads ISOLATED. Press OPEN on the LETDOWN card." Inert on a route whose
+             /* 11b's own recovery (#965 round 2): "OPEN is not lit on the LETDOWN card. Press OPEN." Inert on a route whose
               * letdown never isolated (OPEN lit on arrival); the heater_auto_boil_* routes need it (the 17 % cut fired in step 8) */
-             '#11': { policy: 'when', on: [{ p: 'letdown_open_lit', op: '<', v: 1, after_s: 5, if_text: /LETDOWN reads ISOLATED\. Press OPEN/, cmd: { action: 'set_letdown', open: true } }] } },
+             '#11': { policy: 'when', on: [{ p: 'letdown_open_lit', op: '<', v: 1, after_s: 5, if_text: /OPEN is not lit on the LETDOWN card\. Press OPEN/, cmd: { action: 'set_letdown', open: true } }] } },
     // the heatup AGAIN, from the cooldown's end (layman pass 5): SG FEED is still in AUTO and the
     // orifices still open, as cooldown step 16 leaves them, so 4 and 6 are met (5 and 7 before #823) on arrival
     round_entry_met: ['#4', '#6'],
@@ -607,12 +607,13 @@ var ROUTES = {
       { id: 'heaters_off_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
         { p: 'pressure_mpa', op: '>', v: 15.341, cmd: { action: 'set_heater', power_pct: 0 } },
         { p: 'pressure_mpa', op: '>', v: 0, after_s: 400, if_text: /If pressure is not rising, press MANUAL under HEATER again/, cmd: { action: 'set_heater', power_pct: 50 } }] } },
-      { id: 'spray_off_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
+      /* `must_fire`: how many of the listed presses the player must have made. The drift alone brings pressure down in the end, so completing does not show that the card's line was read */
+      { id: 'spray_off_5', kind: 'wrong key', at: '#5', must_complete: true, must_fire: 2, set: { policy: 'when', on: [
         { p: 'pressure_mpa', op: '>', v: 0, after_s: 1, cmd: { action: 'set_spray', pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 200, if_text: /AUTO is not lit under SPRAY\. Press AUTO under SPRAY/, cmd: { action: 'set_spray', auto: true } }] } },
-      { id: 'heaters_off_6', kind: 'wrong key', at: '#6', must_complete: true, set: { policy: 'when', on: [
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 200, if_text: /AUTO is not lit under SPRAY\. Press it/, cmd: { action: 'set_spray', auto: true } }] } },
+      { id: 'heaters_off_6', kind: 'wrong key', at: '#6', must_complete: true, must_fire: 2, set: { policy: 'when', on: [
         { p: 'pressure_mpa', op: '>', v: 0, after_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
-        { p: 'pressure_mpa', op: '>', v: 0, after_s: 300, if_text: /AUTO is not lit under HEATER\. Press AUTO under HEATER/, cmd: { action: 'set_heater', auto: true } }] } },
+        { p: 'pressure_mpa', op: '>', v: 0, after_s: 300, if_text: /AUTO is not lit under HEATER\. Press it/, cmd: { action: 'set_heater', auto: true } }] } },
       { id: 'rewind_mid_3', kind: 'rewind mid-step', at: '#3', must_complete: true, set: { rewind_after: 120 } },
       { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
       { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} },
@@ -884,7 +885,7 @@ var ROUTES = {
               * trigger is polled at 4 s of wall x the speed the card has set (`poll_wall_s`) */
              /* 2026-12-22 (chained layman S-1): the split is STEERED by COOLDOWN RATE from 11b on (`COOL11_STEER`, the card's own sentence). */
              'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, steer: COOL11_STEER, on: [
-               { ins: true, p: 'primary_pressure', op: '<', from_text: /PRIMARY PRESSURE to read below (\d+) psi, with the spray on/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } }] },
+               { ins: true, p: 'primary_pressure', op: '<', from_text: /Leave the spray on until PRIMARY PRESSURE reads below (\d+) psi/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } }] },
              /* step 6 (2026-09-25 bring-down): the spray is no longer a row `cmd` (a press-latched
               * `~` row flashed off while the flow ramped), so the player's two presses are named:
               * HEATER OFF, then SPRAY MANUAL at 50 %, one per tick. */
@@ -911,8 +912,8 @@ var ROUTES = {
       { id: 'spray_off_at_entry', kind: 'press early', at: 'cmd:set_rhr_hx:2', set: {
         base_spec: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr_hx', pct: 11 }] },
         on: [{ ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
-             { ins: true, p: 'primary_pressure', op: '<', from_text: /PRIMARY PRESSURE to read below (\d+) psi, with the spray on/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } },
-             { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /If OFF is already lit under SPRAY/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
+             { ins: true, p: 'primary_pressure', op: '<', from_text: /Leave the spray on until PRIMARY PRESSURE reads below (\d+) psi/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } },
+             { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /If OFF is lit under SPRAY/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
       /* #965 strand sweep, item 1a: step 7's isolation 8 WALL-seconds late, at 60x, riding the player's speed holds. Before the
        * falling-pressure hold the clock stayed at 60x through the window: 480 plant-s late, tanks 95.96 %, 13c never met.
        * Now the hold drops the clock to 1x as pressure falls below 1615 psi with the valve open, so 8 wall-s is 8 plant-s.
@@ -954,12 +955,12 @@ var ROUTES = {
       { id: 'pause_2min', kind: 'pauses', at: '#10', must_complete: true, no_watch: true, ack_s: 180, ack_all: 120, end_low: true, set: {},
         /* he presses OFF only while the row still asks for it */
         override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, steer: COOL11_STEER, on: [
-          { ins: true, p: 'primary_pressure', op: '<', from_text: /PRIMARY PRESSURE to read below (\d+) psi, with the spray on/, psi: true, if_row_met: 2, if_row_unmet: 3, cmd: { action: 'set_spray', open: false } }] } } },
+          { ins: true, p: 'primary_pressure', op: '<', from_text: /Leave the spray on until PRIMARY PRESSURE reads below (\d+) psi/, psi: true, if_row_met: 2, if_row_unmet: 3, cmd: { action: 'set_spray', open: false } }] } } },
       { id: 'spray_off_at_rhr', kind: 'press early', at: 'cmd:set_rhr', must_complete: true, no_forbid: true,
         set: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr', active: true }, { action: 'set_rhr_hx', pct: 7 }] },
         override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
           { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
-          { ins: true, p: 'primary_pressure', op: '<', from_text: /PRIMARY PRESSURE to read below (\d+) psi, with the spray on/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } },
+          { ins: true, p: 'primary_pressure', op: '<', from_text: /Leave the spray on until PRIMARY PRESSURE reads below (\d+) psi/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } },
           { if_notice: true, p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_spray', open: true, pct: 50 } },
           { after_fired: 2, ins: true, p: 'primary_pressure', op: '<', v: 2.2718, cmd: { action: 'set_spray', open: false } }] } } },
     ],
@@ -1156,8 +1157,8 @@ var MUTATIONS = [
     why: "step 3 without its way back to MANUAL",
     mutate: function (P) { CUT_DO(P.steps[2], 'If pressure is not rising, press MANUAL under HEATER again.'); P.steps.length = 3; } },
   { id: 'press_no_note_6', leg: 'pwr_pressure_control', route: 'heaters_off_6', expect: 'must_complete',
-    why: "step 6 without 'AUTO is not lit under HEATER. Press AUTO under HEATER.'",
-    mutate: function (P) { CUT_DO(P.steps[5], 'AUTO is not lit under HEATER. Press AUTO under HEATER.'); } },
+    why: "step 6 without 'AUTO is not lit under HEATER. Press it.'",
+    mutate: function (P) { CUT_DO(P.steps[5], 'AUTO is not lit under HEATER. Press it.'); } },
   { id: 'press_quick_off_2', leg: 'pwr_pressure_control', route: 'spray_late_120', expect: 'lights',
     why: 'step 2 ended at the spray press, before pressure falls: the low-pressure warning never comes, and the text behind More names an alarm nobody sees',
     mutate: function (P) { P.steps[1].accs.length = 1; P.steps.length = 2; } },
@@ -1187,6 +1188,12 @@ var MUTATIONS = [
   { id: 'heatup_8_no_alarm_line', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: 'step 8 without its alarm line: the four alarms of 350 degF light unnamed',
     mutate: function (P) { if (!P.steps[7].alarm) throw new Error('heatup_8_no_alarm_line: no line to delete'); delete P.steps[7].alarm; } },
+  { id: 'heatup_10_low_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
+    why: 'step 10\'s alarm line with "very low" alone: Pressurizer Pressure Low stands lit too, and "low ..." is not read inside "very low ..."',
+    mutate: function (P) { var a = P.steps[9].alarm; P.steps[9].alarm = a.replace('low and very low', 'very low'); if (P.steps[9].alarm === a) throw new Error('heatup_10_low_unnamed: not on the line'); } },
+  { id: 'press_dead_spray_fix_5', leg: 'pwr_pressure_control', route: 'spray_off_5', expect: 'must_fire',
+    why: 'step 5\'s AUTO recovery with an `until` that is always met: the card never draws it, so the player never reads it',
+    mutate: function (P) { var d = P.steps[4].do.filter(function (q) { return q.fix; }); if (d.length !== 1) throw new Error('press_dead_spray_fix_5: ' + d.length); d[0].until.v = -1; } },
   { id: 'heatup_10_level_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: 'step 10\'s alarm line without high pressurizer level, which lights near 397 degF',
     mutate: function (P) { var a = P.steps[9].alarm; P.steps[9].alarm = a.replace(', high pressurizer level', ''); if (P.steps[9].alarm === a) throw new Error('heatup_10_level_unnamed: not on the line'); } },
@@ -1246,7 +1253,7 @@ var MUTATIONS = [
    * trips the reactor (MEASURED 3 of 3 at 10x). The typical route reads its speed off the card, so this goes red on 'complete'. */
   { id: 'startup8_med_hold', route: 'typical', expect: 'complete',
     why: 'step 8 asking for the hold at MED (the rc5 text named no speed; a card with none now stops the run: FACE, hold_count)',
-    mutate: function (P) { var d = doOf(P, 7, 'Press SLOW and check'); d.t = d.t.replace('Press SLOW', 'Press MED'); } },
+    mutate: function (P) { var d = doOf(P, 7, 'Press SLOW, then hold'); d.t = d.t.replace('Press SLOW', 'Press MED'); } },
   /* 2026-12-23 (#972): step 7 at MED held to the COUNT at 10x, the card before S-10: let go 2 wall-s late it settles near 20,000 counts a
    * second, past step 8's whole range. And step 6 naming no speed: the player keeps step 5's FAST. */
   { id: 'startup7_med_to_count', route: 'late_let_go_7', expect: 'starts_short',
@@ -1429,12 +1436,12 @@ var MUTATIONS = [
    * it strands at 340 degF, 528 psia (MEASURED). */
   { id: 'cooldown11_fixed_split', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'complete',
     why: 'cooldown 11 at a fixed HX SPLIT 11 % with no steering by COOLDOWN RATE, on the plant that ran at full power',
-    mutate: function (P) { var st = P.steps[10], n = st.do.length; st.do = st.do.filter(function (d) { return !/read COOLDOWN RATE|HX SPLIT by 3/.test(d.t); });
+    mutate: function (P) { var st = P.steps[10], n = st.do.length; st.do = st.do.filter(function (d) { return !/set HX SPLIT 3/.test(d.t); });
       if (st.do.length !== n - 2) throw new Error('cooldown11_fixed_split: step 11 moved'); } },
   { id: 'cooldown11_raise_by_10', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'rate',
     why: 'cooldown 11 raising HX SPLIT by 10: Cooldown Rate High lights on the plant that ran at full power',   /* MEASURED seed 42: -111 degF/hr, the alarm for 411 s; by 8 -93 and by 5 -87, no alarm (by 5 lit it while a second spray slowed the reading) */
-    mutate: function (P) { var d = P.steps[10].do.filter(function (q) { return /raise HX SPLIT by 3/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_raise_by_10: step 11 moved');
-      d[0].t = d[0].t.replace('raise HX SPLIT by 3', 'raise HX SPLIT by 10'); } },
+    mutate: function (P) { var d = P.steps[10].do.filter(function (q) { return /set HX SPLIT 3 higher/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_raise_by_10: step 11 moved');
+      d[0].t = d[0].t.replace('set HX SPLIT 3 higher', 'set HX SPLIT 10 higher'); } },
   /* RETIRED 2026-12-23: `cooldown11_no_second_spray`. The defect it restored (the cold overpressure relief lifting at 415-419 psia, 8 to 15
    * times) is gone from the plant: the pressurizer's steel cools with the water beside it and loses heat (#855). Without the second spray pressure peaks at 299 psia, seeds 42 / 1 / 3.
    * `forbid_raise` above still names the relief on step 11. */
@@ -1850,7 +1857,7 @@ function runJob(legId, routeId, mutId, ctx) {
   if (MUT && MUT.mutate) MUT.mutate(proc);
   /* WR_PATCH=<file.js>: a measurement knob, never the gate -- module.exports = function (proc, harness-RD) edits the card in the child */
   if (process.env.WR_PATCH) require(path.resolve(process.env.WR_PATCH))(proc, RD);
-  require('./ckl_short_view.js').apply(proc);   /* a short step: every policy reads its actions as each row's `ask`, and nothing behind More */
+  require('./ckl_short_view.js').apply(proc, function (i, j) { var q = s && s.instructor && s.instructor.checklist; return !!(q && q.step_index === i && q.more_on && q.more_on[j]) && !(svc && svc.instructor && svc.instructor.rulesOn); });   /* a short step: every policy reads its actions as each row's `ask`, and nothing behind More */
   var table = ROUTES[legId];
   var LCARRY = [], LCUT = { t: null, v: null };   /* #825: latch-through watches carried past Continue; the last LOAD cut */
   var byIdx = {};
@@ -3283,7 +3290,7 @@ function runJob(legId, routeId, mutId, ctx) {
         if (w.if_watch && !(c2.watch_notice && c2.watch_notice.id === w.if_watch && c2.watch_notice.state === 'broken')) return;
         /* `after_fired`: only once trigger N (0-based) of this list has fired -- the second half of a two-press recovery */
         if (w.after_fired != null && !S.memo['w' + w.after_fired]) return;
-        if (w.if_text && !w.if_text.test([st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).concat((st2.do || []).filter(function (d) { return d.fix; }).map(function (d) { return d.t; })).join(' '))) return;   /* a `fix` action is on the card while the board needs it */
+        if (w.if_text && !w.if_text.test([st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).concat((st2.do || []).filter(function (d, k) { return !c2.awaiting_ack && RD.CklShort.off(st2, k, c2.do_met); }).map(function (d) { return d.t; })).join(' '))) return;   /* a `fix` action counts only while the card draws it */
         if (w.from_text && S.memo['v' + i] === undefined) {
           var wtx = [st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '), wm = w.from_text.exec(wtx);
           S.memo['v' + i] = wm ? (w.psi ? (+wm[1]) / 145.0377 : (+wm[1]) * 5 / 9) : null; out[cur]['trig' + i + (w.psi ? '_psi' : '_F')] = wm ? +wm[1] : null;   /* `psi` (#973): the card's threshold is a pressure */
@@ -3536,7 +3543,12 @@ function alarmKind(label) {
   var dir = /\b(High|Above Program)\b/i.test(label) ? 'high ' : /\bLow\b/i.test(label) ? 'low ' : '';
   return (dir + label.replace(/\b(High|Low|Above Program)\b/gi, '').replace(/\s+/g, ' ').trim()).toLowerCase();   // no direction word: the label's own words
 }
-function faceAlarm(line, label) { return String(line || '').toLowerCase().indexOf(alarmKind(label)) >= 0; }
+/* "low and very low pressurizer pressure" names both; "very low pressurizer pressure" alone does not name the low one */
+function faceAlarm(line, label) {
+  var t = String(line || '').toLowerCase().replace(/\blow and very low ([^,.]+?)(?= and |,|\.|$)/g, 'low $1, very low $1'), k = alarmKind(label), i = -1;
+  while ((i = t.indexOf(k, i + 1)) >= 0) if (!/very $/.test(t.slice(0, i))) return true;
+  return false;
+}
 /* the line may promise ("Expect an alarm for ...") or allow ("... are normal here", "You may see ...") */
 function alarmHedged(line) { return !line || /\b(may|can|might)\b|\bnormal here\b/i.test(line); }
 function alarmKinds(line, alarms) {
@@ -3858,6 +3870,8 @@ function verdicts(r) {
       v.lights = { ok: !dkR.length, name: '[' + r.kind + ']: lights ' + MD.lights.join(', ') + ', as the text says', note: dkR.length ? 'never lit: ' + dkR.join(', ') : 'lit' }; }
     if (MD && MD.forbid) { var fbR = []; (r.steps || []).forEach(function (st) { (st.raised || []).forEach(function (a) { if (MD.forbid.indexOf(a.split('@')[0]) >= 0) fbR.push('step ' + st.n + ' ' + a); }); });
       v.forbid = { ok: !fbR.length, name: '[' + r.kind + ']: never lights ' + MD.forbid.join(', '), note: fbR.join('; ') || 'none lit' }; }
+    if (MD && MD.must_fire) { var fired = [].concat.apply([], (r.steps || []).map(function (x) { return (x && x.fired) || []; }));
+      v.must_fire = { ok: fired.length >= MD.must_fire, name: '[' + MD.kind + ']: the player finds the recovery on the card and presses it', note: fired.join(', ') || 'nothing pressed' }; }
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
       name: '[' + r.kind + ']: the card recovery completes the leg (no trip, no strand)',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + res.why : '') + ' | ' + f(res.t_min) + ' plant-min' };

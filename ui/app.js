@@ -5876,6 +5876,7 @@
   function cklNoteReader(log) {
     if (cklState.ownTop != null && Math.abs(log.scrollTop - cklState.ownTop) <= 2) return false;
     cklState.ownTop = log.scrollTop;
+    if (cklState.moreHeld) { cklState.moreHeld = false; cklState.livePend = true; }
     var r = cklLiveRow(log), b = r && r.getBoundingClientRect(), top = log.getBoundingClientRect().top;
     var inView = !!b && b.top >= top - 1 && (b.bottom <= cklLiveFloor(log) + 1 || b.top <= top + 5);   /* wholly, or from its start when it is taller than the view */
     cklState.reading = !inView && pointerInside(log);
@@ -5884,12 +5885,15 @@
   }
   function cklFollowLive(log, ck, quiet) {
     var liveEl = cklLiveRow(log);
-    var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) : null;
-    if (cklState.liveKey !== liveKey) cklState.livePend = !!liveEl && !quiet;
+    var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) +
+      (ck.do_met ? ':' + RD.CklShort.nextRow({ accs: ck.accs || [] }, ck.accs) : '') : null;   // a short step draws four rows at most: the next row can take the place of the one just met
+    if (cklState.liveKey !== liveKey) { cklState.livePend = !!liveEl && !quiet; cklState.moreHeld = false; }
     cklState.liveKey = liveKey;
     if (quiet || !liveEl || ck.complete || cklState.userScrolled) { cklState.livePend = false; return; }
     if (cklState.reading && !pointerInside(log)) cklState.reading = false;
-    if (!cklState.livePend || cklState.reading || pointerBusyIn(log) || cklInMore(log)) return;
+    if (!cklState.livePend || cklState.reading || pointerBusyIn(log)) return;
+    /* a reader in More's text keeps their place. Asked once, not on every paint (it reads the layout): the wait is taken up again when they scroll or press More (`moreHeld`) */
+    if (cklInMore(log)) { cklState.livePend = false; cklState.moreHeld = true; return; }
     cklState.livePend = false;
     var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect();
     var lb = (tl && tl.classList.contains('ckl-crit-tail')) ? tl.getBoundingClientRect().bottom : lr.bottom;
@@ -7208,7 +7212,7 @@
             '<button class="btn ckl-ack wt-continue' + (ck.awaiting_ack ? ' ready' : '') + '" data-ckl-check="' + i + '"' +
               (ck.awaiting_ack ? '' : ' disabled') + '>Continue ▶</button>') +
           (ck.watch_notice && ck.watch_notice.pause && !ck.complete ? '<span class="ckl-ack-note ins-hold">Step paused until you do what the Instructor says. The plant keeps running.</span>' : '') +
-          (ck.awaiting_ack ? '<span class="ckl-ack-note">Step done — press Continue.</span>' : '') +
+          (ck.awaiting_ack ? '<span class="ckl-ack-note">Step done. Press Continue.</span>' : '') +
           /* the "more above" cue (#818): drawn always, shown by CSS only while #cklLog has text
            * hidden behind this pinned row (`.ckl-more`, set by cklMoreCue) */
           '<span class="ckl-more-cue" aria-hidden="true">▾ scroll for more</span>' + '</div>';
@@ -12974,6 +12978,7 @@
         cklWhyOpenKey = (cklWhyOpenKey === wfKey) ? null : wfKey;
         cklMoreOpened = cklWhyOpenKey !== null;   // ...and scrolls to the text, once (cklShowMore)
         cklWhyFocus = true;   // renderChecklist puts focus back on the rebuilt line
+        if (cklState.moreHeld) { cklState.moreHeld = false; cklState.livePend = true; }
         if (latest) render(latest);
         return;
       }

@@ -4140,7 +4140,7 @@ async function testWalkthroughWarpTogglePref(page) {
     var el = document.querySelector('.ckl-step .ckl-step-speed, .ckl-step .ckl-short-warp');   // the second: a step in the short form
     return el ? el.textContent : '';
   });
-  if (!/Suggested time warp|^Time warp: \d/.test(advice)) {
+  if (!/^Suggested time warp: \d/.test(advice.trim())) {
     throw new Error('#807: the step\'s own "Suggested time warp" text must still print with the box OFF — read "' + advice + '"');
   }
   log.push('OFF: card still reads "' + advice.trim() + '"');

@@ -74,13 +74,13 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
       ready: !!document.querySelector('#ph .ckl-ready'), go: (document.querySelector('#ph .ckl-ack-note') || {}).textContent, warp: !!document.querySelector('#ph .ckl-short-warp'), wt: (document.querySelector('#ph .ckl-short-warp') || {}).textContent, open: [].map.call(document.querySelectorAll('#ph .ckl-tick:not(.ckl-crit-met)'), function (e) { return e.textContent.replace(/\u00a0/g, ' '); }), all: (document.querySelector('#ph .ckl-do') || {}).textContent, h: document.querySelector('#ph .ckl-chk-h').getBoundingClientRect().height }; }); };
     var z = await see(); ck('RATE at 20: a fourth action shows, "Type 5 in RATE"', z.n === 4 && /Type 5 in RATE/.test(z.now[0] || ''));
     for (i = 0; i < 40; i++) { await run(60); if ((await acc()).t >= 577) await cmd({ action: 'rod_nudge', group_id: 'control', steps: -3, speed: 'normal' }); await p.waitForTimeout(80); z = await see(); if (z.open.length === 1 && /RATE 5/.test(z.open[0])) break; }
-    ck('with only RATE left, the closed line is the action that puts it right, and Continue is dark', z.line === 'Type 5 in RATE and press Enter.' && !z.ready);
+    ck('with only RATE left, the closed line is the action that puts it right, and Continue is dark', z.line === 'RATE reads above 5. Type 5 in RATE and press Enter.' && !z.ready);
     ck('...and the time warp line moved to that row\'s speed', z.wt === 'Suggested time warp: 10×.');
     ck('...and the marked action is the one that fixes it', z.now.length === 1 && /Type 5 in RATE/.test(z.now[0]));
     await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); var h0 = (await see()).h; await cmd({ action: 'set_load_rate', mwe_per_min: 5 }); await run(20); await p.waitForTimeout(500); z = await see();
-    ck('5 typed: Continue lights, the action is gone and the suggested time warp goes without moving what is below it', z.ready && z.n === 3 && /press Continue/.test(z.go) && !z.warp && h0 > 0 && Math.abs(z.h - h0) < 1);
+    ck('5 typed: Continue lights, the action is gone and the suggested time warp goes without moving what is below it', z.ready && z.n === 3 && /press Continue/i.test(z.go) && !z.warp && h0 > 0 && Math.abs(z.h - h0) < 1);
     await cmd({ action: 'set_load_rate', mwe_per_min: 20 }); await run(5); await p.waitForTimeout(500); z = await see();
-    ck('RATE put back to 20 with the step done: "Press Continue." and "Type 5 in RATE" are never both on the card', !(/press Continue/.test(z.go || '') && /Type 5 in RATE/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
+    ck('RATE put back to 20 with the step done: "Press Continue." and "Type 5 in RATE" are never both on the card', !(/press Continue/i.test(z.go || '') && /Type 5 in RATE/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
     if (br) console.log('        after RATE 20: ready ' + z.ready + ', ' + z.go);
     await p.close();
     /* a touch screen at phone width: its number pad has no Enter key */
@@ -90,6 +90,23 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var ph = await p.evaluate(function () { return { t: document.getElementById('cklRun').textContent, s: RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === 'pwr_lower_power'; })[0].steps[1].do[1].t }; });
     ck('on a touch screen at phone width the card says "press Enter or Set"; the stored text does not', /Type 75 in LOAD and press Enter or Set\./.test(ph.t) && !/press Enter\./.test(ph.t) && /press Enter\.$/.test(ph.s));
     await p.close(); return { n: n, bad: bad }; 
+  }
+  /* THE LAYOUT IS NOT READ ON EVERY PAINT while a reader has More open and a row ticks: the wait to bring the live row up is taken up again when they scroll
+   * or press More. Lower Power 4 on a frozen plant, its first row met; 20 broadcasts, a paint each. The injection serves the page the old line of ui/app.js. */
+  async function paints(old) {
+    var p = await b.newPage({ viewport: { width: 1600, height: 1000 } }), hit = 0; p.setDefaultTimeout(15000);
+    if (old) await p.route(/\/ui\/app\.js/, function (q) { var s = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'), n = s.replace('cklState.livePend = false; cklState.moreHeld = true; return;', 'return;'); hit = n !== s; q.fulfill({ contentType: 'text/javascript', body: n }); });
+    await start(p); await go(p, 4); await p.mouse.move(5, 5); await p.click('[data-ckl-whyfold]'); await p.mouse.move(5, 5); await p.waitForTimeout(5300);
+    var o = await p.evaluate(async function () {
+      var v = RD.__dev.service(), c = v.instructor.checklist, cast = function () { v._broadcast(v._assembleWithInstructor()); return new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); }); }; v.stop(); v.running = false;
+      Object.assign(c.proc.steps[3].accs[0], { p: 'power_pct', op: '>', v: 0, tol: undefined });   // a row the frozen plant meets, so it stays ticked
+      c.accsState = c.proc.steps[3].accs.map(function (e, i) { return { streak: 0, met: i < 1, obs: null, graded_by: null, bag: null, implied: false, overtaken: false, otStreak: 0, voided: null }; });
+      for (var i = 0; i < 4; i++) await cast();
+      var g = Element.prototype.getBoundingClientRect, n = 0; Element.prototype.getBoundingClientRect = function () { if (this.classList.contains('ckl-why-body')) n++; return g.call(this); };
+      for (i = 0; i < 20; i++) await cast(); Element.prototype.getBoundingClientRect = g; return { reads: n, open: !!document.querySelector('.ckl-more-box .ckl-why-body') }; });
+    await p.click('[data-ckl-whyfold]'); await p.mouse.move(5, 5); await p.waitForTimeout(300); await p.evaluate(function () { var v = RD.__dev.service(); v._broadcast(v._assembleWithInstructor()); }); await p.waitForTimeout(300);
+    o.up = await p.evaluate(function () { var l = document.getElementById('cklLog').getBoundingClientRect(), k = document.querySelector('.ckl-short .ckl-ack-row').getBoundingClientRect(), r = [].filter.call(document.querySelectorAll('.ckl-active .ckl-crit'), function (e) { return !/ckl-crit-(met|wait)/.test(e.className); })[0].getBoundingClientRect(); return r.top >= l.top - 1 && r.bottom <= Math.min(l.bottom, k.top) + 1; });
+    o.hit = hit; await p.close(); return o;
   }
   /* THE LOOK, after a first-time reader's report (2026-12-24): one block for the desktop card and the phone form, one for the page a phone shows today */
   async function start(p, br) {
@@ -161,7 +178,9 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
   var one = (process.argv.find(function (a) { return /^--break=/.test(a); }) || '').slice(8), only = process.argv.indexOf('--look') >= 0, clean = process.argv.indexOf('--clean') >= 0;
   var all = [[BREAKS, ride], [LOOK, look]].slice(only ? 1 : 0), n = 0, f = 0;
   if (one) { var r1 = await (LOOK[one] ? look : ride)(one); console.log(r1.bad); }
-  else { for (var a of all) { var r = await a[1](null); n += r.n; f += r.bad.length; }
+  else {
+    var q0 = await paints(false), q1 = clean ? null : await paints(true); [['More open and a row ticks: at most one read of its layout in 20 paints', q0.open && q0.reads <= 1, q0], ['...and when More closes, the live row is in view', q0.up, q0]].concat(q1 ? [['red by injection: the wait kept while More is open', q1.hit && q1.reads >= 15, q1]] : []).forEach(function (c) { n++; if (!c[1]) f++; console.log((c[1] ? '  PASS  ' : '  FAIL  ') + c[0] + ' ' + JSON.stringify(c[2])); });
+    for (var a of all) { var r = await a[1](null); n += r.n; f += r.bad.length; }
     if (!clean) for (a of all) for (var k of Object.keys(a[0])) { var x = await a[1](k); n++; if (!x.bad.length) f++; console.log((x.bad.length ? '  PASS  ' : '  FAIL  ') + 'red by injection ' + k + ': ' + x.bad.join('; ')); } }
   await b.close(); console.log('\n  verify_ckl_short_ui: ' + (n - f) + ' passed, ' + f + ' failed'); process.exit(f ? 1 : 0);
 })().catch(function (e) { console.log('  FAIL  ' + e.message); process.exit(1); });
