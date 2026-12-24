@@ -574,7 +574,7 @@ You cannot start or stop the sprays or the fans yourself.
 
 | At full power | What **PRESSURE** did |
 |---|---|
-| The largest pipe break | Passed 3.5 psig in 11 seconds and 30 psig in 4 minutes. It peaked at 34 psig (0.235 MPa) after 7 minutes |
+| The largest pipe break | Passed 3.5 psig in 7 seconds and 30 psig in 5 minutes. It peaked at 34 psig (0.235 MPa) after 7½ minutes |
 | A broken steam generator tube | Stayed at 0.0 psig for the 10 minutes watched |
 
 **A relief valve that stays open.** Its steam goes to the relief tank first. If the tank reaches 100 psig (0.69 MPa), a disc in it bursts, the tank reading drops, and containment pressure starts to rise.

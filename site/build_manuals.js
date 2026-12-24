@@ -85,7 +85,7 @@ function page(o) {
     <meta property="og:image" content="${HERO}">
     <meta property="og:image:width" content="1915">
     <meta property="og:image:height" content="1045">
-    <meta property="og:image:alt" content="The Reactor Dynamics PWR control-room board">
+    <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="${esc(o.title)}">

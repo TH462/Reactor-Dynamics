@@ -39,6 +39,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   the word "Checks"; "Press Continue" is said once; a number stays with its unit; the time warp is worded as a suggestion and is silent at 1×
   unless the clock runs faster. On a phone the closed step reads "Step 2 of 5" with the whole action in two lines at 360 px (`run_ckl_short` fails
   on a longer one), Continue is quiet unlit and solid green lit, and the head above the step takes 49 px (was 84).
+**Website: the reactor is the main picture, About and Physics rewritten (owner, 2026-12-24).**
+- Home: the reactor and its coolant loop at 100 % power (a phone gets the vessel alone, 200 px wide on a 393 px screen); the button stands above the picture on a phone; the whole board moved to "In the simulator"; the phone note says to hold the phone upright.
+- Home, FIG. 3 recorded again with today's plant: load 50 to 75 MWe drops Tavg 20 °F (11 °C), and unloading to 40 MWe peaks at 2268 psi (15.64 MPa).
+- About rewritten. Physics: four experiments to try (load cut, heat after a trip, xenon, flow with the pump off), three measured numbers beside published ones, and what is left out. Its charts count time from the event, and xenon reads "% of normal".
+- `tools/capture_site_shots.js` takes the pictures by name (`--only`) and drives the plant to what each caption says.
+
 - **The two short walkthroughs come first** (owner, 2026-12-24: "Offer the two short ones first"). Pressure Control and Steam Generator Level
   head the list as "Warm-Up", and the first is a new player's NEXT; a player who has finished any part of the cycle keeps NEXT there. Each
   finished warm-up offers the next one at its own starting condition (`next_fresh`). Both are still preview only (`site/flags.js`).
