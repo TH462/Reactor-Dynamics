@@ -51,7 +51,10 @@
       when: [{ r: 'SCRAMMED', op: '>', v: 0 }], clear: [{ r: 'SCRAMMED', op: '<', v: 1 }, { r: 'SHUTDOWN_ROD', op: '>', v: 614 }],
       say: W('SCRAM still reads SCRAMMED.'), why: W('The rods cannot be withdrawn until the scram is reset.'),
       next: [{ say: 'Press SCRAM once to reset it.', done: [{ r: 'SCRAMMED', op: '<', v: 1 }], press: [{ action: 'reset_rps' }], hl: ['SCRAM'] },
-             { say: 'Press FAST, then click WITHDRAW under SHUTDOWN once.', done: [{ r: 'SHUTDOWN_ROD', op: '>', v: 614 }], press: [{ action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }], hl: ['Shutdown Bank — Withdraw'] }] },
+             { say: 'Press FAST, then click WITHDRAW under SHUTDOWN once.', done: [{ r: 'SHUTDOWN_ROD', op: '>', v: 614 }], press: [{ action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }], hl: ['Shutdown Bank — Withdraw'] }],
+      /* the reset is refused while the trip signal stands (critic round 2: 1767 psi in step 14, refused three times, and the message never changed). In doubt the walkthrough's own trip notice, which offers Rewind, is back */
+      doubt: { hold_s: 5, any: [[{ op: 'refused', action: 'reset_rps', did: 1 }, { r: 'SCRAMMED', op: '>', v: 0 }]], say: W('The SCRAM reset was refused.'), why: W('What tripped the reactor is still there.'),
+        next: 'Find what is still wrong in the ALARMS list, and put that right.\nIf the ECCS pumps are still running after that, press STOP on the ECCS card.\nPress SCRAM again.' } },
     { id: 'heatup.heaters_early', leg: 'pwr_heatup', steps: [1, 8], hold_s: 15, priority: 60, pause: true, quiet_s: 600, notes: ['heatup-8b'],
       when: [{ r: 'TAVG', op: '<', v: 325 }, { r: 'HEATER_HIGH', op: '>', v: 0 }], clear: [{ r: 'HEATER_ON', op: '<', v: 1 }], clear_hold_s: 5,
       say: W('The heaters are on too early.'), why: W('AVG COOLANT TEMPERATURE is still under 330 °F. If the heaters raise PRIMARY PRESSURE to 425 psi now, the relief valve opens again and again.'),
