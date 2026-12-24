@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **The operator's manual is rewritten in eight chapters** (owner, 2026-12-23). The in-app and web manual is now
+  `Manuals/ch1`-`ch8` and a contents page. The former chapters are in `Blueprint/manual_record/`; the checked
+  development tables are in `Blueprint/PLANT_DATA.md`; 12 stays in `Manuals/` and left the pack. Board **Manual §**
+  links, old web addresses (redirects) and the runners follow.
 - **Pressurizer spray with the coolant pump stopped comes from the charging pumps** (#973, owner 2026-12-23). Same control.
   Hot Standby, pump off, 100 % for 600 s: 1892 psi (13.04 MPa), was 1270 (8.76); no spray 2203 (15.19). No charging flow or no
   power, no spray. AUTO does not use it (WTSM 4.1, 10.2). PZR SPRAY shows the reason when nothing can flow. Its water leaves

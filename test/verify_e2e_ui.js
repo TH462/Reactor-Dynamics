@@ -192,7 +192,9 @@ async function testUnitsAndInstructor(page) {
   // are document ids — 'setpoints' became '09_setpoints_limits'. The old structured
   // MANUAL_SECTIONS path (mSetpoints etc.) survives only for plants without an md set.
   await page.click('#manualBtn');
-  await page.click('#manualNav [data-msec="09_setpoints_limits"]');
+  // The chapter with the trip table, wherever that is (tools/manual_tables.js).
+  var tripsDoc = require('../tools/manual_tables.js').table('trips').filter(function (l) { return l.player; })[0].file.replace(/\.md$/, '').toLowerCase();
+  await page.click('#manualNav [data-msec="' + tripsDoc + '"]');
   await page.waitForTimeout(400);
   var usDoc = await page.locator('#manualContent .mdoc').first().textContent();
   log.push('US manual setpoints doc length: ' + usDoc.length);

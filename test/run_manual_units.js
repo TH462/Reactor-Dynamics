@@ -57,9 +57,8 @@
 var fs = require('fs');
 var path = require('path');
 
-var DIR = path.join(__dirname, '..', 'Manuals');
-// The packed operator set. The dev-only working logs are not operator docs.
-var SKIP_FILE = /^(ISSUES_AND_FINDINGS|CAMPAIGN_MANUAL_DISCREPANCIES|CAMPAIGN_MODE_ALIGNMENT_SPEC)/;
+// The manual, the revision history, and any text that left the player's manual and is still checked.
+var MT = require('../tools/manual_tables.js');
 
 // The manual is not the only operator-facing prose that quotes plant numbers.
 // These two carry authored copy the player reads ON THE BOARD, and they drifted
@@ -89,13 +88,11 @@ var SKIP_ORPHANS = /^00_REVISION_HISTORY/;
 // will flag it. That is the intended outcome: go and look, then split the entry.
 var DIFF_ONLY = {
   41: 'subcooling margin at full power',
-  11: 'LO SUBCOOL green boundary',
   11.1: 'LO SUBCOOL setpoint',
   33: 'leg ΔT at rated',
   8: 'DNB margin / cavitation onset / steam-dump band',
   0.8: 'rod AUTO deadband',
   389: 'fuel temperature above coolant',
-  0.5: '°C per ppm boron worth',
   // NOT 50. It was listed here for the RHR cooldown RATE (50 °C/h → 90 °F/h) and
   // the gate immediately caught the conflict: 50 °C is also an absolute
   // temperature in this plant — the Mode 5 RCS (~122 °F) and the RHR sink. The
@@ -123,9 +120,10 @@ var G = '\x1b[32m', R = '\x1b[31m', Y = '\x1b[33m', D = '\x1b[2m', B = '\x1b[1m'
 var checked = 0, bad = [], orphans = [], diffSites = 0, seenDiff = {};
 
 // One list: the packed manual set, then the board-facing source files.
-var TARGETS = fs.readdirSync(DIR).filter(function (f) {
-  return /\.md$/.test(f) && !SKIP_FILE.test(f);
-}).map(function (f) { return { label: f, path: path.join(DIR, f), js: false }; })
+/* A folder of drafts (RD_MANUAL_DIR) has no revision history, and need not hold every quantity or the pump
+ * ratings: there only the figures it does quote are checked. */
+var TARGETS = (MT.DRAFT ? [] : [{ label: MT.HISTORY, path: path.join(MT.DIR, MT.HISTORY), js: false }])
+  .concat(MT.docs().map(function (d) { return { label: d.file, path: d.path, js: false }; }))
   .concat(SRC_FILES.map(function (p) {
     return { label: path.basename(p), path: p, js: true };
   }));
@@ -230,12 +228,12 @@ if (orphans.length) {
     console.log(Y + '  ✗' + X + ' ' + o.file + ':' + o.line + '  ' + B + o.text + X);
     console.log(D + '      ' + o.ctx + X);
   });
-  console.log(D + '\n  Quote US first with SI in parentheses — see Manuals/README.md "Units".' + X + '\n');
+  console.log(D + '\n  Quote US first with SI in parentheses — see CLAUDE.md "US customary first".' + X + '\n');
 }
 
 // Every DIFF_ONLY quantity must actually be present — an entry that matches
 // nothing is an allow-list outliving its text, and would silently stop guarding.
-var unusedDiff = Object.keys(DIFF_ONLY).filter(function (k) { return !seenDiff[k]; });
+var unusedDiff = Object.keys(DIFF_ONLY).filter(function (k) { return !seenDiff[k] && !MT.DRAFT; });
 if (unusedDiff.length) {
   console.log(Y + B + 'STALE DIFF_ONLY ENTRIES (' + unusedDiff.length + ') — no site uses these' + X);
   unusedDiff.forEach(function (k) { console.log(Y + '  ✗' + X + ' ' + k + ' °C — ' + DIFF_ONLY[k]); });
@@ -346,23 +344,27 @@ var gpmBad = [];
   }
   if (CV && AW) {
     var want = [
-      ['charging', CV.CVCS.charging_max_gpm()],
+      ['charging, maximum', CV.CVCS.charging_max_gpm()],
+      ['charging, normal balance', CV.CVCS.charging_normal_gpm()],
+      ['seal injection', CV.CVCS.seal_injection_gpm_per_pump],
       ['letdown', CV.normalLetdownKgs() / CV.gpmToKgs(1)],
-      ['auxiliary feedwater', AW.ratedGpm()]
+      ['auxiliary feedwater', AW.ratedGpm()],
+      ['reactor coolant system volume', globalThis.RD.pwr2.geometry.rcsVolume() * 35.3147, 'ft³']
     ];
-    var sec = fs.readFileSync(path.join(DIR, '12_SIM_PHYSICS.md'), 'utf8');
-    want.forEach(function (p) {
+    var sec = MT.table('flow-ratings').map(function (l) { return l.text; }).join('\n');
+    if (!MT.DRAFT || sec) want.forEach(function (p) {
+      var unit = p[2] || 'gpm';
       /* the row shape is `| Charging, maximum | **30.1 gpm** | …` — match the label then the
        * next bolded gpm figure on the same line, so a table reflow does not silently unguard
        * it the way a whole-line regex would. */
-      var re = new RegExp('^\\|[^|]*' + p[0].split(' ')[0] +
-        '[^|]*\\|\\s*\\*\\*(\\d+(?:\\.\\d+)?) gpm\\*\\*', 'im');
+      var re = new RegExp('^\\|[^|]*' + p[0] +
+        '[^|]*\\|\\s*\\*\\*(\\d+(?:\\.\\d+)?) ' + unit, 'im');
       var m = sec.match(re);
       if (!m) {
-        gpmBad.push('Manuals/12 does not carry a bolded "N gpm" rating row for ' + p[0] +
-          ' — the shipping plant derives ' + p[1].toFixed(1) + ' gpm and nothing states it');
+        gpmBad.push('the check:flow-ratings table does not carry a bolded "N ' + unit + '" rating row for ' + p[0] +
+          ' — the shipping plant derives ' + p[1].toFixed(1) + ' ' + unit + ' and nothing states it');
       } else if (Math.abs(parseFloat(m[1]) - p[1]) > 0.15) {
-        gpmBad.push('Manuals/12 says ' + m[1] + ' gpm ' + p[0] + ', the shipping plant derives ' +
+        gpmBad.push('the check:flow-ratings table says ' + m[1] + ' ' + unit + ' ' + p[0] + ', the shipping plant derives ' +
           p[1].toFixed(1) + ' — pwr2 recomputes it from the geometry, so re-read it, do not ' +
           'edit the plant to match the manual');
       }

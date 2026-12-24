@@ -37,9 +37,9 @@ function F(c) { return c * 9 / 5 + 32; }
 // boron the plant does not have. Manuals/09 §7.5 is the operator's ECC reference —
 // if it drifts, an operator dilutes to a number the plant does not agree with,
 // which is the whole of the #260 event. So parse it and compare every cell.
-console.log('\n' + BOLD + 'Manuals/09 §7.5 — the published ECC curve vs the plant' + RST);
-var fs = require('fs');
-var md = fs.readFileSync(path.join(__dirname, '..', 'Manuals', '09_SETPOINTS_LIMITS.md'), 'utf8');
+console.log('\n' + BOLD + 'check:ecc — the published ECC curve vs the plant' + RST);
+/* Both tables are found by marker, in any chapter: check:ecc and check:rod-drive (tools/manual_tables.js). */
+var MT = require('../tools/manual_tables.js'), eccLines = MT.table('ecc');
 /* ⚠ (#618, 2026-09-03)
  *
  * It used to read `COLS = [0, 228, 456, 684, 912]` and compare against `pwr_engine`'s
@@ -57,8 +57,9 @@ function eccGroups(steps) {
   return [{ steps: R2.max_steps, max_steps: R2.max_steps, worth: R2.worth_shutdown },
           { steps: steps,        max_steps: R2.max_steps, worth: R2.worth_control }];
 }
-var rows = [], bad = [], seenMarker = md.indexOf('ECC-BCRIT-TABLE') >= 0;
-md.split(/\r?\n/).forEach(function (line) {
+var rows = [], bad = [], seenMarker = eccLines.length > 0 && eccLines.every(function (l) { return l.player; });
+eccLines.forEach(function (l) {
+  var line = l.text;
   // | 122 °F (50.0 °C) | 834 | 870 | 982 | 1094 | 1130 |
   var m = line.match(/^\|\s*([\d.]+)\s*°F\s*\([\d.]+\s*°C\)\s*\|([^|]+\|){5}\s*$/);
   if (!m) return;
@@ -77,7 +78,7 @@ rows.forEach(function (r) {
   });
 });
 ck('the ECC table carries its do-not-hand-edit marker', seenMarker,
-   seenMarker ? 'present' : 'MISSING — the table is no longer identifiable');
+   seenMarker ? 'present' : 'MISSING — no table under check:ecc in the player\'s manual');
 ck('the ECC table was found and has all ten temperature rows', rows.length === 10,
    rows.length + ' rows parsed');
 ck('every published critical-boron cell matches the plant within 1 ppm', bad.length === 0,
@@ -236,12 +237,22 @@ console.log('\n' + BOLD + 'the derivation behind pwr_startup\'s creep onto criti
   // already walks that chapter), so the plant-vs-content comparison survives the caution's
   // removal and now guards the document a future agent is most likely to edit from recall.
   var quoted = null;
-  var mch = /critical band it is \*{0,2}([\d.]+) pcm\/step/.exec(
-    fs.readFileSync(path.join(__dirname, '..', 'Manuals', '09_SETPOINTS_LIMITS.md'), 'utf8'));
+  var rd = MT.table('rod-drive').map(function (l) { return l.text; }), drive = rd.join('\n');
+  var mch = /critical band it is \*{0,2}([\d.]+) pcm\/step/.exec(drive);
   if (mch) quoted = parseFloat(mch[1]);
-  ck('Manuals/09 quotes the critical-band worth the plant actually has',
-     quoted !== null && Math.abs(quoted - dw) <= 0.1,
-     'the manual says ' + quoted + ' pcm/step, plant is ' + dw.toFixed(2));
+  /* The other rows of the same table: the bank length and the two worths against the plant, the rest present. */
+  var gone = [
+    ['bank length', new RegExp('^\\| Control bank max steps \\| \\*\\*' + K2.RODS.max_steps + '\\*\\*', 'm')],
+    ['speeds', /^\| Speed slow \/ normal \/ fast/m],
+    ['scram time, control', /^\| Scram insertion time \(control\)/m],
+    ['scram time, shutdown', /^\| Scram insertion time \(shutdown\)/m],
+    ['insertion limit', /^\| Insertion limit/m],
+    ['control worth', new RegExp('^\\| Control worth[^|]*\\| \\*\\*' + Math.round(K2.RODS.worth_control * 1e5) + ' pcm', 'm')],
+    ['shutdown worth', new RegExp('^\\| Shutdown worth[^|]*\\| \\*\\*' + Math.round(K2.RODS.worth_shutdown * 1e5) + ' pcm', 'm')]
+  ].filter(function (r) { return !r[1].test(drive); }).map(function (r) { return r[0]; });
+  ck('the manual tables quote the critical-band worth the plant actually has',
+     quoted !== null && Math.abs(quoted - dw) <= 0.1 && !gone.length,
+     (gone.length ? 'ROWS LOST OR WRONG: ' + gone.join(', ') + '; ' : '') + 'the manual says ' + quoted + ' pcm/step, plant is ' + dw.toFixed(2));
   // The creep must land PAST critical but not far past: all the excess it leaves has to come
   // back out by hand, because below the point of adding heat there is no temperature feedback.
   var excess = rhoAt(PLOTTED + CREEP) - rhoAt(crit);
