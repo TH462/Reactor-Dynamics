@@ -756,14 +756,7 @@
           <div class="help-body">
             <!-- AN INVITATION FOR IDEAS AS WELL AS BUGS (owner, 2026-12-15: "Implement your three
                  suggestions"). The form used to read as a bug-report form only. -->
-            <p class="fb-lead">Tell us anything: something confusing, something wrong, or an idea.
-              Write below, or email:</p>
-            <div class="fb-addr">
-              <a class="fb-mail mono" id="fbMail"
-                 href="mailto:reactordynamics@gmail.com?subject=Reactor%20Dynamics%20feedback">reactordynamics@gmail.com</a>
-              <button class="btn" id="fbCopy">Copy address</button>
-              <span class="fb-msg" id="fbStatus"></span>
-            </div>
+            <p class="fb-lead">Tell us anything: something confusing, something wrong, or an idea.</p>
             <!-- THE GITHUB ROUTE WAS REMOVED HERE *(OWNER, 2026-09-14, #755 item 5: "also
                  remove the github paragraph from it.")*. It offered the issue tracker as a
                  second route (owner, 2026-08-09) and was the only outbound link in the control
@@ -813,7 +806,16 @@
                  turns "broken" into "not on this build, here is the route that works". -->
             <div class="fb-field fb-nosend" id="fbNoSend" hidden>
               <div class="fb-hint">Sending a report from inside the simulator is not available on
-                this build — use the address above.</div>
+                this copy. Email us instead.</div>
+            </div>
+            <span class="fb-msg" id="fbStatus" role="status"></span>
+            <!-- THE EMAIL COMES LAST (owner, 2026-12-24: "It doesn't look like they can send feedback from the sim it directs
+                 them to the email."). It stood first and largest, above the box that sends from here. -->
+            <div class="fb-addr">
+              <span class="fb-hint">Or email:</span>
+              <a class="fb-mail mono" id="fbMail"
+                 href="mailto:reactordynamics@gmail.com?subject=Reactor%20Dynamics%20feedback">reactordynamics@gmail.com</a>
+              <button class="btn" id="fbCopy">Copy address</button>
             </div>
             <!-- THE BUILD-STAMP LINE WAS REMOVED *(OWNER, 2026-09-14, #755 item 5: "also remove
                  \"Build alpha · dev — quoting this in a bug report says exactly which version you

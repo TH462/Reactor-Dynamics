@@ -37,6 +37,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **On a phone held upright, the Main Menu, Manual, Help, Feedback and Settings windows fill the screen** (owner, 2026-12-24): keys are at least
   44 px high, the manual's chapters are a row above the page instead of a column beside it, and Help describes the phone's layout. A text box
   is 16 px, because Safari zooms the page for a smaller one.
+- **The feedback window leads with the box you write in and Send; the email address comes last** (owner, 2026-12-24: "It doesn't look like
+  they can send feedback from the sim it directs them to the email."). The result of sending now shows beside the Send button.
 - **Tests:** the Instructor rule parts are sixteen, the board driver has a part D, GitHub's work is nineteen groups. No check lost.
 
 ## [Alpha 1.11.3-rc35] — 2026-12-24

@@ -189,6 +189,10 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     && fo.length === 1 && fo[0].from === 'nudge' && (await acts(f.p)) === 'shown,clicked', JSON.stringify(fo) + ' ' + await acts(f.p));
   ck('the form leads with the invitation and the new label', /Tell us anything: something confusing, something wrong, or an idea\./.test(await f.p.textContent('.fb-lead'))
     && (await f.p.textContent('label[for="fbNote"]')).trim() === 'What did you notice, or what would you change?' && await f.p.isVisible('#fbNote') && !(await f.p.isVisible('#fbAbout')));
+  ck('the box and Send stand above the email address, which is only the second way', await f.p.evaluate(function () {
+    var y = function (i) { return document.getElementById(i).getBoundingClientRect(); };
+    return y('fbNote').bottom <= y('fbSend').top && y('fbSend').bottom <= y('fbMail').top && !document.getElementById('fbNoSend').checkVisibility();
+  }));
   if (SHOTS) await f.p.screenshot({ path: path.join(SHOTS, 'form_1440.png') });
   await f.c.close();
 
