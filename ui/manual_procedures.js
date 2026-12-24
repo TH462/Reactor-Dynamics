@@ -1028,8 +1028,8 @@
          * (MEASURED, chain:pwr_heatup#2, 67.4 plant-min, 415 psia). The heaters are the FOURTH row (#952 added the OFF check), pressed only once the
          * cold-leg heat-up row is met (accs_ordered); no step-level `cmd`, so no replay presses them at entry. */
         { text: 'Let the pumps heat the plant to 330 °F, then use the heaters to raise PRIMARY PRESSURE to 665 psi.',
-        why: 'The steel reactor vessel is brittle when cold, so pressure stays low until it is warm. Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel. Above that temperature the heaters can raise pressure. SET PZR PRESSURE reads 1700 psi, its lowest setting, so they run at full power until pressure is near it. You pause at 665 psi only to open the accumulator valve in step 9. HEATER stays in AUTO, and pressure keeps rising to about 1700 psi, where it holds until step 13. It holds there because emergency injection turns back on by itself above 1972 psi. While the steam side is cold, that would start injection with nothing wrong.',
-          predicts_alarms: ['rhr_not_aligned'], aim: 'The accumulator valve opens only between 665 and 1615 psi, so raise pressure into that range once the plant is warm.',
+        why: 'The steel reactor vessel is brittle when cold, so pressure stays low until it is warm. Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel. Above that temperature the heaters can raise pressure. SET PZR PRESSURE reads 1700 psi, its lowest setting, so they run at full power until pressure is near it. You pause at 665 psi only to open the accumulator valve in step 9. HEATER stays in AUTO, and pressure keeps rising to about 1700 psi, where it holds until step 13. It holds there because emergency injection turns back on by itself above 1972 psi. Low steam pressure can then start injection with nothing wrong, so you wait until the steam side is hot.',
+          predicts_alarms: ['rhr_not_aligned'], aim: 'In step 9 you open the accumulator valve between 665 and 1615 psi, so raise pressure into that range once the plant is warm.',
           control: 'Pressurizer Heaters (PZR)', target: 'HX SPLIT 0 %; OFF lit under HEATER; AVG COOLANT TEMPERATURE 330 °F, then AUTO lit under HEATER; PRIMARY PRESSURE rising to 665 psi',
           hold: 17000, wait_hint: false, accs_ordered: true,   /* 15000 -> 17000 s (2026-12-23, #855): the route reaches 665 psia at 259.6 plant-min. 12600 -> 15000 s (2026-12-21-develop-e, #860): the player route reaches 665 psia 230.5 plant-min into this step (MEASURED, seed 42; heaters_early 217.2, heater_off_8d 233.4 step-end), so 210 min left the replay at 453 psia; 250 min is the route plus ~17 min. Replay-side only (wait_hint false). */
           /* THE WATCHDOG'S PROVING ENTRY (Blueprint/WATCHDOG_SPEC.md §3/§8; #965, bundle mxtp0xvr): arms when 8d's AUTO row first ticks
@@ -1208,10 +1208,10 @@
          * highlight vocabulary — `hl` draws a CYAN pulsing halo, rgba(90,240,255,…), since #743.
          * Named by BEHAVIOUR rather than colour so a palette change cannot make it wrong again. */
         { text: 'Open the accumulator valve while PRIMARY PRESSURE is between 665 and 1615 psi.',
-        why: 'The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi. If the pressure in the reactor coolant falls below that, they push their water into the plant. That is why their valve stays shut while the plant is cold and pressure is low. Above 1615 psi the plant removes the valve\'s power.',
+        why: 'The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi. If the pressure in the reactor coolant falls below that, they push their water into the plant. That is why their valve stays shut while the plant is cold and pressure is low. Above 1615 psi an open valve cannot be shut.',
           aim: 'With the valve open, the accumulators add water by themselves if the plant loses pressure.',
           wait_speed: 1, speed_text: true,
-          note: 'The valve symbol is just above the ACCUMULATORS tile, left of ECCS INJ FLOW. Above 1615 psi it locks. If you missed it, press OFF under HEATER and MANUAL under SPRAY at 100 %, open the valve below 1615 psi, then put HEATER and SPRAY back in AUTO.',
+          note: 'The valve symbol is just above the ACCUMULATORS tile, left of ECCS INJ FLOW. Above 1615 psi you can still open it, but you cannot close it again.',
           control: 'Accumulator valve', target: 'ACCUMULATORS tile reads ARMED',
           cmd: { action: 'open_accumulator_valve' }, hold: 10,
           accs: [{ p: 'accumulator_valve_open', op: '>', v: 0,
@@ -1225,7 +1225,7 @@
                     * 363.4 °F, OFF in step 10 at 1002.3 psia / 394.2 °F; every non-boil heat-up route ON 666-686 psia, OFF in step 10 at
                     * 1001.5-1014.3 psia. Not lit when the valve opens above 1000 psi (heater_auto_boil_1h lit at 962.7), hence the "If".
                     * `named_alarms` grades the name on the typical route (a caution counts as lit). */
-                   note: 'Expect an alarm when the valve opens: Accumulators Still Lined Up. This is normal. It clears by itself when PRIMARY PRESSURE passes 1615 psi in step 10.',
+                   note: 'You may see an alarm when the valve opens: Accumulators Still Lined Up. This is normal. It clears by itself when PRIMARY PRESSURE passes 1615 psi in step 10.',
                    label: 'ACCUMULATORS tile reads ARMED' },
                  /* #965 sweep: the valve opened BELOW the 665 psia cover gas (route acc_open_early_8, opened ~348 psia in step 8,
                   * MEASURED seed 42): the tanks dumped to 41.7 %, the pressurizer went solid, boron 938 -> 1303 ppm, and the
@@ -1250,7 +1250,7 @@
          * LEVEL peaks 41.34 % at 418.9 °F inside this step, below 25 % at 522.6 °F (24 % at 529.1); non-boil mistake routes 41.3-42.2 %
          * at 409-420 °F, 25 % at 518-525 °F. Boiling routes (heaters off in step 8) differ and carry their own strand. */
         { text: 'Let the pumps heat the plant to 542 °F.',
-        why: 'The pumps do all the heating, so AVG COOLANT TEMPERATURE rises while REACTOR POWER stays at zero. Water expands as it warms, so PRESSURIZER LEVEL rises to about 34 % near 380 °F. Then level control lets the extra water out, and the level is back to about 25 % by 425 °F, the right level for a plant this cool. SG PRESS, the steam generator\'s pressure, rises toward 1020 psi. In step 12 you set the steam dump to hold it there.',
+        why: 'The pumps do all the heating, so AVG COOLANT TEMPERATURE rises while REACTOR POWER stays at zero. Water expands as it warms, so PRESSURIZER LEVEL rises to about 43 % near 445 °F. Then level control lets the extra water out, and the level is back to about 25 % by 542 °F, the right level for a plant this cool. SG PRESS, the steam generator\'s pressure, rises toward 1020 psi. In step 12 you set the steam dump to hold it there.',
           predicts_alarms: ['pzr_pressure_lolo', 'pzr_pressure_low', 'turbine_trip', 'pzr_level_dev_high'], aim: 'The pumps warm the plant to operating temperature (Hot Standby) without using the reactor.',
           /* 600x, NOT 3600x (OWNER RULING, 2026-10-14: "Change as you recommend", relations plan: heatup 11 capped at
            * 600x). 3600x was the rung the 30 s rule gave `hold: 40000`; at it the whole ride is about 5 s of wall and the
@@ -1299,7 +1299,7 @@
                     * (WR_HLOG, seed 42) ON at 373.6 °F / 896 psia, OFF at 420.9 °F / 1725 psia, level peak 37.6 % at 397.4 °F; unnamed it
                     * redded `named_alarms` on part C. So the note is back HEDGED ("can light", graded only on the second half) and
                     * conditioned on the margin, so a boiling plant is not told to leave it. */
-                   note: 'You may see an alarm near 375 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 420 °F.',
+                   note: 'You may see an alarm near 400 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 495 °F.',
                    ask: 'Watch SUBCOOLING MARGIN, how far the water is below boiling, rise to 149 °F, the top of its scale, and stay there. Then watch it fall as the water gets closer to boiling.',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
                    label: 'On the chart, AVG COOLANT TEMPERATURE rises 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F',
                    /* #965: on a plant already boiling the margin reads 0 and can never fall 5 °F (MEASURED, player route
@@ -3456,6 +3456,10 @@
          * which now has 6 steps of margin instead of 27. A precondition warns; it never blocks. */
         { p: 'control_bank_steps', op: '<', v: 600, text: 'CONTROL ROD POSITION below 600 of 627: this walkthrough follows the startup walkthrough, not a power preset' },
       ],
+      /* THE 2026-12-23 SPLIT (owner feedback: "Startup Part 3 step 4 is very long.  consider breaking it up. -Tim"): step 4's first six rows stay
+       * step 4 (15 MWe), the rest are step 5 (30 MWe), later steps move up one. The loader reads this to land a nine-step save (`splitSaved`).
+       * Dated comments in this leg from before the split use the old numbers. */
+      split: { steps: 9, at: 3, rows: 6 },
       steps: [
         /* 2026-09-24 — THE OWNER'S STEP FORMAT (`Blueprint/walkthrough_steps/03_raise_power.md`,
          * OWNER DIRECTIVE 2026-09-24: "Adopt the format for the other walkthroughs."). Same shape as
@@ -3672,17 +3676,17 @@
          * bit (`run_walkthrough_routes` flagged the un-tick on every route). Ordered, it latches
          * only after LOAD, OUTPUT and REACTOR POWER: met at entry on no stage, and every row is met
          * at the same second as unordered (MEASURED, both seeds). Bands unchanged. */
-        { text: 'Raise the load to 30 MWe in two moves. Each time, change LOAD first and the rods second.',
+        { text: 'Raise the load to 15 MWe: LOAD first, rods second.',
           /* 4b waits on the dilution BEFORE any LOAD press: held at 1x without this (layman 2026-12-22: 85 s of real time at 1x under
            * "Suggested time warp: 5x"). 4a has its own 1x rung, so the step still opens at real time. */
           wait_first: true,
-        why: 'Raising LOAD draws more steam, which cools the reactor water. Cooler water strengthens the reaction, so power rises with the turbine while the temperature falls. Withdrawing rods then warms the water back up. The falling boron from step 3 warms it too, and each new LOAD increase uses that heat.\n\nReal plants switch rod control to automatic near 15 %. This simulator keeps the rods manual on purpose.',
-          aim: 'The turbine sets the power first. The rods then bring the water to the right temperature for that load.',
-          control: 'Control Bank', target: 'OUTPUT 30 MWe; ΔREF between −1.5 and +5.0 °F',
+        why: 'Raising LOAD draws more steam, which cools the reactor water. Cooler water strengthens the reaction, so power rises with the turbine. Withdrawing rods then warms the water back up, and so does the falling boron from step 3.\n\nReal plants switch rod control to automatic near 15 %. This simulator keeps the rods manual on purpose.',
+          aim: 'The turbine sets the power. The rods then set the water temperature.',
+          control: 'Control Bank', target: 'OUTPUT 15 MWe; ΔREF between −1.5 and +5.0 °F',
           /* the chart for this leg's relation (relations plan, raise power 4): LOAD and power, the water and its program */
-          predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high', 'sg_press_high'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],  /* #870 review L-10: the step's own sag (cold water shrinks). heatup_rate_high: MEASURED 2026-12-19, chain seed 17 of 0-29, 100.4 degF/hr at 569.7 degF, cleared in 25 s (TUNING_LOG develop-e) */
+          predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],  /* #870 review L-10: the step's own sag (cold water shrinks). heatup_rate_high: MEASURED 2026-12-19, chain seed 17 of 0-29, 100.4 degF/hr at 569.7 degF, cleared in 25 s (TUNING_LOG develop-e) */
           trend: ['tavg', 'tref', 'mwe', 'power'], window: 900, pair: ['tavg', 'tref'],   /* the pair FIRST (lower power 2 review, 2026-10-15): two lanes fit at the default height, so the old order drew Tavg/TREF as numeric rows */
-          cmd: { action: 'set_load_target', mwe: 30 }, hold: 2900, wait_hint: false,
+          cmd: { action: 'set_load_target', mwe: 15 }, hold: 1500, wait_hint: false,
           /* replay_then (the fixed stage pull) retired 2026-12-14-develop-l: the replay reads this card's ΔREF rule (procedures_harness cardTrim) */
           /* LAYMAN PASS 9 (2026-09-26, #653 S-2): THE OUTPUT ROW NOW COMES BEFORE THE CONDITIONAL, on all
            * five stages. The paragraph above ("met at entry on no stage") went stale when pass 7 moved the
@@ -3716,14 +3720,14 @@
                   * 103.5 s; +40 at 5 %/min trips at 1451 s, at 1 %/min does not. FIRST in the ordered list since #969: it protects both load moves below. */
                    hl: ['Load Rate'],
                    ask: 'Check RATE on the turbine card reads 5 MW/min or less. If it reads more, type 5 and press Enter.',
-                   note: 'At low power, a faster rate cools the water quicker than the rods and the charging pump can make up for, and the pressurizer can empty.',
+                   note: 'At low power, a faster rate can empty the pressurizer.',
                    wait_speed: 1, label: 'RATE 5 MW/min or less' },
                  { p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 10.5, label: 'LOAD was already raised' },
                    /* #962 critic round 1: INSERT only, and only above +1.0 degF (0.556 degC) -- a pulsing WITHDRAW beside "leave the rods" invited the pull the fix removed */
                    hl: ['Insert'], hl_when: { p: 'tavg_tref_dev_c', op: '>', v: 0.556 }, hl_watch: ['ΔREF', 'Boron Concentration'],
-                   ask: 'Check that ΔREF, beside the rod drives, reads within ±1.5 °F. If below, leave the rods while BORON CHEM falls. If above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',
-                   note: 'ΔREF is how far AVG COOLANT TEMPERATURE is from its target for the present load. Below zero is too cold. From the startup walkthrough it reads about −9 °F, and the dilution brings it within range in about 5 plant-minutes.',   /* #965 sweep: "Automatic rod control keeps the same band" cut -- this plant has none (Manuals 03 §14.3; the ROD AUTO button was removed 2026-09-01, #598) */
+                   ask: 'Wait until ΔREF, beside the rod drives, reads within ±1.5 °F. If it is above +1.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',
+                   note: 'ΔREF is how far AVG COOLANT TEMPERATURE is from its target. After the startup it reads about −9 °F. If it is below −1.5, leave the rods alone: the falling boron warms the water in about 5 plant-minutes. If IR HIGH FLUX or PR HIGH (LOW SETPT) stops reading BLOCKED on TRIP BLOCKS, block it again once REACTOR POWER reads 9 % or more.',   /* #965 sweep: "Automatic rod control keeps the same band" cut -- this plant has none (Manuals 03 §14.3; the ROD AUTO button was removed 2026-09-01, #598) */
                    wait_speed: 10, label: 'ΔREF within ±1.5 °F' },   /* 5 -> 10 (2026-12-23): a wait, 66 -> 33 s of real time after the startup walkthrough */
                  { cmd: { action: 'set_load_target', mwe: 15 },
                    hl: ['Load Setpoint'],
@@ -3732,6 +3736,8 @@
                  { p: 'mwe_output', op: '>=', v: 14.5,
                    hl_watch: ['Generator Output', 'Tavg'],
                    ask: 'Wait for OUTPUT to reach 15 MW.',
+                   /* MEASURED 2026-12-23, the reading player after the startup: lit here at 543 to 544 degF on 5 of 5 seeds; from the menu, never */
+                   note: 'You may see an alarm here: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal.',
                    wait_speed: 10, label: 'OUTPUT 15 MW' },
                  /* THE RELATIONSHIP THIS LEG TEACHES (OWNER RULING, 2026-10-14: "Change as you recommend" -- chart-led, one
                   * graded relation per leg): the program leads, the plant lags. LOAD raises TREF at once; the water only follows
@@ -3743,8 +3749,8 @@
                  { p: 'tavg_tref_dev_c', op: 'moves', dir: 'down', v: 1.111,   /* a full 2 degF: the tile draws whole degrees, and 1.5 could tick on a one-degree change */
                    window: 90, with: { p: 'load_target_mwe', op: '>=', v: 10.5 },
                    hl_watch: ['Tavg'],
-                   ask: 'Leave the rods alone until ΔREF, beside the rod drives, has fallen 2 °F. The target temperature rises with the turbine\'s load, and the water takes time to catch up.',
-                   note: 'If you withdrew rods early, this takes 1 to 2 plant-minutes longer.',
+                   ask: 'Leave the rods alone until ΔREF has fallen 2 °F.',
+                   note: 'The target temperature rises with the load, and the water takes time to catch up.',
                    wait_speed: 5,
                    overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 4.444,   /* 2.222 -> 4.444 (#870 layman S-3): LOAD pressed 2 plant-min late peaks at +6.1 degF and still falls 2; MEASURED earned 18 of 18 (chain, 6 seeds, LOAD 0/60/120 s late) */
                     
@@ -3761,9 +3767,21 @@
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 15.5, label: 'LOAD was already set past 15 MW' },
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF'],
                    ask: 'Bring ΔREF back between −1.5 and +5.0 °F for half a plant-minute. If it is below −1.5, tap WITHDRAW; if above +5.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',
-                   note: 'Go on as soon as this line is checked off, even if ΔREF is still rising: the falling boron keeps warming the water, and the next LOAD increase uses that heat. This usually takes 2 to 4 plant-minutes. Colder water shrinks, and letdown shuts off if PRESSURIZER LEVEL falls under 17 %. If LETDOWN reads ISOLATED, press OPEN as soon as the level is above 20 %.',   /* develop-l late_pull: the 17 % cut stays shut until OPEN is pressed (WTSM 4.1.3.1; pwr2_engine 'letdown'); left shut, the reheat fills the pressurizer, hi_pzr_level trip at step 7-8 on 3 of 5 seeds */
-                   wait_speed: 5, label: 'ΔREF between −1.5 and +5.0 °F for half a plant-minute' },
-                 { cmd: { action: 'set_load_target', mwe: 30 }, p: 'load_target_mwe', op: '>=', v: 15.5,
+                   note: 'This usually takes 2 to 4 plant-minutes. Go on even if ΔREF is still rising, because the next LOAD increase uses that heat. If you stop here, press ⏸ (Pause), or keep tapping INSERT whenever ΔREF reads above +5.0 °F. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.',   /* develop-l late_pull: the 17 % cut stays shut until OPEN is pressed (WTSM 4.1.3.1; pwr2_engine 'letdown'); left shut, the reheat fills the pressurizer, hi_pzr_level trip at step 7-8 on 3 of 5 seeds */
+                   wait_speed: 5, label: 'ΔREF between −1.5 and +5.0 °F for half a plant-minute' }],
+          /* + `Rod Speed — Normal` (#735): this is the leg's FIRST rod move and the player arrives from `pwr_startup`, whose last rod step can leave
+           * the selector on another speed. Steps 5, 6, 7, 8 and 10 continue at the speed this step selects. */
+          hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'ΔREF', 'Boron Concentration'] },   /* + Boron Concentration (#962 critic round 1): 4b's "while BORON CHEM falls" */
+        /* THE SECOND MOVE, its own step since 2026-12-23 (see `split`). Same rows, order and grades as old 4g to 4i. */
+        { text: 'Raise the load to 30 MWe: LOAD first, rods second.',
+        why: 'Cooler water shrinks, so PRIMARY PRESSURE and PRESSURIZER LEVEL fall until the water warms again. One move from 10 to 30 MWe with the rods left alone would take the level under 17 %, where letdown shuts off.',
+          aim: 'Two smaller load increases cool the water less than one large one.',
+          control: 'Control Bank', target: 'OUTPUT 30 MWe; ΔREF between −1.5 and +5.0 °F',
+          predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high', 'sg_press_high'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],   /* why these: step 4's comment */
+          trend: ['tavg', 'tref', 'mwe', 'power'], window: 900, pair: ['tavg', 'tref'],
+          cmd: { action: 'set_load_target', mwe: 30 }, hold: 1400, wait_hint: false,
+          accs_ordered: true,
+          accs: [{ cmd: { action: 'set_load_target', mwe: 30 }, p: 'load_target_mwe', op: '>=', v: 15.5,
                    hl: ['Load Setpoint'],
                    ask: 'Set LOAD to 30 MW.',
                    wait_speed: 1, label: 'LOAD set to 30 MW' },
@@ -3772,8 +3790,8 @@
                   * stage 5, 561-563 degF): conditional, as 10-11 are (ruling 2026-09-25 "Make them conditional"). */
                  { p: 'mwe_output', op: '>=', v: 29.5,   /* rc8f (2026-09-27): the tile draws OUTPUT with r0 (whole MW), so 'reach N MW' is met at its render floor N-0.5 -- the old '> N-2' ticked while the tile read N-2 or N-1 (the #749 trap). 7b (90 MW) is the exception, see there */
                    hl_watch: ['Generator Output', 'Tavg'],
-                   ask: 'Wait for OUTPUT to reach 30 MW. ΔREF falls because the target temperature rises with the turbine\'s load. If it is below −1.5, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.',
-                   note: 'You may see an alarm here: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal. One plant-minute is 6 seconds at 10×.',
+                   ask: 'Wait for OUTPUT to reach 30 MW. If ΔREF is below −1.5, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.',
+                   note: 'You may see an alarm here: Pressurizer Pressure Low. This is normal. One plant-minute is 6 seconds at 10×.',
                    wait_speed: 10, speed_text: '10× while OUTPUT rises.', label: 'OUTPUT 30 MW' },
                  /* THE MIDDLE OF THE BAND, NOT ITS FLOOR (OWNER, 2026-11-03, #825: "when raising the temperature when
                   * pulling rods shouldnt the target temp be in the middle of the green zone not the edge of it?"). The
@@ -3785,17 +3803,12 @@
                  { p: 'tavg_tref_dev_c', op: '~', v: 0.972, tol: 1.833, hold_s: 30, latch: true,   /* the climb band, see 4f */
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF', 'Reactor Power'],
                    ask: 'Bring ΔREF back between −1.5 and +5.0 °F for half a plant-minute. If it is below −1.5, tap WITHDRAW; if above +5.0, tap INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute.',
-                   note: 'If you stop here, press ⏸ (Pause). If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. This line usually takes 2 to 4 plant-minutes. ΔREF may keep rising after that, and the next LOAD increase brings it down. Keep AVG COOLANT TEMPERATURE under 590 °F in every stage, because the plant trips on high temperature before it trips on high power. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see two alarms: Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the warmer water raises SG PRESS until the ATMOS DUMP opens, near 1055 psi. This is normal, and they clear by themselves.',   /* critic L1: the cut can land while 4h is live */
+                   note: 'If you stop here, press ⏸ (Pause), or keep tapping INSERT whenever ΔREF reads above +5.0 °F. In every stage, keep AVG COOLANT TEMPERATURE under 590 °F, because high temperature trips the reactor. If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. You may see two alarms: Heatup Rate High, and Steam Generator Pressure High until the ATMOS DUMP opens near 1055 psi. This is normal, and they clear by themselves.',   /* critic L1: the cut can land while 4h is live */
                    wait_speed: 5, label: 'ΔREF between −1.5 and +5.0 °F for half a plant-minute' },
                  { cont: true, p: 'power_pct', op: '>', v: 28, label: 'REACTOR POWER near 30 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, latch: true,   /* latched 2026-12-23: a player who pauses on the lit card warms past 576 °F, and Continue went dark */
                    label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' }],
-          /* + `Rod Speed — Normal` (#735, develop's item 5 sweep): the text says "at MED" and this
-           * is the leg's FIRST rod move. The player arrives from `pwr_startup`, whose last rod
-           * step (13 since the 2026-09-23 reconcile) says "Press SLOW", so the selector IS at SLOW and nothing before this step changes it —
-           * steps 1-3 touch boron and the turbine only. The press is genuinely required here, and
-           * only here: steps 5, 6 and 8 CONTINUE at the speed this step selects and get no ring. */
-          hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },   /* + Boron Concentration (#962 critic round 1): 4b's "while BORON CHEM falls" */
+          hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF'] },
         { text: 'Raise the load to 50 MWe the same way.',
         why: 'Cold water shrinks, so PRIMARY PRESSURE falls in each stage until the rods warm the water again. Xenon starts building up now. It is a gas the reaction makes, and it absorbs neutrons. Boron makes up for it over hours, and rods over minutes.',
           predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high', 'sg_press_high'], control: 'Control Bank', target: 'OUTPUT 50 MWe; ΔREF between −1.5 and +5.0 °F',
@@ -3818,6 +3831,7 @@
                  { p: 'mwe_output', op: '>=', v: 49.5,
                    hl_watch: ['Generator Output', 'Tavg'],
                    ask: 'Wait for OUTPUT to reach 50 MW. ΔREF falls because the target temperature rises with the turbine\'s load. If it is below −1.5, tap WITHDRAW, one tap per degree off, up to 8 in one go, then wait a plant-minute.',
+                   note: 'If you step away, press ⏸ (Pause) first. With the clock running and no one at the rods, the reactor can trip.',   /* MEASURED 2026-12-23: left alone after LOAD 50, the plant trips 30 plant-minutes later on pressurizer level high with 30 steps in, 84 on steam generator level low with the rods where step 5 left them (seeds 42 7 123) */
                    // layman chain pass 2 S-2 (2026-10-15): the next line is dark on this ordered step, so the old note read as "wait for it"; 136 wall-s lost at 1x. Pulls before 5b ticks were the authored intent (38558766's parent: "without waiting for OUTPUT")
                    wait_speed: 10, speed_text: '10× while OUTPUT rises.', label: 'OUTPUT 50 MW' },
                  { p: 'tavg_tref_dev_c', op: '~', v: 0.972, tol: 1.833, hold_s: 30, latch: true,   /* the climb band, see 4f */
@@ -3827,7 +3841,7 @@
                     * live. MEASURED (seed 42): typical ON at +381 s, 2230 psia / 565.8 °F / 53.5 % power, OFF 2 s later; 15 mistake routes
                     * the same or ON +428-436 s for 2 s; late_pull_7 4 s, cold_late_5 161 s; NOT lit on the main chain (hence "can"). The 2 s is the global alarm_min_on_s
                     * holding a noise touch (deviation -7.4 to -9.5 vs the -10 setpoint), so the note gives no duration. */
-                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If letdown stays shut, the warming water fills the pressurizer and trips the reactor. If you stop here, press ⏸ (Pause). If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from step 4. This is normal, and each one clears by itself.',
+                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If letdown stays shut, the warming water fills the pressurizer and trips the reactor. If you stop here, press ⏸ (Pause). If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from the last LOAD increase. This is normal, and each one clears by itself.',
                    wait_speed: 5, label: 'ΔREF between −1.5 and +5.0 °F for half a plant-minute' },
                  { cont: true, p: 'power_pct', op: '>', v: 47, label: 'REACTOR POWER near 50 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, latch: true, label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],
@@ -3855,6 +3869,7 @@
                    overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 2.806, label: 'ΔREF is above +5.0 °F, so the water is warm enough for the next LOAD increase' },   /* "885" as BORON CHEM draws it, [884.5, 885.5) */
                    hl_watch: ['Boron Concentration', 'ΔREF'],
                    ask: 'Wait for BORON CHEM to read 885 ppm or below, or for ΔREF to read above +5.0 °F. The falling boron warms the water, and the next LOAD increase uses that heat.',   /* develop-l: 'Up to about 15 plant-minutes' cut (reviewer M2): on the ΔREF card 6a is met on entry on every route (MEASURED, replay 0 s; raise_no_6a_insert retired) */   /* #944: MEASURED 6a ticks 1.2-15.2 plant-min (typical 11.7) and 0-12 sets (typical 8), routes following the INSERT rule; the old '12 to 16' and '4 to 11' held on no route that did */
+                   note: 'If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %. If it stays shut, the warming water fills the pressurizer and trips the reactor.',
                    wait_speed: 10, speed_text: '10× while the boron falls.', label: 'BORON CHEM 885 ppm or below' },
                  { cmd: { action: 'set_load_target', mwe: 75 },
                    hl: ['Load Setpoint'],
@@ -3929,7 +3944,7 @@
                    wait_speed: 10, label: 'BORON CHEM 860 ppm or below' },
                  { p: 'tavg_tref_dev_c', op: '>=', v: 3.861,   /* +7.0 degF on ΔREF at LOAD 95 MW, its render floor; the warm point was AVG COOLANT TEMPERATURE 586 degF = ΔREF +7.06 degF against TREF 578.4 degF at 95 MW (pwr2_dumpctl.tref) */
                    /* the player who took LOAD straight to 100: pulls at full load are what this row exists to avoid, so step 9 recovers it */
-                   overtaken: { p: 'load_target_mwe', op: '>=', v: 97.5, label: 'LOAD was already raised to 100 MW; step 9 checks the temperature' },
+                   overtaken: { p: 'load_target_mwe', op: '>=', v: 97.5, label: 'LOAD was already raised to 100 MW; step 10 checks the temperature' },
                    hl: ['Withdraw'], hl_watch: ['ΔREF', 'Control Rod Position'],
                    /* #963 S-5: the note's "Keep ... under 590 °F" is step 4i's ruled caution (2026-09-24, "Relax the caution"), repeated where the
                     * climb runs closest: MEASURED step-8 peak 585.5-585.8 degF on the typical route (seeds 42/7/123/1/2) and the cold and
@@ -3946,7 +3961,7 @@
                   * when it came first, because the pulls belong to the row above) */
                  { p: 'mwe_output', op: '>=', v: 94.5,
                    /* the player who took LOAD to 100 skipped the warm-up (its row overtaken): a cool plant stops short here too */
-                   overtaken: { p: 'governor_valve_pct', op: '>=', v: 99, live: true, label: 'GOVERNOR is at 100 % and OUTPUT is short of the load: the water is too cool. Step 9 warms it.' },
+                   overtaken: { p: 'governor_valve_pct', op: '>=', v: 99, live: true, label: 'GOVERNOR is at 100 % and OUTPUT is short of the load: the water is too cool. Step 10 warms it.' },
                    hl_watch: ['Generator Output', 'Tavg'],
                    ask: 'Wait for OUTPUT to reach 95 MW.',
                    wait_speed: 10, speed_text: '10× while OUTPUT rises.', label: 'OUTPUT 95 MW' },
@@ -3960,7 +3975,7 @@
                     * (MEASURED, 10 samples), so 99. `live`: the relief holds only while the governor still reads it -- an
                     * earlier pinned spell in the step must not skip the row on a plant since warmed (review H3, past_619).
                     * A plant making its load ticks this row as itself first. Step 9's note is the way back. */
-                   overtaken: { p: 'governor_valve_pct', op: '>=', v: 99, live: true, label: 'GOVERNOR is at 100 % and OUTPUT is short of 100 MW: the water is too cool. Step 9 warms it.' },
+                   overtaken: { p: 'governor_valve_pct', op: '>=', v: 99, live: true, label: 'GOVERNOR is at 100 % and OUTPUT is short of 100 MW: the water is too cool. Step 10 warms it.' },
                    hl_watch: ['Generator Output', 'Tavg'],
                    ask: 'Wait for OUTPUT to reach 100 MW.',
                    wait_speed: 10, speed_text: '10× while OUTPUT rises.', label: 'OUTPUT 100 MW' },
@@ -3998,7 +4013,7 @@
                     * 100.5 since 2026-12-23: the tile wanders about its value, and one read at or under 101.0 over a true 101.5 still cost a tap (chained,
                     * seed 42). MEASURED chained at 100.5, seeds 42, 4, 2, 7: none cut, the step takes 5.3 to 7.3 plant-min as before. */
                    ask: 'Hold ΔREF within ±1.5 for 5 plant-minutes. If below −1.0, tap WITHDRAW; above +1.0, INSERT: one tap per degree off, up to 8 in one go, then wait a plant-minute. Above 100.5 % REACTOR POWER, limit WITHDRAW to one tap.',
-                   note: 'The rods stop withdrawing at 103 % REACTOR POWER. If a tap does nothing, wait a plant-minute and tap again. If ΔREF stays below −1.0 °F with CONTROL ROD POSITION at 619 or more, set LOAD to 95 MW, warm to ΔREF +7.0 °F as in step 8, then set LOAD to 100 MW. You may see an alarm: Pressurizer Pressure Low, because the last LOAD increase cooled the water. This is normal.',
+                   note: 'The rods stop withdrawing at 103 % REACTOR POWER. If a tap does nothing, wait a plant-minute and tap again. If ΔREF stays below −1.0 °F with CONTROL ROD POSITION at 619 or more, set LOAD to 95 MW, warm to ΔREF +7.0 °F as in step 9, then set LOAD to 100 MW. You may see an alarm: Pressurizer Pressure Low, because the last LOAD increase cooled the water. This is normal.',
                    label: 'ΔREF held within ±1.5 °F for 5 plant-minutes' }],
           hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Reactor Power', 'Generator Output', 'Tavg', 'ΔREF'] },
         /* STEPS 10-12 REMOVED 2026-09-26 (workbench-e) *(OWNER DIRECTIVE, 2026-09-26: "I don't think
@@ -4604,7 +4619,7 @@
                    overtaken: { p: 'power_pct', op: '<', v: 85,
                      label: 'the rods took REACTOR POWER down ahead of the load, so AVG COOLANT TEMPERATURE fell instead of rising' },
                    ask: 'Type 75 in LOAD, press Enter. While OUTPUT falls, check once a plant-minute: if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.',
-                   note: 'At the turbine card\'s RATE of 5 MW/min, OUTPUT comes down in 5 plant-minutes (30 seconds at 10×) and the steam dump stays shut. A faster RATE makes the steam dump ready to open (its card reads ARMED), and step 5 resets it. INSERT is in the CONTROL column. The inserts keep AVG COOLANT TEMPERATURE under about 593 °F. You may see an alarm as OUTPUT nears 75 MW: Pressurizer Level Above Program. The water is hot, so it takes up more room. This is normal, and the alarm clears once the inserts cool the water.',   /* #881 measured 5 MW a plant-minute arming C-7 when each cut landed whole; since #959 the LOAD box walks at RATE (default 5 %/min) and the C-7 signal stays under its 5 %/min arm */
+                   note: 'At the turbine card\'s RATE of 5 MW/min, OUTPUT comes down in 5 plant-minutes (30 seconds at 10×) and the steam dump stays shut. A faster RATE makes the steam dump ready to open (its card reads ARMED), and step 5 resets it. INSERT is in the CONTROL column. The inserts keep AVG COOLANT TEMPERATURE under about 593 °F. You may see three alarms as OUTPUT nears 75 MW: Pressurizer Level Above Program, Pressurizer Level High and Coolant Temperature Above Program. The water is hot, so it takes up more room. This is normal, and they clear once the inserts cool the water.',   /* #881 measured 5 MW a plant-minute arming C-7 when each cut landed whole; since #959 the LOAD box walks at RATE (default 5 %/min) and the C-7 signal stays under its 5 %/min arm */
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2,
@@ -4760,7 +4775,7 @@
            * SUPERSEDED 2026-09-26 (walked card): 15-21 steps, 04_lower_power.md Notes. */
           wait_speed: 10, accs_ordered: true,   /* 5 -> 10x and ORDERED (OWNER, 2026-11-03, #825, see step 2): the insert rule rides on a with the cuts; b keeps inserting into the band once OUTPUT has settled; c checks REACTOR POWER followed, and cannot tick before the cuts AND the trim are done (owner, 2026-11-03, #825: 'it checked it off before I finished lowering load to the point temp raised above 577'). Taps, not held MED pulls, at 10x. */
           accs: [{ p: 'mwe_output', op: '~', v: 30, tol: 2, ask: 'Type 2 in RATE and 30 in LOAD, pressing Enter after each. While OUTPUT falls, check once a plant-minute: if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.',
-                   note: 'At 2 MW/min, OUTPUT comes down in 10 plant-minutes. At low load the reactor is slower to follow the turbine. At 5 MW/min the coolant gets hot enough to light the steam generator pressure alarm (SG PRESS HI). The inserts keep AVG COOLANT TEMPERATURE under about 570 °F.',
+                   note: 'At 2 MW/min, OUTPUT comes down in 10 plant-minutes. At low load the reactor is slower to follow the turbine. At 5 MW/min the coolant gets hot enough to light the steam generator pressure alarm (SG PRESS HI). The inserts keep AVG COOLANT TEMPERATURE under about 570 °F. You may see an alarm: Pressurizer Pressure Low. This is normal.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 30 MW' },
                  /* THE CUTS ARE DONE AND THE RISE HAS HAPPENED (OWNER, 2026-11-03, #825: "I think the issue is that it saw
@@ -5638,10 +5653,12 @@
            * '(observe)', so `stepHlLabels`' fallback produces no press target at all. */
           hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure', 'Pressurizer Level'] },
         { text: 'Connect RHR to the reactor water so it can cool the plant.',
-        why: 'ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi. HX SPLIT is the share of the flow that goes through the heat exchanger, so it now sets how fast the plant cools. 7 % is a gentle start.',
+        why: 'ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi. HX SPLIT is the share of the flow that goes through the heat exchanger, so it now sets how fast the plant cools. It may read 100 %, so you turn it down before you connect RHR. 7 % is a gentle start.',
           aim: 'From here until the plant is cold, RHR carries the heat out.',
           control: 'Residual Heat Removal (RHR)', target: 'ALIGN lit on the RHR card; HX SPLIT 7 %',
-          cmd: { action: 'set_rhr', active: true }, hold: 60,
+          cmd: { action: 'set_rhr_hx', pct: 7 }, hold: 60,
+          /* THE SPLIT FIRST, THEN ALIGN (2026-12-23, manual review): MEASURED seed 7, ALIGN pressed with the split still at 100 % took the coolant
+           * from 341 to 314 degF in about 2 minutes and to 280 in 5, and letdown shut on low level. */
           /* HX SPLIT IS GRADED NOW (#739, 2026-09-13), AND #739's OWN REASON FOR IT WAS WRONG.
            * The issue argued the check is not vacuous because `pwr2_engine.js:707` initialises
            * `hx_fraction = 0`. That line is inside `if (ic.cold)` and this leg starts from
@@ -5656,16 +5673,16 @@
            * throttled there ticks the box. `rhr_hx_fraction` is a FRACTION on the wire and 7 %
            * on the card; tol 0.02 is +/- 2 points. */
           wait_speed: 1, speed_text: true,
-          accs: [{ p: 'rhr_valve_open', op: '>', v: 0,
+          accs: [{ p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02,
+                   hl: ['RHR — HX Split'],
+                   ask: 'Type 7 into HX SPLIT on the RHR card and press Enter.',
+                   label: 'HX SPLIT at 7 %' },
+                 { cmd: { action: 'set_rhr', active: true },
+                   p: 'rhr_valve_open', op: '>', v: 0,
                    hl: ['RHR — Align'], hl_watch: ['Primary Pressure'],
                    ask: 'Press ALIGN on the RHR card.',
-                   label: 'ALIGN lit on the RHR card' },
-                 { cmd: { action: 'set_rhr_hx', pct: 7 },
-                   p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02,
-                   hl: ['RHR — HX Split'],
-                   ask: 'Type 7 into HX SPLIT and press Enter.',
-                   label: 'HX SPLIT at 7 %' }],
-          hl: ['RHR — Align', 'RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Primary Pressure'] },
+                   label: 'ALIGN lit on the RHR card' }],
+          hl: ['RHR — HX Split', 'RHR — Align'], hl_watch: ['Residual Heat Removal (RHR)', 'Primary Pressure'] },
         /* ⚠ THE SPRAY STAYS ON HERE. THIS STEP USED TO SHUT IT AND THAT WAS THE #729 BLOCKER
          * (owner playtest #724 item 19, 2026-09-12: "the RHR put itself into ISOLOATE and now i
          * cant complete this step ... I cant put RHR into ALIGN. THIS IS A BLOCKER.").
