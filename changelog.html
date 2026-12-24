@@ -161,7 +161,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc33</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc34</span>
       <time class="log-date mono" datetime="2026-12-23">23 December 2026</time>
     </summary>
     <ul>
@@ -176,6 +176,8 @@
       <li><span class="log-tag added">Added</span><strong>OPEN and CLOSE buttons beside the valves on the diagram.</strong> The relief valve, its block valve, the accumulator valve, the auxiliary feedwater block valve and the main steam valve each have one.</li>
       <li><span class="log-tag changed">Changed</span><strong>The pressurizer loses heat to the room.</strong> With the heaters off, pressure falls about 110 psi (0.76 MPa) an hour at full power; it was 2.</li>
       <li><span class="log-tag changed">Changed</span><strong>Pressurizer spray with the coolant pump stopped comes from the charging pumps.</strong> It is about a tenth as strong, and more charging makes it stronger. AUTO does not use it.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Leaks in the coolant loop let out what a real hole would.</strong> They let out up to four times too much. With emergency cooling on and the coolant pump running, the fuel now stays safe at every size.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The Small-break LOCA scenario uses a 20 % hole</strong>, 0.62 in² (4.0 cm²), and takes 1 h 40 min of plant time, not 2 h 34 min.</li>
       <li><span class="log-tag changed">Changed</span><strong>AUX FEED WATER has a working AUTO.</strong> AUTO starts the pumps when feedwater is lost. STOP turns those starts off.</li>
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island follows the 1979 order to the end.</strong> The crew’s emergency cooling stops and starts, the block valve, the hydrogen and the coolant pump start each have a step. The plant then stays stable.</li>
       <li><span class="log-tag changed">Changed</span><strong>Scenarios light the board only when you must act.</strong> Point at any step to see its parts.</li>
