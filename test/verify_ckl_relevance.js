@@ -1300,10 +1300,10 @@ function readMenu(page) {
       await page.waitForTimeout(1200);
       var real = await page.evaluate(function () {
         var st = (window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'pwr_startup'; })[0] || {}).steps || [];
-        var row = ((st[10] || {}).accs || [])[1] || {};
-        return { show: row.show_1m === true, op: row.op, reach: row.reach_1m, below: row.below_1m, n: (String(row.ask_1m || '').match(/\{pred\}/g) || []).length };
+        var row = ((st[10] || {}).accs || [])[1] || {}, act = ((st[10] || {}).do || []).filter(function (d) { return d.t_1m && d.rows.indexOf(1) >= 0; })[0] || {};
+        return { show: row.show_1m === true, op: row.op, reach: row.reach_1m, below: row.below_1m, n: (String(act.t_1m || '').match(/\{pred\}/g) || []).length };
       });
-      ck('#11b: the shipped row is display-only show_1m on its own STARTUP RATE band, its ask_1m names {pred}',
+      ck('#11b: the shipped row is display-only show_1m on its own STARTUP RATE band, its action (t_1m) names {pred}',
          real.show && real.op === '~' && real.reach == null && real.below == null && real.n >= 1, JSON.stringify(real));
       await page.evaluate(function () {
         var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_show_probe'; });
