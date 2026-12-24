@@ -2326,7 +2326,7 @@ function runJob(legId, routeId, mutId, ctx) {
             ticked_s: (S.rowsMetAt[i] - S.t0) }); } }
         else S.ltT[i] = null;
       }
-      var band = e.op === '~' && !e.latch, heldS = t() - (S.rowsMetAt[i] == null ? t() : S.rowsMetAt[i]);
+      var band = (e.op === '~' && !e.latch) || e.now,   /* `now` (2026-12-24): the player let the switch go, or the level left */ heldS = t() - (S.rowsMetAt[i] == null ? t() : S.rowsMetAt[i]);
       if (S.rowsMet[i] && !r.met && !e.cont && !e.hidden && !(band && heldS >= PASS_S))
         flags.push({ kind: 'untick', step: k + 1, row: i + 1, label: e.label, t_min: (t() - T0) / 60, held_s: heldS });
       S.rowsMet[i] = !!r.met;
@@ -3297,7 +3297,7 @@ function runJob(legId, routeId, mutId, ctx) {
          * plant-seconds; `if_row_unmet`: fires only while that row (1-based) still reads unmet -- the player acts on
          * what the card shows, so a row the card has ticked is not pressed again */
         if (w.after_row != null) {
-          if (!(c2.accs && c2.accs[w.after_row - 1] && c2.accs[w.after_row - 1].met)) return;
+          if (S.memo['ar' + i] == null && !(c2.accs && c2.accs[w.after_row - 1] && c2.accs[w.after_row - 1].met)) return;   // once met: this very slip can take the tick off again
           if (S.memo['ar' + i] == null) S.memo['ar' + i] = t();
           if (t() - S.memo['ar' + i] < (w.after_row_s || 0)) return;
         }

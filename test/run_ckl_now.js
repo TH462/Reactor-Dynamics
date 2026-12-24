@@ -2,7 +2,7 @@
  *   1 every one-sided reading of the nine walkthroughs is in RD.CKL_NOW: true, a number to let go at (on the far side of the row's own), or the reason why it stays;
  *   2 each of them goes off again, or stays, as the table says; noise between the two numbers changes nothing;  3 a tick in an older save stands while it is true and goes when it is not;
  *   4 Shutdown Part 3 step 3 on the plant: BLOCK pressed again puts Continue out;  5 the automatic time warp waits for every number that is typed (all nine);
- *   6 Plot point pressed three times at one rod position leaves the prediction;  7 HX SPLIT 100 % is not "11 to 14 %".   Each check is run again on a broken copy and must red. */
+ *   6 Plot point pressed three times at one rod position leaves the prediction;  7 HX SPLIT 100 % is not 11 %.   Each check is run again on a broken copy and must red. */
 var Q = require('./run_ckl_phone_line.js'), RD = globalThis.RD, S = RD.CklShort, IL = RD.InstructorLayer, N = RD.CKL_NOW, pass = 0, fail = 0;
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
 function P(id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0]; }
@@ -53,8 +53,8 @@ var app = require('fs').readFileSync(require('path').join(__dirname, '../ui/app.
 
 function plot() { var C = RD.OneOverMCore, x = [0, 383, 436, 470, 484, 484, 484], y = [1, 0.6855, 0.3537, 0.1465, 0.0581, 0.0583, 0.0579], v = C.predictSteps(x.map(function (q, i) { return { x: q / 627, y: y[i] }; }), 627); return v > 484 && v < 510 ? [] : ['prediction ' + v]; }
 ck('Plot point pressed three times at one position: the prediction stays', !plot().length, plot().join());
-var hx = P('pwr_cooldown').steps[10].accs[0]; function split() { var b = []; if (rider(hx)(1, 8)) b.push('100 % ticks ' + hx.tick); if (!rider(hx)(0.11, 8)) b.push('11 % does not tick'); var r = rider(hx); r(0.11, 8); if (!r(0.23, 8)) b.push('23 % loses the tick'); if (r(1, 8)) b.push('100 % later keeps the tick'); return b; }
-ck('HX SPLIT: 11 ticks, 23 later is fine, 100 is not', !split().length, split().join(' | '));
-red('no upper limit', function () { hx.op = '>='; hx.v = 0.105; }, function () { hx.op = '~'; hx.v = 0.125; }, split);
+var hx = P('pwr_cooldown').steps[10].accs[0]; function split() { var b = []; if (rider(hx)(1, 8)) b.push('100 % ticks ' + hx.tick); var r = rider(hx); if (!r(0.11, 8)) b.push('11 % does not tick'); if (!r(0.32, 8)) b.push('a later 32 % loses the tick'); return b; }
+ck('HX SPLIT: 11 ticks and stays while it is raised by 3, 100 does not tick', !split().length, split().join(' | '));
+red('no upper limit', function () { hx.op = '>='; hx.v = 0.105; }, function () { hx.op = '~'; hx.v = 0.11; }, split);
 var L17 = P('pwr_startup').steps[16].accs; ck('Startup Part 2 step 17 asks for LOAD 10, and OUTPUT inside a band', L17.some(function (e) { return e.p === 'load_cmd_mwe' && e.op === '~' && e.v === 10; }) && L17.some(function (e) { return e.p === 'mwe_output' && e.op === '~'; }));
 console.log('\n  run_ckl_now: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
