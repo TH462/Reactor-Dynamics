@@ -244,7 +244,7 @@ if (buildErr) {
     /full source: https:\/\/github\.com\/TH462\/Reactor-Dynamics/.test(built.html.slice(0, 800)) ? 'source offer' : null);
 
   // The retired engine's scenarios (kept as authored content) must not ride into the bundle.
-  var retired = scripts.concat(built.js.map(String)).filter(function (h) { return /scenarios\/pwr_/.test(h); });
+  var retired = scripts.concat(built.js.map(String)).filter(function (h) { return /scenarios\/pwr_(?!instructor_rules\.js)/.test(h); });   // the Instructor's rules are for the shipped plant
   check('BUNDLE', 'dist', 'no retired scenarios/pwr_* script (' + retired.length + ')',
     retired.length === 0 ? 'clean' : null);
 

@@ -96,7 +96,7 @@ var PASS_S = 10;
  * see the grading block in verdicts() */
 var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)   WR_PAUSE_S: the same knob for a pausing mistake's `ack_s`.
-var BOUND_FLOOR_S = 1800;
+var BOUND_FLOOR_S = +(process.env.WR_BOUND_S || 1800);   // WR_BOUND_S: a measurement knob (run_instructor_rules' waiting player), never the gate
 var CMDWAIT_S = 120;    // a rod row waited on with every graded row met (pass 7 S-1: 3 plant-min dark)
 /* lower power: the alarms a load cut taken at once raised on the chain (layman pass 7; SG PRESS HIGH
  * at step 4, 2026-09-26) */
@@ -1896,12 +1896,15 @@ function runJob(legId, routeId, mutId, ctx) {
       if (a.condition && !L._evaluateCondition(a.condition, ins)) return;
       var m = a.direction === 'high' ? a.setpoint - v : v - a.setpoint;
       if (!o[a.id] || m < o[a.id].m) o[a.id] = { m: m, v: v, t: Math.round(t() - S.t0) }; }); }
+  /* WR_TAP=<module>: `module(s, svc, legId)` is called on every tick (test/run_instructor_rules_a.js: the Instructor's rules watch the
+   * same six walkthroughs, and its mistake cases act inside the call). Never set on the gate; a returned snapshot replaces `s`. */
+  var TAP = process.env.WR_TAP ? require(process.env.WR_TAP) : null;
   /* REAL SECONDS (2026-12-23, lane/raise4): `wall_s` per step = plant time over the clock rate the service granted, i.e. what the player
    * waits through at the card's own speeds (presses, reading and reaction not counted). `row_wall`: the same, per first unmet drawn row. */
   function wallTick(t0) { if (!(cur >= 0 && out[cur] && s && s.metadata)) return; var d = (s.metadata.sim_time - t0) / Math.max(1, svc.timeAcceleration || 1); if (!(d > 0)) return; RW.wall += d;
     out[cur].wall_s = (out[cur].wall_s || 0) + d; var c = s.instructor && s.instructor.checklist, q = c && c.accs ? c.accs.findIndex(function (x) { return !x.met; }) : -1;
     var rw = out[cur].row_wall = out[cur].row_wall || {}; rw[q] = +((rw[q] || 0) + d).toFixed(2); }
-  function tick() { var t0w = s && s.metadata ? s.metadata.sim_time : null, r = svc.tick(); if (r) s = r; if (t0w != null) wallTick(t0w); watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_NEAR) nearTrack(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
+  function tick() { var t0w = s && s.metadata ? s.metadata.sim_time : null, r = svc.tick(); if (r) s = r; if (TAP && s) s = TAP(s, svc, legId) || s; if (t0w != null) wallTick(t0w); watchPull(); watchdogTrack(); if (process.env.WR_PEAKS) peaks(); if (process.env.WR_NEAR) nearTrack(); if (process.env.WR_MON) mon(); if (process.env.WR_HLOG) hlog();
     if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
@@ -3812,9 +3815,10 @@ function verdicts(r) {
   if (dhs.length) v.dref_hold = { ok: dhs.every(function (x) { return (x.h.run || 0) <= GR + 1e-9; }), name: 'every ΔREF hold row ticks with the ROD CONTROL tile inside the band it prints for the whole hold, bar readout-noise spells of the hold\'s grace (2 plant-s) or less',
     note: dhs.map(function (x) { return x.n + String.fromCharCode(96 + x.h.row) + ' worst ' + x.h.worst.toFixed(1) + '/' + x.h.band + ' longest out ' + (x.h.run || 0).toFixed(1) + ' s'; }).join(', ') };
   var wpx = (r.steps || []).filter(function (st) { return st.wait_top != null && st.wait_hi > st.wait_top; });
-  if ((r.steps || []).some(function (st) { return st.wait_top != null; }))
+  /* on Raise Power always, wait or no wait: whether a ride meets one is the seed's business, and the count moved with it (CI run 51518140595: 141 for 140; 138 to 141 over 8 seeds) */
+  if (r.leg === 'pwr_raise_power' || (r.steps || []).some(function (st) { return st.wait_top != null; }))
     v.wait_peak = { ok: wpx.length === 0, name: 'a boron wait keeps AVG COOLANT TEMPERATURE at or under its stage\'s band top',
-      note: (r.steps || []).filter(function (st) { return st.wait_top != null; }).map(function (st) { return 'step ' + st.n + ' peaked ' + st.wait_hi + ' against ' + st.wait_top + ' °F, ' + (st.wait_sets || 0) + ' sets'; }).join('; ') };
+      note: (r.steps || []).filter(function (st) { return st.wait_top != null; }).map(function (st) { return 'step ' + st.n + ' peaked ' + st.wait_hi + ' against ' + st.wait_top + ' °F, ' + (st.wait_sets || 0) + ' sets'; }).join('; ') || 'no boron wait in this ride' };
   var AF = r.after, afm = misP && misP.no_after;
   if (AF && !afm) {
     var AFA = ['cooldown_rate_high', 'pzr_pressure_low', 'sg_press_high'], afb = AF.on.concat(AF.raised).filter(function (x) { return AFA.indexOf(x.split('@')[0]) >= 0; });

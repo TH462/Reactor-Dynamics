@@ -582,6 +582,7 @@
       scramMsg: false,     // the standing instructor comment is OURS to take down
       strandRow: -1,       // #965 — the active step's row whose `strand` condition stands (-1 none), published as `strand_notice`
       strandMsg: false,    // #965 — the standing instructor comment is the strand notice's, OURS to take down
+      rules: null,         // the Instructor's rules (`_rulesTick`): { state, refused, dropped, msg, fixed }, plain JSON, saved in `checklist.rules`
       watch: {},           // WATCHDOG_SPEC §7 — per-watch state { armed, since, broken, rec, fixed_at, seq }, saved in `checklist.watch`
       // Behind-the-scenes failures fired on the CURRENT step (#670): `fired` is the once-per-
       // entry keys, `injected` the failure ids the snapshot publishes. Both reset per step.
@@ -678,6 +679,7 @@
     var c = this.checklist;
     if (!c || c.complete) return;
     if (index != null && index !== c.idx) return;
+    if (this._rulePaused()) return;   // the Instructor has paused this step; "Leave it" or the fix lets it go on
     /* Continue on a step the instruments already satisfied is a confirmation, not a hand
      * tick: the record keeps 'auto' (HR1 — graded off the instrument). 'manual' is only a
      * step ticked before its acceptance was met (harnesses; the board's Continue is dark). */
@@ -1413,6 +1415,10 @@
   InstructorLayer.scramNoticeMsg = scramNoticeMsg;
 
   InstructorLayer.prototype._stepChecklist = function (snapshot) {
+    this._gradeChecklist(snapshot);
+    if (this._rulePaused()) this.checklist.awaitingAck = false;   // the Instructor has paused the step: Continue stays dark
+  };
+  InstructorLayer.prototype._gradeChecklist = function (snapshot) {
     var simTime = (snapshot && snapshot.metadata && snapshot.metadata.sim_time) || 0;
     var c = this.checklist;
     // #715 — re-graded every tick the banner is shown, not once at the step-off:
@@ -1434,9 +1440,11 @@
       c.scramSeen = false;
       if (c.strandMsg) { this.pendingMessage = null; c.strandMsg = false; }   /* #965, same rule as the trip notice */
       c.strandRow = -1;
+      c.rules = null;
       this._watchTick(c, snapshot, simTime);   // retires every watch (the run is complete)
       return;
     }
+    this._rulesTick(c, snapshot, simTime);   // before the watchdog, which stays silent where a rule speaks
     this._watchTick(c, snapshot, simTime);   // WATCHDOG_SPEC — graded every tick like a `steady` row, never grades a step
 
     // Preconditions (#395) — grade each authored {p, op, v, tol} against the LIVE
@@ -1706,7 +1714,7 @@
       var self0 = this, otMet = this._grade(snapshot, st.overtaken).met ||
         (st.overtaken.or || []).some(function (q) { return self0._grade(snapshot, q).met; });
       c.overtakenStreak = otMet ? (c.overtakenStreak || 0) + 1 : 0;
-      if (c.overtakenStreak >= ACC_STABLE_N) {
+      if (c.overtakenStreak >= ACC_STABLE_N && !this._rulePaused()) {
         var otText = st.overtaken.text || 'The plant has moved past this step.';
         /* ⚠ CHECK OFF FIRST, THEN SPEAK (#749 item 4, 2026-09-18). `_checklistCheckOff` now
          * retires the outgoing step's comment, so setting `pendingMessage` BEFORE this call —
@@ -2768,6 +2776,10 @@
       this._continueRequested = (typeof command.button === 'string' && command.button) ? command.button : true;
       return null;
     }
+    if (command && command.action === 'instructor_leave') {   // the "Leave it" button on the Instructor's message
+      this._ruleLeave(command.id);
+      return null;
+    }
     if (command && command.action === 'instructor_interact') {
       return this._handleInteract(command);
     }
@@ -3210,6 +3222,7 @@
         else if (row && c.idx === idx && row.met && !row.overtaken && !row.implied) s.armed = true;
         if (!s.armed) continue;
       }
+      if (this._ruleCovers(c, w)) { s.since = null; s.broken = false; s.rec = null; s.fixed_at = null; continue; }   // one mistake, one voice
       if (tripped) { s.since = null; s.rec = null; continue; }
       if (s.since != null && simTime < s.since) s.since = null;   // the clock went backwards (a Rewind): forget the count
       if (s.rec != null && simTime < s.rec) s.rec = null;
@@ -3234,6 +3247,105 @@
       }
       if (s.fixed_at != null && simTime - s.fixed_at >= WATCH_FIXED_SHOW_S) s.fixed_at = null;
     }
+  };
+  /* THE INSTRUCTOR'S RULES (layers/instructor_rules.js, scenarios/pwr_instructor_rules.js). OFF until the page sends
+   * `{action:'set_instructor_rules', on:true}` (the preview flag `instructor_rules`), so no Node harness hears them.
+   *
+   * THE CADENCE IS ONE PLANT-SECOND AT EVERY SPEED. `_stepChecklist` runs once per broadcast up to 10x (0.05 to 1 plant-s) and
+   * once per plant-second inside the step loop above that (#912, gradeWalkthrough), and this skips a call that comes sooner.
+   *
+   * One message at a time, in the watchdog's own slot (`watch_notice`): the light on the control, the clock hold and the
+   * card's redraw come with it, and the two can never speak together. The reactor trip notice wins over both. */
+  var RULE_EVERY_S = 1;
+  InstructorLayer.prototype.rulesOn = false;
+  InstructorLayer.prototype.setRules = function (on) {
+    this.rulesOn = !!on;
+    if (!this.rulesOn && this.checklist) this.checklist.rules = null;
+  };
+  InstructorLayer.prototype._legRules = function (c) {
+    if (!this.rulesOn || !c || !RD.InstructorRules || !RD.INSTRUCTOR_RULES) return null;
+    if (this._legRulesFor !== c.procedure_id) {
+      this._legRulesFor = c.procedure_id;
+      this._legRulesList = RD.INSTRUCTOR_RULES.filter(function (r) { return r.leg === c.procedure_id; });
+    }
+    return this._legRulesList.length ? this._legRulesList : null;
+  };
+  InstructorLayer.prototype._rulesTick = function (c, snapshot, simTime) {
+    var rules = this._legRules(c);
+    if (!rules) return;
+    var R = c.rules || (c.rules = { state: null, refused: {}, dropped: {}, msg: null, fixed: null });
+    if (R.state && simTime >= R.state.t && simTime - R.state.t < RULE_EVERY_S - 1e-6) return;
+    var out = RD.InstructorRules.step(rules, R.state, snapshot, { leg: c.procedure_id, step: c.idx + 1, t: simTime, refused: R.refused,
+      rows: (c.accsState || []).map(function (a) { return !!(a && a.met); }) });
+    var was = R.msg, m = out.message, q = was && out.state.rules[was.id];
+    R.state = out.state;
+    if (m) {
+      var back = (m.press || []).filter(function (p) { return p.action === 'rewind_to_step'; })[0];
+      var ru = rules.filter(function (r) { return r.id === m.id; })[0] || {};
+      R.msg = { id: m.id, after_trip: !!ru.after_trip, owns_trip: !!ru.owns_trip && !m.doubt, since: m.since, idx: c.idx, pause: m.pause, doubt: m.doubt, say: m.say, why: m.why, next: m.next, hl: m.hl, back: back ? +back.step : null };
+      R.fixed = null;
+      /* the clock comes down once per message, as for a watchdog break: a speed the player picks afterwards stands */
+      if (m.pause && R.dropped[m.id] !== m.since) { R.dropped[m.id] = m.since; this._watchDrop = { id: m.id, rule: true, detail: m.say[this.register] || m.say.learning }; }
+    } else {
+      R.msg = null;
+      /* "back in order" only when the condition itself cleared: not after a trip, a Leave it, or a step the rule does not listen in */
+      if (was && q && !q.on && !q.quiet && was.idx === c.idx) R.fixed = { id: was.id, t: simTime, after_trip: was.after_trip };
+      if (R.fixed && (simTime < R.fixed.t || simTime - R.fixed.t >= WATCH_FIXED_SHOW_S)) R.fixed = null;
+    }
+  };
+  InstructorLayer.prototype._rulePaused = function () {
+    var c = this.checklist;
+    return !!(this.rulesOn && c && !c.complete && c.rules && c.rules.msg && c.rules.msg.pause && (!c.scramSeen || c.rules.msg.after_trip));
+  };
+  InstructorLayer.prototype._ruleLeave = function (id) {
+    var c = this.checklist, rules = this._legRules(c), R = c && c.rules;
+    if (!rules || !R || !R.msg || (id && R.msg.id !== id)) return;
+    R.state = RD.InstructorRules.leave(rules, R.state, R.msg.id, { step: c.idx + 1, t: this._lastSimTime || 0 });
+    R.msg = null; R.fixed = null;
+  };
+  /* M5 -> M6: a command was refused, at this plant time. A rule may ask for it (`refused`). */
+  InstructorLayer.prototype.noteRefusal = function (action, simTime) {
+    var c = this.checklist;
+    if (this._legRules(c) && !c.complete) (c.rules || (c.rules = { state: null, refused: {}, dropped: {}, msg: null, fixed: null })).refused[action] = simTime;
+  };
+  /* Does a rule speak for this watchdog check now? While it stands, is about to, or was told "Leave it".
+   * A `fixable` check also in the rule's own steps: the rule sees the same plant and may be silent on purpose. (MEASURED 2026-12-23: after cooldown.spray_too_long was obeyed the
+   * check cooldown.spray_until_rhr asked for the spray again.) Not a `rewind` check: what was lost earlier, for instance in a save made with the rules off, no rule sees, and
+   * until 2026-12-23 nobody then said that the tanks were at 69 %. */
+  function ruleBusy(st, r) { var q = st && st.rules[r.id]; return !!(q && (q.on || q.quiet || q.since != null)); }
+  InstructorLayer.prototype._ruleCovers = function (c, w) {
+    var rules = this._legRules(c), st = c.rules && c.rules.state;
+    return !!rules && rules.some(function (r) {
+      if (!r.watch || r.watch.indexOf(w.id) < 0) return false;
+      return ruleBusy(st, r) || (w.kind !== 'rewind' && c.idx + 1 >= r.steps[0] && c.idx + 1 <= r.steps[1]);
+    });
+  };
+  /* the same for a row's strand notice: any rule of this walkthrough that speaks, is about to, or was left */
+  InstructorLayer.prototype._rulesBusy = function (c) {
+    var rules = this._legRules(c), st = c.rules && c.rules.state;
+    return !!rules && rules.some(function (r) { return ruleBusy(st, r); });
+  };
+  InstructorLayer.prototype._ruleNotice = function (c) {
+    var R = this._legRules(c) && c.rules, m = R && R.msg, k = c.idx + 1;
+    if (!m && !(R && R.fixed)) return null;
+    var n = { id: m ? m.id : R.fixed.id, rule: true, state: m ? 'broken' : 'fixed', kind: 'rule', step: m && m.back, more: 0, pause: !!(m && m.pause),
+              hl: m ? m.hl.slice() : [], resume_step: k, rewind_ok: !!(m && m.back && (this._rewindSteps || []).indexOf(m.back - 1) >= 0) };
+    n.text = {};
+    ['learning', 'industry'].forEach(function (reg) {
+      var p = {};
+      if (!m) {
+        p.lead = 'Back in order. Carry on with step ' + k + '.';
+        p.lead_fast = 'Back in order. Carry on with step ' + k + '; the clock is back at this step\'s speed.';
+      } else {
+        p.lead = m.say[reg] || m.say.learning; p.body = m.why[reg] || m.why.learning; p.action = 'Do this: ' + m.next;
+        if (m.back && n.rewind_ok) p.button = '\u23ea Back to step ' + m.back;
+        else if (m.back) p.restart = 'That step is no longer saved. Press \u2190 All walkthroughs and start this one again.';
+      }
+      p.text = [p.lead, p.body, p.action, p.button, p.restart].filter(Boolean).join(' ').replace(/\n/g, ' ');
+      n.text[reg] = p;
+    });
+    n.key = n.text.learning.text;
+    return n;
   };
   InstructorLayer.prototype.consumeWatchDrop = function () {
     var r = this._watchDrop; this._watchDrop = null; return r;
@@ -3287,7 +3399,11 @@
    * Withheld entirely while the trip notice owns the panel. */
   InstructorLayer.prototype._watchNotice = function () {
     var c = this.checklist;
-    if (!c || c.complete || c.scramSeen || !c.watch) return null;
+    if (!c || c.complete) return null;
+    /* after a trip only a rule written for it (`after_trip`) speaks; the watchdog leaves the panel to the trip notice */
+    var R = c.rules, on = R && (R.msg || R.fixed), rn = !c.scramSeen || (on && on.after_trip) ? this._ruleNotice(c) : null;
+    if (rn) return rn;
+    if (c.scramSeen || !c.watch) return null;
     var list = InstructorLayer.watchList(c.proc), broken = [], fixed = null;
     for (var i = 0; i < list.length; i++) {
       var s = c.watch[list[i].w.id];
@@ -3335,6 +3451,7 @@
     for (var i = 0; st.accs && i < st.accs.length; i++) {
       if (st.accs[i] && st.accs[i].strand && state[i] && state[i].strandOn && !state[i].met) { row = i; break; }
     }
+    if (this._rulesBusy(c)) { row = -1; this._strandCarry = null; }   // one mistake, one voice
     c.strandRow = row;
     if (row >= 0) {
       this._strandLit = st.accs[row].strand; this._strandCarry = null;
@@ -3988,7 +4105,7 @@
         step_total: this.checklist.proc.steps.length,
         steps_done: this.checklist.done.slice(),
         done_by: this.checklist.doneBy.slice(),
-        acc_met: this.checklist.accMetNow,
+        acc_met: this.checklist.accMetNow && !this._rulePaused(),   // the card, the clock and Continue all read a paused step as not done
         /* THE STEP'S OWN `cmd` FAMILY HAS DESCENDED since the step was entered (2026-09-24
          * layman pass 4, S-1). ui/app.js holds the walkthrough's auto speed at 1× until this is
          * true on a step whose `cmd` is the action, so the fast-forward buys the WAIT and never
@@ -4008,7 +4125,7 @@
          * see `_stepChecklist`. `ui/app.js` draws the panel banner off this and joins it to
          * the card's render key; the instructor's comment is the other half. It changes NO
          * grading: `acc_met`, the per-row verdicts and the step index are untouched. */
-        trip_notice: !!this.checklist.scramSeen,
+        trip_notice: !!this.checklist.scramSeen && !(this._legRules(this.checklist) && this.checklist.rules && this.checklist.rules.msg && this.checklist.rules.msg.owns_trip),
         /* #968 — the cooling-water line in both registers, or null: the player's own change if the step waits on it, else
          * the start that put the water back */
         cw_reset_notice: this.checklist.complete ? null
@@ -4226,6 +4343,8 @@
         /* WATCHDOG_SPEC §7 — each watch's state rides the checkpoint, so a Rewind or load forgets a break that came after the
          * restored moment. Absent in an older save: every watch unarmed, re-armed from the steps already done on the next tick. */
         watch: JSON.parse(JSON.stringify(this.checklist.watch || {})),
+        /* the Instructor's rules ride the checkpoint too: a Rewind to before the mistake forgets it */
+        rules: this.checklist.rules ? JSON.parse(JSON.stringify(this.checklist.rules)) : null,
       } : null,
     };
   };
@@ -4292,6 +4411,7 @@
           cwFollows: cs.cw_follows !== false,
           scramArmed: !!cs.scram_armed, scramSeen: false, scramMsg: false,
           watch: cs.watch ? JSON.parse(JSON.stringify(cs.watch)) : {},
+          rules: cs.rules ? JSON.parse(JSON.stringify(cs.rules)) : null,   // absent in an older save: nothing has been said
         };
       } else if (typeof console !== 'undefined') {
         console.warn('InstructorLayer.loadState: checklist procedure "' + cs.procedure_id + '" not found — dropped.');
