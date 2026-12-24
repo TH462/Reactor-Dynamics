@@ -21,7 +21,11 @@
 .tile { font: 500 10.5px/1.25 var(--mono); letter-spacing: 1px; text-transform: uppercase; padding: 7px 10px; border: 1px solid var(--border); background: var(--bg-panel); color: var(--muted); text-align: center; }
 .tile.lit { color: var(--caution); border-color: #5A4520; background: #1C160B; }
 
-/* the board: whole on a desktop, a close view on a phone (<picture>), where the markers would point at nothing */
+/* the hero picture: the coolant loop on a desktop, the reactor alone on a phone (<picture>) */
+.board img { width: 100%; }
+
+/* the whole board, further down. A phone draws it too small for the markers. */
+.whole { margin: 0 0 28px; border: 1px solid var(--border); background: var(--bg-deep); }
 .shot { position: relative; }
 .shot img { width: 100%; }
 .mk { display: none; position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 1px solid var(--caution); border-radius: 50%; background: var(--bg); color: var(--caution); font: 500 12px/20px var(--mono); text-align: center; }
@@ -33,9 +37,8 @@
   .cap-whole { display: inline; }
   .cap-close { display: none; }
   .phone-note { display: none; }
-  .shot { margin: var(--g) var(--g) 0; }
   .mk { display: block; }
-  .legend { display: flex; margin: 14px var(--g) 0; }
+  .legend { display: flex; margin: 12px 12px 0; }
 }
 @media (min-width: 1200px) {
   .hero { grid-template-columns: 400px minmax(0, 1fr); grid-template-areas: "intro board" "act board"; grid-template-rows: auto 1fr; }
@@ -45,10 +48,8 @@
   .act { padding: 24px 32px 28px 48px; display: flex; flex-direction: column; align-items: flex-start; }
   .ann { margin-top: auto; }
   .alt { margin-bottom: 16px; }
-  .board { border: 0; border-left: 1px solid var(--border); padding: 40px 0 4px; }
-  .shot { margin: 0 28px; }
-  .legend { margin: 12px 28px 0; }
-  .figno { padding: 6px 28px 10px; }
+  .board { border: 0; border-left: 1px solid var(--border); display: flex; flex-direction: column; justify-content: center; }
+  .figno { padding: 10px 28px 12px; }
 }
 
 /* sections share one grid: heading at the left, content at the right */
@@ -89,6 +90,7 @@
 .row h3 small { font: 500 11px var(--mono); color: var(--caution); letter-spacing: 1px; margin-left: 8px; text-transform: none; }
 .row p { margin: 0; }
 .row a { font: 500 14px/44px var(--sans); justify-self: start; }
+.row span a { display: inline-block; }   /* two links in one cell */
 @media (min-width: 1000px) {
   .row { grid-template-columns: 250px minmax(0, 1fr) 150px; align-items: baseline; padding: 18px 0; }
   .row a { line-height: 1.55; justify-self: end; text-align: right; }

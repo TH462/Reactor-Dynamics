@@ -13,7 +13,7 @@
  *   TESTSITE  the same fit with the test-site banner, pill and preview rows showing
  *   TOC       at 1366 px a contents link shows, or shows after a click where ::details-content is unknown
  *   FLAGS     the released home page never lists a preview row, even when site/flags.js does not load
- *   FIGURE    the board caption is the one for the picture that width gets
+ *   FIGURE    the hero caption is the one for the picture that width gets
  *   FILES     nothing the page asks for is missing (srcset is invisible to the build's link walk)
  * and on the home page: under 1.5 MB with every lazy picture loaded, readable without
  * JavaScript, a visible focus ring, and an "email this link" that carries the address.
@@ -124,8 +124,8 @@ function survey(o) {
       ck('WIDTH', at + ' does not scroll sideways', s.sw <= s.W && !s.past.length, 'page ' + s.sw + ' px wide; ' + s.past.slice(0, 3).join(', '));
       ck('FILES', at + ' loads everything it asks for', !missing.length, missing.join(', '));
       if (f === 'index.html') {
-        var fig = await page.evaluate(function () { return { close: /board_close/.test(document.querySelector('.shot img').currentSrc), cap: document.querySelector('.figno').innerText }; });
-        ck('FIGURE', 'the board caption matches its picture at ' + w, fig.close === (w < 700) && fig.close === /PRESSURIZER AND STEAM GENERATOR/.test(fig.cap), JSON.stringify(fig));
+        var fig = await page.evaluate(function () { return { close: /reactor\.webp/.test(document.querySelector('.board img').currentSrc), cap: document.querySelector('.figno').innerText }; });
+        ck('FIGURE', 'the hero caption matches its picture at ' + w, fig.close === (w < 700) && fig.close === /THE REACTOR AT/.test(fig.cap) && !fig.close === /COOLANT LOOP/.test(fig.cap), JSON.stringify(fig));
       }
       if (w === 390) {
         ck('TAP', f + ' links are 44 px', !s.tap.length, s.tap.slice(0, 5).join(', '));
