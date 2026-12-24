@@ -3634,7 +3634,7 @@
          * 5 with the pressure-low rule asking for pulls. The line says only what happened: the walkthrough moved the clock.
          * `done` (S-10): the walkthrough's own hand-back to 1x when a step's rows are met (`cklStepSpeed`), which drew
          * nothing before -- the #619 service step snap it is mistaken for was released 2026-09-17. */
-        else if (!text) text = autoSpeedNote.done ? 'Step done — the walkthrough set the speed back to 1×.'
+        else if (!text) text = autoSpeedNote.done ? 'Step done. The walkthrough set the speed back to 1×.'
           : autoSpeedNote.down ? 'The walkthrough set the speed to ' + curRate + (autoSpeedNote.rods ? '× while the rods move.' : '× for the next action.')
           : 'The walkthrough set the speed to ' + curRate + '×' + (actv && actv.st && actv.st.pair ? ' — watch the chart.' : '.');
       }
@@ -3644,7 +3644,7 @@
        * any line already standing (its own hand-back note, a drop reason) is left to speak first. */
       if (!text && actv && actv.ck && actv.ck.awaiting_ack && !(s.metadata && s.metadata.running === false)) {   // critic LOW-1: Continue lights on awaiting_ack only (a `saw` step can be acc_met with Continue dark)
         var doneRate = (s.metadata && s.metadata.time_acceleration) || 1;
-        if (doneRate > 1) text = 'Step done — the clock is still running at ' + doneRate + '×. Press Continue.';
+        if (doneRate > 1) text = 'Step done. The clock is still running at ' + doneRate + '×. Press Continue.';
       }
     }
     /* THE COMPUTER'S CEILING, SAID IN WORDS (TMI-2 layman pass 3, V-3, 2026-10-15). MEASURED on step 9:
@@ -6452,13 +6452,18 @@
     return window.matchMedia && window.matchMedia('(max-width: 700px) and (pointer: coarse)').matches ? h.replace(/press Enter\b(?! or Set)/g, 'press Enter or Set') : h;
   }
   function cklShortDo(st, ck, over) {
-    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 ? [] : RD.CklShort.now(st, row, ck.do_met);
+    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack ? [] : RD.CklShort.now(st, row, ck.do_met, ck.when_on), head = RD.CklShort.ruleHead(st);
+    /* the rules: drawn apart, no numbers; the one that applies is lit by its colours alone, so no line changes its length and nothing moves */
+    var rules = head ? '<div class="ckl-rules"><div class="ckl-rules-h">' + mesc(head) + '</div><ul>' + st.do.map(function (d, k) {
+      if (!RD.CklShort.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
+      return '<li class="ckl-rule' + (on ? ' ckl-rule-now' : row < 0 || d.rows[d.rows.length - 1] < row ? ' ckl-rule-past' : '') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(d.t) + '</li>';
+    }).join('') + '</ul></div>' : '';
     return '<ol class="ckl-do">' + st.do.map(function (d, k) {
-      var on = now.indexOf(k) >= 0; if (d.fix && (row < 0 || ck.awaiting_ack || !RD.CklShort.off(st, k, ck.do_met))) return '';   // never beside "Press Continue."
-      if (on && ck.awaiting_ack) on = false;
+      if (RD.CklShort.isRule(d)) return '';
+      var on = now.indexOf(k) >= 0; if (d.fix && (row < 0 || ck.awaiting_ack || (d.when && d.rows.indexOf(row) < 0) || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
       var past = !on && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
-      return '<li class="' + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(RD.CklShort.say(st, k, over ? null : ck.accs)) + '</li>';
-    }).join('') + '</ol>' + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '');
+      return '<li class="' + (d.fix ? 'ckl-do-fix ' : '') + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + mesc(RD.CklShort.say(st, k, over ? null : ck.accs)) + '</li>';
+    }).join('') + '</ol>' + rules + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '');
   }
   /* The row over the ticks: "Checks", so that they are not read as a second list of things to do, and the suggested time warp. The warp is said while it is
    * above 1×, or while the clock runs faster than a 1× row; every wording the step can show keeps its place, so nothing below moves when it changes. */
@@ -6571,7 +6576,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck),
-      (ck.do_met || []).join(), (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.when_on || []).join(), (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -7136,7 +7141,7 @@
         /* `wait_hint: false` SUPPRESSES the generated line (#653 S9, layman playtest 2026-09-07):
          * the startup's criticality steps carry 240-900 s dwells, so the hint offered 60x, and
          * at 60x the reactor went 0 -> 12 % between two glances. A step may author the hint away. */
-        if (holdS >= 180 && st.wait_hint !== false && !lastShown && !ck.act_hold) {   /* the held line below says why the clock stopped */   /* a finished step has nothing left to wait for (#825) */
+        if (holdS >= 180 && st.wait_hint !== false && !lastShown && !ck.act_hold && !(st.do && RD.CklShort.warps(st).length)) {   /* a short step's own "Time warp:" line says it */   /* the held line below says why the clock stopped */   /* a finished step has nothing left to wait for (#825) */
           /* `hold` IS THE REPLAY'S DWELL, NOT A MEASUREMENT OF THE PLAYER'S STEP (#670 operator
            * pass 2, S-1). It is how long `procedures_harness` sits on the step so the plant has
            * settled before the next command, and it has been printed to the player as "About N

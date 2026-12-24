@@ -209,7 +209,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck('the note of ' + nt[0] + ' step ' + nt[1] + ': gone with the Instructor on, there with it off, the rest stays', on.indexOf(nt[2]) < 0 && offT.indexOf(nt[2]) >= 0 && on.indexOf(nt[3]) >= 0 && offT.indexOf(nt[3]) >= 0, [on.slice(-500), offT.slice(-500)]);
   }
   /* site/flags.js did not load: the rules are off, so the card keeps its sentences */
-  await begin('pwr_raise_power', 1, false, true); await to(6, true); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
+  await begin('pwr_raise_power', 1, false, true); await to(6, true); await more(); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
   ck('site/flags.js missing: the rules are off and the sentences they replace are on the card', !rl[0] && !rl[1] && (nf.card || '').indexOf('If letdown stays shut, the warming') >= 0, [rl, (nf.card || '').slice(0, 200)]);
   ck('no page error on any of these pages', !errs2.length, errs2);
   await ctx.close();

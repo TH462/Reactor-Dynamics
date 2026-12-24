@@ -11,8 +11,13 @@ var BREAKS = {
   rate_silent: 'RD.CklShort.off = function () { return false; };',
   line_mute: 'var l0 = RD.CklShort.line; RD.CklShort.line = function (a, b, c) { return l0(a, b, c).replace(/ aria-expanded="[a-z]+"/, ""); }; var s0 = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (k === "aria-expanded" && this.hasAttribute("data-ckl-line")) return; return s0.call(this, k, v); };',
   warp_step: 'RD.CklShort.warp = function (st) { return +st.wait_speed > 1 ? "Suggested time warp: " + st.wait_speed + "×." : ""; };',   /* the step's speed on every row, as before the second round */
+  wait_line: 'RD.CklShort.warps = function () { return []; };',   /* the generated line no longer sees that the step has its own */
   no_set: 'var mm = window.matchMedia.bind(window); window.matchMedia = function (q) { return /coarse/.test(q) ? { matches: false, addListener: function () {}, addEventListener: function () {} } : mm(q); };',
   line_limit: 'RD.CklShort.lineAct = function (st, row) { return row >= 0 && st.accs[row].keep ? "Still needed: " + st.accs[row].tick + "." : st.do[0].t; };',
+  /* the rules (`when`): never lit; lit by a heavier weight, which moves the lines under it; the action that puts a thing right counted with the others */
+  rules_dead: 'RD.InstructorLayer.prototype._shortWhen = function () { return null; };',
+  rule_heavy: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-rules .ckl-rule-now{font-weight:700;font-size:15px;letter-spacing:.4px}</style>");',
+  fix_counted: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do .ckl-do-fix{counter-increment:do}.ckl-do .ckl-do-fix::before{content:counter(do) \\".\\"}</style>");',
   line_wide: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do li{min-width:420px}</style>");' };
 /* one broken thing per item of the look */
 var css = function (x) { return 'document.head.insertAdjacentHTML("beforeend", "<style>' + x + '</style>");'; };
@@ -82,6 +87,29 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     await cmd({ action: 'set_load_rate', mwe_per_min: 20 }); await run(5); await p.waitForTimeout(500); z = await see();
     ck('RATE put back to 20 with the step done: "Press Continue." and "Type 5 in RATE" are never both on the card', !(/press Continue/i.test(z.go || '') && /Type 5 in RATE/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
     if (br) console.log('        after RATE 20: ready ' + z.ready + ', ' + z.go);
+    /* the generated "How long this takes depends on the plant" line is for a step with no suggested time warp of its own; Raise Power 10 once drew both */
+    await cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); await cmd({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 9; }); await run(3);
+    await p.waitForFunction(function () { return /Hold full power/.test((document.querySelector('#cklRun .ckl-active') || {}).textContent || ''); });
+    var two = await p.evaluate(function () { var e = document.querySelector('#cklRun .ckl-active'); return { t: e.textContent, w: e.querySelectorAll('.ckl-short-warp').length }; });
+    ck('a step that suggests a time warp has no generated line beside it', two.w === 1 && !/How long this takes|speed control/.test(two.t));
+    /* THE RULES: Raise Power 5 with ΔREF low, in range and high. The gauge is set by hand; the layer, the card and the line are the shipped ones */
+    await p.evaluate(function () { document.head.insertAdjacentHTML('beforeend', '<style>#ph #cklRun{display:block!important}</style>'); });   // the restart above was not by the page's own button, so the page has the panel put away
+    await p.evaluate(function () { var v = RD.__dev.service(); v.handleCommand({ action: 'set_load_target', mwe: 30 }); v.instructor.checklist.idx = 4; v.instructor.checklist.accsState = null; v.instructor.checklist.awaitingAck = false; });
+    await p.evaluate(function () { var I = RD.__dev.service().instructor, w = I._shortWhen; I._shortWhen = function () { var s = this._lastSnapshot, k = s.instruments.tavg_tref_dev; if (window.__D != null) s.instruments.tavg_tref_dev = window.__D / 1.8; var o = w.call(this); s.instruments.tavg_tref_dev = k; return o; }; });
+    var rule = async function (D, k) { await p.evaluate(function (D) { window.__D = D; }, D); await run(8); await p.evaluate(function (k) { RD.__dev.service().instructor.checklist.accsState && RD.__dev.service().instructor.checklist.accsState.forEach(function (a, i) { a.met = i < k; }); }, k); await run(0.2); await p.waitForTimeout(450);
+      return p.evaluate(function () { var q = function (s) { return [].map.call(document.querySelectorAll(s), function (e) { return e.textContent.replace(/\u00a0/g, ' '); }); }, top = document.querySelector('#ph .ckl-short').getBoundingClientRect().top;
+        return { lit: q('#ph .ckl-rule-now'), now: q('#ph .ckl-do-now'), line: q('#ph .ckl-line-act')[0], head: q('#ph .ckl-rules-h').join(), at: [].map.call(document.querySelectorAll('#ph .ckl-do li, #ph .ckl-rule, #ph .ckl-alarm, #ph .ckl-chk-h'), function (e) { var r = e.getBoundingClientRect(); return Math.round(r.top - top) + '/' + Math.round(r.height); }).join(' ') }; }); };
+    if (!(await p.evaluate(function () { var e = document.querySelector('#ph .ckl-do'); return e && e.getBoundingClientRect().height > 0; }))) await p.click('#ph [data-ckl-line]');
+    var rl = await rule(-5, 1), rk = await rule(1, 1), rh = await rule(6.5, 2);
+    ck('ΔREF low: the WITHDRAW rule and the pace are lit, no numbered action is, and the closed line says the button, the count and the wait', rl.lit.length === 2 && /tap WITHDRAW/.test(rl.lit[0]) && !rl.now.length && /Tap WITHDRAW once per degree below 0, at most 8\. Then wait a plant-minute/.test(rl.line) && rl.head === 'While power rises');
+    ck('ΔREF in range: no rule is lit, and the closed line says what is waited for', !rk.lit.length && /^Wait for this check: (OUTPUT 30 MW|ΔREF −1\.5 to \+5\.0)/.test(rk.line));
+    ck('ΔREF high: INSERT instead', rh.lit.length === 2 && /tap INSERT/.test(rh.lit[0]) && /Tap INSERT once per degree above 0/.test(rh.line));
+    ck('...and no line of the actions, the rules, the alarms or "Checks" moves or changes its height between the three', rl.at.length > 20 && rl.at === rk.at && rk.at === rh.at);
+    if (br) console.log('        ' + [rl.at, rk.at, rh.at].join(' | ') + ' ' + rl.line + ' / ' + rk.line + ' / ' + rk.lit.join());
+    /* the action that puts a thing right has a "!" and takes no number */
+    await p.evaluate(function () { window.__D = null; var c = RD.__dev.service(); c.handleCommand({ action: 'set_load_rate', mwe_per_min: 20 }); c.instructor.checklist.idx = 3; c.instructor.checklist.accsState = null; }); await run(3); await p.waitForTimeout(450);
+    var fx = await p.evaluate(function () { var l = document.querySelectorAll('#ph .ckl-do-fix'), c = l[0] && getComputedStyle(l[0], '::before').content; return { n: l.length, c: c, inc: l[0] && getComputedStyle(l[0]).counterIncrement }; });
+    ck('an action that puts something right is marked "!" and takes no number', fx.n >= 1 && fx.c === '"!"' && fx.inc === 'none');
     await p.close();
     /* a touch screen at phone width: its number pad has no Enter key */
     p = await b.newPage({ viewport: { width: 393, height: 800 }, hasTouch: true, isMobile: true }); await p.goto(URL); await p.waitForSelector('#cklRun', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, BREAKS[br]);

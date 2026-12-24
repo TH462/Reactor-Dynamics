@@ -36,23 +36,23 @@ export const WALKTHROUGH_STEPS = {
   "Confirm the plant is in Mode 1, At Power."
  ],
  "pwr_raise_power": [
-  "Confirm the plant is ready to raise power.",
+  "Check that the plant is ready to raise power.",
   "Make sure the turbine is running and taking steam.",
-  "Start diluting the boron, which provides most of the power increase.",
-  "Raise the load to 15 MWe: LOAD first, rods second.",
-  "Raise the load to 30 MWe: LOAD first, rods second.",
-  "Raise the load to 50 MWe the same way.",
-  "Wait for the boron to fall, then raise the load to 75 MWe.",
-  "Raise the load to 90 MWe the same way.",
-  "Warm the plant at 95 MWe, then raise the load to 100 MWe.",
-  "Confirm full power, with ΔREF within ±1.5 °F."
+  "Start lowering the boron. It does most of the work of raising power; the rods do the rest.",
+  "Raise the load to 15 MW. ΔREF shows how far the water is from its target temperature.",
+  "Raise the load to 30 MW. The water cools and shrinks, so pressure dips.",
+  "Raise the load to 50 MW. ΔREF falls each time, because the target rises with the load.",
+  "Raise the load to 75 MW after the boron falls.",
+  "Raise the load to 90 MW. Above 103 % power the rods cannot be withdrawn.",
+  "Raise the load to 100 MW. Warm the water at 95 MW first.",
+  "Hold full power for 5 plant-minutes. Keep ΔREF near zero."
  ],
  "pwr_hold_power": [
-  "Read the plant at full power, then start the first dilution.",
-  "Insert the rods as the dilution warms the water.",
-  "Withdraw the rods as xenon cools the water.",
-  "Dilute again. Insert the rods, then withdraw them.",
-  "Do it one more time, by yourself."
+  "Xenon, a gas that absorbs neutrons, is building up. Lower the boron to stay ahead of it.",
+  "Insert the rods as AVG COOLANT TEMPERATURE rises.",
+  "Withdraw the rods as xenon cools the water and AVG COOLANT TEMPERATURE falls.",
+  "Lower the boron again. Control the temperature with the rods.",
+  "Do it once more, by yourself."
  ],
  "pwr_pressure_control": [
   "Switch both pressure controls off and see that pressure holds.",
