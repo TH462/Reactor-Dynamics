@@ -69,7 +69,7 @@ var SOLVE_RIDES = [
   { seed: 9021, secs: 1400, ev: [[20, 'large_loca', 0.9], [22, 'station_blackout', 1]] },          /* freezes without the solve, 450 s */
   { seed: 2185, secs: 1500, ev: [[30.5, 'large_loca', 1], [120.5, 'station_blackout', 1]] },       /* emptiest: 0.3 % */
   { seed: 9063, secs: 1400, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1]] },
-  { seed: 303, secs: 1400, ev: [[20, 'large_loca', 0.9], [22, 'station_blackout', 1]] },
+  { seed: 42, secs: 1800, ev: [[20, 'large_loca', 1]] },      /* the break alone: a heat exchange worked at the wrong temperature makes 5 GJ */
   { seed: 9021, secs: 1400, ev: [[20, 'large_loca', 0.9], [110, 'station_blackout', 1]] }          /* the tubes refuse most heat: 0.22 GJ */
   , { seed: 9063, secs: 1500, accel: 60, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1], [22, 'afw_failure', 1]] }
   /* power back after the fuel has made hydrogen */
@@ -554,7 +554,7 @@ function solveRides(engDir, only) {                       /* `only`: the rides a
 }
 /* Each names what the ring solve protects. Bounds MEASURED 2026-12-22 on the final tree; see the numbers each prints.
  * `ran`: under 10 % of rated inventory, and hydrogen on the first, or the ride never got to the regime. */
-var ENERGY_GJ = 1.0, STEP_MJ = 120, LEVEL_PTS = 5, REFILL = 0.25, EMPTY = 0.05;
+var ENERGY_GJ = 0.25 /* was 1.0; the nine are under 0.06 on this break (#946) */, STEP_MJ = 120, LEVEL_PTS = 5, REFILL = 0.25, EMPTY = 0.05;
 var SOLVE = {
   'solve-no-freeze': function (x, i) { return x.held === null && x.inv < 0.10 && (i !== 0 && i < 6 || x.kmol > 0.01); },
   'solve-mass': function (x) { return x.miss < 1; },
@@ -577,7 +577,7 @@ ck('solve-mass', '...and every step of them places every kilogram, to 1 kg (2.2 
    'worst ' + solveSays(SOL, function (x) { return x.miss.toFixed(2); }) + ' kg');
 ck('solve-below', '...and the primary never falls 40 psi (0.28 MPa) below the containment it is open to, 58 (0.40) with hydrogen', solveOk(SOL, 'solve-below'),
    solveSays(SOL, function (x) { return x.below.toFixed(1); }) + ' psi');
-ck('solve-energy', '...and the steps make or lose under ' + ENERGY_GJ.toFixed(1) + ' GJ over a ride', solveOk(SOL, 'solve-energy'),
+ck('solve-energy', '...and the steps make or lose under ' + ENERGY_GJ.toFixed(2) + ' GJ over a ride', solveOk(SOL, 'solve-energy'),
    solveSays(SOL, function (x) { return x.net.toFixed(2); }) + ' GJ');
 ck('solve-step', '...and no one step makes or loses ' + STEP_MJ + ' MJ', solveOk(SOL, 'solve-step'), solveSays(SOL, function (x) { return x.step.toFixed(0); }) + ' MJ');
 ck('solve-level', '...and the pressurizer level never moves ' + LEVEL_PTS + ' points in one step', solveOk(SOL, 'solve-level'),
@@ -720,7 +720,7 @@ var MUTATIONS = [
    ['solve-one-duty']],
   ['a heat exchange is worked at the temperature the water started with', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
    ['solve-energy']],
-  ['...and the hydrogen ride past 1,500 s sees that by itself (2.4 GJ)', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
+  ['...and the hydrogen ride past 1,500 s sees that by itself (0.64 GJ)', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
    ['solve-energy'], [5]],
   /* the level check, shown a jump: half a tonne of water put into the vessel in one step. The fault that once made one (an
    * outsurge at the density before the pressure fall) is held by run_pwr2_pressurizer: here it took the gas held too, on one ride,
