@@ -45,7 +45,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       var g = log.getBoundingClientRect(), s = a.getBoundingClientRect();
       if (!live) return { idx: -1, stepTop: Math.round(s.top - g.top) };
       var r = live.getBoundingClientRect();
-      return { idx: idx, top: Math.round(r.top - g.top), bot: Math.round(r.bottom - g.bottom), stepTop: Math.round(s.top - g.top), tall: a.offsetHeight > log.clientHeight };
+      return { idx: idx, says: live.textContent.replace(/\u00a0/g, ' '), tick: RD.__dev.service().instructor.checklist.proc.steps[RD.__dev.service().instructor.checklist.idx].accs.map(function (e) { return e.tick || e.label; }), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - g.bottom), stepTop: Math.round(s.top - g.top), tall: a.offsetHeight > log.clientHeight };
     }); };
     await p.mouse.move(5, 5);   /* the launcher click leaves the pointer over the log, which (rightly) freezes its scrolling */
     await push(4, 0); await p.waitForTimeout(500);
@@ -58,7 +58,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       for (var k = 1; k <= rw[1]; k++) {
         await push(rw[0], k); await p.waitForTimeout(400);
         var w = await where();
-        ck(T + 'step ' + rw[0] + ' row ' + 'abcdef'[k] + ' live: wholly inside the log', w && w.idx === k && w.top >= -1 && w.bot <= 1, JSON.stringify(w));
+        ck(T + 'step ' + rw[0] + ' row ' + 'abcdef'[k] + ' live: wholly inside the log', w && w.says.indexOf(w.tick[k]) >= 0 && w.top >= -1 && w.bot <= 1, JSON.stringify([w.says, w.idx, w.top, w.bot]));   /* the row by its words: a short step draws at most four ticks, so its place in the list is not its number */
       }
     }
     await p.close();
