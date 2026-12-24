@@ -8897,7 +8897,7 @@
     pwr_startup:     { group: 'Startup', part: 2, modes: 'Mode 3, Hot Standby → Mode 1, At Power',
                        desc: 'Start the reactor, bring power up past 5 % and put the turbine on line.' },
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
-                       desc: 'Raise power in stages to full power. The turbine leads and the rods follow.' },
+                       desc: 'Raise power to 100 % in one climb. Falling boron does most of the work and the rods trim.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
                        desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
     pwr_pressure_control: { group: 'Warm-Up', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
@@ -8915,7 +8915,7 @@
    * you about how long it will take the user to get through it?")*. MEASURED 2026-12-11: the clock time the
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
-  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
+  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 10, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
                   pwr_shutdown: 5, pwr_cooldown: 15 };
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.

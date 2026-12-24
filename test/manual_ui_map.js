@@ -192,18 +192,12 @@ var STEP_UI = {
    * every row below it shifts back UP by one — the first time this map has shrunk rather than
    * grown. Its own row goes with it. Moved one at a time, not re-derived, for the reason the
    * two notes above give. */
-  'pwr2:pwr_raise_power': [
-    { i: 1, view: 'board', control: 'Turbine Load' },    // latch + load after a turbine trip (#664)
-    { i: 2, view: 'board', control: 'Boron control' },
+  'pwr2:pwr_raise_power': [   /* five steps since 2026-12-24 */
+    { i: 0, view: 'board', control: 'Turbine Load' },    // latch + load after a turbine trip (#664)
+    { i: 1, view: 'board', control: 'Boron control' },
+    { i: 2, view: 'board', control: 'Turbine Load' },
     { i: 3, view: 'board', control: 'Control Bank' },
     { i: 4, view: 'board', control: 'Control Bank' },
-    { i: 5, view: 'board', control: 'Control Bank' },
-    { i: 6, view: 'board', control: 'Control Bank' },
-    { i: 7, view: 'board', control: 'Control Bank' },
-    { i: 8, view: 'board', control: 'Control Bank' },    // i:3 became 3 and 4 (the 2026-12-23 split), so every row below moved up one
-    { i: 9, view: 'board', control: 'Control Bank' },    // the verify step: the settled temperature (#931; was boron-bounded, #683)
-    /* i:9 (the rod give-back) and i:10 (the first boron dose) LEFT 2026-09-26 with raise-power
-     * steps 10-12 (owner directive: xenon is a different walkthrough). Nothing above them shifts. */
   ],
   'pwr2:pwr_hold_power': [
     { i: 0, view: 'board', control: 'Boron control' },

@@ -163,30 +163,36 @@
       next: [{ say: 'Press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row.', done: [{ r: 'IR_BLOCKED', op: '>', v: 0 }], press: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }], hl: ['Trip Blocks'] }] },
 
     /* ---- Startup Part 3: raise power ---- */
-    { id: 'raise.turbine_tripped', leg: 'pwr_raise_power', steps: [1, 5], hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['raise-2'],
+    { id: 'raise.turbine_tripped', leg: 'pwr_raise_power', steps: [1, 4], hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['raise-1'],
       when: [{ r: 'TURBINE_TRIP', op: '>', v: 0 }], clear: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }, { r: 'OUTPUT', op: '>', v: 7.5 }],
       say: W('The turbine has tripped.'), why: W('It takes no steam, so the reactor has nowhere to send its power.'),
       next: [{ say: 'Press LATCH on the TURBINE-GENERATOR card once.', redo: true, done: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }], press: [{ action: 'latch_turbine' }], hl: ['Turbine — Latch'] },
              { say: 'Type 10 in LOAD on the turbine card and press Enter.\nWait for OUTPUT to read 8 MW.', done: [], press: [{ action: 'set_load_target', mwe: 10 }], hl: ['Load Setpoint'] }],
       /* only a LATCH press that was refused says that the cause is still there; how long the message has stood says nothing (critic round 2, H1) */
       doubt: LATCH_REFUSED },
-    blocksReleased('raise', 'pwr_raise_power', [1, 10]),
-    { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [1, 10], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-4a'],
-      when: [{ r: 'LOAD_RATE', op: '>', v: 5.01 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }],
-      say: W('RATE is above 5 MW/min.'), why: W('A faster rate cools the water quicker than the rods can make up for, and the pressurizer can empty.'),
-      next: [{ say: 'Type 5 in RATE on the turbine card and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }], press: [{ action: 'set_load_rate', mwe_per_min: 5 }], hl: ['Load Rate'] }] },
-    { id: 'raise.letdown_isolated', leg: 'pwr_raise_power', steps: [1, 10], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: ['raise-4f', 'raise-5c', 'raise-6c', 'raise-7a'],
+    blocksReleased('raise', 'pwr_raise_power', [1, 5]),
+    { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [1, 5], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-3a'],
+      when: [{ r: 'LOAD_RATE', op: '>', v: 2.05 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 2.05 }],
+      say: W('RATE is above 2 MW/min.'), why: W('A faster rate cools the water quicker than the boron can make up for, and the pressurizer can empty.'),
+      next: [{ say: 'Type 2 in RATE on the turbine card and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 2.05 }], press: [{ action: 'set_load_rate', mwe_per_min: 2 }], hl: ['Load Rate'] }] },
+    { id: 'raise.letdown_isolated', leg: 'pwr_raise_power', steps: [1, 5], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: [],
       when: [{ r: 'LETDOWN_SHUT', op: '>', v: 0 }, { r: 'PZR_LEVEL', op: '>', v: 20.5 }], clear: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }],
       say: W('LETDOWN reads ISOLATED.'), why: W('Letdown takes water out. With it shut, the warming water fills the pressurizer and trips the reactor.'),
       next: [{ say: 'Press OPEN on the LETDOWN card.', done: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }], press: [{ action: 'set_letdown', open: true }], hl: ['Letdown — OPEN'] }] },
-    { id: 'raise.water_too_hot', leg: 'pwr_raise_power', steps: [4, 10], hold_s: 10, priority: 75, pause: true, quiet_s: 300, notes: ['raise-5c', 'raise-9c'],
+    { id: 'raise.water_too_hot', leg: 'pwr_raise_power', steps: [2, 5], hold_s: 10, priority: 75, pause: true, quiet_s: 300, notes: [],
       when: [{ r: 'TAVG', op: '>', v: 588.5 }, { r: 'LOOP_AVG', op: '>', v: 583 }], clear: [{ r: 'TAVG', op: '<', v: 580 }], clear_hold_s: 30,   // 585 -> 580 (2026-12-23): the boron is still falling and warms the water back 7 to 9 °F in 15 plant-minutes, so from 585 the message came back
       say: W('AVG COOLANT TEMPERATURE is almost 590 °F.'), why: W('The plant trips on high temperature before it trips on high power.'),
       next: [inserts(8, ['TAVG', 'AVG COOLANT TEMPERATURE'], 580)],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -24, did: 1 }, { r: 'TAVG', op: 'stuck', v: 1.5 }]], 'AVG COOLANT TEMPERATURE', 'the middle of T-HOT and T-COLD, the two temperatures to the right of the reactor on the diagram,', 'Stop tapping INSERT.') },
-    tempGauge('raise', 'pwr_raise_power', [1, 10], ['\u0394REF follows AVG COOLANT TEMPERATURE, so it is wrong too.',
+    /* the player who stops with the boron falling and the load still at 10 MW (2026-12-24): MEASURED from Startup Part 3 step 2, ΔREF +20 °F after 10 plant-minutes, and a trip on low
+     * steam generator level at +38 °F after 30. The clock stops, so the player who is away finds the plant as it was. Target at 10 MW: 550 °F */
+    { id: 'raise.load_late', leg: 'pwr_raise_power', steps: [2, 3], hold_s: 10, priority: 65, pause: true, quiet_s: 600, notes: [],
+      when: [{ r: 'TAVG', op: '>', v: 566 }, { r: 'LOAD', op: '<', v: 10.5 }], clear: [{ r: 'LOAD', op: '>', v: 10.5 }],
+      say: W('The water is getting too warm.'), why: W('The boron is falling and warms the water. The turbine must take more steam to cool it.'),
+      next: [{ say: 'Type 100 in LOAD on the turbine card and press Enter.', done: [{ r: 'LOAD', op: '>', v: 10.5 }], press: [{ action: 'set_load_target', mwe: 100 }], hl: ['Load Setpoint'] }] },
+    tempGauge('raise', 'pwr_raise_power', [1, 5], ['\u0394REF follows AVG COOLANT TEMPERATURE, so it is wrong too.',
       'Go by the middle of T-HOT and T-COLD instead.\nIt should read 547 °F, plus 1 °F for every 3 MW of LOAD. At 50 MW that is 564 °F.']),
-    loopGauge('raise', 'pwr_raise_power', [1, 9]),
+    loopGauge('raise', 'pwr_raise_power', [1, 4]),
 
     /* ---- Shutdown Part 1: lower power ---- */
     { id: 'lower.rate_too_fast', leg: 'pwr_lower_power', steps: [1, 5], hold_s: 5, priority: 80, pause: false, quiet_s: null, notes: ['lower-2a', 'lower-2g'],
