@@ -36,7 +36,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   "scroll for more" shows whenever the button row covers something; one action is marked, and it types and presses Enter; the checks stand under
   the word "Checks"; "Press Continue" is said once; a number stays with its unit; the time warp is worded as a suggestion and is silent at 1×
   unless the clock runs faster. On a phone the closed step reads "Step 2 of 5" with the whole action in two lines at 360 px (`run_ckl_short` fails
-  on a longer one), Continue is quiet unlit and solid green lit, and the head above the step takes 48 px (was 82).
+  on a longer one), Continue is quiet unlit and solid green lit, and the head above the step takes 49 px (was 84).
 
 ## [Alpha 1.11.3-rc35] — 2026-12-24
 
