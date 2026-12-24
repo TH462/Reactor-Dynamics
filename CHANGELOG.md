@@ -31,12 +31,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ## [Unreleased]
 
 - **Short walkthrough steps**: the suggested time warp follows the row the player is on, the 1/M plot's predicted rod stop can stand in an action,
-  a phone card says "press Enter or Set", and the closed phone line names the action that puts a broken limit right. Lower Power uses the
-  form; the other eight walkthroughs are not converted yet. After a first-time reader's report: More's text scrolls into view when it opens;
+  a phone card says "press Enter or Set", and the closed phone line names the action that puts a broken limit right. All nine
+  walkthroughs use the form; what each step grades has not changed. After a first-time reader's report: More's text scrolls into view when it opens;
   "scroll for more" shows whenever the button row covers something; one action is marked, and it types and presses Enter; the checks stand under
   the word "Checks"; "Press Continue" is said once; a number stays with its unit; the time warp is worded as a suggestion and is silent at 1×
   unless the clock runs faster. On a phone the closed step reads "Step 2 of 5" with the whole action in two lines at 360 px (`run_ckl_short` fails
   on a longer one), Continue is quiet unlit and solid green lit, and the head above the step takes 49 px (was 84).
+- **The two short walkthroughs come first** (owner, 2026-12-24: "Offer the two short ones first"). Pressure Control and Steam Generator Level
+  head the list as "Warm-Up", and the first is a new player's NEXT; a player who has finished any part of the cycle keeps NEXT there. Each
+  finished warm-up offers the next one at its own starting condition (`next_fresh`). Both are still preview only (`site/flags.js`).
+- **Tests:** the Instructor rule parts are sixteen, the board driver has a part D, GitHub's work is nineteen groups. No check lost.
 
 ## [Alpha 1.11.3-rc35] — 2026-12-24
 

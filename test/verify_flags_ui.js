@@ -1715,6 +1715,27 @@ function pinChannel(ch) {
     !!tel.got && tel.got.join() === 'cta_click:menu_free,cta_click:menu_walkthroughs,cta_click:menu_lessons', JSON.stringify(tel));
   await s1.ctx.close(); await sL.ctx.close();
 
+  /* THE TWO SHORT WALKTHROUGHS FIRST (OWNER, 2026-12-24: "Offer the two short ones first"). New player: they head the list and the first is
+   * NEXT. Once any part of the cycle is done, NEXT stays with the cycle. Each hands on to a plant at the next one's own starting condition. */
+  var warm = ['pwr_pressure_control', 'pwr_sg_level'], wNote = function (pg) { return pg.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; }); };
+  var w1 = await menuPage('preview'), x1 = await sh(w1.page), n1 = await wNote(w1.page);
+  ck('warm-ups: a new player finds the two short walkthroughs first, the first one NEXT, under their own heading',
+    x1.legs.slice(0, 3).join() === warm.concat('pwr_heatup').join() && x1.next === warm[0] && /Start with the two warm-ups/.test(n1) && /Warm-Up · /.test(n1), JSON.stringify([x1.legs, x1.next]));
+  await w1.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_pressure_control' }); sv.instructor.checklist.complete = true; });
+  await w1.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });
+  var t2 = await w1.page.evaluate(function () { var b = document.querySelector('.ckl-next'), t = b.textContent; b.click(); return t; });
+  await w1.page.waitForFunction(function () { return !!RD.PwrBoard.lastSnapshot(); }, null, { timeout: 30000 });   // the new plant has drawn
+  var x2 = await w1.page.evaluate(function (t) { var o = { t: t }, c = RD.__dev.service().instructor.checklist;
+    o.id = c && c.procedure_id; o.mw = Math.round(RD.PwrBoard.lastSnapshot().instruments.mwe_output); return o; }, t2);
+  ck('warm-ups: Pressure Control hands on to Steam Generator Level at half load, not on the plant it left', x2.t === 'Next: Steam Generator Level ▸' && x2.id === 'pwr_sg_level' && x2.mw > 40 && x2.mw < 60, JSON.stringify(x2));
+  await w1.ctx.close();
+  var w2 = await menuPage('preview', prog({ completed_procedures: ['pwr_heatup'] })), x3 = await sh(w2.page);
+  ck('warm-ups: a returning player with a part of the cycle done keeps NEXT on the cycle', x3.next === 'pwr_startup' && x3.legs[0] === warm[0], JSON.stringify([x3.legs, x3.next]));
+  await w2.ctx.close();
+  var w3 = await menuPage('preview', prog({ completed_procedures: warm })), x4 = await sh(w3.page), w4 = await menuPage('public'), n4 = await wNote(w4.page);
+  ck('warm-ups: both done, NEXT is Startup Part 1; where they are not offered nothing names them', x4.next === 'pwr_heatup' && !/warm-up/i.test(n4), JSON.stringify([x4.next, n4.slice(0, 80)]));
+  await w3.ctx.close(); await w4.ctx.close();
+
   // A GATED LEG IS NEVER OFFERED, AND THE OTHERS KEEP THEIR NUMBERS: heatup done, startup (Part 2)
   // forced off for this load -> the list is Part 1 and Part 3, and NEXT is Part 3.
   var s2 = await menuPage('public', prog({ completed_procedures: ['pwr_heatup'] }), '&flags=-procedure:pwr_startup');
@@ -1832,8 +1853,8 @@ function pinChannel(ch) {
 
   var s6 = await menuPage(null, prog({ completed_openers: ['lesson_shut_down'] }));
   var v6 = await sh(s6.page);
-  ck('#816: only the lesson done -> NEXT is Startup Part 1, and the lesson carries its ✓',
-    v6.next === 'pwr_heatup' && /^✓ /.test(v6.lesson.trim()), JSON.stringify(v6));
+  ck('#816: only the lesson done -> NEXT is the first warm-up (2026-12-24), and the lesson carries its ✓',
+    v6.next === 'pwr_pressure_control' && /^✓ /.test(v6.lesson.trim()), JSON.stringify(v6));
   await s6.ctx.close();
 
   // ANOTHER ENGINE'S SAVE survives a visit to a different engine (not offered, not deleted).

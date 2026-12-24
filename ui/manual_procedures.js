@@ -4292,7 +4292,7 @@
       /* PRESSURE CONTROL BY HAND, THEN IN AUTO (#878, PWR-N10). Standalone: no `next`. Preview. Step file and every measured number:
        * Blueprint/walkthrough_steps/03c_pressure_control.md. MANUAL pressed from OFF gives 50 % on both columns (pwr_board_wiring).
        * THE SPRAY STOP: 2200 psi reads 28 plant-s after the press, PZR PRESS LOW lights at 71 plant-s (seeds 42 / 7 / 123). */
-      id: 'pwr_pressure_control', category: 'power', manual_ref: 'PWR-N10',
+      id: 'pwr_pressure_control', category: 'power', manual_ref: 'PWR-N10', next: 'pwr_sg_level', next_fresh: true,   /* a warm-up; the next one loads its own starting condition */
       title: 'Mode 1, At Power — pressurizer pressure control',
       purpose: 'Change primary pressure by hand: lower it with spray and raise it with the heaters. Then switch both to AUTO and watch AUTO do the same job. About 6 minutes at the speeds the steps give.',
       from: 'hot_full_power',
@@ -4441,7 +4441,7 @@
       /* STEAM GENERATOR LEVEL BY HAND, THEN IN AUTO (#878, PWR-N12). Standalone: no `next`. Preview. Step file and every measured
        * number: Blueprint/walkthrough_steps/03d_sg_level.md. THE ORDER IS LOAD-BEARING: load up first by hand, load down last in
        * AUTO. A cut first with feed in hand lights SG LEVEL HIGH at +75 s and SG PRESS HIGH at +150 s (seeds 42 / 7 / 123). */
-      id: 'pwr_sg_level', category: 'power', manual_ref: 'PWR-N12',
+      id: 'pwr_sg_level', category: 'power', manual_ref: 'PWR-N12', next: 'pwr_heatup', next_fresh: true,
       title: 'Mode 1, At Power — steam generator level control',
       purpose: 'Hold the steam generator\'s water level by hand with the feed pumps. Then change the load, see the level gauge move the wrong way first, and let AUTO do the job. About 9 minutes at the speeds the steps give.',
       from: '50_percent',
