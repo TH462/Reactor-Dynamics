@@ -10,8 +10,10 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   home: ['controls', PV, "['imrsjy1m9g', 'imrsjy59pnu']", "['imrsjy1m9g']"],
   touch: ['controls', PC, '.pv-sheet .bd-btn { width: 100%; height: 46px;', '.pv-sheet .bd-btn { width: 100%; height: 30px;'],
   number: ['controls', PC, '.pv-sheet .bd-num-steps button { width: 44px !important;', '.pv-sheet .bd-num-steps button { width: 12px !important;'],
-  type: ['typing', PV, 'if (fresh) i.select();', 'if (fresh) i.setSelectionRange(9, 9);'],
+  type: ['typing', PV, 'if (fresh) all(i);', 'if (fresh) i.setSelectionRange(9, 9);'],
   set: ['typing', PV, "if (i && document.activeElement === i) i.dispatchEvent(", "if (i && document.activeElement === i) i.blur(); else if (i) i.dispatchEvent("],
+  caret: ['typing', PV, 'setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);', '', 'type'],
+  oldcaret: ['typing', PV, 'setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);', '', 'oldset'],
   oldset: ['typing', PV, "document.addEventListener('focusin', showSet);", ''],
   message: ['typing', PC, '.app.pv .app-toast { top: 1px !important; bottom: auto !important;', '.app.pv .app-toast {'],
   opens: ['sheets', PC, 'left: 0 !important; top: 0 !important; height: 132px !important;', ''],
@@ -190,6 +192,8 @@ function same() {   // the phone's figures against the board's own tiles and dri
     },
     typing: async function () {
       var p = await open(393, 760, true), box = '[data-item="imrsg8b7b9o"]';
+      /* Safari's engine puts the caret back when a tap ends (MEASURED in WebKit 2026-12-24: 700 became 700613). Chromium does not, so the page is made to. */
+      await p.evaluate(function () { document.addEventListener('click', function (e) { if (e.target.tagName === 'INPUT') e.target.setSelectionRange(0, 0); }); });
       await sheet(p, 'pressurizer'); await p.W(300); await p.locator(box + ' input').tap(); await p.W(200); await p.keyboard.type('2200'); var typed = await p.locator(box + ' input').inputValue();
       await p.locator(box + ' .pv-set').tap(); await p.W(900); var back = await p.locator(box + ' input').inputValue();
       ok('type', typed === '2200' && back === '2200', 'a tap selects the old number: typed 2200, the box reads ' + typed + ', after Set ' + back);
@@ -260,7 +264,7 @@ function same() {   // the phone's figures against the board's own tiles and dri
       for (var i = 0; i < S.length; i++) {
         var p = await open(S[i][0], S[i][1], true); await key(p, 'Chart'); await p.W(500);
         var r = await p.evaluate(async function () {   // every channel in turn, four at a time
-          var ids = RD.__dev.seriesNoise().map(function (s) { return s.id; }), cur = RD.__dev.chart().series, bad = [], n = 0, seen = 0;
+          var ids = [].map.call(document.querySelectorAll('[data-series], [data-ser]'), function (e) { return e.dataset.series || e.dataset.ser; }).filter(function (x, i, a) { return a.indexOf(x) === i; }), cur = RD.__dev.chart().series, bad = [], n = 0, seen = 0;
           for (var i = 0; i < ids.length; i += 4) {
             cur.forEach(function (x) { RD.__dev.setSeries(x, false); }); cur = ids.slice(i, i + 4); cur.forEach(function (x) { RD.__dev.setSeries(x, true); }); RD.__dev.drawChart(); await new Promise(function (d) { setTimeout(d, 30); });
             var L = [].slice.call(document.querySelectorAll('#chartCanvas *')), ends = function (c) { return Math.max.apply(null, [0].concat(L.filter(function (l) { return getComputedStyle(l).stroke === c; }).map(function (l) { return l.getBoundingClientRect().right; }))); };   // where that channel's trace stops
@@ -274,7 +278,7 @@ function same() {   // the phone's figures against the board's own tiles and dri
         });
         n += r.n; all += r.all; bad = bad.concat(r.bad.map(function (x) { return S[i][0] + ' ' + x; })); await p.context().close();
       }
-      ok('names', n === all && n >= 190 && !bad.length, n + ' chart names (every channel, two sizes) in whole words beside the traces: ' + (bad.slice(0, 6).join(', ') || 'all'));
+      ok('names', n === all && n >= 270 && !bad.length, n + ' chart names (every channel, two sizes) in whole words beside the traces: ' + (bad.slice(0, 6).join(', ') || 'all'));
     },
     paused: async function () {
       var p = await open(393, 760, true);
