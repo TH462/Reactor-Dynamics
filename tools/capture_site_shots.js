@@ -11,7 +11,7 @@
  *   board   board_*.webp                           index.html FIG. 4
  *   turbine turbine.webp                           about.html
  *   load    load.webp, load_m.webp                 physics.html
- *   xenon   xenon.webp, xenon_m.webp               physics.html (30 plant-hours: several minutes)
+ *   xenon   xenon.webp, xenon_m.webp               physics.html (12 plant-hours: a few minutes)
  *   relief  relief.webp                            physics.html
  *
  * THE PAGES SAY WHAT THE PICTURES MUST SHOW. The script reads the captions ("AT 70 % POWER, AFTER A
@@ -81,6 +81,15 @@ function said(what, html, re) {
     let r; for (let i = 0; i < s * 2; i++) { r = await read(p); if (ok(r)) return r; await p.waitForTimeout(500); }
     throw new Error(what + ' did not happen in ' + s + ' s: ' + JSON.stringify(r));
   }
+  /* Runs the plant to a plant time without waiting for the clock: the same service, stepped by hand, so a slow
+   * computer gives the same picture. The speed only sets how much plant time one step covers. */
+  async function ride(p, min, rate, seen) {
+    await speed(p, rate);
+    for (;;) {
+      const r = await p.evaluate((min) => { const s = RD.__dev.service(); let n = 0, t0 = performance.now(); while (s.simTime < min * 60 && performance.now() - t0 < 400) { s.advanceCycles(1); n++; } return { min: s.simTime / 60, xenon: s.assembleSnapshot().true_state.xenon_pct_eq }; }, min);
+      if (seen) seen(r); if (r.min >= min) return; await p.waitForTimeout(30);
+    }
+  }
   /* Drawn again at the scale asked for, so a small part of the board is as sharp as the whole. */
   async function clip(p, x, y, X, Y, scale) {
     const cdp = await p.context().newCDPSession(p);
@@ -141,7 +150,7 @@ function said(what, html, re) {
     const [pct] = said('about.html FIG. 1', ABOUT, /TURBINE[^<]* AT (\d+) % POWER/);
     const p = await sim('&dev=1'); await p.waitForTimeout(12000);
     const r = await read(p); console.log('turbine      ', JSON.stringify(r)); steady(r, pct);
-    const png = await clip(p, 641, 117, 907, 319, 3); await p.context().close();
+    const png = await clip(p, 641, 120.3, 907, 311, 3); await p.context().close();
     await wide(png, 'turbine.webp', 1400, 0.86);
   }
 
@@ -151,7 +160,8 @@ function said(what, html, re) {
       await p.evaluate(({ w, h }) => { let t = document.getElementById('siteShot'); if (!t) { t = document.createElement('style'); t.id = 'siteShot'; document.head.appendChild(t); }
         t.textContent = '.strip-chart{position:fixed!important;left:0;top:0;width:' + w + 'px!important;height:' + h + 'px!important;max-width:none!important;z-index:9999;background:#06090B}.strip-chart .chart-head{display:none!important}'; window.dispatchEvent(new Event('resize')); }, { w, h });
       await p.waitForTimeout(1200); await p.evaluate(() => RD.__dev.drawChart());
-      await wide(await clip(p, 0, 0, w, h, 1), file + '.webp', w * 2, 0.9);
+      const foot = await p.evaluate(() => document.getElementById('soeRibbon').getBoundingClientRect().top);   // the event ribbon is left out
+      await wide(await clip(p, 0, 0, w, Math.floor(foot), 1), file + '.webp', w * 2, 0.9);
     }
   }
   const traces = (p, ids) => p.evaluate((ids) => { RD.__dev.chart().series.forEach((k) => RD.__dev.setSeries(k, false)); ids.forEach((k) => RD.__dev.setSeries(k, true)); }, ids);
@@ -162,10 +172,10 @@ function said(what, html, re) {
     const [from, to] = said('physics.html, load', PHYS, /LOAD CUT FROM (\d+) TO (\d+) MWe/), [span] = said('physics.html, load', PHYS, /MWe[^<]*?(\d+) MIN/);
     const p = await sim('&dev=1'); await traces(p, ['mwe', 'power', 'tavg']);
     let r = await read(p); if (!near(r.mwe, from, 1)) throw new Error('the chart says a cut from ' + from + ' MWe; the plant starts at ' + r.mwe);
-    await speed(p, '10×'); await until(p, '3 minutes', (r) => r.min >= 3, 60);
+    await ride(p, 3, '10×');
     console.log('load, before ', JSON.stringify(await read(p)));
     await p.fill(LOAD_INPUT, String(to)); await p.press(LOAD_INPUT, 'Enter');
-    await until(p, span + ' minutes', (r) => r.min >= span, 240); await speed(p, '1×'); await p.waitForTimeout(800);
+    await ride(p, span, '10×'); await speed(p, '1×'); await p.waitForTimeout(800);
     r = await read(p); console.log('load, after  ', JSON.stringify(r)); steady(r, to);
     await windowOf(p, span + 'm'); await keep(p, 'load'); await chart(p, 'load'); await p.context().close();
   }
@@ -173,23 +183,23 @@ function said(what, html, re) {
   if (want('xenon')) {
     const [span] = said('physics.html, xenon', PHYS, /XENON[^<]*? (\d+) HOURS/);
     const p = await sim('&dev=1'); await traces(p, ['xenon', 'decay']);
-    await cmd(p, { action: 'scram' }); await p.waitForTimeout(3000); await speed(p, '3600×');
-    let top = 0, at = 0, r;
-    for (let i = 0; i < 1500; i++) { r = await read(p); if (r.xenon > top) { top = r.xenon; at = r.min; } if (r.min >= span * 60) break; await p.waitForTimeout(500); }
+    await cmd(p, { action: 'scram' }); await p.waitForTimeout(3000);
+    let top = 0, at = 0; await ride(p, 20, '60×'); await ride(p, span * 60, '3600×', (r) => { if (r.xenon > top) { top = r.xenon; at = r.min; } });
+    await windowOf(p, span + 'h');   // before anything changes the speed: the widths on offer follow it
+    await p.evaluate(() => RD.__dev.service().stop()); await p.waitForTimeout(800); const r = await read(p);
     console.log('xenon        ', JSON.stringify(r), 'peak ' + top.toFixed(0) + ' % at ' + (at / 60).toFixed(1) + ' h');
-    if (r.min < span * 60) throw new Error('xenon: the plant did not reach ' + span + ' hours');
     await keep(p, 'xenon'); await chart(p, 'xenon'); await p.context().close();
   }
 
   if (want('relief')) {
     const [lvl, inv, min] = said('physics.html, relief', PHYS, /READS (\d+) %[^<]*? (\d+) % OF ITS WATER[^<]*? (\d+) MIN/);
-    const p = await sim('&dev=1');
+    const p = await sim('&dev=1', true);   // the phone layout leaves the pressurizer clear of cards
     await cmd(p, { action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }); await cmd(p, { action: 'open_porv_manual' });
-    await speed(p, '10×'); await until(p, 'injection', (r) => r.min >= 5.5, 90); await cmd(p, { action: 'set_hpi', active: false });
-    await speed(p, '10×'); await until(p, min + ' minutes', (r) => r.min >= min, 240); await speed(p, '1×'); await p.waitForTimeout(500);
+    await ride(p, 5.5, '5×'); await cmd(p, { action: 'set_hpi', active: false });
+    await ride(p, min, '10×'); await speed(p, '1×'); await p.waitForTimeout(500);
     const r = await read(p); console.log('relief       ', JSON.stringify(r)); await keep(p, 'relief');
     if (!near(r.pzr, lvl, 1.5) || !near(r.inventory, inv, 1.5)) throw new Error('the caption says ' + lvl + ' % and ' + inv + ' %; the plant reads ' + JSON.stringify(r));
-    await wide(await clip(p, 385, 117, 541, 402, 3), 'relief.webp', 900, 0.86); await p.context().close();
+    await wide(await clip(p, 172.6, 411, 281.5, 613, 3.4), 'relief.webp', 720, 0.86); await p.context().close();
   }
   await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

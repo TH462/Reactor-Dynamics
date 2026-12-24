@@ -30,6 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+**Website: the reactor is the main picture, About and Physics rewritten (owner, 2026-12-24).**
+- Home: the reactor and its coolant loop at 100 % power (a phone gets a close view of the vessel); the whole board moved to "In the simulator"; the phone note says to hold the phone upright.
+- About: 369 words to 246. Physics: four things to see on the plant with measured numbers and pictures, what is left out, and one table of methods.
+- `tools/capture_site_shots.js` takes the pictures by name (`--only`) and drives the plant to what each caption says.
+
 - **The two short walkthroughs come first** (owner, 2026-12-24: "Offer the two short ones first"). Pressure Control and Steam Generator Level
   head the list as "Warm-Up", and the first is a new player's NEXT; a player who has finished any part of the cycle keeps NEXT there. Each
   finished warm-up offers the next one at its own starting condition (`next_fresh`). Both are still preview only (`site/flags.js`).

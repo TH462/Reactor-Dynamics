@@ -54,66 +54,54 @@
   </div>
 </header>
 
-<main class="doc has-toc">
+<main class="doc parts">
   <div class="doc-head">
     <h1>About Reactor Dynamics</h1>
-    <p>Run a nuclear power plant in your browser. Start it up, change its load, break something, and see why it responds the way it does.</p>
-  </div>
-  <div class="toc-col">
-    <details class="toc">
-      <summary>On this page</summary>
-      <nav aria-label="On this page">
-        <a href="#what-you-can-do">What you can do</a>
-        <a href="#who-it-is-for">Who it is for</a>
-        <a href="#the-plant">The plant</a>
-        <a href="#coming-next">Coming next</a>
-        <a href="#offline-copy">Offline copy</a>
-        <a href="#bugs-and-corrections">Bugs and corrections</a>
-      </nav>
-    </details>
+    <p>Reactor Dynamics is a nuclear power plant you can run in your browser. It is free, and there is nothing to install.</p>
   </div>
   <div class="body">
-  <p>It is free, with nothing to install and no account. It is best on a desktop or laptop.</p>
+  <section class="part">
+    <h2 id="what-you-can-do">What you can do</h2>
+    <div>
+      <p>Start the plant from cold, change how much electricity it makes, or break a pipe and deal with what follows. You can also play through the 1979 accident at Three Mile Island. Eight walkthroughs guide you one step at a time.</p>
+      <p>On a phone, hold it upright. A desktop or laptop shows the whole board at once.</p>
+      <p class="page-cta"><a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Enter the Control Room</a></p>
+      <!-- Made by tools/capture_site_shots.js, which checks the caption against the board. -->
+      <figure class="fig">
+        <img src="site/shots/turbine.webp" width="1400" height="1000" alt="Steam pipes and valves leading to the turbine and generator, with the condenser below and a steaming cooling tower beside it.">
+        <figcaption>FIG. 1. THE TURBINE, CONDENSER AND COOLING TOWER AT 100 % POWER</figcaption>
+      </figure>
+    </div>
+  </section>
 
-  <p class="page-cta">
-    <a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Enter the Control Room</a>
-  </p>
+  <section class="part">
+    <h2 id="who-it-is-for">Who can use it</h2>
+    <div>
+      <p>Anyone. The walkthroughs explain the plant terms as they come up. If you know these plants already, the <a href="manuals/index.html">manual</a> has the setpoints and the <a href="physics.html">Physics</a> page says what was simplified.</p>
+    </div>
+  </section>
 
-  <figure class="fig">
-    <img src="site/shots/board_1400.webp" srcset="site/shots/board_860.webp 860w, site/shots/board_1400.webp 1400w, site/shots/board_2120.webp 2120w" sizes="(min-width: 960px) 860px, 100vw" width="1400" height="780" loading="lazy" alt="The SLS-100 board: reactor, pressurizer, steam generator, turbine, condenser and their controls.">
-    <figcaption>FIG. 1. THE WHOLE PLANT ON ONE BOARD, AT 70 % POWER, AFTER A LOAD CUT FROM 100 MWe</figcaption>
-  </figure>
+  <section class="part">
+    <h2 id="the-plant">The plant is made up</h2>
+    <div>
+      <p>It is called the SLS-100 and makes about 100&nbsp;MWe. It was designed for this simulator and has never been built. Heat, steam and xenon behave much as they do in a real pressurized water reactor. The exact temperatures and times belong to this plant, so don&rsquo;t use them for a real one.</p>
+    </div>
+  </section>
 
-  <h2 id="what-you-can-do">What you can do</h2>
-  <ul>
-    <li><strong>Start the plant up and shut it down.</strong> Go from cold shutdown at 122&nbsp;&deg;F (50&nbsp;&deg;C) to full power on the grid, and back. Six walkthroughs guide you step by step.</li>
-    <li><strong>Run it at power.</strong> Change the turbine load, move the rods, add or dilute boron, and hold pressure and water level.</li>
-    <li><strong>Break something.</strong> Inject a pipe break, a stuck valve, a pump trip or a loss of feedwater, and work the recovery.</li>
-    <li><strong>Replay an accident.</strong> Three Mile Island, Davis-Besse in 1977, a small pipe break and two steam pipe breaks.</li>
-  </ul>
-  <p>A real startup takes hours. You can speed up time, and the walkthroughs do it for you.</p>
-  <p>New to this? <a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start with a walkthrough</a>.</p>
+  <section class="part">
+    <h2 id="who-makes-it">Who makes it</h2>
+    <div>
+      <p>One person builds it. It is still an alpha version. The <a href="roadmap.html">roadmap</a> shows what comes next.</p>
+      <!-- OWNER: a sentence or two of your own about why you made this can go here, as a new <p>. The page is complete without it. -->
+    </div>
+  </section>
 
-  <h2 id="who-it-is-for">Who it is for</h2>
-  <p>You don&rsquo;t need to know anything about nuclear power. The walkthroughs explain each step, and the plant terms as they come up. If you lose the plant, start again.</p>
-  <p>If you do know plants, you can run this one like a plant. Boron, xenon, the pressurizer and the steam side affect one another through one physics model, and the responses are calculated, not scripted.</p>
-
-  <h2 id="the-plant">The plant</h2>
-  <p>The <strong>SLS-100</strong> is a design made for this simulator: about 100&nbsp;MWe, with one coolant loop and one steam generator. It is not a copy of a real station. The <a href="physics.html">Physics</a> page lists what the model includes and what it leaves out.</p>
-
-  <h2 id="coming-next">Coming next</h2>
-  <p>See the <a href="roadmap.html">Roadmap</a>.</p>
-
-  <h2 id="offline-copy">Offline copy</h2>
-  <p>The simulator also comes as a <a href="download.html">single file</a> that runs without an internet connection.</p>
-
-  <h2 id="bugs-and-corrections">Bugs and corrections</h2>
-  <p>Report bugs and physics corrections on <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">GitHub Issues</a>, where you can see what is already known. A correction with a source, such as an NRC document number, helps most. You can also email <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>, or press <strong>Feedback</strong> in the simulator.</p>
-
-  <!-- The page-level safety disclaimer that stood here was deleted 2026-08-06: it
-       printed the same sentence the site footer prints, immediately above the site
-       footer, so the page said it twice in a row. The footer carries it on every
-       page and legal.html carries the operative version. -->
+  <section class="part">
+    <h2 id="bugs-and-corrections">Report a mistake</h2>
+    <div>
+      <p>Press <strong>Feedback</strong> in the simulator, write to <a href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>, or open an issue on <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">GitHub</a>. For a physics mistake, please name a document that shows it if you can.</p>
+    </div>
+  </section>
   </div>
 </main>
 

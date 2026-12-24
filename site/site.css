@@ -214,6 +214,24 @@ html[data-channel="dev"] .brand-test {
   .has-toc .body { padding: 8px var(--g) 56px 44px; }
 }
 
+/* About and Physics: short parts, heading at the left and content at the right, as on the home page. */
+.part { display: grid; grid-template-columns: minmax(0, 1fr); padding: 24px 0 20px; }
+.part + .part { border-top: 1px solid var(--border); }
+.body .part h2 { border: 0; margin: 0 0 10px; padding: 0; }
+.part .fig { margin: 16px 0 12px; max-width: 680px; }
+.part .beside .fig { max-width: 320px; }
+.methods { width: 100%; max-width: 760px; margin: 0 0 16px; border-collapse: collapse; font-size: 15px; }
+.methods th, .methods td { padding: 8px 0; border-top: 1px solid var(--rule-2); text-align: left; vertical-align: top; color: var(--text-2); font-weight: 400; }
+.methods th { width: 34%; padding-right: 16px; color: var(--text); font-weight: 500; }
+.methods tr:first-child > * { border-top: 0; padding-top: 0; }
+@media (min-width: 700px) {
+  .part .beside { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 32px; max-width: 680px; }
+  .part .beside .fig { margin: 0 0 12px; }
+}
+@media (min-width: 1000px) {
+  .part { grid-template-columns: 260px minmax(0, 1fr); gap: 40px; padding: 40px 0 32px; }
+}
+
 /* =============================================================== changelog */
 /* Entries are <details class="log-entry"><summary class="log-head">. Six releases
    landed in the first three days, so the page was always going to outgrow one

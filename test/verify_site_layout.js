@@ -162,7 +162,7 @@ function survey(o) {
     });
     var alarmPage = 'manuals/' + require('../tools/manual_tables.js').table('alarms').filter(function (l) { return l.player; })[0]
       .file.replace(/\.md$/, '').toLowerCase().replace(/_/g, '-') + '.html';   // the page with the alarm table, wherever that is
-    for (var xf of ['physics.html', alarmPage]) {
+    for (var xf of ['privacy.html', alarmPage]) {
       await xp.goto(url(xf));
       var first = await xp.isVisible('.toc a'), box = await xp.locator('.toc summary').boundingBox();
       if (!first && box) { await xp.mouse.click(box.x + 20, box.y + box.height / 2); }
@@ -208,7 +208,7 @@ function survey(o) {
   await np.goto(url('index.html'));
   ck('NOJS', 'the menu and the button show without JavaScript', await np.isVisible('.site-nav a[href*="manuals"]') && await np.isVisible('.btn.play') && await np.isVisible('.act .btn'));
   ck('NOJS', 'Works in progress stays hidden without JavaScript', !(await np.isVisible('#wip')));
-  await np.goto(url('physics.html')); await np.click('.toc summary');
+  await np.goto(url('privacy.html')); await np.click('.toc summary');
   ck('NOJS', 'the section list opens without JavaScript', await np.isVisible('.toc a'));
   await browser.close();
   server.close();
