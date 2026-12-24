@@ -353,9 +353,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   var chunk = w.steps > 0 ? w.stepP50 / w.steps * 25 : Infinity;
   /* A slow machine (CI run 51362041077: 28.3 ms) says nothing about the board. It is said in words and left out of the
    * score, which then no longer matches the baseline. A clock that never ran (no steps) is still a failure. INJECT=slow_chunk shows it. */
-  if (process.env.INJECT === 'slow_chunk') chunk = 28.3;
-  if (chunk > 28 && isFinite(chunk)) { if (typeof norep !== 'undefined') norep.push('the warp regime'); console.log('NOT REPRODUCED  the warp regime: a 25-step budget chunk took ' + chunk.toFixed(1) + ' ms, 28 or less needed; run it again on a quieter machine   (machine load ' + require('os').loadavg()[0].toFixed(0) + ')'); }
-  else ck('the warp regime is reproduced (a 25-step budget chunk <= 28 ms, so budget 40 cannot reach 70)', chunk <= 28, 'chunk ' + chunk.toFixed(1) + ' ms');
+  /* 28 -> 34 (2026-12-23, CI run 51475434116: 28.0 and 28.3 on both tries). The loop stops on whole chunks, so budget 40 stops after two of 20 to 35 ms, under
+   * 70, and budget 70 after three, over it. 28 was tighter than the check needs and GitHub's machine sits on it. */
+  if (process.env.INJECT === 'slow_chunk') chunk = 36;
+  if (chunk > 34 && isFinite(chunk)) { if (typeof norep !== 'undefined') norep.push('the warp regime'); console.log('NOT REPRODUCED  the warp regime: a 25-step budget chunk took ' + chunk.toFixed(1) + ' ms, 34 or less needed; run it again on a quieter machine   (machine load ' + require('os').loadavg()[0].toFixed(0) + ')'); }
+  else ck('the warp regime is reproduced (a 25-step budget chunk <= 34 ms, so budget 40 cannot reach 70)', chunk <= 34, 'chunk ' + chunk.toFixed(1) + ' ms');
   ck('at 60x the physics spends it (step p50 >= 70 ms with the budget cutting the steps; 70 cannot stop under 70)', w.stepP50 >= 70 && w.steps > 0 && w.steps < w.req, JSON.stringify(w));
   ck('no page errors', !errs.length, errs[0]);
   await b.close();

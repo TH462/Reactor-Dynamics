@@ -92,6 +92,11 @@ and a quote.
 
 ## Design criteria, curriculum and the premise
 
+- **The operator manual leaves out most deviations from the reference plant, and keeps one short page on how this
+  plant differs from a real one.** *(OWNER, 2026-12-23: "We should discuss the content of the manual. I don't think it
+  needs to include every deviation from the reference plant for example.")* *(OWNER RULING, 2026-12-23: "Keep it.")*, given
+  to the question whether to keep that page, about ten lines. The rewrite's outline and rules: `Blueprint/MANUAL_REWRITE.md`.
+- **The pressurizer sample sets the tone and length of the new manual.** *(OWNER RULING, 2026-12-23: "Looks ok.")*
 - **Authentic but accessible: the plant is its own simple teaching design; Ginna is a starting
   point.** *(OWNER DIRECTIVE, 2026-12-14: "My goal is "Authentic but accessible"")* *(OWNER
   DIRECTIVE, 2026-12-14: "Ginna is really just a starting point. My plant is its own design meant to
@@ -523,3 +528,8 @@ and a quote.
   *(OWNER RULING, 2026-12-18: "Let's impliment the improvements" — given to a ranked list drawn from the Atomic Sandbox's
   2026-11-08 to 2026-12-03 token and time decisions (`~/dev/Project_Gadget/lab/wiki/02 Decisions/`).)* Item 5 (the shared lock)
   offered slots or windows without a pick; the agent chose a priority wait instead, as `tools/heavy_lock.js` records.
+- **Pressurizer spray with the coolant pump stopped comes from the charging pumps: same one control, weaker, none without a
+  charging pump or power, and the board says why (#973).**
+  *(OWNER RULING, 2026-12-23: "Go with your suggestion.")* Replaces the 2026-08-28 ruling "Leave the spray working during a
+  blackout to cover the lack of an aux spray. Declare the deviation." and #594's "Keep it, close the issue" (2026-09-21).
+  "Only have one set of spray controls" (2026-08-28) stands.

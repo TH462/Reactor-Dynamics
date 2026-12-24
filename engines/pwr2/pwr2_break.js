@@ -45,7 +45,7 @@
  * for best estimate calculations" matches two-phase flow, 1.0 matches subcooled water). HEM at 1.0
  * is one model for both: MEASURED here equal to Moody at 1.0 in subcooled water and in steam, and
  * 1/1.47 = 0.68 of it for saturated water at 1000 psia, falling to 0.43 at 1 MPa. The rides that
- * compare the two are in Diagnostic/TUNING_LOG.md, 2026-12-23-develop-t.
+ * compare the two are in Diagnostic/TUNING_LOG.md, 2026-12-23-develop-u.
  *
  * SUBCOOLED WATER chokes where it reaches its own saturation pressure, at sqrt(2 rho (P0 - P_sat)),
  * and the two-phase walk continues from that same point, so subcooled, saturated, two-phase and

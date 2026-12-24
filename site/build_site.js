@@ -335,7 +335,15 @@ bustAssets('ui/arcade.html');
 fs.writeFileSync(path.join(OUT, '_redirects'),
   '/sim  /ui/shell?engine=pwr2  302\n' +
   // lab/index.html loads ./assets/..., which only resolves from the trailing-slash url
-  '/lab  /lab/  301\n');
+  '/lab  /lab/  301\n' +
+  // the manual's chapters before the rewrite, each to the chapter that holds its subject now
+  Object.entries({
+    '01-general-description': 'ch4-how-it-works', '02-simulator-user-guide': 'ch1-first-ten-minutes',
+    '03-controls-and-indications': 'ch2-board-reactor', '04-normal-operations': 'ch5-running',
+    '05-mode-transitions': 'ch5-running', '06-alarm-response': 'ch6-when-things-go-wrong',
+    '07-abnormal-emergency': 'ch6-when-things-go-wrong', '08-accident-tmi': 'ch7-three-mile-island',
+    '09-setpoints-limits': 'ch8-reference', '10-glossary': 'ch8-reference', '12-sim-physics': 'ch4-how-it-works',
+  }).map(([old, now]) => ['', '.html'].map((ext) => '/manuals/' + old + ext + '  /manuals/' + now + '  301\n').join('')).join(''));
 
 // THE VERSION STAMPS MUST NOT BE CACHED FOR FOUR HOURS. Cloudflare Pages defaults static
 // assets to `max-age=14400`, which is fine for engine code — it is immutable per deploy and

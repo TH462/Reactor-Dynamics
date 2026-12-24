@@ -81,8 +81,8 @@ the plant, never wrong about what a control is called.
 - **N-1 — The screen's name is the name.** Not the engine identifier, and **not a fuller name
   you invented because the screen's felt too terse.** The sanctioned vocabulary is
   `CONTROL_LABEL_MAP` in `ui/diagram/board/pwr_board_wiring.js` — 68 keys resolving to 46 board
-  items — and it is not a matter of taste: `Manuals/03_CONTROLS_AND_INDICATIONS.md` §1.0 states
-  *"Controls are named by on-screen label"*, and `run_manual_controls` fails if a checklist
+  items — and it is not a matter of taste: `Blueprint/MANUAL_REWRITE.md` §4 rule 4 says
+  the manual uses the words on the board, and `run_manual_controls` fails if a checklist
   step's `control` string is not in the map. **If the name you want is not in that map, the
   answer is to change the board, not the prose.**
 - **N-2 — Spell it out enough to know what it means.** A name that matches the screen and still
@@ -164,7 +164,7 @@ fit the action goes in the field beside it.
 
 ### Three standing exceptions
 
-- **`Manuals/10_GLOSSARY.md` is acronym-first by design** — 74 rows headed `**RPS** | Reactor
+- **The word list (`Manuals/ch8_reference.md` §8.8) is acronym-first by design** — rows headed `**RPS** | Reactor
   Protection System…`. A glossary is looked up by its short form. N-3 does not apply to a
   head-word.
 - **The Industry alarm register is a board legend, not prose.** `PZR PRESS LO LO` is correct as
@@ -455,8 +455,8 @@ cautions are invisible during the run. That is a defect worth an issue, not a st
 
 ### 3.7 Immediate actions
 
-`Manuals/07_ABNORMAL_EMERGENCY.md` carries **24 immediate-action sections, 120 rows**, all
-in a `| Step | Action |` shape with no acceptance column, plus a generic set in chapter 06.
+The manual (`Manuals/ch6_when_things_go_wrong.md` §6.3) carries a **What to do** passage for each
+failure, and a first action for each alarm in §6.2.
 
 - **P16** Immediate actions come first, before diagnosis, and are short.
 - **P17** **Do not call them memory items** — the term appears nowhere in the sim, and
@@ -597,7 +597,7 @@ suffix.
 
 ## 5. Numbers and units
 
-**The authority is `Manuals/README.md` § Units, and it is mechanically enforced.** Do not
+**The authority is `Blueprint/manual_record/README.md` § Units, and it is mechanically enforced.** Do not
 restate the conversion table here or anywhere else — a second copy is how a number rots.
 
 - **N1** **US customary first, SI in parentheses, at every site** — `2235 psi (15.41 MPa)`,
@@ -620,7 +620,7 @@ restate the conversion table here or anywhere else — a second copy is how a nu
   has. **[GATED]** — 83 difference sites, with a per-site allow-list; this is the specific
   error the gate exists for.
 - **N3** **Pressures are absolute (psia).** The manual set says so in terms
-  (`Manuals/09_SETPOINTS_LIMITS.md`: "Every pressure printed in this manual set is **absolute (psia)**"). Where a gauge
+  (`Manuals/ch8_reference.md`: "Every pressure is absolute, as on the board"). Where a gauge
   reading is genuinely gauge pressure — containment, the automatic dump valve setpoint —
   write `psig` and say which. Never leave it ambiguous. *(Version 1.0's blanket `psig` also
   breaks `run_manual_setpoints`, which asserts `..._psig + 14.7`.)*

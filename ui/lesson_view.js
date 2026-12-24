@@ -61,6 +61,7 @@
     }
     return out;
   }
+  var NAME_W = 104.9;   // board px of "Cooling tower" at 600 16px in the font the names were placed in
   /* The outline round some items: a little air on each side, less of it where the line would run through a number or a word. */
   var AIR = [5, 4, 3, 2, 1, 0, -1, -2, -3, -4, -5, -6, -7, -8, -9];
   function frameOf(ids) {
@@ -121,6 +122,10 @@
     var ids = v.stepId + '|' + v.targets.map(function (t) { return t.id; }).join() + '|' + v.outline.map(function (o) { return o.join('+'); }).join() + '|' + v.shown + '|' + v.names.length;
     if (layer && drawn.hits !== ids) {
       drawn.hits = ids; built = true; a = null;
+      /* A NAME TAKES THE SAME ROOM IN EVERY FONT. The places in the lesson are measured in the Mac's font; GitHub's is 18 % wider, and there
+       * "Steam generator" ran onto the 100 of the feed valve (rc32, run 51458348844). So the letters shrink until this word is as wide as it was. */
+      var pen = document.createElement('canvas').getContext('2d'); pen.font = '600 16px ' + getComputedStyle(st).fontFamily;
+      layer.style.setProperty('--lsn-name', (16 * Math.min(1, NAME_W / pen.measureText('Cooling tower').width)).toFixed(2) + 'px');
       layer.innerHTML = v.names.map(function (m) { return '<b class="lsn-name" style="left:' + m.at[0] + 'px;top:' + m.at[1] + 'px">' + esc(m.t) + '</b>'; }).join('');
       layer.insertAdjacentHTML('beforeend', v.outline.map(function (o) { return '<i ' + box('lsn-out' + (v.shown ? ' lsn-shown' : ''), o) + '></i>'; }).join('') +
         v.targets.map(function (t) { return '<button type="button" data-lsn-hit="' + t.id + '" ' + box('lsn-hit', t.frame) + '></button>'; }).join(''));

@@ -477,6 +477,7 @@ The **charging and letdown ratings are not dialled in; they are derived** from t
 volume against Ginna's sourced rates, so they move when the geometry moves and there is no
 second copy of them to drift. As built today:
 
+<!-- check:flow-ratings -->
 | | rating | basis |
 |---|---|---|
 | Reactor coolant system volume | **857.9 ft³ (6,418 gal / 24.29 m³)** | the component ledger, 9.2 % of it unattributed and declared |

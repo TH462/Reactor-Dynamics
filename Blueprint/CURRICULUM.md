@@ -276,7 +276,7 @@ manual borate control". **That was wrong** *(OWNER, 2026-08-03: "The board has b
 it's just the auto borate/dilute to meet the ppm setpoint.")*. The board carries a full
 borate/dilute affordance: **BORON CONTROL ON/OFF + target ppm**, where raising the target borates
 and lowering it dilutes, metered as a **batch dose at ~0.05 ppm/s** and stopped by a flow
-totalizer (`Manuals/03` §7.5). What has no board face is the *rate* path (`set_boron_adjust`), not
+totalizer (`Manuals/ch2_board_reactor.md` §2.5.5). What has no board face is the *rate* path (`set_boron_adjust`), not
 boration itself — and the batch-to-a-target model is how a real makeup panel works, as is knowing
 concentration from **chemistry grab samples** rather than a boronometer. Measured 2026-08-03, full
 stack: borating **617.8 → 700 ppm takes ~28 plant-minutes** and walks the plant **100 → 75.5 %
@@ -311,7 +311,7 @@ depending on what they do.
 selecting the Core/Covered split, the two additions and the feed-and-bleed demotion below)*.
 
 **Why the tier is split rather than a single list.** Measured 2026-08-03: the PWR carries **24
-injectable failures**, and `Manuals/07_ABNORMAL_EMERGENCY.md` carries **24 abnormal/emergency
+injectable failures**, and `Manuals/ch6_when_things_go_wrong.md` §6.3 carries **24 failure
 procedures** — PWR-E01…E23 plus E19u, **a complete one-to-one map**. Every casualty already has a
 written response. But being "in Tier C" was defined to carry three consequences — a response
 procedure, a board cue, and a **mission** — so a single in-or-out list makes an unusable choice:

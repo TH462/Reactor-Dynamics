@@ -431,11 +431,6 @@ function runSuite(RD, rec, quiet, only) {
       tRod.rod_steps.toFixed(1) + ' steps, from ' + rod0 + ' toward ' + frac(0.95) +
       ' — instant rods are a lever no real plant has');
   EN.command(eng, 'rod_target', rod0); run(eng, quiet ? 20 : 40);
-  EN.command(eng, 'aux_spray', 0.5);
-  var tAux = run(eng, 1);
-  ckT('aux_spray reaches the vessel', tAux.spray_flow_pct !== undefined &&
-      eng._pzr.aux_spray_frac === 0.5, 'aux frac ' + eng._pzr.aux_spray_frac);
-  EN.command(eng, 'aux_spray', 0);
   /* THE STICK IS A LATCH (owner design, 2026-08-25): arming it moves nothing; the first lift
    * latches it; a manual close then does nothing; only the clear releases it. Each clause
    * pinned, because the pre-latch build opened the valve on arming. */
@@ -544,6 +539,7 @@ function runSuite(RD, rec, quiet, only) {
       sy.nodes.forEach(function (n) { if (n.id === 'hot_leg') hh = n.h; });
       for (k in (d.heats || {})) q += d.heats[k];
       (d.sources || []).forEach(function (s) {
+        if (s.tag === 'aux_spray') { A.hc = d.sources[0].h; q += s.mdot * A.hc; return; }   /* the vessel took it last step, off the cold-leg stream */
         q += (s.mdot || 0) * (s.h || 0);
         if (s.node === 'hot_leg' && s.mdot < 0) { A.sinkN++; if (s.h === hh) A.sinkAtHot++; }
       });
@@ -559,14 +555,15 @@ function runSuite(RD, rec, quiet, only) {
       A.loss = (A.loss || 0) + (r.ambient_loss_kW || 0) * dt;
       A.ext += ((r.heater_kW || 0) - (r.ambient_loss_kW || 0) - (r.relief_kgs || 0) * (r.relief_h || 0)) * dt;
       A.spray += (r.spray_duty_kW || 0) * dt;
+      if (r.aux_spray_kgs > 0) { A.aux = (A.aux || 0) + r.aux_spray_kgs * dt; A.auxE = (A.auxE || 0) + r.aux_spray_kgs * d.charging_h * dt; }
       A.reliefKg += (r.relief_kgs || 0) * dt;
       A.reliefE += (r.relief_kgs || 0) * (r.relief_h || 0) * dt;
       return r;
     };
-    var U0 = eaU(e);
+    var U0 = eaU(e), ax0 = (e._pzAuxKgs || 0) * DT;
     try { run(e, secs); }
     finally { S.stepPlant = plant0; PZ.stepPressurizer = pz0; }
-    A.resid = eaU(e) - U0 - A.ext;
+    A.resid = eaU(e) - U0 - A.ext - ((e._pzAuxKgs || 0) * DT - ax0) * (A.hc || 0);   /* the step still in hand */
     return A;
   };
   var MJ = function (kJ) { return (kJ / 1000).toFixed(1) + ' MJ'; };
@@ -591,13 +588,22 @@ function runSuite(RD, rec, quiet, only) {
       spA.spray > 60000 && Math.abs(spA.resid) < 1000,
       'ledger ' + MJ(spA.resid) + ' against ' + MJ(spA.spray) + ' of spray duty in 60 s (undelivered, ' +
       'the ledger reads minus the duty)');
+  /* #973 — pump stopped, the spray IS charging water. It enters the vessel, so it must leave the cold-leg
+   * stream: both ledgers, over ten minutes at full demand and full charging, after the coastdown. */
   var engAX = EN.createEngine({ initial_state: 'hot_zero_power' });
-  run(engAX, 10);
-  EN.command(engAX, 'aux_spray', 1);
-  var axA = eaRide(engAX, 60);
-  ckT('...and auxiliary spray, counted once',
-      axA.spray > 60000 && Math.abs(axA.resid) < 1000,
-      'ledger ' + MJ(axA.resid) + ' against ' + MJ(axA.spray));
+  EN.command(engAX, 'pump_trip', true); run(engAX, 200);
+  engAX._plcsAuto = false; engAX.cv.chargingDemand = 1;
+  EN.command(engAX, 'pzr_heaters_manual', 0); EN.command(engAX, 'pzr_spray_manual', 1);
+  run(engAX, 1);
+  var axIn = 0, axM0 = engAX.sys.M_total, CVx = RD.cvcs, cv0 = CVx.stepCVCS;
+  CVx.stepCVCS = function () { var r = cv0.apply(null, arguments); axIn += (r.net_kgs + (engAX._eccsKgs || 0)) * DT; return r; };
+  var axA; try { axA = eaRide(engAX, 600); } finally { CVx.stepCVCS = cv0; }
+  ckT('spray from the charging pumps is counted once: the MASS ledger closes over 600 s (#973)',
+      axA.aux > 500 && Math.abs(engAX.sys.M_total - axM0 - axIn) < 0.5,
+      'sprayed ' + axA.aux.toFixed(0) + ' kg; plant gained ' + (engAX.sys.M_total - axM0).toFixed(2) + ' of ' + axIn.toFixed(2) + ' kg supplied');
+  ckT('...and so does the ENERGY ledger',
+      Math.abs(axA.resid) < 3000, 'ledger ' + MJ(axA.resid) + ' against ' + MJ(axA.auxE) + ' carried by the spray water');
+  var axB = eaRide(engAX, 60);
   /* #855: the heat lost through the insulation leaves the plant ONCE, heaters failed */
   var engLS = EN.createEngine({});
   run(engLS, 10);
@@ -612,7 +618,11 @@ function runSuite(RD, rec, quiet, only) {
   var engNC = EN.createEngine({ initial_state: 'hot_zero_power' });
   run(engNC, 10);
   EN.command(engNC, 'pump_trip', true); EN.command(engNC, 'pzr_heaters_manual', 0); EN.command(engNC, 'pzr_spray_manual', 1);
-  var ncA = eaRide(engNC, 1500);
+  /* A FIXTURE STATE, NOT A PLANT STATE, since #973: full LOOP spray with the pumps stopped, which is what voids the leg inside the
+   * window. The vessel alone is shown a rotor at speed; the charging pumps' spray is weaker and never gets there. */
+  var pzNC = PZ.stepPressurizer;
+  PZ.stepPressurizer = function (pz, sy, dt, d) { return pzNC(pz, Object.create(sy, { omega: { value: S.PUMP.w_rated } }), dt, d); };
+  var ncA; try { ncA = eaRide(engNC, 1500); } finally { PZ.stepPressurizer = pzNC; }
   ckT('...and over 1,500 s with the pumps off and the spray full open, through a voided hot leg',
       ncA.spray > 1e6 && Math.abs(ncA.resid) < 1000,
       'ledger ' + MJ(ncA.resid) + ' against ' + MJ(ncA.spray) + ' of spray duty, ' + (engNC.sys.P * 145.0377).toFixed(0) + ' psia');
@@ -629,8 +639,8 @@ function runSuite(RD, rec, quiet, only) {
       Math.abs(swC + 1000) < 20 && Math.abs(swH - 1000) < 20,
       '50 MW for one step: ' + swC.toFixed(0) + ' and +' + swH.toFixed(0) + ' kJ (dropped, the first reads 0)');
   ckT('...and the shell gives up exactly what the water and steam receive: both spray ledgers close to 10 kJ',
-      Math.abs(axA.resid) < 10 && Math.abs(spA.resid) < 10,
-      'main ' + spA.resid.toFixed(2) + ' kJ, auxiliary ' + axA.resid.toFixed(2) + ' kJ');
+      Math.abs(axB.resid) < 10 && Math.abs(spA.resid) < 10,
+      'main ' + spA.resid.toFixed(2) + ' kJ, charging ' + axB.resid.toFixed(2) + ' kJ');
   var engQ2 = EN.createEngine({});
   var tsQ0 = run(engQ2, 30);
   var cdQ0 = engQ2.cv.chargingDemand, chQ0 = tsQ0.charging_flow_actual;
@@ -3654,8 +3664,7 @@ function runSuite(RD, rec, quiet, only) {
    * BOTH COLD INITIAL CONDITIONS boot with the pressurizer HEATERS AND SPRAY IN HAND, the spray
    * SHUT. Before #624 the engine set `pzDrivers: {}` for every initial
    * condition, i.e. heaters AUTO and spray AUTO on a plant whose reactor coolant pumps are
-   * secured (the spray has no head: `SPRAY.needs_rcp` is true, and `rcp_gate_enforced: false` is
-   * a declared deviation that lets the one lever stand in for auxiliary spray).
+   * secured (the loop spray has no head, and AUTO does not open the charging-pump spray, #973).
    *
    * ⚠ THIS GROUP WAS BUILT WITH MODE 4 ON THE OTHER SIDE OF THE LINE, and the reversal is worth
    * keeping in view: R1b asserted `hot_shutdown` in AUTO as a deliberate scope boundary, because
@@ -3880,6 +3889,12 @@ var MUTATIONS = [
   ['the spray duty is paid by the vessel and delivered nowhere (#857 undone)',
    'heats.hot_leg = (heats.hot_leg || 0) + eng._pzSprayHeat;', 'heats.hot_leg = heats.hot_leg;',
    { grp: 'A' }],
+  ['the spray\'s charging water still enters the cold leg too: counted twice (#973)',
+   'mdot: srcs[0].mdot - eng._pzAuxKgs', 'mdot: srcs[0].mdot', { grp: 'A' }],
+  ['the plant total never receives the water the vessel took (#973)',
+   "srcs.push({ node: 'hot_leg', mdot: eng._pzAuxKgs,", "srcs.push({ node: 'hot_leg', mdot: 0,", { grp: 'A' }],
+  ['the pressurizer is told of charging water at the cold leg\'s heat (#973: energy made)',
+   'charging_h: cvr.sources[0].h,', "charging_h: PZ.nodeH(sys, 'cold_leg'),", { grp: 'A' }],
   ['the vessel stands in air as hot as itself, so the pressurizer loses no heat (#855; the steel side is run_pwr2_pressurizer 5a)',
    'vessel_air_c: eng.ctm ? eng.ctm.T_c : undefined', 'vessel_air_c: 345', { grp: 'A' }],
   ['the cold plants boot with the heaters OFF again (#865)',
@@ -4118,8 +4133,8 @@ var MUTATIONS = [
   ['the operator\'s charging-pump state is not passed to the CVCS step (OFF stops the pump in name only)',
    'pump_running: eng._chargingPumpOn !== false, ', '', { grp: 'G' }],
   ['the pressurizer\'s electrical drivers are cut (the wire that was dark before wave 4)',
-   '      ac_available: acAvail,\n      offsite_ok: offsiteOk,\n      vessel_air_c:',
-   '      vessel_air_c:', { grp: 'G' }],
+   '      ac_available: acAvail,\n      offsite_ok: offsiteOk,\n      /* the charging stream',   /* re-pointed #973: two drivers now sit between these and vessel_air_c */
+   '      /* the charging stream', { grp: 'G' }],
   ['the MDAFW power wire is cut (a blacked-out motor pump keeps pumping)',
    /* anchor re-pointed #877 (twice: the steam-pressure wire, then the break wire) */
    "    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail, sg_pressure_mpa: eng.sg.P,",

@@ -53,6 +53,11 @@ const PAGES = {
   '/manuals/03-controls-and-indications': 'Manual 3, controls', '/manuals/04-normal-operations': 'Manual 4, normal operations', '/manuals/05-mode-transitions': 'Manual 5, changing modes',
   '/manuals/06-alarm-response': 'Manual 6, alarms', '/manuals/07-abnormal-emergency': 'Manual 7, emergencies', '/manuals/08-accident-tmi': 'Manual 8, Three Mile Island',
   '/manuals/09-setpoints-limits': 'Manual 9, setpoints and limits', '/manuals/10-glossary': 'Manual 10, glossary', '/manuals/12-sim-physics': 'Manual 12, simulator physics',
+  // the eight chapters of the rewritten manual (the names above stay for visits recorded before it)
+  '/manuals/ch1-first-ten-minutes': 'Manual 1, first ten minutes', '/manuals/ch2-board-reactor': 'Manual 2, reactor side of the board',
+  '/manuals/ch3-board-steam': 'Manual 3, steam side of the board', '/manuals/ch4-how-it-works': 'Manual 4, how it works',
+  '/manuals/ch5-running': 'Manual 5, running the plant', '/manuals/ch6-when-things-go-wrong': 'Manual 6, when things go wrong',
+  '/manuals/ch7-three-mile-island': 'Manual 7, Three Mile Island', '/manuals/ch8-reference': 'Manual 8, reference',
 };
 // -> { name, small }: small is '' when the address is all there is.
 export function pageName(path) {
