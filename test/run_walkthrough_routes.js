@@ -1799,12 +1799,13 @@ function runJob(legId, routeId, mutId, ctx) {
   if (MUT && MUT.mutate) MUT.mutate(proc);
   /* WR_PATCH=<file.js>: a measurement knob, never the gate -- module.exports = function (proc, harness-RD) edits the card in the child */
   if (process.env.WR_PATCH) require(path.resolve(process.env.WR_PATCH))(proc, RD);
+  require('./ckl_short_view.js').apply(proc);   /* a short step: every policy reads its actions as each row's `ask`, and nothing behind More */
   var table = ROUTES[legId];
   var LCARRY = [], LCUT = { t: null, v: null };   /* #825: latch-through watches carried past Continue; the last LOAD cut */
   var byIdx = {};
   Object.keys(table.steps || {}).forEach(function (k) { var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = faceSpec(proc.steps[i], table.steps[k]); });
   if (ctx && ctx.chain && table.chain_steps) Object.keys(table.chain_steps).forEach(function (k) {   // the literal player on the CHAINED plant
-    var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = table.chain_steps[k];
+    var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = faceSpec(proc.steps[i], table.chain_steps[k]);
   });
   /* a ROUTE injection: the player the OLD card produced (a policy, not a pool edit) */
   if (MUT && MUT.override) Object.keys(MUT.override).forEach(function (k) { var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = MUT.override[k]; });
@@ -2143,7 +2144,9 @@ function runJob(legId, routeId, mutId, ctx) {
         var reqN = expN.filter(function (n) { return !/\b(can|may|might)\b|or not at all/i.test(n); }).join(' ').toLowerCase();
         var nmR = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); return lb.length > 3 && reqN.indexOf(lb) >= 0; })
           .map(function (a) { return a.id; });
-        if (st.do) { out[k].named = nmA; out[k].named_req = []; out[k].named_hedged = true; out[k].standing = Object.keys(S.alarm0); }   /* "are normal here" does not say they must come */
+        if (st.do) { var hd = alarmHedged(st.alarm); out[k].named = nmA; out[k].named_req = []; out[k].named_hedged = hd; out[k].standing = Object.keys(S.alarm0);
+          /* "Expect an alarm for ...": each KIND it names must light (one alarm of the kind is enough). "... are normal here" and "may" do not promise */
+          out[k].named_kinds = hd ? [] : alarmKinds(st.alarm, ((RD.PWR_PROTECTION || {}).alarms || [])); }
         else if (nmA.length) { out[k].named = nmA; out[k].named_req = nmR; out[k].standing = Object.keys(S.alarm0);
           /* warning/critical already lit at entry: a note that claims the standing set ("lit since", "still lit") must name them
            * all (critic round 1, MEDIUM 1). An arrival note ("... come in: expected") claims only what arrives. */
@@ -3444,8 +3447,21 @@ function paceTaps(ask, off, spec) {
 /* A SHORT STEP (`do`, RD.CklShort): the typical player's numbers come off the FACE of the card -- LOAD, RATE, the temperature to insert at and the
  * taps -- never off the route table and never off text behind More. A face without them throws, so the route cannot pass on a card that lost one. */
 function faceSpec(st, spec) {
-  var S = globalThis.RD.CklShort;
-  if (!S.is(st) || spec.policy !== 'load_stair') return spec;
+  var S = globalThis.RD.CklShort, pol = spec.policy || 'default';
+  if (!S.is(st)) return spec;
+  if (!Object.prototype.hasOwnProperty.call(FACE, pol)) throw new Error('route policy "' + pol + '" has no branch in FACE (faceSpec): the short step "' + st.text + '" cannot be checked against its route');
+  var all = S.face(st, true) + ' ' + st.do.map(function (d) { return d.t_1m || ''; }).join(' '), tick = (st.accs || []).map(function (e) { return e.tick || ''; }).join(' '),
+    more = [st.aim, st.note, st.more_note, st.why].concat((st.accs || []).map(function (e) { return e.note || e.more_note; })).filter(Boolean).join(' ');
+  var no = function (why) { throw new Error('route policy "' + pol + '": the face of "' + st.text + '" ' + why); };
+  if (FACE[pol] && !FACE[pol].test(all)) no('does not say ' + FACE[pol] + ', which this policy plays');
+  /* a sentence the route reads that is only behind More */
+  READS.concat(specRes(spec)).forEach(function (re) { if (re.test(more) && !re.test(all + ' ' + tick)) no('does not say ' + re + '; only the text behind More does'); });
+  specTexts(spec).forEach(function (w) { if (w && w.from_text && !w.from_text.test(all)) no('does not say ' + w.from_text + ', where the route takes its number'); });
+  if (pol !== 'load_stair') {
+    var tp = /tap (?:INSERT|WITHDRAW) (\d+) times/.exec(all);
+    if (tp && pol !== 'to_band' && spec.taps !== +tp[1]) no('says ' + tp[1] + ' taps and this policy does not read taps: put `taps: ' + tp[1] + '` in the route step that plays them, after checking that it does');
+    return spec;
+  }
   var f = S.face(st), need = function (re) { var m = re.exec(f); if (!m) throw new Error('the face of "' + st.text + '" does not say ' + re); return m; };
   var ld = +need(/Type (\d+) in LOAD/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:Type (\d+) in RATE|Leave RATE at (\d+))/.exec(f);
   need(/Once a plant-minute, if AVG COOLANT TEMPERATURE/);
@@ -3457,16 +3473,37 @@ function faceSpec(st, spec) {
   if (spec.last) { var wd = need(/tap WITHDRAW (\d+) times/); o.last = Object.assign({}, spec.last, { pull: +ins[2], wd_rate: +wd[1] }); }
   return o;
 }
+/* What each policy needs the player to read (null: it reads nothing off the card, its numbers are checked by run_ckl_short's `numbers`).
+ * A new policy needs its entry here and a fixture in run_ckl_short.js. */
+var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /FEED|AFW/, hold: /ΔREF|tap (?:INSERT|WITHDRAW)|[Ll]eave/,
+  hold_count: /Press (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW until (?:SOURCE RANGE|CONTROL ROD POSITION) reads/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
+  to_band: /tap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
+/* every sentence a policy or a watcher reads out of a row */
+var READS = [/\bPress (SLOW|MED|FAST)\b/, /until CONTROL ROD POSITION reads (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
+  /At CONTROL ROD POSITION (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+, tap INSERT until it does/, /withdraw at MED in (\d+)-step pulls/, /up to (\d+) in one go/, /boron target by (\d+) ppm/,
+  /% REACTOR POWER, limit WITHDRAW to one tap/, /one tap per degree/];
+/* the regexes a route step carries itself (`from_text`, `if_text`, `re`), at any depth */
+function specTexts(o, d) { if (!o || typeof o !== 'object' || o instanceof RegExp || d > 4) return []; return (o.from_text ? [o] : []).concat([].concat.apply([], Object.keys(o).map(function (k) { return specTexts(o[k], (d || 0) + 1); }))); }
+function specRes(o, d) { if (o instanceof RegExp) return [o]; if (!o || typeof o !== 'object' || d > 4) return []; return [].concat.apply([], Object.keys(o).map(function (k) { return specRes(o[k], (d || 0) + 1); })); }
 /* the alarm line of a short step names a kind ("low pressurizer pressure"); is this alarm of a kind it names */
-function faceAlarm(line, label) {
+function alarmKind(label) {
   var dir = /\b(High|Above Program)\b/i.test(label) ? 'high ' : /\bLow\b/i.test(label) ? 'low ' : '';
-  return !!dir && String(line || '').toLowerCase().indexOf(dir + label.replace(/\b(High|Low|Above Program)\b/gi, '').trim().toLowerCase()) >= 0;
+  return (dir + label.replace(/\b(High|Low|Above Program)\b/gi, '').replace(/\s+/g, ' ').trim()).toLowerCase();   // no direction word: the label's own words
+}
+function faceAlarm(line, label) { return String(line || '').toLowerCase().indexOf(alarmKind(label)) >= 0; }
+/* the line may promise ("Expect an alarm for ...") or allow ("... are normal here", "You may see ...") */
+function alarmHedged(line) { return !line || /\b(may|can|might)\b|\bnormal here\b/i.test(line); }
+function alarmKinds(line, alarms) {
+  var by = {}; alarms.forEach(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim();
+    if (lb.length > 3 && faceAlarm(line, lb)) (by[alarmKind(lb)] = by[alarmKind(lb)] || []).push(a.id); });
+  return Object.keys(by).map(function (k) { return { kind: k, ids: by[k] }; });
 }
 function namedAlarms(r) {
   var nmS = (r.steps || []).filter(function (st) { return st.named; }), nmBad = [], nmCaut = 0;
   nmS.forEach(function (st) {
     var rw = st.raised_wc || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; });
     if (!st.named_hedged) (st.named_req || st.named).forEach(function (id) { if (ra.indexOf(id) < 0 && (st.standing || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' names ' + id + ', never lit in the step'); });
+    (st.named_kinds || []).forEach(function (q) { if (!q.ids.some(function (id) { return ra.indexOf(id) >= 0 || (st.standing || []).indexOf(id) >= 0; })) nmBad.push('step ' + st.n + ' promises an alarm for ' + q.kind + ', never lit in the step'); });
     rw.forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' raises ' + id + ', not named'); });
     if (!st.named_hedged) (st.standing_wc || []).forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' opens with ' + id + ' lit, not named'); });
   });

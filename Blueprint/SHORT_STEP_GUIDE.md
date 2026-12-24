@@ -1,0 +1,121 @@
+# Writing a walkthrough in the short form
+
+**Status: technique, not authority.** The ruling is in `RULINGS.md` (owner, 2026-12-24): the short form replaces the long one, on
+the desktop and on the phone. Lower Power (`pwr_lower_power`) is the worked example. The code is `RD.CklShort`, end of
+`ui/manual_procedures.js`; the card is `cklShortDo`, `cklShortTicks` and `cklShortMore` in `ui/app.js`.
+
+## Which files you may touch
+
+One helper per walkthrough, each in its own folder. Touch only:
+
+| File | What |
+|---|---|
+| `ui/manual_procedures.js` | your walkthrough's steps, nothing else |
+| `test/ckl_short/<procedure id>.js` | your exceptions (new file; copy `pwr_lower_power.js`) |
+| `test/run_walkthrough_routes.js` | your walkthrough's routes and injections only |
+| `test/run_all.js` | only the count of a route part you added an injection to |
+
+If a check or the form itself must change, say so in your report. Do not change it in your folder: seven others use it.
+
+## The fields
+
+A step is short when it has `do`.
+
+| Field | What it is | Drawn |
+|---|---|---|
+| `text` | the goal, one line | top line |
+| `do: [{ t, rows }]` | one action per entry. `rows`: every check-off row the action is for, counted from 0 | numbered list; the one for now is marked |
+| `do[].until: { p, op, v }` | the reading that shows a one-time action is done | the mark moves on |
+| `do[].fix: true` | with `until`: puts a broken limit right (RATE too high) | only while needed, never once Continue is lit |
+| `do[].t_1m` | said instead of `t` while the 1/M plot has a prediction. `{pred}` is the prediction, `{stop}` is `reach_1m` steps short of it | in place of `t` |
+| `alarm` | the alarm line (below) | under the actions |
+| `accs[].tick` | the row as a reading, at most 9 words, never an order | the tick list, at most four |
+| `accs[].keep: true` | a limit that only has to stay true | only while it is broken |
+| `more_if: [{ p, op, v, say }]` | a line by More while the board reads that | only while the Instructor's rules are off |
+| `aim`, `note`, `why`, rows' `note` | background | behind More, unchanged |
+| `wait_speed`, `speed_text`, rows' own | the time warp line (below) | under the alarm line |
+
+**Not drawn:** `target`, `control`, `label`, `pair`. A row's `ask` and `ask_1m` must be deleted. `run_ckl_short` fails on any
+field it does not know, so nothing disappears silently.
+
+**`pair`** (heatup 10, raise power 4 and 5, cooldown 4) is the line of two live readings with "rising" or "falling". The chart still
+stacks those two traces. The readings are on the board, except the target temperature behind ΔREF, which the board shows only
+as the difference. What is lost is the word "rising" or "falling" beside the numbers. If a step tells the player to act on a direction,
+say it in the action ("until SUBCOOLING MARGIN stops falling").
+
+## Steps
+
+1. Read your walkthrough's steps, and its entries in `ROUTES` and `MUTATIONS` in `test/run_walkthrough_routes.js`.
+2. For each step write `text`, then `do`, then a `tick` on every row, then delete every `ask` and `ask_1m`.
+   - A repeated action ("Once a plant-minute, if ...") has no `until`, and needs a next action that says when to stop.
+   - The mark stays on an action with `until` until the board shows it done. An action without `until` shares the mark with the others of its row.
+   - `rows` of a `fix` lists every row during which it must come first, and the kept row itself.
+   - **Never use `fix`, or `until`, on a noisy reading** (ΔREF, COOLDOWN RATE, STARTUP RATE, a level): the action flickers on and off.
+     Use it on what the player sets: RATE, LOAD, a mode, a valve position.
+   - Keep an order in the words the route reads: "Press SLOW, then hold WITHDRAW until ...", "above +5.0 °F, tap INSERT: one tap per
+     degree off, up to 8 in one go". `READS` and `FACE` in the route runner list them.
+3. **Alarm line.** Name kinds: "low pressurizer pressure" (low or high, then the board label's own words); a label with no direction is
+   named whole ("letdown isolated"). Two forms, no others:
+   - "Expect an alarm for ...": the step always raises it. The typical route fails if no alarm of that kind lights.
+   - "Alarms for ... are normal here.": it may come. Nothing requires it.
+   The notes behind More promise one in heatup 8 and 10, startup 1, shutdown 1, cooldown 2, 4 and 5: use the first form there.
+   One gated route must light each named kind, and an injection that deletes the line must go red **on that route**. An alarm that lights
+   only on the chained plant needs `chain: '...'` on the injection (example: `lower_2_no_alarm_line`).
+4. **Time warp.** The line follows the row the player is on: the row's `speed_text`, else its `wait_speed`, else the step's `speed_text`,
+   else the step's `wait_speed`. A step that is at 1× throughout has no line. The longest one counts against the word limit, so shorten a
+   long `speed_text`. A step with `moving_speed` must have a `speed_text` that says so ("5× while the rods move, then 10×.").
+   Do not change a `wait_speed`: it runs the clock.
+5. Do not touch `p`, `op`, `v`, `tol`, `hold`, `cmd`, `label`, or the order of the rows.
+6. `node tools/ckl_short_cmp.js <base commit> <procedure id>`: grading must read "the same". Then read every "lost?" sentence: put it on the
+   face, leave it behind More, or decide the player does not need it and list it in your report.
+7. `node test/run_ckl_short.js`. It reports each sentence behind More that has an order or a limit. Put it on the face, or list it in `known`.
+8. If an injection of your walkthrough changes `ask`, change it to change `do`: find the action by its words, never by its place. The run
+   stops with "must change `do`, not `ask`" until you do. An injection that stops is not a red check: read its output once.
+
+## Your file, `test/ckl_short/<procedure id>.js`
+
+`module.exports = function (h) { return { over, known, name, exempt, breaks }; };` Keys are step numbers. All fields are optional.
+- `over: { 5: 78 }`: words allowed over 70, with a comment that says why.
+- `known: { 2: [[sentence, reason, words the face must say]] }`: the whole sentence. The words may be a list. Change either and it is reported again.
+- `name: { p: ['NAME ON THE BOARD', function (v) { return shown; }] }`: a reading `NAME` in `run_ckl_short.js` lacks. `h.F` is °C to °F.
+- `exempt: [goal lines that print "MW" as the turbine card does]`, for `run_style`.
+- `breaks: [{ name, check, step, run: function (x) { change x.s } }]`: your own injections. `check` is one of words, rows, numbers,
+  hidden, readable, kept, taps, lost, alarmLine. They share one line of output, so the count in `run_all.js` does not move.
+
+## Route policies
+
+The route runner reads a short step's actions as the rows' `ask`, and nothing behind More. `FACE` says what each policy needs on the face;
+a card without it stops the run and names the policy.
+- Read off the face: `load_stair`, `to_band`, `hold`, `hold_count`, `approach`, `level`, `tap_until`, `pulses`, `pull_plot`, `pull_count`,
+  `hold_until`, and the `from_text` of a `when`.
+- Play their own numbers: `default`, `observe`, `seq`, `when`, `final`, `block_when`, `feed_fill`. If such a step says "tap INSERT 8 times",
+  put `taps: 8` in its route entry, after checking that the route plays 8.
+- A new policy: an entry in `FACE` and a fixture in `run_ckl_short.js`.
+
+## What to run
+
+`export NODE_PATH=/Users/development/dev/Reactor_Dynamics/node_modules`. While working: `node test/run_walkthrough_routes.js --leg=<procedure id>`
+(it ends non-zero because it is filtered; read the FAIL lines). After the last change, with `node test/run_all.js --only a,b`:
+
+| Walkthrough | Route parts | Checklist parts |
+|---|---|---|
+| `pwr_heatup` | `_f`, `_c` | `run_checklist_pwr2`, `_b`, `_e` |
+| `pwr_startup` | the plain one, `_c`, `_j` | `run_checklist_pwr2`, `_b`, `_e` |
+| `pwr_raise_power` | `_b`, `_g`, `_j`, `_c` | `run_checklist_pwr2`, `_b` |
+| `pwr_hold_power` | `_h`, `_c` | `run_checklist_pwr2`, `_b` |
+| `pwr_pressure_control`, `pwr_sg_level` | `_i` | `run_checklist_pwr2`, `_b` |
+| `pwr_shutdown` | `_e`, `_c` | `run_checklist_pwr2`, `_b` |
+| `pwr_cooldown` | `_e`, `_d`, `_c` | `run_checklist_pwr2`, `_b`, `_d` |
+
+Always: `run_ckl_short.js`, `verify_ckl_short_ui.js`, `run_checklist.js`, `run_style.js`, `run_manual_controls.js`, `run_manual_units.js`,
+`run_procedures_stack.js`. The other checklist parts and the eight `run_instructor_rules_*` parts are split by topic, not by walkthrough:
+the person who merges runs them all once.
+
+## Traps
+
+- A reading the layer cannot read (`sg_pressure_mpa`; the right one is `steam_pressure_mpa`) is never met and says nothing. `run_ckl_short` checks it.
+- An action such as "Keep going until ..." that lists a kept row leaves a dark Continue and nothing to do. Give the kept row a `fix`, or no action.
+- An injection on a route where nothing happens passes. Look at the route's own output first.
+- The stored text says "press Enter". On a phone the card draws "press Enter or Set". Do not write "or Set".
+- Any browser you start needs `--mute-audio` and must be headless.
+- On the phone, the closed line shows the marked action, the `fix` action of a broken limit, or "Still needed: ..." when the limit has none.

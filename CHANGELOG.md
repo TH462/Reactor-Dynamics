@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Short walkthrough steps**: the time warp line follows the row the player is on, the 1/M plot's predicted rod stop can stand in an action,
+  a phone card says "press Enter or Set", and the closed phone line names the action that puts a broken limit right. Lower Power uses the
+  form; the other eight walkthroughs are not converted yet.
+
 ## [Alpha 1.11.3-rc35] — 2026-12-24
 
 - **The PWR on a phone held upright** (free play): the plant diagram is rearranged for the screen, with six gauges on top, status cards

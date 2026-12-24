@@ -9,6 +9,9 @@ var BREAKS = {
   focus_once: 'var f0 = HTMLElement.prototype.focus, n0 = 0; HTMLElement.prototype.focus = function (o) { if (this.hasAttribute("data-ckl-whyfold") && n0++) return; return f0.call(this, o); };',
   rate_silent: 'RD.CklShort.off = function () { return false; };',
   line_mute: 'var l0 = RD.CklShort.line; RD.CklShort.line = function (a, b, c) { return l0(a, b, c).replace(/ aria-expanded="[a-z]+"/, ""); }; var s0 = Element.prototype.setAttribute; Element.prototype.setAttribute = function (k, v) { if (k === "aria-expanded" && this.hasAttribute("data-ckl-line")) return; return s0.call(this, k, v); };',
+  warp_step: 'RD.CklShort.warp = function (st) { return +st.wait_speed > 1 ? "Time warp: " + st.wait_speed + "×." : ""; };',   /* the step's speed on every row, as before the second round */
+  no_set: 'var mm = window.matchMedia.bind(window); window.matchMedia = function (q) { return /coarse/.test(q) ? { matches: false, addListener: function () {}, addEventListener: function () {} } : mm(q); };',
+  line_limit: 'RD.CklShort.lineAct = function (st, row) { return row >= 0 && st.accs[row].keep ? "Still needed: " + st.accs[row].tick + "." : st.do[0].t; };',
   line_wide: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do li{min-width:420px}</style>");' };
 (async function () {
   var b = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
@@ -20,12 +23,13 @@ var BREAKS = {
     var cmd = function (c) { return p.evaluate(function (c) { RD.__dev.service().handleCommand(c); }, c); };
     await p.evaluate(function () { var o = document.getElementById('missionOverlay'); if (o) o.hidden = true; }); await cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' });
     await p.click('#manualBtn'); await p.click('#manualNav [data-msec="procedures"]'); await p.waitForSelector('#manualContent [data-checklist="pwr_lower_power"]', { state: 'attached' });
-    await p.evaluate(function () { document.querySelector('#manualContent [data-checklist="pwr_lower_power"]').click(); }); await p.waitForSelector('.ckl-short');
+    await p.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === 'pwr_lower_power'; })[0].steps[1].accs[0].wait_speed = 1; document.querySelector('#manualContent [data-checklist="pwr_lower_power"]').click(); }); await p.waitForSelector('.ckl-short');
     await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 1; }); await run(3); await p.waitForTimeout(400);
     var look = function () { return p.evaluate(function () { var q = function (s) { return [].map.call(document.querySelectorAll(s), function (e) { return e.textContent; }); };
-      return { now: q('.ckl-do-now'), all: q('.ckl-do li').length, more: !!document.querySelector('.ckl-why-body'), say: q('.ckl-more-say').join(), ins: !!(RD.Flags && RD.Flags.on('instructor_rules')), key: q('.ckl-crit').length }; }); };
+      return { now: q('.ckl-do-now'), all: q('.ckl-do li').length, more: !!document.querySelector('.ckl-why-body'), say: q('.ckl-more-say').join(), warp: q('.ckl-short-warp').join(), ins: !!(RD.Flags && RD.Flags.on('instructor_rules')), key: q('.ckl-crit').length }; }); };
     var v = await look(); ck('step 2 draws three numbered actions, only the first marked, and four ticks or fewer', v.all === 3 && v.now.length === 1 && v.key <= 4 && /Type 75/.test(v.now[0]));
     ck('More is shut on arrival', !v.more);
+    ck('the time warp line is the speed of the row the player is on (1× on the first, by fixture)', v.warp === 'Time warp: 1×.');
     await p.focus('[data-ckl-whyfold]'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
     var kb = function () { return p.evaluate(function () { var a = document.activeElement, m = document.querySelector('[data-ckl-whyfold]'), old = window.__m; window.__m = m; return { on: a === m, fresh: old !== m }; }); };
     var k0 = await kb(), kOn = k0.on, kNew = 0; await cmd({ action: 'set_load_target', mwe: 75 });
@@ -45,13 +49,24 @@ var BREAKS = {
     await cmd({ action: 'set_load_rate', mwe_per_min: 20 }); await run(5); await p.waitForTimeout(400);
     var acc = function () { return p.evaluate(function () { var c = RD.__dev.service(), a = c.instructor._lastSnapshot, k = c.instructor.checklist; return { t: Math.round(a.instruments.tavg * 9 / 5 + 32), idx: k.idx }; }); };
     var see = function () { return p.evaluate(function () { var l = document.querySelector('#ph .ckl-line-act'); return { line: l && l.textContent, now: [].map.call(document.querySelectorAll('#ph .ckl-do-now'), function (e) { return e.textContent; }), n: document.querySelectorAll('#ph .ckl-do li').length,
-      ready: !!document.querySelector('#ph .ckl-ready'), go: (document.querySelector('#ph .ckl-short-go') || {}).textContent, warp: !!document.querySelector('#ph .ckl-short-warp'), h: (document.querySelector('#ph .ckl-short-go, #ph .ckl-short-warp') || { getBoundingClientRect: function () { return {}; } }).getBoundingClientRect().height }; }); };
+      ready: !!document.querySelector('#ph .ckl-ready'), go: (document.querySelector('#ph .ckl-short-go') || {}).textContent, warp: !!document.querySelector('#ph .ckl-short-warp'), wt: (document.querySelector('#ph .ckl-short-warp') || {}).textContent, open: [].map.call(document.querySelectorAll('#ph .ckl-tick:not(.ckl-crit-met)'), function (e) { return e.textContent; }), all: (document.querySelector('#ph .ckl-do') || {}).textContent, h: (document.querySelector('#ph .ckl-short-go, #ph .ckl-short-warp') || { getBoundingClientRect: function () { return {}; } }).getBoundingClientRect().height }; }); };
     var z = await see(); ck('RATE at 20: a fourth action shows, "Type 5 in RATE"', z.n === 4 && /Type 5 in RATE/.test(z.now[0] || ''));
-    for (i = 0; i < 40; i++) { await run(60); if ((await acc()).t >= 577) await cmd({ action: 'rod_nudge', group_id: 'control', steps: -3, speed: 'normal' }); await p.waitForTimeout(80); z = await see(); if (/^Still needed: RATE/.test(z.line || '')) break; }
-    ck('with only RATE left, the closed line says so and Continue is dark', z.line === 'Still needed: RATE 5 MW/min or less.' && !z.ready);
+    for (i = 0; i < 40; i++) { await run(60); if ((await acc()).t >= 577) await cmd({ action: 'rod_nudge', group_id: 'control', steps: -3, speed: 'normal' }); await p.waitForTimeout(80); z = await see(); if (z.open.length === 1 && /RATE 5/.test(z.open[0])) break; }
+    ck('with only RATE left, the closed line is the action that puts it right, and Continue is dark', z.line === 'Type 5 in RATE and press Enter.' && !z.ready);
+    ck('...and the time warp line moved to that row\'s speed', z.wt === 'Time warp: 10×.');
     ck('...and the marked action is the one that fixes it', z.now.length === 1 && /Type 5 in RATE/.test(z.now[0]));
     await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); var h0 = (await see()).h; await cmd({ action: 'set_load_rate', mwe_per_min: 5 }); await run(20); await p.waitForTimeout(500); z = await see();
     ck('5 typed: Continue lights, the action is gone and the time warp line reads "Press Continue.", the same height', z.ready && z.n === 3 && z.go === 'Press Continue.' && !z.warp && h0 > 0 && Math.abs(z.h - h0) < 1);
+    await cmd({ action: 'set_load_rate', mwe_per_min: 20 }); await run(5); await p.waitForTimeout(500); z = await see();
+    ck('RATE put back to 20 with the step done: "Press Continue." and "Type 5 in RATE" are never both on the card', !(z.go === 'Press Continue.' && /Type 5 in RATE/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
+    if (br) console.log('        after RATE 20: ready ' + z.ready + ', ' + z.go);
+    await p.close();
+    /* a touch screen at phone width: its number pad has no Enter key */
+    p = await b.newPage({ viewport: { width: 393, height: 800 }, hasTouch: true, isMobile: true }); await p.goto(URL); await p.waitForSelector('#cklRun', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, BREAKS[br]);
+    await cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); await cmd({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 1; }); await run(3);
+    await p.waitForFunction(function () { return /Type 75/.test(document.getElementById('cklRun').textContent); });
+    var ph = await p.evaluate(function () { return { t: document.getElementById('cklRun').textContent, s: RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === 'pwr_lower_power'; })[0].steps[1].do[1].t }; });
+    ck('on a touch screen at phone width the card says "press Enter or Set"; the stored text does not', /Type 75 in LOAD and press Enter or Set\./.test(ph.t) && !/press Enter\./.test(ph.t) && /press Enter\.$/.test(ph.s));
     await p.close(); return { n: n, bad: bad };
   }
   var one = (process.argv.find(function (a) { return /^--break=/.test(a); }) || '').slice(8), r = await ride(one || null), f = r.bad.length, n = r.n;
