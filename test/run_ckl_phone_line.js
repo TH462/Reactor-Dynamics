@@ -79,7 +79,7 @@ function play(svc, id, opt) {
       return send(m[2] === 'LOAD' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'RATE' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
     if (/LETDOWN reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
     if (/Press LATCH\./.test(line)) return send({ action: 'latch_turbine' });
-    if (/^(Check|Wait|Leave|Then AVG|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
+    if (/^(Check|Wait|Leave|Do not|Then AVG|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
     if (out.unknown.indexOf(line) < 0) out.unknown.push(line);
   }
   /* the words of the steps outside Raise Power and Hold Power; true when it read the line. A press is made once a line, and again after a plant-minute if the line still stands */
