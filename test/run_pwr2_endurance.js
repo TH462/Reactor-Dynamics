@@ -555,7 +555,7 @@ head('LONG CASUALTIES  [green today — the window is the point]');
   * plants; what #784 added is a second, sourced lesson on top of it. */
   var eng = EN.createEngine({});
   ride(eng, 30);
-  EN.command(eng, 'break_open', { area_m2: 1.2e-5, node: 'rcp' });
+  EN.command(eng, 'break_open', { area_m2: 1.2e-5 * 1.3615, node: 'rcp' });
   eng._plcsAuto = true;
   var ts = ride(eng, 1800);
   var psia = ts.pressure_mpa * 145.038;
