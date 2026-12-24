@@ -53,18 +53,15 @@
       say: W('SUBCOOLING MARGIN is under 5 °F. The water is about to boil, or already boiling.'), why: W('PRIMARY PRESSURE is too low for water this hot. The heaters raise it.'),
       next: [HEATER_AUTO, { say: 'Leave HEATER in AUTO and wait for SUBCOOLING MARGIN to pass 20 °F.', done: [{ r: 'SUBCOOLING', op: '>', v: 20 }] }],
       doubt: disagree([[{ r: 'SUBCOOLING', op: 'stuck', v: 2 }, { r: 'MARGIN_2', op: '>', v: 50 }]], 'SUBCOOLING MARGIN', 'PRIMARY PRESSURE and AVG COOLANT TEMPERATURE', 'Leave HEATER in AUTO.') },
-    { id: 'heatup.tanks_locked_out', leg: 'pwr_heatup', steps: [9, 10], hold_s: 20, priority: 65, pause: true, quiet_s: null, notes: ['heatup-9'],
-      when: [{ r: 'ACC_OPEN', op: '<', v: 1 }, { r: 'PRESSURE', op: '>', v: 1615 }], clear: [{ r: 'ACC_OPEN', op: '>', v: 0 }, { r: 'HEATER_AUTO', op: '>', v: 0 }, { r: 'SPRAY_AUTO', op: '>', v: 0 }],
-      say: W('PRIMARY PRESSURE is above 1615 psi and ACCUMULATORS still reads ISOLATED.'), why: W('Above 1615 psi the accumulator valve locks. The tanks must be connected before the plant is at full pressure.'),
-      next: [{ say: 'Press OFF under HEATER.', done: [{ r: 'HEATER_ON', op: '<', v: 1 }], press: [{ action: 'set_heater', power_pct: 0 }], hl: ['Pressurizer Heater — Off'] },
-             { say: 'Type 100 under SPRAY, press Enter, then press MANUAL. Wait for PRIMARY PRESSURE to read below 1600 psi.', done: [{ r: 'PRESSURE', op: '<', v: 1600 }], press: [{ action: 'set_spray', open: true, pct: 100 }], hl: ['Pressurizer Spray — Manual'] },
-             { say: 'Open the accumulator valve now.', done: [{ r: 'ACC_OPEN', op: '>', v: 0 }], press: [{ action: 'open_accumulator_valve' }], hl: ['Accumulator valve'] },
-             { say: 'Press AUTO under HEATER and AUTO under SPRAY.', done: [{ r: 'HEATER_AUTO', op: '>', v: 0 }, { r: 'SPRAY_AUTO', op: '>', v: 0 }], press: [{ action: 'set_heater', auto: true }, { action: 'set_spray', auto: true }], hl: ['Pressurizer Heater — Auto', 'Pressurizer Spray — Auto'] }],
-      doubt: disagree([[{ r: 'SPRAY', op: '>', v: 50, did: 1 }, { r: 'PRESSURE', op: 'stuck', v: 30 }]], 'PRIMARY PRESSURE', 'SUBCOOLING MARGIN', 'Press AUTO under SPRAY.', 600) },
+    /* the valve still opens above 1615 psi; only shutting it is locked (engine, and the card of step 9). Until 2026-12-23 both rules sent the player a long way round. */
+    { id: 'heatup.tanks_locked_out', leg: 'pwr_heatup', steps: [9, 10], hold_s: 20, priority: 65, pause: true, quiet_s: null, notes: [],
+      when: [{ r: 'ACC_OPEN', op: '<', v: 1 }, { r: 'PRESSURE', op: '>', v: 1615 }], clear: [{ r: 'ACC_OPEN', op: '>', v: 0 }],
+      say: W('PRIMARY PRESSURE is above 1615 psi and ACCUMULATORS still reads ISOLATED.'), why: W('The tanks add water by themselves if the plant loses pressure. They cannot do it while their valve is shut.'),
+      next: [{ say: 'Open the accumulator valve now. It is just above the ACCUMULATORS tile.', done: [{ r: 'ACC_OPEN', op: '>', v: 0 }], press: [{ action: 'open_accumulator_valve' }], hl: ['Accumulator valve'] }] },
     { id: 'heatup.tanks_shut_again', leg: 'pwr_heatup', steps: [11, 14], hold_s: 20, priority: 65, pause: true, quiet_until_step: 14, notes: ['heatup-14j'],
       when: [{ r: 'ACC_OPEN', op: '<', v: 1 }, { r: 'PRESSURE', op: '>', v: 1100 }], clear: [{ r: 'ACC_OPEN', op: '>', v: 0 }],
-      say: W('ACCUMULATORS reads ISOLATED. The valve was shut again after step 9.'), why: W('The tanks must be connected in Hot Standby, and above 1615 psi the valve has no power to open.'),
-      next: [{ say: 'Go back to the start of step 9. Then open the accumulator valve again.', done: [], press: [{ action: 'rewind_to_step', step: 9 }, { action: 'open_accumulator_valve' }], hl: ['Accumulator valve'] }] },
+      say: W('ACCUMULATORS reads ISOLATED. The valve was shut again after step 9.'), why: W('The tanks must be connected in Hot Standby. They add water by themselves if the plant loses pressure.'),
+      next: [{ say: 'Open the accumulator valve now. It is just above the ACCUMULATORS tile.', done: [{ r: 'ACC_OPEN', op: '>', v: 0 }], press: [{ action: 'open_accumulator_valve' }], hl: ['Accumulator valve'] }] },
     { id: 'heatup.tanks_emptying', leg: 'pwr_heatup', steps: [1, 14], hold_s: 3, priority: 90, pause: true, quiet_until_step: 14, watch: ['heatup.accum_floor'], notes: ['heatup-9b', 'heatup-14k'],
       when: [{ r: 'TANKS_EMPTYING', op: '>', v: 0 }], clear: [],
       say: W('The accumulator tanks are emptying into the plant.'), why: W('The valve is open while PRIMARY PRESSURE is under 665 psi. The tanks must be full later, and nothing on this board refills them.'),
@@ -154,7 +151,7 @@
       next: [{ say: 'Press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row.', done: [{ r: 'IR_BLOCKED', op: '>', v: 0 }], press: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }], hl: ['Trip Blocks'] }] },
 
     /* ---- Startup Part 3: raise power ---- */
-    { id: 'raise.turbine_tripped', leg: 'pwr_raise_power', steps: [1, 4], hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['raise-2'],
+    { id: 'raise.turbine_tripped', leg: 'pwr_raise_power', steps: [1, 5], hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['raise-2'],
       when: [{ r: 'TURBINE_TRIP', op: '>', v: 0 }], clear: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }, { r: 'OUTPUT', op: '>', v: 7.5 }, { r: 'IR_BLOCKED', op: '>', v: 0 }, { r: 'PR_BLOCKED', op: '>', v: 0 }],
       say: W('The turbine has tripped.'), why: W('It takes no steam, so the reactor has nowhere to send its power.'),
       next: [{ say: 'Press LATCH on the TURBINE-GENERATOR card once.', done: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }], press: [{ action: 'latch_turbine' }], hl: ['Turbine — Latch'] },
@@ -163,20 +160,20 @@
              { say: 'When REACTOR POWER reads 8.5 %, press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row and BLOCK on the PR HIGH (LOW SETPT) row. If a row does not read BLOCKED, wait a plant-minute and repeat.', done: [], press: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }], every_s: 60, again: [{ r: 'POWER', op: '>', v: 8.4 }], hl: ['Trip Blocks'] }],
       /* only a LATCH press that was refused says that the cause is still there; how long the message has stood says nothing (critic round 2, H1) */
       doubt: LATCH_REFUSED },
-    { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [1, 9], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-4a'],
+    { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [1, 10], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-4a'],
       when: [{ r: 'LOAD_RATE', op: '>', v: 5.01 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }],
       say: W('RATE is above 5 MW/min.'), why: W('A faster rate cools the water quicker than the rods can make up for, and the pressurizer can empty.'),
       next: [{ say: 'Type 5 in RATE on the turbine card and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }], press: [{ action: 'set_load_rate', mwe_per_min: 5 }], hl: ['Load Rate'] }] },
-    { id: 'raise.letdown_isolated', leg: 'pwr_raise_power', steps: [1, 9], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: ['raise-4f', 'raise-4i', 'raise-5c'],
+    { id: 'raise.letdown_isolated', leg: 'pwr_raise_power', steps: [1, 10], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: ['raise-4f', 'raise-5c', 'raise-6c', 'raise-7a'],
       when: [{ r: 'LETDOWN_SHUT', op: '>', v: 0 }, { r: 'PZR_LEVEL', op: '>', v: 20.5 }], clear: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }],
       say: W('LETDOWN reads ISOLATED.'), why: W('Letdown takes water out. With it shut, the warming water fills the pressurizer and trips the reactor.'),
       next: [{ say: 'Press OPEN on the LETDOWN card.', done: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }], press: [{ action: 'set_letdown', open: true }], hl: ['Letdown — OPEN'] }] },
-    { id: 'raise.water_too_hot', leg: 'pwr_raise_power', steps: [4, 9], hold_s: 10, priority: 75, pause: true, quiet_s: 300, notes: ['raise-4i', 'raise-8c'],
-      when: [{ r: 'TAVG', op: '>', v: 588.5 }, { r: 'LOOP_AVG', op: '>', v: 583 }], clear: [{ r: 'TAVG', op: '<', v: 585 }], clear_hold_s: 30,
+    { id: 'raise.water_too_hot', leg: 'pwr_raise_power', steps: [4, 10], hold_s: 10, priority: 75, pause: true, quiet_s: 300, notes: ['raise-5c', 'raise-9c'],
+      when: [{ r: 'TAVG', op: '>', v: 588.5 }, { r: 'LOOP_AVG', op: '>', v: 583 }], clear: [{ r: 'TAVG', op: '<', v: 580 }], clear_hold_s: 30,   // 585 -> 580 (2026-12-23): the boron is still falling and warms the water back 7 to 9 °F in 15 plant-minutes, so from 585 the message came back
       say: W('AVG COOLANT TEMPERATURE is almost 590 °F.'), why: W('The plant trips on high temperature before it trips on high power.'),
-      next: [inserts(8, ['TAVG', 'AVG COOLANT TEMPERATURE'], 585)],
+      next: [inserts(8, ['TAVG', 'AVG COOLANT TEMPERATURE'], 580)],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -24, did: 1 }, { r: 'TAVG', op: 'stuck', v: 1.5 }]], 'AVG COOLANT TEMPERATURE', 'T-HOT and T-COLD', 'Stop tapping INSERT.') },
-    tempGauge('raise', 'pwr_raise_power', [1, 9], ['\u0394REF follows AVG COOLANT TEMPERATURE, so it is wrong too.',
+    tempGauge('raise', 'pwr_raise_power', [1, 10], ['\u0394REF follows AVG COOLANT TEMPERATURE, so it is wrong too.',
       'Go by the middle of T-HOT and T-COLD on the diagram instead. It should read 547 °F, plus 1 °F for every 3 MW of LOAD. At 50 MW that is 564 °F.']),
     loopGauge('raise', 'pwr_raise_power', [1, 9]),
 
@@ -232,7 +229,7 @@
       say: W('The plant has started to cool before BORON CHEM reads 880 ppm.'), why: W('Cold water makes the reactor easier to start. The boron must be in first.'),
       next: [{ say: 'Type 1020 in DUMP SETPOINT and press Enter.', done: [{ r: 'DUMP_SETPOINT', op: '>', v: 1015 }], press: [{ action: 'set_steam_dump_setpoint', mpa: 7.0327 }], hl: ['Dump Setpoint'] }] },
     { id: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', steps: [6, 11], after_trip: true, hold_s: 60, priority: 60, pause: true, quiet_s: 600, notes: ['cooldown-6a'],
-      when: [{ r: 'HEATER_AUTO', op: '>', v: 0 }, { r: 'SPRAY', op: '>', v: 5 }, { r: 'PRESSURE', op: '<', v: 1680 }], clear: [{ r: 'HEATER_AUTO', op: '<', v: 1 }],
+      when: [{ r: 'HEATER_AUTO', op: '>', v: 0 }, { r: 'SPRAY_SET', op: '>', v: 5 }, { r: 'PRESSURE', op: '<', v: 1680 }], clear: [{ r: 'HEATER_AUTO', op: '<', v: 1 }],
       say: W('The heaters are on while the spray lowers the pressure.'), why: W('The heaters keep making steam, so PRIMARY PRESSURE cannot come down.'),
       next: [HEATER_OFF] },
     { id: 'cooldown.close_the_tanks', leg: 'pwr_cooldown', steps: [6, 8], after_trip: true, hold_s: 3, priority: 85, pause: true, quiet_s: null, notes: ['cooldown-7a', 'cooldown-13c'],
@@ -249,32 +246,40 @@
      * speaks at SUBCOOLING MARGIN 40 °F, with the level near 33 %, and that advice works. The note stays. */
     /* SPRAY 50 raises PRESSURIZER LEVEL too. MEASURED 2026-12-23 in step 8 with letdown shut: from 80 % PRIMARY PRESSURE came under 413 psi with the level near 84 %,
      * and by 100 % there is no steam left to spray. Both rules that ask for SPRAY 50 are therefore silent from 80 %, where nothing tried so far helps. */
-    { id: 'cooldown.spray_shut_early', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, row_met: [0], row_unmet: [1], hold_s: 15, priority: 70, pause: true, quiet_s: 600, watch: ['cooldown.spray_until_rhr'], notes: ['cooldown-11b', 'cooldown-11b-strand'],
-      when: [{ r: 'SPRAY', op: '<', v: 1 }, { r: 'SUBCOOLING', op: '>', v: 50 }, { r: 'MARGIN_2', op: '>', v: 40 }, { r: 'TAVG', op: '>', v: 200 }, { r: 'PZR_LEVEL', op: '<', v: 80 }], clear: [{ r: 'SPRAY', op: '>', v: 5 }],
-      say: W('The spray is off too early.'), why: W('Without spray, PRIMARY PRESSURE climbs back over the limit for residual heat removal (RHR).'),
-      next: [{ say: 'Type 50 in the box under SPRAY, press Enter, then press MANUAL.', done: [{ r: 'SPRAY', op: '>', v: 5 }], press: [{ action: 'set_spray', open: true, pct: 50 }], hl: ['Pressurizer Spray — Manual'] }] },
-    { id: 'cooldown.spray_off_step_8', leg: 'pwr_cooldown', steps: [7, 8], after_trip: true, hold_s: 60, priority: 68, pause: true, quiet_s: 600, watch: ['cooldown.spray_until_rhr'], notes: [],
+    /* STEP 11: the coolant pump is stopped, so the spray is water from the charging pump and about a tenth as strong (#973). It can read 0 for minutes with MANUAL
+     * lit, so these two read what the player SET (SPRAY_SET), as the card's own lines do.
+     * MEASURED 2026-12-23, seed 42, OFF pressed at the start of step 11 and nothing done: 394 to 414 psi for over two plant-hours, never 330. */
+    { id: 'cooldown.spray_shut_early', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, row_unmet: [1], hold_s: 15, priority: 70, pause: true, quiet_s: 600, notes: ['cooldown-11b'],
+      when: [{ r: 'SPRAY_SET', op: '<', v: 1 }, { r: 'PRESSURE', op: '>', v: 335 }, { r: 'PZR_LEVEL', op: '<', v: 80 }], clear: [{ r: 'SPRAY_SET', op: '>', v: 5 }],
+      say: W('The spray is off too early. PRIMARY PRESSURE is still above 330 psi.'), why: W('The metal of the pressurizer is still hot and keeps making steam. Without spray, PRIMARY PRESSURE stays near 400 psi.'),
+      next: [{ say: 'Type 50 in the box under SPRAY, press Enter, then press MANUAL.', done: [{ r: 'SPRAY_SET', op: '>', v: 5 }], press: [{ action: 'set_spray', open: true, pct: 50 }], hl: ['Pressurizer Spray — Manual'] }] },
+    { id: 'cooldown.spray_left_on', leg: 'pwr_cooldown', steps: [11, 13], after_trip: true, row_met_at: { 11: [1] }, hold_s: 10, priority: 72, pause: true, quiet_s: 600, notes: [],
+      when: [{ r: 'SPRAY_SET', op: '>', v: 1 }, { r: 'PRESSURE', op: '<', v: 315 }], clear: [{ r: 'SPRAY_SET', op: '<', v: 1 }],
+      say: W('PRIMARY PRESSURE is below 315 psi and the spray is still on.'), why: W('The next heatup needs at least 335 psi to start the reactor coolant pump. The spray keeps taking the pressure down.'),
+      next: [{ say: 'Press OFF under SPRAY.', done: [{ r: 'SPRAY_SET', op: '<', v: 1 }], press: [{ action: 'set_spray', open: false }], hl: ['Pressurizer Spray — Off'] }] },
+    { id: 'cooldown.spray_off_step_8', leg: 'pwr_cooldown', steps: [7, 9], after_trip: true, hold_s: 60, priority: 68, pause: true, quiet_s: 600, watch: ['cooldown.spray_until_rhr'], notes: [],
       when: [{ r: 'SPRAY', op: '<', v: 1 }, { r: 'PRESSURE', op: '>', v: 430 }, { r: 'SUBCOOLING', op: '>', v: 60 }, { r: 'MARGIN_2', op: '>', v: 60 }, { r: 'PZR_LEVEL', op: '<', v: 80 }], clear: [{ r: 'SPRAY', op: '>', v: 5 }],
       say: W('The spray is off.'), why: W('Without spray, PRIMARY PRESSURE does not come down to 413 psi, and residual heat removal (RHR) cannot be connected.'),
       next: [{ say: 'Type 50 in the box under SPRAY, press Enter, then press MANUAL.', done: [{ r: 'SPRAY', op: '>', v: 5 }], press: [{ action: 'set_spray', open: true, pct: 50 }], hl: ['Pressurizer Spray — Manual'] }] },
-    { id: 'cooldown.spray_too_long', leg: 'pwr_cooldown', steps: [7, 11], after_trip: true, hold_s: 10, priority: 72, pause: true, quiet_s: 600, notes: ['cooldown-11c'],
-      when: [{ r: 'SUBCOOLING', op: '<', v: 40 }, { r: 'MARGIN_2', op: '<', v: 60 }, { r: 'SPRAY', op: '>', v: 5 }], clear: [{ r: 'SPRAY', op: '<', v: 1 }, { r: 'SUBCOOLING', op: '>', v: 42 }],
+    /* it goes as soon as the spray is off. MEASURED 2026-12-23, step 9, spray off 30 plant-minutes late: with no RHR yet the margin stays at 20 °F for over 90 plant-minutes, and
+     * the old message, which waited for 42 °F, kept the step paused that connects RHR. */
+    { id: 'cooldown.spray_too_long', leg: 'pwr_cooldown', steps: [7, 10], after_trip: true, hold_s: 10, priority: 72, pause: true, quiet_s: 600, watch: ['cooldown.spray_until_rhr'], notes: [],
+      when: [{ r: 'SUBCOOLING', op: '<', v: 40 }, { r: 'MARGIN_2', op: '<', v: 60 }, { r: 'SPRAY', op: '>', v: 5 }], clear: [{ r: 'SPRAY', op: '<', v: 1 }],
       say: W('SUBCOOLING MARGIN is below 40 °F and the spray is still on.'), why: W('Water starts to boil at the top of the reactor vessel, and PRESSURIZER LEVEL jumps.'),
-      next: [{ say: 'Press OFF under SPRAY.', done: [{ r: 'SPRAY', op: '<', v: 1 }], press: [{ action: 'set_spray', open: false }], hl: ['Pressurizer Spray — Off'] },
-             { say: 'Leave SPRAY off until SUBCOOLING MARGIN reads above 42 °F.', done: [] }],
-      doubt: disagree([[{ r: 'SPRAY', op: '<', v: 1, did: 1 }, { r: 'SUBCOOLING', op: 'stuck', v: 1 }]], 'SUBCOOLING MARGIN', 'PRIMARY PRESSURE and AVG COOLANT TEMPERATURE', 'Leave SPRAY off.', 1200) },
-    { id: 'cooldown.too_fast', leg: 'pwr_cooldown', steps: [9, 13], after_trip: true, hold_s: 60, priority: 60, pause: false, quiet_s: 600, notes: ['cooldown-11', 'cooldown-11d'],
+      next: [{ say: 'Press OFF under SPRAY.', done: [{ r: 'SPRAY', op: '<', v: 1 }], press: [{ action: 'set_spray', open: false }], hl: ['Pressurizer Spray — Off'] }] },
+    { id: 'cooldown.too_fast', leg: 'pwr_cooldown', steps: [9, 13], after_trip: true, hold_s: 60, priority: 60, pause: false, quiet_s: 600, notes: ['cooldown-11', 'cooldown-11b'],
       when: [{ r: 'RATE_F_HR', op: '<', v: -98 }, { r: 'RHR_ALIGN', op: '>', v: 0 }], clear: [{ r: 'RATE_F_HR', op: '>', v: -92 }], clear_hold_s: 60,
       say: W('The plant is cooling faster than 98 °F per hour.'), why: W('The limit is 100 °F per hour. Faster cooling strains the thick steel of the reactor vessel.'),
       next: [{ steps: [9, 10], say: 'Type 7 into HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 9.5 }], press: [{ action: 'set_rhr_hx', pct: 7 }], hl: ['RHR — HX Split'] },
              { steps: [11, 13], say: 'Type 11 into HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 16.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
              { say: 'Wait 10 plant-minutes. If COOLDOWN RATE still reads faster than −92 °F per hour, lower HX SPLIT by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '>', v: -92 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -92 }], hl: ['RHR — HX Split'] }],
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: -3, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.', 1200) },
-    { id: 'cooldown.too_slow', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, row_met: [2], hold_s: 900, priority: 30, pause: false, quiet_s: 1200, notes: ['cooldown-11d'],
+    { id: 'cooldown.too_slow', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, row_met: [0], hold_s: 900, priority: 30, pause: false, quiet_s: 1200, notes: ['cooldown-11b'],
       when: [{ r: 'RATE_F_HR', op: '>', v: -40 }, { r: 'TAVG', op: '>', v: 200 }], clear: [{ r: 'RATE_F_HR', op: '<', v: -48 }],
       say: W('The plant is cooling slower than 40 °F per hour.'), why: W('RHR is not taking much more heat than the reactor still makes.'),
-      next: [{ say: 'Raise HX SPLIT by 5. Wait 10 plant-minutes, and repeat until COOLDOWN RATE reads faster than −50 °F per hour.', done: [{ r: 'RATE_F_HR', op: '<', v: -48 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 5 } }], every_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -48 }], hl: ['RHR — HX Split'] }],
-      doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 15, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.', 600) }
+      next: [{ say: 'Type 11 into HX SPLIT and press Enter.', done: [{ r: 'HX_SPLIT', op: '>', v: 10.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
+             { say: 'Wait 10 plant-minutes. If COOLDOWN RATE still reads slower than −48 °F per hour, raise HX SPLIT by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -48 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -48 }], hl: ['RHR — HX Split'] }],
+      doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 9, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'COOLDOWN RATE', 'AVG COOLANT TEMPERATURE on the chart', 'Leave HX SPLIT where it is.', 600) }
   ];
   /* THE STEP-CARD SENTENCES THE RULES REPLACE *(OWNER, 2026-12-22: "Yes, remove the if this goes wrong text once the instructor can handle that")*.
    * Hidden while the flag is on. Key: walkthrough and step. Value: how each sentence that goes begins, in the step's own note or in a row's; what stays tells the
@@ -282,7 +287,6 @@
   RD.INSTRUCTOR_NOTES = {
     'pwr_heatup-2': ["If SCRAM reads SCRAMMED / PRESS TO"],
     'pwr_heatup-8': ["If the heaters are on now, the", "Each opening slows the clock.", "It also fills the relief tank, until"],
-    'pwr_heatup-9': ["If you missed it, press OFF under"],
     'pwr_heatup-14': ["If SOURCE RANGE rises or REACTOR POWER"],
     'pwr_startup-8': ["If SOURCE RANGE passes 2.0e4, the rods"],
     'pwr_startup-9': ["If you skip this, the reactor trips"],
@@ -290,11 +294,13 @@
     'pwr_startup-13': ["If REACTOR POWER reads above 5 %,", "Then tap INSERT 5 times in one", "This takes about 30 taps.", "If STEAM GENERATOR LEVEL stops rising for"],
     'pwr_startup-16': ["If BLOCK is dark or the block"],
     'pwr_raise_power-2': ["LATCH does not work while the cause", "The card names the cause."],
-    'pwr_raise_power-4': ["At low power, a faster rate cools", "If LETDOWN reads ISOLATED, press OPEN as"],
-    'pwr_raise_power-5': ["If LETDOWN reads ISOLATED, press OPEN as", "If letdown stays shut, the warming water"],
+    'pwr_raise_power-4': ["At low power, a faster rate can", "If LETDOWN reads ISOLATED, press OPEN as"],
+    'pwr_raise_power-5': ["If LETDOWN reads ISOLATED, press OPEN as"],
+    'pwr_raise_power-6': ["If LETDOWN reads ISOLATED, press OPEN as", "If letdown stays shut, the warming water"],
+    'pwr_raise_power-7': ["If LETDOWN reads ISOLATED, press OPEN as", "If it stays shut, the warming water"],
     'pwr_lower_power-2': ["A faster RATE makes the steam dump"],
     'pwr_lower_power-4': ["At 5 MW/min the coolant gets hot"],
     'pwr_lower_power-5': ["If it gets hotter than that, the", "If COOLDOWN RATE reads below −30 °F/hr", "The water keeps cooling until you withdraw"],
-    'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,", "If you shut the spray before this,", "If OFF is already lit under SPRAY,"]
+    'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,", "If OFF is already lit under SPRAY,"]
   };
 })();

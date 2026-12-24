@@ -28,6 +28,7 @@ var BREAKS = {
   flag_deaf: 'RD.InstructorLayer.prototype.setRules = function () {}; RD.InstructorLayer.prototype.rulesOn = true;',
   tick_anyway: 'RD.InstructorLayer.prototype.checklistCheck = (function (f) { return function (i) { var g = this._rulePaused; this._rulePaused = function () { return false; }; f.call(this, i); this._rulePaused = g; }; })(RD.InstructorLayer.prototype.checklistCheck);',
   no_toast: 'setInterval(function () { var t = document.getElementById("coachToast"); if (t) t.remove(); }, 5);',
+  told_twice: 'RD.InstructorLayer.prototype.consumeWatchDrop = function () { var r = this._watchDrop; this._watchDrop = null; if (r) delete r.rule; return r; };',
   tanks_deaf: 'RD.INSTRUCTOR_RULES.forEach(function (r) { if (r.id === "heatup.tanks_emptying") r.steps = [99, 99]; });'
 }, BREAK = process.env.IU_BREAK;
 if (BREAK && !BREAKS[BREAK]) { console.log('no such break: ' + BREAK); process.exit(1); }
@@ -106,6 +107,8 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   /* on to a later step without doing the earlier ones; the rules look away meanwhile */
   var to = async function (n, off) { await ev(function (a) { var n = a[0]; var s = RD.__dev.service(), k = 0; s.handleCommand({ action: 'set_instructor_rules', on: false }); while (s.instructor.checklist.idx + 1 < n && k++ < 40) { s.handleCommand({ action: 'checklist_check' }); s.running = true; s.tick(); s.tick(); s.running = false; }
     s.handleCommand({ action: 'set_instructor_rules', on: !a[1] }); }, [n, !!off]); await ride(2); };
+  /* how often the page shows a sentence, and whether anything visible also speaks of the clock coming down */
+  var told = function (re) { return ev(function (src) { var t = document.body.innerText; return { n: (t.match(new RegExp(src, 'g')) || []).length, where: Array.from(document.querySelectorAll('body *')).filter(function (e) { return e.offsetWidth && Array.from(e.childNodes).some(function (c) { return c.nodeType === 3 && new RegExp(src).test(c.nodeValue); }); }).map(function (e) { return (e.id || e.className) + ' in ' + ((e.closest('[id]') || {}).id); }), drop: (/Dropped to real time[^\n]*/.exec(t) || [])[0] || null }; }, re.source); };
   var type = async function (id, v) { await pg.fill('[data-item="' + id + '"] input', String(v)); await pg.press('[data-item="' + id + '"] input', 'Enter'); };
   var pic = function (n) { return process.env.IR_SHOTS ? pg.screenshot({ path: path.join(process.env.IR_SHOTS, n + '.png') }) : null; };
   var BORON = 'imrpq29jo7t', LOAD = 'imro8rmka2y', RATE = 'bdLoadRate', v2;
@@ -142,6 +145,8 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   await ev(function () { RD.__dev.service().handleCommand({ action: 'rod_nudge', group_id: 'control', steps: 5, speed: 'normal' }); });
   await pg.waitForFunction(function () { return document.querySelector('#instrCurrent .ins-msg'); }, null, { timeout: 15000 }).catch(function () {}); await wait(500); v2 = await see(); await pic('9_rods');
   ck('a control rod pulled at 10x: the clock comes down to 1x with the message', c0 === 10 && /control rods have moved out/.test(v2.msg || '') && v2.speed === 1, [c0, v2]);
+  var dup = await told(/control rods have moved out/g);
+  ck('the clock came down and the player is told once: the message in the tab, no toast, no line under the speed buttons', dup.n === 1 && !dup.drop, dup);
   await pg.click('[data-speed="10"]'); await wait(2500); v2 = await see();
   ck('a speed the player raises again stands, with the message still up', /control rods/.test(v2.msg || '') && v2.speed === 10, v2);
   await ev(function () { var s = RD.__dev.service(); s.stop(); s.running = false; });
@@ -156,6 +161,14 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   if (!await ev(function () { return !!document.querySelector('[data-mcontinue]') && !document.getElementById('missionOverlay').hidden; })) await pg.click('#mainMenuBtn');
   await pg.click('[data-mcontinue]', { timeout: 8000 }); await wait(500); await ride(2); v2 = await see();
   ck('after a page reload and Continue the message is there, the step still paused', v2.step === 1 && /control rods have moved out/.test(v2.msg || '') && v2.hold, v2);
+  /* the same slip with the Instructor tab hidden: the one small notice, and nothing else */
+  await begin('pwr_heatup', 2);
+  await ev(function () { var x = document.querySelector('.warp-row input[type=checkbox]'); if (x && x.checked) x.click(); Array.from(document.querySelectorAll('#tabbar [data-tab]')).filter(function (x) { return x.dataset.tab !== 'instructor'; })[0].click(); RD.__dev.service().start(); });
+  await pg.click('[data-speed="10"]'); await wait(400); c0 = (await see()).speed;
+  await ev(function () { RD.__dev.service().handleCommand({ action: 'rod_nudge', group_id: 'control', steps: 5, speed: 'normal' }); });
+  await pg.waitForFunction(function () { return document.querySelector('#coachToast'); }, null, { timeout: 15000 }).catch(function () {}); await wait(500); v2 = await see(); dup = await told(/control rods have moved out/g);
+  ck('tab hidden at 10x: the clock comes down and the player is told once, by the small notice', c0 === 10 && v2.speed === 1 && dup.n === 1 && !dup.drop, [c0, v2.speed, dup]);
+  await ev(function () { var s = RD.__dev.service(); s.stop(); s.running = false; });
   /* heatup steps 1 to 6 as the card says; anything the Instructor says is a failure */
   await begin('pwr_heatup'); var said = [], n2 = 0, at = null;
   while ((v2 = await see()).step < 7 && n2++ < 120) {
@@ -167,12 +180,12 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   ck('six steps done right: not one message', v2.step === 7 && !said.length, [v2.step, said]);
 
   /* the note sentences the rules replace. [walkthrough, step, a sentence that goes, a sentence of the same card that stays] */
-  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_heatup', 9, 'If you missed it, press OFF', 'Above 1615 psi it locks.'], ['pwr_heatup', 14, 'If SOURCE RANGE rises or REACTOR', 'Steady means the count'], ['pwr_raise_power', 2, 'LATCH does not work while', 'LATCH'],
+  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_raise_power', 6, 'If letdown stays shut, the warming', 'If you step away, press'], ['pwr_heatup', 14, 'If SOURCE RANGE rises or REACTOR', 'Steady means the count'], ['pwr_raise_power', 2, 'LATCH does not work while', 'LATCH'],
     ['pwr_cooldown', 11, 'If the Cooldown Rate High alarm', 'COOLDOWN RATE reads negative while']]) {
     await begin(nt[0], nt[1]); var on = (await see()).card || '';
-    if (nt[1] === 9) await pic('10_note_on');
+    if (nt[1] === 6) await pic('10_note_on');
     await begin(nt[0], nt[1], true);
-    var offT = (await see()).card || ''; if (nt[1] === 9) await pic('11_note_off');
+    var offT = (await see()).card || ''; if (nt[1] === 6) await pic('11_note_off');
     ck('the note of ' + nt[0] + ' step ' + nt[1] + ': gone with the Instructor on, there with it off, the rest stays', on.indexOf(nt[2]) < 0 && offT.indexOf(nt[2]) >= 0 && on.indexOf(nt[3]) >= 0 && offT.indexOf(nt[3]) >= 0, [on.slice(-500), offT.slice(-500)]);
   }
   ck('no page error on any of these pages', !errs2.length, errs2);

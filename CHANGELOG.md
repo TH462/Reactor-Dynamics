@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Instructor rules follow the ten-step Raise Power and the charging-pump spray** (preview only). Cooldown: "spray shut early" now goes by what the
+  player set and by 330 psi (2.28 MPa); new `cooldown.spray_left_on` speaks below 315 psi (2.17 MPa) in steps 11 to 13. Heatup: an accumulator valve
+  forgotten above 1615 psi (11.13 MPa) is simply opened, with no detour and no Rewind. Raise Power: INSERT until 580 °F (304 °C), not 585 °F (307 °C). When a message slows the clock, the player is told once: no
+  second toast, no line under the speed buttons, and the paused card no longer repeats the message.
 - **The Instructor's rules speak in the walkthroughs, preview only** (flag `instructor_rules`, off for the public). A message in the Instructor tab says
   what is off, why, and the one next thing to do, and lights that control. It can pause the step; "Leave it" lets it go on. The state rides saves and
   Rewind. While on, the rules take over from the walkthrough watchdog and hide the note sentences they replace.
