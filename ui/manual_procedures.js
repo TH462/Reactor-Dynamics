@@ -3920,9 +3920,9 @@
         { text: 'Raise the load to 30 MW. ΔREF falls to −11 to −22 °F and is back within 9 plant-minutes.',
           do: [{ t: 'The TURBINE-GENERATOR card reads TRIP. Press LATCH.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
                { t: 'Type 30 in LOAD and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5 and no longer falling, tap WITHDRAW.', deg: 0, turn: true, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW, even while it falls.', deg: 0, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },   /* no `turn` in 5 to 8: these loads need the heat. MEASURED 2026-12-24 with it: PRESSURIZER LEVEL 19 % and 16.6 % on the slow route (letdown shuts off), 57.6 plant-minutes against 51, the same 95 taps */
                { t: 'If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.', deg: 0, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, { p: 'load_walk_mwe', op: '<', v: 0.5 }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
-               { t: 'Tap once for each degree from 0, at most 8. If neither is true, leave the rods alone.', wait_s: 60, rows: [1, 2, 3, 4], pace: true },
+               { t: 'Tap once for each degree from 0, at most 8. Between −1.5 and +5.0, leave the rods alone.', wait_s: 60, rows: [1, 2, 3, 4], pace: true },
                { t: 'LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.', line: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
           rules: 'Once LOAD reads 30:',   /* not before: the load increase is what cools warm water. MEASURED 2026-12-24 with INSERT lit before LOAD 75: 47 steps in, ΔREF −40 °F, 242 taps */
           alarm: 'Alarms for low pressurizer pressure, high heatup rate or high steam generator pressure are normal here.',
@@ -3961,12 +3961,12 @@
                  { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, latch: true,   /* latched 2026-12-23: a player who pauses on the lit card warms past 576 °F, and Continue went dark */
                    tick: 'AVG COOLANT TEMPERATURE between 550 and 576 °F', label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' }],
           hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF'] },
-        { text: 'Raise the load to 50 MW. ΔREF falls again, to between −11 and −26 °F, then comes back.',
+        { text: 'Raise the load to 50 MW. ΔREF falls again, to between −6 and −19 °F, then comes back.',
           do: [{ t: 'The TURBINE-GENERATOR card reads TRIP. Press LATCH.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
                { t: 'Type 50 in LOAD and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5 and no longer falling, tap WITHDRAW.', deg: 0, turn: true, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW, even while it falls.', deg: 0, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
                { t: 'If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.', deg: 0, rows: [1, 2, 3, 4], when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, { p: 'load_walk_mwe', op: '<', v: 0.5 }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
-               { t: 'Tap once for each degree from 0, at most 8. If neither is true, leave the rods alone.', wait_s: 60, rows: [1, 2, 3, 4], pace: true },
+               { t: 'Tap once for each degree from 0, at most 8. Between −1.5 and +5.0, leave the rods alone.', wait_s: 60, rows: [1, 2, 3, 4], pace: true },
                { t: 'LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.', line: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [1, 2, 3, 4], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
           rules: 'Once LOAD reads 50:',
           alarm: 'Alarms for low pressurizer pressure, high heatup rate or high steam generator pressure are normal here.',
@@ -4010,9 +4010,9 @@
           do: [{ t: 'The TURBINE-GENERATOR card reads TRIP. Press LATCH.', rows: [2, 3, 4, 5], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
                { t: 'Wait for BORON CHEM to read 885 ppm or below, or ΔREF above +5.0 °F.', rows: [0] },
                { t: 'Type 75 in LOAD and press Enter.', rows: [1, 2, 3, 4, 5], until: { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5 and no longer falling, tap WITHDRAW.', deg: 0, turn: true, rows: [2, 3, 4, 5], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW, even while it falls.', deg: 0, rows: [2, 3, 4, 5], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
                { t: 'If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.', deg: 0, rows: [2, 3, 4, 5], when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, { p: 'load_walk_mwe', op: '<', v: 0.5 }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
-               { t: 'Tap once for each degree from 0, at most 8. If neither is true, leave the rods alone.', wait_s: 60, rows: [2, 3, 4, 5], pace: true },
+               { t: 'Tap once for each degree from 0, at most 8. Between −1.5 and +5.0, leave the rods alone.', wait_s: 60, rows: [2, 3, 4, 5], pace: true },
                { t: 'LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.', line: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: [0, 2, 3, 4, 5], fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }],
           rules: 'Once LOAD reads 75:',
           alarm: 'Alarms for low pressurizer pressure, high heatup rate, coolant temperature below program or pressurizer level below program are normal here.',
@@ -4060,13 +4060,13 @@
                  { cont: true, p: 'tavg_c', op: '~', v: 300, tol: 7.5, latch: true,   /* latched 2026-12-23 (critic round 2), as steps 4 and 5: Continue went dark after 146 to 168 s of reading, 4 of 4 seeds after the startup */
                    tick: 'AVG COOLANT TEMPERATURE between 559 and 585 °F', label: 'AVG COOLANT TEMPERATURE still between 558 and 585 °F' }],
           hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['ΔREF', 'Boron Concentration', 'Control Rod Position', 'Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power'] },
-        { text: 'Raise the load to 90 MW. ΔREF falls to about −20 °F, then comes back.',
+        { text: 'Raise the load to 90 MW. ΔREF falls to between −6 and −18 °F, then comes back.',
           do: [{ t: 'The TURBINE-GENERATOR card reads TRIP. Press LATCH.', rows: [1, 2, 3], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
                { t: 'LOAD reads below 90 and the water is too hot. Hold INSERT until ΔREF reads below +5.0 °F.', rows: [1, 2, 3], fix: true, when: [{ p: 'load_cmd_mwe', op: '<', v: 89.5 }, { p: 'tavg_tref_dev_c', op: '>', v: 2.805 }] },   /* the turbine runback, or a wrong number typed; the next action then asks for LOAD 90 */
                { t: 'Type 90 in LOAD and press Enter.', rows: [0, 1, 2, 3], until: { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 } },
-               { t: 'If ΔREF is below −1.5 and no longer falling, tap WITHDRAW.', deg: 0, turn: true, rows: [1, 2, 3], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
+               { t: 'If ΔREF is below −1.5, tap WITHDRAW, even while it falls.', deg: 0, rows: [1, 2, 3], when: [{ p: 'tavg_tref_dev_c', op: '<', v: -0.861 }, { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 }], line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
                { t: 'If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.', deg: 0, rows: [1, 2, 3], when: [{ p: 'tavg_tref_dev_c', op: '>', v: 2.805 }, { p: 'load_walk_mwe', op: '<', v: 0.5 }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute.' },
-               { t: 'Tap once for each degree from 0, at most 8. If neither is true, leave the rods alone.', wait_s: 60, rows: [1, 2, 3], pace: true }],
+               { t: 'Tap once for each degree from 0, at most 8. Between −1.5 and +5.0, leave the rods alone.', wait_s: 60, rows: [1, 2, 3], pace: true }],
           rules: 'Once LOAD reads 90:',
           alarm: 'Alarms for low pressurizer pressure or high heatup rate are normal here.',
         why: 'Above 103 % power the plant stops the rods from withdrawing. At 115 % it trips the reactor. A LOAD of 100 MWe puts REACTOR POWER near 101 %, so you do the withdrawing before that.',
@@ -6607,7 +6607,7 @@
       return first.length ? [first[0]] : left.length ? left : S.ruleHead(st) ? [] : num.filter(function (i) { return !st.do[i].fix; });   // an entry the board can show done comes before what is repeated after it
     },
     waits: function (st, row, w) { return !!(w && row >= 0 && st.do[w.k] && st.do[w.k].rows.indexOf(row) >= 0); },
-    waitText: function (need, el) { return 'Wait ' + (need === 60 ? 'a plant-minute' : need / 60 + ' plant-minutes') + ': ' + el + ' of ' + need + ' plant-seconds.'; },
+    waitText: function (need, el, more) { return more ? 'ΔREF is still moving the right way. Leave the rods alone for now.' : 'Wait ' + (need === 60 ? 'a plant-minute' : need / 60 + ' plant-minutes') + ': ' + el + ' of ' + need + ' plant-seconds.'; },
     /* the set of taps the player is on (`tap`, the layer's `do_tap`), '' when the order lit now has none, or gives its reason first and no tap has come yet */
     tapNow: function (st, now, tap) { return tap && now.indexOf(tap.i) >= 0 && (st.do[tap.i].deg != null || tap.done > 0) ? S.tapText(tap) : ''; },
     tapText: function (tap) { var b = 'Tap ' + (tap.dir > 0 ? 'WITHDRAW' : 'INSERT'); return tap.n === 1 ? b + ' once.' : b + ' ' + tap.n + ' times: ' + tap.done + ' of ' + tap.n + '.'; },
@@ -6665,7 +6665,7 @@
       /* a limit the board keeps, before its check has ticked (the first seconds of a step), is nothing to ask for: the line goes on to the next row */
       if (row >= 0 && st.accs[row].keep && ck.row_now && ck.row_now[row]) for (var j = row + 1; j < st.accs.length; j++) if (!((ck.accs && ck.accs[j]) || {}).met && !st.accs[j].keep) { row = j; break; }
       var i = S.now(st, row, ck.do_met, ck.when_on, ck.do_wait)[0], keep = row >= 0 && st.accs[row].keep;
-      if (S.waits(st, row, ck.do_wait) && i === ck.do_wait.k) return S.waitText(ck.do_wait.need, ck.do_wait.el);
+      if (S.waits(st, row, ck.do_wait) && i === ck.do_wait.k) return S.waitText(ck.do_wait.need, ck.do_wait.el, ck.do_wait.more);
       var tp = S.tapNow(st, S.now(st, row, ck.do_met, ck.when_on, ck.do_wait), ck.do_tap); if (tp) return tp;
       if (i >= 0 && st.do[i].line && !(keep && !st.do[i].fix && !S.isRule(st.do[i]))) return st.do[i].line;
       if (!(i >= 0) && row >= 0 && !keep) return 'Wait for this check: ' + st.accs[row].tick + '.';   // only rules are left for this row, and none applies now

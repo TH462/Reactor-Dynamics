@@ -7,7 +7,7 @@ module.exports = function (h) {
   over: { 4: 93,   /* the ΔREF goal, the temperature first, then the load, then hands off, then both rod buttons and how to tap */
     5: 89, 6: 88,  /* the reason in the goal line, both rod buttons and how to tap; three alarms that are normal */
     7: 105,       /* + the boron wait and a fourth alarm */
-    8: 82, 9: 93, 10: 72 },/* 9: two load increases with the warming between them */
+    8: 83, 9: 93, 10: 72 },/* 9: two load increases with the warming between them */
   known: {
   1: [['If these two are active, the reactor trips at 25 %, or at 35 %.', 'why the check is there', 'rows read BLOCKED']],
   2: [['LATCH does not work while the cause of the trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'Press LATCH']],
@@ -33,8 +33,8 @@ module.exports = function (h) {
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
   exempt: ['Raise the load to 15 MW. ΔREF shows how far the water is above (+) or below (−) target.', 'Raise the load to 30 MW. ΔREF falls to −11 to −22 °F and is back within 9 plant-minutes.',
-    'Raise the load to 50 MW. ΔREF falls again, to between −11 and −26 °F, then comes back.', 'Lower the boron first, then raise the load to 75 MW.',
-    'Raise the load to 90 MW. ΔREF falls to about −20 °F, then comes back.', 'Raise the load to 100 MW. First warm the water to ΔREF +7.0 °F: the last 5 MW cools it.'],
+    'Raise the load to 50 MW. ΔREF falls again, to between −6 and −19 °F, then comes back.', 'Lower the boron first, then raise the load to 75 MW.',
+    'Raise the load to 90 MW. ΔREF falls to between −6 and −18 °F, then comes back.', 'Raise the load to 100 MW. First warm the water to ΔREF +7.0 °F: the last 5 MW cools it.'],
   breaks: [
     { name: 'ΔREF band on the tick is not the graded one', check: 'numbers', step: 5, run: function (x) { x.s.accs[2].v += 1; } },
     { name: 'the top of the temperature band moved', check: 'numbers', step: 7, run: function (x) { x.s.accs[5].tol += 1; } },

@@ -79,7 +79,7 @@ function play(svc, id, opt) {
       return send(m[2] === 'LOAD' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'RATE' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
     if (/LETDOWN reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
     if (/Press LATCH\./.test(line)) return send({ action: 'latch_turbine' });
-    if (/^(Check|Wait|Leave|Do not|Then AVG|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
+    if (/^(Check|Wait|Leave|Do not|ΔREF is still moving|Then AVG|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
     if (out.unknown.indexOf(line) < 0) out.unknown.push(line);
   }
   /* the words of the steps outside Raise Power and Hold Power; true when it read the line. A press is made once a line, and again after a plant-minute if the line still stands */
@@ -145,6 +145,13 @@ if (process.argv.indexOf('--chain-only') < 0) {
   var glance = function () { var hot = 0, r = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, glance: 3, tap_s: 0.7, max_min: 120, watch: function (s2) { var q = s2.instruments.tavg; hot = Math.max(hot, (q && typeof q === 'object' ? q.value : q) * 1.8 + 32); } }); r.hot = hot; return r; }, gl = glance();
   ck('a player who taps whenever the line says so stays under 110 taps, 605 steps and 588 °F', good(gl) && gl.taps < 110 && gl.bank < 605 && gl.hot < 588, say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
   var kw = RD.InstructorLayer.prototype._waitTick; RD.InstructorLayer.prototype._waitTick = function () {}; gl = glance(); RD.InstructorLayer.prototype._waitTick = kw; ck('   red when broken: the wait is not counted', !(gl.taps < 110 && gl.bank < 605 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
+  /* the slow player in step 5 (critic, 2026-12-24): INSERT 5 times, then 45 plant-seconds before LOAD 30 is typed. When the WITHDRAW rule waited for ΔREF to turn here, ΔREF fell to −27.9 °F and the level to 16.6 %: letdown shut off */
+  var slow5 = function () { var v5 = boot('low_power'), o = { l: 99, d: 99 }; play(v5, 'pwr_raise_power', { react_s: 3, max_min: 60, to_step: 4 }); v5.handleCommand({ action: 'set_speed', value: 1 }); v5.handleCommand({ action: 'rod_nudge', group_id: 'control_rods', steps: -5, speed: 'normal' });
+    var s5 = v5.tick(), t5 = s5.metadata.sim_time; while (s5.metadata.sim_time - t5 < 45) s5 = v5.tick() || s5;
+    o.r = play(v5, 'pwr_raise_power', { resume: true, react_s: 3, max_min: 40, to_step: 5, watch: function (s2) { var q = function (k) { var x = s2.instruments[k]; return x && typeof x === 'object' ? x.value : x; }; o.l = Math.min(o.l, q('pzr_level')); o.d = Math.min(o.d, q('tavg_tref_dev') * 1.8); if (v5.instructor._grade(s2, { p: 'letdown_open_lit', op: '<', v: 0.5 }).met) o.iso = true; } });
+    o.say = 'lowest level ' + o.l.toFixed(1) + ' %, lowest ΔREF ' + o.d.toFixed(1) + ' °F' + (o.iso ? ', letdown shut off' : '') + '; ' + o.r.taps + ' taps, ' + o.r.min + ' plant-minutes'; o.ok = good(o.r) && !o.iso && o.l > 18 && o.d >= -22.5; return o; }, s5 = slow5();
+  ck('Raise Power 5, INSERT and a slow LOAD: letdown stays open and ΔREF stays in what the goal line says', s5.ok, s5.say);
+  var d5 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4].do.filter(function (d) { return /^If ΔREF is below/.test(d.t); })[0]; d5.turn = true; s5 = slow5(); delete d5.turn; ck('   red when broken: the rule waits for ΔREF to turn', !s5.ok, s5.say);
   /* the turbine trips while the load is on its way to 50: the line says LATCH */
   var trip = function () { var v2 = boot('low_power'), d = 0; return play(v2, 'pwr_raise_power', { react_s: 3, max_min: 70, watch: function (s2, o, st) { if (st === 5 && !d && s2.control_state.load_target_mwe > 40) { d = 1; v2.engine.eng.tb.tripped = true; } if (d && !v2.engine.eng.tb.tripped) o.latched = 1; } }); }, tr = trip();
   ck('the turbine trips in Raise Power 6: LATCH is asked for and the walkthrough is finished', good(tr) && tr.latched === 1, say(tr));
