@@ -868,7 +868,7 @@ if (!only && RUN_LIVE) {
     var proc = POOL.filter(function (p) { return p.id === 'pwr_heatup'; })[0];
     var accIdx = -1, spIdx = -1;
     proc.steps.forEach(function (st, k) {
-      if (/Open the accumulator valve/i.test(st.text)) accIdx = k;
+      if (st.control === 'Accumulator valve') accIdx = k;   // by its control, not its wording (2026-12-24: a reworded goal left accIdx at -1 and the ride never ran)
       /* the step that STARTS the climb, and its FIRST check-off is the operator's ACTION. It was
        * `Raise SET PZR PRESSURE to 1700` until #755 item 11 floored the Mode 5 seed at the board
        * span's own bottom (2026-09-15) and retired the dial step — the HEATER press now carries
