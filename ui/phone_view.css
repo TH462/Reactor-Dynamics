@@ -42,7 +42,8 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .pv-bar { order: 5; flex: none; position: relative; z-index: 60; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 5px 8px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid #1c2832; background: #05090d; }
 .pv-bar .pv-key, .pv-bar .bd-tile { height: 48px; padding: 0; font-size: 13.5px; }
 .pv-bar .bd-tile { position: static !important; width: auto !important; transform: none !important; }
-.pv-bar .bd-scram { width: 100%; height: 48px; }
+.pv-bar .bd-scram { width: 100%; height: 48px; padding: 0; }
+.pv-bar .bd-scram span { letter-spacing: 0 !important; white-space: normal !important; text-align: center; }
 .pv-key.pv-act { border-color: #d8a657; color: #ffd166; }
 .pv-key.pv-new { background: #5a1414; border-color: #ff6a4d; color: #ffffff; }
 
@@ -84,7 +85,8 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .app.pv.pv-p-instructor > .right-col > .panel.tools { display: flex; }
 .app.pv.pv-p-menu > .right-col > .sim-controls, .app.pv.pv-p-speed > .right-col > .sim-controls { display: block; }
 .app.pv.pv-p-menu .sim-controls > :not(.sim-tools), .app.pv.pv-p-speed .sim-controls > .sim-tools, .app.pv.pv-p-speed .sim-controls > .sim-top, .app.pv.pv-p-speed .sim-controls > .clock, .app.pv.pv-p-speed .play, .app.pv #demoBtn { display: none; }
-.app.pv.pv-p-menu .sim-tools { display: grid; gap: 8px; } .app.pv.pv-p-menu .sim-tools .btn { height: 48px; width: 100%; font-size: 15px; }
+.app.pv.pv-p-menu .sim-tools { display: flex; flex-direction: column; align-items: stretch; gap: 8px; } .app.pv.pv-p-menu .sim-tools .btn { flex: none; height: 48px; width: 100%; max-width: none; font-size: 15px; border: 1px solid #2b3946; background: #16202a; }
+.pv-sheet:has(.bd-pop) .pv-sbody { display: none; }   /* the trip-block list takes the sheet while it is open */
 .app.pv.pv-p-speed .sim-row, .app.pv.pv-p-speed .warp-row { display: flex; margin-bottom: 8px; } .app.pv.pv-p-speed .speed { flex: 1; display: flex; }
 .app.pv.pv-p-speed .sim-controls button { min-height: 48px; font-size: 15px; flex: 1; }
 .app.pv.pv-p-alarms .bottom-row, .app.pv.pv-p-chart .bottom-row { display: flex; flex-direction: column; }
@@ -96,7 +98,9 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 @media (max-height: 720px) {   /* a short screen: a gauge is one line, so the diagram keeps its size */
   .app.pv { --pv-panel-top: calc(124px + env(safe-area-inset-top)); }
   .pv-g { height: 31px; padding: 0 4px; display: flex; align-items: baseline; line-height: 29px; }
-  .pv-g i { flex: 1; letter-spacing: -.02em; line-height: 29px; } .pv-g b { font-size: 15.5px; line-height: 29px; } .pv-g u { font-size: 12px; margin-left: 2px; }
+  .pv-g i { flex: 1; letter-spacing: -.04em; line-height: 29px; } .pv-g b { font-size: 15.5px; line-height: 29px; } .pv-g u { font-size: 12px; margin-left: 2px; }
   .pv-g i span { display: none; } .pv-gauges { gap: 3px; padding: 0 5px 3px; }
 }
 @media (prefers-reduced-motion: reduce) { .pv-sheet { transition: none; } }
+html.pv-on .warp-tab { top: calc(158px + env(safe-area-inset-top)); }   /* clear of the clock and the speed key */
+@media (max-height: 720px) { html.pv-on .warp-tab { top: calc(124px + env(safe-area-inset-top)); } }
