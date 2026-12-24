@@ -5103,6 +5103,10 @@
          * (the one-decimal tile's "5.0" band floor). OUTPUT `< 4.5`: drawn `r0()`, so 4.5 is the floor of the band that
          * draws "4" (#749); never met on entry (10 MWe standalone, ~15 chained). */
         { text: 'Shut the reactor down.',
+          do: [{ t: 'Press SCRAM twice on the ROD CONTROL card: once to arm it, then again to scram.', rows: [0] },
+               { t: 'Check that CONTROL ROD POSITION and SHUTDOWN ROD POSITION both read 0 of 627.', rows: [1, 2] },
+               { t: 'Wait for REACTOR POWER to read below 5 % and OUTPUT below 5 MW.', rows: [3, 4] }],
+          alarm: 'Expect alarms for reactor trip and turbine trip / low steam demand.',
         why: 'This is a planned scram from low power. Both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip also trips the turbine, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and auxiliary feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while the level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights. Leave it alone, because auxiliary feed now supplies the steam generator. The fuel keeps making about 2 % of full power as decay heat, and step 3 checks where that heat goes.',
           aim: 'In Hot Standby the reactor is shut down, and a scram does that in seconds.',
           control: 'SCRAM', target: 'both rod positions 0 of 627; REACTOR POWER falling below 5 %; OUTPUT below 5 MWe',
@@ -5111,36 +5115,37 @@
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'scrammed', op: '>', v: 0,
                    hl: ['SCRAM'],
-                   ask: 'Press SCRAM on the ROD CONTROL card: once to arm it (PRESS TO ARM), then again to scram.',
+                   tick: 'SCRAM reads SCRAMMED',
                    /* 2026-12-21-develop-g (`named_wc`): MEASURED both light at the press (+30 s, typical seed 42; chains 42/7/4242).
                     * The reactor trip trips the turbine: Ginna UFSAR ch10 (ML20339A040), turbine solenoid trip "1. Reactor trip (from trip breakers)". */
                    note: 'Expect two alarms at the scram: Reactor Trip and Turbine Trip / Low Steam Demand. You shut both down on purpose. This is normal.',
                    label: 'Reactor tripped: SCRAM reads SCRAMMED / PRESS TO RESET' },
                  { p: 'control_bank_steps', op: '<', v: 0.5,
                    hl_watch: ['Control Rod Position', 'Shutdown Rod Position'],
-                   ask: 'Check CONTROL ROD POSITION and SHUTDOWN ROD POSITION both read 0 of 627.',
+                   tick: 'CONTROL ROD POSITION 0 of 627',
                    label: 'CONTROL ROD POSITION 0 of 627' },
-                 { cont: true, p: 'shutdown_bank_steps', op: '<', v: 0.5, label: 'SHUTDOWN ROD POSITION 0 of 627' },
+                 { cont: true, tick: 'SHUTDOWN ROD POSITION 0 of 627', p: 'shutdown_bank_steps', op: '<', v: 0.5, label: 'SHUTDOWN ROD POSITION 0 of 627' },
                  { p: 'power_pct', op: '<', v: 4.95,
                    hl_watch: ['Reactor Power'],
-                   ask: 'Check REACTOR POWER is falling below 5 %.',
+                   tick: 'REACTOR POWER below 5 %',
                    label: 'REACTOR POWER below 5 %' },
                  { p: 'mwe_output', op: '<', v: 4.5,
                    hl_watch: ['Generator Output'],
-                   ask: 'Check OUTPUT has fallen below 5 MW: the trip stopped the turbine too.',
+                   tick: 'OUTPUT below 5 MW',
                    label: 'OUTPUT below 5 MW' }],
           hl: ['SCRAM'], hl_watch: ['Control Rod Position', 'Shutdown Rod Position', 'Reactor Power', 'Generator Output'] },
         /* STEP 2 (#880): LOAD 0 after the trip. Graded on the LOAD box (`load_target_mwe`, the machine's reference, #825),
          * not on OUTPUT, which the trip already took to 0: an OUTPUT row would tick on entry. `< 0.5` is the floor of the
          * "0" the box draws. With the turbine tripped the press moves no steam (load_frac is 0 while tripped, pwr2_shell). */
         { text: 'Set the turbine\'s LOAD to 0.',
+          do: [{ t: 'Type 0 in LOAD and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '<', v: 0.5 } }],
         why: 'The trip stopped the generator, but LOAD still holds the 10 to 15 MWe it had. At 0 MWe, the turbine does not pick up load at once when the startup walkthrough latches it again. That walkthrough raises LOAD itself.',
           aim: 'The trip leaves the old load setting behind, so clear it.',
           control: 'Turbine Load', target: 'LOAD reads 0 MWe',
           cmd: { action: 'set_load_target', mwe: 0 }, hold: 30, wait_hint: false,
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'load_target_mwe', op: '<', v: 0.5,
-                   ask: 'Set LOAD to 0 MW.',
+                   tick: 'LOAD reads 0 MW',
                    label: 'LOAD reads 0 MW' }],
           hl: ['Load Setpoint'], hl_watch: ['Turbine Load'] },
         /* THE DUMP'S MODE IS THE SHUTDOWN LEG'S TO SET (layman playtest pass 2, #653 S-11; the seam
@@ -5185,6 +5190,11 @@
          * for 120 s with AUTO never pressed, met and Continue lit on the first broadcast after the
          * press (the turbine is tripped, so AUTO selects pressure mode). */
         { text: 'Send the decay heat to the steam dump: Mode 3, Hot Standby.',
+          do: [{ t: 'Press AUTO on the STEAM DUMP card, even if it is already green. Its status reads STM PRESS.', rows: [0] },
+               { t: 'Wait for REACTOR POWER to read below 1 %.', rows: [1] },
+               { t: 'Check that SG PRESS holds at 1015 to 1025 psi for 10 plant-seconds.', rows: [2] },
+               { t: 'Check that the DUMP valve on the diagram reads above 0 %.', rows: [3] }],
+          alarm: 'An alarm for high cooldown rate is normal here.',
         why: 'REACTOR POWER does not show the decay heat, about 2 % of full power. With the turbine tripped, AUTO makes the steam dump hold steam pressure, and the dump carries that heat to the condenser. The plant is hot, at pressure and shut down, which is Mode 3, Hot Standby.',
           /* cycle layman pass S-3 (2026-10-15): 3b's note calls it expected either way, and the typical route raises it
            * in this step (MEASURED seed 42 standalone, 2064 psia / 559.7 degF; not raised on the chain) -- a consequence of the
@@ -5197,20 +5207,20 @@
           wait_speed: 10, speed_text: true,
           accs: [{ cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_press_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Press AUTO on the STEAM DUMP card, even if it is already green: the status word at its top right changes from TAVG to STM PRESS.',
+                   tick: 'STEAM DUMP status STM PRESS',
                    wait_speed: 1, label: 'STEAM DUMP AUTO lit, status STM PRESS' },
                  { p: 'power_pct', op: '<', v: 0.95,
                    hl_watch: ['Reactor Power'],
-                   ask: 'Check REACTOR POWER reads below 1 %.',
+                   tick: 'REACTOR POWER below 1 %',
                    note: 'You may see an alarm about a minute after the trip: Cooldown Rate High (>100 °F/hr). The water cools quickly after a trip. This is normal. Some shutdowns do not raise it.',
                    label: 'REACTOR POWER below 1 %' },
                  { p: 'steam_pressure_mpa', op: '~', v: 7.0327, tol: 0.0378, hold_s: 10,   /* 2026-12-22: a passing dip un-ticked it 3.4 s after it met (chain, seed 42) */
                    hl_watch: ['SG Pressure'],
-                   ask: 'Check SG PRESS holds at 1015 to 1025 psi for 10 plant-seconds.',
+                   tick: 'SG PRESS 1015 to 1025 psi',
                    label: 'SG PRESS 1015 to 1025 psi' },
                  { p: 'steam_dump_valve_pct', op: '>', v: 0.5,
                    hl_watch: ['Steam Dump Opening'],
-                   ask: 'Check the percent reading beside the DUMP valve on the diagram is above 0 %.',
+                   tick: 'DUMP valve above 0 %',
                    label: 'STEAM DUMP open, carrying the decay heat' }],
           hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump', 'Steam Dump Status', 'Reactor Power', 'SG Pressure', 'Steam Dump Opening'] },
       ],
@@ -5255,6 +5265,9 @@
          * that follows it = the step `note`. Steps 4 and 6 keep per-substep rungs (1× then 60×,
          * 1× then 5×). Record: the step file's Notes, "Bring-down record — 2026-09-25". */
         { text: 'Add the boron a cold reactor needs before any cooling starts.',
+          do: [{ t: 'In the BORON card, type 938 in the 0-2500 ppm box and press Enter. BORON STATUS then reads BORATING.', rows: [0] },
+               { t: 'Wait for BORON CHEM to read 880 ppm or more. Do not start cooling before that.', rows: [1] }],
+          alarm: 'An alarm for high condenser hotwell level is normal here.',
         why: 'Cold water strengthens the chain reaction. A reactor that is safely shut down while hot needs more boron to stay shut down when cold: 938 ppm at 122 °F. The boron goes in before the water cools.',
           aim: 'Cold water makes the chain reaction easier, so the boron goes in first.',
           control: 'Boron control', target: 'BORON reads 938 ppm',
@@ -5302,18 +5315,21 @@
           expect_alarms: ['cooldown_rate_high'],
           /* 2026-12-22 (chained layman S-7): on the plant that ran at full power the dump is still carrying decay heat, and the hotwell
            * level alarm lights 30 plant-min into this wait (MEASURED, chain:down, 548.1 degF); this leg's own start never lights it. */
-          note: 'Do not start cooling until BORON CHEM reads 880 ppm. STEAM GENERATOR LEVEL may fall to about 37 %, where AUX FEED WATER holds it. If the reactor was running earlier today, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.',
+          note: 'STEAM GENERATOR LEVEL may fall to about 37 %, where AUX FEED WATER holds it. If the reactor was running earlier today, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.',
           /* row 3 (2026-12-14): the ON row went with the ON button. */
           accs: [{ p: 'boron_target_ppm', op: '~', v: 1719, tol: 781.5,   /* 937.5-2500.5 ppm: the "938" floor to the box's ceiling (was 919.5, the "920" floor) */
                    hl: ['Boron Target'],
-                   ask: 'Set the boron target to 938 ppm: type it in the BORON card\'s 0-2500 ppm box, press Enter, and check BORON STATUS reads BORATING.',
+                   tick: 'BORON target 938 ppm',
                    label: 'BORON target reads 938 ppm' },
                  { p: 'boron_ppm', op: '>=', v: 879.5,
                    hl_watch: ['Boron Concentration', 'Boron Status'],
-                   ask: 'Wait for BORON CHEM to read 880 ppm or more.',
+                   tick: 'BORON CHEM 880 ppm or more',
                    label: 'BORON CHEM 880 ppm or more' }],
           hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         { text: 'Lower the pressure so the low-pressure protection can be blocked.',
+          do: [{ t: 'Type 1900 into SET PZR PRESSURE and press Enter.', rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 13.1, tol: 0.02 } },
+               { t: 'Wait for PRIMARY PRESSURE to read below 1972 psi.', rows: [0] }],
+          alarm: 'Expect alarms for pressure relief valve open and low pressurizer pressure.',
         why: 'On a running plant, falling pressure means a leak, so two protections act on it, at 1775 psi and 1715 psi (the figures on the TRIP BLOCKS rows). You can block them only below 1972 psi. This step only makes the next one possible. The main pressure drop comes later.',
           /* LAYMAN 2026-12-20 b S-4: the TRIP BLOCKS rows print 1775 and 1715 psi beside this card's 1972 and the reader could not
            * tell trip from permission. pwr2_protection.js: lo_pzr_press_psia 1775 (the PZR PRESS LO-LO trip), ESFAS
@@ -5327,7 +5343,7 @@
           ramp: [{ action: 'set_pressure_setpoint', arg: 'mpa', points: [15.41, 13.1] }],
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'pressure_mpa', op: '<', v: 13.593,
-                   ask: 'Type 1900 into SET PZR PRESSURE and press Enter, then wait for PRIMARY PRESSURE to read below 1972 psi.',
+                   tick: 'PRIMARY PRESSURE below 1972 psi',
                    /* LAYMAN 2026-12-20 S-5: at 1x the reviewer read the list when Continue lit (30 s) and the relief alarm had
                     * already cleared. MEASURED (verifier, seed 42): the valve open 25.6 plant-s, the alarm clears 26.5 s after
                     * it came in, the row met 2.2 s later. So the note says it clears; Pressurizer Pressure Low stands. */
@@ -5335,6 +5351,9 @@
                    label: 'PRIMARY PRESSURE below 1972 psi' }],
           hl: ['Pressure SP'], hl_watch: ['Primary Pressure'] },
         { text: 'Block the protection that would mistake the cooldown for a leak.',
+          do: [{ t: 'On the ROD CONTROL card, press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row.', rows: [0] },
+               { t: 'Press BLOCK on the SI REACTOR TRIP row.', rows: [1] },
+               { t: 'Press STOP on the ECCS card. Its AUTO light goes out.', rows: [2] }],
         why: 'To the protection, pressure falling on a hot plant looks exactly like a leak. Blocking SI REACTOR TRIP keeps the injection signal off, and blocking PZR PRESS LO-LO keeps the reactor from tripping. STOP takes the injection pumps out of AUTO, as a second safeguard.',
           aim: 'Left on, it would send another reactor trip and start the emergency injection pumps.',
           control: 'Trip Blocks', target: 'PZR PRESS LO-LO and SI REACTOR TRIP read BLOCKED on the TRIP BLOCKS panel; ECCS AUTO dark',
@@ -5399,17 +5418,17 @@
           accs: [{ cmd: { action: 'set_trip_block', trip_id: 'lo_press', blocked: true },
                    p: 'lo_press_blocked', op: '>', v: 0,
                    hl: ['Trip Blocks'],
-                   ask: 'Press TRIP BLOCKS on the ROD CONTROL card, then press BLOCK on the PZR PRESS LO-LO row. Check the row reads BLOCKED.',
+                   tick: 'PZR PRESS LO-LO reads BLOCKED',
                    label: 'PZR PRESS LO-LO reads BLOCKED' },
                  { cmd: { action: 'set_trip_block', trip_id: 'si_trip', blocked: true },
                    p: 'si_trip_blocked', op: '>', v: 0,
                    hl: ['Trip Blocks'],
-                   ask: 'Press BLOCK on the SI REACTOR TRIP row. Check the row reads BLOCKED.',
+                   tick: 'SI REACTOR TRIP reads BLOCKED',
                    label: 'SI REACTOR TRIP reads BLOCKED' },
                  { cmd: { action: 'set_hpi', active: false },
                    p: 'eccs_auto_off', op: '>', v: 0,
                    hl: ['ECCS — Stop'],
-                   ask: 'Press STOP on the ECCS card. The AUTO light goes out, so emergency injection will not start by itself during the cooldown.',
+                   tick: 'AUTO dark on the ECCS card',
                    label: 'AUTO dark on the ECCS card' }],
           /* 3c RESTORED AND REAL (2026-12-14, the ECCS AUTO/MAN switch; CURRICULUM, ruled 2026-08-03, teaches "ESF
            * arms / HPI-LPI to OFF"). Until this change the STOP press moved nothing (#739: AUTO did nothing on this plant,
@@ -5452,7 +5471,11 @@
          * leg's step 3 now requires PRESS) — and that is the plant's true state, not a hollow tick:
          * the step's Continue waits on 4b. Injection: the dump put in TAVG before this step and
          * AUTO never pressed leaves the row unmet (see 06_cooldown.md Notes). */
-        { text: 'Cool the plant with the steam dump until residual heat removal (RHR) can take over.',
+        { text: 'Cool the plant with the steam dump until residual heat removal (RHR) can start.',
+          do: [{ t: 'If the STEAM DUMP card does not read STM PRESS, press AUTO on it.', rows: [0] },
+               { t: 'Type 120 into DUMP SETPOINT and press Enter.', rows: [1], until: { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035 } },
+               { t: 'Wait for AVG COOLANT TEMPERATURE to read below 347 °F.', rows: [2, 3] }],
+          alarm: 'Expect alarms for low coolant temperature, high condenser hotwell level and shutdown cooling not in service.',
         why: 'Water boils at a lower temperature when its pressure is lower, and the reactor water cools along with the steam. At 120 psi steam boils at about 341 °F, where RHR can take over. SG PRESS falls fast at first and slowly near the end. The controller holds about 60 °F per hour, under the 100 °F per hour limit. A real operator controls this rate by hand.',
           aim: 'The steam dump sets the steam pressure, and the steam pressure sets the temperature of the reactor water.',
           control: 'Dump SP', target: 'STEAM DUMP status STM PRESS; DUMP SETPOINT 120 psi; AVG COOLANT TEMPERATURE below 347 °F',
@@ -5486,12 +5509,12 @@
            * into this leg. */
           accs: [{ cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_press_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Check STEAM DUMP AUTO is green and the status word at the top right of the card reads STM PRESS. If not, press AUTO.',
+                   tick: 'STEAM DUMP status STM PRESS',
                    wait_speed: 1, label: 'STEAM DUMP AUTO lit, status STM PRESS' },
                  /* 4b: the box renders whole psi, so "120" is [119.5, 120.5) psi = 0.8274 +/- 0.0035 MPa. */
                  { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035,
                    hl: ['Dump Setpoint'],
-                   ask: 'Type 120 into DUMP SETPOINT and press Enter.',
+                   tick: 'DUMP SETPOINT 120 psi',
                    /* LAYMAN 2026-12-20 b S-6: RAMPING still lit at SG PRESS 125-127 psi through step 6. MEASURED (routes harness,
                     * typical seed 42, control_state.steam_dump_ramping with the valve tag at 1 % or more): RAMPING from 60.3 plant-min
                     * (step 4) to 265.1 (step 8 entry); step 4 ends at 262.9 on every route measured (its Tavg row). */
@@ -5499,7 +5522,7 @@
                    wait_speed: 1, label: 'DUMP SETPOINT reads 120 psi' },
                  { p: 'tavg_c', op: '<', v: 174.72,
                    hl_watch: ['Tavg', 'SG Pressure'],
-                   ask: 'Watch SG PRESS and AVG COOLANT TEMPERATURE fall together, on the tiles and the chart, until AVG COOLANT TEMPERATURE reads below 347 °F.',
+                   tick: 'AVG COOLANT TEMPERATURE below 347 °F',
                    /* LAYMAN 2026-12-20 S-6: 3.3 plant-hours passed in 24 s of wall and the "watch" read as unwatchable. MEASURED
                     * (verifier, seed 42): the step is 203.6 plant-min = 20.4 s of wall at 600x; the 4 h chart window holds it all.
                     * S-3: Condenser Hotwell Level High came in unexplained. MEASURED: hotwell 52.4 -> 58.40 % at 71.6 plant-min into
@@ -5507,7 +5530,7 @@
                     * the dump's steam condenses into the hotwell while aux feed draws the storage tank 75.6 -> 61.8 %, then the
                     * reject returns the excess. `predicts_alarms` tags the tile for this step (display only); NOT `expect_alarms`,
                     * which a caution cannot use (only warning/critical reach the fast-forward drop, see the field's note). */
-                   speed_text: '600×. This takes about 20 seconds, and the chart records the whole fall.',
+                   speed_text: '600×. This takes about 20 seconds.',
                    note: 'Expect three alarms as the plant cools. Low Coolant Temperature lights near 532 °F, because you are cooling the water on purpose. Condenser Hotwell Level High lights because the dumped steam turns back to water in the condenser; the extra flows back to the storage tank. Shutdown Cooling Not In Service lights near 350 °F, because RHR is not connected until step 9. This is normal.',
                    label: 'AVG COOLANT TEMPERATURE below 347 °F' },
                  /* THE RELATIONSHIP THIS LEG TEACHES (OWNER RULING, 2026-10-14: "Change as you recommend" -- chart-led,
@@ -5524,7 +5547,7 @@
                   *     10 min at the top and 15.5 psi at the bottom while AVG COOLANT TEMPERATURE falls 8.8-10 degF each time
                   *     (the saturation curve flattening, ~9.5 -> ~1.7 psi per degF). Seed 7's thinnest window is 14.9 psi, at
                   *     the step's end, long after the latch. No pegged gauge on either channel (SG PRESS 0-1740 psia). */
-                 { cont: true, p: 'steam_pressure_mpa', op: 'moves', dir: 'down', v: 0.1034, window: 600,
+                 { cont: true, tick: 'AVG COOLANT TEMPERATURE falling with SG PRESS', p: 'steam_pressure_mpa', op: 'moves', dir: 'down', v: 0.1034, window: 600,
                    with: { p: 'tavg_c', dir: 'down', v: 2.778 },
                    /* PAST TENSE, NO NUMBERS (review 2026-10-15): the row latches, and by the step's end SG PRESS sits flat at
                     * 120 psi, so a present-tense label is false after the tick; and 15 psi is ~0.4 px on the chart's pressure
@@ -5532,6 +5555,9 @@
                    label: 'AVG COOLANT TEMPERATURE fell as SG PRESS fell (tiles and chart)' }],
           hl: ['Steam Dump — Auto', 'Dump Setpoint'], hl_watch: ['Steam Dump Status', 'Tavg', 'SG Pressure'] },
         { text: 'Lower the pressure setpoint as far as it goes.',
+          do: [{ t: 'Type 1700 into SET PZR PRESSURE and press Enter.', rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 11.72, tol: 0.03 } },
+               { t: 'Wait for PRIMARY PRESSURE to read below 1770 psi.', rows: [0] }],
+          alarm: 'Expect an alarm for pressure relief valve open.',
         why: 'Below 1700 psi the heaters have no target to hold. A real cooldown leaves the setpoint there and lowers the pressure with the spray.',
           aim: 'The setpoint box stops at 1700 psi. Below that, you lower the pressure by hand.',
           control: 'Pressure SP', target: 'SET PZR PRESSURE 1700 psi; PRIMARY PRESSURE below 1770 psi',
@@ -5541,7 +5567,7 @@
           wait_hint: false,
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'pressure_mpa', op: '<', v: 12.2,
-                   ask: 'Type 1700 into SET PZR PRESSURE (its lowest) and press Enter, then wait for PRIMARY PRESSURE to read below 1770 psi.',
+                   tick: 'PRIMARY PRESSURE below 1770 psi',
                    /* LAYMAN 2026-12-20 S-5: "five" was short. MEASURED (verifier, seed 42): the valve open 9.2 plant-s, the alarm 10.2 s. */
                    note: 'Expect an alarm for about ten plant-seconds: Pressure Relief Valve Open. The valve opens when pressure is 100 psi above the setpoint, and you just lowered the setpoint by 200 psi. This is normal.',
                    label: 'PRIMARY PRESSURE below 1770 psi' }],
@@ -5589,6 +5615,10 @@
          * and not a soft lock — but nothing on the card explained why, which is what the first
          * sentence of the `note` is now for. */
         { text: 'Turn off the heaters and lower the pressure with the spray.',
+          do: [{ t: 'Press OFF under HEATER.', rows: [0] },
+               { t: 'Type 50 in the box under SPRAY and press Enter, then press MANUAL under SPRAY. Not more than 50 %.', rows: [1], until: { p: 'spray_demand_pct', op: '~', v: 50, tol: 5 } },
+               { t: 'Wait for PRIMARY PRESSURE to read below 1615 psi.', rows: [2] }],
+          alarm: 'Expect an alarm for accumulators still lined up.',
         why: 'Spray condenses steam in the pressurizer, so pressure falls. Lower pressure also shrinks SUBCOOLING MARGIN, how far the reactor water is below boiling. That margin has to stay above zero.',
           aim: 'The spray lowers pressure only once the heaters stop making new steam.',
           control: 'Pressurizer Heaters (PZR)', target: 'OFF lit under HEATER; SPRAY MANUAL at 50 %; PRIMARY PRESSURE below 1615 psi',
@@ -5637,16 +5667,16 @@
           wait_speed: 1,
           accs: [{ p: 'heater_auto', op: '<', v: 1,
                    hl: ['Pressurizer Heater — Off'],
-                   ask: 'Press OFF under HEATER.',
+                   tick: 'HEATER OFF',
                    note: 'Turn off the heaters first. In AUTO they keep making steam, and pressure rises instead of falling.',
                    wait_speed: 1, label: 'OFF lit under HEATER' },
                  { p: 'spray_flow_pct', op: '~', v: 50, tol: 5,
                    hl: ['Pressurizer Spray — Manual'], hl_watch: ['Pressurizer Spray (PZR)'],
-                   ask: 'Type 50 in the box under SPRAY and press Enter, then press MANUAL under SPRAY. Not more than 50 %.',
+                   tick: 'PZR SPRAY at 50 %',
                    label: 'PZR SPRAY at 50 %' },
                  { p: 'pressure_mpa', op: '<', v: 11.131,
                    hl_watch: ['Primary Pressure'],
-                   ask: 'Wait for PRIMARY PRESSURE to read below 1615 psi.',
+                   tick: 'PRIMARY PRESSURE below 1615 psi',
                    /* LAYMAN 2026-12-20 b S-1: the Background says lowering pressure "spends SUBCOOLING MARGIN" over a tile pegged at
                     * its 83 degC (149.4 degF) instrument top from step 4 on. MEASURED (routes harness, VLOG every 30 plant-s): the tile
                     * pegs at 124.8 plant-min (step 4, 1923 psia) and comes off it at 612 psia in step 8 on typical seeds 42 and 7,
@@ -5671,6 +5701,7 @@
           hl: ['Pressurizer Heater — Off', 'Pressurizer Spray — Manual'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)', 'Primary Pressure'] },
         /* "green ring" -> "pulsing ring" — the sibling of the heatup step, same #653 S-8 fix. */
         { text: 'Close the accumulator valve while PRIMARY PRESSURE is between 1615 and 665 psi.',
+          do: [{ t: 'Close the accumulator valve before PRIMARY PRESSURE reads 665 psi. It is just above the ACCUMULATORS tile.', rows: [0] }],
         why: 'The accumulators are tanks of water and boron, pushed by nitrogen gas. Above 1615 psi their valve has no power. Below 665 psi the nitrogen pushes the water into the plant.',
           aim: 'If you close the valve in that range, the tanks stay full for the next heatup.',
           control: 'Accumulator valve', target: 'ACCUMULATORS tile reads ISOLATED and 100 %',
@@ -5680,7 +5711,7 @@
            * window's top until the valve shuts; the note says so. */
           note: 'The valve symbol is just above the ACCUMULATORS tile, left of ECCS INJ FLOW. At 50 % spray you have about 8 plant-minutes. The clock stays at 1× until the valve is shut.',
           accs: [{ p: 'accumulator_valve_open', op: '<', v: 0.5,
-                   ask: 'Close the accumulator valve while PRIMARY PRESSURE is 1615 to 665 psi, and check the ACCUMULATORS tile reads ISOLATED.',
+                   tick: 'ACCUMULATORS reads ISOLATED',
                    label: 'ACCUMULATORS tile reads ISOLATED',
                    /* #965 sweep: still open below the cover gas, the tanks discharge (MEASURED, seed 42: shut 480 plant-s late
                     * 95.96 %, 600 s late 82.9 %) and no board control refills them, so 13c can never be met. Said here, where
@@ -5695,15 +5726,16 @@
                            industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) before the isolation valves were shut. No fill path modeled; the tanks stay below full.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
         { text: 'Keep the spray on until pressure is under the RHR limit.',
+          do: [{ t: 'Leave the spray on. Wait for PRIMARY PRESSURE to read below 413 psi.', rows: [0] },
+               { t: 'If PRESSURIZER LEVEL rises past 80 %, lower SPRAY.', rows: [0] }],
         why: 'ALIGN on the RHR card does not work above 440 psi, so leave the spray running. If you shut it now, pressure stops falling, or rises again, and stays above that limit. SUBCOOLING MARGIN stays above 100 °F in this step.',
           aim: 'You cannot connect RHR above 440 psi. The spray brings the pressure down that low.',
           control: '(observe)', target: 'PRIMARY PRESSURE below 413 psi; PRESSURIZER LEVEL below 80 %',
           /* `< 2.85` (413.4 psi, printed "413") -> `< 2.844` (412.5 psi, the floor of "412"). */
           hold: 1200, wait_hint: false,
           wait_speed: 60, speed_text: true,
-          note: 'If PRESSURIZER LEVEL rises past 80 %, lower SPRAY.',
           accs: [{ p: 'pressure_mpa', op: '<', v: 2.844,
-                   ask: 'Wait for PRIMARY PRESSURE to read below 413 psi.',
+                   tick: 'PRIMARY PRESSURE below 413 psi',
                    label: 'PRIMARY PRESSURE below 413 psi' }],
           /* NO PULSE ON A STEP WHOSE OWN TEXT SAYS "DO NOT SWITCH THE SPRAY OFF" (#653 S-3b,
            * 2026-09-15). This carried `hl: ['Pressurizer Spray (PZR)']` — the ACT-ON-THIS cue on
@@ -5712,6 +5744,8 @@
            * '(observe)', so `stepHlLabels`' fallback produces no press target at all. */
           hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure', 'Pressurizer Level'] },
         { text: 'Connect RHR to the reactor water so it can cool the plant.',
+          do: [{ t: 'Type 7 into HX SPLIT on the RHR card and press Enter.', rows: [0], until: { p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02 } },
+               { t: 'Press ALIGN on the RHR card.', rows: [1] }],
         why: 'ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi. HX SPLIT is the share of the flow that goes through the heat exchanger, so it now sets how fast the plant cools. It may read 100 %, so you turn it down before you connect RHR. 7 % is a gentle start.',
           aim: 'From here until the plant is cold, RHR carries the heat out.',
           control: 'Residual Heat Removal (RHR)', target: 'ALIGN lit on the RHR card; HX SPLIT 7 %',
@@ -5734,12 +5768,12 @@
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02,
                    hl: ['RHR — HX Split'],
-                   ask: 'Type 7 into HX SPLIT on the RHR card and press Enter.',
+                   tick: 'HX SPLIT at 7 %',
                    label: 'HX SPLIT at 7 %' },
                  { cmd: { action: 'set_rhr', active: true },
                    p: 'rhr_valve_open', op: '>', v: 0,
                    hl: ['RHR — Align'], hl_watch: ['Primary Pressure'],
-                   ask: 'Press ALIGN on the RHR card.',
+                   tick: 'ALIGN lit on the RHR card',
                    label: 'ALIGN lit on the RHR card' }],
           hl: ['RHR — HX Split', 'RHR — Align'], hl_watch: ['Residual Heat Removal (RHR)', 'Primary Pressure'] },
         /* ⚠ THE SPRAY STAYS ON HERE (#729, owner playtest #724 item 19). Shut at this step, with the pressurizer's metal still hot, pressure climbs
@@ -5748,8 +5782,11 @@
          * WHY NOT SPRAY LOWER FIRST, WITH THE PUMP RUNNING: the pumps need "at least 320 psig" (335 psia) under them (WTSM 19,
          * ML11223A342, p. 19-3), so the last of it is the job of the charging water. */
         { text: 'Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.',
+          do: [{ t: 'Press OFF beside the reactor coolant pump, above RCP FLOW.', rows: [0] },
+               { t: 'Press STOP on the AUX FEED WATER card.', rows: [1] },
+               { t: 'Leave the spray on.', rows: [0, 1] }],
         why: 'The spray stays on. The metal of the pressurizer is still hot, so it keeps boiling water and pushing pressure up. With the heaters off and the setpoint at its lowest, 1700 psi, only the spray removes that heat. With the pumps stopped, the spray water comes from the charging pumps. That is less water, so pressure falls more slowly.',
-          aim: 'RHR now moves the water, so the reactor coolant pumps only add heat.',
+          aim: 'RHR now moves the water and removes the heat, so the pumps only add heat and the steam generator does not need more water.',
           control: 'RCP ON/OFF', target: 'RCP FLOW falling; STOP lit on the AUX FEED WATER card',
           cmd: { action: 'set_rcp', running: false }, hold: 60,
           wait_speed: 1, speed_text: true,
@@ -5758,7 +5795,7 @@
            * The `why` still says why it stays; step 11's 11c is where it comes off. */
           accs: [{ p: 'pump_flow_pct', op: '<', v: 50,
                    hl: ['RCP — Off'],
-                   ask: 'Press OFF beside the reactor coolant pump, above RCP FLOW, and check RCP FLOW falls below 50 %.',
+                   tick: 'RCP FLOW below 50 %',
                    label: 'The pumps are slowing down' },
                  /* AUX FEED OUT OF AUTO, HERE (2026-12-23): Mode 4, RHR in service, and the coolant pumps' heat gone. [sourced]
                   * Ginna TS Bases B 3.3.2 (ML20339A221): "In MODE 4, AFW actuation is not required to be OPERABLE because either
@@ -5766,7 +5803,7 @@
                  { cmd: { action: 'set_afw', active: false },
                    p: 'afw_auto_off', op: '>', v: 0,
                    hl: ['AFW — Stop'], hl_watch: ['AFW', 'SG Level'],
-                   ask: 'Press STOP on the AUX FEED WATER card and check STOP is lit. RHR now removes the heat, so the steam generator does not need more water.',
+                   tick: 'AUX FEED WATER STOP lit',
                    label: 'STOP lit on the AUX FEED WATER card' }],
           /* THE CARD, NOT ALSO THE PUMP *(OWNER, 2026-09-09 playtest, #684 §D: "When the RCP is
            * highlighted it should highlight the RCP card not the pump. Currently both get
@@ -5803,7 +5840,13 @@
          * -106 at +27, over 100 for 12.7 plant-min, -86 at +60, 199 degF at +100 min; the true
          * 5-minute rate peaks -158 degF/hr at +4 min. Authored replay (ramps 7 -> 12) -> tile peak
          * -85 at +42 min, never over 100, 199 degF at +120 min. Split and physics unchanged. */
-        { text: 'Cool the plant with RHR into Mode 5, staying under 100 °F per hour.',
+        { text: 'Cool to Mode 5 with RHR, under 100 °F/hr.',
+          do: [{ t: 'Type 11 into HX SPLIT and press Enter.', rows: [0], until: { p: 'rhr_hx_fraction', op: '>=', v: 0.105 } },
+               { t: 'If OFF is already lit under SPRAY, type 50, press Enter, then MANUAL.', rows: [1], until: { p: 'spray_demand_pct', op: '>', v: 1 } },
+               { t: 'Wait for PRIMARY PRESSURE to fall below 330 psi, with the spray still on.', rows: [1] },
+               { t: 'Every 10 plant-minutes, read COOLDOWN RATE. Slower than −50 °F/hr: raise HX SPLIT by 3. Faster than −90 °F/hr: lower it by 3.', rows: [1, 3] },
+               { t: 'Press OFF under SPRAY below 330 psi, before 315 psi.', rows: [2] },
+               { t: 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.', rows: [3] }],
         why: 'A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.',
           aim: 'HX SPLIT controls how fast the plant cools, and COOLDOWN RATE shows the result.',
           control: 'Residual Heat Removal (RHR)', target: 'AVG COOLANT TEMPERATURE below 199 °F',
@@ -5871,7 +5914,7 @@
           /* #864: 8 -> 11 %, graded at the floor of "11" (0.105). */
           accs: [{ p: 'rhr_hx_fraction', op: '>=', v: 0.105,
                    hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)'],
-                   ask: 'Type 11 into HX SPLIT and press Enter.',
+                   tick: 'HX SPLIT 11 % or more',
                    wait_speed: 1, label: 'HX SPLIT raised to 11 %' },
                  /* THE WATCH AND THE PRESS ARE TWO ROWS, IN ORDER (#807 review item 4): one row graded on the spray alone was met by a press at step
                   * entry, the early press that takes pressure back up. `< 2.2718` is 329.5 psi, the first "329" on the tile.
@@ -5882,37 +5925,38 @@
                   * 330 psi at 9.5 plant-min, the step 120 / 132 / 120, tile peak -90 / -91 / -90 °F/hr. */
                  { p: 'pressure_mpa', op: '<', v: 2.2718,
                    hl: ['RHR — HX Split'], hl_watch: ['Primary Pressure', 'Pressurizer Spray (PZR)', 'Residual Heat Removal (RHR)'],
-                   ask: 'Wait for PRIMARY PRESSURE to fall below 330 psi, with the spray still on. While you wait, keep COOLDOWN RATE between -50 and -90 °F per hour with HX SPLIT.',
-                   note: 'Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 3. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. PZR SPRAY can read NO CHARGING for the first few plant-minutes, until PRESSURIZER LEVEL falls to 25 % and the charging pump starts to deliver water. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
+                   tick: 'PRIMARY PRESSURE below 330 psi',
+                   note: 'A plant that cools slower than −50 °F/hr reads a number nearer to 0, for example −20. At 60×, 10 plant-minutes take 10 seconds. PZR SPRAY can read NO CHARGING for the first few plant-minutes, until PRESSURIZER LEVEL falls to 25 % and the charging pump starts to deliver water.',
                    /* #965 sweep: the spray shut early (step 9) and the line above missed: pressure rides the relief valve while the plant cools. A
                     * notice, not a relief of the row. Never armed on the typical route: 11b ticks while Tavg is far above 199 degF. */
                    strand: { p: 'tavg_c', op: '<', v: 92.5, rewind_to: 9,
                      text: 'AVG COOLANT TEMPERATURE is below 199 °F but PRIMARY PRESSURE has not come down to 330 psi, because the spray was shut early. Type 50 in the box under SPRAY, press Enter, then press MANUAL. Starting over from step 9, with the spray left on until step 11 asks, is slower: {rewind}',
                      industry: 'RCS COLD, PRESSURE ABOVE 330 PSI: PZR spray secured early. Spray at 50 % MANUAL to below 330 psi, then secure spray. Alternative: {rewind}' },
-                   wait_speed: 60, speed_text: '60×. 10 plant-minutes take 10 seconds.', label: 'PRIMARY PRESSURE below 330 psi' },
+                   wait_speed: 60, label: 'PRIMARY PRESSURE below 330 psi' },
                  /* THE SWITCH, NOT THE FLOW (#973 critic round 1): with the pump stopped and charging at 0 the flow reads 0 at 50 % MANUAL, and this row
                   * ticked with OFF never pressed; the leg then ended at 41 psi. Same for step 12 and for step 6's watch. */
                  { p: 'spray_demand_pct', op: '<', v: 1,
                    hl: ['Pressurizer Spray — Off'], hl_watch: ['Primary Pressure'],
-                   ask: 'Press OFF under SPRAY on the PRESSURIZER (PZR) card.',
+                   tick: 'SPRAY OFF',
                    note: 'PRIMARY PRESSURE then rises to about 380 psi, because the metal of the pressurizer is still hot. That is normal, and it stays under the 440 psi RHR limit.',
-                   wait_speed: 10, speed_text: '10× while you shut the spray.', label: 'OFF lit under SPRAY' },
+                   wait_speed: 10, label: 'OFF lit under SPRAY' },
                  /* ONE RAISE IS 3, and there is ONE spell of spray (2026-12-23; a second one left with the pressurizer's heat loss, #855). */
                  { p: 'tavg_c', op: '<', v: 92.5,
                    hl: ['RHR — HX Split'], hl_watch: ['Residual Heat Removal (RHR)', 'Tavg'],
-                   ask: 'Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 199 °F.',
-                   note: 'Keep reading COOLDOWN RATE every 10 plant-minutes, and change HX SPLIT by 3 at a time, as before. The reading takes about 10 plant-minutes to show the effect of a change. SUBCOOLING MARGIN rises back to the top of its scale, 149 °F, as the water cools.',
-                   wait_speed: 60, speed_text: '60×. 10 plant-minutes take 10 seconds.', label: 'AVG COOLANT TEMPERATURE below 199 °F' }],
+                   tick: 'AVG COOLANT TEMPERATURE below 199 °F',
+                   note: 'The reading takes about 10 plant-minutes to show the effect of a change. SUBCOOLING MARGIN rises back to the top of its scale, 149 °F, as the water cools.',
+                   wait_speed: 60, label: 'AVG COOLANT TEMPERATURE below 199 °F' }],
           hl: ['RHR — HX Split', 'Pressurizer Spray — Off'], hl_watch: ['Residual Heat Removal (RHR)', 'Pressurizer Spray (PZR)', 'Primary Pressure', 'Tavg'] },
         /* Step 11 shut the spray at 330 psi (#973); this is the check that it is. */
         { text: 'Check the spray is shut now that the plant is cold.',
+          do: [{ t: 'If OFF is not lit under SPRAY, press it.', rows: [0] }],
         why: 'The heaters are off and the spray is shut, so PRIMARY PRESSURE changes slowly, by less than 1 psi a plant-minute.',
           aim: 'The metal of the pressurizer has given up most of its stored heat, so the spray has little left to remove.',
           control: 'Pressurizer Spray (PZR)', target: 'OFF lit under SPRAY',
           cmd: { action: 'set_spray', open: false }, hold: 60,
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'spray_demand_pct', op: '<', v: 1,
-                   ask: 'Check OFF is lit under SPRAY on the PRESSURIZER (PZR) card. If it is not, press it.',
+                   tick: 'SPRAY OFF',
                    label: 'OFF lit under SPRAY' }],
           hl: ['Pressurizer Spray — Off'], hl_watch: ['Pressurizer Spray (PZR)'] },
         /* 13a / 13b SINCE THE 2026-09-25 bring-down: the old single `plant_mode ~ 5` row splits
@@ -5947,6 +5991,10 @@
          * the floor of "100", MEASURED 100.00 % at this point on both routes. HX SPLIT: "above 0" is the
          * floor of the whole-per-cent box's "1", 0.5 % (fraction 0.005); MEASURED 0.12 on both routes. */
         { text: 'Confirm the plant is in Mode 5, Cold Shutdown.',
+          do: [{ t: 'Check that AVG COOLANT TEMPERATURE reads below 199 °F.', rows: [0] },
+               { t: 'Check that OFF is lit beside the reactor coolant pump, above RCP FLOW.', rows: [1] },
+               { t: 'Check that the ACCUMULATORS tile reads 100 % and ISOLATED.', rows: [2] },
+               { t: 'On the RHR card, check that ALIGN is lit and HX SPLIT reads above 0 %.', rows: [3, 4] }],
         why: 'In Cold Shutdown the water is below 199 °F, the pumps are off, RHR carries the heat, and pressure is low with the spray shut. The accumulators you shut off must still be full for the next heatup. If RHR\'s inlet valve closed, the decay heat would have nowhere to go. The heatup walkthrough warms the plant up again.',
           aim: 'RHR is the only thing removing heat now, and the next heatup needs full accumulators.',
           wait_speed: 1, speed_text: true,
@@ -5964,13 +6012,13 @@
            * after the shutdown walkthrough, seed 42. The figures above are older. */
           note: 'PRIMARY PRESSURE usually reads 330 to 380 psi, lower if you took your time in step 11. It changes by less than 1 psi a plant-minute. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION reads 0 if you came here from the shutdown walkthrough and 627 if you started from this one. Either is fine, because Mode 5 depends on coolant temperature and boron, not rod position.',
           accs: [{ p: 'tavg_c', op: '<', v: 92.5,
-                   ask: 'Check AVG COOLANT TEMPERATURE reads below 199 °F.',
+                   tick: 'AVG COOLANT TEMPERATURE below 199 °F',
                    label: 'AVG COOLANT TEMPERATURE below 199 °F' },
                  { p: 'rcp_running', op: '<', v: 1,
-                   ask: 'Check OFF is lit beside the reactor coolant pump, above RCP FLOW.',
+                   tick: 'Reactor coolant pump OFF',
                    label: 'OFF lit beside the reactor coolant pump: the pumps are stopped' },
                  { p: 'accumulator_volume_pct', op: '>=', v: 99.5,
-                   ask: 'Check the ACCUMULATORS tile reads 100 % and ISOLATED.',
+                   tick: 'ACCUMULATORS 100 %',
                    label: 'ACCUMULATORS reads 100 %',
                    /* #965 sweep: tanks partly discharged in step 7 (valve shut late). Mode 5 itself is reached; the volume
                     * limit binds only above 1600 psig in Mode 3 (Ginna TS Bases B 3.5.1, ML20339A221, APPLICABILITY: "In MODES
@@ -5982,10 +6030,10 @@
                      text: 'ACCUMULATORS reads below 100 %: the valve was still open when PRIMARY PRESSURE fell under 665 psi in step 7, and the tanks emptied part of their water into the plant. The plant is in Mode 5, but the next heatup needs them filled before PRIMARY PRESSURE passes 1615 psi (this sim asks for 100 %), and nothing on this board refills them. {rewind} Then close the accumulator valve while PRIMARY PRESSURE still reads above 665 psi.',
                      industry: 'ACCUMULATOR VOLUME BELOW LIMIT: isolation valves shut after RCS pressure fell below cover gas at step 7. Mode 5 achieved; LCO 3.5.1 requires contained volume within SR limits before RCS pressure exceeds 1600 psig in Mode 3 (simulator floor 99.5 %, no fill path modeled). {rewind} Isolate above cover-gas pressure.' } },
                  { p: 'rhr_valve_open', op: '>', v: 0,
-                   ask: 'Check ALIGN is lit on the RHR card.',
+                   tick: 'ALIGN lit on the RHR card',
                    label: 'ALIGN lit on the RHR card' },
                  { p: 'rhr_hx_fraction', op: '>=', v: 0.005,
-                   ask: 'Check HX SPLIT reads above 0 %.',
+                   tick: 'HX SPLIT above 0 %',
                    label: 'HX SPLIT above 0 %' }],
           hl: null, hl_watch: ['Tavg', 'Primary Pressure', 'Accumulators', 'Residual Heat Removal (RHR)'] },
         /* STEP 16 (STEP 14 SINCE THE 2026-12-14 FOLD) IS NEW (2026-09-25, AGENT-DRAFTED) — OWNER RULING, 2026-09-25, selected "Both A
@@ -6002,6 +6050,10 @@
          * render band of "1020", 1019.5-1020.5 psi = 7.0327 ± 0.0034 MPa, `pwr_startup` 3b's band;
          * a `~` row, so a player who retypes it un-ticks it. */
         { text: 'Get the plant ready for the next heatup.',
+          do: [{ t: 'If SCRAM reads SCRAMMED / PRESS TO RESET, press it once.', rows: [0] },
+               { t: 'If SHUTDOWN ROD POSITION is not 0, press FAST, then INSERT under SHUTDOWN once. Wait for 0 of 627.', rows: [1] },
+               { t: 'Press CLOSE on the STEAM DUMP card.', rows: [2] },
+               { t: 'Type 1020 into DUMP SETPOINT and press Enter.', rows: [3], until: { p: 'steam_dump_setpoint', op: '~', v: 7.0327, tol: 0.0034 } }],
         /* LAYMAN 2026-12-20 b S-5: the old why ("would pull SG PRESS below 1020 psi ... needs it held") sat over a board reading
          * SG PRESS 4 psi, DUMP SETPOINT 1020, CLOSED. Read in the code: mode 'off' (CLOSE) gives no demand whatever the setpoint
          * (pwr2_dumpctl.js), and the heatup re-arms the dump only at its step 12, AUTO at Hot Standby (setpoint checked first).
@@ -6031,23 +6083,23 @@
                  { cmd: { action: 'reset_rps' },
                    p: 'scrammed', op: '<', v: 1,
                    hl: ['SCRAM'],
-                   ask: 'If SCRAM reads SCRAMMED / PRESS TO RESET, press it once. If it reads SCRAM / PRESS TO ARM, there is nothing to reset, so go on.',
+                   tick: 'SCRAM reset',
                    note: 'No rod moves until the scram is reset.',
                    label: 'SCRAM no longer reads SCRAMMED / PRESS TO RESET' },
                  { p: 'shutdown_bank_steps', op: '<', v: 0.5,
                    hl: ['Rod Speed — Fast', 'Shutdown Bank — Insert'], hl_watch: ['Shutdown Rod Position'],
-                   ask: 'If SHUTDOWN ROD POSITION already reads 0 of 627, the bank is in. Otherwise press FAST on the ROD CONTROL card, click INSERT under SHUTDOWN once, and wait for 0 of 627.',
+                   tick: 'SHUTDOWN ROD POSITION 0 of 627',
                    label: 'SHUTDOWN ROD POSITION 0 of 627' },
                  /* `steam_dump_off_mode` since 2026-12-09: `steam_dump_auto < 1` is also met on MAN */
                  { cmd: { action: 'set_steam_dump', mode: 'closed' },
                    p: 'steam_dump_off_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Close'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Press CLOSE on the STEAM DUMP card.',
+                   tick: 'STEAM DUMP CLOSE lit',
                    label: 'STEAM DUMP CLOSE lit' },
                  { cmd: { action: 'set_steam_dump_setpoint', mpa: 7.03 },
                    p: 'steam_dump_setpoint', op: '~', v: 7.0327, tol: 0.0034,
                    hl: ['Dump Setpoint'],
-                   ask: 'With CLOSE lit, set DUMP SETPOINT to 1020 psi.',
+                   tick: 'DUMP SETPOINT 1020 psi',
                    label: 'DUMP SETPOINT reads 1020 psi' }],
           hl: ['Rod Speed — Fast', 'Shutdown Bank — Insert', 'Steam Dump — Close', 'Dump Setpoint', 'SCRAM'],
           hl_watch: ['Shutdown Rod Position', 'Steam Dump', 'Steam Dump Status'] },

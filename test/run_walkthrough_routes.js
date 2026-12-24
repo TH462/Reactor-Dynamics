@@ -123,7 +123,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 1, re: /every (\d+) plant-minutes\. If the plant cools slower than -(\d+) °F per hour[^.]*, raise HX SPLIT by (\d+)\. If it cools faster than -(\d+) °F per hour, lower HX SPLIT by (\d+)/, order: [1, 2, 3, 4, 0] };
+var COOL11_STEER = { after_row: 1, re: /Every (\d+) plant-minutes, read COOLDOWN RATE\. Slower than −(\d+) °F\/hr: raise HX SPLIT by (\d+)\. Faster than −(\d+) °F\/hr: lower it by (\d+)/, order: [1, 2, 3, 4, 0] };
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -1418,12 +1418,12 @@ var MUTATIONS = [
    * it strands at 340 degF, 528 psia (MEASURED). */
   { id: 'cooldown11_fixed_split', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'complete',
     why: 'cooldown 11 at a fixed HX SPLIT 11 % with no steering by COOLDOWN RATE, on the plant that ran at full power',
-    mutate: function (P) { var a = P.steps[10].accs; if (!COOL11_STEER.re.test(a[1].note)) throw new Error('cooldown11_fixed_split: step 11 moved');
-      a[3].ask = 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.'; a[1].note = a[3].note = ''; } },
+    mutate: function (P) { var st = P.steps[10], n = st.do.length; st.do = st.do.filter(function (d) { return !COOL11_STEER.re.test(d.t); });
+      if (st.do.length !== n - 1) throw new Error('cooldown11_fixed_split: step 11 moved'); } },
   { id: 'cooldown11_raise_by_10', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'rate',
     why: 'cooldown 11 raising HX SPLIT by 10: Cooldown Rate High lights on the plant that ran at full power',   /* MEASURED seed 42: -111 degF/hr, the alarm for 411 s; by 8 -93 and by 5 -87, no alarm (by 5 lit it while a second spray slowed the reading) */
-    mutate: function (P) { var a = P.steps[10].accs, n0 = a[1].note; a[1].note = n0.replace('raise HX SPLIT by 3', 'raise HX SPLIT by 10');
-      if (a[1].note === n0) throw new Error('cooldown11_raise_by_10: step 11 moved'); } },
+    mutate: function (P) { var d = P.steps[10].do.filter(function (q) { return /raise HX SPLIT by 3/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_raise_by_10: step 11 moved');
+      d[0].t = d[0].t.replace('raise HX SPLIT by 3', 'raise HX SPLIT by 10'); } },
   /* RETIRED 2026-12-23: `cooldown11_no_second_spray`. The defect it restored (the cold overpressure relief lifting at 415-419 psia, 8 to 15
    * times) is gone from the plant: the pressurizer's steel cools with the water beside it and loses heat (#855). Without the second spray pressure peaks at 299 psia, seeds 42 / 1 / 3.
    * `forbid_raise` above still names the relief on step 11. */
@@ -1432,7 +1432,8 @@ var MUTATIONS = [
   { id: 'cooldown11_spray_off_early', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
     why: 'cooldown 11 telling the player to shut the spray below 430 psi, as the step opens: the hot vessel lifts the cold overpressure relief',
     mutate: function (P) { var a = P.steps[10].accs[1]; if (a.p !== 'pressure_mpa') throw new Error('cooldown11_spray_off_early: step 11 moved');
-      a.v = 2.96; a.ask = a.ask.replace('below 330 psi', 'below 430 psi'); } },
+      a.v = 2.96; var d = P.steps[10].do.filter(function (q) { return /fall below 330 psi/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_spray_off_early: the action moved');
+      d[0].t = d[0].t.replace('below 330 psi', 'below 430 psi'); } },
   { id: 'cooldown11_flow_graded', leg: 'pwr_cooldown', route: 'pause_2min', expect: 'end_low',
     why: 'cooldown 11 and 12 graded on the spray FLOW: the row ticks with OFF never pressed, and the spray takes the plant far below 335 psi',
     mutate: function (P) { [P.steps[10], P.steps[11]].forEach(function (st) { var a = st.accs.filter(function (e) { return e.p === 'spray_demand_pct'; });
@@ -1444,7 +1445,7 @@ var MUTATIONS = [
   { id: 'cooldown11_old_watch', leg: 'pwr_cooldown', route: 'typical', expect: 'end_low',
     why: 'cooldown 11 as pass 6 met it: one row at 600x, the spray-off a note ("if it falls below 20 degF, press OFF under SPRAY now")',
     mutate: function (P) {
-      var st = P.steps[10];
+      var st = P.steps[10]; delete st.do;   /* the old card, in the old form */
       st.note = 'Keep COOLDOWN RATE under 100 degF per hour: if the Cooldown Rate High alarm comes in, lower HX SPLIT. The spray is still running and keeps taking SUBCOOLING MARGIN down: if it falls below 20 °F, press OFF under SPRAY now.';
       st.accs = [{ p: 'tavg_c', op: '<', v: 92.5, ask: 'Raise HX SPLIT to 9 % and wait for AVG COOLANT TEMPERATURE to read below 199 °F.', label: 'AVG COOLANT TEMPERATURE below 199 °F' }];
     } },
@@ -1466,7 +1467,7 @@ var MUTATIONS = [
   { id: 'spray_row_old_11', leg: 'pwr_cooldown', route: 'spray_off_at_entry', expect: 'end_press',
     why: 'cooldown 11 as it shipped before the review: 11b "when it reads below 30 degF, press OFF", graded on the spray alone',
     mutate: function (P) {
-      var st = P.steps[10]; delete st.accs_ordered;
+      var st = P.steps[10]; delete st.accs_ordered; delete st.do;   /* the old card, in the old form */
       st.accs = [st.accs[0], { p: 'spray_flow_pct', op: '<', v: 1, ask: 'Watch SUBCOOLING MARGIN, and when it reads below 30 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
         note: 'The spray is still running and keeps taking SUBCOOLING MARGIN down; the Low Subcooling Margin alarm comes in at 20 °F. Shut it much earlier and pressure climbs back over the RHR limit.', wait_speed: 60, label: 'OFF lit under SPRAY' }, st.accs[3]];
     } },
@@ -1561,8 +1562,24 @@ var MUTATIONS = [
    * Turbine Trip light at the press (+30 s, MEASURED seed 42) and only `named_wc` sees them. */
   { id: 'shutdown_1_trip_unnamed', leg: 'pwr_shutdown', route: 'typical', expect: 'named_wc',
     why: 'shutdown step 1 with no "expected" note -- the scram raises Reactor Trip and Turbine Trip unnamed',
-    mutate: function (P) { var n = 0; P.steps[0].accs.forEach(function (e) { if (/Reactor Trip and Turbine Trip/.test(e.note || '')) { delete e.note; n++; } });
-      if (n !== 1) throw new Error('shutdown_1_trip_unnamed: note not found'); delete P.steps[0].predicts_alarms; } },
+    mutate: function (P) { if (!P.steps[0].alarm) throw new Error('shutdown_1_trip_unnamed: no line to delete'); delete P.steps[0].alarm; delete P.steps[0].predicts_alarms; } },
+  /* 2026-12-24, the short form: each promised or named alarm line deleted, seen by the alarm grading of the route that lights it */
+  { id: 'cooldown_1_no_alarm_line', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'named_alarms',
+    why: 'cooldown 1 without its alarm line: the condenser hotwell alarm light unnamed',
+    mutate: function (P) { if (!P.steps[0].alarm) throw new Error('cooldown_1_no_alarm_line: no line to delete'); delete P.steps[0].alarm; delete P.steps[0].predicts_alarms; } },
+  { id: 'cooldown_2_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
+    why: 'cooldown 2 without its alarm line: the relief valve and low pressure alarms light unnamed',
+    mutate: function (P) { if (!P.steps[1].alarm) throw new Error('cooldown_2_no_alarm_line: no line to delete'); delete P.steps[1].alarm; delete P.steps[1].predicts_alarms; } },
+  { id: 'cooldown_4_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
+    why: 'cooldown 4 without its alarm line: the coolant temperature, hotwell and shutdown cooling alarms light unnamed',
+    mutate: function (P) { if (!P.steps[3].alarm) throw new Error('cooldown_4_no_alarm_line: no line to delete'); delete P.steps[3].alarm; delete P.steps[3].predicts_alarms; } },
+  { id: 'cooldown_5_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
+    why: 'cooldown 5 without its alarm line: the relief valve alarm light unnamed',
+    mutate: function (P) { if (!P.steps[4].alarm) throw new Error('cooldown_5_no_alarm_line: no line to delete'); delete P.steps[4].alarm; delete P.steps[4].predicts_alarms; } },
+  { id: 'cooldown_6_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
+    why: 'cooldown 6 without its alarm line: the accumulator alarm light unnamed',
+    mutate: function (P) { if (!P.steps[5].alarm) throw new Error('cooldown_6_no_alarm_line: no line to delete'); delete P.steps[5].alarm; delete P.steps[5].predicts_alarms; } },
+  /* shutdown 3's line (Cooldown Rate High) has no injection here: no route lights it, MEASURED 2026-12-24 on typical, dump_auto_late and chain down, 8 seeds each. The words are held by test/ckl_short/pwr_shutdown.js. */
   { id: 'shutdown_old_order', leg: 'pwr_shutdown', route: 'typical', expect: 'no_lift',
     why: 'pwr_shutdown as it was before #880 (LOAD 0, then the scram a minute\'s read later): an SG safety valve lifts',
     mutate: function (P) { var a = P.steps[0], b = P.steps[1]; P.steps[0] = b; P.steps[1] = a; } },
@@ -3501,6 +3518,7 @@ function specTexts(o, d) { if (!o || typeof o !== 'object' || o instanceof RegEx
 function specRes(o, d) { if (o instanceof RegExp) return [o]; if (!o || typeof o !== 'object' || d > 4) return []; return [].concat.apply([], Object.keys(o).map(function (k) { return specRes(o[k], (d || 0) + 1); })); }
 /* the alarm line of a short step names a kind ("low pressurizer pressure"); is this alarm of a kind it names */
 function alarmKind(label) {
+  if (/ \/ /.test(label)) return label.toLowerCase();   // two names in one ("Turbine Trip / Low Steam Demand"): said whole
   var dir = /\b(High|Above Program)\b/i.test(label) ? 'high ' : /\bLow\b/i.test(label) ? 'low ' : '';
   return (dir + label.replace(/\b(High|Low|Above Program)\b/gi, '').replace(/\s+/g, ' ').trim()).toLowerCase();   // no direction word: the label's own words
 }

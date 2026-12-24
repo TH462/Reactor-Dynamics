@@ -7048,7 +7048,7 @@
           h += '<div class="ckl-crit"><div class="ckl-crit-when">Not verified — you injected ' +
             mesc(ck.saw_voided) + ', and what this step had to see comes off that gauge.</div></div>';
         }
-        var isObs = st.control && /^\(observe/i.test(st.control);
+        var isObs = !RD.CklShort.is(st) && st.control && /^\(observe/i.test(st.control);
         if (isObs) {
           if (st.target) h += '<div class="ckl-sub ckl-use">Watch for: ' + mesc(st.target) + '</div>';
         }
