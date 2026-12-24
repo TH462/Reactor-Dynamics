@@ -3496,8 +3496,8 @@ function specTexts(o, d) { if (!o || typeof o !== 'object' || o instanceof RegEx
 function specRes(o, d) { if (o instanceof RegExp) return [o]; if (!o || typeof o !== 'object' || d > 4) return []; return [].concat.apply([], Object.keys(o).map(function (k) { return specRes(o[k], (d || 0) + 1); })); }
 /* the alarm line of a short step names a kind ("low pressurizer pressure"); is this alarm of a kind it names */
 function alarmKind(label) {
-  label = label.split(' / ')[0].replace(/^(.*) Very Low$/i, 'Very Low $1');   // "Turbine Trip / Low Steam Demand" is "turbine trip"; "Pressurizer Pressure Very Low" is "very low pressurizer pressure", which a line about "low pressurizer pressure" does not name
-  if (/^Very Low /i.test(label)) return label.toLowerCase();
+  if (/ \/ /.test(label)) return label.toLowerCase();   // two names in one ("Turbine Trip / Low Steam Demand"): said whole
+  if (/ Very Low$/i.test(label)) return 'very low ' + label.replace(/ Very Low$/i, '').toLowerCase();   // "very low pressurizer pressure", which a line about "low pressurizer pressure" does not name
   var dir = /\b(High|Above Program)\b/i.test(label) ? 'high ' : /\bLow\b/i.test(label) ? 'low ' : '';
   return (dir + label.replace(/\b(High|Low|Above Program)\b/gi, '').replace(/\s+/g, ' ').trim()).toLowerCase();   // no direction word: the label's own words
 }
