@@ -19,7 +19,7 @@
     rods: { title: 'Control rods', rows: [
       r('Control rods', ['imrpk4pjcpd'], 1), r('', ['imrpk6qzjq8', 'imrpk79mwng']), r('Rod speed', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs']),
       r('Shutdown rods', ['imrpnzfsfcx'], 1), r('', ['imrpnyaxsb3', 'imrpnyf37ju']),
-      r('Coolant against its program', ['bdTrefDev'], 1), r('Core temperature rise', ['imro6qpci2d'], 1), r('Rod drive power', ['bdRodMg'], 1)] },
+      r('\u0394REF, coolant against its program', ['bdTrefDev'], 1), r('Core temperature rise', ['imro6qpci2d'], 1), r('Rod drive power', ['bdRodMg'], 1)] },
     nuclear: { title: 'Nuclear instruments', rows: [
       r('Startup rate', ['imro6qsncb9'], 1), r('Source range', ['imro6qutiht'], 1), r('Intermediate range', ['imro6rctcgm'], 1),
       r('Margin to the power trip', ['bdDtMargin'], 1), r('', ['imrsk4xz2dm', 'bdOneOverM'])] },
