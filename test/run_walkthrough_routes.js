@@ -637,6 +637,10 @@ var ROUTES = {
       { id: 'feed_late_500', kind: 'slow', at: '#3', must_complete: true, set: { policy: 'when', base: 'observe', on: [
         { p: 'sg_level_pct', op: '>', v: 0, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
         { p: 'sg_level_pct', op: '>', v: 64.5, then_s: 120, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
+      /* 550 left in until the high-level alarm lights at 75 %, then only what the card's face says: 500, and on to step 4 */
+      { id: 'feed_high_75', kind: 'slow', at: '#3', must_complete: true, lights: ['sg_level_high'], set: { policy: 'when', base: 'observe', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 75.5, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
       /* the load goes up and AUTO comes 90 plant-s after the level reads 60 */
       { id: 'auto_late_90', kind: 'slow', at: '#5', must_complete: true, forbid: ['sg_level_low'], set: { delay_s: 90 } },
       /* LOAD pressed late at step 6, then 60 s to notice Continue: the flat wait before the press must not count toward settled */
@@ -1139,13 +1143,13 @@ var MUTATIONS = [
     mutate: function (P) { var e = P.steps[5].accs[0]; e.op = '<'; e.v = 51.5; delete e.tol; } },
   { id: 'level_no_note_2', leg: 'pwr_sg_level', route: 'auto_early_2', expect: 'must_complete',
     why: "step 2b without 'Level not falling? Type 450 again'",
-    mutate: function (P) { delete P.steps[1].accs[1].note; P.steps.length = 2; } },
+    mutate: function (P) { CUT_DO(P.steps[1], ' If the level is not falling, type 450 again.'); P.steps.length = 2; } },
   { id: 'level_no_note_3', leg: 'pwr_sg_level', route: 'feed_500_early_3', expect: 'must_complete',
     why: "step 3b without 'Level not climbing? Type 550 again'",
-    mutate: function (P) { delete P.steps[2].accs[1].note; P.steps.length = 3; } },
+    mutate: function (P) { CUT_DO(P.steps[2], ' If the level is not rising, type 550 again.'); P.steps.length = 3; } },
   { id: 'level_no_note_5', leg: 'pwr_sg_level', route: 'man_again_5', expect: 'must_complete',
     why: "step 5b without 'Level not climbing? Press AUTO again'",
-    mutate: function (P) { delete P.steps[4].accs[1].note; P.steps.length = 5; } },
+    mutate: function (P) { CUT_DO(P.steps[4], ' If the level is not rising, press AUTO again.'); P.steps.length = 5; } },
   { id: 'press_no_note_3', leg: 'pwr_pressure_control', route: 'heaters_off_3', expect: 'must_complete',
     why: "step 3 without its way back to MANUAL",
     mutate: function (P) { CUT_DO(P.steps[2], ' If pressure is not rising, press MANUAL under HEATER again.'); P.steps.length = 3; } },
@@ -1155,6 +1159,9 @@ var MUTATIONS = [
   { id: 'press_quick_off_2', leg: 'pwr_pressure_control', route: 'spray_late_120', expect: 'lights',
     why: 'step 2 ended at the spray press, before pressure falls: the low-pressure warning never comes, and the text behind More names an alarm nobody sees',
     mutate: function (P) { P.steps[1].accs.length = 1; P.steps.length = 2; } },
+  { id: 'level_stop_60_3', leg: 'pwr_sg_level', route: 'feed_high_75', expect: 'lights',
+    why: 'step 3 over at the 550 gpm press: the level never reaches 75 %, and the text behind More names an alarm that never comes',
+    mutate: function (P) { P.steps[2].accs.length = 1; P.steps.length = 3; } },
   { id: 'level_wait_40', leg: 'pwr_sg_level', route: 'auto_late_90', expect: 'forbid',
     why: 'step 4 graded at 40 % instead of 60: a player 90 plant-s late with AUTO lights the low-level warning',
     mutate: function (P) { P.steps[3].accs[2].v = 40.5; P.steps.length = 5; } },
