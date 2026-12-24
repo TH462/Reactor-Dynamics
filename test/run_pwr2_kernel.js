@@ -648,7 +648,7 @@ function runSuite(rec, quiet, only) {
       svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
       for (var k = 0; k < 20; k++) svc.tick();
       svc.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1.0 });
-      var o = { peak: 0, hihi: null, msiv: null, spray: null, fan: null, layerActs: null };
+      var o = { peak: 0, hihi: null, msiv: null, msiv_p: null, spray: null, fan: null, layerActs: null };
       var lay = svc.layer || null;                    /* simulation_service.js:346 */
       if (lay && lay.config) o.layerActs = (lay.config.actuations || []).length;
       for (var i = 0; i < Math.round(secs / 0.1); i++) {
@@ -656,13 +656,13 @@ function runSuite(rec, quiet, only) {
         var ts = svc.engine.getTrueState();
         if (ts.containment_pressure_mpa > o.peak) o.peak = ts.containment_pressure_mpa;
         if (o.hihi === null && ts.containment_pressure_mpa >= 0.3081) o.hihi = svc.simTime;
-        if (o.msiv === null && ts.msiv_open === false) o.msiv = svc.simTime;
+        if (o.msiv === null && ts.msiv_open === false) { o.msiv = svc.simTime; o.msiv_p = ts.containment_pressure_mpa; }
         if (o.spray === null && ts.ctmt_spray_active === true) o.spray = svc.simTime;
         if (o.fan === null && ts.ctmt_fan_active === true) o.fan = svc.simTime;
       }
       return o;
     }
-    var r2 = loca('pwr2', 180);
+    var r2 = loca('pwr2', 360);   /* 180 s before #946: the choked break crosses 30 psig at 307 s, not 79 */
     var PSIA = function (m) { return (m * 145.038).toFixed(1); };
 
     /* ⚠ LEG 2 TURNED AROUND (#784, OWNER RULING 2026-09-21: "Authorise it — auto-only"). It
@@ -698,15 +698,19 @@ function runSuite(rec, quiet, only) {
         * 0.1 s protection cadence: on a slow rise the noise can reach 30 psig first. MEASURED on the #960
         * tree MSIV -0.16 s and spray +28.42 s; develop +0.10 / +28.58 s, and develop's spray is 28.48 s
         * after its own MSIV. A plant that lost the sourced 28.5 s response still reads about 0 here. */
-       r2.msiv >= r2.hihi - 0.2 && (r2.msiv - r2.hihi) < 5.0 &&
-       (r2.spray - r2.hihi) >= 28.3 && (r2.spray - r2.hihi) < 34.0 &&
+       /* #946, 2026-12-23: AND ON THE CHOKED BREAK the crossing is so slow (0.05 psi/s) that the noise holds off the row's 2.0 s
+        * confirmation: the valve shut 5.9 s after the true crossing, which seconds graded as a fault. So the valve is graded on
+        * the pressure it shuts at, within 1 psi of 30 psig as run_pwr2_ctmt_esf does, and the spray on its delay after the same
+        * latch: 28.56 s here, 28.46 s on the plant before, where the valve shut 3.7 s after the crossing. */
+       Math.abs(r2.msiv_p * 145.038 - 0.3081 * 145.038) < 1 &&
+       (r2.spray - r2.msiv) >= 28.3 && (r2.spray - r2.msiv) < 30 &&
        r2.fan < r2.hihi,
        'hi-hi ' + (r2.hihi === null ? 'never' : r2.hihi.toFixed(2) + ' s') + ', peak ' +
        PSIA(r2.peak) + ' psia' +
        '; MSIV ' + (r2.msiv === null ? 'never' : r2.msiv.toFixed(2) + ' s (+' +
-         (r2.msiv - r2.hihi).toFixed(2) + ')') +
+         (r2.msiv - r2.hihi).toFixed(2) + ', at ' + PSIA(r2.msiv_p) + ' psia)') +
        ', spray ' + (r2.spray === null ? 'never' : r2.spray.toFixed(2) + ' s (+' +
-         (r2.spray - r2.hihi).toFixed(2) + ', sourced 28.5)') +
+         (r2.spray - r2.msiv).toFixed(2) + ' after the valve, sourced 28.5)') +
        ', fans ' + (r2.fan === null ? 'never' : r2.fan.toFixed(2) + ' s (on SI, ' +
          (r2.hihi - r2.fan).toFixed(2) + ' s BEFORE hi-hi)'));
 
