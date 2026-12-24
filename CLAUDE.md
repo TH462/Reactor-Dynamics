@@ -121,7 +121,7 @@ automated (the owner's goal, 2026-08-02); those plants stay on hold.
 
 Q2's yardstick is `Blueprint/CURRICULUM.md` (PWR only; never merge it back into the criteria;
 check its status table before citing). All four tiers are ruled and binding for the PWR (owner,
-2026-08-03): A = 9 couplings; B = 8 evolutions (a subset — the manual documents 15, a second pass
+2026-08-03): A = 9 couplings; B = 8 evolutions (a subset — the old manual documents 15, a second pass
 is owed); C = **Core** (11 casualties: response procedure, board cue, runnable checklist; Core iff
 it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **Covered**
 (documented, injectable, live in free play, no mission); D = adopt existing.
@@ -178,7 +178,7 @@ it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **
 | Run an independent audit slice (#221) | `Blueprint/AUDIT_CHARTER.md`; launch in `~/dev/RD_Audit` itself, not its `tree/`; having this file loaded means you are primed and cannot be the auditor |
 | Build or modify a module | `CONTEXT.md` plus that one module's spec (`Blueprint/M1`–`M8`) — nothing else |
 | Know what changed recently | `CHANGELOG.md` → `Blueprint/BUILD_DECISIONS.md` |
-| Operate the plant; look up a setpoint or procedure | `Manuals/README.md` |
+| Operate the plant; look up a setpoint; the old chapters | `Manuals/README.md`; `Blueprint/PLANT_DATA.md`; `Blueprint/manual_record/` |
 | Continue tuning or bug-fixing; known issues | **`Diagnostic/TUNING_LOG.md` first** (status, toolbox, worklog, backlog), then `Diagnostic/*`, `Manuals/ISSUES_AND_FINDINGS.md` |
 | Tune plant behaviour | the module in `engines/pwr2/`; setpoints in `pwr2_protection.js` there (not `pwr_config`/`pwr_control`); validate with `run_pwr2_engine` and the `run_pwr2_*` suite of the module |
 | Which layer a gate runs at; take a number | skill `gate-layers` |

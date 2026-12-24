@@ -177,9 +177,11 @@ function runSuite(rec, quiet) {
    * The closure identities must hold with the passive stream in them, and containment must
    * stay blind to it (injection adds to the PRIMARY only). Pre-#524 this was also the ride
    * that reached the beyond-model hold (~107 s, the floor arm); with the floor at 0.002 MPa
-   * it now COMPLETES instead — section 5a asserts that, so it runs to equalization. ---- */
+   * it now COMPLETES instead — section 5a asserts that, so it runs to equalization.
+   * 720 s, was 300 (#946, 2026-12-23): the break chokes, so at 300 s this ride still holds 3,244 kg at 128 psia
+   * (0.88 MPa) and flows 18 kg/s. It ends on the same 11.3 kg and the same pressure as before, later. ---- */
   head('THE ACCUMULATOR  [#511: passive injection joins the closure; containment never sees it]');
-  var c = scenario({ steps: N * 5, area_m2: 0.004, eccsLinedUp: false });
+  var c = scenario({ steps: N * 12, area_m2: 0.004, eccsLinedUp: false });
   ckT('with NO pumps lined up the accumulator still injected (passive, below its cover pressure)',
       c.injected > 100 && c.lastEc.acc_water_frac < 1,
       c.injected.toFixed(0) + ' kg injected, tank at ' +

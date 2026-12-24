@@ -56,13 +56,13 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.waitForTimeout(800);
     var cs = await text('#clock');
     ck(T + 'the clock counts T+ from the break, and the button goes', /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cs);
-    // ride on to 2 min 5 s (the boil ticks at 2:01 on two SI pumps, #140): the trip, ECCS, AFW and the boil have come; the RCPs are still on
+    // ride on to 65 s (the boil ticks at 0:43 at 20 %, #946): the trip, ECCS, AFW and the boil have come; the RCPs are still on
     await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
-      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 125) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
+      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 65) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
     await p.waitForTimeout(800);
     f = await fit(); ck(T + 'the list still fits with the break running', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
-    ck(T + 'at 2 minutes the five event rows are checked, and neither step', on === '0,1,2,3,4', on);
+    ck(T + 'at 65 seconds the five event rows are checked, and neither step', on === '0,1,2,3,4', on);
     var dead = await p.evaluate(function () { var out = [];
       RD.FREE_PLAY_STARTS.small_break_loca.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
         if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });

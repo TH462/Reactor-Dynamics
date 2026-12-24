@@ -1793,9 +1793,18 @@ function runSuite(SH, rec, quiet, only) {
     eW.applyCommand({ action: 'inject_failure', failure_id: 'rcp_seal_leak', severity: 1.0 });
     ck('the seal-leak slider is HONORED — linear in area, sev 1.0 at the edge of charging ' +
        '(measured 0.45 / 1.21 / 1.81 kg/s at sev 0.25 / 0.67 / 1.0 vs 1.85 max charging)',
-       Math.abs(a25 - 0.25 * 1.2e-5) < 1e-12 &&
-       Math.abs(eW.eng.brk.area_m2 - 1.2e-5) < 1e-12,
+       Math.abs(a25 - 0.25 * 1.6338e-5) < 1e-12 &&
+       Math.abs(eW.eng.brk.area_m2 - 1.6338e-5) < 1e-12,
        'wave 3 rendered the slider and discarded it');
+    /* #946: the leak chokes now, on an area refitted to the same flow at power. A save from before
+     * carries the old area; it must come back as the same leak, and a new save must not grow. */
+    eW.step(DT);
+    var qNew = eW.eng.brk.discharged_kg / DT, svN = JSON.parse(JSON.stringify(eW.saveState())), svOld = JSON.parse(JSON.stringify(svN));
+    svOld.state.brk.area_m2 = 1.2e-5; delete svOld.state.brk.choked;
+    var eN = new SH.PWR2Engine({}), eOs = new SH.PWR2Engine({}); eN.loadState(svN); eOs.loadState(svOld);
+    ck('a full seal leak still passes 1.82 kg/s at power, and a save from before it choked loads as the same leak (#946)',
+       Math.abs(qNew - 1.817) < 0.01 && Math.abs(eOs.eng.brk.area_m2 - 1.6338e-5) < 1e-12 && Math.abs(eN.eng.brk.area_m2 - 1.6338e-5) < 1e-12,
+       qNew.toFixed(3) + ' kg/s; old save ' + eOs.eng.brk.area_m2.toExponential(4) + ', new save ' + eN.eng.brk.area_m2.toExponential(4) + ' m2');
   })();
   }
 
@@ -2885,14 +2894,16 @@ function runSuite(SH, rec, quiet, only) {
   ck('...and a save from before the ring solve keeps its half-empty flag, drops the owed cooling, and runs (#929)',
      y929.halfEmpty === true && y929.flowCeiling === undefined && y929.nodes.every(function (n) { return n.owed_kJ === undefined; }) &&
      !y929.ringPaid && isFinite(m929.step(DT).pressure_mpa) && y929.ringPaid === false, 'a full plant: the flag is off again one step on, ' + y929.halfEmpty);
-  /* ...and a save taken while the ring solve is at work goes on to the same ride, bit for bit: a severity 0.7 break,
+  /* ...and a save taken while the ring solve is at work goes on to the same ride, bit for bit: a severity 1.0 break,
    * blacked out 2 s later, saved on the first step that solved the ring once the plant is past half empty. The next
-   * step may be a plain one, and only `ringPaid` tells it that the flows it reads have been paid for. */
+   * step may be a plain one, and only `ringPaid` tells it that the flows it reads have been paid for.
+   * #946 (2026-12-23): severity 0.7 for 300 s before. The choked break empties the plant slower: at 0.7 the solve first runs
+   * at 488 s and on 32 steps of 20 min; at 1.0 it first runs at 338 s and on 412. */
   var f929 = new SH.PWR2Engine({ initial_state: 'hot_full_power' }), n929 = 0, worst929 = 0, plain929 = 0;
-  f929.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.7 });
+  f929.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
   for (i = 0; i < 100; i++) f929.step(DT);
   f929.applyCommand({ action: 'inject_failure', failure_id: 'station_blackout', severity: 1 });
-  for (i = 0; i < 15000 && n929 < 3; i++) {
+  for (i = 0; i < 30000 && n929 < 3; i++) {
     f929.step(DT);
     if (!f929.eng.sys.ringPaid || !f929.eng.sys.halfEmpty || i < 3000 * (n929 + 1)) continue;
     n929++;
@@ -3086,7 +3097,7 @@ function runSuite(SH, rec, quiet, only) {
      !abThrew && abCf.indexOf('afw_failure') === -1,
      abThrew ? 'THREW: ' + abThrew : '[' + abCf.join(',') + ']');
 
-  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 120 s into a large break, past both
+  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 400 s into a large break, past both
    * sourced response times (28.5 s spray, 44 s fans): the loaded plant must be running both on
    * its first step, and stay bit-exact. Then the half SI masks: with SI reset, nothing
    * re-raises the one-shot fan realign, so a save that drops it loses the fans for good. */
@@ -3095,8 +3106,9 @@ function runSuite(SH, rec, quiet, only) {
   /* #872: 120 s, was 90. Main feed now chases the trip's indicated shrink, the generators take
    * more heat, and containment reaches the hi-hi spray signal later (spray demand from ~62 s,
    * MEASURED) — at 90 s spray was 0.5 s short of its 28.5 s response, which the check read as
-   * the save dropping it. Past both response times again. */
-  run(cfA, 120);
+   * the save dropping it. Past both response times again. #946: 400 s, was 120. The choked break builds the building slower
+   * (high-high at 357 s here, spray 28.5 s on, MEASURED). */
+  run(cfA, 400);
   var cfB = new SH.PWR2Engine({}); cfB.loadState(cfA.saveState());
   var cfDiff = null, cfOff = 0;
   for (var cfi = 0; cfi < 250; cfi++) {
@@ -4014,8 +4026,12 @@ var MUTATIONS = [
    "        e.ec.avail = Math.max(0, 1 - (c.severity !== undefined ? c.severity : 0.5));",
    { grp: 'D' }],
   ['the seal-leak slider is discarded again (#507 wave 6 latent fix 2 reverted)',
-   "        EN.command(e, 'break_open', { area_m2: Math.max(1e-6, sevS * 1.2e-5), node: 'rcp' });",
+   "        EN.command(e, 'break_open', { area_m2: Math.max(1e-6 * SEAL_REFIT, sevS * SEAL_FULL_M2), node: 'rcp' });",
    "        EN.command(e, 'break_open', { area_m2: 8e-6, node: 'rcp' });", { grp: 'G' }],
+  ['the seal leak chokes on its old area, a quarter less leak at power (#946)',
+   'SEAL_FULL_M2 = 1.2e-5 * SEAL_REFIT;', 'SEAL_FULL_M2 = 1.2e-5;', { grp: 'G' }],
+  ['an old save brings the seal leak back at the old area (#946)',
+   'e.brk.area_m2 *= SEAL_REFIT; e.brk.choked = true;', '', { grp: 'G' }],
   ['the block mapping is severed (the board button reaches a wire that goes nowhere) -- #507 wave 7',
    "        EN.command(e, 'low_flux_block', c.blocked !== false);",
    '', { grp: 'H' }],

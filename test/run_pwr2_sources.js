@@ -197,6 +197,30 @@ function runSuite(S, rec, quiet, only) {
     return S.createPlant({ h: hm, P: P, mdot: 0, omega: 0, pumpTripped: true });
   }
   var gz = 9.80665;
+  /* #946: water in the cold leg falls into a downcomer of steam */
+  (function () {
+    var P = 4.0, hf = W.h_f(P), hg = W.h_g(P), T = W.T_sat(P), rf = W.rho_l_sat(T), rg = W.rho_v_sat(P);
+    function pair(hd, hc) { return plantWith(P, { downcomer: hd, cold_leg: hc }, hf + 0.5 * (hg - hf)); }
+    function atV(a) { var lo = hf, hi = hg; for (var q = 0; q < 60; q++) { var m = 0.5 * (lo + hi); if (W.voidFraction(m, P) < a) lo = m; else hi = m; } return lo; }
+    ckT('no steam in the downcomer, or no water in the cold leg: nothing drains, to the bit (#946)',
+        S.drainDuty(pair(hf - 200, hf - 200)) === 0 && S.drainDuty(pair(hf, atV(0.5))) === 0 && S.drainDuty(pair(atV(0.5), hg)) === 0, '');
+    /* hand: sigma at 482 degF (250.4 degC) 26.0 mN/m (IAPWS table: 26.04 at 250); V_gj = 1.41 (g sigma drho/rho_f^2)^(1/4) */
+    var v = 1.41 * Math.pow(9.80665 * 0.0260 * (rf - rg) / (rf * rf), 0.25), A = 1.7698 / 4.004;
+    ck('at void 0.5 in both, the duty is the drift-flux enthalpy flux of the sourced relation',
+       S.drainDuty(pair(atV(0.5), atV(0.5))), A * 0.5 * v * rg * rf / (0.5 * (rf + rg)) * (hg - hf), 60, 'kW');
+    ckT('...and it fades as the cold leg runs out of water', S.drainDuty(pair(atV(0.9), atV(0.99))) < 0.25 * S.drainDuty(pair(atV(0.9), atV(0.95))) &&
+        S.drainDuty(pair(atV(0.9), atV(0.999))) > 0, '');
+    /* two seconds, with the drain and without it. A junction's mass moves a step before its enthalpy, so the
+     * comparison is over a ride and not over one step. */
+    function ride(v) { var was = S.DRAIN.v_coef, hm = {}, Q = 0; GEO.NODES.forEach(function (n) { hm[n.id] = hf + 0.5 * (hg - hf); }); hm.downcomer = hg; hm.cold_leg = hf - 400;
+      var y = S.createPlant({ h: hm, P: P, mdot: 0, omega: 0, pumpTripped: true, dryWalls: true });
+      S.DRAIN.v_coef = v; for (var i = 0; i < 100; i++) Q += 0.02 * S.stepPlant(y, 0.02, {}).drain_kW; S.DRAIN.v_coef = was;
+      var o = { Q: Q, U: RD.core.internalEnergy(y) }; y.nodes.forEach(function (n) { o[n.id] = W.voidFraction(n.h, y.P); }); return o; }
+    var on = ride(S.DRAIN.v_coef), off = ride(0);
+    ckT('a ride carries it: the downcomer fills from the cold leg and the plant keeps its energy (#946)',
+        on.Q > 2000 && on.downcomer < off.downcomer - 0.05 && Math.abs(on.U - off.U) < 0.05 * on.Q,
+        on.Q.toFixed(0) + ' kJ moved; downcomer void ' + on.downcomer.toFixed(3) + ' against ' + off.downcomer.toFixed(3) + ', plant energy ' + (on.U - off.U).toFixed(1) + ' kJ apart');
+  })();
   /* liquid loop: the factor is EXACTLY 1 -- nothing about a single-phase plant may move */
   var liq = plantWith(15.41, { core: 1400 }, 1250), bLiq = S.buoyancy(liq);
   ckT('a liquid loop keeps its whole thermal-centre head: the siphon factor is EXACTLY 1',
@@ -527,6 +551,11 @@ var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length -
 /* Each entry's trailing { grp } names the section group that can SEE it (#513) — the replay
  * runs only that group, and the BLIND check still reds the runner if the tag is wrong. */
 var MUTATIONS = [
+  /* #946 */
+  ['cold leg water stops draining into the downcomer', 'if (drainKW > 0) {', 'if (false) {', { grp: 'C' }],
+  ['the drain duty is taken from the downcomer and given to nobody', 'heats.cold_leg = (heats.cold_leg || 0) + drainKW;', '', { grp: 'C' }],
+  ['the drift coefficient doubles', 'v_coef: 1.41,', 'v_coef: 2.9,', { grp: 'C' }],
+  ['the drain runs whether or not the cold leg holds water', 'Math.min(1, wet / DRAIN.taper_span)', '1', { grp: 'C' }],
   /* #858 */
   ['the head bypass runs with the pump stopped (the rotor never reaches Layer 3)',
    'forced: sys.omega / PUMP.w_rated,', 'forced: 1,', { grp: 'B' }],

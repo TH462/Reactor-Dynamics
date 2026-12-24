@@ -13,6 +13,7 @@
 
 ## 1.0 Normal operating point — Mode 1, At Power (Hot Full Power)
 
+<!-- check:normal-values -->
 | Parameter | Nominal | MODE |
 |-----------|---------|------|
 | Reactor power | **100 %** | Mode 1, At Power |
@@ -43,6 +44,7 @@
 
 ## 2.0 Reactor Protection System (RPS) trips → SCRAM
 
+<!-- check:trips -->
 | Instrument / condition | Direction | Setpoint | Notes |
 |------------------------|-----------|----------|-------|
 | Power range (high) | high | **115 %** | Full-power high flux. The accident-analysis setpoint (Ginna TS Bases B 3.4.4; the UFSAR's 118 % is a conservative bound for rod ejection only). The 103 % rod stop (§2.0) sits below it, so the stop acts first |
@@ -64,6 +66,7 @@
 
 ### Permissives / blocks
 
+<!-- check:permissives -->
 | Name | Value | Effect |
 |------|-------|--------|
 | **P-6** | IR ≥ **1e-10 A** | **Permits the manual source-range block** — the SR HIGH FLUX row on the Trip Blocks panel, which blocks the source-range trip and switches the detector off (one control here; a real plant uses two pushbuttons). **Resets below 5E-11 A**: on the way down the block clears itself and the detector re-energizes. Also the bottom of the **INTER RANGE in-use band** on the NIS card. Sourced — Ginna Technical Specification Bases B 3.3.1 (ML20339A221): *"actuated when any NIS intermediate range channel goes approximately one decade (1 E-10 amps) above the minimum channel reading"*. **The 5E-11 A in the same passage is a different point** — the reset, *"on decreasing power, the P-6 interlock automatically energizes the NIS source range detectors and enables the Source Range Neutron Flux reactor trip at 5E-11 amps"* — and the engine used to carry it as P-6 |
@@ -76,6 +79,7 @@
 
 ### Rod withdrawal interlocks — the four rod stops
 
+<!-- check:rod-stops -->
 | Rod stop | Blocks withdrawal when | Notes |
 |---|---|---|
 | **Power range high flux** | power range power > **103 %** | Not blockable. Sits below the 115 % high-setting trip: the stop acts first, the trip is what happens if it does not hold |
@@ -143,6 +147,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 > nominal **2235 psig**, spray starts **2260 psig**, spray full open **2310 psig**, PORV
 > **2335 psig**, safeties **2485 psig**.
 
+<!-- check:esf -->
 | Function | Instrument | Direction | Setpoint | Reset / notes |
 |----------|------------|-----------|----------|---------------|
 | Open PORV | primary_pressure | high | **Press SP + 100 psi (0.69 MPa)** — not a fixed number | Reseat at **SP + 85 psi (0.586 MPa)**, a 15 psi (0.103 MPa) deadband. At the **2235 psi (15.41 MPa)** nominal setpoint that is **2335 psi (16.099 MPa)** open, **2320 psi (15.996 MPa)** shut. It reads the **indicated** channel, so a failed pressure instrument moves it |
@@ -158,7 +163,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 | **Atmospheric dump (ADV)** | steam_pressure | high | **1055 psi (7.272 MPa)** — the sourced 1040 psig | **SHIPS IN AUTO.** Vents to atmosphere, upstream of the MSIV and independent of the condenser: this is the cooldown path when the condenser is gone. In AUTO it holds a bottled generator at the setpoint instead of on the 1099 psi (7.58 MPa) code safeties — but capping pressure is not a cooldown; open the valve with **MAN** for that (the setpoint itself is fixed; **03** §12.3). Full open at 1078 psi (7.43 MPa); capacity ≈5 % of rated steam flow (4.98 %, measured — 8.18 kg/s of this plant's 164.2 kg/s rated flow). Sourced twice over: the WTSM §7.1.3.3 placement rule — *"approximately half the difference between the no-load steam generator pressure and the lowest set pressure of the safety valves"*, which on the Ginna ladder (1020 → 1099 psi) is 1060 — and Ginna's own ARV solenoid band, 1005–1060 psig (UFSAR ch 10), which brackets it. **Capacity was formerly quoted at 10 %** — the same section's *"approximately 10% of the rated steam flow … from each steam generator"*, Ginna's per-valve figure carried directly onto a plant with one generator instead of two. **Corrected 2026-09-08:** this valve's sourced function — decay-heat removal once the condenser is gone, Technical Specification Bases B 3.7.4 — scales with thermal power, not with how many steam generators the reference plant had, and that same Bases section gives its own cross-check for the identical hardware: *"approximately 4% of RTP"*. Both figures describe one valve; this plant's 4.98 % sits between them. Setpoint box clamps to the same 29–1099 psi band as the Dump SP. Cools well past the 100 °F/hr limit at full open — see `12` §12.18 |
 | **Main steam line isolation (MSLI)** | steam_pressure | low | **NOT MODELLED** | **On low steam pressure, or on high steam flow with low Tavg, the main steam isolation valve on this plant closes only when you close it** — no automatic signal on those legs. The **high-high steam flow leg is built** (2026-12-14, the MSLI row above): it needs safety injection already latched. **The containment leg is different — see the row below**: a high-high containment pressure closes this same valve automatically. The valve itself is real (**03 §17.5**). Formerly documented as a rate-compensated **600 psi (4.14 MPa)** leg in coincidence with `sg_steam_flow` **> 1.25** of rated |
 | **MSLI (containment leg)** | containment_pressure | high | **44.7 psi (0.308 MPa)** absolute — the sourced **30 psig** hi-hi | **Built.** The same bistable that starts containment spray (two rows below) also shuts the main steam isolation valve — one signal, two consumers, sourced together, WTSM 12.3: *"(1) a high-high containment pressure signal or (2) high steam flow coincident with…"*, this is signal (1). The valve **latches shut**; nothing re-opens it automatically. Measured, cold-leg LOCA failure at full size (severity 1.0), full power: shuts at about **80 s** |
-| **SI backup (containment)** | containment_pressure | high | **18.1 psi (0.125 MPa)** absolute — the sourced **3.5 psig** | **Built, and unblockable** — WTSM 12.3: *"This SI actuation signal cannot be blocked by the operator."* Unlike the other three SI paths, P-11 does not gate it. The high-energy-line-break backup: starts injection on building pressure when the primary has not yet fallen far enough on its own. The pressure must hold past the setpoint for **2.0 s** before it actuates — **[derived]**, carried from the other SI channels; a real plant votes 2-of-3 transmitters here, this single-channel plant filters in time instead. Measured, cold-leg LOCA failure at full size (severity 1.0), full power, injected at t = 0: this is still the first SI path to latch, at **5.56 s**; the reactor has already tripped on overtemperature ΔT at 4.76 s. **It trips the reactor** whenever it is the first thing in: a full-severity reactor coolant pump seal leak latches SI and trips the reactor together at **7.5 min**, full stack |
+| **SI backup (containment)** | containment_pressure | high | **18.1 psi (0.125 MPa)** absolute — the sourced **3.5 psig** | **Built, and unblockable** — WTSM 12.3: *"This SI actuation signal cannot be blocked by the operator."* Unlike the other three SI paths, P-11 does not gate it. The high-energy-line-break backup: starts injection on building pressure when the primary has not yet fallen far enough on its own. The pressure must hold past the setpoint for **2.0 s** before it actuates — **[derived]**, carried from the other SI channels; a real plant votes 2-of-3 transmitters here, this single-channel plant filters in time instead. Measured, cold-leg LOCA failure at full size (severity 1.0), full power, injected at t = 0: this is still the first SI path to latch, at **9.0 s**; the reactor has already tripped on overtemperature ΔT at 6.1 s. **It trips the reactor** whenever it is the first thing in: a full-severity reactor coolant pump seal leak latches SI and trips the reactor together at about **7 h**, full stack |
 | **Containment spray** | containment_pressure | high | **44.7 psi (0.308 MPa)** absolute — same bistable as the MSLI row above | **Built, auto-only — no board control, no player lever.** One credited train (the sourced post-single-failure configuration, Ginna TS Bases B 3.6.6), **1800 gpm (6.81 m³/min)** of **50 °F (10 °C)** refueling-water-storage-tank water, **28.5 s** response from demand to delivery. Releases when containment falls back below the SI-backup setpoint above — a declared inference, since no source documents a spray reset. **No RWST inventory node exists**, so spray runs for as long as it is demanded rather than draining a tank (**12** §12.4d). Measured, cold-leg LOCA failure at full size (severity 1.0), full power: demanded at about 80 s, delivering at about 108 s; containment peaks at about **41 psig (0.38 MPa absolute)**. **A station blackout defeats it** — spray is an AC load and stays dark |
 | **Fan coolers, safety realign** | hpi_active | is_true | realigns on **any** safety injection, not a containment setpoint of its own | **Built** — Ginna TS Bases B 3.6.6: *"In post accident operation following a SI actuation signal, the CRFC System fans are designed to start automatically if not already running."* Two units credited in the post-single-failure analysis (all four already run at power and the realign keeps them), **44 s** response. One-shot, no automatic securing. The slower, diverse train — GEND-061: *"Heat transfer from the containment atmosphere to containment sprays is rapid compared to heat removal by containment coolers"* — measured 6.9 MWt (four units) against spray's 8.4 MWt at their peaks. Measured, cold-leg LOCA failure at full size (severity 1.0), full power: realigned at 49.5 s. **A station blackout defeats it too** — the fans are AC loads |
 | **H₂ recombiners, auto-start** | ctmt_h2_pct | high | **NOT MODELLED** | `ctmt_recomb_demand` and `ctmt_recomb_active` are declared static false. **Containment hydrogen itself is real** — it is computed from the oxidation and published as `ctmt_h2_pct` — so it accumulates on a damaged core and nothing removes it. Formerly documented as starting at **0.5 % vol** and securing at **0.2 % vol** |
@@ -201,6 +206,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 
 ### Panel A — Reactor / primary
 
+<!-- check:alarms -->
 | ID | Name | Instrument | Dir | Setpoint | Priority |
 |----|------|------------|-----|----------|----------|
 | reactor_trip | REACTOR TRIP | rps_scrammed | true | — | critical |
@@ -233,6 +239,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 
 ### Panel B — Secondary / systems
 
+<!-- check:alarms -->
 | ID | Name | Instrument | Dir | Setpoint | Priority |
 |----|------|------------|-----|----------|----------|
 | sg_level_hihi | SG LVL HI HI | sg_level | high | **88 %** | critical |
@@ -286,6 +293,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 
 ## 7.0 Rod drive
 
+<!-- check:rod-drive -->
 | Parameter | Value |
 |-----------|-------|
 | Control bank max steps | **627** fully withdrawn (fine-step drive). Differential worth is **4.15 pcm/step off the bottom, 8.82 peak at mid-travel, 6.49 averaged over the bank**; **in the startup critical band it is 5.81 pcm/step = 0.89 ¢** at the 920 ppm startup's 492 steps (7.76 at the 719 ppm position, 207). ⚠ Do not quote the bank average as the critical-band figure: this plant's cent is **6.50 pcm** (β_eff 650.2) and its bank average is **6.49 pcm/step**, two unrelated quantities that happen to coincide, and neither is the value that applies during the approach to criticality |
@@ -330,6 +338,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 **Critical boron concentration (ppm) by Tavg and control-bank position**, shutdown bank
 withdrawn, no xenon, zero power:
 
+<!-- check:ecc -->
 | Tavg | bank IN (0) | 25 % (157) | 50 % (314) | 75 % (470) | ARO (627) |
 |---|---|---|---|---|---|
 | 122 °F (50.0 °C) | 829 | 890 | 987 | 1096 | 1171 |
@@ -580,6 +589,7 @@ evolutions. At steady state the **indicated** values track these true values thr
 instrument's lag and noise (see `03_CONTROLS_AND_INDICATIONS.md` §16.0) — a mismatch that
 persists is either a transient in progress or a failed instrument.
 
+<!-- check:initial-conditions -->
 | Parameter | `hot_full_power` | `full_power_fresh` | `50_percent` | `low_power` | `hot_zero_power` | `hot_shutdown` | `cold_shutdown` | `three_mile_island` | `davis_besse` | `small_break_loca` | `steam_break_outside` | `steam_break_inside` |
 |---|---|---|---|---|---|---|---|---| --- | --- | --- | --- |
 | Plant MODE | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | Hot Standby (3) | **Hot Shutdown (4)** — *engine only, not on the Free Play menu* | **Cold Shutdown (5)** | At Power (1) | At Power (1) — *Scenarios start; turbine tripped on arrival* | At Power (1) | At Power (1) | At Power (1) |

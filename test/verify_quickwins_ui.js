@@ -914,15 +914,15 @@ function ck(name, ok, detail) {
   var early = (await lp.textContent('#manualContent')).slice(0, 40); await lp.waitForTimeout(6000);
   ck('QW14 the manual says it is loading until its script arrives, then fills', /Loading the manual/.test(early) && (await lp.textContent('#manualContent')).length > 500, early);
   await lp.close();
-  await qm.click('#manualBtn'); await qm.click('[data-msec="04_normal_operations"]');
+  await qm.click('#manualBtn'); await qm.click('[data-msec="ch5_running"]');
   var got = await Promise.all([qm.waitForEvent('popup', { timeout: 10000 }).catch(function () { return null; }), qm.click('#manualTab')]), tab = got[0], mtab = null;
   if (tab) { await tab.waitForSelector('main section'); await tab.waitForTimeout(400);
-    mtab = await tab.evaluate(function () { var s = document.getElementById('doc-04_normal_operations').getBoundingClientRect(), bad = [];
+    mtab = await tab.evaluate(function () { var s = document.getElementById('doc-ch5_running').getBoundingClientRect(), bad = [];
       document.querySelectorAll('a[href^="#"]').forEach(function (a) { if (!document.getElementById(a.getAttribute('href').slice(1))) bad.push(a.getAttribute('href')); });
       return { n: document.querySelectorAll('main section').length, nav: document.querySelectorAll('nav a').length, top: Math.round(s.top), bad: bad.length, side: document.documentElement.scrollWidth - innerWidth, title: document.title }; });
     await shot(tab, 'qw14_manual_tab'); await tab.reload().catch(function () {}); await tab.waitForTimeout(400); mtab.again = await tab.evaluate(function () { return document.querySelectorAll('main section').length; }); }
   ck('QW14 the manual opens in a new tab at the chapter being read, whole, with no dead links, and survives a refresh',
-     !!mtab && mtab.n === 13 && mtab.nav === 13 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 13   /* 14 -> 13 MEASURED 2026-12-12: stale since 510905aa removed chapter 11 from the pack (13 docs at f197d701) */, JSON.stringify(mtab));
+     !!mtab && mtab.n === 9 && mtab.nav === 9 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 9   /* 13 -> 9 2026-12-23: the eight-chapter manual and its contents page. */ /* 14 -> 13 MEASURED 2026-12-12: stale since 510905aa removed chapter 11 from the pack (13 docs at f197d701) */, JSON.stringify(mtab));
   await qm.context().close();
   // ---- QW15: THE DRAG BARS (owner, 2026-12-11): drawn without a pointer near, in the gaps at the diagram's right and
   // bottom, over no board tile and no Scanner; each still drags, and the diagram grows.
@@ -1083,6 +1083,25 @@ function ck(name, ok, detail) {
      qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it/.test(qorow) &&
      !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
   await QO.ctx.close();
+
+  /* QW17: BORON STATUS and its longest words share no pixel and stay on the card (2026-12-23: "DILUTING 749→" ran 15 to 28 px into the caption, in rc32). */
+  for (const qv of [[1600, 1000], [1366, 768]]) {
+    var qp = await browser.newPage({ viewport: { width: qv[0], height: qv[1] } }); await qp.goto(BASE); await qp.waitForFunction(function () { return window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); });
+    if (await qp.isVisible('#missionOverlay')) await qp.click('#missionClose');
+    var qb = await qp.evaluate(async function () {
+      var v = RD.__dev.service(), out = []; v.stop();
+      function R(id) { var g = document.createRange(); g.selectNodeContents(document.querySelector('[data-item="' + id + '"]')); return g.getBoundingClientRect(); }
+      for (var d of [[-1, 749], [1, 1249]]) {
+        var sn = JSON.parse(JSON.stringify(v.assembleSnapshot())); sn.control_state.boron_adjust = d[0]; sn.automation.channels.find(function (x) { return x.id === 'boron_conc'; }).dose_remaining = d[1]; v._broadcast(sn);
+        await new Promise(function (r) { setTimeout(r, 300); });
+        var a = R('ims3wxqn8e2'), z = R('ims3wy5oym4'), c = document.querySelector('[data-item="imrmtlyf64y"]').getBoundingClientRect();
+        out.push({ t: document.querySelector('[data-item="ims3wy5oym4"]').textContent.trim(), over: Math.min(a.right - z.left, a.bottom - z.top), out: Math.max(z.bottom - c.bottom, z.right - c.right, c.left - z.left) });
+      }
+      return out; });
+    ck('QW17 BORON STATUS: "DILUTING 749→" and "BORATING 1249→" clear the caption and stay on the card at ' + qv.join('x'),
+       qb.length === 2 && qb.every(function (x) { return /49→$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
+    await qp.close();
+  }
 
   await browser.close();
   console.log('\n' + pass + '/' + (pass + fail));

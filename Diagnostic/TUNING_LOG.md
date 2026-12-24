@@ -74,6 +74,29 @@ All on the full simulator, seed 42 unless said.
   1190 spells in 5 plant-minutes), so an unbroken 3 s took 291 to 299 s in the harness (red, limit 240) and 15 to 103 s at the simulator's cadence, four seeds. The tanks lose 0.3 % or less by then.
 - **A list of note sentences by number hides the wrong one after a rewording.** `RD.INSTRUCTOR_NOTES` now names how each sentence begins.
 
+## Session log — 2026-12-23-develop-u (lane/break: the primary break chokes, #946)
+
+- **HEM against Moody, 40 % and 70 % breaks, pumps stopped at 60 s, seed 42, peak cladding** (what ships: HEM at 1.0, 1053 °F (567 °C) and under 2200 °F (1204 °C)):
+  HEM x0.6 873 / 1071 °F, x0.8 980 / 1195; Moody x0.6 1012 / 1463, x0.75 1092 / 2272 (damaged 37 min), x1.0 1283 / 3319 (damaged 24 min). So the model matters at 70 % and not at 40.
+- **By size, HEM, pumps stopped at 60 s:** 5 % 669 °F, 10 % 655, 20 % 678, 30 % 957, 40 % 1053 (567 °C). The 40 % break melted fuel at 3362 °F (1850 °C) before.
+- **Thirteen red checks outside the scenario were fixtures timed on the old flow, none a defect of the break.** Containment crosses 30 psig (0.31 MPa absolute) at 307 s, not 72; the 40 cm² blowdown ends
+  on the same 11.3 kg, at 720 s and not 300; the 425 psig permissive comes at 577 s for 20 cm², 146 s for 60 (the RHR fixture's size now).
+- **The trap: a slower break leaves the regime a guard was built in, and the guard goes quiet.** The nine #928/#929 rides ended at 13 to 30 % of rated water, and with the ring solve taken out none froze. New ones, from 95 rides:
+  two freeze without it (450 and 781 s), the rest misplace up to 16 kg and 290 MJ a step. With hydrogen alone unsolved nothing freezes any more in 34 rides; it misplaces up to 7.8 kg, and that is what the check now grades.
+  `solve-refill` had to change its question: the fault now empties the vessel (0.7 % against 9.9) and lets it refill by the end.
+- Two mutations of run_pwr2_engine_b read ANCHOR MISS because #946 added a driver on the line they patch: a 73/73 score hid it. Read the mutation line, not the score.
+- **The guided list at 20 %** (seeds 42 / 7 / 123): rule 0:43 / 0:40 / 0:43, accumulators 33:16 / 33:22 / 33:22, 140 psig 67:37 / 67:43 / 67:37, cue 100:16 / 101:19 / 100:28. The cooldown moved from 10 to 5 min: at 10 the dumps
+  touched the 2 % the row grades anywhere from 10:46 to 12:46. Pumps left on: level never back in 3 h, but the water bottoms at 68 % against 54 %. The trip does not simply "help".
+- **The seal leak chokes too, area x1.3615 (0.12 -> 0.163 cm²), and at power nothing moved.** Before / after, full stack, seed 4660, 12 h: containment 14.94 / 14.94, 15.29 / 15.29 and 15.93 / 15.93 psia at 5, 20 and 40 %; at 100 % safety
+  injection at 425.6 / 425.5 min, lowest level 17.7 / 17.6 %. It moves once the water saturates: 100 % leak with a blackout, seed 42, 3 h: 1.02 / 0.52 kg/s mean, inventory 31.5 / 64.4 %, core uncovered at 131 min / not in 3 h. No runner or text quotes that ride.
+- **Manual 07 E23 was stale before this change:** it gave 31.6 min to safety injection at 100 % and 17.03 psia at 40 %; the unchanged tree gives 425.6 min and 15.93. It also named CHG FLOW HI as the cue, which cannot light: its setpoint is 36 gpm (136 L/min) and the charging pump's most is 26.3 (100). The setpoint is left as it is.
+- **The tube rupture keeps the orifice law.** Against the critical flow at the same conditions, 100 %, seed 42: 1.20x at most (37 s), over 1.1 for 34 s, about 1.02 from 5 min to 1 h, 2.7 % more mass. At 40 %: 1.12x, 1.7 % over half an hour.
+- **Recorded, not chased: long rides create energy.** 65 %, pump stopped at 60 s, seed 42, ledger of the loop, vessel and pressurizer against everything in and out: -26 MJ at 60 min, +445 at 100, +5,726 at 180 (17 % of what the loop held at the start). Mass closes to 0.2 kg. It comes on the ring-solve steps between 90 and 130 min [INHERITED], after the peak (37 min), with the drain at zero.
+- **What the 70 % boundary stands on** (seed 42, pump stopped at 60 s, 50 min): charging off, 65 % damaged at 40.0 min, 70 % at 33.4, 40 % not (1111 °F); a blackout from the break to 10 min, 70 % damaged at 22.9 min, 60 % not (1767 °F); Moody x0.75 at 65 %, 2028 °F.
+- **run_pwr2_coredamage_stack leg C rides the wire** (70 %, pump off at 60 s, seed 4660): 1823 °F, no damage. `separation: 0` in the engine latches damage at 1,215 s, `DRAIN.v_coef = 0` at 1,877 s. The 20 % list cannot see either: the same inventory and pressure with the wire cut.
+- **Four more fixtures timed on the old flow, found by the wide run, one at a time:** the steam's share of containment at 60 s (0.48 of the air's, was 1.09); the kernel's isolation ride (30 psig at 307 s, not 79; the valve shuts within 1 psi of it, spray 28.56 s after the valve);
+  service invariance (an attention stop had put its 60x leg at 1x, and the two grids never met: 0 shared instants, now 52 with the stop off over 400 s, difference 0); the refill mutation. That last is the fix working: the gravity drain carries in the water the mutant strands, so it saves 1,100 °F at a 1,718 °F peak; with the drain off it loses it as before.
+
 ## Session log — 2026-12-23-develop-t (lane/raise4: raise power step 4 split in two)
 
 - **Step 4 (11 lines) is step 4, 15 MWe (6 lines), and step 5, 30 MWe (5).** Reading player, real seconds, seeds 42 7 5 123 14: from the menu 529–536 before, 552–563 after; after the startup 549–574 before, 563–581 after. Seed 42: old step 4 125 / 152 s,

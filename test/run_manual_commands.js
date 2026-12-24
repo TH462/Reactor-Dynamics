@@ -31,7 +31,7 @@
  * Run: node test/run_manual_commands.js
  */
 'use strict';
-var fs = require('fs');
+var MT = require('../tools/manual_tables.js');
 var path = require('path');
 var SRC = path.join(__dirname, '..', 'engines', 'pwr2');
 require(path.join(__dirname, '..', 'engines', 'load_mode.js'));
@@ -70,17 +70,13 @@ var KERNEL_OWNED = {
  * is old". */
 var DOCUMENTED_REFUSALS = {};
 
-var MD_PATH = path.join(__dirname, '..', 'Manuals', '03_CONTROLS_AND_INDICATIONS.md');
-var md = fs.readFileSync(MD_PATH, 'utf8');
-
 /* §18's rows are `| control (§x) | \`action\` [/ \`action\`] | payload |`. Parse the ACTION cell
  * only — the label and payload columns carry backticked prose that is not an action name. */
-var TABLE_HEAD = '## 18.0';
-var iTable = md.indexOf(TABLE_HEAD);
-var section = iTable === -1 ? '' : md.slice(iTable, md.indexOf('\n## ', iTable + 5) + 1 || undefined);
+/* Found by its `<!-- check:commands -->` marker, in any chapter or development document
+ * (tools/manual_tables.js). */
+var section = MT.table('commands').map(function (l) { return l.text; });
 var actions = {};
-section.split('\n').forEach(function (line) {
-  if (line.charAt(0) !== '|') return;
+section.forEach(function (line) {
   var cells = line.split('|');
   if (cells.length < 4) return;
   var label = (cells[1] || '').trim(), cell = cells[2] || '';
@@ -89,11 +85,27 @@ section.split('\n').forEach(function (line) {
   });
 });
 
-console.log('\n' + BOLD + 'THE OPERATOR MANUAL vs THE SHIPPED COMMAND SURFACE  (Manuals/03 §18)' + RST);
+console.log('\n' + BOLD + 'THE MANUAL vs THE SHIPPED COMMAND SURFACE  (check:commands)' + RST);
 
-ck('the command table parses — §18 exists and carries rows',
-   Object.keys(actions).length > 20,
-   Object.keys(actions).length + ' actions found (a parse that silently found none would pass ' +
+/* The commands the table listed when it became movable: one the plant still has and no row names was
+ * lost in a move. Not the reverse direction declined below: a NEW action still needs no row. */
+var LISTED = ('close_accumulator_valve close_block_valve close_msiv close_porv disconnect_grid ' +
+  'feed_pump_nudge latch_turbine open_accumulator_valve open_block_valve open_msiv ' +
+  'open_porv_manual reset_rod_mg rod_nudge rod_start rod_stop rod_stop_all scram set_afw ' +
+  'set_afw_block set_afw_flow set_auto_channel set_auto_setpoint set_boron_adjust ' +
+  'set_charging_flow set_charging_pump set_cvcs_auto set_esf_auto set_feed_pump_speed ' +
+  'set_heater set_hpi set_letdown set_load_rate set_load_target set_pressure_setpoint set_rcp ' +
+  'set_rhr set_rhr_hx set_spray set_steam_dump set_steam_dump_setpoint set_trip_block ' +
+  'take_boron_sample trip_rod_mg trip_turbine').split(' ');
+var lost = LISTED.filter(function (a) { return !actions[a] && (KERNEL_OWNED[a] || SH.MAPPED[a] || SH.REHOMED[a]); });
+/* Two rows name no command in the Command column, so the list above cannot miss them. */
+[['the circulating-water temperature row', /^\|\s*Circulating-water inlet temperature.*`set_condenser_cw_temp`/],
+ ['the source-range detector row', /^\|\s*SR detector/]].forEach(function (r) {
+  if (!section.some(function (l) { return r[1].test(l); })) lost.push(r[0]);
+});
+ck('the command table parses — check:commands exists and carries rows',
+   Object.keys(actions).length > 20 && !lost.length,
+   (lost.length ? 'NO ROW for ' + lost.join(', ') + '; ' : '') + Object.keys(actions).length + ' actions found (a parse that silently found none would pass ' +
    'every check below)');
 
 var refused = [], missing = [];
@@ -133,7 +145,7 @@ ck('...and none of them is one the plant REFUSES — the manual must not instruc
  * tells the operator to send it goes red. */
 var esfSystems = ((new SH.PWR2Engine({})).getProtectionConfig().esf_systems || [])
                  .map(function (e) { return e.id; });
-var esfRow = section.split('\n').filter(function (l) { return /`set_esf_auto`/.test(l); })[0] || '';
+var esfRow = section.filter(function (l) { return /`set_esf_auto`/.test(l); })[0] || '';
 var esfNamed = (esfRow.match(/'([a-z][a-z0-9_]*)'/g) || [])
                .map(function (m) { return m.replace(/'/g, ''); });
 
@@ -162,25 +174,45 @@ ck('...and every arm the plant declares is named — an undocumented arm is a co
  * ⚠ BOTH DIRECTIONS, for the reason the setpoint gate gives: a marker that can be applied to
  * anything is a hiding place. An id the plant HAS must not carry the note, and an id it lacks
  * must. */
-var EMERG = path.join(__dirname, '..', 'Manuals', '07_ABNORMAL_EMERGENCY.md');
-var emd = fs.readFileSync(EMERG, 'utf8').replace(/\r\n/g, '\n');
 var shipped = (new SH.PWR2Engine({})).getProtectionConfig().failures || {};
 /* A Failure BLOCK is `### Failure` followed by the backticked ids that event injects, up to the
  * next heading. Parsing the block rather than the whole file keeps prose mentions of a casualty
- * out of it — the claim is "this event injects X", not "X is mentioned". */
-var blocks = emd.split(/\n### Failure\n/).slice(1);
-var noteMissing = [], noteSpurious = [], nIds = 0;
+ * out of it — the claim is "this event injects X", not "X is mentioned".
+ *
+ * A section that does not print the ids to the player names them in a marker instead, anywhere in the
+ * section: `<!-- check:failure stuck_porv_open porv_indicator_stuck_closed -->`. Both forms are read
+ * in every chapter. */
+var blocks = [];
+MT.docs().forEach(function (d) {
+  d.text.split(/\n### Failure\n/).slice(1).forEach(function (b) {
+    var body = b.split(/\n##+ /)[0];
+    blocks.push({ body: body, player: d.player, ids: (body.match(/`[a-z][a-z0-9_]+`/g) || []).map(function (m) { return m.replace(/`/g, ''); }) });
+  });
+  d.text.split(/\n(?=#{1,6} )/).forEach(function (sec) {
+    (sec.match(/^<!-- check:failure [^>]*-->/gm) || []).forEach(function (m) {
+      blocks.push({ body: sec, player: d.player, ids: m.replace(/^<!-- check:failure |-->/g, '').trim().split(/\s+/) });
+    });
+  });
+});
+var noteMissing = [], noteSpurious = [], nIds = 0, covered = {};
 blocks.forEach(function (b) {
-  var body = b.split(/\n##+ /)[0];
-  var marked = /NOT INJECTABLE/i.test(body);
-  (body.match(/`[a-z][a-z0-9_]+`/g) || []).forEach(function (m) {
-    var id = m.replace(/`/g, '');
+  var marked = /NOT INJECTABLE/i.test(b.body);
+  b.ids.forEach(function (id) {
+    if (b.player) covered[id] = true;
     if (!/_/.test(id)) return;
     nIds++;
     if (!shipped[id] && !marked) noteMissing.push(id);
     if (shipped[id] && marked) noteSpurious.push(id);
   });
 });
+/* The casualties the manual covered when its sections became movable. */
+var COVERED = ('sgtr loss_of_feedwater rcp_trip turbine_trip loss_of_offsite_power station_blackout ' +
+  'stuck_porv_open porv_indicator_stuck_closed loss_of_condenser_vacuum degraded_hpi ' +
+  'afw_failure failure_to_scram stuck_open_spray failed_pzr_heaters sg_overfeed ' +
+  'continuous_rod_withdrawal stuck_rod_on_scram steam_line_break steam_line_break_upstream ' +
+  'tavg_sensor_failure pzr_level_sensor_stuck pzr_level_sensor_low rcp_seal_leak ' +
+  'cold_water_injection').split(' ');
+COVERED.forEach(function (id) { if (shipped[id] && !covered[id]) noteMissing.push(id + ' (no section in the player\'s manual covers it)'); });
 ck('every casualty an event documents EXISTS in the shipped failure menu, or the event says it ' +
    'does not', noteMissing.length === 0,
    noteMissing.length ? noteMissing.join(' | ') : nIds + ' documented failure ids, all accounted for');

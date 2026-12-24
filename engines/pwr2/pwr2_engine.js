@@ -2270,7 +2270,11 @@
     var toSG = !!(eng.brk && eng.brk.node === 'sg_primary');
     var br = eng.brk ? BK.stepBreak(eng.brk, sys, dt,
                                     toSG ? { backpressure_mpa: sr.P_sec }
-                                         : { backpressure_mpa: eng._ctP }) : null;
+                                         : { backpressure_mpa: eng._ctP,
+                                             /* #946: how far the phases have settled in the pipe, on the
+                                              * core's own lagged circulating flow (one step old) */
+                                             separation: eng.rx.fuel.f_sep === undefined ? 0
+                                                         : RD.fuel.separation(eng.rx.fuel.f_sep) }) : null;
     eng._sgtrKgs = toSG && br ? br.mdot_kgs : 0;
     eng._sgtrH = toSG && br && br.mdot_kgs > 0 ? br.source.h : 0;
     /* THE BACKPRESSURE THE BREAK ACTUALLY USED, recovered from its own reported dP (#574). It

@@ -1610,10 +1610,10 @@
   }
   // Does the packed manual for the active plant carry this document? Only the PWR
   // manual set is written, so the citation link has to be conditional.
-  function manualDoc(id) {
+  function manualDoc(id, sec) {
     if (!RD.MANUAL_MD) return ui.plant === 'pwr';   // not loaded yet (#935): run_inspect proves the ids asked for here are in the pack
     var mm = (RD.MANUAL_MD || {})[ui.engineKey] || (RD.MANUAL_MD || {})[ui.plant];
-    return !!(mm && (mm.docs || []).some(function (d) { return d.id === id; }));
+    return !!(mm && RD.manualFind(mm.docs || [], id, sec));
   }
   function alarmSpecs() {
     var c = RD[String(ui.plant).toUpperCase() + '_CONTROL'];
@@ -1892,9 +1892,9 @@
       // authored twice — range, lag and the alarms this instrument drives are
       // already recorded there, per instrument, for every plant.
       el.setAttribute('data-scanner-detail', gaugeDetail(g));
-      if (manualDoc('03_controls_and_indications')) {
-        el.setAttribute('data-scanner-doc', '03_controls_and_indications');
-        el.setAttribute('data-scanner-sec', '16.0');       // indication catalog
+      if (manualDoc('ch4_how_it_works', '4.3')) {
+        el.setAttribute('data-scanner-doc', 'ch4_how_it_works');
+        el.setAttribute('data-scanner-sec', '4.3');        // what a gauge shows
       }
       el.innerHTML =
         '<div class="g-label"><span>' + g.label + '</span><span class="g-trend trend-flat" data-trend></span></div>' +
@@ -3417,8 +3417,8 @@
       // Inspection (#96): the tile carries both tiers. The summary is the tile's
       // own facts; the detail says what condition brought it in, from the plant's
       // protection table, and cites the alarm-response manual.
-      var docAttr = manualDoc('06_alarm_response')
-        ? ' data-scanner-doc="06_alarm_response" data-scanner-sec="3.0"' : '';
+      var docAttr = manualDoc('ch6_when_things_go_wrong', '6.2')
+        ? ' data-scanner-doc="ch6_when_things_go_wrong" data-scanner-sec="6.2"' : '';
       return '<div class="alarm-tile ' + sev + unack + '" data-ack="' + a.id +
         '" data-scanner-hint="' + esc(label) + ' — ' + prioTxt + ' alarm (' + cat + '), annunciated ' + stamp + ' sim time' +
           (predA[a.id] ? ', named in step ' + predA[a.id] + ' of the walkthrough, which says why it lights' : '') +
@@ -6051,6 +6051,8 @@
      * (`control_state.rhr_hx_fraction`, 0..1) and drawn as a per cent, so it takes the same
      * `scale` the CVCS flows take rather than a branch: 0.07 renders "7 %". */
     rhr_hx_fraction:        { label: 'HX SPLIT', u: '%', scale: 100 },
+    /* what the SPRAY switch asks for (#973): the cooldown grades this, not the flow */
+    spray_demand_pct:       { label: 'SPRAY', u: '%' },
     accumulator_valve_open: { bool: 'the accumulator valve is open (the ACCUMULATORS tile no longer reads ISOLATED)' },
     /* the letdown pair (#624 items 14/25): the SELECTOR is control_state, the FLOW is
      * true_state, and the heatup's transfer step needs both — one is what you pressed, the
@@ -13638,6 +13640,8 @@
   // so the section number is the anchor — matched on a whole number segment so
   // §9.1 cannot land on §9.10.
   function openManualAt(docId, sec) {
+    var to = docId && mdManual() && RD.manualFind(mdManual().docs, docId, sec);   // the section may have moved
+    if (to) { docId = to.doc; sec = to.sec; }
     if (docId) ui.manualSection = docId;
     openManual();
     if (!sec) return;
@@ -14192,7 +14196,14 @@
     var live = [{ id: 'procedures', label: 'Procedures (live)' }, { id: 'accidents', label: 'Accident Walkthroughs (live)' }];
     var validSec = live.some(function (s) { return s.id === ui.manualSection; }) ||
       mm.docs.some(function (d) { return d.id === ui.manualSection; });
-    if (!validSec) ui.manualSection = mm.docs[0].id;
+    var moved = (manualGoSec || !validSec) && RD.manualFind(mm.docs, ui.manualSection, manualGoSec);   // asked for before the file was in
+    if (moved) { ui.manualSection = moved.doc; manualGoSec = manualGoSec && moved.sec; validSec = true; }
+    if (!validSec) {
+      // A link to a chapter that is gone opens the contents and says so; run_inspect keeps the shipped links off this path.
+      if (/^\d\d_/.test(ui.manualSection || '')) showToast('That section is no longer in the manual. Pick a chapter from the list.', 'error');
+      ui.manualSection = (mm.docs.filter(function (d) { return d.id === 'readme'; })[0] || mm.docs[0]).id;
+      manualGoSec = null;
+    }
     $('manualNav').innerHTML = mm.docs.map(function (d) {
       return '<button data-msec="' + mesc(d.id) + '" class="' + (ui.manualSection === d.id ? 'on' : '') + '">' + mesc(d.label) + '</button>';
     }).join('') + '<div class="mnav-sep">Instructor</div>' + live.map(function (s) {

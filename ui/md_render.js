@@ -29,6 +29,31 @@
     return ln.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); });
   }
 
+  /* A section that moved, found by the marker its new home carries on its own line under the heading:
+   * `<!-- was 03 §7.2, 06 §3.0 -->`. ch is the old two-digit chapter, sec the old section or nothing for
+   * the whole chapter (`was 03`). Returns { doc, sec }: the new document's id and the number of the
+   * heading above the marker (null when that heading has none), or null when nothing claims it. */
+  RD.manualMoved = function (docs, ch, sec) {
+    var want = ch + (sec ? ' §' + sec : '');
+    for (var i = 0; i < docs.length; i++) {
+      var lines = String(docs[i].md || '').split('\n'), num = null;
+      for (var k = 0; k < lines.length; k++) {
+        var h = /^#{1,6}\s+(?:(\d+(?:\.\d+)*)\s)?/.exec(lines[k]);
+        if (h) { num = h[1] || null; continue; }
+        var w = /^<!-- was (\d\d.*?) *-->/.exec(lines[k]);
+        if (w && w[1].split(/ *, */).indexOf(want) !== -1) return { doc: docs[i].id, sec: num };
+      }
+    }
+    return null;
+  };
+  /* Where a link to (document id, section) lands today: the section's new home, else the place itself. */
+  RD.manualFind = function (docs, id, sec) {
+    var ch = /^(\d\d)_/.exec(id || ''), to = ch && RD.manualMoved(docs, ch[1], sec);
+    if (to) return to;
+    for (var i = 0; i < docs.length; i++) if (docs[i].id === id) return { doc: id, sec: sec || null };
+    return ch && sec ? RD.manualMoved(docs, ch[1], null) : null;
+  };
+
   RD.mdToHtml = function (md) {
     // HTML comments (test markers, the digest manifest) are maintainer text: drop them
     // outside code fences rather than escaping them into visible paragraphs (#818).

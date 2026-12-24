@@ -936,7 +936,8 @@ function runSuite(RD, rec, quiet, only) {
       qoxSeen, 'eng._Qox > 0 observed during the ride — the wiring, seen directly');
 
   /* ---- 3c. THE RHR ALIGN, THROUGH THE PLANT (#507 wave 2) -----------------------------------
-   * A 20 cm2 cold-leg break depressurizes below the sourced 425 psig suction permissive; the
+   * A 60 cm2 cold-leg break (20 before #946: the choked break takes 577 s to pass the permissive at 20 cm2 and
+   * 146 s at 60, MEASURED) depressurizes below the sourced 425 psig suction permissive; the
    * align door opens the valve and the module's heats map MERGES into stepPlant (it used to
    * feed only true_state — an aligned system removed exactly zero heat, the Q4 orphan the
    * #458 ruling names). TRAJECTORY RE-MEASURED (#510 batch 1): with reverse SG transfer
@@ -957,7 +958,7 @@ function runSuite(RD, rec, quiet, only) {
    * The engine door is used directly: at this point the fixture is still >1600 psig and
    * the shell's administrative lock would (correctly) refuse the shell command. */
   engR.ec.acc.valve_open = false;
-  EN.command(engR, 'break_open', { area_m2: 0.002, node: 'cold_leg' });
+  EN.command(engR, 'break_open', { area_m2: 0.006, node: 'cold_leg' });
   var tsR = null, tR = 0, alignedR = false;
   while (tR < 200.001) {
     tsR = EN.step(engR, DT); tR += DT;
@@ -995,7 +996,7 @@ function runSuite(RD, rec, quiet, only) {
   var engRS = EN.createEngine({});
   run(engRS, 10);
   engRS.ec.acc.valve_open = false;
-  EN.command(engRS, 'break_open', { area_m2: 0.002, node: 'cold_leg' });
+  EN.command(engRS, 'break_open', { area_m2: 0.006, node: 'cold_leg' });
   var tsRS = null, tRS = 0;
   while (tRS < 200.001) {
     tsRS = EN.step(engRS, DT); tRS += DT;
@@ -4151,11 +4152,11 @@ var MUTATIONS = [
    * house rule forbids. The write stays in the command as documented intent. */
   /* THE SGTR (#507 wave 5) — one mutation per seam */
   ['the SGTR backpressure driver is cut (the tube discharges against containment pressure)',
-   'toSG ? { backpressure_mpa: sr.P_sec }\n                                         : { backpressure_mpa: eng._ctP }) : null;',
-   '{ backpressure_mpa: eng._ctP }) : null;', { grp: 'H' }],
+   'toSG ? { backpressure_mpa: sr.P_sec }\n                                         : { backpressure_mpa: eng._ctP,',
+   'toSG ? { backpressure_mpa: eng._ctP }\n                                         : { backpressure_mpa: eng._ctP,', { grp: 'H' }],
   ['the break backpressure is the frozen constant again (#543 — coolant climbs the gradient)',
-   'toSG ? { backpressure_mpa: sr.P_sec }\n                                         : { backpressure_mpa: eng._ctP }) : null;',
-   'toSG ? { backpressure_mpa: sr.P_sec } : {}) : null;', { grp: 'D' }],
+   '{ backpressure_mpa: eng._ctP,',   /* anchors re-aimed 2026-12-23: #946 put a second driver on this line, and both read ANCHOR MISS */
+   '{', { grp: 'D' }],
   ['the containment-pressure stash is severed (#543 — the pass reads undefined for ever)',
    'eng._ctP = ctr.containment_pressure_mpa;',
    '', { grp: 'D' }],

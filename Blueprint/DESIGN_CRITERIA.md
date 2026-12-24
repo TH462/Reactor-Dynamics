@@ -115,7 +115,7 @@ Four tests, in decreasing order of how mechanical they are:
    `CONTROL_LABEL_MAP` targets *cards* while `pressableIds()` lists *buttons* — intersecting them
    claims 3 operable targets out of 33, which is plainly wrong. The one clean finding: **`Rod
    AUTO`** is reachable and named by **no authored content**, which matters because #289 made rods
-   start in auto by owner ruling. (It *is* in `Manuals/03` §14.3/§17.2 — the test asks about
+   start in auto by owner ruling. (It *is* in the manual, `ch2` §2.2 — the test asks about
    authored content, not the manual.)
 
    **The cheaper fix is to classify at the COMMAND level** (#312): HR5 means every operable control
