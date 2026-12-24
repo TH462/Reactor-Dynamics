@@ -158,12 +158,14 @@ console.log(B + '\nPWR2 LIVE CHECKLISTS — the chain, replayed on the plant it 
  * (`verify_ckl_relevance` asserts the rendered order independently). Asserted as three claims
  * rather than one, so a broken chain and a misplaced incident leg do not look alike. */
 /* STANDALONE LEGS (#878, 2026-12-22): at-power control legs off the operating cycle. They name no `next` and no leg names them, or the
- * menu's NEXT tag (legChain) and the finished card would hand a player off the cycle. */
+ * menu's NEXT tag (legChain) and the finished card would hand a player off the cycle.
+ * 2026-12-24 (OWNER: "Offer the two short ones first"): they are the warm-ups now. They hand on to each other and then INTO the cycle, each at
+ * the next one's own starting condition (`next_fresh`); still no leg of the cycle names them. */
 var STANDALONE = { pwr_pressure_control: 1, pwr_sg_level: 1 };
 var CYCLE = POOL.filter(function (p) { return p.category !== 'incident' && !STANDALONE[p.id]; });
-ck('the standalone legs are in the pool, name no next, and no leg names them (#878)',
-   Object.keys(STANDALONE).every(function (id) { return POOL.some(function (p) { return p.id === id && !p.next && !p.next_alt; }); }) &&
-   !POOL.some(function (p) { return STANDALONE[p.next] || STANDALONE[p.next_alt]; }), Object.keys(STANDALONE).join(', '));
+ck('the two warm-ups are in the pool, lead into the cycle at a fresh start, and no leg of the cycle names them (#878)',
+   Object.keys(STANDALONE).every(function (id) { return POOL.some(function (p) { return p.id === id && p.next === { pwr_pressure_control: 'pwr_sg_level', pwr_sg_level: 'pwr_heatup' }[id] && p.next_fresh === true && !p.next_alt; }); }) &&
+   !CYCLE.some(function (p) { return STANDALONE[p.next] || STANDALONE[p.next_alt]; }), Object.keys(STANDALONE).join(', '));
 var INCIDENT = POOL.filter(function (p) { return p.category === 'incident'; });
 ck('the pwr2 pool exists and its operating cycle chains end to end (#526)',
    CYCLE.length >= 5 && CYCLE.every(function (p, i) {

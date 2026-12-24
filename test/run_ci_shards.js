@@ -482,7 +482,7 @@ if (N >= 2) {
 // `--shard=1/e` in the workflow would then read as a slow-but-green CI running everything
 // three times, and nothing would ever say so.
 [['--shard=4/3', 'i > N'], ['--shard=0/3', 'i = 0'], ['--shard=abc', 'not i/N'],
- ['--shard=1/17', 'N > 16']].forEach(function (p) {
+ ['--shard=1/21', 'N > 20']].forEach(function (p) {
   var r = runAll([p[0], '--list']);
   check('SHARDS', p[0], 'malformed (' + p[1] + ') exits ' + r.code,
     r.code === 2 ? 'exit 2 is "you called me wrong", distinct from exit 1, "the gate drifted"' : null);
