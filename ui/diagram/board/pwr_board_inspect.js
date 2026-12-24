@@ -1272,7 +1272,6 @@
     bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
     bdWaterTempLbl: 'ims3v42jghn',     // "WATER TEMP" caption over the condenser water temperature box
     bdLoadRateLbl: 'bdLoadRate',        // "RATE" caption of the turbine card's RATE box (#959)
-    imsgt7mfbq1: 'ims2jf7fv7m',         // the PORV panel surround
     ims3wu2kxnl: 'imrr1gwi93j'          // "SG PRESS" caption over the SG pressure reading
   };
 
