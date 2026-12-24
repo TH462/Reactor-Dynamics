@@ -98,7 +98,7 @@ var PASS_S = 10;
  * A new policy needs its entry here and a fixture in run_ckl_short.js. */
 var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /FEED|AFW/, hold: /ΔREF|(?:tap|hold) (?:INSERT|WITHDRAW)|[Ll]eave/,
   hold_count: /Press (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW until (?:SOURCE RANGE|CONTROL ROD POSITION) reads/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
-  to_band: /tap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
+  to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
 /* every sentence a policy or a watcher reads out of a row */
 var READS = [/\bPress (SLOW|MED|FAST)\b/, /until CONTROL ROD POSITION reads (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
   /At CONTROL ROD POSITION (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/, /withdraw at MED in (\d+)-step pulls/, /(?:up to \d+ in one go|at most \d+)/, /(?:boron target|BORON box|BORON number) by (\d+) ppm/,
@@ -1494,7 +1494,7 @@ var MUTATIONS = [
   /* #931: raise power 8 as the 1.9.3 card had it -- no 95 MWe stop, the pulls made at full load */
   { id: 'raise_pull_at_100', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
     why: 'raise-power 9 pulling at 100 MWe (the 1.9.3 card): the 103 % rod stop cuts the pulls',
-    mutate: function (P) { var st = P.steps[8], tr = st.accs.filter(function (e) { return e.p === 'tavg_tref_dev_c'; })[0]; delete tr.overtaken; tr.v = 0; reword(st, /\+7\.0/, '+0.0');   /* develop-l: the warm point on the ΔREF card */
+    mutate: function (P) { var st = P.steps[8], tr = st.accs.filter(function (e) { return e.p === 'tavg_tref_dev_c'; })[0]; delete tr.overtaken; tr.v = 0; reword(st, /\+7\.0/, '+0.0', 3);   /* develop-l: the warm point on the ΔREF card */
       reword(st, /^Type 95 in LOAD/, null); reword(st, /^Wait for BORON CHEM/, null);
       st.accs = [st.accs[4], st.accs[5], tr, st.accs[6]]; st.do.forEach(function (d) { d.rows = d.rows.map(function (r) { return { 2: 2, 4: 0, 5: 1, 6: 3 }[r]; }).filter(function (r) { return r != null; }); }); } },
   { id: 'raise_no_warm_9', leg: 'pwr_raise_power', route: 'reader_slow', expect: 'end_band',   /* must_complete -> end_band 2026-12-23-develop-t: with step 4 split the un-warmed slow reader reaches 100 MW and finishes cold: MEASURED -4.8 to -7.7 degF off program on 8 seeds (42 at -7.0) against 5.04, red on 7 of 8 */   /* typical -> reader_slow 2026-12-23: 6a no longer waits, so the instant player reaches step 8 warm enough to finish; the slow reader strands at 9 on seeds 42, 7 and 1 */   /* #873: was end_band. With the governor valves limited (#873) the un-warmed plant no longer lands off-band at 100 MW; it cannot make 100 MW and strands, so the mutant reddens `complete` instead (MEASURED 2026-12-13: strand) */
@@ -1528,8 +1528,8 @@ var MUTATIONS = [
   { id: 'raise_pace_old', leg: 'pwr_raise_power', route: 'literal_pace', expect: 'must_complete', seed: 7,
     why: 'raise power 4-9 with the pre-#963 set rule, "a plant-minute apart" and no "in one go": one tap a plant-minute never catches up, and the ride strands at step 10',
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.do || []).forEach(function (d) { var o = d.t;
-      d.t = o.replace(/^Tap once per degree from 0, at most \d+\. Then wait a plant-minute\.|(Tap WITHDRAW) once per degree (ΔREF is below \+7\.0), at most \d+\. Then wait a plant-minute\./, function (m, w, q) { return (w ? w + ' while ' + q + ', ' : '') + 'one tap per degree off, a plant-minute apart.'; }); if (d.t !== o) n += d.rows.filter(function (r) { return st.accs[r].p === 'tavg_tref_dev_c' || st.accs[r].p === 'mwe_output'; }).length; }); });
-      if (n < 12) throw new Error('raise_pace_old: the set rule moved (' + n + ' rows)'); } },
+      d.t = o.replace(/, at most \d+\. (?:Then w|W)ait a plant-minute\./, ', a plant-minute apart.'); if (d.t !== o) n += d.rows.filter(function (r) { return st.accs[r].p === 'tavg_tref_dev_c' || st.accs[r].p === 'mwe_output'; }).length; }); });
+      if (n < 11) throw new Error('raise_pace_old: the set rule moved (' + n + ' rows)'); } },
   /* The cap's work, re-aimed 2026-12-23-develop-r. On cold_late_6 it no longer decides anything (6 paired runs: same end with and without). On the reading
    * player after the startup it does: MEASURED seed 42, step 4 takes 154 s capped at 8 and 214 s uncapped, with the pressurizer heaters shed. */
   /* seed 42 -> 14, 2026-12-23-develop-s: on the pressurizer that loses heat the uncapped set runs step 4 past 180 s on 4 of 18 seeds (99, 11, 13, 14: 211 to 219 s; the
