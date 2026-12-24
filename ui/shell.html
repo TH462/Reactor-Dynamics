@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="warp_frame.css">
   <link rel="stylesheet" href="lesson_view.css">
   <link rel="stylesheet" href="diagram/board/pwr_board.css">
+  <link rel="stylesheet" href="phone_view.css">
   <link rel="stylesheet" href="diagram/board/pwr_simple_board.css">
   <!-- No analytics tag here, deliberately. The Vercel beacons were removed when the site
        moved to Cloudflare (#413): Cloudflare Web Analytics collects at the edge on a
@@ -650,11 +651,12 @@
             </div>
             <div class="help-sec">
               <h4>Where to start</h4>
-              <p><b>Play</b> starts the clock — the ▶ button flashes whenever the plant is stopped. <b>F11</b> goes fullscreen, which suits the board.<br>
+              <p><b>Play</b> starts the clock — the ▶ button flashes whenever the plant is stopped. <span class="pv-not"><b>F11</b> goes fullscreen, which suits the board.</span><br>
+              <span class="pv-only"><b>Tap a machine</b> or a card on the diagram to open its controls and readings.<br></span>
               <b>Instructor</b> (right column) — free-play coaching and, later, guided voices.<br>
               <b>Manual</b> — full operator reference and written procedures.<br>
               <b>Main Menu</b> (in the tools row, beside Settings) — starting condition, Walkthroughs (interactive procedures that check themselves off the instruments) and reset.<br>
-              <b>System Scanner</b> (the line under the board) — hover anything for what it is and how to use it.</p>
+              <span class="pv-not"><b>System Scanner</b> (the line under the board) — hover anything for what it is and how to use it.</span></p>
             </div>
             <div class="help-sec">
               <h4>Colors on this Physics Diagram</h4>
@@ -951,6 +953,7 @@
   <script src="diagram/board/pwr_board_inspect.js"></script>
   <script src="diagram/board/pwr_board_wiring.js"></script>
   <script src="diagram/board/pwr_board.js"></script>
+  <script src="phone_view.js"></script>   <!-- RD.PhoneView: the board on a phone held upright -->
   <script src="diagram/board/pwr_simple_board_data.js"></script>
   <script src="diagram/board/pwr_simple_board.js"></script>
   <script src="diag_recorder.js"></script>  <!-- session recorder behind the bug report; app.js constructs one at load -->
