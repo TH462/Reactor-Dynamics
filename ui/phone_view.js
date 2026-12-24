@@ -33,7 +33,7 @@
       r('Relief valve (PORV)', ['ims2jf7fv7m'], 1), r('', ['bdVlvPorv'], 1), r('Block valve', ['bdVlvBlock'], 1), r('Safety valves', ['bdSafetyStatus'], 1),
       r('Pipe after the valves', ['imrsgch20pv'], 1), r('Relief tank', ['bdPrtPress'], 1)] },
     pumps: { title: 'Coolant pumps', rows: [
-      r('Flow', ['imsgteavgid'], 1), r('', ['imrsjy1m9g', 'imrsjy59pnu']), r('Seal injection', ['bdSealInjection'], 1)] },
+      r('Flow', ['imsgteavgid'], 1), r('', ['imrsjy1m9g', 'imrsjy59pnu']), r('Seal injection', ['bdSealInjection'], 1), r('Hot leg', ['imrr4fnxhlc'], 1), r('Cold leg', ['imrr4g29a7c'], 1)] },
     charging: { title: 'Charging and letdown', rows: [
       r('Charging', ['imsgti1p0rm'], 1), r('', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b']), r('Charging flow', ['imrpq48hn3t']),
       r('Letdown', ['imsgti0gnpf', 'bdLetdownStatus']), r('', ['imrmtimyxef', 'imrmtin8wm3'])] },
@@ -44,7 +44,7 @@
       r('', ['ims3wg27iif', 'ims3xfeye1q']), r('Share through the cooler', ['ims3xu86zm5']), r('', ['bdRhrCooldownRate'], 1)] },
     containment: { title: 'Containment', rows: [r('Pressure', ['bdCtmtPress'], 1)] },
     sg: { title: 'Steam generator', rows: [
-      r('Steam pressure', ['imrr1gwi93j'], 1), r('Steam flow', ['ims3wm0d0bu'], 1), r('Feed flow', ['imrsgkz4lq0'], 1), r('Feed', ['ims89lnqmip'], 1),
+      r('Steam pressure', ['imrr1gwi93j'], 1), r('Steam temperature', ['imsgt98wjjc'], 1), r('Steam flow', ['ims3wm0d0bu'], 1), r('Feed flow', ['imrsgkz4lq0'], 1), r('Feed', ['ims89lnqmip'], 1),
       r('', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0']), r('Feed rate', ['imro8xhy2me', 'bdMfwRestore']), r('Condensate polisher', ['imrqrouhrdr'], 1)] },
     aux: { title: 'Auxiliary feed', rows: [
       r('Flow', ['imrmstovyli'], 1), r('Pump pressure', ['imrmsu1bl4r'], 1), r('Pumps', ['ims3xw3vue6'], 1), r('', ['imrmssr9ihq', 'imrmssoa137']), r('Auxiliary feed valve', ['bdVlvAfw'], 1)] },
@@ -72,7 +72,7 @@
   /* Readings on the diagram: value id, name, board x, y, how it hangs there ('s' = name over value, 'c' = centred). The steam
    * pressure stands with the steam line's flow: inside the vessel, four digits ran over the level scale and the walls. */
   var READS = [
-    ['imrpk4pjcpd', 'Rods', 500, 379], ['bdTrefDev', 'ΔREF', 690, 379, 's'], ['imrr4fnxhlc', 'Hot', 706, 449, 's'], ['imrr4g29a7c', 'Cold', 732, 602], ['imsgteavgid', 'Pump', 958, 611],
+    ['imrpk4pjcpd', 'Rods', 500, 379], ['bdTrefDev', 'ΔREF', 690, 379, 's', 'whole'], ['imrr4fnxhlc', 'Hot', 706, 449, 's'], ['imrr4g29a7c', 'Cold', 732, 602], ['imsgteavgid', 'Pump', 958, 611],
     ['imsgt98wjjc', '', 1043, 284, 'c'],
     ['imrsgch20pv', 'Tailpipe', 888, 299, 's'], ['imsgt6qmdgx', 'Spray', 888, 358, 's'], ['ims5gprvl7n', 'Heaters', 888, 417, 's'],
     ['imrppeh5hkb', 'Output', 973, -138], ['bdTurbRpm', '', 973, -108], ['imrppej8ulo', 'Governor', 973, -78],
@@ -251,6 +251,8 @@
     });
     wrap.appendChild(el.over);
     buildSheets(); a.appendChild(el.sheet);
+    READS.forEach(function (q) { q.src = el.sheet.querySelector('[data-item="' + q[0] + '"]'); });
+    CARDS.forEach(function (c) { c.src = el.sheet.querySelector('[data-item="' + (c[2] === surWord ? 'imro6qsncb9' : c[2] === injWord ? 'ims3w1cb6jc' : c[2] === rhrWord ? '' : c[2]) + '"]'); });
     el.panelHead = mk('div', 'pv-phead'); el.ptitle = mk('b'); el.panelHead.appendChild(el.ptitle); el.panelHead.appendChild(btn('pv-key', 'Close', function () { setPanel(null); }));
     a.appendChild(el.panelHead);
     obs = new MutationObserver(playState); obs.observe($('playBtn'), { attributes: true, attributeFilter: ['class'] });
@@ -359,15 +361,19 @@
   }
 
   /* ------------------------------------------------------------------ every snapshot: text and colour, only when they change */
-  function reading(id, s, number) {
+  function reading(id, s, how) {
     var d = drv();
-    if (number) { var n = d.numberFor({ id: id }, s); return n == null ? null : { text: String(Math.round(n)), unit: d.numberUnit({ id: id, unit: '°F' }) || '°F' }; }
+    if (how === 'number') { var n = d.numberFor({ id: id }, s); return n == null ? null : { text: String(Math.round(n)), unit: d.numberUnit({ id: id, unit: '°F' }) || '°F' }; }
     var it = by[id] || { id: id }, o = d.valueFor(it, s);
+    if (how === 'whole' && o && Math.abs(parseFloat(o.text)) >= 9.95) o = { text: (parseFloat(o.text) > 0 ? '+' : '') + Math.round(parseFloat(o.text)), color: o.color, unit: o.unit };   // no room for a decimal there
     return o && o.unit == null ? { text: o.text, color: o.color, unit: it.unit } : o;   // the authored unit where the formatter names none
   }
   function word(o) { return o == null ? '—' : String(o.text).trim() + (o.unit && !/^[%°\/]/.test(o.unit) ? ' ' : '') + (o.unit || ''); }
+  /* A reading past its alarm is amber or red on the board (a class the board puts on the tile); the figure on the diagram follows its tile. */
+  var CUE = { caution: '#ffd166', alarm: '#ff6a4d' };
   function show(node, rec, o) {
-    put(node.firstChild, word(o)); var c = (o && o.color) || '';
+    var cue = rec.src && /ro-alarm-(caution|alarm)/.exec(rec.src.className);
+    put(node.firstChild, word(o)); var c = cue ? CUE[cue[1]] : (o && o.color) || '';
     if (rec.c !== c) { node.style.color = c; rec.c = c; }
   }
   function surWord(s) { var o = reading('imro6qsncb9', s); return o && { text: o.text, color: o.color }; }   // decades a minute; the sheet has the unit
@@ -379,14 +385,19 @@
   }
   function tick(s) {
     if (!hook || !s) return;
-    if (prepared && wanted() !== on) { hook.rebuild(); return; }
+    if (prepared && wanted() !== on) {
+      var was = on; hook.rebuild();
+      if (was && !on && hook.guided()) hook.showGuide();   // the player just started it: the older layout opens at its text
+      return;
+    }
     if (!on || !el.over) return;
     READS.forEach(function (q) { show(q.v, q, reading(q[0], s, q[5])); });
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
     LINES.forEach(function (l) { var o = reading(l[0], s), run = !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
     GAUGES.forEach(function (g) {
       put(g.v.firstChild, g.src.textContent); put(g.u.firstChild, g.unit ? g.unit.textContent : '');
-      var c = g.src.style.color; if (g.c !== c) { g.v.style.color = c; g.c = c; }
+      var c = g.src.style.color + g.src.className;   // the board reddens a reading past its alarm by a class
+      if (g.c !== c) { g.v.style.color = getComputedStyle(g.src).color; g.c = c; }
     });
     TAGS.forEach(function (t) {
       var run = t[3](s); if (t.on !== run) { t.el.classList.toggle('on', run); t.on = run; }
