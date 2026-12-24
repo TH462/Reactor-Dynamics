@@ -41,6 +41,8 @@ html.pv-on, html.pv-on body { height: 100%; overflow: hidden; overscroll-behavio
 .pv-zone:active { background: rgba(120, 200, 255, .10); }
 .pv-card { height: 44px; background: #0f1820; border: 1px solid #2b3946; border-radius: 8px; text-align: left; padding: 0 0 0 4px; white-space: nowrap; overflow: hidden; }
 .pv-card i { display: block; font-weight: 600; color: #dbe6ee; letter-spacing: -.045em; } .pv-card b { display: block; font: 600 14px/16px var(--pv-font); letter-spacing: -.02em; color: #6fd59a; font-variant-numeric: tabular-nums; }
+.pv-leads { width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.pv-leads polyline { fill: none; stroke: #b9c8d4; stroke-width: 1; } .pv-leads circle { fill: #e4edf4; stroke: #05090d; stroke-width: 1; }
 .pv-line { transform: translateX(-50%); box-sizing: border-box; border: 1px solid #56687a; border-top: 0; background: linear-gradient(90deg, #202c36, #33424e 45%, #1c2730); }
 .pv-line.on { background: linear-gradient(90deg, #1c4f9c, #4a94f0 45%, #1a478c); }
 .pv-line::before { content: ''; position: absolute; left: -3px; right: -3px; top: 0; height: 3px; border-radius: 1px; background: #8fa0ad; }   /* the flange where it joins */
