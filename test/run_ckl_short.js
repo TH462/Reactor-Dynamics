@@ -5,7 +5,8 @@
  * stop, turn, reduce, hold, faster than, more than, under, above, below ...) with a number or a name in capitals is reported, whatever the face says. The ones the
  * player does not need are listed whole in `known`, by step, in test/ckl_short/<procedure id>.js, each with the reason and the words the face must hold for the reason to be true.
  *   5 every reading a step names is one the layer can read (a live plant);  6 an action that covers a kept limit names its control, and the one line says the limit;
- *   7 the taps on the face are the taps the walkthrough route was measured with;  8 no field the form does not draw;  9 the alarm line's two forms.   Each check is run again on a broken copy and must red. */
+ *   7 the taps on the face are the taps the walkthrough route was measured with;  8 no field the form does not draw;  9 the alarm line's two forms;
+ *   10 every action fits the closed line of a phone.   Each check is run again on a broken copy and must red. */
 var path = require('path'), ROOT = path.join(__dirname, '..');
 require('../engines/load_mode.js'); require('./load_pwr2.js');
 ['layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
@@ -35,14 +36,14 @@ function numbers(L) { var b = []; L.forEach(function (x) {
     if (e.op === '~' && e.p === 'mwe_output') { if (!new RegExp('OUTPUT (still )?near ' + e.v + ' MW').test(e.tick)) b.push(x.k + ' row ' + k + ' grades ' + e.v + ': ' + e.tick); has('Type ' + e.v + ' in LOAD', 'row ' + k); }
     if (e.op === '~' && e.p === 'tavg_c') { var lo = String(F(e.v - e.tol)); if (e.tick.indexOf(lo) < 0 || (/tap WITHDRAW/.test(f) ? f.indexOf('below ' + lo) < 0 : f.indexOf(lo + ' to ' + F(e.v + e.tol)) < 0)) b.push(x.k + ' row ' + k + ' floor ' + lo); }
     if (e.p === 'tavg_rate_ind_c_per_hr') { var w = String(Math.round(e.tol * 9 / 5)); if (e.tick.indexOf('−' + w + ' and +' + w) < 0 || f.indexOf('below −' + w) < 0) b.push(x.k + ' row ' + k + ' band ' + w); } });
-  if (x.s.cmd && x.s.cmd.value) has('type ' + x.s.cmd.value + ' ', 'the replay\'s own press');
+  if (x.s.cmd && x.s.cmd.value) !new RegExp('type ' + x.s.cmd.value + ' ', 'i').test(all) && b.push(x.k + ' does not say "type ' + x.s.cmd.value + '" (the replay\'s own press)');
   if (x.s.cmd && x.s.cmd.mwe_per_min) has('RATE ', 'rate'), /RATE and|in RATE|RATE at/.test(f) && f.indexOf(x.s.cmd.mwe_per_min + ' in RATE') < 0 && f.indexOf('RATE at ' + x.s.cmd.mwe_per_min) < 0 && b.push(x.k + ' RATE');
   /* INSERT starts no higher than one degree-band under the row's own limit: a player who follows the action reaches the row */
   var ins = /reads (\d+) °F or more, tap INSERT/.exec(f), lim = x.s.accs.filter(function (e) { return e.p === 'tavg_c' && e.op === '<'; })[0];
   if (lim && ex(x.p.id).no_rods.indexOf(x.i + 1) < 0 && (!ins || +ins[1] > under(lim.v) || under(lim.v) - ins[1] > 2)) b.push(x.k + ' inserts at ' + (ins && ins[1]) + ', the row needs below ' + under(lim.v));
   x.s.do.forEach(function (d) { var m = /Type (\d+) in/.exec(d.t); /* `name` in the walkthrough's file gives the board's number for a reading kept in other units (psi, gpm); such a row at its own target ("~") serves as well as an `until` */
     var own = ex(x.p.id).name, says = function (q) { return !!q && (Math.floor(q.v) === +m[1] || !!(own[q.p] && own[q.p][1](q.v) === +m[1])); };
-    if (m && !says(d.until) && !d.rows.some(function (r) { var e = x.s.accs[r]; return e && e.op === '~' && own[e.p] && says(e); })) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
+    if (m && !(x.s.cmd && x.s.cmd.value === +m[1]) && !says(d.until) && !d.rows.some(function (r) { var e = x.s.accs[r]; return e && e.op === '~' && own[e.p] && says(e); })) b.push(x.k + ' "Type ' + m[1] + '" needs an `until` at ' + m[1] + ': ' + d.t); }); }); return b; }
 var ORDER = /(^|[,:] )(then )?(type|tap|press|set|leave|open|close|insert|withdraw|check|wait|keep|raise|lower|do not)\b/i, WHAT = /\d|\b[A-Z]{2,}\b/,
   BOUND = /\b(trips?|never|avoid|must|stop|turn|reduce|hold|do not|faster than|more than|less than|no more|at most|at least|under|above|below|over|exceed|limit)\b/i;
 function hidden(L) { var b = []; L.forEach(function (x) { var f = S.face(x.s, true), known = ex(x.p.id).known[x.i + 1] || [], used = {};
@@ -88,6 +89,11 @@ function lost(L) { var b = []; L.forEach(function (x) {
 function alarmLine(L) { var b = [], A = RD.PWR_PROTECTION.alarms; L.forEach(function (x) { var t = x.s.alarm; if (!t) return;
   if (!/^(Expect an alarm for .+\.|Expect alarms for .+\.|(An alarm|Alarms) for .+ (is|are) normal here\.)$/.test(t)) b.push(x.k + ' the alarm line is neither "Expect an alarm for ..." nor "... normal here.": ' + t);
   if (!faceSpec.kinds(t, A).length) b.push(x.k + ' the alarm line names no alarm of the board: ' + t); }); return b; }
+/* 10: on a phone the closed line shows the action to do now, and nothing cut off: at most two lines at 360 px, and the key that enters a number is in the action that types it */
+function twoLines(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) {
+  [d.t].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 2) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
+  if (/^(Then )?press Enter\.?$/i.test(d.t)) b.push(x.k + ' "Press Enter." is an action of its own: put it in the one that types'); });
+  x.s.accs.forEach(function (e) { if (e.keep && V.phoneLines('Still needed: ' + e.tick + '.') > 2) b.push(x.k + ' "Still needed: ' + e.tick + '." takes more than two lines'); }); }); return b; }
 var L = pool();
 function at(l, id, n) { var x = l.filter(function (q) { return q.p.id === id && q.i === n - 1; })[0]; if (!x) throw new Error('no short step ' + id + ' ' + n); return x; }
 function LP(l, n) { return at(l, 'pwr_lower_power', n); }
@@ -105,7 +111,7 @@ var SEEN = [];
  ['no order and no limit is only behind More', hidden, function (x) { LP(x, 2).s.accs[0].note += ' Tap INSERT 9 times if CONTROL ROD POSITION reads above 600.'; }],
  ['...an action moved off the face is noticed', hidden, function (x) { LP(x, 5).s.why += ' If the card reads ARMED, press AUTO.'; LP(x, 5).s.do.pop(); }],
  ['...a listed sentence whose number changed is noticed', hidden, function (x) { LP(x, 2).s.accs[3].note = LP(x, 2).s.accs[3].note.replace('1775', '1875'); }],
- ['...a pace taken off the face is noticed', hidden, function (x) { LP(x, 2).s.do[2].t = LP(x, 2).s.do[2].t.replace('Once a plant-minute, if', 'If'); }],
+ ['...a pace taken off the face is noticed', hidden, function (x) { LP(x, 2).s.do[2].t = LP(x, 2).s.do[2].t.replace(' a plant-minute', ''); }],
  ['every reading an action or a More line watches is one the layer can read', readable, function (x) { LP(x, 4).s.more_if[1].p = 'sg_pressure_mpa'; }],
  ['...and an unreadable `until` is noticed', readable, function (x) { LP(x, 4).s.do[1].until.p = 'load_typed_mwe'; }],
  ['a kept limit that holds Continue is named by the marked action and by the one line', kept, function (x) { LP(x, 2).s.do.shift(); LP(x, 2).s.do[2].rows.push(6); }],
@@ -115,6 +121,8 @@ var SEEN = [];
  ['...a speed change while the rods move with no line saying so', lost, function (x) { LP(x, 3).s.moving_speed = 5; }],
  ['the alarm line promises or allows, and names an alarm of the board', alarmLine, function (x) { LP(x, 2).s.alarm = 'Expect an alarm for high tea.'; }],
  ['...the kind behind More loses its reason when the face drops it', hidden, function (x) { LP(x, 2).s.alarm = LP(x, 2).s.alarm.replace(' or high coolant temperature', ''); }],
+ ['every action fits the two lines of a phone 360 px wide, and no action is only "Press Enter."', twoLines, function (x) { LP(x, 2).s.do[2].t = 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.'; }],
+ ['..."Press Enter." on its own is noticed', twoLines, function (x) { LP(x, 1).s.do.push({ t: 'Press Enter.', rows: [0] }); }],
  ['...the WITHDRAW taps too', taps, function (x) { LP(x, 5).s.do[3].t = LP(x, 5).s.do[3].t.replace('5 times', '15 times'); }]].forEach(function (c) {
   var bad = c[1](L), first = SEEN.indexOf(c[1]) < 0; SEEN.push(c[1]); if (first) ck(c[0], !bad.length, bad.join('\n        '));
   /* red means a complaint the clean pool does not have: a step still being written must not make every injection look noticed */
@@ -146,12 +154,13 @@ ck('the one line says whether it is open', /aria-expanded="false"/.test(S.line(l
 (function () {
   var st = { text: 'Raise the load.', do: [{ t: 'Type 15 in LOAD.', rows: [0] }, { t: 'Wait.', rows: [1, 2, 3] }], wait_speed: 5, accs: [{ wait_speed: 1, tick: 'a' }, { wait_speed: 10, tick: 'b' }, { cont: true, tick: 'c' }, { tick: 'd', speed_text: '60×. 10 plant-minutes take 10 seconds.' }, { tick: 'e' }] };
   var w = [0, 1, 2, 3, 4, -1].map(function (k) { return S.warp(st, k); });
-  ck('the time warp line follows the row: its own, its first row\'s, its written line, the step\'s', w.join('|') === 'Time warp: 1×.|Time warp: 10×.|Time warp: 10×.|Time warp: 60×. 10 plant-minutes take 10 seconds.|Time warp: 5×.|Time warp: 1×.', w.join(' | '));
-  ck('...a step at 1× throughout has none, a written step line stands on every row', S.warp({ wait_speed: 1, speed_text: true, accs: [{}] }, 0) === '' && S.warp({ wait_speed: 10, speed_text: '5× while the rods move, then 10×.', accs: [{}, {}] }, 1) === 'Time warp: 5× while the rods move, then 10×.');
+  ck('the suggested time warp follows the row: its own, its first row\'s, its written line, the step\'s, and none at 1×', w.join('|') === '|Suggested time warp: 10×.|Suggested time warp: 10×.|Suggested time warp: 60×. 10 plant-minutes take 10 seconds.|Suggested time warp: 5×.|', w.join(' | '));
+  ck('...a step at 1× throughout has none, a written step line stands on every row', S.warp({ wait_speed: 1, speed_text: true, accs: [{}] }, 0) === '' && S.warp({ wait_speed: 10, speed_text: '5× while the rods move, then 10×.', accs: [{}, {}] }, 1) === 'Suggested time warp: 5× while the rods move, then 10×.');
   ck('...and the longest of them is in the word count', /10 plant-minutes take 10 seconds/.test(S.face(st)));
   var m = { text: 'Go critical.', do: [{ t: 'Press SLOW, then hold WITHDRAW to 3 steps short of the predicted position.', t_1m: 'Press SLOW, then hold WITHDRAW until CONTROL ROD POSITION reads {stop}. The 1/M plot predicts {pred}.', rows: [0] }], accs: [{ reach_1m: 3.9, tick: 'a' }] };
   ck('the predicted rod stop is in the action when the plot has one, on the card and the one line, and the plain words when not',
     S.say(m, 0, [{ pred_1m: 211 }]) === 'Press SLOW, then hold WITHDRAW until CONTROL ROD POSITION reads 208. The 1/M plot predicts 211.' && S.lineAct(m, 0, { accs: [{ pred_1m: 211 }] }).indexOf('reads 208') > 0 && S.say(m, 0, [{ pred_1m: null }]) === m.do[0].t && S.say(m, 0, null) === m.do[0].t);
+  ck('a number keeps to the line of its unit when it is drawn, and other words may part', S.nb('SPRAY at 60 % for 2 plant-minutes, 577 °F, tap 3 times, step 2 of 5, 75 MW and 5 MW/min') === 'SPRAY at 60\u00a0% for 2\u00a0plant-minutes, 577\u00a0°F, tap 3\u00a0times, step 2 of 5, 75\u00a0MW and 5\u00a0MW/min' && L.every(function (x) { return !/\u00a0/.test(S.face(x.s, true)); }));
   var A = RD.PWR_PROTECTION.alarms, kn = faceSpec.kinds('Expect an alarm for low pressurizer pressure.', A);
   ck('"Expect an alarm for" promises, "normal here" and "may" do not, and a kind finds its alarms', !faceSpec.hedged('Expect an alarm for low pressurizer pressure.') && faceSpec.hedged('An alarm for low pressurizer pressure is normal here.') && faceSpec.hedged('You may see an alarm.') && kn.length === 1 && kn[0].ids.indexOf('pzr_pressure_low') >= 0, JSON.stringify(kn));
   var NA = new Function('CAUT_LEGS', SRC.slice(SRC.indexOf('function namedAlarms('), SRC.indexOf('\n}', SRC.indexOf('function namedAlarms(')) + 2) + ' return namedAlarms;')({}), run = function (raised) { return NA({ leg: 'x', steps: [{ n: 8, named: kn[0].ids, named_req: [], named_hedged: false, named_kinds: kn, raised: raised }] }).ok; };
@@ -168,7 +177,7 @@ ck('the one line says whether it is open', /aria-expanded="false"/.test(S.line(l
   ck('...an unknown policy, a number only behind More and a missing `from_text` too', /"glide" has no branch/.test(f1('Wait.', { policy: 'glide' })) && /only the text behind More/.test(f1('If ΔREF is above +5.0 °F, tap INSERT.', { policy: 'to_band' }, 'One go: up to 8 in one go.')) && /where the route takes its number/.test(f1('Wait.', { policy: 'when', when: [{ from_text: /below (\d+) °F/ }] })));
 })();
 /* each walkthrough's own injections: { name, check, step, run(step) } in its file; one line here, so the count does not move */
-(function () { var C = { words: words, rows: rows, numbers: numbers, hidden: hidden, readable: readable, kept: kept, taps: taps, lost: lost, alarmLine: alarmLine }, bad = [], n = 0;
+(function () { var C = { words: words, rows: rows, numbers: numbers, hidden: hidden, readable: readable, kept: kept, taps: taps, lost: lost, alarmLine: alarmLine, twoLines: twoLines }, bad = [], n = 0;
   V.files().forEach(function (id) { if (!RD.MANUAL_PROCEDURES.pwr2.some(function (p) { return p.id === id; })) bad.push('test/ckl_short/' + id + '.js names no walkthrough'); ex(id).breaks.forEach(function (q) { n++; var m = pool(), was = C[q.check](L); try { q.run(at(m, id, q.step)); if (!C[q.check](m).some(function (y) { return was.indexOf(y) < 0; })) bad.push(id + ' ' + q.name + ' is not noticed'); } catch (e) { bad.push(id + ' ' + q.name + ': ' + e.message); } }); });
   ck('each walkthrough\'s own injections go red', !bad.length, bad.join(' | ') || n + ' of them'); })();
 console.log('\n  run_ckl_short: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

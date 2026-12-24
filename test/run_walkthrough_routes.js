@@ -3517,7 +3517,7 @@ function faceSpec(st, spec) {
   }
   var f = S.face(st), need = function (re) { var m = re.exec(f); if (!m) throw new Error('the face of "' + st.text + '" does not say ' + re); return m; };
   var ld = +need(/Type (\d+) in LOAD/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:Type (\d+) in RATE|Leave RATE at (\d+))/.exec(f);
-  need(/Once a plant-minute, if AVG COOLANT TEMPERATURE/);
+  need(/If AVG COOLANT TEMPERATURE reads \d{3} °F or more, tap INSERT \d+ times a plant-minute/);
   var o = Object.assign({}, spec, { to: ld, step: spec.from - ld, ins_above: +ins[1], pull: +ins[2], dwell: 60 });
   if (rt) o.rate = +(rt[1] || rt[2]); else delete o.rate;
   /* the face and the measured route must agree: a tap count typed wrong on the card would otherwise only be played, and can pass */
