@@ -686,14 +686,14 @@ var ROUTES = {
       /* the row's own "Type 450 again" / "Type 550 again" / "Press AUTO again" line is the way back */
       { id: 'auto_early_2', kind: 'wrong key', at: '#2', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 40, cmd: { action: 'set_feed_coupled', active: true } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /If the level is not falling, type 450 again/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /Type 450 in the SG FEED box/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
       { id: 'feed_500_early_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 62, cmd: { action: 'set_feed_pump_speed', pct: 50 } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /If the level is not rising, type 550 again/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /Type 550 in the SG FEED box/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
         { p: 'sg_level_pct', op: '>', v: 0, after_row: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
       { id: 'man_again_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 20, cmd: { action: 'set_feed_pump_speed', pct: 60 } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /If the level is not rising, press AUTO again/, cmd: { action: 'set_feed_coupled', active: true } }] } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /AUTO is not lit on the SG FEED card\. Press AUTO/, cmd: { action: 'set_feed_coupled', active: true } }] } },
       /* cuts feed on the swell, the mistake step 4's background names, then AUTO */
       { id: 'cut_on_swell', kind: 'wrong response', at: '#4', must_complete: true, set: { policy: 'when', on: [
         { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 60 } },
@@ -1152,14 +1152,14 @@ var MUTATIONS = [
     why: "step 6a as any load under 51.5 MW: 45 ticks it, and the 500 gpm row never ticks",
     mutate: function (P) { var e = P.steps[5].accs[0]; e.op = '<'; e.v = 51.5; delete e.tol; } },
   { id: 'level_no_note_2', leg: 'pwr_sg_level', route: 'auto_early_2', expect: 'must_complete',
-    why: "step 2b without 'Level not falling? Type 450 again'",
-    mutate: function (P) { CUT_DO(P.steps[1], 'If the level is not falling, type 450 again.'); P.steps.length = 2; } },
+    why: "step 2: 'Type 450' is not asked for again while the level row is open",
+    mutate: function (P) { CUT_DO(P.steps[1], 'Type 450 in the SG FEED box and press Enter.'); P.steps.length = 2; } },
   { id: 'level_no_note_3', leg: 'pwr_sg_level', route: 'feed_500_early_3', expect: 'must_complete',
-    why: "step 3b without 'Level not climbing? Type 550 again'",
-    mutate: function (P) { CUT_DO(P.steps[2], 'If the level is not rising, type 550 again.'); P.steps.length = 3; } },
+    why: "step 3: 'Type 550' is not asked for again while the level row is open",
+    mutate: function (P) { CUT_DO(P.steps[2], 'Type 550 in the SG FEED box and press Enter.'); P.steps.length = 3; } },
   { id: 'level_no_note_5', leg: 'pwr_sg_level', route: 'man_again_5', expect: 'must_complete',
-    why: "step 5b without 'Level not climbing? Press AUTO again'",
-    mutate: function (P) { CUT_DO(P.steps[4], 'If the level is not rising, press AUTO again.'); P.steps.length = 5; } },
+    why: "step 5 without 'AUTO is not lit. Press AUTO.'",
+    mutate: function (P) { CUT_DO(P.steps[4], 'AUTO is not lit on the SG FEED card. Press AUTO.'); P.steps.length = 5; } },
   { id: 'press_no_note_3', leg: 'pwr_pressure_control', route: 'heaters_off_3', expect: 'must_complete',
     why: "step 3 without its way back to MANUAL",
     mutate: function (P) { CUT_DO(P.steps[2], 'If pressure is not rising, press MANUAL under HEATER again.'); P.steps.length = 3; } },
@@ -1501,7 +1501,7 @@ var MUTATIONS = [
   /* #931: raise power 8 as the 1.9.3 card had it -- no 95 MWe stop, the pulls made at full load */
   { id: 'raise_pull_at_100', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
     why: 'raise-power 9 pulling at 100 MWe (the 1.9.3 card): the 103 % rod stop cuts the pulls',
-    mutate: function (P) { var st = P.steps[8], tr = st.accs.filter(function (e) { return e.p === 'tavg_tref_dev_c'; })[0]; delete tr.overtaken; tr.v = 0; reword(st, /\+7\.0/, '+0.0', 3);   /* develop-l: the warm point on the ΔREF card */
+    mutate: function (P) { var st = P.steps[8], tr = st.accs.filter(function (e) { return e.p === 'tavg_tref_dev_c'; })[0]; delete tr.overtaken; tr.v = 0; reword(st, /\+7\.0/g, '+0.0', 2);   /* develop-l: the warm point on the ΔREF card */
       reword(st, /^Type 95 in LOAD/, null); reword(st, /^Wait for BORON CHEM/, null);
       st.accs = [st.accs[4], st.accs[5], tr, st.accs[6]]; st.do.forEach(function (d) { d.rows = d.rows.map(function (r) { return { 2: 2, 4: 0, 5: 1, 6: 3 }[r]; }).filter(function (r) { return r != null; }); }); } },
   { id: 'raise_no_warm_9', leg: 'pwr_raise_power', route: 'reader_slow', expect: 'end_band',   /* must_complete -> end_band 2026-12-23-develop-t: with step 4 split the un-warmed slow reader reaches 100 MW and finishes cold: MEASURED -4.8 to -7.7 degF off program on 8 seeds (42 at -7.0) against 5.04, red on 7 of 8 */   /* typical -> reader_slow 2026-12-23: 6a no longer waits, so the instant player reaches step 8 warm enough to finish; the slow reader strands at 9 on seeds 42, 7 and 1 */   /* #873: was end_band. With the governor valves limited (#873) the un-warmed plant no longer lands off-band at 100 MW; it cannot make 100 MW and strands, so the mutant reddens `complete` instead (MEASURED 2026-12-13: strand) */

@@ -154,7 +154,7 @@ if (process.argv.indexOf('--chain-only') < 0) {
   ck('the line changes at most 6 times in any plant-minute of one step', Math.max(a.worst, h.worst, b.worst, gl.worst) <= 6, [a.worst, h.worst, b.worst, gl.worst].join(', '));
   var keep = S.now; S.now = function (st, row, dm) { return keep(st, row, dm, null); };
   var x = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 60 }); S.now = keep; ck('   red when broken: the rules never reach the line', !good(x), say(x));
-  var k2 = S.lineAct; S.lineAct = function (st, row, c) { return k2(st, row, c).replace(/, at most 8\. (?:Then w|W)ait a plant-minute\./, '.'); };
+  var k2 = S.lineAct; S.lineAct = function (st, row, c) { return k2(st, row, c.do_tap ? Object.assign({}, c, { do_tap: null }) : c).replace(/, at most 8\. (?:Then w|W)ait a plant-minute\./, '.'); };
   x = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 60 }); S.lineAct = k2; ck('   red when broken: the line does not say how many or how long to wait', !good(x), say(x) + (x.unknown.length ? '; not understood: ' + x.unknown[0] : ''));
 }
 console.log('\n  run_ckl_phone_line: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
