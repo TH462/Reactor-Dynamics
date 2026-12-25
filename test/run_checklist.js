@@ -472,8 +472,9 @@ svc5.handleCommand({ action: 'stop_checklist' });
   var fns = PR.functions(), causes = fns.filter(function (f) { return f.kind === 'rps'; }).map(function (f) { return { last_trip_reason: f.id }; })
     .concat((protSrc.match(/trip_cause = '[a-z_0-9]+'/g) || []).map(function (x) { return { last_trip_reason: x.split("'")[1] }; }), [{ last_trip_reason: 'manual scram' }],
             fns.filter(function (f) { return f.kind === 'esfas'; }).map(function (f) { return { last_trip_reason: 'safety_injection', si_cause: f.id }; }));
+  var spRows = run(mkService(), 2).rps_state.trip_setpoints; causes.forEach(function (r) { r.trip_setpoints = spRows; });
   var generic = IL.tripWhy({ last_trip_reason: 'safety_injection' }).learning;
-  var bare = function (why) { return causes.filter(function (r) { var w = why(r); return !w || !w.learning || !w.industry || /[_\u2014\u2013]/.test(w.learning + w.industry) || (r.si_cause && w.learning === generic) || tripText('learning', 4, w).indexOf('The reactor tripped: ' + w.learning + '. ') !== 0; })
+  var bare = function (why) { return causes.filter(function (r) { var w = why(r); return !w || !w.learning || !w.industry || /[_{\u2014\u2013]|\. /.test(w.learning + w.industry) || (r.si_cause && w.learning === generic) || tripText('learning', 4, w).indexOf('The reactor tripped: ' + w.learning + '. ') !== 0; })
     .map(function (r) { return r.si_cause || r.last_trip_reason; }); };
   var none = bare(IL.tripWhy), red = bare(function (r) { return r.last_trip_reason === 'lo_flow' || r.si_cause === 'si_hi_ctmt_press' ? null : IL.tripWhy(r); });
   ck('9c.1 every cause the plant can trip on has words in both registers', causes.length >= 17 && none.length === 0, none.length ? 'NO WORDS: ' + none.join(', ') : causes.length + ' causes');
@@ -481,17 +482,34 @@ svc5.handleCommand({ action: 'stop_checklist' });
   ck('9c.3 a cause without words falls back to the text that names none',
      IL.tripWhy({ last_trip_reason: 'reactor trip' }) === null && IL.tripWhy({ last_trip_reason: null }) === null && IL.tripWhy({ last_trip_reason: 'constructor' }) === null &&
      tripText('learning', 4, null) === L && /^The reactor has tripped\. /.test(L), L.slice(0, 60));
+  /* the numbers in the words are the protection table's own `sp`, and follow it */
+  var inPct = function (sp) { return Math.round(sp * 100) + ' %'; }, inPsi = function (sp) { return Math.round(sp * 145.0377) + ' psi'; }, NUMBERED = { hi_pzr_press: inPsi, hi_flux_lo: inPct, hi_pzr_level: inPct, sg_lolo_level: inPct };
+  var numbers = function (rows) { return fns.filter(function (f) { return f.kind === 'rps'; }).filter(function (f) { var w = (IL.tripWhy({ last_trip_reason: f.id, trip_setpoints: rows }) || {}).learning || '', want = NUMBERED[f.id]; return want ? w.indexOf(' ' + want(f.sp)) < 0 : /[0-9]/.test(w); }).map(function (f) { return f.id; }); };
+  var moved = spRows.map(function (r) { return Object.assign({}, r, { setpoint: r.setpoint * 0.9 }); });
+  ck('9c.3b the numbers in the words are the protection table\'s setpoints; with the setpoints moved the words move, and without them no cause is named',
+     numbers(spRows).length === 0 && numbers(moved).join() === 'hi_pzr_press,hi_flux_lo,hi_pzr_level,sg_lolo_level' && IL.tripWhy({ last_trip_reason: 'hi_pzr_level' }) === null, numbers(spRows).join() + ' | ' + numbers(moved).join());
   function onStep2() { var v = mkService(); run(v, 3); v.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' }); v.handleCommand({ action: 'checklist_check', index: 0 }); run(v, 2); return v; }
   function whyAfter(v, cmds) { cmds.forEach(function (q) { v.handleCommand(q); }); var s = null, i; for (i = 0; i < 400; i++) { s = v.tick() || s; if (s && s.rps_state.scrammed) break; } s = run(v, 3); return { id: s.rps_state.last_trip_reason, why: (ckl(s).trip_why || {}).learning || null, notice: ckl(s).trip_notice }; }
   var fl = function (id) { return { action: 'inject_failure', failure_id: id, severity: 1 }; };
   var vT = onStep2(), before = ckl(run(vT, 1)).trip_why, w1 = whyAfter(vT, [fl('turbine_trip')]);
   ck('9c.4 the turbine trips at full power and the pressure trips the reactor: the notice says both', before === null && w1.id === 'hi_pzr_press' && w1.why === 'PRIMARY PRESSURE rose to 2350 psi after the turbine tripped', JSON.stringify(w1));
+  /* a save keeps the sentence; the same save without the field (an older one) loads and names the pressure alone */
+  var reload = function (sv) { var v = mkService(); v.loadState(JSON.parse(JSON.stringify(sv))); return (ckl(run(v, 3)).trip_why || {}).learning; };
+  var svT = JSON.parse(JSON.stringify(vT.saveState())), kept = reload(svT), cut = 0;
+  (function strip(o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (k === 'trip_cause' && o.procedure_id) { delete o[k]; cut++; } else strip(o[k]); }); })(svT);
+  ck('9c.4b a loaded save keeps the sentence, and a save from before the field loads', kept === w1.why && cut > 0 && reload(svT) === 'PRIMARY PRESSURE rose to 2350 psi', kept + ' | ' + cut);
   var back = vT.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }), cb = ckl(run(vT, 2)), w2 = whyAfter(vT, [{ action: 'scram' }]);
   ck('9c.5 after a Rewind the old cause is gone, and the next trip names its own', back.type !== 'error' && cb.trip_why === null && !cb.trip_notice && w2.why === 'you pressed SCRAM', JSON.stringify(w2));
   var vF = onStep2(), w3 = whyAfter(vF, [fl('station_blackout')]); vF.handleCommand({ action: 'scram' }); var w4 = ckl(run(vF, 40)).trip_why;
   ck('9c.6 the first cause stands: pumps lost, then SCRAM pressed and more trips come in', w3.id === 'lo_flow' && /RCP FLOW/.test(w3.why) && w4 && w4.learning === w3.why, JSON.stringify(w3));
-  var w5 = whyAfter(onStep2(), [fl('steam_line_break')]);
+  var vS = onStep2(), w5 = whyAfter(vS, [fl('steam_line_break')]);
   ck('9c.7 a safety injection says which reading started it', w5.id === 'safety_injection' && /^SG PRESS fell so low/.test(w5.why), JSON.stringify(w5));
+  for (var sT = 0; sT < 900; sT++) vS.tick();
+  vS.handleCommand({ action: 'set_hpi', active: false }); var s6 = run(vS, 20);
+  ck('9c.8 ECCS STOP 90 s later clears the plant\'s own record, and the notice still says it, also from a save', s6.rps_state.scrammed && s6.rps_state.si_cause === null && ckl(s6).trip_why.learning === w5.why && reload(vS.saveState()) === w5.why, JSON.stringify([s6.rps_state.si_cause, ckl(s6).trip_why]));
+  var vR = onStep2(), r1 = whyAfter(vR, [{ action: 'scram' }]); for (sT = 0; sT < 600; sT++) vR.tick(); vR.handleCommand({ action: 'reset_rps' });
+  var r2 = run(vR, 10), r3 = whyAfter(vR, [fl('steam_line_break')]);
+  ck('9c.9 the trip reset by the player: the cause goes with it, and the next trip names its own', r1.why === 'you pressed SCRAM' && !r2.rps_state.scrammed && ckl(r2).trip_why === null && r3.id === 'safety_injection' && /^SG PRESS/.test(r3.why), JSON.stringify(r3));
   var uiUses = /cklTripNoticeText\(ui\.register, ck\.rewind_to_step, ck\.trip_why\)/.test(src);
   ck('9b.9 the banner is drawn from the snapshot\'s rewind_to_step and trip_why', uiUses, 'call site ' + uiUses);
   svc.handleCommand({ action: 'stop_checklist' });
