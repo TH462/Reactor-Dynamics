@@ -3141,6 +3141,7 @@
        * OUT of `ax.met` on purpose: `met` is a latch, and a latched void would survive the
        * clear. The row still grades underneath, so the card keeps showing its reading. */
       ax.voided = this._predVoided(snapshot, en);
+      var wasMet = ax.met;
       if ((!ax.met || holds) && !ax.overtaken && en && en.p) {   /* an overtaken row is never re-graded back off */
         var g;
         if (BAG_OPS[en.op]) {
@@ -3251,9 +3252,13 @@
        * The row's own grading runs first, so a row whose own predicate is met latches as itself. It
        * LATCHES and is flagged `overtaken` so the card never draws a plain tick for it. Saved via
        * `accs_relief` (2 latched, 3 armed-and-blocked). Mirrored in test/procedures_harness.js. */
-      if (en && en.overtaken && en.overtaken.p && !ax.met) {
+      /* A row that must stay true (`now`) counts a `live` relief while it is still ticked, so the tick passes to the relief the moment the reading lets go: xenon sinks OUTPUT with the
+       * GOVERNOR at 100 %, and Continue must not go dark under a player who is reading (MEASURED 2026-12-24, route pause_5: dark after 44 plant-minutes, four times). */
+      if (en && en.overtaken && en.overtaken.p && !ax.overtaken && (!ax.met || (now && en.overtaken.live))) {
         var selfO = this, otRow = (this._grade(snapshot, en.overtaken).met ||
-          (en.overtaken.or || []).some(function (q) { return selfO._grade(snapshot, q).met; })) &&
+          (en.overtaken.or || []).some(function (q) { return selfO._grade(snapshot, q).met; }) ||
+          /* `kept` (2026-12-24): conditions that count only for a row that was ticked, so they carry a tick on and never give a first one (MEASURED reader_slow: Raise Power 4 passed at 95 MW without its last rods) */
+          (wasMet && (en.overtaken.kept || []).some(function (q) { return selfO._grade(snapshot, q).met; }))) &&
           /* `and` (#965 round 2) -- every one of these must hold as well: heatup 10a stands down for a plant already past
            * 542 degF only while SUBCOOLING MARGIN is healthy, so a boiling loop keeps its strand notice instead */
           (en.overtaken.and || []).every(function (q) { return selfO._grade(snapshot, q).met; });
@@ -3267,7 +3272,7 @@
         /* `live: true` (#873) -- the relief holds only while its condition still reads true: a GOVERNOR at 100 % earlier in a
          * step must not skip a row on a plant that has since warmed (MEASURED past_619: armed cool, latched at 585.8 degF). */
         if (en.overtaken.live && !otRow) ax.otArmed = false;
-        if (ax.otArmed && !blocked) { ax.met = true; ax.overtaken = true; }
+        if (ax.otArmed && !blocked && !ax.met) { ax.met = true; ax.overtaken = true; }
       }
       /* A ROW-LEVEL `strand` (#965) — `{p, op, v, rewind_to, text, industry}`: the plant condition under which THIS ROW
        * CAN NO LONGER BE MET from where the plant stands. It latches NOTHING and relieves nothing — the opposite of
