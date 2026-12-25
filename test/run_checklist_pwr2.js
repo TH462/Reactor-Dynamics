@@ -2186,14 +2186,14 @@ if (!only && RUN_LIVE) {
       [st.cmd, st.replay_then && st.replay_then.cmd].concat((st.accs || []).map(function (e) { return e.cmd; })).forEach(function (c) {
         if (c && c.action === 'set_spray' && c.pct != null && !sprayCmd) {
           sprayCmd = c;
-          sprayEn = (st.accs || []).filter(function (e) { return e.p === 'spray_flow_pct'; })[0];
+          sprayEn = (st.accs || []).filter(function (e) { return e.p === 'spray_demand_pct'; })[0];   /* the box, not the flow, since 2026-12-24: a full pressurizer takes the flow to 0 */
         }
       });
     });
     ck('pwr_cooldown: the SPRAY acceptance grades the per cent the step\'s own command sends (#739)',
        !!sprayEn && !!sprayCmd && sprayEn.v === sprayCmd.pct,
        sprayEn && sprayCmd ? 'acceptance ' + sprayEn.v + ' % vs command ' + sprayCmd.pct + ' %'
-               : 'NO spray_flow_pct acceptance beside a set_spray command');
+               : 'NO spray_demand_pct acceptance beside a set_spray command');
 
     var hxEn = null, hxCmd = null;
     (cd ? cd.steps : []).forEach(function (st) {
@@ -2240,7 +2240,7 @@ if (!only && RUN_LIVE) {
        Math.abs(PV(sa, 'rhr_hx_fraction') - 0.07) < 1e-9 && Math.abs(PV(sb, 'rhr_hx_fraction') - 0.07) < 1e-9,
        'before ' + PV(sa, 'rhr_hx_fraction') + ' -> after ' + PV(sb, 'rhr_hx_fraction'));
     ck('...and the SPRAY per cent its step 7 grades',
-       Math.abs(PV(sb, 'spray_flow_pct') - 50) < 5, 'after load: ' + (+PV(sb, 'spray_flow_pct')).toFixed(2) + ' %');
+       Math.abs(PV(sb, 'spray_demand_pct') - 50) < 5, 'after load: ' + (+PV(sb, 'spray_demand_pct')).toFixed(2) + ' %');
 
     var c = mkSvc('hot_zero_power'); tick(c, 10);
     c.handleCommand({ action: 'set_rhr_hx', pct: 7 });
@@ -4549,7 +4549,6 @@ if (!only && RUN_LIVE) {
       /* pwr_cooldown [hot_zero_power] */
       'pwr_cooldown:1:boron_ppm': 'boron_analyzer',          // > 880 [SOLE]  dead 0.000 vs true 718.9 ppm
       'pwr_cooldown:4:steam_pressure_mpa': 'steam_pressure', // moves down   dead 0.000 MPa, flat: the relation row (relations plan, 2026-10-15) cannot see SG PRESS fall
-      'pwr_cooldown:6:spray_flow_pct': 'pzr_spray_flow',     // ~ 50          dead 0.000 %
       /* the three `saw` rows — no `implied_by` can reach a `saw`, so these have no relief at all */
       'pwr_heatup:10:saw:tavg_c': 'tavg',                    // > 150         same channel as the step's acc
       /* 'pwr_startup:11:saw:startup_rate_dpm' LEFT with old step 11 (2026-09-27-develop-a, OWNER RULING 2026-09-26 "B") */
