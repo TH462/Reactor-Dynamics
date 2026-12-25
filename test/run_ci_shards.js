@@ -386,7 +386,7 @@ if (N >= 2) {
   // log). The worst shard must sit under PRED_FRACTION of the gate step's budget: the model matched that run's
   // finished shards to -1..+4 %, and the rest is the margin for runner-class spread and runners that grew since
   // the table was refreshed. Red here means: refresh the table, split the runner that floors it, or raise N.
-  var PRED_FRACTION = 0.7;
+  var PRED_FRACTION = 0.45;   // 0.70 of 45 min -> 0.45 of 70 min, the same 1,890 s (2026-12-25)
   var budgetS = typeof stepTo === 'number' ? Math.round(stepTo * 60 * PRED_FRACTION) : null;
   var predOk = function (ps) { return budgetS != null && ps.length > 0 && ps.every(function (p) { return p != null && p <= budgetS; }); };
   var maxPred = Math.max.apply(null, preds.map(function (p) { return p == null ? Infinity : p; }));

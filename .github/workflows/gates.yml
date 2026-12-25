@@ -150,7 +150,7 @@ jobs:
     # (run_pwr2_engine, 23-35 min depending on the runner class) can still land in one of them,
     # so the budget is set for the TAIL and not for the third. Re-budget after #637 Phase E
     # splits that runner: measured per-shard wall x the 1.51 runner-class spread + margin.
-    timeout-minutes: 50
+    timeout-minutes: 75
 
     steps:
       # ACTION MAJORS ARE ON THE NODE 24 RUNTIME (#389, 2026-08-06). All four were on `@v4`,
@@ -267,7 +267,10 @@ jobs:
         # replay-scoping/split work; 2x the runner-class spread gives ~35 — see the job note
         # 45 -> 70 (#507 wave 8): timed out at 45 on the wave-7 push with every runner green
         # locally — see the job-level note
-        timeout-minutes: 45
+        # 45 -> 70 (2026-12-25, run 51788121793): shard 5 drew a machine 1.9x slower than the run before (same tests:
+        # 483 -> 897 s, 1336 -> 2581 s) and timed out with nothing red. 1,890 s planned x 1.9 = 60 min. The PLAN stays at
+        # 1,890 s (PRED_FRACTION in run_ci_shards.js), so this is room for a slow machine, not for more tests.
+        timeout-minutes: 70
         run: node test/run_all.js --shard=${{ matrix.shard }}/19
 
       - name: Upload diagnostic reports
