@@ -14675,6 +14675,8 @@
      * (verify_opener_ui, measured 53/55). */
     if (rPrev !== rSid) { restoreInstrTrend(); resetInstrFlow(); resetChat(); }
     if (startDef(service.assembleSnapshot())) ui.initState = service.activeInitialState;   // Reset returns to the scripted start (#934)
+    /* a walkthrough in the save is shown, by whichever button it came: only Continue did this, so a file loaded on a fresh page left the panel empty (2026-12-24; so in 1.11.2) */
+    if (rIns.checklist) { cklState.view = 'run'; cklState.preconHtml = rIns.checklist.idx > 0 ? '' : null; selectTab('instructor'); }   // past step 1 the entry conditions are history
     afterPlantChange();
     diagReset('restore', { engine_key: ui.engineKey });
     return null;
@@ -14785,9 +14787,6 @@
       return;
     }
     closeMissionSelect();
-    // `latest` is the PRE-load broadcast here, so ask the instructor itself what it restored.
-    var ck = service.instructor && service.instructor.checklist;
-    if (a.walkthrough && ck && ck.procedure_id === a.walkthrough.id) { cklState.view = 'run'; selectTab('instructor'); }
     showToast('Restored — ' + autosaveLabel(a));
   }
 
