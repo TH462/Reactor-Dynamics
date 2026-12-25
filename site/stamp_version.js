@@ -24,7 +24,7 @@
  * one — the four areas the owner declared placeholders (#241: "I consider them
  * placeholders until I have gone through them") would all have gone live, silently,
  * on a host migration. Nothing fails, no gate reddens, the site just quietly starts
- * offering unvetted content. RD_VERSION degrades to "alpha · dev" in the same breath,
+ * offering unvetted content. RD_VERSION degrades to "dev" in the same breath,
  * so every bug report loses the SHA that identifies its build.
  *
  * The lesson is in the DEFAULT, not the variable name: an unrecognised environment
@@ -98,7 +98,7 @@ function resolve(env) {
     branch: branch,
     channel: channel,
     sha: short,
-    label: 'alpha · ' + short,
+    label: short,
     why: why,
     // A build that could not name its host is a configuration problem even when the
     // channel it picked is safe. Surfaced so main() can say so in the deploy log.

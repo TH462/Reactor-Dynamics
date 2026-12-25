@@ -535,7 +535,8 @@ function ckCaptionSweep(tag, res, floor) {
   }
 
   /* ────────── PART 3 again, in a font as wide as GitHub's (test/wide_font.js): rc30 run 51362041077, "Alpha 1.11.3-rc30" 14 px over
-   * its box beside TEST BUILD at 1250 and 1400. INJECTION: fitVersion's shorter text taken out of ui/app.js -> red. ────────── */
+   * its box beside TEST BUILD at 1250 and 1400. The name is 6 letters shorter since 1.12.0 and both fit (2026-12-24).
+   * INJECTION: RD_RELEASE = "Alpha 1.12.0-rc1 long name 1.12.0-rc1" -> red. ────────── */
   for (var j = 0; j < VIEWPORTS.length; j++) {
     var wtag = VIEWPORTS[j].w + 'x' + VIEWPORTS[j].h + ' [wide font]';
     var wp = await browser.newPage({ viewport: { width: VIEWPORTS[j].w, height: VIEWPORTS[j].h } });

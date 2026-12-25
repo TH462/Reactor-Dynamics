@@ -39,7 +39,7 @@ const OUT_DIR = path.join(ROOT, 'download');
 function release() {
   const src = fs.readFileSync(path.join(ROOT, 'site', 'release.js'), 'utf8');
   const m = /RD_RELEASE\s*=\s*"([^"]+)"/.exec(src);
-  return m ? m[1] : 'Alpha';
+  return m ? m[1] : 'unversioned';
 }
 
 // The date the CURRENT release was published, taken from the newest changelog.html
@@ -93,7 +93,7 @@ function stamped(file, re, fallback) {
 // tools/make_portable.js builds into dist/ keeps the plain release name.
 //
 // `sha || channel` so a local checkout still says something: site/version.js reads
-// "alpha · dev" there and carries no commit, so the tag becomes `_dev` rather than
+// "dev" there and carries no commit, so the tag becomes `_dev` rather than
 // silently producing the released name on a machine that is not the release.
 function downloadName(release, channel, sha, ext) {
   const safe = String(release).replace(/[^A-Za-z0-9.]+/g, '_');
