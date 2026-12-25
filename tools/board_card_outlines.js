@@ -1,26 +1,15 @@
 #!/usr/bin/env node
-/* Draws the backings of the card board (?board=cards, ui/board_cards.js SYS[k].d) from the parts and pipes of each system, so an outline follows the
- * equipment and not a hand-made box. Run it after moving a part or a name: node tools/board_card_outlines.js  (it rewrites the lines between the
- * OUTLINES marks in ui/board_cards.js). Coordinates are the diagram's own pixels.
- * Each system: every part grown by one MARGIN, gaps up to 2 x (MARGIN + CLOSE) between its own parts filled, enclosed holes filled, corners rounded,
- * a GAP kept to the next system, the cards and (for the parts inside it) the containment wall. A reading is never a part: it may stand outside. */
+/* Works out, for every arrangement in ui/board_layout.js, the backing behind each system and the place of every reading, and writes them to
+ * ui/board_layout_made.js. Run it after moving a part, a name or a card: node tools/board_card_outlines.js
+ * Backings: every part grown by one MARGIN, gaps up to 2 x (MARGIN + CLOSE) between its own parts filled, enclosed holes filled, corners rounded,
+ * a GAP kept to the next system, the cards and (for the parts inside it) the containment wall. A reading is never a part: it may stand outside.
+ * Readings: the nearest free place to the point that is measured, clear of every part, pipe, name, card and other reading, on a straight line if one exists. */
 'use strict';
-const fs = require('fs'), path = require('path'), F = path.join(__dirname, '..', 'ui', 'board_cards.js');
-const X0 = 505, Y0 = 100, W = 965, H = 705, MARGIN = 12, CLOSE = 29, ROUND = 10, GAP = 7;
-/* r: box [x, y, w, h], p: outline, l: pipe [half width, x, y, x, y, ...] */
-const PARTS = {
-  primary: { r: [[816, 288, 59, 217], [815, 213, 36, 38], [850, 240, 18, 50], [895, 208, 50, 26], [894, 261, 48, 31], [932, 566, 78, 48], [668, 424, 95, 40]],
-    p: [[585, 418, 662, 418, 668, 462, 690, 485, 701, 497, 701, 515, 696, 515, 696, 695, 665, 722, 625, 727, 585, 722, 556, 695, 556, 515, 548, 515, 548, 497, 560, 485, 580, 462], [994, 506, 1099, 506, 1095, 535, 1072, 558, 1046, 563, 1020, 558, 998, 535]],
-    l: [[8, 696, 534, 996, 534], [8, 696, 575, 932, 575], [5, 792, 575, 792, 295, 820, 295], [7, 845, 500, 845, 534], [6, 832, 288, 832, 219, 900, 219], [4, 858, 268, 895, 268], [5, 903, 230, 903, 262], [8, 1000, 590, 1060, 590, 1072, 578, 1072, 555]] },
-  secondary: { r: [[1080, 187, 26, 44], [1116, 209, 56, 45], [1170, 258, 48, 46], [1125, 430, 30, 38], [1116, 491, 84, 42], [1224, 449, 47, 48], [1290, 449, 49, 50], [1252, 520, 32, 40], [1295, 520, 31, 40], [1056, 124, 116, 40]],
-    p: [[987, 312, 994, 285, 1012, 265, 1036, 252, 1058, 252, 1082, 265, 1100, 285, 1107, 312, 1107, 428, 1099, 446, 1099, 497, 994, 497, 994, 446, 987, 428]],
-    l: [[7, 1048, 255, 1048, 234, 1060, 231, 1205, 231], [7, 1190, 231, 1190, 350, 1200, 358], [6, 1107, 395, 1180, 395, 1191, 405, 1191, 445, 1204, 457, 1226, 457], [5, 1138, 395, 1138, 495], [5, 1245, 490, 1245, 563, 1310, 563], [5, 1268, 515, 1296, 515, 1297, 495]] },
-  turbine: { r: [[1212, 124, 226, 40], [1218, 203, 40, 48], [1289, 206, 156, 66], [1202, 334, 151, 89], [1372, 322, 72, 96]], p: [], l: [[6, 1258, 230, 1290, 230], [7, 1362, 270, 1360, 288, 1342, 302, 1340, 335], [5, 1353, 360, 1392, 342], [5, 1353, 386, 1372, 412]] },
-  inventory: { r: [[676, 716, 31, 66], [703, 612, 32, 34], [735, 674, 74, 108], [770, 607, 33, 34], [865, 607, 33, 34], [889, 684, 126, 96], [1050, 638, 240, 40]], p: [],
-    l: [[4, 690, 780, 718, 780, 718, 598], [4, 787, 640, 787, 658, 818, 662, 818, 775, 806, 775], [4, 818, 662, 880, 662], [4, 881, 640, 881, 779, 950, 779], [5, 1040, 612, 1040, 640, 1026, 656, 1026, 706]] }
-};
-const CARDS = [[530, 118, 248, 192], [530, 316, 248, 48], [1056, 692, 194, 100], [1258, 692, 198, 100], [500, 90, 970, 18], [500, 798, 970, 20], [1460, 100, 20, 710]];
-const src = fs.readFileSync(F, 'utf8'), wall = /var BUILDING = '([^']+)'/.exec(src)[1];
+const fs = require('fs'), path = require('path'), UI = path.join(__dirname, '..', 'ui'), OUT = path.join(UI, 'board_layout_made.js');
+global.window = global.window || globalThis; require(path.join(UI, 'phone_layout.js')); require(path.join(UI, 'board_layout.js'));
+let X0 = 505, W = 965, H = 705;
+const Y0 = 100, MARGIN = 11, CLOSE = 26, ROUND = 10, GAP = 7;
+const HALF = { small: 5, medium: 7, large: 8 };
 
 function poly(d) {   // the wall's path as points: M H V L C Q Z, absolute
   const t = d.match(/[A-Z]|-?[\d.]+/g), out = []; let i = 0, c = '', x = 0, y = 0; const n = () => +t[i++];
@@ -58,14 +47,71 @@ function smooth(p, R) {   // a soft average along the line: the small waves betw
   const w = []; for (let i = -3 * R; i <= 3 * R; i++) w.push(Math.exp(-i * i / 2 / R / R)); const sum = w.reduce((a, b) => a + b); return q.map((_, i) => { let x = 0, y = 0; w.forEach((g, k) => { const c = q[(i + k - 3 * R + 9 * q.length) % q.length]; x += g * c[0]; y += g * c[1]; }); return [x / sum, y / sum]; });
 }
 
-const K = Object.keys(PARTS), raw = {}, near = {}, bld = poly(wall), house = grid((x, y) => inside(bld, x, y)), deep = dist(house, 0), card = grid((x, y) => CARDS.some(c => x >= c[0] && x <= c[0] + c[2] && y >= c[1] && y <= c[1] + c[3])), far = dist(card, 1);
-K.forEach(k => { const P = PARTS[k]; raw[k] = grid((x, y) => P.r.some(a => x >= a[0] && x <= a[0] + a[2] && y >= a[1] && y <= a[1] + a[3]) || P.p.some(a => inside(a, x, y)) || P.l.some(a => { for (let i = 1; i < a.length - 3; i += 2) if (seg(x, y, a[i], a[i + 1], a[i + 2], a[i + 3]) <= a[0]) return true; return false; })); near[k] = dist(raw[k], 1); });
-const lines = K.map(k => {
-  const others = K.filter(j => j !== k); let m = where(near[k], d => d <= MARGIN + CLOSE); m = where(dist(m, 0), d => d > CLOSE);
-  const foreign = where(near[k], (d, i) => card[i] || others.some(j => raw[j][i]) || (k === 'primary' && !house[i])); m = holes(m, foreign);
-  m = where(near[k], (d, i) => m[i] && far[i] > 4 && others.every(j => near[j][i] - d >= GAP || near[j][i] > MARGIN + GAP + 4) && (k !== 'primary' || deep[i] > 7));
-  m = where(dist(m, 0), d => d > ROUND); m = where(dist(m, 1), d => d <= ROUND);   // round what the cuts left sharp
-  const d = trace(m).map(p => 'M' + thin(smooth(p, 7), 0.2).map(q => q.map(v => +v.toFixed(1)).join(' ')).join('L') + 'Z').join(''); console.log(k, 'pieces', (d.match(/M/g) || []).length, 'characters', d.length); return "    " + k + ": '" + d + "'";
-});
-if (!/OUTLINES[^\n]*\n[\s\S]*?\/\* END OUTLINES/.test(src)) throw new Error('no OUTLINES marks');
-fs.writeFileSync(F, src.replace(/(\/\* OUTLINES[^\n]*\n)[\s\S]*?( *\/\* END OUTLINES)/, (_, a, b) => a + '  var OUTLINE = {\n' + lines.join(',\n') + '\n  };\n' + b));
+function outlines(L) {
+  const wall = L.wall.join(' '), K = ['primary', 'secondary', 'turbine', 'inventory'], raw = {}, near = {}, bld = poly(wall), house = grid((x, y) => inside(bld, x, y)), deep = dist(house, 0), out = {};
+  const CARDS = Object.values(L.cards).concat([[500, 90, 970, L.top - 96], [500, 798, 970, 20], [1462, 100, 20, 710]]), card = grid((x, y) => CARDS.some(c => x >= c[0] && x <= c[0] + c[2] && y >= c[1] && y <= c[1] + c[3])), far = dist(card, 1);
+  K.forEach(k => {
+    const r = Object.values(L.parts).filter(p => p[0] === k).map(p => p.slice(1)), n = L.names[k], p = L.poly[k] || [], l = L.pipes.map((q, i) => L.whose[q[0]] === k ? [HALF[q[4]]].concat(...L.ways[i].slice(1)) : null).filter(Boolean); r.push(n[2] === 'r' ? [n[0] - n[3], n[1], n[3], 34] : [n[0], n[1], n[3] || 110, 34]);
+    raw[k] = grid((x, y) => r.some(a => x >= a[0] && x <= a[0] + a[2] && y >= a[1] && y <= a[1] + a[3]) || p.some(a => inside(a, x, y)) || l.some(a => { for (let i = 1; i < a.length - 3; i += 2) if (seg(x, y, a[i], a[i + 1], a[i + 2], a[i + 3]) <= a[0]) return true; return false; })); near[k] = dist(raw[k], 1);
+  });
+  K.forEach(k => {
+    const others = K.filter(j => j !== k); let m = where(near[k], d => d <= MARGIN + CLOSE); m = where(dist(m, 0), d => d > CLOSE);
+    m = holes(m, where(near[k], (d, i) => card[i] || others.some(j => raw[j][i]) || (k === 'primary' && !house[i])));
+    m = where(near[k], (d, i) => m[i] && far[i] > 4 && others.every(j => near[j][i] - d >= GAP || near[j][i] > MARGIN + GAP + 4) && (k !== 'primary' || deep[i] > 7));
+    m = where(dist(m, 0), d => d > ROUND); m = where(dist(m, 1), d => d <= ROUND);   // round what the cuts left sharp
+    out[k] = trace(m).map(p => thin(smooth(p, 7), 0.2));
+  });
+  return out;
+}
+const NAMES = (() => { const s = fs.readFileSync(path.join(UI, 'board_cards.js'), 'utf8'), a = s.indexOf('var NAME = {'), b = s.indexOf('};', a); return Function('return ' + s.slice(a + 11, b + 1))(); })();
+
+/* id -> [x, y, system, always, line, how], as board_cards.js reads it */
+function place(L, small, backs) {
+  const lh = small ? 20 : 17, cw = small ? 10.2 : 6.9, vw = small ? 11.6 : 8.6, R = RD.BoardLayout.READS, bld = poly(L.wall.join(' ')), solid = [], segs = [], out = {}, sys = Object.values(backs || {}).flat().map(p => p.flat());
+  Object.entries(L.parts).forEach(([i, p]) => solid.push([i, p[1], p[2], p[1] + p[3], p[2] + p[4]]));
+  const rv = L.at.reactorVessel, sg = L.at.steamGenerator, fr = L.flip.reactorVessel, fs2 = L.flip.steamGenerator; solid.push(['reactorVessel', rv.x + (fr ? 14 : 21), rv.y + 88, rv.x + (fr ? 159 : 166), rv.y + 353], ['rods', rv.x + (fr ? 53 : 45), rv.y + 5, rv.x + (fr ? 135 : 127), rv.y + 88], ['steamGenerator', sg.x + (fs2 ? 4 : 26), sg.y + 20, sg.x + (fs2 ? 123 : 145), sg.y + 316]);
+  L.ways.forEach((w, i) => { for (let j = 2; j < w.length; j++) segs.push([w[0], w[j - 1][0], w[j - 1][1], w[j][0], w[j][1], HALF[L.pipes[i][4]]]); });
+  if (L.o.fans) { const m = L.o.mirror, x = L.o.fans.map(f => m ? 1978 - f[0] : f[0]); { const c = L.o.mirror ? 1978 - (L.o.wall[0] + L.o.wall[1]) / 2 : (L.o.wall[0] + L.o.wall[1]) / 2, y = L.o.wall[2] + 28; solid.push(['ring', c - 102, y - 2, c + 102, y + 7]); } solid.push(['fans', Math.min(...x) - 10, L.o.fans[0][1] - 10, Math.max(...x) + 10, L.o.fans[0][1] + 10]); }
+  const fixed = Object.values(L.cards).map(c => [c[0], c[1], c[0] + c[2], c[1] + c[3]]); Object.values(L.names).forEach(n => { const w = small ? n[4] || n[3] : n[3]; fixed.push(n[2] === 'r' ? [n[0] - w, n[1], n[0], n[1] + (small ? 44 : 38)] : [n[0], n[1], n[0] + w, n[1] + (small ? 44 : 38)]); });
+  const rds = Object.entries(R).map(([id, r]) => {
+    const nm = (NAMES[id] || '').split('|'), name = small || /k/.test(r[2]) ? nm[1] || nm[0] : nm[0], a = name.length * cw, b = r[6].length * vw, one = /1/.test(r[2]), o = { id, r, w: one ? a + b + 6 : Math.max(a, b), h: one ? lh : 2 * lh, w1: a + b + 6, target: r[3] };
+    if (/i/.test(r[2])) { o.fix = [sg.x + (fs2 ? 108 : 130), sg.y + r[5] - (small ? 4 : 0)]; return o; }
+    if (r[3] === '@cold') { const c = ['pms3x37ze9p', 'pms3yu3x86i', 'pmColdSpray', 'pms3yu50gqp', 'pms2kp1148p'].map(q => L.ways.find(z => z[0] === q)).map(z => [z[1], z[z.length - 1]]).sort((p, q) => Math.abs(q[0][0] - q[1][0]) - Math.abs(p[0][0] - p[1][0]))[0]; o.a = [(c[0][0] + c[1][0]) / 2, c[0][1]]; o.free = 1; o.a2 = [L.at.reactorVessel.p.cold[0], c[0][1], L.at[RCPID].p.discharge[0]]; return o; }
+    const w = L.ways.find(z => z[0] === r[3]); if (w) { const p = w[1 + r[4]], q = w[2 + r[4]]; o.a = [p[0] + (q[0] - p[0]) * r[5], p[1] + (q[1] - p[1]) * r[5]]; o.seg = [p, q]; return o; }
+    const p = L.parts[r[3]] || ['', rv.x + 21, rv.y + 123, 145, 220], f = L.flip[r[3]]; o.a = [p[1] + p[3] * (f ? 1 - r[4] : r[4]), p[2] + p[4] * r[5]]; return o;
+  });
+  const hit = (a, b, m) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m, put = {};
+  function cost(o, b, line) {
+    let c = 0; if (b[0] < (L.o.x0 || 524) || b[2] > (L.o.x1 || 1460) || b[1] < L.top - 2 || b[3] > (L.o.y1 || 794)) return 1e9;
+    for (const f of fixed) if (hit(b, f, 3)) return 1e8; for (const k in put) if (k !== o.id && hit(b, put[k].b, 2)) c += 3000;
+    for (const s of solid) if (hit(b, [s[1], s[2], s[3], s[4]], 1)) c += 2500; for (const s of segs) if (hit(b, [Math.min(s[1], s[3]) - s[5], Math.min(s[2], s[4]) - s[5], Math.max(s[1], s[3]) + s[5], Math.max(s[2], s[4]) + s[5]], 2)) c += 2500;
+    const pts = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]], n = pts.filter(p => inside(bld, p[0], p[1])).length; if (n && n < 5) c += 400; if (c > 2000) return c;
+    for (const p of sys) { const m = pts.filter(q => inside(p, q[0], q[1])).length; if (m && m < 5) c += 14; }
+    if (line) for (let i = 1; i < line.length; i++) { const [p, q] = [line[i - 1], line[i]], d = Math.hypot(q[0] - p[0], q[1] - p[1]), N = Math.max(1, Math.ceil(d / 4)); c += d; for (let k = 0; k < N; k++) { const x = p[0] + (q[0] - p[0]) * k / N, y = p[1] + (q[1] - p[1]) * k / N;
+      for (const s of solid) if (s[0] !== o.target && x > s[1] && x < s[3] && y > s[2] && y < s[4]) c += 22; for (const s of segs) if (s[0] !== o.target && x > Math.min(s[1], s[3]) - s[5] && x < Math.max(s[1], s[3]) + s[5] && y > Math.min(s[2], s[4]) - s[5] && y < Math.max(s[2], s[4]) + s[5]) c += 14; for (const k2 in put) if (k2 !== o.id && x > put[k2].b[0] - 2 && x < put[k2].b[2] + 2 && y > put[k2].b[1] - 2 && y < put[k2].b[3] + 2) c += 60; } }
+    return c;
+  }
+  function best(o) {
+    let B = null; const tryIt = (x, y, w, h, line, s, how) => { const c = cost(o, [x, y, x + w, y + h], line) + (line.length > 2 ? 22 : 0) + (how ? 8 : 0); if (!B || c < B.c) B = { c, b: [x, y, x + w, y + h], line, s, how }; };
+    const spots = [o.a]; if (o.seg) for (const t of [0.12, 0.3, 0.5, 0.7, 0.88]) spots.push([o.seg[0][0] + (o.seg[1][0] - o.seg[0][0]) * t, o.seg[0][1] + (o.seg[1][1] - o.seg[0][1]) * t]); if (o.a2) for (let x = Math.min(o.a2[0], o.a2[2]) + 6; x < Math.max(o.a2[0], o.a2[2]); x += 8) spots.push([x, o.a2[1]]);
+    const forms = [[o.w, o.h, /1/.test(o.r[2])]]; if (!/1/.test(o.r[2])) forms.push([o.w1, lh, true]);
+    for (const a of spots) for (const [w, h, one] of forms) { const how = one && !/1/.test(o.r[2]);
+      for (let d = 8; d < (small ? 210 : 150); d += small ? 5 : 4) {
+        tryIt(a[0] + d, a[1] - h / 2, w, h, [[a[0] + d - 4, a[1]], a], 'l', how); tryIt(a[0] - d - w, a[1] - h / 2, w, h, [[a[0] - d + 4, a[1]], a], 'r', how);
+        for (let u = 0; u <= 1; u += 0.125) { const x = a[0] - 6 - u * (w - 12); tryIt(x, a[1] - d - h, w, h, [[a[0], a[1] - d + 1], a], 'b', how); tryIt(x, a[1] + d, w, h, [[a[0], a[1] + d - 1], a], 't', how); }
+        for (const e of [-1, 1]) for (let v = 16; v < 110; v += 6) for (const g of [-1, 1]) { const y = a[1] + e * v, x = g > 0 ? a[0] + d : a[0] - d - w; tryIt(x, y - h / 2, w, h, [[g > 0 ? x - 4 : x + w + 4, y], [a[0], y], a], g > 0 ? 'l' : 'r', how); }
+      } }
+    return B;
+  }
+  rds.filter(o => o.fix).forEach(o => { put[o.id] = { b: [o.fix[0] - o.w, o.fix[1], o.fix[0], o.fix[1] + lh], fix: 1, c: 0 }; });
+  const go = rds.filter(o => !o.fix).sort((a, b) => b.r[1] - a.r[1]); for (let n = 0; n < 4; n++) go.forEach(o => { delete put[o.id]; put[o.id] = best(o); });
+  let len = 0, bad = []; rds.forEach(o => { const p = put[o.id], f = v => +v.toFixed(1); if (p.fix) { out[o.id] = [f(o.fix[0]), f(o.fix[1]), o.r[0], o.r[1], null, o.r[2]]; return; } if (p.c > 1500) bad.push(o.id); for (let i = 1; i < p.line.length; i++) len += Math.hypot(p.line[i][0] - p.line[i - 1][0], p.line[i][1] - p.line[i - 1][1]); const r = p.s === 'r'; out[o.id] = [f(r ? p.b[2] : p.b[0]), f(p.b[1]), o.r[0], o.r[1], p.line.map(q => q.map(f)), o.r[2] + (p.how ? '1' : '') + (r ? 'r' : '')]; });
+  return { tags: out, put, len, bad };
+}
+const RCPID = 'imrobpq4a70';
+module.exports = { span: (x, w, h) => { X0 = x; W = w; H = h; }, outlines, place, poly, inside, seg };
+if (require.main === module) {
+  const made = {}; Object.keys(RD.BoardLayout.SETS).forEach(k => { const L = RD.BoardLayout.build(k), o = outlines(L), d = {}; Object.keys(o).forEach(i => { d[i] = o[i].map(p => 'M' + p.map(q => q.map(v => +v.toFixed(1)).join(' ')).join('L') + 'Z').join(''); }); const big = place(L, false, o), sm = place(RD.BoardLayout.build(k, true), true, o);
+    console.log(k, Object.keys(o).map(i => i + ' ' + o[i].length).join(', '), 'lines', big.len.toFixed(0), sm.len.toFixed(0), 'no free place:', big.bad.concat(sm.bad.map(i => i + ' (small)')).join() || 'none'); made[k] = { outline: d, tags: big.tags, tagsSmall: sm.tags }; });
+  fs.writeFileSync(OUT, '/* Written by tools/board_card_outlines.js from ui/board_layout.js. Do not edit. */\nRD.BoardLayout.made = {\n' + Object.keys(made).map(k => k + ': {\n outline: {\n' + Object.entries(made[k].outline).map(([i, v]) => '  ' + i + ": '" + v + "'").join(',\n') + ' },\n tags: ' + JSON.stringify(made[k].tags) + ',\n tagsSmall: ' + JSON.stringify(made[k].tagsSmall) + ' }').join(',\n') + '\n};\n');
+}

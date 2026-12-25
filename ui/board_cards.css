@@ -52,7 +52,6 @@
 .cc .cc-row:has(> .cc-cells > .cc-tile[style*="visibility: hidden"]) > .cc-lab { visibility: hidden; }
 .cc .cc-tile[data-item="bdRodMg"] { flex: 0 0 auto; } .cc .cc-tile[data-item="bdRodMg"] button, .cc .cc-tile[data-item="bdRodMg"] button * { font: 600 var(--fs) var(--cc-font) !important; display: inline; white-space: nowrap; width: auto; } .cc .cc-tile[data-item="bdRodMg"] button { height: var(--key); padding: 0 8px; } .cc .cc-tile[data-item="bdRodMg"] button span + span { margin-left: 5px !important; }
 .cc .cc-tile .bd-badge { top: -4px; right: 2px; }
-.cc [data-item="imrppx5n1ay"] rect[width="131"] { display: none; }
 /* the panel, always at the same place; open, it wears the edge of its system */
 .cc .cc-panel { position: absolute; box-sizing: border-box; z-index: 8; background: #0b121a; border: 1px dashed #2b4266; border-radius: 6px; padding: 8px; font-family: var(--cc-font); } .cc .cc-panel.on { background: #0e1620; border: 2px solid var(--tint); padding: 0 7px 6px; }
 .cc .cc-phead { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 0 4px 5px; min-height: 24px; } .cc .cc-phead .cc-title { font-size: calc(var(--ft) + 1.5px); } .cc .cc-panel.on .cc-phead { background: var(--tint); margin: 0 -7px 2px; padding: 3px 6px 3px 12px; } .cc .cc-panel.on .cc-phead .cc-title { color: #0a1017; }
@@ -63,12 +62,20 @@
 .cc .cc-todo { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; padding: 5px 8px 5px 9px; background: linear-gradient(#22303d, #1a2631); border: 1px solid #4c6478; border-bottom: 3px solid #05080c; border-left: 5px solid var(--tint); border-radius: 5px; cursor: pointer; } .cc .cc-todo:hover { background: #33475a; }
 .cc .cc-todo b { font: 600 var(--ft)/1.25 var(--cc-font); color: #ffd166; } .cc .cc-todo.cc-c-r b { color: #ff8a72; }
 .cc .cc-panel .bd-pop { position: static !important; min-width: 0; max-width: none; margin: 6px 4px 0; padding: 6px 0; border: 0; border-top: 1px solid #24374c; box-shadow: none; background: none; }
-.cc .cc-tank { font: 500 13px/15px var(--cc-font) !important; letter-spacing: 0 !important; color: #9db0be !important; white-space: nowrap; }
+.cc .cc-tank { position: absolute; z-index: 3; font: 500 var(--fs)/var(--lh) var(--cc-font); color: #b9c8d4; text-align: center; pointer-events: none; }
 .cc .cc-say { white-space: normal; } .cc .cc-tile.bd-value > :not(.bd-unit):not(.ro-tag) { display: none; }
 .cc .bd-scram * { font-size: 13px !important; } .cc .bd-scram > :first-child, .cc .bd-scram b { font-size: 17px !important; }
 /* a small window: the scale figures engraved in the vessels would be under 11 px, so they go; the top row carries the levels */
 .cc-small .bd-tile svg text, .cc-small .cc-k-rods .cc-keys > .cc-lab, .cc-small .cc-k-rods .cc-lab { display: none; } .cc-small .cc-k-rods .bd-btn { padding: 0 !important; letter-spacing: -.5px !important; }
 .cc.cc-small .bd-scram * { font-size: 20px !important; } .cc.cc-small .cc-scram .bd-scram * { letter-spacing: 0 !important; font-family: var(--cc-font) !important; white-space: nowrap; } .cc-small .cc-k-boron .bd-num-frame .bd-unit, .cc-small .cc-k-boron .bd-num-frame input + span { display: none !important; }
 .cc .bd-badge { font-size: 13px !important; } .cc-small .bd-badge { font-size: 20px !important; }
-.cc [data-item="ims2k81zwi8"] rect[width="109"] { display: none; }
 .cc-small .cc-u { margin-left: 5px !important; }
+
+/* mirrored drawings: the machine is turned, its letters and figures are turned back where they stand */
+.cc .cc-flip svg { transform: scaleX(-1); } .cc .cc-flip svg text { transform-box: fill-box; transform-origin: center; transform: scaleX(-1); }
+/* the row of controls over the plant */
+.cc-strip .cc-card { padding: 5px 8px; } .cc-strip .cc-part .cc-note { white-space: normal; }
+.cc-strip .cc-k-rods { display: grid; grid-template: 1fr 1fr / 84px 114px 1fr; gap: 4px 8px; align-items: center; } .cc-strip .cc-k-rods .cc-row { gap: 0; } .cc-strip .cc-k-rods > .cc-head { flex-direction: column; align-items: flex-start; justify-content: center; gap: 6px; } .cc-strip .cc-k-rods > .cc-head, .cc-strip .cc-k-rods > .cc-scram { grid-row: 1 / 3; } .cc-strip .cc-k-rods > .cc-big { grid-area: 1 / 3; } .cc-strip .cc-k-rods > .cc-keys { grid-area: 2 / 3; } .cc-strip .cc-k-rods .cc-keys > .cc-lab { display: none; }
+.cc-strip .cc-k-rods .cc-scram .cc-tile, .cc-strip .cc-k-rods .bd-scram { height: 66px !important; } .cc-strip .cc-k-rods .bd-btn { height: 30px !important; } .cc-strip.cc-small .cc-k-rods { grid-template-columns: 122px 156px 1fr; }
+.cc-strip .cc-fixed .cc-box > .cc-cells { flex-basis: 100px; }
+.cc-strip .cc-k-rods .bd-btn { padding: 0 !important; } .cc-strip .cc-k-rods .cc-cells { gap: 4px; } .cc-strip .cc-k-boron .cc-pair > .cc-cells .cc-tile:has(.bd-btn) { flex-basis: 54px !important; } .cc-strip .cc-row { min-height: 0; }

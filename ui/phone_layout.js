@@ -255,5 +255,5 @@
       [['Pumps', ['imrmssr9ihq', 'imrmssoa137'], 'ims3xw3vue6'], ['Auxiliary feed valve', ['bdVlvAfw']]]);
     return L;
   }
-  RD.PhoneLayout = { build: build, width: 680, minH: 880, EXTRA: EXTRA };
+  RD.PhoneLayout = { build: build, width: 680, minH: 880, EXTRA: EXTRA, sheet: sheet };   // sheet: also used by ui/board_layout.js
 })();
