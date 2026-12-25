@@ -196,7 +196,7 @@ var STEP_UI = {
     { i: 0, view: 'board', control: 'Turbine Load' },    // latch + load after a turbine trip (#664)
     { i: 1, view: 'board', control: 'Boron control' },
     { i: 2, view: 'board', control: 'Turbine Load' },
-    { i: 3, view: 'board', control: 'Control Bank' },
+    { i: 3, view: 'board', control: 'Load Rate' },
     { i: 4, view: 'board', control: 'Control Bank' },
   ],
   'pwr2:pwr_hold_power': [
