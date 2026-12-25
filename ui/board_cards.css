@@ -49,7 +49,7 @@
 .cc .cc-tile .bd-badge { top: -4px; right: 2px; }
 /* the panel, always at the same place. Its top never changes: SCRAM, the trip state, what needs attention */
 .cc .cc-panel { position: absolute; box-sizing: border-box; z-index: 8; background: #0e1620; border: 2px solid #2b4266; border-radius: 6px; padding: 7px 7px 6px; font-family: var(--cc-font); display: flex; flex-direction: column; } .cc .cc-panel.on { border-color: var(--tint); }
-.cc .cc-top { display: flex; align-items: center; gap: 11px; } .cc .cc-top .cc-tile { flex: 0 0 122px; height: 46px !important; } .cc .cc-top .bd-scram { width: 100% !important; height: 46px !important; } .cc.cc-small .cc-top .cc-tile { flex-basis: 170px; } .cc.cc-small .cc-top .cc-tile, .cc.cc-small .cc-top .bd-scram { height: 56px !important; }
+.cc .cc-top { display: flex; align-items: center; gap: 11px; } .cc .cc-top .cc-tile { flex: 0 0 158px; height: 46px !important; } .cc .cc-top .bd-scram { width: 100% !important; height: 46px !important; } .cc.cc-small .cc-top .cc-tile { flex-basis: 236px; } .cc.cc-small .cc-top .cc-tile, .cc.cc-small .cc-top .bd-scram { height: 56px !important; }
 .cc .cc-trip { display: flex; flex-direction: column-reverse; min-width: 0; } .cc .cc-trip .cc-lab { white-space: normal; line-height: 1.15; } .cc .cc-tripped { flex-direction: column; } .cc .cc-tripped .cc-title { color: #ff8a72; } .cc .cc-tripped .cc-lab { color: #e6eef4; }
 .cc .cc-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin: 7px 0 0; } .cc .cc-tab { height: 28px; min-width: 0; white-space: nowrap; } .cc-small .cc-tab { height: 32px; }
 .cc .cc-tab.cc-want { box-shadow: 0 0 0 3px #4fe3ff; } .cc .cc-tab.cc-want2 { box-shadow: 0 0 0 2px #2b8fa3; }

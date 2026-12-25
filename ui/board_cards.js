@@ -26,15 +26,18 @@
   /* A small window (1366x768) draws the same diagram at about 0.6: type that is 11 px there is 19 px here. There the six readings run over the whole width
    * and the panel stands under them in two columns; in a larger window they take the plant's width and the panel stands level with them. The panel takes the width
    * the plant leaves in this window. Decided when the board is mounted, and again when the player resizes the window or lets go of a divider: never by itself.
-   * The measure is the type: the large layout needs a scale of 0.86 for 11 px (its bounds are at least 1199 by 720). A little play, so that no size sits on the edge. */
+   * The measure is the type: the large layout needs a scale of 0.86 for 11 px (its bounds are at least 1249 by 720). A little play, so that no size sits on the edge. */
   var decided = false;
-  function pick() { var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1199, h / 720) < (decided && small ? 0.88 : 0.86); }
+  function pick() { var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < (decided && small ? 0.88 : 0.86); }
+  function room() {
+    var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, H = 720, pw = Math.round(Math.max(small ? 592 : 314, Math.min(small ? 640 : 400, H * a - 913 - 22))), spare = Math.max(0, (913 + 8 + pw + 14) / a - H);
+    return { pw: pw, spare: spare, down: Math.round(Math.max(0, Math.min(60, spare - 24))) };
+  }
+  var fresh = null;   // the panel's width and extra height this window asks for
   function size() {
     small = pick(); decided = true;
     LAY = RD.BoardLayout.build(null, small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = small ? made.tagsSmall : made.tags;
-    var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, F = 198, H = 792 - F + 112 + 14, lo = small ? 582 : 264, hi = small ? 640 : 400;
-    var pw = Math.round(Math.max(lo, Math.min(hi, H * a - 913 - 22))), W = 913 + 8 + pw; var spare = Math.max(0, (W + 14) / a - H); GH = Math.round(112 + Math.min(24, spare));
-    var down = Math.round(Math.max(0, Math.min(60, spare - 24)));   // a window taller than the plant needs: the panel's rows get the rest (1440x900)
+    var g = room(), F = 198, pw = g.pw, W = 913 + 8 + pw, down = g.down; fresh = g; GH = Math.round(112 + Math.min(24, g.spare));   // a window taller than the plant needs: the panel's rows get the rest (1440x900)
     TOP = F - GH; var x0 = LEFT ? 514 - pw : 522, y = small ? F + 6 : TOP;
     PANEL = { x: LEFT ? x0 : 1443, y: y, w: pw, h: 792 - y + down }; BOUNDS = { x: x0 - 7, y: TOP - 7, w: W + 14, h: 792 - TOP + 14 + down }; GW = ((small ? W : 913) + 5) / 6; GW0 = small ? x0 : 522;
   }
@@ -86,7 +89,7 @@
   var PINNED = [['Control rods', ['~imrpk4pjcpd', '~imrzl4b7g9m'], 'cap', 'Control rods'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'hold', 'Control rods'], ['', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs', '~bdTrefDev'], 'keys', 'Control rods'],
     ['Boron target', ['ims3wy5oym4'], 'cap', 'Boron'], ['Load', ['~imrppeh5hkb'], 'cap', 'Load'], ['', ['imrpq29jo7t', '~ims2jva1ff5', 'imrqp6avzkw'], 'pair', 'Boron'], ['', ['imro8rmka2y'], 'pair', 'Load']];
   /* the name of a second reading in a heading, where it needs one: 'long|short' */
-  var CAP = { ims2jva1ff5: 'now', imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
+  var CAP = { ims2jva1ff5: 'now', imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Steam pressure|Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
   var DUO = { imrsgkz4lq0: 'Feed', ims3wm0d0bu: 'Steam', '~ims2immsvn6': 'Primary' };   // two readings on one line: the short names, in every window
   /* A tab: its machines. A machine: name, [state keys], rows. Two rows of three, by loop, as a crew divides the plant (owner, 2026-12-25: "one for the primary loop, one for
    * the secondary loop and one for tertiary"): the colour on the tab is its loop's. */
@@ -161,6 +164,7 @@
   var HELD = { TAVG: 'Coolant temp', 'STM PRESS': 'Steam pressure' }, STATE = { 'LO TAVG': 'COOLANT TOO COLD' };
   function say(id, f) { var t = el.tiles[id] || (el.tiles[id] = tile(id)); [].forEach.call(t.childNodes, function (x) { if (x.nodeType === 3 && x.nodeValue.trim()) { var w = f(x.nodeValue.trim()); if (w !== x.nodeValue) x.nodeValue = w; } }); return t; }
   function words() {
+    say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); });   // the ppm still to come is the target less what "now" reads; with it the word ran over Load
     say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); var held = false, t = say('imrppq5r7kw', function (w) { w = HELD[w] || STATE[w] || w; held = w === HELD.TAVG || w === HELD['STM PRESS']; return w; });
     var l = t.closest('.cc-row').querySelector('.cc-lab'); if (l) l.style.visibility = held ? '' : 'hidden';
   }
@@ -188,7 +192,13 @@
   }
 
   /* the player made the window or the board another size: the layout that is right there, with the same tab open */
-  function check() { if (!on || !el || !rebuild || (RD.PhoneView && RD.PhoneView.active()) || pick() === small) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }
+  function check() { if (!on || !el || !rebuild || (RD.PhoneView && RD.PhoneView.active()) || pick() === small && !other()) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; var f = held(); rebuild(); if (f) f(); }
+  function other() { var g = room(); return Math.abs(g.pw - fresh.pw) > 7 || Math.abs(g.down - fresh.down) > 7; }
+  /* what had the keyboard has it again on the new board, with the figure half typed in a box */
+  function held() {
+    var e = document.activeElement, t = e && e.closest('.cc [data-item], .cc .cc-tab, .cc .cc-tag'); if (!t) return null; var a = ['data-item', 'data-tab', 'data-tag'].filter(function (n) { return t.hasAttribute(n); })[0], n = [].indexOf.call(t.querySelectorAll('button, input'), e), v = e.tagName === 'INPUT' ? e.value : null;
+    return function () { var q = document.querySelector('.cc ' + (a === 'data-tag' ? '.cc-tag' : a === 'data-tab' ? '.cc-tab' : '') + '[' + a + '="' + t.getAttribute(a) + '"]'), x = q && (n < 0 ? q : q.querySelectorAll('button, input')[n]); if (!x) return; x.focus({ preventScroll: true }); if (v != null && x.value !== v) x.value = v; };
+  }
   function init(h) {
     if (!which) return; rebuild = h.rebuild; var t = null, soon = function () { clearTimeout(t); t = setTimeout(check, 200); }, drag = false; window.addEventListener('resize', soon);
     document.addEventListener('pointerdown', function (e) { drag = !!(e.target.closest && e.target.closest('.bd-split')); }, true); ['pointerup', 'pointercancel', 'dblclick'].forEach(function (v) { document.addEventListener(v, function () { if (drag) soon(); }, true); });
@@ -205,9 +215,10 @@
 
   /* ---- one source for every copy of a reading: what the board's own tile shows ---- */
   function valve(id, s) { var o = drv().compProps({ id: id }, s), f = o && o.openFrac; return f == null ? '' : f >= 0.98 ? 'Open' : f <= 0.02 ? 'Shut' : Math.round(f * 100) + ' %'; }
+  function si() { return !!(ctx && ctx.units && ctx.units() === 'SI'); }
   function src(id, s) {
     var F = s.instruments || {}, T = s.true_state || {};
-    if (id === '=temp') return { n: F.containment_temp == null ? '\u2014' : (F.containment_temp * 9 / 5 + 32).toFixed(0), u: '\u00b0F', c: '' };
+    if (id === '=temp') return { n: F.containment_temp == null ? '\u2014' : (si() ? F.containment_temp : F.containment_temp * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
     if (id === '=fans') return { n: F.ctmt_fan_active ? small ? 'Emergency' : 'Emergency cooling' : fansOn(s) ? 'Running' : 'Stopped', u: '', c: '' };
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
@@ -491,7 +502,7 @@
   }
   function tick(s) {
     if (!on || !el || !s) return;
-    building(s); words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : 'psi'); var seen = {};
+    building(s); words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; });
     Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
     el.said.forEach(naming); marks(); bits(); var C = s.instruments || {}, P = s.rps_state || {}, off = C.rps_scrammed === true, why = off && ctx.tripLabel ? ctx.tripLabel(P.last_trip_reason) || '' : '';
