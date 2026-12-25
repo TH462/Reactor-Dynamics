@@ -926,7 +926,8 @@ function readMenu(page) {
       ck('...and nothing moves under a mouse that has just moved in the log', w1.st === w0.st && !on(w1), JSON.stringify([w0, w1]));
       ck('...and the row\'s note ends above the pinned Continue row, not under it', w5.tail <= 1 || w5.top <= 5, JSON.stringify(w5));
       /* scroll to BACKGROUND, rest 8 s, then a row ticks (raise power 5, 1440x900: pulled from 1343 to 537 before the fix) */
-      await page.setViewportSize({ width: 1440, height: 900 });
+      /* 720 high since 2026-12-24: the five-step card is shorter, and at 900 the live row never left the window, so keeping the place proved nothing */
+      await page.setViewportSize({ width: 1440, height: 720 });
       await page.mouse.move(5, 5); await push(5, K - 2); await page.waitForTimeout(500);
       /* the background is behind More: open it, there is nothing to scroll to otherwise */
       await page.evaluate(function () { var b = document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await page.waitForTimeout(400);
