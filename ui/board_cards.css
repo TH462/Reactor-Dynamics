@@ -11,13 +11,20 @@
 .cc-ring, .cc-ctmt circle { fill: none; stroke: #94a3b0; stroke-width: 1.3; opacity: .5; } .cc-ctmt g path { fill: #94a3b0; opacity: .5; } .cc-drops { fill: none; stroke: #8fb6d6; stroke-width: 1.8; stroke-dasharray: 6 12; opacity: .5; display: none; } .cc-spraying .cc-drops { display: inline; } .cc-spraying .cc-ring, .cc-safety circle, .cc-safety g path { opacity: .9; }
 .cc-sump { fill: #4d7fae; opacity: .45; }
 .cc .cc-sg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 2; } .cc-half { fill: none; stroke: var(--tint); stroke-width: 1.6; opacity: .5; } .cc-half.cc-near { opacity: 1; stroke-width: 2.4; } .cc-half.cc-open { opacity: 1; stroke-width: 3.6; } .cc-half.cc-want, .cc-half.cc-want2 { stroke: #4fe3ff; opacity: 1; stroke-width: 3.4; }
-.cc-sys { cursor: pointer; opacity: .86; } .cc-sys * { stroke-linejoin: round; } .cc-edge { fill: var(--cc-back, #131c27); stroke: color-mix(in srgb, var(--tint) 66%, #0d1218); stroke-width: 1.6px; }
-.cc-sys { --cc-back: color-mix(in srgb, var(--tint) 12%, #0f1720); }
-.cc-bldg { fill: #1a242e; opacity: 1; } .cc-bldg.cc-near, .cc-bldg.cc-open { fill: #24313d; } .cc-bldg.cc-open ~ .cc-ctmt .cc-wall { stroke: #dbe6ee; } .cc-bldg.cc-near ~ .cc-ctmt .cc-wall { stroke: #b4c4d0; } .cc-sys.cc-other:not(.cc-bldg) { opacity: .62; } .cc-sys.cc-near { opacity: 1; --cc-back: color-mix(in srgb, var(--tint) 17%, #0f1720); } .cc-sys.cc-near .cc-edge { stroke: var(--tint); }
-.cc-sys.cc-open { opacity: 1; --cc-back: color-mix(in srgb, var(--tint) 21%, #0f1720); } .cc-sys.cc-open .cc-edge { stroke: var(--tint); stroke-width: 3px; }
-.cc-sys.cc-want .cc-edge, .cc-sys.cc-want2 .cc-edge { stroke: #4fe3ff; stroke-width: 3.4px; } .cc-sys.cc-want { opacity: 1; } .cc-sys.cc-want .cc-edge { animation: cc-pulse 1.4s ease-in-out infinite; }
+/* the zones: straight panels. cc-zone-a: panel and line. b: nothing at rest or open, the plant itself lights. c: a faint panel, its line on hover and when open. */
+.cc-sys { cursor: pointer; } .cc-edge { fill: color-mix(in srgb, var(--tint) 11%, #101922); stroke: color-mix(in srgb, var(--tint) 60%, #0d1218); stroke-width: 1.5px; }
+.cc-bldg { fill: #18212a; } .cc-bldg.cc-near, .cc-bldg.cc-open { fill: #24313d; } .cc-bldg.cc-open ~ .cc-ctmt .cc-wall { stroke: #dbe6ee; } .cc-bldg.cc-near ~ .cc-ctmt .cc-wall { stroke: #b4c4d0; }
+.cc-zone-c .cc-edge { stroke: transparent; } .cc-zone-b .cc-edge { fill: transparent; stroke: none; }
+.cc-sys.cc-other .cc-edge { fill: color-mix(in srgb, var(--tint) 5%, #10171f); stroke-opacity: .45; } .cc-sys.cc-near .cc-edge { fill: color-mix(in srgb, var(--tint) 17%, #101922); stroke: var(--tint); stroke-opacity: 1; stroke-width: 2px; }
+.cc-sys.cc-open .cc-edge { fill: color-mix(in srgb, var(--tint) 19%, #101922); stroke: var(--tint); stroke-width: 2.6px; }
+.cc-zone-b .cc-sys.cc-other .cc-edge, .cc-zone-b .cc-sys.cc-near .cc-edge, .cc-zone-b .cc-sys.cc-open .cc-edge { fill: transparent; stroke: none; }
+.cc .cc-sys.cc-want .cc-edge, .cc .cc-sys.cc-want2 .cc-edge { stroke: #4fe3ff; stroke-opacity: 1; stroke-width: 3px; } .cc-sys.cc-want .cc-edge { animation: cc-pulse 1.4s ease-in-out infinite; }
+/* what is not in hand steps back: the drawing more than the text (at least 4.5:1, test/verify_card_leaks_ui.js) */
+.cc .bd-tile, .cc [data-pipe], .cc .cc-tag, .cc .cc-part, .cc .cc-leads g, .cc .cc-tank, .cc .cc-ctmt, .cc .cc-shade { transition: opacity .16s linear; }
+.cc .cc-dim { opacity: .36; } .cc .cc-dim1 { opacity: .68; } .cc .cc-tag.cc-dim, .cc .cc-part.cc-dim { opacity: .86; } .cc .cc-tag.cc-dim .cc-u { opacity: 1; } .cc .cc-tag.cc-dim1, .cc .cc-part.cc-dim1 { opacity: .92; } .cc .cc-leads .cc-dim { opacity: .5; } .cc .cc-ctmt.cc-dim { opacity: .6; } .cc .cc-tank.cc-dim { opacity: .82; }
+.cc-shade { fill: #0f1720; opacity: .62; }
 @keyframes cc-pulse { 50% { stroke: #1f6f80; } }
-@media (prefers-reduced-motion: reduce) { .cc-sys.cc-want .cc-edge { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .cc-sys.cc-want .cc-edge { animation: none; } .cc .bd-tile, .cc [data-pipe], .cc .cc-tag, .cc .cc-part, .cc .cc-leads g, .cc .cc-tank, .cc .cc-ctmt, .cc .cc-shade { transition: none; } }
 .cc .cc-card { position: absolute; box-sizing: border-box; border-radius: 6px; padding: 6px 9px; font: 500 var(--fs)/var(--lh) var(--cc-font); color: #cbd7e0; text-align: left; z-index: 5; display: flex; flex-direction: column; margin: 0; }
 .cc .cc-fixed { background: #0b1524; border: 1px solid #2b4266; justify-content: space-between; }
 .cc .cc-title { font: 600 var(--ft)/var(--lh) var(--cc-font); color: #e6eef4; white-space: nowrap; letter-spacing: 0; }

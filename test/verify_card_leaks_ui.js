@@ -3,6 +3,8 @@
  * Every leak starts on the part it belongs to as THIS board draws it (read off the page, mirrored parts included), a leak inside the building stays
  * inside its wall, and no full-size leak covers a reading or a name button. Three window sizes, the relief valve and the two sizes of a cold leg break and a
  * tube leak too. INJECTED: today's board's own places -> the places go red. Today's board, without the flag, draws no leak.
+ * WITH A SYSTEM OPEN THE REST STEPS BACK (owner, 2026-12-25): machines, pipes and names of the others dim, their text stays at 4.5:1 or better. It means
+ * only "this panel does not control it": a machine in trouble dims too, its yellow or red figure and name do not. The pointer brings a zone up; a click on a dimmed machine opens its system.
  * Run: node test/verify_card_leaks_ui.js
  */
 'use strict';
@@ -63,6 +65,24 @@ function all() {
     }
     await p.close();
   }
+  /* ---- dimming ---- */
+  var D = await open('&board=cards', 1600, 1000); await D.emulateMedia({ reducedMotion: 'reduce' }); await D.evaluate(boot);
+  function dims() {
+    var o = {}, op = function (s) { var e = document.querySelector(s); return e ? +getComputedStyle(e).opacity : null; }, T1 = function (i) { return op('.bd-tile[data-item="' + i + '"]'); }, P = function (i) { return op('[data-pipe="' + i + '"]'); };
+    T.fresh(); RD.BoardCards.show(null); o.closed = document.querySelectorAll('.cc-dim, .cc-dim1').length; RD.BoardCards.show('primary');
+    o.own = [T1('pressurizer'), T1('reactorVessel'), T1('imrobpq4a70'), T1('steamGenerator'), P('pms2ktktnan'), op('[data-tag="imrr4fnxhlc"]'), op('[data-cc="primary"]')]; o.rest = [T1('turbineGenerator'), T1('condenser'), T1('imrppx5n1ay'), P('pmsgu7mar1c'), P('pms3l178g39')];
+    o.never = [T1('imrzl4b7g9m'), op('.cc-k-rods'), op('.cc-k-boron'), op('.cc-k-load')];
+    var lum = function (c) { return c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (a, v, i) { return a + v * [0.2126, 0.7152, 0.0722][i]; }, 0); }, rgb = function (e) { return getComputedStyle(e).color.match(/[\d.]+/g).slice(0, 3).map(Number); };
+    o.contrast = 99; [].forEach.call(document.querySelectorAll('.cc-tag.cc-dim .cc-lab, .cc-tag.cc-dim .cc-n, .cc-tag.cc-dim .cc-u'), function (e) { if (!e.getClientRects().length || !e.textContent) return; var a = +getComputedStyle(e.closest('.cc-tag')).opacity * (e.classList.contains('cc-u') ? +getComputedStyle(e).opacity : 1), bg = [27, 37, 47], f = rgb(e).map(function (v, i) { return v * a + bg[i] * (1 - a); }), r = (lum(f) + 0.05) / (lum(bg) + 0.05); if (r < o.contrast) { o.contrast = +r.toFixed(2); o.least = e.textContent; } });
+    RD.BoardCards.show('turbine'); T.cmd({ action: 'inject_failure', failure_id: 'rcp_seal_leak', severity: 1 }); T.adv(2); o.leak = [T1('imrobpq4a70'), T1('steamGenerator')];
+    T.fresh(); T.cmd({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); T.adv(40); o.alarm = [T1('pressurizer'), op('[data-cc="primary"]'), T1('coolingTower')]; o.odd = []; RD.BoardCards.show('secondary'); T.cmd({ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }); T.cmd({ action: 'open_porv_manual' }); T.adv(30); [].forEach.call(document.querySelectorAll('.cc-tag:not([hidden])'), function (e) { var m = /(\d+), (\d+), (\d+)/.exec(getComputedStyle(e.querySelector('.cc-copy')).color); if (+m[1] > 200 && +m[3] < 170) o.odd.push(+getComputedStyle(e).opacity); }); T.fresh(); RD.BoardCards.show('primary'); return o;
+  }
+  var okDim = function (o) { return o.closed === 0 && o.own.concat(o.never).every(function (v) { return v === 1; }) && o.rest.every(function (v) { return v < 0.5; }) && o.leak[0] < 0.5 && o.alarm[0] < 0.5 && o.alarm[1] === 1 && o.alarm[2] === 1 && o.odd.length > 0 && o.odd.every(function (v) { return v === 1; }); };
+  r = await D.evaluate(dims); ck('DIM: with Primary open the rest steps back, a machine in trouble too; never a yellow or red figure or name, the top row or the controls', okDim(r), r); ck('DIM: dimmed text is 4.5:1 or better', r.contrast >= 4.5, [r.contrast, r.least]);
+  var c = await D.evaluate(function () { var r = document.querySelector('.bd-tile[data-item="condenser"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); await D.mouse.move(c[0], c[1]); await D.waitForTimeout(150);
+  var up = await D.evaluate(function () { return [+getComputedStyle(document.querySelector('.bd-tile[data-item="condenser"]')).opacity, +getComputedStyle(document.querySelector('.bd-tile[data-item="imrobph7xrq"]')).opacity]; }); await D.mouse.click(c[0], c[1]);
+  ck('DIM: the pointer brings a system up, a click opens it', up[0] === 1 && up[1] < 0.5 && await D.evaluate(function () { return RD.BoardCards.state().open; }) === 'turbine', up);
+  await D.addStyleTag({ content: '.cc .cc-dim { opacity: 1 !important; }' }); r = await D.evaluate(dims); ck('INJECTED nothing dims -> DIM goes red', !okDim(r)); await D.close();
   var q = await open('', 1600, 1000); r = await q.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); s.advanceCycles(20); RD.PwrBoard.render(s.assembleSnapshot()); return [RD.FailArt.on, document.querySelectorAll('[data-failart]').length]; });
   ck('today\'s board, no flag: no leak is drawn', r[0] === false && r[1] === 0, r); await browser.close();
   console.log('\n' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);

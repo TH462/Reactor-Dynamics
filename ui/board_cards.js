@@ -13,13 +13,15 @@
   'use strict';
   var RD = window.RD = window.RD || {}, NS = 'http://www.w3.org/2000/svg';
   var which = /[?&]board=cards(?=&|$)/.test(location.search || '');
-  var ARR = (/[?&]arr=([a-z])\b/.exec(location.search || '') || [])[1], LAY = null, MADE = null;   // the arrangement: ui/board_layout.js
+  /* &zone=: how a system's zone is drawn. a: panel and line; b: nothing, the plant itself says it: a
+   * system lights and the rest steps back; c: a faint panel, the line on hover and when open. b is the default: with the rest dimmed, a line says it twice. */
+  var ZONE = (/[?&]zone=([abc])\b/.exec(location.search || '') || [])[1] || 'b', LAY = null;   // where everything stands: ui/board_layout.js
   var TOP = -6, Y0 = 118, Y1 = 792, small = false, PANEL, BOUNDS, GW;
   /* A small window (1366x768) draws the same diagram at about 0.55: type that is 11 px there is 20 px here. The width such a window has to
    * spare goes to the panel, in two columns. Decided once, when the board is mounted: it never changes by itself. */
   function size() {
     small = window.innerHeight < 860 || window.innerWidth < 1440;
-    LAY = RD.BoardLayout.build(ARR, small); MADE = RD.BoardLayout.made[RD.BoardLayout.SETS[ARR] ? ARR : RD.BoardLayout.PICK]; TAGS = small ? MADE.tagsSmall : MADE.tags;
+    LAY = RD.BoardLayout.build(null, small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = small ? made.tagsSmall : made.tags;
     var pw = small ? 690 : 300;
     PANEL = { x: 1466, y: small && LAY.strip ? 204 : Y0, w: pw, h: Y1 - (small && LAY.strip ? 204 : Y0) }; BOUNDS = { x: 518, y: TOP - 8, w: 1478 + pw - 518, h: Y1 - TOP + 16 }; GW = (BOUNDS.w - 24 + 5) / 6;
   }
@@ -41,7 +43,7 @@
   /* A reading's place, worked out by tools/board_card_outlines.js: [x, y, group, always, line, how]. x, y = its top left ('r' in how: top right). line =
    * points, the last one on the part. how: k the short name, 1 one line, r right-aligned, n no name (it stands inside its part), v a valve or dump
    * that also shows whenever it is open, s a valve that also shows whenever it is not open.
-   * The backing behind each system comes from the same tool: one outline round its machines and pipes. No two overlap, so a click is never ambiguous. */
+   * The zone behind each system is RD.BoardLayout zones(): straight sides, no two overlap, so a click is never ambiguous. */
   var TAGS;
   /* the parts a press on the plant finds for each machine of the panel */
   var HIT = { 'Coolant pump': ['imrobpq4a70'], Pressurizer: ['pressurizer'], 'Relief valves': ['porv', 'imrsi2svtgn', 'bdSafetyValve', 'imrppb3kuav'], 'Main feed': ['imrobph7xrq', 'imrqvzbd9hd', 'imrqrnclhn'], 'Auxiliary feed': ['ims2k81zwi8', 'imrpp2g2m8k'], 'Main steam valve': ['imrpp99kx2y'], 'Steam dump': ['imrprmm4u5q'], 'Steam to air': ['imsgu6qi776'],
@@ -181,11 +183,11 @@
   function mounted() {
     if (!on) return;
     var stage = document.querySelector('.pwr-board-stage'), doc = ctx.doc, keep = {};
-    stage.classList.add('cc'); stage.classList.toggle('cc-small', small);
+    stage.classList.add('cc', 'cc-zone-' + ZONE); stage.classList.toggle('cc-small', small);
     by = {}; homeOf = {}; doc.items.forEach(function (i) { by[i.id] = i; if (i.kind === 'component') keep[i.id] = 1; });
     el = { stage: stage, parts: {}, bodies: {}, copies: [], tags: {}, tiles: {}, hue: {}, near: null };
     stage.classList.toggle('cc-strip', LAY.strip); Object.keys(LAY.flip).forEach(function (i) { tile(i).classList.add('cc-flip'); });
-    [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small && a[0] !== 'ims3vqox0fc' ? 40 : 17)) / 2 + 3, w); });
+    [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small && a[0] !== 'ims3vqox0fc' ? 40 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
     GAUGES.forEach(function (g, i) {
       [].forEach.call(tile(g).querySelectorAll('div, span'), function (e) { var min = small ? 20 : 13.2 / ((GW - 5) / 220), f = parseFloat(e.style.fontSize); if (f && f < min) e.style.fontSize = min.toFixed(1) + 'px'; if (!e.children.length) { if (e.textContent === 'AVG COOLANT TEMPERATURE') e.textContent = 'AVG COOLANT TEMP'; if (small && e.textContent === 'STEAM GENERATOR LEVEL') e.textContent = 'STEAM GEN. LEVEL'; } });
       var t = tile(g), k = (GW - 5) / 220; t.style.left = (530 + i * GW) + 'px';
@@ -242,12 +244,12 @@
   }
   /* ---- the backings ---- */
   function backs() {
-    var WALL = LAY.wall.join(' '), xs = LAY.o.mirror ? function (x) { return 1978 - x; } : function (x) { return x; }, W = LAY.o.wall, mid = xs((W[0] + W[1]) / 2), ry = W[2] + 34, DROPS = [], i, FANS = LAY.o.fans.map(function (f) { return [xs(f[0]), f[1]]; }); for (i = -5; i < 6; i++) DROPS.push(mid + i * 19);
+    var WALL = LAY.wall.join(' '), W = LAY.o.wall, mid = (W[0] + W[1]) / 2, ry = W[2] + 34, DROPS = [], i, FANS = LAY.o.fans; for (i = -5; i < 6; i++) DROPS.push(mid + i * 19);
     var g = sv('svg', { 'class': 'cc-backs', width: 2400, height: 1600, 'aria-hidden': 'true' });
     el.sys = { containment: sv('path', { d: WALL, 'class': 'cc-sys cc-bldg cc-g-containment', 'data-sys': 'containment' }, g) };
-    Object.keys(MADE.outline).forEach(function (k) {
+    Object.keys(LAY.zones).forEach(function (k) {
       var o = el.sys[k] = sv('g', { 'class': 'cc-sys cc-g-' + k, 'data-sys': k }, g);
-      sv('path', { d: MADE.outline[k], 'class': 'cc-edge' }, o);
+      sv('path', { d: RD.BoardLayout.room(LAY.zones[k], 10), 'class': 'cc-edge' }, o);
     });
     /* over the backings and under every machine: the wall, and what works inside it */
     var c = el.ctmt = sv('g', { 'class': 'cc-ctmt' }, g); sv('clipPath', { id: 'ccBldg' }, c).appendChild(sv('path', { d: WALL }));
@@ -257,7 +259,32 @@
     el.fans = FANS.map(function (f) { var o = sv('g', { transform: 'translate(' + f + ')' }, c); sv('circle', { r: 9 }, o); return sv('path', { d: 'M0 0C-4 -3 -3 -8 0 -8C2 -6 2 -3 0 0C4 0 8 1 7 4C4 5 1 3 0 0C0 4 -3 8 -6 6C-6 3 -3 1 0 0' }, o); });
     ['cc-wash', 'cc-wall', 'cc-core'].forEach(function (n) { sv('path', { d: WALL, 'class': n }, c); });
     el.stage.insertBefore(g, el.stage.firstChild);
-    var h = sv('svg', { 'class': 'cc-sg', width: 2400, height: 1600, 'aria-hidden': 'true' }, el.stage); el.sg = {}; Object.keys(STEAM_GEN).forEach(function (k) { el.sg[k] = sv('path', { d: STEAM_GEN[k], transform: 'translate(' + (LAY.at.steamGenerator.x + (LAY.flip.steamGenerator ? 149 : 0)) + ' ' + LAY.at.steamGenerator.y + ')' + (LAY.flip.steamGenerator ? ' scale(-1 1)' : '') + ' translate(-960 -245)', 'class': 'cc-half cc-g-' + k }, h); });
+    var h = sv('svg', { 'class': 'cc-sg', width: 2400, height: 1600, 'aria-hidden': 'true' }, el.stage); el.sg = {}; el.shade = {}; var SG = 'translate(' + (LAY.at.steamGenerator.x - 960) + ' ' + (LAY.at.steamGenerator.y - 245) + ')'; Object.keys(STEAM_GEN).forEach(function (k) { el.sg[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-half cc-g-' + k }, h); el.shade[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-shade' }, h); });
+  }
+  /* ---- WITH A SYSTEM OPEN THE REST STEPS BACK (owner, 2026-12-25: "Dim the sections that are not being controlled when a control card is open.") ----
+   * Opacity on whole machines, pipes and names, set only when it changes; the drawing dims more than the text. Dimmed means ONE thing: this panel
+   * does not control it ("Don't use dimming for issue highlight that should be done using the boards colors yellow and red"). So a machine in trouble dims like the rest;
+   * a figure or a name that is yellow or red, or that a walkthrough points at, keeps its full colour. Hovering a zone brings it up. */
+  var TEES = { ims2kt7fu64: 'primary', ims2k3q7ehq: 'primary', ims2k1rhzh3: 'primary', bdSprayTee: 'primary', ims3yt5oyp8: 'primary', ims3x2n4o2p: 'primary', imsgu024ehh: 'secondary', imsgu622dld: 'secondary', ims31q71cmu: 'secondary', ims3x01kvp4: 'inventory' };
+  function inHouse(id, a) { return a && a[1] + a[3] / 2 < LAY.o.wall[1]; }
+  function level(k, id, inside) {   // 0 full, 1 a little back, 2 back
+    var n = el.near; if (!open) return ZONE === 'b' && n && n !== k && n !== 'containment' && n !== 'reactor' ? 1 : 0;
+    if (k === open || k === n || (open === 'reactor' && id === 'reactorVessel')) return 0; return open === 'containment' && inside ? 1 : 2;
+  }
+  function set(e, v) { if (e && e.__ccDim !== v) { e.__ccDim = v; e.classList.toggle('cc-dim', v === 2); e.classList.toggle('cc-dim1', v === 1); } }
+  function dim() {
+    if (!el || !el.sg) return; var G = el.guide || {}, H = el.hot || {};
+    LAY.items.forEach(function (q) {
+      var id = q[0], a = LAY.parts[id], k = a ? a[0] : TEES[id] || 'primary', e = el.tiles[id] || (el.tiles[id] = tile(id)), box = a || [0, q[1].left, 0, q[1].width], v = level(k, id, inHouse(id, box));
+      if (id === 'steamGenerator') {   // two systems in one machine: the half that is not in hand steps back
+        var p = level('primary', id, true), s = level('secondary', id, true); v = p && s ? Math.min(p, s) : 0; el.shade.primary.style.opacity = p > v ? '' : 0; el.shade.secondary.style.opacity = s > v ? '' : 0;
+      } set(e, v);
+    });
+    [].forEach.call(el.stage.querySelectorAll('[data-pipe]'), function (g) { var id = g.getAttribute('data-pipe'), w = LAY.ways.filter(function (x) { return x[0] === id; })[0]; set(g, level(LAY.whose[id], id, w && (w[1][0] + w[w.length - 1][0]) / 2 < LAY.o.wall[1])); });
+    [].forEach.call(el.stage.querySelectorAll('.cc-tank'), function (t) { set(t, level('inventory')); });
+    Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], v = (t.v && t.v.odd) || G[i] || H[i] ? 0 : level(t.g, RD.BoardLayout.READS[i][3], t.g === 'primary'); set(t.e, v); set(t.l, v); });
+    Object.keys(el.parts).forEach(function (k) { var b = el.parts[k].b; set(b, k === 'reactor' || /cc-is-|cc-want/.test(b.className) ? 0 : level(k, k)); });
+    set(el.ctmt, level('containment'));
   }
   function fansOn(s) { return (s.true_state || {}).ac_available !== false; }   // as the engine drives them (#894): all four in normal operation, off when the power is lost
   /* moved once per paint, as the plant's pumps are: nothing here has a timer */
@@ -271,11 +298,11 @@
   function sysAt(e) {
     if (e.target.closest('button, input, .cc-card, .cc-panel, .bd-pop')) return null;
     var t = e.target.closest('.cc-tag'); if (t) return el.tags[t.getAttribute('data-tag')].g;
-    var R = el.stage.getBoundingClientRect(), z = R.width / 2400, x = (e.clientX - R.left) / z, y = (e.clientY - R.top) / z; var q0 = LAY.at.steamGenerator; x -= q0.x; y -= q0.y; if (LAY.flip.steamGenerator) x = 149 - x; if (x > 24 && x < 148 && y > 17 && y < 321) return y > 255 || (x > 38 && x < 134 && y > 174) ? 'primary' : 'secondary';
+    var R = el.stage.getBoundingClientRect(), z = R.width / 2400, x = (e.clientX - R.left) / z, y = (e.clientY - R.top) / z; var q0 = LAY.at.steamGenerator; x -= q0.x; y -= q0.y; if (x > 24 && x < 148 && y > 17 && y < 321) return y > 255 || (x > 38 && x < 134 && y > 174) ? 'primary' : 'secondary';
     var L = document.elementsFromPoint(e.clientX, e.clientY); for (var i = 0; i < L.length; i++) { var q = L[i].closest && L[i].closest('.cc-sys'); if (q) return q.getAttribute('data-sys'); } return null;
   }
   function machine(k, e) { var r = el.stage.getBoundingClientRect(), z = r.width / 2400, x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z, m = null; [14, 34].forEach(function (g) { PARTS[k].parts.forEach(function (p) { (HIT[p[0]] || []).forEach(function (i) { var a = LAY.parts[i]; if (!m && x >= a[1] - g && x <= a[1] + a[3] + g && y >= a[2] - g && y <= a[2] + a[4] + g) m = p[0]; }); }); }); return m; }
-  function near(k) { if (el.near === k) return; el.near = k; Object.keys(el.parts).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-near', i === k); }); }); el.stage.classList.toggle('cc-point', !!k); }
+  function near(k) { if (el.near === k) return; el.near = k; Object.keys(el.parts).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-near', i === k); }); }); el.stage.classList.toggle('cc-point', !!k); dim(); }
   function idIn(x) { if (x.getAttribute('data-tag')) return x.getAttribute('data-tag'); var c = [].filter.call(x.querySelectorAll('[data-rd], .cc-tile'), function (q) { return TAGS[q.getAttribute('data-rd') || q.getAttribute('data-item')]; })[0]; return c && (c.getAttribute('data-rd') || c.getAttribute('data-item')); }
   function link(id) {
     if (!el || el.link === id) return; el.link = id;
@@ -300,7 +327,7 @@
     Object.keys(el.parts).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === k); x.classList.toggle('cc-other', !!k && i !== k); }); });
     put(el.ptitle, k ? word(PARTS[k].title) : 'Controls');
     if (k) { el.slot.appendChild(el.bodies[k]); el.parts[k].b.setAttribute('aria-expanded', 'true'); } else el.slot.appendChild(el.idle);
-    var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide();
+    var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();
   }
   /* A walkthrough lights a control that may be inside a closed system: then the system is lit, and a reading is lit at its place on the diagram. */
   function guide() {
@@ -311,22 +338,22 @@
       var g = homeOf[id]; if (PARTS[g] && g !== open && (!TAGS[id] || c === 'ckl-step-glow')) want[g] = c === 'ckl-step-glow' && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
     }); });
     Object.keys(el.parts).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); }); });
-    Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-guide', !!lit[i]); }); el.guide = lit; tags();
+    Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-guide', !!lit[i]); }); el.guide = lit; tags(); dim();
   }
   function tags() {
     var G = el.guide || {};
     Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], v = t.v || {}, yes = !!(t.always || t.g === open || v.odd || G[i] || (t.how.indexOf('v') >= 0 && parseFloat(v.n) > 0) || (t.how.indexOf('s') >= 0 && v.shut)); if (t.e.hidden === yes) t.e.hidden = !yes; if (t.l) t.l.style.display = yes ? '' : 'none'; });
   }
   function alarms(s) {
-    var P = ctx.protection && ctx.protection(), rowsOf = {}, out = {}; ((P && P.alarms) || []).forEach(function (a) { rowsOf[a.id] = a; });
+    var P = ctx.protection && ctx.protection(), rowsOf = {}, out = {}, hot = {}; ((P && P.alarms) || []).forEach(function (a) { rowsOf[a.id] = a; });
     (s.alarms || []).forEach(function (a) {
       var p = a.state !== 'clear' && PRIO[a.priority], w = rowsOf[a.id]; if (!p || (w && w.instrument === 'tavg_rate')) return;   // a rate alarm names no one part
       var hs = PLACE[a.id] ? [PLACE[a.id]] : [];
-      if (!hs.length && w) { var k = w.instrument, ids = deps[k] || drv().readoutDeps(k, s); if (ids.length) deps[k] = ids; ids.forEach(function (i) { var h = GHOME[i] || homeOf[i]; if (PARTS[h] && hs.indexOf(h) < 0) hs.push(h); }); hs = hs.slice(0, 1); }
+      if (!hs.length && w) { var k = w.instrument, ids = deps[k] || drv().readoutDeps(k, s); if (ids.length) deps[k] = ids; ids.forEach(function (i) { i = SAME[i] || i; hot[i] = 1; var h = GHOME[i] || homeOf[i]; if (PARTS[h] && hs.indexOf(h) < 0) hs.push(h); }); hs = hs.slice(0, 1); }
       hs.forEach(function (h) { (out[h] = out[h] || []).push({ p: p, t: a.tile_label }); });
     });
     Object.keys(out).forEach(function (h) { out[h].sort(function (a, b) { return b.p - a.p; }); });
-    return out;
+    el.hot = hot; return out;
   }
   function tick(s) {
     if (!on || !el || !s) return;
@@ -345,7 +372,7 @@
       if (e.copy) { var q = src(e.copy, s); put(e.nt, q.n + ' ' + q.u); } else put(e.nt, tone === 'r' ? 'Urgent' : tone === 'y' ? 'Check' : e.inside || main);
       ['y', 'r'].forEach(function (c) { e.b.classList.toggle('cc-is-' + c, tone === c); });
     });
-    if (!open) idle(todo);
+    dim(); if (!open) idle(todo);
   }
   /* nothing open: what needs attention, each line opening its system */
   function idle(todo) {
@@ -355,5 +382,5 @@
     todo.slice(0, 6).forEach(function (x) { var b = mk('button', 'cc-todo cc-c-' + x.c + ' cc-g-' + x.k), t = b.appendChild(mk('span', 'cc-txt')); b.type = 'button'; t.appendChild(mk('b', '', x.t)); t.appendChild(mk('span', 'cc-lab', word(PARTS[x.k].title))); b.appendChild(mk('span', 'cc-chev')); b.addEventListener('click', function () { show(x.k, x.m); }); b.addEventListener('mouseenter', function () { near(x.k); }); el.idle.appendChild(b); });
     if (todo.length > 6) el.idle.appendChild(mk('p', '', 'And ' + (todo.length - 6) + ' more in the alarm list.'));
   }
-  RD.BoardCards = { prepare: prepare, mounted: mounted, tick: tick, show: function (k) { show(k); }, state: function () { return { arr: ARR || RD.BoardLayout.PICK, on: on, small: small, open: open, left: el && el.left, mark: mark, near: el && el.near }; } };
+  RD.BoardCards = { prepare: prepare, mounted: mounted, tick: tick, show: function (k) { show(k); }, state: function () { return { zone: ZONE, on: on, small: small, open: open, left: el && el.left, mark: mark, near: el && el.near }; } };
 })();
