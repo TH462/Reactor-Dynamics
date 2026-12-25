@@ -609,7 +609,7 @@ function ck(name, ok, detail) {
   await lp2.page.evaluate(function () { var b = document.querySelector('.wt-continue.ready'); if (b) b.click(); });
   await lp2.page.waitForTimeout(2500);
   var lpIn = await lpState();
-  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 95 }); });
+  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 75 }); });
   await lp2.page.waitForTimeout(2500);
   var lpCut = await lpState();
   ck('QW9 Shutdown Part 1 step 2 opens at 1x and the walkthrough sets 10x once the first LOAD cut lands', lpIn.step === 1 && lpIn.speed === 1 && lpCut.step === 1 && lpCut.speed === 10, JSON.stringify([lpIn, lpCut]));
@@ -640,7 +640,7 @@ function ck(name, ok, detail) {
   ck('QW9 when step 2\'s rows are met the walkthrough hands the clock back to 1x and #warpInfo says why', !!lpDone && lpDone.step === 1 && lpDone.speed === 1 && /^Step done/.test(lpDone.info), JSON.stringify(lpDone));
   await lp2.page.evaluate(function () { var b = document.querySelector('.wt-continue.ready'); if (b) b.click(); });
   await lp2.page.waitForTimeout(2000);
-  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 70 }); });
+  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 50 }); });
   await lp2.page.waitForTimeout(2500);
   var lp3 = await lpState();
   ck('QW9 step 3 (no chart pair): the plain line "The walkthrough set the speed to 10x." after the first cut', lp3.step === 2 && lp3.speed === 10 && lp3.info === 'The walkthrough set the speed to 10\u00d7.', JSON.stringify(lp3));
