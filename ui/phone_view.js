@@ -113,6 +113,42 @@
   var LINES = [['ims3w1cb6jc', 720, 581, 661], ['imsgti1p0rm', 912, 581, 661], ['imrmstovyli', 1132, 395, 661]];
 
   var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null, left0 = false, setKey = null;
+  /* The trial arrangements (ui/phone_layouts.js, ?phone=a | b | c): their data takes the place of the tables above for this page. */
+  var lay = null, which = (/[?&]phone=([abc])\b/.exec(location.search) || [])[1], page = 0;
+  function pick0() {
+    if (!which || !RD.PhoneLayouts) return;
+    var w = window.innerWidth, probe = mk('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(probe);
+    var safe = probe.offsetHeight; document.body.removeChild(probe);
+    lay = RD.PhoneLayouts.build[which]((window.innerHeight - safe - (which === 'b' ? 111 : which === 'c' ? 203 : 157)) / (w / RD.PhoneLayouts.width[which]));
+    BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; TAGS = lay.tags; CARDS = lay.cards; ZONES = lay.zones; LINES = lay.lines;
+    READS.forEach(function (q) { q.key = q[0]; if (WORDS[q[0]]) q[0] = WORDS[q[0]]; });
+  }
+  function layDoc(D) {
+    var by = {}, items = [], s = sheetIds(), like = { pvRhrTee: 'ims2k3q7ehq', pvLetdown: 'imrppxt2aqd', pvRhrValve: 'imrppxt2aqd' };
+    D.items.forEach(function (i) { by[i.id] = i; });
+    lay.items.forEach(function (q) { var o = Object.assign(cp(by[q[0]] || by[like[q[0]]] || {}), { id: q[0], clickable: false }, q[1]); items.push(o); });
+    controlIds(D).concat(Object.keys(s)).forEach(function (i) { if (by[i] && (s[i] || !ELSEWHERE[i] || i === 'imrqr8ecji6') && !items.some(function (o) { return o.id === i; })) items.push(cp(by[i])); });
+    var pipes = lay.pipes.map(function (q) {
+      var o = D.pipes.filter(function (z) { return z.id === (q[0] === 'pvRhr' ? 'pms3l18h7og' : q[0]); })[0]; o = cp(o);
+      o.id = q[0]; o.from = q[1]; o.to = q[2]; o.phase = q[3]; o.size = q[4]; o.waypoints = q[5]; return o;
+    });
+    return { grid: D.grid, items: items, pipes: pipes };
+  }
+  /* The three parts the desktop has only as keys take their state from those keys. */
+  function drawExtra(s) {
+    Object.keys(RD.PhoneLayouts.EXTRA).forEach(function (id) {
+      var c = RD.PwrBoard.componentInstance(id); if (!c) return;
+      var open = !!drv().buttonActive({ id: RD.PhoneLayouts.EXTRA[id] }, s), f = drv().pipeFlow('pms3l18h7og', s) || {};
+      if (id === 'pvCooler') c.update({ on: open }); else c.update({ openFrac: open ? 1 : 0, contents: 'water', temp: id === 'pvLetdown' ? drv().pipeTemp('pms3l18h7og', s) : (s.instruments || {}).tcold, flow: open, speed: f.speed || 1, sys: 'letdown' });
+    });
+  }
+  function opened(id) {   // the word is what the drawing beside it is given
+    return function (s) { var p = drv().compProps({ id: id }, s), o = p && p.openFrac; if (o == null) return null; return { text: o >= 0.98 ? 'Open' : o <= 0.02 ? 'Shut' : Math.round(o * 100) + '%', color: o <= 0.02 ? '#9db0be' : '' }; };
+  }
+  var WORDS = { msiv: opened('imrpp99kx2y'), block: opened('imrppb3kuav'), adv: opened('imsgu6qi776'), accv: opened('imrppxt2aqd'), afwv: opened('imrpp2g2m8k'),
+    surWord: function (s) { return surWord(s); }, injWord: function (s) { return injWord(s); }, rhrWord: function (s) { return rhrWord(s); },
+    acc: function (s) { var o = reading('imrpq0n2ujv', s); return o && { text: o.text, unit: '%', color: o.color }; },
+    letdown: function (s) { return reading('imsgti0gnpf', s); } };
   function $(id) { return document.getElementById(id); }
   function app() { return document.querySelector('.app'); }
   function drv() { return RD.PwrBoardDriver; }
@@ -150,6 +186,7 @@
     return o;
   }
   function phoneDoc() {
+    if (lay) return layDoc(desktopDoc());
     var D = desktopDoc(), by = {}, items = [], s = sheetIds();
     D.items.forEach(function (i) { by[i.id] = i; });
     function add(id, o) { if (!by[id]) return; var q = cp(by[id]); for (var k in (o || {})) q[k] = o[k]; items.push(q); return q; }
@@ -199,7 +236,9 @@
     document.documentElement.classList.toggle('pv-on', on);
     app().classList.toggle('pv', on);
     viewport(on);
+    app().classList.toggle('pv-trial', on && !!which); ['a', 'b', 'c'].forEach(function (k) { app().classList.toggle('pv-lay-' + k, on && which === k); });
     if (!on) return;
+    pick0();
     el.sheet = mk('div', 'pv-sheet bd-cards'); el.sheet.setAttribute('role', 'dialog');
     by = {}; c.doc = phoneDoc(); c.doc.items.forEach(function (i) { by[i.id] = i; }); c.bounds = BOUNDS; c.keyHosts = [el.sheet]; c.popHost = el.sheet;
   }
@@ -230,7 +269,7 @@
       var v = mk('b'); v.appendChild(document.createTextNode('')); b.appendChild(v);
       var u = mk('u'); u.appendChild(document.createTextNode('')); b.appendChild(u);
       g.v = v; g.u = u; g.src = tile(g[1]).querySelector('.bd-ip-val'); g.unit = g.src.nextElementSibling;
-      el.gauges.appendChild(b);
+      if (lay && lay.gaugeAt) { b.classList.add('pv-on-plant'); g.el = b; } else el.gauges.appendChild(b);
     });
     a.insertBefore(el.gauges, a.firstChild); a.insertBefore(el.top, a.firstChild);
     /* bottom bar: the board's own SCRAM button, then the panels */
@@ -247,7 +286,7 @@
     var NS = 'http://www.w3.org/2000/svg'; el.leads = document.createElementNS(NS, 'svg'); el.leads.setAttribute('class', 'pv-leads'); el.leads.setAttribute('aria-hidden', 'true');
     LEADS.forEach(function (p) { var l = document.createElementNS(NS, 'polyline'); l.setAttribute('data-of', p[0]); l.setAttribute('data-part', p[1]); el.leads.appendChild(l); el.leads.appendChild(document.createElementNS(NS, 'circle')); }); el.over.appendChild(el.leads);
     READS.forEach(function (q) {
-      q.el = mk('div', 'pv-read' + (q[4] ? ' pv-' + q[4] : '')); q.el.setAttribute('data-of', q[0]);
+      q.el = mk('div', 'pv-read' + (q[4] ? ' pv-' + q[4].split(' ').join(' pv-') : '')); q.el.setAttribute('data-of', q.key || q[0]);
       if (q[1]) q.el.appendChild(mk('i', '', q[1]));
       q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.el.appendChild(q.v);
       el.over.appendChild(q.el);
@@ -258,6 +297,8 @@
       el.over.appendChild(t.el);
     });
     ZONES.forEach(function (z) { z.el = btn('pv-zone', null, function () { toggleSheet(z[0], z.el); }, z[1]); el.over.appendChild(z.el); });
+    if (lay && lay.gaugeAt) GAUGES.forEach(function (g) { el.over.appendChild(g.el); });
+    if (which === 'c') pages(a);
     CARDS.forEach(function (c) {
       c.el = btn('pv-card', null, function () { toggleSheet(c[0], c.el); });
       c.el.appendChild(mk('i', '', c[1])); c.v = mk('b'); c.v.appendChild(document.createTextNode('')); c.el.appendChild(c.v);
@@ -272,6 +313,21 @@
     obs = new MutationObserver(playState); obs.observe($('playBtn'), { attributes: true, attributeFilter: ['class'] });
     lastRunning = null; playState();
     ro = new ResizeObserver(place); ro.observe(wrap); place();
+  }
+
+  /* Layout C: two screens side by side, a key for each and a swipe. */
+  function pages(a) {
+    el.tabs = mk('div', 'pv-tabs'); page = 0;
+    ['Reactor side', 'Steam side'].forEach(function (n, i) { el.tabs.appendChild(btn('pv-key', n, function () { turnTo(i); })); });
+    a.insertBefore(el.tabs, el.bar);
+    var x0 = null, y0 = 0;
+    el.over.addEventListener('touchstart', function (e) { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
+    el.over.addEventListener('touchend', function (e) { if (x0 === null) return; var t = e.changedTouches[0], d = t.clientX - x0; if (Math.abs(d) > 50 && Math.abs(d) > 1.6 * Math.abs(t.clientY - y0)) turnTo(d < 0 ? 1 : 0); x0 = null; }, { passive: true });
+    turnTo(0);
+  }
+  function turnTo(i) {
+    closeSheet(); page = i; app().classList.toggle('pv-page2', i === 1);
+    [].forEach.call(el.tabs.children, function (b, n) { b.classList.toggle('pv-here', n === i); b.setAttribute('aria-pressed', String(n === i)); });
   }
 
   function buildSheets() {
@@ -348,6 +404,7 @@
       var zw = Math.max(44, z[4] * k), zh = Math.max(44, z[5] * k);
       at(z.el, z[2] - (zw / k - z[4]) / 2, z[3] - (zh / k - z[5]) / 2); z.el.style.width = zw.toFixed(1) + 'px'; z.el.style.height = zh.toFixed(1) + 'px';
     });
+    if (lay && lay.gaugeAt) GAUGES.forEach(function (g) { var q = lay.gaugeAt[g[0]]; at(g.el, q[0], q[1]); g.el.style.width = (q[2] * k).toFixed(1) + 'px'; });
     if (open) reveal();
   }
 
@@ -431,7 +488,7 @@
     if (left0) { left0 = false; if (hook.guided()) hook.showGuide(); }
     if (moved) return;
     if (!on || !el.over) return;
-    READS.forEach(function (q) { show(q.v, q, reading(q[0], s, q[5])); });
+    READS.forEach(function (q) { if (q.key === 'imsgsup') return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); }); if (lay) drawExtra(s);
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
     LINES.forEach(function (l) { var o = reading(l[0], s), run = !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
     GAUGES.forEach(function (g) {
@@ -462,5 +519,5 @@
   }
 
   RD.PhoneView = { init: init, prepare: prepare, mounted: mounted, tick: tick, active: function () { return on; },
-    homes: homes, open: function () { return open; }, openSheet: openSheet, closeSheet: closeSheet, panel: function () { return panel; }, sheets: function () { return Object.keys(sheets); } };
+    homes: homes, open: function () { return open; }, openSheet: openSheet, turnTo: function (i) { if (el.tabs) turnTo(i); }, layout: function () { return lay; }, closeSheet: closeSheet, panel: function () { return panel; }, sheets: function () { return Object.keys(sheets); } };
 })();

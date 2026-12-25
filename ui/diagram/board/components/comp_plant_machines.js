@@ -58,7 +58,7 @@
       return g;
     };
     T.flange = function (x, y, d, level) { return K.flange({ x: x, y: y, angle: level ? 0 : 90, d: d, over: 2.6, t: 3 }); };
-    T.panel = function (x, y, w, hh) { var c = PANEL[cfg.loop] || PANEL.P; return h('rect', { x: x + 0.5, y: y + 0.5, width: w - 1, height: hh - 1, rx: 3, fill: c[0], stroke: c[1], strokeWidth: 1 }); };
+    T.panel = function (x, y, w, hh) { if (cfg.bare) return h('g');   /* no readings laid over it: the phone */ var c = PANEL[cfg.loop] || PANEL.P; return h('rect', { x: x + 0.5, y: y + 0.5, width: w - 1, height: hh - 1, rx: 3, fill: c[0], stroke: c[1], strokeWidth: 1 }); };
     T.title = function (x, y, size, gap) {   // `gap`: letter spacing, for a name that must fit a tank
       var t = h('div', { className: 'bd-box-title' }, cfg.title || '');
       t.style.cssText = 'left:' + x + 'px;top:' + y + 'px;font-size:' + (size || 12) + 'px;' + (gap ? 'letter-spacing:' + gap + ';' : '') + 'color:' + (PANEL[cfg.loop] || PANEL.P)[2];

@@ -145,3 +145,21 @@ html.pv-on .manual-nav { flex: none; flex-direction: row; gap: 6px; padding: 6px
 html.pv-on .manual-nav button { flex: none; min-height: 44px; padding: 0 12px; font-size: 14.5px; white-space: nowrap; } html.pv-on .mnav-sep { display: none; }
 html.pv-on .manual-nav button.on { box-shadow: inset 0 -2px 0 var(--running); }
 html.pv-on .manual-content { min-height: 0; padding: 16px; overflow-wrap: break-word; } html.pv-on .manual-content table { font-size: 14px; }
+
+/* The trial arrangements (?phone=a | b | c, ui/phone_layouts.js). The six gauges are one row of name over figure; in B they stand on the plant. */
+.pv-trial { --pv-panel-top: calc(104px + env(safe-area-inset-top)) !important; }
+.pv-trial .pv-gauges { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; padding: 0 3px 3px; }
+.pv-trial .pv-g { display: block; height: 46px; padding: 3px 2px 2px; text-align: center; line-height: normal; border-radius: 6px; }
+.pv-trial .pv-g i { font-size: 11.5px; line-height: 14px; letter-spacing: -.05em; } .pv-trial .pv-g i span { display: none; }
+.pv-trial .pv-g b { font-size: 18px; line-height: 23px; letter-spacing: -.03em; margin: 0; } .pv-trial .pv-g u { font-size: 11px; margin-left: 1px; letter-spacing: -.04em; }
+.pv-lay-b { --pv-panel-top: calc(54px + env(safe-area-inset-top)) !important; } .pv-lay-b .pv-gauges { display: none; }
+.pv-lay-b .pv-g.pv-on-plant { text-align: left; padding: 3px 2px 2px 5px; background: #0f1820e8; }
+.pv-lay-b .pv-g b { font-size: 18px; } .pv-trial .pv-read.pv-k { font-size: 14px; line-height: 14px; } .pv-trial .pv-read.pv-n i { margin: 0; color: #c4d3dc; font-size: 11.5px; }
+.pv-trial .pv-read { font-size: 15.5px; line-height: 17px; text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; } .pv-trial .pv-read i { font-size: 12.5px; line-height: 14px; }
+.pv-read.pv-r { transform: translateX(-100%); text-align: right; }
+.pv-tabs { order: 4; flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 1px 8px; } .pv-tabs .pv-here { background: #1c4f9c; border-color: #4a94f0; color: #fff; }
+.app.pwr-synoptic.pv.pv-lay-c .pwr-board-wrap { right: auto; width: 200%; transition: left .18s; } .app.pwr-synoptic.pv.pv-lay-c.pv-page2 .pwr-board-wrap { left: -100%; }
+@media (max-width: 400px) { .pv-trial .pv-read { font-size: 14px; line-height: 14.5px; letter-spacing: -.02em; } .pv-trial .pv-read i { font-size: 11.5px; line-height: 12.5px; letter-spacing: -.03em; } .pv-trial .pv-read.pv-k { font-size: 12.5px; line-height: 12.5px; } .pv-trial .pv-g b { font-size: 16px; } .pv-trial .pv-g i { font-size: 11px; } }
+@media (max-width: 400px) and (max-height: 700px) { .pv-trial .pv-read { font-size: 13px; line-height: 13.5px; } .pv-trial .pv-read i { font-size: 11px; line-height: 12px; } }
+@media (max-width: 370px) { .pv-trial .pv-g b { font-size: 14.5px; letter-spacing: -.05em; } .pv-trial .pv-g i { letter-spacing: -.075em; } .pv-trial .pv-g u { margin: 0; } }
+@media (prefers-reduced-motion: reduce) { .pv-lay-c .pwr-board-wrap { transition: none !important; } }
