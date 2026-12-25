@@ -98,7 +98,7 @@ var PASS_S = 10;
  * A new policy needs its entry here and a fixture in run_ckl_short.js. */
 var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /FEED|AFW/, hold: /ΔREF|(?:tap|hold) (?:INSERT|WITHDRAW)|[Ll]eave/,
   hold_count: /Press (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW until (?:SOURCE RANGE|CONTROL ROD POSITION) reads/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
-  to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
+  card: /Type \d+ in|[Tt]ap INSERT \d+ times/, to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
 /* every sentence a policy or a watcher reads out of a row */
 var READS = [/\bPress (SLOW|MED|FAST)\b/, /until CONTROL ROD POSITION reads (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
   /At CONTROL ROD POSITION (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/, /withdraw at MED in (\d+)-step pulls/, /(?:up to \d+ in one go|at most \d+)/, /(?:boron target|BORON box|BORON number) by (\d+) ppm/,
@@ -419,128 +419,20 @@ var ROUTES = {
         at: 'cmd:set_rcp', set: { delay_s: 2 } },
     ],
   },
+  /* FIVE STEPS, BORON FIRST (2026-12-24). Policy `card`: the player does the action the card marks now (RD.CklShort.now), with the numbers printed in it. MEASURED limits
+   * and rides: ui/manual_procedures.js at the card. The ten-step table and its routes: git show c06fad4e:test/run_walkthrough_routes.js */
   pwr_raise_power: {
-    first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
-    /* LOAD FIRST since 2026-09-24 (b) (owner ruling, option selection "Load first"). Since
-     * 2026-09-25 (layman pass 4) each `b` reads "Hold WITHDRAW at MED until AVG COOLANT
-     * TEMPERATURE is back in its band, about K steps": the typical player follows the GAUGE —
-     * one step at a time while the tile reads more than 0.5 degF under the band value the card
-     * names, one step in when it is 5 degF over. The OLD card's fixed counts are the injection
-     * `chain_count_pulls` below (on the chained plant they trip the reactor at step 10). */
-    /* LAYMAN PASS 7 (2026-09-26): 4b-8b read "withdraw at MED in pulls of about 5 steps, one
-     * plant-minute apart" -- `pull: 5, dwell: 60` on every gauge-follower below. */
-    steps: {
-      'cmd:set_load_target:1': { policy: 'to_band', tref: 557, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60 , bound_s: 3600 },   // #870: the card pulls 10 a plant-minute AS OUTPUT climbs on stages 1-2
-      'cmd:set_load_target:2': { policy: 'to_band', tref: 557, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60 , bound_s: 3600 },   // the second half of stage 1, its own step since 2026-12-23
-      'cmd:set_load_target:3': { policy: 'to_band', tref: 563, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60 , bound_s: 3600 },   // #870: the card pulls 10 a plant-minute AS OUTPUT climbs on stages 1-2
-      'cmd:set_load_target:4': { policy: 'to_band', tref: 571, dead: 0.5, dead_hi: 5, pull: 5, dwell: 60, row_live: true , bound_s: 3600 },
-      'cmd:set_load_target:5': { policy: 'to_band', tref: 576, dead: 0.5, dead_hi: 5, pull: 5, dwell: 60, row_live: true , bound_s: 3600 },
-      'cmd:set_load_target:6': { policy: 'to_band', tref: 586, dead: 0.5, dead_hi: 5, pull: 3, dwell: 60, row_live: true , bound_s: 3600 },   // #931: warmed to 586 at 95 MWe, then LOAD 100
-// 9b's note (#931): INSERT above 585; below 577 the card's drop to 95 MW, pull, return -- both read off the card
-      '#10': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true },
-    },
-    // "Make sure the turbine is on line and taking steam": a CONFIRM step — the ask is "Check the
-    // TURBINE-GENERATOR card is on line", LATCH only "if it reads TRIP" — and the low_power start
-    // arrives latched at 10 MWe. Added to the provisional no-action default, not replacing it.
-    // (10 and 11 were CONDITIONAL entry-met steps until 2026-09-26, when the owner took the xenon
-    // steps 10-12 out of this leg: "That's for a different walkthrough.")
-    entry_met: ['cmd:latch_turbine'],
-    /* LAYMAN PASS 6 (2026-09-26): on the CHAINED plant the literal player is the band-floor
-     * reader of `band_floor` below -- pass 6's own route, which stalled step 10 at 570 degF. */
-    chain_steps: {
-      'cmd:set_load_target:1': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 10, dwell: 60 , bound_s: 3600 },
-      'cmd:set_load_target:2': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 10, dwell: 60 , bound_s: 3600 },
-      'cmd:set_load_target:3': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 10, dwell: 60 , bound_s: 3600 },
-      'cmd:set_load_target:4': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60, row_live: true , bound_s: 3600 },
-      'cmd:set_load_target:5': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60, row_live: true , bound_s: 3600 },
-      'cmd:set_load_target:6': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 3, dwell: 60, row_live: true , bound_s: 3600 }
-    },
-    /* step 4's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
-     * row-level `overtaken` (that relief is for the player who pulled rods ahead of the load) */
-    own_row: { step: 4, row: 5, clear_at: 'set_load_target', inst: 'tavg_tref_dev' },   // row 4 -> 5 (#969): the RATE row is first now
-    own_warm: { step: 9, rows: [4, 6], routes: ['typical', 'slow_climb', 'band_floor', 'past_619'] },   /* #873: 8d OUTPUT 95, 8f OUTPUT 100 */
-    settle_check: true,   // pass 6 S-7: a step that says "settle(s) on N degF" completes within 5.4 degF of N
+    first_step_confirm: 'confirm-only first step, the #823 shape',
+    steps: { '#2': { policy: 'card' }, '#3': { policy: 'card', taps: 5, bound_s: 10800 }, '#4': { policy: 'card', taps: 5, bound_s: 7200 }, '#5': { policy: 'card', taps: 5, bound_s: 28800 } },
+    entry_met: ['cmd:latch_turbine'], settle_check: true,
     mistakes: [
-      { id: 'double_boron', kind: 'double press', at: 'cmd:set_auto_setpoint', set: { repeat: 2 } },
-      // the OLD order: the pull first, LOAD after it
-      /* develop-l (ΔREF card): the mistake, then the card's own ΔREF trim as the recovery (the old card's seq ended on its wide Tavg band unaided) */
-      { id: 'rods_before_load', kind: 'wrong order', at: 'cmd:set_load_target:1', set: { policy: 'to_band', pre: [
-        { action: 'rod_nudge', group_id: 'control', steps: 20, speed: 'normal' }], tref: 557, pull: 10, dwell: 60, bound_s: 3600 } },
-      // LOAD, then a 60-step first pull, three times the card's "about 20"
-      { id: 'overpull_60', kind: 'overshoot', at: 'cmd:set_load_target:1', set: { early: 60 } },   /* develop-l: LOAD, then 60 out at once; the card's ΔREF trim recovers */
-      /* #870 review H-1: no pull until 300 plant-s after EACH LOAD press of stages 1 and 2. On the one-move stage 1 a first pull 120 s
-       * late already tripped on high level at step 6 (injection `raise_one_move_4`). */
-      /* `forbid` (2026-12-23-develop-r): the harm the two moves prevent, now that the letdown cue lets the one-move card finish: MEASURED PZR LEVEL
-       * low 20 % on the shipped card, 12 % with Pressurizer Level Very Low lit on one 10 to 30 MWe move. */
-      { id: 'late_pull', kind: 'slow', at: 'cmd:set_load_target:1', must_complete: true, forbid: ['pzr_level_lolo'], set: { late_s: 300 },
-        override: { 'cmd:set_load_target:2': { policy: 'to_band', tref: 557, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, late_s: 300 }, 'cmd:set_load_target:3': { policy: 'to_band', tref: 563, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, late_s: 300 } } },
-      /* develop-l: late_pull slower still (420 plant-s), the route that drops PRESSURIZER LEVEL through the 17 % cut on seed 42 -- the
-       * card's letdown cue is what lets it finish (injection raise_no_letdown_cue) */
-      { id: 'late_pull_7', kind: 'slow', at: 'cmd:set_load_target:1', must_complete: true, set: { late_s: 420 },
-        override: { 'cmd:set_load_target:2': { policy: 'to_band', tref: 557, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, late_s: 420 }, 'cmd:set_load_target:3': { policy: 'to_band', tref: 563, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, late_s: 420 } } },
-      /* #870 review M-4: 10 steps out before OUTPUT reads 15: no lag to see. The ΔREF row has to pass anyway, and not take minutes doing it */
-      { id: 'early_pull', kind: 'wrong order', at: 'cmd:set_load_target:1', must_complete: true, set: { early: 10 } },
-      /* #870 layman S-3: the same player pulling 20, the route the row's relief exists for (strands without it, injection raise_no_row_overtaken_4) */
-      { id: 'early_pull_20', kind: 'wrong order', at: 'cmd:set_load_target:1', must_complete: true, set: { early: 20 } },
-      /* #870: LOAD 75 set the moment stage 3 opens, the boron wait ignored -- the bank runs out on the pulls instead */
-      { id: 'load_ahead_3', kind: 'skip', at: 'cmd:set_load_target:4', set: { ahead: true, row_live: false } },
-      { id: 'rewind_mid_stage3', kind: 'rewind mid-step', at: 'cmd:set_load_target:4', set: { rewind_after: 120 } },
-      /* LAYMAN PASS 6 (2026-09-26) S-1/S-7: the player who stops pulling at the FIRST reading
-       * inside the band the card NAMES (its "between A and B" / "A to B °F", read from the pool
-       * text, so the route follows the card as it is now), then reads step 10 literally: pull
-       * 3 to 6 steps whenever the tile reads under the number the card gives — or, where it says
-       * only "below its band", under the band the previous step named. Pass 6 measured stages
-       * ticking at 551/551/559/564/567 °F and step 10 unmet at 570 °F with the text saying leave
-       * the rods. `settle_check` (below) is the other half: a step that says "settle on N °F". */
-      /* LAYMAN PASS 7 (2026-09-26) S-1/S-3: stage 4 ends HOT (the pass-7 pull, 32 steps held, peak
-       * 565 degF) and stage 5 is read literally against the tile's band, near 562 +/- 5 degF:
-       * withdraw only below it, insert only above it. Pass 7's plant sat at 561-563 degF and the
-       * OLD 5b ("Rods withdrawn", a press) never ticked -- injection `rods_row_5b` below. */
-      { id: 'hot_stage4', kind: 'overshoot', at: 'cmd:set_load_target:1', set: { early: 32 },   /* develop-l: 32 out after the first LOAD, then the card's trim */
-        override: { 'cmd:set_load_target:3': { policy: 'to_band', tref: 562, dead: 5, dead_hi: 5, pull: 5, dwell: 60 } } },
-      /* 2026-09-26: step 10 (the `cond_pull` half) left with the xenon steps; the band-floor stages stay. */
-      /* critic M-2 on c39b21cc (2026-11-04): the SLOW CLIMB, the layman's route -- each LOAD stage taken 300 plant-s after the step
-       * opens (about 45 plant-min from step 3 to step 9 against the typical 22). The dilution has arrived by step 9 and step 8 stops at
-       * 573 degF, so the leg ends 6.6 degF under its 580 program unless 9c's trim is followed. The stages are read as the chain's
-       * literal player reads them (the band floor the card names, `chain_steps`): at the typical route's mid-band stops the plant
-       * reached step 9 at 577.0 degF and the route could not tell the card with 9c from the card without it. */
-      { id: 'slow_climb', kind: 'slow', at: 'cmd:set_load_target:1', set: { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60, delay_s: 300 },
-        override: { 'cmd:set_load_target:2': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 },
-          'cmd:set_load_target:3': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60, delay_s: 300 },
-          'cmd:set_load_target:4': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60, delay_s: 300 },
-          'cmd:set_load_target:5': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60, delay_s: 300 },
-          'cmd:set_load_target:6': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 3, dwell: 60, delay_s: 300 } } },
-      /* #931: LOAD straight to 100 from 90, the 95 MWe warm-up skipped: lands cool, where the 103 % rod stop cuts a pull. 9b's note is the way back. */
-      { id: 'cool_landing', kind: 'skip', at: 'cmd:set_load_target:6', must_complete: true, set: { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 100 }] } },
-      /* #931 critic L-1: the player who walks away at 90 MWe and comes back two plant-hours later, to a plant xenon has cooled. The rods run
-       * out before 586 degF; step 8's note lowers the boron. And the same player taking LOAD straight to 100, 90 minutes late: step 9's note. */
-      { id: 'dawdle_9', kind: 'slow', at: 'cmd:set_load_target:6', must_complete: true, set: { delay_s: 7200, bound_s: 28800 },
-        override: { '#10': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 7200 } } },
-      /* #944 critic round 2 LOW: the same dawdler, off the 3-step grid (2 steps out early), so the bank crosses 619 (618 -> 621) before the
-       * dose: the "619 or more" branch past the number, then 8g's INSERT back to 619 */
-      { id: 'dawdle_9_offgrid', kind: 'slow', at: 'cmd:set_load_target:6', must_complete: true, set: { delay_s: 7200, bound_s: 28800, early: 2 },
-        override: { '#10': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 7200 } } },
-      { id: 'dawdle_10', kind: 'slow', at: 'cmd:set_load_target:6', must_complete: true, set: { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 100 }], delay_s: 5400, bound_s: 28800 },
-        override: { '#10': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 28800 } } },
-      /* #931 critic 2: 90 minutes late, the 20 ppm dose pressed twice a minute apart. The second lands in step 9; 9b's INSERT has to outrun it. */
-      { id: 'double_dose', kind: 'press twice', at: 'cmd:set_load_target:6', must_complete: true, set: { delay_s: 5400, bound_s: 28800, doses: 2 },
-        override: { '#10': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 14400 } } },
-      /* #873 critic round 2 M2: the player who calls 8c's warm-up done short of 586 degF and sets LOAD to 100: the warm row is relieved
-       * by LOAD 100 and the plant enters step 9 with OUTPUT at 99.5 MW or more but below 576.5 degF, where 9b's drop to 95 MW fires.
-       * MEASURED (2026-12-13) by where the player stops: 582 -> enters step 9 at 580.9 degF (no drop); 579 -> 577.8 (no drop);
-       * 578 -> 575.9 degF at 100.00 MWe, OUTPUT row ticked at 99.75, drop at 575.2; 577 -> 576.1; 576 -> 574.2. 578 chosen (mid-window).
-       * raise_output_latch_9 rides it. */
-      { id: 'short_warm', kind: 'short', at: 'cmd:set_load_target:6', must_complete: true, set: { policy: 'to_band', tref: 584, dead: 0.5, dead_hi: 5, pull: 3, dwell: 60, row_live: true, short_to: 578 },
-        override: { '#10': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, cool_to: 580, cool_to_d: 1.5, cool_dwell_s: 420 } } },
-      /* ...and one who pulls past 619: 8g's INSERT is the way back */
-      { id: 'past_619', kind: 'overshoot', at: 'cmd:set_load_target:6', must_complete: true, set: { delay_s: 5100, bound_s: 28800, no_low: true },   /* 4500 -> 5100 (2026-12-23-develop-r): the climb reaches step 8 about 25 plant-min sooner. MEASURED: 4500 no overshoot, 4800 bank 620, 5100 622, 5300 624, 5700 out of rods. Before: #944: 4900 -> 4500. Once the route followed 6a's INSERT taps (step 6 peak 589.2 -> 571.3 degF typical) the plant reaching step 8 ran out of rods before 586 degF at 4900 s (strand, bank 627, MEASURED 2026-12-13); window now 4200 s (bank 622, 3 taps back) to 4700 s (627, 8 back), 5000 s strands; 4500 s (625, 6 back) chosen mid-window. #873: delay 4200 -> 4900 s. Once the warm-up came ahead of OUTPUT 95 the 4200 s plant warmed to 586 degF before the bank reached 619 (MEASURED bank 619 with and without 8g's INSERT line), so the route lost its overshoot; 5150 s and over the rods run out before 586 degF with no boron lowered (no_low), a different mistake (MEASURED 2026-12-13). The window: 4200 s too early (no overshoot), 5150 s and over out of rods, 4900 s chosen inside it. */
-        override: { '#10': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 14400 } } },
-      { id: 'band_floor', kind: 'literal reading', at: 'cmd:set_load_target:1', set: { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 },
-        override: { 'cmd:set_load_target:2': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 },
-          'cmd:set_load_target:3': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 },
-          'cmd:set_load_target:4': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 },
-          'cmd:set_load_target:5': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 },
-          'cmd:set_load_target:6': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 3, dwell: 60 } } },
+      { id: 'late_pull', kind: 'slow', at: '#3', must_complete: true, forbid: ['pzr_level_lolo'], set: { rod_late_s: 600 } },   /* no rod move for 10 plant-minutes after the step opens */
+      { id: 'overpull_60', kind: 'overshoot', at: '#3', must_complete: true, set: { early: 60 } },                              /* 60 steps out at once, after LOAD */
+      { id: 'forget_boron', kind: 'forgets', at: '#3', must_complete: true, set: { skip: 'BORON', skip_s: 3600 } },            /* LOAD 100 typed, BORON 860 left for an hour */
+      { id: 'forget_load', kind: 'forgets', at: '#3', must_complete: true, set: { skip: 'LOAD', skip_s: 3600 } },              /* LOAD forgotten: with BORON 860 first this tripped after 30 plant-minutes */
+      { id: 'dawdle_5', kind: 'slow', at: '#5', must_complete: true, set: { delay_s: 6600 } },                                /* xenon cools the water, the rods reach 619, the boron line comes */
+      { id: 'dawdle_5_long', kind: 'slow', at: '#5', must_complete: true, set: { delay_s: 18000, bound_s: 36000 } },
+      { id: 'rewind_mid_climb', kind: 'rewind mid-step', at: '#3', set: { rewind_after: 600 } }
     ],
   },
   /* HOLD FULL POWER (#932). The typical player is the card's own rod rules, read off its text: a look at the tile every 5 wall-s at
@@ -994,24 +886,9 @@ var ROUTES = {
  *                 Level High lit at 24.6; the rc31 card completed a 25-minute absence on 8 of 8 seeds and tripped in step 7 on 8 of 8 at 30. Step 7
  *                 now carries the LETDOWN line and 34 minutes completes on 8 of 8 (injection raise_7_no_letdown_cue).
  *                 At 40 steps in every cap trips on low pressure in the wait (29.6-30.4 plant-min), so 40 is no route. */
-(function () { var R = ROUTES.pwr_raise_power, ov = {};
-  Object.keys(R.steps).forEach(function (k) { ov[k] = Object.assign({}, R.steps[k], { literal_pace: true }); });
-  /* THE READING PLAYER (2026-12-23-develop-r, critic round 1), graded on real time (`real_s`). Every other route acts the instant a row is live and rides with
-   * attention stops off; that player hid step 6's wait to +23 degF and step 7's dropped clock. This one reads each row for `read` s of real time (twice
-   * that on a step's first row), answers a reading `react` s late, and keeps the player's own attention stops ON. `reader_slow`: sets 90 plant-s apart.
-   * `pause_5` to `pause_8`: 5 plant-minutes on a lit Continue (the card's clock there is 1x); it must stay lit (`flash`). `pause_8` waits 20: unlatched it
-   * stayed lit for 5 on 8 of 8 rides and goes dark at 900 s from the menu (seed 123). `pause_7` is red unlatched only on the startup's plant at 5 minutes. */
-  var RD8 = { read: 8, react: 3 }, sl = {}; Object.keys(R.steps).forEach(function (k) { sl[k] = Object.assign({}, R.steps[k], { dwell: 90 }); });
-  R.mistakes.push({ id: 'reader', kind: 'reads', at: 'cmd:set_load_target:1', must_complete: true, reader: RD8, forbid: ['tavg_dev_high'], set: {} },
-    { id: 'reader_slow', kind: 'reads', at: 'cmd:set_load_target:1', must_complete: true, reader: RD8, set: { dwell: 90 }, override: sl },
-    { id: 'pause_4', kind: 'pauses', at: '#4', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} },   /* on 15 MWe, the 2026-12-23 split's own seam */
-    { id: 'pause_5', kind: 'pauses', at: '#5', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} },
-    { id: 'pause_6', kind: 'pauses', at: '#6', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} },
-    { id: 'pause_7', kind: 'pauses', at: '#7', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} },
-    { id: 'pause_8', kind: 'pauses', at: '#8', must_complete: true, stays_lit: true, reader: RD8, ack_s: 1200, set: {} });
-  R.mistakes.push({ id: 'literal_pace', kind: 'misread', at: 'cmd:set_load_target:1', must_complete: true, set: { literal_pace: true }, override: ov },
-    { id: 'cold_late_6', kind: 'slow', at: 'cmd:set_load_target:3', must_complete: true,
-      set: { late_s: 2040, ltdn_late: true, pre: [{ action: 'rod_nudge', group_id: 'control', steps: -30, speed: 'fast' }] } });
+(function () { var R = ROUTES.pwr_raise_power, RD8 = { read: 8, react: 3 };   /* the reading player: each row read for `read` s of real time, the player's own attention stops ON */
+  R.mistakes.push({ id: 'reader', kind: 'reads', at: '#3', must_complete: true, reader: RD8, forbid: ['tavg_dev_high'], set: {} },
+    { id: 'pause_3', kind: 'pauses', at: '#3', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} }, { id: 'pause_4', kind: 'pauses', at: '#4', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} });
 })();
 var CHAIN = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown', 'pwr_heatup'];
 /* HOLD FULL POWER on the plant the climb leaves, then the rampdown on the plant the hold leaves (#932). The full cycle above goes
@@ -2660,6 +2537,23 @@ function runJob(legId, routeId, mutId, ctx) {
   function policy(spec, st2, c2, rows2, el2) {
     var P = spec.policy || 'default';
     if (P === 'observe') return;
+    /* THE CARD ITSELF (2026-12-24): what RD.CklShort.now marks, done as printed. delay_s: nothing before that; early: N steps out once LOAD is set; rod_late_s: no rods before that; skip/skip_s: that box is forgotten */
+    if (P === 'card') {
+      if (el2 < (spec.delay_s || 0)) return;
+      var CKS = globalThis.RD.CklShort, rwC = rows2.findIndex(function (x) { return !x.met; }), mk = rwC < 0 ? [] : CKS.now(st2, rwC, c2.do_met, c2.when_on, c2.do_wait || null);
+      if (spec.early && !S.memo.early && rows2[1] && rows2[1].met && !moving()) { S.memo.early = true; S.acts++; nudge(spec.early, 'normal'); S.memo.rodC = t(); return; }
+      mk.forEach(function (i) {
+        var x = st2.do[i].t, m = null, due = function (w) { if (S.memo['c' + i] != null && t() - S.memo['c' + i] < w) return false; S.memo['c' + i] = t(); S.acts++; return true; };
+        if (spec.skip && x.indexOf(spec.skip) >= 0 && el2 < spec.skip_s) return;
+        if ((m = /Type (\d+) in (LOAD|RATE|the BORON box)/.exec(x))) { if (due(30)) press(m[2] === 'LOAD' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'RATE' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); return; }
+        if ((m = /(?:hold (WITHDRAW) for|tap (INSERT)) (\d+) (?:steps|times)/.exec(x))) { if (el2 < (spec.rod_late_s || 0) || moving() || (S.memo.rodC != null && t() - S.memo.rodC < 60)) return; S.memo.rodC = t(); S.acts++;
+          if (m[1]) out[cur].holds_n = (out[cur].holds_n || 0) + 1; else out[cur].taps = (out[cur].taps || 0) + +m[3]; nudge(m[1] ? +m[3] : -m[3], 'normal'); return; }
+        if ((m = /Lower the BORON number by (\d+) ppm/.exec(x))) { if (due(2400)) { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }
+        if (/Press LATCH/.test(x)) { if (due(60)) press({ action: 'latch_turbine' }); return; }
+        if (/LETDOWN reads ISOLATED/.test(x) && due(60)) press({ action: 'set_letdown', open: true });
+      });
+      return;
+    }
     if (P === 'default') { issueStepCmd(st2, el2); pressRows(st2, c2); return; }
     if (P === 'final') {                                 // "lower X to N": the player types N once
       if (!S.memo.fin) {
@@ -4122,11 +4016,7 @@ function verdicts(r) {
        * injection stopped reddening while the card's rule was untouched. The categorical form of the same claim: the card's 619 dose
        * stops the dawdler's pulls BEFORE the top stop. MEASURED (this tree): shipped card, step 8 doses at 122 plant-min and peaks at
        * bank 625; injected (trigger 626), step 8 pulls to 627 -- the stop -- before it doses (123 plant-min). */
-      if (/^dawdle_9/.test(r.route)) {
-        if (!(eb < 619)) rb.push('ends full power at bank ' + eb + ', at or above the card\'s 619 dilution trigger');
-        var s8 = (r.steps || []).filter(function (st) { return st.n === 9; })[0];
-        if (!s8) rb.push('no step 9 on the route'); else if (s8.bhi >= 627) rb.push('step 9 pulled the bank to the 627 top stop before the card\'s dose');
-      }
+      if (/^dawdle_5/.test(r.route)) { var s5d = (r.steps || []).filter(function (st) { return st.n === 5; })[0]; if (!s5d || s5d.bhi >= 627) rb.push('step 5 pulled the bank to the 627 top stop before the card\'s 50 ppm'); }
       else if (r.route !== 'double_dose' && Math.abs(eb - 606) > bankTol) rb.push('ends full power at bank ' + eb + ', more than ' + bankTol + ' from 606');
       var pinS = r.typical ? (r.steps || []).filter(function (st) { return st.bhi >= 627; }) : [];
       if (pinS.length) rb.push('pinned on the 627 top stop in step ' + pinS.map(function (st) { return st.n; }).join(', '));
@@ -4145,17 +4035,17 @@ function verdicts(r) {
    * plant, Steam Generator Pressure High in step 5; the reading player after the startup does. INJECTION raise_4_pressure_unnamed. */
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var nmR = namedAlarms(r); if (nmR) v.named_alarms = nmR; }
   /* step 7 on the reading player: MEASURED peak +6 to +9 degF at 4 to 15 s a row, +12 to +17 with 7a's overtaken gone (6 s a row and up) */
-  if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var pk6 = ((r.steps || []).filter(function (st) { return st.n === 7; })[0] || {}).dref_max;
-    v.dref_peak = { ok: pk6 != null && pk6 <= 13, name: 'step 7 never lets ΔREF pass +13 °F while the player reads', note: 'peak ' + f(pk6) + ' °F' }; }
-  if (r.leg === 'pwr_raise_power' && /^reader/.test(r.route)) { var RSM = r.route === 'reader' ? 140 : 300, RS9 = r.route === 'reader' ? 180 : 300,
+  if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var pk6 = ((r.steps || []).filter(function (st) { return st.n === 3; })[0] || {}).dref_max;
+    v.dref_peak = { ok: pk6 != null && pk6 <= 13, name: 'step 3 never lets ΔREF pass +13 °F while the player reads', note: 'peak ' + f(pk6) + ' °F' }; }
+  if (r.leg === 'pwr_raise_power' && /^reader/.test(r.route)) { var RSM = 300, RS9 = 300,
     /* 180 -> 140 on every step but the step 9 warm-up, 2026-12-23-develop-t: MEASURED longest 113 s (step 7), step 9 up to 136 s. INJECTION raise_set_uncapped. */
     rsB = (r.steps || []).filter(function (st) { return !(st.wall_s <= (st.n === 9 ? RS9 : RSM)); });
     v.real_s = { ok: (r.steps || []).length > 0 && rsB.length === 0, name: 'no step takes more than ' + RSM + ' s of real time at the speeds the card gives' + (RS9 !== RSM ? ' (step 9: ' + RS9 + ')' : ''),
       note: (r.steps || []).map(function (st) { return st.n + ':' + f(st.wall_s, 0); }).join(' ') }; }
   /* THE CAP ITSELF (2026-12-23, CI run on fafa37fb: `raise_set_uncapped` never ran a step past its time on GitHub's processor, 8 seeds). What a big set costs in time
    * depends on the ride; that the card never asks for more than 8 does not. */
-  if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var SC = (r.steps || []).filter(function (st) { return st.n >= 4 && st.n <= 9 && st.set_max; });
-    v.set_cap = { ok: SC.length > 0 && SC.every(function (st) { return st.set_max <= 8; }), name: 'steps 4 to 9 never have the reading player tap more than 8 times in one go',
+  if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var SC = (r.steps || []).filter(function (st) { return st.n >= 3 && st.set_max; });
+    v.set_cap = { ok: SC.length > 0 && SC.every(function (st) { return st.set_max <= 10; }), name: 'steps 3 to 5 never have the reading player move the rods more than 10 steps in one go',
       note: SC.map(function (st) { return st.n + ':' + st.set_max; }).join(' ') || 'no set was tapped' }; }
   /* #931 (owner, 2026-12-10): no pull on the player's route is cut by the rod stop, and the climb ends in the AVG COOLANT TEMPERATURE
    * tile's green band (program +/- 5.04 degF, pwr_board_wiring tavgBand); the typical route within 4 of the program. */
@@ -4183,9 +4073,6 @@ function verdicts(r) {
   /* #873 critic round 2 M1: on a route that ARRIVES WARM the GOVERNOR-pinned relief must never be what ticks raise 8d
    * (OUTPUT 95) or 8f (OUTPUT 100). Without `live` the relief arms on a pinned spell earlier in the step and latches on a
    * plant since warmed (review H3: past_619 latched 8d at 94.45 MWe beside a 585.8 degF warm-up). */
-  /* the typical player follows the card: raise 4 says WITHDRAW only once ΔREF no longer falls (2026-12-24) */
-  if (r.leg === 'pwr_raise_power' && r.route === 'typical') { var s4 = (r.steps || []).filter(function (st) { return st.n === 4; })[0];
-    v.turned = { ok: !!s4 && s4.turn_waits > 0 && !s4.fell_taps, name: 'step 4: the player taps WITHDRAW only once ΔREF has turned, as the card says', note: !s4 ? 'step never reached' : (s4.fell_taps || 0) + ' taps while it fell, ' + (s4.withdrawn || 0) + ' in all' }; }
   var OWW = ROUTES[r.leg] && ROUTES[r.leg].own_warm;
   if (OWW && OWW.routes.indexOf(r.route) >= 0) {
     var sw = (r.steps || []).filter(function (st) { return st.n === OWW.step; })[0], bad = [];
