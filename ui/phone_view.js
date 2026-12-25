@@ -116,20 +116,26 @@
   /* ?phone=a: every reading on the drawing. ?phone=overview: a prototype (owner, 2026-12-24: "Should this screen just give an overview of the
    * most important data and component screens give more detail"). Both take ui/phone_layout.js in place of the tables above. */
   var lay = null, which = (/[?&]phone=(a|overview)\b/.exec(location.search) || [])[1], over = which === 'overview', fit = null;
+  function guess(w) {   // the diagram's height in board units, before the page is there
+    var probe = mk('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(probe);
+    var safe = probe.offsetHeight; document.body.removeChild(probe);
+    return (window.innerHeight - safe - 157) / (w / RD.PhoneLayout.width);   // 157: the clock's row, the gauges and the bottom bar
+  }
   function pickLayout() {
     if (!which || !RD.PhoneLayout) return;
-    var L = RD.PhoneLayout, w = window.innerWidth, probe = mk('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(probe);
-    var safe = probe.offsetHeight; document.body.removeChild(probe);
-    var at = w + 'x' + window.innerHeight, h = fit && fit.at === at ? fit.h : (window.innerHeight - safe - 157) / (w / L.width);   // 157: the clock's row, the gauges and the bottom bar
+    var L = RD.PhoneLayout, w = window.innerWidth, at = w + 'x' + window.innerHeight, h = fit && fit.at === at ? fit.h : guess(w);
     lay = L.build(h, over, w / L.width); BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; ZONES = lay.zones; TAGS = []; CARDS = []; LINES = []; drawExtra();
     READS.forEach(function (q) { q.key = q[0]; if (WORDS[q[0]]) q[0] = WORDS[q[0]]; });
   }
   /* The height above is worked out before the page is there. If the diagram got another (a safe area the browser named late), build once more for it. */
   function refit(w, h) {
     var L = RD.PhoneLayout, H = h / (w / L.width), at = w + 'x' + window.innerHeight;
-    if (open || panel || (fit && fit.at === at) || Math.abs(Math.max(L.minH, H) - BOUNDS.h) < 12 || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) return;
-    fit = { at: at, h: H }; setTimeout(function () { if (on) hook.rebuild(); }, 0);
+    if (open || panel || (fit && fit.at === at) || (Math.abs(Math.max(L.minH, H) - BOUNDS.h) < 12 && window.innerWidth === builtW) || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) return;
+    var g = guess(window.innerWidth); fit = { at: at, h: Math.abs(g - H) < 12 ? g : H };   // near enough, the first guess: the plant stands as on a page opened at this size
+    setTimeout(function () { if (on) hook.rebuild(); }, 0);
   }
+  /* A size that changed under an open screen, sheet or panel is fitted once that is closed, and not while another opens in its place. */
+  function settle() { if (lay) setTimeout(function () { var w = document.querySelector('.pwr-board-wrap'); if (on && lay && w && w.clientHeight) refit(w.clientWidth, w.clientHeight); }, 0); }
   function layDoc(D) {
     var by = {}, items = [], s = sheetIds(), like = RD.PhoneLayout.EXTRA.like;
     D.items.forEach(function (i) { by[i.id] = i; });
@@ -337,7 +343,7 @@
   var ALWAYS = ['imrppeh5hkb', 'imrr1gwi93j', 'imrsgkz4lq0', 'imrpk4pjcpd', 'bdTrefDev', 'ims2jva1ff5', 'imrr4fnxhlc', 'imrr4g29a7c', 'imsgteavgid', 'imsgsup'], HOLD = 60000;
   function some(id) { return function (s) { var o = typeof id === 'function' ? id(s) : reading(id, s); return !!o && Math.abs(parseFloat(o.text)) > 0; }; }
   var USED = {
-    injWord: some(injWord), rhrWord: function (s) { return rhrWord(s).text === 'In use'; }, imrmstovyli: some('imrmstovyli'), imsgt6qmdgx: some('imsgt6qmdgx'), imsgunuyvon: some('imsgunuyvon'),
+    injWord: some(injWord), rhrWord: function (s) { return rhrWord(s).text !== 'Isolated'; }, imrmstovyli: some('imrmstovyli'), imsgt6qmdgx: some('imsgt6qmdgx'), imsgunuyvon: some('imsgunuyvon'),
     adv: function (s) { return WORDS.adv(s).text !== 'Shut'; }, block: function (s) { return WORDS.block(s).text !== 'Open'; }, acc: function (s) { return !!(s.instruments || {}).accumulators_discharging; },
     surWord: function (s) { var m = (s.instruments || {}).plant_mode; return m === 2 || (m === 3 && some('imrpk4pjcpd')(s)); }   // Mode 2, Startup; or Mode 3 with the control rods coming out
   };
@@ -350,7 +356,7 @@
   /* WHAT NEEDS ATTENTION FIRST. (1) The alarm table's own priority: critical, warning, caution; a figure the board reddens with no alarm of its
    * own counts as a warning, an amber one as a caution. (2) Of two alike, the one on a quantity that trips the reactor or starts safety
    * injection (the running plant's published trip list) in the direction of its alarm. (3) Of two still alike, the newer. An alarm belongs to
-   * the readings that show its instrument (the board's own answer, readoutDeps); one whose instrument no reading shows, or not in every
+   * the readings that show its instrument (the board's own answer, readoutDeps), a station blackout to what was moving the coolant: the cooldown system if lined up, else the coolant pumps; one whose instrument no reading shows, or not in every
    * state of the plant, is placed here: on a reading, or with @ on a sheet. verify_phone_ui.js (o_homes) goes through the plant's whole alarm table. */
   var PRIO = { critical: 3, warning: 2, caution: 1 }, PLACE = { rcp_trip: 'imsgteavgid', rcp_cavitation: 'imsgteavgid', pzr_heaters_shed: 'ims5gprvl7n', pzr_level_low: 'ims2immon9z', pzr_level_dev_low: 'ims2immon9z',
     pzr_level_dev_high: 'ims2immon9z', rod_limit_approach: 'imrpk4pjcpd', rod_limit: 'imrpk4pjcpd', rod_max_travel: 'imrpk4pjcpd', ctmt_h2_hi: 'bdCtmtPress', ctmt_h2_burn: 'bdCtmtPress', prt_temp_hi: 'imrsgch20pv',
@@ -362,7 +368,7 @@
     ((P && P.alarms) || []).forEach(function (a) { rows[a.id] = a; });
     (s.alarms || []).forEach(function (a) {
       var w = rows[a.id], p = a.state !== 'clear' && PRIO[a.priority]; if (!p || !w || w.instrument === 'tavg_rate') return;   // the rate alarms name no one part
-      live[a.id] = since[a.id] = since[a.id] || Date.now(); var k = w.instrument + mode, ids = PLACE[a.id] ? [PLACE[a.id]] : reads4[k] || drv().readoutDeps(w.instrument, s); if (ids.length) reads4[k] = PLACE[a.id] ? reads4[k] : ids;   // an empty answer is asked again: a reading can be blank when its alarm comes in
+      live[a.id] = since[a.id] = since[a.id] || Date.now(); var k = w.instrument + mode, own = a.id === 'sbo' ? (s.instruments.rhr_valve_open ? 'rhrWord' : 'imsgteavgid') : PLACE[a.id], ids = own ? [own] : reads4[k] || drv().readoutDeps(w.instrument, s); if (ids.length) reads4[k] = own ? reads4[k] : ids;   // an empty answer is asked again: a reading can be blank when its alarm comes in
      
       var r = [p, trips.some(function (x) { return x.instrument === w.instrument && x.direction === w.direction; }) ? 1 : 0, since[a.id]]; ids.forEach(function (i) { if (!out[i] || worse(r, out[i]) < 0) out[i] = r; });
     });
@@ -463,7 +469,13 @@
     if (RD.PwrBoard.lastSnapshot()) tick(RD.PwrBoard.lastSnapshot()); placeComp();
   }
   function shutComp() {
-    comps[comp].root.hidden = true; comp = null; app().classList.remove('pv-incomp'); el.sheet.style.top = ''; el.sheet.classList.remove('pv-below'); var w = document.querySelector('.pwr-board-wrap'); w.style.transform = w.style.clipPath = w.style.transformOrigin = '';
+    if (comps[comp]) comps[comp].root.hidden = true; comp = null; app().classList.remove('pv-incomp'); el.sheet.style.top = ''; el.sheet.classList.remove('pv-below'); zoom('', '', '');
+  }
+  /* The zoom stands on the drawing (.pwr-board-stage) in the CSS properties translate and scale, which come before the board's own transform there and
+   * leave it alone. On the box round it (.pwr-board-wrap) it changed what the board measures: a new screen size then fitted the drawing to the
+   * enlarged box, and it stayed wrong. At a teardown both can be gone already. */
+  function zoom(at, by, clip) {
+    var w = document.querySelector('.pwr-board-wrap'), g = w && w.querySelector('.pwr-board-stage'); if (w) w.style.clipPath = clip; if (g) { g.style.translate = at; g.style.scale = by; }
   }
   /* The part's piece of the drawing as large as the room above the keys and between the two columns of readings lets it be. Each reading stands
    * level with its point on the drawing, so its line runs straight; where two would touch, they move apart and a line takes one square step. */
@@ -472,8 +484,7 @@
     wrap.style.transform = ''; var top = wrap.getBoundingClientRect().top, B = c.box, H = Math.max(150, h - 48 - c.ctl), side = { l: 62, r: 62 };
     C.reads.forEach(function (q) { side[q.d.side] = Math.max(side[q.d.side], q.el.firstChild.offsetWidth); });
     var room = w - 12 - side.l - side.r - 2 * GAP, z = Math.min((H - 6) / (B[3] * k), room / (B[2] * k)), dw = B[2] * k * z, gap = GAP + Math.min(12, (room - dw) / 2), y0 = 48 + (H - B[3] * k * z) / 2, x0 = (w - dw - side.l - side.r - 2 * gap) / 2 + side.l + gap;
-    var l = ox + B[0] * k, t = oy + B[1] * k; wrap.style.transformOrigin = '0 0'; wrap.style.transform = 'translate(' + (x0 - l * z).toFixed(1) + 'px,' + (y0 - t * z).toFixed(1) + 'px) scale(' + z.toFixed(4) + ')';
-    wrap.style.clipPath = 'inset(' + t.toFixed(1) + 'px ' + (w - l - B[2] * k).toFixed(1) + 'px ' + (h - t - B[3] * k).toFixed(1) + 'px ' + l.toFixed(1) + 'px)';
+    var l = ox + B[0] * k, t = oy + B[1] * k; zoom((x0 - l * z).toFixed(1) + 'px ' + (y0 - t * z).toFixed(1) + 'px', z.toFixed(4), 'inset(' + [y0, w - x0 - dw, h - y0 - B[3] * k * z, x0].map(function (v) { return v.toFixed(1) + 'px'; }).join(' ') + ')');
     C.root.style.top = top + 'px'; C.root.style.height = (48 + H) + 'px'; el.sheet.style.top = (top + 48 + H) + 'px'; below();
     function rect(id) { return tile(id).getBoundingClientRect(); }
     function inside(id, v) { var g = tile(id).querySelector('svg[viewBox]'), m = g.getScreenCTM(); return [m.a * v[0] + m.e, m.d * v[1] + m.f - top]; }
@@ -601,14 +612,14 @@
   function closeSheet() {
     if (comp) shutComp();
     if (!open) return; open = null; from0 = null; el.sheet.classList.remove('on'); if (tray) showTray(tray);
-    var wrap = document.querySelector('.pwr-board-wrap'); if (wrap) wrap.style.transform = ''; again();
+    var wrap = document.querySelector('.pwr-board-wrap'); if (wrap) wrap.style.transform = ''; again(); settle();
   }
   var PANELS = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
   function togglePanel(p) { if (panel === p) setPanel(null); else { closeSheet(); setPanel(p); } again(); }
   function setPanel(p) {
     var a = app(); if (!a) return;
     if (panel) a.classList.remove('pv-p', 'pv-p-' + panel);
-    panel = p; if (!p || !on) { panel = null; return; }
+    panel = p; if (!p || !on) { panel = null; settle(); return; }
     a.classList.add('pv-p', 'pv-p-' + p); el.ptitle.textContent = PANELS[p];
     if (p === 'instructor') hook.selectTab('instructor');
     if (p === 'chart') { window.dispatchEvent(new Event('resize')); hook.drawChart(); }
@@ -642,7 +653,11 @@
     if (rec.c !== c) { node.style.color = c; rec.c = c; }
   }
   function surWord(s) { var o = reading('imro6qsncb9', s); return o && { text: o.text, color: o.color }; }   // decades a minute; the sheet has the unit
-  function rhrWord(s) { return { text: drv().buttonActive({ id: 'ims3wg27iif' }, s) ? 'In use' : 'Isolated' }; }
+  /* Lined up with its pump stopped (a blackout): the board's own words for a feed system in that state, NO FLOW. The layout without ?phone keeps its two words. */
+  function rhrWord(s) {
+    if (!drv().buttonActive({ id: 'ims3wg27iif' }, s)) return { text: 'Isolated' };
+    return lay && (s.instruments || {}).rhr_running === false ? { text: 'No flow', color: CUE.alarm } : { text: 'In use' };
+  }
   function plain(o) { return o && /^[A-Z ]{4,}$/.test(o.text) ? { text: o.text.charAt(0) + o.text.slice(1).toLowerCase(), color: o.color } : o; }   // STANDBY -> Standby, as the other cards write it; RHR stays
   function injWord(s) {
     var f = reading('ims3w1cb6jc', s), m = reading('ims3w61jjbi', s);
