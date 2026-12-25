@@ -170,13 +170,13 @@ var SEEN = [];
  ['the first of the actions marked together does the job of the row', first, function (x) { at(x, 'pwr_startup', 8).s.do.unshift({ t: 'Check SLOW is lit.', rows: [0] }); }],
  ['..."close the window" ahead of the rods is noticed', first, function (x) { var d = at(x, 'pwr_startup', 12).s.do; d.unshift(d.filter(function (q) { return /^Close/.test(q.t); })[0]); }],
  ['...a More line that says what was true only when it appeared', lost, function (x) { LP(x, 4).s.more_if[1].say = 'SG PRESS is high. More says why.'; }],
- ['a rule says the number the layer reads, off a gauge or a control, and its phone line says how many taps and how long to wait', ruleWords, function (x) { act(at(x, 'pwr_raise_power', 3), 'tap WITHDRAW').when.v = -1.111; }],
+ ['a rule says the number the layer reads, off a gauge or a control, and its phone line says how many taps and how long to wait', ruleWords, function (x) { act(at(x, 'pwr_raise_power', 3), 'hold WITHDRAW').when.v = -1.111; }],
  ['the wait after a set counts what the card says', waits, function (x) { at(x, 'pwr_hold_power', 3).s.do.filter(function (d) { return d.pace; })[0].wait_s = 60; }],
  ['...a rule with another number of taps than it says', waits, function (x) { act(LP(x, 3), 'tap INSERT').n = -3; }],
- ['...a rule that starts no wait', waits, function (x) { delete act(at(x, 'pwr_raise_power', 4), 'tap WITHDRAW').deg; }],
- ['...a rule on the true state is noticed', ruleWords, function (x) { act(at(x, 'pwr_raise_power', 3), 'tap WITHDRAW').when.p = 'boron_mixed_ppm'; }],
- ['...a phone line without the wait is noticed', ruleWords, function (x) { var d = at(x, 'pwr_raise_power', 4).s.do[5]; d.line = d.line.replace(/ Wait a.*/, ''); }],
- ['...a phone line without the count is noticed', ruleWords, function (x) { var d = at(x, 'pwr_raise_power', 4).s.do[5]; d.line = d.line.replace(' once for each degree ΔREF is below 0, at most 8', ''); }],
+ ['...a rule that starts no wait', waits, function (x) { delete act(at(x, 'pwr_raise_power', 4), 'hold WITHDRAW').n; }],
+ ['...a rule on the true state is noticed', ruleWords, function (x) { act(at(x, 'pwr_raise_power', 3), 'hold WITHDRAW').when.p = 'boron_mixed_ppm'; }],
+ ['...a phone line without the wait is noticed', ruleWords, function (x) { var d = act(at(x, 'pwr_raise_power', 4), 'hold WITHDRAW'); d.line = d.line.replace(/, wait a.*/, '.'); }],
+ ['...a phone line without the count is noticed', ruleWords, function (x) { var d = act(at(x, 'pwr_raise_power', 4), 'hold WITHDRAW'); d.line = d.line.replace(' for 10 steps', ''); }],
  ['...a phone line with the other button is noticed', ruleWords, function (x) { var d = at(x, 'pwr_hold_power', 2).s.do[1]; d.line = d.line.replace('INSERT', 'WITHDRAW'); }],
  ['...the WITHDRAW taps too', taps, function (x) { var d = act(LP(x, 5), 'COOLDOWN RATE'); d.t = d.t.replace('5 times', '15 times'); }],
  ['...a pace taken off the face stops the route that plays it', taps, function (x) { LP(x, 2).s.do = LP(x, 2).s.do.filter(function (d) { return !d.pace; }); }],
@@ -219,9 +219,13 @@ var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying
 [['a kept limit hidden whenever the board meets it', function (s, a, w) { return S.ticks(s, a, w).filter(function (y) { return !(s.accs[y.row].keep && w[y.row]); }); }],
  ['the first four rows, whatever holds Continue', function (s, a, w) { return S.ticks(s, a, w, 99).slice(0, 4); }], ['no cap', function (s, a, w) { return S.ticks(s, a, w, 99); }]].forEach(function (q) {
   var r = dark(pool(), q[1]); ck('   red when broken: ' + q[0], r.length > 0, r[0]); });
+/* THE TEN-STEP RAISE POWER, FROZEN (2026-12-24: the shipped card has five steps). The checks below set readings by hand against its numbers, its rows and its `turn` rule, to test how the layer counts taps,
+ * waits and steadies a gauge. The shipped card has its own checks under "THE SHIPPED RAISE POWER". `withTen(fn)` runs fn with the frozen card in the pool, for a live service that opens it by id */
+var TEN = require('./fixtures/raise_power_ten_steps.json');
+function withTen(fn) { var P = RD.MANUAL_PROCEDURES.pwr2, i = P.findIndex(function (p) { return p.id === 'pwr_raise_power'; }), was = P[i]; P[i] = TEN; delete SNAP.pwr_raise_power; try { fn(); } finally { P[i] = was; delete SNAP.pwr_raise_power; } }
 /* PLAY-TEST OF RC36 (2026-12-24), on the live layer, the readings set by hand: a rule that waits for ΔREF to turn, a set counted by its taps, a boron number that must go down */
 (function () {
-  var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0], hp = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_hold_power'; })[0], base = JSON.stringify(plant(pr)._lastSnapshot), IP = RD.InstructorLayer.prototype, st = pr.steps[3], ALL = st.do.map(function () { return true; });
+  var pr = TEN, now5 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0], hp = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_hold_power'; })[0], base = JSON.stringify(plant(pr)._lastSnapshot), IP = RD.InstructorLayer.prototype, st = pr.steps[3], ALL = st.do.map(function () { return true; });
   var W = st.do.map(function (d, i) { return d.turn ? i : -1; }).filter(function (i) { return i >= 0; })[0];
   function snap(t, D, bank) { var s = JSON.parse(base); s.metadata.sim_time = t; s.metadata.time_acceleration = 1; s.instruments.tavg_tref_dev = D / 1.8; s.control_state.load_cmd_mwe = s.control_state.load_target_mwe = 15; s.control_state.rod_groups.forEach(function (g) { if (g.id === 'control_rods') g.steps = bank; }); return s; }
   function layer() { var il = Object.create(IP); il.checklist = { proc: pr, procedure_id: pr.id, idx: 3, complete: false, accsState: st.accs.map(function (e, i) { return { met: i < 5 }; }) }; return il; }
@@ -252,9 +256,9 @@ var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying
   function held() { var il = layer(), o = []; for (var t = 0; t < 140; t++) pass1(il, t, -4); for (; t < 150; t++) { var l = pass1(il, t, -4, 507 + Math.min(4, t - 139)).line; if (l !== o[o.length - 1]) o.push(l); } return o; }
   var hok = function (o) { return o.slice(0, 3).join() === [1, 2, 3].map(T4).join() && /^Wait a plant-minute/.test(o[3]); }; o2 = held(); ck('WITHDRAW held: the set is counted by the steps the rods move', hok(o2), o2.slice(0, 5).join(' | '));
   o2 = with_('if (W.tap && !d.hx) W.tap.done = Math.max(', 'if (false) W.tap.done = Math.max(', held); ck('   red when broken: the travel is not counted', !hok(o2), o2.slice(0, 5).join(' | '));
-  /* steps 5 to 8: the rule does not wait for the turn, and every step says when to leave the rods alone. The words and the flag agree */
-  var words = function () { return pr.steps.slice(3, 8).map(function (s, i) { var r = s.do.filter(function (d) { return /^If ΔREF is below −1\.5/.test(d.t); })[0], all = s.do.map(function (d) { return d.t; }).join(' '); return !!r && !!r.turn === /no longer falling/.test(r.t) && !!r.turn === (i === 0) && (i === 0 ? /Do not move the rods until ΔREF stops falling/ : /Between −1\.5 and \+5\.0, leave the rods alone\./).test(all); }).join(); };
-  a = words(); ck('Raise Power 4 to 8 say when to leave the rods alone, and only 4 waits for ΔREF to turn', a === 'true,true,true,true,true', a); var pc = pr.steps[5].do.filter(function (d) { return d.pace; })[0], pt = pc.t; pc.t = 'Tap once for each degree from 0, at most 8.'; a = words(); pc.t = pt; ck('   red when broken: a step without that line', a === 'true,true,false,true,true', a);
+  /* the climb of the shipped card: every step with a rod rule says when to leave the rods alone, and none waits for ΔREF to turn. The words and the flag agree */
+  var words = function () { return now5.steps.slice(2, 5).map(function (s) { var r = s.do.filter(function (d) { return /hold WITHDRAW/.test(d.t); })[0], all = s.do.map(function (d) { return d.t; }).join(' '); return !!r && !r.turn && !/no longer falling/.test(r.t) && /Between [−+]\d\.0 and \+\d\.0, leave the rods alone\./.test(all); }).join(); };
+  a = words(); ck('Raise Power 3 to 5 say when to leave the rods alone', a === 'true,true,true', a); var pc = now5.steps[3].do.filter(function (d) { return d.pace; })[0], pt = pc.t; pc.t = 'Then wait a plant-minute.'; a = words(); pc.t = pt; ck('   red when broken: a step without that line', a === 'true,false,true', a);
   /* lowered means lowered */
   function boron(drop) { var L2 = []; [['set_auto_setpoint', 867], ['set_auto_setpoint', 845]].forEach(function (q) { var v = new RD.SimulationService({ seed: 42 }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: hp.from }); v.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 857 }); v.handleCommand({ action: 'start_checklist', procedure_id: hp.id }); v.running = true;
     var c = v.instructor.checklist, i = hp.steps[0].accs.length - 1, e = c.proc.steps[0].accs[i], was = e.drop; if (!drop) delete e.drop; for (var j = 0; j < 10; j++) v.tick(); v.handleCommand({ action: q[0], channel_id: 'boron_conc', value: q[1] }); for (j = 0; j < 20; j++) v.tick(); L2.push(!!c.accsState[i].met || c.idx > 0); e.drop = was; }); return L2.join(); }
@@ -272,8 +276,8 @@ var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying
   var mine = pool().filter(function (x) { return /raise_power|sg_level/.test(x.k); }); a = pairs(mine); ck('Raise Power and Steam Generator Level never mark an "If" beside another action', !a.length, a.join(' | ')); mine[mine.length - 1].s.do.push({ t: 'If the level stays low, press AUTO.', rows: [1] }); ck('   red when broken: an "If" beside the wait', pairs(mine).length > 0);
 })();
 /* THE RULES ON A LIVE LAYER: the readings are set by hand, a plant-second a pass. `ride(f)` gives which rules were lit, how often that changed, and the line */
-(function () {
-  var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0], il0 = plant(pr), base = JSON.stringify(il0._lastSnapshot), seed = 7;
+withTen(function () {
+  var pr = TEN, il0 = plant(pr), base = JSON.stringify(il0._lastSnapshot), seed = 7;
   pr = JSON.parse(JSON.stringify(pr)); pr.steps.forEach(function (q) { (q.do || []).forEach(function (d) { delete d.turn; }); });   /* these checks are on the steadying; `turn` has its own below */
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; } function gauss() { return Math.sqrt(-2 * Math.log(rnd())) * Math.cos(2 * Math.PI * rnd()); }
   function layer(idx) { var il = Object.create(RD.InstructorLayer.prototype); il.checklist = { proc: pr, procedure_id: pr.id, idx: idx, complete: false }; return il; }
@@ -341,6 +345,23 @@ var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying
   var s9 = pr.steps[8]; a = put(layer(8), 10, 4, { load: 95, bank: 623 }); ck('Raise Power 9 with the rods over 619: the INSERT action is for the last check only, so nothing asks for it at 95 MW', S.lineAct(s9, 2, { when_on: a, do_met: [], accs: [] }).indexOf('INSERT') < 0 && /At 100 MW, tap INSERT/.test(S.lineAct(s9, 6, { when_on: a, do_met: [], accs: [] })));
   a = put(layer(9), 10, -3, { load: 100, bank: 600, power_range: 101.2 }); ck('...above 100.5 % the rule that says one tap is the one marked, without the pace', S.now(s10, 2, [], a).join() === '2' && /Tap WITHDRAW once, then/.test(line(s10, 2, a)), line(s10, 2, a));
   var n0 = S.now; S.now = function (s, r, d) { return n0(s, r, d, null); }; ck('   red when broken: rules that never reach the line', line(st, 1, put(layer(4), 10, -5)) !== st.do[2].line); S.now = n0;
+});
+/* THE SHIPPED RAISE POWER (five steps, 2026-12-24), the readings set by hand: a hold of ten steps, the plant-minute after it, INSERT, the boron at the top of the rods, a wrong RATE */
+(function () {
+  var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0], base = JSON.stringify(plant(pr)._lastSnapshot), T = 0;
+  function layer(n, met) { var il = Object.create(RD.InstructorLayer.prototype); il.checklist = { proc: pr, procedure_id: pr.id, idx: n - 1, complete: false, accsState: pr.steps[n - 1].accs.map(function (e, i) { return { met: i < met }; }) }; il._m = met; return il; }
+  function put(il, D, q) { q = q || {}; var s = JSON.parse(base), st = pr.steps[il.checklist.idx], c = s.control_state; s.metadata.sim_time = T++; s.metadata.time_acceleration = 1; s.instruments.tavg_tref_dev = D / 1.8; c.load_cmd_mwe = c.load_target_mwe = 100; c.load_rate_mwe_min = q.rate || (il.checklist.idx === 3 ? 1 : 2);
+    c.rod_groups.forEach(function (g) { if (g.id === 'control_rods') g.steps = q.bank || 520; }); il._lastSnapshot = s; il._waitTick(s); var on = il._shortWhen(), dm = il._doMet(); dm = st.do.map(function (d, i) { return !d.until || (/RATE/.test(d.t) ? dm[i] : true); });
+    return S.lineAct(st, il._m, { when_on: on, do_met: dm, accs: [], do_wait: il._doWait(), do_tap: il._doTap() }); }
+  function set(n, met, D, by, count) { var il = layer(n, met), o = [], b = 520, i; for (i = 0; i < 3; i++) o.push(put(il, D)); for (i = 1; i <= count; i++) o.push(put(il, D, { bank: b += by })); for (i = 0; i < 70; i++) o.push(put(il, D, { bank: b })); return o; }
+  var W = function (l) { return /^Wait a plant-minute: \d+ of 60 plant-seconds\.$/.test(l); }, a, good;
+  a = set(3, 3, -8, 1, 10); good = function (a) { return /^ΔREF is below −7\.0\. Press MED, hold WITHDRAW for 10 steps/.test(a[2]) && !a.slice(3, 12).some(W) && W(a[13]) && /hold WITHDRAW for 10 steps/.test(a[a.length - 1]); }; ck('Raise Power 3, ΔREF −8.0: hold WITHDRAW for 10 steps, then the plant-minute is counted, then the rule is judged again', good(a), [a[2], a[8], a[13], a[a.length - 1]].join(' | '));
+  var dW = pr.steps[2].do.filter(function (d) { return /hold WITHDRAW/.test(d.t); })[0]; dW.n = 4; a = set(3, 3, -8, 1, 10); dW.n = 10; ck('   red when broken: the layer counts four steps where the card says ten', !good(a), [a[2], a[8], a[13]].join(' | '));
+  a = set(3, 3, 8, -1, 5); ck('...ΔREF +8.0: tap INSERT 5 times, then the wait', /^ΔREF is above \+7\.0\. Tap INSERT 5 times/.test(a[2]) && W(a[9]), [a[2], a[9]].join(' | '));
+  a = put(layer(3, 3), -6.5); ck('...ΔREF −6.5: the rods are left alone and the line says what it waits for', a === 'Wait for this check: OUTPUT 50 MW.' || /^Wait for OUTPUT to read/.test(a), a);
+  a = put(layer(3, 3), -8, { rate: 5 }); ck('...RATE 5: the line asks for RATE 2 before the rods', /^RATE does not read 2\./.test(a), a);
+  a = [put(layer(4, 2), 1.5), put(layer(4, 2), 3), put(layer(5, 0), -3.5), put(layer(5, 0), -3.5, { bank: 619 }), put(layer(5, 0), -2)]; ck('Raise Power 4 asks for the rods below +2.0; 5 below −5.0 only, and never lowers the boron before the rods are up', /below \+2\.0/.test(a[0]) && !/WITHDRAW/.test(a[1]) && !/WITHDRAW|BORON/.test(a.slice(2).join()), a.join(' | '));
+  a = [put(layer(5, 0), -6), put(layer(5, 0), -6, { bank: 619 })]; ck('...at −6.0 it is the rods at step 520 and 50 ppm of boron at step 619', /WITHDRAW for 5 steps/.test(a[0]) && /^Rods at 619: lower BORON by 50 ppm once/.test(a[1]), a.join(' | '));
 })();
 /* THE OTHER RULES' GAUGES, each set by hand on its own edge with its own noise (MEASURED sigma: AVG COOLANT TEMPERATURE 0.17 °C, STARTUP RATE 0.004, COOLDOWN RATE 0.69 °C/hr) */
 (function () {
@@ -390,7 +411,7 @@ ck('the one line says whether it is open', /aria-expanded="false"/.test(S.line(l
   var P = { hold_count: ['Press SLOW, then hold WITHDRAW until SOURCE RANGE reads 3.0e3 or more.', 'Hold WITHDRAW until SOURCE RANGE reads 3.0e3.'], approach: ['Press SLOW, then hold WITHDRAW.', 'Raise the rods.'], level: ['Press MED, hold INSERT about 16 steps.', 'Lower the rods.'],
     tap_until: ['Tap WITHDRAW once.', 'Raise the rods.'], pulses: ['Tap WITHDRAW once.', 'Raise the rods.'], feed_fill: ['Set FEED FLOW to 30.', 'Fill it.'], block_when: ['Press BLOCK on IR HIGH FLUX.', 'Turn the trip off.'], hold: ['If ΔREF is below −1.5 °F, tap WITHDRAW.', 'Steady it.'],
     to_band: ['If ΔREF is above +5.0 °F, tap INSERT: one tap per degree off, up to 8 in one go.', 'Steer it.'], pull_plot: ['Hold WITHDRAW.', 'Raise the rods.'], pull_count: ['Hold WITHDRAW.', 'Raise the rods.'], hold_until: ['Hold WITHDRAW.', 'Raise the rods.'],
-    seq: ['Tap INSERT.', 'Tap INSERT 8 times.'], when: ['Press OPEN.', 'Then tap INSERT 8 times.'], 'final': ['Wait.', 'Tap INSERT 8 times.'], 'default': ['Wait.', 'Tap INSERT 8 times.'], observe: ['Wait.', 'Tap INSERT 8 times.'] };
+    seq: ['Tap INSERT.', 'Tap INSERT 8 times.'], when: ['Press OPEN.', 'Then tap INSERT 8 times.'], 'final': ['Wait.', 'Tap INSERT 8 times.'], 'default': ['Wait.', 'Tap INSERT 8 times.'], observe: ['Wait.', 'Tap INSERT 8 times.'], card: ['Type 860 in the BORON box and press Enter.', 'Lower the boron.'] };
   var f1 = function (t, sp, note) { try { faceSpec.spec({ text: 'Fixture.', do: [{ t: t.replace(/^Tap (?=INSERT \d)/, 'tap '), rows: [0] }], accs: [{ tick: 'x', note: note }] }, sp); return ''; } catch (e) { return e.message; } };
   var used = {}, bad = []; Object.keys(ROUTES).forEach(function (id) { ['steps', 'chain_steps'].forEach(function (q) { Object.keys(ROUTES[id][q] || {}).forEach(function (k) { used[ROUTES[id][q][k].policy || 'default'] = 1; }); }); });
   Object.keys(used).concat(Object.keys(faceSpec.FACE)).forEach(function (p) { if (p === 'load_stair') return; if (!P[p]) return bad.push(p + ' has no fixture'); var g = f1(P[p][0], { policy: p }), r = f1(P[p][1], { policy: p }); if (g) bad.push(g); if (r.indexOf('"' + p + '"') < 0) bad.push(p + ' passes a face it cannot play: ' + P[p][1]); });
@@ -399,15 +420,15 @@ ck('the one line says whether it is open', /aria-expanded="false"/.test(S.line(l
 })();
 /* WHAT PUTS A THING RIGHT, on the shipped readers with the gauges set by hand (newcomers, 2026-12-24): [walkthrough, step, words of the action, readings that must show it, readings that must not] */
 (function () {
-  var T = [['pwr_pressure_control', 3, 'Pressure is too low', { p: 2100 }, { p: 2170 }], ['pwr_raise_power', 9, 'above 588 °F, too hot', { t: 589 }, { t: 587 }], ['pwr_lower_power', 5, 'above 561 °F', { t: 562 }, { t: 560 }],
-    ['pwr_raise_power', 6, 'Press LATCH', { trip: true }, { trip: true, scram: true }],   /* after a reactor trip LATCH is refused */
-    ['pwr_raise_power', 6, 'tap INSERT', { d: 6, load: 50 }, { d: 6, load: 50, trip: true }], ['pwr_cooldown', 11, 'or above 0, raise', { r: 8 }, { r: -60 }], ['pwr_cooldown', 11, 'or above 0, raise', { r: -48 }, { r: -52 }]];
+  var T = [['pwr_pressure_control', 3, 'Pressure is too low', { p: 2100 }, { p: 2170 }], ['pwr_raise_power', 5, 'The rods are at 619', { d: -6, bank: 619 }, { d: -6, bank: 600 }], ['pwr_lower_power', 5, 'above 561 °F', { t: 562 }, { t: 560 }],
+    ['pwr_raise_power', 3, 'Press LATCH', { trip: true }, { trip: true, scram: true }],   /* after a reactor trip LATCH is refused */
+    ['pwr_raise_power', 3, 'tap INSERT', { d: 8, load: 50 }, { d: 8, load: 50, trip: true }], ['pwr_cooldown', 11, 'or above 0, raise', { r: 8 }, { r: -60 }], ['pwr_cooldown', 11, 'or above 0, raise', { r: -48 }, { r: -52 }]];
   function see(q, g) { var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === q[0]; })[0], d = pr.steps[q[1] - 1].do.filter(function (d) { return d.t.indexOf(q[2]) >= 0; })[0], il = plant(pr), s = JSON.parse(JSON.stringify(il._lastSnapshot));
-    s.true_state.scrammed = !!g.scram; if (s.rps_state) s.rps_state.scrammed = !!g.scram; if (!d) return 'no action says "' + q[2] + '"'; if (g.p) s.instruments.primary_pressure = s.true_state.pressure_mpa = g.p / 145.038; if (g.t) s.instruments.tavg = s.true_state.tavg_c = (g.t - 32) / 1.8; if (g.d) s.instruments.tavg_tref_dev = g.d / 1.8; if (g.load) s.control_state.load_cmd_mwe = s.control_state.load_target_mwe = g.load; if (g.trip) s.true_state.turbine_tripped = s.control_state.turbine_tripped = true; else s.true_state.turbine_tripped = s.control_state.turbine_tripped = false;
+    s.true_state.scrammed = !!g.scram; if (s.rps_state) s.rps_state.scrammed = !!g.scram; if (!d) return 'no action says "' + q[2] + '"'; if (g.p) s.instruments.primary_pressure = s.true_state.pressure_mpa = g.p / 145.038; if (g.t) s.instruments.tavg = s.true_state.tavg_c = (g.t - 32) / 1.8; if (g.d) s.instruments.tavg_tref_dev = g.d / 1.8; if (g.bank) s.control_state.rod_groups.forEach(function (r) { if (r.id === 'control_rods') r.steps = g.bank; }); if (g.load) s.control_state.load_cmd_mwe = s.control_state.load_target_mwe = g.load; if (g.trip) s.true_state.turbine_tripped = s.control_state.turbine_tripped = true; else s.true_state.turbine_tripped = s.control_state.turbine_tripped = false;
     return [].concat(d.when).every(function (w) { if (w.p === 'tavg_rate_ind_c_per_hr' && g.r != null) return w.op === '>' ? g.r / 1.8 > w.v : g.r / 1.8 < w.v; return il._grade(s, w).met; }); }
   function all() { return T.map(function (q) { var a = see(q, q[3]), b = see(q, q[4]); return a === true && b === false ? '' : q[0] + ' ' + q[1] + ' "' + q[2] + '": ' + a + ', ' + b; }).filter(Boolean); }
   var bad = all(); ck('the action that puts a thing right shows past its number and not before it', !bad.length, bad.join(' | '));
-  var w0 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[5].do.filter(function (d) { return /tap INSERT/.test(d.t); })[0], k = w0.when; w0.when = k.slice(0, 2); bad = all(); w0.when = k; ck('   red when broken: the INSERT rule with the turbine tripped', bad.length === 1, bad.join(' | '));
+  var w0 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].do.filter(function (d) { return /tap INSERT/.test(d.t); })[0], k = w0.when; w0.when = k.slice(0, 1); bad = all(); w0.when = k; ck('   red when broken: the INSERT rule with the turbine tripped', bad.length === 1, bad.join(' | '));
   var lp = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0], num = function (b) { var il = plant(lp); il.checklist = { proc: lp, procedure_id: lp.id, idx: 0, complete: false }; il._lastSnapshot.instruments.boron_analyzer = b; return S.say(lp.steps[0], 0, [], il._doNum()); };
   ck('Lower Power 1 does the sum itself: BORON CHEM 612 asks for 680, 861 for 890', /Type 680 in/.test(num(612)) && /Type 890 in/.test(num(861)), num(612) + ' | ' + num(861));
   /* a condition a walkthrough starts from always has a player's name on the Main Menu */
@@ -415,7 +436,7 @@ ck('the one line says whether it is open', /aria-expanded="false"/.test(S.line(l
   ck('every starting condition has a name for the player on the Main Menu', ids.length > 3 && !un(nm).length && un({}).length > 0, un(nm).join() + ' of ' + ids.length);
 })();
 /* each walkthrough's own injections: { name, check, step, run(step) } in its file; one line here, so the count does not move */
-(function () { var C = { words: words, rows: rows, numbers: numbers, hidden: hidden, readable: readable, kept: kept, taps: taps, lost: lost, alarmLine: alarmLine, twoLines: twoLines, first: first }, bad = [], n = 0;
+(function () { var C = { words: words, rows: rows, numbers: numbers, hidden: hidden, readable: readable, kept: kept, taps: taps, lost: lost, alarmLine: alarmLine, twoLines: twoLines, first: first, waits: waits }, bad = [], n = 0;
   V.files().forEach(function (id) { if (!RD.MANUAL_PROCEDURES.pwr2.some(function (p) { return p.id === id; })) bad.push('test/ckl_short/' + id + '.js names no walkthrough'); ex(id).breaks.forEach(function (q) { n++; var m = pool(), was = C[q.check](L); try { q.run(at(m, id, q.step)); if (!C[q.check](m).some(function (y) { return was.indexOf(y) < 0; })) bad.push(id + ' ' + q.name + ' is not noticed'); } catch (e) { bad.push(id + ' ' + q.name + ': ' + e.message); } }); });
   ck('each walkthrough\'s own injections go red', !bad.length, bad.join(' | ') || n + ' of them'); })();
 console.log('\n  run_ckl_short: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
