@@ -31,15 +31,15 @@ module.exports = function (h) {
     ['Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel.', 'why the heaters wait', 'Leave HEATER off until AVG COOLANT TEMPERATURE reads 330 °F'],
     ['SET PZR PRESSURE reads 1700 psi, its lowest setting, so they run at full power until pressure is near it.', 'what the heaters do by themselves', 'Press AUTO under HEATER'],
     ['It holds there because emergency injection turns back on by itself above 1972 psi.', 'a later step', 'PRIMARY PRESSURE to read 665 psi'],
-    ['Expect four alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['low coolant temperature', 'very low pressurizer pressure', 'turbine trip / low steam demand']]],
+    ['Expect four alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']]],
   9: [
     ['Above 1615 psi you can still open it, but you cannot close it again.', 'the goal gives the range', 'between 665 and 1615 psi'],
     ['Above 1615 psi an open valve cannot be shut.', 'the goal gives the range', 'between 665 and 1615 psi']],
   10: [
     ['In step 12 you set the steam dump to hold it there.', 'a later step', ''],
-    ['You may see an alarm near 400 °F: Pressurizer Level Above Program.', 'the alarm on the alarm line', 'high pressurizer level'],
-    ['Expect four alarms, lit since AVG COOLANT TEMPERATURE passed 350 °F and the plant entered Mode 3, Hot Standby: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['low coolant temperature', 'very low pressurizer pressure', 'turbine trip / low steam demand']],
-    ['Pressurizer Pressure Very Low stays lit while PRIMARY PRESSURE is under 1800 psi, even while pressure rises.', 'when that alarm clears', 'very low pressurizer pressure']],
+    ['You may see an alarm near 400 °F: Pressurizer Level Above Program.', 'the alarm on the alarm line', 'Pressurizer Level Above Program'],
+    ['Expect four alarms, lit since AVG COOLANT TEMPERATURE passed 350 °F and the plant entered Mode 3, Hot Standby: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']],
+    ['Pressurizer Pressure Very Low stays lit while PRIMARY PRESSURE is under 1800 psi, even while pressure rises.', 'when that alarm clears', 'Pressurizer Pressure Very Low']],
   13: [
     ['Above 1972 psi, emergency injection turns back on by itself, and it starts if SG PRESS falls to 328 psi.', 'why this waited until now', 'ECCS (emergency core cooling)'],
     ['SG PRESS now reads near 1020 psi, far above that, so it is safe to raise pressure.', 'why this waited until now', ''],
@@ -59,6 +59,6 @@ module.exports = function (h) {
     { name: '544 °F typed wrong in the tick', check: 'numbers', step: 14, run: function (x) { x.s.accs[0].tick = x.s.accs[0].tick.replace('544', '534'); } },
     { name: 'the 330 °F wait taken off the face', check: 'hidden', step: 8, run: function (x) { act(x.s, 'Leave HEATER off').t = 'Wait for the pumps.'; } },
     { name: 'the TRIP BLOCKS words taken off the face', check: 'hidden', step: 13, run: function (x) { x.s.do = x.s.do.filter(function (d) { return d !== act(x.s, 'TRIP BLOCKS'); }); } },
-    { name: 'the alarm line of step 8 without turbine trip', check: 'hidden', step: 8, run: function (x) { x.s.alarm = x.s.alarm.replace(' and turbine trip / low steam demand', ''); } },
+    { name: 'the alarm line of step 8 without turbine trip', check: 'hidden', step: 8, run: function (x) { x.s.alarm = x.s.alarm.replace(' and Turbine Trip / Low Steam Demand', ''); } },
     { name: 'an `until` the layer cannot read', check: 'readable', step: 2, run: function (x) { act(x.s, 'SCRAMMED').until.p = 'scram_latched'; } }]
   }; };
