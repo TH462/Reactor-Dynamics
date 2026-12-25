@@ -97,6 +97,7 @@ var CASES = [
   { rule: 'lower.rate_too_fast_low_load', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }], within_s: 60, idle_min: 5, good: [g('LOAD_RATE', '<', 2.01)] },
   { rule: 'lower.dump_armed', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 50 }], after_slip: { wait_s: 60, slip: [{ action: 'set_load_rate', mwe_per_min: 5 }] }, ignore: ['lower.rate_too_fast'], within_s: 120, ref: true, good: [g('DUMP_ARMED', '<', 1), g('DUMP', '<', 1)] },
   { rule: 'lower.letdown_isolated', leg: 'pwr_lower_power', at: 3, slip: [{ action: 'set_letdown', open: false }], within_s: 60, good: [g('LETDOWN_SHUT', '<', 1)] },
+  { rule: 'startup.load_too_high', leg: 'pwr_startup', at: 15, slip: [{ action: 'latch_turbine' }, { action: 'set_load_target', mwe: 100 }], within_s: 30, good: [g('LOAD_TYPED', '<', 12)] },
   { rule: 'lower.load_too_low', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_target', mwe: 15 }], within_s: 60, good: [g('LOAD_TYPED', '>', 74), g('LOAD_TYPED', '<', 76)] },
   { rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }, ROD(10)], ignore: ['lower.rate_too_fast_low_load'], within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
   { id: 'sg_pressure_step_5', rule: 'lower.sg_pressure_high', leg: 'pwr_lower_power', at: 5, slip: [{ action: 'set_load_target', mwe: 15 }, ROD(20)], within_s: 60, ref: true, good: [g('SG_PRESS', '<', 1035)] },
@@ -109,6 +110,8 @@ var CASES = [
   { rule: 'cooldown.cooling_before_boron', leg: 'pwr_cooldown', at: 1, slip: [{ action: 'set_steam_dump_setpoint', mpa: 0.8274 }], within_s: 60, good: [g('DUMP_SETPOINT', '>', 1015), g('TAVG', '>', 535)] },
   { rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'set_heater', auto: true }], within_s: 120, good: [g('HEATER_ON', '<', 1)] },
   { id: 'after_a_scram', rule: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', at: 8, slip: [{ action: 'scram' }, { action: 'set_heater', auto: true }], within_s: 120, scram_ok: true, no_finish: 'the routes player ends a leg at a trip', good: [g('HEATER_ON', '<', 1)] },
+  { rule: 'cooldown.blocks_released', leg: 'pwr_cooldown', at: 5, slip: [{ action: 'set_trip_block', trip_id: 'lo_press', blocked: false }], within_s: 30, ref: true, good: [g('COOLDOWN_BLOCKED', '>', 0)], full: true },
+  { id: 'blocks_gone_pressure_up', rule: 'cooldown.blocks_released', leg: 'pwr_cooldown', at: 4, slip: [{ action: 'set_pressure_setpoint', mpa: 15.41 }], within_s: 30, ref: true, good: [g('COOLDOWN_BLOCKED', '>', 0), g('PRESSURE', '<', 1972)], full: true },   // the pressure goes back over 1972 psi, where BLOCK is refused
   { rule: 'cooldown.close_the_tanks', leg: 'pwr_cooldown', at: 7, slip: [], within_s: 60, ref: true, good: [g('ACC_OPEN', '<', 1)], full: true },
   { id: 'dawdle_step_6', rule: 'cooldown.close_the_tanks', leg: 'pwr_cooldown', at: 6, slip: [{ action: 'set_heater', power_pct: 0 }, SPRAY(50)], within_s: 60, ref: true, good: [g('ACC_OPEN', '<', 1)], full: true },
   { rule: 'cooldown.tanks_emptying', leg: 'pwr_cooldown', at: 7, slip: [], ignore: ['cooldown.close_the_tanks'], within_s: 60, ref: true, good: [g('ACC_OPEN', '<', 1)], full: true },
@@ -225,6 +228,8 @@ var SAYS = [
   [/Type (\d+) in the BORON box and press Enter/, function (m) { return { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }; }],
   [/Press BLOCK on the PR HIGH \(LOW SETPT\) row/, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }],
   [/Press TRIP BLOCKS, then BLOCK on the (SR|IR) HIGH FLUX row/i, function (m) { return { action: 'set_trip_block', trip_id: m[1].toLowerCase() + '_high', blocked: true }; }],
+  [/Press TRIP BLOCKS, then BLOCK on the (PZR PRESS LO-LO|SI REACTOR TRIP) row/, function (m) { return { action: 'set_trip_block', trip_id: /^SI/.test(m[1]) ? 'si_trip' : 'lo_press', blocked: true }; }],
+  [/Type (\d+) in SET PZR PRESSURE and press Enter/, function (m) { return { action: 'set_pressure_setpoint', mpa: +(m[1] / 145.038).toFixed(2) }; }],
   [/tap (INSERT|WITHDRAW) (\d+) times/i, function (m) { return ROD((m[1] === 'INSERT' ? -1 : 1) * m[2]); }],
   [/Type (\d+) in the gpm box beside RESTORE on the SG FEED card and press Enter/, function (m) { return { action: 'set_feed_pump_speed', pct: m[1] / 10 }; }],
   [/Press RESTORE on the SG FEED card/, { action: 'isolate_feedwater', active: false }], [/(?:, then AUTO|Press AUTO on the SG FEED card)/, { action: 'set_feed_coupled', active: true }],
@@ -458,8 +463,9 @@ function unit() {
   check('every sentence orders exactly what is pressed', sp.length === 0, sp.join(' | '));
   var rp = RULES.filter(function (r) { return r.next.some(function (n) { return n.every_s; }) && !r.doubt; }).map(function (r) { return r.id; });
   check('every advice that repeats knows when to stop', rp.length === 0, rp.join(' '));
-  [['no INSERT', 'startup.power_too_high_for_feed', [{ action: 'set_feed_pump_speed', pct: 10 }]], ['1 step for 5', 'lower.still_cooling', [ROD(1)]], ['scram', 'lower.sg_pressure_high', [{ action: 'scram' }]]].forEach(function (b) {
-    var r = RULES.filter(function (x) { return x.id === b[1]; })[0]; check('broken: ' + b[1] + ' pressing "' + b[0] + '" is noticed by the sentence check', !!sayVsPress(Object.assign({}, r.next[0], { press: b[2] }))); });
+  [['no INSERT', 'startup.power_too_high_for_feed', [{ action: 'set_feed_pump_speed', pct: 10 }]], ['1 step for 5', 'lower.still_cooling', [ROD(1)]], ['scram', 'lower.sg_pressure_high', [{ action: 'scram' }]],
+    ['1700 for 1900', 'cooldown.blocks_released', [{ action: 'set_pressure_setpoint', mpa: 11.72 }]], ['the other row', 'cooldown.blocks_released', [{ action: 'set_trip_block', trip_id: 'si_trip', blocked: true }], 1]].forEach(function (b) {
+    var r = RULES.filter(function (x) { return x.id === b[1]; })[0]; check('broken: ' + b[1] + ' pressing "' + b[0] + '" is noticed by the sentence check', !!sayVsPress(Object.assign({}, r.next[b[3] || 0], { press: b[2] }))); });
   globalThis.RD.MANUAL_PROCEDURES || require(path.join(ROOT, 'ui', 'manual_procedures.js'));
   var pool = {}, lost = []; (function walk(o) { if (!o || typeof o !== 'object') return; if (o.id && o.steps) pool[o.id] = o; else Object.keys(o).forEach(function (k) { walk(o[k]); }); })(globalThis.RD.MANUAL_PROCEDURES);
   Object.keys(globalThis.RD.INSTRUCTOR_NOTES).forEach(function (k) { var m = /^(.*)-(\d+)$/.exec(k), s = pool[m[1]].steps[m[2] - 1], said = [s.note].concat((s.accs || []).map(function (a) { return a.note; })).filter(Boolean).join(' ').split(/(?<=[.!?])\s+/);

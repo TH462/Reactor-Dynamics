@@ -5540,6 +5540,7 @@
    * held, and the runtime cannot tell the two apart. */
   function cklActionPending(a) {
     if (!(a && a.st && a.st.cmd && a.ck)) return false;
+    if (RD.CklShort.typing(a.st, a.ck)) return true;   // a wrong number is not the action (92 for 920 ppm ran the clock at 600×, 2026-12-24)
     var head = cklActiveAccsHead(a.st, a.ck);
     if (head >= 0 && a.st.accs[head].act_first) return a.ck.cmd_head !== head;
     return !a.st.wait_first && a.ck.cmd_seen === false;
@@ -8908,7 +8909,7 @@
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
     pwr_shutdown:    { group: 'Shutdown', part: 2, modes: 'Mode 1, At Power → Mode 3, Hot Standby',
-                       desc: 'Take the load off the generator, shut the reactor down, and check the steam dump carries the leftover heat.' },
+                       desc: 'Shut the reactor down, take the load off the generator, and check the steam dump carries the leftover heat.' },
     pwr_cooldown:    { group: 'Shutdown', part: 3, modes: 'Mode 3, Hot Standby → Mode 5, Cold Shutdown',
                        desc: 'Cool the plant down until residual heat removal (RHR) carries the heat.' }
   };

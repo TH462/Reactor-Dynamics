@@ -161,7 +161,7 @@ var ROUTES = {
        * press), 10 holds WITHDRAW at SLOW to +0.5 then trims a plant-minute apart into +0.3..+1.0, 11 waits for
        * INTER RANGE 1.0e-8 A and puts 12 steps back, trimming on two-minute reads, 12 taps a plant-minute
        * apart to +0.15 then leaves the rods alone to the point of adding heat. */
-      '#10': { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, stated_max_min: 6 },   // note: "about 2 plant-minutes of rod motion" + the minute's read
+      '#10': { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, taps: 8, stated_max_min: 6 },   // note: "about 2 plant-minutes of rod motion" + the minute's read
       '#11': { policy: 'level', to_pred: true, back: 16, read_s: 120, dead: 0.02 },   // 2026-11-06-develop-a: to the card's 1/M number; `back` is the no-prediction fallback
       '#12': { policy: 'tap_until', dwell: 60, stated_max_min: 35 },   // 12b note: "About 25 plant-minutes"
       /* #13 (#808) the feed transfer runs the DEFAULT policy: the step's own entry press (50 gpm in SG
@@ -188,7 +188,7 @@ var ROUTES = {
       /* 2026-09-27-develop-a: the SR block skipped -- the player goes straight to step 10's pulls with step 9
        * up. The card's warning: "trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving"
        * (`sr_trip_max_min` is that number's gate). */
-      { id: 'no_sr_block', kind: 'skip', at: '#9', set: { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, sr_trip_max_min: true } },
+      { id: 'no_sr_block', kind: 'skip', at: '#9', set: { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, taps: 8, sr_trip_max_min: true } },
       { id: 'overpull_10', kind: 'overshoot', at: '#10', must_complete: true, set: { hold_to: 1.5 } },     // released past 1.0: the card's "if higher, tap INSERT once" (MEASURED: too slow at ~1.3 DPM; step 10 and 11 are overtaken at 0.5 %)
       { id: 'overpull_notrim', kind: 'overshoot', at: '#10', set: { hold_to: 1.3, max_rate: 99 } },   /* 1.5 -> 1.3 (2026-12-23): at 1.5 REACTOR POWER reached the 0.5 % relief within seconds of
                                                                                                            * 10b's still minute, and overpull_band_10 went blind when the prediction moved from 491 to 493 */   // ...and the INSERT never tapped: nothing may tick step 10 on its band
@@ -1262,7 +1262,11 @@ var MUTATIONS = [
    * (MEASURED, 1/T Doppler plant, 60 plant-min; on the linear term it was an SG LO-LO trip, which the invariant accepts). */
   { id: 'startup13_no_power_branch', route: 'overpull_10', expect: 'must_complete',
     why: "13a's note without 'If REACTOR POWER reads above 5 %, type 100, then tap INSERT ...': the overpulled arrival strands at 11 %, or (#870, the 920 ppm startup) trips on SG LO-LO -- either way the leg never completes",
-    mutate: function (P) { delete P.steps[12].more_if; P.steps[12].accs[0].note = ''; } },
+    /* RE-AIMED 2026-12-24: step 12 now holds Continue above 5 % and gives the same orders, so the overpulled arrival no longer reaches 13 above 5 %. The old step 12 comes back with it. */
+    mutate: function (P) { delete P.steps[12].more_if; P.steps[12].accs[0].note = ''; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix; }); P.steps[11].accs.pop(); } },
+  { id: 'startup12_no_orders', route: 'overpull_10', expect: 'must_complete',
+    why: 'step 12 holds Continue above 5 % and does not say what to do: the steam generator runs dry and the reactor trips on SG LO-LO',
+    mutate: function (P) { var n = P.steps[11].do.length; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix; }); if (n - P.steps[11].do.length !== 3) throw new Error('startup12_no_orders: the orders moved'); } },
   { id: 'step17_1005', route: 'late_second_block', expect: 'invariant',
     why: 'step 17 (18 before the 2026-12-14 fold, 17 before #808) floor back to 10.05 % (unfinishable at LOAD 10 MWe, owner ruling 2026-09-23)',
     mutate: function (P) { P.steps[16].accs[0].v = 10.05; } },
@@ -1406,7 +1410,7 @@ var MUTATIONS = [
   { id: 'cooldown11_flow_graded', leg: 'pwr_cooldown', route: 'pause_2min', expect: 'end_low',
     why: 'cooldown 11 and 12 graded on the spray FLOW: the row ticks with OFF never pressed, and the spray takes the plant far below 335 psi',
     mutate: function (P) { [P.steps[10], P.steps[11]].forEach(function (st) { var a = st.accs.filter(function (e) { return e.p === 'spray_demand_pct'; });
-      if (a.length !== 1) throw new Error('cooldown11_flow_graded: the row moved'); a[0].p = 'spray_flow_pct'; }); } },
+      if (a.length !== 1) throw new Error('cooldown11_flow_graded: the row moved'); a[0].p = 'spray_flow_pct'; a[0].now = false; }); } },   /* the old form in full: it also kept its tick */
   { id: 'cooldown10_watch_flow', leg: 'pwr_cooldown', route: 'pause_2min', expect: 'no_watch',
     why: "step 6's watch graded on the spray FLOW: it says the spray is off while the switch stands in MANUAL at 50 %",
     mutate: function (P) { var n = 0; P.steps.forEach(function (st) { (st.watch || []).forEach(function (w) { if (w.id === 'cooldown.spray_until_rhr') { n++; w.p = 'spray_flow_pct'; } }); });
@@ -2160,7 +2164,7 @@ function runJob(legId, routeId, mutId, ctx) {
             ticked_s: (S.rowsMetAt[i] - S.t0) }); } }
         else S.ltT[i] = null;
       }
-      var band = e.op === '~' && !e.latch, heldS = t() - (S.rowsMetAt[i] == null ? t() : S.rowsMetAt[i]);
+      var band = (e.op === '~' && !e.latch) || e.now,   /* `now` (2026-12-24): the player let the switch go, or the level left */ heldS = t() - (S.rowsMetAt[i] == null ? t() : S.rowsMetAt[i]);
       if (S.rowsMet[i] && !r.met && !e.cont && !e.hidden && !(band && heldS >= PASS_S))
         if (!(S.spec.rate && (st.accs[i] || {}).p === 'load_rate_mwe_min' && st.accs[i].latch === false)) flags.push({ kind: 'untick', step: k + 1,   /* route rate_10 types another RATE itself: the row goes back, as designed */ row: i + 1, label: e.label, t_min: (t() - T0) / 60, held_s: heldS });
       S.rowsMet[i] = !!r.met;
@@ -2765,7 +2769,7 @@ function runJob(legId, routeId, mutId, ctx) {
         var r = pv('startup_rate_dpm'), tap = spec.tap || 1;
         out[cur].reads = (out[cur].reads || []).concat([[bank(), +r.toFixed(3)]]);
         if (r < spec.min_rate) { S.memo.goal += tap; nudge(tap, 'slow'); S.acts++; }
-        else if (r > spec.max_rate) { S.memo.goal -= 1; nudge(-1, 'slow'); S.acts++; }
+        else if (r > spec.max_rate) { S.memo.goal -= spec.taps || 1; nudge(-(spec.taps || 1), 'slow'); S.acts++; }
         S.memo.lm = t();
       }
       return;
@@ -2798,6 +2802,15 @@ function runJob(legId, routeId, mutId, ctx) {
     /* `tap_until` (12a): one step at SLOW, then read a plant-minute (`dwell`) after it lands; again until the
      * first row ticks */
     if (P === 'tap_until') {
+      /* THE ORDERS OF THIS STEP THAT COME ONLY WHEN THEY ARE NEEDED (2026-12-24), read off the card while it lights them: "Type 100 in the SG FEED box" and "Tap INSERT k times, then wait".
+       * MEASURED, overpull_10: a player deaf to them trips on SG LO-LO here, at 98.8 plant-min, since Continue waits for REACTOR POWER at 5 % or less. */
+      var fx = (st2.do || []).filter(function (d, i) { return d.fix && c2.when_on && c2.when_on[i] && !(d.until && c2.do_met && c2.do_met[i]); }), fm;
+      if (fx.length) {
+        for (var fi = 0; fi < fx.length; fi++) {
+          if ((fm = /Type (\d+) in the SG FEED box/.exec(fx[fi].t))) { press({ action: 'set_feed_pump_speed', pct: fm[1] / 10 }); S.acts++; out[cur].fix_feed = (out[cur].fix_feed || 0) + 1; return; }
+          if ((fm = /Tap INSERT (\d+) times/.exec(fx[fi].t))) { if (!moving() && t() - (S.memo.fixT == null ? -1e9 : S.memo.fixT) >= (fx[fi].wait_s || 60)) { S.memo.fixT = S.memo.lastTap = t(); nudge(-fm[1], 'slow'); S.acts++; out[cur].fix_taps = (out[cur].fix_taps || 0) + +fm[1]; } return; }
+        }
+      }
       if (rows2[0] && rows2[0].met) return;
       /* the player READS the tile a plant-minute after the tap has landed and taps again only if it reads under
        * the row's target (a tap on the broadcast the rods-still clock completes would race the check-off) */
@@ -3160,7 +3173,7 @@ function runJob(legId, routeId, mutId, ctx) {
          * plant-seconds; `if_row_unmet`: fires only while that row (1-based) still reads unmet -- the player acts on
          * what the card shows, so a row the card has ticked is not pressed again */
         if (w.after_row != null) {
-          if (!(c2.accs && c2.accs[w.after_row - 1] && c2.accs[w.after_row - 1].met)) return;
+          if (S.memo['ar' + i] == null && !(c2.accs && c2.accs[w.after_row - 1] && c2.accs[w.after_row - 1].met)) return;   // once met: this very slip can take the tick off again
           if (S.memo['ar' + i] == null) S.memo['ar' + i] = t();
           if (t() - S.memo['ar' + i] < (w.after_row_s || 0)) return;
         }
