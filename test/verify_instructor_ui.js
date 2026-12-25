@@ -203,7 +203,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   /* the note sentences the rules replace. [walkthrough, step, a sentence that goes, a sentence of the same card that stays] */
   /* a short step (`do`) keeps its notes behind More: open it before reading the card */
   var more = async function () { await ev(function () { var b = document.querySelector('.ckl-do') && document.querySelector('[data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await new Promise(function (r) { setTimeout(r, 600); }); };
-  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_raise_power', 6, 'If letdown stays shut, the warming', 'If you step away, press'], ['pwr_heatup', 14, 'If SOURCE RANGE rises or REACTOR', 'Steady means the count'], ['pwr_raise_power', 2, 'LATCH does not work while', 'LATCH'],
+  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_raise_power', 6, 'If letdown stays shut, the warming', 'If you stay, tap INSERT'], ['pwr_heatup', 14, 'If SOURCE RANGE rises or REACTOR', 'Steady means the count'], ['pwr_raise_power', 2, 'LATCH does not work while', 'LATCH'],
     ['pwr_cooldown', 11, 'If the Cooldown Rate High alarm', 'COOLDOWN RATE reads negative while']]) {
     await begin(nt[0], nt[1]); await more(); var on = (await see()).card || '';
     if (nt[1] === 6) await pic('10_note_on');

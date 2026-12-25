@@ -274,6 +274,7 @@
       var first = !!m && m.slice(0, sp.rows).every(Boolean), lo = first ? sp.rows : 0, hi = first ? undefined : sp.rows;
       o.accs_met = m ? m.slice(lo, hi) : null;
       o.accs_relief = cs.accs_relief ? cs.accs_relief.slice(lo, hi) : null;
+      o.accs_open = cs.accs_open ? cs.accs_open.slice(lo, hi) : null;
       o.cmdSeen = false; o.sawSeen = false; o.acc_streak = 0;   // the step's own command and streak belonged to the undivided step
       if (first) { o.idx = sp.at + 1; if (Array.isArray(o.done)) { o.done[sp.at] = true; o.done_by[sp.at] = 'auto'; } }
     }
@@ -3222,7 +3223,7 @@
       }
       /* "LOWERED BY" (`drop: { p, by }`): the number must stand that far below what it read when the step opened. A press of the box alone ticked Hold Power 1 when the boron was RAISED */
       if (en && en.drop && (!ax.met || now)) {
-        var dv = readParam(snapshot, en.drop.p).value; if (typeof dv === 'number') { if (ax.open == null) ax.open = dv;
+        var dv = readParam(snapshot, en.drop.p).value; if (typeof dv === 'number') { if (ax.open == null) ax.open = dv + (ax.met ? en.drop.by : 0);   // saved (`accs_open`); ticked with no start value (an older save): the reading at the load counts as lowered, so the tick stands until the number is raised
           ax.streak = dv <= ax.open - en.drop.by + 0.5 ? ax.streak + 1 : 0; if (ax.streak >= ACC_STABLE_N && !blocked) ax.met = true; else if (now && !ax.streak) ax.met = false; }
       }
       /* A ROW-LEVEL `overtaken` (#670 relations plan, raise power 4, 2026-10-15) — `{p, op, v, or?,
@@ -4514,6 +4515,7 @@
         accs_met: this.checklist.accsState
           ? this.checklist.accsState.map(function (a) { return !!a.met; }) : null,
         accs_relief: accsRelief(this.checklist.accsState),
+        accs_open: this.checklist.accsState ? this.checklist.accsState.map(function (a) { return a.open == null ? null : a.open; }) : null,   // `drop`: what the number read when the step opened; absent in an older save: the reading at the load
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
         wait_on: this.checklist.waitOn && this.checklist.waitOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.waitOn)) : null,   // the wait after the taps; absent in an older save: none
         more_on: this._moreShown(),   // a short step's `more_if` lines already shown; absent in an older save: none
@@ -4581,7 +4583,7 @@
            * overtaken:false). A save without the field (older) restores both as false — the old
            * behaviour, a missing note, never a wrong latch. */
           accsState: cs.accs_met ? cs.accs_met.map(function (m, i) {
-            return reliefState(m, cs.accs_relief, i);
+            var a = reliefState(m, cs.accs_relief, i); if (cs.accs_open && cs.accs_open[i] != null) a.open = cs.accs_open[i]; return a;
           }) : null,
           // Precondition VERDICTS are DERIVED state — never saved; the first step() tick
           // after a restore regrades them against the live plant.

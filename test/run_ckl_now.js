@@ -40,10 +40,23 @@ function blocks() { var v = Q.boot('hot_zero_power'), s, b = [], run = function 
 ck('Shutdown Part 3 step 3: a second press on BLOCK puts Continue out', !blocks().length, blocks().join(' | '));
 red('the tick stands', function () { e3.now = false; }, function () { e3.now = true; }, blocks);
 
+/* 4b: A SAVE KEEPS WHAT "LOWERED BY" STARTED FROM (review, 2026-12-24). Hold Power 1, 4 and 5: BORON typed, ticked, saved, loaded. An older save has no start value: its tick stands, and goes when the number is raised. The same way in a Rewind */
+function saved(old) { var b = []; [[1, 10], [4, 20], [5, 20]].forEach(function (z) { var st = P('pwr_hold_power').steps[z[0] - 1], k = st.accs.map(function (e) { return !!e.drop; }).indexOf(true), v = Q.boot('hot_full_power'), at = 'Hold Power ' + z[0], s, run = function (x, n) { for (var i = 0; i < n; i++) s = x.tick() || s; };
+  var B = function (x) { return Math.round(x.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value); }, set = function (x, n) { x.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: n }); run(x, 20); }, met = function (x) { return x.instructor.checklist.accsState[k].met; };
+  v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_hold_power' }); v.running = true; run(v, 2); v.instructor.checklist.idx = z[0] - 1; v.instructor.checklist.accsState = null; v.handleCommand({ action: 'set_speed', value: 10 }); run(v, 20);
+  var b0 = B(v), from = v.instructor.checklist.accsState[k].open; set(v, b0 - z[1]); if (!met(v)) return b.push(at + ' never ticks');
+  var sv = JSON.parse(JSON.stringify(v.saveState())), c = sv.instructor.checklist; if (old) delete c.accs_open; var w = Q.boot('hot_full_power'); w.loadState(sv); w.running = true; run(w, 20);
+  if (!met(w)) b.push(at + ' loses its tick in a save and a load'); if (!old && w.instructor.checklist.accsState[k].open !== from) b.push(at + ' starts from ' + w.instructor.checklist.accsState[k].open + ', not ' + from);
+  set(w, b0); if (met(w)) b.push(at + ' keeps its tick with the number back up'); }); return b; }
+ck('a save and a load keep the tick of a lowered BORON number, and it still goes when the number is raised', !saved().length, saved().join(' | '));
+ck('...and an older save, which has no start value', !saved(true).length, saved(true).join(' | '));
+var ld = IL.prototype.loadState;
+red('the start value is not in the save, and the tick is judged from the lowered number', function () { IL.prototype.loadState = function (q) { ld.apply(this, arguments); var a = this.checklist && this.checklist.accsState; if (a) a.forEach(function (x) { if (x.open != null) x.open -= 20; }); }; }, function () { IL.prototype.loadState = ld; }, saved);
+
 /* 5: in each step with a number to type, for each row that asks for it: the number not there, a rung above 1x to come */
 function warp() { var b = [], n = 0; IDS.forEach(function (id) { P(id).steps.forEach(function (st, i) { st.do.forEach(function (d, j) { if (!/\btype \d/i.test(d.t) || !(d.until || (d.fix && d.when))) return;
   d.rows.forEach(function (r) { var ck2 = { accs: st.accs.map(function (e, k) { return { met: k < r }; }), do_met: st.do.map(function (q, k) { return k !== j; }), when_on: st.do.map(function (q, k) { return !!d.when && k === j; }) }; n++;
-    if (!S.typing(st, ck2)) b.push(id + ' ' + (i + 1) + ' runs fast with the wrong number: ' + d.t); if (d.until && !d.when) { ck2.do_met[j] = true; if (S.typing(st, ck2)) b.push(id + ' ' + (i + 1) + ' holds 1x with the right number: ' + d.t); } }); }); }); }); if (n < 60) b.push('only ' + n + ' cases'); return b; }
+    if (!S.typing(st, ck2)) b.push(id + ' ' + (i + 1) + ' runs fast with the wrong number: ' + d.t); if (d.until) { ck2.do_met[j] = true; if (S.typing(st, ck2)) b.push(id + ' ' + (i + 1) + ' holds 1x with the right number: ' + d.t); } }); }); }); }); if (n < 60) b.push('only ' + n + ' cases'); return b; }
 ck('the time warp waits until the number on the board is the number asked for', !warp().length, warp().slice(0, 4).join(' | '));
 var ty = S.typing; red('any number starts it', function () { S.typing = function () { return false; }; }, function () { S.typing = ty; }, warp);
 /* every typed number has a reading to compare with, or its own row grades it exactly at 1x */
