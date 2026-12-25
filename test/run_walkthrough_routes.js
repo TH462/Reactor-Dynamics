@@ -1013,6 +1013,10 @@ var MUTATIONS = [
   { id: 'level_no_auto_5', leg: 'pwr_sg_level', route: 'typical', expect: 'complete',
     why: 'step 5 without its AUTO press: feed stays at 500 against 600 of steam and the plant trips',
     mutate: function (P) { var st = P.steps[4]; delete st.cmd; delete st.accs[0].cmd; P.steps.length = 5; } },
+  /* 2026-12-24: a tick goes off when OUTPUT sinks, and xenon sinks it for good once the rods are out. Without the relief the step has no way on (MEASURED: strand, 96.4 MW, bank 627) */
+  { id: 'raise_no_relief_4', leg: 'pwr_raise_power', route: 'dawdle_5', expect: 'must_complete',
+    why: 'Raise Power 4 without the relief on OUTPUT: Continue left lit until xenon has cooled the plant, rods at the top, and the step never finishes',
+    mutate: function (P) { P.steps[3].accs.forEach(function (e) { if (e.p === 'mwe_output') delete e.overtaken; }); } },
   { id: 'level_no_relief_5', leg: 'pwr_sg_level', route: 'load_cut_5', expect: 'must_complete',
     why: "step 5 as critic round 2 found it: LOAD lowered early settles the feed at 500 gpm and the 600 gpm row never ticks",
     mutate: function (P) { delete P.steps[4].accs[2].overtaken; P.steps.length = 5; } },
@@ -1190,6 +1194,9 @@ var MUTATIONS = [
      * any operating-leg step), so a bare deletion can leave the step ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
     mutate: function (P) { var n = 0; var st = P.steps[1], was = st.alarm; st.alarm = was.replace('low pressurizer pressure', 'high heatup rate'); if (st.alarm !== was) n++;   /* the face's alarm line since 2026-12-24 (short form) */
       if (n !== 1) throw new Error('lower_2_ppl_unnamed: sentence not found'); } },
+  { id: 'lower_2_no_rate_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'own_row',
+    why: 'lower power 2 without "RATE does not read 5": the load walks down at the RATE 1 Raise Power left, and the first check ticks only on its relief',
+    mutate: function (P) { P.steps[1].do = P.steps[1].do.filter(function (d) { return !/RATE does not read/.test(d.t); }); } },
   { id: 'lower_2_no_alarm_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
     why: 'lower power 2 without its alarm line: a short step is graded for alarms whether or not it names any',
     mutate: function (P) { if (!P.steps[1].alarm) throw new Error('lower_2_no_alarm_line: no line to delete'); delete P.steps[1].alarm; } },
@@ -3084,7 +3091,8 @@ function runJob(legId, routeId, mutId, ctx) {
      * reads; the step's other rows are pressed as they go live. */
     if (P === 'load_stair') {
       if (S.memo.lk == null) { S.memo.lk = 0; S.memo.lsp = spec.from; S.memo.lat = -1e9;
-        if (spec.rate != null) { send({ action: 'set_load_rate', mwe_per_min: spec.rate }); S.acts++; } }   /* `rate` (#959): RATE typed before the first LOAD entry */
+        if (spec.rate != null) { send({ action: 'set_load_rate', mwe_per_min: spec.rate }); S.acts++; }
+        else if (spec.fix_rate != null && Math.abs(pv('load_rate_mwe_min') - spec.fix_rate) > 0.05) { send({ action: 'set_load_rate', mwe_per_min: spec.fix_rate }); S.acts++; } }   /* `rate` (#959): RATE typed before the first LOAD entry */
       if (S.memo.lsp > spec.to && t() - S.memo.lat >= spec.wait_s) {
         S.memo.lsp = Math.max(spec.to, S.memo.lsp - spec.step); S.memo.lat = t(); S.memo.lk++; S.acts++;
         send({ action: 'set_load_target', mwe: S.memo.lsp }); out[cur].entries = S.memo.lk;
@@ -3424,6 +3432,9 @@ function faceSpec(st, spec) {
   need(/If AVG COOLANT TEMPERATURE reads \d{3} °F or more, tap INSERT \d+ times/); need(/[Ww]ait a plant-minute/);
   var o = Object.assign({}, spec, { to: ld, step: spec.from - ld, ins_above: +ins[1], pull: +ins[2], dwell: 60 });
   if (rt) o.rate = +(rt[1] || rt[2]); else delete o.rate;
+  /* a line shown only when RATE is off ("RATE does not read 5. Type 5 in RATE"): the player does it when the line shows, and not otherwise. Until 2026-12-24
+   * the chains skipped it, so Lower Power 2 was ridden at the RATE 1 that Raise Power leaves (relation row 12 plant-minutes late, on its relief). */
+  var fr = rt ? null : /RATE does not read (\d+)\. Type \1 in RATE/.exec(S.face(st, true)); if (fr) o.fix_rate = +fr[1];
   /* the face and the measured route must agree: a tap count typed wrong on the card would otherwise only be played, and can pass */
   var said = [['LOAD', ld, spec.to], ['INSERT at', +ins[1], spec.ins_above], ['INSERT taps', +ins[2], spec.pull], ['WITHDRAW taps', spec.last ? +need(/tap WITHDRAW (\d+) times/)[1] : 0, spec.last ? spec.last.wd_rate : 0]];
   said.forEach(function (q) { if (q[1] !== q[2]) throw new Error('the face of "' + st.text + '" says ' + q[0] + ' ' + q[1] + ', the measured route uses ' + q[2]); });

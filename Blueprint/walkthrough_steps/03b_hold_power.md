@@ -133,3 +133,7 @@ Xenon stops building up when it is used up as fast as it is made. One plant-day 
 - **Xenon and iodine as taught:** DOE-HDBK-1019/2-93, Vol 2 ("5% of xenon comes directly from fission and 95% comes from the decay of iodine").
 
 > **Record (2026-12-13, #873, lane/turbp).** 1a's OUTPUT 100 MW is relieved when GOVERNOR reads 100 % (graded on the GOVERNOR instrument at 99 %, held only while it still reads it): the late start (cold_start, MEASURED 95.9 MWe at 567.2 °F, bank 627) has no rod left to pull and stranded there. The two Background lines that said rods and boron never change the megawatts now name the limit: the valves reach full travel at Tavg 574.4 °F (MEASURED engine-direct, 785.4 psia (5.415 MPa), bank 582), then OUTPUT falls about 0.56 MWe per °F. 1b's floor (575 °F, graded 574.5) sits 0.1 °F above that point and still reads 100 MW; OUTPUT stays at or above 99.5 MW down to about 573.5 °F.
+
+### Step 3 after the five-step Raise Power, 2026-12-24 (lane/rc1)
+
+MEASURED, chain:hold, seed 42: Raise Power ends with the bank at 607, step 2 takes it to 597, and step 3's first 3 taps reach 600. The first check's relief ("the rods are already near the top") stood at 600, so it ticked before the water had answered. It is 606 now: the check ticks when the water has warmed 1 °F, 1.2 plant-minutes later. From the menu the bank starts at 599 and step 3 takes four withdrawals.
