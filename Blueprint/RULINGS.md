@@ -555,3 +555,8 @@ and a quote.
   *(OWNER RULING, 2026-12-24: "I like the shorter version of the walkthrough steps you showed me. We should do as you suggest for
   both desktop and phone versions if you haven't already.")* Replaces the 2026-10-02 ruling on #819, "B" (keep the Background block
   always open), for a step in the short form. That ruling stands for a step not yet converted. How to: `Blueprint/SHORT_STEP_GUIDE.md`.
+- **One simpler plant on the home page, not two; the Atomic Sandbox sits under Works in progress.** *(OWNER, 2026-12-25:
+  "On the home page atomic sandbox should be under work in progress. You also have two simplified/arcade plants. This is
+  supposed to be one plant not two.")* The one kept is the Arcade PWR (its own engine and board, the replacement ruled
+  2026-12-17); the Simplified PWR card and its flag are gone. Its code stays for old saves (`?engine=pwr_simple`) and
+  can be removed after v1.12.

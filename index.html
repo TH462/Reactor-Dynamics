@@ -180,18 +180,16 @@
     <div class="row"><h3>Operator&rsquo;s manual</h3><p>Eight chapters: a first ten minutes, the board, how the plant works, running it, alarms and failures, Three Mile Island and reference tables.</p><a href="manuals/index.html">Open the manual</a></div>
     <div class="row"><h3>Physics</h3><p>What you can learn from the plant, and what the simulator models.</p><a href="physics.html">Physics page</a></div>
     <div class="row"><h3>Roadmap</h3><p>One person builds this, so there are no dates. This is the order of work.</p><a href="roadmap.html">Roadmap</a></div>
-    <div class="row" data-flag="lab"><h3>Atomic Sandbox <small>v0.1.0</small></h3><p>An experiment: watch neutrons in a block of fuel. A very early work in progress: expect rough edges and changes.</p><a href="lab/">Open the lab</a></div>
   </div>
 </section>
 
-<!-- Test site only: every row here is a 'preview' flag. The section starts hidden and the script
-     at the foot shows it when a row survives the flags, so the released page never lists it, with
-     or without JavaScript. -->
+<!-- The Atomic Sandbox row is public; the Arcade PWR row is a 'preview' flag, so only the test site
+     shows it. The section starts hidden and the script at the foot shows it when a row survives. -->
 <section class="sec" id="wip" hidden>
   <div><h2>Works in progress</h2></div>
   <div class="rows">
-    <div class="row" data-flag="simple_pwr"><h3>Simplified PWR <small>preview</small></h3><p>Being rebuilt as an arcade plant on its own faster engine. Today: the same physics with no automatic trip and no safety injection; feed and pressurizer start in manual. Use rods, boron, load and feed to see how power, temperature and reactivity respond. Starts at power or at low power.</p><span><a href="ui/shell.html?engine=pwr_simple">Open the Simplified PWR</a> &middot; <a href="ui/shell.html?engine=pwr_simple&amp;init=low_power">at low power</a></span></div>
-    <div class="row" data-flag="pwr_arcade"><h3>Arcade PWR <small>preview</small></h3><p>The Simplified PWR on its own faster engine, with a new board built for phones as well as desktops. Nothing trips for you: the trip button flashes when a real plant would have tripped. Move the rods, the turbine load, the feedwater and the pressurizer, and watch heat travel from the reactor to the cooling tower.</p><a href="ui/arcade.html">Open the Arcade PWR</a></div>
+    <div class="row" data-flag="pwr_arcade"><h3>Arcade PWR <small>preview</small></h3><p>A simpler, faster plant with its own board built for phones as well as desktops. Nothing trips for you: the trip button flashes when a real plant would have tripped. Move the rods, the turbine load, the feedwater and the pressurizer, and watch heat travel from the reactor to the cooling tower.</p><a href="ui/arcade.html">Open the Arcade PWR</a></div>
+    <div class="row" data-flag="lab"><h3>Atomic Sandbox <small>v0.1.0</small></h3><p>An experiment: watch neutrons in a block of fuel. A very early work in progress: expect rough edges and changes.</p><a href="lab/">Open the lab</a></div>
   </div>
 </section>
 </main>

@@ -6,8 +6,8 @@
  *
  * WHAT IT ASSERTS (each the claim, through the player's own hands — mouse on the board, the plant stepped
  * through the real service with svc.tick(), never svc.start()):
- *   1. the home-page card exists, is hidden on the public channel (flag simple_pwr, preview) and shown on
- *      preview, and clicking it boots a SIMPLIFIED plant on the simplified board, with feed and the
+ *   1. the home page has no link to it (one simpler plant there, the Arcade PWR; owner, 2026-12-25), and
+ *      its address, ?engine=pwr_simple, boots a SIMPLIFIED plant on the simplified board, with feed and the
  *      pressurizer in MANUAL;
  *   2. a 2000 gpm leak does not trip the plant, and the Reactor Trip button flashes while it stands;
  *   3. each control moves its plant quantity through the service: rods OUT/IN (hold), boron target,
@@ -102,18 +102,18 @@ function shadowRoot() {
   /* ---- 1. the card ---- */
   var idx = 'file://' + path.join(R, 'index.html').replace(/\\/g, '/');
   var lp = await ctx.newPage();
-  await lp.goto(idx + '?channel=public');
-  var pubVis = await lp.evaluate(function () { var r = document.querySelector('[data-flag="simple_pwr"]'); return r ? !r.hidden && r.offsetParent !== null : null; });
-  ck('1a. the Simplified PWR card is hidden on the public channel (preview flag)', pubVis === false, String(pubVis));
+  /* One simpler plant on the home page, the Arcade PWR (owner, 2026-12-25). This one opens by its address. */
   await lp.goto(idx + '?channel=preview');
-  var link = await lp.evaluate(function () { var r = document.querySelector('[data-flag="simple_pwr"]'); var a = r && r.querySelector('a'); return r && !r.hidden && r.offsetParent !== null && a ? a.getAttribute('href') : null; });
-  ck('1b. ...and shown on preview, linking ui/shell.html?engine=pwr_simple', link === 'ui/shell.html?engine=pwr_simple', String(link));
+  var home = await lp.evaluate(function () {
+    return { rows: Array.prototype.map.call(document.querySelectorAll('#wip .row:not([hidden])'), function (r) { return r.getAttribute('data-flag'); }).join(','),
+      links: document.querySelectorAll('a[href*="pwr_simple"]').length };
+  });
+  ck('1a. the test site lists the Arcade PWR and the Atomic Sandbox, and no page link opens the Simplified PWR', /^pwr_arcade(,lab)?$/.test(home.rows) && home.links === 0, JSON.stringify(home));
   await lp.close();
 
   var p = await ctx.newPage();
   p.on('pageerror', function (e) { errs.push(e.message); });
-  await p.goto(idx + '?channel=preview');
-  await Promise.all([p.waitForNavigation(), p.click('[data-flag="simple_pwr"] a')]);
+  await p.goto('file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr_simple');
   await p.waitForSelector('#mainMenuBtn');
   await p.goto(p.url() + '&dev=1&opener=1'); await p.waitForSelector('#mainMenuBtn');   // neither is on the card's link: the test hook, and the old lesson's door (6a2)
   await p.waitForTimeout(800);
