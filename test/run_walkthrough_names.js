@@ -18,25 +18,27 @@ function find(P) { var b = []; P.forEach(function (p) { texts(p, '', p.id, funct
     OLD.forEach(function (n) { var o = new RegExp('\\b' + n + '\\b'); if (o.test(t)) b.push(at + ' names "' + n.replace(/\(.*/, '') + '" of the old board: ' + t); });
     if ((m = PLACE.exec(t)) && /card|column|tile|beside/.test(m[1])) b.push(at + ' says a place, "' + m[1] + '": ' + t);
     re = /\bunder ([A-Z][a-z]+)/g; while ((m = re.exec(t))) { var rest = t.slice(m.index + 6); if (!/^Checks\)/.test(rest) && !ALL.some(function (n) { return rest.indexOf(n) === 0; })) b.push(at + ' has no heading "' + rest.slice(0, 30) + '"'); }
-    re = /\b[Tt]ype (?:\d+|\{num\}) (?:in|under) ([^,.]*?)(?: and press|,|\.|$)/g; while ((m = re.exec(t))) if (m[1] !== 'it' && B.boxes.indexOf(m[1].replace(/^Steam dump (Setting)$/, '$1')) < 0) b.push(at + ' types in "' + m[1] + '": ' + t);
+    re = /\b[Tt]ype (?:\d+|\{num\}) (?:in|under) ([^,.]*?)(?: and press|,|\.|$)/g; while ((m = re.exec(t))) if (m[1] !== 'it' && B.boxes.indexOf(m[1]) < 0) b.push(at + ' types in "' + m[1] + '": ' + t);
     /* the name in front of "reads": from the last capital that begins a name */
     re = /([A-Z][a-z]+(?:\.?(?: [a-z]+| [A-Z][a-z]+)\.?){0,3}) reads?\b/g; while ((m = re.exec(t))) { var q = m[1].replace(/( (to|does not|already|now|can|usually|still|may|then|both|box|not|also))+$/, ''); if (q !== 'It' && !B.names.some(function (n) { return q.slice(-n.length) === n; }) && !/^(Check|Wait|If|When|After|Once|Until|Then|Leave|It|The|A|This|Both|Below|Above|Reading|Setting|Type)\b.*\b(it|rows|level|box|reading|still|number|button)$/.test(q) && !/ (Setting|state|pressure)$/.test(q)) b.push(at + ' reads "' + q + '": ' + t); }
   });
-  p.steps.forEach(function (s, i) { if (!S.is(s)) return; var tab = null, seen = {}, id = p.id + ' step ' + (i + 1); s.do.forEach(function (d) {
+  p.steps.forEach(function (s, i) { if (!S.is(s)) return; if (s.tab && !KEY[s.tab]) { b.push(p.id + ' step ' + (i + 1) + ' names a tab "' + s.tab + '"'); return; } var tab = s.tab ? KEY[s.tab] : null, seen = {}, id = p.id + ' step ' + (i + 1); if (s.tab) { seen[tab] = 1; s.do.forEach(function (d) { if (!d.fix && / tab\b/.test(d.t)) b.push(id + ' has one tab over the list and names another in an action: ' + d.t); }); } s.do.forEach(function (d) {
     d.t.split(/(?=\b[A-Z][a-z]+ tab: )/).forEach(function (t) { var m = /^([A-Z][a-z]+) tab: /.exec(t); if (m) { tab = KEY[m[1]]; seen[tab] = 1; }
       ALL.forEach(function (h) { if (new RegExp('under ' + esc(h) + '(?![a-z])').test(t) && !Object.keys(seen).some(function (k) { return B.heads[k] && B.heads[k].indexOf(h) >= 0; })) b.push(id + ' does not name the tab of "' + h + '": ' + d.t); });
       if (/TRIP BLOCKS, then|press 1\/M PLOT(?!, then)/.test(t) && !seen.reactor) b.push(id + ' does not name the Reactor tab: ' + d.t);
       if (/press (LATCH|UNLOAD)/.test(t) && !seen.turbine) b.push(id + ' does not name the Turbine tab: ' + d.t);
-      if (/ype \d+ in (Load rate|Pressure setting|Through the cooler|Main feed|Spray by hand|Power by hand|Steam dump Setting)/.test(t)) { var bx = / in (Load rate|Pressure setting|Through the cooler|Main feed|Spray by hand|Power by hand|Steam dump Setting)/.exec(t)[1], w = { 'Load rate': 'turbine', 'Main feed': 'secondary', 'Steam dump Setting': 'secondary', 'Through the cooler': 'inventory' }[bx] || 'primary';
+      if (/ype \d+ in (Load rate|Pressure setting|Cooler flow|Feed by hand|Spray by hand|Power by hand|Dump setting)/.test(t)) { var bx = / in (Load rate|Pressure setting|Cooler flow|Feed by hand|Spray by hand|Power by hand|Dump setting)/.exec(t)[1], w = { 'Load rate': 'turbine', 'Feed by hand': 'secondary', 'Dump setting': 'secondary', 'Cooler flow': 'inventory' }[bx] || 'primary';
         if (!seen[w] && !s.do.some(function (e) { return e.t.indexOf(B.tabKey[w] + ' tab') >= 0; })) b.push(id + ' does not name the tab of the box "' + bx + '": ' + d.t); } }); }); }); }); return b; }
 function copy() { return JSON.parse(JSON.stringify(globalThis.RD.MANUAL_PROCEDURES.pwr2)); }
 ck('the board gives its names: six tabs, their headings, boxes and readings', B.tabs.length === 6 && ALL.length > 20 && B.boxes.length > 8 && B.names.indexOf('Coolant temp') >= 0 && B.names.indexOf('Steam gen. level') >= 0, JSON.stringify(B));
 var bad = find(copy()); ck('every control, tab and reading of the walkthroughs is one the new board prints', !bad.length, bad.length + '\n        ' + bad.slice(0, 40).join('\n        '));
 function red(name, want, run) { var P = copy(); run(P); var n = find(P).filter(function (x) { return x.indexOf(want) >= 0; }).length; ck('   red when broken: ' + name, n > 0); }
 var act = function (P, id, n, w) { var s = P.filter(function (p) { return p.id === id; })[0].steps[n - 1], d = s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error(id + ' ' + n + ' has no "' + w + '"'); return d; };
-red('a tab the board does not have', 'names a tab "Pressurizer"', function (P) { var d = act(P, 'pwr_heatup', 7, 'Primary tab'); d.t = d.t.replace('Primary tab', 'Pressurizer tab'); });
-red('the wrong tab', 'does not name the tab of "Spray"', function (P) { var d = act(P, 'pwr_heatup', 7, 'Primary tab'); d.t = d.t.replace('Primary', 'Inventory'); });
-red('no tab', 'does not name the tab of "Letdown"', function (P) { var d = act(P, 'pwr_heatup', 6, 'Inventory tab'); d.t = 'Press OPEN under Letdown.'; });
+red('a tab the board does not have', 'names a tab "Pressurizer"', function (P) { var d = act(P, 'pwr_heatup', 8, 'Primary tab'); d.t = d.t.replace('Primary tab', 'Pressurizer tab'); });
+red('the wrong tab', 'does not name the tab of "Spray"', function (P) { P[0].steps[6].tab = 'Inventory'; });
+red('no tab', 'does not name the tab of "Letdown"', function (P) { delete P[0].steps[5].tab; });
+red('a header the board does not have', 'names a tab "Pressurizer"', function (P) { P[0].steps[6].tab = 'Pressurizer'; });
+red('a second tab under a header', 'names another in an action', function (P) { act(P, 'pwr_heatup', 7, 'Press AUTO').t = 'Inventory tab: press AUTO under Spray.'; });
 red('a heading the board does not have', 'has no heading "Emergency cooling', function (P) { var d = act(P, 'pwr_cooldown', 3, 'Safety injection'); d.t = d.t.replace('Safety injection', 'Emergency cooling'); });
 red('a card of the old board', 'names "SG FEED"', function (P) { act(P, 'pwr_sg_level', 5, 'Main feed').t = 'Secondary tab: press AUTO on SG FEED.'; });
 red('a reading under its old name in a "why"', 'names "PRIMARY PRESSURE"', function (P) { P[0].steps[7].why += ' PRIMARY PRESSURE rises.'; });

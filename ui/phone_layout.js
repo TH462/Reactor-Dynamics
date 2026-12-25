@@ -212,7 +212,7 @@
         { id: 'ims3wm0d0bu', name: 'Steam flow', side: 'r', at: ['steamGenerator'], v: [210, 6] }, { id: 'imrsgkz4lq0', name: 'Feed flow', side: 'r', at: [T_AFW, -0.3, 0.5] }, { id: 'imrmstovyli', name: 'Aux feed', side: 'r', at: [T_AFW, 0.5, 2.2] }] };
     /* keys: the two columns under the drawing; a cell is [name, tiles, the status word that stands beside the name, the name while its box takes a percentage], or a list of cells side by side */
     pzr.keys = [['Pressure setting', ['imrsg8b7b9o']], [['Relief valve', ['bdVlvPorv']], ['Block valve', ['bdVlvBlock']]], ['Heaters', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']], ['Spray', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']], ['', ['imro96mj15p']], ['', ['imro929i738']]];
-    sgs.keys = [['Feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0'], 'ims89lnqmip'], ['Feed rate', ['imro8xhy2me']], ['After a feed isolation', ['bdMfwRestore']], ['Condensate polisher', ['imrqrouhrdr']]];
+    sgs.keys = [['Feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0'], 'ims89lnqmip'], ['Feed by hand', ['imro8xhy2me']], ['After a feed isolation', ['bdMfwRestore']], ['Condensate polisher', ['imrqrouhrdr']]];
     L.screens = { pressurizer: pzr, relief: pzr, sg: sgs };
     function R(id, name, side, at, v, how, more) { return Object.assign({ id: id, name: name, side: side, at: at, how: how }, v && { v: v }, more); }
     function G(gauge, name, side, at, v) { return R(gauge, name, side, at, v, '', { gauge: gauge }); }
@@ -240,7 +240,7 @@
     own('cooldown', 'Cooldown system', ONE, 212, hot - 22, 299, Y(130) + 28, ['pvRhrTee', 'pvRhrValve', 'pvRhrPump', 'pvCooler', 'pvRhrRet', T_SPRAY, T_ACC, T_SURGE, 'pvRhr', 'pvRhrBack', 'pms2ktktnan', 'pmColdSpray', 'pms3yu3x86i'], [
       R('imrr4fnxhlc', 'Hot leg', 'l', ['pvRhrTee', 0.3, 0.5]), R('imrr4g29a7c', 'Cold leg', 'l', [T_ACC, 0.9, 0.5]), R('rhrWord', 'System', 'l', ['pvRhrValve', 0.4, 0.5]), named('Pump', 'l', ['pvRhrPump', 0.4, 0.5]),
       G('g_press', 'Pressure', 'r', [T_SURGE, 0.05, 0.5]), R('bdRhrCooldownRate', 'Coolant cooldown rate', 'r', ['pvRhrRet', 1.4, 0.5]), named('Cooler', 'r', ['pvCooler', 0.7, 0.5])],
-      [['Cooldown system', ['ims3wg27iif', 'ims3xfeye1q']], ['Share through the cooler', ['ims3xu86zm5']]]);
+      [['Cooldown system', ['ims3wg27iif', 'ims3xfeye1q']], ['Cooler flow', ['ims3xu86zm5']]]);
     L.screens.cooldown.plain = T_SPRAY;   // the spray line is not on this screen: its joint is drawn as a straight piece of the cold leg
     own('charging', 'Charging and letdown', TWO, 427, cold - 18, 586, L.bounds.h - 2, [CHG, VCT, T_MIX, T_CHG, T_LET, RCP, 'pvLetdown', 'pms3l178g39', 'pms3x29yoq0', 'pms3x28fhhm', 'pms3xe4ia7n', 'pms3l18h7og', 'pms2kozvu94', 'pms2kp1148p', 'pms3yu50gqp', 'pms2kovvgnh'], [
       R('imsgti1p0rm', 'Charging', 'l', [T_CHG, 0.5, 0.95]), named('Pump', 'l', [CHG, 0.4, 0.5]),

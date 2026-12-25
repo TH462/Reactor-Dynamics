@@ -101,9 +101,9 @@ var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: 
   card: /(?:Type|tab: type) \d+ in|[Tt]ap INSERT \d+ times/, to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
 /* every sentence a policy or a watcher reads out of a row */
 var READS = [/\b[Pp]ress (SLOW|MED|FAST)\b/, /until Control rods read (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
-  /At Control rods (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/, /withdraw at MED in (\d+)-step pulls/, /(?:up to \d+ in one go|at most \d+)/, /(?:boron target|Boron box|Boron box|Boron number) by (\d+) ppm/,
+  /At Control rods (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/, /withdraw at MED in (\d+)-step pulls/, /(?:up to \d+ in one go|at most \d+)/, /(?:boron target|Boron target|Boron target|Boron number) by (\d+) ppm/,
   /Reactor power above \d+(?:\.\d+)? %, tap WITHDRAW once only/, /(?:one tap per|once for each) degree/,
-  /If Letdown reads ISOLATED, press OPEN (?:once|as soon as)/, /Letdown reads ISOLATED with Pressurizer level above \d+ %\. Press OPEN/, /passes \d\.\de\d[^.]*?press (?:SLOW|MED|FAST)/, /Below \d{3} °F: set Load to \d+ MW/, /(?:lower the boron target another \d+ ppm|the rods are near the top\. Lower the Boron box by \d+ ppm)/, /If Reactor power reads above \d+(?:\.\d)? %, type 100/, /If ΔREF stays below [−-]\d+(?:\.\d+)? °F/, /The rods are at \d+ and ΔREF is below/, /The rods are at \d+, near the top\. Lower the Boron box by \d+ ppm/];
+  /If Letdown reads ISOLATED, press OPEN (?:once|as soon as)/, /Letdown reads ISOLATED with Pressurizer level above \d+ %\. Press OPEN/, /passes \d\.\de\d[^.]*?press (?:SLOW|MED|FAST)/, /Below \d{3} °F: set Load to \d+ MW/, /(?:lower the boron target another \d+ ppm|the rods are near the top\. Lower the Boron target by \d+ ppm)/, /If Reactor power reads above \d+(?:\.\d)? %, type 100/, /If ΔREF stays below [−-]\d+(?:\.\d+)? °F/, /The rods are at \d+ and ΔREF is below/, /The rods are at \d+, near the top\. Lower the Boron target by \d+ ppm/];
 /* (above the child's entry: it rides before the lower half of this file is run) */
 var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)   WR_PAUSE_S: the same knob for a pausing mistake's `ack_s`.
@@ -123,7 +123,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 1,   /* from the start of the wait for 330 psi. MEASURED 2026-12-24: steering only after the spray is off lights Steam Generator Level Low on the plant that ran at full power */ re: /If Cooldown rate reads between −(\d+) and 0 °F\/hr, or above 0, raise Through the cooler by (\d+)\. If Cooldown rate reads below −(\d+) °F\/hr, lower Through the cooler by (\d+)\. Then wait (\d+) plant-minutes/, order: [0, 1, 2, 3, 4] };
+var COOL11_STEER = { after_row: 1,   /* from the start of the wait for 330 psi. MEASURED 2026-12-24: steering only after the spray is off lights Steam Generator Level Low on the plant that ran at full power */ re: /If Cooldown rate reads between −(\d+) and 0 °F\/hr, or above 0, raise Cooler flow by (\d+)\. If Cooldown rate reads below −(\d+) °F\/hr, lower Cooler flow by (\d+)\. Then wait (\d+) plant-minutes/, order: [0, 1, 2, 3, 4] };
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -1379,7 +1379,7 @@ var MUTATIONS = [
      * the alarm at step 4 and that half of this witness went blind by design. The limiter itself is
      * gated where it lives, run_pwr2_dumpctl (injection-proved). Step 11's half stands. */
     /* #864: the exchanger re-sized to 0.737x, so the pre-ruling 12 % is 16 % now (and its 10 % fallback 14 %) */
-    why: 'cooldown 11 at the pre-ruling pacing (Through the cooler 16 %, the old 12 % on the #864 exchanger)',
+    why: 'cooldown 11 at the pre-ruling pacing (Cooler flow 16 %, the old 12 % on the #864 exchanger)',
     override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'seq', cmds: [{ action: 'set_rhr_hx', pct: 16 }] }, on: [
                   { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 14 } },
                   { ins: true, p: 'subcooling_margin', op: '<', v: 11.1, cmd: { action: 'set_spray', open: false } }] } } },
@@ -1397,12 +1397,12 @@ var MUTATIONS = [
   /* 2026-12-22 (chained layman S-1): the card's one fixed split. On this leg's own start it completes; on the plant that ran at full power
    * it strands at 340 degF, 528 psia (MEASURED). */
   { id: 'cooldown11_fixed_split', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'complete',
-    why: 'cooldown 11 at a fixed Through the cooler 11 % with no steering by Cooldown rate, on the plant that ran at full power',
-    mutate: function (P) { var st = P.steps[10], n = st.do.length; st.do = st.do.filter(function (d) { return !/Through the cooler by 3|^Then wait 10/.test(d.t); });
+    why: 'cooldown 11 at a fixed Cooler flow 11 % with no steering by Cooldown rate, on the plant that ran at full power',
+    mutate: function (P) { var st = P.steps[10], n = st.do.length; st.do = st.do.filter(function (d) { return !/Cooler flow by 3|^Then wait 10/.test(d.t); });
       if (st.do.length !== n - 3) throw new Error('cooldown11_fixed_split: step 11 moved'); } },
   { id: 'cooldown11_raise_by_10', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'rate',
-    why: 'cooldown 11 raising Through the cooler by 10: Cooldown Rate High lights on the plant that ran at full power',   /* MEASURED seed 42: -111 degF/hr, the alarm for 411 s; by 8 -93 and by 5 -87, no alarm (by 5 lit it while a second spray slowed the reading) */
-    mutate: function (P) { var d = P.steps[10].do.filter(function (q) { return /raise Through the cooler by 3/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_raise_by_10: step 11 moved');
+    why: 'cooldown 11 raising Cooler flow by 10: Cooldown Rate High lights on the plant that ran at full power',   /* MEASURED seed 42: -111 degF/hr, the alarm for 411 s; by 8 -93 and by 5 -87, no alarm (by 5 lit it while a second spray slowed the reading) */
+    mutate: function (P) { var d = P.steps[10].do.filter(function (q) { return /raise Cooler flow by 3/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_raise_by_10: step 11 moved');
       d[0].t = d[0].t.replace('cooler by 3', 'cooler by 10'); } },
   /* RETIRED 2026-12-23: `cooldown11_no_second_spray`. The defect it restored (the cold overpressure relief lifting at 415-419 psia, 8 to 15
    * times) is gone from the plant: the pressurizer's steel cools with the water beside it and loses heat (#855). Without the second spray pressure peaks at 299 psia, seeds 42 / 1 / 3.
@@ -1426,8 +1426,8 @@ var MUTATIONS = [
     why: 'cooldown 11 as pass 6 met it: one row at 600x, the spray-off a note ("if it falls below 20 degF, press OFF under Spray now")',
     mutate: function (P) {
       var st = P.steps[10]; delete st.do;   /* the old card, in the old form */
-      st.note = 'Keep Cooldown rate under 100 degF per hour: if the Cooldown Rate High alarm comes in, lower Through the cooler. The spray is still running and keeps taking Subcooling down: if it falls below 20 °F, press OFF under Spray now.';
-      st.accs = [{ p: 'tavg_c', op: '<', v: 92.5, ask: 'Raise Through the cooler to 9 % and wait for Coolant temp to read below 199 °F.', label: 'Coolant temp below 199 °F' }];
+      st.note = 'Keep Cooldown rate under 100 degF per hour: if the Cooldown Rate High alarm comes in, lower Cooler flow. The spray is still running and keeps taking Subcooling down: if it falls below 20 °F, press OFF under Spray now.';
+      st.accs = [{ p: 'tavg_c', op: '<', v: 92.5, ask: 'Raise Cooler flow to 9 % and wait for Coolant temp to read below 199 °F.', label: 'Coolant temp below 199 °F' }];
     } },
   /* 2026-12-21 (rc21 CI shard 3 red, run 50884544767): RE-WRITTEN AS THE OLD CARD VERBATIM (git 363e5d82~1, ui/manual_procedures.js).
    * The first form kept today's 11c and only swapped its numbers, so it also kept 11c's 10x cut-off speed (added 2026-12-20) and
@@ -2520,7 +2520,7 @@ function runJob(legId, routeId, mutId, ctx) {
         if (spec.recipe && /ΔREF is (?:below|above)/.test(x)) return;   /* `recipe`: fixed pulls, ΔREF never read */
         if ((m = /(?:hold (WITHDRAW) for|tap (INSERT)) (\d+) (?:steps|times)/.exec(x))) { if (el2 < (spec.rod_late_s || 0) || moving() || (S.memo.rodC != null && t() - S.memo.rodC < Math.max(60, spec.dwell || 60))) return; S.memo.rodC = t(); S.acts++;
           if (m[1]) out[cur].holds_n = (out[cur].holds_n || 0) + 1; else out[cur].taps = (out[cur].taps || 0) + +m[3]; nudge(m[1] ? +m[3] : -m[3], 'normal'); return; }
-        if ((m = /Lower the Boron box by (\d+) ppm/.exec(x))) { if (due(2400)) { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }
+        if ((m = /Lower the Boron target by (\d+) ppm/.exec(x))) { if (due(2400)) { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }
         if (/Press LATCH/.test(x)) { if (due(60)) press({ action: 'latch_turbine' }); return; }
         if (/Letdown reads ISOLATED/.test(x) && due(60)) press({ action: 'set_letdown', open: true });
       });
@@ -2900,7 +2900,7 @@ function runJob(legId, routeId, mutId, ctx) {
         (st2.accs || []).concat(asIn && proc.steps[+asIn[1] - 1] ? proc.steps[+asIn[1] - 1].accs || [] : []).forEach(function (e) {
           /* #944: the limit and the dose are in 8c's ask now, the wait in its note */
           var lm = /At Control rods (\d+)( or more)?, lower the boron target (\d+) ppm instead/.exec((e && e.ask) || ''), lw = /wait at 10× for (?:\d{3} °F|ΔREF \+\d+(?:\.\d+)? °F), up to (\d+) plant-minutes/.exec((e && e.note) || ''),
-            sf = /The rods are at (\d+), near the top\. Lower the Boron box by (\d+) ppm, once\. Then wait up to (\d+) plant-minutes/.exec((e && e.note) || ''), ten = /ΔREF is below [^.]*\.\d °F\. Type \d+ in Load/.test((e && e.note) || '');   /* the short form: an action that shows once the rods read 619 */
+            sf = /The rods are at (\d+), near the top\. Lower the Boron target by (\d+) ppm, once\. Then wait up to (\d+) plant-minutes/.exec((e && e.note) || ''), ten = /ΔREF is below [^.]*\.\d °F\. Type \d+ in Load/.test((e && e.note) || '');   /* the short form: an action that shows once the rods read 619 */
           if (sf && ten ? !spec.no_low10 : sf && !spec.no_low) S.memo.lowB = { at: +sf[1], ormore: true, by: +sf[2], wait_s: 60 * sf[3] };   /* `ten`: step 10's own dose, on its own card (2026-12-24) */
           if (lm && lw && !spec.no_low) S.memo.lowB = { at: +lm[1], ormore: !!lm[2], by: +lm[3], wait_s: 60 * lw[1] }; }); }
       var cardPull = function (n) {
@@ -3248,7 +3248,7 @@ function runJob(legId, routeId, mutId, ctx) {
       var hTgt = (st2.accs || []).filter(function (e) { return e.cmd && e.cmd.channel_id === 'boron_conc'; })[0];
       out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, hTile); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, hTile);
       if (hTgt && !S.memo.go) { S.memo.go = true; S.acts++;
-        var hBy = /(?:boron target|Boron box|Boron box|Boron number) by (\d+) ppm/.exec(hTgt.ask); if (hBy) send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(pv('boron_target_ppm') - hBy[1]) }); }
+        var hBy = /(?:boron target|Boron target|Boron target|Boron number) by (\d+) ppm/.exec(hTgt.ask); if (hBy) send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(pv('boron_target_ppm') - hBy[1]) }); }
       var hWait = cur === 0 ? 60 : 5 * Math.max(60, speedNow);
       if (moving() || spec.norods || t() - (S.memo.look == null ? -1e9 : S.memo.look) < hWait) return;
       S.memo.look = t();
@@ -3256,7 +3256,7 @@ function runJob(legId, routeId, mutId, ctx) {
       if (cur === 0) hN = hM1 && hTile > +hM1[2] ? -3 : hM1 && hTile < +hM1[1] ? 2 : 0;
       else if (hIn && hTile > +hIn[1]) hN = -hIn[2];
       else if (hOut && hTile < +hOut[1]) hN = Math.max(0, Math.min(spec.wd || +hOut[2], 617 - bank()));
-      var hX = /below (\d{3}) °F and the rods are near the top\. Lower the Boron box by (\d+) ppm/.exec((st2.accs || []).map(function (e) { return e.note || ''; }).join(' '));
+      var hX = /below (\d{3}) °F and the rods are near the top\. Lower the Boron target by (\d+) ppm/.exec((st2.accs || []).map(function (e) { return e.note || ''; }).join(' '));
       if (hX && hTile < +hX[1] && bank() >= 610 && pv('boron_status_hold') > 0) { send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_target_ppm') - hX[2]) }); S.acts++; }
       if (hN) { nudge(hN, 'normal'); S.acts++; out[cur][hN < 0 ? 'ins_n' : 'wd_n'] = (out[cur][hN < 0 ? 'ins_n' : 'wd_n'] || 0) + 1; }
       return;

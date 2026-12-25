@@ -6015,7 +6015,7 @@
      * FRACTIONS OF A MICROAMP, which is why `fmtPredValue`'s bracketed plain number has to
      * know when to stay out of the way: `Math.round(1e-7)` is 0, and "1.0e-7 A (0 A)" is
      * worse than no bracket at all. See the guard in the `sci` branch below. */
-    ir_amps:                { label: 'Interm. range', u: 'A', sci: true },
+    ir_amps:                { label: 'Intermediate range', u: 'A', sci: true },
     startup_rate_dpm:       { label: 'Startup rate', u: 'DPM' },
     reactivity_pcm:         { label: 'Net reactivity', u: 'pcm' },
     boron_ppm:              { label: 'Boron in the loop', u: 'ppm' },
@@ -6050,7 +6050,7 @@
     pr_low_setpoint_blocked: { bool: 'PR HIGH (LOW SETPT) is blocked on the TRIP BLOCKS list' },
     lo_press_blocked:        { bool: 'PZR PRESS LO-LO is blocked on the TRIP BLOCKS list' },
     si_trip_blocked:         { bool: 'SI REACTOR TRIP is blocked on the TRIP BLOCKS list' },
-    steam_dump_setpoint:    { label: 'Steam dump Setting', dim: 'pressure' },
+    steam_dump_setpoint:    { label: 'Dump setting', dim: 'pressure' },
     pressure_setpoint:      { label: 'Pressure setting', dim: 'pressure' },   // #809: pwr_heatup 13a (14a before #823)
     letdown_open_lit:       { bool: 'OPEN is lit under Letdown' },   // #809: pwr_heatup 6a (7a before #823), derived by the instructor layer
     accumulator_volume_pct: { label: 'Accumulator', u: '%' },
@@ -6059,10 +6059,10 @@
      * confirmation reads both, because "the dumps are in service" and "the ADV is shut" are
      * the two halves of the claim that the condenser, not the atmosphere, is the heat sink */
     steam_dump_auto:        { bool: 'AUTO is lit under Steam dump' },
-    steam_dump_c7:          { bool: 'Works from under Steam dump reads ARMED (a load cut armed it; AUTO resets it)' },   /* #881 */
+    steam_dump_c7:          { bool: 'Steam dump reads ARMED (a load cut armed it; AUTO resets it)' },   /* #881 */
     /* the dump's MODE, as the card's status word reads it (OWNER RULING 2026-09-24, "Grade the
      * mode") — derived by the instructor layer from `control_state.steam_dump_mode` */
-    steam_dump_press_mode:  { bool: 'the steam dump works from steam pressure (Works from reads STM PRESS or RAMPING)' },
+    steam_dump_press_mode:  { bool: 'the steam dump holds steam pressure (Holds reads Steam pressure, or Steam dump reads RAMPING)' },
     steam_dump_tavg_mode:   { bool: 'Steam dump works from TAVG' },
     steam_dump_off_mode:    { bool: 'Steam dump CLOSE lit' },
     eccs_auto_off:          { bool: 'AUTO is dark under Safety injection' },
@@ -6071,12 +6071,12 @@
     afw_auto_off:           { bool: 'Auxiliary feed STOP lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer
      * from `control_state.boron_adjust` with the tile's own test */
-    boron_status_hold:      { bool: 'Boron reads HOLD' },
+    boron_status_hold:      { bool: 'Boron target reads HOLD' },
     /* the BORON card's ON lamp and target box (2026-09-25, pwr_startup 2a/2b) — read off the
      * `boron_conc` automation channel by the instructor layer (AUTO_CHAN_PARAMS there) */
-    boron_auto_on:          { bool: 'boron control is running (STOP is dark under Boron)' },
-    boron_target_ppm:       { label: 'Boron box', u: 'ppm' },
-    boron_target_descent_err_ppm: { label: 'Boron box, off the number the step asks for', u: 'ppm' },
+    boron_auto_on:          { bool: 'boron control is running (STOP is dark under Boron target)' },
+    boron_target_ppm:       { label: 'Boron target', u: 'ppm' },
+    boron_target_descent_err_ppm: { label: 'Boron target, off the number the step asks for', u: 'ppm' },
     adv_valve_pct:         { label: 'Steam to air opening', u: '%' },
     vessel_level_pct:       { label: 'Vessel level', u: '%' },
     drum_level_pct:         { label: 'Drum level', u: '%' },
@@ -6097,7 +6097,7 @@
     /* HX SPLIT (#739) — the cooldown throttle on the RHR card. Published as a FRACTION
      * (`control_state.rhr_hx_fraction`, 0..1) and drawn as a per cent, so it takes the same
      * `scale` the CVCS flows take rather than a branch: 0.07 renders "7 %". */
-    rhr_hx_fraction:        { label: 'Through the cooler', u: '%', scale: 100 },
+    rhr_hx_fraction:        { label: 'Cooler flow', u: '%', scale: 100 },
     /* what the SPRAY switch asks for (#973): the cooldown grades this, not the flow */
     spray_demand_pct:       { label: 'Spray', u: '%' },
     accumulator_valve_open: { bool: 'the accumulator valve is open (Accumulator no longer reads ISOLATED)' },
@@ -6508,7 +6508,7 @@
       if (!RD.CklShort.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
       return '<li class="ckl-rule' + (on ? ' ckl-rule-now' : row < 0 || d.rows[d.rows.length - 1] < row ? ' ckl-rule-past' : '') + '"' + (on ? ' aria-current="step"' : '') + '>' + cnt(d, k, d.t) + '</li>';
     }).join('') + '</ul></div>' : '';
-    return '<ol class="ckl-do">' + st.do.map(function (d, k) {
+    return (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + '<ol class="ckl-do">' + st.do.map(function (d, k) {
       if (RD.CklShort.isRule(d)) return '';
       var on = now.indexOf(k) >= 0; if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
       var unseen = d.until && ck.do_met && !ck.do_met[k] && ck.do_ever && !ck.do_ever[k];   // the board has not shown it done in this step: another number was typed

@@ -16,13 +16,13 @@ function ride(v, id, o) {
     was = on; at = step; } }, o || {}));
   r.unnamed = un; r.lit = seen; return r;
 }
-function tell(r) { return Q.say(r) + (r.hx ? '; Through the cooler ' + r.hx.join(', ') : '') + '; ' + r.lit + ' alarms lit' + (r.unnamed.length ? ', not named: ' + r.unnamed.join(' | ') : '') + (r.unknown.length ? '\n        not understood: ' + r.unknown.join(' | ') : ''); }
+function tell(r) { return Q.say(r) + (r.hx ? '; Cooler flow ' + r.hx.join(', ') : '') + '; ' + r.lit + ' alarms lit' + (r.unnamed.length ? ', not named: ' + r.unnamed.join(' | ') : '') + (r.unknown.length ? '\n        not understood: ' + r.unknown.join(' | ') : ''); }
 function good(r) { return r.end === 'complete' && !r.unknown.length && !r.unnamed.length && !r.again && r.worst <= 6; }
 
 var a = ride(Q.boot('hot_zero_power'), 'pwr_startup'); ck('Startup by the closed phone line alone: finished, every line understood, every alarm named, WITHDRAW not held again once let go', good(a), tell(a));
 var v = Q.boot('hot_full_power'), l = ride(v, 'pwr_lower_power'); ck('Lower Power', good(l) && l.min < 55 && l.taps > 30, tell(l));
 var d = ride(v, 'pwr_shutdown', { scrammed: true }); ck('...then Shutdown on the same plant', good(d), tell(d));
-var c = ride(v, 'pwr_cooldown', { scrammed: true }); ck('...then Cooldown on the same plant: the Through the cooler is raised, no sooner than 10 plant-minutes into step 11', good(c) && c.hx && c.hx.length >= 4 && parseInt(c.hx[0], 10) >= 10, tell(c));
+var c = ride(v, 'pwr_cooldown', { scrammed: true }); ck('...then Cooldown on the same plant: the Cooler flow is raised, no sooner than 10 plant-minutes into step 11', good(c) && c.hx && c.hx.length >= 4 && parseInt(c.hx[0], 10) >= 10, tell(c));
 var e = ride(Q.boot('hot_zero_power'), 'pwr_cooldown'); ck('Cooldown from its own start', good(e), tell(e));
 /* SCRAM in Cooldown 1: the reactor is shut down already, so the walkthrough goes on, to its END (critic, 2026-12-24) */
 var cv = Q.boot('hot_zero_power'), hit = 0, box = 0, scram = function (v, o) { hit = box = 0; var st0 = Object.assign({ react_s: 3, max_min: 900, scrammed: true, watch: function (s, out, step, t) { if (!hit && t > 3) { hit = 1; v.handleCommand({ action: 'scram' }); } if (s.instructor.checklist.trip_notice) box = 1; } }, o || {}); return Q.play(v, 'pwr_cooldown', st0); }, sc = scram(cv);

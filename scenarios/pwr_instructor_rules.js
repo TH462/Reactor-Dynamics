@@ -328,7 +328,7 @@
     'pwr_heatup-14': ["If Source range rises or Reactor power"],
     'pwr_startup-8': ["If Source range passes 2.0e4, the rods"],
     'pwr_startup-9': ["If you skip this, the reactor trips"],
-    'pwr_startup-11': ["If Interm. range settles lower, tap WITHDRAW"],
+    'pwr_startup-11': ["If Intermediate range settles lower, tap WITHDRAW"],
     'pwr_startup-13': ["If Reactor power reads above 5 %,", "Then tap INSERT 5 times in one", "This takes about 30 taps.", "If Steam gen. level stops rising for"],
     'pwr_startup-16': ["If BLOCK is dark or the block"],
     'pwr_raise_power-1': ["LATCH does not work while the cause"],

@@ -13,11 +13,12 @@ var GAUGE = new Function('nm', 'small', 'return function (g) { return ' + /W = (
 new Function(cut('var GAUGES = [', '];') + ' return GAUGES;')().forEach(function (g) { names.push(GAUGE(g)); });
 Object.keys(T.PARTS).forEach(function (k) { heads[k] = []; T.PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var how = r[2] || '', l = r[0] && long(r[0]); if (how === 'text' || !l) return; (how === 'head' ? heads[k] : how === 'box' ? boxes : names).push(l); }); }); });
 T.PINNED.forEach(function (r) { if (r[2] === 'box') boxes.push(long(r[0])); });
-boxes.push('Main feed');   // the box under Main feed has no label of its own (a 'pair' row with RESTORE)
+T.PINNED.forEach(function (r) { if (r[2] === 'cap') boxes.push(long(r[0])); });   // the boxes under the headings of the block under SCRAM: Boron target, Load
+names.push('Pressure');   // steam pressure in the heading of Steam dump (CAP)
 var GAUGE_IDS = SRC.slice(SRC.indexOf('var GAUGES = ['), SRC.indexOf('];', SRC.indexOf('var GAUGES = [')));
 Object.keys(T.NAME).forEach(function (i) { if (GAUGE_IDS.indexOf(i) < 0) names.push(long(T.NAME[i])); });
-names.push('\u0394REF');   // the board prints "ΔREF, coolant to program"
-Object.keys(heads).forEach(function (k) { names = names.concat(heads[k]); }); names = uniq(names.concat(boxes)).filter(function (n) { return n !== 'ΔREF, coolant to program'; });
+names.push('\u0394REF');   // the board prints "ΔREF, temp minus target"
+Object.keys(heads).forEach(function (k) { names = names.concat(heads[k]); }); names = uniq(names.concat(boxes)).filter(function (n) { return n !== 'ΔREF, temp minus target'; });
 /* capitals: the keys and lists of the tiles board_cards.js keeps (a number box's old caption is not drawn), and the status words the driver writes */
 var words = function (s, o) { (s.match(/\b[A-Z][A-Z0-9/]+\b/g) || []).forEach(function (w) { o[w] = 1; }); }, caps = {}, W = {}, g = { window: {} };
 new Function('window', rd('ui/diagram/board/pwr_board_data.js'))(g.window);

@@ -21,7 +21,7 @@ module.exports = function () { return {
   9: [
     ['The TRIP BLOCKS list shows this as P-6 PERMISSIVE.', 'what the list calls the reading above it', 'press TRIP BLOCKS'],
     ['Source range counts single neutrons and trips the reactor above 1.0e5 counts a second.', 'why the trip is blocked', 'BLOCK on the SR HIGH FLUX row'],
-    ['When Interm. range reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block that trip.', 'the reason for the first check', 'Interm. range reads 1.0e-10 A or more'],
+    ['When Intermediate range reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block that trip.', 'the reason for the first check', 'Intermediate range reads 1.0e-10 A or more'],
     ['If you skip this, the reactor trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving in the next step.', 'what happens without the block, which Continue waits for', 'BLOCK on the SR HIGH FLUX row']],
   10: [
     ['A crew declares it when Startup rate stays steady above zero with the rods still.', 'an explanation', ''],
@@ -30,9 +30,9 @@ module.exports = function () { return {
     ['Expect to hold WITHDRAW for about 10 to 15 seconds at 10×.', 'how long it takes', 'until Startup rate reads +0.5']],
   11: [
     ['Insert the rods back to the critical position, and power stays level.', 'the aim', 'hold INSERT'],
-    ['If Interm. range settles lower, tap WITHDRAW until it rises past 1.0e-8 A.', 'the face says it', 'If it settles lower, tap WITHDRAW.'],
+    ['If Intermediate range settles lower, tap WITHDRAW until it rises past 1.0e-8 A.', 'the face says it', 'If it settles lower, tap WITHDRAW.'],
     ['Read Startup rate two plant-minutes after the rods stop.', 'the face says it', 'When the rods have been still 2 plant-minutes, read Startup rate'],
-    ['Expect Interm. range to settle near 1.0e-8 to 2.0e-8 A, or higher if you start inserting late or stop early.', 'what the player sees', '']],
+    ['Expect Intermediate range to settle near 1.0e-8 to 2.0e-8 A, or higher if you start inserting late or stop early.', 'what the player sees', '']],
   12: [
     ['Expect about 7 taps, over 8 to 10 plant-minutes.', 'how long it takes', ''],
     ['Do not tap while you wait.', 'the face sets the pace', 'once a plant-minute'],

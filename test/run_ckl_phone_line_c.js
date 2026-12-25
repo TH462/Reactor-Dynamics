@@ -24,7 +24,7 @@ var RIDES = [
   ['pwr_lower_power', 'hot_full_power', 0, 75, [T(1, 'Boron', 680, 920), T(2, 'Load', 75, 7), T(3, 'Load', 50, 500), T(4, 'Load', 30, 50), T(5, 'Load', 15, 1)], sticky('pwr_lower_power', rowAny('pwr_lower_power', 1, 0))],
   ['pwr_startup', 'hot_zero_power', 0, 200, [T(2, 'Boron', 920, 92), T(13, 'Main feed', 50, 5), T(15, 'Load', 10, 1)], any('pwr_startup', 15, 'Type 10 in Load')],
   ['pwr_heatup', 'cold_shutdown', 0, 700, [T(13, 'Pressure setting', 2235, 223)], none('pwr_heatup', 13, 'Type 2235 in Pressure setting')],
-  ['pwr_cooldown', 'hot_zero_power', 0, 700, [T(1, 'Boron', 938, 93), T(2, 'Pressure setting', 1900, 190), T(9, 'Through the cooler', 7, 70), T(11, 'Through the cooler', 11, 1)], none('pwr_cooldown', 1, 'Type 938 in Boron')],
+  ['pwr_cooldown', 'hot_zero_power', 0, 700, [T(1, 'Boron', 938, 93), T(2, 'Pressure setting', 1900, 190), T(9, 'Cooler flow', 7, 70), T(11, 'Cooler flow', 11, 1)], none('pwr_cooldown', 1, 'Type 938 in Boron')],
   ['pwr_shutdown', 'full_power_fresh', 0, 60, [T(2, 'Load', 0, 10)], none('pwr_shutdown', 2, 'Type 0 in Load')],
   ['pwr_pressure_control', 'hot_full_power', 0, 60, [T(5, 'Pressure setting', 2180, 218, 10), T(6, 'Pressure setting', 2235, 22350)], none('pwr_pressure_control', 5, 'Type 2180 in Pressure setting')],
   ['pwr_sg_level', '50_percent', 0, 40, [T(1, 'Main feed', 500, 50, 10), T(2, 'Main feed', 450, 4500, 10), T(3, 'Main feed', 550, 55, 10), T(4, 'Load', 60, 6), T(6, 'Load', 50, 5)], any('pwr_sg_level', 1, 'Type 500 in Main feed')]];

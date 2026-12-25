@@ -9,7 +9,7 @@ module.exports = function (h) { return {
     ['You may see three alarms as Output nears 75 MW: Pressurizer Level Above Program, Pressurizer Level High and Coolant Temperature Above Program.', 'the names of the alarms on the alarm line', ['Pressurizer Level High', 'Coolant Temperature Above Program']],
     ['If you insert faster, Primary pressure falls toward 1775 psi, where low pressure trips the reactor.', 'why the pace matters; the face sets the pace', ['INSERT 3 times', 'Wait a plant-minute']],
     ['Press Continue as soon as the last check ticks.', 'Continue lights and the card says Press Continue', ''],
-    ['If Load falls faster than 5 MW/min, the plant treats it as a lost load and Works from under Steam dump reads ARMED.', 'the reason for the Load rate limit, which is a check and an action while Load rate is above it', 'Type 5 in Load rate']],
+    ['If Load falls faster than 5 MW/min, the plant treats it as a lost load and Steam dump reads ARMED.', 'the reason for the Load rate limit, which is a check and an action while Load rate is above it', 'Type 5 in Load rate']],
   3: [
     ['Cooldown rate, on the Inventory tab, reads below zero for most of steps 3 to 5, down to about −95 °F/hr, because the inserts are cooling the water on purpose, from 580 °F toward about 550 °F.', 'what the player sees', 'tap INSERT 5 times'],
     ['The inserts keep Coolant temp under about 582 °F.', 'what the inserts do, not a limit to act on', '569 °F or more, tap INSERT 5 times'],

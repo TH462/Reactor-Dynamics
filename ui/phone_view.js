@@ -41,11 +41,11 @@
       r('Mode', ['ims3w61jjbi'], 1), r('Flow', ['ims3w1cb6jc'], 1), r('Pump pressure', ['ims3w1lj7n6'], 1), r('', ['imrldymb837', 'imrldz0wqds', 'imrle1mc0lk']),
       r('Accumulators', ['imrppztrng1', 'imrpq0n2ujv', 'imrppyp0wfo']), r('Accumulator valve', ['bdVlvAccum'], 1)] },
     cooldown: { title: 'Cooldown system (RHR)', rows: [
-      r('', ['ims3wg27iif', 'ims3xfeye1q']), r('Share through the cooler', ['ims3xu86zm5']), r('', ['bdRhrCooldownRate'], 1)] },
+      r('', ['ims3wg27iif', 'ims3xfeye1q']), r('Cooler flow', ['ims3xu86zm5']), r('', ['bdRhrCooldownRate'], 1)] },
     containment: { title: 'Containment', rows: [r('Pressure', ['bdCtmtPress'], 1)] },
     sg: { title: 'Steam generator', rows: [
       r('Steam pressure', ['imrr1gwi93j'], 1), r('Steam temperature', ['imsgt98wjjc'], 1), r('Steam flow', ['ims3wm0d0bu'], 1), r('Feed flow', ['imrsgkz4lq0'], 1), r('Feed', ['ims89lnqmip'], 1),
-      r('', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0']), r('Feed rate', ['imro8xhy2me', 'bdMfwRestore']), r('Condensate polisher', ['imrqrouhrdr'], 1)] },
+      r('', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0']), r('Feed by hand', ['imro8xhy2me', 'bdMfwRestore']), r('Condensate polisher', ['imrqrouhrdr'], 1)] },
     aux: { title: 'Auxiliary feed', rows: [
       r('Flow', ['imrmstovyli'], 1), r('Pump pressure', ['imrmsu1bl4r'], 1), r('Pumps', ['ims3xw3vue6'], 1), r('', ['imrmssr9ihq', 'imrmssoa137']), r('Auxiliary feed valve', ['bdVlvAfw'], 1)] },
     turbine: { title: 'Turbine and generator', rows: [

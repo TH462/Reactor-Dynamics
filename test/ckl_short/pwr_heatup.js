@@ -5,7 +5,7 @@ module.exports = function (h) {
   /* 8: five separate actions in a fixed order, and the four alarms of 350 °F; 14: seven separate checks of eleven readings */
   over: { 8: 84, 14: 81 },
   no_rods: [1, 14],
-  name: { mwe_output: ['Output', Math.floor], pressure_mpa: ['Primary pressure', function (v) { return Math.ceil(psi(v)); }], rhr_hx_fraction: ['Through the cooler', function (v) { return Math.floor(v * 100); }], steam_dump_setpoint: ['Steam dump Setting', function (v) { return Math.round(psi(v)); }], pressure_setpoint: ['Pressure setting', function (v) { return Math.round(psi(v)); }] },
+  name: { mwe_output: ['Output', Math.floor], pressure_mpa: ['Primary pressure', function (v) { return Math.ceil(psi(v)); }], rhr_hx_fraction: ['Cooler flow', function (v) { return Math.floor(v * 100); }], steam_dump_setpoint: ['Dump setting', function (v) { return Math.round(psi(v)); }], pressure_setpoint: ['Pressure setting', function (v) { return Math.round(psi(v)); }] },
   /* rows that must rise to a number: the words the tick must hold for the number graded */
   floor: {
     pump_flow_pct: function (v) { return 'Coolant flow above ' + v + ' %'; },

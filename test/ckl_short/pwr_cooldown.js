@@ -18,7 +18,7 @@ module.exports = function (h) {
     ['Blocking SI REACTOR TRIP keeps the injection signal off, and blocking PZR PRESS LO-LO keeps the reactor from tripping.', 'what the two presses do', ['PZR PRESS LO-LO row', 'SI REACTOR TRIP row']],
     ['STOP takes the injection pumps out of AUTO, as a second safeguard.', 'what the press does', 'Press STOP under Safety injection']],
   4: [
-    ['At 120 psi steam boils at about 341 °F, where RHR can take over.', 'why 120', 'Type 120 in Steam dump Setting'],
+    ['At 120 psi steam boils at about 341 °F, where RHR can take over.', 'why 120', 'Type 120 in Dump setting'],
     ['The controller holds about 60 °F per hour, under the 100 °F per hour limit.', 'the controller keeps the limit, not the player', '']],
   5: [
     ['Below 1700 psi the heaters have no target to hold.', 'why the setpoint stops there', 'Type 1700 in Pressure setting'],
@@ -36,9 +36,9 @@ module.exports = function (h) {
     ['Subcooling stays above 100 °F in this step.', 'what the player sees', '']],
   9: [
     ['ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi.', 'step 8 ended below 413 psi, under this limit', 'Press ALIGN'],
-    ['It may read 100 %, so you turn it down before you connect RHR.', 'why 7 comes first', 'Type 7 in Through the cooler']],
+    ['It may read 100 %, so you turn it down before you connect RHR.', 'why 7 comes first', 'Type 7 in Cooler flow']],
   11: [
-    ['If the Cooldown Rate High alarm lights, lower Through the cooler by 3.', 'the face asks for it earlier, at −90', 'below −90 °F/hr, lower Through the cooler by 3'],
+    ['If the Cooldown Rate High alarm lights, lower Cooler flow by 3.', 'the face asks for it earlier, at −90', 'below −90 °F/hr, lower Cooler flow by 3'],
     ['The limit is 100 °F in any one hour.', 'the goal line has the limit', 'under 100 °F/hr'],
     ['That is normal, and it stays under the 440 psi RHR limit.', 'what the player sees after OFF', 'press OFF under Spray']],
   12: [
@@ -49,10 +49,10 @@ module.exports = function (h) {
     ['RHR stays on, because the 440 psi limit applies only to pressing ALIGN.', 'why the 440 psi limit does not matter here', 'ALIGN is lit'],
     ['In Cold Shutdown the water is below 199 °F, the pumps are off, RHR carries the heat, and pressure is low with the spray shut.', 'what the four checks are for', 'below 199 °F']]
   },
-  name: { pressure_mpa: ['Primary pressure', psi], pressure_setpoint: ['Pressure setting', psi], steam_dump_setpoint: ['Steam dump Setting', psi],
-    rhr_hx_fraction: ['Through the cooler', function (v) { return Math.round(v * 100); }], tavg_c: ['Coolant temp', function (c) { return Math.ceil(c * 9 / 5 + 32 - 1e-9); }] },
+  name: { pressure_mpa: ['Primary pressure', psi], pressure_setpoint: ['Pressure setting', psi], steam_dump_setpoint: ['Dump setting', psi],
+    rhr_hx_fraction: ['Cooler flow', function (v) { return Math.round(v * 100); }], tavg_c: ['Coolant temp', function (c) { return Math.ceil(c * 9 / 5 + 32 - 1e-9); }] },
   breaks: [{ name: 'the wrong setpoint in step 5', check: 'numbers', step: 5, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('1700', '1750'); } },
-    { name: 'the wrong Through the cooler in step 9', check: 'numbers', step: 9, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('type 7 ', 'type 9 '); } },
+    { name: 'the wrong Cooler flow in step 9', check: 'numbers', step: 9, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('type 7 ', 'type 9 '); } },
     { name: 'the 330 psi row moved', check: 'numbers', step: 11, run: function (x) { x.s.accs[1].v = 2.96; } },
     { name: 'the 199 °F row moved by a degree', check: 'numbers', step: 11, run: function (x) { x.s.accs[3].v += 0.6; } },
     { name: 'the steering without its lower-it half', check: 'hidden', step: 11, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/below −90/.test(d.t); }); } }]

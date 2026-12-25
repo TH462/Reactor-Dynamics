@@ -87,7 +87,7 @@ var cl = { mode: 'free', oneOverM: null, follow: null, checklist: { idx: 4, proc
 ck('Clear on the 1/M plot forgets it too', cl.checklist.accsState[1].early === null);
 var aw = IL.prototype._accsCmdWatch; red('the early press is forgotten', function () { IL.prototype._accsCmdWatch = function (h) { aw.apply(this, arguments); h.accsState.forEach(function (a) { a.early = null; }); }; }, function () { IL.prototype._accsCmdWatch = aw; }, function () { return early({ rate: 0.03, want: true }); });
 var hx = P('pwr_cooldown').steps[10].accs[0]; function split() { var b = []; if (rider(hx)(1, 8)) b.push('100 % ticks ' + hx.tick); var r = rider(hx); if (!r(0.11, 8)) b.push('11 % does not tick'); if (!r(0.32, 8)) b.push('a later 32 % loses the tick'); if (r(1, 8)) b.push('a later 100 % keeps the tick'); return b; }
-ck('Through the cooler: 11 ticks and stays while it is raised by 3, 100 does not tick', !split().length, split().join(' | '));
+ck('Cooler flow: 11 ticks and stays while it is raised by 3, 100 does not tick', !split().length, split().join(' | '));
 red('no upper limit', function () { hx.op = '>='; hx.v = 0.105; }, function () { hx.op = '~'; hx.v = 0.11; }, split);
 var L17 = P('pwr_startup').steps[16].accs; ck('Startup Part 2 step 17 asks for Load 10, and Output inside a band', L17.some(function (e) { return e.p === 'load_cmd_mwe' && e.op === '~' && e.v === 10; }) && L17.some(function (e) { return e.p === 'mwe_output' && e.op === '~'; }));
 console.log('\n  run_ckl_now: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -18,7 +18,7 @@ export const WALKTHROUGH_STEPS = {
  ],
  "pwr_startup": [
   "Confirm the plant is in Mode 3, Hot Standby.",
-  "Set boron to 920 ppm. It decides how far out the rods are when the reactor goes critical.",
+  "Set boron to 920 ppm.",
   "Get the steam generator (SG) ready before the reactor goes critical.",
   "Plot the first 1/M point. The plot predicts the rod position where the reactor goes critical.",
   "Plot the second 1/M point after the first rod withdrawal.",
@@ -39,7 +39,7 @@ export const WALKTHROUGH_STEPS = {
   "Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.",
   "Lower the boron a little and let the water warm up before you raise the load.",
   "Raise the load to 100 MW and lower the boron again.",
-  "Slow the climb for the last 10 MW.",
+  "Slow the rise for the last 10 MW.",
   "Let the plant settle at 100 MW. Keep ΔREF between −5.0 and +5.0 °F."
  ],
  "pwr_hold_power": [
