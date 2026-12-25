@@ -396,7 +396,7 @@
     var w = wrap.clientWidth, h = wrap.clientHeight, k = Math.min(w / BOUNDS.w, h / BOUNDS.h);
     var ox = (w - BOUNDS.w * k) / 2 - BOUNDS.x * k, oy = (h - BOUNDS.h * k) / 2 - BOUNDS.y * k;
     function at(e, x, y) { e.style.left = (ox + x * k).toFixed(1) + 'px'; e.style.top = (oy + y * k).toFixed(1) + 'px'; }
-    READS.forEach(function (q) { at(q.el, q[2], q[3] + (q[6] || 0) * (lay && w <= 400 ? 0.84 : 1) / k); });   // q[6]: px below, a second line under the reading above
+    READS.forEach(function (q) { at(q.el, q[2], q[3] + (q[6] || 0) * (lay && w <= 400 ? 0.9 : 1) / k); });   // q[6]: px below, a second line under the reading above
     CARDS.forEach(function (c) { at(c.el, c[3], c[4]); c.el.style.width = (c[5] * k).toFixed(1) + 'px'; });
     LINES.forEach(function (l) { at(l.el, l[1], l[2]); l.el.style.height = ((l[3] - l[2]) * k).toFixed(1) + 'px'; l.el.style.width = (12 * k).toFixed(1) + 'px'; });
     TAGS.forEach(function (t) { at(t.el, t[1], t[2]); });

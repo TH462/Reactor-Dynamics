@@ -2,10 +2,11 @@
  * node test/verify_phone_ui.js              the gate
  * node test/verify_phone_ui.js --break=ID   the part that owns ID, with one defect put into the served source: ID's check must go red
  * node test/verify_phone_ui.js --injections every defect in turn; each must redden the check it names
+ * --layout=a                             the trial arrangement ?phone=a (ui/phone_layouts.js) instead; with --injections, its own defects
  * PHONE_SHOTS=<dir> saves a picture of every plant state at every size */
 'use strict';
 var http = require('http'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
-var PV = 'ui/phone_view.js', PC = 'ui/phone_view.css', AP = 'ui/app.js';
+var PV = 'ui/phone_view.js', PC = 'ui/phone_view.css', AP = 'ui/app.js', PL = 'ui/phone_layouts.js';
 var BREAKS = {   // name: [part, file, from, to, the check it must redden (default: the name)]
   home: ['controls', PV, "['imrsjy1m9g', 'imrsjy59pnu']", "['imrsjy1m9g']"],
   touch: ['controls', PC, '.pv-sheet .bd-btn { width: 100%; height: 46px;', '.pv-sheet .bd-btn { width: 100%; height: 30px;'],
@@ -62,10 +63,30 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   BREAKS['g_' + k] = ['guided', AP, k === 'walkthrough' ? 'ins.free_play === false || ins.checklist ||' : k === 'start' ? '(startDef(latest) && !startHidden(latest))' : '!!(ui.scenario || ui.follow || lessonOn() || ins.free_play === false || ins.checklist || ins.scenario_id ||',
     k === 'walkthrough' ? '' : k === 'start' ? 'false' : '!!(ui.follow || lessonOn() || ins.checklist ||', 'guided'];
 });
-var arg = process.argv.slice(2).join(' '), brk = (/--break=(\w+)/.exec(arg) || [])[1];
+var TRIAL = {   // the same, for --layout=a
+  a_overlap: ['trial', PL, "'Dump', v + 512,", "'Dump', v + 380,"],
+  a_drawing: ['trial', PL, "'Governor', v + 352,", "'Governor', v + 325,"],
+  a_onpipe: ['trial', PL, "'Letdown', 579,", "'Letdown', 566,", 'a_drawing'],
+  a_long: ['trial', PC, '.pv-trial .pv-read u { font-size: 12.5px;', '.pv-trial .pv-read u { font-size: 24px;', 'a_overlap'],
+  a_joined: ['trial', PL, "L.valve('pvRhrValve', 234,", "L.valve('pvRhrValve', 229,"],
+  a_short: ['trial', PL, "L.stand(T_AFW, W - 14, fw[1]);", "L.stand(T_AFW, W - 14, fw[1]); at[T_AFW].p.c[0] += 8; L.valve(AFWV, 0, 0, 1);", 'a_joined'],
+  a_lines: ['trial', PL, "[rx, tip + 8]", "[rx, tip - 60]"],
+  a_zones: ['trial', PL, "Z('boron', 'Boron', 0, yb, 118,", "Z('boron', 'Boron', 0, yb, 140,"],
+  a_small: ['trial', PL, "Z('cooldown', 'Cooldown system', 218, h1, N,", "Z('cooldown', 'Cooldown system', 218, h1, 40,", 'a_zones'],
+  a_taps: ['taps', PL, "Z('aux', 'Auxiliary feed valve'", "Z('sg', 'Auxiliary feed valve'"],
+  a_home: ['taps', PV, "['imrsjy1m9g', 'imrsjy59pnu']", "['imrsjy1m9g']"],
+  a_valves: ['taps', PL, "d.buttonActive({ id: 'imrmtin8wm3' }, s) ? 0 : 1", "d.buttonActive({ id: 'imrmtin8wm3' }, s) ? 1 : 1"],
+  a_flow: ['trial', PV, 'active: X.runs(s)', 'active: true'],
+  a_shut: ['trial', PL, 'openFrac: f.active ? 1 : ', 'openFrac: ', 'a_flow'],   // cold: letdown comes by the cooldown system with its own valves shut
+  a_way: ['trial', PL, 'pms2ktjq4ma: 1,', '', 'a_flow'],
+  a_mirror: ['trial', PC, 'transform-box: fill-box; transform-origin: center; transform: scaleX(-1);', ''],
+  a_bigtext: ['trial', PC, '  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;', '  ']
+};
+var arg = process.argv.slice(2).join(' '), layA = /--layout=a\b/.test(arg); if (layA) BREAKS = TRIAL;
+var brk = (/--break=(\w+)/.exec(arg) || [])[1];
 if (/--injections/.test(arg)) {
   var bad = 0; Object.keys(BREAKS).forEach(function (k) {
-    var r = require('child_process').spawnSync(process.execPath, [__filename, '--break=' + k], { encoding: 'utf8' });
+    var r = require('child_process').spawnSync(process.execPath, [__filename, '--break=' + k].concat(layA ? ['--layout=a'] : []), { encoding: 'utf8' });
     var red = new RegExp('FAIL ' + (BREAKS[k][4] || k) + ':').test(r.stdout); if (!red) bad++;
     console.log((red ? 'red as it should be  ' : 'NOT NOTICED          ') + k + (red ? '' : '\n' + r.stdout + r.stderr));
   }); process.exit(bad ? 1 : 0);
@@ -152,13 +173,89 @@ function same() {   // the phone's figures against the board's own tiles and dri
   });
   return { marks: marks, bad: out, colours: Object.keys(cols).length, press: document.querySelectorAll('.pv-g b')[3].textContent };
 }
+/* ---- the trial arrangement: what is drawn, point by point, not by the boxes round the parts */
+function inkA() {
+  var out = { over: [], ink: [], join: [], lines: [], zones: [], flow: [], mirror: [] }, st = document.querySelector('.pwr-board-stage'), LAY = RD.PhoneView.layout(), snap = RD.PwrBoard.lastSnapshot(), I = snap.instruments;
+  function box(e) { return e.getBoundingClientRect(); } function meet(a, q, x, y) { return Math.min(a.right, q.right) - Math.max(a.left, q.left) > x && Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top) > y; }
+  function words(e) { return [].filter.call(e.querySelectorAll('i,b'), function (c) { return c.textContent.trim(); }).map(function (c) { var g = document.createRange(); g.selectNodeContents(c); return g.getBoundingClientRect(); }); }
+  var wrap = box(document.querySelector('.pwr-board-wrap')), R = [].slice.call(document.querySelectorAll('.pv-read')), T = R.map(function (e) { return [e.textContent, words(e), e]; });
+  T.forEach(function (t, i) {
+    t[1].forEach(function (a) {
+      if (a.left < 1 || a.right > innerWidth - 1 || a.top < wrap.top || a.bottom > wrap.bottom) out.over.push(t[0] + ' off the diagram');
+      T.slice(i + 1).forEach(function (u) { if (u[1].some(function (q) { return meet(a, q, -1.5, 2.5); })) out.over.push(t[0] + ' over ' + u[0]); });
+    });
+    [].forEach.call(t[2].querySelectorAll('i,b,u'), function (c) { var f = parseFloat(getComputedStyle(c).fontSize); if (c.textContent.trim() && (f < 11 || (c.tagName === 'B' && innerWidth >= 430 && (f < 15 || f > 17)))) out.over.push('size ' + c.textContent + ' ' + f); });
+  });
+  [].forEach.call(document.querySelectorAll('.pv-g,.pv-bar button,.pv-top button'), function (e) { if (e.scrollWidth > e.clientWidth + 1) out.over.push('clipped ' + e.textContent); });
+  /* every painted shape of the parts and the pipes; the light of a glow and the tower's plume are not in the way */
+  var S = [], ids = {}; LAY.items.forEach(function (i) { ids[i[0]] = 1; });
+  [].forEach.call(st.querySelectorAll('svg path, svg rect, svg circle, svg ellipse, svg polyline, svg polygon, svg line'), function (g) {
+    var tl = g.closest('[data-item]'); if (g.closest('defs,clipPath,mask') || g.hasAttribute('data-port') || g.closest('.pv-over,.pv-sheet') || (tl && !ids[tl.dataset.item])) return;
+    var r = box(g); if (!r.width && !r.height) return; if (g.checkVisibility && !g.checkVisibility()) return;
+    var c = getComputedStyle(g), p = g, dim = 1; while (p && p !== st) { var q = getComputedStyle(p); if (p.getAttribute('filter') || q.filter !== 'none') return; dim *= parseFloat(q.opacity); p = p.parentNode; }
+    var fill = c.fill !== 'none' && dim * parseFloat(c.fillOpacity) > .3, line = c.stroke !== 'none' && dim * parseFloat(c.strokeOpacity) > .3; if (!fill && !line) return;
+    S.push([g, r, fill, line, g.getScreenCTM().inverse(), tl ? tl.dataset.item : 'a pipe', parseFloat(c.strokeWidth) * 2]);
+  });
+  if (S.length < 400) out.ink.push('the drawing was not read (' + S.length + ' shapes)');
+  T.forEach(function (t) {
+    var own = t[2].classList.contains('pv-c'); if (own) {   // a tank's own name and the steam temperature stand inside their part
+      var a = t[1][0], host = /°F/.test(t[0]) ? 'steamGenerator' : /Refuel|water/.test(t[0]) ? 'ims3vqox0fc' : 'imrmsjta95r', h = box(st.querySelector('[data-item="' + host + '"]')); if (a.left < h.left + 2 || a.right > h.right - 2 || a.top < h.top || a.bottom > h.bottom) out.ink.push(t[0] + ' out of its part'); return; }
+    var hit = null; t[1].forEach(function (a) {
+      S.forEach(function (s) { if (hit || !(Math.min(a.right, s[1].right + s[6]) > Math.max(a.left, s[1].left - s[6]) && Math.min(a.bottom, s[1].bottom + s[6]) > Math.max(a.top, s[1].top - s[6]))) return;
+        for (var x = a.left + .5; x <= a.right; x += 3) for (var y = a.top + 3; y <= a.bottom - 3; y += 3) { var p = new DOMPoint(x, y).matrixTransform(s[4]); if ((s[2] && s[0].isPointInFill(p)) || (s[3] && s[0].isPointInStroke(p))) { hit = s[5]; return; } } });
+    }); if (hit) out.ink.push(t[0] + ' on ' + hit);
+  });
+  /* pipes: each end on its port, each run level or upright, and moving only and in the direction the water goes */
+  var G = [].slice.call(st.querySelectorAll('[data-pipe]')), UP = { pmsgu7y5cn4: 'steamGenerator', pmsgu7yzs7q: 'imsgu622dld', pmsgu7mar1c: 'imrpp99kx2y', pmsgu156z57: 'imsgu024ehh', pmrr499yfkb: 'imrr45syy4v', pmrr14xbt2h: 'turbineGenerator', pmsgu16h63l: 'imsgu024ehh', pmrr0u9nib3: 'imrprmm4u5q',
+    pms2ihy5skm: 'condenser', pmrr0uryodr: 'imrqvzbd9hd', pms31qm4iqh: 'imrobph7xrq', pms31qjbqhy: 'ims31q71cmu', pms31ro0qi0: 'imrpp2g2m8k', pms3kx59u4x: 'ims2k81zwi8', pms2ktktnan: 'reactorVessel', pms2ktjq4ma: 'ims2kt7fu64', pms2kovvgnh: 'steamGenerator', pms2kozvu94: 'ims2k3q7ehq', pms2kp1148p: 'imrobpq4a70',
+    pms3yu50gqp: 'ims2k1rhzh3', pmColdSpray: 'ims3yt5oyp8', pms3yu3x86i: 'bdSprayTee', pms3x37ze9p: 'ims3x2n4o2p', pms3ytzwwqw: 'bdSprayTee', pms3ytv6lm2: 'imrobnzlha1', pms3x1rbkod: 'ims3vqox0fc', pms3l178g39: 'imrqp87ueqb', pms3tcop5ni: 'imrppb3kuav', pms3tda86bw: 'pressurizer', pms3tdwi5n9: 'porv', pmSafetyDisch: 'bdSafetyValve',
+    pms3l83etan: 'coolingTower', pms3l89l83h: 'condenser', pms3x3czo4r: 'imrppxt2aqd', pms3l053p3x: 'imrppx5n1ay', pvRhr: 'pvRhrTee', pvRhrBack: 'pvCooler', pms3l18h7og: 'ims2k3q7ehq', pms3x29yoq0: 'ims3x01kvp4', pms3x28fhhm: 'imrmsjta95r', pms3xe4ia7n: 'ims3vqox0fc' }, done = {};
+  if (G.length !== LAY.pipes.length) out.join.push(G.length + ' pipes drawn of ' + LAY.pipes.length);
+  G.forEach(function (g, i) {
+    var q = LAY.pipes[i], l = g.childNodes[1].tagName === 'polyline' ? g.childNodes[1] : g.querySelector('polyline'), m = l.getScreenCTM(), L = l.getTotalLength(), e = [0, L].map(function (d) { return l.getPointAtLength(d).matrixTransform(m); }), P = [q[1], q[2]].map(function (r) { if (typeof r !== 'string') return null; var a = r.split('/'), c = st.querySelector('[data-item="' + a[0] + '"] [data-port="' + a[1] + '"]'); if (c) { var b = box(c); return [b.left + b.width / 2, b.top + b.height / 2]; }
+      var z = 0; [].forEach.call(st.querySelectorAll('[data-item="' + a[0] + '"] svg polyline'), function (n) { [0, n.getTotalLength()].forEach(function (d) { var w = n.getPointAtLength(d).matrixTransform(n.getScreenCTM()); if (e.some(function (v) { return Math.hypot(v.x - w.x, v.y - w.y) < 2; })) z = [w.x, w.y]; }); }); return z; });   // a tank or the auxiliary feed set: its own pipe ends there
+    if (g.getAttribute('data-pipe') !== q[0]) out.join.push('order ' + q[0]);
+    var ok = P.every(function (p) { return p === null || (p && e.some(function (z) { return Math.hypot(z.x - p[0], z.y - p[1]) < 2; })); }); if (!ok) out.join.push(q[1] + ' to ' + q[2] + ' is open');
+    var pt = l.getAttribute('points').trim().split(/\s+/).map(function (z) { return z.split(',').map(Number); }); if (pt.length === 2 && Math.min(Math.abs(pt[0][0] - pt[1][0]), Math.abs(pt[0][1] - pt[1][1])) > 1.2) out.join.push(q[1] + ' to ' + q[2] + ' leans');
+    var f = g.childNodes[2], u = UP[q[0]]; if (!u) { if (q[0] !== 'pms2kupl3b2') out.flow.push('no way known for ' + q[0]); return; } if (done[q[0]]) return; done[q[0]] = 1;
+    var ends = [q[1], q[2]].map(function (r) { return typeof r === 'string' ? r.split('/')[0] : ''; }), at = P[ends.indexOf(u)], fp = f.getAttribute('points').trim().split(/\s+/).map(function (z) { return z.split(',').map(Number); }), sg = parseFloat(f.getAttribute('data-dash-sign') || f.getAttribute('data-dash-dir')), src = sg > 0 ? fp[0] : fp[fp.length - 1], M = f.getScreenCTM(), sp = new DOMPoint(src[0], src[1]).matrixTransform(M);
+    if (ends.indexOf(u) < 0) out.flow.push(q[0] + ' does not leave ' + u); else if (at && Math.hypot(sp.x - at[0], sp.y - at[1]) > 5) out.flow.push(q[0] + ' runs backwards');
+  });
+  var RUN = { pvRhr: I.rhr_running === true, pvRhrBack: I.rhr_running === true, pms3ytv6lm2: I.hpi_flow > 1e-4, pms3x1rbkod: I.hpi_flow > 1e-4, pms3x3czo4r: !!I.accumulators_discharging, pms3kx59u4x: I.afw_flow > 1e-4, pmsgu16h63l: I.steam_dump_valve > 10 ? true : I.steam_dump_valve < .5 ? false : null, pms3tdwi5n9: I.porv_indicator === 'open' && snap.control_state.porv_block_open !== false, pms3ytzwwqw: snap.control_state.spray_valve_pct > 1 };
+  Object.keys(RUN).forEach(function (k) { var r = RD.PwrBoard.pipeFlowState(k) === 'running'; if (RUN[k] !== null && r !== RUN[k]) out.flow.push(k + (r ? ' moves with no flow' : ' stands still with flow')); });
+  [['pvLetdown', 'pms3l18h7og'], ['pvRhrValve', 'pvRhr'], ['imrppxt2aqd', 'pms3x3czo4r'], ['imrpp2g2m8k', 'pms3kx59u4x']].forEach(function (v) { if (RD.PwrBoard.pipeFlowState(v[1]) === 'running' && !(RD.PwrBoardDriver.compProps({ id: v[0] }, snap).openFrac > 0)) out.flow.push(v[0] + ' is drawn shut with water through it'); });
+  out.running = Object.keys(RUN).filter(function (k) { return RUN[k]; });
+  /* lines: from the reading to its part or pipe */
+  var ln = document.querySelectorAll('.pv-leads polyline'), ci = document.querySelectorAll('.pv-leads circle'); if (ln.length < 9) out.lines.push(ln.length + ' lines');
+  [].forEach.call(ln, function (l, i) {
+    var of = l.getAttribute('data-of'), e = document.querySelector('.pv-read[data-of="' + of + '"]'), p = l.points[0], m = l.getScreenCTM(), a = new DOMPoint(p.x, p.y).matrixTransform(m), c = box(ci[i]), x = c.left + c.width / 2, y = c.top + c.height / 2, part = l.getAttribute('data-part'), n = e ? e.textContent : of;
+    var w = e ? words(e) : [], near = Math.min.apply(null, w.map(function (r) { return Math.hypot(Math.max(r.left - a.x, 0, a.x - r.right), Math.max(r.top - a.y, 0, a.y - r.bottom)); })); if (!(near < 12)) out.lines.push(n + ' line starts ' + near.toFixed(0) + ' px off');
+    if (!S.some(function (s) { var z = new DOMPoint(x, y).matrixTransform(s[4]); return (part ? s[5] === part : s[5] === 'a pipe') && x > s[1].left - 4 && x < s[1].right + 4 && ((s[2] && s[0].isPointInFill(z)) || (s[3] && s[0].isPointInStroke(z))); })) out.lines.push(n + ' line ends on nothing');
+    for (var d = 0, D = l.getTotalLength(); d < D; d += 3) { var k = l.getPointAtLength(d).matrixTransform(m); T.forEach(function (t) { if (t[2] !== e && t[1].some(function (r) { return k.x > r.left && k.x < r.right && k.y > r.top + 2 && k.y < r.bottom - 2; })) { out.lines.push(n + ' line crosses ' + t[0]); d = D; } }); }
+  });
+  /* touch */
+  var Z = [].map.call(document.querySelectorAll('.pv-zone'), function (z) { return [z.getAttribute('aria-label'), box(z)]; }); if (Z.length < 20) out.zones.push(Z.length + ' zones');
+  Z.forEach(function (z, i) { if (z[1].width < 43.9 || z[1].height < 43.9) out.zones.push(z[0] + ' ' + z[1].width.toFixed(0) + 'x' + z[1].height.toFixed(0)); Z.slice(i + 1).forEach(function (o) { if (meet(z[1], o[1], 1, 1)) out.zones.push(z[0] + ' over ' + o[0]); }); });
+  /* the mirrored hall: the hotwell's numbers read forwards and stand on its right */
+  var hw = st.querySelector('[data-role="hotwell-scale"]'), hc = box(st.querySelector('[data-item="condenser"]')); if (!hw || box(hw).left < hc.left + hc.width / 2) out.mirror.push('the hotwell scale is not on the right');
+  [].forEach.call(st.querySelectorAll('[data-item] svg text'), function (x) { var tl = x.closest('[data-item]'), n = 1, p = x; if (!ids[tl.dataset.item] || !x.checkVisibility()) return; while (p !== tl) { var m = getComputedStyle(p).transform; if (/^matrix\(-/.test(m)) n = -n; p = p.parentNode; } if (n < 0) out.mirror.push(x.textContent + ' reads backwards'); });
+  return out;
+}
+function longest() {   // every reading at its widest
+  var W = { imrppeh5hkb: '100 MW', bdTurbRpm: '1800 rpm', imrppej8ulo: '100%', imsgunuyvon: '100%', adv: '100%', imrr1gwi93j: '1100 psi', ims3wm0d0bu: '1000 gpm', ims3xp168iy: '28 inHg', ims3v42jghn: '100°F', imrsgkz4lq0: '1000 gpm', bdCtmtPress: '-0.1 psig', surWord: '-0.66', ims2jva1ff5: '2500 ppm', bdTrefDev: '-108°F', imrpk4pjcpd: '627/627', ims2jf7fv7m: 'Closed',
+    block: 'Open', bdSafetyStatus: 'Lifting', imrsgch20pv: '482°F', imsgt6qmdgx: '100%', ims5gq44zgr: '652°F', ims5gprvl7n: '100%', imrr4fnxhlc: '620°F', imrr4g29a7c: '551°F', injWord: '1000 gpm', rhrWord: 'Isolated', imsgteavgid: '100%', imsgti1p0rm: '60 gpm', letdown: '60 gpm', acc: '100%', imrmstovyli: '400 gpm', imsgt98wjjc: '548°F' }, miss = [];
+  [].forEach.call(document.querySelectorAll('.pv-read'), function (e) { var k = e.dataset.of, b = e.querySelector('b'); if (k === 'imsgsup') return; if (!W[k]) return miss.push(k); var m = /^(.*\d)( ?[^\d.]+)$/.exec(W[k]); b.firstChild.nodeValue = m ? m[1] : W[k]; b.querySelector('u').textContent = m ? m[2] : ''; });
+  [].forEach.call(document.querySelectorAll('.pv-g'), function (g, i) { g.querySelector('b').textContent = ['100.0', '620', '200', '2236', '100', '100'][i]; });
+  return miss;
+}
 (async function () {
   await new Promise(function (r) { srv.listen(0, '127.0.0.1', r); });
   var url = 'http://127.0.0.1:' + srv.address().port + '/ui/shell.html?dev=1&engine=';
   var browser = await require('playwright').chromium.launch({ headless: true }), errs = [];
-  async function open(w, h, phone, engine) {
+  async function open(w, h, phone, engine, safe) {
     var c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, isMobile: !!phone, hasTouch: !!phone }), p = await c.newPage();
     p.on('pageerror', function (e) { errs.push(e.message); }); p.setDefaultTimeout(5000);
+    if (safe) await p.route(/phone_view\.(js|css)$/, async function (r) { var q = await r.fetch(), x = await q.text(); r.fulfill({ response: q, body: x.split('env(safe-area-inset-top)').join('59px').split('env(safe-area-inset-bottom)').join('34px') }); });
     await p.goto(url + (engine || 'pwr2')); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.waitForTimeout(1000);
     await p.evaluate(function () { var m = document.getElementById('missionClose'); if (m) m.click(); }); await p.waitForTimeout(300);
     p.W = function (ms) { return p.waitForTimeout(ms); }; p.cdp = await c.newCDPSession(p); return p;
@@ -192,7 +289,54 @@ function same() {   // the phone's figures against the board's own tiles and dri
     if (await p.locator('#missionOverlay [data-mconfirm-go]').count()) { await p.locator('#missionOverlay [data-mconfirm-go]').first().tap(); await p.W(1300); }
   }
 
-  var PARTS = {
+  async function pause(p) { await p.evaluate(function () { if (RD.__dev.service().running) document.getElementById('playBtn').click(); }); await p.W(250); }
+  var PARTS = layA ? {
+    trial: async function () {   // sizes, plant states, the browser's text at 120 %, the widest figures
+      var SZ = brk ? [[430, 713]] : [[430, 713], [430, 932, 1], [393, 652], [393, 759], [360, 640]], B = { over: [], ink: [], join: [], lines: [], zones: [], flow: [], mirror: [], big: [] }, n = 0, ran = {};
+      var ST = [['power'], ['cold'], ['trip', { action: 'scram' }], ['relief', { action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }], ['blackout', { action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }]];
+      for (var i = 0; i < SZ.length; i++) {
+        var p = await open(SZ[i][0], SZ[i][1], true, 'pwr2&phone=a', SZ[i][2]), z = SZ[i][0] + 'x' + SZ[i][1] + ' ';
+        var take = async function (name) { var r = await p.evaluate(inkA); n++; Object.keys(B).forEach(function (k) { (r[k] || []).forEach(function (x) { B[k].push(z + name + ' ' + x); }); }); r.running.forEach(function (x) { ran[x] = 1; }); if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/a_' + name + '_' + SZ[i][0] + 'x' + SZ[i][1] + '.png' }); };
+        for (var j = 0; j < (brk === 'a_shut' ? 2 : brk ? 1 : ST.length); j++) {
+          if (j) { await fresh(p, ST[j][0] === 'cold' ? 'cold_shutdown' : ''); await p.W(600); await p.evaluate(function () { if (!RD.__dev.service().running) document.getElementById('playBtn').click(); }); }
+          if (ST[j][1]) { var er = await cmd(p, ST[j][1]); if (er && er.type === 'error') B.over.push('could not start ' + ST[j][0] + ' ' + JSON.stringify(er)); }
+          if (ST[j][0] === 'relief') { await cmd(p, { action: 'open_porv_manual' }); for (var k = 0; k < 70 && !(await p.evaluate(function () { return RD.PwrBoard.lastSnapshot().instruments.hpi_flow > .02; })); k++) await fast(p, 1); } else if (j) await fast(p, 3);
+          await pause(p); await take(ST[j][0]);
+        }
+        var a = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.pv-read, .pv-g b, .pv-g i'), function (e) { return parseFloat(getComputedStyle(e).fontSize); }); }); await p.evaluate(function () { document.body.style.webkitTextSizeAdjust = '120%'; }); await p.W(300);
+        var b = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.pv-read, .pv-g b, .pv-g i'), function (e) { return parseFloat(getComputedStyle(e).fontSize); }); }); if (a.some(function (x, q) { return b[q] > x + .1; })) B.big.push(z + 'text grew');
+        var miss = await p.evaluate(longest); if (miss.length) B.over.push('no widest figure for ' + miss); await take('widest'); await p.context().close();
+      }
+      function say(id, k, what) { var u = B[k].filter(function (x, i, a) { return a.indexOf(x) === i; }); ok(id, !u.length, what + ', ' + n + ' pictures: ' + (u.slice(0, brk ? 4 : 40).join('; ') || 'none')); }
+      say('a_overlap', 'over', 'readings on each other, off the diagram, cut off or the wrong size'); say('a_drawing', 'ink', 'readings on a drawn part or pipe'); say('a_joined', 'join', 'pipes open at an end or leaning'); say('a_lines', 'lines', 'lines that miss their reading or part, or cross a reading');
+      say('a_zones', 'zones', 'touch areas under 44 px or over each other'); say('a_mirror', 'mirror', 'mirrored words'); say('a_bigtext', 'big', 'text grown by the browser size');
+      if (!brk) ['pvRhr', 'pms3ytv6lm2', 'pms3tdwi5n9'].forEach(function (k) { if (!ran[k]) B.flow.push(k + ' never ran in any state'); }); say('a_flow', 'flow', 'pipes that move without flow, stand with flow, or run backwards');
+    },
+    taps: async function () {   // by touch: every part, every reading; then each valve open against shut
+      var p = await open(360, 640, true, 'pwr2&phone=a'), bad = [], n = 0, h = await p.evaluate(function () { return RD.PhoneView.homes(); }), lost = Object.keys(h).filter(function (k) { return !h[k]; }), seen = {};
+      var PART = { imrpp99kx2y: 'steam', imrprmm4u5q: 'steam', imsgu6qi776: 'steam', imrr45syy4v: 'turbine', porv: 'relief', imrppb3kuav: 'relief', bdSafetyValve: 'relief', imrsi2svtgn: 'relief', imrppxt2aqd: 'injection', imrppx5n1ay: 'injection', imrobnzlha1: 'injection', ims3vqox0fc: 'injection', imrpp2g2m8k: 'aux', ims2k81zwi8: 'aux', pvLetdown: 'charging', imrqp87ueqb: 'charging', imrmsjta95r: 'charging',
+        pvRhrValve: 'cooldown', pvRhrPump: 'cooldown', pvCooler: 'cooldown', reactorVessel: 'rods', pressurizer: 'pressurizer', steamGenerator: 'sg', imrobpq4a70: 'pumps', turbineGenerator: 'turbine', condenser: 'condenser', coolingTower: 'condenser', imrobph7xrq: 'sg', imrqvzbd9hd: 'sg' };
+      var pts = await p.evaluate(function (PART) {
+        var o = Object.keys(PART).map(function (i) { var r = document.querySelector('.pwr-board-stage [data-item="' + i + '"]').getBoundingClientRect(); return [i, PART[i], r.left + r.width / 2, r.top + r.height / 2]; }), W = { surWord: 'nuclear', injWord: 'injection', rhrWord: 'cooldown', acc: 'injection', letdown: 'charging', block: 'relief', adv: 'steam' };
+        [].forEach.call(document.querySelectorAll('.pv-read'), function (e) { var k = e.dataset.of; if (k === 'imsgsup') return; var g = document.createRange(); g.selectNodeContents(e); var r = g.getBoundingClientRect(); o.push([e.textContent, W[k] || RD.PhoneView.homes()[k] || '?' + k, r.left + r.width / 2, r.top + r.height / 2, k]); }); return o;
+      }, PART);
+      for (var i = 0; i < pts.length; i++) {
+        var t = pts[i]; await p.touchscreen.tap(t[2], t[3]); await p.W(60); n++;
+        var g = await p.evaluate(function (k) { var o = RD.PhoneView.open(), has = k && !!document.querySelector('.pv-group:not([hidden]) [data-item="' + k + '"]'); RD.PhoneView.closeSheet(); return [o, has]; }, t[4]); seen[g[0]] = 1; if (g[0] !== t[1] && !(t[4] && g[1])) bad.push(t[0] + ' opens ' + g[0]); await p.W(230);
+      }
+      ok('a_taps', n > 55 && !bad.length, n + ' parts and readings each open their own sheet by touch: ' + (bad.join('; ') || 'all'));
+      var need = Object.keys(h).map(function (k) { return h[k]; }).filter(function (k, i, a) { return k && k !== 'bar' && !/^g_/.test(k) && a.indexOf(k) === i && !seen[k]; });
+      var zs = await p.evaluate(function () { return RD.PhoneView.layout().zones.map(function (z) { return z[0]; }); }); need = need.filter(function (k) { return zs.indexOf(k) < 0; });
+      ok('a_home', !lost.length && !need.length, Object.keys(h).length + ' controls have a sheet and every sheet a place to tap: ' + (lost.concat(need).join(' ') || 'all'));
+      await pause(p); var v = await p.evaluate(function () {
+        var S0 = JSON.stringify(RD.PwrBoard.lastSnapshot()), bad = [], V = { imrpp99kx2y: ['i', 'msiv_open', true, false], imrr45syy4v: ['i', 'governor_valve', 95, 0], imrprmm4u5q: ['i', 'steam_dump_valve', 60, 0], imsgu6qi776: ['i', 'adv_valve', 80, 0], imrppb3kuav: ['c', 'porv_block_open', true, false], porv: ['i', 'porv_indicator', 'open', 'closed'], bdSafetyValve: ['i', 'safety_relief_active', true, false],
+          imrppxt2aqd: ['c', 'accumulator_valve_open', true, false], imrpp2g2m8k: ['i', 'afw_block_open', true, false], pvLetdown: ['c', 'letdown_open', true, false], pvRhrValve: ['i', 'rhr_valve_open', true, false] }, n = 0;
+        function look(id, q, val) { var s = JSON.parse(S0); s[q[0] === 'i' ? 'instruments' : 'control_state'][q[1]] = val; if (id === 'pvLetdown') s.control_state.letdown_flow_normalized = s.instruments.letdown_flow = 0; if (id === 'bdSafetyValve') s.metadata.sim_time += val ? 0 : 500; RD.PwrBoard.render(s); var o = [].map.call(document.querySelectorAll('.pwr-board-stage [data-item="' + id + '"] svg *'), function (e) { return (e.getAttribute('transform') || '') + (e.style.transform || '') + (e.getAttribute('d') || '') + (e.tagName === 'rect' ? e.getAttribute('height') + e.getAttribute('y') : ''); }).join('|'); return o; }
+        Object.keys(V).forEach(function (id) { n++; var a = look(id, V[id], V[id][2]), b = look(id, V[id], V[id][3]); if (a === b) bad.push(id); }); RD.PwrBoard.render(JSON.parse(S0)); return { n: n, bad: bad };
+      });
+      ok('a_valves', v.n === 11 && !v.bad.length, v.n + ' drawn valves look different open and shut: ' + (v.bad.join(' ') || 'all')); await p.context().close();
+    }
+  } : {
     controls: async function () {
       var p = await open(360, 640, true), h = await p.evaluate(function () { return RD.PhoneView.homes(); }), lost = Object.keys(h).filter(function (k) { return !h[k]; });
       ok('home', lost.length === 0 && Object.keys(h).length >= 60, 'every desktop control has a sheet (' + Object.keys(h).length + ' controls; without one: ' + (lost.join(' ') || 'none') + ')');

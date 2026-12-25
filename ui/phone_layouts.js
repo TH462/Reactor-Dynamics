@@ -27,7 +27,7 @@
   function rhrRuns(s) { return IN(s).rhr_running === true; }   // the valve is open and the pump has power
   function rhrT(back) { return function (d, s) { return rhrOpen(s) ? (back ? IN(s).tcold : IN(s).thot) : d.pipeTemp('pms3x1rbkod', s); }; }
   function part(id, d, s) {
-    if (id === 'pvLetdown') { var f = d.pipeFlow('pms3l18h7og', s) || {}; return { openFrac: d.buttonActive({ id: 'imrmtin8wm3' }, s) ? 0 : 1, contents: 'water', temp: d.pipeTemp('pms3l18h7og', s), flow: !!f.active, speed: f.speed || 1, sys: 'letdown' }; }
+    if (id === 'pvLetdown') { var f = d.pipeFlow('pms3l18h7og', s) || {}; return { openFrac: f.active ? 1 : d.buttonActive({ id: 'imrmtin8wm3' }, s) ? 0 : 1, contents: 'water', temp: d.pipeTemp('pms3l18h7og', s), flow: !!f.active, speed: f.speed || 1, sys: 'letdown' }; }
     if (id === 'pvRhrValve') return { openFrac: rhrOpen(s) ? 1 : 0, contents: 'water', temp: rhrT()(d, s), flow: rhrRuns(s), speed: 1, sys: 'eccs' };
     if (id === 'pvRhrPump') return { running: rhrRuns(s), speed: rhrRuns(s) ? 0.6 : 0, temp: rhrT()(d, s) };
     if (id === 'pvCooler') return { on: rhrRuns(s) };
@@ -122,7 +122,7 @@
     L.art('pressurizer', 308 - 50 * o.ps, hot - 24 - 309 * o.ps, o.ps, { reliefDx: 30.5 }); var q = L.at.pressurizer; q.p['spray-in'][1] = q.y + 85 + 17 * o.ps; q.p['pressure-tap'][0] = q.x + o.ps * (36.9 - 11 * (o.ps - 0.84)); relief(L);
     var pz = L.at.pressurizer, hi = L.at.steamGenerator.p['hot-in'];
     L.tee('pvRhrTee', 234, hot, 'down'); L.tee(T_SURGE, 308, hot, 'up');
-    L.tee(T_ACC, 202, cold, 'down'); L.thin(T_SPRAY, 257, cold, 'up'); L.thin('pvRhrRet', 281, cold, 'down'); L.thin(T_SI, 317, cold, 'down'); L.tee(T_CHG, 440, cold, 'down');
+    L.tee(T_ACC, 202, cold, 'down'); L.thin(T_SPRAY, 257, cold, 'up'); L.thin('pvRhrRet', 281, cold, 'down'); L.thin(T_SI, 317, cold, 'down'); L.tee(T_CHG, 443, cold, 'down');
     L.pump(RCP, 500, cold + 15, 'large', 0, 180, true); L.tee(T_LET, 568, cold + 15, 'down');
     L.pipe('pms2kupl3b2', T_SURGE + '/c', 'pressurizer/surge', 'water', 'medium');
     L.pipe('pms2ktktnan', 'pvRhrTee/a', 'reactorVessel/hot-out', 'water', 'large'); L.pipe('pms2ktktnan', T_SURGE + '/a', 'pvRhrTee/b', 'water', 'large');
@@ -143,18 +143,18 @@
     L.rwst(321, wy, 100, o.H - 6 - wy); L.pump(SI, 329, Y(138), 'small', 90, 270);
     L.pipe('pms3x1rbkod', RWST + '/~ptms3x17rrim', SI + '/suction', 'water', 'small'); L.pipe('pms3ytv6lm2', SI + '/discharge', T_SI + '/c', 'water', 'small');
     // charging and letdown
-    L.pump(CHG, 452, Y(112), 'small', 90, 270); L.stand(T_MIX, 452, Y(146)); L.vct(444, vy, 132, o.H - 6 - vy); L.valve('pvLetdown', 568, Y(48), 36, 'v');
+    L.pump(CHG, 455, Y(112), 'small', 90, 270); L.stand(T_MIX, 455, Y(146)); L.vct(447, vy, 129, o.H - 6 - vy); L.valve('pvLetdown', 568, Y(48), 36, 'v');
     L.pipe('pms3l178g39', CHG + '/discharge', T_CHG + '/c', 'water', 'small'); L.pipe('pms3x29yoq0', T_MIX + '/a', CHG + '/suction', 'water', 'small');
-    L.pipe('pms3x28fhhm', VCT + '/~ptmrqtdq8ikl', T_MIX + '/b', 'water', 'small'); L.pipe('pms3xe4ia7n', RWST + '/~ptms3x1d13ra', T_MIX + '/c', 'water', 'small', 'h', [433]);
+    L.pipe('pms3x28fhhm', VCT + '/~ptmrqtdq8ikl', T_MIX + '/b', 'water', 'small'); L.pipe('pms3xe4ia7n', RWST + '/~ptms3x1d13ra', T_MIX + '/c', 'water', 'small', 'h', [436]);
     L.pipe('pms3l18h7og', 'pvLetdown/a', T_LET + '/c', 'water', 'small'); L.pipe('pms3l18h7og', VCT + '/~ptmrqtds2bn9', 'pvLetdown/b', 'water', 'small');
     // readings: name, then the figure under it, beside the part
     var wm = (wy + o.H) / 2 - 22, vm = vy + (o.H - 24 - vy) / 2 - 20;
-    L.read('imsgsup', 'Refuel', 357, wm, 'c n'); L.read('imsgsup', 'water', 357, wm, 'c n', '', 14); L.read('imsgsup', 'Volume', 510, vm, 'c n'); L.read('imsgsup', 'tank', 510, vm, 'c n', '', 14);
-    L.read('imrr4g29a7c', 'Cold', 328, Y(12), 's'); L.read('injWord', 'Injection', 328, Y(66), 's'); L.read('rhrWord', 'Cooldown', 214, Y(162), 's');
-    L.read('imsgteavgid', 'Flow', 474, Y(48), 's'); L.read('imsgti1p0rm', 'Charging', 475, Y(100), 's'); L.read('letdown', 'Letdown', 579, Y(64), 's');
+    L.read('imsgsup', 'Refuel', 357, wm, 'c n'); L.read('imsgsup', 'water', 357, wm, 'c n', '', 14); L.read('imsgsup', 'Volume', 511, vm, 'c n'); L.read('imsgsup', 'tank', 511, vm, 'c n', '', 14);
+    L.read('imrr4g29a7c', 'Cold', 325, Y(12), 's'); L.read('injWord', 'Injection', 325, Y(66), 's'); L.read('rhrWord', 'Cooldown', 214, Y(162), 's');
+    L.read('imsgteavgid', 'Flow', 474, Y(48), 's'); L.read('imsgti1p0rm', 'Charging', 477, Y(100), 's'); if (o.two) L.read('letdown', 'Letdown', 566, L.at.imrmsjta95r.y + 34, 's'); else L.read('letdown', 'Letdown', 579, Y(64), 's');
     if (!o.own) { var by = hot + 194 * rs + 6; L.read('ims2jva1ff5', 'Boron', 10, by, ''); L.read('acc', 'Accumulator', 6, by + 32, 's'); }
     var t = pz.p['pressure-tap'], rxl = L.at[TANK].x + 66, right = 308 + 58 * o.ps + 4;
-    L.read('ims2jf7fv7m', 'Relief', rxl, t[1] - 79, 's', 'plain'); L.read('block', 'Block', t[0] - (o.own ? 80 : 86), t[1] - 58, 's'); L.read('imrsgch20pv', 'Tailpipe', rxl, t[1] - (up ? 34 : 30), 's');
+    L.read('ims2jf7fv7m', 'Relief', rxl, t[1] - 79, 's', 'plain'); L.read('block', 'Block', t[0] - 87, t[1] - (o.own && !o.stack ? 67 : 57), 's'); L.read('imrsgch20pv', 'Tailpipe', rxl, t[1] - (up ? 34 : 30), 's');
     // a line from a reading to its part, where the part is not beside it
     var px = pz.x + 50 * o.ps, wall = px + 30 * o.ps, sv = L.at.bdSafetyValve, ax = (sv.p.out[0] + L.at[TANK].x) / 2, big = o.stack, y1 = t[1] + (big ? 32 : 40), dy = big ? (hot - 46 - y1) / 4 : 28 + 2 * (o.gap || 0), at = big ? 8 : 14;
     [['bdSafetyStatus', 'Safety', 'plain'], ['imsgt6qmdgx', 'Spray'], ['ims5gq44zgr', 'Temp'], ['ims5gprvl7n', 'Heaters']].forEach(function (q, i) {
@@ -164,11 +164,11 @@
     L.lead('imsgteavgid', RCP, [484, Y(48)], [490, cold + 24]);
     if (!o.own) {   // where a finger opens what; the later zone wins where two meet
       L.over('rods', 'reactorVessel', 'Control rods'); L.over('sg', 'steamGenerator', 'Steam generator and feed'); L.over('pressurizer', 'pressurizer', 'Pressurizer'); L.zone('pressurizer', 'Pressurizer', right, t[1] + 34, 160, 110);
-      L.zone('relief', 'Relief valves', t[0] - 86, t[1] - 100, 260, 96); L.over('pumps', RCP, 'Coolant pumps', 6); L.zone('charging', 'Charging and letdown', 436, Y(94), 140, o.H - Y(94)); L.over('charging', 'pvLetdown', 'Charging and letdown', 18);
+      L.zone('relief', 'Relief valves', t[0] - 87, t[1] - 100, 260, 96); L.over('pumps', RCP, 'Coolant pumps', 6); L.zone('charging', 'Charging and letdown', 436, Y(94), 140, o.H - Y(94)); L.over('charging', 'pvLetdown', 'Charging and letdown', 18);
       L.zone('injection', 'Emergency injection', 302, Y(66), 130, o.H - Y(66)); L.zone('injection', 'Accumulators', 126, Y(160), 90, o.H - Y(160)); L.over('injection', ACCV, 'Accumulators', 4);
       L.zone('cooldown', 'Cooldown system', 219, cold + 14, 82, o.H - cold - 14); L.zone('boron', 'Boron', 4, hot + 194 * rs + 2, 120, 60);
     }
-    return { cold: cold, Y: Y, right: right, tap: t };
+    return { cold: cold, Y: Y, right: right, tap: t, split: y1 + dy - 2 };
   }
   /* The turbine hall. o: x0, y0 (the steam line), c (condenser's top), fy (the pumps' line), ts / cs (sizes), the x of each part */
   function hall(L, o) {
@@ -213,25 +213,25 @@
     S('pmsgu7y5cn4', 'steamGenerator/steam-out', T_ADV + '/b', ['v', [y0]]); S('pmsgu7yzs7q', T_ADV + '/a', MSIV + '/a'); S('pmsgu7mar1c', MSIV + '/b', T_DUMP + '/b'); S('pmsgu156z57', T_DUMP + '/a', GOV + '/a'); S('pmrr499yfkb', GOV + '/b', 'turbineGenerator/steam-in');
     S('pmsgu16h63l', T_DUMP + '/c', DUMP + '/a'); S('pmrr0u9nib3', DUMP + '/b', 'condenser/bypass-in', ['v']); S('pmrr14xbt2h', 'turbineGenerator/exhaust-out', 'condenser/steam-in');
     var cs0 = at.condenser.p['cw-supply'], cr = at.condenser.p['cw-return'], tw = at.coolingTower; L.pipe('pms3l83etan', 'condenser/cw-supply', 'coolingTower/cold-out', 'water', 'small', 'h', [cs0[0] - 14]); L.pipe('pms3l89l83h', 'condenser/cw-return', 'coolingTower/hot-in', 'water', 'small');
-    L.valve(AFWV, W - 14, fw[1] + 70, 36, 'v'); afw(L, 582, Y(132), true); L.read('imrmstovyli', 'Aux feed', 584, Y(132) + 62, 's');
+    L.valve(AFWV, W - 14, fw[1] + 70, 36, 'v'); afw(L, 582, Y(132), true); L.read('imrmstovyli', 'Aux feed', 578, Y(132) + 62, 's');
     var tg = at.turbineGenerator, vy = (cr[1] + tw.p['cold-out'][1]) / 2 - 25;
-    L.read('imrppeh5hkb', 'Output', 8, y0 - 34, 's'); L.read('bdTurbRpm', '', 8, y0 - 34, '', '', 31); L.lead('imrppeh5hkb', 'turbineGenerator', [116, y0 + 4], [tg.x + 16, y0 + 4]);
+    L.read('imrppeh5hkb', 'Output', 8, y0 - 34, 's'); L.read('bdTurbRpm', '', 8, y0 - 34, '', '', 31); L.lead('imrppeh5hkb', 'turbineGenerator', [74, y0 - 23], [tg.x + 32, y0 - 23], [tg.x + 32, y0 - 2]);
     L.read('imrppej8ulo', 'Governor', v + 352, y0 + 29, 's'); L.read('imsgunuyvon', 'Dump', v + 512, y0 + 32, 's'); L.read('adv', 'To air', 606, y0 - 34, 's');
-    var sx = Math.max(412, at.condenser.x + at.condenser.w + 6); L.read('imrr1gwi93j', 'Steam', sx, c + 46, big ? 's' : ''); L.read('ims3wm0d0bu', '', sx, c + 46, '', '', big ? 31 : 19); L.lead('imrr1gwi93j', '', big ? [sx + 62, c + 56] : [558, c + 60], [up, c + (big ? 56 : 60)]);
-    L.read('ims3xp168iy', 'Vacuum', 116, vy, 's'); L.lead('ims3xp168iy', 'condenser', [184, vy + 12], [at.condenser.x + 6, vy + 12]); L.read('ims3v42jghn', 'Water', 6, tw.y + tw.h * 0.9 + 4, '', 'number'); L.read('imrsgkz4lq0', 'Feed', at[FEED].x + at[FEED].w + 8, fy + 8, 's');
+    var sy = c + (big ? 46 : 24); L.read('imrr1gwi93j', 'Steam', up - 20, sy, 's r'); L.read('ims3wm0d0bu', '', up - 20, sy, 'r', '', 31); L.lead('imrr1gwi93j', '', [up - 17, sy + 10], [up, sy + 10]);
+    L.read('ims3xp168iy', 'Vacuum', 116, vy, 's'); L.lead('ims3xp168iy', 'condenser', [184, vy + 12], [at.condenser.x + 14 * cs, vy + 12]); L.read('ims3v42jghn', 'Water', 6, tw.y + tw.h * 0.9 + 4, '', 'number'); L.read('imrsgkz4lq0', 'Feed', at[FEED].x + at[FEED].w + 8, fy + 8, 's');
     // over the reactor, in one block: the readings of the building, the core and its water, which have no part of their own; then the rods
     var sl = fy + 20, sr = fy + 50, tip = hot - 122 * rs, ro = Math.round(tip - 32), top = Math.round(sl + 8), rb = Math.round((top + ro) / 2);
-    L.read('bdCtmtPress', 'Containment', 5, top, 's'); L.read('surWord', 'Startup rate', 132, top, 's'); L.read('ims2jva1ff5', 'Boron', 5, rb, 's'); L.read('bdTrefDev', 'ΔREF', 132, rb, 's', 'whole');
-    var rx = -10 + 69 * rs; L.read('imrpk4pjcpd', 'Rods out', 12, ro); L.lead('imrpk4pjcpd', 'reactorVessel', [rx - 8, ro + 28], [rx - 8, tip + 6]);
-    L.read('acc', 'Accumulator', 154, D - 64, 's r'); L.read('imrr4fnxhlc', 'Hot', 366, hot - 38); sgTemp(L);
+    L.read('bdCtmtPress', 'Containment', 5, top, 's'); L.read('surWord', 'Startup rate', 135, top, 's'); L.read('ims2jva1ff5', 'Boron', 5, rb, 's'); L.read('bdTrefDev', 'ΔREF', 135, rb, 's', 'whole');
+    var rx = -10 + 58 * rs; L.read('imrpk4pjcpd', 'Rods out', 12, ro); L.lead('imrpk4pjcpd', 'reactorVessel', [rx, ro + 28], [rx, tip + 8]);
+    L.read('acc', 'Accumulator', 145, D - 64, 's r'); L.read('imrr4fnxhlc', 'Hot', 366, hot - 38); sgTemp(L);
     // what a finger opens: rectangles side by side, none over another, none under 44 px on a 360-wide screen (84 units)
-    var N = 84, X = at.steamGenerator.x, t = p.tap[1] + 26, h0 = hot - 14, z0 = p.cold + 4, f0 = fw[1] + 28, yb = Math.max(rb - 4, sl + N), y1 = Math.max(yb + N, ro - 4), Z = L.zone, st = 'Steam valves', inj = 'Emergency injection', cc = 'Condenser and cooling';
-    Z('turbine', 'Turbine and generator', 0, 0, 440, c - 2); Z('steam', st, 440, 0, W - 440, fy - 76); Z('condenser', 'Cooling tower', 0, c - 2, 112, sl - c + 2); Z('condenser', cc, 112, c - 2, 270, fy - 34 - c + 2); Z('sg', 'Condensate pump', 212, fy - 34, 170, N); Z('sg', 'Feed pump', 382, fy - 76, W - 382, sr - fy + 76);
+    var N = 84, X = at.steamGenerator.x, t = p.split, h0 = hot - 14, h1 = hot - 40, z0 = p.cold + 4, f0 = fw[1] + 28, yb = Math.max(rb - 4, sl + N), y1 = Math.max(yb + N, ro - 4), Z = L.zone, st = 'Steam valves', inj = 'Emergency injection', cc = 'Condenser and cooling';
+    Z('turbine', 'Turbine and generator', 0, 0, 440, c - 2); Z('steam', st, 440, 0, W - 440, fy - 86); Z('condenser', 'Cooling tower', 0, c - 2, 112, sl - c + 2); Z('condenser', cc, 112, c - 2, 270, fy - 34 - c + 2); Z('sg', 'Condensate pump', 212, fy - 34, 170, N); Z('sg', 'Feed pump', 382, fy - 86, W - 382, sr - fy + 86);
     Z('containment', 'Containment', 0, sl, 126, yb - sl); Z('nuclear', 'Nuclear instruments', 126, sl, N, yb - sl); Z('boron', 'Boron', 0, yb, 118, y1 - yb); Z('rods', 'Coolant against its program', 118, yb, 92, y1 - yb);
     Z('rods', 'Control rods', 0, y1, 210, z0 - y1); Z('rods', 'Reactor', 0, z0, 134, Y(158) - z0); Z('injection', 'Accumulator valve', 134, z0, N, Y(158) - z0); Z('injection', 'Accumulators', 0, Y(158), 218, D - Y(158));
-    Z('relief', 'Relief valves', 210, sr, X - 210, t - sr); Z('pressurizer', 'Pressurizer', 210, t, X - 210, h0 - t); Z('cooldown', 'Cooldown system', 218, h0, N, D - h0);
-    Z('pumps', 'Loop temperatures', 302, h0, 132, Y(66) - h0); Z('injection', inj, 302, Y(66), 132, D - Y(66)); Z('pumps', 'Coolant pumps', 434, h0, 101, Y(98) - h0); Z('charging', 'Charging', 434, Y(98), 146, D - Y(98));
-    Z('sg', 'Steam generator and feed', X, sr, 596 - X, z0 - sr); Z('sg', 'Feed line', 596, sr, N, f0 - sr); Z('aux', 'Auxiliary feed valve', 596, f0, N, z0 - f0); Z('charging', 'Letdown', 535, z0, W - 535, Y(116) - z0); Z('aux', 'Auxiliary feed', 580, Y(116), W - 580, D - Y(116));
+    var px = Math.round(p.right - 12), pt = Math.max(sr + N, Math.round(p.tap[1] + 6)); Z('relief', 'Relief valves', 210, sr, px - 210, pt - sr); Z('relief', 'Relief and safety valves', px, sr, X - px, t - sr); Z('pressurizer', 'Pressurizer', 210, pt, px - 210, h1 - pt); Z('pressurizer', 'Pressurizer readings', px, t, X - px, h1 - t); Z('cooldown', 'Cooldown system', 218, h1, N, D - h1);
+    Z('pumps', 'Loop temperatures', 302, h1, 132, Y(66) - h1); Z('injection', inj, 302, Y(66), 132, D - Y(66)); Z('pumps', 'Coolant pumps', 434, h0, 101, Y(98) - h0); Z('charging', 'Charging', 434, Y(98), 101, D - Y(98));
+    Z('sg', 'Steam generator and feed', X, sr, 596 - X, h0 - sr); Z('sg', 'Feed line', 596, sr, N, f0 - sr); Z('aux', 'Auxiliary feed valve', 596, f0, N, h0 - f0); Z('sg', 'Steam generator outlet', 535, h0, W - 535, N); Z('charging', 'Letdown', 535, h0 + N, W - 535, Y(116) - h0 - N); Z('aux', 'Auxiliary feed', 580, Y(116), W - 580, D - Y(116));
     return L;
   };
   B.b = function (H) {   // no gauge row: the six gauges stand on the plant; the steam generator and pressurizer stand above the reactor
@@ -244,14 +244,14 @@
     tops(L, { y0: y0, c: c, sy: sy, out: W - 178, W: W, dumpx: 30, govx: 166, fy: fy });
     var q = sy + 14, q2 = q + 82 + 8 * z;
     L.gaugeAt = { g_power: [6, q, 114], g_tavg: [125, q, 92], g_press: [222, q, 124], g_pzr: [351, q, 114], g_sub: [6, q2, 114], g_sg: [L.at.steamGenerator.x + 20 * ss, L.at.steamGenerator.y + 30 * ss, 108] };
-    L.read('surWord', 'Startup', 130, q2 + 14, 's'); L.zone('nuclear', 'Nuclear instruments', 118, q2, 80, 70); L.read('bdCtmtPress', 'Containment', 6, L.bounds.h - 32); L.zone('containment', 'Containment', 4, L.bounds.h - 40, 118, 38);
-    L.read('imrr4fnxhlc', 'Hot', p.right, hot - 34); L.read('imrmstovyli', 'Aux feed', 584, p.Y(188), 's');
+    L.read('surWord', 'Startup', 130, q2 + 14, 's'); L.zone('nuclear', 'Nuclear instruments', 118, q2, 80, 70); L.read('bdCtmtPress', 'Containment', 14, q2 + 98, 's'); L.zone('containment', 'Containment', 4, q2 + 90, 126, 84);
+    L.read('imrr4fnxhlc', 'Hot', p.right, hot - 34); L.read('imrmstovyli', 'Aux feed', 578, p.Y(188), 's');
     return L;
   };
   B.c = function (H) {   // two screens, one swipe apart: the pipes that leave one come in on the other at the same height
     var Hm = 668, L = sheet(), P = 650, e = Math.max(0, H - Hm), z = e / 220, rs = 1 + 0.12 * z, ss = 0.98 + 0.1 * z, hot = Math.round(Hm - 288 + e * 0.6), y = 14;
     L.bounds = { x: 0, y: 0, w: 2 * P, h: Math.max(H, Hm) };
-    var p = primary(L, { hot: hot, H: L.bounds.h, rs: rs, ss: ss, ps: 0.86 + 0.06 * z, gap: 5 * z, sgx: P - 4 - 154 * ss }), sg = L.at.steamGenerator, fw = sg.p['fw-in'];
+    var p = primary(L, { hot: hot, H: L.bounds.h, rs: rs, ss: ss, ps: 0.86 + 0.06 * z, two: true, gap: 5 * z, sgx: P - 4 - 154 * ss }), sg = L.at.steamGenerator, fw = sg.p['fw-in'];
     L.read('bdCtmtPress', 'Containment', 10, 10, 's'); L.read('surWord', 'Startup', 10, 74, 's'); L.zone('containment', 'Containment', 4, 4, 120, 64); L.zone('nuclear', 'Nuclear instruments', 4, 70, 120, 64);
     L.read('imrr4fnxhlc', 'Hot', p.right, hot - 34); sgTemp(L);
     var y0 = 86 + 14 * z, ts = 1.45 + 0.1 * z, cs = 1.35 + 0.15 * z, c = y0 + 104 + 60 * z, fy = c + 170 + 60 * z, bot = L.bounds.h;
