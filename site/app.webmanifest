@@ -1,0 +1,13 @@
+{
+  "name": "Reactor Dynamics",
+  "short_name": "Reactor",
+  "start_url": "../ui/shell.html?engine=pwr2",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#05090d",
+  "theme_color": "#05090d",
+  "icons": [
+    { "src": "app-icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "app-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
