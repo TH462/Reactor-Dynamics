@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **The trip notice, after a play test of rc2** (2026-12-25). ROD MG TRIP is named as the start when the low pressure it causes trips the reactor (MEASURED 26 s later at full power, 205 s at Raise Power's start). The low-pressure cause gives its
+  limit, 1775 psi. "Before the trip" is only said of a step that began with the reactor untripped, with the number of presses that reach it (`checklist.trip_rewind`). On a touch screen, a tap that has ended no longer holds the notice out of view.
+  A double-click on Rewind step (under 400 ms) goes back one step, not two.
+
 ## [1.12.0-rc2] — 2026-12-25
 
 - **When the reactor trips during a walkthrough, the notice says what tripped it** (2026-12-25). "The reactor tripped: PRESSURIZER LEVEL rose to 87 %." It takes the protection system's first cause, so later trips do not replace it, and a

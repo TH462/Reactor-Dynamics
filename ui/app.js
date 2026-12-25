@@ -5844,8 +5844,18 @@
   var lastPtr = null;
   function pointerInside(el) {
     if (!lastPtr) {
-      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now() }; };
+      var upAt = 0;
+      /* WebKit sends a mouse move of its own after a tap (MEASURED 156 ms after the finger left): no hand made it */
+      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now(), up: e.type === 'pointermove' && e.pointerType === 'mouse' && Date.now() - upAt < 1000 }; };
       ['pointermove', 'pointerdown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, seen, { capture: true, passive: true }); });
+      /* A FINGER: once the browser pans, it cancels the pointer and only touch events follow the finger; they go to the element it came down on,
+       * also when a rebuild has taken that out of the page. `up`: the finger has been lifted, though its last place still counts for the reader
+       * guards (`pointerInside`). */
+      var finger = function (e) { var p = e.touches[0]; if (p) lastPtr = { x: p.clientX, y: p.clientY, t: Date.now() }; else { lastPtr.up = true; upAt = Date.now(); } };
+      document.addEventListener('touchstart', function (e) {
+        finger(e);
+        ['touchmove', 'touchend', 'touchcancel'].forEach(function (ev) { e.target.addEventListener(ev, finger, { passive: true }); });
+      }, { capture: true, passive: true });
       lastPtr = { x: -1, y: -1, t: 0 };
       return false;
     }
@@ -5914,7 +5924,7 @@
     if (!n) { cklState.tripPend = false; return; }
     var r = n.getBoundingClientRect(), top = log.getBoundingClientRect().top;
     if (r.top >= top - 1 && r.bottom <= cklLiveFloor(log) + 1) { cklState.tripPend = false; return; }
-    if (pointerBusyIn(log)) return;
+    if (pointerBusyIn(log) && !lastPtr.up) return;   // a tap that has ended holds nothing: the one that tripped the reactor held this for 5 s
     cklState.tripPend = false;
     log.scrollTop = 0;
     cklState.ownTop = log.scrollTop;
@@ -6323,20 +6333,34 @@
   };
   /* NAMING THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4). "Back to before the trip" was true and
    * still surprised the player: Rewind goes back ONE STEP, to its start (62.9 plant-min lost from step 5 to
-   * step 4). `ck.rewind_to_step` is M5's own answer, read off the checkpoint the button restores; this only
+   * step 4). `ck.trip_rewind` is M5's own answer, read off the checkpoints the button restores; this only
    * words it. Null means the button is disabled (step 1, or a loaded save's empty ring): then the notice
    * offers no Rewind at all, only the way out. */
   /* `why` is the runtime's `trip_why`: what tripped the reactor, in both registers. Null names no cause. */
-  function cklTripNoticeText(register, toStep, why) {
+  /* `toStep`, `presses`: `ck.trip_rewind`, the nearest start of a step where the reactor was not tripped, and the presses that reach it. */
+  function cklTripNoticeText(register, toStep, why, presses) {
+    var many = presses > 1, times = presses === 2 ? 'twice' : presses + ' times';
     var lead = CKL_TRIP_NOTICE[register] || CKL_TRIP_NOTICE.learning;
     if (why && register === 'industry') lead = 'REACTOR TRIP: ' + why.industry + '. This procedure is not valid post-trip and the active step will not advance. ';
     else if (why) lead = 'The reactor tripped: ' + why.learning + '. This walkthrough cannot carry on from here, so Continue stays dark. ';
     if (register === 'industry') {
-      return lead + (toStep > 0 ? 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.'
+      return lead + (toStep > 0 ? 'Rewind ' + (many ? presses + ' checkpoints ' : '') + 'to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.'
                                 : 'No pre-trip checkpoint is available; exit the procedure.');
     }
-    return lead + (toStep > 0 ? 'Press Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.'
+    return lead + (toStep > 0 ? 'Press Rewind step ' + (many ? times + ' ' : '') + 'to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.'
                               : 'Nothing is broken. Press ← All walkthroughs to leave this one and start it again from the beginning.');
+  }
+
+  /* A DOUBLE-CLICK ON REWIND STEP IS ONE REWIND: it went back two steps. A press within 400 ms of the last one that counted is dropped, by the
+   * events' own times (a rewind can hold the page longer than that), unless the notice on the card asked for more than one press. */
+  var REWIND_TWICE_MS = 400, rewindLast = { at: -1e9, asked: 0 };
+  function rewindAgain(e) {
+    var ck = latest && latest.instructor && latest.instructor.checklist || {}, n = ck.trip_rewind || (!ck.complete && ck.strand_notice) || null;
+    if (e.timeStamp - rewindLast.at < REWIND_TWICE_MS) {
+      if (rewindLast.asked < 1) return true;
+      rewindLast = { at: e.timeStamp, asked: rewindLast.asked - 1 };
+    } else rewindLast = { at: e.timeStamp, asked: n ? n.presses - 1 : 0 };
+    return false;
   }
 
   /* IS ANY OF THE STEP HIDDEN BELOW THE FOLD? (#818, the persona review: Continue sat clipped inside
@@ -6582,7 +6606,7 @@
        * point of the finding is that the step index sits still, no row latches and no
        * acceptance changes, which is precisely the case the key could never cover by accident.
        * Outside it the banner would never be drawn at all. */
-      ck.trip_notice ? 1 : 0, ck.trip_why ? ck.trip_why.learning : '',
+      ck.trip_notice ? 1 : 0, ck.trip_why ? ck.trip_why.learning : '', ck.trip_rewind ? ck.trip_rewind.step + 'x' + ck.trip_rewind.presses : '',
       ck.cw_reset_notice ? ck.cw_reset_notice.learning : '',   /* #968: the words, because one line can replace the other */
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
@@ -6669,7 +6693,7 @@
      * is deliberately NOT latched at entry: it comes and goes with the trip, so PRESS TO RESET
      * or a Rewind to before the trip takes it down on the next broadcast. */
     if (ck.trip_notice) {
-      var tnText = cklTripNoticeText(ui.register, ck.rewind_to_step, ck.trip_why), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
+      var tnText = cklTripNoticeText(ui.register, ck.trip_rewind ? ck.trip_rewind.step : null, ck.trip_why, ck.trip_rewind ? ck.trip_rewind.presses : 1), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
       h += '<div class="m-caution ckl-trip"><b>' + mesc(tnText.slice(0, tnEnd)) + '</b>' + mesc(tnText.slice(tnEnd)) + '</div>';
     }
     /* THE STRAND NOTICE (#965, player report mxtp0xvr: "Couldnt get past step 10a"). The plant has gone where a row can
@@ -13011,7 +13035,7 @@
          * in instructor_layer.js `_checklistFire`), so the restored state never asked for this
          * pause. Nothing else would ever clear it: release the hold here too, or the plant
          * comes back from the rewind and simply never ticks again. */
-        if (!rw.disabled) { retireWarpNote(); TEL.walkthroughRewind(); releaseHold('walkthrough'); cmd({ action: 'rewind', steps: 2, scope: 'full', exact: true }); }
+        if (!rw.disabled && !rewindAgain(e)) { retireWarpNote(); TEL.walkthroughRewind(); releaseHold('walkthrough'); cmd({ action: 'rewind', steps: 2, scope: 'full', exact: true }); }
         return;
       }
       if (e.target.closest('[data-ckl-stop]')) { releaseHold('walkthrough'); cmd({ action: 'stop_checklist' }); return; }

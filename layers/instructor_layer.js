@@ -592,7 +592,7 @@
       scramArmed: false,   // this run has seen the plant NOT tripped at least once
       scramSeen: false,    // the notice is standing RIGHT NOW (published as `trip_notice`)
       scramMsg: false,     // the standing instructor comment is OURS to take down
-      tripCause: null,     // { id, si, turb }: what tripped the reactor, held while it is tripped, saved as `trip_cause`
+      tripCause: null,     // { id, si, turb, mg }: what tripped the reactor, held while it is tripped, saved as `trip_cause`
       strandRow: -1,       // #965 — the active step's row whose `strand` condition stands (-1 none), published as `strand_notice`
       strandMsg: false,    // #965 — the standing instructor comment is the strand notice's, OURS to take down
       rules: null,         // the Instructor's rules (`_rulesTick`): { state, refused, dropped, msg, fixed }, plain JSON, saved in `checklist.rules`
@@ -1420,15 +1420,26 @@
    * at the start of step 4, 62.9 plant-min earlier, and surprised the player). `toStep` is the snapshot's
    * `rewind_to_step`, read off the checkpoint the button restores. Absent (step 1, a loaded save's empty ring)
    * the button is disabled, so the notice offers only the way out. */
-  function scramNoticeMsg(toStep) {
+  /* `presses`: how many presses of Rewind step reach it, 1 when absent. More than one when the nearest checkpoints were laid with the
+   * reactor already tripped (Heatup: SCRAM in step 1, reset in step 2, SCRAM in step 3; step 2 began tripped): "before the trip" is only
+   * said of a point that was (`tripRewind`). */
+  function scramNoticeMsg(toStep, presses) {
+    var n = presses > 1 ? presses : 1;
     var L = SCRAM_NOTICE_LEAD;
     return toStep > 0
-      ? { learning: L.learning + 'press Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
-          industry: L.industry + 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.' }
+      ? { learning: L.learning + 'press Rewind step ' + (n > 1 ? strandTimes(n) + ' ' : '') + 'to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
+          industry: L.industry + 'Rewind ' + (n > 1 ? n + ' checkpoints ' : '') + 'to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.' }
       : { learning: L.learning + 'press ← All walkthroughs to leave this one and start it again from the beginning.',
           industry: L.industry + 'No pre-trip checkpoint is available; exit the procedure.' };
   }
   InstructorLayer.scramNoticeMsg = scramNoticeMsg;
+  /* Where Rewind step reaches a reactor that is not tripped: { step (1-based), presses }, or null */
+  InstructorLayer.prototype._tripRewind = function () {
+    var ring = this._rewindRing || [], hot = this._rewindTripped || [];
+    for (var k = 0; k < ring.length; k++) if (!hot[k]) return { step: ring[k] + 1, presses: k + 1 };
+    return null;
+  };
+  InstructorLayer.prototype._tripNoticeMsg = function () { var to = this._tripRewind(); return to ? scramNoticeMsg(to.step, to.presses) : scramNoticeMsg(0); };
   /* WHAT TRIPPED THE REACTOR, for the card's trip notice: [learning, industry], keyed by the protection system's own first
    * cause (`rps_state.last_trip_reason`; for a safety injection, `rps_state.si_cause`). Branch lane/coach has a second list of these
    * learning words, CAUSE in its instructor_rules.js (not in this tree): when it merges, make the two one. `{sp}` is the trip's own
@@ -1439,7 +1450,8 @@
     'manual scram': ['you pressed SCRAM', 'manual trip'],
     manual: ['you pressed SCRAM', 'manual trip'],
     hi_pzr_press: ['PRIMARY PRESSURE rose to {sp} psi', 'high pressurizer pressure'],
-    lo_pzr_press: ['PRIMARY PRESSURE fell to its low limit', 'low pressurizer pressure'],
+    /* "was", not "fell": the trip also comes at once when its block is released on a cold plant (MEASURED, Heatup: 362 psi, never higher) */
+    lo_pzr_press: ['PRIMARY PRESSURE was below its low limit of {sp} psi', 'low pressurizer pressure'],
     sr_high_flux: ['SOURCE RANGE rose too high while the SR HIGH FLUX trip was not blocked', 'source range high flux'],
     ir_high_flux: ['INTER RANGE rose too high while the IR HIGH FLUX trip was not blocked', 'intermediate range high flux'],
     hi_flux_lo: ['REACTOR POWER rose past {sp} % while the PR HIGH (LOW SETPT) trip was not blocked', 'power range high flux, low setpoint'],
@@ -1447,7 +1459,7 @@
     lo_flow: ['RCP FLOW fell too low, so too little water was cooling the reactor', 'low reactor coolant loop flow'],
     hi_pzr_level: ['PRESSURIZER LEVEL rose to {sp} %', 'high pressurizer level'],
     sg_lolo_level: ['STEAM GENERATOR LEVEL fell to {sp} %', 'steam generator low-low level'],
-    ot_delta_t: ['the water in the reactor got too hot for its pressure', 'overtemperature delta-T'],
+    ot_delta_t: ['the water in the reactor was too hot for its pressure', 'overtemperature delta-T'],
     op_delta_t: ['the reactor made more heat than it is allowed to', 'overpower delta-T'],
     safety_injection: ['the emergency pumps (ECCS) started, and that always trips the reactor', 'safety injection'],
     si_lo_pzr_press: ['PRIMARY PRESSURE fell so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
@@ -1456,13 +1468,17 @@
     turbine_trip: ['the turbine tripped, and that always trips the reactor', 'turbine trip'],   // saves made before #933 only
     /* a turbine trip does not trip the reactor here (#933); the steam has nowhere to go and the pressure does it. MEASURED at
      * full power: turbine, vacuum or feed lost, reactor trip on hi_pzr_press 7 to 8 s later; overfed steam generator, 10 s */
-    turbine_first: ['PRIMARY PRESSURE rose to {sp} psi after the turbine tripped', 'turbine trip, then high pressurizer pressure']
+    turbine_first: ['PRIMARY PRESSURE rose to {sp} psi after the turbine tripped', 'turbine trip, then high pressurizer pressure'],
+    /* ROD MG TRIP drops the rods and is no reactor trip signal; the pressure follows the lost power. MEASURED: low-pressure trip 26 s
+     * later at full power, 33 s at half power, 205 s at Raise Power's start; the gauge read 1734 to 1753 psi, limit 1775 */
+    rod_mg_first: ['PRIMARY PRESSURE fell below {sp} psi after ROD MG TRIP dropped the rods', 'rod drive MG sets tripped, then low pressurizer pressure']
   };
-  InstructorLayer.tripWhy = function (rps, turbineFirst) {
+  InstructorLayer.tripWhy = function (rps, turbineFirst, rodMgFirst) {
     var id = rps && rps.last_trip_reason, own = Object.prototype.hasOwnProperty;
     if (id === 'safety_injection' && own.call(TRIP_WHY, rps.si_cause)) id = rps.si_cause;
     var row = ((rps && rps.trip_setpoints) || []).filter(function (r) { return r.id === id; })[0];
     if (id === 'hi_pzr_press' && turbineFirst) id = 'turbine_first';
+    if (id === 'lo_pzr_press' && rodMgFirst) id = 'rod_mg_first';
     if (!own.call(TRIP_WHY, id)) return null;
     var say = TRIP_WHY[id][0];
     if (say.indexOf('{sp}') >= 0) {
@@ -1719,18 +1735,24 @@
       if (turbOff && c.turbOff === false) c.turbOffT = simTime; else if (!turbOff) c.turbOffT = null;
       c.turbOff = turbOff;
       c.turbFirst = c.turbOffT != null && simTime - c.turbOffT < 60;
+      /* the same for ROD MG TRIP: rods that were out, on a reactor making power, with the pressure above the limit that then trips it */
+      var insM = snapshot.instruments || {}, mgOff = !!insM.rod_mg_tripped, rowM = ((snapshot.rps_state && snapshot.rps_state.trip_setpoints) || []).filter(function (r) { return r.id === 'lo_pzr_press'; })[0];
+      if (mgOff && c.mgOff === false && c.mgRodsOut && rowM && insM.primary_pressure > rowM.setpoint) c.mgOffT = simTime; else if (!mgOff) c.mgOffT = null;
+      c.mgOff = mgOff;
+      if (!mgOff) c.mgRodsOut = insM.power_range > 1 && ((snapshot.control_state && snapshot.control_state.rod_groups) || []).some(function (g) { return g.steps > 0; });
+      c.mgFirst = c.mgOffT != null && simTime - c.mgOffT < 300;
     }
     /* THE CAUSE IS HELD FROM THE FIRST TRIPPED TICK UNTIL THE REACTOR IS UNTRIPPED: ECCS STOP clears `si_cause` while the trip
      * stands, and the notice then lost "SG PRESS fell so low". The ids are held and saved (`trip_cause`), never the words. */
     var rs = snapshot.rps_state;
     if (!tripped) c.tripCause = null;
-    else if (!c.tripCause && rs && rs.last_trip_reason) c.tripCause = { id: rs.last_trip_reason, si: rs.si_cause || null, turb: !!c.turbFirst };
-    c.tripWhy = c.tripCause ? InstructorLayer.tripWhy({ last_trip_reason: c.tripCause.id, si_cause: c.tripCause.si, trip_setpoints: rs && rs.trip_setpoints }, c.tripCause.turb) : null;
+    else if (!c.tripCause && rs && rs.last_trip_reason) c.tripCause = { id: rs.last_trip_reason, si: rs.si_cause || null, turb: !!c.turbFirst, mg: !!c.mgFirst };
+    c.tripWhy = c.tripCause ? InstructorLayer.tripWhy({ last_trip_reason: c.tripCause.id, si_cause: c.tripCause.si, trip_setpoints: rs && rs.trip_setpoints }, c.tripCause.turb, c.tripCause.mg) : null;
     c.scramSeen = tripped && !!c.scramArmed && !c.scramExempt;
     if (c.scramSeen && !tripOk(c) && !c.scramMsg && (!this.pendingMessage || c.precondMsg)) {
       c.scramMsg = true;
       c.precondMsg = false;
-      this.pendingMessage = scramNoticeMsg(this._rewindReady && this._rewindToIdx >= 0 ? this._rewindToIdx + 1 : 0);
+      this.pendingMessage = this._tripNoticeMsg();
     } else if ((!c.scramSeen || tripOk(c)) && c.scramMsg) {
       /* `scramMsg` is the flag saying the standing comment is OURS to clear — the same
        * ownership idiom `precondMsg` uses, and for the same reason: an unconditional clear
@@ -4308,7 +4330,7 @@
     /* The standing trip comment is re-worded on each read from the ring (M5 writes `_rewindToIdx` just before the
      * block): a trip on the first tick after a step change, or a Rewind used since, moves the landing step. */
     if (this.checklist && this.checklist.scramMsg && this.pendingMessage) {
-      this.pendingMessage = scramNoticeMsg(this._rewindReady && this._rewindToIdx >= 0 ? this._rewindToIdx + 1 : 0);
+      this.pendingMessage = this._tripNoticeMsg();
     }
     return this.pendingMessage
       ? { message: this.pendingMessage[this.register] || null, message_register: this.register }
@@ -4414,6 +4436,7 @@
          * the card's render key; the instructor's comment is the other half. It changes NO
          * grading: `acc_met`, the per-row verdicts and the step index are untouched. */
         trip_notice: this._tripNotice(),
+        trip_rewind: this._tripNotice() ? this._tripRewind() : null,   // { step, presses }: the nearest start of a step that was not tripped
         trip_why: this._tripNotice() ? this.checklist.tripWhy || null : null,   // { learning, industry }: what tripped it
         /* #968 — the cooling-water line in both registers, or null: the player's own change if the step waits on it, else
          * the start that put the water back */
@@ -4511,7 +4534,8 @@
   InstructorLayer.prototype.setRegister = function (value) { this.register = value; };
   // M5 → M6, written just before each snapshot assemble (#660 items 17-18). The rewind ring
   // is M5's; whether the walkthrough may offer "back one step" is a fact about that ring.
-  InstructorLayer.prototype.setRewindReady = function (v, toIdx, ring, steps) {
+  InstructorLayer.prototype.setRewindReady = function (v, toIdx, ring, steps, tripped) {
+    this._rewindTripped = (v && tripped) ? tripped : [];   // parallel to `ring`: that checkpoint's reactor was already tripped
     this._rewindSteps = steps || [];   // WATCHDOG_SPEC §6 — every step index (0-based) the ring holds a start checkpoint for, ready or not
     this._rewindReady = !!v;
     this._rewindRing = (v && ring) ? ring : [];   // #965 — the step index each successive Rewind press lands on
