@@ -145,14 +145,31 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
 
   /* the trip notice stands over the step; on a phone the panel was scrolled past it (MEASURED 2026-12-25: 238 of 377 px down) */
   if (!BREAK) {
-    var noticeSeen = async function (cut) {
-      patch = cut; await begin('pwr_lower_power', 1); patch = null; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3); await ev(function () { document.getElementById('cklLog').scrollTop = 1e4; }); await new Promise(function (r) { setTimeout(r, 300); });   // reading the end of the card
-      await ev(function () { RD.__dev.service().handleCommand({ action: 'inject_failure', failure_id: 'turbine_trip', severity: 1 }); }); await ride(14);
-      return ev(function () { var e = document.querySelector('.ckl-trip'), l = document.getElementById('cklLog'); if (!e || !l) return null; var a = e.getBoundingClientRect(), b = l.getBoundingClientRect(); return { seen: a.top >= b.top - 1 && a.bottom <= b.bottom + 1, text: e.innerText.slice(0, 110) }; });
+    var turbineTrip = function () { return ev(function () { RD.__dev.service().handleCommand({ action: 'inject_failure', failure_id: 'turbine_trip', severity: 1 }); }); };
+    var bold = function () { return ev(function () { var e = document.querySelector('.ckl-trip'); if (!e) return null; var b = e.querySelectorAll('b'); return { n: b.length, bold: b[0] && b[0].innerText.replace(/\s+/g, ' '), heavy: b[0] && +getComputedStyle(b[0]).fontWeight >= 600, rest: +getComputedStyle(e).fontWeight, all: e.innerText.replace(/\s+/g, ' ') }; }); };
+    var firstOnly = function (o, s) { return !!o && o.n === 1 && o.bold === s && o.heavy && o.rest <= 400 && o.all.indexOf(s + ' ') === 0 && o.all.length > s.length + 40; };
+    await begin('pwr_lower_power', 2); await turbineTrip(); await ride(14); var b1a = await bold(); await pic('7d_trip');
+    await ev(function () { RD.InstructorLayer.tripWhy = function () { return null; }; }); await ride(2); var b1b = await bold();
+    ck('the trip notice: only its first sentence, the cause, is bold; the same with no known cause', firstOnly(b1a, 'The reactor tripped: PRIMARY PRESSURE rose to 2350 psi after the turbine tripped.') && firstOnly(b1b, 'The reactor has tripped.'), [b1a, b1b]);
+
+    /* At this size the page itself opens with the panel below its fold: `seen` is about the panel, not the screen. `down`: how far the player has scrolled the panel; `hand`: their pointer moves in the panel as the notice comes up; `cut`: a line of the page taken out */
+    var noticeAt = async function (cut, down, hand) {
+      patch = cut; await begin('pwr_lower_power', 1); patch = null; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3);
+      await ev(function (y) { document.getElementById('cklLog').scrollTop = y; }, down); await wait(300);
+      var get = function () { return ev(function () { var e = document.querySelector('.ckl-trip'), l = document.getElementById('cklLog'); if (!e || !l) return null; var a = e.getBoundingClientRect(), b = l.getBoundingClientRect(); return { seen: a.top >= b.top - 1 && a.bottom <= b.bottom + 1, top: Math.round(l.scrollTop), text: e.innerText.slice(0, 110) }; }); };
+      await turbineTrip(); await ride(6);
+      if (hand) { var r = await ev(function () { var l = document.getElementById('cklLog'); l.scrollIntoView({ block: 'end' }); var b = l.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }); await pg.mouse.move(r[0], r[1]); await pg.mouse.move(r[0] + 3, r[1]); }
+      await ride(8); var o = await get(); if (o && hand) { await pg.mouse.move(2, 2); await ride(1); o.after = await get(); }
+      return o;
     };
-    var ns = await noticeSeen(null), nb = await noticeSeen('if (ck.trip_notice && !cklState.tripShown) log.scrollTop = 0;');
-    ck('a turbine trip at 393x760: the notice names what tripped the reactor and is in view', ns && ns.seen && /^The reactor tripped: PRIMARY PRESSURE rose to 2350\spsi after the turbine tripped\./.test(ns.text), ns);
-    ck('   and it is out of view with the scroll taken out', nb && !nb.seen, nb);
+    var GO = 'cklState.tripPend = false;\n    log.scrollTop = 0;', SEEN = 'if (r.top >= top - 1 && r.bottom <= cklLiveFloor(log) + 1) { cklState.tripPend = false; return; }', HAND = 'if (pointerBusyIn(log)) return;';
+    var ns = await noticeAt(null, 1e4), nb = await noticeAt(GO, 1e4);
+    ck('a turbine trip at 393x760: the notice names what tripped the reactor and is in view in the panel', ns && ns.seen && /^The reactor tripped: PRIMARY PRESSURE rose to 2350\spsi after the turbine tripped\./.test(ns.text), ns);
+    ck('   and it is out of view in the panel with the scroll taken out', nb && !nb.seen, nb);
+    var nv = await noticeAt(null, 15), nvb = await noticeAt(SEEN, 15);
+    ck('a notice that comes up in view does not move the panel (and does with that line taken out)', nv && nv.seen && nv.top === 15 && nvb && nvb.top === 0, [nv, nvb]);
+    var nh = await noticeAt(null, 1e4, true), nhb = await noticeAt(HAND, 1e4, true);
+    ck('the panel does not move under the player\'s pointer; the notice is shown when it leaves (and at once with that line taken out)', nh && !nh.seen && nh.top > 50 && nh.after && nh.after.seen && nhb && nhb.seen, [nh, nhb]);
   }
 
   /* a SCRAM where the card's own notice says that the walkthrough cannot carry on */

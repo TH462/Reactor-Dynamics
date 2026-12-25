@@ -5905,6 +5905,20 @@
     else if (lr.top < gr.top) log.scrollTop = was - Math.ceil(gr.top - lr.top) - 4;
     cklState.ownTop = log.scrollTop;
   }
+  /* THE TRIP NOTICE COMING UP IS AN EVENT TOO: it stands over the step, and on a phone (393x760) the panel was scrolled past it. Once
+   * per notice, and only when it is not in view already. While the pointer is being moved in the panel it waits (`tripPend`). */
+  function cklShowTrip(log, ck) {
+    if (ck.trip_notice && !cklState.tripShown) cklState.tripPend = true;
+    cklState.tripShown = !!ck.trip_notice;
+    var n = cklState.tripPend && ck.trip_notice ? log.querySelector('.ckl-trip') : null;
+    if (!n) { cklState.tripPend = false; return; }
+    var r = n.getBoundingClientRect(), top = log.getBoundingClientRect().top;
+    if (r.top >= top - 1 && r.bottom <= cklLiveFloor(log) + 1) { cklState.tripPend = false; return; }
+    if (pointerBusyIn(log)) return;
+    cklState.tripPend = false;
+    log.scrollTop = 0;
+    cklState.ownTop = log.scrollTop;
+  }
   /* WHICH ELEMENT ACTUALLY SCROLLS THE CHECKLIST. Not always `#cklLog`: since #605 gave the log
    * the full column height it is a plain block in chat-mode and `#instrLog` around it is the
    * scroller. Resolve it rather than naming one, so the scroll-preservation above cannot be
@@ -6620,6 +6634,7 @@
       cklState.view].join('|');
     if (key === cklState.key) {
       cklPairPanel(s, ck, pr);
+      if (cklState.tripPend) { var logT = cklScroller(); if (logT) cklShowTrip(logT, ck); }
       if (cklState.livePend || cklState.reading) { var logP = cklScroller(); if (logP) cklFollowLive(logP, ck, false); }
       return;
     }
@@ -6654,7 +6669,8 @@
      * is deliberately NOT latched at entry: it comes and goes with the trip, so PRESS TO RESET
      * or a Rewind to before the trip takes it down on the next broadcast. */
     if (ck.trip_notice) {
-      h += '<div class="m-caution ckl-trip"><b>' + mesc(cklTripNoticeText(ui.register, ck.rewind_to_step, ck.trip_why)) + '</b></div>';
+      var tnText = cklTripNoticeText(ui.register, ck.rewind_to_step, ck.trip_why), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
+      h += '<div class="m-caution ckl-trip"><b>' + mesc(tnText.slice(0, tnEnd)) + '</b>' + mesc(tnText.slice(tnEnd)) + '</div>';
     }
     /* THE STRAND NOTICE (#965, player report mxtp0xvr: "Couldnt get past step 10a"). The plant has gone where a row can
      * never be met (heatup 10a on a boiling loop). Informs only, like the trip banner; the sentence is the row's own
@@ -7576,9 +7592,7 @@
       }
       /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1): `cklFollowLive`. Never on the advance itself (the step opens at its top). */
       cklFollowLive(log, ck, advanced || firstBuild);
-      /* THE TRIP NOTICE COMING UP IS AN EVENT TOO: it stands over the step, and on a phone (393x760) the panel was scrolled past it. Once, when it appears. */
-      if (ck.trip_notice && !cklState.tripShown) log.scrollTop = 0;
-      cklState.tripShown = !!ck.trip_notice;
+      cklShowTrip(log, ck);
       if (cklMoreOpened) { cklMoreOpened = false; cklShowMore(log); }
       cklMoreCue(log); cklCueWatch();
       cklState.readyStep = (!!ck.awaiting_ack && !ck.complete) ? ck.step_index : null;
