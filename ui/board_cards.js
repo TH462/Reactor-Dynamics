@@ -38,10 +38,10 @@
   var NAME = {
     imrr4fnxhlc: 'Hot leg', imrr4g29a7c: 'Cold leg', imsgteavgid: 'Coolant flow|Flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
     ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Pump pressure|Pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Governor|Gov.', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
-    imsgti1p0rm: 'Charging', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure|Press.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Containment',
+    imsgti1p0rm: 'Charging|Charge', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure|Press.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Containment',
     imro6qutiht: 'Source range|Source', imro6rctcgm: 'Interm. range|Interm.', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank|Tank',
     imsgunuyvon: 'Steam dump|Dump', bdAdvPct: 'To air', imrqrouhrdr: 'Polisher', '=imrpp99kx2y': 'Valve', '=imrppb3kuav': 'Block valve', '=imrpp2g2m8k': 'Valve', '=imrppxt2aqd': 'Valve', '=temp': 'Temperature', '=fans': 'Cooling fans', '=cspray': 'Water spray',
-    imro6qpci2d: 'Core temperature rise|Core temp rise', bdTrefDev: 'Coolant against program|Against program', bdDtMargin: 'Margin to trip', imrppq5r7kw: 'Works from', ims3xw3vue6: 'State', ims3w61jjbi: 'State', imrppztrng1: 'State', bdLetdownStatus: 'State', bdRhrCooldownRate: 'Cooldown rate',
+    imro6qpci2d: 'Core temperature rise|Core temp rise', bdTrefDev: 'ΔREF, coolant to program|ΔREF', bdDtMargin: 'Margin to trip', imrppq5r7kw: 'Works from', ims3xw3vue6: 'State', ims3w61jjbi: 'State', imrppztrng1: 'State', bdLetdownStatus: 'State', bdRhrCooldownRate: 'Cooldown rate',
     ims2jva1ff5: 'Boron', imrpk4pjcpd: 'Control rods|Rods', imrppeh5hkb: 'Output', imrzl4b7g9m: 'Reactor power', ims2immk7ks: 'Average coolant temp|Average coolant', ims2immxl2s: 'Subcooling margin', ims2immsvn6: 'Primary pressure', ims2immon9z: 'Pressurizer level', ims2imn1nny: 'Steam generator level|Steam gen. level'
   };
   function word(x) { var a = x.split('|'); return small && a[1] ? a[1] : a[0]; }
@@ -413,7 +413,7 @@
   /* one line at the panel's foot, only when there is something, so nothing moves when it comes: how many, in the worst colour (the tabs say where). It opens the list, and each entry opens its tab */
   function attention(todo) {
     var n = todo.length, red = todo.some(function (x) { return x.c === 'r'; }); el.attn.classList.toggle('cc-none', !n); el.attn.disabled = !n; put(el.attnN, String(n || '')); el.attn.classList.toggle('cc-c-r', red); el.attn.classList.toggle('cc-c-y', !!n && !red);
-    if (!list) return; todo.sort(function (a, b) { return b.p - a.p; }); var key = todo.map(function (x) { return x.k + x.t + x.c; }).join('|'), max = 9; if (el.idle.firstChild && el.key === key) return; el.key = key; el.idle.textContent = '';
+    if (!list) return; todo.sort(function (a, b) { return b.p - a.p; }); var key = todo.map(function (x) { return x.k + x.t + x.c; }).join('|'), max = small ? 5 : 7; if (el.idle.firstChild && el.key === key) return; el.key = key; el.idle.textContent = '';
     if (!n) { el.idle.appendChild(mk('p', '', 'Nothing needs attention.')); return; }
     todo.slice(0, max).forEach(function (x) { var b = mk('button', 'cc-todo cc-c-' + x.c + ' ' + loop(x.k)), t = b.appendChild(mk('span', 'cc-txt')); b.type = 'button'; t.appendChild(mk('b', '', x.t)); t.appendChild(mk('span', 'cc-lab', TABS[x.k])); b.appendChild(mk('span', 'cc-chev')); b.addEventListener('click', function () { show(x.k, x.m); }); b.addEventListener('mouseenter', function () { near(x.k); }); b.addEventListener('mouseleave', function () { near(null); }); el.idle.appendChild(b); });
     if (n > max) el.idle.appendChild(mk('p', '', 'And ' + (n - max) + ' more in the alarm list.'));
