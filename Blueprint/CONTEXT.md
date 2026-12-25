@@ -660,6 +660,8 @@ physical-quantity vocabulary.
     "leak_flow": float,               // primary break flow, normalized (LOCA/SGTR) — feeds instruments.primary_leak_flow
     "steam_break_kgs": number,        // steam leaving through a steam line break now (kg/s), 0 with none or isolated (PWR2 only; failure drawings)
     "relief_flow_kgs": number,        // pressurizer relief valves + code safeties discharging to the relief tank (kg/s) (PWR2 only; failure drawings)
+    "porv_manual_open": bool,         // the relief valve is held open by hand, also behind a shut block valve (PWR2 only; the valve's drawing)
+    "relief_enthalpy_kjkg": number,   // enthalpy of that discharge (kJ/kg): steam, or water once the pressurizer is full; 0 with none (PWR2 only; failure drawings)
     "condenser_air_leak_frac": float, // condenser air in-leakage, 0–1 of the largest leak offered (PWR2 only; failure drawings)
     "steam_dump_valve_pct": number,   // steam-dump/bypass valve position, 0–100 % — feeds instruments.steam_dump_valve
     "adv_valve_pct": number,          // atmospheric dump valve position, 0–100 % — feeds instruments.adv_valve (#371)

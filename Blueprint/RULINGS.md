@@ -210,7 +210,14 @@ and a quote.
   tuning (±1.5 °F held for 2 plant-minutes until 2026-12-23, then −1.5 to +5.0 °F in steps 4 to 7).
 - **CLOSE holds the atmospheric dump valve shut (#875).** *(OWNER RULING, 2026-12-11: "Yes", to "With
   your yes, CLOSE would hold it shut until you press AUTO or MAN.")*
-- **The schematic PORV follows the commanded position, like the lamp (#943).** *(OWNER RULING,
+- **The diagram is a true cutaway of the plant; indications may be wrong.** *(OWNER RULING, 2026-12-25: "The drawing
+  shows the real flow and in TMI but the indication in TMI is what is wrong. I think the diagram should be treated as a true
+  cutaway of the plant.")* Amends #943 below. The relief valve's disc, the flow in its line, the relief tank and its jet and the
+  burst disc are drawn as they are, Three Mile Island included; the word, every figure and every alarm stay instrumented. Hard
+  Rule 1 is unchanged: it binds the indications, and the drawing is the cutaway. One exception *(OWNER RULING, 2026-12-25:
+  "Yes", to "may a drill hide a leak until the player finds it?")*: `RD.FailArt.hide`, shown by default, set by no scenario; it
+  hides the leak effect only and never makes a valve or level drawing false. Behind `?failart=1` until 1.13 or later.
+- **The schematic PORV follows the commanded position, like the lamp (#943). AMENDED 2026-12-25 by the row above.** *(OWNER RULING,
   2026-12-12, on option 1 of the issue: "943 yes")* Disc, drawn relief-line flow and relief tank
   read `porv_indicator`; the tailpipe temperature stays the honest tell.
 - **The steam safety valve's part-open park stays (#871).** *(OWNER RULING, 2026-12-09: "Leave it")* Declined:

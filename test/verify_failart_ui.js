@@ -4,8 +4,8 @@
  *
  * In the real page, on the full stack: PLACE (against the pipe, port or machine it belongs to), SIZE follows the flow the
  * ENGINE passes now (read off the engine, not off the field the drawing reads), it STOPS with the flow, a clear and a load,
- * freezes with the board, `RD.FailArt.hide`, and OFF without the flag. INJECTIONS at the end break the drawing three ways
- * and each must turn the named check red.
+ * freezes with the board, `RD.FailArt.hide`, and OFF without the flag. The upright phone has its own places (393x760). The
+ * relief valve is drawn as it is while its word reads CLOSED, in free play and in Three Mile Island (owner, 2026-12-25). INJECTIONS break the drawing and each must turn the named check red.
  * Run: node test/verify_failart_ui.js
  */
 'use strict';
@@ -39,10 +39,11 @@ function boot() {
 
 (async function () {
   var browser = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
-  async function open(qs, opt) {
+  async function open(qs, opt, base) {
     var c = await browser.newContext(Object.assign({ viewport: { width: 1600, height: 1000 } }, opt || {})), p = await c.newPage(), errs = [];
     p.on('pageerror', function (e) { errs.push(e.message); });
-    await p.goto(BASE + qs); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
+    await p.goto((base || BASE) + qs); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
+    if (base) return { p: p, errs: errs, close: function () { return c.close(); } };
     if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
     await p.waitForTimeout(1000); await p.evaluate(boot);
     return { p: p, errs: errs, close: function () { return c.close(); } };
@@ -58,12 +59,19 @@ function boot() {
     T.fresh(); T.inj('large_loca', 1); T.adv(2); var a = [T.size('cold-leg'), T.eng().sys && T.s().assembleSnapshot().true_state.leak_flow];
     T.adv(58); return { early: a[0], late: T.size('cold-leg'), ratio: T.s().assembleSnapshot().true_state.leak_flow / a[1] };
   }
+  function small() {   // 1, 5 and 10 %: [size, the engine's own flow]
+    var o = {}; [['sgtr', 'tube'], ['rcp_seal_leak', 'seal'], ['condenser_air_leak', 'air'], ['large_loca', 'cold-leg']].forEach(function (q) {
+      o[q[1]] = [0.01, 0.05, 0.1].map(function (v) { T.fresh(); T.inj(q[0], v); T.adv(2); var t = T.s().assembleSnapshot().true_state; return [T.size(q[1]), q[1] === 'air' ? t.condenser_air_leak_frac : t.leak_flow]; }); });
+    return o;
+  }
   function msiv() {
     T.fresh(); T.inj('steam_line_break', 0.4); T.adv(2); var a = [T.size('steam-out'), T.eng()._slbKgs];
     T.cmd({ action: 'close_msiv' }); T.adv(20); return { open: a, shut: [T.size('steam-out'), T.eng()._slbKgs], stands: T.s().assembleSnapshot().active_failures.map(function (f) { return f.id; }) };
   }
   var okScale = function (z) { return z[0] >= 0.18 && z[1] > 1.8 * z[0] && z[2] > 1.35 * z[1]; };
-  var okFollow = function (r) { return r.late > 0 && Math.abs(r.late / r.early - Math.sqrt(r.ratio)) < 0.08; };
+  var LO = 0.12, okFollow = function (r) { return r.late > 0 && Math.abs((r.late - LO) / (r.early - LO) - Math.sqrt(r.ratio)) < 0.08; };   // LO: FLOOR in pwr_failart.js
+  // a larger flow is plainly larger, one flow is one size, and the smallest is there
+  var okSmall = function (o) { return Object.keys(o).every(function (k) { var a = o[k]; return a[0][0] > 0.18 && [0, 1].every(function (i) { var g = a[i + 1][1] / a[i][1], d = a[i + 1][0] - a[i][0]; return g > 1.5 ? d > 0.05 : g > 1.02 ? d > 0 : Math.abs(d) < 0.021; }); }) && o.tube[2][1] > 5 * o.tube[0][1] && o.air[2][1] > 5 * o.air[0][1]; };
   var okMsiv = function (r) { return r.open[0] > 0.5 && r.open[1] > 50 && r.shut[0] === 0 && r.shut[1] < 0.05 && r.stands.indexOf('steam_line_break') >= 0; };
 
   var A = await open('&failart=1'), p = A.p, r;
@@ -88,21 +96,51 @@ function boot() {
 
   // ---- size ----
   r = await p.evaluate(scale); ck('SCALE 5, 40 and 100 % cold leg breaks look plainly different, the smallest shows', okScale(r), r);
+  r = await p.evaluate(small); ck('SCALE 1, 5 and 10 % differ wherever the plant\'s own flows do, tube, seal, air and cold leg', okSmall(r), r);
   r = await p.evaluate(follows); ck('FLOW NOW: the drawing shrinks as the break dies down, by the root of the flow', okFollow(r), r);
   r = await p.evaluate(msiv); ck('STOPS: closing the steam line valve ends the outside break; the failure still stands', okMsiv(r), r);
   r = await p.evaluate(function () { T.fresh(); T.inj('steam_line_break_upstream', 0.4); T.adv(2); T.cmd({ action: 'close_msiv' }); T.adv(10); return [T.size('steam-in'), T.eng()._slbKgs]; });
   ck('the inside break goes on with the valve shut', r[0] > 0.4 && r[1] > 50, r);
   r = await p.evaluate(function () { var o = []; T.fresh(); T.inj('sgtr', 1); T.adv(2); o.push(T.size('tube')); T.adv(118); o.push(T.size('tube')); return o; });
-  ck('a tube leak slows as the pressures come together', r[0] > 0.9 && r[1] < 0.5 && r[1] > 0, r);
+  ck('a tube leak slows as the pressures come together', r[0] > 0.9 && r[1] < 0.65 && r[1] > 0, r);
 
-  // ---- relief tank ----
-  r = await p.evaluate(function () {
-    T.fresh(); T.inj('stuck_porv_open', 1); T.adv(1); var armed = T.count(); T.cmd({ action: 'open_porv_manual' }); T.adv(2); T.cmd({ action: 'close_porv' }); T.adv(3);
-    var on = T.size('relief'); T.cmd({ action: 'close_block_valve' }); T.adv(20); return { armed: armed, on: on, blocked: T.size('relief'), disc: T.count() };
-  });
-  ck('relief valve: nothing while armed, a jet in the tank while it passes, nothing behind a shut block valve', r.armed === 0 && r.on > 0.8 && r.blocked === 0, r);
-  r = await p.evaluate(function () { T.fresh(); var n = T.s().assembleSnapshot(); n.true_state.prt_disc_ruptured = true; n.true_state.relief_flow_kgs = 1; RD.PwrBoard.render(n); var a = T.size('disc'); n.true_state.relief_flow_kgs = 0; RD.PwrBoard.render(n); return [a, T.size('disc'), !!T.el('disc')]; });
-  ck('burst disc: vents what arrives, and stays drawn open when nothing does', r[0] > 0.8 && r[1] === 0 && r[2], r);
+  // ---- the relief valve as it is, its word as it reads ----
+  function cutaway() {
+    var o = {}, D = RD.PwrBoardDriver;
+    window.VALVE = function () {   // what the page draws, and what its word says
+      var n = T.paint(), v = document.querySelector('[data-item="porv"] svg'), out = v.querySelector('[data-port="out"]'), w = document.querySelector('[data-item="ims2jf7fv7m"]');
+      return { truth: n.true_state.porv_open, disc: D.compProps({ id: 'porv' }, n).open, plume: out.getAttribute('data-active') === '1', line: !!D.pipeFlow('pms3tdwi5n9', n).active,
+        tank: !!document.querySelector('[data-item="imrsi2svtgn"] .rt-recv'), word: w.textContent.trim(), key: document.querySelector('[data-item="bdVlvPorv"] button').textContent.trim(), jet: T.size('relief') > 0 };
+    };
+    T.fresh(); o.seated = VALVE(); T.inj('stuck_porv_open', 1); T.cmd({ action: 'open_porv_manual' }); T.adv(2); T.cmd({ action: 'close_porv' }); T.adv(3); o.stuck = VALVE();
+    // a click on the drawing gives the order the key names
+    var h = T.s().handleCommand; o.click = []; T.s().handleCommand = function (c) { if (/porv/.test(c.action)) o.click.push(c.action); return h.apply(this, arguments); };
+    D.onControl({ id: 'porv' }, 'toggle', false); T.adv(1); D.onControl({ id: 'porv' }, 'toggle', false); T.s().handleCommand = h; T.adv(1);
+    T.cmd({ action: 'close_block_valve' }); T.adv(20); o.blocked = VALVE(); T.fresh(); T.cmd({ action: 'close_block_valve' }); T.adv(20); T.cmd({ action: 'open_porv_manual' }); T.adv(1); o.hand = VALVE(); T.fresh(); T.cmd({ action: 'open_porv_manual' }); T.adv(1); o.healthy = VALVE(); return o;
+  }
+  function reliefOn() {
+    var o = {};
+    T.fresh(); T.inj('stuck_porv_open', 1); T.adv(1); o.armed = T.count(); T.cmd({ action: 'open_porv_manual' }); T.adv(2); T.cmd({ action: 'close_porv' }); T.adv(3);
+    o.stuck = [T.size('relief'), T.s().assembleSnapshot().true_state.relief_flow_kgs]; T.cmd({ action: 'close_block_valve' }); T.adv(20); o.blocked = T.size('relief');
+    T.fresh(); T.cmd({ action: 'open_porv_manual' }); T.adv(1); var t = T.s().assembleSnapshot(); o.healthy = [T.size('relief'), t.true_state.relief_flow_kgs, t.active_failures.length];
+    o.steam = T.el('relief') && T.el('relief').getAttribute('data-water');
+    // the same valve left open: the pressurizer fills, and the engine's own enthalpy says it is water
+    for (var i = 0; i < 40 && !(T.eng()._pzReliefH > 100 && T.eng()._pzReliefH < 1700); i++) T.adv(i ? 1 : 225);
+    o.full = [T.eng()._pzReliefH, T.s().assembleSnapshot().true_state.prt_disc_ruptured]; ['relief', 'disc'].forEach(function (k) { var e = T.el(k); o[k] = e && [e.getAttribute('data-water'), +e.querySelector('[data-fa="water"]').getAttribute('opacity'), T.size(k)]; });
+    var n = T.s().assembleSnapshot(); n.true_state.relief_flow_kgs = 0; RD.PwrBoard.render(n); o.idle = [T.size('disc'), !!T.el('disc'), !!T.el('relief')];
+    return o;
+  }
+  var isOpen = function (x) { return x.disc && x.plume && x.line && x.tank; }, isShut = function (x) { return !x.disc && !x.plume && !x.line && !x.tank; };
+  var okCut = function (r) { return isShut(r.seated) && r.seated.word === 'CLOSED' && r.stuck.truth && r.stuck.jet && isOpen(r.stuck) && r.stuck.word === 'CLOSED' && r.stuck.key === 'OPEN' && isOpen(r.healthy) && r.healthy.word === 'OPEN' && [r.blocked, r.hand].every(function (x) { return x.disc && !x.plume && !x.line && !x.tank && !x.jet; }) && r.click.join() === 'open_porv_manual,close_porv'; };
+  var okHealthy = function (r) { return r.healthy[0] > 0.9 && r.healthy[1] > 3.5 && r.healthy[2] === 0; }, okGrow = function (r) { return r.healthy[0] > 1.25 * r.stuck[0]; };
+  var okWet = function (r) { return r.steam === '0' && r.full[0] < 1700 && r.full[1] === true && ['relief', 'disc'].every(function (k) { return r[k] && r[k][0] === '1' && r[k][1] === 1 && r[k][2] > 0.8; }); };
+  r = await p.evaluate(cutaway); ck('CUTAWAY a stuck valve is drawn open and passing, line and tank too, while its word reads CLOSED; a click gives the order its key names', okCut(r), r);
+  r = await p.evaluate(reliefOn);
+  ck('RELIEF on: nothing while armed, a jet while it passes, nothing behind a shut block valve', r.armed === 0 && r.stuck[0] > 0.5 && r.blocked === 0, r);
+  ck('RELIEF on: a healthy open valve draws it too', okHealthy(r), r.healthy);
+  ck('RELIEF on: the size goes on growing to a valve wide open', okGrow(r), [r.stuck, r.healthy]);
+  ck('RELIEF on: steam first, water in the tank and out of the disc once the pressurizer is full', okWet(r), [r.steam, r.full, r.relief, r.disc]);
+  ck('RELIEF on: the disc stays drawn open when nothing arrives', r.idle[0] === 0 && r.idle[1] && !r.idle[2], r.idle);
 
   // ---- cold water ----
   r = await p.evaluate(function () {
@@ -155,12 +193,73 @@ function boot() {
     a.setAttribute('data-pipe', 'pmsgu7y5cn4'); b.setAttribute('data-pipe', 'pms3yu50gqp'); T.inj('large_loca', 1); T.adv(1); o.place = T.hole('cold-leg');
     a.setAttribute('data-pipe', 'pms3yu50gqp'); b.setAttribute('data-pipe', 'pmsgu7y5cn4'); T.fresh(); return o;
   }, [scale, follows, msiv].map(String));
+  var inj = await p.evaluate(function (src) {
+    var o = {}, real = RD.FailArt.render, f = src.map(function (x) { return new Function('return (' + x + ')()'); });
+    function wrap(edit) { RD.FailArt.render = function (st, s) { var c = Object.assign({}, s, { true_state: Object.assign({}, s.true_state) }); edit(c.true_state, c); real(st, c); }; }
+    wrap(function (t) { if (t.leak_flow) t.leak_flow = Math.max(t.leak_flow, 0.012); if (t.condenser_air_leak_frac) t.condenser_air_leak_frac = Math.max(t.condenser_air_leak_frac, 0.13); }); o.small = f[0]();
+    RD.FailArt.on = false; o.cut = f[1](); RD.FailArt.on = true;   // off, the board draws #943: the valve follows its word
+    wrap(function (t, s) { if (!s.active_failures.length) t.relief_flow_kgs = 0; }); o.healthy = f[2]();
+    wrap(function (t) { if (t.relief_flow_kgs > 1.1) t.relief_flow_kgs = 1.1; t.relief_enthalpy_kjkg = 2700; }); o.capped = f[2]();
+    RD.FailArt.render = real; T.fresh(); return o;
+  }, [small, cutaway, reliefOn].map(String));
+  ck('INJECTED one flat floor under small leaks -> 1, 5, 10 % goes red', !okSmall(inj.small), inj.small.tube);
+  ck('INJECTED the drawing follows the word (#943) -> CUTAWAY goes red', !okCut(inj.cut), inj.cut.stuck);
+  ck('INJECTED only the stuck failure drawn -> healthy valve goes red', !okHealthy(inj.healthy), inj.healthy.healthy);
+  ck('INJECTED a jet that stops growing, always steam -> both go red', !okGrow(inj.capped) && !okWet(inj.capped), [inj.capped.stuck, inj.capped.healthy, inj.capped.relief]);
   ck('INJECTED the wrong pipe -> PLACE goes red', Math.abs(r.place.y - 582) > 100, r.place);
   ck('INJECTED one flow for every size -> SCALE goes red', !okScale(r.scale), r.scale);
   ck('INJECTED the first flow kept -> FLOW NOW goes red', !okFollow(r.follows), r.follows);
   ck('INJECTED steam that ignores the valve -> STOPS goes red', !okMsiv(r.msiv), r.msiv);
   ck('no page error with the flag', A.errs.length === 0, A.errs[0]);
   await A.close();
+
+  // ---- the upright phone: every place again ----
+  var P = await open('&failart=1', { viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true });
+  function phone() {
+    var o = { on: RD.PhoneView.active() }, d = function (e) { var a = T.px(e, 0, 0), b = T.px(e, 1, 0); return Math.round(Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI); };
+    [['large_loca', 'cold-leg'], ['sgtr', 'tube'], ['rcp_seal_leak', 'seal'], ['steam_line_break_upstream', 'steam-in'], ['steam_line_break', 'steam-out'], ['condenser_air_leak', 'air'], ['cold_water_injection', 'cold-water']].forEach(function (q) {
+      T.fresh(); T.inj(q[0], 1, q[1] === 'cold-water' ? { temp_f: 40, flow_gpm: 26.3, boron_ppm: 0 } : undefined); T.adv(2); var e = T.el(q[1]), z = e && e.querySelector('[data-fa="size"]'); o[q[1]] = e && [T.hole(q[1]).x, T.hole(q[1]).y, d(z)]; });
+    // along the inside steam line: how far from the generator the hole is, and the wall it is in
+    var g = document.querySelector('[data-pipe="pmsgu7y5cn4"]').childNodes[1], n = g.getTotalLength(), h = o['steam-in'], best = [1e9, 0];
+    for (var l = 0; h && l <= n; l++) { var q = T.px(g, g.getPointAtLength(l).x, g.getPointAtLength(l).y), w = Math.hypot(q.x - h[0], q.y - h[1]); if (w < best[0]) best = [w, l]; }
+    o.line = [best[0], best[1], n];
+    var c = [].map.call(document.querySelectorAll('.pv-line'), function (e) { var b = e.getBoundingClientRect(), st = document.querySelector('.pwr-board-stage'), t = st.getBoundingClientRect(); return (b.left + b.width / 2 - t.left) / (t.width / st.offsetWidth); });
+    o.charging = c[1]; o.rcp = T.tile('imrobpq4a70'); o.vessel = T.tile('reactorVessel'); o.sg = T.tile('steamGenerator'); o.msiv = T.tile('imrpp99kx2y'); o.cond = T.tile('condenser'); o.tee = T.tile('imsgu024ehh'); return o;
+  }
+  var near = function (a, b, t) { return Math.abs(a - b) <= t; };
+  var okIn = function (r) { var h = r['steam-in']; return !!h && r.line[1] > 15 && r.line[1] < 60 && r.line[2] > 500 && near(r.line[0], 5, 0.6) && near(h[2], 0, 2) && near(h[0], 1050, 1.5) && h[1] < r.sg.t; };
+  var okCold = function (r) { var h = r['cold-leg']; return !!h && h[0] > r.vessel.r && h[0] < r.rcp.l && near(h[1], 582, 1.5) && h[2] === 90; };
+  var okStream = function (r) { var h = r['cold-water']; return !!h && near(h[0], r.charging, 1.5) && near(h[1], 575, 1.5); };
+  r = await P.p.evaluate(phone);
+  ck('PHONE is the upright layout', r.on === true);
+  ck('PHONE inside steam break: a short way from the generator, in the pipe\'s wall, at right angles to it', okIn(r), [r['steam-in'], r.line]);
+  ck('PHONE cold leg break: under the cold leg between pump and vessel', okCold(r), r['cold-leg']);
+  ck('PHONE cold water: at the charging line, in the cold leg', okStream(r), [r['cold-water'], r.charging]);
+  ck('PHONE outside steam break: between the steam line valve and the tee, clear of the readings below', !!r['steam-out'] && r['steam-out'][0] > r.msiv.r - 1 && r['steam-out'][0] < r.tee.l + 1 && r['steam-out'][2] === -90, r['steam-out']);
+  ck('PHONE tube, seal and air leak: in the generator, at the shaft, on the condenser', r.tube && r.tube[0] > (r.sg.l + r.sg.r) / 2 && r.tube[0] < r.sg.r && r.tube[1] > r.sg.t + 200 && r.tube[1] < r.sg.b && r.seal && near(r.seal[0], (r.rcp.l + r.rcp.r) / 2, 2) && near(r.seal[1], (r.rcp.t + r.rcp.b) / 2, 2) && r.air && r.air[0] > r.cond.l && r.air[0] < r.cond.r && near(r.air[1], r.cond.t, 12), [r.tube, r.seal, r.air]);
+  r = await P.p.evaluate(function (src) {   // the earlier drawing: the hole at 86 % of the pipe, and one pipe each for the cold leg and the stream
+    var at = RD.FailArt.places, a = at['steam-in'].at, b = at['cold-leg'].at, c = RD.FailArt.stream.at;
+    at['steam-in'].at = [{ pipe: 'pmsgu7y5cn4', frac: 0.86 }]; at['cold-leg'].at = [{ pipe: 'pms3yu50gqp', frac: 0.5 }]; RD.FailArt.stream.at = { branch: 'pms3l178g39', loop: ['pms3yu50gqp', 'pms3x37ze9p'] };
+    var o = new Function('return (' + src + ')()')(); at['steam-in'].at = a; at['cold-leg'].at = b; RD.FailArt.stream.at = c; return o;
+  }, String(phone));
+  ck('INJECTED the desktop\'s own places on the phone -> steam, cold leg and cold water go red', !okIn(r) && !okCold(r) && !okStream(r), [r['steam-in'], r['cold-leg'], r['cold-water']]);
+  ck('no page error on the phone', P.errs.length === 0, P.errs[0]);
+  await P.close();
+
+  // ---- Three Mile Island: the same two things ----
+  async function tmi(qs) {
+    var M = await open(qs, null, BASE.replace('&init=hot_full_power', '')), q = M.p; if (!await q.isVisible('#missionOverlay')) await q.click('#mainMenuBtn');
+    await q.click('[data-mmode="accidents"]'); await q.click('[data-mscenario="three_mile_island"]'); await q.waitForSelector('[data-sl-start]'); await q.click('[data-sl-start]');
+    if (await q.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await q.click('#playBtn');
+    await q.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }); await q.evaluate(boot);
+    var out = await q.evaluate('(function () { T.s().stop(); T.s().attentionStops = false; T.adv(60); (' + String(cutaway).replace(/T\.fresh\(\); o\.seated[\s\S]*$/, 'return VALVE(); }') + ')(); return [VALVE(), RD.FailArt.hide, T.s().assembleSnapshot().active_failures.map(function (f) { return f.id; })]; })()');
+    if (process.env.SHOTDIR) await q.screenshot({ path: path.join(process.env.SHOTDIR, 'tmi' + (qs ? '_cutaway' : '_today') + '.png') });
+    out.push(M.errs.length); await M.close(); return out;
+  }
+  r = await tmi('&failart=1');
+  ck('THREE MILE ISLAND: the valve is drawn open and passing, the word reads CLOSED, nothing is hidden', isOpen(r[0]) && r[0].jet && r[0].word === 'CLOSED' && r[1] === false && r[3] === 0, r);
+  r = await tmi('');
+  ck('without the flag it is drawn as in 1.12: shut, as its word (#943)', r[0].truth === true && isShut(r[0]) && r[0].word === 'CLOSED' && !r[0].jet, r);
 
   // ---- off by default; still under reduced motion ----
   var B = await open('');

@@ -1255,7 +1255,8 @@ function runSuite(quietRec) {
    * over a mostly-void core) and hotVoid (the hot leg's). The relief line and the quench tank pass only when the valve is
    * INDICATED open (the commanded-position lamp, `porv_indicator`) AND the block valve is open -- the true disc is not
    * consulted (owner 2026-12-12, #943: "943 yes"; it was the reverse, owner 2026-11-13, and the board then drew the TMI-2
-   * leak the lamp denies). The tailpipe temperature is the honest tell. */
+   * leak the lamp denies). The tailpipe temperature is the honest tell. AMENDED 2026-12-25: with ?failart=1 the drawing is the
+   * true disc (porvDrawnOpen; verify_failart_ui). These rows hold the drawing without it, until 1.13 or later. */
   if (!rec) head('PUMP CONTENTS, VESSEL FROTH/STEAM, RELIEF FLOW  [owner 2026-11-13]');
   var pumpPhase = function (cv) { return D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100, cv)).v; };
   var coldPipe = function (cv) { return D.pipeFlow('pms2kovvgnh', legSnap(0.1, cv)).v; };
@@ -2689,19 +2690,19 @@ var MUTS = [
   ['the vessel art puts the froth layer on top of the damage art (z-order moved after the rods)', RVPATH, RVSRC,
    "svgKids.push(R.meltGlow = h(", "svgKids.unshift(R.meltGlow = h("],
   ['the quench tank receives with the valve shut (block valve ignored)', WIRING_PATH, WSRC,
-   "    return porvIndOpen(s) && CS(s).porv_block_open !== false;\n  }",
-   "    return porvIndOpen(s);\n  }"],
+   "    return porvDrawnOpen(s) && CS(s).porv_block_open !== false;\n  }",
+   "    return porvDrawnOpen(s);\n  }"],
   ['the quench tank reads the true disc, not the lamp (#943)', WIRING_PATH, WSRC,
-   "    return porvIndOpen(s) && CS(s).porv_block_open !== false;\n  }",
+   "    return porvDrawnOpen(s) && CS(s).porv_block_open !== false;\n  }",
    "    return !!((s.true_state || {}).porv_open) && CS(s).porv_block_open !== false;\n  }"],
   ['the schematic PORV disc (porv) reads the true disc (#943)', WIRING_PATH, WSRC,
-   "      var open = porvIndOpen(s);   // the commanded-position", "      var open = !!(s.true_state || {}).porv_open; // the commanded-position"],
+   "      var open = porvDrawnOpen(s);", "      var open = !!(s.true_state || {}).porv_open;"],
   ['the porv comp hard-codes the block valve open (#943)', WIRING_PATH, WSRC,
    "      var blockOpen = CS(s).porv_block_open !== false;   // the same", "      var blockOpen = true;   // the same"],
   ['the relief-line valve (imrppb3kuav) reads the true disc (#943)', WIRING_PATH, WSRC,
-   "      var pOpen = porvIndOpen(s);   // indication", "      var pOpen = !!(s.true_state || {}).porv_open;   // indication"],
+   "      var pOpen = porvDrawnOpen(s);", "      var pOpen = !!(s.true_state || {}).porv_open;"],
   ['the drawn relief line flow (lineFrac) reads the true disc (#943)', WIRING_PATH, WSRC,
-   "    var porvFlowing = porvIndOpen(s) && c.porv_block_open !== false;", "    var porvFlowing = !!(s.true_state || {}).porv_open && c.porv_block_open !== false;"],
+   "    var porvFlowing = porvDrawnOpen(s) && c.porv_block_open !== false;", "    var porvFlowing = !!(s.true_state || {}).porv_open && c.porv_block_open !== false;"],
   /* the pressurizer code safeties (owner 2026-12-11): one mutation per claim of the SAFETY checks */
   ['the SAFETY word ignores the opening count (a lift between two frames never shows)', WIRING_PATH, WSRC,
    "if (_sfN != null && n > _sfN && _sfT != null && t != null) {", "if (false) {"],

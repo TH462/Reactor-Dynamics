@@ -364,8 +364,10 @@
     porv: e('PORV',
       'Power-operated relief valve — the pressurizer\'s controlled steam vent.',
       'Opens automatically near 2335 psi (16.10 MPa) and reseats about 2320 psi (15.996 MPa), relieving primary pressure ' +
-      'into the relief line. The schematic symbol and the flow drawn on the relief line follow the COMMANDED position, like the PORV ' +
-      'status light beside it; neither shows the disc itself. At Three Mile Island Unit 2 (TMI-2) the light read closed while the valve stuck open ' +
+      'into the relief line. ' + (/[?&]failart=1(&|$)/.test((window.location && window.location.search) || '')   // the true cutaway, the default with 1.13 or later (porvDrawnOpen)
+        ? 'The drawing shows the valve as it really is, and the steam really passing. The PORV status light beside it shows only what the valve was told to do. '
+        : 'The schematic symbol and the flow drawn on the relief line follow the COMMANDED position, like the PORV ' +
+      'status light beside it; neither shows the disc itself. ') + 'At Three Mile Island Unit 2 (TMI-2) the light read closed while the valve stuck open ' +
       'for over two hours and drained the core. The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.', RX, '2.4.1'),
     bdSafetyValve: e('Pressurizer Safety Valves',
       'Spring-loaded code safeties on top of the pressurizer, the last relief. No switch: they lift on pressure alone.',

@@ -5,10 +5,15 @@
  *
  * ONE RULE: what is drawn is a function of the snapshot and of nothing else, so a rewind, a load, a clear and any time warp
  * show the right state at the next paint. The size follows the flow through the hole NOW (true_state), never the severity
- * chosen: length = L x sqrt(flow / ref), ref being the flow at the start of the full-size failure from full power, MEASURED
- * 2026-12-25 on the full stack. No flow, no drawing: a shut steam line valve, equal pressures or a clear all end it.
+ * chosen: length = L x (floor + (1 - floor) x sqrt(flow / ref)). ref is the flow at the start of the full-size failure from full
+ * power, MEASURED 2026-12-25 on the full stack; floor keeps the smallest leak visible, and every larger one is longer than it.
+ * No flow, no drawing: a shut steam line valve, equal pressures or a clear all end it.
+ * (The plant passes no less than 0.15 kg/s through a seal leak, so 1 % and 5 % are one flow there, and one size.)
  *
- * PLACE is an item id or a pipe id plus the art's own units, never a page position, so any arrangement of the board works.
+ * PLACE is an item id or a pipe id plus the art's own units, never a page position, so any arrangement of the board works. A list
+ * is tried in order and the first pipe the arrangement has is used: the upright phone lays fewer pipes than the desktop. The hole
+ * is in the pipe's wall and the jet leaves at right angles to the pipe as it runs there; on a level pipe it leans to
+ * `angle`, given for one that runs to the right and mirrored on one that runs to the left.
  *   cold leg break      the model's `cold_leg` node, between the coolant pump and the vessel
  *   tube rupture        "at the top of the tube sheet on the outlet (cold leg) side" (Ginna UFSAR §15.6.3, pwr2_shell sgtr):
  *                       out of the outermost tube's cold leg, into the shell side
@@ -16,7 +21,10 @@
  *   steam line breaks   either side of the main steam valve (MSIV)
  *   condenser air leak  the shell's steam space; the air runs IN
  *   cold water          the charging connection on the cold leg; `at` alone says where, so another way in is another `at`
- *   stuck relief valve  the discharge arrives in the relief tank; the tank's burst disc vents what arrives
+ *   relief tank         whatever the relief valves pass arrives in it; its burst disc vents what arrives
+ *
+ * THE DRAWING IS A TRUE CUTAWAY (owner, 2026-12-25, Blueprint/RULINGS.md, amending #943): the relief flow drawn is the flow, a
+ * healthy open valve's too, and the disc is the disc. The PORV word, every figure and every alarm are indications and may be wrong.
  *
  * SCALES ARE PER EFFECT. A full seal leak passes 1.8 kg/s and a full cold leg break 206 kg/s, so on one scale the seal leak
  * would be under 2 px at the size 5 % of it has. It has its own L instead, about half the break's.
@@ -25,14 +33,15 @@
  * the board and is throttled with it on a slow machine. At most five moving elements an effect. Reduced motion keeps the
  * still cloud and the jet. Hook: pwr_board.js render() calls RD.FailArt.render(stage, snapshot).
  *
- * RD.FailArt.hide: false (default, show all) | true (show none) | a list of failure ids to keep off the drawing, for a drill
- * in which the player has to find the leak from the gauges. */
+ * RD.FailArt.hide: false (default, show all) | true (show none) | a list of failure ids to keep off the drawing. The one
+ * exception to the cutaway (owner, 2026-12-25): a drill may hide a leak until the player finds it. No scenario sets it. It hides
+ * the leak effect only; it never makes a valve or a level drawing false. */
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {};
   var ON = /[?&]failart=1(&|$)/.test((window.location && window.location.search) || '');
   var KGS = 60 * 264.172 / 1000 / 450000;   // true_state.leak_flow's unit, per kg/s (pwr2_true_state FRAC_PER_KGS)
-  var MIN = 0.2, STEP = 0.03;               // the smallest leak still shows (spec.min: more where the art is small or crowded); a change of size under 3 % of full is noise
+  var FLOOR = 0.12, STEP = 0.02;            // spec.floor: more where the art is small or crowded; a change of size under 2 % of full is noise
   var STEAM = '#e8eff3';
 
   function T(s) { return s.true_state || {}; }
@@ -44,29 +53,41 @@
   // how much of hot water flashes to steam at the hole, as the eye sees it: none below boiling, a full cloud from 160 degC
   function flash(tempC) { return clamp01((tempC - 100) / 60); }
   function always() { return 1; }
+  function water() { return (RD.pwr2 && RD.pwr2.water) || RD.water; }
+  /* What the relief valves pass is the pressurizer's steam, or its water once it is full: told by the enthalpy they pass. */
+  function reliefWet(s) {
+    var W = water(), h = T(s).relief_enthalpy_kjkg, p = I(s).primary_pressure;
+    return !!(W && h > 0 && p > 0.001) && h < (W.h_f(p) + W.h_g(p)) / 2;
+  }
+  function reliefTemp(s) { return water().T_from_h(T(s).relief_enthalpy_kjkg, I(s).primary_pressure); }
+  function reliefSteam(s) { return reliefWet(s) ? flash(reliefTemp(s)) : 1; }
+  function sizeOf(spec, f) { var lo = spec.floor || FLOOR; return Math.min(1.15, lo + (1 - lo) * Math.sqrt(f / spec.ref)); }
 
-  /* id: the failures it draws. at: { pipe, frac } or { item, x, y } in that art's own viewBox. angle: degrees clockwise from
-   * right. L: length at full flow, in the units of the place. ref: that flow. steam(s): 0 water .. 1 steam. */
+  /* ids: the failures it draws (null: `stands` says when). at: one place or a list: { item, x, y } in that art's own
+   * viewBox, { pipe, frac } (share of its length) or { pipe, dist } (units from its start). `without`: only where that pipe is
+   * absent (the upright phone has no pms3yu50gqp); such a place may have its own angle and L, to keep clear of the readings there.
+   * angle: degrees clockwise from right; on a pipe, the side it leaves by. L: length at full flow, in the units of the place.
+   * ref: that flow. steam(s): 0 water .. 1 steam. wet(s): there is water in it. */
   var SPECS = [
-    { key: 'cold-leg', ids: ['large_loca', 'primary_leak'], name: 'Coolant leaking from the cold leg into containment', at: { pipe: 'pms3yu50gqp', frac: 0.5 }, angle: 90, L: 66,
+    { key: 'cold-leg', ids: ['large_loca'], name: 'Coolant leaking from the cold leg into containment', at: [{ pipe: 'pms3yu50gqp', frac: 0.25 }, { pipe: 'pms2kp1148p', frac: 0.4 }, { pipe: 'pms3x37ze9p', frac: 0.5 }], angle: 90, L: 66,
       flow: leak, ref: 206, steam: function (s) { return flash(I(s).tcold); } },
-    { key: 'tube', ids: ['sgtr'], name: 'Reactor coolant leaking from a steam generator tube into the shell side', at: { item: 'steamGenerator', x: 274, y: 428 }, angle: -92, L: 150, min: 0.36, kind: 'tube',
+    { key: 'tube', ids: ['sgtr'], name: 'Reactor coolant leaking from a steam generator tube into the shell side', at: { item: 'steamGenerator', x: 274, y: 428 }, angle: -92, L: 150, floor: 0.3, kind: 'tube',
       clip: 'M122,112 A88 71 0 0 1 298,112 L298,316 L288,349 L288,435 L132,435 L132,349 L122,316 Z',
-      flow: leak, ref: 51.5, steam: function (s) { var W = (RD.pwr2 && RD.pwr2.water) || RD.water, p = I(s).steam_pressure; return W && W.T_sat && p > 0.001 ? clamp01((I(s).tcold - W.T_sat(p)) / 15) : 0.5; } },
-    { key: 'seal', ids: ['rcp_seal_leak'], name: 'Reactor coolant pump seal leaking into containment', at: { item: 'imrobpq4a70', x: 0, y: 0 }, angle: -52, L: 38, min: 0.36,
+      flow: leak, ref: 51.5, steam: function (s) { var W = water(), p = I(s).steam_pressure; return W && W.T_sat && p > 0.001 ? clamp01((I(s).tcold - W.T_sat(p)) / 15) : 0.5; } },
+    { key: 'seal', ids: ['rcp_seal_leak'], name: 'Reactor coolant pump seal leaking into containment', at: { item: 'imrobpq4a70', x: 0, y: 0 }, angle: -52, L: 38, floor: 0.3,
       flow: leak, ref: 1.82, steam: function (s) { return flash(I(s).tcold); } },
-    { key: 'steam-in', ids: ['steam_line_break_upstream'], name: 'Steam leaking from the main steam line inside containment, before the steam line valve', at: { pipe: 'pmsgu7y5cn4', frac: 0.86 }, angle: 58, L: 84,
+    { key: 'steam-in', ids: ['steam_line_break_upstream'], name: 'Steam leaking from the main steam line inside containment, before the steam line valve', at: [{ pipe: 'pmsgu7y5cn4', dist: 38, without: 'pms3yu50gqp', L: 70 }, { pipe: 'pmsgu7y5cn4', dist: 38 }], angle: 58, L: 84,
       flow: steamBreak, ref: 287, steam: always },
-    { key: 'steam-out', ids: ['steam_line_break'], name: 'Steam leaking from the main steam line outside containment, after the steam line valve', at: { pipe: 'pmsgu7mar1c', frac: 0.5 }, angle: 118, L: 96,
+    { key: 'steam-out', ids: ['steam_line_break'], name: 'Steam leaking from the main steam line outside containment, after the steam line valve', at: [{ pipe: 'pmsgu7mar1c', frac: 0.5, without: 'pms3yu50gqp', angle: -90, L: 74 }, { pipe: 'pmsgu7mar1c', frac: 0.5 }], angle: 118, L: 96,
       flow: steamBreak, ref: 287, steam: always },
-    { key: 'air', ids: ['condenser_air_leak'], name: 'Air leaking into the condenser', at: { item: 'condenser', x: 352, y: 190 }, angle: -90, L: 80, min: 0.36, kind: 'air',
+    { key: 'air', ids: ['condenser_air_leak'], name: 'Air leaking into the condenser', at: [{ item: 'condenser', x: 431, y: 190, without: 'pms3yu50gqp' }, { item: 'condenser', x: 352, y: 190 }], angle: -90, L: 80, floor: 0.3, kind: 'air',
       flow: function (s) { return (T(s).condenser_air_leak_frac || 0) * (I(s).condenser_vacuum > 1 ? 1 : 0); }, ref: 1, steam: always },
-    { key: 'relief', ids: ['stuck_porv_open'], name: 'Relief valve stuck open, discharging into the relief tank', at: { item: 'imrsi2svtgn', x: null, y: 4 }, angle: 90, L: 26, min: 0.36, kind: 'tank',
+    { key: 'relief', ids: null, name: 'Pressurizer relief valve discharging into the relief tank', at: { item: 'imrsi2svtgn', x: null, y: 4 }, angle: 90, L: 26, floor: 0.3, kind: 'tank',
       clip: 'M7,4 H43 C47.5,6 47.5,23 43,25 H7 C2.5,23 2.5,6 7,4 Z',
-      flow: relief, ref: 1.14, steam: always },
-    // the disc is not a failure of its own: it is the tank's state, whatever filled the tank
+      stands: function (s) { return relief(s) > 0; }, flow: relief, ref: 4.2, steam: reliefSteam, wet: reliefWet, temp: reliefTemp },   // 4.2 kg/s: one valve wide open at 2235 psi (15.41 MPa)
+    // the disc is the tank's state, whatever filled the tank
     { key: 'disc', ids: null, name: 'Relief tank disc burst, venting into containment', at: { item: 'imrsi2svtgn', x: 36, y: 1 }, angle: -76, L: 38, kind: 'disc',
-      stands: function (s) { return T(s).prt_disc_ruptured === true; }, flow: relief, ref: 1.14, steam: always }
+      stands: function (s) { return T(s).prt_disc_ruptured === true; }, flow: relief, ref: 4.2, steam: reliefSteam, wet: reliefWet, temp: reliefTemp }
   ];
 
   /* COLD WATER INJECTION (owner, 2026-12-25: "We could show it in the diagram as colder colored water mixing into the primary
@@ -74,20 +95,23 @@
    * a short way on. The pipe keeps its own colour: MEASURED, 26.3 gpm cools the cold leg a few degF. The stream is the length of
    * the failure's own flow against the loop's: short with the coolant pump on, a long tongue with it off.
    * at.branch: the pipe it comes in by. at.loop: the pipes it runs on into, nearest first. THE ENTRY POINT IS `at` AND NOTHING ELSE.
+   * A list is tried in order. The upright phone draws the charging connection as a line, not a pipe, so there it is at.dist: units
+   * along the first loop pipe from the pump, coming in from below.
    * THE FLOW: the setting, while the charging line can carry it. The plant publishes no flow for this stream; seal injection rides
    * the same pump behind the same three stops (pump off, charging isolated, no AC power: pwr2_engine), so its flow is the gate. */
   var STREAM = { key: 'cold-water', ids: ['cold_water_injection'], name: 'Water injected into the cold leg, mixing into the coolant', kind: 'stream',
-    at: { branch: 'pms3l178g39', loop: ['pms3yu50gqp', 'pmColdSpray', 'pms3yu3x86i', 'pms3x37ze9p'] }, ref: 26.3,
+    at: [{ branch: 'pms3l178g39', loop: ['pms3yu50gqp', 'pmColdSpray', 'pms3yu3x86i', 'pms3x37ze9p'] }, { dist: 18, loop: ['pms2kp1148p', 'pms3x37ze9p'] }], ref: 26.3,
     set: function (s) { var f = (s.active_failures || []).filter(function (a) { return a && a.id === 'cold_water_injection'; })[0]; return (f && f.params) || {}; },
     flow: function (s) { return T(s).seal_injection_flow_actual > 0 ? +STREAM.set(s).flow_gpm || 0 : 0; } };
 
   function ends(el) { var n = el.getTotalLength(); return [el.getPointAtLength(0), el.getPointAtLength(n)]; }
-  function placeStream(at, stage) {
+  function placeStream(at, stage) { var o = null; [].concat(at).some(function (a) { o = streamAt(a, stage); return !!o; }); return o; }
+  function streamAt(at, stage) {
     function bore(id) { var g = stage.querySelector('[data-pipe="' + id + '"]'); return g && g.childNodes[1]; }
-    var br = bore(at.branch), loop = at.loop.map(bore).filter(Boolean);
+    var br = at.branch ? bore(at.branch) : bore(at.loop[0]), loop = at.loop.map(bore).filter(Boolean);
     if (!br || !loop.length) return null;
     function far(p, q) { return Math.hypot(p.x - q.x, p.y - q.y); }
-    var L0 = ends(loop[0]), be = ends(br), in0 = Math.min(far(be[0], L0[0]), far(be[0], L0[1])) < Math.min(far(be[1], L0[0]), far(be[1], L0[1])) ? be[0] : be[1];
+    var L0 = ends(loop[0]), be = ends(br), e0 = at.branch ? null : br.getPointAtLength(at.dist), in0 = e0 ? { x: e0.x, y: e0.y + 11 } : Math.min(far(be[0], L0[0]), far(be[0], L0[1])) < Math.min(far(be[1], L0[0]), far(be[1], L0[1])) ? be[0] : be[1];
     if (far(L0[0], in0) > far(L0[1], in0)) L0.reverse();
     var flat = Math.abs(L0[1].x - L0[0].x) >= Math.abs(L0[1].y - L0[0].y), c = flat ? { x: in0.x, y: L0[0].y } : { x: L0[0].x, y: in0.y };
     var ux = flat ? (L0[1].x < c.x ? -1 : 1) : 0, uy = flat ? 0 : (L0[1].y < c.y ? -1 : 1), room = 0;
@@ -98,7 +122,7 @@
     if (!host) {   // over the tees, which are drawn over the pipes; it never leaves the bore
       host = br.ownerSVGElement.cloneNode(false); host.setAttribute('data-failart-top', '1'); stage.appendChild(host);
     }
-    return { host: host, ref: br, x: c.x, y: c.y, ang: Math.atan2(uy, ux) * 180 / Math.PI, side: side, room: room, d: parseFloat(loop[0].getAttribute('stroke-width')) || 12, db: parseFloat(br.getAttribute('stroke-width')) || 4, gap: far(in0, c) };
+    return { host: host, ref: br, x: c.x, y: c.y, ang: Math.atan2(uy, ux) * 180 / Math.PI, side: side, room: room, d: parseFloat(loop[0].getAttribute('stroke-width')) || 12, db: at.branch ? parseFloat(br.getAttribute('stroke-width')) || 4 : 6, gap: far(in0, c) };
   }
   function streamArt(at) {
     var B = RD.BoardH, h = B.h, id = B.uid('faS'), sd = B.uid('faT'), run = at.gap + 9, half = at.d / 2;
@@ -210,24 +234,29 @@
   /* ---- where it stands ---- */
   function place(spec, stage) {
     var a = spec.at, host, x, y;
+    function pipeOf(id) { return stage.querySelector('[data-pipe="' + id + '"]'); }
+    a = [].concat(a).filter(function (c) { return !(c.pipe && !pipeOf(c.pipe)) && !(c.without && pipeOf(c.without)); })[0];
+    if (!a) return null;
     if (a.pipe) {
-      var pipe = stage.querySelector('[data-pipe="' + a.pipe + '"]'), bore = pipe && pipe.childNodes[1];
+      var pipe = pipeOf(a.pipe), bore = pipe.childNodes[1];
       if (!bore || !bore.getTotalLength) return null;
-      var p = bore.getPointAtLength(bore.getTotalLength() * a.frac), r = (parseFloat(bore.getAttribute('stroke-width')) || 8) / 2, q = spec.angle * Math.PI / 180;
+      var n = bore.getTotalLength(), l = Math.min(a.dist != null ? a.dist : n * a.frac, n - 1), p = bore.getPointAtLength(l), r = (parseFloat(bore.getAttribute('stroke-width')) || 8) / 2;
+      var p0 = bore.getPointAtLength(Math.max(0, l - 1)), p1 = bore.getPointAtLength(l + 1), run = Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180 / Math.PI;
+      // of the pipe's two walls, the one nearer the wanted side
+      var want = a.angle != null ? a.angle : spec.angle, wall = Math.cos((run + 90 - want) * Math.PI / 180) >= 0 ? run + 90 : run - 90, q = wall * Math.PI / 180;
       host = stage.querySelector('svg[data-failart-layer]');
       if (!host) {   // over the pipes, under every machine, card and reading
         var under = pipe.ownerSVGElement;
         host = under.cloneNode(false); host.setAttribute('data-failart-layer', '1');
         under.parentNode.insertBefore(host, under.nextSibling);
       }
-      // a level pipe: the hole is in the wall the jet leaves by
-      return { host: host, ref: bore, x: p.x, y: p.y + (r + 1) * (Math.sin(q) < 0 ? -1 : 1), bore: bore };
+      return { host: host, ref: bore, x: p.x + (r + 1) * Math.cos(q), y: p.y + (r + 1) * Math.sin(q), angle: Math.abs(Math.sin(run * Math.PI / 180)) >= 0.1 ? wall : p1.x < p0.x ? 180 - want : want, L: a.L || spec.L, bore: bore };
     }
     host = stage.querySelector('[data-item="' + a.item + '"] svg');
     if (!host) return null;
     x = a.x; y = a.y;
     if (x == null) { var port = host.querySelector('[data-port="in"]'); x = port ? +port.getAttribute('cx') : 0; }
-    return { host: host, ref: host, x: x, y: y, bore: null };
+    return { host: host, ref: host, x: x, y: y, angle: spec.angle, L: a.L || spec.L, bore: null };
   }
 
   /* ---- each paint ---- */
@@ -256,39 +285,41 @@
         ensureStyles();
         r = recs[spec.key] = { at: at, a: art(spec), k: -1, w: -1 };
         r.a.root.setAttribute('transform', 'translate(' + at.x.toFixed(2) + ' ' + at.y.toFixed(2) + ')');
-        r.a.turn.setAttribute('transform', 'rotate(' + spec.angle + ')');
-        r.a.mark.setAttribute('transform', 'rotate(' + spec.angle + ')');
+        r.a.turn.setAttribute('transform', 'rotate(' + at.angle.toFixed(1) + ')');
+        r.a.mark.setAttribute('transform', 'rotate(' + at.angle.toFixed(1) + ')');
         var cp = r.a.root.querySelector('[data-fa="clip"]');   // the clip is the machine's own outline, so it does not move with the hole
         if (cp) cp.setAttribute('transform', 'translate(' + (-at.x).toFixed(2) + ' ' + (-at.y).toFixed(2) + ')');
         at.host.appendChild(r.a.root);
       }
-      var a = r.a, k = open ? Math.max(spec.min || MIN, Math.min(1.15, Math.sqrt(f / spec.ref))) : 0;
+      var a = r.a, k = open ? sizeOf(spec, f) : 0;
       if (Math.abs(k - r.k) >= STEP || (k === 0) !== (r.k === 0)) {
         r.k = k;
         a.size.style.display = k ? '' : 'none';
-        a.size.setAttribute('transform', 'scale(' + (k * spec.L / 100).toFixed(4) + ')');
+        a.size.setAttribute('transform', 'scale(' + (k * r.at.L / 100).toFixed(4) + ')');
         a.root.setAttribute('data-size', k.toFixed(3));
         a.puffs.concat(a.drops).forEach(function (e) { e.__animRate = 0.6 + 0.8 * k; });
       }
       if (!a.core) return;
-      var w = Math.round(clamp01(spec.steam(s)) * 20) / 20;   // steam share, as drawn
-      if (w !== r.w) {
-        r.w = w;
+      var w = Math.round(clamp01(spec.steam(s)) * 20) / 20, wet = spec.wet ? spec.wet(s) : spec.steam !== always;   // steam share, as drawn; and whether there is water
+      if (w !== r.w || wet !== r.wet) {
+        r.w = w; r.wet = wet;
+        a.root.setAttribute('data-water', wet ? 1 : 0);
         a.root.setAttribute('data-steam', w);
         put(a.cloud, 'opacity', w);
-        put(a.core, 'opacity', spec.steam === always ? 0 : 1);
-        if (spec.kind !== 'tube') a.drops.forEach(function (e) { e.style.display = spec.steam === always ? 'none' : ''; });
+        put(a.core, 'opacity', wet ? 1 : 0);
+        if (spec.kind !== 'tube') a.drops.forEach(function (e) { e.style.display = wet ? '' : 'none'; });
         a.puffs.forEach(function (e) { e.style.display = w > 0.1 ? '' : 'none'; });
       }
-      if (spec.steam !== always) {
+      if (wet) {
         // the water keeps the pipe's own colour, which is its temperature
-        var c = r.at.bore ? r.at.bore.getAttribute('stroke') : window.StdPipe.fluidAt('water', Math.round(I(s).tcold / 4) * 4, 0).bore;
+        var c = r.at.bore ? r.at.bore.getAttribute('stroke') : window.StdPipe.fluidAt('water', Math.round((spec.temp ? spec.temp(s) : I(s).tcold) / 4) * 4, 0).bore;
         if (c !== r.c) { r.c = c; a.stops.forEach(function (q) { q.setAttribute('stop-color', mix(c, spec.kind === 'tube' ? 0.45 : 0.15)); }); if (spec.kind !== 'tube') a.drops.forEach(function (e) { e.setAttribute('stroke', mix(c, 0.35)); }); }
       }
     });
   }
 
   RD.FailArt = { on: ON, hide: false, render: render, stream: STREAM,   // stream.at: where injected water comes in
+    places: SPECS.reduce(function (o, q) { o[q.key] = q; return o; }, {}),   // by key, for the checks to move
     // for the checks: what is drawn now
     state: function () { var o = {}; Object.keys(recs).forEach(function (k) { o[k] = { size: recs[k].k, steam: recs[k].w }; }); return o; } };
 })();

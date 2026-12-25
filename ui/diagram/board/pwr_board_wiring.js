@@ -1723,6 +1723,7 @@
     // indication (owner ruling 2026-12-12, #943: "943 yes"): TMI-2 in 1979 had no disc-position or
     // flow indication on the relief line (post-TMI plants do: NUREG-0737 II.D.3; DESIGN_COMPANION 8.44).
     // The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.
+    // AMENDED 2026-12-25: the drawing becomes a true cutaway, this WORD does not (porvDrawnOpen, behind ?failart=1).
     // The code safeties' status word, the PORV word's style: OPEN yellow, SHUT the authored green (see safetyLifting).
     bdSafetyStatus: function (s) { var o = safetyLifting(s); return { text: o ? 'OPEN' : 'SHUT', color: o ? BD_WARN : BD_OK }; },
     // The relief tank's pressure (owner request 2026-12-12), the INSTRUMENT. Authored green throughout: no alarm
@@ -2285,7 +2286,7 @@
     // The code safeties: lifted and venting together, off the one held signal (see safetyLifting).
     bdSafetyValve: function (s) { var o = safetyLifting(s); return reliefSides(s, { open: o, flowing: o }, 'pms3tda86bw', 'pmSafetyDisch'); },
     porv: function (s) {
-      var open = porvIndOpen(s);   // the commanded-position indication, as the lamp (#943)
+      var open = porvDrawnOpen(s);
       var blockOpen = CS(s).porv_block_open !== false;   // the same block-valve read as the relief line and valve
       return reliefSides(s, { open: open, flowing: open && blockOpen }, 'pms3tcop5ni', 'pms3tdwi5n9');
     },
@@ -2444,7 +2445,7 @@
     // segment animated steam into a shut valve in every state (#236). Body temp is live
     // RCS saturation, same source as the pipes either side of it (was a static 250).
     imrppb3kuav: function (s) {
-      var pOpen = porvIndOpen(s);   // indication, not true disc (#943)
+      var pOpen = porvDrawnOpen(s);
       return valveProps(s, 'relief', VALVE_OPEN.imrppb3kuav(s) ? 1 : 0, pzrSolid(s) ? 'water' : 'steam', satTempC(IN(s).primary_pressure), pOpen && CS(s).porv_block_open !== false);
     },
     // accumulator shutoff (isolation) valve — normally OPEN/aligned, but the accumulators
@@ -3599,13 +3600,23 @@
     return _sfLast != null && t != null && t - _sfLast < hold;
   }
   function reliefFlowing(s) {
-    return porvIndOpen(s) && CS(s).porv_block_open !== false;
+    return porvDrawnOpen(s) && CS(s).porv_block_open !== false;
   }
   // The PORV as the board shows it: the commanded-position indication the lamp reads (owner, 2026-12-12, #943).
   function porvIndOpen(s) { return IN(s).porv_indicator === 'open'; }
+  /* The PORV as the DRAWING shows it: disc, relief line, block-valve line, relief tank. "I think the diagram should be treated as a
+   * true cutaway of the plant" (owner, 2026-12-25, amending #943), so it is the real disc, while the word, its color and the
+   * OPEN/CLOSE key stay on the indication and may be wrong (HR1). ONLY WITH ?failart=1 FOR NOW: 1.12 ships the #943 drawing;
+   * this becomes the default with 1.13 or later (then: delete the flag test, and turn the #943 rows of run_pwr2_board.js). */
+  function cutaway() { return !!(RD.FailArt && RD.FailArt.on); }
+  function porvDrawnOpen(s) {
+    var t = s && s.true_state;
+    if (!cutaway() || !t || typeof t.porv_open !== 'boolean') return porvIndOpen(s);
+    return t.porv_open || t.porv_stuck === true || t.porv_manual_open === true;   // the disc: porv_open alone is false behind a shut block valve
+  }
   function lineFrac(s) {
     var i = IN(s), c = CS(s);
-    var porvFlowing = porvIndOpen(s) && c.porv_block_open !== false;
+    var porvFlowing = porvDrawnOpen(s) && c.porv_block_open !== false;
     /* The MSIV's INDICATED position (HR1). Downstream of a shut MSIV nothing moves: `sg_steam_flow` is everything
      * leaving the generator, and with the MSIV shut on an inside break that is the break (14 % severity), the ADV
      * and the safeties, all on the SG side. Shut, it drew steam past the valve to a tripped turbine (owner
@@ -6374,7 +6385,8 @@
     },
     onControl: function (item, action, value) {
       // Only clickable valves emit control now — every pump is rendered art-only.
-      if (action === 'toggle' && VALVE_TOGGLE[item.id]) VALVE_TOGGLE[item.id](!!value);
+      // A click on the PORV gives the order its key names: a valve stuck open is drawn open while the order stands at CLOSE.
+      if (action === 'toggle' && VALVE_TOGGLE[item.id]) VALVE_TOGGLE[item.id](item.id === 'porv' && cutaway() ? !porvIndOpen(snapNow()) : !!value);
     },
     onScram: function (it) { cmd({ action: it && it.id === 'bdRodMg' ? 'trip_rod_mg' : 'scram' }); },
     // The button has drawn "PRESS TO RESET" since it was built, and until #75 this handler

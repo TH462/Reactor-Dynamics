@@ -18,6 +18,7 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-25 | A stuck-open relief valve drawn shut because its lamp says CLOSED | "The drawing shows the real flow and in TMI but the indication in TMI is what is wrong. I think the diagram should be treated as a true cutaway of the plant." | The picture is the plant and does not lie; only a reading can be wrong, and the two must look like two things. |
 | 2026-12-25 | The board during an injected failure: a leak shows only in the gauges | "Can we add animations for failures. Eg, leaking primary loop, leaking u tube, etc?  They should be in their proper location and scale with severity." | What goes wrong is drawn where it goes wrong, and its size says how bad it is. |
 | 2026-12-25 | The cold water injection failure, invisible on the diagram | "We could show it in the diagram as colder colored water mixing into the primary loop." | Temperature is already a color on this board; use that color, not a new mark. |
 | 2026-12-23 | The dashed time warp frame around the whole window | "The fast forward boarder around the whole screen was only visible on the top. lets put this around the diagram instead of the whole screen." | A frame belongs to the thing it describes, and it is whole or not there. |

@@ -252,6 +252,7 @@
     put('spray_stuck',       pz.spray_stuck === true);   /* LIVE since #507 wave 6 */
     put('porv_open',         pz.porv_open);
     put('porv_stuck',        pz.porv_stuck);
+    put('porv_manual_open',  pz.porv_manual === true);   /* held open by hand; porv_open is false behind a shut block valve, the disc is not */
     put('block_valve_open',  pz.block_valve_open);
     put('ltop_armed',        pz.ltop_armed === true);   /* #854: the PORVs' low setpoint is live */
     put('ltop_lift',         pz.ltop_lift === true);    /* #854: the LTOP controller itself is commanding a PORV open */
@@ -386,6 +387,7 @@
      * above mixes the break with the turbine, and nothing carried the relief line or the condenser's air leak. */
     put('steam_break_kgs', ctx.steam_break_kgs || 0);
     put('relief_flow_kgs', pz.relief_kgs || 0);
+    put('relief_enthalpy_kjkg', pz.relief_kgs > 0 ? pz.relief_h : 0);   /* steam, or water once the pressurizer is full */
     put('condenser_air_leak_frac', cd.air_leak_frac || 0);
 
     /* --- containment --- */
