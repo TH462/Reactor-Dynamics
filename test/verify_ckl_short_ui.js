@@ -112,7 +112,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     if (!(await p.evaluate(function () { var e = document.querySelector('#ph .ckl-do'); return e && e.getBoundingClientRect().height > 0; }))) await p.click('#ph [data-ckl-line]');
     /* from 10 MW: at 100 MW every OUTPUT row of step 3 is met and the step is done */
     var rl = await rule(-8, 2), rk = await rule(1, 2), rh = await rule(8, 2);
-    ck('ΔREF low: the WITHDRAW rule and the pace are lit, no numbered action is, and the closed line says the button, the count and the wait', rl.lit.length === 2 && /hold WITHDRAW for 10 steps/.test(rl.lit[0]) && !rl.now.length && /^ΔREF is below −7\.0\. Press MED, hold WITHDRAW for 10 steps, wait a plant-minute\.$/.test(rl.line) && rl.head === 'While it climbs:', rl);
+    ck('ΔREF low: the WITHDRAW rule and the pace are lit, no numbered action is, and the closed line says the button, the count and the wait', rl.lit.length === 2 && /hold WITHDRAW for 10 steps/.test(rl.lit[0]) && !rl.now.length && /^ΔREF is below −7\.0\. Press MED, hold WITHDRAW for 10 steps, wait a plant-minute\.$/.test(rl.line) && rl.head === 'Reactor tab, while it climbs:', rl);
     ck('ΔREF in range: no rule is lit, and the closed line says what is waited for', !rk.lit.length && /^Wait for (this check: Output 50 MW|Output to read 90 MW)/.test(rk.line), rk);
     ck('ΔREF high: INSERT instead', rh.lit.length === 2 && /tap INSERT/.test(rh.lit[0]) && /Tap INSERT 5 times/.test(rh.line), rh);
     ck('...and no line of the actions, the rules, the alarms or "Checks" moves or changes its height between the three', rl.at.length > 20 && rl.at === rk.at && rk.at === rh.at);

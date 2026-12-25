@@ -61,15 +61,15 @@ function play(svc, id, opt) {
     var D = Math.round(iv('tavg_tref_dev') * 18) / 10, m, n, m2;
     if (/^Step done\. Press Continue\.$/.test(line)) { if (opt.branch && out.branched !== step) { out.branched = step; opt.branch(svc, step, s); } if (opt.idle && opt.idle[0] === step + 1 && !out.idled) { out.idled = 1; busy = t + 60 * opt.idle[1]; return; } return send({ action: 'checklist_check', index: step }); }
     var wait = (m = /[Ww]ait (a|\d+) plant-minutes?/.exec(line)) ? 60 * (m[1] === 'a' ? 1 : +m[1]) : 60; if (opt.glance) wait = opt.glance * speed;
-    if (/^Boron box over 50 ppm off/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
+    if (/^Boron (?:box|is) over 50 ppm off/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
     /* once each time the line comes up */
-    if ((m = /[Tt]ype a Boron number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in Boron|Boron(?: number| target)?) by (\d+) ppm/.exec(line))) {
+    if ((m = /[Tt]ype a Boron number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in Boron|Boron(?: number| target| box)?) by (\d+) ppm/.exec(line))) {
       if (done[line] != null && !((m2 = /[Ww]ait (?:up to )?(\d+)/.exec(line)) ? t - done[line] > 60 * +m2[1] : done[line] < since)) return; done[line] = t; out.dose++;
       return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(s.control_state && s.true_state ? svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value : 0) - +m[1] }); }
     if (/Tap (?:WITHDRAW|INSERT)|tap (?:WITHDRAW|INSERT)|[Hh]old (?:INSERT|WITHDRAW) for|[Hh]old INSERT/.test(line)) {
       var dir = /WITHDRAW/.test(line) ? 1 : -1;
       if ((m = /Hold INSERT until ΔREF reads below \+(\d+\.\d) °F/.exec(line))) return D < +m[1] ? 0 : tap(-1);
-      if ((m = /tap INSERT until Control rods (?:read|are at) (\d+)/.exec(line))) return rods().steps > +m[1] ? tap(-1) : 0;
+      if ((m = /tap INSERT until Control rods (?:read|is) (\d+)/.exec(line))) return rods().steps > +m[1] ? tap(-1) : 0;
       if (t - rodT < wait) return;   // "then wait a plant-minute"
       if ((m = /hold (?:INSERT|WITHDRAW) for (\d+) steps/.exec(line))) { out.holds = (out.holds || 0) + 1; out.taps -= +m[1]; return tap(dir * m[1]); }   // a hold is one press, not taps
       if ((m = /[Tt]ap (?:WITHDRAW|INSERT) (\d+) times(?:: (\d+) of)?/.exec(line))) { out.most = Math.max(out.most, +m[1]); return tap(dir * (m[1] - (m[2] || 0))); }
@@ -101,7 +101,7 @@ function play(svc, id, opt) {
     if (/then tap WITHDRAW twice/.test(line)) { if (t - rodT >= 60) tap(2); return true; }
     if ((m = /Wait for Startup rate to read (?:0\.00 to )?\+0\.03(?: or less)?, then press 1\/M PLOT/.exec(line)) || /^Press 1\/M PLOT/.test(line)) { if (m && (rate > 0.035 || (/0\.00 to/.test(line) && rate < -0.005))) return true; if (!stood) return true; var pt = RD.OneOverMCore.sample(s); if (pt && pt.ok) { done[key] = t; send({ action: 'plot_1m_point', x: pt.x, counts: pt.counts, t: t }); } return true; }
     if (/^Type 680 in Boron, or the Boron reading plus 30 if that is more/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.max(680, Math.round(iv('boron_analyzer')) + 30) }); } return true; }
-    if (/press FAST, then INSERT under SHUTDOWN once/.test(line)) { if (stood) { done[key] = t; send({ action: 'rod_nudge', group_id: 'shutdown_rods', steps: -627, speed: 'fast' }); } return true; }
+    if (/press FAST, then INSERT under them once/.test(line)) { if (stood) { done[key] = t; send({ action: 'rod_nudge', group_id: 'shutdown_rods', steps: -627, speed: 'fast' }); } return true; }
     if (/^When Primary pressure reads 2200 psi or lower, press OFF under Spray\.$/.test(line)) { if (iv('primary_pressure') * PSI < 2200.5) send({ action: 'set_spray', open: false }); return true; }
     if (/^Works from reads ARMED\. When AUTO turns yellow, press it\.$/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_steam_dump', mode: 'auto' }); } return true; }
     for (var i = 0; i < BOX.length; i++) if ((m = BOX[i][0].exec(line))) { if (stood) { done[key] = t; BOX[i][1](+(m[1] || m[2])).forEach(send); } return true; }
@@ -117,7 +117,7 @@ var PSI = 145.038, BUTTON = [[/BLOCK on the (SR|IR) HIGH FLUX row/, function (m)
   [/(?:Steam dump card.*press its AUTO|AUTO under Steam dump|Steam dump card reads ARMED.*press it)/, { action: 'set_steam_dump', mode: 'auto' }], [/CLOSE under Steam dump/, { action: 'set_steam_dump', mode: 'closed' }],
   [/OFF (?:is lit )?under Heaters/, { action: 'set_heater', power_pct: 0 }], [/OFF under Spray|not lit under Spray, press it/, { action: 'set_spray', open: false }], [/CLOSE under Accumulator/, { action: 'close_accumulator_valve' }], [/ALIGN under Cooldown system/, { action: 'set_rhr', active: true }],
   [/OFF under Reactor coolant pump/, { action: 'set_rcp', running: false }], [/SCRAMMED \/ PRESS TO RESET, press it once/, { action: 'reset_rps' }], [/Press SCRAM twice/, { action: 'scram' }], [/^Press LATCH/, { action: 'latch_turbine' }],
-  [/ON under Reactor coolant pump/, { action: 'set_rcp', running: true }], [/press WITHDRAW under SHUTDOWN once/, { action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }], [/SCRAM reads SCRAMMED\. Press it once/, { action: 'reset_rps' }], [/OPEN (?:is not lit )?under Letdown/, { action: 'set_letdown', open: true }],
+  [/ON under Reactor coolant pump/, { action: 'set_rcp', running: true }], [/WITHDRAW under Shutdown rods once/, { action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }], [/SCRAM reads SCRAMMED\. Press it once/, { action: 'reset_rps' }], [/OPEN (?:is not lit )?under Letdown/, { action: 'set_letdown', open: true }],
   [/AUTO (?:is not lit )?under Spray/, { action: 'set_spray', auto: true }], [/AUTO (?:is not lit )?under Heaters|AUTO is lit under Heaters/, { action: 'set_heater', auto: true }], [/MANUAL under Spray/, { action: 'set_spray', open: true, pct: 50 }], [/MANUAL under Heaters/, { action: 'set_heater', power_pct: 50 }],
   [/OPEN under Accumulator/, { action: 'open_accumulator_valve' }], [/MAN under Main feed/, function () { return { action: 'set_feed_pump_speed', pct: 50 }; }], [/AUTO is lit under Safety injection/, { action: 'set_hpi', auto: true }]];
 var BOX = [[/(?:Type|tab: type) (\d+) in Pressure setting/, function (n) { return [{ action: 'set_pressure_setpoint', mpa: n / PSI }]; }], [/(?:Type|tab: type) (\d+) in Steam dump Setting/, function (n) { return [{ action: 'set_steam_dump_setpoint', mpa: n / PSI }]; }],

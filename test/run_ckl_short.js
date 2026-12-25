@@ -343,7 +343,7 @@ withTen(function () {
   })();
   /* what the player sets has no wait: at 619 with ΔREF low the line asks for LOAD 95, then at once for the boron */
   var s10 = pr.steps[9]; il = layer(9); a = put(il, 10, -3, { load: 100, bank: 619, power_range: 99 }); b2 = put(il, 10, -3, { load: 95, bank: 619, power_range: 99 });
-  ck('Raise Power 10 at the top of the rods: Load 95 first, and the moment it is typed the boron', /Type 95 in LOAD/.test(line(s10, 2, a)) && /lower BORON by 20 ppm once/.test(line(s10, 2, b2)), line(s10, 2, b2));
+  ck('Raise Power 10 at the top of the rods: Load 95 first, and the moment it is typed the boron', /Type 95 in Load/.test(line(s10, 2, a)) && /lower Boron by 20 ppm once/.test(line(s10, 2, b2)), line(s10, 2, b2));
   var s9 = pr.steps[8]; a = put(layer(8), 10, 4, { load: 95, bank: 623 }); ck('Raise Power 9 with the rods over 619: the INSERT action is for the last check only, so nothing asks for it at 95 MW', S.lineAct(s9, 2, { when_on: a, do_met: [], accs: [] }).indexOf('INSERT') < 0 && /At 100 MW, tap INSERT/.test(S.lineAct(s9, 6, { when_on: a, do_met: [], accs: [] })));
   a = put(layer(9), 10, -3, { load: 100, bank: 600, power_range: 101.2 }); ck('...above 100.5 % the rule that says one tap is the one marked, without the pace', S.now(s10, 2, [], a).join() === '2' && /Tap WITHDRAW once, then/.test(line(s10, 2, a)), line(s10, 2, a));
   var n0 = S.now; S.now = function (s, r, d) { return n0(s, r, d, null); }; ck('   red when broken: rules that never reach the line', line(st, 1, put(layer(4), 10, -5)) !== st.do[2].line); S.now = n0;

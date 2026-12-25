@@ -5820,7 +5820,7 @@
          * a `~` row, so a player who retypes it un-ticks it. */
         { text: 'Get the plant ready for the next heatup.',
           do: [{ t: 'If SCRAM reads SCRAMMED / PRESS TO RESET, press it once.', rows: [0] },
-               { t: 'Reactor tab: if Shutdown rods are not at 0, press FAST, then their INSERT once.', rows: [1], until: { p: 'shutdown_bank_steps', op: '<', v: 626.5 } },
+               { t: 'Reactor tab: if Shutdown rods are not at 0, press FAST, then INSERT under them once.', rows: [1], until: { p: 'shutdown_bank_steps', op: '<', v: 626.5 } },
                { t: 'Wait for Shutdown rods to read 0 of 627. If it stops early, press INSERT again.', rows: [1] },
                { t: 'Secondary tab: press CLOSE under Steam dump.', rows: [2] },
                { t: 'Type 1020 in Steam dump Setting and press Enter.', rows: [3], until: { p: 'steam_dump_setpoint', op: '~', v: 7.0327, tol: 0.0034 } }],
