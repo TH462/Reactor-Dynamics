@@ -3693,7 +3693,10 @@
           cmd: { action: 'set_load_rate', mwe_per_min: 1 }, hold: 600, wait_hint: false, accs_ordered: true,
           predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
           accs: RP_KEPT(1, { keep: true }).concat([
-            { p: 'mwe_output', op: '>=', v: 97.5, hl: ['Rod Speed — Normal', 'Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 98 MW', wait_speed: 10,
+            /* the relief (2026-12-24): Continue left lit for hours, xenon cools the water, OUTPUT sinks under 96.5 and the tick goes off with every rod already
+             * out. MEASURED dawdle_5, seed 42: 96.4 MW, bank 627, no way on. Step 5 has the boron line for this plant, so this step lets the player go there */
+            { p: 'mwe_output', op: '>=', v: 97.5,
+              overtaken: { p: 'governor_valve_pct', op: '>=', v: 99, and: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }], live: true, label: 'the rods are near the top and the water is still too cool. Step 5 warms it with less boron' }, hl: ['Rod Speed — Normal', 'Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 98 MW', wait_speed: 10,
               note: 'If LOAD changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'OUTPUT 98 MW' }
           ]),
           press_expected: true, hl: ['Load Rate', 'Boron Target', 'Rod Speed — Normal', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },
@@ -3817,7 +3820,9 @@
           wait_first: true, wait_speed: 60, moving_speed: 5, speed_text: '60×, or 5× while the rods move.',
           accs_ordered: true,
           accs: [{ p: 'tavg_c', op: 'moves', dir: 'up', v: 0.39, window: 90, with: { p: 'control_bank_steps', dir: 'up', v: 2 },
-                   overtaken: { p: 'control_bank_steps', op: '>=', v: 600, label: 'the rods are already near the top of their travel' },
+                   /* 600 -> 606 (2026-12-24): from Raise Power the bank stands at 597 here, so the first 3 taps reached 600 and stood this row down
+                    * the moment they were made, before the water had answered. MEASURED chain:hold seed 42: 597 -> 600 at 30.2 plant-min */
+                   overtaken: { p: 'control_bank_steps', op: '>=', v: 606, label: 'the rods are already near the top of their travel' },
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],
                    tick: 'AVG COOLANT TEMPERATURE rose 1 °F after WITHDRAW',
                    note: 'The rods stop by themselves above 103 % REACTOR POWER. If that happens, wait a plant-minute. A missed withdrawal does no harm, because the plant takes hours to cool enough to trip.',
@@ -4237,7 +4242,7 @@
     {
       id: 'pwr_lower_power', category: 'power', manual_ref: 'PWR-N08', next: 'pwr_shutdown',
       title: 'Mode 1, At Power — lower the load to 15 MW',
-      purpose: 'Bring the plant down from full power to low power in stages. In each stage you lower the turbine\'s LOAD first and let the reactor follow it down. Then you insert rods so AVG COOLANT TEMPERATURE does not stay above its band, the range where its number reads green. About 20 to 50 plant-minutes.',
+      purpose: 'Bring the plant down from full power to low power in stages. In each stage you lower the turbine\'s LOAD first and let the reactor follow it down. Then you insert rods so AVG COOLANT TEMPERATURE does not stay above its band, the range where its number reads green. About 40 plant-minutes.',
       from: 'hot_full_power',
       prereq: ['Reactor at power: REACTOR POWER above 10 % (auto-checked).', 'Turbine running: OUTPUT above 5 MW (auto-checked).', 'SG FEED in AUTO.'],
       precond: [
