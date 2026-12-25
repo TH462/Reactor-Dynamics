@@ -89,7 +89,7 @@
   var PINNED = [['Control rods', ['~imrpk4pjcpd', '~imrzl4b7g9m'], 'cap', 'Control rods'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'hold', 'Control rods'], ['', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs', '~bdTrefDev'], 'keys', 'Control rods'],
     ['Boron target', ['ims3wy5oym4'], 'cap', 'Boron'], ['Load', ['~imrppeh5hkb'], 'cap', 'Load'], ['', ['imrpq29jo7t', '~ims2jva1ff5', 'imrqp6avzkw'], 'pair', 'Boron'], ['', ['imro8rmka2y'], 'pair', 'Load']];
   /* the name of a second reading in a heading, where it needs one: 'long|short' */
-  var CAP = { ims2jva1ff5: 'now', imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Steam pressure|Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
+  var CAP = { ims2jva1ff5: 'now', imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
   var DUO = { imrsgkz4lq0: 'Feed', ims3wm0d0bu: 'Steam', '~ims2immsvn6': 'Primary' };   // two readings on one line: the short names, in every window
   /* A tab: its machines. A machine: name, [state keys], rows. Two rows of three, by loop, as a crew divides the plant (owner, 2026-12-25: "one for the primary loop, one for
    * the secondary loop and one for tertiary"): the colour on the tab is its loop's. */
