@@ -941,6 +941,7 @@
 
   // ----------------------------------------------------------------- ports --
   function portXY(it, p) {
+    if (it.turned) p = Object.assign({}, p, p.edge === 'top' ? { off: it.width - p.off } : { edge: p.edge === 'left' ? 'right' : 'left' });   // a mirrored tank (ui/board_layout.js)
     if (p.edge === 'left') return { x: it.left, y: it.top + p.off, dir: 'left' };
     if (p.edge === 'right') return { x: it.left + it.width, y: it.top + p.off, dir: 'right' };
     if (p.edge === 'top') return { x: it.left + p.off, y: it.top, dir: 'up' };

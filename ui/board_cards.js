@@ -289,7 +289,7 @@
   function show(k, m) {
     if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld();
     if (open) { el.store.appendChild(el.bodies[open]); el.parts[open].b.setAttribute('aria-expanded', 'false'); }
-    open = k; mark = m || null; el.idle.remove(); el.panel.className = 'cc-panel' + (k ? ' on cc-g-' + k : ''); el.x.hidden = !k; link(null);
+    open = k; mark = m || null; el.stage.classList.toggle('cc-inv', k === 'inventory'); el.idle.remove(); el.panel.className = 'cc-panel' + (k ? ' on cc-g-' + k : ''); el.x.hidden = !k; link(null);
     [].forEach.call(el.stage.querySelectorAll('.cc-sec'), function (x) { x.classList.toggle('cc-mark', !!mark && (x.getAttribute('data-sec') === mark || (WITH[mark] || []).indexOf(x.getAttribute('data-sec')) >= 0)); });
     Object.keys(el.parts).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === k); x.classList.toggle('cc-other', !!k && i !== k); }); });
     put(el.ptitle, k ? word(PARTS[k].title) : 'Controls');

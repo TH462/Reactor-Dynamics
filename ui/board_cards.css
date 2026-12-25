@@ -79,3 +79,7 @@
 .cc-strip .cc-k-rods .cc-scram .cc-tile, .cc-strip .cc-k-rods .bd-scram { height: 66px !important; } .cc-strip .cc-k-rods .bd-btn { height: 30px !important; } .cc-strip.cc-small .cc-k-rods { grid-template-columns: 122px 156px 1fr; }
 .cc-strip .cc-fixed .cc-box > .cc-cells { flex-basis: 100px; }
 .cc-strip .cc-k-rods .bd-btn { padding: 0 !important; } .cc-strip .cc-k-rods .cc-cells { gap: 4px; } .cc-strip .cc-k-boron .cc-pair > .cc-cells .cc-tile:has(.bd-btn) { flex-basis: 54px !important; } .cc-strip .cc-row { min-height: 0; }
+.cc .cc-flip svg svg { transform: none; } .cc .cc-flip[data-item="pressurizer"] svg { transform: translate(-6px, 84px) scaleX(-1) !important; }   /* its own drawing is moved by (6, 84) */
+.cc-small.cc-inv .cc-tank { visibility: hidden; }   /* the pump pressure stands there while this system is open */
+.cc-strip .bd-scram * { letter-spacing: 0 !important; font-family: var(--cc-font) !important; white-space: normal; line-height: 1.15 !important; text-align: center; }
+.cc-strip.cc-small .cc-fixed .cc-box > .cc-cells { flex-basis: 150px; } .cc-strip.cc-small .cc-card { padding: 2px 8px; } .cc-strip.cc-small .cc-fixed .bd-btn, .cc-strip.cc-small .cc-fixed .bd-num-frame { height: 30px !important; } .cc-strip.cc-small .cc-k-boron .cc-lab { line-height: 19px; }

@@ -88,20 +88,21 @@
     if (kind === 'corner') return { rods: [530, 118, 248, 192], reactor: [530, 316, 248, 48], boron: [1056, 692, 194, 100], load: [1258, 692, 198, 100] };
     if (kind === 'column') return { rods: [524, 118, 210, 260], reactor: [524, 386, 210, 60], boron: [524, 456, 210, 130], load: [524, 596, 210, 130] };
     if (kind === 'bottom') { var b = cards('strip', small); Object.keys(b).forEach(function (k) { b[k][1] = 712; }); return b; }
-    return small ? { rods: [524, 118, 532, 80], reactor: [1062, 118, 240, 80], boron: [1308, 118, 262, 80], load: [1576, 118, 262, 80] } : { rods: [524, 118, 402, 80], reactor: [932, 118, 162, 80], boron: [1100, 118, 194, 80], load: [1300, 118, 156, 80] };
+    return small ? { rods: [524, 118, 532, 80], reactor: [1062, 118, 240, 80], boron: [1308, 118, 262, 80], load: [1576, 118, 262, 80] } : { rods: [524, 118, 402, 80], reactor: [932, 118, 162, 80], boron: [1100, 118, 180, 80], load: [1286, 118, 170, 80] };
   }
-  var A = { cards: 'strip', hot: 580, rx: 531, P: 795, way: -1, sg: 885, floor: 790, t: { acc: 718, si: 792, chg: 814, spray: 838 }, inv: 1096, where: 'beside', hx: 1078, ts: 1.18, cs: 1.16, ws: 1.05, wall: [526, 1054, 206, 150], fans: [[566, 346], [586, 346], [606, 346], [626, 346]], names: { primary: [562, 378, '', 84, 112], secondary: [1112, 206, '', 108, 128], turbine: [1262, 206, '', 176, 200], inventory: [1290, 658, '', 142, 124], containment: [530, 208, '', 112, 146] } };
+  var A = { cards: 'strip', hot: 580, rx: 531, P: 795, way: -1, sg: 885, floor: 790, t: { acc: 718, si: 792, chg: 814, spray: 838 }, inv: 1096, where: 'beside', hx: 1078, ts: 1.18, cs: 1.16, ws: 1.05, cy: 70, wall: [526, 1054, 206, 150], fans: [[566, 346], [586, 346], [606, 346], [626, 346]], names: { primary: [562, 378, '', 84, 112], secondary: [1112, 206, '', 108, 128], turbine: [1262, 206, '', 176, 200], inventory: [1290, 658, '', 142, 124], containment: [530, 208, '', 112, 146] } };
   function set(o, n) { var r = {}, k; for (k in o) r[k] = o[k]; for (k in n) r[k] = n[k]; return r; }
   var SETS = { a: A, b: set(A, { way: 1 }), c: set(A, { mirror: true }) };
 
   function build(o, small) {
-    if (typeof o === 'string') o = SETS[o] || SETS[PICK];
+    if (!o || typeof o === 'string') o = SETS[o] || SETS[PICK];
     var L = RD.PhoneLayout.sheet(), M = X0 + X1; L.flip = {};
     L.put = function (id, x, y, w, h, p, more) { L.at[id] = { x: x, y: y, w: w, h: h, p: p }; L.items.push([id, Object.assign({ left: x, top: y, width: w, height: h, nudge: false, showControls: false }, more)]); };
     loop(L, o); (o.where === 'under' ? under : beside)(L, o); hall(L, o);
     L.wall = typeof o.wall === 'string' ? o.wall.match(/[A-Z]|-?[\d.]+/g).map(function (x) { return isNaN(x) ? x : +x; }) : dome(o.wall[0], o.wall[1], o.wall[2], o.floor, o.wall[3]);
     L.names = JSON.parse(JSON.stringify(o.names)); L.cards = cards(o.cards, small); L.strip = o.cards !== 'corner'; L.o = o; L.floor = o.floor; L.small = !!small; L.top = o.cards === 'strip' ? 204 : 118;
     if (o.mirror) mirror(L, M);
+    L.items.forEach(function (q) { if (L.flip[q[0]] && q[1].ports) q[1].turned = true; });
     L.parts = parts(L); L.ways = L.pipes.map(function (p) { return [p[0]].concat([end(L, p[1])], p[5], [end(L, p[2])]); }); return L;
   }
   function end(L, e) { return typeof e === 'string' ? L.xy(e) : [e.x, e.y]; }
@@ -125,7 +126,7 @@
     imsgt98wjjc: ['secondary', 1, 'rni', 'steamGenerator', 0, 28, '522 F'], bdSgPress: ['secondary', 1, 'rni', 'steamGenerator', 0, 53, '1025 psi'], ims3wm0d0bu: ['secondary', 1, '', 'pmsgu7y5cn4', 0, 0.55, '1000 gpm'], bdAdvPct: ['secondary', 0, 'v', ADV, 0.5, 0.4, '100 %'], '=imrpp99kx2y': ['secondary', 0, 's', MSIV, 0.5, 0.7, 'Open'], imsgunuyvon: ['secondary', 0, 'vk', DUMP, 0.5, 0.5, '100 %'],
     imrsgkz4lq0: ['secondary', 1, '', 'pms31qjbqhy', 0, 0.5, '1000 gpm'], imrqrouhrdr: ['secondary', 0, '', POL, 0.7, 0.4, 'IN SERVICE'], imrmstovyli: ['secondary', 1, '', AFW, 0.5, 0.6, '400 gpm'], imrmsu1bl4r: ['secondary', 0, '', AFW, 0.6, 0.6, '1300 psi'],
     imrppej8ulo: ['turbine', 0, '', GOV, 0.5, 0.4, '100 %'], bdTurbRpm: ['turbine', 1, '', 'turbineGenerator', 0.45, 0.4, '1800 rpm'], ims3xp168iy: ['turbine', 1, '', 'condenser', 0.5, 0.6, '28 inHg'],
-    imsgti1p0rm: ['inventory', 1, '', 'pms3l178g39', 0, 0.12, '100 gpm'], bdSealInjection: ['inventory', 0, '', CHG, 0.5, 0.5, '5 gpm'], imsgti0gnpf: ['inventory', 1, '', 'pms3l18h7og', 1, 0.35, '12 gpm'], ims3w1cb6jc: ['inventory', 1, '', 'pms3ytv6lm2', 0, 0.12, '1000 gpm'], ims3w1lj7n6: ['inventory', 0, '', SI, 0.5, 0.5, '1400 psi'],
+    imsgti1p0rm: ['inventory', 1, '', 'pms3l178g39', 0, 0.12, '100 gpm'], bdSealInjection: ['inventory', 0, '', CHG, 0.5, 0.5, '5 gpm'], imsgti0gnpf: ['inventory', 1, '', 'pms3l18h7og', 1, 0.35, '12 gpm'], ims3w1cb6jc: ['inventory', 1, '', 'pms3ytv6lm2', 0, 0.12, '1000 gpm'], ims3w1lj7n6: ['inventory', 0, '', SI, 0.5, 0.85, '1400 psi'],
     imrppyp0wfo: ['inventory', 0, '', ACC, 0.5, 0.35, '665 psi'], imrpq0n2ujv: ['inventory', 0, '', ACC, 0.5, 0.7, '100 %'], imro6qutiht: ['reactor', 0, '', 'reactorVessel', 0.3, 0.75, '5e5 cps']
   };
   RD.BoardLayout = { READS: READS, box: BODY, build: build, SETS: SETS, PICK: PICK, set: set, base: A, made: {} };

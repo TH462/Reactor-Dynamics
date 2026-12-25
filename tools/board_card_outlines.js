@@ -104,7 +104,8 @@ function place(L, small, backs) {
     return B;
   }
   rds.filter(o => o.fix).forEach(o => { put[o.id] = { b: [o.fix[0] - o.w, o.fix[1], o.fix[0], o.fix[1] + lh], fix: 1, c: 0 }; });
-  const go = rds.filter(o => !o.fix).sort((a, b) => b.r[1] - a.r[1]); for (let n = 0; n < 4; n++) go.forEach(o => { delete put[o.id]; put[o.id] = best(o); });
+  const first = o => o.r[1] + (small && o.id === 'imrr4g29a7c' ? 4 : small && /imrppyp0wfo|imrpq0n2ujv/.test(o.id) ? 2 : 0);   // the crowded corners choose first in a small window
+  const go = rds.filter(o => !o.fix).sort((a, b) => first(b) - first(a)); for (let n = 0; n < 4; n++) go.forEach(o => { delete put[o.id]; put[o.id] = best(o); });
   let len = 0, bad = []; rds.forEach(o => { const p = put[o.id], f = v => +v.toFixed(1); if (p.fix) { out[o.id] = [f(o.fix[0]), f(o.fix[1]), o.r[0], o.r[1], null, o.r[2]]; return; } if (p.c > 1500) bad.push(o.id); for (let i = 1; i < p.line.length; i++) len += Math.hypot(p.line[i][0] - p.line[i - 1][0], p.line[i][1] - p.line[i - 1][1]); const r = p.s === 'r'; out[o.id] = [f(r ? p.b[2] : p.b[0]), f(p.b[1]), o.r[0], o.r[1], p.line.map(q => q.map(f)), o.r[2] + (p.how ? '1' : '') + (r ? 'r' : '')]; });
   return { tags: out, put, len, bad };
 }
