@@ -468,7 +468,7 @@ function unit() {
     var r = RULES.filter(function (x) { return x.id === b[1]; })[0]; check('broken: ' + b[1] + ' pressing "' + b[0] + '" is noticed by the sentence check', !!sayVsPress(Object.assign({}, r.next[b[3] || 0], { press: b[2] }))); });
   globalThis.RD.MANUAL_PROCEDURES || require(path.join(ROOT, 'ui', 'manual_procedures.js'));
   var pool = {}, lost = []; (function walk(o) { if (!o || typeof o !== 'object') return; if (o.id && o.steps) pool[o.id] = o; else Object.keys(o).forEach(function (k) { walk(o[k]); }); })(globalThis.RD.MANUAL_PROCEDURES);
-  Object.keys(globalThis.RD.INSTRUCTOR_NOTES).forEach(function (k) { var m = /^(.*)-(\d+)$/.exec(k), s = pool[m[1]].steps[m[2] - 1], said = [s.note].concat((s.accs || []).map(function (a) { return a.note; })).filter(Boolean).join(' ').split(/(?<=[.!?])\s+/);
+  Object.keys(globalThis.RD.INSTRUCTOR_NOTES).forEach(function (k) { var m = /^(.*)-(\d+)$/.exec(k), s = pool[m[1]].steps[m[2] - 1], said = [s.note].concat((s.accs || []).map(function (a) { return a.note; })).filter(Boolean).join(' ').split(/(?<=(?<!\bgen|\bInterm)[.!?])\s+/);
     globalThis.RD.INSTRUCTOR_NOTES[k].forEach(function (g0) { if (!said.some(function (x) { return x.indexOf(g0) === 0; })) lost.push(k + ' "' + g0 + '"'); }); });
   check('every card sentence the rules replace is still on its card', lost.length === 0, lost.join(' | '));
   var long = [], nameless = [];

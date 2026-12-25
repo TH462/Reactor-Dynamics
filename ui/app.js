@@ -4518,8 +4518,8 @@
   /* the note sentences the rules replace are not drawn while the flag is on (RD.INSTRUCTOR_NOTES: how each one begins). No lookbehind: older iPhones cannot parse it. */
   function insNote(pr, i, text) {
     var gone = text && insOn() && (RD.INSTRUCTOR_NOTES || {})[pr.id + '-' + (i + 1)];
-    return !gone ? text : (text.match(/[^.!?]*(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g) || []).filter(function (x) {
-      return !gone.some(function (g) { return x.indexOf(g) === 0; }); }).join('').trim();
+    return !gone ? text : (text.replace(/\b(gen|Interm)\. /g, '$1.\u0001').match(/[^.!?]*(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g) || []).filter(function (x) {
+      return !gone.some(function (g) { return x.replace(/\u0001/g, ' ').indexOf(g) === 0; }); }).join('').replace(/\u0001/g, ' ').trim();   /* "Steam gen. level", "Interm. range": that full stop ends no sentence */
   }
   /* one test for the rules and for the sentences they replace: with site/flags.js missing `flagOn` says yes, the rules stayed off, and the sentences were hidden all the same */
   function insOn() { return !!(RD.Flags && RD.Flags.on('instructor_rules')); }
@@ -4958,9 +4958,9 @@
   }
   /* The BOARD's name for a pair series (review item 3): the tile engraving the step text uses, not the strip-chart
    * lane label ("TAVG", "SUBCOOL"). Ids not listed fall back to the lane label. */
-  var CKL_PAIR_NAMES = { tavg: 'AVG COOLANT TEMPERATURE', subcool: 'SUBCOOLING MARGIN', pressure: 'PRIMARY PRESSURE',
-    steam_p: 'SG PRESS', power: 'REACTOR POWER', sur: 'STARTUP RATE', pzr_level: 'PRESSURIZER LEVEL',
-    inventory: 'RCS INVENTORY', dump_valve: 'STEAM DUMP' };
+  var CKL_PAIR_NAMES = { tavg: 'Coolant temp', subcool: 'Subcooling', pressure: 'Primary pressure',
+    steam_p: 'Steam pressure', power: 'Reactor power', sur: 'Startup rate', pzr_level: 'Pressurizer level',
+    inventory: 'RCS INVENTORY', dump_valve: 'Steam dump' };
   var cklSerHist = { gk: null, rows: [], dir: {} };
   /* THE DIRECTION WORD IS TAKEN OVER A FIXED PLANT-TIME SPAN (lower power 2 / cooldown 4 reviews, 2026-10-15), not
    * against the previous broadcast: at 600x broadcasts land 43-60 plant-s apart, and cooldown's SG PRESS (15 psi
@@ -5996,88 +5996,88 @@
      * Tavg ≥ 541 °F" beside a tile engraved AVG COOLANT TEMPERATURE sent the layman looking
      * for a gauge that does not exist; "Steam dump demand" is a number no card shows. Where
      * the board prints a name, the line prints the same name. */
-    power_pct:              { label: 'REACTOR POWER', u: '%' },
+    power_pct:              { label: 'Reactor power', u: '%' },
     fuel_temp_c:            { label: 'Fuel temperature', dim: 'temp' },
-    tavg_c:                 { label: 'AVG COOLANT TEMPERATURE', dim: 'temp' },
+    tavg_c:                 { label: 'Coolant temp', dim: 'temp' },
     thot_c:                 { label: 'T-hot', dim: 'temp' },
     tcold_c:                { label: 'T-cold', dim: 'temp' },
-    pressure_mpa:           { label: 'PRIMARY PRESSURE', dim: 'pressure' },
-    steam_pressure_mpa:     { label: 'SG PRESS', dim: 'pressure' },
-    subcooling_c:           { label: 'SUBCOOLING MARGIN', dim: 'tempdiff' },
-    tavg_tref_dev_c:        { label: 'TAVG − TREF', dim: 'tempdiff' },   /* the board's ΔREF, Tavg against its program (raise power 4, 2026-10-15) */
+    pressure_mpa:           { label: 'Primary pressure', dim: 'pressure' },
+    steam_pressure_mpa:     { label: 'Steam pressure', dim: 'pressure' },
+    subcooling_c:           { label: 'Subcooling', dim: 'tempdiff' },
+    tavg_tref_dev_c:        { label: 'ΔREF', dim: 'tempdiff' },   /* the board's ΔREF, Tavg against its program (raise power 4, 2026-10-15) */
     tavg_rate_c_per_hr:     { label: 'Heatup/cooldown rate', dim: 'tempdiff', suffix: '/hr' },
-    tavg_rate_ind_c_per_hr: { label: 'COOLDOWN RATE', dim: 'tempdiff', suffix: '/hr' },   /* the RHR card's readout (rampdown 5d, 2026-12-11) */
+    tavg_rate_ind_c_per_hr: { label: 'Cooldown rate', dim: 'tempdiff', suffix: '/hr' },   /* the RHR card's readout (rampdown 5d, 2026-12-11) */
     /* #735 / #724 item 6 — the count rate renders the way the meter writes it: "7.0e2
      * (700 counts per second)". See `sci` in fmtPredValue. */
-    sr_counts_cps:          { label: 'SOURCE RANGE', u: 'counts per second', sci: true },
+    sr_counts_cps:          { label: 'Source range', u: 'counts per second', sci: true },
     /* #749 item 2 — the criticality step's progress row. Same `sci` form as the count rate,
      * because the NIS card prints this channel through the same `fmtExp`. Its values are
      * FRACTIONS OF A MICROAMP, which is why `fmtPredValue`'s bracketed plain number has to
      * know when to stay out of the way: `Math.round(1e-7)` is 0, and "1.0e-7 A (0 A)" is
      * worse than no bracket at all. See the guard in the `sci` branch below. */
-    ir_amps:                { label: 'INTER RANGE', u: 'A', sci: true },
-    startup_rate_dpm:       { label: 'STARTUP RATE', u: 'DPM' },
+    ir_amps:                { label: 'Interm. range', u: 'A', sci: true },
+    startup_rate_dpm:       { label: 'Startup rate', u: 'DPM' },
     reactivity_pcm:         { label: 'Net reactivity', u: 'pcm' },
-    boron_ppm:              { label: 'Boron in the loop (BORON CHEM after a sample)', u: 'ppm' },
-    mwe_output:             { label: 'OUTPUT', u: 'MWe' },
-    governor_valve_pct:     { label: 'GOVERNOR', u: '%' },   // #873: the pinned-valve relief on raise 8d/8f and hold 1a (graded through the governor_valve instrument)
-    load_cmd_mwe:           { label: 'LOAD', u: 'MWe' },   /* the number typed in the LOAD box (raise power 3, 2026-12-24) */
-    load_target_mwe:        { label: 'LOAD', u: 'MWe' },   /* #825: the machine's LOAD reference, graded `stopped` in pwr_lower_power 2-5 */
-    load_rate_mwe_min:      { label: 'RATE', u: 'MWe/min' },   /* #959: the turbine card's RATE box, graded at the procedure's 5 MWe/min */
+    boron_ppm:              { label: 'Boron in the loop', u: 'ppm' },
+    mwe_output:             { label: 'Output', u: 'MWe' },
+    governor_valve_pct:     { label: 'Governor', u: '%' },   // #873: the pinned-valve relief on raise 8d/8f and hold 1a (graded through the governor_valve instrument)
+    load_cmd_mwe:           { label: 'Load', u: 'MWe' },   /* the number typed in the LOAD box (raise power 3, 2026-12-24) */
+    load_target_mwe:        { label: 'Load', u: 'MWe' },   /* #825: the machine's LOAD reference, graded `stopped` in pwr_lower_power 2-5 */
+    load_rate_mwe_min:      { label: 'Load rate', u: 'MWe/min' },   /* #959: the turbine card's RATE box, graded at the procedure's 5 MWe/min */
     core_inventory_pct:     { label: 'Core coolant inventory', u: '%' },
     decay_heat_pct:         { label: 'Decay heat', u: '%' },
-    sg_level_pct:           { label: 'STEAM GENERATOR LEVEL', u: '%' },
-    pzr_level_pct:          { label: 'PRESSURIZER LEVEL', u: '%' },
-    pump_flow_pct:          { label: 'RCP FLOW', u: '%' },
-    rcp_running:            { bool: 'ON is lit on the RCP FLOW card' },   // pwr_heatup 1c grades its OFF lamp (2026-09-25)
+    sg_level_pct:           { label: 'Steam gen. level', u: '%' },
+    pzr_level_pct:          { label: 'Pressurizer level', u: '%' },
+    pump_flow_pct:          { label: 'Coolant flow', u: '%' },
+    rcp_running:            { bool: 'ON is lit under Reactor coolant pump' },   // pwr_heatup 1c grades its OFF lamp (2026-09-25)
     /* ROD POSITION (#605). Resolved out of `control_state.rod_groups` by the instructor layer,
      * not out of `true_state` — see ROD_PARAMS there. The `_pct` forms are what a step should
      * normally check: "fully withdrawn" is 100 % on any bank scale, where a step count is only
      * true for the bank length this plant happens to carry (627 on PWR2, 200 on the retired
      * engine), and a step written in steps silently never checks off on the other one. */
-    control_bank_pct:       { label: 'CONTROL ROD POSITION', u: '%' },
-    control_bank_steps:     { label: 'CONTROL ROD POSITION', u: 'steps' },
-    shutdown_bank_pct:      { label: 'SHUTDOWN ROD POSITION', u: '%' },
-    shutdown_bank_steps:    { label: 'SHUTDOWN ROD POSITION', u: 'steps' },
-    feed_coupled:           { bool: 'SG FEED is in AUTO' },
-    afw_pump_running:       { bool: 'AUX FEED WATER reads RUNNING' },   // #808: heatup 4 (5 before #823), startup 3a/13c (13c grades it off)
+    control_bank_pct:       { label: 'Control rods', u: '%' },
+    control_bank_steps:     { label: 'Control rods', u: 'steps' },
+    shutdown_bank_pct:      { label: 'Shutdown rods', u: '%' },
+    shutdown_bank_steps:    { label: 'Shutdown rods', u: 'steps' },
+    feed_coupled:           { bool: 'Main feed is in AUTO' },
+    afw_pump_running:       { bool: 'Auxiliary feed reads RUNNING' },   // #808: heatup 4 (5 before #823), startup 3a/13c (13c grades it off)
     /* THE TRIP BLOCKS (#731). Resolved out of `rps_state.trip_blocks` by the instructor layer
      * (RPS_BLOCK_PARAMS there) — an operator lineup the board draws as a lit row, not an
      * instrument. The labels are the panel's own row captions, so the done-when line names what
      * the player is looking at. */
-    sr_high_blocked:         { bool: 'SR HIGH FLUX is blocked on the TRIP BLOCKS panel' },
-    ir_high_blocked:         { bool: 'IR HIGH FLUX is blocked on the TRIP BLOCKS panel' },
-    pr_low_setpoint_blocked: { bool: 'PR HIGH (LOW SETPT) is blocked on the TRIP BLOCKS panel' },
-    lo_press_blocked:        { bool: 'PZR PRESS LO-LO is blocked on the TRIP BLOCKS panel' },
-    si_trip_blocked:         { bool: 'SI REACTOR TRIP is blocked on the TRIP BLOCKS panel' },
-    steam_dump_setpoint:    { label: 'DUMP SETPOINT', dim: 'pressure' },
-    pressure_setpoint:      { label: 'SET PZR PRESSURE', dim: 'pressure' },   // #809: pwr_heatup 13a (14a before #823)
-    letdown_open_lit:       { bool: 'OPEN is lit on the LETDOWN card' },   // #809: pwr_heatup 6a (7a before #823), derived by the instructor layer
-    accumulator_volume_pct: { label: 'ACCUMULATORS', u: '%' },
-    steam_dump_valve_pct:   { label: 'STEAM DUMP opening', u: '%' },
+    sr_high_blocked:         { bool: 'SR HIGH FLUX is blocked on the TRIP BLOCKS list' },
+    ir_high_blocked:         { bool: 'IR HIGH FLUX is blocked on the TRIP BLOCKS list' },
+    pr_low_setpoint_blocked: { bool: 'PR HIGH (LOW SETPT) is blocked on the TRIP BLOCKS list' },
+    lo_press_blocked:        { bool: 'PZR PRESS LO-LO is blocked on the TRIP BLOCKS list' },
+    si_trip_blocked:         { bool: 'SI REACTOR TRIP is blocked on the TRIP BLOCKS list' },
+    steam_dump_setpoint:    { label: 'Steam dump Setting', dim: 'pressure' },
+    pressure_setpoint:      { label: 'Pressure setting', dim: 'pressure' },   // #809: pwr_heatup 13a (14a before #823)
+    letdown_open_lit:       { bool: 'OPEN is lit under Letdown' },   // #809: pwr_heatup 6a (7a before #823), derived by the instructor layer
+    accumulator_volume_pct: { label: 'Accumulator', u: '%' },
+    steam_dump_valve_pct:   { label: 'Steam dump opening', u: '%' },
     /* the dump SELECTION and the atmospheric dump valve (#629) — the heatup's Mode 3
      * confirmation reads both, because "the dumps are in service" and "the ADV is shut" are
      * the two halves of the claim that the condenser, not the atmosphere, is the heat sink */
-    steam_dump_auto:        { bool: 'AUTO is lit on the STEAM DUMP card' },
-    steam_dump_c7:          { bool: 'the STEAM DUMP status word reads ARMED (a load cut armed it; AUTO resets it)' },   /* #881 */
+    steam_dump_auto:        { bool: 'AUTO is lit under Steam dump' },
+    steam_dump_c7:          { bool: 'Works from under Steam dump reads ARMED (a load cut armed it; AUTO resets it)' },   /* #881 */
     /* the dump's MODE, as the card's status word reads it (OWNER RULING 2026-09-24, "Grade the
      * mode") — derived by the instructor layer from `control_state.steam_dump_mode` */
-    steam_dump_press_mode:  { bool: 'STEAM DUMP in steam-pressure mode (status STM PRESS or RAMPING; NO VACUUM or NO CIRC WTR if C-9 is lost)' },
-    steam_dump_tavg_mode:   { bool: 'STEAM DUMP status reads TAVG' },
-    steam_dump_off_mode:    { bool: 'STEAM DUMP CLOSE lit' },
-    eccs_auto_off:          { bool: 'ECCS AUTO dark' },
-    eccs_auto_on:           { bool: 'ECCS AUTO lit' },
-    afw_auto_on:            { bool: 'AUX FEED WATER AUTO lit' },
-    afw_auto_off:           { bool: 'AUX FEED WATER STOP lit' },
+    steam_dump_press_mode:  { bool: 'the steam dump works from steam pressure (Works from reads STM PRESS or RAMPING)' },
+    steam_dump_tavg_mode:   { bool: 'Steam dump works from TAVG' },
+    steam_dump_off_mode:    { bool: 'Steam dump CLOSE lit' },
+    eccs_auto_off:          { bool: 'AUTO is dark under Safety injection' },
+    eccs_auto_on:           { bool: 'AUTO is lit under Safety injection' },
+    afw_auto_on:            { bool: 'Auxiliary feed AUTO lit' },
+    afw_auto_off:           { bool: 'Auxiliary feed STOP lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer
      * from `control_state.boron_adjust` with the tile's own test */
-    boron_status_hold:      { bool: 'BORON STATUS reads HOLD' },
+    boron_status_hold:      { bool: 'Boron reads HOLD' },
     /* the BORON card's ON lamp and target box (2026-09-25, pwr_startup 2a/2b) — read off the
      * `boron_conc` automation channel by the instructor layer (AUTO_CHAN_PARAMS there) */
-    boron_auto_on:          { bool: 'boron control is running (STOP is dark on the BORON card)' },
-    boron_target_ppm:       { label: 'BORON target', u: 'ppm' },
-    boron_target_descent_err_ppm: { label: 'BORON target, off the number the step asks for', u: 'ppm' },
-    adv_valve_pct:         { label: 'ATMOS DUMP opening', u: '%' },
+    boron_auto_on:          { bool: 'boron control is running (STOP is dark under Boron)' },
+    boron_target_ppm:       { label: 'Boron box', u: 'ppm' },
+    boron_target_descent_err_ppm: { label: 'Boron box, off the number the step asks for', u: 'ppm' },
+    adv_valve_pct:         { label: 'Steam to air opening', u: '%' },
     vessel_level_pct:       { label: 'Vessel level', u: '%' },
     drum_level_pct:         { label: 'Drum level', u: '%' },
     plant_mode:             { mode: true },
@@ -6092,15 +6092,15 @@
      * still comes out of fmtPredicate's replace rather than its "not: " fallback. */
     hpi_active:             { bool: 'ECCS injection is running' },
     afw_active:             { bool: 'auxiliary feedwater is running' },
-    rhr_active:             { bool: 'ALIGN is lit on the RHR card' },
-    rhr_valve_open:         { bool: 'ALIGN is lit on the RHR card' },
+    rhr_active:             { bool: 'ALIGN is lit under Cooldown system (RHR)' },
+    rhr_valve_open:         { bool: 'ALIGN is lit under Cooldown system (RHR)' },
     /* HX SPLIT (#739) — the cooldown throttle on the RHR card. Published as a FRACTION
      * (`control_state.rhr_hx_fraction`, 0..1) and drawn as a per cent, so it takes the same
      * `scale` the CVCS flows take rather than a branch: 0.07 renders "7 %". */
-    rhr_hx_fraction:        { label: 'HX SPLIT', u: '%', scale: 100 },
+    rhr_hx_fraction:        { label: 'Through the cooler', u: '%', scale: 100 },
     /* what the SPRAY switch asks for (#973): the cooldown grades this, not the flow */
-    spray_demand_pct:       { label: 'SPRAY', u: '%' },
-    accumulator_valve_open: { bool: 'the accumulator valve is open (the ACCUMULATORS tile no longer reads ISOLATED)' },
+    spray_demand_pct:       { label: 'Spray', u: '%' },
+    accumulator_valve_open: { bool: 'the accumulator valve is open (Accumulator no longer reads ISOLATED)' },
     /* the letdown pair (#624 items 14/25): the SELECTOR is control_state, the FLOW is
      * true_state, and the heatup's transfer step needs both — one is what you pressed, the
      * other is what the plant did about it */
@@ -6108,18 +6108,18 @@
     /* the two pressurizer AUTO lamps (#624 item 14) — the heatup grades the MODE the operator
      * selected, which is control_state; the kW and the spray flow in true_state cannot tell an
      * AUTO selection from a manual demand that happens to sit at the same output */
-    heater_auto:            { bool: 'AUTO is lit under HEATER' },
-    heater_off_lit:         { bool: 'OFF is lit under HEATER' },   // #952: pwr_heatup 8b, derived by the instructor layer (the board's own OFF lamp test)
-    spray_auto:             { bool: 'AUTO is lit under SPRAY' },
+    heater_auto:            { bool: 'AUTO is lit under Heaters' },
+    heater_off_lit:         { bool: 'OFF is lit under Heaters' },   // #952: pwr_heatup 8b, derived by the instructor layer (the board's own OFF lamp test)
+    spray_auto:             { bool: 'AUTO is lit under Spray' },
     /* …and the DELIVERED flow, which the cooldown grades (#729). The two above read the AUTO
      * lamp; this reads what the valve is actually passing, which is what `pwr_cooldown` needs
      * — it puts the spray in MANUAL at 50 %, so no AUTO lamp is lit and there is nothing for
      * `spray_auto` to say. Labelled with the BOARD's caption (PZR SPRAY, item imsgt6tl11c in
      * `pwr_board_data.js`) — `ui/app.js:762` is the Indications tab's row, a different surface,
      * and citing it is how the wrong string got here in the first place. */
-    spray_flow_pct:         { label: 'PZR SPRAY', u: '%' },
-    letdown_flow_actual:    { label: 'LETDOWN', u: 'gpm', scale: 450000 },
-    sr_energized:           { bool: 'SOURCE RANGE is switched on' },
+    spray_flow_pct:         { label: 'Spray', u: '%' },
+    letdown_flow_actual:    { label: 'Letdown', u: 'gpm', scale: 450000 },
+    sr_energized:           { bool: 'Source range is switched on' },
     sg_safety_open:         { bool: 'an SG code safety is open' },
     porv_open:              { bool: 'the PORV is open' },
     /* THE INCIDENT WALKTHROUGH'S TWO (#670 Phase 2). The tailpipe temperature has no engraved
@@ -6130,7 +6130,7 @@
      * names; with `op:'<'` it renders "the pump cavitation alarm is not standing". */
     porv_tailpipe_temp_c:   { label: 'PORV tailpipe temperature', dim: 'temp' },
     rcp_cavitating:         { bool: 'the pump cavitation alarm is standing' },
-    fw_flow_normalized:     { label: 'FEED FLOW', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 2 (the opening's feed-flow event; a fraction on the wire)
+    fw_flow_normalized:     { label: 'Feed flow', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 2 (the opening's feed-flow event; a fraction on the wire)
     hpi_flow_normalized:    { label: 'INJ FLOW', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 8/10 `overtaken` (a fraction on the wire)
     clad_temp_c:            { label: 'Peak Clad Temp', dim: 'temp' },   // pwr_tmi2_meltdown 11 (true state: no instrument inside the cladding)
     fuel_damaged:           { bool: 'the fuel is damaged (cladding past 2,200 °F or 17 % oxidized)' },   // pwr_tmi2_meltdown 11
@@ -11006,11 +11006,11 @@
     var m = Math.round(sec / 60);
     return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
   }
-  /* WHAT THE STEP WAITS FOR, in the open row's own words: its label's board name and target ("PRIMARY PRESSURE", "above 2200 psi") and the
+  /* WHAT THE STEP WAITS FOR, in the open row's own words: its label's board name and target ("Primary pressure", "above 2200 psi") and the
    * reading the row is graded on, in the label's unit. null for a row that is not one reading against one number (a press, a hold time, a
    * steadiness or chart test) or whose label does not open with the board's name: then the tab says nothing about it. `ends`: the clock comes
    * back down when this row is met, so "until" is true. */
-  var WARP_NAME = { boron_ppm: 'BORON CHEM', tavg_tref_dev_c: 'ΔREF' }, WARP_DP = { power_pct: 1, startup_rate_dpm: 2, tavg_tref_dev_c: 1 };
+  var WARP_NAME = { boron_ppm: 'Boron', accumulator_volume_pct: 'Water left', tavg_tref_dev_c: 'ΔREF' }, WARP_DP = { power_pct: 1, startup_rate_dpm: 2, tavg_tref_dev_c: 1 };
   function warpWaitFor(s) {
     var a = cklActiveStep(s), fast = a ? cklStepSpeed(s, a) : 1;
     if (!(fast > 1) || !a.st.accs) return null;
@@ -11365,7 +11365,7 @@
   }
   function blockedText(m) {
     if (/ROD DRIVE BLOCKED/.test(m) && /LATCHED/.test(m))
-      return "Rods can't move: the reactor trip is latched. Reset it first — press the SCRAM button on the ROD CONTROL card once it reads PRESS TO RESET.";
+      return "Rods can't move: the reactor trip is latched. Reset it first — press the SCRAM button once it reads PRESS TO RESET.";
     /* THE RESET-RELAY REFUSALS, IN THE PLAYER'S WORDS (TMI-2 layman pass 2026-10-14, S-3). The
      * engine's text names the relay class, the source section and the actuating bistable's id
      * ("Actuated on si_lo_pzr_press") — right for the Industry register and the gates, a riddle

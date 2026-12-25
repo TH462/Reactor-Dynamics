@@ -18,7 +18,7 @@ var BREAKS = {
   /* the done mark on a number the board never showed */
   done_on_press: 'RD.InstructorLayer.prototype._doEver = function () { return null; };',
   count_moves: 'document.head.insertAdjacentHTML("beforeend", "<style>#ph{width:430px!important}.ckl-count>i{display:none}</style>");',   /* the count alone, without the room of the words it replaces */
-  fix_stays: 'RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === "pwr_cooldown"; })[0].steps[10].do.filter(function (d) { return /^OFF is lit under SPRAY/.test(d.t); })[0].rows = [1, 2];',
+  fix_stays: 'RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === "pwr_cooldown"; })[0].steps[10].do.filter(function (d) { return /Spray is OFF\./.test(d.t); })[0].rows = [1, 2];',
   rules_dead: 'RD.InstructorLayer.prototype._shortWhen = function () { return null; };',
   rule_heavy: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-rules .ckl-rule-now{font-weight:700;font-size:15px;letter-spacing:.4px}</style>");',
   fix_counted: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do .ckl-do-fix{counter-increment:do}.ckl-do .ckl-do-fix::before{content:counter(do) \\".\\"}</style>");',
@@ -63,7 +63,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var mark = function () { return p.evaluate(function () { var e = [].filter.call(document.querySelectorAll('.ckl-do li'), function (x) { return /Type.75/.test(x.textContent); })[0]; return e ? e.className : 'gone'; }); };
     var lone = function (on) { return p.evaluate(function (on) { var c = RD.__dev.service().instructor.checklist, a = c.proc.steps[1].do.filter(function (d) { return /Type 75/.test(d.t); })[0]; if (on) { window.__rows = a.rows; a.rows = [0]; } else a.rows = window.__rows; if (c.accsState && c.accsState[0]) c.accsState[0].met = on; }, on); };
     await cmd({ action: 'set_load_target', mwe: 7 }); await lone(true); await run(1); await p.waitForTimeout(400); var m7 = await mark(); await cmd({ action: 'set_load_target', mwe: 75 }); await run(1); await p.waitForTimeout(400); var m75 = await mark();
-    ck('LOAD 7 typed for 75: "Type 75" carries no done mark; 75 typed, it does', !/ckl-do-done/.test(m7) && /ckl-do-done/.test(m75), [m7, m75]); await cmd({ action: 'set_load_target', mwe: 100 }); await lone(false); await run(1);
+    ck('Load 7 typed for 75: "Type 75" carries no done mark; 75 typed, it does', !/ckl-do-done/.test(m7) && /ckl-do-done/.test(m75), [m7, m75]); await cmd({ action: 'set_load_target', mwe: 100 }); await lone(false); await run(1);
     ck('More is shut on arrival', !v.more);
     ck('the time warp line is the speed of the row the player is on (none at 1×, by fixture)', v.warp === '');
     await p.focus('[data-ckl-whyfold]'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
@@ -86,16 +86,16 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var acc = function () { return p.evaluate(function () { var c = RD.__dev.service(), a = c.instructor._lastSnapshot, k = c.instructor.checklist; return { t: Math.round(a.instruments.tavg * 9 / 5 + 32), idx: k.idx }; }); };
     var see = function () { return p.evaluate(function () { var l = document.querySelector('#ph .ckl-line-act'); return { line: l && l.textContent, now: [].map.call(document.querySelectorAll('#ph .ckl-do-now'), function (e) { return e.textContent; }), n: document.querySelectorAll('#ph .ckl-do li').length,
       ready: !!document.querySelector('#ph .ckl-ready'), go: (document.querySelector('#ph .ckl-ack-note') || {}).textContent, warp: !!document.querySelector('#ph .ckl-short-warp'), wt: (document.querySelector('#ph .ckl-short-warp') || {}).textContent, open: [].map.call(document.querySelectorAll('#ph .ckl-tick:not(.ckl-crit-met)'), function (e) { return e.textContent.replace(/\u00a0/g, ' '); }), all: (document.querySelector('#ph .ckl-do') || {}).textContent, h: document.querySelector('#ph .ckl-chk-h').getBoundingClientRect().height }; }); };
-    var z = await see(); ck('RATE at 20: a third action shows, "Type 5 in RATE"', z.n === 3 && /Type 5 in RATE/.test(z.now[0] || ''));
-    for (i = 0; i < 40; i++) { await run(60); if ((await acc()).t >= 577) await cmd({ action: 'rod_nudge', group_id: 'control', steps: -3, speed: 'normal' }); await p.waitForTimeout(80); z = await see(); if (z.open.length === 1 && /RATE 5/.test(z.open[0])) break; }
-    ck('with only RATE left, the closed line is the action that puts it right, and Continue is dark', z.line === 'RATE does not read 5. Type 5 in RATE and press Enter.' && !z.ready);
+    var z = await see(); ck('Load rate at 20: a third action shows, "Type 5 in Load rate"', z.n === 3 && /Type 5 in Load rate/.test(z.now[0] || ''));
+    for (i = 0; i < 40; i++) { await run(60); if ((await acc()).t >= 577) await cmd({ action: 'rod_nudge', group_id: 'control', steps: -3, speed: 'normal' }); await p.waitForTimeout(80); z = await see(); if (z.open.length === 1 && /Load rate 5/.test(z.open[0])) break; }
+    ck('with only Load rate left, the closed line is the action that puts it right, and Continue is dark', z.line === 'Turbine tab: Load rate does not read 5. Type 5 in Load rate and press Enter.' && !z.ready);
     ck('...and the time warp line moved to that row\'s speed', z.wt === 'Suggested time warp: 10×.');
-    ck('...and the marked action is the one that fixes it', z.now.length === 1 && /Type 5 in RATE/.test(z.now[0]));
+    ck('...and the marked action is the one that fixes it', z.now.length === 1 && /Type 5 in Load rate/.test(z.now[0]));
     await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); var h0 = (await see()).h; await cmd({ action: 'set_load_rate', mwe_per_min: 5 }); await run(20); await p.waitForTimeout(500); z = await see();
     ck('5 typed: Continue lights, the action is gone and the suggested time warp goes without moving what is below it', z.ready && z.n === 2 && /press Continue/i.test(z.go) && !z.warp && h0 > 0 && Math.abs(z.h - h0) < 1);
     await cmd({ action: 'set_load_rate', mwe_per_min: 20 }); await run(5); await p.waitForTimeout(500); z = await see();
-    ck('RATE put back to 20 with the step done: "Press Continue." and "Type 5 in RATE" are never both on the card', !(/press Continue/i.test(z.go || '') && /Type 5 in RATE/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
-    if (br) console.log('        after RATE 20: ready ' + z.ready + ', ' + z.go);
+    ck('Load rate put back to 20 with the step done: "Press Continue." and "Type 5 in Load rate" are never both on the card', !(/press Continue/i.test(z.go || '') && /Type 5 in Load rate/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
+    if (br) console.log('        after Load rate 20: ready ' + z.ready + ', ' + z.go);
     /* the generated "How long this takes depends on the plant" line is for a step with no suggested time warp of its own; Raise Power's last step once drew both */
     await cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); await cmd({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 4; }); await run(3);
     await p.waitForFunction(function () { return /Let the plant settle at 100/.test((document.querySelector('#cklRun .ckl-active') || {}).textContent || ''); });
@@ -112,8 +112,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     if (!(await p.evaluate(function () { var e = document.querySelector('#ph .ckl-do'); return e && e.getBoundingClientRect().height > 0; }))) await p.click('#ph [data-ckl-line]');
     /* from 10 MW: at 100 MW every OUTPUT row of step 3 is met and the step is done */
     var rl = await rule(-8, 2), rk = await rule(1, 2), rh = await rule(8, 2);
-    ck('ΔREF low: the WITHDRAW rule and the pace are lit, no numbered action is, and the closed line says the button, the count and the wait', rl.lit.length === 2 && /hold WITHDRAW for 10 steps/.test(rl.lit[0]) && !rl.now.length && /^ΔREF is below −7\.0\. Press MED, hold WITHDRAW for 10 steps, wait a plant-minute\.$/.test(rl.line) && rl.head === 'While it climbs:', rl);
-    ck('ΔREF in range: no rule is lit, and the closed line says what is waited for', !rk.lit.length && /^Wait for (this check: OUTPUT 50 MW|OUTPUT to read 90 MW)/.test(rk.line), rk);
+    ck('ΔREF low: the WITHDRAW rule and the pace are lit, no numbered action is, and the closed line says the button, the count and the wait', rl.lit.length === 2 && /hold WITHDRAW for 10 steps/.test(rl.lit[0]) && !rl.now.length && /^ΔREF is below −7\.0\. Press MED, hold WITHDRAW for 10 steps, wait a plant-minute\.$/.test(rl.line) && rl.head === 'Reactor tab, while it climbs:', rl);
+    ck('ΔREF in range: no rule is lit, and the closed line says what is waited for', !rk.lit.length && /^Wait for (this check: Output 50 MW|Output to read 90 MW)/.test(rk.line), rk);
     ck('ΔREF high: INSERT instead', rh.lit.length === 2 && /tap INSERT/.test(rh.lit[0]) && /Tap INSERT 5 times/.test(rh.line), rh);
     ck('...and no line of the actions, the rules, the alarms or "Checks" moves or changes its height between the three', rl.at.length > 20 && rl.at === rk.at && rk.at === rh.at);
     /* THE COUNT after a set, in the room of the pace; then Cooldown 11, SPRAY switched off once its row was met: the action that switches it on stays away (newcomer, 2026-12-24) */
@@ -121,8 +121,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var rw = await rule(-8, 2); await p.evaluate(function () { window.__W = null; });
     ck('the wait after a set: only the count is lit, the closed line says it, and nothing on the card moves', rw.lit.length === 1 && /^Wait a plant-minute: 20 of 60 plant-seconds\./.test(rw.lit[0]) && /^Wait a plant-minute: 20 of 60/.test(rw.line) && rw.at === rl.at, [rw.lit, rw.line, rw.at, rl.at]);
     var spr = await p.evaluate(function () { var P = RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === 'pwr_cooldown'; })[0], st = P.steps[10], el = document.createElement('div'), f = RD.__dev.cklShortDo;
-      return [1, 2].map(function (n) { el.innerHTML = f(st, { step_index: 10, accs: st.accs.map(function (a, i) { return { met: i < n }; }), do_met: st.do.map(function (d) { return !d.until || !d.fix; }), when_on: [], do_ever: [] }, false); return /OFF is lit under SPRAY/.test(el.textContent.replace(/\u00a0/g, ' ')); }); });
-    ck('Cooldown 11: "OFF is lit under SPRAY" shows while the pressure row is open and not once it is met', spr[0] === true && spr[1] === false, spr);
+      return [1, 2].map(function (n) { el.innerHTML = f(st, { step_index: 10, accs: st.accs.map(function (a, i) { return { met: i < n }; }), do_met: st.do.map(function (d) { return !d.until || !d.fix; }), when_on: [], do_ever: [] }, false); return /Spray is OFF\./.test(el.textContent.replace(/\u00a0/g, ' ')); }); });
+    ck('Cooldown 11: "Spray is OFF" shows while the pressure row is open and not once it is met', spr[0] === true && spr[1] === false, spr);
     if (br) console.log('        ' + [rl.at, rk.at, rh.at].join(' | ') + ' ' + rl.line + ' / ' + rk.line + ' / ' + rk.lit.join());
     /* the action that puts a thing right has a "!" and takes no number */
     await p.evaluate(function () { window.__D = null; var c = RD.__dev.service(); c.handleCommand({ action: 'set_load_rate', mwe_per_min: 20 }); c.instructor.checklist.idx = 2; c.instructor.checklist.accsState = null; }); await run(3); await p.waitForTimeout(450);
@@ -134,7 +134,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     await cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); await cmd({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 1; }); await run(3);
     await p.waitForFunction(function () { return /Type 75/.test(document.getElementById('cklRun').textContent); });
     var ph = await p.evaluate(function () { return { t: document.getElementById('cklRun').textContent, s: RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === 'pwr_lower_power'; })[0].steps[1].do[1].t }; });
-    ck('on a touch screen at phone width the card says "press Enter or Set"; the stored text does not', /Type 75 in LOAD and press Enter or Set\./.test(ph.t) && !/press Enter\./.test(ph.t) && /press Enter\.$/.test(ph.s));
+    ck('on a touch screen at phone width the card says "press Enter or Set"; the stored text does not', /Type 75 in Load and press Enter or Set\./.test(ph.t) && !/press Enter\./.test(ph.t) && /press Enter\.$/.test(ph.s));
     await p.close(); return { n: n, bad: bad }; 
   }
   /* THE LAYOUT IS NOT READ ON EVERY PAINT while a reader has More open and a row ticks: the wait to bring the live row up is taken up again when they scroll

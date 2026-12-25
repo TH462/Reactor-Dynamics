@@ -1,0 +1,27 @@
+/* board_names.js — what the new board (ui/board_cards.js) prints, read out of the board's own tables and tiles. Not a runner.
+ * tabs: the six tabs.  heads: tab -> its headings.  boxes: the labels of the number boxes.  names: every reading and heading.
+ * caps: every word in capitals on a key, a status or a list the panel keeps.  reading: a regular expression of the names. */
+'use strict';
+var fs = require('fs'), path = require('path'), R = path.join(__dirname, '..'), rd = function (f) { return fs.readFileSync(path.join(R, f), 'utf8'); };
+var SRC = rd('ui/board_cards.js');
+function cut(from, to) { var a = SRC.indexOf(from); if (a < 0) throw new Error('board_cards.js has no "' + from + '"'); return SRC.slice(a, SRC.indexOf(to, a) + to.length); }
+var T = new Function(cut('  var NAME = {', '\n  };') + cut('  var RODS = [[', '\n  };') + ' return { NAME: NAME, PARTS: PARTS, TABS: TABS, PINNED: PINNED };')();
+var long = function (x) { return x.split('|')[0]; }, uniq = function (a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); };
+var heads = {}, boxes = [], names = [];
+/* mounted() words four of the six gauges its own way: its own replacements, run on the names */
+var GAUGE = new Function('nm', 'small', 'return function (g) { return ' + /W = (nm\(g\)[^;]*);/.exec(SRC)[1] + '; };')(function (i) { return long(T.NAME[i]); }, false);
+new Function(cut('var GAUGES = [', '];') + ' return GAUGES;')().forEach(function (g) { names.push(GAUGE(g)); });
+Object.keys(T.PARTS).forEach(function (k) { heads[k] = []; T.PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var how = r[2] || '', l = r[0] && long(r[0]); if (how === 'text' || !l) return; (how === 'head' ? heads[k] : how === 'box' ? boxes : names).push(l); }); }); });
+T.PINNED.forEach(function (r) { if (r[2] === 'box') boxes.push(long(r[0])); });
+boxes.push('Main feed');   // the box under Main feed has no label of its own (a 'pair' row with RESTORE)
+var GAUGE_IDS = SRC.slice(SRC.indexOf('var GAUGES = ['), SRC.indexOf('];', SRC.indexOf('var GAUGES = [')));
+Object.keys(T.NAME).forEach(function (i) { if (GAUGE_IDS.indexOf(i) < 0) names.push(long(T.NAME[i])); });
+names.push('\u0394REF');   // the board prints "ΔREF, coolant to program"
+Object.keys(heads).forEach(function (k) { names = names.concat(heads[k]); }); names = uniq(names.concat(boxes)).filter(function (n) { return n !== 'ΔREF, coolant to program'; });
+/* capitals: the keys and lists of the tiles board_cards.js keeps (a number box's old caption is not drawn), and the status words the driver writes */
+var words = function (s, o) { (s.match(/\b[A-Z][A-Z0-9/]+\b/g) || []).forEach(function (w) { o[w] = 1; }); }, caps = {}, W = {}, g = { window: {} };
+new Function('window', rd('ui/diagram/board/pwr_board_data.js'))(g.window);
+g.window.RD_PWR_BOARD_DOC.items.forEach(function (i) { if (SRC.indexOf(i.id) >= 0 && i.kind !== 'number' && i.kind !== 'gauge' && i.kind !== 'value') words(JSON.stringify([i.text, i.label, i.sub, i.name, i.caption, i.options]), caps); });
+var DRV = rd('ui/diagram/board/pwr_arcade_board.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/mg, ''); (DRV.match(/'[^'\n]*'/g) || []).forEach(function (q) { words(q, W); });
+module.exports = { tabs: Object.keys(T.TABS).map(function (k) { return T.TABS[k]; }), tabKey: T.TABS, heads: heads, boxes: uniq(boxes), names: names, caps: caps, status: W,
+  reading: new RegExp('(?:' + names.slice().sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![a-z])') };

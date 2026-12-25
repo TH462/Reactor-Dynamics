@@ -29,13 +29,13 @@
    "text": "Check the plant is ready. From here the turbine sets the power and the rods set the water temperature.",
    "do": [
     {
-     "t": "Check REACTOR POWER reads about 10 %.",
+     "t": "Check Reactor power reads about 10 %.",
      "rows": [
       0
      ]
     },
     {
-     "t": "Check AUTO is lit on the SG FEED card.",
+     "t": "Check AUTO is lit under Main feed.",
      "rows": [
       1
      ]
@@ -132,13 +132,13 @@
      ]
     },
     {
-     "t": "Check OUTPUT reads 8 MW or more.",
+     "t": "Check Output reads 8 MW or more.",
      "rows": [
       1
      ]
     },
     {
-     "t": "LOAD does not read 10. Type 10 in LOAD and press Enter.",
+     "t": "Load does not read 10. Type 10 in Load and press Enter.",
      "rows": [
       1
      ],
@@ -189,7 +189,7 @@
    "text": "Start lowering the boron. It does most of the work of raising power; the rods do the rest.",
    "do": [
     {
-     "t": "Type 855 in the BORON box (marked 0-2500 ppm) and press Enter.",
+     "t": "Type 855 in Boron (marked 0-2500 ppm) and press Enter.",
      "rows": [
       0
      ]
@@ -254,7 +254,7 @@
      ]
     },
     {
-     "t": "RATE reads above 5. Type 5 in RATE and press Enter.",
+     "t": "Load rate reads above 5. Type 5 in Load rate and press Enter.",
      "rows": [
       0,
       1,
@@ -284,7 +284,7 @@
      "line": "Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute."
     },
     {
-     "t": "LOAD reads above 15. Type 10 in LOAD and press Enter.",
+     "t": "Load reads above 15. Type 10 in Load and press Enter.",
      "rows": [
       0,
       1
@@ -309,7 +309,7 @@
      }
     },
     {
-     "t": "Type 15 in LOAD and press Enter.",
+     "t": "Type 15 in Load and press Enter.",
      "rows": [
       2,
       3,
@@ -378,8 +378,8 @@
      "pace": true
     },
     {
-     "t": "LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.",
-     "line": "LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.",
+     "t": "Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN on its card.",
+     "line": "Letdown reads ISOLATED, Pressurizer level above 20 %. Press OPEN.",
      "rows": [
       3,
       4,
@@ -589,7 +589,7 @@
      ]
     },
     {
-     "t": "Type 30 in LOAD and press Enter.",
+     "t": "Type 30 in Load and press Enter.",
      "rows": [
       0,
       1,
@@ -629,7 +629,7 @@
      "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
     },
     {
-     "t": "If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.",
+     "t": "If ΔREF is above +5.0 with Output steady, tap INSERT.",
      "deg": 0,
      "rows": [
       1,
@@ -668,8 +668,8 @@
      "pace": true
     },
     {
-     "t": "LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.",
-     "line": "LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.",
+     "t": "Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN on its card.",
+     "line": "Letdown reads ISOLATED, Pressurizer level above 20 %. Press OPEN.",
      "rows": [
       1,
       2,
@@ -815,7 +815,7 @@
      ]
     },
     {
-     "t": "Type 50 in LOAD and press Enter.",
+     "t": "Type 50 in Load and press Enter.",
      "rows": [
       0,
       1,
@@ -855,7 +855,7 @@
      "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
     },
     {
-     "t": "If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.",
+     "t": "If ΔREF is above +5.0 with Output steady, tap INSERT.",
      "deg": 0,
      "rows": [
       1,
@@ -894,8 +894,8 @@
      "pace": true
     },
     {
-     "t": "LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.",
-     "line": "LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.",
+     "t": "Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN on its card.",
+     "line": "Letdown reads ISOLATED, Pressurizer level above 20 %. Press OPEN.",
      "rows": [
       1,
       2,
@@ -1027,13 +1027,13 @@
      ]
     },
     {
-     "t": "Wait for BORON CHEM to read 885 ppm or below, or ΔREF above +5.0 °F.",
+     "t": "Wait for the Boron reading to read 885 ppm or below, or ΔREF above +5.0 °F.",
      "rows": [
       0
      ]
     },
     {
-     "t": "Type 75 in LOAD and press Enter.",
+     "t": "Type 75 in Load and press Enter.",
      "rows": [
       1,
       2,
@@ -1073,7 +1073,7 @@
      "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
     },
     {
-     "t": "If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.",
+     "t": "If ΔREF is above +5.0 with Output steady, tap INSERT.",
      "deg": 0,
      "rows": [
       2,
@@ -1112,8 +1112,8 @@
      "pace": true
     },
     {
-     "t": "LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.",
-     "line": "LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.",
+     "t": "Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN on its card.",
+     "line": "Letdown reads ISOLATED, Pressurizer level above 20 %. Press OPEN.",
      "rows": [
       0,
       2,
@@ -1266,7 +1266,7 @@
      ]
     },
     {
-     "t": "LOAD reads below 90 and the water is too hot. Hold INSERT until ΔREF reads below +5.0 °F.",
+     "t": "Load reads below 90 and the water is too hot. Hold INSERT until ΔREF reads below +5.0 °F.",
      "rows": [
       1,
       2,
@@ -1287,7 +1287,7 @@
      ]
     },
     {
-     "t": "Type 90 in LOAD and press Enter.",
+     "t": "Type 90 in Load and press Enter.",
      "rows": [
       0,
       1,
@@ -1325,7 +1325,7 @@
      "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
     },
     {
-     "t": "If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.",
+     "t": "If ΔREF is above +5.0 with Output steady, tap INSERT.",
      "deg": 0,
      "rows": [
       1,
@@ -1460,7 +1460,7 @@
      "line": "The water is above 588 °F, too hot. Tap INSERT 3 times, then wait a plant-minute."
     },
     {
-     "t": "Type 95 in LOAD and press Enter.",
+     "t": "Type 95 in Load and press Enter.",
      "rows": [
       0,
       1,
@@ -1474,7 +1474,7 @@
      }
     },
     {
-     "t": "Wait for BORON CHEM to read 860 ppm or below, or ΔREF +7.0 °F or more.",
+     "t": "Wait for the Boron reading to read 860 ppm or below, or ΔREF +7.0 °F or more.",
      "rows": [
       1
      ]
@@ -1489,7 +1489,7 @@
      "line": "Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8. Wait a plant-minute."
     },
     {
-     "t": "The BORON number is over 50 ppm from BORON CHEM. Type BORON CHEM minus 20 and press Enter.",
+     "t": "The Boron number is over 50 ppm from the Boron reading. Type the Boron reading minus 20 and press Enter.",
      "rows": [
       2
      ],
@@ -1499,10 +1499,10 @@
       "op": ">",
       "v": 50.5
      },
-     "line": "BORON is over 50 ppm off. Type BORON CHEM minus 20 and press Enter."
+     "line": "Boron is over 50 ppm off. Type the Boron reading minus 20 and press Enter."
     },
     {
-     "t": "The rods are at 619, near the top. Lower the BORON number by 20 ppm, once.",
+     "t": "The rods are at 619, near the top. Lower the Boron number by 20 ppm, once.",
      "rows": [
       2
      ],
@@ -1512,7 +1512,7 @@
       "op": ">=",
       "v": 618.5
      },
-     "line": "Rods at 619: lower BORON by 20 ppm once, then wait up to 40 plant-minutes."
+     "line": "Rods at 619: lower Boron by 20 ppm once, then wait up to 40 plant-minutes."
     },
     {
      "t": "Then wait up to 40 plant-minutes for ΔREF to rise.",
@@ -1527,7 +1527,7 @@
      }
     },
     {
-     "t": "Then type 100 in LOAD and press Enter.",
+     "t": "Then type 100 in Load and press Enter.",
      "rows": [
       3,
       4,
@@ -1541,13 +1541,13 @@
      }
     },
     {
-     "t": "Wait for OUTPUT to read 100 MW.",
+     "t": "Wait for Output to read 100 MW.",
      "rows": [
       5
      ]
     },
     {
-     "t": "The rods are above 619. At 100 MW, tap INSERT until CONTROL ROD POSITION is 619.",
+     "t": "The rods are above 619. At 100 MW, tap INSERT until Control rods is 619.",
      "rows": [
       6
      ],
@@ -1697,7 +1697,7 @@
    "text": "Stay at full power for 5 plant-minutes. Keep ΔREF near zero.",
    "do": [
     {
-     "t": "Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.",
+     "t": "Check Reactor power reads near 100 % and Output 100 MW.",
      "rows": [
       0,
       1
@@ -1726,7 +1726,7 @@
      "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
     },
     {
-     "t": "If ΔREF is below −1.5 and REACTOR POWER above 100.5 %, tap WITHDRAW once only.",
+     "t": "If ΔREF is below −1.5 and Reactor power above 100.5 %, tap WITHDRAW once only.",
      "n": 1,
      "wait_s": 60,
      "rows": [
@@ -1775,7 +1775,7 @@
      "pace": true
     },
     {
-     "t": "The BORON number is over 50 ppm from BORON CHEM. Type BORON CHEM minus 20 and press Enter.",
+     "t": "The Boron number is over 50 ppm from the Boron reading. Type the Boron reading minus 20 and press Enter.",
      "rows": [
       0,
       1,
@@ -1787,10 +1787,10 @@
       "op": ">",
       "v": 50.5
      },
-     "line": "BORON is over 50 ppm off. Type BORON CHEM minus 20 and press Enter."
+     "line": "Boron is over 50 ppm off. Type the Boron reading minus 20 and press Enter."
     },
     {
-     "t": "LOAD reads below 100. Type 100 in LOAD and press Enter.",
+     "t": "Load reads below 100. Type 100 in Load and press Enter.",
      "rows": [
       0,
       1,
@@ -1811,7 +1811,7 @@
      ]
     },
     {
-     "t": "The rods are at 619 and ΔREF is below −1.5 °F. Type 95 in LOAD and press Enter.",
+     "t": "The rods are at 619 and ΔREF is below −1.5 °F. Type 95 in Load and press Enter.",
      "rows": [
       0,
       1,
@@ -1837,14 +1837,14 @@
      ]
     },
     {
-     "t": "The rods are at 619, near the top. Lower the BORON number by 20 ppm, once.",
+     "t": "The rods are at 619, near the top. Lower the Boron number by 20 ppm, once.",
      "rows": [
       0,
       1,
       2
      ],
      "fix": true,
-     "line": "Rods at 619: lower BORON by 20 ppm once, then wait up to 40 plant-minutes.",
+     "line": "Rods at 619: lower Boron by 20 ppm once, then wait up to 40 plant-minutes.",
      "when": [
       {
        "p": "control_bank_steps",
@@ -1890,7 +1890,7 @@
      ]
     },
     {
-     "t": "LOAD reads 95. Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8.",
+     "t": "Load reads 95. Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8.",
      "line": "Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8. Wait a plant-minute.",
      "rows": [
       0,
@@ -1917,7 +1917,7 @@
      ]
     },
     {
-     "t": "ΔREF has reached +7.0 °F. Type 100 in LOAD and press Enter.",
+     "t": "ΔREF has reached +7.0 °F. Type 100 in Load and press Enter.",
      "rows": [
       0,
       1,

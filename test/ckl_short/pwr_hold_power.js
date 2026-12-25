@@ -5,12 +5,12 @@ module.exports = function (h) { return {
     3: 72, 4: 101, 5: 100 },
   known: {
   1: [['It falls to 100 % over the next plant-day.', 'what the reading does by itself', ''],
-      ['Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to fall.', 'why the temperature matters; the face keeps it at 575 °F or more', '575 to 584 °F']],
-  2: [['Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to drop.', 'why the temperature matters; the water warms in this step, and step 3 has the WITHDRAW rule', ''],
-      ['HOLD means the dilution is finished.', 'what the word on the board means', 'BORON STATUS to read HOLD']],
-  3: [['The rods stop by themselves above 103 % REACTOR POWER.', 'the plant does it', 'tap WITHDRAW 3 times'],
+      ['Below about 574 °F Governor reaches 100 % and Output starts to fall.', 'why the temperature matters; the face keeps it at 575 °F or more', '575 to 584 °F']],
+  2: [['Below about 574 °F Governor reaches 100 % and Output starts to drop.', 'why the temperature matters; the water warms in this step, and step 3 has the WITHDRAW rule', ''],
+      ['HOLD means the dilution is finished.', 'what the word on the board means', 'Boron to read HOLD']],
+  3: [['The rods stop by themselves above 103 % Reactor power.', 'the plant does it', 'tap WITHDRAW 3 times'],
       ['If that happens, wait a plant-minute.', 'the next look at the temperature is minutes away', 'Withdraw by the rule below']],
-  5: [['You dilute, insert the rods and withdraw them, and the plant is back where it started.', 'a summary of the actions', ['Lower the BORON target', 'hold INSERT for 10 steps', 'tap WITHDRAW 3 times']]]
+  5: [['You dilute, insert the rods and withdraw them, and the plant is back where it started.', 'a summary of the actions', ['Lower the Boron box', 'hold INSERT for 10 steps', 'tap WITHDRAW 3 times']]]
   },
   breaks: [
     { name: 'the top of the temperature band moved', check: 'numbers', step: 1, run: function (x) { x.s.accs[2].tol += 1; } },

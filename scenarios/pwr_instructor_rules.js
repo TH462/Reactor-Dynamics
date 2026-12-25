@@ -325,16 +325,16 @@
   RD.INSTRUCTOR_NOTES = {
     'pwr_heatup-2': ["If SCRAM reads SCRAMMED / PRESS TO"],
     'pwr_heatup-8': ["If the heaters are on now, the", "Each opening slows the clock.", "It also fills the relief tank, until"],
-    'pwr_heatup-14': ["If SOURCE RANGE rises or REACTOR POWER"],
-    'pwr_startup-8': ["If SOURCE RANGE passes 2.0e4, the rods"],
+    'pwr_heatup-14': ["If Source range rises or Reactor power"],
+    'pwr_startup-8': ["If Source range passes 2.0e4, the rods"],
     'pwr_startup-9': ["If you skip this, the reactor trips"],
-    'pwr_startup-11': ["If INTER RANGE settles lower, tap WITHDRAW"],
-    'pwr_startup-13': ["If REACTOR POWER reads above 5 %,", "Then tap INSERT 5 times in one", "This takes about 30 taps.", "If STEAM GENERATOR LEVEL stops rising for"],
+    'pwr_startup-11': ["If Interm. range settles lower, tap WITHDRAW"],
+    'pwr_startup-13': ["If Reactor power reads above 5 %,", "Then tap INSERT 5 times in one", "This takes about 30 taps.", "If Steam gen. level stops rising for"],
     'pwr_startup-16': ["If BLOCK is dark or the block"],
-    'pwr_raise_power-1': ["LATCH does not work while the cause", "The card names the cause."],
-    'pwr_lower_power-2': ["A faster RATE makes the steam dump"],
+    'pwr_raise_power-1': ["LATCH does not work while the cause"],
+    'pwr_lower_power-2': ["A faster Load rate makes the steam dump"],
     'pwr_lower_power-4': ["At 5 MW/min the coolant gets hot"],
-    'pwr_lower_power-5': ["If it gets hotter than that, the", "If COOLDOWN RATE reads below −30 °F/hr", "The water keeps cooling until you withdraw"],
+    'pwr_lower_power-5': ["If it gets hotter than that, the", "If Cooldown rate reads below −30 °F/hr", "The water keeps cooling until you withdraw"],
     'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,"]
   };
 })();
