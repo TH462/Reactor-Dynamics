@@ -20,9 +20,12 @@ if (one) {
       if (stuck) bad.push('step ' + (step + 1) + ': ' + d.t); }); }, to_step: broken ? 4 : undefined });
   console.log(JSON.stringify({ end: r.end, tried: tried, bad: bad, unread: r.unread || [] })); process.exit(0);
 }
-var L = (only ? [only] : IDS.concat('pwr_raise_power!')), out = {}, live = 0, pass = 0, fail = 0;
+var L = (only ? [only] : IDS.concat('pwr_raise_power!')), out = {}, live = 0, pass = 0, fail = 0, POOL = Math.max(1, +process.env.RD_FORK_JOBS || 4);
+/* the line run_ci_shards reads to prove the runner keeps to the children run_all gives it; a --route that names no ride stops here */
+var route = (process.argv.filter(function (a) { return /^--route=/.test(a); })[0] || '').slice(8); if (route) L = L.filter(function (x) { return x.indexOf(route) >= 0; });
+console.log(L.length + ' runs, ' + POOL + ' at a time'); if (!L.length) process.exit(1);
 (function next() {
-  while (live < 4 && L.length) (function (id) { live++; cp.execFile(process.execPath, [__filename, '--ride=' + id], { maxBuffer: 1 << 26 }, function (e, so, se) { live--; var o; try { o = JSON.parse(so.trim().split('\n').pop()); } catch (x) { o = { end: 'no result: ' + String(se).slice(0, 300), bad: [], tried: 0, unread: [] }; }
+  while (live < POOL && L.length) (function (id) { live++; cp.execFile(process.execPath, [__filename, '--ride=' + id], { maxBuffer: 1 << 26 }, function (e, so, se) { live--; var o; try { o = JSON.parse(so.trim().split('\n').pop()); } catch (x) { o = { end: 'no result: ' + String(se).slice(0, 300), bad: [], tried: 0, unread: [] }; }
     var br = /!$/.test(id), good = o.end === 'complete' && o.tried > 0 && !o.bad.length, ok = br ? o.bad.length > 0 : good; if (ok) pass++; else fail++;
     console.log((ok ? '  PASS  ' : '  FAIL  ') + (br ? '   red when broken: a press that came before its turn is not credited' : id + ': every action done while paused leaves something to do') + '\n        ' + o.end + ', ' + o.tried + ' actions tried' + (o.bad.length ? '; stands still after ' + o.bad.join(' | ') : '') + (o.unread.length ? '; not played: ' + o.unread.join(' | ') : ''));
     next(); }); })(L.shift());
