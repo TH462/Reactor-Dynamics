@@ -1083,6 +1083,8 @@ function ck(name, ok, detail) {
   var QO = await session({ width: 1366, height: 768 });
   await qwStart(QO.page, 'pwr_raise_power');
   await QO.page.evaluate(function () {
+    /* the two rows before it are read live: RATE 2 and BORON 900 are typed */
+    RD.__dev.service().handleCommand({ action: 'set_load_rate', mwe_per_min: 2 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 });
     var st = RD.__dev.service().instructor.checklist.proc.steps[1];
     var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; })];
     e.v = 99; e.overtaken.v = -99;

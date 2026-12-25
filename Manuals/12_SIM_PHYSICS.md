@@ -632,8 +632,8 @@ checklist hands you), dialling **30 MWe** on the sourced **5 %/min** raise ramp 
 
 **The ramp buys the time; the rods use it.** At the startup's 920 ppm of boron the reactor answers a
 change of temperature weakly, so a given steam demand cools the loop a long way before power follows.
-Withdraw rods as you raise load. The raise-power walkthrough takes the first stage in two moves
-(15, then 30 MWe): hands off, the 15 MWe move bottoms at **19.4 %**.
+Withdraw rods as you raise load, or lower the boron first and raise the load slowly. The raise-power
+walkthrough does the second: at 2 MWe a minute the level never went below **21 %**.
 
 **LOWERING load runs the same coupling backwards, and it walks too, at the operator's RATE**
 (**03** §12.2). Less steam drawn, Tavg rises, the loop expands, and the pressurizer **swells**. A walk
