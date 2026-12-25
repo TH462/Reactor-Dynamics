@@ -3644,11 +3644,11 @@
               hl_watch: ['ΔREF', 'Boron Concentration'], tick: 'ΔREF above +5.0 °F', wait_speed: 10, label: 'ΔREF above +5.0 °F' }
           ],
           hl: ['Load Rate', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration', 'ΔREF'] },
-        { text: 'Lower the boron again and raise the load to 100 MW.',
+        { text: 'Raise the load to 100 MW and lower the boron again.',
           do: [
-            RP_LATCH([2, 3, 4]), RP_RATE([0, 1, 2, 3, 4]),
-            { t: 'Type 860 in the BORON box and press Enter.', rows: [1, 2, 3, 4], until: { p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5 } },
-            { t: 'Type 100 in LOAD and press Enter.', rows: [2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
+            RP_LATCH([1, 2, 3, 4]), RP_RATE([0, 1, 2, 3, 4]),
+            { t: 'Type 100 in LOAD and press Enter.', rows: [1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
+            { t: 'Type 860 in the BORON box and press Enter.', rows: [2, 3, 4], until: { p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5 } },
             { t: 'Wait for OUTPUT to read 90 MW.', rows: [3, 4] },
             RP_OUT([3, 4], '−7.0', -3.917, 10), RP_IN([3, 4], '+7.0', 3.917), RP_PACE([3, 4], '−7.0', '+7.0'), RP_LETDOWN([2, 3, 4])
           ],
@@ -3660,8 +3660,8 @@
           cmd: { action: 'set_load_target', mwe: 100 }, hold: 2580, wait_hint: false, accs_ordered: true,
           predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
           trend: ['tavg', 'tref', 'mwe', 'power'], window: 1800, pair: ['tavg', 'tref'],
-          accs: RP_KEPT(2, { keep: false, cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 } }).concat([
-            { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5, hl: ['Load Setpoint'], tick: 'LOAD set to 100 MW', wait_speed: 1, label: 'LOAD set to 100 MW' },
+          accs: (function (k) { return [k[0], { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5, hl: ['Load Setpoint'], tick: 'LOAD set to 100 MW', wait_speed: 1, label: 'LOAD set to 100 MW' }, k[1]]; })(
+            RP_KEPT(2, { keep: false, cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 } })).concat([
             { p: 'mwe_output', op: '>=', v: 49.5, hl: ['Rod Speed — Normal', 'Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 50 MW', wait_speed: 10,
               note: 'You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself.', label: 'OUTPUT 50 MW' },
             { p: 'mwe_output', op: '>=', v: 89.5, hl: ['Rod Speed — Normal', 'Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 90 MW', wait_speed: 10,
@@ -3690,8 +3690,8 @@
         { text: 'Let the plant settle at 100 MW. Keep ΔREF between −5.0 and +5.0 °F.',
           do: [
             RP_LATCH([0, 1, 2]), RP_LOAD([0, 1, 2]),
-            { t: 'The rods are at 619, near the top. Lower the BORON number by 20 ppm, once.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }],
-              line: 'Rods at 619: lower BORON by 20 ppm once, then wait up to 40 plant-minutes.' },
+            { t: 'The rods are at 619, near the top. Lower the BORON number by 50 ppm, once.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }],
+              line: 'Rods at 619: lower BORON by 50 ppm once, then wait up to 40 plant-minutes.' },
             { t: 'Then wait up to 40 plant-minutes for ΔREF to rise.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }] },
             { t: 'Wait for OUTPUT to read 100 MW.', rows: [0, 1] },
             RP_OUT([0, 1, 2], '−5.0', -2.805, 5), RP_IN([0, 1, 2], '+5.0', 2.805), RP_PACE([0, 1, 2], '−5.0', '+5.0'), RP_LETDOWN([0, 1, 2])

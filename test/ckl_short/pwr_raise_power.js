@@ -10,7 +10,7 @@ module.exports = function (h) {
       ['If a tap does nothing, wait a plant-minute and tap again.', 'the pace on the face is one set a plant-minute', 'Then wait a plant-minute']]
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
-  exempt: ['Lower the boron again and raise the load to 100 MW.', 'Slow the climb for the last 10 MW.', 'Let the plant settle at 100 MW. Keep ΔREF between −5.0 and +5.0 °F.'],
+  exempt: ['Raise the load to 100 MW and lower the boron again.', 'Slow the climb for the last 10 MW.', 'Let the plant settle at 100 MW. Keep ΔREF between −5.0 and +5.0 °F.'],
   breaks: [
     { name: 'ΔREF band on the tick is not the graded one', check: 'numbers', step: 5, run: function (x) { x.s.accs[2].tol += 1; } },
     { name: 'the LETDOWN rule left behind More', check: 'taps', step: 3, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/LETDOWN/.test(d.t); }); x.s.accs[3].note += ' If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.'; } },
