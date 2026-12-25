@@ -262,8 +262,17 @@
    * index, rows: how many of its rows stayed in the first half }. Later steps move up one. On the split step the saved ticks decide: first half
    * complete lands on the second half with its own ticks, anything else on the first half. New saves carry `steps`; an older checklist save is told by
    * its `done` list, an older follow save has neither and predates the split. Returns the saved record, or a migrated copy. */
+  /* `proc.remap` = { old step count: [the new index of each old step] } (2026-12-24, raise power 10 -> 5): the saved step opens afresh, its rows graded again. */
   function splitSaved(cs, proc) {
-    var sp = proc && proc.split;
+    var sp = proc && proc.split, rm = cs && proc && proc.remap && proc.remap[cs.steps || (Array.isArray(cs.done) && cs.done.length)];
+    if (rm) {
+      var q = Object.assign({}, cs), to = rm[Math.min(cs.idx, rm.length - 1)];
+      q.idx = to; q.steps = proc.steps.length; q.cmdSeen = false; q.sawSeen = false; q.acc_streak = 0;
+      if (Array.isArray(cs.done)) q.done = proc.steps.map(function (_, i) { return i < to; });
+      if (Array.isArray(cs.done_by)) q.done_by = proc.steps.map(function (_, i) { return i < to ? cs.done_by[rm.lastIndexOf(i)] || 'auto' : null; });
+      ['accs_met', 'accs_relief', 'accs_open'].forEach(function (k) { q[k] = null; });
+      return q;
+    }
     if (!cs || !sp) return cs;
     if ((cs.steps || (Array.isArray(cs.done) && cs.done.length) || sp.steps) !== sp.steps) return cs;
     var o = Object.assign({}, cs), m = cs.accs_met;
@@ -274,6 +283,7 @@
       var first = !!m && m.slice(0, sp.rows).every(Boolean), lo = first ? sp.rows : 0, hi = first ? undefined : sp.rows;
       o.accs_met = m ? m.slice(lo, hi) : null;
       o.accs_relief = cs.accs_relief ? cs.accs_relief.slice(lo, hi) : null;
+      o.accs_open = cs.accs_open ? cs.accs_open.slice(lo, hi) : null;
       o.cmdSeen = false; o.sawSeen = false; o.acc_streak = 0;   // the step's own command and streak belonged to the undivided step
       if (first) { o.idx = sp.at + 1; if (Array.isArray(o.done)) { o.done[sp.at] = true; o.done_by[sp.at] = 'auto'; } }
     }
@@ -2469,7 +2479,7 @@
     /* `ever`: the board has shown this action done at some time in this step. The card draws no done mark without it (a wrong number typed in LOAD, 2026-12-24) */
     var ever = old.ever || []; c.didOn = { idx: c.idx, ever: now.map(function (m, i) { return m || !!ever[i]; }), from: st.do.map(function (d, i) { return from[i] != null ? from[i] : d.until && d.until.down && d.rows.indexOf(row) >= 0 ? bank : null; }), on: null };
     c.didOn.on = st.do.map(function (d, i) { var u = d.until, f = c.didOn.from[i];
-      return !!(u && u.latch && (was[i] || (d.rows.indexOf(row) >= 0 && (u.down ? bank <= (u.pred_1m && typeof pred === 'number' ? pred : f - u.down) + 0.5 : now[i])))); });
+      return !!(u && u.latch && (was[i] || (d.rows.indexOf(row) >= 0 && (u.turn ? now[i] && d.rows[d.rows.length - 1] === row : u.down ? bank <= (u.pred_1m && typeof pred === 'number' ? pred : f - u.down) + 0.5 : now[i])))); });
   };
   /* THE WAIT AFTER THE TAPS (2026-12-24). An order such as "tap WITHDRAW 3 times, then wait a plant-minute" stayed lit through the minute, so a player who does what is lit
    * tapped again: in Raise Power 124 taps and rods at 615, against 93 taps of a player who waits. Once the player has acted on a lit order (`n` or `deg`: how much one set is), the order goes
@@ -2484,27 +2494,57 @@
     var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, W = c.waitOn, now = [readParam(snapshot, 'control_bank_steps').value, readParam(snapshot, 'rhr_hx_fraction').value * 100];
     if (!W || W.idx !== c.idx || t < W.t) { c.waitOn = { idx: c.idx, t: t, v: now, i: null }; return; }
     var was = W.v, d = W.i != null ? st.do[W.i] : null, ch; W.v = now; W.t = t;
+
     /* a move against the running order can be the answer to another one that is lit (Raise Power 9: INSERT for water that is too hot, while the WITHDRAW wait runs): that one is counted from here on */
     var back = !!d && (now[d.hx ? 1 : 0] - was[d.hx ? 1 : 0]) * W.dir < -0.01, had = W.i;
     if (!d || back) { d = null;
       var on = (this._whenSt && this._whenSt.on) || [], a = c.accsState || [], row = 0; while (row < (st.accs || []).length && a[row] && a[row].met) row++;
       for (var i = 0; i < st.do.length && !d; i++) { var q = st.do[i]; if (i === had || (q.n == null && q.deg == null) || q.rows.indexOf(row) < 0 || (q.when ? !on[i] : c.didOn && c.didOn.on && c.didOn.on[i])) continue;
         var D = q.deg == null ? null : readParam(snapshot, 'tavg_tref_dev_c').value * 1.8, ask = q.deg == null ? q.n : Math.round(q.deg - D); if (!ask) ask = q.deg === 0 && D > 0 ? -1 : 1;
-        ch = q.hx ? 1 : 0; if ((now[ch] - was[ch]) * ask > 0.01) { d = q; W.i = i; W.from = was[ch]; W.dir = ask > 0 ? 1 : -1; W.ask = q.hx ? 0 : Math.min(q.deg == null ? 99 : SET_MOST, Math.abs(ask)); W.m = t; W.on = false; } }
+        ch = q.hx ? 1 : 0; if ((now[ch] - was[ch]) * ask > 0.01) { d = q; W.i = i; W.from = was[ch]; W.dir = ask > 0 ? 1 : -1; W.ask = q.hx ? 0 : Math.min(q.deg == null ? 99 : SET_MOST, Math.abs(ask)); W.m = t; W.on = false; W.all = false;
+          if (W.tap && W.tap.i !== i) W.tap = null; if (W.tap) { W.ask = W.tap.n; if (W.tap.done >= W.tap.n) W.on = W.all = true; } } }
       if (!d && back) d = st.do[had];
       if (!d) return;
     }
-    ch = d.hx ? 1 : 0; if (Math.abs(now[ch] - was[ch]) > 0.01) { W.m = t; W.on = false; }
+    ch = d.hx ? 1 : 0; if (Math.abs(now[ch] - was[ch]) > 0.01) { W.m = t; if (!W.all) W.on = false; }   // `all`: every tap is in, the rods are on their way: nothing is asked for
     var accel = (snapshot.metadata && snapshot.metadata.time_acceleration) || 1;
+    if (W.tap && !d.hx) W.tap.done = Math.max(W.tap.done, Math.min(W.tap.n, Math.floor((now[0] - W.from) * W.dir + 0.01)));   // a held button counts by the steps it moved
     if ((now[ch] - W.from) * W.dir >= W.ask - 0.5 || t - W.m >= WAIT_IDLE_S * accel) W.on = true;
-    if (t - W.m >= InstructorLayer.waitOf(st, W.i).wait_s) { W.i = null; W.on = false; var w = this._whenSt; if (w) { w.on = []; w.since = []; w.set = []; } }   // judged afresh: no margin left over from before the taps; how long the rods have been still (`still_s`) goes on
+    /* ...and the water: while ΔREF is still on its way to the band and gets there within a plant-minute at its present pace, nothing more is asked for (MEASURED, Raise Power 4: a second set was
+     * ordered at -2.7 °F, and ΔREF stood at 0.0 twenty plant-seconds later without it). Three waits at most */
+    var need = InstructorLayer.waitOf(st, W.i).wait_s, w0 = this._whenSt, m0 = w0 && w0.mean && w0.mean.tavg_tref_dev_c, off0 = d.deg == null || typeof m0 !== 'number' ? 0 : (d.deg - m0 * 1.8) * W.dir - 1.5, pace0 = ((w0 && w0.pace) || 0) * 1.8 * W.dir;
+    if (t - W.m >= need && t - W.m < 3 * need && W.on && off0 > 0 && pace0 * 60 >= off0) return;
+    if (t - W.m >= need) { W.i = null; W.on = W.all = false; W.tap = null; var w = this._whenSt; if (w) { w.on = []; w.since = []; w.set = []; } }   // judged afresh: no margin left over from before the taps; how long the rods have been still (`still_s`) goes on
   };
+  /* THE SET, COUNTED BY ITS TAPS (2026-12-24, play-test of rc36: 6 of 12 sets were asked for twice). The lit order says its number and counts the presses ("Tap WITHDRAW 4 times: 3 of 4."), and goes
+   * out with the last one. Before, the count came from the rods' travel, seconds behind the finger. `waitOn.tap` { i, n, dir, done }: the order lit now; `n` follows ΔREF until the first tap, then stands. */
+  InstructorLayer.prototype._tapOrder = function (snapshot, st) {
+    var c = this.checklist, W = c.waitOn, a = c.accsState || [], row = 0, on = (this._whenSt && this._whenSt.on) || [], did = (c.didOn && c.didOn.on) || [], T = W.tap, best = -1;
+    while (row < (st.accs || []).length && a[row] && a[row].met) row++;
+    if (row >= (st.accs || []).length) { W.tap = null; return; }
+    st.do.forEach(function (q, i) { if ((q.n == null && q.deg == null) || q.hx || q.rows.indexOf(row) < 0 || (q.when ? !on[i] : did[i])) return; if (best < 0 || (q.fix && !st.do[best].fix)) best = i; });
+    if (best < 0) { W.tap = null; return; }
+    if (T && T.i === best && T.done > 0) return;
+    var d = st.do[best], w = this._whenSt, m = w && w.mean && w.mean.tavg_tref_dev_c, D = d.deg == null ? 0 : (typeof m === 'number' ? m : readParam(snapshot, 'tavg_tref_dev_c').value) * 1.8;
+    var x = d.deg == null ? d.n : d.deg - D, n = d.deg == null ? Math.abs(x) : Math.max(1, Math.min(SET_MOST, Math.round(Math.abs(x))));
+    if (T && T.i === best && T.dir === (x < 0 ? -1 : 1) && T.n - Math.min(SET_MOST, Math.abs(x)) < 0.8 && Math.min(SET_MOST, Math.abs(x)) - T.n < 1.8) return;   // steady on a noisy gauge; while ΔREF falls the number goes up two at a time, not one every few seconds
+    W.tap = { i: best, n: n, dir: x < 0 ? -1 : 1, done: 0 };
+  };
+  /* a tap on the CONTROL rods, when the command comes down (also while paused) */
+  InstructorLayer.prototype._tapSeen = function (command) {
+    var c = this.checklist, W = c && !c.complete && c.waitOn, T = W && W.idx === c.idx && W.tap, k = +command.steps || 0;
+    if (!T || !k || /shutdown/.test(command.group_id || '') || (k > 0 ? 1 : -1) !== T.dir || T.done >= T.n) return;
+    T.done = Math.min(T.n, T.done + Math.abs(k));
+    if (W.i == null) { W.i = T.i; W.from = W.v[0]; W.dir = T.dir; W.ask = T.n; W.on = W.all = false; }
+    W.m = W.t; if (W.i === T.i && T.done >= T.n) W.on = W.all = true;
+  };
+  InstructorLayer.prototype._doTap = function () { var c = this.checklist, W = c && !c.complete && c.waitOn; if (W && W.idx === c.idx && W.i == null) this._tapOrder(this._lastSnapshot, c.proc.steps[c.idx]); var T = W && W.idx === c.idx && !W.on && W.tap; return T ? { i: T.i, n: T.n, dir: T.dir, done: T.done } : null; };
   /* the entry that counts for order i: itself, else the pace, else an action with `wait_s` that shares a row */
   InstructorLayer.waitOf = function (st, i) { var d = st.do[i], o = d.wait_s ? [d] : st.do.filter(function (q) { return q.wait_s && q.n == null && q.deg == null && q.rows.some(function (r) { return d.rows.indexOf(r) >= 0; }); }); return o[0] || { wait_s: 60 }; };
   InstructorLayer.prototype._doWait = function () {
     var c = this.checklist, W = c && !c.complete && c.waitOn; if (!W || W.idx !== c.idx || W.i == null || !W.on) return null;
     var st = c.proc.steps[c.idx], e = InstructorLayer.waitOf(st, W.i), step = e.wait_s / 12;   // twelve numbers a wait: the card is drawn again only when one changes
-    return { i: W.i, k: st.do.indexOf(e), el: Math.floor((W.t - W.m) / step) * step, need: e.wait_s };
+    return { i: W.i, k: st.do.indexOf(e), el: Math.min(e.wait_s, Math.floor((W.t - W.m) / step) * step), need: e.wait_s, more: W.t - W.m >= e.wait_s };   // `more`: the count is over and ΔREF is still on its way back by itself (`_waitTick`)
   };
   /* A NUMBER THE CARD WORKS OUT (`num`, RD.CklShort): once a step, so that it does not change while the player types it. In fives: Lower Power 1's check takes 10 ppm either way. Not saved: a loaded game works it out again */
   InstructorLayer.prototype._doNum = function () {
@@ -2521,7 +2561,7 @@
   InstructorLayer.prototype._shortReads = function (list, key) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], self = this, snapshot = this._lastSnapshot;
     if (!st || !st.do || !st[list] || !snapshot) return null;
-    return st[list].map(function (d) { var p = key ? d[key] : d; return !!(p && self._grade(snapshot, p).met); });
+    return st[list].map(function (d) { var p = key ? d[key] : d; return !!(p && (p.turn ? !(self._whenSt && self._whenSt.low && !self._whenSt.low.up) : self._grade(snapshot, p).met)); });
   };
   /* WHICH RULES OF A SHORT STEP APPLY NOW (an action's `when`, RD.CklShort; 2026-12-24): one true or false an action. Display only, it grades nothing. It reads
    * what the player reads (`readParam`: the gauges and the controls, Hard Rule 1).
@@ -2538,6 +2578,8 @@
     var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, w = this._whenSt, key = c.procedure_id + '#' + c.idx;
     if (!w || w.key !== key || w.c !== c || t < w.t) w = this._whenSt = { key: key, c: c, on: [], since: [], set: [], mean: {} };
     Object.keys(WHEN_MEAN).forEach(function (p) { var r = readParam(snapshot, p).value; w.mean[p] = typeof w.mean[p] !== 'number' || typeof r !== 'number' ? r : r + (w.mean[p] - r) * Math.exp(-(t - w.t) / WHEN_MEAN[p]); });
+    /* how fast ΔREF moves, °C a plant-second, over the last 20 */
+    var H = w.hist || (w.hist = []); H.push([t, w.mean.tavg_tref_dev_c]); while (H.length > 2 && t - H[1][0] >= 20) H.shift(); w.pace = t - H[0][0] >= 10 ? (H[H.length - 1][1] - H[0][1]) / (t - H[0][0]) : 0;
     w.t = t; var bank = readParam(snapshot, 'control_bank_steps').value; if (w.bankT == null || bank !== w.bank) { w.bank = bank; w.bankT = t; }
     return st.do.map(function (d, i) {
       if (!d.when) return false;
@@ -2549,6 +2591,7 @@
         if (was && b) q = Object.assign({}, q, q.op === '~' ? { tol: (q.tol != null ? q.tol : 1) + b } : { v: q.v + (/</.test(q.op) ? b : -b) });
         if (self._predMet(v, q)) return; all = false; if (!b) set = false;
       });
+      if (d.turn && !self._turned(w, d, t)) all = false;
       var pressed = set !== w.set[i]; w.set[i] = set;   // also true on the first look
       if (pressed) { w.on[i] = all; w.since[i] = null; }
       else if (all === was) w.since[i] = null;
@@ -2556,6 +2599,23 @@
       else if (t - w.since[i] >= WHEN_HOLD_S) { w.on[i] = all; w.since[i] = null; }
       return w.on[i];
     });
+  };
+  /* `turn: true` ON A ROD RULE (2026-12-24, play-test of rc36): after a load increase ΔREF falls for minutes and comes back by itself, so "below -1.5, tap WITHDRAW" says nothing while it
+   * falls. MEASURED, Raise Power 4 with no taps: -7 °F at 90 s, -14.8 at 199 s, back in the band by 420 s; obeying the rule on the way down cost 16 to 21 taps. ΔREF has turned when its mean stands
+   * TURN_F above its lowest, or has made no new low for TURN_S plant-seconds. Counted afresh each time ΔREF goes below the rule's number. */
+  var TURN_C = 0.28, TURN_S = 60;
+  InstructorLayer.prototype._turned = function (w, d, t) {
+    var q = [].concat(d.when).filter(function (x) { return x.p in WHEN_MEAN; })[0], v = q && w.mean[q.p], W = this.checklist.waitOn, L = w.low;
+    if (!L && W && W.idx === this.checklist.idx && W.low && t >= W.low.t && t - W.low.t < TURN_S) L = w.low = Object.assign({}, W.low);   // a loaded game goes on where it was
+    /* a new LOAD starts ΔREF falling afresh: a low from before it says nothing (MEASURED, 150 s cold before LOAD was typed: WITHDRAW lit at −5.3 °F with ΔREF still falling to −9.1) */
+    var ld = readParam(this._lastSnapshot, 'load_cmd_mwe').value; if (L && L.ld != null && L.ld !== ld) L = w.low = null;
+    if (typeof v !== 'number') return true;
+    if (v > q.v + WHEN_BAND[q.p]) { w.low = null; if (W) W.low = null; return true; }
+    if (!L) { if (v < q.v) w.low = { v: v, t: t, up: false, ld: ld }; if (W) W.low = w.low; return false; }
+    if (v < L.v - 0.06) { L.v = v; L.t = t; }
+    if (v >= L.v + TURN_C || t - L.t >= TURN_S) L.up = true;
+    if (L.up) L.t = t; if (W) W.low = L;
+    return L.up;
   };
   InstructorLayer.prototype._grade = function (snapshot, pred) {
     var r = readParam(snapshot, pred.p);
@@ -2927,6 +2987,7 @@
          * BEFORE `_accsCmdWatch` so a press that ticks a cmd row is credited to that row's head. */
         this.checklist.cmdSeenHead = this._accsActiveHead(this.checklist, cst);
       }
+      if (command.action === 'rod_nudge') this._tapSeen(command);
       if (cst) this._accsCmdWatch(this.checklist, cst, command);   // multi-check-off cmd entries
       /* `act_pause_s`: the press that answers the ask RELEASES ITS HOLD HERE, not on the next tick —
        * the hold has stopped the clock, so there is no next tick until something lets go. */
@@ -3158,6 +3219,20 @@
                             !(t_ != null && ax.missT != null && t_ - ax.missT >= BAND_RELEASE_S))) {
           ax.met = false; ax.bandHeld = false;  // left the band — the check-off comes back off
         }
+      }
+      /* A PRESS THAT CAME BEFORE ITS TURN (2026-12-24, play-test of rc36). A row that only a press can meet is deaf while a row above it is open, and with the clock paused right after Continue
+       * the first rows have not been read yet. MEASURED, Raise Power 4: 15 typed while paused, LOAD read 15, the action was marked done, the check stayed open and nothing was marked. The board
+       * is the evidence: once the row's turn has come, it is met when every action that begins at this row reads done (`until`), for as many readings as any other row. */
+      if (en && en.cmd && !en.p && !en.drop && !ax.met && !blocked && st.do) {
+        var own = st.do.map(function (d, k) { return d.rows[0] === i && !d.fix && !d.when && !d.pace ? k : -1; }).filter(function (k) { return k >= 0; }), dm = own.length ? this._doMet() : null;
+        ax.streak = dm && own.every(function (k) { return st.do[k].until && dm[k]; }) ? ax.streak + 1 : 0;
+        if (ax.streak >= ACC_STABLE_N) ax.met = true;
+      }
+      /* "LOWERED BY" (`drop: { p, by }`): the number must stand that far below what it read when the step opened. A press of the box alone ticked Hold Power 1 when the boron was RAISED */
+      if (en && en.drop && !ax.met) {
+        var dv = readParam(snapshot, en.drop.p).value; if (typeof dv === 'number') { if (ax.open == null) ax.open = dv;   // saved (`accs_open`)
+         
+          ax.streak = dv <= ax.open - en.drop.by + 0.5 ? ax.streak + 1 : 0; if (ax.streak >= ACC_STABLE_N && !blocked) ax.met = true; }
       }
       /* A ROW-LEVEL `overtaken` (#670 relations plan, raise power 4, 2026-10-15) — `{p, op, v, or?,
        * label}` on an `accs` entry: the plant condition under which THIS ROW no longer applies while
@@ -3631,7 +3706,7 @@
         this._cmdEvidence(typeof en.cmd === 'string' ? { action: en.cmd } : en.cmd, command);
       /* `exact`: a row whose number is one the card names whole (boron 855). The press alone is not the evidence, the row's own reading is, a tick later: another
        * number would tick it, and boron typed 920 for 680 ended Lower Power in a trip 64 plant-minutes on (MEASURED 2026-12-24). The right number ticks as before. */
-      if (!blocked && matches && !(en.exact && en.p)) state[i].met = true;
+      if (!blocked && matches && !(en.exact && en.p) && !en.drop) state[i].met = true;
       /* AN OUT-OF-TURN PRESS MUST SAY SO (#759, OWNER RULING 2026-09-15: "Fix the text AND say
        * why"). Measured on the shipped pool before this: with rung 5a unmet (source range at
        * 501 counts per second against a 700 target) pressing Plot point added real points —
@@ -4276,7 +4351,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), do_wait: this._doWait(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
@@ -4448,6 +4523,7 @@
         accs_met: this.checklist.accsState
           ? this.checklist.accsState.map(function (a) { return !!a.met; }) : null,
         accs_relief: accsRelief(this.checklist.accsState),
+        accs_open: this.checklist.accsState ? this.checklist.accsState.map(function (a) { return a.open == null ? null : a.open; }) : null,   // `drop`: what the number read when the step opened; absent in an older save: the reading at the load
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
         wait_on: this.checklist.waitOn && this.checklist.waitOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.waitOn)) : null,   // the wait after the taps; absent in an older save: none
         more_on: this._moreShown(),   // a short step's `more_if` lines already shown; absent in an older save: none
@@ -4515,7 +4591,7 @@
            * overtaken:false). A save without the field (older) restores both as false — the old
            * behaviour, a missing note, never a wrong latch. */
           accsState: cs.accs_met ? cs.accs_met.map(function (m, i) {
-            return reliefState(m, cs.accs_relief, i);
+            var a = reliefState(m, cs.accs_relief, i); if (cs.accs_open && cs.accs_open[i] != null) a.open = cs.accs_open[i]; return a;
           }) : null,
           // Precondition VERDICTS are DERIVED state — never saved; the first step() tick
           // after a restore regrades them against the live plant.
