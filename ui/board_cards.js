@@ -63,7 +63,7 @@
   var TAGS;
   /* the parts a press on the plant finds for each machine of the panel */
   var HIT = { 'Coolant pump': ['imrobpq4a70'], Pressurizer: ['pressurizer'], 'Relief valves': ['porv', 'imrsi2svtgn', 'bdSafetyValve', 'imrppb3kuav'], 'Main feed': ['imrobph7xrq', 'imrqvzbd9hd', 'imrqrnclhn'], 'Auxiliary feed': ['ims2k81zwi8', 'imrpp2g2m8k'], 'Main steam valve': ['imrpp99kx2y'], 'Steam dump': ['imrprmm4u5q'], 'Steam to air': ['imsgu6qi776'],
-    Turbine: ['turbineGenerator', 'imrr45syy4v'], Condenser: ['condenser', 'coolingTower'], Charging: ['imrqp87ueqb', 'imrmsjta95r'], 'Safety injection': ['imrobnzlha1', 'ims3vqox0fc'], Accumulator: ['imrppx5n1ay', 'imrppxt2aqd'], 'Control rods': ['reactorVessel'] };
+    Turbine: ['turbineGenerator', 'imrr45syy4v'], Condenser: ['condenser', 'coolingTower'], Charging: ['imrqp87ueqb', 'imrmsjta95r'], 'Safety injection': ['imrobnzlha1', 'ims3vqox0fc'], Accumulator: ['imrppx5n1ay', 'imrppxt2aqd'] };
 
   /* THE CONTAINMENT BUILDING, behind everything: one unbroken wall, dome and floor. Inside: reactor, coolant pump, pressurizer with its relief valves
    * and relief tank, steam generator, accumulator with its valve. Outside: charging and injection pumps and their tanks, auxiliary feed, main steam
@@ -76,6 +76,9 @@
     primary: 'M1003 501V463A43 43 0 0 1 1089 463V501H1099V513A53 49 0 0 1 994 513V501Z',
     secondary: 'M986 302A60 50 0 0 1 1105 302V426L1099 445V497H1092V463A46 46 0 0 0 1000 463V497H993V445L986 426Z'
   };
+  /* THE REACTOR too (owner, 2026-12-25: "For the primary loop should we highlight the coolant in the reactor and for reactivity we highlight the control and fuel rods?").
+   * Reactor: rods, drives, fuel and the core's glow. Primary: the water round them and the shell that holds it. In the drawing's own units; VES puts them on the board. */
+  var VESSEL = { primary: 'M424 198V178H438V144H420A140 90 0 0 0 140 144H122V178H136V538A142 64 0 0 0 424 538V312M424 230V280', reactor: 'M198 -32H362V268H386V466H174V268H198Z' }, VES = [0.4965, -49.5, 54.6], RODX = [217, 259, 301, 343];
   /* The containment's own systems, as faint line work: only what this plant models. Neither has a control. Spray pipe with its nozzles under the
    * dome, four fan coolers, and the water a break leaves on the floor (the engine has no level for it, so: no scale, no figure). */
 
@@ -318,7 +321,21 @@
     new MutationObserver(function (L) { if (!queued && L.some(function (m) { return /glow|hl-|bd-key/.test((m.oldValue || '') + m.target.getAttribute('class')); })) { queued = true; requestAnimationFrame(function () { queued = false; guide(); }); } }).observe(stage, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     /* today's board writes this box's unit in its caption, which the panel does not show: a pressure, or by hand the valve's opening */
     el.advU = mk('span', 'bd-num-unit'); var fr = tile('bdAdvSp').querySelector('.bd-num-frame'); fr.insertBefore(el.advU, fr.querySelector('.bd-num-steps'));
-    leads(); var k0 = keep0; keep0 = null; show(k0);
+    split(); leads(); var k0 = keep0; keep0 = null; show(k0);
+  }
+  /* the reactor's drawing in two layers by who controls them, each able to step back alone. The drawing keeps its parts and their order: runs of neighbours get a common parent */
+  function split() {
+    var s = tile('reactorVessel').querySelector('svg'), g = null, was = ''; el.rvg = { reactor: [], primary: [] };
+    [].slice.call(s.children).forEach(function (c) {
+      if (c.tagName === 'defs') return; var o = c.matches('.rv-core-pulse, [data-role="rv-cherenkov"]') || c.querySelector('[data-role="fuel-pin"], [data-role="rv-rods"]') ? 'reactor' : 'primary';
+      if (o !== was) { g = sv('g', { 'class': 'cc-rv', 'data-own': o }); s.insertBefore(g, c); el.rvg[o].push(g); was = o; } g.appendChild(c);
+    });
+  }
+  /* the same for a press or the pointer: rods, drives and core, or the water and the shell round them */
+  function vessel(x, y) {
+    var a = LAY.at.reactorVessel, u = (x - a.x - VES[1]) / VES[0], v = (y - a.y - VES[2]) / VES[0];
+    if (v > -30 && v < 604 && ((u > 200 && u < 360 && v < 128) || (u > 180 && u < 380 && v > 272 && v < 464) || (v >= 128 && v <= 272 && RODX.some(function (r) { return Math.abs(u - r) < 13; })))) return { k: 'reactor', m: 'Control rods', i: 'reactorVessel' };
+    return u > 122 && u < 438 && v > 60 && v < 604 && (v < 538 || Math.pow((u - 280) / 142, 2) + Math.pow((v - 538) / 64, 2) < 1) && (v > 144 || Math.pow((u - 280) / 140, 2) + Math.pow((v - 150) / 90, 2) < 1) ? { k: 'primary', m: 'Coolant pump', i: 'water' } : null;
   }
   /* THE PANEL'S HEIGHT goes to its rows (owner, 2026-12-25: "There's some blank space on the board. What should we do with it?"): one row height for all six tabs, the largest at which the
    * fullest of them fits. Worked out once, at the board's first paint: its figures must stand in it. */
@@ -341,6 +358,7 @@
     ['cc-wash', 'cc-wall', 'cc-core'].forEach(function (n) { sv('path', { d: WALL, 'class': n }, c); });
     el.stage.insertBefore(g, el.stage.firstChild); el.backs = g; setting();
     var h = sv('svg', { 'class': 'cc-sg', width: 2400, height: 1600, 'aria-hidden': 'true' }, el.stage); el.sg = {}; el.shade = {}; var SG = 'translate(' + (LAY.at.steamGenerator.x - 960) + ' ' + (LAY.at.steamGenerator.y - 245) + ')'; Object.keys(STEAM_GEN).forEach(function (k) { el.sg[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-half cc-g-' + k }, h); el.shade[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-shade' }, h); });
+    var V = LAY.at.reactorVessel, M = 'matrix(' + [VES[0], 0, 0, VES[0], V.x + VES[1], V.y + VES[2]] + ')'; el.rv = {}; Object.keys(VESSEL).forEach(function (k) { el.rv[k] = sv('path', { d: VESSEL[k], transform: M, 'vector-effect': 'non-scaling-stroke', 'class': 'cc-half cc-quiet cc-g-' + k }, h); });
   }
   /* ---- WITH A SYSTEM OPEN THE REST STEPS BACK (owner, 2026-12-25: "Dim the sections that are not being controlled when a control card is open.") ----
    * Opacity on whole machines, pipes and names, set only when it changes; the drawing dims more than the text. Dimmed means ONE thing: this panel
@@ -353,7 +371,8 @@
   function dim() {
     if (!el || !el.sg) return; var G = el.guide || {}, H = el.hot || {};
     LAY.items.forEach(function (q) {
-      var id = q[0], a = LAY.parts[id], e = el.tiles[id] || (el.tiles[id] = tile(id)), v = level(id === 'reactorVessel' ? 'reactor' : a ? a[0] : TEES[id] || 'primary');
+      var id = q[0], a = LAY.parts[id], e = el.tiles[id] || (el.tiles[id] = tile(id)), v = level(a ? a[0] : TEES[id] || 'primary');
+      if (id === 'reactorVessel') { var c = level('reactor'), w = level('primary'); v = Math.min(c, w); el.rvg.reactor.forEach(function (g) { set(g, c > v ? c : 0); }); el.rvg.primary.forEach(function (g) { set(g, w > v ? w : 0); }); }   // the same: rods and core, or the water and its shell
       if (id === 'steamGenerator') {   // two systems in one machine: the half that is not in hand steps back
         var p = level('primary'), s = level('secondary'); v = p && s ? Math.min(p, s) : 0; el.shade.primary.style.opacity = p > v ? '' : 0; el.shade.secondary.style.opacity = s > v ? '' : 0;
       } set(e, v);
@@ -390,14 +409,14 @@
     b.addEventListener('click', function () { show(open === k ? null : k); });
     ['mouseenter', 'focus'].forEach(function (v) { b.addEventListener(v, function () { near(k); }); }); ['mouseleave', 'blur'].forEach(function (v) { b.addEventListener(v, function () { near(null); }); });
   }
-  function parts(k) { return [el.tabs[k], el.sg[k]].filter(Boolean); }
+  function parts(k) { return [el.tabs[k], el.sg[k], el.rv[k]].filter(Boolean); }
   /* what stands under the pointer: k the tab that controls it, m its machine. A free place: nothing */
   function sysAt(e) {
     if (e.target.closest('button, input, .cc-panel, .bd-pop')) return null;
     var t = e.target.closest('.cc-tag'); if (t) return { k: el.tags[t.getAttribute('data-tag')].g, m: null };
     var R = el.stage.getBoundingClientRect(), z = R.width / 2400, x = (e.clientX - R.left) / z, y = (e.clientY - R.top) / z, q = LAY.at.steamGenerator, u = x - q.x, v = y - q.y, r;
     if (u > 24 && u < 148 && v > 17 && v < 321) return { k: v > 255 || (u > 38 && u < 134 && v > 174) ? 'primary' : 'secondary', m: null };
-    if (r = part(x, y, 2)) return r;
+    if (r = vessel(x, y) || part(x, y, 2)) return r;
     var id = null, d = 9; LAY.ways.forEach(function (w) { for (var i = 2; i < w.length; i++) { var a = w[i - 1], b = w[i], f = b[0] - a[0], g = b[1] - a[1], s = Math.max(0, Math.min(1, ((x - a[0]) * f + (y - a[1]) * g) / (f * f + g * g || 1))), h = Math.hypot(x - a[0] - s * f, y - a[1] - s * g); if (h < d) { d = h; id = w[0]; } } });
     if (id) { t = LAY.whose[id]; r = part(x, y, 34, t); return { k: t, m: r && r.m, i: id }; }
     if (r = part(x, y, 12)) return r;
@@ -406,7 +425,7 @@
   }
   function part(x, y, g, pg) {
     var o = null, F = LAY.o.fans; Object.keys(HIT).forEach(function (n) { HIT[n].forEach(function (i) {
-      var a = LAY.parts[i] || (i === 'reactorVessel' ? ['reactor', LAY.at[i].x + 21, LAY.at[i].y, 145, LAY.at[i].h] : null); if (o || !a || (pg && a[0] !== pg)) return;
+      var a = LAY.parts[i]; if (o || !a || (pg && a[0] !== pg)) return;
       if (x >= a[1] - g && x <= a[1] + a[3] + g && y >= a[2] - g && y <= a[2] + a[4] + g) o = { k: a[0], m: n, i: i }; }); });
     if (!o && F && x > F[0][0] - 12 && x < F[1][0] + 12 && y > F[0][1] - 12 && y < F[2][1] + 12) o = { k: 'containment', m: 'Cooling' };
     return o;
@@ -421,7 +440,7 @@
     var want = {}; ids.forEach(function (i) { ACT[i].forEach(function (t) { want[t] = 1; }); }); var key = Object.keys(want).join(); if (!el || (el.act || '') === key) return; el.act = key;
     [].forEach.call(el.stage.querySelectorAll('.cc-hit, .cc-full'), function (x) { x.classList.remove('cc-hit', 'cc-full'); }); el.glow.textContent = '';
     Object.keys(want).forEach(function (t) {
-      if (BIT[t]) { tile(BIT[t][0]).classList.add('cc-full'); return; } var w = LAY.ways.filter(function (q) { return q[0] === t; })[0];
+      if (BIT[t]) { tile(BIT[t][0]).classList.add('cc-full'); if (BIT[t][0] === 'reactorVessel') el.rvg.reactor.forEach(function (g) { g.classList.add('cc-full'); }); return; } var w = LAY.ways.filter(function (q) { return q[0] === t; })[0];
       if (!w) { tile(t).classList.add('cc-hit'); return; }
       [].forEach.call(el.stage.querySelectorAll('[data-pipe="' + t + '"]'), function (g) { g.classList.add('cc-full'); }); sv('polyline', { points: w.slice(1).map(function (a) { return a.join(','); }).join(' '), 'data-hit': t, style: 'stroke-width:' + (LAY.pipes.filter(function (q) { return q[0] === t; })[0][4] + 7) }, el.glow);
     }); bits();
