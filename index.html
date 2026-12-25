@@ -69,8 +69,7 @@
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
-    <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
+    <span class="brand-ver" id="brandVer" title="The version. See the changelog."></span>
     <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
@@ -95,6 +94,8 @@
          `.hero .sub`. -->
     <p class="sub" data-flag="walkthroughs"
        data-flag-off="Real reactor physics, a whole plant you take from cold shutdown to full power and back right in your browser.">Real reactor physics, with guided walkthroughs that take you from cold shutdown to full power and back right in your browser.</p>
+    <!-- Phone widths only (landing.css). The link opens the reader's own mail program with the address filled in. -->
+    <p class="phone-note">The phone version is an early work in progress. It plays better on a desktop or laptop. <a href="mailto:?subject=Reactor%20Dynamics&amp;body=https%3A%2F%2Freactordynamics.com%2F">Email this link to yourself</a></p>
     <a class="btn" href="ui/shell.html?engine=pwr2"><i></i>Enter the control room</a>
     <div class="alt" data-flag="walkthroughs"><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start with a walkthrough &rarr;</a></div>
   </div>
@@ -105,24 +106,15 @@
        readings do not match the captions here. -->
   <figure class="board">
     <picture>
-      <source media="(max-width: 699px)" srcset="site/shots/reactor.webp" width="1180" height="1278">
+      <source media="(max-width: 699px)" srcset="site/shots/reactor.webp" width="1180" height="1421">
       <img src="site/shots/loop_1400.webp" srcset="site/shots/loop_860.webp 860w, site/shots/loop_1400.webp 1400w, site/shots/loop_2120.webp 2120w" sizes="(min-width: 1200px) calc(100vw - 456px), 100vw" width="1400" height="1119" fetchpriority="high" alt="The reactor at 100 % power: a glowing core under four control rods, with an orange pipe carrying hot water past the pressurizer to the steam generator and a green pipe bringing it back.">
     </picture>
     <figcaption class="figno"><span class="cap-whole">FIG. 1. THE REACTOR AND ITS COOLANT LOOP AT 100 % POWER</span><span class="cap-close">FIG. 1. THE REACTOR AT 100 % POWER</span></figcaption>
   </figure>
 
   <div class="act">
-    <!-- DEV-ONLY-START - build_site.js deletes this block from every published page.
-         The PWR2 physics-rebuild preview (#479): test_pwr2.html is in NOT_PUBLISHED, so a
-         published link to it would be dead. The CSS gate (html[data-channel="dev"]) still
-         guards the local/preview copies. -->
-    <a class="pwr2-dev-link" href="test_pwr2.html">🧪 PWR2 physics rebuild &mdash; dev preview
-    (true values, no instruments)</a>
-    <!-- DEV-ONLY-END -->
-    <!-- Phone widths only (landing.css). The link opens the reader's own mail program with the address filled in. -->
-    <p class="phone-note">On a phone, hold it upright. A desktop or laptop shows the whole board at once. <a href="mailto:?subject=Reactor%20Dynamics&amp;body=https%3A%2F%2Freactordynamics.com%2F">Email this link to yourself</a></p>
     <div class="ann">
-      <div class="tile lit">Alpha<br>build</div><div class="tile">Phone or<br>desktop</div><div class="tile">No<br>install</div>
+      <div class="tile">Best on<br>desktop</div><div class="tile">No<br>install</div>
       <div class="tile">Free<br>&amp; open</div><div class="tile">Works<br>offline</div><div class="tile" data-flag="walkthroughs">Guided<br>walkthroughs</div>
     </div>
   </div>
@@ -131,7 +123,7 @@
 <!-- The minutes are WT_MINS in ui/app.js, the figures the simulator's own menu shows. -->
 <section class="sec" data-flag="walkthroughs">
   <div>
-    <h2>Your first startup takes about an hour, in three parts.</h2>
+    <h2>Your first startup takes under an hour, in three parts.</h2>
     <p>You don&rsquo;t need to know anything about nuclear power. The walkthroughs explain each step, and the plant terms as they come up. If you lose the plant, start again. Two short warm-ups, Pressure Control and Steam Generator Level, come first in the menu.</p>
     <p>A real startup takes hours. You can speed up time, and the walkthroughs do it for you.</p>
   </div>
@@ -186,9 +178,9 @@
   <div><h2>Read more</h2></div>
   <div class="rows">
     <div class="row"><h3>Operator&rsquo;s manual</h3><p>Eight chapters: a first ten minutes, the board, how the plant works, running it, alarms and failures, Three Mile Island and reference tables.</p><a href="manuals/index.html">Open the manual</a></div>
-    <div class="row"><h3>Physics</h3><p>Four experiments to try, and how the numbers compare with published ones.</p><a href="physics.html">Physics page</a></div>
+    <div class="row"><h3>Physics</h3><p>What you can learn from the plant, and what the simulator models.</p><a href="physics.html">Physics page</a></div>
     <div class="row"><h3>Roadmap</h3><p>One person builds this, so there are no dates. This is the order of work.</p><a href="roadmap.html">Roadmap</a></div>
-    <div class="row" data-flag="lab"><h3>Atomic Sandbox <small>v0.1.0</small></h3><p>An early experiment: watch neutrons in a block of fuel. A very early work in progress: expect rough edges and changes.</p><a href="lab/">Open the lab</a></div>
+    <div class="row" data-flag="lab"><h3>Atomic Sandbox <small>v0.1.0</small></h3><p>An experiment: watch neutrons in a block of fuel. A very early work in progress: expect rough edges and changes.</p><a href="lab/">Open the lab</a></div>
   </div>
 </section>
 

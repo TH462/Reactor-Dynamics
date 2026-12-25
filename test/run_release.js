@@ -61,7 +61,7 @@ var RELEASE = relM ? relM[1] : null;
 // is the exact dishonesty the pre-release label exists to remove.
 //
 // The switch is the FORMAT, so nothing has to be remembered: set RD_RELEASE to
-// "Alpha 1.0.0" on launch day (#282) and every released-state rule below arms itself.
+// a version (it was "Alpha 1.0.0" on launch day, #282) and every released-state rule below arms itself.
 /* THE THIRD STATE: PENDING (#611, OWNER DIRECTIVE 2026-09-03 — the develop-push policy).
  *
  * A push to `develop` now carries the release presentation ALREADY ASSEMBLED — version bumped,
@@ -70,7 +70,7 @@ var RELEASE = relM ? relM[1] : null;
  * an `-rc` suffix while it sits on develop; the release commit strips it and sets the real date.
  *
  * WHY THIS HAD TO BE A CODE CHANGE AND NOT A NOTE. The gate had exactly TWO states, and `-rc`
- * landed in the wrong one: RELEASED was a strict `^Alpha X.Y.Z$` match, and failing it flips the
+ * landed in the wrong one: RELEASED was a strict `^Alpha X.Y.Z$` match then, and failing it flips the
  * file into PRE-LAUNCH mode, which asserts changelog.html has ZERO entries. Adopting the policy
  * without touching this would have turned the gate RED on the first push and, worse, the obvious
  * way to quieten it — relax the pre-launch assertion — would have DISARMED every cross-file
@@ -89,19 +89,26 @@ var RELEASE = relM ? relM[1] : null;
  * which matters because the bug reports carry RD_RELEASE and are how a symptom gets tied to a
  * build. The DIGITS ARE REQUIRED, not optional: a bare `-rc` is exactly the ambiguity this
  * removes, so the gate refuses it rather than trusting a note to remember. */
-var VER_RE = /^Alpha \d+\.\d+\.\d+(-rc\d+)?$/;
+/* TWO NAMES, ONE LINE BETWEEN THEM *(OWNER, 2026-12-24: "I think v1.12 should take it out of alpha
+ * and into release. We don't need to say release just remove the alpha stuff")*. Up to 1.11.x a
+ * version is "Alpha X.Y.Z", from 1.12.0 it is plain. VER_RE takes both, so a wrongly named heading
+ * is still read as a version and every rule sees it; nameOk() says which name is right. */
+var VER_RE = /^(?:Alpha )?\d+\.\d+\.\d+(-rc\d+)?$/;
+function nameOk(v) {
+  return VER_RE.test(v) && /^Alpha /.test(v) === (verKey(v) < verKey('1.12.0'));
+}
 var RELEASED = !!(RELEASE && VER_RE.test(RELEASE));
 var PENDING = !!(RELEASE && /-rc\d+$/.test(RELEASE));
 check('VERSION', 'site/release.js', 'RD_RELEASE = ' + JSON.stringify(RELEASE),
   PENDING ? 'PENDING on develop — the release presentation is assembled and reviewable; the release commit strips -rc and sets the date'
-          : RELEASED ? 'a full Alpha X.Y.Z — the download names itself from this'
+          : RELEASED ? 'a full X.Y.Z — the download names itself from this'
            : (RELEASE ? 'PRE-RELEASE: no version yet; the build is identified by SHA' : null));
 
 
 // -- changelog.html: the player-facing entries ----------------------------------
-// Comments are stripped FIRST. The file carries a fully-formed "Alpha 1.5.0" specimen entry
+// Comments are stripped FIRST. The file carries a fully-formed specimen entry
 // inside the ADDING AN ENTRY comment, and parsing it as real would make the newest published
-// version look like 1.5.0 — a gate that reads a template as data is worse than no gate.
+// version look like the specimen — a gate that reads a template as data is worse than no gate.
 var siteHtml = read('changelog.html').replace(/<!--[\s\S]*?-->/g, '');
 var siteEntries = [];
 var reSite = /log-ver mono">([^<]+)<[\s\S]*?datetime="([^"]+)">([^<]+)</g, sm;
@@ -134,6 +141,11 @@ if (RELEASE && RELEASED) {
     (rcOn === 0 || rcOn === rcParts.length)
       ? (PENDING ? 'pending, consistently' : 'released, consistently') : null);
 }
+
+var misnamed = [RELEASE].concat(siteEntries.map(function (e) { return e.ver; }), mdVers.map(function (h) { return h.raw; }))
+  .filter(function (v, i, a) { return v && !nameOk(v) && a.indexOf(v) === i; });
+check('VERSION', 'the three files', misnamed.length ? 'wrongly named: ' + misnamed.join(', ') : '"Alpha" up to 1.11.x, a plain number from 1.12.0',
+  !RELEASED || !misnamed.length ? 'every version carries the name it shipped under' : null);
 
 // ---------------------------------------------------------------- A. changelog.html
 check('SITE', 'changelog.html', 'published entries found (' + siteEntries.length + ')',

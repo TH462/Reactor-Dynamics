@@ -191,6 +191,10 @@ function selfTest() {
   ok('the released stamp yields the short sha', (parseVersion(BODY) || {}).stamped === '8265291');
   ok('the OFF-CHANNEL stamp yields "dev", and must never match a sha',
     (parseVersion('window.RD_VERSION = "alpha · dev";') || {}).stamped === 'dev');
+  ok('the plain stamp since 1.12.0 yields the short sha',
+    (parseVersion('window.RD_VERSION = "8265291";') || {}).stamped === '8265291');
+  ok('the plain OFF-CHANNEL stamp yields "dev"',
+    (parseVersion('window.RD_VERSION = "dev";') || {}).stamped === 'dev');
   ok('a page that is not version.js yields null, not a false match',
     parseVersion('<!doctype html><title>404</title>') === null);
 
@@ -464,7 +468,7 @@ function parseVersion(bodyText) {
 // "which product serves the site" is a live question with a moving answer.
 //
 // This check does not care. `site/version.js` is stamped at deploy with the COMMIT
-// (`site/stamp_version.js`: `window.RD_VERSION = "alpha · <7-char sha>"`, and "alpha · dev"
+// (`site/stamp_version.js`: `window.RD_VERSION = "<7-char sha>"`, "alpha · " in front before 1.12.0, and "dev"
 // off the released channel), so fetching it from the production domain proves the released
 // commit is what a visitor gets — whichever host got it there, and whether or not any
 // deployment API can be reached.
