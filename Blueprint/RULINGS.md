@@ -112,6 +112,9 @@ and a quote.
   or behaviors of our plant?" — clarified: "I meant the complexity to the user. Are the extra
   controls going to increase educational value or will they confuse the player? We should codify
   this decision making process.")*
+- **The NS Savannah is the next plant, after the current one is finished.** *(OWNER RULING, 2026-12-24: "Add it as an issue
+  and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate
+  to copy completely with two loops and fewer simplifications than our current plant.")* Issue #975.
 - **Automating the RBMK/BWR builds is the goal behind `DESIGN_CRITERIA.md` §5.** *(OWNER,
   2026-08-02: "My goal is to eventually automate the building of the BWR and RBMK plants.")*
 - **Curriculum Tiers A and B ruled.** *(OWNER RULING, 2026-08-03: "Tier A looks good, make it so.
