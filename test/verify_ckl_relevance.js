@@ -902,6 +902,8 @@ function readMenu(page) {
         var end = tl && tl.classList.contains('ckl-crit-tail') ? tl.getBoundingClientRect().bottom : r ? r.bottom : 0;
         return { st: Math.round(log.scrollTop), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - Math.min(g.bottom, ack.top)), tail: Math.round(end - Math.min(g.bottom, ack.top)), x: g.left + g.width / 2, y: g.top + g.height / 2 };
       }); };
+      /* the ticks here are put in by hand on a plant at 10 MW: a check that must be true now would rightly take OUTPUT 15 MW off again */
+      await page.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[3].accs.forEach(function (e) { e.now = false; }); });
       var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[3].accs.findIndex(function (e) { return e.p === 'tavg_tref_dev_c' && e.hold_s; }); });
       var on = function (w) { return w.top >= -1 && w.bot <= 1; };
       await page.mouse.move(5, 5);
