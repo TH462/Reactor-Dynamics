@@ -44,6 +44,7 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   pipes: ['states', PV, "'Feed', 916, 113", "'Feed', 916, 132", 'drawing'],
   joined: ['states', PV, "['imsgti1p0rm', 912, 581, 661]", "['imsgti1p0rm', 912, 591, 661]"],
   tags: ['tags', PV, "return !!(s.instruments || {}).accumulators_discharging;", 'return false;'],
+  noflow: ['noflow', PV, '.rhr_running === false ?', '.rhr_running === null ?'],
   windows: ['windows', PC, 'html.pv-on .manual-body { flex-direction: column; }', ''],
   thumb: ['windows', PC, 'html.pv-on .mission-modal .seg button { min-height: 44px;', 'html.pv-on .mission-modal .seg button { min-height: 24px;', 'windows'],
   zoom: ['windows', PC, 'html.pv-on .fb-note { font-size: 16px; }', '', 'windows'],
@@ -379,6 +380,14 @@ function same() {   // the phone's figures against the board's own tiles and dri
       if (o) { await p.locator('[data-item="bdAdvSp"] input').tap(); await p.W(150); await p.keyboard.type('40'); await p.locator('[data-item="bdAdvSp"] .pv-set').tap(); } await p.W(4000); await sheet(p); await p.W(400); var s2 = await st(); for (i = 0; i < 100 && !(s2.v && s2.t[1]); i++) { await p.W(300); s2 = await st(); }
       if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/tag_air_360x640.png' }); bad = bad.concat(await p.evaluate(measure), await p.evaluate(drawing));
       ok('tags', !s0.t[0] && !s0.t[1] && s1.a && s1.t[0] && s2.v && s2.t[1] && !bad.length, 'the two labels show only while the accumulators inject (' + s1.t[0] + ') and the atmospheric dump is open (' + s2.t[1] + '), on nothing else: ' + (bad.join('; ') || 'clear')); await p.context().close();
+    },
+    noflow: async function () {   // a blackout stops the cooldown pump; the card must not go on saying In use
+      var p = await open(360, 640, true); await fresh(p, 'cold_shutdown'); await p.W(600);
+      var st = function () { return p.evaluate(function () { var c = [].filter.call(document.querySelectorAll('.pv-card'), function (e) { return /Cooldown/.test(e.textContent); })[0], b = [].filter.call(c.querySelectorAll('*'), function (e) { return !e.children.length && /In use|Isolated|No flow/.test(e.textContent); })[0]; return [b.textContent, getComputedStyle(b).color, getComputedStyle(b.parentNode).color, RD.PwrBoard.lastSnapshot().instruments.rhr_running]; }); };
+      var a = await st(); await p.evaluate(function () { if (!RD.__dev.service().running) document.getElementById('playBtn').click(); });
+      await cmd(p, { action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }); var b = a; for (var i = 0; i < 60 && b[3] !== false; i++) { await p.W(250); b = await st(); } await p.W(400); b = await st();
+      var cut = await p.evaluate(measure);
+      ok('noflow', a[0] === 'In use' && a[3] === true && b[0] === 'No flow' && b[3] === false && b.indexOf('rgb(255, 106, 77)') > 0 && !cut.length, 'cold shutdown, a blackout: Cooldown goes from "' + a[0] + '" to "' + b[0] + '" in red (' + b.slice(1, 3) + '), cut off: ' + (cut.join('; ') || 'nothing')); await p.context().close();
     },
     guided: async function () {
       var p = await open(393, 760, true, 'pwr2&opener=1'), out = [], txt = [], K = [['walkthrough', 'walkthroughs', '[data-wtstart="pwr_lower_power"]'], ['scenario', 'accidents', '[data-mscenario="three_mile_island"]'], ['lesson', 'lessons', '[data-mlesson]'], ['start'], ['opener']];
