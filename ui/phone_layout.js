@@ -142,7 +142,7 @@
     var wm = (wy + o.H) / 2 - 22, vm = vy + (o.H - 24 - vy) / 2 - 20;
     L.read('imsgsup', 'Refuel', 357, wm, 'c n'); L.read('imsgsup', 'water', 357, wm, 'c n', '', 14); L.read('imsgsup', 'Volume', 511, vm, 'c n'); L.read('imsgsup', 'tank', 511, vm, 'c n', '', 14);
     L.read('imrr4g29a7c', 'Cold', 325, Y(12), 's'); L.read('injWord', 'Injection', 325, Y(66), 's'); L.read('rhrWord', 'Cooldown', 214, Y(162), 's');
-    L.read('imsgteavgid', 'Flow', 474, Y(48), 's'); L.read('imsgti1p0rm', 'Charging', 477, Y(100), 's'); L.read('letdown', 'Letdown', 579, Y(64), 's');
+    var fl = o.over ? Math.min(Y(48), cold + 43) : Y(48);   /* the overview: clear of the control tray */ L.read('imsgteavgid', 'Flow', 474, fl, 's'); L.read('imsgti1p0rm', 'Charging', 477, Y(100), 's'); L.read('letdown', 'Letdown', 579, Y(64), 's');
     var t = pz.p['pressure-tap'], rxl = L.at[TANK].x + 66, right = 308 + 58 * o.ps + 4;
     L.read('ims2jf7fv7m', 'Relief', rxl, t[1] - (o.stack ? 87 : 78), 's', 'plain'); L.read('imrsgch20pv', 'Tailpipe', rxl, t[1] - (o.stack ? 24 : 19), 's');
     L.read('block', 'Block', t[0] - 63, t[1] - 96); L.lead('block', BLOCK, [t[0] - 36, t[1] - 68], [t[0] - 36, t[1] - 30], [t[0] - 14, t[1] - 30]);
@@ -152,18 +152,18 @@
       var y = y1 + i * dy, m = y + at, end = [[[ax, m], [ax, sv.p['in'][1] - 3], [sv.p['in'][0] + 2, sv.p['in'][1] - 14]], [[wall - 4, m], [px + 4, t[1] + 26]], [[wall - 12, m]], [[wall - 2, m], [px + 14, pz.p.surge[1] - 50 * o.ps]]][i];
       L.read(q[0], q[1], right, y, big ? 's' : '', q[2]); L.lead.apply(null, [q[0], i ? 'pressurizer' : 'bdSafetyValve', [right - 3, m]].concat(end));
     });
-    L.lead('imsgteavgid', RCP, [484, Y(48)], [490, cold + 24]);
+    L.lead('imsgteavgid', RCP, [484, fl], [490, cold + 24]);
     return { cold: cold, Y: Y, right: right, tap: t, split: y1 + dy - 2 };
   }
   /* The loop, edge to edge, with every supply drawn under the cold leg. The turbine hall is mirrored (owner, 2026-12-24: "why don't you
    * mirror them so the SG pipes come in from their right?"): steam rises straight from the steam generator, runs left through the valves
    * and the turbine, and feedwater comes back along the bottom of the hall. The two cross once, over the steam generator, because the
    * steam leaves its top and the feedwater nozzle is on its right side; auxiliary feed joins that line (as on the desktop), and comes from below. */
-  function build(H) {
+  function build(H, over) {
     var Hm = 880, L = sheet(), e = Math.max(0, H - Hm), W = 680, D = Math.max(H, Hm), z = e / 230, y0 = 42 + Math.round(e * 0.03), ts = 1.12 + 0.2 * z, c = y0 + 76 + 34 * z, cs = 1 + 0.2 * z, fy = Math.round(c + 126 + 30 * z), big = z > 0.55;
-    var rs = 1.08 + 0.08 * z, ss = big ? 0.94 + 0.2 * z : 0.94, hot = Math.round(Hm - 288 + e * 0.72), at = L.at;
+    var rs = 1.08 + 0.08 * z, ss = big ? 0.94 + 0.2 * z : 0.94, hot = Math.round(Hm - 288 + e * 0.72) - (over ? 18 : 0), at = L.at;
     L.bounds = { x: 0, y: 0, w: W, h: D };
-    var p = primary(L, { hot: hot, H: D, rs: rs, ss: ss, ps: big ? 0.82 + 0.38 * z : 0.82, stack: big, sgx: W - 32 - 154 * ss }), Y = p.Y, up = at.steamGenerator.p['steam-out'][0];
+    var p = primary(L, { hot: hot, H: D, rs: rs, ss: ss, ps: big ? 0.82 + 0.38 * z : 0.82, stack: big, over: over, sgx: W - 32 - 154 * ss }), Y = p.Y, up = at.steamGenerator.p['steam-out'][0];
     // the hall, right to left
     var v = Math.round(up - 587);
     L.tee(T_ADV, v + 562, y0, 'up', 22); L.art(ADV, v + 562 - 24 * 0.85, y0 - 11 - 36 * 0.85, 0.85); L.valve(MSIV, v + 518, y0, 56, 'h', { flip: true }); L.tee(T_DUMP, v + 474, y0, 'down', 22); L.valve(GOV, v + 384, y0, 56, 'h', { flip: true });
@@ -196,13 +196,21 @@
     var px = Math.round(p.right - 12), pt = Math.max(sr + N, Math.round(p.tap[1] + 6)); Z('relief', 'Relief valves', 210, sr, px - 210, pt - sr); Z('relief', 'Relief and safety valves', px, sr, X - px, t - sr); Z('pressurizer', 'Pressurizer', 210, pt, px - 210, h1 - pt); Z('pressurizer', 'Pressurizer readings', px, t, X - px, h1 - t); Z('cooldown', 'Cooldown system', 218, h1, N, D - h1);
     Z('pumps', 'Loop temperatures', 302, h1, 132, Y(66) - h1); Z('injection', inj, 302, Y(66), 132, D - Y(66)); Z('pumps', 'Coolant pumps', 434, h0, 101, Y(98) - h0); Z('charging', 'Charging', 434, Y(98), 101, D - Y(98));
     Z('sg', 'Steam generator and feed', X, sr, 596 - X, h0 - sr); Z('sg', 'Feed line', 596, sr, N, f0 - sr); Z('aux', 'Auxiliary feed valve', 596, f0, N, h0 - f0); Z('sg', 'Steam generator outlet', 535, h0, W - 535, N); Z('charging', 'Letdown', 535, h0 + N, W - 535, Y(116) - h0 - N); Z('aux', 'Auxiliary feed', 580, Y(116), W - 580, D - Y(116));
-    /* a component's own screen (the overview): what of the drawing stays, the piece of it to enlarge, and its readings with the point each belongs to */
-    var pz = at.pressurizer, ps = pz.w / 108, bx = 246, by = p.tap[1] - 100, po = at.porv, tk = at[TANK], sv = at.bdSafetyValve, mid = pz.x + 50 * ps, wall = 30 * ps, foot = pz.p.surge[1], scr = { name: 'pressurizer', box: [bx, by, tk.x + tk.w + 8 - bx, hot - 15 - by],
+    /* A component's own screen (the overview): what of the drawing stays, the piece of it to enlarge, its readings, the keys' height. A reading's
+     * line ends on `at`: a part and a point in it, as fractions of its box, or for a vessel in the units of its own drawing (v). It runs level;
+     * under: it goes round below that part and up beside it (x, a fraction of the room to the next part). */
+    var pz = at.pressurizer, bx = pz.p['spray-in'][0] - 28, by = p.tap[1] - 98, tk = at[TANK], sg = at.steamGenerator, sx = sg.x - 18;
+    var pzr = { name: 'pressurizer', title: 'Pressurizer', ctl: 190, box: [bx, by, tk.x + tk.w + 12 - bx, hot + 3 - by],
       keep: ['pressurizer', 'porv', BLOCK, 'bdSafetyValve', TANK, 'pms2kupl3b2', 'pms3ytzwwqw', 'pms3tcop5ni', 'pms3tda86bw', 'pms3tdwi5n9', 'pmSafetyDisch'], reads: [
-        { id: 'block', name: 'Block valve', side: 'l', to: [p.tap[0] - 14, p.tap[1] - 30] }, { id: 'imsgt6qmdgx', name: 'Spray', side: 'l', to: [mid - 6, p.tap[1] + 26] }, { id: 'level', gauge: 'g_pzr', name: 'Level', side: 'l', to: [mid - wall + 4, foot - 130 * ps] }, { id: 'ims5gprvl7n', name: 'Heaters', side: 'l', to: [mid - 14, foot - 50 * ps] },
-        { id: 'ims2jf7fv7m', name: 'Relief valve', how: 'plain', side: 'r', to: [po.x + po.w + 5, p.tap[1] - 60] }, { id: 'imrsgch20pv', name: 'Tailpipe', side: 'r', to: [po.p.out[0], p.tap[1] - 25] }, { id: 'bdPrtPress', name: 'Relief tank', side: 'r', to: [tk.x + tk.w - 6, tk.y + tk.h * 0.5] },
-        { id: 'bdSafetyStatus', name: 'Safety valves', how: 'plain', side: 'r', via: [[(sv.p.out[0] + tk.x) / 2, tk.y + tk.h + 14], [(sv.p.out[0] + tk.x) / 2, sv.p['in'][1] - 3]], to: [sv.p['in'][0] + 2, sv.p['in'][1] - 14] }, { id: 'pressure', gauge: 'g_press', name: 'Pressure', side: 'r', to: [mid + 10, pz.p['spray-in'][1] + 38 * ps] }, { id: 'ims5gq44zgr', name: 'Temperature', side: 'r', to: [mid + wall - 8, foot - 105 * ps] }] };
-    L.screens = { pressurizer: scr, relief: scr };
+        { id: 'block', name: 'Block valve', side: 'l', at: [BLOCK, 0.2, 0.5] }, { id: 'imsgt6qmdgx', name: 'Spray', side: 'l', at: ['pressurizer'], v: [93, 134] },
+        { id: 'pressure', gauge: 'g_press', name: 'Pressure', side: 'l', at: ['pressurizer'], v: [84, 205] }, { id: 'level', gauge: 'g_pzr', name: 'Level', side: 'l', at: ['pressurizer'], v: [57, 278], role: 'pzr-normal' }, { id: 'ims5gprvl7n', name: 'Heaters', side: 'l', at: ['pressurizer'], v: [64, 486] },
+        { id: 'ims2jf7fv7m', name: 'Relief valve', how: 'plain', side: 'r', at: ['porv', 0.8, 0.55] }, { id: 'imrsgch20pv', name: 'Tailpipe', side: 'r', at: ['porv', -0.1, 0.9] }, { id: 'bdPrtPress', name: 'Relief tank', side: 'r', at: [TANK, 0.86, 0.5] },
+        { id: 'bdSafetyStatus', name: 'Safety valves', how: 'plain', side: 'r', at: ['bdSafetyValve', 0.62, 0.3], under: [TANK, 'pressurizer'] }, { id: 'ims5gq44zgr', name: 'Temperature', side: 'r', at: ['pressurizer'], v: [138, 385] }] };
+    var sgs = { name: 'sg', title: 'Steam generator', ctl: 136, box: [sx, sg.y - 40, W - sx, sg.h + 52],
+      keep: ['steamGenerator', T_AFW, AFWV, 'pmsgu7y5cn4', 'pms31qjbqhy', 'pms31qm4iqh', 'pms31ro0qi0', 'pms2ktjq4ma', 'pms2kovvgnh'], reads: [
+        { id: 'imrr1gwi93j', name: 'Steam pressure', side: 'l', at: ['steamGenerator'], v: [190, 52] }, { id: 'sglevel', gauge: 'g_sg', name: 'Level', side: 'l', at: ['steamGenerator'], v: [125, 205] }, { id: 'imsgt98wjjc', name: 'Temperature', side: 'l', at: ['steamGenerator'], v: [138, 282] }, { id: 'imrr4fnxhlc', name: 'Hot leg', side: 'l', at: ['steamGenerator'], v: [160, 490] },
+        { id: 'ims3wm0d0bu', name: 'Steam flow', side: 'r', at: ['steamGenerator'], v: [210, 6] }, { id: 'imrsgkz4lq0', name: 'Feed flow', side: 'r', at: [T_AFW, 0.5, -1.2] }, { id: 'imrmstovyli', name: 'Aux feed', side: 'r', at: [T_AFW, 0.5, 2.2] }, { id: 'imrr4g29a7c', name: 'Cold leg', side: 'r', at: ['steamGenerator'], v: [262, 500] }] };
+    L.screens = { pressurizer: pzr, relief: pzr, sg: sgs };
     return L;
   }
   RD.PhoneLayout = { build: build, width: 680, minH: 880, EXTRA: EXTRA };

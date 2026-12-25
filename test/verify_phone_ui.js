@@ -57,7 +57,22 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   top: ['guided', AP, "$('instrLog').scrollTop = 0; },", '; },', 'text'],
   textsize: ['bigtext', PC, '  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;', '  '],
   wideset: ['others', PV, "var OLD = '(max-width: 700px) and (pointer: coarse)'", "var OLD = '(pointer: coarse)'", 'desktop'],
-  desktop: ['others', PV, "if (!window.matchMedia('(max-width: 700px)').matches) return false;", '']
+  desktop: ['others', PV, "if (!window.matchMedia('(max-width: 700px)').matches) return false;", ''],
+  /* the overview prototype, ?phone=overview */
+  o_vessel: ['oscreens', PL, 'hot + 3 - by]', 'hot - 24 - by]'],
+  o_lines: ['oscreens', PL, 'v: [64, 486]', 'v: [64, 278]'],
+  o_cross: ['oscreens', PV, "var o = step - (Q[i].top - Q[i - 1].top);", "var o = 0;", 'o_lines'],
+  o_tray: ['otray', PC, 'height: 92px; padding: 1px 8px 0;', 'height: 118px; padding: 1px 8px 0;'],
+  o_flow: ['otray', PL, 'o.over ? Math.min(Y(48), cold + 43) : Y(48)', 'Y(48)', 'o_tray'],
+  o_keys: ['otray', PC, 'grid-template-columns: minmax(0, 1fr) 84px !important;', 'grid-template-columns: minmax(0, 1fr) 30px !important;', 'o_touch'],
+  o_first: ['orank', PV, 'return b[0] - a[0] ||', 'return a[0] - b[0] ||'],
+  o_protects: ['orank', PV, '|| b[1] - a[1] ||', '||', 'o_first'],
+  o_newest: ['orank', PV, '|| b[2] - a[2]; }', '|| a[2] - b[2]; }', 'o_first'],
+  o_faster: ['ohold', 'ui/diagram/board/pwr_board.js', 'var NUM_HOLD_COARSE_MULT = 10;', 'var NUM_HOLD_COARSE_MULT = 1;'],
+  o_step: ['ohold', 'ui/diagram/board/pwr_board.js', '        nudge(1);\n        numHold.delay', '        nudge(2);\n        numHold.delay'],
+  o_stops: ['ohold', 'ui/diagram/board/pwr_board.js', "classList.remove('bd-pressed'); });\n    endNumHold();", "classList.remove('bd-pressed'); });"],
+  o_slide: ['ohold', PV, '{ held = null; release(); } });', '{ held = null; } });', 'o_stops'],
+  o_hidden: ['ohold', PV, 'if (on && document.hidden) release();', '', 'o_stops']
 };
 ['walkthrough', 'scenario', 'opener', 'start'].forEach(function (k) {   // each kind alone must bring the older layout
   BREAKS['g_' + k] = ['guided', AP, k === 'walkthrough' ? 'ins.free_play === false || ins.checklist ||' : k === 'start' ? '(startDef(latest) && !startHidden(latest))' : '!!(ui.scenario || ui.follow || lessonOn() || ins.free_play === false || ins.checklist || ins.scenario_id ||',
@@ -537,6 +552,75 @@ function longest() {   // every reading at its widest
         await p.evaluate(function () { var s = RD.__dev.service(); s.handleCommand({ action: 'stop_scenario' }); s.handleCommand({ action: 'stop_checklist' }); RD.__dev.switchEngine('pwr2', 'hot_full_power'); }); await p.W(1100); if (!(await on(p))) out.push('no phone layout after ' + K[i][0]);
       }
       ok('guided', !out.length, 'a walkthrough, scenario, lesson, scripted start and opener each bring the older layout, and ending each brings this one back: ' + (out.join('; ') || 'all five')); ok('text', !txt.length, 'the Instructor\'s text is on the screen, from its first line, when a walkthrough, scenario, scripted start or opener begins: ' + (txt.join('; ') || 'all four')); await p.context().close();
+    },
+    /* ---- the overview prototype */
+    oscreens: async function () {   // a part's own screen: the whole part in sight, each line level or square, on its own part and over no reading
+      var SZ = brk ? [[360, 640]] : [[360, 640], [393, 760]], cut = [], bad = [], n = 0;
+      for (var i = 0; i < SZ.length; i++) for (var j = 0; j < 2; j++) {
+        var p = await open(SZ[i][0], SZ[i][1], true, 'pwr2&phone=overview'), z = SZ[i].join('x') + ' '; await zone(p, ['Pressurizer', 'Steam generator and feed'][j]); await p.W(400);
+        if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/o_screen' + j + '_' + SZ[i].join('x') + '.png' });
+        var r = await p.evaluate(function (k) {
+          var cut = [], bad = [], B = function (e) { return e.getBoundingClientRect(); }, T = function (id) { return document.querySelector('.pwr-board-stage [data-item="' + id + '"]'); }, sheet = B(document.querySelector('.pv-sheet')).top, C = document.querySelector('.pv-comp:not([hidden])'), head = B(C.querySelector('.pv-chead')).bottom;
+          var svg = T(k).querySelector('svg[viewBox]'), m = svg.getScreenCTM(), Y = function (v) { return m.d * v + m.f; }, W = document.querySelector('.pwr-board-wrap'), q = B(W), s = q.height / W.clientHeight, ins = W.style.clipPath.match(/[\d.]+/g).map(Number), lo = q.bottom - ins[2] * s, hi = q.top + ins[0] * s, span = k === 'pressurizer' ? [88, 554] : [30, 546];
+          if (Y(span[0]) < Math.max(hi, head) - 1 || Y(span[1]) > Math.min(lo, sheet) + 1) cut.push(k + ' drawn ' + Y(span[0]).toFixed(0) + ' to ' + Y(span[1]).toFixed(0) + ', in sight ' + Math.max(hi, head).toFixed(0) + ' to ' + Math.min(lo, sheet).toFixed(0));
+          var R = [].slice.call(C.querySelectorAll('.pv-read')), words = function (e) { return [].map.call(e.querySelectorAll('i,b'), function (c) { var g = document.createRange(); g.selectNodeContents(c); return g.getBoundingClientRect(); }); };
+          R.forEach(function (e, i) { words(e).forEach(function (a) { if (a.left < 1 || a.right > innerWidth - 1 || a.bottom > sheet || a.top < head - 1) bad.push(e.textContent + ' out of its room'); R.slice(i + 1).forEach(function (o) { if (words(o).some(function (q) { return Math.min(a.right, q.right) > Math.max(a.left, q.left) && Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top) > 2; })) bad.push(e.textContent + ' over ' + o.textContent); }); }); });
+          /* what each line must end on: the drawn thing itself */
+          var ON = { 'c-ims5gprvl7n': [].filter.call(T('pressurizer').querySelectorAll('rect'), function (x) { return /^(60.6|78.6)$/.test(x.getAttribute('x')); }), 'c-level': [T('pressurizer').querySelector('[data-role="pzr-normal"]')], 'c-block': [T('imrppb3kuav')], 'c-bdSafetyStatus': [T('bdSafetyValve')], 'c-bdPrtPress': [T('imrsi2svtgn')], 'c-sglevel': [T('steamGenerator')], 'c-imrr1gwi93j': [T('steamGenerator')], 'c-imrr4fnxhlc': [T('steamGenerator')], 'c-imsgt6qmdgx': [svg], 'c-pressure': [svg], 'c-ims5gq44zgr': [svg] }, seen = 0;
+          [].forEach.call(C.querySelectorAll('polyline'), function (l) {
+            var of = l.getAttribute('data-of'), e = C.querySelector('.pv-read[data-of="' + of + '"]'), L = l.getScreenCTM(), P = [].map.call(l.points, function (p) { return new DOMPoint(p.x, p.y).matrixTransform(L); }), end = P[P.length - 1];
+            P.forEach(function (p, i) { if (i && Math.min(Math.abs(p.x - P[i - 1].x), Math.abs(p.y - P[i - 1].y)) > 0.6) bad.push(e.textContent + ' line leans'); });
+            for (var d = 0; d < l.getTotalLength(); d += 2) { var k = l.getPointAtLength(d).matrixTransform(L); R.forEach(function (o) { if (words(o).some(function (r) { return k.x > r.left && k.x < r.right && k.y > r.top + 2 && k.y < r.bottom - 2; })) { bad.push(e.textContent + ' line crosses ' + o.textContent); d = 1e9; } }); }
+            var q = ON[of]; if (q) { seen++; if (!q.some(function (x) { var r = B(x); return end.x > r.left - 2 && end.x < r.right + 2 && end.y > r.top - 2 && end.y < r.bottom + 2; })) bad.push(e.textContent + ' line ends off its part'); }
+          });
+          if (seen < (k === 'pressurizer' ? 8 : 3)) bad.push('only ' + seen + ' lines checked'); return { cut: cut, bad: bad, n: R.length };
+        }, ['pressurizer', 'steamGenerator'][j]); n += r.n; cut = cut.concat(r.cut.map(function (x) { return z + x; })); bad = bad.concat(r.bad.map(function (x) { return z + x; })); await p.context().close();
+      }
+      ok('o_vessel', !cut.length, 'overview: the pressurizer and the steam generator are whole on their own screens: ' + (cut.join('; ') || 'both')); ok('o_lines', !bad.length, 'overview: ' + n + ' readings round them, every line level or square, on its own part and over no reading: ' + (bad.slice(0, 5).join('; ') || 'all'));
+    },
+    otray: async function () {   // the control tray stands over no reading of the overview, and every key takes a thumb
+      var SZ = brk ? [[360, 640]] : [[360, 640], [390, 664], [393, 760], [430, 932]], bad = [], small = [], n = 0;
+      for (var i = 0; i < SZ.length; i++) {
+        var p = await open(SZ[i][0], SZ[i][1], true, 'pwr2&phone=overview'), z = SZ[i].join('x') + ' ', K = ['Rods', 'Turbine', 'Boron'], up = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.pv-over .pv-read'), function (e) { return e.checkVisibility({ visibilityProperty: true }); }).length; }); await key(p, 'Controls');
+        for (var j = 0; j < 3; j++) {
+          await p.locator('.pv-tabs .pv-key', { hasText: K[j] }).tap(); await p.W(400); if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/o_tray' + K[j] + '_' + SZ[i].join('x') + '.png' });
+          var r = await p.evaluate(function (up) {
+            var bad = [], small = [], B = function (e) { return e.getBoundingClientRect(); }, V = function (e) { return e.checkVisibility({ visibilityProperty: true }); }, t = B(document.querySelector('.pv-sheet.pv-tray')), bar = B(document.querySelector('.pv-bar')).top, R = [].filter.call(document.querySelectorAll('.pv-over .pv-read'), V), names = R.map(function (e) { return e.textContent; }).join(' ');
+            R.forEach(function (e) { if (!/^(Refuel|Volume|water|tank)$/.test(e.textContent) && B(e).bottom > t.top + 0.5) bad.push(e.textContent + ' ' + (B(e).bottom - t.top).toFixed(0) + ' px'); }); ['Output', 'Boron', 'Rods out', 'Hot', 'Cold', 'Flow', 'Steam', 'Feed'].forEach(function (x) { if (names.indexOf(x) < 0) bad.push(x + ' is gone'); });
+            var K = [].filter.call(document.querySelectorAll('.pv-tray button'), V); K.forEach(function (k) { var r = B(k); if (r.width < 43.9 || r.height < 43.9 || r.bottom > bar + 1) small.push(k.textContent + ' ' + r.width.toFixed(0) + 'x' + r.height.toFixed(0)); }); return { bad: bad, small: small, n: K.length };
+          }, up); n += r.n; bad = bad.concat(r.bad.map(function (x) { return z + K[j] + ' ' + x; })); small = small.concat(r.small.map(function (x) { return z + x; }));
+        } await p.context().close();
+      }
+      ok('o_tray', !bad.length, 'overview: the control tray covers no reading of the whole plant: ' + (bad.slice(0, 5).join('; ') || SZ.length + ' sizes')); ok('o_touch', n >= 9 * SZ.length && !small.length, 'overview: ' + n + ' tray keys at least 44 px each way and clear of the bar: ' + (small.slice(0, 5).join('; ') || 'all'));
+    },
+    orank: async function () {   // the button that says what needs attention names the most important problem first: priority, then protection, then the newest
+      var p = await open(360, 640, true, 'pwr2&phone=overview'), out = []; await pause(p); await sheet(p, 'containment');
+      var C = [['priority', [['cond_vac_low', 'caution'], ['rcp_cavitation', 'warning'], ['sg_level_lolo', 'critical'], ['charging_high', 'caution']], 'Steam generator +3'], ['priority, given the other way', [['sg_level_lolo', 'critical'], ['rcp_cavitation', 'warning'], ['cond_vac_low', 'caution']], 'Steam generator +2'],
+        ['protection', [['pzr_pressure_low', 'warning'], ['rcp_cavitation', 'warning']], 'Pressurizer +1'], ['newest', [['charging_high', 'caution'], ['cond_vac_low', 'caution']], 'Condenser and cooling +1'], ['none', [], '']];
+      for (var i = 0; i < C.length; i++) {
+        var got = await p.evaluate(async function (L) {   // the live snapshot with these alarms in it, coming in one after another
+          var s = JSON.parse(JSON.stringify(RD.__dev.service().assembleSnapshot())), A = []; s.alarms = A; RD.PhoneView.tick(s);
+          for (var i = 0; i < L.length; i++) { A.push({ id: L[i][0], priority: L[i][1], state: 'active_unacknowledged' }); RD.PhoneView.tick(s); await new Promise(function (d) { setTimeout(d, 30); }); }
+          var m = document.querySelector('.pv-shead .pv-mark'); return m.hidden ? '' : m.textContent;
+        }, C[i][1]); if (C[i][2] ? got !== C[i][2] : /\+/.test(got)) out.push(C[i][0] + ': "' + got + '" for "' + C[i][2] + '"'); if (i < C.length - 1) { await p.context().close(); p = await open(360, 640, true, 'pwr2&phone=overview'); await pause(p); await sheet(p, 'containment'); }
+      }
+      if (!brk) { await fresh(p); await p.W(500); await p.evaluate(function () { if (!RD.__dev.service().running) document.getElementById('playBtn').click(); }); await cmd(p, { action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }); await fast(p, 6); await sheet(p, 'condenser'); await p.W(500);
+        var b = await p.evaluate(function () { return document.querySelector('.pv-shead .pv-mark').textContent; }); if (!/^Coolant pumps/.test(b)) out.push('a blackout names "' + b + '"'); }
+      ok('o_first', !out.length, 'overview: the attention button names the most important problem first (priority, protection, newest; a blackout names the coolant pumps): ' + (out.join('; ') || 'all')); await p.context().close();
+    },
+    ohold: async function () {   // the tray's plus: a press is one step, held it speeds up, and it stops with the finger, off the key and off the page
+      var p = await open(360, 640, true, 'pwr2&phone=overview'), S = '[data-item="imrpq29jo7t"]', at = await (async function () { await key(p, 'Controls'); await p.locator('.pv-tabs .pv-key', { hasText: 'Boron' }).tap(); await p.W(400); return p.evaluate(function (s) { var r = document.querySelector(s + ' .bd-num-steps button').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, S); })();
+      /* what the key has asked for, not what the box shows: on a slow machine the box is a paint behind the plant */
+      await p.evaluate(function (s) { var d = RD.PwrBoardDriver, f = d.onNumber; window.ASKED = +document.querySelector(s + ' input').value; d.onNumber = function (i, v) { window.ASKED = v; return f.apply(d, arguments); }; }, S);
+      var v = function () { return p.evaluate(function () { return window.ASKED; }); }, down = function () { return p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at[0], y: at[1] }] }); }, a = await v(), o = {}, c;
+      var still = async function () { await p.W(60); var x = await v(); await p.W(600); return await v() - x; };
+      await down(); await p.W(90); await lift(p); await p.W(700); o.tap = await v() - a;
+      await down(); await p.W(500); a = await v(); await p.W(700); c = await v(); o.slow = c - a; await p.W(700); a = await v(); await p.W(700); o.fast = await v() - a; await lift(p); o.release = await still();
+      await down(); await p.W(700); a = await v(); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at[0] - 90, y: at[1] }] }); o.off = await still(); await lift(p);
+      await down(); await p.W(700); await p.evaluate(function () { window.dispatchEvent(new Event('blur')); }); o.blur = await still(); await lift(p);
+      await down(); await p.W(700); await p.evaluate(function () { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); o.hidden = await still(); await lift(p);
+      ok('o_step', o.tap === 1, 'overview: one press of the tray\'s plus is one step (' + o.tap + ')'); ok('o_faster', o.slow > 1 && o.fast > 3 * o.slow, 'overview: held, it speeds up (' + o.slow + ' steps in 0.7 s, later ' + o.fast + ')');
+      ok('o_stops', !o.release && !o.off && !o.blur && !o.hidden, 'overview: it stops with the finger, off the key and off the page (steps after: release ' + o.release + ', slid off ' + o.off + ', focus lost ' + o.blur + ', page hidden ' + o.hidden + ')'); await p.context().close();
     },
     others: async function () {
       var p = await open(393, 760, true, 'pwr_simple'), n = await p.evaluate(function () { return new Promise(function (d) { var n = 0, o = new MutationObserver(function (l) { l.forEach(function (m) { n += m.addedNodes.length; }); }); o.observe(document.getElementById('viewArea'), { childList: true }); setTimeout(function () { o.disconnect(); d(n); }, 3000); }); });

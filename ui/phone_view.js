@@ -112,7 +112,7 @@
    * flows, blue while their system delivers. */
   var LINES = [['ims3w1cb6jc', 720, 581, 661], ['imsgti1p0rm', 912, 581, 661], ['imrmstovyli', 1132, 395, 661]];
 
-  var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null, left0 = false, setKey = null, comp = null, tray = null;
+  var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null, left0 = false, setKey = null, comp = null, tray = null, comps = {}, since = {}, reads4 = {};
   /* ?phone=a: every reading on the drawing. ?phone=overview: a prototype (owner, 2026-12-24: "Should this screen just give an overview of the
    * most important data and component screens give more detail"). Both take ui/phone_layout.js in place of the tables above. */
   var lay = null, which = (/[?&]phone=(a|overview)\b/.exec(location.search) || [])[1], over = which === 'overview', fit = null;
@@ -121,7 +121,7 @@
     var L = RD.PhoneLayout, w = window.innerWidth, probe = mk('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(probe);
     var safe = probe.offsetHeight; document.body.removeChild(probe);
     var at = w + 'x' + window.innerHeight, h = fit && fit.at === at ? fit.h : (window.innerHeight - safe - 157) / (w / L.width);   // 157: the clock's row, the gauges and the bottom bar
-    lay = L.build(h); BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; ZONES = lay.zones; TAGS = []; CARDS = []; LINES = []; drawExtra();
+    lay = L.build(h, over); BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; ZONES = lay.zones; TAGS = []; CARDS = []; LINES = []; drawExtra();
     READS.forEach(function (q) { q.key = q[0]; if (WORDS[q[0]]) q[0] = WORDS[q[0]]; });
   }
   /* The height above is worked out before the page is there. If the diagram got another (a safe area the browser named late), build once more for it. */
@@ -240,7 +240,7 @@
     if (obs) { obs.disconnect(); obs = null; }
     if (ro) { ro.disconnect(); ro = null; }
     Object.keys(el).forEach(function (k) { if (el[k] && el[k].parentNode && el[k].nodeType === 1) el[k].parentNode.removeChild(el[k]); });
-    el = {}; sheets = {}; open = null; from0 = null; setPanel(null);
+    el = {}; sheets = {}; comps = {}; reads4 = {}; open = null; from0 = null; setPanel(null);
     /* what was last drawn belongs to the elements that just went: kept, a red pressure came back green after a rotation */
     READS.concat(CARDS, GAUGES).forEach(function (q) { q.c = null; }); LINES.forEach(function (l) { l.run = null; }); TAGS.forEach(function (t) { t.on = null; });
   }
@@ -346,28 +346,49 @@
     var c = /^#(..)(..)(..)$/.exec((o && o.color) || ''); if (!c) return 0; var r = parseInt(c[1], 16), g = parseInt(c[2], 16), b = parseInt(c[3], 16);
     return r > 150 && r > g * 1.15 && g > b * 0.9 ? (g < r * 0.55 ? 2 : 1) : 0;
   }
+  /* WHAT NEEDS ATTENTION FIRST. (1) The alarm table's own priority: critical, warning, caution; a figure the board reddens with no alarm of its
+   * own counts as a warning, an amber one as a caution. (2) Of two alike, the one on a quantity that trips the reactor or starts safety
+   * injection (the running plant's published trip list) in the direction of its alarm. (3) Of two still alike, the newer. An alarm belongs to
+   * the readings that show its instrument (the board's own answer, readoutDeps); one whose instrument no reading shows is placed here. */
+  var PRIO = { critical: 3, warning: 2, caution: 1 }, PLACE = { rcp_trip: 'imsgteavgid', rcp_cavitation: 'imsgteavgid', pzr_heaters_shed: 'ims5gprvl7n', pzr_level_low: 'ims2immon9z', pzr_level_dev_low: 'ims2immon9z',
+    pzr_level_dev_high: 'ims2immon9z', rod_limit_approach: 'imrpk4pjcpd', rod_limit: 'imrpk4pjcpd', rod_max_travel: 'imrpk4pjcpd', ctmt_h2_hi: 'bdCtmtPress', ctmt_h2_burn: 'bdCtmtPress', prt_temp_hi: 'imrsgch20pv' };
+  var GHOME = { ims2immsvn6: 'pressurizer', ims2immon9z: 'pressurizer', ims2imn1nny: 'sg', imrzl4b7g9m: 'rods', ims2immk7ks: 'rods' };   // a gauge's alarm, and where its quantity is controlled
+  function troubles(s) {   // reading id -> [priority, protects, since]
+    var P = ctx.protection && ctx.protection(), rows = {}, trips = ((s.rps_state || {}).trip_setpoints) || [], out = {}, live = {}, mode = (s.instruments || {}).plant_mode;
+    ((P && P.alarms) || []).forEach(function (a) { rows[a.id] = a; });
+    (s.alarms || []).forEach(function (a) {
+      var w = rows[a.id], p = a.state !== 'clear' && PRIO[a.priority]; if (!p || !w || w.instrument === 'tavg_rate') return;   // the rate alarms name no one part
+      live[a.id] = since[a.id] = since[a.id] || Date.now(); var k = w.instrument + mode, ids = PLACE[a.id] ? [PLACE[a.id]] : reads4[k] || (reads4[k] = drv().readoutDeps(w.instrument, s));
+      var r = [p, trips.some(function (x) { return x.instrument === w.instrument && x.direction === w.direction; }) ? 1 : 0, since[a.id]]; ids.forEach(function (i) { if (!out[i] || worse(r, out[i]) < 0) out[i] = r; });
+    });
+    Object.keys(since).forEach(function (i) { if (!live[i]) delete since[i]; }); return out;
+  }
+  function worse(a, b) { return b[0] - a[0] || b[1] - a[1] || b[2] - a[2]; }
   function pointed(q) { return !!q.src && (/ckl-(step|watch|check)-glow/.test(q.src.className) || !!q.src.querySelector('[class*="-glow"]')); }
   function valueOf(q, s) { return typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5]); }
   function home(q) { var k = sheetIds()[MARK[q.key] || q.key]; return screenOf(k) || k; }
   function reveals(s) {
-    var now = Date.now(), away = [], cover = tray && !open && !panel ? el.sheet.getBoundingClientRect().top : null;
+    var now = Date.now(), away = [], cover = tray && !open && !panel ? el.sheet.getBoundingClientRect().top : null, T = troubles(s);
     READS.forEach(function (q) {
       if (q.key === 'imsgsup') return;
-      var b = badness(q, valueOf(q, s)); if (b) { q.badAt = now; q.bad = b; } else if (q.badAt && now - q.badAt >= HOLD) q.badAt = q.bad = 0;
+      var b = badness(q, valueOf(q, s)), t = T[q.key] || T[MARK[q.key]]; if (t) b = Math.max(b, t[0] === 3 ? 2 : 1);
+      if (b) { if (!q.bad) q.from = now; q.badAt = now; q.bad = b; q.rank = t || [b, 0, q.from]; } else if (q.badAt) { q.rank = [0, 0, q.from]; if (now - q.badAt >= HOLD) q.badAt = q.bad = 0; }
       if (b || (USED[q.key] && USED[q.key](s)) || pointed(q)) q.at = now;
       var see = ALWAYS.indexOf(q.key) >= 0 || (q.at && now - q.at < HOLD); if (see !== q.see) { q.see = see; q.el.classList.toggle('pv-off', !see); [].forEach.call(el.leads.querySelectorAll('[data-of="' + q.key + '"]'), function (l) { l.classList.toggle('pv-off', !see); }); }
-      if (cover !== null) { if (see && ALWAYS.indexOf(q.key) < 0 && q.el.getBoundingClientRect().bottom > cover) away.push(q); }   // under the tray: running is enough
-      else if (q.bad && home(q) && home(q) !== (comp || open)) away.push(q);
+      var it = { home: home(q), name: q[1], bad: q.bad || 0, rank: q.bad ? q.rank : [0, 0, q.at || 0] };
+      if (cover !== null) { if (see && ALWAYS.indexOf(q.key) < 0 && q.el.getBoundingClientRect().bottom > cover) away.push(it); }   // under the tray: running is enough
+      else if (q.bad && it.home && it.home !== (comp || open)) away.push(it);
     });
+    if (cover === null) Object.keys(GHOME).forEach(function (g) { var t = T[g], h = screenOf(GHOME[g]) || GHOME[g]; if (t && h !== (comp || open)) away.push({ home: h, bad: t[0] === 3 ? 2 : 1, rank: t }); });
     READS.forEach(function (q) {   // a reading the tray cuts through is hidden whole; its marker stands for it
       var u = cover !== null && q.el.getBoundingClientRect().bottom > cover; if (u === !!q.under) return; q.under = u;
       [q.el].concat([].slice.call(el.leads.querySelectorAll('[data-of="' + q.key + '"]'))).forEach(function (x) { x.classList.toggle('pv-under', u); });
     });
-    if (comp) el.compReads.forEach(function (q) { if (q.g != null) { var g = GAUGES[q.g]; put(q.v.firstChild, g.v.textContent); put(q.un, (/^[a-z]/i.test(g.u.textContent) ? ' ' : '') + g.u.textContent); q.v.style.color = g.v.style.color; } });
-    /* on a component's screen, a sheet or a panel: which other component has something abnormal, the worst and newest first */
-    var hid = cover === null && !(comp || open || panel), names = []; if (!hid) { away.sort(function (x, y) { return (y.bad || 0) - (x.bad || 0) || (y.badAt || 0) - (x.badAt || 0); }); away.forEach(function (q) { if (names.indexOf(home(q)) < 0) names.push(home(q)); }); }
+    if (comp) comps[comp].reads.forEach(function (q) { if (q.g != null) { var g = GAUGES[q.g]; put(q.v.firstChild, g.v.textContent); put(q.un, (/^[a-z]/i.test(g.u.textContent) ? ' ' : '') + g.u.textContent); q.v.style.color = g.v.style.color; } });
+    /* on a component's screen, a sheet or a panel: which other component has something abnormal, the most important first */
+    var hid = cover === null && !(comp || open || panel), names = []; if (!hid) { away.sort(function (x, y) { return worse(x.rank, y.rank); }); away.forEach(function (a) { if (names.indexOf(a.home) < 0) names.push(a.home); }); }
     el.marks.forEach(function (m) {
-      var t = names.length ? (cover === null ? SHEETS[names[0]].title : away[0][1]) + (names.length > 1 ? ' +' + (names.length - 1) : '') : ''; m.hidden = !t || (m === el.trayMark) !== (cover !== null); m.to = names[0]; put(m.firstChild, t); m.classList.toggle('pv-red', !!t && away[0].bad === 2); m.classList.toggle('pv-run', !!t && !away[0].bad);
+      var t = names.length ? (cover === null ? SHEETS[names[0]].title : away[0].name) + (names.length > 1 ? ' +' + (names.length - 1) : '') : ''; m.hidden = !t || (m === el.trayMark) !== (cover !== null); m.to = names[0]; put(m.firstChild, t); m.classList.toggle('pv-red', !!t && away[0].bad === 2); m.classList.toggle('pv-run', !!t && !away[0].bad);
     });
   }
   /* The control tray (owner, 2026-12-24: "show the whole plant with certain controls so the user can see the affects. Things like gen output, rod
@@ -382,10 +403,11 @@
     [['imro8rmka2y', 'Load'], ['bdLoadRate', 'Rate'], ['imrpk6qzjq8', 'Control rods'], ['imrpk8169ds', 'Speed'], ['imrpq29jo7t', 'Boron target']].forEach(function (x) {
       var w = el.sheet.querySelector('[data-item="' + x[0] + '"]').closest('.pv-row'), l = w.querySelector('.pv-lab'); w.classList.add('pv-t'); if (!l) { l = w.insertBefore(mk('div', 'pv-lab pv-tonly', x[1]), w.firstChild); } w.setAttribute('data-t', x[1]);
     });
-    var tile = el.sheet.querySelector('[data-item="imrpk6qzjq8"]').closest('.pv-row'), held = null;   // the rod keys: a finger that slides off lets go
-    tile.addEventListener('pointerdown', function (e) { held = e.target.closest('button'); }); tile.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    tile.addEventListener('pointermove', function (e) { if (!held) return; var r = held.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { held = null; release(); } });
-    ['pointerup', 'pointercancel'].forEach(function (n) { tile.addEventListener(n, function () { held = null; }); });
+    /* Every key that acts while it is held (the rods, and the steps of a number box, which the board speeds up): a finger that slides off lets go. */
+    var held = null; el.sheet.addEventListener('pointerdown', function (e) { held = e.target.closest('.bd-num-steps button, [data-item="imrpk6qzjq8"] button, [data-item="imrpk79mwng"] button, [data-item="imrpnyaxsb3"] button, [data-item="imrpnyf37ju"] button'); }, true);
+    el.sheet.addEventListener('contextmenu', function (e) { if (e.target.closest('button')) e.preventDefault(); });
+    el.sheet.addEventListener('pointermove', function (e) { if (!held) return; var r = held.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { held = null; release(); } });
+    ['pointerup', 'pointercancel'].forEach(function (n) { el.sheet.addEventListener(n, function () { held = null; }); });
     el.trayMark = marker(); el.trayMark.classList.add('pv-tmark'); app().appendChild(el.trayMark); if (tray) showTray(tray);
   }
   function showTray(k) {
@@ -396,49 +418,67 @@
   function marker() { var m = btn('pv-key pv-mark', ' ', function () { var k = m.to; setPanel(null); closeSheet(); if (screenOf(k)) openComp(screenOf(k)); else openSheet(k); }); m.hidden = true; el.marks.push(m); return m; }
 
   /* A component's own screen: the drawing itself is enlarged on that part and everything else on it is hidden, so the art, its water and its
-   * moving parts are the board's. Its readings stand round it; its keys are the sheet's, below. Built for the pressurizer. */
+   * moving parts are the board's. Its readings stand round it; its keys are the sheet's, below. Built for the pressurizer and the steam generator. */
   function screenOf(k) { return lay && lay.screens && lay.screens[k] ? lay.screens[k].name : null; }
   function buildComp() {
     el.marks = []; el.sheet.querySelector('.pv-shead').insertBefore(marker(), el.sheet.querySelector('.pv-shead .pv-key')); el.panelHead.insertBefore(marker(), el.panelHead.lastChild);
-    var c = lay.screens.pressurizer; el.comp = mk('div', 'pv-comp'); el.comp.hidden = true;
-    var h = mk('div', 'pv-chead'); h.appendChild(btn('pv-key pv-back', '‹ Plant', function () { closeSheet(); })); h.appendChild(mk('b', '', 'Pressurizer')); h.appendChild(marker()); el.comp.appendChild(h);
-    var NS = 'http://www.w3.org/2000/svg'; el.compLeads = document.createElementNS(NS, 'svg'); el.compLeads.setAttribute('class', 'pv-leads'); el.comp.appendChild(el.compLeads);
-    el.compReads = c.reads.map(function (d) {
-      var q = [WORDS[d.id] || d.id, d.name, 0, 0, '', d.how || '']; q.key = d.id; q.d = d; if (d.gauge) GAUGES.forEach(function (g, i) { if (g[0] === d.gauge) q.g = i; });
-      q.src = el.sheet.querySelector('[data-item="' + (MARK[d.id] || d.id) + '"]'); q.el = mk('div', 'pv-read pv-s' + (d.side === 'l' ? ' pv-r' : '')); q.el.setAttribute('data-of', 'c-' + d.id); q.el.appendChild(mk('i', '', d.name)); q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.un = document.createTextNode(''); q.v.appendChild(mk('u')).appendChild(q.un); q.el.appendChild(q.v); el.comp.appendChild(q.el);
-      el.compLeads.appendChild(document.createElementNS(NS, 'polyline')); el.compLeads.appendChild(document.createElementNS(NS, 'circle')); return q;
+    var NS = 'http://www.w3.org/2000/svg';
+    Object.keys(lay.screens).forEach(function (k) {
+      var c = lay.screens[k]; if (comps[c.name]) return; var root = el['comp_' + c.name] = mk('div', 'pv-comp'), C = comps[c.name] = { root: root }; root.hidden = true;
+      var h = mk('div', 'pv-chead'); h.appendChild(btn('pv-key pv-back', '‹ Plant', function () { closeSheet(); })); h.appendChild(mk('b', '', c.title)); h.appendChild(marker()); root.appendChild(h);
+      C.leads = document.createElementNS(NS, 'svg'); C.leads.setAttribute('class', 'pv-leads'); root.appendChild(C.leads);
+      C.reads = c.reads.map(function (d) {
+        var q = [WORDS[d.id] || d.id, d.name, 0, 0, '', d.how || '']; q.key = d.id; q.d = d; if (d.gauge) GAUGES.forEach(function (g, i) { if (g[0] === d.gauge) q.g = i; });
+        q.src = el.sheet.querySelector('[data-item="' + (MARK[d.id] || d.id) + '"]'); q.el = mk('div', 'pv-read pv-s' + (d.side === 'l' ? ' pv-r' : '')); q.el.setAttribute('data-of', 'c-' + d.id); q.el.appendChild(mk('i', '', d.name)); q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.un = document.createTextNode(''); q.v.appendChild(mk('u')).appendChild(q.un); q.el.appendChild(q.v); root.appendChild(q.el);
+        q.line = document.createElementNS(NS, 'polyline'); q.dot = document.createElementNS(NS, 'circle'); [q.line, q.dot].forEach(function (x) { x.setAttribute('data-of', 'c-' + d.id); C.leads.appendChild(x); }); return q;
+      });
+      app().appendChild(root);
     });
-    app().appendChild(el.comp);
-    /* the relief valves' keys join the pressurizer's; each row says what it works */
-    var g = sheets.pressurizer.el, two = mk('div', 'pv-two');
-    [['imrsg8b7b9o', 'Pressure setting'], ['imro969lnex', 'Heaters'], ['imro96mj15p', 'Heaters by hand'], ['imro8zestdm', 'Spray'], ['imro929i738', 'Spray by hand']].forEach(function (x) { row(x[0], x[1], g); });
-    row('bdVlvPorv', 'Relief valve', two); row('bdVlvBlock', 'Block valve', two); g.appendChild(two);
-    function row(id, name, to) { var r = el.sheet.querySelector('[data-item="' + id + '"]').closest('.pv-row'), l = r.querySelector('.pv-lab') || r.insertBefore(mk('div', 'pv-lab'), r.firstChild); l.textContent = name; r.classList.add('pv-ctl'); to.appendChild(r); }
+    /* the keys, two columns side by side so that the drawing gets the height; the relief valves' keys join the pressurizer's */
+    var P = grid('pressurizer'), G = grid('sg'), two = mk('div', 'pv-two');
+    cell(P, 'Pressure setting', ['imrsg8b7b9o']); P.appendChild(two); cell(two, 'Relief valve', ['bdVlvPorv']); cell(two, 'Block valve', ['bdVlvBlock']);
+    cell(P, 'Heaters', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']); cell(P, 'Spray', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']); cell(P, '', ['imro96mj15p']); cell(P, '', ['imro929i738']);
+    cell(G, 'Feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0']); cell(G, 'Feed rate', ['imro8xhy2me']); cell(G, 'After a feed isolation', ['bdMfwRestore']); cell(G, 'Condensate polisher', ['imrqrouhrdr']);
+    function grid(k) { var g = mk('div', 'pv-cgrid'); sheets[k].el.appendChild(g); return g; }
+    function cell(to, name, ids) {
+      var c = mk('div', 'pv-cc'), z = mk('div', 'pv-cells'); if (name) c.appendChild(mk('div', 'pv-lab', name)); z.style.gridTemplateColumns = 'repeat(' + ids.length + ', minmax(0, 1fr))'; c.appendChild(z); to.appendChild(c);
+      ids.forEach(function (i) { var t = el.sheet.querySelector('[data-item="' + i + '"]'), old = t.closest('.pv-row'); z.appendChild(t); if (old && !old.querySelector('.pv-tile')) old.parentNode.removeChild(old); });
+    }
   }
   function openComp(k) {
-    setPanel(null); openSheet(k); comp = k; app().classList.add('pv-incomp'); el.comp.hidden = false; var c = lay.screens[k], st = document.querySelector('.pwr-board-stage');
+    setPanel(null); openSheet(k); comp = k; app().classList.add('pv-incomp'); comps[k].root.hidden = false; var c = lay.screens[k], st = document.querySelector('.pwr-board-stage');
     [].forEach.call(st.querySelectorAll('[data-item],[data-pipe]'), function (e) { e.classList.toggle('pv-keep', c.keep.indexOf(e.getAttribute('data-item') || e.getAttribute('data-pipe')) >= 0); });
-    placeComp(); if (RD.PwrBoard.lastSnapshot()) tick(RD.PwrBoard.lastSnapshot());
+    if (RD.PwrBoard.lastSnapshot()) tick(RD.PwrBoard.lastSnapshot()); placeComp();
   }
   function shutComp() {
-    comp = null; app().classList.remove('pv-incomp'); el.comp.hidden = true; el.sheet.style.top = ''; var w = document.querySelector('.pwr-board-wrap'); w.style.transform = w.style.clipPath = w.style.transformOrigin = '';
+    comps[comp].root.hidden = true; comp = null; app().classList.remove('pv-incomp'); el.sheet.style.top = ''; var w = document.querySelector('.pwr-board-wrap'); w.style.transform = w.style.clipPath = w.style.transformOrigin = '';
   }
+  /* The part's piece of the drawing as large as the room above the keys and between the two columns of readings lets it be. Each reading stands
+   * level with its point on the drawing, so its line runs straight; where two would touch, they move apart and a line takes one square step. */
   function placeComp() {
-    var wrap = document.querySelector('.pwr-board-wrap'), c = lay.screens[comp], w = wrap.clientWidth, h = wrap.clientHeight, k = Math.min(w / BOUNDS.w, h / BOUNDS.h), ox = (w - BOUNDS.w * k) / 2, oy = (h - BOUNDS.h * k) / 2;
-    wrap.style.transform = ''; var top = wrap.getBoundingClientRect().top, B = c.box, ctl = 6 * 50 + 14, H = Math.max(230, h - 48 - ctl), z = Math.min((H - 12) / (B[3] * k), w * 0.42 / (B[2] * k)), y0 = 48 + (H - B[3] * k * z) / 2, x0 = (w - B[2] * k * z) / 2;
-    function X(x) { return x0 + (x - B[0]) * k * z; } function Y(y) { return y0 + (y - B[1]) * k * z; }
+    var wrap = document.querySelector('.pwr-board-wrap'), c = lay.screens[comp], C = comps[comp], w = wrap.clientWidth, h = wrap.clientHeight, k = Math.min(w / BOUNDS.w, h / BOUNDS.h), ox = (w - BOUNDS.w * k) / 2, oy = (h - BOUNDS.h * k) / 2, GAP = 14;
+    wrap.style.transform = ''; var top = wrap.getBoundingClientRect().top, B = c.box, H = Math.max(200, h - 48 - c.ctl), side = { l: 62, r: 62 };
+    C.reads.forEach(function (q) { side[q.d.side] = Math.max(side[q.d.side], q.el.firstChild.offsetWidth); });
+    var room = w - 12 - side.l - side.r - 2 * GAP, z = Math.min((H - 6) / (B[3] * k), room / (B[2] * k)), dw = B[2] * k * z, gap = GAP + Math.min(12, (room - dw) / 2), y0 = 48 + (H - B[3] * k * z) / 2, x0 = (w - dw - side.l - side.r - 2 * gap) / 2 + side.l + gap;
     var l = ox + B[0] * k, t = oy + B[1] * k; wrap.style.transformOrigin = '0 0'; wrap.style.transform = 'translate(' + (x0 - l * z).toFixed(1) + 'px,' + (y0 - t * z).toFixed(1) + 'px) scale(' + z.toFixed(4) + ')';
     wrap.style.clipPath = 'inset(' + t.toFixed(1) + 'px ' + (w - l - B[2] * k).toFixed(1) + 'px ' + (h - t - B[3] * k).toFixed(1) + 'px ' + l.toFixed(1) + 'px)';
-    el.comp.style.top = top + 'px'; el.comp.style.height = (48 + H) + 'px'; el.sheet.style.top = (top + 48 + H) + 'px';
-    /* readings down each side beside their parts, never closer than one reading's height */
-    ['l', 'r'].forEach(function (side) {
-      var L = el.compReads.filter(function (q) { return q.d.side === side; }), step = Math.min(44, (H - 8) / L.length), y = 50;
-      var Q = L.map(function (q) { return Y(q.d.to[1]) - 9; }); for (var i = 0; i < Q.length; i++) { Q[i] = Math.max(Q[i], i ? Q[i - 1] + step : y); } for (i = Q.length - 1; i >= 0; i--) Q[i] = Math.min(Q[i], (i === Q.length - 1 ? 48 + H - 34 : Q[i + 1] - step));
-      L.forEach(function (q, i) {
-        var x = side === 'l' ? x0 - 22 : x0 + B[2] * k * z + 22, n = el.compReads.indexOf(q), ly = Q[i] + 8, sx = side === 'l' ? x + 3 : x - 3, bend = side === 'l' ? x + 14 : x - 14;
-        q.el.style.left = x.toFixed(1) + 'px'; q.el.style.top = Q[i].toFixed(1) + 'px';
-        var via = (q.d.via || []).map(function (v) { return [X(v[0]), Y(v[1])]; }), pts = [[sx, ly], [bend, ly]].concat(via, [[X(q.d.to[0]), Y(q.d.to[1])]]), ch = el.compLeads.childNodes;
-        ch[2 * n].setAttribute('points', pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ')); ch[2 * n + 1].setAttribute('cx', pts[pts.length - 1][0]); ch[2 * n + 1].setAttribute('cy', pts[pts.length - 1][1]); ch[2 * n + 1].setAttribute('r', 2.5);
+    C.root.style.top = top + 'px'; C.root.style.height = (48 + H) + 'px'; el.sheet.style.top = (top + 48 + H) + 'px';
+    function rect(id) { return tile(id).getBoundingClientRect(); }
+    function inside(id, v) { var g = tile(id).querySelector('svg[viewBox]'), m = g.getScreenCTM(); return [m.a * v[0] + m.e, m.d * v[1] + m.f - top]; }
+    C.reads.forEach(function (q) {   // the points on the drawing, from the drawing as it now stands
+      var d = q.d, r = rect(d.at[0]), b = d.role && tile(d.at[0]).querySelector('[data-role="' + d.role + '"]'); b = b && b.getBoundingClientRect();
+      q.to = d.v ? inside(d.at[0], d.v) : [r.left + d.at[1] * r.width, r.top + d.at[2] * r.height - top]; if (b && b.height) q.to[1] = b.top + b.height / 2 - top; q.y = q.to[1]; q.up = null;
+      if (d.under) { var u = rect(d.under[0]); q.y = u.bottom - top + 5; q.up = (u.left + inside(d.under[1], [160, 0])[0]) / 2; }
+    });
+    ['l', 'r'].forEach(function (s) {
+      var Q = C.reads.filter(function (q) { return q.d.side === s; }).sort(function (a, b) { return a.y - b.y; }), n = Q.length, hh = Q[0].el.offsetHeight, step = Math.min(hh + 3, H / n), lo = 48, hi = 48 + H - hh, i, m;
+      Q.forEach(function (q) { q.top = q.y - hh / 2; });
+      for (m = 0; m < 200; m++) { Q[0].top = Math.max(lo, Q[0].top); Q[n - 1].top = Math.min(hi, Q[n - 1].top); for (i = 1; i < n; i++) { var o = step - (Q[i].top - Q[i - 1].top); if (o > 0) { Q[i].top += o / 2; Q[i - 1].top -= o / 2; } } }
+      Q.forEach(function (q) {
+        var x = s === 'l' ? x0 - gap : x0 + dw + gap, dir = s === 'l' ? 1 : -1, ly = Math.max(q.top + 5, Math.min(q.top + hh - 5, q.y)), sx = x + 3 * dir, bend = x + 9 * dir, p = [[sx, ly]];
+        if (Math.abs(ly - q.y) > 0.5) p.push([bend, ly], [bend, q.y]); if (q.up !== null) p.push([q.up, q.y], [q.up, q.to[1]]); p.push(q.to);
+        q.el.style.left = x.toFixed(1) + 'px'; q.el.style.top = q.top.toFixed(1) + 'px';
+        q.line.setAttribute('points', p.map(function (v) { return v[0].toFixed(1) + ',' + v[1].toFixed(1); }).join(' ')); q.dot.setAttribute('cx', q.to[0].toFixed(1)); q.dot.setAttribute('cy', q.to[1].toFixed(1)); q.dot.setAttribute('r', 2.5);
       });
     });
   }
@@ -604,7 +644,7 @@
     if (left0) { left0 = false; if (hook.guided()) hook.showGuide(); }
     if (moved) return;
     if (!on || !el.over) return;
-    READS.concat(comp ? el.compReads : []).forEach(function (q) { if (q.key === 'imsgsup' || q.g != null) return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); });
+    READS.concat(comp ? comps[comp].reads : []).forEach(function (q) { if (q.key === 'imsgsup' || q.g != null) return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); });
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
     LINES.forEach(function (l) { var o = reading(l[0], s), run = !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
     GAUGES.forEach(function (g) {
