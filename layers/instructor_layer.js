@@ -2518,7 +2518,7 @@
     if (T && T.i === best && T.done > 0) return;
     var d = st.do[best], w = this._whenSt, m = w && w.mean && w.mean.tavg_tref_dev_c, D = d.deg == null ? 0 : (typeof m === 'number' ? m : readParam(snapshot, 'tavg_tref_dev_c').value) * 1.8;
     var x = d.deg == null ? d.n : d.deg - D, n = d.deg == null ? Math.abs(x) : Math.max(1, Math.min(SET_MOST, Math.round(Math.abs(x))));
-    if (T && T.i === best && T.dir === (x < 0 ? -1 : 1) && T.n - Math.min(SET_MOST, Math.abs(x)) < 0.8 && Math.min(SET_MOST, Math.abs(x)) - T.n < 1.8) return;   // steady on a noisy gauge; while ΔREF falls the number goes up two at a time, not one every few seconds
+    if (T && T.i === best && T.dir === (x < 0 ? -1 : 1) && T.n - Math.min(SET_MOST, Math.abs(x)) < 0.8 && Math.min(SET_MOST, Math.abs(x)) - T.n < (w && Math.abs(w.pace || 0) * 1.8 > 0.03 ? 1.8 : 0.8)) return;   // steady on a noisy gauge; while ΔREF moves the number goes up two at a time, not one every few seconds
     W.tap = { i: best, n: n, dir: x < 0 ? -1 : 1, done: 0 };
   };
   /* a tap on the CONTROL rods, when the command comes down (also while paused) */
