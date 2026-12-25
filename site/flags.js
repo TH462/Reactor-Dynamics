@@ -58,7 +58,7 @@
     manual: {
       label: "Operator's manual",
       stage: 'public',
-      desc: 'The commercial-format manual set, alarm response and reference data.',
+      desc: 'Eight chapters: the board, how the plant works, running it, alarms and failures, and reference tables.',
     },
     campaign: {
       label: 'Training campaign',

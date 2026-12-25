@@ -1,17 +1,10 @@
 # Reactor⚛️Dynamics
 
-An educational, browser-based nuclear power plant simulator. It models three reactor
-types — a **PWR** (Pressurized Water Reactor), a **BWR** (Boiling Water Reactor), and
-an **RBMK** (the Chernobyl-era Soviet design) — accurately enough to teach real plant
-behavior, and to reproduce the conditions behind the three most famous nuclear
-accidents: **Three Mile Island**, **Chernobyl**, and **Fukushima**.
+A nuclear power plant you can run in your browser. You operate one plant, a pressurized water
+reactor (PWR) called the SLS-100, from cold shutdown to full power and back. It is free, and
+there is nothing to install.
 
-It runs entirely in the browser as vanilla JavaScript — **no server, no downloads, no
-WebAssembly, no framework, no build step** — so it works even in locked-down
-institutional environments.
-
-**▶ Play it:** open `index.html`, or go straight to the control room at
-`ui/shell.html?engine=pwr2`.
+**▶ Play it: [reactordynamics.com](https://reactordynamics.com)**
 
 > ⚠️ **This is an educational simulation — not engineering software.** It must never be
 > used to operate, design, train for, or make any decision about a real nuclear
@@ -20,68 +13,44 @@ institutional environments.
 
 ---
 
-## The defining idea: plant dynamics
+## What you can do
 
-The point of the simulator is in the name. A power plant is a set of components that push
-on each other, and the thing worth learning is **how they are coupled** — change one, and
-know what responds, and why.
+- **Run the plant.** Rods, boron, pressurizer, feedwater, steam and turbine, all live.
+- **Follow a walkthrough.** Startup in three parts, shutdown in three parts, and two short ones to
+  begin with. They explain the plant terms as they come up.
+- **Play an accident.** Three Mile Island in 1979, Davis-Besse in 1977, a small pipe break, and a
+  steam pipe break inside or outside containment.
+- **Break something.** Pipe breaks, stuck valves, pump trips, failed sensors, loss of feedwater.
+- **Read the manual.** Eight chapters, in the simulator and on the website.
 
-The clearest example takes about a minute. Put the control rods in manual, then lower
-generator demand from 100 to 60 MWe. Nobody touches the reactor — and reactor power falls
-to **57.5 %** on its own, while average coolant temperature *rises* from 579 °F to 602 °F
-(304 → 317 °C). The plant did that itself: less steam drawn means less heat removed, so
-the coolant warms, and a warmer moderator is a less effective one, which pushes power down
-until it matches the load again. Power follows load, and the negative moderator temperature
-coefficient is why.
+The desktop is the main version. The phone version is an early work in progress.
 
-Second comes **operating the plant** — running a real evolution in the right order, with the
-right systems lined up: an approach to criticality, a power ascension, a cooldown to cold
-shutdown. Some steps protect against things you cannot see happen at the moment you perform
-them, which is exactly why they are worth practising.
+## What it teaches
 
-Instruments are part of this, but as the layer you observe it *through*: readings lag, carry
-noise, and — in failure scenarios — can be flatly wrong. Every gauge, alarm and automatic
-protection here reads the instrument rather than the true state, exactly as in a real plant.
-That is what makes Three Mile Island reproducible, where operators watched a valve indicator
-reading "closed" while the valve was stuck open. It matters most when something breaks; it is
-not what the simulator is about.
+The parts of a power plant push on each other. Raise the turbine load by 25 MWe and reactor power
+climbs 25 points before you touch a rod: the turbine takes more steam, the coolant cools, and
+cooler water strengthens the reaction. The simulator calculates that response, so you can try
+things and see why the plant answers the way it does.
 
-## What's inside
+It models six-group delayed neutrons, Doppler and moderator feedback, boron, xenon, decay heat,
+boiling anywhere in the coolant loop, natural circulation, a non-equilibrium pressurizer, steam
+generator shrink and swell, and the steam side through to the condenser. The
+[Physics page](https://reactordynamics.com/physics) has the full list.
 
-- **Real reactor physics** — point kinetics with six delayed-neutron groups; reactivity
-  feedback from fuel and moderator temperature, boron, and xenon; decay heat; two-phase
-  steam-generator behavior; and a complete balance of plant from the core through the
-  turbine to the grid.
-- **Guided training** — step-by-step walkthroughs (heatup, startup, power changes, shutdown,
-  cooldown) and a Three Mile Island scenario set during the night shift of March 28, 1979.
-- **Commercial-format operator manuals** built into the simulator's Training tab.
-- **Break it on purpose** — inject stuck valves, failed sensors, and pump trips, then work out
-  what the plant is actually doing from the couplings that still hold.
-
-**Status:** the **PWR** control room is playable today (functional alpha). The BWR and
-RBMK physics engines are complete; their control rooms are under construction.
+The SLS-100 is invented. It behaves much as a real PWR does, but its exact temperatures and times
+are its own. The manual says what was simplified.
 
 ## Running it
 
-No build step. Open `index.html` directly, or serve the folder with any static server:
-
-```
-npx serve .
-# or
-python3 -m http.server
-```
-
-The control-room UI lives at `ui/shell.html` (the PWR card on the landing page
-deep-links to `ui/shell.html?engine=pwr2`).
+No build step and no server. Open `index.html`, or go straight to the control room at
+`ui/shell.html?engine=pwr2`. It also runs from any static file server.
 
 ### Offline, in one file
 
-There is nothing to load at runtime — no `fetch`, no modules, no web fonts, no images —
-so the sim runs straight from `file://` with no server at all. To carry it as a single
-attachment:
+The simulator can be packed into a single file that runs without an internet connection:
 
 ```
-node tools/make_portable.js      # -> dist/Reactor_Dynamics_Alpha_1.9.0.html  (~2.5 MB)
+node tools/make_portable.js      # -> dist/Reactor_Dynamics_<version>.html  (~2.5 MB)
 ```
 
 On Windows you can also just **double-click `tools\make_portable.cmd`**, which runs the
@@ -102,9 +71,9 @@ the one directly below it:
 ```
 User Interface
         │  commands ↓   snapshots ↑
-Instructor Layer   (walkthroughs, lessons, story scenarios)
+Instructor Layer   (walkthroughs, accident scenarios)
 Control & Failure Layer   (trips, protection, ESF logic, injected failures)
-Physics Engines   (PWR / BWR / RBMK)
+Physics Engine
 ```
 
 A simulation service drives the step loop and assembles each snapshot. The control layer
@@ -115,10 +84,10 @@ Node test runners execute for the test suite.
 ## Repository layout
 
 ```
-├── index.html, about.html, legal.html, privacy.html, changelog.html  ← the website
-├── engines/     physics engines (pwr/, bwr/, rbmk/)
+├── *.html       the website
+├── engines/     physics engines (pwr2/ is the plant you play; the others are older or on hold)
 ├── layers/      control, simulation service, instructor, test runner
-├── scenarios/   flagship + library training scenarios
+├── scenarios/   walkthrough and accident scenarios
 ├── ui/          the control-room interface (diagram, panels, manuals)
 ├── test/        Node CLI test runners + harnesses
 ├── tools/       build tooling
@@ -141,7 +110,7 @@ Reactor Dynamics is dual-licensed, © 2026 Timothy Holt:
   distributes the code **or hosts a modified version as a network service** must make
   their complete corresponding source available under the same license.
 - **Operator manuals & training prose** — the material under `Manuals/` and the
-  human-readable mission/instructor text — is licensed under **Creative Commons
+  walkthrough, scenario and instructor text — is licensed under **Creative Commons
   Attribution 4.0** ([`LICENSE-CONTENT`](LICENSE-CONTENT)): reuse freely, including
   commercially, with attribution.
 
@@ -154,4 +123,4 @@ network-source offer referenced in [legal.html](legal.html) §5.
 ## Contact
 
 Questions, bug reports, or notes on the physics? Email **reactordynamics@gmail.com**,
-or use the in-simulator 💬 button to send a report with your session attached.
+or press **Feedback** in the simulator to send a report with your session attached.
