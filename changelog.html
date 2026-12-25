@@ -41,8 +41,7 @@
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
-    <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
+    <span class="brand-ver" id="brandVer" title="The version. See the changelog."></span>
     <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
@@ -60,17 +59,17 @@
     <p>What has changed in the simulator, newest first.</p>
   </div>
   <div class="body">
-  <p class="log-note">Older releases are collapsed — click a version to open it.</p>
+  <p class="log-note">Older versions are collapsed — click a version to open it.</p>
 
   <!-- ==================================================================
        ADDING AN ENTRY  (do this just BEFORE merging develop → main)
 
        Newest entry goes directly below this comment (newest-first).
 
-       VERSION — "Alpha X.Y.Z" = Platform . Feature . Refinement. Read the top
+       VERSION — "X.Y.Z" = Platform . Feature . Refinement. Read the top
        entry and bump the highest-significance digit in the release:
          • X Platform    — architecture/scope milestones (a new reactor type, an
-                           engine overhaul, alpha → beta). Rare.
+                           engine overhaul). Rare.
          • Y Feature     — a MAJOR change or a genuinely NEW capability: something
                            that did not exist before and that you would list on the
                            Roadmap. Resets Z to 0.
@@ -126,7 +125,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Short headline</h2>
-      <span class="log-ver mono">Alpha 1.5.0</span>
+      <span class="log-ver mono">1.13.0</span>
       <time class="log-date mono" datetime="2026-01-01">1 January 2026</time>
     </summary>
     <ul>
@@ -146,7 +145,7 @@
        WHEN THIS PAGE NEEDS AN ARCHIVE. Not yet — collapsing bought the room. The
        trigger to watch is roughly 20 entries or a Platform (X) bump, whichever
        lands first; the split is by platform generation, not by count, so the cut
-       is "everything before Alpha 2.0.0" rather than "the oldest ten".
+       is "everything before 2.0.0" rather than "the oldest ten".
        THE TRAP, and it is not obvious: test/run_release.js reads THIS FILE ONLY.
        It cross-checks every entry here against a CHANGELOG.md version heading and
        requires them strictly newest-first. Move entries to changelog-archive.html
@@ -161,7 +160,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.12.0-rc1</span>
+      <span class="log-ver mono">1.12.0-rc1</span>
       <time class="log-date mono" datetime="2026-12-24">24 December 2026</time>
     </summary>
     <ul>

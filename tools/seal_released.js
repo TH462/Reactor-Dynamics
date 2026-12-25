@@ -62,10 +62,10 @@ var crypto = require('crypto');
 var ROOT = path.join(__dirname, '..');
 var SEALS = path.join(ROOT, 'test', 'released_seals.json');
 
-// The pending form is `Alpha X.Y.Z-rcN`; a published one carries no suffix. Same shape
-// run_release.js's VER_RE accepts, minus the optional suffix — a version is PUBLISHED
-// exactly when it has none.
-var PUBLISHED_RE = /^Alpha \d+\.\d+\.\d+$/;
+// The pending form is `X.Y.Z-rcN`; a published one carries no suffix. Same shape
+// run_release.js's VER_RE accepts ("Alpha" in front up to 1.11.x), minus the optional
+// suffix — a version is PUBLISHED exactly when it has none.
+var PUBLISHED_RE = /^(?:Alpha )?\d+\.\d+\.\d+$/;
 
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
 function sha(s) { return crypto.createHash('sha256').update(s, 'utf8').digest('hex').slice(0, 16); }
@@ -90,7 +90,7 @@ function mdSections() {
 
 // ---- changelog.html: the <details> block carrying that version ------------------------------
 // Comments stripped FIRST, for run_release.js's reason: the ADDING AN ENTRY comment holds a
-// fully-formed "Alpha 1.5.0" specimen, and sealing a template as if it were the release would
+// fully-formed specimen entry, and sealing a template as if it were the release would
 // freeze the wrong bytes AND shadow the real 1.5.0 entry.
 function htmlEntries() {
   var src = norm(read('changelog.html')).replace(/<!--[\s\S]*?-->/g, '');

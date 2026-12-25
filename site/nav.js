@@ -7,7 +7,7 @@
     else fn();
   }
   ready(function () {
-    // "Pre Alpha · a3f9c21" — the label says what this is, the SHA says WHICH build.
+    // "1.12.0 · a3f9c21" — the number says what this is, the SHA says WHICH build.
     // Both, deliberately: the SHA is the identifier a bug report needs, and a tester
     // should not have to open the feedback dialog to find it.
     var sha = (typeof window.RD_VERSION === 'string') ? window.RD_VERSION : '';
@@ -16,17 +16,16 @@
     var foot = document.getElementById('ver');
     if (foot) foot.textContent = label;
 
-    // Release number beside the ALPHA badge in the header, on every page
+    // Version number beside the name in the header, on every page
     // *(OWNER, 2026-08-05: "On the top of the website pages next to the alpha logo, put the
-    // version number ie. V1.1.0.")*. Rendered as V<digits> — the badge already says ALPHA, so
-    // repeating the word there would read "ALPHA Alpha 1.1.0".
+    // version number ie. V1.1.0.")*. The ALPHA badge it stood beside went with 1.12.0.
     //
     // FILLED FROM RD_RELEASE, never hand-typed into the markup: the release string lives in
     // site/release.js and run_release.js already cross-checks it against changelog.html and
     // CHANGELOG.md, so this inherits that guarantee. A version stamped into eight HTML files
     // would be eight things to forget at the next bump.
     //
-    // If RD_RELEASE carries no digits (the old "Pre Alpha"), or release.js is not loaded at
+    // If RD_RELEASE carries no digits, or release.js is not loaded at
     // all, the span stays EMPTY rather than printing a bare "V" — the header simply looks the
     // way it did before this existed.
     var brandVer = document.getElementById('brandVer');
@@ -35,7 +34,7 @@
       brandVer.textContent = m ? 'V' + m[1] : '';
     }
 
-    // "Alpha 1.2.2 · 6 August 2026 · 4.2 MB" under the download button (2026-08-06).
+    // "1.12.0 · 6 August 2026 · 4.2 MB" under the download button (2026-08-06).
     // Everything here comes from window.RD_DOWNLOAD, which site/make_download.js writes
     // at deploy from the zip it just built — the size is not knowable before that, and
     // hand-maintaining it would be one more number to forget at a release.

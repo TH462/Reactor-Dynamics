@@ -1187,12 +1187,12 @@ html[data-channel="dev"] .logo-test {
   font-family: var(--mono, ui-monospace, monospace); font-size: 12px;
   background: var(--bg-elevated); padding: 1px 4px; border-radius: 3px;
 }
-.doc-body .notice, .doc-body .doc-alpha {
+.doc-body .notice, .doc-body .doc-note {
   background: rgba(217, 164, 65, 0.10); border: 1px solid var(--caution);
   border-radius: 6px; padding: 10px 12px; margin: 0 0 14px;
   color: var(--text-2); font-size: 13px;
 }
-.doc-body .notice strong, .doc-body .doc-alpha { color: var(--caution); font-weight: 600; }
+.doc-body .notice strong, .doc-body .doc-note { color: var(--caution); font-weight: 600; }
 .doc-body .lede { color: var(--text-2); margin-bottom: 1em; }
 .doc-body .log-entry {
   border-top: 1px solid var(--border); padding-top: 16px; margin-top: 18px;

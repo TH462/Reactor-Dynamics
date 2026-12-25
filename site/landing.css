@@ -18,9 +18,10 @@
 .alt a, .legs-go a { display: inline-block; }
 .phone-note { margin: 18px 0 0; padding: 10px 12px 0; border: 1px solid #5A4520; background: #1C160B; color: #E8D3A4; font-size: 14.5px; line-height: 1.45; }
 .phone-note a { color: #F0C469; text-decoration: underline; display: block; line-height: 44px; }
-.ann { margin-top: 22px; display: grid; grid-template-columns: repeat(3, auto); gap: 6px; width: max-content; max-width: 100%; }
+.ann { margin-top: 22px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; width: max-content; max-width: 100%; }
 .tile { font: 500 10.5px/1.25 var(--mono); letter-spacing: 1px; text-transform: uppercase; padding: 7px 10px; border: 1px solid var(--border); background: var(--bg-panel); color: var(--muted); text-align: center; }
-.tile.lit { color: var(--caution); border-color: #5A4520; background: #1C160B; }
+.ann .tile { grid-column: span 2; }   /* five tiles: three above two, both rows the same width */
+.ann .tile:nth-child(n+4) { grid-column: span 3; }
 
 /* the hero picture: the coolant loop on a desktop, the reactor alone on a phone (<picture>). A wide screen draws it whole in the window;
    the room left at the sides has the picture's own ground colour (#0A0D13). */

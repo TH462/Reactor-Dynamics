@@ -30,7 +30,7 @@
  *
  * IT ALSO GUARDS THE DELIVERY, not just the artifact: that vercel.json's buildCommand can
  * still see the files it shells out to (.vercelignore killed the Alpha 1.10.0 deploy), and
- * that the zip download.html hands a visitor arrives NAMED — product, Alpha, version —
+ * that the zip download.html hands a visitor arrives NAMED — product, version —
  * rather than as an anonymous `latest.zip` (#275). Both are couplings between files edited
  * independently, and neither fails anywhere a person would look.
  *
@@ -271,7 +271,7 @@ check('DIST', '.gitignore', 'dist/ ignored', /^\s*dist\/?\s*$/m.test(ignore)
 // ---- F. the download the SITE hands out is named ------------------------------
 // The bundle above is only half the delivery: download.html serves it as a zip, and for
 // its whole life that zip arrived on the visitor's machine called `latest.zip` (#275) —
-// no product name, no Alpha, no version, indistinguishable from every other latest.zip
+// no product name, no version, indistinguishable from every other latest.zip
 // in a downloads folder, and impossible to tell apart from the copy they pulled three
 // releases ago.
 //
@@ -332,11 +332,13 @@ check('DOWNLOAD', 'download.html', 'loads download/manifest.js before site/nav.j
 var mkDl = require(path.join(ROOT, 'site', 'make_download.js'));
 
 // Rows are real deployment situations. `sha` is empty on a local checkout, where
-// site/version.js reads "alpha · dev" and carries no commit.
+// site/version.js reads "dev" and carries no commit.
 var NAME_CASES = [
   ['Alpha 1.5.1', 'public',  '9f8e7d6', '.zip',  'Reactor_Dynamics_Alpha_1.5.1.zip'],
   ['Alpha 1.5.1', 'preview', '9f8e7d6', '.zip',  'Reactor_Dynamics_Alpha_1.5.1_9f8e7d6.zip'],
   ['Alpha 1.5.1', 'dev',     '',        '.zip',  'Reactor_Dynamics_Alpha_1.5.1_dev.zip'],
+  ['1.12.0',      'public',  '9f8e7d6', '.zip',  'Reactor_Dynamics_1.12.0.zip'],
+  ['1.12.0-rc1',  'preview', '9f8e7d6', '.zip',  'Reactor_Dynamics_1.12.0_rc1_9f8e7d6.zip'],
   ['Pre Alpha',   'preview', 'abc1234', '.zip',  'Reactor_Dynamics_Pre_Alpha_abc1234.zip'],
   // The archive ENTRY follows the same rule, or the collision survives one unzip.
   ['Alpha 1.5.1', 'preview', '9f8e7d6', '.html', 'Reactor_Dynamics_Alpha_1.5.1_9f8e7d6.html'],
@@ -369,14 +371,14 @@ check('DOWNLOAD', 'site/nav.js', 'does not re-derive the filename',
 //
 // PRE-RELEASE MODE (2026-07-31), matching run_release.js. Before the public launch there is
 // no version at all: RD_RELEASE reads "Pre Alpha" and the build is identified by its SHA.
-// This check used to demand Alpha X.Y.Z unconditionally, which is the SECOND gate to pin
+// This check used to demand a version unconditionally, which is the SECOND gate to pin
 // that format — it was missed when the pre-release mode went into run_release.js and this
 // is what caught it. Either shape is valid; what must never be valid is an EMPTY or
 // malformed string, because the download names itself from this.
 var relSrc = fs.readFileSync(path.join(ROOT, 'site', 'release.js'), 'utf8');
 var relStr = (/RD_RELEASE\s*=\s*"([^"]*)"/.exec(relSrc) || [])[1];
 check('DOWNLOAD', 'site/release.js', 'RD_RELEASE = ' + JSON.stringify(relStr),
-  /^Alpha \d+\.\d+\.\d+$/.test(relStr || '')
+  /^\d+\.\d+\.\d+(-rc\d+)?$/.test(relStr || '')
     ? 'names the product AND the version, which is what the file is called after'
     : (relStr && relStr.trim()
         ? 'PRE-RELEASE: no version yet — the download carries this name and the SHA identifies the build'
