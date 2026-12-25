@@ -45,4 +45,14 @@ red('a reading the board does not have', 'reads "Check Loop temperature"', funct
 red('a place', 'says a place, "beside"', function (P) { act(P, 'pwr_heatup', 1, 'press ON').t += ' It is beside the pump.'; });
 red('a tab the board renames', 'names a tab "Secondary"', function () { var k = KEY.Secondary; delete KEY.Secondary; red.k = k; }); KEY.Secondary = red.k;
 red('a gauge the board renames', 'Coolant temp', function () { red.n = B.names; B.names = B.names.filter(function (n) { return n !== 'Coolant temp'; }); }); B.names = red.n;
+/* the note sentences the Instructor replaces are found by how they begin (RD.INSTRUCTOR_NOTES, insNote in ui/app.js): one that no longer begins so stays on the card beside the message */
+require('../layers/instructor_rules.js'); require('../scenarios/pwr_instructor_rules.js');
+var src = require('fs').readFileSync(require('path').join(__dirname, '../ui/app.js'), 'utf8'), fn = /function insNote\(pr, i, text\) \{[\s\S]*?\n  \}/.exec(src)[0], NOTES = globalThis.RD.INSTRUCTOR_NOTES;
+var insNote = new Function('insOn', 'RD', fn + '; return insNote;')(function () { return true; }, globalThis.RD);
+function notesLeft() { var b = []; Object.keys(NOTES).forEach(function (k) { var q = /^(.*)-(\d+)$/.exec(k), p = copy().filter(function (x) { return x.id === q[1]; })[0], s = p.steps[q[2] - 1], T = [s.note].concat(s.accs.map(function (e) { return e.note; })).filter(Boolean);
+  NOTES[k].forEach(function (g) { if (!T.some(function (t) { return t.indexOf(g) >= 0; })) b.push(k + ' has no sentence "' + g + '"'); });
+  T.forEach(function (t) { var o = insNote(p, q[2] - 1, t); if (NOTES[k].some(function (g) { return o.indexOf(g) >= 0; }) || /^[a-z]/.test(o) || /[.] [a-z]/.test(o.replace(/(gen|Interm)\. /g, ''))) b.push(k + ' is not taken off whole: ' + o); }); }); return b; }
+bad = notesLeft(); ck('every note sentence the Instructor replaces is found on its step and goes whole', !bad.length, bad.join('\n        '));
+var kn = NOTES['pwr_heatup-14']; NOTES['pwr_heatup-14'] = ['If SOURCE RANGE rises']; ck('   red when broken: a sentence reworded on the step only', notesLeft().length > 0); NOTES['pwr_heatup-14'] = kn;
+var kf = insNote; insNote = new Function('insOn', 'RD', fn.replace("replace(/\\b(gen|Interm)\\. /g, '$1.\\u0001').", '') + '; return insNote;')(function () { return true; }, globalThis.RD); ck('   red when broken: "Steam gen." ends a sentence', notesLeft().some(function (x) { return /taken off whole/.test(x); })); insNote = kf;
 console.log('\n' + pass + ' passed  ' + fail + ' failed'); process.exit(fail ? 1 : 0);

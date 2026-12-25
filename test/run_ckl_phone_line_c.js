@@ -7,11 +7,11 @@
 var Q = require('./run_ckl_phone_line.js'), RD = globalThis.RD, pass = 0, fail = 0, A = process.argv, ONLY = (A.filter(function (a) { return /^--only=/.test(a); })[0] || '').slice(7);
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
 function steps(id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0].steps; }
-function acts(id, n, w) { var d = steps(id)[n - 1].do.filter(function (q) { return q.t.indexOf(w) >= 0; }); if (!d.length) throw new Error(id + ' ' + n + ' has no action "' + w + '"'); return d; }
+function acts(id, n, w) { var d = steps(id)[n - 1].do.filter(function (q) { return q.t.toLowerCase().indexOf(w.toLowerCase()) >= 0; }); if (!d.length) throw new Error(id + ' ' + n + ' has no action "' + w + '"'); return d; }
 var ANY = { p: 'load_cmd_mwe', op: '>=', v: -1 };   // done whatever is typed
 /* any(id, step, words): the action takes any number; none(...): the action is not on the card. Both give back a function that puts the pool right */
 function any(id, n, w) { return function () { var d = acts(id, n, w), was = d.map(function (q) { return q.until; }); d.forEach(function (q) { q.until = ANY; }); return function () { d.forEach(function (q, i) { q.until = was[i]; }); }; }; }
-function none(id, n, w) { return function () { var st = steps(id)[n - 1], was = st.do; acts(id, n, w); st.do = was.filter(function (q) { return q.t.indexOf(w) < 0; }); return function () { st.do = was; }; }; }
+function none(id, n, w) { return function () { var st = steps(id)[n - 1], was = st.do; acts(id, n, w); st.do = was.filter(function (q) { return q.t.toLowerCase().indexOf(w.toLowerCase()) < 0; }); return function () { st.do = was; }; }; }
 function rowAny(id, n, k) { return function () { var e = steps(id)[n - 1].accs[k]; if (!e.exact) throw new Error(id + ' ' + n + ' row ' + k + ' is not `exact`'); e.exact = false; return function () { e.exact = true; }; }; }
 /* ...and with every tick kept once it is there: a check that must be true now (RD.CKL_NOW, 2026-12-24) sends the player back by itself, so the old form is broken only without it too */
 function sticky(id, f) { return function () { var L = []; steps(id).forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.now) { e.now = false; L.push(e); } }); }); var back = f(); return function () { back(); L.forEach(function (e) { e.now = true; }); }; }; }

@@ -265,8 +265,8 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   /* the note sentences the rules replace. [walkthrough, step, a sentence that goes, a sentence of the same card that stays] */
   /* a short step (`do`) keeps its notes behind More: open it before reading the card */
   var more = async function () { await ev(function () { var b = document.querySelector('.ckl-do') && document.querySelector('[data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await new Promise(function (r) { setTimeout(r, 600); }); };
-  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_lower_power', 2, 'A faster RATE makes the steam dump', 'INSERT is in the CONTROL'], ['pwr_heatup', 14, 'If SOURCE RANGE rises or REACTOR', 'Steady means the count'],   /* raise power's two went 2026-12-24: the five-step card has one such sentence, in step 1, and the walkthrough passes step 1 by itself on a ready plant */
-    ['pwr_cooldown', 11, 'If the Cooldown Rate High alarm', 'COOLDOWN RATE reads negative while']]) {
+  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_lower_power', 2, 'A faster Load rate makes the steam dump', 'At a Load rate of 5'], ['pwr_heatup', 14, 'If Source range rises or Reactor', 'Steady means the count'],   /* raise power's two went 2026-12-24: the five-step card has one such sentence, in step 1, and the walkthrough passes step 1 by itself on a ready plant */
+    ['pwr_cooldown', 11, 'If the Cooldown Rate High alarm', 'Cooldown rate reads negative while']]) {
     await begin(nt[0], nt[1]); await more(); var on = (await see()).card || '';
     if (nt[0] === 'pwr_lower_power') await pic('10_note_on');
     await begin(nt[0], nt[1], true); await more();
@@ -275,7 +275,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   }
   /* site/flags.js did not load: the rules are off, so the card keeps its sentences */
   await begin('pwr_lower_power', 1, false, true); await to(2, true); await more(); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
-  ck('site/flags.js missing: the rules are off and the sentences they replace are on the card', !rl[0] && !rl[1] && (nf.card || '').indexOf('A faster RATE makes the steam dump') >= 0, [rl, (nf.card || '').slice(0, 200)]);
+  ck('site/flags.js missing: the rules are off and the sentences they replace are on the card', !rl[0] && !rl[1] && (nf.card || '').indexOf('A faster Load rate makes the steam dump') >= 0, [rl, (nf.card || '').slice(0, 200)]);
   ck('no page error on any of these pages', !errs2.length, errs2);
   await ctx.close();
   await b.close(); console.log('verify_instructor_ui: ' + pass + '/' + (pass + fail)); process.exit(fail || BREAK ? 1 : 0);

@@ -4518,8 +4518,8 @@
   /* the note sentences the rules replace are not drawn while the flag is on (RD.INSTRUCTOR_NOTES: how each one begins). No lookbehind: older iPhones cannot parse it. */
   function insNote(pr, i, text) {
     var gone = text && insOn() && (RD.INSTRUCTOR_NOTES || {})[pr.id + '-' + (i + 1)];
-    return !gone ? text : (text.match(/[^.!?]*(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g) || []).filter(function (x) {
-      return !gone.some(function (g) { return x.indexOf(g) === 0; }); }).join('').trim();
+    return !gone ? text : (text.replace(/\b(gen|Interm)\. /g, '$1.\u0001').match(/[^.!?]*(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*\s*/g) || []).filter(function (x) {
+      return !gone.some(function (g) { return x.replace(/\u0001/g, ' ').indexOf(g) === 0; }); }).join('').replace(/\u0001/g, ' ').trim();   /* "Steam gen. level", "Interm. range": that full stop ends no sentence */
   }
   /* one test for the rules and for the sentences they replace: with site/flags.js missing `flagOn` says yes, the rules stayed off, and the sentences were hidden all the same */
   function insOn() { return !!(RD.Flags && RD.Flags.on('instructor_rules')); }
