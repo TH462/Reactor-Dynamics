@@ -10,7 +10,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 **How to use it (read before editing).**
 - Newest session entries on top of the **Session log**.
-- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-08-05-develop-a`.
+- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-12-25-develop-b
+
+**1.12.0-rc2** (lane/rc2, lane/tripwhy). The walkthrough's trip notice names the first cause (`InstructorLayer.tripWhy`, numbers from
+`rps_state.trip_setpoints`, held and saved as `trip_cause`); critic PASS in round 2. The phone's Cooldown card reads "No flow" when a
+blackout stops the pump. CI shards get 70 minutes: run 51788121793 timed out at 45 on a machine 1.9x slower, with nothing red.
+MEASURED on the full stack: a turbine trip never trips this reactor by itself; at full power the pressure does 7 to 8 s later.
+Open: FEED FLOW is drawn on a 1000 gpm scale and AFW on its real 86 gpm, so with main feed off the total reads less than its auxiliary part.
+
+## Session log — 2026-08-05-develop-a`.
   The lane is the worktree you are in (`develop` / `workbench` / `backshop`); the letter is the next
   one not already used for that date **in your own lane**, and the first entry takes `-a` rather than
   going bare. The old per-day sequence needed three trees to agree on who got `b`, and they cannot see
