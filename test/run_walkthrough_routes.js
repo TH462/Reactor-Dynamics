@@ -894,7 +894,7 @@ var ROUTES = {
 (function () { var R = ROUTES.pwr_raise_power, RD8 = { read: 8, react: 3 };   /* the reading player: each row read for `read` s of real time, the player's own attention stops ON */
   R.mistakes.push({ id: 'reader', kind: 'reads', at: '#3', must_complete: true, reader: RD8, forbid: ['tavg_dev_high'], set: {} },
     { id: 'reader_slow', kind: 'reads', at: '#3', must_complete: true, reader: RD8, set: { dwell: 300 } },
-    { id: 'pause_5', kind: 'pauses', at: '#5', must_complete: true, stays_lit: true, reader: RD8, ack_s: 1200, set: {} },
+    { id: 'pause_5', kind: 'pauses', at: '#5', must_complete: true, stays_lit: true, reader: RD8, ack_s: 3600, set: {} },
     { id: 'pause_3', kind: 'pauses', at: '#3', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} }, { id: 'pause_4', kind: 'pauses', at: '#4', must_complete: true, stays_lit: true, reader: RD8, ack_s: 300, set: {} });
 })();
 var CHAIN = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown', 'pwr_heatup'];
@@ -1125,10 +1125,10 @@ var MUTATIONS = [
     why: 'the same player from this walkthrough\'s own start',
     override: { '#3': { policy: 'card', recipe: 10, bound_s: 10800 } }, mutate: function () {} },
   { id: 'raise_pull_at_100', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
-    why: 'raise-power 4 without its warm range, 5 with it: the withdrawals are made at full load, where the 103 % rod stop cuts them',
-    mutate: function (P) { reword(P.steps[3], /^If ΔREF is below/, null); var d = P.steps[4].do.filter(function (x) { return x.n === 5; })[0]; d.t = 'If ΔREF is below +2.0, press MED and hold WITHDRAW for 10 steps.'; d.n = 10; d.when.v = 1.083; } },
-  { id: 'raise_no_warm_4', leg: 'pwr_raise_power', route: 'typical', expect: 'end_band',
-    why: 'raise-power 4 without its withdrawals, 5 without its ΔREF row: the walkthrough ends below its green band',
+    why: 'raise-power 4 keeping the range of step 3, the warm range left to 5: the withdrawals are made at full load, where the 103 % rod stop cuts them',
+    mutate: function (P) { var w4 = P.steps[3].do.filter(function (x) { return x.n === 10; })[0]; w4.t = w4.t.replace('+2.0', '−7.0'); w4.when.v = -3.917; var d = P.steps[4].do.filter(function (x) { return x.n === 5; })[0]; d.t = 'If ΔREF is below +2.0, press MED and hold WITHDRAW for 10 steps.'; d.n = 10; d.when.v = 1.083; } },
+  { id: 'raise_no_warm_4', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
+    why: 'raise-power 4 without its withdrawals: the water cools until OUTPUT cannot reach 98 MW',
     mutate: function (P) { reword(P.steps[3], /^If ΔREF is below/, null); dropRows(P.steps[4], function (e) { return e.p === 'tavg_tref_dev_c'; }); reword(P.steps[4], /^If ΔREF is below/, null); } },
   { id: 'raise_no_low_boron_5', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'must_complete',
     why: 'raise-power 5 without its lower-the-BORON line: the player who comes back late runs out of rods',
@@ -1139,8 +1139,8 @@ var MUTATIONS = [
   { id: 'raise_dawdle_no_dose', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'rods',
     why: 'raise-power 5 asks for less boron only at the top stop, 627: the rods are pulled to it first',
     mutate: function (P) { var n = 0; P.steps[4].do.forEach(function (d) { (Array.isArray(d.when) ? d.when : []).forEach(function (w) { if (w.p === 'control_bank_steps') { w.v = 626.5; n++; } }); }); if (n !== 2) throw new Error('raise_dawdle_no_dose: ' + n); } },
-  { id: 'raise_pace_slow', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
-    why: 'raise-power 3 to 5 withdrawing one step a plant-minute: the rods never catch the load',
+  { id: 'raise_pace_slow', leg: 'pwr_raise_power', route: 'reader', expect: 'real_s',
+    why: 'raise-power 3 to 5 withdrawing one step a plant-minute: finished after 162 plant-minutes, not 60',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /hold WITHDRAW for \d+ steps/, 'hold WITHDRAW for 1 steps'); }); } },
   { id: 'raise_set_uncapped', leg: 'pwr_raise_power', route: 'reader', expect: 'set_cap',
     why: 'raise-power 3 asking for 20 steps in one hold',
@@ -1163,15 +1163,11 @@ var MUTATIONS = [
   { id: 'raise_rate_20', leg: 'pwr_raise_power', route: 'late_pull', expect: 'forbid',
     why: 'raise-power 2 and 3 at RATE 20, the load in one quick move: late rods light Pressurizer Level Very Low',
     mutate: function (P) { var n = 0; [1, 2].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.p === 'load_rate_mwe_min') { e.v = 20; n++; } }); P.steps[k].do.forEach(function (d) { if (/Type 2 in RATE/.test(d.t)) { d.t = d.t.replace('Type 2 in', 'Type 20 in'); d.until.v = 20; n++; } }); }); if (n !== 4) throw new Error('raise_rate_20: ' + n); } },
-  { id: 'raise_fight_dilution', leg: 'pwr_raise_power', route: 'reader', expect: 'real_s',
-    why: 'raise-power 5 held within +/-1 degF: the player fights the plant with the rods',
-    mutate: function (P) { var st = P.steps[4], e = st.accs[2]; e.tol = 0.556; e.label = 'ΔREF held within ±1.0 °F'; reword(st, /below −5\.0/, 'below −1.0'); reword(st, /above \+5\.0/, 'above +1.0');
-      st.do.forEach(function (d) { (Array.isArray(d.when) ? d.when : d.when ? [d.when] : []).forEach(function (w) { if (w.p === 'tavg_tref_dev_c' && !d.fix) w.v = w.v < 0 ? -0.556 : 0.556; }); }); } },
   { id: 'raise_2_waits_hot', leg: 'pwr_raise_power', route: 'reader', expect: 'dref_peak',
     why: 'raise-power 2 waiting for the whole boron change before the load: the water warms without a limit',
     mutate: function (P) { BORON5(P, 860, 860); P.steps[1].accs[2].v = 7.8; } },
   { id: 'raise_pause_5_unlatched', leg: 'pwr_raise_power', route: 'pause_5', expect: 'stays_lit',
-    why: 'raise-power 5 with its ΔREF row unlatched: Finish goes dark on a player who pauses 20 minutes',
+    why: 'raise-power 5 with its ΔREF row unlatched: Finish goes dark on a player who pauses an hour',
     mutate: function (P) { var e = P.steps[4].accs[2]; if (!e.latch) throw new Error('raise_pause_5_unlatched: no latch'); e.latch = false; } },
   { id: 'raise_dref_band_wide', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'dref_hold',
     why: 'raise-power 5 graded at +/-20 degF while the card prints +/-5.0: a mistake route ticks it off-band',
@@ -1179,7 +1175,7 @@ var MUTATIONS = [
   { id: 'raise_no_letdown_cue', leg: 'pwr_raise_power', route: 'rate_10', expect: 'must_complete',
     why: 'the card never says to open an isolated letdown: a player who typed RATE 10 trips on pressurizer level high',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^LETDOWN reads ISOLATED/, null); }); } },
-  /* RETIRED 2026-12-24, the behaviour is gone from the card: raise_10_no_dose (one boron line now, raise_no_low_boron_5 is the same fault); raise_no_insert_9g (no line sends the
+  /* RETIRED 2026-12-24, the behaviour is gone from the card: raise_fight_dilution (no band is held while the boron moves; step 5 at +/-1 degF takes 77 s, MEASURED on 8 seeds); raise_10_no_dose (one boron line now, raise_no_low_boron_5 is the same fault); raise_no_insert_9g (no line sends the
    * rods back to 619); raise_tap_falling_4 (no line waits for ΔREF to turn); raise_7_no_letdown_cue (one cue case, raise_no_letdown_cue, cuts all three steps' lines); raise_pause_4 / _ / _7 / _8_unlatched (the rows on the climb are OUTPUT, which only rises on a lit Continue:
    * routes pause_3 and pause_4 ride it); raise_no_low_boron_9_offgrid is raise_619_exact_5, raise_no_program_first_4 is raise_2_met_on_entry. */
   /* 2026-12-21 near-miss sweep: lower power 3's Pressurizer Pressure Low sentence. MEASURED first lit in step 3 on climb seeds 7, 1, 13
@@ -2165,7 +2161,7 @@ function runJob(legId, routeId, mutId, ctx) {
       }
       var band = e.op === '~' && !e.latch, heldS = t() - (S.rowsMetAt[i] == null ? t() : S.rowsMetAt[i]);
       if (S.rowsMet[i] && !r.met && !e.cont && !e.hidden && !(band && heldS >= PASS_S))
-        flags.push({ kind: 'untick', step: k + 1, row: i + 1, label: e.label, t_min: (t() - T0) / 60, held_s: heldS });
+        if (!(S.spec.rate && (st.accs[i] || {}).p === 'load_rate_mwe_min' && st.accs[i].latch === false)) flags.push({ kind: 'untick', step: k + 1,   /* route rate_10 types another RATE itself: the row goes back, as designed */ row: i + 1, label: e.label, t_min: (t() - T0) / 60, held_s: heldS });
       S.rowsMet[i] = !!r.met;
     });
     /* --- THE SUBSTEP SEQUENCER AS THE PLAYER SEES IT (2026-09-26-develop-k, owner release blocker on
@@ -4005,7 +4001,7 @@ function verdicts(r) {
   /* INSERT decides how hot a 60-step mistake gets, not whether it finishes: MEASURED seed 42 peak +24.0 with the lines, +29.3 without */
   if (r.leg === 'pwr_raise_power' && r.route === 'overpull_60') { var pkO = Math.max.apply(null, (r.steps || []).map(function (st) { return st.dref_max == null ? -99 : st.dref_max; }));
     v.dref_peak = { ok: pkO > 0 && pkO <= 26.5, name: 'INSERT holds ΔREF under +26.5 °F after 60 steps too many', note: 'peak ' + f(pkO) + ' °F' }; }
-  if (r.leg === 'pwr_raise_power' && /^reader/.test(r.route)) { var RSM = 300, RS9 = 300,
+  if (r.leg === 'pwr_raise_power' && /^reader/.test(r.route)) { var RSM = r.route === 'reader' ? 300 : 360, RS9 = RSM,   /* reader MEASURED 264 s on step 3, reader_slow (sets 5 plant-minutes apart) 309 */
     /* 180 -> 140 on every step but the step 9 warm-up, 2026-12-23-develop-t: MEASURED longest 113 s (step 7), step 9 up to 136 s. INJECTION raise_set_uncapped. */
     rsB = (r.steps || []).filter(function (st) { return !(st.wall_s <= (st.n === 9 ? RS9 : RSM)); });
     v.real_s = { ok: (r.steps || []).length > 0 && rsB.length === 0, name: 'no step takes more than ' + RSM + ' s of real time at the speeds the card gives' + (RS9 !== RSM ? ' (step 9: ' + RS9 + ')' : ''),
