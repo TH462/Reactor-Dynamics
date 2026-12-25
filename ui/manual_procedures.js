@@ -4343,7 +4343,7 @@
                { t: 'If AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times (CONTROL column).', n: -3, rows: [0, 1, 2, 3], when: [{ p: 'tavg_c', op: '>=', v: 302.5 }, { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 }], line: 'The water is 577 °F or more. Tap INSERT 3 times, then wait a plant-minute.' },
                { t: 'Wait a plant-minute, then read it again.', wait_s: 60, rows: [0, 1, 2, 3], pace: true }],
           rules: 'From now on:',
-          alarm: 'The Pressurizer Level High, Pressurizer Pressure Low and Coolant Temperature Above Program alarms are normal here.',
+          alarm: 'The Pressurizer Level Above Program, Pressurizer Level High, Pressurizer Pressure Low and Coolant Temperature Above Program alarms are normal here.',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If the STEAM DUMP card reads ARMED, More says why.' }],
         why: 'When the turbine draws less steam, less heat leaves the reactor water. The water warms, and warmer water lowers reactor power by itself. If you insert rods first, the reactor makes less heat than the turbine is still taking, and the plant cools too far.',
           aim: 'The reactor follows the turbine, so lower the load first and insert the rods second.',
@@ -4411,7 +4411,7 @@
                    overtaken: { p: 'power_pct', op: '<', v: 85,
                      label: 'the rods took REACTOR POWER down ahead of the load, so AVG COOLANT TEMPERATURE fell instead of rising' },
                    tick: 'REACTOR POWER falling while the water warms',
-                   note: 'At the turbine card\'s RATE of 5 MW/min, OUTPUT comes down in 5 plant-minutes (30 seconds at 10×) and the steam dump stays shut. A faster RATE makes the steam dump ready to open (its card reads ARMED), and step 5 resets it. INSERT is in the CONTROL column. The inserts keep AVG COOLANT TEMPERATURE under about 593 °F. You may see three alarms as OUTPUT nears 75 MW: Pressurizer Level Above Program, Pressurizer Level High and Coolant Temperature Above Program. The water is hot, so it takes up more room. This is normal, and they clear once the inserts cool the water.',   /* #881 measured 5 MW a plant-minute arming C-7 when each cut landed whole; since #959 the LOAD box walks at RATE (default 5 %/min) and the C-7 signal stays under its 5 %/min arm */
+                   note: 'At the turbine card\'s RATE of 5 MW/min, OUTPUT comes down in 5 plant-minutes (30 seconds at 10×) and the steam dump stays shut. A faster RATE makes the steam dump ready to open (its card reads ARMED), and step 5 resets it. INSERT is in the CONTROL column. The inserts keep AVG COOLANT TEMPERATURE under about 593 °F. You may see three alarms as OUTPUT nears 75 MW: Pressurizer Level Above Program, Pressurizer Level High and Coolant Temperature Above Program. The water is hot, so it takes up more room. They clear once the inserts cool the water. Then you may see Pressurizer Pressure Low, because the water shrinks as it cools. This is normal.',   /* #881 measured 5 MW a plant-minute arming C-7 when each cut landed whole; since #959 the LOAD box walks at RATE (default 5 %/min) and the C-7 signal stays under its 5 %/min arm */
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2, tick: 'OUTPUT near 75 MW',
@@ -5609,9 +5609,9 @@
                { t: 'HX SPLIT reads above 30 %. Type 11 in it and press Enter.', rows: [0, 1, 2, 3], fix: true, when: [{ p: 'rhr_hx_fraction', op: '>', v: 0.305 }, { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }] },
                { t: 'OFF is lit under SPRAY. Type 50 in the SPRAY box, press Enter, then press MANUAL.', rows: [1], fix: true, until: { p: 'spray_demand_pct', op: '>', v: 1 } },
                { t: 'Leave the spray on until PRIMARY PRESSURE reads below 330 psi.', rows: [1] },
-               { t: 'When PRIMARY PRESSURE reads 330 to 315 psi, press OFF under SPRAY.', rows: [2] },
+               { t: 'When PRIMARY PRESSURE reads 315 to 330 psi, press OFF under SPRAY.', rows: [2] },
                { t: 'Wait for AVG COOLANT TEMPERATURE to read below 199 °F.', rows: [3] },
-               { t: 'If COOLDOWN RATE reads above −50 °F/hr, or above 0, raise the HX SPLIT number by 3.', n: 3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '>', v: -27.5 }, after_s: 600, line: 'COOLDOWN RATE is above −50 °F/hr. Raise HX SPLIT by 3, then wait 10 plant-minutes.' },
+               { t: 'If COOLDOWN RATE reads between −50 and 0 °F/hr, or above 0, raise the HX SPLIT number by 3.', n: 3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '>', v: -27.5 }, after_s: 600, line: 'COOLDOWN RATE is above −50 °F/hr. Raise HX SPLIT by 3, then wait 10 plant-minutes.' },
                { t: 'If COOLDOWN RATE reads below −90 °F/hr, lower the HX SPLIT number by 3.', n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'COOLDOWN RATE is below −90 °F/hr. Lower HX SPLIT by 3, then wait 10 plant-minutes.' },
                { t: 'Then wait 10 plant-minutes.', wait_s: 600, rows: [1, 3], pace: true }],
           rules: 'After the first 10 plant-minutes',
