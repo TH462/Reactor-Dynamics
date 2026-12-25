@@ -454,12 +454,13 @@
     });
     /* the keys, two columns side by side so that the drawing gets the height */
     Object.keys(comps).forEach(function (k) {
-      var C = comps[k], g = mk('div', 'pv-cgrid'); C.loans = []; sheets[k].el.appendChild(g);
+      var C = comps[k], g = mk('div', 'pv-cgrid'); C.loans = []; C.modes = []; sheets[k].el.appendChild(g);
       lay.screens[k].keys.forEach(function (c) { if (typeof c[0] === 'string') return cell(C, g, c); var two = g.appendChild(mk('div', 'pv-two')); c.forEach(function (x) { cell(C, two, x); }); });
     });
     el.sheet.querySelector('.pv-sbody').addEventListener('scroll', below);
     function cell(C, to, d) {
       var c = mk('div', 'pv-cc'), z = mk('div', 'pv-cells'), l = d[0] && c.appendChild(mk('div', 'pv-lab', d[0])); z.style.gridTemplateColumns = 'repeat(' + d[1].length + ', minmax(0, 1fr))'; c.appendChild(z); to.appendChild(c);
+      if (d[3]) C.modes.push([l.firstChild, d]);
       if (d[2]) l.appendChild(el.sheet.querySelector('[data-item="' + d[2] + '"]'));   // a controller's own word: HOLDING, MANUAL, OFF, ISOLATED
       d[1].forEach(function (i) {
         var t = el.sheet.querySelector('[data-item="' + i + '"]'), old = t.closest('.pv-row');
@@ -479,7 +480,7 @@
    * stand on one of these parts. The board may draw its pipes anew at any size, so this is asked at each placing. */
   function keepParts(c) {
     var st = document.querySelector('.pwr-board-stage'), K = c.keep.map(tile).filter(Boolean).map(function (e) { return e.getBoundingClientRect(); }), under = st.querySelector('[data-pipe]').parentNode;
-    [].forEach.call(st.querySelectorAll('[data-item],[data-pipe]'), function (e) { e.classList.toggle('pv-keep', c.keep.indexOf(e.getAttribute('data-item') || e.getAttribute('data-pipe')) >= 0); });
+    [].forEach.call(st.querySelectorAll('[data-item],[data-pipe]'), function (e) { e.classList.toggle('pv-keep', c.keep.indexOf(e.getAttribute('data-item') || e.getAttribute('data-pipe')) >= 0); e.classList.toggle('pv-plain', !!c.plain && e.getAttribute('data-item') === c.plain); });
     [].forEach.call(under.childNodes, function (e) {
       if (!e.querySelector || e.hasAttribute('data-pipe') || !e.querySelector('[data-role="flange"]')) return; var r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
       e.classList.add('pv-fl'); e.classList.toggle('pv-keep', K.some(function (q) { return x > q.left - 3 && x < q.right + 3 && y > q.top - 3 && y < q.bottom + 3; }));
@@ -719,6 +720,7 @@
       if (run && t.v) put(t.v.firstChild, word(reading(t[4], s)));
     });
     if (over) reveals(s);
+    if (comp) comps[comp].modes.forEach(function (m) { put(m[0], drv().numberUnit({ id: m[1][1][0], unit: '' }) === '%' ? m[1][3] : m[1][0]); });   // a box that sets a pressure in AUTO and a position in MAN
     clock();
     var act = 0, fresh = 0; (s.alarms || []).forEach(function (a) { if (a.state !== 'clear') act++; if (a.state === 'active_unacknowledged') fresh++; });
     put(el.alarms.firstChild, 'Alarms ' + act);

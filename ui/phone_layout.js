@@ -208,9 +208,9 @@
         { id: 'bdSafetyStatus', name: 'Safety valves', how: 'plain', side: 'r', at: ['bdSafetyValve', 0.62, 0.3], under: [TANK, 'pressurizer'] }, { id: 'ims5gq44zgr', name: 'Temperature', side: 'r', at: ['pressurizer'], v: [138, 385] }] };
     var sgs = { name: 'sg', title: 'Steam generator', ctl: 136, box: [sx, sg.y - 40, W - sx, sg.h + 52],
       keep: ['steamGenerator', T_AFW, AFWV, 'pmsgu7y5cn4', 'pms31qjbqhy', 'pms31qm4iqh', 'pms31ro0qi0', 'pms2ktjq4ma', 'pms2kovvgnh'], reads: [
-        { id: 'imrr1gwi93j', name: 'Steam pressure', side: 'l', at: ['steamGenerator'], v: [190, 52] }, { id: 'sglevel', gauge: 'g_sg', name: 'Level', side: 'l', at: ['steamGenerator'], v: [125, 205] }, { id: 'imsgt98wjjc', name: 'Temperature', side: 'l', at: ['steamGenerator'], v: [138, 282] }, { id: 'imrr4fnxhlc', name: 'Hot leg', side: 'l', at: ['steamGenerator'], v: [160, 490] },
-        { id: 'ims3wm0d0bu', name: 'Steam flow', side: 'r', at: ['steamGenerator'], v: [210, 6] }, { id: 'imrsgkz4lq0', name: 'Feed flow', side: 'r', at: [T_AFW, 0.5, -1.2] }, { id: 'imrmstovyli', name: 'Aux feed', side: 'r', at: [T_AFW, 0.5, 2.2] }, { id: 'imrr4g29a7c', name: 'Cold leg', side: 'r', at: ['steamGenerator'], v: [262, 500] }] };
-    /* keys: the two columns under the drawing; a cell is [name, tiles, the status word that stands beside the name], or a list of cells side by side */
+        { id: 'imrr1gwi93j', name: 'Steam pressure', side: 'l', at: ['steamGenerator'], v: [190, 52] }, { id: 'sglevel', gauge: 'g_sg', name: 'Level', side: 'l', at: ['steamGenerator'], v: [125, 205] }, { id: 'imsgt98wjjc', name: 'Temperature', side: 'l', at: ['steamGenerator'], v: [138, 282] }, { id: 'imrr4fnxhlc', name: 'Hot leg', side: 'l', at: ['steamGenerator'], v: [90, 499] },
+        { id: 'ims3wm0d0bu', name: 'Steam flow', side: 'r', at: ['steamGenerator'], v: [210, 6] }, { id: 'imrsgkz4lq0', name: 'Feed flow', side: 'r', at: [T_AFW, -0.3, 0.5] }, { id: 'imrmstovyli', name: 'Aux feed', side: 'r', at: [T_AFW, 0.5, 2.2] }] };
+    /* keys: the two columns under the drawing; a cell is [name, tiles, the status word that stands beside the name, the name while its box takes a percentage], or a list of cells side by side */
     pzr.keys = [['Pressure setting', ['imrsg8b7b9o']], [['Relief valve', ['bdVlvPorv']], ['Block valve', ['bdVlvBlock']]], ['Heaters', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']], ['Spray', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']], ['', ['imro96mj15p']], ['', ['imro929i738']]];
     sgs.keys = [['Feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0'], 'ims89lnqmip'], ['Feed rate', ['imro8xhy2me']], ['After a feed isolation', ['bdMfwRestore']], ['Condensate polisher', ['imrqrouhrdr']]];
     L.screens = { pressurizer: pzr, relief: pzr, sg: sgs };
@@ -218,6 +218,9 @@
     function G(gauge, name, side, at, v) { return R(gauge, name, side, at, v, '', { gauge: gauge }); }
     function named(name, side, at) { return R('n-' + name, name, side, at, null, '', { bare: true }); }   // a part's name, with no figure
     function own(name, title, ctl, x0, y0, x1, y1, keep, reads, keys, also, least) { var c = { least: least || 150, name: name, title: title, ctl: ctl, box: [x0, y0, x1 - x0, y1 - y0], keep: keep, reads: reads, keys: keys }; [name].concat(also || []).forEach(function (k) { L.screens[k] = c; }); }
+    /* A line ends where its instrument's figure stays true with valves shut and pumps stopped (2026-12-25): steam flow is all that leaves the steam
+     * generator, so on its riser; feed flow is main and auxiliary feed together, so after the two join; the cold leg is measured after the pump
+     * (small leak, pumps stopped: 34 F (19 C) colder than the steam generator's outlet); a valve's position stands on the valve. */
     var rv = at.reactorVessel, RV = ['reactorVessel'], SG = ['steamGenerator'], tb = at.turbineGenerator, cd = at.condenser, gv = at[GOV], cold = p.cold, ONE = 72, TWO = 136, THREE = 190;
     own('rods', 'Reactor', TWO, rv.x + 14, rv.y - 2, 187, rv.y + rv.h, ['reactorVessel', 'pms2ktktnan', 'pms3x37ze9p', 'pms3yu3x86i', T_ACC], [
       R('imrpk4pjcpd', 'Rods out', 'l', RV, [217, 176]), R('imrpnzfsfcx', 'Shutdown rods', 'l', RV, [259, 206]), R('ims2jva1ff5', 'Boron', 'l', RV, [165, 250]), R('imro6qsncb9', 'Startup rate', 'l', RV, [142, 330]), R('imro6qutiht', 'Source range', 'l', RV, [142, 390]), R('imro6rctcgm', 'Intermediate', 'l', RV, [142, 440]),
@@ -225,29 +228,30 @@
       [['Control rods', ['imrpk6qzjq8', 'imrpk79mwng']], ['Rod speed', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs']], ['Shutdown rods', ['imrpnyaxsb3', 'imrpnyf37ju']], ['Trips and tools', ['bdRodMg', 'imrsk4xz2dm', 'bdOneOverM']]], ['nuclear']);
     own('turbine', 'Turbine and condenser', TWO, tb.x - 4, 0, gv.x + gv.w + 6, cd.y + cd.h + 4, ['turbineGenerator', 'condenser', GOV, 'pmrr499yfkb', 'pmsgu156z57', 'pmrr14xbt2h', 'pmrr0u9nib3', 'pms3l83etan', 'pms3l89l83h', 'pms2ihy5skm'], [
       R('imrppeh5hkb', 'Output', 'l', ['turbineGenerator', 0.2, 0.35], null, '', { row: 't' }), R('bdTurbRpm', 'Speed', 'l', ['turbineGenerator', 0.6, 0.6], null, '', { row: 't' }), R('ims3xp168iy', 'Vacuum', 'l', ['condenser', 0.45, 0.3], null, '', { row: 'b' }), R('ims3v42jghn', 'Cooling water', 'l', ['condenser', 0, 0.55], null, 'number', { row: 'b' }),
-      R('imrr1gwi93j', 'Steam pressure', 'r', [GOV, 1.05, 0.5], null, '', { row: 't' }), R('imrppej8ulo', 'Governor', 'r', [GOV, 0.6, 0.7], null, '', { row: 't' }), R('imsgunuyvon', 'Steam dump', 'r', ['condenser', 0.95, 0.29], null, '', { row: 'b' })],
+      R('imrppej8ulo', 'Governor', 'r', [GOV, 0.6, 0.7], null, '', { row: 't' })],
       [['Load', ['imro8rmka2y']], ['Load rate', ['bdLoadRate']], ['Turbine', ['imro8ktzs3u', 'imro8lddxi', 'imro8len0oi']], ['Cooling water', ['ims3v42jghn']]], ['condenser']);
     own('pumps', 'Coolant pumps', ONE, 426, sg.y - 14, sg.x + sg.w + 5, cold + 45, ['steamGenerator', RCP, T_LET, T_CHG, 'pms2ktjq4ma', 'pms2kovvgnh', 'pms2kozvu94', 'pms2kp1148p', 'pms3l18h7og', 'pms3l178g39', 'pmsgu7y5cn4', 'pms31qjbqhy'], [
-      R('imrr4fnxhlc', 'Hot leg', 'l', SG, [90, 499]), R('bdSealInjection', 'Seal injection', 'l', [RCP, 0.42, 0.3]), R('imrr4g29a7c', 'Cold leg', 'r', SG, [262, 500]), R('imsgteavgid', 'Flow', 'r', [RCP, 0.6, 0.6])],
+      R('imrr4fnxhlc', 'Hot leg', 'l', SG, [90, 499]), R('imrr4g29a7c', 'Cold leg', 'l', [T_CHG, 0.25, 0.5]), R('bdSealInjection', 'Seal injection', 'r', [RCP, 0.6, 0.3]), R('imsgteavgid', 'Flow', 'r', [RCP, 0.6, 0.6])],
       [['Coolant pumps', ['imrsjy1m9g', 'imrsjy59pnu']]]);
     own('injection', 'Emergency injection', ONE, 146, cold - 16, 425, L.bounds.h - 2, [RWST, SI, T_SI, ACC, ACCV, T_ACC, T_SPRAY, 'pvRhrRet', 'pms3x1rbkod', 'pms3ytv6lm2', 'pms3x3czo4r', 'pms3l053p3x', 'pms3yu50gqp', 'pmColdSpray', 'pms3yu3x86i', 'pms3x37ze9p', 'pms3ytzwwqw'], [
       R('imrppztrng1', 'Valve', 'r', [ACCV, 0.6, 0.5], null, 'plain', { pos: [230, at[ACCV].y + 18] }), R('n-acc', 'Accumulator', 'r', [ACC, 0.42, 0.06], null, '', { bare: true, pos: [230, at[ACC].y - 16] }), R('imrppyp0wfo', 'Pressure', 'r', [ACC, 0.42, 0.42], null, '', { pos: [230, at[ACC].y + 15] }), R('imrpq0n2ujv', 'Level', 'r', [ACC, 0.42, 0.75], null, '', { pos: [230, at[ACC].y + 49] }),
       R('ims3w1cb6jc', 'Flow', 'r', [T_SI, 0.5, 1.6], null, '', { pos: [350, cold + 44] }), R('ims3w1lj7n6', 'Pump pressure', 'r', [SI, 0.6, 0.5], null, '', { pos: [355, at[SI].y + 22] }), R('n-rwst', 'Refuel water', 'c', [RWST, 0.5, 0.5], null, '', { bare: true, pos: [362, at[RWST].y + at[RWST].h / 2] })],
       [['Injection', ['imrldymb837', 'imrldz0wqds', 'imrle1mc0lk'], 'ims3w61jjbi'], ['Accumulator valve', ['bdVlvAccum']]]);
-    own('cooldown', 'Cooldown system', ONE, 212, hot - 22, 299, Y(130) + 28, ['pvRhrTee', 'pvRhrValve', 'pvRhrPump', 'pvCooler', 'pvRhrRet', T_SPRAY, T_ACC, T_SURGE, 'pvRhr', 'pvRhrBack', 'pms2ktktnan', 'pmColdSpray', 'pms3yu3x86i', 'pms3ytzwwqw'], [
+    own('cooldown', 'Cooldown system', ONE, 212, hot - 22, 299, Y(130) + 28, ['pvRhrTee', 'pvRhrValve', 'pvRhrPump', 'pvCooler', 'pvRhrRet', T_SPRAY, T_ACC, T_SURGE, 'pvRhr', 'pvRhrBack', 'pms2ktktnan', 'pmColdSpray', 'pms3yu3x86i'], [
       R('imrr4fnxhlc', 'Hot leg', 'l', ['pvRhrTee', 0.3, 0.5]), R('imrr4g29a7c', 'Cold leg', 'l', [T_ACC, 0.9, 0.5]), R('rhrWord', 'System', 'l', ['pvRhrValve', 0.4, 0.5]), named('Pump', 'l', ['pvRhrPump', 0.4, 0.5]),
-      G('g_press', 'Pressure', 'r', [T_SURGE, 0.05, 0.5]), R('bdRhrCooldownRate', 'Cooldown rate', 'r', ['pvRhrRet', 0.5, 0.95]), named('Cooler', 'r', ['pvCooler', 0.7, 0.5])],
+      G('g_press', 'Pressure', 'r', [T_SURGE, 0.05, 0.5]), R('bdRhrCooldownRate', 'Coolant cooldown rate', 'r', ['pvRhrRet', 1.4, 0.5]), named('Cooler', 'r', ['pvCooler', 0.7, 0.5])],
       [['Cooldown system', ['ims3wg27iif', 'ims3xfeye1q']], ['Share through the cooler', ['ims3xu86zm5']]]);
+    L.screens.cooldown.plain = T_SPRAY;   // the spray line is not on this screen: its joint is drawn as a straight piece of the cold leg
     own('charging', 'Charging and letdown', TWO, 427, cold - 18, 586, L.bounds.h - 2, [CHG, VCT, T_MIX, T_CHG, T_LET, RCP, 'pvLetdown', 'pms3l178g39', 'pms3x29yoq0', 'pms3x28fhhm', 'pms3xe4ia7n', 'pms3l18h7og', 'pms2kozvu94', 'pms2kp1148p', 'pms3yu50gqp', 'pms2kovvgnh'], [
       R('imsgti1p0rm', 'Charging', 'l', [T_CHG, 0.5, 0.95]), named('Pump', 'l', [CHG, 0.4, 0.5]),
       R('bdSealInjection', 'Seal injection', 'r', [RCP, 0.6, 0.5]), R('letdown', 'Letdown', 'r', ['pvLetdown', 0.6, 0.5]), named('Volume tank', 'r', [VCT, 0.85, 0.5])],
       [['Charging', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b']], ['Charging flow', ['imrpq48hn3t']], ['Letdown', ['imrmtimyxef', 'imrmtin8wm3'], 'bdLetdownStatus']]);
     own('steam', 'Steam valves', 204, at[DUMP].x - 8, 0, up + 12, at[DUMP].y + at[DUMP].h + 8, [DUMP, T_DUMP, MSIV, T_ADV, ADV, 'pmsgu7y5cn4', 'pmsgu7yzs7q', 'pmsgu7mar1c', 'pmsgu156z57', 'pmsgu16h63l', 'pmrr0u9nib3'], [
-      R('ims3wm0d0bu', 'Steam flow', 'l', [T_DUMP, 0.1, 0.5]), R('imsgunuyvon', 'Steam dump', 'l', [DUMP, 0.4, 0.5]),
+      R('imsgunuyvon', 'Steam dump', 'l', [DUMP, 0.4, 0.5]), R('ims3wm0d0bu', 'Steam flow', 'r', [DUMP, (up - at[DUMP].x) / at[DUMP].w, 0.62]),
       R('adv', 'To air', 'r', [ADV, 0.6, 0.6]), R('imrr1gwi93j', 'Steam pressure', 'r', [T_ADV, 0.9, 0.5]), R('msiv', 'Main valve', 'r', [MSIV, 0.6, 0.7])],
-      [['Main steam valve', ['bdVlvMsiv']], [], ['Steam dump', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj'], 'imrppq5r7kw'], ['Steam to air', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose']], ['Dump setting', ['ims31tq7mgc']], ['Opens to air at, psi', ['bdAdvSp']]], null, 130);
+      [['Main steam valve', ['bdVlvMsiv']], [], ['Steam dump', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj'], 'imrppq5r7kw'], ['Steam to air', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose']], ['Dump setting', ['ims31tq7mgc']], ['Opens to air at, psi', ['bdAdvSp'], '', 'Valve open, %']], null, 130);
     own('aux', 'Auxiliary feed', ONE, 576, fw[1] - 44, W + 6, Y(132) + 58, [T_AFW, AFWV, AFW, 'pms31qjbqhy', 'pms31qm4iqh', 'pms31ro0qi0', 'pms3kx59u4x'], [
-      R('imrmsu1bl4r', 'Pump pressure', 'l', [AFW, 0.2, 0.4]), R('imrsgkz4lq0', 'Feed flow', 'r', [T_AFW, 0.5, -0.9]), R('imrmstovyli', 'Aux feed flow', 'r', [AFWV, 0.6, 0.5])],
+      R('imrmsu1bl4r', 'Pump pressure', 'l', [AFW, 0.2, 0.4]), R('imrsgkz4lq0', 'Feed flow', 'r', [T_AFW, -0.3, 0.5]), R('imrmstovyli', 'Aux feed flow', 'r', [AFWV, 0.6, 0.5])],
       [['Pumps', ['imrmssr9ihq', 'imrmssoa137'], 'ims3xw3vue6'], ['Auxiliary feed valve', ['bdVlvAfw']]]);
     return L;
   }

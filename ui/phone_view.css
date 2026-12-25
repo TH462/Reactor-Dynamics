@@ -180,6 +180,7 @@ html.pv-on .manual-content { min-height: 0; padding: 16px; overflow-wrap: break-
 /* the trip-block list, opened from the reactor's screen, takes the drawing's room as well; a tap anywhere else shuts it */
 .pv-incomp .pv-sheet:has(.bd-pop) { top: calc(152px + env(safe-area-inset-top)) !important; z-index: 51; } .pv-incomp .pv-sheet .bd-pop { max-height: 100% !important; }
 /* a part's name without a figure; a reading over or under the drawing; the number box the board hides in AUTO takes its name along; the trip-block key on two lines */
+.pv-incomp .pv-keep.pv-plain { clip-path: inset(22% 0 0 0); } .pv-incomp .pv-plain :is([data-role="tee-flare"], [data-role="tee-mix"], [data-role="tee-weld"], polyline:has(+ [data-role="tee-flare"])) { display: none; }   /* a joint without its branch: the main pipe's own wall runs through */
 .pv-comp .pv-bare b { display: none; } .pv-comp .pv-mid { transform: translateX(-50%); text-align: center; } .pv-cc:has(.pv-tile[style*="visibility: hidden"]) .pv-lab { visibility: hidden; }
 .app.pv .pv-cc [data-item="imrsk4xz2dm"] .bd-btn, .app.pv .pv-cc [data-item="bdOneOverM"] .bd-btn { white-space: normal !important; line-height: 14px !important; }
 .pv-incomp [data-item="imrpk6qzjq8"], .pv-incomp [data-item="imrpk79mwng"], .pv-incomp [data-item="imrpnyaxsb3"], .pv-incomp [data-item="imrpnyf37ju"], .pv-incomp .bd-num-steps button { touch-action: none; }   /* held keys: a finger that shakes must not scroll them away */
