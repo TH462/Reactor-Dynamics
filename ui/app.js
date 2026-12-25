@@ -2807,6 +2807,7 @@
         if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
         renderNow(snap);
         if (RD.PhoneView) RD.PhoneView.tick(snap);   // after the paint: it copies what the paint wrote
+        if (RD.BoardCards) RD.BoardCards.tick(snap);
         if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
         instrLogLayer();
       } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
@@ -15232,8 +15233,10 @@
   function mountBoard(host, ctx) {
     if (RD.PhoneView) RD.PhoneView.prepare(ctx, activePwrBoard() === RD.PwrBoard);
     CHART_PLOT_FRAC = RD.PhoneView && RD.PhoneView.active() ? 0.74 : 0.86;   // a phone's chart needs a wider name column
+    if (RD.BoardCards) RD.BoardCards.prepare(ctx, activePwrBoard() === RD.PwrBoard);   // ?board=cards only
     activePwrBoard().mount(host, ctx);
     if (RD.PhoneView) RD.PhoneView.mounted();
+    if (RD.BoardCards) RD.BoardCards.mounted();
   }
   /* Anything the Instructor is running, read off the snapshot as well: a walkthrough and a scripted start set nothing in `ui`. */
   function phoneGuided() {
