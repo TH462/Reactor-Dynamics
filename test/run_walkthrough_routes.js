@@ -1118,7 +1118,8 @@ var MUTATIONS = [
   { id: 'raise_3_alarm_drops', leg: 'pwr_raise_power', route: 'reader', expect: 'clock_kept',
     why: 'raise-power 3 without pzr_pressure_low in expect_alarms: the alarm drops the clock to 1x in the long climb',
     mutate: function (P) { var x = P.steps[2].expect_alarms, q = x.indexOf('pzr_pressure_low'); if (q < 0) throw new Error('raise_3_alarm_drops: not declared'); x.splice(q, 1); } },
-  { id: 'chain_count_pulls', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'complete',
+  /* on the startup's plant this player still finishes (MEASURED: ΔREF peaks at +40.5 degF, the card's INSERT lines bring it back): what it breaks is the rods, pinned at 627 */
+  { id: 'chain_count_pulls', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
     why: 'ten steps every plant-minute of the climb and ΔREF never read, on the plant the startup hands over',
     override: { '#3': { policy: 'card', recipe: 10, bound_s: 10800 } }, mutate: function () {} },
   { id: 'raise_recipe_ignores_dref', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
@@ -4020,7 +4021,8 @@ function verdicts(r) {
       if (st.tap_again && q.asked === 1 && q.got === 0 && !cutOk) { cutOk++; return; }   /* one a ride: with the stop lowered to 101 % there were 2, and it read green */
       cutP.push('step ' + st.n + ': asked ' + q.asked + ', got ' + q.got + ' at ' + q.p + ' %'); }); });
     if (r.typical) v.pulls = { ok: cutP.length === 0, name: 'no rod pull on the player route is cut short by the rod stop', note: cutP.join('; ') || 'none cut' + (cutOk ? ', ' + cutOk + ' single tap(s) the card says to repeat' : '') };
-    if (res.end && res.end.tref_dev_F != null) { var edg = r.typical ? 4.0 : 5.04;
+    /* pause_5 presses Finish after an hour at 1x: xenon has cooled the water (MEASURED -10.7 degF), as the outcome text says. It grades the lit Finish, not the end state */
+    if (r.route !== 'pause_5' && res.end && res.end.tref_dev_F != null) { var edg = r.typical ? 4.0 : 5.04;
       v.end_band = { ok: Math.abs(res.end.tref_dev_F) <= edg && res.end.mwe >= 98.5, name: 'the climb ends at 100 MW, inside the AVG COOLANT TEMPERATURE tile\'s green band (within ' + edg + ' degF of program)', note: f(res.end.mwe) + ' MW, ' + f(res.end.tref_dev_F) + ' degF off program, ' + f(res.end.tavg_F) + ' degF' }; }
   }
   /* a leg that PINS the bank and then trips is still pinned: the verdict above needs a finished leg (#870 review round 2, where
