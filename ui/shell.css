@@ -3334,7 +3334,7 @@ select.num-input { width: auto; }
    -296 px, most of it off the left of the screen. With the dock gone this is the only form there
    is, so the guard is load-bearing everywhere. */
 .oom-win {
-  position: fixed; top: 90px; z-index: 250;
+  position: fixed; top: 90px; z-index: 190;   /* over the board, under the menus (200 and up): at 250 it covered the Close button of Settings (gauntlet, 2026-12-25) */
   /* `right: 340px` alone is a position measured from a 1500px control room, and it was a
      defect at every narrow width: MEASURED at a 400px viewport it put the window's left edge
      at -296px, most of it off the screen with the plot unreachable. It was LATENT while

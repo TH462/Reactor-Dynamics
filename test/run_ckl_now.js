@@ -2,7 +2,7 @@
  *   1 every one-sided reading of the nine walkthroughs is in RD.CKL_NOW: true, a number to let go at (on the far side of the row's own), or the reason why it stays;
  *   2 each of them goes off again, or stays, as the table says; noise between the two numbers changes nothing;  3 a tick in an older save stands while it is true and goes when it is not;
  *   4 Shutdown Part 3 step 3 on the plant: BLOCK pressed again puts Continue out;  5 the automatic time warp waits for every number that is typed (all nine);
- *   6 Plot point pressed three times at one rod position leaves the prediction;  7 HX SPLIT 100 % is not 11 %.   Each check is run again on a broken copy and must red. */
+ *   6 Plot point pressed three times at one rod position leaves the prediction;  7 HX SPLIT 100 % is not 11 %;  8 a Plot point pressed a moment before its turn counts, if the rods have not moved.   Each check is run again on a broken copy and must red. */
 var Q = require('./run_ckl_phone_line.js'), RD = globalThis.RD, S = RD.CklShort, IL = RD.InstructorLayer, N = RD.CKL_NOW, pass = 0, fail = 0;
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
 function P(id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0]; }
@@ -76,6 +76,14 @@ var app = require('fs').readFileSync(require('path').join(__dirname, '../ui/app.
 
 function plot() { var C = RD.OneOverMCore, x = [0, 383, 436, 470, 484, 484, 484], y = [1, 0.6855, 0.3537, 0.1465, 0.0581, 0.0583, 0.0579], v = C.predictSteps(x.map(function (q, i) { return { x: q / 627, y: y[i] }; }), 627); return v > 484 && v < 510 ? [] : ['prediction ' + v]; }
 ck('Plot point pressed three times at one position: the prediction stays', !plot().length, plot().join());
+/* PLOT POINT PRESSED A MOMENT EARLY (gauntlet on 1.12.0-rc1, 2026-12-25): the count is there, STARTUP RATE is +0.03 or less, the 30-second average ticks 14 plant-seconds later. The press used to be lost and Continue stayed dark. Startup Part 2 steps 5 to 7 on made-up readings */
+function early(o) { var b = []; [4, 5, 6].forEach(function (i) { var st = P('pwr_startup').steps[i], n = 'Startup Part 2 step ' + (i + 1), L = Object.create(IL.prototype), h = { accsState: null, idx: i }, v = st.accs[0].v, t = 0, rate = o.rate, sr = v - 60, bank = 385;
+  function run(k) { for (var j = 0; j < k; j++) { L._lastSnapshot = { metadata: { plant_id: 'pwr2', sim_time: t += 1 }, instruments: { source_range: sr, sr_energized: true, startup_rate: rate }, control_state: { rod_groups: [{ id: 'control_rods', function: 'control', steps: bank, position_pct: bank / 6.27, max_steps: 627 }] }, active_failures: [] }; L._gradeAccs(h, st, L._lastSnapshot); } }
+  L._predVoided = L._doMet = function () { return null; }; run(40); L._accsCmdWatch(h, st, { action: 'plot_1m_point' }); if (h.accsState[1].met) b.push(n + ' ticks before its turn'); if (o.back) { t -= 30; run(1); } if (o.move) { bank += 5; run(1); } sr = v + 40; run(60);
+  if (!h.accsState[0].met) b.push(n + ': the count never ticks, this check says nothing'); if (h.accsState[1].met !== o.want) b.push(n + (o.want ? ' loses the point' : ' keeps a point it should not')); }); return b; }
+[['is kept', { rate: 0.03, want: true }], ['is not kept while the count still climbs', { rate: 0.2, want: false }], ['is not kept when the rods have moved since', { rate: 0.03, move: true, want: false }], ['is not kept when the clock went back', { rate: 0.03, back: true, want: false }]].forEach(function (z) {
+  var r = early(z[1]); ck('a Plot point pressed just before its turn ' + z[0], !r.length, r.join(' | ')); });
+var aw = IL.prototype._accsCmdWatch; red('the early press is forgotten', function () { IL.prototype._accsCmdWatch = function (h) { aw.apply(this, arguments); h.accsState.forEach(function (a) { a.early = null; }); }; }, function () { IL.prototype._accsCmdWatch = aw; }, function () { return early({ rate: 0.03, want: true }); });
 var hx = P('pwr_cooldown').steps[10].accs[0]; function split() { var b = []; if (rider(hx)(1, 8)) b.push('100 % ticks ' + hx.tick); var r = rider(hx); if (!r(0.11, 8)) b.push('11 % does not tick'); if (!r(0.32, 8)) b.push('a later 32 % loses the tick'); if (r(1, 8)) b.push('a later 100 % keeps the tick'); return b; }
 ck('HX SPLIT: 11 ticks and stays while it is raised by 3, 100 does not tick', !split().length, split().join(' | '));
 red('no upper limit', function () { hx.op = '>='; hx.v = 0.105; }, function () { hx.op = '~'; hx.v = 0.11; }, split);

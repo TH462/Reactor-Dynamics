@@ -3305,6 +3305,10 @@
           }
         }
       } else if (ax.strandOn) { ax.strandOn = false; ax.strandStreak = 0; ax.strandOffT = null; }
+      if (ax.early && !ax.met) {   /* a plot point pressed just before its turn, see _accsCmdWatch: rods moved, or the clock went back, and it is forgotten */
+        if (readParam(snapshot, 'control_bank_steps').value !== ax.early.bank || snapshot.metadata.sim_time < ax.early.t) ax.early = null;
+        else if (!blocked) { ax.met = true; ax.early = null; }
+      }
       // a voided row neither holds the step nor blocks its successors — it is an
       // observation the player deliberately made impossible, not an unmet one.
       if (!ax.met && !ax.voided) { all = false; if (ordered) blocked = true; }   // cmd entries latch in handleCommand
@@ -3738,6 +3742,11 @@
        * step's wording is duplicated into the runtime. Cleared at the step boundary, and
        * suppressed in the snapshot once the blocker latches (see `out_of_turn` there). */
       if (blocked && matches) holder.outOfTurn = { idx: i, by: blockedBy };
+      /* A PLOT POINT TAKEN WHEN THE CARD'S OWN WORDS WERE TRUE IS KEPT (gauntlet on 1.12.0-rc1, 2026-12-25: STARTUP RATE read +0.03, the player plotted, the 30-second
+       * average of the row above ticked a moment later, and the press was gone with Continue dark). `hl_when` is that condition ("+0.03 or less"). `_gradeAccs` ticks the
+       * row when its turn comes, if the rods have not moved since. A press while the count still climbs stays unheard (#756). */
+      if (blocked && matches && command.action === 'plot_1m_point' && en.hl_when && this._lastSnapshot && this._grade(this._lastSnapshot, en.hl_when).met)
+        state[i].early = { bank: readParam(this._lastSnapshot, 'control_bank_steps').value, t: this._lastSnapshot.metadata.sim_time };
       if (ordered && !state[i].met && !blocked) { blocked = true; blockedBy = i; }
     }
   };
