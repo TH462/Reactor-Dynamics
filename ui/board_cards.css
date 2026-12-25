@@ -82,7 +82,7 @@
 /* a gauge's note (a trip limit, LO TRIP BLKD) beside its name while both fit, else on a line of its own */
 .cc .cc-ghead { flex-wrap: wrap; gap: 2px 6px !important; } .cc .cc-gname + * { letter-spacing: 0 !important; }
 /* a gauge's figure, unit, HI or LO and trend arrow side by side, a four-digit figure too */
-.cc .cc-ghead + * { gap: 3px !important; } .cc .cc-ghead + * > :last-child { width: 15px !important; } .cc:not(.cc-small) .cc-ghead + * > :first-child { gap: 3px !important; } .cc:not(.cc-small) .cc-ghead + * .bd-ip-val { font-size: 25px !important; } .cc .cc-ghead + * .bd-ip-unit { white-space: nowrap; } .cc:not(.cc-small) .cc-gname { letter-spacing: -.15px !important; }
+.cc .cc-ghead + * { gap: 3px !important; } .cc .cc-ghead + * > :last-child { width: 15px !important; } .cc:not(.cc-small) .cc-ghead + * > :first-child { gap: 3px !important; } .cc:not(.cc-small) .cc-ghead + * .bd-ip-val { font-size: 25px !important; } .cc .cc-ghead + * .bd-ip-unit { white-space: nowrap; } .cc .cc-ghead + * .bd-ip-val { outline-offset: 0 !important; outline-width: 2px !important; } .cc.cc-small .cc-ghead + * .bd-ip-val { outline-width: 3px !important; } .cc:not(.cc-small) .cc-gname { letter-spacing: -.15px !important; }
 /* a click on a machine: its controls light for a moment, then keep the quiet mark */
 @keyframes cc-flash { 0%, 60% { box-shadow: 0 0 0 2px #e6eef4; } 100% { box-shadow: 0 0 0 2px transparent; } } .cc .cc-flash { animation: cc-flash 1.4s ease-out 1; }
 @media (prefers-reduced-motion: reduce) { .cc .cc-flash { animation: none; } }
